@@ -1,0 +1,32 @@
+import path from 'node:path';
+
+export type Config = {
+  appToken: string;
+  port: number;
+  host: string;
+  dataDir: string;
+};
+
+export class ConfigError extends Error {}
+
+const MIN_TOKEN_LENGTH = 16;
+
+/** 환경변수에서 설정을 읽는다. 필수 값이 없거나 잘못되면 ConfigError를 던져 서버가 뜨지 않게 한다. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const appToken = env.APP_TOKEN ?? '';
+  if (appToken.length < MIN_TOKEN_LENGTH) {
+    throw new ConfigError(
+      `APP_TOKEN이 없거나 ${MIN_TOKEN_LENGTH}자보다 짧아요. .env에 넣어 주세요(예: openssl rand -hex 24).`,
+    );
+  }
+  const port = Number(env.PORT ?? 8787);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new ConfigError(`PORT가 올바른 숫자가 아니에요: ${env.PORT}`);
+  }
+  return {
+    appToken,
+    port,
+    host: env.HOST || '127.0.0.1',
+    dataDir: path.resolve(env.DATA_DIR || './data'),
+  };
+}
