@@ -92,6 +92,21 @@ test('대상이 없는 심볼릭 링크로 작업 폴더 밖에 새 파일을 �
   assert.equal(checkPaths('Write', { file_path: 'loop-a' }, ws).behavior, 'deny');
 });
 
+test('폴더 링크를 거친 상대 경로 끊긴 링크도 실제 위치 기준으로 검사한다', () => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-rel-')));
+  const w = path.join(root, 'ws');
+  fs.mkdirSync(path.join(w, 'a', 'b', 'c'), { recursive: true });
+  // a/b/c/s는 작업 폴더 자신, d는 작업 폴더 상위의 없는 파일을 가리킨다
+  fs.symlinkSync(w, path.join(w, 'a', 'b', 'c', 's'));
+  fs.symlinkSync('../outside/z', path.join(w, 'd'));
+  assert.equal(checkPaths('Write', { file_path: 'a/b/c/s/d' }, w).behavior, 'deny');
+  // sub/up -> .. 와 escape -> ../outside.txt
+  fs.mkdirSync(path.join(w, 'sub'));
+  fs.symlinkSync('..', path.join(w, 'sub', 'up'));
+  fs.symlinkSync('../outside.txt', path.join(w, 'escape'));
+  assert.equal(checkPaths('Write', { file_path: 'sub/up/escape' }, w).behavior, 'deny');
+});
+
 test('같은 도구 호출은 한 번만 판단해서 위임 횟수가 두 번 세어지지 않는다', () => {
   const p = policy();
   for (let i = 0; i < MAX_DELEGATIONS; i++) {

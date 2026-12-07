@@ -347,10 +347,11 @@ function realTarget(p: string, depth = 0): string {
     } catch {
       const link = danglingLink(cur);
       if (link !== null) {
+        // 상대 링크(../x)는 링크가 있는 폴더의 실제 경로 기준으로 푼다(겉 경로에 다른 링크가 끼면 ..이 엇나간다).
         // 링크가 끝없이 이어지면 밖으로 본다(거절되게 원래 경로가 아닌 루트를 돌려준다).
         if (depth >= 40) return path.parse(p).root;
         return realTarget(
-          path.join(path.resolve(path.dirname(cur), link), ...[...rest].reverse()),
+          path.join(path.resolve(fs.realpathSync(path.dirname(cur)), link), ...[...rest].reverse()),
           depth + 1,
         );
       }
