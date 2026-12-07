@@ -35,7 +35,7 @@ const MAX_MESSAGE_CHARS = 20_000;
 export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkRunner()): App {
   const startedAt = Date.now();
   const accounts = new Accounts(db, config.signupCode);
-  const router = new Router((header) => accounts.authenticate(header));
+  const router = new Router((header) => accounts.authenticate(header), config.corsOrigins);
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.

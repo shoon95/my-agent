@@ -75,7 +75,7 @@ pr_type: feature                # feature | fix | refactor | harness | docs (생
 size_exception:                 # 상한을 넘길 때만 이유
 ```
 
-4. commit 전에 바뀐 쪽(`server/`, `app/`)에서 `pnpm lint`, `pnpm test`, `pnpm typecheck`를 돌린다.
+4. commit 전에 바뀐 쪽에서 검사를 돌린다. `server/`: `pnpm lint`, `pnpm typecheck`, `pnpm test`. `app/`: `npm run typecheck`, `npm test`(Expo는 npm을 쓴다).
 5. 마지막은 pstack의 Opening a PR이다. commit 전 `.agents/bin/workflow guard commit`을 통과한다. PR 본문은 `.github/pull_request_template.md` 틀(왜 바꿨나요 / 무엇이 바뀌나요 / 바뀌지 않는 것 / 확인한 방법 / 화면 증거 / 조심할 점)로, 짧은 문장과 항목으로 나눠 읽기 쉽게 채운다.
 
 pstack과 이 문서가 충돌하면 이 문서를 따른다.
@@ -141,5 +141,6 @@ pstack과 이 문서가 충돌하면 이 문서를 따른다.
 | PR 크기 상한, branch·key 일치, 화면 증거 | `.agents/bin/workflow guard commit` |
 | 하네스 스크립트 문법과 workflow 회귀 | `.agents/bin/harness-check` (CI `harness` 작업) |
 | server lint·단위 테스트·타입 오류 | `pnpm lint`, `pnpm typecheck`, `pnpm test` (CI `server` 작업) |
+| app 타입 오류·단위 테스트 | `npm run typecheck`, `npm test` (CI `app` 작업) |
 | 비밀정보를 commit하지 않는다 | 없음(판단 필요) — 리뷰 |
 | 봇 도구 허용 목록과 반복 상한 | 없음(판단 필요) — 리뷰 |

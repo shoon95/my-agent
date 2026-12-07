@@ -12,6 +12,8 @@ export type Config = {
   lightModel: string;
   userName: string;
   timezone: string;
+  /** 웹 앱처럼 브라우저에서 부를 때 허용할 출처. 비우면 브라우저 요청을 허용하지 않는다(폰 앱은 상관없다). */
+  corsOrigins: string[];
 };
 
 export class ConfigError extends Error {}
@@ -40,5 +42,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     lightModel: env.LIGHT_MODEL || 'haiku',
     userName: env.USER_NAME || '사용자',
     timezone: env.TZ_NAME || 'Asia/Seoul',
+    corsOrigins: (env.CORS_ORIGINS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
   };
 }
