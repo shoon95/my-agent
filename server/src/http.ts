@@ -40,6 +40,10 @@ export class Router {
     return this.add('POST', path, handler, opts);
   }
 
+  patch(path: string, handler: Handler, opts: { public?: boolean } = {}) {
+    return this.add('PATCH', path, handler, opts);
+  }
+
   delete(path: string, handler: Handler, opts: { public?: boolean } = {}) {
     return this.add('DELETE', path, handler, opts);
   }
