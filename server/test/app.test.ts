@@ -102,6 +102,22 @@ test('/v1/chat은 빈 메시지와 JSON이 아닌 본문을 400으로 거절한�
   assert.equal(empty.status, 400);
   const bad = await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: '{' });
   assert.equal(bad.status, 400);
+test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', async () => {
+  const net = await import('node:net');
+  const port = (app.server.address() as AddressInfo).port;
+  const status = await new Promise<string>((resolve, reject) => {
+    const sock = net.connect(port, '127.0.0.1', () =>
+      sock.write('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'),
+    );
+    let data = '';
+    sock.on('data', (d) => {
+      data += d;
+    });
+    sock.on('end', () => resolve(data.split('\r\n')[0]));
+    sock.on('error', reject);
+  });
+  assert.match(status, / 400 /);
+  assert.equal((await fetch(`${base}/health`)).status, 200);
 });
 
 test('/v1/memory로 기억을 보고 지운다', async () => {

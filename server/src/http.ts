@@ -50,8 +50,14 @@ export class Router {
   }
 
   handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    const url = new URL(req.url ?? '/', 'http://localhost');
     try {
+      // 잘못된 형식의 경로(예: `GET //`)는 URL 해석에서 예외가 난다. try 안에서 400으로 답해야 서버가 꺼지지 않는다.
+      let url: URL;
+      try {
+        url = new URL(req.url ?? '/', 'http://localhost');
+      } catch {
+        throw new HttpError(400, 'bad_request', '요청 경로를 읽을 수 없어요.');
+      }
       const found = this.match(req.method ?? 'GET', url.pathname);
       if (!found) throw new HttpError(404, 'not_found', '없는 경로예요.');
       if (!found.route.public && !tokenOk(req.headers.authorization, this.appToken)) {
@@ -96,7 +102,7 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
   res.end(JSON.stringify(body));
 }
 
-/** 요청 본문을 JSON으로 읽는다. 1MB를 넘거나 JSON이 아니면 400. */
+/** 요청 본문을 JSON으로 읽는다. 1MB를 넘으면 413, JSON이 아니면 400. */
 export async function readJson<T>(req: IncomingMessage, limit = 1_000_000): Promise<T> {
   const chunks: Buffer[] = [];
   let size = 0;

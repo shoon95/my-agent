@@ -46,8 +46,13 @@ export function openDb(dataDir: string | ':memory:', migrations: readonly string
     file = path.join(dataDir, 'agent.db');
   }
   const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-  migrate(db, migrations);
+  try {
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    migrate(db, migrations);
+  } catch (e) {
+    db.close();
+    throw e;
+  }
   return db;
 }
 
