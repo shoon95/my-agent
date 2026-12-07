@@ -77,6 +77,34 @@ test('작업 폴더 안의 심볼릭 링크로 밖에 나가는 경로를 거절
   assert.equal(checkPaths('Write', { file_path: 'link/new.txt' }, ws).behavior, 'deny');
 });
 
+test('대상이 없는 심볼릭 링크로 작업 폴더 밖에 새 파일을 만들지 못한다', () => {
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-out-'));
+  fs.symlinkSync(path.join(outside, 'new.txt'), path.join(ws, 'dangling'));
+  fs.symlinkSync(path.join(outside, 'nodir', 'deep'), path.join(ws, 'dangling-dir'));
+  assert.equal(checkPaths('Write', { file_path: 'dangling' }, ws).behavior, 'deny');
+  assert.equal(checkPaths('Write', { file_path: 'dangling-dir/x.txt' }, ws).behavior, 'deny');
+  // 작업 폴더 안을 가리키는 끊긴 링크는 허용한다
+  fs.symlinkSync(path.join(ws, 'later.txt'), path.join(ws, 'inside-link'));
+  assert.equal(checkPaths('Write', { file_path: 'inside-link' }, ws).behavior, 'allow');
+  // 서로를 가리키는 링크는 거절한다
+  fs.symlinkSync(path.join(ws, 'loop-b'), path.join(ws, 'loop-a'));
+  fs.symlinkSync(path.join(ws, 'loop-a'), path.join(ws, 'loop-b'));
+  assert.equal(checkPaths('Write', { file_path: 'loop-a' }, ws).behavior, 'deny');
+});
+
+test('같은 도구 호출은 한 번만 판단해서 위임 횟수가 두 번 세어지지 않는다', () => {
+  const p = policy();
+  for (let i = 0; i < MAX_DELEGATIONS; i++) {
+    const input = { subagent_type: 'researcher' };
+    assert.equal(p.decideOnce(`t${i}`, 'Agent', input).behavior, 'allow');
+    // 훅과 canUseTool이 같은 호출로 두 번 불러도 같은 답
+    assert.equal(p.decideOnce(`t${i}`, 'Agent', input).behavior, 'allow');
+  }
+  assert.equal(p.decideOnce('t-over', 'Agent', { subagent_type: 'researcher' }).behavior, 'deny');
+  // 비서 본인이 맡은 봇의 읽기 도구를 직접 쓰면 거절
+  assert.equal(p.decideOnce('r1', 'Read', { file_path: 'a.txt' }).behavior, 'deny');
+});
+
 test('SDK 메시지를 위임 시작·끝 이벤트로 바꾼다', () => {
   const st: ConvertState = { delegated: new Set(), streamedText: '', model: 'm' };
   const assistant = {

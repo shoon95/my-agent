@@ -28,16 +28,11 @@ export class MemoryService {
   private readonly db: Db;
   private readonly store: Store;
   private readonly runner: AgentRunner;
-  private readonly opts: { model: string; cwd: string; env?: () => Record<string, string | undefined> };
+  private readonly opts: { model: string; cwd: string };
   private readonly userId: number;
 
   /** 기억은 store의 사람(userId) 것만 다룬다. */
-  constructor(
-    db: Db,
-    store: Store,
-    runner: AgentRunner,
-    opts: { model: string; cwd: string; env?: () => Record<string, string | undefined> },
-  ) {
+  constructor(db: Db, store: Store, runner: AgentRunner, opts: { model: string; cwd: string }) {
     this.db = db;
     this.store = store;
     this.runner = runner;
@@ -96,7 +91,6 @@ export class MemoryService {
       cwd: this.opts.cwd,
       maxTurns: 1,
       persistSession: false,
-      env: this.opts.env?.(),
     })) {
       if (e.type === 'done') done = e;
       // 모델 이름이 틀리거나 한도에 걸려 error로 끝나면 원인을 남긴다(기억이 안 쌓이는 이유를 알 수 있게).

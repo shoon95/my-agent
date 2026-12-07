@@ -32,8 +32,6 @@ export type ChatOptions = {
   };
   /** 위임한 일을 기록할 곳 */
   tasks?: TaskStore;
-  /** Claude 실행 환경변수(인증 정보 포함). 없으면 서버 프로세스 환경을 그대로 쓴다. */
-  env?: () => Record<string, string | undefined>;
 };
 
 /** 저장된 세션 파일이 없어서(서버 이전·컨테이너 재생성 등) 이어 갈 수 없다는 오류인지 */
@@ -129,7 +127,6 @@ export class ChatService {
           allowedTools: bot.tools,
           cwd: this.opts.cwd,
           agents: this.opts.bots?.delegates(bot.id),
-          env: this.opts.env?.(),
         })) {
           received = true;
           if (e.type === 'done') done = e;
