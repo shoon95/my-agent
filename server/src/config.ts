@@ -23,7 +23,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       `APP_TOKEN이 없거나 ${MIN_TOKEN_LENGTH}자보다 짧아요. .env에 넣어 주세요(예: openssl rand -hex 24).`,
     );
   }
-  const port = Number(env.PORT ?? 8787);
+  // 빈 값(PORT=)은 기본값으로 본다. Number('')는 0이라 그대로 두면 아무 포트에나 뜬다.
+  const port = Number(env.PORT?.trim() || 8787);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new ConfigError(`PORT가 올바른 숫자가 아니에요: ${env.PORT}`);
   }

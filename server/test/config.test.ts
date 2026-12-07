@@ -16,6 +16,11 @@ test('기본값을 채운다', () => {
   assert.ok(c.dataDir.endsWith('data'));
 });
 
+test('빈 PORT는 기본 포트를 쓴다', () => {
+  assert.equal(loadConfig({ APP_TOKEN: TOKEN, PORT: '' }).port, 8787);
+  assert.equal(loadConfig({ APP_TOKEN: TOKEN, PORT: '  ' }).port, 8787);
+});
+
 test('PORT가 숫자가 아니면 거절한다', () => {
   assert.throws(() => loadConfig({ APP_TOKEN: TOKEN, PORT: 'abc' }), ConfigError);
   assert.throws(() => loadConfig({ APP_TOKEN: TOKEN, PORT: '70000' }), ConfigError);
