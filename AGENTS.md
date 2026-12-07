@@ -130,7 +130,7 @@ PR을 만든 작성 세션에만 적용한다. 리뷰 봇이 띄운 리뷰어는
 
 1. 리뷰는 mate-dev의 공용 리뷰 봇(`~/agent-tools`, 1분 타이머)이 모든 PR에 똑같이 돌린다. 마지막 push 뒤 2분 동안 새 push가 없으면 Gemini와 맥락 없는 Claude가 코드 줄 스레드로 리뷰한다. 체크리스트는 base 브랜치의 `.agents/review/REVIEW.md`다. 초안(draft)과 `hold` 라벨 PR은 리뷰하지 않는다.
 2. Mac에서 올린 PR은 데스크톱 앱의 PR 모니터링(Auto-fix)을 켜서 리뷰 댓글과 CI 실패에 대응한다.
-3. 지적마다 하나로 정하고 해당 스레드에 답한다. 동의하지 않으면 근거를 달아 토론한다.
+3. 지적마다 fix·dismiss·ask 중 하나로 정하고 해당 스레드에 답한다. 동의하지 않으면 근거를 달아 토론한다.
    - 답글 다는 법: `gh api -X POST repos/shoon95/my-agent/pulls/<PR>/comments/<스레드 첫 댓글 id>/replies -F body=@<파일>`. mate-dev에서는 `python3 ~/agent-tools/pr_review.py reply <PR> --comment-id <id> --body-file <파일>`(스레드 목록은 `threads <PR>`).
    - 답글은 짧은 문장으로, 아래 틀로 줄을 나눠 쓴다. 첫 줄: `**반영했어요** (커밋)` / `**이건 그대로 둘게요**` / `**확인이 필요해요**` 중 하나. 다음 줄부터 항목: `- 바꾼 것: …` `- 확인한 방법: …`(반영) 또는 `- 이유: …`(그대로 둠) 또는 `- 물어볼 것: …`(확인 필요). 항목마다 한 문장.
    - fix: 실제 버그·회귀·오류 처리·요구사항 불일치·테스트 누락. 변경 범위 테스트 후 commit·push하고 커밋을 답글에 적는다.
