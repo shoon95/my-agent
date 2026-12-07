@@ -106,7 +106,7 @@ test('비서는 기억을 시스템 프롬프트로 받고, 답이 끝나면 기
     onReply: (u, r) => learned.push([u, r]),
   });
   await chat.send('안녕');
-  assert.match(runner.calls[0].systemPrompt, /사용자에 대해 기억하는 것:\n- \(profile\) 이름은 상훈/);
+  assert.match(runner.calls[0].prompt, /사용자에 대해 기억하는 것:\n- \(profile\) 이름은 상훈/);
   assert.deepEqual(learned, [['안녕', '답:안녕']]);
 });
 

@@ -17,6 +17,8 @@ type AuthState = {
   signIn: (r: AuthResult) => Promise<void>;
   signOut: () => Promise<void>;
   finishOnboarding: (avatarColor: string) => Promise<void>;
+  /** 비서 얼굴 색을 바꾼다(이 기기에 저장). */
+  setAvatar: (avatarColor: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -73,9 +75,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setOnboarded(true);
   }, []);
 
+  const setAvatar = useCallback(async (color: string) => {
+    await storage.set(AVATAR_KEY, color);
+    setAvatarColor(color);
+  }, []);
+
   const value = useMemo(
-    () => ({ ready, token, user, onboarded, avatarColor, signIn, signOut, finishOnboarding }),
-    [ready, token, user, onboarded, avatarColor, signIn, signOut, finishOnboarding],
+    () => ({ ready, token, user, onboarded, avatarColor, signIn, signOut, finishOnboarding, setAvatar }),
+    [ready, token, user, onboarded, avatarColor, signIn, signOut, finishOnboarding, setAvatar],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar } from '@/components/ui';
+import { AssistantPicker } from '@/components/AssistantPicker';
+import { Avatar, Button, ErrorText } from '@/components/ui';
 import { api, chatStream, type Message, type Task } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { AVATAR_COLORS, radius, space, text, useTheme } from '@/theme';
@@ -25,7 +26,8 @@ const CONNECT_CARDS = [
 
 export default function Chat() {
   const c = useTheme();
-  const { token, user, avatarColor, signOut } = useAuth();
+  const { token, user, avatarColor, signOut, setAvatar } = useAuth();
+  const [editing, setEditing] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [assistantName, setAssistantName] = useState('비서');
   const [draft, setDraft] = useState('');
@@ -110,11 +112,20 @@ export default function Chat() {
           borderBottomColor: c.line,
         }}
       >
-        <Avatar name={assistantName} color={color} size={36} />
-        <View style={{ flex: 1 }}>
-          <Text style={[text.heading, { color: c.ink }]}>{assistantName}</Text>
-          <Text style={[text.small, { color: c.muted }]}>{sending ? '답을 쓰는 중…' : `${user?.name ?? ''}님의 비서`}</Text>
-        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="비서 이름과 얼굴 바꾸기"
+          onPress={() => setEditing(true)}
+          style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, opacity: pressed ? 0.7 : 1 })}
+        >
+          <Avatar name={assistantName} color={color} size={36} />
+          <View style={{ flex: 1 }}>
+            <Text style={[text.heading, { color: c.ink }]}>{assistantName}</Text>
+            <Text style={[text.small, { color: c.muted }]}>
+              {sending ? '답을 쓰는 중…' : `${user?.name ?? ''}님의 비서 · 눌러서 바꾸기`}
+            </Text>
+          </View>
+        </Pressable>
         <Pressable accessibilityRole="button" onPress={signOut} hitSlop={12} style={{ padding: space.sm }}>
           <Text style={[text.small, { color: c.muted }]}>로그아웃</Text>
         </Pressable>
@@ -188,7 +199,70 @@ export default function Chat() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      {editing && token ? (
+        <EditAssistant
+          token={token}
+          name={assistantName}
+          color={color}
+          onClose={() => setEditing(false)}
+          onSaved={async (n, col) => {
+            setAssistantName(n);
+            await setAvatar(col);
+            setEditing(false);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
+  );
+}
+
+/** 비서 이름(직접 입력)과 얼굴 색을 언제든 바꾸는 창. 이름은 서버에 저장해 모든 기기에 같게 보인다. */
+function EditAssistant(props: {
+  token: string;
+  name: string;
+  color: string;
+  onClose: () => void;
+  onSaved: (name: string, color: string) => void | Promise<void>;
+}) {
+  const c = useTheme();
+  const [name, setName] = useState(props.name);
+  const [color, setColor] = useState(props.color);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    const next = name.trim();
+    if (!next) return setError('이름을 입력해 주세요.');
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateBot(props.token, 'assistant', { name: next });
+      await props.onSaved(next, color);
+    } catch {
+      setError('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal visible animationType="slide" onRequestClose={props.onClose} transparent={false}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+        <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.xxl }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={[text.title, { color: c.ink }]}>비서 바꾸기</Text>
+            <Pressable accessibilityRole="button" onPress={props.onClose} hitSlop={12} style={{ padding: space.sm }}>
+              <Text style={[text.body, { color: c.muted }]}>닫기</Text>
+            </Pressable>
+          </View>
+          <AssistantPicker name={name} color={color} onName={setName} onColor={setColor} />
+          <View style={{ gap: space.sm }}>
+            <ErrorText message={error} />
+            <Button label="저장" onPress={save} loading={busy} />
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
   );
 }
 

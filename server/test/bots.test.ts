@@ -74,7 +74,7 @@ test('봇마다 대화 스레드와 세션이 따로고, 봇의 모델·도구·
   assert.equal(runner.calls[2].resume, 's-2');
   assert.equal(runner.calls[1].model, 'sonnet');
   assert.deepEqual(runner.calls[1].allowedTools, ['WebSearch', 'WebFetch']);
-  assert.match(runner.calls[1].systemPrompt, /'리서처'을 맡고 있다/);
+  assert.match(runner.calls[1].prompt, /너의 이름과 역할: 리서처/);
   assert.deepEqual(runner.calls[1].agents, {});
   assert.deepEqual(Object.keys(runner.calls[0].agents ?? {}), ['researcher', 'developer']);
   assert.throws(() => chat.send('x', undefined, 'nope'), UnknownBotError);
@@ -117,4 +117,16 @@ test('결과가 오지 않은 위임과 서버 재시작 때 남은 일은 실�
   tasks.start('researcher', 'assistant', '남은 일', '');
   assert.equal(new TaskStore(db, 1).failStale(), 1);
   assert.equal(tasks.list({ status: 'running' }).length, 0);
+});
+
+test('바뀐 이름·기억은 대화를 이어 가도 다음 메시지부터 바로 반영된다', async () => {
+  const { bots, runner, chat } = setup();
+  await chat.send('안녕');
+  bots.update('assistant', { name: '자비스' });
+  await chat.send('너 이름이 뭐야?');
+  // 두 번째는 세션을 이어 가므로 시스템 프롬프트는 SDK가 무시한다. 이름은 메시지 앞 <맥락>으로 간다.
+  assert.equal(runner.calls[1].resume, 's-1');
+  assert.match(runner.calls[1].prompt, /^<맥락>\n너의 이름: 자비스/);
+  assert.match(runner.calls[1].prompt, /\n\n너 이름이 뭐야\?$/);
+  assert.doesNotMatch(runner.calls[1].systemPrompt, /자비스/);
 });
