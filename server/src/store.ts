@@ -27,15 +27,18 @@ type MessageRow = {
 /** 대화 기록, 사용량, 세션 id를 SQLite에 읽고 쓴다. */
 export class Store {
   private readonly db: Db;
+  readonly userId: number;
 
-  constructor(db: Db) {
+  /** 한 사람의 기록만 읽고 쓴다. 모든 질의에 user_id 조건이 붙는다. */
+  constructor(db: Db, userId: number) {
     this.db = db;
+    this.userId = userId;
   }
 
   addMessage(role: Message['role'], text: string, botId: string, now = Date.now()): Message {
     const r = this.db
-      .prepare('INSERT INTO messages(role, text, bot_id, created_at) VALUES (?, ?, ?, ?)')
-      .run(role, text, botId, now);
+      .prepare('INSERT INTO messages(user_id, role, text, bot_id, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(this.userId, role, text, botId, now);
     return { id: Number(r.lastInsertRowid), role, text, botId, createdAt: now };
   }
 
@@ -44,11 +47,13 @@ export class Store {
     const rows = (
       before
         ? this.db
-            .prepare('SELECT * FROM messages WHERE bot_id = ? AND id < ? ORDER BY id DESC LIMIT ?')
-            .all(botId, before, limit)
+            .prepare(
+              'SELECT * FROM messages WHERE user_id = ? AND bot_id = ? AND id < ? ORDER BY id DESC LIMIT ?',
+            )
+            .all(this.userId, botId, before, limit)
         : this.db
-            .prepare('SELECT * FROM messages WHERE bot_id = ? ORDER BY id DESC LIMIT ?')
-            .all(botId, limit)
+            .prepare('SELECT * FROM messages WHERE user_id = ? AND bot_id = ? ORDER BY id DESC LIMIT ?')
+            .all(this.userId, botId, limit)
     ) as MessageRow[];
     return rows.reverse().map((r) => ({
       id: r.id,
@@ -68,10 +73,10 @@ export class Store {
   ): void {
     this.db
       .prepare(
-        `INSERT INTO usage(kind, model, input_tokens, output_tokens, cache_read_tokens, cost_usd, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO usage(user_id, kind, model, input_tokens, output_tokens, cache_read_tokens, cost_usd, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(kind, model, u.inputTokens, u.outputTokens, u.cacheReadTokens, costUsd, now);
+      .run(this.userId, kind, model, u.inputTokens, u.outputTokens, u.cacheReadTokens, costUsd, now);
   }
 
   usageSince(since: number): UsageTotals {
@@ -80,14 +85,14 @@ export class Store {
         `SELECT COUNT(*) AS requests, COALESCE(SUM(input_tokens), 0) AS inputTokens,
                 COALESCE(SUM(output_tokens), 0) AS outputTokens, COALESCE(SUM(cache_read_tokens), 0) AS cacheReadTokens,
                 COALESCE(SUM(cost_usd), 0) AS costUsd
-         FROM usage WHERE created_at >= ?`,
+         FROM usage WHERE user_id = ? AND created_at >= ?`,
       )
-      .get(since) as UsageTotals;
+      .get(this.userId, since) as UsageTotals;
     return { ...r, costUsd: Math.round(r.costUsd * 10000) / 10000 };
   }
 
   getSession(botId: string): string | undefined {
-    const r = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(`session:${botId}`) as
+    const r = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(`session:${this.userId}:${botId}`) as
       | { v: string }
       | undefined;
     return r?.v;
@@ -96,6 +101,6 @@ export class Store {
   setSession(botId: string, sessionId: string): void {
     this.db
       .prepare('INSERT INTO kv(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v')
-      .run(`session:${botId}`, sessionId);
+      .run(`session:${this.userId}:${botId}`, sessionId);
   }
 }

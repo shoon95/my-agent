@@ -1,11 +1,13 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { User } from './accounts.ts';
 
 export type Ctx = {
   req: IncomingMessage;
   res: ServerResponse;
   params: Record<string, string>;
   url: URL;
+  /** 로그인한 회원. public 경로에서는 없을 수 있다. */
+  user: User;
 };
 
 export type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
@@ -23,13 +25,13 @@ export class HttpError extends Error {
   }
 }
 
-/** 작은 라우터. 경로의 `:이름` 조각은 params로 받는다. public이 아닌 경로는 앱 토큰이 맞아야 한다. */
+/** 작은 라우터. 경로의 `:이름` 조각은 params로 받는다. public이 아닌 경로는 로그인 세션이 있어야 한다. */
 export class Router {
   private routes: Route[] = [];
-  private readonly appToken: string;
+  private readonly authenticate: (authorization: string | undefined) => User | null;
 
-  constructor(appToken: string) {
-    this.appToken = appToken;
+  constructor(authenticate: (authorization: string | undefined) => User | null) {
+    this.authenticate = authenticate;
   }
 
   get(path: string, handler: Handler, opts: { public?: boolean } = {}) {
@@ -64,10 +66,11 @@ export class Router {
       }
       const found = this.match(req.method ?? 'GET', url.pathname);
       if (!found) throw new HttpError(404, 'not_found', '없는 경로예요.');
-      if (!found.route.public && !tokenOk(req.headers.authorization, this.appToken)) {
-        throw new HttpError(401, 'unauthorized', '앱 토큰이 없거나 맞지 않아요.');
+      const user = found.route.public ? null : this.authenticate(req.headers.authorization);
+      if (!found.route.public && !user) {
+        throw new HttpError(401, 'unauthorized', '로그인이 필요해요.');
       }
-      const body = await found.route.handler({ req, res, params: found.params, url });
+      const body = await found.route.handler({ req, res, params: found.params, url, user: user as User });
       if (!res.headersSent && body !== undefined) sendJson(res, 200, body);
     } catch (e) {
       if (res.headersSent) {
@@ -140,13 +143,4 @@ export function openSse(res: ServerResponse): (event: string, data: unknown) => 
 
 function split(path: string): string[] {
   return path.split('/').filter(Boolean);
-}
-
-/** `Authorization: Bearer <토큰>`을 시간 차이로 추측할 수 없게 비교한다. */
-export function tokenOk(header: string | undefined, expected: string): boolean {
-  const m = /^Bearer (.+)$/.exec(header ?? '');
-  if (!m) return false;
-  const a = Buffer.from(m[1]);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
 }

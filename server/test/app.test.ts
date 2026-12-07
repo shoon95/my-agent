@@ -3,14 +3,14 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
-import { tokenOk } from '../src/http.ts';
 import { FakeRunner } from './fake-runner.ts';
 
-const TOKEN = 'test-token-1234567890';
+const SIGNUP = 'signup-code-123456';
+let TOKEN = '';
 let base = '';
 const app = createApp(
   {
-    appToken: TOKEN,
+    signupCode: SIGNUP,
     port: 0,
     host: '127.0.0.1',
     dataDir: ':memory:',
@@ -22,11 +22,22 @@ const app = createApp(
   openDb(':memory:'),
   new FakeRunner(),
 );
-const auth = { authorization: `Bearer ${TOKEN}` };
+let auth: Record<string, string> = {};
 
 before(async () => {
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  const r = await fetch(`${base}/v1/auth/signup`, {
+    method: 'POST',
+    body: JSON.stringify({
+      email: 'me@example.invalid',
+      password: 'password-1',
+      name: '상훈',
+      signupCode: SIGNUP,
+    }),
+  });
+  TOKEN = ((await r.json()) as { token: string }).token;
+  auth = { authorization: `Bearer ${TOKEN}` };
 });
 
 after(() => {
@@ -51,19 +62,12 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 4);
+  assert.equal(body.schemaVersion, 5);
 });
 
 test('없는 경로는 404', async () => {
   const r = await fetch(`${base}/nope`, { headers: { authorization: `Bearer ${TOKEN}` } });
   assert.equal(r.status, 404);
-});
-
-test('토큰 비교는 Bearer 형식과 길이까지 본다', () => {
-  assert.equal(tokenOk(`Bearer ${TOKEN}`, TOKEN), true);
-  assert.equal(tokenOk(TOKEN, TOKEN), false);
-  assert.equal(tokenOk(`Bearer ${TOKEN}x`, TOKEN), false);
-  assert.equal(tokenOk(undefined, TOKEN), false);
 });
 
 test('/v1/chat은 SSE로 user → text → done을 보내고, 기록과 사용량에 남는다', async () => {
@@ -123,7 +127,9 @@ test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', asyn
 });
 
 test('/v1/memory로 기억을 보고 지운다', async () => {
-  app.memory.apply([{ op: 'add', content: '테스트 사실', category: 'other' }], new Set());
+  const me = app.accounts.user(1);
+  assert.ok(me);
+  app.scope(me).memory.apply([{ op: 'add', content: '테스트 사실', category: 'other' }], new Set());
   const list = (await (await fetch(`${base}/v1/memory`, { headers: auth })).json()) as {
     memories: { id: number; content: string }[];
   };

@@ -39,6 +39,8 @@ export type RunOptions = {
   persistSession?: boolean;
   /** 일을 맡길 수 있는 다른 봇들. 있으면 위임 도구(Agent)와 그 봇들의 도구를 허용한다. */
   agents?: Record<string, AgentDefinitionLite>;
+  /** Claude Code 실행 환경변수. 주면 process.env 대신 이것만 넘긴다(인증 정보를 고를 때). */
+  env?: Record<string, string | undefined>;
 };
 
 export interface AgentRunner {
@@ -67,6 +69,7 @@ export class SdkRunner implements AgentRunner {
         maxTurns: opts.maxTurns,
         persistSession: opts.persistSession,
         agents: Object.keys(agents).length ? agents : undefined,
+        env: opts.env,
         // 이 컴퓨터의 사용자·프로젝트 설정(권한, 훅, CLAUDE.md)을 읽지 않는다.
         settingSources: [],
         // allowedTools에 넣으면 SDK가 canUseTool을 건너뛰므로, 허용·거절을 모두 이 함수에서 정한다.

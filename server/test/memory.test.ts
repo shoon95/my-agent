@@ -8,7 +8,7 @@ import { FakeRunner } from './fake-runner.ts';
 
 function setup(replyText: string) {
   const db = openDb(':memory:');
-  const store = new Store(db);
+  const store = new Store(db, 1);
   const runner = new FakeRunner();
   runner.next = () => [
     {

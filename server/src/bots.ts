@@ -74,31 +74,48 @@ type Row = {
   updated_at: number;
 };
 
-/** 봇 정의를 DB에 두고 읽고 쓴다. 처음 뜰 때 기본 봇(비서·리서처·개발자)이 없으면 만든다. */
+/** 한 사람의 봇 정의를 DB에 두고 읽고 쓴다. 처음 쓸 때 기본 봇(비서·리서처·개발자)이 없으면 만든다. */
 export class BotRegistry {
   private readonly db: Db;
+  private readonly userId: number;
 
-  constructor(db: Db, opts: { mainModel?: string } = {}, now = Date.now()) {
+  constructor(db: Db, userId: number, opts: { mainModel?: string } = {}, now = Date.now()) {
     this.db = db;
+    this.userId = userId;
     for (const b of DEFAULT_BOTS) {
       const model = b.id === ASSISTANT_ID && opts.mainModel ? opts.mainModel : b.model;
       this.db
         .prepare(
-          `INSERT OR IGNORE INTO bots(id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          `INSERT OR IGNORE INTO bots(user_id, id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
         )
-        .run(b.id, b.name, b.title, b.description, b.systemPrompt, JSON.stringify(b.tools), model, now, now);
+        .run(
+          userId,
+          b.id,
+          b.name,
+          b.title,
+          b.description,
+          b.systemPrompt,
+          JSON.stringify(b.tools),
+          model,
+          now,
+          now,
+        );
     }
   }
 
   list(): Bot[] {
-    return (this.db.prepare('SELECT * FROM bots ORDER BY builtin DESC, created_at').all() as Row[]).map(
-      toBot,
-    );
+    return (
+      this.db
+        .prepare('SELECT * FROM bots WHERE user_id = ? ORDER BY builtin DESC, created_at, rowid')
+        .all(this.userId) as Row[]
+    ).map(toBot);
   }
 
   get(id: string): Bot | undefined {
-    const r = this.db.prepare('SELECT * FROM bots WHERE id = ?').get(id) as Row | undefined;
+    const r = this.db.prepare('SELECT * FROM bots WHERE user_id = ? AND id = ?').get(this.userId, id) as
+      | Row
+      | undefined;
     return r && toBot(r);
   }
 
@@ -118,10 +135,11 @@ export class BotRegistry {
     };
     this.db
       .prepare(
-        `INSERT INTO bots(id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        `INSERT INTO bots(user_id, id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
       )
       .run(
+        this.userId,
         id,
         bot.name,
         bot.title,
@@ -149,7 +167,7 @@ export class BotRegistry {
     this.db
       .prepare(
         `UPDATE bots SET name = ?, title = ?, description = ?, system_prompt = ?, tools = ?, model = ?, updated_at = ?
-         WHERE id = ?`,
+         WHERE user_id = ? AND id = ?`,
       )
       .run(
         next.name,
@@ -159,6 +177,7 @@ export class BotRegistry {
         JSON.stringify(next.tools),
         next.model,
         now,
+        this.userId,
         id,
       );
     return this.get(id) as Bot;

@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { Accounts, hashPassword, verifyPassword } from '../src/accounts.ts';
+import { createApp } from '../src/app.ts';
+import { MIGRATIONS, openDb } from '../src/db.ts';
+import type { HttpError } from '../src/http.ts';
+import { FakeRunner } from './fake-runner.ts';
+
+const CODE = 'signup-code-123456';
+const me = { email: 'Me@Example.invalid', password: 'password-1', name: '상훈', signupCode: CODE };
+
+test('가입 코드가 맞아야 가입하고, 이메일·비밀번호를 검사한다', () => {
+  const acc = new Accounts(openDb(':memory:'), CODE);
+  assert.throws(() => acc.signup({ ...me, signupCode: 'wrong' }), /가입 코드/);
+  assert.throws(() => acc.signup({ ...me, email: 'nope' }), /이메일/);
+  assert.throws(() => acc.signup({ ...me, password: 'short' }), /8자/);
+  const { user, token } = acc.signup(me);
+  assert.equal(user.email, 'me@example.invalid');
+  assert.ok(token.length > 30);
+  assert.throws(() => acc.signup({ ...me, email: 'ME@example.invalid' }), /이미 가입/);
+});
+
+test('여러 기기에서 동시에 로그인하고, 한 기기만 로그아웃할 수 있다', () => {
+  const acc = new Accounts(openDb(':memory:'), CODE);
+  const phone = acc.signup({ ...me, device: '폰' }).token;
+  const tablet = acc.login({ email: me.email, password: me.password, device: '태블릿' }).token;
+  assert.notEqual(phone, tablet);
+  assert.equal(acc.authenticate(`Bearer ${phone}`)?.name, '상훈');
+  assert.equal(acc.authenticate(`Bearer ${tablet}`)?.name, '상훈');
+  assert.deepEqual(
+    acc
+      .sessions(1)
+      .map((s) => s.device)
+      .sort(),
+    ['태블릿', '폰'],
+  );
+  acc.logout(`Bearer ${phone}`);
+  assert.equal(acc.authenticate(`Bearer ${phone}`), null);
+  assert.ok(acc.authenticate(`Bearer ${tablet}`));
+});
+
+test('틀린 비밀번호와 없는 이메일은 같은 답이다', () => {
+  const acc = new Accounts(openDb(':memory:'), CODE);
+  acc.signup(me);
+  const a = (() => {
+    try {
+      acc.login({ email: me.email, password: 'wrong-pass' });
+    } catch (e) {
+      return (e as HttpError).code;
+    }
+  })();
+  const b = (() => {
+    try {
+      acc.login({ email: 'other@example.invalid', password: 'x' });
+    } catch (e) {
+      return (e as HttpError).code;
+    }
+  })();
+  assert.equal(a, 'bad_login');
+  assert.equal(a, b);
+  assert.equal(acc.authenticate('Bearer nope'), null);
+  assert.equal(acc.authenticate(undefined), null);
+});
+
+test('비밀번호는 원문 없이 scrypt 해시로만 저장한다', () => {
+  const h = hashPassword('password-1');
+  assert.match(h, /^scrypt\$/);
+  assert.ok(!h.includes('password-1'));
+  assert.equal(verifyPassword('password-1', h), true);
+  assert.equal(verifyPassword('password-2', h), false);
+  assert.equal(verifyPassword('x', 'plain'), false);
+});
+
+test('회원끼리 대화·기억·봇·할 일이 섞이지 않는다', async () => {
+  const app = createApp(
+    {
+      signupCode: CODE,
+      port: 0,
+      host: '127.0.0.1',
+      dataDir: ':memory:',
+      mainModel: 'sonnet',
+      lightModel: 'haiku',
+      userName: '',
+      timezone: 'UTC',
+    },
+    openDb(':memory:'),
+    new FakeRunner(),
+  );
+  const a = app.accounts.signup(me).user;
+  const b = app.accounts.signup({ ...me, email: 'b@example.invalid', name: '가족' }).user;
+  const sa = app.scope(a);
+  const sb = app.scope(b);
+  await sa.chat.send('A의 비밀');
+  sa.memory.apply([{ op: 'add', content: 'A는 커피를 좋아한다', category: 'preference' }], new Set());
+  sa.bots.create({ name: 'Mailer', title: '메일', description: '메일 정리' });
+  sa.tasks.start('researcher', 'assistant', 'A의 일', '');
+  assert.equal(sb.store.listMessages('assistant').length, 0);
+  assert.equal(sb.memory.list().length, 0);
+  assert.equal(sb.bots.get('mailer'), undefined);
+  assert.equal(sb.tasks.list().length, 0);
+  assert.equal(sb.store.usageSince(0).requests, 0);
+  const victim = sa.memory.list()[0].id;
+  assert.equal(sb.memory.remove(victim), false);
+  assert.equal(sa.memory.list().length, 1);
+  // 같은 회원은 같은 대화 차례(큐)를 쓴다
+  assert.equal(app.scope(a), sa);
+  // 새 회원도 기본 봇 세 명을 받는다
+  assert.equal(sb.bots.list().length, 3);
+});
+
+test('계정 도입 전 데이터는 첫 가입자 것으로 옮겨진다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-mig-'));
+  const old = openDb(dir, MIGRATIONS.slice(0, 4));
+  old
+    .prepare(
+      "INSERT INTO messages(role, text, bot_id, created_at) VALUES ('user', '예전 대화', 'assistant', 1)",
+    )
+    .run();
+  old
+    .prepare(
+      "INSERT INTO bots(id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at) VALUES ('researcher', '리서처', '조사', 'd', 'p', '[]', 'sonnet', 1, 1, 1)",
+    )
+    .run();
+  old.prepare("INSERT INTO kv(k, v) VALUES ('session:assistant', 's-old')").run();
+  old.close();
+  const db = openDb(dir);
+  const acc = new Accounts(db, CODE);
+  const first = acc.signup(me).user;
+  assert.equal(first.id, 1);
+  const row = db.prepare('SELECT user_id, text FROM messages').get() as { user_id: number; text: string };
+  assert.deepEqual({ ...row }, { user_id: 1, text: '예전 대화' });
+  assert.equal(
+    (db.prepare("SELECT v FROM kv WHERE k = 'session:1:assistant'").get() as { v: string }).v,
+    's-old',
+  );
+  assert.equal((db.prepare('SELECT user_id FROM bots').get() as { user_id: number }).user_id, 1);
+  db.close();
+});

@@ -32,6 +32,8 @@ export type ChatOptions = {
   };
   /** 위임한 일을 기록할 곳 */
   tasks?: TaskStore;
+  /** Claude 실행 환경변수(인증 정보 포함). 없으면 서버 프로세스 환경을 그대로 쓴다. */
+  env?: () => Record<string, string | undefined>;
 };
 
 /** 봇 실행 오류를 사용자가 할 일이 보이는 문장으로 바꾼다. */
@@ -112,6 +114,7 @@ export class ChatService {
         allowedTools: bot.tools,
         cwd: this.opts.cwd,
         agents: this.opts.bots?.delegates(bot.id),
+        env: this.opts.env?.(),
       })) {
         if (e.type === 'done') done = e;
         else if (e.type === 'error') emit({ type: 'error', message: e.message });
