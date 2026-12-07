@@ -19,6 +19,7 @@ const app = createApp(
     userName: '사용자',
     timezone: 'UTC',
     corsOrigins: ['http://localhost:8081'],
+    trustedProxies: [],
   },
   openDb(':memory:'),
   new FakeRunner(),

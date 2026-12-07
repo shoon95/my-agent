@@ -28,3 +28,15 @@ test('오늘·이번 달 시작은 서버 시간대가 아니라 설정 시간�
   const utc = periodStarts(now, 'UTC');
   assert.equal(new Date(utc.day).toISOString(), '2026-12-06T00:00:00.000Z');
 });
+
+test('접속 주소: 믿는 프록시에서 온 요청만 X-Forwarded-For를 읽는다', async () => {
+  const { clientAddress } = await import('../src/http.ts');
+  const proxy = ['100.64.0.1'];
+  // 프록시가 아닌 곳에서 보낸 헤더는 위조일 수 있어 무시한다
+  assert.equal(clientAddress('203.0.113.9', '1.2.3.4', proxy), '203.0.113.9');
+  // 프록시 뒤: 오른쪽부터 프록시가 아닌 첫 주소(앞쪽은 클라이언트가 꾸며 넣을 수 있다)
+  assert.equal(clientAddress('100.64.0.1', '6.6.6.6, 198.51.100.7', proxy), '198.51.100.7');
+  assert.equal(clientAddress('100.64.0.1', undefined, proxy), '100.64.0.1');
+  assert.equal(clientAddress('100.64.0.1', '1.1.1.1', []), '100.64.0.1');
+  assert.equal(clientAddress(undefined, undefined, proxy), 'unknown');
+});

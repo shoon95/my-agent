@@ -7,7 +7,7 @@ import { type BotInput, BotRegistry } from './bots.ts';
 import { ASSISTANT_ID, type ChatEvent, ChatService, UnknownBotError } from './chat.ts';
 import type { Config } from './config.ts';
 import { type Db, schemaVersion } from './db.ts';
-import { HttpError, openSse, Router, readJson } from './http.ts';
+import { clientAddress, HttpError, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
 import { Store } from './store.ts';
 import { type TaskStatus, TaskStore } from './tasks.ts';
@@ -111,7 +111,10 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
   /** 가입. 서버의 가입 코드가 맞아야 한다. 가입하면 바로 이 기기의 세션 토큰을 준다. */
   router.publicPost('/v1/auth/signup', async ({ req }) => accounts.signup(await readJson(req)));
   router.publicPost('/v1/auth/login', async ({ req }) =>
-    accounts.login(await readJson(req), req.socket.remoteAddress ?? 'unknown'),
+    accounts.login(
+      await readJson(req),
+      clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for'], config.trustedProxies),
+    ),
   );
   /** 이 기기만 로그아웃한다. 다른 기기 세션은 그대로다. */
   router.post('/v1/auth/logout', ({ req }) => {

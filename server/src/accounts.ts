@@ -56,15 +56,15 @@ export class Accounts {
     const input = body(raw);
     const email = str(input.email).trim().toLowerCase();
     const keys = [`email:${email}`, `client:${client}`];
-    this.limiter.check(keys, now);
+    // 확인과 동시에 시도를 먼저 센다. scrypt를 기다리는 동안 들어온 동시 요청도 제한에 걸리게.
+    this.limiter.begin(keys, now);
     const row = this.db.prepare('SELECT * FROM users WHERE email = ?').get(email) as UserRow | undefined;
     // 없는 이메일도 가짜 해시로 한 번 계산해서 걸리는 시간을 맞춘다.
     const ok = await verifyPassword(str(input.password), row?.password_hash ?? (await dummyHash()));
     if (!row || !ok) {
-      this.limiter.fail(keys, now);
       throw new HttpError(401, 'bad_login', '이메일이나 비밀번호가 맞지 않아요.');
     }
-    this.limiter.reset(`email:${email}`);
+    this.limiter.succeed(keys, now);
     return { user: toUser(row), token: this.openSession(row.id, input.device, now) };
   }
 
@@ -171,25 +171,32 @@ function str(v: unknown): string {
 export class LoginLimiter {
   static readonly LIMIT = 5;
   static readonly WINDOW_MS = 15 * 60 * 1000;
-  private readonly fails = new Map<string, number[]>();
+  /** 키별 최근 시도 시각. 실패만이 아니라 진행 중인 시도도 센다. */
+  private readonly attempts = new Map<string, number[]>();
 
-  check(keys: string[], now: number): void {
+  /** 막힌 키가 있으면 429를 던지고, 아니면 이번 시도를 모든 키에 먼저 기록한다. */
+  begin(keys: string[], now: number): void {
     for (const k of keys) {
       if (this.recent(k, now).length >= LoginLimiter.LIMIT) {
         throw new HttpError(429, 'too_many_attempts', '로그인 시도가 너무 많아요. 15분 뒤 다시 해 주세요.');
       }
     }
+    for (const k of keys) this.attempts.set(k, [...this.recent(k, now), now]);
   }
 
-  fail(keys: string[], now: number): void {
-    for (const k of keys) this.fails.set(k, [...this.recent(k, now), now]);
-  }
-
-  reset(key: string): void {
-    this.fails.delete(key);
+  /** 로그인에 성공하면 이번 시도를 되돌린다. 첫 키(이메일)는 기록을 모두 비운다. */
+  succeed(keys: string[], now: number): void {
+    const [first, ...rest] = keys;
+    if (first) this.attempts.delete(first);
+    for (const k of rest) {
+      const list = this.recent(k, now);
+      const i = list.lastIndexOf(now);
+      if (i >= 0) list.splice(i, 1);
+      this.attempts.set(k, list);
+    }
   }
 
   private recent(key: string, now: number): number[] {
-    return (this.fails.get(key) ?? []).filter((t) => now - t < LoginLimiter.WINDOW_MS);
+    return (this.attempts.get(key) ?? []).filter((t) => now - t < LoginLimiter.WINDOW_MS);
   }
 }

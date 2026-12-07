@@ -96,6 +96,26 @@ test('같은 곳에서 여러 이메일로 계속 틀려도 막는다', async ()
   );
 });
 
+test('동시에 몰려온 시도도 제한을 넘지 못한다(확인과 동시에 센다)', async () => {
+  const acc = new Accounts(openDb(':memory:'), CODE);
+  await acc.signup(me);
+  const results = await Promise.all(
+    Array.from({ length: 12 }, (_, i) =>
+      code(acc.login({ email: me.email, password: `bad-${i}` }, `c${i}`, 5)),
+    ),
+  );
+  assert.equal(results.filter((r) => r === 'bad_login').length, LoginLimiter.LIMIT);
+  assert.equal(results.filter((r) => r === 'too_many_attempts').length, 12 - LoginLimiter.LIMIT);
+});
+
+test('로그인에 성공한 시도는 접속 주소 제한에 쌓이지 않는다', async () => {
+  const acc = new Accounts(openDb(':memory:'), CODE);
+  await acc.signup(me);
+  for (let i = 0; i < LoginLimiter.LIMIT + 2; i++) {
+    assert.ok((await acc.login({ email: me.email, password: me.password }, 'home', 10)).token);
+  }
+});
+
 test('비밀번호는 원문 없이 scrypt 해시로만 저장한다', async () => {
   const h = await hashPassword('password-1');
   assert.match(h, /^scrypt\$/);
@@ -117,6 +137,7 @@ test('회원끼리 대화·기억·봇·할 일이 섞이지 않는다', async (
       userName: '',
       timezone: 'UTC',
       corsOrigins: ['http://localhost:8081'],
+      trustedProxies: [],
     },
     openDb(':memory:'),
     new FakeRunner(),
