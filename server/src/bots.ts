@@ -119,7 +119,8 @@ export class BotRegistry {
     return r && toBot(r);
   }
 
-  create(input: BotInput & { id?: string }, now = Date.now()): Bot {
+  create(raw: BotInput & { id?: string }, now = Date.now()): Bot {
+    const input = checkInput(raw);
     const name = req(input.name, 'name');
     const id = input.id ?? slug(name, now);
     if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id))
@@ -153,7 +154,8 @@ export class BotRegistry {
     return this.get(id) as Bot;
   }
 
-  update(id: string, input: BotInput, now = Date.now()): Bot {
+  update(id: string, raw: BotInput, now = Date.now()): Bot {
+    const input = checkInput(raw);
     const cur = this.get(id);
     if (!cur) throw new HttpError(404, 'not_found', '없는 봇이에요.');
     const next = {
@@ -161,7 +163,7 @@ export class BotRegistry {
       title: input.title?.trim() || cur.title,
       description: input.description?.trim() || cur.description,
       systemPrompt: input.systemPrompt?.trim() || cur.systemPrompt,
-      tools: input.tools ? checkTools(input.tools) : cur.tools,
+      tools: input.tools !== undefined ? checkTools(input.tools) : cur.tools,
       model: input.model?.trim() || cur.model,
     };
     this.db
@@ -234,4 +236,19 @@ function slug(name: string, now: number): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
   return base.length >= 2 ? base.slice(0, 30) : `bot-${now.toString(36)}`;
+}
+
+const STRING_FIELDS = ['id', 'name', 'title', 'description', 'systemPrompt', 'model'] as const;
+
+/** 요청 본문 검사: 객체여야 하고, 문자열 칸에 다른 값(숫자·null 등)이 오면 400. */
+function checkInput<T extends BotInput & { id?: string }>(raw: T): T {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpError(400, 'bad_body', '봇 정보는 객체여야 해요.');
+  }
+  for (const f of STRING_FIELDS) {
+    const v = (raw as Record<string, unknown>)[f];
+    if (v !== undefined && typeof v !== 'string')
+      throw new HttpError(400, 'bad_field', `${f}는 문자열이어야 해요.`);
+  }
+  return raw;
 }

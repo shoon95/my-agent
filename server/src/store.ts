@@ -91,6 +91,23 @@ export class Store {
     return { ...r, costUsd: Math.round(r.costUsd * 10000) / 10000 };
   }
 
+  /** 여러 저장을 한 번에(전부 되거나 전부 안 되게) 한다. */
+  transaction<T>(fn: () => T): T {
+    this.db.exec('BEGIN');
+    try {
+      const r = fn();
+      this.db.exec('COMMIT');
+      return r;
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+
+  clearSession(botId: string): void {
+    this.db.prepare('DELETE FROM kv WHERE k = ?').run(`session:${this.userId}:${botId}`);
+  }
+
   getSession(botId: string): string | undefined {
     const r = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(`session:${this.userId}:${botId}`) as
       | { v: string }

@@ -80,8 +80,8 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
       if (e instanceof UnknownBotError) throw new HttpError(404, 'not_found', '없는 봇이에요.');
       throw e;
     }
-    const body = await readJson<{ text?: unknown }>(req);
-    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const body = await readJson<{ text?: unknown } | null>(req);
+    const text = body && typeof body === 'object' && typeof body.text === 'string' ? body.text.trim() : '';
     if (!text) throw new HttpError(400, 'empty', '보낼 내용이 없어요.');
     if (text.length > MAX_MESSAGE_CHARS) throw new HttpError(400, 'too_long', '메시지가 너무 길어요.');
     const send = openSse(res);
@@ -100,18 +100,19 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
   }
 
   function listMessages(url: URL, user: User, botId: string) {
-    const limit = Math.min(Number(url.searchParams.get('limit') ?? 50) || 50, 200);
-    const before = Number(url.searchParams.get('before')) || undefined;
+    const { limit, before } = pageParams(url);
     return { messages: scope(user).store.listMessages(botId, limit, before) };
   }
 
   // 배포 상태 확인용. 인증 없이 열려 있으니 민감한 정보는 넣지 않는다.
-  router.get('/health', () => ({ ok: true }), { public: true });
+  router.publicGet('/health', () => ({ ok: true }));
 
   // --- 회원
   /** 가입. 서버의 가입 코드가 맞아야 한다. 가입하면 바로 이 기기의 세션 토큰을 준다. */
-  router.post('/v1/auth/signup', async ({ req }) => accounts.signup(await readJson(req)), { public: true });
-  router.post('/v1/auth/login', async ({ req }) => accounts.login(await readJson(req)), { public: true });
+  router.publicPost('/v1/auth/signup', async ({ req }) => accounts.signup(await readJson(req)));
+  router.publicPost('/v1/auth/login', async ({ req }) =>
+    accounts.login(await readJson(req), req.socket.remoteAddress ?? 'unknown'),
+  );
   /** 이 기기만 로그아웃한다. 다른 기기 세션은 그대로다. */
   router.post('/v1/auth/logout', ({ req }) => {
     accounts.logout(req.headers.authorization);
@@ -161,20 +162,15 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
   router.get('/v1/tasks', ({ url, user }) => {
     const status = url.searchParams.get('status') as TaskStatus | null;
     return {
-      tasks: scope(user).tasks.list({
-        status: status ?? undefined,
-        limit: Number(url.searchParams.get('limit')) || 50,
-      }),
+      tasks: scope(user).tasks.list({ status: status ?? undefined, limit: pageParams(url).limit }),
     };
   });
 
   // --- 사용량, 기억
-  /** 오늘·이번 달 사용량(서버 시간대 기준). 구독으로 쓰면 costUsd는 API 요금으로 환산한 값이다. */
+  /** 오늘·이번 달 사용량(설정 시간대 TZ_NAME 기준). 구독으로 쓰면 costUsd는 API 요금으로 환산한 값이다. */
   router.get('/v1/usage', ({ user }) => {
     const { store } = scope(user);
-    const now = new Date();
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const { day, month } = periodStarts(Date.now(), config.timezone);
     return { today: store.usageSince(day), month: store.usageSince(month) };
   });
 
@@ -190,4 +186,44 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
 
   const server = createServer(router.handle);
   return { server, router, db, accounts, scope };
+}
+
+/** 목록 쿼리: limit은 1~200 정수(기본 50), before는 양의 정수일 때만 쓴다. */
+export function pageParams(url: URL): { limit: number; before?: number } {
+  const raw = Math.trunc(Number(url.searchParams.get('limit') ?? 50));
+  const limit = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 200) : 50;
+  const b = Math.trunc(Number(url.searchParams.get('before')));
+  return { limit, before: Number.isFinite(b) && b > 0 ? b : undefined };
+}
+
+/** 주어진 시간대에서 오늘 0시와 이번 달 1일 0시(밀리초). 서버 OS 시간대(Docker는 보통 UTC)와 상관없다. */
+export function periodStarts(now: number, timeZone: string): { day: number; month: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  // 그 시간대의 지금 시각을 UTC처럼 읽은 값과 실제 시각의 차이가 시간대 오프셋이다.
+  const asUtc = Date.UTC(
+    +parts.year,
+    +parts.month - 1,
+    +parts.day,
+    +parts.hour,
+    +parts.minute,
+    +parts.second,
+  );
+  const offset = asUtc - Math.floor(now / 1000) * 1000;
+  return {
+    day: Date.UTC(+parts.year, +parts.month - 1, +parts.day) - offset,
+    month: Date.UTC(+parts.year, +parts.month - 1, 1) - offset,
+  };
 }

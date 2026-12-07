@@ -99,6 +99,8 @@ export class MemoryService {
       env: this.opts.env?.(),
     })) {
       if (e.type === 'done') done = e;
+      // 모델 이름이 틀리거나 한도에 걸려 error로 끝나면 원인을 남긴다(기억이 안 쌓이는 이유를 알 수 있게).
+      else if (e.type === 'error') console.error('기억 추출 실패:', e.message);
     }
     if (!done) return;
     this.store.recordUsage('memory', done.model, done.usage, done.costUsd);

@@ -176,3 +176,77 @@ test('봇을 만들면 온보딩 메시지가 남고, 봇 대화·목록·할 �
   );
   assert.equal((await fetch(`${base}/v1/tasks?status=running`, { headers: auth })).status, 200);
 });
+
+test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {
+  const r = await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: 'null' });
+  assert.equal(r.status, 400);
+});
+
+test('/v1/messages는 limit·before로 나눠 받는다', async () => {
+  const all = (await (await fetch(`${base}/v1/messages?limit=200`, { headers: auth })).json()) as {
+    messages: { id: number }[];
+  };
+  assert.ok(all.messages.length >= 2);
+  const last = all.messages.at(-1)?.id ?? 0;
+  const page = (await (
+    await fetch(`${base}/v1/messages?limit=1&before=${last}`, { headers: auth })
+  ).json()) as {
+    messages: { id: number }[];
+  };
+  assert.equal(page.messages.length, 1);
+  assert.ok(page.messages[0].id < last);
+});
+
+test('HTTP로 로그인·내 기기 목록·한 기기 로그아웃이 되고, 다른 회원의 데이터는 보이지 않는다', async () => {
+  const signup = await fetch(`${base}/v1/auth/signup`, {
+    method: 'POST',
+    body: JSON.stringify({
+      email: 'other@example.invalid',
+      password: 'password-2',
+      name: '다른',
+      signupCode: SIGNUP,
+    }),
+  });
+  const other = ((await signup.json()) as { token: string }).token;
+  const login = await fetch(`${base}/v1/auth/login`, {
+    method: 'POST',
+    body: JSON.stringify({ email: 'other@example.invalid', password: 'password-2', device: '태블릿' }),
+  });
+  assert.equal(login.status, 200);
+  const tablet = ((await login.json()) as { token: string }).token;
+  const meRes = (await (
+    await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${tablet}` } })
+  ).json()) as {
+    user: { name: string };
+    sessions: unknown[];
+  };
+  assert.equal(meRes.user.name, '다른');
+  assert.equal(meRes.sessions.length, 2);
+  // 처음 회원(auth)의 대화는 다른 회원 토큰으로 보이지 않는다
+  const mine = (await (await fetch(`${base}/v1/messages`, { headers: auth })).json()) as {
+    messages: unknown[];
+  };
+  const theirs = (await (
+    await fetch(`${base}/v1/messages`, { headers: { authorization: `Bearer ${other}` } })
+  ).json()) as {
+    messages: unknown[];
+  };
+  assert.ok(mine.messages.length > 0);
+  assert.equal(theirs.messages.length, 0);
+  // 한 기기만 로그아웃
+  assert.equal(
+    (
+      await fetch(`${base}/v1/auth/logout`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tablet}` },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${tablet}` } })).status,
+    401,
+  );
+  assert.equal((await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${other}` } })).status, 200);
+  assert.equal((await fetch(`${base}/v1/auth/login`, { method: 'POST', body: 'null' })).status, 400);
+});

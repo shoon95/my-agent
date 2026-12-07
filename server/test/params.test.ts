@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { pageParams, periodStarts } from '../src/app.ts';
+
+const u = (q: string) => new URL(`http://x/v1/messages${q}`);
+
+test('limit은 1~200 정수로 자르고, 음수·0·숫자 아님은 기본 50', () => {
+  assert.deepEqual(pageParams(u('')), { limit: 50, before: undefined });
+  assert.equal(pageParams(u('?limit=-1')).limit, 50);
+  assert.equal(pageParams(u('?limit=0')).limit, 50);
+  assert.equal(pageParams(u('?limit=abc')).limit, 50);
+  assert.equal(pageParams(u('?limit=999')).limit, 200);
+  assert.equal(pageParams(u('?limit=7.9')).limit, 7);
+});
+
+test('before는 양의 정수일 때만 쓴다', () => {
+  assert.equal(pageParams(u('?before=10')).before, 10);
+  assert.equal(pageParams(u('?before=0')).before, undefined);
+  assert.equal(pageParams(u('?before=-3')).before, undefined);
+});
+
+test('오늘·이번 달 시작은 서버 시간대가 아니라 설정 시간대 기준이다', () => {
+  // 2026-12-07 01:30 KST = 2026-12-06 16:30 UTC
+  const now = Date.UTC(2026, 11, 6, 16, 30);
+  const seoul = periodStarts(now, 'Asia/Seoul');
+  assert.equal(new Date(seoul.day).toISOString(), '2026-12-06T15:00:00.000Z'); // 12/7 0시 KST
+  assert.equal(new Date(seoul.month).toISOString(), '2026-11-30T15:00:00.000Z'); // 12/1 0시 KST
+  const utc = periodStarts(now, 'UTC');
+  assert.equal(new Date(utc.day).toISOString(), '2026-12-06T00:00:00.000Z');
+});
