@@ -16,6 +16,8 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
 
   async function submit() {
+    // 키보드 완료 키로도 불리므로 버튼과 같은 조건으로 막는다(중복·빈 요청 방지).
+    if (busy || !email || !password) return;
     setBusy(true);
     setError(null);
     try {

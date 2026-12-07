@@ -89,6 +89,7 @@ pstack과 이 문서가 충돌하면 이 문서를 따른다.
 - React Native 성능·패턴: `.agents/skills/react-native-skills/`
 - 디자인 결정(토큰, 컴포넌트 규칙)은 `app/DESIGN.md`에 모은다. 화면은 이 문서와 토큰만 쓰고 색·간격 값을 화면 코드에 직접 쓰지 않는다.
 - 스킬 지시가 서로 충돌하면 이 문서 → `app/DESIGN.md` → impeccable → ui-ux-pro-max 순서로 따른다.
+- 앱(Expo)은 SDK마다 API가 바뀐다. Expo·React Native API를 쓰기 전에 `app/package.json`의 expo 버전에 맞는 문서(`https://docs.expo.dev/versions/v<버전>.0.0/`)를 확인한다. 패키지는 `npx expo install <이름>`으로 넣어 SDK에 맞는 버전을 받는다. 화면 이동은 Expo Router(`app/src/app/`)를 쓴다.
 
 ## 승인
 

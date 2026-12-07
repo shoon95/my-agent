@@ -10,6 +10,8 @@ const light = {
   onAccent: '#FFFFFF',
   bubbleBot: '#F1ECE4',
   danger: '#B3402E',
+  /** 비서 얼굴(색 원) 위 글자. AVATAR_COLORS는 모두 어두운 색이라 라이트·다크 모두 흰색 */
+  onAvatar: '#FFFFFF',
 };
 
 const dark: typeof light = {
@@ -22,6 +24,7 @@ const dark: typeof light = {
   onAccent: '#0F1F1A',
   bubbleBot: '#262420',
   danger: '#E4806D',
+  onAvatar: '#FFFFFF',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;

@@ -18,6 +18,7 @@ export default function Signup() {
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
 
   async function submit() {
+    if (busy || !email || !password || !signupCode) return;
     setBusy(true);
     setError(null);
     try {

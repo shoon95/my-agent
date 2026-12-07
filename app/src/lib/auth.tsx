@@ -1,12 +1,11 @@
 import Constants from 'expo-constants';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
-import { ApiError, type AuthResult, api, type User } from './api';
+import { type AuthResult, api, type User } from './api';
+import { shouldDropToken, userKey } from './session';
 import { storage } from './storage';
 
 const TOKEN_KEY = 'session_token';
-const ONBOARDED_KEY = 'onboarded';
-const AVATAR_KEY = 'assistant_avatar';
 
 type AuthState = {
   ready: boolean;
@@ -36,49 +35,73 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [onboarded, setOnboarded] = useState(false);
   const [avatarColor, setAvatarColor] = useState<string | null>(null);
 
+  /** 회원별 온보딩 여부·얼굴 색을 읽는다. */
+  const loadUserPrefs = useCallback(async (u: User | null) => {
+    if (!u) {
+      setOnboarded(false);
+      setAvatarColor(null);
+      return;
+    }
+    setOnboarded((await storage.get(userKey('onboarded', u.id))) === '1');
+    setAvatarColor(await storage.get(userKey('assistant_avatar', u.id)));
+  }, []);
+
   useEffect(() => {
     (async () => {
       const saved = await storage.get(TOKEN_KEY);
-      setOnboarded((await storage.get(ONBOARDED_KEY)) === '1');
-      setAvatarColor(await storage.get(AVATAR_KEY));
       if (saved) {
         try {
-          setUser((await api.me(saved)).user);
+          const me = (await api.me(saved)).user;
+          setUser(me);
+          await loadUserPrefs(me);
           setToken(saved);
         } catch (e) {
           // 세션이 끝났으면(401) 다시 로그인한다. 서버에 못 닿으면 토큰을 남겨 두고 일단 들어간다.
-          if (e instanceof ApiError && e.status === 401) await storage.remove(TOKEN_KEY);
+          if (shouldDropToken(e)) await storage.remove(TOKEN_KEY);
           else setToken(saved);
         }
       }
       setReady(true);
     })();
-  }, []);
+  }, [loadUserPrefs]);
 
-  const signIn = useCallback(async (r: AuthResult) => {
-    await storage.set(TOKEN_KEY, r.token);
-    setUser(r.user);
-    setToken(r.token);
-  }, []);
+  const signIn = useCallback(
+    async (r: AuthResult) => {
+      await storage.set(TOKEN_KEY, r.token);
+      setUser(r.user);
+      await loadUserPrefs(r.user);
+      setToken(r.token);
+    },
+    [loadUserPrefs],
+  );
 
   const signOut = useCallback(async () => {
     if (token) await api.logout(token).catch(() => {});
     await storage.remove(TOKEN_KEY);
     setToken(null);
     setUser(null);
-  }, [token]);
+    await loadUserPrefs(null);
+  }, [token, loadUserPrefs]);
 
-  const finishOnboarding = useCallback(async (color: string) => {
-    await storage.set(AVATAR_KEY, color);
-    await storage.set(ONBOARDED_KEY, '1');
-    setAvatarColor(color);
-    setOnboarded(true);
-  }, []);
+  const finishOnboarding = useCallback(
+    async (color: string) => {
+      if (user) {
+        await storage.set(userKey('assistant_avatar', user.id), color);
+        await storage.set(userKey('onboarded', user.id), '1');
+      }
+      setAvatarColor(color);
+      setOnboarded(true);
+    },
+    [user],
+  );
 
-  const setAvatar = useCallback(async (color: string) => {
-    await storage.set(AVATAR_KEY, color);
-    setAvatarColor(color);
-  }, []);
+  const setAvatar = useCallback(
+    async (color: string) => {
+      if (user) await storage.set(userKey('assistant_avatar', user.id), color);
+      setAvatarColor(color);
+    },
+    [user],
+  );
 
   const value = useMemo(
     () => ({ ready, token, user, onboarded, avatarColor, signIn, signOut, finishOnboarding, setAvatar }),

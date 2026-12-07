@@ -41,7 +41,7 @@ export function AssistantPicker(props: {
                 accessibilityState={{ selected: on }}
                 onPress={() => props.onName(n)}
                 style={({ pressed }) => ({
-                  minHeight: 36,
+                  minHeight: 44,
                   justifyContent: 'center',
                   paddingHorizontal: space.md,
                   borderRadius: radius.control,

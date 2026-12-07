@@ -85,19 +85,34 @@ export async function chatStream(token: string, text: string, h: ChatHandlers, b
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   const parser = new SseParser();
+  // done이나 error를 받았는지. 둘 다 없이 연결이 닫히면(서버 재시작, 프록시 끊김) 끊겼다고 알린다.
+  let finished = false;
+  const handle = (chunk: string) => {
+    for (const e of parser.push(chunk)) {
+      if (e.event === 'user') h.onUser?.(e.data as Message);
+      else if (e.event === 'text') h.onText?.((e.data as { text: string }).text);
+      else if (e.event === 'task') h.onTask?.(e.data as Task);
+      else if (e.event === 'done') {
+        finished = true;
+        h.onDone?.(e.data as Message);
+      } else if (e.event === 'error') {
+        finished = true;
+        h.onError?.((e.data as { message: string }).message);
+      }
+    }
+  };
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      for (const e of parser.push(decoder.decode(value, { stream: true }))) {
-        if (e.event === 'user') h.onUser?.(e.data as Message);
-        else if (e.event === 'text') h.onText?.((e.data as { text: string }).text);
-        else if (e.event === 'task') h.onTask?.(e.data as Task);
-        else if (e.event === 'done') h.onDone?.(e.data as Message);
-        else if (e.event === 'error') h.onError?.((e.data as { message: string }).message);
-      }
+      handle(decoder.decode(value, { stream: true }));
     }
+    handle(decoder.decode());
   } catch {
-    h.onError?.('연결이 끊겼어요. 답은 서버에 남아 있어서 다시 열면 보여요.');
+    // 아래에서 끊김으로 알린다
   }
+  if (!finished) h.onError?.(DISCONNECTED);
 }
+
+/** 답을 다 받기 전에 연결이 끊겼을 때 안내 */
+export const DISCONNECTED = '연결이 끊겼어요. 답은 서버에 남아 있어서 다시 열면 보여요.';

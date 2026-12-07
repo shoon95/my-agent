@@ -34,17 +34,19 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const list = useRef<FlatList<Row>>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
+    setLoadFailed(false);
     try {
       const { messages } = await api.messages(token);
       setRows(messages.map(toRow));
-    } catch {
-      setError('대화를 불러오지 못했어요.');
-    } finally {
       setLoaded(true);
+    } catch {
+      // 불러오기에 실패하면 첫 화면 안내를 띄우지 않고 다시 불러오기를 보여 준다.
+      setLoadFailed(true);
     }
   }, [token]);
 
@@ -74,7 +76,11 @@ export default function Chat() {
       { kind: 'msg', key: `${pendingKey}-u`, role: 'user', text: textToSend },
       { kind: 'msg', key: pendingKey, role: 'assistant', text: '', pending: true },
     ]);
+    let saved = false;
     await chatStream(token, textToSend, {
+      onUser: () => {
+        saved = true;
+      },
       onText: (t) =>
         setRows((r) => r.map((row) => (row.key === pendingKey && row.kind === 'msg' ? { ...row, text: row.text + t } : row))),
       onTask: (task) =>
@@ -90,7 +96,13 @@ export default function Chat() {
         setRows((r) => r.map((row) => (row.key === pendingKey ? { kind: 'msg', key: `m-${m.id}`, role: 'assistant', text: m.text } : row))),
       onError: (message) => {
         setError(message);
-        setRows((r) => r.filter((row) => !(row.key === pendingKey && row.kind === 'msg' && !row.text)));
+        if (!saved) {
+          // 서버에 닿기 전에 실패했으면 보낸 것처럼 보이지 않게 내 말풍선을 거두고 입력창 글을 돌려 놓는다.
+          setRows((r) => r.filter((row) => row.key !== pendingKey && row.key !== `${pendingKey}-u`));
+          setDraft(textToSend);
+        } else {
+          setRows((r) => r.filter((row) => !(row.key === pendingKey && row.kind === 'msg' && !row.text)));
+        }
       },
     });
     setSending(false);
@@ -122,7 +134,7 @@ export default function Chat() {
           <View style={{ flex: 1 }}>
             <Text style={[text.heading, { color: c.ink }]}>{assistantName}</Text>
             <Text style={[text.small, { color: c.muted }]}>
-              {sending ? '답을 쓰는 중…' : `${user?.name ?? ''}님의 비서 · 눌러서 바꾸기`}
+              {sending ? '답을 쓰는 중…' : `${user?.name ? `${user.name}님의 비서` : '나의 비서'} · 눌러서 바꾸기`}
             </Text>
           </View>
         </Pressable>
@@ -138,7 +150,16 @@ export default function Chat() {
           keyExtractor={(r) => r.key}
           contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1 }}
           onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
-          ListEmptyComponent={empty ? <Welcome name={assistantName} userName={user?.name ?? ''} /> : undefined}
+          ListEmptyComponent={
+            loadFailed ? (
+              <View style={{ gap: space.md, paddingTop: space.xl, alignItems: 'flex-start' }}>
+                <Text style={[text.body, { color: c.muted }]}>대화를 불러오지 못했어요.</Text>
+                <Button label="다시 불러오기" variant="outline" onPress={() => void load()} />
+              </View>
+            ) : empty ? (
+              <Welcome name={assistantName} userName={user?.name ?? ''} />
+            ) : undefined
+          }
           renderItem={({ item }) => (item.kind === 'task' ? <TaskChip task={item.task} /> : <Bubble row={item} />)}
         />
         {error ? (

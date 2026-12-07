@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AssistantPicker } from '@/components/AssistantPicker';
@@ -16,13 +16,25 @@ export default function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // 다른 기기에서 이미 이름을 정했으면 그 이름을 먼저 채워 둔다(새 기기에서 덮어쓰지 않게).
+  useEffect(() => {
+    if (!token) return;
+    api
+      .bots(token)
+      .then(({ bots }) => {
+        const current = bots.find((b) => b.id === 'assistant')?.name;
+        if (current && current !== '비서') setName((n) => n || current);
+      })
+      .catch(() => {});
+  }, [token]);
+
   async function done() {
     if (!token) return;
     setBusy(true);
     setError(null);
     try {
-      // 비서 이름은 서버에 저장해서 다른 기기에서도 같게 보인다. 비워 두면 기본 이름 "비서".
-      await api.updateBot(token, 'assistant', { name: name.trim() || '비서' });
+      // 비서 이름은 서버에 저장해서 다른 기기에서도 같게 보인다. 비워 두면 서버에 있는 이름을 그대로 둔다.
+      if (name.trim()) await api.updateBot(token, 'assistant', { name: name.trim() });
       await finishOnboarding(color);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '저장하지 못했어요.');

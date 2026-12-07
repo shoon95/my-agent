@@ -66,6 +66,7 @@ export function TextField({ label, error, style, ...rest }: TextInputProps & { l
 
 /** 비서 얼굴: 이름 첫 글자와 고른 색의 원 */
 export function Avatar({ name, color, size = 40 }: { name: string; color: string; size?: number }) {
+  const c = useTheme();
   return (
     <View
       accessibilityLabel={`${name} 얼굴`}
@@ -78,7 +79,7 @@ export function Avatar({ name, color, size = 40 }: { name: string; color: string
         justifyContent: 'center',
       }}
     >
-      <Text style={{ color: '#FFFFFF', fontSize: size * 0.42, fontWeight: '700' }}>{name.trim().slice(0, 1) || '비'}</Text>
+      <Text style={{ color: c.onAvatar, fontSize: size * 0.42, fontWeight: '700' }}>{name.trim().slice(0, 1) || '비'}</Text>
     </View>
   );
 }
