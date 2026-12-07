@@ -11,6 +11,10 @@ export type ChatOptions = {
   cwd: string;
   userName: string;
   timezone: string;
+  /** 시스템 프롬프트에 붙일 기억 목록 */
+  memoryBlock?: () => string;
+  /** 답이 기록된 뒤 부른다(기억 추출 등). 기다리지 않는다. */
+  onReply?: (userText: string, replyText: string) => void;
 };
 
 /** 봇 실행 오류를 사용자가 할 일이 보이는 문장으로 바꾼다. */
@@ -84,6 +88,7 @@ export class ChatService {
     this.store.recordUsage('chat', done.model, done.usage, done.costUsd);
     const reply = this.store.addMessage('assistant', done.text, ASSISTANT_ID);
     emit({ type: 'done', message: reply });
+    this.opts.onReply?.(text, done.text);
     return reply;
   }
 
@@ -93,6 +98,9 @@ export class ChatService {
       `너는 ${this.opts.userName}의 개인 비서다. 한국어로 짧고 분명하게 답한다.`,
       '모르는 것은 추측하지 말고 웹 검색으로 확인하거나 모른다고 말한다.',
       `지금 시각: ${now} (${this.opts.timezone})`,
-    ].join('\n');
+      this.opts.memoryBlock?.() ?? '',
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 }

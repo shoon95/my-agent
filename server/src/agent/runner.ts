@@ -23,6 +23,10 @@ export type RunOptions = {
   /** 허용할 도구. 목록에 없는 도구는 거절한다. */
   allowedTools: readonly string[];
   cwd: string;
+  /** 도구를 몇 번까지 쓰게 할지. 판단·추출처럼 한 번에 답하는 일은 1. */
+  maxTurns?: number;
+  /** false면 대화를 디스크에 남기지 않는다(이어 갈 필요 없는 일회성 판단). */
+  persistSession?: boolean;
 };
 
 export interface AgentRunner {
@@ -41,6 +45,8 @@ export class SdkRunner implements AgentRunner {
         resume: opts.resume,
         cwd: opts.cwd,
         includePartialMessages: true,
+        maxTurns: opts.maxTurns,
+        persistSession: opts.persistSession,
         // 이 컴퓨터의 사용자·프로젝트 설정(권한, 훅, CLAUDE.md)을 읽지 않는다.
         settingSources: [],
         // allowedTools에 넣으면 SDK가 canUseTool을 건너뛰므로, 허용·거절을 모두 이 함수에서 정한다.

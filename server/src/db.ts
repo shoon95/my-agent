@@ -27,6 +27,13 @@ export const MIGRATIONS: readonly string[] = [
      created_at INTEGER NOT NULL
    );
    CREATE INDEX usage_time ON usage(created_at);`,
+  `CREATE TABLE memories (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     content TEXT NOT NULL,
+     category TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );`,
 ];
 
 export type Db = DatabaseSync;
