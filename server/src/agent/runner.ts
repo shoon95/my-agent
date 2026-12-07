@@ -40,8 +40,6 @@ export type RunOptions = {
   persistSession?: boolean;
   /** 일을 맡길 수 있는 다른 봇들. 있으면 위임 도구(Agent)와 그 봇들의 도구를 허용한다. */
   agents?: Record<string, AgentDefinitionLite>;
-  /** Claude Code 실행 환경변수. 주면 process.env 대신 이것만 넘긴다. */
-  env?: Record<string, string | undefined>;
 };
 
 /** 도구 반복 상한 기본값 */
@@ -71,6 +69,8 @@ export class ToolPolicy {
   private readonly delegateNames: Set<string>;
   private delegations = 0;
   private readonly cwd: string;
+  /** 도구 호출(tool_use_id)마다 한 번만 판단한다. 훅과 canUseTool이 둘 다 불려도 위임 횟수가 두 번 세어지지 않게. */
+  private readonly decided = new Map<string, Decision>();
 
   constructor(opts: {
     allowedTools: readonly string[];
@@ -91,6 +91,20 @@ export class ToolPolicy {
       for (const t of this.delegateTools) all.add(t);
     }
     return [...all];
+  }
+
+  /** 같은 도구 호출이면 처음 판단을 그대로 돌려준다. */
+  decideOnce(
+    toolUseId: string,
+    toolName: string,
+    input: Record<string, unknown>,
+    agentID?: string,
+  ): Decision {
+    const prev = this.decided.get(toolUseId);
+    if (prev) return prev;
+    const d = this.decide(toolName, input, agentID);
+    this.decided.set(toolUseId, d);
+    return d;
   }
 
   decide(toolName: string, input: Record<string, unknown>, agentID?: string): Decision {
@@ -237,9 +251,34 @@ export class SdkRunner implements AgentRunner {
           : undefined,
         // 이 컴퓨터의 사용자·프로젝트 설정(권한, 훅, CLAUDE.md)을 읽지 않는다.
         settingSources: [],
-        // allowedTools에 넣으면 SDK가 canUseTool을 건너뛰므로, 허용·거절을 모두 여기서 정한다.
-        canUseTool: async (toolName, input, o) => policy.decide(toolName, input, o.agentID),
-        env: opts.env,
+        // 읽기 도구(Read·Glob·Grep)는 권한 확인 없이 열려 canUseTool이 불리지 않는다.
+        // 그래서 모든 도구 호출 전에 도는 PreToolUse 훅에서 먼저 허용·거절을 정한다.
+        hooks: {
+          PreToolUse: [
+            {
+              hooks: [
+                async (input) => {
+                  if (input.hook_event_name !== 'PreToolUse') return {};
+                  const d = policy.decideOnce(
+                    input.tool_use_id,
+                    input.tool_name,
+                    (input.tool_input ?? {}) as Record<string, unknown>,
+                    input.agent_id,
+                  );
+                  return {
+                    hookSpecificOutput: {
+                      hookEventName: 'PreToolUse',
+                      permissionDecision: d.behavior,
+                      permissionDecisionReason: d.behavior === 'deny' ? d.message : undefined,
+                    },
+                  };
+                },
+              ],
+            },
+          ],
+        },
+        // 훅을 거치지 않은 호출이 있어도 같은 판단을 쓴다(allowedTools에 넣으면 SDK가 canUseTool을 건너뛴다).
+        canUseTool: async (toolName, input, o) => policy.decideOnce(o.toolUseID, toolName, input, o.agentID),
       },
     });
     const st: ConvertState = { delegated: new Set(), streamedText: '', model: opts.model };
@@ -295,18 +334,39 @@ export function checkPaths(toolName: string, input: Record<string, unknown>, cwd
   return { behavior: 'allow' };
 }
 
-/** 있는 경로는 실제 경로로, 아직 없는 경로(새 파일)는 가장 가까운 있는 상위 폴더의 실제 경로 기준으로 푼다. */
-function realTarget(p: string): string {
+/**
+ * 있는 경로는 실제 경로로, 아직 없는 경로(새 파일)는 가장 가까운 있는 상위 폴더의 실제 경로 기준으로 푼다.
+ * 대상이 없는 심볼릭 링크는 링크가 가리키는 경로를 다시 푼다(링크로 작업 폴더 밖에 새 파일을 만들지 못하게).
+ */
+function realTarget(p: string, depth = 0): string {
   let cur = p;
   const rest: string[] = [];
   while (true) {
     try {
-      return path.join(fs.realpathSync(cur), ...rest.reverse());
+      return path.join(fs.realpathSync(cur), ...[...rest].reverse());
     } catch {
+      const link = danglingLink(cur);
+      if (link !== null) {
+        // 링크가 끝없이 이어지면 밖으로 본다(거절되게 원래 경로가 아닌 루트를 돌려준다).
+        if (depth >= 40) return path.parse(p).root;
+        return realTarget(
+          path.join(path.resolve(path.dirname(cur), link), ...[...rest].reverse()),
+          depth + 1,
+        );
+      }
       const parent = path.dirname(cur);
       if (parent === cur) return p;
       rest.push(path.basename(cur));
       cur = parent;
     }
+  }
+}
+
+/** p가 심볼릭 링크면 링크 내용, 아니면 null */
+function danglingLink(p: string): string | null {
+  try {
+    return fs.lstatSync(p).isSymbolicLink() ? fs.readlinkSync(p) : null;
+  } catch {
+    return null;
   }
 }
