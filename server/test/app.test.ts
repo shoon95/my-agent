@@ -53,3 +53,21 @@ test('토큰 비교는 Bearer 형식과 길이까지 본다', () => {
   assert.equal(tokenOk(`Bearer ${TOKEN}x`, TOKEN), false);
   assert.equal(tokenOk(undefined, TOKEN), false);
 });
+
+test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', async () => {
+  const net = await import('node:net');
+  const port = (app.server.address() as AddressInfo).port;
+  const status = await new Promise<string>((resolve, reject) => {
+    const sock = net.connect(port, '127.0.0.1', () =>
+      sock.write('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'),
+    );
+    let data = '';
+    sock.on('data', (d) => {
+      data += d;
+    });
+    sock.on('end', () => resolve(data.split('\r\n')[0]));
+    sock.on('error', reject);
+  });
+  assert.match(status, / 400 /);
+  assert.equal((await fetch(`${base}/health`)).status, 200);
+});

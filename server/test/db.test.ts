@@ -22,10 +22,20 @@ test('서버보다 새로운 DB면 열지 않는다', () => {
   assert.throws(() => openDb(dir, ['CREATE TABLE a (x)']), /새로워요/);
 });
 
-test('실패한 스키마 변경은 되돌린다', () => {
-  const db = openDb(':memory:', []);
-  assert.throws(() => openDb(':memory:', ['CREATE TABLE ok (x)', 'NOT SQL']));
-  assert.equal(schemaVersion(db), 0);
+test('실패한 스키마 변경은 그 항목 전체를 되돌리고, 앞 항목까지만 남긴다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-db-'));
+  // 두 번째 항목 안에서 정상 SQL 뒤에 잘못된 SQL이 있다. 두 번째 항목은 통째로 되돌아가야 한다.
+  assert.throws(() => openDb(dir, ['CREATE TABLE first (x)', 'CREATE TABLE half (y); NOT SQL']));
+  const db = openDb(dir, ['CREATE TABLE first (x)']);
+  assert.equal(schemaVersion(db), 1);
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
+    name: string;
+  }[];
+  assert.deepEqual(
+    tables.map((t) => t.name),
+    ['first'],
+  );
+  db.close();
 });
 
 test('기본 스키마로 메모리 DB를 연다', () => {
