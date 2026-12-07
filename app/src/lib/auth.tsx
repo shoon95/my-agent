@@ -2,10 +2,12 @@ import Constants from 'expo-constants';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { type AuthResult, api, type User } from './api';
-import { shouldDropToken, userKey } from './session';
+import { parseSavedUser, shouldDropToken, userKey } from './session';
 import { storage } from './storage';
 
 const TOKEN_KEY = 'session_token';
+/** 마지막 회원 정보. 서버에 못 닿을 때도 회원별 온보딩 여부를 읽을 수 있게 토큰과 함께 둔다. */
+const USER_KEY = 'session_user';
 
 type AuthState = {
   ready: boolean;
@@ -52,13 +54,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (saved) {
         try {
           const me = (await api.me(saved)).user;
+          await storage.set(USER_KEY, JSON.stringify(me));
           setUser(me);
           await loadUserPrefs(me);
           setToken(saved);
         } catch (e) {
-          // 세션이 끝났으면(401) 다시 로그인한다. 서버에 못 닿으면 토큰을 남겨 두고 일단 들어간다.
-          if (shouldDropToken(e)) await storage.remove(TOKEN_KEY);
-          else setToken(saved);
+          // 세션이 끝났으면(401) 다시 로그인한다. 서버에 못 닿으면 마지막 회원 정보로 일단 들어간다.
+          if (shouldDropToken(e)) {
+            await storage.remove(TOKEN_KEY);
+            await storage.remove(USER_KEY);
+          } else {
+            const cached = parseSavedUser(await storage.get(USER_KEY));
+            setUser(cached);
+            await loadUserPrefs(cached);
+            setToken(saved);
+          }
         }
       }
       setReady(true);
@@ -68,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (r: AuthResult) => {
       await storage.set(TOKEN_KEY, r.token);
+      await storage.set(USER_KEY, JSON.stringify(r.user));
       setUser(r.user);
       await loadUserPrefs(r.user);
       setToken(r.token);
@@ -78,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (token) await api.logout(token).catch(() => {});
     await storage.remove(TOKEN_KEY);
+    await storage.remove(USER_KEY);
     setToken(null);
     setUser(null);
     await loadUserPrefs(null);
