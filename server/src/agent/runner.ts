@@ -1,5 +1,6 @@
+import fs from 'node:fs';
 import path from 'node:path';
-import { query } from '@anthropic-ai/claude-agent-sdk';
+import { query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 
 /** 봇 실행 중 바깥으로 알리는 일. SDK 메시지를 이 형태로 줄여서 채팅·기록이 SDK 모양에 묶이지 않게 한다. */
 /** 다른 봇에게 일을 맡길 때 SDK에 넘기는 봇 정의(서브에이전트) */
@@ -33,29 +34,186 @@ export type RunOptions = {
   /** 허용할 도구. 목록에 없는 도구는 거절한다. */
   allowedTools: readonly string[];
   cwd: string;
-  /** 도구를 몇 번까지 쓰게 할지. 판단·추출처럼 한 번에 답하는 일은 1. */
+  /** 한 요청에서 도구를 몇 번까지 쓸지(무한 반복 방지). 기본 20, 판단·추출처럼 한 번에 답하는 일은 1. */
   maxTurns?: number;
   /** false면 대화를 디스크에 남기지 않는다(이어 갈 필요 없는 일회성 판단). */
   persistSession?: boolean;
   /** 일을 맡길 수 있는 다른 봇들. 있으면 위임 도구(Agent)와 그 봇들의 도구를 허용한다. */
   agents?: Record<string, AgentDefinitionLite>;
+  /** Claude Code 실행 환경변수. 주면 process.env 대신 이것만 넘긴다. */
+  env?: Record<string, string | undefined>;
 };
+
+/** 도구 반복 상한 기본값 */
+export const DEFAULT_MAX_TURNS = 20;
 
 export interface AgentRunner {
   run(opts: RunOptions): AsyncIterable<AgentEvent>;
 }
 
 /** Claude Agent SDK로 실행한다. 인증은 이 컴퓨터의 Claude Code 로그인 또는 CLAUDE_CODE_OAUTH_TOKEN. */
+/** 한 번의 요청에서 다른 봇에게 맡길 수 있는 횟수 */
+export const MAX_DELEGATIONS = 5;
+/** 맡은 봇이 한 번 일할 때 도구를 쓸 수 있는 횟수 */
+export const DELEGATE_MAX_TURNS = 15;
+
+type Decision = { behavior: 'allow' } | { behavior: 'deny'; message: string };
+
+/**
+ * 누가(비서 본인 / 맡은 봇) 어떤 도구를 쓰는지 보고 허용을 정한다.
+ * - 비서 본인: 자기 도구 + 위임 도구만. 위임은 등록된 봇에게만, 한 요청에 MAX_DELEGATIONS번까지.
+ * - 맡은 봇(agentID 있음): 맡은 봇들의 도구만. 다시 위임하지는 못한다. 봇마다 쓸 도구는 SDK가 정의의 tools로 한 번 더 묶는다.
+ * - 파일 도구는 둘 다 작업 폴더 안에서만.
+ */
+export class ToolPolicy {
+  private readonly own: Set<string>;
+  private readonly delegateTools = new Set<string>();
+  private readonly delegateNames: Set<string>;
+  private delegations = 0;
+  private readonly cwd: string;
+
+  constructor(opts: {
+    allowedTools: readonly string[];
+    agents?: Record<string, AgentDefinitionLite>;
+    cwd: string;
+  }) {
+    this.own = new Set(opts.allowedTools);
+    this.delegateNames = new Set(Object.keys(opts.agents ?? {}));
+    for (const a of Object.values(opts.agents ?? {})) for (const t of a.tools) this.delegateTools.add(t);
+    this.cwd = opts.cwd;
+  }
+
+  /** SDK에 보여 줄 도구 목록(비서 도구 + 위임 도구 + 맡은 봇 도구). 실제 허용은 decide가 정한다. */
+  visibleTools(): string[] {
+    const all = new Set(this.own);
+    if (this.delegateNames.size) {
+      for (const t of DELEGATE_TOOL_NAMES) all.add(t);
+      for (const t of this.delegateTools) all.add(t);
+    }
+    return [...all];
+  }
+
+  decide(toolName: string, input: Record<string, unknown>, agentID?: string): Decision {
+    if (DELEGATE_TOOL_NAMES.has(toolName)) {
+      if (agentID) return { behavior: 'deny', message: '맡은 봇은 다시 다른 봇에게 맡길 수 없어요.' };
+      const target = String(input.subagent_type ?? '');
+      if (!this.delegateNames.has(target)) {
+        return {
+          behavior: 'deny',
+          message: `등록된 봇에게만 맡길 수 있어요: ${[...this.delegateNames].join(', ')}`,
+        };
+      }
+      if (this.delegations >= MAX_DELEGATIONS) {
+        return {
+          behavior: 'deny',
+          message: `한 번에 ${MAX_DELEGATIONS}번까지만 맡길 수 있어요. 지금까지 결과로 답해 주세요.`,
+        };
+      }
+      this.delegations += 1;
+      return { behavior: 'allow' };
+    }
+    const allowed = agentID ? this.delegateTools : this.own;
+    if (!allowed.has(toolName))
+      return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
+    return checkPaths(toolName, input, this.cwd);
+  }
+}
+
+/** 실행 중 상태(위임한 tool_use id, 흘러나온 글) */
+export type ConvertState = { delegated: Set<string>; streamedText: string; model: string };
+
+/** SDK 메시지 하나를 우리 이벤트로 바꾼다(순수 함수, 테스트 대상). */
+export function convertMessage(m: SDKMessage, st: ConvertState): AgentEvent[] {
+  if (m.type === 'stream_event' && m.parent_tool_use_id === null) {
+    const e = m.event;
+    if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') {
+      st.streamedText += e.delta.text;
+      return [{ type: 'text', text: e.delta.text }];
+    }
+    return [];
+  }
+  if (m.type === 'assistant' && m.parent_tool_use_id === null) {
+    const out: AgentEvent[] = [];
+    for (const block of m.message.content) {
+      if (block.type !== 'tool_use') continue;
+      if (DELEGATE_TOOL_NAMES.has(block.name)) {
+        const input = block.input as { subagent_type?: string; description?: string; prompt?: string };
+        st.delegated.add(block.id);
+        out.push({
+          type: 'delegate',
+          toolUseId: block.id,
+          bot: input.subagent_type ?? 'general-purpose',
+          title: input.description ?? '',
+          prompt: input.prompt ?? '',
+        });
+      } else {
+        out.push({ type: 'tool', name: block.name });
+      }
+    }
+    return out;
+  }
+  if (m.type === 'user' && m.parent_tool_use_id === null && Array.isArray(m.message.content)) {
+    const out: AgentEvent[] = [];
+    for (const block of m.message.content) {
+      if (block.type !== 'tool_result' || !st.delegated.has(block.tool_use_id)) continue;
+      st.delegated.delete(block.tool_use_id);
+      out.push({
+        type: 'delegate_done',
+        toolUseId: block.tool_use_id,
+        ok: !block.is_error,
+        result: delegateResultText(m.tool_use_result, block.content),
+      });
+    }
+    return out;
+  }
+  if (m.type === 'result') {
+    if (m.subtype === 'success' && m.is_error) {
+      // 사용량 한도, API 오류처럼 "성공" 모양으로 온 실패는 답으로 기록하지 않는다.
+      return [{ type: 'error', message: m.result || '봇 실행이 실패했어요.' }];
+    }
+    if (m.subtype === 'success') {
+      return [
+        {
+          type: 'done',
+          sessionId: m.session_id,
+          text: m.result || st.streamedText,
+          model: Object.keys(m.modelUsage ?? {})[0] ?? st.model,
+          costUsd: m.total_cost_usd ?? 0,
+          usage: {
+            inputTokens: m.usage?.input_tokens ?? 0,
+            outputTokens: m.usage?.output_tokens ?? 0,
+            cacheReadTokens: m.usage?.cache_read_input_tokens ?? 0,
+          },
+        },
+      ];
+    }
+    return [{ type: 'error', message: `봇 실행이 끝나지 못했어요(${m.subtype}).` }];
+  }
+  return [];
+}
+
+/**
+ * 맡긴 봇의 결과 글. SDK가 주는 구조화된 결과(tool_use_result)를 먼저 쓰고,
+ * 없으면 tool_result 글에서 SDK가 모델에게 붙이는 머리말(도구 목록, hand-back 안내)을 뗀다.
+ */
+export function delegateResultText(structured: unknown, content: unknown): string {
+  if (structured && typeof structured === 'object') {
+    const s = structured as { content?: unknown; result?: unknown };
+    if (typeof s.result === 'string' && s.result.trim()) return s.result.trim();
+    const fromContent = toolResultText(s.content).trim();
+    if (fromContent) return fromContent;
+  }
+  return toolResultText(content)
+    .replace(/<tools-used-before-summary>[\s\S]*?<\/tools-used-before-summary>\s*/g, '')
+    .replace(/^\s*\[Subagent hand-back\][^\n]*\n(?:[^\n]*\n)*?\s*The report follows:\s*\n/m, '')
+    .trim();
+}
+
 export class SdkRunner implements AgentRunner {
   async *run(opts: RunOptions): AsyncIterable<AgentEvent> {
-    const allowed = new Set(opts.allowedTools);
     const agents = opts.agents ?? {};
-    if (Object.keys(agents).length) {
-      for (const t of DELEGATE_TOOL_NAMES) allowed.add(t);
-      // 맡은 봇의 도구 호출도 같은 권한 확인을 거친다. 봇마다 쓸 도구는 정의의 tools로 묶여 있다.
-      for (const a of Object.values(agents)) for (const t of a.tools) allowed.add(t);
-    }
-    const delegated = new Set<string>();
+    const hasAgents = Object.keys(agents).length > 0;
+    const policy = new ToolPolicy({ allowedTools: opts.allowedTools, agents, cwd: opts.cwd });
     const stream = query({
       prompt: opts.prompt,
       options: {
@@ -64,69 +222,29 @@ export class SdkRunner implements AgentRunner {
         resume: opts.resume,
         cwd: opts.cwd,
         includePartialMessages: true,
-        maxTurns: opts.maxTurns,
+        // 봇이 볼 수 있는 도구 자체를 좁힌다. 읽기 도구처럼 권한 확인 없이 열리는 도구도 막는다.
+        tools: policy.visibleTools(),
+        maxTurns: opts.maxTurns ?? DEFAULT_MAX_TURNS,
         persistSession: opts.persistSession,
-        agents: Object.keys(agents).length ? agents : undefined,
+        agents: hasAgents
+          ? Object.fromEntries(
+              // 결과를 기다려 받도록 앞에서 실행한다(백그라운드로 돌면 '시작했음' 문구만 결과로 온다).
+              Object.entries(agents).map(([id, a]) => [
+                id,
+                { ...a, maxTurns: DELEGATE_MAX_TURNS, background: false },
+              ]),
+            )
+          : undefined,
         // 이 컴퓨터의 사용자·프로젝트 설정(권한, 훅, CLAUDE.md)을 읽지 않는다.
         settingSources: [],
-        // allowedTools에 넣으면 SDK가 canUseTool을 건너뛰므로, 허용·거절을 모두 이 함수에서 정한다.
-        canUseTool: async (toolName, input) => decideTool(toolName, input, allowed, opts.cwd),
+        // allowedTools에 넣으면 SDK가 canUseTool을 건너뛰므로, 허용·거절을 모두 여기서 정한다.
+        canUseTool: async (toolName, input, o) => policy.decide(toolName, input, o.agentID),
+        env: opts.env,
       },
     });
-    let streamedText = '';
+    const st: ConvertState = { delegated: new Set(), streamedText: '', model: opts.model };
     for await (const m of stream) {
-      if (m.type === 'stream_event' && m.parent_tool_use_id === null) {
-        const e = m.event;
-        if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') {
-          streamedText += e.delta.text;
-          yield { type: 'text', text: e.delta.text };
-        }
-      } else if (m.type === 'assistant' && m.parent_tool_use_id === null) {
-        for (const block of m.message.content) {
-          if (block.type !== 'tool_use') continue;
-          if (DELEGATE_TOOL_NAMES.has(block.name)) {
-            const input = block.input as { subagent_type?: string; description?: string; prompt?: string };
-            delegated.add(block.id);
-            yield {
-              type: 'delegate',
-              toolUseId: block.id,
-              bot: input.subagent_type ?? 'general-purpose',
-              title: input.description ?? '',
-              prompt: input.prompt ?? '',
-            };
-          } else {
-            yield { type: 'tool', name: block.name };
-          }
-        }
-      } else if (m.type === 'user' && m.parent_tool_use_id === null && Array.isArray(m.message.content)) {
-        for (const block of m.message.content) {
-          if (block.type !== 'tool_result' || !delegated.has(block.tool_use_id)) continue;
-          delegated.delete(block.tool_use_id);
-          yield {
-            type: 'delegate_done',
-            toolUseId: block.tool_use_id,
-            ok: !block.is_error,
-            result: toolResultText(block.content),
-          };
-        }
-      } else if (m.type === 'result') {
-        if (m.subtype === 'success') {
-          yield {
-            type: 'done',
-            sessionId: m.session_id,
-            text: m.result || streamedText,
-            model: Object.keys(m.modelUsage ?? {})[0] ?? opts.model,
-            costUsd: m.total_cost_usd ?? 0,
-            usage: {
-              inputTokens: m.usage?.input_tokens ?? 0,
-              outputTokens: m.usage?.output_tokens ?? 0,
-              cacheReadTokens: m.usage?.cache_read_input_tokens ?? 0,
-            },
-          };
-        } else {
-          yield { type: 'error', message: `봇 실행이 끝나지 못했어요(${m.subtype}).` };
-        }
-      }
+      for (const e of convertMessage(m, st)) yield e;
     }
   }
 }
@@ -146,27 +264,49 @@ const FILE_TOOLS: Record<string, string[]> = {
   Read: ['file_path'],
   Write: ['file_path'],
   Edit: ['file_path'],
-  Glob: ['path'],
-  Grep: ['path'],
+  Glob: ['path', 'pattern'],
+  Grep: ['path', 'glob'],
 };
 
-/** 허용 목록에 있는 도구만, 파일 도구는 작업 폴더(cwd) 안의 경로만 허용한다. */
-export function decideTool(
-  toolName: string,
-  input: Record<string, unknown>,
-  allowed: Set<string>,
-  cwd: string,
-): { behavior: 'allow' } | { behavior: 'deny'; message: string } {
-  if (!allowed.has(toolName))
-    return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
+/** 파일 도구의 경로가 작업 폴더(cwd) 안인지 본다. 심볼릭 링크는 실제 경로로 풀어서 본다. */
+export function checkPaths(toolName: string, input: Record<string, unknown>, cwd: string): Decision {
+  let root: string;
+  try {
+    root = fs.realpathSync(cwd);
+  } catch {
+    root = path.resolve(cwd);
+  }
   for (const field of FILE_TOOLS[toolName] ?? []) {
     const value = input[field];
     if (typeof value !== 'string' || !value) continue;
-    const target = path.resolve(cwd, value);
-    const root = path.resolve(cwd);
+    const isPattern = field === 'pattern' || field === 'glob';
+    if (
+      isPattern &&
+      (path.isAbsolute(value) || value.split(/[\\/]/).includes('..') || value.startsWith('~'))
+    ) {
+      return { behavior: 'deny', message: `작업 폴더 밖을 가리키는 패턴은 쓸 수 없어요: ${value}` };
+    }
+    if (isPattern) continue;
+    const target = realTarget(path.resolve(root, value));
     if (target !== root && !target.startsWith(root + path.sep)) {
       return { behavior: 'deny', message: `작업 폴더 밖 경로는 쓸 수 없어요: ${value}` };
     }
   }
   return { behavior: 'allow' };
+}
+
+/** 있는 경로는 실제 경로로, 아직 없는 경로(새 파일)는 가장 가까운 있는 상위 폴더의 실제 경로 기준으로 푼다. */
+function realTarget(p: string): string {
+  let cur = p;
+  const rest: string[] = [];
+  while (true) {
+    try {
+      return path.join(fs.realpathSync(cur), ...rest.reverse());
+    } catch {
+      const parent = path.dirname(cur);
+      if (parent === cur) return p;
+      rest.push(path.basename(cur));
+      cur = parent;
+    }
+  }
 }

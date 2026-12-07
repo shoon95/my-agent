@@ -170,3 +170,23 @@ test('봇을 만들면 온보딩 메시지가 남고, 봇 대화·목록·할 �
   );
   assert.equal((await fetch(`${base}/v1/tasks?status=running`, { headers: auth })).status, 200);
 });
+
+test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {
+  const r = await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: 'null' });
+  assert.equal(r.status, 400);
+});
+
+test('/v1/messages는 limit·before로 나눠 받는다', async () => {
+  const all = (await (await fetch(`${base}/v1/messages?limit=200`, { headers: auth })).json()) as {
+    messages: { id: number }[];
+  };
+  assert.ok(all.messages.length >= 2);
+  const last = all.messages.at(-1)?.id ?? 0;
+  const page = (await (
+    await fetch(`${base}/v1/messages?limit=1&before=${last}`, { headers: auth })
+  ).json()) as {
+    messages: { id: number }[];
+  };
+  assert.equal(page.messages.length, 1);
+  assert.ok(page.messages[0].id < last);
+});
