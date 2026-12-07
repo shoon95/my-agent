@@ -6,7 +6,28 @@ import { DatabaseSync } from 'node:sqlite';
  * 스키마 변경 목록. 순서대로 한 번씩만 적용하고, 적용한 개수를 SQLite user_version에 기록한다.
  * 이미 merge된 항목은 고치지 않고 뒤에 새 항목을 더한다.
  */
-export const MIGRATIONS: readonly string[] = [`CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`];
+export const MIGRATIONS: readonly string[] = [
+  `CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  `CREATE TABLE messages (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+     text TEXT NOT NULL,
+     bot_id TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX messages_bot ON messages(bot_id, id);
+   CREATE TABLE usage (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL,
+     model TEXT NOT NULL,
+     input_tokens INTEGER NOT NULL,
+     output_tokens INTEGER NOT NULL,
+     cache_read_tokens INTEGER NOT NULL,
+     cost_usd REAL NOT NULL,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX usage_time ON usage(created_at);`,
+];
 
 export type Db = DatabaseSync;
 

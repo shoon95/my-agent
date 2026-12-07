@@ -5,6 +5,10 @@ export type Config = {
   port: number;
   host: string;
   dataDir: string;
+  /** 비서 대화 모델(별칭 또는 전체 id) */
+  mainModel: string;
+  userName: string;
+  timezone: string;
 };
 
 export class ConfigError extends Error {}
@@ -28,5 +32,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port,
     host: env.HOST || '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR || './data'),
+    mainModel: env.MAIN_MODEL || 'sonnet',
+    userName: env.USER_NAME || '사용자',
+    timezone: env.TZ_NAME || 'Asia/Seoul',
   };
 }
