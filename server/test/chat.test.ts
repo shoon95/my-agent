@@ -168,4 +168,6 @@ test('세션 없음 오류만 세션 없음으로 본다', async () => {
   assert.equal(isMissingSession(new Error('No conversation found with session ID: x')), true);
   assert.equal(isMissingSession(new Error('fetch failed: ECONNRESET')), false);
   assert.equal(isMissingSession(new Error('Not logged in')), false);
+  // 실행 파일이 없는 일반 오류는 세션 문제가 아니다(세션을 지우면 대화만 잃는다).
+  assert.equal(isMissingSession(new Error('spawn /usr/local/bin/claude ENOENT')), false);
 });

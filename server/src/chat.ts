@@ -15,7 +15,7 @@ export type ChatOptions = {
 
 /** 저장된 세션 파일이 없어서(서버 이전·컨테이너 재생성 등) 이어 갈 수 없다는 오류인지 */
 export function isMissingSession(e: Error): boolean {
-  return /no conversation found|session[^\n]*not found|could not find session|ENOENT/i.test(e.message);
+  return /no conversation found|session[^\n]*not found|could not find session/i.test(e.message);
 }
 
 /** 봇 실행 오류를 사용자가 할 일이 보이는 문장으로 바꾼다. */
