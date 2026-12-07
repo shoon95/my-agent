@@ -12,6 +12,8 @@ export type Config = {
   lightModel: string;
   userName: string;
   timezone: string;
+  /** X-Forwarded-For를 믿을 프록시 주소(쉼표로 구분). 비우면 접속 주소를 그대로 쓴다. */
+  trustedProxies: string[];
 };
 
 export class ConfigError extends Error {}
@@ -40,5 +42,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     lightModel: env.LIGHT_MODEL || 'haiku',
     userName: env.USER_NAME || '사용자',
     timezone: env.TZ_NAME || 'Asia/Seoul',
+    trustedProxies: (env.TRUSTED_PROXIES ?? '')
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean),
   };
 }

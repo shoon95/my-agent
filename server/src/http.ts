@@ -155,3 +155,24 @@ export function openSse(res: ServerResponse): (event: string, data: unknown) => 
 function split(path: string): string[] {
   return path.split('/').filter(Boolean);
 }
+
+/**
+ * 로그인 시도 제한에 쓸 접속 주소. 믿을 수 있는 프록시(EC2 Caddy 등)에서 온 요청이면
+ * X-Forwarded-For를 오른쪽부터 읽어 프록시가 아닌 첫 주소를 쓴다. 그 밖에는 헤더를 믿지 않는다(위조 가능).
+ */
+export function clientAddress(
+  remote: string | undefined,
+  forwardedFor: string | string[] | undefined,
+  trustedProxies: readonly string[],
+): string {
+  const direct = remote ?? 'unknown';
+  if (!trustedProxies.includes(direct) || !forwardedFor) return direct;
+  const hops = (Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor)
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean);
+  for (let i = hops.length - 1; i >= 0; i--) {
+    if (!trustedProxies.includes(hops[i] as string)) return hops[i] as string;
+  }
+  return direct;
+}

@@ -25,3 +25,11 @@ test('PORT가 숫자가 아니면 거절한다', () => {
   assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, PORT: 'abc' }), ConfigError);
   assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, PORT: '70000' }), ConfigError);
 });
+
+test('TRUSTED_PROXIES는 쉼표로 나누고 빈 칸은 버린다', () => {
+  assert.deepEqual(loadConfig({ SIGNUP_CODE: TOKEN }).trustedProxies, []);
+  assert.deepEqual(
+    loadConfig({ SIGNUP_CODE: TOKEN, TRUSTED_PROXIES: ' 100.64.0.1, ,10.0.0.2 ' }).trustedProxies,
+    ['100.64.0.1', '10.0.0.2'],
+  );
+});

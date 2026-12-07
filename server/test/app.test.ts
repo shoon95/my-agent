@@ -18,6 +18,7 @@ const app = createApp(
     lightModel: 'haiku',
     userName: '사용자',
     timezone: 'UTC',
+    trustedProxies: [],
   },
   openDb(':memory:'),
   new FakeRunner(),
