@@ -113,3 +113,59 @@ test('로그인 오류는 할 일이 보이는 문장으로 바꾼다', async ()
   assert.match(explainRunError(new Error('Not logged in · Please run /login')), /CLAUDE_CODE_OAUTH_TOKEN/);
   assert.match(explainRunError(new Error('other')), /비서를 부르지 못했어요: other/);
 });
+
+test('저장된 세션으로 이어 가다 실패하면 세션을 지우고 새 대화로 한 번 다시 한다', async () => {
+  const { store, runner, chat } = setup();
+  store.setSession(ASSISTANT_ID, 'gone');
+  const orig = runner.run.bind(runner);
+  runner.run = (opts) => {
+    if (opts.resume === 'gone') {
+      runner.calls.push(opts);
+      throw new Error('No conversation found with session ID: gone');
+    }
+    return orig(opts);
+  };
+  const reply = await chat.send('안녕');
+  assert.equal(reply?.text, '답:안녕');
+  assert.equal(runner.calls[0].resume, 'gone');
+  assert.equal(runner.calls[1].resume, undefined);
+  assert.equal(store.getSession(ASSISTANT_ID), 's-2');
+});
+
+test('세션·사용량·답 저장은 한 번에 되고, 실패하면 아무것도 남기지 않는다', async () => {
+  const { store, chat } = setup();
+  const orig = store.addMessage.bind(store);
+  let calls = 0;
+  store.addMessage = (...args: Parameters<typeof store.addMessage>) => {
+    calls += 1;
+    if (calls === 2) throw new Error('disk full'); // 두 번째(비서 답) 저장 실패
+    return orig(...args);
+  };
+  const events: ChatEvent[] = [];
+  const reply = await chat.send('x', (e) => events.push(e));
+  assert.equal(reply, null);
+  assert.equal(events.at(-1)?.type, 'error');
+  assert.equal(store.getSession(ASSISTANT_ID), undefined);
+  assert.equal(store.usageSince(0).requests, 0);
+});
+
+test('토큰 만료·네트워크 오류로 이어 가기가 실패하면 세션을 지우지 않는다', async () => {
+  const { store, runner, chat } = setup();
+  store.setSession(ASSISTANT_ID, 'keep');
+  runner.run = (opts) => {
+    runner.calls.push(opts);
+    throw new Error('Not logged in · Please run /login');
+  };
+  const events: ChatEvent[] = [];
+  assert.equal(await chat.send('x', (e) => events.push(e)), null);
+  assert.equal(store.getSession(ASSISTANT_ID), 'keep');
+  assert.equal(runner.calls.length, 1);
+  assert.equal(events.at(-1)?.type, 'error');
+});
+
+test('세션 없음 오류만 세션 없음으로 본다', async () => {
+  const { isMissingSession } = await import('../src/chat.ts');
+  assert.equal(isMissingSession(new Error('No conversation found with session ID: x')), true);
+  assert.equal(isMissingSession(new Error('fetch failed: ECONNRESET')), false);
+  assert.equal(isMissingSession(new Error('Not logged in')), false);
+});

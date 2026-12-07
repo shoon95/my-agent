@@ -94,7 +94,8 @@ export const MIGRATIONS: readonly string[] = [
    INSERT INTO bots_v5 SELECT 1, id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at FROM bots;
    DROP TABLE bots;
    ALTER TABLE bots_v5 RENAME TO bots;
-   UPDATE kv SET k = 'session:1:' || substr(k, 9) WHERE k LIKE 'session:%';
+   -- 회원별 작업 폴더로 바뀌어 예전 세션은 이어 갈 수 없다. 비우고 새로 시작한다(대화 기록은 messages에 남는다).
+   DELETE FROM kv WHERE k LIKE 'session:%';
    DROP INDEX messages_bot;
    CREATE INDEX messages_user_bot ON messages(user_id, bot_id, id);
    CREATE INDEX usage_user_time ON usage(user_id, created_at);

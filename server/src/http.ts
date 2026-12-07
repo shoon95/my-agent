@@ -6,11 +6,13 @@ export type Ctx = {
   res: ServerResponse;
   params: Record<string, string>;
   url: URL;
-  /** 로그인한 회원. public 경로에서는 없을 수 있다. */
+  /** 로그인한 회원 */
   user: User;
 };
 
 export type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
+/** 로그인 없이 여는 경로의 핸들러. user가 없다는 것을 타입으로 막는다. */
+export type PublicHandler = (ctx: Omit<Ctx, 'user'>) => unknown | Promise<unknown>;
 
 type Route = { method: string; parts: string[]; handler: Handler; public: boolean };
 
@@ -36,24 +38,33 @@ export class Router {
     this.corsOrigins = new Set(corsOrigins);
   }
 
-  get(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('GET', path, handler, opts);
+  get(path: string, handler: Handler) {
+    return this.add('GET', path, handler, false);
   }
 
-  post(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('POST', path, handler, opts);
+  post(path: string, handler: Handler) {
+    return this.add('POST', path, handler, false);
   }
 
-  patch(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('PATCH', path, handler, opts);
+  patch(path: string, handler: Handler) {
+    return this.add('PATCH', path, handler, false);
   }
 
-  delete(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('DELETE', path, handler, opts);
+  delete(path: string, handler: Handler) {
+    return this.add('DELETE', path, handler, false);
   }
 
-  private add(method: string, path: string, handler: Handler, opts: { public?: boolean }) {
-    this.routes.push({ method, parts: split(path), handler, public: opts.public ?? false });
+  /** 로그인 없이 여는 경로(헬스 체크, 가입, 로그인) */
+  publicGet(path: string, handler: PublicHandler) {
+    return this.add('GET', path, handler as Handler, true);
+  }
+
+  publicPost(path: string, handler: PublicHandler) {
+    return this.add('POST', path, handler as Handler, true);
+  }
+
+  private add(method: string, path: string, handler: Handler, isPublic: boolean) {
+    this.routes.push({ method, parts: split(path), handler, public: isPublic });
     return this;
   }
 

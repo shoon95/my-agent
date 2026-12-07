@@ -36,6 +36,11 @@ export type ChatOptions = {
   env?: () => Record<string, string | undefined>;
 };
 
+/** 저장된 세션 파일이 없어서(서버 이전·컨테이너 재생성 등) 이어 갈 수 없다는 오류인지 */
+export function isMissingSession(e: Error): boolean {
+  return /no conversation found|session[^\n]*not found|could not find session|ENOENT/i.test(e.message);
+}
+
 /** 봇 실행 오류를 사용자가 할 일이 보이는 문장으로 바꾼다. */
 export function explainRunError(e: Error): string {
   if (/not logged in|\/login|authentication|invalid api key/i.test(e.message)) {
@@ -102,49 +107,79 @@ export class ChatService {
     };
     const user = this.store.addMessage('user', text, bot.id);
     emit({ type: 'user', message: user });
-    const resume = this.store.getSession(bot.id);
+    let resume = this.store.getSession(bot.id);
     const running = new Map<string, number>();
-    let done: Extract<AgentEvent, { type: 'done' }> | null = null;
-    try {
-      for await (const e of this.runner.run({
-        prompt: `${this.contextBlock(bot)}\n\n${text}`,
-        systemPrompt: this.systemPrompt(bot),
-        model: bot.model || this.opts.model,
-        resume,
-        allowedTools: bot.tools,
-        cwd: this.opts.cwd,
-        agents: this.opts.bots?.delegates(bot.id),
-        env: this.opts.env?.(),
-      })) {
-        if (e.type === 'done') done = e;
-        else if (e.type === 'error') emit({ type: 'error', message: e.message });
-        else if (e.type === 'delegate') {
-          const task = this.opts.tasks?.start(e.bot, bot.id, e.title || e.prompt.slice(0, 60), e.prompt);
-          if (task) {
-            running.set(e.toolUseId, task.id);
-            emit({ type: 'task', task });
-          }
-        } else if (e.type === 'delegate_done') {
-          const id = running.get(e.toolUseId);
-          const task = id !== undefined ? this.opts.tasks?.finish(id, e.ok, e.result) : undefined;
-          running.delete(e.toolUseId);
-          if (task) emit({ type: 'task', task });
-        } else emit(e);
-      }
-    } catch (e) {
-      emit({ type: 'error', message: explainRunError(e as Error) });
-      return null;
-    } finally {
-      // 결과가 오지 않은 위임은 실패로 닫는다.
+    // 결과가 오지 않은 위임은 실패로 닫는다. error 이벤트보다 먼저 보내야 앱이 할 일을 '진행 중'으로 남기지 않는다.
+    const closeRunning = () => {
       for (const id of running.values()) {
         const task = this.opts.tasks?.finish(id, false, '봇 실행이 중간에 끝나서 결과를 받지 못했어요.');
         if (task) emit({ type: 'task', task });
       }
+      running.clear();
+    };
+    let done: Extract<AgentEvent, { type: 'done' }> | null = null;
+    for (let attempt = 0; attempt < 2 && !done; attempt++) {
+      let received = false;
+      try {
+        for await (const e of this.runner.run({
+          prompt: `${this.contextBlock(bot)}\n\n${text}`,
+          systemPrompt: this.systemPrompt(bot),
+          model: bot.model || this.opts.model,
+          resume,
+          allowedTools: bot.tools,
+          cwd: this.opts.cwd,
+          agents: this.opts.bots?.delegates(bot.id),
+          env: this.opts.env?.(),
+        })) {
+          received = true;
+          if (e.type === 'done') done = e;
+          else if (e.type === 'error') {
+            closeRunning();
+            emit({ type: 'error', message: e.message });
+          } else if (e.type === 'delegate') {
+            const task = this.opts.tasks?.start(e.bot, bot.id, e.title || e.prompt.slice(0, 60), e.prompt);
+            if (task) {
+              running.set(e.toolUseId, task.id);
+              emit({ type: 'task', task });
+            }
+          } else if (e.type === 'delegate_done') {
+            const id = running.get(e.toolUseId);
+            const task = id !== undefined ? this.opts.tasks?.finish(id, e.ok, e.result) : undefined;
+            running.delete(e.toolUseId);
+            if (task) emit({ type: 'task', task });
+          } else emit(e);
+        }
+        break;
+      } catch (e) {
+        // 저장된 세션으로 이어 가다 실패하면(세션 파일이 사라진 경우 등) 세션을 지우고 새 대화로 한 번만 다시 한다.
+        // 이미 답이 흘러나가기 시작했으면 다시 하지 않는다(같은 글이 두 번 보이지 않게).
+        // 세션을 찾을 수 없다는 오류일 때만 그렇게 한다. 토큰 만료·일시 네트워크 오류로 멀쩡한 세션을 지우지 않는다.
+        if (resume && attempt === 0 && !received && isMissingSession(e as Error)) {
+          this.store.clearSession(bot.id);
+          resume = undefined;
+          continue;
+        }
+        closeRunning();
+        emit({ type: 'error', message: explainRunError(e as Error) });
+        return null;
+      }
     }
+    closeRunning();
     if (!done) return null;
-    this.store.setSession(bot.id, done.sessionId);
-    this.store.recordUsage('chat', done.model, done.usage, done.costUsd);
-    const reply = this.store.addMessage('assistant', done.text, bot.id);
+    const finished = done;
+    let reply: Message;
+    try {
+      // 세션 id, 사용량, 답을 한 번에 저장한다(중간에 실패하면 셋 다 남기지 않는다).
+      reply = this.store.transaction(() => {
+        this.store.setSession(bot.id, finished.sessionId);
+        this.store.recordUsage('chat', finished.model, finished.usage, finished.costUsd);
+        return this.store.addMessage('assistant', finished.text, bot.id);
+      });
+    } catch (e) {
+      console.error('답 저장 실패:', e);
+      emit({ type: 'error', message: '답을 저장하지 못했어요. 잠시 뒤 다시 보내 주세요.' });
+      return null;
+    }
     emit({ type: 'done', message: reply });
     this.opts.onReply?.(text, done.text);
     return reply;

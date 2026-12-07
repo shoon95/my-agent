@@ -130,3 +130,26 @@ test('바뀐 이름·기억은 대화를 이어 가도 다음 메시지부터 �
   assert.match(runner.calls[1].prompt, /\n\n너 이름이 뭐야\?$/);
   assert.doesNotMatch(runner.calls[1].systemPrompt, /자비스/);
 });
+
+test('문자열 칸에 다른 값이 오거나 tools가 null이면 400으로 거절한다', () => {
+  const { bots } = setup();
+  assert.throws(() => bots.update('researcher', { title: 123 as unknown as string }), /문자열/);
+  assert.throws(
+    () => bots.create({ id: 123 as unknown as string, name: 'n', title: 't', description: 'd' }),
+    /문자열/,
+  );
+  assert.throws(() => bots.update('researcher', { tools: null as unknown as string[] }), /목록/);
+  assert.throws(() => bots.create(null as unknown as { name: string }), /객체/);
+});
+
+test('위임이 끝나기 전에 오류가 나면 할 일 실패를 error보다 먼저 알린다', async () => {
+  const { runner, chat } = setup();
+  runner.next = () => [
+    { type: 'delegate', toolUseId: 't1', bot: 'researcher', title: 'a', prompt: 'b' },
+    { type: 'error', message: '한도 초과' },
+  ];
+  const events: ChatEvent[] = [];
+  await chat.send('x', (e) => events.push(e));
+  const types = events.map((e) => (e.type === 'task' ? `task:${e.task.status}` : e.type));
+  assert.deepEqual(types, ['user', 'task:running', 'task:failed', 'error']);
+});
