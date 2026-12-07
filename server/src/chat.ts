@@ -36,6 +36,11 @@ export type ChatOptions = {
   env?: () => Record<string, string | undefined>;
 };
 
+/** 저장된 세션 파일이 없어서(서버 이전·컨테이너 재생성 등) 이어 갈 수 없다는 오류인지 */
+export function isMissingSession(e: Error): boolean {
+  return /no conversation found|session[^\n]*not found|could not find session|ENOENT/i.test(e.message);
+}
+
 /** 봇 실행 오류를 사용자가 할 일이 보이는 문장으로 바꾼다. */
 export function explainRunError(e: Error): string {
   if (/not logged in|\/login|authentication|invalid api key/i.test(e.message)) {
@@ -148,7 +153,8 @@ export class ChatService {
       } catch (e) {
         // 저장된 세션으로 이어 가다 실패하면(세션 파일이 사라진 경우 등) 세션을 지우고 새 대화로 한 번만 다시 한다.
         // 이미 답이 흘러나가기 시작했으면 다시 하지 않는다(같은 글이 두 번 보이지 않게).
-        if (resume && attempt === 0 && !received) {
+        // 세션을 찾을 수 없다는 오류일 때만 그렇게 한다. 토큰 만료·일시 네트워크 오류로 멀쩡한 세션을 지우지 않는다.
+        if (resume && attempt === 0 && !received && isMissingSession(e as Error)) {
           this.store.clearSession(bot.id);
           resume = undefined;
           continue;
