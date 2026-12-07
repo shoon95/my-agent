@@ -148,3 +148,24 @@ test('세션·사용량·답 저장은 한 번에 되고, 실패하면 아무것
   assert.equal(store.getSession(ASSISTANT_ID), undefined);
   assert.equal(store.usageSince(0).requests, 0);
 });
+
+test('토큰 만료·네트워크 오류로 이어 가기가 실패하면 세션을 지우지 않는다', async () => {
+  const { store, runner, chat } = setup();
+  store.setSession(ASSISTANT_ID, 'keep');
+  runner.run = (opts) => {
+    runner.calls.push(opts);
+    throw new Error('Not logged in · Please run /login');
+  };
+  const events: ChatEvent[] = [];
+  assert.equal(await chat.send('x', (e) => events.push(e)), null);
+  assert.equal(store.getSession(ASSISTANT_ID), 'keep');
+  assert.equal(runner.calls.length, 1);
+  assert.equal(events.at(-1)?.type, 'error');
+});
+
+test('세션 없음 오류만 세션 없음으로 본다', async () => {
+  const { isMissingSession } = await import('../src/chat.ts');
+  assert.equal(isMissingSession(new Error('No conversation found with session ID: x')), true);
+  assert.equal(isMissingSession(new Error('fetch failed: ECONNRESET')), false);
+  assert.equal(isMissingSession(new Error('Not logged in')), false);
+});
