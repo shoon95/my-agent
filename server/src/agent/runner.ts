@@ -23,7 +23,12 @@ export type RunOptions = {
   /** 허용할 도구. 목록에 없는 도구는 거절한다. */
   allowedTools: readonly string[];
   cwd: string;
+  /** 한 요청에서 도구를 몇 번까지 쓸지(무한 반복 방지). 기본 20. */
+  maxTurns?: number;
 };
+
+/** 도구 반복 상한 기본값 */
+export const DEFAULT_MAX_TURNS = 20;
 
 export interface AgentRunner {
   run(opts: RunOptions): AsyncIterable<AgentEvent>;
@@ -41,6 +46,9 @@ export class SdkRunner implements AgentRunner {
         resume: opts.resume,
         cwd: opts.cwd,
         includePartialMessages: true,
+        // 봇이 볼 수 있는 도구 자체를 허용 목록으로 좁힌다. 읽기 도구처럼 권한 확인 없이 열리는 도구도 막는다.
+        tools: [...allowed],
+        maxTurns: opts.maxTurns ?? DEFAULT_MAX_TURNS,
         // 이 컴퓨터의 사용자·프로젝트 설정(권한, 훅, CLAUDE.md)을 읽지 않는다.
         settingSources: [],
         // allowedTools에 넣으면 SDK가 canUseTool을 건너뛰므로, 허용·거절을 모두 이 함수에서 정한다.
@@ -63,7 +71,10 @@ export class SdkRunner implements AgentRunner {
           if (block.type === 'tool_use') yield { type: 'tool', name: block.name };
         }
       } else if (m.type === 'result') {
-        if (m.subtype === 'success') {
+        if (m.subtype === 'success' && m.is_error) {
+          // 사용량 한도, API 오류처럼 "성공" 모양으로 온 실패는 답으로 기록하지 않는다.
+          yield { type: 'error', message: m.result || '봇 실행이 실패했어요.' };
+        } else if (m.subtype === 'success') {
           yield {
             type: 'done',
             sessionId: m.session_id,

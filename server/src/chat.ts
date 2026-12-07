@@ -60,29 +60,52 @@ export class ChatService {
     };
     const user = this.store.addMessage('user', text, ASSISTANT_ID);
     emit({ type: 'user', message: user });
-    const resume = this.store.getSession(ASSISTANT_ID);
+    let resume = this.store.getSession(ASSISTANT_ID);
     let done: Extract<AgentEvent, { type: 'done' }> | null = null;
-    try {
-      for await (const e of this.runner.run({
-        prompt: text,
-        systemPrompt: this.systemPrompt(),
-        model: this.opts.model,
-        resume,
-        allowedTools: ASSISTANT_TOOLS,
-        cwd: this.opts.cwd,
-      })) {
-        if (e.type === 'done') done = e;
-        else if (e.type === 'error') emit({ type: 'error', message: e.message });
-        else emit(e);
+    for (let attempt = 0; attempt < 2 && !done; attempt++) {
+      let received = false;
+      try {
+        for await (const e of this.runner.run({
+          prompt: text,
+          systemPrompt: this.systemPrompt(),
+          model: this.opts.model,
+          resume,
+          allowedTools: ASSISTANT_TOOLS,
+          cwd: this.opts.cwd,
+        })) {
+          received = true;
+          if (e.type === 'done') done = e;
+          else if (e.type === 'error') emit({ type: 'error', message: e.message });
+          else emit(e);
+        }
+        break;
+      } catch (e) {
+        // 저장된 세션으로 이어 가다 실패하면(세션 파일이 사라진 경우 등) 세션을 지우고 새 대화로 한 번만 다시 한다.
+        // 이미 답이 흘러나가기 시작했으면 다시 하지 않는다(같은 글이 두 번 보이지 않게).
+        if (resume && attempt === 0 && !received) {
+          this.store.clearSession(ASSISTANT_ID);
+          resume = undefined;
+          continue;
+        }
+        emit({ type: 'error', message: explainRunError(e as Error) });
+        return null;
       }
-    } catch (e) {
-      emit({ type: 'error', message: explainRunError(e as Error) });
-      return null;
     }
     if (!done) return null;
-    this.store.setSession(ASSISTANT_ID, done.sessionId);
-    this.store.recordUsage('chat', done.model, done.usage, done.costUsd);
-    const reply = this.store.addMessage('assistant', done.text, ASSISTANT_ID);
+    const finished = done;
+    let reply: Message;
+    try {
+      // 세션 id, 사용량, 답을 한 번에 저장한다(중간에 실패하면 셋 다 남기지 않는다).
+      reply = this.store.transaction(() => {
+        this.store.setSession(ASSISTANT_ID, finished.sessionId);
+        this.store.recordUsage('chat', finished.model, finished.usage, finished.costUsd);
+        return this.store.addMessage('assistant', finished.text, ASSISTANT_ID);
+      });
+    } catch (e) {
+      console.error('답 저장 실패:', e);
+      emit({ type: 'error', message: '답을 저장하지 못했어요. 잠시 뒤 다시 보내 주세요.' });
+      return null;
+    }
     emit({ type: 'done', message: reply });
     return reply;
   }
