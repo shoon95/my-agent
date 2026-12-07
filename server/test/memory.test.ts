@@ -114,3 +114,13 @@ test('기억이 없으면 프롬프트에 아무것도 넣지 않는다', () => 
   const { memory } = setup('');
   assert.equal(memory.promptBlock(), '');
 });
+
+test('추출 실행이 error로 끝나면 원인을 로그로 남기고 기억은 그대로다', async (t) => {
+  const { runner, memory } = setup('');
+  runner.next = () => [{ type: 'error', message: 'error_max_turns' }];
+  const logged: unknown[][] = [];
+  t.mock.method(console, 'error', (...args: unknown[]) => logged.push(args));
+  await memory.learn('a', 'b');
+  assert.deepEqual(memory.list(), []);
+  assert.deepEqual(logged[0], ['기억 추출 실패:', 'error_max_turns']);
+});
