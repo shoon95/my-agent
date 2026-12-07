@@ -100,6 +100,8 @@ test('/v1/chat은 빈 메시지와 JSON이 아닌 본문을 400으로 거절한�
   assert.equal(empty.status, 400);
   const bad = await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: '{' });
   assert.equal(bad.status, 400);
+});
+
 test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', async () => {
   const net = await import('node:net');
   const port = (app.server.address() as AddressInfo).port;
