@@ -116,6 +116,19 @@ test('로그인에 성공한 시도는 접속 주소 제한에 쌓이지 않는�
   }
 });
 
+test('같은 이메일로 동시에 가입하면 하나만 되고 나머지는 409(email_taken)', async () => {
+  const acc = new Accounts(openDb(':memory:'), CODE);
+  const results = await Promise.all(
+    [acc.signup(me), acc.signup(me)].map((p) =>
+      p.then(
+        () => 'ok',
+        (e) => e.code,
+      ),
+    ),
+  );
+  assert.deepEqual(results.sort(), ['email_taken', 'ok']);
+});
+
 test('비밀번호는 원문 없이 scrypt 해시로만 저장한다', async () => {
   const h = await hashPassword('password-1');
   assert.match(h, /^scrypt\$/);

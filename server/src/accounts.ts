@@ -41,9 +41,18 @@ export class Accounts {
       throw new HttpError(409, 'email_taken', '이미 가입한 이메일이에요.');
     }
     const hash = await hashPassword(password);
-    const r = this.db
-      .prepare('INSERT INTO users(email, name, password_hash, created_at) VALUES (?, ?, ?, ?)')
-      .run(email, name.slice(0, 40), hash, now);
+    let r: { lastInsertRowid: number | bigint };
+    try {
+      r = this.db
+        .prepare('INSERT INTO users(email, name, password_hash, created_at) VALUES (?, ?, ?, ?)')
+        .run(email, name.slice(0, 40), hash, now);
+    } catch (e) {
+      // 해시를 기다리는 사이 같은 이메일 가입이 먼저 끝났으면(버튼 두 번 누름) 500 대신 409로 답한다.
+      if (e instanceof Error && /UNIQUE constraint failed: users\.email/.test(e.message)) {
+        throw new HttpError(409, 'email_taken', '이미 가입한 이메일이에요.');
+      }
+      throw e;
+    }
     const user = this.user(Number(r.lastInsertRowid)) as User;
     return { user, token: this.openSession(user.id, input.device, now) };
   }
