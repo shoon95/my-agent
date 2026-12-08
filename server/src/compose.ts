@@ -27,6 +27,10 @@ import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
 import { registerPushRoutes } from './modules/push/routes.ts';
 import { type FetchLike, PushSender, PushTokens, pushFor } from './modules/push/service.ts';
+import { pickByJudge } from './modules/rooms/pick.ts';
+import { registerRoomRoutes } from './modules/rooms/routes.ts';
+import { RoomService } from './modules/rooms/service.ts';
+import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
 import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
@@ -55,6 +59,9 @@ export type Scope = {
   routines: RoutineStore;
   /** 바깥 서비스 연결(MCP)과 봇별로 고른 연결 */
   connections: ConnectionStore;
+  /** 단톡방(나와 여러 봇)과 방 대화 */
+  rooms: RoomStore;
+  roomChat: RoomService;
 };
 
 export type App = {
@@ -161,7 +168,39 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const s = { cwd, store, memory, bots, tasks, runs, approvals, events, chat, routines, connections };
+    const rooms = new RoomStore(db, user.id, (id) => bots.get(id) !== undefined);
+    const roomChat = new RoomService(rooms, {
+      chat,
+      bots,
+      // 멘션도 답장 대상도 없으면 가벼운 모델이 답할 봇을 고른다.
+      pick: (members, recent) =>
+        pickByJudge(
+          {
+            runner,
+            model: config.lightModel,
+            cwd,
+            recordUsage: (model, usage, cost) => store.recordUsage('room_pick', model, usage, cost),
+          },
+          members,
+          recent,
+        ),
+      publish: ({ type, ...data }) => events.publish(type, data),
+    });
+    const s = {
+      cwd,
+      store,
+      memory,
+      bots,
+      tasks,
+      runs,
+      approvals,
+      events,
+      chat,
+      routines,
+      connections,
+      rooms,
+      roomChat,
+    };
     scopes.set(user.id, s);
     return s;
   }
@@ -210,6 +249,7 @@ export function createApp(
   registerUsageRoutes(router, { scope, config });
   registerMemoryRoutes(router, { scope });
   registerConnectionRoutes(router, { scope });
+  registerRoomRoutes(router, { scope });
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();
