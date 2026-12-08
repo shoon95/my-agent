@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
 import { isLong } from '../format.ts';
@@ -108,6 +108,12 @@ export function ErrorText({ message }: { message: string | null }) {
   );
 }
 
+/** 앞 화면으로 돌아간다. 알림·주소로 바로 열어 앞 화면이 없으면 fallback으로 간다. */
+export function goBack(fallback: Href = '/') {
+  if (router.canGoBack()) router.back();
+  else router.replace(fallback);
+}
+
 /** 목록 화면 위쪽 줄: 뒤로 가기와 제목 */
 export function ScreenHeader({ title }: { title: string }) {
   const c = useTheme();
@@ -116,7 +122,7 @@ export function ScreenHeader({ title }: { title: string }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="뒤로"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        onPress={() => goBack()}
         hitSlop={8}
         style={({ pressed }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: space.sm, opacity: pressed ? 0.6 : 1 })}
       >

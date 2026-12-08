@@ -107,15 +107,26 @@ export class Accounts {
     if (hash) this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hash);
   }
 
-  /** 이 회원이 로그인한 기기 목록 */
-  sessions(userId: number): { device: string; createdAt: number; lastUsedAt: number }[] {
+  /**
+   * 이 회원이 로그인한 기기 목록. currentHash(요청한 기기의 세션 키, sessionHash)와 같은 세션은 current가 true다.
+   * 세션 키는 응답에 넣지 않는다.
+   */
+  sessions(
+    userId: number,
+    currentHash: string | null = null,
+  ): { device: string; createdAt: number; lastUsedAt: number; current: boolean }[] {
     return (
       this.db
         .prepare(
-          'SELECT device, created_at, last_used_at FROM sessions WHERE user_id = ? ORDER BY last_used_at DESC',
+          'SELECT token_hash, device, created_at, last_used_at FROM sessions WHERE user_id = ? ORDER BY last_used_at DESC',
         )
-        .all(userId) as { device: string; created_at: number; last_used_at: number }[]
-    ).map((r) => ({ device: r.device, createdAt: r.created_at, lastUsedAt: r.last_used_at }));
+        .all(userId) as { token_hash: string; device: string; created_at: number; last_used_at: number }[]
+    ).map((r) => ({
+      device: r.device,
+      createdAt: r.created_at,
+      lastUsedAt: r.last_used_at,
+      current: r.token_hash === currentHash,
+    }));
   }
 
   user(id: number): User | undefined {

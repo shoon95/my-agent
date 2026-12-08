@@ -196,6 +196,24 @@ export class RoutineStore {
     return this.get(Number(res.lastInsertRowid)) as Routine;
   }
 
+  /**
+   * fromBotId의 루틴을 toBotId로 꺼진 채 복사하고 넣은 개수를 돌려준다(봇 복제에 쓴다). 만들기는 create를 그대로 쓴다.
+   * 봇·회원 상한에 걸리면 거기서 멈추고 넣은 만큼만 남긴다. 이미 지난 한 번 실행(once)은 다시 만들 수 없어 건너뛴다.
+   */
+  copyAll(fromBotId: string, toBotId: string, now = Date.now()): number {
+    let copied = 0;
+    for (const { name, kind, instruction, schedule, quiet, endAt } of this.list(fromBotId)) {
+      try {
+        this.create(toBotId, { name, kind, instruction, schedule, quiet, endAt, enabled: false }, now);
+        copied++;
+      } catch (e) {
+        if (e instanceof AppError && e.code === 'too_many_routines') break;
+        if (!(e instanceof AppError && e.code === 'bad_schedule')) throw e;
+      }
+    }
+    return copied;
+  }
+
   /** 준 항목만 바꾼다. 일정·켜기·끝나는 때가 바뀌면 다음 때를 지금 기준으로 다시 정한다. */
   update(id: number, raw: unknown, now = Date.now()): Routine {
     const cur = this.get(id);

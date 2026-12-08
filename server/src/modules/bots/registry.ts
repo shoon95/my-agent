@@ -5,9 +5,12 @@ import {
   belowFloor,
   defaultGrants,
   LEVELS,
+  MODEL_OPTIONS,
+  type ModelOption,
   ROUTINE_TOOLS,
   TOOL_RESULT_RULE,
   TOOL_RULES,
+  TOOL_TEXT,
   type ToolGrant,
   type ToolLevel,
   type ToolRule,
@@ -41,6 +44,25 @@ export const AVAILABLE_TOOLS: readonly string[] = [
   ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
   ...Object.values(ROUTINE_TOOLS),
 ];
+/** 봇 편집 화면이 고를 수 있는 도구 하나: 이름, 보여 줄 말, 기본 단계, 가장 느슨하게 둘 수 있는 단계 */
+export type ToolOption = {
+  name: string;
+  label: string;
+  summary: string;
+  default: ToolLevel;
+  floor: ToolLevel;
+};
+
+/** 봇 편집 화면에 줄 도구·모델 선택지. 도구는 AVAILABLE_TOOLS 순서다. */
+export function botOptions(): { tools: ToolOption[]; models: ModelOption[] } {
+  const tools = AVAILABLE_TOOLS.map((name) => {
+    const text = TOOL_TEXT[name] ?? { label: name, summary: '' };
+    const rule = TOOL_RULES[name] ?? { default: 'ask', floor: 'ask' };
+    return { name, ...text, ...rule };
+  });
+  return { tools, models: [...MODEL_OPTIONS] };
+}
+
 /** 위임 도구. 이름이 바뀐 적이 있어 둘 다 받는다. */
 export const DELEGATE_TOOLS = ['Agent', 'Task'] as const;
 
@@ -214,6 +236,31 @@ export class BotRegistry {
         id,
       );
     return this.get(id) as Bot;
+  }
+
+  /**
+   * 봇을 복제한다. 역할·설명·프롬프트·도구·모델을 그대로 가져오고 builtin은 false다.
+   * 이름은 name(앞뒤 공백 뺌)이 비면 "<원래 이름> 사본". id는 이름으로 만들고 겹치면 -2, -3…을 붙인다.
+   * 대화·실행 기록·기억은 가져오지 않는다. 나중에 봇별 연결·비밀값이 생겨도 복제 대상이 아니다(새로 연결한다).
+   */
+  clone(id: string, name: unknown, now = Date.now()): Bot {
+    const src = this.get(id);
+    if (!src) throw new AppError('not_found', 'not_found', '없는 봇이에요.');
+    if (name !== undefined && typeof name !== 'string')
+      throw new AppError('invalid', 'bad_field', 'name는 문자열이어야 해요.');
+    const botName = (typeof name === 'string' && name.trim()) || `${src.name} 사본`;
+    const { title, description, systemPrompt, tools, model } = src;
+    const input = { name: botName, title, description, systemPrompt, tools, model };
+    return this.create({ ...input, id: this.freeId(slug(botName, now)) }, now);
+  }
+
+  /** base가 비어 있으면 그대로, 겹치면 -2, -3…을 붙인 첫 빈 id(40자를 넘지 않게 base를 줄인다) */
+  private freeId(base: string): string {
+    for (let i = 1; ; i++) {
+      const tail = i === 1 ? '' : `-${i}`;
+      const id = `${base.slice(0, 40 - tail.length).replace(/-$/, '')}${tail}`;
+      if (!this.get(id)) return id;
+    }
   }
 
   /** botId가 일을 맡길 수 있는 다른 봇들(SDK 서브에이전트 정의). 비서만 위임한다. */
