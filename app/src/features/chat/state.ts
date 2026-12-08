@@ -179,3 +179,16 @@ export function lastMessage(t: Thread | undefined): Message | undefined {
 export function isBusy(t: Thread | undefined): boolean {
   return !!t && Object.keys(t.live).length > 0;
 }
+
+/** 보내기 실패를 화면에 보일 모양. limit이면 하루 사용 한도를 다 써서 거절된 것이다(사용량 화면으로 가는 길을 함께 보인다). */
+export type SendFailure = { message: string; limit: boolean };
+
+/**
+ * 보내기 오류 → 보일 말. 서버 오류(ApiError: code·message)는 서버 문구를 그대로 쓴다.
+ * 하루 한도를 넘으면 서버가 스트림을 열기 전에 429 daily_limit로 거절한다(server/src/modules/chat/routes.ts의 chat.admit).
+ */
+export function sendFailure(e: unknown): SendFailure {
+  const code = e instanceof Error ? (e as Error & { code?: unknown }).code : undefined;
+  if (typeof code !== 'string') return { message: '보내지 못했어요.', limit: false };
+  return { message: (e as Error).message || '보내지 못했어요.', limit: code === 'daily_limit' };
+}
