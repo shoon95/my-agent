@@ -268,13 +268,16 @@ export class BrowserManager {
   }
 
   /** 이 회원·봇의 브라우저. 없으면 띄운다. */
-  async session(userId: number, botId: string): Promise<BrowserProfile> {
+  session(userId: number, botId: string): Promise<BrowserProfile> {
     const key = profileKey(userId, botId);
-    const found = this.profiles.get(key) ?? (await this.opening.get(key));
-    if (found && !found.closed) return found;
-    const p = this.launch(key);
+    // 확인과 등록을 await 없이 한 구간에서 한다(같은 봇이 동시에 불러도 Chromium은 한 번만 띄운다).
+    const found = this.profiles.get(key);
+    if (found && !found.closed) return Promise.resolve(found);
+    const pending = this.opening.get(key);
+    if (pending) return pending;
+    const p = this.launch(key).finally(() => this.opening.delete(key));
     this.opening.set(key, p);
-    return p.finally(() => this.opening.delete(key));
+    return p;
   }
 
   /** 모든 브라우저와 프록시를 닫는다(서버를 멈출 때). */

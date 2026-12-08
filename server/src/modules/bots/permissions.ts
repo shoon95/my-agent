@@ -54,9 +54,12 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [ROUTINE_TOOLS.create]: { default: 'ask', floor: 'ask' },
   [ROUTINE_TOOLS.update]: { default: 'ask', floor: 'ask' },
   [ROUTINE_TOOLS.delete]: { default: 'ask', floor: 'ask' },
-  // 브라우저: 보기(열기·읽기·스크롤·화면)는 바로 쓴다. 누르기·입력은 가벼운 모델이 보고 되돌리기 어려운 동작이면 ask로 올린다.
+  // 브라우저: 읽기·스크롤·화면은 바로 쓴다. 누르기·입력은 가벼운 모델이 보고 되돌리기 어려운 동작이면 ask로 올린다.
+  // 열기는 기본 review: 로그인된 프로필에서 읽은 내용을 주소에 실어 밖으로 보내는 경우를 가벼운 모델이 한 번 본다
+  // (하한은 always라 사용자가 봇마다 바로로 풀 수 있다).
+  [BROWSER_TOOLS.open]: { default: 'review', floor: 'always' },
   ...Object.fromEntries(
-    [BROWSER_TOOLS.open, BROWSER_TOOLS.read, BROWSER_TOOLS.scroll, BROWSER_TOOLS.screenshot].map((n) => [
+    [BROWSER_TOOLS.read, BROWSER_TOOLS.scroll, BROWSER_TOOLS.screenshot].map((n) => [
       n,
       { default: 'always', floor: 'always' } as const,
     ]),

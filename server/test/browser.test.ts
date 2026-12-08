@@ -282,7 +282,10 @@ test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰�
   });
   const b = managerOf({ maxTabs: 2, maxProfiles: 2, idleMs: 1500 });
   try {
-    const a = await b.manager.session(1, 'a');
+    // 같은 봇을 동시에 두 번 불러도 브라우저는 하나만 띄운다.
+    const [a, again] = await Promise.all([b.manager.session(1, 'a'), b.manager.session(1, 'a')]);
+    assert.equal(a, again);
+    assert.equal(b.manager.openCount, 1);
     await a.open(await b.url(s.port, '/'));
     for (let i = 0; i < 3; i++) {
       const ref = (await a.read()).match(/link "새 창" \[ref=(\w+)\]/)?.[1] ?? '';
