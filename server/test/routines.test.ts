@@ -70,6 +70,8 @@ test('일정 검사: 틀린 모양은 bad_schedule', () => {
   bad.push({ kind: 'weekly', days: [], time: '09:00' }, { kind: 'weekly', days: [1, 1], time: '09:00' });
   bad.push({ kind: 'weekly', days: [7], time: '09:00' }, { kind: 'interval', minutes: 14 });
   bad.push({ kind: 'interval', minutes: 10081 }, { kind: 'interval', minutes: 15.5 });
+  // Object.prototype에 있는 이름도 모르는 종류다(500이 아니라 400).
+  bad.push({ kind: 'toString' }, { kind: 'constructor' }, { kind: '__proto__' }, { kind: 1 });
   for (const raw of bad)
     assert.throws(() => parseSchedule(raw, now), { code: 'bad_schedule' }, JSON.stringify(raw));
   assert.deepEqual(parseSchedule({ kind: 'weekly', days: [5, 1], time: '07:05' }, now), {
@@ -187,12 +189,16 @@ test('API: 만들고, 보고, 고치고, 지운다', async () => {
   assert.equal((await api(`/v1/routines/${r.id}`, { method: 'DELETE' })).status, 404);
 });
 
-test('API: 틀린 입력은 400, 없는 봇·루틴은 404, 봇마다 10개까지', async () => {
-  const post = (body: Record<string, unknown>) =>
-    api<{ error: { code: string } }>('/v1/routines', {
-      method: 'POST',
-      body: { botId: 'assistant', name: '이름', instruction: '지시', schedule: daily, ...body },
-    });
+test('API: 틀린 입력은 400, 없는 봇·루틴은 404, 봇마다 10개·회원 전체 20개까지', async () => {
+  const post = (body: Record<string, unknown>, token = me) =>
+    api<{ error: { code: string; message: string } }>(
+      '/v1/routines',
+      {
+        method: 'POST',
+        body: { botId: 'assistant', name: '이름', instruction: '지시', schedule: daily, ...body },
+      },
+      token,
+    );
   const code = async (body: Record<string, unknown>) => (await post(body)).body.error.code;
   assert.equal(await code({ schedule: { kind: 'daily', time: '25:00' } }), 'bad_schedule');
   assert.equal(await code({ schedule: { kind: 'once', at: clock - 1 } }), 'bad_schedule');
@@ -209,6 +215,12 @@ test('API: 틀린 입력은 400, 없는 봇·루틴은 404, 봇마다 10개까�
   const full = await post({ botId: 'researcher' });
   assert.deepEqual([full.status, full.body.error.code], [409, 'too_many_routines']);
   assert.equal((await post({})).status, 200, '다른 봇은 따로 센다');
+  for (let i = 0; i < 9; i++) assert.equal((await post({})).status, 200);
+  // 봇 둘이 10개씩이면 세 번째 봇도 회원 전체 상한(20개)에 걸린다
+  const over = await post({ botId: 'developer' });
+  assert.deepEqual([over.status, over.body.error.code], [409, 'too_many_routines']);
+  assert.match(over.body.error.message, /모든 봇을 합쳐 회원 한 명당 20개/);
+  assert.equal((await post({ botId: 'developer' }, other)).status, 200, '다른 회원은 따로 센다');
 });
 
 test('API: 다른 회원의 루틴은 보이지도 바뀌지도 않는다', async () => {
@@ -322,15 +334,26 @@ test('실행 기록은 루틴마다 최근 20개만 남는다', async () => {
   assert.deepEqual({ ...left }, { n: 20 });
 });
 
-test('실행이 예외로 끝나도 기록을 running으로 두지 않아 다음 때 다시 돈다', async () => {
+/** 앱 없이 회원 한 명의 db와 루틴 저장소 */
+function solo(timeZone = SEOUL) {
   const db = openDb(':memory:');
   db.exec(
     "INSERT INTO users(email, name, password_hash, created_at) VALUES ('x@example.invalid', 'x', 'h', 0)",
   );
-  const store = new RoutineStore(db, 1, SEOUL);
-  const r = store.create('assistant', { name: '확인', instruction: '봐 줘', schedule: daily }, clock);
+  return { db, store: new RoutineStore(db, 1, timeZone) };
+}
+const check = { name: '확인', instruction: '봐 줘', schedule: daily };
+
+test('실행이 예외로 끝나도 기록을 running으로 두지 않아 다음 때 다시 돈다', async () => {
+  const { db, store } = solo();
+  const r = store.create('assistant', check, clock);
   let calls = 0;
-  const chat = { send: () => (calls++, Promise.reject(new Error('터짐'))) } as unknown as ChatService;
+  const chat = {
+    send: () => {
+      calls++;
+      return Promise.reject(new Error('터짐'));
+    },
+  } as unknown as ChatService;
   let now = r.nextRunAt as number;
   const s = new RoutineScheduler(db, { timeZone: SEOUL, chat: () => chat, now: () => now });
   for (const _ of [1, 2]) {
@@ -343,4 +366,29 @@ test('실행이 예외로 끝나도 기록을 running으로 두지 않아 다음
     store.history(r.id)?.map((h) => h.status),
     ['failed', 'failed'],
   );
+});
+
+test('failStale: 서버가 꺼져 running으로 남은 기록은 failed와 사유가 되고, 그 루틴은 다시 돈다', async () => {
+  const { db, store } = solo();
+  const r = store.create('assistant', check, clock);
+  db.prepare("INSERT INTO routine_runs(routine_id, status, created_at) VALUES (?, 'running', 0)").run(r.id);
+  let calls = 0;
+  const chat = { send: async () => void calls++ } as unknown as ChatService;
+  let now = r.nextRunAt as number;
+  const s = new RoutineScheduler(db, { timeZone: SEOUL, chat: () => chat, now: () => now });
+  await s.tick();
+  assert.equal(calls, 0, '남은 running 때문에 건너뛴다');
+  s.failStale();
+  const stale = store.history(r.id)?.at(-1);
+  assert.deepEqual([stale?.status, stale?.note], ['failed', '서버가 다시 시작돼서 끝내지 못했어요.']);
+  now = (store.get(r.id)?.nextRunAt as number) + 1;
+  await s.tick();
+  await s.idle();
+  assert.equal(calls, 1);
+});
+
+test('만들다 다음 때를 못 정하면(잘못된 시간대) 반쯤 만든 루틴이 남지 않는다', () => {
+  const { db, store } = solo('Bad/Zone');
+  assert.throws(() => store.create('assistant', check, clock), RangeError);
+  assert.deepEqual({ ...db.prepare('SELECT COUNT(*) AS n FROM routines').get() }, { n: 0 });
 });
