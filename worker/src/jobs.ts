@@ -50,6 +50,10 @@ type Running = {
   wake?: () => void;
   /** 종료 때 올리지 못한 변경이 있어 폴더를 남긴다. */
   keep?: boolean;
+  /** 마지막 저장이 왜 올리지 못했나: 서버에 내 작업인지 확인하지 못함(check) 또는 커밋·push 실패(push) */
+  unsaved?: 'check' | 'push';
+  /** 마지막 저장을 시작했다. 그 뒤로 주기 push는 하지 않는다(마지막 저장이 기다리는 사이 끼어들지 않게). */
+  final?: boolean;
   /** git 작업을 한 줄로 세운다(주기 push와 마무리가 겹치지 않게). */
   queue: Promise<unknown>;
   timers: Timer[];
@@ -181,7 +185,9 @@ export class JobRunner {
       );
     }
     const ok = result?.ok === true && !job.stop;
-    const sha = await this.save(job, ok ? `작업 #${offer.id}: ${offer.title}` : wip(offer.id));
+    job.final = true;
+    // 마지막 저장은 서버가 잠깐 재시작 중이어도 끝낸 작업을 잃지 않게 확인을 결과 보내기처럼 기다리며 다시 묻는다.
+    const sha = await this.save(job, ok ? `작업 #${offer.id}: ${offer.title}` : wip(offer.id), true);
     if (this.stopped(job)) return this.d.log(`${head}: 넘어간 작업이라 결과를 보내지 않아요.`);
     // 올리지 못한 변경이 있으면 폴더를 남긴다(서버 확인·push 실패).
     if (!sha) job.keep = true;
@@ -199,7 +205,13 @@ export class JobRunner {
         reason: `${why || '알 수 없는 이유로 멈췄어요.'}${tail}`.slice(0, 1000),
       });
     }
-    if (!sha) return this.report(job, 'fail', { reason: '결과를 저장소에 올리지 못했어요(push 실패).' });
+    if (!sha)
+      return this.report(job, 'fail', {
+        reason:
+          job.unsaved === 'check'
+            ? '서버에 이 작업이 아직 내 것인지 확인하지 못해 결과를 올리지 않았어요. 결과는 이 컴퓨터의 작업 폴더에 남겨 두었어요.'
+            : '결과를 저장소에 올리지 못했어요(push 실패).',
+      });
     const summary = clip(result.text.trim() || '작업을 끝냈어요(요약 없음).', SUMMARY_MAX);
     // 바뀐 파일이 없으면 빈 브랜치를 올리지도, PR을 만들지도 않는다.
     if (!work)
@@ -219,8 +231,9 @@ export class JobRunner {
    * 바뀐 것을 커밋하고, 아직 올리지 않은 커밋이 있으면 push한다. 지금 HEAD sha(올리지 못했으면 undefined).
    * push 바로 전에 이 작업이 아직 내 것인지 서버에 묻는다(빈 progress). 서버가 내 것이라고 답할 때만 올린다
    * (연결이 끊긴 사이 다른 작업자에게 넘어갔을 수 있어, 확인하지 못하면 한 번 더 묻고 그래도 안 되면 올리지 않는다).
+   * patient면(마지막 저장) 결과 보내기와 같은 간격으로 기다리며 더 묻는다. 올리지 못하면 까닭을 job.unsaved에 남긴다.
    */
-  private save(job: Running, message: string): Promise<string | undefined> {
+  private save(job: Running, message: string, patient = false): Promise<string | undefined> {
     const step = job.queue.then(async () => {
       const { dir } = job;
       if (!dir || this.stopped(job) || job.ended) return undefined;
@@ -228,14 +241,20 @@ export class JobRunner {
         await this.d.workspace.commit(dir, message);
         const sha = await this.d.workspace.head(dir);
         if (sha === job.pushed) return sha;
-        let mine = await this.post(job, 'progress', {});
-        if (mine === 'error') mine = await this.post(job, 'progress', {});
-        if (mine !== 'ok') return undefined;
+        const ask = () => this.post(job, 'progress', {});
+        let mine = await ask();
+        if (mine === 'error') mine = patient ? await this.retrying(job, ask) : await ask();
+        if (mine !== 'ok') {
+          job.unsaved = 'check';
+          return undefined;
+        }
         await this.d.workspace.push(dir, job.offer.branch);
         job.pushed = sha;
+        job.unsaved = undefined;
         return sha;
       } catch (e) {
         this.d.log(`작업 #${job.offer.id}: 커밋·push 실패: ${gitText(e)}`);
+        job.unsaved = 'push';
         return undefined;
       }
     });
@@ -246,12 +265,14 @@ export class JobRunner {
   /** pushMs마다 바뀐 것이 있으면 임시 커밋·push하고 진행으로 알린다. */
   private schedulePush(job: Running): void {
     const tick = async () => {
+      if (job.final) return;
       const before = job.pushed;
       const sha = await this.save(job, wip(job.offer.id));
       if (sha && sha !== before && !job.stop)
         await this.post(job, 'progress', { note: '임시 커밋을 올렸어요.', sha });
       // 진행 알림을 기다리는 사이 작업이 끝나 타이머가 정리됐을 수 있다(정상 완료는 stop이 비어 있다).
-      if (!job.stop && !job.ended) job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
+      if (!job.stop && !job.ended && !job.final)
+        job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
     };
     job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
   }
@@ -271,19 +292,26 @@ export class JobRunner {
 
   /** done·fail은 몇 번 더 보낸다(그래도 안 되면 서버가 꺼짐으로 보고 다른 작업자에게 넘긴다). */
   private async report(job: Running, action: 'done' | 'fail', body: Record<string, unknown>): Promise<void> {
-    for (const wait of [...REPORT_RETRY_MS, -1]) {
-      const r = await this.post(job, action, body);
-      if (r === 'ok')
-        return this.d.log(`작업 #${job.offer.id}: ${action === 'done' ? '끝냈어요' : '실패로 알렸어요'}.`);
-      if (r === 'gone' || wait < 0 || this.closing || this.stopped(job)) return;
+    const r = await this.retrying(job, () => this.post(job, action, body));
+    if (r === 'ok')
+      this.d.log(`작업 #${job.offer.id}: ${action === 'done' ? '끝냈어요' : '실패로 알렸어요'}.`);
+  }
+
+  /** 서버 오류면 REPORT_RETRY_MS 간격으로 다시 보낸다. ok·gone이거나 종료·취소면 멈추고 마지막 결과를 준다. */
+  private async retrying(job: Running, send: () => Promise<'ok' | 'gone' | 'error'>) {
+    let r = await send();
+    for (const wait of REPORT_RETRY_MS) {
+      if (r !== 'error' || this.closing || this.stopped(job)) return r;
       // 기다리는 동안 종료·취소가 오면 바로 깬다.
       await new Promise<void>((resolve) => {
         job.wake = resolve;
         job.timers.push(this.d.setTimeout(resolve, wait));
       });
       job.wake = undefined;
-      if (this.closing || this.stopped(job)) return;
+      if (this.closing || this.stopped(job)) return r;
+      r = await send();
     }
+    return r;
   }
 
   /** 작업 API. 409·404면 이 작업을 바로 멈춘다(넘어갔거나 끝남). 401(토큰 무효: 컴퓨터를 지웠거나 토큰을 바꿈)도 같다. */

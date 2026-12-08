@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AgentResult, AgentRun } from '../src/agent.ts';
-import { JobRunner, parseOffer } from '../src/jobs.ts';
+import { JobRunner, parseOffer, REPORT_RETRY_MS } from '../src/jobs.ts';
 import { checkBranch, checkRepoUrl, type Offer } from '../src/workspace.ts';
 import { FakeClock, flush } from './fakes.ts';
 
@@ -369,4 +369,41 @@ test('결과 보내기 재시도를 기다리는 중 끄면 바로 깨어나 더
   assert.equal(sent('done').length, 1);
   await runner.shutdown(); // 시계를 움직이지 않아도 끝나야 한다
   assert.equal(sent('done').length, 1);
+});
+
+test('마지막 저장의 확인이 서버 오류면 결과 보내기처럼 기다리며 다시 묻고, 서버가 돌아오면 올려 done으로 알린다', async () => {
+  const { runner, ws, agent, clock, sent, status } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  status.progress = 503;
+  agent.finish({ ok: true, text: '고쳤어요.' });
+  await settle();
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')), '확인 전에는 올리지 않는다');
+  assert.equal(sent('done').length + sent('fail').length, 0, '아직 결과를 보내지 않는다');
+  status.progress = 200; // 서버가 재시작을 마쳤다
+  await clock.advance(5_000);
+  assert.ok(ws.calls.includes('push agent/job-1 abc0001'));
+  assert.equal(sent('done').length, 1);
+  assert.equal(sent('fail').length, 0);
+});
+
+test('마지막 저장의 확인이 끝내 안 되면 올리지 않고, push 실패가 아니라 확인하지 못했다고 fail로 알린다', async () => {
+  const { runner, ws, agent, clock, sent, status } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  status.progress = 503;
+  agent.finish({ ok: true, text: '고쳤어요.' });
+  for (const ms of REPORT_RETRY_MS) await clock.advance(ms);
+  await settle();
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')));
+  assert.equal(
+    sent('progress').filter(([, b]) => Object.keys(b as object).length === 0).length,
+    REPORT_RETRY_MS.length + 2,
+  );
+  const reason = String((sent('fail')[0]?.[1] as { reason?: string })?.reason);
+  assert.match(reason, /확인하지 못해 결과를 올리지 않았어요/);
+  assert.ok(!reason.includes('push 실패'));
+  assert.ok(!ws.calls.includes('remove /w/jobs/1'), '올리지 못한 결과가 있는 폴더는 남긴다');
 });
