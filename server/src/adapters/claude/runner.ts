@@ -105,7 +105,10 @@ export type GateCall = {
   note?: string;
 };
 export type Gate = (call: GateCall) => Promise<Decision>;
-type OpenLevel = Exclude<ToolLevel, 'block'>;
+
+/** 막지 않은 도구 이름 */
+const openNames = (levels: Map<string, ToolLevel>) =>
+  [...levels].filter(([, l]) => l !== 'block').map(([n]) => n);
 
 /** 도구 호출 전 훅의 시간 상한(초). 승인을 기다리는 동안 끊기지 않게 승인 대기 시간보다 1분 길게 둔다. */
 export const HOOK_TIMEOUT_SEC = ASK_TTL_MS / 1000 + 60;
@@ -119,8 +122,9 @@ export const HOOK_TIMEOUT_SEC = ASK_TTL_MS / 1000 + 60;
  * - 위 검사를 통과하면 도구 단계를 본다: always는 바로, review·ask는 gate의 답을 기다린다.
  */
 export class ToolPolicy {
-  private readonly own: Map<string, OpenLevel>;
-  private readonly delegates = new Map<string, Map<string, OpenLevel>>();
+  /** 도구 이름 → 단계. 막은(block) 도구도 남겨 두어, 목록에 없는 새 묶음 도구와 구분한다. */
+  private readonly own: Map<string, ToolLevel>;
+  private readonly delegates = new Map<string, Map<string, ToolLevel>>();
   private delegations = 0;
   private readonly cwd: string;
   private readonly gate?: Gate;
@@ -144,21 +148,20 @@ export class ToolPolicy {
     this.gate = opts.gate;
   }
 
-  /** block이 아닌 도구의 이름 → 단계. 묶음 도구는 기본 단계를 채워 넣고, 어느 묶음에도 없는 MCP 도구는 뺀다. */
-  private levels(grants: readonly ToolGrant[], botId?: string): Map<string, OpenLevel> {
+  /** 도구 이름 → 단계(block 포함). 묶음 도구는 기본 단계를 채워 넣고, 어느 묶음에도 없는 MCP 도구는 뺀다. */
+  private levels(grants: readonly ToolGrant[], botId?: string): Map<string, ToolLevel> {
     const all = this.kits
       .reduce((gs, kit) => kit.withDefaults(gs, botId), grants)
       .filter((g) => !g.name.startsWith('mcp__') || this.kitOf(g.name));
-    const open = all.filter((g): g is { name: string; level: OpenLevel } => g.level !== 'block');
-    return new Map(open.map((g) => [g.name, g.level]));
+    return new Map(all.map((g) => [g.name, g.level]));
   }
 
   /** SDK tools에 넘길 기본 도구 목록(비서 도구 + 위임 도구 + 맡은 봇 도구). 묶음 도구는 MCP 서버로 따로 준다. 실제 허용은 decide가 정한다. */
   visibleTools(): string[] {
-    const all = new Set(this.own.keys());
+    const all = new Set(openNames(this.own));
     if (this.delegates.size) {
       for (const t of DELEGATE_TOOL_NAMES) all.add(t);
-      for (const tools of this.delegates.values()) for (const t of tools.keys()) all.add(t);
+      for (const tools of this.delegates.values()) for (const t of openNames(tools)) all.add(t);
     }
     return [...all].filter((t) => !this.kitOf(t));
   }
@@ -171,7 +174,7 @@ export class ToolPolicy {
   /** 이 봇(botId가 없으면 비서 본인)에게 보여 줄 도구. 묶음 도구는 막지 않았고 이 실행에서 열 수 있는 것만. */
   toolsOf(botId?: string): string[] {
     const tools = botId !== undefined ? this.delegates.get(botId) : this.own;
-    return [...(tools?.keys() ?? [])].filter((t) => {
+    return (tools ? openNames(tools) : []).filter((t) => {
       const kit = this.kitOf(t);
       return !kit || kit.openTools().includes(t);
     });
@@ -218,10 +221,12 @@ export class ToolPolicy {
     }
     // 모르는 봇(빈 id 포함)이나 그 봇이 막은 도구는 묶음 도구라도 먼저 거절한다.
     // 설정에 없는 묶음 도구는 그 봇이 묶음에 붙어 있을 때만 ask로 쓴다(바깥 서버가 나중에 더한 도구).
+    // 막은 도구는 다른 봇이 열어 두어 SDK에 넘어갔더라도 여기서 거절한다.
     const levels = botId !== undefined ? this.delegates.get(botId) : this.own;
     const kit = this.kitOf(toolName);
     const level = levels && (levels.get(toolName) ?? (kit?.attached?.(botId) ? 'ask' : undefined));
-    if (!level) return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
+    if (!level || level === 'block')
+      return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
     // 묶음 도구: 묶음이 거절하거나 입력을 고칠 수 있다.
     const checked = kit?.check(toolName, input, botId);
     if (checked && 'deny' in checked) return { behavior: 'deny', message: checked.deny };

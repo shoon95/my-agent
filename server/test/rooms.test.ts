@@ -43,11 +43,16 @@ function setup(reply: (bot: string, o: RunOptions) => string, judge: () => strin
     if (o.model === 'haiku') return [done(judge(), 'haiku')];
     return [{ type: 'text', text: '…' }, done(reply(who(o), o))];
   };
-  const chatEvents: { botId: string; e: ChatEvent }[] = [];
+  const chatEvents: { botId: string; e: ChatEvent; roomId?: number }[] = [];
+  /** 이벤트 채널로 나가는 순서(실행 이벤트와 방 메시지를 함께) */
+  const order: string[] = [];
   const chat = new ChatService(store, runner, {
     ...{ model: 'sonnet', cwd: '/tmp', userName: '상훈', timezone: 'UTC', bots, runs },
     approvals: new ApprovalService(db, 1),
-    onEvent: (botId, _runId, e) => chatEvents.push({ botId, e }),
+    onEvent: (botId, _runId, e, roomId) => {
+      chatEvents.push({ botId, e, roomId });
+      order.push(e.type === 'run' ? `run:${e.run.status}` : e.type);
+    },
   });
   const rooms = new RoomStore(db, 1, (id) => bots.get(id) !== undefined);
   const events: RoomEvent[] = [];
@@ -56,11 +61,14 @@ function setup(reply: (bot: string, o: RunOptions) => string, judge: () => strin
     chat,
     bots,
     pick: (members, recent) => pickByJudge(pick, members, recent),
-    publish: (e) => events.push(e),
+    publish: (e) => {
+      events.push(e);
+      order.push(`room_message:${e.message.role}`);
+    },
   });
   const room = (botIds = ['assistant', 'researcher', 'writer']) => rooms.create({ name: '팀', botIds });
   const said = (roomId: number) => rooms.messages(roomId).map((m) => `${m.botId ?? m.role}:${m.text}`);
-  return { db, bots, runs, runner, rooms, service, events, chatEvents, room, said };
+  return { db, bots, runs, runner, rooms, service, events, chatEvents, order, room, said };
 }
 
 test('멘션: 이름·id·조사 붙은 이름, 처음 나온 순서, 긴 이름 우선, 멤버 아닌 이름은 무시', () => {
@@ -72,6 +80,9 @@ test('멘션: 이름·id·조사 붙은 이름, 처음 나온 순서, 긴 이름
   assert.deepEqual(mentions('@리서처가 찾고 @작가 정리, 다시 @리서처', ms), ['researcher', 'writer']);
   assert.deepEqual(mentions('@작가2 그리고 @WRITER', ms), ['writer2', 'writer']);
   assert.deepEqual(mentions('@개발자 메일 a@b.c', ms), []);
+  // 메일 주소의 도메인이 멤버 이름·id로 시작해도 멘션이 아니다.
+  assert.deepEqual(mentions('문의는 contact@researcher.io, 김작가@작가.com 으로', ms), []);
+  assert.deepEqual(mentions('(@작가) 확인', ms), ['writer']);
 });
 
 test('멘션된 봇이 멘션 순서대로 답하고, 뒤 봇의 프롬프트에 앞 봇의 답이 말한 사람과 함께 들어간다', async () => {
@@ -199,6 +210,27 @@ test('이벤트: 모든 방 메시지는 room_message {roomId, message}, 봇 실
     !t.chatEvents.some(({ e }) => e.type === 'done' || e.type === 'user'),
     '1:1 대화 이벤트는 보내지 않는다',
   );
+  // 방 실행의 모든 이벤트(text 포함)에 roomId가 붙어, 앱이 1:1 대화와 구분한다.
+  assert.ok(t.chatEvents.length > 0 && t.chatEvents.every((c) => c.roomId === r.id));
+  // 방 답(room_message)이 끝난 run 이벤트보다 먼저 나가서, 방 화면이 답을 잠깐 잃지 않는다.
+  assert.deepEqual(t.order.slice(-2), ['room_message:bot', 'run:done']);
+});
+
+test('판단 모델은 지금 처리하는 메시지까지만 본다(뒤에 쌓인 메시지를 끝 메시지로 보지 않는다)', async () => {
+  const t = setup(
+    (bot) => `${bot} 답`,
+    () => 'writer',
+  );
+  const r = t.room();
+  // 앞 메시지를 처리하기 전에 다음 메시지가 먼저 쌓이게 한다(방 줄은 차례로 돈다).
+  const first = t.service.send(r.id, { text: '오늘 일정 정리해 줘' });
+  const second = t.service.send(r.id, { text: '코드 버그 봐 줘' });
+  await first.done;
+  await second.done;
+  const judged = t.runner.calls.filter((c) => c.model === 'haiku').map((c) => c.prompt);
+  assert.equal(judged.length, 2);
+  assert.match(judged[0], /오늘 일정 정리해 줘/);
+  assert.doesNotMatch(judged[0], /코드 버그 봐 줘/);
 });
 
 test('방 상한·멤버 검사: 방 20개, 멤버 8명, 없는 봇·빈 멤버·빈 이름은 거절', () => {

@@ -61,6 +61,30 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [SKILL_TOOLS.save]: { default: 'ask', floor: 'ask' },
 };
 
+/** 앱의 봇 편집 화면에 보여 줄 도구 이름(label)과 한 줄 설명(summary). TOOL_RULES와 같은 도구를 모두 적는다. */
+export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
+  WebSearch: { label: '웹 검색', summary: '웹에서 자료를 찾아요' },
+  WebFetch: { label: '웹 페이지 읽기', summary: '링크의 내용을 열어 읽어요' },
+  Read: { label: '파일 읽기', summary: '작업 폴더의 파일을 읽어요' },
+  Glob: { label: '파일 찾기', summary: '작업 폴더에서 이름으로 파일을 찾아요' },
+  Grep: { label: '파일 내용 찾기', summary: '작업 폴더의 파일에서 글을 찾아요' },
+  Write: { label: '파일 만들기', summary: '작업 폴더에 새 파일을 만들어요' },
+  Edit: { label: '파일 고치기', summary: '작업 폴더의 파일을 고쳐요' },
+  [ROUTINE_TOOLS.list]: { label: '예약 보기', summary: '정해 둔 예약(루틴)을 봐요' },
+  [ROUTINE_TOOLS.create]: { label: '예약 만들기', summary: '정해 둔 때에 할 일을 새로 예약해요' },
+  [ROUTINE_TOOLS.update]: { label: '예약 고치기', summary: '예약의 때나 내용을 바꿔요' },
+  [ROUTINE_TOOLS.delete]: { label: '예약 지우기', summary: '예약을 지워요' },
+};
+
+export type ModelOption = { id: 'haiku' | 'sonnet' | 'opus'; label: string; summary: string };
+
+/** 봇에게 고를 수 있는 모델. 판단·분류는 haiku, 대화·작업은 sonnet, 무거운 코딩은 opus를 권한다. */
+export const MODEL_OPTIONS: readonly ModelOption[] = [
+  { id: 'haiku', label: 'Haiku', summary: '빠르고 가벼운 판단에 알맞아요' },
+  { id: 'sonnet', label: 'Sonnet', summary: '평소 대화와 작업에 알맞아요(기본)' },
+  { id: 'opus', label: 'Opus', summary: '무거운 코딩처럼 오래 생각할 일에 알맞아요' },
+];
+
 /** 도구 이름들을 기본 단계로 묶는다. */
 export function defaultGrants(names: readonly string[]): ToolGrant[] {
   return names.map((name) => ({ name, level: TOOL_RULES[name]?.default ?? 'ask' }));

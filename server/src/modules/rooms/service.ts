@@ -100,6 +100,9 @@ export class RoomService {
           saved.message = this.store.add(roomId, { role: 'bot', botId, text, replyTo: next.replyTo, runId });
           return saved.message.seq;
         },
+        afterSave: () => {
+          if (saved.message) this.deps.publish({ type: 'room_message', roomId, message: saved.message });
+        },
       });
       const reply = saved.message;
       if (run?.status !== 'done' || !reply) {
@@ -113,7 +116,6 @@ export class RoomService {
         });
         continue;
       }
-      this.deps.publish({ type: 'room_message', roomId, message: reply });
       for (const id of mentions(reply.text, members))
         if (id !== me.id && !queue.some((q) => q.botId === id)) queue.push({ botId: id, replyTo: reply.seq });
     }
@@ -127,7 +129,7 @@ export class RoomService {
     const target = trigger.replyTo ? this.store.message(room.id, trigger.replyTo) : undefined;
     if (target?.role === 'bot' && members.some((m) => m.id === target.botId)) return [target.botId as string];
     if (!members.length) return [];
-    const picked = await this.deps.pick(members, this.store.messages(room.id, PICK_RECENT));
+    const picked = await this.deps.pick(members, this.store.messages(room.id, PICK_RECENT, trigger.seq + 1));
     if (picked.length) return picked;
     return [members.some((m) => m.id === ASSISTANT_ID) ? ASSISTANT_ID : members[0].id];
   }

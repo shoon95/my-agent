@@ -192,6 +192,50 @@ test('연결 도구 단계: 읽기는 review(하한 always), 지울 수 있으�
   assert.deepEqual(p.toolsOf('other'), []);
 });
 
+test('막은 연결 도구: 다른 봇이 열어 두었어도 막은 봇에서는 묻지 않고 거절한다', async () => {
+  const calls: GateCall[] = [];
+  const p = new ToolPolicy({
+    grants: [{ name: 'mcp__c1__write_page', level: 'block' }],
+    agents: { other: { description: 'd', prompt: 'p', grants: [], model: 'sonnet' } },
+    cwd: '/tmp',
+    gate: async (call) => {
+      calls.push(call);
+      return { behavior: 'allow' };
+    },
+    toolKits: [c1(['me', 'other'])],
+  });
+  assert.equal((await p.decide('mcp__c1__write_page', {})).behavior, 'deny');
+  assert.ok(!p.toolsOf().includes('mcp__c1__write_page'));
+  // 열어 둔 맡은 봇은 그대로 승인을 묻는다.
+  assert.equal((await p.decide('mcp__c1__write_page', {}, 'other')).behavior, 'allow');
+  assert.deepEqual(
+    calls.map((c) => [c.tool, c.botId, c.level]),
+    [['mcp__c1__write_page', 'other', 'ask']],
+  );
+});
+
+test('목록에서 빠진 연결 도구: 예전에 바로(always)로 풀었어도 ask로 묻는다. 막은 것은 그대로 막는다', async () => {
+  const calls: GateCall[] = [];
+  const p = new ToolPolicy({
+    grants: [
+      { name: 'mcp__c1__gone', level: 'always' },
+      { name: 'mcp__c1__gone_blocked', level: 'block' },
+    ],
+    cwd: '/tmp',
+    gate: async (call) => {
+      calls.push(call);
+      return { behavior: 'allow' };
+    },
+    toolKits: [c1(['me'])],
+  });
+  await p.decide('mcp__c1__gone', {});
+  assert.deepEqual(
+    calls.map((c) => [c.tool, c.level]),
+    [['mcp__c1__gone', 'ask']],
+  );
+  assert.equal((await p.decide('mcp__c1__gone_blocked', {})).behavior, 'deny');
+});
+
 test('실행 옵션: 붙은 봇이 있으면 http 서버로 넘기고, 아무도 못 쓰는 도구는 모델에게서 뺀다', async () => {
   let options: Options = {};
   const q = ((a: { options: Options }) => {
