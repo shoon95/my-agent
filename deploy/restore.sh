@@ -27,6 +27,15 @@ if [[ ! -f $1 ]]; then
   echo "백업 파일이 없어요: $1" >&2
   exit 1
 fi
+# 서버를 멈추기 전에 빈 파일과 SQLite가 아닌 파일을 걸러 낸다.
+if [[ ! -s $1 ]]; then
+  echo "백업 파일이 비어 있어요: $1" >&2
+  exit 1
+fi
+if [[ $(LC_ALL=C head -c 15 -- "$1") != "SQLite format 3" ]]; then
+  echo "SQLite 파일이 아니에요: $1" >&2
+  exit 1
+fi
 src_dir=$(cd "$(dirname "$1")" && pwd)
 src_name=$(basename "$1")
 
@@ -47,7 +56,9 @@ restart_on_fail() {
 trap restart_on_fail ERR
 
 # 서버가 멈춘 상태에서 같은 볼륨을 붙인 일회용 컨테이너로 파일을 바꾼다.
-# 백업을 먼저 검사하고, 통과해야 지금 DB를 옮긴다. 파일 소유자는 서버 사용자(node)로 맞춘다.
+# 백업을 먼저 검사하고, 통과해야 지금 DB를 옮긴다.
+# 백업 파일 권한(예: 0400)과 상관없이 서버 사용자(node)가 쓸 수 있게 0600, node 소유로 넣는다.
+# 검사나 복사가 실패하면 임시 파일을 지운다.
 # shellcheck disable=SC2016 # 아래 스크립트의 $1, $2는 컨테이너 안에서 풀린다.
 "${compose[@]}" run --rm --no-deps -T --user root \
   -v "$src_dir:/restore:ro" \
@@ -55,23 +66,29 @@ trap restart_on_fail ERR
 set -eu
 src="/restore/$1"
 aside="/data/pre-restore-$2"
-cp "$src" /data/agent.db.restoring
+tmp=/data/agent.db.restoring
+trap "rm -f $tmp" EXIT
+trap "exit 1" HUP INT TERM
+install -m 600 -o node -g node "$src" "$tmp"
 node -e "
 const { DatabaseSync } = require(\"node:sqlite\");
 const db = new DatabaseSync(process.argv[1], { readOnly: true });
+const fail = (msg) => { db.close(); console.error(msg); process.exit(1); };
+const version = db.prepare(\"PRAGMA user_version\").get().user_version;
+if (!(version > 0)) fail(\"백업 파일에 스키마 버전(user_version)이 없어요.\");
+const names = new Set(db.prepare(\"SELECT name FROM sqlite_schema WHERE type = ?\").all(\"table\").map((r) => r.name));
+const missing = [\"users\", \"messages\"].filter((t) => !names.has(t));
+if (missing.length) fail(\"백업 파일에 필요한 테이블이 없어요: \" + missing.join(\", \"));
 const rows = db.prepare(\"PRAGMA integrity_check\").all();
+if (rows.length !== 1 || rows[0].integrity_check !== \"ok\") fail(\"백업 파일 integrity_check 실패: \" + JSON.stringify(rows));
 db.close();
-if (rows.length !== 1 || rows[0].integrity_check !== \"ok\") {
-  console.error(\"백업 파일 integrity_check 실패:\", JSON.stringify(rows));
-  process.exit(1);
-}
-" /data/agent.db.restoring || { rm -f /data/agent.db.restoring; exit 1; }
+" "$tmp"
 mkdir -p "$aside"
 for f in agent.db agent.db-wal agent.db-shm; do
   if [ -e "/data/$f" ]; then mv "/data/$f" "$aside/"; fi
 done
-mv /data/agent.db.restoring /data/agent.db
-chown node:node /data/agent.db "$aside"
+mv "$tmp" /data/agent.db
+chown node:node "$aside"
 echo "지금 DB를 $aside 로 옮기고 백업을 넣었어요."
 ' sh "$src_name" "$stamp"
 

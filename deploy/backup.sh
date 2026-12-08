@@ -3,6 +3,8 @@
 # 서버를 멈추지 않고 VACUUM INTO로 복사하고, 복사본을 PRAGMA integrity_check로 검사한다.
 # 실패하면 0이 아닌 값으로 끝난다(cron이 알 수 있게).
 set -euo pipefail
+# 백업에는 비밀번호·세션 해시, 대화, 기억이 들어 있다. 만드는 파일은 0600, 폴더는 0700으로 둔다.
+umask 077
 
 usage() {
   cat <<'EOF'
@@ -35,7 +37,9 @@ compose=(docker compose -f "$here/compose.yml")
 service=server
 db=/data/agent.db
 
-mkdir -p "$backup_dir"
+if [[ ! -d $backup_dir ]]; then
+  mkdir -p -m 700 "$backup_dir"
+fi
 backup_dir=$(cd "$backup_dir" && pwd)
 
 cid=$("${compose[@]}" ps --status running -q "$service")
@@ -72,7 +76,10 @@ const { DatabaseSync } = require("node:sqlite");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const [src, out] = process.argv.slice(1);
-const live = new DatabaseSync(src, { readOnly: true });
+// 컨테이너 안 임시 복사본도 서버 사용자만 읽게 한다.
+process.umask(0o077);
+// 서버가 쓰는 중이면 잠금이 풀릴 때까지 최대 10초 기다린다.
+const live = new DatabaseSync(src, { readOnly: true, timeout: 10000 });
 live.prepare("VACUUM INTO ?").run(out);
 live.close();
 const copy = new DatabaseSync(out, { readOnly: true });
@@ -86,6 +93,8 @@ process.stdout.write(createHash("sha256").update(fs.readFileSync(out)).digest("h
 ' "$db" "$tmp_in_container")
 
 docker cp -q "$cid:$tmp_in_container" "$partial"
+# docker cp는 컨테이너 안 파일 권한을 따르므로 한 번 더 0600으로 맞춘다.
+chmod 600 "$partial"
 
 if command -v sha256sum >/dev/null; then
   host_sum=$(sha256sum "$partial" | awk '{print $1}')
