@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LIMITS, type ProjectDraft, type ProjectErrors, type ProjectField, projectDraft, REPO_HINT, toggleWorker, validateProject } from '@/features/dev/form';
+import { knownWorkers, LIMITS, type ProjectDraft, type ProjectErrors, type ProjectField, projectDraft, REPO_HINT, toggleWorker, validateProject } from '@/features/dev/form';
 import { useProjectEdit } from '@/features/dev/hooks';
 import { PLAIN } from '@/features/connections/parts';
 import { Toggle } from '@/features/routines/parts';
@@ -39,6 +39,7 @@ function Form({ p }: { p: ReturnType<typeof useProjectEdit> }) {
   const [d, setD] = useState<ProjectDraft>(() => projectDraft(p.project ?? undefined));
   const [errors, setErrors] = useState<ProjectErrors>({});
   const [confirming, setConfirming] = useState(false);
+  const picked = knownWorkers(d.workerIds, workers);
   const small = [text.small, { color: c.muted }];
 
   const set = (field: ProjectField, patch: Partial<ProjectDraft>) => {
@@ -49,7 +50,7 @@ function Form({ p }: { p: ReturnType<typeof useProjectEdit> }) {
   const fieldError = (f: ProjectField) => errors[f] ?? (p.error?.at === 'save' && p.error.field === f ? p.error.text : null);
 
   async function save() {
-    const v = validateProject(d);
+    const v = validateProject({ ...d, workerIds: picked });
     setErrors(v.ok ? {} : v.errors);
     if (v.ok && (await p.save(v.input))) goBack('/dev');
   }
@@ -77,7 +78,7 @@ function Form({ p }: { p: ReturnType<typeof useProjectEdit> }) {
         </View>
 
         <View>
-          <SectionTitle title="맡을 컴퓨터" count={d.workerIds.length} />
+          <SectionTitle title="맡을 컴퓨터" count={picked.length} />
           <Text style={small}>고른 컴퓨터 가운데 켜져 있고 한가한 컴퓨터가 작업을 받아요. 하나가 꺼지면 다른 컴퓨터가 이어받아요.</Text>
           {workers.length ? (
             workers.map((w) => (
@@ -86,7 +87,7 @@ function Form({ p }: { p: ReturnType<typeof useProjectEdit> }) {
                   {w.name}
                 </Text>
                 <Text style={small}>{w.online ? '켜짐' : '꺼짐'}</Text>
-                <Toggle label={`${w.name}에게 맡기기`} value={d.workerIds.includes(w.id)} onChange={(on) => set('workers', { workerIds: toggleWorker(d.workerIds, w.id, on) })} />
+                <Toggle label={`${w.name}에게 맡기기`} value={d.workerIds.includes(w.id)} onChange={(on) => set('workers', { workerIds: toggleWorker(picked, w.id, on) })} />
               </View>
             ))
           ) : (
