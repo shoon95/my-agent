@@ -29,22 +29,29 @@ export class MemoryService {
   private readonly store: Store;
   private readonly runner: AgentRunner;
   private readonly opts: { model: string; cwd: string };
+  private readonly userId: number;
 
+  /** 기억은 store의 사람(userId) 것만 다룬다. */
   constructor(db: Db, store: Store, runner: AgentRunner, opts: { model: string; cwd: string }) {
     this.db = db;
     this.store = store;
     this.runner = runner;
     this.opts = opts;
+    this.userId = store.userId;
   }
 
   list(): Memory[] {
-    return (this.db.prepare('SELECT * FROM memories ORDER BY updated_at DESC, id DESC').all() as Row[]).map(
-      toMemory,
-    );
+    return (
+      this.db
+        .prepare('SELECT * FROM memories WHERE user_id = ? ORDER BY updated_at DESC, id DESC')
+        .all(this.userId) as Row[]
+    ).map(toMemory);
   }
 
   remove(id: number): boolean {
-    return this.db.prepare('DELETE FROM memories WHERE id = ?').run(id).changes > 0;
+    return (
+      this.db.prepare('DELETE FROM memories WHERE id = ? AND user_id = ?').run(id, this.userId).changes > 0
+    );
   }
 
   /** 비서 시스템 프롬프트에 넣을 기억 목록. 최근에 바뀐 것부터 한도 안에서. */
@@ -102,14 +109,16 @@ export class MemoryService {
         if (!content || this.hasSame(content)) continue;
         const category = (CATEGORIES as readonly string[]).includes(op.category) ? op.category : 'other';
         this.db
-          .prepare('INSERT INTO memories(content, category, created_at, updated_at) VALUES (?, ?, ?, ?)')
-          .run(content, category, now, now);
+          .prepare(
+            'INSERT INTO memories(user_id, content, category, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          )
+          .run(this.userId, content, category, now, now);
       } else if (op.op === 'update' && knownIds.has(op.id)) {
         const content = clean(op.content);
         if (content) {
           this.db
-            .prepare('UPDATE memories SET content = ?, updated_at = ? WHERE id = ?')
-            .run(content, now, op.id);
+            .prepare('UPDATE memories SET content = ?, updated_at = ? WHERE id = ? AND user_id = ?')
+            .run(content, now, op.id, this.userId);
         }
       } else if (op.op === 'delete' && knownIds.has(op.id)) {
         this.remove(op.id);
@@ -118,7 +127,9 @@ export class MemoryService {
   }
 
   private hasSame(content: string): boolean {
-    return !!this.db.prepare('SELECT 1 FROM memories WHERE content = ?').get(content);
+    return !!this.db
+      .prepare('SELECT 1 FROM memories WHERE user_id = ? AND content = ?')
+      .get(this.userId, content);
   }
 }
 

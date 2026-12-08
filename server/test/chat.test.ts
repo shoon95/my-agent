@@ -6,7 +6,7 @@ import { Store } from '../src/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 function setup() {
-  const store = new Store(openDb(':memory:'));
+  const store = new Store(openDb(':memory:'), 1);
   const runner = new FakeRunner();
   const chat = new ChatService(store, runner, {
     model: 'sonnet',

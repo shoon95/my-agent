@@ -1,24 +1,32 @@
 import fs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
+import { Accounts, type User } from './accounts.ts';
 import { type AgentRunner, SdkRunner } from './agent/runner.ts';
 import { type BotInput, BotRegistry } from './bots.ts';
 import { ASSISTANT_ID, type ChatEvent, ChatService, UnknownBotError } from './chat.ts';
 import type { Config } from './config.ts';
 import { type Db, schemaVersion } from './db.ts';
-import { HttpError, openSse, Router, readJson } from './http.ts';
+import { clientAddress, HttpError, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
 import { Store } from './store.ts';
 import { type TaskStatus, TaskStore } from './tasks.ts';
+
+/** 한 회원의 기록·기억·봇·할 일·대화. 회원마다 따로 만들고, 대화 차례(큐)를 지키려고 다시 쓴다. */
+export type Scope = {
+  store: Store;
+  memory: MemoryService;
+  bots: BotRegistry;
+  tasks: TaskStore;
+  chat: ChatService;
+};
 
 export type App = {
   server: Server;
   router: Router;
   db: Db;
-  chat: ChatService;
-  memory: MemoryService;
-  bots: BotRegistry;
-  tasks: TaskStore;
+  accounts: Accounts;
+  scope: (user: User) => Scope;
 };
 
 const MAX_MESSAGE_CHARS = 20_000;
@@ -26,32 +34,46 @@ const MAX_MESSAGE_CHARS = 20_000;
 /** 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). */
 export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkRunner()): App {
   const startedAt = Date.now();
-  const router = new Router(config.appToken);
-  const store = new Store(db);
-  // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 작업 폴더를 따로 둔다.
-  const workspace = config.dataDir === ':memory:' ? process.cwd() : path.join(config.dataDir, 'workspace');
-  if (config.dataDir !== ':memory:') fs.mkdirSync(workspace, { recursive: true });
-  const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd: workspace });
-  const bots = new BotRegistry(db, { mainModel: config.mainModel });
-  const tasks = new TaskStore(db);
-  tasks.failStale();
-  const chat = new ChatService(store, runner, {
-    model: config.mainModel,
-    cwd: workspace,
-    userName: config.userName,
-    timezone: config.timezone,
-    memoryBlock: () => memory.promptBlock(),
-    onReply: (userText, replyText) => void memory.learn(userText, replyText),
-    bots,
-    tasks,
-  });
+  const accounts = new Accounts(db, config.signupCode);
+  const router = new Router((header) => accounts.authenticate(header));
+  // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
+  const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
+  // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
+  new TaskStore(db, 0).failStale();
+
+  const scopes = new Map<number, Scope>();
+  function scope(user: User): Scope {
+    const cached = scopes.get(user.id);
+    if (cached) return cached;
+    const cwd = workspaceRoot ? path.join(workspaceRoot, String(user.id)) : process.cwd();
+    if (workspaceRoot) fs.mkdirSync(cwd, { recursive: true });
+    const store = new Store(db, user.id);
+    const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd });
+    const bots = new BotRegistry(db, user.id, { mainModel: config.mainModel });
+    const tasks = new TaskStore(db, user.id);
+    const chat = new ChatService(store, runner, {
+      model: config.mainModel,
+      cwd,
+      userName: user.name,
+      timezone: config.timezone,
+      memoryBlock: () => memory.promptBlock(),
+      onReply: (userText, replyText) => void memory.learn(userText, replyText),
+      bots,
+      tasks,
+    });
+    const s = { store, memory, bots, tasks, chat };
+    scopes.set(user.id, s);
+    return s;
+  }
 
   /** 봇 대화를 SSE로 흘려보낸다. 이벤트: user → text·tool·task → done 또는 error. */
   async function streamChat(
     req: Parameters<typeof readJson>[0],
     res: Parameters<typeof openSse>[0],
+    user: User,
     botId: string,
   ) {
+    const { chat } = scope(user);
     try {
       chat.bot(botId);
     } catch (e) {
@@ -77,13 +99,29 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
     res.end();
   }
 
-  function listMessages(url: URL, botId: string) {
+  function listMessages(url: URL, user: User, botId: string) {
     const { limit, before } = pageParams(url);
-    return { messages: store.listMessages(botId, limit, before) };
+    return { messages: scope(user).store.listMessages(botId, limit, before) };
   }
 
   // 배포 상태 확인용. 인증 없이 열려 있으니 민감한 정보는 넣지 않는다.
-  router.get('/health', () => ({ ok: true }), { public: true });
+  router.publicGet('/health', () => ({ ok: true }));
+
+  // --- 회원
+  /** 가입. 서버의 가입 코드가 맞아야 한다. 가입하면 바로 이 기기의 세션 토큰을 준다. */
+  router.publicPost('/v1/auth/signup', async ({ req }) => accounts.signup(await readJson(req)));
+  router.publicPost('/v1/auth/login', async ({ req }) =>
+    accounts.login(
+      await readJson(req),
+      clientAddress(req.socket.remoteAddress, req.headers['x-forwarded-for'], config.trustedProxies),
+    ),
+  );
+  /** 이 기기만 로그아웃한다. 다른 기기 세션은 그대로다. */
+  router.post('/v1/auth/logout', ({ req }) => {
+    accounts.logout(req.headers.authorization);
+    return { ok: true };
+  });
+  router.get('/v1/me', ({ user }) => ({ user, sessions: accounts.sessions(user.id) }));
 
   router.get('/v1/status', () => ({
     ok: true,
@@ -91,16 +129,18 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
     schemaVersion: schemaVersion(db),
   }));
 
+  // --- 대화
   /** 비서에게 메시지를 보낸다(/v1/bots/assistant/chat과 같다). */
-  router.post('/v1/chat', ({ req, res }) => streamChat(req, res, ASSISTANT_ID));
-  router.get('/v1/messages', ({ url }) => listMessages(url, ASSISTANT_ID));
+  router.post('/v1/chat', ({ req, res, user }) => streamChat(req, res, user, ASSISTANT_ID));
+  router.get('/v1/messages', ({ url, user }) => listMessages(url, user, ASSISTANT_ID));
 
-  router.get('/v1/bots', () => ({ bots: bots.list() }));
+  // --- 봇
+  router.get('/v1/bots', ({ user }) => ({ bots: scope(user).bots.list() }));
 
   /** 새 봇. 만들면 봇이 먼저 무슨 일을 맡을지 묻는 첫 메시지를 남긴다(온보딩). */
-  router.post('/v1/bots', async ({ req }) => {
-    const input = await readJson<BotInput & { id?: string }>(req);
-    const bot = bots.create(input);
+  router.post('/v1/bots', async ({ req, user }) => {
+    const { bots, store } = scope(user);
+    const bot = bots.create(await readJson<BotInput & { id?: string }>(req));
     store.addMessage(
       'assistant',
       `안녕하세요, ${bot.name}이에요. "${bot.description}" 일을 맡을게요.\n` +
@@ -110,40 +150,45 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
     return { bot };
   });
 
-  router.patch('/v1/bots/:id', async ({ req, params }) => ({
-    bot: bots.update(params.id, await readJson<BotInput>(req)),
+  router.patch('/v1/bots/:id', async ({ req, params, user }) => ({
+    bot: scope(user).bots.update(params.id, await readJson<BotInput>(req)),
   }));
 
-  router.post('/v1/bots/:id/chat', ({ req, res, params }) => streamChat(req, res, params.id));
-  router.get('/v1/bots/:id/messages', ({ url, params }) => {
-    if (!bots.get(params.id)) throw new HttpError(404, 'not_found', '없는 봇이에요.');
-    return listMessages(url, params.id);
+  router.post('/v1/bots/:id/chat', ({ req, res, params, user }) => streamChat(req, res, user, params.id));
+  router.get('/v1/bots/:id/messages', ({ url, params, user }) => {
+    if (!scope(user).bots.get(params.id)) throw new HttpError(404, 'not_found', '없는 봇이에요.');
+    return listMessages(url, user, params.id);
   });
 
+  // --- 할 일
   /** 봇에게 맡긴 일. status로 거를 수 있다(running, waiting_approval, done, failed). */
-  router.get('/v1/tasks', ({ url }) => {
+  router.get('/v1/tasks', ({ url, user }) => {
     const status = url.searchParams.get('status') as TaskStatus | null;
     return {
-      tasks: tasks.list({ status: status ?? undefined, limit: pageParams(url).limit }),
+      tasks: scope(user).tasks.list({ status: status ?? undefined, limit: pageParams(url).limit }),
     };
   });
 
+  // --- 사용량, 기억
   /** 오늘·이번 달 사용량(설정 시간대 TZ_NAME 기준). 구독으로 쓰면 costUsd는 API 요금으로 환산한 값이다. */
-  router.get('/v1/usage', () => {
+  router.get('/v1/usage', ({ user }) => {
+    const { store } = scope(user);
     const { day, month } = periodStarts(Date.now(), config.timezone);
     return { today: store.usageSince(day), month: store.usageSince(month) };
   });
 
   /** 비서가 기억하는 사실. 앱에서 보고 지울 수 있다. */
-  router.get('/v1/memory', () => ({ memories: memory.list() }));
+  router.get('/v1/memory', ({ user }) => ({ memories: scope(user).memory.list() }));
 
-  router.delete('/v1/memory/:id', ({ params }) => {
-    if (!memory.remove(Number(params.id))) throw new HttpError(404, 'not_found', '없는 기억이에요.');
+  router.delete('/v1/memory/:id', ({ params, user }) => {
+    if (!scope(user).memory.remove(Number(params.id))) {
+      throw new HttpError(404, 'not_found', '없는 기억이에요.');
+    }
     return { ok: true };
   });
 
   const server = createServer(router.handle);
-  return { server, router, db, chat, memory, bots, tasks };
+  return { server, router, db, accounts, scope };
 }
 
 /** 목록 쿼리: limit은 1~200 정수(기본 50), before는 양의 정수일 때만 쓴다. */

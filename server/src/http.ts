@@ -1,14 +1,18 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { User } from './accounts.ts';
 
 export type Ctx = {
   req: IncomingMessage;
   res: ServerResponse;
   params: Record<string, string>;
   url: URL;
+  /** 로그인한 회원 */
+  user: User;
 };
 
 export type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
+/** 로그인 없이 여는 경로의 핸들러. user가 없다는 것을 타입으로 막는다. */
+export type PublicHandler = (ctx: Omit<Ctx, 'user'>) => unknown | Promise<unknown>;
 
 type Route = { method: string; parts: string[]; handler: Handler; public: boolean };
 
@@ -23,33 +27,42 @@ export class HttpError extends Error {
   }
 }
 
-/** 작은 라우터. 경로의 `:이름` 조각은 params로 받는다. public이 아닌 경로는 앱 토큰이 맞아야 한다. */
+/** 작은 라우터. 경로의 `:이름` 조각은 params로 받는다. public이 아닌 경로는 로그인 세션이 있어야 한다. */
 export class Router {
   private routes: Route[] = [];
-  private readonly appToken: string;
+  private readonly authenticate: (authorization: string | undefined) => User | null;
 
-  constructor(appToken: string) {
-    this.appToken = appToken;
+  constructor(authenticate: (authorization: string | undefined) => User | null) {
+    this.authenticate = authenticate;
   }
 
-  get(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('GET', path, handler, opts);
+  get(path: string, handler: Handler) {
+    return this.add('GET', path, handler, false);
   }
 
-  post(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('POST', path, handler, opts);
+  post(path: string, handler: Handler) {
+    return this.add('POST', path, handler, false);
   }
 
-  patch(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('PATCH', path, handler, opts);
+  patch(path: string, handler: Handler) {
+    return this.add('PATCH', path, handler, false);
   }
 
-  delete(path: string, handler: Handler, opts: { public?: boolean } = {}) {
-    return this.add('DELETE', path, handler, opts);
+  delete(path: string, handler: Handler) {
+    return this.add('DELETE', path, handler, false);
   }
 
-  private add(method: string, path: string, handler: Handler, opts: { public?: boolean }) {
-    this.routes.push({ method, parts: split(path), handler, public: opts.public ?? false });
+  /** 로그인 없이 여는 경로(헬스 체크, 가입, 로그인) */
+  publicGet(path: string, handler: PublicHandler) {
+    return this.add('GET', path, handler as Handler, true);
+  }
+
+  publicPost(path: string, handler: PublicHandler) {
+    return this.add('POST', path, handler as Handler, true);
+  }
+
+  private add(method: string, path: string, handler: Handler, isPublic: boolean) {
+    this.routes.push({ method, parts: split(path), handler, public: isPublic });
     return this;
   }
 
@@ -64,10 +77,11 @@ export class Router {
       }
       const found = this.match(req.method ?? 'GET', url.pathname);
       if (!found) throw new HttpError(404, 'not_found', '없는 경로예요.');
-      if (!found.route.public && !tokenOk(req.headers.authorization, this.appToken)) {
-        throw new HttpError(401, 'unauthorized', '앱 토큰이 없거나 맞지 않아요.');
+      const user = found.route.public ? null : this.authenticate(req.headers.authorization);
+      if (!found.route.public && !user) {
+        throw new HttpError(401, 'unauthorized', '로그인이 필요해요.');
       }
-      const body = await found.route.handler({ req, res, params: found.params, url });
+      const body = await found.route.handler({ req, res, params: found.params, url, user: user as User });
       if (!res.headersSent && body !== undefined) sendJson(res, 200, body);
     } catch (e) {
       if (res.headersSent) {
@@ -142,11 +156,23 @@ function split(path: string): string[] {
   return path.split('/').filter(Boolean);
 }
 
-/** `Authorization: Bearer <토큰>`을 시간 차이로 추측할 수 없게 비교한다. */
-export function tokenOk(header: string | undefined, expected: string): boolean {
-  const m = /^Bearer (.+)$/.exec(header ?? '');
-  if (!m) return false;
-  const a = Buffer.from(m[1]);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+/**
+ * 로그인 시도 제한에 쓸 접속 주소. 믿을 수 있는 프록시(EC2 Caddy 등)에서 온 요청이면
+ * X-Forwarded-For를 오른쪽부터 읽어 프록시가 아닌 첫 주소를 쓴다. 그 밖에는 헤더를 믿지 않는다(위조 가능).
+ */
+export function clientAddress(
+  remote: string | undefined,
+  forwardedFor: string | string[] | undefined,
+  trustedProxies: readonly string[],
+): string {
+  const direct = remote ?? 'unknown';
+  if (!trustedProxies.includes(direct) || !forwardedFor) return direct;
+  const hops = (Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor)
+    .split(',')
+    .map((h) => h.trim())
+    .filter(Boolean);
+  for (let i = hops.length - 1; i >= 0; i--) {
+    if (!trustedProxies.includes(hops[i] as string)) return hops[i] as string;
+  }
+  return direct;
 }

@@ -10,9 +10,9 @@ import { FakeRunner } from './fake-runner.ts';
 
 function setup() {
   const db = openDb(':memory:');
-  const store = new Store(db);
-  const bots = new BotRegistry(db, { mainModel: 'sonnet-x' });
-  const tasks = new TaskStore(db);
+  const store = new Store(db, 1);
+  const bots = new BotRegistry(db, 1, { mainModel: 'sonnet-x' });
+  const tasks = new TaskStore(db, 1);
   const runner = new FakeRunner();
   const chat = new ChatService(store, runner, {
     model: 'sonnet',
@@ -33,7 +33,7 @@ test('처음 뜰 때 기본 봇 세 명을 만들고, 다시 떠도 덮어쓰지
   );
   assert.equal(bots.get('assistant')?.model, 'sonnet-x');
   bots.update('researcher', { title: '바꾼 역할' });
-  const again = new BotRegistry(db);
+  const again = new BotRegistry(db, 1);
   assert.equal(again.get('researcher')?.title, '바꾼 역할');
 });
 
@@ -115,7 +115,7 @@ test('결과가 오지 않은 위임과 서버 재시작 때 남은 일은 실�
   await chat.send('x');
   assert.equal(tasks.list()[0].status, 'failed');
   tasks.start('researcher', 'assistant', '남은 일', '');
-  assert.equal(new TaskStore(db).failStale(), 1);
+  assert.equal(new TaskStore(db, 1).failStale(), 1);
   assert.equal(tasks.list({ status: 'running' }).length, 0);
 });
 

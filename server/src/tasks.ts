@@ -33,24 +33,30 @@ const MAX_RESULT = 4000;
 export class TaskStore {
   private readonly db: Db;
 
-  constructor(db: Db) {
+  private readonly userId: number;
+
+  /** 한 사람의 일만 다룬다. failStale만 서버 전체를 본다. */
+  constructor(db: Db, userId: number) {
     this.db = db;
+    this.userId = userId;
   }
 
   start(botId: string, fromBotId: string, title: string, input: string, now = Date.now()): Task {
     const r = this.db
       .prepare(
-        `INSERT INTO tasks(bot_id, from_bot_id, title, input, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'running', ?, ?)`,
+        `INSERT INTO tasks(user_id, bot_id, from_bot_id, title, input, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'running', ?, ?)`,
       )
-      .run(botId, fromBotId, title, input, now, now);
+      .run(this.userId, botId, fromBotId, title, input, now, now);
     return this.get(Number(r.lastInsertRowid)) as Task;
   }
 
   finish(id: number, ok: boolean, result: string, now = Date.now()): Task | undefined {
     this.db
-      .prepare('UPDATE tasks SET status = ?, result = ?, updated_at = ? WHERE id = ? AND status = ?')
-      .run(ok ? 'done' : 'failed', result.slice(0, MAX_RESULT), now, id, 'running');
+      .prepare(
+        'UPDATE tasks SET status = ?, result = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = ?',
+      )
+      .run(ok ? 'done' : 'failed', result.slice(0, MAX_RESULT), now, id, this.userId, 'running');
     return this.get(id);
   }
 
@@ -66,7 +72,9 @@ export class TaskStore {
   }
 
   get(id: number): Task | undefined {
-    const r = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Row | undefined;
+    const r = this.db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(id, this.userId) as
+      | Row
+      | undefined;
     return r && toTask(r);
   }
 
@@ -75,9 +83,11 @@ export class TaskStore {
     const rows = (
       opts.status
         ? this.db
-            .prepare('SELECT * FROM tasks WHERE status = ? ORDER BY id DESC LIMIT ?')
-            .all(opts.status, limit)
-        : this.db.prepare('SELECT * FROM tasks ORDER BY id DESC LIMIT ?').all(limit)
+            .prepare('SELECT * FROM tasks WHERE user_id = ? AND status = ? ORDER BY id DESC LIMIT ?')
+            .all(this.userId, opts.status, limit)
+        : this.db
+            .prepare('SELECT * FROM tasks WHERE user_id = ? ORDER BY id DESC LIMIT ?')
+            .all(this.userId, limit)
     ) as Row[];
     return rows.map(toTask);
   }

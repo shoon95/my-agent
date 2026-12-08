@@ -3,14 +3,14 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
-import { tokenOk } from '../src/http.ts';
 import { FakeRunner } from './fake-runner.ts';
 
-const TOKEN = 'test-token-1234567890';
+const SIGNUP = 'signup-code-123456';
+let TOKEN = '';
 let base = '';
 const app = createApp(
   {
-    appToken: TOKEN,
+    signupCode: SIGNUP,
     port: 0,
     host: '127.0.0.1',
     dataDir: ':memory:',
@@ -18,15 +18,27 @@ const app = createApp(
     lightModel: 'haiku',
     userName: '사용자',
     timezone: 'UTC',
+    trustedProxies: [],
   },
   openDb(':memory:'),
   new FakeRunner(),
 );
-const auth = { authorization: `Bearer ${TOKEN}` };
+let auth: Record<string, string> = {};
 
 before(async () => {
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  const r = await fetch(`${base}/v1/auth/signup`, {
+    method: 'POST',
+    body: JSON.stringify({
+      email: 'me@example.invalid',
+      password: 'password-1',
+      name: '상훈',
+      signupCode: SIGNUP,
+    }),
+  });
+  TOKEN = ((await r.json()) as { token: string }).token;
+  auth = { authorization: `Bearer ${TOKEN}` };
 });
 
 after(() => {
@@ -51,19 +63,12 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 4);
+  assert.equal(body.schemaVersion, 5);
 });
 
 test('없는 경로는 404', async () => {
   const r = await fetch(`${base}/nope`, { headers: { authorization: `Bearer ${TOKEN}` } });
   assert.equal(r.status, 404);
-});
-
-test('토큰 비교는 Bearer 형식과 길이까지 본다', () => {
-  assert.equal(tokenOk(`Bearer ${TOKEN}`, TOKEN), true);
-  assert.equal(tokenOk(TOKEN, TOKEN), false);
-  assert.equal(tokenOk(`Bearer ${TOKEN}x`, TOKEN), false);
-  assert.equal(tokenOk(undefined, TOKEN), false);
 });
 
 test('/v1/chat은 SSE로 user → text → done을 보내고, 기록과 사용량에 남는다', async () => {
@@ -123,7 +128,9 @@ test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', asyn
 });
 
 test('/v1/memory로 기억을 보고 지운다', async () => {
-  app.memory.apply([{ op: 'add', content: '테스트 사실', category: 'other' }], new Set());
+  const me = app.accounts.user(1);
+  assert.ok(me);
+  app.scope(me).memory.apply([{ op: 'add', content: '테스트 사실', category: 'other' }], new Set());
   const list = (await (await fetch(`${base}/v1/memory`, { headers: auth })).json()) as {
     memories: { id: number; content: string }[];
   };
@@ -189,4 +196,58 @@ test('/v1/messages는 limit·before로 나눠 받는다', async () => {
   };
   assert.equal(page.messages.length, 1);
   assert.ok(page.messages[0].id < last);
+});
+
+test('HTTP로 로그인·내 기기 목록·한 기기 로그아웃이 되고, 다른 회원의 데이터는 보이지 않는다', async () => {
+  const signup = await fetch(`${base}/v1/auth/signup`, {
+    method: 'POST',
+    body: JSON.stringify({
+      email: 'other@example.invalid',
+      password: 'password-2',
+      name: '다른',
+      signupCode: SIGNUP,
+    }),
+  });
+  const other = ((await signup.json()) as { token: string }).token;
+  const login = await fetch(`${base}/v1/auth/login`, {
+    method: 'POST',
+    body: JSON.stringify({ email: 'other@example.invalid', password: 'password-2', device: '태블릿' }),
+  });
+  assert.equal(login.status, 200);
+  const tablet = ((await login.json()) as { token: string }).token;
+  const meRes = (await (
+    await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${tablet}` } })
+  ).json()) as {
+    user: { name: string };
+    sessions: unknown[];
+  };
+  assert.equal(meRes.user.name, '다른');
+  assert.equal(meRes.sessions.length, 2);
+  // 처음 회원(auth)의 대화는 다른 회원 토큰으로 보이지 않는다
+  const mine = (await (await fetch(`${base}/v1/messages`, { headers: auth })).json()) as {
+    messages: unknown[];
+  };
+  const theirs = (await (
+    await fetch(`${base}/v1/messages`, { headers: { authorization: `Bearer ${other}` } })
+  ).json()) as {
+    messages: unknown[];
+  };
+  assert.ok(mine.messages.length > 0);
+  assert.equal(theirs.messages.length, 0);
+  // 한 기기만 로그아웃
+  assert.equal(
+    (
+      await fetch(`${base}/v1/auth/logout`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${tablet}` },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(
+    (await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${tablet}` } })).status,
+    401,
+  );
+  assert.equal((await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${other}` } })).status, 200);
+  assert.equal((await fetch(`${base}/v1/auth/login`, { method: 'POST', body: 'null' })).status, 400);
 });

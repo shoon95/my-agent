@@ -58,6 +58,49 @@ export const MIGRATIONS: readonly string[] = [
      updated_at INTEGER NOT NULL
    );
    CREATE INDEX tasks_status ON tasks(status, id);`,
+  // 5: 회원과 사람별 분리. 그전 데이터는 첫 가입자(id 1) 것으로 둔다.
+  `CREATE TABLE users (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+     name TEXT NOT NULL,
+     password_hash TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   );
+   CREATE TABLE sessions (
+     token_hash TEXT PRIMARY KEY,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     device TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     last_used_at INTEGER NOT NULL
+   );
+   ALTER TABLE messages ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE usage ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE memories ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1;
+   ALTER TABLE tasks ADD COLUMN user_id INTEGER NOT NULL DEFAULT 1;
+   CREATE TABLE bots_v5 (
+     user_id INTEGER NOT NULL,
+     id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     title TEXT NOT NULL,
+     description TEXT NOT NULL,
+     system_prompt TEXT NOT NULL,
+     tools TEXT NOT NULL,
+     model TEXT NOT NULL,
+     builtin INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL,
+     PRIMARY KEY (user_id, id)
+   );
+   INSERT INTO bots_v5 SELECT 1, id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at FROM bots;
+   DROP TABLE bots;
+   ALTER TABLE bots_v5 RENAME TO bots;
+   -- 회원별 작업 폴더로 바뀌어 예전 세션은 이어 갈 수 없다. 비우고 새로 시작한다(대화 기록은 messages에 남는다).
+   DELETE FROM kv WHERE k LIKE 'session:%';
+   DROP INDEX messages_bot;
+   CREATE INDEX messages_user_bot ON messages(user_id, bot_id, id);
+   CREATE INDEX usage_user_time ON usage(user_id, created_at);
+   CREATE INDEX memories_user ON memories(user_id, updated_at);
+   CREATE INDEX tasks_user ON tasks(user_id, id);`,
 ];
 
 export type Db = DatabaseSync;

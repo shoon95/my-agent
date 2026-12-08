@@ -1,7 +1,8 @@
 import path from 'node:path';
 
 export type Config = {
-  appToken: string;
+  /** 가입할 때 필요한 코드. 모르는 사람이 서버의 Claude를 쓰지 못하게 막는다. */
+  signupCode: string;
   port: number;
   host: string;
   dataDir: string;
@@ -11,6 +12,8 @@ export type Config = {
   lightModel: string;
   userName: string;
   timezone: string;
+  /** X-Forwarded-For를 믿을 프록시 주소(쉼표로 구분). 비우면 접속 주소를 그대로 쓴다. */
+  trustedProxies: string[];
 };
 
 export class ConfigError extends Error {}
@@ -19,10 +22,10 @@ const MIN_TOKEN_LENGTH = 16;
 
 /** 환경변수에서 설정을 읽는다. 필수 값이 없거나 잘못되면 ConfigError를 던져 서버가 뜨지 않게 한다. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const appToken = env.APP_TOKEN ?? '';
-  if (appToken.length < MIN_TOKEN_LENGTH) {
+  const signupCode = env.SIGNUP_CODE ?? '';
+  if (signupCode.length < MIN_TOKEN_LENGTH) {
     throw new ConfigError(
-      `APP_TOKEN이 없거나 ${MIN_TOKEN_LENGTH}자보다 짧아요. .env에 넣어 주세요(예: openssl rand -hex 24).`,
+      `SIGNUP_CODE가 없거나 ${MIN_TOKEN_LENGTH}자보다 짧아요. .env에 넣어 주세요(예: openssl rand -hex 12).`,
     );
   }
   // 빈 값(PORT=)은 기본값으로 본다. Number('')는 0이라 그대로 두면 아무 포트에나 뜬다.
@@ -31,7 +34,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(`PORT가 올바른 숫자가 아니에요: ${env.PORT}`);
   }
   return {
-    appToken,
+    signupCode,
     port,
     host: env.HOST || '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR || './data'),
@@ -39,5 +42,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     lightModel: env.LIGHT_MODEL || 'haiku',
     userName: env.USER_NAME || '사용자',
     timezone: env.TZ_NAME || 'Asia/Seoul',
+    trustedProxies: (env.TRUSTED_PROXIES ?? '')
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean),
   };
 }
