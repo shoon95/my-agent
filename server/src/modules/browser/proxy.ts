@@ -97,16 +97,21 @@ export function startGuardProxy(guard: UrlGuard): Promise<GuardProxy> {
     sock.on('error', () => sock.destroy());
     tunnels.add(sock);
     sock.on('close', () => tunnels.delete(sock));
-    let url: URL | undefined;
+    // CONNECT 대상은 host:port다. URL로 읽으면 :80이 지워지므로 포트는 마지막 : 뒤에서 직접 읽는다.
+    const target = req.url ?? '';
+    const cut = target.lastIndexOf(':');
+    const port = Number(target.slice(cut + 1));
+    let host = '';
     try {
-      url = new URL(`http://${req.url ?? ''}`);
+      host = new URL(`http://${target.slice(0, cut)}`).hostname;
     } catch {}
-    const to = url?.port ? await guard.target(url.hostname) : null;
-    if (!url || !to) {
+    const ok = cut > 0 && host && Number.isInteger(port) && port > 0 && port < 65536;
+    const to = ok ? await guard.target(host) : null;
+    if (!to) {
       sock.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       return;
     }
-    const up = net.connect({ host: to, port: Number(url.port) }, () => {
+    const up = net.connect({ host: to, port }, () => {
       sock.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length) up.write(head);
       up.pipe(sock);
