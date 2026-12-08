@@ -92,6 +92,21 @@ test('적지 않은 도구는 꺼져 있고, 예약 도구는 서버 기본 단�
   assert.equal(grantsOf(l, options).length, options.tools.length);
 });
 
+test('스킬 도구도 서버가 기본 단계로 열어 두므로, 적지 않았으면 기본 단계로 보인다', () => {
+  const withSkills: BotOptions = {
+    ...options,
+    tools: [
+      ...options.tools,
+      { name: 'mcp__skills__skill_read', label: '스킬 읽기', summary: '', default: 'always', floor: 'always' },
+      { name: 'mcp__skills__skill_save', label: '스킬 저장', summary: '', default: 'ask', floor: 'ask' },
+    ],
+  };
+  const l = levelsOf(bot().tools, withSkills);
+  assert.equal(l.mcp__skills__skill_read, 'always');
+  assert.equal(l.mcp__skills__skill_save, 'ask');
+  assert.equal(levelsOf([{ name: 'mcp__skills__skill_save', level: 'block' }], withSkills).mcp__skills__skill_save, 'block');
+});
+
 test('방식 추정: 바꾸는 도구가 모두 기본 단계로 켜져 있으면 기본, 모두 꺼져 있으면 읽기만, 아니면 도구마다', () => {
   // 웹만 쓰고 예약은 서버 기본으로 열려 있으며 파일 쓰기는 꺼져 있다.
   assert.equal(toolMode(levels(bot()), options), 'custom');

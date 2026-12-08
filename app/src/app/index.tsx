@@ -52,6 +52,7 @@ export default function Home() {
         <NavChip label="할 일" onPress={() => router.push('/tasks')} />
         <NavChip label="승인" count={pending} onPress={() => router.push('/approvals')} />
         <NavChip label="예약" onPress={() => router.push('/routines')} />
+        <NavChip label="스킬" onPress={() => router.push('/skills')} />
         <NavChip label="사용량" onPress={() => router.push('/usage')} />
       </View>
       <FlatList
