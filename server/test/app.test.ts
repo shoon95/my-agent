@@ -6,6 +6,7 @@ import { openDb } from '../src/db.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 const SIGNUP = 'signup-code-123456';
+const runner = new FakeRunner();
 let TOKEN = '';
 let base = '';
 const app = createApp(
@@ -20,9 +21,11 @@ const app = createApp(
     timezone: 'UTC',
     corsOrigins: ['http://localhost:8081'],
     trustedProxies: [],
+    maxConcurrentRuns: 3,
   },
   openDb(':memory:'),
-  new FakeRunner(),
+  runner,
+  { pingMs: 50 },
 );
 let auth: Record<string, string> = {};
 
@@ -44,7 +47,37 @@ before(async () => {
 
 after(() => {
   app.server.close();
+  // 열려 있는 이벤트 채널 연결까지 닫아야 ping 타이머가 멈춘다.
+  app.server.closeAllConnections();
 });
+
+/** SSE 응답을 조건이 맞을 때까지(또는 끝날 때까지) 읽고 연결을 닫는다. */
+async function readSse(r: Response, until: (raw: string) => boolean): Promise<string> {
+  const reader = (r.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  let raw = '';
+  while (!until(raw)) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    raw += decoder.decode(value, { stream: true });
+  }
+  await reader.cancel();
+  return raw;
+}
+
+type SseEvent = { id?: string; event: string; data: Record<string, unknown> };
+
+function parseSse(raw: string): SseEvent[] {
+  return raw.split('\n\n').flatMap((block) => {
+    const event = /^event: (.+)$/m.exec(block)?.[1];
+    if (!event) return [];
+    const data = JSON.parse(/^data: (.+)$/m.exec(block)?.[1] ?? 'null');
+    return [{ id: /^id: (.+)$/m.exec(block)?.[1], event, data }];
+  });
+}
+
+/** 실행이 done으로 끝났다는 마지막 run 이벤트를 받았는지 */
+const runDone = (raw: string) => /event: run\ndata: .*"status":"done"/.test(raw);
 
 test('/health는 토큰 없이 열린다', async () => {
   const r = await fetch(`${base}/health`);
@@ -64,7 +97,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 5);
+  assert.equal(body.schemaVersion, 6);
 });
 
 test('없는 경로는 404', async () => {
@@ -72,7 +105,7 @@ test('없는 경로는 404', async () => {
   assert.equal(r.status, 404);
 });
 
-test('/v1/chat은 SSE로 user → text → done을 보내고, 기록과 사용량에 남는다', async () => {
+test('/v1/chat은 SSE로 user → run → text → done → run을 보내고, 기록과 사용량에 남는다', async () => {
   const r = await fetch(`${base}/v1/chat`, {
     method: 'POST',
     headers: { ...auth, 'content-type': 'application/json' },
@@ -82,7 +115,7 @@ test('/v1/chat은 SSE로 user → text → done을 보내고, 기록과 사용�
   assert.match(r.headers.get('content-type') ?? '', /text\/event-stream/);
   const raw = await r.text();
   const events = [...raw.matchAll(/^event: (\w+)$/gm)].map((m) => m[1]);
-  assert.deepEqual(events, ['user', 'text', 'text', 'done']);
+  assert.deepEqual(events, ['user', 'run', 'run', 'text', 'text', 'done', 'run']);
   assert.match(raw, /"text":"답:안녕\?"/);
 
   const msgs = (await (await fetch(`${base}/v1/messages`, { headers: auth })).json()) as {
@@ -263,4 +296,63 @@ test('HTTP로 로그인·내 기기 목록·한 기기 로그아웃이 되고, �
   );
   assert.equal((await fetch(`${base}/v1/me`, { headers: { authorization: `Bearer ${other}` } })).status, 200);
   assert.equal((await fetch(`${base}/v1/auth/login`, { method: 'POST', body: 'null' })).status, 400);
+});
+
+test('/v1/events는 대화 이벤트에 id·botId·runId를 붙여 보내고, Last-Event-ID로 다시 붙으면 놓친 것만 보낸다', async () => {
+  const live = await fetch(`${base}/v1/events`, { headers: auth });
+  assert.match(live.headers.get('content-type') ?? '', /text\/event-stream/);
+  const reading = readSse(live, (raw) => runDone(raw) && raw.includes(': ping'));
+  const chat = await fetch(`${base}/v1/chat`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ text: '이벤트' }),
+  });
+  await chat.text();
+  const raw = await reading;
+  assert.match(raw, /^retry: 3000$/m);
+  assert.match(raw, /^: ping$/m);
+  const got = parseSse(raw);
+  assert.deepEqual(
+    got.map((e) => e.event),
+    ['user', 'run', 'run', 'text', 'text', 'done', 'run'],
+  );
+  const runId = got[0].data.runId;
+  assert.equal(typeof runId, 'number');
+  assert.ok(got.every((e) => e.id && e.data.botId === 'assistant' && e.data.runId === runId));
+  assert.equal((got[0].data.message as { text: string }).text, '이벤트');
+  assert.equal((got[6].data.run as { status: string }).status, 'done');
+
+  const again = await fetch(`${base}/v1/events`, { headers: { ...auth, 'last-event-id': got[2].id ?? '' } });
+  const missed = parseSse(await readSse(again, runDone));
+  assert.deepEqual(
+    missed.map((e) => e.id),
+    got.slice(3).map((e) => e.id),
+  );
+
+  const stale = await fetch(`${base}/v1/events`, { headers: { ...auth, 'last-event-id': 'zzz-1' } });
+  const reset = parseSse(await readSse(stale, (r) => r.includes('event: reset')));
+  assert.equal(reset[0].event, 'reset');
+  assert.ok(reset[0].id);
+});
+
+test('/v1/runs는 기다리거나 도는 실행만 보여 준다', async () => {
+  runner.delayMs = 30;
+  try {
+    const r = await fetch(`${base}/v1/chat`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ text: '느린 질문' }),
+    });
+    const active = (await (await fetch(`${base}/v1/runs`, { headers: auth })).json()) as {
+      runs: { botId: string; status: string }[];
+    };
+    assert.equal(active.runs.length, 1);
+    assert.equal(active.runs[0].botId, 'assistant');
+    assert.ok(['queued', 'running'].includes(active.runs[0].status));
+    await r.text();
+  } finally {
+    runner.delayMs = 0;
+  }
+  const done = (await (await fetch(`${base}/v1/runs`, { headers: auth })).json()) as { runs: unknown[] };
+  assert.deepEqual(done.runs, []);
 });

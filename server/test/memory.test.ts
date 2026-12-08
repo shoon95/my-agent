@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { ChatService } from '../src/chat.ts';
 import { openDb } from '../src/db.ts';
 import { MemoryService, parseOps } from '../src/memory.ts';
+import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
@@ -93,7 +94,7 @@ test('추출이 실패해도 예외가 새지 않는다', async () => {
 });
 
 test('비서는 기억을 시스템 프롬프트로 받고, 답이 끝나면 기억 추출을 부른다', async () => {
-  const { memory, store } = setup('');
+  const { db, memory, store } = setup('');
   memory.apply([{ op: 'add', content: '이름은 상훈', category: 'profile' }], new Set());
   const learned: string[][] = [];
   const runner = new FakeRunner();
@@ -104,6 +105,7 @@ test('비서는 기억을 시스템 프롬프트로 받고, 답이 끝나면 기
     timezone: 'UTC',
     memoryBlock: () => memory.promptBlock(),
     onReply: (u, r) => learned.push([u, r]),
+    runs: new RunStore(db, 1),
   });
   await chat.send('안녕');
   assert.match(runner.calls[0].prompt, /사용자에 대해 기억하는 것:\n- \(profile\) 이름은 상훈/);

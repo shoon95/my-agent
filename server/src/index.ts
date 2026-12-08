@@ -23,6 +23,8 @@ function main() {
       db.close();
       process.exit(0);
     });
+    // 이벤트 채널(/v1/events)은 끝나지 않는 연결이라 닫아 주지 않으면 close가 끝나지 않는다.
+    server.closeAllConnections();
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);

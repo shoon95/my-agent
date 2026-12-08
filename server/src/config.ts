@@ -16,6 +16,8 @@ export type Config = {
   corsOrigins: string[];
   /** X-Forwarded-For를 믿을 프록시 주소(쉼표로 구분). 비우면 접속 주소를 그대로 쓴다. */
   trustedProxies: string[];
+  /** 한 회원이 동시에 돌릴 수 있는 봇 대화 수 */
+  maxConcurrentRuns: number;
 };
 
 export class ConfigError extends Error {}
@@ -35,6 +37,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new ConfigError(`PORT가 올바른 숫자가 아니에요: ${env.PORT}`);
   }
+  const maxConcurrentRuns = Number(env.MAX_CONCURRENT_RUNS?.trim() || 3);
+  if (!Number.isInteger(maxConcurrentRuns) || maxConcurrentRuns < 1 || maxConcurrentRuns > 20) {
+    throw new ConfigError(`MAX_CONCURRENT_RUNS는 1~20 사이 정수여야 해요: ${env.MAX_CONCURRENT_RUNS}`);
+  }
   return {
     signupCode,
     port,
@@ -52,5 +58,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .split(',')
       .map((a) => a.trim())
       .filter(Boolean),
+    maxConcurrentRuns,
   };
 }

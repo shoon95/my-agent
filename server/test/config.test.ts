@@ -26,6 +26,14 @@ test('PORT가 숫자가 아니면 거절한다', () => {
   assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, PORT: '70000' }), ConfigError);
 });
 
+test('MAX_CONCURRENT_RUNS는 기본 3이고 1~20 정수만 받는다', () => {
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN }).maxConcurrentRuns, 3);
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, MAX_CONCURRENT_RUNS: ' 5 ' }).maxConcurrentRuns, 5);
+  for (const bad of ['0', '21', '2.5', 'abc']) {
+    assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, MAX_CONCURRENT_RUNS: bad }), ConfigError);
+  }
+});
+
 test('TRUSTED_PROXIES는 쉼표로 나누고 빈 칸은 버린다', () => {
   assert.deepEqual(loadConfig({ SIGNUP_CODE: TOKEN }).trustedProxies, []);
   assert.deepEqual(

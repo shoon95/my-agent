@@ -1,20 +1,47 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ASSISTANT_ID, type ChatEvent, ChatService } from '../src/chat.ts';
+import { ASSISTANT_ID, type ChatEvent, type ChatOptions, ChatService } from '../src/chat.ts';
 import { openDb } from '../src/db.ts';
+import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
-function setup() {
-  const store = new Store(openDb(':memory:'), 1);
+function setup(extra: Partial<ChatOptions> = {}) {
+  const db = openDb(':memory:');
+  const store = new Store(db, 1);
+  const runs = new RunStore(db, 1);
   const runner = new FakeRunner();
   const chat = new ChatService(store, runner, {
     model: 'sonnet',
     cwd: '/tmp',
     userName: '상훈',
     timezone: 'UTC',
+    runs,
+    ...extra,
   });
-  return { store, runner, chat };
+  return { db, store, runs, runner, chat };
+}
+
+/** 어떤 id든 받는 봇 목록 */
+const anyBot: ChatOptions['bots'] = {
+  get: (id) => ({ id, name: id, systemPrompt: '', tools: [], model: '' }),
+  delegates: () => ({}),
+};
+
+/** 동시에 돌고 있는 봇 실행 수의 최댓값을 잰다. */
+function track(runner: FakeRunner) {
+  const seen = { active: 0, max: 0 };
+  const orig = runner.run.bind(runner);
+  runner.run = async function* (opts) {
+    seen.active += 1;
+    seen.max = Math.max(seen.max, seen.active);
+    try {
+      yield* orig(opts);
+    } finally {
+      seen.active -= 1;
+    }
+  };
+  return seen;
 }
 
 test('보낸 말과 답을 기록하고, 다음 대화는 같은 세션을 이어 간다', async () => {
@@ -24,7 +51,7 @@ test('보낸 말과 답을 기록하고, 다음 대화는 같은 세션을 이�
   await chat.send('두 번째');
   assert.deepEqual(
     events.map((e) => e.type),
-    ['user', 'text', 'text', 'done'],
+    ['user', 'run', 'run', 'text', 'text', 'done', 'run'],
   );
   assert.equal(runner.calls[0].resume, undefined);
   assert.equal(runner.calls[1].resume, 's-1');
@@ -67,28 +94,97 @@ test('듣는 쪽이 오류를 내도(연결 끊김) 답은 끝까지 기록한�
   assert.equal(store.listMessages(ASSISTANT_ID).length, 2);
 });
 
-test('동시에 보내도 차례로 처리한다', async () => {
+test('같은 봇에 동시에 보내도 겹치지 않고 보낸 순서대로 처리한다', async () => {
   const { store, runner, chat } = setup();
   runner.delayMs = 5;
-  await Promise.all([chat.send('1'), chat.send('2')]);
+  const seen = track(runner);
+  await Promise.all([chat.send('1'), chat.send('2'), chat.send('3')]);
+  assert.equal(seen.max, 1);
   assert.deepEqual(
     store.listMessages(ASSISTANT_ID).map((m) => m.text),
-    ['1', '답:1', '2', '답:2'],
+    ['1', '2', '3', '답:1', '답:2', '답:3'],
   );
   assert.equal(runner.calls[1].resume, 's-1');
+  assert.equal(runner.calls[2].resume, 's-2');
 });
 
-test('봇 오류는 error 이벤트로 알리고 답은 기록하지 않는다', async () => {
-  const { store, runner, chat } = setup();
+test('다른 봇끼리는 동시에 처리한다', async () => {
+  const { store, runner, chat } = setup({ bots: anyBot });
+  runner.delayMs = 5;
+  const seen = track(runner);
+  await Promise.all([chat.send('a', undefined, 'x'), chat.send('b', undefined, 'y')]);
+  assert.equal(seen.max, 2);
+  assert.equal(store.listMessages('x').at(-1)?.text, '답:a');
+  assert.equal(store.listMessages('y').at(-1)?.text, '답:b');
+});
+
+test('동시 실행 상한을 넘지 않는다: 1이면 다른 봇도 차례로, 2면 세 봇 중 둘까지만', async () => {
+  for (const cap of [1, 2]) {
+    const { runs, runner, chat } = setup({ bots: anyBot, maxConcurrentRuns: cap });
+    runner.delayMs = 5;
+    const seen = track(runner);
+    await Promise.all(['x', 'y', 'z'].map((b) => chat.send(b, undefined, b)));
+    assert.equal(seen.max, cap);
+    assert.equal(runner.calls.length, 3);
+    assert.deepEqual(runs.listActive(), []);
+  }
+});
+
+test('실행은 queued → running → done으로 기록되고 답 메시지 id가 남는다', async () => {
+  const { runs, chat } = setup();
+  const states: string[] = [];
+  let runId = 0;
+  const reply = await chat.send('q', (e) => {
+    if (e.type === 'run') {
+      states.push(e.run.status);
+      runId = e.run.id;
+    }
+  });
+  assert.deepEqual(states, ['queued', 'running', 'done']);
+  assert.equal(runs.get(runId)?.replyMessageId, reply?.id);
+  assert.equal(runs.get(runId)?.error, null);
+  assert.deepEqual(runs.listActive(), []);
+});
+
+test('답이 끝나지 않으면 error를 보내고 실행을 실패로 닫는다', async () => {
+  const { runs, runner, chat } = setup();
+  runner.next = () => [{ type: 'text', text: '중간' }];
+  const events: ChatEvent[] = [];
+  assert.equal(await chat.send('x', (e) => events.push(e)), null);
+  const last = events.at(-1);
+  assert.equal(events.at(-2)?.type, 'error');
+  assert.equal(last?.type === 'run' && last.run.status, 'failed');
+  assert.match(last?.type === 'run' ? (last.run.error ?? '') : '', /끝내지 못했어요/);
+  assert.deepEqual(runs.listActive(), []);
+});
+
+test('서버가 다시 뜰 때 남은 실행(queued·running)은 실패로 정리한다', () => {
+  const { db, store, runs } = setup();
+  const m = store.addMessage('user', 'x', ASSISTANT_ID);
+  const a = runs.create(ASSISTANT_ID, m.id);
+  runs.create(ASSISTANT_ID, m.id);
+  runs.start(a.id);
+  assert.equal(runs.finish(a.id + 1, m.id), undefined, 'queued에서 바로 done으로 가지 않는다');
+  assert.equal(new RunStore(db, 0).failStale(), 2);
+  assert.deepEqual(runs.listActive(), []);
+  assert.match(runs.get(a.id)?.error ?? '', /다시 시작/);
+  assert.equal(runs.start(a.id), undefined);
+});
+
+test('봇 오류는 error 이벤트로 알리고 답은 기록하지 않으며 실행은 그 문장으로 실패한다', async () => {
+  const { store, runs, runner, chat } = setup();
   runner.next = () => [{ type: 'error', message: '실패' }];
   const events: ChatEvent[] = [];
   const reply = await chat.send('x', (e) => events.push(e));
   assert.equal(reply, null);
   assert.deepEqual(
     events.map((e) => e.type),
-    ['user', 'error'],
+    ['user', 'run', 'run', 'error', 'run'],
   );
   assert.equal(store.getSession(ASSISTANT_ID), undefined);
+  const last = events.at(-1);
+  assert.ok(last?.type === 'run');
+  assert.deepEqual([last.run.status, runs.get(last.run.id)?.error], ['failed', '실패']);
 });
 
 test('봇 실행이 예외를 던지면 error로 알리고 다음 요청은 계속 받는다', async () => {
@@ -104,7 +200,7 @@ test('봇 실행이 예외를 던지면 error로 알리고 다음 요청은 계�
   };
   const events: ChatEvent[] = [];
   assert.equal(await chat.send('x', (e) => events.push(e)), null);
-  assert.equal(events.at(-1)?.type, 'error');
+  assert.equal(events.at(-2)?.type, 'error');
   assert.equal((await chat.send('y'))?.text, '답:y');
 });
 
@@ -132,8 +228,8 @@ test('저장된 세션으로 이어 가다 실패하면 세션을 지우고 새 
   assert.equal(store.getSession(ASSISTANT_ID), 's-2');
 });
 
-test('세션·사용량·답 저장은 한 번에 되고, 실패하면 아무것도 남기지 않는다', async () => {
-  const { store, chat } = setup();
+test('세션·사용량·답 저장은 한 번에 되고, 실패하면 아무것도 남기지 않고 실행은 실패로 닫는다', async () => {
+  const { store, runs, chat } = setup();
   const orig = store.addMessage.bind(store);
   let calls = 0;
   store.addMessage = (...args: Parameters<typeof store.addMessage>) => {
@@ -144,9 +240,12 @@ test('세션·사용량·답 저장은 한 번에 되고, 실패하면 아무것
   const events: ChatEvent[] = [];
   const reply = await chat.send('x', (e) => events.push(e));
   assert.equal(reply, null);
-  assert.equal(events.at(-1)?.type, 'error');
+  assert.equal(events.at(-2)?.type, 'error');
   assert.equal(store.getSession(ASSISTANT_ID), undefined);
   assert.equal(store.usageSince(0).requests, 0);
+  const last = events.at(-1);
+  assert.ok(last?.type === 'run');
+  assert.match(runs.get(last.run.id)?.error ?? '', /답을 저장하지 못했어요/);
 });
 
 test('토큰 만료·네트워크 오류로 이어 가기가 실패하면 세션을 지우지 않는다', async () => {
@@ -160,7 +259,7 @@ test('토큰 만료·네트워크 오류로 이어 가기가 실패하면 세션
   assert.equal(await chat.send('x', (e) => events.push(e)), null);
   assert.equal(store.getSession(ASSISTANT_ID), 'keep');
   assert.equal(runner.calls.length, 1);
-  assert.equal(events.at(-1)?.type, 'error');
+  assert.equal(events.at(-2)?.type, 'error');
 });
 
 test('세션 없음 오류만 세션 없음으로 본다', async () => {

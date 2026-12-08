@@ -7,17 +7,21 @@ import { type BotInput, BotRegistry } from './bots.ts';
 import { ASSISTANT_ID, type ChatEvent, ChatService, UnknownBotError } from './chat.ts';
 import type { Config } from './config.ts';
 import { type Db, schemaVersion } from './db.ts';
+import { EventHub } from './events.ts';
 import { clientAddress, HttpError, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
+import { RunStore } from './runs.ts';
 import { Store } from './store.ts';
 import { type TaskStatus, TaskStore } from './tasks.ts';
 
-/** 한 회원의 기록·기억·봇·할 일·대화. 회원마다 따로 만들고, 대화 차례(큐)를 지키려고 다시 쓴다. */
+/** 한 회원의 기록·기억·봇·할 일·대화·이벤트. 회원마다 따로 만들고, 봇별 차례와 이벤트 통로를 지키려고 다시 쓴다. */
 export type Scope = {
   store: Store;
   memory: MemoryService;
   bots: BotRegistry;
   tasks: TaskStore;
+  runs: RunStore;
+  events: EventHub;
   chat: ChatService;
 };
 
@@ -31,8 +35,32 @@ export type App = {
 
 const MAX_MESSAGE_CHARS = 20_000;
 
-/** 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). */
-export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkRunner()): App {
+/**
+ * 대화 이벤트를 SSE 이벤트 이름과 데이터로 바꾼다. 이름은 항상 e.type이다.
+ * - 대화 요청(POST) 응답: user·done → Message, error → { message }, task → Task, run → Run, text·tool → 이벤트 그대로.
+ * - 이벤트 채널(ids를 줄 때): { botId, runId, ...type을 뺀 이벤트 필드 }.
+ *   예: user·done → { botId, runId, message: Message }, run → { botId, runId, run: Run }, text → { botId, runId, text }.
+ */
+export function toSse(e: ChatEvent, ids?: { botId: string; runId: number }): { name: string; data: unknown } {
+  if (ids) {
+    const { type, ...fields } = e;
+    return { name: type, data: { ...ids, ...fields } };
+  }
+  if (e.type === 'user' || e.type === 'done') return { name: e.type, data: e.message };
+  if (e.type === 'error') return { name: e.type, data: { message: e.message } };
+  if (e.type === 'task') return { name: e.type, data: e.task };
+  if (e.type === 'run') return { name: e.type, data: e.run };
+  return { name: e.type, data: e };
+}
+
+/** 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초). */
+export function createApp(
+  config: Config,
+  db: Db,
+  runner: AgentRunner = new SdkRunner(),
+  opts: { pingMs?: number } = {},
+): App {
+  const pingMs = opts.pingMs ?? 25_000;
   const startedAt = Date.now();
   const accounts = new Accounts(db, config.signupCode);
   const router = new Router((header) => accounts.authenticate(header), config.corsOrigins);
@@ -40,6 +68,7 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
   new TaskStore(db, 0).failStale();
+  new RunStore(db, 0).failStale();
 
   const scopes = new Map<number, Scope>();
   function scope(user: User): Scope {
@@ -51,6 +80,8 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
     const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd });
     const bots = new BotRegistry(db, user.id, { mainModel: config.mainModel });
     const tasks = new TaskStore(db, user.id);
+    const runs = new RunStore(db, user.id);
+    const events = new EventHub();
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
       cwd,
@@ -60,13 +91,19 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
       onReply: (userText, replyText) => void memory.learn(userText, replyText),
       bots,
       tasks,
+      runs,
+      maxConcurrentRuns: config.maxConcurrentRuns,
+      onEvent: (botId, runId, e) => {
+        const { name, data } = toSse(e, { botId, runId });
+        events.publish(name, data);
+      },
     });
-    const s = { store, memory, bots, tasks, chat };
+    const s = { store, memory, bots, tasks, runs, events, chat };
     scopes.set(user.id, s);
     return s;
   }
 
-  /** 봇 대화를 SSE로 흘려보낸다. 이벤트: user → text·tool·task → done 또는 error. */
+  /** 봇 대화를 SSE로 흘려보낸다. 이벤트: user → run → text·tool·task → done 또는 error → run. */
   async function streamChat(
     req: Parameters<typeof readJson>[0],
     res: Parameters<typeof openSse>[0],
@@ -88,11 +125,9 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
     // 앱 연결이 끊겨도 답은 끝까지 만들어 기록한다(send가 false를 돌려줄 뿐).
     await chat.send(
       text,
-      (e: ChatEvent) => {
-        if (e.type === 'user' || e.type === 'done') send(e.type, e.message);
-        else if (e.type === 'error') send('error', { message: e.message });
-        else if (e.type === 'task') send('task', e.task);
-        else send(e.type, e);
+      (e) => {
+        const { name, data } = toSse(e);
+        send(name, data);
       },
       botId,
     );
@@ -133,6 +168,33 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
   /** 비서에게 메시지를 보낸다(/v1/bots/assistant/chat과 같다). */
   router.post('/v1/chat', ({ req, res, user }) => streamChat(req, res, user, ASSISTANT_ID));
   router.get('/v1/messages', ({ url, user }) => listMessages(url, user, ASSISTANT_ID));
+
+  /**
+   * 이 회원의 실시간 이벤트(모든 봇의 대화 이벤트). 기기마다 한 연결을 열어 둔다.
+   * Last-Event-ID로 다시 연결하면 놓친 이벤트를 먼저 보낸다. 놓친 것을 다 줄 수 없으면 reset을 보낸다
+   * (앱은 메시지와 /v1/runs를 다시 읽는다).
+   */
+  router.get('/v1/events', ({ req, res, user }) => {
+    const { events } = scope(user);
+    const send = openSse(res);
+    res.write('retry: 3000\n\n');
+    const header = req.headers['last-event-id'];
+    const sub = events.subscribe(typeof header === 'string' && header ? header : undefined, (e) =>
+      send(e.type, e.data, e.id),
+    );
+    if (sub.replay === 'reset') send('reset', {}, events.lastId);
+    else for (const e of sub.replay) send(e.type, e.data, e.id);
+    const ping = setInterval(() => {
+      if (!res.destroyed && !res.writableEnded) res.write(': ping\n\n');
+    }, pingMs);
+    res.on('close', () => {
+      clearInterval(ping);
+      sub.unsubscribe();
+    });
+  });
+
+  /** 기다리거나 도는 대화 실행(오래된 것부터) */
+  router.get('/v1/runs', ({ user }) => ({ runs: scope(user).runs.listActive() }));
 
   // --- 봇
   router.get('/v1/bots', ({ user }) => ({ bots: scope(user).bots.list() }));

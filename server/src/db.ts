@@ -101,6 +101,19 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX usage_user_time ON usage(user_id, created_at);
    CREATE INDEX memories_user ON memories(user_id, updated_at);
    CREATE INDEX tasks_user ON tasks(user_id, id);`,
+  // 6: 대화 실행(사용자 메시지 하나에 답하기)의 진행 상태
+  `CREATE TABLE runs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL,
+     bot_id TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed')),
+     user_message_id INTEGER NOT NULL,
+     reply_message_id INTEGER,
+     error TEXT,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX runs_user_status ON runs(user_id, status, id);`,
 ];
 
 export type Db = DatabaseSync;
