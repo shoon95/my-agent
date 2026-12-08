@@ -121,13 +121,26 @@ export class ApprovalService {
     );
   }
 
-  private expire(id: number, now = Date.now()): void {
+  /**
+   * 실행이 끝났는데 남은 pending은 만료로 닫는다. 기다리던 봇은 false로 풀리고 결정을 notify로 알린다.
+   * 닫은 뒤 사용자가 정하려 하면 decide가 409(이미 처리됨)를 낸다. 닫은 건수를 돌려준다.
+   */
+  expireRun(runId: number, now = Date.now()): number {
+    const rows = this.db
+      .prepare("SELECT id FROM approvals WHERE run_id = ? AND user_id = ? AND status = 'pending'")
+      .all(runId, this.userId) as { id: number }[];
+    return rows.filter((r) => this.expire(r.id, now)).length;
+  }
+
+  private expire(id: number, now = Date.now()): boolean {
     const changes = this.db
       .prepare(
         "UPDATE approvals SET status = 'expired', decided_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'",
       )
       .run(now, id, this.userId).changes;
-    if (Number(changes)) this.settle(id);
+    if (!Number(changes)) return false;
+    this.settle(id);
+    return true;
   }
 
   /** 기다리는 봇에게 결정을 넘기고 알린다. */
