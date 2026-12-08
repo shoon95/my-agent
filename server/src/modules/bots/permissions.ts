@@ -74,6 +74,9 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [ROUTINE_TOOLS.create]: { label: '예약 만들기', summary: '정해 둔 때에 할 일을 새로 예약해요' },
   [ROUTINE_TOOLS.update]: { label: '예약 고치기', summary: '예약의 때나 내용을 바꿔요' },
   [ROUTINE_TOOLS.delete]: { label: '예약 지우기', summary: '예약을 지워요' },
+  [SKILL_TOOLS.list]: { label: '스킬 보기', summary: '이 봇에게 켠 저장된 방법을 봐요' },
+  [SKILL_TOOLS.read]: { label: '스킬 읽기', summary: '저장된 방법의 내용을 읽어요' },
+  [SKILL_TOOLS.save]: { label: '스킬 저장', summary: '해 본 방법을 스킬로 저장해요' },
 };
 
 export type ModelOption = { id: 'haiku' | 'sonnet' | 'opus'; label: string; summary: string };
