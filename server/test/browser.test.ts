@@ -15,6 +15,7 @@ import { BotRegistry, botOptions } from '../src/modules/bots/registry.ts';
 import {
   type BrowserLimits,
   BrowserManager,
+  originOf,
   PASSWORD_DENY,
   type RefItem,
 } from '../src/modules/browser/manager.ts';
@@ -334,3 +335,68 @@ test('실제 브라우저: 쿠키·로그인은 회원·봇마다 다른 프로�
     await s.close();
   }
 });
+
+test('로그인 값은 http·https 페이지에만: about:blank·data: 같은 origin null 페이지는 거절', () => {
+  const at = (url: string) => () => originOf({ url: () => url });
+  assert.equal(at('https://shop.example/login?x=1')(), 'https://shop.example');
+  assert.equal(at('http://127.0.0.1:8080/a')(), 'http://127.0.0.1:8080');
+  for (const url of [
+    'about:blank',
+    'data:text/html,<input type=password>',
+    'file:///etc/passwd',
+    'blob:https://shop.example/1',
+  ])
+    assert.throws(at(url), (e: AppError) => e.code === 'bad_origin', url);
+});
+
+test(
+  '실제 브라우저: 속성 없는 코드 칸은 다음 화면의 속성 없는 검색창과 다른 칸이다. 아이디가 비밀번호 앞부분이어도 다 가린다',
+  real,
+  async () => {
+    const page = (title: string, body: string) =>
+      `<!doctype html><title>${title}</title><body>${body}</body>`;
+    const s = await site(async (req, res) => {
+      let body = '';
+      for await (const c of req) body += c;
+      const f = new URLSearchParams(body);
+      // 코드 칸에는 name·id·autocomplete가 없다. 값은 스크립트가 읽어 맞으면 홈으로, 틀리면 같은 화면으로 보낸다.
+      if (req.url?.startsWith('/code'))
+        return html(
+          res,
+          page(
+            '코드',
+            `<form onsubmit="event.preventDefault(); location.href = this.elements[0].value === '246810' ? '/home' : '/code?bad=1'"><input placeholder="인증 코드"></form>`,
+          ),
+        );
+      if (req.url === '/home') return html(res, page('홈', '<input placeholder="검색"><p>환영해요</p>'));
+      if (req.url === '/login' && req.method === 'POST')
+        return html(res, page('완료', `<p>아이디 ${f.get('u')} 비밀번호 ${f.get('p')}</p>`));
+      html(
+        res,
+        page(
+          '로그인',
+          '<form method=post action=/login><input name=u autocomplete=username><input type=password name=p><button>로그인</button></form>',
+        ),
+      );
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      const origin = `http://127.0.0.1:${s.port}`;
+      await p.open(await b.url(s.port, '/code'));
+      assert.equal((await p.fillCode(origin, '111111')).ok, false, '틀리면 같은 칸이 남아 실패');
+      const right = await p.fillCode(origin, '246810');
+      assert.equal(right.ok, true, '홈의 속성 없는 검색창을 코드 칸으로 보지 않는다');
+      assert.match(right.page, /환영해요/);
+
+      await p.open(await b.url(s.port, '/login'));
+      const done = await p.fillLogin(origin, 'alice', 'alice2026');
+      assert.equal(done.ok, true);
+      assert.match(done.page, /아이디 \[가림\] 비밀번호 \[가림\]/);
+      assert.ok(!done.page.includes('2026'), '비밀번호 뒷부분이 남지 않는다');
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
