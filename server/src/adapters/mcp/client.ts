@@ -100,13 +100,18 @@ export async function listTools(
       sent['mcp-protocol-version'] = init.protocolVersion;
     await rpc('notifications/initialized');
     const tools: McpTool[] = [];
+    const seen = new Set<string>();
     let cursor: unknown;
     for (let page = 0; page < MAX_PAGES && tools.length < maxTools; page++) {
       const r = await rpc('tools/list', typeof cursor === 'string' ? { cursor } : {});
       if (!Array.isArray(r.tools)) throw badReply();
       for (const t of r.tools) {
+        if (tools.length >= maxTools) break;
         const tool = toTool(t);
-        if (tool && !tools.some((x) => x.name === tool.name)) tools.push(tool);
+        if (tool && !seen.has(tool.name)) {
+          seen.add(tool.name);
+          tools.push(tool);
+        }
       }
       cursor = r.nextCursor;
       if (typeof cursor !== 'string' || !cursor) break;
