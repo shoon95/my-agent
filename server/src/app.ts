@@ -1,14 +1,31 @@
+import fs from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import path from 'node:path';
+import { type AgentRunner, SdkRunner } from './agent/runner.ts';
+import { ASSISTANT_ID, ChatService } from './chat.ts';
 import type { Config } from './config.ts';
 import { type Db, schemaVersion } from './db.ts';
-import { Router } from './http.ts';
+import { HttpError, openSse, Router, readJson } from './http.ts';
+import { Store } from './store.ts';
 
-export type App = { server: Server; router: Router; db: Db };
+export type App = { server: Server; router: Router; db: Db; chat: ChatService };
+
+const MAX_MESSAGE_CHARS = 20_000;
 
 /** 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). */
-export function createApp(config: Config, db: Db): App {
+export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkRunner()): App {
   const startedAt = Date.now();
   const router = new Router(config.appToken);
+  const store = new Store(db);
+  // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 작업 폴더를 따로 둔다.
+  const workspace = config.dataDir === ':memory:' ? process.cwd() : path.join(config.dataDir, 'workspace');
+  if (config.dataDir !== ':memory:') fs.mkdirSync(workspace, { recursive: true });
+  const chat = new ChatService(store, runner, {
+    model: config.mainModel,
+    cwd: workspace,
+    userName: config.userName,
+    timezone: config.timezone,
+  });
 
   // 배포 상태 확인용. 인증 없이 열려 있으니 민감한 정보는 넣지 않는다.
   router.get('/health', () => ({ ok: true }), { public: true });
@@ -19,6 +36,73 @@ export function createApp(config: Config, db: Db): App {
     schemaVersion: schemaVersion(db),
   }));
 
+  /** 비서에게 메시지를 보낸다. 응답은 SSE: user → text(여러 번)·tool → done 또는 error. */
+  router.post('/v1/chat', async ({ req, res }) => {
+    const body = await readJson<{ text?: unknown } | null>(req);
+    const text = body && typeof body === 'object' && typeof body.text === 'string' ? body.text.trim() : '';
+    if (!text) throw new HttpError(400, 'empty', '보낼 내용이 없어요.');
+    if (text.length > MAX_MESSAGE_CHARS) throw new HttpError(400, 'too_long', '메시지가 너무 길어요.');
+    const send = openSse(res);
+    // 앱 연결이 끊겨도 답은 끝까지 만들어 기록한다(send가 false를 돌려줄 뿐).
+    await chat.send(text, (e) => {
+      if (e.type === 'user' || e.type === 'done') send(e.type, e.message);
+      else if (e.type === 'error') send('error', { message: e.message });
+      else send(e.type, e);
+    });
+    res.end();
+  });
+
+  router.get('/v1/messages', ({ url }) => {
+    const { limit, before } = pageParams(url);
+    return { messages: store.listMessages(ASSISTANT_ID, limit, before) };
+  });
+
+  /** 오늘·이번 달 사용량(설정 시간대 TZ_NAME 기준). 구독으로 쓰면 costUsd는 API 요금으로 환산한 값이다. */
+  router.get('/v1/usage', () => {
+    const { day, month } = periodStarts(Date.now(), config.timezone);
+    return { today: store.usageSince(day), month: store.usageSince(month) };
+  });
+
   const server = createServer(router.handle);
-  return { server, router, db };
+  return { server, router, db, chat };
+}
+
+/** 목록 쿼리: limit은 1~200 정수(기본 50), before는 양의 정수일 때만 쓴다. */
+export function pageParams(url: URL): { limit: number; before?: number } {
+  const raw = Math.trunc(Number(url.searchParams.get('limit') ?? 50));
+  const limit = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 200) : 50;
+  const b = Math.trunc(Number(url.searchParams.get('before')));
+  return { limit, before: Number.isFinite(b) && b > 0 ? b : undefined };
+}
+
+/** 주어진 시간대에서 오늘 0시와 이번 달 1일 0시(밀리초). 서버 OS 시간대(Docker는 보통 UTC)와 상관없다. */
+export function periodStarts(now: number, timeZone: string): { day: number; month: number } {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  // 그 시간대의 지금 시각을 UTC처럼 읽은 값과 실제 시각의 차이가 시간대 오프셋이다.
+  const asUtc = Date.UTC(
+    +parts.year,
+    +parts.month - 1,
+    +parts.day,
+    +parts.hour,
+    +parts.minute,
+    +parts.second,
+  );
+  const offset = asUtc - Math.floor(now / 1000) * 1000;
+  return {
+    day: Date.UTC(+parts.year, +parts.month - 1, +parts.day) - offset,
+    month: Date.UTC(+parts.year, +parts.month - 1, 1) - offset,
+  };
 }

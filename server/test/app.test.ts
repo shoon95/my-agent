@@ -4,13 +4,24 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
 import { tokenOk } from '../src/http.ts';
+import { FakeRunner } from './fake-runner.ts';
 
 const TOKEN = 'test-token-1234567890';
 let base = '';
 const app = createApp(
-  { appToken: TOKEN, port: 0, host: '127.0.0.1', dataDir: ':memory:' },
+  {
+    appToken: TOKEN,
+    port: 0,
+    host: '127.0.0.1',
+    dataDir: ':memory:',
+    mainModel: 'sonnet',
+    userName: '사용자',
+    timezone: 'UTC',
+  },
   openDb(':memory:'),
+  new FakeRunner(),
 );
+const auth = { authorization: `Bearer ${TOKEN}` };
 
 before(async () => {
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
@@ -39,7 +50,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 1);
+  assert.equal(body.schemaVersion, 2);
 });
 
 test('없는 경로는 404', async () => {
@@ -52,6 +63,43 @@ test('토큰 비교는 Bearer 형식과 길이까지 본다', () => {
   assert.equal(tokenOk(TOKEN, TOKEN), false);
   assert.equal(tokenOk(`Bearer ${TOKEN}x`, TOKEN), false);
   assert.equal(tokenOk(undefined, TOKEN), false);
+});
+
+test('/v1/chat은 SSE로 user → text → done을 보내고, 기록과 사용량에 남는다', async () => {
+  const r = await fetch(`${base}/v1/chat`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ text: '안녕?' }),
+  });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type') ?? '', /text\/event-stream/);
+  const raw = await r.text();
+  const events = [...raw.matchAll(/^event: (\w+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(events, ['user', 'text', 'text', 'done']);
+  assert.match(raw, /"text":"답:안녕\?"/);
+
+  const msgs = (await (await fetch(`${base}/v1/messages`, { headers: auth })).json()) as {
+    messages: { role: string; text: string }[];
+  };
+  assert.deepEqual(
+    msgs.messages.map((m) => m.role),
+    ['user', 'assistant'],
+  );
+  const usage = (await (await fetch(`${base}/v1/usage`, { headers: auth })).json()) as {
+    today: { requests: number };
+  };
+  assert.equal(usage.today.requests, 1);
+});
+
+test('/v1/chat은 빈 메시지와 JSON이 아닌 본문을 400으로 거절한다', async () => {
+  const empty = await fetch(`${base}/v1/chat`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ text: '  ' }),
+  });
+  assert.equal(empty.status, 400);
+  const bad = await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: '{' });
+  assert.equal(bad.status, 400);
 });
 
 test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', async () => {
@@ -70,4 +118,24 @@ test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', asyn
   });
   assert.match(status, / 400 /);
   assert.equal((await fetch(`${base}/health`)).status, 200);
+});
+
+test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {
+  const r = await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: 'null' });
+  assert.equal(r.status, 400);
+});
+
+test('/v1/messages는 limit·before로 나눠 받는다', async () => {
+  const all = (await (await fetch(`${base}/v1/messages?limit=200`, { headers: auth })).json()) as {
+    messages: { id: number }[];
+  };
+  assert.ok(all.messages.length >= 2);
+  const last = all.messages.at(-1)?.id ?? 0;
+  const page = (await (
+    await fetch(`${base}/v1/messages?limit=1&before=${last}`, { headers: auth })
+  ).json()) as {
+    messages: { id: number }[];
+  };
+  assert.equal(page.messages.length, 1);
+  assert.ok(page.messages[0].id < last);
 });

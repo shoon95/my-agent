@@ -114,6 +114,22 @@ export async function readJson<T>(req: IncomingMessage, limit = 1_000_000): Prom
   }
 }
 
+/** Server-Sent Events 응답을 연다. 반환한 함수로 이벤트를 보낸다. 연결이 끊겼으면 false. */
+export function openSse(res: ServerResponse): (event: string, data: unknown) => boolean {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-cache',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
+  });
+  res.flushHeaders();
+  return (event, data) => {
+    if (res.destroyed || res.writableEnded) return false;
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    return true;
+  };
+}
+
 function split(path: string): string[] {
   return path.split('/').filter(Boolean);
 }
