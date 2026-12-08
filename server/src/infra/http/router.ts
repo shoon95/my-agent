@@ -41,7 +41,7 @@ export class HttpError extends Error {
 
 /** 작은 라우터. 경로의 `:이름` 조각은 params로 받는다. public이 아닌 경로는 로그인 세션이 있어야 한다. */
 export class Router<U> {
-  private routes: Route<U>[] = [];
+  private table: Route<U>[] = [];
   private readonly authenticate: (authorization: string | undefined) => U | null;
   private readonly corsOrigins: Set<string>;
 
@@ -79,8 +79,13 @@ export class Router<U> {
     return this.add('POST', path, handler as Handler<U>, true);
   }
 
+  /** 등록한 경로 [메서드, 경로, 공개 여부]를 등록 순서대로 돌려준다(경로 표 테스트용). */
+  routes(): Array<[method: string, path: string, isPublic: boolean]> {
+    return this.table.map((r) => [r.method, `/${r.parts.join('/')}`, r.public]);
+  }
+
   private add(method: string, path: string, handler: Handler<U>, isPublic: boolean) {
-    this.routes.push({ method, parts: split(path), handler, public: isPublic });
+    this.table.push({ method, parts: split(path), handler, public: isPublic });
     return this;
   }
 
@@ -132,7 +137,7 @@ export class Router<U> {
 
   private match(method: string, pathname: string) {
     const parts = split(pathname);
-    for (const route of this.routes) {
+    for (const route of this.table) {
       if (route.method !== method || route.parts.length !== parts.length) continue;
       const params: Record<string, string> = {};
       const ok = route.parts.every((p, i) => {
@@ -167,22 +172,6 @@ export async function readJson<T>(req: IncomingMessage, limit = 1_000_000): Prom
   } catch {
     throw new HttpError(400, 'bad_json', '요청 본문이 JSON이 아니에요.');
   }
-}
-
-/** Server-Sent Events 응답을 연다. 반환한 함수로 이벤트를 보낸다(id를 주면 `id:` 줄을 붙인다). 연결이 끊겼으면 false. */
-export function openSse(res: ServerResponse): (event: string, data: unknown, id?: string) => boolean {
-  res.writeHead(200, {
-    'content-type': 'text/event-stream; charset=utf-8',
-    'cache-control': 'no-cache',
-    connection: 'keep-alive',
-    'x-accel-buffering': 'no',
-  });
-  res.flushHeaders();
-  return (event, data, id) => {
-    if (res.destroyed || res.writableEnded) return false;
-    res.write(`${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    return true;
-  };
 }
 
 function split(path: string): string[] {
