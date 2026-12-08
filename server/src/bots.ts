@@ -1,0 +1,235 @@
+import type { AgentDefinitionLite } from './agent/runner.ts';
+import type { Db } from './db.ts';
+import { HttpError } from './http.ts';
+
+export type Bot = {
+  id: string;
+  name: string;
+  /** 짧은 역할 이름(예: 리서처) */
+  title: string;
+  /** 무슨 일을 맡는지. 비서가 일을 맡길 봇을 고를 때 이 설명을 본다. */
+  description: string;
+  systemPrompt: string;
+  tools: string[];
+  model: string;
+  builtin: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type BotInput = Partial<
+  Pick<Bot, 'name' | 'title' | 'description' | 'systemPrompt' | 'tools' | 'model'>
+>;
+
+/** 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다. */
+export const AVAILABLE_TOOLS = ['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'] as const;
+/** 위임 도구. 이름이 바뀐 적이 있어 둘 다 받는다. */
+export const DELEGATE_TOOLS = ['Agent', 'Task'] as const;
+
+export const ASSISTANT_ID = 'assistant';
+
+const DEFAULT_BOTS: Omit<Bot, 'createdAt' | 'updatedAt' | 'builtin'>[] = [
+  {
+    id: ASSISTANT_ID,
+    name: '비서',
+    title: '총괄',
+    description: '사용자와 대화하고, 일을 알맞은 봇에게 나눠 맡기고 결과를 정리해 보고한다.',
+    systemPrompt:
+      '너는 사용자의 개인 비서이자 봇 팀의 총괄이다. 간단한 질문은 직접 답한다. 조사·코드처럼 시간이 드는 일은 설명이 맞는 봇에게 맡기고, 결과를 짧게 정리해 보고한다.',
+    tools: ['WebSearch', 'WebFetch'],
+    model: 'sonnet',
+  },
+  {
+    id: 'researcher',
+    name: '리서처',
+    title: '조사',
+    description: '웹에서 자료를 찾아 읽고, 출처와 함께 핵심만 정리한다. 비교·조사·최신 정보 확인을 맡는다.',
+    systemPrompt:
+      '너는 조사 담당이다. 웹 검색으로 자료를 찾고 직접 읽어 확인한 내용만 쓴다. 결론을 먼저, 근거와 출처 링크를 뒤에 붙인다.',
+    tools: ['WebSearch', 'WebFetch'],
+    model: 'sonnet',
+  },
+  {
+    id: 'developer',
+    name: '개발자',
+    title: '개발',
+    description: '코드를 읽고 쓰고 고친다. 작은 스크립트, 코드 설명, 파일 작업을 맡는다.',
+    systemPrompt:
+      '너는 개발 담당이다. 작업 폴더 안에서 코드를 읽고 고친다. 바꾼 것과 확인한 방법을 짧게 보고한다.',
+    tools: ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'WebFetch'],
+    model: 'opus',
+  },
+];
+
+type Row = {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  system_prompt: string;
+  tools: string;
+  model: string;
+  builtin: number;
+  created_at: number;
+  updated_at: number;
+};
+
+/** 봇 정의를 DB에 두고 읽고 쓴다. 처음 뜰 때 기본 봇(비서·리서처·개발자)이 없으면 만든다. */
+export class BotRegistry {
+  private readonly db: Db;
+
+  constructor(db: Db, opts: { mainModel?: string } = {}, now = Date.now()) {
+    this.db = db;
+    for (const b of DEFAULT_BOTS) {
+      const model = b.id === ASSISTANT_ID && opts.mainModel ? opts.mainModel : b.model;
+      this.db
+        .prepare(
+          `INSERT OR IGNORE INTO bots(id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        )
+        .run(b.id, b.name, b.title, b.description, b.systemPrompt, JSON.stringify(b.tools), model, now, now);
+    }
+  }
+
+  list(): Bot[] {
+    return (this.db.prepare('SELECT * FROM bots ORDER BY builtin DESC, created_at').all() as Row[]).map(
+      toBot,
+    );
+  }
+
+  get(id: string): Bot | undefined {
+    const r = this.db.prepare('SELECT * FROM bots WHERE id = ?').get(id) as Row | undefined;
+    return r && toBot(r);
+  }
+
+  create(raw: BotInput & { id?: string }, now = Date.now()): Bot {
+    const input = checkInput(raw);
+    const name = req(input.name, 'name');
+    const id = input.id ?? slug(name, now);
+    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id))
+      throw new HttpError(400, 'bad_id', 'id는 영문 소문자·숫자·-로 2~40자예요.');
+    if (this.get(id)) throw new HttpError(409, 'exists', '같은 id의 봇이 있어요.');
+    const bot = {
+      name,
+      title: req(input.title, 'title'),
+      description: req(input.description, 'description'),
+      systemPrompt: input.systemPrompt?.trim() || `너는 ${name}이다. ${input.description}`,
+      tools: checkTools(input.tools ?? ['WebSearch', 'WebFetch']),
+      model: input.model?.trim() || 'sonnet',
+    };
+    this.db
+      .prepare(
+        `INSERT INTO bots(id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      )
+      .run(
+        id,
+        bot.name,
+        bot.title,
+        bot.description,
+        bot.systemPrompt,
+        JSON.stringify(bot.tools),
+        bot.model,
+        now,
+        now,
+      );
+    return this.get(id) as Bot;
+  }
+
+  update(id: string, raw: BotInput, now = Date.now()): Bot {
+    const input = checkInput(raw);
+    const cur = this.get(id);
+    if (!cur) throw new HttpError(404, 'not_found', '없는 봇이에요.');
+    const next = {
+      name: input.name?.trim() || cur.name,
+      title: input.title?.trim() || cur.title,
+      description: input.description?.trim() || cur.description,
+      systemPrompt: input.systemPrompt?.trim() || cur.systemPrompt,
+      tools: input.tools !== undefined ? checkTools(input.tools) : cur.tools,
+      model: input.model?.trim() || cur.model,
+    };
+    this.db
+      .prepare(
+        `UPDATE bots SET name = ?, title = ?, description = ?, system_prompt = ?, tools = ?, model = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        next.name,
+        next.title,
+        next.description,
+        next.systemPrompt,
+        JSON.stringify(next.tools),
+        next.model,
+        now,
+        id,
+      );
+    return this.get(id) as Bot;
+  }
+
+  /** botId가 일을 맡길 수 있는 다른 봇들(SDK 서브에이전트 정의). 비서만 위임한다. */
+  delegates(botId: string): Record<string, AgentDefinitionLite> {
+    if (botId !== ASSISTANT_ID) return {};
+    const out: Record<string, AgentDefinitionLite> = {};
+    for (const b of this.list()) {
+      if (b.id === botId) continue;
+      out[b.id] = {
+        description: `${b.title}: ${b.description}`,
+        prompt: b.systemPrompt,
+        tools: b.tools,
+        model: b.model,
+      };
+    }
+    return out;
+  }
+}
+
+function toBot(r: Row): Bot {
+  return {
+    id: r.id,
+    name: r.name,
+    title: r.title,
+    description: r.description,
+    systemPrompt: r.system_prompt,
+    tools: JSON.parse(r.tools) as string[],
+    model: r.model,
+    builtin: r.builtin === 1,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function req(v: unknown, field: string): string {
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (!s) throw new HttpError(400, 'missing', `${field}가 필요해요.`);
+  return s;
+}
+
+function checkTools(tools: unknown): string[] {
+  if (!Array.isArray(tools)) throw new HttpError(400, 'bad_tools', 'tools는 목록이어야 해요.');
+  const bad = tools.filter((t) => !(AVAILABLE_TOOLS as readonly unknown[]).includes(t));
+  if (bad.length) throw new HttpError(400, 'bad_tools', `쓸 수 없는 도구예요: ${bad.join(', ')}`);
+  return [...new Set(tools as string[])];
+}
+
+function slug(name: string, now: number): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return base.length >= 2 ? base.slice(0, 30) : `bot-${now.toString(36)}`;
+}
+
+const STRING_FIELDS = ['id', 'name', 'title', 'description', 'systemPrompt', 'model'] as const;
+
+/** 요청 본문 검사: 객체여야 하고, 문자열 칸에 다른 값(숫자·null 등)이 오면 400. */
+function checkInput<T extends BotInput & { id?: string }>(raw: T): T {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpError(400, 'bad_body', '봇 정보는 객체여야 해요.');
+  }
+  for (const f of STRING_FIELDS) {
+    const v = (raw as Record<string, unknown>)[f];
+    if (v !== undefined && typeof v !== 'string')
+      throw new HttpError(400, 'bad_field', `${f}는 문자열이어야 해요.`);
+  }
+  return raw;
+}

@@ -51,7 +51,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 3);
+  assert.equal(body.schemaVersion, 4);
 });
 
 test('없는 경로는 404', async () => {
@@ -133,6 +133,42 @@ test('/v1/memory로 기억을 보고 지운다', async () => {
   assert.equal(del.status, 200);
   const again = await fetch(`${base}/v1/memory/${target.id}`, { method: 'DELETE', headers: auth });
   assert.equal(again.status, 404);
+});
+
+test('봇을 만들면 온보딩 메시지가 남고, 봇 대화·목록·할 일 API가 동작한다', async () => {
+  const created = await fetch(`${base}/v1/bots`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ name: 'Mailer', title: '메일', description: '메일을 정리한다' }),
+  });
+  assert.equal(created.status, 200);
+  const intro = (await (await fetch(`${base}/v1/bots/mailer/messages`, { headers: auth })).json()) as {
+    messages: { role: string; text: string }[];
+  };
+  assert.match(intro.messages[0].text, /메일을 정리한다/);
+
+  const r = await fetch(`${base}/v1/bots/mailer/chat`, {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ text: '오늘 메일 정리해 줘' }),
+  });
+  assert.match(await r.text(), /event: done/);
+
+  const list = (await (await fetch(`${base}/v1/bots`, { headers: auth })).json()) as {
+    bots: { id: string }[];
+  };
+  assert.ok(list.bots.some((b) => b.id === 'mailer'));
+  const patched = await fetch(`${base}/v1/bots/mailer`, {
+    method: 'PATCH',
+    headers: auth,
+    body: JSON.stringify({ title: '메일 담당' }),
+  });
+  assert.equal(((await patched.json()) as { bot: { title: string } }).bot.title, '메일 담당');
+  assert.equal(
+    (await fetch(`${base}/v1/bots/nope/chat`, { method: 'POST', headers: auth, body: '{}' })).status,
+    404,
+  );
+  assert.equal((await fetch(`${base}/v1/tasks?status=running`, { headers: auth })).status, 200);
 });
 
 test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {
