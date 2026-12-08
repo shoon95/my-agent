@@ -13,6 +13,7 @@ import { EventHub } from './events.ts';
 import { clientAddress, HttpError, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
 import { type FetchLike, isExpoPushToken, PushSender, PushTokens, pushFor } from './push.ts';
+import { RoutineScheduler, RoutineStore } from './routines.ts';
 import { RunStore } from './runs.ts';
 import { Store } from './store.ts';
 import { type TaskStatus, TaskStore } from './tasks.ts';
@@ -27,6 +28,7 @@ export type Scope = {
   approvals: ApprovalService;
   events: EventHub;
   chat: ChatService;
+  routines: RoutineStore;
 };
 
 export type App = {
@@ -37,6 +39,8 @@ export type App = {
   /** 회원의 기기로 푸시 알림을 보낸다(먼저 말 걸기 같은 다른 기능도 쓴다). */
   push: PushSender;
   scope: (user: User) => Scope;
+  /** 루틴 스케줄러. index.ts가 listen할 때 start, 끌 때 stop한다. */
+  routines: RoutineScheduler;
   /** 열린 이벤트 채널을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
 };
@@ -65,15 +69,16 @@ export function toSse(e: ChatEvent, ids?: { botId: string; runId: number }): { n
 
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
- * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용).
+ * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴이 그 시계를 쓴다(테스트용).
  */
 export function createApp(
   config: Config,
   db: Db,
   runner: AgentRunner = new SdkRunner(),
-  opts: { pingMs?: number; pushFetch?: FetchLike } = {},
+  opts: { pingMs?: number; pushFetch?: FetchLike; now?: () => number } = {},
 ): App {
   const pingMs = opts.pingMs ?? 25_000;
+  const now = opts.now ?? Date.now;
   const startedAt = Date.now();
   const accounts = new Accounts(db, config.signupCode);
   const router = new Router((header) => accounts.authenticate(header), config.corsOrigins);
@@ -129,7 +134,8 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const s = { store, memory, bots, tasks, runs, approvals, events, chat };
+    const routines = new RoutineStore(db, user.id, config.timezone);
+    const s = { store, memory, bots, tasks, runs, approvals, events, chat, routines };
     scopes.set(user.id, s);
     return s;
   }
@@ -169,6 +175,16 @@ export function createApp(
     const { limit, before } = pageParams(url);
     return { messages: scope(user).store.listMessages(botId, limit, before) };
   }
+
+  const scheduler = new RoutineScheduler(db, {
+    timeZone: config.timezone,
+    now,
+    chat: (userId) => {
+      const u = accounts.user(userId);
+      return u && scope(u).chat;
+    },
+  });
+  scheduler.failStale();
 
   // 배포 상태 확인용. 인증 없이 열려 있으니 민감한 정보는 넣지 않는다.
   router.publicGet('/health', () => ({ ok: true }));
@@ -311,6 +327,44 @@ export function createApp(
     return { approval };
   });
 
+  // --- 루틴
+  /** 이 회원의 루틴. botId로 거를 수 있다. */
+  router.get('/v1/routines', ({ url, user }) => ({
+    routines: scope(user).routines.list(url.searchParams.get('botId') ?? undefined),
+  }));
+
+  /** 새 루틴 {botId, name, instruction, schedule, quiet?, enabled?, endAt?}. 다음 때를 바로 정한다. */
+  router.post('/v1/routines', async ({ req, user }) => {
+    const body = await readJson<{ botId?: unknown } | null>(req);
+    const botId = body && typeof body === 'object' ? body.botId : undefined;
+    const { bots, routines } = scope(user);
+    if (typeof botId !== 'string') throw new HttpError(400, 'bad_routine', '봇(botId)을 정해 주세요.');
+    if (!bots.get(botId)) throw new HttpError(404, 'not_found', '없는 봇이에요.');
+    return { routine: routines.create(botId, body, now()) };
+  });
+
+  router.patch('/v1/routines/:id', async ({ req, params, user }) => ({
+    routine: scope(user).routines.update(Number(params.id), await readJson(req), now()),
+  }));
+
+  router.delete('/v1/routines/:id', ({ params, user }) => {
+    if (!scope(user).routines.remove(Number(params.id)))
+      throw new HttpError(404, 'not_found', '없는 루틴이에요.');
+    return { ok: true };
+  });
+
+  /** 최근 실행 기록(새것부터 20개까지) */
+  router.get('/v1/routines/:id/runs', ({ params, user }) => {
+    const runs = scope(user).routines.history(Number(params.id));
+    if (!runs) throw new HttpError(404, 'not_found', '없는 루틴이에요.');
+    return { runs };
+  });
+
+  /** 지금 한 번 돌린다. 일정은 그대로다. 돌고 있는 실행이 있으면 409. */
+  router.post('/v1/routines/:id/run', ({ params, user }) => ({
+    run: scheduler.runNow(user.id, Number(params.id)),
+  }));
+
   // --- 사용량, 기억
   /** 오늘·이번 달 사용량(설정 시간대 TZ_NAME 기준). 구독으로 쓰면 costUsd는 API 요금으로 환산한 값이다. */
   router.get('/v1/usage', ({ user }) => {
@@ -335,7 +389,7 @@ export function createApp(
     for (const open of channels.values()) for (const res of open) res.end();
     channels.clear();
   };
-  return { server, router, db, accounts, push, scope, closeEvents };
+  return { server, router, db, accounts, push, scope, routines: scheduler, closeEvents };
 }
 
 /** 목록 쿼리: limit은 1~200 정수(기본 50), before는 양의 정수일 때만 쓴다. */

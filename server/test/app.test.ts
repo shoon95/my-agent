@@ -106,7 +106,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 8);
+  assert.equal(body.schemaVersion, 9);
 });
 
 test('없는 경로는 404', async () => {
@@ -128,11 +128,14 @@ test('/v1/chat은 SSE로 user → run → text → done → run을 보내고, �
   assert.match(raw, /"text":"답:안녕\?"/);
 
   const msgs = (await (await fetch(`${base}/v1/messages`, { headers: auth })).json()) as {
-    messages: { role: string; text: string }[];
+    messages: { role: string; text: string; source: string }[];
   };
   assert.deepEqual(
-    msgs.messages.map((m) => m.role),
-    ['user', 'assistant'],
+    msgs.messages.map((m) => [m.role, m.source]),
+    [
+      ['user', 'chat'],
+      ['assistant', 'chat'],
+    ],
   );
   const usage = (await (await fetch(`${base}/v1/usage`, { headers: auth })).json()) as {
     today: { requests: number };
