@@ -35,8 +35,9 @@ import { RoomService } from './modules/rooms/service.ts';
 import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
-import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
+import { RoutineScheduler, RoutineStore, routineByHook } from './modules/routines/store.ts';
 import { routineToolKit } from './modules/routines/tools.ts';
+import { hookSecretName, receiveHook } from './modules/routines/webhook.ts';
 import { registerRunRoutes } from './modules/runs/routes.ts';
 import { RunStore } from './modules/runs/store.ts';
 import { registerSettingsRoutes } from './modules/settings/routes.ts';
@@ -147,7 +148,7 @@ export function createApp(
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
-    const routines = new RoutineStore(db, user.id, config.timezone);
+    const routines = new RoutineStore(db, user.id, config.timezone, vault);
     const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
@@ -273,7 +274,29 @@ export function createApp(
   registerBotRoutes(router, { scope, now });
   registerTaskRoutes(router, { scope });
   registerApprovalRoutes(router, { scope });
-  registerRoutineRoutes(router, { scope, scheduler, now });
+  registerRoutineRoutes(router, {
+    scope,
+    scheduler,
+    now,
+    // PUBLIC_URL이 없으면 경로만 준다(앱이 서버 주소를 붙인다).
+    hookUrl: (hookId) => `${config.publicUrl ?? ''}/v1/hooks/${hookId}`,
+    receive: (hookId, headers, body) => {
+      // 보관함 키가 없으면 어떤 id든 같은 503이다(루틴이 있는지 드러나지 않게 먼저 본다).
+      vault.assertReady();
+      return receiveHook(
+        {
+          db,
+          now,
+          find: (id) => routineByHook(db, id),
+          secret: (userId, routineId) => vault.reveal(userId, hookSecretName(routineId)),
+          run: (r, event, at) => scheduler.runHook(r, event, at),
+        },
+        hookId,
+        headers,
+        body,
+      );
+    },
+  });
   registerUsageRoutes(router, { scope, config });
   registerMemoryRoutes(router, { scope });
   registerConnectionRoutes(router, { scope });

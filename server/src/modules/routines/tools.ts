@@ -116,6 +116,8 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
             .join('\n');
         }),
     ),
+    // 웹훅 루틴은 만들지 않는다(필드에 trigger가 없다). 만들 때 서명 비밀을 한 번 보여 줘야 하는데 모델에게 보이면 안 되므로
+    // 웹훅은 앱(회원 API)에서만 만든다. 이미 있는 웹훅 루틴의 이름·지시·켜기는 routine_update로 바꿀 수 있다.
     tool(
       'routine_create',
       [
@@ -218,7 +220,8 @@ function routineId(v: unknown): number {
 
 /** 저장소에 넘길 항목. 'YYYY-MM-DDTHH:MM'으로 받은 at·endAt은 서버 시간대 기준 밀리초로 바꾼다. */
 function fields(a: object, timeZone: string): Record<string, unknown> {
-  const { id: _id, botId: _bot, ...f } = a as Record<string, unknown>;
+  // trigger·filter는 스키마에 없지만 혹시 들어와도 버린다(봇은 웹훅 루틴을 만들거나 일정 루틴과 바꾸지 못한다).
+  const { id: _id, botId: _bot, trigger: _t, filter: _f, ...f } = a as Record<string, unknown>;
   // 빠졌거나 문자열이 아니어도 같은 안내를 준다(저장소의 '밀리초 정수' 오류를 보고 숫자로 다시 넣지 않게).
   const ms = (v: unknown, label: string) => {
     const t = typeof v === 'string' ? localTimeToMs(v, timeZone) : null;
@@ -235,7 +238,8 @@ function fields(a: object, timeZone: string): Record<string, unknown> {
 
 const DAYS = '일월화수목금토';
 
-function when(s: Schedule, timeZone: string): string {
+function when(s: Schedule | null, timeZone: string): string {
+  if (!s) return '웹훅을 받을 때';
   if (s.kind === 'once') return `한 번 ${localTime(s.at, timeZone)}`;
   if (s.kind === 'daily') return `매일 ${s.time}`;
   if (s.kind === 'weekly') return `매주 ${s.days.map((d) => DAYS[d]).join('·')} ${s.time}`;

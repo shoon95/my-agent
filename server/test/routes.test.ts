@@ -38,6 +38,10 @@ const EXPECTED: Row[] = [
   ['DELETE', '/v1/routines/:id', false],
   ['GET', '/v1/routines/:id/runs', false],
   ['POST', '/v1/routines/:id/run', false],
+  ['POST', '/v1/routines/:id/webhook/secret', false],
+  ['GET', '/v1/routines/:id/webhook/deliveries', false],
+  // 웹훅은 회원 로그인 없이 열고, 핸들러가 서명을 확인한다.
+  ['POST', '/v1/hooks/:hookId', true],
   ['GET', '/v1/usage', false],
   ['GET', '/v1/memory', false],
   ['DELETE', '/v1/memory/:id', false],
