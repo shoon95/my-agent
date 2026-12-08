@@ -1,0 +1,33 @@
+# EC2의 Caddy 설정 예시. 실제 도메인과 주소로 바꿔 /etc/caddy/Caddyfile에 넣는다.
+#
+# 폰 → https://agent.example.com (이 Caddy, 인증서 자동) → Tailscale → 집 서버 컨테이너
+#
+# 두뇌 서버 쪽에서 할 일:
+# - 집 서버 compose의 MY_AGENT_PUBLISH를 집 서버의 Tailscale IP로 둔다(예: 100.64.0.10:8787).
+# - 서버 env 파일의 TRUSTED_PROXIES에 이 EC2의 Tailscale IP를 넣는다(예: 100.64.0.20).
+#   그래야 서버가 X-Forwarded-For에서 폰의 실제 주소를 읽고, 로그인 시도 제한을 사람별로 건다.
+
+agent.example.com {
+	reverse_proxy 100.64.0.10:8787 {
+		# 이벤트 채널(SSE)이 바로바로 흘러가게 버퍼링하지 않는다.
+		flush_interval -1
+
+		# 폰의 실제 주소를 넘긴다. 폰이 보낸 X-Forwarded-For는 믿지 않고 덮어쓴다.
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+
+		transport http {
+			# 응답 시간 제한을 두지 않는다. 대화·이벤트 스트림은 오래 열려 있다.
+			response_header_timeout 0
+			read_timeout 0
+			write_timeout 0
+		}
+	}
+
+	log {
+		output file /var/log/caddy/my-agent.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}

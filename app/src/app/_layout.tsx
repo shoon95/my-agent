@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
-import { AuthProvider, useAuth } from '@/lib/auth';
-import { useTheme } from '@/theme';
+import { AuthProvider, useAuth } from '@/features/auth/auth';
+import { EventsProvider } from '@/features/chat/chat';
+import { useTheme } from '@/shared/ui/theme';
 
 function RootStack() {
   const { ready, token, onboarded } = useAuth();
@@ -26,9 +27,10 @@ function RootStack() {
       <Stack.Protected guard={signedIn && !onboarded}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      {/* 다 끝나면 비서 대화 */}
+      {/* 다 끝나면 봇 목록과 봇별 대화 */}
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="bot/[id]" />
       </Stack.Protected>
     </Stack>
   );
@@ -38,7 +40,9 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="auto" />
-      <RootStack />
+      <EventsProvider>
+        <RootStack />
+      </EventsProvider>
     </AuthProvider>
   );
 }

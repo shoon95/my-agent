@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
-import { Avatar, TextField } from '@/components/ui';
-import { AVATAR_COLORS, radius, space, text, useTheme } from '@/theme';
+import { Avatar, TextField } from '@/shared/ui/ui';
+import { AVATAR_COLORS, radius, space, text, useTheme } from '@/shared/ui/theme';
 
 /** 누르면 바로 들어가는 추천 이름. 원하는 이름을 직접 써도 된다. */
 export const NAME_SUGGESTIONS = ['모모', '하루', '루미', '지니', '보리', '누리'] as const;

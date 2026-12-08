@@ -10,7 +10,7 @@
 - 시스템 글꼴(안드로이드 Roboto·Noto Sans KR, iOS SF·Apple SD Gothic Neo)을 쓴다.
 - 라이트·다크 둘 다 지원한다(기기 설정을 따른다).
 
-## 토큰 (`src/theme.ts`)
+## 토큰 (`src/shared/ui/theme.ts`)
 
 | 이름 | 라이트 | 다크 | 쓰는 곳 |
 | --- | --- | --- | --- |

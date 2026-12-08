@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
-import { radius, space, text, useTheme } from '@/theme';
+import { AVATAR_COLORS, radius, space, text, useTheme } from './theme';
 
 export function Button(props: {
   label: string;
@@ -62,6 +62,14 @@ export function TextField({ label, error, style, ...rest }: TextInputProps & { l
       {error ? <Text style={[text.small, { color: c.danger }]}>{error}</Text> : null}
     </View>
   );
+}
+
+/** 봇 얼굴 색. 비서는 회원이 고른 색, 다른 봇은 id로 정한 색이다. */
+export function botColor(botId: string, assistantColor: string | null): string {
+  if (botId === 'assistant') return assistantColor ?? AVATAR_COLORS[0];
+  let h = 0;
+  for (const ch of botId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
 }
 
 /** 비서 얼굴: 이름 첫 글자와 고른 색의 원 */

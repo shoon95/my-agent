@@ -2,32 +2,16 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, ErrorText, TextField } from '@/components/ui';
-import { ApiError, api } from '@/lib/api';
-import { deviceName, useAuth } from '@/lib/auth';
-import { space, text, useTheme } from '@/theme';
+import { Button, ErrorText, TextField } from '@/shared/ui/ui';
+import { useLogin } from '@/features/auth/hooks';
+import { space, text, useTheme } from '@/shared/ui/theme';
 
 export default function Login() {
   const c = useTheme();
-  const { signIn } = useAuth();
+  const { login, busy, error } = useLogin();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit() {
-    // 키보드 완료 키로도 불리므로 버튼과 같은 조건으로 막는다(중복·빈 요청 방지).
-    if (busy || !email || !password) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await signIn(await api.login({ email, password, device: deviceName() }));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : '로그인하지 못했어요.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const submit = () => login(email, password);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>

@@ -1,0 +1,36 @@
+# 두뇌 서버를 집 서버(mate-service)에서 계속 띄운다.
+# 사용법은 deploy/README.md를 본다.
+name: my-agent
+
+services:
+  server:
+    build:
+      context: ../server
+      dockerfile: ../deploy/Dockerfile
+    image: my-agent-server:latest
+    # 비밀값(CLAUDE_CODE_OAUTH_TOKEN, SIGNUP_CODE)이 든 파일. 절대 commit하지 않는다.
+    env_file:
+      - ${MY_AGENT_ENV_FILE:-./server.env}
+    # 컨테이너 안에서는 항상 이 값으로 뜬다(env 파일의 HOST·PORT·DATA_DIR보다 우선).
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      DATA_DIR: /data
+    # 기본은 이 기계 안에서만 열린다. Caddy가 Tailscale로 들어오게 하려면
+    # MY_AGENT_PUBLISH=<집 서버 Tailscale IP>:8787 로 바꾼다. 0.0.0.0은 쓰지 않는다.
+    ports:
+      - "${MY_AGENT_PUBLISH:-127.0.0.1:8787}:8787"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    # 봇이 띄우는 하위 프로세스를 정리하고 종료 신호를 서버에 전한다.
+    init: true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+
+volumes:
+  data:
