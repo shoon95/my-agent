@@ -1,5 +1,5 @@
 import { formatWhen } from '../../shared/format.ts';
-import type { Project, ProjectInput, Worker } from './api';
+import type { Job, JobAttempt, Project, ProjectInput, Worker } from './api';
 
 /** 글자 수 상한(서버 workers/service.ts·projects/store.ts와 같다) */
 export const LIMITS = { name: 40, repo: 300, rules: 4000 } as const;
@@ -73,6 +73,56 @@ export function projectWorkersText(p: Project, workers: Worker[]): string {
 }
 
 export type Tone = 'muted' | 'accent' | 'danger';
+export type JobView = { label: string; tone: Tone; detail: string };
+
+/**
+ * 작업 상태를 화면 표시로. 서버 상태는 다섯 가지지만 이어받는 중은 따로 보인다.
+ * - queued: 받은 적이 없으면 대기, 받은 적이 있으면(맡던 컴퓨터가 꺼짐) 이어받음
+ * - running: 이어받은 적이 있으면 이어받음, 아니면 진행 중
+ */
+export function jobView(j: Job, workerName: (id: number) => string): JobView {
+  const who = j.workerId === null ? null : workerName(j.workerId);
+  if (j.status === 'queued') {
+    if (j.acceptedAt !== null) return { label: '이어받음', tone: 'accent', detail: '맡던 컴퓨터가 꺼져 이어받을 컴퓨터를 기다려요.' };
+    return { label: '대기', tone: 'muted', detail: who ? `${who}에 보냈어요. 받기를 기다려요.` : '맡을 컴퓨터가 켜지면 시작해요.' };
+  }
+  if (j.status === 'running') {
+    if (j.takeovers > 0) return { label: '이어받음', tone: 'accent', detail: `${who ?? '다른 컴퓨터'}에서 이어서 하고 있어요(이어받기 ${j.takeovers}번).` };
+    return { label: '진행 중', tone: 'accent', detail: `${who ?? '컴퓨터'}에서 하고 있어요.` };
+  }
+  if (j.status === 'done') return { label: '끝남', tone: 'muted', detail: j.prUrl ? 'PR을 만들었어요.' : '끝냈어요.' };
+  if (j.status === 'failed') return { label: '실패', tone: 'danger', detail: j.error ?? '실패했어요.' };
+  return { label: '취소', tone: 'muted', detail: '내가 멈췄어요.' };
+}
+
+export const isActive = (j: Pick<Job, 'status'>) => j.status === 'queued' || j.status === 'running';
+
+/** 작업자에게 보낸 한 번이 끝난 까닭 */
+const END_TEXT: Record<string, string> = {
+  done: '끝냄',
+  failed: '실패',
+  cancelled: '취소',
+  no_accept: '받지 않음(시간 초과)',
+  offline: '컴퓨터 꺼짐',
+  lost: '다시 배정',
+};
+
+/** "맥북 · 오후 3:05 보냄 · 받음 · 컴퓨터 꺼짐" */
+export function attemptText(a: JobAttempt, workerName: (id: number) => string, now: number): string {
+  const end = a.endedAt === null ? (a.acceptedAt === null ? '받기를 기다림' : '하는 중') : (END_TEXT[a.endReason ?? ''] ?? a.endReason ?? '끝남');
+  return [a.workerId === null ? '지운 컴퓨터' : workerName(a.workerId), `${formatWhen(a.offeredAt, now)} 보냄`, a.acceptedAt !== null ? '받음' : null, end]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** 커밋 id 앞 7자 */
+export const shortSha = (sha: string) => sha.slice(0, 7);
+
+/** 이벤트로 온 작업을 목록에 넣는다(같은 id면 바꾸고, 없으면 넣는다). 최근 것부터. */
+export function upsertJob(jobs: Job[], job: Job): Job[] {
+  const { message: _, ...clean } = job as Job & { message?: unknown };
+  return [clean as Job, ...jobs.filter((j) => j.id !== job.id)].sort((a, b) => b.id - a.id);
+}
 
 /** 이벤트로 온 켜짐·꺼짐을 목록에 넣는다. 켜짐이 되면 마지막 신호를 지금으로 둔다. */
 export function setWorkerOnline(workers: Worker[], e: { id: number; online: boolean }, now: number): Worker[] {
