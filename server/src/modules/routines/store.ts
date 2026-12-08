@@ -388,7 +388,7 @@ export class RoutineScheduler {
       this.record(
         r.id,
         'skipped',
-        `오늘 자동 실행 상한(${limit}번)에 닿았어요. 조용히 끝난 실행도 세요.`,
+        `오늘 자동 실행 상한(${limit}번)에 닿았어요. 조용히 끝난 실행과 check 판단도 세요.`,
         now,
       );
     else if (this.overDailyMax(r.userId, settings, now)) {
@@ -409,11 +409,15 @@ export class RoutineScheduler {
       .get(userId, now - RECENT_CHAT_MS);
   }
 
-  /** 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행 수. 답을 남겼는지와 상관없이 센다. */
+  /** 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행 수와 check 판단 호출 수. 답을 남겼는지와 상관없이 센다. */
   private autoRunsToday(userId: number, now: number): number {
+    const since = localDayStart(now, this.opts.timeZone);
     const { n } = this.db
-      .prepare('SELECT COUNT(*) AS n FROM runs WHERE user_id = ? AND proactive = 1 AND created_at >= ?')
-      .get(userId, localDayStart(now, this.opts.timeZone)) as { n: number };
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM runs WHERE user_id = ? AND proactive = 1 AND created_at >= ?)
+              + (SELECT COUNT(*) FROM usage WHERE user_id = ? AND kind = 'check' AND created_at >= ?) AS n`,
+      )
+      .get(userId, since, userId, since) as { n: number };
     return n;
   }
 
@@ -457,11 +461,31 @@ export class RoutineScheduler {
       speak = (await this.opts.judge?.(r.userId, bare(r))) ?? false;
     } catch (e) {
       console.error(`루틴 ${r.id} 판단 실패:`, (e as Error).message);
-      this.settle(recId, 'silent', '말할지 판단하지 못해서 조용히 넘어갔어요.');
+      this.settle(recId, 'silent', `말할지 판단하지 못해서 조용히 넘어갔어요: ${(e as Error).message}`);
       return;
     }
-    if (speak) this.send(r, recId, true);
-    else this.settle(recId, 'silent', '지금은 먼저 알릴 일이 없다고 판단했어요.');
+    if (!speak) {
+      this.settle(recId, 'silent', '지금은 먼저 알릴 일이 없다고 판단했어요.');
+      return;
+    }
+    // 판단을 기다리는 사이 다른 루틴이 말했거나 사용자가 대화를 시작했거나 루틴을 껐을 수 있으니 보내기 직전에 다시 본다.
+    const why = this.blockedAfterJudge(r, this.now());
+    if (why) this.settle(recId, 'skipped', why);
+    else this.send(r, recId, true);
+  }
+
+  /** 판단 뒤 보내면 안 되는 까닭(없으면 null). 시작할 때 본 규칙 중 판단하는 동안 바뀔 수 있는 것만 다시 본다. */
+  private blockedAfterJudge(r: Owned, now: number): string | null {
+    const [cur] = select(this.db, 'id = ?', r.id);
+    if (!cur || cur.kind !== 'check' || (!cur.enabled && cur.schedule.kind !== 'once'))
+      return '판단하는 동안 루틴이 바뀌거나 꺼졌어요.';
+    if (this.chattedRecently(r.userId, now)) return `판단하는 동안 대화가 시작돼서 끼어들지 않았어요.`;
+    const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
+    if (this.autoRunsToday(r.userId, now) >= limit) return `오늘 자동 실행 상한(${limit}번)에 닿았어요.`;
+    const settings = getSettings(this.db, r.userId);
+    if (this.overDailyMax(r.userId, settings, now))
+      return `오늘 먼저 말 걸기 상한(${settings.dailyProactiveMax}번)에 닿았어요.`;
+    return null;
   }
 
   /** 실행이 끝날 때까지 idle()이 기다리게 한다. */

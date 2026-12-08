@@ -533,7 +533,7 @@ test('하루 자동 실행 상한: 조용히 끝난 실행까지 세어 닿으�
     assert.equal(await statuses(r.id), 'skipped,silent');
     assert.equal(
       (await history(r.id))[0].note,
-      '오늘 자동 실행 상한(100번)에 닿았어요. 조용히 끝난 실행도 세요.',
+      '오늘 자동 실행 상한(100번)에 닿았어요. 조용히 끝난 실행과 check 판단도 세요.',
     );
   } finally {
     runner.next = new FakeRunner().next;

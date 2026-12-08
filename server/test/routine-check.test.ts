@@ -16,7 +16,7 @@ const SEOUL = 'Asia/Seoul';
 const NOON = Date.UTC(2026, 11, 8, 3);
 
 /** 회원 한 명과 30분마다 도는 check 루틴, 보낸 지시를 세는 가짜 대화 */
-function setup(judge?: (userId: number, r: Routine) => Promise<boolean>) {
+function setup(judge?: (userId: number, r: Routine) => Promise<boolean>, dailyRunLimit?: number) {
   const db = openDb(':memory:');
   db.exec(
     "INSERT INTO users(email, name, password_hash, created_at) VALUES ('x@example.invalid', 'x', 'h', 0)",
@@ -48,6 +48,7 @@ function setup(judge?: (userId: number, r: Routine) => Promise<boolean>) {
     timeZone: SEOUL,
     chat: () => chat,
     now: () => now,
+    dailyRunLimit,
     judge:
       judge &&
       ((userId, routine) => {
@@ -81,7 +82,7 @@ test('check 루틴: 판단이 실패하거나 판단기가 없으면 말하지 �
   });
   const h = await broken.run();
   assert.deepEqual([broken.sent, h?.status], [[], 'silent']);
-  assert.match(h?.note ?? '', /판단하지 못해서/);
+  assert.match(h?.note ?? '', /판단하지 못해서 조용히 넘어갔어요: 모델 오류/);
 
   const none = setup();
   assert.equal((await none.run())?.status, 'silent');
@@ -101,6 +102,50 @@ test('check 루틴: 사용자가 20분 안에 말했으면 판단하지 않고 �
   u.messages.addMessage('user', '루틴 지시', 'assistant', NOON - MIN, 'routine');
   u.messages.addMessage('assistant', '봇 답', 'assistant', NOON - MIN, 'chat');
   assert.equal((await u.run())?.status, 'done');
+});
+
+test('판단하는 동안 대화가 시작됐거나 루틴이 꺼졌거나 상한에 닿았으면 보내지 않고 skipped', async () => {
+  const cases: Array<[string, (t: ReturnType<typeof setup>) => void, RegExp]> = [
+    ['대화', (t) => t.messages.addMessage('user', '지금 말함', 'assistant', NOON, 'chat'), /대화가 시작돼서/],
+    ['끔', (t) => t.store.update(t.r.id, { enabled: false }, NOON), /루틴이 바뀌거나 꺼졌어요/],
+    ['task로', (t) => t.store.update(t.r.id, { kind: 'task' }, NOON), /루틴이 바뀌거나 꺼졌어요/],
+    [
+      '말 걸기 상한',
+      (t) =>
+        t.db
+          .prepare(
+            "INSERT INTO runs(user_id, bot_id, user_message_id, status, reply_message_id, source, proactive, created_at, updated_at) VALUES (1, 'assistant', 1, 'running', NULL, 'routine', 1, ?, ?)",
+          )
+          .run(NOON, NOON),
+      /먼저 말 걸기 상한\(1번\)/,
+    ],
+  ];
+  for (const [label, change, why] of cases) {
+    let release = (_: boolean) => {};
+    const t = setup(() => new Promise<boolean>((resolve) => (release = resolve)));
+    t.db.exec(
+      "INSERT INTO user_settings(user_id, quiet_start, quiet_end, daily_proactive_max) VALUES (1, '23:00', '08:00', 1)",
+    );
+    await t.s.tick();
+    change(t);
+    release(true);
+    await t.s.idle();
+    const [h] = t.store.history(t.r.id) ?? [];
+    assert.deepEqual([h?.status, t.sent.length], ['skipped', 0], label);
+    assert.match(h?.note ?? '', why, label);
+  }
+});
+
+test('하루 자동 실행 상한은 check 판단 호출(usage의 check)도 센다', async () => {
+  const t = setup(async () => true, 2);
+  const add = t.db.prepare(
+    "INSERT INTO usage(user_id, kind, model, input_tokens, output_tokens, cache_read_tokens, cost_usd, created_at) VALUES (1, 'check', 'haiku', 0, 0, 0, 0, ?)",
+  );
+  add.run(NOON - 2 * 60 * MIN);
+  add.run(NOON - 60 * MIN);
+  const h = await t.run();
+  assert.deepEqual([h?.status, t.judged.length], ['skipped', 0]);
+  assert.match(h?.note ?? '', /자동 실행 상한\(2번\)에 닿았어요\. 조용히 끝난 실행과 check 판단도 세요/);
 });
 
 test('task 루틴은 판단·최근 대화 규칙 없이 바로 보낸다', async () => {
@@ -203,7 +248,24 @@ test('judgeCheck: SPEAK면 true, 기억·할 일·그 봇의 최근 대화를 �
   );
 });
 
-test('judgeCheck: SILENT·다른 답·오류는 false', async () => {
-  for (const answer of ['SILENT', 'SPEAK 하세요', '', new Error('끊김')])
-    assert.equal(await judgeCheck(judgeDeps(answer).deps, routine), false, String(answer));
+test('judgeCheck: SILENT·다른 답은 false', async () => {
+  for (const answer of ['SILENT', 'SPEAK 하세요', ''])
+    assert.equal(await judgeCheck(judgeDeps(answer).deps, routine), false, answer);
+});
+
+test('judgeCheck: 오류·error 이벤트는 던지고, 부른 횟수를 세도록 사용량 check를 0으로 한 줄 남긴다', async () => {
+  const thrown = judgeDeps(new Error('끊김'));
+  await assert.rejects(judgeCheck(thrown.deps, routine), /끊김/);
+  const evented = judgeDeps('SPEAK');
+  evented.runner.next = () => [{ type: 'error', message: '로그인 필요' }];
+  await assert.rejects(judgeCheck(evented.deps, routine), /로그인 필요/);
+  for (const { db } of [thrown, evented])
+    assert.deepEqual(
+      (
+        db
+          .prepare("SELECT model, cost_usd AS c, created_at AS t FROM usage WHERE kind = 'check'")
+          .all() as Record<string, unknown>[]
+      ).map((u) => [u.model, u.c, u.t]),
+      [['haiku', 0, NOON]],
+    );
 });
