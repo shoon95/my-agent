@@ -22,3 +22,8 @@ test('JSON이 아닌 data는 문자열로, data 없는 블록은 버린다', () 
   const p = new SseParser();
   assert.deepEqual(p.push('event: ping\n\nevent: note\ndata: hello\n\n'), [{ event: 'note', data: 'hello' }]);
 });
+
+test('id 줄을 읽고, 주석(: ping)과 retry만 있는 블록은 버린다', () => {
+  const p = new SseParser();
+  assert.deepEqual(p.push('retry: 3000\n\n: ping\n\nid: a-2\nevent: reset\ndata: {}\n\n'), [{ event: 'reset', data: {}, id: 'a-2' }]);
+});
