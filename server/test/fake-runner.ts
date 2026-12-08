@@ -9,7 +9,7 @@ export class FakeRunner implements AgentRunner {
     {
       type: 'done',
       sessionId: `s-${n}`,
-      text: `답:${opts.prompt}`,
+      text: `답:${userText(opts.prompt)}`,
       model: 'claude-sonnet-test',
       costUsd: 0.01,
       usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 2 },
@@ -25,4 +25,9 @@ export class FakeRunner implements AgentRunner {
       yield e;
     }
   }
+}
+
+/** 앞에 붙은 <맥락> 블록을 떼고 사용자가 보낸 글만 */
+export function userText(prompt: string): string {
+  return prompt.split('</맥락>\n\n').pop() ?? prompt;
 }

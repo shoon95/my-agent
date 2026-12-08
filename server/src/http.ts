@@ -31,9 +31,11 @@ export class HttpError extends Error {
 export class Router {
   private routes: Route[] = [];
   private readonly authenticate: (authorization: string | undefined) => User | null;
+  private readonly corsOrigins: Set<string>;
 
-  constructor(authenticate: (authorization: string | undefined) => User | null) {
+  constructor(authenticate: (authorization: string | undefined) => User | null, corsOrigins: string[] = []) {
     this.authenticate = authenticate;
+    this.corsOrigins = new Set(corsOrigins);
   }
 
   get(path: string, handler: Handler) {
@@ -67,6 +69,18 @@ export class Router {
   }
 
   handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    // 허용한 출처(웹 앱)에서 온 브라우저 요청만 CORS 헤더를 붙인다.
+    const origin = req.headers.origin;
+    if (origin && this.corsOrigins.has(origin)) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('access-control-allow-headers', 'authorization, content-type, accept');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE');
+      res.setHeader('vary', 'origin');
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204).end();
+        return;
+      }
+    }
     try {
       // 잘못된 형식의 경로(예: `GET //`)는 URL 해석에서 예외가 난다. try 안에서 400으로 답해야 서버가 꺼지지 않는다.
       let url: URL;

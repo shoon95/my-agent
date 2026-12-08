@@ -75,7 +75,7 @@ pr_type: feature                # feature | fix | refactor | harness | docs (생
 size_exception:                 # 상한을 넘길 때만 이유
 ```
 
-4. commit 전에 바뀐 쪽(`server/`, `app/`)에서 `pnpm lint`, `pnpm test`, `pnpm typecheck`를 돌린다.
+4. commit 전에 바뀐 쪽에서 검사를 돌린다. `server/`: `pnpm lint`, `pnpm typecheck`, `pnpm test`. `app/`: `npm run typecheck`, `npm test`(Expo는 npm을 쓴다).
 5. 마지막은 pstack의 Opening a PR이다. commit 전 `.agents/bin/workflow guard commit`을 통과한다. PR 본문은 `.github/pull_request_template.md` 틀(왜 바꿨나요 / 무엇이 바뀌나요 / 바뀌지 않는 것 / 확인한 방법 / 화면 증거 / 조심할 점)로, 짧은 문장과 항목으로 나눠 읽기 쉽게 채운다.
 
 pstack과 이 문서가 충돌하면 이 문서를 따른다.
@@ -89,6 +89,7 @@ pstack과 이 문서가 충돌하면 이 문서를 따른다.
 - React Native 성능·패턴: `.agents/skills/react-native-skills/`
 - 디자인 결정(토큰, 컴포넌트 규칙)은 `app/DESIGN.md`에 모은다. 화면은 이 문서와 토큰만 쓰고 색·간격 값을 화면 코드에 직접 쓰지 않는다.
 - 스킬 지시가 서로 충돌하면 이 문서 → `app/DESIGN.md` → impeccable → ui-ux-pro-max 순서로 따른다.
+- 앱(Expo)은 SDK마다 API가 바뀐다. Expo·React Native API를 쓰기 전에 `app/package.json`의 expo 버전에 맞는 문서(`https://docs.expo.dev/versions/v<버전>.0.0/`)를 확인한다. 패키지는 `npx expo install <이름>`으로 넣어 SDK에 맞는 버전을 받는다. 화면 이동은 Expo Router(`app/src/app/`)를 쓴다.
 
 ## 승인
 
@@ -150,5 +151,6 @@ PR을 만든 작성 세션에만 적용한다. 리뷰 봇이 띄운 리뷰어는
 | PR 크기 상한, branch·key 일치, 화면 증거 | `.agents/bin/workflow guard commit` |
 | 하네스 스크립트 문법과 workflow 회귀 | `.agents/bin/harness-check` (CI `harness` 작업) |
 | server lint·단위 테스트·타입 오류 | `pnpm lint`, `pnpm typecheck`, `pnpm test` (CI `server` 작업) |
+| app 타입 오류·단위 테스트 | `npm run typecheck`, `npm test` (CI `app` 작업) |
 | 비밀정보를 commit하지 않는다 | 없음(판단 필요) — 리뷰 |
 | 봇 도구 허용 목록과 반복 상한 | 없음(판단 필요) — 리뷰 |

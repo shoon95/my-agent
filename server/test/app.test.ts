@@ -18,6 +18,7 @@ const app = createApp(
     lightModel: 'haiku',
     userName: '사용자',
     timezone: 'UTC',
+    corsOrigins: ['http://localhost:8081'],
     trustedProxies: [],
   },
   openDb(':memory:'),
@@ -176,6 +177,18 @@ test('봇을 만들면 온보딩 메시지가 남고, 봇 대화·목록·할 �
     404,
   );
   assert.equal((await fetch(`${base}/v1/tasks?status=running`, { headers: auth })).status, 200);
+});
+
+test('허용한 출처만 CORS 헤더를 받고, 사전 요청(OPTIONS)에 204로 답한다', async () => {
+  const ok = await fetch(`${base}/health`, { headers: { origin: 'http://localhost:8081' } });
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'http://localhost:8081');
+  const other = await fetch(`${base}/health`, { headers: { origin: 'http://evil.example' } });
+  assert.equal(other.headers.get('access-control-allow-origin'), null);
+  const pre = await fetch(`${base}/v1/chat`, {
+    method: 'OPTIONS',
+    headers: { origin: 'http://localhost:8081' },
+  });
+  assert.equal(pre.status, 204);
 });
 
 test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {
