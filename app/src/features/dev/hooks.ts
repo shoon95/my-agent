@@ -102,7 +102,16 @@ export function useProjectEdit(id: number | null) {
     project: id === null ? null : (d.data?.projects.find((p) => p.id === id) ?? null),
     missing: id !== null && !!d.data && !d.data.projects.some((p) => p.id === id),
     save: async (input: ProjectInput) =>
-      !!(await a.run('save', (t) => (id === null ? devApi.createProject(t, input) : devApi.updateProject(t, id, input)), '저장하지 못했어요. 다시 눌러 주세요.')),
+      !!(await a.run(
+        'save',
+        (t) =>
+          (id === null ? devApi.createProject(t, input) : devApi.updateProject(t, id, input)).catch((e: unknown) => {
+            // 고른 컴퓨터가 그새 지워졌으면 목록을 다시 읽는다(화면은 남은 컴퓨터만 보이고 보낸다).
+            if (e instanceof ApiError && e.code === 'unknown_worker') d.reload();
+            throw e;
+          }),
+        '저장하지 못했어요. 다시 눌러 주세요.',
+      )),
     remove: async () => id !== null && !!(await a.run('remove', (t) => devApi.removeProject(t, id), '지우지 못했어요. 다시 눌러 주세요.')),
   };
 }
