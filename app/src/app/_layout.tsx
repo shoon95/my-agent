@@ -3,11 +3,14 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/features/auth/auth';
 import { EventsProvider } from '@/features/chat/chat';
+import { usePush } from '@/features/push/hooks';
 import { useTheme } from '@/shared/ui/theme';
 
 function RootStack() {
   const { ready, token, onboarded } = useAuth();
   const c = useTheme();
+  // 푸시 등록과 알림을 눌렀을 때 화면 열기. 로그인·온보딩 전에는 아무것도 하지 않는다.
+  usePush();
   if (!ready) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
