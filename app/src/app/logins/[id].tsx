@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseFocusId } from '@/features/approvals/format';
@@ -19,15 +19,24 @@ export default function SavedLoginScreen() {
   const [confirm, setConfirm] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 화면이 다시 그려지기 전에 두 번 눌러도 한 번만 지우고 한 번만 돌아간다.
+  const busy = useRef(false);
   const now = Date.now();
 
   async function remove() {
-    if (removing) return;
+    if (busy.current) return;
+    busy.current = true;
     setRemoving(true);
     setError(null);
     if (await removeSaved()) return goBack('/logins');
     setError('지우지 못했어요. 다시 해 주세요.');
     setRemoving(false);
+    busy.current = false;
+  }
+
+  function showConfirm(open: boolean) {
+    setError(null);
+    setConfirm(open);
   }
 
   const l = data?.login;
@@ -92,7 +101,7 @@ export default function SavedLoginScreen() {
                 <ErrorText message={error} />
                 <View style={{ flexDirection: 'row', gap: space.sm }}>
                   <View style={{ flex: 1 }}>
-                    <Button label="취소" variant="outline" disabled={removing} onPress={() => setConfirm(false)} />
+                    <Button label="취소" variant="outline" disabled={removing} onPress={() => showConfirm(false)} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Button label="지우기" variant="danger" accessibilityLabel={`${l.site} 저장 로그인 지우기 확인`} loading={removing} onPress={() => void remove()} />
@@ -100,7 +109,7 @@ export default function SavedLoginScreen() {
                 </View>
               </View>
             ) : (
-              <Button label="저장 로그인 지우기" variant="outline" onPress={() => setConfirm(true)} />
+              <Button label="저장 로그인 지우기" variant="outline" onPress={() => showConfirm(true)} />
             )}
           </View>
         </ScrollView>
