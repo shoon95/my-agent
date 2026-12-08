@@ -4,16 +4,17 @@
  * 2. infra는 core만 가져온다.
  * 3. adapters는 core·infra만 가져온다(모듈을 모른다).
  * 4. 모듈에서는 routes.ts만 infra/http를 가져온다.
- * 5. 다른 모듈의 routes.ts는 가져오지 않고, 모듈끼리 고리를 만들지 않는다.
+ * 5. routes.ts는 아무도(같은 모듈도) 가져오지 않고, 모듈끼리 고리를 만들지 않는다.
  * 6. compose.ts·main.ts만 모든 것을 가져오고, 아무도 이 둘을 가져오지 않는다.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** src 기준 경로(posix) → 소스 */
 export type Files = Record<string, string>;
 
-const IMPORT = /\b(?:from\s*|import\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm;
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm;
 const ENTRY = new Set(['main.ts', 'compose.ts']);
 
 type Where = { layer: 'entry' | 'core' | 'infra' | 'adapters' | 'modules' | 'other'; module?: string };
@@ -67,9 +68,11 @@ export function checkLayers(files: Files): string[] {
           bad(
             `HTTP는 routes.ts만 안다. 요청·응답 처리는 modules/${a.module}/routes.ts로 옮기고, 규칙 코드는 AppError를 던지세요.`,
           );
+        if (b.layer === 'modules' && posix.basename(to) === 'routes.ts')
+          bad(
+            'routes.ts는 가져오지 않는다(같은 모듈 안에서도). 그 모듈의 공개 파일(service·store 등)을 쓰세요.',
+          );
         if (b.layer === 'modules' && b.module && b.module !== a.module) {
-          if (posix.basename(to) === 'routes.ts')
-            bad('다른 모듈의 routes.ts는 가져오지 않는다. 그 모듈의 공개 파일(service·store 등)을 쓰세요.');
           // routes.ts는 아무도 가져오지 않으니 고리에 들 수 없다. 고리는 규칙 코드끼리만 센다.
           if (file !== 'routes.ts') {
             const set = edges.get(a.module) ?? new Set<string>();
@@ -123,7 +126,7 @@ export function readTree(dir: string): Files {
 }
 
 if (import.meta.main) {
-  const problems = checkLayers(readTree(new URL('../src', import.meta.url).pathname));
+  const problems = checkLayers(readTree(fileURLToPath(new URL('../src', import.meta.url))));
   if (problems.length) {
     console.error(`계층 규칙 위반 ${problems.length}건 (docs/architecture.md):\n${problems.join('\n')}`);
     process.exit(1);

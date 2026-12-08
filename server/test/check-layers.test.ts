@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { checkLayers, readTree } from '../scripts/check-layers.ts';
 
 const imp = (to: string) => `import { x } from '${to}';\n`;
 
 test('지금 서버 코드는 계층 규칙을 지킨다', () => {
-  assert.deepEqual(checkLayers(readTree(new URL('../src', import.meta.url).pathname)), []);
+  assert.deepEqual(checkLayers(readTree(fileURLToPath(new URL('../src', import.meta.url)))), []);
 });
 
 test('규칙을 지킨 구조는 통과한다', () => {
@@ -35,7 +36,8 @@ test('계층마다 가져오면 안 되는 곳을 가져오면 줄 번호와 고
       '../../infra/http/router.ts',
       /HTTP는 routes\.ts만 안다.*modules\/chat\/routes\.ts/,
     ],
-    ['modules/chat/service.ts', '../runs/routes.ts', /다른 모듈의 routes\.ts는 가져오지 않는다/],
+    ['modules/chat/service.ts', '../runs/routes.ts', /routes\.ts는 가져오지 않는다/],
+    ['modules/chat/service.ts', './routes.ts', /routes\.ts는 가져오지 않는다\(같은 모듈 안에서도\)/],
     ['modules/chat/service.ts', '../../compose.ts', /조립 파일이라 가져올 수 없다/],
     ['modules/chat/service.ts', '../../../test/x.ts', /src 밖은 가져오지 않는다/],
   ];
@@ -52,8 +54,9 @@ test('type import, export from, 동적 import도 검사한다', () => {
     "import type { A } from '../modules/a/x.ts';",
     "export { B } from '../modules/b/x.ts';",
     "const c = await import('../modules/c/x.ts');",
+    "  import '../modules/d/x.ts';",
   ].join('\n');
-  assert.equal(checkLayers({ 'core/x.ts': src }).length, 3);
+  assert.equal(checkLayers({ 'core/x.ts': src }).length, 4);
 });
 
 test('src 바로 아래에는 main.ts·compose.ts만 둔다', () => {
