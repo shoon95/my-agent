@@ -370,7 +370,8 @@ test(
       const bad = await call('POST', `${h}/${req.id}/input`, token, { type: 'key', key: 'F12' });
       assert.equal(bad.status, 400);
       await call('POST', `${h}/${req.id}/input`, token, at(250, 380));
-      await call('POST', `${h}/${req.id}/input`, token, { type: 'text', text: WORD });
+      // 앱이 글자마다 나눠 보내도(1자씩) 이어 친 값 전체로 가린다.
+      for (const ch of WORD) await call('POST', `${h}/${req.id}/input`, token, { type: 'text', text: ch });
       const n = view.frames.length;
       await call('POST', `${h}/${req.id}/input`, token, { type: 'key', key: 'Enter' });
       await view.changed(n);
@@ -382,6 +383,8 @@ test(
       // 4) 봇은 돌려받은 지금 페이지 요약을 받는다(사람이 넣은 글은 가린다). 이어서 읽을 수 있다.
       const out = await doing;
       assert.match(out, /돌려줬어요[\s\S]*다음 글: 파란 고래 42[\s\S]*입력: \[가림\]/);
+      for (const form of [WORD, encodeURIComponent(WORD)])
+        assert.ok(!out.includes(form), '주소·본문 모두 가린다');
       assert.match(await run('browser_read'), /파란 고래 42/);
       assert.deepEqual(
         events

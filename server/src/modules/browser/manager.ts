@@ -103,6 +103,8 @@ export class BrowserProfile {
   private snap?: { page: Page; url: string; items: Map<string, RefItem> };
   /** 서버가 칸에 넣은 아이디·비밀번호·코드. 페이지가 그 값을 보여도 모델에게 주는 글에서는 가린다(메모리에만, 프로필을 닫으면 사라진다). */
   private readonly hidden = new Set<string>();
+  /** 넘겨받은 동안 이어 친 글(한 칸 값). 글을 나눠 보내도 칸 하나의 값으로 가리려고 모은다. */
+  private typed = '';
   private timer?: NodeJS.Timeout;
 
   constructor(context: BrowserContext, limits: BrowserLimits, onClose: () => void) {
@@ -232,6 +234,7 @@ export class BrowserProfile {
 
   /** 봇에게 돌려준다. 사람이 페이지를 바꿨을 수 있어 ref는 다시 읽어야 한다. */
   release(): void {
+    this.keepTyped();
     this.heldBy = undefined;
     this.snap = undefined;
     this.touch();
@@ -244,6 +247,10 @@ export class BrowserProfile {
   humanInput(input: HumanInput): Promise<void> {
     return this.run(async () => {
       const page = this.need();
+      // 글은 조각마다, 그리고 이어 친 값 전체로 가린다(누르기·다른 키·스크롤이면 한 칸이 끝난 것으로 본다).
+      if (input.type === 'text') this.typed += input.text;
+      else if (input.type === 'key' && input.key === 'Backspace') this.typed = this.typed.slice(0, -1);
+      else this.keepTyped();
       if (input.type === 'text' && input.text.length >= MIN_HIDDEN) this.hidden.add(input.text);
       try {
         if (input.type === 'click')
@@ -386,10 +393,18 @@ export class BrowserProfile {
     }
   }
 
-  /** 모델에게 줄 글에서 서버가 넣은 값을 가린다. */
+  private keepTyped() {
+    if (this.typed.length >= MIN_HIDDEN) this.hidden.add(this.typed);
+    this.typed = '';
+  }
+
+  /** 모델에게 줄 글에서 서버가 넣은 값을 가린다(주소에 실린 URL 인코딩 모양도). */
   private mask(text: string): string {
     let out = text;
-    for (const v of this.hidden) out = out.split(v).join('[가림]');
+    for (const v of this.hidden) {
+      const url = encodeURIComponent(v);
+      for (const form of [v, url, url.replace(/%20/g, '+')]) out = out.split(form).join('[가림]');
+    }
     return out;
   }
 
