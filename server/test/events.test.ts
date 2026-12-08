@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EventHub, type HubEvent } from '../src/events.ts';
+import { EventHub, type HubEvent } from '../src/modules/events/hub.ts';
 
 const noop = () => {};
 

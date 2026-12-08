@@ -1,6 +1,6 @@
-import { AppError } from './core/errors.ts';
-import type { Db } from './db.ts';
-import { localMinutes, nextRunAt, TIME } from './schedule.ts';
+import { AppError } from '../../core/errors.ts';
+import type { Db } from '../../infra/db.ts';
+import { localMinutes, nextRunAt, TIME } from '../routines/schedule.ts';
 
 /**
  * 회원 전체 설정. 예약 실행(루틴)이 먼저 말을 거는 데 씌우는 규칙이다.

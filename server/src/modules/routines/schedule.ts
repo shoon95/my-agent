@@ -1,4 +1,4 @@
-import { AppError } from './core/errors.ts';
+import { AppError } from '../../core/errors.ts';
 
 /**
  * 루틴이 도는 때. 시각(HH:MM)은 서버 설정 시간대(TZ_NAME)의 벽시계 시각이다.

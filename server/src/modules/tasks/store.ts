@@ -1,4 +1,4 @@
-import type { Db } from './db.ts';
+import type { Db } from '../../infra/db.ts';
 
 export type TaskStatus = 'running' | 'waiting_approval' | 'done' | 'failed';
 

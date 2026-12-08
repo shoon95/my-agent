@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { MIGRATIONS, openDb, schemaVersion } from '../src/db.ts';
+import { MIGRATIONS, openDb, schemaVersion } from '../src/infra/db.ts';
 
 test('스키마 변경을 순서대로 한 번씩만 적용한다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-db-'));

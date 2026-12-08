@@ -1,6 +1,6 @@
-import type { AgentDefinitionLite } from './agent/runner.ts';
-import { AppError } from './core/errors.ts';
-import type { Db } from './db.ts';
+import type { AgentDefinitionLite } from '../../adapters/claude/runner.ts';
+import { AppError } from '../../core/errors.ts';
+import type { Db } from '../../infra/db.ts';
 import {
   belowFloor,
   defaultGrants,

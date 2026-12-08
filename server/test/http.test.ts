@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { AppError, type ErrorKind } from '../src/core/errors.ts';
-import { Router, STATUS_OF } from '../src/http.ts';
+import { Router, STATUS_OF } from '../src/infra/http/router.ts';
 
 test('규칙 오류(AppError)는 종류마다 정한 상태 코드와 같은 본문 모양으로 응답한다', async () => {
   const router = new Router(() => null);

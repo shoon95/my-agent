@@ -1,6 +1,6 @@
-import type { AgentRunner } from './agent/runner.ts';
-import type { Db } from './db.ts';
-import type { Store } from './store.ts';
+import type { AgentRunner } from '../../adapters/claude/runner.ts';
+import type { Db } from '../../infra/db.ts';
+import type { Store } from '../messages/store.ts';
 
 export type Memory = { id: number; content: string; category: string; createdAt: number; updatedAt: number };
 

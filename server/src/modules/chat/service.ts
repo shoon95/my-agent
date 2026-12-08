@@ -7,14 +7,14 @@ import type {
   Gate,
   GateCall,
   ToolKit,
-} from './agent/runner.ts';
-import type { ApprovalService } from './approvals.ts';
-import { UnknownBotError } from './core/errors.ts';
-import type { ChatEvent } from './core/events.ts';
-import { defaultGrants, type ToolGrant } from './permissions.ts';
-import type { Run, RunStore } from './runs.ts';
-import type { Message, MessageSource, Store } from './store.ts';
-import type { TaskStore } from './tasks.ts';
+} from '../../adapters/claude/runner.ts';
+import { UnknownBotError } from '../../core/errors.ts';
+import type { ChatEvent } from '../../core/events.ts';
+import type { ApprovalService } from '../approvals/service.ts';
+import { defaultGrants, type ToolGrant } from '../bots/permissions.ts';
+import type { Message, MessageSource, Store } from '../messages/store.ts';
+import type { Run, RunStore } from '../runs/store.ts';
+import type { TaskStore } from '../tasks/store.ts';
 
 export const ASSISTANT_ID = 'assistant';
 

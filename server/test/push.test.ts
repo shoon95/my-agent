@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Accounts, sessionHash } from '../src/accounts.ts';
-import type { Approval } from '../src/approvals.ts';
 import type { ChatEvent } from '../src/core/events.ts';
-import { openDb } from '../src/db.ts';
+import { openDb } from '../src/infra/db.ts';
+import { Accounts, sessionHash } from '../src/modules/accounts/service.ts';
+import type { Approval } from '../src/modules/approvals/service.ts';
+import type { Message } from '../src/modules/messages/store.ts';
 import {
   EXPO_PUSH_URL,
   type FetchLike,
@@ -11,8 +12,7 @@ import {
   PushSender,
   PushTokens,
   pushFor,
-} from '../src/push.ts';
-import type { Message } from '../src/store.ts';
+} from '../src/modules/push/service.ts';
 
 const CODE = 'signup-code-123456';
 const T1 = 'ExponentPushToken[aaa]';

@@ -12,8 +12,8 @@ import {
   type GateCall,
   MAX_DELEGATIONS,
   ToolPolicy,
-} from '../src/agent/runner.ts';
-import { defaultGrants } from '../src/permissions.ts';
+} from '../src/adapters/claude/runner.ts';
+import { defaultGrants } from '../src/modules/bots/permissions.ts';
 
 const ws = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-ws-')));
 const agents = {

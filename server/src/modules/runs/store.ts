@@ -1,5 +1,5 @@
-import type { Db } from './db.ts';
-import type { MessageSource } from './store.ts';
+import type { Db } from '../../infra/db.ts';
+import type { MessageSource } from '../messages/store.ts';
 
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
 

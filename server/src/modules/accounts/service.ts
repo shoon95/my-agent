@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { AppError } from './core/errors.ts';
-import type { Db } from './db.ts';
+import { AppError } from '../../core/errors.ts';
+import type { Db } from '../../infra/db.ts';
 
 export type User = { id: number; email: string; name: string; createdAt: number };
 

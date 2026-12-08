@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { createApp } from '../src/app.ts';
-import { openDb } from '../src/db.ts';
+import { createApp } from '../src/compose.ts';
+import { openDb } from '../src/infra/db.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 const SIGNUP = 'signup-code-123456';

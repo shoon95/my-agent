@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { type McpServerConfig, query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import { ASK_TTL_MS, type ToolGrant, type ToolLevel } from '../permissions.ts';
+import { ASK_TTL_MS, type ToolGrant, type ToolLevel } from '../../modules/bots/permissions.ts';
 
 /** 봇 실행 중 바깥으로 알리는 일. SDK 메시지를 이 형태로 줄여서 채팅·기록이 SDK 모양에 묶이지 않게 한다. */
 /** 다른 봇에게 일을 맡길 때 SDK에 넘기는 봇 정의(서브에이전트). 맡은 봇의 도구 호출은 이 grants의 단계를 따른다. */
