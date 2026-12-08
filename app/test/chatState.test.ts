@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Message, Task } from '../src/lib/api.ts';
-import { type ChatAction, type ChatState, initialChatState, isBusy, lastMessage, reduce } from '../src/lib/chatState.ts';
+import type { Message, Task } from '../src/features/chat/api.ts';
+import { type ChatAction, type ChatState, initialChatState, isBusy, lastMessage, reduce } from '../src/features/chat/state.ts';
 
 const msg = (id: number, botId: string, role: Message['role'] = 'assistant'): Message => ({ id, botId, role, text: `m${id}`, createdAt: id });
 const ev = (name: string, data: unknown): ChatAction => ({ type: 'event', name, data });

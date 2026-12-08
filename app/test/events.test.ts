@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EventStream, MAX_RETRY_MS, MIN_RETRY_MS, type StreamFetch } from '../src/lib/events.ts';
+import { EventStream, MAX_RETRY_MS, MIN_RETRY_MS, type StreamFetch } from '../src/features/chat/events.ts';
 
 /** 정해 둔 응답을 차례로 돌려주는 가짜 fetch. 응답이 바닥나면 stream을 멈춘다. */
 function fakeFetch(responses: (string[] | number)[], stop: () => void) {

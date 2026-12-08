@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
-import { AVATAR_COLORS, radius, space, text, useTheme } from '@/theme';
+import { AVATAR_COLORS, radius, space, text, useTheme } from './theme';
 
 export function Button(props: {
   label: string;

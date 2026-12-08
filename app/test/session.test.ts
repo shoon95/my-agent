@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseSavedUser, shouldDropToken, userKey } from '../src/lib/session.ts';
+import { parseSavedUser, shouldDropToken, userKey } from '../src/features/auth/session.ts';
 
 test('세션이 끝났을 때(401)만 토큰을 지우고, 오프라인이면 남긴다', () => {
   assert.equal(shouldDropToken({ status: 401, code: 'unauthorized' }), true);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { SseParser } from '../src/lib/sse.ts';
+import { SseParser } from '../src/shared/api/sse.ts';
 
 test('여러 조각으로 나뉘어 들어와도 이벤트를 온전히 모은다', () => {
   const p = new SseParser();
