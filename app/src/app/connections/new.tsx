@@ -46,7 +46,7 @@ export default function NewConnection() {
           <TextField label="MCP 서버 주소 (https)" value={d.url} onChangeText={(url) => set('url', { url })} placeholder="https://" {...PLAIN} keyboardType="url" error={fieldError('url')} />
           <View style={{ gap: space.sm }}>
             <Text style={[text.small, { color: c.muted }]}>인증</Text>
-            <OptionRow label="없음" summary="주소만으로 열리는 서버예요." selected={!d.useToken} onPress={() => set(null, { useToken: false })} />
+            <OptionRow label="없음" summary="주소만으로 열리는 서버예요. 서비스 로그인이 필요하면 추가한 뒤 로그인으로 연결해요." selected={!d.useToken} onPress={() => set(null, { useToken: false })} />
             <OptionRow label="토큰" summary="서비스에서 받은 API 키나 토큰을 헤더에 담아 보내요." selected={d.useToken} onPress={() => set(null, { useToken: true })} />
           </View>
           {d.useToken ? (

@@ -53,6 +53,7 @@ function RootStack() {
         <Stack.Screen name="connections/index" />
         <Stack.Screen name="connections/new" />
         <Stack.Screen name="connections/[id]" />
+        <Stack.Screen name="oauth" />
         <Stack.Screen name="settings" />
       </Stack.Protected>
     </Stack>

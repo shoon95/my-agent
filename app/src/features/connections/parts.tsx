@@ -23,7 +23,7 @@ export const ConnectionRow = memo(function ConnectionRow(props: { connection: Co
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[k.name, hostOf(k.url), k.enabled ? null : '꺼짐', meta].filter(Boolean).join(', ')}
+      accessibilityLabel={[k.name, hostOf(k.url), k.enabled ? null : '꺼짐', k.oauth?.status === 'reauth_required' ? '다시 로그인 필요' : null, meta].filter(Boolean).join(', ')}
       onPress={() => props.onOpen(k.id)}
       style={({ pressed }) => ({ paddingVertical: space.md, gap: space.xs, borderBottomWidth: 1, borderBottomColor: c.line, opacity: pressed ? 0.7 : 1 })}
     >
@@ -32,6 +32,7 @@ export const ConnectionRow = memo(function ConnectionRow(props: { connection: Co
           {k.name}
         </Text>
         {k.enabled ? null : <Tag label="꺼짐" />}
+        {k.oauth?.status === 'reauth_required' ? <Tag label="다시 로그인 필요" strong /> : null}
       </View>
       <Text style={[text.small, { color: c.muted }]} numberOfLines={1}>
         {hostOf(k.url)}
