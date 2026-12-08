@@ -1,4 +1,7 @@
-import { ActivityIndicator, Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
+import { isLong } from '../format.ts';
 import { AVATAR_COLORS, radius, space, text, useTheme } from './theme';
 
 export function Button(props: {
@@ -7,6 +10,8 @@ export function Button(props: {
   variant?: 'fill' | 'outline';
   loading?: boolean;
   disabled?: boolean;
+  /** 글자만으로 무엇을 하는지 모호할 때(예: 여러 카드의 "승인") 읽어 줄 말 */
+  accessibilityLabel?: string;
 }) {
   const c = useTheme();
   const fill = (props.variant ?? 'fill') === 'fill';
@@ -14,6 +19,7 @@ export function Button(props: {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel}
       accessibilityState={{ disabled: off, busy: props.loading }}
       onPress={off ? undefined : props.onPress}
       style={({ pressed }) => ({
@@ -98,6 +104,80 @@ export function ErrorText({ message }: { message: string | null }) {
   return (
     <Text accessibilityRole="alert" style={[text.small, { color: c.danger }]}>
       {message}
+    </Text>
+  );
+}
+
+/** 목록 화면 위쪽 줄: 뒤로 가기와 제목 */
+export function ScreenHeader({ title }: { title: string }) {
+  const c = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="뒤로"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        hitSlop={8}
+        style={({ pressed }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: space.sm, opacity: pressed ? 0.6 : 1 })}
+      >
+        <Text style={[text.small, { color: c.muted }]}>뒤로</Text>
+      </Pressable>
+      <Text accessibilityRole="header" style={[text.heading, { color: c.ink, flex: 1 }]} numberOfLines={1}>
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+/** 읽기에 실패했을 때 이유와 다시 불러오기 버튼 */
+export function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const c = useTheme();
+  return (
+    <View style={{ gap: space.md, paddingVertical: space.xl, alignItems: 'flex-start' }}>
+      <Text style={[text.body, { color: c.muted }]}>{message}</Text>
+      <Button label="다시 불러오기" variant="outline" onPress={onRetry} />
+    </View>
+  );
+}
+
+const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
+/** 긴 글은 세 줄로 접고 "더 보기"로 편다. mono면 고정폭 글꼴(파일 내용, JSON)로 보인다. */
+export function MoreText({ value, mono, color }: { value: string; mono?: boolean; color?: string }) {
+  const c = useTheme();
+  const [open, setOpen] = useState(false);
+  const long = isLong(value);
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text
+        selectable
+        numberOfLines={long && !open ? 3 : undefined}
+        style={[text.small, { color: color ?? c.ink, fontFamily: mono ? MONO : undefined }]}
+      >
+        {value}
+      </Text>
+      {long ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={open ? '접기' : '더 보기'}
+          onPress={() => setOpen((o) => !o)}
+          hitSlop={8}
+          style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+        >
+          <Text style={[text.small, { color: c.accent, fontWeight: '600' }]}>{open ? '접기' : '더 보기'}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** 목록 안 묶음 제목(진행 중, 지난 요청 등). 위쪽을 더 띄워 앞 묶음과 나눈다. */
+export function SectionTitle({ title, count }: { title: string; count?: number }) {
+  const c = useTheme();
+  return (
+    <Text accessibilityRole="header" style={[text.heading, { color: c.ink, paddingTop: space.xl, paddingBottom: space.sm }]}>
+      {title}
+      {count ? <Text style={[text.small, { color: c.muted }]}>{`  ${count}`}</Text> : null}
     </Text>
   );
 }

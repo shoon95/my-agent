@@ -1,0 +1,78 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/features/auth/auth';
+import { useChat } from '@/features/chat/chat';
+import { ApiError } from '@/shared/api/client';
+import { useLoad } from '@/shared/useLoad';
+import { approvalsApi, type Decision } from './api';
+import { pendingApprovals, settledApprovals, threadApprovals } from './state';
+
+/** 승인 하나에 답한다. 보내는 동안 다시 누르면 무시한다. */
+export function useDecide(id: number) {
+  const { token } = useAuth();
+  const { dispatch, epoch } = useChat();
+  const [sending, setSending] = useState<Decision | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // 상태가 다시 그려지기 전에 두 번 눌려도 한 번만 보내도록 ref로 막는다.
+  const busy = useRef(false);
+
+  const decide = useCallback(
+    async (decision: Decision) => {
+      if (!token || busy.current) return;
+      busy.current = true;
+      setSending(decision);
+      setError(null);
+      const at = epoch();
+      try {
+        const { approval } = await approvalsApi.decide(token, id, decision);
+        dispatch({ type: 'approvals', epoch: at, approvals: [approval] });
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'already_decided') {
+          // 다른 기기에서 답했거나 만료됐다. 최근 목록을 읽어 정해진 상태를 보인다.
+          setError('이미 처리된 요청이에요.');
+          await approvalsApi.list(token, { limit: 200 }).then(
+            ({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals }),
+            () => {},
+          );
+        } else {
+          setError(e instanceof ApiError ? e.message : '보내지 못했어요. 다시 눌러 주세요.');
+        }
+      } finally {
+        busy.current = false;
+        setSending(null);
+      }
+    },
+    [token, id, dispatch, epoch],
+  );
+
+  return { decide, sending, error };
+}
+
+/**
+ * 승인 화면: 기다리는 요청과 지난 요청. 화면을 열 때, 다시 불러오기를 누를 때, 이벤트 채널이 reset될 때 최근 목록을 읽는다.
+ * reset(epoch가 오름) 직전에 보낸 읽기는 reducer가 버리므로, epoch가 바뀌면 그 epoch로 다시 읽어야 목록이 비지 않는다.
+ */
+export function useApprovalList() {
+  const { token } = useAuth();
+  const { state, dispatch } = useChat();
+  const at = state.epoch;
+  const load = useCallback(() => {
+    if (!token) return Promise.reject(new Error('로그인 필요'));
+    return approvalsApi.list(token, { limit: 50 }).then(({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals }));
+  }, [token, dispatch, at]);
+  const { loading, failed, reload } = useLoad(load);
+  const pending = useMemo(() => pendingApprovals(state.approvals), [state.approvals]);
+  const settled = useMemo(() => settledApprovals(state.approvals), [state.approvals]);
+  return { pending, settled, loading, failed, reload };
+}
+
+/** 기다리는 승인 수(첫 화면 배지) */
+export function usePendingApprovalCount(): number {
+  const { state } = useChat();
+  return useMemo(() => pendingApprovals(state.approvals).length, [state.approvals]);
+}
+
+/** 봇 대화에 보일 승인 */
+export function useThreadApprovals(botId: string) {
+  const { state } = useChat();
+  return useMemo(() => threadApprovals(state.approvals, botId), [state.approvals, botId]);
+}

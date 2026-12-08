@@ -3,10 +3,11 @@ import { memo, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, botColor } from '@/shared/ui/ui';
+import { usePendingApprovalCount } from '@/features/approvals/hooks';
 import { useAuth } from '@/features/auth/auth';
 import { useChat, useThreads } from '@/features/chat/chat';
 import { isBusy, lastMessage } from '@/features/chat/state';
-import { space, text, useTheme } from '@/shared/ui/theme';
+import { radius, space, text, useTheme } from '@/shared/ui/theme';
 
 /** 첫 화면: 봇 목록. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. */
 export default function Home() {
@@ -15,6 +16,7 @@ export default function Home() {
   const { bots, reloadBots } = useChat();
   const [failed, setFailed] = useState(false);
   const threads = useThreads(bots?.map((b) => b.id) ?? []);
+  const pending = usePendingApprovalCount();
 
   const refresh = useCallback(() => {
     setFailed(false);
@@ -42,6 +44,12 @@ export default function Home() {
         <Pressable accessibilityRole="button" onPress={signOut} hitSlop={12} style={{ padding: space.sm }}>
           <Text style={[text.small, { color: c.muted }]}>로그아웃</Text>
         </Pressable>
+      </View>
+      <View
+        accessibilityRole="toolbar"
+        style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}
+      >
+        <NavChip label="승인" count={pending} onPress={() => router.push('/approvals')} />
       </View>
       <FlatList
         data={bots ?? []}
@@ -119,3 +127,34 @@ const BotRow = memo(function BotRow(props: {
     </Pressable>
   );
 });
+
+/** 첫 화면 위쪽의 바로 가기. count가 있으면 강조색 배지로 보인다(기다리는 승인 수). */
+function NavChip({ label, count = 0, onPress }: { label: string; count?: number; onPress: () => void }) {
+  const c = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count > 0 ? `${label}, 기다리는 요청 ${count}건` : label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.sm,
+        paddingHorizontal: space.lg,
+        borderRadius: radius.control,
+        borderWidth: 1,
+        borderColor: count > 0 ? c.accent : c.line,
+        backgroundColor: c.surface,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Text style={[text.small, { color: c.ink, fontWeight: '600' }]}>{label}</Text>
+      {count > 0 ? (
+        <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: space.xs + 2, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={[text.small, { color: c.onAccent, fontWeight: '700', fontVariant: ['tabular-nums'] }]}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
