@@ -55,6 +55,7 @@ test('말풍선 멘션은 조사를 빼고 가장 긴 이름을 강조한다', (
     { text: '@writer', mention: true },
   ]);
   assert.deepEqual(mentionSpans('@없는봇', members), [{ text: '@없는봇', mention: false }]);
+  assert.deepEqual(mentionSpans('contact@writer.io', members), [{ text: 'contact@writer.io', mention: false }]);
 });
 
 test('방 메시지는 seq로 합쳐 중복 없이 순서대로 남고, 같은 seq는 나중 것이 이긴다', () => {
@@ -140,4 +141,7 @@ test('단톡방 실행의 글 조각·오류는 1:1 대화에 들어가지 않�
   assert.deepEqual(runs.roomRuns, [6]);
   assert.equal(isBusy(reduce(runs, ev('text', { botId: 'writer', runId: 6, text: 'x' })).threads.writer), true);
   assert.equal(reduce(runs, ev('text', { botId: 'writer', runId: 6, text: 'x' })).threads.writer.live[6], undefined);
+  const early = [ev('text', { botId: 'writer', runId: 9, roomId: 3, text: '방 답' }), ev('error', { botId: 'writer', runId: 9, roomId: 3, message: '실패' })].reduce(reduce, initialChatState);
+  assert.equal(early.threads.writer?.error ?? null, null);
+  assert.equal(isBusy(early.threads.writer), false);
 });

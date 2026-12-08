@@ -8,15 +8,9 @@ export type Room = { id: number; name: string; botIds: string[]; lastSeq: number
  * role: user(나), bot(멤버 봇, botId), system(서버 안내. 예: 봇 답 횟수 상한에 닿음)
  */
 export type RoomMessage = {
-  roomId: number;
-  seq: number;
-  role: 'user' | 'bot' | 'system';
-  botId: string | null;
-  text: string;
+  roomId: number; seq: number; role: 'user' | 'bot' | 'system'; botId: string | null; text: string;
   /** 이 메시지가 답하는 메시지 seq */
-  replyTo: number | null;
-  runId: number | null;
-  createdAt: number;
+  replyTo: number | null; runId: number | null; createdAt: number;
 };
 
 export type RoomInput = { name: string; botIds: string[] };

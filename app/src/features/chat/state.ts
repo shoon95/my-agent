@@ -38,7 +38,7 @@ export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {
 export const emptyThread: Thread = { messages: [], live: {}, tasks: {}, loaded: false, error: null, ended: [] };
 
 /** 이벤트 채널의 데이터. 모든 이벤트에 botId·runId가 붙는다. */
-type EventData = { botId: string; runId: number; message?: Message | string; text?: string; run?: Run; task?: Task; approval?: Approval };
+type EventData = { botId: string; runId: number; roomId?: number; message?: Message | string; text?: string; run?: Run; task?: Task; approval?: Approval };
 
 export function reduce(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
@@ -94,13 +94,13 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
   if (!raw || typeof raw !== 'object') return state;
   const d = raw as EventData;
   if (typeof d.botId !== 'string') return state;
-  // 단톡방 실행: 실행 id만 기억하고, 그 실행의 글 조각·결과·오류는 1:1 대화에 넣지 않는다(승인·할 일은 그대로 받는다).
+  // 단톡방 실행: 실행 id를 기억하고, 그 실행(또는 roomId가 붙은 이벤트)의 글 조각·결과·오류는 1:1 대화에 넣지 않는다(승인·할 일은 받는다).
   if (name === 'run' && d.run && d.run.roomId != null) {
     const ended = d.run.status === 'done' || d.run.status === 'failed';
     const roomRuns = ended ? state.roomRuns.filter((id) => id !== d.run?.id) : addRoomRuns(state.roomRuns, [d.run.id]);
     return { ...state, roomRuns };
   }
-  if (name !== 'approval' && name !== 'task' && state.roomRuns.includes(d.runId)) return state;
+  if (name !== 'approval' && name !== 'task' && (typeof d.roomId === 'number' || state.roomRuns.includes(d.runId))) return state;
   switch (name) {
     case 'user':
       if (!d.message || typeof d.message !== 'object') return state;

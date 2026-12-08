@@ -29,7 +29,7 @@ export function insertMention(text: string, start: number, cursor: number, name:
 }
 
 /**
- * 글을 멘션과 나머지로 나눈다(말풍선에서 멘션만 강조). 서버와 같은 규칙: 뒤에 조사가 붙어도 되고(`@리서처가`),
+ * 글을 멘션과 나머지로 나눈다(말풍선에서 멘션만 강조). 서버와 같은 규칙: 뒤에 조사가 붙어도 되고(`@리서처가`), 메일 주소는 빼고,
  * 한 자리에서 여러 이름이 맞으면 가장 긴 것(`@작가2`는 작가가 아니라 작가2).
  */
 export function mentionSpans(text: string, members: Member[]): { text: string; mention: boolean }[] {
@@ -37,6 +37,7 @@ export function mentionSpans(text: string, members: Member[]): { text: string; m
   const lower = text.toLowerCase();
   let from = 0;
   for (let i = lower.indexOf('@'); i >= 0; i = lower.indexOf('@', i + 1)) {
+    if (i > 0 && /[\p{L}\p{N}._%+-]/u.test(lower[i - 1])) continue;
     let len = 0;
     for (const m of members)
       for (const key of [m.name.toLowerCase(), m.id.toLowerCase()]) if (key && lower.startsWith(key, i + 1) && key.length > len) len = key.length;

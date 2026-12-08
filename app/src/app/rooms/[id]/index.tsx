@@ -153,9 +153,8 @@ function RoomChat({ id }: { id: number }) {
               <TextInput
                 ref={input}
                 value={draft}
+                // 웹은 붙여 넣기처럼 키 없이 글이 바뀌면 선택 이벤트가 안 온다. 끝 커서는 새 끝으로 옮겨 둔다.
                 onChangeText={(t) => {
-                  // 웹에서는 키 입력 없이 글이 바뀌면(붙여 넣기, 자동 입력) 선택 이벤트가 늦거나 오지 않는다.
-                  // 커서가 글 끝에 있었다면 새 글 끝으로 옮겨 두고, 실제 위치는 onSelectionChange가 바로잡는다.
                   if (sel.end >= draft.length) setSel({ start: t.length, end: t.length });
                   setDraft(t);
                 }}
