@@ -216,6 +216,8 @@ test('입력 검사: 머리 끼워 넣기·잘못된 주소·많은 받는 사�
     ['send', { ...ok, subject: '  ' }, /subject/],
     ['create_draft', { ...ok, body: '' }, /body/],
     ['create_draft', { ...ok, replyToMessageId: 'a/b' }, /replyToMessageId/],
+    // 승인 카드가 받는 입력(20,000자)보다 작게 막아 승인 단계에서 거절되기 전에 나누게 한다
+    ['send', { ...ok, body: '가'.repeat(15_001) }, /body은\(는\) 1~15000자/],
   ];
   sent.length = 0;
   for (const [name, args, want] of cases) {

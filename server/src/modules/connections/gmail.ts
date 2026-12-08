@@ -34,7 +34,11 @@ const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const MAX_RECIPIENTS = 20;
 const MAX_RESULTS = 20;
 const MAX_BODY = 20_000;
-const SEND_BODY = 50_000;
+/**
+ * 초안·보내기 본문 상한. 승인 카드는 입력 JSON 전체를 20,000자까지만 받으므로(chat/review.ts MAX_APPROVAL_INPUT)
+ * 받는 사람·제목과 JSON 포장 몫을 남겨 그보다 작게 둔다. 넘으면 모델이 처음부터 나누게 한다.
+ */
+const SEND_BODY = 15_000;
 /** 답장의 References에 남길 앞 메일 id 수 */
 const MAX_REFS = 10;
 const SUMMARY_HEADERS = ['From', 'To', 'Subject', 'Date'];
