@@ -2,11 +2,11 @@ import { router } from 'expo-router';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar, Button, botColor } from '@/components/ui';
-import { useAuth } from '@/lib/auth';
-import { useChat, useThreads } from '@/lib/chat';
-import { isBusy, lastMessage } from '@/lib/chatState';
-import { space, text, useTheme } from '@/theme';
+import { Avatar, Button, botColor } from '@/shared/ui/ui';
+import { useAuth } from '@/features/auth/auth';
+import { useChat, useThreads } from '@/features/chat/chat';
+import { isBusy, lastMessage } from '@/features/chat/state';
+import { space, text, useTheme } from '@/shared/ui/theme';
 
 /** 첫 화면: 봇 목록. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. */
 export default function Home() {

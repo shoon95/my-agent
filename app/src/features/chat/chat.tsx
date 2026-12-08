@@ -1,8 +1,10 @@
 import { fetch as streamFetch } from 'expo/fetch';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { API_URL, api, type Bot, type Message } from './api';
-import { useAuth } from './auth';
-import { type ChatState, emptyThread, initialChatState, reduce } from './chatState';
+import { type Bot, botsApi } from '@/features/bots/api';
+import { API_URL } from '@/shared/api/client';
+import { chatApi, type Message } from './api';
+import { useAuth } from '@/features/auth/auth';
+import { type ChatState, emptyThread, initialChatState, reduce } from './state';
 import { EventStream, type StreamFetch } from './events';
 
 type ChatContextValue = {
@@ -42,8 +44,8 @@ function Scoped({ children }: { children: ReactNode }) {
       onReset: () => {
         const at = ++epoch.current;
         dispatch({ type: 'reset' });
-        api.runs(token).then(({ runs }) => dispatch({ type: 'runs', epoch: at, runs }), () => {});
-        Promise.all([api.tasks(token, 'running'), api.tasks(token, 'waiting_approval')]).then(
+        chatApi.runs(token).then(({ runs }) => dispatch({ type: 'runs', epoch: at, runs }), () => {});
+        Promise.all([chatApi.tasks(token, 'running'), chatApi.tasks(token, 'waiting_approval')]).then(
           (res) => dispatch({ type: 'tasks', epoch: at, tasks: res.flatMap((r) => r.tasks) }),
           () => {},
         );
@@ -57,7 +59,7 @@ function Scoped({ children }: { children: ReactNode }) {
   const reloadBots = useCallback(async () => {
     if (!token) return false;
     try {
-      setBots((await api.bots(token)).bots);
+      setBots((await botsApi.bots(token)).bots);
       return true;
     } catch {
       return false;
@@ -71,7 +73,7 @@ function Scoped({ children }: { children: ReactNode }) {
       const inFlight = loading.current.get(botId);
       if (inFlight?.epoch === at) return inFlight.p;
       if (!token) return Promise.resolve(false);
-      const p = api
+      const p = chatApi
         .messages(token, botId)
         .then(({ messages }) => {
           dispatch({ type: 'loaded', epoch: at, botId, messages });

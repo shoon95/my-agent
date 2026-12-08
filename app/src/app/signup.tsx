@@ -2,10 +2,11 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, ErrorText, TextField } from '@/components/ui';
-import { ApiError, api } from '@/lib/api';
-import { deviceName, useAuth } from '@/lib/auth';
-import { space, text, useTheme } from '@/theme';
+import { Button, ErrorText, TextField } from '@/shared/ui/ui';
+import { authApi } from '@/features/auth/api';
+import { ApiError } from '@/shared/api/client';
+import { deviceName, useAuth } from '@/features/auth/auth';
+import { space, text, useTheme } from '@/shared/ui/theme';
 
 export default function Signup() {
   const c = useTheme();
@@ -22,7 +23,7 @@ export default function Signup() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(await api.signup({ name, email, password, signupCode, device: deviceName() }));
+      await signIn(await authApi.signup({ name, email, password, signupCode, device: deviceName() }));
     } catch (e) {
       if (!(e instanceof ApiError)) return setError({ message: '가입하지 못했어요.' });
       const field =

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AssistantPicker } from '@/components/AssistantPicker';
-import { Button, ErrorText } from '@/components/ui';
-import { ApiError, api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
-import { AVATAR_COLORS, space, text, useTheme } from '@/theme';
+import { AssistantPicker } from '@/features/chat/AssistantPicker';
+import { Button, ErrorText } from '@/shared/ui/ui';
+import { botsApi } from '@/features/bots/api';
+import { ApiError } from '@/shared/api/client';
+import { useAuth } from '@/features/auth/auth';
+import { AVATAR_COLORS, space, text, useTheme } from '@/shared/ui/theme';
 
 /** Pickle 방식 온보딩: 비서 이름과 얼굴 색을 고르고 첫 대화로 간다. */
 export default function Onboarding() {
@@ -19,7 +20,7 @@ export default function Onboarding() {
   // 다른 기기에서 이미 이름을 정했으면 그 이름을 먼저 채워 둔다(새 기기에서 덮어쓰지 않게).
   useEffect(() => {
     if (!token) return;
-    api
+    botsApi
       .bots(token)
       .then(({ bots }) => {
         const current = bots.find((b) => b.id === 'assistant')?.name;
@@ -34,7 +35,7 @@ export default function Onboarding() {
     setError(null);
     try {
       // 비서 이름은 서버에 저장해서 다른 기기에서도 같게 보인다. 비워 두면 서버에 있는 이름을 그대로 둔다.
-      if (name.trim()) await api.updateBot(token, 'assistant', { name: name.trim() });
+      if (name.trim()) await botsApi.updateBot(token, 'assistant', { name: name.trim() });
       await finishOnboarding(color);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '저장하지 못했어요.');

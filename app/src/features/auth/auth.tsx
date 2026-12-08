@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
-import { type AuthResult, api, type User } from './api';
+import { type AuthResult, authApi, type User } from './api';
 import { parseSavedUser, shouldDropToken, userKey } from './session';
 import { storage } from './storage';
 
@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const saved = await storage.get(TOKEN_KEY);
       if (saved) {
         try {
-          const me = (await api.me(saved)).user;
+          const me = (await authApi.me(saved)).user;
           await storage.set(USER_KEY, JSON.stringify(me));
           setUser(me);
           await loadUserPrefs(me);
@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    if (token) await api.logout(token).catch(() => {});
+    if (token) await authApi.logout(token).catch(() => {});
     await storage.remove(TOKEN_KEY);
     await storage.remove(USER_KEY);
     setToken(null);

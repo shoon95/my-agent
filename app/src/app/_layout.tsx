@@ -1,9 +1,9 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
-import { AuthProvider, useAuth } from '@/lib/auth';
-import { EventsProvider } from '@/lib/chat';
-import { useTheme } from '@/theme';
+import { AuthProvider, useAuth } from '@/features/auth/auth';
+import { EventsProvider } from '@/features/chat/chat';
+import { useTheme } from '@/shared/ui/theme';
 
 function RootStack() {
   const { ready, token, onboarded } = useAuth();

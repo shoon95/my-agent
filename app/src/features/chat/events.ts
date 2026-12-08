@@ -1,4 +1,4 @@
-import { SseParser, type SseEvent } from './sse.ts';
+import { SseParser, type SseEvent } from '../../shared/api/sse.ts';
 
 type Reader = { read(): Promise<{ done: boolean; value?: Uint8Array }> };
 /** expo/fetch와 같은 모양. 테스트에서는 가짜를 넣는다. */

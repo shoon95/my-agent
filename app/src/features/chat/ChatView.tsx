@@ -2,13 +2,15 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AssistantPicker } from '@/components/AssistantPicker';
-import { Avatar, Button, ErrorText, botColor } from '@/components/ui';
-import { ApiError, api, type Task } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
-import { useChat, useThread } from '@/lib/chat';
-import { isBusy, lastMessage, type Thread } from '@/lib/chatState';
-import { radius, space, text, useTheme } from '@/theme';
+import { AssistantPicker } from '@/features/chat/AssistantPicker';
+import { Avatar, Button, ErrorText, botColor } from '@/shared/ui/ui';
+import { botsApi } from '@/features/bots/api';
+import { chatApi, type Task } from '@/features/chat/api';
+import { ApiError } from '@/shared/api/client';
+import { useAuth } from '@/features/auth/auth';
+import { useChat, useThread } from '@/features/chat/chat';
+import { isBusy, lastMessage, type Thread } from '@/features/chat/state';
+import { radius, space, text, useTheme } from '@/shared/ui/theme';
 
 type Row =
   | { kind: 'msg'; key: string; role: 'user' | 'assistant'; text: string; pending?: boolean }
@@ -54,7 +56,7 @@ export function ChatView({ botId }: { botId: string }) {
     setError(null);
     setSending({ text: body, after: lastMessage(thread)?.id ?? 0 });
     try {
-      received(await api.sendChat(token, botId, body));
+      received(await chatApi.sendChat(token, botId, body));
     } catch (e) {
       // 저장되기 전에 실패했으니 보낸 것처럼 보이지 않게 입력창 글을 돌려 놓는다.
       setError(e instanceof ApiError ? e.message : '보내지 못했어요.');
@@ -211,7 +213,7 @@ function EditAssistant(props: {
     setBusy(true);
     setError(null);
     try {
-      await api.updateBot(props.token, 'assistant', { name: next });
+      await botsApi.updateBot(props.token, 'assistant', { name: next });
       await props.onSaved(color);
     } catch {
       setError('저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
