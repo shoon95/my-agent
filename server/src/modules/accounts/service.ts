@@ -140,9 +140,9 @@ export class Accounts {
   }
 }
 
-/** 서버 설정의 관리자 이메일(ADMIN_EMAILS)에 있는 회원인지 */
-export function isAdmin(user: User, adminEmails: readonly string[] = []): boolean {
-  return adminEmails.includes(user.email.toLowerCase());
+/** 서버 설정의 관리자 회원 id(ADMIN_USER_IDS)에 있는 회원인지 */
+export function isAdmin(user: User, adminUserIds: readonly number[] = []): boolean {
+  return adminUserIds.includes(user.id);
 }
 
 function toUser(r: UserRow): User {

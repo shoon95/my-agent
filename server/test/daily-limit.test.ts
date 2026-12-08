@@ -132,7 +132,8 @@ const app = createApp(
       SIGNUP_CODE: SIGNUP,
       TZ_NAME: SEOUL,
       DAILY_LIMIT_USD: '0.015',
-      ADMIN_EMAILS: ' Boss@example.invalid ',
+      // 먼저 가입하는 boss가 회원 1번이다.
+      ADMIN_USER_IDS: ' 1 ',
     }),
     dataDir: ':memory:',
   },
@@ -195,6 +196,7 @@ before(async () => {
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
   boss = await signup('boss@example.invalid');
   member = await signup('member@example.invalid');
+  assert.equal((await api<{ user: { id: number } }>('/v1/me', {}, boss)).body.user.id, 1);
   memberId = (await api<{ user: { id: number } }>('/v1/me')).body.user.id;
   await api('/v1/push-token', { method: 'PUT', body: { token: 'ExpoPushToken[member]' } });
   // 조용한 시간과 먼저 말 걸기 상한이 루틴 시험에 끼어들지 않게 한다.

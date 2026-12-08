@@ -11,7 +11,7 @@ export function registerUsageRoutes(
   router: Router<User>,
   deps: {
     scope: (user: User) => { store: Store };
-    config: Pick<Config, 'timezone' | 'adminEmails' | 'dailyLimitUsd'>;
+    config: Pick<Config, 'timezone' | 'adminUserIds' | 'dailyLimitUsd'>;
     limits: DailyLimits;
     members: { list(): User[]; user(id: number): User | undefined };
   },
@@ -30,7 +30,7 @@ export function registerUsageRoutes(
 
   /** 관리자가 아니면 403 admin_only */
   function admin(user: User): void {
-    if (!isAdmin(user, config.adminEmails))
+    if (!isAdmin(user, config.adminUserIds))
       throw new AppError('forbidden', 'admin_only', '관리자만 할 수 있어요.');
   }
 
