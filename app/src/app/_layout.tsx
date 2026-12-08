@@ -45,6 +45,7 @@ function RootStack() {
         <Stack.Screen name="account" />
         <Stack.Screen name="rooms/new" />
         <Stack.Screen name="rooms/[id]/index" />
+        <Stack.Screen name="rooms/[id]/settings" />
       </Stack.Protected>
     </Stack>
   );
