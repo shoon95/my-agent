@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { AgentResult, AgentRun } from '../src/agent.ts';
+import { JobRunner, parseOffer } from '../src/jobs.ts';
+import { checkBranch, checkRepoUrl, type Offer } from '../src/workspace.ts';
+import { FakeClock, flush } from './fakes.ts';
+
+const offer = (id = 1, extra: Partial<Offer> = {}): Offer => ({
+  id,
+  repo: { name: 'app', url: 'file:///repos/app.git', rules: '테스트를 돌린다.' },
+  branch: `agent/job-${id}`,
+  title: 'README 오타',
+  instruction: 'README의 오타를 고친다.',
+  resume: false,
+  attempt: 1,
+  ...extra,
+});
+const job = (o: Offer) => JSON.stringify(o);
+const settle = () => flush(40);
+
+/** 가짜 git 작업 폴더. changed가 true면 다음 commit이 새 커밋을 만든다. */
+class FakeWorkspace {
+  calls: string[] = [];
+  changed = false;
+  prUrl: string | undefined;
+  pushFails = false;
+  private n = 0;
+  prepare = async (o: Offer) => {
+    checkRepoUrl(o.repo.url);
+    checkBranch(o.branch, o.id);
+    this.calls.push(`prepare ${o.id}`);
+    return { dir: `/w/jobs/${o.id}`, note: '기본 브랜치에서 새로 시작해요.' };
+  };
+  commit = async (_dir: string, message: string) => {
+    if (!this.changed) return false;
+    this.changed = false;
+    this.n += 1;
+    this.calls.push(`commit ${message}`);
+    return true;
+  };
+  head = async () => `abc000${this.n}`;
+  push = async (_dir: string, branch: string) => {
+    if (this.pushFails) throw Object.assign(new Error('push 실패'), { stderr: 'rejected' });
+    this.calls.push(`push ${branch} abc000${this.n}`);
+  };
+  openPr = async () => this.prUrl;
+  remove = async (dir: string) => {
+    this.calls.push(`remove ${dir}`);
+  };
+}
+
+/** 가짜 Claude. finish로 끝내고, 멈추면(abort) 실패로 끝난다. */
+class FakeAgent {
+  runs: AgentRun[] = [];
+  private end: ((r: AgentResult) => void) | undefined;
+  run = (r: AgentRun) => {
+    this.runs.push(r);
+    const { promise, resolve } = Promise.withResolvers<AgentResult>();
+    this.end = resolve;
+    r.signal.addEventListener('abort', () => resolve({ ok: false, error: '멈춤' }));
+    return promise;
+  };
+  finish(r: AgentResult) {
+    this.end?.(r);
+  }
+}
+
+function setup(status: Record<string, number> = {}) {
+  const clock = new FakeClock();
+  const calls: { path: string; body: Record<string, unknown>; at: number }[] = [];
+  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    calls.push({ path, body: JSON.parse(String(init?.body)), at: clock.now });
+    const s = status[path.split('/').at(-1) as string] ?? 200;
+    return Response.json(s === 200 ? { ok: true } : { code: 'job_moved' }, { status: s });
+  }) as typeof globalThis.fetch;
+  const ws = new FakeWorkspace();
+  const agent = new FakeAgent();
+  const logs: string[] = [];
+  const runner = new JobRunner({
+    url: 'http://brain.test',
+    token: 'wk_test',
+    fetch,
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
+    log: (l) => logs.push(l),
+    workspace: ws,
+    agent: agent.run,
+    model: 'opus',
+    pushMs: 30_000,
+    limitMs: 600_000,
+  });
+  const sent = (action: string) =>
+    calls.filter((c) => c.path.endsWith(`/${action}`)).map((c) => [c.path.split('/')[4], c.body]);
+  return { clock, calls, ws, agent, runner, logs, sent, status };
+}
+
+test('작업을 받으면 바로 accept하고, 같은 작업이 다시 와도 한 번만, 다른 작업은 받지 않는다', async () => {
+  const { runner, agent, ws, sent, calls } = setup();
+  runner.onEvent('job', job(offer(1)));
+  assert.equal(calls[0].path, '/v1/worker/jobs/1/accept');
+  await settle();
+  assert.deepEqual(ws.calls, ['prepare 1']);
+  assert.equal(agent.runs.length, 1);
+  assert.equal(agent.runs[0].dir, '/w/jobs/1');
+  assert.equal(agent.runs[0].model, 'opus');
+  assert.deepEqual(sent('progress'), [['1', { note: '시작했어요. 기본 브랜치에서 새로 시작해요.' }]]);
+  runner.onEvent('job', job(offer(1, { resume: true })));
+  runner.onEvent('job', job(offer(2)));
+  await settle();
+  assert.deepEqual(sent('accept'), [
+    ['1', {}],
+    ['1', {}],
+  ]);
+  assert.deepEqual(ws.calls, ['prepare 1']);
+  assert.equal(agent.runs.length, 1);
+  assert.equal(runner.busy, 1);
+});
+
+test('주기마다 바뀐 것이 있으면 임시 커밋을 push하고 sha를 progress로 알린다', async () => {
+  const { runner, ws, clock, sent } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  await clock.advance(30_000);
+  assert.deepEqual(ws.calls, ['prepare 1', 'commit wip: 작업 #1 진행 중 (자동)', 'push agent/job-1 abc0001']);
+  assert.deepEqual(sent('progress').slice(1), [
+    ['1', {}],
+    ['1', { note: '임시 커밋을 올렸어요.', sha: 'abc0001' }],
+  ]);
+  // 바뀐 것도 새 커밋도 없으면 다시 올리지 않는다.
+  await clock.advance(30_000);
+  assert.equal(ws.calls.filter((c) => c.startsWith('push')).length, 1);
+  assert.equal(sent('progress').length, 3);
+});
+
+test('끝나면 마지막 커밋·push 뒤 PR 주소와 요약으로 done을 보내고 폴더를 지운다', async () => {
+  const { runner, ws, agent, sent } = setup();
+  ws.prUrl = 'https://github.com/me/app/pull/7';
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  agent.finish({ ok: true, text: `  오타를 고쳤어요.${'가'.repeat(5000)}` });
+  await settle();
+  assert.deepEqual(ws.calls.slice(1), [
+    'commit 작업 #1: README 오타',
+    'push agent/job-1 abc0001',
+    'remove /w/jobs/1',
+  ]);
+  const [[id, body]] = sent('done') as [string, { summary: string; prUrl: string }][];
+  assert.equal(id, '1');
+  assert.equal(body.prUrl, 'https://github.com/me/app/pull/7');
+  assert.equal([...body.summary].length, 4000);
+  assert.ok(body.summary.startsWith('오타를 고쳤어요.'));
+  assert.equal(runner.busy, undefined);
+});
+
+test('progress가 409(넘어감)면 Claude를 멈추고 push하지 않고 결과도 보내지 않는다', async () => {
+  const { runner, ws, agent, clock, sent, status } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  status.progress = 409;
+  ws.changed = true;
+  await clock.advance(30_000);
+  assert.equal(agent.runs[0].signal.aborted, true);
+  assert.deepEqual(ws.calls, ['prepare 1', 'commit wip: 작업 #1 진행 중 (자동)', 'remove /w/jobs/1']);
+  assert.deepEqual([...sent('done'), ...sent('fail')], []);
+  assert.equal(runner.busy, undefined);
+});
+
+test('accept가 404면 저장소를 받지 않는다', async () => {
+  const { runner, ws, agent } = setup({ accept: 404 });
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  assert.deepEqual(ws.calls, []);
+  assert.equal(agent.runs.length, 0);
+  assert.equal(runner.busy, undefined);
+});
+
+test('job_cancel이면 멈추고 그때까지 변경을 올리지 않고 정리한다', async () => {
+  const { runner, ws, agent, sent } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  runner.onEvent('job_cancel', JSON.stringify({ id: 2 }));
+  assert.equal(agent.runs[0].signal.aborted, false);
+  runner.onEvent('job_cancel', JSON.stringify({ id: 1 }));
+  await settle();
+  assert.equal(agent.runs[0].signal.aborted, true);
+  assert.deepEqual(ws.calls, ['prepare 1', 'remove /w/jobs/1']);
+  assert.deepEqual([...sent('done'), ...sent('fail')], []);
+});
+
+test('프로그램을 끄면 마지막 변경을 임시 커밋·push하고 진행으로만 알린다(다른 컴퓨터가 이어받게)', async () => {
+  const { runner, ws, agent, sent } = setup();
+  runner.onEvent('job', job(offer(1, { resume: true })));
+  await settle();
+  ws.changed = true;
+  await runner.shutdown();
+  assert.equal(agent.runs[0].signal.aborted, true);
+  assert.deepEqual(ws.calls.slice(1), [
+    'commit wip: 작업 #1 진행 중 (자동)',
+    'push agent/job-1 abc0001',
+    'remove /w/jobs/1',
+  ]);
+  assert.deepEqual(sent('progress').at(-1), [
+    '1',
+    { note: '작업자를 꺼서 멈췄어요. 다른 컴퓨터가 이어받아요.', sha: 'abc0001' },
+  ]);
+  assert.deepEqual([...sent('done'), ...sent('fail')], []);
+  // 끄는 중에 온 작업은 받지 않는다.
+  runner.onEvent('job', job(offer(2)));
+  assert.equal(sent('accept').length, 1);
+});
+
+test('끄는 중 push가 실패하면 폴더를 남긴다', async () => {
+  const { runner, ws, logs } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  ws.pushFails = true;
+  await runner.shutdown();
+  assert.ok(!ws.calls.includes('remove /w/jobs/1'));
+  assert.ok(logs.some((l) => l.includes('남겨 둬요')));
+});
+
+test('Claude가 실패하면 진행분을 올리고 fail로 이유를 알린다', async () => {
+  const { runner, ws, agent, sent } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  agent.finish({ ok: false, error: 'Claude 실행이 끝나지 못했어요(error_max_turns).' });
+  await settle();
+  assert.deepEqual(sent('fail'), [
+    [
+      '1',
+      { reason: 'Claude 실행이 끝나지 못했어요(error_max_turns). 진행분은 agent/job-1 브랜치에 올렸어요.' },
+    ],
+  ]);
+});
+
+test('시간 상한을 넘기면 멈추고 fail로 알린다', async () => {
+  const { runner, clock, agent, sent } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  await clock.advance(600_000);
+  assert.equal(agent.runs[0].signal.aborted, true);
+  assert.match(
+    String((sent('fail')[0][1] as { reason: string }).reason),
+    /^시간 상한\(10분\)을 넘겨 멈췄어요\./,
+  );
+});
+
+test('저장소 주소나 브랜치가 규칙에 맞지 않으면 git을 부르지 않고 fail로 알린다', async () => {
+  for (const bad of [
+    offer(1, { branch: 'main' }),
+    offer(1, { branch: 'agent/job-2' }),
+    offer(1, { repo: { name: 'x', url: '--upload-pack=touch /tmp/x', rules: '' } }),
+  ]) {
+    const { runner, ws, sent } = setup();
+    runner.onEvent('job', job(bad));
+    await settle();
+    assert.deepEqual(ws.calls, []);
+    assert.equal(sent('fail').length, 1);
+  }
+});
+
+test('job 이벤트 모양이 틀리면 무시한다', () => {
+  assert.equal(parseOffer('{"id":"1"}'), undefined);
+  assert.equal(parseOffer('not json'), undefined);
+  assert.equal(parseOffer(JSON.stringify({ ...offer(1), resume: 'yes' })), undefined);
+  assert.deepEqual(parseOffer(job(offer(3))), offer(3));
+});

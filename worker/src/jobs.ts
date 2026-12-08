@@ -1,0 +1,301 @@
+import type { Agent, AgentResult } from './agent.ts';
+import { gitText, type Offer, OfferError, type Workspace } from './workspace.ts';
+
+/** 한 작업의 전체 시간 상한 */
+export const JOB_LIMIT_MS = 2 * 60 * 60_000;
+/** 작업 API 요청 하나를 기다리는 최대 시간 */
+export const API_TIMEOUT_MS = 15_000;
+/** done·fail을 보내지 못했을 때 다시 보내는 간격(이만큼만 다시 보낸다) */
+export const REPORT_RETRY_MS = [5_000, 15_000, 30_000, 60_000];
+/** summary 상한(서버와 같다, 코드 포인트) */
+export const SUMMARY_MAX = 4000;
+
+type Timer = unknown;
+
+export type JobDeps = {
+  url: string;
+  token: string;
+  fetch: typeof fetch;
+  setTimeout: (fn: () => void, ms: number) => Timer;
+  clearTimeout: (t: Timer | undefined) => void;
+  log: (line: string) => void;
+  workspace: Pick<Workspace, 'prepare' | 'commit' | 'head' | 'push' | 'openPr' | 'remove'>;
+  agent: Agent;
+  model: string;
+  pushMs: number;
+  limitMs?: number;
+};
+
+/**
+ * 멈추는 이유.
+ * - gone(서버가 409·404: 넘어갔거나 끝남), cancel(회원이 멈춤): 그 뒤로는 push하지 않는다.
+ *   이미 다른 작업자가 이 브랜치를 이어받았을 수 있어서, 늦게 올린 커밋이 그 작업자의 push를 막거나 섞이지 않게 한다.
+ * - shutdown(SIGTERM): 작업은 아직 이 작업자 것이므로 마지막 변경을 임시 커밋·push한다.
+ *   서버가 다른 작업자에게 넘기면 그 작업자가 이 지점부터 이어 간다. 서버에는 끝났다고 알리지 않는다.
+ * - timeout(시간 상한): 변경을 올리고 실패로 알린다.
+ */
+type StopReason = 'gone' | 'cancel' | 'shutdown' | 'timeout';
+
+type Running = {
+  offer: Offer;
+  abort: AbortController;
+  stop?: StopReason;
+  dir?: string;
+  /** 마지막으로 push한 커밋 */
+  pushed?: string;
+  /** 종료 때 올리지 못한 변경이 있어 폴더를 남긴다. */
+  keep?: boolean;
+  /** git 작업을 한 줄로 세운다(주기 push와 마무리가 겹치지 않게). */
+  queue: Promise<unknown>;
+  timers: Timer[];
+  finished: Promise<void>;
+};
+
+const wip = (id: number) => `wip: 작업 #${id} 진행 중 (자동)`;
+
+/**
+ * 작업자가 맡은 개발 작업을 한 번에 하나 실행한다.
+ * 받기(accept) → 저장소 준비 → Claude 실행(주기 임시 커밋·push) → 마지막 커밋·push → PR → done.
+ * 실패하면 fail, 취소·넘어가면 멈추고 정리만 한다.
+ */
+export class JobRunner {
+  private readonly d: JobDeps;
+  private current: Running | undefined;
+  private closing = false;
+
+  constructor(deps: JobDeps) {
+    this.d = deps;
+  }
+
+  /** 지금 하는 작업 번호 */
+  get busy(): number | undefined {
+    return this.current?.offer.id;
+  }
+
+  /** 스트림 이벤트(hello 제외)를 받는다. */
+  onEvent(name: string, data: string): void {
+    if (name === 'job') {
+      const offer = parseOffer(data);
+      if (offer) this.offer(offer);
+      else this.d.log(`작업 이벤트 모양이 맞지 않아 무시해요(${data.length}자).`);
+    } else if (name === 'job_cancel') {
+      const job = this.current;
+      if (job && job.offer.id === parseJson(data)?.id) {
+        this.d.log(`작업 #${job.offer.id}을(를) 멈춰요(취소됨).`);
+        this.halt(job, 'cancel');
+      }
+    } else this.d.log(`아직 처리하지 않는 이벤트를 받았어요: ${name} (${data.length}자)`);
+  }
+
+  /** 프로그램을 끌 때. 하던 작업의 마지막 변경을 올리고 정리될 때까지 기다린다. */
+  async shutdown(): Promise<void> {
+    this.closing = true;
+    const job = this.current;
+    if (!job) return;
+    this.halt(job, 'shutdown');
+    await job.finished;
+  }
+
+  private offer(offer: Offer): void {
+    const cur = this.current;
+    // 다시 붙을 때 서버가 같은 작업을 다시 보낸다. 받기만 다시 알리고 하던 대로 한다.
+    if (cur?.offer.id === offer.id) return void this.post(cur, 'accept');
+    // 다른 작업은 받지 않는다(서버는 받기 시간이 지나면 다른 작업자에게 보낸다).
+    const busy = cur ? `작업 #${cur.offer.id}을(를) 하는 중` : this.closing ? '종료하는 중' : '';
+    if (busy) return void this.d.log(`${busy}이라 작업 #${offer.id}은(는) 받지 않아요.`);
+    const done = Promise.withResolvers<void>();
+    const job: Running = {
+      offer,
+      abort: new AbortController(),
+      queue: Promise.resolve(),
+      timers: [],
+      finished: done.promise,
+    };
+    this.current = job;
+    void this.run(job).finally(() => {
+      for (const t of job.timers) this.d.clearTimeout(t);
+      if (this.current === job) this.current = undefined;
+      done.resolve();
+    });
+  }
+
+  private async run(job: Running): Promise<void> {
+    const { offer } = job;
+    const head = `작업 #${offer.id}`;
+    // 받기는 저장소를 받기 전에 바로 한다(서버는 60초 안에 받지 않으면 다른 작업자에게 넘긴다).
+    const accepted = await this.post(job, 'accept');
+    if (accepted !== 'ok') return this.d.log(`${head}을(를) 받지 못했어요(${accepted}).`);
+    this.d.log(`${head} "${offer.title}"을(를) 받았어요${offer.resume ? '(이어받기)' : ''}.`);
+    try {
+      let note: string;
+      try {
+        ({ dir: job.dir, note } = await this.d.workspace.prepare(offer));
+      } catch (e) {
+        const why = e instanceof OfferError ? e.message : `저장소를 준비하지 못했어요: ${gitText(e)}`;
+        return job.stop ? undefined : await this.report(job, 'fail', { reason: why.slice(0, 1000) });
+      }
+      if (job.stop) return await this.finish(job, undefined);
+      this.d.log(`${head}: ${note}`);
+      if ((await this.post(job, 'progress', { note: `시작했어요. ${note}` })) === 'gone') return;
+      this.schedulePush(job);
+      job.timers.push(this.d.setTimeout(() => this.halt(job, 'timeout'), this.d.limitMs ?? JOB_LIMIT_MS));
+      const { dir } = job;
+      await this.finish(
+        job,
+        await this.d.agent({ dir, offer, model: this.d.model, signal: job.abort.signal }),
+      );
+    } finally {
+      if (job.keep) this.d.log(`${head}: 올리지 못한 변경이 있어 ${job.dir}을(를) 남겨 둬요.`);
+      else if (job.dir) await this.d.workspace.remove(job.dir).catch(() => {});
+    }
+  }
+
+  /** Claude가 끝났거나 멈춘 뒤 마무리 */
+  private async finish(job: Running, result: AgentResult | undefined): Promise<void> {
+    const { offer } = job;
+    const head = `작업 #${offer.id}`;
+    if (this.stopped(job)) return this.d.log(`${head}: 변경을 올리지 않고 정리해요.`);
+    if (job.stop === 'shutdown') {
+      const sha = await this.save(job, wip(offer.id));
+      if (sha)
+        await this.post(job, 'progress', { note: '작업자를 꺼서 멈췄어요. 다른 컴퓨터가 이어받아요.', sha });
+      else job.keep = !this.stopped(job);
+      return this.d.log(
+        `${head}: 종료 전 변경을 ${sha ? `올렸어요(${sha.slice(0, 7)})` : '올리지 못했어요'}.`,
+      );
+    }
+    const ok = result?.ok === true && !job.stop;
+    const sha = await this.save(job, ok ? `작업 #${offer.id}: ${offer.title}` : wip(offer.id));
+    if (this.stopped(job)) return this.d.log(`${head}: 넘어간 작업이라 결과를 보내지 않아요.`);
+    if (!ok) {
+      const limitMin = Math.round((this.d.limitMs ?? JOB_LIMIT_MS) / 60_000);
+      const why =
+        job.stop === 'timeout'
+          ? `시간 상한(${limitMin}분)을 넘겨 멈췄어요.`
+          : result?.ok
+            ? ''
+            : result?.error;
+      const tail = sha ? ` 진행분은 ${offer.branch} 브랜치에 올렸어요.` : '';
+      return this.report(job, 'fail', {
+        reason: `${why || '알 수 없는 이유로 멈췄어요.'}${tail}`.slice(0, 1000),
+      });
+    }
+    if (!sha) return this.report(job, 'fail', { reason: '결과를 저장소에 올리지 못했어요(push 실패).' });
+    const summary = clip(result.text.trim() || '작업을 끝냈어요(요약 없음).', SUMMARY_MAX);
+    const prUrl = job.dir && (await this.d.workspace.openPr(job.dir, offer, summary, this.d.log));
+    await this.report(job, 'done', prUrl ? { summary, prUrl } : { summary });
+  }
+
+  /**
+   * 바뀐 것을 커밋하고, 아직 올리지 않은 커밋이 있으면 push한다. 올린 커밋 sha(실패면 undefined).
+   * push 바로 전에 이 작업이 아직 내 것인지 서버에 묻는다(빈 progress). 넘어갔으면 올리지 않는다.
+   */
+  private save(job: Running, message: string): Promise<string | undefined> {
+    const step = job.queue.then(async () => {
+      const { dir } = job;
+      if (!dir || this.stopped(job)) return undefined;
+      try {
+        await this.d.workspace.commit(dir, message);
+        const sha = await this.d.workspace.head(dir);
+        if (sha === job.pushed) return sha;
+        if ((await this.post(job, 'progress', {})) === 'gone') return undefined;
+        await this.d.workspace.push(dir, job.offer.branch);
+        job.pushed = sha;
+        return sha;
+      } catch (e) {
+        this.d.log(`작업 #${job.offer.id}: 커밋·push 실패: ${gitText(e)}`);
+        return undefined;
+      }
+    });
+    job.queue = step;
+    return step;
+  }
+
+  /** pushMs마다 바뀐 것이 있으면 임시 커밋·push하고 진행으로 알린다. */
+  private schedulePush(job: Running): void {
+    const tick = async () => {
+      const before = job.pushed;
+      const sha = await this.save(job, wip(job.offer.id));
+      if (sha && sha !== before && !job.stop)
+        await this.post(job, 'progress', { note: '임시 커밋을 올렸어요.', sha });
+      if (!job.stop) job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
+    };
+    job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
+  }
+
+  /** Claude 실행을 끊는다. 마무리는 run이 이유에 따라 한다. 넘어감·취소는 종료·시간 상한보다 앞선다. */
+  private halt(job: Running, reason: StopReason): void {
+    if (this.stopped(job) || (job.stop && reason !== 'gone' && reason !== 'cancel')) return;
+    job.stop = reason;
+    job.abort.abort();
+  }
+
+  private stopped(job: Running): boolean {
+    return job.stop === 'gone' || job.stop === 'cancel';
+  }
+
+  /** done·fail은 몇 번 더 보낸다(그래도 안 되면 서버가 꺼짐으로 보고 다른 작업자에게 넘긴다). */
+  private async report(job: Running, action: 'done' | 'fail', body: Record<string, unknown>): Promise<void> {
+    for (const wait of [...REPORT_RETRY_MS, -1]) {
+      const r = await this.post(job, action, body);
+      if (r === 'ok')
+        return this.d.log(`작업 #${job.offer.id}: ${action === 'done' ? '끝냈어요' : '실패로 알렸어요'}.`);
+      if (r === 'gone' || wait < 0 || this.closing) return;
+      await new Promise((resolve) => job.timers.push(this.d.setTimeout(() => resolve(0), wait)));
+    }
+  }
+
+  /** 작업 API. 409·404면 이 작업을 바로 멈춘다(넘어갔거나 끝남). */
+  private async post(job: Running, action: string, body = {}): Promise<'ok' | 'gone' | 'error'> {
+    const ctrl = new AbortController();
+    const timer = this.d.setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
+    const head = `작업 #${job.offer.id}: ${action}`;
+    try {
+      const res = await this.d.fetch(`${this.d.url}/v1/worker/jobs/${job.offer.id}/${action}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.d.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+      const { code } = (await res.json().catch(() => ({}))) as { code?: string };
+      if (res.ok) return 'ok';
+      if (res.status !== 404 && res.status !== 409) {
+        this.d.log(`${head} 실패(HTTP ${res.status} ${code ?? ''}).`);
+        return 'error';
+      }
+      this.d.log(`${head} → ${res.status} ${code ?? ''}. 넘어갔거나 끝난 작업이라 멈춰요.`);
+      this.halt(job, 'gone');
+      return 'gone';
+    } catch (e) {
+      this.d.log(`${head} 실패(${(e as Error).message}).`);
+      return 'error';
+    } finally {
+      this.d.clearTimeout(timer);
+    }
+  }
+}
+
+function parseJson(data: string): Record<string, unknown> | undefined {
+  try {
+    const v: unknown = JSON.parse(data);
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** job 이벤트 모양 검사. 저장소 주소·브랜치 검사는 준비할 때 한다(틀리면 fail로 알리려고). */
+export function parseOffer(data: string): Offer | undefined {
+  const o = parseJson(data) as Offer | undefined;
+  const fields = [o?.repo?.name, o?.repo?.url, o?.repo?.rules, o?.branch, o?.title, o?.instruction];
+  if (!o || !Number.isSafeInteger(o.id) || o.id <= 0 || typeof o.resume !== 'boolean') return undefined;
+  if (!fields.every((f) => typeof f === 'string')) return undefined;
+  const { id, repo, branch, title, instruction, resume } = o;
+  const r = { name: repo.name, url: repo.url, rules: repo.rules };
+  return { id, repo: r, branch, title, instruction, resume, attempt: Number(o.attempt) || 1 };
+}
+
+function clip(s: string, max: number): string {
+  const cps = [...s];
+  return cps.length <= max ? s : `${cps.slice(0, max - 1).join('')}…`;
+}
