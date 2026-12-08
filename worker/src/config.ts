@@ -35,8 +35,8 @@ export function loadConfig(opts: {
     throw new ConfigError(
       `서버 주소와 작업자 토큰이 필요해요. 환경 변수 MY_AGENT_URL·MY_AGENT_WORKER_TOKEN을 쓰거나 ${path} 에 {"url": "...", "token": "..."}을 넣어 주세요.`,
     );
-  if (!/^https?:\/\/[^/]/.test(url))
-    throw new ConfigError('서버 주소는 http:// 또는 https://로 시작해야 해요.');
+  if (!isHttpUrl(url))
+    throw new ConfigError('서버 주소는 http:// 또는 https://로 시작하는 올바른 주소여야 해요.');
   if (!/^wk_[A-Za-z0-9_-]+$/.test(token))
     throw new ConfigError(
       '작업자 토큰 모양이 맞지 않아요(wk_로 시작). 앱에서 받은 토큰을 그대로 넣어 주세요.',
@@ -59,3 +59,7 @@ function readFile(path: string): { url?: unknown; token?: unknown } | undefined 
   } catch {}
   throw new ConfigError(`설정 파일이 JSON 객체가 아니에요: ${path}`);
 }
+
+/** http·https이고 URL로 읽히는 주소인지(공백·잘못된 포트 등은 시작할 때 설정 오류로 멈춘다) */
+const isHttpUrl = (url: string) =>
+  !/\s/.test(url) && URL.canParse(url) && /^https?:$/.test(new URL(url).protocol);
