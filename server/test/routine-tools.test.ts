@@ -6,7 +6,13 @@ import { ApprovalService } from '../src/approvals.ts';
 import { ChatService } from '../src/chat.ts';
 import { openDb } from '../src/db.ts';
 import { defaultGrants, type ToolGrant } from '../src/permissions.ts';
-import { ROUTINE_TOOLS, type RoutineToolContext, routineServer, routineTools } from '../src/routine-tools.ts';
+import {
+  ROUTINE_TOOLS,
+  type RoutineToolContext,
+  routineServer,
+  routineToolKit,
+  routineTools,
+} from '../src/routine-tools.ts';
 import { RoutineStore } from '../src/routines.ts';
 import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
@@ -138,7 +144,7 @@ function policy(readOnly = false, grants = defaultGrants(['WebSearch'])) {
       calls.push(call);
       return { behavior: 'allow' };
     },
-    routines: { botId: 'assistant', readOnly },
+    toolKit: routineToolKit({ ...ctxOf(setup().store), readOnly }),
   });
   return { p, calls };
 }
@@ -166,8 +172,8 @@ test('봇 설정에 적지 않으면 보기는 review, 만들기·바꾸기·지
       [ROUTINE_TOOLS.delete, 'ask', undefined, 'news'],
     ],
   );
-  const routines = { botId: 'assistant', readOnly: false };
-  const denied = new ToolPolicy({ grants: [], cwd: '/tmp', routines });
+  const toolKit = routineToolKit(ctxOf(setup().store));
+  const denied = new ToolPolicy({ grants: [], cwd: '/tmp', toolKit });
   assert.equal((await denied.decide(ROUTINE_TOOLS.delete, { id: 1 })).behavior, 'deny', 'gate가 없으면 거절');
   const none = new ToolPolicy({ grants: [], cwd: '/tmp' });
   assert.equal((await none.decide(ROUTINE_TOOLS.list, {})).behavior, 'deny', '루틴 도구를 받지 않은 실행');
@@ -190,6 +196,27 @@ test('봇 설정에 하한보다 느슨하게 적어도 하한으로 올리고, 
   assert.equal(calls.length, 2);
   assert.deepEqual(p.toolsOf(), [ROUTINE_TOOLS.list, ROUTINE_TOOLS.create, ROUTINE_TOOLS.update]);
   assert.deepEqual(p.visibleTools(), ['Agent', 'Task'], 'SDK 기본 도구 목록에는 루틴 도구를 넣지 않는다');
+});
+
+test('묶음이 없거나 묶음에 없는 mcp__ 도구 설정은 빼서, 보여 주지도 허용하지도 않는다', async () => {
+  const other = 'mcp__other__do_thing';
+  const grants: ToolGrant[] = [
+    { name: 'WebSearch', level: 'always' },
+    { name: ROUTINE_TOOLS.list, level: 'review' },
+    { name: other, level: 'always' },
+  ];
+  // 묶음이 없는 실행: mcp__ 설정은 루틴 도구든 다른 것이든 모두 뺀다.
+  const none = new ToolPolicy({ grants, cwd: '/tmp' });
+  assert.deepEqual(none.visibleTools(), ['WebSearch']);
+  assert.deepEqual(none.toolsOf(), ['WebSearch']);
+  assert.equal((await none.decide(ROUTINE_TOOLS.list, {}, undefined, 'n1')).behavior, 'deny');
+  assert.equal((await none.decide(other, {}, undefined, 'n2')).behavior, 'deny');
+  // 루틴 묶음이 붙은 실행: 루틴 도구만 남고, 다른 묶음의 mcp__ 도구는 뺀다.
+  const { p } = policy(false, grants);
+  assert.equal(p.toolsOf().includes(other), false);
+  assert.equal(p.visibleTools().includes(other), false);
+  assert.equal(p.toolsOf().includes(ROUTINE_TOOLS.list), true);
+  assert.equal((await p.decide(other, {}, undefined, 'k1')).behavior, 'deny');
 });
 
 test('모르는 봇(빈 id 포함)이 부른 루틴 도구는 승인 요청 없이 거절한다', async () => {
@@ -244,7 +271,7 @@ test('SdkRunner는 루틴 MCP 서버를 query()에 넘기고, 맡은 봇에도 �
   await drain(base);
   assert.equal(options.mcpServers === undefined, true, '루틴 맥락이 없으면 MCP 서버도 없다');
 
-  await drain({ ...base, routines: ctxOf(store) });
+  await drain({ ...base, toolKit: routineToolKit(ctxOf(store)) });
   const servers = options.mcpServers as Record<string, { type: string; name: string }>;
   assert.equal(servers.routines?.type, 'sdk');
   assert.equal(servers.routines?.name, 'routines');
@@ -263,13 +290,13 @@ test('SdkRunner는 루틴 MCP 서버를 query()에 넘기고, 맡은 봇에도 �
   assert.equal(out.hookSpecificOutput.permissionDecision, 'allow');
   assert.deepEqual(out.hookSpecificOutput.updatedInput, { ...X, schedule: daily, botId: 'assistant' });
 
-  await drain({ ...base, routines: { ...ctxOf(store), readOnly: true } });
+  await drain({ ...base, toolKit: routineToolKit({ ...ctxOf(store), readOnly: true }) });
   assert.deepEqual((options.agents as typeof agents).news?.tools, ['WebSearch', ROUTINE_TOOLS.list]);
 
   // 막은 루틴 도구는 맡은 봇에게 보이지 않고, 모두 막으면 MCP 서버도 넘기지 않는다.
   const blockAll = Object.values(ROUTINE_TOOLS).map((name) => ({ name, level: 'block' as const }));
   const blocked = { ...news, grants: [...news.grants, blockAll[0] as ToolGrant] };
-  await drain({ ...base, agents: { news: blocked }, routines: ctxOf(store) });
+  await drain({ ...base, agents: { news: blocked }, toolKit: routineToolKit(ctxOf(store)) });
   assert.deepEqual((options.agents as typeof agents).news?.tools, [
     'WebSearch',
     ...Object.values(ROUTINE_TOOLS).slice(1),
@@ -278,7 +305,7 @@ test('SdkRunner는 루틴 MCP 서버를 query()에 넘기고, 맡은 봇에도 �
     ...base,
     grants: blockAll,
     agents: { news: { ...news, grants: blockAll } },
-    routines: ctxOf(store),
+    toolKit: routineToolKit(ctxOf(store)),
   });
   assert.equal(options.mcpServers, undefined);
 });
@@ -326,15 +353,25 @@ test('SDK MCP 서버로 붙이면 도구 4개가 모두 보이고, 입력 모양
 test('대화는 루틴 도구를 받고, 예약 실행은 보기만 받는다', async () => {
   const { db, store: routines } = setup();
   const runner = new FakeRunner();
+  const ctxs: RoutineToolContext[] = [];
   const chat = new ChatService(new Store(db, 1), runner, {
     ...{ model: 'sonnet', cwd: '/tmp', userName: '상훈', timezone: SEOUL },
     runs: new RunStore(db, 1),
     approvals: new ApprovalService(db, 1),
-    routines,
+    // app.ts와 같은 연결. 만든 맥락을 남겨서 대화가 넘긴 값을 본다.
+    toolKit: (run) => {
+      const ctx = { store: routines, timeZone: SEOUL, ...run };
+      ctxs.push(ctx);
+      return routineToolKit(ctx);
+    },
   });
   await chat.send('매일 7시에 기사 찾아 줘');
   await chat.send('지시', () => {}, 'assistant', { source: 'routine' });
-  const [fromChat, fromRoutine] = runner.calls.map((c) => c.routines);
+  assert.equal(
+    runner.calls.every((c) => c.toolKit?.server === 'routines'),
+    true,
+  );
+  const [fromChat, fromRoutine] = ctxs;
   assert.equal(fromChat?.store, routines);
   assert.equal(fromChat?.botId, 'assistant');
   assert.equal(fromChat?.timeZone, SEOUL);

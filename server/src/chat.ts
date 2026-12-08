@@ -6,13 +6,15 @@ import type {
   Decision,
   Gate,
   GateCall,
+  ToolKit,
 } from './agent/runner.ts';
-import type { Approval, ApprovalService } from './approvals.ts';
+import type { ApprovalService } from './approvals.ts';
+import { UnknownBotError } from './core/errors.ts';
+import type { ChatEvent } from './core/events.ts';
 import { defaultGrants, type ToolGrant } from './permissions.ts';
-import type { RoutineStore } from './routines.ts';
 import type { Run, RunStore } from './runs.ts';
 import type { Message, MessageSource, Store } from './store.ts';
-import type { Task, TaskStore } from './tasks.ts';
+import type { TaskStore } from './tasks.ts';
 
 export const ASSISTANT_ID = 'assistant';
 
@@ -68,8 +70,8 @@ export type ChatOptions = {
   };
   /** 위임한 일을 기록할 곳 */
   tasks?: TaskStore;
-  /** 있으면 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인). */
-  routines?: RoutineStore;
+  /** 있으면 실행마다 이 도구 묶음(예: 루틴 도구)을 봇에게 준다. */
+  toolKit?: (run: ToolKitRun) => ToolKit;
   /** 대화 실행 상태를 기록할 곳 */
   runs: RunStore;
   /** 동시에 돌 수 있는 실행 수(기본 3). 같은 봇의 실행은 이와 상관없이 항상 하나씩이다. */
@@ -95,15 +97,15 @@ export function explainRunError(e: Error): string {
   return `비서를 부르지 못했어요: ${e.message}`;
 }
 
-export type ChatEvent =
-  | { type: 'user'; message: Message }
-  | { type: 'text'; text: string }
-  | { type: 'tool'; name: string }
-  | { type: 'task'; task: Task }
-  | { type: 'done'; message: Message }
-  | { type: 'error'; message: string }
-  | { type: 'run'; run: Run }
-  | { type: 'approval'; approval: Approval };
+/** 도구 묶음을 만들 때 넘기는 실행 정보 */
+export type ToolKitRun = {
+  /** 지금 답하는 봇 */
+  botId: string;
+  /** 이 회원에게 있는 봇인지 */
+  hasBot: (id: string) => boolean;
+  /** 사용자가 보낸 대화가 아닌 실행(루틴 등)이면 true. 묶음은 보기만 열어야 한다. */
+  readOnly: boolean;
+};
 
 /** reply가 null이면 조용히(silentReply로) 끝나 남긴 답이 없다. */
 type Answer = { reply: Message | null; run: Run | undefined };
@@ -147,8 +149,6 @@ class Limit {
     }
   }
 }
-
-export class UnknownBotError extends Error {}
 
 /**
  * 사용자 메시지를 봇에게 보내고 답을 기록한다. 봇마다 대화 스레드와 세션이 따로다.
@@ -306,14 +306,12 @@ export class ChatService {
           cwd: this.opts.cwd,
           agents: this.opts.bots?.delegates(bot.id),
           gate: this.gate(bot, runId, emit),
-          routines: this.opts.routines && {
-            store: this.opts.routines,
-            hasBot: (id) => this.hasBot(id),
+          toolKit: this.opts.toolKit?.({
             botId: bot.id,
-            timeZone: this.opts.timezone,
+            hasBot: (id) => this.hasBot(id),
             // 루틴이 보낸 실행은 루틴을 만들거나 바꾸지 못한다(루틴이 루틴을 끝없이 늘리지 않게).
             readOnly: input.source !== 'chat',
-          },
+          }),
         })) {
           received = true;
           if (e.type === 'done') done = e;

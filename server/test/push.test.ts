@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Accounts, sessionHash } from '../src/accounts.ts';
 import type { Approval } from '../src/approvals.ts';
-import type { ChatEvent } from '../src/chat.ts';
+import type { ChatEvent } from '../src/core/events.ts';
 import { openDb } from '../src/db.ts';
 import {
   EXPO_PUSH_URL,

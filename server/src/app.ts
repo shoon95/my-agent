@@ -6,14 +6,16 @@ import { Accounts, sessionHash, type User } from './accounts.ts';
 import { type AgentRunner, SdkRunner } from './agent/runner.ts';
 import { APPROVAL_STATUSES, ApprovalService, type ApprovalStatus } from './approvals.ts';
 import { type BotInput, BotRegistry } from './bots.ts';
-import { ASSISTANT_ID, type ChatEvent, ChatService, UnknownBotError } from './chat.ts';
+import { ASSISTANT_ID, ChatService } from './chat.ts';
 import type { Config } from './config.ts';
-import { AppError } from './core/errors.ts';
+import { AppError, UnknownBotError } from './core/errors.ts';
+import type { ChatEvent } from './core/events.ts';
 import { type Db, schemaVersion } from './db.ts';
 import { EventHub } from './events.ts';
 import { clientAddress, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
 import { type FetchLike, isExpoPushToken, PushSender, PushTokens, pushFor } from './push.ts';
+import { routineToolKit } from './routine-tools.ts';
 import { RoutineScheduler, RoutineStore, seedExampleRoutines } from './routines.ts';
 import { RunStore } from './runs.ts';
 import { getSettings, updateSettings } from './settings.ts';
@@ -35,7 +37,7 @@ export type Scope = {
 
 export type App = {
   server: Server;
-  router: Router;
+  router: Router<User>;
   db: Db;
   accounts: Accounts;
   /** 회원의 기기로 푸시 알림을 보낸다(먼저 말 걸기 같은 다른 기능도 쓴다). */
@@ -83,7 +85,7 @@ export function createApp(
   const now = opts.now ?? Date.now;
   const startedAt = Date.now();
   const accounts = new Accounts(db, config.signupCode);
-  const router = new Router((header) => accounts.authenticate(header), config.corsOrigins);
+  const router = new Router<User>((header) => accounts.authenticate(header), config.corsOrigins);
   const pushTokens = new PushTokens(db);
   const push = new PushSender(pushTokens, { fetch: opts.pushFetch, accessToken: config.expoAccessToken });
   /** 세션(토큰 해시)별로 열린 이벤트 채널. 로그아웃하면 그 세션의 채널을 닫는다. */
@@ -120,7 +122,8 @@ export function createApp(
       tasks,
       runs,
       approvals,
-      routines,
+      // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
+      toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       onEvent: (botId, runId, e) => {

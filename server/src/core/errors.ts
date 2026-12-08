@@ -20,3 +20,6 @@ export class AppError extends Error {
     this.code = code;
   }
 }
+
+/** 없는 봇을 불렀다. 대화와 루틴이 같이 쓴다. */
+export class UnknownBotError extends Error {}

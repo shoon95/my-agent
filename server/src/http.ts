@@ -1,21 +1,21 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { User } from './accounts.ts';
 import { AppError, type ErrorKind } from './core/errors.ts';
 
-export type Ctx = {
+/** U는 로그인한 회원 타입이다. http는 회원이 무엇인지 모르고 authenticate가 돌려준 값을 넘길 뿐이다. */
+export type Ctx<U> = {
   req: IncomingMessage;
   res: ServerResponse;
   params: Record<string, string>;
   url: URL;
   /** 로그인한 회원 */
-  user: User;
+  user: U;
 };
 
-export type Handler = (ctx: Ctx) => unknown | Promise<unknown>;
+export type Handler<U> = (ctx: Ctx<U>) => unknown | Promise<unknown>;
 /** 로그인 없이 여는 경로의 핸들러. user가 없다는 것을 타입으로 막는다. */
-export type PublicHandler = (ctx: Omit<Ctx, 'user'>) => unknown | Promise<unknown>;
+export type PublicHandler = (ctx: Omit<Ctx<unknown>, 'user'>) => unknown | Promise<unknown>;
 
-type Route = { method: string; parts: string[]; handler: Handler; public: boolean };
+type Route<U> = { method: string; parts: string[]; handler: Handler<U>; public: boolean };
 
 /** 규칙 오류 종류 → HTTP 상태 코드. 응답 본문 모양({error:{code,message}})은 HttpError와 같다. */
 export const STATUS_OF: Record<ErrorKind, number> = {
@@ -40,46 +40,46 @@ export class HttpError extends Error {
 }
 
 /** 작은 라우터. 경로의 `:이름` 조각은 params로 받는다. public이 아닌 경로는 로그인 세션이 있어야 한다. */
-export class Router {
-  private routes: Route[] = [];
-  private readonly authenticate: (authorization: string | undefined) => User | null;
+export class Router<U> {
+  private routes: Route<U>[] = [];
+  private readonly authenticate: (authorization: string | undefined) => U | null;
   private readonly corsOrigins: Set<string>;
 
-  constructor(authenticate: (authorization: string | undefined) => User | null, corsOrigins: string[] = []) {
+  constructor(authenticate: (authorization: string | undefined) => U | null, corsOrigins: string[] = []) {
     this.authenticate = authenticate;
     this.corsOrigins = new Set(corsOrigins);
   }
 
-  get(path: string, handler: Handler) {
+  get(path: string, handler: Handler<U>) {
     return this.add('GET', path, handler, false);
   }
 
-  post(path: string, handler: Handler) {
+  post(path: string, handler: Handler<U>) {
     return this.add('POST', path, handler, false);
   }
 
-  put(path: string, handler: Handler) {
+  put(path: string, handler: Handler<U>) {
     return this.add('PUT', path, handler, false);
   }
 
-  patch(path: string, handler: Handler) {
+  patch(path: string, handler: Handler<U>) {
     return this.add('PATCH', path, handler, false);
   }
 
-  delete(path: string, handler: Handler) {
+  delete(path: string, handler: Handler<U>) {
     return this.add('DELETE', path, handler, false);
   }
 
   /** 로그인 없이 여는 경로(헬스 체크, 가입, 로그인) */
   publicGet(path: string, handler: PublicHandler) {
-    return this.add('GET', path, handler as Handler, true);
+    return this.add('GET', path, handler as Handler<U>, true);
   }
 
   publicPost(path: string, handler: PublicHandler) {
-    return this.add('POST', path, handler as Handler, true);
+    return this.add('POST', path, handler as Handler<U>, true);
   }
 
-  private add(method: string, path: string, handler: Handler, isPublic: boolean) {
+  private add(method: string, path: string, handler: Handler<U>, isPublic: boolean) {
     this.routes.push({ method, parts: split(path), handler, public: isPublic });
     return this;
   }
@@ -112,7 +112,7 @@ export class Router {
       if (!found.route.public && !user) {
         throw new HttpError(401, 'unauthorized', '로그인이 필요해요.');
       }
-      const body = await found.route.handler({ req, res, params: found.params, url, user: user as User });
+      const body = await found.route.handler({ req, res, params: found.params, url, user: user as U });
       if (!res.headersSent && body !== undefined) sendJson(res, 200, body);
     } catch (e) {
       if (res.headersSent) {

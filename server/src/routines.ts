@@ -1,6 +1,6 @@
 import type { SQLInputValue } from 'node:sqlite';
-import { type ChatService, UnknownBotError } from './chat.ts';
-import { AppError } from './core/errors.ts';
+import { AppError, UnknownBotError } from './core/errors.ts';
+import type { ChatEvent } from './core/events.ts';
 import type { Db } from './db.ts';
 import type { Run } from './runs.ts';
 import { localDayStart, nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
@@ -253,10 +253,20 @@ export function routinePrompt(r: Pick<Routine, 'name' | 'instruction' | 'quiet'>
   return `${head}\n\n${r.instruction}`;
 }
 
+/** 루틴이 쓰는 대화 서비스의 모양(ChatService가 채운다). 없는 봇이면 UnknownBotError를 던진다. */
+export interface RoutineChat {
+  send(
+    text: string,
+    listener: (e: ChatEvent) => void,
+    botId: string,
+    opts: { source: 'routine'; prompt: string; silentReply?: string; proactive: boolean },
+  ): Promise<unknown>;
+}
+
 export type RoutineSchedulerOptions = {
   timeZone: string;
   /** 회원의 대화 서비스(봇별 차례를 지키려고 앱과 같은 것을 쓴다). 회원이 없으면 undefined */
-  chat: (userId: number) => ChatService | undefined;
+  chat: (userId: number) => RoutineChat | undefined;
   now?: () => number;
   /** 한 회원의 루틴이 하루에 스스로 돌 수 있는 횟수(조용히 끝난 실행도 센다). 기본 100 */
   dailyRunLimit?: number;
