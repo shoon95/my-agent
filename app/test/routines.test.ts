@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Routine, RoutineRun } from '../src/features/routines/api.ts';
 import { changedFields, draftFromRoutine, emptyDraft, normalizeTime, type RoutineDraft, validateRoutine } from '../src/features/routines/form.ts';
-import { describeSchedule, formatUpcoming, nextText, routineRows, runSummary } from '../src/features/routines/format.ts';
+import { describeSchedule, formatUpcoming, hasRunning, nextText, routineRows, runSummary } from '../src/features/routines/format.ts';
 
 const now = new Date(2026, 11, 8, 15, 0).getTime();
 const routine = (extra: Partial<Routine> = {}): Routine => ({
@@ -118,4 +118,11 @@ test('예약 목록은 봇 순서대로 묶고, 목록에 없는 봇은 뒤에 �
     ['ASSISTANT(1)', 'r-2', 'CODER(1)', 'r-1', 'GONE(1)', 'r-3'],
   );
   assert.equal(routineRows([], ['assistant'], String)[0].kind, 'empty');
+});
+
+test('도는 실행이 맨 위가 아니어도(뒤에 건너뜀이 쌓여도) 실행 중으로 본다', () => {
+  const run = (id: number, status: RoutineRun['status']): RoutineRun => ({ id, routineId: 1, runId: null, status, note: null, createdAt: id });
+  assert.equal(hasRunning([run(3, 'skipped'), run(2, 'running'), run(1, 'done')]), true);
+  assert.equal(hasRunning([run(3, 'skipped'), run(2, 'done')]), false);
+  assert.equal(hasRunning([]), false);
 });

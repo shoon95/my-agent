@@ -81,3 +81,8 @@ export function routineRows(routines: Routine[], botIds: string[], botName: (id:
     ];
   });
 }
+
+/** 기록 중 아직 도는 실행이 있는가. 도는 동안 예정 시각이 와서 생긴 "건너뜀" 기록이 위에 쌓일 수 있어 맨 위만 보지 않는다. */
+export function hasRunning(runs: readonly RoutineRun[]): boolean {
+  return runs.some((r) => r.status === 'running');
+}

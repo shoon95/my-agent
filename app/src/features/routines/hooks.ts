@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { ApiError } from '@/shared/api/client';
 import { useLoad, useReloadOnFocus } from '@/shared/useLoad';
-import { type Routine, type RoutineInput, routinesApi } from './api';
+import { type Routine, type RoutineInput, type RoutineRun, routinesApi } from './api';
 import { changedFields } from './form';
+import { hasRunning } from './format';
 
 const NO_LOGIN = () => Promise.reject(new Error('로그인 필요'));
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -63,21 +64,29 @@ export function useRoutineList(botId?: string) {
   return { routines, loading, failed, reload, toggle, pending, errors };
 }
 
-/** 예약 하나와 최근 실행 기록. 지금 실행, 켜기·끄기, 지우기. 실행 중인 기록이 있으면 끝날 때까지 다시 읽는다. */
+/** 예약 하나와 최근 실행 기록. 지금 실행, 켜기·끄기. 실행 중인 기록이 있으면 끝날 때까지 다시 읽는다. */
 export function useRoutine(id: number) {
   const { token } = useAuth();
   const load = useCallback(async () => {
     if (!token) return NO_LOGIN();
-    const [{ routines }, { runs }] = await Promise.all([routinesApi.list(token), routinesApi.runs(token, id)]);
-    return { routine: routines.find((r) => r.id === id) ?? null, runs };
+    // 목록에 없으면(지워짐) 실행 기록을 읽지 않고 "없는 예약"으로 보인다. 읽는 사이 지워져 404가 와도 같다.
+    const { routines } = await routinesApi.list(token);
+    const routine = routines.find((r) => r.id === id) ?? null;
+    if (!routine) return { routine: null, runs: [] as RoutineRun[] };
+    try {
+      return { routine, runs: (await routinesApi.runs(token, id)).runs };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return { routine: null, runs: [] as RoutineRun[] };
+      throw e;
+    }
   }, [token, id]);
   const { data, loading, failed, reload } = useLoad(load);
   useReloadOnFocus(reload);
   const { toggle, apply, pending, errors } = useToggle(data);
-  const [acting, setActing] = useState<'run' | 'remove' | null>(null);
+  const [acting, setActing] = useState<'run' | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
 
-  const running = data?.runs[0]?.status === 'running';
+  const running = hasRunning(data?.runs ?? []);
   // 돌던 실행이 끝나면 "시작했어요·이미 실행 중이에요" 안내를 지운다(결과는 아래 기록에 보인다).
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -106,22 +115,6 @@ export function useRoutine(id: number) {
     }
   }, [token, id, acting, reload]);
 
-  /** 지웠으면 true */
-  const remove = useCallback(async () => {
-    if (!token || acting) return false;
-    setActing('remove');
-    setNotice(null);
-    try {
-      await routinesApi.remove(token, id);
-      return true;
-    } catch (e) {
-      setNotice({ text: errorText(e, '지우지 못했어요. 다시 눌러 주세요.'), error: true });
-      return false;
-    } finally {
-      setActing(null);
-    }
-  }, [token, id, acting]);
-
   const routine = data?.routine ? apply(data.routine) : (data?.routine ?? null);
   return {
     routine,
@@ -133,7 +126,6 @@ export function useRoutine(id: number) {
     toggling: id in pending,
     toggleError: errors[id] ?? null,
     runNow,
-    remove,
     acting,
     notice,
   };

@@ -1,5 +1,4 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBotNames } from '@/features/chat/chat';
@@ -8,22 +7,17 @@ import { useRoutine } from '@/features/routines/hooks';
 import { KindTag, Toggle } from '@/features/routines/parts';
 import { formatWhen } from '@/shared/format';
 import { space, text, useTheme } from '@/shared/ui/theme';
-import { Button, ErrorText, goBack, LoadFailed, MoreText, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
+import { Button, ErrorText, LoadFailed, MoreText, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
 import { useNow } from '@/shared/ui/useNow';
 
-/** 예약 자세히: 일정과 지시, 켜기·끄기, 지금 한 번 실행, 고치기·지우기, 최근 실행 기록 20건 */
+/** 예약 자세히: 일정과 지시, 켜기·끄기, 지금 한 번 실행, 고치기, 최근 실행 기록 20건 */
 export default function RoutineDetail() {
   const c = useTheme();
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const r = useRoutine(id);
   const botName = useBotNames();
   const now = useNow(true, 30_000);
-  const [confirming, setConfirming] = useState(false);
   const routine = r.routine;
-
-  async function remove() {
-    if (await r.remove()) goBack('/routines');
-  }
 
   const facts = routine
     ? [
@@ -85,17 +79,6 @@ export default function RoutineDetail() {
                 </View>
               );
             })}
-            <View style={{ paddingTop: space.xl, gap: space.sm }}>
-              {confirming ? (
-                <>
-                  <Text style={[text.small, { color: c.ink }]}>이 예약을 지울까요? 실행 기록도 함께 사라지고 되돌릴 수 없어요.</Text>
-                  <Button label="지우기" variant="danger" onPress={remove} loading={r.acting === 'remove'} />
-                  <Button label="그만두기" variant="outline" onPress={() => setConfirming(false)} />
-                </>
-              ) : (
-                <Button label="예약 지우기" variant="outline" onPress={() => setConfirming(true)} />
-              )}
-            </View>
           </>
         ) : null}
       </ScrollView>
