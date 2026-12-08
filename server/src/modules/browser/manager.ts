@@ -401,7 +401,8 @@ export class BrowserProfile {
   /** 모델에게 줄 글에서 서버가 넣은 값을 가린다(주소에 실린 URL 인코딩 모양도). */
   private mask(text: string): string {
     let out = text;
-    for (const v of this.hidden) {
+    // 긴 값부터 가린다(아이디가 비밀번호 앞부분이면 비밀번호 나머지가 남지 않게). 주소에 실린 URL 인코딩 모양도 가린다.
+    for (const v of [...this.hidden].sort((a, b) => b.length - a.length)) {
       const url = encodeURIComponent(v);
       for (const form of [v, url, url.replace(/%20/g, '+')]) out = out.split(form).join('[가림]');
     }
@@ -486,10 +487,18 @@ export class BrowserProfile {
     const page = this.need();
     await page.waitForLoadState('load', { timeout: 5000 }).catch(() => {});
     await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
-    const infos = await inputsOf(page).then(
-      (r) => r.infos,
-      () => [],
-    );
+    // 칸을 못 읽은 것을 "로그인 칸이 사라짐(성공)"으로 보지 않는다. 한 번 더 읽고도 못 읽으면 결과를 모른다고 끝낸다(실패로 세지 않고 저장하지 않는다).
+    const read = () => inputsOf(page).then((r) => r.infos);
+    const infos = await read().catch(async () => {
+      await new Promise((r) => setTimeout(r, 1000));
+      return read().catch(() => {
+        throw new AppError(
+          'conflict',
+          'page_unreadable',
+          '넣고 제출했지만 페이지를 읽지 못해 로그인됐는지 몰라요. browser_read로 확인해 주세요.',
+        );
+      });
+    });
     return { ok: ok(infos), page: this.mask(await summary(page)) };
   }
 
@@ -649,7 +658,13 @@ const isPassword = (el: Locator) =>
 /** 이보다 짧은 값은 가리지 않는다(흔한 글까지 가리지 않게). */
 const MIN_HIDDEN = 4;
 const STALE = () => new AppError('conflict', 'stale', '페이지가 바뀌었어요. 다시 읽어 주세요.');
-const originOf = (page: Page) => new URL(page.url()).origin;
+/** 지금 탭의 출처. http·https 페이지가 아니면(about:blank, data: 등 origin이 'null') 로그인 값을 넣지 않게 거절한다. */
+export function originOf(page: Pick<Page, 'url'>): string {
+  const u = new URL(page.url());
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.origin === 'null')
+    throw new AppError('conflict', 'bad_origin', '로그인 값은 http·https 페이지에만 넣을 수 있어요.');
+  return u.origin;
+}
 
 /** 값을 넣기 직전 검사: 지금 탭이 요청·저장한 사이트와 scheme+host+port까지 같아야 한다. */
 function sameOrigin(page: Page, origin: string) {
@@ -671,7 +686,7 @@ async function secretFill(fn: () => Promise<void>) {
   }
 }
 
-/** 보이는 입력칸 하나. k는 보이는 input 중 순서, key는 이름·id·자동완성으로 만든 표시(제출 뒤 같은 칸이 남았는지 볼 때). */
+/** 보이는 입력칸 하나. k는 보이는 input 중 순서, key는 이름·id·자동완성·칸 이름으로 만든 표시(제출 뒤 같은 칸이 남았는지 볼 때). */
 type InputInfo = {
   k: number;
   type: string;
@@ -692,10 +707,12 @@ async function inputsOf(page: Page): Promise<{ all: Locator; infos: InputInfo[] 
       const i = e as HTMLInputElement;
       // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 칸 이름만 쓴다.
       const label = i.labels?.[0]?.innerText || i.getAttribute('aria-label') || i.placeholder || i.name || '';
+      const shown = label.replace(/\s+/g, ' ').trim().slice(0, 40);
       return {
-        ...{ k, type: i.type, ac: i.autocomplete, label: label.replace(/\s+/g, ' ').trim().slice(0, 40) },
+        ...{ k, type: i.type, ac: i.autocomplete, label: shown },
         form: i.form ? Array.from(document.forms).indexOf(i.form) : -1,
-        key: [i.name, i.id, i.autocomplete].join('|'),
+        // 칸 이름까지 넣어, 속성 없는 코드 칸과 다음 화면의 속성 없는 검색창을 같은 칸으로 보지 않는다.
+        key: [i.name, i.id, i.autocomplete, shown].join('|'),
         off: i.disabled || i.readOnly,
       };
     }),

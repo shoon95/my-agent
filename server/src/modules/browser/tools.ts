@@ -145,7 +145,7 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
         '너는 코드를 보거나 대화로 묻지 않는다. 사용자가 답할 때까지 최대 10분 기다린다.',
       {
         ref: z.string().optional().describe('코드 칸의 [ref=…] 값. 모르면 비워 두면 서버가 찾는다.'),
-        bot: FILLED,
+        ...{ bot: FILLED, page: FILLED, target: FILLED },
       },
       async (a) => attempt(() => on(a.bot, (p) => code(ctx, a.bot as string, p, a.ref || undefined))),
     ),
@@ -221,7 +221,7 @@ async function login(ctx: BrowserToolContext, bot: string, p: BrowserProfile): P
   if (logins.blocked(bot, form.origin)) return BLOCKED;
   const saved = logins.savedPassword(bot, form.origin);
   if (saved) {
-    const r = await p.fillLogin(form.origin, saved.username, saved.password);
+    const r = await p.fillLogin(form.origin, saved.username || undefined, saved.password);
     const failures = logins.record(bot, form.origin, r.ok);
     if (r.ok) return `저장한 로그인으로 로그인했어요.\n${r.page}`;
     if (failures >= MAX) return BLOCKED;
