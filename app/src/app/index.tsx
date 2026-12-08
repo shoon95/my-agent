@@ -49,7 +49,9 @@ export default function Home() {
         accessibilityRole="toolbar"
         style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}
       >
+        <NavChip label="할 일" onPress={() => router.push('/tasks')} />
         <NavChip label="승인" count={pending} onPress={() => router.push('/approvals')} />
+        <NavChip label="사용량" onPress={() => router.push('/usage')} />
       </View>
       <FlatList
         data={bots ?? []}
