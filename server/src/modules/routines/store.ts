@@ -397,7 +397,8 @@ export class RoutineScheduler {
       this.record(r.id, 'skipped', note, now);
     } else if (r.kind === 'check' && this.chattedRecently(r.userId, now))
       this.record(r.id, 'skipped', `최근 ${RECENT_CHAT_MS / 60_000}분 안에 대화해서 끼어들지 않았어요.`, now);
-    else this.launch(r, now, true);
+    // 다음 때가 없어 방금 끈 루틴(once, endAt 직전 마지막 실행)은 꺼진 채로 넘긴다. 판단 뒤 다시 볼 때 '그 사이 꺼짐'과 구분한다.
+    else this.launch({ ...r, enabled: next !== null }, now, true);
   }
 
   /** 사용자가 최근 RECENT_CHAT_MS 안에 직접 보낸 메시지가 있는지(어느 봇에게든) */
@@ -477,7 +478,7 @@ export class RoutineScheduler {
   /** 판단 뒤 보내면 안 되는 까닭(없으면 null). 시작할 때 본 규칙 중 판단하는 동안 바뀔 수 있는 것만 다시 본다. */
   private blockedAfterJudge(r: Owned, now: number): string | null {
     const [cur] = select(this.db, 'id = ?', r.id);
-    if (!cur || cur.kind !== 'check' || (!cur.enabled && cur.schedule.kind !== 'once'))
+    if (!cur || cur.kind !== 'check' || (r.enabled && !cur.enabled))
       return '판단하는 동안 루틴이 바뀌거나 꺼졌어요.';
     if (this.chattedRecently(r.userId, now)) return `판단하는 동안 대화가 시작돼서 끼어들지 않았어요.`;
     const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;

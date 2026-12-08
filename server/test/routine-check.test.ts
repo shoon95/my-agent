@@ -136,6 +136,16 @@ test('판단하는 동안 대화가 시작됐거나 루틴이 꺼졌거나 상�
   }
 });
 
+test('마지막 실행(once, endAt 직전)으로 스스로 꺼진 check 루틴도 판단이 말하자면 보낸다', async () => {
+  for (const change of [{ endAt: NOON + 10 * MIN }, { schedule: { kind: 'once', at: NOON } }]) {
+    const t = setup(async () => true);
+    t.store.update(t.r.id, change, NOON - 30 * MIN);
+    const h = await t.run();
+    assert.deepEqual([h?.status, t.sent.length], ['done', 1], JSON.stringify(change));
+    assert.equal(t.store.get(t.r.id)?.enabled, false, '다음 때가 없으니 꺼진다');
+  }
+});
+
 test('하루 자동 실행 상한은 check 판단 호출(usage의 check)도 센다', async () => {
   const t = setup(async () => true, 2);
   const add = t.db.prepare(
