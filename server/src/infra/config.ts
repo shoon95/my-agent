@@ -22,6 +22,10 @@ export type Config = {
   routineDailyRunLimit: number;
   /** Expo 푸시 보안 설정을 켰을 때 쓰는 접근 토큰. 없으면 토큰 없이 보낸다. */
   expoAccessToken?: string;
+  /** 회원 한 명의 하루 사용 한도 기본값(USD 요금 환산). 없으면 한도가 없다. 관리자가 회원마다 바꿀 수 있다. */
+  dailyLimitUsd?: number;
+  /** 관리자 회원의 이메일(소문자). 관리자만 구성원의 하루 한도를 바꾼다. */
+  adminEmails?: string[];
 };
 
 export class ConfigError extends Error {}
@@ -51,6 +55,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       `ROUTINE_DAILY_RUN_LIMIT는 1~10000 사이 정수여야 해요: ${env.ROUTINE_DAILY_RUN_LIMIT}`,
     );
   }
+  const dailyLimitUsd = env.DAILY_LIMIT_USD?.trim() ? Number(env.DAILY_LIMIT_USD.trim()) : undefined;
+  if (dailyLimitUsd !== undefined && !(dailyLimitUsd >= 0 && dailyLimitUsd <= 10_000)) {
+    throw new ConfigError(
+      `DAILY_LIMIT_USD는 0~10000 사이 숫자예요(비우면 한도 없음): ${env.DAILY_LIMIT_USD}`,
+    );
+  }
   return {
     signupCode,
     port,
@@ -71,5 +81,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxConcurrentRuns,
     routineDailyRunLimit,
     expoAccessToken: env.EXPO_ACCESS_TOKEN?.trim() || undefined,
+    dailyLimitUsd,
+    adminEmails: (env.ADMIN_EMAILS ?? '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean),
   };
 }

@@ -40,6 +40,8 @@ export type ChatOptions = {
   lightModel?: string;
   /** 모든 이벤트를 받는다(회원 이벤트 채널 등). 여기서 난 오류는 실행을 멈추지 않는다. */
   onEvent?: (botId: string, runId: number, e: ChatEvent) => void;
+  /** 새 실행을 시작해도 되는지 본다. 안 되면 AppError를 던진다(예: 하루 사용 한도). */
+  admit?: () => void;
 };
 
 /** 도구 묶음을 만들 때 넘기는 실행 정보 */
@@ -102,6 +104,11 @@ export class ChatService {
     return bot;
   }
 
+  /** 새 실행을 시작할 수 있는지 본다(안 되면 AppError). send도 부르지만, 응답을 열기 전에 거절하려면 먼저 부른다. */
+  admit(): void {
+    this.opts.admit?.();
+  }
+
   private hasBot(botId: string): boolean {
     try {
       this.bot(botId);
@@ -115,6 +122,7 @@ export class ChatService {
   /**
    * 사용자 메시지와 실행(queued)을 바로 기록하고 user·run 이벤트를 보낸 뒤, 봇의 차례를 기다려 답한다.
    * 이벤트 순서: user → run(queued) → run(running) → text·tool·task → done 또는 error → run(done·failed).
+   * 시작할 수 없으면(admit) 아무것도 기록하지 않고 바로 던진다.
    */
   send(
     text: string,
@@ -123,6 +131,7 @@ export class ChatService {
     opts: SendOptions = {},
   ): Promise<Message | null> {
     const bot = this.bot(botId);
+    this.admit();
     const source = opts.source ?? 'chat';
     const now = Date.now();
     const { user, run } = this.store.transaction(() => {
