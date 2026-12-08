@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { memo, useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseFocusId } from '@/features/approvals/format';
@@ -29,6 +29,9 @@ export default function HandoffScreen() {
   const [focused, setFocused] = useState(true);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
   const [draft, setDraft] = useState('');
+  /** 돌려주기 전에 보내던 입력을 기다리는 중. 그사이 새 입력·버튼을 막는다(돌려준 뒤에 닿으면 not_active가 된다). */
+  const [closing, setClosing] = useState<'done' | 'deny' | null>(null);
+  const closingRef = useRef(false);
   const { send, ended: onEnd, reload, flush, error, setError } = useHandoffInput(id);
 
   useFocusEffect(
@@ -42,7 +45,12 @@ export default function HandoffScreen() {
     return () => sub.remove();
   }, []);
 
-  const onTap = useCallback((r: { x: number; y: number }) => send({ type: 'click', ...r }), [send]);
+  const onTap = useCallback(
+    (r: { x: number; y: number }) => {
+      if (!closingRef.current) send({ type: 'click', ...r });
+    },
+    [send],
+  );
 
   function sendText() {
     const made = textInput(draft);
@@ -54,9 +62,16 @@ export default function HandoffScreen() {
   async function finish(what: 'done' | 'deny') {
     setDraft('');
     // 돌려주기는 보내던 입력이 서버에 닿은 뒤에 보낸다(마지막 입력이 빠진 채 봇에게 가지 않게).
-    if (what === 'done') await flush();
-    const h = what === 'done' ? await action.done() : await action.deny();
-    if (h) goBack('/approvals');
+    closingRef.current = true;
+    setClosing(what);
+    try {
+      if (what === 'done') await flush();
+      const h = what === 'done' ? await action.done() : await action.deny();
+      if (h) goBack('/approvals');
+    } finally {
+      closingRef.current = false;
+      setClosing(null);
+    }
   }
 
   if (!handoff || !token) {
@@ -99,7 +114,7 @@ export default function HandoffScreen() {
     );
   }
 
-  const off = action.sending !== null;
+  const off = action.sending !== null || closing !== null;
   return (
     <Shell>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -142,7 +157,7 @@ export default function HandoffScreen() {
               <Button label="그만두기" variant="outline" accessibilityLabel="그만두기(거절)" loading={action.sending === 'deny'} disabled={off} onPress={() => void finish('deny')} />
             </View>
             <View style={{ flex: 1 }}>
-              <Button label="돌려주기" accessibilityLabel={`${name}에게 돌려주기`} loading={action.sending === 'done'} disabled={off} onPress={() => void finish('done')} />
+              <Button label="돌려주기" accessibilityLabel={`${name}에게 돌려주기`} loading={action.sending === 'done' || closing === 'done'} disabled={off} onPress={() => void finish('done')} />
             </View>
           </View>
         </ScrollView>
