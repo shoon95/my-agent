@@ -198,6 +198,27 @@ test('봇 설정에 하한보다 느슨하게 적어도 하한으로 올리고, 
   assert.deepEqual(p.visibleTools(), ['Agent', 'Task'], 'SDK 기본 도구 목록에는 루틴 도구를 넣지 않는다');
 });
 
+test('묶음이 없거나 묶음에 없는 mcp__ 도구 설정은 빼서, 보여 주지도 허용하지도 않는다', async () => {
+  const other = 'mcp__other__do_thing';
+  const grants: ToolGrant[] = [
+    { name: 'WebSearch', level: 'always' },
+    { name: ROUTINE_TOOLS.list, level: 'review' },
+    { name: other, level: 'always' },
+  ];
+  // 묶음이 없는 실행: mcp__ 설정은 루틴 도구든 다른 것이든 모두 뺀다.
+  const none = new ToolPolicy({ grants, cwd: '/tmp' });
+  assert.deepEqual(none.visibleTools(), ['WebSearch']);
+  assert.deepEqual(none.toolsOf(), ['WebSearch']);
+  assert.equal((await none.decide(ROUTINE_TOOLS.list, {}, undefined, 'n1')).behavior, 'deny');
+  assert.equal((await none.decide(other, {}, undefined, 'n2')).behavior, 'deny');
+  // 루틴 묶음이 붙은 실행: 루틴 도구만 남고, 다른 묶음의 mcp__ 도구는 뺀다.
+  const { p } = policy(false, grants);
+  assert.equal(p.toolsOf().includes(other), false);
+  assert.equal(p.visibleTools().includes(other), false);
+  assert.equal(p.toolsOf().includes(ROUTINE_TOOLS.list), true);
+  assert.equal((await p.decide(other, {}, undefined, 'k1')).behavior, 'deny');
+});
+
 test('모르는 봇(빈 id 포함)이 부른 루틴 도구는 승인 요청 없이 거절한다', async () => {
   const { p, calls } = policy();
   for (const botId of ['ghost', '']) {
