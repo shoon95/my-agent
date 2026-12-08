@@ -481,7 +481,7 @@ test('이벤트 채널이 끊겨 있으면 답이 끝났을 때 푸시 한 번',
     for (let i = 0; i < 50 && !pushes.length; i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal(pushes.length, 1);
     assert.deepEqual(pushes[0].data, { type: 'reply', botId: 'assistant', runId: pushes[0].data.runId });
-    assert.equal(pushes[0].body, '답:안녕');
+    assert.equal(pushes[0].body, '답이 왔어요.');
   } finally {
     await fetch(`${base}/v1/push-token`, { method: 'DELETE', headers: auth });
   }
