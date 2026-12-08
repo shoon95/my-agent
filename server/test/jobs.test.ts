@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
+import { type GateCall, ToolPolicy } from '../src/adapters/claude/runner.ts';
 import { createApp } from '../src/compose.ts';
 import { AppError } from '../src/core/errors.ts';
 import { loadConfig } from '../src/infra/config.ts';
 import { openDb } from '../src/infra/db.ts';
+import type { ToolGrant } from '../src/modules/bots/permissions.ts';
+import { BotRegistry } from '../src/modules/bots/registry.ts';
 import {
   ACCEPT_MS,
   type Job,
@@ -13,6 +16,7 @@ import {
   MAX_ACTIVE_JOBS,
   MAX_NO_ACCEPT,
 } from '../src/modules/jobs/service.ts';
+import { JOB_TOOLS, jobToolKit, jobTools } from '../src/modules/jobs/tools.ts';
 import { ProjectStore } from '../src/modules/projects/store.ts';
 import { OFFLINE_AFTER_MS, Workers } from '../src/modules/workers/service.ts';
 import { FakeRunner } from './fake-runner.ts';
@@ -340,6 +344,107 @@ test('입력 검사: 프로젝트·컴퓨터 없음, 길이, 끝나지 않은 �
   fails(() => s.jobs.fail(auth, job.id, {}), 'bad_field');
   assert.equal(s.jobs.get(1, job.id)?.status, 'running');
 });
+
+// --- 봇 도구
+
+function policy(jobs: Jobs, grants: ToolGrant[], botId = 'developer', readOnly = false, gate = true) {
+  const calls: GateCall[] = [];
+  const p = new ToolPolicy({
+    grants,
+    cwd: '/tmp',
+    gate: gate
+      ? async (call) => {
+          calls.push(call);
+          return { behavior: 'allow' };
+        }
+      : undefined,
+    toolKits: [jobToolKit({ jobs, userId: 1, botId, readOnly })],
+  });
+  return { p, calls };
+}
+
+test('도구 단계: 개발자 봇은 기본으로 받는다. 맡기기는 always로 적어도 승인(ask)이고, 승인 카드에 프로젝트·저장소·지시가 보인다', async () => {
+  const s = setup();
+  s.project([s.worker('a')]);
+  const { p, calls } = policy(s.jobs, [{ name: JOB_TOOLS.start, level: 'always' }]);
+  assert.deepEqual(p.toolsOf().sort(), Object.values(JOB_TOOLS).sort());
+  assert.equal((await p.decide(JOB_TOOLS.list, {}, undefined, 't0')).behavior, 'allow');
+  const input = { project: 'app', title: '오타', instruction: 'README 오타를 고친다', botId: 'researcher' };
+  const d = await p.decide(JOB_TOOLS.start, input, undefined, 't1');
+  assert.equal(d.behavior, 'allow');
+  const card = {
+    project: 'app',
+    repo: REPO,
+    title: '오타',
+    instruction: input.instruction,
+    botId: 'developer',
+  };
+  assert.deepEqual(
+    calls.map((c) => [c.tool, c.level, c.input]),
+    [[JOB_TOOLS.start, 'ask', card]],
+  );
+  assert.match(calls[0]?.note ?? '', /작업 맡기기/);
+  // 맡길 수 없는 입력은 승인을 묻기 전에 거절한다. 승인을 물을 곳이 없으면 거절한다.
+  assert.equal(
+    (await p.decide(JOB_TOOLS.start, { ...input, project: '없음' }, undefined, 't2')).behavior,
+    'deny',
+  );
+  assert.equal(calls.length, 1);
+  const noGate = policy(s.jobs, [], 'developer', false, false);
+  assert.equal((await noGate.p.decide(JOB_TOOLS.start, input, undefined, 't3')).behavior, 'deny');
+  assert.deepEqual(s.jobs.list(1), []); // 정책 판단만으로는 작업이 생기지 않는다.
+});
+
+test('도구 단계: 다른 봇은 설정에 적어야 받고, 예약 실행(readOnly)에서는 맡기기를 거절한다', async () => {
+  const s = setup();
+  s.project([s.worker('a')]);
+  const input = { project: 'app', title: '오타', instruction: '고친다' };
+  const plain = policy(s.jobs, [], 'researcher');
+  assert.deepEqual(plain.p.toolsOf(), []);
+  assert.equal((await plain.p.decide(JOB_TOOLS.start, input, undefined, 't')).behavior, 'deny');
+  const granted = policy(s.jobs, [{ name: JOB_TOOLS.list, level: 'always' }], 'researcher');
+  assert.deepEqual(granted.p.toolsOf(), [JOB_TOOLS.list]);
+  const routine = policy(s.jobs, [], 'developer', true);
+  assert.ok(!routine.p.toolsOf().includes(JOB_TOOLS.start));
+  assert.equal((await routine.p.decide(JOB_TOOLS.start, input, undefined, 't')).behavior, 'deny');
+  assert.equal(routine.calls.length, 0);
+  // 봇 설정에도 하한보다 느슨하게 적을 수 없다.
+  const bots = new BotRegistry(s.db, 1);
+  assert.throws(
+    () => bots.update('researcher', { tools: [{ name: JOB_TOOLS.start, level: 'review' }] }),
+    /ask보다 느슨하게/,
+  );
+  assert.ok(bots.update('researcher', { tools: [{ name: JOB_TOOLS.start, level: 'ask' }] }));
+});
+
+test('도구 실행: 승인 뒤 job_start가 작업을 만들고, job_list·job_status가 프로젝트와 상태를 보여 준다', async () => {
+  const s = setup();
+  const a = s.worker('a');
+  s.project([a]);
+  s.connect(a);
+  const ctx = { jobs: s.jobs, userId: 1, botId: 'developer', readOnly: false };
+  const map = new Map(jobTools(ctx).map((t) => [t.name, t.handler]));
+  type Handler = ReturnType<typeof jobTools>[number]['handler'];
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const r = await (map.get(name) as Handler)(args as never, {});
+    return { text: (r.content[0] as { text: string }).text, isError: r.isError };
+  };
+  const started = await call('job_start', { project: 'app', title: '오타', instruction: '고친다' });
+  assert.match(started.text, /^작업 #1을\(를\) 맡겼어요\(컴퓨터에 보냈어요\)\. 브랜치: agent\/job-1$/);
+  assert.equal(s.jobs.get(1, 1)?.botId, 'developer');
+  assert.equal(
+    (await call('job_list', {})).text,
+    '프로젝트:\n- app (컴퓨터 1대, 지금 받을 수 있는 1대)\n최근 작업:\n- #1 [대기] 오타',
+  );
+  assert.match(
+    (await call('job_status', { id: 1 })).text,
+    /^#1 \[대기\] 오타\n브랜치: agent\/job-1 · 이어받기 0번$/,
+  );
+  assert.equal((await call('job_status', { id: 9 })).isError, true);
+  assert.equal((await call('job_start', { project: '없음', title: 't', instruction: 'i' })).isError, true);
+});
+
+// --- HTTP
 
 test('HTTP: 스트림으로 job을 받고 accept·progress·done, 결과는 개발자 봇 대화와 이벤트 채널에 남는다. 남의 작업·토큰은 거절', async () => {
   const a = createApp(

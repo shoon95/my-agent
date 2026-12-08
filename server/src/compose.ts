@@ -24,6 +24,7 @@ import { EventHub } from './modules/events/hub.ts';
 import { registerEventRoutes } from './modules/events/routes.ts';
 import { registerJobRoutes } from './modules/jobs/routes.ts';
 import { Jobs } from './modules/jobs/service.ts';
+import { jobToolKit } from './modules/jobs/tools.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
@@ -167,7 +168,11 @@ export function createApp(
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
       // 봇에게 켠 스킬을 보고 읽고(바로), 새 방법을 저장한다(매번 승인). 켠 스킬 목록은 프롬프트에 넣는다.
-      moreKits: ({ botId, readOnly }) => [skillToolKit({ store: skills, botId, readOnly })],
+      // 개발 작업: 프로젝트의 컴퓨터에 작업을 맡기고(매번 승인) 상태를 본다. 개발자 봇은 기본으로 쓴다.
+      moreKits: ({ botId, readOnly }) => [
+        skillToolKit({ store: skills, botId, readOnly }),
+        jobToolKit({ jobs, userId: user.id, botId, readOnly }),
+      ],
       botBlock: (botId) => skillBlock(skills.forBot(botId)),
       // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
       connectionKits: async (botIds, botId) =>
