@@ -49,6 +49,8 @@ type Running = {
   queue: Promise<unknown>;
   timers: Timer[];
   finished: Promise<void>;
+  /** run이 끝났다(마무리·정리까지). 그 뒤로는 타이머를 새로 걸지 않는다. */
+  ended?: boolean;
 };
 
 const wip = (id: number) => `wip: 작업 #${id} 진행 중 (자동)`;
@@ -113,6 +115,7 @@ export class JobRunner {
     };
     this.current = job;
     void this.run(job).finally(() => {
+      job.ended = true;
       for (const t of job.timers) this.d.clearTimeout(t);
       if (this.current === job) this.current = undefined;
       done.resolve();
@@ -193,7 +196,7 @@ export class JobRunner {
   private save(job: Running, message: string): Promise<string | undefined> {
     const step = job.queue.then(async () => {
       const { dir } = job;
-      if (!dir || this.stopped(job)) return undefined;
+      if (!dir || this.stopped(job) || job.ended) return undefined;
       try {
         await this.d.workspace.commit(dir, message);
         const sha = await this.d.workspace.head(dir);
@@ -218,7 +221,8 @@ export class JobRunner {
       const sha = await this.save(job, wip(job.offer.id));
       if (sha && sha !== before && !job.stop)
         await this.post(job, 'progress', { note: '임시 커밋을 올렸어요.', sha });
-      if (!job.stop) job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
+      // 진행 알림을 기다리는 사이 작업이 끝나 타이머가 정리됐을 수 있다(정상 완료는 stop이 비어 있다).
+      if (!job.stop && !job.ended) job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
     };
     job.timers.push(this.d.setTimeout(() => void tick(), this.d.pushMs));
   }

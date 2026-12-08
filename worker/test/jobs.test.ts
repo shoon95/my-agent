@@ -65,12 +65,15 @@ class FakeAgent {
   }
 }
 
-function setup(status: Record<string, number> = {}) {
+/** hold를 주면 sha가 담긴 progress 응답을 그 Promise가 풀릴 때까지 붙잡는다(느린 서버). */
+function setup(status: Record<string, number> = {}, hold?: Promise<void>) {
   const clock = new FakeClock();
   const calls: { path: string; body: Record<string, unknown>; at: number }[] = [];
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
-    calls.push({ path, body: JSON.parse(String(init?.body)), at: clock.now });
+    const body = JSON.parse(String(init?.body));
+    calls.push({ path, body, at: clock.now });
+    if (hold && path.endsWith('/progress') && body.sha) await hold;
     const s = status[path.split('/').at(-1) as string] ?? 200;
     return Response.json(s === 200 ? { ok: true } : { code: 'job_moved' }, { status: s });
   }) as typeof globalThis.fetch;
@@ -132,6 +135,23 @@ test('주기마다 바뀐 것이 있으면 임시 커밋을 push하고 sha를 pr
   await clock.advance(30_000);
   assert.equal(ws.calls.filter((c) => c.startsWith('push')).length, 1);
   assert.equal(sent('progress').length, 3);
+});
+
+test('주기 push의 진행 알림을 기다리는 사이 작업이 끝나면 타이머를 새로 걸지 않는다', async () => {
+  const slow = Promise.withResolvers<void>();
+  const { runner, ws, clock, agent, sent } = setup({}, slow.promise);
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  await clock.advance(30_000);
+  agent.finish({ ok: true, text: '고쳤어요.' });
+  await settle();
+  assert.equal(sent('done').length, 1);
+  slow.resolve();
+  await settle();
+  assert.equal(clock.timers.size, 0, '끝난 작업의 주기 push 타이머가 남으면 안 된다');
+  await clock.advance(120_000);
+  assert.equal(ws.calls.filter((c) => c.startsWith('push')).length, 1);
 });
 
 test('끝나면 마지막 커밋·push 뒤 PR 주소와 요약으로 done을 보내고 폴더를 지운다', async () => {
