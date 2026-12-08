@@ -32,7 +32,8 @@ export function parseSchedule(raw: unknown, now: number): Schedule {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) bad('일정(schedule)은 객체여야 해요.');
   const o = raw as Record<string, unknown>;
   const kind = o.kind as Schedule['kind'];
-  const keys = KEYS[kind];
+  // 자기 속성만 본다. 'toString'·'constructor' 같은 이름이 Object.prototype에서 찾아지면 안 된다.
+  const keys = typeof kind === 'string' && Object.hasOwn(KEYS, kind) ? KEYS[kind] : undefined;
   if (!keys) bad("일정 종류(kind)는 'once', 'daily', 'weekly', 'interval' 중 하나예요.");
   const extra = Object.keys(o).filter((k) => !keys.includes(k));
   if (extra.length) bad(`일정에 모르는 항목이 있어요: ${extra.join(', ')}`);
