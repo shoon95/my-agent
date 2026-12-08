@@ -1,7 +1,10 @@
+import { type ListOptions, listTools, type McpTool } from '../../adapters/mcp/client.ts';
 import { AppError } from '../../core/errors.ts';
 import type { Db } from '../../infra/db.ts';
+import type { ToolRule } from '../bots/permissions.ts';
 import type { Vault } from '../vault/service.ts';
 import { checkUrl, type UrlPolicy } from './address.ts';
+import { connectionIdOf, headerValue, type RunConnection, toolName, toolRule } from './kit.ts';
 
 /** 회원 한 명이 둘 수 있는 연결 수 */
 export const MAX_CONNECTIONS = 20;
@@ -17,12 +20,15 @@ export type Connection = {
   url: string;
   enabled: boolean;
   auth: { header: string; set: boolean; hint: string | null } | null;
-  /** 마지막으로 받은 도구 목록(아직 받지 않았으면 null) */
-  tools: unknown[] | null;
+  /** 마지막으로 받은 도구 목록(아직 받지 않았으면 null). 봇 설정에서는 mcp__c<id>__<name>으로 쓴다. */
+  tools: McpTool[] | null;
   toolsFetchedAt: number | null;
   createdAt: number;
   updatedAt: number;
 };
+
+/** 만들기·다시 받기 응답. 목록을 받지 못해도 연결은 남고 toolsError에 까닭(값·토큰 없이)이 있다. */
+export type ToolsResult = { connection: Connection; toolsError: { code: string; message: string } | null };
 
 type Row = {
   id: number;
@@ -38,7 +44,7 @@ type Row = {
   updated_at: number;
 };
 
-/** header 기본값은 Authorization. 실행 때 Authorization에 공백 없는 토큰이면 앞에 Bearer를 붙여 보낸다(다음 단계). */
+/** header 기본값은 Authorization. 보낼 때 Authorization에 공백 없는 토큰이면 앞에 Bearer를 붙인다(kit.ts headerValue). */
 type Auth = { header: string; token: string };
 
 const DEFAULT_HEADER = 'Authorization';
@@ -60,12 +66,15 @@ export class ConnectionStore {
   private readonly userId: number;
   private readonly vault: Vault;
   private readonly policy: UrlPolicy;
+  private readonly mcp: ListOptions;
 
-  constructor(db: Db, userId: number, vault: Vault, policy: UrlPolicy = {}) {
+  /** mcp는 도구 목록을 받을 때의 설정(테스트가 fetch·시간을 바꾼다). */
+  constructor(db: Db, userId: number, vault: Vault, policy: UrlPolicy = {}, mcp: ListOptions = {}) {
     this.db = db;
     this.userId = userId;
     this.vault = vault;
     this.policy = policy;
+    this.mcp = mcp;
   }
 
   list(): Connection[] {
@@ -79,8 +88,8 @@ export class ConnectionStore {
     return r && this.toConnection(r);
   }
 
-  /** 새 연결 {name, url, auth?: {header?, token}}. 주소 검사(DNS 포함) 뒤 토큰을 암호화해 저장한다. */
-  async create(raw: unknown, now = Date.now()): Promise<Connection> {
+  /** 새 연결 {name, url, auth?: {header?, token}}. 주소 검사(DNS 포함) 뒤 토큰을 암호화해 저장하고 도구 목록을 받는다. */
+  async create(raw: unknown, now = Date.now()): Promise<ToolsResult> {
     const o = body(raw, ['name', 'url', 'auth']);
     const name = checkName(o.name);
     const auth = checkAuth(o.auth);
@@ -88,7 +97,7 @@ export class ConnectionStore {
     this.checkLimit();
     const url = await checkUrl(o.url, this.policy);
     this.checkLimit(); // 주소를 확인하는 사이 다른 요청이 더했을 수 있다
-    return this.transaction(() => {
+    const id = this.transaction(() => {
       const r = this.db
         .prepare(
           `INSERT INTO connections(user_id, kind, name, url, enabled, created_at, updated_at)
@@ -97,8 +106,91 @@ export class ConnectionStore {
         .run(this.userId, name, url.href, now, now);
       const id = Number(r.lastInsertRowid);
       if (auth) this.setAuth(id, auth, now);
-      return this.get(id) as Connection;
+      return id;
     });
+    return this.refresh(id, now);
+  }
+
+  /**
+   * MCP 서버에서 도구 목록을 다시 받아 저장한다. 붙기 직전에 주소를 다시 검사한다(DNS가 바뀌었을 수 있다).
+   * 실패하면 전에 받은 목록을 그대로 두고 toolsError에 까닭을 담는다.
+   */
+  async refresh(id: number, now = Date.now()): Promise<ToolsResult> {
+    const r = this.row(id);
+    if (!r) throw notFound();
+    let toolsError: ToolsResult['toolsError'] = null;
+    try {
+      const tools = await listTools(await checkUrl(r.url, this.policy), this.headers(r), this.mcp);
+      this.db
+        .prepare('UPDATE connections SET tools_json = ?, tools_fetched_at = ? WHERE user_id = ? AND id = ?')
+        .run(JSON.stringify(tools), now, this.userId, id);
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      toolsError = { code: e.code, message: e.message };
+    }
+    const connection = this.get(id);
+    if (!connection) throw notFound(); // 받는 사이 지워졌다
+    return { connection, toolsError };
+  }
+
+  /** 봇 도구 설정에 쓸 연결 도구(mcp__c<id>__<도구>)의 기본 단계와 하한. 이 회원의 받아 둔 도구가 아니면 undefined. */
+  toolRule(name: string): ToolRule | undefined {
+    const id = connectionIdOf(name);
+    const tools = id === undefined ? null : this.get(id)?.tools;
+    const tool = tools?.find((t) => toolName(id as number, t.name) === name);
+    return tool && toolRule(tool);
+  }
+
+  /**
+   * 이 봇들이 고른 켜진 연결을 실행에 넘길 모양으로. 실행 직전에 주소를 다시 검사하고 토큰을 푼다.
+   * 주소 검사에 실패하거나 토큰을 풀 수 없는 연결은 빼고, 로그에는 연결 이름과 까닭 코드만 남긴다.
+   */
+  async forRun(botIds: readonly string[]): Promise<RunConnection[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT c.*, json_group_array(b.bot_id) AS bots FROM connections c
+         JOIN bot_connections b ON b.connection_id = c.id AND b.user_id = c.user_id
+         WHERE c.user_id = ? AND c.enabled = 1 AND b.bot_id IN (SELECT value FROM json_each(?))
+         GROUP BY c.id ORDER BY c.id`,
+      )
+      .all(this.userId, JSON.stringify(botIds)) as (Row & { bots: string })[];
+    const out: RunConnection[] = [];
+    for (const r of rows) {
+      try {
+        const url = await checkUrl(r.url, this.policy);
+        const tools = r.tools_json ? (JSON.parse(r.tools_json) as McpTool[]) : [];
+        out.push({
+          id: r.id,
+          name: r.name,
+          url: url.href,
+          headers: this.headers(r),
+          tools,
+          bots: JSON.parse(r.bots),
+        });
+      } catch (e) {
+        if (!(e instanceof AppError)) throw e;
+        console.warn(`연결 '${r.name}'(#${r.id})을 이번 실행에서 뺐어요: ${e.code}`);
+      }
+    }
+    return out;
+  }
+
+  /** 연결의 인증 헤더. 실행·목록 받기 직전에만 토큰을 푼다. 풀 수 없으면 AppError(값 없이). */
+  private headers(r: Row): Record<string, string> {
+    if (!r.auth_header || !r.secret_name) return {};
+    let token: string | undefined;
+    try {
+      token = this.vault.reveal(this.userId, r.secret_name);
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+    }
+    if (token === undefined)
+      throw new AppError(
+        'unavailable',
+        'secret_unreadable',
+        '저장한 토큰을 열 수 없어요. 토큰을 다시 넣어 주세요.',
+      );
+    return { [r.auth_header]: headerValue(r.auth_header, token) };
   }
 
   /** {name?, enabled?, auth?}. auth를 주면 토큰을 바꾼다. 주소는 바꿀 수 없다(지우고 다시 추가). */
@@ -183,7 +275,7 @@ export class ConnectionStore {
       url: r.url,
       enabled: r.enabled === 1,
       auth: auth || null,
-      tools: r.tools_json ? (JSON.parse(r.tools_json) as unknown[]) : null,
+      tools: r.tools_json ? (JSON.parse(r.tools_json) as McpTool[]) : null,
       toolsFetchedAt: r.tools_fetched_at,
       createdAt: r.created_at,
       updatedAt: r.updated_at,

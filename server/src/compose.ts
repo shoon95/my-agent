@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { type AgentRunner, SdkRunner } from './adapters/claude/runner.ts';
+import type { McpFetch } from './adapters/mcp/client.ts';
 import type { Config } from './infra/config.ts';
 import type { Db } from './infra/db.ts';
 import { Router } from './infra/http/router.ts';
@@ -16,6 +17,7 @@ import { registerChatRoutes } from './modules/chat/routes.ts';
 import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
+import { connectionKit } from './modules/connections/kit.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
@@ -72,13 +74,19 @@ export type App = {
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
  * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴이 그 시계를 쓴다(테스트용).
- * lookup을 주면 연결 주소를 검사할 때 DNS 대신 그 함수를 쓴다(테스트용).
+ * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
  */
 export function createApp(
   config: Config,
   db: Db,
   runner: AgentRunner = new SdkRunner(),
-  opts: { pingMs?: number; pushFetch?: FetchLike; now?: () => number; lookup?: Lookup } = {},
+  opts: {
+    pingMs?: number;
+    pushFetch?: FetchLike;
+    now?: () => number;
+    lookup?: Lookup;
+    mcpFetch?: McpFetch;
+  } = {},
 ): App {
   const pingMs = opts.pingMs ?? 25_000;
   const now = opts.now ?? Date.now;
@@ -109,7 +117,12 @@ export function createApp(
     if (workspaceRoot) fs.mkdirSync(cwd, { recursive: true });
     const store = new Store(db, user.id);
     const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd });
-    const bots = new BotRegistry(db, user.id, { mainModel: config.mainModel });
+    const connections = new ConnectionStore(db, user.id, vault, urlPolicy, { fetch: opts.mcpFetch });
+    // 봇 도구 설정에 연결 도구(mcp__c<id>__<도구>)를 적을 수 있다. 단계 규칙은 받아 둔 도구 목록의 힌트를 따른다.
+    const bots = new BotRegistry(db, user.id, {
+      mainModel: config.mainModel,
+      extraRule: (name) => connections.toolRule(name),
+    });
     const tasks = new TaskStore(db, user.id);
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
@@ -128,6 +141,9 @@ export function createApp(
       approvals,
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
+      // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
+      connectionKits: async (botIds, botId) =>
+        (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       onEvent: (botId, runId, e) => {
@@ -145,7 +161,6 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const connections = new ConnectionStore(db, user.id, vault, urlPolicy);
     const s = { cwd, store, memory, bots, tasks, runs, approvals, events, chat, routines, connections };
     scopes.set(user.id, s);
     return s;

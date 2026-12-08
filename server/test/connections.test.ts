@@ -14,10 +14,15 @@ const TOKEN = `tok_${randomBytes(18).toString('hex')}`;
 const URL_OK = 'https://mcp.example.com/mcp';
 const lookup = async (host: string) => (host === 'private.example.com' ? ['192.168.0.7'] : ['93.184.216.34']);
 const config = { ...loadConfig({ SIGNUP_CODE: SIGNUP }), dataDir: ':memory:' };
-const withKey = createApp({ ...config, secretsKey: randomBytes(32) }, openDb(':memory:'), new FakeRunner(), {
-  lookup,
-});
-const noKey = createApp(config, openDb(':memory:'), new FakeRunner(), { lookup });
+// 도구 목록 받기는 mcp.test.ts가 본다. 여기서는 바깥에 나가지 않고 바로 실패한다.
+const opts = { lookup, mcpFetch: () => Promise.reject(new Error('offline')) };
+const withKey = createApp(
+  { ...config, secretsKey: randomBytes(32) },
+  openDb(':memory:'),
+  new FakeRunner(),
+  opts,
+);
+const noKey = createApp(config, openDb(':memory:'), new FakeRunner(), opts);
 
 /** 테스트 동안 콘솔에 찍힌 모든 줄(토큰이 없는지 본다) */
 const logged: string[] = [];
