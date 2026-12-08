@@ -67,6 +67,12 @@ type AriaNode = {
 };
 const EDITABLE = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
 
+/** origin의 호스트와 정확히 같은 쿠키 도메인(앞 점 포함)만 맞는 정규식. 하위·비슷한 도메인은 맞지 않는다. */
+export function cookieDomain(origin: string): RegExp {
+  const host = new URL(origin).hostname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^\\.?${host}$`);
+}
+
 /**
  * 회원·봇 하나의 브라우저(Chromium 프로필 폴더 하나). 작업은 하나씩 차례로 하고, 늘 지금 탭(가장 최근 탭)에서 한다.
  * ref는 마지막 browser_read(Playwright aria 스냅샷)가 지금 탭에 붙인 것이고, 그 뒤 탭이나 주소가 바뀌면 쓸 수 없다.
@@ -269,8 +275,7 @@ export class BrowserProfile {
 
   /** 서버 전용: 이 사이트(호스트)의 쿠키를 지운다(저장 로그인을 지울 때). */
   clearCookies(origin: string): Promise<void> {
-    const host = new URL(origin).hostname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return this.run(() => this.context.clearCookies({ domain: new RegExp(`^\\.?${host}$`) }));
+    return this.run(() => this.context.clearCookies({ domain: cookieDomain(origin) }));
   }
 
   /** 사용자의 로그인 답을 기다리는 동안 쉬는 것으로 치지 않는다(닫히지 않게). 다른 작업은 막지 않는다. */

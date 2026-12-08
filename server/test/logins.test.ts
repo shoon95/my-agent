@@ -11,10 +11,13 @@ import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
 import { loadConfig } from '../src/infra/config.ts';
 import { openDb } from '../src/infra/db.ts';
+import { Router } from '../src/infra/http/router.ts';
+import type { User } from '../src/modules/accounts/service.ts';
 import { BROWSER_TOOLS as T } from '../src/modules/bots/permissions.ts';
-import { BrowserManager, type RefItem } from '../src/modules/browser/manager.ts';
+import { BrowserManager, cookieDomain, type RefItem } from '../src/modules/browser/manager.ts';
 import { UrlGuard } from '../src/modules/browser/proxy.ts';
 import { browserTools, checkBrowserCall } from '../src/modules/browser/tools.ts';
+import { registerLoginRoutes } from '../src/modules/logins/routes.ts';
 import {
   type LoginEvent,
   type LoginRequest,
@@ -29,7 +32,8 @@ const USER = 'demo-user-7731';
 const PASS = 'pw-Secret-9902';
 const WRONG = 'wrong-Pass-5518';
 const CODE = '482913';
-const SECRETS = [USER, PASS, WRONG, CODE];
+const CHANGED = 'pw-Changed-6604';
+const SECRETS = [USER, PASS, WRONG, CODE, CHANGED];
 const noSecret = (where: string, text: string) => {
   for (const s of SECRETS) assert.ok(!text.includes(s), `${where}에 값(${s})이 있다`);
 };
@@ -196,7 +200,7 @@ const real = { skip: hasBrowser ? false : 'Chromium이 없어서 건너뜀(npx p
 async function demoSite() {
   const sessions = new Set<string>();
   const pending = new Set<string>();
-  const state = { otp: false };
+  const state = { otp: false, password: PASS };
   const page = (title: string, body: string) =>
     `<!doctype html><html><head><title>${title}</title></head><body>${body}</body></html>`;
   const loginForm = (err = '') =>
@@ -234,7 +238,7 @@ async function demoSite() {
     };
     const url = req.url ?? '/';
     if (url === '/login' && req.method === 'POST') {
-      if (form.get('username') !== USER || form.get('password') !== PASS)
+      if (form.get('username') !== USER || form.get('password') !== state.password)
         return html(loginForm('아이디 또는 비밀번호가 맞지 않아요.'));
       if (!state.otp) return go('/me', sid());
       const pre = randomBytes(8).toString('hex');
@@ -381,6 +385,29 @@ test(
       assert.match(await run('browser_login'), /저장한 로그인으로 로그인했어요[\s\S]*내 정보/);
       assert.equal(events.length, before, '묻지 않았다(요청 이벤트 없음)');
 
+      // 2-1) 사이트 비밀번호가 바뀌었다: 저장한 값으로 넣어 보다 실패(1번 셈) → 사용자에게 묻고, 새 값으로 로그인·저장.
+      a.state.password = CHANGED;
+      a.sessions.clear();
+      await run('browser_open', { url: `${a.origin}/me` });
+      doing = run('browser_login');
+      req = await pendingReq();
+      assert.equal(req.origin, a.origin);
+      const aLogin = async () =>
+        (
+          (await call('GET', '/v1/logins', undefined, token)).body.logins as {
+            origin: string;
+            failures: number;
+          }[]
+        ).find((l) => l.origin === a.origin);
+      assert.equal((await aLogin())?.failures, 1, '저장 값 실패를 센다');
+      await answer(req.id, { username: USER, password: CHANGED, save: 'password' });
+      assert.match(await doing, /로그인했어요[\s\S]*내 정보/);
+      assert.equal((await aLogin())?.failures, 0);
+      assert.deepEqual(scope.logins.savedPassword('assistant', a.origin), {
+        username: USER,
+        password: CHANGED,
+      });
+
       // 3) 다른 사이트(포트만 다름)에는 저장한 값을 넣지 않고 새로 묻는다. 사용자가 거절. 다른 origin으로 넣기는 거절.
       await run('browser_open', { url: `${b.origin}/login` });
       doing = run('browser_login');
@@ -454,3 +481,43 @@ test(
     }
   },
 );
+test('저장 로그인 지우기: 그 봇·사이트 쿠키 지우기를 부르고, 쿠키 지우기가 실패해도 지우기는 끝낸다', async () => {
+  const { logins } = service();
+  const me: User = { id: 1, email: 'a@example.invalid', name: 'n', createdAt: 0 };
+  const router = new Router<User>((h) => (h === 'Bearer t' ? me : null));
+  const calls: [number, string, string][] = [];
+  let fail = false;
+  registerLoginRoutes(router, {
+    scope: () => ({ logins }),
+    clearCookies: async (userId, botId, origin) => {
+      calls.push([userId, botId, origin]);
+      if (fail) throw new Error('브라우저 오류');
+    },
+  });
+  const server = http.createServer(router.handle);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
+  const del = (id: number) =>
+    fetch(`${base}/v1/logins/${id}`, { method: 'DELETE', headers: { authorization: 'Bearer t' } });
+  try {
+    logins.record('assistant', 'https://a.example', true);
+    logins.record('researcher', 'https://b.example:8443', true);
+    const [b, a] = logins.listSaved();
+    assert.equal((await del(a?.id ?? 0)).status, 200);
+    assert.deepEqual(calls, [[1, 'assistant', 'https://a.example']]);
+    assert.equal((await del(a?.id ?? 0)).status, 404, '이미 지운 것');
+    fail = true;
+    const r = await del(b?.id ?? 0);
+    assert.deepEqual([r.status, await r.json()], [200, { ok: true }]);
+    assert.deepEqual(calls[1], [1, 'researcher', 'https://b.example:8443']);
+    assert.deepEqual(logins.listSaved(), []);
+  } finally {
+    server.close();
+  }
+});
+
+test('쿠키 도메인: origin 호스트와 앞 점 붙은 것만 맞고, 하위·비슷한 도메인은 맞지 않는다', () => {
+  const re = cookieDomain('https://a.example:8443');
+  for (const d of ['a.example', '.a.example']) assert.ok(re.test(d), d);
+  for (const d of ['b.a.example', 'xa.example', 'a.example.evil', 'aXexample']) assert.ok(!re.test(d), d);
+});
