@@ -1,4 +1,5 @@
 import type { AgentDefinitionLite, AgentEvent, AgentRunner } from './agent/runner.ts';
+import type { Run, RunStore } from './runs.ts';
 import type { Message, Store } from './store.ts';
 import type { Task, TaskStore } from './tasks.ts';
 
@@ -32,6 +33,12 @@ export type ChatOptions = {
   };
   /** 위임한 일을 기록할 곳 */
   tasks?: TaskStore;
+  /** 대화 실행 상태를 기록할 곳 */
+  runs: RunStore;
+  /** 동시에 돌 수 있는 실행 수(기본 3). 같은 봇의 실행은 이와 상관없이 항상 하나씩이다. */
+  maxConcurrentRuns?: number;
+  /** 모든 이벤트를 받는다(회원 이벤트 채널 등). 여기서 난 오류는 실행을 멈추지 않는다. */
+  onEvent?: (botId: string, runId: number, e: ChatEvent) => void;
 };
 
 /** 저장된 세션 파일이 없어서(서버 이전·컨테이너 재생성 등) 이어 갈 수 없다는 오류인지 */
@@ -53,16 +60,46 @@ export type ChatEvent =
   | { type: 'tool'; name: string }
   | { type: 'task'; task: Task }
   | { type: 'done'; message: Message }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'run'; run: Run };
+
+type Answer = { reply: Message; run: Run | undefined };
+
+/** 동시에 도는 작업을 max개로 막는다. 기다리는 작업은 들어온 순서대로 들어간다. */
+class Limit {
+  private active = 0;
+  private readonly waiting: (() => void)[] = [];
+  private readonly max: number;
+
+  constructor(max: number) {
+    this.max = max;
+  }
+
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active < this.max) this.active += 1;
+    else await new Promise<void>((resolve) => this.waiting.push(resolve));
+    try {
+      return await fn();
+    } finally {
+      // 기다리는 작업이 있으면 자리를 그대로 넘긴다.
+      const next = this.waiting.shift();
+      if (next) next();
+      else this.active -= 1;
+    }
+  }
+}
 
 export class UnknownBotError extends Error {}
 
 /**
  * 사용자 메시지를 봇에게 보내고 답을 기록한다. 봇마다 대화 스레드와 세션이 따로다.
- * 한 번에 하나씩 차례로 처리하고, 듣는 쪽(앱 연결)이 끊겨도 답은 끝까지 만들어 기록한다.
+ * 같은 봇의 메시지는 차례로(저장된 세션을 하나씩 이어 가도록), 다른 봇끼리는 동시에 처리한다(maxConcurrentRuns까지).
+ * 듣는 쪽(앱 연결)이 끊겨도 답은 끝까지 만들어 기록한다.
  */
 export class ChatService {
-  private queue: Promise<unknown> = Promise.resolve();
+  /** 봇마다 마지막으로 줄 선 실행 */
+  private readonly lanes = new Map<string, Promise<unknown>>();
+  private readonly limit: Limit;
   private readonly store: Store;
   private readonly runner: AgentRunner;
   private readonly opts: ChatOptions;
@@ -71,6 +108,7 @@ export class ChatService {
     this.store = store;
     this.runner = runner;
     this.opts = opts;
+    this.limit = new Limit(opts.maxConcurrentRuns ?? 3);
   }
 
   /** 봇이 있는지 먼저 확인한다(없으면 UnknownBotError). */
@@ -84,27 +122,90 @@ export class ChatService {
     return bot;
   }
 
+  /**
+   * 사용자 메시지와 실행(queued)을 바로 기록하고 user·run 이벤트를 보낸 뒤, 봇의 차례를 기다려 답한다.
+   * 이벤트 순서: user → run(queued) → run(running) → text·tool·task → done 또는 error → run(done·failed).
+   */
   send(
     text: string,
     listener: (e: ChatEvent) => void = () => {},
     botId = ASSISTANT_ID,
   ): Promise<Message | null> {
     const bot = this.bot(botId);
-    const job = this.queue.then(() => this.run(bot, text, listener));
-    this.queue = job.catch(() => {});
-    return job;
-  }
-
-  private async run(bot: ChatBot, text: string, listener: (e: ChatEvent) => void): Promise<Message | null> {
+    const { user, run } = this.store.transaction(() => {
+      const user = this.store.addMessage('user', text, bot.id);
+      return { user, run: this.opts.runs.create(bot.id, user.id) };
+    });
     const emit = (e: ChatEvent) => {
       try {
         listener(e);
       } catch {
         // 듣는 쪽 오류(연결 끊김 등)는 답 만들기를 멈추지 않는다.
       }
+      try {
+        this.opts.onEvent?.(bot.id, run.id, e);
+      } catch {
+        // 이벤트 채널 오류도 답 만들기를 멈추지 않는다.
+      }
     };
-    const user = this.store.addMessage('user', text, bot.id);
     emit({ type: 'user', message: user });
+    emit({ type: 'run', run });
+    const job = (this.lanes.get(bot.id) ?? Promise.resolve()).then(() =>
+      this.limit.run(() => this.run(bot, text, run.id, emit)),
+    );
+    const tail = job.catch(() => {});
+    this.lanes.set(bot.id, tail);
+    void tail.then(() => {
+      if (this.lanes.get(bot.id) === tail) this.lanes.delete(bot.id);
+    });
+    return job;
+  }
+
+  /** 차례가 온 실행을 돌린다. 어떤 길로 끝나도 실행을 done 또는 failed로 닫고 마지막에 run 이벤트를 보낸다. */
+  private async run(
+    bot: ChatBot,
+    text: string,
+    runId: number,
+    emit: (e: ChatEvent) => void,
+  ): Promise<Message | null> {
+    let failure = '';
+    const fail = (message: string) => {
+      failure = message;
+      emit({ type: 'error', message });
+    };
+    let answer: Answer | null = null;
+    try {
+      const started = this.opts.runs.start(runId);
+      if (started) emit({ type: 'run', run: started });
+      answer = await this.answer(bot, text, runId, emit, fail);
+    } catch (e) {
+      console.error('봇 실행 실패:', e);
+      fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
+    }
+    if (answer) {
+      emit({ type: 'done', message: answer.reply });
+      if (answer.run) emit({ type: 'run', run: answer.run });
+      this.opts.onReply?.(text, answer.reply.text);
+      return answer.reply;
+    }
+    if (!failure) fail('봇이 답을 끝내지 못했어요. 다시 보내 주세요.');
+    try {
+      const failed = this.opts.runs.fail(runId, failure);
+      if (failed) emit({ type: 'run', run: failed });
+    } catch (e) {
+      console.error('실행 상태 저장 실패:', e);
+    }
+    return null;
+  }
+
+  /** 봇을 불러 답을 만들고 저장한다. 실패하면 fail로 알리고 null. */
+  private async answer(
+    bot: ChatBot,
+    text: string,
+    runId: number,
+    emit: (e: ChatEvent) => void,
+    fail: (message: string) => void,
+  ): Promise<Answer | null> {
     let resume = this.store.getSession(bot.id);
     const running = new Map<string, number>();
     // 결과가 오지 않은 위임은 실패로 닫는다. error 이벤트보다 먼저 보내야 앱이 할 일을 '진행 중'으로 남기지 않는다.
@@ -132,7 +233,7 @@ export class ChatService {
           if (e.type === 'done') done = e;
           else if (e.type === 'error') {
             closeRunning();
-            emit({ type: 'error', message: e.message });
+            fail(e.message);
           } else if (e.type === 'delegate') {
             const task = this.opts.tasks?.start(e.bot, bot.id, e.title || e.prompt.slice(0, 60), e.prompt);
             if (task) {
@@ -157,29 +258,26 @@ export class ChatService {
           continue;
         }
         closeRunning();
-        emit({ type: 'error', message: explainRunError(e as Error) });
+        fail(explainRunError(e as Error));
         return null;
       }
     }
     closeRunning();
     if (!done) return null;
     const finished = done;
-    let reply: Message;
     try {
-      // 세션 id, 사용량, 답을 한 번에 저장한다(중간에 실패하면 셋 다 남기지 않는다).
-      reply = this.store.transaction(() => {
+      // 세션 id, 사용량, 답, 실행 완료를 한 번에 저장한다(중간에 실패하면 아무것도 남기지 않는다).
+      return this.store.transaction(() => {
         this.store.setSession(bot.id, finished.sessionId);
         this.store.recordUsage('chat', finished.model, finished.usage, finished.costUsd);
-        return this.store.addMessage('assistant', finished.text, bot.id);
+        const reply = this.store.addMessage('assistant', finished.text, bot.id);
+        return { reply, run: this.opts.runs.finish(runId, reply.id) };
       });
     } catch (e) {
       console.error('답 저장 실패:', e);
-      emit({ type: 'error', message: '답을 저장하지 못했어요. 잠시 뒤 다시 보내 주세요.' });
+      fail('답을 저장하지 못했어요. 잠시 뒤 다시 보내 주세요.');
       return null;
     }
-    emit({ type: 'done', message: reply });
-    this.opts.onReply?.(text, done.text);
-    return reply;
   }
 
   /** 바뀌지 않는 역할 설명. 세션을 이어 갈 때 SDK는 처음 시스템 프롬프트를 계속 쓰므로 바뀌는 정보는 넣지 않는다. */

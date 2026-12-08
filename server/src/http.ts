@@ -73,7 +73,8 @@ export class Router {
     const origin = req.headers.origin;
     if (origin && this.corsOrigins.has(origin)) {
       res.setHeader('access-control-allow-origin', origin);
-      res.setHeader('access-control-allow-headers', 'authorization, content-type, accept');
+      // last-event-id: 웹 앱이 이벤트 채널(/v1/events)에 다시 붙을 때 놓친 위치를 보낸다.
+      res.setHeader('access-control-allow-headers', 'authorization, content-type, accept, last-event-id');
       res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE');
       res.setHeader('vary', 'origin');
       if (req.method === 'OPTIONS') {
@@ -150,8 +151,8 @@ export async function readJson<T>(req: IncomingMessage, limit = 1_000_000): Prom
   }
 }
 
-/** Server-Sent Events 응답을 연다. 반환한 함수로 이벤트를 보낸다. 연결이 끊겼으면 false. */
-export function openSse(res: ServerResponse): (event: string, data: unknown) => boolean {
+/** Server-Sent Events 응답을 연다. 반환한 함수로 이벤트를 보낸다(id를 주면 `id:` 줄을 붙인다). 연결이 끊겼으면 false. */
+export function openSse(res: ServerResponse): (event: string, data: unknown, id?: string) => boolean {
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-cache',
@@ -159,9 +160,9 @@ export function openSse(res: ServerResponse): (event: string, data: unknown) => 
     'x-accel-buffering': 'no',
   });
   res.flushHeaders();
-  return (event, data) => {
+  return (event, data, id) => {
     if (res.destroyed || res.writableEnded) return false;
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    res.write(`${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     return true;
   };
 }

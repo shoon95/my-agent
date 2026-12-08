@@ -4,6 +4,7 @@ import { BotRegistry } from '../src/bots.ts';
 import { type ChatEvent, ChatService, UnknownBotError } from '../src/chat.ts';
 import { openDb } from '../src/db.ts';
 import { HttpError } from '../src/http.ts';
+import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
 import { TaskStore } from '../src/tasks.ts';
 import { FakeRunner } from './fake-runner.ts';
@@ -21,6 +22,7 @@ function setup() {
     timezone: 'UTC',
     bots,
     tasks,
+    runs: new RunStore(db, 1),
   });
   return { db, store, bots, tasks, runner, chat };
 }
@@ -151,5 +153,5 @@ test('위임이 끝나기 전에 오류가 나면 할 일 실패를 error보다 
   const events: ChatEvent[] = [];
   await chat.send('x', (e) => events.push(e));
   const types = events.map((e) => (e.type === 'task' ? `task:${e.task.status}` : e.type));
-  assert.deepEqual(types, ['user', 'task:running', 'task:failed', 'error']);
+  assert.deepEqual(types, ['user', 'run', 'run', 'task:running', 'task:failed', 'error', 'run']);
 });

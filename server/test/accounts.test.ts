@@ -151,6 +151,7 @@ test('회원끼리 대화·기억·봇·할 일이 섞이지 않는다', async (
       timezone: 'UTC',
       corsOrigins: ['http://localhost:8081'],
       trustedProxies: [],
+      maxConcurrentRuns: 3,
     },
     openDb(':memory:'),
     new FakeRunner(),
