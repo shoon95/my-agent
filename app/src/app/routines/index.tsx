@@ -17,12 +17,17 @@ export default function Routines() {
   const c = useTheme();
   const { botId } = useLocalSearchParams<{ botId?: string }>();
   const { routines, loading, failed, reload, toggle, pending, errors } = useRoutineList(botId);
-  const { settings } = useSettings();
+  const { settings, reload: reloadSettings } = useSettings();
   const { bots } = useChat();
   const botName = useBotNames();
   const now = useNow(true, 60_000);
 
   const rows = useMemo(() => (routines ? routineRows(routines, bots?.map((b) => b.id) ?? [], botName) : []), [routines, bots, botName]);
+  // 당겨서 새로고침·다시 불러오기는 예약과 위쪽 설정 요약을 함께 다시 읽는다.
+  const refresh = useCallback(() => {
+    reload();
+    reloadSettings();
+  }, [reload, reloadSettings]);
   const open = useCallback((id: number) => router.push({ pathname: '/routines/[id]', params: { id: String(id) } }), []);
 
   const renderItem = useCallback(
@@ -43,11 +48,11 @@ export default function Routines() {
         keyExtractor={(r) => r.key}
         renderItem={renderItem}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.accent} colors={[c.accent]} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={c.accent} colors={[c.accent]} />}
         ListHeaderComponent={
           <View style={{ gap: space.md, paddingTop: space.lg }}>
             {failed ? (
-              <LoadFailed message={routines ? '새로 불러오지 못했어요. 보이는 목록은 예전 것일 수 있어요.' : '예약을 불러오지 못했어요.'} onRetry={reload} />
+              <LoadFailed message={routines ? '새로 불러오지 못했어요. 보이는 목록은 예전 것일 수 있어요.' : '예약을 불러오지 못했어요.'} onRetry={refresh} />
             ) : null}
             <Pressable
               accessibilityRole="button"
