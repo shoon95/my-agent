@@ -55,9 +55,10 @@ export function connectionKit(c: RunConnection, mainBotId: string): ToolKit {
     withDefaults(grants: readonly ToolGrant[], botId?: string): ToolGrant[] {
       if (!attached(botId)) return grants.filter((g) => !owns(g.name));
       // 적은 단계는 지금 목록의 하한으로 올리고(다시 받은 뒤 힌트가 바뀌었을 수 있다), 적지 않은 도구는 기본 단계로 연다.
+      // 목록에서 빠진 이 연결 도구는 새 도구처럼 ask 하한을 둔다(예전에 푼 always가 승인 없이 남지 않게).
       const out = grants.map((g) => {
         const t = known.get(g.name);
-        const floor = t && toolRule(t).floor;
+        const floor = t ? toolRule(t).floor : owns(g.name) ? 'ask' : undefined;
         return floor && belowFloor(g.name, g.level, floor) ? { name: g.name, level: floor } : g;
       });
       for (const [name, t] of known)

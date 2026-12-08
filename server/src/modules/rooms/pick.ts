@@ -12,11 +12,15 @@ const PICK_TIMEOUT_MS = 15_000;
 /**
  * 글에 멘션된 멤버 id를 처음 나온 순서대로(중복 없이). `@이름` 또는 `@id`이고 뒤에 조사가 붙어도 된다(`@리서처가`).
  * 한 자리에서 여러 이름이 맞으면 가장 긴 것을 쓴다(`@작가2`는 작가가 아니라 작가2).
+ * `@` 바로 앞이 글자·숫자·메일 주소 문자면 메일 주소(`a@developer.io`)로 보고 건너뛴다.
  */
+const EMAIL_CHAR = /[\p{L}\p{N}._%+-]/u;
+
 export function mentions(text: string, members: Member[]): string[] {
   const out: string[] = [];
   const lower = text.toLowerCase();
   for (let i = lower.indexOf('@'); i >= 0; i = lower.indexOf('@', i + 1)) {
+    if (i > 0 && EMAIL_CHAR.test(lower[i - 1])) continue;
     let best: { id: string; len: number } | undefined;
     for (const m of members)
       for (const key of [m.name.toLowerCase(), m.id.toLowerCase()])

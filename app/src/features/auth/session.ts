@@ -25,3 +25,15 @@ export function parseSavedUser(raw: string | null): User | null {
     return null;
   }
 }
+
+/**
+ * 로그아웃 때 세션이 아직 유효할 때 서버 정리를 차례로 한다(푸시 해제 → 로그아웃).
+ * 한 단계가 실패해도 다음 단계는 하고, 오류를 던지지 않는다. 기기의 세션은 이 함수가 끝난 뒤 지운다.
+ */
+export async function endServerSession(
+  token: string | null,
+  steps: ((token: string) => Promise<unknown>)[],
+): Promise<void> {
+  if (!token) return;
+  for (const step of steps) await step(token).catch(() => {});
+}
