@@ -67,6 +67,12 @@ export class Workers {
     this.publish = opts.publish;
     // 서버가 다시 떴으면 예전 연결은 모두 끊겼다.
     db.prepare('UPDATE workers SET connected_at = NULL').run();
+    // 다시 뜨기 직전까지 켜져 있던 작업자는 켜짐으로 알린 것으로 두어, 이후 꺼지면 sweep이 꺼짐을 알린다.
+    const seen = db
+      .prepare('SELECT id, user_id, last_seen_at FROM workers WHERE last_seen_at IS NOT NULL')
+      .all() as Pick<Row, 'id' | 'user_id' | 'last_seen_at'>[];
+    for (const r of seen)
+      if (this.isOnline(r.last_seen_at)) this.state.set(r.id, { userId: r.user_id, online: true });
   }
 
   list(userId: number): Worker[] {
@@ -172,7 +178,7 @@ export class Workers {
     for (const [id, s] of this.state) if (s.online) this.judge(id);
   }
 
-  /** 1분마다 sweep을 돈다. 서버를 멈출 때 stop. */
+  /** SWEEP_MS(기본 30초)마다 sweep을 돈다. 서버를 멈출 때 stop. */
   start(intervalMs = SWEEP_MS): void {
     this.stop();
     this.timer = setInterval(() => this.sweep(), intervalMs);
@@ -202,7 +208,7 @@ export class Workers {
     return lastSeenAt !== null && this.now() - lastSeenAt <= OFFLINE_AFTER_MS;
   }
 
-  /** 이 작업자의 연결을 닫는다. connected_at은 연결이 닫힐 때(connect가 돌려준 함수) 지운다. */
+  /** 이 작업자의 연결을 닫고 바로 links와 connected_at을 지운다(연결 종료 콜백을 기다리지 않는다). */
   private drop(id: number): void {
     const link = this.links.get(id);
     if (!link) return;
