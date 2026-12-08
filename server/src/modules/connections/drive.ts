@@ -51,7 +51,11 @@ const TYPES = ['doc', 'sheet', 'slide', 'pdf', 'folder', 'any'] as const;
 const FORMATS = ['text', 'markdown', 'csv'] as const;
 const MAX_RESULTS = 20;
 const MAX_BODY = 20_000;
-const MAX_UPLOAD = 200_000;
+/**
+ * 올릴 내용 상한. 올리기는 승인 카드를 거치는데 승인 카드는 입력 JSON 전체를 20,000자까지만 받으므로
+ * (chat/review.ts MAX_APPROVAL_INPUT) 이름과 JSON 포장 몫을 남겨 그보다 작게 둔다. 넘으면 모델이 처음부터 나누게 한다.
+ */
+const MAX_UPLOAD = 15_000;
 /** Google 형식 내보내기 답의 최대 글자 수(Drive 내보내기 상한 10MB) */
 const MAX_EXPORT = 10_000_000;
 const META_FIELDS = 'id,name,mimeType,size,modifiedTime,webViewLink';
@@ -101,7 +105,7 @@ export function driveTools(deps: GoogleDeps) {
   return [
     tool(
       'drive_search',
-      '드라이브에서 이름이나 내용에 글이 들어간 파일을 최근 수정 순으로 찾아 이름·종류·수정 시각·링크·id를 본다.',
+      '드라이브에서 이름이나 내용에 글이 들어간 파일을 관련도 순으로 찾아 이름·종류·수정 시각·링크·id를 본다.',
       {
         query: z.string().describe('찾을 글(200자까지). 검색 문법이 아니라 글 그대로 찾는다'),
         type: z.enum(TYPES).optional().describe('종류(doc·sheet·slide·pdf·folder·any, 기본 any)'),
@@ -113,10 +117,10 @@ export function driveTools(deps: GoogleDeps) {
           const max = a.max ?? 10;
           if (!Number.isInteger(max) || max < 1 || max > MAX_RESULTS)
             throw bad(`max는 1~${MAX_RESULTS} 사이 정수예요.`);
+          // 내용(fullText) 검색에는 Drive가 정렬(orderBy)을 받지 않고 400으로 거절한다. 결과는 Drive의 관련도 순이다.
           const query = {
             q,
             pageSize: String(max),
-            orderBy: 'modifiedTime desc',
             fields: 'files(id,name,mimeType,modifiedTime,size,webViewLink,owners(displayName)),nextPageToken',
           };
           const r = (await call('GET', '/files', { query })) as { files?: unknown; nextPageToken?: unknown };

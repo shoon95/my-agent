@@ -59,9 +59,10 @@ test('찾기: 서버가 q를 만들고 따옴표·역슬래시를 막아 조건�
       "(name contains 'x\\' or name contains \\'secret\\\\' or fullText contains 'x\\' or name contains \\'secret\\\\')" +
       ` and trashed = false and mimeType = '${DOC}'`,
     pageSize: '5',
-    orderBy: 'modifiedTime desc',
     fields: 'files(id,name,mimeType,modifiedTime,size,webViewLink,owners(displayName)),nextPageToken',
   });
+  // fullText 검색에 orderBy를 함께 보내면 Drive가 400으로 거절한다
+  assert.equal(s?.url.searchParams.has('orderBy'), false);
   assert.equal(r.text.split('\n')[0], DRIVE_NOTE);
   const { files, more } = data(r.text);
   assert.equal(more, true);
@@ -208,7 +209,7 @@ test('입력 검사: 잘못된 id·이름·종류·개수·내용은 드라이�
     ['upload', { ...ok, name: '폴더/메모' }, /줄바꿈이나 \//],
     ['upload', { ...ok, name: '메모\n둘' }, /줄바꿈/],
     ['upload', { ...ok, content: '' }, /content/],
-    ['upload', { ...ok, content: 'x'.repeat(200_001) }, /content/],
+    ['upload', { ...ok, content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
     ['upload', { ...ok, format: 'html' }, /format/],
     ['upload', { ...ok, folderId: 'a/b' }, /folderId/],
   ];
