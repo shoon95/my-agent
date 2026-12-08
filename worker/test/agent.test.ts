@@ -65,13 +65,15 @@ test('SDK 옵션: 도구·샌드박스·설정 무시·토큰을 넘기지 않�
   assert.equal(o.sandbox?.enabled, true);
   assert.equal(o.sandbox?.allowUnsandboxedCommands, false);
   assert.ok(o.sandbox?.filesystem?.denyRead?.some((p) => p.endsWith('.ssh')));
-  assert.deepEqual(o.sandbox?.filesystem?.denyWrite, ['/w/jobs/3/.git/hooks', '/w/jobs/3/.git/config']);
+  // .git 전체(commondir·config.worktree·info 등으로 설정을 끼워 넣지 못하게)
+  assert.deepEqual(o.sandbox?.filesystem?.denyWrite, ['/w/jobs/3/.git']);
   assert.equal(o.env?.MY_AGENT_WORKER_TOKEN, undefined);
   assert.ok((o.maxTurns ?? 0) > 0);
   const sp = o.systemPrompt as { append: string };
   assert.match(sp.append, /pnpm test를 돌린다\./);
   assert.match(sp.append, /git log/);
-  assert.match(sp.append, /테스트.*커밋/);
+  assert.match(sp.append, /커밋·push하지 않는다/);
+  assert.match(sp.append, /테스트/);
   const fresh = agentOptions({ ...run, offer: offer(false) }, new AbortController());
   assert.doesNotMatch((fresh.systemPrompt as { append: string }).append, /이전 컴퓨터/);
 });
