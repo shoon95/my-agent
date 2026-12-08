@@ -343,6 +343,8 @@ export class ChatService {
       let reason = '이 도구는 쓸 때마다 승인을 받도록 정해져 있어요.';
       if (call.level === 'review') {
         const result = await this.review(actor, call);
+        // 검토를 기다리는 사이 실행이 끝났으면 쓰지 않는다. 끝난 실행의 승인 요청은 이미 정리됐으니 새로 만들지 않는다.
+        if (!this.active(runId)) return { behavior: 'deny', message: NOT_APPROVED };
         if (result === 'allow') return { behavior: 'allow' };
         reason = REVIEW_REASONS[result];
       }
@@ -357,6 +359,12 @@ export class ChatService {
       );
       return ok ? { behavior: 'allow' } : { behavior: 'deny', message: NOT_APPROVED };
     };
+  }
+
+  /** 실행이 아직 끝나지 않았는지(queued·running) */
+  private active(runId: number): boolean {
+    const status = this.opts.runs.get(runId)?.status;
+    return status === 'queued' || status === 'running';
   }
 
   /**
