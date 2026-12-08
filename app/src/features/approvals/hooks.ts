@@ -59,10 +59,14 @@ export function useApprovalList() {
   const at = state.epoch;
   const load = useCallback(() => {
     if (!token) return Promise.reject(new Error('로그인 필요'));
-    // 로그인 요청은 기다리는 것만 다시 읽는다(끝난 요청은 이벤트와 답 응답으로 이미 들고 있다).
+    // 로그인 요청은 상태와 상관없이 최근 것을 다시 읽는다(다른 기기에서 답했거나 끝난 것도 반영한다).
+    // 처음 보는 끝난 요청은 seen이 아니라 카드로 끼어들지 않는다. 로그인 요청 읽기 실패는 승인 목록 실패로 보이지 않는다.
     return Promise.all([
       approvalsApi.list(token, { limit: 50 }).then(({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals })),
-      loginsApi.list(token, { status: 'pending' }).then(({ requests }) => dispatch({ type: 'logins', epoch: at, requests })),
+      loginsApi
+        .list(token, { limit: 50 })
+        .then(({ requests }) => dispatch({ type: 'logins', epoch: at, requests }))
+        .catch(() => {}),
     ]).then(() => {});
   }, [token, dispatch, at]);
   const { loading, failed, reload } = useLoad(load);

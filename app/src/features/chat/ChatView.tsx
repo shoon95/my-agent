@@ -131,6 +131,7 @@ export function ChatView({ botId }: { botId: string }) {
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <FlatList
           ref={list}
+          keyboardShouldPersistTaps="handled"
           data={rows}
           keyExtractor={(r) => r.key}
           contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1 }}

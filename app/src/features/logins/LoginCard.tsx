@@ -201,7 +201,7 @@ function Outcome({ request: r, status }: { request: LoginEntry; status: LoginReq
     return (
       <View accessibilityRole="progressbar" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <ActivityIndicator color={c.accent} />
-        <Text style={[text.small, { color: c.ink }]}>받은 값을 사이트에 넣는 중이에요. 넣은 값은 앱에 남기지 않아요.</Text>
+        <Text style={[text.small, { color: c.ink, flex: 1 }]}>받은 값을 사이트에 넣는 중이에요. 넣은 값은 앱에 남기지 않아요.</Text>
       </View>
     );
   if (status === 'failed')
