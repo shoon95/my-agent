@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { FlatList, RefreshControl, Text, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/features/approvals/ApprovalCard';
 import { type ApprovalRow, approvalRows, findFocus, parseFocusId } from '@/features/approvals/format';
@@ -32,8 +32,8 @@ export default function Approvals() {
   const focus = findFocus(rows, focusId, !loading && !failed, focusWhat);
   const focusIndex = focus.kind === 'found' ? focus.index : -1;
   const list = useRef<FlatList<ApprovalRow>>(null);
-  // 같은 승인으로는 한 번만 내려간다(목록이 바뀔 때마다 다시 끌어오지 않게).
-  const scrolledTo = useRef<number | null>(null);
+  // 같은 요청으로는 한 번만 내려간다(목록이 바뀔 때마다 다시 끌어오지 않게). 승인과 로그인 요청은 번호가 따로라 종류를 함께 적는다.
+  const scrolledTo = useRef<string | null>(null);
 
   // 그려지지 않은 줄로 가다 실패하면 다시 해 보는 횟수와 그 타이머. 화면을 떠나면 타이머를 지운다.
   const retries = useRef(0);
@@ -50,11 +50,12 @@ export default function Approvals() {
   );
 
   useEffect(() => {
-    if (focusIndex < 0 || scrolledTo.current === focusId) return;
-    scrolledTo.current = focusId;
+    const target = `${focusWhat}:${focusId}`;
+    if (focusIndex < 0 || scrolledTo.current === target) return;
+    scrolledTo.current = target;
     retries.current = 0;
     list.current?.scrollToIndex({ index: focusIndex, viewPosition: 0.1, animated: true });
-  }, [focusIndex, focusId]);
+  }, [focusIndex, focusId, focusWhat]);
 
   const onScrollFailed = useCallback((info: { index: number; averageItemLength: number }) => {
     if (retries.current >= MAX_SCROLL_RETRIES) return;
@@ -96,25 +97,29 @@ export default function Approvals() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ScreenHeader title="승인" />
-      <FlatList
-        ref={list}
-        data={rows}
-        keyExtractor={(r) => r.key}
-        renderItem={renderItem}
-        onScrollToIndexFailed={onScrollFailed}
-        contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.accent} colors={[c.accent]} />}
-        ListHeaderComponent={
-          <View style={{ gap: space.sm }}>
-            {failed ? <LoadFailed message="승인 요청을 불러오지 못했어요." onRetry={reload} /> : null}
-            {focus.kind === 'missing' ? (
-              <Text accessibilityRole="alert" style={[text.small, { color: c.muted, paddingTop: space.lg }]}>
-                찾는 {focusWhat === 'login' ? '로그인' : '승인'} 요청이 {focusWhat === 'login' ? '기다리는 목록' : '최근 목록'}에 없어요. 이미 처리됐을 수 있어요.
-              </Text>
-            ) : null}
-          </View>
-        }
-      />
+      {/* 로그인 카드에 입력 칸이 있어 키보드를 피하고, 키보드가 열린 채로 버튼을 누를 수 있게 한다 */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <FlatList
+          ref={list}
+          keyboardShouldPersistTaps="handled"
+          data={rows}
+          keyExtractor={(r) => r.key}
+          renderItem={renderItem}
+          onScrollToIndexFailed={onScrollFailed}
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
+          refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.accent} colors={[c.accent]} />}
+          ListHeaderComponent={
+            <View style={{ gap: space.sm }}>
+              {failed ? <LoadFailed message="승인 요청을 불러오지 못했어요." onRetry={reload} /> : null}
+              {focus.kind === 'missing' ? (
+                <Text accessibilityRole="alert" style={[text.small, { color: c.muted, paddingTop: space.lg }]}>
+                  찾는 {focusWhat === 'login' ? '로그인' : '승인'} 요청이 최근 목록에 없어요. 이미 처리됐을 수 있어요.
+                </Text>
+              ) : null}
+            </View>
+          }
+        />
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
