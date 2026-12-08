@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { botsApi } from '@/features/bots/api';
+import { useChat } from '@/features/chat/chat';
 import { devApi } from '@/features/dev/api';
 import { ApiError } from '@/shared/api/client';
 import { useLoad, useReloadOnFocus } from '@/shared/useLoad';
@@ -32,7 +33,9 @@ export function useGithubToken() {
       setSaved(await fn(token));
       return true;
     } catch (e) {
-      setError({ at, ...(e instanceof ApiError ? tokenError(e.code, e.message) : { field: null, text: fallback }) });
+      // 입력 칸 오류로 나누는 것은 저장 때만이다(지우기 화면에는 입력 칸이 없다).
+      const known = e instanceof ApiError ? (at === 'save' ? tokenError(e.code, e.message) : { field: null, text: e.message }) : null;
+      setError({ at, ...(known ?? { field: null, text: fallback }) });
       return false;
     } finally {
       setBusy(null);
@@ -64,6 +67,7 @@ export function usePrDigest() {
   }, [token]);
   const l = useLoad(load);
   useReloadOnFocus(l.reload);
+  const { reloadBots } = useChat();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<{ exists: boolean; text: string } | null>(null);
 
@@ -72,7 +76,10 @@ export function usePrDigest() {
     setCreating(true);
     setError(null);
     try {
-      return await githubApi.createPrDigest(token);
+      const made = await githubApi.createPrDigest(token);
+      // 홈·허브가 새 봇 이름을 바로 알도록 앱 전체 봇 목록을 다시 읽는다(일반 봇 만들기와 같다).
+      await reloadBots();
+      return made;
     } catch (e) {
       setError(e instanceof ApiError ? prDigestError(e.code, e.message) : { exists: false, text: '만들지 못했어요. 다시 눌러 주세요.' });
       return null;

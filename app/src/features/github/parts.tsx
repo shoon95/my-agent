@@ -46,6 +46,7 @@ export function PrDigestPanel() {
   const exists = p.setup.exists || !!p.error?.exists;
   return (
     <View style={{ gap: space.md }}>
+      {p.failed ? <LoadFailed message="새로 불러오지 못했어요. 보이는 내용은 예전 것일 수 있어요." onRetry={p.reload} /> : null}
       <Text style={[text.small, { color: c.muted }]}>
         프로젝트에 등록한 GitHub 저장소의 열린 PR·리뷰·CI를 읽고, 확인할 곳과 승인할 곳만 짧게 알려 줘요. 읽기만 하고 댓글·merge는 하지 않아요. 아침 예약과 PR 웹훅 예약은 꺼 둔 채로 함께 만들어요.
       </Text>

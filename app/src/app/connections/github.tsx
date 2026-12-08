@@ -38,7 +38,8 @@ function Body({ g }: { g: ReturnType<typeof useGithubToken> }) {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const errorAt = (at: 'save' | 'remove') => (g.error?.at === at && !g.error.field ? g.error.text : null);
+  // 저장 오류 중 입력 칸 오류는 칸 아래에 보인다. 지우기에는 입력 칸이 없어 모두 여기에 보인다.
+  const errorAt = (at: 'save' | 'remove') => (g.error?.at === at && (at === 'remove' || !g.error.field) ? g.error.text : null);
   const small = [text.small, { color: c.muted }];
 
   async function save() {

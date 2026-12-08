@@ -24,6 +24,12 @@ export function tokenStatus(info: GithubInfo): string {
 }
 
 /** 저장 실패(400·503)를 칸 오류로. 칸이 아닌 오류(연결 끊김 등)는 field가 null이다. */
+/** 연결 목록의 GitHub 줄 오른쪽 글. 읽는 중이면 빈칸, 읽기에 실패했고 전 값도 없으면 그렇다고 보인다. */
+export function githubValue(info: GithubInfo | null | undefined, failed: boolean): string {
+  if (info) return info.token.set ? '읽기 토큰 넣음' : '토큰 없음';
+  return failed ? '불러오지 못했어요' : '';
+}
+
 export function tokenError(code: string, message: string): { field: 'token' | null; text: string } {
   if (code === 'bad_token') return { field: 'token', text: message };
   if (code === 'secrets_unavailable')

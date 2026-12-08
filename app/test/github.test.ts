@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  checkToken, cleanToken, isGithubRepo, PR_BOT_ID, prDigestError, prDigestNotice, prDigestSetup, stepTag, TOKEN_MAX, tokenError, tokenStatus
+  checkToken,
+  githubValue, cleanToken, isGithubRepo, PR_BOT_ID, prDigestError, prDigestNotice, prDigestSetup, stepTag, TOKEN_MAX, tokenError, tokenStatus
 } from '../src/features/github/form.ts';
 
 const info = (set: boolean, hint: string | null = null) => ({ token: { set, hint } });
@@ -78,4 +79,11 @@ test('만들기 오류: 409 exists는 이미 있음, 루틴 상한은 고치는 
 test('만든 뒤 안내: 웹훅 예약을 만들었는지에 따라 다르게 말한다', () => {
   assert.match(prDigestNotice(false), /아침 예약과 PR 웹훅 예약은 꺼 둔 채로/);
   assert.match(prDigestNotice(true), /PR 웹훅 예약은 만들지 않았어요/);
+});
+
+test('연결 목록의 GitHub 줄: 읽는 중엔 빈칸, 실패하고 값이 없으면 불러오지 못했다고, 값이 있으면 실패해도 예전 값', () => {
+  const info = { token: { set: true, hint: 'abcd' } } as never;
+  assert.equal(githubValue(undefined, false), '');
+  assert.equal(githubValue(null, true), '불러오지 못했어요');
+  assert.equal(githubValue(info, true), '읽기 토큰 넣음');
 });

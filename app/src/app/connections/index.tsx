@@ -6,6 +6,7 @@ import { HubRow } from '@/features/bots/parts';
 import { botsUsing } from '@/features/connections/form';
 import { type Connection, useConnectionList } from '@/features/connections/hooks';
 import { ConnectionRow, ConnectionsEmpty } from '@/features/connections/parts';
+import { githubValue } from '@/features/github/form';
 import { useGithubToken } from '@/features/github/hooks';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { Button, LoadFailed, ScreenHeader } from '@/shared/ui/ui';
@@ -17,7 +18,12 @@ import { Button, LoadFailed, ScreenHeader } from '@/shared/ui/ui';
 export default function Connections() {
   const c = useTheme();
   const { connections, bots, loading, failed, reload } = useConnectionList();
-  const github = useGithubToken().info;
+  const github = useGithubToken();
+  // 당겨서 새로고침·다시 불러오기 때 GitHub 상태도 함께 다시 읽는다.
+  const reloadAll = useCallback(() => {
+    reload();
+    github.reload();
+  }, [reload, github.reload]);
   const open = useCallback((id: number) => router.push({ pathname: '/connections/[id]', params: { id: String(id) } }), []);
   const add = useCallback(() => router.push('/connections/new'), []);
   const now = Date.now();
@@ -35,12 +41,12 @@ export default function Connections() {
         keyExtractor={(k) => String(k.id)}
         renderItem={renderItem}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={c.accent} colors={[c.accent]} />}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={reloadAll} tintColor={c.accent} colors={[c.accent]} />}
         ListHeaderComponent={
           <View style={{ gap: space.md, paddingTop: space.lg, paddingBottom: space.sm }}>
-            <HubRow label="GitHub" value={github ? (github.token.set ? '읽기 토큰 넣음' : '토큰 없음') : ''} onPress={() => router.push('/connections/github')} />
+            <HubRow label="GitHub" value={githubValue(github.info, github.failed)} onPress={() => router.push('/connections/github')} />
             {failed ? (
-              <LoadFailed message={connections ? '새로 불러오지 못했어요. 보이는 목록은 예전 것일 수 있어요.' : '연결을 불러오지 못했어요.'} onRetry={reload} />
+              <LoadFailed message={connections ? '새로 불러오지 못했어요. 보이는 목록은 예전 것일 수 있어요.' : '연결을 불러오지 못했어요.'} onRetry={reloadAll} />
             ) : null}
             {connections?.length ? (
               <Text style={[text.small, { color: c.muted }]}>봇이 쓸 수 있는 바깥 서비스예요. 어느 봇이 쓸지는 연결이나 봇 설정에서 골라요.</Text>
