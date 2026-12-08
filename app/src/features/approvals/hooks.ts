@@ -65,7 +65,10 @@ export function useApprovalList() {
     return Promise.all([
       approvalsApi.list(token, { limit: 50 }).then(({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals })),
       loginsApi.list(token, { status: 'pending' }).then(({ requests }) => dispatch({ type: 'logins', epoch: at, requests })),
-      handoffsApi.list(token).then(({ handoffs }) => dispatch({ type: 'handoffs', epoch: at, handoffs })),
+      // 넘겨받기도 열린 것만 다시 읽는다(끝난 것은 이벤트와 응답으로 이미 들고 있다).
+      Promise.all([handoffsApi.list(token, 'pending'), handoffsApi.list(token, 'active')]).then((res) =>
+        dispatch({ type: 'handoffs', epoch: at, handoffs: res.flatMap((r) => r.handoffs) }),
+      ),
     ]).then(() => {});
   }, [token, dispatch, at]);
   const { loading, failed, reload } = useLoad(load);

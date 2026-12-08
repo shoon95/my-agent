@@ -65,6 +65,15 @@ export function secondsLeft(h: Pick<Handoff, 'startedAt' | 'lastInputAt'>, now: 
   return { idle, hold };
 }
 
+/** 남은 시간 경고: 무입력과 조작 상한 중 먼저 오는 쪽이 15초 이하 */
+export const warnSoon = ({ idle, hold }: { idle: number; hold: number }) => Math.min(idle, hold) <= 15;
+
+/** 화면 스트림이 이 상태로 끊기면 조작이 이미 끝났다(없음·조작 중 아님). 다시 열지 않고 상태를 다시 읽는다. */
+export const screenGone = (status: number) => status === 404 || status === 409;
+
+/** 입력이 이 오류로 거절되면 조작이 이미 끝났다. 상태를 다시 읽어 끝난 화면으로 바꾼다. */
+export const inputGone = (code: string | null) => code === 'not_active' || code === 'not_found';
+
 /** 서버 오류 코드 → 보일 말. 서버 글을 그대로 보이지 않는다(입력 글이 섞일 일이 없게). */
 export function handoffError(code: string | null): string {
   switch (code) {

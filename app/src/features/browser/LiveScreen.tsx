@@ -6,7 +6,7 @@ import { API_URL } from '@/shared/api/client';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button } from '@/shared/ui/ui';
 import { handoffsApi, type ScreenFrame } from './api';
-import { fitHeight, openScreen, toRatio } from './input';
+import { fitHeight, openScreen, screenGone, toRatio } from './input';
 
 /** 끊긴 화면을 저절로 다시 여는 횟수(넘겨받기가 아직 조작 중일 때만) */
 const MAX_RECONNECTS = 3;
@@ -29,8 +29,10 @@ export const LiveScreen = memo(function LiveScreen(props: {
   maxHeight: number;
   onTap: (ratio: { x: number; y: number }) => void;
   onEnd: (handoff: unknown) => void;
+  /** 조작이 이미 끝나 화면을 열 수 없을 때(404·409). 상태를 다시 읽는다. */
+  onGone: () => void;
 }) {
-  const { id, token, open, maxHeight, onTap, onEnd } = props;
+  const { id, token, open, maxHeight, onTap, onEnd, onGone } = props;
   const c = useTheme();
   const [frame, setFrame] = useState<ScreenFrame | null>(null);
   const [width, setWidth] = useState(0);
@@ -38,6 +40,11 @@ export const LiveScreen = memo(function LiveScreen(props: {
   const [lost, setLost] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const tries = useRef(0);
+
+  // 화면을 다시 열면(돌아옴, 앱이 앞으로 옴) 다시 연결 횟수를 새로 센다.
+  useEffect(() => {
+    if (open) tries.current = 0;
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +59,9 @@ export const LiveScreen = memo(function LiveScreen(props: {
         setFrame(f);
       },
       end: onEnd,
-      drop: () => {
+      drop: (status) => {
+        // 조작이 이미 끝났으면 다시 열지 않고 끝난 상태를 읽어 온다.
+        if (screenGone(status)) return onGone();
         // 잠깐 끊겼으면 1초 뒤 다시 연다. 여러 번 실패하면 다시 연결 버튼을 보인다.
         if (tries.current >= MAX_RECONNECTS) return setLost(true);
         tries.current += 1;
@@ -63,7 +72,7 @@ export const LiveScreen = memo(function LiveScreen(props: {
       if (timer) clearTimeout(timer);
       stop();
     };
-  }, [open, id, token, onEnd, attempt]);
+  }, [open, id, token, onEnd, onGone, attempt]);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width), []);
   const shownWidth = zoom ? width * 2 : width;

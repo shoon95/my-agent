@@ -1,6 +1,8 @@
 import type { Handoff, HandoffStatus } from './api';
 
-export type HandoffMap = Record<number, Handoff>;
+/** seen: 기다리거나 조작 중인 상태로 받은 적이 있는지. 대화와 승인 화면은 이런 넘겨받기만 보여 준다(지난 기록이 끼어들지 않게). */
+export type HandoffEntry = Handoff & { seen: boolean };
+export type HandoffMap = Record<number, HandoffEntry>;
 
 /** 상태가 나아가는 순서. 늦게 온 앞 단계 상태로 되돌아가지 않고, 끝난 것은 바꾸지 않는다. */
 const STEP: Record<HandoffStatus, number> = { pending: 0, active: 1, returned: 2, denied: 2, idle: 2, expired: 2, closed: 2 };
@@ -26,7 +28,7 @@ export function upsertHandoff(map: HandoffMap, h: unknown, fresh = true): Handof
   if (!fresh && isOpen(h.status)) return map;
   const prev = map[h.id];
   if (prev && (STEP[prev.status] === 2 || STEP[h.status] < STEP[prev.status])) return map;
-  return { ...map, [h.id]: h };
+  return { ...map, [h.id]: { ...h, seen: !!prev?.seen || isOpen(h.status) } };
 }
 
 /** 끊긴 사이 무엇이 됐는지 모르니 열린 것을 지운다. 목록(REST)이 다시 채운다. */
@@ -42,13 +44,13 @@ export function shownHandoffStatus(h: Handoff, now: number): HandoffStatus {
 /** 봇 대화에 보일 넘겨받기(요청 순) */
 export function threadHandoffs(map: HandoffMap, botId: string): Handoff[] {
   return Object.values(map)
-    .filter((h) => h.botId === botId)
+    .filter((h) => h.seen && h.botId === botId)
     .sort((x, y) => x.id - y.id);
 }
 
 /** 승인 화면: 열린 것 먼저(조작 중 → 기다림, 만료 순), 이어서 이번에 본 끝난 것을 최근 것부터 limit개 */
 export function screenHandoffs(map: HandoffMap, limit = 3): Handoff[] {
-  const all = Object.values(map);
+  const all = Object.values(map).filter((h) => h.seen);
   const open = all.filter((h) => isOpen(h.status)).sort((x, y) => STEP[y.status] - STEP[x.status] || x.expiresAt - y.expiresAt);
   const ended = all
     .filter((h) => !isOpen(h.status))

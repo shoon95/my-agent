@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { approvalRows, findFocus } from '../src/features/approvals/format.ts';
 import type { Handoff } from '../src/features/browser/api.ts';
-import { fitHeight, handoffError, openScreen, secondsLeft, textInput, toRatio } from '../src/features/browser/input.ts';
+import { fitHeight, handoffError, inputGone, openScreen, screenGone, secondsLeft, textInput, toRatio, warnSoon } from '../src/features/browser/input.ts';
 import { screenHandoffs, shownHandoffStatus, threadHandoffs } from '../src/features/browser/state.ts';
 import type { StreamFetch } from '../src/features/chat/events.ts';
 import { type ChatAction, initialChatState, reduce } from '../src/features/chat/state.ts';
@@ -70,6 +70,16 @@ test('남은 시간: 마지막 입력부터 1분, 잡은 때부터 10분', () =>
   assert.deepEqual(secondsLeft({ startedAt: 10_000, lastInputAt: 10_000 }, 9_000), { idle: 60, hold: 600 });
   assert.equal(handoffError('handoff_busy').includes('돌려주세요'), true);
   assert.equal(handoffError('뭔가 새 코드'), handoffError(null));
+  // 경고는 무입력과 조작 상한 중 먼저 오는 쪽으로 본다(계속 입력 중이어도 10분 끝이 다가오면 켜진다).
+  assert.equal(warnSoon({ idle: 50, hold: 10 }), true);
+  assert.equal(warnSoon({ idle: 10, hold: 300 }), true);
+  assert.equal(warnSoon({ idle: 50, hold: 300 }), false);
+});
+
+test('이미 끝난 조작: 화면 스트림 404·409와 입력 not_active·not_found는 다시 시도하지 않고 상태를 다시 읽는다', () => {
+  assert.deepEqual([404, 409].map(screenGone), [true, true]);
+  assert.deepEqual([0, 500, 502, 401].map(screenGone), [false, false, false, false]);
+  assert.deepEqual(['not_active', 'not_found', 'input_failed', null].map(inputGone), [true, true, false, false]);
 });
 
 test('넘겨받기 상태: 기다림 → 조작 중 → 끝남으로만 가고, 늦게 온 앞 상태나 끝난 뒤 상태는 무시한다', () => {
@@ -94,7 +104,7 @@ test('reset은 열린 넘겨받기를 지우고, reset 전 응답은 끝난 상�
 test('카드 표시: 기다림이 시간 지나면 만료로, 승인 화면은 조작 중 → 기다림 → 끝난 것 순, 대화는 그 봇 것만', () => {
   assert.equal(shownHandoffStatus(ho(1), 600_001), 'expired');
   assert.equal(shownHandoffStatus(ho(1, 'active'), 10_000_000), 'active');
-  const s = play([ev(ho(1)), ev(ho(2, 'active')), ev(ho(3, 'returned')), ev(ho(4, 'pending', { botId: 'researcher' }))]);
+  const s = play([ev(ho(1)), ev(ho(2, 'active')), ev(ho(3)), ev(ho(3, 'returned')), ev(ho(4, 'pending', { botId: 'researcher' }))]);
   assert.deepEqual(screenHandoffs(s.handoffs).map((h) => h.id), [2, 1, 4, 3]);
   assert.deepEqual(threadHandoffs(s.handoffs, 'researcher').map((h) => h.id), [4]);
   const rows = approvalRows([], [], false, [], screenHandoffs(s.handoffs));
@@ -102,6 +112,17 @@ test('카드 표시: 기다림이 시간 지나면 만료로, 승인 화면은 �
   assert.deepEqual(findFocus(rows, 3, true, 'handoff'), { kind: 'found', index: 4 });
   assert.deepEqual(findFocus(rows, 9, true, 'handoff'), { kind: 'missing' });
   assert.equal(approvalRows([], [], false).some((r) => r.key === 'h-handoffs'), false);
+});
+
+test('열린 상태로 본 적 없는 지난 넘겨받기는 승인 화면·대화에 끼어들지 않는다', () => {
+  // 목록 응답으로 예전에 끝난 기록만 받으면 보이지 않는다.
+  let s = reduce(initialChatState, { type: 'handoffs', epoch: initialChatState.epoch, handoffs: [ho(5, 'returned'), ho(6, 'expired')] });
+  assert.deepEqual(screenHandoffs(s.handoffs), []);
+  assert.deepEqual(threadHandoffs(s.handoffs, 'assistant'), []);
+  // 이번에 기다림으로 본 것은 끝난 뒤에도 끝난 카드로 남는다.
+  s = play([ev(ho(7)), ev(ho(7, 'denied'))]);
+  assert.deepEqual(screenHandoffs(s.handoffs).map((h) => h.id), [7]);
+  assert.deepEqual(threadHandoffs(s.handoffs, 'assistant').map((h) => h.id), [7]);
 });
 
 test('브라우저 도움 알림은 승인 화면의 그 요청 카드로 연다', () => {

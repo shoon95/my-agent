@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseFocusId } from '@/features/approvals/format';
 import { useAuth } from '@/features/auth/auth';
 import { type Handoff, useHandoff, useHandoffAction, useHandoffInput } from '@/features/browser/hooks';
-import { KEY_BUTTONS, secondsLeft, textInput } from '@/features/browser/input';
+import { KEY_BUTTONS, secondsLeft, textInput, warnSoon } from '@/features/browser/input';
 import { LiveScreen } from '@/features/browser/LiveScreen';
 import { ENDED_TEXT, isOpen } from '@/features/browser/state';
 import { useBotNames } from '@/features/chat/chat';
@@ -29,7 +29,7 @@ export default function HandoffScreen() {
   const [focused, setFocused] = useState(true);
   const [foreground, setForeground] = useState(AppState.currentState !== 'background');
   const [draft, setDraft] = useState('');
-  const { send, ended: onEnd, error, setError } = useHandoffInput(id);
+  const { send, ended: onEnd, reload, flush, error, setError } = useHandoffInput(id);
 
   useFocusEffect(
     useCallback(() => {
@@ -53,6 +53,8 @@ export default function HandoffScreen() {
 
   async function finish(what: 'done' | 'deny') {
     setDraft('');
+    // 돌려주기는 보내던 입력이 서버에 닿은 뒤에 보낸다(마지막 입력이 빠진 채 봇에게 가지 않게).
+    if (what === 'done') await flush();
     const h = what === 'done' ? await action.done() : await action.deny();
     if (h) goBack('/approvals');
   }
@@ -108,7 +110,7 @@ export default function HandoffScreen() {
             </Text>
             <TimeLeft handoff={handoff} />
           </View>
-          <LiveScreen id={handoff.id} token={token} open={focused && foreground} maxHeight={windowHeight * 0.55} onTap={onTap} onEnd={onEnd} />
+          <LiveScreen id={handoff.id} token={token} open={focused && foreground} maxHeight={windowHeight * 0.55} onTap={onTap} onEnd={onEnd} onGone={reload} />
           <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
             <TextInput
               value={draft}
@@ -120,19 +122,20 @@ export default function HandoffScreen() {
               autoCorrect={false}
               autoComplete="off"
               importantForAutofill="no"
+              editable={!off}
               maxLength={500}
               onSubmitEditing={sendText}
               style={[text.body, { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, color: c.ink, paddingHorizontal: space.md }]}
             />
-            <Button label="보내기" accessibilityLabel="글 보내기" onPress={sendText} disabled={!draft} />
+            <Button label="보내기" accessibilityLabel="글 보내기" onPress={sendText} disabled={!draft || off} />
           </View>
           <ErrorText message={error ?? action.error} />
           <View accessibilityRole="toolbar" accessibilityLabel="키" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {KEY_BUTTONS.map((k) => (
-              <Key key={k.key} label={k.label} a11y={`${k.label} 키`} onPress={() => send({ type: 'key', key: k.key })} />
+              <Key key={k.key} label={k.label} a11y={`${k.label} 키`} disabled={off} onPress={() => send({ type: 'key', key: k.key })} />
             ))}
-            <Key label="위로 넘기기" a11y="화면 위로 넘기기" onPress={() => send({ type: 'scroll', dy: -1 })} />
-            <Key label="아래로 넘기기" a11y="화면 아래로 넘기기" onPress={() => send({ type: 'scroll', dy: 1 })} />
+            <Key label="위로 넘기기" a11y="화면 위로 넘기기" disabled={off} onPress={() => send({ type: 'scroll', dy: -1 })} />
+            <Key label="아래로 넘기기" a11y="화면 아래로 넘기기" disabled={off} onPress={() => send({ type: 'scroll', dy: 1 })} />
           </View>
           <View style={{ flexDirection: 'row', gap: space.sm, paddingTop: space.sm }}>
             <View style={{ flex: 1 }}>
@@ -163,7 +166,7 @@ const TimeLeft = memo(function TimeLeft({ handoff }: { handoff: Handoff }) {
   const c = useTheme();
   const now = useNow(true, 1000);
   const { idle, hold } = secondsLeft(handoff, now);
-  const soon = idle <= 15;
+  const soon = warnSoon({ idle, hold });
   return (
     <Text accessibilityLiveRegion={soon ? 'polite' : 'none'} style={[text.small, { color: soon ? c.danger : c.muted, fontVariant: ['tabular-nums'] }]}>
       {hold < idle ? `조작 시간이 ${hold}초 남았어요` : `입력이 없으면 ${idle}초 뒤 봇에게 돌아가요`}
@@ -171,12 +174,14 @@ const TimeLeft = memo(function TimeLeft({ handoff }: { handoff: Handoff }) {
   );
 });
 
-function Key({ label, a11y, onPress }: { label: string; a11y: string; onPress: () => void }) {
+function Key({ label, a11y, disabled, onPress }: { label: string; a11y: string; disabled?: boolean; onPress: () => void }) {
   const c = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: 44,
@@ -187,7 +192,7 @@ function Key({ label, a11y, onPress }: { label: string; a11y: string; onPress: (
         borderWidth: 1,
         borderColor: c.line,
         backgroundColor: c.surface,
-        opacity: pressed ? 0.6 : 1,
+        opacity: disabled ? 0.4 : pressed ? 0.6 : 1,
       })}
     >
       <Text style={[text.small, { color: c.ink, fontWeight: '600' }]}>{label}</Text>
