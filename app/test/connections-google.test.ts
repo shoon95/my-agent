@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Connection, McpTool } from '../src/features/connections/api.ts';
 import { hostOf, toolTag } from '../src/features/connections/form.ts';
 import {
-  connectionView, GOOGLE_UNAVAILABLE_TEXT, googleErrorText, googleStatus, rowView, toolTagFor
+  connectionView, GOOGLE_SERVICES, GOOGLE_UNAVAILABLE_TEXT, googleErrorText, googleStatus, missingServices, missingText, rowView, toolTagFor
 } from '../src/features/connections/google.ts';
 import { oauthErrorText, oauthView } from '../src/features/connections/oauth.ts';
 
@@ -66,9 +66,9 @@ test('Google 연결 화면: 토큰·다시 받기 없이, 로그인 전·다시 
 test('MCP 연결 화면 규칙은 예전 그대로(oauthView), 주소 줄·다시 받기를 보이고 Google 설명은 없다', () => {
   for (const [c, p] of [[mcp(), null], [mcp(), 'auth'], [mcp({ oauth: ok }), null], [mcp({ oauth: reauth }), null], [mcp({ oauth: ok }), 'reauth']] as const) {
     const v = connectionView(c, p);
-    const { google, refresh, authText, loginHint, ...rest } = v;
+    const { google, refresh, authText, loginHint, missing, ...rest } = v;
     assert.deepEqual(rest, oauthView(c, p));
-    assert.deepEqual([google, refresh, authText], [false, true, null]);
+    assert.deepEqual([google, refresh, authText, missing], [false, true, null, null]);
     assert.equal(loginHint, '열린 창에서 서비스에 로그인해 주세요. 끝나면 이 화면으로 돌아와요.');
   }
 });
@@ -81,4 +81,32 @@ test('도구 표시: Google은 읽기 전용·승인 필요, MCP는 예전처럼
     assert.deepEqual(toolTagFor('mcp_http', t), label ? { label, strong: t.destructiveHint === true } : null);
   }
   assert.equal(toolTagFor('mcp_http', TOOLS[1])?.label, '지울 수 있음');
+});
+
+const ALL = GOOGLE_SERVICES.flatMap((s) => s.scopes.map((x) => `https://www.googleapis.com/auth/${x}`));
+const granted = (...drop: string[]) => conn({ oauth: { ...ok, scopes: ['openid', ...ALL.filter((x) => !drop.some((d) => x.endsWith(d)))] } });
+
+test('빠진 권한: 동의 화면에서 뺀 서비스만 알리고, 범위를 모르면(예전 서버·예전 연결) 알리지 않는다', () => {
+  assert.deepEqual(missingServices(granted()), []);
+  assert.deepEqual(missingServices(granted('gmail.compose')), ['메일']);
+  assert.deepEqual(missingServices(granted('calendar.events', 'drive.readonly', 'drive.file')), ['캘린더', '드라이브']);
+  // Gmail·드라이브가 생기기 전에 연결해 캘린더만 허락한 연결
+  assert.deepEqual(missingServices(conn({ oauth: { ...ok, scopes: ['openid', 'https://www.googleapis.com/auth/calendar.events'] } })), ['메일', '드라이브']);
+  assert.deepEqual(missingServices(conn({ oauth: ok })), []);
+  assert.deepEqual(missingServices(conn({ oauth: { ...ok, scopes: null } })), []);
+  assert.deepEqual(missingServices(mcp({ oauth: { ...ok, scopes: [] } })), []);
+  assert.equal(missingText([]), null);
+  assert.match(missingText(['메일', '드라이브']) ?? '', /^메일·드라이브 권한이 없어서 .*다시 로그인/);
+});
+
+test('빠진 권한 화면: 목록은 "권한 일부", 연결 화면은 안내와 함께 다시 로그인 버튼을 앞에(다시 로그인 필요가 먼저)', () => {
+  assert.deepEqual(rowView(granted('drive.file')).tag, { label: '권한 일부', strong: false });
+  assert.equal(rowView(granted()).tag, null);
+  const v = connectionView(granted('gmail.readonly'), null);
+  assert.deepEqual([v.status, v.login, v.loginPrimary, v.disconnect], ['권한 일부', '다시 로그인', true, true]);
+  assert.match(v.missing ?? '', /^메일 권한이 없어서/);
+  assert.equal(connectionView(granted(), null).missing, null);
+  const re = conn({ oauth: { ...reauth, scopes: ['openid'] } });
+  assert.deepEqual([rowView(re).tag?.label, connectionView(re, null).missing], ['다시 로그인 필요', null]);
+  assert.equal(connectionView(mcp(), null).missing, null);
 });
