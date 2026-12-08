@@ -6,6 +6,9 @@ import { ApprovalCard } from '@/features/approvals/ApprovalCard';
 import { useThreadApprovals } from '@/features/approvals/hooks';
 import type { ApprovalEntry } from '@/features/approvals/state';
 import { AssistantPicker } from '@/features/chat/AssistantPicker';
+import type { Handoff } from '@/features/browser/api';
+import { HandoffCard } from '@/features/browser/HandoffCard';
+import { useThreadHandoffs } from '@/features/browser/hooks';
 import { LoginCard } from '@/features/logins/LoginCard';
 import { useThreadLogins } from '@/features/logins/hooks';
 import type { LoginEntry } from '@/features/logins/state';
@@ -22,7 +25,8 @@ type Row =
   | { kind: 'msg'; key: string; role: 'user' | 'assistant'; text: string; pending?: boolean }
   | { kind: 'task'; key: string; task: Task }
   | { kind: 'approval'; key: string; approval: ApprovalEntry }
-  | { kind: 'login'; key: string; request: LoginEntry };
+  | { kind: 'login'; key: string; request: LoginEntry }
+  | { kind: 'handoff'; key: string; handoff: Handoff };
 
 /** 저장을 기다리는 내 메시지. after는 보낼 때 마지막 메시지 id다. */
 type Sending = { text: string; after: number };
@@ -43,6 +47,7 @@ export function ChatView({ botId }: { botId: string }) {
   const { thread, failed, reload } = useThread(botId);
   const approvals = useThreadApprovals(botId);
   const logins = useThreadLogins(botId);
+  const handoffs = useThreadHandoffs(botId);
   const botName = useBotNames();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -55,7 +60,7 @@ export function ChatView({ botId }: { botId: string }) {
   const isAssistant = botId === 'assistant';
   const color = botColor(botId, avatarColor);
   const busy = isBusy(thread);
-  const rows = useMemo(() => toRows(thread, approvals, logins, sending), [thread, approvals, logins, sending]);
+  const rows = useMemo(() => toRows(thread, approvals, logins, handoffs, sending), [thread, approvals, logins, handoffs, sending]);
 
   async function send() {
     const body = draft.trim();
@@ -79,7 +84,8 @@ export function ChatView({ botId }: { botId: string }) {
   const waiting = approvals.some((a) => a.status === 'pending');
   const loginWaiting = logins.some((r) => r.status === 'pending');
   const loggingIn = logins.some((r) => r.status === 'answered');
-  const subtitle = waiting ? '승인을 기다리는 중' : loginWaiting ? '로그인을 기다리는 중' : loggingIn ? '로그인하는 중…' : busy ? '답을 쓰는 중…' : isAssistant ? `${owner} · 눌러서 바꾸기` : (bot?.title ?? '');
+  const helpWaiting = handoffs.some((h) => h.status === 'pending' || h.status === 'active');
+  const subtitle = waiting ? '승인을 기다리는 중' : helpWaiting ? '브라우저 도움을 기다리는 중' : loginWaiting ? '로그인을 기다리는 중' : loggingIn ? '로그인하는 중…' : busy ? '답을 쓰는 중…' : isAssistant ? `${owner} · 눌러서 바꾸기` : (bot?.title ?? '');
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
@@ -150,6 +156,8 @@ export function ChatView({ botId }: { botId: string }) {
               <TaskChip task={item.task} />
             ) : item.kind === 'approval' ? (
               <ApprovalCard approval={item.approval} botName={botName(item.approval.botId)} />
+            ) : item.kind === 'handoff' ? (
+              <HandoffCard handoff={item.handoff} botName={botName(item.handoff.botId)} />
             ) : item.kind === 'login' ? (
               <LoginCard request={item.request} botName={botName(item.request.botId)} />
             ) : (
@@ -352,13 +360,14 @@ function Welcome({ name, userName }: { name: string; userName: string }) {
   );
 }
 
-/** 메시지, 맡긴 일, 승인·로그인 요청을 시간 순으로 늘어놓고, 저장을 기다리는 내 메시지와 쓰는 중인 답을 뒤에 붙인다. */
-function toRows(thread: Thread, approvals: ApprovalEntry[], logins: LoginEntry[], sending: Sending | null): Row[] {
+/** 메시지, 맡긴 일, 승인·로그인·브라우저 도움 요청을 시간 순으로 늘어놓고, 저장을 기다리는 내 메시지와 쓰는 중인 답을 뒤에 붙인다. */
+function toRows(thread: Thread, approvals: ApprovalEntry[], logins: LoginEntry[], handoffs: Handoff[], sending: Sending | null): Row[] {
   const items: { at: number; row: Row }[] = [
     ...thread.messages.map((m) => ({ at: m.createdAt, row: { kind: 'msg', key: `m-${m.id}`, role: m.role, text: m.text } as Row })),
     ...Object.values(thread.tasks).map((t) => ({ at: t.createdAt, row: { kind: 'task', key: `task-${t.id}`, task: t } as Row })),
     ...approvals.map((a) => ({ at: a.createdAt, row: { kind: 'approval', key: `approval-${a.id}`, approval: a } as Row })),
     ...logins.map((r) => ({ at: r.createdAt, row: { kind: 'login', key: `login-${r.id}`, request: r } as Row })),
+    ...handoffs.map((h) => ({ at: h.createdAt, row: { kind: 'handoff', key: `handoff-${h.id}`, handoff: h } as Row })),
   ];
   const rows = items.sort((a, b) => a.at - b.at).map((i) => i.row);
   // 이벤트 채널로 저장된 메시지가 먼저 왔으면 같은 말풍선을 두 번 보이지 않는다.

@@ -2,6 +2,7 @@ import { fetch as streamFetch } from 'expo/fetch';
 import { createContext, type Dispatch, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { approvalsApi } from '@/features/approvals/api';
 import { type Bot, botsApi } from '@/features/bots/api';
+import { handoffsApi } from '@/features/browser/api';
 import { loginsApi } from '@/features/logins/api';
 import { API_URL } from '@/shared/api/client';
 import { chatApi, type Message } from './api';
@@ -70,6 +71,11 @@ function Scoped({ children }: { children: ReactNode }) {
         // 기다리는 로그인 요청과, 끊긴 사이 값을 넣는 중이던 요청(결과 이벤트가 이어서 온다).
         Promise.all([loginsApi.list(token, { status: 'pending' }), loginsApi.list(token, { status: 'answered' })]).then(
           (res) => dispatch({ type: 'logins', epoch: at, requests: res.flatMap((r) => r.requests) }),
+          () => {},
+        );
+        // 잡기를 기다리거나 조작 중인 넘겨받기
+        Promise.all([handoffsApi.list(token, 'pending'), handoffsApi.list(token, 'active')]).then(
+          (res) => dispatch({ type: 'handoffs', epoch: at, handoffs: res.flatMap((r) => r.handoffs) }),
           () => {},
         );
       },

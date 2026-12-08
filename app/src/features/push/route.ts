@@ -5,11 +5,14 @@
  * - 로그인 요청 {type:'login_request', requestId, botId} → 승인 화면에서 그 로그인 카드로 이동
  *   (server/src/modules/logins/service.ts의 loginPush)
  * - 로그인 멈춤 {type:'login_blocked', loginId, botId} → 그 봇과의 대화
+ * - 브라우저 도움 요청 {type:'browser_handoff', handoffId, botId} → 승인 화면에서 그 요청 카드로 이동(사이트를 확인하고 잡게)
+ *   (server/src/modules/browser/handoff.ts의 handoffPush)
  * 이 파일은 expo-notifications를 가져오지 않는다(node --test로 시험한다).
  */
 export type PushRoute =
   | { pathname: '/approvals'; params: { id: string } }
   | { pathname: '/approvals'; params: { login: string } }
+  | { pathname: '/approvals'; params: { handoff: string } }
   | { pathname: '/bot/[id]'; params: { id: string } };
 
 /** 봇 id는 서버 등록 규칙(영문 소문자·숫자·-)보다 조금 넉넉하게 받되, 경로에 이상한 글자가 들어가지 않게 한다. */
@@ -37,6 +40,10 @@ export function routeForPush(data: unknown): PushRoute | null {
   if (d.type === 'login_request') {
     const id = positiveId(d.requestId);
     return id ? { pathname: '/approvals', params: { login: id } } : null;
+  }
+  if (d.type === 'browser_handoff') {
+    const id = positiveId(d.handoffId);
+    return id ? { pathname: '/approvals', params: { handoff: id } } : null;
   }
   if (d.type === 'reply' || d.type === 'error' || d.type === 'login_blocked') {
     const id = botId(d.botId);
