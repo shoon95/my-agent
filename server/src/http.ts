@@ -46,6 +46,10 @@ export class Router {
     return this.add('POST', path, handler, false);
   }
 
+  put(path: string, handler: Handler) {
+    return this.add('PUT', path, handler, false);
+  }
+
   patch(path: string, handler: Handler) {
     return this.add('PATCH', path, handler, false);
   }
@@ -74,7 +78,7 @@ export class Router {
     if (origin && this.corsOrigins.has(origin)) {
       res.setHeader('access-control-allow-origin', origin);
       res.setHeader('access-control-allow-headers', 'authorization, content-type, accept');
-      res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
       res.setHeader('vary', 'origin');
       if (req.method === 'OPTIONS') {
         res.writeHead(204).end();

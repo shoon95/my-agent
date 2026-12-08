@@ -20,6 +20,11 @@ export class EventHub {
     return `${this.epoch}-${this.seq}`;
   }
 
+  /** 지금 붙어 있는 연결 수. 0이면 앱이 이벤트 채널을 듣고 있지 않다(푸시로 알린다). */
+  get listenerCount(): number {
+    return this.listeners.size;
+  }
+
   publish(type: string, data: unknown): HubEvent {
     this.seq += 1;
     const e = { id: `${this.epoch}-${this.seq}`, type, data };

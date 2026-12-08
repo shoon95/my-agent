@@ -41,3 +41,9 @@ test('TRUSTED_PROXIES는 쉼표로 나누고 빈 칸은 버린다', () => {
     ['100.64.0.1', '10.0.0.2'],
   );
 });
+
+test('EXPO_ACCESS_TOKEN은 있을 때만 쓰고 빈 값은 없는 것으로 본다', () => {
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN }).expoAccessToken, undefined);
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, EXPO_ACCESS_TOKEN: ' ' }).expoAccessToken, undefined);
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, EXPO_ACCESS_TOKEN: 'abc' }).expoAccessToken, 'abc');
+});
