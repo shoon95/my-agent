@@ -1,12 +1,12 @@
 import type { AgentDefinitionLite, AgentEvent, AgentRunner, ToolKit } from '../../adapters/claude/runner.ts';
 import { UnknownBotError } from '../../core/errors.ts';
-import type { ChatEvent } from '../../core/events.ts';
 import type { ApprovalService } from '../approvals/service.ts';
 import type { Message, MessageSource, Store } from '../messages/store.ts';
 import type { Run, RunStore } from '../runs/store.ts';
 import type { TaskStore } from '../tasks/store.ts';
 import { ASSISTANT_ID, type ChatBot, FALLBACK_BOT } from './bot.ts';
 import { explainRunError, isMissingSession } from './errors.ts';
+import type { ChatEvent } from './events.ts';
 import { Limit } from './limit.ts';
 import { contextBlock, systemPrompt } from './prompt.ts';
 import { toolGate } from './review.ts';

@@ -4,9 +4,11 @@
  * - review: 가벼운 모델이 보고 괜찮으면 쓰고, 애매하면 ask로 넘긴다.
  * - ask: 앱에서 사용자가 승인해야 쓴다.
  * - block: 봇에게 도구를 보여 주지도 않는다.
+ * 타입과 승인 대기 시간은 adapters도 쓰므로 core/tools.ts에 둔다.
  */
-export type ToolLevel = 'always' | 'review' | 'ask' | 'block';
-export type ToolGrant = { name: string; level: ToolLevel };
+import { ASK_TTL_MS, type ToolGrant, type ToolLevel } from '../../core/tools.ts';
+
+export { ASK_TTL_MS, type ToolGrant, type ToolLevel };
 
 /** 느슨한 것부터 엄격한 것 순서 */
 export const LEVELS: readonly ToolLevel[] = ['always', 'review', 'ask', 'block'];
@@ -35,9 +37,6 @@ export const TOOL_RULES: Record<string, { default: ToolLevel; floor: ToolLevel }
   [ROUTINE_TOOLS.update]: { default: 'ask', floor: 'ask' },
   [ROUTINE_TOOLS.delete]: { default: 'ask', floor: 'ask' },
 };
-
-/** ask 승인을 기다리는 시간. 지나면 거절로 본다. */
-export const ASK_TTL_MS = 30 * 60_000;
 
 /** 도구 이름들을 기본 단계로 묶는다. */
 export function defaultGrants(names: readonly string[]): ToolGrant[] {

@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import type { AgentEvent, AgentRunner, Decision, Gate, GateCall } from '../../adapters/claude/runner.ts';
-import type { ChatEvent } from '../../core/events.ts';
 import type { ApprovalService } from '../approvals/service.ts';
 import type { Store } from '../messages/store.ts';
 import type { RunStore } from '../runs/store.ts';
 import type { ChatBot } from './bot.ts';
+import type { ChatEvent } from './events.ts';
 
 /** review 단계에서 가벼운 모델의 답을 기다리는 시간. 넘으면 사용자에게 묻는다. */
 const REVIEW_TIMEOUT_MS = 20_000;

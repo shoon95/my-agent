@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ChatEvent } from '../src/core/events.ts';
 import { openDb } from '../src/infra/db.ts';
 import { Accounts, sessionHash } from '../src/modules/accounts/service.ts';
 import type { Approval } from '../src/modules/approvals/service.ts';
+import type { ChatEvent } from '../src/modules/chat/events.ts';
 import type { Message } from '../src/modules/messages/store.ts';
 import {
   EXPO_PUSH_URL,

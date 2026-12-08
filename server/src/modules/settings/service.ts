@@ -1,6 +1,6 @@
 import { AppError } from '../../core/errors.ts';
+import { localMinutes, nextWallTime, TIME } from '../../core/time.ts';
 import type { Db } from '../../infra/db.ts';
-import { localMinutes, nextRunAt, TIME } from '../routines/schedule.ts';
 
 /**
  * 회원 전체 설정. 예약 실행(루틴)이 먼저 말을 거는 데 씌우는 규칙이다.
@@ -66,5 +66,5 @@ export function quietUntil(s: Settings, t: number, timeZone: string): number | n
   const end = minutes(s.quietEnd);
   const m = localMinutes(t, timeZone);
   const quiet = start < end ? m >= start && m < end : start > end && (m >= start || m < end);
-  return quiet ? nextRunAt({ kind: 'daily', time: s.quietEnd }, t, timeZone) : null;
+  return quiet ? nextWallTime(s.quietEnd, t, timeZone) : null;
 }

@@ -1,7 +1,7 @@
-import type { Approval } from '../modules/approvals/service.ts';
-import type { Message } from '../modules/messages/store.ts';
-import type { Run } from '../modules/runs/store.ts';
-import type { Task } from '../modules/tasks/store.ts';
+import type { Approval } from '../approvals/service.ts';
+import type { Message } from '../messages/store.ts';
+import type { Run } from '../runs/store.ts';
+import type { Task } from '../tasks/store.ts';
 
 /** 대화 실행 중 바깥(앱 연결, 이벤트 채널, 푸시, 루틴)으로 알리는 일 */
 export type ChatEvent =
