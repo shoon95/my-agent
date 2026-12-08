@@ -1,4 +1,4 @@
-import type { ChatEvent } from '../../core/events.ts';
+import type { ChatEvent } from './events.ts';
 
 /**
  * 대화 이벤트를 SSE 이벤트 이름과 데이터로 바꾼다. 이름은 항상 e.type이다.
