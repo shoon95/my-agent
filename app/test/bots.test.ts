@@ -2,19 +2,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Bot, BotOptions } from '../src/features/bots/api.ts';
 import {
-  type BotDraft,
+  applyMode,
   changedFields,
+  checkText,
   cloneName,
   cloneNotice,
-  draftFromBot,
-  draftFromTemplate,
-  levelOf,
+  grantsOf,
+  levelsOf,
+  routineSummary,
   saveError,
-  toolsOf,
-  validateBot,
+  toolMode,
+  toolsError,
+  usedTools,
   validateCloneName,
 } from '../src/features/bots/form.ts';
-import { ROUTINE_TOOL, TEMPLATES } from '../src/features/bots/templates.ts';
+
+/** 서버가 봇에게 보여 주는 예약 도구 이름 */
+const ROUTINE_TOOL = {
+  list: 'mcp__routines__routine_list',
+  create: 'mcp__routines__routine_create',
+  update: 'mcp__routines__routine_update',
+  delete: 'mcp__routines__routine_delete',
+} as const;
 
 const options: BotOptions = {
   tools: [
@@ -48,85 +57,65 @@ const bot = (extra: Partial<Bot> = {}): Bot => ({
   updatedAt: 0,
   ...extra,
 });
-const draft = (extra: Partial<BotDraft> = {}): BotDraft => ({ ...draftFromBot(bot()), ...extra });
-const levels = (d: BotDraft) => Object.fromEntries(toolsOf(d, options).map((g) => [g.name, g.level]));
+const levels = (b: Bot) => levelsOf(b.tools, options);
 
-test('템플릿마다 그대로 만들 수 있고, 빈 봇만 이름·역할·설명을 채워야 한다', () => {
-  for (const t of TEMPLATES) {
-    const v = validateBot(draftFromTemplate(t), options, false);
-    if (t.key === 'blank') {
-      assert.equal(v.ok, false);
-      assert.deepEqual(Object.keys(v.ok ? {} : v.errors).sort(), ['description', 'name', 'title']);
-    } else {
-      assert.ok(v.ok, t.key);
-      assert.equal(v.input.model, 'sonnet');
-    }
-  }
+test('적지 않은 도구는 꺼져 있고, 예약 도구는 서버 기본 단계로 보이며, 보낼 때는 모두 적는다', () => {
+  const l = levels(bot());
+  assert.equal(l.Write, 'block');
+  assert.equal(l[ROUTINE_TOOL.list], 'review');
+  assert.equal(l[ROUTINE_TOOL.delete], 'ask');
+  assert.equal(grantsOf(l, options).length, options.tools.length);
 });
 
-test('일정 템플릿은 웹 도구를 끄고 예약 도구만 쓰며, 취업 템플릿은 웹 검색과 예약을 함께 쓴다', () => {
-  const byKey = (k: string) => draftFromTemplate(TEMPLATES.find((t) => t.key === k)!);
-  const schedule = levels(byKey('schedule'));
-  assert.equal(schedule.WebSearch, 'block');
-  assert.equal(schedule[ROUTINE_TOOL.create], 'ask');
-  const jobs = levels(byKey('jobs'));
-  assert.equal(jobs.WebSearch, 'always');
-  assert.equal(jobs[ROUTINE_TOOL.list], 'review');
-  assert.equal(jobs.Write, 'block');
+test('방식 추정: 쓰는 도구가 모두 기본 단계면 기본, 바꾸는 도구를 끄고 나머지가 기본이면 읽기만, 아니면 도구마다', () => {
+  // 웹만 쓰고(예약은 서버 기본) 파일 쓰기는 꺼져 있다.
+  assert.equal(toolMode(levels(bot()), options), 'default');
+  const allRoutinesOff = Object.fromEntries(Object.values(ROUTINE_TOOL).map((name) => [name, 'block' as const]));
+  assert.equal(toolMode({ ...levels(bot()), ...allRoutinesOff }, options), 'readonly');
+  assert.equal(toolMode({ ...levels(bot()), Write: 'review' }, options), 'custom');
+  assert.equal(toolMode({ ...levels(bot()), WebSearch: 'ask' }, options), 'custom');
+  assert.equal(toolMode({ ...levels(bot()), Write: 'ask' }, options), 'default');
 });
 
-test('적지 않은 도구는 꺼져 있고, 예약 도구는 서버 기본 단계로 보인다', () => {
-  const d = draft();
-  const find = (name: string) => options.tools.find((o) => o.name === name)!;
-  assert.equal(levelOf(d, find('Write')), 'block');
-  assert.equal(levelOf(d, find(ROUTINE_TOOL.list)), 'review');
-  assert.equal(levelOf(d, find(ROUTINE_TOOL.delete)), 'ask');
-  // 보낼 때는 고를 수 있는 도구를 모두 적는다.
-  assert.equal(toolsOf(d, options).length, options.tools.length);
-});
-
-test('이름·역할·설명은 공백만으로 둘 수 없고 길이 상한이 있다', () => {
-  const v = validateBot(draft({ name: '   ', title: '가'.repeat(21), description: '\n' }), options, true);
-  assert.equal(v.ok, false);
-  assert.deepEqual(v.ok ? {} : v.errors, {
-    name: '이름을 적어 주세요.',
-    title: '역할은 20자까지예요.',
-    description: '설명을 적어 주세요.',
-  });
-  const ok = validateBot(draft({ name: ' 조사봇 ', title: '가'.repeat(20) }), options, true);
-  assert.ok(ok.ok);
-  assert.equal(ok.input.name, '조사봇');
-});
-
-test('지침은 만들 때 비우면 보내지 않고(서버 기본 지침), 고칠 때는 비울 수 없다', () => {
-  const created = validateBot(draft({ systemPrompt: '  ' }), options, false);
-  assert.ok(created.ok);
-  assert.equal('systemPrompt' in created.input, false);
-  const edited = validateBot(draft({ systemPrompt: '  ' }), options, true);
-  assert.deepEqual(edited.ok ? {} : edited.errors, { systemPrompt: '지침을 적어 주세요.' });
+test('방식 적용: 기본은 쓰는 도구를 기본 단계로, 읽기만은 바꾸는 도구를 끄며 둘 다 floor를 지킨다', () => {
+  const custom = { ...levels(bot()), WebSearch: 'ask' as const, Write: 'review' as const };
+  const def = applyMode(custom, options, 'default');
+  assert.deepEqual([def.WebSearch, def.Write, def[ROUTINE_TOOL.create]], ['always', 'ask', 'ask']);
+  const off = applyMode({ ...custom, WebFetch: 'block' }, options, 'default');
+  assert.equal(off.WebFetch, 'block');
+  const ro = applyMode(custom, options, 'readonly');
+  assert.deepEqual([ro.WebSearch, ro.WebFetch, ro.Write, ro[ROUTINE_TOOL.list], ro[ROUTINE_TOOL.create]], ['always', 'always', 'block', 'block', 'block']);
+  for (const l of [def, off, ro]) assert.equal(toolsError(l, options), null);
+  assert.deepEqual(applyMode(custom, options, 'custom'), custom);
+  assert.equal(toolMode(def, options), 'default');
+  assert.equal(toolMode(ro, options), 'readonly');
+  assert.deepEqual(usedTools(ro, options), ['웹 검색 바로', '웹 페이지 읽기 바로']);
 });
 
 test('도구 단계가 floor보다 느슨하면 막는다', () => {
-  const v = validateBot(draft({ tools: { [ROUTINE_TOOL.create]: 'review' } }), options, true);
-  assert.deepEqual(v.ok ? {} : v.errors, { tools: "'예약 만들기' 도구는 '내 승인'보다 느슨하게 둘 수 없어요." });
-  assert.ok(validateBot(draft({ tools: { Write: 'review', [ROUTINE_TOOL.create]: 'block' } }), options, true).ok);
+  assert.equal(toolsError({ ...levels(bot()), [ROUTINE_TOOL.create]: 'review' }, options), "'예약 만들기' 도구는 '내 승인'보다 느슨하게 둘 수 없어요.");
+  assert.equal(toolsError({ ...levels(bot()), Write: 'review', [ROUTINE_TOOL.create]: 'block' }, options), null);
 });
 
-test('만들 때는 고를 수 있는 모델만, 고칠 때는 저장된 모델을 그대로 둘 수 있다', () => {
-  assert.deepEqual(validateBot(draft({ model: 'gpt' }), options, false).ok, false);
-  assert.ok(validateBot(draft({ model: 'claude-sonnet-x' }), options, true).ok);
+test('글 칸은 공백만으로 둘 수 없고 길이 상한이 있다', () => {
+  assert.equal(checkText('   ', '이름', 20), '이름을 적어 주세요.');
+  assert.equal(checkText('가'.repeat(21), '역할', 20), '역할은 20자까지예요.');
+  assert.equal(checkText(` ${'가'.repeat(20)} `, '역할', 20), null);
 });
 
-test('저장된 봇을 그대로 저장하면 바뀐 항목이 없고, 고친 칸만 보낸다', () => {
+test('고칠 때는 준 항목 가운데 바뀐 것만 보낸다', () => {
   const b = bot();
-  const same = validateBot(draftFromBot(b), options, true);
-  assert.ok(same.ok);
-  assert.deepEqual(changedFields(b, same.input, options), {});
-  const next = validateBot({ ...draftFromBot(b), name: '조사봇', tools: { ...draftFromBot(b).tools, Write: 'ask' } }, options, true);
-  assert.ok(next.ok);
-  const patch = changedFields(b, next.input, options);
+  assert.deepEqual(changedFields(b, { name: b.name, tools: grantsOf(levels(b), options) }, options), {});
+  const patch = changedFields(b, { name: '조사봇', title: b.title, tools: grantsOf({ ...levels(b), Write: 'ask' }, options) }, options);
   assert.deepEqual(Object.keys(patch).sort(), ['name', 'tools']);
   assert.equal(patch.tools?.find((g) => g.name === 'Write')?.level, 'ask');
+  assert.deepEqual(changedFields(b, { systemPrompt: '새 지침', model: 'sonnet' }, options), { systemPrompt: '새 지침' });
+});
+
+test('허브의 예약 요약은 켜진 개수를 말한다', () => {
+  assert.equal(routineSummary([]), '없음');
+  assert.equal(routineSummary([{ enabled: true }, { enabled: false }]), '1개 켜짐');
+  assert.equal(routineSummary([{ enabled: false }, { enabled: false }]), '2개 꺼짐');
 });
 
 test('서버 오류는 알맞은 칸에 붙는다', () => {

@@ -34,8 +34,11 @@ function RootStack() {
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="index" />
         <Stack.Screen name="bot/[id]" />
-        <Stack.Screen name="bots/new" />
-        <Stack.Screen name="bots/[id]" />
+        <Stack.Screen name="bots/[id]/index" />
+        <Stack.Screen name="bots/[id]/edit" />
+        <Stack.Screen name="bots/[id]/instructions" />
+        <Stack.Screen name="bots/[id]/tools" />
+        <Stack.Screen name="bots/[id]/advanced" />
         <Stack.Screen name="tasks" />
         <Stack.Screen name="approvals" />
         <Stack.Screen name="usage" />

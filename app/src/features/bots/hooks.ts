@@ -1,106 +1,138 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { useChat } from '@/features/chat/chat';
 import { ApiError } from '@/shared/api/client';
-import { useLoad } from '@/shared/useLoad';
+import { useLoad, useReloadOnFocus } from '@/shared/useLoad';
 import { type Bot, type BotInput, botsApi } from './api';
-import { type BotField, changedFields, saveError } from './form';
+import { type BotErrors, type BotField, changedFields, saveError } from './form';
 
-export type { Bot } from './api';
+export type { Bot, BotOptions } from './api';
 
 const NO_LOGIN = () => Promise.reject(new Error('로그인 필요'));
+type SaveError = { field: BotField | null; text: string };
+const toSaveError = (e: unknown, fallback: string): SaveError =>
+  e instanceof ApiError ? saveError(e.code, e.message) : { field: null, text: fallback };
 
-/**
- * 봇 만들기(id 없음)·고치기. 고를 수 있는 도구·모델과 고칠 봇을 함께 읽는다(고칠 봇이 없으면 bot이 null).
- * 고칠 때는 바뀐 항목만 보내고, 저장하면 서버가 돌려준 봇을 기준으로 삼는다. 봇 목록(홈·대화 머리)도 다시 읽는다.
- */
-export function useBotForm(id: string | null) {
+/** 봇 하나와 고를 수 있는 도구·모델. 다른 화면에서 돌아오면 다시 읽어, 하위 화면에서 저장한 값이 허브에 보인다. */
+export function useBot(id: string) {
   const { token } = useAuth();
-  const { reloadBots } = useChat();
   const load = useCallback(async () => {
     if (!token) return NO_LOGIN();
-    const [options, bot] = await Promise.all([
-      botsApi.options(token),
-      id === null ? null : botsApi.bots(token).then((r) => r.bots.find((b) => b.id === id) ?? null),
-    ]);
-    return { options, bot };
+    const [options, { bots }] = await Promise.all([botsApi.options(token), botsApi.bots(token)]);
+    return { options, bot: bots.find((b) => b.id === id) ?? null };
   }, [token, id]);
   const { data, loading, failed, reload } = useLoad(load);
-  const [saved, setSaved] = useState<Bot | null>(null);
-  useEffect(() => setSaved(null), [data]);
-  const base = saved ?? data?.bot ?? null;
+  useReloadOnFocus(reload);
+  return {
+    bot: data?.bot ?? null,
+    options: data?.options ?? null,
+    /** 읽기는 끝났는데 봇이 없다(지워졌거나 잘못된 주소) */
+    missing: !!data && !data.bot,
+    loading,
+    failed,
+    reload,
+  };
+}
 
+/**
+ * 봇 하위 화면(편집·지침·도구·고급)의 저장. 준 항목 가운데 바뀐 것만 보내고, 칸 오류(검사·서버)를 들고 있다.
+ * 저장하면 봇 목록(홈·대화 머리)도 다시 읽는다.
+ */
+export function useBotEdit(id: string) {
+  const b = useBot(id);
+  const { token } = useAuth();
+  const { reloadBots } = useChat();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<{ field: BotField | null; text: string } | null>(null);
-  const [cloning, setCloning] = useState(false);
-  const [cloneError, setCloneError] = useState<string | null>(null);
+  const [error, setError] = useState<SaveError | null>(null);
+  const [errors, setErrors] = useState<BotErrors>({});
+  const [unchanged, setUnchanged] = useState(false);
+  const { bot, options } = b;
 
-  /** 저장한 봇과 실제로 보냈는지. 실패하면 null(error에 까닭). */
+  /** 검사 결과를 칸 오류로 둔다. 오류가 없으면 true */
+  const check = useCallback((found: BotErrors) => {
+    const next = Object.fromEntries(Object.entries(found).filter(([, v]) => v)) as BotErrors;
+    setErrors(next);
+    return !Object.keys(next).length;
+  }, []);
+  /** 칸을 고치면 그 칸 오류와 서버 오류·안내를 지운다. */
+  const touch = useCallback((f: BotField) => {
+    setErrors(({ [f]: _, ...rest }) => rest);
+    setError(null);
+    setUnchanged(false);
+  }, []);
+
+  /** 'saved': 보냄, 'same': 바뀐 것이 없어 보내지 않음(unchanged가 켜짐), null: 실패(error에 까닭) */
   const save = useCallback(
-    async (input: BotInput): Promise<{ bot: Bot; sent: boolean } | null> => {
-      if (!token || !data || saving) return null;
+    async (patch: Partial<BotInput>): Promise<'saved' | 'same' | null> => {
+      if (!token || !bot || !options || saving) return null;
+      const changed = changedFields(bot, patch, options);
+      if (!Object.keys(changed).length) {
+        setUnchanged(true);
+        return 'same';
+      }
       setSaving(true);
       setError(null);
       try {
-        if (base) {
-          const patch = changedFields(base, input, data.options);
-          if (!Object.keys(patch).length) return { bot: base, sent: false };
-          const { bot } = await botsApi.updateBot(token, base.id, patch);
-          setSaved(bot);
-          void reloadBots();
-          return { bot, sent: true };
-        }
-        const { bot } = await botsApi.create(token, input);
-        // 새 봇 대화로 가기 전에 목록을 읽어 두어야 대화 머리에 이름이 바로 보인다.
-        await reloadBots();
-        return { bot, sent: true };
+        await botsApi.updateBot(token, bot.id, changed);
+        void reloadBots();
+        return 'saved';
       } catch (e) {
-        setError(e instanceof ApiError ? saveError(e.code, e.message) : { field: null, text: '저장하지 못했어요. 다시 눌러 주세요.' });
+        setError(toSaveError(e, '저장하지 못했어요. 다시 눌러 주세요.'));
         return null;
       } finally {
         setSaving(false);
       }
     },
-    [token, data, saving, base, reloadBots],
+    [token, bot, options, saving, reloadBots],
   );
 
-  /** 이 봇을 새 이름으로 복제한다. 성공하면 새 봇과 옮긴 예약 수. */
-  const clone = useCallback(
-    async (name: string) => {
-      if (!token || !base || cloning) return null;
-      setCloning(true);
-      setCloneError(null);
+  return {
+    ...b,
+    save,
+    saving,
+    check,
+    touch,
+    unchanged,
+    fieldError: (f: BotField) => errors[f] ?? (error?.field === f ? error.text : null),
+    /** 칸에 붙지 않는 서버 오류 */
+    formError: error && !error.field ? error.text : null,
+  };
+}
+
+/**
+ * 봇을 새로 만드는 요청(만들기·복제) 하나. 한 번에 하나만 보내고, 성공하면 봇 목록(홈·대화 머리)을 읽은 뒤 결과를 준다.
+ * 실패하면 null(error에 까닭).
+ */
+function useBotRequest<A, R>(send: (token: string, arg: A) => Promise<R>, fallback: string) {
+  const { token } = useAuth();
+  const { reloadBots } = useChat();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<SaveError | null>(null);
+  const run = useCallback(
+    async (arg: A): Promise<R | null> => {
+      if (!token || busy) return null;
+      setBusy(true);
+      setError(null);
       try {
-        const res = await botsApi.clone(token, base.id, name);
+        const res = await send(token, arg);
         await reloadBots();
         return res;
       } catch (e) {
-        setCloneError(e instanceof ApiError ? saveError(e.code, e.message).text : '복제하지 못했어요. 다시 눌러 주세요.');
+        setError(toSaveError(e, fallback));
         return null;
       } finally {
-        setCloning(false);
+        setBusy(false);
       }
     },
-    [token, base, cloning, reloadBots],
+    [token, busy, send, fallback, reloadBots],
   );
-
   const clearError = useCallback(() => setError(null), []);
-  const clearCloneError = useCallback(() => setCloneError(null), []);
-  return {
-    options: data?.options ?? null,
-    bot: base,
-    /** 읽기는 끝났는데 고칠 봇이 없다(지워졌거나 잘못된 주소) */
-    missing: id !== null && !!data && !data.bot,
-    loading,
-    failed,
-    reload,
-    save,
-    saving,
-    error,
-    clearError,
-    clone,
-    cloning,
-    cloneError,
-    clearCloneError,
-  };
+  return { run, busy, error, clearError };
+}
+
+/** 봇을 새 이름으로 복제한다. 성공하면 새 봇과 옮긴 예약 수. */
+export function useCloneBot(bot: Bot) {
+  const send = useCallback((token: string, name: string) => botsApi.clone(token, bot.id, name), [bot.id]);
+  const r = useBotRequest(send, '복제하지 못했어요. 다시 눌러 주세요.');
+  return { clone: r.run, cloning: r.busy, error: r.error?.text ?? null, clearError: r.clearError };
 }

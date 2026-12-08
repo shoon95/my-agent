@@ -13,19 +13,8 @@ export function Toggle({ value, onChange, disabled, label }: { value: boolean; o
 }
 
 /** 고르는 칩(일정 종류, 요일, 봇, 도구 단계). 고르면 강조색으로 채운다. disabled면 흐리게 보이고 눌리지 않는다. */
-export function ChoiceChip({
-  label,
-  selected,
-  onPress,
-  a11y,
-  disabled,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  a11y?: string;
-  disabled?: boolean;
-}) {
+export function ChoiceChip(props: { label: string; selected: boolean; onPress: () => void; a11y?: string; disabled?: boolean }) {
+  const { label, selected, onPress, a11y, disabled } = props;
   const c = useTheme();
   return (
     <Pressable
