@@ -30,8 +30,8 @@ export type ChatOptions = {
   tasks?: TaskStore;
   /** 있으면 실행마다 이 도구 묶음(예: 루틴 도구)을 봇에게 준다. */
   toolKit?: (run: ToolKitRun) => ToolKit;
-  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. */
-  connectionKits?: (botIds: string[], botId: string) => Promise<ToolKit[]>;
+  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. runId는 이 실행이다. */
+  connectionKits?: (botIds: string[], botId: string, runId: number) => Promise<ToolKit[]>;
   /** 대화 실행 상태를 기록할 곳 */
   runs: RunStore;
   /** 동시에 돌 수 있는 실행 수(기본 3). 같은 봇의 실행은 이와 상관없이 항상 하나씩이다. */
@@ -217,7 +217,7 @@ export class ChatService {
       running.clear();
     };
     const agents = this.opts.bots?.delegates(bot.id);
-    const toolKits = await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id);
+    const toolKits = await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id, runId);
     let done: Extract<AgentEvent, { type: 'done' }> | null = null;
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
       let received = false;

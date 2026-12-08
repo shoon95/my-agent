@@ -31,6 +31,8 @@ export const BROWSER_TOOLS = {
   type: `mcp__${BROWSER_SERVER}__browser_type`,
   scroll: `mcp__${BROWSER_SERVER}__browser_scroll`,
   screenshot: `mcp__${BROWSER_SERVER}__browser_screenshot`,
+  login: `mcp__${BROWSER_SERVER}__browser_login`,
+  code: `mcp__${BROWSER_SERVER}__browser_code`,
 } as const;
 
 /** 도구의 기본 단계와 가장 느슨하게 둘 수 있는 단계(floor) */
@@ -66,6 +68,9 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   ),
   [BROWSER_TOOLS.click]: { default: 'review', floor: 'review' },
   [BROWSER_TOOLS.type]: { default: 'review', floor: 'review' },
+  // 로그인·인증 코드는 사용자가 앱 카드에서 값을 보내는 것 자체가 승인이다(저장한 로그인은 사용자가 저장을 고른 사이트에만).
+  [BROWSER_TOOLS.login]: { default: 'always', floor: 'always' },
+  [BROWSER_TOOLS.code]: { default: 'always', floor: 'always' },
 };
 
 /** 앱의 봇 편집 화면에 보여 줄 도구 이름(label)과 한 줄 설명(summary). TOOL_RULES와 같은 도구를 모두 적는다. */
@@ -92,6 +97,14 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [BROWSER_TOOLS.type]: {
     label: '브라우저 입력',
     summary: '페이지의 입력칸에 글을 넣어요. 비밀번호 칸에는 넣지 않아요',
+  },
+  [BROWSER_TOOLS.login]: {
+    label: '브라우저 로그인',
+    summary: '로그인 화면에서 앱으로 아이디·비밀번호를 받아 서버가 넣어요. 봇은 값을 보지 못해요',
+  },
+  [BROWSER_TOOLS.code]: {
+    label: '브라우저 인증 코드',
+    summary: '문자·메일 인증 코드를 앱으로 받아 서버가 한 번만 넣어요',
   },
 };
 

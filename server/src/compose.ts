@@ -175,8 +175,8 @@ export function createApp(
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
       // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
       // 봇 브라우저 도구도 여기서 준다(봇 설정에 적은 봇만 쓴다).
-      connectionKits: async (botIds, botId) => [
-        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId })] : []),
+      connectionKits: async (botIds, botId, runId) => [
+        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId, logins, runId })] : []),
         ...(await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       ],
       lightModel: config.lightModel,

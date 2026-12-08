@@ -170,7 +170,7 @@ test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 
   const bots = new BotRegistry(openDb(':memory:'), 1);
   for (const b of bots.list()) assert.ok(!b.tools.some((g) => g.name.startsWith('mcp__browser__')), b.id);
   const options = botOptions().tools.filter((t) => t.name.startsWith('mcp__browser__'));
-  assert.equal(options.length, 6);
+  assert.equal(options.length, 8);
   const click = options.find((t) => t.name === T.click);
   assert.deepEqual([click?.label, click?.default, click?.floor], ['브라우저 누르기', 'review', 'review']);
   const below = { tools: [{ name: T.click, level: 'always' as const }] };

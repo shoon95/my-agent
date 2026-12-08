@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import type net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
+import { chromium } from 'playwright';
+import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
+import { loadConfig } from '../src/infra/config.ts';
 import { openDb } from '../src/infra/db.ts';
+import { BROWSER_TOOLS as T } from '../src/modules/bots/permissions.ts';
+import { BrowserManager, type RefItem } from '../src/modules/browser/manager.ts';
+import { UrlGuard } from '../src/modules/browser/proxy.ts';
+import { browserTools, checkBrowserCall } from '../src/modules/browser/tools.ts';
 import {
   type LoginEvent,
   type LoginRequest,
@@ -10,6 +22,7 @@ import {
   MAX_LOGIN_FAILURES,
 } from '../src/modules/logins/service.ts';
 import { Vault } from '../src/modules/vault/service.ts';
+import { FakeRunner } from './fake-runner.ts';
 
 /** 가짜 값. 모델·이벤트·로그·DB 원문 어디에도 나오면 안 된다. */
 const USER = 'demo-user-7731';
@@ -147,3 +160,297 @@ test(`연속 ${MAX_LOGIN_FAILURES}번 실패하면 멈추고 알린다. 성공�
   logins.remove(saved?.id as number);
   assert.equal(logins.blocked('assistant', o), false);
 });
+
+test('검사: 인증 코드 ref는 마지막 읽기의 입력칸이어야 하고 비밀번호 칸이면 거절. 로그인 도구 입력에는 값이 없다', () => {
+  const items: RefItem[] = [
+    { ref: 'e1', role: 'textbox', name: '인증 코드', password: false, editable: true },
+    { ref: 'e2', role: 'textbox', name: '비밀번호', password: true, editable: true },
+    { ref: 'e3', role: 'button', name: '확인', password: false, editable: false },
+  ];
+  const manager = {
+    peek: () => ({
+      refOf: (r: string) => ({ url: 'https://a.example/otp', item: items.find((i) => i.ref === r) }),
+    }),
+  } as unknown as BrowserManager;
+  const ctx = { manager, userId: 1, botId: 'assistant' };
+  assert.deepEqual(checkBrowserCall(ctx, T.login, { bot: 'x' }, 'assistant'), {
+    input: { bot: 'assistant' },
+  });
+  assert.deepEqual(checkBrowserCall(ctx, T.code, {}, 'assistant'), { input: { bot: 'assistant' } });
+  assert.ok('input' in (checkBrowserCall(ctx, T.code, { ref: 'e1' }, 'assistant') ?? {}));
+  assert.ok('deny' in (checkBrowserCall(ctx, T.code, { ref: 'e2' }, 'assistant') ?? {}));
+  assert.ok('deny' in (checkBrowserCall(ctx, T.code, { ref: 'e3' }, 'assistant') ?? {}));
+});
+
+// ---- 실제 브라우저(Chromium)와 로컬 데모 사이트로 전체 흐름을 본다 ----
+const hasBrowser = await chromium.launch().then(
+  (b) => b.close().then(() => true),
+  () => false,
+);
+const real = { skip: hasBrowser ? false : 'Chromium이 없어서 건너뜀(npx playwright install chromium)' };
+
+/**
+ * 로컬 데모 사이트: 로그인 폼, 세션 쿠키, 틀린 비밀번호 거절, 선택적 인증 코드 단계.
+ * /me는 이름만, /echo는 로그인 아이디를 그대로 보여 준다(가리기 확인용).
+ */
+async function demoSite() {
+  const sessions = new Set<string>();
+  const pending = new Set<string>();
+  const state = { otp: false };
+  const page = (title: string, body: string) =>
+    `<!doctype html><html><head><title>${title}</title></head><body>${body}</body></html>`;
+  const loginForm = (err = '') =>
+    page(
+      '데모 로그인',
+      `${err ? `<p>${err}</p>` : ''}<form method="post" action="/login">
+       <label for="u">아이디</label><input id="u" name="username" autocomplete="username">
+       <label for="p">비밀번호</label><input id="p" type="password" name="password">
+       <button>로그인</button></form>`,
+    );
+  const otpForm = (err = '') =>
+    page(
+      '인증 코드',
+      `${err ? `<p>${err}</p>` : ''}<form method="post" action="/otp">
+       <label for="c">인증 코드</label><input id="c" name="otp" autocomplete="one-time-code" inputmode="numeric">
+       <button>확인</button></form>`,
+    );
+  const cookie = (req: http.IncomingMessage, name: string) =>
+    (req.headers.cookie ?? '')
+      .split('; ')
+      .map((c) => c.split('='))
+      .find(([k]) => k === name)?.[1];
+  const server = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    const form = new URLSearchParams(body);
+    const html = (s: string, headers: http.OutgoingHttpHeaders = {}) =>
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }).end(s);
+    const go = (to: string, setCookie?: string) =>
+      res.writeHead(302, { location: to, ...(setCookie ? { 'set-cookie': setCookie } : {}) }).end();
+    const sid = () => {
+      const id = randomBytes(8).toString('hex');
+      sessions.add(id);
+      return `sid=${id}; Path=/; Max-Age=3600; HttpOnly`;
+    };
+    const url = req.url ?? '/';
+    if (url === '/login' && req.method === 'POST') {
+      if (form.get('username') !== USER || form.get('password') !== PASS)
+        return html(loginForm('아이디 또는 비밀번호가 맞지 않아요.'));
+      if (!state.otp) return go('/me', sid());
+      const pre = randomBytes(8).toString('hex');
+      pending.add(pre);
+      return go('/otp', `pre=${pre}; Path=/; HttpOnly`);
+    }
+    if (url === '/otp' && req.method === 'POST') {
+      const pre = cookie(req, 'pre');
+      if (!pre || !pending.has(pre) || form.get('otp') !== CODE) return html(otpForm('코드가 맞지 않아요.'));
+      pending.delete(pre);
+      return go('/me', sid());
+    }
+    if (url === '/otp') return html(otpForm());
+    if (url === '/login') return html(loginForm());
+    const id = cookie(req, 'sid');
+    if (!id || !sessions.has(id)) return go('/login');
+    // 아이디를 보여 주는 페이지는 브라우저 캐시에 남지 않게 한다(아래 프로필 검사는 서버가 넣은 값이 남는지 본다).
+    if (url === '/echo')
+      return html(page('아이디', `<p>로그인 아이디: ${USER}</p>`), { 'cache-control': 'no-store' });
+    html(page('내 정보', '<h1>내 정보</h1><p>이름: 데모 사용자</p><p>등급: 골드</p>'));
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const port = (server.address() as net.AddressInfo).port;
+  return {
+    ...{ port, origin: `http://127.0.0.1:${port}`, sessions, state },
+    close: () => new Promise((r) => server.close(r)),
+  };
+}
+
+test(
+  '실제 브라우저: 로그인 요청 → 앱이 값 전송 → 서버가 넣고 저장 → 다시 뜬 뒤 묻지 않음, 다른 사이트 거절, 3번 실패 멈춤, 인증 코드. 값은 어디에도 남지 않는다',
+  real,
+  async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-login-'));
+    const logged: string[] = [];
+    const original = { log: console.log, error: console.error, warn: console.warn };
+    for (const level of ['log', 'error', 'warn'] as const)
+      console[level] = (...args: unknown[]) => logged.push(args.map(String).join(' '));
+    const a = await demoSite();
+    const b = await demoSite();
+    const manager = new BrowserManager({
+      root: path.join(dir, 'browser'),
+      guard: new UrlGuard({ allowPrivateHosts: ['127.0.0.1'] }),
+    });
+    const config = {
+      ...loadConfig({ SIGNUP_CODE: 'signup-code-123456' }),
+      dataDir: dir,
+      secretsKey: randomBytes(32),
+    };
+    const db = openDb(dir);
+    const app = createApp(config, db, new FakeRunner(), { browser: manager });
+    await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${(app.server.address() as net.AddressInfo).port}`;
+    const http_: string[] = [];
+    const call = async (method: string, p: string, body?: unknown, token = '') => {
+      const r = await fetch(`${base}${p}`, {
+        method,
+        headers: { authorization: `Bearer ${token}` },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const raw = await r.text();
+      http_.push(raw);
+      return { status: r.status, body: JSON.parse(raw) as Record<string, unknown> };
+    };
+    try {
+      const signup = {
+        email: 'me@example.invalid',
+        password: 'password-1',
+        signupCode: 'signup-code-123456',
+      };
+      const token = (await call('POST', '/v1/auth/signup', signup)).body.token as string;
+      const user = app.accounts.authenticate(`Bearer ${token}`);
+      assert.ok(user);
+      const scope = app.scope(user);
+      const events: { type: string; data: unknown }[] = [];
+      scope.events.subscribe(undefined, (e) => events.push(e));
+      const results: string[] = [];
+      const tools = browserTools({
+        manager,
+        userId: user.id,
+        botId: 'assistant',
+        logins: scope.logins,
+        runId: 9,
+      });
+      const run = async (name: string, args: Record<string, unknown> = {}) => {
+        const t = tools.find((x) => x.name === name);
+        const handler = t?.handler as (a: Record<string, unknown>, extra: unknown) => Promise<unknown>;
+        const r = (await handler({ ...args, bot: 'assistant' }, {})) as { content: { text: string }[] };
+        const text = r.content.map((c) => c.text).join('\n');
+        results.push(text);
+        return text;
+      };
+      const pendingReq = async () => {
+        for (let i = 0; i < 100; i++) {
+          const last = events.filter((e) => e.type === 'login_request').at(-1)?.data as
+            | { request: LoginRequest }
+            | undefined;
+          if (last?.request.status === 'pending') return last.request;
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        throw new Error('로그인 요청 이벤트가 오지 않았다');
+      };
+      const answer = (id: number, body: unknown) => call('POST', `/v1/logins/requests/${id}`, body, token);
+      const p = await manager.session(user.id, 'assistant');
+
+      // 1) 로그인 화면을 읽으면 browser_login을 쓰라고 알린다. 요청 → 앱이 값 보냄(비밀번호도 저장) → 로그인.
+      await run('browser_open', { url: `${a.origin}/login` });
+      assert.match(await run('browser_read'), /browser_login을 부르세요/);
+      let doing = run('browser_login');
+      let req = await pendingReq();
+      assert.deepEqual([req.origin, req.kind, req.fields, req.runId], [a.origin, 'login', LOGIN_FIELDS, 9]);
+      assert.deepEqual(
+        (await call('GET', '/v1/logins/requests?status=pending', undefined, token)).body.requests,
+        [req],
+      );
+      const sent = await answer(req.id, { username: USER, password: PASS, save: 'password' });
+      assert.equal((sent.body.request as LoginRequest).status, 'answered');
+      assert.match(await doing, /로그인했어요[\s\S]*내 정보[\s\S]*데모 사용자/);
+      await run('browser_open', { url: `${a.origin}/echo` });
+      assert.match(
+        results.at(-1) as string,
+        /로그인 아이디: \[가림\]/,
+        '페이지가 아이디를 보여도 모델에게는 가린다',
+      );
+      const saved = (await call('GET', '/v1/logins', undefined, token)).body.logins as { save: string }[];
+      assert.deepEqual(
+        saved.map((s) => s.save),
+        ['password'],
+      );
+      assert.equal(
+        events
+          .filter((e) => e.type === 'login_request')
+          .map((e) => (e.data as { request: LoginRequest }).request.status)
+          .join(),
+        'pending,answered,succeeded',
+      );
+
+      // 2) 다시 띄워도(브라우저를 닫아도) 쿠키로 로그인돼 있다. 세션이 끝나면 저장한 값으로 묻지 않고 다시 로그인한다.
+      await manager.closeAll();
+      const before = events.length;
+      assert.match(await run('browser_open', { url: `${a.origin}/me` }), /내 정보/);
+      a.sessions.clear();
+      assert.match(await run('browser_open', { url: `${a.origin}/me` }), /데모 로그인/);
+      assert.match(await run('browser_login'), /저장한 로그인으로 로그인했어요[\s\S]*내 정보/);
+      assert.equal(events.length, before, '묻지 않았다(요청 이벤트 없음)');
+
+      // 3) 다른 사이트(포트만 다름)에는 저장한 값을 넣지 않고 새로 묻는다. 사용자가 거절. 다른 origin으로 넣기는 거절.
+      await run('browser_open', { url: `${b.origin}/login` });
+      doing = run('browser_login');
+      req = await pendingReq();
+      assert.equal(req.origin, b.origin);
+      await call('POST', `/v1/logins/requests/${req.id}/deny`, undefined, token);
+      assert.match(await doing, /거절/);
+      const q = await manager.session(user.id, 'assistant');
+      await assert.rejects(q.fillLogin(a.origin, USER, PASS), (e: AppError) => e.code === 'origin_mismatch');
+      assert.equal(b.sessions.size, 0);
+
+      // 4) 틀린 비밀번호 3번 → 멈춤(알림). 그 뒤에는 묻지도 넣지도 않는다. 저장 로그인을 지우면 풀린다.
+      for (let i = 1; i <= MAX_LOGIN_FAILURES; i++) {
+        doing = run('browser_login');
+        req = await pendingReq();
+        await answer(req.id, { username: USER, password: WRONG });
+        const out = await doing;
+        if (i < MAX_LOGIN_FAILURES) assert.match(out, new RegExp(`연속 실패 ${i}/3번`));
+        else assert.match(out, /3번 연속 실패해서 멈췄어요/);
+      }
+      const blocked = events.filter((e) => e.type === 'login_blocked');
+      assert.equal(blocked.length, 1);
+      const n = events.length;
+      assert.match(await run('browser_login'), /멈췄어요/);
+      assert.equal(events.length, n);
+      const bLogin = (
+        (await call('GET', '/v1/logins', undefined, token)).body.logins as { id: number; origin: string }[]
+      ).find((l) => l.origin === b.origin);
+      assert.equal((await call('DELETE', `/v1/logins/${bLogin?.id}`, undefined, token)).status, 200);
+
+      // 5) 인증 코드 단계: 비밀번호 뒤 코드 칸이 나오면 browser_code로 한 번 받아 넣는다(저장하지 않는다).
+      b.state.otp = true;
+      await run('browser_open', { url: `${b.origin}/login` });
+      doing = run('browser_login');
+      req = await pendingReq();
+      await answer(req.id, { username: USER, password: PASS, save: 'session' });
+      assert.match(await doing, /로그인했어요[\s\S]*인증 코드/);
+      doing = run('browser_code');
+      req = await pendingReq();
+      assert.deepEqual([req.kind, req.fields], ['code', [{ name: 'code', label: '인증 코드' }]]);
+      await answer(req.id, { code: CODE });
+      assert.match(await doing, /인증 코드를 넣었어요[\s\S]*내 정보/);
+      assert.equal(b.sessions.size, 1);
+      void q;
+      void p;
+
+      // 6) 값 누출 검사: 모델에게 간 도구 결과, 이벤트, HTTP 응답(요청 본문 말고), 콘솔, DB 파일 원문.
+      await manager.closeAll();
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      noSecret('도구 결과', results.join('\n'));
+      noSecret('이벤트', JSON.stringify(events));
+      noSecret('HTTP 응답', http_.join('\n'));
+      noSecret('콘솔', logged.join('\n'));
+      for (const f of fs.readdirSync(dir).filter((x) => x.startsWith('agent.db')))
+        noSecret(`DB 파일 ${f}`, fs.readFileSync(path.join(dir, f)).toString('latin1'));
+      // 봇 브라우저 프로필(쿠키, 자동 완성, 비밀번호 관리자 등)에도 남지 않는다.
+      const files = fs.readdirSync(path.join(dir, 'browser'), { recursive: true, withFileTypes: true });
+      for (const f of files.filter((x) => x.isFile())) {
+        const file = path.join(f.parentPath, f.name);
+        const buf = fs.readFileSync(file);
+        noSecret(`프로필 ${path.relative(dir, file)}`, `${buf.toString('latin1')}${buf.toString('utf16le')}`);
+      }
+    } finally {
+      Object.assign(console, original);
+      await manager.closeAll();
+      await new Promise((r) => app.server.close(r));
+      db.close();
+      await a.close();
+      await b.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
