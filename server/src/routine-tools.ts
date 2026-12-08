@@ -1,26 +1,32 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { HttpError } from './http.ts';
+import { belowFloor, ROUTINE_SERVER, ROUTINE_TOOLS, TOOL_RULES, type ToolGrant } from './permissions.ts';
 import type { Routine, RoutineStore } from './routines.ts';
 import { localTimeToMs, type Schedule } from './schedule.ts';
 
-/** 루틴 도구를 담은 MCP 서버 이름. 모델에게는 mcp__routines__routine_create처럼 보인다. */
-export const ROUTINE_SERVER = 'routines';
-const fullName = (name: string) => `mcp__${ROUTINE_SERVER}__${name}`;
-export const ROUTINE_TOOLS = {
-  list: fullName('routine_list'),
-  create: fullName('routine_create'),
-  update: fullName('routine_update'),
-  delete: fullName('routine_delete'),
-} as const;
+export { ROUTINE_SERVER, ROUTINE_TOOLS };
 
-/** 루틴 도구의 단계. 봇 도구 설정과 상관없이 고정이다: 보기는 바로, 만들기·바꾸기·지우기는 매번 사용자 승인. */
-const LEVELS: Record<string, 'always' | 'ask'> = {
-  [ROUTINE_TOOLS.list]: 'always',
-  [ROUTINE_TOOLS.create]: 'ask',
-  [ROUTINE_TOOLS.update]: 'ask',
-  [ROUTINE_TOOLS.delete]: 'ask',
-};
+const fullName = (name: string) => `mcp__${ROUTINE_SERVER}__${name}`;
+const NAMES: readonly string[] = Object.values(ROUTINE_TOOLS);
+
+export function isRoutineTool(name: string): boolean {
+  return NAMES.includes(name);
+}
+
+/**
+ * 봇 도구 설정에 루틴 도구 단계를 채운다. 적지 않은 루틴 도구는 기본 단계(=하한)로 열고,
+ * 적은 것은 그 단계를 쓰되 하한(보기 review, 나머지 ask)보다 느슨하면 하한으로 올린다. block이면 막힌다.
+ */
+export function withRoutineGrants(grants: readonly ToolGrant[]): ToolGrant[] {
+  const raised = grants.map((g) =>
+    isRoutineTool(g.name) && belowFloor(g.name, g.level)
+      ? { name: g.name, level: TOOL_RULES[g.name]?.floor ?? 'ask' }
+      : g,
+  );
+  const missing = NAMES.filter((n) => !grants.some((g) => g.name === n));
+  return [...raised, ...missing.map((name) => ({ name, level: TOOL_RULES[name]?.default ?? 'ask' }))];
+}
 
 const READ_ONLY =
   '예약 실행 중에는 루틴을 만들거나 바꾸거나 지울 수 없어요. 필요하면 답에 적어 사용자가 대화로 부탁하게 해 주세요.';
@@ -37,16 +43,16 @@ export type RoutineToolContext = {
   readOnly: boolean;
 };
 
-/** 봇에게 보여 줄 루틴 도구 이름 */
+/** 봇에게 보여 줄 수 있는 루틴 도구 이름. 예약 실행(readOnly)이면 보기만. */
 export function routineToolNames(readOnly: boolean): string[] {
-  return Object.keys(LEVELS).filter((name) => !readOnly || LEVELS[name] === 'always');
+  return NAMES.filter((name) => !readOnly || name === ROUTINE_TOOLS.list);
 }
 
-export type RoutineCheck = { deny: string } | { level: 'always' | 'ask'; input: Record<string, unknown> };
+export type RoutineCheck = { deny: string } | { input: Record<string, unknown> };
 
 /**
- * 루틴 도구 호출을 미리 본다(루틴 도구가 아니면 undefined). 단계는 고정이고, 예약 실행에서는 보기만 된다.
- * 만들기에 botId가 없으면 부른 봇으로 채워서 승인 카드에 어느 봇의 루틴인지 보이게 한다.
+ * 루틴 도구 호출을 미리 본다(루틴 도구가 아니면 undefined). 단계는 봇 도구 설정(withRoutineGrants)이 정하고,
+ * 여기서는 예약 실행에서 보기만 되게 막는다. 만들기에 botId가 없으면 부른 봇으로 채워서 승인 카드에 어느 봇의 루틴인지 보이게 한다.
  */
 export function checkRoutineCall(
   tool: string,
@@ -54,12 +60,11 @@ export function checkRoutineCall(
   caller: string,
   readOnly: boolean,
 ): RoutineCheck | undefined {
-  const level = LEVELS[tool];
-  if (!level) return undefined;
-  if (readOnly && level !== 'always') return { deny: READ_ONLY };
+  if (!isRoutineTool(tool)) return undefined;
+  if (!routineToolNames(readOnly).includes(tool)) return { deny: READ_ONLY };
   if (tool === ROUTINE_TOOLS.create && (input.botId === undefined || input.botId === ''))
-    return { level, input: { ...input, botId: caller } };
-  return { level, input };
+    return { input: { ...input, botId: caller } };
+  return { input };
 }
 
 const WHEN = "그 시간대의 날짜·시각 'YYYY-MM-DDTHH:MM'";
@@ -93,8 +98,8 @@ const SCHEDULE_HELP = [
   '  매주 {"kind":"weekly","days":[1,3,5],"time":"07:00"} (0=일 … 6=토), 간격 {"kind":"interval","minutes":60} (15~10080분).',
 ].join('\n');
 
-/** 모델이 쓰는 루틴 도구들. 예약 실행(readOnly)에서는 보기만 준다. */
-export function routineTools(ctx: RoutineToolContext) {
+/** 모델이 쓰는 루틴 도구들. 예약 실행(readOnly)에서는 보기만 준다. names를 주면 그 도구만(봇 설정에서 모두 막은 도구는 뺀다). */
+export function routineTools(ctx: RoutineToolContext, names = routineToolNames(ctx.readOnly)) {
   const tools = [
     tool(
       'routine_list',
@@ -161,13 +166,14 @@ export function routineTools(ctx: RoutineToolContext) {
         }),
     ),
   ];
-  return tools.filter((t) => routineToolNames(ctx.readOnly).includes(fullName(t.name)));
+  const shown = routineToolNames(ctx.readOnly).filter((n) => names.includes(n));
+  return tools.filter((t) => shown.includes(fullName(t.name)));
 }
 
 /** 한 실행에 넘길 루틴 MCP 서버. 실행마다 회원 저장소·봇이 달라서 매번 새로 만든다. */
-export function routineServer(ctx: RoutineToolContext) {
+export function routineServer(ctx: RoutineToolContext, names?: string[]) {
   // 도구 검색 뒤로 미루지 않고 항상 보여 준다.
-  return createSdkMcpServer({ name: ROUTINE_SERVER, tools: routineTools(ctx), alwaysLoad: true });
+  return createSdkMcpServer({ name: ROUTINE_SERVER, tools: routineTools(ctx, names), alwaysLoad: true });
 }
 
 /** 검사 오류(HttpError)는 모델이 고쳐서 다시 하도록 도구 오류 글로 돌려준다. */
@@ -197,16 +203,16 @@ function routineId(v: unknown): number {
 /** 저장소에 넘길 항목. 'YYYY-MM-DDTHH:MM'으로 받은 at·endAt은 서버 시간대 기준 밀리초로 바꾼다. */
 function fields(a: object, timeZone: string): Record<string, unknown> {
   const { id: _id, botId: _bot, ...f } = a as Record<string, unknown>;
+  // 빠졌거나 문자열이 아니어도 같은 안내를 준다(저장소의 '밀리초 정수' 오류를 보고 숫자로 다시 넣지 않게).
   const ms = (v: unknown, label: string) => {
-    if (typeof v !== 'string') return v;
-    const t = localTimeToMs(v, timeZone);
+    const t = typeof v === 'string' ? localTimeToMs(v, timeZone) : null;
     if (t === null) throw new HttpError(400, 'bad_time', `${label}은(는) 'YYYY-MM-DDTHH:MM' 형식이에요.`);
     return t;
   };
-  if (f.endAt !== undefined) f.endAt = ms(f.endAt, '끝나는 때(endAt)');
-  const s = f.schedule;
-  if (s && typeof s === 'object' && !Array.isArray(s) && 'at' in s)
-    f.schedule = { ...s, at: ms((s as { at: unknown }).at, '한 번 실행할 때(at)') };
+  if (typeof f.endAt === 'string') f.endAt = ms(f.endAt, '끝나는 때(endAt)');
+  const s = f.schedule as { kind?: unknown; at?: unknown } | undefined;
+  if (s && typeof s === 'object' && !Array.isArray(s) && (s.kind === 'once' || s.at !== undefined))
+    f.schedule = { ...s, at: ms(s.at, '한 번 실행할 때(at)') };
   return f;
 }
 

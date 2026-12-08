@@ -5,6 +5,7 @@ import {
   belowFloor,
   defaultGrants,
   LEVELS,
+  ROUTINE_TOOLS,
   TOOL_RULES,
   type ToolGrant,
   type ToolLevel,
@@ -30,8 +31,14 @@ export type BotInput = Partial<
   Pick<Bot, 'name' | 'title' | 'description' | 'systemPrompt' | 'tools' | 'model'>
 >;
 
-/** 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다. */
-export const AVAILABLE_TOOLS = ['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'] as const;
+/**
+ * 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다.
+ * 루틴 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
+ */
+export const AVAILABLE_TOOLS: readonly string[] = [
+  ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
+  ...Object.values(ROUTINE_TOOLS),
+];
 /** 위임 도구. 이름이 바뀐 적이 있어 둘 다 받는다. */
 export const DELEGATE_TOOLS = ['Agent', 'Task'] as const;
 
@@ -244,7 +251,7 @@ function checkGrants(tools: unknown): ToolGrant[] {
         'bad_tools',
         'tools는 {name, level} 목록이에요(level: always, review, ask, block).',
       );
-    if (!(AVAILABLE_TOOLS as readonly string[]).includes(name))
+    if (!AVAILABLE_TOOLS.includes(name))
       throw new HttpError(400, 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
     if (belowFloor(name, level as ToolLevel))
       throw new HttpError(

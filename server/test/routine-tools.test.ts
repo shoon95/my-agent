@@ -5,7 +5,7 @@ import { type GateCall, type RunOptions, SdkRunner, ToolPolicy } from '../src/ag
 import { ApprovalService } from '../src/approvals.ts';
 import { ChatService } from '../src/chat.ts';
 import { openDb } from '../src/db.ts';
-import { defaultGrants } from '../src/permissions.ts';
+import { defaultGrants, type ToolGrant } from '../src/permissions.ts';
 import { ROUTINE_TOOLS, type RoutineToolContext, routineServer, routineTools } from '../src/routine-tools.ts';
 import { RoutineStore } from '../src/routines.ts';
 import { RunStore } from '../src/runs.ts';
@@ -67,6 +67,10 @@ test("만들기: once의 at과 endAt은 'YYYY-MM-DDTHH:MM' 서버 시간대 시�
   assert.match(r.text, /한 번 2030\. 1\. 2\. 오전 9:00 · 켜짐 · 조용히/);
   const bad = await call('routine_create', { ...X, schedule: daily, endAt: '내일' });
   assert.deepEqual(bad, { text: "끝나는 때(endAt)은(는) 'YYYY-MM-DDTHH:MM' 형식이에요.", isError: true });
+  // once에 at이 빠지면 저장소의 '밀리초 정수' 대신 도구 입력 형식을 알려 준다.
+  const noAt = await call('routine_create', { ...X, schedule: { kind: 'once' } });
+  assert.deepEqual(noAt, { text: "한 번 실행할 때(at)은(는) 'YYYY-MM-DDTHH:MM' 형식이에요.", isError: true });
+  assert.equal((await call('routine_update', { id: 1, schedule: { kind: 'once' } })).text, noAt.text);
 });
 
 test('만들기: 틀린 일정·없는 봇은 도구 오류 글로 돌려주고 아무것도 저장하지 않는다', async () => {
@@ -124,11 +128,10 @@ test('다른 회원의 루틴은 보지도 바꾸지도 지우지도 못한다',
 
 // --- 단계(ToolPolicy)
 
-function policy(readOnly = false) {
+function policy(readOnly = false, grants = defaultGrants(['WebSearch'])) {
   const calls: GateCall[] = [];
   const p = new ToolPolicy({
-    // 봇 설정에 루틴 도구를 always로 넣어도 느슨해지지 않는다.
-    grants: [...defaultGrants(['WebSearch']), { name: ROUTINE_TOOLS.create, level: 'always' }],
+    grants,
     agents: { news: { description: '뉴스', prompt: 'p', grants: [], model: 'sonnet' } },
     cwd: '/tmp',
     gate: async (call) => {
@@ -140,10 +143,12 @@ function policy(readOnly = false) {
   return { p, calls };
 }
 
-test('보기는 바로, 만들기·바꾸기·지우기는 봇 설정과 상관없이 매번 ask로 승인을 거친다', async () => {
+test('봇 설정에 적지 않으면 보기는 review, 만들기·바꾸기·지우기는 ask로 승인을 거친다', async () => {
   const { p, calls } = policy();
-  assert.deepEqual(await p.decide(ROUTINE_TOOLS.list, {}), { behavior: 'allow', updatedInput: {} });
-  assert.equal(calls.length, 0);
+  assert.deepEqual(await p.decide(ROUTINE_TOOLS.list, {}, undefined, 't0'), {
+    behavior: 'allow',
+    updatedInput: {},
+  });
   const input = { name: 'a', instruction: 'b', schedule: daily };
   const made = await p.decide(ROUTINE_TOOLS.create, input, undefined, 't1');
   assert.deepEqual(made, { behavior: 'allow', updatedInput: { ...input, botId: 'assistant' } });
@@ -154,6 +159,7 @@ test('보기는 바로, 만들기·바꾸기·지우기는 봇 설정과 상관�
   assert.deepEqual(
     calls.map((c) => [c.tool, c.level, c.input.botId, c.botId]),
     [
+      [ROUTINE_TOOLS.list, 'review', undefined, undefined],
       [ROUTINE_TOOLS.create, 'ask', 'assistant', undefined],
       [ROUTINE_TOOLS.create, 'ask', 'news', 'news'],
       [ROUTINE_TOOLS.update, 'ask', undefined, undefined],
@@ -167,6 +173,36 @@ test('보기는 바로, 만들기·바꾸기·지우기는 봇 설정과 상관�
   assert.equal((await none.decide(ROUTINE_TOOLS.list, {})).behavior, 'deny', '루틴 도구를 받지 않은 실행');
 });
 
+test('봇 설정에 하한보다 느슨하게 적어도 하한으로 올리고, block이면 거절하고 보여 주지 않는다', async () => {
+  const { p, calls } = policy(false, [
+    { name: ROUTINE_TOOLS.list, level: 'always' },
+    { name: ROUTINE_TOOLS.create, level: 'always' },
+    { name: ROUTINE_TOOLS.delete, level: 'block' },
+  ]);
+  await p.decide(ROUTINE_TOOLS.list, {}, undefined, 't1');
+  await p.decide(ROUTINE_TOOLS.create, { name: 'a' }, undefined, 't2');
+  assert.deepEqual(
+    calls.map((c) => c.level),
+    ['review', 'ask'],
+  );
+  const d = await p.decide(ROUTINE_TOOLS.delete, { id: 1 }, undefined, 't3');
+  assert.equal(d.behavior, 'deny');
+  assert.equal(calls.length, 2);
+  assert.deepEqual(p.toolsOf(), [ROUTINE_TOOLS.list, ROUTINE_TOOLS.create, ROUTINE_TOOLS.update]);
+  assert.deepEqual(p.visibleTools(), ['Agent', 'Task'], 'SDK 기본 도구 목록에는 루틴 도구를 넣지 않는다');
+});
+
+test('모르는 봇(빈 id 포함)이 부른 루틴 도구는 승인 요청 없이 거절한다', async () => {
+  const { p, calls } = policy();
+  for (const botId of ['ghost', '']) {
+    for (const tool of [ROUTINE_TOOLS.list, ROUTINE_TOOLS.create]) {
+      const d = await p.decide(tool, { name: 'a' }, botId);
+      assert.equal(d.behavior, 'deny', `${botId}/${tool}`);
+    }
+  }
+  assert.equal(calls.length, 0);
+});
+
 test('예약 실행에서는 루틴을 만들거나 바꾸거나 지우지 못하고 보기만 된다', async () => {
   const { p, calls } = policy(true);
   for (const tool of [ROUTINE_TOOLS.create, ROUTINE_TOOLS.update, ROUTINE_TOOLS.delete]) {
@@ -174,8 +210,8 @@ test('예약 실행에서는 루틴을 만들거나 바꾸거나 지우지 못�
     assert.equal(d.behavior, 'deny');
     assert.match(d.behavior === 'deny' ? d.message : '', /예약 실행 중에는/);
   }
-  assert.equal((await p.decide(ROUTINE_TOOLS.list, {})).behavior, 'allow');
   assert.equal(calls.length, 0);
+  assert.equal((await p.decide(ROUTINE_TOOLS.list, {})).behavior, 'allow');
   // 모델에게도 보기 도구만 보여 준다.
   const tools = routineTools({ ...ctxOf(setup().store), readOnly: true });
   assert.deepEqual(
@@ -229,6 +265,22 @@ test('SdkRunner는 루틴 MCP 서버를 query()에 넘기고, 맡은 봇에도 �
 
   await drain({ ...base, routines: { ...ctxOf(store), readOnly: true } });
   assert.deepEqual((options.agents as typeof agents).news?.tools, ['WebSearch', ROUTINE_TOOLS.list]);
+
+  // 막은 루틴 도구는 맡은 봇에게 보이지 않고, 모두 막으면 MCP 서버도 넘기지 않는다.
+  const blockAll = Object.values(ROUTINE_TOOLS).map((name) => ({ name, level: 'block' as const }));
+  const blocked = { ...news, grants: [...news.grants, blockAll[0] as ToolGrant] };
+  await drain({ ...base, agents: { news: blocked }, routines: ctxOf(store) });
+  assert.deepEqual((options.agents as typeof agents).news?.tools, [
+    'WebSearch',
+    ...Object.values(ROUTINE_TOOLS).slice(1),
+  ]);
+  await drain({
+    ...base,
+    grants: blockAll,
+    agents: { news: { ...news, grants: blockAll } },
+    routines: ctxOf(store),
+  });
+  assert.equal(options.mcpServers, undefined);
 });
 
 test('SDK MCP 서버로 붙이면 도구 4개가 모두 보이고, 입력 모양이 틀리면 도구 오류로 돌려준다', async () => {

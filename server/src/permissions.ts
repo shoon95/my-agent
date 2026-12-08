@@ -11,6 +11,15 @@ export type ToolGrant = { name: string; level: ToolLevel };
 /** 느슨한 것부터 엄격한 것 순서 */
 export const LEVELS: readonly ToolLevel[] = ['always', 'review', 'ask', 'block'];
 
+/** 루틴 도구(서버 안 MCP 서버 routines의 도구). 모델에게는 mcp__routines__routine_create처럼 보인다. */
+export const ROUTINE_SERVER = 'routines';
+export const ROUTINE_TOOLS = {
+  list: `mcp__${ROUTINE_SERVER}__routine_list`,
+  create: `mcp__${ROUTINE_SERVER}__routine_create`,
+  update: `mcp__${ROUTINE_SERVER}__routine_update`,
+  delete: `mcp__${ROUTINE_SERVER}__routine_delete`,
+} as const;
+
 /** 도구마다 기본 단계와 가장 느슨하게 둘 수 있는 단계(floor) */
 export const TOOL_RULES: Record<string, { default: ToolLevel; floor: ToolLevel }> = {
   WebSearch: { default: 'always', floor: 'always' },
@@ -20,6 +29,11 @@ export const TOOL_RULES: Record<string, { default: ToolLevel; floor: ToolLevel }
   Grep: { default: 'always', floor: 'always' },
   Write: { default: 'ask', floor: 'review' },
   Edit: { default: 'ask', floor: 'review' },
+  // 루틴 보기는 다른 봇 루틴의 지시 앞부분까지 읽어서 review, 만들기·바꾸기·지우기는 매번 승인(ask).
+  [ROUTINE_TOOLS.list]: { default: 'review', floor: 'review' },
+  [ROUTINE_TOOLS.create]: { default: 'ask', floor: 'ask' },
+  [ROUTINE_TOOLS.update]: { default: 'ask', floor: 'ask' },
+  [ROUTINE_TOOLS.delete]: { default: 'ask', floor: 'ask' },
 };
 
 /** ask 승인을 기다리는 시간. 지나면 거절로 본다. */
