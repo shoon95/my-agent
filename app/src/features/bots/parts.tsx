@@ -24,6 +24,8 @@ export function BotScreen(props: {
       {bot && options ? (
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
+            {/* 다시 읽기가 실패해도 예전 값은 남으니, 위에 예전 값일 수 있다고 알리고 다시 불러오게 한다. */}
+            {failed ? <LoadFailed message="새로 불러오지 못했어요. 보이는 내용은 예전 것일 수 있어요." onRetry={reload} /> : null}
             {props.children(bot, options)}
           </ScrollView>
         </KeyboardAvoidingView>
