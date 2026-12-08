@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { query } from '@anthropic-ai/claude-agent-sdk';
+import { agentOptions, checkPaths, runClaude, TOOLS } from '../src/agent.ts';
+import type { Offer } from '../src/workspace.ts';
+
+const offer = (resume = false): Offer => ({
+  id: 3,
+  repo: { name: 'app', url: 'file:///r.git', rules: 'pnpm test를 돌린다.' },
+  branch: 'agent/job-3',
+  title: '오타',
+  instruction: 'README 오타를 고친다.',
+  resume,
+  attempt: 1,
+});
+
+test('파일 도구는 작업 폴더 안만 허용하고, 링크로 밖을 가리키거나 목록에 없는 도구는 거절한다', () => {
+  const base = mkdtempSync(join(tmpdir(), 'agent-'));
+  const dir = join(base, 'repo');
+  mkdirSync(join(dir, 'src'), { recursive: true });
+  symlinkSync(base, join(dir, 'up'));
+  const allow = { behavior: 'allow' };
+  assert.deepEqual(checkPaths('Write', { file_path: 'src/new.ts' }, dir), allow);
+  assert.deepEqual(checkPaths('Read', { file_path: join(dir, 'README.md') }, dir), allow);
+  assert.deepEqual(checkPaths('Glob', { pattern: 'src/**/*.ts' }, dir), allow);
+  assert.deepEqual(checkPaths('Bash', { command: 'pnpm test' }, dir), allow);
+  for (const [tool, input] of [
+    ['Write', { file_path: '../outside.txt' }],
+    ['Edit', { file_path: '/etc/hosts' }],
+    ['Write', { file_path: 'up/escape.txt' }],
+    ['Read', { file_path: join(base, 'x') }],
+    ['Glob', { pattern: '../**' }],
+    ['Grep', { path: '/', glob: '*.key' }],
+    ['WebFetch', { url: 'https://example.com' }],
+  ] as const)
+    assert.equal(checkPaths(tool, input, dir).behavior, 'deny', `${tool} ${JSON.stringify(input)}`);
+});
+
+test('파일 도구로 .git 안(훅·설정)은 고칠 수 없다. 읽기는 된다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-git-'));
+  mkdirSync(join(dir, '.git', 'hooks'), { recursive: true });
+  for (const f of ['.git/hooks/post-commit', '.git/config', 'sub/.git/x'])
+    for (const tool of ['Write', 'Edit'])
+      assert.equal(checkPaths(tool, { file_path: f }, dir).behavior, 'deny', f);
+  assert.equal(checkPaths('Read', { file_path: '.git/config' }, dir).behavior, 'allow');
+  assert.equal(checkPaths('Write', { file_path: '.gitignore' }, dir).behavior, 'allow');
+});
+
+test('Bash의 바깥 연결은 패키지 저장소만 허용한다', () => {
+  assert.equal(checkPaths('SandboxNetworkAccess', { host: 'registry.npmjs.org' }, '/w').behavior, 'allow');
+  assert.equal(checkPaths('SandboxNetworkAccess', { host: 'evil.example' }, '/w').behavior, 'deny');
+});
+
+test('SDK 옵션: 도구·샌드박스·설정 무시·토큰을 넘기지 않음·프롬프트', () => {
+  process.env.MY_AGENT_WORKER_TOKEN = 'wk_secret';
+  const run = { dir: '/w/jobs/3', offer: offer(true), model: 'opus', signal: new AbortController().signal };
+  const o = agentOptions(run, new AbortController());
+  assert.deepEqual(o.tools, TOOLS);
+  assert.equal(o.cwd, '/w/jobs/3');
+  assert.equal(o.model, 'opus');
+  assert.deepEqual(o.settingSources, []);
+  assert.equal(o.sandbox?.enabled, true);
+  assert.equal(o.sandbox?.allowUnsandboxedCommands, false);
+  assert.ok(o.sandbox?.filesystem?.denyRead?.some((p) => p.endsWith('.ssh')));
+  assert.deepEqual(o.sandbox?.filesystem?.denyWrite, ['/w/jobs/3/.git/hooks', '/w/jobs/3/.git/config']);
+  assert.equal(o.env?.MY_AGENT_WORKER_TOKEN, undefined);
+  assert.ok((o.maxTurns ?? 0) > 0);
+  const sp = o.systemPrompt as { append: string };
+  assert.match(sp.append, /pnpm test를 돌린다\./);
+  assert.match(sp.append, /git log/);
+  assert.match(sp.append, /테스트.*커밋/);
+  const fresh = agentOptions({ ...run, offer: offer(false) }, new AbortController());
+  assert.doesNotMatch((fresh.systemPrompt as { append: string }).append, /이전 컴퓨터/);
+});
+
+/** 가짜 query: 주어진 메시지를 흘려보내고, 받은 옵션을 남긴다. */
+function fakeQuery(messages: unknown[], seen: { options?: unknown }[]): typeof query {
+  return ((args: { options?: unknown }) => {
+    seen.push(args);
+    return (async function* () {
+      for (const m of messages) yield m;
+    })();
+  }) as unknown as typeof query;
+}
+
+test('runClaude: 마지막 답을 돌려주고, 실패 결과와 멈춤을 구분한다', async () => {
+  const run = { dir: '/w', offer: offer(), model: 'opus', signal: new AbortController().signal };
+  const seen: { options?: unknown }[] = [];
+  const said = {
+    type: 'assistant',
+    parent_tool_use_id: null,
+    message: { content: [{ type: 'text', text: '고쳤어요' }] },
+  };
+  const ok = await runClaude(
+    run,
+    fakeQuery([said, { type: 'result', subtype: 'success', is_error: false, result: '' }], seen),
+  );
+  assert.deepEqual(ok, { ok: true, text: '고쳤어요' });
+  const turns = await runClaude(run, fakeQuery([{ type: 'result', subtype: 'error_max_turns' }], seen));
+  assert.deepEqual(turns, { ok: false, error: 'Claude 실행이 끝나지 못했어요(error_max_turns).' });
+  const ctrl = new AbortController();
+  ctrl.abort();
+  await runClaude({ ...run, signal: ctrl.signal }, fakeQuery([], seen));
+  const last = seen.at(-1)?.options as { abortController: AbortController };
+  assert.equal(last.abortController.signal.aborted, true);
+});

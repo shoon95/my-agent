@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { ConfigError, loadConfig } from '../src/config.ts';
+import { ConfigError, loadConfig, loadJobSettings } from '../src/config.ts';
 
 const TOKEN = 'wk_fileToken_123';
 const ENV_TOKEN = 'wk_envToken_456';
@@ -70,4 +70,16 @@ test('설정 파일을 다른 사용자도 읽을 수 있으면 경고만 한다
   assert.ok(!r.warnings[0].includes(TOKEN));
   assert.deepEqual(loadConfig({ env: {}, path: file({ url: 'http://f.test', token: TOKEN }) }).warnings, []);
   assert.deepEqual(loadConfig({ env: {}, path: open, platform: 'win32' }).warnings, []);
+});
+
+test('작업 설정: 기본값과 환경 변수, 틀린 값은 알려 준다', () => {
+  assert.deepEqual(loadJobSettings({}, '/home/me'), {
+    workDir: '/home/me/.local/share/my-agent-worker',
+    model: 'opus',
+    pushSec: 300,
+  });
+  const env = { MY_AGENT_WORK_DIR: '/srv/work', MY_AGENT_MODEL: 'sonnet', MY_AGENT_PUSH_SEC: '30' };
+  assert.deepEqual(loadJobSettings(env), { workDir: '/srv/work', model: 'sonnet', pushSec: 30 });
+  for (const bad of [{ MY_AGENT_WORK_DIR: 'rel/dir' }, { MY_AGENT_PUSH_SEC: '5' }, { MY_AGENT_MODEL: 'a b' }])
+    assert.throws(() => loadJobSettings(bad), ConfigError);
 });
