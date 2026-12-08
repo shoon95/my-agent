@@ -64,6 +64,8 @@ function bare({ userId: _, ...r }: Owned): Routine {
 export const MAX_ROUTINES_PER_BOT = 10;
 /** 한 회원이 모든 봇을 합쳐 둘 수 있는 루틴 수. 봇을 늘려도 자동 호출이 끝없이 늘지 않게 한다. */
 export const MAX_ROUTINES_PER_USER = 20;
+/** 회원 한 명의 루틴이 하루에 스스로 도는 횟수 기본 상한(ROUTINE_DAILY_RUN_LIMIT로 바꾼다) */
+export const DEFAULT_DAILY_RUN_LIMIT = 100;
 /** 조용히 루틴에서 알릴 것이 없을 때 봇이 하는 답 */
 export const SILENT_REPLY = '[[조용히]]';
 const MAX_NAME = 40;
@@ -252,6 +254,8 @@ export type RoutineSchedulerOptions = {
   /** 회원의 대화 서비스(봇별 차례를 지키려고 앱과 같은 것을 쓴다). 회원이 없으면 undefined */
   chat: (userId: number) => ChatService | undefined;
   now?: () => number;
+  /** 한 회원의 루틴이 하루에 스스로 돌 수 있는 횟수(조용히 끝난 실행도 센다). 기본 100 */
+  dailyRunLimit?: number;
 };
 
 /**
@@ -341,7 +345,15 @@ export class RoutineScheduler {
       .prepare('UPDATE routines SET next_run_at = ?, enabled = ?, updated_at = ? WHERE id = ?')
       .run(next, next === null ? 0 : 1, now, r.id);
     if (until !== null) return;
+    const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
     if (this.busy(r.id)) this.record(r.id, 'skipped', '이전 실행이 아직 끝나지 않았어요.', now);
+    else if (this.autoRunsToday(r.userId, now) >= limit)
+      this.record(
+        r.id,
+        'skipped',
+        `오늘 자동 실행 상한(${limit}번)에 닿았어요. 조용히 끝난 실행도 세요.`,
+        now,
+      );
     else if (this.overDailyMax(r.userId, settings, now)) {
       const max = settings.dailyProactiveMax;
       const note = max === 0 ? '먼저 말 걸기를 꺼 두었어요.' : `오늘 먼저 말 걸기 상한(${max}번)에 닿았어요.`;
@@ -355,6 +367,14 @@ export class RoutineScheduler {
    * 잘려 나가는 루틴 실행 기록 대신 지우지 않는 대화 실행(runs)을 센다. 조용히 끝난 실행(답 없음)과 실패는 빼고,
    * 아직 도는 실행은 말할 수도 있으니 넣는다(같은 tick에 여러 루틴이 한꺼번에 상한을 넘지 않게).
    */
+  /** 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행 수. 답을 남겼는지와 상관없이 센다. */
+  private autoRunsToday(userId: number, now: number): number {
+    const { n } = this.db
+      .prepare('SELECT COUNT(*) AS n FROM runs WHERE user_id = ? AND proactive = 1 AND created_at >= ?')
+      .get(userId, localDayStart(now, this.opts.timeZone)) as { n: number };
+    return n;
+  }
+
   private overDailyMax(userId: number, s: Settings, now: number): boolean {
     const { n } = this.db
       .prepare(

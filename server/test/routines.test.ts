@@ -513,3 +513,29 @@ test('만들다 다음 때를 못 정하면(잘못된 시간대) 반쯤 만든 �
   assert.throws(() => store.create('assistant', check, clock), RangeError);
   assert.deepEqual({ ...db.prepare('SELECT COUNT(*) AS n FROM routines').get() }, { n: 0 });
 });
+
+test('하루 자동 실행 상한: 조용히 끝난 실행까지 세어 닿으면 skipped로 넘긴다', async () => {
+  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 50 } });
+  const r = await create({ schedule: { kind: 'interval', minutes: 15 }, quiet: true });
+  const { id } = (await api<{ user: { id: number } }>('/v1/me')).body.user;
+  // 오늘 이미 스스로 돈 실행 99개(조용히 끝나 답 없음)가 있다고 둔다. 실제 시각으로 세므로 지금 시각으로 넣는다.
+  const at = Date.now();
+  const insert = app.db.prepare(
+    "INSERT INTO runs(user_id, bot_id, source, proactive, status, user_message_id, created_at, updated_at) VALUES (?, 'assistant', 'routine', 1, 'done', 0, ?, ?)",
+  );
+  for (let i = 0; i < 99; i++) insert.run(id, at, at);
+  const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 };
+  runner.next = () => [{ type: 'done', sessionId: 's', text: '[[조용히]]', model: 'm', costUsd: 0, usage }];
+  try {
+    await advance(15);
+    assert.equal(await statuses(r.id), 'silent', '100번째는 돈다');
+    await advance(15);
+    assert.equal(await statuses(r.id), 'skipped,silent');
+    assert.equal(
+      (await history(r.id))[0].note,
+      '오늘 자동 실행 상한(100번)에 닿았어요. 조용히 끝난 실행도 세요.',
+    );
+  } finally {
+    runner.next = new FakeRunner().next;
+  }
+});

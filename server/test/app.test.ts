@@ -24,6 +24,7 @@ const app = createApp(
     corsOrigins: ['http://localhost:8081'],
     trustedProxies: [],
     maxConcurrentRuns: 3,
+    routineDailyRunLimit: 100,
   },
   openDb(':memory:'),
   runner,

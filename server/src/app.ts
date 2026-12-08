@@ -181,6 +181,7 @@ export function createApp(
   const scheduler = new RoutineScheduler(db, {
     timeZone: config.timezone,
     now,
+    dailyRunLimit: config.routineDailyRunLimit,
     chat: (userId) => {
       const u = accounts.user(userId);
       return u && scope(u).chat;
