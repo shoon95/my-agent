@@ -70,9 +70,36 @@ test('검사 프록시: 허용한 곳만 전달하고, 내부 주소는 http·CO
     assert.equal(await ask('CONNECT', `127.0.0.1:${s.port}`), 200);
     assert.equal(await ask('CONNECT', `localhost:${s.port}`), 403);
     assert.equal(await ask('CONNECT', '169.254.169.254:80'), 403);
+    assert.equal(await ask('CONNECT', '169.254.169.254:443'), 403);
+    assert.equal(await ask('CONNECT', `[::1]:${s.port}`), 403);
+    assert.equal(await ask('CONNECT', 'no-port'), 403);
     assert.deepEqual(s.hits, ['127.0.0.1/ok'], '막은 요청은 서버에 닿지 않는다');
   } finally {
     await proxy.close();
     await s.close();
+  }
+});
+
+test('검사 프록시: CONNECT host:80도 호스트 검사를 거친다(포트를 URL로 읽어 지우지 않는다)', async () => {
+  const asked: string[] = [];
+  const guard = new (class extends UrlGuard {
+    override target(host: string) {
+      asked.push(host);
+      return Promise.resolve(null);
+    }
+  })();
+  const proxy = await startGuardProxy(guard);
+  const connect = (target: string) =>
+    new Promise<number>((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port: proxy.port, method: 'CONNECT', path: target });
+      req.on('connect', (r, sock) => resolve(sock.destroy() && (r.statusCode ?? 0)));
+      req.on('error', reject).end();
+    });
+  try {
+    assert.equal(await connect('example.com:80'), 403);
+    assert.equal(await connect('[2001:db8::1]:443'), 403);
+    assert.deepEqual(asked, ['example.com', '[2001:db8::1]']);
+  } finally {
+    await proxy.close();
   }
 });
