@@ -207,7 +207,7 @@ export class ConnectionStore {
 
   /** 연결의 인증 헤더. 실행·목록 받기 직전에만 토큰을 푼다(로그인 연결은 필요하면 갱신). 풀 수 없으면 AppError(값 없이). */
   private async headers(r: Row, now = Date.now()): Promise<Record<string, string>> {
-    if (r.oauth_json) return { Authorization: `Bearer ${await this.accessToken(r, now)}` };
+    if (r.oauth_json) return { Authorization: `Bearer ${await this.accessToken(r.id, now)}` };
     if (!r.auth_header || !r.secret_name) return {};
     return { [r.auth_header]: headerValue(r.auth_header, this.reveal(r.secret_name)) };
   }
@@ -259,6 +259,8 @@ export class ConnectionStore {
     };
     const t = await token(p, grant, this.oauthDeps(), now);
     this.transaction(() => {
+      // 토큰을 받는 사이 연결을 지웠으면 보관함에 주인 없는 토큰을 남기지 않는다.
+      if (!this.row(r.id)) throw notFound();
       this.vault.remove(this.userId, secretName(r.id));
       this.saveOAuth(
         r.id,
@@ -271,15 +273,23 @@ export class ConnectionStore {
     return this.refresh(r.id, now);
   }
 
-  /** 로그인 연결 끊기. 인가 서버에 토큰 폐기를 알리고(실패는 무시) 토큰을 지운다. */
+  /**
+   * 로그인 연결 끊기. 토큰을 먼저 지우고(기다리는 사이 다시 로그인한 토큰을 지우지 않게) 뒤에 인가 서버에 폐기를 알린다(실패는 무시).
+   */
   async oauthDisconnect(id: number, now = Date.now()): Promise<Connection> {
     const r = this.row(id);
     if (!r) throw notFound();
     if (r.oauth_json) {
-      await this.revokeQuietly(r);
-      this.transaction(() => this.clearOAuth(id, now));
+      const login = this.transaction(() => {
+        const held = this.oauthHeld(r);
+        this.clearOAuth(id, now);
+        return held;
+      });
+      await this.revokeQuietly(login);
     }
-    return this.get(id) as Connection;
+    const connection = this.get(id);
+    if (!connection) throw notFound(); // 폐기를 알리는 사이 지워졌다
+    return connection;
   }
 
   private oauthDeps(): OAuthDeps {
@@ -306,15 +316,18 @@ export class ConnectionStore {
 
   private setOAuthStatus(id: number, meta: OAuthMeta, status: OAuthStatus) {
     this.db
-      .prepare(
-        'UPDATE connections SET oauth_json = ? WHERE user_id = ? AND id = ? AND oauth_json IS NOT NULL',
-      )
-      .run(JSON.stringify({ ...meta, status }), this.userId, id);
+      .prepare('UPDATE connections SET oauth_json = ? WHERE user_id = ? AND id = ? AND oauth_json = ?')
+      .run(JSON.stringify({ ...meta, status }), this.userId, id, JSON.stringify(meta));
   }
 
-  /** 접근 토큰. 만료가 REFRESH_EARLY_MS 안이면 갱신하되, 같은 연결의 갱신은 한 번만 보내고 함께 기다린다. */
-  private accessToken(r: Row, now: number): Promise<string> {
-    const meta = JSON.parse(r.oauth_json as string) as OAuthMeta;
+  /**
+   * 접근 토큰. 만료가 REFRESH_EARLY_MS 안이면 갱신하되, 같은 연결의 갱신은 한 번만 보내고 함께 기다린다.
+   * 만료와 상태는 부르는 쪽이 앞서 읽은 행이 아니라 지금 행으로 본다(그사이 다른 갱신이 끝났을 수 있다).
+   */
+  private accessToken(id: number, now: number): Promise<string> {
+    const r = this.row(id);
+    if (!r?.oauth_json) return Promise.reject(reauth());
+    const meta = JSON.parse(r.oauth_json) as OAuthMeta;
     if (meta.status !== 'connected') return Promise.reject(reauth());
     const secret = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
     if (meta.expiresAt === null || meta.expiresAt - now > REFRESH_EARLY_MS)
@@ -354,10 +367,20 @@ export class ConnectionStore {
     }
   }
 
-  private async revokeQuietly(r: Row) {
+  /** 폐기에 쓸 인가 서버와 토큰. 토큰을 풀 수 없으면 undefined. */
+  private oauthHeld(r: Row): { meta: OAuthMeta; secret: OAuthSecret } | undefined {
     try {
       const meta = JSON.parse(r.oauth_json as string) as OAuthMeta;
-      const s = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
+      return { meta, secret: JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret };
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async revokeQuietly(held: { meta: OAuthMeta; secret: OAuthSecret } | undefined) {
+    if (!held) return;
+    const { meta, secret: s } = held;
+    try {
       await revoke({ server: meta.server, client: s.client }, s, this.oauthDeps());
     } catch {}
   }
@@ -383,7 +406,8 @@ export class ConnectionStore {
   /** 연결과 토큰을 지운다. 봇이 고른 연결 목록에서도 빠진다(외래 키 CASCADE). 로그인 연결이면 폐기도 알린다(기다리지 않음). */
   remove(id: number): boolean {
     const r = this.row(id);
-    if (r?.oauth_json) void this.revokeQuietly(r);
+    const login = r?.oauth_json ? this.oauthHeld(r) : undefined;
+    if (login) void this.revokeQuietly(login);
     return this.transaction(() => {
       const ok = this.db.prepare('DELETE FROM connections WHERE user_id = ? AND id = ?').run(this.userId, id);
       if (ok.changes > 0) {

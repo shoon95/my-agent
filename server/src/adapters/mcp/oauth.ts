@@ -218,13 +218,16 @@ export function authorizeUrl(
 
 /** 토큰·폐기 주소에 보낼 폼. 등록 때 정한 방식으로 클라이언트를 인증한다. */
 function form({ server, client }: Login, params: Record<string, string>): RequestInit {
-  const body = new URLSearchParams({ ...params, client_id: client.id, resource: server.resource });
+  const body = new URLSearchParams({ ...params, resource: server.resource });
+  // Basic 헤더로 인증할 때는 본문에 client_id를 겹쳐 보내지 않는다(RFC 6749 §2.3).
+  const basic = Boolean(client.secret) && client.method === 'client_secret_basic';
+  if (!basic) body.set('client_id', client.id);
   const headers: Record<string, string> = {
     'content-type': 'application/x-www-form-urlencoded',
     accept: 'application/json',
   };
   if (client.secret && client.method === 'client_secret_post') body.set('client_secret', client.secret);
-  if (client.secret && client.method === 'client_secret_basic') {
+  if (basic && client.secret) {
     const pair = `${encodeURIComponent(client.id)}:${encodeURIComponent(client.secret)}`;
     headers.authorization = `Basic ${Buffer.from(pair).toString('base64')}`;
   }

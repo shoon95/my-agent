@@ -20,6 +20,8 @@ const fake = {
   ttl: 3600,
   refresh: 'ok' as 'ok' | 'invalid_grant',
   refreshCalls: 0,
+  /** 늦게 답하기(ms): 갱신·코드 교환·폐기 */
+  slow: { refresh: 0, code: 0, revoke: 0 },
   paths: [] as string[],
   revoked: [] as string[],
   issued: [] as string[],
@@ -95,6 +97,7 @@ const server = createServer(async (req, res) => {
   }
   const form = new URLSearchParams(await read(req));
   if (url.pathname === '/as/revoke') {
+    await new Promise((r) => setTimeout(r, fake.slow.revoke));
     fake.revoked.push(form.get('token') ?? '');
     return void res.writeHead(200).end();
   }
@@ -102,7 +105,10 @@ const server = createServer(async (req, res) => {
   const basic = `Basic ${Buffer.from(`client-1:${SECRET}`).toString('base64')}`;
   if (req.headers.authorization !== basic || form.get('resource') !== `${base}/mcp`)
     return json(res, 401, { error: 'invalid_client' });
+  // Basic으로 인증하면 본문에 client_id를 겹쳐 보내지 않는다(RFC 6749 §2.3). 엄격한 서버처럼 거절한다.
+  if (form.has('client_id')) return json(res, 400, { error: 'invalid_request' });
   if (form.get('grant_type') === 'authorization_code') {
+    await new Promise((r) => setTimeout(r, fake.slow.code));
     const c = codes.get(form.get('code') ?? '');
     codes.delete(form.get('code') ?? '');
     const verifier = form.get('code_verifier') ?? '';
@@ -112,7 +118,7 @@ const server = createServer(async (req, res) => {
       return json(res, 400, { error: 'invalid_grant' });
   } else {
     fake.refreshCalls++;
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30 + fake.slow.refresh));
     if (fake.refresh === 'invalid_grant' || !refresh.delete(form.get('refresh_token') ?? ''))
       return json(res, 400, { error: 'invalid_grant', error_description: SECRET });
   }
@@ -369,4 +375,81 @@ test('실행 직전 갱신: 만료가 가까우면 한 번만 갱신하고, 거�
   assert.equal(fake.revoked.at(-1), lastRefresh);
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM secrets').get() as { n: number }).n, 0);
   Object.assign(fake, { ttl: 3600, refresh: 'ok' });
+});
+
+test('겹친 요청: 늦게 거절된 갱신·늦은 폐기가 새 로그인을 덮지 않고, 코드 교환 중 지운 연결은 토큰을 남기지 않는다', async () => {
+  const user = app.accounts.authenticate(`Bearer ${sessions.me}`);
+  assert.ok(user);
+  const s = app.scope(user);
+  const made = await call('POST', '/v1/connections', sessions.me, appBase, {
+    name: '겹침',
+    url: `${base}/mcp`,
+  });
+  const id = made.json.connection.id as number;
+  s.connections.setBotConnections('assistant', [id]);
+  const oauthSecrets = () =>
+    (
+      db.prepare('SELECT COUNT(*) AS n FROM secrets WHERE name = ?').get(`connection:${id}:oauth`) as {
+        n: number;
+      }
+    ).n;
+
+  // 앞서 읽은 행으로 판단하지 않는다: 다른 갱신이 끝난 뒤면 다시 갱신하지 않는다(돌려받은 refresh 토큰을 버리지 않게).
+  fake.ttl = 30;
+  assert.equal((await connect(id)).status, 200);
+  const stale = db.prepare('SELECT * FROM connections WHERE id = ?').get(id);
+  fake.ttl = 3600;
+  await s.connections.forRun(['assistant']);
+  fake.refreshCalls = 0;
+  const headers = (s.connections as unknown as { headers: (r: unknown) => Promise<unknown> }).headers.bind(
+    s.connections,
+  );
+  const latest = fake.issued.filter((v) => v.startsWith('at_')).at(-1);
+  assert.deepEqual(await headers(stale), { Authorization: `Bearer ${latest}` });
+  assert.equal(fake.refreshCalls, 0, '낡은 행을 보고 한 번 더 갱신하지 않는다');
+
+  // 거절될 갱신이 도는 사이 다시 로그인하면, 늦게 온 거절이 새 로그인을 '다시 로그인 필요'로 덮지 않는다.
+  fake.ttl = 30;
+  assert.equal((await connect(id)).status, 200);
+  Object.assign(fake, { refresh: 'invalid_grant', ttl: 3600 });
+  fake.slow.refresh = 300;
+  const failing = s.connections.forRun(['assistant']);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await connect(id)).status, 200);
+  await failing;
+  assert.equal((await conn(id))?.oauth?.status, 'connected');
+  Object.assign(fake, { refresh: 'ok' });
+  fake.slow.refresh = 0;
+
+  // 폐기를 기다리는 사이 다시 로그인해도 새 토큰은 남는다(먼저 지우고 나중에 폐기를 알린다).
+  fake.slow.revoke = 300;
+  const cutting = call('DELETE', `/v1/connections/${id}/oauth`);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await conn(id))?.oauth, null, '폐기 응답 전에 이미 지웠다');
+  assert.equal((await connect(id)).status, 200);
+  assert.equal((await cutting).status, 200);
+  assert.equal((await conn(id))?.oauth?.status, 'connected');
+  // 폐기를 기다리는 사이 연결을 지우면 404
+  const cutting2 = call('DELETE', `/v1/connections/${id}/oauth`);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await call('DELETE', `/v1/connections/${id}`)).status, 200);
+  assert.equal((await cutting2).status, 404);
+  fake.slow.revoke = 0;
+
+  // 코드를 토큰으로 바꾸는 사이 연결을 지우면 404이고 보관함에 주인 없는 토큰이 남지 않는다.
+  const again = await call('POST', '/v1/connections', sessions.me, appBase, {
+    name: '겹침2',
+    url: `${base}/mcp`,
+  });
+  const id2 = again.json.connection.id as number;
+  const handle = handleOf((await call('GET', (await login(id2)).callback, '')).location);
+  fake.slow.code = 300;
+  const finishing = finish(id2, handle);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await call('DELETE', `/v1/connections/${id2}`)).status, 200);
+  assert.equal((await finishing).status, 404);
+  fake.slow.code = 0;
+  const left = db.prepare('SELECT name FROM secrets WHERE name LIKE ?').all(`connection:${id2}%`);
+  assert.deepEqual(left, []);
+  assert.equal(oauthSecrets(), 0);
 });
