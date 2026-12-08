@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, test } from 'node:test';
-import { createApp } from '../src/app.ts';
-import type { ChatService } from '../src/chat.ts';
-import { loadConfig } from '../src/config.ts';
-import { openDb } from '../src/db.ts';
+import { createApp } from '../src/compose.ts';
+import { loadConfig } from '../src/infra/config.ts';
+import { openDb } from '../src/infra/db.ts';
+import type { ChatService } from '../src/modules/chat/service.ts';
+import { nextRunAt, parseSchedule, type Schedule } from '../src/modules/routines/schedule.ts';
 import {
   type Routine,
   type RoutineRun,
   RoutineScheduler,
   RoutineStore,
   seedExampleRoutines,
-} from '../src/routines.ts';
-import { nextRunAt, parseSchedule, type Schedule } from '../src/schedule.ts';
-import { DEFAULT_SETTINGS, quietUntil } from '../src/settings.ts';
+} from '../src/modules/routines/store.ts';
+import { DEFAULT_SETTINGS, quietUntil } from '../src/modules/settings/service.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 const MIN = 60_000;

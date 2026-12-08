@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ChatService } from '../src/chat.ts';
-import { openDb } from '../src/db.ts';
-import { MemoryService, parseOps } from '../src/memory.ts';
-import { RunStore } from '../src/runs.ts';
-import { Store } from '../src/store.ts';
+import { openDb } from '../src/infra/db.ts';
+import { ChatService } from '../src/modules/chat/service.ts';
+import { MemoryService, parseOps } from '../src/modules/memory/service.ts';
+import { Store } from '../src/modules/messages/store.ts';
+import { RunStore } from '../src/modules/runs/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 function setup(replyText: string) {

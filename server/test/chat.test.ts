@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ApprovalService } from '../src/approvals.ts';
-import { ASSISTANT_ID, type ChatOptions, ChatService } from '../src/chat.ts';
 import type { AppError } from '../src/core/errors.ts';
 import type { ChatEvent } from '../src/core/events.ts';
-import { openDb } from '../src/db.ts';
-import { MemoryService } from '../src/memory.ts';
-import { RunStore } from '../src/runs.ts';
-import { Store } from '../src/store.ts';
+import { openDb } from '../src/infra/db.ts';
+import { ApprovalService } from '../src/modules/approvals/service.ts';
+import { ASSISTANT_ID, type ChatOptions, ChatService } from '../src/modules/chat/service.ts';
+import { MemoryService } from '../src/modules/memory/service.ts';
+import { Store } from '../src/modules/messages/store.ts';
+import { RunStore } from '../src/modules/runs/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 function setup(extra: Partial<ChatOptions> = {}) {
@@ -230,7 +230,7 @@ test('봇 실행이 예외를 던지면 error로 알리고 다음 요청은 계�
 });
 
 test('로그인 오류는 할 일이 보이는 문장으로 바꾼다', async () => {
-  const { explainRunError } = await import('../src/chat.ts');
+  const { explainRunError } = await import('../src/modules/chat/service.ts');
   assert.match(explainRunError(new Error('Not logged in · Please run /login')), /CLAUDE_CODE_OAUTH_TOKEN/);
   assert.match(explainRunError(new Error('other')), /비서를 부르지 못했어요: other/);
 });
@@ -288,7 +288,7 @@ test('토큰 만료·네트워크 오류로 이어 가기가 실패하면 세션
 });
 
 test('세션 없음 오류만 세션 없음으로 본다', async () => {
-  const { isMissingSession } = await import('../src/chat.ts');
+  const { isMissingSession } = await import('../src/modules/chat/service.ts');
   assert.equal(isMissingSession(new Error('No conversation found with session ID: x')), true);
   assert.equal(isMissingSession(new Error('fetch failed: ECONNRESET')), false);
   assert.equal(isMissingSession(new Error('Not logged in')), false);

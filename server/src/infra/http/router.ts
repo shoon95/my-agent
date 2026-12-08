@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { AppError, type ErrorKind } from './core/errors.ts';
+import { AppError, type ErrorKind } from '../../core/errors.ts';
 
 /** U는 로그인한 회원 타입이다. http는 회원이 무엇인지 모르고 authenticate가 돌려준 값을 넘길 뿐이다. */
 export type Ctx<U> = {

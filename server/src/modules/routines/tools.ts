@@ -1,10 +1,16 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import type { ToolKit } from './agent/runner.ts';
-import { AppError } from './core/errors.ts';
-import { belowFloor, ROUTINE_SERVER, ROUTINE_TOOLS, TOOL_RULES, type ToolGrant } from './permissions.ts';
-import type { Routine, RoutineStore } from './routines.ts';
+import type { ToolKit } from '../../adapters/claude/runner.ts';
+import { AppError } from '../../core/errors.ts';
+import {
+  belowFloor,
+  ROUTINE_SERVER,
+  ROUTINE_TOOLS,
+  TOOL_RULES,
+  type ToolGrant,
+} from '../bots/permissions.ts';
 import { localTimeToMs, type Schedule } from './schedule.ts';
+import type { Routine, RoutineStore } from './store.ts';
 
 export { ROUTINE_SERVER, ROUTINE_TOOLS };
 

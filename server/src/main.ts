@@ -1,6 +1,6 @@
-import { createApp } from './app.ts';
-import { ConfigError, loadConfig } from './config.ts';
-import { openDb } from './db.ts';
+import { createApp } from './compose.ts';
+import { ConfigError, loadConfig } from './infra/config.ts';
+import { openDb } from './infra/db.ts';
 
 /** 서버를 멈출 때 처리 중인 요청을 기다리는 최대 시간 */
 const SHUTDOWN_WAIT_MS = 8000;

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BotRegistry } from '../src/bots.ts';
-import { ChatService } from '../src/chat.ts';
 import type { AppError } from '../src/core/errors.ts';
 import { UnknownBotError } from '../src/core/errors.ts';
 import type { ChatEvent } from '../src/core/events.ts';
-import { MIGRATIONS, openDb } from '../src/db.ts';
-import { RunStore } from '../src/runs.ts';
-import { Store } from '../src/store.ts';
-import { TaskStore } from '../src/tasks.ts';
+import { MIGRATIONS, openDb } from '../src/infra/db.ts';
+import { BotRegistry } from '../src/modules/bots/registry.ts';
+import { ChatService } from '../src/modules/chat/service.ts';
+import { Store } from '../src/modules/messages/store.ts';
+import { RunStore } from '../src/modules/runs/store.ts';
+import { TaskStore } from '../src/modules/tasks/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 function setup() {

@@ -1,4 +1,10 @@
-import type { AgentEvent, AgentRunner, Decision, GateCall, RunOptions } from '../src/agent/runner.ts';
+import type {
+  AgentEvent,
+  AgentRunner,
+  Decision,
+  GateCall,
+  RunOptions,
+} from '../src/adapters/claude/runner.ts';
 
 /** 테스트용 가짜 봇. 받은 요청을 기록하고, 정해 둔 이벤트를 차례로 돌려준다. */
 export class FakeRunner implements AgentRunner {

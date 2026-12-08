@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pageParams, periodStarts } from '../src/app.ts';
+import { pageParams, periodStarts } from '../src/compose.ts';
 
 const u = (q: string) => new URL(`http://x/v1/messages${q}`);
 
@@ -30,7 +30,7 @@ test('오늘·이번 달 시작은 서버 시간대가 아니라 설정 시간�
 });
 
 test('접속 주소: 믿는 프록시에서 온 요청만 X-Forwarded-For를 읽는다', async () => {
-  const { clientAddress } = await import('../src/http.ts');
+  const { clientAddress } = await import('../src/infra/http/router.ts');
   const proxy = ['100.64.0.1'];
   // 프록시가 아닌 곳에서 보낸 헤더는 위조일 수 있어 무시한다
   assert.equal(clientAddress('203.0.113.9', '1.2.3.4', proxy), '203.0.113.9');

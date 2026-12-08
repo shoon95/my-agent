@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { HookCallback, query } from '@anthropic-ai/claude-agent-sdk';
-import { type GateCall, type RunOptions, SdkRunner, ToolPolicy } from '../src/agent/runner.ts';
-import { ApprovalService } from '../src/approvals.ts';
-import { ChatService } from '../src/chat.ts';
-import { openDb } from '../src/db.ts';
-import { defaultGrants, type ToolGrant } from '../src/permissions.ts';
+import { type GateCall, type RunOptions, SdkRunner, ToolPolicy } from '../src/adapters/claude/runner.ts';
+import { openDb } from '../src/infra/db.ts';
+import { ApprovalService } from '../src/modules/approvals/service.ts';
+import { defaultGrants, type ToolGrant } from '../src/modules/bots/permissions.ts';
+import { ChatService } from '../src/modules/chat/service.ts';
+import { Store } from '../src/modules/messages/store.ts';
+import { RoutineStore } from '../src/modules/routines/store.ts';
 import {
   ROUTINE_TOOLS,
   type RoutineToolContext,
   routineServer,
   routineToolKit,
   routineTools,
-} from '../src/routine-tools.ts';
-import { RoutineStore } from '../src/routines.ts';
-import { RunStore } from '../src/runs.ts';
-import { Store } from '../src/store.ts';
+} from '../src/modules/routines/tools.ts';
+import { RunStore } from '../src/modules/runs/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 const SEOUL = 'Asia/Seoul';

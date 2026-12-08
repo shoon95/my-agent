@@ -1,6 +1,6 @@
-import { AppError } from './core/errors.ts';
-import type { Db } from './db.ts';
-import { ASK_TTL_MS } from './permissions.ts';
+import { AppError } from '../../core/errors.ts';
+import type { Db } from '../../infra/db.ts';
+import { ASK_TTL_MS } from '../bots/permissions.ts';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'denied' | 'expired';
 

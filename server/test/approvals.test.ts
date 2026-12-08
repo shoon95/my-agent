@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Approval, ApprovalService } from '../src/approvals.ts';
 import type { AppError } from '../src/core/errors.ts';
-import { openDb } from '../src/db.ts';
+import { openDb } from '../src/infra/db.ts';
+import { type Approval, ApprovalService } from '../src/modules/approvals/service.ts';
 
 function setup(ttlMs?: number) {
   const db = openDb(':memory:');

@@ -3,11 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { Accounts, hashPassword, LoginLimiter, verifyPassword } from '../src/accounts.ts';
-import { createApp } from '../src/app.ts';
+import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
-import { MIGRATIONS, openDb } from '../src/db.ts';
-import { Store } from '../src/store.ts';
+import { MIGRATIONS, openDb } from '../src/infra/db.ts';
+import { Accounts, hashPassword, LoginLimiter, verifyPassword } from '../src/modules/accounts/service.ts';
+import { Store } from '../src/modules/messages/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 const CODE = 'signup-code-123456';

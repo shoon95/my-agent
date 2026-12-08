@@ -1,6 +1,6 @@
-import { AppError } from './core/errors.ts';
-import type { ChatEvent } from './core/events.ts';
-import type { Db } from './db.ts';
+import { AppError } from '../../core/errors.ts';
+import type { ChatEvent } from '../../core/events.ts';
+import type { Db } from '../../infra/db.ts';
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const MAX_TOKEN_LENGTH = 200;
