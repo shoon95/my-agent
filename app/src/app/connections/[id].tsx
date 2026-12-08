@@ -91,6 +91,8 @@ function Body({ k, added, oauth, problem, code }: { k: ReturnType<typeof useConn
   }
 
   const used = bots.filter((b) => b.connectionIds.includes(conn.id)).length;
+  /** Google이 로그인을 더 이어 주지 않을 때는 까닭을 다시 로그인 버튼 바로 아래(위쪽)에 보인다 */
+  const reauthOnTop = o.google && o.status === GOOGLE_STATUS_TEXT.reauth && !k.problem;
   const loginMessage = <ErrorText message={loginNote ?? errorAt('login')} />;
   const loginButton = o.login ? (
     <>
@@ -110,7 +112,7 @@ function Body({ k, added, oauth, problem, code }: { k: ReturnType<typeof useConn
         {/* 인증을 거절당했거나 다시 로그인해야 하면 로그인 버튼을 위에 바로 둔다 */}
         {o.loginPrimary ? loginButton : null}
         {/* Google이 로그인을 더 이어 주지 않을 때는 까닭을 버튼 바로 아래에 둔다 */}
-        {o.google && o.status === GOOGLE_STATUS_TEXT.reauth && !k.problem ? <ErrorText message={o.authText} /> : null}
+        {reauthOnTop ? <ErrorText message={o.authText} /> : null}
         {/* 연결은 됐지만 동의 화면에서 뺀 서비스가 있으면 다시 로그인 버튼 바로 아래에 둔다 */}
         <ErrorText message={o.missing} />
         {/* 로그인 버튼이 없을 때(이미 연결됨) 앱 링크로 온 결과는 위에 보인다 */}
@@ -165,7 +167,8 @@ function Body({ k, added, oauth, problem, code }: { k: ReturnType<typeof useConn
               </Text>
               <Tag label={o.status ?? ''} strong={o.loginPrimary} />
             </View>
-            <Text style={[text.small, { color: c.muted }]}>{o.authText}</Text>
+            {/* 같은 까닭을 위에 이미 보였으면 되풀이하지 않는다 */}
+            {reauthOnTop ? null : <Text style={[text.small, { color: c.muted }]}>{o.authText}</Text>}
           </>
         ) : conn.oauth ? (
           <>
