@@ -12,8 +12,11 @@ export type Connection = {
   enabled: boolean;
   /** 토큰으로 붙인 연결. 로그인 연결이면 null */
   auth: { header: string; set: boolean; hint: string | null } | null;
-  /** 로그인(OAuth)으로 붙인 연결. reauth_required면 갱신이 거절돼 다시 로그인해야 한다. */
-  oauth: { status: 'connected' | 'reauth_required'; expiresAt: number | null } | null;
+  /**
+   * 로그인(OAuth)으로 붙인 연결. reauth_required면 갱신이 거절돼 다시 로그인해야 한다.
+   * account: Google 연결이면 로그인한 계정 이메일. scopes: 허락받은 범위(나중 서버). 예전 서버는 둘 다 보내지 않는다.
+   */
+  oauth: { status: 'connected' | 'reauth_required'; expiresAt: number | null; account?: string | null; scopes?: string[] | null } | null;
   /** 마지막으로 받은 도구 목록(아직 못 받았으면 null) */
   tools: McpTool[] | null;
   toolsFetchedAt: number | null;
@@ -34,6 +37,8 @@ export const connectionsApi = {
   list: (token: string) => request<{ connections: Connection[] }>('/v1/connections', { token }),
   /** 오류: 400 bad_connection·bad_url·private_address, 409 too_many_connections, 503 secrets_unavailable(토큰을 줬는데 서버 키 없음) */
   create: (token: string, body: ConnectionInput) => request<ToolsResult>('/v1/connections', { method: 'POST', body, token }),
+  /** 새 Google 연결. 이어서 oauthStart로 Google 계정에 로그인한다. 오류: 503 google_unavailable(서버에 Google 설정 없음), 409 too_many_connections, 400 bad_connection */
+  createGoogle: (token: string, body: { name?: string } = {}) => request<ToolsResult>('/v1/connections/google', { method: 'POST', body, token }),
   refresh: (token: string, id: number) => request<ToolsResult>(`${path(id)}/refresh`, { method: 'POST', token }),
   /** 준 항목만 바꾼다. auth를 주면 토큰을 바꾼다. 주소는 바꿀 수 없다. */
   update: (token: string, id: number, body: { name?: string; enabled?: boolean; auth?: ConnectionAuth }) =>

@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { type Bot, botsApi } from '@/features/bots/api';
 import type { Levels } from '@/features/bots/form';
@@ -8,7 +8,8 @@ import { ApiError } from '@/shared/api/client';
 import { useLoad, useReloadOnFocus } from '@/shared/useLoad';
 import { type Connection, type ConnectionAuth, type ConnectionInput, connectionsApi, type ToolsResult } from './api';
 import { botConnectionsPatch, type ConnectionField, type FetchProblem, fetchProblem, saveError, toggleId } from './form';
-import { authSession, finishFailure, finishOnce, OAUTH_RETURN_URL, type OAuthOutcome, type OAuthStep, oauthErrorText, oauthReturnOf, oauthStep, sessionStep } from './oauth';
+import { googleErrorText } from './google';
+import { authSession, finishFailure, finishOnce, OAUTH_RETURN_URL, type OAuthOutcome, type OAuthStep, oauthReturnOf, oauthStep, sessionStep } from './oauth';
 
 export type { Connection };
 
@@ -17,8 +18,8 @@ type SaveError = { field: ConnectionField | null; text: string };
 const toSaveError = (e: unknown, fallback: string): SaveError => (e instanceof ApiError ? saveError(e.code, e.message) : { field: null, text: fallback });
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const problemOf = (r: ToolsResult): FetchProblem | null => (r.toolsError ? fetchProblem(r.toolsError.code, r.toolsError.message) : null);
-/** 로그인 실패는 서버 문구 대신 코드별 고정 문구로 */
-const toOAuthError = (e: unknown, fallback: string): SaveError => ({ field: null, text: e instanceof ApiError ? oauthErrorText(e.code, fallback) : fallback });
+/** 로그인 실패는 서버 문구 대신 코드별 고정 문구로(Google 설정 없음 포함) */
+const toOAuthError = (e: unknown, fallback: string): SaveError => ({ field: null, text: e instanceof ApiError ? googleErrorText(e.code, fallback) : fallback });
 
 /** 로그인을 마친 결과. result는 finish를 불렀을 때만 있다. */
 type Finished = { outcome: OAuthOutcome; result: ToolsResult | null };
@@ -27,6 +28,23 @@ function finishStep(token: string, step: OAuthStep): Promise<Finished> {
   if ('done' in step) return Promise.resolve({ outcome: step.done, result: null });
   const { id, handle } = step.finish;
   return finishOnce(handle, async () => ({ outcome: 'connected' as const, result: await connectionsApi.oauthFinish(token, id, handle) }));
+}
+
+/**
+ * 로그인으로 연결: 시작 → 로그인 창(돌아오면 닫힘) → 돌아온 주소의 handle로 마무리.
+ * 창을 닫는 사이 앱 링크로 온 주소도 쓴다. 실패하면 ApiError(시작·마무리 실패 코드)
+ */
+async function loginFlow(token: string, id: number): Promise<Finished> {
+  const { authorizeUrl } = await connectionsApi.oauthStart(token, id);
+  authSession.begin();
+  let res: { type: string; url?: string } = { type: 'cancel' };
+  let late: string | null = null;
+  try {
+    res = await WebBrowser.openAuthSessionAsync(authorizeUrl, OAUTH_RETURN_URL);
+  } finally {
+    late = authSession.end();
+  }
+  return finishStep(token, sessionStep(res, id, late));
 }
 
 /** 연결 목록과 봇 목록(쓰는 봇 수와 봇마다 고른 연결). 다른 화면에서 돌아오면 다시 읽는다. */
@@ -67,6 +85,47 @@ export function useCreateConnection() {
     }
   };
   return { create, busy, error, clearError: useCallback(() => setError(null), []) };
+}
+
+/** Google 계정 연결의 결과: 만든 연결 id와 로그인 결과. code는 로그인 시작·마무리 실패 코드(문구는 연결 화면이 고른다) */
+export type GoogleConnected = { id: number; outcome: OAuthOutcome; problem: FetchProblem | null; code: string | null };
+
+/**
+ * Google 계정 연결: 연결을 만들고 바로 그 연결로 로그인한다. 로그인 창을 닫거나 실패해도 만든 연결은 남는다(연결 화면에서 다시 로그인).
+ * 만들지 못하면 null(error에 까닭). 두 번 눌러도 한 번만 한다.
+ */
+export function useConnectGoogle() {
+  const { token } = useAuth();
+  const running = useRef(false);
+  const [busy, setBusy] = useState<'create' | 'login' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function connect(): Promise<GoogleConnected | null> {
+    if (!token || running.current) return null;
+    running.current = true;
+    setBusy('create');
+    setError(null);
+    try {
+      let id: number;
+      try {
+        id = (await connectionsApi.createGoogle(token)).connection.id;
+      } catch (e) {
+        setError(e instanceof ApiError ? googleErrorText(e.code, e.message) : '연결하지 못했어요. 다시 눌러 주세요.');
+        return null;
+      }
+      setBusy('login');
+      try {
+        const done = await loginFlow(token, id);
+        return { id, outcome: done.outcome, problem: done.result && problemOf(done.result), code: null };
+      } catch (e) {
+        const code = e instanceof ApiError ? e.code : '';
+        return { id, outcome: finishFailure(code), problem: null, code: code || null };
+      }
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  }
+  return { connect, busy, error };
 }
 
 type Action = 'name' | 'enabled' | 'token' | 'refresh' | 'remove' | 'login' | 'logout';
@@ -127,16 +186,7 @@ export function useConnection(id: number, initialProblem: FetchProblem | null) {
     await run(
       'login',
       async (t) => {
-        const { authorizeUrl } = await connectionsApi.oauthStart(t, id);
-        authSession.begin();
-        let res: { type: string; url?: string } = { type: 'cancel' };
-        let late: string | null = null;
-        try {
-          res = await WebBrowser.openAuthSessionAsync(authorizeUrl, OAUTH_RETURN_URL);
-        } finally {
-          late = authSession.end();
-        }
-        const done = await finishStep(t, sessionStep(res, id, late));
+        const done = await loginFlow(t, id);
         finished(done.result);
         out = done.outcome;
       },
