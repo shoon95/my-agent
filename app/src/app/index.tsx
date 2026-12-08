@@ -61,7 +61,7 @@ export default function Home() {
         ListFooterComponent={
           bots ? (
             <View style={{ padding: space.lg }}>
-              <Button label="새 봇 만들기" variant="outline" onPress={() => router.push('/bots/new')} />
+              <Button label="새 봇 만들기" variant="outline" onPress={() => router.push('/new-bot')} />
             </View>
           ) : undefined
         }
