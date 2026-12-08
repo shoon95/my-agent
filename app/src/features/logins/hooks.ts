@@ -112,7 +112,9 @@ export function useSavedLogins() {
 export function useSavedLogin(id: number | null) {
   const { token } = useAuth();
   const load = useCallback(async () => {
-    if (!token || id === null) throw new Error('없음');
+    // 주소의 id가 숫자가 아니면 실패(다시 시도)가 아니라 '없음'으로 보인다.
+    if (id === null) return { login: null, history: null };
+    if (!token) throw new Error('로그인 필요');
     const [{ logins }, history] = await Promise.all([loginsApi.saved(token), loginsApi.history(token, id).catch(() => null)]);
     return { login: logins.find((l) => l.id === id) ?? null, history: history?.requests ?? null };
   }, [token, id]);
