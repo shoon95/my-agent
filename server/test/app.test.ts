@@ -97,7 +97,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 6);
+  assert.equal(body.schemaVersion, 7);
 });
 
 test('없는 경로는 404', async () => {
@@ -358,6 +358,50 @@ test('/v1/runs는 기다리거나 도는 실행만 보여 준다', async () => {
   }
   const done = (await (await fetch(`${base}/v1/runs`, { headers: auth })).json()) as { runs: unknown[] };
   assert.deepEqual(done.runs, []);
+});
+
+test('/v1/approvals로 승인 요청을 보고 답하면 기다리던 대화가 이어지고, 이벤트 채널에도 approval이 간다', async () => {
+  runner.gateCall = { tool: 'Write', input: { file_path: 'a.txt' }, level: 'ask' };
+  try {
+    const live = await fetch(`${base}/v1/events`, { headers: auth });
+    const reading = readSse(live, runDone);
+    const chat = await fetch(`${base}/v1/chat`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ text: '파일 써 줘' }),
+    });
+    const streaming = chat.text();
+    let pending: { id: number; tool: string; status: string }[] = [];
+    for (let i = 0; i < 100 && !pending.length; i++) {
+      await new Promise((r) => setTimeout(r, 10));
+      pending = (
+        (await (await fetch(`${base}/v1/approvals?status=pending`, { headers: auth })).json()) as {
+          approvals: typeof pending;
+        }
+      ).approvals;
+    }
+    assert.equal(pending[0]?.tool, 'Write');
+    const decide = (id: number | string, body: unknown) =>
+      fetch(`${base}/v1/approvals/${id}`, { method: 'POST', headers: auth, body: JSON.stringify(body) });
+    assert.equal((await decide(pending[0].id, { decision: 'maybe' })).status, 400);
+    assert.equal((await decide(99999, { decision: 'approve' })).status, 404);
+    const ok = await decide(pending[0].id, { decision: 'approve' });
+    assert.equal(((await ok.json()) as { approval: { status: string } }).approval.status, 'approved');
+    assert.equal((await decide(pending[0].id, { decision: 'deny' })).status, 409);
+
+    const raw = await streaming;
+    assert.match(raw, /event: approval\ndata: .*"status":"pending"/);
+    assert.match(raw, /event: done/);
+    const got = parseSse(await reading).filter((e) => e.event === 'approval');
+    assert.deepEqual(
+      got.map((e) => (e.data.approval as { status: string }).status),
+      ['pending', 'approved'],
+    );
+    assert.equal(got[0].data.botId, 'assistant');
+    assert.equal((await fetch(`${base}/v1/approvals?status=nope`, { headers: auth })).status, 400);
+  } finally {
+    runner.gateCall = undefined;
+  }
 });
 
 test('로그아웃하면 그 세션으로 열린 /v1/events 연결이 닫히고, 다른 세션의 연결은 남는다', async () => {

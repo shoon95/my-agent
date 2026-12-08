@@ -87,7 +87,7 @@ export class MemoryService {
       systemPrompt:
         '너는 개인 비서의 기억 정리 담당이다. 사용자에 대한 오래 쓸 사실만 골라 JSON으로만 답한다. 다른 말은 쓰지 않는다.',
       model: this.opts.model,
-      allowedTools: [],
+      grants: [],
       cwd: this.opts.cwd,
       maxTurns: 1,
       persistSession: false,

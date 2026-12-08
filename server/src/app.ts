@@ -4,6 +4,7 @@ import { createServer, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { Accounts, type User } from './accounts.ts';
 import { type AgentRunner, SdkRunner } from './agent/runner.ts';
+import { APPROVAL_STATUSES, ApprovalService, type ApprovalStatus } from './approvals.ts';
 import { type BotInput, BotRegistry } from './bots.ts';
 import { ASSISTANT_ID, type ChatEvent, ChatService, UnknownBotError } from './chat.ts';
 import type { Config } from './config.ts';
@@ -22,6 +23,7 @@ export type Scope = {
   bots: BotRegistry;
   tasks: TaskStore;
   runs: RunStore;
+  approvals: ApprovalService;
   events: EventHub;
   chat: ChatService;
 };
@@ -40,7 +42,8 @@ const MAX_MESSAGE_CHARS = 20_000;
 
 /**
  * 대화 이벤트를 SSE 이벤트 이름과 데이터로 바꾼다. 이름은 항상 e.type이다.
- * - 대화 요청(POST) 응답: user·done → Message, error → { message }, task → Task, run → Run, text·tool → 이벤트 그대로.
+ * - 대화 요청(POST) 응답: user·done → Message, error → { message }, task → Task, run → Run, approval → Approval,
+ *   text·tool → 이벤트 그대로.
  * - 이벤트 채널(ids를 줄 때): { botId, runId, ...type을 뺀 이벤트 필드 }.
  *   예: user·done → { botId, runId, message: Message }, run → { botId, runId, run: Run }, text → { botId, runId, text }.
  */
@@ -53,6 +56,7 @@ export function toSse(e: ChatEvent, ids?: { botId: string; runId: number }): { n
   if (e.type === 'error') return { name: e.type, data: { message: e.message } };
   if (e.type === 'task') return { name: e.type, data: e.task };
   if (e.type === 'run') return { name: e.type, data: e.run };
+  if (e.type === 'approval') return { name: e.type, data: e.approval };
   return { name: e.type, data: e };
 }
 
@@ -74,6 +78,7 @@ export function createApp(
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
   new TaskStore(db, 0).failStale();
   new RunStore(db, 0).failStale();
+  new ApprovalService(db, 0).expireStale();
 
   const scopes = new Map<number, Scope>();
   function scope(user: User): Scope {
@@ -86,6 +91,7 @@ export function createApp(
     const bots = new BotRegistry(db, user.id, { mainModel: config.mainModel });
     const tasks = new TaskStore(db, user.id);
     const runs = new RunStore(db, user.id);
+    const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
@@ -97,13 +103,15 @@ export function createApp(
       bots,
       tasks,
       runs,
+      approvals,
+      lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       onEvent: (botId, runId, e) => {
         const { name, data } = toSse(e, { botId, runId });
         events.publish(name, data);
       },
     });
-    const s = { store, memory, bots, tasks, runs, events, chat };
+    const s = { store, memory, bots, tasks, runs, approvals, events, chat };
     scopes.set(user.id, s);
     return s;
   }
@@ -243,6 +251,31 @@ export function createApp(
     return {
       tasks: scope(user).tasks.list({ status: status ?? undefined, limit: pageParams(url).limit }),
     };
+  });
+
+  // --- 승인
+  /** 봇이 도구를 쓰기 전에 받는 승인 요청. status로 거를 수 있다(pending, approved, denied, expired). */
+  router.get('/v1/approvals', ({ url, user }) => {
+    const status = url.searchParams.get('status');
+    if (status !== null && !(APPROVAL_STATUSES as readonly string[]).includes(status))
+      throw new HttpError(400, 'bad_status', `status는 ${APPROVAL_STATUSES.join(', ')} 중 하나예요.`);
+    return {
+      approvals: scope(user).approvals.list({
+        status: (status as ApprovalStatus | null) ?? undefined,
+        limit: pageParams(url).limit,
+      }),
+    };
+  });
+
+  /** 승인 요청에 답한다. 기다리던 봇은 승인이면 도구를 쓰고, 거절이면 다른 방법을 찾는다. */
+  router.post('/v1/approvals/:id', async ({ req, params, user }) => {
+    const body = await readJson<{ decision?: unknown } | null>(req);
+    const decision = body && typeof body === 'object' ? body.decision : undefined;
+    if (decision !== 'approve' && decision !== 'deny')
+      throw new HttpError(400, 'bad_decision', "decision은 'approve' 또는 'deny'예요.");
+    const approval = scope(user).approvals.decide(Number(params.id), decision === 'approve');
+    if (!approval) throw new HttpError(404, 'not_found', '없는 승인 요청이에요.');
+    return { approval };
   });
 
   // --- 사용량, 기억

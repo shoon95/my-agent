@@ -1,4 +1,4 @@
-import type { AgentEvent, AgentRunner, RunOptions } from '../src/agent/runner.ts';
+import type { AgentEvent, AgentRunner, Decision, GateCall, RunOptions } from '../src/agent/runner.ts';
 
 /** 테스트용 가짜 봇. 받은 요청을 기록하고, 정해 둔 이벤트를 차례로 돌려준다. */
 export class FakeRunner implements AgentRunner {
@@ -17,12 +17,19 @@ export class FakeRunner implements AgentRunner {
   ];
   /** 각 이벤트 사이에 기다릴 ms(동시 요청 순서 시험용) */
   delayMs = 0;
+  /** 있으면 gate를 받은 실행에서 첫 이벤트 뒤에 이 도구 호출로 opts.gate를 부르고 답을 decisions에 남긴다. */
+  gateCall?: Omit<GateCall, 'toolUseId'>;
+  decisions: Decision[] = [];
 
   async *run(opts: RunOptions): AsyncIterable<AgentEvent> {
     this.calls.push(opts);
-    for (const e of this.next(opts, this.calls.length)) {
+    const n = this.calls.length;
+    for (const [i, e] of this.next(opts, n).entries()) {
       if (this.delayMs) await new Promise((r) => setTimeout(r, this.delayMs));
       yield e;
+      if (i === 0 && this.gateCall && opts.gate) {
+        this.decisions.push(await opts.gate({ toolUseId: `g-${n}`, ...this.gateCall }));
+      }
     }
   }
 }
