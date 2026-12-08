@@ -84,7 +84,7 @@ test('검사: 모든 호출에 부른 봇을 채우고, 누르기·입력은 지
   assert.ok('input' in (checkBrowserCall(ctx, T.type, { ref: 'e2', text: '날씨' }, 'a') ?? {}));
 });
 
-test('단계: 브라우저 도구는 봇 설정에 적은 것만 쓰고(기본 꺼짐), 열기는 바로, 누르기·입력은 review로 승인 카드에 페이지·요소를 보인다', async () => {
+test('단계: 브라우저 도구는 봇 설정에 적은 것만 쓰고(기본 꺼짐), 열기를 봇마다 바로로 풀 수 있고, 누르기·입력은 review로 승인 카드에 페이지·요소를 보인다', async () => {
   const calls: GateCall[] = [];
   const policy = new ToolPolicy({
     // 누르기 always는 하한(review)보다 느슨해서 review로 올린다.
@@ -166,13 +166,16 @@ test('누르기 검토: 가벼운 모델이 ASK거나 답하지 못하면 승인
   }
 });
 
-test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 선택지에 한국어 이름이 있다. 누르기를 always로 둘 수 없다', () => {
+test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 선택지에 한국어 이름이 있다. 열기 기본은 review, 누르기를 always로 둘 수 없다', () => {
   const bots = new BotRegistry(openDb(':memory:'), 1);
   for (const b of bots.list()) assert.ok(!b.tools.some((g) => g.name.startsWith('mcp__browser__')), b.id);
   const options = botOptions().tools.filter((t) => t.name.startsWith('mcp__browser__'));
   assert.equal(options.length, 8);
   const click = options.find((t) => t.name === T.click);
   assert.deepEqual([click?.label, click?.default, click?.floor], ['브라우저 누르기', 'review', 'review']);
+  // 열기는 기본 review(주소에 읽은 내용을 실어 내보내는지 가벼운 모델이 본다), 사용자가 봇마다 바로로 풀 수 있다.
+  const open = options.find((t) => t.name === T.open);
+  assert.deepEqual([open?.default, open?.floor], ['review', 'always']);
   const below = { tools: [{ name: T.click, level: 'always' as const }] };
   assert.throws(
     () => bots.update('researcher', below),
