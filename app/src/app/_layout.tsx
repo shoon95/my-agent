@@ -40,6 +40,7 @@ function RootStack() {
         <Stack.Screen name="routines/index" />
         <Stack.Screen name="routines/[id]" />
         <Stack.Screen name="routines/edit" />
+        <Stack.Screen name="settings" />
       </Stack.Protected>
     </Stack>
   );
