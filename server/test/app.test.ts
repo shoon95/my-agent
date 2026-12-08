@@ -359,3 +359,22 @@ test('/v1/runs는 기다리거나 도는 실행만 보여 준다', async () => {
   const done = (await (await fetch(`${base}/v1/runs`, { headers: auth })).json()) as { runs: unknown[] };
   assert.deepEqual(done.runs, []);
 });
+
+test('로그아웃하면 그 세션으로 열린 /v1/events 연결이 닫히고, 다른 세션의 연결은 남는다', async () => {
+  const login = await fetch(`${base}/v1/auth/login`, {
+    method: 'POST',
+    body: JSON.stringify({ email: 'me@example.invalid', password: 'password-1' }),
+  });
+  const second = { authorization: `Bearer ${((await login.json()) as { token: string }).token}` };
+  const mine = await fetch(`${base}/v1/events`, { headers: second });
+  const kept = await fetch(`${base}/v1/events`, { headers: auth });
+  const closed = readSse(mine, () => false); // 서버가 닫아야만 끝난다
+  assert.equal((await fetch(`${base}/v1/auth/logout`, { method: 'POST', headers: second })).status, 200);
+  assert.match(await closed, /^retry: 3000$/m);
+
+  const reading = readSse(kept, runDone);
+  await (
+    await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: JSON.stringify({ text: '남음' }) })
+  ).text();
+  assert.ok(runDone(await reading));
+});
