@@ -1,7 +1,7 @@
 import type { SQLInputValue } from 'node:sqlite';
 import { type ChatService, UnknownBotError } from './chat.ts';
+import { AppError } from './core/errors.ts';
 import type { Db } from './db.ts';
-import { HttpError } from './http.ts';
 import type { Run } from './runs.ts';
 import { localDayStart, nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
 import { getSettings, quietUntil, type Settings } from './settings.ts';
@@ -74,7 +74,7 @@ const KEEP_RUNS = 20;
 const MAX_NOTE = 1000;
 
 function bad(message: string): never {
-  throw new HttpError(400, 'bad_routine', message);
+  throw new AppError('invalid', 'bad_routine', message);
 }
 
 function text(v: unknown, label: string, max: number): string {
@@ -142,10 +142,14 @@ export class RoutineStore {
       .prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bot_id = ?), 0) AS bot FROM routines WHERE user_id = ?')
       .get(botId, this.userId) as { n: number; bot: number };
     if (count.bot >= MAX_ROUTINES_PER_BOT)
-      throw new HttpError(409, 'too_many_routines', `봇 하나에 루틴은 ${MAX_ROUTINES_PER_BOT}개까지예요.`);
+      throw new AppError(
+        'conflict',
+        'too_many_routines',
+        `봇 하나에 루틴은 ${MAX_ROUTINES_PER_BOT}개까지예요.`,
+      );
     if (count.n >= MAX_ROUTINES_PER_USER)
-      throw new HttpError(
-        409,
+      throw new AppError(
+        'conflict',
         'too_many_routines',
         `루틴은 모든 봇을 합쳐 회원 한 명당 ${MAX_ROUTINES_PER_USER}개까지예요.`,
       );
@@ -175,7 +179,7 @@ export class RoutineStore {
   /** 준 항목만 바꾼다. 일정·켜기·끝나는 때가 바뀌면 다음 때를 지금 기준으로 다시 정한다. */
   update(id: number, raw: unknown, now = Date.now()): Routine {
     const cur = this.get(id);
-    if (!cur) throw new HttpError(404, 'not_found', '없는 루틴이에요.');
+    if (!cur) throw new AppError('not_found', 'not_found', '없는 루틴이에요.');
     const f = parseFields(raw, now, false);
     const replan = f.schedule !== undefined || f.enabled !== undefined || f.endAt !== undefined;
     return this.write(id, { ...cur, ...f }, replan, now);
@@ -319,8 +323,8 @@ export class RoutineScheduler {
   /** 지금 한 번 돌린다(일정은 그대로). 없는 루틴이면 404, 이전 실행이 돌고 있으면 409. */
   runNow(userId: number, id: number): RoutineRun {
     const [row] = select(this.db, 'id = ? AND user_id = ?', id, userId);
-    if (!row) throw new HttpError(404, 'not_found', '없는 루틴이에요.');
-    if (this.busy(id)) throw new HttpError(409, 'routine_running', '이 루틴은 아직 실행 중이에요.');
+    if (!row) throw new AppError('not_found', 'not_found', '없는 루틴이에요.');
+    if (this.busy(id)) throw new AppError('conflict', 'routine_running', '이 루틴은 아직 실행 중이에요.');
     return this.launch(row, this.now(), false);
   }
 

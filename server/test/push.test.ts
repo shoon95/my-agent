@@ -71,7 +71,7 @@ test('로그아웃하면 그 세션의 토큰만 지워진다', async () => {
   accounts.logout(`Bearer ${a}`);
   assert.deepEqual(tokens.forUser(userId), [T2]);
   // 본문을 읽는 사이 로그아웃해 세션이 없으면 500이 아니라 401
-  assert.throws(() => tokens.register(userId, hash(a), T1), { status: 401 });
+  assert.throws(() => tokens.register(userId, hash(a), T1), { kind: 'unauthorized' });
   // 세션마다 하나는 DB에서도 지킨다
   assert.throws(() =>
     db

@@ -1,6 +1,6 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { HttpError } from './http.ts';
+import { AppError } from './core/errors.ts';
 import { belowFloor, ROUTINE_SERVER, ROUTINE_TOOLS, TOOL_RULES, type ToolGrant } from './permissions.ts';
 import type { Routine, RoutineStore } from './routines.ts';
 import { localTimeToMs, type Schedule } from './schedule.ts';
@@ -161,7 +161,7 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
         attempt(() => {
           const id = routineId(a.id);
           const r = ctx.store.get(id);
-          if (!r || !ctx.store.remove(id)) throw new HttpError(404, 'not_found', '없는 루틴이에요.');
+          if (!r || !ctx.store.remove(id)) throw new AppError('not_found', 'not_found', '없는 루틴이에요.');
           return `루틴 #${id} ${r.name}을(를) 지웠어요.`;
         }),
     ),
@@ -176,13 +176,13 @@ export function routineServer(ctx: RoutineToolContext, names?: string[]) {
   return createSdkMcpServer({ name: ROUTINE_SERVER, tools: routineTools(ctx, names), alwaysLoad: true });
 }
 
-/** 검사 오류(HttpError)는 모델이 고쳐서 다시 하도록 도구 오류 글로 돌려준다. */
+/** 검사 오류(AppError)는 모델이 고쳐서 다시 하도록 도구 오류 글로 돌려준다. */
 function attempt(fn: () => string) {
   const out = (text: string, isError?: true) => ({ content: [{ type: 'text' as const, text }], isError });
   try {
     return out(fn());
   } catch (e) {
-    if (e instanceof HttpError) return out(e.message, true);
+    if (e instanceof AppError) return out(e.message, true);
     throw e;
   }
 }
@@ -190,13 +190,13 @@ function attempt(fn: () => string) {
 function optionalBot(ctx: RoutineToolContext, v: unknown): string | undefined {
   if (v === undefined || v === '') return undefined;
   if (typeof v !== 'string' || !ctx.hasBot(v))
-    throw new HttpError(400, 'bad_bot', `없는 봇이에요: ${String(v)}`);
+    throw new AppError('invalid', 'bad_bot', `없는 봇이에요: ${String(v)}`);
   return v;
 }
 
 function routineId(v: unknown): number {
   if (!Number.isSafeInteger(v))
-    throw new HttpError(400, 'bad_id', 'id는 routine_list에서 본 루틴 번호(정수)예요.');
+    throw new AppError('invalid', 'bad_id', 'id는 routine_list에서 본 루틴 번호(정수)예요.');
   return v as number;
 }
 
@@ -206,7 +206,8 @@ function fields(a: object, timeZone: string): Record<string, unknown> {
   // 빠졌거나 문자열이 아니어도 같은 안내를 준다(저장소의 '밀리초 정수' 오류를 보고 숫자로 다시 넣지 않게).
   const ms = (v: unknown, label: string) => {
     const t = typeof v === 'string' ? localTimeToMs(v, timeZone) : null;
-    if (t === null) throw new HttpError(400, 'bad_time', `${label}은(는) 'YYYY-MM-DDTHH:MM' 형식이에요.`);
+    if (t === null)
+      throw new AppError('invalid', 'bad_time', `${label}은(는) 'YYYY-MM-DDTHH:MM' 형식이에요.`);
     return t;
   };
   if (typeof f.endAt === 'string') f.endAt = ms(f.endAt, '끝나는 때(endAt)');

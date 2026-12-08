@@ -1,5 +1,5 @@
+import { AppError } from './core/errors.ts';
 import type { Db } from './db.ts';
-import { HttpError } from './http.ts';
 import { ASK_TTL_MS } from './permissions.ts';
 
 export type ApprovalStatus = 'pending' | 'approved' | 'denied' | 'expired';
@@ -86,7 +86,7 @@ export class ApprovalService {
         "UPDATE approvals SET status = ?, decided_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'",
       )
       .run(approve ? 'approved' : 'denied', now, id, this.userId).changes;
-    if (!Number(changes)) throw new HttpError(409, 'already_decided', '이미 처리된 승인 요청이에요.');
+    if (!Number(changes)) throw new AppError('conflict', 'already_decided', '이미 처리된 승인 요청이에요.');
     return this.settle(id);
   }
 

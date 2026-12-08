@@ -1,5 +1,5 @@
+import { AppError } from './core/errors.ts';
 import type { Db } from './db.ts';
-import { HttpError } from './http.ts';
 import { localMinutes, nextRunAt, TIME } from './schedule.ts';
 
 /**
@@ -20,7 +20,7 @@ const MAX_DAILY = 50;
 const KEYS = Object.keys(DEFAULT_SETTINGS);
 
 function bad(message: string): never {
-  throw new HttpError(400, 'bad_settings', message);
+  throw new AppError('invalid', 'bad_settings', message);
 }
 
 /** 저장한 설정. 행이 없으면 기본값이다. */

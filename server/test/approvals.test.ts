@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Approval, ApprovalService } from '../src/approvals.ts';
+import type { AppError } from '../src/core/errors.ts';
 import { openDb } from '../src/db.ts';
-import type { HttpError } from '../src/http.ts';
 
 function setup(ttlMs?: number) {
   const db = openDb(':memory:');
@@ -41,7 +41,7 @@ test('거절하면 false, 두 번 정하면 409, 다른 사람의 요청은 없�
   assert.equal(await waiting, false);
   assert.throws(
     () => approvals.decide(id, true),
-    (e: HttpError) => e.status === 409 && e.code === 'already_decided',
+    (e: AppError) => e.kind === 'conflict' && e.code === 'already_decided',
   );
   assert.equal(approvals.decide(9999, true), undefined);
 });

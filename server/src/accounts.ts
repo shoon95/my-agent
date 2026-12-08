@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { AppError } from './core/errors.ts';
 import type { Db } from './db.ts';
-import { HttpError } from './http.ts';
 
 export type User = { id: number; email: string; name: string; createdAt: number };
 
@@ -27,18 +27,18 @@ export class Accounts {
   async signup(raw: unknown, now = Date.now()): Promise<{ user: User; token: string }> {
     const input = body(raw);
     if (!safeEqual(str(input.signupCode), this.signupCode)) {
-      throw new HttpError(403, 'bad_signup_code', '가입 코드가 맞지 않아요.');
+      throw new AppError('forbidden', 'bad_signup_code', '가입 코드가 맞지 않아요.');
     }
     const email = str(input.email).trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      throw new HttpError(400, 'bad_email', '이메일 형식이 아니에요.');
+      throw new AppError('invalid', 'bad_email', '이메일 형식이 아니에요.');
     const password = str(input.password);
     if (password.length < MIN_PASSWORD) {
-      throw new HttpError(400, 'weak_password', `비밀번호는 ${MIN_PASSWORD}자 이상이에요.`);
+      throw new AppError('invalid', 'weak_password', `비밀번호는 ${MIN_PASSWORD}자 이상이에요.`);
     }
     const name = str(input.name).trim() || email.split('@')[0];
     if (this.db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
-      throw new HttpError(409, 'email_taken', '이미 가입한 이메일이에요.');
+      throw new AppError('conflict', 'email_taken', '이미 가입한 이메일이에요.');
     }
     const hash = await hashPassword(password);
     let r: { lastInsertRowid: number | bigint };
@@ -49,7 +49,7 @@ export class Accounts {
     } catch (e) {
       // 해시를 기다리는 사이 같은 이메일 가입이 먼저 끝났으면(버튼 두 번 누름) 500 대신 409로 답한다.
       if (e instanceof Error && /UNIQUE constraint failed: users\.email/.test(e.message)) {
-        throw new HttpError(409, 'email_taken', '이미 가입한 이메일이에요.');
+        throw new AppError('conflict', 'email_taken', '이미 가입한 이메일이에요.');
       }
       throw e;
     }
@@ -71,7 +71,7 @@ export class Accounts {
     // 없는 이메일도 가짜 해시로 한 번 계산해서 걸리는 시간을 맞춘다.
     const ok = await verifyPassword(str(input.password), row?.password_hash ?? (await dummyHash()));
     if (!row || !ok) {
-      throw new HttpError(401, 'bad_login', '이메일이나 비밀번호가 맞지 않아요.');
+      throw new AppError('unauthorized', 'bad_login', '이메일이나 비밀번호가 맞지 않아요.');
     }
     this.limiter.succeed(keys, now);
     return { user: toUser(row), token: this.openSession(row.id, input.device, now) };
@@ -171,7 +171,7 @@ function dummyHash(): Promise<string> {
 /** 요청 본문은 일반 객체여야 한다. */
 function body(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new HttpError(400, 'bad_body', '요청 본문이 올바르지 않아요.');
+    throw new AppError('invalid', 'bad_body', '요청 본문이 올바르지 않아요.');
   }
   return raw as Record<string, unknown>;
 }
@@ -179,7 +179,7 @@ function body(raw: unknown): Record<string, unknown> {
 /** 문자열 칸만 받는다(객체가 '[object Object]'로 바뀌어 비밀번호가 되는 일을 막는다). */
 function str(v: unknown): string {
   if (v === undefined || v === null) return '';
-  if (typeof v !== 'string') throw new HttpError(400, 'bad_field', '입력 값은 문자열이어야 해요.');
+  if (typeof v !== 'string') throw new AppError('invalid', 'bad_field', '입력 값은 문자열이어야 해요.');
   return v;
 }
 
@@ -194,7 +194,11 @@ export class LoginLimiter {
   begin(keys: string[], now: number): void {
     for (const k of keys) {
       if (this.recent(k, now).length >= LoginLimiter.LIMIT) {
-        throw new HttpError(429, 'too_many_attempts', '로그인 시도가 너무 많아요. 15분 뒤 다시 해 주세요.');
+        throw new AppError(
+          'too_many',
+          'too_many_attempts',
+          '로그인 시도가 너무 많아요. 15분 뒤 다시 해 주세요.',
+        );
       }
     }
     for (const k of keys) this.attempts.set(k, [...this.recent(k, now), now]);

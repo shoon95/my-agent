@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BotRegistry } from '../src/bots.ts';
 import { type ChatEvent, ChatService, UnknownBotError } from '../src/chat.ts';
+import type { AppError } from '../src/core/errors.ts';
 import { MIGRATIONS, openDb } from '../src/db.ts';
-import type { HttpError } from '../src/http.ts';
 import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
 import { TaskStore } from '../src/tasks.ts';
@@ -60,11 +60,11 @@ test('봇을 만들고 고친다. 잘못된 도구·id·빈 칸은 거절한다'
   );
   assert.throws(
     () => bots.create({ name: 'x', title: 't', description: 'd', tools: [{ name: 'Bash', level: 'ask' }] }),
-    (e: HttpError) => e.code === 'bad_tools',
+    (e: AppError) => e.code === 'bad_tools',
   );
   assert.throws(
     () => bots.update('shopper', { tools: ['WebFetch'] as unknown as [] }),
-    (e: HttpError) => e.code === 'bad_tools',
+    (e: AppError) => e.code === 'bad_tools',
   );
   assert.throws(() => bots.create({ name: 'Shopper', title: 't', description: 'd' }), /같은 id/);
   assert.throws(() => bots.create({ id: 'BAD ID', name: 'n', title: 't', description: 'd' }), /id는/);
@@ -87,7 +87,8 @@ test('기본 단계: 읽기·웹 도구는 always, 쓰기 도구는 ask. floor�
   ]);
   assert.throws(
     () => bots.update('developer', { tools: [{ name: 'Write', level: 'always' }] }),
-    (e: HttpError) => e.status === 400 && e.code === 'below_floor' && /review보다 느슨하게/.test(e.message),
+    (e: AppError) =>
+      e.kind === 'invalid' && e.code === 'below_floor' && /review보다 느슨하게/.test(e.message),
   );
   assert.equal(
     bots.update('developer', { tools: [{ name: 'Write', level: 'review' }] }).tools[0].level,
@@ -101,7 +102,7 @@ test('기본 단계: 읽기·웹 도구는 always, 쓰기 도구는 ask. floor�
   ] as const) {
     assert.throws(
       () => bots.update('researcher', { tools: [{ name, level }] }),
-      (e: HttpError) => e.code === 'below_floor' && e.message.includes(`${floor}보다 느슨하게`),
+      (e: AppError) => e.code === 'below_floor' && e.message.includes(`${floor}보다 느슨하게`),
     );
   }
   assert.deepEqual(bots.update('researcher', { tools: [{ name: list, level: 'block' }] }).tools, [

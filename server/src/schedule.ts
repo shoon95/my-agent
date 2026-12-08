@@ -1,4 +1,4 @@
-import { HttpError } from './http.ts';
+import { AppError } from './core/errors.ts';
 
 /**
  * 루틴이 도는 때. 시각(HH:MM)은 서버 설정 시간대(TZ_NAME)의 벽시계 시각이다.
@@ -24,7 +24,7 @@ const KEYS: Record<Schedule['kind'], string[]> = {
 };
 
 function bad(message: string): never {
-  throw new HttpError(400, 'bad_schedule', message);
+  throw new AppError('invalid', 'bad_schedule', message);
 }
 
 /** 요청으로 받은 일정을 검사해 정해진 모양으로 돌려준다. 틀리면 400 bad_schedule. once는 now보다 뒤여야 한다. */

@@ -8,9 +8,10 @@ import { APPROVAL_STATUSES, ApprovalService, type ApprovalStatus } from './appro
 import { type BotInput, BotRegistry } from './bots.ts';
 import { ASSISTANT_ID, type ChatEvent, ChatService, UnknownBotError } from './chat.ts';
 import type { Config } from './config.ts';
+import { AppError } from './core/errors.ts';
 import { type Db, schemaVersion } from './db.ts';
 import { EventHub } from './events.ts';
-import { clientAddress, HttpError, openSse, Router, readJson } from './http.ts';
+import { clientAddress, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
 import { type FetchLike, isExpoPushToken, PushSender, PushTokens, pushFor } from './push.ts';
 import { RoutineScheduler, RoutineStore, seedExampleRoutines } from './routines.ts';
@@ -153,13 +154,13 @@ export function createApp(
     try {
       chat.bot(botId);
     } catch (e) {
-      if (e instanceof UnknownBotError) throw new HttpError(404, 'not_found', '없는 봇이에요.');
+      if (e instanceof UnknownBotError) throw new AppError('not_found', 'not_found', '없는 봇이에요.');
       throw e;
     }
     const body = await readJson<{ text?: unknown } | null>(req);
     const text = body && typeof body === 'object' && typeof body.text === 'string' ? body.text.trim() : '';
-    if (!text) throw new HttpError(400, 'empty', '보낼 내용이 없어요.');
-    if (text.length > MAX_MESSAGE_CHARS) throw new HttpError(400, 'too_long', '메시지가 너무 길어요.');
+    if (!text) throw new AppError('invalid', 'empty', '보낼 내용이 없어요.');
+    if (text.length > MAX_MESSAGE_CHARS) throw new AppError('invalid', 'too_long', '메시지가 너무 길어요.');
     const send = openSse(res);
     // 앱 연결이 끊겨도 답은 끝까지 만들어 기록한다(send가 false를 돌려줄 뿐).
     await chat.send(
@@ -224,7 +225,7 @@ export function createApp(
     const body = await readJson<{ token?: unknown } | null>(req);
     const token = body && typeof body === 'object' ? body.token : undefined;
     if (!isExpoPushToken(token))
-      throw new HttpError(400, 'bad_push_token', 'Expo 푸시 토큰 형식이 아니에요.');
+      throw new AppError('invalid', 'bad_push_token', 'Expo 푸시 토큰 형식이 아니에요.');
     pushTokens.register(user.id, sessionHash(req.headers.authorization) as string, token);
     return { ok: true };
   });
@@ -308,7 +309,7 @@ export function createApp(
 
   router.post('/v1/bots/:id/chat', ({ req, res, params, user }) => streamChat(req, res, user, params.id));
   router.get('/v1/bots/:id/messages', ({ url, params, user }) => {
-    if (!scope(user).bots.get(params.id)) throw new HttpError(404, 'not_found', '없는 봇이에요.');
+    if (!scope(user).bots.get(params.id)) throw new AppError('not_found', 'not_found', '없는 봇이에요.');
     return listMessages(url, user, params.id);
   });
 
@@ -326,7 +327,7 @@ export function createApp(
   router.get('/v1/approvals', ({ url, user }) => {
     const status = url.searchParams.get('status');
     if (status !== null && !(APPROVAL_STATUSES as readonly string[]).includes(status))
-      throw new HttpError(400, 'bad_status', `status는 ${APPROVAL_STATUSES.join(', ')} 중 하나예요.`);
+      throw new AppError('invalid', 'bad_status', `status는 ${APPROVAL_STATUSES.join(', ')} 중 하나예요.`);
     return {
       approvals: scope(user).approvals.list({
         status: (status as ApprovalStatus | null) ?? undefined,
@@ -340,9 +341,9 @@ export function createApp(
     const body = await readJson<{ decision?: unknown } | null>(req);
     const decision = body && typeof body === 'object' ? body.decision : undefined;
     if (decision !== 'approve' && decision !== 'deny')
-      throw new HttpError(400, 'bad_decision', "decision은 'approve' 또는 'deny'예요.");
+      throw new AppError('invalid', 'bad_decision', "decision은 'approve' 또는 'deny'예요.");
     const approval = scope(user).approvals.decide(Number(params.id), decision === 'approve');
-    if (!approval) throw new HttpError(404, 'not_found', '없는 승인 요청이에요.');
+    if (!approval) throw new AppError('not_found', 'not_found', '없는 승인 요청이에요.');
     return { approval };
   });
 
@@ -357,8 +358,8 @@ export function createApp(
     const body = await readJson<{ botId?: unknown } | null>(req);
     const botId = body && typeof body === 'object' ? body.botId : undefined;
     const { bots, routines } = scope(user);
-    if (typeof botId !== 'string') throw new HttpError(400, 'bad_routine', '봇(botId)을 정해 주세요.');
-    if (!bots.get(botId)) throw new HttpError(404, 'not_found', '없는 봇이에요.');
+    if (typeof botId !== 'string') throw new AppError('invalid', 'bad_routine', '봇(botId)을 정해 주세요.');
+    if (!bots.get(botId)) throw new AppError('not_found', 'not_found', '없는 봇이에요.');
     return { routine: routines.create(botId, body, now()) };
   });
 
@@ -368,14 +369,14 @@ export function createApp(
 
   router.delete('/v1/routines/:id', ({ params, user }) => {
     if (!scope(user).routines.remove(Number(params.id)))
-      throw new HttpError(404, 'not_found', '없는 루틴이에요.');
+      throw new AppError('not_found', 'not_found', '없는 루틴이에요.');
     return { ok: true };
   });
 
   /** 최근 실행 기록(새것부터 20개까지) */
   router.get('/v1/routines/:id/runs', ({ params, user }) => {
     const runs = scope(user).routines.history(Number(params.id));
-    if (!runs) throw new HttpError(404, 'not_found', '없는 루틴이에요.');
+    if (!runs) throw new AppError('not_found', 'not_found', '없는 루틴이에요.');
     return { runs };
   });
 
@@ -397,7 +398,7 @@ export function createApp(
 
   router.delete('/v1/memory/:id', ({ params, user }) => {
     if (!scope(user).memory.remove(Number(params.id))) {
-      throw new HttpError(404, 'not_found', '없는 기억이에요.');
+      throw new AppError('not_found', 'not_found', '없는 기억이에요.');
     }
     return { ok: true };
   });

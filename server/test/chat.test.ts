@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApprovalService } from '../src/approvals.ts';
 import { ASSISTANT_ID, type ChatEvent, type ChatOptions, ChatService } from '../src/chat.ts';
+import type { AppError } from '../src/core/errors.ts';
 import { openDb } from '../src/db.ts';
-import type { HttpError } from '../src/http.ts';
 import { MemoryService } from '../src/memory.ts';
 import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
@@ -515,7 +515,7 @@ for (const end of ['error', 'done'] as const) {
     assert.equal(runner.decisions[0].behavior, 'deny', '기다리던 봇은 거절로 풀린다');
     assert.throws(
       () => approvals.decide(approval.id, true),
-      (e: HttpError) => e.status === 409 && e.code === 'already_decided',
+      (e: AppError) => e.kind === 'conflict' && e.code === 'already_decided',
     );
   });
 }
