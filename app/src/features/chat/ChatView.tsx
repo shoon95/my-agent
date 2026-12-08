@@ -45,9 +45,6 @@ export function ChatView({ botId }: { botId: string }) {
   const [error, setError] = useState<string | null>(null);
   const list = useRef<FlatList<Row>>(null);
 
-  useEffect(() => {
-    if (bots === null) void reloadBots();
-  }, [bots, reloadBots]);
   const bot = bots?.find((b) => b.id === botId);
   const name = bot?.name ?? (botId === 'assistant' ? '비서' : botId);
   const isAssistant = botId === 'assistant';

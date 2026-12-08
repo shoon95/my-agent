@@ -47,15 +47,18 @@ export function useDecide(id: number) {
   return { decide, sending, error };
 }
 
-/** 승인 화면: 기다리는 요청과 지난 요청. 화면을 열 때와 다시 불러오기를 누를 때 최근 목록을 읽는다. */
+/**
+ * 승인 화면: 기다리는 요청과 지난 요청. 화면을 열 때, 다시 불러오기를 누를 때, 이벤트 채널이 reset될 때 최근 목록을 읽는다.
+ * reset(epoch가 오름) 직전에 보낸 읽기는 reducer가 버리므로, epoch가 바뀌면 그 epoch로 다시 읽어야 목록이 비지 않는다.
+ */
 export function useApprovalList() {
   const { token } = useAuth();
-  const { state, dispatch, epoch } = useChat();
+  const { state, dispatch } = useChat();
+  const at = state.epoch;
   const load = useCallback(() => {
     if (!token) return Promise.reject(new Error('로그인 필요'));
-    const at = epoch();
     return approvalsApi.list(token, { limit: 50 }).then(({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals }));
-  }, [token, dispatch, epoch]);
+  }, [token, dispatch, at]);
   const { loading, failed, reload } = useLoad(load);
   const pending = useMemo(() => pendingApprovals(state.approvals), [state.approvals]);
   const settled = useMemo(() => settledApprovals(state.approvals), [state.approvals]);
