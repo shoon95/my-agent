@@ -230,7 +230,7 @@ test('봇 실행이 예외를 던지면 error로 알리고 다음 요청은 계�
 });
 
 test('로그인 오류는 할 일이 보이는 문장으로 바꾼다', async () => {
-  const { explainRunError } = await import('../src/modules/chat/service.ts');
+  const { explainRunError } = await import('../src/modules/chat/errors.ts');
   assert.match(explainRunError(new Error('Not logged in · Please run /login')), /CLAUDE_CODE_OAUTH_TOKEN/);
   assert.match(explainRunError(new Error('other')), /비서를 부르지 못했어요: other/);
 });
@@ -288,7 +288,7 @@ test('토큰 만료·네트워크 오류로 이어 가기가 실패하면 세션
 });
 
 test('세션 없음 오류만 세션 없음으로 본다', async () => {
-  const { isMissingSession } = await import('../src/modules/chat/service.ts');
+  const { isMissingSession } = await import('../src/modules/chat/errors.ts');
   assert.equal(isMissingSession(new Error('No conversation found with session ID: x')), true);
   assert.equal(isMissingSession(new Error('fetch failed: ECONNRESET')), false);
   assert.equal(isMissingSession(new Error('Not logged in')), false);
