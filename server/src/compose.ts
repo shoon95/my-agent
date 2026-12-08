@@ -284,15 +284,17 @@ export function createApp(
       const u = accounts.user(userId);
       if (!u) return undefined;
       const s = scope(u);
-      const message = s.store.addMessage('assistant', text, job.botId, now(), 'job');
-      if (s.events.listenerCount === 0)
-        void push.notify(userId, {
-          title: s.bots.get(job.botId)?.name ?? job.botId,
-          // 결과 내용은 싣지 않는다(답 알림과 같은 까닭).
-          body: job.status === 'done' ? '맡긴 작업이 끝났어요.' : '맡긴 작업이 실패했어요.',
-          data: { type: 'job', jobId: job.id, botId: job.botId },
-        });
-      return message;
+      return s.chat.afterRuns(job.botId, () => {
+        const message = s.store.addMessage('assistant', text, job.botId, now(), 'job');
+        if (s.events.listenerCount === 0)
+          void push.notify(userId, {
+            title: s.bots.get(job.botId)?.name ?? job.botId,
+            // 결과 내용은 싣지 않는다(답 알림과 같은 까닭).
+            body: job.status === 'done' ? '맡긴 작업이 끝났어요.' : '맡긴 작업이 실패했어요.',
+            data: { type: 'job', jobId: job.id, botId: job.botId },
+          });
+        return message;
+      });
     },
   });
 

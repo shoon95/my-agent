@@ -190,6 +190,11 @@ export class ChatService {
     };
   }
 
+  /** 이 봇의 줄에 선 실행이 모두 끝난 뒤 fn을 돌린다(실행 중에 생긴 결과가 봇의 답보다 먼저 기록되지 않게). */
+  afterRuns<T>(botId: string, fn: () => T): Promise<T> {
+    return (this.lanes.get(botId) ?? Promise.resolve()).then(fn);
+  }
+
   /** 봇의 줄 끝에 실행을 세운다. 같은 봇은 하나씩, 전체는 maxConcurrentRuns까지 돈다. */
   private enqueue(bot: ChatBot, input: RunInput, emit: (e: ChatEvent) => void): Promise<Message | null> {
     const job = (this.lanes.get(bot.id) ?? Promise.resolve()).then(() =>

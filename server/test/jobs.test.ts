@@ -246,7 +246,7 @@ test('다시 붙으면: 맡고 있던 작업(running)을 resume으로 다시 보
   assert.equal(s.jobs.attempts(1, job.id).length, 1);
 });
 
-test('결과: done·failed는 맡긴 봇의 대화에 결과를 남기고 메시지를 담은 job 이벤트를 보낸다', () => {
+test('결과: done·failed는 맡긴 봇의 대화에 결과를 남기고 메시지를 담은 job 이벤트를 보낸다', async () => {
   const s = setup();
   const a = s.worker('a');
   s.project([a]);
@@ -266,6 +266,7 @@ test('결과: done·failed는 맡긴 봇의 대화에 결과를 남기고 메시
     text,
     `작업 #${done.id} "고치기"을(를) 끝냈어요.\n오타 3개를 고쳤어요.\nPR: https://github.com/example/app/pull/7`,
   );
+  await new Promise((r) => setImmediate(r));
   const last = s.events.at(-1)?.[2];
   assert.deepEqual([last?.status, (last?.message as { text: string } | undefined)?.text], ['done', text]);
   fails(() => s.jobs.done(auth, done.id, { summary: '또' }), 'job_moved');
