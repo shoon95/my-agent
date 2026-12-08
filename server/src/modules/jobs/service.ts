@@ -85,7 +85,7 @@ export type JobDeps = {
   /** 회원 이벤트 채널로 보낸다. */
   publish: (userId: number, type: string, data: unknown) => void;
   /** 끝난 작업(done·failed)의 결과 글을 맡긴 봇의 대화에 남기고 알린다. 남긴 메시지를 돌려준다. */
-  report: (userId: number, job: Job, text: string) => Message | undefined;
+  report: (userId: number, job: Job, text: string) => Message | undefined | Promise<Message | undefined>;
 };
 
 /** 모든 회원의 작업. 작업자 요청은 회원을 모르고 오므로 회원별로 나누지 않고, 질의마다 user_id를 건다. */
@@ -383,8 +383,20 @@ export class Jobs {
       this.set(r.id, { status, offered_at: null, summary: null, pr_url: null, error: null, ...f });
     });
     const job = this.get(r.userId, r.id) as Job;
-    const message = status === 'cancelled' ? undefined : this.d.report(r.userId, job, resultText(job));
-    this.d.publish(r.userId, 'job', message ? { ...job, message } : job);
+    if (status === 'cancelled') {
+      this.d.publish(r.userId, 'job', job);
+      return;
+    }
+    // 결과 메시지는 맡긴 봇이 답을 끝낸 뒤에 남긴다(바로 실패하면 봇의 답보다 먼저 기록되지 않게).
+    let reported: Promise<Message | undefined>;
+    try {
+      reported = Promise.resolve(this.d.report(r.userId, job, resultText(job)));
+    } catch (e) {
+      reported = Promise.reject(e);
+    }
+    void reported
+      .catch(() => undefined)
+      .then((message) => this.d.publish(r.userId, 'job', message ? { ...job, message } : job));
   }
 
   private endAttempts(jobId: number, reason: string, now: number): void {
