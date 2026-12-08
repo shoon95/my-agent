@@ -6,6 +6,8 @@ import { ApprovalCard } from '@/features/approvals/ApprovalCard';
 import { type ApprovalRow, approvalRows, findFocus, parseFocusId } from '@/features/approvals/format';
 import { useApprovalList } from '@/features/approvals/hooks';
 import { useBotNames } from '@/features/chat/chat';
+import { LoginCard } from '@/features/logins/LoginCard';
+import { useScreenLogins } from '@/features/logins/hooks';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
 
@@ -13,18 +15,21 @@ import { LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
 const MAX_SCROLL_RETRIES = 3;
 
 /**
- * 승인 화면: 모든 봇의 기다리는 승인과 지난 요청. approvals?id=12로 열면 그 승인으로 내려가 테두리로 표시한다
- * (알림을 눌러 들어올 때 쓴다).
+ * 승인 화면: 봇 브라우저의 로그인 요청, 모든 봇의 기다리는 승인과 지난 요청. approvals?id=12로 열면 그 승인으로,
+ * approvals?login=5로 열면 그 로그인 요청으로 내려가 테두리로 표시한다(알림을 눌러 들어올 때 쓴다).
  */
 export default function Approvals() {
   const c = useTheme();
-  const params = useLocalSearchParams<{ id?: string }>();
-  const focusId = parseFocusId(params.id);
+  const params = useLocalSearchParams<{ id?: string; login?: string }>();
+  const loginId = parseFocusId(params.login);
+  const focusWhat = loginId !== null ? 'login' : 'approval';
+  const focusId = loginId ?? parseFocusId(params.id);
   const { pending, settled, loading, failed, reload } = useApprovalList();
+  const logins = useScreenLogins();
   const botName = useBotNames();
-  const rows = useMemo(() => approvalRows(pending, settled, loading), [pending, settled, loading]);
+  const rows = useMemo(() => approvalRows(pending, settled, loading, logins), [pending, settled, loading, logins]);
   // 읽기에 실패했으면 목록이 비었을 수 있으니 "없어요"를 띄우지 않는다(실패 안내만 보인다).
-  const focus = findFocus(rows, focusId, !loading && !failed);
+  const focus = findFocus(rows, focusId, !loading && !failed, focusWhat);
   const focusIndex = focus.kind === 'found' ? focus.index : -1;
   const list = useRef<FlatList<ApprovalRow>>(null);
   // 같은 승인으로는 한 번만 내려간다(목록이 바뀔 때마다 다시 끌어오지 않게).
@@ -69,13 +74,23 @@ export default function Approvals() {
     ({ item }: { item: ApprovalRow }) => {
       if (item.kind === 'header') return <SectionTitle title={item.title} />;
       if (item.kind === 'empty') return <Text style={[text.small, { color: c.muted }]}>{item.text}</Text>;
+      if (item.kind === 'login')
+        return (
+          <View style={{ paddingBottom: space.md }}>
+            <LoginCard
+              request={item.request}
+              botName={botName(item.request.botId)}
+              focused={focusWhat === 'login' && item.request.id === focusId}
+            />
+          </View>
+        );
       return (
         <View style={{ paddingBottom: space.md }}>
-          <ApprovalCard approval={item.approval} botName={botName(item.approval.botId)} focused={item.approval.id === focusId} />
+          <ApprovalCard approval={item.approval} botName={botName(item.approval.botId)} focused={focusWhat === 'approval' && item.approval.id === focusId} />
         </View>
       );
     },
-    [c, botName, focusId],
+    [c, botName, focusId, focusWhat],
   );
 
   return (
@@ -94,7 +109,7 @@ export default function Approvals() {
             {failed ? <LoadFailed message="승인 요청을 불러오지 못했어요." onRetry={reload} /> : null}
             {focus.kind === 'missing' ? (
               <Text accessibilityRole="alert" style={[text.small, { color: c.muted, paddingTop: space.lg }]}>
-                찾는 승인 요청이 최근 목록에 없어요. 이미 오래전에 처리됐을 수 있어요.
+                찾는 {focusWhat === 'login' ? '로그인' : '승인'} 요청이 {focusWhat === 'login' ? '기다리는 목록' : '최근 목록'}에 없어요. 이미 처리됐을 수 있어요.
               </Text>
             ) : null}
           </View>

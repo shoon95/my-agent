@@ -1,6 +1,8 @@
 import type { Message, Run, RunStatus, Task } from './api';
 import type { Approval } from '../approvals/api';
 import { type ApprovalMap, dropPending, upsertApproval } from '../approvals/state.ts';
+import type { LoginRequest } from '../logins/api';
+import { dropActive, type LoginMap, markBlocked, upsertLogin } from '../logins/state.ts';
 
 /** 답을 만드는 중인 실행. 글은 done이 오기 전까지 여기에 쌓인다. */
 export type Live = { text: string; status: RunStatus };
@@ -20,9 +22,9 @@ export type Thread = {
 
 /**
  * epoch는 reset마다 1씩 오른다. REST 응답은 요청할 때의 epoch를 달고 와서, 그 사이 reset이 있었으면 버려진다.
- * approvals는 모든 봇의 승인 요청이다(승인 화면과 봇 대화가 함께 본다).
+ * approvals는 모든 봇의 승인 요청, logins는 봇 브라우저의 로그인 요청이다(값은 없다). 승인 화면과 봇 대화가 함께 본다.
  */
-export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap };
+export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap; logins: LoginMap };
 
 export type ChatAction =
   | { type: 'loaded'; epoch: number; botId: string; messages: Message[] }
@@ -30,14 +32,25 @@ export type ChatAction =
   | { type: 'runs'; epoch: number; runs: Run[] }
   | { type: 'tasks'; epoch: number; tasks: Task[] }
   | { type: 'approvals'; epoch: number; approvals: Approval[] }
+  | { type: 'logins'; epoch: number; requests: LoginRequest[] }
   | { type: 'reset' };
 
-export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {} };
+export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {}, logins: {} };
 
 export const emptyThread: Thread = { messages: [], live: {}, tasks: {}, loaded: false, error: null, ended: [] };
 
 /** 이벤트 채널의 데이터. 모든 이벤트에 botId·runId가 붙는다. */
-type EventData = { botId: string; runId: number; message?: Message | string; text?: string; run?: Run; task?: Task; approval?: Approval };
+type EventData = {
+  botId: string;
+  runId: number;
+  message?: Message | string;
+  text?: string;
+  run?: Run;
+  task?: Task;
+  approval?: Approval;
+  request?: unknown;
+  login?: unknown;
+};
 
 export function reduce(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
@@ -77,11 +90,18 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       for (const a of action.approvals) approvals = upsertApproval(approvals, a, runOwner(state, a.runId), fresh);
       return approvals === state.approvals ? state : { ...state, approvals };
     }
+    case 'logins': {
+      // 로그인 요청 목록이나 답·거절 응답. 승인과 같은 규칙: reset 전 응답이면 끝난 상태만 받는다.
+      const fresh = action.epoch === state.epoch;
+      let logins = state.logins;
+      for (const r of action.requests) logins = upsertLogin(logins, r, fresh);
+      return logins === state.logins ? state : { ...state, logins };
+    }
     case 'reset': {
-      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인을 지운다.
-      // REST 응답(runs·tasks·approvals)이 다시 채운다.
+      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인, 끝나지 않은 로그인 요청을 지운다.
+      // REST 응답(runs·tasks·approvals·logins)이 다시 채운다.
       const next = mapThreads(state, (t) => ({ ...t, loaded: false, live: {}, ended: [], tasks: finishedTasks(t.tasks) }));
-      return { ...next, epoch: state.epoch + 1, approvals: dropPending(state.approvals) };
+      return { ...next, epoch: state.epoch + 1, approvals: dropPending(state.approvals), logins: dropActive(state.logins) };
     }
   }
 }
@@ -126,6 +146,16 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
       // 승인을 만들 때와 정해지거나 만료될 때 온다. 카드는 실행을 시작한 봇(d.botId)의 대화에 뜬다.
       const approvals = upsertApproval(state.approvals, d.approval as Approval, d.botId);
       return approvals === state.approvals ? state : { ...state, approvals };
+    }
+    case 'login_request': {
+      // 로그인 요청이 생길 때와 상태가 바뀔 때마다 온다(값은 없다). 카드는 요청한 봇의 대화에 뜬다.
+      const logins = upsertLogin(state.logins, d.request);
+      return logins === state.logins ? state : { ...state, logins };
+    }
+    case 'login_blocked': {
+      // 같은 사이트가 연속으로 실패해 멈췄다. 그 사이트 카드에 멈춤 안내를 띄운다.
+      const logins = markBlocked(state.logins, d.login);
+      return logins === state.logins ? state : { ...state, logins };
     }
     default:
       // 아직 모르는 이벤트는 무시한다.

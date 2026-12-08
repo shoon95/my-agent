@@ -3,6 +3,8 @@ import { useAuth } from '@/features/auth/auth';
 import { useChat } from '@/features/chat/chat';
 import { ApiError } from '@/shared/api/client';
 import { useLoad } from '@/shared/useLoad';
+import { loginsApi } from '@/features/logins/api';
+import { pendingLogins } from '@/features/logins/state';
 import { approvalsApi, type Decision } from './api';
 import { pendingApprovals, settledApprovals, threadApprovals } from './state';
 
@@ -57,7 +59,11 @@ export function useApprovalList() {
   const at = state.epoch;
   const load = useCallback(() => {
     if (!token) return Promise.reject(new Error('로그인 필요'));
-    return approvalsApi.list(token, { limit: 50 }).then(({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals }));
+    // 로그인 요청은 기다리는 것만 다시 읽는다(끝난 요청은 이벤트와 답 응답으로 이미 들고 있다).
+    return Promise.all([
+      approvalsApi.list(token, { limit: 50 }).then(({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals })),
+      loginsApi.list(token, { status: 'pending' }).then(({ requests }) => dispatch({ type: 'logins', epoch: at, requests })),
+    ]).then(() => {});
   }, [token, dispatch, at]);
   const { loading, failed, reload } = useLoad(load);
   const pending = useMemo(() => pendingApprovals(state.approvals), [state.approvals]);
@@ -65,10 +71,10 @@ export function useApprovalList() {
   return { pending, settled, loading, failed, reload };
 }
 
-/** 기다리는 승인 수(첫 화면 배지) */
+/** 기다리는 승인과 로그인 요청 수(첫 화면 배지) */
 export function usePendingApprovalCount(): number {
   const { state } = useChat();
-  return useMemo(() => pendingApprovals(state.approvals).length, [state.approvals]);
+  return useMemo(() => pendingApprovals(state.approvals).length + pendingLogins(state.logins).length, [state.approvals, state.logins]);
 }
 
 /** 봇 대화에 보일 승인 */

@@ -2,6 +2,7 @@ import { fetch as streamFetch } from 'expo/fetch';
 import { createContext, type Dispatch, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { approvalsApi } from '@/features/approvals/api';
 import { type Bot, botsApi } from '@/features/bots/api';
+import { loginsApi } from '@/features/logins/api';
 import { API_URL } from '@/shared/api/client';
 import { chatApi, type Message } from './api';
 import { useAuth } from '@/features/auth/auth';
@@ -64,6 +65,11 @@ function Scoped({ children }: { children: ReactNode }) {
         // 승인 카드를 띄울 대화는 실행 목록으로 찾으니 실행 목록을 넣은 뒤에 넣는다.
         Promise.all([approvalsApi.list(token, { status: 'pending', limit: 200 }), runs]).then(
           ([{ approvals }]) => dispatch({ type: 'approvals', epoch: at, approvals }),
+          () => {},
+        );
+        // 기다리는 로그인 요청과, 끊긴 사이 값을 넣는 중이던 요청(결과 이벤트가 이어서 온다).
+        Promise.all([loginsApi.list(token, { status: 'pending' }), loginsApi.list(token, { status: 'answered' })]).then(
+          (res) => dispatch({ type: 'logins', epoch: at, requests: res.flatMap((r) => r.requests) }),
           () => {},
         );
       },
