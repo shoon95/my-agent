@@ -74,6 +74,10 @@ const EXPECTED: Row[] = [
   ['POST', '/v1/projects', false],
   ['PATCH', '/v1/projects/:id', false],
   ['DELETE', '/v1/projects/:id', false],
+  ['GET', '/v1/github', false],
+  ['PUT', '/v1/github/token', false],
+  ['DELETE', '/v1/github/token', false],
+  ['POST', '/v1/bot-templates/pr-digest', false],
 ];
 
 const sorted = (rows: Row[]) => [...rows].sort((a, b) => (`${a[1]} ${a[0]}` < `${b[1]} ${b[0]}` ? -1 : 1));
