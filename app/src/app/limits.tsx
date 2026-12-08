@@ -67,7 +67,7 @@ function MemberRow(props: { member: MemberLimit; defaultUsd: number | null; edit
     <View style={{ gap: space.sm, paddingVertical: space.md, borderBottomWidth: 1, borderBottomColor: c.line }}>
       <View
         accessible
-        accessibilityLabel={`${member.user.name}, 하루 한도 ${limit}, ${limitSource(member)}, ${memberSummary(member)}${member.exceeded ? ', 오늘 다 씀' : ''}`}
+        accessibilityLabel={`${member.user.name || member.user.email}, 하루 한도 ${limit}, ${limitSource(member)}, ${memberSummary(member)}${member.exceeded ? ', 오늘 다 씀' : ''}`}
         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: space.md }}
       >
         <View style={{ flex: 1, gap: space.xs }}>
@@ -91,7 +91,7 @@ function MemberRow(props: { member: MemberLimit; defaultUsd: number | null; edit
         <LimitEditor member={member} defaultUsd={props.defaultUsd} onClose={props.onClose} m={m} />
       ) : (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Button label="바꾸기" variant="outline" onPress={props.onEdit} disabled={m.savingId !== null} accessibilityLabel={`${member.user.name} 한도 바꾸기`} />
+          <Button label="바꾸기" variant="outline" onPress={props.onEdit} disabled={m.savingId !== null} accessibilityLabel={`${member.user.name || member.user.email} 한도 바꾸기`} />
         </View>
       )}
     </View>

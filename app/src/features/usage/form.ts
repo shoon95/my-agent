@@ -19,8 +19,9 @@ export const limitDraft = (m: Pick<MemberLimit, 'custom' | 'dailyUsd'>): LimitDr
 /** 칸 값을 서버에 보낼 일로. 금액은 0~10000달러, 소수 둘째 자리까지. 앞의 $와 공백은 받아 준다. */
 export function validateLimit(d: LimitDraft): { ok: true; change: LimitChange } | { ok: false; error: string } {
   if (d.noLimit) return { ok: true, change: { kind: 'set', dailyUsd: null } };
+  // 칸이 정말 비었을 때만 기본값으로 되돌린다($만 남으면 형식 오류).
+  if (!d.amount.trim()) return { ok: true, change: { kind: 'reset' } };
   const raw = d.amount.trim().replace(/^\$\s*/, '');
-  if (!raw) return { ok: true, change: { kind: 'reset' } };
   const n = /^\d+(\.\d{1,2})?$/.test(raw) ? Number(raw) : NaN;
   if (!(n >= 0 && n <= MAX_DAILY_USD))
     return { ok: false, error: `0부터 ${formatCount(MAX_DAILY_USD)}까지 달러로 적어 주세요(소수 둘째 자리까지). 비우면 기본값이에요.` };

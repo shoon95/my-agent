@@ -69,6 +69,9 @@ test('한도 입력: 비우면 기본값으로 되돌리고, 한도 없음은 nu
   assert.deepEqual(validateLimit({ amount: '3', noLimit: true }), { ok: true, change: { kind: 'set', dailyUsd: null } });
   assert.deepEqual(validateLimit({ amount: '2.5', noLimit: false }), { ok: true, change: { kind: 'set', dailyUsd: 2.5 } });
   assert.deepEqual(validateLimit({ amount: '$ 0', noLimit: false }), { ok: true, change: { kind: 'set', dailyUsd: 0 } });
+  // $만 남기고 저장하면 기본값으로 되돌리지 않고 형식 오류
+  assert.equal(validateLimit({ amount: '$', noLimit: false }).ok, false);
+  assert.equal(validateLimit({ amount: ' $ ', noLimit: false }).ok, false);
   assert.deepEqual(validateLimit({ amount: '10000', noLimit: false }), { ok: true, change: { kind: 'set', dailyUsd: 10000 } });
   for (const amount of ['10000.01', '-1', 'abc', '1.234', '1e3', '1,000', '.5'])
     assert.equal(validateLimit({ amount, noLimit: false }).ok, false, amount);
