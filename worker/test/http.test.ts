@@ -6,13 +6,16 @@ import { EXIT_BAD_TOKEN, WorkerClient } from '../src/client.ts';
 import { machineInfo } from '../src/info.ts';
 
 /** node:http로 띄운 가짜 두뇌 서버와 실제 fetch로 연결·재연결·토큰 교체를 확인한다. */
-test('실제 HTTP: 연결해 info를 보내고, 끊긴 뒤 토큰이 바뀌었으면 2로 끝난다', async () => {
+test('실제 HTTP: 연결해 info를 보내고, 끊긴 뒤 토큰이 바뀌었으면 2로 끝난다', async (t) => {
   let token = 'wk_first';
   const beats: unknown[] = [];
   const open = new Set<ServerResponse>();
   let streams = 0;
   const server = createServer((req, res) => {
-    if (req.headers.authorization !== `Bearer ${token}`) {
+    // 하트비트는 예전 토큰도 받아 준다. 토큰을 바꾼 뒤 스트림이 닫히는 것보다 하트비트 401이 먼저 와서
+    // 끊김 로그 없이 끝나는 경쟁을 없앤다(스트림 다시 연결만 새 토큰을 요구한다).
+    const known = req.url === '/v1/worker/stream' ? [token] : [token, 'wk_first'];
+    if (!known.some((k) => req.headers.authorization === `Bearer ${k}`)) {
       res.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"unauthorized"}');
       return;
     }
@@ -35,6 +38,7 @@ test('실제 HTTP: 연결해 info를 보내고, 끊긴 뒤 토큰이 바뀌었�
     });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  t.after(() => server.close());
   const { port } = server.address() as AddressInfo;
   const logs: string[] = [];
   const client = new WorkerClient({
@@ -64,5 +68,4 @@ test('실제 HTTP: 연결해 info를 보내고, 끊긴 뒤 토큰이 바뀌었�
   assert.equal(await done, EXIT_BAD_TOKEN);
   assert.equal(streams, 1);
   assert.ok(logs.some((l) => l.startsWith('끊김(서버가 연결을 닫음)')));
-  server.close();
 });

@@ -59,6 +59,13 @@ test('토큰 모양이 틀리거나 파일이 JSON이 아니면 오류이고, �
     () => loadConfig({ env: { MY_AGENT_URL: 'ftp://a.test', MY_AGENT_WORKER_TOKEN: TOKEN }, path: '/none' }),
     ConfigError,
   );
+  // 모양만 맞고 URL로 읽히지 않는 주소도 시작할 때 설정 오류로 멈춘다(끝없이 다시 연결하지 않게).
+  for (const bad of ['https://my server', 'https://example.com:abc', 'http://'])
+    assert.throws(
+      () => loadConfig({ env: { MY_AGENT_URL: bad, MY_AGENT_WORKER_TOKEN: TOKEN }, path: '/none' }),
+      ConfigError,
+      bad,
+    );
 });
 
 test('설정 파일을 다른 사용자도 읽을 수 있으면 경고만 한다', () => {
