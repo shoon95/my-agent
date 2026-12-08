@@ -440,15 +440,16 @@ export class ConnectionStore {
       return Promise.resolve(secret.accessToken);
     let p = this.refreshing.get(r.id);
     if (!p) {
-      p = this.renew(r, meta, secret, now).finally(() => this.refreshing.delete(r.id));
+      p = this.renew(r, meta, secret, now, fresh).finally(() => this.refreshing.delete(r.id));
       this.refreshing.set(r.id, p);
     }
     return p;
   }
 
-  private async renew(r: Row, meta: OAuthMeta, s: OAuthSecret, now: number): Promise<string> {
+  /** fresh(401을 받은 뒤)면 지금 토큰은 이미 거절됐으니, 갱신하지 못해도 그 토큰을 다시 돌려주지 않는다. */
+  private async renew(r: Row, meta: OAuthMeta, s: OAuthSecret, now: number, fresh: boolean): Promise<string> {
     const id = r.id;
-    const stillValid = meta.expiresAt !== null && meta.expiresAt > now;
+    const stillValid = !fresh && meta.expiresAt !== null && meta.expiresAt > now;
     try {
       if (!s.refreshToken) {
         if (stillValid) return s.accessToken;

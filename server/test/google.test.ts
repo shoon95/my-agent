@@ -22,7 +22,7 @@ const google = { clientId: 'test-client.apps.googleusercontent.com', clientSecre
 const issued: string[] = [];
 const fake = {
   ttl: 3600,
-  refresh: 'ok' as 'ok' | 'invalid_grant',
+  refresh: 'ok' as 'ok' | 'invalid_grant' | 'down',
   /** 로그인 때 허락한 범위(사용자가 동의 화면에서 Gmail을 뺀 경우) */
   scope:
     'openid https://www.googleapis.com/auth/calendar.events  https://www.googleapis.com/auth/userinfo.email',
@@ -51,6 +51,8 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
     const form = new URLSearchParams(s.body);
     if (form.get('grant_type') === 'refresh_token' && fake.refresh === 'invalid_grant')
       return Response.json({ error: 'invalid_grant' }, { status: 400 });
+    if (form.get('grant_type') === 'refresh_token' && fake.refresh === 'down')
+      return new Response(null, { status: 503 });
     return Response.json({
       access_token: issue('at'),
       expires_in: fake.ttl,
@@ -313,6 +315,23 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   assert.equal((await tool('delete_event', { eventId: 'ev1' }, run.google)).isError, undefined);
   assert.notEqual(lastIssued('at'), old);
   assert.equal(last().headers.authorization, `Bearer ${lastIssued('at')}`);
+
+  // 401 뒤 갱신이 Google 토큰 서버의 잠깐 오류로 실패하면, 방금 거절된 토큰으로 다시 보내지 않고 잠깐 오류로 알린다(다시 로그인 아님).
+  const rejected = lastIssued('at');
+  fake.api = () => new Response(null, { status: 401 });
+  fake.refresh = 'down';
+  sent.length = 0;
+  const down = await tool('delete_event', { eventId: 'ev1' }, run.google);
+  fake.refresh = 'ok';
+  assert.equal(down.isError, true);
+  assert.doesNotMatch(down.text, /다시 로그인/);
+  const calls = sent.filter((x) => x.url.href.startsWith(CALENDAR_API));
+  assert.deepEqual(
+    calls.map((x) => x.headers.authorization),
+    [`Bearer ${rejected}`],
+    '거절된 토큰으로 두 번 보내지 않는다',
+  );
+  assert.equal(me().get(id)?.oauth?.status, 'connected');
   me().setBotConnections('assistant', []);
 });
 
@@ -397,6 +416,9 @@ test('입력 검사: 잘못된 값은 Google을 부르지 않고 한국어 오�
     ['update_event', { eventId: 'ev1' }, /하나 이상/],
     ['update_event', { eventId: 'ev1', start: a }, /함께/],
     ['delete_event', { eventId: 'a/b' }, /eventId/],
+    // 마침표만인 id는 경로를 거슬러 올라간다(목록·캘린더 주소를 부른다)
+    ['get_event', { eventId: '.' }, /eventId/],
+    ['delete_event', { eventId: '..' }, /eventId/],
   ];
   sent.length = 0;
   for (const [name, args, want] of cases) {
