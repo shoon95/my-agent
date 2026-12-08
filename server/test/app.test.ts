@@ -222,6 +222,9 @@ test('허용한 출처만 CORS 헤더를 받고, 사전 요청(OPTIONS)에 204�
     headers: { origin: 'http://localhost:8081' },
   });
   assert.equal(pre.status, 204);
+  // 웹 앱이 이벤트 채널에 다시 붙을 때 보내는 Last-Event-ID가 사전 요청에서 막히지 않는다.
+  const allowed = (pre.headers.get('access-control-allow-headers') ?? '').split(',').map((h) => h.trim());
+  assert.ok(allowed.includes('last-event-id'));
 });
 
 test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {
