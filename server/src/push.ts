@@ -7,7 +7,6 @@ const MAX_TOKEN_LENGTH = 200;
 /** Expo가 한 요청에 받는 알림 수 */
 const CHUNK_SIZE = 100;
 const TIMEOUT_MS = 10_000;
-const PREVIEW_CHARS = 80;
 
 /** 폰에 보낼 알림 한 건. data는 앱이 눌렀을 때 어느 화면을 열지 정하는 데 쓴다. */
 export type PushMessage = { title: string; body: string; data: Record<string, unknown> };
@@ -133,7 +132,7 @@ export type PushContext = { botName: string; connected: boolean; botId: string; 
 /**
  * 대화 이벤트에 알림을 보낼지 정한다. 승인 요청은 늘, 답(done)·실패(실행이 failed로 끝남)는 앱이 이벤트 채널에 붙어 있지 않을 때만.
  * 답과 실패는 실행마다 한 번씩만 일어나므로 따로 중복을 막지 않는다.
- * 승인 알림에는 도구 입력을 넣지 않는다(민감할 수 있고 Expo·Apple·Google을 거친다).
+ * 승인 알림에는 도구 입력을, 답 알림에는 답 내용을 넣지 않는다(민감할 수 있고 Expo·Apple·Google을 거친다).
  */
 export function pushFor(e: ChatEvent, ctx: PushContext): PushMessage | null {
   if (e.type === 'approval') {
@@ -148,7 +147,8 @@ export function pushFor(e: ChatEvent, ctx: PushContext): PushMessage | null {
   if (e.type === 'done') {
     return {
       title: ctx.botName,
-      body: preview(e.message.text) || '답이 왔어요.',
+      // 답 내용은 싣지 않는다. Expo·Apple·Google을 거치고 잠금 화면에도 보여서 개인 내용이 새어 나갈 수 있다.
+      body: '답이 왔어요.',
       data: { type: 'reply', botId: ctx.botId, runId: ctx.runId },
     };
   }
@@ -161,10 +161,4 @@ export function pushFor(e: ChatEvent, ctx: PushContext): PushMessage | null {
     };
   }
   return null;
-}
-
-/** 한 줄로 줄이고 앞 80자만. 잘랐으면 …을 붙인다. */
-export function preview(text: string): string {
-  const chars = [...text.replace(/\s+/g, ' ').trim()];
-  return chars.length > PREVIEW_CHARS ? `${chars.slice(0, PREVIEW_CHARS).join('')}…` : chars.join('');
 }
