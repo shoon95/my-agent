@@ -368,6 +368,18 @@ test(
         saved.map((s) => s.save),
         ['password'],
       );
+      // 저장 로그인의 사용 기록: 그 봇·사이트의 요청(값 없이)
+      const used = await call(
+        'GET',
+        `/v1/logins/${(saved[0] as { id?: number }).id}/requests`,
+        undefined,
+        token,
+      );
+      assert.deepEqual(
+        (used.body.requests as LoginRequest[]).map((r) => [r.origin, r.botId, r.runId, r.status]),
+        [[a.origin, 'assistant', 9, 'succeeded']],
+      );
+      assert.equal((await call('GET', '/v1/logins/9999/requests', undefined, token)).status, 404);
       assert.equal(
         events
           .filter((e) => e.type === 'login_request')

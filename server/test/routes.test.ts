@@ -50,7 +50,14 @@ const EXPECTED: Row[] = [
   ['POST', '/v1/logins/requests/:id', false],
   ['POST', '/v1/logins/requests/:id/deny', false],
   ['GET', '/v1/logins', false],
+  ['GET', '/v1/logins/:id/requests', false],
   ['DELETE', '/v1/logins/:id', false],
+  ['GET', '/v1/browser/handoffs', false],
+  ['POST', '/v1/browser/handoffs/:id/start', false],
+  ['POST', '/v1/browser/handoffs/:id/input', false],
+  ['POST', '/v1/browser/handoffs/:id/done', false],
+  ['POST', '/v1/browser/handoffs/:id/deny', false],
+  ['GET', '/v1/browser/handoffs/:id/screen', false],
   ['PUT', '/v1/bots/:id/connections', false],
 ];
 

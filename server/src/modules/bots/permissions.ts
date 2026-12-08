@@ -33,6 +33,7 @@ export const BROWSER_TOOLS = {
   screenshot: `mcp__${BROWSER_SERVER}__browser_screenshot`,
   login: `mcp__${BROWSER_SERVER}__browser_login`,
   code: `mcp__${BROWSER_SERVER}__browser_code`,
+  handoff: `mcp__${BROWSER_SERVER}__browser_handoff`,
 } as const;
 
 /** 도구의 기본 단계와 가장 느슨하게 둘 수 있는 단계(floor) */
@@ -71,6 +72,9 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   // 로그인·인증 코드는 사용자가 앱 카드에서 값을 보내는 것 자체가 승인이다(저장한 로그인은 사용자가 저장을 고른 사이트에만).
   [BROWSER_TOOLS.login]: { default: 'always', floor: 'always' },
   [BROWSER_TOOLS.code]: { default: 'always', floor: 'always' },
+  // 넘겨받기는 사용자가 앱에서 잡는 것 자체가 승인이고(거절할 수 있다), 봇은 기다리기만 한다.
+  // 봇 브라우저당 열린 요청 1개, 회원당 3개, 10분 안에 안 잡으면 닫혀서 알림이 쌓이지 않는다.
+  [BROWSER_TOOLS.handoff]: { default: 'always', floor: 'always' },
 };
 
 /** 앱의 봇 편집 화면에 보여 줄 도구 이름(label)과 한 줄 설명(summary). TOOL_RULES와 같은 도구를 모두 적는다. */
@@ -105,6 +109,10 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [BROWSER_TOOLS.code]: {
     label: '브라우저 인증 코드',
     summary: '문자·메일 인증 코드를 앱으로 받아 서버가 한 번만 넣어요',
+  },
+  [BROWSER_TOOLS.handoff]: {
+    label: '브라우저 넘겨주기',
+    summary: '캡차처럼 봇이 못 넘는 화면에서 사람에게 브라우저를 넘겨 직접 조작하게 해요',
   },
 };
 

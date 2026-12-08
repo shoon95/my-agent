@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type BrowserContext, chromium, type Locator, type Page } from 'playwright';
+import { type BrowserContext, type CDPSession, chromium, type Locator, type Page } from 'playwright';
 import { AppError } from '../../core/errors.ts';
 import type { LoginField } from '../logins/service.ts';
 import { type GuardProxy, startGuardProxy, type UrlGuard } from './proxy.ts';
@@ -57,6 +57,19 @@ export type RefItem = {
   editable: boolean;
   near?: string;
 };
+/** 사람이 넘겨받아 하는 입력. x·y는 화면 비율(0~1), dy는 화면 높이 배수, key는 허용한 키만(검사는 handoff.ts). */
+export type HumanInput =
+  | { type: 'click'; x: number; y: number }
+  | { type: 'text'; text: string }
+  | { type: 'key'; key: string }
+  | { type: 'scroll'; dy: number };
+/** 넘겨받은 화면의 JPEG 프레임(base64). width·height는 페이지 화면 크기(CSS 픽셀). */
+export type ScreenFrame = { data: string; width: number; height: number };
+/** 화면 프레임 상한: 긴 변 픽셀과 JPEG 품질 */
+const SCREEN = { maxSide: 960, quality: 50 };
+export const HELD_DENY =
+  '사용자가 이 브라우저를 넘겨받아 조작 중이에요. browser_handoff 결과를 기다리거나 돌려받은 뒤 다시 해 주세요.';
+
 /** Playwright ariaSnapshotJSON의 노드(쓰는 칸만) */
 type AriaNode = {
   role?: string;
@@ -80,6 +93,8 @@ export function cookieDomain(origin: string): RegExp {
 export class BrowserProfile {
   lastUsed = Date.now();
   closed = false;
+  /** 사람이 넘겨받아 조작 중이면 그 넘겨받기 id. 그동안 봇 작업은 거절한다. */
+  heldBy?: number;
   private readonly context: BrowserContext;
   private readonly limits: BrowserLimits;
   private readonly onClose: () => void;
@@ -105,7 +120,7 @@ export class BrowserProfile {
   }
 
   get inUse(): boolean {
-    return this.busy > 0;
+    return this.busy > 0 || this.heldBy !== undefined;
   }
 
   get tabCount(): number {
@@ -194,6 +209,87 @@ export class BrowserProfile {
       }
       throw new AppError('invalid', 'too_big', '화면이 너무 커요. browser_read로 글을 읽어 주세요.');
     });
+  }
+
+  /** 지금 탭의 사이트(호스트)와 제목. 넘겨받기 요청에 보인다. */
+  about(): Promise<{ site: string; title: string }> {
+    return this.run(async () => {
+      const page = this.need();
+      return { site: new URL(page.url()).host, title: (await page.title()).slice(0, 80) };
+    });
+  }
+
+  /** 지금 탭 요약(가림 적용). 사람이 돌려준 뒤 봇에게 준다(방금 누른 것으로 넘어가는 중일 수 있어 자리 잡기를 기다린다). */
+  current(): Promise<string> {
+    return this.run(() => this.settled());
+  }
+
+  /** 사람이 넘겨받는다. 돌려줄 때까지 봇 작업(run)은 거절한다. */
+  hold(id: number): void {
+    this.heldBy = id;
+    this.touch();
+  }
+
+  /** 봇에게 돌려준다. 사람이 페이지를 바꿨을 수 있어 ref는 다시 읽어야 한다. */
+  release(): void {
+    this.heldBy = undefined;
+    this.snap = undefined;
+    this.touch();
+  }
+
+  /**
+   * 사람의 입력 한 번(넘겨받은 동안만). 입력한 글은 가림 목록에 넣어 봇에게 주는 글에서 가린다.
+   * Playwright 오류 글에 입력이 섞일 수 있어 고정 글로 바꾼다.
+   */
+  humanInput(input: HumanInput): Promise<void> {
+    return this.run(async () => {
+      const page = this.need();
+      if (input.type === 'text' && input.text.length >= MIN_HIDDEN) this.hidden.add(input.text);
+      try {
+        if (input.type === 'click')
+          await page.mouse.click(input.x * VIEWPORT.width, input.y * VIEWPORT.height);
+        else if (input.type === 'text') await page.keyboard.type(input.text);
+        else if (input.type === 'key') await page.keyboard.press(input.key);
+        else await page.mouse.wheel(0, input.dy * VIEWPORT.height);
+      } catch {
+        throw new AppError('invalid', 'input_failed', '입력을 넣지 못했어요. 화면을 다시 보고 해 주세요.');
+      }
+    }, true);
+  }
+
+  /**
+   * 지금 탭 화면을 CDP screencast(JPEG)로 흘린다. 화면이 바뀔 때만 프레임이 온다.
+   * 탭이 바뀌면(팝업·닫힘) 새 지금 탭으로 옮긴다. 돌려준 함수로 멈춘다.
+   */
+  async screencast(onFrame: (f: ScreenFrame) => void): Promise<() => Promise<void>> {
+    let stopped = false;
+    let page: Page | undefined;
+    let cdp: CDPSession | undefined;
+    const attach = async () => {
+      const next = this.page();
+      if (stopped || !next || next === page) return;
+      page = next;
+      await cdp?.detach().catch(() => {});
+      const s = await this.context.newCDPSession(next);
+      cdp = s;
+      next.once('close', () => void attach().catch(() => {}));
+      s.on('Page.screencastFrame', (f) => {
+        void s.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+        if (!stopped && cdp === s)
+          onFrame({ data: f.data, width: f.metadata.deviceWidth, height: f.metadata.deviceHeight });
+      });
+      const { maxSide: m, quality } = SCREEN;
+      await s.send('Page.startScreencast', { format: 'jpeg', quality, maxWidth: m, maxHeight: m });
+    };
+    const onPage = () => void attach().catch(() => {});
+    this.context.on('page', onPage);
+    await attach();
+    return async () => {
+      stopped = true;
+      this.context.off('page', onPage);
+      await cdp?.send('Page.stopScreencast').catch(() => {});
+      await cdp?.detach().catch(() => {});
+    };
   }
 
   /** 서버 전용: 지금 탭의 로그인 칸(보이는 비밀번호 칸과 그 앞의 아이디 칸). 없으면 undefined. */
@@ -305,13 +401,16 @@ export class BrowserProfile {
     await this.context.close().catch(() => {});
   }
 
-  /** 작업을 차례로 돌린다. 쓰는 동안은 쉬는 시간을 세지 않는다. */
-  private run<T>(fn: () => Promise<T>): Promise<T> {
+  /** 작업을 차례로 돌린다. 쓰는 동안은 쉬는 시간을 세지 않는다. 사람이 넘겨받은 동안 봇 작업(human 아님)은 거절한다. */
+  private run<T>(fn: () => Promise<T>, human = false): Promise<T> {
     if (this.closed)
       return Promise.reject(new AppError('conflict', 'closed', '브라우저가 닫혔어요. 다시 열어 주세요.'));
+    const held = () => !human && this.heldBy !== undefined;
+    const deny = new AppError('conflict', 'human_control', HELD_DENY);
+    if (held()) return Promise.reject(deny);
     this.busy += 1;
     this.touch();
-    const p = this.chain.then(fn);
+    const p = this.chain.then(() => (held() ? Promise.reject(deny) : fn()));
     this.chain = p.catch(() => {});
     return p.finally(() => {
       this.busy -= 1;
@@ -322,7 +421,8 @@ export class BrowserProfile {
   private touch() {
     this.lastUsed = Date.now();
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => (this.busy ? this.touch() : void this.close()), this.limits.idleMs);
+    const using = () => this.busy || this.heldBy !== undefined;
+    this.timer = setTimeout(() => (using() ? this.touch() : void this.close()), this.limits.idleMs);
     this.timer.unref();
   }
 

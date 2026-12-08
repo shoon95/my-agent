@@ -1,0 +1,421 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import type net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { chromium } from 'playwright';
+import { createApp } from '../src/compose.ts';
+import type { AppError } from '../src/core/errors.ts';
+import { loadConfig } from '../src/infra/config.ts';
+import { openDb } from '../src/infra/db.ts';
+import { BROWSER_TOOLS as T } from '../src/modules/bots/permissions.ts';
+import {
+  HANDOFF_IDLE_MS,
+  HANDOFF_MAX_HOLD_MS,
+  HANDOFF_WAIT_MS,
+  type Handoff,
+  type HandoffBrowser,
+  HandoffService,
+  parseInput,
+} from '../src/modules/browser/handoff.ts';
+import {
+  BrowserManager,
+  HELD_DENY,
+  type HumanInput,
+  type ScreenFrame,
+} from '../src/modules/browser/manager.ts';
+import { UrlGuard } from '../src/modules/browser/proxy.ts';
+import { browserTools, checkBrowserCall } from '../src/modules/browser/tools.ts';
+import { FakeRunner } from './fake-runner.ts';
+
+/** 넘겨받기용 가짜 브라우저 */
+function fakeBrowser() {
+  const b = {
+    closed: false,
+    heldBy: undefined as number | undefined,
+    inputs: [] as HumanInput[],
+    stops: 0,
+    frame: (_f: ScreenFrame) => {},
+    hold: (id: number) => Object.assign(b, { heldBy: id }),
+    release: () => Object.assign(b, { heldBy: undefined }),
+    humanInput: async (i: HumanInput) => void b.inputs.push(i),
+    screencast: async (on: (f: ScreenFrame) => void) => {
+      b.frame = on;
+      return async () => void Object.assign(b, { stops: b.stops + 1 });
+    },
+  };
+  return b;
+}
+function service() {
+  const clock = { now: 1_000_000 };
+  const events: Handoff[] = [];
+  const svc = new HandoffService({ now: () => clock.now, notify: (e) => events.push(e.handoff) });
+  const ask = (browser: ReturnType<typeof fakeBrowser>) => {
+    const wait = svc.ask({
+      ...{ browser: browser as unknown as HandoffBrowser, runId: 1, botId: 'assistant' },
+      ...{ reason: '사람 확인', site: 'a.example', title: '확인' },
+    });
+    return { wait, id: (events.at(-1) as Handoff).id };
+  };
+  return { clock, events, svc, ask };
+}
+const code = (c: string) => (e: AppError) => e.code === c;
+
+test('상태: 요청 → 잡음 → 돌려줌·거절·1분 무입력·안 잡음 만료·조작 시간 상한·브라우저 닫힘. 입력마다 무입력 시간을 다시 잰다', async () => {
+  const { clock, events, svc, ask } = service();
+  const b = fakeBrowser();
+  let { wait, id } = ask(b);
+  assert.equal(svc.start(id).status, 'active');
+  assert.equal(b.heldBy, id, '잡는 동안 브라우저를 붙잡는다');
+  clock.now += HANDOFF_IDLE_MS - 10_000;
+  await svc.input(id, { type: 'click', x: 0.5, y: 0.25 });
+  clock.now += HANDOFF_IDLE_MS - 10_000;
+  svc.sweep();
+  assert.equal(svc.get(id)?.status, 'active', '입력이 무입력 시간을 다시 잰다');
+  clock.now += 10_000;
+  svc.sweep();
+  assert.equal((await wait).status, 'idle');
+  assert.equal(b.heldBy, undefined, '돌려주면 놓는다');
+  assert.deepEqual(b.inputs, [{ type: 'click', x: 0.5, y: 0.25 }]);
+  assert.deepEqual(
+    events.filter((h) => h.id === id).map((h) => h.status),
+    ['pending', 'active', 'idle'],
+  );
+
+  ({ wait, id } = ask(b));
+  svc.start(id);
+  assert.equal(svc.done(id).status, 'returned');
+  assert.equal((await wait).status, 'returned');
+  assert.throws(() => svc.done(id), code('already_decided'));
+
+  ({ wait, id } = ask(b));
+  svc.deny(id);
+  assert.equal((await wait).status, 'denied');
+
+  ({ wait, id } = ask(b));
+  clock.now += HANDOFF_WAIT_MS;
+  svc.sweep();
+  assert.deepEqual([(await wait).status, (await wait).startedAt], ['expired', null]);
+
+  ({ wait, id } = ask(b));
+  svc.start(id);
+  for (let t = 0; t < HANDOFF_MAX_HOLD_MS; t += 30_000) {
+    clock.now += 30_000;
+    await svc.input(id, { type: 'key', key: 'Tab' }).catch(() => {});
+    svc.sweep();
+  }
+  const held = await wait;
+  assert.equal(held.status, 'expired', '계속 입력해도 조작 시간 상한에서 돌려받는다');
+  assert.ok(held.startedAt);
+
+  ({ wait, id } = ask(b));
+  svc.start(id);
+  b.closed = true;
+  svc.sweep();
+  assert.equal((await wait).status, 'closed');
+  assert.equal(b.heldBy, undefined);
+});
+
+test('입력 검사: 좌표는 0~1, 키는 허용 목록, 글은 제어 문자 없이 500자까지. 오류 글에 입력이 없다', () => {
+  assert.deepEqual(parseInput({ type: 'click', x: 0, y: 1 }), { type: 'click', x: 0, y: 1 });
+  assert.deepEqual(parseInput({ type: 'key', key: 'Enter' }), { type: 'key', key: 'Enter' });
+  assert.deepEqual(parseInput({ type: 'scroll', dy: -1.5 }), { type: 'scroll', dy: -1.5 });
+  const secret = 'typed-Secret-4410';
+  assert.deepEqual(parseInput({ type: 'text', text: secret }), { type: 'text', text: secret });
+  const bad = [
+    { type: 'click', x: 1.2, y: 0.5 },
+    { type: 'click', x: 0.5, y: -0.1 },
+    { type: 'click', x: '0.5', y: 0.5 },
+    { type: 'key', key: 'F5' },
+    { type: 'key', key: 'Control+L' },
+    { type: 'text', text: `${secret}\n` },
+    { type: 'text', text: secret.repeat(40) },
+    { type: 'scroll', dy: 0 },
+    { type: 'scroll', dy: 9 },
+    { type: 'navigate', url: 'http://127.0.0.1' },
+    null,
+  ];
+  for (const body of bad)
+    assert.throws(
+      () => parseInput(body),
+      (e: AppError) => e.code === 'bad_input' && !e.message.includes(secret),
+      JSON.stringify(body),
+    );
+});
+
+test('상한·권한: 브라우저당 열린 요청 1개, 회원당 3개, 잡힌 것은 1개. 다른 회원은 없는 것으로 본다. 잡기 전에는 입력·화면 거절', async () => {
+  const { svc, ask } = service();
+  const [b1, b2, b3, b4] = [fakeBrowser(), fakeBrowser(), fakeBrowser(), fakeBrowser()];
+  const first = ask(b1);
+  assert.throws(() => ask(b1), code('handoff_open'));
+  const second = ask(b2);
+  ask(b3);
+  assert.throws(() => ask(b4), code('too_many_handoffs'));
+  await assert.rejects(svc.input(first.id, { type: 'key', key: 'Enter' }), code('not_active'));
+  await assert.rejects(svc.screen(first.id, { frame: () => {}, end: () => {} }), code('not_active'));
+  svc.start(first.id);
+  assert.throws(() => svc.start(second.id), code('handoff_busy'));
+  assert.throws(() => svc.start(first.id), code('already_decided'));
+
+  const other = new HandoffService();
+  assert.deepEqual(other.list(), []);
+  assert.throws(() => other.start(second.id), code('not_found'));
+  assert.throws(() => other.deny(first.id), code('not_found'));
+  await assert.rejects(other.input(first.id, { type: 'key', key: 'Enter' }), code('not_found'));
+
+  // 화면: 새로 열면 앞의 것을 멈추고, 끝나면 end를 알리고 멈춘다.
+  const frames: ScreenFrame[] = [];
+  const ends: Handoff[] = [];
+  await svc.screen(first.id, { frame: (f) => frames.push(f), end: (h) => ends.push(h) });
+  await svc.screen(first.id, { frame: (f) => frames.push(f), end: (h) => ends.push(h) });
+  assert.equal(b1.stops, 1);
+  b1.frame({ data: 'AAAA', width: 1280, height: 800 });
+  assert.equal(frames.length, 1);
+  svc.done(first.id);
+  await first.wait;
+  assert.deepEqual(
+    ends.map((h) => h.status),
+    ['returned'],
+  );
+  assert.equal(b1.stops, 2);
+});
+
+test('사람이 조작 중이면 그 봇의 브라우저 도구를 모두 거절한다(다른 봇은 그대로)', () => {
+  const manager = {
+    peek: (_u: number, bot: string) => ({
+      heldBy: bot === 'assistant' ? 7 : undefined,
+      refOf: () => undefined,
+    }),
+  } as unknown as BrowserManager;
+  const ctx = { manager, userId: 1, botId: 'assistant' };
+  for (const t of [T.read, T.open, T.screenshot, T.handoff])
+    assert.deepEqual(checkBrowserCall(ctx, t, {}, 'assistant'), { deny: HELD_DENY });
+  assert.deepEqual(checkBrowserCall(ctx, T.read, {}, 'researcher'), { input: { bot: 'researcher' } });
+});
+
+// ---- 실제 브라우저(Chromium)로 넘겨받기 → 화면 → 누르기·입력 → 돌려주기 → 봇이 다음 페이지를 읽는다 ----
+const hasBrowser = await chromium.launch().then(
+  (b) => b.close().then(() => true),
+  () => false,
+);
+const real = { skip: hasBrowser ? false : 'Chromium이 없어서 건너뜀(npx playwright install chromium)' };
+
+/** 캡차 흉내 페이지: 사람 확인 상자(누를 때마다 켜짐·꺼짐)와 글자 따라 쓰기. 위치는 고정(1280×800 화면 기준). */
+async function captchaSite() {
+  const hits: string[] = [];
+  const server = http.createServer((req, res) => {
+    hits.push(`${req.headers.host?.split(':')[0]}${req.url}`);
+    const url = new URL(req.url ?? '/', 'http://x');
+    const html = (title: string, body: string) =>
+      res
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end(`<!doctype html><title>${title}</title><body style="margin:0">${body}</body>`);
+    if (url.pathname === '/next') {
+      const ok = url.searchParams.get('human') === '1' && url.searchParams.get('word') === WORD;
+      return html('결과', ok ? `<p>다음 글: 파란 고래 42</p><p>입력: ${WORD}</p>` : '<p>확인 실패</p>');
+    }
+    const pos = (top: number) => `position:absolute;left:100px;top:${top}px;width:300px;height:100px`;
+    html(
+      '사람 확인',
+      `<div id=box style="${pos(100)};background:#ccc" onclick="const on=human.value!=='1';human.value=on?'1':'';this.style.background=on?'#4a4':'#ccc'">사람입니다</div>
+       <form action=/next style="${pos(300)}"><input type=hidden name=human id=human>
+       <p>글자를 따라 쓰세요: ${[...WORD].join(' ')}</p><input name=word style="position:absolute;left:0;top:60px;width:300px;height:40px"></form>
+       <a href="http://localhost:${port}/secret" style="${pos(600)}">내부 링크</a>`,
+    );
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const port = (server.address() as net.AddressInfo).port;
+  return { port, hits, close: () => new Promise((r) => server.close(r)) };
+}
+const WORD = 'XK7Q';
+/** 1280×800 화면의 점 → 비율 좌표 */
+const at = (x: number, y: number) => ({ type: 'click', x: x / 1280, y: y / 800 });
+
+/** 화면 스트림(SSE)을 읽는다. got은 프레임이 도착한 시각(performance.now). */
+async function screen(url: string, token: string) {
+  const ctrl = new AbortController();
+  const r = await fetch(url, { headers: { authorization: `Bearer ${token}` }, signal: ctrl.signal });
+  const frames: (ScreenFrame & { got: number })[] = [];
+  const ends: { handoff: Handoff }[] = [];
+  void (async () => {
+    let buf = '';
+    const dec = new TextDecoder();
+    try {
+      for await (const chunk of r.body as AsyncIterable<Uint8Array>) {
+        buf += dec.decode(chunk, { stream: true });
+        for (let i = buf.indexOf('\n\n'); i >= 0; i = buf.indexOf('\n\n')) {
+          const block = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          const data = /^data: (.*)$/m.exec(block)?.[1] ?? '{}';
+          if (/^event: frame$/m.test(block)) frames.push({ ...JSON.parse(data), got: performance.now() });
+          if (/^event: end$/m.test(block)) ends.push(JSON.parse(data));
+        }
+      }
+    } catch {}
+  })();
+  /** 마지막 프레임과 다른 새 프레임을 기다린다. */
+  const changed = async (n: number) => {
+    const before = frames[n - 1]?.data;
+    for (let k = 0; k < 300; k++) {
+      const f = frames.slice(n).find((x) => x.data !== before);
+      if (f) return f;
+      await new Promise((res) => setTimeout(res, 5));
+    }
+    throw new Error('바뀐 화면이 오지 않았다');
+  };
+  return { status: r.status, frames, ends, changed, close: () => ctrl.abort() };
+}
+
+test(
+  '실제 브라우저: 넘겨받기 → 화면 프레임 → 누르기·입력 → 돌려주기 → 봇이 다음 페이지를 읽는다. 화면 갱신 1초 이내, 사람 입력은 남지 않는다',
+  real,
+  async (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-handoff-'));
+    const logged: string[] = [];
+    const original = { log: console.log, error: console.error, warn: console.warn };
+    for (const level of ['log', 'error', 'warn'] as const)
+      console[level] = (...args: unknown[]) => logged.push(args.map(String).join(' '));
+    const s = await captchaSite();
+    const manager = new BrowserManager({
+      root: path.join(dir, 'browser'),
+      guard: new UrlGuard({ allowPrivateHosts: ['127.0.0.1'] }),
+      limits: { idleMs: 1000 },
+    });
+    const config = { ...loadConfig({ SIGNUP_CODE: 'signup-code-123456' }), dataDir: dir };
+    const db = openDb(dir);
+    const app = createApp(config, db, new FakeRunner(), { browser: manager });
+    await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${(app.server.address() as net.AddressInfo).port}`;
+    const responses: string[] = [];
+    const call = async (method: string, p: string, token: string, body?: unknown) => {
+      const r = await fetch(`${base}${p}`, {
+        method,
+        headers: { authorization: `Bearer ${token}` },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const raw = await r.text();
+      responses.push(raw);
+      return { status: r.status, body: JSON.parse(raw) as Record<string, unknown> };
+    };
+    const form = { password: 'password-1', signupCode: 'signup-code-123456' };
+    const signup = async (email: string) =>
+      (await call('POST', '/v1/auth/signup', '', { email, ...form })).body.token as string;
+    let view: Awaited<ReturnType<typeof screen>> | undefined;
+    try {
+      const token = await signup('me@example.invalid');
+      const stranger = await signup('other@example.invalid');
+      const user = app.accounts.authenticate(`Bearer ${token}`);
+      assert.ok(user);
+      const scope = app.scope(user);
+      const events: { type: string; data: unknown }[] = [];
+      scope.events.subscribe(undefined, (e) => events.push(e));
+      const ctx = { manager, userId: user.id, botId: 'assistant', handoffs: scope.handoffs, runId: 5 };
+      const tools = browserTools(ctx);
+      const run = async (name: string, args: Record<string, unknown> = {}) => {
+        const t = tools.find((x) => x.name === name);
+        const handler = t?.handler as (a: Record<string, unknown>, extra: unknown) => Promise<unknown>;
+        const r = (await handler({ ...args, bot: 'assistant' }, {})) as { content: { text: string }[] };
+        return r.content.map((c) => c.text).join('\n');
+      };
+      const pending = async () => {
+        for (let i = 0; i < 100; i++) {
+          const list = (await call('GET', '/v1/browser/handoffs?status=pending', token)).body
+            .handoffs as Handoff[];
+          if (list[0]) return list[0];
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        throw new Error('넘겨받기 요청이 오지 않았다');
+      };
+      const h = `/v1/browser/handoffs`;
+
+      // 1) 봇이 페이지를 열고 넘겨받기를 요청한다. 사람은 HTTP로 잡는다(다른 회원은 못 본다).
+      await run('browser_open', { url: `http://127.0.0.1:${s.port}/` });
+      const doing = run('browser_handoff', { reason: '사람 확인 상자가 있어요' });
+      const req = await pending();
+      assert.deepEqual(
+        [req.botId, req.runId, req.site, req.title],
+        ['assistant', 5, `127.0.0.1:${s.port}`, '사람 확인'],
+      );
+      assert.equal((await call('POST', `${h}/${req.id}/start`, stranger)).status, 404);
+      assert.equal((await call('GET', `${h}/${req.id}/screen`, stranger)).status, 404);
+      assert.equal((await call('POST', `${h}/${req.id}/start`, token)).status, 200);
+      const p = manager.peek(user.id, 'assistant');
+      assert.deepEqual(checkBrowserCall(ctx, T.read, {}, 'assistant'), { deny: HELD_DENY });
+      assert.match(await run('browser_read'), /넘겨받아 조작 중/);
+
+      // 2) 화면을 받으며 상자를 누른다. 입력 → 바뀐 프레임 도착까지를 잰다(누를 때마다 색이 바뀐다).
+      view = await screen(`${base}${h}/${req.id}/screen`, token);
+      assert.equal(view.status, 200);
+      await view.changed(0);
+      assert.ok(view.frames[0] && view.frames[0].width === 1280 && view.frames[0].height === 800);
+      const lat: number[] = [];
+      for (let i = 0; i < 11; i++) {
+        const n = view.frames.length;
+        const t0 = performance.now();
+        await call('POST', `${h}/${req.id}/input`, token, at(250, 150));
+        lat.push((await view.changed(n)).got - t0);
+      }
+      const sorted = [...lat].sort((a, b) => a - b);
+      t.diagnostic(
+        `화면 갱신 지연(ms, ${lat.length}회): 중앙값 ${sorted[5]?.toFixed(0)}, 최대 ${sorted.at(-1)?.toFixed(0)}, ` +
+          `프레임 크기 약 ${Math.round((view.frames.at(-1)?.data.length ?? 0) / 1024)}KB(base64)`,
+      );
+      assert.ok((sorted.at(-1) ?? 0) < 1000, `화면 갱신 1초 이내: ${lat.join(', ')}`);
+      await new Promise((r) => setTimeout(r, 1200));
+      assert.equal(p?.closed, false, '잡혀 있는 동안 쉬는 시간(1초)이 지나도 닫히지 않는다');
+
+      // 3) 글자 칸을 눌러 입력하고 Enter. 틀린 입력은 400(입력 글은 오류에 없다).
+      const bad = await call('POST', `${h}/${req.id}/input`, token, { type: 'key', key: 'F12' });
+      assert.equal(bad.status, 400);
+      await call('POST', `${h}/${req.id}/input`, token, at(250, 380));
+      await call('POST', `${h}/${req.id}/input`, token, { type: 'text', text: WORD });
+      const n = view.frames.length;
+      await call('POST', `${h}/${req.id}/input`, token, { type: 'key', key: 'Enter' });
+      await view.changed(n);
+      const done = await call('POST', `${h}/${req.id}/done`, token);
+      assert.equal((done.body.handoff as Handoff).status, 'returned');
+      for (let i = 0; i < 100 && !view.ends.length; i++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(view.ends[0]?.handoff.status, 'returned', '화면 스트림은 end를 보내고 닫힌다');
+
+      // 4) 봇은 돌려받은 지금 페이지 요약을 받는다(사람이 넣은 글은 가린다). 이어서 읽을 수 있다.
+      const out = await doing;
+      assert.match(out, /돌려줬어요[\s\S]*다음 글: 파란 고래 42[\s\S]*입력: \[가림\]/);
+      assert.match(await run('browser_read'), /파란 고래 42/);
+      assert.deepEqual(
+        events
+          .filter((e) => e.type === 'browser_handoff')
+          .map((e) => (e.data as { handoff: Handoff }).handoff.status),
+        ['pending', 'active', 'returned'],
+      );
+
+      // 5) 사람이 눌러도 내부 주소로는 못 간다(모든 연결이 검사 프록시를 지난다). 거절하면 봇이 그렇게 듣는다.
+      await run('browser_open', { url: `http://127.0.0.1:${s.port}/` });
+      const again = run('browser_handoff', { reason: '한 번 더' });
+      const r2 = await pending();
+      await call('POST', `${h}/${r2.id}/start`, token);
+      await call('POST', `${h}/${r2.id}/input`, token, at(250, 650));
+      await new Promise((r) => setTimeout(r, 500));
+      await call('POST', `${h}/${r2.id}/deny`, token);
+      assert.match(await again, /거절/);
+      assert.ok(!s.hits.some((x) => x.startsWith('localhost')), s.hits.join());
+
+      // 6) 사람이 넣은 글은 이벤트·HTTP 응답·콘솔에 없다.
+      for (const [where, text] of [
+        ['이벤트', JSON.stringify(events)],
+        ['HTTP 응답', responses.join('\n')],
+        ['콘솔', logged.join('\n')],
+      ] as const)
+        assert.ok(!text.includes(WORD), `${where}에 사람 입력이 있다`);
+    } finally {
+      view?.close();
+      Object.assign(console, original);
+      await manager.closeAll();
+      await new Promise((r) => app.server.close(r));
+      db.close();
+      await s.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);

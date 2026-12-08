@@ -51,6 +51,15 @@ export function registerLoginRoutes(
   /** 봇·사이트별 로그인 상태(저장 방식, 연속 실패, 멈춤). 값은 없다. */
   router.get('/v1/logins', ({ user }) => ({ logins: scope(user).logins.listSaved() }));
 
+  /** 저장 로그인의 사용 기록: 그 봇·사이트의 로그인·인증 코드 요청(언제, 어느 실행, 결과). 값은 없다. */
+  router.get('/v1/logins/:id/requests', ({ params, url, user }) => {
+    const { logins } = scope(user);
+    const saved = logins.saved(Number(params.id));
+    if (!saved) throw new AppError('not_found', 'not_found', '없는 저장 로그인이에요.');
+    const { botId, origin } = saved;
+    return { requests: logins.list({ botId, origin, limit: pageParams(url).limit }) };
+  });
+
   /** 저장 로그인을 지운다: 봉인한 값, 실패 횟수(멈춤 풀림), 그 봇 브라우저의 그 사이트 쿠키. */
   router.delete('/v1/logins/:id', async ({ params, user }) => {
     const removed = scope(user).logins.remove(Number(params.id));

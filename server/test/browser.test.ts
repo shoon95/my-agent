@@ -76,7 +76,7 @@ test('검사: 모든 호출에 부른 봇을 채우고, 누르기·입력은 지
       target: '버튼 "결제하기" (주변 글: 합계 39,000원)',
     },
   });
-  assert.deepEqual(peeked, ['researcher'], '맡은 봇이 부르면 그 봇의 브라우저를 본다');
+  assert.deepEqual(peeked, ['assistant', 'researcher'], '맡은 봇이 부르면 그 봇의 브라우저를 본다');
   assert.match(denyOf(checkBrowserCall(ctx, T.click, { ref: 'e9' }, 'a')), /browser_read/);
   assert.match(denyOf(checkBrowserCall(ctx, T.click, { ref: 1 }, 'a')), /browser_read/);
   assert.equal(denyOf(checkBrowserCall(ctx, T.type, { ref: 'e3', text: 'pw' }, 'a')), PASSWORD_DENY);
@@ -170,7 +170,7 @@ test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 
   const bots = new BotRegistry(openDb(':memory:'), 1);
   for (const b of bots.list()) assert.ok(!b.tools.some((g) => g.name.startsWith('mcp__browser__')), b.id);
   const options = botOptions().tools.filter((t) => t.name.startsWith('mcp__browser__'));
-  assert.equal(options.length, 8);
+  assert.equal(options.length, 9);
   const click = options.find((t) => t.name === T.click);
   assert.deepEqual([click?.label, click?.default, click?.floor], ['브라우저 누르기', 'review', 'review']);
   // 열기는 기본 review(주소에 읽은 내용을 실어 내보내는지 가벼운 모델이 본다), 사용자가 봇마다 바로로 풀 수 있다.

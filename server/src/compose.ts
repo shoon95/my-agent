@@ -13,8 +13,10 @@ import { registerApprovalRoutes } from './modules/approvals/routes.ts';
 import { ApprovalService } from './modules/approvals/service.ts';
 import { BotRegistry } from './modules/bots/registry.ts';
 import { registerBotRoutes } from './modules/bots/routes.ts';
+import { HandoffService, handoffPush } from './modules/browser/handoff.ts';
 import { BrowserManager } from './modules/browser/manager.ts';
 import { UrlGuard } from './modules/browser/proxy.ts';
+import { registerBrowserRoutes } from './modules/browser/routes.ts';
 import { browserToolKit } from './modules/browser/tools.ts';
 import { registerChatRoutes } from './modules/chat/routes.ts';
 import { ChatService } from './modules/chat/service.ts';
@@ -62,6 +64,8 @@ export type Scope = {
   connections: ConnectionStore;
   /** 봇 브라우저 로그인 요청과 사이트별 로그인 상태 */
   logins: LoginService;
+  /** 봇 브라우저 넘겨받기(사람이 직접 조작) */
+  handoffs: HandoffService;
 };
 
 export type App = {
@@ -159,6 +163,15 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
+    // 넘겨받기 요청·상태를 이벤트 채널로 알리고, 요청이 생기면 푸시도 보낸다.
+    const handoffs = new HandoffService({
+      notify: (e) => {
+        const { botId, runId } = e.handoff;
+        events.publish(e.type, { botId, runId, handoff: e.handoff });
+        const msg = handoffPush(e, bots.get(botId)?.name ?? botId);
+        if (msg) void push.notify(user.id, msg);
+      },
+    });
     const routines = new RoutineStore(db, user.id, config.timezone);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
@@ -176,7 +189,9 @@ export function createApp(
       // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
       // 봇 브라우저 도구도 여기서 준다(봇 설정에 적은 봇만 쓴다).
       connectionKits: async (botIds, botId, runId) => [
-        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId, logins, runId })] : []),
+        ...(browser
+          ? [browserToolKit({ manager: browser, userId: user.id, botId, logins, handoffs, runId })]
+          : []),
         ...(await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       ],
       lightModel: config.lightModel,
@@ -209,6 +224,7 @@ export function createApp(
       routines,
       connections,
       logins,
+      handoffs,
     };
     scopes.set(user.id, s);
     return s;
@@ -264,6 +280,7 @@ export function createApp(
       if (browser) await (await browser.session(userId, botId)).clearCookies(origin);
     },
   });
+  registerBrowserRoutes(router, { scope, channels, pingMs });
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();
