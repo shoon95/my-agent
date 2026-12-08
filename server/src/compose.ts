@@ -25,6 +25,8 @@ import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
 import { registerEventRoutes } from './modules/events/routes.ts';
+import { registerLoginRoutes } from './modules/logins/routes.ts';
+import { LoginService, loginPush } from './modules/logins/service.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
@@ -58,6 +60,8 @@ export type Scope = {
   routines: RoutineStore;
   /** 바깥 서비스 연결(MCP)과 봇별로 고른 연결 */
   connections: ConnectionStore;
+  /** 봇 브라우저 로그인 요청과 사이트별 로그인 상태 */
+  logins: LoginService;
 };
 
 export type App = {
@@ -124,6 +128,7 @@ export function createApp(
   new TaskStore(db, 0).failStale();
   new RunStore(db, 0).failStale();
   new ApprovalService(db, 0).expireStale();
+  new LoginService(db, 0, vault).expireStale();
 
   const scopes = new Map<number, Scope>();
   function scope(user: User): Scope {
@@ -143,6 +148,17 @@ export function createApp(
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
+    // 로그인 요청·멈춤을 이벤트 채널로 알리고(값 없이), 요청이 생기거나 멈추면 푸시도 보낸다.
+    const logins = new LoginService(db, user.id, vault, {
+      notify: (e) => {
+        const botId = e.type === 'login_request' ? e.request.botId : e.login.botId;
+        const runId = e.type === 'login_request' ? e.request.runId : null;
+        const { type, ...fields } = e;
+        events.publish(type, { botId, runId, ...fields });
+        const msg = loginPush(e, bots.get(botId)?.name ?? botId);
+        if (msg) void push.notify(user.id, msg);
+      },
+    });
     const routines = new RoutineStore(db, user.id, config.timezone);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
@@ -180,7 +196,20 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const s = { cwd, store, memory, bots, tasks, runs, approvals, events, chat, routines, connections };
+    const s = {
+      cwd,
+      store,
+      memory,
+      bots,
+      tasks,
+      runs,
+      approvals,
+      events,
+      chat,
+      routines,
+      connections,
+      logins,
+    };
     scopes.set(user.id, s);
     return s;
   }
@@ -229,6 +258,12 @@ export function createApp(
   registerUsageRoutes(router, { scope, config });
   registerMemoryRoutes(router, { scope });
   registerConnectionRoutes(router, { scope });
+  registerLoginRoutes(router, {
+    scope,
+    clearCookies: async (userId, botId, origin) => {
+      if (browser) await (await browser.session(userId, botId)).clearCookies(origin);
+    },
+  });
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();

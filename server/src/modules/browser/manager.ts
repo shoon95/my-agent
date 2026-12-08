@@ -176,6 +176,12 @@ export class BrowserProfile {
     });
   }
 
+  /** 서버 전용: 이 사이트(호스트)의 쿠키를 지운다(저장 로그인을 지울 때). */
+  clearCookies(origin: string): Promise<void> {
+    const host = new URL(origin).hostname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return this.run(() => this.context.clearCookies({ domain: new RegExp(`^\\.?${host}$`) }));
+  }
+
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
