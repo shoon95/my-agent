@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import type { AppError } from '../src/core/errors.ts';
 import { openDb } from '../src/infra/db.ts';
+import { Router } from '../src/infra/http/router.ts';
+import type { User } from '../src/modules/accounts/service.ts';
+import { cookieDomain } from '../src/modules/browser/manager.ts';
+import { registerLoginRoutes } from '../src/modules/logins/routes.ts';
 import {
   type LoginEvent,
   type LoginRequest,
@@ -146,4 +152,45 @@ test(`연속 ${MAX_LOGIN_FAILURES}번 실패하면 멈추고 알린다. 성공�
   assert.deepEqual([saved?.save, saved?.failures, saved?.blocked], ['session', 3, true]);
   logins.remove(saved?.id as number);
   assert.equal(logins.blocked('assistant', o), false);
+});
+
+test('저장 로그인 지우기: 그 봇·사이트 쿠키 지우기를 부르고, 쿠키 지우기가 실패해도 지우기는 끝낸다', async () => {
+  const { logins } = service();
+  const me: User = { id: 1, email: 'a@example.invalid', name: 'n', createdAt: 0 };
+  const router = new Router<User>((h) => (h === 'Bearer t' ? me : null));
+  const calls: [number, string, string][] = [];
+  let fail = false;
+  registerLoginRoutes(router, {
+    scope: () => ({ logins }),
+    clearCookies: async (userId, botId, origin) => {
+      calls.push([userId, botId, origin]);
+      if (fail) throw new Error('브라우저 오류');
+    },
+  });
+  const server = createServer(router.handle);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const del = (id: number) =>
+    fetch(`${base}/v1/logins/${id}`, { method: 'DELETE', headers: { authorization: 'Bearer t' } });
+  try {
+    logins.record('assistant', 'https://a.example', true);
+    logins.record('researcher', 'https://b.example:8443', true);
+    const [b, a] = logins.listSaved();
+    assert.equal((await del(a?.id ?? 0)).status, 200);
+    assert.deepEqual(calls, [[1, 'assistant', 'https://a.example']]);
+    assert.equal((await del(a?.id ?? 0)).status, 404, '이미 지운 것');
+    fail = true;
+    const r = await del(b?.id ?? 0);
+    assert.deepEqual([r.status, await r.json()], [200, { ok: true }]);
+    assert.deepEqual(calls[1], [1, 'researcher', 'https://b.example:8443']);
+    assert.deepEqual(logins.listSaved(), []);
+  } finally {
+    server.close();
+  }
+});
+
+test('쿠키 도메인: origin 호스트와 앞 점 붙은 것만 맞고, 하위·비슷한 도메인은 맞지 않는다', () => {
+  const re = cookieDomain('https://a.example:8443');
+  for (const d of ['a.example', '.a.example']) assert.ok(re.test(d), d);
+  for (const d of ['b.a.example', 'xa.example', 'a.example.evil', 'aXexample']) assert.ok(!re.test(d), d);
 });
