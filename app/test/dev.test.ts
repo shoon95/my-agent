@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Job, JobAttempt, Project, Worker } from '../src/features/dev/api.ts';
 import {
-  attemptText, checkName, checkRepo, isActive, jobView, lastSignal, projectDraft, projectWorkersText, safeLink, saveError, setWorkerOnline, shortSha,
-  toggleWorker, upsertJob, validateProject, workerConfig, workerInfoText
+  attemptText, checkName, checkRepo, isActive, jobView, knownWorkers, lastSignal, projectDraft, projectWorkersText, safeLink, saveError,
+  setWorkerOnline, shortSha, toggleWorker, upsertJob, validateProject, workerConfig, workerInfoText
 } from '../src/features/dev/form.ts';
 
 const NOW = new Date(2026, 11, 8, 15, 30).getTime();
@@ -111,4 +111,11 @@ test('PR 주소: https 주소만 열 수 있고 다른 scheme·잘못된 주소�
   assert.equal(safeLink('http://github.com/me/repo/pull/3'), null);
   assert.equal(safeLink('tel:0101234'), null);
   assert.equal(safeLink('github.com/me/repo/pull/3'), null);
+});
+
+test('맡을 컴퓨터: 다른 기기에서 지운 컴퓨터는 고른 목록에서 빠진다', () => {
+  const ws = [worker({ id: 1 }), worker({ id: 3, name: '맥북' })];
+  assert.deepEqual(knownWorkers([1, 2, 3], ws), [1, 3]);
+  assert.deepEqual(knownWorkers([2], ws), []);
+  assert.deepEqual(knownWorkers([], ws), []);
 });
