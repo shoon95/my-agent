@@ -66,11 +66,19 @@ test('세션마다 토큰 하나: 다시 등록하면 바뀌고, 다른 세션�
 });
 
 test('로그아웃하면 그 세션의 토큰만 지워진다', async () => {
-  const { accounts, tokens, userId, a, b } = await setup();
+  const { db, accounts, tokens, userId, a, b } = await setup();
   tokens.register(userId, hash(a), T1);
   tokens.register(userId, hash(b), T2);
   accounts.logout(`Bearer ${a}`);
   assert.deepEqual(tokens.forUser(userId), [T2]);
+  // 본문을 읽는 사이 로그아웃해 세션이 없으면 500이 아니라 401
+  assert.throws(() => tokens.register(userId, hash(a), T1), { status: 401 });
+  // 세션마다 하나는 DB에서도 지킨다
+  assert.throws(() =>
+    db
+      .prepare('INSERT INTO push_tokens(token, session_hash, user_id, created_at) VALUES (?, ?, ?, 0)')
+      .run(T1, hash(b), userId),
+  );
 });
 
 const ctx = { botName: '비서', connected: false, botId: 'assistant', runId: 7 };
