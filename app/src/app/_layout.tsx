@@ -40,6 +40,7 @@ function RootStack() {
         <Stack.Screen name="bots/[id]/instructions" />
         <Stack.Screen name="bots/[id]/skills" />
         <Stack.Screen name="bots/[id]/tools" />
+        <Stack.Screen name="bots/[id]/connections" />
         <Stack.Screen name="bots/[id]/advanced" />
         <Stack.Screen name="tasks" />
         <Stack.Screen name="approvals" />
@@ -49,6 +50,9 @@ function RootStack() {
         <Stack.Screen name="routines/edit" />
         <Stack.Screen name="skills/index" />
         <Stack.Screen name="skills/[id]" />
+        <Stack.Screen name="connections/index" />
+        <Stack.Screen name="connections/new" />
+        <Stack.Screen name="connections/[id]" />
         <Stack.Screen name="settings" />
       </Stack.Protected>
     </Stack>
