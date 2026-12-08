@@ -58,6 +58,7 @@ export const api = {
   updateBot: (token: string, botId: string, body: Partial<Pick<Bot, 'name'>>) =>
     request<{ bot: Bot }>(`/v1/bots/${botId}`, { method: 'PATCH', body, token }),
   runs: (token: string) => request<{ runs: Run[] }>('/v1/runs', { token }),
+  tasks: (token: string, status: Task['status']) => request<{ tasks: Task[] }>(`/v1/tasks?status=${status}`, { token }),
   sendChat,
 };
 

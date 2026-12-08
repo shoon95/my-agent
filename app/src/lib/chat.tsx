@@ -28,7 +28,9 @@ function Scoped({ children }: { children: ReactNode }) {
   const { token, signOut } = useAuth();
   const [state, dispatch] = useReducer(reduce, initialChatState);
   const [bots, setBots] = useState<Bot[] | null>(null);
-  const loading = useRef(new Map<string, Promise<boolean>>());
+  const loading = useRef(new Map<string, { epoch: number; p: Promise<boolean> }>());
+  // reducer의 epoch와 같은 값. 요청을 보낼 때 붙여, 응답이 왔을 때 그 사이 reset이 있었는지 reducer가 가린다.
+  const epoch = useRef(initialChatState.epoch);
 
   useEffect(() => {
     if (!token) return;
@@ -38,8 +40,13 @@ function Scoped({ children }: { children: ReactNode }) {
       fetch: streamFetch as unknown as StreamFetch,
       onEvent: (name, data) => dispatch({ type: 'event', name, data }),
       onReset: () => {
+        const at = ++epoch.current;
         dispatch({ type: 'reset' });
-        api.runs(token).then(({ runs }) => dispatch({ type: 'runs', runs }), () => {});
+        api.runs(token).then(({ runs }) => dispatch({ type: 'runs', epoch: at, runs }), () => {});
+        Promise.all([api.tasks(token, 'running'), api.tasks(token, 'waiting_approval')]).then(
+          (res) => dispatch({ type: 'tasks', epoch: at, tasks: res.flatMap((r) => r.tasks) }),
+          () => {},
+        );
       },
       onUnauthorized: () => void signOut(),
     });
@@ -59,18 +66,22 @@ function Scoped({ children }: { children: ReactNode }) {
 
   const load = useCallback(
     (botId: string) => {
+      const at = epoch.current;
+      // reset 전에 보낸 요청은 기다리지 않는다. 그 응답은 reducer가 버린다.
       const inFlight = loading.current.get(botId);
-      if (inFlight) return inFlight;
+      if (inFlight?.epoch === at) return inFlight.p;
       if (!token) return Promise.resolve(false);
       const p = api
         .messages(token, botId)
         .then(({ messages }) => {
-          dispatch({ type: 'loaded', botId, messages });
+          dispatch({ type: 'loaded', epoch: at, botId, messages });
           return true;
         })
         .catch(() => false)
-        .finally(() => loading.current.delete(botId));
-      loading.current.set(botId, p);
+        .finally(() => {
+          if (loading.current.get(botId)?.p === p) loading.current.delete(botId);
+        });
+      loading.current.set(botId, { epoch: at, p });
       return p;
     },
     [token],
@@ -88,18 +99,23 @@ export function useChat(): ChatContextValue {
   return v;
 }
 
-/** 봇 하나의 대화. 처음 쓸 때와 reset 뒤에 메시지를 다시 읽는다. */
+/** 봇 하나의 대화. 처음 쓸 때와 reset 뒤에 메시지를 다시 읽는다(읽기에 실패해 있던 대화도 reset이 오면 다시 읽는다). */
 export function useThread(botId: string) {
   const { state, load } = useChat();
   const thread = state.threads[botId] ?? emptyThread;
   const [failed, setFailed] = useState(false);
+  const seq = useRef(0);
   const reload = useCallback(() => {
+    // 늦게 끝난 이전 읽기의 결과가 최신 결과를 덮지 않게 마지막 읽기 결과만 쓴다.
+    const n = ++seq.current;
     setFailed(false);
-    void load(botId).then((ok) => setFailed(!ok));
+    void load(botId).then((ok) => {
+      if (n === seq.current) setFailed(!ok);
+    });
   }, [botId, load]);
   useEffect(() => {
     if (!thread.loaded) reload();
-  }, [thread.loaded, reload]);
+  }, [thread.loaded, reload, state.epoch]);
   return { thread, failed, reload };
 }
 
@@ -108,8 +124,9 @@ export function useThreads(botIds: string[]) {
   const { state, load } = useChat();
   // 글 조각마다 다시 읽지 않도록, 읽어야 할 봇 목록이 바뀔 때만 읽는다.
   const missing = botIds.filter((id) => !state.threads[id]?.loaded).join('\n');
+  // reset(epoch)이 오면 읽기에 실패했던 봇도 다시 읽는다.
   useEffect(() => {
     if (missing) for (const id of missing.split('\n')) void load(id);
-  }, [missing, load]);
+  }, [missing, load, state.epoch]);
   return state.threads;
 }

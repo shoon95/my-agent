@@ -76,3 +76,29 @@ test('401이면 다시 연결하지 않고 onUnauthorized를 부른다', async (
   assert.equal(calls.length, 1);
   assert.deepEqual(waits, []);
 });
+
+test('연결하는 사이 stop()이 불리면 onReset도 이벤트도 알리지 않는다', async () => {
+  const log: string[] = [];
+  let stream!: EventStream;
+  let fetched!: () => void;
+  const done = new Promise<void>((r) => (fetched = r));
+  const fetch: StreamFetch = async () => {
+    stream.stop();
+    fetched();
+    const chunks = [new TextEncoder().encode('id: a-1\nevent: x\ndata: {}\n\n')];
+    return { ok: true, status: 200, body: { getReader: () => ({ read: async () => (chunks.length ? { done: false, value: chunks.shift() } : { done: true }) }) } };
+  };
+  stream = new EventStream({
+    url: 'http://test/v1/events',
+    token: 't',
+    fetch,
+    onEvent: (name) => log.push(name),
+    onReset: () => log.push('reset'),
+    onUnauthorized: () => log.push('401'),
+    wait: async () => {},
+  });
+  stream.start();
+  await done;
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(log, []);
+});

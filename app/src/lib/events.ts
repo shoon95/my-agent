@@ -71,6 +71,8 @@ export class EventStream {
       // 웹의 expo/fetch는 브라우저 fetch 그대로라 객체 메서드로 부르면 Illegal invocation이 난다.
       const fetch = this.o.fetch;
       const res = await fetch(this.o.url, { headers, signal: abort.signal });
+      // 연결하는 사이 stop()이 불렸으면(로그아웃, 회원 바뀜) 아무것도 알리지 않는다.
+      if (this.stopped) return 0;
       if (!res.ok || !res.body) return res.status;
       // 이어 받을 위치가 없으면 연결한 뒤 REST로 읽어야 그 사이 이벤트를 놓치지 않는다.
       if (!this.lastId) this.o.onReset();
@@ -79,7 +81,7 @@ export class EventStream {
       const parser = new SseParser();
       while (!this.stopped) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done || this.stopped) break;
         for (const e of parser.push(decoder.decode(value, { stream: true }))) this.handle(e);
       }
       return res.status;
