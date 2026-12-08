@@ -106,6 +106,7 @@ export function createApp(
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
+    const routines = new RoutineStore(db, user.id, config.timezone);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
       cwd,
@@ -117,6 +118,7 @@ export function createApp(
       tasks,
       runs,
       approvals,
+      routines,
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       onEvent: (botId, runId, e) => {
@@ -134,7 +136,6 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const routines = new RoutineStore(db, user.id, config.timezone);
     const s = { store, memory, bots, tasks, runs, approvals, events, chat, routines };
     scopes.set(user.id, s);
     return s;
