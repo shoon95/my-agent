@@ -3,42 +3,17 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ErrorText, TextField } from '@/shared/ui/ui';
-import { authApi } from '@/features/auth/api';
-import { ApiError } from '@/shared/api/client';
-import { deviceName, useAuth } from '@/features/auth/auth';
+import { useSignup } from '@/features/auth/hooks';
 import { space, text, useTheme } from '@/shared/ui/theme';
 
 export default function Signup() {
   const c = useTheme();
-  const { signIn } = useAuth();
+  const { signup, busy, error } = useSignup();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [signupCode, setSignupCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ field?: string; message: string } | null>(null);
-
-  async function submit() {
-    if (busy || !email || !password || !signupCode) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await signIn(await authApi.signup({ name, email, password, signupCode, device: deviceName() }));
-    } catch (e) {
-      if (!(e instanceof ApiError)) return setError({ message: '가입하지 못했어요.' });
-      const field =
-        e.code === 'bad_email' || e.code === 'email_taken'
-          ? 'email'
-          : e.code === 'weak_password'
-            ? 'password'
-            : e.code === 'bad_signup_code'
-              ? 'code'
-              : undefined;
-      setError({ field, message: e.message });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const submit = () => signup({ name, email, password, signupCode });
 
   const fieldError = (f: string) => (error?.field === f ? error.message : null);
 
