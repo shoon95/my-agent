@@ -57,6 +57,17 @@ test('만들기: 맞으면 저장하고 다음 실행을 서버 시간대로 알
   assert.deepEqual(saved?.schedule, daily);
 });
 
+test('만들기·바꾸기: kind=check면 알릴 게 있을 때만 도는 루틴이 되고, task로 되돌릴 수 있다', async () => {
+  const { store, call } = setup();
+  const interval = { kind: 'interval', minutes: 60 };
+  const r = await call('routine_create', { ...X, kind: 'check', quiet: true, schedule: interval });
+  assert.match(r.text, /60분마다 · 켜짐 · 알릴 게 있을 때만 · 조용히/);
+  const [saved] = store.list();
+  assert.equal(saved?.kind, 'check');
+  await call('routine_update', { id: saved?.id, kind: 'task' });
+  assert.equal(store.get(saved?.id as number)?.kind, 'task');
+});
+
 test("만들기: once의 at과 endAt은 'YYYY-MM-DDTHH:MM' 서버 시간대 시각으로 받는다", async () => {
   const { store, call } = setup();
   const r = await call('routine_create', {
