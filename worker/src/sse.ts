@@ -15,7 +15,7 @@ export class SseParser {
     this.buffer += chunk;
     if (!this.started && this.buffer.length > 0) {
       this.started = true;
-      if (this.buffer.startsWith('﻿')) this.buffer = this.buffer.slice(1);
+      if (this.buffer.startsWith('\uFEFF')) this.buffer = this.buffer.slice(1);
     }
     const out: SseEvent[] = [];
     for (;;) {
