@@ -3,8 +3,8 @@ import { API_URL, ApiError, request } from '@/shared/api/client';
 import { SseParser } from '@/shared/api/sse';
 
 export type Message = { id: number; role: 'user' | 'assistant'; text: string; botId: string; createdAt: number };
-/** botId는 일을 맡은 봇, fromBotId는 일을 맡긴 봇(할 일이 보이는 대화) */
-export type Task = { id: number; botId: string; fromBotId: string; title: string; status: 'running' | 'waiting_approval' | 'done' | 'failed'; createdAt: number };
+/** botId는 일을 맡은 봇, fromBotId는 일을 맡긴 봇(할 일이 보이는 대화). result는 끝난 일의 결과(4000자까지). */
+export type Task = { id: number; botId: string; fromBotId: string; title: string; status: 'running' | 'waiting_approval' | 'done' | 'failed'; result: string | null; createdAt: number; updatedAt: number };
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
 /** 봇 대화 한 번(사용자 메시지 하나에 답하기)의 진행 상태 */
 export type Run = { id: number; botId: string; status: RunStatus };
@@ -13,7 +13,9 @@ export const chatApi = {
   messages: (token: string, botId: string) =>
     request<{ messages: Message[] }>(`/v1/bots/${botId}/messages?limit=100`, { token }),
   runs: (token: string) => request<{ runs: Run[] }>('/v1/runs', { token }),
-  tasks: (token: string, status: Task['status']) => request<{ tasks: Task[] }>(`/v1/tasks?status=${status}`, { token }),
+  /** status를 비우면 모든 할 일(최근 것부터 limit개) */
+  tasks: (token: string, status?: Task['status'], limit = 50) =>
+    request<{ tasks: Task[] }>(`/v1/tasks?limit=${limit}${status ? `&status=${status}` : ''}`, { token }),
   sendChat,
 };
 
