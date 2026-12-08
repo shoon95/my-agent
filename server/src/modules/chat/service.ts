@@ -41,7 +41,8 @@ export type ChatOptions = {
   /** review 단계 도구를 검토할 가벼운 모델. 없으면 바로 사용자에게 묻는다. */
   lightModel?: string;
   /** 모든 이벤트를 받는다(회원 이벤트 채널 등). 여기서 난 오류는 실행을 멈추지 않는다. */
-  onEvent?: (botId: string, runId: number, e: ChatEvent) => void;
+  /** 방 실행이면 roomId도 준다(이벤트 채널에서 1:1 대화와 구분하도록). */
+  onEvent?: (botId: string, runId: number, e: ChatEvent, roomId?: number) => void;
 };
 
 /** 도구 묶음을 만들 때 넘기는 실행 정보 */
@@ -83,6 +84,8 @@ export type RoomTurn = {
   prompt: string;
   /** 답을 방 메시지로 저장하고 그 seq를 돌려준다. 실행 완료와 같은 트랜잭션 안에서 부른다. */
   saveReply: (botId: string, text: string, runId: number) => number;
+  /** 저장 트랜잭션이 끝난 뒤, 끝난 run 이벤트보다 먼저 부른다(방 화면이 답을 먼저 받게). */
+  afterSave?: () => void;
 };
 
 type RunInput = SendOptions & {
@@ -161,14 +164,14 @@ export class ChatService {
   async sendToRoom(botId: string, turn: RoomTurn): Promise<Run | undefined> {
     const bot = this.bot(botId);
     const run = this.opts.runs.create(bot.id, turn.seq, Date.now(), 'chat', false, turn.roomId);
-    const emit = this.emitter(bot.id, run.id, () => {});
+    const emit = this.emitter(bot.id, run.id, () => {}, turn.roomId);
     emit({ type: 'run', run });
     const input = { source: 'chat' as const, text: turn.prompt, userMessageId: turn.seq, runId: run.id };
     await this.enqueue(bot, { ...input, room: turn }, emit);
     return this.opts.runs.get(run.id);
   }
 
-  private emitter(botId: string, runId: number, listener: (e: ChatEvent) => void) {
+  private emitter(botId: string, runId: number, listener: (e: ChatEvent) => void, roomId?: number) {
     return (e: ChatEvent) => {
       try {
         listener(e);
@@ -176,7 +179,7 @@ export class ChatService {
         // 듣는 쪽 오류(연결 끊김 등)는 답 만들기를 멈추지 않는다.
       }
       try {
-        this.opts.onEvent?.(botId, runId, e);
+        this.opts.onEvent?.(botId, runId, e, roomId);
       } catch {
         // 이벤트 채널 오류도 답 만들기를 멈추지 않는다.
       }
@@ -220,6 +223,11 @@ export class ChatService {
       console.error('남은 승인 요청 정리 실패:', e);
     }
     if (answer) {
+      try {
+        input.room?.afterSave?.();
+      } catch (e) {
+        console.error('방 답 알림 실패:', e);
+      }
       if (answer.reply) emit({ type: 'done', message: answer.reply });
       if (answer.run) emit({ type: 'run', run: answer.run });
       // 루틴 지시에는 사용자가 새로 알려 준 것이 없으니 기억을 뽑지 않는다(가벼운 모델 호출도 아낀다).

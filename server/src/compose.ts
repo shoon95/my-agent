@@ -153,8 +153,8 @@ export function createApp(
         (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
-      onEvent: (botId, runId, e) => {
-        const { name, data } = toSse(e, { botId, runId });
+      onEvent: (botId, runId, e, roomId) => {
+        const { name, data } = toSse(e, roomId === undefined ? { botId, runId } : { botId, runId, roomId });
         events.publish(name, data);
         // 푸시는 기다리지 않는다. 보내다 실패해도 대화는 그대로 이어진다. 글 조각(text·tool)은 알림과 상관없다.
         if (e.type === 'text' || e.type === 'tool') return;
