@@ -134,7 +134,9 @@ test('reset은 끝나지 않은 할 일을 지우고, 진행 중 할 일 응답�
     fromBotId: 'assistant',
     title: `t${id}`,
     status,
+    result: null,
     createdAt: id,
+    updatedAt: id,
   });
   const s = play([
     ev('task', { botId: 'assistant', runId: 1, task: task(1, 'running') }),
