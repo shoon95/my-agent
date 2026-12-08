@@ -1,7 +1,15 @@
+import {
+  CALENDAR_API,
+  emailOf,
+  GOOGLE_AUTH_PARAMS,
+  GOOGLE_OAUTH,
+  googleCheck,
+} from '../../adapters/google/calendar.ts';
 import { type ListOptions, listTools, type McpTool } from '../../adapters/mcp/client.ts';
 import {
   authorizeUrl,
   discover,
+  type Login,
   type OAuthClient,
   type OAuthDeps,
   type OAuthServer,
@@ -16,13 +24,14 @@ import type { Db } from '../../infra/db.ts';
 import type { ToolRule } from '../bots/permissions.ts';
 import type { Vault } from '../vault/service.ts';
 import { checkUrl, type UrlPolicy } from './address.ts';
+import { GOOGLE_TOOLS } from './google.ts';
 import { connectionIdOf, headerValue, type RunConnection, toolName, toolRule } from './kit.ts';
 import type { PendingLogin, PendingLogins } from './oauth.ts';
 
 /** 회원 한 명이 둘 수 있는 연결 수 */
 export const MAX_CONNECTIONS = 20;
 
-/** mcp_http: 원격 MCP 서버(HTTP). google은 다음 이슈(OAuth)에서 쓴다. */
+/** mcp_http: 원격 MCP 서버(HTTP). google: Google 계정 로그인으로 붙인 캘린더(도구는 서버 안에 있다). */
 export type ConnectionKind = 'mcp_http' | 'google';
 
 /** 앱에 보이는 연결. 토큰 값은 없고 "설정됨"과 끝 4자(긴 값일 때만)만 있다. */
@@ -33,8 +42,11 @@ export type Connection = {
   url: string;
   enabled: boolean;
   auth: { header: string; set: boolean; hint: string | null } | null;
-  /** 로그인(OAuth)으로 붙인 연결. reauth_required면 갱신이 거절돼 다시 로그인해야 한다. 만료 시각은 접근 토큰의 것. */
-  oauth: { status: OAuthStatus; expiresAt: number | null } | null;
+  /**
+   * 로그인(OAuth)으로 붙인 연결. reauth_required면 갱신이 거절돼 다시 로그인해야 한다. 만료 시각은 접근 토큰의 것.
+   * account는 Google 연결이면 로그인한 계정 이메일(그 밖에는 null).
+   */
+  oauth: { status: OAuthStatus; expiresAt: number | null; account: string | null } | null;
   /** 마지막으로 받은 도구 목록(아직 받지 않았으면 null). 봇 설정에서는 mcp__c<id>__<name>으로 쓴다. */
   tools: McpTool[] | null;
   toolsFetchedAt: number | null;
@@ -73,10 +85,19 @@ const RESERVED_HEADERS = new Set(
 const MAX_TOKEN = 4096;
 
 export type OAuthStatus = 'connected' | 'reauth_required';
-/** DB의 oauth_json(비밀 아님) */
-type OAuthMeta = { server: OAuthServer; status: OAuthStatus; expiresAt: number | null };
-/** 보관함의 `connection:<id>:oauth`(JSON). 접근·갱신 토큰과 등록한 클라이언트 */
-type OAuthSecret = Omit<Tokens, 'expiresAt'> & { client: OAuthClient };
+/** DB의 oauth_json(비밀 아님). account는 Google 계정 이메일(Google 연결만) */
+type OAuthMeta = {
+  server: OAuthServer;
+  status: OAuthStatus;
+  expiresAt: number | null;
+  account?: string | null;
+};
+/** 보관함의 `connection:<id>:oauth`(JSON). 접근·갱신 토큰과 등록한 클라이언트(Google은 설정의 클라이언트를 써서 두지 않는다) */
+type OAuthSecret = Omit<Tokens, 'expiresAt' | 'idToken'> & { client?: OAuthClient };
+/** 끊기·지우기 때 폐기를 알리려고 먼저 읽어 둔 인가 서버·토큰·클라이언트 */
+type Held = { meta: OAuthMeta; secret: OAuthSecret; client: OAuthClient; kind: ConnectionKind };
+/** 운영자가 설정한 Google OAuth 클라이언트 */
+export type GoogleApp = { clientId: string; clientSecret: string };
 /** 만료가 이만큼 남으면 실행 직전에 갱신한다 */
 export const REFRESH_EARLY_MS = 60_000;
 
@@ -86,6 +107,9 @@ const oauthName = (id: number) => `connection:${id}:oauth`;
 const reauth = () =>
   new AppError('unavailable', 'oauth_reauth_required', '로그인이 끝났어요. 연결에서 다시 로그인해 주세요.');
 const isId = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
+/** 연결의 도구 목록. Google은 코드에 정한 목록이다. */
+const rowTools = (r: Row): McpTool[] | null =>
+  r.kind === 'google' ? GOOGLE_TOOLS : r.tools_json ? (JSON.parse(r.tools_json) as McpTool[]) : null;
 
 /** 한 회원의 바깥 서비스 연결과 봇별로 고른 연결. 토큰은 Vault에 암호화해 두고 행에는 이름만 둔다. */
 export class ConnectionStore {
@@ -94,16 +118,25 @@ export class ConnectionStore {
   private readonly vault: Vault;
   private readonly policy: UrlPolicy;
   private readonly mcp: ListOptions;
+  private readonly google: GoogleApp | undefined;
   /** 연결별로 진행 중인 토큰 갱신(여러 실행이 동시에 갱신하지 않게) */
   private readonly refreshing = new Map<number, Promise<string>>();
 
-  /** mcp는 도구 목록을 받을 때의 설정(테스트가 fetch·시간을 바꾼다). */
-  constructor(db: Db, userId: number, vault: Vault, policy: UrlPolicy = {}, mcp: ListOptions = {}) {
+  /** mcp는 도구 목록을 받을 때의 설정(테스트가 fetch·시간을 바꾼다. Google 호출도 이 fetch를 쓴다). google은 Google 클라이언트 설정. */
+  constructor(
+    db: Db,
+    userId: number,
+    vault: Vault,
+    policy: UrlPolicy = {},
+    mcp: ListOptions = {},
+    google?: GoogleApp,
+  ) {
     this.db = db;
     this.userId = userId;
     this.vault = vault;
     this.policy = policy;
     this.mcp = mcp;
+    this.google = google;
   }
 
   list(): Connection[] {
@@ -141,6 +174,40 @@ export class ConnectionStore {
   }
 
   /**
+   * 새 Google 연결 {name?}(기본 이름 Google). 만든 뒤 앱이 oauth/start로 로그인한다.
+   * 운영자가 Google 클라이언트를 설정하지 않았으면 503 google_unavailable.
+   */
+  createGoogle(raw: unknown, now = Date.now()): ToolsResult {
+    const o = body(raw ?? {}, ['name']);
+    const name = o.name === undefined ? 'Google' : checkName(o.name);
+    this.googleClient();
+    this.checkLimit();
+    const r = this.db
+      .prepare(
+        `INSERT INTO connections(user_id, kind, name, url, enabled, tools_json, tools_fetched_at, created_at, updated_at)
+         VALUES (?, 'google', ?, ?, 1, ?, ?, ?, ?)`,
+      )
+      .run(this.userId, name, CALENDAR_API, JSON.stringify(GOOGLE_TOOLS), now, now, now);
+    return { connection: this.get(Number(r.lastInsertRowid)) as Connection, toolsError: null };
+  }
+
+  /** 설정의 Google 클라이언트. 없으면 503 google_unavailable. */
+  private googleClient(): OAuthClient {
+    if (!this.google)
+      throw new AppError(
+        'unavailable',
+        'google_unavailable',
+        '운영자가 서버에 GOOGLE_CLIENT_ID와 GOOGLE_CLIENT_SECRET을 설정해야 Google을 연결할 수 있어요.',
+      );
+    return { id: this.google.clientId, secret: this.google.clientSecret, method: 'client_secret_post' };
+  }
+
+  /** 토큰 요청·폐기에 쓸 클라이언트. Google은 그때의 설정 값, 그 밖에는 등록 때 받아 봉인한 값이다. */
+  private clientOf(r: Row, s: OAuthSecret): OAuthClient {
+    return r.kind === 'google' ? this.googleClient() : (s.client as OAuthClient);
+  }
+
+  /**
    * MCP 서버에서 도구 목록을 다시 받아 저장한다. 붙기 직전에 주소를 다시 검사한다(DNS가 바뀌었을 수 있다).
    * 실패하면 전에 받은 목록을 그대로 두고 toolsError에 까닭을 담는다.
    */
@@ -148,6 +215,8 @@ export class ConnectionStore {
     const r = this.row(id);
     if (!r) throw notFound();
     let toolsError: ToolsResult['toolsError'] = null;
+    // Google 도구는 코드에 있어(rowTools) 받을 것이 없다.
+    if (r.kind === 'google') return { connection: this.get(id) as Connection, toolsError };
     try {
       const headers = await this.headers(r, now);
       const tools = await listTools(await checkUrl(r.url, this.policy), headers, this.mcp);
@@ -187,6 +256,21 @@ export class ConnectionStore {
     const out: RunConnection[] = [];
     for (const r of rows) {
       try {
+        if (r.kind === 'google') {
+          // 지금 쓸 수 있는지(로그인·갱신)만 미리 보고, 토큰은 도구 호출마다 받는다(오래 도는 실행에서도 갱신되게).
+          await this.googleToken(r.id, false);
+          const google = { token: (fresh: boolean) => this.googleToken(r.id, fresh), fetch: this.mcp.fetch };
+          out.push({
+            id: r.id,
+            name: r.name,
+            url: r.url,
+            headers: {},
+            tools: GOOGLE_TOOLS,
+            bots: JSON.parse(r.bots),
+            google,
+          });
+          continue;
+        }
         const url = await checkUrl(r.url, this.policy);
         const tools = r.tools_json ? (JSON.parse(r.tools_json) as McpTool[]) : [];
         out.push({
@@ -203,6 +287,13 @@ export class ConnectionStore {
       }
     }
     return out;
+  }
+
+  /** Google 캘린더 도구가 호출마다 쓰는 접근 토큰. fresh면 만료 전이라도 갱신한다(API가 401을 준 뒤). */
+  private googleToken(id: number, fresh: boolean): Promise<string> {
+    const r = this.row(id);
+    if (!r?.oauth_json) return Promise.reject(notLoggedIn());
+    return this.accessToken(id, Date.now(), fresh);
   }
 
   /** 연결의 인증 헤더. 실행·목록 받기 직전에만 토큰을 푼다(로그인 연결은 필요하면 갱신). 풀 수 없으면 AppError(값 없이). */
@@ -232,6 +323,7 @@ export class ConnectionStore {
 
   /**
    * 로그인 시작 → 브라우저로 열 인가 주소. 인가 서버를 찾고 앱을 등록한 뒤 일회용 state와 PKCE를 만든다.
+   * Google 연결은 찾기·등록 없이 고정 인가 서버와 설정의 클라이언트를 쓴다(갱신 토큰을 받도록 offline·consent).
    * PUBLIC_URL이 없으면 503 public_url_missing, SECRETS_KEY가 없으면 503 secrets_unavailable.
    */
   async oauthStart(id: number, logins: PendingLogins, now = Date.now()): Promise<{ authorizeUrl: string }> {
@@ -239,12 +331,19 @@ export class ConnectionStore {
     this.vault.assertReady();
     const r = this.row(id);
     if (!r) throw notFound();
-    const deps = this.oauthDeps();
-    const server = await discover(await checkUrl(r.url, this.policy), deps);
-    const login = await register(server, redirectUri, deps);
+    let login: Login;
+    let extra: Record<string, string> = {};
+    if (r.kind === 'google') {
+      // 인가 주소에는 id만 필요하다. 클라이언트 비밀은 진행 중 로그인에도 두지 않고 마무리 때 설정에서 읽는다.
+      login = { server: GOOGLE_OAUTH, client: { id: this.googleClient().id, method: 'client_secret_post' } };
+      extra = GOOGLE_AUTH_PARAMS;
+    } else {
+      const deps = this.oauthDeps(r.kind);
+      login = await register(await discover(await checkUrl(r.url, this.policy), deps), redirectUri, deps);
+    }
     const { verifier, challenge } = pkce();
     const state = logins.add({ userId: this.userId, connectionId: id, ...login, verifier, redirectUri }, now);
-    return { authorizeUrl: authorizeUrl(login, redirectUri, state, challenge) };
+    return { authorizeUrl: authorizeUrl(login, redirectUri, state, challenge, extra) };
   }
 
   /** 콜백에서 받은 code를 토큰으로 바꿔 봉인하고 도구 목록을 다시 받는다. 정적 토큰이 있었으면 지운다. */
@@ -257,18 +356,16 @@ export class ConnectionStore {
       code_verifier: p.verifier,
       redirect_uri: p.redirectUri,
     };
-    const t = await token(p, grant, this.oauthDeps(), now);
+    const google = r.kind === 'google';
+    const client = google ? this.googleClient() : p.client;
+    const t = await token({ server: p.server, client }, grant, this.oauthDeps(r.kind), now);
+    const meta: OAuthMeta = { server: p.server, status: 'connected', expiresAt: t.expiresAt };
+    if (google) meta.account = emailOf(t.idToken);
     this.transaction(() => {
       // 토큰을 받는 사이 연결을 지웠으면 보관함에 주인 없는 토큰을 남기지 않는다.
       if (!this.row(r.id)) throw notFound();
       this.vault.remove(this.userId, secretName(r.id));
-      this.saveOAuth(
-        r.id,
-        { server: p.server, status: 'connected', expiresAt: t.expiresAt },
-        t,
-        p.client,
-        now,
-      );
+      this.saveOAuth(r.id, meta, t, google ? undefined : p.client, now);
     });
     return this.refresh(r.id, now);
   }
@@ -292,11 +389,13 @@ export class ConnectionStore {
     return connection;
   }
 
-  private oauthDeps(): OAuthDeps {
-    return { check: (raw) => checkUrl(raw, this.policy), fetch: this.mcp.fetch };
+  /** Google 연결은 고정 Google 주소만 부르므로 DNS 검사 대신 그 주소인지만 본다. */
+  private oauthDeps(kind: ConnectionKind): OAuthDeps {
+    const check = kind === 'google' ? googleCheck : (raw: unknown) => checkUrl(raw, this.policy);
+    return { check, fetch: this.mcp.fetch };
   }
 
-  private saveOAuth(id: number, meta: OAuthMeta, t: Tokens, client: OAuthClient, now: number) {
+  private saveOAuth(id: number, meta: OAuthMeta, t: Tokens, client: OAuthClient | undefined, now: number) {
     const secret: OAuthSecret = { accessToken: t.accessToken, refreshToken: t.refreshToken, client };
     this.vault.put(this.userId, oauthName(id), JSON.stringify(secret), now, false);
     this.db
@@ -321,26 +420,27 @@ export class ConnectionStore {
   }
 
   /**
-   * 접근 토큰. 만료가 REFRESH_EARLY_MS 안이면 갱신하되, 같은 연결의 갱신은 한 번만 보내고 함께 기다린다.
+   * 접근 토큰. 만료가 REFRESH_EARLY_MS 안이면(fresh면 언제나) 갱신하되, 같은 연결의 갱신은 한 번만 보내고 함께 기다린다.
    * 만료와 상태는 부르는 쪽이 앞서 읽은 행이 아니라 지금 행으로 본다(그사이 다른 갱신이 끝났을 수 있다).
    */
-  private accessToken(id: number, now: number): Promise<string> {
+  private accessToken(id: number, now: number, fresh = false): Promise<string> {
     const r = this.row(id);
     if (!r?.oauth_json) return Promise.reject(reauth());
     const meta = JSON.parse(r.oauth_json) as OAuthMeta;
     if (meta.status !== 'connected') return Promise.reject(reauth());
     const secret = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
-    if (meta.expiresAt === null || meta.expiresAt - now > REFRESH_EARLY_MS)
+    if (!fresh && (meta.expiresAt === null || meta.expiresAt - now > REFRESH_EARLY_MS))
       return Promise.resolve(secret.accessToken);
     let p = this.refreshing.get(r.id);
     if (!p) {
-      p = this.renew(r.id, meta, secret, now).finally(() => this.refreshing.delete(r.id));
+      p = this.renew(r, meta, secret, now).finally(() => this.refreshing.delete(r.id));
       this.refreshing.set(r.id, p);
     }
     return p;
   }
 
-  private async renew(id: number, meta: OAuthMeta, s: OAuthSecret, now: number): Promise<string> {
+  private async renew(r: Row, meta: OAuthMeta, s: OAuthSecret, now: number): Promise<string> {
+    const id = r.id;
     const stillValid = meta.expiresAt !== null && meta.expiresAt > now;
     try {
       if (!s.refreshToken) {
@@ -348,7 +448,8 @@ export class ConnectionStore {
         throw new AppError('invalid', 'oauth_invalid_grant', '갱신 토큰이 없어요.');
       }
       const grant = { grant_type: 'refresh_token', refresh_token: s.refreshToken };
-      const t = await token({ server: meta.server, client: s.client }, grant, this.oauthDeps(), now);
+      const client = this.clientOf(r, s);
+      const t = await token({ server: meta.server, client }, grant, this.oauthDeps(r.kind), now);
       this.transaction(() => {
         // 갱신하는 사이 끊었거나 다시 로그인했으면 덮어쓰지 않는다.
         if (this.row(id)?.oauth_json === JSON.stringify(meta))
@@ -368,20 +469,20 @@ export class ConnectionStore {
   }
 
   /** 폐기에 쓸 인가 서버와 토큰. 토큰을 풀 수 없으면 undefined. */
-  private oauthHeld(r: Row): { meta: OAuthMeta; secret: OAuthSecret } | undefined {
+  private oauthHeld(r: Row): Held | undefined {
     try {
       const meta = JSON.parse(r.oauth_json as string) as OAuthMeta;
-      return { meta, secret: JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret };
+      const secret = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
+      return { meta, secret, client: this.clientOf(r, secret), kind: r.kind };
     } catch {
       return undefined;
     }
   }
 
-  private async revokeQuietly(held: { meta: OAuthMeta; secret: OAuthSecret } | undefined) {
+  private async revokeQuietly(held: Held | undefined) {
     if (!held) return;
-    const { meta, secret: s } = held;
     try {
-      await revoke({ server: meta.server, client: s.client }, s, this.oauthDeps());
+      await revoke({ server: held.meta.server, client: held.client }, held.secret, this.oauthDeps(held.kind));
     } catch {}
   }
 
@@ -390,6 +491,8 @@ export class ConnectionStore {
     const o = body(raw, ['name', 'enabled', 'auth']);
     const cur = this.row(id);
     if (!cur) throw notFound();
+    if (cur.kind === 'google' && o.auth !== undefined)
+      throw bad('Google 연결은 토큰을 넣지 않고 로그인으로 연결해요.');
     const name = o.name === undefined ? cur.name : checkName(o.name);
     if (o.enabled !== undefined && typeof o.enabled !== 'boolean') throw bad('enabled는 true·false예요.');
     const enabled = o.enabled === undefined ? cur.enabled : Number(o.enabled);
@@ -478,7 +581,7 @@ export class ConnectionStore {
       enabled: r.enabled === 1,
       auth: auth || null,
       oauth: r.oauth_json ? pickOAuth(JSON.parse(r.oauth_json) as OAuthMeta) : null,
-      tools: r.tools_json ? (JSON.parse(r.tools_json) as McpTool[]) : null,
+      tools: rowTools(r),
       toolsFetchedAt: r.tools_fetched_at,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -498,7 +601,13 @@ export class ConnectionStore {
   }
 }
 
-const pickOAuth = (m: OAuthMeta) => ({ status: m.status, expiresAt: m.expiresAt });
+const pickOAuth = ({ status, expiresAt, account }: OAuthMeta) => ({
+  status,
+  expiresAt,
+  account: account ?? null,
+});
+const notLoggedIn = () =>
+  new AppError('unavailable', 'oauth_not_connected', '아직 로그인하지 않은 연결이에요. 로그인해 주세요.');
 const notFound = () => new AppError('not_found', 'not_found', '없는 연결이에요.');
 
 function body(raw: unknown, keys: string[]): Record<string, unknown> {

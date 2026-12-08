@@ -43,6 +43,7 @@ const EXPECTED: Row[] = [
   ['DELETE', '/v1/memory/:id', false],
   ['GET', '/v1/connections', false],
   ['POST', '/v1/connections', false],
+  ['POST', '/v1/connections/google', false],
   ['POST', '/v1/connections/:id/refresh', false],
   ['PATCH', '/v1/connections/:id', false],
   ['DELETE', '/v1/connections/:id', false],

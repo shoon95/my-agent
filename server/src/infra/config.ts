@@ -30,6 +30,8 @@ export type Config = {
   mcpAllowPrivateHosts?: string[];
   /** 폰·브라우저가 이 서버에 닿는 공개 주소(끝 / 없이). MCP 로그인(OAuth) 콜백 주소를 만든다. 없으면 로그인 연결만 503. */
   publicUrl?: string;
+  /** Google 계정 연결(캘린더)에 쓰는 OAuth 클라이언트. 둘 다 있을 때만. 없으면 Google 연결만 503. */
+  google?: { clientId: string; clientSecret: string };
 };
 
 export class ConfigError extends Error {}
@@ -65,6 +67,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mcpAllowHttp: env.MCP_ALLOW_HTTP?.trim() === '1',
     mcpAllowPrivateHosts: list(env.MCP_ALLOW_PRIVATE_HOSTS).map((h) => h.toLowerCase().replace(/\.$/, '')),
     publicUrl: parsePublicUrl(env.PUBLIC_URL),
+    google: parseGoogle(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
     port,
     host: env.HOST || '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR || './data'),
@@ -105,6 +108,15 @@ function parseSecretsKey(raw: string | undefined): Buffer | undefined {
   throw new ConfigError(
     'SECRETS_KEY는 32바이트 키를 hex(64자) 또는 base64(44자)로 넣어야 해요. 예: openssl rand -hex 32',
   );
+}
+
+/** GOOGLE_CLIENT_ID·GOOGLE_CLIENT_SECRET은 함께 넣거나 함께 비운다. 하나만 있으면 서버를 띄우지 않는다(값은 오류에 넣지 않는다). */
+function parseGoogle(id: string | undefined, secret: string | undefined): Config['google'] {
+  const [clientId, clientSecret] = [id?.trim() ?? '', secret?.trim() ?? ''];
+  if (!clientId && !clientSecret) return undefined;
+  if (!clientId || !clientSecret)
+    throw new ConfigError('GOOGLE_CLIENT_ID와 GOOGLE_CLIENT_SECRET은 함께 넣어야 해요(하나만 넣었어요).');
+  return { clientId, clientSecret };
 }
 
 /** PUBLIC_URL: http(s) 주소(쿼리·# 없이). 끝의 /는 뗀다. 형식이 틀리면 서버를 띄우지 않는다. */

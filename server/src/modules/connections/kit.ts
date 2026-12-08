@@ -1,6 +1,8 @@
 import type { ToolKit } from '../../adapters/claude/runner.ts';
+import type { CalendarDeps } from '../../adapters/google/calendar.ts';
 import type { McpTool } from '../../adapters/mcp/client.ts';
 import { belowFloor, type ToolGrant, type ToolRule } from '../bots/permissions.ts';
+import { calendarServer } from './google.ts';
 
 /** SDK에 넘기는 MCP 서버 이름. 사용자가 정한 연결 이름 대신 id로 만들어 도구 이름이 mcp__c<id>__<도구>가 된다. */
 export const serverName = (id: number) => `c${id}`;
@@ -37,13 +39,15 @@ export type RunConnection = {
   tools: McpTool[];
   /** 이 연결을 고른 봇 id */
   bots: string[];
+  /** Google 연결이면 캘린더 도구가 호출마다 쓸 토큰·fetch. 이때 url·headers는 쓰지 않는다. */
+  google?: CalendarDeps;
 };
 
 /**
  * 연결 하나를 runner 도구 묶음으로. 연결을 고른 봇만 쓴다.
- * botId가 없으면 답하는 봇(mainBotId)이다.
+ * botId가 없으면 답하는 봇(mainBotId)이다. timeZone은 Google 캘린더 일정에 붙이는 회원 시간대다.
  */
-export function connectionKit(c: RunConnection, mainBotId: string): ToolKit {
+export function connectionKit(c: RunConnection, mainBotId: string, timeZone = 'UTC'): ToolKit {
   const prefix = `mcp__${serverName(c.id)}__`;
   const known = new Map(c.tools.map((t) => [toolName(c.id, t.name), t]));
   const attached = (botId: string | undefined) => c.bots.includes(botId ?? mainBotId);
@@ -67,7 +71,10 @@ export function connectionKit(c: RunConnection, mainBotId: string): ToolKit {
     },
     openTools: () => [...known.keys()],
     check: () => undefined,
-    build: () => ({ type: 'http', url: c.url, headers: c.headers }),
+    build: (names) =>
+      c.google
+        ? calendarServer(serverName(c.id), c.google, timeZone, (t) => names.includes(toolName(c.id, t)))
+        : { type: 'http', url: c.url, headers: c.headers },
     describe(tool) {
       const t = known.get(tool);
       return t

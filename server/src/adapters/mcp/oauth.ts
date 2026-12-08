@@ -19,8 +19,8 @@ export type OAuthServer = {
   tokenEndpoint: string;
   registrationEndpoint?: string;
   revocationEndpoint?: string;
-  /** 토큰을 쓸 MCP 서버(RFC 8707 resource) */
-  resource: string;
+  /** 토큰을 쓸 MCP 서버(RFC 8707 resource). 고정 인가 서버(Google)는 보내지 않는다. */
+  resource?: string;
   scope?: string;
 };
 
@@ -34,7 +34,13 @@ export type OAuthClient = {
 /** 인가 서버와 거기 등록한 클라이언트 */
 export type Login = { server: OAuthServer; client: OAuthClient };
 
-export type Tokens = { accessToken: string; refreshToken?: string; expiresAt: number | null };
+/** idToken은 OpenID 서버가 함께 준 경우만(계정 이메일을 읽는 데 쓰고 저장하지 않는다) */
+export type Tokens = {
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt: number | null;
+  idToken?: string;
+};
 
 const TIMEOUT_MS = 10_000;
 const MAX_BYTES = 100_000;
@@ -195,11 +201,13 @@ export function pkce(): { verifier: string; challenge: string } {
   return { verifier, challenge: createHash('sha256').update(verifier).digest('base64url') };
 }
 
+/** extra는 서비스마다 더 붙이는 인가 매개변수(예: Google의 access_type=offline) */
 export function authorizeUrl(
   { server, client }: Login,
   redirectUri: string,
   state: string,
   challenge: string,
+  extra: Record<string, string> = {},
 ) {
   const u = new URL(server.authorizationEndpoint);
   const q = {
@@ -209,8 +217,9 @@ export function authorizeUrl(
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    resource: server.resource,
+    ...(server.resource ? { resource: server.resource } : {}),
     ...(server.scope ? { scope: server.scope } : {}),
+    ...extra,
   };
   for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v);
   return u.href;
@@ -218,7 +227,8 @@ export function authorizeUrl(
 
 /** 토큰·폐기 주소에 보낼 폼. 등록 때 정한 방식으로 클라이언트를 인증한다. */
 function form({ server, client }: Login, params: Record<string, string>): RequestInit {
-  const body = new URLSearchParams({ ...params, resource: server.resource });
+  const body = new URLSearchParams(params);
+  if (server.resource) body.set('resource', server.resource);
   // Basic 헤더로 인증할 때는 본문에 client_id를 겹쳐 보내지 않는다(RFC 6749 §2.3).
   const basic = Boolean(client.secret) && client.method === 'client_secret_basic';
   if (!basic) body.set('client_id', client.id);
@@ -258,6 +268,7 @@ export async function token(
     accessToken: access,
     refreshToken: refresh && TOKEN_TEXT.test(refresh) ? refresh : params.refresh_token,
     expiresAt: typeof ttl === 'number' && ttl > 0 ? now + Math.floor(ttl * 1000) : null,
+    idToken: str(r.json?.id_token),
   };
 }
 
