@@ -11,6 +11,10 @@ export type ChatOptions = {
   cwd: string;
   userName: string;
   timezone: string;
+  /** 시스템 프롬프트에 붙일 기억 목록 */
+  memoryBlock?: () => string;
+  /** 답이 기록된 뒤 부른다(기억 추출 등). 기다리지 않는다. */
+  onReply?: (userText: string, replyText: string) => void;
 };
 
 /** 저장된 세션 파일이 없어서(서버 이전·컨테이너 재생성 등) 이어 갈 수 없다는 오류인지 */
@@ -113,6 +117,7 @@ export class ChatService {
       return null;
     }
     emit({ type: 'done', message: reply });
+    this.opts.onReply?.(text, done.text);
     return reply;
   }
 
@@ -122,6 +127,9 @@ export class ChatService {
       `너는 ${this.opts.userName}의 개인 비서다. 한국어로 짧고 분명하게 답한다.`,
       '모르는 것은 추측하지 말고 웹 검색으로 확인하거나 모른다고 말한다.',
       `지금 시각: ${now} (${this.opts.timezone})`,
-    ].join('\n');
+      this.opts.memoryBlock?.() ?? '',
+    ]
+      .filter(Boolean)
+      .join('\n');
   }
 }

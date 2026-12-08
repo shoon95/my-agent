@@ -15,6 +15,7 @@ const app = createApp(
     host: '127.0.0.1',
     dataDir: ':memory:',
     mainModel: 'sonnet',
+    lightModel: 'haiku',
     userName: '사용자',
     timezone: 'UTC',
   },
@@ -50,7 +51,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 2);
+  assert.equal(body.schemaVersion, 3);
 });
 
 test('없는 경로는 404', async () => {
@@ -88,7 +89,8 @@ test('/v1/chat은 SSE로 user → text → done을 보내고, 기록과 사용�
   const usage = (await (await fetch(`${base}/v1/usage`, { headers: auth })).json()) as {
     today: { requests: number };
   };
-  assert.equal(usage.today.requests, 1);
+  // 대화 1번 + (끝났다면) 기억 추출 1번
+  assert.ok(usage.today.requests >= 1);
 });
 
 test('/v1/chat은 빈 메시지와 JSON이 아닌 본문을 400으로 거절한다', async () => {
@@ -118,6 +120,19 @@ test('읽을 수 없는 경로는 400이고 서버는 계속 응답한다', asyn
   });
   assert.match(status, / 400 /);
   assert.equal((await fetch(`${base}/health`)).status, 200);
+});
+
+test('/v1/memory로 기억을 보고 지운다', async () => {
+  app.memory.apply([{ op: 'add', content: '테스트 사실', category: 'other' }], new Set());
+  const list = (await (await fetch(`${base}/v1/memory`, { headers: auth })).json()) as {
+    memories: { id: number; content: string }[];
+  };
+  const target = list.memories.find((m) => m.content === '테스트 사실');
+  assert.ok(target);
+  const del = await fetch(`${base}/v1/memory/${target.id}`, { method: 'DELETE', headers: auth });
+  assert.equal(del.status, 200);
+  const again = await fetch(`${base}/v1/memory/${target.id}`, { method: 'DELETE', headers: auth });
+  assert.equal(again.status, 404);
 });
 
 test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {

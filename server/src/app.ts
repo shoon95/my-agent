@@ -6,9 +6,10 @@ import { ASSISTANT_ID, ChatService } from './chat.ts';
 import type { Config } from './config.ts';
 import { type Db, schemaVersion } from './db.ts';
 import { HttpError, openSse, Router, readJson } from './http.ts';
+import { MemoryService } from './memory.ts';
 import { Store } from './store.ts';
 
-export type App = { server: Server; router: Router; db: Db; chat: ChatService };
+export type App = { server: Server; router: Router; db: Db; chat: ChatService; memory: MemoryService };
 
 const MAX_MESSAGE_CHARS = 20_000;
 
@@ -20,11 +21,14 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 작업 폴더를 따로 둔다.
   const workspace = config.dataDir === ':memory:' ? process.cwd() : path.join(config.dataDir, 'workspace');
   if (config.dataDir !== ':memory:') fs.mkdirSync(workspace, { recursive: true });
+  const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd: workspace });
   const chat = new ChatService(store, runner, {
     model: config.mainModel,
     cwd: workspace,
     userName: config.userName,
     timezone: config.timezone,
+    memoryBlock: () => memory.promptBlock(),
+    onReply: (userText, replyText) => void memory.learn(userText, replyText),
   });
 
   // 배포 상태 확인용. 인증 없이 열려 있으니 민감한 정보는 넣지 않는다.
@@ -63,8 +67,16 @@ export function createApp(config: Config, db: Db, runner: AgentRunner = new SdkR
     return { today: store.usageSince(day), month: store.usageSince(month) };
   });
 
+  /** 비서가 기억하는 사실. 앱에서 보고 지울 수 있다. */
+  router.get('/v1/memory', () => ({ memories: memory.list() }));
+
+  router.delete('/v1/memory/:id', ({ params }) => {
+    if (!memory.remove(Number(params.id))) throw new HttpError(404, 'not_found', '없는 기억이에요.');
+    return { ok: true };
+  });
+
   const server = createServer(router.handle);
-  return { server, router, db, chat };
+  return { server, router, db, chat, memory };
 }
 
 /** 목록 쿼리: limit은 1~200 정수(기본 50), before는 양의 정수일 때만 쓴다. */
