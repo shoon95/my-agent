@@ -7,6 +7,8 @@ import { FakeRunner } from './fake-runner.ts';
 
 const SIGNUP = 'signup-code-123456';
 const runner = new FakeRunner();
+/** 보낸 푸시(네트워크로 나가지 않는다) */
+const pushes: { to: string; title: string; body: string; data: Record<string, unknown> }[] = [];
 let TOKEN = '';
 let base = '';
 const app = createApp(
@@ -25,7 +27,14 @@ const app = createApp(
   },
   openDb(':memory:'),
   runner,
-  { pingMs: 50 },
+  {
+    pingMs: 50,
+    pushFetch: async (_url, init) => {
+      const body = JSON.parse(String(init.body)) as typeof pushes;
+      pushes.push(...body);
+      return new Response(JSON.stringify({ data: body.map(() => ({ status: 'ok' })) }));
+    },
+  },
 );
 let auth: Record<string, string> = {};
 
@@ -97,7 +106,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 7);
+  assert.equal(body.schemaVersion, 8);
 });
 
 test('없는 경로는 404', async () => {
@@ -401,6 +410,123 @@ test('/v1/approvals로 승인 요청을 보고 답하면 기다리던 대화가 
     assert.equal((await fetch(`${base}/v1/approvals?status=nope`, { headers: auth })).status, 400);
   } finally {
     runner.gateCall = undefined;
+  }
+});
+
+test('/v1/push-token은 이 세션의 토큰을 등록·삭제하고, 모양이 틀리면 400', async () => {
+  const put = (body: unknown, headers = auth) =>
+    fetch(`${base}/v1/push-token`, { method: 'PUT', headers, body: JSON.stringify(body) });
+  assert.equal((await put({ token: 'x' }, {})).status, 401);
+  const bad = await put({ token: 'not-a-token' });
+  assert.equal(bad.status, 400);
+  assert.equal(((await bad.json()) as { error: { code: string } }).error.code, 'bad_push_token');
+  const ok = await put({ token: 'ExpoPushToken[app-test]' });
+  assert.deepEqual(await ok.json(), { ok: true });
+  const me = (await (await fetch(`${base}/v1/me`, { headers: auth })).json()) as { user: { id: number } };
+  const tokens = () =>
+    app.db.prepare('SELECT token FROM push_tokens WHERE user_id = ?').all(me.user.id) as { token: string }[];
+  assert.deepEqual(
+    tokens().map((r) => r.token),
+    ['ExpoPushToken[app-test]'],
+  );
+  assert.equal((await fetch(`${base}/v1/push-token`, { method: 'DELETE', headers: auth })).status, 200);
+  assert.deepEqual(tokens(), []);
+});
+
+test('승인 요청은 앱이 이벤트 채널에 붙어 있어도 푸시 한 번, 답은 붙어 있으면 푸시하지 않는다', async () => {
+  pushes.length = 0;
+  const token = 'ExpoPushToken[app-approval]';
+  await fetch(`${base}/v1/push-token`, { method: 'PUT', headers: auth, body: JSON.stringify({ token }) });
+  runner.gateCall = { tool: 'Write', input: { file_path: 'secret.txt' }, level: 'ask' };
+  try {
+    const live = await fetch(`${base}/v1/events`, { headers: auth });
+    const reading = readSse(live, runDone);
+    const chat = fetch(`${base}/v1/chat`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ text: '써 줘' }),
+    });
+    for (let i = 0; i < 100 && !pushes.length; i++) await new Promise((r) => setTimeout(r, 10));
+    const id = pushes[0]?.data.approvalId;
+    await fetch(`${base}/v1/approvals/${id}`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    await (await chat).text();
+    await reading;
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0].to, token);
+    assert.equal(pushes[0].data.type, 'approval');
+    assert.ok(!JSON.stringify(pushes[0]).includes('secret.txt'));
+  } finally {
+    runner.gateCall = undefined;
+    await fetch(`${base}/v1/push-token`, { method: 'DELETE', headers: auth });
+  }
+});
+
+test('이벤트 채널이 끊겨 있으면 답이 끝났을 때 푸시 한 번', async () => {
+  pushes.length = 0;
+  await fetch(`${base}/v1/push-token`, {
+    method: 'PUT',
+    headers: auth,
+    body: JSON.stringify({ token: 'ExpoPushToken[app-reply]' }),
+  });
+  try {
+    await (
+      await fetch(`${base}/v1/chat`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ text: '안녕' }),
+      })
+    ).text();
+    for (let i = 0; i < 50 && !pushes.length; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(pushes.length, 1);
+    assert.deepEqual(pushes[0].data, { type: 'reply', botId: 'assistant', runId: pushes[0].data.runId });
+    assert.equal(pushes[0].body, '답이 왔어요.');
+  } finally {
+    await fetch(`${base}/v1/push-token`, { method: 'DELETE', headers: auth });
+  }
+});
+
+test('실행 중 오류가 나도 답이 나오면 답 푸시만, 실행이 실패로 끝나면 실패 푸시 한 번', async () => {
+  pushes.length = 0;
+  await fetch(`${base}/v1/push-token`, {
+    method: 'PUT',
+    headers: auth,
+    body: JSON.stringify({ token: 'ExpoPushToken[app-error]' }),
+  });
+  const original = runner.next;
+  const chat = async (text: string) =>
+    (
+      await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: JSON.stringify({ text }) })
+    ).text();
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 10));
+  };
+  try {
+    runner.next = (opts, n) => [{ type: 'error', message: '잠깐 오류' }, ...original(opts, n)];
+    await chat('되살아나기');
+    await settle();
+    assert.deepEqual(
+      pushes.map((p) => p.data.type),
+      ['reply'],
+    );
+    pushes.length = 0;
+    runner.next = () => [
+      { type: 'error', message: '첫 오류' },
+      { type: 'error', message: '둘째 오류' },
+    ];
+    await chat('실패하기');
+    await settle();
+    assert.deepEqual(
+      pushes.map((p) => [p.data.type, p.body]),
+      [['error', '답을 만들지 못했어요.']],
+    );
+  } finally {
+    runner.next = original;
+    await fetch(`${base}/v1/push-token`, { method: 'DELETE', headers: auth });
   }
 });
 

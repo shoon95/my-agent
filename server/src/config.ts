@@ -18,6 +18,8 @@ export type Config = {
   trustedProxies: string[];
   /** 한 회원이 동시에 돌릴 수 있는 봇 대화 수 */
   maxConcurrentRuns: number;
+  /** Expo 푸시 보안 설정을 켰을 때 쓰는 접근 토큰. 없으면 토큰 없이 보낸다. */
+  expoAccessToken?: string;
 };
 
 export class ConfigError extends Error {}
@@ -59,5 +61,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .map((a) => a.trim())
       .filter(Boolean),
     maxConcurrentRuns,
+    expoAccessToken: env.EXPO_ACCESS_TOKEN?.trim() || undefined,
   };
 }

@@ -59,3 +59,12 @@ test('듣는 쪽 하나가 오류를 내도 다른 쪽은 이벤트를 받는다
   hub.publish('x', 1);
   assert.deepEqual(got, [1]);
 });
+
+test('listenerCount는 지금 붙어 있는 연결 수다', () => {
+  const hub = new EventHub();
+  assert.equal(hub.listenerCount, 0);
+  const sub = hub.subscribe(undefined, noop);
+  assert.equal(hub.listenerCount, 1);
+  sub.unsubscribe();
+  assert.equal(hub.listenerCount, 0);
+});

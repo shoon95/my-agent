@@ -101,9 +101,10 @@ export class Accounts {
     return toUser(row);
   }
 
+  /** 로그아웃하면 세션이 지워지고, 그 세션의 푸시 토큰도 함께 지워진다. */
   logout(header: string | undefined): void {
-    const m = /^Bearer (.+)$/.exec(header ?? '');
-    if (m) this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(m[1]));
+    const hash = sessionHash(header);
+    if (hash) this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hash);
   }
 
   /** 이 회원이 로그인한 기기 목록 */
@@ -125,6 +126,12 @@ export class Accounts {
 
 function toUser(r: UserRow): User {
   return { id: r.id, email: r.email, name: r.name, createdAt: r.created_at };
+}
+
+/** `Authorization: Bearer <세션 토큰>`의 세션 키(sessions.token_hash). 헤더가 없으면 null. */
+export function sessionHash(header: string | undefined): string | null {
+  const m = /^Bearer (.+)$/.exec(header ?? '');
+  return m ? sha256(m[1]) : null;
 }
 
 function sha256(s: string): string {

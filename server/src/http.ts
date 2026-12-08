@@ -46,6 +46,10 @@ export class Router {
     return this.add('POST', path, handler, false);
   }
 
+  put(path: string, handler: Handler) {
+    return this.add('PUT', path, handler, false);
+  }
+
   patch(path: string, handler: Handler) {
     return this.add('PATCH', path, handler, false);
   }
@@ -75,7 +79,7 @@ export class Router {
       res.setHeader('access-control-allow-origin', origin);
       // last-event-id: 웹 앱이 이벤트 채널(/v1/events)에 다시 붙을 때 놓친 위치를 보낸다.
       res.setHeader('access-control-allow-headers', 'authorization, content-type, accept, last-event-id');
-      res.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE');
+      res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
       res.setHeader('vary', 'origin');
       if (req.method === 'OPTIONS') {
         res.writeHead(204).end();

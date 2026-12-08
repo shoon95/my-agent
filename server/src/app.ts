@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import { Accounts, type User } from './accounts.ts';
+import { Accounts, sessionHash, type User } from './accounts.ts';
 import { type AgentRunner, SdkRunner } from './agent/runner.ts';
 import { APPROVAL_STATUSES, ApprovalService, type ApprovalStatus } from './approvals.ts';
 import { type BotInput, BotRegistry } from './bots.ts';
@@ -12,6 +12,7 @@ import { type Db, schemaVersion } from './db.ts';
 import { EventHub } from './events.ts';
 import { clientAddress, HttpError, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
+import { type FetchLike, isExpoPushToken, PushSender, PushTokens, pushFor } from './push.ts';
 import { RunStore } from './runs.ts';
 import { Store } from './store.ts';
 import { type TaskStatus, TaskStore } from './tasks.ts';
@@ -33,6 +34,8 @@ export type App = {
   router: Router;
   db: Db;
   accounts: Accounts;
+  /** 회원의 기기로 푸시 알림을 보낸다(먼저 말 걸기 같은 다른 기능도 쓴다). */
+  push: PushSender;
   scope: (user: User) => Scope;
   /** 열린 이벤트 채널을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
@@ -60,17 +63,22 @@ export function toSse(e: ChatEvent, ids?: { botId: string; runId: number }): { n
   return { name: e.type, data: e };
 }
 
-/** 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초). */
+/**
+ * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
+ * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용).
+ */
 export function createApp(
   config: Config,
   db: Db,
   runner: AgentRunner = new SdkRunner(),
-  opts: { pingMs?: number } = {},
+  opts: { pingMs?: number; pushFetch?: FetchLike } = {},
 ): App {
   const pingMs = opts.pingMs ?? 25_000;
   const startedAt = Date.now();
   const accounts = new Accounts(db, config.signupCode);
   const router = new Router((header) => accounts.authenticate(header), config.corsOrigins);
+  const pushTokens = new PushTokens(db);
+  const push = new PushSender(pushTokens, { fetch: opts.pushFetch, accessToken: config.expoAccessToken });
   /** 세션(토큰 해시)별로 열린 이벤트 채널. 로그아웃하면 그 세션의 채널을 닫는다. */
   const channels = new Map<string, Set<ServerResponse>>();
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
@@ -109,6 +117,16 @@ export function createApp(
       onEvent: (botId, runId, e) => {
         const { name, data } = toSse(e, { botId, runId });
         events.publish(name, data);
+        // 푸시는 기다리지 않는다. 보내다 실패해도 대화는 그대로 이어진다. 글 조각(text·tool)은 알림과 상관없다.
+        if (e.type === 'text' || e.type === 'tool') return;
+        const actor = e.type === 'approval' ? e.approval.botId : botId;
+        const msg = pushFor(e, {
+          botName: bots.get(actor)?.name ?? actor,
+          connected: events.listenerCount > 0,
+          botId,
+          runId,
+        });
+        if (msg) void push.notify(user.id, msg);
       },
     });
     const s = { store, memory, bots, tasks, runs, approvals, events, chat };
@@ -171,6 +189,21 @@ export function createApp(
     const key = channelKey(req.headers.authorization);
     for (const res of channels.get(key) ?? []) res.end();
     channels.delete(key);
+    return { ok: true };
+  });
+  /** 이 기기(세션)의 Expo 푸시 토큰을 등록한다. 세션마다 하나라 새로 등록하면 예전 것은 바뀐다. */
+  router.put('/v1/push-token', async ({ req, user }) => {
+    const body = await readJson<{ token?: unknown } | null>(req);
+    const token = body && typeof body === 'object' ? body.token : undefined;
+    if (!isExpoPushToken(token))
+      throw new HttpError(400, 'bad_push_token', 'Expo 푸시 토큰 형식이 아니에요.');
+    pushTokens.register(user.id, sessionHash(req.headers.authorization) as string, token);
+    return { ok: true };
+  });
+  /** 이 기기의 푸시 알림을 끈다. */
+  router.delete('/v1/push-token', ({ req }) => {
+    const hash = sessionHash(req.headers.authorization);
+    if (hash) pushTokens.unregister(hash);
     return { ok: true };
   });
   router.get('/v1/me', ({ user }) => ({ user, sessions: accounts.sessions(user.id) }));
@@ -302,7 +335,7 @@ export function createApp(
     for (const open of channels.values()) for (const res of open) res.end();
     channels.clear();
   };
-  return { server, router, db, accounts, scope, closeEvents };
+  return { server, router, db, accounts, push, scope, closeEvents };
 }
 
 /** 목록 쿼리: limit은 1~200 정수(기본 50), before는 양의 정수일 때만 쓴다. */
