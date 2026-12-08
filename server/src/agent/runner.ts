@@ -2,6 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { ASK_TTL_MS, type ToolGrant, type ToolLevel, visibleNames } from '../permissions.ts';
+import {
+  checkRoutineCall,
+  ROUTINE_SERVER,
+  type RoutineToolContext,
+  routineServer,
+  routineToolNames,
+} from '../routine-tools.ts';
 
 /** 봇 실행 중 바깥으로 알리는 일. SDK 메시지를 이 형태로 줄여서 채팅·기록이 SDK 모양에 묶이지 않게 한다. */
 /** 다른 봇에게 일을 맡길 때 SDK에 넘기는 봇 정의(서브에이전트). 맡은 봇의 도구 호출은 이 grants의 단계를 따른다. */
@@ -43,6 +50,8 @@ export type RunOptions = {
   persistSession?: boolean;
   /** 일을 맡길 수 있는 다른 봇들. 있으면 위임 도구(Agent)와 그 봇들의 도구를 허용한다. */
   agents?: Record<string, AgentDefinitionLite>;
+  /** 있으면 루틴 도구(보기·만들기·바꾸기·지우기)를 모든 봇에게 준다. 단계는 봇 설정과 상관없이 고정이다. */
+  routines?: RoutineToolContext;
 };
 
 /** 도구 반복 상한 기본값 */
@@ -58,7 +67,10 @@ export const MAX_DELEGATIONS = 5;
 /** 맡은 봇이 한 번 일할 때 도구를 쓸 수 있는 횟수 */
 export const DELEGATE_MAX_TURNS = 15;
 
-export type Decision = { behavior: 'allow' } | { behavior: 'deny'; message: string };
+/** allow의 updatedInput은 도구에 실제로 넘길 입력이다(없으면 받은 그대로). */
+export type Decision =
+  | { behavior: 'allow'; updatedInput?: Record<string, unknown> }
+  | { behavior: 'deny'; message: string };
 
 /** 확인이 필요한 도구 호출. botId는 맡은 봇이 부른 호출일 때 그 봇 id다. */
 export type GateCall = {
@@ -79,6 +91,7 @@ export const HOOK_TIMEOUT_SEC = ASK_TTL_MS / 1000 + 60;
  * - 비서 본인: 자기 도구 + 위임 도구만. 위임은 등록된 봇에게만, 한 요청에 MAX_DELEGATIONS번까지.
  * - 맡은 봇(botId 있음): 그 봇의 도구만. 다시 위임하지는 못한다.
  * - 파일 도구는 둘 다 작업 폴더 안에서만.
+ * - 루틴 도구는 둘 다 쓰고 단계는 고정이다(보기 always, 나머지 ask). 예약 실행에서는 보기만.
  * - 위 검사를 통과하면 도구 단계를 본다: always는 바로, review·ask는 gate의 답을 기다린다.
  */
 export class ToolPolicy {
@@ -87,6 +100,7 @@ export class ToolPolicy {
   private delegations = 0;
   private readonly cwd: string;
   private readonly gate?: Gate;
+  private readonly routines?: Pick<RoutineToolContext, 'botId' | 'readOnly'>;
   /** 도구 호출(tool_use_id)마다 한 번만 판단한다. 훅과 canUseTool이 둘 다 불려도 위임 횟수가 두 번 세어지지 않고 승인도 한 번만 묻게. */
   private readonly decided = new Map<string, Promise<Decision>>();
 
@@ -95,11 +109,13 @@ export class ToolPolicy {
     agents?: Record<string, AgentDefinitionLite>;
     cwd: string;
     gate?: Gate;
+    routines?: Pick<RoutineToolContext, 'botId' | 'readOnly'>;
   }) {
     this.own = levels(opts.grants);
     for (const [id, a] of Object.entries(opts.agents ?? {})) this.delegates.set(id, levels(a.grants));
     this.cwd = opts.cwd;
     this.gate = opts.gate;
+    this.routines = opts.routines;
   }
 
   /** SDK에 보여 줄 도구 목록(비서 도구 + 위임 도구 + 맡은 봇 도구). 실제 허용은 decide가 정한다. */
@@ -151,14 +167,24 @@ export class ToolPolicy {
       this.delegations += 1;
       return { behavior: 'allow' };
     }
-    const level = (botId !== undefined ? this.delegates.get(botId) : this.own)?.get(toolName);
+    // 루틴 도구는 봇 설정보다 먼저, 고정된 단계로 본다(봇 설정으로 느슨하게 바꿀 수 없다).
+    const routine =
+      this.routines &&
+      checkRoutineCall(toolName, input, botId ?? this.routines.botId, this.routines.readOnly);
+    if (routine && 'deny' in routine) return { behavior: 'deny', message: routine.deny };
+    const level = routine
+      ? routine.level
+      : (botId !== undefined ? this.delegates.get(botId) : this.own)?.get(toolName);
     if (!level) return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
     const paths = checkPaths(toolName, input, this.cwd);
-    if (paths.behavior === 'deny' || level === 'always') return paths;
+    const allow: Decision = routine ? { behavior: 'allow', updatedInput: routine.input } : paths;
+    if (paths.behavior === 'deny') return paths;
+    if (level === 'always') return allow;
     if (!this.gate)
       return { behavior: 'deny', message: `${toolName} 도구는 사용자 확인이 필요한데 확인할 곳이 없어요.` };
     try {
-      return await this.gate({ toolUseId, tool: toolName, input, botId, level });
+      const d = await this.gate({ toolUseId, tool: toolName, input: routine?.input ?? input, botId, level });
+      return d.behavior === 'allow' ? allow : d;
     } catch (e) {
       // 훅이 실패하면 SDK는 도구를 그냥 실행하므로, 확인 중 오류는 거절로 바꾼다.
       console.error('도구 확인 실패:', e);
@@ -264,11 +290,19 @@ export function delegateResultText(structured: unknown, content: unknown): strin
 }
 
 export class SdkRunner implements AgentRunner {
+  private readonly query: typeof query;
+
+  /** q는 테스트에서 query()에 넘긴 옵션을 보려고 바꿔 끼운다. */
+  constructor(q: typeof query = query) {
+    this.query = q;
+  }
+
   async *run(opts: RunOptions): AsyncIterable<AgentEvent> {
     const agents = opts.agents ?? {};
     const hasAgents = Object.keys(agents).length > 0;
-    const policy = new ToolPolicy({ grants: opts.grants, agents, cwd: opts.cwd, gate: opts.gate });
-    const stream = query({
+    const { routines } = opts;
+    const policy = new ToolPolicy({ grants: opts.grants, agents, cwd: opts.cwd, gate: opts.gate, routines });
+    const stream = this.query({
       prompt: opts.prompt,
       options: {
         model: opts.model,
@@ -278,6 +312,8 @@ export class SdkRunner implements AgentRunner {
         includePartialMessages: true,
         // 봇이 볼 수 있는 도구 자체를 좁힌다. 읽기 도구처럼 권한 확인 없이 열리는 도구도 막는다.
         tools: policy.visibleTools(),
+        // 루틴 도구는 서버 안에서 도는 MCP 서버로 준다. 허용·승인은 아래 훅이 policy로 정한다.
+        mcpServers: routines ? { [ROUTINE_SERVER]: routineServer(routines) } : undefined,
         maxTurns: opts.maxTurns ?? DEFAULT_MAX_TURNS,
         persistSession: opts.persistSession,
         agents: hasAgents
@@ -289,7 +325,10 @@ export class SdkRunner implements AgentRunner {
                   description: a.description,
                   prompt: a.prompt,
                   model: a.model,
-                  tools: visibleNames(a.grants),
+                  tools: [
+                    ...visibleNames(a.grants),
+                    ...(routines ? routineToolNames(routines.readOnly) : []),
+                  ],
                   maxTurns: DELEGATE_MAX_TURNS,
                   background: false,
                 },
@@ -322,6 +361,7 @@ export class SdkRunner implements AgentRunner {
                       hookEventName: 'PreToolUse',
                       permissionDecision: d.behavior,
                       permissionDecisionReason: d.behavior === 'deny' ? d.message : undefined,
+                      updatedInput: d.behavior === 'allow' ? d.updatedInput : undefined,
                     },
                   };
                 },

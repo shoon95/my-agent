@@ -8,6 +8,7 @@ import type {
 } from './agent/runner.ts';
 import type { Approval, ApprovalService } from './approvals.ts';
 import { defaultGrants, type ToolGrant } from './permissions.ts';
+import type { RoutineStore } from './routines.ts';
 import type { Run, RunStore } from './runs.ts';
 import type { Message, MessageSource, Store } from './store.ts';
 import type { Task, TaskStore } from './tasks.ts';
@@ -57,6 +58,8 @@ export type ChatOptions = {
   };
   /** 위임한 일을 기록할 곳 */
   tasks?: TaskStore;
+  /** 있으면 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인). */
+  routines?: RoutineStore;
   /** 대화 실행 상태를 기록할 곳 */
   runs: RunStore;
   /** 동시에 돌 수 있는 실행 수(기본 3). 같은 봇의 실행은 이와 상관없이 항상 하나씩이다. */
@@ -164,6 +167,16 @@ export class ChatService {
     const bot = this.opts.bots.get(botId);
     if (!bot) throw new UnknownBotError(botId);
     return bot;
+  }
+
+  private hasBot(botId: string): boolean {
+    try {
+      this.bot(botId);
+      return true;
+    } catch (e) {
+      if (e instanceof UnknownBotError) return false;
+      throw e;
+    }
   }
 
   /**
@@ -275,6 +288,14 @@ export class ChatService {
           cwd: this.opts.cwd,
           agents: this.opts.bots?.delegates(bot.id),
           gate: this.gate(bot, runId, emit),
+          routines: this.opts.routines && {
+            store: this.opts.routines,
+            hasBot: (id) => this.hasBot(id),
+            botId: bot.id,
+            timeZone: this.opts.timezone,
+            // 루틴이 보낸 실행은 루틴을 만들거나 바꾸지 못한다(루틴이 루틴을 끝없이 늘리지 않게).
+            readOnly: input.source !== 'chat',
+          },
         })) {
           received = true;
           if (e.type === 'done') done = e;

@@ -330,7 +330,11 @@ test('실행이 예외로 끝나도 기록을 running으로 두지 않아 다음
   const store = new RoutineStore(db, 1, SEOUL);
   const r = store.create('assistant', { name: '확인', instruction: '봐 줘', schedule: daily }, clock);
   let calls = 0;
-  const chat = { send: () => (calls++, Promise.reject(new Error('터짐'))) } as unknown as ChatService;
+  const send = () => {
+    calls++;
+    return Promise.reject(new Error('터짐'));
+  };
+  const chat = { send } as unknown as ChatService;
   let now = r.nextRunAt as number;
   const s = new RoutineScheduler(db, { timeZone: SEOUL, chat: () => chat, now: () => now });
   for (const _ of [1, 2]) {

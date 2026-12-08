@@ -93,6 +93,16 @@ function rawNext(s: Schedule, after: number, timeZone: string): number | null {
   return null;
 }
 
+/** 그 시간대의 벽시계 시각 'YYYY-MM-DDTHH:MM'(T 대신 공백도 된다)을 밀리초로. 형식이 틀리거나 없는 날짜면 null */
+export function localTimeToMs(wall: string, timeZone: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ]([01]\d|2[0-3]):([0-5]\d)$/.exec(wall.trim());
+  if (!m) return null;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const t = Date.UTC(y, mo - 1, d, h, mi);
+  if (new Date(t).getUTCDate() !== d || new Date(t).getUTCMonth() !== mo - 1) return null;
+  return zonedTime(t, timeZone);
+}
+
 /** 그 시간대에서 t의 벽시계 시각을 UTC로 읽은 값(밀리초, 초 단위로 버림) */
 function localAsUtc(t: number, timeZone: string): number {
   const f = new Intl.DateTimeFormat('en-US', {
