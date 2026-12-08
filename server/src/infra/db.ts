@@ -253,6 +253,26 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (room_id, seq)
    );
    ALTER TABLE runs ADD COLUMN room_id INTEGER;`,
+  // 14: 스킬(저장된 일하는 방법)과 봇별로 켠 스킬. 이름은 회원 안에서 대소문자를 무시하고 하나뿐이다.
+  //     봇이나 스킬을 지우면 켠 기록도 함께 지워진다.
+  `CREATE TABLE skills (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     description TEXT NOT NULL,
+     body TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE UNIQUE INDEX skills_user_name ON skills(user_id, name COLLATE NOCASE);
+   CREATE TABLE bot_skills (
+     user_id INTEGER NOT NULL,
+     bot_id TEXT NOT NULL,
+     skill_id INTEGER NOT NULL REFERENCES skills(id) ON DELETE CASCADE,
+     PRIMARY KEY (user_id, bot_id, skill_id),
+     FOREIGN KEY (user_id, bot_id) REFERENCES bots(user_id, id) ON DELETE CASCADE
+   );
+   CREATE INDEX bot_skills_skill ON bot_skills(skill_id);`,
 ];
 
 export type Db = DatabaseSync;
