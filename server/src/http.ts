@@ -77,7 +77,8 @@ export class Router {
     const origin = req.headers.origin;
     if (origin && this.corsOrigins.has(origin)) {
       res.setHeader('access-control-allow-origin', origin);
-      res.setHeader('access-control-allow-headers', 'authorization, content-type, accept');
+      // last-event-id: 웹 앱이 이벤트 채널(/v1/events)에 다시 붙을 때 놓친 위치를 보낸다.
+      res.setHeader('access-control-allow-headers', 'authorization, content-type, accept, last-event-id');
       res.setHeader('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE');
       res.setHeader('vary', 'origin');
       if (req.method === 'OPTIONS') {

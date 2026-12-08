@@ -231,6 +231,9 @@ test('허용한 출처만 CORS 헤더를 받고, 사전 요청(OPTIONS)에 204�
     headers: { origin: 'http://localhost:8081' },
   });
   assert.equal(pre.status, 204);
+  // 웹 앱이 이벤트 채널에 다시 붙을 때 보내는 Last-Event-ID가 사전 요청에서 막히지 않는다.
+  const allowed = (pre.headers.get('access-control-allow-headers') ?? '').split(',').map((h) => h.trim());
+  assert.ok(allowed.includes('last-event-id'));
 });
 
 test('/v1/chat 본문이 null이면 500이 아니라 400', async () => {
@@ -525,4 +528,23 @@ test('실행 중 오류가 나도 답이 나오면 답 푸시만, 실행이 실�
     runner.next = original;
     await fetch(`${base}/v1/push-token`, { method: 'DELETE', headers: auth });
   }
+});
+
+test('로그아웃하면 그 세션으로 열린 /v1/events 연결이 닫히고, 다른 세션의 연결은 남는다', async () => {
+  const login = await fetch(`${base}/v1/auth/login`, {
+    method: 'POST',
+    body: JSON.stringify({ email: 'me@example.invalid', password: 'password-1' }),
+  });
+  const second = { authorization: `Bearer ${((await login.json()) as { token: string }).token}` };
+  const mine = await fetch(`${base}/v1/events`, { headers: second });
+  const kept = await fetch(`${base}/v1/events`, { headers: auth });
+  const closed = readSse(mine, () => false); // 서버가 닫아야만 끝난다
+  assert.equal((await fetch(`${base}/v1/auth/logout`, { method: 'POST', headers: second })).status, 200);
+  assert.match(await closed, /^retry: 3000$/m);
+
+  const reading = readSse(kept, runDone);
+  await (
+    await fetch(`${base}/v1/chat`, { method: 'POST', headers: auth, body: JSON.stringify({ text: '남음' }) })
+  ).text();
+  assert.ok(runDone(await reading));
 });
