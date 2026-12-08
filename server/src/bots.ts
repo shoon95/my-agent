@@ -1,6 +1,14 @@
 import type { AgentDefinitionLite } from './agent/runner.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './http.ts';
+import {
+  belowFloor,
+  defaultGrants,
+  LEVELS,
+  TOOL_RULES,
+  type ToolGrant,
+  type ToolLevel,
+} from './permissions.ts';
 
 export type Bot = {
   id: string;
@@ -10,7 +18,8 @@ export type Bot = {
   /** 무슨 일을 맡는지. 비서가 일을 맡길 봇을 고를 때 이 설명을 본다. */
   description: string;
   systemPrompt: string;
-  tools: string[];
+  /** 쓸 수 있는 도구와 단계(always·review·ask·block) */
+  tools: ToolGrant[];
   model: string;
   builtin: boolean;
   createdAt: number;
@@ -36,7 +45,7 @@ const DEFAULT_BOTS: Omit<Bot, 'createdAt' | 'updatedAt' | 'builtin'>[] = [
     description: '사용자와 대화하고, 일을 알맞은 봇에게 나눠 맡기고 결과를 정리해 보고한다.',
     systemPrompt:
       '너는 사용자의 개인 비서이자 봇 팀의 총괄이다. 간단한 질문은 직접 답한다. 조사·코드처럼 시간이 드는 일은 설명이 맞는 봇에게 맡기고, 결과를 짧게 정리해 보고한다.',
-    tools: ['WebSearch', 'WebFetch'],
+    tools: defaultGrants(['WebSearch', 'WebFetch']),
     model: 'sonnet',
   },
   {
@@ -46,7 +55,7 @@ const DEFAULT_BOTS: Omit<Bot, 'createdAt' | 'updatedAt' | 'builtin'>[] = [
     description: '웹에서 자료를 찾아 읽고, 출처와 함께 핵심만 정리한다. 비교·조사·최신 정보 확인을 맡는다.',
     systemPrompt:
       '너는 조사 담당이다. 웹 검색으로 자료를 찾고 직접 읽어 확인한 내용만 쓴다. 결론을 먼저, 근거와 출처 링크를 뒤에 붙인다.',
-    tools: ['WebSearch', 'WebFetch'],
+    tools: defaultGrants(['WebSearch', 'WebFetch']),
     model: 'sonnet',
   },
   {
@@ -56,7 +65,7 @@ const DEFAULT_BOTS: Omit<Bot, 'createdAt' | 'updatedAt' | 'builtin'>[] = [
     description: '코드를 읽고 쓰고 고친다. 작은 스크립트, 코드 설명, 파일 작업을 맡는다.',
     systemPrompt:
       '너는 개발 담당이다. 작업 폴더 안에서 코드를 읽고 고친다. 바꾼 것과 확인한 방법을 짧게 보고한다.',
-    tools: ['Read', 'Glob', 'Grep', 'Write', 'Edit', 'WebFetch'],
+    tools: defaultGrants(['Read', 'Glob', 'Grep', 'Write', 'Edit', 'WebFetch']),
     model: 'opus',
   },
 ];
@@ -131,7 +140,7 @@ export class BotRegistry {
       title: req(input.title, 'title'),
       description: req(input.description, 'description'),
       systemPrompt: input.systemPrompt?.trim() || `너는 ${name}이다. ${input.description}`,
-      tools: checkTools(input.tools ?? ['WebSearch', 'WebFetch']),
+      tools: input.tools !== undefined ? checkGrants(input.tools) : defaultGrants(['WebSearch', 'WebFetch']),
       model: input.model?.trim() || 'sonnet',
     };
     this.db
@@ -163,7 +172,7 @@ export class BotRegistry {
       title: input.title?.trim() || cur.title,
       description: input.description?.trim() || cur.description,
       systemPrompt: input.systemPrompt?.trim() || cur.systemPrompt,
-      tools: input.tools !== undefined ? checkTools(input.tools) : cur.tools,
+      tools: input.tools !== undefined ? checkGrants(input.tools) : cur.tools,
       model: input.model?.trim() || cur.model,
     };
     this.db
@@ -194,7 +203,7 @@ export class BotRegistry {
       out[b.id] = {
         description: `${b.title}: ${b.description}`,
         prompt: b.systemPrompt,
-        tools: b.tools,
+        grants: b.tools,
         model: b.model,
       };
     }
@@ -209,7 +218,7 @@ function toBot(r: Row): Bot {
     title: r.title,
     description: r.description,
     systemPrompt: r.system_prompt,
-    tools: JSON.parse(r.tools) as string[],
+    tools: JSON.parse(r.tools) as ToolGrant[],
     model: r.model,
     builtin: r.builtin === 1,
     createdAt: r.created_at,
@@ -223,11 +232,29 @@ function req(v: unknown, field: string): string {
   return s;
 }
 
-function checkTools(tools: unknown): string[] {
+/** tools 검사: {name, level} 목록이어야 하고, 도구는 AVAILABLE_TOOLS 안, 단계는 도구의 floor 이상. 같은 도구는 뒤의 단계를 쓴다. */
+function checkGrants(tools: unknown): ToolGrant[] {
   if (!Array.isArray(tools)) throw new HttpError(400, 'bad_tools', 'tools는 목록이어야 해요.');
-  const bad = tools.filter((t) => !(AVAILABLE_TOOLS as readonly unknown[]).includes(t));
-  if (bad.length) throw new HttpError(400, 'bad_tools', `쓸 수 없는 도구예요: ${bad.join(', ')}`);
-  return [...new Set(tools as string[])];
+  const out = new Map<string, ToolLevel>();
+  for (const t of tools as unknown[]) {
+    const { name, level } = (t && typeof t === 'object' ? t : {}) as { name?: unknown; level?: unknown };
+    if (typeof name !== 'string' || !(LEVELS as readonly unknown[]).includes(level))
+      throw new HttpError(
+        400,
+        'bad_tools',
+        'tools는 {name, level} 목록이에요(level: always, review, ask, block).',
+      );
+    if (!(AVAILABLE_TOOLS as readonly string[]).includes(name))
+      throw new HttpError(400, 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
+    if (belowFloor(name, level as ToolLevel))
+      throw new HttpError(
+        400,
+        'below_floor',
+        `${name} 도구는 ${TOOL_RULES[name]?.floor}보다 느슨하게 둘 수 없어요.`,
+      );
+    out.set(name, level as ToolLevel);
+  }
+  return [...out].map(([name, level]) => ({ name, level }));
 }
 
 function slug(name: string, now: number): string {

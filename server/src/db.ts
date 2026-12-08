@@ -114,6 +114,27 @@ export const MIGRATIONS: readonly string[] = [
      updated_at INTEGER NOT NULL
    );
    CREATE INDEX runs_user_status ON runs(user_id, status, id);`,
+  // 7: 도구 승인 요청, 봇 도구를 이름 목록에서 {name, level} 목록으로(그때의 기본 단계: 쓰기 도구는 ask)
+  `CREATE TABLE approvals (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL,
+     run_id INTEGER NOT NULL,
+     bot_id TEXT NOT NULL,
+     tool TEXT NOT NULL,
+     input TEXT NOT NULL,
+     reason TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'denied', 'expired')),
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     decided_at INTEGER
+   );
+   CREATE INDEX approvals_user_status ON approvals(user_id, status, id);
+   UPDATE bots SET tools = (
+     SELECT json_group_array(json_object(
+       'name', value,
+       'level', CASE WHEN value IN ('Write', 'Edit') THEN 'ask' ELSE 'always' END))
+     FROM json_each(bots.tools)
+   );`,
 ];
 
 export type Db = DatabaseSync;

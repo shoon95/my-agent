@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BotRegistry } from '../src/bots.ts';
 import { type ChatEvent, ChatService, UnknownBotError } from '../src/chat.ts';
-import { openDb } from '../src/db.ts';
-import { HttpError } from '../src/http.ts';
+import { MIGRATIONS, openDb } from '../src/db.ts';
+import type { HttpError } from '../src/http.ts';
 import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
 import { TaskStore } from '../src/tasks.ts';
@@ -45,16 +45,67 @@ test('봇을 만들고 고친다. 잘못된 도구·id·빈 칸은 거절한다'
     name: 'Shopper',
     title: '쇼핑',
     description: '상품을 비교한다',
-    tools: ['WebSearch'],
+    tools: [{ name: 'WebSearch', level: 'always' }],
   });
   assert.equal(b.id, 'shopper');
   assert.equal(b.builtin, false);
-  assert.deepEqual(bots.update('shopper', { tools: ['WebFetch', 'WebFetch'] }).tools, ['WebFetch']);
-  assert.throws(() => bots.create({ name: 'x', title: 't', description: 'd', tools: ['Bash'] }), HttpError);
+  assert.deepEqual(
+    bots.update('shopper', {
+      tools: [
+        { name: 'WebFetch', level: 'always' },
+        { name: 'WebFetch', level: 'block' },
+      ],
+    }).tools,
+    [{ name: 'WebFetch', level: 'block' }],
+  );
+  assert.throws(
+    () => bots.create({ name: 'x', title: 't', description: 'd', tools: [{ name: 'Bash', level: 'ask' }] }),
+    (e: HttpError) => e.code === 'bad_tools',
+  );
+  assert.throws(
+    () => bots.update('shopper', { tools: ['WebFetch'] as unknown as [] }),
+    (e: HttpError) => e.code === 'bad_tools',
+  );
   assert.throws(() => bots.create({ name: 'Shopper', title: 't', description: 'd' }), /같은 id/);
   assert.throws(() => bots.create({ id: 'BAD ID', name: 'n', title: 't', description: 'd' }), /id는/);
   assert.throws(() => bots.create({ name: 'n', title: '', description: 'd' }), /title/);
   assert.throws(() => bots.update('nope', {}), /없는 봇/);
+});
+
+test('기본 단계: 읽기·웹 도구는 always, 쓰기 도구는 ask. floor보다 느슨하면 below_floor', () => {
+  const { bots } = setup();
+  assert.deepEqual(
+    bots.get('developer')?.tools.filter((g) => g.level !== 'always'),
+    [
+      { name: 'Write', level: 'ask' },
+      { name: 'Edit', level: 'ask' },
+    ],
+  );
+  assert.deepEqual(bots.create({ name: 'Plain', title: 't', description: 'd' }).tools, [
+    { name: 'WebSearch', level: 'always' },
+    { name: 'WebFetch', level: 'always' },
+  ]);
+  assert.throws(
+    () => bots.update('developer', { tools: [{ name: 'Write', level: 'always' }] }),
+    (e: HttpError) => e.status === 400 && e.code === 'below_floor' && /review보다 느슨하게/.test(e.message),
+  );
+  assert.equal(
+    bots.update('developer', { tools: [{ name: 'Write', level: 'review' }] }).tools[0].level,
+    'review',
+  );
+});
+
+test('예전 DB의 도구 이름 목록은 기본 단계를 붙인 목록으로 바뀐다', () => {
+  const db = openDb(':memory:', MIGRATIONS.slice(0, 6));
+  db.prepare(
+    `INSERT INTO bots(user_id, id, name, title, description, system_prompt, tools, model, builtin, created_at, updated_at)
+     VALUES (1, 'old', 'n', 't', 'd', 's', '["WebSearch","Write"]', 'm', 0, 0, 0)`,
+  ).run();
+  db.exec(MIGRATIONS[6]);
+  assert.deepEqual(new BotRegistry(db, 1).get('old')?.tools, [
+    { name: 'WebSearch', level: 'always' },
+    { name: 'Write', level: 'ask' },
+  ]);
 });
 
 test('비서만 다른 봇에게 위임하고, 위임 대상은 설명·도구·모델을 그대로 받는다', () => {
@@ -63,11 +114,12 @@ test('비서만 다른 봇에게 위임하고, 위임 대상은 설명·도구·
   assert.deepEqual(Object.keys(d), ['researcher', 'developer']);
   assert.match(d.researcher.description, /^조사:/);
   assert.equal(d.developer.model, 'opus');
+  assert.deepEqual(d.developer.grants, bots.get('developer')?.tools);
   assert.deepEqual(bots.delegates('researcher'), {});
 });
 
 test('봇마다 대화 스레드와 세션이 따로고, 봇의 모델·도구·프롬프트로 실행한다', async () => {
-  const { store, runner, chat } = setup();
+  const { store, bots, runner, chat } = setup();
   await chat.send('비서야', undefined, 'assistant');
   await chat.send('조사해 줘', undefined, 'researcher');
   await chat.send('또', undefined, 'researcher');
@@ -75,7 +127,7 @@ test('봇마다 대화 스레드와 세션이 따로고, 봇의 모델·도구·
   assert.equal(store.listMessages('researcher').length, 4);
   assert.equal(runner.calls[2].resume, 's-2');
   assert.equal(runner.calls[1].model, 'sonnet');
-  assert.deepEqual(runner.calls[1].allowedTools, ['WebSearch', 'WebFetch']);
+  assert.deepEqual(runner.calls[1].grants, bots.get('researcher')?.tools);
   assert.match(runner.calls[1].prompt, /너의 이름과 역할: 리서처/);
   assert.deepEqual(runner.calls[1].agents, {});
   assert.deepEqual(Object.keys(runner.calls[0].agents ?? {}), ['researcher', 'developer']);
@@ -140,7 +192,7 @@ test('문자열 칸에 다른 값이 오거나 tools가 null이면 400으로 거
     () => bots.create({ id: 123 as unknown as string, name: 'n', title: 't', description: 'd' }),
     /문자열/,
   );
-  assert.throws(() => bots.update('researcher', { tools: null as unknown as string[] }), /목록/);
+  assert.throws(() => bots.update('researcher', { tools: null as unknown as [] }), /목록/);
   assert.throws(() => bots.create(null as unknown as { name: string }), /객체/);
 });
 

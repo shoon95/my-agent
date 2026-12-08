@@ -36,7 +36,7 @@ test('대화에서 새 사실을 더하고, 추출은 haiku·도구 없음·한 
   );
   const call = runner.calls[0];
   assert.equal(call.model, 'haiku');
-  assert.deepEqual(call.allowedTools, []);
+  assert.deepEqual(call.grants, []);
   assert.equal(call.maxTurns, 1);
   assert.equal(call.persistSession, false);
   assert.match(call.prompt, /나 아침마다 커피 마셔/);

@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { query, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { ASK_TTL_MS, type ToolGrant, type ToolLevel, visibleNames } from '../permissions.ts';
 
 /** 봇 실행 중 바깥으로 알리는 일. SDK 메시지를 이 형태로 줄여서 채팅·기록이 SDK 모양에 묶이지 않게 한다. */
-/** 다른 봇에게 일을 맡길 때 SDK에 넘기는 봇 정의(서브에이전트) */
-export type AgentDefinitionLite = { description: string; prompt: string; tools: string[]; model: string };
+/** 다른 봇에게 일을 맡길 때 SDK에 넘기는 봇 정의(서브에이전트). 맡은 봇의 도구 호출은 이 grants의 단계를 따른다. */
+export type AgentDefinitionLite = { description: string; prompt: string; grants: ToolGrant[]; model: string };
 
 const DELEGATE_TOOL_NAMES = new Set(['Agent', 'Task']);
 
@@ -31,8 +32,10 @@ export type RunOptions = {
   model: string;
   /** 이어 갈 대화 세션 id. 없으면 새 대화. */
   resume?: string;
-  /** 허용할 도구. 목록에 없는 도구는 거절한다. */
-  allowedTools: readonly string[];
+  /** 쓸 수 있는 도구와 단계. 목록에 없거나 block인 도구는 거절한다. */
+  grants: readonly ToolGrant[];
+  /** review·ask 단계 도구를 쓰기 전에 묻는 곳. 없으면 그 도구는 거절한다. */
+  gate?: Gate;
   cwd: string;
   /** 한 요청에서 도구를 몇 번까지 쓸지(무한 반복 방지). 기본 20, 판단·추출처럼 한 번에 답하는 일은 1. */
   maxTurns?: number;
@@ -55,66 +58,88 @@ export const MAX_DELEGATIONS = 5;
 /** 맡은 봇이 한 번 일할 때 도구를 쓸 수 있는 횟수 */
 export const DELEGATE_MAX_TURNS = 15;
 
-type Decision = { behavior: 'allow' } | { behavior: 'deny'; message: string };
+export type Decision = { behavior: 'allow' } | { behavior: 'deny'; message: string };
+
+/** 확인이 필요한 도구 호출. botId는 맡은 봇이 부른 호출일 때 그 봇 id다. */
+export type GateCall = {
+  toolUseId: string;
+  tool: string;
+  input: Record<string, unknown>;
+  botId?: string;
+  level: 'review' | 'ask';
+};
+export type Gate = (call: GateCall) => Promise<Decision>;
+type OpenLevel = Exclude<ToolLevel, 'block'>;
+
+/** 도구 호출 전 훅의 시간 상한(초). 승인을 기다리는 동안 끊기지 않게 승인 대기 시간보다 1분 길게 둔다. */
+export const HOOK_TIMEOUT_SEC = ASK_TTL_MS / 1000 + 60;
 
 /**
  * 누가(비서 본인 / 맡은 봇) 어떤 도구를 쓰는지 보고 허용을 정한다.
  * - 비서 본인: 자기 도구 + 위임 도구만. 위임은 등록된 봇에게만, 한 요청에 MAX_DELEGATIONS번까지.
- * - 맡은 봇(agentID 있음): 맡은 봇들의 도구만. 다시 위임하지는 못한다. 봇마다 쓸 도구는 SDK가 정의의 tools로 한 번 더 묶는다.
+ * - 맡은 봇(botId 있음): 그 봇의 도구만. 다시 위임하지는 못한다.
  * - 파일 도구는 둘 다 작업 폴더 안에서만.
+ * - 위 검사를 통과하면 도구 단계를 본다: always는 바로, review·ask는 gate의 답을 기다린다.
  */
 export class ToolPolicy {
-  private readonly own: Set<string>;
-  private readonly delegateTools = new Set<string>();
-  private readonly delegateNames: Set<string>;
+  private readonly own: Map<string, OpenLevel>;
+  private readonly delegates = new Map<string, Map<string, OpenLevel>>();
   private delegations = 0;
   private readonly cwd: string;
-  /** 도구 호출(tool_use_id)마다 한 번만 판단한다. 훅과 canUseTool이 둘 다 불려도 위임 횟수가 두 번 세어지지 않게. */
-  private readonly decided = new Map<string, Decision>();
+  private readonly gate?: Gate;
+  /** 도구 호출(tool_use_id)마다 한 번만 판단한다. 훅과 canUseTool이 둘 다 불려도 위임 횟수가 두 번 세어지지 않고 승인도 한 번만 묻게. */
+  private readonly decided = new Map<string, Promise<Decision>>();
 
   constructor(opts: {
-    allowedTools: readonly string[];
+    grants: readonly ToolGrant[];
     agents?: Record<string, AgentDefinitionLite>;
     cwd: string;
+    gate?: Gate;
   }) {
-    this.own = new Set(opts.allowedTools);
-    this.delegateNames = new Set(Object.keys(opts.agents ?? {}));
-    for (const a of Object.values(opts.agents ?? {})) for (const t of a.tools) this.delegateTools.add(t);
+    this.own = levels(opts.grants);
+    for (const [id, a] of Object.entries(opts.agents ?? {})) this.delegates.set(id, levels(a.grants));
     this.cwd = opts.cwd;
+    this.gate = opts.gate;
   }
 
   /** SDK에 보여 줄 도구 목록(비서 도구 + 위임 도구 + 맡은 봇 도구). 실제 허용은 decide가 정한다. */
   visibleTools(): string[] {
-    const all = new Set(this.own);
-    if (this.delegateNames.size) {
+    const all = new Set(this.own.keys());
+    if (this.delegates.size) {
       for (const t of DELEGATE_TOOL_NAMES) all.add(t);
-      for (const t of this.delegateTools) all.add(t);
+      for (const tools of this.delegates.values()) for (const t of tools.keys()) all.add(t);
     }
     return [...all];
   }
 
-  /** 같은 도구 호출이면 처음 판단을 그대로 돌려준다. */
+  /** 같은 도구 호출이면 처음 판단(기다리는 중이면 그 기다림)을 그대로 돌려준다. */
   decideOnce(
     toolUseId: string,
     toolName: string,
     input: Record<string, unknown>,
-    agentID?: string,
-  ): Decision {
+    botId?: string,
+  ): Promise<Decision> {
     const prev = this.decided.get(toolUseId);
     if (prev) return prev;
-    const d = this.decide(toolName, input, agentID);
+    const d = this.decide(toolName, input, botId, toolUseId);
     this.decided.set(toolUseId, d);
     return d;
   }
 
-  decide(toolName: string, input: Record<string, unknown>, agentID?: string): Decision {
+  async decide(
+    toolName: string,
+    input: Record<string, unknown>,
+    botId?: string,
+    toolUseId = '',
+  ): Promise<Decision> {
     if (DELEGATE_TOOL_NAMES.has(toolName)) {
-      if (agentID) return { behavior: 'deny', message: '맡은 봇은 다시 다른 봇에게 맡길 수 없어요.' };
+      if (botId !== undefined)
+        return { behavior: 'deny', message: '맡은 봇은 다시 다른 봇에게 맡길 수 없어요.' };
       const target = String(input.subagent_type ?? '');
-      if (!this.delegateNames.has(target)) {
+      if (!this.delegates.has(target)) {
         return {
           behavior: 'deny',
-          message: `등록된 봇에게만 맡길 수 있어요: ${[...this.delegateNames].join(', ')}`,
+          message: `등록된 봇에게만 맡길 수 있어요: ${[...this.delegates.keys()].join(', ')}`,
         };
       }
       if (this.delegations >= MAX_DELEGATIONS) {
@@ -126,11 +151,26 @@ export class ToolPolicy {
       this.delegations += 1;
       return { behavior: 'allow' };
     }
-    const allowed = agentID ? this.delegateTools : this.own;
-    if (!allowed.has(toolName))
-      return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
-    return checkPaths(toolName, input, this.cwd);
+    const level = (botId !== undefined ? this.delegates.get(botId) : this.own)?.get(toolName);
+    if (!level) return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
+    const paths = checkPaths(toolName, input, this.cwd);
+    if (paths.behavior === 'deny' || level === 'always') return paths;
+    if (!this.gate)
+      return { behavior: 'deny', message: `${toolName} 도구는 사용자 확인이 필요한데 확인할 곳이 없어요.` };
+    try {
+      return await this.gate({ toolUseId, tool: toolName, input, botId, level });
+    } catch (e) {
+      // 훅이 실패하면 SDK는 도구를 그냥 실행하므로, 확인 중 오류는 거절로 바꾼다.
+      console.error('도구 확인 실패:', e);
+      return { behavior: 'deny', message: '도구 사용을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.' };
+    }
   }
+}
+
+/** block이 아닌 도구의 이름 → 단계 */
+function levels(grants: readonly ToolGrant[]): Map<string, OpenLevel> {
+  const open = grants.filter((g): g is { name: string; level: OpenLevel } => g.level !== 'block');
+  return new Map(open.map((g) => [g.name, g.level]));
 }
 
 /** 실행 중 상태(위임한 tool_use id, 흘러나온 글) */
@@ -227,7 +267,7 @@ export class SdkRunner implements AgentRunner {
   async *run(opts: RunOptions): AsyncIterable<AgentEvent> {
     const agents = opts.agents ?? {};
     const hasAgents = Object.keys(agents).length > 0;
-    const policy = new ToolPolicy({ allowedTools: opts.allowedTools, agents, cwd: opts.cwd });
+    const policy = new ToolPolicy({ grants: opts.grants, agents, cwd: opts.cwd, gate: opts.gate });
     const stream = query({
       prompt: opts.prompt,
       options: {
@@ -245,7 +285,14 @@ export class SdkRunner implements AgentRunner {
               // 결과를 기다려 받도록 앞에서 실행한다(백그라운드로 돌면 '시작했음' 문구만 결과로 온다).
               Object.entries(agents).map(([id, a]) => [
                 id,
-                { ...a, maxTurns: DELEGATE_MAX_TURNS, background: false },
+                {
+                  description: a.description,
+                  prompt: a.prompt,
+                  model: a.model,
+                  tools: visibleNames(a.grants),
+                  maxTurns: DELEGATE_MAX_TURNS,
+                  background: false,
+                },
               ]),
             )
           : undefined,
@@ -253,17 +300,22 @@ export class SdkRunner implements AgentRunner {
         settingSources: [],
         // 읽기 도구(Read·Glob·Grep)는 권한 확인 없이 열려 canUseTool이 불리지 않는다.
         // 그래서 모든 도구 호출 전에 도는 PreToolUse 훅에서 먼저 허용·거절을 정한다.
+        // 승인을 기다리는 동안 훅이 시간 초과로 끊기지 않게 상한을 승인 대기 시간보다 길게 둔다.
         hooks: {
           PreToolUse: [
             {
+              timeout: HOOK_TIMEOUT_SEC,
+              // 판단 중 오류가 나도 도구가 그냥 실행되지 않게 막는다(기본값 continue는 실행한다).
+              onFailure: 'block',
               hooks: [
                 async (input) => {
                   if (input.hook_event_name !== 'PreToolUse') return {};
-                  const d = policy.decideOnce(
+                  // 맡은 봇의 호출이면 agent_type이 봇 id(위임 때 subagent_type)다.
+                  const d = await policy.decideOnce(
                     input.tool_use_id,
                     input.tool_name,
                     (input.tool_input ?? {}) as Record<string, unknown>,
-                    input.agent_id,
+                    input.agent_id ? (input.agent_type ?? '') : undefined,
                   );
                   return {
                     hookSpecificOutput: {
@@ -278,6 +330,7 @@ export class SdkRunner implements AgentRunner {
           ],
         },
         // 훅을 거치지 않은 호출이 있어도 같은 판단을 쓴다(allowedTools에 넣으면 SDK가 canUseTool을 건너뛴다).
+        // 보통 훅이 먼저 판단해 두므로 그 결과를 쓴다. 여기서 처음 보는 맡은 봇 호출은 봇 id를 몰라 거절된다.
         canUseTool: async (toolName, input, o) => policy.decideOnce(o.toolUseID, toolName, input, o.agentID),
       },
     });
