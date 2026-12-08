@@ -81,6 +81,21 @@ test('살아 있음: 마지막 하트비트에서 90초까지 켜짐, 넘으면 
   assert.equal(workers.get(1, id)?.lastSeenAt, clock.t);
 });
 
+test('서버 재시작: 직전까지 켜져 있던 작업자가 꺼지면 꺼짐을 알리고, 다시 하트비트를 보내도 켜짐을 또 알리지 않는다', () => {
+  const { db, clock, workers } = setup();
+  const a = workers.create(1, { name: 'a' }).worker.id;
+  const b = workers.create(1, { name: 'b' }).worker.id;
+  workers.heartbeat({ id: a, userId: 1 }, {});
+  workers.heartbeat({ id: b, userId: 1 }, {});
+  const events: unknown[] = [];
+  const again = new Workers(db, { now: () => clock.t, publish: (_u, _t, d) => events.push(d) });
+  again.heartbeat({ id: b, userId: 1 }, {});
+  clock.t += OFFLINE_AFTER_MS + 1;
+  again.heartbeat({ id: b, userId: 1 }, {});
+  again.sweep();
+  assert.deepEqual(events, [{ id: a, online: false }]);
+});
+
 test('하트비트 info: 객체이고 2KB 이하만 받는다', () => {
   const { workers } = setup();
   const auth = { id: workers.create(1, { name: 'a' }).worker.id, userId: 1 };
