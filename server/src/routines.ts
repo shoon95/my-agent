@@ -361,12 +361,6 @@ export class RoutineScheduler {
     } else this.launch(r, now, true);
   }
 
-  /**
-   * 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행이 사용자에게 메시지를 남긴 수가 상한에 닿았는지.
-   * 사용자가 누른 지금 실행은 세지 않는다.
-   * 잘려 나가는 루틴 실행 기록 대신 지우지 않는 대화 실행(runs)을 센다. 조용히 끝난 실행(답 없음)과 실패는 빼고,
-   * 아직 도는 실행은 말할 수도 있으니 넣는다(같은 tick에 여러 루틴이 한꺼번에 상한을 넘지 않게).
-   */
   /** 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행 수. 답을 남겼는지와 상관없이 센다. */
   private autoRunsToday(userId: number, now: number): number {
     const { n } = this.db
@@ -375,6 +369,12 @@ export class RoutineScheduler {
     return n;
   }
 
+  /**
+   * 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행이 사용자에게 메시지를 남긴 수가 상한에 닿았는지.
+   * 사용자가 누른 지금 실행은 세지 않는다.
+   * 잘려 나가는 루틴 실행 기록 대신 지우지 않는 대화 실행(runs)을 센다. 조용히 끝난 실행(답 없음)과 실패는 빼고,
+   * 아직 도는 실행은 말할 수도 있으니 넣는다(같은 tick에 여러 루틴이 한꺼번에 상한을 넘지 않게).
+   */
   private overDailyMax(userId: number, s: Settings, now: number): boolean {
     const { n } = this.db
       .prepare(
