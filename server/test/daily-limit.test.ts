@@ -345,3 +345,75 @@ test('루틴: 한도를 넘으면 예약 실행(task·check)은 조용히 건너
   await advance(30);
   assert.equal(pushes.filter((p) => p.data.type === 'daily_limit').length, 2);
 });
+
+test('대화: 줄 서 있던 대화는 차례가 왔을 때 한도를 다시 보고, 앞 실행이 넘겼으면 모델을 부르지 않고 실패한다', async () => {
+  runner.delayMs = 20;
+  try {
+    // 0.01씩 쓰는 대화 세 개를 한꺼번에 보낸다. 셋 다 시작 전 검사는 통과해 줄을 선다.
+    const sent = await Promise.all([chat(), chat(), chat()]);
+    assert.deepEqual(
+      sent.map((r) => r.status),
+      [200, 200, 200],
+    );
+  } finally {
+    runner.delayMs = 0;
+  }
+  const chats = runner.calls.filter((c) => c.model !== 'haiku').length;
+  assert.equal(chats, 2, '두 번째가 0.02로 한도를 넘긴 뒤 세 번째는 모델을 부르지 않는다');
+  const runs = app.db.prepare('SELECT status, error FROM runs ORDER BY id').all() as {
+    status: string;
+    error: string | null;
+  }[];
+  assert.deepEqual(
+    runs.map((r) => r.status),
+    ['done', 'done', 'failed'],
+  );
+  assert.match(runs[2].error ?? '', /^오늘 쓸 수 있는 한도를 다 썼어요\./);
+});
+
+test('check 루틴: 판단 전에는 한도 아래였다가 판단 비용으로 넘으면 보내지 않고 건너뛰며 한도 알림을 보낸다', async () => {
+  clock = utc(2026, 12, 8, 3);
+  // 앞 시험의 대화(실제 시각)가 "최근 대화"로 잡혀 판단을 건너뛰지 않게 지운다.
+  app.db.exec('DELETE FROM messages');
+  const id = (
+    await api<{ routine: { id: number } }>('/v1/routines', {
+      method: 'POST',
+      body: {
+        botId: 'assistant',
+        name: '확인',
+        instruction: '봐 줘',
+        kind: 'check',
+        schedule: { kind: 'interval', minutes: 30 },
+      },
+    })
+  ).body.routine.id;
+  app.db
+    .prepare(
+      `INSERT INTO usage(user_id, kind, model, input_tokens, output_tokens, cache_read_tokens, cost_usd, created_at)
+       VALUES (?, 'chat', 'm', 1, 1, 0, 0.01, ?)`,
+    )
+    .run(memberId, clock);
+  // 판단(가벼운 모델)은 SPEAK라고 답하며 0.02를 쓴다 → 0.03으로 한도 0.015를 넘는다.
+  runner.next = (opts, n) =>
+    JSON.stringify(opts).includes('SPEAK')
+      ? [
+          {
+            type: 'done',
+            sessionId: `j-${n}`,
+            text: 'SPEAK',
+            model: 'haiku',
+            costUsd: 0.02,
+            usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 },
+          },
+        ]
+      : fakeNext(opts, n);
+  clock += 30 * MIN;
+  await app.routines.tick();
+  await app.routines.idle();
+  assert.equal(runner.calls.length, 1, '판단만 부르고 본 실행은 부르지 않는다');
+  const [run] = (await api<{ runs: RoutineRun[] }>(`/v1/routines/${id}/runs`)).body.runs;
+  assert.equal(run.status, 'skipped');
+  assert.match(run.note ?? '', /한도를 다 썼어요/);
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].data.type, 'daily_limit');
+});

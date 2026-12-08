@@ -1,5 +1,5 @@
 import type { AgentDefinitionLite, AgentEvent, AgentRunner, ToolKit } from '../../adapters/claude/runner.ts';
-import { UnknownBotError } from '../../core/errors.ts';
+import { AppError, UnknownBotError } from '../../core/errors.ts';
 import type { ApprovalService } from '../approvals/service.ts';
 import type { Message, MessageSource, Store } from '../messages/store.ts';
 import type { Run, RunStore } from '../runs/store.ts';
@@ -175,12 +175,17 @@ export class ChatService {
     };
     let answer: Answer | null = null;
     try {
+      // 줄 서 있는 동안 앞 실행이 한도를 넘겼을 수 있으니 모델을 부르기 직전에 다시 본다(넘었으면 그 이유로 실패).
+      this.admit();
       const started = this.opts.runs.start(runId);
       if (started) emit({ type: 'run', run: started });
       answer = await this.answer(bot, input, emit, fail);
     } catch (e) {
-      console.error('봇 실행 실패:', e);
-      fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
+      if (e instanceof AppError) fail(e.message);
+      else {
+        console.error('봇 실행 실패:', e);
+        fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
+      }
     }
     // 실행이 끝났으니 남은 승인 요청은 만료로 닫는다. 늦게 누른 승인이 200으로 보이지 않게 한다.
     try {
