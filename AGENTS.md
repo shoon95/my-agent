@@ -22,6 +22,7 @@ PR은 독립적으로 merge, test, review, revert 가능한 최소 단위다. �
 
 ```text
 server/   두뇌 서버 (Node·TypeScript, Claude Agent SDK, SQLite)
+worker/   작업자 프로그램(컴퓨터마다, Node)
 app/      폰 앱 (Expo·React Native, 안드로이드 우선)
 deploy/   배포 (Docker, mate-service(Proxmox) 실행, EC2 Caddy 프록시)
 docs/     오래 가는 결정(ADR)과 구조 설명
