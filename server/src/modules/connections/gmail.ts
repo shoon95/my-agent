@@ -1,11 +1,6 @@
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import {
-  GMAIL_API,
-  type GoogleDeps,
-  type GoogleRequest,
-  googleCall,
-} from '../../adapters/google/calendar.ts';
+import { GMAIL_API, type GoogleDeps, type GoogleRequest, googleCall } from '../../adapters/google/api.ts';
 import {
   attachmentNames,
   decodeEntities,

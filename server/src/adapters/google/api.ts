@@ -3,12 +3,14 @@ import type { McpFetch } from '../mcp/client.ts';
 import type { OAuthServer } from '../mcp/oauth.ts';
 
 /**
- * Google 계정 로그인과 API(캘린더·Gmail) 호출. 주소는 모두 아래 고정 값이고 사용자 입력으로 호스트를 정하지 않는다.
+ * Google 계정 로그인과 API(캘린더·Gmail·드라이브) 호출. 주소는 모두 아래 고정 값이고 사용자 입력으로 호스트를 정하지 않는다.
  * 토큰과 Google이 보낸 답 원문은 오류 메시지에 넣지 않는다(상태 코드로만 한국어 안내).
  */
 
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 export const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+export const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+export const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 
 /** Google 인가 서버. 찾기·동적 등록 없이 이 값을 쓴다(클라이언트는 운영자가 설정). */
 export const GOOGLE_OAUTH: OAuthServer = {
@@ -21,6 +23,8 @@ export const GOOGLE_OAUTH: OAuthServer = {
     'https://www.googleapis.com/auth/calendar.events',
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/gmail.compose',
+    'https://www.googleapis.com/auth/drive.readonly',
+    'https://www.googleapis.com/auth/drive.file',
   ].join(' '),
 };
 
@@ -63,11 +67,15 @@ export type CalendarDeps = GoogleDeps;
 
 export type GoogleRequest = {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  /** 위 고정 API 주소(CALENDAR_API, GMAIL_API)로 만든 주소. googleCheck를 통과해야 보낸다. */
+  /** 위 고정 API 주소(CALENDAR_API, GMAIL_API, DRIVE_API 등)로 만든 주소. googleCheck를 통과해야 보낸다. */
   url: string;
   /** 값이 목록이면 같은 이름으로 여러 번 붙인다 */
   query?: Record<string, string | string[]>;
   body?: unknown;
+  /** JSON이 아닌 본문(예: 드라이브 multipart 올리기). 있으면 body 대신 그대로 보낸다. */
+  rawBody?: { type: string; data: string };
+  /** 답을 JSON(기본)으로 풀지, 글 그대로 받을지(드라이브 파일 내용) */
+  as?: 'json' | 'text';
   /** 오류 안내에 쓰는 서비스 이름과 상태별 안내 */
   service: { name: string; errors: Record<number, string> };
   /** 받을 답의 최대 글자 수(기본 1,000,000) */
@@ -115,7 +123,7 @@ export function calendarCall(deps: GoogleDeps, req: CalendarRequest): Promise<un
   return googleCall(deps, { ...req, url: CALENDAR_API + path, service: CALENDAR });
 }
 
-/** 고정 Google API 주소에 한 번 보낸다. 401이면 토큰을 갱신해 한 번만 다시 보낸다. 성공하면 JSON(204면 null). */
+/** 고정 Google API 주소에 한 번 보낸다. 401이면 토큰을 갱신해 한 번만 다시 보낸다. 성공하면 JSON(204면 null), as: 'text'면 글. */
 export async function googleCall(deps: GoogleDeps, req: GoogleRequest): Promise<unknown> {
   const url = await googleCheck(req.url);
   for (const [k, v] of Object.entries(req.query ?? {}))
@@ -128,14 +136,19 @@ export async function googleCall(deps: GoogleDeps, req: GoogleRequest): Promise<
 
 async function send(deps: GoogleDeps, url: URL, req: GoogleRequest, token: string) {
   const signal = AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS);
-  const headers: Record<string, string> = { authorization: `Bearer ${token}`, accept: 'application/json' };
-  if (req.body !== undefined) headers['content-type'] = 'application/json';
+  const text = req.as === 'text';
+  const headers: Record<string, string> = {
+    authorization: `Bearer ${token}`,
+    accept: text ? '*/*' : 'application/json',
+  };
+  const body = req.rawBody ? req.rawBody.data : req.body === undefined ? undefined : JSON.stringify(req.body);
+  if (body !== undefined) headers['content-type'] = req.rawBody?.type ?? 'application/json';
   let res: Response;
   try {
     res = await (deps.fetch ?? fetch)(url.href, {
       method: req.method,
       headers,
-      body: req.body === undefined ? undefined : JSON.stringify(req.body),
+      body,
       redirect: 'manual',
       signal,
     });
@@ -147,7 +160,8 @@ async function send(deps: GoogleDeps, url: URL, req: GoogleRequest, token: strin
   try {
     const raw = res.ok ? await res.text() : '';
     if (raw.length > (req.maxBytes ?? MAX_BYTES)) throw new Error('too large');
-    if (raw) json = JSON.parse(raw);
+    if (text) json = raw;
+    else if (raw) json = JSON.parse(raw);
   } catch {
     throw fail('google_bad_response', `${req.service.name}의 답을 읽을 수 없어요.`);
   } finally {

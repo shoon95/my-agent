@@ -1,14 +1,15 @@
 import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { calendarCall, type GoogleDeps } from '../../adapters/google/calendar.ts';
+import { calendarCall, type GoogleDeps } from '../../adapters/google/api.ts';
 import type { McpTool } from '../../adapters/mcp/client.ts';
 import { AppError } from '../../core/errors.ts';
 
 /**
- * Google 연결의 캘린더 도구(서버 안 MCP 서버). 기본 캘린더(primary)만 다룬다. Gmail 도구는 gmail.ts에 있다.
+ * Google 연결의 캘린더 도구(서버 안 MCP 서버). 기본 캘린더(primary)만 다룬다. Gmail 도구는 gmail.ts, 드라이브 도구는 drive.ts에 있다.
  * 단계는 kit.ts toolRule이 힌트로 정한다: 보기는 readOnlyHint(기본 review, 하한 always),
  * 만들기·바꾸기·지우기는 참석자에게 초대가 나가는 등 되돌리기 어려워 destructiveHint(기본·하한 ask).
  * 메일 초안은 힌트 없음(기본 ask, 하한 review), 메일 보내기는 되돌릴 수 없어 destructiveHint다.
+ * 드라이브 찾기·읽기는 readOnlyHint, 새 파일 올리기는 지우거나 덮어쓰지 않아 힌트 없음(기본 ask, 하한 review)이다.
  */
 export const GOOGLE_TOOLS: McpTool[] = [
   { name: 'calendar_list_events', description: '기간 안의 일정 목록을 봐요', readOnlyHint: true },
@@ -20,6 +21,9 @@ export const GOOGLE_TOOLS: McpTool[] = [
   { name: 'gmail_read', description: '메일 하나를 읽어요', readOnlyHint: true },
   { name: 'gmail_create_draft', description: '메일 초안을 만들어요' },
   { name: 'gmail_send', description: '메일을 보내요', destructiveHint: true },
+  { name: 'drive_search', description: '드라이브 파일을 찾아봐요', readOnlyHint: true },
+  { name: 'drive_read', description: '드라이브 파일 하나를 읽어요', readOnlyHint: true },
+  { name: 'drive_upload', description: '드라이브에 새 파일을 만들어요' },
 ];
 
 /** 모델에게 돌려주는 캘린더 글 앞에 붙인다. 일정 제목·장소는 남이 쓴 글일 수 있다. */

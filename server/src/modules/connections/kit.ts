@@ -1,8 +1,9 @@
 import { createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import type { ToolKit } from '../../adapters/claude/runner.ts';
-import type { GoogleDeps } from '../../adapters/google/calendar.ts';
+import type { GoogleDeps } from '../../adapters/google/api.ts';
 import type { McpTool } from '../../adapters/mcp/client.ts';
 import { belowFloor, type ToolGrant, type ToolRule } from '../bots/permissions.ts';
+import { driveTools } from './drive.ts';
 import { gmailTools } from './gmail.ts';
 import { calendarTools } from './google.ts';
 
@@ -41,7 +42,7 @@ export type RunConnection = {
   tools: McpTool[];
   /** 이 연결을 고른 봇 id */
   bots: string[];
-  /** Google 연결이면 캘린더·Gmail 도구가 호출마다 쓸 토큰·fetch. 이때 url·headers는 쓰지 않는다. */
+  /** Google 연결이면 캘린더·Gmail·드라이브 도구가 호출마다 쓸 토큰·fetch. 이때 url·headers는 쓰지 않는다. */
   google?: GoogleDeps;
 };
 
@@ -86,9 +87,9 @@ export function connectionKit(c: RunConnection, mainBotId: string, timeZone = 'U
   };
 }
 
-/** Google 연결의 캘린더·Gmail MCP 서버. name은 연결의 서버 이름(c<id>), keep은 봇 설정에서 막지 않은 도구만 남긴다. */
+/** Google 연결의 캘린더·Gmail·드라이브 MCP 서버. name은 연결의 서버 이름(c<id>), keep은 봇 설정에서 막지 않은 도구만 남긴다. */
 function googleServer(name: string, deps: GoogleDeps, tz: string, keep: (t: string) => boolean) {
-  const tools = [...calendarTools(deps, tz), ...gmailTools(deps)];
+  const tools = [...calendarTools(deps, tz), ...gmailTools(deps), ...driveTools(deps)];
   return createSdkMcpServer({ name, tools: tools.filter((t) => keep(t.name)) });
 }
 
