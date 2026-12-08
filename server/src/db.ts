@@ -138,7 +138,7 @@ export const MIGRATIONS: readonly string[] = [
   // 8: 로그인 세션마다 하나씩 두는 푸시 토큰. 로그아웃(세션 삭제)하면 함께 지워진다.
   `CREATE TABLE push_tokens (
      token TEXT PRIMARY KEY,
-     session_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE,
+     session_hash TEXT NOT NULL UNIQUE REFERENCES sessions(token_hash) ON DELETE CASCADE,
      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      created_at INTEGER NOT NULL
    );
