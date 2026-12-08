@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBotNames } from '@/features/chat/chat';
-import { attemptText, isActive, jobView, shortSha } from '@/features/dev/form';
+import { attemptText, isActive, jobView, safeLink, shortSha } from '@/features/dev/form';
 import { useJob } from '@/features/dev/hooks';
 import { StatusTag } from '@/features/dev/parts';
 import { formatWhen } from '@/shared/format';
@@ -19,6 +19,7 @@ export default function JobScreen() {
   const botName = useBotNames();
   const now = useNow(true, 30_000);
   const [confirming, setConfirming] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
   const small = [text.small, { color: c.muted }];
 
   if (!j.data) {
@@ -40,7 +41,7 @@ export default function JobScreen() {
   const workerName = (wid: number) => workers.find((w) => w.id === wid)?.name ?? '지운 컴퓨터';
   const v = jobView(job, workerName);
   const project = projects.find((p) => p.id === job.projectId)?.name ?? '지운 프로젝트';
-  const pr = job.prUrl;
+  const pr = safeLink(job.prUrl);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ScreenHeader title={`작업 #${job.id}`} />
@@ -59,7 +60,13 @@ export default function JobScreen() {
             <MoreText value={job.summary} />
           </>
         ) : null}
-        {pr ? <Button label="PR 열기" onPress={() => void Linking.openURL(pr)} accessibilityLabel={`PR 열기, ${pr}`} /> : null}
+        {pr ? (
+          <>
+            <Button label="PR 열기" onPress={() => (setOpenError(null), Linking.openURL(pr).catch(() => setOpenError('PR 주소를 열지 못했어요. 주소를 길게 눌러 복사해 열어 주세요.')))} accessibilityLabel={`PR 열기, ${pr}`} />
+            <Text selectable style={small}>{pr}</Text>
+            <ErrorText message={openError} />
+          </>
+        ) : null}
 
         <SectionTitle title="진행" />
         <Text style={small}>{`브랜치 ${job.branch}${job.takeovers ? ` · 이어받기 ${job.takeovers}번` : ''}`}</Text>
