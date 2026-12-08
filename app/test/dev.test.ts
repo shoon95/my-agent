@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Project, Worker } from '../src/features/dev/api.ts';
 import {
-  checkName, checkRepo, lastSignal, projectDraft, projectWorkersText, saveError, setWorkerOnline,
+  checkName, checkRepo, knownWorkers, lastSignal, projectDraft, projectWorkersText, saveError, setWorkerOnline,
   toggleWorker, validateProject, workerConfig, workerInfoText
 } from '../src/features/dev/form.ts';
 
@@ -66,4 +66,11 @@ test('이벤트 반영: 켜짐은 그 컴퓨터만 바꾼다', () => {
 
 test('설정 파일 안내에는 토큰 자리만 두고 실제 토큰은 넣지 않는다', () => {
   assert.equal(workerConfig('https://brain.example'), '{ "url": "https://brain.example", "token": "복사한 토큰" }');
+});
+
+test('맡을 컴퓨터: 다른 기기에서 지운 컴퓨터는 고른 목록에서 빠진다', () => {
+  const ws = [worker({ id: 1 }), worker({ id: 3, name: '맥북' })];
+  assert.deepEqual(knownWorkers([1, 2, 3], ws), [1, 3]);
+  assert.deepEqual(knownWorkers([2], ws), []);
+  assert.deepEqual(knownWorkers([], ws), []);
 });

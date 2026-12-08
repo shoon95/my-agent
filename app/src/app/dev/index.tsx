@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDevData } from '@/features/dev/hooks';
@@ -16,6 +16,10 @@ export default function Dev() {
   const c = useTheme();
   const { data, loading, failed, reload } = useDevData();
   const [pulled, setPulled] = useState(false);
+  // 당겨서 새로 읽기가 끝나면 끈다(그 뒤 화면 복귀·reset으로 다시 읽을 때는 위 로딩 표시를 띄우지 않는다).
+  useEffect(() => {
+    if (!loading) setPulled(false);
+  }, [loading]);
   const now = useNow(true, 30_000);
   const openWorker = useCallback((id: number) => router.push({ pathname: '/dev/workers/[id]', params: { id: String(id) } }), []);
   const openProject = useCallback((id: number) => router.push({ pathname: '/dev/projects/edit', params: { id: String(id) } }), []);
