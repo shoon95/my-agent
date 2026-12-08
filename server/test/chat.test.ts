@@ -4,6 +4,7 @@ import { ApprovalService } from '../src/approvals.ts';
 import { ASSISTANT_ID, type ChatEvent, type ChatOptions, ChatService } from '../src/chat.ts';
 import { openDb } from '../src/db.ts';
 import type { HttpError } from '../src/http.ts';
+import { MemoryService } from '../src/memory.ts';
 import { RunStore } from '../src/runs.ts';
 import { Store } from '../src/store.ts';
 import { FakeRunner } from './fake-runner.ts';
@@ -99,6 +100,22 @@ test('듣는 쪽이 오류를 내도(연결 끊김) 답은 끝까지 기록한�
   });
   assert.equal(reply?.text, '답:끊김');
   assert.equal(store.listMessages(ASSISTANT_ID).length, 2);
+});
+
+test('루틴 지시(source: routine)의 답에서는 기억을 뽑지 않는다', async () => {
+  let memory: MemoryService | undefined;
+  const learning: Promise<void>[] = [];
+  const { db, store, runner, chat } = setup({
+    onReply: (u, r) => learning.push(memory?.learn(u, r) ?? Promise.resolve()),
+  });
+  memory = new MemoryService(db, store, runner, { model: 'haiku', cwd: '/tmp' });
+  await chat.send('예약 지시', () => {}, ASSISTANT_ID, { source: 'routine' });
+  await chat.send('평소 대화');
+  await Promise.all(learning);
+  const extracts = runner.calls.filter((c) => c.systemPrompt.includes('기억 정리'));
+  assert.equal(extracts.length, 1, '평소 대화에서만 기억을 뽑는다');
+  assert.match(extracts[0].prompt, /평소 대화/);
+  assert.doesNotMatch(extracts[0].prompt, /예약 지시/);
 });
 
 test('같은 봇에 동시에 보내도 겹치지 않고 보낸 순서대로 처리한다', async () => {

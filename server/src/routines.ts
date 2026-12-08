@@ -61,6 +61,8 @@ function bare({ userId: _, ...r }: Owned): Routine {
 }
 
 export const MAX_ROUTINES_PER_BOT = 10;
+/** 한 회원이 모든 봇을 합쳐 둘 수 있는 루틴 수. 봇을 늘려도 자동 호출이 끝없이 늘지 않게 한다. */
+export const MAX_ROUTINES_PER_USER = 20;
 /** 조용히 루틴에서 알릴 것이 없을 때 봇이 하는 답 */
 export const SILENT_REPLY = '[[조용히]]';
 const MAX_NAME = 40;
@@ -127,22 +129,44 @@ export class RoutineStore {
     return r && bare(r);
   }
 
-  /** 봇이 있는지는 부르는 쪽이 먼저 확인한다. 봇마다 MAX_ROUTINES_PER_BOT개까지(넘으면 409). */
+  /**
+   * 봇이 있는지는 부르는 쪽이 먼저 확인한다. 봇마다 MAX_ROUTINES_PER_BOT개, 회원 전체 MAX_ROUTINES_PER_USER개까지(넘으면 409).
+   * 다음 때를 먼저 정한 뒤 한 번에 넣으므로 중간에 실패해도 반쯤 만든 행이 남지 않는다.
+   */
   create(botId: string, raw: unknown, now = Date.now()): Routine {
     const f = parseFields(raw, now, true) as Fields & Pick<Routine, 'name' | 'instruction' | 'schedule'>;
     const count = this.db
-      .prepare('SELECT COUNT(*) AS n FROM routines WHERE user_id = ? AND bot_id = ?')
-      .get(this.userId, botId) as { n: number };
-    if (count.n >= MAX_ROUTINES_PER_BOT)
+      .prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bot_id = ?), 0) AS bot FROM routines WHERE user_id = ?')
+      .get(botId, this.userId) as { n: number; bot: number };
+    if (count.bot >= MAX_ROUTINES_PER_BOT)
       throw new HttpError(409, 'too_many_routines', `봇 하나에 루틴은 ${MAX_ROUTINES_PER_BOT}개까지예요.`);
-    const r = this.db
+    if (count.n >= MAX_ROUTINES_PER_USER)
+      throw new HttpError(
+        409,
+        'too_many_routines',
+        `루틴은 모든 봇을 합쳐 회원 한 명당 ${MAX_ROUTINES_PER_USER}개까지예요.`,
+      );
+    const r = { quiet: false, enabled: true, endAt: null, ...f };
+    const { next, enabled } = this.plan(r, now);
+    const res = this.db
       .prepare(
-        `INSERT INTO routines(user_id, bot_id, name, instruction, schedule, created_at, updated_at)
-         VALUES (?, ?, '', '', '{}', ?, ?)`,
+        `INSERT INTO routines(user_id, bot_id, name, instruction, schedule, quiet, enabled, end_at, next_run_at,
+           created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(this.userId, botId, now, now);
-    const id = Number(r.lastInsertRowid);
-    return this.write(id, { quiet: false, enabled: true, endAt: null, ...f }, true, now);
+      .run(
+        this.userId,
+        botId,
+        r.name,
+        r.instruction,
+        JSON.stringify(r.schedule),
+        +r.quiet,
+        +enabled,
+        r.endAt,
+        next,
+        now,
+        now,
+      );
+    return this.get(Number(res.lastInsertRowid)) as Routine;
   }
 
   /** 준 항목만 바꾼다. 일정·켜기·끝나는 때가 바뀌면 다음 때를 지금 기준으로 다시 정한다. */
@@ -154,16 +178,20 @@ export class RoutineStore {
     return this.write(id, { ...cur, ...f }, replan, now);
   }
 
+  /** 다음 때를 지금 기준으로 정한다. 꺼져 있거나 더 돌 일이 없으면 null이고 루틴도 꺼진다. */
+  private plan(r: Required<Fields>, now: number): { next: number | null; enabled: boolean } {
+    const next = r.enabled ? nextRunAt(r.schedule, now, this.timeZone, r.endAt) : null;
+    return { next, enabled: next !== null };
+  }
+
   /** 모든 항목을 저장한다. replan이면 다음 때를 지금 기준으로 다시 정하고, 더 돌 일이 없으면 끈다. */
   private write(
     id: number,
-    r: Required<Fields> & { nextRunAt?: number | null },
+    r: Required<Fields> & { nextRunAt: number | null },
     replan: boolean,
     now: number,
   ): Routine {
-    let next = r.nextRunAt ?? null;
-    if (replan) next = r.enabled ? nextRunAt(r.schedule, now, this.timeZone, r.endAt) : null;
-    const enabled = replan ? next !== null : r.enabled;
+    const { next, enabled } = replan ? this.plan(r, now) : { next: r.nextRunAt, enabled: r.enabled };
     const sched = JSON.stringify(r.schedule);
     this.db
       .prepare(
