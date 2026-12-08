@@ -1,3 +1,4 @@
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -28,4 +29,15 @@ export function useLoad<T>(load: () => Promise<T>) {
   }, [load]);
   useEffect(reload, [reload]);
   return { data, loading, failed, reload };
+}
+
+/** 다른 화면에서 돌아오면 다시 읽는다. 처음 열 때는 useLoad가 읽으니 건너뛴다. */
+export function useReloadOnFocus(reload: () => void) {
+  const first = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (first.current) first.current = false;
+      else reload();
+    }, [reload]),
+  );
 }

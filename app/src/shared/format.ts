@@ -5,7 +5,8 @@ export function formatCount(n: number): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-function clock(d: Date): string {
+/** "오후 3:05" */
+export function clock(d: Date): string {
   const h = d.getHours();
   return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
