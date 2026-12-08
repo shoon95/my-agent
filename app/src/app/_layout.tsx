@@ -30,10 +30,12 @@ function RootStack() {
       <Stack.Protected guard={signedIn && !onboarded}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      {/* 다 끝나면 봇 목록, 봇별 대화, 할 일·승인·예약·사용량 */}
+      {/* 다 끝나면 봇 목록, 봇별 대화·설정, 할 일·승인·예약·사용량 */}
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="index" />
         <Stack.Screen name="bot/[id]" />
+        <Stack.Screen name="bots/new" />
+        <Stack.Screen name="bots/[id]" />
         <Stack.Screen name="tasks" />
         <Stack.Screen name="approvals" />
         <Stack.Screen name="usage" />

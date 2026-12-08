@@ -12,15 +12,27 @@ export function Toggle({ value, onChange, disabled, label }: { value: boolean; o
   );
 }
 
-/** 고르는 칩(일정 종류, 요일, 봇). 고르면 강조색으로 채운다. */
-export function ChoiceChip({ label, selected, onPress, a11y }: { label: string; selected: boolean; onPress: () => void; a11y?: string }) {
+/** 고르는 칩(일정 종류, 요일, 봇, 도구 단계). 고르면 강조색으로 채운다. disabled면 흐리게 보이고 눌리지 않는다. */
+export function ChoiceChip({
+  label,
+  selected,
+  onPress,
+  a11y,
+  disabled,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  a11y?: string;
+  disabled?: boolean;
+}) {
   const c = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y ?? label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
+      accessibilityState={{ selected, disabled }}
+      onPress={disabled ? undefined : onPress}
       style={({ pressed }) => ({
         minHeight: 44,
         minWidth: 44,
@@ -31,7 +43,7 @@ export function ChoiceChip({ label, selected, onPress, a11y }: { label: string; 
         borderWidth: 1,
         borderColor: selected ? c.accent : c.line,
         backgroundColor: selected ? c.accent : c.surface,
-        opacity: pressed ? 0.7 : 1,
+        opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
       })}
     >
       <Text style={[text.small, { color: selected ? c.onAccent : c.ink, fontWeight: '600' }]}>{label}</Text>
