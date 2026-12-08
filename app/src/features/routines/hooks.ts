@@ -64,7 +64,7 @@ export function useRoutineList(botId?: string) {
   return { routines, loading, failed, reload, toggle, pending, errors };
 }
 
-/** 예약 하나와 최근 실행 기록. 지금 실행, 켜기·끄기. 실행 중인 기록이 있으면 끝날 때까지 다시 읽는다. */
+/** 예약 하나와 최근 실행 기록. 지금 실행, 켜기·끄기, 지우기. 실행 중인 기록이 있으면 끝날 때까지 다시 읽는다. */
 export function useRoutine(id: number) {
   const { token } = useAuth();
   const load = useCallback(async () => {
@@ -83,8 +83,10 @@ export function useRoutine(id: number) {
   const { data, loading, failed, reload } = useLoad(load);
   useReloadOnFocus(reload);
   const { toggle, apply, pending, errors } = useToggle(data);
-  const [acting, setActing] = useState<'run' | null>(null);
+  const [acting, setActing] = useState<'run' | 'remove' | null>(null);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  /** 지우기 실패 문구. 지우기 버튼 바로 아래에 보인다(위쪽 실행 안내와 따로). */
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const running = hasRunning(data?.runs ?? []);
   // 돌던 실행이 끝나면 "시작했어요·이미 실행 중이에요" 안내를 지운다(결과는 아래 기록에 보인다).
@@ -115,6 +117,22 @@ export function useRoutine(id: number) {
     }
   }, [token, id, acting, reload]);
 
+  /** 지웠으면 true */
+  const remove = useCallback(async () => {
+    if (!token || acting) return false;
+    setActing('remove');
+    setRemoveError(null);
+    try {
+      await routinesApi.remove(token, id);
+      return true;
+    } catch (e) {
+      setRemoveError(errorText(e, '지우지 못했어요. 다시 눌러 주세요.'));
+      return false;
+    } finally {
+      setActing(null);
+    }
+  }, [token, id, acting]);
+
   const routine = data?.routine ? apply(data.routine) : (data?.routine ?? null);
   return {
     routine,
@@ -126,8 +144,10 @@ export function useRoutine(id: number) {
     toggling: id in pending,
     toggleError: errors[id] ?? null,
     runNow,
+    remove,
     acting,
     notice,
+    removeError,
   };
 }
 
