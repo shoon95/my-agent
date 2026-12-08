@@ -1,5 +1,6 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { Accounts, type User } from './accounts.ts';
 import { type AgentRunner, SdkRunner } from './agent/runner.ts';
@@ -33,6 +34,8 @@ export type App = {
   db: Db;
   accounts: Accounts;
   scope: (user: User) => Scope;
+  /** 열린 이벤트 채널을 모두 닫는다(서버를 멈출 때). */
+  closeEvents: () => void;
 };
 
 const MAX_MESSAGE_CHARS = 20_000;
@@ -68,6 +71,8 @@ export function createApp(
   const startedAt = Date.now();
   const accounts = new Accounts(db, config.signupCode);
   const router = new Router((header) => accounts.authenticate(header), config.corsOrigins);
+  /** 세션(토큰 해시)별로 열린 이벤트 채널. 로그아웃하면 그 세션의 채널을 닫는다. */
+  const channels = new Map<string, Set<ServerResponse>>();
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
@@ -162,6 +167,10 @@ export function createApp(
   /** 이 기기만 로그아웃한다. 다른 기기 세션은 그대로다. */
   router.post('/v1/auth/logout', ({ req }) => {
     accounts.logout(req.headers.authorization);
+    // 이 기기 세션으로 열린 이벤트 채널도 바로 닫는다. 로그아웃한 뒤에 대화가 계속 흘러가지 않게 한다.
+    const key = channelKey(req.headers.authorization);
+    for (const res of channels.get(key) ?? []) res.end();
+    channels.delete(key);
     return { ok: true };
   });
   router.get('/v1/me', ({ user }) => ({ user, sessions: accounts.sessions(user.id) }));
@@ -185,6 +194,9 @@ export function createApp(
   router.get('/v1/events', ({ req, res, user }) => {
     const { events } = scope(user);
     const send = openSse(res);
+    const key = channelKey(req.headers.authorization);
+    const open = channels.get(key) ?? new Set<ServerResponse>();
+    channels.set(key, open.add(res));
     res.write('retry: 3000\n\n');
     const header = req.headers['last-event-id'];
     const sub = events.subscribe(typeof header === 'string' && header ? header : undefined, (e) =>
@@ -198,6 +210,8 @@ export function createApp(
     res.on('close', () => {
       clearInterval(ping);
       sub.unsubscribe();
+      open.delete(res);
+      if (!open.size && channels.get(key) === open) channels.delete(key);
     });
   });
 
@@ -283,7 +297,12 @@ export function createApp(
   });
 
   const server = createServer(router.handle);
-  return { server, router, db, accounts, scope };
+  /** 열린 이벤트 채널을 모두 닫는다. 끝나지 않는 연결이라 서버를 멈출 때 먼저 닫아야 한다. */
+  const closeEvents = () => {
+    for (const open of channels.values()) for (const res of open) res.end();
+    channels.clear();
+  };
+  return { server, router, db, accounts, scope, closeEvents };
 }
 
 /** 목록 쿼리: limit은 1~200 정수(기본 50), before는 양의 정수일 때만 쓴다. */
@@ -324,4 +343,11 @@ export function periodStarts(now: number, timeZone: string): { day: number; mont
     day: Date.UTC(+parts.year, +parts.month - 1, +parts.day) - offset,
     month: Date.UTC(+parts.year, +parts.month - 1, 1) - offset,
   };
+}
+
+/** 이벤트 채널을 세션별로 묶는 키. 토큰 원문을 들고 있지 않게 해시를 쓴다. */
+function channelKey(header: string | undefined): string {
+  return createHash('sha256')
+    .update(header ?? '')
+    .digest('hex');
 }
