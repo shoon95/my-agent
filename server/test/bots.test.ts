@@ -93,6 +93,20 @@ test('기본 단계: 읽기·웹 도구는 always, 쓰기 도구는 ask. floor�
     bots.update('developer', { tools: [{ name: 'Write', level: 'review' }] }).tools[0].level,
     'review',
   );
+  // 루틴 도구도 같은 표를 따른다: 보기는 review, 나머지는 ask보다 느슨하게 둘 수 없고 block은 된다.
+  const list = 'mcp__routines__routine_list';
+  for (const [name, level, floor] of [
+    [list, 'always', 'review'],
+    ['mcp__routines__routine_create', 'review', 'ask'],
+  ] as const) {
+    assert.throws(
+      () => bots.update('researcher', { tools: [{ name, level }] }),
+      (e: HttpError) => e.code === 'below_floor' && e.message.includes(`${floor}보다 느슨하게`),
+    );
+  }
+  assert.deepEqual(bots.update('researcher', { tools: [{ name: list, level: 'block' }] }).tools, [
+    { name: list, level: 'block' },
+  ]);
 });
 
 test('예전 DB의 도구 이름 목록은 기본 단계를 붙인 목록으로 바뀐다', () => {
