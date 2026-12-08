@@ -1,10 +1,23 @@
 import { type ListOptions, listTools, type McpTool } from '../../adapters/mcp/client.ts';
+import {
+  authorizeUrl,
+  discover,
+  type OAuthClient,
+  type OAuthDeps,
+  type OAuthServer,
+  pkce,
+  register,
+  revoke,
+  type Tokens,
+  token,
+} from '../../adapters/mcp/oauth.ts';
 import { AppError } from '../../core/errors.ts';
 import type { Db } from '../../infra/db.ts';
 import type { ToolRule } from '../bots/permissions.ts';
 import type { Vault } from '../vault/service.ts';
 import { checkUrl, type UrlPolicy } from './address.ts';
 import { connectionIdOf, headerValue, type RunConnection, toolName, toolRule } from './kit.ts';
+import type { PendingLogin, PendingLogins } from './oauth.ts';
 
 /** 회원 한 명이 둘 수 있는 연결 수 */
 export const MAX_CONNECTIONS = 20;
@@ -20,6 +33,8 @@ export type Connection = {
   url: string;
   enabled: boolean;
   auth: { header: string; set: boolean; hint: string | null } | null;
+  /** 로그인(OAuth)으로 붙인 연결. reauth_required면 갱신이 거절돼 다시 로그인해야 한다. 만료 시각은 접근 토큰의 것. */
+  oauth: { status: OAuthStatus; expiresAt: number | null } | null;
   /** 마지막으로 받은 도구 목록(아직 받지 않았으면 null). 봇 설정에서는 mcp__c<id>__<name>으로 쓴다. */
   tools: McpTool[] | null;
   toolsFetchedAt: number | null;
@@ -40,6 +55,7 @@ type Row = {
   enabled: number;
   tools_json: string | null;
   tools_fetched_at: number | null;
+  oauth_json: string | null;
   created_at: number;
   updated_at: number;
 };
@@ -56,8 +72,19 @@ const RESERVED_HEADERS = new Set(
 );
 const MAX_TOKEN = 4096;
 
+export type OAuthStatus = 'connected' | 'reauth_required';
+/** DB의 oauth_json(비밀 아님) */
+type OAuthMeta = { server: OAuthServer; status: OAuthStatus; expiresAt: number | null };
+/** 보관함의 `connection:<id>:oauth`(JSON). 접근·갱신 토큰과 등록한 클라이언트 */
+type OAuthSecret = Omit<Tokens, 'expiresAt'> & { client: OAuthClient };
+/** 만료가 이만큼 남으면 실행 직전에 갱신한다 */
+export const REFRESH_EARLY_MS = 60_000;
+
 const bad = (message: string) => new AppError('invalid', 'bad_connection', message);
 const secretName = (id: number) => `connection:${id}`;
+const oauthName = (id: number) => `connection:${id}:oauth`;
+const reauth = () =>
+  new AppError('unavailable', 'oauth_reauth_required', '로그인이 끝났어요. 연결에서 다시 로그인해 주세요.');
 const isId = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 
 /** 한 회원의 바깥 서비스 연결과 봇별로 고른 연결. 토큰은 Vault에 암호화해 두고 행에는 이름만 둔다. */
@@ -67,6 +94,8 @@ export class ConnectionStore {
   private readonly vault: Vault;
   private readonly policy: UrlPolicy;
   private readonly mcp: ListOptions;
+  /** 연결별로 진행 중인 토큰 갱신(여러 실행이 동시에 갱신하지 않게) */
+  private readonly refreshing = new Map<number, Promise<string>>();
 
   /** mcp는 도구 목록을 받을 때의 설정(테스트가 fetch·시간을 바꾼다). */
   constructor(db: Db, userId: number, vault: Vault, policy: UrlPolicy = {}, mcp: ListOptions = {}) {
@@ -120,7 +149,8 @@ export class ConnectionStore {
     if (!r) throw notFound();
     let toolsError: ToolsResult['toolsError'] = null;
     try {
-      const tools = await listTools(await checkUrl(r.url, this.policy), this.headers(r), this.mcp);
+      const headers = await this.headers(r, now);
+      const tools = await listTools(await checkUrl(r.url, this.policy), headers, this.mcp);
       this.db
         .prepare('UPDATE connections SET tools_json = ?, tools_fetched_at = ? WHERE user_id = ? AND id = ?')
         .run(JSON.stringify(tools), now, this.userId, id);
@@ -163,7 +193,7 @@ export class ConnectionStore {
           id: r.id,
           name: r.name,
           url: url.href,
-          headers: this.headers(r),
+          headers: await this.headers(r),
           tools,
           bots: JSON.parse(r.bots),
         });
@@ -175,22 +205,161 @@ export class ConnectionStore {
     return out;
   }
 
-  /** 연결의 인증 헤더. 실행·목록 받기 직전에만 토큰을 푼다. 풀 수 없으면 AppError(값 없이). */
-  private headers(r: Row): Record<string, string> {
+  /** 연결의 인증 헤더. 실행·목록 받기 직전에만 토큰을 푼다(로그인 연결은 필요하면 갱신). 풀 수 없으면 AppError(값 없이). */
+  private async headers(r: Row, now = Date.now()): Promise<Record<string, string>> {
+    if (r.oauth_json) return { Authorization: `Bearer ${await this.accessToken(r, now)}` };
     if (!r.auth_header || !r.secret_name) return {};
-    let token: string | undefined;
+    return { [r.auth_header]: headerValue(r.auth_header, this.reveal(r.secret_name)) };
+  }
+
+  private reveal(name: string): string {
+    let value: string | undefined;
     try {
-      token = this.vault.reveal(this.userId, r.secret_name);
+      value = this.vault.reveal(this.userId, name);
     } catch (e) {
       if (e instanceof AppError) throw e;
     }
-    if (token === undefined)
+    if (value === undefined)
       throw new AppError(
         'unavailable',
         'secret_unreadable',
         '저장한 토큰을 열 수 없어요. 토큰을 다시 넣어 주세요.',
       );
-    return { [r.auth_header]: headerValue(r.auth_header, token) };
+    return value;
+  }
+
+  // --- 로그인(OAuth)으로 붙이는 연결
+
+  /**
+   * 로그인 시작 → 브라우저로 열 인가 주소. 인가 서버를 찾고 앱을 등록한 뒤 일회용 state와 PKCE를 만든다.
+   * PUBLIC_URL이 없으면 503 public_url_missing, SECRETS_KEY가 없으면 503 secrets_unavailable.
+   */
+  async oauthStart(id: number, logins: PendingLogins, now = Date.now()): Promise<{ authorizeUrl: string }> {
+    const redirectUri = logins.callbackUrl();
+    this.vault.assertReady();
+    const r = this.row(id);
+    if (!r) throw notFound();
+    const deps = this.oauthDeps();
+    const server = await discover(await checkUrl(r.url, this.policy), deps);
+    const login = await register(server, redirectUri, deps);
+    const { verifier, challenge } = pkce();
+    const state = logins.add({ userId: this.userId, connectionId: id, ...login, verifier, redirectUri }, now);
+    return { authorizeUrl: authorizeUrl(login, redirectUri, state, challenge) };
+  }
+
+  /** 콜백에서 받은 code를 토큰으로 바꿔 봉인하고 도구 목록을 다시 받는다. 정적 토큰이 있었으면 지운다. */
+  async oauthFinish(p: PendingLogin, code: string, now = Date.now()): Promise<ToolsResult> {
+    const r = this.row(p.connectionId);
+    if (!r || p.userId !== this.userId) throw notFound();
+    const grant = {
+      grant_type: 'authorization_code',
+      code,
+      code_verifier: p.verifier,
+      redirect_uri: p.redirectUri,
+    };
+    const t = await token(p, grant, this.oauthDeps(), now);
+    this.transaction(() => {
+      this.vault.remove(this.userId, secretName(r.id));
+      this.saveOAuth(
+        r.id,
+        { server: p.server, status: 'connected', expiresAt: t.expiresAt },
+        t,
+        p.client,
+        now,
+      );
+    });
+    return this.refresh(r.id, now);
+  }
+
+  /** 로그인 연결 끊기. 인가 서버에 토큰 폐기를 알리고(실패는 무시) 토큰을 지운다. */
+  async oauthDisconnect(id: number, now = Date.now()): Promise<Connection> {
+    const r = this.row(id);
+    if (!r) throw notFound();
+    if (r.oauth_json) {
+      await this.revokeQuietly(r);
+      this.transaction(() => this.clearOAuth(id, now));
+    }
+    return this.get(id) as Connection;
+  }
+
+  private oauthDeps(): OAuthDeps {
+    return { check: (raw) => checkUrl(raw, this.policy), fetch: this.mcp.fetch };
+  }
+
+  private saveOAuth(id: number, meta: OAuthMeta, t: Tokens, client: OAuthClient, now: number) {
+    const secret: OAuthSecret = { accessToken: t.accessToken, refreshToken: t.refreshToken, client };
+    this.vault.put(this.userId, oauthName(id), JSON.stringify(secret), now, false);
+    this.db
+      .prepare(
+        `UPDATE connections SET auth_header = NULL, secret_name = NULL, oauth_json = ?, updated_at = ?
+         WHERE user_id = ? AND id = ?`,
+      )
+      .run(JSON.stringify(meta), now, this.userId, id);
+  }
+
+  private clearOAuth(id: number, now: number) {
+    this.vault.remove(this.userId, oauthName(id));
+    this.db
+      .prepare('UPDATE connections SET oauth_json = NULL, updated_at = ? WHERE user_id = ? AND id = ?')
+      .run(now, this.userId, id);
+  }
+
+  private setOAuthStatus(id: number, meta: OAuthMeta, status: OAuthStatus) {
+    this.db
+      .prepare(
+        'UPDATE connections SET oauth_json = ? WHERE user_id = ? AND id = ? AND oauth_json IS NOT NULL',
+      )
+      .run(JSON.stringify({ ...meta, status }), this.userId, id);
+  }
+
+  /** 접근 토큰. 만료가 REFRESH_EARLY_MS 안이면 갱신하되, 같은 연결의 갱신은 한 번만 보내고 함께 기다린다. */
+  private accessToken(r: Row, now: number): Promise<string> {
+    const meta = JSON.parse(r.oauth_json as string) as OAuthMeta;
+    if (meta.status !== 'connected') return Promise.reject(reauth());
+    const secret = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
+    if (meta.expiresAt === null || meta.expiresAt - now > REFRESH_EARLY_MS)
+      return Promise.resolve(secret.accessToken);
+    let p = this.refreshing.get(r.id);
+    if (!p) {
+      p = this.renew(r.id, meta, secret, now).finally(() => this.refreshing.delete(r.id));
+      this.refreshing.set(r.id, p);
+    }
+    return p;
+  }
+
+  private async renew(id: number, meta: OAuthMeta, s: OAuthSecret, now: number): Promise<string> {
+    const stillValid = meta.expiresAt !== null && meta.expiresAt > now;
+    try {
+      if (!s.refreshToken) {
+        if (stillValid) return s.accessToken;
+        throw new AppError('invalid', 'oauth_invalid_grant', '갱신 토큰이 없어요.');
+      }
+      const grant = { grant_type: 'refresh_token', refresh_token: s.refreshToken };
+      const t = await token({ server: meta.server, client: s.client }, grant, this.oauthDeps(), now);
+      this.transaction(() => {
+        // 갱신하는 사이 끊었거나 다시 로그인했으면 덮어쓰지 않는다.
+        if (this.row(id)?.oauth_json === JSON.stringify(meta))
+          this.saveOAuth(id, { ...meta, expiresAt: t.expiresAt }, t, s.client, now);
+      });
+      return t.accessToken;
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      if (e.code === 'oauth_invalid_grant') {
+        this.setOAuthStatus(id, meta, 'reauth_required');
+        throw reauth();
+      }
+      // 잠깐의 오류(연결 실패·5xx)면 아직 만료되지 않은 토큰을 그대로 쓴다.
+      if (stillValid) return s.accessToken;
+      throw e;
+    }
+  }
+
+  private async revokeQuietly(r: Row) {
+    try {
+      const meta = JSON.parse(r.oauth_json as string) as OAuthMeta;
+      const s = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
+      await revoke({ server: meta.server, client: s.client }, s, this.oauthDeps());
+    } catch {}
   }
 
   /** {name?, enabled?, auth?}. auth를 주면 토큰을 바꾼다. 주소는 바꿀 수 없다(지우고 다시 추가). */
@@ -211,11 +380,16 @@ export class ConnectionStore {
     });
   }
 
-  /** 연결과 토큰을 지운다. 봇이 고른 연결 목록에서도 빠진다(외래 키 CASCADE). */
+  /** 연결과 토큰을 지운다. 봇이 고른 연결 목록에서도 빠진다(외래 키 CASCADE). 로그인 연결이면 폐기도 알린다(기다리지 않음). */
   remove(id: number): boolean {
+    const r = this.row(id);
+    if (r?.oauth_json) void this.revokeQuietly(r);
     return this.transaction(() => {
       const ok = this.db.prepare('DELETE FROM connections WHERE user_id = ? AND id = ?').run(this.userId, id);
-      if (ok.changes > 0) this.vault.remove(this.userId, secretName(id));
+      if (ok.changes > 0) {
+        this.vault.remove(this.userId, secretName(id));
+        this.vault.remove(this.userId, oauthName(id));
+      }
       return ok.changes > 0;
     });
   }
@@ -243,10 +417,14 @@ export class ConnectionStore {
     });
   }
 
+  /** 정적 토큰을 넣으면 로그인(OAuth) 토큰은 지운다. 연결 하나에 인증은 한 가지다. */
   private setAuth(id: number, auth: Auth, now: number) {
     this.vault.put(this.userId, secretName(id), auth.token, now);
+    this.vault.remove(this.userId, oauthName(id));
     this.db
-      .prepare('UPDATE connections SET auth_header = ?, secret_name = ? WHERE user_id = ? AND id = ?')
+      .prepare(
+        'UPDATE connections SET auth_header = ?, secret_name = ?, oauth_json = NULL WHERE user_id = ? AND id = ?',
+      )
       .run(auth.header, secretName(id), this.userId, id);
   }
 
@@ -275,6 +453,7 @@ export class ConnectionStore {
       url: r.url,
       enabled: r.enabled === 1,
       auth: auth || null,
+      oauth: r.oauth_json ? pickOAuth(JSON.parse(r.oauth_json) as OAuthMeta) : null,
       tools: r.tools_json ? (JSON.parse(r.tools_json) as McpTool[]) : null,
       toolsFetchedAt: r.tools_fetched_at,
       createdAt: r.created_at,
@@ -295,6 +474,7 @@ export class ConnectionStore {
   }
 }
 
+const pickOAuth = (m: OAuthMeta) => ({ status: m.status, expiresAt: m.expiresAt });
 const notFound = () => new AppError('not_found', 'not_found', '없는 연결이에요.');
 
 function body(raw: unknown, keys: string[]): Record<string, unknown> {

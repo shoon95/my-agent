@@ -55,3 +55,18 @@ test('EXPO_ACCESS_TOKEN은 있을 때만 쓰고 빈 값은 없는 것으로 본�
   assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, EXPO_ACCESS_TOKEN: ' ' }).expoAccessToken, undefined);
   assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, EXPO_ACCESS_TOKEN: 'abc' }).expoAccessToken, 'abc');
 });
+
+test('PUBLIC_URL은 끝 /를 떼고, 쿼리·아이디가 있거나 http(s)가 아니면 띄우지 않는다', () => {
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN }).publicUrl, undefined);
+  assert.equal(
+    loadConfig({ SIGNUP_CODE: TOKEN, PUBLIC_URL: 'https://a.example.com/' }).publicUrl,
+    'https://a.example.com',
+  );
+  for (const bad of [
+    'a.example.com',
+    'ftp://a.example.com',
+    'https://a.example.com/?x=1',
+    'https://u:p@a.example.com',
+  ])
+    assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, PUBLIC_URL: bad }), ConfigError);
+});

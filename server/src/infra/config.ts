@@ -28,6 +28,8 @@ export type Config = {
   mcpAllowHttp?: boolean;
   /** 내부 주소로 해석돼도 연결을 허용할 호스트 이름(소문자, 정확히 같을 때만). */
   mcpAllowPrivateHosts?: string[];
+  /** 폰·브라우저가 이 서버에 닿는 공개 주소(끝 / 없이). MCP 로그인(OAuth) 콜백 주소를 만든다. 없으면 로그인 연결만 503. */
+  publicUrl?: string;
 };
 
 export class ConfigError extends Error {}
@@ -62,6 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     secretsKey: parseSecretsKey(env.SECRETS_KEY),
     mcpAllowHttp: env.MCP_ALLOW_HTTP?.trim() === '1',
     mcpAllowPrivateHosts: list(env.MCP_ALLOW_PRIVATE_HOSTS).map((h) => h.toLowerCase().replace(/\.$/, '')),
+    publicUrl: parsePublicUrl(env.PUBLIC_URL),
     port,
     host: env.HOST || '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR || './data'),
@@ -102,4 +105,17 @@ function parseSecretsKey(raw: string | undefined): Buffer | undefined {
   throw new ConfigError(
     'SECRETS_KEY는 32바이트 키를 hex(64자) 또는 base64(44자)로 넣어야 해요. 예: openssl rand -hex 32',
   );
+}
+
+/** PUBLIC_URL: http(s) 주소(쿼리·# 없이). 끝의 /는 뗀다. 형식이 틀리면 서버를 띄우지 않는다. */
+function parsePublicUrl(raw: string | undefined): string | undefined {
+  const v = raw?.trim();
+  if (!v) return undefined;
+  let u: URL | undefined;
+  try {
+    u = new URL(v);
+  } catch {}
+  if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.search || u.hash)
+    throw new ConfigError(`PUBLIC_URL은 https://도메인 형식이어야 해요(쿼리 없이): ${v}`);
+  return u.href.replace(/\/+$/, '');
 }

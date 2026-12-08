@@ -18,6 +18,7 @@ import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
 import { connectionKit } from './modules/connections/kit.ts';
+import { PendingLogins } from './modules/connections/oauth.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
@@ -209,7 +210,11 @@ export function createApp(
   registerRoutineRoutes(router, { scope, scheduler, now });
   registerUsageRoutes(router, { scope, config });
   registerMemoryRoutes(router, { scope });
-  registerConnectionRoutes(router, { scope });
+  registerConnectionRoutes(router, {
+    scope,
+    logins: new PendingLogins(config.publicUrl),
+    now,
+  });
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();

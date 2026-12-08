@@ -46,6 +46,10 @@ const EXPECTED: Row[] = [
   ['POST', '/v1/connections/:id/refresh', false],
   ['PATCH', '/v1/connections/:id', false],
   ['DELETE', '/v1/connections/:id', false],
+  ['POST', '/v1/connections/:id/oauth/start', false],
+  ['POST', '/v1/connections/:id/oauth/finish', false],
+  ['DELETE', '/v1/connections/:id/oauth', false],
+  ['GET', '/v1/oauth/callback', true],
   ['PUT', '/v1/bots/:id/connections', false],
 ];
 
