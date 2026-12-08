@@ -56,6 +56,18 @@ const EXPECTED: Row[] = [
   ['GET', '/v1/skills/:id', false],
   ['PATCH', '/v1/skills/:id', false],
   ['DELETE', '/v1/skills/:id', false],
+  ['GET', '/v1/workers', false],
+  ['POST', '/v1/workers', false],
+  ['PATCH', '/v1/workers/:id', false],
+  ['DELETE', '/v1/workers/:id', false],
+  ['POST', '/v1/workers/:id/token', false],
+  // 작업자 경로는 회원 로그인 없이 열고, 핸들러가 작업자 토큰을 확인한다.
+  ['GET', '/v1/worker/stream', true],
+  ['POST', '/v1/worker/heartbeat', true],
+  ['GET', '/v1/projects', false],
+  ['POST', '/v1/projects', false],
+  ['PATCH', '/v1/projects/:id', false],
+  ['DELETE', '/v1/projects/:id', false],
 ];
 
 const sorted = (rows: Row[]) => [...rows].sort((a, b) => (`${a[1]} ${a[0]}` < `${b[1]} ${b[0]}` ? -1 : 1));
