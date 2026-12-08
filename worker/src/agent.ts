@@ -30,9 +30,9 @@ export function systemAppend(offer: Offer): string {
     '# 작업자 규칙',
     `너는 사용자의 컴퓨터에서 저장소 "${offer.repo.name}"의 코드 작업을 맡았다. 사람에게 물어볼 수 없으니 지시만 보고 끝까지 한다.`,
     `- 지금 폴더가 작업 브랜치 ${offer.branch}의 저장소다. 이 폴더 밖 파일은 읽거나 쓰지 않는다.`,
-    '- 브랜치를 바꾸거나 push하지 않는다. push와 PR은 작업자 프로그램이 한다.',
-    '- 작업 중 바뀐 파일은 작업자 프로그램이 몇 분마다 임시 커밋으로 올린다.',
-    '- 끝나면 저장소의 테스트(있으면 lint·타입 검사도)를 돌리고, 통과하면 바뀐 것을 커밋한다.',
+    '- 브랜치를 바꾸거나 커밋·push하지 않는다(.git 폴더는 쓸 수 없다). 커밋·push와 PR은 작업자 프로그램이 한다.',
+    '- 작업 중 바뀐 파일은 작업자 프로그램이 몇 분마다 임시 커밋으로 올리고, 끝나면 마지막 커밋을 올린다.',
+    '- 끝나면 저장소의 테스트(있으면 lint·타입 검사도)를 돌려 통과하는지 확인한다.',
     offer.resume
       ? '- 이 브랜치에 이전 컴퓨터가 하던 작업이 있다. git log와 git diff로 어디까지 했는지 보고 이어서 한다.'
       : '',
@@ -69,8 +69,9 @@ export function agentOptions(run: AgentRun, abortController: AbortController): O
       allowUnsandboxedCommands: false,
       filesystem: {
         denyRead: [...SECRET_PATHS.map((p) => path.join(os.homedir(), p)), defaultConfigPath()],
-        // 작업자 프로그램이 샌드박스 밖에서 git을 부르므로 훅·설정을 심지 못하게 한다(샌드박스 기본 보호에 더해 적어 둔다).
-        denyWrite: [path.join(run.dir, '.git', 'hooks'), path.join(run.dir, '.git', 'config')],
+        // 작업자 프로그램이 샌드박스 밖에서 git을 부르므로 .git 폴더 전체를 쓰지 못하게 한다.
+        // 훅·config만 막으면 commondir·config.worktree·info 등으로 다른 설정을 끼워 넣어 샌드박스 밖에서 명령을 돌릴 수 있다.
+        denyWrite: [path.join(run.dir, '.git')],
       },
     },
     // 작업자 토큰을 Claude 쪽 환경 변수로 넘기지 않는다. 인증은 이 컴퓨터의 Claude 로그인을 그대로 쓴다.
