@@ -58,6 +58,13 @@ export default function Home() {
         data={bots ?? []}
         keyExtractor={(b) => b.id}
         extraData={threads}
+        ListFooterComponent={
+          bots ? (
+            <View style={{ padding: space.lg }}>
+              <Button label="새 봇 만들기" variant="outline" onPress={() => router.push('/bots/new')} />
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           failed ? (
             <View style={{ gap: space.md, padding: space.lg, alignItems: 'flex-start' }}>
