@@ -43,13 +43,19 @@ export class RunStore {
     this.userId = userId;
   }
 
-  create(botId: string, userMessageId: number, now = Date.now(), source: MessageSource = 'chat'): Run {
+  create(
+    botId: string,
+    userMessageId: number,
+    now = Date.now(),
+    source: MessageSource = 'chat',
+    proactive = false,
+  ): Run {
     const r = this.db
       .prepare(
-        `INSERT INTO runs(user_id, bot_id, source, status, user_message_id, created_at, updated_at)
-         VALUES (?, ?, ?, 'queued', ?, ?, ?)`,
+        `INSERT INTO runs(user_id, bot_id, source, proactive, status, user_message_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)`,
       )
-      .run(this.userId, botId, source, userMessageId, now, now);
+      .run(this.userId, botId, source, proactive ? 1 : 0, userMessageId, now, now);
     return this.get(Number(r.lastInsertRowid)) as Run;
   }
 

@@ -172,6 +172,15 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX routine_runs_routine ON routine_runs(routine_id, id);
    ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'chat';
    ALTER TABLE messages ADD COLUMN source TEXT NOT NULL DEFAULT 'chat';`,
+  // 10: 회원 전체 설정(먼저 말 걸기의 조용한 시간과 하루 상한). 행이 없으면 기본값을 쓴다.
+  //     봇이 먼저 시작한 실행(예약된 때가 되어 돈 루틴)을 표시해 하루 상한을 센다. 사용자가 누른 지금 실행은 0이다.
+  `CREATE TABLE user_settings (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     quiet_start TEXT NOT NULL DEFAULT '23:00',
+     quiet_end TEXT NOT NULL DEFAULT '08:00',
+     daily_proactive_max INTEGER NOT NULL DEFAULT 6
+   );
+   ALTER TABLE runs ADD COLUMN proactive INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export type Db = DatabaseSync;

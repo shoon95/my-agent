@@ -15,7 +15,7 @@ export type Schedule =
 
 const MIN_INTERVAL = 15;
 const MAX_INTERVAL = 7 * 24 * 60;
-const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+export const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const KEYS: Record<Schedule['kind'], string[]> = {
   once: ['kind', 'at'],
   daily: ['kind', 'time'],
@@ -101,6 +101,18 @@ export function localTimeToMs(wall: string, timeZone: string): number | null {
   const t = Date.UTC(y, mo - 1, d, h, mi);
   if (new Date(t).getUTCDate() !== d || new Date(t).getUTCMonth() !== mo - 1) return null;
   return zonedTime(t, timeZone);
+}
+
+/** 그 시간대에서 t의 벽시계 시각을 자정부터 센 분(0~1439) */
+export function localMinutes(t: number, timeZone: string): number {
+  const d = new Date(localAsUtc(t, timeZone));
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
+}
+
+/** 그 시간대에서 t가 속한 날의 0시(밀리초) */
+export function localDayStart(t: number, timeZone: string): number {
+  const d = new Date(localAsUtc(t, timeZone));
+  return zonedTime(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), timeZone);
 }
 
 /** 그 시간대에서 t의 벽시계 시각을 UTC로 읽은 값(밀리초, 초 단위로 버림) */

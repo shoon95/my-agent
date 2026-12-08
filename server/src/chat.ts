@@ -118,6 +118,8 @@ export type SendOptions = {
    * 실행은 replyMessageId 없이 done으로 끝나고 done 이벤트는 보내지 않는다(푸시도 없다).
    */
   silentReply?: string;
+  /** 사용자가 시키지 않았는데 봇이 먼저 시작한 실행이다(예약된 때가 된 루틴). 하루 상한에 센다. */
+  proactive?: boolean;
 };
 
 type RunInput = SendOptions & { source: MessageSource; text: string; userMessageId: number; runId: number };
@@ -204,7 +206,7 @@ export class ChatService {
     const now = Date.now();
     const { user, run } = this.store.transaction(() => {
       const user = this.store.addMessage('user', text, bot.id, now, source);
-      return { user, run: this.opts.runs.create(bot.id, user.id, now, source) };
+      return { user, run: this.opts.runs.create(bot.id, user.id, now, source, opts.proactive) };
     });
     const emit = (e: ChatEvent) => {
       try {

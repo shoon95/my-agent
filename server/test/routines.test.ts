@@ -5,8 +5,15 @@ import { createApp } from '../src/app.ts';
 import type { ChatService } from '../src/chat.ts';
 import { loadConfig } from '../src/config.ts';
 import { openDb } from '../src/db.ts';
-import { type Routine, type RoutineRun, RoutineScheduler, RoutineStore } from '../src/routines.ts';
+import {
+  type Routine,
+  type RoutineRun,
+  RoutineScheduler,
+  RoutineStore,
+  seedExampleRoutines,
+} from '../src/routines.ts';
 import { nextRunAt, parseSchedule, type Schedule } from '../src/schedule.ts';
+import { DEFAULT_SETTINGS, quietUntil } from '../src/settings.ts';
 import { FakeRunner } from './fake-runner.ts';
 
 const MIN = 60_000;
@@ -157,7 +164,8 @@ before(async () => {
 
 beforeEach(async () => {
   await app.routines.idle();
-  app.db.exec('DELETE FROM routines');
+  // 하루 상한은 대화 실행(runs)을 세므로 앞 테스트의 실행과 설정도 지운다.
+  app.db.exec('DELETE FROM routines; DELETE FROM runs; DELETE FROM user_settings');
   clock = utc(2026, 12, 8, 0);
   runner.calls = [];
   runner.delayMs = 0;
@@ -347,4 +355,117 @@ test('실행이 예외로 끝나도 기록을 running으로 두지 않아 다음
     store.history(r.id)?.map((h) => h.status),
     ['failed', 'failed'],
   );
+});
+
+// --- 먼저 말 걸기 규칙(회원 설정)
+
+test('조용한 시간 판정: 밤을 넘는 구간과 같은 날 구간, 시작=끝이면 없다', () => {
+  const at = (h: number, mi = 0) => utc(2026, 12, 8, h - 9, mi); // 서울 12/8 h:mi
+  const night = DEFAULT_SETTINGS; // 23:00~08:00
+  assert.equal(quietUntil(night, at(23), SEOUL), at(32), '23:00부터 → 다음 날 08:00까지');
+  assert.equal(quietUntil(night, at(7, 59), SEOUL), at(8));
+  assert.equal(quietUntil(night, at(8), SEOUL), null, '끝 시각은 조용한 시간이 아니다');
+  assert.equal(quietUntil(night, at(22, 59), SEOUL), null);
+  const lunch = { ...night, quietStart: '13:00', quietEnd: '14:00' };
+  assert.equal(quietUntil(lunch, at(13, 30), SEOUL), at(14));
+  assert.equal(quietUntil(lunch, at(14), SEOUL), null);
+  assert.equal(quietUntil(lunch, at(23, 30), SEOUL), null);
+  assert.equal(quietUntil({ ...night, quietEnd: '23:00' }, at(23), SEOUL), null);
+});
+
+test('설정 API: 기본값, 부분 수정, 틀리면 400 bad_settings, 회원마다 따로', async () => {
+  const get = async (token = me) =>
+    (await api<{ settings: unknown }>('/v1/settings', {}, token)).body.settings;
+  const patch = (body: unknown) => api<{ settings: unknown }>('/v1/settings', { method: 'PATCH', body });
+  assert.deepEqual(await get(), { quietStart: '23:00', quietEnd: '08:00', dailyProactiveMax: 6 });
+  const saved = await patch({ quietStart: '22:30', dailyProactiveMax: 0 });
+  assert.deepEqual(saved.body.settings, { quietStart: '22:30', quietEnd: '08:00', dailyProactiveMax: 0 });
+  assert.deepEqual(await get(), saved.body.settings);
+  assert.deepEqual(await get(other), DEFAULT_SETTINGS);
+  const bad: unknown[] = [null, [], { quietStart: '24:00' }, { quietEnd: '8:00' }, { quietEnd: 800 }];
+  bad.push({ dailyProactiveMax: -1 }, { dailyProactiveMax: 51 }, { dailyProactiveMax: 1.5 });
+  bad.push({ dailyProactiveMax: '3' }, { mood: 'happy' });
+  for (const body of bad) {
+    const r = await patch(body);
+    assert.deepEqual([r.status, (r.body as { error?: { code: string } }).error?.code], [400, 'bad_settings']);
+  }
+  assert.deepEqual(await get(), saved.body.settings, '틀린 요청은 아무것도 바꾸지 않는다');
+});
+
+test('조용한 시간: 때가 와도 돌지 않고 끝날 때로 미뤘다가 한 번 돌고, 그다음은 원래 일정대로', async () => {
+  clock = utc(2026, 12, 8, 13, 30); // 서울 22:30
+  const r = await create({ schedule: { kind: 'interval', minutes: 60 } });
+  await advance(60); // 23:30
+  assert.equal(routineCalls().length, 0);
+  assert.equal((await routine(r.id)).nextRunAt, utc(2026, 12, 8, 23), '다음 날 08:00으로 미룬다');
+  assert.equal(await statuses(r.id), '', '미룬 것은 기록하지 않는다');
+  await advance(4 * 60); // 03:30에도 그대로
+  assert.equal((await routine(r.id)).nextRunAt, utc(2026, 12, 8, 23));
+  await advance(5 * 60 + 5); // 08:35: 밀린 것은 한 번만
+  await advance(0);
+  assert.equal(routineCalls().length, 1);
+  assert.equal(await statuses(r.id), 'done');
+  assert.equal((await routine(r.id)).nextRunAt, clock + 60 * MIN);
+});
+
+test('하루 상한: 메시지를 남긴 실행만 세고, 닿으면 skipped로 넘기며, 다음 날 다시 돈다', async () => {
+  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 1 } });
+  const r = await create({ schedule: { kind: 'interval', minutes: 15 }, quiet: true });
+  const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 };
+  runner.next = () => [{ type: 'done', sessionId: 's', text: '[[조용히]]', model: 'm', costUsd: 0, usage }];
+  await advance(15);
+  runner.next = new FakeRunner().next;
+  await advance(15);
+  await advance(15);
+  assert.equal(routineCalls().length, 2, '조용히 끝난 실행은 세지 않는다');
+  assert.equal(await statuses(r.id), 'skipped,done,silent');
+  assert.equal((await history(r.id))[0].note, '오늘 먼저 말 걸기 상한(1번)에 닿았어요.');
+  assert.equal((await routine(r.id)).nextRunAt, clock + 15 * MIN, '다음 일정으로 넘어간다');
+  // 다음 날(서울 12/9 09:00)에는 다시 돈다. 하루 상한은 대화 실행의 실제 시각으로 세므로 어제 것으로 옮겨 둔다.
+  app.db.exec("UPDATE runs SET created_at = 0 WHERE source = 'routine'");
+  clock = utc(2026, 12, 9, 0);
+  await advance(0);
+  assert.equal(await statuses(r.id), 'done,skipped,done,silent');
+  // 0이면 먼저 말 걸기를 끈다
+  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 0 } });
+  await advance(15);
+  assert.equal((await history(r.id))[0].note, '먼저 말 걸기를 꺼 두었어요.');
+});
+
+test('지금 실행은 조용한 시간과 하루 상한을 따르지 않는다', async () => {
+  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 0 } });
+  clock = utc(2026, 12, 8, 15); // 서울 자정
+  const r = await create({ schedule: daily });
+  await api(`/v1/routines/${r.id}/run`, { method: 'POST' });
+  await app.routines.idle();
+  assert.equal(await statuses(r.id), 'done');
+});
+
+test('지금 실행은 하루 상한에 세지 않는다: 여러 번 눌러도 예약 실행은 돈다', async () => {
+  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 1 } });
+  const r = await create({ schedule: { kind: 'interval', minutes: 15 } });
+  for (let i = 0; i < 2; i++) {
+    await api(`/v1/routines/${r.id}/run`, { method: 'POST' });
+    await app.routines.idle();
+  }
+  await advance(15);
+  assert.equal(await statuses(r.id), 'done,done,done');
+  await advance(15);
+  assert.equal((await history(r.id))[0].note, '오늘 먼저 말 걸기 상한(1번)에 닿았어요.');
+});
+
+test('가입하면 비서에게 꺼진 예시 루틴 2개가 생기고, 다시 만들어도 겹치지 않는다', async () => {
+  const token = await signup('new@example.invalid');
+  const list = async () => (await api<{ routines: Routine[] }>('/v1/routines', {}, token)).body.routines;
+  const made = await list();
+  assert.deepEqual(
+    made.map((r) => [r.botId, r.name, r.schedule.kind, r.enabled, r.quiet, r.nextRunAt]),
+    [
+      ['assistant', '아침 브리핑', 'daily', false, true, null],
+      ['assistant', '알아서 확인', 'interval', false, true, null],
+    ],
+  );
+  const { id } = (await api<{ user: { id: number } }>('/v1/me', {}, token)).body.user;
+  seedExampleRoutines(new RoutineStore(app.db, id, SEOUL), clock);
+  assert.equal((await list()).length, 2);
 });

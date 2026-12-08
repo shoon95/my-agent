@@ -3,7 +3,8 @@ import { type ChatService, UnknownBotError } from './chat.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './http.ts';
 import type { Run } from './runs.ts';
-import { nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
+import { localDayStart, nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
+import { getSettings, quietUntil, type Settings } from './settings.ts';
 
 /** 정해 둔 때에 봇에게 지시(instruction)를 보내는 루틴 */
 export type Routine = {
@@ -188,6 +189,29 @@ export class RoutineStore {
   }
 }
 
+/** 가입하면 비서에게 꺼 둔 채로 만들어 두는 예시 루틴. 사용자가 켜서 쓴다. */
+export const EXAMPLE_ROUTINES = [
+  {
+    name: '아침 브리핑',
+    instruction:
+      '오늘 일정, 할 일, 기억해 둔 중요한 일을 짧게 정리해 알려 줘. 알릴 것이 없으면 조용히 넘어가.',
+    schedule: { kind: 'daily', time: '08:00' },
+  },
+  {
+    name: '알아서 확인',
+    instruction:
+      '기억과 할 일, 최근 대화를 보고 지금 먼저 알려 줄 일이 있을 때만 짧게 말해 줘. 없으면 조용히 넘어가.',
+    schedule: { kind: 'interval', minutes: 30 },
+  },
+] as const;
+
+/** 예시 루틴을 꺼 둔 채로(quiet는 켜서) 만든다. 같은 이름의 비서 루틴이 이미 있으면 건너뛴다. */
+export function seedExampleRoutines(store: RoutineStore, now = Date.now()): void {
+  const names = new Set(store.list('assistant').map((r) => r.name));
+  for (const ex of EXAMPLE_ROUTINES)
+    if (!names.has(ex.name)) store.create('assistant', { ...ex, quiet: true, enabled: false }, now);
+}
+
 /** 모델에 보낼 글. 대화에는 지시만 남고, 모델은 예약 실행이라는 머리말과 조용히 규칙을 함께 받는다. */
 export function routinePrompt(r: Pick<Routine, 'name' | 'instruction' | 'quiet'>): string {
   const quiet = `\n알릴 만한 새 내용이 없으면 다른 말 없이 정확히 ${SILENT_REPLY} 만 답한다. 있으면 평소처럼 답한다.`;
@@ -205,6 +229,8 @@ export type RoutineSchedulerOptions = {
 /**
  * 때가 된 루틴을 그 봇의 대화 줄에 넣어 돌린다. 모든 회원의 루틴을 본다.
  * 밀린 실행은 한 번으로 합치고, 이전 실행이 아직 돌고 있으면 건너뛴다(skipped).
+ * 회원 설정을 씌운다: 조용한 시간이면 끝날 때로 미루고, 오늘 남긴 메시지가 하루 상한에 닿았으면 건너뛴다(skipped).
+ * 지금 실행(runNow)은 사용자가 직접 누른 것이라 이 규칙을 씌우지 않는다.
  */
 export class RoutineScheduler {
   private readonly db: Db;
@@ -263,7 +289,7 @@ export class RoutineScheduler {
     const [row] = select(this.db, 'id = ? AND user_id = ?', id, userId);
     if (!row) throw new HttpError(404, 'not_found', '없는 루틴이에요.');
     if (this.busy(id)) throw new HttpError(409, 'routine_running', '이 루틴은 아직 실행 중이에요.');
-    return this.launch(row, this.now());
+    return this.launch(row, this.now(), false);
   }
 
   /** 시작한 실행이 모두 끝날 때까지 기다린다(테스트·종료용). */
@@ -272,13 +298,43 @@ export class RoutineScheduler {
   }
 
   private fire(r: Owned, now: number): void {
+    const settings = getSettings(this.db, r.userId);
+    const until = quietUntil(settings, now, this.opts.timeZone);
+    // 조용한 시간이면 끝나는 때로 미룬다(그때 한 번 돌고 다음 때는 원래 일정대로). 끝나는 때가 endAt 뒤면 돌지 않고 넘어간다.
+    if (until !== null && (r.endAt === null || until <= r.endAt)) {
+      this.db
+        .prepare('UPDATE routines SET next_run_at = ?, updated_at = ? WHERE id = ?')
+        .run(until, now, r.id);
+      return;
+    }
     // 밀린 실행은 한 번으로 합치고 다음 때는 지금 기준으로 정한다. once는 한 번 돌면 끈다.
     const next = r.schedule.kind === 'once' ? null : nextRunAt(r.schedule, now, this.opts.timeZone, r.endAt);
     this.db
       .prepare('UPDATE routines SET next_run_at = ?, enabled = ?, updated_at = ? WHERE id = ?')
       .run(next, next === null ? 0 : 1, now, r.id);
+    if (until !== null) return;
     if (this.busy(r.id)) this.record(r.id, 'skipped', '이전 실행이 아직 끝나지 않았어요.', now);
-    else this.launch(r, now);
+    else if (this.overDailyMax(r.userId, settings, now)) {
+      const max = settings.dailyProactiveMax;
+      const note = max === 0 ? '먼저 말 걸기를 꺼 두었어요.' : `오늘 먼저 말 걸기 상한(${max}번)에 닿았어요.`;
+      this.record(r.id, 'skipped', note, now);
+    } else this.launch(r, now, true);
+  }
+
+  /**
+   * 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행이 사용자에게 메시지를 남긴 수가 상한에 닿았는지.
+   * 사용자가 누른 지금 실행은 세지 않는다.
+   * 잘려 나가는 루틴 실행 기록 대신 지우지 않는 대화 실행(runs)을 센다. 조용히 끝난 실행(답 없음)과 실패는 빼고,
+   * 아직 도는 실행은 말할 수도 있으니 넣는다(같은 tick에 여러 루틴이 한꺼번에 상한을 넘지 않게).
+   */
+  private overDailyMax(userId: number, s: Settings, now: number): boolean {
+    const { n } = this.db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM runs WHERE user_id = ? AND proactive = 1 AND created_at >= ?
+           AND (status IN ('queued', 'running') OR (status = 'done' AND reply_message_id IS NOT NULL))`,
+      )
+      .get(userId, localDayStart(now, this.opts.timeZone)) as { n: number };
+    return n >= s.dailyProactiveMax;
   }
 
   private busy(routineId: number): boolean {
@@ -287,7 +343,8 @@ export class RoutineScheduler {
       .get(routineId);
   }
 
-  private launch(r: Owned, now: number): RoutineRun {
+  /** proactive: 예약된 때가 되어 돈 실행이면 true, 사용자가 누른 지금 실행이면 false */
+  private launch(r: Owned, now: number, proactive: boolean): RoutineRun {
     this.db.prepare('UPDATE routines SET last_run_at = ? WHERE id = ?').run(now, r.id);
     const rec = this.record(r.id, 'running', null, now);
     let last: Run | undefined;
@@ -301,7 +358,12 @@ export class RoutineScheduler {
           if (e.type === 'run') last = e.run;
         },
         r.botId,
-        { source: 'routine', prompt: routinePrompt(r), silentReply: r.quiet ? SILENT_REPLY : undefined },
+        {
+          source: 'routine',
+          prompt: routinePrompt(r),
+          silentReply: r.quiet ? SILENT_REPLY : undefined,
+          proactive,
+        },
       );
     } catch (e) {
       const note = e instanceof UnknownBotError ? '봇을 찾을 수 없어요.' : '실행을 시작하지 못했어요.';

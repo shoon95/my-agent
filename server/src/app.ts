@@ -13,8 +13,9 @@ import { EventHub } from './events.ts';
 import { clientAddress, HttpError, openSse, Router, readJson } from './http.ts';
 import { MemoryService } from './memory.ts';
 import { type FetchLike, isExpoPushToken, PushSender, PushTokens, pushFor } from './push.ts';
-import { RoutineScheduler, RoutineStore } from './routines.ts';
+import { RoutineScheduler, RoutineStore, seedExampleRoutines } from './routines.ts';
 import { RunStore } from './runs.ts';
+import { getSettings, updateSettings } from './settings.ts';
 import { Store } from './store.ts';
 import { type TaskStatus, TaskStore } from './tasks.ts';
 
@@ -192,7 +193,16 @@ export function createApp(
 
   // --- 회원
   /** 가입. 서버의 가입 코드가 맞아야 한다. 가입하면 바로 이 기기의 세션 토큰을 준다. */
-  router.publicPost('/v1/auth/signup', async ({ req }) => accounts.signup(await readJson(req)));
+  router.publicPost('/v1/auth/signup', async ({ req }) => {
+    const result = await accounts.signup(await readJson(req));
+    // 가입이 끝난 뒤 꺼 둔 예시 루틴을 만든다. 만들다 실패해도 가입은 그대로 성공한다.
+    try {
+      seedExampleRoutines(new RoutineStore(db, result.user.id, config.timezone), now());
+    } catch (e) {
+      console.error('예시 루틴을 만들지 못했어요:', (e as Error).message);
+    }
+    return result;
+  });
   router.publicPost('/v1/auth/login', async ({ req }) =>
     accounts.login(
       await readJson(req),
@@ -224,6 +234,13 @@ export function createApp(
     return { ok: true };
   });
   router.get('/v1/me', ({ user }) => ({ user, sessions: accounts.sessions(user.id) }));
+
+  /** 회원 설정 {quietStart, quietEnd, dailyProactiveMax}. 저장한 적이 없으면 기본값이다. */
+  router.get('/v1/settings', ({ user }) => ({ settings: getSettings(db, user.id) }));
+  /** 준 항목만 바꾼다. 틀리면 400 bad_settings. */
+  router.patch('/v1/settings', async ({ req, user }) => ({
+    settings: updateSettings(db, user.id, await readJson(req)),
+  }));
 
   router.get('/v1/status', () => ({
     ok: true,
