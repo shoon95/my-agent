@@ -1,0 +1,330 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import type net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { chromium } from 'playwright';
+import { type GateCall, ToolPolicy } from '../src/adapters/claude/runner.ts';
+import type { AppError } from '../src/core/errors.ts';
+import { openDb } from '../src/infra/db.ts';
+import { ApprovalService } from '../src/modules/approvals/service.ts';
+import { BROWSER_TOOLS as T } from '../src/modules/bots/permissions.ts';
+import { BotRegistry, botOptions } from '../src/modules/bots/registry.ts';
+import {
+  type BrowserLimits,
+  BrowserManager,
+  PASSWORD_DENY,
+  type RefItem,
+} from '../src/modules/browser/manager.ts';
+import { UrlGuard } from '../src/modules/browser/proxy.ts';
+import { type BrowserToolContext, browserToolKit, checkBrowserCall } from '../src/modules/browser/tools.ts';
+import { ChatService } from '../src/modules/chat/service.ts';
+import { Store } from '../src/modules/messages/store.ts';
+import { RunStore } from '../src/modules/runs/store.ts';
+import { FakeRunner } from './fake-runner.ts';
+
+/** 요청을 기록하는 로컬 서버 */
+async function site(handler: (req: http.IncomingMessage, res: http.ServerResponse, port: number) => void) {
+  const hits: string[] = [];
+  const server = http.createServer((req, res) => {
+    hits.push(`${req.headers.host?.split(':')[0]}${req.url}`);
+    handler(req, res, port);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const port = (server.address() as net.AddressInfo).port;
+  return { port, hits, close: () => new Promise((r) => server.close(r)) };
+}
+
+/** 마지막 읽기에 이 요소들이 있는 가짜 브라우저와 그 도구 묶음 */
+function fakeKit(items: RefItem[]) {
+  const peeked: string[] = [];
+  const refOf = (ref: string) => {
+    const item = items.find((i) => i.ref === ref);
+    return item && { url: 'https://shop.example/cart', item };
+  };
+  const manager = {
+    peek: (_u: number, bot: string) => peeked.push(bot) && { refOf },
+  } as unknown as BrowserManager;
+  const ctx: BrowserToolContext = { manager, userId: 1, botId: 'assistant' };
+  return { ctx, peeked, kit: browserToolKit(ctx) };
+}
+const item = (ref: string, name: string, more: Partial<RefItem> = {}): RefItem => ({
+  ...{ ref, name, role: 'button', password: false, editable: false },
+  ...more,
+});
+const ITEMS = [
+  item('e1', '결제하기', { near: '합계 39,000원' }),
+  item('e2', '검색어', { role: 'textbox', editable: true }),
+  item('e3', '비밀번호', { role: 'textbox', editable: true, password: true }),
+];
+const denyOf = (r: unknown) => (r as { deny: string }).deny;
+
+test('검사: 모든 호출에 부른 봇을 채우고, 누르기·입력은 지금 주소와 요소 설명을 붙인다. 모르는 번호·비밀번호 칸·입력칸 아닌 곳은 거절', () => {
+  const { ctx, peeked } = fakeKit(ITEMS);
+  assert.equal(checkBrowserCall(ctx, 'WebFetch', {}, 'assistant'), undefined);
+  assert.deepEqual(
+    checkBrowserCall(ctx, T.open, { url: 'https://a.example', bot: 'developer' }, 'assistant'),
+    {
+      input: { url: 'https://a.example', bot: 'assistant' },
+    },
+  );
+  assert.deepEqual(checkBrowserCall(ctx, T.click, { ref: 'e1' }, 'researcher'), {
+    input: {
+      ...{ ref: 'e1', bot: 'researcher', page: 'https://shop.example/cart' },
+      target: '버튼 "결제하기" (주변 글: 합계 39,000원)',
+    },
+  });
+  assert.deepEqual(peeked, ['researcher'], '맡은 봇이 부르면 그 봇의 브라우저를 본다');
+  assert.match(denyOf(checkBrowserCall(ctx, T.click, { ref: 'e9' }, 'a')), /browser_read/);
+  assert.match(denyOf(checkBrowserCall(ctx, T.click, { ref: 1 }, 'a')), /browser_read/);
+  assert.equal(denyOf(checkBrowserCall(ctx, T.type, { ref: 'e3', text: 'pw' }, 'a')), PASSWORD_DENY);
+  assert.match(denyOf(checkBrowserCall(ctx, T.type, { ref: 'e1', text: 'x' }, 'a')), /입력칸이 아니에요/);
+  assert.ok('input' in (checkBrowserCall(ctx, T.type, { ref: 'e2', text: '날씨' }, 'a') ?? {}));
+});
+
+test('단계: 브라우저 도구는 봇 설정에 적은 것만 쓰고(기본 꺼짐), 열기는 바로, 누르기·입력은 review로 승인 카드에 페이지·요소를 보인다', async () => {
+  const calls: GateCall[] = [];
+  const policy = new ToolPolicy({
+    // 누르기 always는 하한(review)보다 느슨해서 review로 올린다.
+    grants: [
+      { name: T.open, level: 'always' },
+      { name: T.click, level: 'always' },
+      { name: T.type, level: 'review' },
+    ],
+    cwd: '/tmp',
+    toolKits: [fakeKit(ITEMS).kit],
+    gate: async (c) => {
+      calls.push(c);
+      return { behavior: 'allow' };
+    },
+  });
+  assert.deepEqual(
+    policy.toolsOf().sort(),
+    [T.click, T.open, T.type].sort(),
+    '적지 않은 브라우저 도구는 열지 않는다',
+  );
+  assert.deepEqual(await policy.decide(T.open, { url: 'https://a.example' }), {
+    behavior: 'allow',
+    updatedInput: { url: 'https://a.example', bot: 'assistant' },
+  });
+  assert.equal(calls.length, 0, '열기는 확인 없이');
+  await policy.decide(T.click, { ref: 'e1' });
+  assert.equal(calls[0]?.level, 'review');
+  assert.match(calls[0]?.note ?? '', /https:\/\/shop\.example\/cart에서 버튼 "결제하기"/);
+  await policy.decide(T.type, { ref: 'e2', text: '서울 날씨', submit: true });
+  assert.match(calls[1]?.note ?? '', /입력칸 "검색어"에 "서울 날씨"을\(를\) 입력하고 제출/);
+  assert.deepEqual(await policy.decide(T.type, { ref: 'e3', text: 's' }), {
+    behavior: 'deny',
+    message: PASSWORD_DENY,
+  });
+  assert.equal(calls.length, 2, '비밀번호 칸은 묻지도 않고 거절');
+  assert.equal((await policy.decide(T.read, {})).behavior, 'deny', '적지 않은 도구는 거절');
+});
+
+test('누르기 검토: 가벼운 모델이 ASK거나 답하지 못하면 승인 카드로 올리고, 카드에 페이지·요소 설명이 붙는다', async () => {
+  for (const [reply, reason] of [
+    ['ASK', /검토 모델이 사용자 확인이 필요하다고/],
+    ['error', /검토 모델이 답하지 못해서/],
+  ] as const) {
+    const db = openDb(':memory:');
+    const approvals = new ApprovalService(db, 1);
+    const runner = new FakeRunner();
+    const runs = new RunStore(db, 1);
+    const opts = { model: 'sonnet', cwd: '/tmp', userName: '상훈', timezone: 'UTC', lightModel: 'haiku' };
+    const chat = new ChatService(new Store(db, 1), runner, { ...opts, runs, approvals });
+    const orig = runner.next;
+    const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 };
+    runner.next = (o, n) => {
+      if (o.model !== 'haiku') return orig(o, n);
+      if (reply === 'error') return [{ type: 'error', message: '시간 초과' }];
+      return [{ type: 'done', sessionId: 's', text: reply, model: 'haiku', costUsd: 0, usage }];
+    };
+    const input = {
+      ref: 'e1',
+      bot: 'assistant',
+      page: 'https://shop.example/cart',
+      target: '버튼 "결제하기"',
+    };
+    const note = '브라우저: https://shop.example/cart에서 버튼 "결제하기"을(를) 누르려고 해요.';
+    runner.gateCall = { tool: T.click, input, level: 'review', note };
+    let card = '';
+    await chat.send('결제해 줘', (e) => {
+      if (e.type !== 'approval' || e.approval.status !== 'pending') return;
+      card = e.approval.reason;
+      approvals.decide(e.approval.id, false);
+    });
+    assert.ok(card.startsWith(note), card);
+    assert.match(card, reason);
+    assert.match(
+      runner.calls.find((c) => c.model === 'haiku')?.prompt ?? '',
+      /결제하기/,
+      '검토 모델도 요소를 본다',
+    );
+    assert.equal(runner.decisions[0]?.behavior, 'deny', '사용자가 거절');
+  }
+});
+
+test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 선택지에 한국어 이름이 있다. 누르기를 always로 둘 수 없다', () => {
+  const bots = new BotRegistry(openDb(':memory:'), 1);
+  for (const b of bots.list()) assert.ok(!b.tools.some((g) => g.name.startsWith('mcp__browser__')), b.id);
+  const options = botOptions().tools.filter((t) => t.name.startsWith('mcp__browser__'));
+  assert.equal(options.length, 6);
+  const click = options.find((t) => t.name === T.click);
+  assert.deepEqual([click?.label, click?.default, click?.floor], ['브라우저 누르기', 'review', 'review']);
+  const below = { tools: [{ name: T.click, level: 'always' as const }] };
+  assert.throws(
+    () => bots.update('researcher', below),
+    (e: AppError) => e.code === 'below_floor',
+  );
+});
+
+// ---- 실제 브라우저(Chromium)를 띄우는 테스트. 이 컴퓨터에 브라우저가 없으면 건너뛴다. ----
+const hasBrowser = await chromium.launch().then(
+  (b) => b.close().then(() => true),
+  () => false,
+);
+const real = { skip: hasBrowser ? false : 'Chromium이 없어서 건너뜀(npx playwright install chromium)' };
+
+function managerOf(limits: Partial<BrowserLimits> = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-browser-'));
+  const manager = new BrowserManager({
+    root,
+    limits,
+    guard: new UrlGuard({ allowPrivateHosts: ['127.0.0.1'] }),
+  });
+  const done = async () => {
+    await manager.closeAll();
+    fs.rmSync(root, { recursive: true, force: true });
+  };
+  return {
+    root,
+    manager,
+    done,
+    url: (port: number, p: string) => manager.check(`http://127.0.0.1:${port}${p}`),
+  };
+}
+const html = (res: http.ServerResponse, body: string, headers: http.OutgoingHttpHeaders = {}) =>
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }).end(body);
+
+test('실제 브라우저: 리다이렉트·하위 요청·fetch로 내부 주소에 가지 못한다', real, async () => {
+  const s = await site((req, res, port) => {
+    if (req.url !== '/redir')
+      return html(
+        res,
+        `<img src="http://localhost:${port}/img"><script>fetch('http://localhost:${port}/f')</script>본문`,
+      );
+    res.writeHead(302, { location: `http://localhost:${port}/secret` }).end();
+  });
+  const b = managerOf();
+  try {
+    const p = await b.manager.session(1, 'assistant');
+    assert.match(await p.open(await b.url(s.port, '/page')), /본문/);
+    await assert.rejects(
+      p.open(await b.url(s.port, '/redir')),
+      (e: AppError) => e.code === 'private_address',
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    assert.deepEqual(s.hits, ['127.0.0.1/page', '127.0.0.1/redir'], 'localhost 요청은 하나도 닿지 않는다');
+  } finally {
+    await b.done();
+    await s.close();
+  }
+});
+
+test(
+  '실제 브라우저: 읽기는 번호를 붙이고 글자 수 상한을 지킨다. 누르기·입력(제출)이 동작하고 비밀번호 칸은 실행 때도 거절',
+  real,
+  async () => {
+    const s = await site((req, res) => {
+      const q = new URL(req.url ?? '/', 'http://x').searchParams.get('q');
+      if (q) return html(res, `검색 결과: ${q}`);
+      if (req.url === '/next') return html(res, '다음 페이지');
+      if (req.url === '/long') return html(res, `<p>${'긴 글 '.repeat(500)}</p>${'<p>줄</p>'.repeat(500)}`);
+      const form = '<input name=q placeholder="검색어"><input type=password name=pw><button>검색</button>';
+      html(res, `<form action="/s">${form}</form><a href="/next">다음</a>`);
+    });
+    const b = managerOf({ maxReadChars: 3000 });
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      await p.open(await b.url(s.port, '/long'));
+      const long = await p.read();
+      assert.ok(long.length < 3050 && long.includes('3000자까지'), `읽기 ${long.length}자`);
+      await p.open(await b.url(s.port, '/'));
+      const read = await p.read();
+      const ref = (re: RegExp) =>
+        read
+          .split('\n')
+          .find((l) => re.test(l))
+          ?.match(/\[ref=(\w+)\]/)?.[1] ?? '';
+      const [q, pw] = [/textbox "검색어"/, /textbox \[ref/].map(ref);
+      assert.ok(q && ref(/link "다음"/) && ref(/button "검색"/), read);
+      assert.equal(p.refOf(pw)?.item.password, true);
+      assert.match(read, /textbox \[ref=\w+\] \(비밀번호 칸: 입력 불가\)/);
+      await assert.rejects(p.type(pw, 'pw', false), (e: AppError) => e.code === 'password');
+      assert.match(await p.type(q, '서울', true), /검색 결과: 서울/);
+      assert.equal(p.refOf(q), undefined, '주소가 바뀌면 ref를 쓸 수 없다');
+      await p.open(await b.url(s.port, '/'));
+      const again = (await p.read()).match(/link "다음" \[ref=(\w+)\]/)?.[1] ?? '';
+      assert.match(await p.click(again), /다음 페이지/);
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
+
+test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰는 중이면 거절', real, async () => {
+  const s = await site((req, res) => {
+    if (req.url === '/slow') setTimeout(() => html(res, '느림'), 800);
+    else html(res, '<a href="/p" target="_blank">새 창</a>');
+  });
+  const b = managerOf({ maxTabs: 2, maxProfiles: 2, idleMs: 1500 });
+  try {
+    const a = await b.manager.session(1, 'a');
+    await a.open(await b.url(s.port, '/'));
+    for (let i = 0; i < 3; i++) {
+      const ref = (await a.read()).match(/link "새 창" \[ref=(\w+)\]/)?.[1] ?? '';
+      await a.click(ref);
+    }
+    assert.equal(a.tabCount, 2, '팝업이 늘어도 탭은 2개까지, 오래된 것부터 닫는다');
+    const c = await b.manager.session(1, 'c');
+    await c.open(await b.url(s.port, '/'));
+    const d = await b.manager.session(2, 'a');
+    assert.equal(a.closed, true, '셋째 프로필을 열려고 가장 오래 쉰 프로필을 닫았다');
+    assert.equal(b.manager.openCount, 2);
+    const busy = [c, d].map(async (p) => p.open(await b.url(s.port, '/slow')));
+    await new Promise((r) => setTimeout(r, 100));
+    await assert.rejects(b.manager.session(3, 'z'), (e: AppError) => e.code === 'browser_busy');
+    await Promise.all(busy);
+    await new Promise((r) => setTimeout(r, 1800));
+    assert.equal(b.manager.openCount, 0, '쉬는 시간이 지나면 닫힌다');
+  } finally {
+    await b.done();
+    await s.close();
+  }
+});
+
+test('실제 브라우저: 쿠키·로그인은 회원·봇마다 다른 프로필 폴더에 따로 남는다', real, async () => {
+  const s = await site((req, res) => {
+    if (req.url === '/set') return html(res, 'set', { 'set-cookie': 'sid=abc; Max-Age=3600' });
+    html(res, `쿠키:[${req.headers.cookie ?? ''}]`);
+  });
+  const b = managerOf();
+  const see = async (u: number, bot: string) =>
+    (await b.manager.session(u, bot)).open(await b.url(s.port, '/see'));
+  try {
+    await (await b.manager.session(1, 'researcher')).open(await b.url(s.port, '/set'));
+    assert.match(await see(1, 'researcher'), /쿠키:\[sid=abc\]/);
+    assert.match(await see(1, 'assistant'), /쿠키:\[\]/, '같은 회원 다른 봇');
+    assert.match(await see(2, 'researcher'), /쿠키:\[\]/, '다른 회원 같은 봇');
+    await b.manager.peek(1, 'researcher')?.close();
+    assert.match(await see(1, 'researcher'), /쿠키:\[sid=abc\]/, '닫았다 다시 열어도 남는다');
+    for (const dir of ['1/researcher', '1/assistant', '2/researcher'])
+      assert.ok(fs.existsSync(path.join(b.root, dir)));
+  } finally {
+    await b.done();
+    await s.close();
+  }
+});

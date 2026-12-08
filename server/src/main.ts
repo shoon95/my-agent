@@ -17,14 +17,18 @@ function main() {
     throw e;
   }
   const db = openDb(config.dataDir);
-  const { server, routines, closeEvents } = createApp(config, db);
+  const { server, routines, closeEvents, closeBrowsers } = createApp(config, db);
   server.listen(config.port, config.host, () => {
     console.log(`my-agent 서버 시작: http://${config.host}:${config.port}`);
     routines.start();
   });
   const stop = () => {
     routines.stop();
-    server.close(() => {
+    // 봇 브라우저(Chromium)를 닫는다. 남겨 두면 서버가 꺼진 뒤에도 프로세스가 남는다.
+    // 진행 중인 요청이 끝나는 동안 함께 닫고, 프로세스를 끝내기 전에 다 닫혔는지 기다린다.
+    const browsers = closeBrowsers().catch(() => {});
+    server.close(async () => {
+      await browsers;
       db.close();
       process.exit(0);
     });

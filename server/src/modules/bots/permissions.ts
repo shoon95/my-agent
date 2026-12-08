@@ -22,6 +22,17 @@ export const ROUTINE_TOOLS = {
   delete: `mcp__${ROUTINE_SERVER}__routine_delete`,
 } as const;
 
+/** 봇 브라우저 도구(서버 안 MCP 서버 browser의 도구). 봇 설정에 적은 봇만 쓴다(기본 봇·새 봇에는 없다). */
+export const BROWSER_SERVER = 'browser';
+export const BROWSER_TOOLS = {
+  open: `mcp__${BROWSER_SERVER}__browser_open`,
+  read: `mcp__${BROWSER_SERVER}__browser_read`,
+  click: `mcp__${BROWSER_SERVER}__browser_click`,
+  type: `mcp__${BROWSER_SERVER}__browser_type`,
+  scroll: `mcp__${BROWSER_SERVER}__browser_scroll`,
+  screenshot: `mcp__${BROWSER_SERVER}__browser_screenshot`,
+} as const;
+
 /** 도구의 기본 단계와 가장 느슨하게 둘 수 있는 단계(floor) */
 export type ToolRule = { default: ToolLevel; floor: ToolLevel };
 
@@ -43,6 +54,15 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [ROUTINE_TOOLS.create]: { default: 'ask', floor: 'ask' },
   [ROUTINE_TOOLS.update]: { default: 'ask', floor: 'ask' },
   [ROUTINE_TOOLS.delete]: { default: 'ask', floor: 'ask' },
+  // 브라우저: 보기(열기·읽기·스크롤·화면)는 바로 쓴다. 누르기·입력은 가벼운 모델이 보고 되돌리기 어려운 동작이면 ask로 올린다.
+  ...Object.fromEntries(
+    [BROWSER_TOOLS.open, BROWSER_TOOLS.read, BROWSER_TOOLS.scroll, BROWSER_TOOLS.screenshot].map((n) => [
+      n,
+      { default: 'always', floor: 'always' } as const,
+    ]),
+  ),
+  [BROWSER_TOOLS.click]: { default: 'review', floor: 'review' },
+  [BROWSER_TOOLS.type]: { default: 'review', floor: 'review' },
 };
 
 /** 앱의 봇 편집 화면에 보여 줄 도구 이름(label)과 한 줄 설명(summary). TOOL_RULES와 같은 도구를 모두 적는다. */
@@ -58,6 +78,18 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [ROUTINE_TOOLS.create]: { label: '예약 만들기', summary: '정해 둔 때에 할 일을 새로 예약해요' },
   [ROUTINE_TOOLS.update]: { label: '예약 고치기', summary: '예약의 때나 내용을 바꿔요' },
   [ROUTINE_TOOLS.delete]: { label: '예약 지우기', summary: '예약을 지워요' },
+  [BROWSER_TOOLS.open]: { label: '브라우저 열기', summary: '봇 브라우저로 웹 페이지를 열어요' },
+  [BROWSER_TOOLS.read]: { label: '브라우저 읽기', summary: '열린 페이지의 글과 링크·버튼을 읽어요' },
+  [BROWSER_TOOLS.scroll]: { label: '브라우저 스크롤', summary: '열린 페이지를 위아래로 넘겨요' },
+  [BROWSER_TOOLS.screenshot]: { label: '브라우저 화면 보기', summary: '열린 페이지의 화면을 찍어 봐요' },
+  [BROWSER_TOOLS.click]: {
+    label: '브라우저 누르기',
+    summary: '페이지의 링크·버튼을 눌러요. 제출·구매 같은 동작은 승인을 받아요',
+  },
+  [BROWSER_TOOLS.type]: {
+    label: '브라우저 입력',
+    summary: '페이지의 입력칸에 글을 넣어요. 비밀번호 칸에는 넣지 않아요',
+  },
 };
 
 export type ModelOption = { id: 'haiku' | 'sonnet' | 'opus'; label: string; summary: string };

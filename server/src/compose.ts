@@ -13,6 +13,9 @@ import { registerApprovalRoutes } from './modules/approvals/routes.ts';
 import { ApprovalService } from './modules/approvals/service.ts';
 import { BotRegistry } from './modules/bots/registry.ts';
 import { registerBotRoutes } from './modules/bots/routes.ts';
+import { BrowserManager } from './modules/browser/manager.ts';
+import { UrlGuard } from './modules/browser/proxy.ts';
+import { browserToolKit } from './modules/browser/tools.ts';
 import { registerChatRoutes } from './modules/chat/routes.ts';
 import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
@@ -69,12 +72,15 @@ export type App = {
   routines: RoutineScheduler;
   /** 열린 이벤트 채널을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
+  /** 열린 봇 브라우저를 모두 닫는다(서버를 멈출 때). */
+  closeBrowsers: () => Promise<void>;
 };
 
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
  * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴이 그 시계를 쓴다(테스트용).
  * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
+ * browser를 주면 그 봇 브라우저 관리자를 쓴다(테스트용). 없으면 DATA_DIR/browser에 프로필을 둔다(:memory:면 브라우저 없음).
  */
 export function createApp(
   config: Config,
@@ -86,6 +92,7 @@ export function createApp(
     now?: () => number;
     lookup?: Lookup;
     mcpFetch?: McpFetch;
+    browser?: BrowserManager;
   } = {},
 ): App {
   const pingMs = opts.pingMs ?? 25_000;
@@ -104,6 +111,15 @@ export function createApp(
   };
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
+  // 봇 브라우저는 처음 쓸 때 띄운다. 모든 연결은 검사 프록시를 지나 내부 주소로 가지 못한다.
+  const browser =
+    opts.browser ??
+    (workspaceRoot
+      ? new BrowserManager({
+          root: path.join(config.dataDir, 'browser'),
+          guard: new UrlGuard({ allowPrivateHosts: config.browserAllowPrivateHosts, lookup: opts.lookup }),
+        })
+      : undefined);
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
   new TaskStore(db, 0).failStale();
   new RunStore(db, 0).failStale();
@@ -142,8 +158,11 @@ export function createApp(
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
       // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
-      connectionKits: async (botIds, botId) =>
-        (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
+      // 봇 브라우저 도구도 여기서 준다(봇 설정에 적은 봇만 쓴다).
+      connectionKits: async (botIds, botId) => [
+        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId })] : []),
+        ...(await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
+      ],
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       onEvent: (botId, runId, e) => {
@@ -213,5 +232,6 @@ export function createApp(
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();
-  return { server, router, db, accounts, push, scope, routines: scheduler, closeEvents };
+  const closeBrowsers = async () => browser?.closeAll();
+  return { server, router, db, accounts, push, scope, routines: scheduler, closeEvents, closeBrowsers };
 }
