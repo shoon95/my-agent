@@ -29,7 +29,7 @@ class FakeWorkspace {
     checkRepoUrl(o.repo.url);
     checkBranch(o.branch, o.id);
     this.calls.push(`prepare ${o.id}`);
-    return { dir: `/w/jobs/${o.id}`, note: '기본 브랜치에서 새로 시작해요.' };
+    return { dir: `/w/jobs/${o.id}`, note: '기본 브랜치에서 새로 시작해요.', fresh: !o.resume };
   };
   commit = async (_dir: string, message: string) => {
     if (!this.changed) return false;
@@ -65,15 +65,16 @@ class FakeAgent {
   }
 }
 
-/** hold를 주면 sha가 담긴 progress 응답을 그 Promise가 풀릴 때까지 붙잡는다(느린 서버). */
-function setup(status: Record<string, number> = {}, hold?: Promise<void>) {
+/** hold를 주면 sha가 담긴(holdStart면 시작 알림) progress 응답을 그 Promise가 풀릴 때까지 붙잡는다(느린 서버). */
+function setup(status: Record<string, number> = {}, hold?: Promise<void>, holdStart = false) {
   const clock = new FakeClock();
   const calls: { path: string; body: Record<string, unknown>; at: number }[] = [];
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(input)).pathname;
     const body = JSON.parse(String(init?.body));
     calls.push({ path, body, at: clock.now });
-    if (hold && path.endsWith('/progress') && body.sha) await hold;
+    const start = String(body.note ?? '').startsWith('시작');
+    if (hold && path.endsWith('/progress') && (holdStart ? start : body.sha)) await hold;
     const s = status[path.split('/').at(-1) as string] ?? 200;
     return Response.json(s === 200 ? { ok: true } : { code: 'job_moved' }, { status: s });
   }) as typeof globalThis.fetch;
@@ -290,4 +291,82 @@ test('job 이벤트 모양이 틀리면 무시한다', () => {
   assert.equal(parseOffer('not json'), undefined);
   assert.equal(parseOffer(JSON.stringify({ ...offer(1), resume: 'yes' })), undefined);
   assert.deepEqual(parseOffer(job(offer(3))), offer(3));
+});
+
+test('401(토큰 무효)도 넘어감처럼 멈추고, 끄는 중에도 push하지 않는다', async () => {
+  const { runner, ws, agent, status } = setup();
+  runner.onEvent('job', job(offer(1, { resume: true })));
+  await settle();
+  ws.changed = true;
+  status.progress = 401;
+  await runner.shutdown();
+  assert.equal(agent.runs[0].signal.aborted, true);
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')), 'push하지 않는다');
+});
+
+test('push 전 확인을 못 하면(서버 오류·끊김) 두 번 묻고도 안 되면 올리지 않는다', async () => {
+  const { runner, ws, clock, sent, status } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  status.progress = 503;
+  await clock.advance(30_000);
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')));
+  assert.equal(sent('progress').filter(([, b]) => Object.keys(b as object).length === 0).length, 2);
+  // 서버가 돌아오면 다음 주기에 올린다.
+  status.progress = 200;
+  await clock.advance(30_000);
+  assert.ok(ws.calls.includes('push agent/job-1 abc0001'));
+});
+
+test('바뀐 파일이 없으면 빈 브랜치를 올리지 않고, PR 없이 done으로 알린다', async () => {
+  const { runner, ws, clock, agent, sent } = setup();
+  ws.prUrl = 'https://github.com/me/app/pull/1';
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  await clock.advance(30_000);
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')), '첫 주기에 기본 브랜치 커밋을 올리지 않는다');
+  assert.equal(sent('progress').length, 1, '임시 커밋 알림도 없다');
+  agent.finish({ ok: true, text: '읽어 봤는데 고칠 것이 없어요.' });
+  await settle();
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')));
+  assert.deepEqual(sent('done'), [
+    ['1', { summary: '읽어 봤는데 고칠 것이 없어요.\n(바뀐 파일이 없어 PR은 만들지 않았어요.)' }],
+  ]);
+});
+
+test('받는 사이 취소되면 저장소를 받지 않고, 시작을 알리는 사이 취소되면 Claude를 켜지 않는다', async () => {
+  const a = setup();
+  a.runner.onEvent('job', job(offer(1)));
+  a.runner.onEvent('job_cancel', JSON.stringify({ id: 1 }));
+  await settle();
+  assert.deepEqual(a.ws.calls, []);
+  assert.equal(a.agent.runs.length, 0);
+
+  let release = () => {};
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  const b = setup({}, gate, true);
+  b.runner.onEvent('job', job(offer(1)));
+  await settle();
+  assert.deepEqual(b.ws.calls, ['prepare 1'], '시작 알림 응답을 기다리는 중');
+  b.runner.onEvent('job_cancel', JSON.stringify({ id: 1 }));
+  release();
+  await settle();
+  assert.equal(b.agent.runs.length, 0, 'Claude를 켜지 않는다');
+  assert.ok(b.ws.calls.includes('remove /w/jobs/1'));
+});
+
+test('결과 보내기 재시도를 기다리는 중 끄면 바로 깨어나 더 보내지 않는다', async () => {
+  const { runner, ws, agent, sent, status } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  status.done = 503;
+  agent.finish({ ok: true, text: '고쳤어요.' });
+  await settle();
+  assert.equal(sent('done').length, 1);
+  await runner.shutdown(); // 시계를 움직이지 않아도 끝나야 한다
+  assert.equal(sent('done').length, 1);
 });

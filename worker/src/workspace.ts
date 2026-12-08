@@ -73,8 +73,11 @@ export class Workspace {
     this.exec = exec;
   }
 
-  /** 저장소를 받아 작업 브랜치를 준비한다. 원격에 브랜치가 있으면 그 위에서, 없으면 기본 브랜치에서 새로 만든다. */
-  async prepare(offer: Offer): Promise<{ dir: string; note: string }> {
+  /**
+   * 저장소를 받아 작업 브랜치를 준비한다. 원격에 브랜치가 있으면 그 위에서, 없으면 기본 브랜치에서 새로 만든다.
+   * fresh: 원격에 작업 브랜치가 없어 새로 만들었다(아직 올린 것이 없다).
+   */
+  async prepare(offer: Offer): Promise<{ dir: string; note: string; fresh: boolean }> {
     const url = checkRepoUrl(offer.repo.url);
     const branch = checkBranch(offer.branch, offer.id);
     const cache = join(
@@ -104,7 +107,7 @@ export class Workspace {
     }
     // push는 캐시가 아니라 원래 저장소로 간다.
     await this.git(['-C', dir, 'remote', 'set-url', 'origin', url], LOCAL_MS);
-    return { dir, note };
+    return { dir, note, fresh: !exists };
   }
 
   /** 바뀐 것이 있으면 모두 커밋한다(커밋했으면 true). 서명·훅 때문에 멈추지 않게 끈다. */

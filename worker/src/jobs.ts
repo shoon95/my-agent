@@ -41,8 +41,13 @@ type Running = {
   abort: AbortController;
   stop?: StopReason;
   dir?: string;
-  /** 마지막으로 push한 커밋 */
+  /** 마지막으로 push한 커밋. 준비 직후 HEAD로 시작한다(바뀐 것이 없으면 올리지 않게). */
   pushed?: string;
+  /** 원격에 작업 브랜치가 없어 새로 만들었다. 그때 준비 직후 HEAD는 기본 브랜치 커밋이라 올린 작업이 아니다. */
+  fresh?: boolean;
+  base?: string;
+  /** 보고 재시도를 기다리는 동안 깨우는 함수(종료·취소) */
+  wake?: () => void;
   /** 종료 때 올리지 못한 변경이 있어 폴더를 남긴다. */
   keep?: boolean;
   /** git 작업을 한 줄로 세운다(주기 push와 마무리가 겹치지 않게). */
@@ -128,11 +133,17 @@ export class JobRunner {
     // 받기는 저장소를 받기 전에 바로 한다(서버는 60초 안에 받지 않으면 다른 작업자에게 넘긴다).
     const accepted = await this.post(job, 'accept');
     if (accepted !== 'ok') return this.d.log(`${head}을(를) 받지 못했어요(${accepted}).`);
+    // 받는 사이 취소·종료가 왔으면 저장소를 받지 않는다.
+    if (job.stop) return this.d.log(`${head}: 받는 사이 멈춰서 시작하지 않아요.`);
     this.d.log(`${head} "${offer.title}"을(를) 받았어요${offer.resume ? '(이어받기)' : ''}.`);
     try {
       let note: string;
       try {
-        ({ dir: job.dir, note } = await this.d.workspace.prepare(offer));
+        let fresh: boolean;
+        ({ dir: job.dir, note, fresh } = await this.d.workspace.prepare(offer));
+        job.fresh = fresh;
+        job.base = await this.d.workspace.head(job.dir);
+        job.pushed = job.base;
       } catch (e) {
         const why = e instanceof OfferError ? e.message : `저장소를 준비하지 못했어요: ${gitText(e)}`;
         return job.stop ? undefined : await this.report(job, 'fail', { reason: why.slice(0, 1000) });
@@ -140,6 +151,8 @@ export class JobRunner {
       if (job.stop) return await this.finish(job, undefined);
       this.d.log(`${head}: ${note}`);
       if ((await this.post(job, 'progress', { note: `시작했어요. ${note}` })) === 'gone') return;
+      // 시작을 알리는 사이 취소·종료가 왔으면 Claude를 켜지 않고 마무리한다.
+      if (job.stop) return await this.finish(job, undefined);
       this.schedulePush(job);
       job.timers.push(this.d.setTimeout(() => this.halt(job, 'timeout'), this.d.limitMs ?? JOB_LIMIT_MS));
       const { dir } = job;
@@ -160,16 +173,19 @@ export class JobRunner {
     if (this.stopped(job)) return this.d.log(`${head}: 변경을 올리지 않고 정리해요.`);
     if (job.stop === 'shutdown') {
       const sha = await this.save(job, wip(offer.id));
-      if (sha)
+      if (sha && this.hasWork(job, sha))
         await this.post(job, 'progress', { note: '작업자를 꺼서 멈췄어요. 다른 컴퓨터가 이어받아요.', sha });
-      else job.keep = !this.stopped(job);
+      else if (!sha) job.keep = !this.stopped(job);
       return this.d.log(
-        `${head}: 종료 전 변경을 ${sha ? `올렸어요(${sha.slice(0, 7)})` : '올리지 못했어요'}.`,
+        `${head}: 종료 전 변경을 ${sha ? (this.hasWork(job, sha) ? `올렸어요(${sha.slice(0, 7)})` : '올릴 것이 없었어요') : '올리지 못했어요'}.`,
       );
     }
     const ok = result?.ok === true && !job.stop;
     const sha = await this.save(job, ok ? `작업 #${offer.id}: ${offer.title}` : wip(offer.id));
     if (this.stopped(job)) return this.d.log(`${head}: 넘어간 작업이라 결과를 보내지 않아요.`);
+    // 올리지 못한 변경이 있으면 폴더를 남긴다(서버 확인·push 실패).
+    if (!sha) job.keep = true;
+    const work = !!sha && this.hasWork(job, sha);
     if (!ok) {
       const limitMin = Math.round((this.d.limitMs ?? JOB_LIMIT_MS) / 60_000);
       const why =
@@ -178,20 +194,31 @@ export class JobRunner {
           : result?.ok
             ? ''
             : result?.error;
-      const tail = sha ? ` 진행분은 ${offer.branch} 브랜치에 올렸어요.` : '';
+      const tail = work ? ` 진행분은 ${offer.branch} 브랜치에 올렸어요.` : '';
       return this.report(job, 'fail', {
         reason: `${why || '알 수 없는 이유로 멈췄어요.'}${tail}`.slice(0, 1000),
       });
     }
     if (!sha) return this.report(job, 'fail', { reason: '결과를 저장소에 올리지 못했어요(push 실패).' });
     const summary = clip(result.text.trim() || '작업을 끝냈어요(요약 없음).', SUMMARY_MAX);
+    // 바뀐 파일이 없으면 빈 브랜치를 올리지도, PR을 만들지도 않는다.
+    if (!work)
+      return this.report(job, 'done', {
+        summary: clip(`${summary}\n(바뀐 파일이 없어 PR은 만들지 않았어요.)`, SUMMARY_MAX),
+      });
     const prUrl = job.dir && (await this.d.workspace.openPr(job.dir, offer, summary, this.d.log));
     await this.report(job, 'done', prUrl ? { summary, prUrl } : { summary });
   }
 
+  /** 이 sha가 올린 작업인가(새로 만든 브랜치의 준비 직후 커밋, 곧 기본 브랜치 커밋이 아니다) */
+  private hasWork(job: Running, sha: string): boolean {
+    return !(job.fresh && sha === job.base);
+  }
+
   /**
-   * 바뀐 것을 커밋하고, 아직 올리지 않은 커밋이 있으면 push한다. 올린 커밋 sha(실패면 undefined).
-   * push 바로 전에 이 작업이 아직 내 것인지 서버에 묻는다(빈 progress). 넘어갔으면 올리지 않는다.
+   * 바뀐 것을 커밋하고, 아직 올리지 않은 커밋이 있으면 push한다. 지금 HEAD sha(올리지 못했으면 undefined).
+   * push 바로 전에 이 작업이 아직 내 것인지 서버에 묻는다(빈 progress). 서버가 내 것이라고 답할 때만 올린다
+   * (연결이 끊긴 사이 다른 작업자에게 넘어갔을 수 있어, 확인하지 못하면 한 번 더 묻고 그래도 안 되면 올리지 않는다).
    */
   private save(job: Running, message: string): Promise<string | undefined> {
     const step = job.queue.then(async () => {
@@ -201,7 +228,9 @@ export class JobRunner {
         await this.d.workspace.commit(dir, message);
         const sha = await this.d.workspace.head(dir);
         if (sha === job.pushed) return sha;
-        if ((await this.post(job, 'progress', {})) === 'gone') return undefined;
+        let mine = await this.post(job, 'progress', {});
+        if (mine === 'error') mine = await this.post(job, 'progress', {});
+        if (mine !== 'ok') return undefined;
         await this.d.workspace.push(dir, job.offer.branch);
         job.pushed = sha;
         return sha;
@@ -229,6 +258,8 @@ export class JobRunner {
 
   /** Claude 실행을 끊는다. 마무리는 run이 이유에 따라 한다. 넘어감·취소는 종료·시간 상한보다 앞선다. */
   private halt(job: Running, reason: StopReason): void {
+    // 결과 보내기를 기다리는 중이면 깨운다(종료·취소면 더 보내지 않는다).
+    job.wake?.();
     if (this.stopped(job) || (job.stop && reason !== 'gone' && reason !== 'cancel')) return;
     job.stop = reason;
     job.abort.abort();
@@ -244,12 +275,18 @@ export class JobRunner {
       const r = await this.post(job, action, body);
       if (r === 'ok')
         return this.d.log(`작업 #${job.offer.id}: ${action === 'done' ? '끝냈어요' : '실패로 알렸어요'}.`);
-      if (r === 'gone' || wait < 0 || this.closing) return;
-      await new Promise((resolve) => job.timers.push(this.d.setTimeout(() => resolve(0), wait)));
+      if (r === 'gone' || wait < 0 || this.closing || this.stopped(job)) return;
+      // 기다리는 동안 종료·취소가 오면 바로 깬다.
+      await new Promise<void>((resolve) => {
+        job.wake = resolve;
+        job.timers.push(this.d.setTimeout(resolve, wait));
+      });
+      job.wake = undefined;
+      if (this.closing || this.stopped(job)) return;
     }
   }
 
-  /** 작업 API. 409·404면 이 작업을 바로 멈춘다(넘어갔거나 끝남). */
+  /** 작업 API. 409·404면 이 작업을 바로 멈춘다(넘어갔거나 끝남). 401(토큰 무효: 컴퓨터를 지웠거나 토큰을 바꿈)도 같다. */
   private async post(job: Running, action: string, body = {}): Promise<'ok' | 'gone' | 'error'> {
     const ctrl = new AbortController();
     const timer = this.d.setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
@@ -263,11 +300,13 @@ export class JobRunner {
       });
       const { code } = (await res.json().catch(() => ({}))) as { code?: string };
       if (res.ok) return 'ok';
-      if (res.status !== 404 && res.status !== 409) {
+      if (res.status !== 401 && res.status !== 404 && res.status !== 409) {
         this.d.log(`${head} 실패(HTTP ${res.status} ${code ?? ''}).`);
         return 'error';
       }
-      this.d.log(`${head} → ${res.status} ${code ?? ''}. 넘어갔거나 끝난 작업이라 멈춰요.`);
+      this.d.log(
+        `${head} → ${res.status} ${code ?? ''}. ${res.status === 401 ? '작업자 토큰이 더는 맞지 않아' : '넘어갔거나 끝난 작업이라'} 멈춰요.`,
+      );
       this.halt(job, 'gone');
       return 'gone';
     } catch (e) {
