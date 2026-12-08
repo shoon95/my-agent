@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pageParams, periodStarts } from '../src/compose.ts';
+import { pageParams } from '../src/infra/http/params.ts';
+import { periodStarts } from '../src/modules/usage/period.ts';
 
 const u = (q: string) => new URL(`http://x/v1/messages${q}`);
 
