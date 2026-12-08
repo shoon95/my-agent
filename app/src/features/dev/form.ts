@@ -118,6 +118,17 @@ export function attemptText(a: JobAttempt, workerName: (id: number) => string, n
 /** 커밋 id 앞 7자 */
 export const shortSha = (sha: string) => sha.slice(0, 7);
 
+/** 열어도 되는 PR 주소(https만). 다른 scheme(javascript:, intent:, tel:, 앱 딥링크 등)이나 잘못된 주소면 null. */
+export function safeLink(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.hostname ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** 이벤트로 온 작업을 목록에 넣는다(같은 id면 바꾸고, 없으면 넣는다). 최근 것부터. */
 export function upsertJob(jobs: Job[], job: Job): Job[] {
   const { message: _, ...clean } = job as Job & { message?: unknown };
