@@ -22,6 +22,7 @@ import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
 import { registerPushRoutes } from './modules/push/routes.ts';
 import { type FetchLike, PushSender, PushTokens, pushFor } from './modules/push/service.ts';
+import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
 import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
 import { routineToolKit } from './modules/routines/tools.ts';
@@ -35,6 +36,8 @@ import { registerUsageRoutes } from './modules/usage/routes.ts';
 
 /** 한 회원의 기록·기억·봇·할 일·대화·이벤트. 회원마다 따로 만들고, 봇별 차례와 이벤트 통로를 지키려고 다시 쓴다. */
 export type Scope = {
+  /** 이 회원의 작업 폴더(봇이 파일을 읽고 쓰는 곳) */
+  cwd: string;
   store: Store;
   memory: MemoryService;
   bots: BotRegistry;
@@ -129,7 +132,7 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const s = { store, memory, bots, tasks, runs, approvals, events, chat, routines };
+    const s = { cwd, store, memory, bots, tasks, runs, approvals, events, chat, routines };
     scopes.set(user.id, s);
     return s;
   }
@@ -141,6 +144,25 @@ export function createApp(
     chat: (userId) => {
       const u = accounts.user(userId);
       return u && scope(u).chat;
+    },
+    // check 루틴: 가벼운 모델이 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.
+    judge: async (userId, routine) => {
+      const u = accounts.user(userId);
+      if (!u) return false;
+      const s = scope(u);
+      return judgeCheck(
+        {
+          runner,
+          model: config.lightModel,
+          cwd: s.cwd,
+          timeZone: config.timezone,
+          store: s.store,
+          memory: () => s.memory.promptBlock(),
+          openTasks: () => s.tasks.list({ status: 'running' }),
+          now,
+        },
+        routine,
+      );
     },
   });
   scheduler.failStale();

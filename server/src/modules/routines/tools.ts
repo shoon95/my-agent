@@ -93,6 +93,12 @@ const FIELDS = {
     .describe('때가 되면 봇에게 보낼 지시(2000자까지). 이 대화 없이 읽어도 할 수 있게 완결된 문장으로 쓴다.'),
   schedule: SCHEDULE,
   quiet: z.boolean().optional().describe('true면 알릴 새 내용이 없을 때 아무것도 남기지 않는다.'),
+  kind: z
+    .enum(['task', 'check'])
+    .optional()
+    .describe(
+      'task(기본): 때가 되면 바로 지시를 보낸다. check: 먼저 지금 알릴 게 있는지 판단하고 있을 때만 보낸다.',
+    ),
   endAt: z
     .string()
     .nullable()
@@ -129,6 +135,7 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
         SCHEDULE_HELP,
         '- instruction은 나중에 혼자 읽고 할 수 있는 완결된 지시로 쓴다. "이 대화", "아까 말한 것" 같은 말은 쓰지 않는다.',
         '- "새 소식 있을 때만 알려 줘"처럼 알릴 것이 없으면 조용히 있어야 하는 부탁이면 quiet=true.',
+        '- "알아서 챙겨 줘", "필요할 때 먼저 말해 줘"처럼 정한 일 없이 살펴보는 부탁이면 kind=check, quiet=true, 간격(interval).',
         '- botId를 비우면 지금 이 봇이 맡는다.',
       ].join('\n'),
       { ...FIELDS, botId: z.string().optional().describe('루틴을 맡을 봇 id. 비우면 지금 봇') },
@@ -152,6 +159,7 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
         instruction: FIELDS.instruction.optional(),
         schedule: SCHEDULE.optional(),
         quiet: FIELDS.quiet,
+        kind: FIELDS.kind,
         endAt: FIELDS.endAt,
         enabled: z.boolean().optional().describe('켜기(true)·끄기(false)'),
       },
@@ -252,6 +260,7 @@ export function routineLine(r: Routine, timeZone: string): string {
     `#${r.id} ${r.name} (봇: ${r.botId})`,
     when(r.schedule, timeZone),
     r.enabled ? '켜짐' : '꺼짐',
+    r.kind === 'check' ? '알릴 게 있을 때만' : '',
     r.quiet ? '조용히' : '',
     r.endAt !== null ? `${localTime(r.endAt, timeZone)}까지` : '',
     `다음 실행: ${r.nextRunAt !== null ? localTime(r.nextRunAt, timeZone) : '없음'}`,

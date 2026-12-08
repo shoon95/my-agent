@@ -7,11 +7,21 @@ import type { Run } from '../runs/store.ts';
 import { getSettings, quietUntil, type Settings } from '../settings/service.ts';
 import { nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
 
+/**
+ * 루틴 종류.
+ * - task: 때가 되면 바로 지시를 보낸다.
+ * - check: 때가 되면 가벼운 모델이 기억·할 일·최근 대화를 보고 지금 말할 게 있는지 먼저 판단하고, 있을 때만 보낸다.
+ *   최근 RECENT_CHAT_MS 안에 사용자가 말했으면 판단하지 않고 건너뛴다.
+ */
+export type RoutineKind = 'task' | 'check';
+const KINDS: readonly RoutineKind[] = ['task', 'check'];
+
 /** 정해 둔 때에 봇에게 지시(instruction)를 보내는 루틴 */
 export type Routine = {
   id: number;
   botId: string;
   name: string;
+  kind: RoutineKind;
   instruction: string;
   schedule: Schedule;
   /** 켜면 알릴 것이 없을 때 대화에 아무것도 남기지 않는다(조용히). */
@@ -43,7 +53,7 @@ type Owned = Routine & { userId: number };
 type Row = Omit<Owned, 'schedule' | 'quiet' | 'enabled'> &
   Record<'quiet' | 'enabled', number> & { schedule: string };
 
-const COLS = `id, user_id AS userId, bot_id AS botId, name, instruction, schedule, quiet, enabled, end_at AS endAt,
+const COLS = `id, user_id AS userId, bot_id AS botId, name, kind, instruction, schedule, quiet, enabled, end_at AS endAt,
   next_run_at AS nextRunAt, last_run_at AS lastRunAt, created_at AS createdAt, updated_at AS updatedAt`;
 const RUN_COLS = 'id, routine_id AS routineId, run_id AS runId, status, note, created_at AS createdAt';
 
@@ -69,6 +79,8 @@ export const MAX_ROUTINES_PER_USER = 20;
 export const DEFAULT_DAILY_RUN_LIMIT = 100;
 /** 조용히 루틴에서 알릴 것이 없을 때 봇이 하는 답 */
 export const SILENT_REPLY = '[[조용히]]';
+/** check 루틴은 사용자가 이 시간 안에 말했으면 건너뛴다(대화 중에 끼어들지 않게). */
+export const RECENT_CHAT_MS = 20 * 60_000;
 const MAX_NAME = 40;
 const MAX_INSTRUCTION = 2000;
 const KEEP_RUNS = 20;
@@ -90,7 +102,9 @@ function flag(v: unknown, label: string): boolean {
   return v;
 }
 
-type Fields = Partial<Pick<Routine, 'name' | 'instruction' | 'schedule' | 'quiet' | 'enabled' | 'endAt'>>;
+type Fields = Partial<
+  Pick<Routine, 'name' | 'kind' | 'instruction' | 'schedule' | 'quiet' | 'enabled' | 'endAt'>
+>;
 
 /** 요청 본문에서 루틴 항목을 읽는다. creating이면 이름·지시·일정이 꼭 있어야 한다. */
 function parseFields(raw: unknown, now: number, creating: boolean): Fields {
@@ -101,6 +115,10 @@ function parseFields(raw: unknown, now: number, creating: boolean): Fields {
   if (creating || o.instruction !== undefined)
     f.instruction = text(o.instruction, '지시(instruction)', MAX_INSTRUCTION);
   if (creating || o.schedule !== undefined) f.schedule = parseSchedule(o.schedule, now);
+  if (o.kind !== undefined) {
+    if (!KINDS.includes(o.kind as RoutineKind)) bad(`종류(kind)는 ${KINDS.join(', ')} 중 하나예요.`);
+    f.kind = o.kind as RoutineKind;
+  }
   if (o.quiet !== undefined) f.quiet = flag(o.quiet, 'quiet');
   if (o.enabled !== undefined) f.enabled = flag(o.enabled, 'enabled');
   if (o.endAt !== undefined) {
@@ -154,17 +172,18 @@ export class RoutineStore {
         'too_many_routines',
         `루틴은 모든 봇을 합쳐 회원 한 명당 ${MAX_ROUTINES_PER_USER}개까지예요.`,
       );
-    const r = { quiet: false, enabled: true, endAt: null, ...f };
+    const r = { kind: 'task' as const, quiet: false, enabled: true, endAt: null, ...f };
     const { next, enabled } = this.plan(r, now);
     const res = this.db
       .prepare(
-        `INSERT INTO routines(user_id, bot_id, name, instruction, schedule, quiet, enabled, end_at, next_run_at,
-           created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO routines(user_id, bot_id, name, kind, instruction, schedule, quiet, enabled, end_at, next_run_at,
+           created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         this.userId,
         botId,
         r.name,
+        r.kind,
         r.instruction,
         JSON.stringify(r.schedule),
         +r.quiet,
@@ -203,10 +222,10 @@ export class RoutineStore {
     const sched = JSON.stringify(r.schedule);
     this.db
       .prepare(
-        `UPDATE routines SET name = ?, instruction = ?, schedule = ?, quiet = ?, enabled = ?, end_at = ?,
+        `UPDATE routines SET name = ?, kind = ?, instruction = ?, schedule = ?, quiet = ?, enabled = ?, end_at = ?,
            next_run_at = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
       )
-      .run(r.name, r.instruction, sched, +r.quiet, +enabled, r.endAt, next, now, id, this.userId);
+      .run(r.name, r.kind, r.instruction, sched, +r.quiet, +enabled, r.endAt, next, now, id, this.userId);
     return this.get(id) as Routine;
   }
 
@@ -234,6 +253,7 @@ export const EXAMPLE_ROUTINES = [
   },
   {
     name: '알아서 확인',
+    kind: 'check',
     instruction:
       '기억과 할 일, 최근 대화를 보고 지금 먼저 알려 줄 일이 있을 때만 짧게 말해 줘. 없으면 조용히 넘어가.',
     schedule: { kind: 'interval', minutes: 30 },
@@ -271,6 +291,8 @@ export type RoutineSchedulerOptions = {
   now?: () => number;
   /** 한 회원의 루틴이 하루에 스스로 돌 수 있는 횟수(조용히 끝난 실행도 센다). 기본 100 */
   dailyRunLimit?: number;
+  /** check 루틴이 지금 말할지 판단한다(true면 말한다). 없거나 실패하면 말하지 않는다. */
+  judge?: (userId: number, routine: Routine) => Promise<boolean>;
 };
 
 /**
@@ -373,7 +395,18 @@ export class RoutineScheduler {
       const max = settings.dailyProactiveMax;
       const note = max === 0 ? '먼저 말 걸기를 꺼 두었어요.' : `오늘 먼저 말 걸기 상한(${max}번)에 닿았어요.`;
       this.record(r.id, 'skipped', note, now);
-    } else this.launch(r, now, true);
+    } else if (r.kind === 'check' && this.chattedRecently(r.userId, now))
+      this.record(r.id, 'skipped', `최근 ${RECENT_CHAT_MS / 60_000}분 안에 대화해서 끼어들지 않았어요.`, now);
+    else this.launch(r, now, true);
+  }
+
+  /** 사용자가 최근 RECENT_CHAT_MS 안에 직접 보낸 메시지가 있는지(어느 봇에게든) */
+  private chattedRecently(userId: number, now: number): boolean {
+    return !!this.db
+      .prepare(
+        "SELECT 1 FROM messages WHERE user_id = ? AND role = 'user' AND source = 'chat' AND created_at >= ?",
+      )
+      .get(userId, now - RECENT_CHAT_MS);
   }
 
   /** 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행 수. 답을 남겼는지와 상관없이 센다. */
@@ -406,10 +439,41 @@ export class RoutineScheduler {
       .get(routineId);
   }
 
-  /** proactive: 예약된 때가 되어 돈 실행이면 true, 사용자가 누른 지금 실행이면 false */
+  /**
+   * proactive: 예약된 때가 되어 돈 실행이면 true, 사용자가 누른 지금 실행이면 false.
+   * 예약된 check 루틴은 먼저 판단하고(기록은 running), 말할 게 없으면 조용히(silent) 끝낸다. 지금 실행은 판단하지 않는다.
+   */
   private launch(r: Owned, now: number, proactive: boolean): RoutineRun {
     this.db.prepare('UPDATE routines SET last_run_at = ? WHERE id = ?').run(now, r.id);
     const rec = this.record(r.id, 'running', null, now);
+    if (!proactive || r.kind !== 'check') return this.send(r, rec.id, proactive);
+    this.track(this.judgeThenSend(r, rec.id));
+    return this.getRun(rec.id) as RoutineRun;
+  }
+
+  private async judgeThenSend(r: Owned, recId: number): Promise<void> {
+    let speak = false;
+    try {
+      speak = (await this.opts.judge?.(r.userId, bare(r))) ?? false;
+    } catch (e) {
+      console.error(`루틴 ${r.id} 판단 실패:`, (e as Error).message);
+      this.settle(recId, 'silent', '말할지 판단하지 못해서 조용히 넘어갔어요.');
+      return;
+    }
+    if (speak) this.send(r, recId, true);
+    else this.settle(recId, 'silent', '지금은 먼저 알릴 일이 없다고 판단했어요.');
+  }
+
+  /** 실행이 끝날 때까지 idle()이 기다리게 한다. */
+  private track(p: Promise<void>): void {
+    const q: Promise<void> = p
+      .catch((e) => console.error('루틴 실행 실패:', (e as Error).message))
+      .finally(() => this.inflight.delete(q));
+    this.inflight.add(q);
+  }
+
+  /** 지시를 봇의 대화 줄에 넣고, 끝나면 기록(recId)을 닫는다. */
+  private send(r: Owned, recId: number, proactive: boolean): RoutineRun {
     let last: Run | undefined;
     let done: Promise<unknown>;
     try {
@@ -431,28 +495,29 @@ export class RoutineScheduler {
     } catch (e) {
       const note = e instanceof UnknownBotError ? '봇을 찾을 수 없어요.' : '실행을 시작하지 못했어요.';
       console.error(`루틴 ${r.id} 시작 실패:`, (e as Error).message);
-      return this.settle(rec.id, 'failed', note);
+      return this.settle(recId, 'failed', note);
     }
     // send는 실행(queued)을 바로 만들고 run 이벤트를 보내므로 여기서 실행 id를 안다.
-    this.db.prepare('UPDATE routine_runs SET run_id = ? WHERE id = ?').run(last?.id ?? null, rec.id);
-    const p = done
-      .then(() => {
-        // 마지막 run 이벤트가 실행의 끝 상태다. 답 없이 done이면 조용히 끝난 것이다.
-        if (last?.status === 'done') this.settle(rec.id, last.replyMessageId === null ? 'silent' : 'done');
-        else this.settle(rec.id, 'failed', last?.error ?? '실행이 끝나지 않았어요.');
-      })
-      .catch((e) => {
-        // 실행이 예외로 끝나도 기록을 running으로 두지 않는다(그러면 이 루틴은 서버를 다시 켤 때까지 계속 건너뛴다).
-        console.error(`루틴 ${r.id} 실행 실패:`, (e as Error).message);
-        try {
-          this.settle(rec.id, 'failed', '실행하다 서버 오류가 났어요.');
-        } catch {
-          // 기록 저장까지 실패하면 다음 서버 시작 때 failStale이 정리한다.
-        }
-      })
-      .finally(() => this.inflight.delete(p));
-    this.inflight.add(p);
-    return this.getRun(rec.id) as RoutineRun;
+    this.db.prepare('UPDATE routine_runs SET run_id = ? WHERE id = ?').run(last?.id ?? null, recId);
+    this.track(
+      done.then(
+        () => {
+          // 마지막 run 이벤트가 실행의 끝 상태다. 답 없이 done이면 조용히 끝난 것이다.
+          if (last?.status === 'done') this.settle(recId, last.replyMessageId === null ? 'silent' : 'done');
+          else this.settle(recId, 'failed', last?.error ?? '실행이 끝나지 않았어요.');
+        },
+        (e) => {
+          // 실행이 예외로 끝나도 기록을 running으로 두지 않는다(그러면 이 루틴은 서버를 다시 켤 때까지 계속 건너뛴다).
+          console.error(`루틴 ${r.id} 실행 실패:`, (e as Error).message);
+          try {
+            this.settle(recId, 'failed', '실행하다 서버 오류가 났어요.');
+          } catch {
+            // 기록 저장까지 실패하면 다음 서버 시작 때 failStale이 정리한다.
+          }
+        },
+      ),
+    );
+    return this.getRun(recId) as RoutineRun;
   }
 
   /** 기록을 남기고 루틴마다 최근 KEEP_RUNS개만 둔다(돌고 있는 기록은 지우지 않는다). */

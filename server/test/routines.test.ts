@@ -478,10 +478,10 @@ test('가입하면 비서에게 꺼진 예시 루틴 2개가 생기고, 다시 �
   const list = async () => (await api<{ routines: Routine[] }>('/v1/routines', {}, token)).body.routines;
   const made = await list();
   assert.deepEqual(
-    made.map((r) => [r.botId, r.name, r.schedule.kind, r.enabled, r.quiet, r.nextRunAt]),
+    made.map((r) => [r.botId, r.name, r.kind, r.schedule.kind, r.enabled, r.quiet, r.nextRunAt]),
     [
-      ['assistant', '아침 브리핑', 'daily', false, true, null],
-      ['assistant', '알아서 확인', 'interval', false, true, null],
+      ['assistant', '아침 브리핑', 'task', 'daily', false, true, null],
+      ['assistant', '알아서 확인', 'check', 'interval', false, true, null],
     ],
   );
   const { id } = (await api<{ user: { id: number } }>('/v1/me', {}, token)).body.user;
