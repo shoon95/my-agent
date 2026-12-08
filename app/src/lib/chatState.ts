@@ -56,10 +56,11 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
     case 'tasks': {
       if (action.epoch !== state.epoch) return state;
       // 진행 중인 할 일 목록도 같은 규칙으로 합친다. reset 뒤 이벤트로 받은 할 일이 있으면 그쪽이 더 새롭다.
+      // 할 일은 실시간 task 이벤트처럼 일을 맡긴 봇(fromBotId)의 대화에 둔다.
       let next = state;
       for (const task of action.tasks) {
-        if (state.threads[task.botId]?.tasks[task.id]) continue;
-        next = update(next, task.botId, (t) => ({ ...t, tasks: { ...t.tasks, [task.id]: task } }));
+        if (state.threads[task.fromBotId]?.tasks[task.id]) continue;
+        next = update(next, task.fromBotId, (t) => ({ ...t, tasks: { ...t.tasks, [task.id]: task } }));
       }
       return next;
     }

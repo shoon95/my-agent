@@ -6,7 +6,8 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8787'
 
 export type User = { id: number; email: string; name: string };
 export type Message = { id: number; role: 'user' | 'assistant'; text: string; botId: string; createdAt: number };
-export type Task = { id: number; botId: string; title: string; status: 'running' | 'waiting_approval' | 'done' | 'failed'; createdAt: number };
+/** botId는 일을 맡은 봇, fromBotId는 일을 맡긴 봇(할 일이 보이는 대화) */
+export type Task = { id: number; botId: string; fromBotId: string; title: string; status: 'running' | 'waiting_approval' | 'done' | 'failed'; createdAt: number };
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
 /** 봇 대화 한 번(사용자 메시지 하나에 답하기)의 진행 상태 */
 export type Run = { id: number; botId: string; status: RunStatus };

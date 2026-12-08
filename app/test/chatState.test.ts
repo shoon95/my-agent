@@ -128,7 +128,14 @@ test('reset마다 epoch가 올라 읽기에 실패했던 대화도 다시 읽을
 });
 
 test('reset은 끝나지 않은 할 일을 지우고, 진행 중 할 일 응답을 합치되 reset 뒤 이벤트를 덮지 않는다', () => {
-  const task = (id: number, status: Task['status']): Task => ({ id, botId: 'assistant', title: `t${id}`, status, createdAt: id });
+  const task = (id: number, status: Task['status']): Task => ({
+    id,
+    botId: 'researcher',
+    fromBotId: 'assistant',
+    title: `t${id}`,
+    status,
+    createdAt: id,
+  });
   const s = play([
     ev('task', { botId: 'assistant', runId: 1, task: task(1, 'running') }),
     ev('task', { botId: 'assistant', runId: 1, task: task(2, 'done') }),
@@ -141,6 +148,7 @@ test('reset은 끝나지 않은 할 일을 지우고, 진행 중 할 일 응답�
   const after = reduce(withEvent, { type: 'tasks', epoch: s.epoch, tasks: [task(1, 'running'), task(3, 'waiting_approval')] });
   assert.equal(after.threads.assistant.tasks[1].status, 'running');
   assert.equal(after.threads.assistant.tasks[3].status, 'done');
+  assert.equal(after.threads.researcher, undefined, '일을 맡은 봇이 아니라 맡긴 봇의 대화에 둔다');
   assert.equal(reduce(withEvent, { type: 'tasks', epoch: s.epoch - 1, tasks: [task(1, 'running')] }), withEvent);
 });
 
