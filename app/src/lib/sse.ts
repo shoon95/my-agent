@@ -1,4 +1,5 @@
-export type SseEvent = { event: string; data: unknown };
+/** id는 서버가 붙였을 때만 있다(이벤트 채널). 다시 연결할 때 Last-Event-ID로 보낸다. */
+export type SseEvent = { event: string; data: unknown; id?: string };
 
 /**
  * 조각조각 들어오는 SSE 텍스트를 이벤트로 바꾼다. 이벤트는 빈 줄로 끝나고,
@@ -24,16 +25,20 @@ export class SseParser {
 
 function parseBlock(block: string): SseEvent | null {
   let event = 'message';
+  let id: string | undefined;
   const data: string[] = [];
   for (const line of block.split('\n')) {
     if (line.startsWith('event:')) event = line.slice(6).trim();
     else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
+    else if (line.startsWith('id:')) id = line.slice(3).trim();
   }
   if (!data.length) return null;
   const raw = data.join('\n');
+  let parsed: unknown;
   try {
-    return { event, data: JSON.parse(raw) };
+    parsed = JSON.parse(raw);
   } catch {
-    return { event, data: raw };
+    parsed = raw;
   }
+  return id ? { event, data: parsed, id } : { event, data: parsed };
 }

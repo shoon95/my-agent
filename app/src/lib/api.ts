@@ -6,7 +6,10 @@ export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8787'
 
 export type User = { id: number; email: string; name: string };
 export type Message = { id: number; role: 'user' | 'assistant'; text: string; botId: string; createdAt: number };
-export type Task = { id: number; botId: string; title: string; status: 'running' | 'waiting_approval' | 'done' | 'failed' };
+export type Task = { id: number; botId: string; title: string; status: 'running' | 'waiting_approval' | 'done' | 'failed'; createdAt: number };
+export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
+/** 봇 대화 한 번(사용자 메시지 하나에 답하기)의 진행 상태 */
+export type Run = { id: number; botId: string; status: RunStatus };
 export type Bot = { id: string; name: string; title: string; description: string };
 
 export class ApiError extends Error {
@@ -50,22 +53,19 @@ export const api = {
   logout: (token: string) => request<{ ok: true }>('/v1/auth/logout', { method: 'POST', token }),
   me: (token: string) => request<{ user: User }>('/v1/me', { token }),
   bots: (token: string) => request<{ bots: Bot[] }>('/v1/bots', { token }),
-  messages: (token: string, botId = 'assistant') =>
+  messages: (token: string, botId: string) =>
     request<{ messages: Message[] }>(`/v1/bots/${botId}/messages?limit=100`, { token }),
   updateBot: (token: string, botId: string, body: Partial<Pick<Bot, 'name'>>) =>
     request<{ bot: Bot }>(`/v1/bots/${botId}`, { method: 'PATCH', body, token }),
+  runs: (token: string) => request<{ runs: Run[] }>('/v1/runs', { token }),
+  sendChat,
 };
 
-export type ChatHandlers = {
-  onUser?: (m: Message) => void;
-  onText?: (text: string) => void;
-  onTask?: (t: Task) => void;
-  onDone?: (m: Message) => void;
-  onError?: (message: string) => void;
-};
-
-/** 비서에게 보내고 답을 실시간으로 받는다. 연결이 끊기면 onError를 부른다(서버는 답을 끝까지 기록한다). */
-export async function chatStream(token: string, text: string, h: ChatHandlers, botId = 'assistant') {
+/**
+ * 봇에게 메시지를 보낸다. 서버가 메시지를 저장했다는 user 이벤트까지만 읽고 응답 본문을 닫는다.
+ * 답은 이벤트 채널(/v1/events)로 받는다. 본문을 닫아도 서버는 답을 끝까지 만든다.
+ */
+async function sendChat(token: string, botId: string, text: string): Promise<Message> {
   let res: Awaited<ReturnType<typeof streamFetch>>;
   try {
     res = await streamFetch(`${API_URL}/v1/bots/${botId}/chat`, {
@@ -74,45 +74,28 @@ export async function chatStream(token: string, text: string, h: ChatHandlers, b
       body: JSON.stringify({ text }),
     });
   } catch {
-    h.onError?.('서버에 연결하지 못했어요.');
-    return;
+    throw new ApiError(0, 'offline', '서버에 연결하지 못했어요.');
   }
   if (!res.ok || !res.body) {
-    const json = (await res.json().catch(() => ({}))) as { error?: { message: string } };
-    h.onError?.(json.error?.message ?? '보내지 못했어요.');
-    return;
+    const json = (await res.json().catch(() => ({}))) as { error?: { code: string; message: string } };
+    throw new ApiError(res.status, json.error?.code ?? 'unknown', json.error?.message ?? '보내지 못했어요.');
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   const parser = new SseParser();
-  // done이나 error를 받았는지. 둘 다 없이 연결이 닫히면(서버 재시작, 프록시 끊김) 끊겼다고 알린다.
-  let finished = false;
-  const handle = (chunk: string) => {
-    for (const e of parser.push(chunk)) {
-      if (e.event === 'user') h.onUser?.(e.data as Message);
-      else if (e.event === 'text') h.onText?.((e.data as { text: string }).text);
-      else if (e.event === 'task') h.onTask?.(e.data as Task);
-      else if (e.event === 'done') {
-        finished = true;
-        h.onDone?.(e.data as Message);
-      } else if (e.event === 'error') {
-        finished = true;
-        h.onError?.((e.data as { message: string }).message);
-      }
-    }
-  };
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      handle(decoder.decode(value, { stream: true }));
+      for (const e of parser.push(decoder.decode(value, { stream: true }))) {
+        if (e.event === 'user') return e.data as Message;
+        if (e.event === 'error') throw new ApiError(res.status, 'chat', (e.data as { message: string }).message);
+      }
     }
-    handle(decoder.decode());
-  } catch {
-    // 아래에서 끊김으로 알린다
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+  } finally {
+    reader.cancel().catch(() => {});
   }
-  if (!finished) h.onError?.(DISCONNECTED);
+  throw new ApiError(0, 'disconnected', '보내지 못했어요. 연결을 확인하고 다시 보내 주세요.');
 }
-
-/** 답을 다 받기 전에 연결이 끊겼을 때 안내 */
-export const DISCONNECTED = '연결이 끊겼어요. 답은 서버에 남아 있어서 다시 열면 보여요.';
