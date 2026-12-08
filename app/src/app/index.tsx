@@ -9,7 +9,7 @@ import { useChat, useThreads } from '@/features/chat/chat';
 import { isBusy, lastMessage } from '@/features/chat/state';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 
-/** 첫 화면: 봇 목록. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. */
+/** 첫 화면: 봇 목록. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. 맨 아래에서 새 봇을 만든다. */
 export default function Home() {
   const c = useTheme();
   const { user, avatarColor, signOut } = useAuth();
