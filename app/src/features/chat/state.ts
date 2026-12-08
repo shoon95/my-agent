@@ -19,10 +19,11 @@ export type Thread = {
 };
 
 /**
+ * roomRuns는 단톡방에서 도는 실행 id다. 그 실행의 글 조각·오류는 1:1 대화에 넣지 않는다(방 화면이 따로 본다).
  * epoch는 reset마다 1씩 오른다. REST 응답은 요청할 때의 epoch를 달고 와서, 그 사이 reset이 있었으면 버려진다.
  * approvals는 모든 봇의 승인 요청이다(승인 화면과 봇 대화가 함께 본다).
  */
-export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap };
+export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap; roomRuns: number[] };
 
 export type ChatAction =
   | { type: 'loaded'; epoch: number; botId: string; messages: Message[] }
@@ -32,7 +33,7 @@ export type ChatAction =
   | { type: 'approvals'; epoch: number; approvals: Approval[] }
   | { type: 'reset' };
 
-export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {} };
+export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {}, roomRuns: [] };
 
 export const emptyThread: Thread = { messages: [], live: {}, tasks: {}, loaded: false, error: null, ended: [] };
 
@@ -52,7 +53,10 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       // 도는 실행 목록을 덮어쓰지 않고 합친다. reset 뒤 이벤트가 만든 live는 그대로 두고(이벤트가 더 새롭다),
       // 이벤트로 이미 끝난 실행은 다시 넣지 않는다. 합친 뒤에는 ended가 더 필요 없어 비운다.
       let next = mapThreads(state, (t) => ({ ...t, ended: [] }));
+      const rooms = action.runs.filter((r) => r.roomId != null).map((r) => r.id);
+      if (rooms.length) next = { ...next, roomRuns: addRoomRuns(next.roomRuns, rooms) };
       for (const run of action.runs) {
+        if (run.roomId != null) continue;
         const t = state.threads[run.botId];
         if (t?.live[run.id] || t?.ended.includes(run.id)) continue;
         next = update(next, run.botId, (t) => ({ ...t, live: { ...t.live, [run.id]: { text: '', status: run.status } } }));
@@ -90,6 +94,13 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
   if (!raw || typeof raw !== 'object') return state;
   const d = raw as EventData;
   if (typeof d.botId !== 'string') return state;
+  // 단톡방 실행: 실행 id만 기억하고, 그 실행의 글 조각·결과·오류는 1:1 대화에 넣지 않는다(승인·할 일은 그대로 받는다).
+  if (name === 'run' && d.run && d.run.roomId != null) {
+    const ended = d.run.status === 'done' || d.run.status === 'failed';
+    const roomRuns = ended ? state.roomRuns.filter((id) => id !== d.run?.id) : addRoomRuns(state.roomRuns, [d.run.id]);
+    return { ...state, roomRuns };
+  }
+  if (name !== 'approval' && name !== 'task' && state.roomRuns.includes(d.runId)) return state;
   switch (name) {
     case 'user':
       if (!d.message || typeof d.message !== 'object') return state;
@@ -145,6 +156,12 @@ function runOwner(state: ChatState, runId: number): string | null {
 
 function mapThreads(state: ChatState, fn: (t: Thread) => Thread): ChatState {
   return { ...state, threads: Object.fromEntries(Object.entries(state.threads).map(([id, t]) => [id, fn(t)])) };
+}
+
+/** 기억할 방 실행은 최근 50개까지(끝난 실행은 run 이벤트로 빠진다) */
+function addRoomRuns(list: number[], ids: number[]): number[] {
+  const add = ids.filter((id) => !list.includes(id));
+  return add.length ? [...list, ...add].slice(-50) : list;
 }
 
 function addEnded(ended: number[], runId: number): number[] {
