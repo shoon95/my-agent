@@ -225,8 +225,9 @@ function checkAuth(v: unknown): Auth | undefined {
   const { header = DEFAULT_HEADER, token } = v as { header?: unknown; token?: unknown };
   if (typeof header !== 'string' || !HEADER_NAME.test(header) || RESERVED_HEADERS.has(header.toLowerCase()))
     throw bad('auth.header는 쓸 수 있는 HTTP 헤더 이름이어야 해요(예: Authorization, X-API-Key).');
-  // 줄바꿈 같은 제어 문자는 헤더를 끊어 다른 헤더를 끼워 넣을 수 있어 받지 않는다.
-  if (typeof token !== 'string' || !token.trim() || token.length > MAX_TOKEN || /\p{Cc}/u.test(token))
-    throw bad(`auth.token은 제어 문자 없는 ${MAX_TOKEN}자 이하 문자열이에요.`);
+  // HTTP 헤더 값에 넣을 수 있는 글자(공백과 보이는 ASCII)만 받는다. 줄바꿈 같은 제어 문자는 헤더를 끊어
+  // 다른 헤더를 끼워 넣을 수 있고, 한글·둥근 따옴표는 요청을 만들 때 실패한다.
+  if (typeof token !== 'string' || !token.trim() || token.length > MAX_TOKEN || !/^[\x20-\x7E]+$/.test(token))
+    throw bad(`auth.token은 영문·숫자·기호(ASCII)로 된 ${MAX_TOKEN}자 이하 문자열이에요.`);
   return { header, token: token.trim() };
 }

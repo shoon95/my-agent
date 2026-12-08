@@ -114,6 +114,9 @@ test('연결: 잘못된 입력·내부 주소는 400, 남의 연결은 404', asy
     [{ name: 'x', url: 'https://private.example.com/' }, 'private_address'],
     [{ name: '', url: URL_OK }, 'bad_connection'],
     [{ name: 'x', url: URL_OK, auth: { token: `${TOKEN}\r\nX-Evil: 1` } }, 'bad_connection'],
+    // 메모 앱에서 복사하며 섞인 둥근 따옴표·한글은 헤더에 넣을 수 없어 저장 때 거른다.
+    [{ name: 'x', url: URL_OK, auth: { token: `\u201c${TOKEN}\u201d` } }, 'bad_connection'],
+    [{ name: 'x', url: URL_OK, auth: { token: `${TOKEN}토큰` } }, 'bad_connection'],
     [{ name: 'x', url: URL_OK, auth: { header: 'Host', token: TOKEN } }, 'bad_connection'],
     [{ name: 'x', url: URL_OK, extra: 1 }, 'bad_connection'],
   ];
