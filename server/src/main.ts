@@ -17,15 +17,17 @@ function main() {
     throw e;
   }
   const db = openDb(config.dataDir);
-  const { server, routines, workers, closeEvents } = createApp(config, db);
+  const { server, routines, workers, jobs, closeEvents } = createApp(config, db);
   server.listen(config.port, config.host, () => {
     console.log(`my-agent 서버 시작: http://${config.host}:${config.port}`);
     routines.start();
     workers.start();
+    jobs.start();
   });
   const stop = () => {
     routines.stop();
     workers.stop();
+    jobs.stop();
     server.close(() => {
       db.close();
       process.exit(0);

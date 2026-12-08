@@ -302,6 +302,42 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (project_id, worker_id)
    );
    CREATE INDEX project_workers_worker ON project_workers(worker_id);`,
+  // 16: 개발 작업(봇이 프로젝트의 작업자에게 맡긴 일)과 작업자별 시도 기록. 대기(queued)에 worker_id가 있으면 받기를 기다리는 중이다.
+  //     프로젝트를 지우면 작업도 지워지고, 작업자를 지우면 맡은 작업의 worker_id가 비어 다른 작업자가 이어받는다.
+  `CREATE TABLE jobs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+     bot_id TEXT NOT NULL,
+     title TEXT NOT NULL,
+     instruction TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'done', 'failed', 'cancelled')),
+     branch TEXT NOT NULL,
+     worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL,
+     offered_at INTEGER,
+     accepted_at INTEGER,
+     takeovers INTEGER NOT NULL DEFAULT 0,
+     progress_at INTEGER,
+     note TEXT,
+     sha TEXT,
+     summary TEXT,
+     pr_url TEXT,
+     error TEXT,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX jobs_user ON jobs(user_id, id);
+   CREATE INDEX jobs_status ON jobs(status, id);
+   CREATE TABLE job_attempts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+     worker_id INTEGER REFERENCES workers(id) ON DELETE SET NULL,
+     offered_at INTEGER NOT NULL,
+     accepted_at INTEGER,
+     ended_at INTEGER,
+     end_reason TEXT
+   );
+   CREATE INDEX job_attempts_job ON job_attempts(job_id, id);`,
 ];
 
 export type Db = DatabaseSync;

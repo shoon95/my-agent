@@ -9,7 +9,10 @@ import { HEARTBEAT_SEC, type WorkerAuth, type Workers } from './service.ts';
  * 작업자 경로는 회원 로그인 없이 열고(라우터의 public) 핸들러가 작업자 토큰을 직접 확인한다.
  * 그래서 회원 세션 토큰으로 작업자 경로를, 작업자 토큰으로 회원 경로를 부르면 모두 401이다.
  */
-export function registerWorkerRoutes(router: Router<User>, deps: { workers: Workers; pingMs: number }) {
+export function registerWorkerRoutes(
+  router: Router<User>,
+  deps: { workers: Workers; pingMs: number; onReady?: (auth: WorkerAuth) => void },
+) {
   const { workers, pingMs } = deps;
   const id = (user: User, raw: string) => {
     const w = workers.get(user.id, Number(raw));
@@ -37,13 +40,17 @@ export function registerWorkerRoutes(router: Router<User>, deps: { workers: Work
     token: workers.rotate(user.id, id(user, params.id)),
   }));
 
-  /** 작업자 스트림. 연결되면 hello를 보내고 연결 유지 주석을 보낸다. 다음 이슈에서 이 스트림으로 작업을 내려보낸다. */
+  /**
+   * 작업자 스트림. 연결되면 hello를 보내고 연결 유지 주석을 보낸다. 작업(job·job_cancel)도 이 스트림으로 내려보낸다.
+   * hello가 먼저 가도록 연결 등록(connect)과 onReady(맡은 작업 다시 보내기, 대기 작업 배정)는 hello 뒤에 한다.
+   */
   router.publicGet('/v1/worker/stream', ({ req, res }) => {
     const auth = worker(req.headers.authorization);
     const send = openSse(res);
     res.write('retry: 3000\n\n');
-    const release = workers.connect(auth, { close: () => res.end() });
     send('hello', { workerId: auth.id, heartbeatSec: HEARTBEAT_SEC });
+    const release = workers.connect(auth, { close: () => res.end(), send });
+    deps.onReady?.(auth);
     const ping = setInterval(() => {
       if (!res.destroyed && !res.writableEnded) res.write(': ping\n\n');
     }, pingMs);
