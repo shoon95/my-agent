@@ -1,0 +1,346 @@
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { after, before, beforeEach, test } from 'node:test';
+import { createApp } from '../src/app.ts';
+import type { ChatService } from '../src/chat.ts';
+import { loadConfig } from '../src/config.ts';
+import { openDb } from '../src/db.ts';
+import { type Routine, type RoutineRun, RoutineScheduler, RoutineStore } from '../src/routines.ts';
+import { nextRunAt, parseSchedule, type Schedule } from '../src/schedule.ts';
+import { FakeRunner } from './fake-runner.ts';
+
+const MIN = 60_000;
+const SEOUL = 'Asia/Seoul';
+const NY = 'America/New_York';
+const utc = (y: number, mo: number, d: number, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h, mi);
+
+// --- 다음 실행 시각
+
+test('daily: 오늘 그 시각 전이면 오늘, 지났으면 내일(서울)', () => {
+  const s: Schedule = { kind: 'daily', time: '09:00' };
+  // 서울 12/8 08:00 → 12/8 09:00(= 00:00Z)
+  assert.equal(nextRunAt(s, utc(2026, 12, 7, 23), SEOUL), utc(2026, 12, 8, 0));
+  // 서울 12/8 10:00 → 12/9 09:00
+  assert.equal(nextRunAt(s, utc(2026, 12, 8, 1), SEOUL), utc(2026, 12, 9, 0));
+  // 딱 그 시각이면 다음 날
+  assert.equal(nextRunAt(s, utc(2026, 12, 8, 0), SEOUL), utc(2026, 12, 9, 0));
+});
+
+test('weekly: 주가 넘어가도 다음 요일을 찾는다', () => {
+  // 서울 2026-12-12(토) 10:00
+  const sat = utc(2026, 12, 12, 1);
+  assert.equal(nextRunAt({ kind: 'weekly', days: [1], time: '09:00' }, sat, SEOUL), utc(2026, 12, 14, 0));
+  assert.equal(nextRunAt({ kind: 'weekly', days: [2, 6], time: '09:00' }, sat, SEOUL), utc(2026, 12, 15, 0));
+  assert.equal(nextRunAt({ kind: 'weekly', days: [6], time: '11:00' }, sat, SEOUL), utc(2026, 12, 12, 2));
+});
+
+test('interval은 마지막 실행에서 minutes 뒤, once는 지나면 null, endAt을 넘으면 null', () => {
+  const t = utc(2026, 12, 8, 3);
+  assert.equal(nextRunAt({ kind: 'interval', minutes: 30 }, t, SEOUL), t + 30 * MIN);
+  assert.equal(nextRunAt({ kind: 'once', at: t + MIN }, t, SEOUL), t + MIN);
+  assert.equal(nextRunAt({ kind: 'once', at: t }, t, SEOUL), null);
+  assert.equal(nextRunAt({ kind: 'interval', minutes: 30 }, t, SEOUL, t + 29 * MIN), null);
+  assert.equal(nextRunAt({ kind: 'interval', minutes: 30 }, t, SEOUL, t + 30 * MIN), t + 30 * MIN);
+});
+
+test('서머타임(뉴욕): 바뀌는 날에도 벽시계 시각에 돌고, 없는 시각은 뒤로 민다', () => {
+  const nine: Schedule = { kind: 'daily', time: '09:00' };
+  // 3/8 서머타임 시작: 9시는 EDT(UTC-4)
+  assert.equal(nextRunAt(nine, utc(2026, 3, 7, 15), NY), utc(2026, 3, 8, 13));
+  // 그 전날은 EST(UTC-5)
+  assert.equal(nextRunAt(nine, utc(2026, 3, 6, 15), NY), utc(2026, 3, 7, 14));
+  // 3/8 02:30은 없는 시각 → 03:30 EDT
+  assert.equal(nextRunAt({ kind: 'daily', time: '02:30' }, utc(2026, 3, 7, 12), NY), utc(2026, 3, 8, 7, 30));
+  // 11/1 서머타임 끝: 9시는 EST
+  assert.equal(nextRunAt(nine, utc(2026, 10, 31, 14), NY), utc(2026, 11, 1, 14));
+  // 두 번 오는 01:30은 한 번만(다음은 다음 날)
+  const first = nextRunAt({ kind: 'daily', time: '01:30' }, utc(2026, 10, 31, 12), NY) as number;
+  assert.equal(new Date(first).toISOString(), '2026-11-01T05:30:00.000Z');
+  assert.equal(nextRunAt({ kind: 'daily', time: '01:30' }, first, NY), utc(2026, 11, 2, 6, 30));
+});
+
+test('일정 검사: 틀린 모양은 bad_schedule', () => {
+  const now = utc(2026, 12, 8);
+  const bad: unknown[] = [null, { kind: 'hourly' }, { kind: 'once', at: now }, { kind: 'once', at: '내일' }];
+  bad.push(
+    { kind: 'daily', time: '24:00' },
+    { kind: 'daily', time: '9:00' },
+    { kind: 'daily', time: '09:00', x: 1 },
+  );
+  bad.push({ kind: 'weekly', days: [], time: '09:00' }, { kind: 'weekly', days: [1, 1], time: '09:00' });
+  bad.push({ kind: 'weekly', days: [7], time: '09:00' }, { kind: 'interval', minutes: 14 });
+  bad.push({ kind: 'interval', minutes: 10081 }, { kind: 'interval', minutes: 15.5 });
+  for (const raw of bad)
+    assert.throws(() => parseSchedule(raw, now), { code: 'bad_schedule' }, JSON.stringify(raw));
+  assert.deepEqual(parseSchedule({ kind: 'weekly', days: [5, 1], time: '07:05' }, now), {
+    kind: 'weekly',
+    days: [1, 5],
+    time: '07:05',
+  });
+});
+
+// --- API와 스케줄러
+
+const SIGNUP = 'signup-code-123456';
+const runner = new FakeRunner();
+const pushes: { data: Record<string, unknown>; body: string }[] = [];
+/** 서울 2026-12-08 09:00 */
+let clock = utc(2026, 12, 8, 0);
+const app = createApp(
+  { ...loadConfig({ SIGNUP_CODE: SIGNUP, TZ_NAME: SEOUL }), dataDir: ':memory:' },
+  openDb(':memory:'),
+  runner,
+  {
+    now: () => clock,
+    pushFetch: async (_url, init) => {
+      const body = JSON.parse(String(init.body)) as typeof pushes;
+      pushes.push(...body);
+      return new Response(JSON.stringify({ data: body.map(() => ({ status: 'ok' })) }));
+    },
+  },
+);
+let base = '';
+let me = '';
+let other = '';
+
+async function signup(email: string): Promise<string> {
+  const r = await fetch(`${base}/v1/auth/signup`, {
+    method: 'POST',
+    body: JSON.stringify({ email, password: 'password-1', signupCode: SIGNUP }),
+  });
+  return ((await r.json()) as { token: string }).token;
+}
+
+async function api<T = Record<string, unknown>>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+  token = me,
+): Promise<{ status: number; body: T }> {
+  const r = await fetch(`${base}${path}`, {
+    method: init.method ?? 'GET',
+    headers: { authorization: `Bearer ${token}` },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  return { status: r.status, body: (await r.json()) as T };
+}
+
+const create = async (body: Record<string, unknown>) =>
+  (
+    await api<{ routine: Routine }>('/v1/routines', {
+      method: 'POST',
+      body: { botId: 'assistant', name: '아침 소식', instruction: '새 소식 찾아 줘', ...body },
+    })
+  ).body.routine;
+const history = async (id: number) =>
+  (await api<{ runs: RoutineRun[] }>(`/v1/routines/${id}/runs`)).body.runs;
+/** 실행 기록의 상태들(새것부터) */
+const statuses = async (id: number) => (await history(id)).map((h) => h.status).join(',');
+const routine = async (id: number) =>
+  (await api<{ routines: Routine[] }>('/v1/routines')).body.routines.find((r) => r.id === id) as Routine;
+const routineCalls = () => runner.calls.filter((c) => c.prompt.includes('[예약 실행:'));
+const messages = async () =>
+  (await api<{ messages: { role: string; text: string; source: string }[] }>('/v1/messages')).body.messages;
+/** 시계를 minutes만큼 옮기고 tick한 뒤 실행이 끝나기를 기다린다. */
+async function advance(minutes: number) {
+  clock += minutes * MIN;
+  await app.routines.tick();
+  await app.routines.idle();
+}
+const daily = { kind: 'daily', time: '09:30' };
+
+before(async () => {
+  await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
+  me = await signup('me@example.invalid');
+  other = await signup('other@example.invalid');
+});
+
+beforeEach(async () => {
+  await app.routines.idle();
+  app.db.exec('DELETE FROM routines');
+  clock = utc(2026, 12, 8, 0);
+  runner.calls = [];
+  runner.delayMs = 0;
+  runner.next = new FakeRunner().next;
+  pushes.length = 0;
+});
+
+after(() => {
+  app.server.close();
+  app.server.closeAllConnections();
+});
+
+test('API: 만들고, 보고, 고치고, 지운다', async () => {
+  const r = await create({ schedule: daily, quiet: true });
+  assert.deepEqual([r.nextRunAt, r.enabled, r.quiet], [clock + 30 * MIN, true, true]);
+  assert.equal((await api<{ routines: Routine[] }>('/v1/routines?botId=assistant')).body.routines.length, 1);
+  assert.equal((await api<{ routines: Routine[] }>('/v1/routines?botId=researcher')).body.routines.length, 0);
+  const patch = async (body: unknown) =>
+    (await api<{ routine: Routine }>(`/v1/routines/${r.id}`, { method: 'PATCH', body })).body.routine;
+  const renamed = await patch({ name: '저녁 소식', schedule: { kind: 'interval', minutes: 60 } });
+  assert.deepEqual([renamed.name, renamed.nextRunAt], ['저녁 소식', clock + 60 * MIN]);
+  assert.equal((await patch({ enabled: false })).nextRunAt, null);
+  // 끝나는 때가 다음 때보다 앞이면 꺼진다
+  const ended = await patch({ enabled: true, endAt: clock + MIN });
+  assert.deepEqual([ended.enabled, ended.nextRunAt], [false, null]);
+  assert.equal((await api(`/v1/routines/${r.id}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await api(`/v1/routines/${r.id}`, { method: 'DELETE' })).status, 404);
+});
+
+test('API: 틀린 입력은 400, 없는 봇·루틴은 404, 봇마다 10개까지', async () => {
+  const post = (body: Record<string, unknown>) =>
+    api<{ error: { code: string } }>('/v1/routines', {
+      method: 'POST',
+      body: { botId: 'assistant', name: '이름', instruction: '지시', schedule: daily, ...body },
+    });
+  const code = async (body: Record<string, unknown>) => (await post(body)).body.error.code;
+  assert.equal(await code({ schedule: { kind: 'daily', time: '25:00' } }), 'bad_schedule');
+  assert.equal(await code({ schedule: { kind: 'once', at: clock - 1 } }), 'bad_schedule');
+  assert.equal(await code({ name: '가'.repeat(41) }), 'bad_routine');
+  assert.equal(await code({ instruction: '  ' }), 'bad_routine');
+  assert.equal(await code({ quiet: 'yes' }), 'bad_routine');
+  assert.equal(await code({ botId: undefined }), 'bad_routine');
+  assert.equal((await post({ botId: 'nope' })).status, 404);
+  assert.equal((await api('/v1/routines/999', { method: 'PATCH', body: { name: 'x' } })).status, 404);
+  assert.equal((await api('/v1/routines/999/runs')).status, 404);
+  assert.equal((await api('/v1/routines/999/run', { method: 'POST' })).status, 404);
+
+  for (let i = 0; i < 10; i++) assert.equal((await post({ botId: 'researcher' })).status, 200);
+  const full = await post({ botId: 'researcher' });
+  assert.deepEqual([full.status, full.body.error.code], [409, 'too_many_routines']);
+  assert.equal((await post({})).status, 200, '다른 봇은 따로 센다');
+});
+
+test('API: 다른 회원의 루틴은 보이지도 바뀌지도 않는다', async () => {
+  const r = await create({ schedule: daily });
+  assert.deepEqual((await api('/v1/routines', {}, other)).body, { routines: [] });
+  for (const m of ['PATCH', 'DELETE', 'GET', 'POST']) {
+    const path = `/v1/routines/${r.id}${m === 'GET' ? '/runs' : m === 'POST' ? '/run' : ''}`;
+    const res = await api(path, { method: m, body: m === 'GET' ? undefined : { name: 'x' } }, other);
+    assert.equal(res.status, 404, `${m} ${path}`);
+  }
+  assert.equal((await routine(r.id)).name, '아침 소식');
+});
+
+test('tick: 때가 된 루틴을 한 번 돌리고, 지시는 routine 메시지로 남고 다음 때로 옮긴다', async () => {
+  const r = await create({ schedule: daily });
+  await advance(0);
+  assert.equal(routineCalls().length, 0, '아직 때가 아니다');
+  clock += 31 * MIN;
+  // 겹친 tick도 한 번만 시작한다
+  await Promise.all([app.routines.tick(), app.routines.tick()]);
+  await app.routines.idle();
+  assert.equal(routineCalls().length, 1);
+  assert.match(routineCalls()[0].prompt, /\[예약 실행: 아침 소식\][\s\S]*새 소식 찾아 줘$/);
+  assert.doesNotMatch(routineCalls()[0].prompt, /조용히/);
+  const [ask, reply] = (await messages()).slice(-2);
+  assert.deepEqual(
+    [ask.role, ask.text, ask.source, reply.role, reply.source],
+    ['user', '새 소식 찾아 줘', 'routine', 'assistant', 'routine'],
+  );
+  const [h] = await history(r.id);
+  assert.deepEqual([h.status, typeof h.runId], ['done', 'number']);
+  const after = await routine(r.id);
+  assert.deepEqual([after.lastRunAt, after.nextRunAt], [clock, utc(2026, 12, 9, 0, 30)]);
+});
+
+test('tick: 밀린 실행은 한 번으로 합치고, once는 한 번 돌고 스스로 꺼진다', async () => {
+  const r = await create({ schedule: daily });
+  const once = await create({ schedule: { kind: 'once', at: clock + MIN } });
+  await advance(3 * 24 * 60 + 120); // 12/11 11:00
+  await advance(0);
+  assert.equal(routineCalls().length, 2);
+  assert.equal((await routine(r.id)).nextRunAt, utc(2026, 12, 12, 0, 30));
+  const off = await routine(once.id);
+  assert.deepEqual([off.enabled, off.nextRunAt], [false, null]);
+});
+
+test('tick: 이전 실행이 아직 돌면 건너뛰고(skipped), 지금 실행도 409', async () => {
+  const r = await create({ schedule: { kind: 'interval', minutes: 15 } });
+  runner.delayMs = 40;
+  clock += 15 * MIN;
+  await app.routines.tick();
+  assert.equal((await api(`/v1/routines/${r.id}/run`, { method: 'POST' })).status, 409);
+  await advance(15);
+  assert.equal(routineCalls().length, 1);
+  assert.equal(await statuses(r.id), 'skipped,done');
+  assert.equal((await history(r.id))[0].note, '이전 실행이 아직 끝나지 않았어요.');
+  assert.equal((await routine(r.id)).nextRunAt, clock + 15 * MIN);
+});
+
+test('조용히: [[조용히]]만 답하면 silent로 남고, 대화에 아무것도 안 보이며 푸시도 없다', async () => {
+  await api('/v1/push-token', { method: 'PUT', body: { token: 'ExpoPushToken[routine]' } });
+  try {
+    const r = await create({ schedule: daily, quiet: true });
+    const before = (await messages()).length;
+    const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 };
+    runner.next = () => [
+      { type: 'done', sessionId: 's-q', text: ' [[조용히]]\n', model: 'm', costUsd: 0, usage },
+    ];
+    await advance(31);
+    assert.match(routineCalls()[0].prompt, /정확히 \[\[조용히\]\]/);
+    assert.equal(await statuses(r.id), 'silent');
+    assert.equal((await messages()).length, before);
+    await new Promise((res) => setTimeout(res, 20));
+    assert.equal(pushes.length, 0);
+
+    // 알릴 것이 있으면 평소처럼 답이 남고 푸시가 간다(지금 실행)
+    runner.next = new FakeRunner().next;
+    const run = await api<{ run: RoutineRun }>(`/v1/routines/${r.id}/run`, { method: 'POST' });
+    assert.equal(run.body.run.status, 'running');
+    await app.routines.idle();
+    assert.equal(await statuses(r.id), 'done,silent');
+    assert.equal((await messages()).length, before + 2);
+    for (let i = 0; i < 50 && !pushes.length; i++) await new Promise((res) => setTimeout(res, 10));
+    assert.deepEqual(
+      pushes.map((p) => p.data.type),
+      ['reply'],
+    );
+  } finally {
+    await api('/v1/push-token', { method: 'DELETE' });
+  }
+});
+
+test('실패한 실행은 failed와 오류 문장을 남긴다', async () => {
+  const r = await create({ schedule: daily, quiet: true });
+  runner.next = () => [{ type: 'error', message: '검색 실패' }];
+  await advance(31);
+  const [h] = await history(r.id);
+  assert.deepEqual([h.status, h.note], ['failed', '검색 실패']);
+});
+
+test('실행 기록은 루틴마다 최근 20개만 남는다', async () => {
+  const r = await create({ schedule: daily });
+  for (let i = 0; i < 23; i++) {
+    await api(`/v1/routines/${r.id}/run`, { method: 'POST' });
+    await app.routines.idle();
+  }
+  const runs = await history(r.id);
+  assert.equal(runs.length, 20);
+  assert.ok(runs[0].id > runs[19].id, '새것부터');
+  const left = app.db.prepare('SELECT COUNT(*) AS n FROM routine_runs WHERE routine_id = ?').get(r.id);
+  assert.deepEqual({ ...left }, { n: 20 });
+});
+
+test('실행이 예외로 끝나도 기록을 running으로 두지 않아 다음 때 다시 돈다', async () => {
+  const db = openDb(':memory:');
+  db.exec(
+    "INSERT INTO users(email, name, password_hash, created_at) VALUES ('x@example.invalid', 'x', 'h', 0)",
+  );
+  const store = new RoutineStore(db, 1, SEOUL);
+  const r = store.create('assistant', { name: '확인', instruction: '봐 줘', schedule: daily }, clock);
+  let calls = 0;
+  const chat = { send: () => (calls++, Promise.reject(new Error('터짐'))) } as unknown as ChatService;
+  let now = r.nextRunAt as number;
+  const s = new RoutineScheduler(db, { timeZone: SEOUL, chat: () => chat, now: () => now });
+  for (const _ of [1, 2]) {
+    await s.tick();
+    await s.idle();
+    now = (store.get(r.id)?.nextRunAt as number) + 1;
+  }
+  assert.equal(calls, 2);
+  assert.deepEqual(
+    store.history(r.id)?.map((h) => h.status),
+    ['failed', 'failed'],
+  );
+});

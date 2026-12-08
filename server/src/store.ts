@@ -1,10 +1,14 @@
 import type { Db } from './db.ts';
 
+/** 메시지·실행이 어디서 시작했는지. routine은 루틴이 정해 둔 때에 보낸 지시다. */
+export type MessageSource = 'chat' | 'routine';
+
 export type Message = {
   id: number;
   role: 'user' | 'assistant';
   text: string;
   botId: string;
+  source: MessageSource;
   createdAt: number;
 };
 
@@ -21,6 +25,7 @@ type MessageRow = {
   role: 'user' | 'assistant';
   text: string;
   bot_id: string;
+  source: MessageSource;
   created_at: number;
 };
 
@@ -35,11 +40,23 @@ export class Store {
     this.userId = userId;
   }
 
-  addMessage(role: Message['role'], text: string, botId: string, now = Date.now()): Message {
+  addMessage(
+    role: Message['role'],
+    text: string,
+    botId: string,
+    now = Date.now(),
+    source: MessageSource = 'chat',
+  ): Message {
     const r = this.db
-      .prepare('INSERT INTO messages(user_id, role, text, bot_id, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(this.userId, role, text, botId, now);
-    return { id: Number(r.lastInsertRowid), role, text, botId, createdAt: now };
+      .prepare(
+        'INSERT INTO messages(user_id, role, text, bot_id, source, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(this.userId, role, text, botId, source, now);
+    return { id: Number(r.lastInsertRowid), role, text, botId, source, createdAt: now };
+  }
+
+  deleteMessage(id: number): void {
+    this.db.prepare('DELETE FROM messages WHERE id = ? AND user_id = ?').run(id, this.userId);
   }
 
   /** 최신 limit개를 오래된 순서로. before를 주면 그 id보다 앞의 기록. */
@@ -60,6 +77,7 @@ export class Store {
       role: r.role,
       text: r.text,
       botId: r.bot_id,
+      source: r.source,
       createdAt: r.created_at,
     }));
   }

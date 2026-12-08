@@ -9,7 +9,7 @@ import type {
 import type { Approval, ApprovalService } from './approvals.ts';
 import { defaultGrants, type ToolGrant } from './permissions.ts';
 import type { Run, RunStore } from './runs.ts';
-import type { Message, Store } from './store.ts';
+import type { Message, MessageSource, Store } from './store.ts';
 import type { Task, TaskStore } from './tasks.ts';
 
 export const ASSISTANT_ID = 'assistant';
@@ -92,7 +92,22 @@ export type ChatEvent =
   | { type: 'run'; run: Run }
   | { type: 'approval'; approval: Approval };
 
-type Answer = { reply: Message; run: Run | undefined };
+/** reply가 null이면 조용히(silentReply로) 끝나 남긴 답이 없다. */
+type Answer = { reply: Message | null; run: Run | undefined };
+
+export type SendOptions = {
+  /** 메시지·실행에 남길 출처(기본 chat) */
+  source?: MessageSource;
+  /** 모델에 보낼 글. 없으면 저장한 글(text)을 그대로 보낸다. */
+  prompt?: string;
+  /**
+   * 답이 이 글과 똑같으면(앞뒤 공백 제외) 대화에 아무것도 남기지 않는다: 답을 저장하지 않고 보낸 메시지도 지운다.
+   * 실행은 replyMessageId 없이 done으로 끝나고 done 이벤트는 보내지 않는다(푸시도 없다).
+   */
+  silentReply?: string;
+};
+
+type RunInput = SendOptions & { source: MessageSource; text: string; userMessageId: number; runId: number };
 
 /** 동시에 도는 작업을 max개로 막는다. 기다리는 작업은 들어온 순서대로 들어간다. */
 class Limit {
@@ -159,11 +174,14 @@ export class ChatService {
     text: string,
     listener: (e: ChatEvent) => void = () => {},
     botId = ASSISTANT_ID,
+    opts: SendOptions = {},
   ): Promise<Message | null> {
     const bot = this.bot(botId);
+    const source = opts.source ?? 'chat';
+    const now = Date.now();
     const { user, run } = this.store.transaction(() => {
-      const user = this.store.addMessage('user', text, bot.id);
-      return { user, run: this.opts.runs.create(bot.id, user.id) };
+      const user = this.store.addMessage('user', text, bot.id, now, source);
+      return { user, run: this.opts.runs.create(bot.id, user.id, now, source) };
     });
     const emit = (e: ChatEvent) => {
       try {
@@ -180,7 +198,9 @@ export class ChatService {
     emit({ type: 'user', message: user });
     emit({ type: 'run', run });
     const job = (this.lanes.get(bot.id) ?? Promise.resolve()).then(() =>
-      this.limit.run(() => this.run(bot, text, run.id, emit)),
+      this.limit.run(() =>
+        this.run(bot, { ...opts, source, text, userMessageId: user.id, runId: run.id }, emit),
+      ),
     );
     const tail = job.catch(() => {});
     this.lanes.set(bot.id, tail);
@@ -191,12 +211,8 @@ export class ChatService {
   }
 
   /** 차례가 온 실행을 돌린다. 어떤 길로 끝나도 실행을 done 또는 failed로 닫고 마지막에 run 이벤트를 보낸다. */
-  private async run(
-    bot: ChatBot,
-    text: string,
-    runId: number,
-    emit: (e: ChatEvent) => void,
-  ): Promise<Message | null> {
+  private async run(bot: ChatBot, input: RunInput, emit: (e: ChatEvent) => void): Promise<Message | null> {
+    const { text, runId } = input;
     let failure = '';
     const fail = (message: string) => {
       failure = message;
@@ -206,15 +222,16 @@ export class ChatService {
     try {
       const started = this.opts.runs.start(runId);
       if (started) emit({ type: 'run', run: started });
-      answer = await this.answer(bot, text, runId, emit, fail);
+      answer = await this.answer(bot, input, emit, fail);
     } catch (e) {
       console.error('봇 실행 실패:', e);
       fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
     }
     if (answer) {
-      emit({ type: 'done', message: answer.reply });
+      if (answer.reply) emit({ type: 'done', message: answer.reply });
       if (answer.run) emit({ type: 'run', run: answer.run });
-      this.opts.onReply?.(text, answer.reply.text);
+      // 루틴 지시에는 사용자가 새로 알려 준 것이 없으니 기억을 뽑지 않는다(가벼운 모델 호출도 아낀다).
+      if (answer.reply && input.source === 'chat') this.opts.onReply?.(text, answer.reply.text);
       return answer.reply;
     }
     if (!failure) fail('봇이 답을 끝내지 못했어요. 다시 보내 주세요.');
@@ -230,11 +247,11 @@ export class ChatService {
   /** 봇을 불러 답을 만들고 저장한다. 실패하면 fail로 알리고 null. */
   private async answer(
     bot: ChatBot,
-    text: string,
-    runId: number,
+    input: RunInput,
     emit: (e: ChatEvent) => void,
     fail: (message: string) => void,
   ): Promise<Answer | null> {
+    const { runId } = input;
     let resume = this.store.getSession(bot.id);
     const running = new Map<string, number>();
     // 결과가 오지 않은 위임은 실패로 닫는다. error 이벤트보다 먼저 보내야 앱이 할 일을 '진행 중'으로 남기지 않는다.
@@ -250,7 +267,7 @@ export class ChatService {
       let received = false;
       try {
         for await (const e of this.runner.run({
-          prompt: `${this.contextBlock(bot)}\n\n${text}`,
+          prompt: `${this.contextBlock(bot)}\n\n${input.prompt ?? input.text}`,
           systemPrompt: this.systemPrompt(bot),
           model: bot.model || this.opts.model,
           resume,
@@ -295,12 +312,17 @@ export class ChatService {
     closeRunning();
     if (!done) return null;
     const finished = done;
+    const silent = input.silentReply !== undefined && finished.text.trim() === input.silentReply;
     try {
       // 세션 id, 사용량, 답, 실행 완료를 한 번에 저장한다(중간에 실패하면 아무것도 남기지 않는다).
       return this.store.transaction(() => {
         this.store.setSession(bot.id, finished.sessionId);
         this.store.recordUsage('chat', finished.model, finished.usage, finished.costUsd);
-        const reply = this.store.addMessage('assistant', finished.text, bot.id);
+        if (silent) {
+          this.store.deleteMessage(input.userMessageId);
+          return { reply: null, run: this.opts.runs.finish(runId, null) };
+        }
+        const reply = this.store.addMessage('assistant', finished.text, bot.id, Date.now(), input.source);
         return { reply, run: this.opts.runs.finish(runId, reply.id) };
       });
     } catch (e) {

@@ -143,6 +143,35 @@ export const MIGRATIONS: readonly string[] = [
      created_at INTEGER NOT NULL
    );
    CREATE INDEX push_tokens_user ON push_tokens(user_id);`,
+  // 9: 정해 둔 때에 봇이 지시를 실행하는 루틴과 그 실행 기록. 대화·실행에 어디서 시작했는지(source)를 남긴다.
+  `CREATE TABLE routines (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     bot_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     instruction TEXT NOT NULL,
+     schedule TEXT NOT NULL,
+     quiet INTEGER NOT NULL DEFAULT 0,
+     enabled INTEGER NOT NULL DEFAULT 1,
+     end_at INTEGER,
+     next_run_at INTEGER,
+     last_run_at INTEGER,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX routines_due ON routines(enabled, next_run_at);
+   CREATE INDEX routines_user ON routines(user_id, bot_id);
+   CREATE TABLE routine_runs (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     routine_id INTEGER NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+     run_id INTEGER,
+     status TEXT NOT NULL CHECK (status IN ('running', 'done', 'silent', 'failed', 'skipped')),
+     note TEXT,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX routine_runs_routine ON routine_runs(routine_id, id);
+   ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'chat';
+   ALTER TABLE messages ADD COLUMN source TEXT NOT NULL DEFAULT 'chat';`,
 ];
 
 export type Db = DatabaseSync;

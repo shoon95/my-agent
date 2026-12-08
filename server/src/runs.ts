@@ -1,4 +1,5 @@
 import type { Db } from './db.ts';
+import type { MessageSource } from './store.ts';
 
 export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
 
@@ -6,6 +7,8 @@ export type RunStatus = 'queued' | 'running' | 'done' | 'failed';
 export type Run = {
   id: number;
   botId: string;
+  /** chat: 사용자가 보낸 메시지, routine: 루틴이 보낸 지시 */
+  source: MessageSource;
   status: RunStatus;
   userMessageId: number;
   replyMessageId: number | null;
@@ -18,6 +21,7 @@ export type Run = {
 type Row = {
   id: number;
   bot_id: string;
+  source: MessageSource;
   status: RunStatus;
   user_message_id: number;
   reply_message_id: number | null;
@@ -39,13 +43,13 @@ export class RunStore {
     this.userId = userId;
   }
 
-  create(botId: string, userMessageId: number, now = Date.now()): Run {
+  create(botId: string, userMessageId: number, now = Date.now(), source: MessageSource = 'chat'): Run {
     const r = this.db
       .prepare(
-        `INSERT INTO runs(user_id, bot_id, status, user_message_id, created_at, updated_at)
-         VALUES (?, ?, 'queued', ?, ?, ?)`,
+        `INSERT INTO runs(user_id, bot_id, source, status, user_message_id, created_at, updated_at)
+         VALUES (?, ?, ?, 'queued', ?, ?, ?)`,
       )
-      .run(this.userId, botId, userMessageId, now, now);
+      .run(this.userId, botId, source, userMessageId, now, now);
     return this.get(Number(r.lastInsertRowid)) as Run;
   }
 
@@ -60,7 +64,8 @@ export class RunStore {
     );
   }
 
-  finish(id: number, replyMessageId: number, now = Date.now()): Run | undefined {
+  /** replyMessageId가 null이면 남길 답이 없이(조용히) 끝난 실행이다. */
+  finish(id: number, replyMessageId: number | null, now = Date.now()): Run | undefined {
     return this.changed(
       this.db
         .prepare(
@@ -120,6 +125,7 @@ function toRun(r: Row): Run {
   return {
     id: r.id,
     botId: r.bot_id,
+    source: r.source,
     status: r.status,
     userMessageId: r.user_message_id,
     replyMessageId: r.reply_message_id,
