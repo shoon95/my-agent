@@ -149,6 +149,6 @@ PR을 만든 작성 세션에만 적용한다. 리뷰 봇이 띄운 리뷰어는
 | --- | --- |
 | PR 크기 상한, branch·key 일치, 화면 증거 | `.agents/bin/workflow guard commit` |
 | 하네스 스크립트 문법과 workflow 회귀 | `.agents/bin/harness-check` (CI `harness` 작업) |
-| lint·단위 테스트·타입 오류 | 첫 구현 PR이 CI에 추가 |
+| server lint·단위 테스트·타입 오류 | `pnpm lint`, `pnpm typecheck`, `pnpm test` (CI `server` 작업) |
 | 비밀정보를 commit하지 않는다 | 없음(판단 필요) — 리뷰 |
 | 봇 도구 허용 목록과 반복 상한 | 없음(판단 필요) — 리뷰 |

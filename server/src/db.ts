@@ -1,0 +1,52 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+/**
+ * 스키마 변경 목록. 순서대로 한 번씩만 적용하고, 적용한 개수를 SQLite user_version에 기록한다.
+ * 이미 merge된 항목은 고치지 않고 뒤에 새 항목을 더한다.
+ */
+export const MIGRATIONS: readonly string[] = [`CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)`];
+
+export type Db = DatabaseSync;
+
+/** dataDir 아래 agent.db를 연다. ':memory:'를 주면 테스트용 메모리 DB를 쓴다. */
+export function openDb(dataDir: string | ':memory:', migrations: readonly string[] = MIGRATIONS): Db {
+  let file = ':memory:';
+  if (dataDir !== ':memory:') {
+    fs.mkdirSync(dataDir, { recursive: true });
+    file = path.join(dataDir, 'agent.db');
+  }
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    migrate(db, migrations);
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+  return db;
+}
+
+export function schemaVersion(db: Db): number {
+  const row = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  return row.user_version;
+}
+
+function migrate(db: Db, migrations: readonly string[]): void {
+  const current = schemaVersion(db);
+  if (current > migrations.length) {
+    throw new Error(`DB 스키마(${current})가 이 서버가 아는 버전(${migrations.length})보다 새로워요.`);
+  }
+  for (let i = current; i < migrations.length; i++) {
+    db.exec('BEGIN');
+    try {
+      db.exec(migrations[i]);
+      db.exec(`PRAGMA user_version = ${i + 1}`);
+      db.exec('COMMIT');
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+}
