@@ -183,6 +183,12 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE runs ADD COLUMN proactive INTEGER NOT NULL DEFAULT 0;`,
   // 11: 루틴 종류. task는 때가 되면 바로 지시를 보내고, check는 가벼운 모델이 지금 말할 게 있는지 먼저 판단한다.
   `ALTER TABLE routines ADD COLUMN kind TEXT NOT NULL DEFAULT 'task';`,
+  // 12: 관리자가 회원마다 따로 정한 하루 사용 한도(USD 환산). 행이 없으면 서버 기본값, daily_usd가 NULL이면 한도 없음.
+  `CREATE TABLE usage_limits (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     daily_usd REAL,
+     updated_at INTEGER NOT NULL
+   );`,
 ];
 
 export type Db = DatabaseSync;
