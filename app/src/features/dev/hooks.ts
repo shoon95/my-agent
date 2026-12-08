@@ -38,20 +38,26 @@ type DevData = { workers: Worker[]; projects: Project[]; jobs: Job[] };
  * 컴퓨터·프로젝트·최근 작업을 함께 읽는다. 다른 화면에서 돌아오면 다시 읽고,
  * 이벤트 채널의 job(작업 하나)·worker({id, online})는 읽은 목록에 바로 넣는다. 놓친 이벤트가 있으면(reset) 다시 읽는다.
  */
-export function useDevData() {
+export function useDevData(opts: { jobs?: boolean } = {}) {
   const { token } = useAuth();
+  // 작업 목록이 필요 없는 화면(컴퓨터·프로젝트 편집)은 작업을 읽지 않는다(그 읽기가 실패해도 화면이 멀쩡하게).
+  const withJobs = opts.jobs ?? true;
   const load = useCallback(async (): Promise<DevData> => {
     if (!token) return NO_LOGIN();
-    const [w, p, j] = await Promise.all([devApi.workers(token), devApi.projects(token), devApi.jobs(token)]);
+    const [w, p, j] = await Promise.all([
+      devApi.workers(token),
+      devApi.projects(token),
+      withJobs ? devApi.jobs(token) : Promise.resolve({ jobs: [] }),
+    ]);
     return { workers: w.workers, projects: p.projects, jobs: j.jobs };
-  }, [token]);
+  }, [token, withJobs]);
   const l = useLoad(load);
   useReloadOnFocus(l.reload);
   const [live, setLive] = useState<DevData | null>(null);
   useEffect(() => setLive(l.data), [l.data]);
   useServerEvents((name, data) => {
     if (name === 'reset') l.reload();
-    else if (name === 'job') setLive((d) => d && { ...d, jobs: upsertJob(d.jobs, data as Job) });
+    else if (name === 'job' && withJobs) setLive((d) => d && { ...d, jobs: upsertJob(d.jobs, data as Job) });
     else if (name === 'worker') setLive((d) => d && { ...d, workers: setWorkerOnline(d.workers, data as { id: number; online: boolean }, Date.now()) });
   });
   return { data: live ?? l.data, loading: l.loading, failed: l.failed, reload: l.reload };
@@ -65,7 +71,7 @@ export function useCreateWorker() {
 
 /** 컴퓨터 하나: 목록에서 찾는다(하나만 읽는 경로가 없다). 이름 바꾸기(바꾸면 다시 읽는다), 토큰 다시 만들기, 지우기 */
 export function useWorker(id: number) {
-  const d = useDevData();
+  const d = useDevData({ jobs: false });
   const a = useAction<'name' | 'token' | 'remove'>();
   const worker = d.data?.workers.find((w) => w.id === id) ?? null;
   const again = '다시 눌러 주세요.';
@@ -88,7 +94,7 @@ export function useWorker(id: number) {
 
 /** 프로젝트 추가(id 없음)·편집. 쓸 수 있는 컴퓨터를 고르려고 컴퓨터 목록도 읽는다. */
 export function useProjectEdit(id: number | null) {
-  const d = useDevData();
+  const d = useDevData({ jobs: false });
   const a = useAction<'save' | 'remove'>();
   return {
     ...d,
