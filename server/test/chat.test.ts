@@ -517,3 +517,30 @@ for (const end of ['error', 'done'] as const) {
     );
   });
 }
+
+test('검토를 기다리는 사이 실행이 끝나면 승인 요청을 새로 만들지 않고 거절한다', async () => {
+  const { approvals, runner, chat } = setup({ lightModel: 'haiku' });
+  let release = () => {};
+  const reviewed = new Promise<void>((r) => {
+    release = r;
+  });
+  const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 };
+  let gated: Promise<unknown> = Promise.resolve();
+  runner.run = async function* (opts) {
+    runner.calls.push(opts);
+    if (opts.model === 'haiku') {
+      await reviewed; // 본 실행이 끝난 뒤에야 검토 답이 온다
+      yield { type: 'done', sessionId: 's', text: 'ASK', model: 'haiku-test', costUsd: 0, usage };
+      return;
+    }
+    gated = Promise.resolve(opts.gate?.({ toolUseId: 'g', tool: 'Edit', input: {}, level: 'review' })).then(
+      (d) => d && runner.decisions.push(d),
+    );
+    yield { type: 'done', sessionId: 's', text: '끝', model: 'sonnet-test', costUsd: 0, usage };
+  };
+  await chat.send('x');
+  release();
+  await gated;
+  assert.deepEqual(approvals.list(), [], '끝난 실행에 승인 요청이 남지 않는다');
+  assert.equal(runner.decisions[0].behavior, 'deny');
+});
