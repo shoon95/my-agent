@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Job, JobAttempt, Project, Worker } from '../src/features/dev/api.ts';
 import {
-  attemptText, checkName, checkRepo, isActive, jobView, lastSignal, projectDraft, projectWorkersText, saveError, setWorkerOnline, shortSha,
+  attemptText, checkName, checkRepo, isActive, jobView, lastSignal, projectDraft, projectWorkersText, safeLink, saveError, setWorkerOnline, shortSha,
   toggleWorker, upsertJob, validateProject, workerConfig, workerInfoText
 } from '../src/features/dev/form.ts';
 
@@ -100,4 +100,15 @@ test('이벤트 반영: 작업은 바꾸거나 넣고(최근 순, 결과 메시�
 
 test('설정 파일 안내에는 토큰 자리만 두고 실제 토큰은 넣지 않는다', () => {
   assert.equal(workerConfig('https://brain.example'), '{ "url": "https://brain.example", "token": "복사한 토큰" }');
+});
+
+test('PR 주소: https 주소만 열 수 있고 다른 scheme·잘못된 주소는 버튼을 숨긴다', () => {
+  assert.equal(safeLink('https://github.com/me/repo/pull/3'), 'https://github.com/me/repo/pull/3');
+  assert.equal(safeLink(null), null);
+  assert.equal(safeLink(''), null);
+  assert.equal(safeLink('javascript:alert(1)'), null);
+  assert.equal(safeLink('intent://scan/#Intent;scheme=zxing;end'), null);
+  assert.equal(safeLink('http://github.com/me/repo/pull/3'), null);
+  assert.equal(safeLink('tel:0101234'), null);
+  assert.equal(safeLink('github.com/me/repo/pull/3'), null);
 });
