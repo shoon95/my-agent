@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { botsUsing } from '@/features/connections/form';
 import { type Connection, useConnectionList } from '@/features/connections/hooks';
@@ -38,6 +38,18 @@ export default function Connections() {
             {connections?.length ? (
               <Text style={[text.small, { color: c.muted }]}>봇이 쓸 수 있는 바깥 서비스예요. 어느 봇이 쓸지는 연결이나 봇 설정에서 골라요.</Text>
             ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="저장된 로그인 보기"
+              onPress={() => router.push('/logins')}
+              style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line, opacity: pressed ? 0.7 : 1 })}
+            >
+              <View style={{ flex: 1, gap: space.xs }}>
+                <Text style={[text.body, { color: c.ink, fontWeight: '600' }]}>저장된 로그인</Text>
+                <Text style={[text.small, { color: c.muted }]}>봇 브라우저가 기억하는 사이트 로그인과 사용 기록</Text>
+              </View>
+              <Text style={[text.small, { color: c.accent, fontWeight: '600' }]}>보기</Text>
+            </Pressable>
           </View>
         }
         ListEmptyComponent={connections ? <ConnectionsEmpty onAdd={add} /> : failed ? undefined : <ActivityIndicator color={c.accent} style={{ padding: space.xl }} />}

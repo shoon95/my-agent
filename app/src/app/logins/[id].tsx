@@ -1,0 +1,120 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { parseFocusId } from '@/features/approvals/format';
+import { useBotNames } from '@/features/chat/chat';
+import { useSavedLogin } from '@/features/logins/hooks';
+import { historyLine, lastUsedText, SAVE_LABEL, savedState } from '@/features/logins/saved';
+import { formatWhen } from '@/shared/format';
+import { radius, space, text, useTheme } from '@/shared/ui/theme';
+import { Button, ErrorText, goBack, LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
+
+/** 저장된 로그인 하나: 사이트, 봇, 저장 방식, 실패·멈춤, 사용 기록(언제·종류·결과). 지우기는 한 번 더 확인한다. */
+export default function SavedLoginScreen() {
+  const c = useTheme();
+  const id = parseFocusId(useLocalSearchParams<{ id?: string }>().id);
+  const botName = useBotNames();
+  const { data, failed, reload, remove: removeSaved } = useSavedLogin(id);
+  const [confirm, setConfirm] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const now = Date.now();
+
+  async function remove() {
+    if (removing) return;
+    setRemoving(true);
+    setError(null);
+    if (await removeSaved()) return goBack('/logins');
+    setError('지우지 못했어요. 다시 해 주세요.');
+    setRemoving(false);
+  }
+
+  const l = data?.login;
+  const state = l ? savedState(l) : null;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
+      <ScreenHeader title="저장된 로그인" />
+      {!data ? (
+        failed ? (
+          <View style={{ paddingHorizontal: space.lg }}>
+            <LoadFailed message="불러오지 못했어요." onRetry={reload} />
+          </View>
+        ) : (
+          <ActivityIndicator color={c.accent} style={{ padding: space.xl }} />
+        )
+      ) : !l ? (
+        <Text style={[text.body, { color: c.muted, padding: space.lg }]}>없는 저장 로그인이에요. 이미 지웠을 수 있어요.</Text>
+      ) : (
+        <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: space.xxl, gap: space.xs }}>
+          <Text selectable style={[text.title, { color: c.ink }]}>
+            {l.site}
+          </Text>
+          <Text selectable style={[text.small, { color: c.muted }]}>
+            {l.origin}
+          </Text>
+          <View style={{ gap: space.sm, paddingTop: space.lg }}>
+            <Field label="봇" value={botName(l.botId)} />
+            <Field label="저장 방식" value={SAVE_LABEL[l.save]} />
+            <Field label="마지막 사용" value={lastUsedText(l, now)} />
+            <Field label="처음 저장" value={formatWhen(l.createdAt, now)} />
+            {state ? <Field label="상태" value={state.text} danger={state.strong} /> : null}
+          </View>
+          {l.blocked ? (
+            <Text style={[text.small, { color: c.danger, paddingTop: space.sm }]}>연속으로 실패해 봇이 이 사이트에 로그인을 넣지 않아요. 지우면 멈춤이 풀려요.</Text>
+          ) : null}
+
+          <SectionTitle title="사용 기록" />
+          {data.history === null ? (
+            <Text style={[text.small, { color: c.muted }]}>사용 기록을 불러오지 못했어요.</Text>
+          ) : data.history.length ? (
+            data.history.map((r) => {
+              const h = historyLine(r, now);
+              return (
+                <View key={r.id} accessibilityLabel={`${h.when} ${h.what} ${h.result}`} style={{ flexDirection: 'row', gap: space.md, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}>
+                  <Text style={[text.small, { color: c.muted, flex: 1 }]}>{h.when}</Text>
+                  <Text style={[text.small, { color: c.ink }]}>{h.what}</Text>
+                  <Text style={[text.small, { color: h.failed ? c.danger : c.ink, fontWeight: '600', minWidth: space.xxl * 2, textAlign: 'right' }]}>{h.result}</Text>
+                </View>
+              );
+            })
+          ) : (
+            <Text style={[text.small, { color: c.muted }]}>아직 기록이 없어요.</Text>
+          )}
+
+          <View style={{ gap: space.md, paddingTop: space.xl }}>
+            {confirm ? (
+              <View style={{ gap: space.md, padding: space.lg, borderWidth: 1, borderColor: c.danger, borderRadius: radius.card }}>
+                <Text style={[text.heading, { color: c.ink }]}>{l.site} 저장 로그인을 지울까요?</Text>
+                <Text style={[text.body, { color: c.ink }]}>
+                  저장한 값과 실패 횟수를 지우고, {botName(l.botId)} 브라우저의 이 사이트 쿠키도 지워요. 멈춤이 풀리고, 다음에 봇이 로그인할 때 다시 물어요.
+                </Text>
+                <ErrorText message={error} />
+                <View style={{ flexDirection: 'row', gap: space.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Button label="취소" variant="outline" disabled={removing} onPress={() => setConfirm(false)} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Button label="지우기" variant="danger" accessibilityLabel={`${l.site} 저장 로그인 지우기 확인`} loading={removing} onPress={() => void remove()} />
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <Button label="저장 로그인 지우기" variant="outline" onPress={() => setConfirm(true)} />
+            )}
+          </View>
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+function Field({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+  const c = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: space.md }}>
+      <Text style={[text.small, { color: c.muted, width: space.xxl * 3 }]}>{label}</Text>
+      <Text style={[text.small, { color: danger ? c.danger : c.ink, flex: 1, fontWeight: danger ? '600' : '400' }]}>{value}</Text>
+    </View>
+  );
+}

@@ -188,3 +188,20 @@ test('로그인 기능 코드는 값을 기기 저장소·로그에 쓰지 않�
   const found = readdirSync(dir).filter((f) => bad.test(readFileSync(join(dir, f), 'utf8')));
   assert.deepEqual(found, [], `로그인 기능 파일이 저장소·로그를 써요: ${found.join(', ')}. 입력값은 카드 지역 상태에만 두세요.`);
 });
+
+test('저장된 로그인 표시: 저장 방식, 실패·멈춤, 마지막 사용, 사용 기록 한 줄', async () => {
+  const { SAVE_LABEL, savedState, lastUsedText, historyLine } = await import('../src/features/logins/saved.ts');
+  assert.equal(SAVE_LABEL.password, '비밀번호도 저장');
+  assert.equal(savedState({ failures: 0, blocked: false }), null);
+  assert.deepEqual(savedState({ failures: 2, blocked: false }), { text: '연속 실패 2번', strong: false });
+  assert.equal(savedState({ failures: 3, blocked: true })?.strong, true);
+  assert.equal(lastUsedText({ lastUsedAt: null }, Date.now()), '아직 쓰지 않음');
+  const now = new Date(2026, 11, 9, 15, 0).getTime();
+  assert.equal(lastUsedText({ lastUsedAt: new Date(2026, 11, 9, 9, 5).getTime() }, now), '오전 9:05에 사용');
+  assert.deepEqual(historyLine({ kind: 'code', status: 'failed', createdAt: new Date(2026, 11, 8, 13, 0).getTime() }, now), {
+    when: '어제 오후 1:00',
+    what: '인증 코드',
+    result: '실패',
+    failed: true,
+  });
+});
