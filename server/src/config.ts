@@ -18,6 +18,8 @@ export type Config = {
   trustedProxies: string[];
   /** 한 회원이 동시에 돌릴 수 있는 봇 대화 수 */
   maxConcurrentRuns: number;
+  /** 한 회원의 루틴이 하루에 스스로 돌 수 있는 횟수(조용히 끝난 실행 포함). Claude 사용량을 지키는 안전선이다. */
+  routineDailyRunLimit: number;
   /** Expo 푸시 보안 설정을 켰을 때 쓰는 접근 토큰. 없으면 토큰 없이 보낸다. */
   expoAccessToken?: string;
 };
@@ -43,6 +45,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!Number.isInteger(maxConcurrentRuns) || maxConcurrentRuns < 1 || maxConcurrentRuns > 20) {
     throw new ConfigError(`MAX_CONCURRENT_RUNS는 1~20 사이 정수여야 해요: ${env.MAX_CONCURRENT_RUNS}`);
   }
+  const routineDailyRunLimit = Number(env.ROUTINE_DAILY_RUN_LIMIT?.trim() || 100);
+  if (!Number.isInteger(routineDailyRunLimit) || routineDailyRunLimit < 1 || routineDailyRunLimit > 10_000) {
+    throw new ConfigError(
+      `ROUTINE_DAILY_RUN_LIMIT는 1~10000 사이 정수여야 해요: ${env.ROUTINE_DAILY_RUN_LIMIT}`,
+    );
+  }
   return {
     signupCode,
     port,
@@ -61,6 +69,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .map((a) => a.trim())
       .filter(Boolean),
     maxConcurrentRuns,
+    routineDailyRunLimit,
     expoAccessToken: env.EXPO_ACCESS_TOKEN?.trim() || undefined,
   };
 }

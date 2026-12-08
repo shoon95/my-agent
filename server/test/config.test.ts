@@ -34,6 +34,14 @@ test('MAX_CONCURRENT_RUNS는 기본 3이고 1~20 정수만 받는다', () => {
   }
 });
 
+test('ROUTINE_DAILY_RUN_LIMIT는 기본 100이고 1~10000 정수만 받는다', () => {
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN }).routineDailyRunLimit, 100);
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, ROUTINE_DAILY_RUN_LIMIT: ' 30 ' }).routineDailyRunLimit, 30);
+  for (const bad of ['0', '10001', '1.5', 'abc']) {
+    assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, ROUTINE_DAILY_RUN_LIMIT: bad }), ConfigError);
+  }
+});
+
 test('TRUSTED_PROXIES는 쉼표로 나누고 빈 칸은 버린다', () => {
   assert.deepEqual(loadConfig({ SIGNUP_CODE: TOKEN }).trustedProxies, []);
   assert.deepEqual(
