@@ -21,7 +21,7 @@ type Sending = { text: string; after: number };
 
 const TASK_LABEL: Record<Task['status'], string> = { running: '진행 중', waiting_approval: '승인 기다리는 중', done: '끝났어요', failed: '실패' };
 
-/** 첫 대화 화면에 보이는 연결 카드(Pickle 방식). 실제 연결은 3단계에서 붙인다. */
+/** 첫 대화 화면에 보이는 연결 카드. 실제 연결은 3단계에서 붙인다. */
 const CONNECT_CARDS = [
   { key: 'gcal', title: 'Google 캘린더', body: '일정을 보고 아침마다 정리해 드려요.' },
   { key: 'gmail', title: 'Gmail', body: '중요한 메일만 골라 알려 드려요.' },
