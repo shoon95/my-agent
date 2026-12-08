@@ -63,3 +63,21 @@ test('서버가 다시 뜰 때 남은 pending은 만료로 닫는다', () => {
   assert.equal(new ApprovalService(db, 0).expireStale(), 1);
   assert.deepEqual(approvals.list({ status: 'pending' }), []);
 });
+
+test('expireRun은 그 실행의 pending만 만료로 닫고 기다리던 요청을 false로 푼다', async () => {
+  const { approvals } = setup();
+  const seen: string[] = [];
+  const mine = approvals.request(1, 'assistant', 'Write', {}, '이유', (a) => seen.push(a.status));
+  void approvals.request(2, 'assistant', 'Write', {}, '이유');
+  assert.equal(approvals.expireRun(1), 1);
+  assert.equal(await mine, false);
+  assert.deepEqual(seen, ['pending', 'expired']);
+  assert.deepEqual(
+    approvals.list().map((a) => [a.runId, a.status]),
+    [
+      [2, 'pending'],
+      [1, 'expired'],
+    ],
+  );
+  assert.equal(approvals.expireRun(1), 0, '이미 닫힌 건 다시 닫지 않는다');
+});

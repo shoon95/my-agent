@@ -10,7 +10,6 @@ import {
   isExpoPushToken,
   PushSender,
   PushTokens,
-  preview,
   pushFor,
 } from '../src/push.ts';
 import type { Message } from '../src/store.ts';
@@ -113,9 +112,10 @@ test('승인 요청은 연결 여부와 상관없이 알리고, 도구 입력은
 });
 
 test('답과 실패는 이벤트 채널이 끊겼을 때만 알린다', () => {
-  assert.deepEqual(pushFor(done('안녕하세요'), ctx), {
+  // 답 내용은 싣지 않는다(외부 푸시 서버·잠금 화면)
+  assert.deepEqual(pushFor(done('일정: 오후 3시 치과'), ctx), {
     title: '비서',
-    body: '안녕하세요',
+    body: '답이 왔어요.',
     data: { type: 'reply', botId: 'assistant', runId: 7 },
   });
   assert.equal(pushFor(done('안녕'), { ...ctx, connected: true }), null);
@@ -132,14 +132,6 @@ test('답과 실패는 이벤트 채널이 끊겼을 때만 알린다', () => {
     assert.equal(pushFor({ type: 'run', run: { id: 7, status } } as ChatEvent, ctx), null);
   assert.equal(pushFor({ type: 'text', text: '안녕' }, ctx), null);
   assert.equal(pushFor({ type: 'tool', name: 'Write' }, ctx), null);
-});
-
-test('답 미리보기는 한 줄로 앞 80자만, 잘랐으면 …', () => {
-  assert.equal(preview('  첫 줄\n\n둘째 줄  '), '첫 줄 둘째 줄');
-  const long = preview('가'.repeat(100));
-  assert.equal(long, `${'가'.repeat(80)}…`);
-  assert.equal(preview('가'.repeat(80)), '가'.repeat(80));
-  assert.equal(pushFor(done('  '), ctx)?.body, '답이 왔어요.');
 });
 
 test('100개씩 나눠 보내고, 접근 토큰이 있으면 Authorization을 붙인다', async () => {
