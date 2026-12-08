@@ -1,10 +1,11 @@
 import { fetch as streamFetch } from 'expo/fetch';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { createContext, type Dispatch, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { approvalsApi } from '@/features/approvals/api';
 import { type Bot, botsApi } from '@/features/bots/api';
 import { API_URL } from '@/shared/api/client';
 import { chatApi, type Message } from './api';
 import { useAuth } from '@/features/auth/auth';
-import { type ChatState, emptyThread, initialChatState, reduce } from './state';
+import { type ChatAction, type ChatState, emptyThread, initialChatState, reduce } from './state';
 import { EventStream, type StreamFetch } from './events';
 
 type ChatContextValue = {
@@ -16,6 +17,9 @@ type ChatContextValue = {
   load: (botId: string) => Promise<boolean>;
   /** 보낸 메시지가 저장됐다(이벤트 채널보다 먼저 알 수 있다). */
   received: (message: Message) => void;
+  /** 다른 기능(승인 등)이 REST 응답을 상태에 넣을 때 쓴다. 응답에는 요청할 때의 epoch()를 붙인다. */
+  dispatch: Dispatch<ChatAction>;
+  epoch: () => number;
 };
 
 const ChatContext = createContext<ChatContextValue | null>(null);
@@ -44,9 +48,14 @@ function Scoped({ children }: { children: ReactNode }) {
       onReset: () => {
         const at = ++epoch.current;
         dispatch({ type: 'reset' });
-        chatApi.runs(token).then(({ runs }) => dispatch({ type: 'runs', epoch: at, runs }), () => {});
+        const runs = chatApi.runs(token).then(({ runs }) => dispatch({ type: 'runs', epoch: at, runs }), () => {});
         Promise.all([chatApi.tasks(token, 'running'), chatApi.tasks(token, 'waiting_approval')]).then(
           (res) => dispatch({ type: 'tasks', epoch: at, tasks: res.flatMap((r) => r.tasks) }),
+          () => {},
+        );
+        // 승인 카드를 띄울 대화는 실행 목록으로 찾으니 실행 목록을 넣은 뒤에 넣는다.
+        Promise.all([approvalsApi.list(token, { status: 'pending', limit: 200 }), runs]).then(
+          ([{ approvals }]) => dispatch({ type: 'approvals', epoch: at, approvals }),
           () => {},
         );
       },
@@ -91,7 +100,11 @@ function Scoped({ children }: { children: ReactNode }) {
 
   const received = useCallback((message: Message) => dispatch({ type: 'event', name: 'user', data: { botId: message.botId, message } }), []);
 
-  const value = useMemo(() => ({ state, bots, reloadBots, load, received }), [state, bots, reloadBots, load, received]);
+  const getEpoch = useCallback(() => epoch.current, []);
+  const value = useMemo(
+    () => ({ state, bots, reloadBots, load, received, dispatch, epoch: getEpoch }),
+    [state, bots, reloadBots, load, received, getEpoch],
+  );
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
 }
 
@@ -131,4 +144,13 @@ export function useThreads(botIds: string[]) {
     if (missing) for (const id of missing.split('\n')) void load(id);
   }, [missing, load, state.epoch]);
   return state.threads;
+}
+
+/** 봇 id로 이름을 찾는다. 봇 목록을 아직 읽지 않았으면 읽는다. 모르는 봇은 id를 그대로 보인다. */
+export function useBotNames(): (botId: string) => string {
+  const { bots, reloadBots } = useChat();
+  useEffect(() => {
+    if (bots === null) void reloadBots();
+  }, [bots, reloadBots]);
+  return useCallback((botId: string) => bots?.find((b) => b.id === botId)?.name ?? (botId === 'assistant' ? '비서' : botId), [bots]);
 }

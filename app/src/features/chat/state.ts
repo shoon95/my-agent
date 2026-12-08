@@ -1,4 +1,6 @@
 import type { Message, Run, RunStatus, Task } from './api';
+import type { Approval } from '../approvals/api';
+import { type ApprovalMap, dropPending, upsertApproval } from '../approvals/state.ts';
 
 /** 답을 만드는 중인 실행. 글은 done이 오기 전까지 여기에 쌓인다. */
 export type Live = { text: string; status: RunStatus };
@@ -16,22 +18,26 @@ export type Thread = {
   ended: number[];
 };
 
-/** epoch는 reset마다 1씩 오른다. REST 응답은 요청할 때의 epoch를 달고 와서, 그 사이 reset이 있었으면 버려진다. */
-export type ChatState = { threads: Record<string, Thread>; epoch: number };
+/**
+ * epoch는 reset마다 1씩 오른다. REST 응답은 요청할 때의 epoch를 달고 와서, 그 사이 reset이 있었으면 버려진다.
+ * approvals는 모든 봇의 승인 요청이다(승인 화면과 봇 대화가 함께 본다).
+ */
+export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap };
 
 export type ChatAction =
   | { type: 'loaded'; epoch: number; botId: string; messages: Message[] }
   | { type: 'event'; name: string; data: unknown }
   | { type: 'runs'; epoch: number; runs: Run[] }
   | { type: 'tasks'; epoch: number; tasks: Task[] }
+  | { type: 'approvals'; epoch: number; approvals: Approval[] }
   | { type: 'reset' };
 
-export const initialChatState: ChatState = { threads: {}, epoch: 0 };
+export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {} };
 
 export const emptyThread: Thread = { messages: [], live: {}, tasks: {}, loaded: false, error: null, ended: [] };
 
 /** 이벤트 채널의 데이터. 모든 이벤트에 botId·runId가 붙는다. */
-type EventData = { botId: string; runId: number; message?: Message | string; text?: string; run?: Run; task?: Task };
+type EventData = { botId: string; runId: number; message?: Message | string; text?: string; run?: Run; task?: Task; approval?: Approval };
 
 export function reduce(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
@@ -64,10 +70,18 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       }
       return next;
     }
+    case 'approvals': {
+      // 승인 목록이나 결정 응답. 그 사이 reset이 있었으면 정해진 상태(승인·거절·만료)만 받는다(바뀌지 않는 사실이라서).
+      const fresh = action.epoch === state.epoch;
+      let approvals = state.approvals;
+      for (const a of action.approvals) approvals = upsertApproval(approvals, a, runOwner(state, a.runId), fresh);
+      return approvals === state.approvals ? state : { ...state, approvals };
+    }
     case 'reset': {
-      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행과 끝나지 않은 할 일을 지운다. REST 응답(runs·tasks)이 다시 채운다.
+      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인을 지운다.
+      // REST 응답(runs·tasks·approvals)이 다시 채운다.
       const next = mapThreads(state, (t) => ({ ...t, loaded: false, live: {}, ended: [], tasks: finishedTasks(t.tasks) }));
-      return { ...next, epoch: state.epoch + 1 };
+      return { ...next, epoch: state.epoch + 1, approvals: dropPending(state.approvals) };
     }
   }
 }
@@ -108,14 +122,25 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
     }
     case 'error':
       return update(state, d.botId, (t) => ({ ...t, error: typeof d.message === 'string' ? d.message : null }));
+    case 'approval': {
+      // 승인을 만들 때와 정해지거나 만료될 때 온다. 카드는 실행을 시작한 봇(d.botId)의 대화에 뜬다.
+      const approvals = upsertApproval(state.approvals, d.approval as Approval, d.botId);
+      return approvals === state.approvals ? state : { ...state, approvals };
+    }
     default:
-      // 아직 모르는 이벤트(나중에 생길 승인 등)는 무시한다.
+      // 아직 모르는 이벤트는 무시한다.
       return state;
   }
 }
 
 function update(state: ChatState, botId: string, fn: (t: Thread) => Thread): ChatState {
   return { ...state, threads: { ...state.threads, [botId]: fn(state.threads[botId] ?? emptyThread) } };
+}
+
+/** 실행을 시작한 봇. 지금 도는 실행 목록에서 찾는다(REST 승인 목록에는 대화 봇이 없다). */
+function runOwner(state: ChatState, runId: number): string | null {
+  for (const [botId, t] of Object.entries(state.threads)) if (t.live[runId]) return botId;
+  return null;
 }
 
 function mapThreads(state: ChatState, fn: (t: Thread) => Thread): ChatState {
