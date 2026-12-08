@@ -101,6 +101,15 @@ export function ChatView({ botId }: { botId: string }) {
             </Text>
           </View>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${name} 예약 보기`}
+          onPress={() => router.push({ pathname: '/routines', params: { botId } })}
+          hitSlop={12}
+          style={{ padding: space.sm }}
+        >
+          <Text style={[text.small, { color: c.muted }]}>예약</Text>
+        </Pressable>
       </View>
 
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>

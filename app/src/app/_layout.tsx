@@ -3,11 +3,14 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/features/auth/auth';
 import { EventsProvider } from '@/features/chat/chat';
+import { usePush } from '@/features/push/hooks';
 import { useTheme } from '@/shared/ui/theme';
 
 function RootStack() {
   const { ready, token, onboarded } = useAuth();
   const c = useTheme();
+  // 푸시 등록과 알림을 눌렀을 때 화면 열기. 로그인·온보딩 전에는 아무것도 하지 않는다.
+  usePush();
   if (!ready) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}>
@@ -27,13 +30,16 @@ function RootStack() {
       <Stack.Protected guard={signedIn && !onboarded}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      {/* 다 끝나면 봇 목록, 봇별 대화, 할 일·승인·사용량 */}
+      {/* 다 끝나면 봇 목록, 봇별 대화, 할 일·승인·예약·사용량 */}
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="index" />
         <Stack.Screen name="bot/[id]" />
         <Stack.Screen name="tasks" />
         <Stack.Screen name="approvals" />
         <Stack.Screen name="usage" />
+        <Stack.Screen name="routines/index" />
+        <Stack.Screen name="routines/[id]" />
+        <Stack.Screen name="routines/edit" />
       </Stack.Protected>
     </Stack>
   );
