@@ -18,7 +18,8 @@ export default function MemoryScreen() {
 
   const confirmRemove = useCallback(
     async (id: number) => {
-      if (await remove(id)) setConfirming(null);
+      // 지운 기억의 확인이 아직 열려 있을 때만 닫는다.
+      if (await remove(id)) setConfirming((cur) => (cur === id ? null : cur));
     },
     [remove],
   );
@@ -30,6 +31,7 @@ export default function MemoryScreen() {
         when={memoryWhen(item, now)}
         confirming={confirming === item.id}
         removing={m.removing === item.id}
+        busy={m.removing !== null}
         error={m.errors[item.id] ?? null}
         onAsk={setConfirming}
         onRemove={confirmRemove}
@@ -78,6 +80,8 @@ function MemoryRow(props: {
   when: string;
   confirming: boolean;
   removing: boolean;
+  /** 어느 기억이든 지우는 중이면 다른 확인을 열지 못한다. */
+  busy: boolean;
   error: string | null;
   onAsk: (id: number | null) => void;
   onRemove: (id: number) => void;
@@ -95,9 +99,11 @@ function MemoryRow(props: {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`기억 지우기: ${memory.content}`}
+            accessibilityState={{ disabled: props.busy }}
+            disabled={props.busy}
             onPress={() => props.onAsk(memory.id)}
             hitSlop={8}
-            style={({ pressed }) => ({ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({ minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center', opacity: props.busy ? 0.4 : pressed ? 0.6 : 1 })}
           >
             <Text style={[text.small, { color: c.muted }]}>지우기</Text>
           </Pressable>
@@ -111,7 +117,7 @@ function MemoryRow(props: {
           <Text style={[text.small, { color: c.ink }]}>이 기억을 지울까요? 비서가 더는 참고하지 않고 되돌릴 수 없어요.</Text>
           <Button label="지우기" variant="danger" accessibilityLabel={`기억 지우기 확인: ${memory.content}`} onPress={() => props.onRemove(memory.id)} loading={props.removing} />
           <ErrorText message={props.error} />
-          <Button label="그만두기" variant="outline" onPress={() => props.onAsk(null)} />
+          <Button label="그만두기" variant="outline" onPress={() => props.onAsk(null)} disabled={props.removing} />
         </View>
       ) : null}
     </View>
