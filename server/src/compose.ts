@@ -242,7 +242,7 @@ export function createApp(
   registerChatRoutes(router, { scope });
   registerEventRoutes(router, { scope, channels, pingMs });
   registerRunRoutes(router, { scope });
-  registerBotRoutes(router, { scope });
+  registerBotRoutes(router, { scope, now });
   registerTaskRoutes(router, { scope });
   registerApprovalRoutes(router, { scope });
   registerRoutineRoutes(router, { scope, scheduler, now });

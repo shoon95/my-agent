@@ -27,6 +27,8 @@ const EXPECTED: Row[] = [
   ['GET', '/v1/bots', false],
   ['POST', '/v1/bots', false],
   ['PATCH', '/v1/bots/:id', false],
+  ['GET', '/v1/bot-options', false],
+  ['POST', '/v1/bots/:id/clone', false],
   ['GET', '/v1/tasks', false],
   ['GET', '/v1/approvals', false],
   ['POST', '/v1/approvals/:id', false],
