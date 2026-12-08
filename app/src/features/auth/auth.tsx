@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
+import { pushApi } from '@/features/push/api';
 import { type AuthResult, authApi, type User } from './api';
-import { parseSavedUser, shouldDropToken, userKey } from './session';
+import { endServerSession, parseSavedUser, shouldDropToken, userKey } from './session';
 import { storage } from './storage';
 
 const TOKEN_KEY = 'session_token';
@@ -87,7 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    if (token) await authApi.logout(token).catch(() => {});
+    // 세션 토큰이 아직 유효할 때 이 기기의 푸시를 끄고 로그아웃한다. 실패해도 기기의 세션은 지운다.
+    await endServerSession(token, [pushApi.unregister, authApi.logout]);
     await storage.remove(TOKEN_KEY);
     await storage.remove(USER_KEY);
     setToken(null);
