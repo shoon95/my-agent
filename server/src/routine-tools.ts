@@ -1,5 +1,6 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import type { ToolKit } from './agent/runner.ts';
 import { AppError } from './core/errors.ts';
 import { belowFloor, ROUTINE_SERVER, ROUTINE_TOOLS, TOOL_RULES, type ToolGrant } from './permissions.ts';
 import type { Routine, RoutineStore } from './routines.ts';
@@ -174,6 +175,18 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
 export function routineServer(ctx: RoutineToolContext, names?: string[]) {
   // 도구 검색 뒤로 미루지 않고 항상 보여 준다.
   return createSdkMcpServer({ name: ROUTINE_SERVER, tools: routineTools(ctx, names), alwaysLoad: true });
+}
+
+/** runner에 넘길 루틴 도구 묶음. 만들기에 botId가 없으면 부른 봇(맡은 봇이 아니면 ctx.botId)으로 채운다. */
+export function routineToolKit(ctx: RoutineToolContext): ToolKit {
+  return {
+    server: ROUTINE_SERVER,
+    owns: isRoutineTool,
+    withDefaults: withRoutineGrants,
+    openTools: () => routineToolNames(ctx.readOnly),
+    check: (tool, input, botId) => checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly),
+    build: (names) => routineServer(ctx, names),
+  };
 }
 
 /** 검사 오류(AppError)는 모델이 고쳐서 다시 하도록 도구 오류 글로 돌려준다. */

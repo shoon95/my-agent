@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ApprovalService } from '../src/approvals.ts';
-import { ASSISTANT_ID, type ChatEvent, type ChatOptions, ChatService } from '../src/chat.ts';
+import { ASSISTANT_ID, type ChatOptions, ChatService } from '../src/chat.ts';
 import type { AppError } from '../src/core/errors.ts';
+import type { ChatEvent } from '../src/core/events.ts';
 import { openDb } from '../src/db.ts';
 import { MemoryService } from '../src/memory.ts';
 import { RunStore } from '../src/runs.ts';
