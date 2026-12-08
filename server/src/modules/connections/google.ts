@@ -60,7 +60,8 @@ function text(v: unknown, label: string, max: number, required = false): string 
 }
 
 function eventId(v: unknown): string {
-  if (typeof v !== 'string' || !EVENT_ID.test(v))
+  // '.'·'..'은 주소에 넣으면 경로를 거슬러 올라가 다른 주소를 부른다(encodeURIComponent는 마침표를 바꾸지 않는다).
+  if (typeof v !== 'string' || !EVENT_ID.test(v) || v === '.' || v === '..')
     throw bad('eventId는 calendar_list_events에서 본 일정 id예요.');
   return v;
 }
