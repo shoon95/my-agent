@@ -5,10 +5,7 @@ import type { Store } from '../messages/store.ts';
 import type { RoutineStore } from '../routines/store.ts';
 import { type Bot, type BotInput, type BotRegistry, botOptions } from './registry.ts';
 
-/**
- * 봇 목록·만들기·고치기·복제 경로. 봇과의 대화 경로는 chat에 있다. now는 루틴이 쓰는 시계다.
- * 응답의 connectionIds는 그 봇이 쓸 연결이다. 복제한 봇은 연결을 가져오지 않는다.
- */
+/** 봇 목록·만들기·고치기·복제 경로. 대화는 chat에 있다. now는 루틴 시계, connectionIds는 그 봇이 쓸 연결이다. */
 export function registerBotRoutes(
   router: Router<User>,
   deps: {
