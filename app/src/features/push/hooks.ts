@@ -28,7 +28,8 @@ export function usePush() {
     lastPushResponse()
       .then((r) => alive && openPush(r, signedIn))
       .catch(() => {});
-    const off = signedIn ? onPushResponse((r) => openPush(r, true)) : () => {};
+    // 로그인 전에도 눌림을 받아 처리한 것으로 남긴다(열지는 않는다). 그래야 로그인한 뒤 "마지막 눌림"으로 다시 열리지 않는다.
+    const off = onPushResponse((r) => openPush(r, signedIn));
     return () => {
       alive = false;
       off();

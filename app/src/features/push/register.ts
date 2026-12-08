@@ -24,10 +24,13 @@ export type PushDeps = {
 
 export type Session = { token: string | null; onboarded: boolean };
 
-export type RegisterResult = 'signed_out' | 'unsupported' | 'no_project' | 'denied' | 'failed' | 'registered';
+export type RegisterResult = 'signed_out' | 'unsupported' | 'no_project' | 'stopped' | 'denied' | 'failed' | 'registered';
 
-/** 로그인·온보딩을 마친 기기에서 권한을 확인하고 Expo 푸시 토큰을 서버에 등록한다. 실패해도 오류를 던지지 않는다. */
-export async function registerPush(session: Session, deps: PushDeps): Promise<RegisterResult> {
+/**
+ * 로그인·온보딩을 마친 기기에서 권한을 확인하고 Expo 푸시 토큰을 서버에 등록한다. 실패해도 오류를 던지지 않는다.
+ * active가 false가 되면(기다리는 사이 로그아웃 등) 그 뒤 단계(권한 묻기, 토큰 받기, 서버 등록)를 하지 않고 끝낸다.
+ */
+export async function registerPush(session: Session, deps: PushDeps, active: () => boolean = () => true): Promise<RegisterResult> {
   if (!session.token || !session.onboarded) return 'signed_out';
   if (deps.platform === 'web') return 'unsupported';
   if (!deps.projectId) {
@@ -38,12 +41,16 @@ export async function registerPush(session: Session, deps: PushDeps): Promise<Re
   try {
     await deps.prepare();
     let perm = await deps.getPermission();
+    if (!active()) return 'stopped';
     if (!perm.granted && perm.canAskAgain && !(await deps.askedBefore())) {
+      if (!active()) return 'stopped';
       await deps.markAsked();
       perm = await deps.requestPermission();
     }
     if (!perm.granted) return 'denied';
+    if (!active()) return 'stopped';
     const pushToken = await deps.getPushToken(deps.projectId);
+    if (!active()) return 'stopped';
     await deps.putToken(session.token, pushToken);
     return 'registered';
   } catch (e) {
@@ -61,14 +68,11 @@ export function startPush(
   deps: PushDeps & { onTokenChange: (cb: () => void) => () => void },
 ): { done: Promise<RegisterResult>; stop: () => void } {
   let active = true;
-  const guarded: PushDeps = {
-    ...deps,
-    // 멈춘 뒤(로그아웃 중 등)에 늦게 받은 토큰은 보내지 않는다.
-    putToken: async (s, t) => (active ? deps.putToken(s, t) : undefined),
-  };
-  const done = registerPush(session, guarded);
+  // 멈춘 뒤(로그아웃 중 등)에는 권한을 묻거나 토큰을 받거나 보내지 않는다.
+  const isActive = () => active;
+  const done = registerPush(session, deps, isActive);
   const unsubscribe = done.then((r) =>
-    r === 'registered' && active ? deps.onTokenChange(() => void registerPush(session, guarded)) : () => {},
+    r === 'registered' && active ? deps.onTokenChange(() => void registerPush(session, deps, isActive)) : () => {},
   );
   return {
     done,

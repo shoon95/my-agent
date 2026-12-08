@@ -157,6 +157,41 @@ test('기기 토큰이 바뀌면 다시 PUT 하고, 멈춘 뒤에는 보내지 �
   assert.equal(calls.filter((c) => c.startsWith('put')).length, 2);
 });
 
+test('기다리는 사이 멈추면 권한을 묻지도, 토큰을 받지도, 보내지도 않는다', async () => {
+  let active = true;
+  let asked = false;
+  let tokenAsked = false;
+  const { deps, calls } = fakeDeps({
+    getPermission: async () => {
+      active = false; // 권한을 확인하는 사이 로그아웃됐다
+      return { granted: false, canAskAgain: true };
+    },
+    markAsked: async () => {
+      asked = true;
+    },
+    getPushToken: async () => {
+      tokenAsked = true;
+      return 'ExponentPushToken[a]';
+    },
+  });
+  assert.equal(await registerPush(SIGNED_IN, deps, () => active), 'stopped');
+  assert.equal(asked, false);
+  assert.equal(tokenAsked, false);
+  assert.deepEqual(calls, ['prepare']);
+
+  // 권한은 있었지만 토큰을 받는 사이 멈추면 서버에 보내지 않는다.
+  let on = true;
+  const later = fakeDeps({
+    getPushToken: async () => {
+      on = false;
+      return 'ExponentPushToken[a]';
+    },
+  });
+  later.state.granted = true;
+  assert.equal(await registerPush(SIGNED_IN, later.deps, () => on), 'stopped');
+  assert.equal(later.calls.filter((c) => c.startsWith('put')).length, 0);
+});
+
 test('로그아웃: 세션이 살아 있을 때 푸시 해제(DELETE) → 로그아웃 순서로 하고, 해제가 실패해도 다음 단계와 기기 정리는 한다', async () => {
   const calls: string[] = [];
   await endServerSession('s1', [
