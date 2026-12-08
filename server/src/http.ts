@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { User } from './accounts.ts';
+import { AppError, type ErrorKind } from './core/errors.ts';
 
 export type Ctx = {
   req: IncomingMessage;
@@ -16,6 +17,17 @@ export type PublicHandler = (ctx: Omit<Ctx, 'user'>) => unknown | Promise<unknow
 
 type Route = { method: string; parts: string[]; handler: Handler; public: boolean };
 
+/** 규칙 오류 종류 → HTTP 상태 코드. 응답 본문 모양({error:{code,message}})은 HttpError와 같다. */
+export const STATUS_OF: Record<ErrorKind, number> = {
+  invalid: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  too_many: 429,
+};
+
+/** 요청 처리(경로, 본문 읽기)에서만 쓰는 오류. 규칙 코드는 AppError를 던진다. */
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
@@ -109,6 +121,8 @@ export class Router {
       }
       if (e instanceof HttpError) {
         sendJson(res, e.status, { error: { code: e.code, message: e.message } });
+      } else if (e instanceof AppError) {
+        sendJson(res, STATUS_OF[e.kind], { error: { code: e.code, message: e.message } });
       } else {
         console.error(e);
         sendJson(res, 500, { error: { code: 'internal', message: '서버 오류가 났어요.' } });

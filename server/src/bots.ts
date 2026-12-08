@@ -1,6 +1,6 @@
 import type { AgentDefinitionLite } from './agent/runner.ts';
+import { AppError } from './core/errors.ts';
 import type { Db } from './db.ts';
-import { HttpError } from './http.ts';
 import {
   belowFloor,
   defaultGrants,
@@ -140,8 +140,8 @@ export class BotRegistry {
     const name = req(input.name, 'name');
     const id = input.id ?? slug(name, now);
     if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id))
-      throw new HttpError(400, 'bad_id', 'id는 영문 소문자·숫자·-로 2~40자예요.');
-    if (this.get(id)) throw new HttpError(409, 'exists', '같은 id의 봇이 있어요.');
+      throw new AppError('invalid', 'bad_id', 'id는 영문 소문자·숫자·-로 2~40자예요.');
+    if (this.get(id)) throw new AppError('conflict', 'exists', '같은 id의 봇이 있어요.');
     const bot = {
       name,
       title: req(input.title, 'title'),
@@ -173,7 +173,7 @@ export class BotRegistry {
   update(id: string, raw: BotInput, now = Date.now()): Bot {
     const input = checkInput(raw);
     const cur = this.get(id);
-    if (!cur) throw new HttpError(404, 'not_found', '없는 봇이에요.');
+    if (!cur) throw new AppError('not_found', 'not_found', '없는 봇이에요.');
     const next = {
       name: input.name?.trim() || cur.name,
       title: input.title?.trim() || cur.title,
@@ -235,27 +235,27 @@ function toBot(r: Row): Bot {
 
 function req(v: unknown, field: string): string {
   const s = typeof v === 'string' ? v.trim() : '';
-  if (!s) throw new HttpError(400, 'missing', `${field}가 필요해요.`);
+  if (!s) throw new AppError('invalid', 'missing', `${field}가 필요해요.`);
   return s;
 }
 
 /** tools 검사: {name, level} 목록이어야 하고, 도구는 AVAILABLE_TOOLS 안, 단계는 도구의 floor 이상. 같은 도구는 뒤의 단계를 쓴다. */
 function checkGrants(tools: unknown): ToolGrant[] {
-  if (!Array.isArray(tools)) throw new HttpError(400, 'bad_tools', 'tools는 목록이어야 해요.');
+  if (!Array.isArray(tools)) throw new AppError('invalid', 'bad_tools', 'tools는 목록이어야 해요.');
   const out = new Map<string, ToolLevel>();
   for (const t of tools as unknown[]) {
     const { name, level } = (t && typeof t === 'object' ? t : {}) as { name?: unknown; level?: unknown };
     if (typeof name !== 'string' || !(LEVELS as readonly unknown[]).includes(level))
-      throw new HttpError(
-        400,
+      throw new AppError(
+        'invalid',
         'bad_tools',
         'tools는 {name, level} 목록이에요(level: always, review, ask, block).',
       );
     if (!AVAILABLE_TOOLS.includes(name))
-      throw new HttpError(400, 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
+      throw new AppError('invalid', 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
     if (belowFloor(name, level as ToolLevel))
-      throw new HttpError(
-        400,
+      throw new AppError(
+        'invalid',
         'below_floor',
         `${name} 도구는 ${TOOL_RULES[name]?.floor}보다 느슨하게 둘 수 없어요.`,
       );
@@ -277,12 +277,12 @@ const STRING_FIELDS = ['id', 'name', 'title', 'description', 'systemPrompt', 'mo
 /** 요청 본문 검사: 객체여야 하고, 문자열 칸에 다른 값(숫자·null 등)이 오면 400. */
 function checkInput<T extends BotInput & { id?: string }>(raw: T): T {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new HttpError(400, 'bad_body', '봇 정보는 객체여야 해요.');
+    throw new AppError('invalid', 'bad_body', '봇 정보는 객체여야 해요.');
   }
   for (const f of STRING_FIELDS) {
     const v = (raw as Record<string, unknown>)[f];
     if (v !== undefined && typeof v !== 'string')
-      throw new HttpError(400, 'bad_field', `${f}는 문자열이어야 해요.`);
+      throw new AppError('invalid', 'bad_field', `${f}는 문자열이어야 해요.`);
   }
   return raw;
 }

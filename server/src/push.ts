@@ -1,6 +1,6 @@
 import type { ChatEvent } from './chat.ts';
+import { AppError } from './core/errors.ts';
 import type { Db } from './db.ts';
-import { HttpError } from './http.ts';
 
 export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const MAX_TOKEN_LENGTH = 200;
@@ -43,7 +43,7 @@ export class PushTokens {
       this.db.exec('ROLLBACK');
       // 본문을 읽는 사이 같은 세션이 로그아웃했으면 세션이 없다. 서버 오류가 아니라 로그인이 필요한 경우다.
       if (e instanceof Error && /FOREIGN KEY constraint failed/.test(e.message))
-        throw new HttpError(401, 'unauthorized', '로그인이 필요해요.');
+        throw new AppError('unauthorized', 'unauthorized', '로그인이 필요해요.');
       throw e;
     }
   }

@@ -5,8 +5,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { Accounts, hashPassword, LoginLimiter, verifyPassword } from '../src/accounts.ts';
 import { createApp } from '../src/app.ts';
+import type { AppError } from '../src/core/errors.ts';
 import { MIGRATIONS, openDb } from '../src/db.ts';
-import type { HttpError } from '../src/http.ts';
 import { Store } from '../src/store.ts';
 import { FakeRunner } from './fake-runner.ts';
 
@@ -17,7 +17,7 @@ async function code(p: Promise<unknown>): Promise<string | undefined> {
   try {
     await p;
   } catch (e) {
-    return (e as HttpError).code;
+    return (e as AppError).code;
   }
 }
 
