@@ -26,6 +26,8 @@ const fake = {
   /** 로그인 때 허락한 범위(사용자가 동의 화면에서 Gmail을 뺀 경우) */
   scope:
     'openid https://www.googleapis.com/auth/calendar.events  https://www.googleapis.com/auth/userinfo.email',
+  /** 갱신 답에 넣는 허락 범위(Google은 갱신 답에도 scope를 준다). 비우면 넣지 않는다 */
+  refreshScope: '',
   /** Calendar API 답(토큰을 보고 정한다) */
   api: (_s: Sent): Response => Response.json({}),
 };
@@ -63,6 +65,9 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
             id_token: jwt({ email: 'me@gmail.test', sub: '1' }),
             scope: fake.scope,
           }
+        : {}),
+      ...(form.get('grant_type') === 'refresh_token' && fake.refreshScope
+        ? { scope: fake.refreshScope }
         : {}),
     });
   }
@@ -242,7 +247,13 @@ test('로그인: 찾기·등록 없이 Google 인가 주소(offline·consent·PK
 
 test('갱신·끊기: 설정의 클라이언트로 갱신하고, 거절되면 다시 로그인 필요로 두며, 끊으면 Google 폐기 주소로 알린다', async () => {
   fake.ttl = 30;
+  // 허락 범위를 모르는 예전 연결(로그인 답에 scope 없음)도 갱신 답의 scope로 범위를 알게 된다.
+  const loginScope = fake.scope;
+  fake.scope = '';
   const id = await connect();
+  fake.scope = loginScope;
+  assert.equal(me().get(id)?.oauth?.scopes, null);
+  fake.refreshScope = 'openid https://www.googleapis.com/auth/calendar.events';
   me().setBotConnections('assistant', [id]);
   sent.length = 0;
   const [run] = await me().forRun(['assistant']);
@@ -253,6 +264,11 @@ test('갱신·끊기: 설정의 클라이언트로 갱신하고, 거절되면 �
   );
   assert.ok(run?.google);
   assert.deepEqual([run.headers, run.tools.length], [{}, 12]);
+  assert.deepEqual(me().get(id)?.oauth?.scopes, [
+    'openid',
+    'https://www.googleapis.com/auth/calendar.events',
+  ]);
+  fake.refreshScope = '';
 
   fake.refresh = 'invalid_grant';
   assert.deepEqual(await me().forRun(['assistant']), []);
