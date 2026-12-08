@@ -23,6 +23,8 @@ const options: BotOptions = {
   tools: [
     { name: 'WebSearch', label: '웹 검색', summary: '', default: 'always', floor: 'always' },
     { name: 'WebFetch', label: '웹 페이지 읽기', summary: '', default: 'always', floor: 'always' },
+    { name: 'Read', label: '파일 읽기', summary: '', default: 'always', floor: 'always' },
+    { name: 'Grep', label: '파일 내용 찾기', summary: '', default: 'always', floor: 'always' },
     { name: 'Write', label: '파일 쓰기', summary: '', default: 'ask', floor: 'review' },
     { name: ROUTINE_TOOL.list, label: '예약 보기', summary: '', default: 'review', floor: 'review' },
     { name: ROUTINE_TOOL.create, label: '예약 만들기', summary: '', default: 'ask', floor: 'ask' },
@@ -90,24 +92,30 @@ test('적지 않은 도구는 꺼져 있고, 예약 도구는 서버 기본 단�
   assert.equal(grantsOf(l, options).length, options.tools.length);
 });
 
-test('방식 추정: 쓰는 도구가 모두 기본 단계면 기본, 바꾸는 도구를 끄고 나머지가 기본이면 읽기만, 아니면 도구마다', () => {
-  // 웹만 쓰고(예약은 서버 기본) 파일 쓰기는 꺼져 있다.
-  assert.equal(toolMode(levels(bot()), options), 'default');
+test('방식 추정: 바꾸는 도구가 모두 기본 단계로 켜져 있으면 기본, 모두 꺼져 있으면 읽기만, 아니면 도구마다', () => {
+  // 웹만 쓰고 예약은 서버 기본으로 열려 있으며 파일 쓰기는 꺼져 있다.
+  assert.equal(toolMode(levels(bot()), options), 'custom');
+  assert.equal(toolMode({ ...levels(bot()), Write: 'ask' }, options), 'default');
   const allRoutinesOff = Object.fromEntries(Object.values(ROUTINE_TOOL).map((name) => [name, 'block' as const]));
   assert.equal(toolMode({ ...levels(bot()), ...allRoutinesOff }, options), 'readonly');
   assert.equal(toolMode({ ...levels(bot()), Write: 'review' }, options), 'custom');
-  assert.equal(toolMode({ ...levels(bot()), WebSearch: 'ask' }, options), 'custom');
-  assert.equal(toolMode({ ...levels(bot()), Write: 'ask' }, options), 'default');
+  assert.equal(toolMode({ ...levels(bot()), Write: 'ask', WebSearch: 'ask' }, options), 'custom');
 });
 
-test('방식 적용: 기본은 쓰는 도구를 기본 단계로, 읽기만은 바꾸는 도구를 끄며 둘 다 floor를 지킨다', () => {
+test('방식 적용: 꺼 둔 읽기 도구는 새로 켜지 않고, 기본은 바꾸는 도구를 확인 단계로 켜고, 읽기만은 끄며 둘 다 floor를 지킨다', () => {
   const custom = { ...levels(bot()), WebSearch: 'ask' as const, Write: 'review' as const };
   const def = applyMode(custom, options, 'default');
-  assert.deepEqual([def.WebSearch, def.Write, def[ROUTINE_TOOL.create]], ['always', 'ask', 'ask']);
+  assert.deepEqual([def.WebSearch, def.Write, def[ROUTINE_TOOL.create], def.Read, def.Grep], ['always', 'ask', 'ask', 'block', 'block']);
   const off = applyMode({ ...custom, WebFetch: 'block' }, options, 'default');
   assert.equal(off.WebFetch, 'block');
   const ro = applyMode(custom, options, 'readonly');
   assert.deepEqual([ro.WebSearch, ro.WebFetch, ro.Write, ro[ROUTINE_TOOL.list], ro[ROUTINE_TOOL.create]], ['always', 'always', 'block', 'block', 'block']);
+  // 읽기만은 어떤 도구도 새로 켜지 않는다(파일 읽기는 꺼진 채).
+  assert.deepEqual([ro.Read, ro.Grep], ['block', 'block']);
+  // 읽기만으로 저장한 봇에서 기본을 고르면 바꾸는 도구가 다시 켜진다(바뀐 항목이 생긴다).
+  const back = applyMode(ro, options, 'default');
+  assert.deepEqual([back.Write, back[ROUTINE_TOOL.create]], ['ask', 'ask']);
+  assert.equal(toolMode(back, options), 'default');
   for (const l of [def, off, ro]) assert.equal(toolsError(l, options), null);
   assert.deepEqual(applyMode(custom, options, 'custom'), custom);
   assert.equal(toolMode(def, options), 'default');

@@ -55,22 +55,23 @@ export function grantsOf(levels: Levels, options: BotOptions): ToolGrant[] {
 export type ToolMode = 'default' | 'readonly' | 'custom';
 export const MODES: readonly { mode: ToolMode; label: string; summary: string }[] = [
   { mode: 'default', label: '기본 (추천)', summary: '읽기는 바로, 바꾸거나 보내는 일은 확인을 받아요.' },
-  { mode: 'readonly', label: '읽기만', summary: '찾고 읽기만 해요. 바꾸는 도구는 꺼요.' },
+  { mode: 'readonly', label: '읽기만', summary: '켜 둔 찾기·읽기 도구만 써요. 바꾸거나 보내는 도구는 꺼요.' },
   { mode: 'custom', label: '도구마다 정하기', summary: '도구마다 바로·확인 후·내 승인·끔을 골라요.' },
 ];
 export const MODE_SHORT: Record<ToolMode, string> = { default: '기본', readonly: '읽기만', custom: '도구마다' };
 
 /**
- * 방식을 적용한 단계. 기본: 쓰는(끔이 아닌) 도구를 각 도구의 기본 단계로 둔다.
- * 읽기만: floor가 '바로'가 아닌 도구(쓰기·예약 바꾸기처럼 무언가를 바꾸는 도구)는 끄고 나머지는 기본 단계로 둔다.
+ * 방식을 적용한 단계. 읽기 도구(floor '바로')는 어느 방식이든 켜 둔 것만 기본 단계로 두고, 꺼 둔 것은 새로 켜지 않는다.
+ * 기본: 바꾸거나 보내는 도구(floor가 '바로'가 아닌 도구)를 기본 단계(확인 후·내 승인)로 켠다. 그래서 읽기만에서 돌아올 수 있다.
+ * 읽기만: 바꾸거나 보내는 도구를 끈다. 어느 도구도 새로 켜지 않으므로 권한이 넓어지지 않는다.
  * 도구마다: 그대로 둔다. 기본 단계는 floor 이상이라 어느 방식이든 floor를 어기지 않는다.
  */
 export function applyMode(levels: Levels, options: BotOptions, mode: ToolMode): Levels {
   if (mode === 'custom') return { ...levels };
   return Object.fromEntries(
     options.tools.map((o): [string, ToolLevel] => {
-      if (mode === 'readonly') return [o.name, o.floor !== 'always' ? 'block' : o.default];
-      return [o.name, levelIn(levels, o) === 'block' ? 'block' : o.default];
+      if (o.floor === 'always') return [o.name, levelIn(levels, o) === 'block' ? 'block' : o.default];
+      return [o.name, mode === 'readonly' ? 'block' : o.default];
     }),
   );
 }

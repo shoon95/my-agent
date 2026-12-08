@@ -19,7 +19,7 @@ export default function BotHub() {
   const c = useTheme();
   const { id, cloned } = useLocalSearchParams<{ id: string; cloned?: string }>();
   const b = useBot(id);
-  const { routines } = useRoutineList(id);
+  const { routines, failed: routinesFailed } = useRoutineList(id);
   const { avatarColor } = useAuth();
   const [notice, setNotice] = useState(cloned !== undefined ? cloneNotice(Number(cloned) || 0) : null);
   const open = (sub: Sub) => {
@@ -48,7 +48,7 @@ export default function BotHub() {
             <HubRow label="지침" value={bot.systemPrompt.split('\n')[0]} onPress={() => open('instructions')} />
             <HubRow
               label="예약"
-              value={routines ? routineSummary(routines) : '불러오는 중'}
+              value={routines ? routineSummary(routines) : routinesFailed ? '불러오지 못했어요' : '불러오는 중'}
               onPress={() => router.push({ pathname: '/routines', params: { botId: id } })}
             />
             <SectionTitle title="설정" />
@@ -88,6 +88,7 @@ function CloneSection({ bot }: { bot: Bot }) {
           label="이 봇 복제하기"
           variant="outline"
           onPress={() => {
+            setError(null);
             cl.clearError();
             setName(cloneName(bot.name));
           }}
