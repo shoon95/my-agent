@@ -9,6 +9,7 @@ import {
   cloneNotice,
   grantsOf,
   levelsOf,
+  newBotInput,
   routineSummary,
   saveError,
   toolMode,
@@ -16,14 +17,7 @@ import {
   usedTools,
   validateCloneName,
 } from '../src/features/bots/form.ts';
-
-/** 서버가 봇에게 보여 주는 예약 도구 이름 */
-const ROUTINE_TOOL = {
-  list: 'mcp__routines__routine_list',
-  create: 'mcp__routines__routine_create',
-  update: 'mcp__routines__routine_update',
-  delete: 'mcp__routines__routine_delete',
-} as const;
+import { ROUTINE_TOOL, TEMPLATES } from '../src/features/bots/templates.ts';
 
 const options: BotOptions = {
   tools: [
@@ -59,7 +53,36 @@ const bot = (extra: Partial<Bot> = {}): Bot => ({
   updatedAt: 0,
   ...extra,
 });
+const byKey = (k: string) => TEMPLATES.find((t) => t.key === k)!;
 const levels = (b: Bot) => levelsOf(b.tools, options);
+
+test('새 봇은 고른 템플릿 그대로에 이름만 받고, 이름을 비우면 템플릿 이름을 쓴다', () => {
+  for (const t of TEMPLATES) {
+    const v = newBotInput(t, '  ');
+    assert.ok(v.ok, t.key);
+    assert.equal(v.input.name, t.name);
+    assert.ok(v.input.title && v.input.description && v.input.systemPrompt, t.key);
+    assert.equal(v.input.model, 'sonnet');
+  }
+  const named = newBotInput(byKey('jobs'), ' 공고봇 ');
+  assert.ok(named.ok);
+  assert.equal(named.input.name, '공고봇');
+  assert.equal(named.input.title, '채용 공고');
+  assert.deepEqual(newBotInput(byKey('blank'), '가'.repeat(21)), { ok: false, error: '이름은 20자까지예요.' });
+});
+
+test('일정 템플릿은 예약 도구만, 취업 템플릿은 웹 검색과 예약을 함께 보낸다', () => {
+  const sent = (k: string) => {
+    const v = newBotInput(byKey(k), '');
+    return v.ok ? Object.fromEntries(v.input.tools.map((g) => [g.name, g.level])) : {};
+  };
+  assert.equal(sent('schedule').WebSearch, undefined);
+  assert.equal(sent('schedule')[ROUTINE_TOOL.create], 'ask');
+  assert.equal(sent('jobs').WebSearch, 'always');
+  assert.equal(sent('jobs')[ROUTINE_TOOL.list], 'review');
+  // 서버 첫 인사가 설명을 따옴표로 인용하고 "일을 맡을게요"로 잇는다.
+  assert.equal(byKey('blank').description, '대화에서 함께 정할');
+});
 
 test('적지 않은 도구는 꺼져 있고, 예약 도구는 서버 기본 단계로 보이며, 보낼 때는 모두 적는다', () => {
   const l = levels(bot());
