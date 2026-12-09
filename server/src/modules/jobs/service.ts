@@ -133,7 +133,8 @@ export class Jobs {
       return {
         name: p.name,
         workers: ids.length,
-        available: ids.filter((w) => this.d.workers.available(w)).length,
+        // 실제 배정(pick)과 같은 기준: 켜져 있고 맡은 작업이 컴퓨터당 상한보다 적다.
+        available: ids.filter((w) => this.d.workers.available(w) && this.busy(w) < MAX_PER_WORKER).length,
       };
     });
   }
@@ -163,9 +164,19 @@ export class Jobs {
     return f;
   }
 
-  /** 작업을 만들고 바로 배정해 본다. 맞는 작업자가 없으면 queued로 기다린다. */
-  create(userId: number, botId: string, raw: unknown): Job {
+  /**
+   * 작업을 만들고 바로 배정해 본다. 맞는 작업자가 없으면 queued로 기다린다.
+   * approved: 승인 카드에 보인 프로젝트·저장소 주소. 그 뒤 바뀌었으면 409 project_changed(다시 승인받는다).
+   * 작업이 끝나기 전에는 프로젝트의 저장소 주소를 바꿀 수 없어(ProjectStore.update) 대기·이어받기도 같은 주소를 쓴다.
+   */
+  create(userId: number, botId: string, raw: unknown, approved?: { projectId: number; repo: string }): Job {
     const f = this.prepare(userId, raw);
+    if (approved && (approved.projectId !== f.project.id || approved.repo !== f.project.repo))
+      throw new AppError(
+        'conflict',
+        'project_changed',
+        '승인한 뒤 프로젝트의 저장소 주소가 바뀌었어요. 바뀐 주소로 다시 맡겨 주세요.',
+      );
     const now = this.d.now();
     const id = this.tx(() => {
       const r = this.db
@@ -308,12 +319,19 @@ export class Jobs {
 
   /** 프로젝트에 붙은 작업자 중 일을 받을 수 있고(켜짐 + 스트림) 맡은 작업이 가장 적은(상한 미만) 작업자 */
   private pick(projectId: number, avoid: number | undefined): number | undefined {
-    const busy = this.db.prepare(`SELECT COUNT(*) AS n FROM jobs WHERE worker_id = ? AND ${ACTIVE}`);
     return this.projectWorkers(projectId)
       .filter((id) => id !== avoid && this.d.workers.available(id))
-      .map((id) => ({ id, n: (busy.get(id) as { n: number }).n }))
+      .map((id) => ({ id, n: this.busy(id) }))
       .filter((c) => c.n < MAX_PER_WORKER)
       .sort((a, b) => a.n - b.n || a.id - b.id)[0]?.id;
+  }
+
+  /** 작업자가 맡은 끝나지 않은 작업 수 */
+  private busy(workerId: number): number {
+    const r = this.db
+      .prepare(`SELECT COUNT(*) AS n FROM jobs WHERE worker_id = ? AND ${ACTIVE}`)
+      .get(workerId);
+    return (r as { n: number }).n;
   }
 
   /** 작업자에게 job 이벤트를 보내고 받기를 기다린다. 보내지 못하면 배정을 되돌린다. */
@@ -383,11 +401,11 @@ export class Jobs {
       this.set(r.id, { status, offered_at: null, summary: null, pr_url: null, error: null, ...f });
     });
     const job = this.get(r.userId, r.id) as Job;
-    if (status === 'cancelled') {
-      this.d.publish(r.userId, 'job', job);
-      return;
-    }
-    // 결과 메시지는 맡긴 봇이 답을 끝낸 뒤에 남긴다(바로 실패하면 봇의 답보다 먼저 기록되지 않게).
+    // 상태는 바로 알린다(앱의 작업 목록·상세가 봇의 답을 기다리지 않고 바뀐다).
+    this.d.publish(r.userId, 'job', job);
+    if (status === 'cancelled') return;
+    // 결과 메시지는 맡긴 봇이 답을 끝낸 뒤에 남기고, 남기면 그 메시지를 실어 한 번 더 알린다
+    // (바로 실패하면 봇의 답보다 먼저 기록되지 않게).
     let reported: Promise<Message | undefined>;
     try {
       reported = Promise.resolve(this.d.report(r.userId, job, resultText(job)));
@@ -396,7 +414,9 @@ export class Jobs {
     }
     void reported
       .catch(() => undefined)
-      .then((message) => this.d.publish(r.userId, 'job', message ? { ...job, message } : job));
+      .then((message) => {
+        if (message) this.d.publish(r.userId, 'job', { ...(this.get(r.userId, r.id) ?? job), message });
+      });
   }
 
   private endAttempts(jobId: number, reason: string, now: number): void {

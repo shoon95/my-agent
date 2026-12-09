@@ -7,9 +7,12 @@ import { usePendingApprovalCount } from '@/features/approvals/hooks';
 import { useAuth } from '@/features/auth/auth';
 import { useChat, useThreads } from '@/features/chat/chat';
 import { isBusy, lastMessage } from '@/features/chat/state';
+import { useBotInfo, useRooms } from '@/features/rooms/hooks';
+import { RoomRow } from '@/features/rooms/parts';
+import { memberSummary, previewText } from '@/features/rooms/state';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 
-/** 첫 화면: 봇 목록. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. */
+/** 첫 화면: 봇 목록과 단톡방. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. 봇 목록 아래에서 새 봇을 만든다. */
 export default function Home() {
   const c = useTheme();
   const { user, avatarColor, signOut } = useAuth();
@@ -52,12 +55,27 @@ export default function Home() {
         <NavChip label="할 일" onPress={() => router.push('/tasks')} />
         <NavChip label="승인" count={pending} onPress={() => router.push('/approvals')} />
         <NavChip label="예약" onPress={() => router.push('/routines')} />
+        <NavChip label="스킬" onPress={() => router.push('/skills')} />
+        <NavChip label="연결" onPress={() => router.push('/connections')} />
+        <NavChip label="개발" onPress={() => router.push('/dev')} />
         <NavChip label="사용량" onPress={() => router.push('/usage')} />
+        <NavChip label="기억" onPress={() => router.push('/memory')} />
+        <NavChip label="계정" onPress={() => router.push('/account')} />
       </View>
       <FlatList
         data={bots ?? []}
         keyExtractor={(b) => b.id}
         extraData={threads}
+        ListFooterComponent={
+          bots ? (
+            <>
+              <View style={{ padding: space.lg }}>
+                <Button label="새 봇 만들기" variant="outline" onPress={() => router.push('/new-bot')} />
+              </View>
+              <Rooms />
+            </>
+          ) : undefined
+        }
         ListEmptyComponent={
           failed ? (
             <View style={{ gap: space.md, padding: space.lg, alignItems: 'flex-start' }}>
@@ -130,6 +148,39 @@ const BotRow = memo(function BotRow(props: {
     </Pressable>
   );
 });
+
+/** 봇 목록 아래의 단톡방 묶음: 방마다 이름·멤버·마지막 메시지, "새 단톡방" 진입점 */
+function Rooms() {
+  const c = useTheme();
+  const { rooms, failed, reload } = useRooms();
+  const info = useBotInfo();
+  const open = useCallback((id: number) => router.push({ pathname: '/rooms/[id]', params: { id: String(id) } }), []);
+  return (
+    <View style={{ paddingTop: space.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg }}>
+        <Text accessibilityRole="header" style={[text.heading, { color: c.ink }]}>단톡방</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="새 단톡방 만들기" onPress={() => router.push('/rooms/new')} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm, opacity: pressed ? 0.6 : 1 })}>
+          <Text style={[text.small, { color: c.accent, fontWeight: '600' }]}>새 단톡방</Text>
+        </Pressable>
+      </View>
+      {failed && !rooms ? (
+        <View style={{ gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.lg, alignItems: 'flex-start' }}>
+          <Text style={[text.small, { color: c.muted }]}>단톡방을 불러오지 못했어요.</Text>
+          <Button label="다시 불러오기" variant="outline" onPress={reload} />
+        </View>
+      ) : rooms?.length === 0 ? (
+        <Text style={[text.small, { color: c.muted, paddingHorizontal: space.lg, paddingBottom: space.lg }]}>
+          여러 봇을 한 방에 모아 함께 이야기해 보세요.
+        </Text>
+      ) : null}
+      {rooms?.map(({ room, last }) => {
+        const members = room.botIds.map(info.get);
+        const preview = last ? previewText(last, (id) => info.get(id).name) : '아직 대화가 없어요';
+        return <RoomRow key={room.id} id={room.id} name={room.name} members={members} summary={memberSummary(members.map((m) => m.name))} preview={preview} onOpen={open} />;
+      })}
+    </View>
+  );
+}
 
 /** 첫 화면 위쪽의 바로 가기. count가 있으면 강조색 배지로 보인다(기다리는 승인 수). */
 function NavChip({ label, count = 0, onPress }: { label: string; count?: number; onPress: () => void }) {

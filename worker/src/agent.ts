@@ -32,7 +32,101 @@ const SECRET_PATHS = [
   '.config/my-agent-worker',
   '.claude/.credentials.json',
   '.claude.json',
+  // 패키지 관리자의 레지스트리 토큰·저장소 비밀번호
+  '.cargo/credentials',
+  '.cargo/credentials.toml',
+  '.m2/settings.xml',
+  '.m2/settings-security.xml',
+  '.gradle/gradle.properties',
 ];
+
+/**
+ * 홈 폴더는 통째로 읽지 못하게 막고(다른 저장소·개인 파일), Bash가 명령을 돌리는 데 필요한 곳만 다시 연다(홈 기준).
+ * 언어·패키지 관리자의 설치 폴더와 캐시, git 사용자 설정, Claude Code가 Bash 전에 읽는 셸 준비 파일이다.
+ * 자격 증명 경로(SECRET_PATHS)와 겹치지 않는다. 다시 연 경로는 막은 경로보다 먼저라서 겹치면 막은 것이 풀린다.
+ */
+export const HOME_READ = [
+  '.claude/shell-snapshots',
+  '.gitconfig',
+  '.config/git/config',
+  '.config/git/ignore',
+  '.cache',
+  '.local/bin',
+  '.local/share/pnpm',
+  '.local/share/mise',
+  '.npm',
+  '.pnpm-store',
+  '.yarn',
+  '.bun',
+  '.deno',
+  '.nvm',
+  '.fnm',
+  '.volta',
+  '.asdf',
+  '.pyenv',
+  '.rbenv',
+  // 자격 증명 파일이 같은 폴더에 있는 도구는 실행 파일·캐시 하위 폴더만 연다(다시 연 경로가 막은 경로보다 먼저다).
+  '.cargo/bin',
+  '.cargo/registry',
+  '.cargo/git',
+  '.rustup',
+  'go',
+  '.gradle/caches',
+  '.gradle/wrapper',
+  '.m2/repository',
+  'Library/pnpm',
+  'Library/Caches',
+];
+
+/**
+ * Claude 실행에 넘기는 환경 변수(이름이 정확히 같은 것만). 셸·언어 설정, 임시 폴더, 프록시·인증서, Claude 로그인.
+ * 그 밖의 값(GH_TOKEN, 클라우드 키 등)은 넘기지 않는다. git·gh 인증은 작업자 프로그램이 샌드박스 밖에서 직접 쓴다.
+ */
+export const ENV_KEEP = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'TMPDIR',
+  'TMP',
+  'TEMP',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TERM',
+  'TZ',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'NO_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'no_proxy',
+  'NODE_EXTRA_CA_CERTS',
+  'SSL_CERT_FILE',
+  'CLAUDE_CONFIG_DIR',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'ANTHROPIC_API_KEY',
+  // Windows에서 프로그램을 찾고 돌리는 데 필요한 값
+  'USERPROFILE',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'SystemRoot',
+  'ComSpec',
+  'PATHEXT',
+];
+/** Claude 실행에는 넘기지만 Bash(샌드박스 안 명령)에는 보이지 않게 지우는 값 */
+const CLAUDE_ONLY_ENV = ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY'];
+
+/** 넘길 환경 변수만 고른다. */
+export function claudeEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of ENV_KEEP) {
+    const v = env[k];
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
+}
 
 export type AgentRun = { dir: string; offer: Offer; model: string; signal: AbortSignal };
 export type AgentResult = { ok: true; text: string } | { ok: false; error: string };
@@ -84,18 +178,24 @@ export function agentOptions(run: AgentRun, abortController: AbortController): O
       autoAllowBashIfSandboxed: true,
       allowUnsandboxedCommands: false,
       filesystem: {
-        denyRead: [...SECRET_PATHS.map((p) => path.join(os.homedir(), p)), defaultConfigPath()],
+        // 홈 전체와 작업 폴더 뿌리(다른 작업의 폴더, 저장소 캐시)를 막고, 이 작업 폴더와 필요한 도구 폴더만 다시 연다.
+        denyRead: [
+          os.homedir(),
+          path.dirname(path.dirname(run.dir)),
+          ...SECRET_PATHS.map((p) => path.join(os.homedir(), p)),
+          defaultConfigPath(),
+        ],
+        allowRead: [run.dir, ...HOME_READ.map((p) => path.join(os.homedir(), p))],
         // 작업자 프로그램이 샌드박스 밖에서 git을 부르므로 .git 폴더 전체를 쓰지 못하게 한다.
         // 훅·config만 막으면 commondir·config.worktree·info 등으로 다른 설정을 끼워 넣어 샌드박스 밖에서 명령을 돌릴 수 있다.
         denyWrite: [path.join(run.dir, '.git')],
       },
+      // Claude 로그인 값은 Claude 실행에만 쓰고 Bash 명령에는 보이지 않게 한다.
+      credentials: { envVars: CLAUDE_ONLY_ENV.map((name) => ({ name, mode: 'deny' as const })) },
     },
-    // 작업자 토큰을 Claude 쪽 환경 변수로 넘기지 않는다. 인증은 이 컴퓨터의 Claude 로그인을 그대로 쓴다.
-    env: {
-      ...process.env,
-      MY_AGENT_WORKER_TOKEN: undefined,
-      CLAUDE_AGENT_SDK_CLIENT_APP: `my-agent-worker/${VERSION}`,
-    },
+    // 필요한 환경 변수만 넘긴다(작업자 토큰, GH_TOKEN 같은 다른 비밀은 넘기지 않는다).
+    // 인증은 이 컴퓨터의 Claude 로그인(또는 CLAUDE_CODE_OAUTH_TOKEN)을 그대로 쓴다.
+    env: { ...claudeEnv(process.env), CLAUDE_AGENT_SDK_CLIENT_APP: `my-agent-worker/${VERSION}` },
     // 읽기 도구는 권한 확인 없이 열려 canUseTool이 불리지 않으므로, 모든 도구 호출 전에 도는 훅에서 경로를 본다.
     hooks: {
       PreToolUse: [

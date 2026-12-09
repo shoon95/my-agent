@@ -1,5 +1,5 @@
 import type { AgentDefinitionLite, AgentEvent, AgentRunner, ToolKit } from '../../adapters/claude/runner.ts';
-import { UnknownBotError } from '../../core/errors.ts';
+import { AppError, UnknownBotError } from '../../core/errors.ts';
 import type { ApprovalService } from '../approvals/service.ts';
 import type { Message, MessageSource, Store } from '../messages/store.ts';
 import type { Run, RunStore } from '../runs/store.ts';
@@ -34,7 +34,7 @@ export type ChatOptions = {
   moreKits?: (run: ToolKitRun) => ToolKit[];
   /** 있으면 봇마다 프롬프트에 붙일 글(예: 켠 스킬 목록). 답하는 봇은 <맥락>에, 맡을 봇은 봇 정의 프롬프트에 붙인다. */
   botBlock?: (botId: string) => string;
-  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결을 도구 묶음으로 받는다. */
+  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. */
   connectionKits?: (botIds: string[], botId: string) => Promise<ToolKit[]>;
   /** 대화 실행 상태를 기록할 곳 */
   runs: RunStore;
@@ -47,6 +47,8 @@ export type ChatOptions = {
   /** 모든 이벤트를 받는다(회원 이벤트 채널 등). 여기서 난 오류는 실행을 멈추지 않는다. */
   /** 방 실행이면 roomId도 준다(이벤트 채널에서 1:1 대화와 구분하도록). */
   onEvent?: (botId: string, runId: number, e: ChatEvent, roomId?: number) => void;
+  /** 새 실행을 시작해도 되는지 본다. 안 되면 AppError를 던진다(예: 하루 사용 한도). */
+  admit?: () => void;
 };
 
 /** 도구 묶음을 만들 때 넘기는 실행 정보 */
@@ -86,6 +88,11 @@ export type RoomTurn = {
   seq: number;
   /** 방 대화를 담은 글. <맥락> 블록 뒤에 붙여 보낸다. */
   prompt: string;
+  /**
+   * prompt에 넣은 방 메시지를 만든 실행 id. 그중 연결 서비스의 개인 내용을 읽은 실행이 있으면
+   * 이 차례도 처음부터 바깥으로 보내는 도구를 올린다(앞 봇의 답에 개인 내용이 실려 있을 수 있어서).
+   */
+  fromRuns?: readonly number[];
   /** 답을 방 메시지로 저장하고 그 seq를 돌려준다. 실행 완료와 같은 트랜잭션 안에서 부른다. */
   saveReply: (botId: string, text: string, runId: number) => number;
   /** 저장 트랜잭션이 끝난 뒤, 끝난 run 이벤트보다 먼저 부른다(방 화면이 답을 먼저 받게). */
@@ -131,6 +138,11 @@ export class ChatService {
     return bot;
   }
 
+  /** 새 실행을 시작할 수 있는지 본다(안 되면 AppError). send도 부르지만, 응답을 열기 전에 거절하려면 먼저 부른다. */
+  admit(): void {
+    this.opts.admit?.();
+  }
+
   private hasBot(botId: string): boolean {
     try {
       this.bot(botId);
@@ -144,6 +156,7 @@ export class ChatService {
   /**
    * 사용자 메시지와 실행(queued)을 바로 기록하고 user·run 이벤트를 보낸 뒤, 봇의 차례를 기다려 답한다.
    * 이벤트 순서: user → run(queued) → run(running) → text·tool·task → done 또는 error → run(done·failed).
+   * 시작할 수 없으면(admit) 아무것도 기록하지 않고 바로 던진다.
    */
   send(
     text: string,
@@ -152,6 +165,7 @@ export class ChatService {
     opts: SendOptions = {},
   ): Promise<Message | null> {
     const bot = this.bot(botId);
+    this.admit();
     const source = opts.source ?? 'chat';
     const now = Date.now();
     const { user, run } = this.store.transaction(() => {
@@ -218,12 +232,17 @@ export class ChatService {
     };
     let answer: Answer | null = null;
     try {
+      // 줄 서 있는 동안 앞 실행이 한도를 넘겼을 수 있으니 모델을 부르기 직전에 다시 본다(넘었으면 그 이유로 실패).
+      this.admit();
       const started = this.opts.runs.start(runId);
       if (started) emit({ type: 'run', run: started });
       answer = await this.answer(bot, input, emit, fail);
     } catch (e) {
-      console.error('봇 실행 실패:', e);
-      fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
+      if (e instanceof AppError) fail(e.message);
+      else {
+        console.error('봇 실행 실패:', e);
+        fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
+      }
     }
     // 실행이 끝났으니 남은 승인 요청은 만료로 닫는다. 늦게 누른 승인이 200으로 보이지 않게 한다.
     try {
@@ -284,9 +303,19 @@ export class ChatService {
       ...(this.opts.moreKits?.(run) ?? []),
       ...((await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id)) ?? []),
     ];
+    // 메일 같은 개인 내용을 읽었다는 표시는 대화 세션과 함께 남긴다. 이어 가는 대화는 모델이 앞에서 읽은 내용을
+    // 볼 수 있어, 새 실행에서도 바깥으로 보내는 도구를 올려야 한다. 새 대화는 '읽지 않음'을 적고 시작한다.
+    // 실행이 실패해 세션을 저장하지 못해도 읽은 순간 남긴다(넉넉히 올리는 쪽이 안전하다).
+    // 단톡방은 세션을 잇지 않는 대신 앞 봇들의 답을 프롬프트에 넣으므로, 실행마다 표시해 그 답을 받는 차례를 올린다.
+    const { room } = input;
     let done: Extract<AgentEvent, { type: 'done' }> | null = null;
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
       let received = false;
+      if (!room && !resume) this.store.setSessionReadPrivate(bot.id, false);
+      // 방 실행은 시작할 때 표시를 적는다. 앞 답에서 이어받았으면 이 실행도 읽은 것으로 적어,
+      // 이 실행의 답을 받는 다음 봇에게도 이어진다(앞 답이 최근 메시지 범위에서 빠져도).
+      const inherited = room ? this.store.runsReadPrivate(room.fromRuns ?? []) : false;
+      if (room) this.store.setRunReadPrivate(runId, inherited);
       try {
         for await (const e of this.runner.run({
           prompt: `${contextBlock(bot, this.opts.timezone, this.opts.memoryBlock, block(bot.id))}\n\n${input.prompt ?? input.text}`,
@@ -298,6 +327,10 @@ export class ChatService {
           cwd: this.opts.cwd,
           agents,
           toolKits,
+          readPrivate: room ? inherited : resume !== undefined && this.store.sessionReadPrivate(bot.id),
+          onReadPrivate: room
+            ? () => this.store.setRunReadPrivate(runId, true)
+            : () => this.store.setSessionReadPrivate(bot.id, true),
           gate: toolGate({ ...this.opts, runner: this.runner, store: this.store }, bot, runId, emit),
           toolKit: this.opts.toolKit?.(run),
         })) {

@@ -57,6 +57,7 @@ export function checkJobCall(
     return {
       input: {
         project: f.project.name,
+        projectId: f.project.id,
         repo: f.project.repo,
         title: f.title,
         instruction: f.instruction,
@@ -86,11 +87,17 @@ export function jobTools(ctx: JobToolContext, names = jobToolNames(ctx.readOnly)
         title: z.string().describe('짧은 제목(80자까지)'),
         instruction: z.string().describe('작업 지시(8000자까지)'),
         botId: z.string().optional().describe('비워 둔다. 서버가 지금 봇으로 채운다.'),
+        projectId: z.number().int().optional().describe('비워 둔다. 서버가 채운다.'),
+        repo: z.string().optional().describe('비워 둔다. 서버가 채운다.'),
       },
       async (a) =>
         attempt(() => {
           const botId = typeof a.botId === 'string' && a.botId ? a.botId : ctx.botId;
-          const job = ctx.jobs.create(ctx.userId, botId, a);
+          // 승인 카드에 보인 프로젝트(id)·저장소 주소로만 만든다. 검사를 거치지 않은 호출은 쓰지 않는다.
+          if (typeof a.projectId !== 'number' || typeof a.repo !== 'string')
+            throw new AppError('forbidden', 'unchecked', '확인을 거치지 않은 작업 맡기기예요.');
+          const approved = { projectId: a.projectId, repo: a.repo };
+          const job = ctx.jobs.create(ctx.userId, botId, { ...a, project: a.projectId }, approved);
           const where = job.workerId !== null ? '컴퓨터에 보냈어요' : '맡을 컴퓨터가 켜지면 시작해요';
           return `작업 #${job.id}을(를) 맡겼어요(${where}). 브랜치: ${job.branch}`;
         }),

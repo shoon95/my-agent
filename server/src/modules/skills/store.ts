@@ -135,11 +135,20 @@ export class SkillStore {
     });
   }
 
-  /** save가 할 검사(길이, 개수 상한, 봇에 켤 수 있는지). 맞으면 다듬은 내용을 돌려준다. */
+  /**
+   * save가 할 검사(길이, 개수 상한, 봇에 켤 수 있는지). 맞으면 다듬은 내용을 돌려준다.
+   * 같은 이름의 스킬이 있으면 이 봇에게 켜진 것만 고칠 수 있다(다른 봇이 쓰는 방법을 대화로 바꾸지 않게).
+   */
   checkSave(botId: string, fields: SkillFields): SkillFields {
     const f = checkFields(fields);
     if (!this.hasBot(botId)) throw unknownBot(botId);
     const cur = this.byName(f.name);
+    if (cur && !cur.botIds.includes(botId))
+      throw new AppError(
+        'invalid',
+        'skill_not_on_bot',
+        `'${cur.name}' 스킬은 이 봇에게 켜져 있지 않아 고칠 수 없어요. 다른 이름으로 저장하거나 앱에서 고쳐 주세요.`,
+      );
     if (!cur) this.checkNew(f.name);
     this.checkBotRoom(botId, cur?.id);
     return f;

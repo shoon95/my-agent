@@ -16,7 +16,7 @@ import {
   MAX_ACTIVE_JOBS,
   MAX_NO_ACCEPT,
 } from '../src/modules/jobs/service.ts';
-import { JOB_TOOLS, jobToolKit, jobTools } from '../src/modules/jobs/tools.ts';
+import { checkJobCall, JOB_TOOLS, jobToolKit, jobTools } from '../src/modules/jobs/tools.ts';
 import { ProjectStore } from '../src/modules/projects/store.ts';
 import { OFFLINE_AFTER_MS, Workers } from '../src/modules/workers/service.ts';
 import { FakeRunner } from './fake-runner.ts';
@@ -266,6 +266,9 @@ test('결과: done·failed는 맡긴 봇의 대화에 결과를 남기고 메시
     text,
     `작업 #${done.id} "고치기"을(를) 끝냈어요.\n오타 3개를 고쳤어요.\nPR: https://github.com/example/app/pull/7`,
   );
+  // 상태는 결과 메시지를 기다리지 않고 바로 알린다(봇이 승인을 기다리는 중이어도 앱 화면이 바뀐다).
+  const now = s.events.at(-1)?.[2];
+  assert.deepEqual([now?.status, now?.message], ['done', undefined]);
   await new Promise((r) => setImmediate(r));
   const last = s.events.at(-1)?.[2];
   assert.deepEqual([last?.status, (last?.message as { text: string } | undefined)?.text], ['done', text]);
@@ -375,6 +378,7 @@ test('도구 단계: 개발자 봇은 기본으로 받는다. 맡기기는 alway
   assert.equal(d.behavior, 'allow');
   const card = {
     project: 'app',
+    projectId: 1,
     repo: REPO,
     title: '오타',
     instruction: input.instruction,
@@ -430,19 +434,49 @@ test('도구 실행: 승인 뒤 job_start가 작업을 만들고, job_list·job_
     const r = await (map.get(name) as Handler)(args as never, {});
     return { text: (r.content[0] as { text: string }).text, isError: r.isError };
   };
-  const started = await call('job_start', { project: 'app', title: '오타', instruction: '고친다' });
+  // 승인 카드와 같은 입력(검사가 프로젝트 id·저장소 주소를 붙인다)으로 부른다.
+  const checked = (input: Record<string, unknown>) =>
+    (checkJobCall(JOB_TOOLS.start, input, 'developer', ctx) as { input: Record<string, unknown> }).input;
+  assert.equal((await call('job_start', { project: 'app', title: 't', instruction: 'i' })).isError, true);
+  const started = await call('job_start', checked({ project: 'app', title: '오타', instruction: '고친다' }));
   assert.match(started.text, /^작업 #1을\(를\) 맡겼어요\(컴퓨터에 보냈어요\)\. 브랜치: agent\/job-1$/);
   assert.equal(s.jobs.get(1, 1)?.botId, 'developer');
   assert.equal(
     (await call('job_list', {})).text,
-    '프로젝트:\n- app (컴퓨터 1대, 지금 받을 수 있는 1대)\n최근 작업:\n- #1 [대기] 오타',
+    '프로젝트:\n- app (컴퓨터 1대, 지금 받을 수 있는 0대)\n최근 작업:\n- #1 [대기] 오타',
   );
   assert.match(
     (await call('job_status', { id: 1 })).text,
     /^#1 \[대기\] 오타\n브랜치: agent\/job-1 · 이어받기 0번$/,
   );
   assert.equal((await call('job_status', { id: 9 })).isError, true);
-  assert.equal((await call('job_start', { project: '없음', title: 't', instruction: 'i' })).isError, true);
+  // 승인한 뒤 저장소 주소가 바뀌면 그 승인으로 만들지 않는다.
+  const db = s.db;
+  const approved = checked({ project: 'app', title: '둘째', instruction: '고친다' });
+  db.prepare('UPDATE projects SET repo = ? WHERE id = 1').run('https://github.com/example/other.git');
+  const moved = await call('job_start', approved);
+  assert.deepEqual(
+    [moved.isError, moved.text],
+    [true, '승인한 뒤 프로젝트의 저장소 주소가 바뀌었어요. 바뀐 주소로 다시 맡겨 주세요.'],
+  );
+  assert.equal(s.jobs.list(1).length, 1);
+});
+
+test('프로젝트: 끝나지 않은 작업이 있으면 저장소 주소를 바꾸지 않는다(이름·규칙은 바꾼다). 끝나면 바꾼다', () => {
+  const s = setup();
+  const a = s.worker('a');
+  const id = s.project([a]);
+  const auth = s.connect(a);
+  const job = s.start();
+  const store = new ProjectStore(s.db, 1);
+  fails(() => store.update(id, { repo: 'https://github.com/example/other.git' }), 'project_busy');
+  assert.equal(store.update(id, { rules: 'pnpm lint' }).rules, 'pnpm lint');
+  s.jobs.accept(auth, job.id);
+  s.jobs.done(auth, job.id, { summary: '끝' });
+  assert.equal(
+    store.update(id, { repo: 'https://github.com/example/other.git' }).repo,
+    'https://github.com/example/other.git',
+  );
 });
 
 // --- HTTP

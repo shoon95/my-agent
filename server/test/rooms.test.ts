@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import type { RunOptions } from '../src/adapters/claude/runner.ts';
 import { createApp } from '../src/compose.ts';
-import type { AppError } from '../src/core/errors.ts';
+import { AppError } from '../src/core/errors.ts';
 import { loadConfig } from '../src/infra/config.ts';
 import { openDb } from '../src/infra/db.ts';
 import { ApprovalService } from '../src/modules/approvals/service.ts';
@@ -29,7 +29,11 @@ const done = (text: string, model = 'sonnet') => ({
 const who = (o: RunOptions) => /너는 (\S+)\(으\)로서/.exec(o.prompt)?.[1] ?? '';
 
 /** 기본 봇(비서·리서처·개발자)에 작가를 더한 회원 1의 방 대화. judge가 판단 모델의 답이다(throw면 실패). */
-function setup(reply: (bot: string, o: RunOptions) => string, judge: () => string = () => 'researcher') {
+function setup(
+  reply: (bot: string, o: RunOptions) => string,
+  judge: () => string = () => 'researcher',
+  admit?: () => void,
+) {
   const db = openDb(':memory:');
   db.exec(
     "INSERT INTO users(email, name, password_hash, created_at) VALUES ('x@example.invalid', 'x', 'h', 0)",
@@ -49,6 +53,7 @@ function setup(reply: (bot: string, o: RunOptions) => string, judge: () => strin
   const chat = new ChatService(store, runner, {
     ...{ model: 'sonnet', cwd: '/tmp', userName: '상훈', timezone: 'UTC', bots, runs },
     approvals: new ApprovalService(db, 1),
+    admit,
     onEvent: (botId, _runId, e, roomId) => {
       chatEvents.push({ botId, e, roomId });
       order.push(e.type === 'run' ? `run:${e.run.status}` : e.type);
@@ -328,4 +333,48 @@ test('HTTP: 방 만들기·메시지·이벤트 채널, 남의 방은 모든 경
   } finally {
     app.server.close();
   }
+});
+
+test('하루 한도를 다 썼으면 방 메시지는 남기지 않고 429 daily_limit로 거절하며 모델을 부르지 않는다', () => {
+  let over = false;
+  const t = setup(
+    (bot) => `${bot} 답`,
+    () => 'researcher',
+    () => {
+      if (over) throw new AppError('too_many', 'daily_limit', '오늘 쓸 수 있는 한도를 다 썼어요.');
+    },
+  );
+  const r = t.room();
+  over = true;
+  assert.throws(
+    () => t.service.send(r.id, { text: '찾아 줘' }),
+    (e: unknown) => e instanceof AppError && e.code === 'daily_limit',
+  );
+  assert.deepEqual(t.said(r.id), []);
+  assert.equal(t.events.length, 0);
+  assert.equal(t.runner.calls.length, 0);
+});
+
+test('개인 내용을 읽은 봇의 답이 다음 봇 프롬프트에 들어가면 다음 봇은 처음부터 바깥으로 보내는 도구를 올린다', async () => {
+  const t = setup((bot) => `${bot} 답`);
+  const orig = t.runner.next;
+  // 리서처(첫 차례)가 연결 서비스 도구로 메일을 읽었다.
+  t.runner.next = (opts, n) => {
+    if (n === 1) opts.onReadPrivate?.();
+    return orig(opts, n);
+  };
+  const r = t.room();
+  await t.service.send(r.id, { text: '@리서처 찾고 @작가 정리해 줘' }).done;
+  assert.deepEqual(
+    t.runner.calls.map((c) => c.readPrivate),
+    [false, true],
+  );
+  // 개인 내용을 읽지 않은 방의 차례는 올리지 않는다.
+  const quiet = setup((bot) => `${bot} 답`);
+  const q = quiet.room();
+  await quiet.service.send(q.id, { text: '@리서처 찾고 @작가 정리해 줘' }).done;
+  assert.deepEqual(
+    quiet.runner.calls.map((c) => c.readPrivate),
+    [false, false],
+  );
 });

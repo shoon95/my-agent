@@ -20,7 +20,8 @@ const MAX_TEXT = 20_000;
 export type RoomEvent = { type: 'room_message'; roomId: number; message: RoomMessage };
 
 export type RoomDeps = {
-  chat: Pick<ChatService, 'sendToRoom'>;
+  /** admit: 새 실행을 시작할 수 있는지(하루 한도 등). 안 되면 AppError를 던진다. */
+  chat: Pick<ChatService, 'sendToRoom' | 'admit'>;
   /** 이 회원의 봇(이름·설명) */
   bots: { get(id: string): Member | undefined };
   /** 멘션도 답장 대상도 없을 때 가벼운 모델이 고른 멤버 id(실패하면 빈 목록) */
@@ -52,6 +53,8 @@ export class RoomService {
     const replyTo = input.replyTo ?? null;
     if (replyTo !== null && !(Number.isInteger(replyTo) && this.store.message(roomId, replyTo as number)))
       throw new AppError('invalid', 'bad_reply_to', '답장할 메시지가 이 방에 없어요.');
+    // 1:1 대화처럼 시작할 수 없으면(하루 한도 등) 메시지를 남기기 전에 거절한다(429 daily_limit).
+    this.deps.chat.admit();
     const message = this.add(roomId, {
       role: 'user',
       botId: null,
@@ -92,10 +95,12 @@ export class RoomService {
       if (!me) continue;
       turns += 1;
       const saved: { message?: RoomMessage } = {};
+      const recent = this.store.messages(roomId, RECENT);
       const run = await this.deps.chat.sendToRoom(me.id, {
         roomId,
         seq: next.replyTo,
-        prompt: roomPrompt(room, me, members, this.store.messages(roomId, RECENT), next.replyTo),
+        prompt: roomPrompt(room, me, members, recent, next.replyTo),
+        fromRuns: recent.flatMap((m) => (m.runId === null ? [] : [m.runId])),
         saveReply: (botId, text, runId) => {
           saved.message = this.store.add(roomId, { role: 'bot', botId, text, replyTo: next.replyTo, runId });
           return saved.message.seq;
