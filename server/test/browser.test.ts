@@ -627,10 +627,15 @@ test(
 );
 
 test(
-  '실제 브라우저: 입력칸 값은 주변 글에 넣지 않고 따로 본다. 승인 뒤 값이 바뀌면 누르지 않고, 입력하면 전 승인은 못 쓴다',
+  '실제 브라우저: 입력칸 값은 주변 글에 넣지 않고 폼 상태로 따로 본다. 승인 뒤 값·선택이 바뀌면 누르지 않고, 입력하면 전 승인은 못 쓴다',
   real,
   async () => {
     const s = await site((req, res) => {
+      if (req.url === '/order')
+        return html(
+          res,
+          '<form action="/buy"><label><input type=checkbox name=paid> 유료 옵션</label><button>주문</button></form>',
+        );
       if (req.url?.startsWith('/find'))
         return html(res, `찾음 ${decodeURIComponent(req.url.split('q=')[1] ?? '')}`);
       html(res, '<form action="/find"><label>검색어 <input name=q></label><button>검색</button></form>');
@@ -680,6 +685,26 @@ test(
         if (input) input.value = '대구';
       });
       await assert.rejects(p.click(only, ok2.target, ok2.snap), (e: AppError) => e.code === 'changed');
+      // 값이 승인 때로 돌아오면 좁혀 읽은 그 승인으로 누른다.
+      await page?.evaluate(() => {
+        const input = document.querySelector('input');
+        if (input) input.value = '';
+      });
+      assert.match(await p.click(only, ok2.target, ok2.snap), /찾음/);
+      // 체크박스 선택도 폼 상태다. 승인 뒤 버튼 밖 옵션이 켜지면 누르지 않는다.
+      await p.open(await b.url(s.port, '/order'));
+      const order = await p.read('button');
+      const buy = order.match(/button "주문" \[ref=(\w+)\]/)?.[1] ?? '';
+      const ok3 = ok(buy);
+      await page?.evaluate(() => {
+        const box = document.querySelector<HTMLInputElement>('input[type=checkbox]');
+        if (box) box.checked = true;
+      });
+      await assert.rejects(p.click(buy, ok3.target, ok3.snap), (e: AppError) => e.code === 'changed');
+      assert.equal(
+        s.hits.some((h) => h.includes('/buy')),
+        false,
+      );
     } finally {
       await b.done();
       await s.close();
