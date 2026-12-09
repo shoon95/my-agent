@@ -1187,6 +1187,14 @@ test(
         for (const bit of ['Q%2B', '%2az', '%2Az', '%51%2b', 'Q+*z', 'Q%2B*z'])
           assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
       }
+      // 이모지(서로게이트 쌍)가 든 코드도 주소의 UTF-8 인코딩(%F0%9F%98%80)까지 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const emoji = await p.fillCode(origin, 'k😀9');
+      for (const out of [emoji.page, await p.read()]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['%F0%9F%98%80', '%f0%9f%98%80', 'k😀9', '😀9'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
 
       // 새로 열면 다시 찍을 수 있지만, 하위 프레임에 비밀 코드가 보이면 찍지 않는다.
       await p.open(await b.url(s.port, '/'));

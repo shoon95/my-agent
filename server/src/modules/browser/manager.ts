@@ -755,7 +755,9 @@ const utf8 = new TextEncoder();
 function anyEncoding(w: string): string {
   let out = '';
   for (const ch of w) {
-    const bytes = utf8.encode(ch.replace(/[\uD800-\uDFFF]/, '\uFFFD'));
+    // for...of는 서로게이트 쌍(이모지 등)을 한 글자로 준다. 짝 없는 서로게이트(길이 1)만 U+FFFD로 바꾼다.
+    const lone = ch.length === 1 && ch >= '\uD800' && ch <= '\uDFFF';
+    const bytes = utf8.encode(lone ? '\uFFFD' : ch);
     const pct = [...bytes]
       .map(
         (b) =>
