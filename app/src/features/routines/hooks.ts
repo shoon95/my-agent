@@ -133,6 +133,9 @@ export function useRoutine(id: number) {
     }
   }, [token, id, acting]);
 
+  /** 지우기 확인을 닫거나 다시 열 때 지난 실패 문구를 지운다. */
+  const clearRemoveError = useCallback(() => setRemoveError(null), []);
+
   const routine = data?.routine ? apply(data.routine) : (data?.routine ?? null);
   return {
     routine,
@@ -145,6 +148,7 @@ export function useRoutine(id: number) {
     toggleError: errors[id] ?? null,
     runNow,
     remove,
+    clearRemoveError,
     acting,
     notice,
     removeError,

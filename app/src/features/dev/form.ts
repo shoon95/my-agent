@@ -51,10 +51,10 @@ export function saveError(code: string, message: string): { field: ProjectField 
   return { field: null, text: message };
 }
 
-/** 컴퓨터 하나를 고르거나 뺀 id 목록(id 순, 중복 없음) */
 /** 고른 컴퓨터 가운데 지금 목록에 있는 것만(다른 기기에서 지운 컴퓨터는 빼서 보내고 세지 않는다) */
 export const knownWorkers = (ids: number[], workers: { id: number }[]) => ids.filter((id) => workers.some((w) => w.id === id));
 
+/** 컴퓨터 하나를 고르거나 뺀 id 목록(id 순, 중복 없음) */
 export const toggleWorker = (ids: number[], id: number, on: boolean) => [...new Set(on ? [...ids, id] : ids.filter((x) => x !== id))].sort((a, b) => a - b);
 
 /** "마지막 신호 오후 3:05" 또는 "아직 연결한 적 없어요" */
