@@ -55,10 +55,12 @@ export function useDevData(opts: { jobs?: boolean } = {}) {
   useReloadOnFocus(l.reload);
   const [live, setLive] = useState<DevData | null>(null);
   useEffect(() => setLive(l.data), [l.data]);
-  useServerEvents((name, data) => {
-    if (name === 'reset') l.reload();
-    else if (name === 'job' && withJobs) setLive((d) => d && { ...d, jobs: upsertJob(d.jobs, data as Job) });
-    else if (name === 'worker') setLive((d) => d && { ...d, workers: setWorkerOnline(d.workers, data as { id: number; online: boolean }, Date.now()) });
+  useServerEvents({
+    onReset: l.reload,
+    onEvent: (name, data) => {
+      if (name === 'job' && withJobs) setLive((d) => d && { ...d, jobs: upsertJob(d.jobs, data as Job) });
+      else if (name === 'worker') setLive((d) => d && { ...d, workers: setWorkerOnline(d.workers, data as { id: number; online: boolean }, Date.now()) });
+    },
   });
   return { data: live ?? l.data, loading: l.loading, failed: l.failed, reload: l.reload };
 }
@@ -126,8 +128,11 @@ export function useJob(id: number) {
   }, [token, id]);
   const l = useLoad(load);
   useReloadOnFocus(l.reload);
-  useServerEvents((name, data) => {
-    if (name === 'reset' || (name === 'job' && (data as Job | null)?.id === id)) l.reload();
+  useServerEvents({
+    onReset: l.reload,
+    onEvent: (name, data) => {
+      if (name === 'job' && (data as Job | null)?.id === id) l.reload();
+    },
   });
   const a = useAction<'cancel'>();
   return {
