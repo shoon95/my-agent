@@ -28,6 +28,7 @@ test('규칙 오류(AppError)는 종류마다 정한 상태 코드와 같은 본
       not_found: [404, { error: { code: 'code_not_found', message: '메시지 not_found' } }],
       conflict: [409, { error: { code: 'code_conflict', message: '메시지 conflict' } }],
       too_many: [429, { error: { code: 'code_too_many', message: '메시지 too_many' } }],
+      unavailable: [503, { error: { code: 'code_unavailable', message: '메시지 unavailable' } }],
     });
   } finally {
     server.close();
