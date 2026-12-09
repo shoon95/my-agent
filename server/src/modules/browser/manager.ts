@@ -81,7 +81,9 @@ export class BrowserProfile {
     context.setDefaultTimeout(limits.actionTimeoutMs);
     context.on('page', () => {
       const pages = context.pages();
-      for (const old of pages.slice(0, Math.max(0, pages.length - limits.maxTabs))) void old.close();
+      // 닫기 실패(이미 닫힌 탭, 브라우저 종료와 겹침)가 처리되지 않은 거절로 서버를 멈추지 않게 잡는다.
+      for (const old of pages.slice(0, Math.max(0, pages.length - limits.maxTabs)))
+        void old.close().catch(() => {});
     });
     context.on('close', () => void this.close());
     this.touch();
@@ -243,6 +245,8 @@ export class BrowserManager {
   private readonly profiles = new Map<string, BrowserProfile>();
   private readonly opening = new Map<string, Promise<BrowserProfile>>();
   private proxy?: Promise<GuardProxy>;
+  /** closeAll이 시작되면 true. 그 뒤로는 새 브라우저를 띄우지 않는다. */
+  private closing = false;
   private readonly root: string;
   private readonly guard: UrlGuard;
   readonly limits: BrowserLimits;
@@ -269,6 +273,7 @@ export class BrowserManager {
 
   /** 이 회원·봇의 브라우저. 없으면 띄운다. */
   session(userId: number, botId: string): Promise<BrowserProfile> {
+    if (this.closing) return Promise.reject(shuttingDown());
     const key = profileKey(userId, botId);
     // 확인과 등록을 await 없이 한 구간에서 한다(같은 봇이 동시에 불러도 Chromium은 한 번만 띄운다).
     const found = this.profiles.get(key);
@@ -280,8 +285,11 @@ export class BrowserManager {
     return p;
   }
 
-  /** 모든 브라우저와 프록시를 닫는다(서버를 멈출 때). */
+  /** 모든 브라우저와 프록시를 닫는다(서버를 멈출 때). 띄우는 중인 브라우저도 끝나기를 기다려 닫는다. */
   async closeAll(): Promise<void> {
+    this.closing = true;
+    // 띄우는 중인 브라우저는 launch가 closing을 보고 스스로 닫는다. 그동안 프록시를 닫지 않게 기다린다.
+    await Promise.all([...this.opening.values()].map((p) => p.catch(() => undefined)));
     await Promise.all([...this.profiles.values()].map((p) => p.close()));
     const proxy = this.proxy;
     this.proxy = undefined;
@@ -325,6 +333,11 @@ export class BrowserManager {
           '브라우저를 띄우지 못했어요(서버에 Chromium 필요).',
         );
       });
+    // 띄우는 동안 closeAll이 시작됐으면 등록하지 않고 바로 닫는다(서버 종료 뒤 Chromium이 남지 않게).
+    if (this.closing) {
+      await context.close().catch(() => {});
+      throw shuttingDown();
+    }
     const profile = new BrowserProfile(context, this.limits, () => {
       if (this.profiles.get(key) === profile) this.profiles.delete(key);
     });
@@ -332,6 +345,9 @@ export class BrowserManager {
     return profile;
   }
 }
+
+const shuttingDown = () =>
+  new AppError('conflict', 'shutting_down', '서버를 멈추는 중이라 브라우저를 열 수 없어요.');
 
 /** 프로필 폴더: <회원 id>/<봇 id>. 봇 id가 폴더 이름으로 쓰기 어려우면 해시로 바꾼다. */
 function profileKey(userId: number, botId: string): string {
