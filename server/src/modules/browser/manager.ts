@@ -396,7 +396,10 @@ export class BrowserProfile {
       for (const w of [v, squeezed, squeezed.trim()])
         if (w) for (const x of [w, escaped(w), doubled(w), doubled(escaped(w))]) all.add(x);
       // 주소(GET 폼 제출, 링크)에 들어간 모양: 퍼센트 인코딩과 폼 인코딩(브라우저와 같은 URLSearchParams 직렬화). 16진수 대·소문자 둘 다.
-      for (const x of [percentEncoded(v), formEncoded(v)])
+      // 사이트 스크립트·서버가 만든 주소는 !'()* 를 더 바꾸기도 한다(RFC 3986 엄격 모양). 그 모양도 넣는다.
+      const encodings = new Set<string>();
+      for (const x of [percentEncoded(v), formEncoded(v)]) encodings.add(x).add(x.replace(/[!'()*]/g, hex));
+      for (const x of encodings)
         if (x !== v) for (const y of [x, x.replace(/%[0-9A-F]{2}/g, (h) => h.toLowerCase())]) all.add(y);
     }
     return [...all].sort((a, b) => b.length - a.length);
@@ -744,6 +747,8 @@ async function frameText(frame: Frame): Promise<string> {
 
 /** application/x-www-form-urlencoded 모양(브라우저가 GET 폼을 주소에 붙일 때). * 는 그대로, 공백은 +. 짝 없는 서로게이트는 U+FFFD로 바뀐다. */
 const formEncoded = (v: string) => new URLSearchParams({ v }).toString().slice(2);
+
+const hex = (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`;
 
 /** 퍼센트 인코딩 모양. 짝 없는 서로게이트가 있어도 오류를 내지 않는다(브라우저처럼 U+FFFD로 바꿔 인코딩). */
 const percentEncoded = (v: string) =>

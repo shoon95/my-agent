@@ -1079,7 +1079,15 @@ test(
           res,
           page('주소 코드', '<form method=get action=/got><input name=c autocomplete=one-time-code></form>'),
         );
-      if (req.url?.startsWith('/got?')) return html(res, page('받음', `<a href="${req.url}">다시</a>`));
+      if (req.url?.startsWith('/got?')) {
+        // 사이트가 !'()* 까지 바꾼 엄격한 주소를 링크로 둘 때(%2A 등)도 가려야 한다.
+        const c = new URL(req.url, 'http://x').searchParams.get('c') ?? '';
+        const strict = encodeURIComponent(c).replace(
+          /[!'()*]/g,
+          (x) => `%${x.charCodeAt(0).toString(16).toUpperCase()}`,
+        );
+        return html(res, page('받음', `<a href="${req.url}">다시</a> <a href="/again?c=${strict}">엄격</a>`));
+      }
       if (req.url === '/quote')
         return html(
           res,
