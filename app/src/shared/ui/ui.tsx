@@ -116,23 +116,26 @@ export function goBack(fallback: Href = '/') {
   else router.replace(fallback);
 }
 
-/** 목록 화면 위쪽 줄: 뒤로 가기와 제목 */
-export function ScreenHeader({ title }: { title: string }) {
+/** 목록 화면 위쪽 줄: 뒤로 가기와 제목(subtitle은 제목 아래 작은 글). onBack을 주면 뒤로 대신 그것을 부른다(화면 안 단계 되돌리기). */
+export function ScreenHeader({ title, subtitle, onBack }: { title: string; subtitle?: { text: string; accent?: boolean }; onBack?: () => void }) {
   const c = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="뒤로"
-        onPress={() => goBack()}
+        onPress={onBack ?? (() => goBack())}
         hitSlop={8}
         style={({ pressed }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: space.sm, opacity: pressed ? 0.6 : 1 })}
       >
         <Text style={[text.small, { color: c.muted }]}>뒤로</Text>
       </Pressable>
-      <Text accessibilityRole="header" style={[text.heading, { color: c.ink, flex: 1 }]} numberOfLines={1}>
-        {title}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text accessibilityRole="header" style={[text.heading, { color: c.ink }]} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? <Text accessibilityLiveRegion="polite" style={[text.small, { color: subtitle.accent ? c.accent : c.muted }]} numberOfLines={1}>{subtitle.text}</Text> : null}
+      </View>
     </View>
   );
 }
