@@ -37,6 +37,9 @@ export const JOB_TOOLS = {
   list: `mcp__${JOB_SERVER}__job_list`,
   status: `mcp__${JOB_SERVER}__job_status`,
 } as const;
+/** GitHub 읽기 도구(서버 안 MCP 서버 github의 도구). 봇 설정에 적은 봇만 쓴다(기본으로 열지 않는다). */
+export const GITHUB_SERVER = 'github';
+export const GITHUB_TOOLS = { prOverview: `mcp__${GITHUB_SERVER}__pr_overview` } as const;
 
 /** 도구의 기본 단계와 가장 느슨하게 둘 수 있는 단계(floor) */
 export type ToolRule = { default: ToolLevel; floor: ToolLevel };
@@ -71,6 +74,8 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [JOB_TOOLS.list]: { default: 'always', floor: 'always' },
   [JOB_TOOLS.status]: { default: 'always', floor: 'always' },
   [JOB_TOOLS.start]: { default: 'ask', floor: 'ask' },
+  // PR 모아 보기는 GitHub을 읽기만 해서 always.
+  [GITHUB_TOOLS.prOverview]: { default: 'always', floor: 'always' },
 };
 
 /** 앱의 봇 편집 화면에 보여 줄 도구 이름(label)과 한 줄 설명(summary). TOOL_RULES와 같은 도구를 모두 적는다. */
@@ -92,6 +97,10 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [JOB_TOOLS.list]: { label: '작업 목록', summary: '프로젝트와 맡긴 개발 작업을 봐요' },
   [JOB_TOOLS.status]: { label: '작업 상태', summary: '맡긴 개발 작업의 진행과 결과를 봐요' },
   [JOB_TOOLS.start]: { label: '작업 맡기기', summary: '프로젝트의 컴퓨터에 개발 작업을 맡겨요' },
+  [GITHUB_TOOLS.prOverview]: {
+    label: 'PR 모아 보기',
+    summary: '등록한 GitHub 저장소의 열린 PR·리뷰·CI를 읽어 나눠요',
+  },
 };
 
 export type ModelOption = { id: 'haiku' | 'sonnet' | 'opus'; label: string; summary: string };
