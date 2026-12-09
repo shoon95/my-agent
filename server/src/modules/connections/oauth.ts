@@ -18,6 +18,8 @@ export type PendingLogin = {
   redirectUri: string;
   /** 시작할 때의 연결 인증 세대. finish 때 바뀌었으면(끊기·인증 바꾸기) 토큰을 저장하지 않는다. */
   generation: number;
+  /** 연결의 로그인 시도 번호. 같은 연결의 새 로그인을 시작하면 전 시도(코드 교환 중이어도)는 저장하지 않는다. */
+  attempt: number;
   expiresAt: number;
 };
 

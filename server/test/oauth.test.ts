@@ -23,8 +23,8 @@ const fake = {
   issSupported: false,
   refresh: 'ok' as 'ok' | 'invalid_grant' | 'error',
   refreshCalls: 0,
-  /** 늦게 답하기(ms): 갱신·코드 교환·폐기 */
-  slow: { refresh: 0, code: 0, revoke: 0 },
+  /** 늦게 답하기(ms): 갱신·코드 교환·폐기·등록 */
+  slow: { refresh: 0, code: 0, revoke: 0, register: 0 },
   paths: [] as string[],
   revoked: [] as string[],
   issued: [] as string[],
@@ -85,12 +85,14 @@ const server = createServer(async (req, res) => {
       ...(fake.pkce ? { code_challenge_methods_supported: ['S256'] } : {}),
       ...(fake.issSupported ? { authorization_response_iss_parameter_supported: true } : {}),
     });
-  if (url.pathname === '/as/register')
+  if (url.pathname === '/as/register') {
+    await new Promise((r) => setTimeout(r, fake.slow.register));
     return json(res, 201, {
       client_id: 'client-1',
       client_secret: SECRET,
       token_endpoint_auth_method: 'client_secret_basic',
     });
+  }
   if (url.pathname === '/as/authorize') {
     const q = url.searchParams;
     const code = issue('code');
@@ -461,8 +463,22 @@ test('겹친 요청: 늦게 거절된 갱신·늦은 폐기가 새 로그인을 
 
 test('X1 다시 시작: 같은 연결의 새 로그인을 시작하면 전 콜백이 이미 준 handle도 무효다', () => {
   const logins = new PendingLogins('https://agent.example.com');
-  const p = { userId: 1, connectionId: 2, verifier: 'v', redirectUri: 'r', generation: 0 } as never;
-  const other = { userId: 1, connectionId: 3, verifier: 'v', redirectUri: 'r', generation: 0 } as never;
+  const p = {
+    userId: 1,
+    connectionId: 2,
+    verifier: 'v',
+    redirectUri: 'r',
+    generation: 0,
+    attempt: 1,
+  } as never;
+  const other = {
+    userId: 1,
+    connectionId: 3,
+    verifier: 'v',
+    redirectUri: 'r',
+    generation: 0,
+    attempt: 1,
+  } as never;
   const a = logins.take(logins.add(p, 0), 1);
   assert.ok(a);
   const handleA = logins.park(a, 'code-a', 1);
@@ -599,6 +615,181 @@ test('X3 늦은 갱신: 갱신하는 사이 인증이 바뀌면 새 토큰도 �
   } finally {
     fake.refresh = 'ok';
   }
+});
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const lastIssued = (kind: 'at' | 'rt') => fake.issued.filter((v) => v.startsWith(`${kind}_`)).at(-1);
+/** 기다리지 않고 보낸 폐기가 도착할 때까지(최대 2초) 본다 */
+async function revokedSoon(v: string | undefined) {
+  for (let i = 0; i < 100 && !fake.revoked.includes(v ?? ''); i++) await sleep(20);
+  return v !== undefined && fake.revoked.includes(v);
+}
+const newConnection = async (name: string) =>
+  (await call('POST', '/v1/connections', sessions.me, appBase, { name, url: `${base}/mcp` })).json.connection
+    .id as number;
+const myStore = () => {
+  const user = app.accounts.authenticate(`Bearer ${sessions.me}`);
+  assert.ok(user);
+  return app.scope(user).connections;
+};
+const oauthJson = (id: number) =>
+  (db.prepare('SELECT oauth_json FROM connections WHERE id = ?').get(id) as { oauth_json: string | null })
+    .oauth_json;
+
+test('C2 버린 토큰 폐기: 갱신·코드 교환 중 인증이 바뀌어 저장하지 않은 새 토큰은 인가 서버에 폐기를 알린다', async () => {
+  const s = myStore();
+  const id = await newConnection('폐기');
+  s.setBotConnections('assistant', [id]);
+  fake.ttl = 30; // 60초 안에 만료 → 실행 직전에 갱신
+  assert.equal((await connect(id)).status, 200);
+  fake.ttl = 3600;
+  fake.slow.refresh = 300;
+  try {
+    const running = s.forRun(['assistant']);
+    await sleep(50);
+    await call('DELETE', `/v1/connections/${id}/oauth`);
+    assert.deepEqual(await running, []);
+  } finally {
+    fake.slow.refresh = 0;
+  }
+  assert.ok(await revokedSoon(lastIssued('rt')), '갱신 응답으로 받은 refresh 토큰을 폐기한다');
+
+  assert.equal((await connect(id)).status, 200);
+  const handle = handleOf((await call('GET', (await login(id)).callback, '')).location);
+  fake.slow.code = 300;
+  try {
+    const finishing = finish(id, handle);
+    await sleep(50);
+    await call('DELETE', `/v1/connections/${id}/oauth`);
+    assert.equal((await finishing).status, 409);
+  } finally {
+    fake.slow.code = 0;
+  }
+  assert.ok(await revokedSoon(lastIssued('rt')), '코드 교환으로 받은 refresh 토큰을 폐기한다');
+});
+
+test('X10 다시 로그인: 전 로그인의 코드 교환·등록이 늦게 끝나도 저장하지 않고, 마지막에 시작한 로그인이 붙는다', async () => {
+  const id = await newConnection('재시작');
+  const handleA = handleOf((await call('GET', (await login(id)).callback, '')).location);
+  let b: Awaited<ReturnType<typeof login>> | undefined;
+  fake.slow.code = 300;
+  try {
+    const finishingA = finish(id, handleA);
+    await sleep(50);
+    b = await login(id); // 계정 B로 다시 시작
+    const a = await finishingA;
+    assert.deepEqual([a.status, a.json.error?.code], [409, 'oauth_changed']);
+  } finally {
+    fake.slow.code = 0;
+  }
+  assert.equal((await conn(id))?.oauth ?? null, null, '늦게 온 A 토큰을 저장하지 않는다');
+  assert.ok(b);
+  const doneB = await call('GET', b.callback, '');
+  assert.equal((await finish(id, handleOf(doneB.location))).status, 200);
+  assert.equal((await conn(id))?.oauth?.status, 'connected');
+
+  // 등록이 늦게 끝난 전 시작은 409이고, 그 뒤에 시작한 로그인의 state를 지우지 않는다.
+  fake.slow.register = 300;
+  const startingA = call('POST', `/v1/connections/${id}/oauth/start`);
+  await sleep(50);
+  fake.slow.register = 0;
+  const c = await login(id);
+  const lateStart = await startingA;
+  assert.deepEqual([lateStart.status, lateStart.json.error?.code], [409, 'oauth_changed']);
+  assert.match((await call('GET', c.callback, '')).location ?? '', /result=authorized/);
+});
+
+test('X11 첫 로그인 중 끊기: 코드 교환 중에 끊으면 늦게 온 토큰으로 연결을 만들지 않는다', async () => {
+  const id = await newConnection('첫로그인');
+  const handle = handleOf((await call('GET', (await login(id)).callback, '')).location);
+  fake.slow.code = 300;
+  try {
+    const finishing = finish(id, handle);
+    await sleep(50);
+    assert.equal((await call('DELETE', `/v1/connections/${id}/oauth`)).status, 200);
+    const late = await finishing;
+    assert.deepEqual([late.status, late.json.error?.code], [409, 'oauth_changed']);
+  } finally {
+    fake.slow.code = 0;
+  }
+  assert.equal((await conn(id))?.oauth ?? null, null);
+});
+
+test('X12 늦은 거절: 거절되기 전에 다시 로그인했으면 메타데이터가 같아도 새 로그인을 다시 로그인 필요로 바꾸지 않는다', async () => {
+  const s = myStore();
+  const id = await newConnection('거절');
+  s.setBotConnections('assistant', [id]);
+  const logins = new PendingLogins('https://agent.example.com');
+  // 두 로그인에 같은 시각을 주면 만료 시각까지 메타데이터가 같다. 실행 때는 만료가 60초 안이라 갱신한다.
+  const at = Date.now() - 3600_000 + 10_000;
+  const signIn = async () => {
+    const { authorizeUrl } = await s.oauthStart(id, logins, at);
+    const back = new URL((await fetch(authorizeUrl, { redirect: 'manual' })).headers.get('location') ?? '');
+    const p = logins.take(back.searchParams.get('state') ?? '', at);
+    assert.ok(p);
+    return s.oauthFinish(p, back.searchParams.get('code') ?? '', at);
+  };
+  await signIn();
+  const metaA = oauthJson(id);
+  fake.refresh = 'invalid_grant';
+  fake.slow.refresh = 300;
+  try {
+    const failing = s.forRun(['assistant']);
+    await sleep(50);
+    await signIn(); // 같은 서비스에 다시 로그인
+    assert.equal(oauthJson(id), metaA, '두 로그인의 메타데이터가 같다');
+    assert.deepEqual(await failing, []);
+  } finally {
+    fake.refresh = 'ok';
+    fake.slow.refresh = 0;
+  }
+  assert.equal((await conn(id))?.oauth?.status, 'connected');
+  assert.match(logged.join('\n'), new RegExp(`#${id}\\)을 이번 실행에서 뺐어요: oauth_changed`));
+});
+
+test('X13 수명 0: 갱신으로 받은 접근 토큰이 이미 만료면 실행에 넘기지 않고, 돌려받은 갱신 토큰은 저장한다', async () => {
+  const s = myStore();
+  const id = await newConnection('수명0');
+  s.setBotConnections('assistant', [id]);
+  fake.ttl = 30;
+  assert.equal((await connect(id)).status, 200);
+  fake.ttl = 0;
+  try {
+    assert.deepEqual(await s.forRun(['assistant']), []);
+  } finally {
+    fake.ttl = 3600;
+  }
+  assert.match(logged.join('\n'), new RegExp(`#${id}\\)을 이번 실행에서 뺐어요: oauth_token_expired`));
+  assert.equal((await conn(id))?.oauth?.status, 'connected', '갱신 토큰은 살아 있다');
+  // 회전된 갱신 토큰을 저장했으니 다음 실행에서 다시 갱신해 새 토큰을 쓴다.
+  const run = await s.forRun(['assistant']);
+  assert.deepEqual(run[0]?.headers, { Authorization: `Bearer ${lastIssued('at')}` });
+});
+
+test('X14 지우기: 없는 연결 번호는 메모리에 기록을 남기지 않고, 지운 연결의 기록도 정리한다', async () => {
+  const s = myStore();
+  const memory = s as unknown as { authGens: Map<number, number>; attempts: Map<number, number> };
+  for (const n of [987_654, 987_655])
+    assert.equal((await call('DELETE', `/v1/connections/${n}`)).status, 404);
+  assert.ok(!memory.authGens.has(987_654) && !memory.authGens.has(987_655));
+  const id = await newConnection('정리');
+  s.setBotConnections('assistant', [id]);
+  fake.ttl = 30;
+  assert.equal((await connect(id)).status, 200);
+  assert.ok(memory.authGens.has(id) && memory.attempts.has(id));
+  // 갱신이 잠깐 실패하는 사이 지워도 전 토큰을 이번 실행에 넘기지 않는다.
+  Object.assign(fake, { refresh: 'error', ttl: 3600 });
+  fake.slow.refresh = 300;
+  try {
+    const running = s.forRun(['assistant']);
+    await sleep(50);
+    assert.equal((await call('DELETE', `/v1/connections/${id}`)).status, 200);
+    assert.deepEqual(await running, []);
+  } finally {
+    fake.refresh = 'ok';
+    fake.slow.refresh = 0;
+  }
+  assert.ok(!memory.authGens.has(id) && !memory.attempts.has(id));
 });
 
 /** 토큰 주소 흉내. 받은 Host 헤더를 기록하고 body를 그대로 답한다. */
