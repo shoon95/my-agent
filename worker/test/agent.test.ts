@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { query } from '@anthropic-ai/claude-agent-sdk';
@@ -39,10 +39,27 @@ test('파일 도구는 작업 폴더 안만 허용하고, 링크로 밖을 가�
     assert.equal(checkPaths(tool, input, dir).behavior, 'deny', `${tool} ${JSON.stringify(input)}`);
 });
 
+test('~로 시작하는 경로(홈 폴더로 풀림)는 모든 경로 칸에서 거절한다', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-home-'));
+  for (const [tool, input] of [
+    ['Read', { file_path: '~' }],
+    ['Read', { file_path: '~/.ssh/id_rsa' }],
+    ['Read', { file_path: '~\\.ssh\\id_rsa' }],
+    ['Write', { file_path: '~/.config/my-agent-worker/config.json' }],
+    ['Edit', { file_path: '~/.zshrc' }],
+    ['Glob', { path: '~/.ssh', pattern: '*' }],
+    ['Glob', { pattern: '~/**' }],
+    ['Grep', { path: '~' }],
+    ['Grep', { path: '~/', glob: '*.key' }],
+  ] as const)
+    assert.equal(checkPaths(tool, input, dir).behavior, 'deny', `${tool} ${JSON.stringify(input)}`);
+});
+
 test('파일 도구로 .git 안(훅·설정)은 고칠 수 없다. 읽기는 된다', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-git-'));
   mkdirSync(join(dir, '.git', 'hooks'), { recursive: true });
-  for (const f of ['.git/hooks/post-commit', '.git/config', 'sub/.git/x'])
+  // 대소문자를 가리지 않는 파일 시스템에서는 .GIT/config도 .git/config다.
+  for (const f of ['.git/hooks/post-commit', '.git/config', 'sub/.git/x', '.GIT/config', '.Git/HEAD'])
     for (const tool of ['Write', 'Edit'])
       assert.equal(checkPaths(tool, { file_path: f }, dir).behavior, 'deny', f);
   assert.equal(checkPaths('Read', { file_path: '.git/config' }, dir).behavior, 'allow');
@@ -64,7 +81,16 @@ test('SDK 옵션: 도구·샌드박스·설정 무시·토큰을 넘기지 않�
   assert.deepEqual(o.settingSources, []);
   assert.equal(o.sandbox?.enabled, true);
   assert.equal(o.sandbox?.allowUnsandboxedCommands, false);
-  assert.ok(o.sandbox?.filesystem?.denyRead?.some((p) => p.endsWith('.ssh')));
+  // git 자격 증명 저장 파일과 Claude 로그인 정보도 Bash가 읽지 못한다.
+  const home = homedir();
+  for (const p of [
+    '.ssh',
+    '.git-credentials',
+    '.config/git/credentials',
+    '.claude/.credentials.json',
+    '.claude.json',
+  ])
+    assert.ok(o.sandbox?.filesystem?.denyRead?.includes(join(home, p)), p);
   // .git 전체(commondir·config.worktree·info 등으로 설정을 끼워 넣지 못하게)
   assert.deepEqual(o.sandbox?.filesystem?.denyWrite, ['/w/jobs/3/.git']);
   assert.equal(o.env?.MY_AGENT_WORKER_TOKEN, undefined);

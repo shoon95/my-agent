@@ -15,8 +15,24 @@ export const NETWORK_HOSTS = (
   'registry.npmjs.org registry.yarnpkg.com pypi.org files.pythonhosted.org ' +
   'index.crates.io static.crates.io proxy.golang.org sum.golang.org'
 ).split(' ');
-/** Bash가 읽지 못하는 곳(홈 기준): 자격 증명과 작업자 설정 */
-const SECRET_PATHS = ['.ssh', '.aws', '.gnupg', '.netrc', '.npmrc', '.config/gh', '.config/my-agent-worker'];
+/**
+ * Bash가 읽지 못하는 곳(홈 기준): 자격 증명(git 자격 증명 저장 파일, Claude 로그인 포함)과 작업자 설정.
+ * ~/.claude는 폴더 전체가 아니라 로그인 파일만 막는다. Bash가 실행 전에 이 폴더의 셸 준비 파일을 읽기 때문이다.
+ * 파일 도구는 이 목록을 쓰지 않는다. checkPaths가 작업 폴더 밖을 통째로 막아 이 목록보다 넓게 막는다.
+ */
+const SECRET_PATHS = [
+  '.ssh',
+  '.aws',
+  '.gnupg',
+  '.netrc',
+  '.npmrc',
+  '.git-credentials',
+  '.config/git/credentials',
+  '.config/gh',
+  '.config/my-agent-worker',
+  '.claude/.credentials.json',
+  '.claude.json',
+];
 
 export type AgentRun = { dir: string; offer: Offer; model: string; signal: AbortSignal };
 export type AgentResult = { ok: true; text: string } | { ok: false; error: string };
@@ -158,8 +174,11 @@ export function checkPaths(tool: string, input: Record<string, unknown>, cwd: st
   for (const field of fields) {
     const value = input[field];
     if (typeof value !== 'string' || !value) continue;
+    // 파일 도구는 ~(~/, ~\ 포함)를 홈 폴더로 푼다. path.resolve는 ~를 보통 폴더 이름으로 보므로 따로 막는다.
+    if (value.startsWith('~'))
+      return { behavior: 'deny', message: `~로 시작하는 경로는 쓸 수 없어요(홈 폴더로 풀려요): ${value}` };
     if (field === 'pattern' || field === 'glob') {
-      if (path.isAbsolute(value) || value.split(/[\\/]/).includes('..') || value.startsWith('~'))
+      if (path.isAbsolute(value) || value.split(/[\\/]/).includes('..'))
         return { behavior: 'deny', message: `작업 폴더 밖을 가리키는 패턴은 쓸 수 없어요: ${value}` };
       continue;
     }
@@ -167,7 +186,9 @@ export function checkPaths(tool: string, input: Record<string, unknown>, cwd: st
     if (target !== root && !target.startsWith(root + path.sep))
       return { behavior: 'deny', message: `작업 폴더 밖 경로는 쓸 수 없어요: ${value}` };
     // .git 안(훅·설정)을 고치면 작업자 프로그램이 샌드박스 밖에서 부르는 git이 그것을 실행할 수 있다.
-    if ((tool === 'Write' || tool === 'Edit') && path.relative(root, target).split(path.sep).includes('.git'))
+    // macOS·Windows 기본 파일 시스템은 대소문자를 가리지 않아 .GIT/config도 같은 파일이므로 대소문자 없이 비교한다.
+    const segments = path.relative(root, target).split(path.sep);
+    if ((tool === 'Write' || tool === 'Edit') && segments.some((s) => s.toLowerCase() === '.git'))
       return { behavior: 'deny', message: `.git 폴더 안은 고칠 수 없어요: ${value}` };
   }
   return { behavior: 'allow' };
