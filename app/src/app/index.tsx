@@ -9,7 +9,7 @@ import { useChat, useThreads } from '@/features/chat/chat';
 import { isBusy, lastMessage } from '@/features/chat/state';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 
-/** 첫 화면: 봇 목록. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. */
+/** 첫 화면: 봇 목록. 봇마다 마지막 메시지와 답하는 중인지를 보여 주고, 누르면 그 봇과의 대화로 간다. 맨 아래에서 새 봇을 만든다. */
 export default function Home() {
   const c = useTheme();
   const { user, avatarColor, signOut } = useAuth();
@@ -53,11 +53,20 @@ export default function Home() {
         <NavChip label="승인" count={pending} onPress={() => router.push('/approvals')} />
         <NavChip label="예약" onPress={() => router.push('/routines')} />
         <NavChip label="사용량" onPress={() => router.push('/usage')} />
+        <NavChip label="기억" onPress={() => router.push('/memory')} />
+        <NavChip label="계정" onPress={() => router.push('/account')} />
       </View>
       <FlatList
         data={bots ?? []}
         keyExtractor={(b) => b.id}
         extraData={threads}
+        ListFooterComponent={
+          bots ? (
+            <View style={{ padding: space.lg }}>
+              <Button label="새 봇 만들기" variant="outline" onPress={() => router.push('/new-bot')} />
+            </View>
+          ) : undefined
+        }
         ListEmptyComponent={
           failed ? (
             <View style={{ gap: space.md, padding: space.lg, alignItems: 'flex-start' }}>
