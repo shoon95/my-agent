@@ -28,6 +28,10 @@ const fake = {
     'openid https://www.googleapis.com/auth/calendar.events  https://www.googleapis.com/auth/userinfo.email',
   /** 갱신 답에 넣는 허락 범위(Google은 갱신 답에도 scope를 준다). 비우면 넣지 않는다 */
   refreshScope: '',
+  /** 갱신 응답을 늦추기(ms) */
+  slow: 0,
+  /** 로그인 때 id_token의 이메일 */
+  email: 'me@gmail.test',
   /** Calendar API 답(토큰을 보고 정한다) */
   api: (_s: Sent): Response => Response.json({}),
 };
@@ -51,6 +55,8 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
   sent.push(s);
   if (url === 'https://oauth2.googleapis.com/token') {
     const form = new URLSearchParams(s.body);
+    if (form.get('grant_type') === 'refresh_token' && fake.slow)
+      await new Promise((r) => setTimeout(r, fake.slow));
     if (form.get('grant_type') === 'refresh_token' && fake.refresh === 'invalid_grant')
       return Response.json({ error: 'invalid_grant' }, { status: 400 });
     if (form.get('grant_type') === 'refresh_token' && fake.refresh === 'down')
@@ -62,7 +68,7 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
       ...(form.get('grant_type') === 'authorization_code'
         ? {
             refresh_token: issue('rt'),
-            id_token: jwt({ email: 'me@gmail.test', sub: '1' }),
+            id_token: jwt({ email: fake.email, sub: '1' }),
             scope: fake.scope,
           }
         : {}),
@@ -342,6 +348,66 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
     [`Bearer ${rejected}`],
     '거절된 토큰으로 두 번 보내지 않는다',
   );
+  assert.equal(me().get(id)?.oauth?.status, 'connected');
+  me().setBotConnections('assistant', []);
+});
+
+test('X1 실행 중 다시 로그인: 실행을 만든 뒤 다른 계정으로 다시 로그인하면 그 실행의 호출은 새 계정 토큰을 받지 않는다', async () => {
+  const id = await connect();
+  me().setBotConnections('assistant', [id]);
+  const [run] = await me().forRun(['assistant']);
+  assert.ok(run?.google);
+  // 승인을 기다리는 사이 같은 연결을 회사 계정으로 다시 로그인한다.
+  fake.email = 'work@company.test';
+  const { authorizeUrl } = await me().oauthStart(id, logins);
+  const p = logins.take(new URL(authorizeUrl).searchParams.get('state') ?? '');
+  assert.ok(p);
+  await me().oauthFinish(p, 'code-2');
+  fake.email = 'me@gmail.test';
+  assert.equal(me().get(id)?.oauth?.account, 'work@company.test');
+  for (const fresh of [false, true])
+    await assert.rejects(run.google.token(fresh), (e: AppError) => e.code === 'oauth_changed');
+  // 승인한 카드가 실행돼도 Calendar API를 부르지 않는다.
+  sent.length = 0;
+  const r = await tool(
+    'create_event',
+    { summary: 'x', start: '2026-12-10T10:00:00+09:00', end: '2026-12-10T11:00:00+09:00' },
+    run.google,
+  );
+  // 입력은 올바르고, 토큰을 받는 단계에서 인증이 바뀌어 멈춘다.
+  assert.equal(r.isError, true);
+  assert.match(r.text, /인증이 바뀌었어요/);
+  assert.equal(sent.filter((x) => x.url.href.startsWith(CALENDAR_API)).length, 0);
+  // 새 실행은 새 계정으로 붙는다.
+  const [next] = await me().forRun(['assistant']);
+  assert.equal(typeof (await next?.google?.token(false)), 'string');
+  me().setBotConnections('assistant', []);
+});
+
+test('X2 겹친 갱신: 401을 받은 호출은 먼저 시작한 일반 갱신이 잠깐 실패해도 거절된 토큰을 다시 받지 않는다', async () => {
+  fake.ttl = 30; // 만료가 가까워 일반 호출도 갱신한다
+  const id = await connect();
+  me().setBotConnections('assistant', [id]);
+  const [run] = await me().forRun(['assistant']);
+  assert.ok(run?.google);
+  const current = lastIssued('at');
+  Object.assign(fake, { refresh: 'down', slow: 50 });
+  sent.length = 0;
+  try {
+    const plain = run.google.token(false);
+    const after401 = run.google.token(true);
+    // 일반 호출은 아직 살아 있는 지금 토큰을 쓰고, 401 뒤 호출은 그 토큰을 받지 않는다.
+    assert.equal(await plain, current);
+    await assert.rejects(after401, (e: AppError) => e.code !== undefined);
+    assert.equal(formOf(sent[0]).grant_type, 'refresh_token');
+    assert.equal(
+      sent.filter((x) => formOf(x).grant_type === 'refresh_token').length,
+      1,
+      '갱신은 한 번만 보낸다',
+    );
+  } finally {
+    Object.assign(fake, { ttl: 3600, refresh: 'ok', slow: 0 });
+  }
   assert.equal(me().get(id)?.oauth?.status, 'connected');
   me().setBotConnections('assistant', []);
 });

@@ -34,12 +34,15 @@ const HOSTS = new Set([
   'gmail.googleapis.com',
 ]);
 
-/** OAuthDeps.check 대신 쓴다. 위 고정 Google 주소(https)만 통과한다. */
-export async function googleCheck(raw: unknown): Promise<URL> {
+/**
+ * OAuthDeps.check 대신 쓴다. 위 고정 Google 주소(https)만 통과한다.
+ * 붙을 곳(address)은 그 이름 그대로다(고정 공개 이름이라 IP를 고정하지 않고, TLS 인증서로 상대를 확인한다).
+ */
+export async function googleCheck(raw: unknown): Promise<{ url: URL; address: string }> {
   const u = typeof raw === 'string' && URL.canParse(raw) ? new URL(raw) : undefined;
   if (u?.protocol !== 'https:' || !HOSTS.has(u.hostname) || u.port)
     throw new AppError('invalid', 'bad_url', 'Google 주소가 아니에요.');
-  return u;
+  return { url: u, address: u.hostname };
 }
 
 /** 토큰 응답의 id_token에서 이메일만 읽는다. 토큰 주소에서 TLS로 바로 받은 값이라 서명은 보지 않는다. */
@@ -117,7 +120,7 @@ export function calendarCall(deps: GoogleDeps, req: CalendarRequest): Promise<un
 
 /** 고정 Google API 주소에 한 번 보낸다. 401이면 토큰을 갱신해 한 번만 다시 보낸다. 성공하면 JSON(204면 null). */
 export async function googleCall(deps: GoogleDeps, req: GoogleRequest): Promise<unknown> {
-  const url = await googleCheck(req.url);
+  const { url } = await googleCheck(req.url);
   for (const [k, v] of Object.entries(req.query ?? {}))
     for (const x of [v].flat()) url.searchParams.append(k, x);
   let res = await send(deps, url, req, await deps.token(false));

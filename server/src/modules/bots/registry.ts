@@ -4,10 +4,14 @@ import type { Db } from '../../infra/db.ts';
 import {
   belowFloor,
   defaultGrants,
+  GITHUB_TOOLS,
+  JOB_TOOLS,
   LEVELS,
   MODEL_OPTIONS,
   type ModelOption,
   ROUTINE_TOOLS,
+  SKILL_RULE,
+  SKILL_TOOLS,
   TOOL_RESULT_RULE,
   TOOL_RULES,
   TOOL_TEXT,
@@ -38,11 +42,16 @@ export type BotInput = Partial<
 
 /**
  * 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다.
- * 루틴 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
+ * 루틴·스킬 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
+ * 작업 도구는 개발자 봇에게만 적지 않아도 열리고, 다른 봇은 설정에 적어야 열린다.
+ * GitHub 도구는 적은 봇만 쓴다(PR 정리 봇 템플릿이 적는다).
  */
 export const AVAILABLE_TOOLS: readonly string[] = [
   ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
   ...Object.values(ROUTINE_TOOLS),
+  ...Object.values(SKILL_TOOLS),
+  ...Object.values(JOB_TOOLS),
+  ...Object.values(GITHUB_TOOLS),
 ];
 /** 봇 편집 화면이 고를 수 있는 도구 하나: 이름, 보여 줄 말, 기본 단계, 가장 느슨하게 둘 수 있는 단계 */
 export type ToolOption = {
@@ -67,6 +76,8 @@ export function botOptions(): { tools: ToolOption[]; models: ModelOption[] } {
 export const DELEGATE_TOOLS = ['Agent', 'Task'] as const;
 
 export const ASSISTANT_ID = 'assistant';
+/** 기본 개발자 봇. 작업 도구(JOB_TOOLS)를 기본으로 받는다. */
+export const DEVELOPER_ID = 'developer';
 
 const DEFAULT_BOTS: Omit<Bot, 'createdAt' | 'updatedAt' | 'builtin'>[] = [
   {
@@ -90,7 +101,7 @@ const DEFAULT_BOTS: Omit<Bot, 'createdAt' | 'updatedAt' | 'builtin'>[] = [
     model: 'sonnet',
   },
   {
-    id: 'developer',
+    id: DEVELOPER_ID,
     name: '개발자',
     title: '개발',
     description: '코드를 읽고 쓰고 고친다. 작은 스크립트, 코드 설명, 파일 작업을 맡는다.',
@@ -271,7 +282,7 @@ export class BotRegistry {
       if (b.id === botId) continue;
       out[b.id] = {
         description: `${b.title}: ${b.description}`,
-        prompt: `${b.systemPrompt}\n${TOOL_RESULT_RULE}`,
+        prompt: `${b.systemPrompt}\n${TOOL_RESULT_RULE}\n${SKILL_RULE}`,
         grants: b.tools,
         model: b.model,
       };
