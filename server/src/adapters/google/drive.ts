@@ -38,6 +38,16 @@ export const MAX_MEDIA_BYTES = 1_000_000;
 
 const TEXT_APP = /^application\/(json|xml|javascript|x-yaml|yaml|x-sh|sql|csv|x-ndjson)$/;
 
+/** 글로 내용을 바꿀 수 있는 종류: Google 문서·스프레드시트와 글 파일. 그 밖의 Google 형식(프레젠테이션 등)·폴더·PDF·이미지는 아니다. */
+export function editable(mimeType: string): boolean {
+  return (
+    mimeType === DRIVE_TYPES.doc ||
+    mimeType === DRIVE_TYPES.sheet ||
+    mimeType.startsWith('text/') ||
+    TEXT_APP.test(mimeType)
+  );
+}
+
 /**
  * 파일 내용을 어떻게 받을지. Google 문서·프레젠테이션은 글로, 스프레드시트는 CSV(첫 시트)로 내보내고,
  * 글 파일은 1MB 이하일 때만 그대로 받는다. 그 밖(PDF, 이미지, 큰 파일, 폴더 등)은 읽지 않는다.

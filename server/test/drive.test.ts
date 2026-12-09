@@ -212,6 +212,11 @@ test('입력 검사: 잘못된 id·이름·종류·개수·내용은 드라이�
     ['upload', { ...ok, content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
     ['upload', { ...ok, format: 'html' }, /format/],
     ['upload', { ...ok, folderId: 'a/b' }, /folderId/],
+    ['update', { fileId: '../x', content: '본문' }, /fileId/],
+    ['update', { fileId: 'f1', content: '' }, /content/],
+    ['update', { fileId: 'f1', content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
+    ['update', { fileId: 'f1', content: '본문', format: 'html' }, /format/],
+    ['trash', { fileId: "a' or 'b" }, /fileId/],
   ];
   sent.length = 0;
   for (const [name, args, want] of cases) {
@@ -231,12 +236,71 @@ test('드라이브 오류: 403이면 다시 로그인해 드라이브 권한을 
   assert.ok(!r.text.includes(leak));
   answer = () => new Response(null, { status: 404 });
   assert.match((await tool('read', { fileId: 'f1' })).text, /파일\(또는 폴더\)을 찾지 못했어요/);
-  // 폴더를 골라 올리다 거절되면(drive.file로 쓸 수 없는 폴더) 다시 로그인 대신 폴더 없이 만들라고 안내한다.
+  // 폴더를 골라 올리다 거절되면(보기 권한만 있는 폴더) 다시 로그인 대신 폴더 없이 만들라고 안내한다.
   const up = (folderId?: string) =>
     tool('upload', { name: '메모', content: '본문', ...(folderId ? { folderId } : {}) });
   answer = () => new Response(null, { status: 403 });
   assert.match((await up('folder_1')).text, /그 폴더에 파일을 넣을 권한이 없어요.*folderId 없이/);
   assert.match((await up()).text, /다시 로그인하고 드라이브 권한을 허용/);
   answer = () => new Response(null, { status: 404 });
-  assert.match((await up('folder_1')).text, /그 폴더를 찾지 못했거나/);
+  assert.match((await up('folder_1')).text, /그 폴더를 찾지 못했어요/);
+});
+
+test('고치기: 파일 종류를 먼저 보고 문서·시트·글 파일만 전체 내용을 바꾼다. 휴지통은 trashed만 바꾼다(영구 삭제 아님)', async () => {
+  let mime = DOC;
+  answer = (s) =>
+    s.method === 'GET'
+      ? Response.json({
+          id: 'f1',
+          name: '회의록',
+          mimeType: mime,
+          webViewLink: 'https://docs.google.com/document/d/f1',
+        })
+      : Response.json({ id: 'f1', name: '회의록', mimeType: mime, trashed: true });
+  sent.length = 0;
+  const r = await tool('update', { fileId: 'f1', content: '고친 회의록\n둘째 줄', format: 'markdown' });
+  assert.equal(r.isError, undefined, r.text);
+  assert.match(r.text, /내용을 바꿨어요.*버전 기록/);
+  const [meta, up] = sent;
+  assert.equal(meta?.method, 'GET');
+  assert.equal(up?.method, 'PATCH');
+  assert.equal(`${up?.url.origin}${up?.url.pathname}`, `${DRIVE_UPLOAD_API}/files/f1`);
+  assert.equal(up?.url.searchParams.get('uploadType'), 'multipart');
+  assert.match(up?.headers['content-type'] ?? '', /^multipart\/related; boundary=/);
+  assert.ok(up?.body.includes('Content-Type: text/markdown'));
+  assert.ok(up?.body.includes('고친 회의록\n둘째 줄'));
+
+  // 프레젠테이션·폴더·PDF는 글로 바꾸지 않는다(종류만 보고 바꾸기 요청은 보내지 않는다).
+  for (const m of [
+    'application/vnd.google-apps.presentation',
+    'application/vnd.google-apps.folder',
+    'application/pdf',
+  ]) {
+    mime = m;
+    sent.length = 0;
+    const no = await tool('update', { fileId: 'f1', content: '본문' });
+    assert.equal(no.isError, true, m);
+    assert.match(no.text, /글로 내용을 바꿀 수 없어요/);
+    assert.deepEqual(
+      sent.map((x) => x.method),
+      ['GET'],
+      m,
+    );
+  }
+  mime = 'text/plain';
+  assert.equal((await tool('update', { fileId: 'f1', content: '본문' })).isError, undefined);
+
+  sent.length = 0;
+  const t = await tool('trash', { fileId: 'f1' });
+  assert.equal(t.isError, undefined, t.text);
+  assert.match(t.text, /휴지통으로 옮겼어요.*30일/);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.method, 'PATCH');
+  assert.equal(`${sent[0]?.url.origin}${sent[0]?.url.pathname}`, `${DRIVE_API}/files/f1`);
+  assert.deepEqual(JSON.parse(sent[0]?.body ?? '{}'), { trashed: true });
+  assert.ok(!sent.some((x) => x.method === 'DELETE'), '영구 삭제는 하지 않는다');
+
+  // 보기 권한만 있는 파일: 바꿀 권한이 없다고 안내한다.
+  answer = () => new Response(null, { status: 403 });
+  assert.match((await tool('trash', { fileId: 'f1' })).text, /바꿀 권한이 없어요/);
 });

@@ -9,6 +9,7 @@ import {
 } from '../../adapters/google/api.ts';
 import {
   type DriveType,
+  editable,
   kindOf,
   MAX_MEDIA_BYTES,
   multipart,
@@ -20,8 +21,8 @@ import { AppError } from '../../core/errors.ts';
 import { attempt } from './google.ts';
 
 /**
- * Google 연결의 드라이브 도구. 찾기·읽기는 바로, 올리기는 승인 카드를 거친다(단계는 google.ts GOOGLE_TOOLS 힌트).
- * 새 파일 만들기만 두고 덮어쓰기·지우기·공유 바꾸기 도구는 두지 않는다.
+ * Google 연결의 드라이브 도구. 찾기·읽기는 바로, 올리기는 기본으로 승인 카드를 거친다(단계는 google.ts GOOGLE_TOOLS 힌트).
+ * 기존 파일 내용 바꾸기·휴지통 옮기기는 언제나 승인 카드를 거친다(하한 ask). 영구 삭제·공유 바꾸기 도구는 두지 않는다.
  */
 
 /** 모델에게 돌려주는 파일 글 앞에 붙인다. 파일은 남이 만들어 공유했을 수 있어 지시가 섞여 있을 수 있다. */
@@ -36,13 +37,22 @@ const DRIVE: GoogleRequest['service'] = {
   },
 };
 
-/** 폴더를 골라 올릴 때. 이 앱이 만들지 않은 폴더는 drive.file 범위로 쓸 수 없어 Google이 403·404로 거절한다. */
+/** 폴더를 골라 올릴 때. 보기 권한만 공유받은 폴더 등은 Google이 403·404로 거절한다. */
 const DRIVE_FOLDER: GoogleRequest['service'] = {
   ...DRIVE,
   errors: {
     ...DRIVE.errors,
-    403: '그 폴더에 파일을 넣을 권한이 없어요. 이 앱은 직접 만든 파일·폴더에만 쓸 수 있어요. folderId 없이 내 드라이브 맨 위에 만들 수 있어요.',
-    404: '그 폴더를 찾지 못했거나 이 앱이 쓸 수 없는 폴더예요. folderId 없이 내 드라이브 맨 위에 만들 수 있어요.',
+    403: '그 폴더에 파일을 넣을 권한이 없어요(보기 권한만 있는 폴더일 수 있어요). folderId 없이 내 드라이브 맨 위에 만들 수 있어요.',
+    404: '그 폴더를 찾지 못했어요. folderId 없이 내 드라이브 맨 위에 만들 수 있어요.',
+  },
+};
+
+/** 기존 파일을 바꾸거나 옮길 때. 보기 권한만 있는 파일은 Google이 403으로 거절한다. */
+const DRIVE_EDIT: GoogleRequest['service'] = {
+  ...DRIVE,
+  errors: {
+    ...DRIVE.errors,
+    403: '그 파일을 바꿀 권한이 없어요(보기 권한만 있는 파일일 수 있어요). 권한이 없다는 안내가 계속되면 연결에서 다시 로그인해 드라이브 권한을 허용해 주세요.',
   },
 };
 
@@ -164,7 +174,7 @@ export function driveTools(deps: GoogleDeps) {
     ),
     tool(
       'drive_upload',
-      '드라이브에 새 파일을 만든다(기존 파일은 바꾸지 않는다). asGoogleDoc이면 Google 문서·스프레드시트로 바꿔 만든다. 사용자가 앱에서 승인해야 만들어진다.',
+      '드라이브에 새 파일을 만든다(기존 파일은 바꾸지 않는다). asGoogleDoc이면 Google 문서·스프레드시트로 바꿔 만든다. 기본(ask)은 사용자가 앱에서 승인해야 만들어지고, 봇 설정에서 review로 두면 자동 검토 결과에 따라 만든다.',
       {
         name: z.string().describe('파일 이름(200자까지, 한 줄, / 없이)'),
         content: z.string().describe(`내용(글, ${MAX_UPLOAD.toLocaleString()}자까지)`),
@@ -196,6 +206,57 @@ export function driveTools(deps: GoogleDeps) {
           })) as File;
           const made = summary(r);
           return `파일을 만들었어요(이름: ${made.name ?? name}, 종류: ${made.type || '?'}, id: ${made.id ?? '?'}, 링크: ${made.link ?? '없음'}).`;
+        }),
+    ),
+    tool(
+      'drive_update',
+      '드라이브에 있는 파일의 내용을 이 글로 바꾼다(전체를 바꾼다. Google 문서·스프레드시트는 서식이 사라진다). 이전 내용은 드라이브의 버전 기록에 남는다. 사용자가 앱에서 승인해야 바뀐다.',
+      {
+        fileId: z.string().describe('drive_search에서 본 파일 id'),
+        content: z
+          .string()
+          .describe(`새 내용(글, ${MAX_UPLOAD.toLocaleString()}자까지). 고친 부분만이 아니라 파일 전체 내용`),
+        format: z
+          .enum(FORMATS)
+          .optional()
+          .describe('내용 형식(text·markdown·csv, 기본 text). 스프레드시트는 csv'),
+      },
+      (a) =>
+        attempt(async () => {
+          const id = fileId(a.fileId);
+          if (typeof a.content !== 'string' || !a.content.length || a.content.length > MAX_UPLOAD)
+            throw bad(`content는 1~${MAX_UPLOAD.toLocaleString()}자 글이에요.`);
+          const format = UPLOAD_FORMATS[oneOf(a.format, FORMATS, 'format', 'text')];
+          const meta = (await call('GET', file(id), { query: { fields: META_FIELDS } })) as File;
+          const head = summary(meta);
+          if (!editable(str(meta.mimeType, 200) ?? ''))
+            throw bad(
+              `이 종류(${head.type || '알 수 없음'})는 글로 내용을 바꿀 수 없어요. Google 문서·스프레드시트·글 파일만 바꿔요.`,
+            );
+          const r = (await googleCall(deps, {
+            method: 'PATCH',
+            url: `${DRIVE_UPLOAD_API}${file(id)}`,
+            query: { uploadType: 'multipart', fields: 'id,name,mimeType,webViewLink' },
+            rawBody: multipart({}, a.content, format.type),
+            service: DRIVE_EDIT,
+          })) as File;
+          const done = summary(r);
+          return `파일 내용을 바꿨어요(이름: ${done.name ?? head.name ?? '?'}, id: ${id}, 링크: ${done.link ?? head.link ?? '없음'}). 이전 내용은 드라이브 버전 기록에 있어요.`;
+        }),
+    ),
+    tool(
+      'drive_trash',
+      '드라이브 파일(또는 폴더)을 휴지통으로 옮긴다(영구 삭제가 아니라 30일 안에 드라이브에서 되살릴 수 있다). 사용자가 앱에서 승인해야 옮겨진다.',
+      { fileId: z.string().describe('drive_search에서 본 파일 id') },
+      (a) =>
+        attempt(async () => {
+          const id = fileId(a.fileId);
+          const r = (await call('PATCH', file(id), {
+            query: { fields: 'id,name,mimeType,trashed' },
+            body: { trashed: true },
+            service: DRIVE_EDIT,
+          })) as File;
+          return `휴지통으로 옮겼어요(이름: ${str(r?.name) ?? '?'}, id: ${id}). 드라이브 휴지통에서 30일 안에 되살릴 수 있어요.`;
         }),
     ),
   ];

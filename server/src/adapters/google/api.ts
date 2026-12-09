@@ -23,8 +23,8 @@ export const GOOGLE_OAUTH: OAuthServer = {
     'https://www.googleapis.com/auth/calendar.events',
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/gmail.compose',
-    'https://www.googleapis.com/auth/drive.readonly',
-    'https://www.googleapis.com/auth/drive.file',
+    // 사용자 결정(2026-12-09): 드라이브 전체 읽기, 승인 뒤 기존 파일 고치기·휴지통 옮기기.
+    'https://www.googleapis.com/auth/drive',
   ].join(' '),
 };
 

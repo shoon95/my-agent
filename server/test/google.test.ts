@@ -208,7 +208,7 @@ test('로그인: 찾기·등록 없이 Google 인가 주소(offline·consent·PK
     scope: [
       'openid email https://www.googleapis.com/auth/calendar.events',
       'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose',
-      'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/drive',
     ].join(' '),
     access_type: 'offline',
     prompt: 'consent',
@@ -269,7 +269,7 @@ test('갱신·끊기: 설정의 클라이언트로 갱신하고, 거절되면 �
     [1, 'refresh_token', google.clientId, CLIENT_SECRET],
   );
   assert.ok(run?.google);
-  assert.deepEqual([run.headers, run.tools.length], [{}, 12]);
+  assert.deepEqual([run.headers, run.tools.length], [{}, 14]);
   assert.deepEqual(me().get(id)?.oauth?.scopes, [
     'openid',
     'https://www.googleapis.com/auth/calendar.events',
@@ -301,7 +301,18 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   assert.equal(kit.sendsOut, false, 'Google 도구는 Google API로만 간다(보내기·쓰기는 ask 하한)');
   const levels = kit.withDefaults([]).map((g) => g.level);
   const calendar = ['review', 'review', 'ask', 'ask', 'ask'];
-  assert.deepEqual(levels, [...calendar, 'review', 'review', 'ask', 'ask', 'review', 'review', 'ask']);
+  assert.deepEqual(levels, [
+    ...calendar,
+    'review',
+    'review',
+    'ask',
+    'ask',
+    'review',
+    'review',
+    'ask',
+    'ask',
+    'ask',
+  ]);
   const raised = kit.withDefaults([{ name: `mcp__c${id}__calendar_delete_event`, level: 'always' }]);
   assert.equal(raised.find((g) => g.name.endsWith('delete_event'))?.level, 'ask');
   const server = kit.build([`mcp__c${id}__calendar_list_events`]) as { type: string; name: string };
@@ -330,6 +341,9 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   assert.deepEqual([set('gmail_search', 'always'), set('gmail_read', 'always')], ['ok', 'ok']);
   // 드라이브: 올리기는 always로 내릴 수 없고, 찾기·읽기는 always까지 풀 수 있다.
   assert.deepEqual(each('drive_upload'), ['below_floor', 'ok', 'ok']);
+  // 기존 파일 내용 바꾸기·휴지통 옮기기는 ask 아래로 내릴 수 없다(언제나 앱 승인).
+  assert.deepEqual(each('drive_update'), ['below_floor', 'below_floor', 'ok']);
+  assert.deepEqual(each('drive_trash'), ['below_floor', 'below_floor', 'ok']);
   assert.deepEqual([set('drive_search', 'always'), set('drive_read', 'always')], ['ok', 'ok']);
 
   // 도구 호출마다 저장소에서 토큰을 받고, API가 401이면 Google에서 갱신한 토큰으로 다시 보낸다.
