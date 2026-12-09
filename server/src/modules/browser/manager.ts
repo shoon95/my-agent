@@ -1,7 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type BrowserContext, chromium, type ElementHandle, type Locator, type Page } from 'playwright';
+import {
+  type BrowserContext,
+  chromium,
+  type ElementHandle,
+  type Frame,
+  type Locator,
+  type Page,
+} from 'playwright';
 import { AppError } from '../../core/errors.ts';
 import type { LoginField } from '../logins/service.ts';
 import { BLOCK_HEADER, BLOCK_MARK, type GuardProxy, startGuardProxy, type UrlGuard } from './proxy.ts';
@@ -121,6 +128,8 @@ export class BrowserProfile {
   private readonly hidden = new Set<string>();
   /** hidden 중 비밀번호·인증 코드. 화면에 보이는 동안은 스크린샷을 주지 않는다(이미지는 가릴 수 없어서). */
   private readonly secrets = new Set<string>();
+  /** 비밀 값을 넣은 뒤 봇이 새로 열기(open) 전까지는 스크린샷을 주지 않는다(하위 프레임·캔버스에 보일 수 있어 이미지는 검사할 수 없다). */
+  private shotBlocked = false;
   private timer?: NodeJS.Timeout;
   private ended?: Promise<void>;
 
@@ -161,6 +170,7 @@ export class BrowserProfile {
     return this.run(async () => {
       const page = this.page() ?? (await this.context.newPage());
       await goto(page, url.href, this.limits.navTimeoutMs);
+      this.shotBlocked = false;
       return await summary(page, (t) => this.mask(t));
     });
   }
@@ -237,18 +247,23 @@ export class BrowserProfile {
   screenshot(): Promise<{ data: string; title: string; url: string }> {
     return this.run(async () => {
       const page = this.need();
-      if (this.secrets.size > 0) {
-        // 페이지 글과 입력칸 값을 이 프로세스로 읽어 비교한다(비밀 값을 페이지 스크립트에 넘기지 않는다). 못 읽으면 주지 않는다.
+      const onScreen = new AppError(
+        'forbidden',
+        'secret_on_screen',
+        '서버가 넣은 비밀번호·인증 코드가 화면에 보일 수 있어 스크린샷을 주지 않아요. browser_read로 글을 읽거나, 다른 페이지를 browser_open으로 연 뒤 찍어 주세요.',
+      );
+      if (this.shotBlocked) throw onScreen;
+      // 모든 프레임의 글·입력칸 값을 이 프로세스로 읽어 비교한다(비밀 값을 페이지 스크립트에 넘기지 않는다). 못 읽으면 주지 않는다.
+      // 찍기 전과 뒤에 모두 본다(그 사이 화면이 바뀌어도 보이면 버린다).
+      const clean = async () => {
+        if (this.secrets.size === 0) return true;
         const shown = await visibleText(page).catch(() => null);
-        if (shown === null || [...this.secrets].some((v) => shown.includes(v)))
-          throw new AppError(
-            'forbidden',
-            'secret_on_screen',
-            '서버가 넣은 비밀번호·인증 코드가 화면에 보일 수 있어 스크린샷을 주지 않아요. browser_read로 글을 읽어 주세요.',
-          );
-      }
+        return shown !== null && !this.variants(this.secrets).some((v) => shown.includes(v));
+      };
       for (const quality of [60, 30]) {
+        if (!(await clean())) throw onScreen;
         const buf = await page.screenshot({ type: 'jpeg', quality });
+        if (!(await clean())) throw onScreen;
         if (buf.length <= this.limits.maxShotBytes)
           return {
             data: buf.toString('base64'),
@@ -280,7 +295,7 @@ export class BrowserProfile {
   fillLogin(origin: string, username: string | undefined, password: string): Promise<FillResult> {
     return this.run(async () => {
       const page = this.need();
-      const { all, infos } = await inputsOf(page);
+      const { handles, infos } = await inputsOf(page);
       const f = pickLogin(infos);
       if (!f)
         throw new AppError(
@@ -292,8 +307,9 @@ export class BrowserProfile {
       this.hide(password);
       await secretFill(async () => {
         // 고른 그 요소에 묶어 넣는다(순서로 다시 찾지 않는다). 그 사이 페이지가 바뀌면 요소가 문서에서 떨어져 넣기가 실패한다.
-        const user = username !== undefined && f.user ? await bound(all.nth(f.user.k)) : undefined;
-        const pw = await bound(all.nth(f.pw.k));
+        const user = username !== undefined && f.user ? handles[f.user.k] : undefined;
+        const pw = handles[f.pw.k];
+        if (!pw) throw STALE();
         if (user && username !== undefined) {
           await sameDoc(page, user, origin);
           await user.fill(username);
@@ -333,7 +349,7 @@ export class BrowserProfile {
         );
       this.hide(code);
       await secretFill(async () => {
-        const el = await bound(c.el);
+        const el = c.el;
         await sameDoc(page, el, origin);
         if ((await el.evaluate((e) => e instanceof HTMLInputElement && e.type === 'password')) !== false)
           throw STALE();
@@ -363,16 +379,38 @@ export class BrowserProfile {
 
   private hide(secret: string) {
     if (!secret) return;
+    this.shotBlocked = true;
     this.hidden.add(secret);
     this.secrets.add(secret);
   }
 
-  /** 모델에게 줄 글에서 서버가 넣은 값을 가린다. */
+  /** 값과, 화면 글처럼 공백을 정리한 값(연속 공백을 하나로, 앞뒤 공백 없이). 긴 것부터. */
+  private variants(values: Set<string>): string[] {
+    const all = new Set<string>();
+    for (const v of values) {
+      all.add(v);
+      const squeezed = v.replace(/\s+/g, ' ');
+      for (const w of [squeezed, squeezed.trim()]) if (w) all.add(w);
+    }
+    return [...all].sort((a, b) => b.length - a.length);
+  }
+
+  /**
+   * 모델에게 줄 글에서 서버가 넣은 값을 가린다(공백을 정리한 모양도). 긴 값부터 가린다(아이디가 비밀번호 앞부분이면 나머지가 남지 않게).
+   * 서버가 붙인 [ref=…] 표시는 건너뛴다(짧은 숫자 코드가 ref 번호를 깨지 않게).
+   */
   private mask(text: string): string {
-    let out = text;
-    // 긴 값부터 가린다(아이디가 비밀번호 앞부분이면 비밀번호 나머지가 남지 않게).
-    for (const v of [...this.hidden].sort((a, b) => b.length - a.length)) out = out.split(v).join('[가림]');
-    return out;
+    const values = this.variants(this.hidden);
+    if (!values.length) return text;
+    return text
+      .split(/(\[ref=\w+\])/)
+      .map((part, i) => {
+        if (i % 2 === 1) return part;
+        let out = part;
+        for (const v of values) out = out.split(v).join('[가림]');
+        return out;
+      })
+      .join('');
   }
 
   /** 닫는다. 여러 번 불러도 같은 닫기를 기다린다. */
@@ -454,7 +492,7 @@ export class BrowserProfile {
 
   /** 코드 칸: ref가 있으면 마지막 읽기의 그 칸, 없으면 일회용 코드 칸 표시·이름으로 찾고, 그래도 없으면 하나뿐인 글 칸 */
   private async codeField(page: Page, ref?: string) {
-    const { all, infos } = await inputsOf(page);
+    const { handles, infos } = await inputsOf(page);
     let k: number | undefined;
     if (ref) {
       if (!this.refOf(ref)) throw STALE();
@@ -462,11 +500,14 @@ export class BrowserProfile {
         .getByRef(ref)
         .elementHandle({ timeout: 1000 })
         .catch(() => null);
-      k = handle ? await all.evaluateAll((els, t) => els.indexOf(t as HTMLElement), handle) : -1;
+      k = handle
+        ? await page.evaluate(([t, els]) => els.indexOf(t as HTMLElement), [handle, handles] as const)
+        : -1;
       if (k < 0 || !CODE_TYPES.has(infos[k]?.type ?? '')) return undefined;
     } else k = pickCode(infos)?.k;
     const info = k === undefined ? undefined : infos[k];
-    return info && { el: all.nth(info.k), info };
+    const el = info && handles[info.k];
+    return info && el && { el, info };
   }
 
   /** 값을 넣고 제출한 뒤: ref는 더 쓸 수 없다. 넘어가기를 기다렸다가 칸이 사라졌는지(ok) 본다. */
@@ -653,7 +694,8 @@ async function summary(page: Page, mask: (text: string) => string = (t) => t): P
   // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 글만 읽는다.
   const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
   const title = await page.title().catch(() => '');
-  const body = text
+  // 공백을 정리하기 전에도 가린다(정리하면 원래 값과 모양이 달라진다). 정리한 뒤에는 정리한 모양으로 다시 가린다.
+  const body = mask(text)
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
@@ -663,7 +705,13 @@ async function summary(page: Page, mask: (text: string) => string = (t) => t): P
 
 /** 화면에 그려질 수 있는 글: 제목, 주소, 본문 글, 비밀번호 칸이 아닌 입력칸·글상자 값(열린 Shadow DOM 안도) */
 async function visibleText(page: Page): Promise<string> {
-  const inPage = await page.evaluate(() => {
+  // 하위 프레임(다른 출처 iframe 포함)도 스크린샷에 찍히므로 모든 프레임을 본다. 하나라도 못 읽으면 실패(null 처리는 호출 쪽)다.
+  const parts = await Promise.all(page.frames().map((f) => frameText(f)));
+  return `${parts.join('\n')}\n${page.url()}`;
+}
+
+async function frameText(frame: Frame): Promise<string> {
+  const inPage = await frame.evaluate(() => {
     const out: string[] = [];
     const walk = (root: Document | ShadowRoot) => {
       for (const el of Array.from(root.querySelectorAll('*'))) {
@@ -677,7 +725,7 @@ async function visibleText(page: Page): Promise<string> {
     out.push(document.body?.innerText ?? '', document.title);
     return out.join('\n');
   });
-  return `${inPage}\n${page.url()}`;
+  return `${inPage}\n${frame.url()}`;
 }
 
 const REF_HELP = '누르기·입력은 아래 [ref=…] 값을 browser_click·browser_type의 ref로 줘요.';
@@ -816,13 +864,6 @@ function sameOrigin(page: Page, origin: string) {
     );
 }
 
-/** 칸을 지금 그 DOM 요소에 묶는다. 없으면 페이지가 바뀐 것이다. */
-async function bound(el: Locator): Promise<ElementHandle<HTMLElement | SVGElement>> {
-  const h = await el.elementHandle({ timeout: 1000 }).catch(() => null);
-  if (!h) throw STALE();
-  return h;
-}
-
 /**
  * 값을 넣기 직전 검사: 지금 탭과 그 요소가 든 문서가 모두 요청한 사이트(origin)이고, 요소가 아직 문서에 붙어 있다.
  * 요소에 묶어 넣으므로 이 검사 뒤 페이지가 이동하면 넣기는 떨어진 요소에서 실패한다(새 문서의 칸으로 가지 않는다).
@@ -870,25 +911,31 @@ type InputInfo = {
 const USER_TYPES = new Set(['text', 'email', 'tel']);
 const CODE_TYPES = new Set(['text', 'tel', 'number']);
 
-/** 지금 탭(바깥 문서만, iframe 안은 보지 않는다)의 보이는 input들 */
-async function inputsOf(page: Page): Promise<{ all: Locator; infos: InputInfo[] }> {
-  const all = page.locator('input').filter({ visible: true });
-  const infos = await all.evaluateAll((els) =>
-    els.map((e, k) => {
-      const i = e as HTMLInputElement;
-      // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 칸 이름만 쓴다.
-      const label = i.labels?.[0]?.innerText || i.getAttribute('aria-label') || i.placeholder || i.name || '';
-      const shown = label.replace(/\s+/g, ' ').trim().slice(0, 40);
-      return {
-        ...{ k, type: i.type, ac: i.autocomplete, label: shown },
-        form: i.form ? Array.from(document.forms).indexOf(i.form) : -1,
-        // 칸 이름까지 넣어, 속성 없는 코드 칸과 다음 화면의 속성 없는 검색창을 같은 칸으로 보지 않는다.
-        key: [i.name, i.id, i.autocomplete, shown].join('|'),
-        off: i.disabled || i.readOnly,
-      };
-    }),
+/**
+ * 지금 탭(바깥 문서만, iframe 안은 보지 않는다)의 보이는 input들. 요소 핸들을 먼저 잡고 그 핸들에서 속성을 읽는다
+ * (고른 칸에 그대로 넣으려고. 순서로 다시 찾으면 그 사이 앞에 생긴 다른 칸에 넣을 수 있다).
+ */
+async function inputsOf(page: Page): Promise<{ handles: ElementHandle<Node>[]; infos: InputInfo[] }> {
+  const handles = await page.locator('input').filter({ visible: true }).elementHandles();
+  const infos = await page.evaluate(
+    (els) =>
+      els.map((e, k) => {
+        const i = e as HTMLInputElement;
+        // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 칸 이름만 쓴다.
+        const label =
+          i.labels?.[0]?.innerText || i.getAttribute('aria-label') || i.placeholder || i.name || '';
+        const shown = label.replace(/\s+/g, ' ').trim().slice(0, 40);
+        return {
+          ...{ k, type: i.type, ac: i.autocomplete, label: shown },
+          form: i.form ? Array.from(document.forms).indexOf(i.form) : -1,
+          // 칸 이름까지 넣어, 속성 없는 코드 칸과 다음 화면의 속성 없는 검색창을 같은 칸으로 보지 않는다.
+          key: [i.name, i.id, i.autocomplete, shown].join('|'),
+          off: i.disabled || i.readOnly,
+        };
+      }),
+    handles,
   );
-  return { all, infos };
+  return { handles, infos };
 }
 
 /** 로그인 칸: 첫 비밀번호 칸과, 같은 폼에서 그 앞에 있는 아이디 칸(자동완성 username·email이 먼저, 없으면 바로 앞 칸) */

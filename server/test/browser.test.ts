@@ -1042,3 +1042,69 @@ test(
     }
   },
 );
+
+test(
+  '실제 브라우저: 짧은 코드는 ref 번호를 깨지 않는다. 공백이 겹친 비밀번호도 가린다. 비밀 값을 넣은 뒤에는 새로 열기 전까지, 하위 프레임에 보여도 스크린샷을 주지 않는다',
+  real,
+  async () => {
+    const page = (title: string, body: string) =>
+      `<!doctype html><title>${title}</title><body>${body}</body>`;
+    const s = await site(async (req, res) => {
+      let body = '';
+      for await (const c of req) body += c;
+      const f = new URLSearchParams(body);
+      if (req.url === '/code' && req.method === 'POST')
+        return html(
+          res,
+          page(
+            '완료',
+            `<p>코드 확인됨</p>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
+          ),
+        );
+      if (req.url === '/code')
+        return html(
+          res,
+          page('코드', '<form method=post action=/code><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url === '/login' && req.method === 'POST')
+        return html(res, page('오류', `<pre>입력: ${f.get('p')}</pre><p>다시 해 주세요</p>`));
+      if (req.url === '/frame') return html(res, page('프레임', '<p>틀린 코드 135</p>'));
+      if (req.url === '/outer') return html(res, page('바깥', '<iframe src="/frame"></iframe>'));
+      html(
+        res,
+        page(
+          '로그인',
+          '<form method=post action=/login><input name=u autocomplete=username><input type=password name=p></form>',
+        ),
+      );
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      const origin = `http://127.0.0.1:${s.port}`;
+      await p.open(await b.url(s.port, '/code'));
+      assert.equal((await p.fillCode(origin, '135')).ok, true);
+      const read = await p.read();
+      assert.match(read, /\[ref=f1e135\]/, 'ref 번호는 가리지 않는다');
+      assert.match(read, /button "b\[가림\]"/, '페이지 글의 코드는 가린다');
+      // 넣은 페이지에서는 글에 안 보여도 찍지 않는다.
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+
+      await p.open(await b.url(s.port, '/login'));
+      const pw = 'two  spaces  pw';
+      const done = await p.fillLogin(origin, 'alice', pw);
+      assert.ok(!done.page.includes('two spaces pw') && !done.page.includes('spaces'), done.page);
+      assert.ok(!(await p.read()).includes('spaces'));
+
+      // 새로 열면 다시 찍을 수 있지만, 하위 프레임에 비밀 코드가 보이면 찍지 않는다.
+      await p.open(await b.url(s.port, '/'));
+      assert.ok((await p.screenshot()).data.length > 0);
+      await p.open(await b.url(s.port, '/outer'));
+      await new Promise((r) => setTimeout(r, 300));
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
