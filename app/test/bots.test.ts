@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Bot, BotOptions } from '../src/features/bots/api.ts';
+import {
+  applyMode,
+  changedFields,
+  checkText,
+  cloneName,
+  cloneNotice,
+  grantsOf,
+  levelsOf,
+  routineSummary,
+  saveError,
+  toolMode,
+  toolsError,
+  usedTools,
+  validateCloneName,
+} from '../src/features/bots/form.ts';
+
+/** 서버가 봇에게 보여 주는 예약 도구 이름 */
+const ROUTINE_TOOL = {
+  list: 'mcp__routines__routine_list',
+  create: 'mcp__routines__routine_create',
+  update: 'mcp__routines__routine_update',
+  delete: 'mcp__routines__routine_delete',
+} as const;
+
+const options: BotOptions = {
+  tools: [
+    { name: 'WebSearch', label: '웹 검색', summary: '', default: 'always', floor: 'always' },
+    { name: 'WebFetch', label: '웹 페이지 읽기', summary: '', default: 'always', floor: 'always' },
+    { name: 'Read', label: '파일 읽기', summary: '', default: 'always', floor: 'always' },
+    { name: 'Grep', label: '파일 내용 찾기', summary: '', default: 'always', floor: 'always' },
+    { name: 'Write', label: '파일 쓰기', summary: '', default: 'ask', floor: 'review' },
+    { name: ROUTINE_TOOL.list, label: '예약 보기', summary: '', default: 'review', floor: 'review' },
+    { name: ROUTINE_TOOL.create, label: '예약 만들기', summary: '', default: 'ask', floor: 'ask' },
+    { name: ROUTINE_TOOL.update, label: '예약 고치기', summary: '', default: 'ask', floor: 'ask' },
+    { name: ROUTINE_TOOL.delete, label: '예약 지우기', summary: '', default: 'ask', floor: 'ask' },
+  ],
+  models: [
+    { id: 'haiku', label: '빠름', summary: '' },
+    { id: 'sonnet', label: '기본', summary: '' },
+    { id: 'opus', label: '깊게', summary: '' },
+  ],
+};
+const bot = (extra: Partial<Bot> = {}): Bot => ({
+  id: 'researcher',
+  name: '리서처',
+  title: '조사',
+  description: '웹에서 자료를 찾는다.',
+  systemPrompt: '너는 조사 담당이다.',
+  tools: [
+    { name: 'WebSearch', level: 'always' },
+    { name: 'WebFetch', level: 'always' },
+  ],
+  model: 'sonnet',
+  builtin: true,
+  createdAt: 0,
+  updatedAt: 0,
+  ...extra,
+});
+const levels = (b: Bot) => levelsOf(b.tools, options);
+
+test('적지 않은 도구는 꺼져 있고, 예약 도구는 서버 기본 단계로 보이며, 보낼 때는 모두 적는다', () => {
+  const l = levels(bot());
+  assert.equal(l.Write, 'block');
+  assert.equal(l[ROUTINE_TOOL.list], 'review');
+  assert.equal(l[ROUTINE_TOOL.delete], 'ask');
+  assert.equal(grantsOf(l, options).length, options.tools.length);
+});
+
+test('방식 추정: 바꾸는 도구가 모두 기본 단계로 켜져 있으면 기본, 모두 꺼져 있으면 읽기만, 아니면 도구마다', () => {
+  // 웹만 쓰고 예약은 서버 기본으로 열려 있으며 파일 쓰기는 꺼져 있다.
+  assert.equal(toolMode(levels(bot()), options), 'custom');
+  assert.equal(toolMode({ ...levels(bot()), Write: 'ask' }, options), 'default');
+  const allRoutinesOff = Object.fromEntries(Object.values(ROUTINE_TOOL).map((name) => [name, 'block' as const]));
+  assert.equal(toolMode({ ...levels(bot()), ...allRoutinesOff }, options), 'readonly');
+  assert.equal(toolMode({ ...levels(bot()), Write: 'review' }, options), 'custom');
+  assert.equal(toolMode({ ...levels(bot()), Write: 'ask', WebSearch: 'ask' }, options), 'custom');
+});
+
+test('방식 적용: 꺼 둔 읽기 도구는 새로 켜지 않고, 기본은 바꾸는 도구를 확인 단계로 켜고, 읽기만은 끄며 둘 다 floor를 지킨다', () => {
+  const custom = { ...levels(bot()), WebSearch: 'ask' as const, Write: 'review' as const };
+  const def = applyMode(custom, options, 'default');
+  assert.deepEqual([def.WebSearch, def.Write, def[ROUTINE_TOOL.create], def.Read, def.Grep], ['always', 'ask', 'ask', 'block', 'block']);
+  const off = applyMode({ ...custom, WebFetch: 'block' }, options, 'default');
+  assert.equal(off.WebFetch, 'block');
+  const ro = applyMode(custom, options, 'readonly');
+  assert.deepEqual([ro.WebSearch, ro.WebFetch, ro.Write, ro[ROUTINE_TOOL.list], ro[ROUTINE_TOOL.create]], ['always', 'always', 'block', 'block', 'block']);
+  // 읽기만은 어떤 도구도 새로 켜지 않는다(파일 읽기는 꺼진 채).
+  assert.deepEqual([ro.Read, ro.Grep], ['block', 'block']);
+  // 읽기만으로 저장한 봇에서 기본을 고르면 바꾸는 도구가 다시 켜진다(바뀐 항목이 생긴다).
+  const back = applyMode(ro, options, 'default');
+  assert.deepEqual([back.Write, back[ROUTINE_TOOL.create]], ['ask', 'ask']);
+  assert.equal(toolMode(back, options), 'default');
+  for (const l of [def, off, ro]) assert.equal(toolsError(l, options), null);
+  assert.deepEqual(applyMode(custom, options, 'custom'), custom);
+  assert.equal(toolMode(def, options), 'default');
+  assert.equal(toolMode(ro, options), 'readonly');
+  assert.deepEqual(usedTools(ro, options), ['웹 검색 바로', '웹 페이지 읽기 바로']);
+});
+
+test('도구 단계가 floor보다 느슨하면 막는다', () => {
+  assert.equal(toolsError({ ...levels(bot()), [ROUTINE_TOOL.create]: 'review' }, options), "'예약 만들기' 도구는 '내 승인'보다 느슨하게 둘 수 없어요.");
+  assert.equal(toolsError({ ...levels(bot()), Write: 'review', [ROUTINE_TOOL.create]: 'block' }, options), null);
+});
+
+test('글 칸은 공백만으로 둘 수 없고 길이 상한이 있다', () => {
+  assert.equal(checkText('   ', '이름', 20), '이름을 적어 주세요.');
+  assert.equal(checkText('가'.repeat(21), '역할', 20), '역할은 20자까지예요.');
+  assert.equal(checkText(` ${'가'.repeat(20)} `, '역할', 20), null);
+});
+
+test('고칠 때는 준 항목 가운데 바뀐 것만 보낸다', () => {
+  const b = bot();
+  assert.deepEqual(changedFields(b, { name: b.name, tools: grantsOf(levels(b), options) }, options), {});
+  const patch = changedFields(b, { name: '조사봇', title: b.title, tools: grantsOf({ ...levels(b), Write: 'ask' }, options) }, options);
+  assert.deepEqual(Object.keys(patch).sort(), ['name', 'tools']);
+  assert.equal(patch.tools?.find((g) => g.name === 'Write')?.level, 'ask');
+  assert.deepEqual(changedFields(b, { systemPrompt: '새 지침', model: 'sonnet' }, options), { systemPrompt: '새 지침' });
+});
+
+test('허브의 예약 요약은 켜진 개수를 말한다', () => {
+  assert.equal(routineSummary([]), '없음');
+  assert.equal(routineSummary([{ enabled: true }, { enabled: false }]), '1개 켜짐');
+  assert.equal(routineSummary([{ enabled: false }, { enabled: false }]), '2개 꺼짐');
+});
+
+test('서버 오류는 알맞은 칸에 붙는다', () => {
+  assert.equal(saveError('exists', 'x').field, 'name');
+  assert.deepEqual(saveError('below_floor', '느슨해요'), { field: 'tools', text: '느슨해요' });
+  assert.deepEqual(saveError('missing', 'title가 필요해요.'), { field: null, text: 'title가 필요해요.' });
+});
+
+test('복제 이름은 "<이름> 사본"이고 길면 앞 이름을 줄이며, 안내는 옮긴 예약 수를 말한다', () => {
+  assert.equal(cloneName('리서처'), '리서처 사본');
+  const long = cloneName('가'.repeat(30));
+  assert.equal([...long].length, 20);
+  assert.equal(validateCloneName(long), null);
+  assert.equal(validateCloneName('  '), '새 봇 이름을 적어 주세요.');
+  assert.equal(validateCloneName('가'.repeat(21)), '이름은 20자까지예요.');
+  assert.equal(cloneNotice(2), '복제했어요. 예약 2개는 꺼진 채로 옮겼어요. 대화와 기억은 옮기지 않았어요.');
+  assert.equal(cloneNotice(0), '복제했어요. 대화와 기억은 옮기지 않았어요.');
+});
