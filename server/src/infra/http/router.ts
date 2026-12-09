@@ -25,6 +25,7 @@ export const STATUS_OF: Record<ErrorKind, number> = {
   not_found: 404,
   conflict: 409,
   too_many: 429,
+  unavailable: 503,
 };
 
 /** 요청 처리(경로, 본문 읽기)에서만 쓰는 오류. 규칙 코드는 AppError를 던진다. */
