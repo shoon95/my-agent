@@ -532,7 +532,7 @@ test('마지막 저장의 확인을 다시 묻는 중 끄면 fail을 보내지 �
 });
 
 test('서버가 결과 본문을 받지 않으면(400) 같은 본문을 되풀이하지 않고 받을 수 있는 짧은 사유로 바꿔 보낸다. 공백뿐인 오류는 알 수 없는 이유로 보낸다', async () => {
-  const { runner, agent, sent, status } = setup({ fail: 400 });
+  const { runner, agent, sent, status, clock } = setup({ fail: 400 });
   runner.onEvent('job', job(offer(1)));
   await settle();
   agent.finish({ ok: false, error: '   ' });
@@ -541,9 +541,36 @@ test('서버가 결과 본문을 받지 않으면(400) 같은 본문을 되풀�
   assert.match(reasons[0] ?? '', /^알 수 없는 이유로 멈췄어요/);
   assert.match(reasons[1] ?? '', /서버가 받지 않았어요/);
   assert.equal(reasons.length, 2, '거절된 본문은 다시 보내지 않는다');
+  // 짧은 결과도 거절되면 작업을 놓지 않고 간격을 두어 다시 보낸다. 서버가 받으면 놓는다.
+  assert.equal(runner.busy, 1);
   status.fail = 200;
+  await clock.advance(60_000);
+  assert.equal(sent('fail').length, 3);
+  assert.match(
+    (sent('fail')[2]?.[1] as { reason?: string } | undefined)?.reason ?? '',
+    /서버가 받지 않았어요/,
+  );
+  assert.equal(runner.busy, undefined, '서버가 받은 뒤에 작업을 놓아 다음 작업을 받을 수 있다');
+});
+
+test('재시도 묶음을 다 쓴 뒤 처음 거절(400)되어도 짧은 결과로 한 번 바꿔 보낸다', async () => {
+  const { runner, agent, sent, status, clock } = setup({ fail: 503 });
+  runner.onEvent('job', job(offer(1)));
   await settle();
-  assert.equal(runner.busy, undefined, '작업을 놓아 다음 작업을 받을 수 있다');
+  agent.finish({ ok: false, error: '테스트가 실패했어요' });
+  await settle();
+  for (const ms of [5_000, 15_000, 30_000, 60_000]) await clock.advance(ms);
+  const first = sent('fail').length;
+  assert.equal(first, 5);
+  status.fail = 400;
+  await clock.advance(60_000);
+  const reasons = sent('fail').map(([, b]) => (b as { reason: string }).reason);
+  assert.equal(reasons.length, first + 2);
+  assert.match(reasons.at(-2) ?? '', /^테스트가 실패했어요/);
+  assert.match(reasons.at(-1) ?? '', /서버가 받지 않았어요/);
+  status.fail = 200;
+  await clock.advance(60_000);
+  assert.equal(runner.busy, undefined);
 });
 
 test('보관 폴더로 옮기지 못하면 그 자리에 그대로 두었다고 알린다', async () => {

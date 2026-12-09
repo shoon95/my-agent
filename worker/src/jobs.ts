@@ -334,19 +334,27 @@ export class JobRunner {
    * 재시도를 다 쓰면 결과를 들고 같은 간격으로 계속 보낸다. 서버가 이미 받았으면 409(넘어감·끝남)로 끝난다. 끄거나 취소되면 멈춘다.
    */
   private async report(job: Running, action: 'done' | 'fail', body: Record<string, unknown>): Promise<void> {
+    const plain =
+      action === 'done'
+        ? { summary: '작업을 끝냈어요(작업자가 보낸 요약을 서버가 받지 않았어요).' }
+        : { reason: '작업이 실패했어요(작업자가 보낸 실패 사유를 서버가 받지 않았어요).' };
     let send = () => this.post(job, action, body);
+    let swapped = false;
     let r = await this.retrying(job, send);
-    // 서버가 본문을 받지 않으면(입력 검증 오류) 같은 본문을 다시 보내지 않고, 서버가 받을 수 있는 짧은 결과로 한 번 바꿔 보낸다.
-    if (r === 'invalid') {
-      const plain =
-        action === 'done'
-          ? { summary: '작업을 끝냈어요(작업자가 보낸 요약을 서버가 받지 않았어요).' }
-          : { reason: '작업이 실패했어요(작업자가 보낸 실패 사유를 서버가 받지 않았어요).' };
-      send = () => this.post(job, action, plain);
-      r = await this.retrying(job, send);
-    }
-    while (r === 'error' && !this.closing && !this.stopped(job)) {
-      this.d.log(`작업 #${job.offer.id}: 결과(${action})를 아직 보내지 못해 계속 보내요.`);
+    // 서버가 받을 때까지(또는 종료·취소까지) 작업을 놓지 않는다. 놓으면 서버는 작업자가 켜져 있는 동안 그 작업을 회수하지 않는다.
+    while (r !== 'ok' && r !== 'gone' && !this.closing && !this.stopped(job)) {
+      // 본문을 받지 않으면(입력 검증 오류) 언제 처음 거절되든 같은 본문을 되풀이하지 않고, 받을 수 있는 짧은 결과로 한 번 바꾼다.
+      if (r === 'invalid' && !swapped) {
+        swapped = true;
+        send = () => this.post(job, action, plain);
+        r = await this.retrying(job, send);
+        continue;
+      }
+      this.d.log(
+        r === 'invalid'
+          ? `작업 #${job.offer.id}: 짧은 결과(${action})도 서버가 받지 않아 간격을 두고 다시 보내요.`
+          : `작업 #${job.offer.id}: 결과(${action})를 아직 보내지 못해 계속 보내요.`,
+      );
       r = await this.retrying(job, send, true);
     }
     if (r === 'ok')
