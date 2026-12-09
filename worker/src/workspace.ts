@@ -46,7 +46,8 @@ export function checkRepoUrl(url: unknown): string {
   const shape =
     /^(https|ssh|file):\/\/[^/]*\/./.test(String(url)) || /^[\w.-]+@[\w.-]+:[^:]/.test(String(url));
   if (typeof url !== 'string' || url.length > 500 || url.startsWith('-') || /[\s\p{Cc}]/u.test(url) || !shape)
-    throw new OfferError(`저장소 주소 모양이 맞지 않아요(https, ssh, file만): ${String(url).slice(0, 100)}`);
+    // 주소에 자격 증명이 섞여 있을 수 있어 오류 글에 입력값을 싣지 않는다.
+    throw new OfferError('저장소 주소 모양이 맞지 않아요(https, ssh, file만).');
   return url;
 }
 

@@ -32,6 +32,12 @@ const SECRET_PATHS = [
   '.config/my-agent-worker',
   '.claude/.credentials.json',
   '.claude.json',
+  // 패키지 관리자의 레지스트리 토큰·저장소 비밀번호
+  '.cargo/credentials',
+  '.cargo/credentials.toml',
+  '.m2/settings.xml',
+  '.m2/settings-security.xml',
+  '.gradle/gradle.properties',
 ];
 
 /**
@@ -59,11 +65,15 @@ export const HOME_READ = [
   '.asdf',
   '.pyenv',
   '.rbenv',
-  '.cargo',
+  // 자격 증명 파일이 같은 폴더에 있는 도구는 실행 파일·캐시 하위 폴더만 연다(다시 연 경로가 막은 경로보다 먼저다).
+  '.cargo/bin',
+  '.cargo/registry',
+  '.cargo/git',
   '.rustup',
   'go',
-  '.gradle',
-  '.m2',
+  '.gradle/caches',
+  '.gradle/wrapper',
+  '.m2/repository',
   'Library/pnpm',
   'Library/Caches',
 ];

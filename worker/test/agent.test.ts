@@ -104,6 +104,18 @@ test('SDK 옵션: 도구·샌드박스·설정 무시·토큰을 넘기지 않�
   for (const secret of o.sandbox?.filesystem?.denyRead ?? [])
     if (secret !== home && secret !== '/w')
       assert.ok(!allowRead.some((p) => secret === p || secret.startsWith(p + sep)), secret);
+  // 잘 알려진 패키지 관리자 자격 증명 파일은 막혀 있고, 다시 연 도구 폴더가 그 파일을 덮지 않는다.
+  for (const p of [
+    '.cargo/credentials',
+    '.cargo/credentials.toml',
+    '.m2/settings.xml',
+    '.m2/settings-security.xml',
+    '.gradle/gradle.properties',
+  ]) {
+    const file = join(home, p);
+    assert.ok(o.sandbox?.filesystem?.denyRead?.includes(file), p);
+    assert.ok(!allowRead.some((a) => file === a || file.startsWith(a + sep)), `${p}가 다시 열리면 안 된다`);
+  }
   // Claude 로그인 값은 Bash 명령에서 지운다.
   assert.deepEqual(
     o.sandbox?.credentials?.envVars?.map((v) => [v.name, v.mode]),

@@ -59,11 +59,17 @@ test('저장소 주소는 https·ssh·file·scp 꼴만 받고 옵션·다른 전
     42,
   ])
     assert.throws(() => checkRepoUrl(bad), OfferError, String(bad));
-  // 자격 증명이 든 주소는 오류 글에도 싣지 않는다.
+  // 자격 증명이 든 주소는 오류 글에도 싣지 않는다(모양이 틀린 주소의 오류에도).
   assert.throws(
     () => checkRepoUrl('https://ghp_token@github.com/me/app.git'),
     (e: Error) => /자격 증명/.test(e.message) && !e.message.includes('ghp_token'),
   );
+  for (const bad of ['http://ghp_token@github.com/me/app.git', 'HTTPS://ghp_token@github.com/me/app.git'])
+    assert.throws(
+      () => checkRepoUrl(bad),
+      (e: Error) => e instanceof OfferError && !e.message.includes('ghp_token'),
+      bad,
+    );
 });
 
 test('작업 브랜치는 agent/job-<그 작업 번호>만 받는다', () => {
