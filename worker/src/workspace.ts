@@ -42,8 +42,13 @@ export function checkRepoUrl(url: unknown): string {
   return url;
 }
 
-/** 작업 브랜치는 서버 규칙(agent/job-<id>)만 받는다. 다른 브랜치를 덮어쓰지 않게. */
+/**
+ * 작업 브랜치는 서버 규칙(agent/job-<id>)만 받는다. 다른 브랜치를 덮어쓰지 않게.
+ * 작업 번호도 양의 정수만 받는다. 작업 폴더(jobs/<id>)를 지우고 만들므로 '..' 같은 값으로 밖을 지우지 않게.
+ */
 export function checkBranch(branch: unknown, id: number): string {
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new OfferError(`작업 번호가 양의 정수가 아니에요: ${String(id).slice(0, 100)}`);
   if (branch !== `agent/job-${id}`) throw new OfferError(`작업 브랜치 이름이 맞지 않아요: ${String(branch)}`);
   return branch;
 }
@@ -114,6 +119,8 @@ export class Workspace {
   async commit(dir: string, message: string): Promise<boolean> {
     if (!(await this.git(['-C', dir, 'status', '--porcelain'], LOCAL_MS)).trim()) return false;
     await this.git(['-C', dir, 'add', '-A'], LOCAL_MS);
+    // 하위 저장소 안의 추적 안 된 파일처럼 status에는 보여도 올릴 것이 없으면 commit이 실패하므로 건너뛴다.
+    if (!(await this.git(['-C', dir, 'diff', '--cached', '--name-only'], LOCAL_MS)).trim()) return false;
     const args = ['-C', dir, '-c', 'commit.gpgsign=false', 'commit', '--no-verify', '-q', '-m', message];
     await this.git(args, LOCAL_MS);
     return true;

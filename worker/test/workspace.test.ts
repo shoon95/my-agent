@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -63,6 +63,26 @@ test('작업 브랜치는 agent/job-<그 작업 번호>만 받는다', () => {
     assert.throws(() => checkBranch(bad, 5), OfferError);
 });
 
+test('작업 번호가 양의 정수가 아니면 git을 부르지 않고 작업 폴더 밖을 건드리지 않는다', async () => {
+  const calls: string[][] = [];
+  const exec: Exec = async (_cmd, args) => {
+    calls.push(args);
+    return '';
+  };
+  const root = join(mkdtempSync(join(tmpdir(), 'ws-id-')), 'ws');
+  mkdirSync(root);
+  const keep = join(root, 'keep.txt');
+  writeFileSync(keep, 'x\n');
+  const ws = new Workspace(root, exec);
+  for (const id of ['..', 0, -1, 1.5] as unknown as number[]) {
+    assert.throws(() => checkBranch(`agent/job-${id}`, id), OfferError, String(id));
+    await assert.rejects(ws.prepare(offer('file:///r.git', { id, branch: `agent/job-${id}` })), OfferError);
+  }
+  assert.deepEqual(calls, []);
+  assert.ok(existsSync(keep), '작업 폴더 밖 파일이 남아 있어야 한다');
+  assert.equal(existsSync(join(root, 'jobs')), false);
+});
+
 test('주소가 틀리면 git을 부르지 않는다', async () => {
   const calls: string[][] = [];
   const exec: Exec = async (_cmd, args) => {
@@ -117,6 +137,18 @@ test('실제 git: 새 브랜치로 시작해 push하고, 다른 컴퓨터가 그
   writeFileSync(join(again.dir, 'X.md'), 'x\n');
   assert.equal(await first.commit(again.dir, 'hook'), true);
   assert.equal(existsSync(join(base, 'pwned')), false, '훅이 실행되면 안 된다');
+  // 하위 저장소 안에 추적 안 된 파일만 있으면 status에는 보여도 올릴 것이 없다. 커밋하지 않고 false.
+  const nested = join(again.dir, 'nested');
+  git('init', '-q', '-b', 'main', nested);
+  writeFileSync(join(nested, 'a.md'), 'a\n');
+  git('-C', nested, 'add', '-A');
+  git('-C', nested, 'commit', '-qm', 'nested');
+  assert.equal(await first.commit(again.dir, 'gitlink'), true);
+  const before = await first.head(again.dir);
+  writeFileSync(join(nested, 'untracked.md'), 'u\n');
+  assert.notEqual(git('-C', again.dir, 'status', '--porcelain').trim(), '');
+  assert.equal(await first.commit(again.dir, 'empty'), false);
+  assert.equal(await first.head(again.dir), before);
   await first.remove(again.dir);
   assert.equal(existsSync(again.dir), false);
 });
