@@ -34,9 +34,12 @@ export function belowFloor(level: ToolLevel, floor: ToolLevel): boolean {
 /** 고를 수 있는 도구마다의 단계 */
 export type Levels = Record<string, ToolLevel>;
 
-/** 적지 않은 도구의 단계: 서버 안 도구(예약·스킬)는 서버가 기본 단계로 열어 두고, 나머지는 꺼져 있다. */
+/** 서버가 적지 않아도 기본 단계로 열어 두는 도구(예약·스킬·봇 브라우저)의 이름 앞부분 */
+const OPEN_BY_DEFAULT = ['mcp__routines__', 'mcp__skills__', 'mcp__browser__'];
+
+/** 적지 않은 도구의 단계: 서버가 기본으로 여는 도구는 기본 단계, 나머지는 꺼져 있다. */
 function implicitLevel(o: ToolOption): ToolLevel {
-  return o.name.startsWith('mcp__routines__') || o.name.startsWith('mcp__skills__') ? o.default : 'block';
+  return OPEN_BY_DEFAULT.some((p) => o.name.startsWith(p)) ? o.default : 'block';
 }
 const levelIn = (levels: Levels, o: ToolOption) => levels[o.name] ?? implicitLevel(o);
 
