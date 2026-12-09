@@ -1058,7 +1058,7 @@ test(
           res,
           page(
             '완료',
-            `<p>코드 확인됨 [ref=135]</p>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
+            `<p>코드 확인됨 [ref=135] [ref=f1e135]</p><button>[ref=f1e135]</button>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
           ),
         );
       if (req.url === '/code')
@@ -1068,6 +1068,12 @@ test(
         );
       if (req.url === '/login' && req.method === 'POST')
         return html(res, page('오류', `<pre>입력: ${f.get('p')}</pre><p>다시 해 주세요</p>`));
+      if (req.url === '/quiet')
+        return html(
+          res,
+          page('조용', '<form method=post action=/done><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url === '/done') return html(res, page('끝', '<p>확인됐어요</p>'));
       if (req.url === '/frame') return html(res, page('프레임', '<p>틀린 코드 135</p>'));
       if (req.url === '/outer') return html(res, page('바깥', '<iframe src="/frame"></iframe>'));
       html(
@@ -1088,12 +1094,28 @@ test(
       assert.ok(!coded.page.includes('135'), '요약에서는 ref처럼 생긴 글도 가린다');
       const read = await p.read();
       assert.ok(!read.includes('[ref=135]'), '그런 요소가 없는 ref 모양 글은 가린다');
+      // 실제 요소 번호와 같은 모양이어도 페이지 글(콜론 뒤 글, 따옴표 이름)이면 가린다.
+      assert.ok(!/확인됨[^\n]*f1e135/.test(read), read.slice(0, 300));
+      assert.ok(!/button "\[ref=f1e135\]"/.test(read), '버튼 이름 속 ref 모양도 가린다');
       assert.match(read, /\[ref=f1e135\]/, 'ref 번호는 가리지 않는다');
       assert.match(read, /button "b\[가림\]"/, '페이지 글의 코드는 가린다');
       // 넣은 페이지에서는 글에 안 보여도 찍지 않는다. 같은 문서의 # 앵커를 열어도 풀리지 않는다.
       await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
       await p.open(await b.url(s.port, '/code#top'));
       await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+
+      // 본문에 비밀 값이 보이지 않는 페이지: 같은 문서의 # 앵커로는 막기가 풀리지 않고, 새 문서를 열면 풀린다.
+      await p.open(await b.url(s.port, '/quiet'));
+      assert.equal((await p.fillCode(origin, '97531')).ok, true);
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+      await p.open(await b.url(s.port, '/done#top'));
+      await assert.rejects(
+        p.screenshot(),
+        (e: AppError) => e.code === 'secret_on_screen',
+        '# 이동은 같은 문서',
+      );
+      await p.open(await b.url(s.port, '/done'));
+      assert.ok((await p.screenshot()).data.length > 0, '새 문서는 찍는다');
 
       await p.open(await b.url(s.port, '/login'));
       const pw = 'two  spaces  pw';

@@ -195,16 +195,15 @@ export class BrowserProfile {
       // 긴 글 한 줄이 링크·버튼 자리를 다 먹지 않게 줄마다 자른다.
       // 비밀번호 칸은 표시해 둔다(입력은 거절한다).
       // 서버가 넣은 값은 줄을 자르기 전에 가린다(자르는 경계에 걸친 값의 앞부분이 남지 않게).
-      const lines = this.mask(yaml, new Set(items.keys()))
-        .split('\n')
-        .map((l) => {
-          const cut = l.length > 300 ? `${l.slice(0, 300)}…` : l;
-          const item = items.get(/\[ref=(\w+)\]/.exec(l)?.[1] ?? '');
-          if (item?.password) return `${cut} (비밀번호 칸: 입력 불가)`;
-          if (item?.editable && item.password === null)
-            return `${cut} (확인 안 됨: 입력하려면 selector로 좁혀 다시 읽기)`;
-          return cut;
-        });
+      const lines = yaml.split('\n').map((raw) => {
+        const { text: l, ref } = this.maskLine(raw);
+        const cut = l.length > 300 ? `${l.slice(0, 300)}…` : l;
+        const item = ref === undefined ? undefined : items.get(ref);
+        if (item?.password) return `${cut} (비밀번호 칸: 입력 불가)`;
+        if (item?.editable && item.password === null)
+          return `${cut} (확인 안 됨: 입력하려면 selector로 좁혀 다시 읽기)`;
+        return cut;
+      });
       return clip(`${this.mask(head)}\n${lines.join('\n')}`, this.limits.maxReadChars);
     });
   }
@@ -395,24 +394,23 @@ export class BrowserProfile {
     return [...all].sort((a, b) => b.length - a.length);
   }
 
+  /** 모델에게 줄 글에서 서버가 넣은 값을 가린다(공백을 정리한 모양도). 긴 값부터 가린다(아이디가 비밀번호 앞부분이면 나머지가 남지 않게). */
+  private mask(text: string): string {
+    let out = text;
+    for (const v of this.variants(this.hidden)) out = out.split(v).join('[가림]');
+    return out;
+  }
+
   /**
-   * 모델에게 줄 글에서 서버가 넣은 값을 가린다(공백을 정리한 모양도). 긴 값부터 가린다(아이디가 비밀번호 앞부분이면 나머지가 남지 않게).
-   * refs를 주면(browser_read) 이번 읽기의 접근성 트리에 실제로 있는 요소 번호의 [ref=…] 표시만 건너뛴다(짧은 숫자 코드가 ref 번호를 깨지 않게).
-   * 페이지 글이 ref처럼 생겼어도 그런 요소가 없으면 가린다. 요약처럼 refs가 없으면 전부 가린다.
+   * aria 스냅샷 한 줄을 가린다. Playwright가 쓴 줄 머리(역할, 상태 표시, 요소 번호 [ref=…])만 그대로 두고
+   * 페이지가 정한 글(따옴표 안 이름, 콜론 뒤 글)은 모두 가린다(짧은 숫자 코드가 ref 번호를 깨지 않게, 페이지 글의 ref 모양은 가리게).
+   * ref는 줄 머리 위치의 그 요소 번호다(페이지 글 속 ref 모양은 아니다). 모양이 다른 줄은 통째로 가린다.
    */
-  private mask(text: string, refs?: ReadonlySet<string>): string {
-    const values = this.variants(this.hidden);
-    if (!values.length) return text;
-    const hide = (part: string) => {
-      let out = part;
-      for (const v of values) out = out.split(v).join('[가림]');
-      return out;
-    };
-    if (!refs) return hide(text);
-    return text
-      .split(/(\[ref=\w+\])/)
-      .map((part, i) => (i % 2 === 1 && refs.has(part.slice(5, -1)) ? part : hide(part)))
-      .join('');
+  private maskLine(line: string): { text: string; ref?: string } {
+    const m = REF_LINE.exec(line);
+    if (!m) return { text: this.mask(line) };
+    const [, role = '', name = '', attrs = '', token = '', ref = '', rest = ''] = m;
+    return { text: `${role}${this.mask(name)}${attrs} ${token}${this.mask(rest)}`, ref };
   }
 
   /** 닫는다. 여러 번 불러도 같은 닫기를 기다린다. */
@@ -731,6 +729,9 @@ async function frameText(frame: Frame): Promise<string> {
   });
   return `${inPage}\n${frame.url()}`;
 }
+
+/** aria 스냅샷 줄 머리: 들여쓰기와 "- 역할", 따옴표 이름(있으면), 상태 표시([level=1] 등), 그 뒤 첫 [ref=…]. 나머지는 페이지 글 */
+const REF_LINE = /^(\s*- [\w-]+)( "(?:[^"\\]|\\.)*")?((?: \[[^\]\s"]*\])*?) (\[ref=(\w+)\])(.*)$/;
 
 const REF_HELP = '누르기·입력은 아래 [ref=…] 값을 browser_click·browser_type의 ref로 줘요.';
 
