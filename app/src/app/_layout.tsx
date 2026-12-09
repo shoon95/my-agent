@@ -64,6 +64,7 @@ function RootStack() {
         <Stack.Screen name="dev/workers/new" />
         <Stack.Screen name="dev/workers/[id]" />
         <Stack.Screen name="dev/projects/edit" />
+        <Stack.Screen name="dev/jobs/[id]" />
       </Stack.Protected>
     </Stack>
   );

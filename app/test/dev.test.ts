@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Project, Worker } from '../src/features/dev/api.ts';
+import type { Job, JobAttempt, Project, Worker } from '../src/features/dev/api.ts';
 import {
-  checkName, checkRepo, knownWorkers, lastSignal, projectDraft, projectWorkersText, saveError, setWorkerOnline,
-  toggleWorker, validateProject, workerConfig, workerInfoText
+  attemptText, checkName, checkRepo, isActive, jobView, knownWorkers, lastSignal, projectDraft, projectWorkersText, safeLink, saveError,
+  setWorkerOnline, shortSha, toggleWorker, upsertJob, validateProject, workerConfig, workerInfoText
 } from '../src/features/dev/form.ts';
 
 const NOW = new Date(2026, 11, 8, 15, 30).getTime();
 const AT = new Date(2026, 11, 8, 15, 5).getTime();
 const worker = (extra: Partial<Worker> = {}): Worker => ({ id: 1, name: '맥미니', online: true, lastSeenAt: AT, connectedAt: AT, info: null, ...extra });
+const job = (extra: Partial<Job> = {}): Job => ({
+  id: 7, projectId: 2, botId: 'developer', title: '로그인 고치기', instruction: '고쳐 줘', status: 'queued', branch: 'agent/job-7',
+  workerId: null, offeredAt: null, acceptedAt: null, takeovers: 0, progressAt: null, note: null, sha: null, summary: null, prUrl: null,
+  error: null, createdAt: AT, updatedAt: AT, ...extra,
+});
+const names = (id: number) => (id === 1 ? '맥미니' : id === 2 ? '맥북' : '?');
 
 test('이름: 비면 무엇의 이름인지 말하고, 40자(코드 포인트)까지 받는다', () => {
   assert.equal(checkName('  ', '컴퓨터'), '컴퓨터 이름을 적어 주세요.');
@@ -58,7 +64,35 @@ test('컴퓨터 고르기, 켜짐 요약, 마지막 신호, 정보', () => {
   assert.equal(workerInfoText(null), null);
 });
 
-test('이벤트 반영: 켜짐은 그 컴퓨터만 바꾼다', () => {
+test('작업 상태 표시: 대기·보냄·진행·이어받음·끝남·실패·취소', () => {
+  const v = (extra: Partial<Job>) => jobView(job(extra), names);
+  assert.deepEqual(v({}), { label: '대기', tone: 'muted', detail: '맡을 컴퓨터가 켜지면 시작해요.' });
+  assert.equal(v({ workerId: 1 }).detail, '맥미니에 보냈어요. 받기를 기다려요.');
+  assert.deepEqual(v({ status: 'running', workerId: 1, acceptedAt: AT }), { label: '진행 중', tone: 'accent', detail: '맥미니에서 하고 있어요.' });
+  assert.equal(v({ acceptedAt: AT, takeovers: 1 }).label, '이어받음');
+  assert.equal(v({ status: 'running', workerId: 2, acceptedAt: AT, takeovers: 1 }).detail, '맥북에서 이어서 하고 있어요(이어받기 1번).');
+  assert.deepEqual(v({ status: 'done', prUrl: 'https://x/pr/1' }), { label: '끝남', tone: 'muted', detail: 'PR을 만들었어요.' });
+  assert.deepEqual(v({ status: 'failed', error: '저장소를 받지 못했어요' }), { label: '실패', tone: 'danger', detail: '저장소를 받지 못했어요' });
+  assert.equal(v({ status: 'cancelled' }).label, '취소');
+  assert.equal(isActive({ status: 'running' }), true);
+  assert.equal(isActive({ status: 'failed' }), false);
+});
+
+test('시도 기록 한 줄과 커밋 id', () => {
+  const a = (extra: Partial<JobAttempt>): JobAttempt => ({ id: 1, workerId: 1, offeredAt: AT, acceptedAt: null, endedAt: null, endReason: null, ...extra });
+  assert.equal(attemptText(a({}), names, NOW), '맥미니 · 오후 3:05 보냄 · 받기를 기다림');
+  assert.equal(attemptText(a({ acceptedAt: AT }), names, NOW), '맥미니 · 오후 3:05 보냄 · 받음 · 하는 중');
+  assert.equal(attemptText(a({ acceptedAt: AT, endedAt: NOW, endReason: 'offline' }), names, NOW), '맥미니 · 오후 3:05 보냄 · 받음 · 컴퓨터 꺼짐');
+  assert.equal(attemptText(a({ workerId: null, endedAt: NOW, endReason: 'no_accept' }), names, NOW), '지운 컴퓨터 · 오후 3:05 보냄 · 받지 않음(시간 초과)');
+  assert.equal(shortSha('0123456789abcdef'), '0123456');
+});
+
+test('이벤트 반영: 작업은 바꾸거나 넣고(최근 순, 결과 메시지는 뺀다), 켜짐은 그 컴퓨터만 바꾼다', () => {
+  const list = [job({ id: 9 }), job({ id: 7 })];
+  const next = upsertJob(list, { ...job({ id: 7, status: 'running' }), message: { id: 1 } } as Job);
+  assert.deepEqual(next.map((j) => [j.id, j.status]), [[9, 'queued'], [7, 'running']]);
+  assert.equal('message' in next[1], false);
+  assert.deepEqual(upsertJob(list, job({ id: 10 })).map((j) => j.id), [10, 9, 7]);
   const ws = setWorkerOnline([worker({ online: false }), worker({ id: 2, online: false, lastSeenAt: null })], { id: 1, online: true }, NOW);
   assert.deepEqual(ws.map((w) => [w.online, w.lastSeenAt]), [[true, NOW], [false, null]]);
   assert.equal(setWorkerOnline([worker()], { id: 1, online: false }, NOW)[0].lastSeenAt, AT);
@@ -66,6 +100,17 @@ test('이벤트 반영: 켜짐은 그 컴퓨터만 바꾼다', () => {
 
 test('설정 파일 안내에는 토큰 자리만 두고 실제 토큰은 넣지 않는다', () => {
   assert.equal(workerConfig('https://brain.example'), '{ "url": "https://brain.example", "token": "복사한 토큰" }');
+});
+
+test('PR 주소: https 주소만 열 수 있고 다른 scheme·잘못된 주소는 버튼을 숨긴다', () => {
+  assert.equal(safeLink('https://github.com/me/repo/pull/3'), 'https://github.com/me/repo/pull/3');
+  assert.equal(safeLink(null), null);
+  assert.equal(safeLink(''), null);
+  assert.equal(safeLink('javascript:alert(1)'), null);
+  assert.equal(safeLink('intent://scan/#Intent;scheme=zxing;end'), null);
+  assert.equal(safeLink('http://github.com/me/repo/pull/3'), null);
+  assert.equal(safeLink('tel:0101234'), null);
+  assert.equal(safeLink('github.com/me/repo/pull/3'), null);
 });
 
 test('맡을 컴퓨터: 다른 기기에서 지운 컴퓨터는 고른 목록에서 빠진다', () => {
