@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import { AppError } from '../../core/errors.ts';
@@ -10,8 +11,33 @@ const CACHE_MAX = 500;
 /** 오가는 데이터가 없으면 끊는 시간 */
 const IDLE_MS = 60_000;
 const BLOCKED_BODY = '봇 브라우저가 막은 주소예요(내부망·사설 주소는 열 수 없어요).';
+/**
+ * 검사 프록시가 막은 응답에만 붙는 헤더와 값. 값은 서버를 켤 때마다 새로 만들어 바깥 사이트가 흉내 낼 수 없다.
+ * 페이지 열기는 이 헤더로 막힘을 알아채고 본문을 기다리지 않는다.
+ */
+export const BLOCK_HEADER = 'x-bot-browser-blocked';
+export const BLOCK_MARK = randomBytes(12).toString('hex');
 
 const bad = (message: string) => new AppError('invalid', 'bad_url', message);
+
+/**
+ * 주소 모양 검사(DNS는 보지 않는다): 문자열·길이, http·https, 아이디·비밀번호 없음. 통과하지 못하면 AppError.
+ * 오류에 주소를 넣지 않는다. 브라우저 열기 검사(검토·승인 카드보다 먼저)와 UrlGuard가 함께 쓴다.
+ */
+export function checkUrlShape(raw: unknown): URL {
+  if (typeof raw !== 'string' || !raw.trim() || raw.length > MAX_URL)
+    throw bad(`주소는 ${MAX_URL}자 이하 문자열이어야 해요.`);
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    throw bad('주소 형식이 아니에요. https://로 시작하는 전체 주소를 주세요.');
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    throw bad('http·https 주소만 열 수 있어요(file:, data:, chrome: 등은 안 돼요).');
+  if (url.username || url.password) throw bad('주소에 아이디·비밀번호를 넣을 수 없어요.');
+  return url;
+}
 
 /**
  * 봇 브라우저가 가도 되는 주소인지 본다. http·https(웹소켓은 ws·wss)만, 호스트 판정은 MCP 연결과 같다
@@ -28,17 +54,7 @@ export class UrlGuard {
 
   /** browser_open에 받은 주소 검사. 통과하지 못하면 이유를 담은 AppError. 오류에 주소를 넣지 않는다. */
   async check(raw: unknown): Promise<URL> {
-    if (typeof raw !== 'string' || !raw.trim() || raw.length > MAX_URL)
-      throw bad(`주소는 ${MAX_URL}자 이하 문자열이어야 해요.`);
-    let url: URL;
-    try {
-      url = new URL(raw.trim());
-    } catch {
-      throw bad('주소 형식이 아니에요. https://로 시작하는 전체 주소를 주세요.');
-    }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:')
-      throw bad('http·https 주소만 열 수 있어요(file:, data:, chrome: 등은 안 돼요).');
-    if (url.username || url.password) throw bad('주소에 아이디·비밀번호를 넣을 수 없어요.');
+    const url = checkUrlShape(raw);
     await checkHost(url.hostname, this.policy);
     return url;
   }
@@ -75,7 +91,9 @@ export function startGuardProxy(guard: UrlGuard): Promise<GuardProxy> {
     }
     const to = url.protocol === 'http:' ? await guard.target(url.hostname) : null;
     if (!to) {
-      res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end(BLOCKED_BODY);
+      res
+        .writeHead(403, { 'content-type': 'text/plain; charset=utf-8', [BLOCK_HEADER]: BLOCK_MARK })
+        .end(BLOCKED_BODY);
       return;
     }
     const headers: http.OutgoingHttpHeaders = { ...req.headers, connection: 'close' };

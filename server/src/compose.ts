@@ -14,6 +14,9 @@ import { registerApprovalRoutes } from './modules/approvals/routes.ts';
 import { ApprovalService } from './modules/approvals/service.ts';
 import { BotRegistry } from './modules/bots/registry.ts';
 import { registerBotRoutes } from './modules/bots/routes.ts';
+import { BrowserManager } from './modules/browser/manager.ts';
+import { UrlGuard } from './modules/browser/proxy.ts';
+import { browserToolKit } from './modules/browser/tools.ts';
 import { registerChatRoutes } from './modules/chat/routes.ts';
 import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
@@ -100,6 +103,8 @@ export type App = {
   jobs: Jobs;
   /** 열린 이벤트 채널과 작업자 스트림을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
+  /** 열린 봇 브라우저를 모두 닫는다(서버를 멈출 때). */
+  closeBrowsers: () => Promise<void>;
   /** 회원별 하루 사용 한도 */
   limits: DailyLimits;
 };
@@ -109,6 +114,7 @@ export type App = {
  * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴·하루 한도가 그 시계를 쓴다(테스트용).
  * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록·로그인·Google 호출에 그 함수를 쓴다(테스트용).
  * githubFetch를 주면 PR 모아 보기 도구가 GitHub을 읽을 때 그 함수를 쓴다(테스트용).
+ * browser를 주면 그 봇 브라우저 관리자를 쓴다(테스트용). 없으면 DATA_DIR/browser에 프로필을 둔다(:memory:면 브라우저 없음).
  */
 export function createApp(
   config: Config,
@@ -120,6 +126,7 @@ export function createApp(
     now?: () => number;
     lookup?: Lookup;
     mcpFetch?: McpFetch;
+    browser?: BrowserManager;
     githubFetch?: GithubFetch;
   } = {},
 ): App {
@@ -141,6 +148,15 @@ export function createApp(
   const limits = new DailyLimits(db, { defaultUsd: config.dailyLimitUsd, timeZone: config.timezone, now });
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
+  // 봇 브라우저는 처음 쓸 때 띄운다. 모든 연결은 검사 프록시를 지나 내부 주소로 가지 못한다.
+  const browser =
+    opts.browser ??
+    (workspaceRoot
+      ? new BrowserManager({
+          root: path.join(config.dataDir, 'browser'),
+          guard: new UrlGuard({ allowPrivateHosts: config.browserAllowPrivateHosts, lookup: opts.lookup }),
+        })
+      : undefined);
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
   new TaskStore(db, 0).failStale();
   new RunStore(db, 0).failStale();
@@ -199,8 +215,11 @@ export function createApp(
       ],
       botBlock: (botId) => skillBlock(skills.forBot(botId)),
       // 봇이 고른 켜진 바깥 연결(MCP·Google). MCP 토큰은 실행 직전에 풀어 헤더로만, Google은 도구 호출마다 받는다.
-      connectionKits: async (botIds, botId) =>
-        (await connections.forRun(botIds)).map((c) => connectionKit(c, botId, config.timezone)),
+      // 봇 브라우저 도구도 여기서 준다(모든 봇이 기본으로 쓰고, 봇 설정에서 끌 수 있다).
+      connectionKits: async (botIds, botId) => [
+        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId })] : []),
+        ...(await connections.forRun(botIds)).map((c) => connectionKit(c, botId, config.timezone)),
+      ],
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.
@@ -383,6 +402,7 @@ export function createApp(
     channels.closeAll();
     workers.closeAll();
   };
+  const closeBrowsers = async () => browser?.closeAll();
   return {
     server,
     router,
@@ -394,6 +414,7 @@ export function createApp(
     workers,
     jobs,
     closeEvents,
+    closeBrowsers,
     limits,
   };
 }

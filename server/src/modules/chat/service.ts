@@ -34,7 +34,7 @@ export type ChatOptions = {
   moreKits?: (run: ToolKitRun) => ToolKit[];
   /** 있으면 봇마다 프롬프트에 붙일 글(예: 켠 스킬 목록). 답하는 봇은 <맥락>에, 맡을 봇은 봇 정의 프롬프트에 붙인다. */
   botBlock?: (botId: string) => string;
-  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결을 도구 묶음으로 받는다. */
+  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. */
   connectionKits?: (botIds: string[], botId: string) => Promise<ToolKit[]>;
   /** 대화 실행 상태를 기록할 곳 */
   runs: RunStore;
