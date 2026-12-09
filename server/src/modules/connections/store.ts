@@ -266,7 +266,12 @@ export class ConnectionStore {
         if (r.kind === 'google') {
           // 지금 쓸 수 있는지(로그인·갱신)만 미리 보고, 토큰은 도구 호출마다 받는다(오래 도는 실행에서도 갱신되게).
           await this.googleToken(r.id, false);
-          const google = { token: (fresh: boolean) => this.googleToken(r.id, fresh), fetch: this.mcp.fetch };
+          // 허락 범위는 갱신 뒤 값을 읽는다(갱신 답이 예전 연결의 범위를 채울 수 있다).
+          const google = {
+            token: (fresh: boolean) => this.googleToken(r.id, fresh),
+            fetch: this.mcp.fetch,
+            scopes: this.get(r.id)?.oauth?.scopes ?? null,
+          };
           out.push({
             id: r.id,
             name: r.name,

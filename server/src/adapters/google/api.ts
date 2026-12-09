@@ -12,6 +12,12 @@ export const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 export const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 export const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 
+/**
+ * 드라이브 전체 범위(읽기·쓰기). 파일 바꾸기·휴지통으로 옮기기는 이 범위가 있어야 한다.
+ * 예전 연결은 drive.readonly·drive.file만 허락받아 찾기·읽기·올리기만 된다.
+ */
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+
 /** Google 인가 서버. 찾기·동적 등록 없이 이 값을 쓴다(클라이언트는 운영자가 설정). */
 export const GOOGLE_OAUTH: OAuthServer = {
   issuer: 'https://accounts.google.com',
@@ -23,8 +29,7 @@ export const GOOGLE_OAUTH: OAuthServer = {
     'https://www.googleapis.com/auth/calendar.events',
     'https://www.googleapis.com/auth/gmail.readonly',
     'https://www.googleapis.com/auth/gmail.compose',
-    'https://www.googleapis.com/auth/drive.readonly',
-    'https://www.googleapis.com/auth/drive.file',
+    DRIVE_SCOPE,
   ].join(' '),
 };
 
@@ -62,6 +67,8 @@ export type GoogleDeps = {
   token: (fresh: boolean) => Promise<string>;
   fetch?: McpFetch;
   timeoutMs?: number;
+  /** 사용자가 허락한 범위(연결에 남긴 값). 모르면 null. 드라이브 바꾸기·지우기는 DRIVE_SCOPE가 있어야 한다. */
+  scopes?: readonly string[] | null;
 };
 export type CalendarDeps = GoogleDeps;
 

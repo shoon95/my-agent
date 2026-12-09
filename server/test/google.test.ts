@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { CALENDAR_API, type CalendarDeps } from '../src/adapters/google/api.ts';
+import { type GateCall, ToolPolicy } from '../src/adapters/claude/runner.ts';
+import { CALENDAR_API, type CalendarDeps, DRIVE_SCOPE } from '../src/adapters/google/api.ts';
 import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
 import { ConfigError, loadConfig } from '../src/infra/config.ts';
@@ -202,7 +203,7 @@ test('로그인: 찾기·등록 없이 Google 인가 주소(offline·consent·PK
     scope: [
       'openid email https://www.googleapis.com/auth/calendar.events',
       'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose',
-      'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file',
+      'https://www.googleapis.com/auth/drive',
     ].join(' '),
     access_type: 'offline',
     prompt: 'consent',
@@ -263,7 +264,7 @@ test('갱신·끊기: 설정의 클라이언트로 갱신하고, 거절되면 �
     [1, 'refresh_token', google.clientId, CLIENT_SECRET],
   );
   assert.ok(run?.google);
-  assert.deepEqual([run.headers, run.tools.length], [{}, 12]);
+  assert.deepEqual([run.headers, run.tools.length], [{}, 14]);
   assert.deepEqual(me().get(id)?.oauth?.scopes, [
     'openid',
     'https://www.googleapis.com/auth/calendar.events',
@@ -294,7 +295,8 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   const kit = connectionKit(run, 'assistant', 'Asia/Seoul');
   const levels = kit.withDefaults([]).map((g) => g.level);
   const calendar = ['review', 'review', 'ask', 'ask', 'ask'];
-  assert.deepEqual(levels, [...calendar, 'review', 'review', 'ask', 'ask', 'review', 'review', 'ask']);
+  const drive = ['review', 'review', 'ask', 'ask', 'ask'];
+  assert.deepEqual(levels, [...calendar, 'review', 'review', 'ask', 'ask', ...drive]);
   const raised = kit.withDefaults([{ name: `mcp__c${id}__calendar_delete_event`, level: 'always' }]);
   assert.equal(raised.find((g) => g.name.endsWith('delete_event'))?.level, 'ask');
   const server = kit.build([`mcp__c${id}__calendar_list_events`]) as { type: string; name: string };
@@ -324,6 +326,9 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   // 드라이브: 올리기는 always로 내릴 수 없고, 찾기·읽기는 always까지 풀 수 있다.
   assert.deepEqual(each('drive_upload'), ['below_floor', 'ok', 'ok']);
   assert.deepEqual([set('drive_search', 'always'), set('drive_read', 'always')], ['ok', 'ok']);
+  // 드라이브 바꾸기·휴지통으로 옮기기는 매번 승인(ask 아래로 내릴 수 없다).
+  for (const t of ['drive_update', 'drive_delete'])
+    assert.deepEqual(each(t), ['below_floor', 'below_floor', 'ok'], t);
 
   // 도구 호출마다 저장소에서 토큰을 받고, API가 401이면 Google에서 갱신한 토큰으로 다시 보낸다.
   const old = lastIssued('at');
@@ -348,6 +353,65 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
     '거절된 토큰으로 두 번 보내지 않는다',
   );
   assert.equal(me().get(id)?.oauth?.status, 'connected');
+  me().setBotConnections('assistant', []);
+});
+
+test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, 전체 드라이브 범위가 없으면 승인 카드 전에 막으며, 승인 카드에 파일과 바뀔 점을 보인다', async () => {
+  // 예전 연결: drive.readonly·drive.file만 허락받았다. 찾기·읽기·올리기는 그대로, 바꾸기·지우기만 막는다.
+  const loginScope = fake.scope;
+  const old = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
+  fake.scope = `openid ${old}`;
+  const oldId = await connect();
+  fake.scope = `openid ${DRIVE_SCOPE}`;
+  const newId = await connect();
+  fake.scope = loginScope;
+  me().setBotConnections('assistant', [oldId, newId]);
+  const runs = await me().forRun(['assistant']);
+  const [before, after] = runs.map((r) => connectionKit(r, 'assistant'));
+  assert.ok(before && after);
+  assert.deepEqual(runs[0]?.google?.scopes, ['openid', ...old.split(' ')]);
+  assert.deepEqual(runs[1]?.google?.scopes, ['openid', DRIVE_SCOPE]);
+
+  const input = { fileId: 'f1', fileName: '회의록', content: '새 본문', newName: '회의록 v2' };
+  for (const t of ['drive_update', 'drive_delete'])
+    assert.match(
+      (before.check(`mcp__c${oldId}__${t}`, input, undefined) as { deny: string }).deny,
+      /다시 로그인하고 드라이브 권한을 허용/,
+      t,
+    );
+  for (const t of ['drive_search', 'drive_read', 'drive_upload', 'calendar_delete_event'])
+    assert.equal(before.check(`mcp__c${oldId}__${t}`, input, undefined), undefined, t);
+  assert.equal(after.check(`mcp__c${newId}__drive_delete`, input, undefined), undefined);
+
+  const note = (t: string, i: Record<string, unknown>) => after.describe?.(`mcp__c${newId}__${t}`, i);
+  assert.equal(
+    note('drive_update', input),
+    "연결 'Google'의 drive_update 도구예요. 드라이브 파일 '회의록'(id: f1): 내용을 새 글(4자)로 통째로 바꿔요, 이름을 '회의록 v2'(으)로 바꿔요.",
+  );
+  assert.equal(
+    note('drive_delete', { fileId: 'f1' }),
+    "연결 'Google'의 drive_delete 도구예요. 드라이브 파일 id: f1(이름을 받지 못했어요)을(를) 휴지통으로 옮겨요. 30일 안에 드라이브 휴지통에서 되돌릴 수 있어요.",
+  );
+  assert.equal(note('drive_upload', input), "연결 'Google'의 drive_upload 도구예요.");
+
+  // 실행 정책: 예전 연결은 승인 카드 없이 거절하고, 새 연결은 ask 단계로 묻되 카드에 파일과 바뀔 점을 붙인다.
+  const calls: GateCall[] = [];
+  const policy = new ToolPolicy({
+    grants: [before, after].flatMap((k) => k.withDefaults([])),
+    agents: {},
+    cwd: '/tmp',
+    gate: async (c) => {
+      calls.push(c);
+      return { behavior: 'allow' };
+    },
+    toolKits: [before, after],
+  });
+  const denied = await policy.decide(`mcp__c${oldId}__drive_delete`, input);
+  assert.deepEqual(denied.behavior, 'deny');
+  assert.equal(calls.length, 0);
+  assert.equal((await policy.decide(`mcp__c${newId}__drive_delete`, input)).behavior, 'allow');
+  assert.deepEqual([calls[0]?.level, calls[0]?.input], ['ask', input]);
+  assert.match(calls[0]?.note ?? '', /드라이브 파일 '회의록'\(id: f1\)을\(를\) 휴지통으로 옮겨요/);
   me().setBotConnections('assistant', []);
 });
 

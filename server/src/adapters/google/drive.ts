@@ -38,6 +38,10 @@ export const MAX_MEDIA_BYTES = 1_000_000;
 
 const TEXT_APP = /^application\/(json|xml|javascript|x-yaml|yaml|x-sh|sql|csv|x-ndjson)$/;
 
+/** 글로 다룰 수 있는 일반 파일 종류(text/*, JSON·XML 등). Google 형식은 아니다. */
+export const isTextType = (mimeType: string) =>
+  mimeType.startsWith('text/') || TEXT_APP.test(mimeType) || /\+(json|xml)$/.test(mimeType);
+
 /**
  * 파일 내용을 어떻게 받을지. Google 문서·프레젠테이션은 글로, 스프레드시트는 CSV(첫 시트)로 내보내고,
  * 글 파일은 1MB 이하일 때만 그대로 받는다. 그 밖(PDF, 이미지, 큰 파일, 폴더 등)은 읽지 않는다.
@@ -48,8 +52,7 @@ export function readPlan(
 ): { export: string } | { media: true } | { unreadable: string } {
   if (mimeType === DRIVE_TYPES.doc || mimeType === DRIVE_TYPES.slide) return { export: 'text/plain' };
   if (mimeType === DRIVE_TYPES.sheet) return { export: 'text/csv' };
-  const text = mimeType.startsWith('text/') || TEXT_APP.test(mimeType) || /\+(json|xml)$/.test(mimeType);
-  if (!text)
+  if (!isTextType(mimeType))
     return {
       unreadable: '이 종류는 내용을 읽을 수 없어요(글 파일과 Google 문서·시트·프레젠테이션만 읽어요).',
     };
