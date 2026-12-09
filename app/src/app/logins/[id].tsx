@@ -1,11 +1,11 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseFocusId } from '@/features/approvals/format';
 import { useBotNames } from '@/features/chat/chat';
 import { useSavedLogin } from '@/features/logins/hooks';
-import { historyLine, lastUsedText, SAVE_LABEL, savedState } from '@/features/logins/saved';
+import { afterRemove, historyLine, lastUsedText, SAVE_LABEL, savedState } from '@/features/logins/saved';
 import { formatWhen } from '@/shared/format';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button, ErrorText, goBack, LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
@@ -21,6 +21,15 @@ export default function SavedLoginScreen() {
   const [error, setError] = useState<string | null>(null);
   // 화면이 다시 그려지기 전에 두 번 눌러도 한 번만 지우고 한 번만 돌아간다.
   const busy = useRef(false);
+  // 지우는 사이 사용자가 뒤로 가 이 화면이 닫혔거나 가려졌으면, 응답이 와도 다시 뒤로 가지 않는다.
+  const nav = useNavigation();
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
   const now = Date.now();
 
   async function remove() {
@@ -28,7 +37,9 @@ export default function SavedLoginScreen() {
     busy.current = true;
     setRemoving(true);
     setError(null);
-    if (await removeSaved()) return goBack('/logins');
+    const next = afterRemove(await removeSaved(), shown.current && nav.isFocused());
+    if (next === 'back') return goBack('/logins');
+    if (next === 'stay') return;
     setError('지우지 못했어요. 다시 해 주세요.');
     setRemoving(false);
     busy.current = false;

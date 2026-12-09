@@ -32,3 +32,12 @@ const RESULT: Record<LoginRequestStatus, string> = {
 export function historyLine(r: Pick<LoginRequest, 'kind' | 'status' | 'createdAt'>, now: number) {
   return { when: formatWhen(r.createdAt, now), what: r.kind === 'code' ? '인증 코드' : '로그인', result: RESULT[r.status], failed: r.status === 'failed' };
 }
+
+/**
+ * 지우기 응답이 온 뒤 할 일. 지웠고 이 상세 화면이 아직 보이는 중일 때만 뒤로 간다(응답 전에 사용자가 목록으로
+ * 돌아갔으면 그 자리에 둔다. 다시 뒤로 가면 목록 앞 화면까지 밀려난다). 못 지웠으면 오류를 보인다.
+ */
+export function afterRemove(removed: boolean, stillHere: boolean): 'back' | 'stay' | 'error' {
+  if (!removed) return 'error';
+  return stillHere ? 'back' : 'stay';
+}
