@@ -104,7 +104,14 @@ export class Workspace {
     await mkdir(join(this.root, 'jobs'), { recursive: true });
     if (existsSync(cache)) await this.git(['-C', cache, 'fetch', '--prune', 'origin'], FETCH_MS);
     else await this.git(['clone', '--mirror', '--', url, cache], FETCH_MS);
-    await this.remove(dir);
+    // 남은 폴더(올리지 못한 변경을 보관 폴더로 옮기지 못했던 것 등)는 지우지 않고 보관 폴더로 옮긴다. 옮기지 못하면 시작하지 않는다.
+    if (existsSync(dir)) {
+      const kept = await this.keep(dir).catch(() => undefined);
+      if (!kept)
+        throw new OfferError(
+          '이전 작업 폴더를 보관 폴더로 옮기지 못해 시작하지 않아요(디스크 공간을 확인해 주세요).',
+        );
+    }
     const has = (b: string) =>
       this.git(['-C', cache, 'rev-parse', '--verify', '--quiet', `refs/heads/${b}`], LOCAL_MS).then(
         () => true,

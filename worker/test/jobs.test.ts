@@ -530,3 +530,32 @@ test('마지막 저장의 확인을 다시 묻는 중 끄면 fail을 보내지 �
   assert.equal(sent('fail').length, 0, '끄는 중에는 실패로 알리지 않는다');
   assert.ok(ws.calls.includes('keep /w/jobs/1'));
 });
+
+test('서버가 결과 본문을 받지 않으면(400) 같은 본문을 되풀이하지 않고 받을 수 있는 짧은 사유로 바꿔 보낸다. 공백뿐인 오류는 알 수 없는 이유로 보낸다', async () => {
+  const { runner, agent, sent, status } = setup({ fail: 400 });
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  agent.finish({ ok: false, error: '   ' });
+  await settle();
+  const reasons = sent('fail').map(([, b]) => (b as { reason: string }).reason);
+  assert.match(reasons[0] ?? '', /^알 수 없는 이유로 멈췄어요/);
+  assert.match(reasons[1] ?? '', /서버가 받지 않았어요/);
+  assert.equal(reasons.length, 2, '거절된 본문은 다시 보내지 않는다');
+  status.fail = 200;
+  await settle();
+  assert.equal(runner.busy, undefined, '작업을 놓아 다음 작업을 받을 수 있다');
+});
+
+test('보관 폴더로 옮기지 못하면 그 자리에 그대로 두었다고 알린다', async () => {
+  const { runner, ws, logs } = setup();
+  ws.keep = async () => {
+    throw new Error('ENOSPC');
+  };
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  ws.pushFails = true;
+  await runner.shutdown();
+  assert.ok(!ws.calls.includes('remove /w/jobs/1'));
+  assert.ok(logs.some((l) => l.includes('/w/jobs/1에 그대로 남겨 둬요')));
+});

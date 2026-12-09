@@ -64,6 +64,9 @@ type Running = {
   ended?: boolean;
 };
 
+/** 작업 API 결과. invalid는 서버가 본문을 받지 않음(400·413·422: 다시 보내도 같다), error는 일시 오류(다시 보낸다). */
+type PostResult = 'ok' | 'gone' | 'error' | 'invalid';
+
 const wip = (id: number) => `wip: 작업 #${id} 진행 중 (자동)`;
 
 /**
@@ -187,8 +190,13 @@ export class JobRunner {
     } finally {
       if (job.keep && job.dir) {
         // 같은 작업을 다시 받으면 준비가 jobs/<id>를 지우므로 따로 옮겨 남긴다.
-        const kept = await this.d.workspace.keep(job.dir).catch(() => job.dir);
-        this.d.log(`${head}: 올리지 못한 변경이 있어 ${kept}에 남겨 둬요.`);
+        const kept = await this.d.workspace.keep(job.dir).catch(() => undefined);
+        // 옮기지 못하면 그 자리에 둔다. 같은 작업을 다시 받으면 준비가 지우지 않고 먼저 옮긴다(못 옮기면 시작하지 않는다).
+        this.d.log(
+          kept
+            ? `${head}: 올리지 못한 변경이 있어 ${kept}에 남겨 둬요.`
+            : `${head}: 올리지 못한 변경이 있어 ${job.dir}에 그대로 남겨 둬요(보관 폴더로 옮기지 못함).`,
+        );
       } else if (job.dir) await this.d.workspace.remove(job.dir).catch(() => {});
     }
   }
@@ -217,7 +225,7 @@ export class JobRunner {
           ? `시간 상한(${limitMin}분)을 넘겨 멈췄어요.`
           : result?.ok
             ? ''
-            : result?.error;
+            : result?.error?.trim();
       const tail = work ? ` 진행분은 ${offer.branch} 브랜치에 올렸어요.` : '';
       return this.report(job, 'fail', {
         reason: `${why || '알 수 없는 이유로 멈췄어요.'}${tail}`.slice(0, 1000),
@@ -326,25 +334,39 @@ export class JobRunner {
    * 재시도를 다 쓰면 결과를 들고 같은 간격으로 계속 보낸다. 서버가 이미 받았으면 409(넘어감·끝남)로 끝난다. 끄거나 취소되면 멈춘다.
    */
   private async report(job: Running, action: 'done' | 'fail', body: Record<string, unknown>): Promise<void> {
-    const send = () => this.post(job, action, body);
+    let send = () => this.post(job, action, body);
     let r = await this.retrying(job, send);
+    // 서버가 본문을 받지 않으면(입력 검증 오류) 같은 본문을 다시 보내지 않고, 서버가 받을 수 있는 짧은 결과로 한 번 바꿔 보낸다.
+    if (r === 'invalid') {
+      const plain =
+        action === 'done'
+          ? { summary: '작업을 끝냈어요(작업자가 보낸 요약을 서버가 받지 않았어요).' }
+          : { reason: '작업이 실패했어요(작업자가 보낸 실패 사유를 서버가 받지 않았어요).' };
+      send = () => this.post(job, action, plain);
+      r = await this.retrying(job, send);
+    }
     while (r === 'error' && !this.closing && !this.stopped(job)) {
       this.d.log(`작업 #${job.offer.id}: 결과(${action})를 아직 보내지 못해 계속 보내요.`);
       r = await this.retrying(job, send, true);
     }
     if (r === 'ok')
       this.d.log(`작업 #${job.offer.id}: ${action === 'done' ? '끝냈어요' : '실패로 알렸어요'}.`);
-    else if (r === 'error') this.d.log(`작업 #${job.offer.id}: 결과(${action})를 보내지 못하고 멈췄어요.`);
+    else if (r === 'error' || r === 'invalid')
+      this.d.log(`작업 #${job.offer.id}: 결과(${action})를 보내지 못하고 멈췄어요.`);
   }
 
   /**
    * 서버 오류면 REPORT_RETRY_MS 간격으로 다시 보낸다. ok·gone이거나 종료·취소면 멈추고 마지막 결과를 준다.
    * waitFirst면 처음 보내기 전에도 마지막 간격만큼 기다린다(재시도를 다 쓴 뒤 이어서 보낼 때).
    */
-  private async retrying(job: Running, send: () => Promise<'ok' | 'gone' | 'error'>, waitFirst = false) {
+  private async retrying(
+    job: Running,
+    send: () => Promise<PostResult>,
+    waitFirst = false,
+  ): Promise<PostResult> {
     if (waitFirst) {
       await this.pause(job, REPORT_RETRY_MS.at(-1) ?? 60_000);
-      if (this.closing || this.stopped(job)) return 'error' as const;
+      if (this.closing || this.stopped(job)) return 'error';
     }
     let r = await send();
     for (const wait of REPORT_RETRY_MS) {
@@ -366,7 +388,7 @@ export class JobRunner {
   }
 
   /** 작업 API. 409·404면 이 작업을 바로 멈춘다(넘어갔거나 끝남). 401(토큰 무효: 컴퓨터를 지웠거나 토큰을 바꿈)도 같다. */
-  private async post(job: Running, action: string, body = {}): Promise<'ok' | 'gone' | 'error'> {
+  private async post(job: Running, action: string, body = {}): Promise<PostResult> {
     const ctrl = new AbortController();
     const timer = this.d.setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
     const head = `작업 #${job.offer.id}: ${action}`;
@@ -379,6 +401,11 @@ export class JobRunner {
       });
       const { code } = (await res.json().catch(() => ({}))) as { code?: string };
       if (res.ok) return 'ok';
+      // 본문을 받지 않음: 같은 본문을 다시 보내도 같다(일시 오류가 아니다).
+      if (res.status === 400 || res.status === 413 || res.status === 422) {
+        this.d.log(`${head} 거절(HTTP ${res.status} ${code ?? ''}).`);
+        return 'invalid';
+      }
       if (res.status !== 401 && res.status !== 404 && res.status !== 409) {
         this.d.log(`${head} 실패(HTTP ${res.status} ${code ?? ''}).`);
         return 'error';
