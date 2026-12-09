@@ -383,7 +383,7 @@ test('프롬프트: 켠 스킬의 이름·설명만 <맥락>과 맡을 봇 정�
     assert.match(first?.systemPrompt ?? '', /skill_save/);
     assert.deepEqual(
       first?.toolKits?.map((k) => k.server),
-      ['skills', 'github'],
+      ['skills', 'jobs', 'github'],
     );
     // 스킬이 없는 봇은 목록을 넣지 않고, 비서가 맡길 리서처 정의에는 리서처의 목록이 붙는다.
     await s.chat.send('안녕');

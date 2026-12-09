@@ -547,3 +547,20 @@ test('검토를 기다리는 사이 실행이 끝나면 승인 요청을 새로 
   assert.deepEqual(approvals.list(), [], '끝난 실행에 승인 요청이 남지 않는다');
   assert.equal(runner.decisions[0].behavior, 'deny');
 });
+
+test('afterRuns: 봇이 답하는 중에 생긴 결과는 그 답이 기록된 뒤에 남긴다', async () => {
+  const { chat, store, runner } = setup({ bots: anyBot });
+  runner.delayMs = 20;
+  const reply = chat.send('맡겨 줘', () => {}, 'developer');
+  // 실행 중에 결과가 먼저 도착한 경우
+  const late = chat.afterRuns('developer', () =>
+    store.addMessage('assistant', '작업 결과', 'developer', Date.now(), 'job'),
+  );
+  await Promise.all([reply, late]);
+  assert.deepEqual(
+    store.listMessages('developer').map((m) => m.text),
+    ['맡겨 줘', '답:맡겨 줘', '작업 결과'],
+  );
+  // 쉬는 봇이면 바로 돈다.
+  assert.equal(await chat.afterRuns('other', () => 1), 1);
+});

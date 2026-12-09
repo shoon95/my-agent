@@ -27,6 +27,7 @@ import { registerGithubRoutes } from './modules/github/routes.ts';
 import { GITHUB_TOKEN_SECRET, githubToolKit } from './modules/github/tools.ts';
 import { registerJobRoutes } from './modules/jobs/routes.ts';
 import { Jobs } from './modules/jobs/service.ts';
+import { jobToolKit } from './modules/jobs/tools.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
@@ -187,9 +188,11 @@ export function createApp(
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
       // 봇에게 켠 스킬을 보고 읽고(바로), 새 방법을 저장한다(매번 승인). 켠 스킬 목록은 프롬프트에 넣는다.
+      // 개발 작업: 프로젝트의 컴퓨터에 작업을 맡기고(매번 승인) 상태를 본다. 개발자 봇은 기본으로 쓴다.
       // GitHub PR 모아 보기(읽기만). 봇 설정에 적은 봇만 쓰고, 등록한 프로젝트의 GitHub 저장소만 읽는다.
       moreKits: ({ botId, readOnly }) => [
         skillToolKit({ store: skills, botId, readOnly }),
+        jobToolKit({ jobs, userId: user.id, botId, readOnly }),
         githubToolKit({ projects: () => projects.list(), token: githubToken, fetch: opts.githubFetch }),
       ],
       botBlock: (botId) => skillBlock(skills.forBot(botId)),
@@ -312,15 +315,17 @@ export function createApp(
       const u = accounts.user(userId);
       if (!u) return undefined;
       const s = scope(u);
-      const message = s.store.addMessage('assistant', text, job.botId, now(), 'job');
-      if (s.events.listenerCount === 0)
-        void push.notify(userId, {
-          title: s.bots.get(job.botId)?.name ?? job.botId,
-          // 결과 내용은 싣지 않는다(답 알림과 같은 까닭).
-          body: job.status === 'done' ? '맡긴 작업이 끝났어요.' : '맡긴 작업이 실패했어요.',
-          data: { type: 'job', jobId: job.id, botId: job.botId },
-        });
-      return message;
+      return s.chat.afterRuns(job.botId, () => {
+        const message = s.store.addMessage('assistant', text, job.botId, now(), 'job');
+        if (s.events.listenerCount === 0)
+          void push.notify(userId, {
+            title: s.bots.get(job.botId)?.name ?? job.botId,
+            // 결과 내용은 싣지 않는다(답 알림과 같은 까닭).
+            body: job.status === 'done' ? '맡긴 작업이 끝났어요.' : '맡긴 작업이 실패했어요.',
+            data: { type: 'job', jobId: job.id, botId: job.botId },
+          });
+        return message;
+      });
     },
   });
 

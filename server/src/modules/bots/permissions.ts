@@ -30,6 +30,13 @@ export const SKILL_TOOLS = {
   save: `mcp__${SKILL_SERVER}__skill_save`,
 } as const;
 
+/** 개발 작업 도구(서버 안 MCP 서버 jobs의 도구). 프로젝트의 작업자 컴퓨터에 작업을 맡기고 상태를 본다. */
+export const JOB_SERVER = 'jobs';
+export const JOB_TOOLS = {
+  start: `mcp__${JOB_SERVER}__job_start`,
+  list: `mcp__${JOB_SERVER}__job_list`,
+  status: `mcp__${JOB_SERVER}__job_status`,
+} as const;
 /** GitHub 읽기 도구(서버 안 MCP 서버 github의 도구). 봇 설정에 적은 봇만 쓴다(기본으로 열지 않는다). */
 export const GITHUB_SERVER = 'github';
 export const GITHUB_TOOLS = { prOverview: `mcp__${GITHUB_SERVER}__pr_overview` } as const;
@@ -63,6 +70,10 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [SKILL_TOOLS.list]: { default: 'always', floor: 'always' },
   [SKILL_TOOLS.read]: { default: 'always', floor: 'always' },
   [SKILL_TOOLS.save]: { default: 'ask', floor: 'ask' },
+  // 작업 보기는 이 회원의 작업만 읽어 always, 맡기기는 다른 컴퓨터가 저장소에 push하므로 매번 승인(ask).
+  [JOB_TOOLS.list]: { default: 'always', floor: 'always' },
+  [JOB_TOOLS.status]: { default: 'always', floor: 'always' },
+  [JOB_TOOLS.start]: { default: 'ask', floor: 'ask' },
   // PR 모아 보기는 GitHub을 읽기만 해서 always.
   [GITHUB_TOOLS.prOverview]: { default: 'always', floor: 'always' },
 };
@@ -83,6 +94,9 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [SKILL_TOOLS.list]: { label: '스킬 보기', summary: '이 봇에게 켠 저장된 방법을 봐요' },
   [SKILL_TOOLS.read]: { label: '스킬 읽기', summary: '저장된 방법의 내용을 읽어요' },
   [SKILL_TOOLS.save]: { label: '스킬 저장', summary: '해 본 방법을 스킬로 저장해요' },
+  [JOB_TOOLS.list]: { label: '작업 목록', summary: '프로젝트와 맡긴 개발 작업을 봐요' },
+  [JOB_TOOLS.status]: { label: '작업 상태', summary: '맡긴 개발 작업의 진행과 결과를 봐요' },
+  [JOB_TOOLS.start]: { label: '작업 맡기기', summary: '프로젝트의 컴퓨터에 개발 작업을 맡겨요' },
   [GITHUB_TOOLS.prOverview]: {
     label: 'PR 모아 보기',
     summary: '등록한 GitHub 저장소의 열린 PR·리뷰·CI를 읽어 나눠요',
@@ -104,16 +118,20 @@ export function defaultGrants(names: readonly string[]): ToolGrant[] {
 }
 
 /**
- * 서버 안 도구 묶음(루틴·스킬)의 도구 단계를 봇 도구 설정에 채운다. 적지 않은 도구는 기본 단계로 열고,
+ * 서버 안 도구 묶음(루틴·스킬·작업)의 도구 단계를 봇 도구 설정에 채운다. 적지 않은 도구는 기본 단계로 열고(fill이 false면 열지 않는다),
  * 적은 것은 그 단계를 쓰되 하한보다 느슨하면 하한으로 올린다. block이면 막힌다.
  */
-export function withKitGrants(names: readonly string[], grants: readonly ToolGrant[]): ToolGrant[] {
+export function withKitGrants(
+  names: readonly string[],
+  grants: readonly ToolGrant[],
+  fill = true,
+): ToolGrant[] {
   const raised = grants.map((g) =>
     names.includes(g.name) && belowFloor(g.name, g.level)
       ? { name: g.name, level: TOOL_RULES[g.name]?.floor ?? 'ask' }
       : g,
   );
-  const missing = names.filter((n) => !grants.some((g) => g.name === n));
+  const missing = fill ? names.filter((n) => !grants.some((g) => g.name === n)) : [];
   return [...raised, ...defaultGrants(missing)];
 }
 
