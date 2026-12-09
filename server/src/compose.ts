@@ -27,6 +27,10 @@ import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
 import { registerPushRoutes } from './modules/push/routes.ts';
 import { type FetchLike, PushSender, PushTokens, pushFor } from './modules/push/service.ts';
+import { pickByJudge } from './modules/rooms/pick.ts';
+import { registerRoomRoutes } from './modules/rooms/routes.ts';
+import { RoomService } from './modules/rooms/service.ts';
+import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
 import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
@@ -56,6 +60,9 @@ export type Scope = {
   routines: RoutineStore;
   /** 바깥 서비스 연결(MCP)과 봇별로 고른 연결 */
   connections: ConnectionStore;
+  /** 단톡방(나와 여러 봇)과 방 대화 */
+  rooms: RoomStore;
+  roomChat: RoomService;
 };
 
 export type App = {
@@ -150,10 +157,10 @@ export function createApp(
         (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
-      // 하루 한도를 다 썼으면 대화·루틴 모두 새 실행을 시작하지 않는다(429 daily_limit).
+      // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.
       admit: () => limits.check(user.id),
-      onEvent: (botId, runId, e) => {
-        const { name, data } = toSse(e, { botId, runId });
+      onEvent: (botId, runId, e, roomId) => {
+        const { name, data } = toSse(e, roomId === undefined ? { botId, runId } : { botId, runId, roomId });
         events.publish(name, data);
         // 푸시는 기다리지 않는다. 보내다 실패해도 대화는 그대로 이어진다. 글 조각(text·tool)은 알림과 상관없다.
         if (e.type === 'text' || e.type === 'tool') return;
@@ -167,7 +174,39 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const s = { cwd, store, memory, bots, tasks, runs, approvals, events, chat, routines, connections };
+    const rooms = new RoomStore(db, user.id, (id) => bots.get(id) !== undefined);
+    const roomChat = new RoomService(rooms, {
+      chat,
+      bots,
+      // 멘션도 답장 대상도 없으면 가벼운 모델이 답할 봇을 고른다.
+      pick: (members, recent) =>
+        pickByJudge(
+          {
+            runner,
+            model: config.lightModel,
+            cwd,
+            recordUsage: (model, usage, cost) => store.recordUsage('room_pick', model, usage, cost),
+          },
+          members,
+          recent,
+        ),
+      publish: ({ type, ...data }) => events.publish(type, data),
+    });
+    const s = {
+      cwd,
+      store,
+      memory,
+      bots,
+      tasks,
+      runs,
+      approvals,
+      events,
+      chat,
+      routines,
+      connections,
+      rooms,
+      roomChat,
+    };
     scopes.set(user.id, s);
     return s;
   }
@@ -223,6 +262,7 @@ export function createApp(
   registerUsageRoutes(router, { scope, config, limits, members: accounts });
   registerMemoryRoutes(router, { scope });
   registerConnectionRoutes(router, { scope });
+  registerRoomRoutes(router, { scope });
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();
