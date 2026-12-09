@@ -216,6 +216,7 @@ test('입력 검사: 잘못된 id·이름·종류·개수·내용은 드라이�
     ['update', { fileId: 'f1', content: '' }, /content/],
     ['update', { fileId: 'f1', content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
     ['update', { fileId: 'f1', content: '본문', format: 'html' }, /format/],
+    ['update', { fileId: 'f1', content: '본문' }, /modifiedTime/],
     ['trash', { fileId: "a' or 'b" }, /fileId/],
   ];
   sent.length = 0;
@@ -249,6 +250,8 @@ test('드라이브 오류: 403이면 다시 로그인해 드라이브 권한을 
 test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내용을 바꾼다. 휴지통은 trashed만 바꾼다(영구 삭제 아님)', async () => {
   let mime = DOC;
   let current = '지금 회의록';
+  const T = '2026-12-09T01:00:00.000Z';
+  let modified = T;
   answer = (s) =>
     s.method !== 'GET'
       ? Response.json({ id: 'f1', name: '회의록', mimeType: mime, trashed: true })
@@ -259,10 +262,16 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
             name: '회의록',
             mimeType: mime,
             size: String(new TextEncoder().encode(current).length),
+            modifiedTime: modified,
             webViewLink: 'https://docs.google.com/document/d/f1',
           });
   sent.length = 0;
-  const r = await tool('update', { fileId: 'f1', content: '고친 회의록\n둘째 줄', format: 'markdown' });
+  const r = await tool('update', {
+    fileId: 'f1',
+    modifiedTime: T,
+    content: '고친 회의록\n둘째 줄',
+    format: 'markdown',
+  });
   assert.equal(r.isError, undefined, r.text);
   assert.match(r.text, /내용을 바꿨어요.*버전 기록/);
   const [meta, now, up] = sent;
@@ -284,7 +293,7 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   ]) {
     mime = m;
     sent.length = 0;
-    const no = await tool('update', { fileId: 'f1', content: '본문' });
+    const no = await tool('update', { fileId: 'f1', modifiedTime: T, content: '본문' });
     assert.equal(no.isError, true, m);
     assert.match(
       no.text,
@@ -297,27 +306,43 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
     );
   }
   mime = 'text/plain';
-  assert.equal((await tool('update', { fileId: 'f1', content: '본문' })).isError, undefined);
+  assert.equal((await tool('update', { fileId: 'f1', modifiedTime: T, content: '본문' })).isError, undefined);
 
   // 지금 내용이 15,000자를 넘으면(봇이 다 다시 쓸 수 없다) 바꾸기 요청을 보내지 않는다. 1MB 넘는 글 파일도 같다.
   for (const m of [DOC, 'text/plain']) {
     mime = m;
     current = 'x'.repeat(15_001);
     sent.length = 0;
-    const no = await tool('update', { fileId: 'f1', content: '짧게' });
+    const no = await tool('update', { fileId: 'f1', modifiedTime: T, content: '짧게' });
     assert.equal(no.isError, true, m);
     assert.match(no.text, /뒷부분이 사라져.*drive_upload/);
     assert.ok(!sent.some((x) => x.method === 'PATCH'), m);
   }
   current = 'x'.repeat(1_000_001);
   sent.length = 0;
-  assert.match((await tool('update', { fileId: 'f1', content: '짧게' })).text, /뒷부분이 사라져/);
+  assert.match(
+    (await tool('update', { fileId: 'f1', modifiedTime: T, content: '짧게' })).text,
+    /뒷부분이 사라져/,
+  );
   assert.deepEqual(
     sent.map((x) => x.method),
     ['GET'],
     '큰 글 파일은 내용을 받지도 않는다',
   );
   current = '지금 회의록';
+
+  // 읽은 뒤(승인을 기다리는 사이 등) 다른 사람이 고쳤으면 덮어쓰지 않는다.
+  mime = DOC;
+  modified = '2026-12-09T01:05:00.000Z';
+  sent.length = 0;
+  const moved = await tool('update', { fileId: 'f1', modifiedTime: T, content: '고친 내용' });
+  assert.equal(moved.isError, true);
+  assert.match(moved.text, /읽은 뒤 파일이 바뀌었어요.*drive_read/);
+  assert.deepEqual(
+    sent.map((x) => x.method),
+    ['GET'],
+  );
+  modified = T;
 
   sent.length = 0;
   const t = await tool('trash', { fileId: 'f1' });

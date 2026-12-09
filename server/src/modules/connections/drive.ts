@@ -210,13 +210,16 @@ export function driveTools(deps: GoogleDeps) {
     ),
     tool(
       'drive_update',
-      '드라이브에 있는 Google 문서나 글 파일의 내용을 이 글로 바꾼다(전체를 바꾼다. Google 문서는 서식·표·그림이 사라진다). 지금 내용이 15,000자를 넘는 파일은 바꾸지 않는다. 스프레드시트·프레젠테이션은 바꾸지 않는다(시트는 다른 탭·수식이 사라지므로, 고친 내용은 drive_upload로 새 파일을 만든다). 이전 내용은 드라이브의 버전 기록에 남는다. 사용자가 앱에서 승인해야 바뀐다.',
+      '드라이브에 있는 Google 문서나 글 파일의 내용을 이 글로 바꾼다(전체를 바꾼다. Google 문서는 서식·표·그림이 사라진다). 지금 내용이 15,000자를 넘는 파일과 drive_read로 읽은 뒤 바뀐 파일은 바꾸지 않는다. 스프레드시트·프레젠테이션은 바꾸지 않는다(시트는 다른 탭·수식이 사라지므로, 고친 내용은 drive_upload로 새 파일을 만든다). 이전 내용은 드라이브의 버전 기록에 남는다. 사용자가 앱에서 승인해야 바뀐다.',
       {
         fileId: z.string().describe('drive_search에서 본 파일 id'),
         content: z
           .string()
           .describe(`새 내용(글, ${MAX_UPLOAD.toLocaleString()}자까지). 고친 부분만이 아니라 파일 전체 내용`),
         format: z.enum(FORMATS).optional().describe('내용 형식(text·markdown·csv, 기본 text)'),
+        modifiedTime: z
+          .string()
+          .describe('drive_read에서 본 그 파일의 modifiedTime 그대로. 그 뒤 파일이 바뀌었으면 바꾸지 않는다'),
       },
       (a) =>
         attempt(async () => {
@@ -224,8 +227,19 @@ export function driveTools(deps: GoogleDeps) {
           if (typeof a.content !== 'string' || !a.content.length || a.content.length > MAX_UPLOAD)
             throw bad(`content는 1~${MAX_UPLOAD.toLocaleString()}자 글이에요.`);
           const format = UPLOAD_FORMATS[oneOf(a.format, FORMATS, 'format', 'text')];
+          const seen = typeof a.modifiedTime === 'string' ? a.modifiedTime.trim() : '';
+          if (!seen || seen.length > 40)
+            throw bad(
+              'modifiedTime은 drive_read에서 본 그 파일의 수정 시각이에요. 먼저 drive_read로 읽어 주세요.',
+            );
           const meta = (await call('GET', file(id), { query: { fields: META_FIELDS } })) as File;
           const head = summary(meta);
+          // 봇이 읽은 뒤(승인을 기다리는 사이 등) 다른 사람이 고쳤으면 그 내용을 덮어쓰지 않는다.
+          // Drive v3는 버전 조건을 건 쓰기를 주지 않아, 이 확인과 쓰기 사이 아주 짧은 틈은 남는다(이전 내용은 버전 기록에 있다).
+          if (head.modifiedTime !== seen)
+            throw bad(
+              `읽은 뒤 파일이 바뀌었어요(지금 수정 시각: ${head.modifiedTime ?? '알 수 없음'}). drive_read로 다시 읽고 고쳐 주세요.`,
+            );
           if (!editable(str(meta.mimeType, 200) ?? ''))
             throw bad(
               head.type === 'sheet'
