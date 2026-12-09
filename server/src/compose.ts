@@ -32,6 +32,8 @@ import { GITHUB_TOKEN_SECRET, githubToolKit } from './modules/github/tools.ts';
 import { registerJobRoutes } from './modules/jobs/routes.ts';
 import { Jobs } from './modules/jobs/service.ts';
 import { jobToolKit } from './modules/jobs/tools.ts';
+import { registerLoginRoutes } from './modules/logins/routes.ts';
+import { LoginService, loginPush } from './modules/logins/service.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
@@ -78,6 +80,8 @@ export type Scope = {
   routines: RoutineStore;
   /** 바깥 서비스 연결(MCP)과 봇별로 고른 연결 */
   connections: ConnectionStore;
+  /** 봇 브라우저 로그인 요청과 사이트별 로그인 상태 */
+  logins: LoginService;
   /** 단톡방(나와 여러 봇)과 방 대화 */
   rooms: RoomStore;
   roomChat: RoomService;
@@ -161,6 +165,7 @@ export function createApp(
   new TaskStore(db, 0).failStale();
   new RunStore(db, 0).failStale();
   new ApprovalService(db, 0).expireStale();
+  new LoginService(db, 0, vault).expireStale();
 
   const scopes = new Map<number, Scope>();
   function scope(user: User): Scope {
@@ -180,6 +185,17 @@ export function createApp(
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
+    // 로그인 요청·멈춤을 이벤트 채널로 알리고(값 없이), 요청이 생기거나 멈추면 푸시도 보낸다.
+    const logins = new LoginService(db, user.id, vault, {
+      notify: (e) => {
+        const botId = e.type === 'login_request' ? e.request.botId : e.login.botId;
+        const runId = e.type === 'login_request' ? e.request.runId : null;
+        const { type, ...fields } = e;
+        events.publish(type, { botId, runId, ...fields });
+        const msg = loginPush(e, bots.get(botId)?.name ?? botId);
+        if (msg) void push.notify(user.id, msg);
+      },
+    });
     const routines = new RoutineStore(db, user.id, config.timezone, vault);
     const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const projects = new ProjectStore(db, user.id);
@@ -269,6 +285,7 @@ export function createApp(
       chat,
       routines,
       connections,
+      logins,
       rooms,
       roomChat,
       skills,
@@ -389,6 +406,12 @@ export function createApp(
     scope,
     logins: new PendingLogins(config.publicUrl),
     now,
+  });
+  registerLoginRoutes(router, {
+    scope,
+    clearCookies: async (userId, botId, origin) => {
+      if (browser) await (await browser.session(userId, botId)).clearCookies(origin);
+    },
   });
   registerRoomRoutes(router, { scope });
   registerSkillRoutes(router, { scope });

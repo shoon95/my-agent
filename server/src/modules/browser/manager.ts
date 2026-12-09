@@ -70,6 +70,20 @@ type AriaNode = {
 const EDITABLE = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
 
 /**
+ * 이 사이트에 보내지는 쿠키의 도메인만 맞는 정규식: 이 호스트의 쿠키(호스트 전용 'a.b.c'와 도메인 쿠키 '.a.b.c'),
+ * 상위 도메인의 도메인 쿠키('.b.c', 두 마디 이상). 상위 호스트 전용 쿠키('b.c', 앞 점 없음)는 이 사이트에 보내지지
+ * 않으니 지우지 않는다(같은 봇의 상위 사이트 로그인은 남긴다). 하위·비슷한 도메인, 한 마디 도메인, IP의 상위는 맞지 않는다.
+ */
+export function cookieDomain(origin: string): RegExp {
+  const host = new URL(origin).hostname;
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const labels = host.split('.');
+  const ip = /^[\d.]+$/.test(host) || host.includes(':') || host.startsWith('[');
+  const parents = ip ? [] : labels.slice(1, -1).map((_, i) => labels.slice(i + 1).join('.'));
+  return new RegExp(`^(?:\\.?${esc(host)}${parents.map((p) => `|\\.${esc(p)}`).join('')})$`);
+}
+
+/**
  * 회원·봇 하나의 브라우저(Chromium 프로필 폴더 하나). 작업은 하나씩 차례로 하고, 늘 지금 탭(가장 최근 탭)에서 한다.
  * ref는 마지막 browser_read(Playwright aria 스냅샷)가 지금 탭에 붙인 것이고, 그 뒤 탭이나 주소가 바뀌면 쓸 수 없다.
  */
@@ -211,6 +225,11 @@ export class BrowserProfile {
       }
       throw new AppError('invalid', 'too_big', '화면이 너무 커요. browser_read로 글을 읽어 주세요.');
     });
+  }
+
+  /** 서버 전용: 이 사이트(호스트)의 쿠키를 지운다(저장 로그인을 지울 때). */
+  clearCookies(origin: string): Promise<void> {
+    return this.run(() => this.context.clearCookies({ domain: cookieDomain(origin) }));
   }
 
   /** 닫는다. 여러 번 불러도 같은 닫기를 기다린다. */

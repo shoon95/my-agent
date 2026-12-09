@@ -363,6 +363,35 @@ export const MIGRATIONS: readonly string[] = [
    CREATE INDEX job_attempts_job ON job_attempts(job_id, id);`,
   // 19: 로그인(OAuth)으로 붙인 연결의 인가 서버 정보·상태·만료 시각(JSON, 비밀 없음). 토큰은 보관함에 둔다.
   `ALTER TABLE connections ADD COLUMN oauth_json TEXT;`,
+  // 20: 봇 브라우저 로그인. 사용자에게 받는 로그인·인증 코드 요청(값은 두지 않는다)과
+  //     회원·봇·사이트(origin)별 로그인 상태(저장 방식, 연속 실패 횟수). 저장한 아이디·비밀번호는 secrets에 봉인한다.
+  `CREATE TABLE login_requests (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     run_id INTEGER,
+     bot_id TEXT NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('login', 'code')),
+     origin TEXT NOT NULL,
+     title TEXT NOT NULL,
+     fields TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('pending', 'answered', 'succeeded', 'failed', 'denied', 'expired')),
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     decided_at INTEGER
+   );
+   CREATE INDEX login_requests_user ON login_requests(user_id, status, id);
+   CREATE TABLE saved_logins (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     bot_id TEXT NOT NULL,
+     origin TEXT NOT NULL,
+     save TEXT NOT NULL CHECK (save IN ('none', 'session', 'password')),
+     failures INTEGER NOT NULL DEFAULT 0,
+     last_used_at INTEGER,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL,
+     UNIQUE (user_id, bot_id, origin)
+   );`,
 ];
 
 export type Db = DatabaseSync;
