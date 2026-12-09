@@ -18,6 +18,7 @@ export function isHandoff(x: unknown): x is Handoff {
     typeof h.status === 'string' &&
     h.status in STEP &&
     typeof h.expiresAt === 'number' &&
+    typeof h.createdAt === 'number' &&
     typeof h.site === 'string'
   );
 }
@@ -27,6 +28,9 @@ export function upsertHandoff(map: HandoffMap, h: unknown, fresh = true): Handof
   if (!isHandoff(h)) return map;
   if (!fresh && isOpen(h.status)) return map;
   const prev = map[h.id];
+  // 서버가 다시 시작하면 번호를 1부터 다시 쓴다. 같은 번호라도 더 나중에 만든 요청이면 새 요청으로 바꾸고, 이전 요청의 늦은 응답은 버린다.
+  if (prev && h.createdAt > prev.createdAt) return { ...map, [h.id]: { ...h, seen: isOpen(h.status) } };
+  if (prev && h.createdAt < prev.createdAt) return map;
   if (prev && (STEP[prev.status] === 2 || STEP[h.status] < STEP[prev.status])) return map;
   return { ...map, [h.id]: { ...h, seen: !!prev?.seen || isOpen(h.status) } };
 }

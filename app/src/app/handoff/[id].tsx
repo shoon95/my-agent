@@ -65,7 +65,8 @@ export default function HandoffScreen() {
     closingRef.current = true;
     setClosing(what);
     try {
-      if (what === 'done') await flush();
+      // 닿지 못한 입력이 있으면 돌려주지 않고 오류를 남긴다. 다시 입력하거나, 그대로 다시 누르면 돌려준다.
+      if (what === 'done' && !(await flush())) return;
       const h = what === 'done' ? await action.done() : await action.deny();
       if (h) goBack('/approvals');
     } finally {

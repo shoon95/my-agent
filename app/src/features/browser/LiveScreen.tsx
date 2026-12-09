@@ -6,7 +6,7 @@ import { API_URL } from '@/shared/api/client';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button } from '@/shared/ui/ui';
 import { handoffsApi, type ScreenFrame } from './api';
-import { fitHeight, openScreen, screenGone, toRatio } from './input';
+import { fitHeight, openScreen, screenEnd, screenGone, toRatio } from './input';
 
 /** 끊긴 화면을 저절로 다시 여는 횟수(넘겨받기가 아직 조작 중일 때만) */
 const MAX_RECONNECTS = 3;
@@ -38,6 +38,8 @@ export const LiveScreen = memo(function LiveScreen(props: {
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [lost, setLost] = useState(false);
+  /** 같은 요청을 다른 화면에서 열어 이 화면의 스트림이 끝났다. */
+  const [elsewhere, setElsewhere] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const tries = useRef(0);
 
@@ -49,6 +51,7 @@ export const LiveScreen = memo(function LiveScreen(props: {
   useEffect(() => {
     if (!open) return;
     setLost(false);
+    setElsewhere(false);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = openScreen({
       url: `${API_URL}${handoffsApi.screenPath(id)}`,
@@ -58,8 +61,14 @@ export const LiveScreen = memo(function LiveScreen(props: {
         tries.current = 0;
         setFrame(f);
       },
-      end: onEnd,
+      end: (h) => {
+        // 끊긴 뒤의 멈춘 화면은 누르지 못하게 지운다(새 페이지의 같은 자리를 누르게 되지 않게).
+        setFrame(null);
+        if (screenEnd(h) === 'elsewhere') setElsewhere(true);
+        onEnd(h);
+      },
       drop: (status) => {
+        setFrame(null);
         // 조작이 이미 끝났으면 다시 열지 않고 끝난 상태를 읽어 온다.
         if (screenGone(status)) return onGone();
         // 잠깐 끊겼으면 1초 뒤 다시 연다. 여러 번 실패하면 다시 연결 버튼을 보인다.
@@ -93,8 +102,8 @@ export const LiveScreen = memo(function LiveScreen(props: {
           <Image source={{ uri: `data:image/jpeg;base64,${frame.data}` }} style={{ width: shownWidth, height }} resizeMode="contain" fadeDuration={0} />
         ) : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm }}>
-            <ActivityIndicator color={c.accent} />
-            <Text style={[text.small, { color: c.muted }]}>화면을 받는 중이에요</Text>
+            {elsewhere || lost ? null : <ActivityIndicator color={c.accent} />}
+            <Text style={[text.small, { color: c.muted }]}>{elsewhere ? '다른 화면에서 열었어요' : lost ? '화면이 끊겼어요' : '화면을 받는 중이에요'}</Text>
           </View>
         )}
       </View>
@@ -117,10 +126,10 @@ export const LiveScreen = memo(function LiveScreen(props: {
         ) : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <Text style={[text.small, { color: lost ? c.danger : c.muted, flex: 1 }]}>
-          {lost ? '화면 연결이 끊겼어요.' : zoom ? '크게 보는 중이에요. 밀어서 옮기고 눌러요.' : '화면을 누르면 그 자리를 눌러요.'}
+        <Text style={[text.small, { color: lost || elsewhere ? c.danger : c.muted, flex: 1 }]}>
+          {elsewhere ? '다른 기기나 화면에서 이 요청을 열어 여기서는 멈췄어요.' : lost ? '화면 연결이 끊겼어요.' : zoom ? '크게 보는 중이에요. 밀어서 옮기고 눌러요.' : '화면을 누르면 그 자리를 눌러요.'}
         </Text>
-        {lost ? (
+        {lost || elsewhere ? (
           <Button label="다시 연결" variant="outline" onPress={() => ((tries.current = 0), setAttempt((n) => n + 1))} />
         ) : (
           <Button label={zoom ? '맞춰 보기' : '크게 보기'} variant="outline" onPress={() => setZoom((z) => !z)} />

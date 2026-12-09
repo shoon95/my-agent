@@ -73,18 +73,28 @@ export function useApprovalList() {
           return false;
         })
         .catch(() => true),
-      // 넘겨받기는 열린 것만 다시 읽는다(끝난 것은 이벤트와 응답으로 이미 들고 있다). 실패는 승인 목록 실패로 보이지 않는다.
-      Promise.all([handoffsApi.list(token, 'pending'), handoffsApi.list(token, 'active')])
-        .then((res) => dispatch({ type: 'handoffs', epoch: at, handoffs: res.flatMap((r) => r.handoffs) }))
-        .catch(() => {}),
-    ]).then(([, loginsFailed]) => ({ loginsFailed }));
+      // 넘겨받기는 열린 것만 다시 읽는다(끝난 것은 이벤트와 응답으로 이미 들고 있다). 두 목록은 따로 반영하고,
+      // 하나라도 못 읽으면 handoffsFailed로 알린다(승인 목록 실패와 따로).
+      Promise.all(
+        (['pending', 'active'] as const).map((status) =>
+          handoffsApi.list(token, status).then(
+            ({ handoffs }) => {
+              dispatch({ type: 'handoffs', epoch: at, handoffs });
+              return false;
+            },
+            () => true,
+          ),
+        ),
+      ).then((r) => r.includes(true)),
+    ]).then(([, loginsFailed, handoffsFailed]) => ({ loginsFailed, handoffsFailed }));
   }, [token, dispatch, at]);
   const { data, loading, failed, reload } = useLoad(load);
   // 로그인 요청 목록만 못 읽었을 때. 승인 목록 실패와 따로 알리고, 이때는 찾는 로그인 요청이 "없다"고 하지 않는다.
   const loginsFailed = data?.loginsFailed ?? false;
+  const handoffsFailed = data?.handoffsFailed ?? false;
   const pending = useMemo(() => pendingApprovals(state.approvals), [state.approvals]);
   const settled = useMemo(() => settledApprovals(state.approvals), [state.approvals]);
-  return { pending, settled, loading, failed, loginsFailed, reload };
+  return { pending, settled, loading, failed, loginsFailed, handoffsFailed, reload };
 }
 
 /** 기다리는 승인·로그인·브라우저 도움 요청 수(첫 화면 배지) */

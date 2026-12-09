@@ -30,13 +30,15 @@ export default function Approvals() {
   const handoffId = parseFocusId(params.handoff);
   const focusWhat: FocusWhat = handoffId !== null ? 'handoff' : loginId !== null ? 'login' : 'approval';
   const focusId = handoffId ?? loginId ?? parseFocusId(params.id);
-  const { pending, settled, loading, failed, loginsFailed, reload } = useApprovalList();
+  const { pending, settled, loading, failed, loginsFailed, handoffsFailed, reload } = useApprovalList();
   const logins = useScreenLogins();
   const handoffs = useScreenHandoffs();
   const botName = useBotNames();
   const rows = useMemo(() => approvalRows(pending, settled, loading, logins, handoffs), [pending, settled, loading, logins, handoffs]);
   // 읽기에 실패했으면 목록이 비었을 수 있으니 "없어요"를 띄우지 않는다(실패 안내만 보인다). 로그인 요청은 그 목록 읽기도 성공해야 한다.
-  const focus = findFocus(rows, focusId, !loading && !failed && !(focusWhat === 'login' && loginsFailed), focusWhat);
+  // 찾는 종류의 목록을 못 읽었으면 "없어요" 대신 다시 불러오기를 보인다.
+  const listFailed = (focusWhat === 'login' && loginsFailed) || (focusWhat === 'handoff' && handoffsFailed);
+  const focus = findFocus(rows, focusId, !loading && !failed && !listFailed, focusWhat);
   const focusIndex = focus.kind === 'found' ? focus.index : -1;
   const list = useRef<FlatList<ApprovalRow>>(null);
   // 같은 요청으로는 한 번만 내려간다(목록이 바뀔 때마다 다시 끌어오지 않게). 승인과 로그인 요청은 번호가 따로라 종류를 함께 적는다.
@@ -125,6 +127,7 @@ export default function Approvals() {
             <View style={{ gap: space.sm }}>
               {failed ? <LoadFailed message="승인 요청을 불러오지 못했어요." onRetry={reload} /> : null}
               {!failed && loginsFailed ? <LoadFailed message="로그인 요청을 불러오지 못했어요." onRetry={reload} /> : null}
+              {!failed && handoffsFailed ? <LoadFailed message="브라우저 도움 요청을 불러오지 못했어요." onRetry={reload} /> : null}
               {focus.kind === 'missing' ? (
                 <Text accessibilityRole="alert" style={[text.small, { color: c.muted, paddingTop: space.lg }]}>
                   찾는 {FOCUS_NAME[focusWhat]} 요청이 {focusWhat === 'handoff' ? '기다리는 목록' : '최근 목록'}에 없어요. 이미 처리됐을 수 있어요.

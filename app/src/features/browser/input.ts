@@ -153,3 +153,43 @@ export function openScreen(o: {
     abort.abort();
   };
 }
+
+/**
+ * 입력을 순서대로 하나씩 보내는 줄. 실패한 입력이 있었는지 flush가 알려 준다(돌려주기 전에 확인하려고).
+ * flush는 실패를 한 번 알리면 지운다(사용자가 그대로 다시 돌려주기를 고를 수 있게).
+ */
+export function inputQueue() {
+  let tail: Promise<void> = Promise.resolve();
+  let failed = false;
+  return {
+    /** send는 실패하면 false를 돌려준다(예외도 실패로 센다). */
+    push(send: () => Promise<boolean>) {
+      tail = tail.then(() =>
+        send().then(
+          (ok) => {
+            if (!ok) failed = true;
+          },
+          () => {
+            failed = true;
+          },
+        ),
+      );
+    },
+    /** 보낸 입력이 모두 끝나면 모두 성공했는지 */
+    async flush(): Promise<boolean> {
+      await tail;
+      const ok = !failed;
+      failed = false;
+      return ok;
+    },
+  };
+}
+
+/**
+ * 화면 스트림의 end를 어떻게 볼지. 넘겨받기가 아직 열려 있으면 다른 화면(다른 기기·탭)에서 같은 요청을 연 것이다.
+ * 이때는 멈춘 화면을 누르지 못하게 하고 다시 연결을 보인다. 끝난 상태면 화면이 그 상태로 바뀐다.
+ */
+export function screenEnd(handoff: unknown): 'elsewhere' | 'ended' {
+  const h = handoff as { status?: unknown } | null | undefined;
+  return h && (h.status === 'pending' || h.status === 'active') ? 'elsewhere' : 'ended';
+}

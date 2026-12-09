@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { useChat } from '@/features/chat/chat';
 import { type Handoff, type HandoffInput, handoffsApi } from './api';
-import { errorCode, handoffError, inputGone } from './input';
+import { errorCode, handoffError, inputGone, inputQueue } from './input';
 import { isHandoff, screenHandoffs, threadHandoffs } from './state';
 
 export type { Handoff } from './api';
@@ -97,7 +97,7 @@ export function useHandoffInput(id: number | null) {
   const { token } = useAuth();
   const { dispatch, epoch } = useChat();
   const [error, setError] = useState<string | null>(null);
-  const queue = useRef(Promise.resolve());
+  const queue = useRef(inputQueue());
   /** 이 넘겨받기의 지금 상태를 다시 읽는다(조작이 이미 끝났을 때 끝난 화면으로 바꾸려고). */
   const reload = useCallback(() => {
     if (!token || id === null) return;
@@ -110,23 +110,25 @@ export function useHandoffInput(id: number | null) {
   const send = useCallback(
     (input: HandoffInput) => {
       if (!token || id === null) return;
-      queue.current = queue.current.then(async () => {
+      queue.current.push(async () => {
         const at = epoch();
         try {
           const { handoff } = await handoffsApi.input(token, id, input);
           dispatch({ type: 'handoffs', epoch: at, handoffs: [handoff] });
           setError(null);
+          return true;
         } catch (e) {
           const code = errorCode(e);
           setError(handoffError(code));
           if (inputGone(code)) reload();
+          return false;
         }
       });
     },
     [token, id, epoch, dispatch, reload],
   );
-  /** 보낸 입력이 모두 끝날 때까지 기다린다(돌려주기가 마지막 입력보다 먼저 가지 않게). */
-  const flush = useCallback(() => queue.current, []);
+  /** 보낸 입력이 모두 끝날 때까지 기다리고, 모두 닿았는지 돌려준다(돌려주기가 마지막 입력보다 먼저 가거나 실패를 모른 채 가지 않게). */
+  const flush = useCallback(() => queue.current.flush(), []);
   /** 화면 SSE의 end로 받은 넘겨받기를 상태에 넣는다. */
   const ended = useCallback((h: unknown) => {
     if (isHandoff(h)) dispatch({ type: 'handoffs', epoch: epoch(), handoffs: [h] });

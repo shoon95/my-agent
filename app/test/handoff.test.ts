@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { approvalRows, findFocus } from '../src/features/approvals/format.ts';
 import type { Handoff } from '../src/features/browser/api.ts';
-import { fitHeight, handoffError, inputGone, openScreen, screenGone, secondsLeft, textInput, toRatio, warnSoon } from '../src/features/browser/input.ts';
+import { fitHeight, handoffError, inputGone, inputQueue, openScreen, screenEnd, screenGone, secondsLeft, textInput, toRatio, warnSoon } from '../src/features/browser/input.ts';
 import { screenHandoffs, shownHandoffStatus, threadHandoffs } from '../src/features/browser/state.ts';
 import type { StreamFetch } from '../src/features/chat/events.ts';
 import { type ChatAction, initialChatState, reduce } from '../src/features/chat/state.ts';
@@ -185,4 +185,47 @@ test('넘겨받기 코드는 사람이 쓴 글을 기기 저장소·로그에 �
   const files = [...readdirSync(dir).map((f) => join(dir, f)), join(import.meta.dirname, '../src/app/handoff/[id].tsx')];
   const found = files.filter((f) => bad.test(readFileSync(f, 'utf8')));
   assert.deepEqual(found, [], `넘겨받기 파일이 저장소·로그를 써요: ${found.join(', ')}. 입력 글은 화면 지역 상태에만 두세요.`);
+});
+
+test('서버가 다시 시작해 같은 번호의 새 요청이 오면 끝난 이전 요청을 바꾸고, 이전 요청의 늦은 응답은 버린다', () => {
+  const old = ho(1, 'returned');
+  const fresh = ho(1, 'pending', { createdAt: 9000, reason: '새 요청' });
+  let s = play([ev(ho(1)), ev(old), ev(fresh)]);
+  assert.equal(s.handoffs[1]?.status, 'pending');
+  assert.equal(s.handoffs[1]?.reason, '새 요청');
+  assert.equal(screenHandoffs(s.handoffs)[0]?.id, 1, '새 요청이 승인 화면에 보인다');
+  // 이전 요청(더 먼저 만든)의 늦은 응답은 새 요청을 덮지 않는다.
+  s = reduce(s, ev(ho(1, 'denied')));
+  assert.equal(s.handoffs[1]?.status, 'pending');
+  assert.equal(s.handoffs[1]?.createdAt, 9000);
+});
+
+test('입력 줄: 순서대로 보내고, flush는 실패한 입력이 있었는지 한 번 알린 뒤 지운다', async () => {
+  const q = inputQueue();
+  const order: string[] = [];
+  const slow = (name: string, ok: boolean | 'throw', ms: number) => () =>
+    new Promise<boolean>((resolve, reject) =>
+      setTimeout(() => {
+        order.push(name);
+        if (ok === 'throw') reject(new Error('x'));
+        else resolve(ok);
+      }, ms),
+    );
+  q.push(slow('a', true, 20));
+  q.push(slow('b', true, 1));
+  assert.equal(await q.flush(), true);
+  assert.deepEqual(order, ['a', 'b'], '먼저 넣은 입력이 먼저 간다');
+  q.push(slow('c', false, 5));
+  q.push(slow('d', true, 1));
+  assert.equal(await q.flush(), false, '중간에 실패한 입력이 있으면 돌려주기 전에 알린다');
+  assert.equal(await q.flush(), true, '한 번 알린 뒤에는 그대로 돌려줄 수 있다');
+  q.push(slow('e', 'throw', 1));
+  assert.equal(await q.flush(), false, '예외도 실패로 센다');
+});
+
+test('화면 스트림 end: 넘겨받기가 아직 열려 있으면 다른 화면에서 연 것이고, 끝난 상태면 끝남이다', () => {
+  assert.equal(screenEnd(ho(1, 'active')), 'elsewhere');
+  assert.equal(screenEnd(ho(1, 'pending')), 'elsewhere');
+  for (const s of ['returned', 'denied', 'idle', 'expired', 'closed'] as const) assert.equal(screenEnd(ho(1, s)), 'ended', s);
+  assert.equal(screenEnd(undefined), 'ended');
 });

@@ -78,10 +78,12 @@ function Scoped({ children }: { children: ReactNode }) {
         reloadLogins((opts) => loginsApi.list(token, opts)).then((requests) => {
           if (requests.length) dispatch({ type: 'logins', epoch: at, requests });
         });
-        Promise.all([handoffsApi.list(token, 'pending'), handoffsApi.list(token, 'active')]).then(
-          (res) => dispatch({ type: 'handoffs', epoch: at, handoffs: res.flatMap((r) => r.handoffs) }),
-          () => {},
-        );
+        // 둘은 따로 반영한다(하나를 못 읽어도 다른 목록은 보이게).
+        for (const status of ['pending', 'active'] as const)
+          handoffsApi.list(token, status).then(
+            ({ handoffs }) => dispatch({ type: 'handoffs', epoch: at, handoffs }),
+            () => {},
+          );
       },
       onUnauthorized: () => void signOut(),
     });
