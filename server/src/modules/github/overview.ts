@@ -83,7 +83,10 @@ export function classify(pr: PrSnapshot, me: string | null, identityFailed = fal
     pr.mergeable === false && '충돌',
     pr.ci === 'failure' &&
       `CI 실패${pr.failedChecks.length ? `(${pr.failedChecks.slice(0, 3).join(', ')})` : ''}`,
-    pr.changesRequested.length > 0 && `변경 요청(${pr.changesRequested.join(', ')})`,
+    // 리뷰를 끝까지 읽지 못했으면 뒤에 같은 사람의 승인이 있을 수 있어 변경 요청을 문제로 보지 않는다(판단 못 함으로 간다).
+    !pr.unchecked.includes('리뷰') &&
+      pr.changesRequested.length > 0 &&
+      `변경 요청(${pr.changesRequested.join(', ')})`,
     (pr.unresolvedThreads ?? 0) > 0 && `풀리지 않은 리뷰 스레드 ${pr.unresolvedThreads}개`,
   ].filter((p): p is string => !!p);
   if (problems.length) {

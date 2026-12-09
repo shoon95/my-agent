@@ -300,6 +300,24 @@ test('모아 보기: 리뷰는 다음 페이지까지 읽어 가장 최근 의�
   const text = await prOverview(ctxFor(many.fetch), b, { repo: 'o/r', number: 1 });
   assert.match(text, /판단 못 함 \(1\)\n- #1 .* — 끝까지 확인하지 못했어요\(리뷰\)/);
   assert.equal(b.calls, 1 + 3); // PR 하나, 리뷰 3페이지(clean이라 CI는 읽지 않는다)
+  // 읽은 구간에 변경 요청이 있어도 뒤에 같은 사람의 승인이 있을 수 있어 확인할 곳으로 두지 않는다.
+  const stale = fakeGithub({
+    prs: {
+      1: {
+        author: 'me',
+        state: 'clean',
+        reviews: [{ user: { login: 'old' }, state: 'CHANGES_REQUESTED' }, ...Array(299).fill(approve)],
+      },
+    },
+  });
+  const t = await prOverview(ctxFor(stale.fetch), budget(), { repo: 'o/r', number: 1 });
+  assert.match(t, /판단 못 함 \(1\)\n- #1 .* — 끝까지 확인하지 못했어요\(리뷰\)/);
+  assert.doesNotMatch(t, /변경 요청\(old\)/);
+  // 리뷰를 끝까지 못 읽어도 충돌은 확인할 곳이다(변경 요청은 빼고 알린다).
+  assert.deepEqual(
+    classify(pr({ mergeable: false, changesRequested: ['old'], unchecked: ['리뷰'] }), 'me').reasons,
+    ['충돌'],
+  );
 });
 
 test('모아 보기: check run도 다음 페이지까지 읽고, 상한을 넘으면 CI를 판단 못 함으로 둔다', async () => {
