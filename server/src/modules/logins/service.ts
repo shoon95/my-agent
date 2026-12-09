@@ -170,6 +170,11 @@ export class LoginService {
     if (!req) return undefined;
     const values = parseValues(req, body);
     if (values.kind === 'login' && values.save === 'password') this.vault.assertReady();
+    // 만료 타이머가 늦어도 기한이 지난 요청에는 값을 넘기지 않는다.
+    if (req.status === 'pending' && now >= req.expiresAt) {
+      this.close(id, 'expired', now);
+      throw new AppError('conflict', 'already_decided', '기한이 지난 로그인 요청이에요.');
+    }
     const w = this.waiting.get(id);
     if (req.status === 'pending' && !w) {
       // 기다리던 실행이 없다(서버가 다시 떴다 등). 값을 받지 않고 닫는다.
@@ -252,19 +257,25 @@ export class LoginService {
         this.emit({ type: 'login_blocked', login: this.saved(row.id) as SavedLogin });
       return failures;
     }
-    let mode = row.save;
-    if (save) {
-      mode = save.save;
-      if (save.save === 'password') {
+    const mode = save ? save.save : row.save;
+    // 아이디·비밀번호와 저장 방식을 한 번에 바꾼다. 중간에 실패하면 모두 예전 값으로 둔다
+    // (새 아이디와 예전 비밀번호가 한 쌍으로 남지 않게).
+    this.db.exec('BEGIN');
+    try {
+      if (save?.save === 'password') {
         this.vault.put(this.userId, secretName(row.id, 'username'), save.username, now, false);
         this.vault.put(this.userId, secretName(row.id, 'password'), save.password, now, false);
-      } else this.forget(row.id);
+      } else if (save) this.forget(row.id);
+      this.db
+        .prepare(
+          'UPDATE saved_logins SET failures = 0, save = ?, last_used_at = ?, updated_at = ? WHERE id = ?',
+        )
+        .run(mode === 'none' ? 'session' : mode, now, now, row.id);
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
     }
-    this.db
-      .prepare(
-        'UPDATE saved_logins SET failures = 0, save = ?, last_used_at = ?, updated_at = ? WHERE id = ?',
-      )
-      .run(mode === 'none' ? 'session' : mode, now, now, row.id);
     return 0;
   }
 

@@ -132,6 +132,33 @@ test('저장: password면 아이디·비밀번호를 끝 4자 힌트 없이 봉�
   assert.equal((db.prepare('SELECT count(*) n FROM secrets').get() as { n: number }).n, 0);
 });
 
+test('저장: 아이디·비밀번호·저장 방식은 한 번에 바뀌고, 비밀번호 쓰기가 실패하면 예전 값이 모두 남는다', () => {
+  const { vault, logins } = service();
+  const o = 'https://a.example';
+  const old = { username: 'old-user', password: `${PASS}-old-0001` };
+  logins.record('assistant', o, true, { save: 'password', ...old });
+  const put = vault.put.bind(vault);
+  vault.put = (userId, name, value, now, withHint) => {
+    if (name.endsWith('password')) throw new Error('disk full');
+    return put(userId, name, value, now, withHint);
+  };
+  assert.throws(
+    () =>
+      logins.record('assistant', o, true, {
+        save: 'password',
+        username: 'new-user',
+        password: `${PASS}-new-0002`,
+      }),
+    /disk full/,
+  );
+  assert.deepEqual(
+    logins.savedPassword('assistant', o),
+    old,
+    '새 아이디와 예전 비밀번호가 한 쌍으로 남지 않는다',
+  );
+  assert.equal(logins.listSaved()[0]?.save, 'password');
+});
+
 test('서버 키가 없으면 비밀번호 저장 답은 503, 세션 저장·인증 코드는 된다', async () => {
   const { logins, events } = service({ key: false });
   void ask(logins);
@@ -156,6 +183,16 @@ test('거절·만료되면 기다리던 쪽이 그 상태로 풀리고, 서버�
   assert.equal(((await denied) as { status: string }).status, 'denied');
   const expired = await ask(logins);
   assert.equal((expired as { status: string }).status, 'expired');
+  // 만료 타이머가 늦어져 아직 pending이어도 기한이 지났으면 값을 넘기지 않고 expired로 닫는다.
+  const late = ask(logins);
+  const lateId = pendingId(events);
+  const due = logins.get(lateId)?.expiresAt ?? 0;
+  assert.throws(
+    () => logins.answer(lateId, { username: USER, password: PASS }, due),
+    (e: AppError) => e.code === 'already_decided' && /기한이 지난/.test(e.message),
+  );
+  assert.equal(((await late) as { status: string }).status, 'expired');
+  assert.equal(logins.get(lateId)?.status, 'expired');
   assert.throws(
     () => logins.answer(expired.id, { username: USER, password: PASS }),
     (e: AppError) => e.code === 'already_decided',
@@ -245,10 +282,31 @@ test('저장 로그인 지우기: 쿠키를 먼저 지우고, 못 지우면 409�
   }
 });
 
-test('쿠키 도메인: origin 호스트와 앞 점 붙은 것만 맞고, 하위·비슷한 도메인은 맞지 않는다', () => {
+test('쿠키 도메인: origin 호스트와 상위 도메인(두 마디 이상)만 맞고, 하위·비슷한 도메인·한 마디 도메인은 맞지 않는다', () => {
   const re = cookieDomain('https://a.example:8443');
   for (const d of ['a.example', '.a.example']) assert.ok(re.test(d), d);
-  for (const d of ['b.a.example', 'xa.example', 'a.example.evil', 'aXexample']) assert.ok(!re.test(d), d);
+  for (const d of ['b.a.example', 'xa.example', 'a.example.evil', 'aXexample', 'example', '.example'])
+    assert.ok(!re.test(d), d);
+  // app.example.com이 .example.com 쿠키로 로그인했으면 그 쿠키도 지운다(지운 뒤 로그인한 채 남지 않게).
+  const app = cookieDomain('https://app.example.com');
+  for (const d of ['app.example.com', '.app.example.com', 'example.com', '.example.com'])
+    assert.ok(app.test(d), d);
+  for (const d of [
+    'com',
+    '.com',
+    'b.example.com',
+    'x.app.example.com',
+    'evil-example.com',
+    'example.com.evil',
+  ])
+    assert.ok(!app.test(d), d);
+  for (const [o, d] of [
+    ['http://localhost:3000', 'localhost'],
+    ['http://127.0.0.1:8080', '127.0.0.1'],
+  ] as const) {
+    assert.ok(cookieDomain(o).test(d), d);
+    assert.ok(!cookieDomain(o).test('0.0.1'), `${o} 상위`);
+  }
 });
 
 test('결과: ok는 실패를 0으로 하고 저장 방식을 남긴다. failed는 +1, error는 세지 않는다. 이미 끝난 요청은 기록·알림 없이 409', async () => {
