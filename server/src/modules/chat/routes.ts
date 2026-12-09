@@ -35,6 +35,8 @@ export function registerChatRoutes(
     const text = body && typeof body === 'object' && typeof body.text === 'string' ? body.text.trim() : '';
     if (!text) throw new AppError('invalid', 'empty', '보낼 내용이 없어요.');
     if (text.length > MAX_MESSAGE_CHARS) throw new AppError('invalid', 'too_long', '메시지가 너무 길어요.');
+    // 하루 한도를 다 썼으면 스트림을 열기 전에 JSON 오류(429 daily_limit)로 답한다.
+    chat.admit();
     const send = openSse(res);
     // 앱 연결이 끊겨도 답은 끝까지 만들어 기록한다(send가 false를 돌려줄 뿐).
     await chat.send(

@@ -405,6 +405,10 @@ export type RoutineSchedulerOptions = {
   dailyRunLimit?: number;
   /** check 루틴이 지금 말할지 판단한다(true면 말한다). 없거나 실패하면 말하지 않는다. */
   judge?: (userId: number, routine: Routine) => Promise<boolean>;
+  /** 회원이 지금 새 실행을 시작할 수 없으면 사람이 읽을 까닭(예: 하루 사용 한도), 아니면 null */
+  blocked?: (userId: number) => string | null;
+  /** 예약 실행이 blocked로 건너뛰어질 때마다 부른다. 알림을 하루 한 번으로 줄이는 일은 받는 쪽이 한다. */
+  onBlocked?: (userId: number, reason: string) => void;
 };
 
 /**
@@ -412,6 +416,7 @@ export type RoutineSchedulerOptions = {
  * 밀린 실행은 한 번으로 합치고, 이전 실행이 아직 돌고 있으면 건너뛴다(skipped).
  * 회원 설정을 씌운다: 조용한 시간이면 끝날 때로 미루고, 오늘 남긴 메시지가 하루 상한에 닿았으면 건너뛴다(skipped).
  * 지금 실행(runNow)은 사용자가 직접 누른 것이라 이 규칙을 씌우지 않는다.
+ * 하루 사용 한도(blocked)는 모든 실행에 씌운다: 예약 실행은 조용히 건너뛰고(skipped), 지금 실행은 429 daily_limit.
  */
 export class RoutineScheduler {
   private readonly db: Db;
@@ -470,6 +475,8 @@ export class RoutineScheduler {
     const [row] = select(this.db, 'id = ? AND user_id = ?', id, userId);
     if (!row) throw new AppError('not_found', 'not_found', '없는 루틴이에요.');
     if (this.busy(id)) throw new AppError('conflict', 'routine_running', '이 루틴은 아직 실행 중이에요.');
+    const why = this.opts.blocked?.(userId);
+    if (why) throw new AppError('too_many', 'daily_limit', why);
     return this.launch(row, this.now(), false);
   }
 
@@ -521,6 +528,9 @@ export class RoutineScheduler {
   private blocked(r: Owned, settings: Settings, now: number): string | null {
     const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
     if (this.busy(r.id)) return '이전 실행이 아직 끝나지 않았어요.';
+    // 하루 사용 한도를 다 썼으면 그 까닭을 알리고 건너뛴다.
+    const over = this.overBudget(r.userId);
+    if (over) return over;
     if (this.autoRunsToday(r.userId, now) >= limit)
       return `오늘 자동 실행 상한(${limit}번)에 닿았어요. 조용히 끝난 실행과 check 판단도 세요.`;
     if (this.overDailyMax(r.userId, settings, now)) {
@@ -530,6 +540,13 @@ export class RoutineScheduler {
     if (r.kind === 'check' && this.chattedRecently(r.userId, now))
       return `최근 ${RECENT_CHAT_MS / 60_000}분 안에 대화해서 끼어들지 않았어요.`;
     return null;
+  }
+
+  /** 하루 사용 한도를 다 썼으면 그 까닭을 돌려주고 알린다(onBlocked). 아니면 null */
+  private overBudget(userId: number): string | null {
+    const why = this.opts.blocked?.(userId) ?? null;
+    if (why) this.opts.onBlocked?.(userId, why);
+    return why;
   }
 
   /** 사용자가 최근 RECENT_CHAT_MS 안에 직접 보낸 메시지가 있는지(어느 봇에게든) */
@@ -612,6 +629,9 @@ export class RoutineScheduler {
     if (cur?.kind !== 'check' || (r.enabled && !cur.enabled))
       return '판단하는 동안 루틴이 바뀌거나 꺼졌어요.';
     if (this.chattedRecently(r.userId, now)) return `판단하는 동안 대화가 시작돼서 끼어들지 않았어요.`;
+    // 판단 호출 자체로 한도를 넘었을 수 있다.
+    const over = this.overBudget(r.userId);
+    if (over) return over;
     const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
     if (this.autoRunsToday(r.userId, now) >= limit) return `오늘 자동 실행 상한(${limit}번)에 닿았어요.`;
     const settings = getSettings(this.db, r.userId);

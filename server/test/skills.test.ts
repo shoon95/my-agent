@@ -125,8 +125,13 @@ test('store: 봇 하나에 켤 수 있는 스킬은 상한까지', () => {
     'bot_skill_limit',
   );
   assert.equal(
-    code(() => store.save('writer', { ...S, name: '하나 더' })),
+    code(() => store.save('writer', { ...S, name: '또 하나' })),
     'bot_skill_limit',
+  );
+  // 이 봇에게 켜지지 않은 같은 이름은 고칠 수 없다.
+  assert.equal(
+    code(() => store.save('writer', { ...S, name: '하나 더' })),
+    'skill_not_on_bot',
   );
   // 이미 켠 스킬을 다시 고치는 것은 늘지 않으니 된다.
   const first = store.byName('s0');
@@ -200,12 +205,17 @@ test('도구: 저장하면 그 봇에게 켜지고, 같은 이름이면 고친�
   const save = { name: '조사 순서', description: '조사할 때', steps: ['공식 문서', '날짜 확인'] };
   assert.match((await call('skill_save', save)).text, /새로 저장하고 이 봇에게 켰어요/);
   assert.deepEqual(store.byName('조사 순서')?.botIds, ['researcher']);
-  // 맡은 봇이 부르면 check가 넣은 botId(그 봇)에 켠다.
-  const again = await call('skill_save', { ...save, steps: ['공식 문서'], output: '표', botId: 'writer' });
+  // 이 봇에게 켜진 같은 이름이면 고친다.
+  const again = await call('skill_save', { ...save, steps: ['공식 문서'], output: '표' });
   assert.match(again.text, /고치고/);
   const saved = store.byName('조사 순서');
   assert.equal(saved?.body, '## 단계\n1. 공식 문서\n\n## 출력\n표');
-  assert.deepEqual(saved?.botIds, ['researcher', 'writer']);
+  // 다른 봇(맡은 봇 writer)은 자기에게 켜지지 않은 스킬을 덮어쓰지 못한다.
+  const other = await call('skill_save', { ...save, steps: ['엉뚱한 단계'], botId: 'writer' });
+  assert.equal(other.isError, true);
+  assert.match(other.text, /이 봇에게 켜져 있지 않아 고칠 수 없어요/);
+  assert.equal(store.byName('조사 순서')?.body, saved?.body);
+  assert.deepEqual(store.byName('조사 순서')?.botIds, ['researcher']);
   assert.equal(store.list().length, 1);
 
   store.create({ ...S, name: '꺼진 것', botIds: ['assistant'] });
@@ -247,13 +257,27 @@ test('단계: 보기·읽기는 바로, 저장은 승인. 승인 카드에 부�
   assert.equal(d.behavior, 'allow');
   assert.deepEqual(
     calls.map((c) => [c.tool, c.level, c.input]),
-    [[SKILL_TOOLS.save, 'ask', { ...input, botId: 'writer', body: '## 단계\n1. 공식 문서' }]],
+    [
+      [
+        SKILL_TOOLS.save,
+        'ask',
+        { ...input, botId: 'writer', body: '## 단계\n1. 공식 문서', change: '새 스킬을 만들어요.' },
+      ],
+    ],
   );
+  // 이미 있는 스킬을 고칠 때는 카드에 그 사실과 쓰는 봇이 보이고, 켜지지 않은 봇이면 묻기 전에 거절한다.
+  store.create({ ...S, name: '조사 순서', botIds: ['writer'] });
+  await p.decide(SKILL_TOOLS.save, input, 'writer', 't4');
+  assert.match(String(calls[1]?.input.change), /이미 있는 스킬 '조사 순서'.*writer/);
+  store.create({ ...S, name: '남의 것', botIds: ['assistant'] });
+  const theirs = await p.decide(SKILL_TOOLS.save, { ...input, name: '남의 것' }, undefined, 't5');
+  assert.equal(theirs.behavior, 'deny');
+  assert.equal(calls.length, 2);
   assert.match(calls[0]?.note ?? '', /스킬 저장/);
   // 저장할 수 없는 입력은 승인을 묻기 전에 거절한다.
   const bad = await p.decide(SKILL_TOOLS.save, { ...input, steps: [] }, undefined, 't3');
   assert.equal(bad.behavior, 'deny');
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
 });
 
 test('단계: 저장을 always·review로 적어도 ask로 올리고, block이면 거절한다', async () => {
