@@ -25,6 +25,7 @@ export const STATUS_OF: Record<ErrorKind, number> = {
   not_found: 404,
   conflict: 409,
   too_many: 429,
+  unavailable: 503,
 };
 
 /** 요청 처리(경로, 본문 읽기)에서만 쓰는 오류. 규칙 코드는 AppError를 던진다. */
@@ -158,8 +159,8 @@ export function sendJson(res: ServerResponse, status: number, body: unknown): vo
   res.end(JSON.stringify(body));
 }
 
-/** 요청 본문을 JSON으로 읽는다. 1MB를 넘으면 413, JSON이 아니면 400. */
-export async function readJson<T>(req: IncomingMessage, limit = 1_000_000): Promise<T> {
+/** 요청 본문을 바이트 그대로 읽는다(서명 확인용). limit을 넘으면 413. */
+export async function readBody(req: IncomingMessage, limit = 1_000_000): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -167,8 +168,14 @@ export async function readJson<T>(req: IncomingMessage, limit = 1_000_000): Prom
     if (size > limit) throw new HttpError(413, 'too_large', '요청 본문이 너무 커요.');
     chunks.push(chunk as Buffer);
   }
+  return Buffer.concat(chunks);
+}
+
+/** 요청 본문을 JSON으로 읽는다. 1MB를 넘으면 413, JSON이 아니면 400. */
+export async function readJson<T>(req: IncomingMessage, limit = 1_000_000): Promise<T> {
+  const body = await readBody(req, limit);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as T;
+    return JSON.parse(body.toString('utf8') || '{}') as T;
   } catch {
     throw new HttpError(400, 'bad_json', '요청 본문이 JSON이 아니에요.');
   }

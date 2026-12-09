@@ -14,6 +14,7 @@ const conn = (extra: Partial<Connection> = {}): Connection => ({
   url: 'https://mcp.example.com/v1?key=x',
   enabled: true,
   auth: null,
+  oauth: null,
   tools: [
     { name: 'list_issues', description: '이슈 목록', readOnlyHint: true },
     { name: 'delete_repo', description: '저장소 지우기', destructiveHint: true },
@@ -69,7 +70,7 @@ test('도구 목록을 받지 못한 까닭: 401·403은 인증, 그 밖은 코�
   assert.deepEqual(codes.map((c) => fetchProblem(c, '')), ['unreachable', 'timeout', 'reply', 'blocked', 'other', 'other']);
   // 주소(?added=)로 넘겨받은 값은 아는 까닭만 믿는다.
   assert.ok(isFetchProblem('auth') && !isFetchProblem('ok') && !isFetchProblem('constructor'));
-  assert.match(FETCH_TEXT.auth, /토큰/);
+  assert.match(FETCH_TEXT.auth, /로그인.*토큰/);
 });
 
 test('요약 문구: 도구 수, 쓰는 봇 수, 허브의 연결 수', () => {

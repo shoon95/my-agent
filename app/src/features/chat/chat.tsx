@@ -9,6 +9,9 @@ import { useAuth } from '@/features/auth/auth';
 import { type ChatAction, type ChatState, emptyThread, initialChatState, reduce } from './state';
 import { EventStream, type StreamFetch } from './events';
 
+/** 이벤트 채널을 함께 듣는 쪽(단톡방 화면 등). onReset이 오면 REST로 다시 읽어야 한다. */
+export type EventListener = { onEvent?: (name: string, data: unknown) => void; onReset?: () => void };
+
 type ChatContextValue = {
   state: ChatState;
   bots: Bot[] | null;
@@ -21,10 +24,9 @@ type ChatContextValue = {
   /** 다른 기능(승인 등)이 REST 응답을 상태에 넣을 때 쓴다. 응답에는 요청할 때의 epoch()를 붙인다. */
   dispatch: Dispatch<ChatAction>;
   epoch: () => number;
-  /** 이벤트를 받을 때마다 부른다(놓친 이벤트를 이어 받을 수 없을 때는 name이 'reset'). 돌려준 함수로 그만 받는다. */
-  listen: (fn: Listener) => () => void;
+  /** 이벤트를 함께 듣는다. 돌려준 함수를 부르면 그만 듣는다. */
+  listen: (l: EventListener) => () => void;
 };
-type Listener = (name: string, data: unknown) => void;
 
 const ChatContext = createContext<ChatContextValue | null>(null);
 
@@ -41,7 +43,7 @@ function Scoped({ children }: { children: ReactNode }) {
   const loading = useRef(new Map<string, { epoch: number; p: Promise<boolean> }>());
   // reducer의 epoch와 같은 값. 요청을 보낼 때 붙여, 응답이 왔을 때 그 사이 reset이 있었는지 reducer가 가린다.
   const epoch = useRef(initialChatState.epoch);
-  const listeners = useRef(new Set<Listener>());
+  const listeners = useRef(new Set<EventListener>());
 
   useEffect(() => {
     if (!token) return;
@@ -51,12 +53,12 @@ function Scoped({ children }: { children: ReactNode }) {
       fetch: streamFetch as unknown as StreamFetch,
       onEvent: (name, data) => {
         dispatch({ type: 'event', name, data });
-        for (const fn of listeners.current) fn(name, data);
+        for (const l of listeners.current) l.onEvent?.(name, data);
       },
       onReset: () => {
-        for (const fn of listeners.current) fn('reset', null);
         const at = ++epoch.current;
         dispatch({ type: 'reset' });
+        for (const l of listeners.current) l.onReset?.();
         const runs = chatApi.runs(token).then(({ runs }) => dispatch({ type: 'runs', epoch: at, runs }), () => {});
         Promise.all([chatApi.tasks(token, 'running'), chatApi.tasks(token, 'waiting_approval')]).then(
           (res) => dispatch({ type: 'tasks', epoch: at, tasks: res.flatMap((r) => r.tasks) }),
@@ -115,9 +117,9 @@ function Scoped({ children }: { children: ReactNode }) {
   const received = useCallback((message: Message) => dispatch({ type: 'event', name: 'user', data: { botId: message.botId, message } }), []);
 
   const getEpoch = useCallback(() => epoch.current, []);
-  const listen = useCallback((fn: Listener) => {
-    listeners.current.add(fn);
-    return () => void listeners.current.delete(fn);
+  const listen = useCallback((l: EventListener) => {
+    listeners.current.add(l);
+    return () => void listeners.current.delete(l);
   }, []);
   const value = useMemo(
     () => ({ state, bots, reloadBots, load, received, dispatch, epoch: getEpoch, listen }),
@@ -164,12 +166,15 @@ export function useThreads(botIds: string[]) {
   return state.threads;
 }
 
-/** 이벤트 채널의 이벤트를 받는다. fn이 바뀌어도 다시 붙이지 않고 가장 최근 fn을 부른다. */
-export function useServerEvents(fn: Listener) {
+/** 이벤트 채널의 이벤트를 받는다. l이 바뀌어도 다시 붙이지 않고 가장 최근 l을 부른다. */
+export function useServerEvents(l: EventListener) {
   const { listen } = useChat();
-  const latest = useRef(fn);
-  latest.current = fn;
-  useEffect(() => listen((name, data) => latest.current(name, data)), [listen]);
+  const latest = useRef(l);
+  latest.current = l;
+  useEffect(
+    () => listen({ onEvent: (name, data) => latest.current.onEvent?.(name, data), onReset: () => latest.current.onReset?.() }),
+    [listen],
+  );
 }
 
 /** 봇 id로 이름을 찾는다. 봇 목록을 아직 읽지 않았으면 읽는다. 모르는 봇은 id를 그대로 보인다. */

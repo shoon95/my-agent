@@ -60,6 +60,7 @@ export function toolGate(deps: GateDeps, bot: ChatBot, runId: number, emit: (e: 
       reason = REVIEW_REASONS[result];
     }
     if (!deps.approvals) return { behavior: 'deny', message: NOT_APPROVED };
+    if (call.note) reason = `${call.note} ${reason}`;
     const ok = await deps.approvals.request(runId, actor.id, call.tool, call.input, reason, (approval) =>
       emit({ type: 'approval', approval }),
     );
