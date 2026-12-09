@@ -54,6 +54,8 @@ export default function Home() {
         <NavChip label="예약" onPress={() => router.push('/routines')} />
         <NavChip label="스킬" onPress={() => router.push('/skills')} />
         <NavChip label="사용량" onPress={() => router.push('/usage')} />
+        <NavChip label="기억" onPress={() => router.push('/memory')} />
+        <NavChip label="계정" onPress={() => router.push('/account')} />
       </View>
       <FlatList
         data={bots ?? []}
