@@ -183,7 +183,13 @@ export const MIGRATIONS: readonly string[] = [
    ALTER TABLE runs ADD COLUMN proactive INTEGER NOT NULL DEFAULT 0;`,
   // 11: 루틴 종류. task는 때가 되면 바로 지시를 보내고, check는 가벼운 모델이 지금 말할 게 있는지 먼저 판단한다.
   `ALTER TABLE routines ADD COLUMN kind TEXT NOT NULL DEFAULT 'task';`,
-  // 12: 비밀 보관함(회원별 데이터 키, 암호화한 비밀)과 바깥 서비스 연결(MCP), 봇별로 고른 연결.
+  // 12: 관리자가 회원마다 따로 정한 하루 사용 한도(USD 환산). 행이 없으면 서버 기본값, daily_usd가 NULL이면 한도 없음.
+  `CREATE TABLE usage_limits (
+     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+     daily_usd REAL,
+     updated_at INTEGER NOT NULL
+   );`,
+  // 13: 비밀 보관함(회원별 데이터 키, 암호화한 비밀)과 바깥 서비스 연결(MCP), 봇별로 고른 연결.
   //     봉인 값(BLOB)은 형식 1바이트 | IV 12바이트 | 인증 태그 16바이트 | 암호문이다(modules/vault/service.ts).
   `CREATE TABLE user_keys (
      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -223,7 +229,7 @@ export const MIGRATIONS: readonly string[] = [
      FOREIGN KEY (user_id, bot_id) REFERENCES bots(user_id, id) ON DELETE CASCADE
    );
    CREATE INDEX bot_connections_connection ON bot_connections(connection_id);`,
-  // 13: 단톡방(나와 여러 봇). 방 메시지는 방마다 seq로 순서를 지킨다. 방에서 돈 실행은 room_id를 남기고,
+  // 14: 단톡방(나와 여러 봇). 방 메시지는 방마다 seq로 순서를 지킨다. 방에서 돈 실행은 room_id를 남기고,
   //     그 실행의 user_message_id·reply_message_id는 방 메시지 seq다.
   `CREATE TABLE rooms (
      id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -253,7 +259,7 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (room_id, seq)
    );
    ALTER TABLE runs ADD COLUMN room_id INTEGER;`,
-  // 14: 스킬(저장된 일하는 방법)과 봇별로 켠 스킬. 이름은 회원 안에서 대소문자를 무시하고 하나뿐이다.
+  // 15: 스킬(저장된 일하는 방법)과 봇별로 켠 스킬. 이름은 회원 안에서 대소문자를 무시하고 하나뿐이다.
   //     봇이나 스킬을 지우면 켠 기록도 함께 지워진다.
   `CREATE TABLE skills (
      id INTEGER PRIMARY KEY AUTOINCREMENT,
