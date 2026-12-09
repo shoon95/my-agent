@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Project, Worker } from '../src/features/dev/api.ts';
+import {
+  checkName, checkRepo, knownWorkers, lastSignal, projectDraft, projectWorkersText, saveError, setWorkerOnline,
+  toggleWorker, validateProject, workerConfig, workerInfoText
+} from '../src/features/dev/form.ts';
+
+const NOW = new Date(2026, 11, 8, 15, 30).getTime();
+const AT = new Date(2026, 11, 8, 15, 5).getTime();
+const worker = (extra: Partial<Worker> = {}): Worker => ({ id: 1, name: '맥미니', online: true, lastSeenAt: AT, connectedAt: AT, info: null, ...extra });
+
+test('이름: 비면 무엇의 이름인지 말하고, 40자(코드 포인트)까지 받는다', () => {
+  assert.equal(checkName('  ', '컴퓨터'), '컴퓨터 이름을 적어 주세요.');
+  assert.equal(checkName('가'.repeat(40), '프로젝트'), null);
+  assert.equal(checkName('가'.repeat(41), '프로젝트'), '이름은 40자까지예요.');
+});
+
+test('저장소 주소: https·git@·ssh://만 받고 http와 공백은 사람 말로 거절한다', () => {
+  assert.equal(checkRepo('https://example.invalid/demo.git'), null);
+  assert.equal(checkRepo('git@github.com:me/demo.git'), null);
+  assert.equal(checkRepo('ssh://git@host/me/demo.git'), null);
+  assert.equal(checkRepo(''), '저장소 주소를 넣어 주세요.');
+  assert.match(checkRepo('http://example.com/a.git') ?? '', /http 주소는 쓸 수 없어요/);
+  assert.match(checkRepo('github.com/me/demo') ?? '', /형식이 아니에요/);
+  assert.match(checkRepo('https://a b') ?? '', /형식이 아니에요/);
+  assert.match(checkRepo(`https://${'a'.repeat(300)}`) ?? '', /300자까지/);
+});
+
+test('프로젝트 검사: 칸별 오류, 맞으면 다듬은 값과 정렬한 컴퓨터 id', () => {
+  const bad = validateProject({ name: '', repo: 'nope', rules: 'x'.repeat(4001), workerIds: [] });
+  assert.equal(bad.ok, false);
+  if (!bad.ok) assert.deepEqual(Object.keys(bad.errors).sort(), ['name', 'repo', 'rules']);
+  const ok = validateProject({ name: ' 데모 ', repo: ' https://example.invalid/demo.git ', rules: ' 테스트 먼저 ', workerIds: [3, 1, 3] });
+  assert.deepEqual(ok, { ok: true, input: { name: '데모', repo: 'https://example.invalid/demo.git', rules: '테스트 먼저', workerIds: [1, 3] } });
+  const p: Project = { id: 1, name: 'a', repo: 'git@x:y', rules: '', workerIds: [2], createdAt: 0, updatedAt: 0 };
+  assert.deepEqual(projectDraft(p), { name: 'a', repo: 'git@x:y', rules: '', workerIds: [2] });
+  assert.deepEqual(projectDraft(), { name: '', repo: '', rules: '', workerIds: [] });
+});
+
+test('저장 실패 코드를 칸으로 보낸다', () => {
+  assert.deepEqual(saveError('name_taken', '같은 이름의 프로젝트가 있어요: a'), { field: 'name', text: '같은 이름의 프로젝트가 있어요: a' });
+  assert.equal(saveError('bad_repo', 'x').field, 'repo');
+  assert.equal(saveError('unknown_worker', 'x').field, 'workers');
+  assert.deepEqual(saveError('project_limit', '30개까지'), { field: null, text: '30개까지' });
+});
+
+test('컴퓨터 고르기, 켜짐 요약, 마지막 신호, 정보', () => {
+  assert.deepEqual(toggleWorker([3], 1, true), [1, 3]);
+  assert.deepEqual(toggleWorker([1, 3], 1, false), [3]);
+  const p: Project = { id: 1, name: 'a', repo: 'git@x:y', rules: '', workerIds: [1, 2], createdAt: 0, updatedAt: 0 };
+  assert.equal(projectWorkersText(p, [worker(), worker({ id: 2, online: false })]), '컴퓨터 2대 · 켜짐 1대');
+  assert.equal(projectWorkersText({ ...p, workerIds: [] }, [worker()]), '맡을 컴퓨터 없음');
+  assert.equal(lastSignal(worker(), NOW), '마지막 신호 오후 3:05');
+  assert.equal(lastSignal(worker({ lastSeenAt: null }), NOW), '아직 연결한 적 없어요');
+  assert.equal(workerInfoText({ os: 'darwin-25.6.0', arch: 'arm64', hostname: 'h', version: '0.1.0' }), 'darwin-25.6.0 · arm64 · 작업자 0.1.0');
+  assert.equal(workerInfoText({ os: 1 }), null);
+  assert.equal(workerInfoText(null), null);
+});
+
+test('이벤트 반영: 켜짐은 그 컴퓨터만 바꾼다', () => {
+  const ws = setWorkerOnline([worker({ online: false }), worker({ id: 2, online: false, lastSeenAt: null })], { id: 1, online: true }, NOW);
+  assert.deepEqual(ws.map((w) => [w.online, w.lastSeenAt]), [[true, NOW], [false, null]]);
+  assert.equal(setWorkerOnline([worker()], { id: 1, online: false }, NOW)[0].lastSeenAt, AT);
+});
+
+test('설정 파일 안내에는 토큰 자리만 두고 실제 토큰은 넣지 않는다', () => {
+  assert.equal(workerConfig('https://brain.example'), '{ "url": "https://brain.example", "token": "복사한 토큰" }');
+});
+
+test('맡을 컴퓨터: 다른 기기에서 지운 컴퓨터는 고른 목록에서 빠진다', () => {
+  const ws = [worker({ id: 1 }), worker({ id: 3, name: '맥북' })];
+  assert.deepEqual(knownWorkers([1, 2, 3], ws), [1, 3]);
+  assert.deepEqual(knownWorkers([2], ws), []);
+  assert.deepEqual(knownWorkers([], ws), []);
+});

@@ -1,29 +1,31 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Notice } from '@/features/bots/parts';
 import { authOf, checkAuth, checkName, type ConnectionErrors, DEFAULT_HEADER, FETCH_TEXT, hostOf, isFetchProblem } from '@/features/connections/form';
 import { useConnection } from '@/features/connections/hooks';
-import { connectionMeta, PLAIN, ToolItem } from '@/features/connections/parts';
+import { isOAuthOutcome, OAUTH_TEXT, oauthView } from '@/features/connections/oauth';
+import { connectionMeta, PLAIN, Tag, ToolItem } from '@/features/connections/parts';
 import { Toggle } from '@/features/routines/parts';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { Button, ErrorText, goBack, LoadFailed, ScreenHeader, SectionTitle, TextField } from '@/shared/ui/ui';
 
 /**
- * 연결 화면(connections/3): 켜기·끄기, 쓰는 봇, 받아 온 도구와 다시 받기, 이름·토큰 바꾸기, 연결 끊기.
+ * 연결 화면(connections/3): 켜기·끄기, 쓰는 봇, 받아 온 도구와 다시 받기, 이름 바꾸기, 인증(로그인·토큰), 연결 끊기.
  * 추가 화면에서 오면 ?added=ok(추가함) 또는 ?added=<까닭>(추가했지만 도구 목록을 받지 못함)이 붙는다.
+ * 앱 링크로 로그인을 마친 oauth 화면에서 오면 ?oauth=<결과>&problem=<까닭>이 붙는다.
  * 켜기·봇 고르기는 누르면 바로 저장한다.
  */
 export default function ConnectionScreen() {
   const c = useTheme();
-  const params = useLocalSearchParams<{ id: string; added?: string }>();
+  const params = useLocalSearchParams<{ id: string; added?: string; oauth?: string; problem?: string }>();
   const k = useConnection(Number(params.id), isFetchProblem(params.added) ? params.added : null);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ScreenHeader title={k.connection?.name ?? '연결'} />
       {k.connection && k.bots ? (
-        <Body k={k} added={params.added} />
+        <Body k={k} added={params.added} oauth={params.oauth} problem={params.problem} />
       ) : k.failed ? (
         <View style={{ paddingHorizontal: space.lg }}>
           <LoadFailed message="연결을 불러오지 못했어요." onRetry={k.reload} />
@@ -37,7 +39,7 @@ export default function ConnectionScreen() {
   );
 }
 
-function Body({ k, added }: { k: ReturnType<typeof useConnection>; added?: string }) {
+function Body({ k, added, oauth, problem }: { k: ReturnType<typeof useConnection>; added?: string; oauth?: string; problem?: string }) {
   const c = useTheme();
   const conn = k.connection as NonNullable<typeof k.connection>;
   const bots = k.bots ?? [];
@@ -47,6 +49,28 @@ function Body({ k, added }: { k: ReturnType<typeof useConnection>; added?: strin
   const [tokenErrors, setTokenErrors] = useState<ConnectionErrors>({});
   const [notice, setNotice] = useState<string | null>(added === 'ok' ? '추가했어요. 이 연결을 쓸 봇을 골라 주세요.' : null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
+  /** 로그인을 마치지 못한 결과(창을 닫음·취소·시간 지남) */
+  const [loginNote, setLoginNote] = useState<string | null>(null);
+  const o = oauthView(conn, k.problem);
+  const { loggedIn } = k;
+
+  // oauth 화면(앱 링크)이 로그인을 마치고 돌려보냈을 때. 반영한 뒤 주소 값을 비워야
+  // 같은 화면에서 다시 로그인해 같은 결과로 돌아와도 값이 바뀌어 이 효과가 다시 돈다.
+  useEffect(() => {
+    if (!isOAuthOutcome(oauth)) return;
+    if (oauth === 'connected') (loggedIn(isFetchProblem(problem) ? problem : null), setNotice(OAUTH_TEXT.connected), setLoginNote(null));
+    else setLoginNote(OAUTH_TEXT[oauth]);
+    router.setParams({ oauth: undefined, problem: undefined });
+  }, [oauth, problem, loggedIn]);
+
+  async function login() {
+    setLoginNote(null);
+    setNotice(null);
+    const out = await k.login();
+    if (out === 'connected') setNotice(OAUTH_TEXT.connected);
+    else if (out) setLoginNote(OAUTH_TEXT[out]);
+  }
   const errorAt = (at: NonNullable<typeof k.busy>) => (k.error?.at === at && !k.error.field ? k.error.text : null);
   const fieldError = (f: 'header' | 'token') => tokenErrors[f] ?? (k.error?.at === 'token' && k.error.field === f ? k.error.text : null);
 
@@ -66,6 +90,14 @@ function Body({ k, added }: { k: ReturnType<typeof useConnection>; added?: strin
   }
 
   const used = bots.filter((b) => b.connectionIds.includes(conn.id)).length;
+  const loginMessage = <ErrorText message={loginNote ?? errorAt('login')} />;
+  const loginButton = o.login ? (
+    <>
+      <Button label={o.login} variant={o.loginPrimary ? 'fill' : 'outline'} onPress={() => void login()} loading={k.busy === 'login'} />
+      {k.busy === 'login' ? <Text style={[text.small, { color: c.muted }]}>열린 창에서 서비스에 로그인해 주세요. 끝나면 이 화면으로 돌아와요.</Text> : null}
+      {loginMessage}
+    </>
+  ) : null;
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
@@ -74,6 +106,10 @@ function Body({ k, added }: { k: ReturnType<typeof useConnection>; added?: strin
         <Text style={[text.small, { color: c.muted }]}>{connectionMeta(conn, used, Date.now())}</Text>
         <Notice message={notice} />
         {k.problem ? <ErrorText message={`${added && added !== 'ok' && !conn.tools ? '추가했지만 도구 목록을 받지 못했어요. ' : ''}${FETCH_TEXT[k.problem]}`} /> : null}
+        {/* 인증을 거절당했거나 다시 로그인해야 하면 로그인 버튼을 위에 바로 둔다 */}
+        {o.loginPrimary ? loginButton : null}
+        {/* 로그인 버튼이 없을 때(이미 연결됨) 앱 링크로 온 결과는 위에 보인다 */}
+        {o.login ? null : loginMessage}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
           <View style={{ flex: 1, gap: space.xs }}>
             <Text style={[text.body, { color: c.ink }]}>사용</Text>
@@ -111,20 +147,51 @@ function Body({ k, added }: { k: ReturnType<typeof useConnection>; added?: strin
         <Button label="이름 저장" variant="outline" onPress={rename} loading={k.busy === 'name'} />
 
         <SectionTitle title="인증" />
-        <Text style={[text.small, { color: c.muted }]}>
-          {conn.auth ? `${conn.auth.header} 헤더에 토큰을 담아 보내요${conn.auth.hint ? ` (끝 ${conn.auth.hint})` : ''}.` : '토큰 없이 연결해요.'} 주소는 바꿀 수 없어요. 바꾸려면 끊고 다시 추가해요.
-        </Text>
-        {token ? (
+        {conn.oauth ? (
           <>
-            <TextField label="헤더 이름" value={token.header} onChangeText={(header) => (setToken({ ...token, header }), setTokenErrors({}), k.clearError())} {...PLAIN} error={fieldError('header')} />
-            <TextField label="새 토큰" value={token.token} onChangeText={(v) => (setToken({ ...token, token: v }), setTokenErrors({}), k.clearError())} secureTextEntry {...PLAIN} error={fieldError('token')} />
-            <ErrorText message={errorAt('token')} />
-            <Button label="토큰 저장" onPress={saveToken} loading={k.busy === 'token'} />
-            <Button label="그만두기" variant="outline" onPress={() => setToken(null)} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
+              <Text style={[text.body, { color: c.ink, flex: 1 }]}>서비스 로그인</Text>
+              <Tag label={o.status ?? ''} strong={o.loginPrimary} />
+            </View>
+            <Text style={[text.small, { color: c.muted }]}>
+              {o.loginPrimary
+                ? '서비스가 로그인을 더 이어 주지 않아요. 다시 로그인하기 전까지 봇이 이 서비스를 쓰지 못해요.'
+                : '서비스에 로그인해 연결했어요. 로그인이 끝나지 않게 서버가 알아서 이어 가요.'}{' '}
+              토큰으로 바꾸려면 먼저 로그인 연결을 끊어요.
+            </Text>
           </>
         ) : (
-          <Button label={conn.auth ? '토큰 바꾸기' : '토큰 넣기'} variant="outline" onPress={() => setToken({ header: conn.auth?.header ?? DEFAULT_HEADER, token: '' })} />
+          <Text style={[text.small, { color: c.muted }]}>
+            {conn.auth ? `${conn.auth.header} 헤더에 토큰을 담아 보내요${conn.auth.hint ? ` (끝 ${conn.auth.hint})` : ''}.` : '토큰 없이 연결해요.'} 서비스가 로그인을 지원하면 로그인으로
+            연결할 수 있어요. 주소는 바꿀 수 없어요. 바꾸려면 끊고 다시 추가해요.
+          </Text>
         )}
+        {o.loginPrimary ? null : loginButton}
+        {o.token ? (
+          token ? (
+            <>
+              <TextField label="헤더 이름" value={token.header} onChangeText={(header) => (setToken({ ...token, header }), setTokenErrors({}), k.clearError())} {...PLAIN} error={fieldError('header')} />
+              <TextField label="새 토큰" value={token.token} onChangeText={(v) => (setToken({ ...token, token: v }), setTokenErrors({}), k.clearError())} secureTextEntry {...PLAIN} error={fieldError('token')} />
+              <ErrorText message={errorAt('token')} />
+              <Button label="토큰 저장" onPress={saveToken} loading={k.busy === 'token'} />
+              <Button label="그만두기" variant="outline" onPress={() => setToken(null)} />
+            </>
+          ) : (
+            <Button label={conn.auth ? '토큰 바꾸기' : '토큰 넣기'} variant="outline" onPress={() => setToken({ header: conn.auth?.header ?? DEFAULT_HEADER, token: '' })} />
+          )
+        ) : null}
+        {o.disconnect ? (
+          confirmLogout ? (
+            <>
+              <Text style={[text.small, { color: c.ink }]}>로그인 연결을 끊을까요? 서비스에 로그인 폐기를 알리고, 다시 로그인하기 전까지 봇이 이 서비스를 쓰지 못해요.</Text>
+              <Button label="로그인 연결 끊기" variant="danger" onPress={() => void k.logout().then((ok) => ok && (setConfirmLogout(false), setNotice('로그인 연결을 끊었어요.')))} loading={k.busy === 'logout'} />
+              <ErrorText message={errorAt('logout')} />
+              <Button label="그만두기" variant="outline" onPress={() => setConfirmLogout(false)} />
+            </>
+          ) : (
+            <Button label="로그인 연결 끊기" variant="outline" onPress={() => (setConfirmLogout(true), setNotice(null))} />
+          )
+        ) : null}
 
         <View style={{ paddingTop: space.xl, gap: space.sm }}>
           {confirming ? (

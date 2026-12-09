@@ -160,6 +160,17 @@ export function useThreads(botIds: string[]) {
   return state.threads;
 }
 
+/** 이벤트 채널의 이벤트를 받는다. l이 바뀌어도 다시 붙이지 않고 가장 최근 l을 부른다. */
+export function useServerEvents(l: EventListener) {
+  const { listen } = useChat();
+  const latest = useRef(l);
+  latest.current = l;
+  useEffect(
+    () => listen({ onEvent: (name, data) => latest.current.onEvent?.(name, data), onReset: () => latest.current.onReset?.() }),
+    [listen],
+  );
+}
+
 /** 봇 id로 이름을 찾는다. 봇 목록을 아직 읽지 않았으면 읽는다. 모르는 봇은 id를 그대로 보인다. */
 export function useBotNames(): (botId: string) => string {
   const { bots, reloadBots } = useChat();

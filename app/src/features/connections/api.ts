@@ -10,7 +10,10 @@ export type Connection = {
   name: string;
   url: string;
   enabled: boolean;
+  /** 토큰으로 붙인 연결. 로그인 연결이면 null */
   auth: { header: string; set: boolean; hint: string | null } | null;
+  /** 로그인(OAuth)으로 붙인 연결. reauth_required면 갱신이 거절돼 다시 로그인해야 한다. */
+  oauth: { status: 'connected' | 'reauth_required'; expiresAt: number | null } | null;
   /** 마지막으로 받은 도구 목록(아직 못 받았으면 null) */
   tools: McpTool[] | null;
   toolsFetchedAt: number | null;
@@ -35,6 +38,16 @@ export const connectionsApi = {
   /** 준 항목만 바꾼다. auth를 주면 토큰을 바꾼다. 주소는 바꿀 수 없다. */
   update: (token: string, id: number, body: { name?: string; enabled?: boolean; auth?: ConnectionAuth }) =>
     request<{ connection: Connection }>(path(id), { method: 'PATCH', body, token }),
+  /**
+   * 로그인 시작 → 브라우저로 열 주소. 오류: 503 public_url_missing·secrets_unavailable, 404,
+   * 400 oauth_unsupported·oauth_no_pkce·oauth_no_registration·oauth_bad_metadata·oauth_register_failed·oauth_unreachable·bad_url·private_address
+   */
+  oauthStart: (token: string, id: number) => request<{ authorizeUrl: string }>(`${path(id)}/oauth/start`, { method: 'POST', token }),
+  /** 돌아온 일회용 handle로 로그인을 마친다. 오류: 400 oauth_expired(만료·이미 씀) */
+  oauthFinish: (token: string, id: number, handle: string) =>
+    request<ToolsResult>(`${path(id)}/oauth/finish`, { method: 'POST', body: { handle }, token }),
+  /** 로그인 연결 끊기(서비스에 토큰 폐기도 알린다). 연결 자체는 남는다. */
+  oauthDisconnect: (token: string, id: number) => request<{ connection: Connection }>(`${path(id)}/oauth`, { method: 'DELETE', token }),
   remove: (token: string, id: number) => request<{ ok: true }>(path(id), { method: 'DELETE', token }),
   /** 봇이 쓸 연결을 통째로 바꾼다. 지금 목록은 봇 응답의 connectionIds에 있다. */
   setBotConnections: (token: string, botId: string, connectionIds: number[]) =>

@@ -308,7 +308,24 @@ export const MIGRATIONS: readonly string[] = [
      PRIMARY KEY (project_id, worker_id)
    );
    CREATE INDEX project_workers_worker ON project_workers(worker_id);`,
-  // 17: 로그인(OAuth)으로 붙인 연결의 인가 서버 정보·상태·만료 시각(JSON, 비밀 없음). 토큰은 보관함에 둔다.
+  // 17: 루틴 트리거(schedule: 정해 둔 때, webhook: 바깥 서비스가 보낸 웹훅)와 웹훅 수신 기록.
+  //     웹훅 루틴은 공개 id(hook_id)와 필터(JSON)를 가지고 schedule은 'null'이다. 서명 비밀은 비밀 보관함에 둔다.
+  `ALTER TABLE routines ADD COLUMN trigger_kind TEXT NOT NULL DEFAULT 'schedule';
+   ALTER TABLE routines ADD COLUMN hook_id TEXT;
+   ALTER TABLE routines ADD COLUMN hook_filter TEXT;
+   CREATE UNIQUE INDEX routines_hook ON routines(hook_id);
+   CREATE TABLE webhook_deliveries (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     routine_id INTEGER NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
+     delivery_id TEXT,
+     event TEXT,
+     result TEXT NOT NULL CHECK (result IN ('run', 'ignored', 'duplicate', 'limited', 'skipped', 'rejected')),
+     note TEXT,
+     received_at INTEGER NOT NULL
+   );
+   CREATE INDEX webhook_deliveries_routine ON webhook_deliveries(routine_id, id);
+   CREATE INDEX webhook_deliveries_delivery ON webhook_deliveries(routine_id, delivery_id);`,
+  // 18: 로그인(OAuth)으로 붙인 연결의 인가 서버 정보·상태·만료 시각(JSON, 비밀 없음). 토큰은 보관함에 둔다.
   `ALTER TABLE connections ADD COLUMN oauth_json TEXT;`,
 ];
 

@@ -28,7 +28,10 @@ export type Config = {
   mcpAllowHttp?: boolean;
   /** 내부 주소로 해석돼도 연결을 허용할 호스트 이름(소문자, 정확히 같을 때만). */
   mcpAllowPrivateHosts?: string[];
-  /** 폰·브라우저가 이 서버에 닿는 공개 주소(끝 / 없이). MCP 로그인(OAuth) 콜백 주소를 만든다. 없으면 로그인 연결만 503. */
+  /**
+   * 폰·브라우저와 바깥 서비스가 이 서버에 닿는 공개 주소(끝 / 없이, 예: https://agent.example.com).
+   * 웹훅 주소를 절대 주소로 알려 주고, MCP 로그인(OAuth) 콜백 주소를 만든다. 없으면 로그인 연결만 503.
+   */
   publicUrl?: string;
   /** 회원 한 명의 하루 사용 한도 기본값(USD 요금 환산). 없으면 한도가 없다. 관리자가 회원마다 바꿀 수 있다. */
   dailyLimitUsd?: number;
@@ -88,7 +91,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     secretsKey: parseSecretsKey(env.SECRETS_KEY),
     mcpAllowHttp: env.MCP_ALLOW_HTTP?.trim() === '1',
     mcpAllowPrivateHosts: list(env.MCP_ALLOW_PRIVATE_HOSTS).map((h) => h.toLowerCase().replace(/\.$/, '')),
-    publicUrl: parsePublicUrl(env.PUBLIC_URL),
     port,
     host: env.HOST || '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR || './data'),
@@ -107,6 +109,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxConcurrentRuns,
     routineDailyRunLimit,
     expoAccessToken: env.EXPO_ACCESS_TOKEN?.trim() || undefined,
+    publicUrl: parsePublicUrl(env.PUBLIC_URL),
     dailyLimitUsd,
     adminUserIds,
   };
