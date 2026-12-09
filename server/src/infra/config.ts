@@ -30,6 +30,14 @@ export type Config = {
   mcpAllowPrivateHosts?: string[];
   /** 폰·브라우저가 이 서버에 닿는 공개 주소(끝 / 없이). MCP 로그인(OAuth) 콜백 주소를 만든다. 없으면 로그인 연결만 503. */
   publicUrl?: string;
+  /** 회원 한 명의 하루 사용 한도 기본값(USD 요금 환산). 없으면 한도가 없다. 관리자가 회원마다 바꿀 수 있다. */
+  dailyLimitUsd?: number;
+  /**
+   * 관리자 회원 id. 관리자만 구성원의 하루 한도를 바꾼다.
+   * 이메일이 아니라 id인 이유: 가입은 이메일 주인을 확인하지 않아, 가입 코드를 아는 사람이 관리자 이메일로 먼저 가입할 수 있다.
+   * 관리자가 가입한 뒤 /v1/me의 user.id를 넣는다.
+   */
+  adminUserIds?: number[];
 };
 
 export class ConfigError extends Error {}
@@ -59,6 +67,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       `ROUTINE_DAILY_RUN_LIMIT는 1~10000 사이 정수여야 해요: ${env.ROUTINE_DAILY_RUN_LIMIT}`,
     );
   }
+  const dailyLimitUsd = env.DAILY_LIMIT_USD?.trim() ? Number(env.DAILY_LIMIT_USD.trim()) : undefined;
+  if (dailyLimitUsd !== undefined && !(dailyLimitUsd >= 0 && dailyLimitUsd <= 10_000)) {
+    throw new ConfigError(
+      `DAILY_LIMIT_USD는 0~10000 사이 숫자예요(비우면 한도 없음): ${env.DAILY_LIMIT_USD}`,
+    );
+  }
+  const adminUserIds = (env.ADMIN_USER_IDS ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .map((v) => {
+      const id = Number(v);
+      if (!/^\d+$/.test(v) || !Number.isSafeInteger(id) || id <= 0)
+        throw new ConfigError(`ADMIN_USER_IDS는 쉼표로 나눈 회원 id(양의 정수)예요: ${v}`);
+      return id;
+    });
   return {
     signupCode,
     secretsKey: parseSecretsKey(env.SECRETS_KEY),
@@ -83,6 +107,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxConcurrentRuns,
     routineDailyRunLimit,
     expoAccessToken: env.EXPO_ACCESS_TOKEN?.trim() || undefined,
+    dailyLimitUsd,
+    adminUserIds,
   };
 }
 
