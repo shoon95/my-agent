@@ -31,8 +31,10 @@ export const LiveScreen = memo(function LiveScreen(props: {
   onEnd: (handoff: unknown) => void;
   /** 조작이 이미 끝나 화면을 열 수 없을 때(404·409). 상태를 다시 읽는다. */
   onGone: () => void;
+  /** 새 프레임을 받는 중인지. 끊기거나 다른 화면에서 열려 멈추면 false(상위 화면이 글·키·스크롤 입력도 막는다). */
+  onLive: (live: boolean) => void;
 }) {
-  const { id, token, open, maxHeight, onTap, onEnd, onGone } = props;
+  const { id, token, open, maxHeight, onTap, onEnd, onGone, onLive } = props;
   const c = useTheme();
   const [frame, setFrame] = useState<ScreenFrame | null>(null);
   const [width, setWidth] = useState(0);
@@ -60,15 +62,18 @@ export const LiveScreen = memo(function LiveScreen(props: {
       frame: (f) => {
         tries.current = 0;
         setFrame(f);
+        onLive(true);
       },
       end: (h) => {
         // 끊긴 뒤의 멈춘 화면은 누르지 못하게 지운다(새 페이지의 같은 자리를 누르게 되지 않게).
         setFrame(null);
+        onLive(false);
         if (screenEnd(h) === 'elsewhere') setElsewhere(true);
         onEnd(h);
       },
       drop: (status) => {
         setFrame(null);
+        onLive(false);
         // 조작이 이미 끝났으면 다시 열지 않고 끝난 상태를 읽어 온다.
         if (screenGone(status)) return onGone();
         // 잠깐 끊겼으면 1초 뒤 다시 연다. 여러 번 실패하면 다시 연결 버튼을 보인다.
@@ -80,8 +85,9 @@ export const LiveScreen = memo(function LiveScreen(props: {
     return () => {
       if (timer) clearTimeout(timer);
       stop();
+      onLive(false);
     };
-  }, [open, id, token, onEnd, onGone, attempt]);
+  }, [open, id, token, onEnd, onGone, onLive, attempt]);
 
   const onLayout = useCallback((e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width), []);
   const shownWidth = zoom ? width * 2 : width;

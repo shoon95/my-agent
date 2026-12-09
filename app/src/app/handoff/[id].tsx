@@ -32,6 +32,8 @@ export default function HandoffScreen() {
   /** 돌려주기 전에 보내던 입력을 기다리는 중. 그사이 새 입력·버튼을 막는다(돌려준 뒤에 닿으면 not_active가 된다). */
   const [closing, setClosing] = useState<'done' | 'deny' | null>(null);
   const closingRef = useRef(false);
+  /** 화면을 받는 중인지. 다른 기기에서 열렸거나 끊기면 다시 연결해 새 프레임을 받을 때까지 글·키·스크롤도 보내지 않는다. */
+  const [live, setLive] = useState(false);
   const { send, ended: onEnd, reload, flush, error, setError } = useHandoffInput(id);
 
   useFocusEffect(
@@ -45,14 +47,21 @@ export default function HandoffScreen() {
     return () => sub.remove();
   }, []);
 
+  const liveRef = useRef(false);
+  const onLive = useCallback((on: boolean) => {
+    liveRef.current = on;
+    setLive(on);
+  }, []);
+
   const onTap = useCallback(
     (r: { x: number; y: number }) => {
-      if (!closingRef.current) send({ type: 'click', ...r });
+      if (!closingRef.current && liveRef.current) send({ type: 'click', ...r });
     },
     [send],
   );
 
   function sendText() {
+    if (!liveRef.current) return;
     const made = textInput(draft);
     if ('error' in made) return setError(made.error);
     setDraft('');
@@ -66,7 +75,8 @@ export default function HandoffScreen() {
     setClosing(what);
     try {
       // 닿지 못한 입력이 있으면 돌려주지 않고 오류를 남긴다. 다시 입력하거나, 그대로 다시 누르면 돌려준다.
-      if (what === 'done' && !(await flush())) return;
+      if (what === 'done' && !(await flush()))
+        return setError('보내지 못한 입력이 있어 돌려주지 않았어요. 다시 입력하거나, 그대로 돌려주려면 한 번 더 누르세요.');
       const h = what === 'done' ? await action.done() : await action.deny();
       if (h) goBack('/approvals');
     } finally {
@@ -116,6 +126,7 @@ export default function HandoffScreen() {
   }
 
   const off = action.sending !== null || closing !== null;
+  const inputOff = off || !live;
   return (
     <Shell>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -126,7 +137,7 @@ export default function HandoffScreen() {
             </Text>
             <TimeLeft handoff={handoff} />
           </View>
-          <LiveScreen id={handoff.id} token={token} open={focused && foreground} maxHeight={windowHeight * 0.55} onTap={onTap} onEnd={onEnd} onGone={reload} />
+          <LiveScreen id={handoff.id} token={token} open={focused && foreground} maxHeight={windowHeight * 0.55} onTap={onTap} onEnd={onEnd} onGone={reload} onLive={onLive} />
           <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-end' }}>
             <TextInput
               value={draft}
@@ -138,20 +149,20 @@ export default function HandoffScreen() {
               autoCorrect={false}
               autoComplete="off"
               importantForAutofill="no"
-              editable={!off}
+              editable={!inputOff}
               maxLength={500}
               onSubmitEditing={sendText}
               style={[text.body, { flex: 1, minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, color: c.ink, paddingHorizontal: space.md }]}
             />
-            <Button label="보내기" accessibilityLabel="글 보내기" onPress={sendText} disabled={!draft || off} />
+            <Button label="보내기" accessibilityLabel="글 보내기" onPress={sendText} disabled={!draft || inputOff} />
           </View>
           <ErrorText message={error ?? action.error} />
           <View accessibilityRole="toolbar" accessibilityLabel="키" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {KEY_BUTTONS.map((k) => (
-              <Key key={k.key} label={k.label} a11y={`${k.label} 키`} disabled={off} onPress={() => send({ type: 'key', key: k.key })} />
+              <Key key={k.key} label={k.label} a11y={`${k.label} 키`} disabled={inputOff} onPress={() => send({ type: 'key', key: k.key })} />
             ))}
-            <Key label="위로 넘기기" a11y="화면 위로 넘기기" disabled={off} onPress={() => send({ type: 'scroll', dy: -1 })} />
-            <Key label="아래로 넘기기" a11y="화면 아래로 넘기기" disabled={off} onPress={() => send({ type: 'scroll', dy: 1 })} />
+            <Key label="위로 넘기기" a11y="화면 위로 넘기기" disabled={inputOff} onPress={() => send({ type: 'scroll', dy: -1 })} />
+            <Key label="아래로 넘기기" a11y="화면 아래로 넘기기" disabled={inputOff} onPress={() => send({ type: 'scroll', dy: 1 })} />
           </View>
           <View style={{ flexDirection: 'row', gap: space.sm, paddingTop: space.sm }}>
             <View style={{ flex: 1 }}>
