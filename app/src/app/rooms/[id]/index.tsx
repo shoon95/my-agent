@@ -75,7 +75,23 @@ function RoomChat({ id }: { id: number }) {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
-      <ScreenHeader title={room?.name ?? '단톡방'} subtitle={{ text: subtitle, accent: answering.length > 0 }} />
+      <ScreenHeader
+        title={room?.name ?? '단톡방'}
+        subtitle={{ text: subtitle, accent: answering.length > 0 }}
+        right={
+          room ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="방 설정"
+              onPress={() => router.push({ pathname: '/rooms/[id]/settings', params: { id: String(id) } })}
+              hitSlop={8}
+              style={({ pressed }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: space.sm, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text style={[text.small, { color: c.muted }]}>설정</Text>
+            </Pressable>
+          ) : null
+        }
+      />
       {r.status === 'missing' ? (
         <View style={{ padding: space.lg, gap: space.md, alignItems: 'flex-start' }}>
           <Text style={[text.body, { color: c.muted }]}>없는 방이에요. 이미 지워졌을 수 있어요.</Text>

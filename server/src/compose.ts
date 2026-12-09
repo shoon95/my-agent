@@ -39,6 +39,9 @@ import { routineToolKit } from './modules/routines/tools.ts';
 import { registerRunRoutes } from './modules/runs/routes.ts';
 import { RunStore } from './modules/runs/store.ts';
 import { registerSettingsRoutes } from './modules/settings/routes.ts';
+import { registerSkillRoutes } from './modules/skills/routes.ts';
+import { SkillStore } from './modules/skills/store.ts';
+import { skillBlock, skillToolKit } from './modules/skills/tools.ts';
 import { registerStatusRoutes } from './modules/status/routes.ts';
 import { registerTaskRoutes } from './modules/tasks/routes.ts';
 import { TaskStore } from './modules/tasks/store.ts';
@@ -64,6 +67,8 @@ export type Scope = {
   /** 단톡방(나와 여러 봇)과 방 대화 */
   rooms: RoomStore;
   roomChat: RoomService;
+  /** 스킬(저장된 일하는 방법)과 봇별로 켠 스킬 */
+  skills: SkillStore;
 };
 
 export type App = {
@@ -140,6 +145,7 @@ export function createApp(
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
     const routines = new RoutineStore(db, user.id, config.timezone);
+    const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
       cwd,
@@ -153,6 +159,9 @@ export function createApp(
       approvals,
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
+      // 봇에게 켠 스킬을 보고 읽고(바로), 새 방법을 저장한다(매번 승인). 켠 스킬 목록은 프롬프트에 넣는다.
+      moreKits: ({ botId, readOnly }) => [skillToolKit({ store: skills, botId, readOnly })],
+      botBlock: (botId) => skillBlock(skills.forBot(botId)),
       // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
       connectionKits: async (botIds, botId) =>
         (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
@@ -207,6 +216,7 @@ export function createApp(
       connections,
       rooms,
       roomChat,
+      skills,
     };
     scopes.set(user.id, s);
     return s;
@@ -268,6 +278,7 @@ export function createApp(
     now,
   });
   registerRoomRoutes(router, { scope });
+  registerSkillRoutes(router, { scope });
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();

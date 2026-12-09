@@ -30,7 +30,7 @@ function RootStack() {
       <Stack.Protected guard={signedIn && !onboarded}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      {/* 다 끝나면 봇 목록, 봇별 대화·설정, 할 일·승인·예약·사용량·기억·계정, 단톡방 */}
+      {/* 다 끝나면 봇 목록, 봇별 대화·설정, 할 일·승인·예약·스킬·사용량·기억·계정, 단톡방 */}
       <Stack.Protected guard={signedIn && onboarded}>
         <Stack.Screen name="index" />
         <Stack.Screen name="bot/[id]" />
@@ -38,6 +38,7 @@ function RootStack() {
         <Stack.Screen name="bots/[id]/index" />
         <Stack.Screen name="bots/[id]/edit" />
         <Stack.Screen name="bots/[id]/instructions" />
+        <Stack.Screen name="bots/[id]/skills" />
         <Stack.Screen name="bots/[id]/tools" />
         <Stack.Screen name="bots/[id]/advanced" />
         <Stack.Screen name="tasks" />
@@ -46,11 +47,14 @@ function RootStack() {
         <Stack.Screen name="routines/index" />
         <Stack.Screen name="routines/[id]" />
         <Stack.Screen name="routines/edit" />
+        <Stack.Screen name="skills/index" />
+        <Stack.Screen name="skills/[id]" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="memory" />
         <Stack.Screen name="account" />
         <Stack.Screen name="rooms/new" />
         <Stack.Screen name="rooms/[id]/index" />
+        <Stack.Screen name="rooms/[id]/settings" />
       </Stack.Protected>
     </Stack>
   );

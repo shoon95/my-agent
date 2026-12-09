@@ -69,7 +69,7 @@ export default function NewRoom() {
             onSubmitEditing={() => void submit(false)}
             error={nameError}
           />
-          <Text style={[text.small, { color: c.muted }]}>비워 두면 &quot;{fallback}&quot;(으)로 만들어요.</Text>
+          <Text style={[text.small, { color: c.muted }]}>비워 두면 &quot;{fallback}&quot;(으)로 만들어요. 이름은 나중에 방 설정에서 바꿀 수 있어요.</Text>
           <ErrorText message={error} />
           <View style={{ gap: space.sm }}>
             <Button label="만들기" onPress={() => void submit(false)} loading={saving} />

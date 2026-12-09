@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Room, RoomMessage } from '../src/features/rooms/api.ts';
-import { defaultRoomName, MAX_MEMBERS, pickedText, toggleMember, validateRoom } from '../src/features/rooms/form.ts';
+import {
+  defaultRoomName,
+  MAX_MEMBERS,
+  membersNotice,
+  ONE_LEFT,
+  pickedText,
+  renameRoom,
+  toggleMember,
+  validateRoom,
+  withMembers,
+  withoutMember,
+} from '../src/features/rooms/form.ts';
 import { insertMention, mentionCandidates, mentionQuery, mentionSpans } from '../src/features/rooms/mention.ts';
 import { answeringFromRuns, answeringNames, applyRunEvent, mergeMessages, previewText, roomMessageOf, sortRooms } from '../src/features/rooms/state.ts';
 import { type ChatAction, initialChatState, isBusy, reduce } from '../src/features/chat/state.ts';
@@ -144,4 +155,32 @@ test('단톡방 실행의 글 조각·오류는 1:1 대화에 들어가지 않�
   const early = [ev('text', { botId: 'writer', runId: 9, roomId: 3, text: '방 답' }), ev('error', { botId: 'writer', runId: 9, roomId: 3, message: '실패' })].reduce(reduce, initialChatState);
   assert.equal(early.threads.writer?.error ?? null, null);
   assert.equal(isBusy(early.threads.writer), false);
+});
+
+test('방 이름 고치기: 빈 이름·40자 넘음은 오류, 앞뒤 빈칸을 뺀 이름이 같으면 보낼 것이 없다', () => {
+  assert.deepEqual(renameRoom('   ', '팀'), { ok: false, error: '방 이름을 적어 주세요.' });
+  assert.deepEqual(renameRoom('가'.repeat(41), '팀'), { ok: false, error: '방 이름은 40자까지 쓸 수 있어요.' });
+  assert.deepEqual(renameRoom(' 팀 ', '팀'), { ok: true, name: null });
+  assert.deepEqual(renameRoom(' 새 팀 ', '팀'), { ok: true, name: '새 팀' });
+});
+
+test('멤버 빼기는 남은 순서를 지키고, 한 명만 남으면 까닭과 함께 막으며, 멤버가 아니면 보낼 것이 없다', () => {
+  assert.deepEqual(withoutMember(['a', 'b', 'c'], 'b'), { ok: true, botIds: ['a', 'c'] });
+  assert.deepEqual(withoutMember(['a'], 'a'), { ok: false, error: ONE_LEFT });
+  assert.deepEqual(withoutMember(['a', 'b'], 'z'), { ok: true, botIds: null });
+});
+
+test('멤버 추가는 지금 멤버 뒤에 고른 순서대로 붙이고, 겹치면 건너뛰고 8명에서 멈추며, 새 봇이 없으면 null', () => {
+  assert.deepEqual(withMembers(['a', 'b'], ['d', 'c', 'a']), ['a', 'b', 'd', 'c']);
+  assert.equal(withMembers(['a', 'b'], ['b']), null);
+  assert.equal(withMembers(['a'], []), null);
+  const seven = Array.from({ length: 7 }, (_, i) => `b${i}`);
+  assert.deepEqual(withMembers(seven, ['x', 'y']), [...seven, 'x']);
+  assert.equal(withMembers([...seven, 'x'], ['y']), null);
+});
+
+test('멤버 안내는 한 명이면 빼기를, 8명이면 추가를 막는 까닭을 말한다', () => {
+  assert.equal(membersNotice(1), ONE_LEFT);
+  assert.equal(membersNotice(3), '3명이에요. 최대 8명까지 넣을 수 있어요.');
+  assert.equal(membersNotice(MAX_MEMBERS), '8명이 다 찼어요. 봇을 더 넣으려면 먼저 빼 주세요.');
 });
