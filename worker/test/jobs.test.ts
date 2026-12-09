@@ -47,6 +47,10 @@ class FakeWorkspace {
   remove = async (dir: string) => {
     this.calls.push(`remove ${dir}`);
   };
+  keep = async (dir: string) => {
+    this.calls.push(`keep ${dir}`);
+    return `/w/kept/${dir.split('/').at(-1)}-t`;
+  };
 }
 
 /** 가짜 Claude. finish로 끝내고, 멈추면(abort) 실패로 끝난다. */
@@ -66,7 +70,13 @@ class FakeAgent {
 }
 
 /** hold를 주면 sha가 담긴(holdStart면 시작 알림) progress 응답을 그 Promise가 풀릴 때까지 붙잡는다(느린 서버). */
-function setup(status: Record<string, number> = {}, hold?: Promise<void>, holdStart = false) {
+function setup(
+  status: Record<string, number> = {},
+  hold?: Promise<void>,
+  holdStart = false,
+  /** 있으면 hold로 붙잡을 요청을 이것으로 고른다. */
+  holdWhen?: (path: string, body: Record<string, unknown>) => boolean,
+) {
   const clock = new FakeClock();
   const calls: { path: string; body: Record<string, unknown>; at: number }[] = [];
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -74,12 +84,16 @@ function setup(status: Record<string, number> = {}, hold?: Promise<void>, holdSt
     const body = JSON.parse(String(init?.body));
     calls.push({ path, body, at: clock.now });
     const start = String(body.note ?? '').startsWith('시작');
-    if (hold && path.endsWith('/progress') && (holdStart ? start : body.sha)) await hold;
+    const held = holdWhen
+      ? holdWhen(path, body)
+      : path.endsWith('/progress') && (holdStart ? start : body.sha);
+    if (hold && held) await hold;
     const s = status[path.split('/').at(-1) as string] ?? 200;
     return Response.json(s === 200 ? { ok: true } : { code: 'job_moved' }, { status: s });
   }) as typeof globalThis.fetch;
   const ws = new FakeWorkspace();
   const agent = new FakeAgent();
+  const resyncs: number[] = [];
   const logs: string[] = [];
   const runner = new JobRunner({
     url: 'http://brain.test',
@@ -93,13 +107,14 @@ function setup(status: Record<string, number> = {}, hold?: Promise<void>, holdSt
     model: 'opus',
     pushMs: 30_000,
     limitMs: 600_000,
+    resync: () => void resyncs.push(clock.now),
   });
   const sent = (action: string) =>
     calls.filter((c) => c.path.endsWith(`/${action}`)).map((c) => [c.path.split('/')[4], c.body]);
-  return { clock, calls, ws, agent, runner, logs, sent, status };
+  return { clock, calls, ws, agent, runner, logs, sent, status, resyncs };
 }
 
-test('작업을 받으면 바로 accept하고, 같은 작업이 다시 와도 한 번만, 다른 작업은 받지 않는다', async () => {
+test('작업을 받으면 바로 accept하고, 같은 작업이 다시 와도 한 번만, 다른 작업은 하던 작업이 끝날 때까지 받지 않는다', async () => {
   const { runner, agent, ws, sent, calls } = setup();
   runner.onEvent('job', job(offer(1)));
   assert.equal(calls[0].path, '/v1/worker/jobs/1/accept');
@@ -119,6 +134,13 @@ test('작업을 받으면 바로 accept하고, 같은 작업이 다시 와도 �
   assert.deepEqual(ws.calls, ['prepare 1']);
   assert.equal(agent.runs.length, 1);
   assert.equal(runner.busy, 1);
+  // 하던 작업을 마무리하면 맡아 둔 다음 작업을 받는다.
+  agent.finish({ ok: true, text: '고쳤어요.' });
+  await settle();
+  await settle();
+  assert.equal(runner.busy, 2);
+  assert.deepEqual(sent('accept').at(-1), ['2', {}]);
+  assert.ok(ws.calls.includes('prepare 2'));
 });
 
 test('주기마다 바뀐 것이 있으면 임시 커밋을 push하고 sha를 progress로 알린다', async () => {
@@ -242,7 +264,9 @@ test('끄는 중 push가 실패하면 폴더를 남긴다', async () => {
   ws.pushFails = true;
   await runner.shutdown();
   assert.ok(!ws.calls.includes('remove /w/jobs/1'));
-  assert.ok(logs.some((l) => l.includes('남겨 둬요')));
+  // 같은 작업을 다시 받으면 준비가 jobs/<id>를 지우므로 따로 옮긴다.
+  assert.ok(ws.calls.includes('keep /w/jobs/1'));
+  assert.ok(logs.some((l) => l.includes('/w/kept/1-t에 남겨 둬요')));
 });
 
 test('Claude가 실패하면 진행분을 올리고 fail로 이유를 알린다', async () => {
@@ -406,4 +430,103 @@ test('마지막 저장의 확인이 끝내 안 되면 올리지 않고, push 실
   assert.match(reason, /확인하지 못해 결과를 올리지 않았어요/);
   assert.ok(!reason.includes('push 실패'));
   assert.ok(!ws.calls.includes('remove /w/jobs/1'), '올리지 못한 결과가 있는 폴더는 남긴다');
+});
+
+test('done 결과 응답을 기다리는 사이 다음 작업이 오면 맡아 두었다가 정리 뒤 받는다', async () => {
+  let release!: () => void;
+  const hold = new Promise<void>((r) => (release = r));
+  const { runner, agent, sent } = setup({}, hold, false, (path) => path.endsWith('/done'));
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  agent.finish({ ok: true, text: '고쳤어요.' });
+  await settle();
+  assert.equal(sent('done').length, 1, 'done 응답을 기다리는 중');
+  // done 응답이 늦는 사이 다음 배정이 온다.
+  runner.onEvent('job', job(offer(2)));
+  await settle();
+  assert.deepEqual(
+    sent('accept').map(([id]) => id),
+    ['1'],
+    '아직 받지 않는다',
+  );
+  release();
+  await settle();
+  await settle();
+  assert.deepEqual(
+    sent('accept').map(([id]) => id),
+    ['1', '2'],
+  );
+  void hold;
+});
+
+test('받기 응답을 잃으면(서버 오류) 다시 보내고, 끝내 확인하지 못하면 스트림을 다시 맞춘다', async () => {
+  const { runner, ws, clock, sent, status, resyncs } = setup({ accept: 503 });
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  assert.equal(sent('accept').length, 1);
+  status.accept = 200; // 다음 시도에서 응답이 온다
+  await clock.advance(REPORT_RETRY_MS[0]);
+  assert.equal(sent('accept').length, 2);
+  assert.ok(ws.calls.includes('prepare 1'), '다시 보낸 받기가 되면 시작한다');
+
+  const b = setup({ accept: 503 });
+  b.runner.onEvent('job', job(offer(1)));
+  for (const ms of REPORT_RETRY_MS) await b.clock.advance(ms);
+  await settle();
+  assert.equal(b.sent('accept').length, REPORT_RETRY_MS.length + 1);
+  assert.equal(b.resyncs.length, 1, '끝내 확인하지 못하면 다시 연결해 서버와 맞춘다');
+  assert.equal(b.runner.busy, undefined);
+  assert.deepEqual(b.ws.calls, []);
+});
+
+test('결과 보내기 재시도를 다 써도 결과를 들고 계속 보내고, 서버가 돌아오면 끝낸다', async () => {
+  const { runner, ws, agent, clock, sent, status } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  status.done = 503;
+  agent.finish({ ok: true, text: '고쳤어요.' });
+  for (const ms of REPORT_RETRY_MS) await clock.advance(ms);
+  const tried = sent('done').length;
+  assert.equal(tried, REPORT_RETRY_MS.length + 1);
+  assert.equal(runner.busy, 1, '결과를 잊지 않고 들고 있다');
+  status.done = 200;
+  await clock.advance(REPORT_RETRY_MS.at(-1) as number);
+  await settle();
+  assert.equal(sent('done').length, tried + 1);
+  assert.equal(runner.busy, undefined);
+});
+
+test('push 전 확인 응답을 기다리는 사이 취소되면 확인이 성공이어도 올리지 않는다', async () => {
+  let release!: () => void;
+  const hold = new Promise<void>((r) => (release = r));
+  const { runner, ws, agent, clock } = setup(
+    {},
+    hold,
+    false,
+    (path, body) => path.endsWith('/progress') && Object.keys(body).length === 0,
+  );
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  void clock.advance(30_000); // 주기 push가 확인을 묻는다
+  await settle();
+  runner.onEvent('job_cancel', JSON.stringify({ id: 1 }));
+  release();
+  await settle();
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')), '취소를 안 뒤에는 올리지 않는다');
+  void agent;
+});
+
+test('마지막 저장의 확인을 다시 묻는 중 끄면 fail을 보내지 않고 폴더를 남긴다(다른 컴퓨터가 이어받게)', async () => {
+  const { runner, ws, agent, sent, status } = setup();
+  runner.onEvent('job', job(offer(1)));
+  await settle();
+  ws.changed = true;
+  status.progress = 503;
+  agent.finish({ ok: false, error: '테스트 실패' });
+  await settle();
+  await runner.shutdown();
+  assert.equal(sent('fail').length, 0, '끄는 중에는 실패로 알리지 않는다');
+  assert.ok(ws.calls.includes('keep /w/jobs/1'));
 });

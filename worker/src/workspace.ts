@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, rename, rm } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 
 /** 서버가 스트림으로 보낸 작업(job 이벤트) */
@@ -176,6 +176,21 @@ export class Workspace {
       log(err.code === 'ENOENT' ? 'gh가 없어 PR은 만들지 않아요.' : `PR을 만들지 못했어요: ${gitText(err)}`);
       return undefined;
     }
+  }
+
+  /**
+   * 올리지 못한 변경이 있는 작업 폴더를 kept/로 옮겨 남긴다(같은 작업을 다시 받으면 prepare가 jobs/<id>를 지우므로).
+   * 옮긴 경로를 돌려준다. kept/는 작업 폴더 밖이라 다음 작업의 Claude는 읽지 못한다.
+   */
+  async keep(dir: string): Promise<string> {
+    await mkdir(join(this.root, 'kept'), { recursive: true });
+    const kept = join(
+      this.root,
+      'kept',
+      `${basename(dir)}-${new Date().toISOString().replace(/[:.]/g, '-')}`,
+    );
+    await rename(dir, kept);
+    return kept;
   }
 
   async remove(dir: string): Promise<void> {

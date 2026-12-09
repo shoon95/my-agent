@@ -19,11 +19,13 @@ export type JobDeps = {
   setTimeout: (fn: () => void, ms: number) => Timer;
   clearTimeout: (t: Timer | undefined) => void;
   log: (line: string) => void;
-  workspace: Pick<Workspace, 'prepare' | 'commit' | 'head' | 'push' | 'openPr' | 'remove'>;
+  workspace: Pick<Workspace, 'prepare' | 'commit' | 'head' | 'push' | 'openPr' | 'remove' | 'keep'>;
   agent: Agent;
   model: string;
   pushMs: number;
   limitMs?: number;
+  /** 받기 결과를 끝내 확인하지 못했을 때 스트림을 다시 연결한다(서버가 맡긴 작업을 다시 보내 맞춘다). */
+  resync?: () => void;
 };
 
 /**
@@ -72,6 +74,8 @@ const wip = (id: number) => `wip: 작업 #${id} 진행 중 (자동)`;
 export class JobRunner {
   private readonly d: JobDeps;
   private current: Running | undefined;
+  /** 하던 작업을 마무리하는 사이 온 다음 작업. 정리가 끝나면 받는다(가장 마지막 것 하나). */
+  private next: Offer | undefined;
   private closing = false;
 
   constructor(deps: JobDeps) {
@@ -111,9 +115,15 @@ export class JobRunner {
     const cur = this.current;
     // 다시 붙을 때 서버가 같은 작업을 다시 보낸다. 받기만 다시 알리고 하던 대로 한다.
     if (cur?.offer.id === offer.id) return void this.post(cur, 'accept');
-    // 다른 작업은 받지 않는다(서버는 받기 시간이 지나면 다른 작업자에게 보낸다).
-    const busy = cur ? `작업 #${cur.offer.id}을(를) 하는 중` : this.closing ? '종료하는 중' : '';
-    if (busy) return void this.d.log(`${busy}이라 작업 #${offer.id}은(는) 받지 않아요.`);
+    if (this.closing) return void this.d.log(`종료하는 중이라 작업 #${offer.id}은(는) 받지 않아요.`);
+    // 하던 작업이 있으면 맡아 두었다가 정리가 끝나면 받는다(서버는 결과 보내기 응답 전에 다음 작업을 보낼 수 있다).
+    // 그 사이 받기 시간이 지났으면 받기가 409로 끝나 시작하지 않는다.
+    if (cur) {
+      this.next = offer;
+      return void this.d.log(
+        `작업 #${cur.offer.id}을(를) 마무리하는 중이라 작업 #${offer.id}은(는) 끝난 뒤에 받아요.`,
+      );
+    }
     const done = Promise.withResolvers<void>();
     const job: Running = {
       offer,
@@ -128,6 +138,9 @@ export class JobRunner {
       for (const t of job.timers) this.d.clearTimeout(t);
       if (this.current === job) this.current = undefined;
       done.resolve();
+      const next = this.next;
+      this.next = undefined;
+      if (next && !this.closing) this.offer(next);
     });
   }
 
@@ -135,7 +148,14 @@ export class JobRunner {
     const { offer } = job;
     const head = `작업 #${offer.id}`;
     // 받기는 저장소를 받기 전에 바로 한다(서버는 60초 안에 받지 않으면 다른 작업자에게 넘긴다).
-    const accepted = await this.post(job, 'accept');
+    // 응답만 잃었을 수 있어(서버는 이미 받음으로 기록) 서버 오류면 다시 보낸다. 같은 작업의 받기는 다시 보내도 된다.
+    const accepted = await this.retrying(job, () => this.post(job, 'accept'));
+    if (accepted === 'error' && !job.stop && !this.closing) {
+      // 끝내 확인하지 못했다. 스트림을 다시 붙이면 서버가 이 작업자에게 맡긴 작업을 다시 보내 맞춘다.
+      this.d.log(`${head}을(를) 받았는지 확인하지 못해 서버와 다시 맞춰요.`);
+      this.d.resync?.();
+      return;
+    }
     if (accepted !== 'ok') return this.d.log(`${head}을(를) 받지 못했어요(${accepted}).`);
     // 받는 사이 취소·종료가 왔으면 저장소를 받지 않는다.
     if (job.stop) return this.d.log(`${head}: 받는 사이 멈춰서 시작하지 않아요.`);
@@ -165,8 +185,11 @@ export class JobRunner {
         await this.d.agent({ dir, offer, model: this.d.model, signal: job.abort.signal }),
       );
     } finally {
-      if (job.keep) this.d.log(`${head}: 올리지 못한 변경이 있어 ${job.dir}을(를) 남겨 둬요.`);
-      else if (job.dir) await this.d.workspace.remove(job.dir).catch(() => {});
+      if (job.keep && job.dir) {
+        // 같은 작업을 다시 받으면 준비가 jobs/<id>를 지우므로 따로 옮겨 남긴다.
+        const kept = await this.d.workspace.keep(job.dir).catch(() => job.dir);
+        this.d.log(`${head}: 올리지 못한 변경이 있어 ${kept}에 남겨 둬요.`);
+      } else if (job.dir) await this.d.workspace.remove(job.dir).catch(() => {});
     }
   }
 
@@ -175,20 +198,15 @@ export class JobRunner {
     const { offer } = job;
     const head = `작업 #${offer.id}`;
     if (this.stopped(job)) return this.d.log(`${head}: 변경을 올리지 않고 정리해요.`);
-    if (job.stop === 'shutdown') {
-      const sha = await this.save(job, wip(offer.id));
-      if (sha && this.hasWork(job, sha))
-        await this.post(job, 'progress', { note: '작업자를 꺼서 멈췄어요. 다른 컴퓨터가 이어받아요.', sha });
-      else if (!sha) job.keep = !this.stopped(job);
-      return this.d.log(
-        `${head}: 종료 전 변경을 ${sha ? (this.hasWork(job, sha) ? `올렸어요(${sha.slice(0, 7)})` : '올릴 것이 없었어요') : '올리지 못했어요'}.`,
-      );
-    }
+    if (job.stop === 'shutdown') return this.parked(job, await this.save(job, wip(offer.id)));
     const ok = result?.ok === true && !job.stop;
     job.final = true;
     // 마지막 저장은 서버가 잠깐 재시작 중이어도 끝낸 작업을 잃지 않게 확인을 결과 보내기처럼 기다리며 다시 묻는다.
     const sha = await this.save(job, ok ? `작업 #${offer.id}: ${offer.title}` : wip(offer.id), true);
     if (this.stopped(job)) return this.d.log(`${head}: 넘어간 작업이라 결과를 보내지 않아요.`);
+    // 마지막 저장 사이 프로그램을 끄기 시작했으면 결과를 보내지 않는다(실패로 알리면 다른 컴퓨터가 이어받지 못한다).
+    // 올린 진행분은 진행으로 알리고, 올리지 못했으면 폴더를 남긴다.
+    if (this.closing) return this.parked(job, sha);
     // 올리지 못한 변경이 있으면 폴더를 남긴다(서버 확인·push 실패).
     if (!sha) job.keep = true;
     const work = !!sha && this.hasWork(job, sha);
@@ -222,6 +240,17 @@ export class JobRunner {
     await this.report(job, 'done', prUrl ? { summary, prUrl } : { summary });
   }
 
+  /** 종료로 멈춘 작업의 마무리: 올린 진행분은 진행으로 알리고(서버가 다른 작업자에게 넘긴다), 올리지 못했으면 폴더를 남긴다. */
+  private async parked(job: Running, sha: string | undefined): Promise<void> {
+    const head = `작업 #${job.offer.id}`;
+    if (sha && this.hasWork(job, sha))
+      await this.post(job, 'progress', { note: '작업자를 꺼서 멈췄어요. 다른 컴퓨터가 이어받아요.', sha });
+    else if (!sha) job.keep = !this.stopped(job);
+    this.d.log(
+      `${head}: 종료 전 변경을 ${sha ? (this.hasWork(job, sha) ? `올렸어요(${sha.slice(0, 7)})` : '올릴 것이 없었어요') : '올리지 못했어요'}.`,
+    );
+  }
+
   /** 이 sha가 올린 작업인가(새로 만든 브랜치의 준비 직후 커밋, 곧 기본 브랜치 커밋이 아니다) */
   private hasWork(job: Running, sha: string): boolean {
     return !(job.fresh && sha === job.base);
@@ -248,6 +277,8 @@ export class JobRunner {
           job.unsaved = 'check';
           return undefined;
         }
+        // 확인 응답을 기다리는 사이 취소·넘어감 이벤트가 왔으면 올리지 않는다.
+        if (this.stopped(job)) return undefined;
         await this.d.workspace.push(dir, job.offer.branch);
         job.pushed = sha;
         job.unsaved = undefined;
@@ -290,28 +321,48 @@ export class JobRunner {
     return job.stop === 'gone' || job.stop === 'cancel';
   }
 
-  /** done·fail은 몇 번 더 보낸다(그래도 안 되면 서버가 꺼짐으로 보고 다른 작업자에게 넘긴다). */
+  /**
+   * done·fail은 서버가 받을 때까지 보낸다(서버는 하트비트가 살아 있는 작업자의 실행 중 작업을 회수하지 않아, 결과를 잊으면 작업이 진행 중으로 남는다).
+   * 재시도를 다 쓰면 결과를 들고 같은 간격으로 계속 보낸다. 서버가 이미 받았으면 409(넘어감·끝남)로 끝난다. 끄거나 취소되면 멈춘다.
+   */
   private async report(job: Running, action: 'done' | 'fail', body: Record<string, unknown>): Promise<void> {
-    const r = await this.retrying(job, () => this.post(job, action, body));
+    const send = () => this.post(job, action, body);
+    let r = await this.retrying(job, send);
+    while (r === 'error' && !this.closing && !this.stopped(job)) {
+      this.d.log(`작업 #${job.offer.id}: 결과(${action})를 아직 보내지 못해 계속 보내요.`);
+      r = await this.retrying(job, send, true);
+    }
     if (r === 'ok')
       this.d.log(`작업 #${job.offer.id}: ${action === 'done' ? '끝냈어요' : '실패로 알렸어요'}.`);
+    else if (r === 'error') this.d.log(`작업 #${job.offer.id}: 결과(${action})를 보내지 못하고 멈췄어요.`);
   }
 
-  /** 서버 오류면 REPORT_RETRY_MS 간격으로 다시 보낸다. ok·gone이거나 종료·취소면 멈추고 마지막 결과를 준다. */
-  private async retrying(job: Running, send: () => Promise<'ok' | 'gone' | 'error'>) {
+  /**
+   * 서버 오류면 REPORT_RETRY_MS 간격으로 다시 보낸다. ok·gone이거나 종료·취소면 멈추고 마지막 결과를 준다.
+   * waitFirst면 처음 보내기 전에도 마지막 간격만큼 기다린다(재시도를 다 쓴 뒤 이어서 보낼 때).
+   */
+  private async retrying(job: Running, send: () => Promise<'ok' | 'gone' | 'error'>, waitFirst = false) {
+    if (waitFirst) {
+      await this.pause(job, REPORT_RETRY_MS.at(-1) ?? 60_000);
+      if (this.closing || this.stopped(job)) return 'error' as const;
+    }
     let r = await send();
     for (const wait of REPORT_RETRY_MS) {
       if (r !== 'error' || this.closing || this.stopped(job)) return r;
-      // 기다리는 동안 종료·취소가 오면 바로 깬다.
-      await new Promise<void>((resolve) => {
-        job.wake = resolve;
-        job.timers.push(this.d.setTimeout(resolve, wait));
-      });
-      job.wake = undefined;
+      await this.pause(job, wait);
       if (this.closing || this.stopped(job)) return r;
       r = await send();
     }
     return r;
+  }
+
+  /** 기다린다. 기다리는 동안 종료·취소가 오면 바로 깬다. */
+  private async pause(job: Running, ms: number): Promise<void> {
+    await new Promise<void>((resolve) => {
+      job.wake = resolve;
+      job.timers.push(this.d.setTimeout(resolve, ms));
+    });
+    job.wake = undefined;
   }
 
   /** 작업 API. 409·404면 이 작업을 바로 멈춘다(넘어갔거나 끝남). 401(토큰 무효: 컴퓨터를 지웠거나 토큰을 바꿈)도 같다. */

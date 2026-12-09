@@ -41,6 +41,7 @@ async function main(): Promise<number> {
     agent: (run) => runClaude(run),
     model: settings.model,
     pushMs: settings.pushSec * 1000,
+    resync: () => client.reconnect(),
   });
   const client = new WorkerClient({
     ...loaded.config,
