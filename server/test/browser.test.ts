@@ -17,6 +17,8 @@ import {
   BrowserManager,
   PASSWORD_DENY,
   type RefItem,
+  targetText,
+  UNCHECKED_DENY,
 } from '../src/modules/browser/manager.ts';
 import { UrlGuard } from '../src/modules/browser/proxy.ts';
 import {
@@ -65,6 +67,7 @@ const ITEMS = [
   item('e1', '결제하기', { near: '합계 39,000원' }),
   item('e2', '검색어', { role: 'textbox', editable: true }),
   item('e3', '비밀번호', { role: 'textbox', editable: true, password: true }),
+  item('e4', '메모', { role: 'textbox', editable: true, password: null }),
 ];
 const denyOf = (r: unknown) => (r as { deny: string }).deny;
 
@@ -89,6 +92,21 @@ test('검사: 모든 호출에 부른 봇을 채우고, 누르기·입력은 지
   assert.equal(denyOf(checkBrowserCall(ctx, T.type, { ref: 'e3', text: 'pw' }, 'a')), PASSWORD_DENY);
   assert.match(denyOf(checkBrowserCall(ctx, T.type, { ref: 'e1', text: 'x' }, 'a')), /입력칸이 아니에요/);
   assert.ok('input' in (checkBrowserCall(ctx, T.type, { ref: 'e2', text: '날씨' }, 'a') ?? {}));
+  // 비밀번호 칸인지 확인하지 못한 칸은 입력값이 검토·승인 카드로 가기 전에 거절한다.
+  assert.equal(denyOf(checkBrowserCall(ctx, T.type, { ref: 'e4', text: 'secret' }, 'a')), UNCHECKED_DENY);
+});
+
+test('검사: 아이디·비밀번호가 든 주소는 검토·승인 카드보다 먼저 거절하고, 거절 글에 주소를 넣지 않는다', () => {
+  const { ctx } = fakeKit(ITEMS);
+  for (const url of ['https://me:hunter2@a.example/', 'https://me@a.example/', 'file:///etc/passwd', 42]) {
+    const deny = denyOf(checkBrowserCall(ctx, T.open, { url }, 'a'));
+    assert.ok(deny, String(url));
+    assert.ok(!deny.includes('hunter2') && !deny.includes('me@'), deny);
+  }
+  assert.match(
+    denyOf(checkBrowserCall(ctx, T.open, { url: 'https://me:hunter2@a.example/' }, 'a')),
+    /아이디·비밀번호/,
+  );
 });
 
 test('단계: 브라우저 도구는 적지 않아도 모든 봇이 기본으로 쓰고, 열기를 봇마다 바로로 풀 수 있고, 누르기·입력은 review로 승인 카드에 페이지·요소를 보인다', async () => {
@@ -336,6 +354,42 @@ test('종료: closeAll은 띄우는 중인 브라우저를 기다려 닫고, 시
   }
 });
 
+test('다시 열기: 같은 프로필을 닫는 중이면 Chromium이 다 닫힌 뒤에 새로 띄운다. closeAll도 닫기를 기다린다', async (t) => {
+  let finishClose!: () => void;
+  const order: string[] = [];
+  const first = fakeContext();
+  first.context.close = () =>
+    new Promise<void>((r) => {
+      order.push('close start');
+      finishClose = () => {
+        order.push('close end');
+        first.state.closed = true;
+        r();
+      };
+    });
+  const second = fakeContext();
+  let n = 0;
+  t.mock.method(chromium, 'launchPersistentContext', async () => {
+    order.push(`launch ${++n}`);
+    return n === 1 ? first.context : second.context;
+  });
+  const { manager, rm } = fakeManager();
+  try {
+    const a = await manager.session(1, 'assistant');
+    void a.close();
+    const reopening = manager.session(1, 'assistant');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(order, ['launch 1', 'close start'], '닫기가 끝나기 전에는 띄우지 않는다');
+    finishClose();
+    const b = await reopening;
+    assert.notEqual(a, b);
+    assert.deepEqual(order, ['launch 1', 'close start', 'close end', 'launch 2']);
+  } finally {
+    await manager.closeAll();
+    rm();
+  }
+});
+
 test('탭 상한: 오래된 탭 닫기가 실패해도 처리되지 않은 거절이 생기지 않는다', async (t) => {
   const unhandled: unknown[] = [];
   const onUnhandled = (e: unknown) => unhandled.push(e);
@@ -438,12 +492,13 @@ test(
       assert.ok(q && ref(/link "다음"/) && ref(/button "검색"/), read);
       assert.equal(p.refOf(pw)?.item.password, true);
       assert.match(read, /textbox \[ref=\w+\] \(비밀번호 칸: 입력 불가\)/);
-      await assert.rejects(p.type(pw, 'pw', false), (e: AppError) => e.code === 'password');
-      assert.match(await p.type(q, '서울', true), /검색 결과: 서울/);
+      const tgt = (r: string) => targetText(p.refOf(r)?.item as RefItem);
+      await assert.rejects(p.type(pw, tgt(pw), 'pw', false), (e: AppError) => e.code === 'password');
+      assert.match(await p.type(q, tgt(q), '서울', true), /검색 결과: 서울/);
       assert.equal(p.refOf(q), undefined, '주소가 바뀌면 ref를 쓸 수 없다');
       await p.open(await b.url(s.port, '/'));
       const again = (await p.read()).match(/link "다음" \[ref=(\w+)\]/)?.[1] ?? '';
-      assert.match(await p.click(again), /다음 페이지/);
+      assert.match(await p.click(again, tgt(again)), /다음 페이지/);
     } finally {
       await b.done();
       await s.close();
@@ -465,7 +520,7 @@ test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰�
     await a.open(await b.url(s.port, '/'));
     for (let i = 0; i < 3; i++) {
       const ref = (await a.read()).match(/link "새 창" \[ref=(\w+)\]/)?.[1] ?? '';
-      await a.click(ref);
+      await a.click(ref, targetText(a.refOf(ref)?.item as RefItem));
     }
     assert.equal(a.tabCount, 2, '팝업이 늘어도 탭은 2개까지, 오래된 것부터 닫는다');
     const c = await b.manager.session(1, 'c');
@@ -507,3 +562,83 @@ test('실제 브라우저: 쿠키·로그인은 회원·봇마다 다른 프로�
     await s.close();
   }
 });
+
+test('실제 브라우저: 확인한 뒤 같은 주소에서 버튼 글·주변 글이 바뀌면 누르지 않는다', real, async () => {
+  const s = await site((req, res) => {
+    if (req.url === '/pay') return html(res, '결제 완료');
+    html(res, '<p id=sum>합계 1,000원</p><button onclick="location.href=\'/pay\'">다음</button>');
+  });
+  const b = managerOf();
+  try {
+    const p = await b.manager.session(1, 'assistant');
+    await p.open(await b.url(s.port, '/'));
+    const ref = (await p.read()).match(/button "다음" \[ref=(\w+)\]/)?.[1] ?? '';
+    const approved = targetText(p.refOf(ref)?.item as RefItem);
+    // 승인 카드와 다른 설명으로는 누르지 않는다.
+    await assert.rejects(p.click(ref, '버튼 "다른 것"'), (e: AppError) => e.code === 'changed');
+    // 주소는 그대로인데 버튼 글이 바뀌었다.
+    const page = (p as unknown as { context: { pages(): import('playwright').Page[] } }).context.pages()[0];
+    await page?.evaluate(() => {
+      const btn = document.querySelector('button');
+      if (btn) btn.textContent = '결제 확정';
+    });
+    await assert.rejects(p.click(ref, approved), (e: AppError) => e.code === 'changed');
+    assert.equal(s.hits.includes('127.0.0.1/pay'), false);
+    // 다시 읽고 그 설명으로 승인하면 누른다.
+    const again = (await p.read()).match(/button "결제 확정" \[ref=(\w+)\]/)?.[1] ?? '';
+    assert.match(await p.click(again, targetText(p.refOf(again)?.item as RefItem)), /결제 완료/);
+  } finally {
+    await b.done();
+    await s.close();
+  }
+});
+
+test(
+  '실제 브라우저: 확인하지 못한 입력칸(51번째부터)은 비밀번호 여부를 모름으로 두고, 좁혀 읽으면 확인한다',
+  real,
+  async () => {
+    const many = Array.from({ length: 50 }, (_, i) => `<input aria-label="칸${i}">`).join('');
+    const s = await site((_req, res) =>
+      html(res, `${many}<div id=login><input type=password aria-label="암호"></div>`),
+    );
+    const b = managerOf({ maxReadChars: 100_000 });
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      await p.open(await b.url(s.port, '/'));
+      const read = await p.read();
+      const ref = read.match(/textbox "암호" \[ref=(\w+)\]/)?.[1] ?? '';
+      assert.equal(p.refOf(ref)?.item.password, null);
+      assert.match(read, /textbox "암호" \[ref=\w+\] \(확인 안 됨/);
+      const ctx: BrowserToolContext = { manager: b.manager, userId: 1, botId: 'assistant' };
+      assert.equal(denyOf(checkBrowserCall(ctx, T.type, { ref, text: 'pw' }, 'assistant')), UNCHECKED_DENY);
+      const narrow = await p.read('#login');
+      const r2 = narrow.match(/textbox "암호" \[ref=(\w+)\]/)?.[1] ?? '';
+      assert.equal(p.refOf(r2)?.item.password, true);
+      assert.equal(
+        denyOf(checkBrowserCall(ctx, T.type, { ref: r2, text: 'pw' }, 'assistant')),
+        PASSWORD_DENY,
+      );
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
+
+test(
+  '실제 브라우저: 막힘은 검사 프록시의 표시로만 안다. 바깥 사이트가 같은 글의 403을 보내도 막힘으로 보지 않는다',
+  real,
+  async () => {
+    const s = await site((_req, res) =>
+      res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('봇 브라우저가 막은 주소예요'),
+    );
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      assert.match(await p.open(await b.url(s.port, '/')), /봇 브라우저가 막은 주소예요/);
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
