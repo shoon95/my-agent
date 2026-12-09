@@ -330,10 +330,12 @@ test('X1 실행 중 다시 로그인: 실행을 만든 뒤 다른 계정으로 �
   sent.length = 0;
   const r = await tool(
     'create_event',
-    { summary: 'x', start: '2026-12-10T10:00', end: '2026-12-10T11:00' },
+    { summary: 'x', start: '2026-12-10T10:00:00+09:00', end: '2026-12-10T11:00:00+09:00' },
     run.google,
   );
+  // 입력은 올바르고, 토큰을 받는 단계에서 인증이 바뀌어 멈춘다.
   assert.equal(r.isError, true);
+  assert.match(r.text, /인증이 바뀌었어요/);
   assert.equal(sent.filter((x) => x.url.href.startsWith(CALENDAR_API)).length, 0);
   // 새 실행은 새 계정으로 붙는다.
   const [next] = await me().forRun(['assistant']);
