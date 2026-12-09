@@ -34,7 +34,7 @@ export default function HandoffScreen() {
   const closingRef = useRef(false);
   /** 화면을 받는 중인지. 다른 기기에서 열렸거나 끊기면 다시 연결해 새 프레임을 받을 때까지 글·키·스크롤도 보내지 않는다. */
   const [live, setLive] = useState(false);
-  const { send, ended: onEnd, reload, flush, error, setError } = useHandoffInput(id);
+  const { send, ended: onEnd, reload, flush, cancel, error, setError } = useHandoffInput(id);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,7 +51,9 @@ export default function HandoffScreen() {
   const onLive = useCallback((on: boolean) => {
     liveRef.current = on;
     setLive(on);
-  }, []);
+    // 화면이 멈추면 아직 보내지 않은 입력을 버린다(다른 기기가 조작하는 브라우저에 가지 않게).
+    if (!on) cancel();
+  }, [cancel]);
 
   const onTap = useCallback(
     (r: { x: number; y: number }) => {
@@ -77,6 +79,8 @@ export default function HandoffScreen() {
       // 닿지 못한 입력이 있으면 돌려주지 않고 오류를 남긴다. 다시 입력하거나, 그대로 다시 누르면 돌려준다.
       if (what === 'done' && !(await flush()))
         return setError('보내지 못한 입력이 있어 돌려주지 않았어요. 다시 입력하거나, 그대로 돌려주려면 한 번 더 누르세요.');
+      // 이번 요청이 실패하면 그 이유가 보이게 이전 안내를 지운다.
+      setError(null);
       const h = what === 'done' ? await action.done() : await action.deny();
       if (h) goBack('/approvals');
     } finally {

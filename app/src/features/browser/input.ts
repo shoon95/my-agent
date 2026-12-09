@@ -161,11 +161,13 @@ export function openScreen(o: {
 export function inputQueue() {
   let tail: Promise<void> = Promise.resolve();
   let failed = false;
+  let gen = 0;
   return {
-    /** send는 실패하면 false를 돌려준다(예외도 실패로 센다). */
+    /** send는 실패하면 false를 돌려준다(예외도 실패로 센다). cancel 뒤에는 아직 보내기 시작하지 않은 입력을 보내지 않고 실패로 센다. */
     push(send: () => Promise<boolean>) {
+      const at = gen;
       tail = tail.then(() =>
-        send().then(
+        (at === gen ? send() : Promise.resolve(false)).then(
           (ok) => {
             if (!ok) failed = true;
           },
@@ -174,6 +176,10 @@ export function inputQueue() {
           },
         ),
       );
+    },
+    /** 아직 보내기 시작하지 않은 입력을 버린다(화면이 끊기거나 다른 기기로 넘어갔을 때). 다시 연결해도 보내지 않는다. */
+    cancel() {
+      gen += 1;
     },
     /** 보낸 입력이 모두 끝나면 모두 성공했는지 */
     async flush(): Promise<boolean> {

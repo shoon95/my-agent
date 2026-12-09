@@ -133,5 +133,7 @@ export function useHandoffInput(id: number | null) {
   const ended = useCallback((h: unknown) => {
     if (isHandoff(h)) dispatch({ type: 'handoffs', epoch: epoch(), handoffs: [h] });
   }, [dispatch, epoch]);
-  return { send, ended, reload, flush, error, setError };
+  /** 줄에서 기다리는 입력을 버린다. */
+  const cancel = useCallback(() => queue.current.cancel(), []);
+  return { send, ended, reload, flush, cancel, error, setError };
 }

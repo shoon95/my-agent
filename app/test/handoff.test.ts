@@ -221,6 +221,14 @@ test('입력 줄: 순서대로 보내고, flush는 실패한 입력이 있었는
   assert.equal(await q.flush(), true, '한 번 알린 뒤에는 그대로 돌려줄 수 있다');
   q.push(slow('e', 'throw', 1));
   assert.equal(await q.flush(), false, '예외도 실패로 센다');
+  // 화면이 끊기면 보내는 중인 입력은 끝나고, 아직 시작하지 않은 입력은 보내지 않는다(다시 연결해도).
+  q.push(slow('f', true, 20));
+  q.push(slow('g', true, 1));
+  await new Promise((r) => setTimeout(r, 5));
+  q.cancel();
+  q.push(slow('h', true, 1));
+  assert.equal(await q.flush(), false, '버린 입력은 닿지 않은 것으로 알린다');
+  assert.deepEqual(order.slice(-2), ['f', 'h'], 'g는 보내지 않고, 끊긴 뒤 새로 넣은 h는 보낸다');
 });
 
 test('화면 스트림 end: 넘겨받기가 아직 열려 있으면 다른 화면에서 연 것이고, 끝난 상태면 끝남이다', () => {
