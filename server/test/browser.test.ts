@@ -641,6 +641,17 @@ test(
           res,
           '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
         );
+      if (req.url === '/order-optgroup')
+        return html(
+          res,
+          '<form action="/buy"><select name=plan><optgroup label=g disabled><option value=paid selected>유료</option></optgroup></select><button>주문</button></form>',
+        );
+      if (req.url === '/order-formdata')
+        return html(
+          res,
+          '<form action="/paid"><input name=q value=1><button>주문</button></form>' +
+            '<script>let n=0;document.forms[0].addEventListener("formdata",(e)=>e.formData.append("seq",String(++n)));</script>',
+        );
       if (req.url === '/order-shadow')
         return html(
           res,
@@ -734,6 +745,11 @@ test(
         const opt = document.querySelector<HTMLOptionElement>('option[value=paid]');
         if (opt) opt.disabled = false;
       });
+      // 고른 옵션을 감싼 optgroup만 비활성에서 활성으로 바뀌어도(옵션 자체 속성은 그대로) 누르지 않는다.
+      await flip('/order-optgroup', () => {
+        const group = document.querySelector('optgroup');
+        if (group) group.disabled = false;
+      });
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {
         const inner = document.querySelector('#host')?.shadowRoot?.querySelector('input');
@@ -742,6 +758,15 @@ test(
       assert.equal(
         s.hits.some((h) => h.includes('/buy')),
         false,
+      );
+      // 상태 확인은 페이지의 formdata 처리기를 부르지 않는다. 승인 그대로면 그대로 누른다.
+      await p.open(await b.url(s.port, '/order-formdata'));
+      const fd = (await p.read('button')).match(/button "주문" \[ref=(\w+)\]/)?.[1] ?? '';
+      const okFd = ok(fd);
+      await p.click(fd, okFd.target, okFd.snap);
+      assert.ok(
+        s.hits.some((h) => h.includes('/paid?q=1&seq=1')),
+        s.hits.join(),
       );
     } finally {
       await b.done();

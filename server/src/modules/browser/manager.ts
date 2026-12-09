@@ -481,53 +481,30 @@ const treeOf = (page: Page, selector?: string) =>
     .catch(() => []) as Promise<AriaNode[]>;
 
 /**
- * 페이지의 폼 상태(입력칸·글상자 값, 체크박스·라디오 선택, 고른 옵션, 사용 가능 여부, 직접 고치는 글 영역)와
- * 폼마다 실제로 제출될 내용(FormData)의 해시.
+ * 페이지의 폼 상태(입력칸·글상자 값, 체크박스·라디오 선택, 고른 옵션, 사용 가능 여부, 직접 고치는 글 영역) 해시.
+ * 사용 가능 여부는 :disabled로 본다(비활성 fieldset 안의 칸, 비활성 optgroup 안의 옵션도 제출에서 빠진다).
+ * 페이지 코드를 실행시키지 않는 DOM 속성만 읽는다(FormData는 formdata 이벤트를 일으켜 쓰지 않는다).
  * 값은 남기지 않는다. 열린 Shadow DOM 안도 본다(웹 컴포넌트의 입력칸도 접근성 트리로 읽고 누를 수 있다).
- * 비밀번호 칸은 값 대신 길이만 넣는다(값을 이 프로세스로 가져오지 않는다). 읽지 못하면 null(누르기를 막는다).
+ * 비밀번호 칸은 값 대신 길이만 넣는다(값을 이 프로세스로 가져오지 않는다). 읽다가 오류가 나면 null(누르기를 막는다).
  * 한계: 지금 문서만 본다(iframe 안 폼, 닫힌 Shadow DOM, 값을 밖에 드러내지 않는 사용자 정의 폼 요소는 보지 않는다).
  */
 async function formState(page: Page): Promise<string | null> {
   const raw = await page
     .evaluate(() => {
       const out: string[] = [];
+      const off = (e: Element) => (e.matches(':disabled') ? 'off' : 'on');
       const visit = (root: Document | ShadowRoot) => {
         for (const el of root.querySelectorAll('*')) {
           if (el instanceof HTMLInputElement) {
             const v = el.type === 'password' ? `len:${el.value.length}` : el.value;
-            out.push(
-              ['input', el.type, el.name, v, el.checked ? '1' : '0', el.disabled ? 'off' : 'on'].join(
-                '\u0001',
-              ),
-            );
+            out.push(['input', el.type, el.name, v, el.checked ? '1' : '0', off(el)].join('\u0001'));
           } else if (el instanceof HTMLSelectElement) {
-            const picked = [...el.selectedOptions]
-              .map((o) => `${o.value}${o.disabled ? ':off' : ''}`)
-              .join('\u0003');
-            out.push(['select', el.name, picked, el.disabled ? 'off' : 'on'].join('\u0001'));
+            const picked = [...el.selectedOptions].map((o) => `${o.value}:${off(o)}`).join('\u0003');
+            out.push(['select', el.name, picked, off(el)].join('\u0001'));
           } else if (el instanceof HTMLTextAreaElement)
-            out.push(['textarea', el.name, el.value, el.disabled ? 'off' : 'on'].join('\u0001'));
-          else if (el instanceof HTMLFieldSetElement)
-            out.push(['fieldset', el.disabled ? 'off' : 'on'].join('\u0001'));
+            out.push(['textarea', el.name, el.value, off(el)].join('\u0001'));
           else if (el instanceof HTMLElement && el.isContentEditable && !el.parentElement?.isContentEditable)
             out.push(`editable\u0001${el.textContent ?? ''}`);
-          // 실제로 제출될 내용(FormData): 비활성 칸·옵션 빼기, 사용자 정의 폼 요소 값 등 브라우저 규칙을 그대로 따른다.
-          if (el instanceof HTMLFormElement) {
-            const secret = new Set(
-              [...el.elements].flatMap((e) =>
-                e instanceof HTMLInputElement && e.type === 'password' ? [e.name] : [],
-              ),
-            );
-            try {
-              for (const [k, v] of new FormData(el)) {
-                const shown =
-                  typeof v !== 'string' ? `file:${v.name}:${v.size}` : secret.has(k) ? `len:${v.length}` : v;
-                out.push(['submit', k, shown].join('\u0001'));
-              }
-            } catch {
-              out.push('submit:unreadable');
-            }
-          }
           if (el.shadowRoot) {
             out.push('shadow');
             visit(el.shadowRoot);
