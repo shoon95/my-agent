@@ -177,10 +177,19 @@ test('서버 키가 없으면 비밀번호 저장 답은 503, 세션 저장·인
     () => logins.answer(pendingId(events), { username: USER, password: PASS, save: 'password' }),
     (e: AppError) => e.code === 'secrets_unavailable',
   );
+  assert.throws(
+    () => logins.answer(pendingId(events), { username: USER, password: 'pw\udc00x' }),
+    (e: AppError) => e.code === 'bad_login',
+  );
   assert.equal(logins.answer(pendingId(events), { username: USER, password: PASS })?.status, 'answered');
   const code = ask(logins, 'code');
   assert.throws(
     () => logins.answer(pendingId(events), { code: '12 34' }),
+    (e: AppError) => e.code === 'bad_code',
+  );
+  // 짝 없는 서로게이트가 든 값은 받지 않는다(칸에 넣거나 가릴 때 오류가 난다).
+  assert.throws(
+    () => logins.answer(pendingId(events), { code: '12\ud80034' }),
     (e: AppError) => e.code === 'bad_code',
   );
   logins.answer(pendingId(events), { code: ` ${CODE} ` });

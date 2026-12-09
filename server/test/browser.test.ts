@@ -1154,6 +1154,14 @@ test(
         for (const bit of ['a+b', 'a%2Bb', 'a%2bb', '%289%29', 'c!(9)'])
           assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
       }
+      // 브라우저 폼 인코딩은 * 를 그대로 둔다(! 는 %21). 둘이 함께 든 코드도 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const star = await p.fillCode(origin, 'Qb*12!z');
+      for (const out of [star.page, await p.read()]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['Qb*12', 'Qb%2A12', '12%21z'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
 
       // 새로 열면 다시 찍을 수 있지만, 하위 프레임에 비밀 코드가 보이면 찍지 않는다.
       await p.open(await b.url(s.port, '/'));
