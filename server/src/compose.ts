@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { type AgentRunner, SdkRunner } from './adapters/claude/runner.ts';
+import type { GithubFetch } from './adapters/github/client.ts';
 import type { McpFetch } from './adapters/mcp/client.ts';
 import type { Config } from './infra/config.ts';
 import type { Db } from './infra/db.ts';
@@ -22,6 +23,8 @@ import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
 import { registerEventRoutes } from './modules/events/routes.ts';
+import { registerGithubRoutes } from './modules/github/routes.ts';
+import { GITHUB_TOKEN_SECRET, githubToolKit } from './modules/github/tools.ts';
 import { registerJobRoutes } from './modules/jobs/routes.ts';
 import { Jobs } from './modules/jobs/service.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
@@ -103,6 +106,7 @@ export type App = {
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
  * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴·하루 한도가 그 시계를 쓴다(테스트용).
  * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
+ * githubFetch를 주면 PR 모아 보기 도구가 GitHub을 읽을 때 그 함수를 쓴다(테스트용).
  */
 export function createApp(
   config: Config,
@@ -114,6 +118,7 @@ export function createApp(
     now?: () => number;
     lookup?: Lookup;
     mcpFetch?: McpFetch;
+    githubFetch?: GithubFetch;
   } = {},
 ): App {
   const pingMs = opts.pingMs ?? 25_000;
@@ -158,6 +163,16 @@ export function createApp(
     const events = new EventHub();
     const routines = new RoutineStore(db, user.id, config.timezone, vault);
     const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
+    const projects = new ProjectStore(db, user.id);
+    // GitHub 토큰은 도구를 부를 때마다 보관함에서 푼다. 풀 수 없으면(키 없음·키 바뀜) 인증 없이 읽는다.
+    const githubToken = () => {
+      if (!vault.info(user.id, GITHUB_TOKEN_SECRET)) return {};
+      try {
+        return { token: vault.reveal(user.id, GITHUB_TOKEN_SECRET) };
+      } catch {
+        return { broken: true };
+      }
+    };
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
       cwd,
@@ -172,7 +187,11 @@ export function createApp(
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
       // 봇에게 켠 스킬을 보고 읽고(바로), 새 방법을 저장한다(매번 승인). 켠 스킬 목록은 프롬프트에 넣는다.
-      moreKits: ({ botId, readOnly }) => [skillToolKit({ store: skills, botId, readOnly })],
+      // GitHub PR 모아 보기(읽기만). 봇 설정에 적은 봇만 쓰고, 등록한 프로젝트의 GitHub 저장소만 읽는다.
+      moreKits: ({ botId, readOnly }) => [
+        skillToolKit({ store: skills, botId, readOnly }),
+        githubToolKit({ projects: () => projects.list(), token: githubToken, fetch: opts.githubFetch }),
+      ],
       botBlock: (botId) => skillBlock(skills.forBot(botId)),
       // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
       connectionKits: async (botIds, botId) =>
@@ -229,7 +248,7 @@ export function createApp(
       rooms,
       roomChat,
       skills,
-      projects: new ProjectStore(db, user.id),
+      projects,
     };
     scopes.set(user.id, s);
     return s;
@@ -346,6 +365,7 @@ export function createApp(
   registerWorkerRoutes(router, { workers, pingMs, onReady: (auth) => jobs.ready(auth) });
   registerJobRoutes(router, { jobs, workers });
   registerProjectRoutes(router, { scope });
+  registerGithubRoutes(router, { scope, vault, now });
 
   const server = createServer(router.handle);
   const closeEvents = () => {

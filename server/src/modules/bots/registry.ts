@@ -4,6 +4,7 @@ import type { Db } from '../../infra/db.ts';
 import {
   belowFloor,
   defaultGrants,
+  GITHUB_TOOLS,
   LEVELS,
   MODEL_OPTIONS,
   type ModelOption,
@@ -41,11 +42,13 @@ export type BotInput = Partial<
 /**
  * 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다.
  * 루틴·스킬 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
+ * GitHub 도구는 적은 봇만 쓴다(PR 정리 봇 템플릿이 적는다).
  */
 export const AVAILABLE_TOOLS: readonly string[] = [
   ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
   ...Object.values(ROUTINE_TOOLS),
   ...Object.values(SKILL_TOOLS),
+  ...Object.values(GITHUB_TOOLS),
 ];
 /** 봇 편집 화면이 고를 수 있는 도구 하나: 이름, 보여 줄 말, 기본 단계, 가장 느슨하게 둘 수 있는 단계 */
 export type ToolOption = {
