@@ -31,6 +31,21 @@ test('승인 id는 숫자나 숫자 문자열 모두 받고, 봇 id는 문자열
   assert.equal(routeForPush({ type: 'reply', botId: '../approvals' }), null);
 });
 
+test('로그인 요청 알림은 승인 화면의 그 로그인 카드로, 로그인 멈춤 알림은 그 봇 대화로 연다', () => {
+  assert.deepEqual(routeForPush({ type: 'login_request', requestId: 5, botId: 'assistant' }), {
+    pathname: '/approvals',
+    params: { login: '5' },
+  });
+  assert.deepEqual(routeForPush({ type: 'login_request', requestId: '6' }), { pathname: '/approvals', params: { login: '6' } });
+  assert.deepEqual(routeForPush({ type: 'login_blocked', loginId: 2, botId: 'researcher' }), {
+    pathname: '/bot/[id]',
+    params: { id: 'researcher' },
+  });
+  for (const bad of [0, -1, '5x', null]) assert.equal(routeForPush({ type: 'login_request', requestId: bad }), null);
+  assert.equal(routeForPush({ type: 'login_blocked', loginId: 2, botId: '../x' }), null);
+  assert.equal(routeForPush({ type: 'login_blocked', loginId: 2 }), null);
+});
+
 test('모르는 종류나 모양이 맞지 않는 data는 아무 화면도 열지 않는다', () => {
   for (const d of [null, undefined, 'approval', 3, [], {}, { type: 'unknown', botId: 'assistant' }, { type: 'approval' }])
     assert.equal(routeForPush(d), null);

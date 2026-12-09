@@ -70,20 +70,11 @@ export class Vault {
       throw new AppError('unavailable', 'secrets_unavailable', '운영자가 SECRETS_KEY를 설정해야 해요.');
   }
 
-  /**
-   * 같은 이름이 있으면 바꾼다. 서버 키가 없으면 503 secrets_unavailable.
-   * hint: false면 끝 4자도 남기지 않는다(비밀번호처럼 일부도 보이면 안 되는 값).
-   */
-  put(
-    userId: number,
-    name: string,
-    value: string,
-    now = Date.now(),
-    opts: { hint?: boolean } = {},
-  ): SecretInfo {
+  /** 같은 이름이 있으면 바꾼다. 서버 키가 없으면 503 secrets_unavailable. withHint=false면 끝 4자도 남기지 않는다(JSON 값 등). */
+  put(userId: number, name: string, value: string, now = Date.now(), withHint = true): SecretInfo {
     const dek = this.dek(userId, now);
     const sealed = seal(dek, Buffer.from(value, 'utf8'), secretAad(userId, name));
-    const hint = opts.hint !== false && value.length >= HINT_MIN_LENGTH ? value.slice(-4) : null;
+    const hint = withHint && value.length >= HINT_MIN_LENGTH ? value.slice(-4) : null;
     this.db
       .prepare(
         `INSERT INTO secrets(user_id, name, sealed, hint, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)

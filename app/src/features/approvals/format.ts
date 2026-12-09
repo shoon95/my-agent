@@ -1,3 +1,5 @@
+import type { Handoff } from '../browser/api';
+import type { LoginEntry } from '../logins/state';
 import type { ApprovalStatus } from './api';
 import type { ApprovalEntry } from './state';
 
@@ -67,13 +69,28 @@ export function parseFocusId(raw: string | string[] | undefined): number | null 
 export type ApprovalRow =
   | { kind: 'header'; key: string; title: string }
   | { kind: 'empty'; key: string; text: string }
-  | { kind: 'item'; key: string; approval: ApprovalEntry };
+  | { kind: 'item'; key: string; approval: ApprovalEntry }
+  | { kind: 'login'; key: string; request: LoginEntry }
+  | { kind: 'handoff'; key: string; handoff: Handoff };
 
-/** 승인 화면 목록: 기다리는 요청, 지난 요청 순서. 비어 있으면 안내 줄을, 읽는 중이면 읽는 중이라고 넣는다. */
-export function approvalRows(pending: ApprovalEntry[], settled: ApprovalEntry[], loading: boolean): ApprovalRow[] {
+/**
+ * 승인 화면 목록: (있으면) 브라우저 도움 요청, 로그인 요청, 기다리는 요청, 지난 요청 순서. 비어 있으면 안내 줄을, 읽는 중이면 읽는 중이라고 넣는다.
+ * 브라우저 도움·로그인 요청은 있을 때만 절을 보인다.
+ */
+export function approvalRows(
+  pending: ApprovalEntry[],
+  settled: ApprovalEntry[],
+  loading: boolean,
+  logins: LoginEntry[] = [],
+  handoffs: Handoff[] = [],
+): ApprovalRow[] {
   const item = (a: ApprovalEntry): ApprovalRow => ({ kind: 'item', key: `a-${a.id}`, approval: a });
   const empty = (key: string, text: string): ApprovalRow[] => [{ kind: 'empty', key, text: loading ? '불러오는 중이에요.' : text }];
+  const login = (r: LoginEntry): ApprovalRow => ({ kind: 'login', key: `l-${r.id}`, request: r });
+  const handoff = (h: Handoff): ApprovalRow => ({ kind: 'handoff', key: `b-${h.id}`, handoff: h });
   return [
+    ...(handoffs.length ? [{ kind: 'header', key: 'h-handoffs', title: '브라우저 도움 요청' } as ApprovalRow, ...handoffs.map(handoff)] : []),
+    ...(logins.length ? [{ kind: 'header', key: 'h-logins', title: '로그인 요청' } as ApprovalRow, ...logins.map(login)] : []),
     { kind: 'header', key: 'h-pending', title: '기다리는 요청' },
     ...(pending.length
       ? pending.map(item)
@@ -89,9 +106,18 @@ export function approvalRows(pending: ApprovalEntry[], settled: ApprovalEntry[],
  */
 export type Focus = { kind: 'none' } | { kind: 'waiting' } | { kind: 'missing' } | { kind: 'found'; index: number };
 
-export function findFocus(rows: ApprovalRow[], id: number | null, loaded: boolean): Focus {
+export type FocusWhat = 'approval' | 'login' | 'handoff';
+
+export function findFocus(rows: ApprovalRow[], id: number | null, loaded: boolean, what: FocusWhat = 'approval'): Focus {
   if (id === null) return { kind: 'none' };
-  const index = rows.findIndex((r) => r.kind === 'item' && r.approval.id === id);
+  const index = rows.findIndex((r) => focusIdOf(r, what) === id);
   if (index >= 0) return { kind: 'found', index };
   return loaded ? { kind: 'missing' } : { kind: 'waiting' };
+}
+
+/** 이 줄이 what 종류일 때 그 id */
+function focusIdOf(r: ApprovalRow, what: FocusWhat): number | null {
+  if (what === 'login') return r.kind === 'login' ? r.request.id : null;
+  if (what === 'handoff') return r.kind === 'handoff' ? r.handoff.id : null;
+  return r.kind === 'item' ? r.approval.id : null;
 }

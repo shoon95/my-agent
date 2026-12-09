@@ -18,7 +18,10 @@ import {
   HELD_DENY,
   PASSWORD_DENY,
   type RefItem,
+  targetText,
+  UNCHECKED_DENY,
 } from './manager.ts';
+import { checkUrlShape } from './proxy.ts';
 
 const NAMES: readonly string[] = Object.values(BROWSER_TOOLS);
 
@@ -36,17 +39,13 @@ export type BrowserToolContext = {
   runId?: number;
 };
 
-/** 승인 카드·검토 모델에 보여 줄 요소 설명 */
-function targetText(i: RefItem): string {
-  const kind = i.editable ? '입력칸' : i.role === 'link' ? '링크' : i.role === 'button' ? '버튼' : i.role;
-  return `${kind} "${i.name}"${i.near ? ` (주변 글: ${i.near})` : ''}`;
-}
-
 /**
  * 브라우저 도구 호출을 미리 본다(브라우저 도구가 아니면 undefined).
  * - 모든 호출에 부른 봇 id(bot)를 채운다. 도구는 이 값으로 프로필을 고른다(모델이 넣은 값은 덮어쓴다).
  * - 누르기·입력은 마지막 읽기의 ref여야 하고, 승인 카드·검토 모델이 보도록 지금 주소(page)와 요소(target)를 붙인다.
- * - 비밀번호 칸 입력은 단계와 상관없이 거절한다(로그인은 서버가 따로 넣는다).
+ * - 비밀번호 칸 입력은 단계와 상관없이 거절한다(로그인은 서버가 따로 넣는다). 비밀번호 칸인지 확인하지 못한 칸도 거절한다.
+ * - 열기는 주소 모양(아이디·비밀번호가 든 주소 등)을 검토·승인 카드보다 먼저 거절한다. 거절 글에 주소를 넣지 않는다.
+ * 이 검사는 검토 모델·승인 카드보다 먼저 돈다(runner).
  * - 사람이 그 봇 브라우저를 넘겨받아 조작 중이면 모든 브라우저 도구를 거절한다(실행 때도 다시 막는다).
  */
 export function checkBrowserCall(
@@ -59,14 +58,23 @@ export function checkBrowserCall(
   const profile = ctx.manager.peek(ctx.userId, caller);
   if (profile?.heldBy !== undefined) return { deny: HELD_DENY };
   const base = { ...input, bot: caller };
+  if (tool === BROWSER_TOOLS.open) {
+    try {
+      checkUrlShape(input.url);
+    } catch (e) {
+      return { deny: e instanceof AppError ? e.message : '열 수 없는 주소예요.' };
+    }
+  }
+  // 인증 코드 도구도 칸(ref)을 주면 입력처럼 검사한다.
   const coded = tool === BROWSER_TOOLS.code && input.ref !== undefined && input.ref !== '';
   if (tool !== BROWSER_TOOLS.click && tool !== BROWSER_TOOLS.type && !coded) return { input: base };
   const found = typeof input.ref === 'string' && profile?.refOf(input.ref);
   if (!found) return { deny: '그 ref를 모르겠어요. browser_read로 지금 페이지를 먼저 읽어 주세요.' };
   const typing = tool === BROWSER_TOOLS.type || tool === BROWSER_TOOLS.code;
   if (typing && found.item.password) return { deny: PASSWORD_DENY };
+  if (typing && found.item.editable && found.item.password === null) return { deny: UNCHECKED_DENY };
   if (typing && !found.item.editable) return { deny: '입력칸이 아니에요.' };
-  return { input: { ...base, page: found.url, target: targetText(found.item) } };
+  return { input: { ...base, page: found.url, target: targetText(found.item), snap: found.snap } };
 }
 
 /** 승인 카드에 붙일 설명: 어느 페이지의 무엇을 누르거나 무엇을 넣는지 */
@@ -129,8 +137,8 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
     tool(
       'browser_click',
       'browser_read의 ref 요소(링크·버튼 등)를 누른다. 제출·구매·결제·전송·삭제·게시·가입 같은 동작은 사용자 승인을 받는다.',
-      { ref: REF, bot: FILLED, page: FILLED, target: FILLED },
-      async (a) => attempt(() => on(a.bot, (p) => p.click(a.ref))),
+      { ref: REF, bot: FILLED, page: FILLED, target: FILLED, snap: FILLED },
+      async (a) => attempt(() => on(a.bot, (p) => p.click(a.ref, a.target ?? '', a.snap ?? ''))),
     ),
     tool(
       'browser_type',
@@ -139,9 +147,12 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
         ref: REF,
         text: z.string().max(2000).describe('넣을 글'),
         submit: z.boolean().optional().describe('넣은 뒤 Enter로 제출'),
-        ...{ bot: FILLED, page: FILLED, target: FILLED },
+        ...{ bot: FILLED, page: FILLED, target: FILLED, snap: FILLED },
       },
-      async (a) => attempt(() => on(a.bot, (p) => p.type(a.ref, a.text, a.submit ?? false))),
+      async (a) =>
+        attempt(() =>
+          on(a.bot, (p) => p.type(a.ref, a.target ?? '', a.snap ?? '', a.text, a.submit ?? false)),
+        ),
     ),
     tool(
       'browser_scroll',

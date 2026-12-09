@@ -1,7 +1,10 @@
 import type { Db } from '../../infra/db.ts';
 
-/** 메시지·실행이 어디서 시작했는지. routine은 루틴이 정해 둔 때에 보낸 지시다. */
-export type MessageSource = 'chat' | 'routine';
+/**
+ * 메시지·실행이 어디서 시작했는지. routine은 루틴이 정해 둔 때에, webhook은 웹훅을 받아 루틴이 보낸 지시,
+ * job은 맡긴 작업의 결과 보고다.
+ */
+export type MessageSource = 'chat' | 'routine' | 'webhook' | 'job';
 
 export type Message = {
   id: number;
@@ -123,8 +126,55 @@ export class Store {
   }
 
   clearSession(botId: string): void {
-    this.db.prepare('DELETE FROM kv WHERE k = ?').run(`session:${this.userId}:${botId}`);
+    this.db
+      .prepare('DELETE FROM kv WHERE k IN (?, ?)')
+      .run(`session:${this.userId}:${botId}`, this.privateKey(botId));
   }
+
+  private privateKey = (botId: string) => `session-private:${this.userId}:${botId}`;
+
+  /**
+   * 이 봇의 이어 갈 대화가 연결 서비스의 개인 내용(메일·파일 등)을 읽었을 수 있는지.
+   * 표시가 없으면(이 표시가 생기기 전에 시작한 대화) 읽었다고 본다. 새 대화는 시작할 때 '읽지 않음'('0')을 적는다.
+   */
+  sessionReadPrivate(botId: string): boolean {
+    const r = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(this.privateKey(botId)) as
+      | { v: string }
+      | undefined;
+    return r?.v !== '0';
+  }
+
+  /** 대화의 개인 내용 표시를 적는다('1' 읽음, '0' 읽지 않음). 대화 세션을 지우면(clearSession) 함께 지운다. */
+  setSessionReadPrivate(botId: string, on: boolean): void {
+    this.db
+      .prepare('INSERT INTO kv(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v')
+      .run(this.privateKey(botId), on ? '1' : '0');
+  }
+
+  /**
+   * 단톡방 실행의 개인 내용 표시를 적는다('1' 읽음, '0' 읽지 않음). 방 실행은 시작할 때 둘 중 하나를 적고,
+   * 읽으면 '1'로 바꾼다. 그 실행의 답이 다음 봇의 프롬프트에 들어가면 처음부터 올린다.
+   */
+  setRunReadPrivate(runId: number, on: boolean): void {
+    this.db
+      .prepare('INSERT INTO kv(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v')
+      .run(this.runKey(runId), on ? '1' : '0');
+  }
+
+  /**
+   * 이 실행들 중 개인 내용을 읽었을 수 있는 것이 있는지. 표시가 없는 실행(이 표시가 생기기 전의 방 실행)은
+   * 읽었다고 본다. 모두 '0'일 때만 false.
+   */
+  runsReadPrivate(runIds: readonly number[]): boolean {
+    const ids = [...new Set(runIds)];
+    if (!ids.length) return false;
+    const keys = ids.map((id) => this.runKey(id));
+    const sql = `SELECT COUNT(*) AS n FROM kv WHERE k IN (${keys.map(() => '?').join(', ')}) AND v = '0'`;
+    const r = this.db.prepare(sql).get(...keys) as { n: number };
+    return r.n < ids.length;
+  }
+
+  private runKey = (runId: number) => `run-private:${this.userId}:${runId}`;
 
   getSession(botId: string): string | undefined {
     const r = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(`session:${this.userId}:${botId}`) as

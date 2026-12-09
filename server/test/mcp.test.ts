@@ -4,7 +4,13 @@ import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import type { HookCallback, Options, query } from '@anthropic-ai/claude-agent-sdk';
-import { type GateCall, SdkRunner, ToolPolicy } from '../src/adapters/claude/runner.ts';
+import {
+  type GateCall,
+  PRIVATE_READ_NOTE,
+  SdkRunner,
+  type ToolKit,
+  ToolPolicy,
+} from '../src/adapters/claude/runner.ts';
 import { listTools, MAX_TOOLS } from '../src/adapters/mcp/client.ts';
 import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
@@ -236,6 +242,133 @@ test('목록에서 빠진 연결 도구: 예전에 바로(always)로 풀었어�
   assert.equal((await p.decide('mcp__c1__gone_blocked', {})).behavior, 'deny');
 });
 
+// --- 연결 서비스 도구를 쓴 실행에서 바깥으로 보내는 도구 올리기
+const BROWSER_OPEN = 'mcp__browser__browser_open';
+/** 브라우저 묶음 흉내. 브라우저 모듈은 이 브랜치에 없어 도구 이름만 같게 둔다. 개인 내용을 읽히지 않는다. */
+const browserKit: ToolKit = {
+  server: 'browser',
+  owns: (t) => t.startsWith('mcp__browser__'),
+  withDefaults: (grants) => [...grants],
+  openTools: () => [BROWSER_OPEN],
+  check: () => undefined,
+  build: () => ({ type: 'http', url: 'http://127.0.0.1:1/' }),
+};
+const EGRESS = ['WebFetch', 'WebSearch', BROWSER_OPEN];
+
+/** 바깥으로 보내는 도구를 always로 둔 정책. gate는 받은 호출을 남기고 answer대로 답한다. */
+function egressPolicy(answer: (call: GateCall) => 'allow' | 'deny' = () => 'allow') {
+  const calls: GateCall[] = [];
+  const p = new ToolPolicy({
+    grants: [
+      ...EGRESS.map((name) => ({ name, level: 'always' as const })),
+      { name: 'Read', level: 'always' },
+      { name: 'mcp__c1__read_wiki', level: 'always' },
+      { name: 'mcp__c1__plain', level: 'review' },
+      { name: 'mcp__c1__write_page', level: 'block' },
+    ],
+    agents: {
+      helper: {
+        description: 'd',
+        prompt: 'p',
+        grants: [{ name: 'mcp__c1__read_wiki', level: 'always' }],
+        model: 'sonnet',
+      },
+    },
+    cwd: '/tmp',
+    gate: async (call) => {
+      calls.push(call);
+      return answer(call) === 'allow' ? { behavior: 'allow' } : { behavior: 'deny', message: 'no' };
+    },
+    toolKits: [c1(['me', 'helper']), browserKit],
+  });
+  return { p, calls };
+}
+
+test('연결 서비스 도구를 쓰기 전에는 바깥으로 보내는 도구가 always 그대로 확인 없이 쓴다', async () => {
+  const { p, calls } = egressPolicy();
+  for (const t of EGRESS)
+    assert.equal((await p.decide(t, { url: 'https://example.com/' })).behavior, 'allow');
+  assert.deepEqual(calls, []);
+});
+
+test('연결 서비스 도구를 바로(always) 쓴 뒤로는 바깥으로 보내는 도구를 review로 묻고 까닭을 붙인다', async () => {
+  const { p, calls } = egressPolicy();
+  assert.equal((await p.decide('mcp__c1__read_wiki', {})).behavior, 'allow');
+  assert.equal(calls.length, 0, '연결 도구 자체는 always라 묻지 않는다');
+  for (const t of EGRESS) assert.equal((await p.decide(t, { query: '메일 내용' })).behavior, 'allow');
+  assert.deepEqual(
+    calls.map((c) => [c.tool, c.level]),
+    EGRESS.map((t) => [t, 'review']),
+  );
+  for (const c of calls) {
+    assert.ok(c.note?.includes(PRIVATE_READ_NOTE), `${c.tool}의 승인 카드에 까닭이 붙는다`);
+    assert.equal(c.reason, PRIVATE_READ_NOTE, `${c.tool}의 검토 모델에게 까닭을 알린다`);
+  }
+  // 바깥으로 보내지 않는 도구는 그대로 바로 쓴다.
+  assert.equal((await p.decide('Read', { file_path: '/tmp/a' })).behavior, 'allow');
+  assert.equal(calls.length, EGRESS.length);
+});
+
+test('올릴 때 느슨하게 바꾸지 않는다: block은 그대로 막고 ask는 ask로 묻는다', async () => {
+  const calls: GateCall[] = [];
+  const p = new ToolPolicy({
+    grants: [
+      { name: 'WebFetch', level: 'block' },
+      { name: 'WebSearch', level: 'ask' },
+      { name: 'mcp__c1__read_wiki', level: 'always' },
+    ],
+    cwd: '/tmp',
+    gate: async (call) => {
+      calls.push(call);
+      return { behavior: 'allow' };
+    },
+    toolKits: [c1(['me'])],
+  });
+  await p.decide('mcp__c1__read_wiki', {});
+  assert.equal((await p.decide('WebFetch', { url: 'https://example.com/' })).behavior, 'deny');
+  await p.decide('WebSearch', { query: 'q' });
+  assert.deepEqual(
+    calls.map((c) => [c.tool, c.level]),
+    [['WebSearch', 'ask']],
+  );
+  assert.ok(calls[0]?.note?.includes(PRIVATE_READ_NOTE));
+});
+
+test('거절된 연결 도구 호출은 읽은 것이 없으니 올리지 않고, 검토·승인으로 허용되면 올린다', async () => {
+  let allowConnection = false;
+  const { p, calls } = egressPolicy((c) =>
+    c.tool.startsWith('mcp__c1__') && !allowConnection ? 'deny' : 'allow',
+  );
+  // 막은 도구(block)와 검토에서 거절된 도구(review)는 표시하지 않는다.
+  assert.equal((await p.decide('mcp__c1__write_page', {})).behavior, 'deny');
+  assert.equal((await p.decide('mcp__c1__plain', {})).behavior, 'deny');
+  assert.equal((await p.decide('WebFetch', { url: 'https://example.com/' })).behavior, 'allow');
+  assert.deepEqual(
+    calls.map((c) => c.tool),
+    ['mcp__c1__plain'],
+    'WebFetch는 묻지 않았다',
+  );
+  // 같은 도구가 검토로 허용되면 그 뒤 WebFetch는 review로 묻는다.
+  allowConnection = true;
+  assert.equal((await p.decide('mcp__c1__plain', {})).behavior, 'allow');
+  await p.decide('WebFetch', { url: 'https://example.com/' });
+  assert.deepEqual([calls.at(-1)?.tool, calls.at(-1)?.level], ['WebFetch', 'review']);
+});
+
+test('표시는 실행(정책)마다: 맡은 봇이 읽어도 그 실행 전체에 걸리고, 새 실행은 처음부터 시작한다', async () => {
+  const first = egressPolicy();
+  assert.equal((await first.p.decide('mcp__c1__read_wiki', {}, 'helper')).behavior, 'allow');
+  await first.p.decide('WebSearch', { query: 'q' });
+  assert.deepEqual(
+    first.calls.map((c) => [c.tool, c.level]),
+    [['WebSearch', 'review']],
+    '맡은 봇이 읽은 내용은 비서에게 돌아오므로 비서의 WebSearch도 올린다',
+  );
+  const next = egressPolicy();
+  for (const t of EGRESS) assert.equal((await next.p.decide(t, {})).behavior, 'allow');
+  assert.deepEqual(next.calls, [], '새 실행은 올리지 않는다');
+});
+
 test('실행 옵션: 붙은 봇이 있으면 http 서버로 넘기고, 아무도 못 쓰는 도구는 모델에게서 뺀다', async () => {
   let options: Options = {};
   const q = ((a: { options: Options }) => {
@@ -356,8 +489,8 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
     'researcher',
   );
   const opts = runs.find((o) => o.mcpServers) as Options;
-  // 루틴 도구 서버와 함께 이 연결 하나만 넘긴다.
-  assert.deepEqual(Object.keys(opts.mcpServers ?? {}), ['routines', `c${id}`]);
+  // 루틴·스킬 도구 서버와 함께 이 연결 하나만 넘긴다(작업 도구는 개발자 봇만 기본으로 받아 리서처에게는 없다).
+  assert.deepEqual(Object.keys(opts.mcpServers ?? {}), ['routines', 'skills', `c${id}`]);
   assert.deepEqual(opts.mcpServers?.[`c${id}`], {
     type: 'http',
     url: URL_MCP,
@@ -376,10 +509,10 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
     'deny',
   );
 
-  // 비서가 맡을 수 있는 봇의 연결도 넘기되, 비서 자신은 그 도구를 쓸 수 없다.
+  // 비서가 맡을 수 있는 봇의 연결도 넘기되, 비서 자신은 그 도구를 쓸 수 없다. 맡을 개발자 봇의 작업 도구 서버도 넘긴다.
   await s.chat.send('정리해 줘');
   const last = runs.filter((o) => o.agents).at(-1) as Options;
-  assert.deepEqual(Object.keys(last.mcpServers ?? {}), ['routines', `c${id}`]);
+  assert.deepEqual(Object.keys(last.mcpServers ?? {}), ['routines', 'skills', 'jobs', `c${id}`]);
   assert.ok(last.agents?.researcher?.tools?.includes(`mcp__c${id}__read_wiki`));
   const hook = last.hooks?.PreToolUse?.[0]?.hooks[0] as HookCallback;
   const asMain = { hook_event_name: 'PreToolUse', tool_use_id: 'u9', tool_name: `mcp__c${id}__read_wiki` };
@@ -403,4 +536,50 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
   }[];
   for (const { name } of tables.filter((t) => !['secrets', 'user_keys'].includes(t.name)))
     assert.ok(!JSON.stringify(db.prepare(`SELECT * FROM ${name}`).all()).includes(TOKEN), `${name}에 토큰`);
+});
+
+test('원격 연결 도구도 바깥으로 보낸다: 개인 내용을 읽은 뒤에는 always여도 review로 묻는다', async () => {
+  assert.equal(c1(['me']).sendsOut, true, '원격 MCP 연결 도구는 입력이 바깥 서버로 나간다');
+  const { p, calls } = egressPolicy();
+  assert.equal((await p.decide('mcp__c1__read_wiki', { q: '처음' })).behavior, 'allow');
+  assert.equal(calls.length, 0, '읽기 전에는 always 그대로');
+  // 같은 원격 검색 도구라도 개인 내용을 읽은 뒤에는 검색어에 그 내용이 실릴 수 있어 묻는다.
+  assert.equal((await p.decide('mcp__c1__read_wiki', { q: '메일 속 문구' })).behavior, 'allow');
+  assert.deepEqual(
+    calls.map((c) => [c.tool, c.level, c.reason]),
+    [['mcp__c1__read_wiki', 'review', PRIVATE_READ_NOTE]],
+  );
+});
+
+test('이어 가는 대화: 앞 실행의 표시를 받으면 처음부터 올리고, 처음 읽을 때만 한 번 알린다', async () => {
+  const calls: GateCall[] = [];
+  let told = 0;
+  const p = new ToolPolicy({
+    grants: [
+      { name: 'WebSearch', level: 'always' },
+      { name: 'mcp__c1__read_wiki', level: 'always' },
+    ],
+    cwd: '/tmp',
+    gate: async (call) => {
+      calls.push(call);
+      return { behavior: 'allow' };
+    },
+    toolKits: [c1(['me'])],
+    readPrivate: true,
+    onReadPrivate: () => told++,
+  });
+  await p.decide('WebSearch', { query: '메일 속 문구' });
+  assert.deepEqual([calls[0]?.tool, calls[0]?.level], ['WebSearch', 'review']);
+  assert.equal(told, 0, '이미 표시된 대화는 다시 알리지 않는다');
+  let first = 0;
+  const fresh = new ToolPolicy({
+    grants: [{ name: 'mcp__c1__read_wiki', level: 'always' }],
+    cwd: '/tmp',
+    toolKits: [c1(['me'])],
+    onReadPrivate: () => first++,
+  });
+  await fresh.decide('mcp__c1__read_wiki', {});
+  // 두 번째 호출은 원격 도구라 review로 올라가고, 확인할 곳이 없어 거절된다. 알림은 늘지 않는다.
+  assert.equal((await fresh.decide('mcp__c1__read_wiki', {})).behavior, 'deny');
+  assert.equal(first, 1, '처음 읽을 때 한 번만 알린다');
 });
