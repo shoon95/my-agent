@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Connection, McpTool } from '../src/features/connections/api.ts';
 import { hostOf, toolTag } from '../src/features/connections/form.ts';
 import {
-  connectionView, GOOGLE_SERVICES, GOOGLE_UNAVAILABLE_TEXT, googleErrorText, googleStatus, missingServices, missingText, rowView, toolTagFor
+  connectionView, GOOGLE_SERVICES, GOOGLE_UNAVAILABLE_TEXT, googleErrorText, googleStatus, missingAccess, missingServices, missingText, rowView, toolTagFor
 } from '../src/features/connections/google.ts';
 import { oauthErrorText, oauthView } from '../src/features/connections/oauth.ts';
 
@@ -83,7 +83,7 @@ test('도구 표시: Google은 읽기 전용·승인 필요, MCP는 예전처럼
   assert.equal(toolTagFor('mcp_http', TOOLS[1])?.label, '지울 수 있음');
 });
 
-const ALL = GOOGLE_SERVICES.flatMap((s) => s.scopes.map((x) => `https://www.googleapis.com/auth/${x}`));
+const ALL = GOOGLE_SERVICES.flatMap((s) => s.scopes.map((x) => `https://www.googleapis.com/auth/${x.scope}`));
 const granted = (...drop: string[]) => conn({ oauth: { ...ok, scopes: ['openid', ...ALL.filter((x) => !drop.some((d) => x.endsWith(d)))] } });
 
 test('빠진 권한: 동의 화면에서 뺀 서비스만 알리고, 범위를 모르면(예전 서버·예전 연결) 알리지 않는다', () => {
@@ -99,15 +99,36 @@ test('빠진 권한: 동의 화면에서 뺀 서비스만 알리고, 범위를 �
   assert.deepEqual(missingServices(conn({ oauth: { ...ok, scopes: null } })), []);
   assert.deepEqual(missingServices(mcp({ oauth: { ...ok, scopes: [] } })), []);
   assert.equal(missingText([]), null);
-  assert.match(missingText(['메일', '드라이브']) ?? '', /^메일·드라이브 권한이 없어서 .*다시 로그인/);
+  assert.equal(
+    missingText(missingAccess(granted('gmail.readonly', 'gmail.compose', 'drive'))),
+    '메일·드라이브 권한이 없어서 봇이 쓰지 못해요. 이것까지 쓰려면 다시 로그인해 권한을 허락해 주세요.',
+  );
+});
+
+test('빠진 권한: 서비스의 권한 일부만 빠지면 그 서비스는 쓸 수 있고 못 하는 일만 알린다', () => {
+  // 메일 읽기는 허락하고 초안·보내기만 뺐다.
+  assert.deepEqual(missingAccess(granted('gmail.compose')), [{ label: '메일', all: false, cannot: ['초안 쓰기·보내기'] }]);
+  assert.equal(
+    missingText(missingAccess(granted('gmail.compose'))),
+    '메일은 쓸 수 있지만 초안 쓰기·보내기는 못 해요. 이것까지 쓰려면 다시 로그인해 권한을 허락해 주세요.',
+  );
+  // 아예 못 쓰는 서비스와 일부만 빠진 서비스가 함께 있으면 둘 다 알린다.
+  assert.equal(
+    missingText(missingAccess(granted('calendar.events', 'gmail.readonly'))),
+    '캘린더 권한이 없어서 봇이 쓰지 못해요. 메일은 쓸 수 있지만 메일 찾기·읽기는 못 해요. 이것까지 쓰려면 다시 로그인해 권한을 허락해 주세요.',
+  );
 });
 
 test('빠진 권한 화면: 목록은 "권한 일부", 연결 화면은 안내와 함께 다시 로그인 버튼을 앞에(다시 로그인 필요가 먼저)', () => {
   assert.deepEqual(rowView(granted('drive')).tag, { label: '권한 일부', strong: false });
   assert.equal(rowView(granted()).tag, null);
-  const v = connectionView(granted('gmail.readonly'), null);
+  const v = connectionView(granted('gmail.readonly', 'gmail.compose'), null);
   assert.deepEqual([v.status, v.login, v.loginPrimary, v.disconnect], ['권한 일부', '다시 로그인', true, true]);
   assert.match(v.missing ?? '', /^메일 권한이 없어서/);
+  // 일부 기능만 빠졌으면 안내와 다시 로그인 버튼은 두되 버튼을 앞에 두지 않는다.
+  const some = connectionView(granted('gmail.compose'), null);
+  assert.deepEqual([some.status, some.login, some.loginPrimary], ['권한 일부', '다시 로그인', false]);
+  assert.match(some.missing ?? '', /^메일은 쓸 수 있지만 초안 쓰기·보내기는 못 해요/);
   assert.equal(connectionView(granted(), null).missing, null);
   const re = conn({ oauth: { ...reauth, scopes: ['openid'] } });
   assert.deepEqual([rowView(re).tag?.label, connectionView(re, null).missing], ['다시 로그인 필요', null]);
