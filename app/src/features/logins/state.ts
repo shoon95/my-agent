@@ -9,6 +9,17 @@ export type LoginEntry = LoginRequest & { seen: boolean; stale?: boolean };
 
 export type LoginMap = Record<number, LoginEntry>;
 
+type ListOpts = { status?: LoginRequestStatus; limit?: number };
+
+/**
+ * 재연결 때 다시 읽을 로그인 요청. 세 조회(기다림·넣는 중·최근)를 모두 기다려, 성공한 것만 이 순서로 잇는다.
+ * 응답이 온 순서와 상관없이 처음 보는 요청도 진행 중 상태를 먼저 거쳐(seen) 카드로 보이고, 하나가 실패해도 나머지는 남는다.
+ */
+export async function reloadLogins(list: (opts: ListOpts) => Promise<{ requests: LoginRequest[] }>): Promise<LoginRequest[]> {
+  const res = await Promise.allSettled([list({ status: 'pending' }), list({ status: 'answered' }), list({ limit: 50 })]);
+  return res.flatMap((r) => (r.status === 'fulfilled' ? r.value.requests : []));
+}
+
 /** 상태가 나아가는 순서. 뒤 단계 상태는 늦게 온 앞 단계 상태로 되돌아가지 않는다. */
 const STEP: Record<LoginRequestStatus, number> = { pending: 0, answered: 1, succeeded: 2, failed: 2, denied: 2, expired: 2 };
 
