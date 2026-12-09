@@ -2,18 +2,22 @@
  * 알림을 눌렀을 때 열 화면을 정한다. 알림 data 모양은 server/src/modules/push/service.ts의 pushFor가 원본이다.
  * - 승인 요청 {type:'approval', approvalId, botId} → 승인 화면에서 그 승인으로 이동
  * - 답·실패 {type:'reply'|'error', botId, runId} → 그 봇과의 대화
+ * - 로그인 요청 {type:'login_request', requestId, botId} → 승인 화면에서 그 로그인 카드로 이동
+ *   (server/src/modules/logins/service.ts의 loginPush)
+ * - 로그인 멈춤 {type:'login_blocked', loginId, botId} → 그 봇과의 대화
  * - 하루 한도로 예약 실행을 쉼 {type:'daily_limit'} → 사용량 화면(server/src/compose.ts의 onBlocked)
  * 이 파일은 expo-notifications를 가져오지 않는다(node --test로 시험한다).
  */
 export type PushRoute =
   | { pathname: '/approvals'; params: { id: string } }
+  | { pathname: '/approvals'; params: { login: string } }
   | { pathname: '/bot/[id]'; params: { id: string } }
   | { pathname: '/usage' };
 
 /** 봇 id는 서버 등록 규칙(영문 소문자·숫자·-)보다 조금 넉넉하게 받되, 경로에 이상한 글자가 들어가지 않게 한다. */
 const BOT_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
-function approvalId(v: unknown): string | null {
+function positiveId(v: unknown): string | null {
   const s = typeof v === 'number' ? String(v) : v;
   if (typeof s !== 'string' || !/^\d+$/.test(s)) return null;
   const n = Number(s);
@@ -29,10 +33,14 @@ export function routeForPush(data: unknown): PushRoute | null {
   if (!data || typeof data !== 'object') return null;
   const d = data as Record<string, unknown>;
   if (d.type === 'approval') {
-    const id = approvalId(d.approvalId);
+    const id = positiveId(d.approvalId);
     return id ? { pathname: '/approvals', params: { id } } : null;
   }
-  if (d.type === 'reply' || d.type === 'error') {
+  if (d.type === 'login_request') {
+    const id = positiveId(d.requestId);
+    return id ? { pathname: '/approvals', params: { login: id } } : null;
+  }
+  if (d.type === 'reply' || d.type === 'error' || d.type === 'login_blocked') {
     const id = botId(d.botId);
     return id ? { pathname: '/bot/[id]', params: { id } } : null;
   }
