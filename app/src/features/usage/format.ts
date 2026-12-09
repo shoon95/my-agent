@@ -49,12 +49,15 @@ export function limitNotice(l: LimitStatus, now: number): string | null {
   if (zeroLimit(l))
     return l.custom
       ? '하루 한도가 $0이라 쓸 수 없어요. 관리자가 한도를 올려야 쓸 수 있어요.'
-      : '하루 한도가 $0이라 쓸 수 없어요. 서버 운영자가 기본 한도를 올려야 쓸 수 있어요.';
+      : '하루 기본 한도가 $0이라 쓸 수 없어요. 관리자가 이 구성원의 한도를 정하거나 서버 운영자가 기본 한도를 올려야 쓸 수 있어요.';
   return `오늘 한도를 다 썼어요. ${formatResetsAt(l.resetsAt, now)}에 다시 열려요.`;
 }
 
-/** 한도가 다시 열리는 시각이 지났다(화면을 연 채 날이 바뀌었다). 사용량을 다시 읽어 남은 금액·다음 시각을 고친다. */
-export const resetPassed = (l: Pick<LimitStatus, 'dailyUsd' | 'resetsAt'>, now: number) => l.dailyUsd !== null && now >= l.resetsAt;
+/**
+ * 오늘이 끝나는 시각(resetsAt, 다음 자정)이 지났다(화면을 연 채 날이 바뀌었다). 사용량을 다시 읽어
+ * 오늘 쓴 금액·남은 금액·다음 시각을 고친다. 한도가 없어도 오늘 쓴 금액을 보이므로 다시 읽는다.
+ */
+export const resetPassed = (l: Pick<LimitStatus, 'resetsAt'>, now: number) => now >= l.resetsAt;
 
 /** 쓴 비율(0~1). 한도가 없으면 null, 한도가 0이면 다 쓴 것으로 본다. */
 export function usedRatio(l: LimitStatus): number | null {

@@ -62,15 +62,16 @@ test('한도 0은 처음부터 다 쓴 것으로 본다', () => {
 test('한도가 $0이면 기다려도 열리지 않으니 한도를 올려야 한다고 알리고, 다시 열리는 시각을 숨긴다', () => {
   const zero = (custom: boolean) => limitView(limit({ dailyUsd: 0, custom, usedUsd: 0, remainingUsd: 0, exceeded: true }), now);
   assert.equal(zero(true).notice, '하루 한도가 $0이라 쓸 수 없어요. 관리자가 한도를 올려야 쓸 수 있어요.');
-  assert.match(zero(false).notice ?? '', /서버 운영자가 기본 한도를 올려야/);
+  // 기본 한도가 $0이어도 관리자가 이 구성원의 한도만 정해 풀 수 있다.
+  assert.match(zero(false).notice ?? '', /관리자가 이 구성원의 한도를 정하거나 서버 운영자가 기본 한도를 올려야/);
   assert.ok(!zero(true).rows.some((r) => r.label === '다시 열리는 시각'));
   assert.doesNotMatch(zero(true).notice ?? '', /다시 열려요/);
 });
 
-test('화면을 연 채 다시 열리는 시각이 지나면 다시 읽을 때다(한도가 없으면 읽지 않는다)', () => {
+test('화면을 연 채 자정이 지나면 다시 읽을 때다(한도가 없어도 오늘 쓴 금액을 고친다)', () => {
   assert.equal(resetPassed(limit(), now), false);
   assert.equal(resetPassed(limit(), midnight), true);
-  assert.equal(resetPassed(limit({ dailyUsd: null, remainingUsd: null }), midnight + 1), false);
+  assert.equal(resetPassed(limit({ dailyUsd: null, remainingUsd: null }), midnight + 1), true);
 });
 
 test('구성원 한도: 저장 전에 보낸 읽기가 늦게 와도 저장값을 남기고, 저장 뒤에 시작한 읽기만 저장값을 대신한다', () => {
