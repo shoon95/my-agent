@@ -23,21 +23,29 @@ export function googleStatus(c: Pick<Connection, 'oauth'>, problem: FetchProblem
 
 const SCOPE = 'https://www.googleapis.com/auth/';
 /**
- * Google 연결로 봇이 쓰는 서비스와 서버가 로그인 때 요청하는 범위(서버의 Google 로그인 scope와 같게 둔다).
- * can은 그 범위로 봇이 하는 일이다. 사용자는 Google 동의 화면에서 일부를 빼고 허락할 수 있다.
+ * Google 연결로 봇이 하는 일과 그 일에 필요한 범위. any 중 하나라도 허락받았으면 그 일을 한다.
+ * any의 첫 값이 서버가 로그인 때 요청하는 범위다(서버의 Google 로그인 scope와 같게 둔다).
+ * 사용자는 Google 동의 화면에서 일부를 빼고 허락할 수 있다.
  */
 export const GOOGLE_SERVICES = [
-  { label: '캘린더', scopes: [{ scope: 'calendar.events', can: '일정 보기·만들기·바꾸기' }] },
+  { label: '캘린더', scopes: [{ any: ['calendar.events'], can: '일정 보기·만들기·바꾸기' }] },
   {
     label: '메일',
     scopes: [
-      { scope: 'gmail.readonly', can: '메일 찾기·읽기' },
-      { scope: 'gmail.compose', can: '초안 쓰기·보내기' },
+      { any: ['gmail.readonly'], can: '메일 찾기·읽기' },
+      { any: ['gmail.compose'], can: '초안 쓰기·보내기' },
     ],
   },
-  // 드라이브는 읽기·고치기·휴지통까지 쓰는 전체 범위 하나다. 예전 범위(drive.readonly·drive.file)만 허락한 연결은
-  // 고치기·지우기를 못 해서 빠진 것으로 보고 다시 로그인을 안내한다.
-  { label: '드라이브', scopes: [{ scope: 'drive', can: '파일 찾기·읽기·고치기' }] },
+  // 드라이브는 지금 전체 범위(drive) 하나를 요청한다. 예전 연결은 drive.readonly·drive.file만 있어
+  // 찾기·읽기·올리기는 하고 고치기·휴지통만 못 한다(서버 drive.ts와 같은 규칙).
+  {
+    label: '드라이브',
+    scopes: [
+      { any: ['drive', 'drive.readonly'], can: '파일 찾기·읽기' },
+      { any: ['drive', 'drive.file'], can: '파일 올리기' },
+      { any: ['drive'], can: '파일 고치기·휴지통으로 옮기기' },
+    ],
+  },
 ] as const;
 
 /** 허락받지 못한 권한이 있는 서비스. all이면 그 서비스를 아예 못 쓰고, 아니면 cannot에 적은 일만 못 한다. */
@@ -48,7 +56,7 @@ export function missingAccess(c: Pick<Connection, 'kind' | 'oauth'>): MissingAcc
   if (!isGoogle(c) || !granted) return [];
   const has = new Set(granted);
   return GOOGLE_SERVICES.flatMap((s) => {
-    const lost = s.scopes.filter((x) => !has.has(SCOPE + x.scope));
+    const lost = s.scopes.filter((x) => !x.any.some((a) => has.has(SCOPE + a)));
     return lost.length ? [{ label: s.label, all: lost.length === s.scopes.length, cannot: lost.map((x) => x.can) }] : [];
   });
 }

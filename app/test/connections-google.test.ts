@@ -83,7 +83,8 @@ test('도구 표시: Google은 읽기 전용·승인 필요, MCP는 예전처럼
   assert.equal(toolTagFor('mcp_http', TOOLS[1])?.label, '지울 수 있음');
 });
 
-const ALL = GOOGLE_SERVICES.flatMap((s) => s.scopes.map((x) => `https://www.googleapis.com/auth/${x.scope}`));
+// 서버가 지금 요청하는 범위(any의 첫 값)를 모두 허락한 연결
+const ALL = [...new Set(GOOGLE_SERVICES.flatMap((s) => s.scopes.map((x) => `https://www.googleapis.com/auth/${x.any[0]}`)))];
 const granted = (...drop: string[]) => conn({ oauth: { ...ok, scopes: ['openid', ...ALL.filter((x) => !drop.some((d) => x.endsWith(d)))] } });
 
 test('빠진 권한: 동의 화면에서 뺀 서비스만 알리고, 범위를 모르면(예전 서버·예전 연결) 알리지 않는다', () => {
@@ -92,7 +93,16 @@ test('빠진 권한: 동의 화면에서 뺀 서비스만 알리고, 범위를 �
   assert.deepEqual(missingServices(granted('calendar.events', 'drive')), ['캘린더', '드라이브']);
   // 드라이브 고치기·지우기가 생기기 전에 연결해 읽기·새 파일 범위만 허락한 연결
   const oldDrive = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file'];
-  assert.deepEqual(missingServices(conn({ oauth: { ...ok, scopes: ['openid', ...ALL.filter((x) => !x.endsWith('/drive')), ...oldDrive] } })), ['드라이브']);
+  const old = conn({ oauth: { ...ok, scopes: ['openid', ...ALL.filter((x) => !x.endsWith('/drive')), ...oldDrive] } });
+  assert.deepEqual(missingServices(old), ['드라이브']);
+  // 예전 범위로도 찾기·읽기·올리기는 하니 드라이브를 아예 못 쓴다고 하지 않고, 고치기·휴지통만 못 한다고 알린다.
+  assert.deepEqual(missingAccess(old), [{ label: '드라이브', all: false, cannot: ['파일 고치기·휴지통으로 옮기기'] }]);
+  const v = connectionView(old, null);
+  assert.equal(v.missing, '드라이브는 쓸 수 있지만 파일 고치기·휴지통으로 옮기기는 못 해요. 이것까지 쓰려면 다시 로그인해 권한을 허락해 주세요.');
+  assert.deepEqual([v.status, v.login, v.loginPrimary], ['권한 일부', '다시 로그인', false]);
+  // 읽기 범위만 있으면 올리기도 못 한다.
+  const readOnly = conn({ oauth: { ...ok, scopes: ['openid', ...ALL.filter((x) => !x.endsWith('/drive')), oldDrive[0]] } });
+  assert.deepEqual(missingAccess(readOnly)[0]?.cannot, ['파일 올리기', '파일 고치기·휴지통으로 옮기기']);
   // Gmail·드라이브가 생기기 전에 연결해 캘린더만 허락한 연결
   assert.deepEqual(missingServices(conn({ oauth: { ...ok, scopes: ['openid', 'https://www.googleapis.com/auth/calendar.events'] } })), ['메일', '드라이브']);
   assert.deepEqual(missingServices(conn({ oauth: ok })), []);
