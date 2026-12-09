@@ -8,6 +8,7 @@ import {
   checkBranch,
   checkRepoUrl,
   type Exec,
+  execFileRun,
   gitText,
   type Offer,
   OfferError,
@@ -167,7 +168,17 @@ test('실제 git: 새 브랜치로 시작해 push하고, 다른 컴퓨터가 그
   git('-C', seed, 'commit', '-qm', 'trunk');
   git('-C', seed, 'push', '-q', remote, 'trunk');
   git('-C', remote, 'symbolic-ref', 'HEAD', 'refs/heads/trunk');
-  const next = await first.prepare(offer(url, { id: 6, branch: 'agent/job-6' }));
+  // 예전 git(2.4x 앞)은 미러를 fetch해도 HEAD를 바꾸지 않는다. 그 동작을 흉내 내려고 fetch 뒤 HEAD를 main으로 되돌린다.
+  const oldGit: Exec = async (cmd, args, opts) => {
+    const out = await execFileRun(cmd, args, opts);
+    const at = args.indexOf('fetch');
+    if (at > 0 && args[at - 2] === '-C')
+      git('-C', String(args[at - 1]), 'symbolic-ref', 'HEAD', 'refs/heads/main');
+    return out;
+  };
+  const next = await new Workspace(join(base, 'a'), oldGit).prepare(
+    offer(url, { id: 6, branch: 'agent/job-6' }),
+  );
   assert.equal(next.note, '기본 브랜치에서 새로 시작해요.');
   assert.ok(existsSync(join(next.dir, 'TRUNK.md')), '바뀐 기본 브랜치(trunk)에서 시작한다');
 });
