@@ -69,16 +69,18 @@ type AriaNode = {
 };
 const EDITABLE = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
 
-/** origin의 호스트와 그 상위 도메인(두 마디 이상)의 쿠키 도메인(앞 점 포함)만 맞는 정규식. 하위·비슷한 도메인은 맞지 않는다. */
+/**
+ * 이 사이트에 보내지는 쿠키의 도메인만 맞는 정규식: 이 호스트의 쿠키(호스트 전용 'a.b.c'와 도메인 쿠키 '.a.b.c'),
+ * 상위 도메인의 도메인 쿠키('.b.c', 두 마디 이상). 상위 호스트 전용 쿠키('b.c', 앞 점 없음)는 이 사이트에 보내지지
+ * 않으니 지우지 않는다(같은 봇의 상위 사이트 로그인은 남긴다). 하위·비슷한 도메인, 한 마디 도메인, IP의 상위는 맞지 않는다.
+ */
 export function cookieDomain(origin: string): RegExp {
   const host = new URL(origin).hostname;
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // 이 사이트에 보내지는 상위 도메인 쿠키(app.example.com에는 .example.com)도 지운다. 로그인이 상위 도메인
-  // 쿠키로 남아 있으면 저장 로그인을 지워도 봇이 로그인한 채 쓴다. 한 마디 도메인(com 등)과 IP 주소는 제외한다.
   const labels = host.split('.');
   const ip = /^[\d.]+$/.test(host) || host.includes(':') || host.startsWith('[');
-  const names = ip ? [host] : labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'));
-  return new RegExp(`^\\.?(?:${(names.length ? names : [host]).map(esc).join('|')})$`);
+  const parents = ip ? [] : labels.slice(1, -1).map((_, i) => labels.slice(i + 1).join('.'));
+  return new RegExp(`^(?:\\.?${esc(host)}${parents.map((p) => `|\\.${esc(p)}`).join('')})$`);
 }
 
 /**

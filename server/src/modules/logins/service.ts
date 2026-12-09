@@ -168,13 +168,13 @@ export class LoginService {
   answer(id: number, body: unknown, now = Date.now()): LoginRequest | undefined {
     const req = this.get(id);
     if (!req) return undefined;
-    const values = parseValues(req, body);
-    if (values.kind === 'login' && values.save === 'password') this.vault.assertReady();
-    // 만료 타이머가 늦어도 기한이 지난 요청에는 값을 넘기지 않는다.
+    // 만료 타이머가 늦어도 기한이 지난 요청에는 값을 넘기지 않는다. 입력 검사보다 먼저 봐서 늘 만료로 답한다.
     if (req.status === 'pending' && now >= req.expiresAt) {
       this.close(id, 'expired', now);
       throw new AppError('conflict', 'already_decided', '기한이 지난 로그인 요청이에요.');
     }
+    const values = parseValues(req, body);
+    if (values.kind === 'login' && values.save === 'password') this.vault.assertReady();
     const w = this.waiting.get(id);
     if (req.status === 'pending' && !w) {
       // 기다리던 실행이 없다(서버가 다시 떴다 등). 값을 받지 않고 닫는다.

@@ -187,8 +187,9 @@ test('거절·만료되면 기다리던 쪽이 그 상태로 풀리고, 서버�
   const late = ask(logins);
   const lateId = pendingId(events);
   const due = logins.get(lateId)?.expiresAt ?? 0;
+  // 입력이 틀려도(빈 값) 기한이 지났으면 입력 오류가 아니라 만료로 답한다.
   assert.throws(
-    () => logins.answer(lateId, { username: USER, password: PASS }, due),
+    () => logins.answer(lateId, { username: '', password: '' }, due),
     (e: AppError) => e.code === 'already_decided' && /기한이 지난/.test(e.message),
   );
   assert.equal(((await late) as { status: string }).status, 'expired');
@@ -289,12 +290,14 @@ test('쿠키 도메인: origin 호스트와 상위 도메인(두 마디 이상)�
     assert.ok(!re.test(d), d);
   // app.example.com이 .example.com 쿠키로 로그인했으면 그 쿠키도 지운다(지운 뒤 로그인한 채 남지 않게).
   const app = cookieDomain('https://app.example.com');
-  for (const d of ['app.example.com', '.app.example.com', 'example.com', '.example.com'])
-    assert.ok(app.test(d), d);
+  for (const d of ['app.example.com', '.app.example.com', '.example.com']) assert.ok(app.test(d), d);
+  // example.com 호스트 전용 쿠키(앞 점 없음)는 app.example.com에 보내지지 않으니 지우지 않는다.
   for (const d of [
+    'example.com',
     'com',
     '.com',
     'b.example.com',
+    '.b.example.com',
     'x.app.example.com',
     'evil-example.com',
     'example.com.evil',
