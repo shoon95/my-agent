@@ -631,6 +631,17 @@ test(
   real,
   async () => {
     const s = await site((req, res) => {
+      if (req.url === '/order-disabled')
+        return html(
+          res,
+          '<form action="/buy"><input name=extra value=paid disabled><button>주문</button></form>',
+        );
+      if (req.url === '/order-shadow')
+        return html(
+          res,
+          '<div id=host></div><script>const r=document.querySelector("#host").attachShadow({mode:"open"});' +
+            'r.innerHTML="<label>수량 <input value=1></label>";</script><button>주문</button>',
+        );
       if (req.url === '/order')
         return html(
           res,
@@ -701,6 +712,23 @@ test(
         if (box) box.checked = true;
       });
       await assert.rejects(p.click(buy, ok3.target, ok3.snap), (e: AppError) => e.code === 'changed');
+      // 값을 가진 칸이 사용 불가에서 사용 가능으로 바뀌면 제출 내용이 달라지니 누르지 않는다.
+      const flip = async (path: string, change: () => void) => {
+        await p.open(await b.url(s.port, path));
+        const r = (await p.read('button')).match(/button "주문" \[ref=(\w+)\]/)?.[1] ?? '';
+        const o = ok(r);
+        await page?.evaluate(change);
+        await assert.rejects(p.click(r, o.target, o.snap), (e: AppError) => e.code === 'changed', path);
+      };
+      await flip('/order-disabled', () => {
+        const extra = document.querySelector<HTMLInputElement>('input[name=extra]');
+        if (extra) extra.disabled = false;
+      });
+      // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
+      await flip('/order-shadow', () => {
+        const inner = document.querySelector('#host')?.shadowRoot?.querySelector('input');
+        if (inner) inner.value = '99';
+      });
       assert.equal(
         s.hits.some((h) => h.includes('/buy')),
         false,
