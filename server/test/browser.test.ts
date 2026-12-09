@@ -641,6 +641,11 @@ test(
           res,
           '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
         );
+      if (req.url === '/order-named')
+        return html(
+          res,
+          '<form action="/named"><input type=hidden name=ownerDocument value=a><input type=hidden name=baseURI value=b><button>주문</button></form>',
+        );
       if (req.url === '/order-empty')
         return html(res, '<base href="/free/"><form action="/free/"><button>주문</button></form>');
       if (req.url === '/order-base')
@@ -747,7 +752,7 @@ test(
       // 값을 가진 칸이 사용 불가에서 사용 가능으로 바뀌면 제출 내용이 달라지니 누르지 않는다.
       const flip = async (path: string, change: () => void) => {
         await p.open(await b.url(s.port, path));
-        const r = (await p.read('button')).match(/button "주문" \[ref=(\w+)\]/)?.[1] ?? '';
+        const r = (await p.read('button')).match(/button(?: "주문")? \[ref=(\w+)\]/)?.[1] ?? '';
         const o = ok(r);
         await page?.evaluate(change);
         await assert.rejects(p.click(r, o.target, o.snap), (e: AppError) => e.code === 'changed', path);
@@ -789,6 +794,11 @@ test(
       // 빈 제출 주소는 기준 주소가 아니라 문서 URL로 간다. 기준 주소와 같던 주소가 승인 뒤 비면 누르지 않는다.
       await flip('/order-empty', () => {
         document.querySelector('form')?.setAttribute('action', '');
+      });
+      // 폼에 이름이 ownerDocument·baseURI인 칸이 있어도(가려지는 속성) 버튼에 빈 formaction이 생겨
+      // 목적지가 문서 URL로 바뀌면 누르지 않는다.
+      await flip('/order-named', () => {
+        document.querySelector('button')?.setAttribute('formaction', '');
       });
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {
