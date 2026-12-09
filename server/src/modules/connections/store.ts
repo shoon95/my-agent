@@ -15,7 +15,7 @@ import { AppError } from '../../core/errors.ts';
 import type { Db } from '../../infra/db.ts';
 import type { ToolRule } from '../bots/permissions.ts';
 import type { Vault } from '../vault/service.ts';
-import { checkUrl, type UrlPolicy } from './address.ts';
+import { checkTarget, checkUrl, type UrlPolicy } from './address.ts';
 import { connectionIdOf, headerValue, type RunConnection, toolName, toolRule } from './kit.ts';
 import type { PendingLogin, PendingLogins } from './oauth.ts';
 
@@ -85,6 +85,8 @@ const secretName = (id: number) => `connection:${id}`;
 const oauthName = (id: number) => `connection:${id}:oauth`;
 const reauth = () =>
   new AppError('unavailable', 'oauth_reauth_required', '로그인이 끝났어요. 연결에서 다시 로그인해 주세요.');
+const authChanged = () =>
+  new AppError('conflict', 'oauth_changed', '로그인하는 사이 연결의 인증이 바뀌었어요. 다시 시도해 주세요.');
 const isId = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 
 /** 한 회원의 바깥 서비스 연결과 봇별로 고른 연결. 토큰은 Vault에 암호화해 두고 행에는 이름만 둔다. */
@@ -94,8 +96,13 @@ export class ConnectionStore {
   private readonly vault: Vault;
   private readonly policy: UrlPolicy;
   private readonly mcp: ListOptions;
-  /** 연결별로 진행 중인 토큰 갱신(여러 실행이 동시에 갱신하지 않게) */
-  private readonly refreshing = new Map<number, Promise<string>>();
+  /** 연결·인증 세대별로 진행 중인 토큰 갱신(여러 실행이 동시에 갱신하지 않게) */
+  private readonly refreshing = new Map<string, Promise<string>>();
+  /**
+   * 연결별 인증 세대. 로그인 저장·끊기·정적 토큰 바꾸기·지우기마다 올린다. 늦게 끝난 로그인·갱신이
+   * 그 뒤에 바뀐 인증을 덮거나 낡은 토큰을 실행에 넘기지 않게 한다. 진행 중인 로그인·갱신처럼 메모리에만 둔다.
+   */
+  private readonly authGens = new Map<number, number>();
 
   /** mcp는 도구 목록을 받을 때의 설정(테스트가 fetch·시간을 바꾼다). */
   constructor(db: Db, userId: number, vault: Vault, policy: UrlPolicy = {}, mcp: ListOptions = {}) {
@@ -239,18 +246,26 @@ export class ConnectionStore {
     this.vault.assertReady();
     const r = this.row(id);
     if (!r) throw notFound();
+    const generation = this.authGen(id);
     const deps = this.oauthDeps();
     const server = await discover(await checkUrl(r.url, this.policy), deps);
     const login = await register(server, redirectUri, deps);
     const { verifier, challenge } = pkce();
-    const state = logins.add({ userId: this.userId, connectionId: id, ...login, verifier, redirectUri }, now);
+    const state = logins.add(
+      { userId: this.userId, connectionId: id, ...login, verifier, redirectUri, generation },
+      now,
+    );
     return { authorizeUrl: authorizeUrl(login, redirectUri, state, challenge) };
   }
 
-  /** 콜백에서 받은 code를 토큰으로 바꿔 봉인하고 도구 목록을 다시 받는다. 정적 토큰이 있었으면 지운다. */
+  /**
+   * 콜백에서 받은 code를 토큰으로 바꿔 봉인하고 도구 목록을 다시 받는다. 정적 토큰이 있었으면 지운다.
+   * 로그인을 시작한 뒤 끊었거나 인증을 바꿨으면 409 oauth_changed(늦게 온 토큰으로 다시 붙이지 않는다).
+   */
   async oauthFinish(p: PendingLogin, code: string, now = Date.now()): Promise<ToolsResult> {
     const r = this.row(p.connectionId);
     if (!r || p.userId !== this.userId) throw notFound();
+    if (this.authGen(r.id) !== p.generation) throw authChanged();
     const grant = {
       grant_type: 'authorization_code',
       code,
@@ -261,6 +276,7 @@ export class ConnectionStore {
     this.transaction(() => {
       // 토큰을 받는 사이 연결을 지웠으면 보관함에 주인 없는 토큰을 남기지 않는다.
       if (!this.row(r.id)) throw notFound();
+      if (this.authGen(r.id) !== p.generation) throw authChanged();
       this.vault.remove(this.userId, secretName(r.id));
       this.saveOAuth(
         r.id,
@@ -269,6 +285,7 @@ export class ConnectionStore {
         p.client,
         now,
       );
+      this.bumpAuth(r.id);
     });
     return this.refresh(r.id, now);
   }
@@ -293,7 +310,15 @@ export class ConnectionStore {
   }
 
   private oauthDeps(): OAuthDeps {
-    return { check: (raw) => checkUrl(raw, this.policy), fetch: this.mcp.fetch };
+    return { check: (raw) => checkTarget(raw, this.policy), fetch: this.mcp.fetch };
+  }
+
+  private authGen(id: number): number {
+    return this.authGens.get(id) ?? 0;
+  }
+
+  private bumpAuth(id: number) {
+    this.authGens.set(id, this.authGen(id) + 1);
   }
 
   private saveOAuth(id: number, meta: OAuthMeta, t: Tokens, client: OAuthClient, now: number) {
@@ -308,6 +333,7 @@ export class ConnectionStore {
   }
 
   private clearOAuth(id: number, now: number) {
+    this.bumpAuth(id);
     this.vault.remove(this.userId, oauthName(id));
     this.db
       .prepare('UPDATE connections SET oauth_json = NULL, updated_at = ? WHERE user_id = ? AND id = ?')
@@ -332,39 +358,56 @@ export class ConnectionStore {
     const secret = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
     if (meta.expiresAt === null || meta.expiresAt - now > REFRESH_EARLY_MS)
       return Promise.resolve(secret.accessToken);
-    let p = this.refreshing.get(r.id);
+    const gen = this.authGen(r.id);
+    const key = `${r.id}:${gen}`;
+    let p = this.refreshing.get(key);
     if (!p) {
-      p = this.renew(r.id, meta, secret, now).finally(() => this.refreshing.delete(r.id));
-      this.refreshing.set(r.id, p);
+      p = this.renew(r.id, gen, meta, secret, now).finally(() => this.refreshing.delete(key));
+      this.refreshing.set(key, p);
     }
     return p;
   }
 
-  private async renew(id: number, meta: OAuthMeta, s: OAuthSecret, now: number): Promise<string> {
+  /**
+   * 갱신. 갱신하는 사이 인증이 바뀌었으면(끊기·다시 로그인·정적 토큰) 저장하지 않고, 새 토큰도 전 토큰도
+   * 돌려주지 않는다(409 oauth_changed). 부르는 쪽은 이번 실행에서 그 연결을 뺀다.
+   */
+  private async renew(
+    id: number,
+    gen: number,
+    meta: OAuthMeta,
+    s: OAuthSecret,
+    now: number,
+  ): Promise<string> {
     const stillValid = meta.expiresAt !== null && meta.expiresAt > now;
+    const current = () => this.authGen(id) === gen;
+    let t: Tokens;
     try {
       if (!s.refreshToken) {
         if (stillValid) return s.accessToken;
         throw new AppError('invalid', 'oauth_invalid_grant', '갱신 토큰이 없어요.');
       }
       const grant = { grant_type: 'refresh_token', refresh_token: s.refreshToken };
-      const t = await token({ server: meta.server, client: s.client }, grant, this.oauthDeps(), now);
-      this.transaction(() => {
-        // 갱신하는 사이 끊었거나 다시 로그인했으면 덮어쓰지 않는다.
-        if (this.row(id)?.oauth_json === JSON.stringify(meta))
-          this.saveOAuth(id, { ...meta, expiresAt: t.expiresAt }, t, s.client, now);
-      });
-      return t.accessToken;
+      t = await token({ server: meta.server, client: s.client }, grant, this.oauthDeps(), now);
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
       if (e.code === 'oauth_invalid_grant') {
         this.setOAuthStatus(id, meta, 'reauth_required');
         throw reauth();
       }
+      if (!current()) throw authChanged();
       // 잠깐의 오류(연결 실패·5xx)면 아직 만료되지 않은 토큰을 그대로 쓴다.
       if (stillValid) return s.accessToken;
       throw e;
     }
+    const tokens = t;
+    const saved = this.transaction(() => {
+      if (!current() || this.row(id)?.oauth_json !== JSON.stringify(meta)) return false;
+      this.saveOAuth(id, { ...meta, expiresAt: tokens.expiresAt }, tokens, s.client, now);
+      return true;
+    });
+    if (!saved) throw authChanged();
+    return t.accessToken;
   }
 
   /** 폐기에 쓸 인가 서버와 토큰. 토큰을 풀 수 없으면 undefined. */
@@ -405,6 +448,7 @@ export class ConnectionStore {
 
   /** 연결과 토큰을 지운다. 봇이 고른 연결 목록에서도 빠진다(외래 키 CASCADE). 로그인 연결이면 폐기도 알린다(기다리지 않음). */
   remove(id: number): boolean {
+    this.bumpAuth(id);
     const r = this.row(id);
     const login = r?.oauth_json ? this.oauthHeld(r) : undefined;
     if (login) void this.revokeQuietly(login);
@@ -443,6 +487,7 @@ export class ConnectionStore {
 
   /** 정적 토큰을 넣으면 로그인(OAuth) 토큰은 지운다. 연결 하나에 인증은 한 가지다. */
   private setAuth(id: number, auth: Auth, now: number) {
+    this.bumpAuth(id);
     this.vault.put(this.userId, secretName(id), auth.token, now);
     this.vault.remove(this.userId, oauthName(id));
     this.db

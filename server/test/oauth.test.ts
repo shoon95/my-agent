@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { discover, pkce } from '../src/adapters/mcp/oauth.ts';
+import { discover, type Login, pinnedFetch, pinnedLookup, pkce, token } from '../src/adapters/mcp/oauth.ts';
 import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
 import { loadConfig } from '../src/infra/config.ts';
 import { openDb } from '../src/infra/db.ts';
-import { checkUrl } from '../src/modules/connections/address.ts';
+import { checkTarget } from '../src/modules/connections/address.ts';
 import { LOGIN_TTL_MS, PendingLogins } from '../src/modules/connections/oauth.ts';
 import { FakeRunner } from './fake-runner.ts';
 
@@ -18,7 +19,9 @@ const fake = {
   pkce: true,
   privateAs: false,
   ttl: 3600,
-  refresh: 'ok' as 'ok' | 'invalid_grant',
+  /** 인가 서버 메타데이터에 authorization_response_iss_parameter_supported: true를 넣는다 */
+  issSupported: false,
+  refresh: 'ok' as 'ok' | 'invalid_grant' | 'error',
   refreshCalls: 0,
   /** 늦게 답하기(ms): 갱신·코드 교환·폐기 */
   slow: { refresh: 0, code: 0, revoke: 0 },
@@ -80,6 +83,7 @@ const server = createServer(async (req, res) => {
       registration_endpoint: `${base}/as/register`,
       revocation_endpoint: `${base}/as/revoke`,
       ...(fake.pkce ? { code_challenge_methods_supported: ['S256'] } : {}),
+      ...(fake.issSupported ? { authorization_response_iss_parameter_supported: true } : {}),
     });
   if (url.pathname === '/as/register')
     return json(res, 201, {
@@ -119,6 +123,7 @@ const server = createServer(async (req, res) => {
   } else {
     fake.refreshCalls++;
     await new Promise((r) => setTimeout(r, 30 + fake.slow.refresh));
+    if (fake.refresh === 'error') return json(res, 503, { error: 'temporarily_unavailable' });
     if (fake.refresh === 'invalid_grant' || !refresh.delete(form.get('refresh_token') ?? ''))
       return json(res, 400, { error: 'invalid_grant', error_description: SECRET });
   }
@@ -140,7 +145,7 @@ const db = openDb(':memory:');
 const app = createApp(config, db, new FakeRunner());
 const noUrl = createApp({ ...config, publicUrl: undefined }, openDb(':memory:'), new FakeRunner());
 const policy = { allowHttp: true, allowPrivateHosts: ['127.0.0.1'] };
-const deps = { check: (raw: unknown) => checkUrl(raw, policy) };
+const deps = { check: (raw: unknown) => checkTarget(raw, policy) };
 let appBase = '';
 let noUrlBase = '';
 const logged: string[] = [];
@@ -234,7 +239,7 @@ test('찾기: 401 헤더의 메타데이터 주소를 먼저, 없으면 well-kno
   await assert.rejects(discover(new URL(`${base}/mcp`), deps), (e: AppError) => e.code === 'private_address');
   Object.assign(fake, { header: true, privateAs: false });
   // https만 허용하는 기본 정책이면 http 메타데이터 주소부터 막힌다.
-  const strict = { check: (raw: unknown) => checkUrl(raw, { allowPrivateHosts: ['127.0.0.1'] }) };
+  const strict = { check: (raw: unknown) => checkTarget(raw, { allowPrivateHosts: ['127.0.0.1'] }) };
   await assert.rejects(discover(new URL(`${base}/mcp`), strict), (e: AppError) => e.code === 'bad_url');
   const { verifier, challenge } = pkce();
   assert.equal(challenge, createHash('sha256').update(verifier).digest('base64url'));
@@ -452,4 +457,234 @@ test('겹친 요청: 늦게 거절된 갱신·늦은 폐기가 새 로그인을 
   const left = db.prepare('SELECT name FROM secrets WHERE name LIKE ?').all(`connection:${id2}%`);
   assert.deepEqual(left, []);
   assert.equal(oauthSecrets(), 0);
+});
+
+test('X1 다시 시작: 같은 연결의 새 로그인을 시작하면 전 콜백이 이미 준 handle도 무효다', () => {
+  const logins = new PendingLogins('https://agent.example.com');
+  const p = { userId: 1, connectionId: 2, verifier: 'v', redirectUri: 'r', generation: 0 } as never;
+  const other = { userId: 1, connectionId: 3, verifier: 'v', redirectUri: 'r', generation: 0 } as never;
+  const a = logins.take(logins.add(p, 0), 1);
+  assert.ok(a);
+  const handleA = logins.park(a, 'code-a', 1);
+  const keep = logins.park(logins.take(logins.add(other, 0), 1) as never, 'code-o', 1);
+  logins.add(p, 2); // 계정 B로 다시 시작
+  assert.equal(logins.claim(handleA, 1, 2, 3), undefined, '늦게 온 A의 handle은 쓸 수 없다');
+  assert.ok(logins.claim(keep, 1, 3, 3), '다른 연결의 handle은 그대로');
+});
+
+test('X7 PUBLIC_URL이 http면 로그인 시작을 막는다(콜백으로 code가 온다)', () => {
+  assert.throws(
+    () => new PendingLogins('http://agent.example.com').callbackUrl(),
+    (e: AppError) => e.code === 'public_url_insecure' && !e.message.includes('agent.example.com'),
+  );
+  assert.equal(
+    new PendingLogins('https://agent.example.com').callbackUrl(),
+    'https://agent.example.com/v1/oauth/callback',
+  );
+});
+
+test('X4 iss: 인가 서버가 iss를 붙인다고 밝혔으면 콜백에 iss가 없을 때 거절한다', async () => {
+  const made = await call('POST', '/v1/connections', sessions.me, appBase, {
+    name: 'iss',
+    url: `${base}/mcp`,
+  });
+  const id = made.json.connection.id as number;
+  const withoutIss = (callback: string) => {
+    const u = new URL(callback, appBase);
+    u.searchParams.delete('iss');
+    return `${u.pathname}${u.search}`;
+  };
+  fake.issSupported = true;
+  try {
+    const missing = await call('GET', withoutIss((await login(id)).callback), '');
+    assert.equal(missing.location, `myagent://oauth?connection=${id}&result=failed`);
+    const ok = await call('GET', (await login(id)).callback, '');
+    assert.match(ok.location ?? '', /result=authorized/);
+  } finally {
+    fake.issSupported = false;
+  }
+  // 밝히지 않은 서버는 iss가 없어도 된다(state가 그 인가 서버에 묶여 있다).
+  const legacy = await call('GET', withoutIss((await login(id)).callback), '');
+  assert.match(legacy.location ?? '', /result=authorized/);
+  // 저장한 인가 서버 정보(oauth_json)에 함께 남는다.
+  fake.issSupported = true;
+  try {
+    assert.equal((await connect(id)).status, 200);
+  } finally {
+    fake.issSupported = false;
+  }
+  const row = db.prepare('SELECT oauth_json FROM connections WHERE id = ?').get(id) as { oauth_json: string };
+  assert.equal(JSON.parse(row.oauth_json).server.issParameterSupported, true);
+});
+
+test('X2 늦은 코드 교환: 교환하는 사이 끊거나 인증을 바꾸면 늦게 온 토큰으로 다시 붙이지 않는다', async () => {
+  const made = await call('POST', '/v1/connections', sessions.me, appBase, {
+    name: '늦음',
+    url: `${base}/mcp`,
+  });
+  const id = made.json.connection.id as number;
+  assert.equal((await connect(id)).status, 200);
+  const late = async (meanwhile: () => Promise<unknown>) => {
+    const handle = handleOf((await call('GET', (await login(id)).callback, '')).location);
+    fake.slow.code = 300;
+    try {
+      const finishing = finish(id, handle);
+      await new Promise((r) => setTimeout(r, 50));
+      await meanwhile();
+      return await finishing;
+    } finally {
+      fake.slow.code = 0;
+    }
+  };
+  const cut = await late(() => call('DELETE', `/v1/connections/${id}/oauth`));
+  assert.deepEqual([cut.status, cut.json.error.code], [409, 'oauth_changed']);
+  assert.equal((await conn(id))?.oauth, null, '끊은 연결이 다시 붙지 않는다');
+
+  const swapped = await late(() =>
+    call('PATCH', `/v1/connections/${id}`, sessions.me, appBase, { auth: { token: 'static-token-123' } }),
+  );
+  assert.deepEqual([swapped.status, swapped.json.error.code], [409, 'oauth_changed']);
+  const c = await conn(id);
+  assert.equal(c?.oauth, null);
+  assert.ok(c?.auth, '바꾼 정적 토큰이 그대로 있다');
+  const oauthSecret = db
+    .prepare('SELECT COUNT(*) AS n FROM secrets WHERE name = ?')
+    .get(`connection:${id}:oauth`);
+  assert.equal((oauthSecret as { n: number }).n, 0);
+  // 그 뒤 새로 시작한 로그인은 된다.
+  assert.equal((await connect(id)).status, 200);
+});
+
+test('X3 늦은 갱신: 갱신하는 사이 인증이 바뀌면 새 토큰도 전 토큰도 이번 실행에 주지 않는다', async () => {
+  const user = app.accounts.authenticate(`Bearer ${sessions.me}`);
+  assert.ok(user);
+  const s = app.scope(user);
+  const made = await call('POST', '/v1/connections', sessions.me, appBase, {
+    name: '갱신',
+    url: `${base}/mcp`,
+  });
+  const id = made.json.connection.id as number;
+  s.connections.setBotConnections('assistant', [id]);
+  const during = async (mode: 'ok' | 'error', meanwhile: () => Promise<unknown>) => {
+    fake.ttl = 30; // 60초 안에 만료 → 실행 직전에 갱신
+    assert.equal((await connect(id)).status, 200);
+    Object.assign(fake, { refresh: mode });
+    fake.slow.refresh = 300;
+    try {
+      const running = s.connections.forRun(['assistant']);
+      await new Promise((r) => setTimeout(r, 50));
+      await meanwhile();
+      return await running;
+    } finally {
+      Object.assign(fake, { refresh: 'ok', ttl: 3600 });
+      fake.slow.refresh = 0;
+    }
+  };
+  // 갱신은 성공했지만 그사이 끊었다 → 저장하지 않고 이번 실행에서 뺀다.
+  assert.deepEqual(await during('ok', () => call('DELETE', `/v1/connections/${id}/oauth`)), []);
+  assert.equal((await conn(id))?.oauth, null);
+  assert.match(logged.join('\n'), new RegExp(`#${id}\\)을 이번 실행에서 뺐어요: oauth_changed`));
+  // 갱신이 잠깐 실패(5xx)했고 그사이 정적 토큰으로 바꿨다 → 전 로그인 토큰으로 되돌아가지 않는다.
+  const swap = () =>
+    call('PATCH', `/v1/connections/${id}`, sessions.me, appBase, { auth: { token: 'static-token-456' } });
+  assert.deepEqual(await during('error', swap), []);
+  // 인증이 그대로면 잠깐의 실패 때 아직 유효한 토큰을 쓴다(기존 동작).
+  fake.ttl = 30;
+  assert.equal((await connect(id)).status, 200);
+  const held = fake.issued.filter((v) => v.startsWith('at_')).at(-1);
+  Object.assign(fake, { refresh: 'error', ttl: 3600 });
+  try {
+    const run = await s.connections.forRun(['assistant']);
+    assert.deepEqual(run[0]?.headers, { Authorization: `Bearer ${held}` });
+  } finally {
+    fake.refresh = 'ok';
+  }
+});
+
+/** 토큰 주소 흉내. 받은 Host 헤더를 기록하고 body를 그대로 답한다. */
+async function tokenServer(body: () => Record<string, unknown>) {
+  const hosts: string[] = [];
+  const srv = createServer((req, res) => {
+    hosts.push(req.headers.host ?? '');
+    req.resume();
+    json(res, 200, body());
+  });
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  return { srv, hosts, port: (srv.address() as AddressInfo).port };
+}
+
+test('X6 IP 고정: 검사한 IP로만 붙고 Host는 원래 이름이다. 검사 뒤 DNS를 다시 묻지 않는다', async () => {
+  const lookup = pinnedLookup('203.0.113.7');
+  const all = await new Promise((r) => lookup('rebind.example.com', { all: true }, (_e, a) => r(a)));
+  assert.deepEqual(all, [{ address: '203.0.113.7', family: 4 }]);
+  const one = await new Promise((r) => lookup('rebind.example.com', {}, (_e, a, f) => r([a, f])));
+  assert.deepEqual(one, ['203.0.113.7', 4]);
+
+  // 이름(.invalid)은 DNS로 풀리지 않지만, 검사가 준 IP(여기선 흉내 서버)로 붙는다. 다시 풀었다면 실패한다.
+  const t = await tokenServer(() => ({ access_token: 'at_pinned', token_type: 'Bearer', expires_in: 60 }));
+  let checks = 0;
+  const pinned = {
+    check: async (raw: unknown) => {
+      checks++;
+      return { url: new URL(String(raw)), address: '127.0.0.1' };
+    },
+  };
+  const login: Login = {
+    server: {
+      issuer: 'https://as.rebind.invalid',
+      authorizationEndpoint: 'https://as.rebind.invalid/authorize',
+      tokenEndpoint: `http://as.rebind.invalid:${t.port}/token`,
+      resource: 'https://mcp.example.com/mcp',
+    },
+    client: { id: 'c', method: 'none' },
+  };
+  try {
+    const got = await token(login, { grant_type: 'refresh_token', refresh_token: 'rt' }, pinned, 1000);
+    assert.equal(got.accessToken, 'at_pinned');
+    assert.equal(checks, 1);
+    assert.deepEqual(t.hosts, [`as.rebind.invalid:${t.port}`]);
+    const res = await pinnedFetch('127.0.0.1')(`http://other.rebind.invalid:${t.port}/x`, { method: 'GET' });
+    assert.equal(res.status, 200);
+    assert.equal(t.hosts.at(-1), `other.rebind.invalid:${t.port}`);
+  } finally {
+    t.srv.close();
+  }
+});
+
+test('X9 expires_in: 0은 이미 만료, 없으면 만료 없음, 잘못된 값은 이미 만료로 본다', async () => {
+  let ttl: unknown;
+  const t = await tokenServer(() => ({
+    access_token: 'at_ttl',
+    token_type: 'Bearer',
+    ...(ttl === undefined ? {} : { expires_in: ttl }),
+  }));
+  const login: Login = {
+    server: {
+      issuer: 'x',
+      authorizationEndpoint: 'x',
+      tokenEndpoint: `http://127.0.0.1:${t.port}/token`,
+      resource: 'https://mcp.example.com/mcp',
+    },
+    client: { id: 'c', method: 'none' },
+  };
+  const now = 1_000_000;
+  const expiresAt = async (v: unknown) => {
+    ttl = v;
+    return (await token(login, { grant_type: 'refresh_token', refresh_token: 'rt' }, deps, now)).expiresAt;
+  };
+  try {
+    assert.equal(await expiresAt(0), now, '0은 이미 만료');
+    assert.equal(await expiresAt(undefined), null, '없으면 만료 없음');
+    assert.equal(await expiresAt(3600), now + 3600_000);
+    for (const bad of [-5, '3600', true, {}]) assert.equal(await expiresAt(bad), now, String(bad));
+  } finally {
+    t.srv.close();
+  }
+});
+
+test('X5 콜백 주소(code·state가 쿼리에 있음)는 앞단 Caddy 접근 로그에서 뺀다', () => {
+  const caddy = readFileSync(new URL('../../deploy/Caddyfile.example', import.meta.url), 'utf8');
+  const matcher = /^\s*@(\w+)\s+path\s+\/v1\/oauth\/callback\s*$/m.exec(caddy)?.[1];
+  assert.ok(matcher, '콜백 경로 matcher가 있다');
+  assert.match(caddy, new RegExp(`^\\s*log_skip\\s+@${matcher}\\s*$`, 'm'));
 });
