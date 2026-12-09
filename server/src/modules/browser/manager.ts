@@ -497,7 +497,24 @@ async function formState(page: Page): Promise<string | null> {
       const off = (e: Element) => (e.matches(':disabled') ? 'off' : 'on');
       // 속성은 Element.prototype.getAttribute로 읽는다(폼의 f.action·f.id는 name이 action·id인 칸이 가린다).
       const get = Element.prototype.getAttribute;
-      const attrs = (e: Element, names: string[]) => names.map((n) => get.call(e, n) ?? '-').join('\u0005');
+      // 주소 속성은 기준 주소(<base>)로 풀어 실제 목적지를 넣는다. baseURI도 칸 이름에 가려지지 않게 Node.prototype에서 읽는다.
+      const baseOf = Object.getOwnPropertyDescriptor(Node.prototype, 'baseURI')?.get;
+      const URLS = new Set(['action', 'formaction']);
+      const resolve = (e: Element, v: string) => {
+        try {
+          return new URL(v, baseOf?.call(e) as string).href;
+        } catch {
+          return `bad:${v}`;
+        }
+      };
+      // 없는 속성은 null로 남겨 어떤 값과도 구분한다(JSON).
+      const attrs = (e: Element, names: string[]) =>
+        JSON.stringify(
+          names.map((n) => {
+            const v = get.call(e, n);
+            return v !== null && URLS.has(n) ? resolve(e, v) : v;
+          }),
+        );
       // 제출 버튼은 소속 폼의 주소·방식을 덮어쓸 수 있다(formaction 등).
       const SUBMIT = ['formaction', 'formmethod', 'formenctype', 'formtarget', 'formnovalidate'];
       // 소속 폼(form 속성으로 다른 폼에 붙일 수 있다)과 그 폼의 제출 주소·방식. 폼 번호는 처음 만난 순서다.

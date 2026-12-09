@@ -641,6 +641,8 @@ test(
           res,
           '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
         );
+      if (req.url === '/order-base')
+        return html(res, '<base href="/free/"><form action="buy"><button>주문</button></form>');
       if (req.url === '/order-formaction')
         return html(res, '<form action="/buy"><input name=q value=1><button>주문</button></form>');
       if (req.url === '/order-shadowed')
@@ -773,6 +775,14 @@ test(
       // name이 action인 칸이 있는 폼에서도 제출 주소가 바뀌면 누르지 않는다.
       await flip('/order-shadowed', () => {
         document.querySelector('form')?.setAttribute('action', '/buy?paid=1');
+      });
+      // 버튼에 없던 formaction이 생기면(값이 '-'여도) 누르지 않는다.
+      await flip('/order-formaction', () => {
+        document.querySelector('button')?.setAttribute('formaction', '-');
+      });
+      // 상대 주소는 그대로여도 기준 주소(<base>)가 바뀌어 실제 목적지가 바뀌면 누르지 않는다.
+      await flip('/order-base', () => {
+        document.querySelector('base')?.setAttribute('href', '/paid/');
       });
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {
