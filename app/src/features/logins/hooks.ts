@@ -1,9 +1,13 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { useChat } from '@/features/chat/chat';
-import { type LoginRequest, loginsApi } from './api';
+import { ApiError } from '@/shared/api/client';
+import { useLoad } from '@/shared/useLoad';
+import { type LoginRequest, loginsApi, type SavedLogin } from './api';
 import { answerError, emptyForm, type LoginForm, sendAnswer } from './form';
 import { pendingLogins, screenLogins, threadLogins } from './state';
+
+export type { SavedLogin };
 
 /**
  * 로그인 카드 하나의 입력과 보내기·거절. 입력값은 이 훅의 지역 상태에만 있고, 보내기를 누르면 서버로 보내기 전에 비운다.
@@ -92,4 +96,37 @@ export function useScreenLogins() {
 export function usePendingLoginCount(): number {
   const { state } = useChat();
   return useMemo(() => pendingLogins(state.logins).length, [state.logins]);
+}
+
+/** 저장된 로그인 목록(최근에 바뀐 것부터) */
+export function useSavedLogins() {
+  const { token } = useAuth();
+  const load = useCallback(() => (token ? loginsApi.saved(token).then((r) => r.logins) : Promise.reject(new Error('로그인 필요'))), [token]);
+  return useLoad(load);
+}
+
+/**
+ * 저장된 로그인 하나와 사용 기록. 하나만 읽는 경로가 없어 목록에서 찾는다. 기록을 못 읽으면 history는 null.
+ * remove: 지우면 true(이미 없어도 true), 실패하면 false.
+ */
+export function useSavedLogin(id: number | null) {
+  const { token } = useAuth();
+  const load = useCallback(async () => {
+    // 주소의 id가 숫자가 아니면 실패(다시 시도)가 아니라 '없음'으로 보인다.
+    if (id === null) return { login: null, history: null };
+    if (!token) throw new Error('로그인 필요');
+    const [{ logins }, history] = await Promise.all([loginsApi.saved(token), loginsApi.history(token, id).catch(() => null)]);
+    return { login: logins.find((l) => l.id === id) ?? null, history: history?.requests ?? null };
+  }, [token, id]);
+  const { data, failed, reload } = useLoad(load);
+  const remove = useCallback(async () => {
+    if (!token || id === null) return false;
+    try {
+      await loginsApi.remove(token, id);
+      return true;
+    } catch (e) {
+      return e instanceof ApiError && e.code === 'not_found';
+    }
+  }, [token, id]);
+  return { data, failed, reload, remove };
 }
