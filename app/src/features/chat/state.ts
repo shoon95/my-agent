@@ -1,6 +1,8 @@
 import type { Message, Run, RunStatus, Task } from './api';
 import type { Approval } from '../approvals/api';
 import { type ApprovalMap, dropPending, upsertApproval } from '../approvals/state.ts';
+import type { LoginRequest } from '../logins/api';
+import { dropActive, type LoginMap, markBlocked, upsertLogin } from '../logins/state.ts';
 
 /** 답을 만드는 중인 실행. 글은 done이 오기 전까지 여기에 쌓인다. */
 export type Live = { text: string; status: RunStatus };
@@ -19,10 +21,11 @@ export type Thread = {
 };
 
 /**
+ * roomRuns는 단톡방에서 도는 실행 id다. 그 실행의 글 조각·오류는 1:1 대화에 넣지 않는다(방 화면이 따로 본다).
  * epoch는 reset마다 1씩 오른다. REST 응답은 요청할 때의 epoch를 달고 와서, 그 사이 reset이 있었으면 버려진다.
- * approvals는 모든 봇의 승인 요청이다(승인 화면과 봇 대화가 함께 본다).
+ * approvals는 모든 봇의 승인 요청, logins는 봇 브라우저의 로그인 요청이다(값은 없다). 승인 화면과 봇 대화가 함께 본다.
  */
-export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap };
+export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap; logins: LoginMap; roomRuns: number[] };
 
 export type ChatAction =
   | { type: 'loaded'; epoch: number; botId: string; messages: Message[] }
@@ -30,14 +33,26 @@ export type ChatAction =
   | { type: 'runs'; epoch: number; runs: Run[] }
   | { type: 'tasks'; epoch: number; tasks: Task[] }
   | { type: 'approvals'; epoch: number; approvals: Approval[] }
+  | { type: 'logins'; epoch: number; requests: LoginRequest[] }
   | { type: 'reset' };
 
-export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {} };
+export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {}, logins: {}, roomRuns: [] };
 
 export const emptyThread: Thread = { messages: [], live: {}, tasks: {}, loaded: false, error: null, ended: [] };
 
 /** 이벤트 채널의 데이터. 모든 이벤트에 botId·runId가 붙는다. */
-type EventData = { botId: string; runId: number; message?: Message | string; text?: string; run?: Run; task?: Task; approval?: Approval };
+type EventData = {
+  botId: string;
+  runId: number;
+  roomId?: number;
+  message?: Message | string;
+  text?: string;
+  run?: Run;
+  task?: Task;
+  approval?: Approval;
+  request?: unknown;
+  login?: unknown;
+};
 
 export function reduce(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
@@ -52,7 +67,10 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       // 도는 실행 목록을 덮어쓰지 않고 합친다. reset 뒤 이벤트가 만든 live는 그대로 두고(이벤트가 더 새롭다),
       // 이벤트로 이미 끝난 실행은 다시 넣지 않는다. 합친 뒤에는 ended가 더 필요 없어 비운다.
       let next = mapThreads(state, (t) => ({ ...t, ended: [] }));
+      const rooms = action.runs.filter((r) => r.roomId != null).map((r) => r.id);
+      if (rooms.length) next = { ...next, roomRuns: addRoomRuns(next.roomRuns, rooms) };
       for (const run of action.runs) {
+        if (run.roomId != null) continue;
         const t = state.threads[run.botId];
         if (t?.live[run.id] || t?.ended.includes(run.id)) continue;
         next = update(next, run.botId, (t) => ({ ...t, live: { ...t.live, [run.id]: { text: '', status: run.status } } }));
@@ -77,11 +95,18 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       for (const a of action.approvals) approvals = upsertApproval(approvals, a, runOwner(state, a.runId), fresh);
       return approvals === state.approvals ? state : { ...state, approvals };
     }
+    case 'logins': {
+      // 로그인 요청 목록이나 답·거절 응답. 승인과 같은 규칙: reset 전 응답이면 끝난 상태만 받는다.
+      const fresh = action.epoch === state.epoch;
+      let logins = state.logins;
+      for (const r of action.requests) logins = upsertLogin(logins, r, fresh);
+      return logins === state.logins ? state : { ...state, logins };
+    }
     case 'reset': {
-      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인을 지운다.
-      // REST 응답(runs·tasks·approvals)이 다시 채운다.
+      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인을 지우고, 끝나지 않은 로그인 요청은 숨긴다
+      // (본 기록은 남겨 REST가 끝난 상태를 주면 원래 카드에 보인다). REST 응답(runs·tasks·approvals·logins)이 다시 채운다.
       const next = mapThreads(state, (t) => ({ ...t, loaded: false, live: {}, ended: [], tasks: finishedTasks(t.tasks) }));
-      return { ...next, epoch: state.epoch + 1, approvals: dropPending(state.approvals) };
+      return { ...next, epoch: state.epoch + 1, approvals: dropPending(state.approvals), logins: dropActive(state.logins) };
     }
   }
 }
@@ -90,6 +115,14 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
   if (!raw || typeof raw !== 'object') return state;
   const d = raw as EventData;
   if (typeof d.botId !== 'string') return state;
+  // 단톡방 실행: 실행 id를 기억하고, 그 실행(또는 roomId가 붙은 이벤트)의 글 조각·결과·오류는 1:1 대화에 넣지 않는다
+  // (승인·할 일·로그인 요청·로그인 멈춤은 받는다. 단톡방 봇도 사용자 답을 기다린다).
+  if (name === 'run' && d.run && d.run.roomId != null) {
+    const ended = d.run.status === 'done' || d.run.status === 'failed';
+    const roomRuns = ended ? state.roomRuns.filter((id) => id !== d.run?.id) : addRoomRuns(state.roomRuns, [d.run.id]);
+    return { ...state, roomRuns };
+  }
+  if (!ROOM_PASS.has(name) && (typeof d.roomId === 'number' || state.roomRuns.includes(d.runId))) return state;
   switch (name) {
     case 'user':
       if (!d.message || typeof d.message !== 'object') return state;
@@ -127,11 +160,24 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
       const approvals = upsertApproval(state.approvals, d.approval as Approval, d.botId);
       return approvals === state.approvals ? state : { ...state, approvals };
     }
+    case 'login_request': {
+      // 로그인 요청이 생길 때와 상태가 바뀔 때마다 온다(값은 없다). 카드는 요청한 봇의 대화에 뜬다.
+      const logins = upsertLogin(state.logins, d.request);
+      return logins === state.logins ? state : { ...state, logins };
+    }
+    case 'login_blocked': {
+      // 같은 사이트가 연속으로 실패해 멈췄다. 그 사이트 카드에 멈춤 안내를 띄운다.
+      const logins = markBlocked(state.logins, d.login);
+      return logins === state.logins ? state : { ...state, logins };
+    }
     default:
       // 아직 모르는 이벤트는 무시한다.
       return state;
   }
 }
+
+/** 단톡방 실행에서 와도 받는 이벤트 */
+const ROOM_PASS = new Set(['approval', 'task', 'login_request', 'login_blocked']);
 
 function update(state: ChatState, botId: string, fn: (t: Thread) => Thread): ChatState {
   return { ...state, threads: { ...state.threads, [botId]: fn(state.threads[botId] ?? emptyThread) } };
@@ -145,6 +191,12 @@ function runOwner(state: ChatState, runId: number): string | null {
 
 function mapThreads(state: ChatState, fn: (t: Thread) => Thread): ChatState {
   return { ...state, threads: Object.fromEntries(Object.entries(state.threads).map(([id, t]) => [id, fn(t)])) };
+}
+
+/** 기억할 방 실행은 최근 50개까지(끝난 실행은 run 이벤트로 빠진다) */
+function addRoomRuns(list: number[], ids: number[]): number[] {
+  const add = ids.filter((id) => !list.includes(id));
+  return add.length ? [...list, ...add].slice(-50) : list;
 }
 
 function addEnded(ended: number[], runId: number): number[] {
@@ -178,4 +230,17 @@ export function lastMessage(t: Thread | undefined): Message | undefined {
 /** 이 봇이 답을 기다리거나 쓰는 중인지 */
 export function isBusy(t: Thread | undefined): boolean {
   return !!t && Object.keys(t.live).length > 0;
+}
+
+/** 보내기 실패를 화면에 보일 모양. limit이면 하루 사용 한도를 다 써서 거절된 것이다(사용량 화면으로 가는 길을 함께 보인다). */
+export type SendFailure = { message: string; limit: boolean };
+
+/**
+ * 보내기 오류 → 보일 말. 서버 오류(ApiError: code·message)는 서버 문구를 그대로 쓴다.
+ * 하루 한도를 넘으면 서버가 스트림을 열기 전에 429 daily_limit로 거절한다(server/src/modules/chat/routes.ts의 chat.admit).
+ */
+export function sendFailure(e: unknown): SendFailure {
+  const code = e instanceof Error ? (e as Error & { code?: unknown }).code : undefined;
+  if (typeof code !== 'string') return { message: '보내지 못했어요.', limit: false };
+  return { message: (e as Error).message || '보내지 못했어요.', limit: code === 'daily_limit' };
 }

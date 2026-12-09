@@ -10,6 +10,8 @@ export type Run = {
   /** chat: 사용자가 보낸 메시지, routine: 루틴이 보낸 지시 */
   source: MessageSource;
   status: RunStatus;
+  /** 방에서 돈 실행이면 방 id. 그때 userMessageId·replyMessageId는 그 방 메시지의 seq다. */
+  roomId: number | null;
   userMessageId: number;
   replyMessageId: number | null;
   /** 실패했을 때 사용자에게 보인 오류 문장 */
@@ -23,6 +25,7 @@ type Row = {
   bot_id: string;
   source: MessageSource;
   status: RunStatus;
+  room_id: number | null;
   user_message_id: number;
   reply_message_id: number | null;
   error: string | null;
@@ -49,13 +52,14 @@ export class RunStore {
     now = Date.now(),
     source: MessageSource = 'chat',
     proactive = false,
+    roomId: number | null = null,
   ): Run {
     const r = this.db
       .prepare(
-        `INSERT INTO runs(user_id, bot_id, source, proactive, status, user_message_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)`,
+        `INSERT INTO runs(user_id, bot_id, source, proactive, status, user_message_id, room_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
       )
-      .run(this.userId, botId, source, proactive ? 1 : 0, userMessageId, now, now);
+      .run(this.userId, botId, source, proactive ? 1 : 0, userMessageId, roomId, now, now);
     return this.get(Number(r.lastInsertRowid)) as Run;
   }
 
@@ -133,6 +137,7 @@ function toRun(r: Row): Run {
     botId: r.bot_id,
     source: r.source,
     status: r.status,
+    roomId: r.room_id,
     userMessageId: r.user_message_id,
     replyMessageId: r.reply_message_id,
     error: r.error,
