@@ -43,20 +43,23 @@ export function registerBrowserRoutes(
 
   /**
    * 잡힌 넘겨받기의 화면(SSE). frame: { data(JPEG base64), width, height, at }는 화면이 바뀔 때만 온다.
-   * 넘겨받기가 끝나면 end: { handoff }를 보내고 닫는다. 앱이 느려 쓰기가 밀리면 그동안의 프레임은 버린다(늦은 화면보다 최신 화면).
+   * 넘겨받기가 끝나면 end: { handoff }를 보내고 닫는다. 같은 넘겨받기에 화면을 새로 열면 앞의 연결도 end(그때 handoff는 active)를 받고 닫힌다.
+   * 잡기 전이면 409 not_active, 이미 끝났으면 409 already_decided(입력·돌려주기와 같다).
+   * 앱이 느려 쓰기가 밀리면 그동안의 프레임은 버린다(늦은 화면보다 최신 화면).
    */
   router.get('/v1/browser/handoffs/:id/screen', async ({ req, res, params, user }) => {
     const { handoffs } = scope(user);
-    const h = handoffs.get(id(params));
-    if (!h) throw new AppError('not_found', 'not_found', '없는 넘겨받기예요.');
-    if (h.status !== 'active') throw new AppError('conflict', 'not_active', '먼저 넘겨받기를 시작해 주세요.');
+    const h = handoffs.active(id(params));
     const send = openSse(res);
     const removeChannel = channels.add(req.headers.authorization, res);
     const ping = setInterval(() => {
       if (!res.destroyed && !res.writableEnded) res.write(': ping\n\n');
     }, pingMs);
     let stop: (() => Promise<void>) | undefined;
+    // 화면을 여는 동안 연결이 닫히면(끊김, 로그아웃·서버 종료의 res.end) close가 stop보다 먼저 지나가므로 표시해 둔다.
+    let closed = false;
     res.on('close', () => {
+      closed = true;
       clearInterval(ping);
       removeChannel();
       void stop?.();
@@ -70,6 +73,6 @@ export function registerBrowserRoutes(
         res.end();
       },
     });
-    if (res.destroyed) void stop();
+    if (closed || res.destroyed || res.writableEnded) void stop();
   });
 }

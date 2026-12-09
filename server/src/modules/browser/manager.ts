@@ -232,7 +232,10 @@ export class BrowserProfile {
     this.touch();
   }
 
-  /** 봇에게 돌려준다. 사람이 페이지를 바꿨을 수 있어 ref는 다시 읽어야 한다. */
+  /**
+   * 봇에게 돌려준다. 사람이 페이지를 바꿨을 수 있어 ref는 다시 읽어야 한다.
+   * 대기열에 남은 사람 입력은 실행 직전에 heldBy를 다시 보고 버려지므로, 여기서 모은 글(이미 친 글)이 사람이 친 글 전부다.
+   */
   release(): void {
     this.keepTyped();
     this.heldBy = undefined;
@@ -241,11 +244,14 @@ export class BrowserProfile {
   }
 
   /**
-   * 사람의 입력 한 번(넘겨받은 동안만). 입력한 글은 가림 목록에 넣어 봇에게 주는 글에서 가린다.
+   * 사람의 입력 한 번(넘겨받기 id가 잡고 있는 동안만). 입력한 글은 가림 목록에 넣어 봇에게 주는 글에서 가린다.
+   * 대기열에서 기다리는 동안 돌려줬거나 다른 넘겨받기로 바뀌었으면 넣지 않고 거절한다(돌려준 뒤 친 글은 가림 목록에 못 들어가므로).
    * Playwright 오류 글에 입력이 섞일 수 있어 고정 글로 바꾼다.
    */
-  humanInput(input: HumanInput): Promise<void> {
+  humanInput(input: HumanInput, id: number): Promise<void> {
     return this.run(async () => {
+      if (this.heldBy !== id)
+        throw new AppError('conflict', 'not_held', '넘겨받기가 끝나서 입력을 넣지 않았어요.');
       const page = this.need();
       // 글은 조각마다, 그리고 이어 친 값 전체로 가린다(누르기·다른 키·스크롤이면 한 칸이 끝난 것으로 본다).
       if (input.type === 'text') this.typed += input.text;
@@ -278,6 +284,9 @@ export class BrowserProfile {
       page = next;
       await cdp?.detach().catch(() => {});
       const s = await this.context.newCDPSession(next);
+      // 세션을 만드는 동안 멈췄거나 다른 탭으로 옮겼으면 이 세션은 쓰지 않는다.
+      const gone = () => stopped || page !== next;
+      if (gone()) return void (await s.detach().catch(() => {}));
       cdp = s;
       next.once('close', () => void attach().catch(() => {}));
       s.on('Page.screencastFrame', (f) => {
@@ -287,6 +296,10 @@ export class BrowserProfile {
       });
       const { maxSide: m, quality } = SCREEN;
       await s.send('Page.startScreencast', { format: 'jpeg', quality, maxWidth: m, maxHeight: m });
+      if (gone()) {
+        await s.send('Page.stopScreencast').catch(() => {});
+        await s.detach().catch(() => {});
+      }
     };
     const onPage = () => void attach().catch(() => {});
     this.context.on('page', onPage);

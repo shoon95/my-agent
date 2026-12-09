@@ -55,7 +55,14 @@ export type HandoffBrowser = Pick<
   'closed' | 'hold' | 'release' | 'humanInput' | 'screencast'
 >;
 type Screen = { stop: () => Promise<void>; end: (h: Handoff) => void };
-type Entry = { h: Handoff; browser: HandoffBrowser; resolve: (h: Handoff) => void; screen?: Screen };
+/** screens는 지금까지 연 화면 요청 수(가장 최근 요청만 화면을 갖는다). */
+type Entry = {
+  h: Handoff;
+  browser: HandoffBrowser;
+  resolve: (h: Handoff) => void;
+  screen?: Screen;
+  screens: number;
+};
 
 let lastId = 0;
 const OPEN = new Set<HandoffStatus>(['pending', 'active']);
@@ -103,7 +110,7 @@ export class HandoffService {
       },
     };
     return new Promise((resolve) => {
-      this.entries.set(h.id, { h, browser, resolve });
+      this.entries.set(h.id, { h, browser, resolve, screens: 0 });
       this.prune();
       this.emit(h);
       this.ticker ??= setInterval(() => this.sweep(), 1000);
@@ -123,6 +130,11 @@ export class HandoffService {
     return h && { ...h };
   }
 
+  /** 잡힌(active) 넘겨받기. 없으면 not_found, 잡기 전이면 not_active, 끝났으면 already_decided. */
+  active(id: number): Handoff {
+    return { ...this.entry(id, 'active').h };
+  }
+
   /** 사람이 잡는다. 회원당 하나만 잡을 수 있다. 그동안 봇의 브라우저 도구는 거절된다. */
   start(id: number): Handoff {
     const e = this.entry(id, 'pending');
@@ -136,13 +148,20 @@ export class HandoffService {
     return { ...e.h };
   }
 
-  /** 사람 입력 한 번. 검사를 먼저 하고, 넣으면 무입력 시간을 다시 잰다. 오류 글에 입력 글을 넣지 않는다. */
+  /**
+   * 사람 입력 한 번. 검사를 먼저 하고, 넣으면 무입력 시간을 다시 잰다(아직 잡혀 있을 때만). 오류 글에 입력 글을 넣지 않는다.
+   * 입력이 차례를 기다리는 동안 넘겨받기가 끝나면 브라우저가 넣지 않고, 이미 끝난 넘겨받기로 답한다.
+   */
   async input(id: number, body: unknown): Promise<Handoff> {
     const input = parseInput(body);
     const e = this.entry(id, 'active');
     if (e.browser.closed) return this.end(e, 'closed');
-    await e.browser.humanInput(input);
-    e.h.lastInputAt = this.now();
+    try {
+      await e.browser.humanInput(input, id);
+    } catch (err) {
+      throw e.h.status === 'active' ? err : ENDED();
+    }
+    if (e.h.status === 'active') e.h.lastInputAt = this.now();
     return { ...e.h };
   }
 
@@ -159,18 +178,20 @@ export class HandoffService {
   }
 
   /**
-   * 잡힌 넘겨받기의 화면을 흘린다. 같은 넘겨받기에 화면은 하나만(새로 열면 앞의 것을 닫는다).
-   * 끝나면 end를 부르고 screencast를 멈춘다. 돌려준 함수는 연결이 끊길 때 부른다.
+   * 잡힌 넘겨받기의 화면을 흘린다. 같은 넘겨받기에 화면은 하나만: 새로 열면 앞의 것을 멈추고 end를 부른다
+   * (동시에 들어와도 가장 나중 요청만 남는다). 넘겨받기가 끝나도 end를 부르고 screencast를 멈춘다.
+   * end로 받은 넘겨받기가 아직 active면 다른 화면으로 바뀐 것이다. 돌려준 함수는 연결이 끊길 때 부른다.
    */
   async screen(
     id: number,
     on: { frame: (f: ScreenFrame) => void; end: (h: Handoff) => void },
   ): Promise<() => Promise<void>> {
     const e = this.entry(id, 'active');
+    const seq = ++e.screens;
     await this.closeScreen(e);
     const stop = await e.browser.screencast(on.frame);
     const screen = { stop, end: on.end };
-    if (e.h.status !== 'active') {
+    if (e.h.status !== 'active' || e.screens !== seq) {
       await stop();
       on.end({ ...e.h });
     } else e.screen = screen;
@@ -200,19 +221,19 @@ export class HandoffService {
     if (e.h.status === 'active') e.browser.release();
     Object.assign(e.h, { status, endedAt: this.now() });
     const h = { ...e.h };
-    if (e.screen) {
-      e.screen.end(h);
-      void this.closeScreen(e);
-    }
+    void this.closeScreen(e);
     this.emit(h);
     e.resolve(h);
     return h;
   }
 
+  /** 지금 화면을 닫는다: 연결 쪽에 end(지금 상태)를 알리고 screencast를 멈춘다. */
   private async closeScreen(e: Entry) {
     const s = e.screen;
     e.screen = undefined;
-    await s?.stop().catch(() => {});
+    if (!s) return;
+    s.end({ ...e.h });
+    await s.stop().catch(() => {});
   }
 
   /** 이 회원의 넘겨받기(다른 회원 것은 없는 것으로). status를 주면 그 상태여야 한다. */

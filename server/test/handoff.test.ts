@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import type net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { chromium } from 'playwright';
+import { type BrowserContext, chromium } from 'playwright';
 import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
 import { loadConfig } from '../src/infra/config.ts';
@@ -22,6 +23,8 @@ import {
 } from '../src/modules/browser/handoff.ts';
 import {
   BrowserManager,
+  BrowserProfile,
+  DEFAULT_LIMITS,
   HELD_DENY,
   type HumanInput,
   type ScreenFrame,
@@ -52,7 +55,7 @@ function service() {
   const clock = { now: 1_000_000 };
   const events: Handoff[] = [];
   const svc = new HandoffService({ now: () => clock.now, notify: (e) => events.push(e.handoff) });
-  const ask = (browser: ReturnType<typeof fakeBrowser>) => {
+  const ask = (browser: object) => {
     const wait = svc.ask({
       ...{ browser: browser as unknown as HandoffBrowser, runId: 1, botId: 'assistant' },
       ...{ reason: '사람 확인', site: 'a.example', title: '확인' },
@@ -155,6 +158,7 @@ test('상한·권한: 브라우저당 열린 요청 1개, 회원당 3개, 잡힌
   assert.throws(() => ask(b4), code('too_many_handoffs'));
   await assert.rejects(svc.input(first.id, { type: 'key', key: 'Enter' }), code('not_active'));
   await assert.rejects(svc.screen(first.id, { frame: () => {}, end: () => {} }), code('not_active'));
+  assert.throws(() => svc.active(first.id), code('not_active'));
   svc.start(first.id);
   assert.throws(() => svc.start(second.id), code('handoff_busy'));
   assert.throws(() => svc.start(first.id), code('already_decided'));
@@ -165,7 +169,7 @@ test('상한·권한: 브라우저당 열린 요청 1개, 회원당 3개, 잡힌
   assert.throws(() => other.deny(first.id), code('not_found'));
   await assert.rejects(other.input(first.id, { type: 'key', key: 'Enter' }), code('not_found'));
 
-  // 화면: 새로 열면 앞의 것을 멈추고, 끝나면 end를 알리고 멈춘다.
+  // 화면: 새로 열면 앞의 것을 멈추고 end(아직 active)를 알린다. 넘겨받기가 끝나면 end를 알리고 멈춘다.
   const frames: ScreenFrame[] = [];
   const ends: Handoff[] = [];
   await svc.screen(first.id, { frame: (f) => frames.push(f), end: (h) => ends.push(h) });
@@ -177,9 +181,157 @@ test('상한·권한: 브라우저당 열린 요청 1개, 회원당 3개, 잡힌
   await first.wait;
   assert.deepEqual(
     ends.map((h) => h.status),
-    ['returned'],
+    ['active', 'returned'],
   );
   assert.equal(b1.stops, 2);
+  assert.throws(
+    () => svc.active(first.id),
+    code('already_decided'),
+    '끝난 넘겨받기의 화면은 already_decided',
+  );
+});
+
+test('화면: 같은 넘겨받기에 화면 요청이 겹치면 가장 나중 요청만 남는다. 앞의 것은 멈추고 end를 받는다(어느 쪽이 먼저 열려도)', async () => {
+  const { svc, ask } = service();
+  const b = fakeBrowser();
+  for (const order of [
+    [0, 1],
+    [1, 0],
+  ]) {
+    const opening: (() => void)[] = [];
+    const stopped: number[] = [];
+    b.screencast = () =>
+      new Promise((resolve) => {
+        const k = opening.length + 1;
+        opening.push(() => resolve(async () => void stopped.push(k)));
+      });
+    const { wait, id } = ask(b);
+    svc.start(id);
+    const ends: [number, string][] = [];
+    const open = (k: number) => svc.screen(id, { frame: () => {}, end: (h) => ends.push([k, h.status]) });
+    const views = [open(1), open(2)];
+    for (let i = 0; i < 10 && opening.length < 2; i++) await new Promise((r) => setImmediate(r));
+    assert.equal(opening.length, 2, '두 요청 모두 화면을 열기 시작한다');
+    for (const k of order) {
+      opening[k]?.();
+      await views[k];
+    }
+    assert.deepEqual(stopped, [1], `${order}: 앞 요청의 화면은 멈춘다`);
+    assert.deepEqual(ends, [[1, 'active']], `${order}: 앞 요청의 연결은 end를 받고 닫힌다`);
+    svc.done(id);
+    await wait;
+    assert.deepEqual(stopped, [1, 2], `${order}: 끝나면 남은 화면도 멈춘다`);
+    assert.deepEqual(ends, [
+      [1, 'active'],
+      [2, 'returned'],
+    ]);
+  }
+});
+
+/** BrowserProfile용 가짜 탭·CDP 세션·컨텍스트(실제 Chromium 없이 차례와 가림을 본다) */
+function fakePage() {
+  const page = Object.assign(new EventEmitter(), {
+    body: '',
+    keyboard: {
+      type: async (t: string) => {
+        page.body += t;
+      },
+      press: async () => {},
+    },
+    mouse: { click: async () => {}, wheel: async () => {} },
+    evaluate: async () => `입력: ${page.body}`,
+    title: async () => '확인',
+    url: () => 'https://a.example/',
+    waitForLoadState: async () => {},
+    close: async () => {},
+  });
+  return page;
+}
+function fakeContext() {
+  const pages = [fakePage()];
+  const sessions: { page: unknown; sent: string[]; detached: boolean }[] = [];
+  /** gate가 켜져 있으면 새 CDP 세션은 open()을 부를 때까지 만들어지지 않는다. */
+  const gate = { on: false, open: [] as (() => void)[] };
+  const context = Object.assign(new EventEmitter(), {
+    setDefaultNavigationTimeout: () => {},
+    setDefaultTimeout: () => {},
+    pages: () => pages,
+    close: async () => {},
+    newCDPSession: (page: unknown) =>
+      new Promise((resolve) => {
+        const s = Object.assign(new EventEmitter(), {
+          page,
+          sent: [] as string[],
+          detached: false,
+          send: async (m: string) => void s.sent.push(m),
+          detach: async () => void Object.assign(s, { detached: true }),
+        });
+        sessions.push(s);
+        if (gate.on) gate.open.push(() => resolve(s));
+        else resolve(s);
+      }),
+  });
+  const profile = new BrowserProfile(context as unknown as BrowserContext, DEFAULT_LIMITS, () => {});
+  return { context, pages, sessions, gate, profile };
+}
+const ticks = async (n = 10) => {
+  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+};
+
+test('돌려주기 전에 차례를 기다리던 사람 입력은 넣지 않는다: X·K·7·Q를 빠르게 보내고 바로 돌려줘도 봇이 읽는 글에 친 글이 없다', async () => {
+  const { profile, pages } = fakeContext();
+  const { svc, ask } = service();
+  const { wait, id } = ask(profile);
+  svc.start(id);
+  await svc.input(id, { type: 'text', text: 'X' });
+  await svc.input(id, { type: 'text', text: 'K' });
+  const late = ['7', 'Q'].map((text) => svc.input(id, { type: 'text', text }));
+  svc.done(id);
+  const results = await Promise.allSettled(late);
+  assert.equal((await wait).status, 'returned');
+  const out = await profile.current();
+  assert.ok(!out.includes('XK7Q'), `봇이 읽는 글에 사람이 친 글이 있다: ${out}`);
+  assert.equal(pages[0]?.body, 'XK', '돌려준 뒤에는 입력을 넣지 않는다');
+  for (const r of results)
+    assert.ok(
+      r.status === 'rejected' && code('already_decided')(r.reason),
+      '늦은 입력은 이미 끝난 넘겨받기로 답한다',
+    );
+  assert.equal(svc.get(id)?.lastInputAt, svc.get(id)?.startedAt, '끝난 뒤 입력 시각을 바꾸지 않는다');
+  await profile.close();
+});
+
+test('화면: 탭이 바뀌어 새 CDP 세션을 만드는 동안 더 새 탭으로 옮겼거나 멈췄으면 그 세션은 화면을 켜지 않고 떼어 낸다', async () => {
+  const { context, pages, sessions, gate, profile } = fakeContext();
+  const stop = await profile.screencast(() => {});
+  assert.deepEqual(sessions[0]?.sent, ['Page.startScreencast']);
+  gate.on = true;
+  // 1) 팝업 두 개가 잇달아 열린다. 나중 탭의 세션이 먼저 만들어지고, 앞 탭의 세션은 그 뒤에 온다.
+  for (const n of [1, 2]) {
+    pages.push(fakePage());
+    context.emit('page', pages[n]);
+    await ticks();
+  }
+  assert.equal(gate.open.length, 2);
+  gate.open[1]?.();
+  await ticks();
+  gate.open[0]?.();
+  await ticks();
+  const [, s2, s3] = sessions;
+  assert.deepEqual([s3?.page, s3?.sent, s3?.detached], [pages[2], ['Page.startScreencast'], false]);
+  assert.equal(s2?.detached, true, '앞 탭의 늦은 세션은 떼어 낸다');
+  assert.ok(!s2?.sent.includes('Page.startScreencast'), '앞 탭의 늦은 세션은 화면을 켜지 않는다');
+  // 2) 탭이 또 바뀌어 세션을 만드는 중에 화면을 멈춘다.
+  pages.push(fakePage());
+  context.emit('page', pages[3]);
+  await ticks();
+  await stop();
+  gate.open[2]?.();
+  await ticks();
+  const s4 = sessions[3];
+  assert.equal(s4?.detached, true, '멈춘 뒤 만들어진 세션은 떼어 낸다');
+  assert.ok(!s4?.sent.includes('Page.startScreencast'), '멈춘 뒤 만들어진 세션은 화면을 켜지 않는다');
+  await profile.close();
 });
 
 test('사람이 조작 중이면 그 봇의 브라우저 도구를 모두 거절한다(다른 봇은 그대로)', () => {
@@ -379,6 +531,12 @@ test(
       assert.equal((done.body.handoff as Handoff).status, 'returned');
       for (let i = 0; i < 100 && !view.ends.length; i++) await new Promise((r) => setTimeout(r, 20));
       assert.equal(view.ends[0]?.handoff.status, 'returned', '화면 스트림은 end를 보내고 닫힌다');
+      const late = await call('GET', `${h}/${req.id}/screen`, token);
+      assert.deepEqual(
+        [late.status, (late.body.error as { code: string }).code],
+        [409, 'already_decided'],
+        '끝난 넘겨받기의 화면은 입력·돌려주기처럼 already_decided',
+      );
 
       // 4) 봇은 돌려받은 지금 페이지 요약을 받는다(사람이 넣은 글은 가린다). 이어서 읽을 수 있다.
       const out = await doing;
