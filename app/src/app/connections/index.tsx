@@ -3,17 +3,29 @@ import { useCallback } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { botsUsing } from '@/features/connections/form';
-import { type Connection, useConnectionList } from '@/features/connections/hooks';
-import { ConnectionRow, ConnectionsEmpty } from '@/features/connections/parts';
+import { type Connection, useConnectGoogle, useConnectionList } from '@/features/connections/hooks';
+import { ConnectionRow, ConnectionsEmpty, GoogleConnect } from '@/features/connections/parts';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { Button, LoadFailed, ScreenHeader } from '@/shared/ui/ui';
 
-/** 연결 목록: 바깥 서비스(MCP 서버)마다 이름, 호스트, 켜짐, 도구·봇 수, 받은 때. 누르면 연결 화면, 아래에서 새 연결을 더한다. */
+/**
+ * 연결 목록: 바깥 서비스(MCP 서버·Google 계정)마다 이름, 호스트(Google은 계정), 켜짐, 도구·봇 수, 받은 때. 누르면 연결 화면.
+ * 아래에서 Google 계정을 연결하거나(만들고 바로 로그인 → 연결 화면) MCP 서버를 더한다.
+ */
 export default function Connections() {
   const c = useTheme();
   const { connections, bots, loading, failed, reload } = useConnectionList();
   const open = useCallback((id: number) => router.push({ pathname: '/connections/[id]', params: { id: String(id) } }), []);
   const add = useCallback(() => router.push('/connections/new'), []);
+  const g = useConnectGoogle();
+  const connectGoogle = async () => {
+    const r = await g.connect();
+    if (!r) return;
+    reload();
+    const params = { id: String(r.id), oauth: r.outcome, ...(r.problem ? { problem: r.problem } : {}), ...(r.code ? { code: r.code } : {}) };
+    router.push({ pathname: '/connections/[id]', params });
+  };
+  const google = <GoogleConnect onPress={() => void connectGoogle()} busy={g.busy} error={g.error} />;
   const now = Date.now();
 
   const renderItem = useCallback(
@@ -40,11 +52,12 @@ export default function Connections() {
             ) : null}
           </View>
         }
-        ListEmptyComponent={connections ? <ConnectionsEmpty onAdd={add} /> : failed ? undefined : <ActivityIndicator color={c.accent} style={{ padding: space.xl }} />}
+        ListEmptyComponent={connections ? <ConnectionsEmpty onAdd={add} google={google} /> : failed ? undefined : <ActivityIndicator color={c.accent} style={{ padding: space.xl }} />}
         ListFooterComponent={
           connections?.length ? (
-            <View style={{ paddingTop: space.lg }}>
-              <Button label="연결 추가" variant="outline" onPress={add} />
+            <View style={{ paddingTop: space.lg, gap: space.md }}>
+              {google}
+              <Button label="MCP 서버 추가" variant="outline" onPress={add} />
             </View>
           ) : undefined
         }
