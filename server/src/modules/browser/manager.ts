@@ -395,6 +395,9 @@ export class BrowserProfile {
       const squeezed = v.replace(/\s+/g, ' ');
       for (const w of [v, squeezed, squeezed.trim()])
         if (w) for (const x of [w, escaped(w), doubled(w), doubled(escaped(w))]) all.add(x);
+      // 주소(GET 폼 제출, 링크)에 들어간 모양: 퍼센트 인코딩과 폼 인코딩(공백은 +, !'()~*도 %XX). 16진수 대·소문자 둘 다.
+      for (const x of [encodeURIComponent(v), formEncoded(v)])
+        if (x !== v) for (const y of [x, x.replace(/%[0-9A-F]{2}/g, (h) => h.toLowerCase())]) all.add(y);
     }
     return [...all].sort((a, b) => b.length - a.length);
   }
@@ -738,6 +741,12 @@ async function frameText(frame: Frame): Promise<string> {
   });
   return `${inPage}\n${frame.url()}`;
 }
+
+/** application/x-www-form-urlencoded 모양(브라우저가 GET 폼을 주소에 붙일 때) */
+const formEncoded = (v: string) =>
+  encodeURIComponent(v)
+    .replace(/[!'()~*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%20/g, '+');
 
 /**
  * aria 스냅샷 줄 머리: 들여쓰기와 "- 역할", 따옴표 이름(있으면), 상태 표시([level=1] 등), 그 뒤 첫 [ref=…]. 나머지는 페이지 글.

@@ -1074,6 +1074,12 @@ test(
           page('조용', '<form method=post action=/done><input name=c autocomplete=one-time-code></form>'),
         );
       if (req.url === '/done') return html(res, page('끝', '<p>확인됐어요</p>'));
+      if (req.url === '/getcode')
+        return html(
+          res,
+          page('주소 코드', '<form method=get action=/got><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url?.startsWith('/got?')) return html(res, page('받음', `<a href="${req.url}">다시</a>`));
       if (req.url === '/quote')
         return html(
           res,
@@ -1139,6 +1145,15 @@ test(
       const quoted = await p.read();
       assert.match(quoted, /- 'button "오류: /, '작은따옴표로 감싼 줄을 만든다');
       assert.ok(!/q\\?"\\?\\?z9|It''s|It's/.test(quoted), quoted.slice(0, 500));
+      // GET 폼으로 낸 코드는 주소에 인코딩돼 남는다(+ → %2B, 공백 → +). 요약·읽기의 주소와 링크에서 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const got = await p.fillCode(origin, 'a+b c!(9)');
+      const gotRead = await p.read();
+      for (const out of [got.page, gotRead]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['a+b', 'a%2Bb', 'a%2bb', '%289%29', 'c!(9)'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
 
       // 새로 열면 다시 찍을 수 있지만, 하위 프레임에 비밀 코드가 보이면 찍지 않는다.
       await p.open(await b.url(s.port, '/'));
