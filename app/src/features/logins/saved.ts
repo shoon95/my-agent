@@ -34,10 +34,13 @@ export function historyLine(r: Pick<LoginRequest, 'kind' | 'status' | 'createdAt
 }
 
 /**
- * 지우기 응답이 온 뒤 할 일. 지웠고 이 상세 화면이 아직 보이는 중일 때만 뒤로 간다(응답 전에 사용자가 목록으로
- * 돌아갔으면 그 자리에 둔다. 다시 뒤로 가면 목록 앞 화면까지 밀려난다). 못 지웠으면 오류를 보인다.
+ * 지우기 응답이 온 뒤 할 일. 못 지웠으면 오류를 보인다.
+ * - 상세 화면이 열려 있고 보이는 중: 뒤로 간다.
+ * - 열려 있지만 다른 화면에 가려짐: 뒤로 가지 않고(가린 화면이 닫힌다) 지운 결과를 화면에 반영한다(refresh).
+ * - 이미 닫힘(응답 전에 목록으로 돌아감): 아무것도 하지 않는다. 다시 뒤로 가면 목록 앞 화면까지 밀려난다.
  */
-export function afterRemove(removed: boolean, stillHere: boolean): 'back' | 'stay' | 'error' {
+export function afterRemove(removed: boolean, open: boolean, focused: boolean): 'back' | 'refresh' | 'stay' | 'error' {
   if (!removed) return 'error';
-  return stillHere ? 'back' : 'stay';
+  if (!open) return 'stay';
+  return focused ? 'back' : 'refresh';
 }

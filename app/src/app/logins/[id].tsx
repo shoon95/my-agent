@@ -37,9 +37,17 @@ export default function SavedLoginScreen() {
     busy.current = true;
     setRemoving(true);
     setError(null);
-    const next = afterRemove(await removeSaved(), shown.current && nav.isFocused());
+    const next = afterRemove(await removeSaved(), shown.current, nav.isFocused());
     if (next === 'back') return goBack('/logins');
     if (next === 'stay') return;
+    if (next === 'refresh') {
+      // 가려진 채 지웠다: 확인창·로딩을 풀고 다시 읽어, 돌아오면 '없는 저장 로그인' 안내가 보이게 한다.
+      setConfirm(false);
+      setRemoving(false);
+      busy.current = false;
+      reload();
+      return;
+    }
     setError('지우지 못했어요. 다시 해 주세요.');
     setRemoving(false);
     busy.current = false;

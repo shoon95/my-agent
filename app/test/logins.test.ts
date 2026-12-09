@@ -263,12 +263,17 @@ test('저장된 로그인 표시: 저장 방식, 실패·멈춤, 마지막 사�
 
 test('지우기 뒤 이동: 상세 화면이 아직 보일 때만 뒤로 가고, 응답 전에 목록으로 돌아갔으면 그 자리에 둔다', async () => {
   const { afterRemove } = await import('../src/features/logins/saved.ts');
-  assert.equal(afterRemove(true, true), 'back');
-  assert.equal(afterRemove(true, false), 'stay', '응답 전에 목록으로 돌아갔으면 연결 화면까지 밀려나지 않는다');
-  assert.equal(afterRemove(false, true), 'error');
-  assert.equal(afterRemove(false, false), 'error');
+  assert.equal(afterRemove(true, true, true), 'back');
+  assert.equal(afterRemove(true, false, false), 'stay', '응답 전에 목록으로 돌아갔으면 연결 화면까지 밀려나지 않는다');
+  assert.equal(afterRemove(true, true, false), 'refresh', '알림 등으로 가려졌으면 뒤로 가지 않고 지운 결과를 반영한다');
+  for (const [open, focused] of [[true, true], [true, false], [false, false]])
+    assert.equal(afterRemove(false, open, focused), 'error');
   // 상세 화면은 이 판단을 거쳐서만 뒤로 간다(화면이 닫혔거나 가려졌는지 함께 넘긴다).
   const screen = readFileSync(join(import.meta.dirname, '../src/app/logins/[id].tsx'), 'utf8');
-  assert.match(screen, /afterRemove\(await removeSaved\(\), shown\.current && nav\.isFocused\(\)\)/);
+  assert.match(screen, /afterRemove\(await removeSaved\(\), shown\.current, nav\.isFocused\(\)\)/);
+  // 가려진 채 지웠으면 확인창·로딩·두 번 누름 막기를 풀고 다시 읽는다.
+  const refresh = screen.slice(screen.indexOf("if (next === 'refresh')"), screen.indexOf("setError('지우지"));
+  for (const step of ['setConfirm(false)', 'setRemoving(false)', 'busy.current = false', 'reload()'])
+    assert.ok(refresh.includes(step), `refresh에서 ${step}`);
   assert.doesNotMatch(screen, /if \(await removeSaved\(\)\) return goBack/);
 });
