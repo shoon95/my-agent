@@ -95,10 +95,12 @@ export class RoomService {
       if (!me) continue;
       turns += 1;
       const saved: { message?: RoomMessage } = {};
+      const recent = this.store.messages(roomId, RECENT);
       const run = await this.deps.chat.sendToRoom(me.id, {
         roomId,
         seq: next.replyTo,
-        prompt: roomPrompt(room, me, members, this.store.messages(roomId, RECENT), next.replyTo),
+        prompt: roomPrompt(room, me, members, recent, next.replyTo),
+        fromRuns: recent.flatMap((m) => (m.runId === null ? [] : [m.runId])),
         saveReply: (botId, text, runId) => {
           saved.message = this.store.add(roomId, { role: 'bot', botId, text, replyTo: next.replyTo, runId });
           return saved.message.seq;

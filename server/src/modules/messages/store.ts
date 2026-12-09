@@ -133,19 +133,38 @@ export class Store {
 
   private privateKey = (botId: string) => `session-private:${this.userId}:${botId}`;
 
-  /** 이 봇의 이어 갈 대화가 연결 서비스의 개인 내용(메일·파일 등)을 읽었는지 */
+  /**
+   * 이 봇의 이어 갈 대화가 연결 서비스의 개인 내용(메일·파일 등)을 읽었을 수 있는지.
+   * 표시가 없으면(이 표시가 생기기 전에 시작한 대화) 읽었다고 본다. 새 대화는 시작할 때 '읽지 않음'('0')을 적는다.
+   */
   sessionReadPrivate(botId: string): boolean {
-    return this.db.prepare('SELECT 1 FROM kv WHERE k = ?').get(this.privateKey(botId)) !== undefined;
+    const r = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(this.privateKey(botId)) as
+      | { v: string }
+      | undefined;
+    return r?.v !== '0';
   }
 
-  /** 대화의 개인 내용 표시를 켜거나 끈다. 대화 세션을 지우면(clearSession) 함께 지운다. */
+  /** 대화의 개인 내용 표시를 적는다('1' 읽음, '0' 읽지 않음). 대화 세션을 지우면(clearSession) 함께 지운다. */
   setSessionReadPrivate(botId: string, on: boolean): void {
-    if (on)
-      this.db
-        .prepare("INSERT INTO kv(k, v) VALUES (?, '1') ON CONFLICT(k) DO NOTHING")
-        .run(this.privateKey(botId));
-    else this.db.prepare('DELETE FROM kv WHERE k = ?').run(this.privateKey(botId));
+    this.db
+      .prepare('INSERT INTO kv(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v')
+      .run(this.privateKey(botId), on ? '1' : '0');
   }
+
+  /** 단톡방 실행이 개인 내용을 읽었다고 적는다. 그 실행의 답이 다음 봇의 프롬프트에 들어가면 처음부터 올린다. */
+  markRunReadPrivate(runId: number): void {
+    this.db.prepare("INSERT INTO kv(k, v) VALUES (?, '1') ON CONFLICT(k) DO NOTHING").run(this.runKey(runId));
+  }
+
+  /** 이 실행들 중 개인 내용을 읽은 것이 있는지 */
+  runsReadPrivate(runIds: readonly number[]): boolean {
+    if (!runIds.length) return false;
+    const keys = runIds.map((id) => this.runKey(id));
+    const sql = `SELECT 1 FROM kv WHERE k IN (${keys.map(() => '?').join(', ')}) LIMIT 1`;
+    return this.db.prepare(sql).get(...keys) !== undefined;
+  }
+
+  private runKey = (runId: number) => `run-private:${this.userId}:${runId}`;
 
   getSession(botId: string): string | undefined {
     const r = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(`session:${this.userId}:${botId}`) as

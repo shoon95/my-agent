@@ -354,3 +354,27 @@ test('하루 한도를 다 썼으면 방 메시지는 남기지 않고 429 daily
   assert.equal(t.events.length, 0);
   assert.equal(t.runner.calls.length, 0);
 });
+
+test('개인 내용을 읽은 봇의 답이 다음 봇 프롬프트에 들어가면 다음 봇은 처음부터 바깥으로 보내는 도구를 올린다', async () => {
+  const t = setup((bot) => `${bot} 답`);
+  const orig = t.runner.next;
+  // 리서처(첫 차례)가 연결 서비스 도구로 메일을 읽었다.
+  t.runner.next = (opts, n) => {
+    if (n === 1) opts.onReadPrivate?.();
+    return orig(opts, n);
+  };
+  const r = t.room();
+  await t.service.send(r.id, { text: '@리서처 찾고 @작가 정리해 줘' }).done;
+  assert.deepEqual(
+    t.runner.calls.map((c) => c.readPrivate),
+    [false, true],
+  );
+  // 개인 내용을 읽지 않은 방의 차례는 올리지 않는다.
+  const quiet = setup((bot) => `${bot} 답`);
+  const q = quiet.room();
+  await quiet.service.send(q.id, { text: '@리서처 찾고 @작가 정리해 줘' }).done;
+  assert.deepEqual(
+    quiet.runner.calls.map((c) => c.readPrivate),
+    [false, false],
+  );
+});
