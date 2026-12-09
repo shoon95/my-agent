@@ -69,6 +69,7 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [BROWSER_TOOLS.click]: { default: 'review', floor: 'review' },
   [BROWSER_TOOLS.type]: { default: 'review', floor: 'review' },
   // 로그인·인증 코드는 사용자가 앱 카드에서 값을 보내는 것 자체가 승인이다(저장한 로그인은 사용자가 저장을 고른 사이트에만).
+  // 사용자 결정(2026-12-09): 카드 띄우기와 저장한 비밀번호로 다시 로그인하기 모두 묻지 않고 바로 한다(always).
   [BROWSER_TOOLS.login]: { default: 'always', floor: 'always' },
   [BROWSER_TOOLS.code]: { default: 'always', floor: 'always' },
 };
