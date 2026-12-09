@@ -10,7 +10,7 @@ import { type GateCall, ToolPolicy } from '../src/adapters/claude/runner.ts';
 import { AppError } from '../src/core/errors.ts';
 import { openDb } from '../src/infra/db.ts';
 import { ApprovalService } from '../src/modules/approvals/service.ts';
-import { BROWSER_TOOLS as T } from '../src/modules/bots/permissions.ts';
+import { BROWSER_TOOLS as T, TOOL_RULES } from '../src/modules/bots/permissions.ts';
 import { BotRegistry, botOptions } from '../src/modules/bots/registry.ts';
 import {
   type BrowserLimits,
@@ -25,6 +25,7 @@ import {
   browserTools,
   checkBrowserCall,
   describeBrowserCall,
+  withBrowserGrants,
 } from '../src/modules/browser/tools.ts';
 import { ChatService } from '../src/modules/chat/service.ts';
 import { Store } from '../src/modules/messages/store.ts';
@@ -90,7 +91,7 @@ test('검사: 모든 호출에 부른 봇을 채우고, 누르기·입력은 지
   assert.ok('input' in (checkBrowserCall(ctx, T.type, { ref: 'e2', text: '날씨' }, 'a') ?? {}));
 });
 
-test('단계: 브라우저 도구는 봇 설정에 적은 것만 쓰고(기본 꺼짐), 열기를 봇마다 바로로 풀 수 있고, 누르기·입력은 review로 승인 카드에 페이지·요소를 보인다', async () => {
+test('단계: 브라우저 도구는 적지 않아도 모든 봇이 기본으로 쓰고, 열기를 봇마다 바로로 풀 수 있고, 누르기·입력은 review로 승인 카드에 페이지·요소를 보인다', async () => {
   const calls: GateCall[] = [];
   const policy = new ToolPolicy({
     // 누르기 always는 하한(review)보다 느슨해서 review로 올린다.
@@ -108,8 +109,8 @@ test('단계: 브라우저 도구는 봇 설정에 적은 것만 쓰고(기본 �
   });
   assert.deepEqual(
     policy.toolsOf().sort(),
-    [T.click, T.open, T.type].sort(),
-    '적지 않은 브라우저 도구는 열지 않는다',
+    Object.values(T).sort(),
+    '적지 않은 브라우저 도구도 기본 단계로 열린다',
   );
   assert.deepEqual(await policy.decide(T.open, { url: 'https://a.example' }), {
     behavior: 'allow',
@@ -126,7 +127,12 @@ test('단계: 브라우저 도구는 봇 설정에 적은 것만 쓰고(기본 �
     message: PASSWORD_DENY,
   });
   assert.equal(calls.length, 2, '비밀번호 칸은 묻지도 않고 거절');
-  assert.equal((await policy.decide(T.read, {})).behavior, 'deny', '적지 않은 도구는 거절');
+  assert.equal(
+    (await policy.decide(T.read, {})).behavior,
+    'allow',
+    '적지 않은 읽기도 기본 단계(always)로 바로',
+  );
+  assert.equal(calls.length, 2, '읽기는 묻지 않는다');
 });
 
 test('누르기 검토: 가벼운 모델이 ASK거나 답하지 못하면 승인 카드로 올리고, 카드에 페이지·요소 설명이 붙는다', async () => {
@@ -172,7 +178,7 @@ test('누르기 검토: 가벼운 모델이 ASK거나 답하지 못하면 승인
   }
 });
 
-test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 선택지에 한국어 이름이 있다. 열기 기본은 review, 누르기를 always로 둘 수 없다', () => {
+test('봇 설정: 기본 봇 설정에는 브라우저 도구가 적혀 있지 않고, 편집 화면 선택지에 한국어 이름이 있다. 열기 기본은 review, 누르기를 always로 둘 수 없다', () => {
   const bots = new BotRegistry(openDb(':memory:'), 1);
   for (const b of bots.list()) assert.ok(!b.tools.some((g) => g.name.startsWith('mcp__browser__')), b.id);
   const options = botOptions().tools.filter((t) => t.name.startsWith('mcp__browser__'));
@@ -187,6 +193,23 @@ test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 
     () => bots.update('researcher', below),
     (e: AppError) => e.code === 'below_floor',
   );
+});
+
+test('기본으로 열림: 적지 않은 브라우저 도구는 모든 봇에서 기본 단계로 열리고, block으로 끈 것은 막히며 하한보다 느슨하면 올린다', () => {
+  const open = withBrowserGrants([]);
+  assert.equal(open.length, 6);
+  for (const g of open) assert.equal(g.level, TOOL_RULES[g.name]?.default, g.name);
+  const set = withBrowserGrants([
+    { name: T.click, level: 'always' },
+    { name: T.type, level: 'block' },
+    { name: 'WebSearch', level: 'always' },
+  ]);
+  const level = (n: string) => set.find((g) => g.name === n)?.level;
+  assert.equal(level(T.click), 'review', '하한(review)으로 올린다');
+  assert.equal(level(T.type), 'block', '사용자가 끈 도구는 막힌다');
+  assert.equal(level(T.read), 'always');
+  assert.equal(level('WebSearch'), 'always', '다른 도구는 그대로');
+  assert.equal(set.filter((g) => g.name.startsWith('mcp__browser__')).length, 6);
 });
 
 test('승인 카드: 열기는 열려는 주소를 보여 준다', () => {

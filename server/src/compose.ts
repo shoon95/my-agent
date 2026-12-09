@@ -174,7 +174,7 @@ export function createApp(
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
       // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
-      // 봇 브라우저 도구도 여기서 준다(봇 설정에 적은 봇만 쓴다).
+      // 봇 브라우저 도구도 여기서 준다(모든 봇이 기본으로 쓰고, 봇 설정에서 끌 수 있다).
       connectionKits: async (botIds, botId) => [
         ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId })] : []),
         ...(await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),

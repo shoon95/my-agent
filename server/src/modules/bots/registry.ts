@@ -40,7 +40,7 @@ export type BotInput = Partial<
 /**
  * 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다.
  * 루틴 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
- * 브라우저 도구는 적은 봇만 쓴다(로그인이 남는 봇 브라우저라 사용자가 고른 봇에게만 준다).
+ * 브라우저 도구도 적지 않아도 기본 단계로 열린다(사용자 결정: 모든 봇이 기본으로 쓴다). 끄려면 block으로 적는다.
  */
 export const AVAILABLE_TOOLS: readonly string[] = [
   ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
