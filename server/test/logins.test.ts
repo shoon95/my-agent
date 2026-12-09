@@ -183,6 +183,11 @@ test('거절·만료되면 기다리던 쪽이 그 상태로 풀리고, 서버�
   assert.equal(((await denied) as { status: string }).status, 'denied');
   const expired = await ask(logins);
   assert.equal((expired as { status: string }).status, 'expired');
+  // 타이머가 먼저 expired로 닫은 요청에 틀린 값(빈 값)으로 답해도 입력 오류가 아니라 이미 끝났다고 답한다.
+  assert.throws(
+    () => logins.answer(expired.id, { username: '', password: '' }),
+    (e: AppError) => e.code === 'already_decided',
+  );
   // 만료 타이머가 늦어져 아직 pending이어도 기한이 지났으면 값을 넘기지 않고 expired로 닫는다.
   const late = ask(logins);
   const lateId = pendingId(events);

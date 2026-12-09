@@ -168,8 +168,11 @@ export class LoginService {
   answer(id: number, body: unknown, now = Date.now()): LoginRequest | undefined {
     const req = this.get(id);
     if (!req) return undefined;
+    // 끝난 요청(만료·거절·답함)은 입력 검사보다 먼저 409로 답한다(앱이 입력 오류로 안내하지 않게).
+    if (req.status !== 'pending')
+      throw new AppError('conflict', 'already_decided', '이미 처리된 로그인 요청이에요.');
     // 만료 타이머가 늦어도 기한이 지난 요청에는 값을 넘기지 않는다. 입력 검사보다 먼저 봐서 늘 만료로 답한다.
-    if (req.status === 'pending' && now >= req.expiresAt) {
+    if (now >= req.expiresAt) {
       this.close(id, 'expired', now);
       throw new AppError('conflict', 'already_decided', '기한이 지난 로그인 요청이에요.');
     }
