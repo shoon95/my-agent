@@ -107,7 +107,7 @@ export type App = {
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
  * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴·하루 한도가 그 시계를 쓴다(테스트용).
- * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
+ * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록·로그인·Google 호출에 그 함수를 쓴다(테스트용).
  * githubFetch를 주면 PR 모아 보기 도구가 GitHub을 읽을 때 그 함수를 쓴다(테스트용).
  */
 export function createApp(
@@ -137,6 +137,7 @@ export function createApp(
     allowPrivateHosts: config.mcpAllowPrivateHosts,
     lookup: opts.lookup,
   };
+  const mcpOpts = { fetch: opts.mcpFetch };
   const limits = new DailyLimits(db, { defaultUsd: config.dailyLimitUsd, timeZone: config.timezone, now });
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
@@ -153,7 +154,7 @@ export function createApp(
     if (workspaceRoot) fs.mkdirSync(cwd, { recursive: true });
     const store = new Store(db, user.id);
     const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd });
-    const connections = new ConnectionStore(db, user.id, vault, urlPolicy, { fetch: opts.mcpFetch });
+    const connections = new ConnectionStore(db, user.id, vault, urlPolicy, mcpOpts, config.google);
     // 봇 도구 설정에 연결 도구(mcp__c<id>__<도구>)를 적을 수 있다. 단계 규칙은 받아 둔 도구 목록의 힌트를 따른다.
     const bots = new BotRegistry(db, user.id, {
       mainModel: config.mainModel,
@@ -197,9 +198,9 @@ export function createApp(
         githubToolKit({ projects: () => projects.list(), token: githubToken, fetch: opts.githubFetch }),
       ],
       botBlock: (botId) => skillBlock(skills.forBot(botId)),
-      // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
+      // 봇이 고른 켜진 바깥 연결(MCP·Google). MCP 토큰은 실행 직전에 풀어 헤더로만, Google은 도구 호출마다 받는다.
       connectionKits: async (botIds, botId) =>
-        (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
+        (await connections.forRun(botIds)).map((c) => connectionKit(c, botId, config.timezone)),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.

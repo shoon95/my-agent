@@ -39,6 +39,14 @@ export function registerConnectionRoutes(
     scope(user).connections.create(await readJson(req)),
   );
 
+  /**
+   * 새 Google 연결 {name?} → {connection, toolsError: null}. 이어서 oauth/start로 Google 계정에 로그인한다.
+   * 운영자가 Google 클라이언트를 설정하지 않았으면 503 google_unavailable.
+   */
+  router.post('/v1/connections/google', async ({ req, user }) =>
+    scope(user).connections.createGoogle(await readJson(req), now()),
+  );
+
   /** 도구 목록을 다시 받는다 → {connection, toolsError}. 받지 못해도 200이고 전 목록은 그대로다. */
   router.post('/v1/connections/:id/refresh', ({ params, user }) =>
     scope(user).connections.refresh(Number(params.id)),
