@@ -30,6 +30,10 @@ import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
 import { registerPushRoutes } from './modules/push/routes.ts';
 import { type FetchLike, PushSender, PushTokens, pushFor } from './modules/push/service.ts';
+import { pickByJudge } from './modules/rooms/pick.ts';
+import { registerRoomRoutes } from './modules/rooms/routes.ts';
+import { RoomService } from './modules/rooms/service.ts';
+import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
 import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
@@ -40,6 +44,7 @@ import { registerSettingsRoutes } from './modules/settings/routes.ts';
 import { registerStatusRoutes } from './modules/status/routes.ts';
 import { registerTaskRoutes } from './modules/tasks/routes.ts';
 import { TaskStore } from './modules/tasks/store.ts';
+import { DailyLimits } from './modules/usage/limit.ts';
 import { registerUsageRoutes } from './modules/usage/routes.ts';
 import { Vault } from './modules/vault/service.ts';
 
@@ -58,6 +63,9 @@ export type Scope = {
   routines: RoutineStore;
   /** 바깥 서비스 연결(MCP)과 봇별로 고른 연결 */
   connections: ConnectionStore;
+  /** 단톡방(나와 여러 봇)과 방 대화 */
+  rooms: RoomStore;
+  roomChat: RoomService;
 };
 
 export type App = {
@@ -74,11 +82,13 @@ export type App = {
   closeEvents: () => void;
   /** 열린 봇 브라우저를 모두 닫는다(서버를 멈출 때). */
   closeBrowsers: () => Promise<void>;
+  /** 회원별 하루 사용 한도 */
+  limits: DailyLimits;
 };
 
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
- * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴이 그 시계를 쓴다(테스트용).
+ * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴·하루 한도가 그 시계를 쓴다(테스트용).
  * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
  * browser를 주면 그 봇 브라우저 관리자를 쓴다(테스트용). 없으면 DATA_DIR/browser에 프로필을 둔다(:memory:면 브라우저 없음).
  */
@@ -109,6 +119,7 @@ export function createApp(
     allowPrivateHosts: config.mcpAllowPrivateHosts,
     lookup: opts.lookup,
   };
+  const limits = new DailyLimits(db, { defaultUsd: config.dailyLimitUsd, timeZone: config.timezone, now });
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
   // 봇 브라우저는 처음 쓸 때 띄운다. 모든 연결은 검사 프록시를 지나 내부 주소로 가지 못한다.
@@ -165,8 +176,10 @@ export function createApp(
       ],
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
-      onEvent: (botId, runId, e) => {
-        const { name, data } = toSse(e, { botId, runId });
+      // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.
+      admit: () => limits.check(user.id),
+      onEvent: (botId, runId, e, roomId) => {
+        const { name, data } = toSse(e, roomId === undefined ? { botId, runId } : { botId, runId, roomId });
         events.publish(name, data);
         // 푸시는 기다리지 않는다. 보내다 실패해도 대화는 그대로 이어진다. 글 조각(text·tool)은 알림과 상관없다.
         if (e.type === 'text' || e.type === 'tool') return;
@@ -180,7 +193,39 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const s = { cwd, store, memory, bots, tasks, runs, approvals, events, chat, routines, connections };
+    const rooms = new RoomStore(db, user.id, (id) => bots.get(id) !== undefined);
+    const roomChat = new RoomService(rooms, {
+      chat,
+      bots,
+      // 멘션도 답장 대상도 없으면 가벼운 모델이 답할 봇을 고른다.
+      pick: (members, recent) =>
+        pickByJudge(
+          {
+            runner,
+            model: config.lightModel,
+            cwd,
+            recordUsage: (model, usage, cost) => store.recordUsage('room_pick', model, usage, cost),
+          },
+          members,
+          recent,
+        ),
+      publish: ({ type, ...data }) => events.publish(type, data),
+    });
+    const s = {
+      cwd,
+      store,
+      memory,
+      bots,
+      tasks,
+      runs,
+      approvals,
+      events,
+      chat,
+      routines,
+      connections,
+      rooms,
+      roomChat,
+    };
     scopes.set(user.id, s);
     return s;
   }
@@ -189,6 +234,13 @@ export function createApp(
     timeZone: config.timezone,
     now,
     dailyRunLimit: config.routineDailyRunLimit,
+    blocked: (userId) => limits.blocked(userId),
+    // 한도 때문에 건너뛴 예약 실행은 하루 한 번만 알린다(같은 알림을 되풀이하지 않는다).
+    onBlocked: (userId, reason) => {
+      if (!limits.firstNoticeToday(userId)) return;
+      const body = `${reason} 그때까지 예약 실행은 쉬어요.`;
+      void push.notify(userId, { title: '오늘 한도를 다 썼어요', body, data: { type: 'daily_limit' } });
+    },
     chat: (userId) => {
       const u = accounts.user(userId);
       return u && scope(u).chat;
@@ -226,12 +278,24 @@ export function createApp(
   registerTaskRoutes(router, { scope });
   registerApprovalRoutes(router, { scope });
   registerRoutineRoutes(router, { scope, scheduler, now });
-  registerUsageRoutes(router, { scope, config });
+  registerUsageRoutes(router, { scope, config, limits, members: accounts });
   registerMemoryRoutes(router, { scope });
   registerConnectionRoutes(router, { scope });
+  registerRoomRoutes(router, { scope });
 
   const server = createServer(router.handle);
   const closeEvents = () => channels.closeAll();
   const closeBrowsers = async () => browser?.closeAll();
-  return { server, router, db, accounts, push, scope, routines: scheduler, closeEvents, closeBrowsers };
+  return {
+    server,
+    router,
+    db,
+    accounts,
+    push,
+    scope,
+    routines: scheduler,
+    closeEvents,
+    closeBrowsers,
+    limits,
+  };
 }

@@ -1,5 +1,5 @@
 import type { AgentDefinitionLite, AgentEvent, AgentRunner, ToolKit } from '../../adapters/claude/runner.ts';
-import { UnknownBotError } from '../../core/errors.ts';
+import { AppError, UnknownBotError } from '../../core/errors.ts';
 import type { ApprovalService } from '../approvals/service.ts';
 import type { Message, MessageSource, Store } from '../messages/store.ts';
 import type { Run, RunStore } from '../runs/store.ts';
@@ -41,7 +41,10 @@ export type ChatOptions = {
   /** review 단계 도구를 검토할 가벼운 모델. 없으면 바로 사용자에게 묻는다. */
   lightModel?: string;
   /** 모든 이벤트를 받는다(회원 이벤트 채널 등). 여기서 난 오류는 실행을 멈추지 않는다. */
-  onEvent?: (botId: string, runId: number, e: ChatEvent) => void;
+  /** 방 실행이면 roomId도 준다(이벤트 채널에서 1:1 대화와 구분하도록). */
+  onEvent?: (botId: string, runId: number, e: ChatEvent, roomId?: number) => void;
+  /** 새 실행을 시작해도 되는지 본다. 안 되면 AppError를 던진다(예: 하루 사용 한도). */
+  admit?: () => void;
 };
 
 /** 도구 묶음을 만들 때 넘기는 실행 정보 */
@@ -71,7 +74,29 @@ export type SendOptions = {
   proactive?: boolean;
 };
 
-type RunInput = SendOptions & { source: MessageSource; text: string; userMessageId: number; runId: number };
+/**
+ * 단톡방에서 봇 하나의 차례. 답은 방 메시지로 남기고, 세션은 이어 가지도 남기지도 않는다(방 대화를 프롬프트에 넣는다).
+ * 차례(봇별 줄)·동시 실행 상한·도구 권한·승인·바깥 연결은 1:1 대화와 같다.
+ */
+export type RoomTurn = {
+  roomId: number;
+  /** 답할 방 메시지 seq(실행의 userMessageId로 남는다) */
+  seq: number;
+  /** 방 대화를 담은 글. <맥락> 블록 뒤에 붙여 보낸다. */
+  prompt: string;
+  /** 답을 방 메시지로 저장하고 그 seq를 돌려준다. 실행 완료와 같은 트랜잭션 안에서 부른다. */
+  saveReply: (botId: string, text: string, runId: number) => number;
+  /** 저장 트랜잭션이 끝난 뒤, 끝난 run 이벤트보다 먼저 부른다(방 화면이 답을 먼저 받게). */
+  afterSave?: () => void;
+};
+
+type RunInput = SendOptions & {
+  source: MessageSource;
+  text: string;
+  userMessageId: number;
+  runId: number;
+  room?: RoomTurn;
+};
 
 /**
  * 사용자 메시지를 봇에게 보내고 답을 기록한다. 봇마다 대화 스레드와 세션이 따로다.
@@ -104,6 +129,11 @@ export class ChatService {
     return bot;
   }
 
+  /** 새 실행을 시작할 수 있는지 본다(안 되면 AppError). send도 부르지만, 응답을 열기 전에 거절하려면 먼저 부른다. */
+  admit(): void {
+    this.opts.admit?.();
+  }
+
   private hasBot(botId: string): boolean {
     try {
       this.bot(botId);
@@ -117,6 +147,7 @@ export class ChatService {
   /**
    * 사용자 메시지와 실행(queued)을 바로 기록하고 user·run 이벤트를 보낸 뒤, 봇의 차례를 기다려 답한다.
    * 이벤트 순서: user → run(queued) → run(running) → text·tool·task → done 또는 error → run(done·failed).
+   * 시작할 수 없으면(admit) 아무것도 기록하지 않고 바로 던진다.
    */
   send(
     text: string,
@@ -125,30 +156,49 @@ export class ChatService {
     opts: SendOptions = {},
   ): Promise<Message | null> {
     const bot = this.bot(botId);
+    this.admit();
     const source = opts.source ?? 'chat';
     const now = Date.now();
     const { user, run } = this.store.transaction(() => {
       const user = this.store.addMessage('user', text, bot.id, now, source);
       return { user, run: this.opts.runs.create(bot.id, user.id, now, source, opts.proactive) };
     });
-    const emit = (e: ChatEvent) => {
+    const emit = this.emitter(bot.id, run.id, listener);
+    emit({ type: 'user', message: user });
+    emit({ type: 'run', run });
+    return this.enqueue(bot, { ...opts, source, text, userMessageId: user.id, runId: run.id }, emit);
+  }
+
+  /** 단톡방 차례 하나를 봇의 줄에 세우고, 끝난 실행(done·failed)을 돌려준다. 이벤트는 onEvent로만 간다(run → … → run). */
+  async sendToRoom(botId: string, turn: RoomTurn): Promise<Run | undefined> {
+    const bot = this.bot(botId);
+    const run = this.opts.runs.create(bot.id, turn.seq, Date.now(), 'chat', false, turn.roomId);
+    const emit = this.emitter(bot.id, run.id, () => {}, turn.roomId);
+    emit({ type: 'run', run });
+    const input = { source: 'chat' as const, text: turn.prompt, userMessageId: turn.seq, runId: run.id };
+    await this.enqueue(bot, { ...input, room: turn }, emit);
+    return this.opts.runs.get(run.id);
+  }
+
+  private emitter(botId: string, runId: number, listener: (e: ChatEvent) => void, roomId?: number) {
+    return (e: ChatEvent) => {
       try {
         listener(e);
       } catch {
         // 듣는 쪽 오류(연결 끊김 등)는 답 만들기를 멈추지 않는다.
       }
       try {
-        this.opts.onEvent?.(bot.id, run.id, e);
+        this.opts.onEvent?.(botId, runId, e, roomId);
       } catch {
         // 이벤트 채널 오류도 답 만들기를 멈추지 않는다.
       }
     };
-    emit({ type: 'user', message: user });
-    emit({ type: 'run', run });
+  }
+
+  /** 봇의 줄 끝에 실행을 세운다. 같은 봇은 하나씩, 전체는 maxConcurrentRuns까지 돈다. */
+  private enqueue(bot: ChatBot, input: RunInput, emit: (e: ChatEvent) => void): Promise<Message | null> {
     const job = (this.lanes.get(bot.id) ?? Promise.resolve()).then(() =>
-      this.limit.run(() =>
-        this.run(bot, { ...opts, source, text, userMessageId: user.id, runId: run.id }, emit),
-      ),
+      this.limit.run(() => this.run(bot, input, emit)),
     );
     const tail = job.catch(() => {});
     this.lanes.set(bot.id, tail);
@@ -168,12 +218,17 @@ export class ChatService {
     };
     let answer: Answer | null = null;
     try {
+      // 줄 서 있는 동안 앞 실행이 한도를 넘겼을 수 있으니 모델을 부르기 직전에 다시 본다(넘었으면 그 이유로 실패).
+      this.admit();
       const started = this.opts.runs.start(runId);
       if (started) emit({ type: 'run', run: started });
       answer = await this.answer(bot, input, emit, fail);
     } catch (e) {
-      console.error('봇 실행 실패:', e);
-      fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
+      if (e instanceof AppError) fail(e.message);
+      else {
+        console.error('봇 실행 실패:', e);
+        fail('봇을 실행하다 서버 오류가 났어요. 잠시 뒤 다시 보내 주세요.');
+      }
     }
     // 실행이 끝났으니 남은 승인 요청은 만료로 닫는다. 늦게 누른 승인이 200으로 보이지 않게 한다.
     try {
@@ -182,10 +237,16 @@ export class ChatService {
       console.error('남은 승인 요청 정리 실패:', e);
     }
     if (answer) {
+      try {
+        input.room?.afterSave?.();
+      } catch (e) {
+        console.error('방 답 알림 실패:', e);
+      }
       if (answer.reply) emit({ type: 'done', message: answer.reply });
       if (answer.run) emit({ type: 'run', run: answer.run });
       // 루틴 지시에는 사용자가 새로 알려 준 것이 없으니 기억을 뽑지 않는다(가벼운 모델 호출도 아낀다).
-      if (answer.reply && input.source === 'chat') this.opts.onReply?.(text, answer.reply.text);
+      if (answer.reply && input.source === 'chat' && !input.room)
+        this.opts.onReply?.(text, answer.reply.text);
       return answer.reply;
     }
     if (!failure) fail('봇이 답을 끝내지 못했어요. 다시 보내 주세요.');
@@ -206,7 +267,7 @@ export class ChatService {
     fail: (message: string) => void,
   ): Promise<Answer | null> {
     const { runId } = input;
-    let resume = this.store.getSession(bot.id);
+    let resume = input.room ? undefined : this.store.getSession(bot.id);
     const running = new Map<string, number>();
     // 결과가 오지 않은 위임은 실패로 닫는다. error 이벤트보다 먼저 보내야 앱이 할 일을 '진행 중'으로 남기지 않는다.
     const closeRunning = () => {
@@ -227,6 +288,7 @@ export class ChatService {
           systemPrompt: systemPrompt(bot, this.opts.userName),
           model: bot.model || this.opts.model,
           resume,
+          persistSession: input.room ? false : undefined,
           grants: bot.tools,
           cwd: this.opts.cwd,
           agents,
@@ -279,8 +341,12 @@ export class ChatService {
     try {
       // 세션 id, 사용량, 답, 실행 완료를 한 번에 저장한다(중간에 실패하면 아무것도 남기지 않는다).
       return this.store.transaction(() => {
-        this.store.setSession(bot.id, finished.sessionId);
+        if (!input.room) this.store.setSession(bot.id, finished.sessionId);
         this.store.recordUsage('chat', finished.model, finished.usage, finished.costUsd);
+        if (input.room) {
+          const seq = input.room.saveReply(bot.id, finished.text, runId);
+          return { reply: null, run: this.opts.runs.finish(runId, seq) };
+        }
         if (silent) {
           this.store.deleteMessage(input.userMessageId);
           return { reply: null, run: this.opts.runs.finish(runId, null) };
