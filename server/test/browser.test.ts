@@ -669,6 +669,17 @@ test(
         if (input) input.value = '서울';
       });
       assert.match(await p.click(btn, after.target, after.snap), /찾음 서울/);
+      // 버튼만 좁혀 읽어도 같은 폼의 다른 칸 값이 바뀌면 누르지 않는다(값은 페이지 전체를 본다).
+      await p.open(await b.url(s.port, '/'));
+      const narrow = await p.read('button');
+      const only = narrow.match(/button "검색" \[ref=(\w+)\]/)?.[1] ?? '';
+      assert.doesNotMatch(narrow, /textbox/);
+      const ok2 = ok(only);
+      await page?.evaluate(() => {
+        const input = document.querySelector('input');
+        if (input) input.value = '대구';
+      });
+      await assert.rejects(p.click(only, ok2.target, ok2.snap), (e: AppError) => e.code === 'changed');
     } finally {
       await b.done();
       await s.close();

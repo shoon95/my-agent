@@ -83,7 +83,8 @@ export class BrowserProfile {
   private chain: Promise<unknown> = Promise.resolve();
   /**
    * 마지막 읽기. id는 읽거나 입력할 때마다 새로 만든다(승인한 그 상태인지 실행 때 확인한다).
-   * values는 읽은 범위의 입력칸 값들의 해시(값 자체는 두지 않는다). 승인 뒤 값이 바뀌면 누르지 않는다.
+   * values는 페이지 전체 입력칸 값들의 해시(값 자체는 두지 않는다). selector로 좁혀 읽어도 페이지 전체를 본다
+   * (버튼만 읽어도 같은 폼의 다른 칸이 함께 제출된다). 승인 뒤 값이 바뀌면 누르지 않는다.
    */
   private snap?: {
     id: string;
@@ -148,7 +149,8 @@ export class BrowserProfile {
       const items = refItems(tree);
       const fields = [...items.values()].filter((i) => i.editable).slice(0, MAX_FIELDS);
       await Promise.all(fields.map(async (i) => (i.password = await isPassword(page.getByRef(i.ref)))));
-      this.snap = { id: newId(), page, url: page.url(), selector, items, values: valuesOf(tree) };
+      const values = valuesOf(selector ? await treeOf(page) : tree);
+      this.snap = { id: newId(), page, url: page.url(), selector, items, values };
       const head = [`제목: ${await page.title()}`, `주소: ${page.url()}`, OUTSIDE, REF_HELP].join('\n');
       // 긴 글 한 줄이 링크·버튼 자리를 다 먹지 않게 줄마다 자른다.
       // 비밀번호 칸은 표시해 둔다(입력은 거절한다).
@@ -181,7 +183,7 @@ export class BrowserProfile {
       await el.fill(text);
       // 값이 바뀌었으니 읽기 id와 값 해시를 새로 둔다. 입력 전에 받은 다른 승인(예: 제출 버튼)은 쓸 수 없게 된다.
       const s = this.snap;
-      if (s) this.snap = { ...s, id: newId(), values: valuesOf(await treeOf(this.need(), s.selector)) };
+      if (s) this.snap = { ...s, id: newId(), values: valuesOf(await treeOf(this.need())) };
       if (!submit) return '입력했어요.';
       await el.press('Enter');
       return this.settled();
@@ -276,7 +278,8 @@ export class BrowserProfile {
     if (targetText(found.item) !== target) throw changed;
     const tree = await treeOf(page, this.snap?.selector);
     // 주변 글에는 입력칸 값을 넣지 않으므로 값은 따로 본다(승인 뒤 다른 내용이 제출되지 않게).
-    if (valuesOf(tree) !== this.snap?.values) throw changed;
+    const all = this.snap?.selector ? await treeOf(page) : tree;
+    if (valuesOf(all) !== this.snap?.values) throw changed;
     const now = refItems(tree).get(ref);
     if (!now || now.role !== found.item.role || now.name !== found.item.name || now.near !== found.item.near)
       throw changed;
