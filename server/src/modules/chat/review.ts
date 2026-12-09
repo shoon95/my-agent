@@ -97,6 +97,9 @@ async function review(deps: GateDeps, bot: ChatBot, call: GateCall): Promise<Rev
         `봇: ${bot.name}`,
         `역할: ${bot.description || bot.systemPrompt}`,
         `도구: ${call.tool}`,
+        // 이 실행의 사정(연결 서비스에서 개인 내용을 읽었다). 서버가 정한 고정 문구만 경계 밖에 둔다.
+        // 승인 카드 설명(note)은 남이 쓴 글(바깥 도구 이름, 페이지 글)이 섞일 수 있어 여기에 넣지 않는다.
+        ...(call.reason ? [`참고: ${call.reason}`] : []),
         `${open}\n${input}\n${close}`,
       ].join('\n'),
       systemPrompt:
