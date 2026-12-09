@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -58,11 +58,13 @@ function Body({ k, added, oauth, problem, code }: { k: ReturnType<typeof useConn
   const o = connectionView(conn, k.problem);
   const { loggedIn } = k;
 
-  // oauth 화면(앱 링크)이 로그인을 마치고 돌려보냈을 때
+  // oauth 화면(앱 링크)이 로그인을 마치고 돌려보냈을 때. 반영한 뒤 주소 값을 비워야
+  // 같은 화면에서 다시 로그인해 같은 결과로 돌아와도 값이 바뀌어 이 효과가 다시 돈다.
   useEffect(() => {
     if (!isOAuthOutcome(oauth)) return;
     if (oauth === 'connected') (loggedIn(isFetchProblem(problem) ? problem : null), setNotice(OAUTH_TEXT.connected), setLoginNote(null));
     else setLoginNote(code ? googleErrorText(code, OAUTH_TEXT[oauth]) : OAUTH_TEXT[oauth]);
+    router.setParams({ oauth: undefined, problem: undefined, code: undefined });
   }, [oauth, problem, code, loggedIn]);
 
   async function login() {
