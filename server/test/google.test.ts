@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { CALENDAR_API, type CalendarDeps } from '../src/adapters/google/calendar.ts';
+import { CALENDAR_API, type CalendarDeps } from '../src/adapters/google/api.ts';
 import { createApp } from '../src/compose.ts';
 import type { AppError } from '../src/core/errors.ts';
 import { ConfigError, loadConfig } from '../src/infra/config.ts';
@@ -208,6 +208,7 @@ test('로그인: 찾기·등록 없이 Google 인가 주소(offline·consent·PK
     scope: [
       'openid email https://www.googleapis.com/auth/calendar.events',
       'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose',
+      'https://www.googleapis.com/auth/drive',
     ].join(' '),
     access_type: 'offline',
     prompt: 'consent',
@@ -268,7 +269,7 @@ test('갱신·끊기: 설정의 클라이언트로 갱신하고, 거절되면 �
     [1, 'refresh_token', google.clientId, CLIENT_SECRET],
   );
   assert.ok(run?.google);
-  assert.deepEqual([run.headers, run.tools.length], [{}, 9]);
+  assert.deepEqual([run.headers, run.tools.length], [{}, 14]);
   assert.deepEqual(me().get(id)?.oauth?.scopes, [
     'openid',
     'https://www.googleapis.com/auth/calendar.events',
@@ -299,7 +300,19 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   const kit = connectionKit(run, 'assistant', 'Asia/Seoul');
   assert.equal(kit.sendsOut, false, 'Google 도구는 Google API로만 간다(보내기·쓰기는 ask 하한)');
   const levels = kit.withDefaults([]).map((g) => g.level);
-  assert.deepEqual(levels, ['review', 'review', 'ask', 'ask', 'ask', 'review', 'review', 'ask', 'ask']);
+  const calendar = ['review', 'review', 'ask', 'ask', 'ask'];
+  assert.deepEqual(levels, [
+    ...calendar,
+    'review',
+    'review',
+    'ask',
+    'ask',
+    'review',
+    'review',
+    'ask',
+    'ask',
+    'ask',
+  ]);
   const raised = kit.withDefaults([{ name: `mcp__c${id}__calendar_delete_event`, level: 'always' }]);
   assert.equal(raised.find((g) => g.name.endsWith('delete_event'))?.level, 'ask');
   const server = kit.build([`mcp__c${id}__calendar_list_events`]) as { type: string; name: string };
@@ -308,7 +321,7 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   const bots = app.scope(app.accounts.authenticate(`Bearer ${tokens.me}`) as never).bots;
   const set = (tool: string, level: string) => {
     try {
-      const name = `mcp__c${id}__${tool.startsWith('gmail_') ? '' : 'calendar_'}${tool}`;
+      const name = `mcp__c${id}__${/^(gmail|drive)_/.test(tool) ? '' : 'calendar_'}${tool}`;
       bots.update('researcher', { tools: [{ name, level } as never] });
       return 'ok';
     } catch (e) {
@@ -322,10 +335,16 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
     );
   assert.equal(set('list_events', 'always'), 'ok');
   // 메일: 보내기는 ask 아래로, 초안은 always로 내릴 수 없고, 찾기·읽기는 always까지 풀 수 있다.
-  const gmail = (tool: string) => ['always', 'review', 'ask'].map((l) => set(tool, l));
-  assert.deepEqual(gmail('gmail_send'), ['below_floor', 'below_floor', 'ok']);
-  assert.deepEqual(gmail('gmail_create_draft'), ['below_floor', 'ok', 'ok']);
+  const each = (tool: string) => ['always', 'review', 'ask'].map((l) => set(tool, l));
+  assert.deepEqual(each('gmail_send'), ['below_floor', 'below_floor', 'ok']);
+  assert.deepEqual(each('gmail_create_draft'), ['below_floor', 'ok', 'ok']);
   assert.deepEqual([set('gmail_search', 'always'), set('gmail_read', 'always')], ['ok', 'ok']);
+  // 드라이브: 올리기는 always로 내릴 수 없고, 찾기·읽기는 always까지 풀 수 있다.
+  assert.deepEqual(each('drive_upload'), ['below_floor', 'ok', 'ok']);
+  // 기존 파일 내용 바꾸기·휴지통 옮기기는 ask 아래로 내릴 수 없다(언제나 앱 승인).
+  assert.deepEqual(each('drive_update'), ['below_floor', 'below_floor', 'ok']);
+  assert.deepEqual(each('drive_trash'), ['below_floor', 'below_floor', 'ok']);
+  assert.deepEqual([set('drive_search', 'always'), set('drive_read', 'always')], ['ok', 'ok']);
 
   // 도구 호출마다 저장소에서 토큰을 받고, API가 401이면 Google에서 갱신한 토큰으로 다시 보낸다.
   const old = lastIssued('at');

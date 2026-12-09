@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GMAIL_API, type GoogleDeps } from '../src/adapters/google/calendar.ts';
+import { GMAIL_API, type GoogleDeps } from '../src/adapters/google/api.ts';
 import { GMAIL_NOTE, gmailTools } from '../src/modules/connections/gmail.ts';
 
 // --- 바깥에 나가지 않는 흉내 Gmail. 받은 요청을 남기고 경로별 답을 돌려준다.

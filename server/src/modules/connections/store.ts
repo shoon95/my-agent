@@ -4,7 +4,7 @@ import {
   GOOGLE_AUTH_PARAMS,
   GOOGLE_OAUTH,
   googleCheck,
-} from '../../adapters/google/calendar.ts';
+} from '../../adapters/google/api.ts';
 import { type ListOptions, listTools, type McpTool } from '../../adapters/mcp/client.ts';
 import {
   authorizeUrl,
@@ -31,7 +31,7 @@ import type { PendingLogin, PendingLogins } from './oauth.ts';
 /** 회원 한 명이 둘 수 있는 연결 수 */
 export const MAX_CONNECTIONS = 20;
 
-/** mcp_http: 원격 MCP 서버(HTTP). google: Google 계정 로그인으로 붙인 캘린더·Gmail(도구는 서버 안에 있다). */
+/** mcp_http: 원격 MCP 서버(HTTP). google: Google 계정 로그인으로 붙인 캘린더·Gmail·드라이브(도구는 서버 안에 있다). */
 export type ConnectionKind = 'mcp_http' | 'google';
 
 /** 앱에 보이는 연결. 토큰 값은 없고 "설정됨"과 끝 4자(긴 값일 때만)만 있다. */
