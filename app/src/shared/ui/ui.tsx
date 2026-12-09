@@ -7,14 +7,16 @@ import { AVATAR_COLORS, radius, space, text, useTheme } from './theme';
 export function Button(props: {
   label: string;
   onPress: () => void;
-  variant?: 'fill' | 'outline';
+  /** danger: 지우기처럼 되돌릴 수 없는 일을 마지막으로 확인하는 버튼 */
+  variant?: 'fill' | 'outline' | 'danger';
   loading?: boolean;
   disabled?: boolean;
   /** 글자만으로 무엇을 하는지 모호할 때(예: 여러 카드의 "승인") 읽어 줄 말 */
   accessibilityLabel?: string;
 }) {
   const c = useTheme();
-  const fill = (props.variant ?? 'fill') === 'fill';
+  const variant = props.variant ?? 'fill';
+  const fill = variant !== 'outline';
   const off = props.disabled || props.loading;
   return (
     <Pressable
@@ -28,7 +30,7 @@ export function Button(props: {
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: space.lg,
-        backgroundColor: fill ? c.accent : 'transparent',
+        backgroundColor: variant === 'danger' ? c.danger : fill ? c.accent : 'transparent',
         borderWidth: fill ? 0 : 1,
         borderColor: c.line,
         opacity: off ? 0.5 : pressed ? 0.75 : 1,
