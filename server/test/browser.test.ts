@@ -1086,7 +1086,16 @@ test(
           /[!'()*]/g,
           (x) => `%${x.charCodeAt(0).toString(16).toUpperCase()}`,
         );
-        return html(res, page('받음', `<a href="${req.url}">다시</a> <a href="/again?c=${strict}">엄격</a>`));
+        // 대소문자를 섞은 %hh, 모든 글자를 인코딩한 모양도 둔다.
+        const mixed = strict.replace(/%[0-9A-F]{2}/g, (h, i: number) => (i % 2 ? h.toLowerCase() : h));
+        const every = [...new TextEncoder().encode(c)].map((x) => `%${x.toString(16)}`).join('');
+        return html(
+          res,
+          page(
+            '받음',
+            `<a href="${req.url}">다시</a> <a href="/again?c=${strict}">엄격</a> <a href="/m?c=${mixed}">섞음</a> <a href="/e?c=${every}">전부</a>`,
+          ),
+        );
       }
       if (req.url === '/quote')
         return html(
@@ -1168,6 +1177,14 @@ test(
       for (const out of [star.page, await p.read()]) {
         assert.match(out, /\/got/, out.slice(0, 400));
         for (const bit of ['Qb*12', 'Qb%2A12', '12%21z'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
+      // 리뷰 예: Q+*z → 주소에 Q%2B%2az(대소문자 섞임), 모든 글자 인코딩(%51%2b%2a%7a)도 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const mix = await p.fillCode(origin, 'Q+*z');
+      for (const out of [mix.page, await p.read()]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['Q%2B', '%2az', '%2Az', '%51%2b', 'Q+*z', 'Q%2B*z'])
           assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
       }
 

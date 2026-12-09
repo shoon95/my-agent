@@ -257,7 +257,7 @@ export class BrowserProfile {
       const clean = async () => {
         if (this.secrets.size === 0) return true;
         const shown = await visibleText(page).catch(() => null);
-        return shown !== null && !this.variants(this.secrets).some((v) => shown.includes(v));
+        return shown !== null && !this.pattern(this.secrets)?.test(shown);
       };
       for (const quality of [60, 30]) {
         if (!(await clean())) throw onScreen;
@@ -384,9 +384,16 @@ export class BrowserProfile {
   }
 
   /**
-   * 값과, 화면 글처럼 공백을 정리한 값(연속 공백을 하나로, 앞뒤 공백 없이). 긴 것부터.
-   * aria 스냅샷의 이름은 따옴표 글로 바뀌어 나오므로(\"·\\ 이스케이프, 작은따옴표로 감싼 줄에서는 '가 '') 그 모양도 넣는다.
+   * 값을 찾는 정규식. 값과 공백을 정리한 값, aria 이름 모양(\"·\\ 이스케이프, 작은따옴표 줄의 '')마다
+   * 글자 하나하나가 그대로이거나 퍼센트 인코딩(%HH, 16진수 대소문자 아무렇게나, 공백은 +도)이어도 맞는다.
+   * 그래서 주소에 어떤 인코더가 어느 글자를 바꿨든(일부만, 대소문자 섞어) 찾는다. 긴 값부터 맞춘다.
    */
+  private pattern(values: Set<string>): RegExp | undefined {
+    const forms = this.variants(values);
+    return forms.length ? new RegExp(forms.map(anyEncoding).join('|'), 'g') : undefined;
+  }
+
+  /** 값과, 화면 글처럼 공백을 정리한 값과 aria 이름 모양. 긴 것부터. */
   private variants(values: Set<string>): string[] {
     const all = new Set<string>();
     const escaped = (w: string) => JSON.stringify(w).slice(1, -1);
@@ -395,21 +402,14 @@ export class BrowserProfile {
       const squeezed = v.replace(/\s+/g, ' ');
       for (const w of [v, squeezed, squeezed.trim()])
         if (w) for (const x of [w, escaped(w), doubled(w), doubled(escaped(w))]) all.add(x);
-      // 주소(GET 폼 제출, 링크)에 들어간 모양: 퍼센트 인코딩과 폼 인코딩(브라우저와 같은 URLSearchParams 직렬화). 16진수 대·소문자 둘 다.
-      // 사이트 스크립트·서버가 만든 주소는 !'()* 를 더 바꾸기도 한다(RFC 3986 엄격 모양). 그 모양도 넣는다.
-      const encodings = new Set<string>();
-      for (const x of [percentEncoded(v), formEncoded(v)]) encodings.add(x).add(x.replace(/[!'()*]/g, hex));
-      for (const x of encodings)
-        if (x !== v) for (const y of [x, x.replace(/%[0-9A-F]{2}/g, (h) => h.toLowerCase())]) all.add(y);
     }
     return [...all].sort((a, b) => b.length - a.length);
   }
 
   /** 모델에게 줄 글에서 서버가 넣은 값을 가린다(공백을 정리한 모양도). 긴 값부터 가린다(아이디가 비밀번호 앞부분이면 나머지가 남지 않게). */
   private mask(text: string): string {
-    let out = text;
-    for (const v of this.variants(this.hidden)) out = out.split(v).join('[가림]');
-    return out;
+    const re = this.pattern(this.hidden);
+    return re ? text.replace(re, '[가림]') : text;
   }
 
   /**
@@ -746,15 +746,32 @@ async function frameText(frame: Frame): Promise<string> {
 }
 
 /** application/x-www-form-urlencoded 모양(브라우저가 GET 폼을 주소에 붙일 때). * 는 그대로, 공백은 +. 짝 없는 서로게이트는 U+FFFD로 바뀐다. */
-const formEncoded = (v: string) => new URLSearchParams({ v }).toString().slice(2);
+const utf8 = new TextEncoder();
 
-const hex = (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`;
-
-/** 퍼센트 인코딩 모양. 짝 없는 서로게이트가 있어도 오류를 내지 않는다(브라우저처럼 U+FFFD로 바꿔 인코딩). */
-const percentEncoded = (v: string) =>
-  encodeURIComponent(
-    v.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD'),
-  );
+/**
+ * 글 w를 찾는 정규식 원문. 글자마다 그 글자 그대로, 또는 그 UTF-8 바이트의 %HH(16진수 대소문자 아무렇게나), 공백이면 +도 받는다.
+ * 짝 없는 서로게이트는 브라우저처럼 U+FFFD 바이트로 인코딩된 모양도 받는다.
+ */
+function anyEncoding(w: string): string {
+  let out = '';
+  for (const ch of w) {
+    const bytes = utf8.encode(ch.replace(/[\uD800-\uDFFF]/, '\uFFFD'));
+    const pct = [...bytes]
+      .map(
+        (b) =>
+          `%${b
+            .toString(16)
+            .toUpperCase()
+            .padStart(2, '0')
+            .replace(/[A-F]/g, (d) => `[${d}${d.toLowerCase()}]`)}`,
+      )
+      .join('');
+    const alts = [ch.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&'), pct];
+    if (ch === ' ') alts.push('\\+');
+    out += `(?:${alts.join('|')})`;
+  }
+  return out;
+}
 
 /**
  * aria 스냅샷 줄 머리: 들여쓰기와 "- 역할", 따옴표 이름(있으면), 상태 표시([level=1] 등), 그 뒤 첫 [ref=…]. 나머지는 페이지 글.
