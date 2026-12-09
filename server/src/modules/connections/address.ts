@@ -64,11 +64,21 @@ export async function checkUrl(raw: unknown, policy: UrlPolicy = {}): Promise<UR
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && policy.allowHttp))
     throw bad('https 주소만 쓸 수 있어요.');
   if (url.username || url.password) throw bad('주소에 아이디·비밀번호를 넣지 말고 토큰 칸을 쓰세요.');
-  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  if (policy.allowPrivateHosts?.includes(host)) return url;
+  await checkHost(url.hostname, policy);
+  return url;
+}
+
+/**
+ * 호스트 검사: 운영자가 허용한 호스트가 아니면, IP는 공개 주소여야 하고 이름은 내부 이름이 아니며
+ * 해석한 모든 주소가 공개 주소여야 한다. 통과하지 못하면 AppError를 던진다. 브라우저 요청 검사도 이 판정을 쓴다.
+ * 돌려주는 값은 연결할 곳이다: 검사한 IP(이름이면 해석한 첫 주소), 운영자가 허용한 호스트면 그 이름.
+ */
+export async function checkHost(hostname: string, policy: UrlPolicy = {}): Promise<string> {
+  const host = hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (policy.allowPrivateHosts?.includes(host)) return host;
   if (isIP(host)) {
     if (!isPublicAddress(host)) throw blocked();
-    return url;
+    return host;
   }
   if (isInternalName(host)) throw blocked();
   let addrs: string[];
@@ -81,5 +91,5 @@ export async function checkUrl(raw: unknown, policy: UrlPolicy = {}): Promise<UR
     throw bad('주소의 호스트를 찾을 수 없어요.');
   }
   if (!addrs.length || !addrs.every(isPublicAddress)) throw blocked();
-  return url;
+  return addrs[0] as string;
 }
