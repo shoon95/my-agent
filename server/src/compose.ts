@@ -38,8 +38,9 @@ import { RoomService } from './modules/rooms/service.ts';
 import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
-import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
+import { RoutineScheduler, RoutineStore, routineByHook } from './modules/routines/store.ts';
 import { routineToolKit } from './modules/routines/tools.ts';
+import { hookSecretName, receiveHook } from './modules/routines/webhook.ts';
 import { registerRunRoutes } from './modules/runs/routes.ts';
 import { RunStore } from './modules/runs/store.ts';
 import { registerSettingsRoutes } from './modules/settings/routes.ts';
@@ -49,6 +50,7 @@ import { skillBlock, skillToolKit } from './modules/skills/tools.ts';
 import { registerStatusRoutes } from './modules/status/routes.ts';
 import { registerTaskRoutes } from './modules/tasks/routes.ts';
 import { TaskStore } from './modules/tasks/store.ts';
+import { DailyLimits } from './modules/usage/limit.ts';
 import { registerUsageRoutes } from './modules/usage/routes.ts';
 import { Vault } from './modules/vault/service.ts';
 import { registerWorkerRoutes } from './modules/workers/routes.ts';
@@ -94,11 +96,13 @@ export type App = {
   jobs: Jobs;
   /** 열린 이벤트 채널과 작업자 스트림을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
+  /** 회원별 하루 사용 한도 */
+  limits: DailyLimits;
 };
 
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
- * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴이 그 시계를 쓴다(테스트용).
+ * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴·하루 한도가 그 시계를 쓴다(테스트용).
  * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
  */
 export function createApp(
@@ -127,6 +131,7 @@ export function createApp(
     allowPrivateHosts: config.mcpAllowPrivateHosts,
     lookup: opts.lookup,
   };
+  const limits = new DailyLimits(db, { defaultUsd: config.dailyLimitUsd, timeZone: config.timezone, now });
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
@@ -152,7 +157,7 @@ export function createApp(
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
-    const routines = new RoutineStore(db, user.id, config.timezone);
+    const routines = new RoutineStore(db, user.id, config.timezone, vault);
     const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
@@ -179,6 +184,8 @@ export function createApp(
         (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
+      // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.
+      admit: () => limits.check(user.id),
       onEvent: (botId, runId, e, roomId) => {
         const { name, data } = toSse(e, roomId === undefined ? { botId, runId } : { botId, runId, roomId });
         events.publish(name, data);
@@ -237,6 +244,13 @@ export function createApp(
     timeZone: config.timezone,
     now,
     dailyRunLimit: config.routineDailyRunLimit,
+    blocked: (userId) => limits.blocked(userId),
+    // 한도 때문에 건너뛴 예약 실행은 하루 한 번만 알린다(같은 알림을 되풀이하지 않는다).
+    onBlocked: (userId, reason) => {
+      if (!limits.firstNoticeToday(userId)) return;
+      const body = `${reason} 그때까지 예약 실행은 쉬어요.`;
+      void push.notify(userId, { title: '오늘 한도를 다 썼어요', body, data: { type: 'daily_limit' } });
+    },
     chat: (userId) => {
       const u = accounts.user(userId);
       return u && scope(u).chat;
@@ -308,8 +322,30 @@ export function createApp(
   registerBotRoutes(router, { scope, now });
   registerTaskRoutes(router, { scope });
   registerApprovalRoutes(router, { scope });
-  registerRoutineRoutes(router, { scope, scheduler, now });
-  registerUsageRoutes(router, { scope, config });
+  registerRoutineRoutes(router, {
+    scope,
+    scheduler,
+    now,
+    // PUBLIC_URL이 없으면 경로만 준다(앱이 서버 주소를 붙인다).
+    hookUrl: (hookId) => `${config.publicUrl ?? ''}/v1/hooks/${hookId}`,
+    receive: (hookId, headers, body) => {
+      // 보관함 키가 없으면 어떤 id든 같은 503이다(루틴이 있는지 드러나지 않게 먼저 본다).
+      vault.assertReady();
+      return receiveHook(
+        {
+          db,
+          now,
+          find: (id) => routineByHook(db, id),
+          secret: (userId, routineId) => vault.reveal(userId, hookSecretName(routineId)),
+          run: (r, event, at) => scheduler.runHook(r, event, at),
+        },
+        hookId,
+        headers,
+        body,
+      );
+    },
+  });
+  registerUsageRoutes(router, { scope, config, limits, members: accounts });
   registerMemoryRoutes(router, { scope });
   registerConnectionRoutes(router, { scope });
   registerRoomRoutes(router, { scope });
@@ -323,5 +359,17 @@ export function createApp(
     channels.closeAll();
     workers.closeAll();
   };
-  return { server, router, db, accounts, push, scope, routines: scheduler, workers, jobs, closeEvents };
+  return {
+    server,
+    router,
+    db,
+    accounts,
+    push,
+    scope,
+    routines: scheduler,
+    workers,
+    jobs,
+    closeEvents,
+    limits,
+  };
 }

@@ -84,7 +84,12 @@ export function checkSkillCall(
   if (tool !== SKILL_TOOLS.save) return { input: { ...input, botId: caller } };
   try {
     const f = ctx.store.checkSave(caller, saveFields(input));
-    return { input: { ...input, botId: caller, body: f.body } };
+    // 승인 카드에 새로 만드는지, 이미 있는 스킬(과 그것을 쓰는 봇)을 고치는지 보인다.
+    const cur = ctx.store.byName(f.name);
+    const change = cur
+      ? `이미 있는 스킬 '${cur.name}'을(를) 고쳐요. 이 스킬을 켠 봇: ${cur.botIds.join(', ')}`
+      : '새 스킬을 만들어요.';
+    return { input: { ...input, botId: caller, body: f.body, change } };
   } catch (e) {
     if (e instanceof AppError) return { deny: e.message };
     throw e;
@@ -169,7 +174,7 @@ export function skillToolKit(ctx: SkillToolContext): ToolKit {
       createSdkMcpServer({ name: SKILL_SERVER, tools: skillTools(ctx, names), alwaysLoad: true }),
     describe: (tool) =>
       tool === SKILL_TOOLS.save
-        ? '스킬 저장: 같은 이름이 있으면 이 내용(body)으로 바뀌고, 이 봇에게 켜져요.'
+        ? '스킬 저장: 이 봇에게 켜진 같은 이름의 스킬이 있으면 이 내용(body)으로 바뀌어요(change에 표시). 새 스킬이면 이 봇에게 켜져요.'
         : '',
   };
 }
