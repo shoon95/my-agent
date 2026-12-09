@@ -10,6 +10,16 @@ export type LimitDraft = { amount: string; noLimit: boolean };
 /** 서버에 보낼 일: 값 정하기(PUT, null이면 한도 없음) 또는 기본값으로 되돌리기(DELETE) */
 export type LimitChange = { kind: 'set'; dailyUsd: number | null } | { kind: 'reset' };
 
+/** 저장해 서버가 돌려준 값과, 저장이 끝났을 때의 읽기 번호(at) */
+export type Saved<T> = { value: T; at: number };
+/**
+ * 새 목록(started번째 읽기)이 왔을 때 남길 저장값. 그 읽기가 저장이 끝난 뒤에 시작했으면(started > at) 목록이 맞으니 버리고,
+ * 저장 전에 시작한 읽기면 그 목록은 저장 전 값이라 저장값을 남긴다.
+ */
+export function keepSaved<T>(saved: Record<number, Saved<T>>, started: number): Record<number, Saved<T>> {
+  return Object.fromEntries(Object.entries(saved).filter(([, s]) => s.at >= started));
+}
+
 /** 지금 값으로 칸을 채운다. 기본값을 쓰는 구성원은 칸이 비어 있다. */
 export const limitDraft = (m: Pick<MemberLimit, 'custom' | 'dailyUsd'>): LimitDraft => ({
   amount: m.custom && m.dailyUsd !== null ? String(m.dailyUsd) : '',

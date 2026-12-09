@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { LimitStatus } from '../src/features/usage/api.ts';
-import { limitDraft, validateLimit } from '../src/features/usage/form.ts';
-import { canManageLimits, formatRemaining, formatResetsAt, limitView, memberSummary, usedRatio } from '../src/features/usage/format.ts';
+import { keepSaved, limitDraft, validateLimit } from '../src/features/usage/form.ts';
+import { canManageLimits, formatRemaining, formatResetsAt, limitView, memberSummary, resetPassed, usedRatio } from '../src/features/usage/format.ts';
 import { sendFailure } from '../src/features/chat/state.ts';
 import { routeForPush } from '../src/features/push/route.ts';
 
@@ -57,6 +57,28 @@ test('한도가 없으면 "한도 없음"이고 막대와 다시 열리는 시�
 
 test('한도 0은 처음부터 다 쓴 것으로 본다', () => {
   assert.equal(usedRatio(limit({ dailyUsd: 0, usedUsd: 0, remainingUsd: 0, exceeded: true })), 1);
+});
+
+test('한도가 $0이면 기다려도 열리지 않으니 한도를 올려야 한다고 알리고, 다시 열리는 시각을 숨긴다', () => {
+  const zero = (custom: boolean) => limitView(limit({ dailyUsd: 0, custom, usedUsd: 0, remainingUsd: 0, exceeded: true }), now);
+  assert.equal(zero(true).notice, '하루 한도가 $0이라 쓸 수 없어요. 관리자가 한도를 올려야 쓸 수 있어요.');
+  assert.match(zero(false).notice ?? '', /서버 운영자가 기본 한도를 올려야/);
+  assert.ok(!zero(true).rows.some((r) => r.label === '다시 열리는 시각'));
+  assert.doesNotMatch(zero(true).notice ?? '', /다시 열려요/);
+});
+
+test('화면을 연 채 다시 열리는 시각이 지나면 다시 읽을 때다(한도가 없으면 읽지 않는다)', () => {
+  assert.equal(resetPassed(limit(), now), false);
+  assert.equal(resetPassed(limit(), midnight), true);
+  assert.equal(resetPassed(limit({ dailyUsd: null, remainingUsd: null }), midnight + 1), false);
+});
+
+test('구성원 한도: 저장 전에 보낸 읽기가 늦게 와도 저장값을 남기고, 저장 뒤에 시작한 읽기만 저장값을 대신한다', () => {
+  // 읽기 1번이 도는 중에 저장이 끝났다(at=1). 늦게 온 1번 목록은 저장 전 값이다.
+  const saved = { 7: { value: '$5', at: 1 } };
+  assert.deepEqual(keepSaved(saved, 1), saved);
+  // 저장 뒤에 시작한 2번 읽기는 서버의 지금 값이라 저장값을 버린다.
+  assert.deepEqual(keepSaved(saved, 2), {});
 });
 
 test('구성원 한 줄 요약은 한도가 없으면 남은 금액을 빼고, 1센트 미만은 넷째 자리까지 보인다', () => {

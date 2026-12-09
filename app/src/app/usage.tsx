@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { limitView, usageRows } from '@/features/usage/format';
+import { limitView, resetPassed, usageRows } from '@/features/usage/format';
 import { type LimitStatus, useUsage } from '@/features/usage/hooks';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
@@ -28,7 +29,7 @@ export default function UsageScreen() {
         {failed ? (
           <LoadFailed message={usage ? '새로 불러오지 못했어요. 보이는 값은 예전 것일 수 있어요.' : '사용량을 불러오지 못했어요.'} onRetry={reload} />
         ) : null}
-        {usage?.limit ? <TodayLimit limit={usage.limit} admin={admin} /> : null}
+        {usage?.limit ? <TodayLimit limit={usage.limit} admin={admin} onReset={reload} /> : null}
         {periods.map((p) => (
           <View key={p.key}>
             <SectionTitle title={p.title} />
@@ -48,11 +49,21 @@ export default function UsageScreen() {
   );
 }
 
-/** 오늘 한도: 남은 금액, 쓴 만큼 찬 막대, 쓴 금액·한도·다시 열리는 시각. 다 썼으면 맨 위에 안내가 보인다. */
-function TodayLimit({ limit, admin }: { limit: LimitStatus; admin: boolean }) {
+/**
+ * 오늘 한도: 남은 금액, 쓴 만큼 찬 막대, 쓴 금액·한도·다시 열리는 시각. 다 썼으면 맨 위에 안내가 보인다.
+ * 화면을 연 채 다시 열리는 시각이 지나면 사용량을 한 번 다시 읽는다(onReset).
+ */
+function TodayLimit({ limit, admin, onReset }: { limit: LimitStatus; admin: boolean; onReset: () => void }) {
   const c = useTheme();
   const now = useNow(true, 60_000);
   const v = limitView(limit, now);
+  const reloadedFor = useRef<number | null>(null);
+  const passed = resetPassed(limit, now);
+  useEffect(() => {
+    if (!passed || reloadedFor.current === limit.resetsAt) return;
+    reloadedFor.current = limit.resetsAt;
+    onReset();
+  }, [passed, limit.resetsAt, onReset]);
   const tone = limit.exceeded ? c.danger : c.accent;
   return (
     <View>

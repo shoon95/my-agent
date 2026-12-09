@@ -40,10 +40,21 @@ export const describeLimit = (dailyUsd: number | null) => (dailyUsd === null ? '
 /** 한도가 어디서 왔는지 */
 export const limitSource = (l: Pick<LimitStatus, 'custom'>) => (l.custom ? '관리자가 정한 한도' : '기본 한도');
 
-/** 한도를 다 썼을 때 보이는 안내. 다 쓰지 않았으면 null */
+/** 하루 한도가 0이라 날이 바뀌어도 쓸 수 없다(한도를 올려야 쓴다). */
+export const zeroLimit = (l: Pick<LimitStatus, 'dailyUsd'>) => l.dailyUsd !== null && l.dailyUsd <= 0;
+
+/** 한도를 다 썼을 때 보이는 안내. 다 쓰지 않았으면 null. 한도가 0이면 기다려도 열리지 않으니 한도를 올려야 한다고 알린다. */
 export function limitNotice(l: LimitStatus, now: number): string | null {
-  return l.exceeded ? `오늘 한도를 다 썼어요. ${formatResetsAt(l.resetsAt, now)}에 다시 열려요.` : null;
+  if (!l.exceeded) return null;
+  if (zeroLimit(l))
+    return l.custom
+      ? '하루 한도가 $0이라 쓸 수 없어요. 관리자가 한도를 올려야 쓸 수 있어요.'
+      : '하루 한도가 $0이라 쓸 수 없어요. 서버 운영자가 기본 한도를 올려야 쓸 수 있어요.';
+  return `오늘 한도를 다 썼어요. ${formatResetsAt(l.resetsAt, now)}에 다시 열려요.`;
 }
+
+/** 한도가 다시 열리는 시각이 지났다(화면을 연 채 날이 바뀌었다). 사용량을 다시 읽어 남은 금액·다음 시각을 고친다. */
+export const resetPassed = (l: Pick<LimitStatus, 'dailyUsd' | 'resetsAt'>, now: number) => l.dailyUsd !== null && now >= l.resetsAt;
 
 /** 쓴 비율(0~1). 한도가 없으면 null, 한도가 0이면 다 쓴 것으로 본다. */
 export function usedRatio(l: LimitStatus): number | null {
@@ -52,13 +63,13 @@ export function usedRatio(l: LimitStatus): number | null {
   return Math.min(1, Math.max(0, l.usedUsd / l.dailyUsd));
 }
 
-/** 사용량 화면 "오늘 한도"의 큰 글자와 줄들. 한도가 없으면 다시 열리는 시각을 보이지 않는다. */
+/** 사용량 화면 "오늘 한도"의 큰 글자와 줄들. 한도가 없거나 0이면 다시 열리는 시각을 보이지 않는다. */
 export function limitView(l: LimitStatus, now: number) {
   const rows: { label: string; value: string; note?: string }[] = [
     { label: '오늘 쓴 금액', value: formatUsd(l.usedUsd) },
     { label: '하루 한도', value: describeLimit(l.dailyUsd), note: l.dailyUsd === null && !l.custom ? undefined : limitSource(l) },
   ];
-  if (l.dailyUsd !== null) rows.push({ label: '다시 열리는 시각', value: formatResetsAt(l.resetsAt, now) });
+  if (l.dailyUsd !== null && !zeroLimit(l)) rows.push({ label: '다시 열리는 시각', value: formatResetsAt(l.resetsAt, now) });
   return {
     headline: l.remainingUsd === null ? '한도 없음' : `${formatRemaining(l.remainingUsd)} 남음`,
     ratio: usedRatio(l),
