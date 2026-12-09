@@ -5,7 +5,7 @@ export type ToolLevel = 'always' | 'review' | 'ask' | 'block';
 export type ToolGrant = { name: string; level: ToolLevel };
 export type ModelId = 'haiku' | 'sonnet' | 'opus';
 
-/** server/src/modules/bots/registry.ts의 Bot. 서버가 더 준 항목(연결 등)은 쓰지 않는다. */
+/** server/src/modules/bots/routes.ts가 주는 봇(registry.ts의 Bot과 이 봇이 쓸 연결 id) */
 export type Bot = {
   id: string;
   name: string;
@@ -17,6 +17,8 @@ export type Bot = {
   tools: ToolGrant[];
   model: string;
   builtin: boolean;
+  /** 이 봇이 쓸 연결 id(id 순) */
+  connectionIds: number[];
   createdAt: number;
   updatedAt: number;
 };

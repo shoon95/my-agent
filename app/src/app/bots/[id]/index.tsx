@@ -5,16 +5,17 @@ import { useAuth } from '@/features/auth/auth';
 import { cloneName, cloneNotice, levelsOf, MODE_SHORT, modelLabel, routineSummary, toolMode, validateCloneName } from '@/features/bots/form';
 import { type Bot, useBot, useCloneBot } from '@/features/bots/hooks';
 import { BotScreen, HubRow, Notice } from '@/features/bots/parts';
+import { botConnectionSummary } from '@/features/connections/form';
 import { useRoutineList } from '@/features/routines/hooks';
 import { botSkillSummary } from '@/features/skills/form';
 import { useSkillList } from '@/features/skills/hooks';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { Avatar, Button, botColor, SectionTitle, TextField } from '@/shared/ui/ui';
 
-type Sub = 'edit' | 'instructions' | 'skills' | 'tools' | 'advanced';
+type Sub = 'edit' | 'instructions' | 'skills' | 'tools' | 'connections' | 'advanced';
 
 /**
- * 봇 설정 허브(bots/x): 얼굴·이름·역할, 하는 일(지침·스킬·예약), 설정(도구와 승인·고급), 복제.
+ * 봇 설정 허브(bots/x): 얼굴·이름·역할, 하는 일(지침·스킬·예약), 설정(도구와 승인·연결·고급), 복제.
  * 각 줄은 하위 화면으로 가고, 돌아오면 다시 읽어 바뀐 요약을 보인다. 복제하면 새 봇의 허브로 바뀐다(?cloned=예약 수).
  */
 export default function BotHub() {
@@ -61,6 +62,7 @@ export default function BotHub() {
             />
             <SectionTitle title="설정" />
             <HubRow label="도구와 승인" value={MODE_SHORT[toolMode(levelsOf(bot.tools, options), options)]} onPress={() => open('tools')} />
+            <HubRow label="연결" value={botConnectionSummary(bot.connectionIds)} onPress={() => open('connections')} />
             <HubRow label="고급" value={modelLabel(bot.model, options)} onPress={() => open('advanced')} />
           </View>
           <CloneSection bot={bot} />
