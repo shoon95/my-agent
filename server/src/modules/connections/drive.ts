@@ -210,16 +210,13 @@ export function driveTools(deps: GoogleDeps) {
     ),
     tool(
       'drive_update',
-      '드라이브에 있는 파일의 내용을 이 글로 바꾼다(전체를 바꾼다. Google 문서·스프레드시트는 서식이 사라진다). 이전 내용은 드라이브의 버전 기록에 남는다. 사용자가 앱에서 승인해야 바뀐다.',
+      '드라이브에 있는 Google 문서나 글 파일의 내용을 이 글로 바꾼다(전체를 바꾼다. Google 문서는 서식·표·그림이 사라진다). 스프레드시트·프레젠테이션은 바꾸지 않는다(시트는 다른 탭·수식이 사라지므로, 고친 내용은 drive_upload로 새 파일을 만든다). 이전 내용은 드라이브의 버전 기록에 남는다. 사용자가 앱에서 승인해야 바뀐다.',
       {
         fileId: z.string().describe('drive_search에서 본 파일 id'),
         content: z
           .string()
           .describe(`새 내용(글, ${MAX_UPLOAD.toLocaleString()}자까지). 고친 부분만이 아니라 파일 전체 내용`),
-        format: z
-          .enum(FORMATS)
-          .optional()
-          .describe('내용 형식(text·markdown·csv, 기본 text). 스프레드시트는 csv'),
+        format: z.enum(FORMATS).optional().describe('내용 형식(text·markdown·csv, 기본 text)'),
       },
       (a) =>
         attempt(async () => {
@@ -231,7 +228,9 @@ export function driveTools(deps: GoogleDeps) {
           const head = summary(meta);
           if (!editable(str(meta.mimeType, 200) ?? ''))
             throw bad(
-              `이 종류(${head.type || '알 수 없음'})는 글로 내용을 바꿀 수 없어요. Google 문서·스프레드시트·글 파일만 바꿔요.`,
+              head.type === 'sheet'
+                ? '스프레드시트는 통째로 바꾸면 다른 탭과 수식이 사라져 바꾸지 않아요. 고친 내용은 drive_upload로 새 파일을 만들어 주세요.'
+                : `이 종류(${head.type || '알 수 없음'})는 글로 내용을 바꿀 수 없어요. Google 문서·글 파일만 바꿔요.`,
             );
           const r = (await googleCall(deps, {
             method: 'PATCH',

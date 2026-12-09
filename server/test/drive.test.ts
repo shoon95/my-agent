@@ -246,7 +246,7 @@ test('드라이브 오류: 403이면 다시 로그인해 드라이브 권한을 
   assert.match((await up('folder_1')).text, /그 폴더를 찾지 못했어요/);
 });
 
-test('고치기: 파일 종류를 먼저 보고 문서·시트·글 파일만 전체 내용을 바꾼다. 휴지통은 trashed만 바꾼다(영구 삭제 아님)', async () => {
+test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내용을 바꾼다. 휴지통은 trashed만 바꾼다(영구 삭제 아님)', async () => {
   let mime = DOC;
   answer = (s) =>
     s.method === 'GET'
@@ -270,8 +270,9 @@ test('고치기: 파일 종류를 먼저 보고 문서·시트·글 파일만 �
   assert.ok(up?.body.includes('Content-Type: text/markdown'));
   assert.ok(up?.body.includes('고친 회의록\n둘째 줄'));
 
-  // 프레젠테이션·폴더·PDF는 글로 바꾸지 않는다(종류만 보고 바꾸기 요청은 보내지 않는다).
+  // 스프레드시트(통째로 바꾸면 다른 탭·수식이 사라진다)·프레젠테이션·폴더·PDF는 글로 바꾸지 않는다(종류만 보고 바꾸기 요청은 보내지 않는다).
   for (const m of [
+    SHEET,
     'application/vnd.google-apps.presentation',
     'application/vnd.google-apps.folder',
     'application/pdf',
@@ -280,7 +281,10 @@ test('고치기: 파일 종류를 먼저 보고 문서·시트·글 파일만 �
     sent.length = 0;
     const no = await tool('update', { fileId: 'f1', content: '본문' });
     assert.equal(no.isError, true, m);
-    assert.match(no.text, /글로 내용을 바꿀 수 없어요/);
+    assert.match(
+      no.text,
+      m === SHEET ? /다른 탭과 수식이 사라져.*drive_upload/ : /글로 내용을 바꿀 수 없어요/,
+    );
     assert.deepEqual(
       sent.map((x) => x.method),
       ['GET'],

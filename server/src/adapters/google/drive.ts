@@ -38,14 +38,13 @@ export const MAX_MEDIA_BYTES = 1_000_000;
 
 const TEXT_APP = /^application\/(json|xml|javascript|x-yaml|yaml|x-sh|sql|csv|x-ndjson)$/;
 
-/** 글로 내용을 바꿀 수 있는 종류: Google 문서·스프레드시트와 글 파일. 그 밖의 Google 형식(프레젠테이션 등)·폴더·PDF·이미지는 아니다. */
+/**
+ * 글로 내용을 바꿀 수 있는 종류: Google 문서와 글 파일.
+ * 스프레드시트는 아니다. 파일 전체를 글로 바꾸면 읽지 않은 다른 탭과 수식까지 사라진다(읽기는 첫 탭만 CSV로 받는다).
+ * 그 밖의 Google 형식(프레젠테이션 등)·폴더·PDF·이미지도 아니다.
+ */
 export function editable(mimeType: string): boolean {
-  return (
-    mimeType === DRIVE_TYPES.doc ||
-    mimeType === DRIVE_TYPES.sheet ||
-    mimeType.startsWith('text/') ||
-    TEXT_APP.test(mimeType)
-  );
+  return mimeType === DRIVE_TYPES.doc || mimeType.startsWith('text/') || TEXT_APP.test(mimeType);
 }
 
 /**
