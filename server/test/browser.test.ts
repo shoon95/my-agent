@@ -641,6 +641,13 @@ test(
           res,
           '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
         );
+      if (req.url === '/order-formaction')
+        return html(res, '<form action="/buy"><input name=q value=1><button>주문</button></form>');
+      if (req.url === '/order-shadowed')
+        return html(
+          res,
+          '<form action="/buy"><input type=hidden name=action value=x><input type=hidden name=id value=y><button>주문</button></form>',
+        );
       if (req.url === '/order-owner')
         return html(
           res,
@@ -758,6 +765,14 @@ test(
       // 값·이름은 그대로인데 승인 뒤 칸이 주문 폼에 붙으면(form 속성) 누르지 않는다.
       await flip('/order-owner', () => {
         document.querySelector('input[name=extra]')?.setAttribute('form', 'buy');
+      });
+      // 누를 버튼의 formaction만 승인 뒤 바뀌어도 누르지 않는다.
+      await flip('/order-formaction', () => {
+        document.querySelector('button')?.setAttribute('formaction', '/buy?paid=1');
+      });
+      // name이 action인 칸이 있는 폼에서도 제출 주소가 바뀌면 누르지 않는다.
+      await flip('/order-shadowed', () => {
+        document.querySelector('form')?.setAttribute('action', '/buy?paid=1');
       });
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {
