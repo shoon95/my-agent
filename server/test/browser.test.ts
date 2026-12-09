@@ -641,6 +641,11 @@ test(
           res,
           '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
         );
+      if (req.url === '/order-named-form')
+        return html(
+          res,
+          '<form action=""><input type=hidden name=ownerDocument value=a><input type=hidden name=baseURI value=b><button>주문</button></form>',
+        );
       if (req.url === '/order-named')
         return html(
           res,
@@ -800,6 +805,19 @@ test(
       await flip('/order-named', () => {
         document.querySelector('button')?.setAttribute('formaction', '');
       });
+      // 이름이 ownerDocument인 칸이 가리는 대상은 폼이다. 빈 action(문서 URL)인 폼이 승인 뒤 다른 주소로 바뀌면 누르지 않고,
+      // 그대로면 문서 URL로 제출한다.
+      await flip('/order-named-form', () => {
+        document.querySelector('form')?.setAttribute('action', '/buy?paid=1');
+      });
+      await p.open(await b.url(s.port, '/order-named-form'));
+      const nf = (await p.read('button')).match(/button(?: "주문")? \[ref=(\w+)\]/)?.[1] ?? '';
+      const okNf = ok(nf);
+      await p.click(nf, okNf.target, okNf.snap);
+      assert.ok(
+        s.hits.some((h) => h.includes('/order-named-form?ownerDocument=a')),
+        s.hits.join(),
+      );
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {
         const inner = document.querySelector('#host')?.shadowRoot?.querySelector('input');
