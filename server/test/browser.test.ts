@@ -641,6 +641,11 @@ test(
           res,
           '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
         );
+      if (req.url === '/order-owner')
+        return html(
+          res,
+          '<form id=buy action="/buy"><button>주문</button></form><form id=later><input type=hidden name=extra value=paid></form>',
+        );
       if (req.url === '/order-optgroup')
         return html(
           res,
@@ -749,6 +754,10 @@ test(
       await flip('/order-optgroup', () => {
         const group = document.querySelector('optgroup');
         if (group) group.disabled = false;
+      });
+      // 값·이름은 그대로인데 승인 뒤 칸이 주문 폼에 붙으면(form 속성) 누르지 않는다.
+      await flip('/order-owner', () => {
+        document.querySelector('input[name=extra]')?.setAttribute('form', 'buy');
       });
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {
