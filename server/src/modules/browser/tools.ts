@@ -9,10 +9,13 @@ import {
   TOOL_RULES,
   type ToolGrant,
 } from '../bots/permissions.ts';
+import { type LoginService, type LoginValues, MAX_LOGIN_FAILURES } from '../logins/service.ts';
 import {
   type BrowserManager,
   type BrowserProfile,
+  type FillResult,
   PASSWORD_DENY,
+  type RefItem,
   targetText,
   UNCHECKED_DENY,
 } from './manager.ts';
@@ -20,8 +23,17 @@ import { checkUrlShape } from './proxy.ts';
 
 const NAMES: readonly string[] = Object.values(BROWSER_TOOLS);
 
-/** 한 실행에서 브라우저 도구가 쓰는 것. 브라우저는 부른 봇(맡은 봇이면 그 봇)의 프로필로 연다. */
-export type BrowserToolContext = { manager: BrowserManager; userId: number; botId: string };
+/**
+ * 한 실행에서 브라우저 도구가 쓰는 것. 브라우저는 부른 봇(맡은 봇이면 그 봇)의 프로필로 연다.
+ * logins가 없으면 로그인·인증 코드 도구는 쓸 수 없다고 답한다. runId는 로그인 요청에 남길 실행 id다.
+ */
+export type BrowserToolContext = {
+  manager: BrowserManager;
+  userId: number;
+  botId: string;
+  logins?: LoginService;
+  runId?: number;
+};
 
 /**
  * 브라우저 도구 호출을 미리 본다(브라우저 도구가 아니면 undefined).
@@ -46,13 +58,15 @@ export function checkBrowserCall(
       return { deny: e instanceof AppError ? e.message : '열 수 없는 주소예요.' };
     }
   }
-  if (tool !== BROWSER_TOOLS.click && tool !== BROWSER_TOOLS.type) return { input: base };
+  // 인증 코드 도구도 칸(ref)을 주면 입력처럼 검사한다.
+  const coded = tool === BROWSER_TOOLS.code && input.ref !== undefined && input.ref !== '';
+  if (tool !== BROWSER_TOOLS.click && tool !== BROWSER_TOOLS.type && !coded) return { input: base };
   const found = typeof input.ref === 'string' && ctx.manager.peek(ctx.userId, caller)?.refOf(input.ref);
   if (!found) return { deny: '그 ref를 모르겠어요. browser_read로 지금 페이지를 먼저 읽어 주세요.' };
-  if (tool === BROWSER_TOOLS.type && found.item.password) return { deny: PASSWORD_DENY };
-  if (tool === BROWSER_TOOLS.type && found.item.editable && found.item.password === null)
-    return { deny: UNCHECKED_DENY };
-  if (tool === BROWSER_TOOLS.type && !found.item.editable) return { deny: '입력칸이 아니에요.' };
+  const typing = tool === BROWSER_TOOLS.type || tool === BROWSER_TOOLS.code;
+  if (typing && found.item.password) return { deny: PASSWORD_DENY };
+  if (typing && found.item.editable && found.item.password === null) return { deny: UNCHECKED_DENY };
+  if (typing && !found.item.editable) return { deny: '입력칸이 아니에요.' };
   return { input: { ...base, page: found.url, target: targetText(found.item), snap: found.snap } };
 }
 
@@ -62,6 +76,9 @@ export function describeBrowserCall(tool: string, input: Record<string, unknown>
   const target = String(input.target ?? '');
   if (tool === BROWSER_TOOLS.open) return `브라우저: ${String(input.url ?? '')} 페이지를 열려고 해요.`;
   if (tool === BROWSER_TOOLS.click) return `${at}에서 ${target}을(를) 누르려고 해요.`;
+  if (tool === BROWSER_TOOLS.login)
+    return '봇 브라우저: 지금 페이지에서 로그인하려고 해요(값은 앱에서 받아요).';
+  if (tool === BROWSER_TOOLS.code) return '봇 브라우저: 인증 코드를 넣으려고 해요(코드는 앱에서 받아요).';
   if (tool !== BROWSER_TOOLS.type) return `봇 브라우저 도구예요(${tool}).`;
   const text = String(input.text ?? '');
   const shown = text.length > 200 ? `${text.slice(0, 200)}…` : text;
@@ -137,6 +154,24 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
       async (a) => attempt(() => on(a.bot, (p) => p.scroll(a.direction))),
     ),
     tool(
+      'browser_login',
+      '지금 탭의 로그인 화면(비밀번호 칸이 있는 페이지)에서 로그인한다. 아이디·비밀번호는 서버가 저장한 값으로 넣거나, ' +
+        '사용자에게 앱으로 받아 서버가 직접 넣는다. 너는 값을 보거나 대화로 묻지 않는다. 결과(로그인함·실패·거절·시간 초과)만 돌려준다. ' +
+        '사용자가 답할 때까지 최대 10분 기다린다.',
+      { bot: FILLED },
+      async (a) => attempt(() => on(a.bot, (p) => login(ctx, a.bot as string, p))),
+    ),
+    tool(
+      'browser_code',
+      '지금 탭의 인증 코드 칸에 넣을 일회용 코드(문자·메일로 온 것)를 사용자에게 앱으로 받아 서버가 한 번만 넣고 제출한다. ' +
+        '너는 코드를 보거나 대화로 묻지 않는다. 사용자가 답할 때까지 최대 10분 기다린다.',
+      {
+        ref: z.string().optional().describe('코드 칸의 [ref=…] 값. 모르면 비워 두면 서버가 찾는다.'),
+        ...{ bot: FILLED, page: FILLED, target: FILLED },
+      },
+      async (a) => attempt(() => on(a.bot, (p) => code(ctx, a.bot as string, p, a.ref || undefined))),
+    ),
+    tool(
       'browser_screenshot',
       '지금 탭의 보이는 화면을 이미지로 돌려준다. 글은 browser_read가 더 정확하고 싸다.',
       { bot: FILLED },
@@ -182,6 +217,91 @@ export function browserToolKit(ctx: BrowserToolContext): ToolKit {
     describe: describeBrowserCall,
   };
 }
+
+const MAX = MAX_LOGIN_FAILURES;
+const BLOCKED = `이 사이트 로그인이 ${MAX}번 연속 실패해서 멈췄어요. 사용자에게 알렸어요. 다시 시도하지 말고, 앱의 저장 로그인에서 풀어 달라고 알려 주세요.`;
+const ENDED = {
+  denied: '사용자가 로그인을 거절했어요. 로그인 없이 할 수 있는 방법을 찾거나 그렇게 알려 주세요.',
+  expired: '사용자가 10분 안에 답하지 않았어요. 나중에 다시 해 달라고 알려 주세요.',
+};
+
+function loginsOf(ctx: BrowserToolContext): LoginService {
+  if (!ctx.logins)
+    throw new AppError('unavailable', 'logins_unavailable', '이 서버에서는 로그인 요청을 쓸 수 없어요.');
+  return ctx.logins;
+}
+
+/**
+ * browser_login: 저장한 비밀번호가 있으면 넣어 보고, 없거나 맞지 않으면 사용자에게 요청해 받은 값을 넣는다.
+ * 모델에게는 결과 글과 페이지 요약(넣은 값은 가린다)만 돌려준다.
+ */
+async function login(ctx: BrowserToolContext, bot: string, p: BrowserProfile): Promise<string> {
+  const logins = loginsOf(ctx);
+  let form = await p.loginForm();
+  if (!form)
+    return '이 페이지에서 로그인 칸(비밀번호 칸)을 찾지 못했어요. 로그인 화면을 연 뒤 다시 불러 주세요.';
+  if (logins.blocked(bot, form.origin)) return BLOCKED;
+  const saved = logins.savedPassword(bot, form.origin);
+  if (saved) {
+    const r = await p.fillLogin(form.origin, saved.username || undefined, saved.password);
+    const failures = logins.record(bot, form.origin, r.ok);
+    if (r.ok) return `저장한 로그인으로 로그인했어요.\n${r.page}`;
+    if (failures >= MAX) return BLOCKED;
+    form = await p.loginForm();
+    if (!form) return `저장한 로그인으로 넣었지만 로그인됐는지 알 수 없어요.\n${r.page}`;
+  }
+  const { origin, title, fields } = form;
+  const wait = await p.keep(
+    logins.ask({ runId: ctx.runId ?? null, botId: bot, kind: 'login', origin, title, fields }),
+  );
+  if ('status' in wait) return ENDED[wait.status];
+  const v = wait.values as Extract<LoginValues, { kind: 'login' }>;
+  const r = await fill(logins, wait.id, v, () => p.fillLogin(origin, v.username || undefined, v.password));
+  if (r.ok) return `로그인했어요(사용자가 앱에서 넣은 값으로).\n${r.page}`;
+  return failedText(r);
+}
+
+/** browser_code: 사용자에게 일회용 코드를 받아 한 번만 넣는다. 코드는 저장하지 않는다. */
+async function code(ctx: BrowserToolContext, bot: string, p: BrowserProfile, ref?: string): Promise<string> {
+  const logins = loginsOf(ctx);
+  const form = await p.codeForm(ref);
+  if (!form)
+    return '이 페이지에서 인증 코드 칸을 찾지 못했어요. browser_read로 코드 칸의 ref를 찾아 넘겨 주세요.';
+  if (logins.blocked(bot, form.origin)) return BLOCKED;
+  const { origin, title, fields } = form;
+  const wait = await p.keep(
+    logins.ask({ runId: ctx.runId ?? null, botId: bot, kind: 'code', origin, title, fields }),
+  );
+  if ('status' in wait) return ENDED[wait.status];
+  const v = wait.values as Extract<LoginValues, { kind: 'code' }>;
+  const r = await fill(logins, wait.id, v, () => p.fillCode(origin, v.code, ref));
+  if (r.ok) return `인증 코드를 넣었어요.\n${r.page}`;
+  return failedText(r);
+}
+
+/** 값을 넣고 결과를 요청에 남긴다. 넣지 못하면(페이지가 바뀜 등) 실패로 세지 않고 닫는다. */
+async function fill(
+  logins: LoginService,
+  id: number,
+  values: LoginValues,
+  put: () => Promise<FillResult>,
+): Promise<FillResult & { failures: number; blocked: boolean }> {
+  let r: FillResult;
+  try {
+    r = await put();
+  } catch (e) {
+    logins.finish(id, 'error');
+    throw e;
+  }
+  const done = logins.finish(id, r.ok ? 'ok' : 'failed', values);
+  return { ...r, failures: done.failures, blocked: done.blocked };
+}
+
+const failedText = (r: FillResult & { failures: number; blocked: boolean }) =>
+  r.blocked
+    ? BLOCKED
+    : `넣었지만 로그인되지 않았어요(값이 맞지 않는 것 같아요). 연속 실패 ${r.failures}/${MAX}번. ` +
+      `사용자가 원하면 같은 도구를 다시 불러요.\n${r.page}`;
 
 type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
 

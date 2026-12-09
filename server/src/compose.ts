@@ -232,8 +232,8 @@ export function createApp(
       botBlock: (botId) => skillBlock(skills.forBot(botId)),
       // 봇이 고른 켜진 바깥 연결(MCP·Google). MCP 토큰은 실행 직전에 풀어 헤더로만, Google은 도구 호출마다 받는다.
       // 봇 브라우저 도구도 여기서 준다(모든 봇이 기본으로 쓰고, 봇 설정에서 끌 수 있다).
-      connectionKits: async (botIds, botId) => [
-        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId })] : []),
+      connectionKits: async (botIds, botId, runId) => [
+        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId, logins, runId })] : []),
         ...(await connections.forRun(botIds)).map((c) => connectionKit(c, botId, config.timezone)),
       ],
       lightModel: config.lightModel,

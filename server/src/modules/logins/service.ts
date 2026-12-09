@@ -428,10 +428,14 @@ export class LoginService {
   }
 }
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 /** 앱 카드 값 검사. 틀려도 오류 글에 값을 넣지 않는다. */
 function parseValues(req: LoginRequest, body: unknown): LoginValues {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
-  const text = (v: unknown) => (typeof v === 'string' && v.length <= MAX_VALUE ? v : undefined);
+  // 짝이 없는 UTF-16 서로게이트는 칸에 넣을 수 있는 글이 아니다(주소 인코딩 등에서 오류가 난다). 받지 않는다.
+  const text = (v: unknown) =>
+    typeof v === 'string' && v.length <= MAX_VALUE && !LONE_SURROGATE.test(v) ? v : undefined;
   if (req.kind === 'code') {
     const code = text(b.code)?.trim();
     if (!code || code.length > 32 || /\s/.test(code))

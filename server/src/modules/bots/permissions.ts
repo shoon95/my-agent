@@ -31,6 +31,8 @@ export const BROWSER_TOOLS = {
   type: `mcp__${BROWSER_SERVER}__browser_type`,
   scroll: `mcp__${BROWSER_SERVER}__browser_scroll`,
   screenshot: `mcp__${BROWSER_SERVER}__browser_screenshot`,
+  login: `mcp__${BROWSER_SERVER}__browser_login`,
+  code: `mcp__${BROWSER_SERVER}__browser_code`,
 } as const;
 
 /** 스킬 도구(서버 안 MCP 서버 skills의 도구). 봇에게 켠 저장된 방법을 보고 읽고, 새 방법을 저장한다. */
@@ -89,6 +91,10 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   ),
   [BROWSER_TOOLS.click]: { default: 'review', floor: 'review' },
   [BROWSER_TOOLS.type]: { default: 'review', floor: 'review' },
+  // 로그인·인증 코드는 사용자가 앱 카드에서 값을 보내는 것 자체가 승인이다(저장한 로그인은 사용자가 저장을 고른 사이트에만).
+  // 사용자 결정(2026-12-09): 카드 띄우기와 저장한 비밀번호로 다시 로그인하기 모두 묻지 않고 바로 한다(always).
+  [BROWSER_TOOLS.login]: { default: 'always', floor: 'always' },
+  [BROWSER_TOOLS.code]: { default: 'always', floor: 'always' },
   // 스킬 보기·읽기는 이 봇에게 켠 스킬만 다뤄 always, 저장은 봇이 따를 방법을 바꾸므로 매번 승인(ask).
   [SKILL_TOOLS.list]: { default: 'always', floor: 'always' },
   [SKILL_TOOLS.read]: { default: 'always', floor: 'always' },
@@ -125,6 +131,14 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [BROWSER_TOOLS.type]: {
     label: '브라우저 입력',
     summary: '페이지의 입력칸에 글을 넣어요. 비밀번호 칸에는 넣지 않아요',
+  },
+  [BROWSER_TOOLS.login]: {
+    label: '브라우저 로그인',
+    summary: '로그인 화면에서 앱으로 아이디·비밀번호를 받아 서버가 넣어요. 봇은 값을 보지 못해요',
+  },
+  [BROWSER_TOOLS.code]: {
+    label: '브라우저 인증 코드',
+    summary: '문자·메일 인증 코드를 앱으로 받아 서버가 한 번만 넣어요',
   },
   [SKILL_TOOLS.list]: { label: '스킬 보기', summary: '이 봇에게 켠 저장된 방법을 봐요' },
   [SKILL_TOOLS.read]: { label: '스킬 읽기', summary: '저장된 방법의 내용을 읽어요' },

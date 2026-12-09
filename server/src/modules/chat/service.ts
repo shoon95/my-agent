@@ -34,8 +34,8 @@ export type ChatOptions = {
   moreKits?: (run: ToolKitRun) => ToolKit[];
   /** 있으면 봇마다 프롬프트에 붙일 글(예: 켠 스킬 목록). 답하는 봇은 <맥락>에, 맡을 봇은 봇 정의 프롬프트에 붙인다. */
   botBlock?: (botId: string) => string;
-  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. */
-  connectionKits?: (botIds: string[], botId: string) => Promise<ToolKit[]>;
+  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. runId는 이 실행이다. */
+  connectionKits?: (botIds: string[], botId: string, runId: number) => Promise<ToolKit[]>;
   /** 대화 실행 상태를 기록할 곳 */
   runs: RunStore;
   /** 동시에 돌 수 있는 실행 수(기본 3). 같은 봇의 실행은 이와 상관없이 항상 하나씩이다. */
@@ -301,7 +301,7 @@ export class ChatService {
     };
     const toolKits = [
       ...(this.opts.moreKits?.(run) ?? []),
-      ...((await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id)) ?? []),
+      ...((await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id, runId)) ?? []),
     ];
     // 메일 같은 개인 내용을 읽었다는 표시는 대화 세션과 함께 남긴다. 이어 가는 대화는 모델이 앞에서 읽은 내용을
     // 볼 수 있어, 새 실행에서도 바깥으로 보내는 도구를 올려야 한다. 새 대화는 '읽지 않음'을 적고 시작한다.

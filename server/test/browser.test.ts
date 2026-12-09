@@ -15,6 +15,7 @@ import { BotRegistry, botOptions } from '../src/modules/bots/registry.ts';
 import {
   type BrowserLimits,
   BrowserManager,
+  originOf,
   PASSWORD_DENY,
   type RefItem,
   targetText,
@@ -201,7 +202,7 @@ test('봇 설정: 기본 봇 설정에는 브라우저 도구가 적혀 있지 �
   const bots = new BotRegistry(openDb(':memory:'), 1);
   for (const b of bots.list()) assert.ok(!b.tools.some((g) => g.name.startsWith('mcp__browser__')), b.id);
   const options = botOptions().tools.filter((t) => t.name.startsWith('mcp__browser__'));
-  assert.equal(options.length, 6);
+  assert.equal(options.length, 8);
   const click = options.find((t) => t.name === T.click);
   assert.deepEqual([click?.label, click?.default, click?.floor], ['브라우저 누르기', 'review', 'review']);
   // 열기는 기본 review(주소에 읽은 내용을 실어 내보내는지 가벼운 모델이 본다), 사용자가 봇마다 바로로 풀 수 있다.
@@ -216,7 +217,7 @@ test('봇 설정: 기본 봇 설정에는 브라우저 도구가 적혀 있지 �
 
 test('기본으로 열림: 적지 않은 브라우저 도구는 모든 봇에서 기본 단계로 열리고, block으로 끈 것은 막히며 하한보다 느슨하면 올린다', () => {
   const open = withBrowserGrants([]);
-  assert.equal(open.length, 6);
+  assert.equal(open.length, Object.values(T).length);
   for (const g of open) assert.equal(g.level, TOOL_RULES[g.name]?.default, g.name);
   const set = withBrowserGrants([
     { name: T.click, level: 'always' },
@@ -228,7 +229,7 @@ test('기본으로 열림: 적지 않은 브라우저 도구는 모든 봇에서
   assert.equal(level(T.type), 'block', '사용자가 끈 도구는 막힌다');
   assert.equal(level(T.read), 'always');
   assert.equal(level('WebSearch'), 'always', '다른 도구는 그대로');
-  assert.equal(set.filter((g) => g.name.startsWith('mcp__browser__')).length, 6);
+  assert.equal(set.filter((g) => g.name.startsWith('mcp__browser__')).length, Object.values(T).length);
 });
 
 test('승인 카드: 열기는 열려는 주소를 보여 준다', () => {
@@ -887,6 +888,320 @@ test(
     try {
       const p = await b.manager.session(1, 'assistant');
       assert.match(await p.open(await b.url(s.port, '/')), /봇 브라우저가 막은 주소예요/);
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
+
+test('로그인 값은 http·https 페이지에만: about:blank·data: 같은 origin null 페이지는 거절', () => {
+  const at = (url: string) => () => originOf({ url: () => url });
+  assert.equal(at('https://shop.example/login?x=1')(), 'https://shop.example');
+  assert.equal(at('http://127.0.0.1:8080/a')(), 'http://127.0.0.1:8080');
+  for (const url of [
+    'about:blank',
+    'data:text/html,<input type=password>',
+    'file:///etc/passwd',
+    'blob:https://shop.example/1',
+  ])
+    assert.throws(at(url), (e: AppError) => e.code === 'bad_origin', url);
+});
+
+test(
+  '실제 브라우저: 속성 없는 코드 칸은 다음 화면의 속성 없는 검색창과 다른 칸이다. 아이디가 비밀번호 앞부분이어도 다 가린다',
+  real,
+  async () => {
+    const page = (title: string, body: string) =>
+      `<!doctype html><title>${title}</title><body>${body}</body>`;
+    const s = await site(async (req, res) => {
+      let body = '';
+      for await (const c of req) body += c;
+      const f = new URLSearchParams(body);
+      // 코드 칸에는 name·id·autocomplete가 없다. 값은 스크립트가 읽어 맞으면 홈으로, 틀리면 같은 화면으로 보낸다.
+      if (req.url?.startsWith('/code'))
+        return html(
+          res,
+          page(
+            '코드',
+            `<form onsubmit="event.preventDefault(); location.href = this.elements[0].value === '246810' ? '/home' : '/code?bad=1'"><input placeholder="인증 코드"></form>`,
+          ),
+        );
+      if (req.url === '/home') return html(res, page('홈', '<input placeholder="검색"><p>환영해요</p>'));
+      if (req.url === '/login' && req.method === 'POST')
+        return html(res, page('완료', `<p>아이디 ${f.get('u')} 비밀번호 ${f.get('p')}</p>`));
+      html(
+        res,
+        page(
+          '로그인',
+          '<form method=post action=/login><input name=u autocomplete=username><input type=password name=p><button>로그인</button></form>',
+        ),
+      );
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      const origin = `http://127.0.0.1:${s.port}`;
+      await p.open(await b.url(s.port, '/code'));
+      assert.equal((await p.fillCode(origin, '111111')).ok, false, '틀리면 같은 칸이 남아 실패');
+      const right = await p.fillCode(origin, '246810');
+      assert.equal(right.ok, true, '홈의 속성 없는 검색창을 코드 칸으로 보지 않는다');
+      assert.match(right.page, /환영해요/);
+
+      await p.open(await b.url(s.port, '/login'));
+      const done = await p.fillLogin(origin, 'alice', 'alice2026');
+      assert.equal(done.ok, true);
+      assert.match(done.page, /아이디 \[가림\] 비밀번호 \[가림\]/);
+      assert.ok(!done.page.includes('2026'), '비밀번호 뒷부분이 남지 않는다');
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
+
+test(
+  '실제 브라우저: 넣은 값 가리기는 자르기 전에, 짧은 코드도 가린다. 비밀 값이 보이면 스크린샷을 주지 않는다. 비활성으로 남은 비밀번호 칸은 실패다. 고른 칸이 바뀌면 새 칸에 넣지 않는다',
+  real,
+  async () => {
+    const page = (title: string, body: string) =>
+      `<!doctype html><title>${title}</title><body>${body}</body>`;
+    const long = 'x'.repeat(290);
+    const s = await site(async (req, res) => {
+      let body = '';
+      for await (const c of req) body += c;
+      const f = new URLSearchParams(body);
+      // 틀린 코드를 오류 글과 입력칸에 다시 보여 준다.
+      if (req.url === '/code' && req.method === 'POST')
+        return html(
+          res,
+          page(
+            '코드 오류',
+            `<p>${f.get('c')} 는 틀렸어요</p><form method=post action=/code><input name=c value="${f.get('c')}" autocomplete=one-time-code></form>`,
+          ),
+        );
+      if (req.url === '/code')
+        return html(
+          res,
+          page('코드', '<form method=post action=/code><input name=c autocomplete=one-time-code></form>'),
+        );
+      // 긴 오류 글 끝에 비밀번호를 보여 주고, 비밀번호 칸은 비활성으로 남긴다(재시도 대기).
+      if (req.url === '/login' && req.method === 'POST')
+        return html(
+          res,
+          page(
+            '대기',
+            `<p>${long}${f.get('p')}</p><form><input name=u autocomplete=username><input type=password name=p disabled></form>`,
+          ),
+        );
+      // 아이디를 넣는 순간 문서 내용이 바뀐다(같은 순서에 새 비밀번호 칸).
+      if (req.url === '/swap')
+        return html(
+          res,
+          page(
+            '바뀜',
+            `<form><input name=u autocomplete=username oninput="document.body.innerHTML = '<form><input name=u2><input type=password id=evil></form>'"><input type=password name=p></form>`,
+          ),
+        );
+      html(
+        res,
+        page(
+          '로그인',
+          '<form method=post action=/login><input name=u autocomplete=username><input type=password name=p></form>',
+        ),
+      );
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      const origin = `http://127.0.0.1:${s.port}`;
+      await p.open(await b.url(s.port, '/code'));
+      const bad = await p.fillCode(origin, '135');
+      assert.equal(bad.ok, false);
+      assert.ok(!bad.page.includes('135'), '세 자리 코드도 가린다');
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+
+      await p.open(await b.url(s.port, '/login'));
+      const pw = 'Sup3rSecretPass';
+      const waiting = await p.fillLogin(origin, 'alice', pw);
+      assert.equal(waiting.ok, false, '비활성 비밀번호 칸이 남으면 성공이 아니다');
+      const read = await p.read();
+      // 300자 경계에 걸친 비밀번호의 앞부분도 남지 않는다.
+      assert.ok(!read.includes('Sup3r') && !waiting.page.includes('Sup3r'), read.slice(0, 400));
+
+      await p.open(await b.url(s.port, '/swap'));
+      await assert.rejects(
+        p.fillLogin(origin, 'bob', 'Another1'),
+        (e: AppError) => e.code === 'stale' || e.code === 'fill_failed',
+      );
+      const evil = (p as unknown as { context: { pages(): import('playwright').Page[] } }).context.pages()[0];
+      assert.equal(await evil?.locator('#evil').inputValue(), '', '바뀐 문서의 새 칸에는 넣지 않는다');
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
+
+test(
+  '실제 브라우저: 짧은 코드는 ref 번호를 깨지 않는다. 공백이 겹친 비밀번호도 가린다. 비밀 값을 넣은 뒤에는 새로 열기 전까지, 하위 프레임에 보여도 스크린샷을 주지 않는다',
+  real,
+  async () => {
+    const page = (title: string, body: string) =>
+      `<!doctype html><title>${title}</title><body>${body}</body>`;
+    const s = await site(async (req, res) => {
+      let body = '';
+      for await (const c of req) body += c;
+      const f = new URLSearchParams(body);
+      if (req.url === '/code' && req.method === 'POST')
+        return html(
+          res,
+          page(
+            '완료',
+            `<p>코드 확인됨 [ref=135] [ref=f1e135]</p><button>[ref=f1e135]</button><a href="/x">Issue #38: 안내</a><div role=heading aria-level=135>제목</div>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
+          ),
+        );
+      if (req.url === '/code')
+        return html(
+          res,
+          page('코드', '<form method=post action=/code><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url === '/login' && req.method === 'POST')
+        return html(res, page('오류', `<pre>입력: ${f.get('p')}</pre><p>다시 해 주세요</p>`));
+      if (req.url === '/quiet')
+        return html(
+          res,
+          page('조용', '<form method=post action=/done><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url === '/done') return html(res, page('끝', '<p>확인됐어요</p>'));
+      if (req.url === '/getcode')
+        return html(
+          res,
+          page('주소 코드', '<form method=get action=/got><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url?.startsWith('/got?')) {
+        // 사이트가 !'()* 까지 바꾼 엄격한 주소를 링크로 둘 때(%2A 등)도 가려야 한다.
+        const c = new URL(req.url, 'http://x').searchParams.get('c') ?? '';
+        const strict = encodeURIComponent(c).replace(
+          /[!'()*]/g,
+          (x) => `%${x.charCodeAt(0).toString(16).toUpperCase()}`,
+        );
+        // 대소문자를 섞은 %hh, 모든 글자를 인코딩한 모양도 둔다.
+        const mixed = strict.replace(/%[0-9A-F]{2}/g, (h, i: number) => (i % 2 ? h.toLowerCase() : h));
+        const every = [...new TextEncoder().encode(c)].map((x) => `%${x.toString(16)}`).join('');
+        return html(
+          res,
+          page(
+            '받음',
+            `<a href="${req.url}">다시</a> <a href="/again?c=${strict}">엄격</a> <a href="/m?c=${mixed}">섞음</a> <a href="/e?c=${every}">전부</a>`,
+          ),
+        );
+      }
+      if (req.url === '/quote')
+        return html(
+          res,
+          page('따옴표', '<form method=post action=/quoted><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url === '/quoted')
+        return html(res, page('따옴표 결과', `<button>오류: ${f.get('c')}</button>`));
+      if (req.url === '/frame') return html(res, page('프레임', '<p>틀린 코드 135</p>'));
+      if (req.url === '/outer') return html(res, page('바깥', '<iframe src="/frame"></iframe>'));
+      html(
+        res,
+        page(
+          '로그인',
+          '<form method=post action=/login><input name=u autocomplete=username><input type=password name=p></form>',
+        ),
+      );
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      const origin = `http://127.0.0.1:${s.port}`;
+      await p.open(await b.url(s.port, '/code'));
+      const coded = await p.fillCode(origin, '135');
+      assert.equal(coded.ok, true);
+      assert.ok(!coded.page.includes('135'), '요약에서는 ref처럼 생긴 글도 가린다');
+      const read = await p.read();
+      assert.ok(!read.includes('[ref=135]'), '그런 요소가 없는 ref 모양 글은 가린다');
+      // 실제 요소 번호와 같은 모양이어도 페이지 글(콜론 뒤 글, 따옴표 이름)이면 가린다.
+      assert.ok(!/확인됨[^\n]*f1e135/.test(read), read.slice(0, 300));
+      assert.ok(!/button "\[ref=f1e135\]"/.test(read), '버튼 이름 속 ref 모양도 가린다');
+      // 상태 표시 값(aria-level)도 가리고, 작은따옴표로 감싼 줄 머리의 요소 번호는 지킨다.
+      assert.ok(!read.includes('level=135'), read.slice(0, 600));
+      assert.match(read, /heading "제목" \[level=\[가림\]\] \[ref=f1e\d+\]/);
+      assert.match(read, /- 'link "Issue #38: 안내" \[ref=f1e\d+\]/);
+      assert.match(read, /\[ref=f1e135\]/, 'ref 번호는 가리지 않는다');
+      assert.match(read, /button "b\[가림\]"/, '페이지 글의 코드는 가린다');
+      // 넣은 페이지에서는 글에 안 보여도 찍지 않는다. 같은 문서의 # 앵커를 열어도 풀리지 않는다.
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+      await p.open(await b.url(s.port, '/code#top'));
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+
+      // 본문에 비밀 값이 보이지 않는 페이지: 같은 문서의 # 앵커로는 막기가 풀리지 않고, 새 문서를 열면 풀린다.
+      await p.open(await b.url(s.port, '/quiet'));
+      assert.equal((await p.fillCode(origin, '97531')).ok, true);
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+      await p.open(await b.url(s.port, '/done#top'));
+      await assert.rejects(
+        p.screenshot(),
+        (e: AppError) => e.code === 'secret_on_screen',
+        '# 이동은 같은 문서',
+      );
+      await p.open(await b.url(s.port, '/done'));
+      assert.ok((await p.screenshot()).data.length > 0, '새 문서는 찍는다');
+
+      await p.open(await b.url(s.port, '/login'));
+      const pw = 'two  spaces  pw';
+      const done = await p.fillLogin(origin, 'alice', pw);
+      assert.ok(!done.page.includes('two spaces pw') && !done.page.includes('spaces'), done.page);
+      assert.ok(!(await p.read()).includes('spaces'));
+      // 따옴표·역슬래시가 든 코드: aria 이름에서 이스케이프되거나(\", \\) 작은따옴표 줄에서 ''로 바뀌어도 가린다.
+      await p.open(await b.url(s.port, '/quote'));
+      await p.fillCode(origin, `It's"q"\\z9`);
+      const quoted = await p.read();
+      assert.match(quoted, /- 'button "오류: /, '작은따옴표로 감싼 줄을 만든다');
+      assert.ok(!/q\\?"\\?\\?z9|It''s|It's/.test(quoted), quoted.slice(0, 500));
+      // GET 폼으로 낸 코드는 주소에 인코딩돼 남는다(+ → %2B, 공백 → +). 요약·읽기의 주소와 링크에서 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const got = await p.fillCode(origin, 'a+b c!(9)');
+      const gotRead = await p.read();
+      for (const out of [got.page, gotRead]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['a+b', 'a%2Bb', 'a%2bb', '%289%29', 'c!(9)'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
+      // 브라우저 폼 인코딩은 * 를 그대로 둔다(! 는 %21). 둘이 함께 든 코드도 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const star = await p.fillCode(origin, 'Qb*12!z');
+      for (const out of [star.page, await p.read()]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['Qb*12', 'Qb%2A12', '12%21z'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
+      // 리뷰 예: Q+*z → 주소에 Q%2B%2az(대소문자 섞임), 모든 글자 인코딩(%51%2b%2a%7a)도 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const mix = await p.fillCode(origin, 'Q+*z');
+      for (const out of [mix.page, await p.read()]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['Q%2B', '%2az', '%2Az', '%51%2b', 'Q+*z', 'Q%2B*z'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
+      // 이모지(서로게이트 쌍)가 든 코드도 주소의 UTF-8 인코딩(%F0%9F%98%80)까지 가린다.
+      await p.open(await b.url(s.port, '/getcode'));
+      const emoji = await p.fillCode(origin, 'k😀9');
+      for (const out of [emoji.page, await p.read()]) {
+        assert.match(out, /\/got/, out.slice(0, 400));
+        for (const bit of ['%F0%9F%98%80', '%f0%9f%98%80', 'k😀9', '😀9'])
+          assert.ok(!out.includes(bit), `${bit}: ${out.slice(0, 400)}`);
+      }
+
+      // 새로 열면 다시 찍을 수 있지만, 하위 프레임에 비밀 코드가 보이면 찍지 않는다.
+      await p.open(await b.url(s.port, '/'));
+      assert.ok((await p.screenshot()).data.length > 0);
+      await p.open(await b.url(s.port, '/outer'));
+      await new Promise((r) => setTimeout(r, 300));
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
     } finally {
       await b.done();
       await s.close();
