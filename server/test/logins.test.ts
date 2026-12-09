@@ -8,7 +8,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { createApp } from '../src/compose.ts';
-import type { AppError } from '../src/core/errors.ts';
+import { AppError } from '../src/core/errors.ts';
 import { loadConfig } from '../src/infra/config.ts';
 import { openDb } from '../src/infra/db.ts';
 import { Router } from '../src/infra/http/router.ts';
@@ -22,6 +22,8 @@ import {
   type LoginEvent,
   type LoginRequest,
   LoginService,
+  type LoginValues,
+  loginPush,
   MAX_LOGIN_FAILURES,
 } from '../src/modules/logins/service.ts';
 import { Vault } from '../src/modules/vault/service.ts';
@@ -58,6 +60,18 @@ const ask = (logins: LoginService, kind: 'login' | 'code' = 'login', origin = 'h
   });
 const pendingId = (events: LoginEvent[]) =>
   (events.at(-1) as Extract<LoginEvent, { type: 'login_request' }>).request.id;
+/** 요청을 만들고 값을 보내 answered로 둔다. 기다리던 쪽이 받은 값도 돌려준다. */
+async function answered(
+  logins: LoginService,
+  events: LoginEvent[],
+  body: object = { username: USER, password: PASS },
+) {
+  const waiting = ask(logins);
+  const id = pendingId(events);
+  logins.answer(id, body);
+  return { id, values: ((await waiting) as { values: LoginValues }).values };
+}
+const decided = (e: AppError) => e.code === 'already_decided';
 
 test('요청: 값은 기다리던 쪽에만 메모리로 넘기고, 요청·이벤트에는 사이트·칸만 있다. 틀린 값 오류에도 값이 없다', async () => {
   const { logins, events } = service();
@@ -73,7 +87,6 @@ test('요청: 값은 기다리던 쪽에만 메모리로 넘기고, 요청·이�
       () => logins.answer(id, body),
       (e: AppError) => e.kind === 'invalid' && !SECRETS.some((s) => e.message.includes(s)),
     );
-  assert.equal(new LoginService(service().db, 2, service().vault).get(id), undefined, '다른 회원');
   assert.equal(logins.answer(id, { username: USER, password: PASS, save: 'password' })?.status, 'answered');
   assert.deepEqual(await waiting, {
     id,
@@ -84,6 +97,29 @@ test('요청: 값은 기다리던 쪽에만 메모리로 넘기고, 요청·이�
     (e: AppError) => e.code === 'already_decided',
   );
   noSecret('이벤트', JSON.stringify(events));
+});
+
+test('회원 분리: 같은 DB·금고에서도 다른 회원은 요청·저장 로그인을 보거나, 답하거나, 거절하거나, 지울 수 없다', async () => {
+  const { db, vault, logins, events } = service();
+  const o = 'https://a.example';
+  const waiting = ask(logins);
+  const id = pendingId(events);
+  logins.record('assistant', o, true, { save: 'password', username: USER, password: PASS });
+  const savedId = logins.listSaved()[0]?.id as number;
+  const other = new LoginService(db, 2, vault);
+  assert.equal(other.get(id), undefined);
+  assert.deepEqual(other.list(), []);
+  assert.equal(other.answer(id, { username: USER, password: PASS }), undefined);
+  assert.equal(other.deny(id), undefined);
+  assert.equal(other.saved(savedId), undefined);
+  assert.deepEqual(other.listSaved(), []);
+  assert.equal(other.remove(savedId), undefined);
+  assert.equal(other.savedPassword('assistant', o), undefined);
+  // 첫 회원의 요청·저장 로그인은 그대로다.
+  assert.equal(logins.get(id)?.status, 'pending');
+  assert.deepEqual(logins.savedPassword('assistant', o), { username: USER, password: PASS });
+  assert.equal(logins.deny(id)?.status, 'denied');
+  assert.equal(((await waiting) as { status: string }).status, 'denied');
 });
 
 test('저장: password면 아이디·비밀번호를 끝 4자 힌트 없이 봉인하고 그 origin에서만 꺼낸다. session이면 저장한 값을 지운다', () => {
@@ -377,7 +413,8 @@ test(
       );
 
       // 2) 다시 띄워도(브라우저를 닫아도) 쿠키로 로그인돼 있다. 세션이 끝나면 저장한 값으로 묻지 않고 다시 로그인한다.
-      await manager.closeAll();
+      // 쉬던 브라우저가 닫힌 것처럼 이 봇의 브라우저만 닫는다(closeAll은 서버 종료라 그 뒤로는 띄우지 않는다).
+      await manager.peek(user.id, 'assistant')?.close();
       const before = events.length;
       assert.match(await run('browser_open', { url: `${a.origin}/me` }), /내 정보/);
       a.sessions.clear();
@@ -481,35 +518,55 @@ test(
     }
   },
 );
-test('저장 로그인 지우기: 그 봇·사이트 쿠키 지우기를 부르고, 쿠키 지우기가 실패해도 지우기는 끝낸다', async () => {
-  const { logins } = service();
-  const me: User = { id: 1, email: 'a@example.invalid', name: 'n', createdAt: 0 };
-  const router = new Router<User>((h) => (h === 'Bearer t' ? me : null));
+test('저장 로그인 지우기: 쿠키를 먼저 지우고, 못 지우면 409로 답하고 저장 로그인을 남긴다. 남의 것은 404이고 쿠키를 건드리지 않는다', async () => {
+  const { db, vault, logins } = service();
+  const other = new LoginService(db, 2, vault);
+  const users: Record<string, User> = {
+    'Bearer t': { id: 1, email: 'a@example.invalid', name: 'n', createdAt: 0 },
+    'Bearer u': { id: 2, email: 'b@example.invalid', name: 'n', createdAt: 0 },
+  };
+  const router = new Router<User>((h) => users[h ?? ''] ?? null);
   const calls: [number, string, string][] = [];
-  let fail = false;
+  let fail: Error | undefined;
   registerLoginRoutes(router, {
-    scope: () => ({ logins }),
+    scope: (u) => ({ logins: u.id === 1 ? logins : other }),
     clearCookies: async (userId, botId, origin) => {
       calls.push([userId, botId, origin]);
-      if (fail) throw new Error('브라우저 오류');
+      if (fail) throw fail;
     },
   });
   const server = http.createServer(router.handle);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${(server.address() as net.AddressInfo).port}`;
-  const del = (id: number) =>
-    fetch(`${base}/v1/logins/${id}`, { method: 'DELETE', headers: { authorization: 'Bearer t' } });
+  const del = async (id: number, token = 't') => {
+    const r = await fetch(`${base}/v1/logins/${id}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    return [r.status, ((await r.json()) as { error?: { code: string } }).error?.code ?? 'ok'];
+  };
   try {
     logins.record('assistant', 'https://a.example', true);
     logins.record('researcher', 'https://b.example:8443', true);
     const [b, a] = logins.listSaved();
-    assert.equal((await del(a?.id ?? 0)).status, 200);
+    assert.deepEqual(await del(a?.id ?? 0, 'u'), [404, 'not_found'], '다른 회원');
+    assert.deepEqual(calls, [], '남의 것이면 쿠키를 건드리지 않는다');
+    assert.deepEqual(await del(a?.id ?? 0), [200, 'ok']);
     assert.deepEqual(calls, [[1, 'assistant', 'https://a.example']]);
-    assert.equal((await del(a?.id ?? 0)).status, 404, '이미 지운 것');
-    fail = true;
-    const r = await del(b?.id ?? 0);
-    assert.deepEqual([r.status, await r.json()], [200, { ok: true }]);
-    assert.deepEqual(calls[1], [1, 'researcher', 'https://b.example:8443']);
+    assert.deepEqual(await del(a?.id ?? 0), [404, 'not_found'], '이미 지운 것');
+    assert.equal(calls.length, 1);
+    // 브라우저가 바쁘면 그 오류(409)를 그대로, 알 수 없는 브라우저 오류는 다시 할 수 있는 409로 답하고 행은 남긴다.
+    fail = new AppError('conflict', 'browser_busy', '봇 브라우저가 바빠요.');
+    assert.deepEqual(await del(b?.id ?? 0), [409, 'browser_busy']);
+    fail = new Error('브라우저 오류');
+    assert.deepEqual(await del(b?.id ?? 0), [409, 'cookies_not_cleared']);
+    assert.deepEqual(calls.at(-1), [1, 'researcher', 'https://b.example:8443']);
+    assert.deepEqual(
+      logins.listSaved().map((l) => l.id),
+      [b?.id],
+    );
+    fail = undefined;
+    assert.deepEqual(await del(b?.id ?? 0), [200, 'ok'], '다시 하면 지워진다');
     assert.deepEqual(logins.listSaved(), []);
   } finally {
     server.close();
@@ -520,4 +577,107 @@ test('쿠키 도메인: origin 호스트와 앞 점 붙은 것만 맞고, 하위
   const re = cookieDomain('https://a.example:8443');
   for (const d of ['a.example', '.a.example']) assert.ok(re.test(d), d);
   for (const d of ['b.a.example', 'xa.example', 'a.example.evil', 'aXexample']) assert.ok(!re.test(d), d);
+});
+
+test('결과: ok는 실패를 0으로 하고 저장 방식을 남긴다. failed는 +1, error는 세지 않는다. 이미 끝난 요청은 기록·알림 없이 409', async () => {
+  const { logins, events } = service();
+  const o = 'https://a.example';
+  const failures = () => logins.listSaved()[0]?.failures ?? 0;
+  assert.throws(
+    () => logins.finish(9999, 'ok'),
+    (e: AppError) => e.code === 'not_found',
+  );
+  // 아직 답하지 않은 요청에는 결과를 남기지 않는다.
+  void ask(logins);
+  const pending = pendingId(events);
+  assert.throws(() => logins.finish(pending, 'failed'), decided);
+  assert.equal(failures(), 0);
+  logins.deny(pending);
+
+  let r = await answered(logins, events);
+  assert.equal(logins.finish(r.id, 'failed', r.values).status, 'failed');
+  assert.equal(failures(), 1);
+  const seen = events.length;
+  assert.throws(() => logins.finish(r.id, 'failed', r.values), decided);
+  assert.throws(() => logins.finish(r.id, 'ok', r.values), decided);
+  assert.equal(failures(), 1, '결과가 두 번 와도 한 번만 센다');
+  assert.equal(events.length, seen, '알림도 한 번만');
+  assert.equal(logins.get(r.id)?.status, 'failed');
+
+  r = await answered(logins, events);
+  assert.equal(logins.finish(r.id, 'error', r.values).status, 'failed');
+  assert.equal(failures(), 1, 'error는 실패로 세지 않는다');
+
+  r = await answered(logins, events, { username: USER, password: PASS, save: 'password' });
+  const done = logins.finish(r.id, 'ok', r.values);
+  assert.deepEqual([done.status, done.failures, done.blocked], ['succeeded', 0, false]);
+  assert.deepEqual(logins.savedPassword('assistant', o), { username: USER, password: PASS });
+  const last = events.at(-1) as Extract<LoginEvent, { type: 'login_request' }>;
+  assert.deepEqual([last.request.id, last.request.status], [r.id, 'succeeded']);
+  noSecret('이벤트', JSON.stringify(events));
+});
+
+test('결과 기록이 실패하면(서버 키가 바뀜) 요청을 answered에 두지 않고 failed로 닫아 알린 뒤 그 오류를 던진다', async () => {
+  const { db, logins } = service();
+  // 원래 키로 회원 키를 만들어 둔다.
+  logins.record('assistant', 'https://b.example', true, { save: 'password', username: USER, password: PASS });
+  const events: LoginEvent[] = [];
+  const moved = new LoginService(db, 1, new Vault(db, randomBytes(32)), { notify: (e) => events.push(e) });
+  const r = await answered(moved, events, { username: USER, password: PASS, save: 'password' });
+  assert.throws(
+    () => moved.finish(r.id, 'ok', r.values),
+    (e: AppError) => e.code === 'secrets_key_mismatch' && !SECRETS.some((s) => e.message.includes(s)),
+  );
+  assert.equal(moved.get(r.id)?.status, 'failed');
+  const last = events.at(-1) as Extract<LoginEvent, { type: 'login_request' }>;
+  assert.deepEqual([last.request.id, last.request.status], [r.id, 'failed']);
+  const site = moved.listSaved().find((l) => l.origin === 'https://a.example');
+  assert.equal(site?.failures ?? 0, 0, '키 문제는 로그인 실패로 세지 않는다');
+  assert.throws(() => moved.finish(r.id, 'ok', r.values), decided);
+  noSecret('이벤트', JSON.stringify(events));
+});
+
+test('푸시: 사이트 이름·주소·값을 싣지 않고, 기다리는 요청과 멈춤만 알린다', async () => {
+  const { logins, events } = service();
+  const host = 'private-bank.example';
+  const o = `https://${host}`;
+  const waiting = logins.ask({
+    ...{ runId: 3, botId: 'assistant', kind: 'login', origin: o, title: `${host} 로그인` },
+    fields: LOGIN_FIELDS,
+  });
+  const id = pendingId(events);
+  logins.answer(id, { username: USER, password: PASS });
+  await waiting;
+  logins.finish(id, 'failed');
+  for (let i = 1; i < MAX_LOGIN_FAILURES; i++) logins.record('assistant', o, false);
+  void logins.ask({
+    ...{ runId: 3, botId: 'assistant', kind: 'code', origin: o, title: host },
+    fields: [{ name: 'code', label: '인증 코드' }],
+  });
+  const pushes = events.map((e) => loginPush(e, '비서')).filter((p) => p !== null);
+  assert.deepEqual(
+    pushes.map((p) => [p.data.type, p.body]),
+    [
+      ['login_request', '사이트 로그인이 필요해요'],
+      ['login_blocked', `로그인이 ${MAX_LOGIN_FAILURES}번 연속 실패해서 멈췄어요`],
+      ['login_request', '인증 코드가 필요해요'],
+    ],
+  );
+  for (const p of pushes) {
+    const text = JSON.stringify(p);
+    assert.ok(!text.includes('private-bank'), `푸시에 사이트 이름이 있다: ${text}`);
+    noSecret('푸시', text);
+  }
+});
+
+test('서버가 다시 뜨면 넣는 중(answered)이던 요청은 failed로, 기다리던(pending) 요청은 expired로 닫는다', async () => {
+  const { db, logins, events } = service();
+  const r = await answered(logins, events);
+  void ask(logins);
+  const pending = pendingId(events);
+  assert.equal(new LoginService(db, 0, new Vault(db, undefined)).expireStale(5), 2);
+  assert.deepEqual([logins.get(r.id)?.status, logins.get(r.id)?.decidedAt], ['failed', 5]);
+  assert.equal(logins.get(pending)?.status, 'expired');
+  assert.deepEqual(logins.listSaved(), [], '재시작은 로그인 실패로 세지 않는다');
+  assert.throws(() => logins.finish(r.id, 'ok', r.values), decided);
 });

@@ -6,7 +6,7 @@ import { LOGIN_REQUEST_STATUSES, type LoginRequestStatus, type LoginService } fr
 
 /**
  * 봇 브라우저 로그인 경로. 응답에는 아이디·비밀번호·코드 값을 넣지 않는다.
- * clearCookies는 저장 로그인을 지울 때 그 봇 프로필에서 그 사이트 쿠키를 지운다(실패해도 지우기는 끝낸다).
+ * clearCookies는 저장 로그인을 지울 때 그 봇 프로필에서 그 사이트 쿠키를 지운다. 쿠키를 지우지 못하면 저장 로그인도 지우지 않는다.
  */
 export function registerLoginRoutes(
   router: Router<User>,
@@ -51,13 +51,27 @@ export function registerLoginRoutes(
   /** 봇·사이트별 로그인 상태(저장 방식, 연속 실패, 멈춤). 값은 없다. */
   router.get('/v1/logins', ({ user }) => ({ logins: scope(user).logins.listSaved() }));
 
-  /** 저장 로그인을 지운다: 봉인한 값, 실패 횟수(멈춤 풀림), 그 봇 브라우저의 그 사이트 쿠키. */
+  /**
+   * 저장 로그인을 지운다: 그 봇 브라우저의 그 사이트 쿠키, 봉인한 값, 실패 횟수(멈춤 풀림).
+   * 쿠키를 먼저 지운다. 못 지우면(browser_busy 등) 409로 답하고 저장 로그인은 남겨 다시 지울 수 있게 한다.
+   */
   router.delete('/v1/logins/:id', async ({ params, user }) => {
-    const removed = scope(user).logins.remove(Number(params.id));
-    if (!removed) throw new AppError('not_found', 'not_found', '없는 저장 로그인이에요.');
-    await clearCookies(user.id, removed.botId, removed.origin).catch((e) =>
-      console.error('로그인 쿠키 지우기 실패:', (e as Error).name),
-    );
+    const logins = scope(user).logins;
+    // 이 회원의 것인지 먼저 확인한 뒤에만 브라우저를 건드린다.
+    const found = logins.saved(Number(params.id));
+    if (!found) throw new AppError('not_found', 'not_found', '없는 저장 로그인이에요.');
+    try {
+      await clearCookies(user.id, found.botId, found.origin);
+    } catch (e) {
+      if (e instanceof AppError) throw e;
+      console.error('로그인 쿠키 지우기 실패:', (e as Error).name);
+      throw new AppError(
+        'conflict',
+        'cookies_not_cleared',
+        '봇 브라우저의 로그인 상태를 지우지 못했어요. 잠시 뒤 다시 해 주세요.',
+      );
+    }
+    if (!logins.remove(found.id)) throw new AppError('not_found', 'not_found', '없는 저장 로그인이에요.');
     return { ok: true };
   });
 }

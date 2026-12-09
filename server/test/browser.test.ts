@@ -7,7 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { type GateCall, ToolPolicy } from '../src/adapters/claude/runner.ts';
-import type { AppError } from '../src/core/errors.ts';
+import { AppError } from '../src/core/errors.ts';
 import { openDb } from '../src/infra/db.ts';
 import { ApprovalService } from '../src/modules/approvals/service.ts';
 import { BROWSER_TOOLS as T } from '../src/modules/bots/permissions.ts';
@@ -20,7 +20,13 @@ import {
   type RefItem,
 } from '../src/modules/browser/manager.ts';
 import { UrlGuard } from '../src/modules/browser/proxy.ts';
-import { type BrowserToolContext, browserToolKit, checkBrowserCall } from '../src/modules/browser/tools.ts';
+import {
+  type BrowserToolContext,
+  browserToolKit,
+  browserTools,
+  checkBrowserCall,
+  describeBrowserCall,
+} from '../src/modules/browser/tools.ts';
 import { ChatService } from '../src/modules/chat/service.ts';
 import { Store } from '../src/modules/messages/store.ts';
 import { RunStore } from '../src/modules/runs/store.ts';
@@ -182,6 +188,150 @@ test('봇 설정: 기본 봇에는 브라우저 도구가 없고, 편집 화면 
     () => bots.update('researcher', below),
     (e: AppError) => e.code === 'below_floor',
   );
+});
+
+test('승인 카드: 열기는 열려는 주소를 보여 준다', () => {
+  assert.equal(
+    describeBrowserCall(T.open, { url: 'https://a.example/q?x=1', bot: 'assistant' }),
+    '브라우저: https://a.example/q?x=1 페이지를 열려고 해요.',
+  );
+});
+
+/** 도구가 매니저에 한 일을 기록하는 가짜 매니저. 열린 브라우저는 open이 성공해야 생긴다. */
+function recordingTools() {
+  const calls: string[] = [];
+  let opened: { open: (u: URL) => Promise<string>; closed: boolean } | undefined;
+  const profile = {
+    closed: false,
+    open: async (u: URL) => `열림 ${u.href}`,
+    read: async () => '읽음',
+  };
+  const manager = {
+    check: async (u: unknown) => {
+      calls.push(`check ${String(u)}`);
+      if (String(u).includes('127.0.0.1'))
+        throw new AppError('forbidden', 'private_address', '내부망·사설 주소라 열 수 없어요.');
+      return new URL(String(u));
+    },
+    session: async (_u: number, bot: string) => {
+      calls.push(`session ${bot}`);
+      opened = profile;
+      return profile;
+    },
+    peek: (_u: number, bot: string) => {
+      calls.push(`peek ${bot}`);
+      return opened;
+    },
+  } as unknown as BrowserManager;
+  const tools = browserTools({ manager, userId: 1, botId: 'assistant' });
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const t = tools.find((x) => x.name === name);
+    assert.ok(t, name);
+    const r = await t.handler(args as never, {});
+    return { isError: r.isError ?? false, text: (r.content[0] as { text?: string }).text ?? '' };
+  };
+  return { calls, call };
+}
+
+test('도구: 열기는 주소를 먼저 검사해 막히면 브라우저를 띄우지 않고, 나머지 도구는 열린 브라우저가 없으면 띄우지 않고 안내한다', async () => {
+  const { calls, call } = recordingTools();
+  const blocked = await call('browser_open', { url: 'http://127.0.0.1/health', bot: 'assistant' });
+  assert.deepEqual(
+    [blocked.isError, calls],
+    [true, ['check http://127.0.0.1/health']],
+    '막힌 주소는 띄우기 전에 거절',
+  );
+  for (const [name, args] of [
+    ['browser_read', {}],
+    ['browser_click', { ref: 'e1' }],
+    ['browser_type', { ref: 'e2', text: '날씨' }],
+    ['browser_scroll', { direction: 'down' }],
+    ['browser_screenshot', {}],
+  ] as const) {
+    calls.length = 0;
+    const r = await call(name, { ...args, bot: 'assistant' });
+    assert.equal(r.isError, true, name);
+    assert.match(r.text, /열린 브라우저가 없어요\. browser_open/, name);
+    assert.deepEqual(calls, ['peek assistant'], `${name}은 새 브라우저를 띄우지 않는다`);
+  }
+  calls.length = 0;
+  const ok = await call('browser_open', { url: 'https://a.example/', bot: 'assistant' });
+  assert.deepEqual([ok.isError, ok.text], [false, '열림 https://a.example/']);
+  assert.deepEqual(calls, ['check https://a.example/', 'session assistant'], '검사를 통과해야 띄운다');
+  assert.deepEqual(await call('browser_read', { bot: 'assistant' }), { isError: false, text: '읽음' });
+  assert.equal((await call('browser_read', {})).isError, true, '검사를 거치지 않은 호출은 거절');
+});
+
+/** Chromium 대신 쓰는 가짜 브라우저 묶음(BrowserContext의 쓰는 부분만) */
+function fakeContext(pages: { close: () => Promise<void> }[] = []) {
+  const handlers = new Map<string, () => void>();
+  const state = { closed: false };
+  const context = {
+    setDefaultNavigationTimeout() {},
+    setDefaultTimeout() {},
+    on: (event: string, cb: () => void) => handlers.set(event, cb),
+    pages: () => pages,
+    close: async () => {
+      state.closed = true;
+    },
+  };
+  return { context, state, emit: (event: string) => handlers.get(event)?.() };
+}
+function fakeManager(limits: Partial<BrowserLimits> = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-browser-fake-'));
+  const manager = new BrowserManager({ root, limits, guard: new UrlGuard() });
+  return { manager, rm: () => fs.rmSync(root, { recursive: true, force: true }) };
+}
+
+test('종료: closeAll은 띄우는 중인 브라우저를 기다려 닫고, 시작된 뒤에는 새 브라우저를 띄우지 않는다', async (t) => {
+  let launched!: (c: unknown) => void;
+  const started = new Promise<void>((ready) => {
+    t.mock.method(
+      chromium,
+      'launchPersistentContext',
+      () =>
+        new Promise((r) => {
+          launched = r;
+          ready();
+        }),
+    );
+  });
+  const fake = fakeContext();
+  const { manager, rm } = fakeManager();
+  try {
+    const opening = manager.session(1, 'assistant');
+    await started;
+    const closing = manager.closeAll();
+    launched(fake.context);
+    await closing;
+    assert.equal(fake.state.closed, true, '띄우는 중이던 브라우저도 닫는다');
+    assert.equal(manager.openCount, 0);
+    await assert.rejects(opening, (e: AppError) => e.code === 'shutting_down');
+    await assert.rejects(manager.session(1, 'other'), (e: AppError) => e.code === 'shutting_down');
+  } finally {
+    await manager.closeAll();
+    rm();
+  }
+});
+
+test('탭 상한: 오래된 탭 닫기가 실패해도 처리되지 않은 거절이 생기지 않는다', async (t) => {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (e: unknown) => unhandled.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  const failing = () => ({ close: () => Promise.reject(new Error('Target page has been closed')) });
+  const fake = fakeContext([failing(), failing(), { close: async () => {} }]);
+  t.mock.method(chromium, 'launchPersistentContext', async () => fake.context);
+  const { manager, rm } = fakeManager({ maxTabs: 1 });
+  try {
+    await manager.session(1, 'assistant');
+    fake.emit('page');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+    await manager.closeAll();
+    rm();
+  }
 });
 
 // ---- 실제 브라우저(Chromium)를 띄우는 테스트. 이 컴퓨터에 브라우저가 없으면 건너뛴다. ----
