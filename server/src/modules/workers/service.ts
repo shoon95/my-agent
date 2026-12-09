@@ -33,8 +33,8 @@ export type Worker = {
 /** 작업자 토큰으로 확인한 작업자 */
 export type WorkerAuth = { id: number; userId: number };
 
-/** 작업자 스트림 연결. close를 부르면 연결을 닫는다. */
-export type WorkerLink = { close(): void };
+/** 작업자 스트림 연결. close를 부르면 연결을 닫고, send는 이벤트를 보낸다(연결이 끊겼으면 false). */
+export type WorkerLink = { close(): void; send?(event: string, data: unknown): boolean };
 
 type Row = {
   id: number;
@@ -171,6 +171,24 @@ export class Workers {
       this.links.delete(auth.id);
       this.db.prepare('UPDATE workers SET connected_at = NULL WHERE id = ?').run(auth.id);
     };
+  }
+
+  /** 이 작업자의 열린 스트림으로 이벤트를 보낸다. 스트림이 없거나 끊겼으면 false. */
+  send(id: number, event: string, data: unknown): boolean {
+    return this.links.get(id)?.send?.(event, data) ?? false;
+  }
+
+  /** 마지막 하트비트가 90초 안인지(스트림과 상관없이) */
+  online(id: number): boolean {
+    const r = this.db.prepare('SELECT last_seen_at FROM workers WHERE id = ?').get(id) as
+      | { last_seen_at: number | null }
+      | undefined;
+    return r !== undefined && this.isOnline(r.last_seen_at);
+  }
+
+  /** 일을 받을 수 있는지: 켜짐이고 스트림이 열려 있다. */
+  available(id: number): boolean {
+    return this.links.has(id) && this.online(id);
   }
 
   /** 켜짐으로 알린 작업자 중 하트비트가 끊긴 작업자를 꺼짐으로 바꾼다. */

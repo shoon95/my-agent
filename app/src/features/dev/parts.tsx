@@ -2,10 +2,11 @@ import { memo, useState } from 'react';
 import { Platform, Pressable, Share, Text, View } from 'react-native';
 import { Notice } from '@/features/bots/parts';
 import { API_URL } from '@/shared/api/client';
+import { formatWhen } from '@/shared/format';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button, ErrorText } from '@/shared/ui/ui';
-import type { Project, Worker } from './api';
-import { lastSignal, projectWorkersText, type Tone, workerConfig } from './form';
+import type { Job, Project, Worker } from './api';
+import { jobView, lastSignal, projectWorkersText, type Tone, workerConfig } from './form';
 
 const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
@@ -48,6 +49,15 @@ export const WorkerRow = memo(function WorkerRow({ worker, now, onOpen }: { work
 
 export const ProjectRow = memo(function ProjectRow({ project, workers, onOpen }: { project: Project; workers: Worker[]; onOpen: (id: number) => void }) {
   return <Row title={project.name} lines={[project.repo, projectWorkersText(project, workers)]} onPress={() => onOpen(project.id)} />;
+});
+
+/** 작업 한 줄: 제목·상태, "#3 · 프로젝트 · 오후 3:05", 진행 메모(없으면 상태 설명) */
+export const JobRow = memo(function JobRow(props: { job: Job; project: string; workerName: (id: number) => string; now: number; onOpen: (id: number) => void }) {
+  const j = props.job;
+  const v = jobView(j, props.workerName);
+  const meta = `#${j.id} · ${props.project} · ${formatWhen(j.updatedAt, props.now)}`;
+  const line = j.status === 'running' && j.note ? j.note : v.detail;
+  return <Row title={j.title} tag={v} lines={[meta, line]} onPress={() => props.onOpen(j.id)} />;
 });
 
 /** 웹은 클립보드에 넣고, 폰은 공유 창을 연다(공유 창에서 복사하거나 컴퓨터로 보낸다). 새 라이브러리 없이 한다. */
