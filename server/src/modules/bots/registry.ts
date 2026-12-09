@@ -5,10 +5,17 @@ import {
   belowFloor,
   defaultGrants,
   LEVELS,
+  MODEL_OPTIONS,
+  type ModelOption,
   ROUTINE_TOOLS,
+  SKILL_RULE,
+  SKILL_TOOLS,
+  TOOL_RESULT_RULE,
   TOOL_RULES,
+  TOOL_TEXT,
   type ToolGrant,
   type ToolLevel,
+  type ToolRule,
 } from './permissions.ts';
 
 export type Bot = {
@@ -33,12 +40,32 @@ export type BotInput = Partial<
 
 /**
  * 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다.
- * 루틴 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
+ * 루틴·스킬 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
  */
 export const AVAILABLE_TOOLS: readonly string[] = [
   ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
   ...Object.values(ROUTINE_TOOLS),
+  ...Object.values(SKILL_TOOLS),
 ];
+/** 봇 편집 화면이 고를 수 있는 도구 하나: 이름, 보여 줄 말, 기본 단계, 가장 느슨하게 둘 수 있는 단계 */
+export type ToolOption = {
+  name: string;
+  label: string;
+  summary: string;
+  default: ToolLevel;
+  floor: ToolLevel;
+};
+
+/** 봇 편집 화면에 줄 도구·모델 선택지. 도구는 AVAILABLE_TOOLS 순서다. */
+export function botOptions(): { tools: ToolOption[]; models: ModelOption[] } {
+  const tools = AVAILABLE_TOOLS.map((name) => {
+    const text = TOOL_TEXT[name] ?? { label: name, summary: '' };
+    const rule = TOOL_RULES[name] ?? { default: 'ask', floor: 'ask' };
+    return { name, ...text, ...rule };
+  });
+  return { tools, models: [...MODEL_OPTIONS] };
+}
+
 /** 위임 도구. 이름이 바뀐 적이 있어 둘 다 받는다. */
 export const DELEGATE_TOOLS = ['Agent', 'Task'] as const;
 
@@ -90,14 +117,24 @@ type Row = {
   updated_at: number;
 };
 
+/** AVAILABLE_TOOLS 밖에서 봇 설정에 적을 수 있는 도구(연결 도구 mcp__c<id>__<도구>)의 단계. 모르는 이름이면 undefined. */
+export type ExtraToolRule = (name: string) => ToolRule | undefined;
+
 /** 한 사람의 봇 정의를 DB에 두고 읽고 쓴다. 처음 쓸 때 기본 봇(비서·리서처·개발자)이 없으면 만든다. */
 export class BotRegistry {
   private readonly db: Db;
   private readonly userId: number;
+  private readonly extraRule: ExtraToolRule;
 
-  constructor(db: Db, userId: number, opts: { mainModel?: string } = {}, now = Date.now()) {
+  constructor(
+    db: Db,
+    userId: number,
+    opts: { mainModel?: string; extraRule?: ExtraToolRule } = {},
+    now = Date.now(),
+  ) {
     this.db = db;
     this.userId = userId;
+    this.extraRule = opts.extraRule ?? (() => undefined);
     for (const b of DEFAULT_BOTS) {
       const model = b.id === ASSISTANT_ID && opts.mainModel ? opts.mainModel : b.model;
       this.db
@@ -147,7 +184,10 @@ export class BotRegistry {
       title: req(input.title, 'title'),
       description: req(input.description, 'description'),
       systemPrompt: input.systemPrompt?.trim() || `너는 ${name}이다. ${input.description}`,
-      tools: input.tools !== undefined ? checkGrants(input.tools) : defaultGrants(['WebSearch', 'WebFetch']),
+      tools:
+        input.tools !== undefined
+          ? checkGrants(input.tools, this.extraRule)
+          : defaultGrants(['WebSearch', 'WebFetch']),
       model: input.model?.trim() || 'sonnet',
     };
     this.db
@@ -179,7 +219,7 @@ export class BotRegistry {
       title: input.title?.trim() || cur.title,
       description: input.description?.trim() || cur.description,
       systemPrompt: input.systemPrompt?.trim() || cur.systemPrompt,
-      tools: input.tools !== undefined ? checkGrants(input.tools) : cur.tools,
+      tools: input.tools !== undefined ? checkGrants(input.tools, this.extraRule) : cur.tools,
       model: input.model?.trim() || cur.model,
     };
     this.db
@@ -201,6 +241,31 @@ export class BotRegistry {
     return this.get(id) as Bot;
   }
 
+  /**
+   * 봇을 복제한다. 역할·설명·프롬프트·도구·모델을 그대로 가져오고 builtin은 false다.
+   * 이름은 name(앞뒤 공백 뺌)이 비면 "<원래 이름> 사본". id는 이름으로 만들고 겹치면 -2, -3…을 붙인다.
+   * 대화·실행 기록·기억은 가져오지 않는다. 나중에 봇별 연결·비밀값이 생겨도 복제 대상이 아니다(새로 연결한다).
+   */
+  clone(id: string, name: unknown, now = Date.now()): Bot {
+    const src = this.get(id);
+    if (!src) throw new AppError('not_found', 'not_found', '없는 봇이에요.');
+    if (name !== undefined && typeof name !== 'string')
+      throw new AppError('invalid', 'bad_field', 'name는 문자열이어야 해요.');
+    const botName = (typeof name === 'string' && name.trim()) || `${src.name} 사본`;
+    const { title, description, systemPrompt, tools, model } = src;
+    const input = { name: botName, title, description, systemPrompt, tools, model };
+    return this.create({ ...input, id: this.freeId(slug(botName, now)) }, now);
+  }
+
+  /** base가 비어 있으면 그대로, 겹치면 -2, -3…을 붙인 첫 빈 id(40자를 넘지 않게 base를 줄인다) */
+  private freeId(base: string): string {
+    for (let i = 1; ; i++) {
+      const tail = i === 1 ? '' : `-${i}`;
+      const id = `${base.slice(0, 40 - tail.length).replace(/-$/, '')}${tail}`;
+      if (!this.get(id)) return id;
+    }
+  }
+
   /** botId가 일을 맡길 수 있는 다른 봇들(SDK 서브에이전트 정의). 비서만 위임한다. */
   delegates(botId: string): Record<string, AgentDefinitionLite> {
     if (botId !== ASSISTANT_ID) return {};
@@ -209,7 +274,7 @@ export class BotRegistry {
       if (b.id === botId) continue;
       out[b.id] = {
         description: `${b.title}: ${b.description}`,
-        prompt: b.systemPrompt,
+        prompt: `${b.systemPrompt}\n${TOOL_RESULT_RULE}\n${SKILL_RULE}`,
         grants: b.tools,
         model: b.model,
       };
@@ -239,8 +304,12 @@ function req(v: unknown, field: string): string {
   return s;
 }
 
-/** tools 검사: {name, level} 목록이어야 하고, 도구는 AVAILABLE_TOOLS 안, 단계는 도구의 floor 이상. 같은 도구는 뒤의 단계를 쓴다. */
-function checkGrants(tools: unknown): ToolGrant[] {
+/**
+ * tools 검사: {name, level} 목록이어야 하고, 도구는 AVAILABLE_TOOLS 안이거나 extra가 아는 도구(연결 도구),
+ * 단계는 도구의 floor 이상. 같은 도구는 뒤의 단계를 쓴다.
+ * 지운 연결이나 다시 받은 목록에서 빠진 연결 도구(mcp__c<id>__…)는 오류 없이 뺀다(앱이 받은 목록을 그대로 돌려보내도 되게).
+ */
+function checkGrants(tools: unknown, extra: ExtraToolRule): ToolGrant[] {
   if (!Array.isArray(tools)) throw new AppError('invalid', 'bad_tools', 'tools는 목록이어야 해요.');
   const out = new Map<string, ToolLevel>();
   for (const t of tools as unknown[]) {
@@ -251,14 +320,11 @@ function checkGrants(tools: unknown): ToolGrant[] {
         'bad_tools',
         'tools는 {name, level} 목록이에요(level: always, review, ask, block).',
       );
-    if (!AVAILABLE_TOOLS.includes(name))
-      throw new AppError('invalid', 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
-    if (belowFloor(name, level as ToolLevel))
-      throw new AppError(
-        'invalid',
-        'below_floor',
-        `${name} 도구는 ${TOOL_RULES[name]?.floor}보다 느슨하게 둘 수 없어요.`,
-      );
+    const rule = AVAILABLE_TOOLS.includes(name) ? (TOOL_RULES[name] ?? { floor: 'ask' }) : extra(name);
+    if (!rule && /^mcp__c\d+__/.test(name)) continue;
+    if (!rule) throw new AppError('invalid', 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
+    if (belowFloor(name, level as ToolLevel, rule.floor))
+      throw new AppError('invalid', 'below_floor', `${name} 도구는 ${rule.floor}보다 느슨하게 둘 수 없어요.`);
     out.set(name, level as ToolLevel);
   }
   return [...out].map(([name, level]) => ({ name, level }));
