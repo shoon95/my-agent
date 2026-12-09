@@ -1074,6 +1074,13 @@ test(
           page('조용', '<form method=post action=/done><input name=c autocomplete=one-time-code></form>'),
         );
       if (req.url === '/done') return html(res, page('끝', '<p>확인됐어요</p>'));
+      if (req.url === '/quote')
+        return html(
+          res,
+          page('따옴표', '<form method=post action=/quoted><input name=c autocomplete=one-time-code></form>'),
+        );
+      if (req.url === '/quoted')
+        return html(res, page('따옴표 결과', `<button>오류: ${f.get('c')}</button>`));
       if (req.url === '/frame') return html(res, page('프레임', '<p>틀린 코드 135</p>'));
       if (req.url === '/outer') return html(res, page('바깥', '<iframe src="/frame"></iframe>'));
       html(
@@ -1126,6 +1133,12 @@ test(
       const done = await p.fillLogin(origin, 'alice', pw);
       assert.ok(!done.page.includes('two spaces pw') && !done.page.includes('spaces'), done.page);
       assert.ok(!(await p.read()).includes('spaces'));
+      // 따옴표·역슬래시가 든 코드: aria 이름에서 이스케이프되거나(\", \\) 작은따옴표 줄에서 ''로 바뀌어도 가린다.
+      await p.open(await b.url(s.port, '/quote'));
+      await p.fillCode(origin, `It's"q"\\z9`);
+      const quoted = await p.read();
+      assert.match(quoted, /- 'button "오류: /, '작은따옴표로 감싼 줄을 만든다');
+      assert.ok(!/q\\?"\\?\\?z9|It''s|It's/.test(quoted), quoted.slice(0, 500));
 
       // 새로 열면 다시 찍을 수 있지만, 하위 프레임에 비밀 코드가 보이면 찍지 않는다.
       await p.open(await b.url(s.port, '/'));

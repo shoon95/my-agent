@@ -383,13 +383,18 @@ export class BrowserProfile {
     this.secrets.add(secret);
   }
 
-  /** 값과, 화면 글처럼 공백을 정리한 값(연속 공백을 하나로, 앞뒤 공백 없이). 긴 것부터. */
+  /**
+   * 값과, 화면 글처럼 공백을 정리한 값(연속 공백을 하나로, 앞뒤 공백 없이). 긴 것부터.
+   * aria 스냅샷의 이름은 따옴표 글로 바뀌어 나오므로(\"·\\ 이스케이프, 작은따옴표로 감싼 줄에서는 '가 '') 그 모양도 넣는다.
+   */
   private variants(values: Set<string>): string[] {
     const all = new Set<string>();
+    const escaped = (w: string) => JSON.stringify(w).slice(1, -1);
+    const doubled = (w: string) => w.replace(/'/g, "''");
     for (const v of values) {
-      all.add(v);
       const squeezed = v.replace(/\s+/g, ' ');
-      for (const w of [squeezed, squeezed.trim()]) if (w) all.add(w);
+      for (const w of [v, squeezed, squeezed.trim()])
+        if (w) for (const x of [w, escaped(w), doubled(w), doubled(escaped(w))]) all.add(x);
     }
     return [...all].sort((a, b) => b.length - a.length);
   }
