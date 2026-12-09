@@ -636,6 +636,11 @@ test(
           res,
           '<form action="/buy"><input name=extra value=paid disabled><button>주문</button></form>',
         );
+      if (req.url === '/order-option')
+        return html(
+          res,
+          '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
+        );
       if (req.url === '/order-shadow')
         return html(
           res,
@@ -723,6 +728,11 @@ test(
       await flip('/order-disabled', () => {
         const extra = document.querySelector<HTMLInputElement>('input[name=extra]');
         if (extra) extra.disabled = false;
+      });
+      // 고른 옵션이 비활성(제출에서 빠짐)에서 활성으로 바뀌어도 누르지 않는다.
+      await flip('/order-option', () => {
+        const opt = document.querySelector<HTMLOptionElement>('option[value=paid]');
+        if (opt) opt.disabled = false;
       });
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {
