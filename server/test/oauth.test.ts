@@ -792,6 +792,38 @@ test('X14 지우기: 없는 연결 번호는 메모리에 기록을 남기지 �
   assert.ok(!memory.authGens.has(id) && !memory.attempts.has(id));
 });
 
+test('X15 등록 중 끊기: 로그인 등록 사이 끊으면 마무리할 수 없는 로그인 주소를 주지 않는다', async () => {
+  const id = await newConnection('등록중끊기');
+  fake.slow.register = 300;
+  try {
+    const starting = call('POST', `/v1/connections/${id}/oauth/start`);
+    await sleep(50);
+    assert.equal((await call('DELETE', `/v1/connections/${id}/oauth`)).status, 200);
+    const late = await starting;
+    assert.deepEqual([late.status, late.json.error?.code], [409, 'oauth_changed']);
+  } finally {
+    fake.slow.register = 0;
+  }
+});
+
+test('X16 응답을 기다린 시간: 갱신 응답을 기다리는 사이 만료된 접근 토큰은 실행에 넘기지 않는다', async () => {
+  const s = myStore();
+  const id = await newConnection('기다림');
+  s.setBotConnections('assistant', [id]);
+  fake.ttl = 30;
+  assert.equal((await connect(id)).status, 200);
+  // 수명 1초 토큰을 1.2초 걸려 받았다(요청을 시작한 시각으로 보면 아직 살아 있다).
+  Object.assign(fake, { ttl: 1 });
+  fake.slow.refresh = 1200;
+  try {
+    assert.deepEqual(await s.forRun(['assistant']), []);
+  } finally {
+    fake.ttl = 3600;
+    fake.slow.refresh = 0;
+  }
+  assert.match(logged.join('\n'), new RegExp(`#${id}\\)을 이번 실행에서 뺐어요: oauth_token_expired`));
+});
+
 /** 토큰 주소 흉내. 받은 Host 헤더를 기록하고 body를 그대로 답한다. */
 async function tokenServer(body: () => Record<string, unknown>) {
   const hosts: string[] = [];

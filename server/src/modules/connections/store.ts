@@ -260,7 +260,8 @@ export class ConnectionStore {
     const login = await register(server, redirectUri, deps);
     // 찾고 등록하는 사이 연결을 지웠거나 더 뒤에 시작한 로그인이 있으면, 그 로그인의 state를 지우지 않게 여기서 멈춘다.
     if (!this.row(id)) throw notFound();
-    if (this.attempts.get(id) !== attempt) throw authChanged();
+    // 등록하는 사이 끊었거나 인증을 바꿨으면 마무리할 수 없는 로그인 주소를 주지 않는다.
+    if (this.attempts.get(id) !== attempt || this.authGen(id) !== generation) throw authChanged();
     const { verifier, challenge } = pkce();
     const state = logins.add(
       { userId: this.userId, connectionId: id, ...login, verifier, redirectUri, generation, attempt },
@@ -400,13 +401,16 @@ export class ConnectionStore {
     s: OAuthSecret,
     now: number,
   ): Promise<string> {
-    const stillValid = meta.expiresAt !== null && meta.expiresAt > now;
+    // 응답을 기다린 시간만큼 지금 시각을 늦춰 만료를 본다(now는 요청을 시작한 시각이다).
+    const started = Date.now();
+    const at = () => now + Math.max(0, Date.now() - started);
+    const stillValid = () => meta.expiresAt !== null && meta.expiresAt > at();
     // 지운 연결은 세대 기록도 지우므로 행이 있는지도 함께 본다.
     const current = () => this.authGen(id) === gen && this.row(id) !== undefined;
     let t: Tokens;
     try {
       if (!s.refreshToken) {
-        if (stillValid) return s.accessToken;
+        if (stillValid()) return s.accessToken;
         throw new AppError('invalid', 'oauth_invalid_grant', '갱신 토큰이 없어요.');
       }
       const grant = { grant_type: 'refresh_token', refresh_token: s.refreshToken };
@@ -420,7 +424,7 @@ export class ConnectionStore {
         throw reauth();
       }
       // 잠깐의 오류(연결 실패·5xx)면 아직 만료되지 않은 토큰을 그대로 쓴다.
-      if (stillValid) return s.accessToken;
+      if (stillValid()) return s.accessToken;
       throw e;
     }
     const tokens = t;
@@ -436,7 +440,7 @@ export class ConnectionStore {
     }
     // 만료 시각이 지금이거나 지난 접근 토큰은 어떤 경로로도 실행에 넘기지 않는다(쓰면 MCP 호출이 인증에 실패한다).
     // 갱신 토큰은 이미 회전됐을 수 있어 위에서 저장했고, 상태는 connected로 둔다(다음 실행에서 다시 갱신한다).
-    if (tokens.expiresAt !== null && tokens.expiresAt <= now)
+    if (tokens.expiresAt !== null && tokens.expiresAt <= at())
       throw new AppError(
         'unavailable',
         'oauth_token_expired',
