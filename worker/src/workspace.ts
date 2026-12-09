@@ -35,6 +35,14 @@ const PUSH_MS = 5 * 60_000;
  * 공백·제어 문자, -로 시작하는 값(git 옵션으로 읽힘), ext:: 같은 다른 전송 방식은 거부한다.
  */
 export function checkRepoUrl(url: unknown): string {
+  // 주소에 넣은 자격 증명(https://토큰@…, ssh://이름:비밀번호@…)은 받지 않는다. 작업 폴더 .git/config에 남아
+  // Claude가 읽을 수 있다. 비공개 저장소 인증은 이 컴퓨터의 git 자격 증명 도우미·ssh 키를 쓴다. 오류에 주소를 싣지 않는다.
+  const auth = /^(?:https|ssh):\/\/([^/]*)/.exec(String(url))?.[1] ?? '';
+  const userinfo = auth.includes('@') ? auth.slice(0, auth.lastIndexOf('@')) : null;
+  if (userinfo !== null && (String(url).startsWith('https:') || userinfo.includes(':')))
+    throw new OfferError(
+      '저장소 주소에 자격 증명이 들어 있어요. 주소에서 빼고 이 컴퓨터의 git 자격 증명 도우미나 ssh 키를 쓰세요.',
+    );
   const shape =
     /^(https|ssh|file):\/\/[^/]*\/./.test(String(url)) || /^[\w.-]+@[\w.-]+:[^:]/.test(String(url));
   if (typeof url !== 'string' || url.length > 500 || url.startsWith('-') || /[\s\p{Cc}]/u.test(url) || !shape)
@@ -93,11 +101,19 @@ export class Workspace {
     if (existsSync(cache)) await this.git(['-C', cache, 'fetch', '--prune', 'origin'], FETCH_MS);
     else await this.git(['clone', '--mirror', '--', url, cache], FETCH_MS);
     await this.remove(dir);
-    const ref = ['-C', cache, 'rev-parse', '--verify', '--quiet', `refs/heads/${branch}`];
-    const exists = await this.git(ref, LOCAL_MS).then(
-      () => true,
-      () => false,
-    );
+    const has = (b: string) =>
+      this.git(['-C', cache, 'rev-parse', '--verify', '--quiet', `refs/heads/${b}`], LOCAL_MS).then(
+        () => true,
+        () => false,
+      );
+    const exists = await has(branch);
+    // 미러의 HEAD는 처음 복제할 때의 기본 브랜치를 계속 가리킨다. 새 작업은 지금 원격이 가리키는 기본 브랜치에서 시작한다.
+    if (!exists) {
+      const head = await this.git(['ls-remote', '--symref', '--', url, 'HEAD'], FETCH_MS);
+      const def = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(head)?.[1];
+      if (def && (await has(def)))
+        await this.git(['-C', cache, 'symbolic-ref', 'HEAD', `refs/heads/${def}`], LOCAL_MS);
+    }
     let note: string;
     if (exists) {
       await this.git(['clone', '--branch', branch, '--', cache, dir], FETCH_MS);

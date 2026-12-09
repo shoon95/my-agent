@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import type { query } from '@anthropic-ai/claude-agent-sdk';
-import { agentOptions, checkPaths, runClaude, TOOLS } from '../src/agent.ts';
+import { agentOptions, checkPaths, claudeEnv, runClaude, TOOLS } from '../src/agent.ts';
 import type { Offer } from '../src/workspace.ts';
 
 const offer = (resume = false): Offer => ({
@@ -94,6 +94,24 @@ test('SDK 옵션: 도구·샌드박스·설정 무시·토큰을 넘기지 않�
   // .git 전체(commondir·config.worktree·info 등으로 설정을 끼워 넣지 못하게)
   assert.deepEqual(o.sandbox?.filesystem?.denyWrite, ['/w/jobs/3/.git']);
   assert.equal(o.env?.MY_AGENT_WORKER_TOKEN, undefined);
+  // 홈 전체와 작업 폴더 뿌리(다른 작업·캐시)는 막고, 이 작업 폴더와 도구 폴더만 다시 연다.
+  assert.ok(o.sandbox?.filesystem?.denyRead?.includes(home));
+  assert.ok(o.sandbox?.filesystem?.denyRead?.includes('/w'));
+  const allowRead = o.sandbox?.filesystem?.allowRead ?? [];
+  assert.ok(allowRead.includes('/w/jobs/3'));
+  assert.ok(!allowRead.some((p) => p === '/w' || p === '/w/jobs' || p.startsWith('/w/jobs/4')));
+  // 다시 연 경로가 자격 증명 경로를 덮지 않는다(allowRead가 denyRead보다 먼저다).
+  for (const secret of o.sandbox?.filesystem?.denyRead ?? [])
+    if (secret !== home && secret !== '/w')
+      assert.ok(!allowRead.some((p) => secret === p || secret.startsWith(p + sep)), secret);
+  // Claude 로그인 값은 Bash 명령에서 지운다.
+  assert.deepEqual(
+    o.sandbox?.credentials?.envVars?.map((v) => [v.name, v.mode]),
+    [
+      ['CLAUDE_CODE_OAUTH_TOKEN', 'deny'],
+      ['ANTHROPIC_API_KEY', 'deny'],
+    ],
+  );
   assert.ok((o.maxTurns ?? 0) > 0);
   const sp = o.systemPrompt as { append: string };
   assert.match(sp.append, /pnpm test를 돌린다\./);
@@ -134,4 +152,27 @@ test('runClaude: 마지막 답을 돌려주고, 실패 결과와 멈춤을 구�
   await runClaude({ ...run, signal: ctrl.signal }, fakeQuery([], seen));
   const last = seen.at(-1)?.options as { abortController: AbortController };
   assert.equal(last.abortController.signal.aborted, true);
+});
+
+test('Claude 실행에 넘기는 환경 변수는 허용 목록만(GH_TOKEN·클라우드 키·작업자 토큰은 빠진다)', () => {
+  const env = claudeEnv({
+    PATH: '/bin',
+    HOME: '/h',
+    LANG: 'ko_KR.UTF-8',
+    CLAUDE_CODE_OAUTH_TOKEN: 'oauth',
+    GH_TOKEN: 'ghp_x',
+    GITHUB_TOKEN: 'ghs_x',
+    AWS_SECRET_ACCESS_KEY: 'aws',
+    MY_AGENT_WORKER_TOKEN: 'wk_x',
+    NPM_TOKEN: 'npm',
+  });
+  assert.deepEqual(env, { PATH: '/bin', HOME: '/h', LANG: 'ko_KR.UTF-8', CLAUDE_CODE_OAUTH_TOKEN: 'oauth' });
+  process.env.GH_TOKEN = 'ghp_leak';
+  const o = agentOptions(
+    { dir: '/w/jobs/3', offer: offer(false), model: 'opus', signal: new AbortController().signal },
+    new AbortController(),
+  );
+  assert.equal(o.env?.GH_TOKEN, undefined);
+  assert.match(String(o.env?.CLAUDE_AGENT_SDK_CLIENT_APP), /^my-agent-worker\//);
+  delete process.env.GH_TOKEN;
 });

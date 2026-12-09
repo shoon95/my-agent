@@ -49,12 +49,20 @@ test('저장소 주소는 https·ssh·file·scp 꼴만 받고 옵션·다른 전
     'http://github.com/me/app.git',
     'https://github.com/me/app.git --foo',
     'https://github.com/me\n/app',
+    'https://ghp_token@github.com/me/app.git',
+    'https://me:ghp_token@github.com/me/app.git',
+    'ssh://git:pw@host.example/me/app.git',
     'file:///',
     '/srv/git/app.git',
     '',
     42,
   ])
     assert.throws(() => checkRepoUrl(bad), OfferError, String(bad));
+  // 자격 증명이 든 주소는 오류 글에도 싣지 않는다.
+  assert.throws(
+    () => checkRepoUrl('https://ghp_token@github.com/me/app.git'),
+    (e: Error) => /자격 증명/.test(e.message) && !e.message.includes('ghp_token'),
+  );
 });
 
 test('작업 브랜치는 agent/job-<그 작업 번호>만 받는다', () => {
@@ -151,6 +159,17 @@ test('실제 git: 새 브랜치로 시작해 push하고, 다른 컴퓨터가 그
   assert.equal(await first.head(again.dir), before);
   await first.remove(again.dir);
   assert.equal(existsSync(again.dir), false);
+
+  // 캐시를 만든 뒤 원격 기본 브랜치를 바꾸면(main → trunk, main도 남김) 다음 새 작업은 바뀐 기본 브랜치에서 시작한다.
+  git('-C', seed, 'checkout', '-q', '-b', 'trunk');
+  writeFileSync(join(seed, 'TRUNK.md'), 't\n');
+  git('-C', seed, 'add', '-A');
+  git('-C', seed, 'commit', '-qm', 'trunk');
+  git('-C', seed, 'push', '-q', remote, 'trunk');
+  git('-C', remote, 'symbolic-ref', 'HEAD', 'refs/heads/trunk');
+  const next = await first.prepare(offer(url, { id: 6, branch: 'agent/job-6' }));
+  assert.equal(next.note, '기본 브랜치에서 새로 시작해요.');
+  assert.ok(existsSync(join(next.dir, 'TRUNK.md')), '바뀐 기본 브랜치(trunk)에서 시작한다');
 });
 
 test('PR은 GitHub 저장소이고 gh가 있을 때만 만든다', async () => {
