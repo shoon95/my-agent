@@ -959,3 +959,86 @@ test(
     }
   },
 );
+
+test(
+  '실제 브라우저: 넣은 값 가리기는 자르기 전에, 짧은 코드도 가린다. 비밀 값이 보이면 스크린샷을 주지 않는다. 비활성으로 남은 비밀번호 칸은 실패다. 고른 칸이 바뀌면 새 칸에 넣지 않는다',
+  real,
+  async () => {
+    const page = (title: string, body: string) =>
+      `<!doctype html><title>${title}</title><body>${body}</body>`;
+    const long = 'x'.repeat(290);
+    const s = await site(async (req, res) => {
+      let body = '';
+      for await (const c of req) body += c;
+      const f = new URLSearchParams(body);
+      // 틀린 코드를 오류 글과 입력칸에 다시 보여 준다.
+      if (req.url === '/code' && req.method === 'POST')
+        return html(
+          res,
+          page(
+            '코드 오류',
+            `<p>${f.get('c')} 는 틀렸어요</p><form method=post action=/code><input name=c value="${f.get('c')}" autocomplete=one-time-code></form>`,
+          ),
+        );
+      if (req.url === '/code')
+        return html(
+          res,
+          page('코드', '<form method=post action=/code><input name=c autocomplete=one-time-code></form>'),
+        );
+      // 긴 오류 글 끝에 비밀번호를 보여 주고, 비밀번호 칸은 비활성으로 남긴다(재시도 대기).
+      if (req.url === '/login' && req.method === 'POST')
+        return html(
+          res,
+          page(
+            '대기',
+            `<p>${long}${f.get('p')}</p><form><input name=u autocomplete=username><input type=password name=p disabled></form>`,
+          ),
+        );
+      // 아이디를 넣는 순간 문서 내용이 바뀐다(같은 순서에 새 비밀번호 칸).
+      if (req.url === '/swap')
+        return html(
+          res,
+          page(
+            '바뀜',
+            `<form><input name=u autocomplete=username oninput="document.body.innerHTML = '<form><input name=u2><input type=password id=evil></form>'"><input type=password name=p></form>`,
+          ),
+        );
+      html(
+        res,
+        page(
+          '로그인',
+          '<form method=post action=/login><input name=u autocomplete=username><input type=password name=p></form>',
+        ),
+      );
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      const origin = `http://127.0.0.1:${s.port}`;
+      await p.open(await b.url(s.port, '/code'));
+      const bad = await p.fillCode(origin, '135');
+      assert.equal(bad.ok, false);
+      assert.ok(!bad.page.includes('135'), '세 자리 코드도 가린다');
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+
+      await p.open(await b.url(s.port, '/login'));
+      const pw = 'Sup3rSecretPass';
+      const waiting = await p.fillLogin(origin, 'alice', pw);
+      assert.equal(waiting.ok, false, '비활성 비밀번호 칸이 남으면 성공이 아니다');
+      const read = await p.read();
+      // 300자 경계에 걸친 비밀번호의 앞부분도 남지 않는다.
+      assert.ok(!read.includes('Sup3r') && !waiting.page.includes('Sup3r'), read.slice(0, 400));
+
+      await p.open(await b.url(s.port, '/swap'));
+      await assert.rejects(
+        p.fillLogin(origin, 'bob', 'Another1'),
+        (e: AppError) => e.code === 'stale' || e.code === 'fill_failed',
+      );
+      const evil = (p as unknown as { context: { pages(): import('playwright').Page[] } }).context.pages()[0];
+      assert.equal(await evil?.locator('#evil').inputValue(), '', '바뀐 문서의 새 칸에는 넣지 않는다');
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);

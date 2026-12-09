@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type BrowserContext, chromium, type Locator, type Page } from 'playwright';
+import { type BrowserContext, chromium, type ElementHandle, type Locator, type Page } from 'playwright';
 import { AppError } from '../../core/errors.ts';
 import type { LoginField } from '../logins/service.ts';
 import { BLOCK_HEADER, BLOCK_MARK, type GuardProxy, startGuardProxy, type UrlGuard } from './proxy.ts';
@@ -119,6 +119,8 @@ export class BrowserProfile {
   };
   /** 서버가 칸에 넣은 아이디·비밀번호·코드. 페이지가 그 값을 보여도 모델에게 주는 글에서는 가린다(메모리에만, 프로필을 닫으면 사라진다). */
   private readonly hidden = new Set<string>();
+  /** hidden 중 비밀번호·인증 코드. 화면에 보이는 동안은 스크린샷을 주지 않는다(이미지는 가릴 수 없어서). */
+  private readonly secrets = new Set<string>();
   private timer?: NodeJS.Timeout;
   private ended?: Promise<void>;
 
@@ -159,7 +161,7 @@ export class BrowserProfile {
     return this.run(async () => {
       const page = this.page() ?? (await this.context.newPage());
       await goto(page, url.href, this.limits.navTimeoutMs);
-      return this.mask(await summary(page));
+      return await summary(page, (t) => this.mask(t));
     });
   }
 
@@ -182,15 +184,18 @@ export class BrowserProfile {
       );
       // 긴 글 한 줄이 링크·버튼 자리를 다 먹지 않게 줄마다 자른다.
       // 비밀번호 칸은 표시해 둔다(입력은 거절한다).
-      const lines = yaml.split('\n').map((l) => {
-        const cut = l.length > 300 ? `${l.slice(0, 300)}…` : l;
-        const item = items.get(/\[ref=(\w+)\]/.exec(l)?.[1] ?? '');
-        if (item?.password) return `${cut} (비밀번호 칸: 입력 불가)`;
-        if (item?.editable && item.password === null)
-          return `${cut} (확인 안 됨: 입력하려면 selector로 좁혀 다시 읽기)`;
-        return cut;
-      });
-      return clip(this.mask(`${head}\n${lines.join('\n')}`), this.limits.maxReadChars);
+      // 서버가 넣은 값은 줄을 자르기 전에 가린다(자르는 경계에 걸친 값의 앞부분이 남지 않게).
+      const lines = this.mask(yaml)
+        .split('\n')
+        .map((l) => {
+          const cut = l.length > 300 ? `${l.slice(0, 300)}…` : l;
+          const item = items.get(/\[ref=(\w+)\]/.exec(l)?.[1] ?? '');
+          if (item?.password) return `${cut} (비밀번호 칸: 입력 불가)`;
+          if (item?.editable && item.password === null)
+            return `${cut} (확인 안 됨: 입력하려면 selector로 좁혀 다시 읽기)`;
+          return cut;
+        });
+      return clip(`${this.mask(head)}\n${lines.join('\n')}`, this.limits.maxReadChars);
     });
   }
 
@@ -232,10 +237,24 @@ export class BrowserProfile {
   screenshot(): Promise<{ data: string; title: string; url: string }> {
     return this.run(async () => {
       const page = this.need();
+      if (this.secrets.size > 0) {
+        // 페이지 글과 입력칸 값을 이 프로세스로 읽어 비교한다(비밀 값을 페이지 스크립트에 넘기지 않는다). 못 읽으면 주지 않는다.
+        const shown = await visibleText(page).catch(() => null);
+        if (shown === null || [...this.secrets].some((v) => shown.includes(v)))
+          throw new AppError(
+            'forbidden',
+            'secret_on_screen',
+            '서버가 넣은 비밀번호·인증 코드가 화면에 보일 수 있어 스크린샷을 주지 않아요. browser_read로 글을 읽어 주세요.',
+          );
+      }
       for (const quality of [60, 30]) {
         const buf = await page.screenshot({ type: 'jpeg', quality });
         if (buf.length <= this.limits.maxShotBytes)
-          return { data: buf.toString('base64'), title: await page.title(), url: page.url() };
+          return {
+            data: buf.toString('base64'),
+            title: this.mask(await page.title()),
+            url: this.mask(page.url()),
+          };
       }
       throw new AppError('invalid', 'too_big', '화면이 너무 커요. browser_read로 글을 읽어 주세요.');
     });
@@ -269,19 +288,24 @@ export class BrowserProfile {
           'no_login_form',
           '로그인 칸이 사라졌어요. 로그인 화면을 다시 열어 주세요.',
         );
-      for (const v of [username, password]) if (v && v.length >= MIN_HIDDEN) this.hidden.add(v);
+      if (username && username.length >= MIN_HIDDEN) this.hidden.add(username);
+      this.hide(password);
       await secretFill(async () => {
-        if (username !== undefined && f.user) {
-          sameOrigin(page, origin);
-          await all.nth(f.user.k).fill(username);
+        // 고른 그 요소에 묶어 넣는다(순서로 다시 찾지 않는다). 그 사이 페이지가 바뀌면 요소가 문서에서 떨어져 넣기가 실패한다.
+        const user = username !== undefined && f.user ? await bound(all.nth(f.user.k)) : undefined;
+        const pw = await bound(all.nth(f.pw.k));
+        if (user && username !== undefined) {
+          await sameDoc(page, user, origin);
+          await user.fill(username);
         }
-        const pw = all.nth(f.pw.k);
-        sameOrigin(page, origin);
-        if (!(await isPassword(pw))) throw STALE();
+        await sameDoc(page, pw, origin);
+        if ((await pw.evaluate((e) => e instanceof HTMLInputElement && e.type === 'password')) !== true)
+          throw STALE();
         await pw.fill(password);
         await pw.press('Enter');
       });
-      return this.submitted((infos) => !pickLogin(infos));
+      // 결과는 고르는 조건과 따로 본다: 비활성으로 남은 비밀번호 칸도 "아직 로그인 화면"이다(재시도 대기 등).
+      return this.submitted((infos) => !infos.some((i) => i.type === 'password' && i.ac !== 'new-password'));
     });
   }
 
@@ -307,12 +331,14 @@ export class BrowserProfile {
           'no_code_form',
           '인증 코드 칸이 사라졌어요. 페이지를 다시 읽어 주세요.',
         );
-      if (code.length >= MIN_HIDDEN) this.hidden.add(code);
+      this.hide(code);
       await secretFill(async () => {
-        sameOrigin(page, origin);
-        if (await isPassword(c.el)) throw STALE();
-        await c.el.fill(code);
-        await c.el.press('Enter');
+        const el = await bound(c.el);
+        await sameDoc(page, el, origin);
+        if ((await el.evaluate((e) => e instanceof HTMLInputElement && e.type === 'password')) !== false)
+          throw STALE();
+        await el.fill(code);
+        await el.press('Enter');
       });
       return this.submitted((infos) => !infos.some((i) => i.key === c.info.key && CODE_TYPES.has(i.type)));
     });
@@ -333,6 +359,12 @@ export class BrowserProfile {
       this.busy -= 1;
       this.touch();
     }
+  }
+
+  private hide(secret: string) {
+    if (!secret) return;
+    this.hidden.add(secret);
+    this.secrets.add(secret);
   }
 
   /** 모델에게 줄 글에서 서버가 넣은 값을 가린다. */
@@ -456,7 +488,7 @@ export class BrowserProfile {
         );
       });
     });
-    return { ok: ok(infos), page: this.mask(await summary(page)) };
+    return { ok: ok(infos), page: await summary(page, (t) => this.mask(t)) };
   }
 
   /** 누르거나 제출한 뒤 페이지가 자리 잡기를 잠깐 기다리고 지금 탭을 요약한다. */
@@ -464,7 +496,7 @@ export class BrowserProfile {
     await new Promise((r) => setTimeout(r, 400));
     const page = this.need();
     await page.waitForLoadState('load', { timeout: 3000 }).catch(() => {});
-    return this.mask(await summary(page));
+    return await summary(page, (t) => this.mask(t));
   }
 }
 
@@ -616,7 +648,8 @@ async function goto(page: Page, url: string, timeoutMs: number): Promise<void> {
     throw blocked;
 }
 
-async function summary(page: Page): Promise<string> {
+/** 지금 탭 요약. mask는 자르기 전에 제목·주소·본문에 건다(잘린 값의 앞부분이 남지 않게). */
+async function summary(page: Page, mask: (text: string) => string = (t) => t): Promise<string> {
   // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 글만 읽는다.
   const text = await page.evaluate(() => document.body?.innerText ?? '').catch(() => '');
   const title = await page.title().catch(() => '');
@@ -625,7 +658,26 @@ async function summary(page: Page): Promise<string> {
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     .join('\n');
-  return [`제목: ${title}`, `주소: ${page.url()}`, OUTSIDE, clip(body, 2000)].join('\n');
+  return [`제목: ${mask(title)}`, `주소: ${mask(page.url())}`, OUTSIDE, clip(mask(body), 2000)].join('\n');
+}
+
+/** 화면에 그려질 수 있는 글: 제목, 주소, 본문 글, 비밀번호 칸이 아닌 입력칸·글상자 값(열린 Shadow DOM 안도) */
+async function visibleText(page: Page): Promise<string> {
+  const inPage = await page.evaluate(() => {
+    const out: string[] = [];
+    const walk = (root: Document | ShadowRoot) => {
+      for (const el of Array.from(root.querySelectorAll('*'))) {
+        if (el instanceof HTMLInputElement && el.type !== 'password') out.push(el.value);
+        else if (el instanceof HTMLTextAreaElement) out.push(el.value);
+        if (el.shadowRoot) walk(el.shadowRoot);
+      }
+    };
+    walk(document);
+    // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 글만 본다.
+    out.push(document.body?.innerText ?? '', document.title);
+    return out.join('\n');
+  });
+  return `${inPage}\n${page.url()}`;
 }
 
 const REF_HELP = '누르기·입력은 아래 [ref=…] 값을 browser_click·browser_type의 ref로 줘요.';
@@ -743,7 +795,7 @@ async function formState(page: Page): Promise<string | null> {
   return raw === null ? null : createHash('sha256').update(raw).digest('hex');
 }
 
-/** 이보다 짧은 값은 가리지 않는다(흔한 글까지 가리지 않게). */
+/** 아이디는 이보다 짧으면 가리지 않는다(흔한 글까지 가리지 않게). 비밀번호·인증 코드는 길이와 상관없이 가린다. */
 const MIN_HIDDEN = 4;
 const STALE = () => new AppError('conflict', 'stale', '페이지가 바뀌었어요. 다시 읽어 주세요.');
 /** 지금 탭의 출처. http·https 페이지가 아니면(about:blank, data: 등 origin이 'null') 로그인 값을 넣지 않게 거절한다. */
@@ -757,6 +809,37 @@ export function originOf(page: Pick<Page, 'url'>): string {
 /** 값을 넣기 직전 검사: 지금 탭이 요청·저장한 사이트와 scheme+host+port까지 같아야 한다. */
 function sameOrigin(page: Page, origin: string) {
   if (originOf(page) !== origin)
+    throw new AppError(
+      'forbidden',
+      'origin_mismatch',
+      '페이지 주소가 로그인을 요청한 사이트와 달라서 넣지 않았어요.',
+    );
+}
+
+/** 칸을 지금 그 DOM 요소에 묶는다. 없으면 페이지가 바뀐 것이다. */
+async function bound(el: Locator): Promise<ElementHandle<HTMLElement | SVGElement>> {
+  const h = await el.elementHandle({ timeout: 1000 }).catch(() => null);
+  if (!h) throw STALE();
+  return h;
+}
+
+/**
+ * 값을 넣기 직전 검사: 지금 탭과 그 요소가 든 문서가 모두 요청한 사이트(origin)이고, 요소가 아직 문서에 붙어 있다.
+ * 요소에 묶어 넣으므로 이 검사 뒤 페이지가 이동하면 넣기는 떨어진 요소에서 실패한다(새 문서의 칸으로 가지 않는다).
+ */
+async function sameDoc(page: Page, el: ElementHandle, origin: string) {
+  sameOrigin(page, origin);
+  const at = await el
+    .evaluate((e) => (e.isConnected ? (e.ownerDocument?.location?.href ?? null) : null))
+    .catch(() => null);
+  if (at === null) throw STALE();
+  let docOrigin: string;
+  try {
+    docOrigin = originOf({ url: () => at });
+  } catch {
+    throw STALE();
+  }
+  if (docOrigin !== origin)
     throw new AppError(
       'forbidden',
       'origin_mismatch',
