@@ -81,7 +81,7 @@ export function ConnectionsEmpty({ onAdd, google }: { onAdd: () => void; google:
     <View style={{ gap: space.md, paddingTop: space.xl }}>
       <Text style={[text.heading, { color: c.ink }]}>아직 연결한 서비스가 없어요</Text>
       <Text style={[text.body, { color: c.muted }]}>
-        Google 계정에 로그인하면 고른 봇이 내 캘린더를 볼 수 있어요. GitHub·Notion 같은 서비스는 알려 주는 MCP 서버 주소를 넣어 연결해요. 무엇을 바로 하고 무엇을 내 승인 뒤에 할지는 봇마다 정해요.
+        Google 계정에 로그인하면 고른 봇이 내 캘린더·메일·드라이브를 쓸 수 있어요. GitHub·Notion 같은 서비스는 알려 주는 MCP 서버 주소를 넣어 연결해요. 무엇을 바로 하고 무엇을 내 승인 뒤에 할지는 봇마다 정해요.
       </Text>
       {google}
       <Button label="MCP 서버 추가" variant="outline" onPress={onAdd} />
