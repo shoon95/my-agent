@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -144,8 +144,14 @@ test('실제 git: 새 브랜치로 시작해 push하고, 다른 컴퓨터가 그
   writeFileSync(join(b.dir, 'NEW.md'), 'x\n');
   await second.commit(b.dir, 'more');
   await second.push(b.dir, 'agent/job-5');
+  // 같은 작업을 다시 받으면 남은 폴더(올리지 못한 변경)는 지우지 않고 보관 폴더로 옮긴다.
+  writeFileSync(join(a.dir, 'LOCAL.md'), 'local only\n');
   const again = await first.prepare(offer(url, { resume: true }));
   assert.ok(existsSync(join(again.dir, 'NEW.md')));
+  assert.ok(!existsSync(join(again.dir, 'LOCAL.md')));
+  const kept = readdirSync(join(base, 'a', 'kept'));
+  assert.equal(kept.length, 1);
+  assert.equal(readFileSync(join(base, 'a', 'kept', kept[0] as string, 'LOCAL.md'), 'utf8'), 'local only\n');
   // 작업 폴더에 심은 훅은 작업자의 git(샌드박스 밖)에서 돌지 않는다.
   const hook = join(again.dir, '.git', 'hooks', 'post-commit');
   writeFileSync(hook, `#!/bin/sh\ntouch ${join(base, 'pwned')}\n`, { mode: 0o755 });

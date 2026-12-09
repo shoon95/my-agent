@@ -57,6 +57,13 @@ export class WorkerClient {
     return this.done.promise;
   }
 
+  /** 지금 스트림을 끊고 다시 붙는다(서버가 맡긴 작업을 다시 보내 맞추려고). */
+  reconnect(): void {
+    if (this.stopped) return;
+    this.d.log('서버와 다시 맞추려고 연결을 다시 열어요.');
+    this.stream?.abort();
+  }
+
   /** 타이머와 연결을 모두 정리하고 run()을 0으로 끝낸다. */
   stop(): void {
     this.end(EXIT_OK, '종료해요.');
