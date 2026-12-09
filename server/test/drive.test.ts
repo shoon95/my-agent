@@ -252,6 +252,8 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   let current = '지금 회의록';
   const T = '2026-12-09T01:00:00.000Z';
   let modified = T;
+  /** 있으면 쓰기 직전 다시 볼 때의 수정 시각(내용을 받는 사이 바뀐 경우) */
+  let later: string | undefined;
   answer = (s) =>
     s.method !== 'GET'
       ? Response.json({ id: 'f1', name: '회의록', mimeType: mime, trashed: true })
@@ -262,7 +264,8 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
             name: '회의록',
             mimeType: mime,
             size: String(new TextEncoder().encode(current).length),
-            modifiedTime: modified,
+            modifiedTime:
+              s.url.searchParams.get('fields') === 'modifiedTime' ? (later ?? modified) : modified,
             webViewLink: 'https://docs.google.com/document/d/f1',
           });
   sent.length = 0;
@@ -274,7 +277,7 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   });
   assert.equal(r.isError, undefined, r.text);
   assert.match(r.text, /내용을 바꿨어요.*버전 기록/);
-  const [meta, now, up] = sent;
+  const [meta, now, , up] = sent;
   assert.equal(meta?.method, 'GET');
   assert.equal(now?.url.pathname, '/drive/v3/files/f1/export', '지금 내용 길이를 먼저 본다');
   assert.equal(up?.method, 'PATCH');
@@ -343,6 +346,14 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
     ['GET'],
   );
   modified = T;
+
+  // 내용을 받는 사이 바뀌면 쓰기 직전 다시 보고 멈춘다.
+  later = '2026-12-09T01:00:01.000Z';
+  sent.length = 0;
+  const raced = await tool('update', { fileId: 'f1', modifiedTime: T, content: '고친 내용' });
+  assert.match(raced.text, /방금 파일이 바뀌었어요/);
+  assert.ok(!sent.some((x) => x.method === 'PATCH'));
+  later = undefined;
 
   sent.length = 0;
   const t = await tool('trash', { fileId: 'f1' });

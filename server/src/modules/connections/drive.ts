@@ -265,6 +265,10 @@ export function driveTools(deps: GoogleDeps) {
                 })
           ) as string;
           if (now.length > MAX_UPLOAD) throw bad(long);
+          // 내용을 받는 사이 바뀌었는지 쓰기 바로 앞에서 한 번 더 본다(틈을 요청 하나로 줄인다).
+          const last = (await call('GET', file(id), { query: { fields: 'modifiedTime' } })) as File;
+          if (str(last.modifiedTime, 40) !== seen)
+            throw bad('방금 파일이 바뀌었어요. drive_read로 다시 읽고 고쳐 주세요.');
           const r = (await googleCall(deps, {
             method: 'PATCH',
             url: `${DRIVE_UPLOAD_API}${file(id)}`,
