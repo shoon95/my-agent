@@ -168,3 +168,46 @@ export function useCreateRoom() {
   };
   return { create, saving, error };
 }
+
+type SettingsAction = 'name' | 'members' | 'remove';
+
+/**
+ * 방 설정: 방 하나를 읽고 이름·멤버를 고치거나 방을 지운다. 고치면 서버가 돌려준 방으로 바로 바꾼다.
+ * 오류는 일마다 따로 두어 그 버튼 가까이에 보인다. 한 번에 하나만 보낸다.
+ */
+export function useRoomSettings(id: number) {
+  const { token } = useAuth();
+  const load = useCallback(async () => {
+    if (!token) return NO_LOGIN();
+    const { rooms } = await roomsApi.list(token);
+    return rooms.find((r) => r.id === id) ?? null;
+  }, [token, id]);
+  const { data, loading, failed, reload } = useLoad(load);
+  const [patched, setPatched] = useState<Room | null>(null);
+  useEffect(() => setPatched(null), [data]);
+  const [busy, setBusy] = useState<SettingsAction | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<SettingsAction, string>>>({});
+  const clearError = useCallback((kind: SettingsAction) => setErrors((e) => (e[kind] ? { ...e, [kind]: undefined } : e)), []);
+
+  /** 성공하면 true. 실패하면 그 일의 오류 문구를 남긴다. */
+  async function act(kind: SettingsAction, call: (token: string) => Promise<void>, fallback: string) {
+    if (!token || busy) return false;
+    setBusy(kind);
+    clearError(kind);
+    try {
+      await call(token);
+      return true;
+    } catch (e) {
+      setErrors((x) => ({ ...x, [kind]: errorText(e, fallback) }));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const save = (kind: 'name' | 'members', body: Partial<RoomInput>) =>
+    act(kind, async (t) => setPatched((await roomsApi.update(t, id, body)).room), '저장하지 못했어요. 다시 눌러 주세요.');
+  const remove = () => act('remove', (t) => roomsApi.remove(t, id).then(() => undefined), '지우지 못했어요. 다시 눌러 주세요.');
+
+  return { room: patched ?? data, loading, failed, reload, busy, errors, clearError, save, remove };
+}

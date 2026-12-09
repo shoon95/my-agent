@@ -30,6 +30,10 @@ export type ChatOptions = {
   tasks?: TaskStore;
   /** 있으면 실행마다 이 도구 묶음(예: 루틴 도구)을 봇에게 준다. */
   toolKit?: (run: ToolKitRun) => ToolKit;
+  /** 있으면 실행마다 이 도구 묶음들(예: 스킬 도구)도 준다. */
+  moreKits?: (run: ToolKitRun) => ToolKit[];
+  /** 있으면 봇마다 프롬프트에 붙일 글(예: 켠 스킬 목록). 답하는 봇은 <맥락>에, 맡을 봇은 봇 정의 프롬프트에 붙인다. */
+  botBlock?: (botId: string) => string;
   /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. */
   connectionKits?: (botIds: string[], botId: string) => Promise<ToolKit[]>;
   /** 대화 실행 상태를 기록할 곳 */
@@ -277,14 +281,24 @@ export class ChatService {
       }
       running.clear();
     };
-    const agents = this.opts.bots?.delegates(bot.id);
-    const toolKits = await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id);
+    const block = this.opts.botBlock ?? (() => '');
+    const agents = withBlocks(this.opts.bots?.delegates(bot.id), block);
+    const run = {
+      botId: bot.id,
+      hasBot: (id: string) => this.hasBot(id),
+      // 루틴이 보낸 실행은 루틴·스킬을 만들거나 바꾸지 못한다(루틴이 루틴을 끝없이 늘리지 않게).
+      readOnly: input.source !== 'chat',
+    };
+    const toolKits = [
+      ...(this.opts.moreKits?.(run) ?? []),
+      ...((await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id)) ?? []),
+    ];
     let done: Extract<AgentEvent, { type: 'done' }> | null = null;
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
       let received = false;
       try {
         for await (const e of this.runner.run({
-          prompt: `${contextBlock(bot, this.opts.timezone, this.opts.memoryBlock)}\n\n${input.prompt ?? input.text}`,
+          prompt: `${contextBlock(bot, this.opts.timezone, this.opts.memoryBlock, block(bot.id))}\n\n${input.prompt ?? input.text}`,
           systemPrompt: systemPrompt(bot, this.opts.userName),
           model: bot.model || this.opts.model,
           resume,
@@ -294,12 +308,7 @@ export class ChatService {
           agents,
           toolKits,
           gate: toolGate({ ...this.opts, runner: this.runner, store: this.store }, bot, runId, emit),
-          toolKit: this.opts.toolKit?.({
-            botId: bot.id,
-            hasBot: (id) => this.hasBot(id),
-            // 루틴이 보낸 실행은 루틴을 만들거나 바꾸지 못한다(루틴이 루틴을 끝없이 늘리지 않게).
-            readOnly: input.source !== 'chat',
-          }),
+          toolKit: this.opts.toolKit?.(run),
         })) {
           received = true;
           if (e.type === 'done') done = e;
@@ -360,4 +369,18 @@ export class ChatService {
       return null;
     }
   }
+}
+
+/** 맡을 봇마다 그 봇의 글(켠 스킬 목록)을 프롬프트 끝에 붙인다. */
+function withBlocks(
+  agents: Record<string, AgentDefinitionLite> | undefined,
+  block: (botId: string) => string,
+): Record<string, AgentDefinitionLite> | undefined {
+  if (!agents) return agents;
+  return Object.fromEntries(
+    Object.entries(agents).map(([id, a]) => {
+      const extra = block(id);
+      return [id, extra ? { ...a, prompt: `${a.prompt}\n${extra}` } : a];
+    }),
+  );
 }

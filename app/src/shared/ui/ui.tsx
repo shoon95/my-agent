@@ -1,5 +1,5 @@
 import { type Href, router } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, type TextInputProps, View } from 'react-native';
 import { isLong } from '../format.ts';
 import { AVATAR_COLORS, radius, space, text, useTheme } from './theme';
@@ -116,8 +116,11 @@ export function goBack(fallback: Href = '/') {
   else router.replace(fallback);
 }
 
-/** 목록 화면 위쪽 줄: 뒤로 가기와 제목(subtitle은 제목 아래 작은 글). onBack을 주면 뒤로 대신 그것을 부른다(화면 안 단계 되돌리기). */
-export function ScreenHeader({ title, subtitle, onBack }: { title: string; subtitle?: { text: string; accent?: boolean }; onBack?: () => void }) {
+/**
+ * 목록 화면 위쪽 줄: 뒤로 가기와 제목(subtitle은 제목 아래 작은 글). onBack을 주면 뒤로 대신 그것을 부른다(화면 안 단계 되돌리기).
+ * right는 오른쪽 끝에 두는 버튼(예: 설정)이다.
+ */
+export function ScreenHeader({ title, subtitle, onBack, right }: { title: string; subtitle?: { text: string; accent?: boolean }; onBack?: () => void; right?: ReactNode }) {
   const c = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, padding: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}>
@@ -136,6 +139,7 @@ export function ScreenHeader({ title, subtitle, onBack }: { title: string; subti
         </Text>
         {subtitle ? <Text accessibilityLiveRegion="polite" style={[text.small, { color: subtitle.accent ? c.accent : c.muted }]} numberOfLines={1}>{subtitle.text}</Text> : null}
       </View>
+      {right}
     </View>
   );
 }
