@@ -279,7 +279,36 @@ export const MIGRATIONS: readonly string[] = [
      FOREIGN KEY (user_id, bot_id) REFERENCES bots(user_id, id) ON DELETE CASCADE
    );
    CREATE INDEX bot_skills_skill ON bot_skills(skill_id);`,
-  // 16: 로그인(OAuth)으로 붙인 연결의 인가 서버 정보·상태·만료 시각(JSON, 비밀 없음). 토큰은 보관함에 둔다.
+  // 16: 작업자(회원의 컴퓨터)와 프로젝트(저장소). 작업자 토큰은 해시만 둔다. 이름은 회원 안에서 하나뿐이다.
+  //     작업자나 프로젝트를 지우면 프로젝트에 붙인 작업자 기록도 함께 지워진다.
+  `CREATE TABLE workers (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     token_hash TEXT NOT NULL UNIQUE,
+     info TEXT,
+     created_at INTEGER NOT NULL,
+     last_seen_at INTEGER,
+     connected_at INTEGER
+   );
+   CREATE UNIQUE INDEX workers_user_name ON workers(user_id, name COLLATE NOCASE);
+   CREATE TABLE projects (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     repo TEXT NOT NULL,
+     rules TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE UNIQUE INDEX projects_user_name ON projects(user_id, name COLLATE NOCASE);
+   CREATE TABLE project_workers (
+     project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+     worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+     PRIMARY KEY (project_id, worker_id)
+   );
+   CREATE INDEX project_workers_worker ON project_workers(worker_id);`,
+  // 17: 로그인(OAuth)으로 붙인 연결의 인가 서버 정보·상태·만료 시각(JSON, 비밀 없음). 토큰은 보관함에 둔다.
   `ALTER TABLE connections ADD COLUMN oauth_json TEXT;`,
 ];
 
