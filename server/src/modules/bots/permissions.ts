@@ -30,6 +30,10 @@ export const SKILL_TOOLS = {
   save: `mcp__${SKILL_SERVER}__skill_save`,
 } as const;
 
+/** GitHub 읽기 도구(서버 안 MCP 서버 github의 도구). 봇 설정에 적은 봇만 쓴다(기본으로 열지 않는다). */
+export const GITHUB_SERVER = 'github';
+export const GITHUB_TOOLS = { prOverview: `mcp__${GITHUB_SERVER}__pr_overview` } as const;
+
 /** 도구의 기본 단계와 가장 느슨하게 둘 수 있는 단계(floor) */
 export type ToolRule = { default: ToolLevel; floor: ToolLevel };
 
@@ -59,6 +63,8 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [SKILL_TOOLS.list]: { default: 'always', floor: 'always' },
   [SKILL_TOOLS.read]: { default: 'always', floor: 'always' },
   [SKILL_TOOLS.save]: { default: 'ask', floor: 'ask' },
+  // PR 모아 보기는 GitHub을 읽기만 해서 always.
+  [GITHUB_TOOLS.prOverview]: { default: 'always', floor: 'always' },
 };
 
 /** 앱의 봇 편집 화면에 보여 줄 도구 이름(label)과 한 줄 설명(summary). TOOL_RULES와 같은 도구를 모두 적는다. */
@@ -77,6 +83,10 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [SKILL_TOOLS.list]: { label: '스킬 보기', summary: '이 봇에게 켠 저장된 방법을 봐요' },
   [SKILL_TOOLS.read]: { label: '스킬 읽기', summary: '저장된 방법의 내용을 읽어요' },
   [SKILL_TOOLS.save]: { label: '스킬 저장', summary: '해 본 방법을 스킬로 저장해요' },
+  [GITHUB_TOOLS.prOverview]: {
+    label: 'PR 모아 보기',
+    summary: '등록한 GitHub 저장소의 열린 PR·리뷰·CI를 읽어 나눠요',
+  },
 };
 
 export type ModelOption = { id: 'haiku' | 'sonnet' | 'opus'; label: string; summary: string };
