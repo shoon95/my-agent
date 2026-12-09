@@ -55,3 +55,18 @@ test('EXPO_ACCESS_TOKEN은 있을 때만 쓰고 빈 값은 없는 것으로 본�
   assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, EXPO_ACCESS_TOKEN: ' ' }).expoAccessToken, undefined);
   assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, EXPO_ACCESS_TOKEN: 'abc' }).expoAccessToken, 'abc');
 });
+
+test('DAILY_LIMIT_USD는 비우면 한도 없음이고 0~10000 숫자만 받는다. ADMIN_USER_IDS는 양의 정수만 받는다', () => {
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN }).dailyLimitUsd, undefined);
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, DAILY_LIMIT_USD: ' ' }).dailyLimitUsd, undefined);
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, DAILY_LIMIT_USD: ' 2.5 ' }).dailyLimitUsd, 2.5);
+  assert.equal(loadConfig({ SIGNUP_CODE: TOKEN, DAILY_LIMIT_USD: '0' }).dailyLimitUsd, 0);
+  for (const bad of ['-1', '10001', 'abc', 'Infinity']) {
+    assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, DAILY_LIMIT_USD: bad }), ConfigError);
+  }
+  assert.deepEqual(loadConfig({ SIGNUP_CODE: TOKEN }).adminUserIds, []);
+  assert.deepEqual(loadConfig({ SIGNUP_CODE: TOKEN, ADMIN_USER_IDS: ' 1, ,12' }).adminUserIds, [1, 12]);
+  for (const bad of ['0', '-1', '1.5', 'boss@example.invalid', '1e3']) {
+    assert.throws(() => loadConfig({ SIGNUP_CODE: TOKEN, ADMIN_USER_IDS: bad }), ConfigError);
+  }
+});
