@@ -8,10 +8,12 @@ import {
   MODEL_OPTIONS,
   type ModelOption,
   ROUTINE_TOOLS,
+  TOOL_RESULT_RULE,
   TOOL_RULES,
   TOOL_TEXT,
   type ToolGrant,
   type ToolLevel,
+  type ToolRule,
 } from './permissions.ts';
 
 export type Bot = {
@@ -112,14 +114,24 @@ type Row = {
   updated_at: number;
 };
 
+/** AVAILABLE_TOOLS 밖에서 봇 설정에 적을 수 있는 도구(연결 도구 mcp__c<id>__<도구>)의 단계. 모르는 이름이면 undefined. */
+export type ExtraToolRule = (name: string) => ToolRule | undefined;
+
 /** 한 사람의 봇 정의를 DB에 두고 읽고 쓴다. 처음 쓸 때 기본 봇(비서·리서처·개발자)이 없으면 만든다. */
 export class BotRegistry {
   private readonly db: Db;
   private readonly userId: number;
+  private readonly extraRule: ExtraToolRule;
 
-  constructor(db: Db, userId: number, opts: { mainModel?: string } = {}, now = Date.now()) {
+  constructor(
+    db: Db,
+    userId: number,
+    opts: { mainModel?: string; extraRule?: ExtraToolRule } = {},
+    now = Date.now(),
+  ) {
     this.db = db;
     this.userId = userId;
+    this.extraRule = opts.extraRule ?? (() => undefined);
     for (const b of DEFAULT_BOTS) {
       const model = b.id === ASSISTANT_ID && opts.mainModel ? opts.mainModel : b.model;
       this.db
@@ -169,7 +181,10 @@ export class BotRegistry {
       title: req(input.title, 'title'),
       description: req(input.description, 'description'),
       systemPrompt: input.systemPrompt?.trim() || `너는 ${name}이다. ${input.description}`,
-      tools: input.tools !== undefined ? checkGrants(input.tools) : defaultGrants(['WebSearch', 'WebFetch']),
+      tools:
+        input.tools !== undefined
+          ? checkGrants(input.tools, this.extraRule)
+          : defaultGrants(['WebSearch', 'WebFetch']),
       model: input.model?.trim() || 'sonnet',
     };
     this.db
@@ -201,7 +216,7 @@ export class BotRegistry {
       title: input.title?.trim() || cur.title,
       description: input.description?.trim() || cur.description,
       systemPrompt: input.systemPrompt?.trim() || cur.systemPrompt,
-      tools: input.tools !== undefined ? checkGrants(input.tools) : cur.tools,
+      tools: input.tools !== undefined ? checkGrants(input.tools, this.extraRule) : cur.tools,
       model: input.model?.trim() || cur.model,
     };
     this.db
@@ -256,7 +271,7 @@ export class BotRegistry {
       if (b.id === botId) continue;
       out[b.id] = {
         description: `${b.title}: ${b.description}`,
-        prompt: b.systemPrompt,
+        prompt: `${b.systemPrompt}\n${TOOL_RESULT_RULE}`,
         grants: b.tools,
         model: b.model,
       };
@@ -286,8 +301,12 @@ function req(v: unknown, field: string): string {
   return s;
 }
 
-/** tools 검사: {name, level} 목록이어야 하고, 도구는 AVAILABLE_TOOLS 안, 단계는 도구의 floor 이상. 같은 도구는 뒤의 단계를 쓴다. */
-function checkGrants(tools: unknown): ToolGrant[] {
+/**
+ * tools 검사: {name, level} 목록이어야 하고, 도구는 AVAILABLE_TOOLS 안이거나 extra가 아는 도구(연결 도구),
+ * 단계는 도구의 floor 이상. 같은 도구는 뒤의 단계를 쓴다.
+ * 지운 연결이나 다시 받은 목록에서 빠진 연결 도구(mcp__c<id>__…)는 오류 없이 뺀다(앱이 받은 목록을 그대로 돌려보내도 되게).
+ */
+function checkGrants(tools: unknown, extra: ExtraToolRule): ToolGrant[] {
   if (!Array.isArray(tools)) throw new AppError('invalid', 'bad_tools', 'tools는 목록이어야 해요.');
   const out = new Map<string, ToolLevel>();
   for (const t of tools as unknown[]) {
@@ -298,14 +317,11 @@ function checkGrants(tools: unknown): ToolGrant[] {
         'bad_tools',
         'tools는 {name, level} 목록이에요(level: always, review, ask, block).',
       );
-    if (!AVAILABLE_TOOLS.includes(name))
-      throw new AppError('invalid', 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
-    if (belowFloor(name, level as ToolLevel))
-      throw new AppError(
-        'invalid',
-        'below_floor',
-        `${name} 도구는 ${TOOL_RULES[name]?.floor}보다 느슨하게 둘 수 없어요.`,
-      );
+    const rule = AVAILABLE_TOOLS.includes(name) ? (TOOL_RULES[name] ?? { floor: 'ask' }) : extra(name);
+    if (!rule && /^mcp__c\d+__/.test(name)) continue;
+    if (!rule) throw new AppError('invalid', 'bad_tools', `쓸 수 없는 도구예요: ${name}`);
+    if (belowFloor(name, level as ToolLevel, rule.floor))
+      throw new AppError('invalid', 'below_floor', `${name} 도구는 ${rule.floor}보다 느슨하게 둘 수 없어요.`);
     out.set(name, level as ToolLevel);
   }
   return [...out].map(([name, level]) => ({ name, level }));

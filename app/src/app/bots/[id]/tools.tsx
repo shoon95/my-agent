@@ -36,7 +36,7 @@ function Form({ bot, options, e }: { bot: Bot; options: BotOptions; e: ReturnTyp
 
   async function save() {
     if (!e.check({ tools: toolsError(levels, options) })) return;
-    if ((await e.save({ tools: grantsOf(levels, options) })) === 'saved') goBack({ pathname: '/bots/[id]', params: { id: bot.id } });
+    if ((await e.save({ tools: grantsOf(levels, options, bot.tools) })) === 'saved') goBack({ pathname: '/bots/[id]', params: { id: bot.id } });
   }
 
   return (

@@ -1,4 +1,5 @@
 import type { Bot, BotInput, BotOptions, ToolGrant, ToolLevel, ToolOption } from './api';
+import type { BotTemplate } from './templates';
 
 /** 느슨한 것부터 엄격한 것 순서 */
 export const LEVELS: readonly ToolLevel[] = ['always', 'review', 'ask', 'block'];
@@ -45,9 +46,13 @@ export function levelsOf(tools: ToolGrant[], options: BotOptions): Levels {
   return Object.fromEntries(options.tools.map((o) => [o.name, set.get(o.name) ?? implicitLevel(o)]));
 }
 
-/** 보낼 도구 목록: 고를 수 있는 도구를 모두 지금 단계로 적는다(서버가 기본으로 여는 도구도 보이는 그대로 맞춘다). */
-export function grantsOf(levels: Levels, options: BotOptions): ToolGrant[] {
-  return options.tools.map((o) => ({ name: o.name, level: levelIn(levels, o) }));
+/**
+ * 보낼 도구 목록: 고를 수 있는 도구를 모두 지금 단계로 적는다(서버가 기본으로 여는 도구도 보이는 그대로 맞춘다).
+ * 서버는 목록을 통째로 바꾸므로, base에 적힌 그 밖의 도구(연결 도구 mcp__c…)는 그대로 붙여 지우지 않는다.
+ */
+export function grantsOf(levels: Levels, options: BotOptions, base: ToolGrant[] = []): ToolGrant[] {
+  const names = new Set(options.tools.map((o) => o.name));
+  return [...options.tools.map((o) => ({ name: o.name, level: levelIn(levels, o) })), ...base.filter((g) => !names.has(g.name))];
 }
 
 /** 도구를 정하는 방식 */
@@ -109,8 +114,16 @@ export function changedFields(base: Bot, patch: Partial<BotInput>, options: BotO
   const out: Partial<BotInput> = {};
   for (const k of ['name', 'title', 'description', 'systemPrompt', 'model'] as const)
     if (patch[k] !== undefined && patch[k] !== base[k]) out[k] = patch[k];
-  if (patch.tools && JSON.stringify(patch.tools) !== JSON.stringify(grantsOf(levelsOf(base.tools, options), options))) out.tools = patch.tools;
+  if (patch.tools && JSON.stringify(patch.tools) !== JSON.stringify(grantsOf(levelsOf(base.tools, options), options, base.tools))) out.tools = patch.tools;
   return out;
+}
+
+/** 새 봇에 보낼 항목: 고른 템플릿 그대로에 이름만 받는다. 이름을 비우면 템플릿 이름을 쓴다. */
+export function newBotInput(t: BotTemplate, name: string): { ok: true; input: BotInput } | { ok: false; error: string } {
+  const n = name.trim() || t.name;
+  if (count(n) > LIMITS.name) return { ok: false, error: `이름은 ${LIMITS.name}자까지예요.` };
+  const tools = Object.entries(t.tools).map(([tool, level]) => ({ name: tool, level }));
+  return { ok: true, input: { name: n, title: t.title, description: t.description, systemPrompt: t.systemPrompt, model: t.model, tools } };
 }
 
 /** 서버 오류를 화면 문구와 칸으로. 같은 이름에서 나온 id가 겹치면(409 exists) 이름 칸에 붙인다. */

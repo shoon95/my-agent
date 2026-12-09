@@ -130,6 +130,14 @@ function useBotRequest<A, R>(send: (token: string, arg: A) => Promise<R>, fallba
   return { run, busy, error, clearError };
 }
 
+const createBot = (token: string, input: BotInput) => botsApi.create(token, input).then((r) => r.bot);
+
+/** 새 봇 만들기. 이름이 겹치면(409) 오류가 이름 칸에 붙는다. */
+export function useCreateBot() {
+  const r = useBotRequest(createBot, '만들지 못했어요. 다시 눌러 주세요.');
+  return { create: r.run, creating: r.busy, error: r.error, clearError: r.clearError };
+}
+
 /** 봇을 새 이름으로 복제한다. 성공하면 새 봇과 옮긴 예약 수. */
 export function useCloneBot(bot: Bot) {
   const send = useCallback((token: string, name: string) => botsApi.clone(token, bot.id, name), [bot.id]);

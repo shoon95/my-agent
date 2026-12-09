@@ -13,10 +13,18 @@ export function registerConnectionRoutes(
 
   router.get('/v1/connections', ({ user }) => ({ connections: scope(user).connections.list() }));
 
-  /** 새 연결 {name, url, auth?: {header?, token}}. 토큰을 주는데 SECRETS_KEY가 없으면 503 secrets_unavailable. */
-  router.post('/v1/connections', async ({ req, user }) => ({
-    connection: await scope(user).connections.create(await readJson(req)),
-  }));
+  /**
+   * 새 연결 {name, url, auth?: {header?, token}} → {connection, toolsError}. 만들면 바로 도구 목록을 받는다.
+   * 토큰을 주는데 SECRETS_KEY가 없으면 503 secrets_unavailable.
+   */
+  router.post('/v1/connections', async ({ req, user }) =>
+    scope(user).connections.create(await readJson(req)),
+  );
+
+  /** 도구 목록을 다시 받는다 → {connection, toolsError}. 받지 못해도 200이고 전 목록은 그대로다. */
+  router.post('/v1/connections/:id/refresh', ({ params, user }) =>
+    scope(user).connections.refresh(Number(params.id)),
+  );
 
   /** {name?, enabled?, auth?: {header?, token}} */
   router.patch('/v1/connections/:id', async ({ req, params, user }) => ({
