@@ -22,6 +22,12 @@ export type Config = {
   routineDailyRunLimit: number;
   /** Expo 푸시 보안 설정을 켰을 때 쓰는 접근 토큰. 없으면 토큰 없이 보낸다. */
   expoAccessToken?: string;
+  /** 비밀 보관함의 기본 키(32바이트). 없으면 서버는 뜨지만 비밀을 저장하는 기능만 503으로 막는다. */
+  secretsKey?: Buffer;
+  /** MCP 연결에 http 주소를 허용한다(운영자가 일부러 켤 때만). 기본은 https만. */
+  mcpAllowHttp?: boolean;
+  /** 내부 주소로 해석돼도 연결을 허용할 호스트 이름(소문자, 정확히 같을 때만). */
+  mcpAllowPrivateHosts?: string[];
   /** 회원 한 명의 하루 사용 한도 기본값(USD 요금 환산). 없으면 한도가 없다. 관리자가 회원마다 바꿀 수 있다. */
   dailyLimitUsd?: number;
   /**
@@ -77,6 +83,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     });
   return {
     signupCode,
+    secretsKey: parseSecretsKey(env.SECRETS_KEY),
+    mcpAllowHttp: env.MCP_ALLOW_HTTP?.trim() === '1',
+    mcpAllowPrivateHosts: list(env.MCP_ALLOW_PRIVATE_HOSTS).map((h) => h.toLowerCase().replace(/\.$/, '')),
     port,
     host: env.HOST || '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR || './data'),
@@ -98,4 +107,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dailyLimitUsd,
     adminUserIds,
   };
+}
+
+const list = (v: string | undefined) =>
+  (v ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
+ * SECRETS_KEY: 32바이트 키를 hex(64자) 또는 base64(44자)로 쓴다. 비우면 undefined.
+ * 값이 있는데 형식이 틀리면 서버를 띄우지 않는다(잘못된 키로 암호화하면 나중에 풀 수 없다). 오류에 값은 넣지 않는다.
+ */
+function parseSecretsKey(raw: string | undefined): Buffer | undefined {
+  const v = raw?.trim();
+  if (!v) return undefined;
+  if (/^[0-9a-f]{64}$/i.test(v)) return Buffer.from(v, 'hex');
+  const b = Buffer.from(v, 'base64');
+  if (b.length === 32 && b.toString('base64') === v) return b;
+  throw new ConfigError(
+    'SECRETS_KEY는 32바이트 키를 hex(64자) 또는 base64(44자)로 넣어야 해요. 예: openssl rand -hex 32',
+  );
 }

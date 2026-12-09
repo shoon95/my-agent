@@ -1,20 +1,34 @@
 import { type Router, readJson } from '../../infra/http/router.ts';
 import type { User } from '../accounts/service.ts';
+import type { ConnectionStore } from '../connections/store.ts';
 import type { Store } from '../messages/store.ts';
 import type { RoutineStore } from '../routines/store.ts';
-import { type BotInput, type BotRegistry, botOptions } from './registry.ts';
+import { type Bot, type BotInput, type BotRegistry, botOptions } from './registry.ts';
 
-/** 봇 목록·만들기·고치기·복제 경로. 봇과의 대화 경로는 chat에 있다. now는 루틴이 쓰는 시계다. */
+/** 봇 목록·만들기·고치기·복제 경로. 대화는 chat에 있다. now는 루틴 시계, connectionIds는 그 봇이 쓸 연결이다. */
 export function registerBotRoutes(
   router: Router<User>,
   deps: {
-    scope: (user: User) => { bots: BotRegistry; store: Store; routines: RoutineStore };
+    scope: (user: User) => {
+      bots: BotRegistry;
+      store: Store;
+      routines: RoutineStore;
+      connections: ConnectionStore;
+    };
     now: () => number;
   },
 ) {
   const { scope, now } = deps;
+  const view = (user: User, bot: Bot) => ({
+    ...bot,
+    connectionIds: scope(user).connections.botConnectionIds(bot.id),
+  });
 
-  router.get('/v1/bots', ({ user }) => ({ bots: scope(user).bots.list() }));
+  router.get('/v1/bots', ({ user }) => ({
+    bots: scope(user)
+      .bots.list()
+      .map((b) => view(user, b)),
+  }));
 
   /** 봇 편집 화면이 고를 수 있는 도구(기본 단계·floor 포함)와 모델 */
   router.get('/v1/bot-options', () => botOptions());
@@ -29,11 +43,11 @@ export function registerBotRoutes(
         '자주 맡기실 일, 결과를 받고 싶은 형식, 꼭 지켜야 할 점을 알려 주시면 그대로 기억해 둘게요.',
       bot.id,
     );
-    return { bot };
+    return { bot: view(user, bot) };
   });
 
   router.patch('/v1/bots/:id', async ({ req, params, user }) => ({
-    bot: scope(user).bots.update(params.id, await readJson<BotInput>(req)),
+    bot: view(user, scope(user).bots.update(params.id, await readJson<BotInput>(req))),
   }));
 
   /**
@@ -55,7 +69,7 @@ export function registerBotRoutes(
         bot.id,
         t,
       );
-      return { bot, routinesCopied };
+      return { bot: view(user, bot), routinesCopied };
     });
   });
 }
