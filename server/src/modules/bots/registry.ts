@@ -8,6 +8,8 @@ import {
   MODEL_OPTIONS,
   type ModelOption,
   ROUTINE_TOOLS,
+  SKILL_RULE,
+  SKILL_TOOLS,
   TOOL_RESULT_RULE,
   TOOL_RULES,
   TOOL_TEXT,
@@ -38,11 +40,12 @@ export type BotInput = Partial<
 
 /**
  * 지금 봇에게 줄 수 있는 도구. 파일 도구는 서버 작업 폴더 안에서만 쓴다. 명령 실행(Bash)은 승인 기능(#7) 뒤에 연다.
- * 루틴 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
+ * 루틴·스킬 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
  */
 export const AVAILABLE_TOOLS: readonly string[] = [
   ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
   ...Object.values(ROUTINE_TOOLS),
+  ...Object.values(SKILL_TOOLS),
 ];
 /** 봇 편집 화면이 고를 수 있는 도구 하나: 이름, 보여 줄 말, 기본 단계, 가장 느슨하게 둘 수 있는 단계 */
 export type ToolOption = {
@@ -271,7 +274,7 @@ export class BotRegistry {
       if (b.id === botId) continue;
       out[b.id] = {
         description: `${b.title}: ${b.description}`,
-        prompt: `${b.systemPrompt}\n${TOOL_RESULT_RULE}`,
+        prompt: `${b.systemPrompt}\n${TOOL_RESULT_RULE}\n${SKILL_RULE}`,
         grants: b.tools,
         model: b.model,
       };
