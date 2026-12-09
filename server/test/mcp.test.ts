@@ -489,8 +489,8 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
     'researcher',
   );
   const opts = runs.find((o) => o.mcpServers) as Options;
-  // 루틴 도구 서버와 함께 이 연결 하나만 넘긴다.
-  assert.deepEqual(Object.keys(opts.mcpServers ?? {}), ['routines', `c${id}`]);
+  // 루틴·스킬 도구 서버와 함께 이 연결 하나만 넘긴다(작업 도구는 개발자 봇만 기본으로 받아 리서처에게는 없다).
+  assert.deepEqual(Object.keys(opts.mcpServers ?? {}), ['routines', 'skills', `c${id}`]);
   assert.deepEqual(opts.mcpServers?.[`c${id}`], {
     type: 'http',
     url: URL_MCP,
@@ -509,10 +509,10 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
     'deny',
   );
 
-  // 비서가 맡을 수 있는 봇의 연결도 넘기되, 비서 자신은 그 도구를 쓸 수 없다.
+  // 비서가 맡을 수 있는 봇의 연결도 넘기되, 비서 자신은 그 도구를 쓸 수 없다. 맡을 개발자 봇의 작업 도구 서버도 넘긴다.
   await s.chat.send('정리해 줘');
   const last = runs.filter((o) => o.agents).at(-1) as Options;
-  assert.deepEqual(Object.keys(last.mcpServers ?? {}), ['routines', `c${id}`]);
+  assert.deepEqual(Object.keys(last.mcpServers ?? {}), ['routines', 'skills', 'jobs', `c${id}`]);
   assert.ok(last.agents?.researcher?.tools?.includes(`mcp__c${id}__read_wiki`));
   const hook = last.hooks?.PreToolUse?.[0]?.hooks[0] as HookCallback;
   const asMain = { hook_event_name: 'PreToolUse', tool_use_id: 'u9', tool_name: `mcp__c${id}__read_wiki` };
@@ -536,4 +536,50 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
   }[];
   for (const { name } of tables.filter((t) => !['secrets', 'user_keys'].includes(t.name)))
     assert.ok(!JSON.stringify(db.prepare(`SELECT * FROM ${name}`).all()).includes(TOKEN), `${name}에 토큰`);
+});
+
+test('원격 연결 도구도 바깥으로 보낸다: 개인 내용을 읽은 뒤에는 always여도 review로 묻는다', async () => {
+  assert.equal(c1(['me']).sendsOut, true, '원격 MCP 연결 도구는 입력이 바깥 서버로 나간다');
+  const { p, calls } = egressPolicy();
+  assert.equal((await p.decide('mcp__c1__read_wiki', { q: '처음' })).behavior, 'allow');
+  assert.equal(calls.length, 0, '읽기 전에는 always 그대로');
+  // 같은 원격 검색 도구라도 개인 내용을 읽은 뒤에는 검색어에 그 내용이 실릴 수 있어 묻는다.
+  assert.equal((await p.decide('mcp__c1__read_wiki', { q: '메일 속 문구' })).behavior, 'allow');
+  assert.deepEqual(
+    calls.map((c) => [c.tool, c.level, c.reason]),
+    [['mcp__c1__read_wiki', 'review', PRIVATE_READ_NOTE]],
+  );
+});
+
+test('이어 가는 대화: 앞 실행의 표시를 받으면 처음부터 올리고, 처음 읽을 때만 한 번 알린다', async () => {
+  const calls: GateCall[] = [];
+  let told = 0;
+  const p = new ToolPolicy({
+    grants: [
+      { name: 'WebSearch', level: 'always' },
+      { name: 'mcp__c1__read_wiki', level: 'always' },
+    ],
+    cwd: '/tmp',
+    gate: async (call) => {
+      calls.push(call);
+      return { behavior: 'allow' };
+    },
+    toolKits: [c1(['me'])],
+    readPrivate: true,
+    onReadPrivate: () => told++,
+  });
+  await p.decide('WebSearch', { query: '메일 속 문구' });
+  assert.deepEqual([calls[0]?.tool, calls[0]?.level], ['WebSearch', 'review']);
+  assert.equal(told, 0, '이미 표시된 대화는 다시 알리지 않는다');
+  let first = 0;
+  const fresh = new ToolPolicy({
+    grants: [{ name: 'mcp__c1__read_wiki', level: 'always' }],
+    cwd: '/tmp',
+    toolKits: [c1(['me'])],
+    onReadPrivate: () => first++,
+  });
+  await fresh.decide('mcp__c1__read_wiki', {});
+  // 두 번째 호출은 원격 도구라 review로 올라가고, 확인할 곳이 없어 거절된다. 알림은 늘지 않는다.
+  assert.equal((await fresh.decide('mcp__c1__read_wiki', {})).behavior, 'deny');
+  assert.equal(first, 1, '처음 읽을 때 한 번만 알린다');
 });

@@ -133,6 +133,20 @@ test('읽기: text/plain을 먼저, 없으면 HTML을 글로 바꾸고, 긴 본�
   assert.equal(nested.body, '첫 줄\n둘&셋\n끝');
   assert.deepEqual(nested.attachments, ['견적서.pdf', 'note.txt']);
 
+  // 원문은 HTML뿐이고 첨부한 메일(.eml) 안에 text/plain이 있어도, 첨부 메일 내용이 아니라 원문을 돌려준다.
+  const forwarded = (inner: Record<string, unknown>) =>
+    read({
+      headers: head,
+      mimeType: 'multipart/mixed',
+      parts: [{ mimeType: 'text/html', body: { data: b64('<p>원문</p>') } }, inner],
+    });
+  const innerMail = { mimeType: 'text/plain', body: { data: b64('첨부 메일 본문') } };
+  for (const inner of [
+    { mimeType: 'message/rfc822', filename: 'fwd.eml', parts: [innerMail] },
+    { mimeType: 'message/rfc822', parts: [{ mimeType: 'multipart/alternative', parts: [innerMail] }] },
+  ])
+    assert.equal((await forwarded(inner)).body, '원문');
+
   const euckr = Buffer.from([0xc7, 0xd1, 0xb1, 0xdb]).toString('base64url'); // '한글'
   const ct = headers({ 'Content-Type': 'text/plain; charset="euc-kr"' });
   assert.equal((await read({ mimeType: 'text/plain', headers: ct, body: { data: euckr } })).body, '한글');

@@ -97,6 +97,7 @@ export function registerConnectionRoutes(
   /**
    * 인가 서버가 브라우저를 돌려보내는 곳(로그인 없음). state로 로그인을 찾아 한 번만 쓰고, code는 맡겨 둔 채
    * 결과(와 handle)를 들고 앱 주소로 302 보낸다(브라우저가 따라가지 못하면 본문 글을 보여 준다). 토큰 교환은 finish에서 한다.
+   * 쿼리에 code·state가 있으므로 이 경로의 주소는 로그에 남기지 않는다(앞단 Caddy도 접근 로그에서 뺀다).
    */
   router.publicGet('/v1/oauth/callback', ({ url, res }) => {
     const q = url.searchParams;
@@ -108,7 +109,9 @@ export function registerConnectionRoutes(
       const iss = q.get('iss');
       outcome = 'failed';
       if (q.has('error')) outcome = q.get('error') === 'access_denied' ? 'denied' : 'failed';
-      else if (code && (iss === null || iss === p.server.issuer)) {
+      // 모든 인가 서버가 콜백 하나를 함께 쓴다. iss를 붙인다고 밝힌 서버면 iss가 꼭 있고 같아야 한다(RFC 9207).
+      // 밝히지 않은 서버는 iss가 없어도 된다(state가 이미 그 인가 서버에 묶여 있다).
+      else if (code && (iss === p.server.issuer || (iss === null && !p.server.issParameterSupported))) {
         handle = logins.park(p, code, now());
         outcome = 'authorized';
       }
