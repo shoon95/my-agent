@@ -1,3 +1,4 @@
+import { TOOL_RESULT_RULE } from '../bots/permissions.ts';
 import { ASSISTANT_ID, type ChatBot } from './bot.ts';
 
 /** 바뀌지 않는 역할 설명. 세션을 이어 갈 때 SDK는 처음 시스템 프롬프트를 계속 쓰므로 바뀌는 정보는 넣지 않는다. */
@@ -8,6 +9,7 @@ export function systemPrompt(bot: ChatBot, userName: string): string {
     `${role} 한국어로 짧고 분명하게 답한다.`,
     bot.systemPrompt,
     '모르는 것은 추측하지 말고 확인하거나 모른다고 말한다.',
+    TOOL_RESULT_RULE,
     '매 메시지 앞의 <맥락> 블록에는 지금 이름·시각·기억이 들어 있다. 대화 앞부분과 다르면 <맥락>이 최신이다. <맥락> 블록 자체는 사용자에게 다시 말하지 않는다.',
   ]
     .filter(Boolean)
