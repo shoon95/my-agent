@@ -15,10 +15,9 @@ import type { LoginEntry } from '@/features/logins/state';
 import { Avatar, Button, ErrorText, botColor } from '@/shared/ui/ui';
 import { botsApi } from '@/features/bots/api';
 import { chatApi, type Task } from '@/features/chat/api';
-import { ApiError } from '@/shared/api/client';
 import { useAuth } from '@/features/auth/auth';
 import { useBotNames, useChat, useThread } from '@/features/chat/chat';
-import { isBusy, lastMessage, type Thread } from '@/features/chat/state';
+import { isBusy, lastMessage, type SendFailure, sendFailure, type Thread } from '@/features/chat/state';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 
 type Row =
@@ -52,7 +51,7 @@ export function ChatView({ botId }: { botId: string }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState<Sending | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SendFailure | null>(null);
   const list = useRef<FlatList<Row>>(null);
 
   const bot = bots?.find((b) => b.id === botId);
@@ -71,15 +70,15 @@ export function ChatView({ botId }: { botId: string }) {
     try {
       received(await chatApi.sendChat(token, botId, body));
     } catch (e) {
-      // 저장되기 전에 실패했으니 보낸 것처럼 보이지 않게 입력창 글을 돌려 놓는다.
-      setError(e instanceof ApiError ? e.message : '보내지 못했어요.');
+      // 저장되기 전에 실패했으니 보낸 것처럼 보이지 않게 입력창 글을 돌려 놓는다(하루 한도로 거절돼도 같다).
+      setError(sendFailure(e));
       setDraft(body);
     } finally {
       setSending(null);
     }
   }
 
-  const shownError = error ?? thread.error;
+  const shownError = error?.message ?? thread.error;
   const owner = user?.name ? `${user.name}님의 비서` : '나의 비서';
   const waiting = approvals.some((a) => a.status === 'pending');
   const loginWaiting = logins.some((r) => r.status === 'pending');
@@ -166,7 +165,9 @@ export function ChatView({ botId }: { botId: string }) {
             )
           }
         />
-        {shownError ? (
+        {error?.limit ? (
+          <LimitNotice message={error.message} />
+        ) : shownError ? (
           <Text accessibilityRole="alert" style={[text.small, { color: c.danger, paddingHorizontal: space.lg, paddingBottom: space.sm }]}>
             {shownError}
           </Text>
@@ -238,6 +239,41 @@ export function ChatView({ botId }: { botId: string }) {
         />
       ) : null}
     </SafeAreaView>
+  );
+}
+
+/** 하루 한도를 다 써서 보내지 못했을 때: 서버가 준 안내(다시 열리는 시각)와 사용량 화면으로 가는 버튼. 입력한 글은 그대로 남는다. */
+function LimitNotice({ message }: { message: string }) {
+  const c = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        marginHorizontal: space.lg,
+        marginBottom: space.sm,
+        paddingHorizontal: space.md,
+        paddingVertical: space.sm,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: c.danger,
+        backgroundColor: c.surface,
+      }}
+    >
+      <Text accessibilityRole="alert" style={[text.small, { flex: 1, color: c.ink }]}>
+        {message}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="사용량과 한도 보기"
+        onPress={() => router.push('/usage')}
+        hitSlop={8}
+        style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+      >
+        <Text style={[text.small, { color: c.accent, fontWeight: '600' }]}>사용량 보기</Text>
+      </Pressable>
+    </View>
   );
 }
 

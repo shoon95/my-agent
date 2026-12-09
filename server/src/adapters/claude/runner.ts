@@ -45,6 +45,8 @@ export type RunOptions = {
   agents?: Record<string, AgentDefinitionLite>;
   /** 있으면 이 도구 묶음(서버 안 MCP 서버)을 준다. 단계는 봇 설정을 따르되 묶음이 정한 하한보다 느슨할 수 없다. */
   toolKit?: ToolKit;
+  /** toolKit 말고 더 줄 도구 묶음(봇에 붙인 바깥 MCP 연결 등). 규칙은 toolKit과 같다. */
+  toolKits?: ToolKit[];
 };
 
 /**
@@ -56,8 +58,8 @@ export interface ToolKit {
   server: string;
   /** 이 묶음의 도구인지 */
   owns(tool: string): boolean;
-  /** 봇 도구 설정에 이 묶음 도구의 기본 단계를 채우고, 하한보다 느슨한 단계는 하한으로 올린다. */
-  withDefaults(grants: readonly ToolGrant[]): ToolGrant[];
+  /** 봇 도구 설정에 이 묶음 도구의 기본 단계를 채우고, 하한보다 느슨한 단계는 하한으로 올린다. botId가 없으면 답하는 봇이다. */
+  withDefaults(grants: readonly ToolGrant[], botId?: string): ToolGrant[];
   /** 이 실행에서 열 수 있는 이 묶음의 도구 */
   openTools(): string[];
   /** 이 묶음 도구 호출을 미리 본다(이 묶음 도구가 아니면 undefined). botId는 맡은 봇이 부른 호출일 때 그 봇 id다. */
@@ -66,8 +68,12 @@ export interface ToolKit {
     input: Record<string, unknown>,
     botId: string | undefined,
   ): { deny: string } | { input: Record<string, unknown> } | undefined;
-  /** names 도구만 담은 MCP 서버 */
+  /** names 도구만 담은 MCP 서버. 바깥 서버는 도구를 고를 수 없어 names와 상관없이 서버 전체를 준다. */
   build(names: string[]): McpServerConfig;
+  /** 있으면: 이 봇이 설정에 없는 이 묶음 도구(서버가 나중에 더한 도구)를 ask 단계로 쓸 수 있는지 */
+  attached?(botId: string | undefined): boolean;
+  /** 있으면: 승인 카드에 붙일 설명(어느 연결의 어떤 도구인지, 브라우저면 어느 페이지의 무엇인지). input은 check를 거친 입력이다. */
+  describe?(tool: string, input: Record<string, unknown>): string;
 }
 
 /** 도구 반복 상한 기본값 */
@@ -95,9 +101,14 @@ export type GateCall = {
   input: Record<string, unknown>;
   botId?: string;
   level: 'review' | 'ask';
+  /** 승인 카드에 붙일 도구 설명(도구 묶음이 준다) */
+  note?: string;
 };
 export type Gate = (call: GateCall) => Promise<Decision>;
-type OpenLevel = Exclude<ToolLevel, 'block'>;
+
+/** 막지 않은 도구 이름 */
+const openNames = (levels: Map<string, ToolLevel>) =>
+  [...levels].filter(([, l]) => l !== 'block').map(([n]) => n);
 
 /** 도구 호출 전 훅의 시간 상한(초). 승인을 기다리는 동안 끊기지 않게 승인 대기 시간보다 1분 길게 둔다. */
 export const HOOK_TIMEOUT_SEC = ASK_TTL_MS / 1000 + 60;
@@ -111,12 +122,13 @@ export const HOOK_TIMEOUT_SEC = ASK_TTL_MS / 1000 + 60;
  * - 위 검사를 통과하면 도구 단계를 본다: always는 바로, review·ask는 gate의 답을 기다린다.
  */
 export class ToolPolicy {
-  private readonly own: Map<string, OpenLevel>;
-  private readonly delegates = new Map<string, Map<string, OpenLevel>>();
+  /** 도구 이름 → 단계. 막은(block) 도구도 남겨 두어, 목록에 없는 새 묶음 도구와 구분한다. */
+  private readonly own: Map<string, ToolLevel>;
+  private readonly delegates = new Map<string, Map<string, ToolLevel>>();
   private delegations = 0;
   private readonly cwd: string;
   private readonly gate?: Gate;
-  private readonly toolKit?: ToolKit;
+  private readonly kits: ToolKit[];
   /** 도구 호출(tool_use_id)마다 한 번만 판단한다. 훅과 canUseTool이 둘 다 불려도 위임 횟수가 두 번 세어지지 않고 승인도 한 번만 묻게. */
   private readonly decided = new Map<string, Promise<Decision>>();
 
@@ -126,39 +138,46 @@ export class ToolPolicy {
     cwd: string;
     gate?: Gate;
     toolKit?: ToolKit;
+    toolKits?: ToolKit[];
   }) {
-    this.toolKit = opts.toolKit;
+    this.kits = [...(opts.toolKit ? [opts.toolKit] : []), ...(opts.toolKits ?? [])];
     this.own = this.levels(opts.grants);
-    for (const [id, a] of Object.entries(opts.agents ?? {})) this.delegates.set(id, this.levels(a.grants));
+    for (const [id, a] of Object.entries(opts.agents ?? {}))
+      this.delegates.set(id, this.levels(a.grants, id));
     this.cwd = opts.cwd;
     this.gate = opts.gate;
   }
 
-  /** block이 아닌 도구의 이름 → 단계. 묶음 도구는 기본 단계를 채워 넣고, 어느 묶음에도 없는 MCP 도구는 뺀다. */
-  private levels(grants: readonly ToolGrant[]): Map<string, OpenLevel> {
-    const kit = this.toolKit;
-    const all = (kit ? kit.withDefaults(grants) : grants).filter(
-      (g) => !g.name.startsWith('mcp__') || kit?.owns(g.name),
-    );
-    const open = all.filter((g): g is { name: string; level: OpenLevel } => g.level !== 'block');
-    return new Map(open.map((g) => [g.name, g.level]));
+  /** 도구 이름 → 단계(block 포함). 묶음 도구는 기본 단계를 채워 넣고, 어느 묶음에도 없는 MCP 도구는 뺀다. */
+  private levels(grants: readonly ToolGrant[], botId?: string): Map<string, ToolLevel> {
+    const all = this.kits
+      .reduce((gs, kit) => kit.withDefaults(gs, botId), grants)
+      .filter((g) => !g.name.startsWith('mcp__') || this.kitOf(g.name));
+    return new Map(all.map((g) => [g.name, g.level]));
   }
 
   /** SDK tools에 넘길 기본 도구 목록(비서 도구 + 위임 도구 + 맡은 봇 도구). 묶음 도구는 MCP 서버로 따로 준다. 실제 허용은 decide가 정한다. */
   visibleTools(): string[] {
-    const all = new Set(this.own.keys());
+    const all = new Set(openNames(this.own));
     if (this.delegates.size) {
       for (const t of DELEGATE_TOOL_NAMES) all.add(t);
-      for (const tools of this.delegates.values()) for (const t of tools.keys()) all.add(t);
+      for (const tools of this.delegates.values()) for (const t of openNames(tools)) all.add(t);
     }
-    return [...all].filter((t) => !this.toolKit?.owns(t));
+    return [...all].filter((t) => !this.kitOf(t));
+  }
+
+  /** 이 도구를 가진 도구 묶음 */
+  kitOf(tool: string): ToolKit | undefined {
+    return this.kits.find((k) => k.owns(tool));
   }
 
   /** 이 봇(botId가 없으면 비서 본인)에게 보여 줄 도구. 묶음 도구는 막지 않았고 이 실행에서 열 수 있는 것만. */
   toolsOf(botId?: string): string[] {
     const tools = botId !== undefined ? this.delegates.get(botId) : this.own;
-    const kit = this.toolKit;
-    return [...(tools?.keys() ?? [])].filter((t) => !kit?.owns(t) || kit.openTools().includes(t));
+    return (tools ? openNames(tools) : []).filter((t) => {
+      const kit = this.kitOf(t);
+      return !kit || kit.openTools().includes(t);
+    });
   }
 
   /** 같은 도구 호출이면 처음 판단(기다리는 중이면 그 기다림)을 그대로 돌려준다. */
@@ -201,10 +220,15 @@ export class ToolPolicy {
       return { behavior: 'allow' };
     }
     // 모르는 봇(빈 id 포함)이나 그 봇이 막은 도구는 묶음 도구라도 먼저 거절한다.
-    const level = (botId !== undefined ? this.delegates.get(botId) : this.own)?.get(toolName);
-    if (!level) return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
+    // 설정에 없는 묶음 도구는 그 봇이 묶음에 붙어 있을 때만 ask로 쓴다(바깥 서버가 나중에 더한 도구).
+    // 막은 도구는 다른 봇이 열어 두어 SDK에 넘어갔더라도 여기서 거절한다.
+    const levels = botId !== undefined ? this.delegates.get(botId) : this.own;
+    const kit = this.kitOf(toolName);
+    const level = levels && (levels.get(toolName) ?? (kit?.attached?.(botId) ? 'ask' : undefined));
+    if (!level || level === 'block')
+      return { behavior: 'deny', message: `이 봇은 ${toolName} 도구를 쓸 수 없어요.` };
     // 묶음 도구: 묶음이 거절하거나 입력을 고칠 수 있다.
-    const checked = this.toolKit?.check(toolName, input, botId);
+    const checked = kit?.check(toolName, input, botId);
     if (checked && 'deny' in checked) return { behavior: 'deny', message: checked.deny };
     const paths = checkPaths(toolName, input, this.cwd);
     const allow: Decision = checked ? { behavior: 'allow', updatedInput: checked.input } : paths;
@@ -213,7 +237,9 @@ export class ToolPolicy {
     if (!this.gate)
       return { behavior: 'deny', message: `${toolName} 도구는 사용자 확인이 필요한데 확인할 곳이 없어요.` };
     try {
-      const d = await this.gate({ toolUseId, tool: toolName, input: checked?.input ?? input, botId, level });
+      const call = { toolUseId, tool: toolName, input: checked?.input ?? input, botId, level };
+      const note = kit?.describe?.(toolName, call.input);
+      const d = await this.gate(note ? { ...call, note } : call);
       return d.behavior === 'allow' ? allow : d;
     } catch (e) {
       // 훅이 실패하면 SDK는 도구를 그냥 실행하므로, 확인 중 오류는 거절로 바꾼다.
@@ -324,12 +350,21 @@ export class SdkRunner implements AgentRunner {
   async *run(opts: RunOptions): AsyncIterable<AgentEvent> {
     const agents = opts.agents ?? {};
     const hasAgents = Object.keys(agents).length > 0;
-    const { toolKit } = opts;
-    const policy = new ToolPolicy({ grants: opts.grants, agents, cwd: opts.cwd, gate: opts.gate, toolKit });
+    const { toolKit, toolKits = [] } = opts;
+    const { grants, cwd, gate } = opts;
+    const policy = new ToolPolicy({ grants, agents, cwd, gate, toolKit, toolKits });
+    const kits = [...(toolKit ? [toolKit] : []), ...toolKits];
     // 묶음 MCP 서버에는 비서나 맡은 봇 중 누군가 쓸 수 있는 묶음 도구만 넣는다(모두 막았으면 서버도 없다).
-    const kitNames = [
-      ...new Set([undefined, ...Object.keys(agents)].flatMap((id) => policy.toolsOf(id))),
-    ].filter((t) => toolKit?.owns(t));
+    // 설정에 없는 도구를 ask로 쓸 수 있는 묶음(바깥 서버)은 붙은 봇이 있으면 넘긴다.
+    const ids = [undefined, ...Object.keys(agents)];
+    const open = new Set(ids.flatMap((id) => policy.toolsOf(id)));
+    const servers: Record<string, McpServerConfig> = {};
+    for (const kit of kits) {
+      const names = [...open].filter((t) => kit.owns(t));
+      if (names.length || ids.some((id) => kit.attached?.(id))) servers[kit.server] = kit.build(names);
+    }
+    // 바깥 서버는 도구를 골라 담을 수 없어서, 아무 봇도 쓸 수 없는 도구는 모델에게서 뺀다(거절은 훅이 한다).
+    const hidden = kits.flatMap((k) => k.openTools()).filter((t) => !open.has(t));
     const stream = this.query({
       prompt: opts.prompt,
       options: {
@@ -341,7 +376,8 @@ export class SdkRunner implements AgentRunner {
         // 봇이 볼 수 있는 도구 자체를 좁힌다. 읽기 도구처럼 권한 확인 없이 열리는 도구도 막는다.
         tools: policy.visibleTools(),
         // 묶음 도구는 서버 안에서 도는 MCP 서버로 준다. 허용·승인은 아래 훅이 policy로 정한다.
-        mcpServers: toolKit && kitNames.length ? { [toolKit.server]: toolKit.build(kitNames) } : undefined,
+        mcpServers: Object.keys(servers).length ? servers : undefined,
+        disallowedTools: hidden.length ? hidden : undefined,
         maxTurns: opts.maxTurns ?? DEFAULT_MAX_TURNS,
         persistSession: opts.persistSession,
         agents: hasAgents

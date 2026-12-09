@@ -32,3 +32,15 @@ const RESULT: Record<LoginRequestStatus, string> = {
 export function historyLine(r: Pick<LoginRequest, 'kind' | 'status' | 'createdAt'>, now: number) {
   return { when: formatWhen(r.createdAt, now), what: r.kind === 'code' ? '인증 코드' : '로그인', result: RESULT[r.status], failed: r.status === 'failed' };
 }
+
+/**
+ * 지우기 응답이 온 뒤 할 일. 못 지웠으면 오류를 보인다.
+ * - 상세 화면이 열려 있고 보이는 중: 뒤로 간다.
+ * - 열려 있지만 다른 화면에 가려짐: 뒤로 가지 않고(가린 화면이 닫힌다) 지운 결과를 화면에 반영한다(refresh).
+ * - 이미 닫힘(응답 전에 목록으로 돌아감): 아무것도 하지 않는다. 다시 뒤로 가면 목록 앞 화면까지 밀려난다.
+ */
+export function afterRemove(removed: boolean, open: boolean, focused: boolean): 'back' | 'refresh' | 'stay' | 'error' {
+  if (!removed) return 'error';
+  if (!open) return 'stay';
+  return focused ? 'back' : 'refresh';
+}

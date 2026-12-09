@@ -5,7 +5,7 @@ import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button, ErrorText, TextField } from '@/shared/ui/ui';
 import { useNow } from '@/shared/ui/useNow';
 import { type LoginRequestStatus, MAX_LOGIN_FAILURES, type SaveMode } from './api';
-import { fieldLabel, needsUsername } from './form';
+import { FIELD_NAMES, fieldLabel, needsUsername } from './form';
 import { useLoginAnswer } from './hooks';
 import { type LoginEntry, shownLoginStatus } from './state';
 
@@ -89,7 +89,7 @@ function AnswerForm({ request: r }: { request: LoginEntry }) {
       {r.kind === 'code' ? (
         <TextField
           label={fieldLabel(r, 'code')}
-          accessibilityLabel={`${r.origin} ${fieldLabel(r, 'code')}`}
+          accessibilityLabel={`${r.origin} ${FIELD_NAMES.code}`}
           value={form.code}
           onChangeText={(v) => set('code', v)}
           keyboardType="number-pad"
@@ -106,7 +106,7 @@ function AnswerForm({ request: r }: { request: LoginEntry }) {
           {needsUsername(r) ? (
             <TextField
               label={fieldLabel(r, 'username')}
-              accessibilityLabel={`${r.origin} ${fieldLabel(r, 'username')}`}
+              accessibilityLabel={`${r.origin} ${FIELD_NAMES.username}`}
               value={form.username}
               onChangeText={(v) => set('username', v)}
               autoComplete="username"
@@ -119,7 +119,7 @@ function AnswerForm({ request: r }: { request: LoginEntry }) {
           ) : null}
           <TextField
             label={fieldLabel(r, 'password')}
-            accessibilityLabel={`${r.origin} ${fieldLabel(r, 'password')}`}
+            accessibilityLabel={`${r.origin} ${FIELD_NAMES.password}`}
             value={form.password}
             onChangeText={(v) => set('password', v)}
             secureTextEntry

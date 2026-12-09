@@ -6,7 +6,7 @@ import { approvalRows, findFocus } from '../src/features/approvals/format.ts';
 import { type ChatAction, type ChatState, initialChatState, reduce } from '../src/features/chat/state.ts';
 import type { LoginAnswer, LoginRequest } from '../src/features/logins/api.ts';
 import { answerError, emptyForm, fieldLabel, type LoginForm, sendAnswer, toAnswer } from '../src/features/logins/form.ts';
-import { pendingLogins, screenLogins, shownLoginStatus, threadLogins } from '../src/features/logins/state.ts';
+import { pendingLogins, reloadLogins, screenLogins, shownLoginStatus, threadLogins } from '../src/features/logins/state.ts';
 
 const req = (id: number, status: LoginRequest['status'] = 'pending', extra: Partial<LoginRequest> = {}): LoginRequest => ({
   id,
@@ -63,11 +63,14 @@ test('연속 실패로 멈추면(login_blocked) 같은 봇·사이트 카드에 
   assert.equal(reduce(s, { type: 'event', name: 'login_request', data: { botId: 'assistant', request: { id: 'x' } } }), s);
 });
 
-test('reset은 끝나지 않은 요청만 지우고, reset 전 응답의 기다림·넣는 중은 버리며 끝난 상태는 받는다', () => {
+test('reset은 끝나지 않은 요청만 숨기고, reset 전 응답의 기다림·넣는 중은 버리며 끝난 상태는 받는다', () => {
   const s = play([ev(req(1)), ev(req(2, 'answered')), ev(req(3, 'denied')), { type: 'reset' }]);
-  assert.deepEqual(Object.keys(s.logins), ['3']); // 끝난 요청만 남는다
+  // 끝나지 않은 요청(1·2)은 숨기고(상태 모름), 끝난 요청(3)은 그대로 둔다.
+  assert.deepEqual(Object.values(s.logins).map((r) => [r.id, !!r.stale]), [[1, true], [2, true], [3, false]]);
+  assert.deepEqual(pendingLogins(s.logins), []);
+  assert.deepEqual(threadLogins(s.logins, 'assistant'), []);
   const t = play([ev(req(1)), ev(req(3)), ev(req(3, 'denied')), { type: 'reset' }]);
-  assert.deepEqual(Object.keys(t.logins), ['3']);
+  assert.deepEqual(threadLogins(t.logins, 'assistant').map((r) => r.id), [3]);
 
   assert.equal(reduce(t, { type: 'logins', epoch: t.epoch - 1, requests: [req(4)] }), t);
   const late = reduce(t, { type: 'logins', epoch: t.epoch - 1, requests: [req(4, 'expired')] });
@@ -76,6 +79,54 @@ test('reset은 끝나지 않은 요청만 지우고, reset 전 응답의 기다�
 
   const fresh = reduce(t, { type: 'logins', epoch: t.epoch, requests: [req(5), req(6, 'answered')] });
   assert.deepEqual(threadLogins(fresh.logins, 'assistant').map((r) => r.id), [3, 5, 6]);
+});
+
+test('reset 전에 본 요청이 끊긴 사이 끝났으면, 다시 읽은 결과가 원래 카드로 보인다', () => {
+  // 비밀번호를 보내 넣는 중(answered)일 때 끊겼고, 그 사이 실패했다.
+  const s = play([ev(req(2)), ev(req(2, 'answered')), { type: 'reset' }]);
+  assert.deepEqual(threadLogins(s.logins, 'assistant'), []);
+  const after = reduce(s, { type: 'logins', epoch: s.epoch, requests: [req(2, 'failed', { failures: 1 })] });
+  assert.deepEqual(threadLogins(after.logins, 'assistant').map((r) => [r.id, r.status]), [[2, 'failed']]);
+  assert.deepEqual(screenLogins(after.logins).map((r) => r.id), [2]);
+  // reset 전에 보낸 응답이라도 끝난 상태면 받는다.
+  const late = reduce(s, { type: 'logins', epoch: s.epoch - 1, requests: [req(2, 'succeeded')] });
+  assert.equal(threadLogins(late.logins, 'assistant')[0]?.status, 'succeeded');
+  // 아직 넣는 중이면 다시 보인다.
+  const still = reduce(s, { type: 'logins', epoch: s.epoch, requests: [req(2, 'answered')] });
+  assert.deepEqual(threadLogins(still.logins, 'assistant').map((r) => r.status), ['answered']);
+});
+
+test('재연결 목록은 기다림 → 넣는 중 → 최근 순서로 넣어, 끊긴 사이 생겨 곧 만료된 요청도 만료 카드로 보인다', async () => {
+  const s = play([{ type: 'reset' }]);
+  // 최근 목록(만료)이 먼저 오고 넣는 중 목록은 실패해도, 기다림 목록의 pending을 먼저 넣는다.
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const requests = await reloadLogins(async (o) => {
+    if (o.status === 'pending') return wait(30).then(() => ({ requests: [req(5)] }));
+    if (o.status === 'answered') throw new Error('network');
+    return { requests: [req(5, 'expired')] };
+  });
+  assert.deepEqual(requests.map((r) => [r.id, r.status]), [[5, 'pending'], [5, 'expired']]);
+  const both = reduce(s, { type: 'logins', epoch: s.epoch, requests });
+  assert.deepEqual(threadLogins(both.logins, 'assistant').map((r) => [r.id, r.status]), [[5, 'expired']]);
+  // 기다림 목록 조회가 실패해 최근 목록만 왔으면, 처음 보는 끝난 요청은 카드로 끼어들지 않는다.
+  const recentOnly = reduce(s, { type: 'logins', epoch: s.epoch, requests: [req(6, 'expired')] });
+  assert.deepEqual(threadLogins(recentOnly.logins, 'assistant'), []);
+});
+
+test('단톡방 실행의 로그인 요청과 멈춤도 받는다(봇이 답을 기다린다)', () => {
+  const roomRun: ChatAction = {
+    type: 'event',
+    name: 'run',
+    data: { botId: 'assistant', runId: 7, run: { id: 7, status: 'running', roomId: 3 } },
+  };
+  const s = play([roomRun, ev(req(1))]);
+  assert.deepEqual(pendingLogins(s.logins).map((r) => r.id), [1]);
+  const blocked = reduce(s, {
+    type: 'event',
+    name: 'login_blocked',
+    data: { botId: 'assistant', runId: 7, roomId: 3, login: { botId: 'assistant', origin: req(1).origin } },
+  });
+  assert.equal(blocked.logins[1].blocked, true);
 });
 
 test('만료 시각이 지나면 알림 전이라도 만료로 보이고, 승인 화면은 끝나지 않은 요청을 먼저 보인다', () => {
@@ -106,7 +157,11 @@ test('값 검사: 아이디 칸이 있을 때만 아이디가 필요하고, 코�
   const pwOnly = req(1, 'pending', { fields: [{ name: 'password', label: '' }] });
   assert.deepEqual(toAnswer(pwOnly, { ...filled, username: '' }), { body: { username: '', password: SECRETS.password, save: 'session' } });
   assert.equal(fieldLabel(pwOnly, 'password'), '비밀번호');
-  assert.equal(fieldLabel(req(1, 'pending', { fields: [{ name: 'username', label: '이메일' }] }), 'username'), '이메일');
+  // 칸 이름은 앱이 정한다. 사이트가 붙인 이름은 출처를 밝혀 뒤에 붙인다.
+  assert.equal(fieldLabel(req(1, 'pending', { fields: [{ name: 'username', label: '이메일' }] }), 'username'), '아이디 (사이트 표기: 이메일)');
+  assert.equal(fieldLabel(req(1), 'username'), '아이디');
+  // 사이트가 아이디 칸에 '비밀번호'라고 붙여도 칸 이름은 아이디다.
+  assert.match(fieldLabel(req(1, 'pending', { fields: [{ name: 'username', label: '비밀번호' }] }), 'username'), /^아이디 /);
   assert.ok('error' in toAnswer(req(1), { ...filled, password: 'x'.repeat(513) }));
 
   const code = req(2, 'pending', { kind: 'code', fields: [{ name: 'code', label: '인증 코드' }] });
@@ -204,4 +259,24 @@ test('저장된 로그인 표시: 저장 방식, 실패·멈춤, 마지막 사�
     result: '실패',
     failed: true,
   });
+});
+
+test('지우기 뒤 이동: 상세 화면이 아직 보일 때만 뒤로 가고, 응답 전에 목록으로 돌아갔으면 그 자리에 둔다', async () => {
+  const { afterRemove } = await import('../src/features/logins/saved.ts');
+  assert.equal(afterRemove(true, true, true), 'back');
+  assert.equal(afterRemove(true, false, false), 'stay', '응답 전에 목록으로 돌아갔으면 연결 화면까지 밀려나지 않는다');
+  assert.equal(afterRemove(true, true, false), 'refresh', '알림 등으로 가려졌으면 뒤로 가지 않고 지운 결과를 반영한다');
+  for (const [open, focused] of [[true, true], [true, false], [false, false]])
+    assert.equal(afterRemove(false, open, focused), 'error');
+  // 상세 화면은 이 판단을 거쳐서만 뒤로 간다(화면이 닫혔거나 가려졌는지 함께 넘긴다).
+  const screen = readFileSync(join(import.meta.dirname, '../src/app/logins/[id].tsx'), 'utf8');
+  assert.match(screen, /afterRemove\(await removeSaved\(\), shown\.current, nav\.isFocused\(\)\)/);
+  // 가려진 채 지웠으면 확인창·로딩·두 번 누름 막기를 풀고 다시 읽는다.
+  const refresh = screen.slice(screen.indexOf("if (next === 'refresh')"), screen.indexOf("setError('지우지"));
+  for (const step of ['setConfirm(false)', 'setRemoving(false)', 'busy.current = false', 'setRemoved(true)'])
+    assert.ok(refresh.includes(step), `refresh에서 ${step}`);
+  // 지운 것으로 표시하면 다시 읽기 결과와 상관없이 상세 대신 '없는 저장 로그인' 안내가 보인다.
+  assert.match(screen, /const l = removed \? undefined : data\?\.login;/);
+  assert.match(screen, /!l \? \(\s*<Text[^>]*>없는 저장 로그인이에요/);
+  assert.doesNotMatch(screen, /if \(await removeSaved\(\)\) return goBack/);
 });

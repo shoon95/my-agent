@@ -6,6 +6,7 @@ import { cloneName, cloneNotice, levelsOf, MODE_SHORT, modelLabel, routineSummar
 import { type Bot, useBot, useCloneBot } from '@/features/bots/hooks';
 import { BotScreen, HubRow, Notice } from '@/features/bots/parts';
 import { botConnectionSummary } from '@/features/connections/form';
+import { prDigestNotice } from '@/features/github/form';
 import { useRoutineList } from '@/features/routines/hooks';
 import { botSkillSummary } from '@/features/skills/form';
 import { useSkillList } from '@/features/skills/hooks';
@@ -17,15 +18,18 @@ type Sub = 'edit' | 'instructions' | 'skills' | 'tools' | 'connections' | 'advan
 /**
  * 봇 설정 허브(bots/x): 얼굴·이름·역할, 하는 일(지침·스킬·예약), 설정(도구와 승인·연결·고급), 복제.
  * 각 줄은 하위 화면으로 가고, 돌아오면 다시 읽어 바뀐 요약을 보인다. 복제하면 새 봇의 허브로 바뀐다(?cloned=예약 수).
+ * PR 정리 봇을 새로 만들고 오면 ?made=pr(또는 웹훅 예약을 못 만든 nohook)이 붙어 꺼 둔 예약을 알린다.
  */
 export default function BotHub() {
   const c = useTheme();
-  const { id, cloned } = useLocalSearchParams<{ id: string; cloned?: string }>();
+  const { id, cloned, made } = useLocalSearchParams<{ id: string; cloned?: string; made?: string }>();
   const b = useBot(id);
   const { routines, failed: routinesFailed } = useRoutineList(id);
   const { skills, failed: skillsFailed } = useSkillList();
   const { avatarColor } = useAuth();
-  const [notice, setNotice] = useState(cloned !== undefined ? cloneNotice(Number(cloned) || 0) : null);
+  const [notice, setNotice] = useState(
+    cloned !== undefined ? cloneNotice(Number(cloned) || 0) : made === 'pr' || made === 'nohook' ? prDigestNotice(made === 'nohook') : null,
+  );
   const open = (sub: Sub) => {
     setNotice(null);
     router.push({ pathname: `/bots/[id]/${sub}` as const, params: { id } });

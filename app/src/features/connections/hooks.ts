@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { type Bot, botsApi } from '@/features/bots/api';
 import type { Levels } from '@/features/bots/form';
@@ -7,6 +8,8 @@ import { ApiError } from '@/shared/api/client';
 import { useLoad, useReloadOnFocus } from '@/shared/useLoad';
 import { type Connection, type ConnectionAuth, type ConnectionInput, connectionsApi, type ToolsResult } from './api';
 import { botConnectionsPatch, type ConnectionField, type FetchProblem, fetchProblem, saveError, toggleId } from './form';
+import { googleErrorText } from './google';
+import { authSession, finishFailure, finishOnce, OAUTH_RETURN_URL, type OAuthOutcome, type OAuthStep, oauthReturnOf, oauthStep, sessionStep } from './oauth';
 
 export type { Connection };
 
@@ -15,6 +18,34 @@ type SaveError = { field: ConnectionField | null; text: string };
 const toSaveError = (e: unknown, fallback: string): SaveError => (e instanceof ApiError ? saveError(e.code, e.message) : { field: null, text: fallback });
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const problemOf = (r: ToolsResult): FetchProblem | null => (r.toolsError ? fetchProblem(r.toolsError.code, r.toolsError.message) : null);
+/** 로그인 실패는 서버 문구 대신 코드별 고정 문구로(Google 설정 없음 포함) */
+const toOAuthError = (e: unknown, fallback: string): SaveError => ({ field: null, text: e instanceof ApiError ? googleErrorText(e.code, fallback) : fallback });
+
+/** 로그인을 마친 결과. result는 finish를 불렀을 때만 있다. */
+type Finished = { outcome: OAuthOutcome; result: ToolsResult | null };
+/** 다음 할 일이 finish면 handle로 마친다(같은 handle은 한 번만 보낸다). 실패하면 ApiError(oauth_expired 등) */
+function finishStep(token: string, step: OAuthStep): Promise<Finished> {
+  if ('done' in step) return Promise.resolve({ outcome: step.done, result: null });
+  const { id, handle } = step.finish;
+  return finishOnce(handle, async () => ({ outcome: 'connected' as const, result: await connectionsApi.oauthFinish(token, id, handle) }));
+}
+
+/**
+ * 로그인으로 연결: 시작 → 로그인 창(돌아오면 닫힘) → 돌아온 주소의 handle로 마무리.
+ * 창을 닫는 사이 앱 링크로 온 주소도 쓴다. 실패하면 ApiError(시작·마무리 실패 코드)
+ */
+async function loginFlow(token: string, id: number): Promise<Finished> {
+  const { authorizeUrl } = await connectionsApi.oauthStart(token, id);
+  authSession.begin();
+  let res: { type: string; url?: string } = { type: 'cancel' };
+  let late: string | null = null;
+  try {
+    res = await WebBrowser.openAuthSessionAsync(authorizeUrl, OAUTH_RETURN_URL);
+  } finally {
+    late = authSession.end();
+  }
+  return finishStep(token, sessionStep(res, id, late));
+}
 
 /** 연결 목록과 봇 목록(쓰는 봇 수와 봇마다 고른 연결). 다른 화면에서 돌아오면 다시 읽는다. */
 function useConnectionsAndBots() {
@@ -56,7 +87,48 @@ export function useCreateConnection() {
   return { create, busy, error, clearError: useCallback(() => setError(null), []) };
 }
 
-type Action = 'name' | 'enabled' | 'token' | 'refresh' | 'remove';
+/** Google 계정 연결의 결과: 만든 연결 id와 로그인 결과. code는 로그인 시작·마무리 실패 코드(문구는 연결 화면이 고른다) */
+export type GoogleConnected = { id: number; outcome: OAuthOutcome; problem: FetchProblem | null; code: string | null };
+
+/**
+ * Google 계정 연결: 연결을 만들고 바로 그 연결로 로그인한다. 로그인 창을 닫거나 실패해도 만든 연결은 남는다(연결 화면에서 다시 로그인).
+ * 만들지 못하면 null(error에 까닭). 두 번 눌러도 한 번만 한다.
+ */
+export function useConnectGoogle() {
+  const { token } = useAuth();
+  const running = useRef(false);
+  const [busy, setBusy] = useState<'create' | 'login' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function connect(): Promise<GoogleConnected | null> {
+    if (!token || running.current) return null;
+    running.current = true;
+    setBusy('create');
+    setError(null);
+    try {
+      let id: number;
+      try {
+        id = (await connectionsApi.createGoogle(token)).connection.id;
+      } catch (e) {
+        setError(e instanceof ApiError ? googleErrorText(e.code, e.message) : '연결하지 못했어요. 다시 눌러 주세요.');
+        return null;
+      }
+      setBusy('login');
+      try {
+        const done = await loginFlow(token, id);
+        return { id, outcome: done.outcome, problem: done.result && problemOf(done.result), code: null };
+      } catch (e) {
+        const code = e instanceof ApiError ? e.code : '';
+        return { id, outcome: finishFailure(code), problem: null, code: code || null };
+      }
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
+  }
+  return { connect, busy, error };
+}
+
+type Action = 'name' | 'enabled' | 'token' | 'refresh' | 'remove' | 'login' | 'logout';
 
 /**
  * 연결 하나 보기·고치기·끊기와 쓰는 봇 고르기. 연결 하나를 읽는 경로가 없어 목록에서 찾는다.
@@ -80,7 +152,7 @@ export function useConnection(id: number, initialProblem: FetchProblem | null) {
   const bots = useMemo(() => data?.bots.map((b) => ({ ...b, connectionIds: botIds[b.id] ?? b.connectionIds })) ?? null, [data, botIds]);
 
   /** 한 번에 하나만 한다. 실패하면 error.at에 무엇을 하다 실패했는지 남긴다. 성공하면 true */
-  const run = async (at: Action, fn: (token: string) => Promise<unknown>, fallback: string) => {
+  const run = async (at: Action, fn: (token: string) => Promise<unknown>, fallback: string, toError = toSaveError) => {
     if (!token || busy) return false;
     setBusy(at);
     setError(null);
@@ -88,7 +160,7 @@ export function useConnection(id: number, initialProblem: FetchProblem | null) {
       await fn(token);
       return true;
     } catch (e) {
-      setError({ at, ...toSaveError(e, fallback) });
+      setError({ at, ...toError(e, fallback) });
       return false;
     } finally {
       setBusy(null);
@@ -101,6 +173,28 @@ export function useConnection(id: number, initialProblem: FetchProblem | null) {
   };
   const patch = async (t: string, body: { name?: string; enabled?: boolean; auth?: ConnectionAuth }) => setSaved((await connectionsApi.update(t, id, body)).connection);
   const again = '다시 눌러 주세요.';
+  const finished = (r: ToolsResult | null) => {
+    if (r) (setSaved(r.connection), setProblem(problemOf(r)));
+  };
+
+  /**
+   * 로그인으로 연결: 시작 → 로그인 창(돌아오면 닫힘) → 돌아온 주소의 handle로 마무리 → 연결을 바꾼다.
+   * 결과(실패면 null, error에 까닭). 창을 닫는 사이 앱 링크로 온 주소도 쓴다.
+   */
+  async function login(): Promise<OAuthOutcome | null> {
+    let out: OAuthOutcome | null = null;
+    await run(
+      'login',
+      async (t) => {
+        const done = await loginFlow(t, id);
+        finished(done.result);
+        out = done.outcome;
+      },
+      `로그인하지 못했어요. ${again}`,
+      toOAuthError,
+    );
+    return out;
+  }
 
   /** 이 연결을 봇에게 켜거나 끈다. 같은 봇을 보내는 중이면 무시한다(스위치도 막혀 있다). */
   async function toggleBot(bot: Bot, on: boolean) {
@@ -133,6 +227,12 @@ export function useConnection(id: number, initialProblem: FetchProblem | null) {
     changeToken: (auth: ConnectionAuth) => run('token', (t) => patch(t, { auth }).then(() => refresh(t)), `토큰을 바꾸지 못했어요. ${again}`),
     refresh: () => run('refresh', refresh, `도구 목록을 받지 못했어요. ${again}`),
     remove: () => run('remove', (t) => connectionsApi.remove(t, id), `끊지 못했어요. ${again}`),
+    login,
+    /** 앱 링크로 로그인을 마치고 돌아왔을 때(oauth 화면이 마쳤다): 까닭을 바꾸고 다시 읽는다. */
+    loggedIn: useCallback((p: FetchProblem | null) => (setProblem(p), reload()), [reload]),
+    /** 로그인 연결 끊기: 토큰을 지우고 서비스에 폐기를 알린다. 연결은 남는다. */
+    logout: () =>
+      run('logout', async (t) => (setSaved((await connectionsApi.oauthDisconnect(t, id)).connection), setProblem(null)), `로그인 연결을 끊지 못했어요. ${again}`, toOAuthError),
     pending,
     botError,
     toggleBot,
@@ -175,4 +275,25 @@ export function useBotConnections(botId: string) {
   }
 
   return { b: { ...b, failed: b.failed || list.failed, reload }, connections: list.data, save, saving, error, clearError: useCallback(() => setError(null), []) };
+}
+
+/**
+ * 앱 링크(myagent://oauth?…)로 돌아온 로그인을 마친다(oauth 화면). 로그인 창이 받은 주소는 이리 오지 않는다(+native-intent).
+ * 결과가 나오기 전에는 null. id는 돌아갈 연결(시간이 지나 서버가 모르면 null).
+ */
+export function useOAuthReturn(params: Record<string, string | string[] | undefined>) {
+  const { token } = useAuth();
+  const [done, setDone] = useState<{ outcome: OAuthOutcome; id: number | null; problem: FetchProblem | null } | null>(null);
+  const ret = oauthReturnOf(params);
+  const key = ret ? `${ret.connection}:${ret.result}:${ret.handle}` : '';
+  useEffect(() => {
+    if (!token) return;
+    const r = oauthReturnOf(params);
+    const id = r?.connection ?? null;
+    finishStep(token, oauthStep(r))
+      .then((f) => setDone({ outcome: f.outcome, id, problem: f.result && problemOf(f.result) }))
+      .catch((e: unknown) => setDone({ outcome: finishFailure(e instanceof ApiError ? e.code : ''), id, problem: null }));
+    // 같은 돌아온 값(key)이면 다시 하지 않는다(params는 그릴 때마다 새 객체다).
+  }, [token, key]);
+  return done;
 }
