@@ -17,18 +17,20 @@ function main() {
     throw e;
   }
   const db = openDb(config.dataDir);
-  const { server, routines, closeEvents } = createApp(config, db);
+  const { server, routines, workers, closeEvents } = createApp(config, db);
   server.listen(config.port, config.host, () => {
     console.log(`my-agent 서버 시작: http://${config.host}:${config.port}`);
     routines.start();
+    workers.start();
   });
   const stop = () => {
     routines.stop();
+    workers.stop();
     server.close(() => {
       db.close();
       process.exit(0);
     });
-    // 이벤트 채널(/v1/events)은 끝나지 않는 연결이라 먼저 닫는다. 쉬는 연결도 닫는다.
+    // 이벤트 채널(/v1/events)과 작업자 스트림은 끝나지 않는 연결이라 먼저 닫는다. 쉬는 연결도 닫는다.
     closeEvents();
     server.closeIdleConnections();
     // 답을 만드는 중인 요청은 끝날 때까지 기다리되, Docker가 강제로 끄기(기본 10초) 전에 남은 연결을 끊는다.
