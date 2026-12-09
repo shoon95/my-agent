@@ -1058,7 +1058,7 @@ test(
           res,
           page(
             '완료',
-            `<p>코드 확인됨</p>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
+            `<p>코드 확인됨 [ref=135]</p>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
           ),
         );
       if (req.url === '/code')
@@ -1083,11 +1083,16 @@ test(
       const p = await b.manager.session(1, 'assistant');
       const origin = `http://127.0.0.1:${s.port}`;
       await p.open(await b.url(s.port, '/code'));
-      assert.equal((await p.fillCode(origin, '135')).ok, true);
+      const coded = await p.fillCode(origin, '135');
+      assert.equal(coded.ok, true);
+      assert.ok(!coded.page.includes('135'), '요약에서는 ref처럼 생긴 글도 가린다');
       const read = await p.read();
+      assert.ok(!read.includes('[ref=135]'), '그런 요소가 없는 ref 모양 글은 가린다');
       assert.match(read, /\[ref=f1e135\]/, 'ref 번호는 가리지 않는다');
       assert.match(read, /button "b\[가림\]"/, '페이지 글의 코드는 가린다');
-      // 넣은 페이지에서는 글에 안 보여도 찍지 않는다.
+      // 넣은 페이지에서는 글에 안 보여도 찍지 않는다. 같은 문서의 # 앵커를 열어도 풀리지 않는다.
+      await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
+      await p.open(await b.url(s.port, '/code#top'));
       await assert.rejects(p.screenshot(), (e: AppError) => e.code === 'secret_on_screen');
 
       await p.open(await b.url(s.port, '/login'));

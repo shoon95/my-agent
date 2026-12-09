@@ -169,8 +169,8 @@ export class BrowserProfile {
   open(url: URL): Promise<string> {
     return this.run(async () => {
       const page = this.page() ?? (await this.context.newPage());
-      await goto(page, url.href, this.limits.navTimeoutMs);
-      this.shotBlocked = false;
+      // 새 문서를 받았을 때만 스크린샷 막기를 푼다(주소의 # 뒤만 바뀌면 같은 문서·캔버스가 남는다).
+      if (await goto(page, url.href, this.limits.navTimeoutMs)) this.shotBlocked = false;
       return await summary(page, (t) => this.mask(t));
     });
   }
@@ -195,7 +195,7 @@ export class BrowserProfile {
       // 긴 글 한 줄이 링크·버튼 자리를 다 먹지 않게 줄마다 자른다.
       // 비밀번호 칸은 표시해 둔다(입력은 거절한다).
       // 서버가 넣은 값은 줄을 자르기 전에 가린다(자르는 경계에 걸친 값의 앞부분이 남지 않게).
-      const lines = this.mask(yaml)
+      const lines = this.mask(yaml, new Set(items.keys()))
         .split('\n')
         .map((l) => {
           const cut = l.length > 300 ? `${l.slice(0, 300)}…` : l;
@@ -397,19 +397,21 @@ export class BrowserProfile {
 
   /**
    * 모델에게 줄 글에서 서버가 넣은 값을 가린다(공백을 정리한 모양도). 긴 값부터 가린다(아이디가 비밀번호 앞부분이면 나머지가 남지 않게).
-   * 서버가 붙인 [ref=…] 표시는 건너뛴다(짧은 숫자 코드가 ref 번호를 깨지 않게).
+   * refs를 주면(browser_read) 이번 읽기의 접근성 트리에 실제로 있는 요소 번호의 [ref=…] 표시만 건너뛴다(짧은 숫자 코드가 ref 번호를 깨지 않게).
+   * 페이지 글이 ref처럼 생겼어도 그런 요소가 없으면 가린다. 요약처럼 refs가 없으면 전부 가린다.
    */
-  private mask(text: string): string {
+  private mask(text: string, refs?: ReadonlySet<string>): string {
     const values = this.variants(this.hidden);
     if (!values.length) return text;
+    const hide = (part: string) => {
+      let out = part;
+      for (const v of values) out = out.split(v).join('[가림]');
+      return out;
+    };
+    if (!refs) return hide(text);
     return text
       .split(/(\[ref=\w+\])/)
-      .map((part, i) => {
-        if (i % 2 === 1) return part;
-        let out = part;
-        for (const v of values) out = out.split(v).join('[가림]');
-        return out;
-      })
+      .map((part, i) => (i % 2 === 1 && refs.has(part.slice(5, -1)) ? part : hide(part)))
       .join('');
   }
 
@@ -672,7 +674,8 @@ function profileKey(userId: number, botId: string): string {
 }
 
 /** 페이지 열기. 검사 프록시가 막으면 이유를 알려 준다. 오류는 첫 줄만(긴 호출 기록을 모델에게 주지 않게). */
-async function goto(page: Page, url: string, timeoutMs: number): Promise<void> {
+/** 새 문서를 받았으면 true, 같은 문서 안 이동(# 뒤만 바뀜)이면 false */
+async function goto(page: Page, url: string, timeoutMs: number): Promise<boolean> {
   const blocked = new AppError('forbidden', 'private_address', '내부망·사설 주소로 이어져서 열 수 없어요.');
   let res: Awaited<ReturnType<Page['goto']>>;
   try {
@@ -687,6 +690,7 @@ async function goto(page: Page, url: string, timeoutMs: number): Promise<void> {
   // 검사 프록시가 막은 응답은 헤더로 안다(본문을 기다리지 않는다. 바깥 사이트는 이 값을 모른다).
   if (res?.status() === 403 && (await res.headerValue(BLOCK_HEADER).catch(() => null)) === BLOCK_MARK)
     throw blocked;
+  return res !== null;
 }
 
 /** 지금 탭 요약. mask는 자르기 전에 제목·주소·본문에 건다(잘린 값의 앞부분이 남지 않게). */
