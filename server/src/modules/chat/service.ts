@@ -312,6 +312,10 @@ export class ChatService {
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
       let received = false;
       if (!room && !resume) this.store.setSessionReadPrivate(bot.id, false);
+      // 방 실행은 시작할 때 표시를 적는다. 앞 답에서 이어받았으면 이 실행도 읽은 것으로 적어,
+      // 이 실행의 답을 받는 다음 봇에게도 이어진다(앞 답이 최근 메시지 범위에서 빠져도).
+      const inherited = room ? this.store.runsReadPrivate(room.fromRuns ?? []) : false;
+      if (room) this.store.setRunReadPrivate(runId, inherited);
       try {
         for await (const e of this.runner.run({
           prompt: `${contextBlock(bot, this.opts.timezone, this.opts.memoryBlock, block(bot.id))}\n\n${input.prompt ?? input.text}`,
@@ -323,11 +327,9 @@ export class ChatService {
           cwd: this.opts.cwd,
           agents,
           toolKits,
-          readPrivate: room
-            ? this.store.runsReadPrivate(room.fromRuns ?? [])
-            : resume !== undefined && this.store.sessionReadPrivate(bot.id),
+          readPrivate: room ? inherited : resume !== undefined && this.store.sessionReadPrivate(bot.id),
           onReadPrivate: room
-            ? () => this.store.markRunReadPrivate(runId)
+            ? () => this.store.setRunReadPrivate(runId, true)
             : () => this.store.setSessionReadPrivate(bot.id, true),
           gate: toolGate({ ...this.opts, runner: this.runner, store: this.store }, bot, runId, emit),
           toolKit: this.opts.toolKit?.(run),

@@ -151,17 +151,27 @@ export class Store {
       .run(this.privateKey(botId), on ? '1' : '0');
   }
 
-  /** 단톡방 실행이 개인 내용을 읽었다고 적는다. 그 실행의 답이 다음 봇의 프롬프트에 들어가면 처음부터 올린다. */
-  markRunReadPrivate(runId: number): void {
-    this.db.prepare("INSERT INTO kv(k, v) VALUES (?, '1') ON CONFLICT(k) DO NOTHING").run(this.runKey(runId));
+  /**
+   * 단톡방 실행의 개인 내용 표시를 적는다('1' 읽음, '0' 읽지 않음). 방 실행은 시작할 때 둘 중 하나를 적고,
+   * 읽으면 '1'로 바꾼다. 그 실행의 답이 다음 봇의 프롬프트에 들어가면 처음부터 올린다.
+   */
+  setRunReadPrivate(runId: number, on: boolean): void {
+    this.db
+      .prepare('INSERT INTO kv(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v')
+      .run(this.runKey(runId), on ? '1' : '0');
   }
 
-  /** 이 실행들 중 개인 내용을 읽은 것이 있는지 */
+  /**
+   * 이 실행들 중 개인 내용을 읽었을 수 있는 것이 있는지. 표시가 없는 실행(이 표시가 생기기 전의 방 실행)은
+   * 읽었다고 본다. 모두 '0'일 때만 false.
+   */
   runsReadPrivate(runIds: readonly number[]): boolean {
-    if (!runIds.length) return false;
-    const keys = runIds.map((id) => this.runKey(id));
-    const sql = `SELECT 1 FROM kv WHERE k IN (${keys.map(() => '?').join(', ')}) LIMIT 1`;
-    return this.db.prepare(sql).get(...keys) !== undefined;
+    const ids = [...new Set(runIds)];
+    if (!ids.length) return false;
+    const keys = ids.map((id) => this.runKey(id));
+    const sql = `SELECT COUNT(*) AS n FROM kv WHERE k IN (${keys.map(() => '?').join(', ')}) AND v = '0'`;
+    const r = this.db.prepare(sql).get(...keys) as { n: number };
+    return r.n < ids.length;
   }
 
   private runKey = (runId: number) => `run-private:${this.userId}:${runId}`;

@@ -627,7 +627,7 @@ test('개인 내용 표시는 대화 세션과 함께 남는다: 읽은 대화�
 });
 
 test('단톡방: 개인 내용을 읽은 실행의 답이 프롬프트에 들어가면 다음 봇도 처음부터 올린다', async () => {
-  const { runs, runner, chat } = setup({ bots: anyBot });
+  const { runs, store, runner, chat } = setup({ bots: anyBot });
   runner.next = (opts, n) => {
     if (n === 1) opts.onReadPrivate?.();
     return [
@@ -652,10 +652,17 @@ test('단톡방: 개인 내용을 읽은 실행의 답이 프롬프트에 들어
   const first = await chat.sendToRoom('mailer', turn(1, []));
   assert.equal(runner.calls[0].readPrivate, false);
   assert.ok(first);
-  // 그 답이 들어간 다음 차례는 처음부터 올리고, 들어가지 않은 차례는 올리지 않는다.
-  await chat.sendToRoom('searcher', turn(2, [first.id]));
+  // 그 답이 들어간 다음 차례는 처음부터 올리고, 이어받은 실행도 읽은 것으로 적는다(X6: 다음 봇에게 이어지게).
+  const second = await chat.sendToRoom('searcher', turn(2, [first.id]));
   assert.equal(runner.calls[1].readPrivate, true);
-  await chat.sendToRoom('searcher', turn(3, [runs.create('x', 0, 0, 'chat').id]));
-  assert.equal(runner.calls[2].readPrivate, false);
-  // 단톡방은 세션 표시를 건드리지 않는다(방 실행은 1:1 대화를 잇지 않는다).
+  assert.ok(second);
+  assert.equal(store.runsReadPrivate([second.id]), true, '앞 답이 빠져도 이 실행의 답으로 이어진다');
+  // 개인 내용을 읽지 않은 방 실행의 답만 들어간 차례는 올리지 않는다.
+  const quiet = await chat.sendToRoom('writer', turn(3, []));
+  assert.ok(quiet);
+  await chat.sendToRoom('searcher', turn(4, [quiet.id]));
+  assert.equal(runner.calls[3].readPrivate, false);
+  // 표시가 없는 실행(이 표시가 생기기 전의 방 실행)의 답이 들어가면 읽었다고 보고 올린다(X7).
+  await chat.sendToRoom('searcher', turn(5, [quiet.id, runs.create('x', 0, 0, 'chat').id]));
+  assert.equal(runner.calls[4].readPrivate, true);
 });
