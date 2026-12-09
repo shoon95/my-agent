@@ -84,10 +84,11 @@ export function saveError(code: string, message: string): { field: ConnectionFie
 }
 
 /** 도구 목록을 받지 못한 까닭(만들기·다시 받기의 toolsError) */
-export type FetchProblem = 'unreachable' | 'auth' | 'status' | 'timeout' | 'redirect' | 'reply' | 'secret' | 'blocked' | 'other';
+export type FetchProblem = 'unreachable' | 'auth' | 'reauth' | 'status' | 'timeout' | 'redirect' | 'reply' | 'secret' | 'blocked' | 'other';
 export const FETCH_TEXT: Record<FetchProblem, string> = {
   unreachable: 'MCP 서버에 닿지 못했어요. 주소가 맞는지, 그 서비스가 열려 있는지 확인해 주세요.',
-  auth: '서버가 인증을 거절했어요. 토큰과 헤더 이름을 확인해 토큰을 바꿔 주세요.',
+  auth: '서버가 인증을 거절했어요. 로그인으로 연결하거나, 서비스에서 받은 토큰을 넣어 주세요.',
+  reauth: '서비스 로그인이 끝났어요. 다시 로그인해 주세요.',
   status: 'MCP 서버가 오류로 답했어요. 잠시 뒤 다시 받아 보세요.',
   timeout: 'MCP 서버가 제때 답하지 않았어요. 잠시 뒤 다시 받아 보세요.',
   redirect: 'MCP 서버가 다른 주소로 보냈어요. 연결을 끊고 최종 주소로 다시 추가해 주세요.',
@@ -100,7 +101,7 @@ export const isFetchProblem = (v: unknown): v is FetchProblem => typeof v === 's
 
 const PROBLEM_OF: Record<string, FetchProblem> = {
   mcp_unreachable: 'unreachable', mcp_timeout: 'timeout', mcp_redirect: 'redirect', mcp_bad_response: 'reply', mcp_error: 'reply',
-  secret_unreadable: 'secret', private_address: 'blocked', bad_url: 'blocked',
+  secret_unreadable: 'secret', private_address: 'blocked', bad_url: 'blocked', oauth_reauth_required: 'reauth',
 };
 export function fetchProblem(code: string, message: string): FetchProblem {
   if (code === 'mcp_status') return /\b40[13]\b/.test(message) ? 'auth' : 'status';

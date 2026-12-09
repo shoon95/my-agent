@@ -1,7 +1,7 @@
 import type { Db } from '../../infra/db.ts';
 
-/** 메시지·실행이 어디서 시작했는지. routine은 루틴이 정해 둔 때에 보낸 지시다. */
-export type MessageSource = 'chat' | 'routine';
+/** 메시지·실행이 어디서 시작했는지. routine은 루틴이 정해 둔 때에, webhook은 웹훅을 받아 루틴이 보낸 지시다. */
+export type MessageSource = 'chat' | 'routine' | 'webhook';
 
 export type Message = {
   id: number;
