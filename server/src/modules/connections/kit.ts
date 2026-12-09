@@ -60,6 +60,8 @@ export function connectionKit(c: RunConnection, mainBotId: string, timeZone = 'U
     attached,
     // 연결 도구(바깥 MCP 연결, Google 캘린더·Gmail 등)는 개인 내용을 읽힌다. 쓴 뒤 바깥으로 보내는 도구는 runner가 올린다.
     readsPrivate: true,
+    // 원격 MCP 연결은 도구 입력이 바깥 서버로 나간다. Google 도구는 Google API로만 가고 보내기·쓰기는 ask 하한이다.
+    sendsOut: !c.google,
     withDefaults(grants: readonly ToolGrant[], botId?: string): ToolGrant[] {
       if (!attached(botId)) return grants.filter((g) => !owns(g.name));
       // 적은 단계는 지금 목록의 하한으로 올리고(다시 받은 뒤 힌트가 바뀌었을 수 있다), 적지 않은 도구는 기본 단계로 연다.

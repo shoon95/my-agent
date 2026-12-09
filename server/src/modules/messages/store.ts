@@ -126,7 +126,25 @@ export class Store {
   }
 
   clearSession(botId: string): void {
-    this.db.prepare('DELETE FROM kv WHERE k = ?').run(`session:${this.userId}:${botId}`);
+    this.db
+      .prepare('DELETE FROM kv WHERE k IN (?, ?)')
+      .run(`session:${this.userId}:${botId}`, this.privateKey(botId));
+  }
+
+  private privateKey = (botId: string) => `session-private:${this.userId}:${botId}`;
+
+  /** 이 봇의 이어 갈 대화가 연결 서비스의 개인 내용(메일·파일 등)을 읽었는지 */
+  sessionReadPrivate(botId: string): boolean {
+    return this.db.prepare('SELECT 1 FROM kv WHERE k = ?').get(this.privateKey(botId)) !== undefined;
+  }
+
+  /** 대화의 개인 내용 표시를 켜거나 끈다. 대화 세션을 지우면(clearSession) 함께 지운다. */
+  setSessionReadPrivate(botId: string, on: boolean): void {
+    if (on)
+      this.db
+        .prepare("INSERT INTO kv(k, v) VALUES (?, '1') ON CONFLICT(k) DO NOTHING")
+        .run(this.privateKey(botId));
+    else this.db.prepare('DELETE FROM kv WHERE k = ?').run(this.privateKey(botId));
   }
 
   getSession(botId: string): string | undefined {

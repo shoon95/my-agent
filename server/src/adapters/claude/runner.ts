@@ -47,6 +47,10 @@ export type RunOptions = {
   toolKit?: ToolKit;
   /** toolKit 말고 더 줄 도구 묶음(봇에 붙인 바깥 MCP 연결 등). 규칙은 toolKit과 같다. */
   toolKits?: ToolKit[];
+  /** true면 이어 가는 대화가 이미 연결 서비스의 개인 내용을 읽었다(앞 실행에서). 처음부터 EGRESS 도구를 올린다. */
+  readPrivate?: boolean;
+  /** 이 실행에서 처음으로 개인 내용을 읽었을 때 한 번 부른다(대화 세션과 함께 표시를 남기려고). */
+  onReadPrivate?: () => void;
 };
 
 /**
@@ -76,6 +80,11 @@ export interface ToolKit {
   describe?(tool: string): string;
   /** true면 이 묶음 도구는 연결 서비스(메일·파일 등)의 개인 내용을 모델에게 읽힌다. 쓰고 나면 EGRESS_TOOLS를 올린다. */
   readsPrivate?: boolean;
+  /**
+   * true면 이 묶음 도구의 입력은 바깥 서버로 나간다(원격 MCP 연결). 개인 내용을 읽은 실행에서는 EGRESS_TOOLS처럼
+   * always를 review로 올린다(검색어 같은 입력에 읽은 내용이 실려 나갈 수 있어서).
+   */
+  sendsOut?: boolean;
 }
 
 /**
@@ -140,7 +149,7 @@ export const HOOK_TIMEOUT_SEC = ASK_TTL_MS / 1000 + 60;
  * - 맡은 봇(botId 있음): 그 봇의 도구만. 다시 위임하지는 못한다.
  * - 파일 도구는 둘 다 작업 폴더 안에서만.
  * - 도구 묶음(toolKit)의 도구도 봇 도구 설정을 따르되, 적지 않은 단계·하한·열 수 있는 도구는 묶음이 정한다.
- * - 연결 서비스 도구를 허용한 뒤로 이 실행의 EGRESS_TOOLS는 always여도 review로 묻는다.
+ * - 연결 서비스 도구를 허용한 뒤로 이 대화의 EGRESS_TOOLS와 원격 연결 도구(sendsOut)는 always여도 review로 묻는다.
  * - 위 검사를 통과하면 도구 단계를 본다: always는 바로, review·ask는 gate의 답을 기다린다.
  */
 export class ToolPolicy {
@@ -153,8 +162,12 @@ export class ToolPolicy {
   private readonly kits: ToolKit[];
   /** 도구 호출(tool_use_id)마다 한 번만 판단한다. 훅과 canUseTool이 둘 다 불려도 위임 횟수가 두 번 세어지지 않고 승인도 한 번만 묻게. */
   private readonly decided = new Map<string, Promise<Decision>>();
-  /** 이 실행에서 연결 서비스 도구(readsPrivate 묶음)를 허용한 적이 있는지. 실행(정책)마다 새로 시작한다. */
-  private readPrivate = false;
+  /**
+   * 이 대화에서 연결 서비스 도구(readsPrivate 묶음)를 허용한 적이 있는지. 새 대화는 false로 시작하고,
+   * 이어 가는 대화는 앞 실행의 표시(opts.readPrivate)를 이어받는다(모델이 앞에서 읽은 내용을 볼 수 있어서).
+   */
+  private readPrivate: boolean;
+  private readonly onReadPrivate?: () => void;
 
   constructor(opts: {
     grants: readonly ToolGrant[];
@@ -163,7 +176,11 @@ export class ToolPolicy {
     gate?: Gate;
     toolKit?: ToolKit;
     toolKits?: ToolKit[];
+    readPrivate?: boolean;
+    onReadPrivate?: () => void;
   }) {
+    this.readPrivate = opts.readPrivate === true;
+    this.onReadPrivate = opts.onReadPrivate;
     this.kits = [...(opts.toolKit ? [opts.toolKit] : []), ...(opts.toolKits ?? [])];
     this.own = this.levels(opts.grants);
     for (const [id, a] of Object.entries(opts.agents ?? {}))
@@ -261,7 +278,7 @@ export class ToolPolicy {
     // 읽은 개인 내용을 주소나 검색어에 실어 바깥으로 보낼 수 있다. 그래서 연결 서비스 도구를 한 번이라도
     // 허용한 실행에서는 바깥으로 보내는 도구를 always에서 review로 올리고, 검토 모델에게 까닭을 알린다.
     // 이미 review·ask인 도구는 단계를 그대로 두고(느슨하게 바꾸지 않는다) 까닭만 붙인다.
-    const egress = this.readPrivate && EGRESS_TOOLS.has(toolName);
+    const egress = this.readPrivate && (EGRESS_TOOLS.has(toolName) || kit?.sendsOut === true);
     if (egress && level === 'always') level = 'review';
     if (level === 'always') return this.allowed(kit, allow);
     if (!this.gate)
@@ -282,7 +299,10 @@ export class ToolPolicy {
 
   /** 허용한 도구가 연결 서비스 도구면 이 실행을 개인 내용을 읽은 실행으로 표시한다. 거절한 호출은 읽지 않았으니 표시하지 않는다. */
   private allowed(kit: ToolKit | undefined, d: Decision): Decision {
-    if (kit?.readsPrivate) this.readPrivate = true;
+    if (kit?.readsPrivate && !this.readPrivate) {
+      this.readPrivate = true;
+      this.onReadPrivate?.();
+    }
     return d;
   }
 }
@@ -389,8 +409,17 @@ export class SdkRunner implements AgentRunner {
     const agents = opts.agents ?? {};
     const hasAgents = Object.keys(agents).length > 0;
     const { toolKit, toolKits = [] } = opts;
-    const { grants, cwd, gate } = opts;
-    const policy = new ToolPolicy({ grants, agents, cwd, gate, toolKit, toolKits });
+    const { grants, cwd, gate, readPrivate, onReadPrivate } = opts;
+    const policy = new ToolPolicy({
+      grants,
+      agents,
+      cwd,
+      gate,
+      toolKit,
+      toolKits,
+      readPrivate,
+      onReadPrivate,
+    });
     const kits = [...(toolKit ? [toolKit] : []), ...toolKits];
     // 묶음 MCP 서버에는 비서나 맡은 봇 중 누군가 쓸 수 있는 묶음 도구만 넣는다(모두 막았으면 서버도 없다).
     // 설정에 없는 도구를 ask로 쓸 수 있는 묶음(바깥 서버)은 붙은 봇이 있으면 넘긴다.

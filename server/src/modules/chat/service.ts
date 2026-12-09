@@ -298,9 +298,14 @@ export class ChatService {
       ...(this.opts.moreKits?.(run) ?? []),
       ...((await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id)) ?? []),
     ];
+    // 메일 같은 개인 내용을 읽었다는 표시는 대화 세션과 함께 남긴다. 이어 가는 대화는 모델이 앞에서 읽은 내용을
+    // 볼 수 있어, 새 실행에서도 바깥으로 보내는 도구를 올려야 한다. 새 대화는 표시를 지우고 시작한다.
+    // 실행이 실패해 세션을 저장하지 못해도 읽은 순간 남긴다(넉넉히 올리는 쪽이 안전하다). 단톡방은 이어 가지 않는다.
+    const keepPrivate = !input.room;
     let done: Extract<AgentEvent, { type: 'done' }> | null = null;
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
       let received = false;
+      if (keepPrivate && !resume) this.store.setSessionReadPrivate(bot.id, false);
       try {
         for await (const e of this.runner.run({
           prompt: `${contextBlock(bot, this.opts.timezone, this.opts.memoryBlock, block(bot.id))}\n\n${input.prompt ?? input.text}`,
@@ -312,6 +317,8 @@ export class ChatService {
           cwd: this.opts.cwd,
           agents,
           toolKits,
+          readPrivate: keepPrivate && resume !== undefined && this.store.sessionReadPrivate(bot.id),
+          onReadPrivate: keepPrivate ? () => this.store.setSessionReadPrivate(bot.id, true) : undefined,
           gate: toolGate({ ...this.opts, runner: this.runner, store: this.store }, bot, runId, emit),
           toolKit: this.opts.toolKit?.(run),
         })) {

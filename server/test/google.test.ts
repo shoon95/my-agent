@@ -297,6 +297,7 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   const [run] = await me().forRun(['assistant']);
   assert.ok(run);
   const kit = connectionKit(run, 'assistant', 'Asia/Seoul');
+  assert.equal(kit.sendsOut, false, 'Google 도구는 Google API로만 간다(보내기·쓰기는 ask 하한)');
   const levels = kit.withDefaults([]).map((g) => g.level);
   assert.deepEqual(levels, ['review', 'review', 'ask', 'ask', 'ask', 'review', 'review', 'ask', 'ask']);
   const raised = kit.withDefaults([{ name: `mcp__c${id}__calendar_delete_event`, level: 'always' }]);

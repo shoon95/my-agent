@@ -586,3 +586,38 @@ test('afterRuns: 봇이 답하는 중에 생긴 결과는 그 답이 기록된 �
   // 쉬는 봇이면 바로 돈다.
   assert.equal(await chat.afterRuns('other', () => 1), 1);
 });
+
+test('개인 내용 표시는 대화 세션과 함께 남는다: 읽은 대화를 이어 가면 처음부터 올리고, 새 대화·세션 지우기는 끈다', async () => {
+  const { db, store, runner, chat } = setup();
+  // 첫 실행에서 연결 서비스 도구(메일 등)를 허용했다.
+  runner.next = (opts, n) => {
+    if (n === 1) opts.onReadPrivate?.();
+    return [
+      {
+        type: 'done',
+        sessionId: 's-1',
+        text: '읽음',
+        model: 'm',
+        costUsd: 0,
+        usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 },
+      },
+    ];
+  };
+  await chat.send('메일 읽어 줘');
+  assert.equal(runner.calls[0].readPrivate, false, '새 대화는 표시 없이 시작');
+  assert.equal(store.sessionReadPrivate(ASSISTANT_ID), true);
+  // 같은 대화를 이어 가면 모델이 앞에서 읽은 메일을 볼 수 있어 처음부터 올린 채 시작한다.
+  await chat.send('관련 자료 찾아 줘');
+  assert.deepEqual([runner.calls[1].resume, runner.calls[1].readPrivate], ['s-1', true]);
+  // 세션을 지우면(새 대화) 표시도 함께 지운다.
+  store.clearSession(ASSISTANT_ID);
+  assert.equal(store.sessionReadPrivate(ASSISTANT_ID), false);
+  await chat.send('새 이야기');
+  assert.deepEqual([runner.calls[2].resume, runner.calls[2].readPrivate], [undefined, false]);
+  // 남아 있던 표시라도 새 대화를 시작하면 끄고 시작한다(세션 없이 표시만 남은 경우).
+  store.clearSession(ASSISTANT_ID);
+  store.setSessionReadPrivate(ASSISTANT_ID, true);
+  await chat.send('또 새 이야기');
+  assert.equal(runner.calls[3].readPrivate, false);
+  assert.equal(store.sessionReadPrivate(ASSISTANT_ID), false);
+});
