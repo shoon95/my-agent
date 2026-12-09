@@ -361,6 +361,8 @@ export const MIGRATIONS: readonly string[] = [
      end_reason TEXT
    );
    CREATE INDEX job_attempts_job ON job_attempts(job_id, id);`,
+  // 19: 로그인(OAuth)으로 붙인 연결의 인가 서버 정보·상태·만료 시각(JSON, 비밀 없음). 토큰은 보관함에 둔다.
+  `ALTER TABLE connections ADD COLUMN oauth_json TEXT;`,
 ];
 
 export type Db = DatabaseSync;

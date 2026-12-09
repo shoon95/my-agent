@@ -19,6 +19,7 @@ import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
 import { connectionKit } from './modules/connections/kit.ts';
+import { PendingLogins } from './modules/connections/oauth.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
@@ -364,7 +365,11 @@ export function createApp(
   });
   registerUsageRoutes(router, { scope, config, limits, members: accounts });
   registerMemoryRoutes(router, { scope });
-  registerConnectionRoutes(router, { scope });
+  registerConnectionRoutes(router, {
+    scope,
+    logins: new PendingLogins(config.publicUrl),
+    now,
+  });
   registerRoomRoutes(router, { scope });
   registerSkillRoutes(router, { scope });
   registerWorkerRoutes(router, { workers, pingMs, onReady: (auth) => jobs.ready(auth) });
