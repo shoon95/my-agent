@@ -19,6 +19,11 @@ export const roomsApi = {
   list: (token: string) => request<{ rooms: Room[] }>('/v1/rooms', { token }),
   /** 방은 20개까지(넘으면 409 room_limit), 멤버는 1~8명 */
   create: (token: string, body: RoomInput) => request<{ room: Room }>('/v1/rooms', { method: 'POST', body, token }),
+  /** 이름·멤버 고치기. botIds를 주면 멤버를 그 목록(순서 그대로)으로 바꾼다. 멤버는 1~8명 */
+  update: (token: string, id: number, body: Partial<RoomInput>) =>
+    request<{ room: Room }>(`/v1/rooms/${id}`, { method: 'PATCH', body, token }),
+  /** 방을 지운다. 서버가 방 메시지도 함께 지운다. */
+  remove: (token: string, id: number) => request<{ ok: true }>(`/v1/rooms/${id}`, { method: 'DELETE', token }),
   /** 최신 limit개를 오래된 순서로. before(seq)를 주면 그 앞의 기록 */
   messages: (token: string, id: number, limit: number, before?: number) =>
     request<{ messages: RoomMessage[] }>(`/v1/rooms/${id}/messages?limit=${limit}${before ? `&before=${before}` : ''}`, { token }),
