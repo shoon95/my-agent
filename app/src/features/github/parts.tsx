@@ -39,13 +39,14 @@ export function PrDigestPanel() {
   const p = usePrDigest();
   const nav = useNavigation();
   // 만드는 동안 패널이 닫혔거나(다른 템플릿·화면) 이 화면을 떠났으면 끝나도 화면을 바꾸지 않는다. 봇은 목록에 생긴다.
+  // 효과가 다시 시작되면(개발 모드의 StrictMode 등) 다시 true로 둔다.
   const shown = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    shown.current = true;
+    return () => {
       shown.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   async function create() {
     const r = await p.create();
