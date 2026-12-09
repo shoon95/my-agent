@@ -7,6 +7,8 @@
  *   남의 PR이면 같은 문제가 있어도 작성자가 고칠 차례라 기다리는 중이다.
  *   "나"는 토큰 주인이다. 토큰이 없으면 누구인지 몰라서 모든 PR을 내 PR로 본다(개인 저장소 기준).
  * - 기다리는 중: 문제는 없지만 CI가 도는 중이거나, 나 말고 다른 사람의 리뷰를 기다린다.
+ * - 판단 못 함: 토큰이 있는데 토큰 주인·스레드를 읽지 못했거나(누구 차례인지, 스레드가 남았는지 모른다),
+ *   리뷰·스레드·CI를 끝까지 읽지 못해 승인할 곳으로 둘 수 없다.
  * - 승인할 곳: 위에 하나도 걸리지 않는다(문제 없음, CI 통과 또는 CI 없음, 기다리는 다른 리뷰 없음).
  * 충돌 여부를 GitHub이 아직 계산하지 못했으면(mergeable=null) 막지 않고 까닭에 적는다.
  */
@@ -17,6 +19,9 @@ export const MAX_REPOS = 5;
 /** 저장소마다 보는 열린 PR 수(최근에 바뀐 것부터) */
 export const MAX_PRS = 10;
 const MAX_TITLE = 80;
+/** 리뷰·CI 결과를 이어 읽는 페이지 수(한 페이지 100개). 넘으면 끝까지 확인 못 함으로 둔다. */
+export const MAX_PAGES = 3;
+const PAGE = 100;
 
 export type Repo = { owner: string; name: string };
 
@@ -57,15 +62,20 @@ export type PrSnapshot = {
   approvedBy: string[];
   pendingReviewers: string[];
   unresolvedThreads: number | null;
+  /** 끝까지 읽지 못한 것(예: '리뷰', '리뷰 스레드', 'CI'). 하나라도 있으면 승인할 곳으로 두지 않는다. */
+  unchecked: string[];
 };
 
-export type Bucket = 'check' | 'approve' | 'wait';
+export type Bucket = 'check' | 'approve' | 'wait' | 'unknown';
 export type Classified = { pr: PrSnapshot; bucket: Bucket; reasons: string[] };
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** PR 하나를 나눈다(기준은 파일 머리 주석). me는 토큰 주인 login(모르면 null). */
-export function classify(pr: PrSnapshot, me: string | null): Classified {
+/**
+ * PR 하나를 나눈다(기준은 파일 머리 주석). me는 토큰 주인 login(토큰이 없으면 null).
+ * identityFailed: 토큰이 있는데 토큰 주인과 스레드를 읽지 못했다(누구 차례인지, 스레드가 남았는지 모른다).
+ */
+export function classify(pr: PrSnapshot, me: string | null, identityFailed = false): Classified {
   const out = (bucket: Bucket, reasons: string[]) => ({ pr, bucket, reasons });
   if (pr.draft) return out('wait', ['초안']);
   const mine = me === null || same(pr.author, me);
@@ -76,8 +86,13 @@ export function classify(pr: PrSnapshot, me: string | null): Classified {
     pr.changesRequested.length > 0 && `변경 요청(${pr.changesRequested.join(', ')})`,
     (pr.unresolvedThreads ?? 0) > 0 && `풀리지 않은 리뷰 스레드 ${pr.unresolvedThreads}개`,
   ].filter((p): p is string => !!p);
-  if (problems.length)
+  if (problems.length) {
+    if (identityFailed)
+      return out('unknown', [...problems, '토큰 주인을 확인하지 못해 누구 차례인지 몰라요']);
     return mine ? out('check', problems) : out('wait', [...problems, '작성자가 고칠 차례']);
+  }
+  const unread = [...(identityFailed ? ['리뷰 스레드'] : []), ...pr.unchecked];
+  if (unread.length) return out('unknown', [`끝까지 확인하지 못했어요(${[...new Set(unread)].join(', ')})`]);
   const others = pr.pendingReviewers.filter((r) => me === null || !same(r, me));
   const waits = [
     pr.ci === 'pending' && 'CI 도는 중',
@@ -109,12 +124,18 @@ type RestPr = {
   requested_teams?: { slug?: string }[];
 };
 type RestReview = { user?: RestUser; state?: string };
-type CheckRuns = { check_runs?: { name?: string; status?: string; conclusion?: string | null }[] };
-type Statuses = { statuses?: { context?: string; state?: string }[] };
+type CheckRuns = {
+  total_count?: number;
+  check_runs?: { name?: string; status?: string; conclusion?: string | null }[];
+};
+type Statuses = { total_count?: number; statuses?: { context?: string; state?: string }[] };
 
 const FAILED = new Set(['failure', 'timed_out', 'cancelled', 'action_required', 'startup_failure', 'error']);
 
-/** 한 저장소를 읽은 결과. more는 열린 PR이 MAX_PRS개보다 많음, skipped는 상한·오류로 못 읽은 PR, me는 토큰 주인 */
+/**
+ * 한 저장소를 읽은 결과. more는 열린 PR이 MAX_PRS개보다 많음, skipped는 상한·오류로 못 읽은 PR, me는 토큰 주인.
+ * identityFailed: 토큰이 있는데 토큰 주인·스레드(GraphQL)를 읽지 못했다.
+ */
 export type RepoOverview = {
   repo: string;
   prs: PrSnapshot[];
@@ -122,6 +143,7 @@ export type RepoOverview = {
   skipped: number[];
   error: string | null;
   me: string | null;
+  identityFailed: boolean;
 };
 
 /** 최근 의견(승인·변경 요청)을 사람마다 하나씩. 작성자 자신의 리뷰와 그냥 댓글(COMMENTED)은 뺀다. */
@@ -169,35 +191,73 @@ async function snapshot(gh: GithubClient, base: string, listed: RestPr): Promise
       ...(listed.requested_teams ?? []).map((t) => `팀 ${t.slug ?? '?'}`),
     ],
     unresolvedThreads: null,
+    unchecked: [],
   };
   // 초안은 기다리는 중으로만 보여서 더 읽지 않는다(호출을 아낀다).
   if (pr.draft) return pr;
   // 목록에는 충돌 여부가 없어 PR을 하나씩 읽는다(PR 하나만 읽었으면 그 답을 쓴다).
   const detail = 'mergeable' in listed ? listed : await gh.get<RestPr>(`${base}/pulls/${pr.number}`);
   pr.mergeable = typeof detail.mergeable === 'boolean' ? detail.mergeable : null;
-  const reviews = latestReviews(
-    await gh.get<RestReview[]>(`${base}/pulls/${pr.number}/reviews?per_page=100`),
-    author,
-  );
+  // 리뷰는 오래된 것부터 온다. 다음 페이지가 있으면 MAX_PAGES까지 이어 읽어 사람마다 가장 최근 의견을 정한다.
+  const all: RestReview[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const got = await gh.get<RestReview[]>(
+      `${base}/pulls/${pr.number}/reviews?per_page=${PAGE}&page=${page}`,
+    );
+    all.push(...got);
+    if (got.length < PAGE) break;
+    if (page === MAX_PAGES) pr.unchecked.push('리뷰');
+  }
+  const reviews = latestReviews(all, author);
   for (const [who, state] of reviews) (state === 'APPROVED' ? pr.approvedBy : pr.changesRequested).push(who);
   // clean이면 GitHub이 충돌도 실패·도는 CI도 없다고 본 것이고, 충돌이면 이미 확인할 곳이라 CI를 읽지 않는다.
   if (detail.mergeable_state === 'clean') pr.ci = 'ok';
   else if (pr.mergeable !== false && detail.head?.sha) {
     const sha = encodeURIComponent(detail.head.sha);
-    const runs = await gh.get<CheckRuns>(`${base}/commits/${sha}/check-runs?per_page=100`);
-    const statuses = await gh.get<Statuses>(`${base}/commits/${sha}/status?per_page=100`);
-    const { ci, failed } = ciState(runs, statuses);
+    const runs = await pages<CheckRuns>(gh, `${base}/commits/${sha}/check-runs`, (r) => r.check_runs ?? []);
+    const statuses = await pages<Statuses>(gh, `${base}/commits/${sha}/status`, (r) => r.statuses ?? []);
+    if (runs.partial || statuses.partial) pr.unchecked.push('CI');
+    const { ci, failed } = ciState(runs.all, statuses.all);
     pr.ci = ci;
     pr.failedChecks = failed;
   }
   return pr;
 }
 
-/** 최근에 바뀐 열린 PR MAX_PRS개의 풀리지 않은 리뷰 스레드 수와 토큰 주인. 토큰이 있을 때만 부른다(GraphQL은 인증이 필요하다). */
+/**
+ * total_count가 있는 목록(check run, commit status)을 MAX_PAGES까지 이어 읽어 합친다. partial: 그래도 다 못 읽었다.
+ * total_count가 없으면 첫 페이지를 전부로 본다.
+ */
+async function pages<T extends { total_count?: number }>(
+  gh: GithubClient,
+  path: string,
+  items: (r: T) => unknown[],
+): Promise<{ all: T; partial: boolean }> {
+  const first = await gh.get<T>(`${path}?per_page=${PAGE}&page=1`);
+  const got = [...items(first)];
+  const total = first.total_count ?? got.length;
+  for (let page = 2; got.length < total && page <= MAX_PAGES; page++) {
+    const more = items(await gh.get<T>(`${path}?per_page=${PAGE}&page=${page}`));
+    if (!more.length) break;
+    got.push(...more);
+  }
+  const key = 'check_runs' in first ? 'check_runs' : 'statuses';
+  return { all: { ...first, [key]: got } as T, partial: got.length < total };
+}
+
+/** 풀리지 않은 리뷰 스레드 수와 토큰 주인. 토큰이 있을 때만 부른다(GraphQL은 인증이 필요하다). */
+const THREAD_FIELDS = 'number reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }';
+/** 최근에 바뀐 열린 PR MAX_PRS개(REST 목록과 같은 순서) */
 const THREADS = `query($o: String!, $n: String!) { viewer { login } repository(owner: $o, name: $n) {
   pullRequests(states: OPEN, first: ${MAX_PRS}, orderBy: {field: UPDATED_AT, direction: DESC}) {
-    nodes { number reviewThreads(first: 100) { nodes { isResolved } } } } } }`;
-type ThreadNode = { number: number; reviewThreads: { nodes: { isResolved: boolean }[] } };
+    nodes { ${THREAD_FIELDS} } } } }`;
+/** 번호로 정한 PR 하나(최근 MAX_PRS개 밖이어도 읽는다) */
+const THREADS_ONE = `query($o: String!, $n: String!, $num: Int!) { viewer { login } repository(owner: $o, name: $n) {
+  pullRequest(number: $num) { ${THREAD_FIELDS} } } }`;
+type ThreadNode = {
+  number: number;
+  reviewThreads: { pageInfo?: { hasNextPage?: boolean }; nodes: { isResolved: boolean }[] };
+};
 
 /**
  * 저장소 하나의 열린 PR(number를 주면 그 PR 하나)을 읽는다. 던지지 않는다: 오류는 error에, 상한으로 못 읽은 PR은 skipped에.
@@ -212,6 +272,7 @@ export async function readRepo(gh: GithubClient, repo: Repo, number?: number): P
     skipped: [],
     error: null,
     me: null,
+    identityFailed: false,
   };
   let listed: RestPr[];
   try {
@@ -229,22 +290,34 @@ export async function readRepo(gh: GithubClient, repo: Repo, number?: number): P
   } catch (e) {
     return { ...view, error: (e as Error).message };
   }
-  const counts = new Map<number, number>();
+  const counts = new Map<number, { open: number; more: boolean }>();
   if (gh.authenticated && listed.length) {
     try {
-      type Data = { viewer: { login: string }; repository: { pullRequests: { nodes: ThreadNode[] } } | null };
-      const d = await gh.graphql<Data>(THREADS, { o: repo.owner, n: repo.name });
+      type Repository = { pullRequests?: { nodes: ThreadNode[] }; pullRequest?: ThreadNode | null } | null;
+      const d = await gh.graphql<{ viewer: { login: string }; repository: Repository }>(
+        number ? THREADS_ONE : THREADS,
+        number ? { o: repo.owner, n: repo.name, num: number } : { o: repo.owner, n: repo.name },
+      );
       view.me = d.viewer.login;
-      for (const n of d.repository?.pullRequests.nodes ?? [])
-        counts.set(n.number, n.reviewThreads.nodes.filter((t) => !t.isResolved).length);
+      const nodes = number ? [d.repository?.pullRequest] : (d.repository?.pullRequests?.nodes ?? []);
+      for (const n of nodes)
+        if (n)
+          counts.set(n.number, {
+            open: n.reviewThreads.nodes.filter((t) => !t.isResolved).length,
+            more: !!n.reviewThreads.pageInfo?.hasNextPage,
+          });
     } catch {
-      // 스레드 수를 못 읽어도 나머지로 나눈다(스레드 수는 모름, 모든 PR을 내 PR로 본다).
+      // 토큰 주인·스레드를 못 읽었다. 그에 따라 달라지는 PR은 판단 못 함으로 둔다(모든 PR을 내 PR로 보지 않는다).
+      view.identityFailed = true;
     }
   }
   for (const p of listed) {
     try {
       const s = await snapshot(gh, base, p);
-      s.unresolvedThreads = counts.get(s.number) ?? null;
+      const c = counts.get(s.number);
+      s.unresolvedThreads = c?.open ?? null;
+      // 토큰이 있는데 이 PR의 스레드가 답에 없거나 다음 페이지가 있으면 끝까지 확인하지 못한 것이다.
+      if (gh.authenticated && !view.identityFailed && (!c || c.more)) s.unchecked.push('리뷰 스레드');
       view.prs.push(s);
     } catch (e) {
       view.skipped.push(p.number);
@@ -256,7 +329,12 @@ export async function readRepo(gh: GithubClient, repo: Repo, number?: number): P
 
 // --- 모델·사용자가 읽을 글
 
-const LABEL: Record<Bucket, string> = { check: '확인할 곳', approve: '승인할 곳', wait: '기다리는 중' };
+const LABEL: Record<Bucket, string> = {
+  check: '확인할 곳',
+  approve: '승인할 곳',
+  wait: '기다리는 중',
+  unknown: '판단 못 함',
+};
 
 /** 한 저장소의 결과 글. PR 제목은 바깥 글이라 한 줄로 줄여 넣는다. */
 export function formatRepo(v: RepoOverview): string {
@@ -264,9 +342,11 @@ export function formatRepo(v: RepoOverview): string {
   const lines = [head];
   if (!v.prs.length && !v.skipped.length)
     lines.push(v.error ? `읽지 못했어요: ${v.error}` : '열린 PR이 없어요.');
-  const groups: Record<Bucket, Classified[]> = { check: [], approve: [], wait: [] };
+  if (v.identityFailed)
+    lines.push('토큰 주인과 리뷰 스레드를 읽지 못했어요. 그에 따라 달라지는 PR은 판단 못 함으로 두었어요.');
+  const groups: Record<Bucket, Classified[]> = { check: [], approve: [], wait: [], unknown: [] };
   for (const pr of v.prs) {
-    const c = classify(pr, v.me);
+    const c = classify(pr, v.me, v.identityFailed);
     groups[c.bucket].push(c);
   }
   for (const [bucket, list] of Object.entries(groups) as [Bucket, Classified[]][]) {

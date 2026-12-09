@@ -28,7 +28,7 @@ test('저장소 주소: GitHub https·ssh 주소에서 owner/repo를 뽑고, 다
 
 // --- 나누기(코드로 하는 분류)
 
-const empty = { failedChecks: [], changesRequested: [], approvedBy: [], pendingReviewers: [] };
+const empty = { failedChecks: [], changesRequested: [], approvedBy: [], pendingReviewers: [], unchecked: [] };
 const pr = (o: Partial<PrSnapshot> = {}): PrSnapshot => ({
   number: 1,
   title: 't',
@@ -97,8 +97,13 @@ test('CI 상태: check run과 commit status를 합친다. 실패가 도는 중�
 
 type Sent = { url: string; method: string; auth: string | null; body: string | null };
 
-/** 가짜 GitHub. o/r 저장소에 PR 1~6이 열려 있다. */
-function fakeGithub(o: { failWith?: string } = {}) {
+/**
+ * 가짜 GitHub. o/r 저장소에 PR 1~6이 열려 있고(목록), 7은 최근 목록 밖의 열린 PR이다.
+ * 리뷰·check run은 per_page·page로 잘라 준다. failGraphql이면 GraphQL만 실패한다.
+ */
+function fakeGithub(
+  o: { failWith?: string; failGraphql?: boolean; prs?: Record<number, Record<string, unknown>> } = {},
+) {
   const sent: Sent[] = [];
   const checks = [{ name: 'test', status: 'completed', conclusion: 'failure' }];
   const prs: Record<number, Record<string, unknown>> = {
@@ -108,6 +113,8 @@ function fakeGithub(o: { failWith?: string } = {}) {
     4: { author: 'me', state: 'dirty', mergeable: false },
     5: { author: 'me', state: 'clean', reviews: [{ user: { login: 'rev' }, state: 'CHANGES_REQUESTED' }] },
     6: { author: 'other', state: 'unstable', checks },
+    7: { author: 'me', state: 'clean', threads: [{ isResolved: false }] },
+    ...o.prs,
   };
   const item = (n: number) => ({
     number: n,
@@ -127,10 +134,28 @@ function fakeGithub(o: { failWith?: string } = {}) {
     sent.push({ url, method: init.method ?? 'GET', auth, body: (init.body as string) ?? null });
     if (o.failWith) throw new Error(o.failWith);
     const path = url.replace('https://api.github.com', '');
-    const threads = { nodes: [{ isResolved: false }, { isResolved: true }] };
-    const nodes = [{ number: 1, reviewThreads: threads }];
-    if (path === '/graphql')
-      return json({ data: { viewer: { login: 'me' }, repository: { pullRequests: { nodes } } } });
+    const threadsOf = (n: number) => ({
+      pageInfo: { hasNextPage: false },
+      nodes: (prs[n]?.threads as unknown[]) ?? (n === 1 ? [{ isResolved: false }, { isResolved: true }] : []),
+    });
+    if (path === '/graphql') {
+      if (o.failGraphql) return json({ errors: [{ message: 'boom' }] });
+      const num = JSON.parse((init.body as string) ?? '{}').variables?.num as number | undefined;
+      const repository = num
+        ? { pullRequest: prs[num] ? { number: num, reviewThreads: threadsOf(num) } : null }
+        : {
+            pullRequests: {
+              nodes: [1, 2, 3, 4, 5, 6].map((n) => ({ number: n, reviewThreads: threadsOf(n) })),
+            },
+          };
+      return json({ data: { viewer: { login: 'me' }, repository } });
+    }
+    const q = new URL(url).searchParams;
+    const slice = (list: unknown[]) => {
+      const per = Number(q.get('per_page') ?? 30);
+      const page = Number(q.get('page') ?? 1);
+      return list.slice((page - 1) * per, page * per);
+    };
     if (path.startsWith('/repos/o/r/pulls?')) return json([1, 2, 3, 4, 5, 6].map(item));
     let m = /^\/repos\/o\/r\/pulls\/(\d+)$/.exec(path);
     if (m) {
@@ -139,9 +164,15 @@ function fakeGithub(o: { failWith?: string } = {}) {
       return json({ ...item(n), mergeable: prs[n].mergeable ?? true, mergeable_state: prs[n].state });
     }
     m = /^\/repos\/o\/r\/pulls\/(\d+)\/reviews/.exec(path);
-    if (m) return json(prs[Number(m[1])]?.reviews ?? []);
+    if (m) return json(slice((prs[Number(m[1])]?.reviews as unknown[]) ?? []));
     m = /^\/repos\/o\/r\/commits\/sha(\d+)\/check-runs/.exec(path);
-    if (m) return json({ check_runs: prs[Number(m[1])]?.checks ?? [] });
+    if (m) {
+      const all = (prs[Number(m[1])]?.checks as unknown[]) ?? [];
+      return json({
+        total_count: (prs[Number(m[1])]?.totalChecks as number) ?? all.length,
+        check_runs: slice(all),
+      });
+    }
     if (/^\/repos\/o\/r\/commits\/sha\d+\/status/.test(path)) return json({ statuses: [] });
     return json({ message: 'Not Found' }, 404);
   };
@@ -218,6 +249,76 @@ test('모아 보기: 등록한 저장소만, PR 번호를 주면 그 PR만 읽�
   assert.match(await ov({ repo: 'O/R', number: 2 }), /확인할 곳 \(1\)\n- #2 /);
   assert.equal(b.calls, 4); // PR 하나, 리뷰, check run, status
   assert.match(await ov({ repo: '프로젝트0', number: 99 }), /찾을 수 없어요\. 비공개/);
+});
+
+test('모아 보기: 같은 저장소를 쓰는 프로젝트가 둘이면 두 이름 모두로 고를 수 있다', async () => {
+  const gh = fakeGithub();
+  const repos = ['https://github.com/o/r.git', 'git@github.com:o/r.git'];
+  const ctx = ctxFor(gh.fetch, undefined, repos);
+  for (const repo of ['프로젝트0', '프로젝트1'])
+    assert.match(await prOverview(ctx, budget(), { repo, number: 2 }), /확인할 곳 \(1\)\n- #2 /);
+  // 저장소는 한 번만 읽는다.
+  assert.equal((await prOverview(ctx, budget(), {})).match(/## o\/r/g)?.length, 1);
+});
+
+test('모아 보기(토큰): 번호로 고른 PR은 최근 목록 밖이어도 그 PR의 스레드를 읽는다', async () => {
+  const gh = fakeGithub();
+  const text = await prOverview(ctxFor(gh.fetch, TOKEN), budget(), { repo: 'o/r', number: 7 });
+  const q = gh.sent.find((s) => s.url.endsWith('/graphql'));
+  assert.match(q?.body ?? '', /pullRequest\(number: \$num\)/);
+  assert.equal(JSON.parse(q?.body ?? '{}').variables.num, 7);
+  assert.match(text, /확인할 곳 \(1\)\n- #7 .* — 풀리지 않은 리뷰 스레드 1개/);
+});
+
+test('모아 보기(토큰): 토큰 주인·스레드를 못 읽으면 내 PR로 넘겨짚지 않고 판단 못 함으로 둔다', async () => {
+  const gh = fakeGithub({ failGraphql: true });
+  const text = await prOverview(ctxFor(gh.fetch, TOKEN), budget(), {});
+  assert.match(text, /토큰 주인과 리뷰 스레드를 읽지 못했어요/);
+  assert.doesNotMatch(text, /^(확인할 곳|승인할 곳) \(/m);
+  // 남의 PR의 CI 실패가 내 확인할 곳으로 바뀌지 않는다. 문제 없는 PR도 스레드를 몰라 승인할 곳이 아니다.
+  assert.match(text, /- #6 .* — CI 실패\(test\), 토큰 주인을 확인하지 못해 누구 차례인지 몰라요/);
+  assert.match(text, /- #1 .* — 끝까지 확인하지 못했어요\(리뷰 스레드\)/);
+  assert.match(text, /기다리는 중 \(1\)\n- #3 .* — 초안/);
+});
+
+test('모아 보기: 리뷰는 다음 페이지까지 읽어 가장 최근 의견을 쓰고, 끝까지 못 읽으면 승인할 곳에 두지 않는다', async () => {
+  const approve = { user: { login: 'rev' }, state: 'APPROVED' };
+  const change = { user: { login: 'rev' }, state: 'CHANGES_REQUESTED' };
+  // 100개 승인 뒤 101번째에 변경 요청
+  const later = fakeGithub({
+    prs: { 1: { author: 'me', state: 'clean', reviews: [...Array(100).fill(approve), change] } },
+  });
+  assert.match(
+    await prOverview(ctxFor(later.fetch), budget(), { repo: 'o/r', number: 1 }),
+    /확인할 곳 \(1\)\n- #1 .* — 변경 요청\(rev\)/,
+  );
+  // 상한(3페이지)을 꽉 채우면 그 뒤를 모른다.
+  const many = fakeGithub({
+    prs: { 1: { author: 'me', state: 'clean', reviews: Array(300).fill(approve) } },
+  });
+  const b = budget();
+  const text = await prOverview(ctxFor(many.fetch), b, { repo: 'o/r', number: 1 });
+  assert.match(text, /판단 못 함 \(1\)\n- #1 .* — 끝까지 확인하지 못했어요\(리뷰\)/);
+  assert.equal(b.calls, 1 + 3); // PR 하나, 리뷰 3페이지(clean이라 CI는 읽지 않는다)
+});
+
+test('모아 보기: check run도 다음 페이지까지 읽고, 상한을 넘으면 CI를 판단 못 함으로 둔다', async () => {
+  const ok = { name: 'ok', status: 'completed', conclusion: 'success' };
+  const bad = { name: 'late', status: 'completed', conclusion: 'failure' };
+  const late = fakeGithub({
+    prs: { 1: { author: 'me', state: 'unstable', checks: [...Array(100).fill(ok), bad] } },
+  });
+  assert.match(
+    await prOverview(ctxFor(late.fetch), budget(), { repo: 'o/r', number: 1 }),
+    /확인할 곳 \(1\)\n- #1 .* — CI 실패\(late\)/,
+  );
+  const huge = fakeGithub({
+    prs: { 1: { author: 'me', state: 'unstable', checks: Array(300).fill(ok), totalChecks: 301 } },
+  });
+  assert.match(
+    await prOverview(ctxFor(huge.fetch), budget(), { repo: 'o/r', number: 1 }),
+    /판단 못 함 \(1\)\n- #1 .* — 끝까지 확인하지 못했어요\(CI\)/,
+  );
 });
 
 test('도구 묶음: 설정에 적은 봇만 쓴다(기본으로 열지 않는다)', () => {

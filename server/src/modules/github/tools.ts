@@ -12,7 +12,7 @@ export const MAX_GITHUB_CALLS_PER_RUN = 50;
 export const OVERVIEW_TIMEOUT_MS = 45_000;
 const CRITERIA =
   '분류 기준: 확인할 곳 = 내 PR의 충돌·CI 실패·변경 요청·풀리지 않은 리뷰 스레드 / 승인할 곳 = 초안이 아니고 ' +
-  '문제 없음·CI 통과·기다리는 다른 리뷰 없음 / 나머지는 기다리는 중.';
+  '문제 없음·CI 통과·기다리는 다른 리뷰 없음 / 판단 못 함 = 토큰 주인·리뷰·스레드·CI를 끝까지 읽지 못함 / 나머지는 기다리는 중.';
 /** 보관함에서 회원의 GitHub 토큰을 두는 이름 */
 export const GITHUB_TOKEN_SECRET = 'github-token';
 
@@ -27,13 +27,16 @@ export type GithubToolContext = {
   fetch?: GithubFetch;
 };
 
-/** 프로젝트 중 GitHub 저장소(같은 저장소는 한 번)와 그 프로젝트 이름 */
-function registered(ctx: GithubToolContext): { repo: Repo; project: string }[] {
-  const out: { repo: Repo; project: string }[] = [];
+/** 프로젝트 중 GitHub 저장소(같은 저장소는 한 번)와 그 저장소를 쓰는 프로젝트 이름 모두 */
+function registered(ctx: GithubToolContext): { repo: Repo; projects: string[] }[] {
+  const out: { repo: Repo; projects: string[] }[] = [];
   for (const p of ctx.projects()) {
     const repo = parseRepo(p.repo);
-    const key = repo && repoKey(repo).toLowerCase();
-    if (repo && !out.some((r) => repoKey(r.repo).toLowerCase() === key)) out.push({ repo, project: p.name });
+    if (!repo) continue;
+    const key = repoKey(repo).toLowerCase();
+    const found = out.find((r) => repoKey(r.repo).toLowerCase() === key);
+    if (found) found.projects.push(p.name);
+    else out.push({ repo, projects: [p.name] });
   }
   return out;
 }
@@ -52,7 +55,9 @@ export async function prOverview(
     return '프로젝트에 등록한 GitHub 저장소가 없어요. 앱의 프로젝트에 GitHub 저장소 주소를 넣어 주세요.';
   const want = args.repo?.trim().toLowerCase();
   const picked = want
-    ? all.filter((r) => repoKey(r.repo).toLowerCase() === want || r.project.toLowerCase() === want)
+    ? all.filter(
+        (r) => repoKey(r.repo).toLowerCase() === want || r.projects.some((n) => n.toLowerCase() === want),
+      )
     : all.slice(0, MAX_REPOS);
   if (!picked.length)
     return `등록한 저장소가 아니에요: ${args.repo}. 등록한 저장소: ${all.map((r) => repoKey(r.repo)).join(', ')}`;
@@ -63,7 +68,7 @@ export async function prOverview(
   const parts = [
     CRITERIA,
     token
-      ? '인증: GitHub 토큰(토큰 주인의 PR을 내 PR로 봄)'
+      ? '인증: GitHub 토큰(토큰 주인의 PR을 내 PR로 봄. 토큰 주인을 못 읽은 저장소는 그 결과에 적음)'
       : `인증: 없음(공개 저장소만 읽고, 모든 PR을 내 PR로 보며, 리뷰 스레드 수는 몰라요)${broken ? ' — 넣어 둔 GitHub 토큰을 풀 수 없었어요' : ''}`,
   ];
   for (const { repo } of picked) parts.push(formatRepo(await readRepo(gh, repo, args.number)));
