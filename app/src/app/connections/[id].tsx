@@ -115,6 +115,8 @@ function Body({ k, added, oauth, problem, code }: { k: ReturnType<typeof useConn
         {o.loginPrimary ? loginButton : null}
         {/* Google이 로그인을 더 이어 주지 않을 때는 까닭을 버튼 바로 아래에 둔다 */}
         {reauthOnTop ? <ErrorText message={o.authText} /> : null}
+        {/* 연결은 됐지만 동의 화면에서 뺀 서비스가 있으면 다시 로그인 버튼 바로 아래에 둔다 */}
+        <ErrorText message={o.missing} />
         {/* 로그인 버튼이 없을 때(이미 연결됨) 앱 링크로 온 결과는 위에 보인다 */}
         {o.login ? null : loginMessage}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
