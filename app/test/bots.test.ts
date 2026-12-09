@@ -69,6 +69,13 @@ test('적지 않은 도구는 꺼져 있고, 예약 도구는 서버 기본 단�
   assert.equal(grantsOf(l, options).length, options.tools.length);
 });
 
+test('도구 화면 저장은 연결 도구(mcp__c…) 단계를 지우지 않고, 그것만 있으면 바뀐 것으로 보지 않는다', () => {
+  const b = bot({ tools: [...bot().tools, { name: 'mcp__c3__list_issues', level: 'block' }] });
+  const sent = grantsOf(levels(b), options, b.tools);
+  assert.deepEqual(sent.at(-1), { name: 'mcp__c3__list_issues', level: 'block' });
+  assert.deepEqual(changedFields(b, { tools: sent }, options), {});
+});
+
 test('방식 추정: 바꾸는 도구가 모두 기본 단계로 켜져 있으면 기본, 모두 꺼져 있으면 읽기만, 아니면 도구마다', () => {
   // 웹만 쓰고 예약은 서버 기본으로 열려 있으며 파일 쓰기는 꺼져 있다.
   assert.equal(toolMode(levels(bot()), options), 'custom');
