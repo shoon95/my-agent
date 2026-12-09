@@ -53,7 +53,7 @@ export function checkBrowserCall(
   if (tool === BROWSER_TOOLS.type && found.item.editable && found.item.password === null)
     return { deny: UNCHECKED_DENY };
   if (tool === BROWSER_TOOLS.type && !found.item.editable) return { deny: '입력칸이 아니에요.' };
-  return { input: { ...base, page: found.url, target: targetText(found.item) } };
+  return { input: { ...base, page: found.url, target: targetText(found.item), snap: found.snap } };
 }
 
 /** 승인 카드에 붙일 설명: 어느 페이지의 무엇을 누르거나 무엇을 넣는지 */
@@ -113,8 +113,8 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
     tool(
       'browser_click',
       'browser_read의 ref 요소(링크·버튼 등)를 누른다. 제출·구매·결제·전송·삭제·게시·가입 같은 동작은 사용자 승인을 받는다.',
-      { ref: REF, bot: FILLED, page: FILLED, target: FILLED },
-      async (a) => attempt(() => on(a.bot, (p) => p.click(a.ref, a.target ?? ''))),
+      { ref: REF, bot: FILLED, page: FILLED, target: FILLED, snap: FILLED },
+      async (a) => attempt(() => on(a.bot, (p) => p.click(a.ref, a.target ?? '', a.snap ?? ''))),
     ),
     tool(
       'browser_type',
@@ -123,9 +123,12 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
         ref: REF,
         text: z.string().max(2000).describe('넣을 글'),
         submit: z.boolean().optional().describe('넣은 뒤 Enter로 제출'),
-        ...{ bot: FILLED, page: FILLED, target: FILLED },
+        ...{ bot: FILLED, page: FILLED, target: FILLED, snap: FILLED },
       },
-      async (a) => attempt(() => on(a.bot, (p) => p.type(a.ref, a.target ?? '', a.text, a.submit ?? false))),
+      async (a) =>
+        attempt(() =>
+          on(a.bot, (p) => p.type(a.ref, a.target ?? '', a.snap ?? '', a.text, a.submit ?? false)),
+        ),
     ),
     tool(
       'browser_scroll',

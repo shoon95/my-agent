@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { type BrowserContext, chromium, type Locator, type Page } from 'playwright';
@@ -81,7 +81,8 @@ export class BrowserProfile {
   private readonly onClose: (ended: Promise<void>) => void;
   private busy = 0;
   private chain: Promise<unknown> = Promise.resolve();
-  private snap?: { page: Page; url: string; selector?: string; items: Map<string, RefItem> };
+  /** 마지막 읽기. id는 읽을 때마다 새로 만든다(승인한 그 읽기인지 실행 때 확인한다). */
+  private snap?: { id: string; page: Page; url: string; selector?: string; items: Map<string, RefItem> };
   private timer?: NodeJS.Timeout;
   private ended?: Promise<void>;
 
@@ -110,12 +111,12 @@ export class BrowserProfile {
     return this.context.pages().length;
   }
 
-  /** ref의 요소. 지금 탭에서 마지막으로 읽은 뒤 주소가 바뀌지 않았을 때만. */
-  refOf(ref: string): { url: string; item: RefItem } | undefined {
+  /** ref의 요소와 그 읽기의 id. 지금 탭에서 마지막으로 읽은 뒤 탭·주소가 바뀌지 않았을 때만. */
+  refOf(ref: string): { url: string; item: RefItem; snap: string } | undefined {
     const page = this.page();
     if (!page || this.snap?.page !== page || this.snap.url !== page.url()) return undefined;
     const item = this.snap.items.get(ref);
-    return item && { url: this.snap.url, item };
+    return item && { url: this.snap.url, item, snap: this.snap.id };
   }
 
   open(url: URL): Promise<string> {
@@ -137,7 +138,7 @@ export class BrowserProfile {
       const items = refItems(tree);
       const fields = [...items.values()].filter((i) => i.editable).slice(0, MAX_FIELDS);
       await Promise.all(fields.map(async (i) => (i.password = await isPassword(page.getByRef(i.ref)))));
-      this.snap = { page, url: page.url(), selector, items };
+      this.snap = { id: randomBytes(9).toString('base64url'), page, url: page.url(), selector, items };
       const head = [`제목: ${await page.title()}`, `주소: ${page.url()}`, OUTSIDE, REF_HELP].join('\n');
       // 긴 글 한 줄이 링크·버튼 자리를 다 먹지 않게 줄마다 자른다.
       // 비밀번호 칸은 표시해 둔다(입력은 거절한다).
@@ -153,17 +154,20 @@ export class BrowserProfile {
     });
   }
 
-  /** target: 검사·승인 때 보여 준 요소 설명(targetText). 지금 요소가 그 설명과 다르면 누르지 않는다. */
-  click(ref: string, target: string): Promise<string> {
+  /**
+   * target: 검사·승인 때 보여 준 요소 설명(targetText). snap: 그때의 읽기 id(refOf).
+   * 그 뒤 다시 읽었거나(다른 탭 포함) 지금 요소가 그 설명과 다르면 누르지 않는다.
+   */
+  click(ref: string, target: string, snap: string): Promise<string> {
     return this.run(async () => {
-      await (await this.element(ref, target)).click();
+      await (await this.element(ref, target, snap)).click();
       return this.settled();
     });
   }
 
-  type(ref: string, target: string, text: string, submit: boolean): Promise<string> {
+  type(ref: string, target: string, snap: string, text: string, submit: boolean): Promise<string> {
     return this.run(async () => {
-      const el = await this.element(ref, target);
+      const el = await this.element(ref, target, snap);
       await el.fill(text);
       if (!submit) return '입력했어요.';
       await el.press('Enter');
@@ -240,11 +244,12 @@ export class BrowserProfile {
 
   /**
    * ref의 요소. 검사·승인 뒤 페이지가 바뀌었으면 거절한다.
+   * - 마지막 읽기가 승인한 그 읽기(snap)여야 하고, 그 탭·주소가 그대로여야 한다.
    * - 마지막 읽기의 요소 설명이 승인 때 보여 준 설명(target)과 같아야 한다.
    * - 같은 범위를 지금 다시 읽어 그 ref의 역할·이름·주변 글이 그대로여야 한다(주소는 같아도 버튼 글이 바뀐 경우).
-   * - 지금 비밀번호 칸이면 거절한다.
+   * - 지금 비밀번호 칸이거나 비밀번호 칸인지 확인하지 못하면 거절한다.
    */
-  private async element(ref: string, target: string) {
+  private async element(ref: string, target: string, snap: string) {
     const stale = new AppError('conflict', 'stale', '페이지가 바뀌었어요. browser_read로 다시 읽어 주세요.');
     const changed = new AppError(
       'conflict',
@@ -254,7 +259,7 @@ export class BrowserProfile {
     const found = this.refOf(ref);
     const page = this.need();
     const el = page.getByRef(ref);
-    if (!found || (await el.count().catch(() => 0)) !== 1) throw stale;
+    if (!found || found.snap !== snap || (await el.count().catch(() => 0)) !== 1) throw stale;
     if (targetText(found.item) !== target) throw changed;
     const tree = (await rootOf(page, this.snap?.selector)
       .ariaSnapshotJSON({ mode: 'ai' })
@@ -262,7 +267,10 @@ export class BrowserProfile {
     const now = refItems(tree).get(ref);
     if (!now || now.role !== found.item.role || now.name !== found.item.name || now.near !== found.item.near)
       throw changed;
-    if (await isPassword(el)) throw new AppError('forbidden', 'password', PASSWORD_DENY);
+    const password = await isPassword(el);
+    if (password) throw new AppError('forbidden', 'password', PASSWORD_DENY);
+    if (password === null && found.item.editable)
+      throw new AppError('forbidden', 'unchecked', UNCHECKED_DENY);
     return el;
   }
 
@@ -444,8 +452,9 @@ const clip = (s: string, max: number) =>
 const rootOf = (page: Page, selector?: string) =>
   selector ? page.locator(selector).first() : page.locator('body');
 
-const isPassword = (el: Locator) =>
-  el.evaluate((e) => e instanceof HTMLInputElement && e.type === 'password').catch(() => false);
+/** type=password 칸이면 true, 아니면 false. 요소를 찾지 못하거나 평가가 실패하면 null(모름: 입력을 막는다). */
+const isPassword = (el: Locator): Promise<boolean | null> =>
+  el.evaluate((e) => e instanceof HTMLInputElement && e.type === 'password').catch(() => null);
 
 /** aria 스냅샷 트리에서 ref가 있는 요소마다 역할·이름·주변 글을 모은다. */
 function refItems(
@@ -453,8 +462,13 @@ function refItems(
   near = '',
   out = new Map<string, RefItem>(),
 ): Map<string, RefItem> {
+  // 입력칸은 이름(라벨)만 쓴다. 들어 있는 값까지 넣으면 옆 칸에 글을 넣기만 해도 주변 글이 바뀐다.
   const textOf = (n: AriaNode | string): string =>
-    typeof n === 'string' ? n : [n.name, n.text, ...(n.children ?? []).map(textOf)].filter(Boolean).join(' ');
+    typeof n === 'string'
+      ? n
+      : EDITABLE.has(n.role ?? '')
+        ? (n.name ?? '')
+        : [n.name, n.text, ...(n.children ?? []).map(textOf)].filter(Boolean).join(' ');
   for (const n of nodes) {
     if (typeof n === 'string') continue;
     const role = n.role ?? '';

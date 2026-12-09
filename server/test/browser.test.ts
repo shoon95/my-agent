@@ -51,7 +51,7 @@ function fakeKit(items: RefItem[]) {
   const peeked: string[] = [];
   const refOf = (ref: string) => {
     const item = items.find((i) => i.ref === ref);
-    return item && { url: 'https://shop.example/cart', item };
+    return item && { url: 'https://shop.example/cart', item, snap: 's1' };
   };
   const manager = {
     peek: (_u: number, bot: string) => peeked.push(bot) && { refOf },
@@ -84,6 +84,7 @@ test('검사: 모든 호출에 부른 봇을 채우고, 누르기·입력은 지
     input: {
       ...{ ref: 'e1', bot: 'researcher', page: 'https://shop.example/cart' },
       target: '버튼 "결제하기" (주변 글: 합계 39,000원)',
+      snap: 's1',
     },
   });
   assert.deepEqual(peeked, ['researcher'], '맡은 봇이 부르면 그 봇의 브라우저를 본다');
@@ -493,12 +494,13 @@ test(
       assert.equal(p.refOf(pw)?.item.password, true);
       assert.match(read, /textbox \[ref=\w+\] \(비밀번호 칸: 입력 불가\)/);
       const tgt = (r: string) => targetText(p.refOf(r)?.item as RefItem);
-      await assert.rejects(p.type(pw, tgt(pw), 'pw', false), (e: AppError) => e.code === 'password');
-      assert.match(await p.type(q, tgt(q), '서울', true), /검색 결과: 서울/);
+      const sn = (r: string) => p.refOf(r)?.snap ?? '';
+      await assert.rejects(p.type(pw, tgt(pw), sn(pw), 'pw', false), (e: AppError) => e.code === 'password');
+      assert.match(await p.type(q, tgt(q), sn(q), '서울', true), /검색 결과: 서울/);
       assert.equal(p.refOf(q), undefined, '주소가 바뀌면 ref를 쓸 수 없다');
       await p.open(await b.url(s.port, '/'));
       const again = (await p.read()).match(/link "다음" \[ref=(\w+)\]/)?.[1] ?? '';
-      assert.match(await p.click(again, tgt(again)), /다음 페이지/);
+      assert.match(await p.click(again, tgt(again), sn(again)), /다음 페이지/);
     } finally {
       await b.done();
       await s.close();
@@ -520,7 +522,7 @@ test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰�
     await a.open(await b.url(s.port, '/'));
     for (let i = 0; i < 3; i++) {
       const ref = (await a.read()).match(/link "새 창" \[ref=(\w+)\]/)?.[1] ?? '';
-      await a.click(ref, targetText(a.refOf(ref)?.item as RefItem));
+      await a.click(ref, targetText(a.refOf(ref)?.item as RefItem), a.refOf(ref)?.snap ?? '');
     }
     assert.equal(a.tabCount, 2, '팝업이 늘어도 탭은 2개까지, 오래된 것부터 닫는다');
     const c = await b.manager.session(1, 'c');
@@ -574,19 +576,71 @@ test('실제 브라우저: 확인한 뒤 같은 주소에서 버튼 글·주변 
     await p.open(await b.url(s.port, '/'));
     const ref = (await p.read()).match(/button "다음" \[ref=(\w+)\]/)?.[1] ?? '';
     const approved = targetText(p.refOf(ref)?.item as RefItem);
+    const snap = p.refOf(ref)?.snap ?? '';
     // 승인 카드와 다른 설명으로는 누르지 않는다.
-    await assert.rejects(p.click(ref, '버튼 "다른 것"'), (e: AppError) => e.code === 'changed');
+    await assert.rejects(p.click(ref, '버튼 "다른 것"', snap), (e: AppError) => e.code === 'changed');
     // 주소는 그대로인데 버튼 글이 바뀌었다.
     const page = (p as unknown as { context: { pages(): import('playwright').Page[] } }).context.pages()[0];
     await page?.evaluate(() => {
       const btn = document.querySelector('button');
       if (btn) btn.textContent = '결제 확정';
     });
-    await assert.rejects(p.click(ref, approved), (e: AppError) => e.code === 'changed');
+    await assert.rejects(p.click(ref, approved, snap), (e: AppError) => e.code === 'changed');
     assert.equal(s.hits.includes('127.0.0.1/pay'), false);
     // 다시 읽고 그 설명으로 승인하면 누른다.
     const again = (await p.read()).match(/button "결제 확정" \[ref=(\w+)\]/)?.[1] ?? '';
-    assert.match(await p.click(again, targetText(p.refOf(again)?.item as RefItem)), /결제 완료/);
+    assert.match(
+      await p.click(again, targetText(p.refOf(again)?.item as RefItem), p.refOf(again)?.snap ?? ''),
+      /결제 완료/,
+    );
+  } finally {
+    await b.done();
+    await s.close();
+  }
+});
+
+test(
+  '실제 브라우저: 승인한 뒤 다시 읽었으면(다른 탭에 같은 ref·설명이 있어도) 그 승인으로 누르지 않는다',
+  real,
+  async () => {
+    const s = await site((req, res) => {
+      if (req.url === '/ok') return html(res, '눌림');
+      html(res, '<button onclick="location.href=\'/ok\'">확인</button>');
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      await p.open(await b.url(s.port, '/'));
+      const ref = (await p.read()).match(/button "확인" \[ref=(\w+)\]/)?.[1] ?? '';
+      const approved = { target: targetText(p.refOf(ref)?.item as RefItem), snap: p.refOf(ref)?.snap ?? '' };
+      // 승인을 기다리는 사이 같은 내용을 다시 읽었다(새 탭·새 문서여도 ref·설명은 같을 수 있다).
+      await p.read();
+      assert.equal(targetText(p.refOf(ref)?.item as RefItem), approved.target);
+      await assert.rejects(p.click(ref, approved.target, approved.snap), (e: AppError) => e.code === 'stale');
+      assert.equal(s.hits.includes('127.0.0.1/ok'), false);
+      assert.match(await p.click(ref, approved.target, p.refOf(ref)?.snap ?? ''), /눌림/);
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
+
+test('실제 브라우저: 같은 묶음의 입력칸에 글을 넣어도 옆 버튼의 주변 글은 그대로다', real, async () => {
+  const s = await site((req, res) => {
+    if (req.url?.startsWith('/find')) return html(res, '찾음');
+    html(res, '<form action="/find"><label>검색어 <input name=q></label><button>검색</button></form>');
+  });
+  const b = managerOf();
+  try {
+    const p = await b.manager.session(1, 'assistant');
+    await p.open(await b.url(s.port, '/'));
+    const read = await p.read();
+    const q = read.match(/textbox "검색어" \[ref=(\w+)\]/)?.[1] ?? '';
+    const btn = read.match(/button "검색" \[ref=(\w+)\]/)?.[1] ?? '';
+    const btnOk = { target: targetText(p.refOf(btn)?.item as RefItem), snap: p.refOf(btn)?.snap ?? '' };
+    await p.type(q, targetText(p.refOf(q)?.item as RefItem), p.refOf(q)?.snap ?? '', '서울', false);
+    assert.match(await p.click(btn, btnOk.target, btnOk.snap), /찾음/);
   } finally {
     await b.done();
     await s.close();
