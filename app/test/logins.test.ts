@@ -96,6 +96,16 @@ test('reset 전에 본 요청이 끊긴 사이 끝났으면, 다시 읽은 결�
   assert.deepEqual(threadLogins(still.logins, 'assistant').map((r) => r.status), ['answered']);
 });
 
+test('재연결 목록은 기다림 → 넣는 중 → 최근 순서로 넣어, 끊긴 사이 생겨 곧 만료된 요청도 만료 카드로 보인다', () => {
+  const s = play([{ type: 'reset' }]);
+  // 기다림 목록의 pending과 최근 목록의 expired가 함께 왔다(앱이 처음 보는 요청).
+  const both = reduce(s, { type: 'logins', epoch: s.epoch, requests: [req(5), req(5, 'expired')] });
+  assert.deepEqual(threadLogins(both.logins, 'assistant').map((r) => [r.id, r.status]), [[5, 'expired']]);
+  // 기다림 목록 조회가 실패해 최근 목록만 왔으면, 처음 보는 끝난 요청은 카드로 끼어들지 않는다.
+  const recentOnly = reduce(s, { type: 'logins', epoch: s.epoch, requests: [req(6, 'expired')] });
+  assert.deepEqual(threadLogins(recentOnly.logins, 'assistant'), []);
+});
+
 test('단톡방 실행의 로그인 요청과 멈춤도 받는다(봇이 답을 기다린다)', () => {
   const roomRun: ChatAction = {
     type: 'event',
