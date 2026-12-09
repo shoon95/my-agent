@@ -90,6 +90,9 @@ export function classify(pr: PrSnapshot, me: string | null, identityFailed = fal
     (pr.unresolvedThreads ?? 0) > 0 && `풀리지 않은 리뷰 스레드 ${pr.unresolvedThreads}개`,
   ].filter((p): p is string => !!p);
   if (problems.length) {
+    // 끝까지 읽지 못한 것이 있으면 함께 알린다(그 안에 다른 문제가 더 있을 수 있다).
+    if (pr.unchecked.length)
+      problems.push(`끝까지 확인하지 못했어요(${[...new Set(pr.unchecked)].join(', ')})`);
     if (identityFailed)
       return out('unknown', [...problems, '토큰 주인을 확인하지 못해 누구 차례인지 몰라요']);
     return mine ? out('check', problems) : out('wait', [...problems, '작성자가 고칠 차례']);

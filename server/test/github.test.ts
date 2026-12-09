@@ -313,10 +313,10 @@ test('모아 보기: 리뷰는 다음 페이지까지 읽어 가장 최근 의�
   const t = await prOverview(ctxFor(stale.fetch), budget(), { repo: 'o/r', number: 1 });
   assert.match(t, /판단 못 함 \(1\)\n- #1 .* — 끝까지 확인하지 못했어요\(리뷰\)/);
   assert.doesNotMatch(t, /변경 요청\(old\)/);
-  // 리뷰를 끝까지 못 읽어도 충돌은 확인할 곳이다(변경 요청은 빼고 알린다).
+  // 리뷰를 끝까지 못 읽어도 충돌은 확인할 곳이다(변경 요청은 빼고, 다 못 읽었다는 말은 함께 알린다).
   assert.deepEqual(
     classify(pr({ mergeable: false, changesRequested: ['old'], unchecked: ['리뷰'] }), 'me').reasons,
-    ['충돌'],
+    ['충돌', '끝까지 확인하지 못했어요(리뷰)'],
   );
 });
 
