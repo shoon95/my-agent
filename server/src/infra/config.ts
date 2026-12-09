@@ -28,6 +28,8 @@ export type Config = {
   mcpAllowHttp?: boolean;
   /** 내부 주소로 해석돼도 연결을 허용할 호스트 이름(소문자, 정확히 같을 때만). */
   mcpAllowPrivateHosts?: string[];
+  /** 봇 브라우저가 내부 주소로 해석돼도 열 수 있는 호스트 이름(소문자, 정확히 같을 때만). */
+  browserAllowPrivateHosts?: string[];
   /**
    * 폰·브라우저와 바깥 서비스가 이 서버에 닿는 공개 주소(끝 / 없이, 예: https://agent.example.com).
    * 웹훅 주소를 절대 주소로 알려 주고, MCP 로그인(OAuth) 콜백 주소를 만든다. 없으면 로그인 연결만 503.
@@ -88,7 +90,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     signupCode,
     secretsKey: parseSecretsKey(env.SECRETS_KEY),
     mcpAllowHttp: env.MCP_ALLOW_HTTP?.trim() === '1',
-    mcpAllowPrivateHosts: list(env.MCP_ALLOW_PRIVATE_HOSTS).map((h) => h.toLowerCase().replace(/\.$/, '')),
+    mcpAllowPrivateHosts: hosts(env.MCP_ALLOW_PRIVATE_HOSTS),
+    browserAllowPrivateHosts: hosts(env.BROWSER_ALLOW_PRIVATE_HOSTS),
     google: parseGoogle(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
     port,
     host: env.HOST || '127.0.0.1',
@@ -119,6 +122,7 @@ const list = (v: string | undefined) =>
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+const hosts = (v: string | undefined) => list(v).map((h) => h.toLowerCase().replace(/\.$/, ''));
 
 /**
  * SECRETS_KEY: 32바이트 키를 hex(64자) 또는 base64(44자)로 쓴다. 비우면 undefined.
