@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 import { type AgentRunner, SdkRunner } from './adapters/claude/runner.ts';
+import type { McpFetch } from './adapters/mcp/client.ts';
 import type { Config } from './infra/config.ts';
 import type { Db } from './infra/db.ts';
 import { Router } from './infra/http/router.ts';
@@ -15,13 +16,23 @@ import { registerBotRoutes } from './modules/bots/routes.ts';
 import { registerChatRoutes } from './modules/chat/routes.ts';
 import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
+import type { Lookup } from './modules/connections/address.ts';
+import { connectionKit } from './modules/connections/kit.ts';
+import { registerConnectionRoutes } from './modules/connections/routes.ts';
+import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
 import { registerEventRoutes } from './modules/events/routes.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
+import { registerProjectRoutes } from './modules/projects/routes.ts';
+import { ProjectStore } from './modules/projects/store.ts';
 import { registerPushRoutes } from './modules/push/routes.ts';
 import { type FetchLike, PushSender, PushTokens, pushFor } from './modules/push/service.ts';
+import { pickByJudge } from './modules/rooms/pick.ts';
+import { registerRoomRoutes } from './modules/rooms/routes.ts';
+import { RoomService } from './modules/rooms/service.ts';
+import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
 import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
@@ -29,10 +40,17 @@ import { routineToolKit } from './modules/routines/tools.ts';
 import { registerRunRoutes } from './modules/runs/routes.ts';
 import { RunStore } from './modules/runs/store.ts';
 import { registerSettingsRoutes } from './modules/settings/routes.ts';
+import { registerSkillRoutes } from './modules/skills/routes.ts';
+import { SkillStore } from './modules/skills/store.ts';
+import { skillBlock, skillToolKit } from './modules/skills/tools.ts';
 import { registerStatusRoutes } from './modules/status/routes.ts';
 import { registerTaskRoutes } from './modules/tasks/routes.ts';
 import { TaskStore } from './modules/tasks/store.ts';
+import { DailyLimits } from './modules/usage/limit.ts';
 import { registerUsageRoutes } from './modules/usage/routes.ts';
+import { Vault } from './modules/vault/service.ts';
+import { registerWorkerRoutes } from './modules/workers/routes.ts';
+import { Workers } from './modules/workers/service.ts';
 
 /** 한 회원의 기록·기억·봇·할 일·대화·이벤트. 회원마다 따로 만들고, 봇별 차례와 이벤트 통로를 지키려고 다시 쓴다. */
 export type Scope = {
@@ -47,6 +65,15 @@ export type Scope = {
   events: EventHub;
   chat: ChatService;
   routines: RoutineStore;
+  /** 바깥 서비스 연결(MCP)과 봇별로 고른 연결 */
+  connections: ConnectionStore;
+  /** 단톡방(나와 여러 봇)과 방 대화 */
+  rooms: RoomStore;
+  roomChat: RoomService;
+  /** 스킬(저장된 일하는 방법)과 봇별로 켠 스킬 */
+  skills: SkillStore;
+  /** 프로젝트(저장소, 규칙, 맡을 컴퓨터) */
+  projects: ProjectStore;
 };
 
 export type App = {
@@ -59,19 +86,30 @@ export type App = {
   scope: (user: User) => Scope;
   /** 루틴 스케줄러. index.ts가 listen할 때 start, 끌 때 stop한다. */
   routines: RoutineScheduler;
-  /** 열린 이벤트 채널을 모두 닫는다(서버를 멈출 때). */
+  /** 작업자(회원의 컴퓨터). index.ts가 listen할 때 start(꺼짐 확인), 끌 때 stop한다. */
+  workers: Workers;
+  /** 열린 이벤트 채널과 작업자 스트림을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
+  /** 회원별 하루 사용 한도 */
+  limits: DailyLimits;
 };
 
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
- * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴이 그 시계를 쓴다(테스트용).
+ * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴·하루 한도가 그 시계를 쓴다(테스트용).
+ * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
  */
 export function createApp(
   config: Config,
   db: Db,
   runner: AgentRunner = new SdkRunner(),
-  opts: { pingMs?: number; pushFetch?: FetchLike; now?: () => number } = {},
+  opts: {
+    pingMs?: number;
+    pushFetch?: FetchLike;
+    now?: () => number;
+    lookup?: Lookup;
+    mcpFetch?: McpFetch;
+  } = {},
 ): App {
   const pingMs = opts.pingMs ?? 25_000;
   const now = opts.now ?? Date.now;
@@ -81,6 +119,13 @@ export function createApp(
   const pushTokens = new PushTokens(db);
   const push = new PushSender(pushTokens, { fetch: opts.pushFetch, accessToken: config.expoAccessToken });
   const channels = new SseChannels();
+  const vault = new Vault(db, config.secretsKey);
+  const urlPolicy = {
+    allowHttp: config.mcpAllowHttp,
+    allowPrivateHosts: config.mcpAllowPrivateHosts,
+    lookup: opts.lookup,
+  };
+  const limits = new DailyLimits(db, { defaultUsd: config.dailyLimitUsd, timeZone: config.timezone, now });
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
@@ -96,12 +141,18 @@ export function createApp(
     if (workspaceRoot) fs.mkdirSync(cwd, { recursive: true });
     const store = new Store(db, user.id);
     const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd });
-    const bots = new BotRegistry(db, user.id, { mainModel: config.mainModel });
+    const connections = new ConnectionStore(db, user.id, vault, urlPolicy, { fetch: opts.mcpFetch });
+    // 봇 도구 설정에 연결 도구(mcp__c<id>__<도구>)를 적을 수 있다. 단계 규칙은 받아 둔 도구 목록의 힌트를 따른다.
+    const bots = new BotRegistry(db, user.id, {
+      mainModel: config.mainModel,
+      extraRule: (name) => connections.toolRule(name),
+    });
     const tasks = new TaskStore(db, user.id);
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
     const routines = new RoutineStore(db, user.id, config.timezone);
+    const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
       cwd,
@@ -115,10 +166,18 @@ export function createApp(
       approvals,
       // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
       toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
+      // 봇에게 켠 스킬을 보고 읽고(바로), 새 방법을 저장한다(매번 승인). 켠 스킬 목록은 프롬프트에 넣는다.
+      moreKits: ({ botId, readOnly }) => [skillToolKit({ store: skills, botId, readOnly })],
+      botBlock: (botId) => skillBlock(skills.forBot(botId)),
+      // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
+      connectionKits: async (botIds, botId) =>
+        (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
-      onEvent: (botId, runId, e) => {
-        const { name, data } = toSse(e, { botId, runId });
+      // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.
+      admit: () => limits.check(user.id),
+      onEvent: (botId, runId, e, roomId) => {
+        const { name, data } = toSse(e, roomId === undefined ? { botId, runId } : { botId, runId, roomId });
         events.publish(name, data);
         // 푸시는 기다리지 않는다. 보내다 실패해도 대화는 그대로 이어진다. 글 조각(text·tool)은 알림과 상관없다.
         if (e.type === 'text' || e.type === 'tool') return;
@@ -132,7 +191,41 @@ export function createApp(
         if (msg) void push.notify(user.id, msg);
       },
     });
-    const s = { cwd, store, memory, bots, tasks, runs, approvals, events, chat, routines };
+    const rooms = new RoomStore(db, user.id, (id) => bots.get(id) !== undefined);
+    const roomChat = new RoomService(rooms, {
+      chat,
+      bots,
+      // 멘션도 답장 대상도 없으면 가벼운 모델이 답할 봇을 고른다.
+      pick: (members, recent) =>
+        pickByJudge(
+          {
+            runner,
+            model: config.lightModel,
+            cwd,
+            recordUsage: (model, usage, cost) => store.recordUsage('room_pick', model, usage, cost),
+          },
+          members,
+          recent,
+        ),
+      publish: ({ type, ...data }) => events.publish(type, data),
+    });
+    const s = {
+      cwd,
+      store,
+      memory,
+      bots,
+      tasks,
+      runs,
+      approvals,
+      events,
+      chat,
+      routines,
+      connections,
+      rooms,
+      roomChat,
+      skills,
+      projects: new ProjectStore(db, user.id),
+    };
     scopes.set(user.id, s);
     return s;
   }
@@ -141,6 +234,13 @@ export function createApp(
     timeZone: config.timezone,
     now,
     dailyRunLimit: config.routineDailyRunLimit,
+    blocked: (userId) => limits.blocked(userId),
+    // 한도 때문에 건너뛴 예약 실행은 하루 한 번만 알린다(같은 알림을 되풀이하지 않는다).
+    onBlocked: (userId, reason) => {
+      if (!limits.firstNoticeToday(userId)) return;
+      const body = `${reason} 그때까지 예약 실행은 쉬어요.`;
+      void push.notify(userId, { title: '오늘 한도를 다 썼어요', body, data: { type: 'daily_limit' } });
+    },
     chat: (userId) => {
       const u = accounts.user(userId);
       return u && scope(u).chat;
@@ -167,6 +267,15 @@ export function createApp(
   });
   scheduler.failStale();
 
+  // 작업자 켜짐·꺼짐이 바뀌면 그 회원의 이벤트 채널로 알린다.
+  const workers = new Workers(db, {
+    now,
+    publish: (userId, type, data) => {
+      const u = accounts.user(userId);
+      if (u) scope(u).events.publish(type, data);
+    },
+  });
+
   registerStatusRoutes(router, { db, startedAt });
   registerAccountRoutes(router, { accounts, db, config, now, closeSession: (a) => channels.closeSession(a) });
   registerPushRoutes(router, { pushTokens });
@@ -174,14 +283,22 @@ export function createApp(
   registerChatRoutes(router, { scope });
   registerEventRoutes(router, { scope, channels, pingMs });
   registerRunRoutes(router, { scope });
-  registerBotRoutes(router, { scope });
+  registerBotRoutes(router, { scope, now });
   registerTaskRoutes(router, { scope });
   registerApprovalRoutes(router, { scope });
   registerRoutineRoutes(router, { scope, scheduler, now });
-  registerUsageRoutes(router, { scope, config });
+  registerUsageRoutes(router, { scope, config, limits, members: accounts });
   registerMemoryRoutes(router, { scope });
+  registerConnectionRoutes(router, { scope });
+  registerRoomRoutes(router, { scope });
+  registerSkillRoutes(router, { scope });
+  registerWorkerRoutes(router, { workers, pingMs });
+  registerProjectRoutes(router, { scope });
 
   const server = createServer(router.handle);
-  const closeEvents = () => channels.closeAll();
-  return { server, router, db, accounts, push, scope, routines: scheduler, closeEvents };
+  const closeEvents = () => {
+    channels.closeAll();
+    workers.closeAll();
+  };
+  return { server, router, db, accounts, push, scope, routines: scheduler, workers, closeEvents, limits };
 }

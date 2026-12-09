@@ -107,7 +107,7 @@ test('맞는 토큰이면 상태를 돌려준다', async () => {
   assert.equal(r.status, 200);
   const body = (await r.json()) as { ok: boolean; schemaVersion: number };
   assert.equal(body.ok, true);
-  assert.equal(body.schemaVersion, 11);
+  assert.equal(body.schemaVersion, 16);
 });
 
 test('없는 경로는 404', async () => {

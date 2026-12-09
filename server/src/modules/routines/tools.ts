@@ -3,13 +3,7 @@ import { z } from 'zod';
 import type { ToolKit } from '../../adapters/claude/runner.ts';
 import { AppError } from '../../core/errors.ts';
 import { localTimeToMs } from '../../core/time.ts';
-import {
-  belowFloor,
-  ROUTINE_SERVER,
-  ROUTINE_TOOLS,
-  TOOL_RULES,
-  type ToolGrant,
-} from '../bots/permissions.ts';
+import { ROUTINE_SERVER, ROUTINE_TOOLS, type ToolGrant, withKitGrants } from '../bots/permissions.ts';
 import type { Schedule } from './schedule.ts';
 import type { Routine, RoutineStore } from './store.ts';
 
@@ -27,13 +21,7 @@ export function isRoutineTool(name: string): boolean {
  * 적은 것은 그 단계를 쓰되 하한(보기 review, 나머지 ask)보다 느슨하면 하한으로 올린다. block이면 막힌다.
  */
 export function withRoutineGrants(grants: readonly ToolGrant[]): ToolGrant[] {
-  const raised = grants.map((g) =>
-    isRoutineTool(g.name) && belowFloor(g.name, g.level)
-      ? { name: g.name, level: TOOL_RULES[g.name]?.floor ?? 'ask' }
-      : g,
-  );
-  const missing = NAMES.filter((n) => !grants.some((g) => g.name === n));
-  return [...raised, ...missing.map((name) => ({ name, level: TOOL_RULES[name]?.default ?? 'ask' }))];
+  return withKitGrants(NAMES, grants);
 }
 
 const READ_ONLY =

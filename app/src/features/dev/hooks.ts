@@ -49,9 +49,11 @@ export function useDevData() {
   useReloadOnFocus(l.reload);
   const [live, setLive] = useState<DevData | null>(null);
   useEffect(() => setLive(l.data), [l.data]);
-  useServerEvents((name, data) => {
-    if (name === 'reset') l.reload();
-    else if (name === 'worker') setLive((d) => d && { ...d, workers: setWorkerOnline(d.workers, data as { id: number; online: boolean }, Date.now()) });
+  useServerEvents({
+    onReset: l.reload,
+    onEvent: (name, data) => {
+      if (name === 'worker') setLive((d) => d && { ...d, workers: setWorkerOnline(d.workers, data as { id: number; online: boolean }, Date.now()) });
+    },
   });
   return { data: live ?? l.data, loading: l.loading, failed: l.failed, reload: l.reload };
 }
