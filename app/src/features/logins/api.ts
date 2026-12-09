@@ -67,4 +67,10 @@ export const loginsApi = {
   /** 거절. 이미 정해졌으면 409(already_decided) */
   deny: (token: string, id: number) =>
     request<{ request: LoginRequest }>(`/v1/logins/requests/${id}/deny`, { method: 'POST', token }),
+  /** 봇·사이트별 저장 로그인(server/src/modules/logins/routes.ts의 GET /v1/logins). 최근에 바뀐 것부터, 값은 없다. */
+  saved: (token: string) => request<{ logins: SavedLogin[] }>('/v1/logins', { token }),
+  /** 저장 로그인의 사용 기록: 그 봇·사이트의 로그인·인증 코드 요청(최근 것부터, 값 없음) */
+  history: (token: string, id: number, limit = 50) => request<{ requests: LoginRequest[] }>(`/v1/logins/${id}/requests?limit=${limit}`, { token }),
+  /** 지운다: 봉인한 값, 연속 실패(멈춤 풀림), 그 봇 브라우저의 그 사이트 쿠키. 없으면 404 not_found */
+  remove: (token: string, id: number) => request<{ ok: true }>(`/v1/logins/${id}`, { method: 'DELETE', token }),
 };

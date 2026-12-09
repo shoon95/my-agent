@@ -2,6 +2,7 @@ import type { AgentDefinitionLite } from '../../adapters/claude/runner.ts';
 import { AppError } from '../../core/errors.ts';
 import type { Db } from '../../infra/db.ts';
 import {
+  BROWSER_TOOLS,
   belowFloor,
   defaultGrants,
   GITHUB_TOOLS,
@@ -45,10 +46,12 @@ export type BotInput = Partial<
  * 루틴·스킬 도구는 적지 않아도 기본 단계로 열리고, 적으면 그 봇에서만 더 엄하게(block 포함) 바꾼다.
  * 작업 도구는 개발자 봇에게만 적지 않아도 열리고, 다른 봇은 설정에 적어야 열린다.
  * GitHub 도구는 적은 봇만 쓴다(PR 정리 봇 템플릿이 적는다).
+ * 브라우저 도구도 적지 않아도 기본 단계로 열린다(사용자 결정: 모든 봇이 기본으로 쓴다). 끄려면 block으로 적는다.
  */
 export const AVAILABLE_TOOLS: readonly string[] = [
   ...['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write', 'Edit'],
   ...Object.values(ROUTINE_TOOLS),
+  ...Object.values(BROWSER_TOOLS),
   ...Object.values(SKILL_TOOLS),
   ...Object.values(JOB_TOOLS),
   ...Object.values(GITHUB_TOOLS),

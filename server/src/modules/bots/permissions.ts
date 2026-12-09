@@ -22,6 +22,17 @@ export const ROUTINE_TOOLS = {
   delete: `mcp__${ROUTINE_SERVER}__routine_delete`,
 } as const;
 
+/** 봇 브라우저 도구(서버 안 MCP 서버 browser의 도구). 모든 봇이 기본 단계로 쓰고, 봇 설정에서 block으로 끌 수 있다. */
+export const BROWSER_SERVER = 'browser';
+export const BROWSER_TOOLS = {
+  open: `mcp__${BROWSER_SERVER}__browser_open`,
+  read: `mcp__${BROWSER_SERVER}__browser_read`,
+  click: `mcp__${BROWSER_SERVER}__browser_click`,
+  type: `mcp__${BROWSER_SERVER}__browser_type`,
+  scroll: `mcp__${BROWSER_SERVER}__browser_scroll`,
+  screenshot: `mcp__${BROWSER_SERVER}__browser_screenshot`,
+} as const;
+
 /** 스킬 도구(서버 안 MCP 서버 skills의 도구). 봇에게 켠 저장된 방법을 보고 읽고, 새 방법을 저장한다. */
 export const SKILL_SERVER = 'skills';
 export const SKILL_TOOLS = {
@@ -66,6 +77,18 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   [ROUTINE_TOOLS.create]: { default: 'ask', floor: 'ask' },
   [ROUTINE_TOOLS.update]: { default: 'ask', floor: 'ask' },
   [ROUTINE_TOOLS.delete]: { default: 'ask', floor: 'ask' },
+  // 브라우저: 읽기·스크롤·화면은 바로 쓴다. 누르기·입력은 가벼운 모델이 보고 되돌리기 어려운 동작이면 ask로 올린다.
+  // 열기는 기본 review: 로그인된 프로필에서 읽은 내용을 주소에 실어 밖으로 보내는 경우를 가벼운 모델이 한 번 본다
+  // (하한은 always라 사용자가 봇마다 바로로 풀 수 있다).
+  [BROWSER_TOOLS.open]: { default: 'review', floor: 'always' },
+  ...Object.fromEntries(
+    [BROWSER_TOOLS.read, BROWSER_TOOLS.scroll, BROWSER_TOOLS.screenshot].map((n) => [
+      n,
+      { default: 'always', floor: 'always' } as const,
+    ]),
+  ),
+  [BROWSER_TOOLS.click]: { default: 'review', floor: 'review' },
+  [BROWSER_TOOLS.type]: { default: 'review', floor: 'review' },
   // 스킬 보기·읽기는 이 봇에게 켠 스킬만 다뤄 always, 저장은 봇이 따를 방법을 바꾸므로 매번 승인(ask).
   [SKILL_TOOLS.list]: { default: 'always', floor: 'always' },
   [SKILL_TOOLS.read]: { default: 'always', floor: 'always' },
@@ -91,6 +114,18 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [ROUTINE_TOOLS.create]: { label: '예약 만들기', summary: '정해 둔 때에 할 일을 새로 예약해요' },
   [ROUTINE_TOOLS.update]: { label: '예약 고치기', summary: '예약의 때나 내용을 바꿔요' },
   [ROUTINE_TOOLS.delete]: { label: '예약 지우기', summary: '예약을 지워요' },
+  [BROWSER_TOOLS.open]: { label: '브라우저 열기', summary: '봇 브라우저로 웹 페이지를 열어요' },
+  [BROWSER_TOOLS.read]: { label: '브라우저 읽기', summary: '열린 페이지의 글과 링크·버튼을 읽어요' },
+  [BROWSER_TOOLS.scroll]: { label: '브라우저 스크롤', summary: '열린 페이지를 위아래로 넘겨요' },
+  [BROWSER_TOOLS.screenshot]: { label: '브라우저 화면 보기', summary: '열린 페이지의 화면을 찍어 봐요' },
+  [BROWSER_TOOLS.click]: {
+    label: '브라우저 누르기',
+    summary: '페이지의 링크·버튼을 눌러요. 제출·구매 같은 동작은 승인을 받아요',
+  },
+  [BROWSER_TOOLS.type]: {
+    label: '브라우저 입력',
+    summary: '페이지의 입력칸에 글을 넣어요. 비밀번호 칸에는 넣지 않아요',
+  },
   [SKILL_TOOLS.list]: { label: '스킬 보기', summary: '이 봇에게 켠 저장된 방법을 봐요' },
   [SKILL_TOOLS.read]: { label: '스킬 읽기', summary: '저장된 방법의 내용을 읽어요' },
   [SKILL_TOOLS.save]: { label: '스킬 저장', summary: '해 본 방법을 스킬로 저장해요' },
