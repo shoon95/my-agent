@@ -28,6 +28,8 @@ import { registerEventRoutes } from './modules/events/routes.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
+import { registerProjectRoutes } from './modules/projects/routes.ts';
+import { ProjectStore } from './modules/projects/store.ts';
 import { registerPushRoutes } from './modules/push/routes.ts';
 import { type FetchLike, PushSender, PushTokens, pushFor } from './modules/push/service.ts';
 import { pickByJudge } from './modules/rooms/pick.ts';
@@ -36,8 +38,9 @@ import { RoomService } from './modules/rooms/service.ts';
 import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
-import { RoutineScheduler, RoutineStore } from './modules/routines/store.ts';
+import { RoutineScheduler, RoutineStore, routineByHook } from './modules/routines/store.ts';
 import { routineToolKit } from './modules/routines/tools.ts';
+import { hookSecretName, receiveHook } from './modules/routines/webhook.ts';
 import { registerRunRoutes } from './modules/runs/routes.ts';
 import { RunStore } from './modules/runs/store.ts';
 import { registerSettingsRoutes } from './modules/settings/routes.ts';
@@ -50,6 +53,8 @@ import { TaskStore } from './modules/tasks/store.ts';
 import { DailyLimits } from './modules/usage/limit.ts';
 import { registerUsageRoutes } from './modules/usage/routes.ts';
 import { Vault } from './modules/vault/service.ts';
+import { registerWorkerRoutes } from './modules/workers/routes.ts';
+import { Workers } from './modules/workers/service.ts';
 
 /** 한 회원의 기록·기억·봇·할 일·대화·이벤트. 회원마다 따로 만들고, 봇별 차례와 이벤트 통로를 지키려고 다시 쓴다. */
 export type Scope = {
@@ -71,6 +76,8 @@ export type Scope = {
   roomChat: RoomService;
   /** 스킬(저장된 일하는 방법)과 봇별로 켠 스킬 */
   skills: SkillStore;
+  /** 프로젝트(저장소, 규칙, 맡을 컴퓨터) */
+  projects: ProjectStore;
 };
 
 export type App = {
@@ -83,7 +90,9 @@ export type App = {
   scope: (user: User) => Scope;
   /** 루틴 스케줄러. index.ts가 listen할 때 start, 끌 때 stop한다. */
   routines: RoutineScheduler;
-  /** 열린 이벤트 채널을 모두 닫는다(서버를 멈출 때). */
+  /** 작업자(회원의 컴퓨터). index.ts가 listen할 때 start(꺼짐 확인), 끌 때 stop한다. */
+  workers: Workers;
+  /** 열린 이벤트 채널과 작업자 스트림을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
   /** 열린 봇 브라우저를 모두 닫는다(서버를 멈출 때). */
   closeBrowsers: () => Promise<void>;
@@ -159,7 +168,7 @@ export function createApp(
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
-    const routines = new RoutineStore(db, user.id, config.timezone);
+    const routines = new RoutineStore(db, user.id, config.timezone, vault);
     const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const chat = new ChatService(store, runner, {
       model: config.mainModel,
@@ -235,6 +244,7 @@ export function createApp(
       rooms,
       roomChat,
       skills,
+      projects: new ProjectStore(db, user.id),
     };
     scopes.set(user.id, s);
     return s;
@@ -277,6 +287,15 @@ export function createApp(
   });
   scheduler.failStale();
 
+  // 작업자 켜짐·꺼짐이 바뀌면 그 회원의 이벤트 채널로 알린다.
+  const workers = new Workers(db, {
+    now,
+    publish: (userId, type, data) => {
+      const u = accounts.user(userId);
+      if (u) scope(u).events.publish(type, data);
+    },
+  });
+
   registerStatusRoutes(router, { db, startedAt });
   registerAccountRoutes(router, { accounts, db, config, now, closeSession: (a) => channels.closeSession(a) });
   registerPushRoutes(router, { pushTokens });
@@ -287,15 +306,42 @@ export function createApp(
   registerBotRoutes(router, { scope, now });
   registerTaskRoutes(router, { scope });
   registerApprovalRoutes(router, { scope });
-  registerRoutineRoutes(router, { scope, scheduler, now });
+  registerRoutineRoutes(router, {
+    scope,
+    scheduler,
+    now,
+    // PUBLIC_URL이 없으면 경로만 준다(앱이 서버 주소를 붙인다).
+    hookUrl: (hookId) => `${config.publicUrl ?? ''}/v1/hooks/${hookId}`,
+    receive: (hookId, headers, body) => {
+      // 보관함 키가 없으면 어떤 id든 같은 503이다(루틴이 있는지 드러나지 않게 먼저 본다).
+      vault.assertReady();
+      return receiveHook(
+        {
+          db,
+          now,
+          find: (id) => routineByHook(db, id),
+          secret: (userId, routineId) => vault.reveal(userId, hookSecretName(routineId)),
+          run: (r, event, at) => scheduler.runHook(r, event, at),
+        },
+        hookId,
+        headers,
+        body,
+      );
+    },
+  });
   registerUsageRoutes(router, { scope, config, limits, members: accounts });
   registerMemoryRoutes(router, { scope });
   registerConnectionRoutes(router, { scope });
   registerRoomRoutes(router, { scope });
   registerSkillRoutes(router, { scope });
+  registerWorkerRoutes(router, { workers, pingMs });
+  registerProjectRoutes(router, { scope });
 
   const server = createServer(router.handle);
-  const closeEvents = () => channels.closeAll();
+  const closeEvents = () => {
+    channels.closeAll();
+    workers.closeAll();
+  };
   const closeBrowsers = async () => browser?.closeAll();
   return {
     server,
@@ -305,6 +351,7 @@ export function createApp(
     push,
     scope,
     routines: scheduler,
+    workers,
     closeEvents,
     closeBrowsers,
     limits,
