@@ -157,7 +157,7 @@ export function createApp(
         (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
-      // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit).
+      // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.
       admit: () => limits.check(user.id),
       onEvent: (botId, runId, e, roomId) => {
         const { name, data } = toSse(e, roomId === undefined ? { botId, runId } : { botId, runId, roomId });
