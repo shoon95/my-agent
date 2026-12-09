@@ -23,6 +23,8 @@ import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
 import { registerEventRoutes } from './modules/events/routes.ts';
+import { registerJobRoutes } from './modules/jobs/routes.ts';
+import { Jobs } from './modules/jobs/service.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
@@ -90,6 +92,8 @@ export type App = {
   routines: RoutineScheduler;
   /** 작업자(회원의 컴퓨터). index.ts가 listen할 때 start(꺼짐 확인), 끌 때 stop한다. */
   workers: Workers;
+  /** 개발 작업. index.ts가 listen할 때 start(이어받기·받기 시간 확인), 끌 때 stop한다. */
+  jobs: Jobs;
   /** 열린 이벤트 채널과 작업자 스트림을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
   /** 회원별 하루 사용 한도 */
@@ -278,6 +282,30 @@ export function createApp(
     },
   });
 
+  // 개발 작업. 끝나면(done·failed) 맡긴 봇의 대화에 결과를 남기고, 앱이 이벤트 채널을 듣고 있지 않으면 푸시로 알린다.
+  const jobs = new Jobs(db, {
+    now,
+    workers,
+    publish: (userId, type, data) => {
+      const u = accounts.user(userId);
+      if (u) scope(u).events.publish(type, data);
+    },
+    report: (userId, job, text) => {
+      const u = accounts.user(userId);
+      if (!u) return undefined;
+      const s = scope(u);
+      const message = s.store.addMessage('assistant', text, job.botId, now(), 'job');
+      if (s.events.listenerCount === 0)
+        void push.notify(userId, {
+          title: s.bots.get(job.botId)?.name ?? job.botId,
+          // 결과 내용은 싣지 않는다(답 알림과 같은 까닭).
+          body: job.status === 'done' ? '맡긴 작업이 끝났어요.' : '맡긴 작업이 실패했어요.',
+          data: { type: 'job', jobId: job.id, botId: job.botId },
+        });
+      return message;
+    },
+  });
+
   registerStatusRoutes(router, { db, startedAt });
   registerAccountRoutes(router, { accounts, db, config, now, closeSession: (a) => channels.closeSession(a) });
   registerPushRoutes(router, { pushTokens });
@@ -320,7 +348,8 @@ export function createApp(
   });
   registerRoomRoutes(router, { scope });
   registerSkillRoutes(router, { scope });
-  registerWorkerRoutes(router, { workers, pingMs });
+  registerWorkerRoutes(router, { workers, pingMs, onReady: (auth) => jobs.ready(auth) });
+  registerJobRoutes(router, { jobs, workers });
   registerProjectRoutes(router, { scope });
 
   const server = createServer(router.handle);
@@ -328,5 +357,17 @@ export function createApp(
     channels.closeAll();
     workers.closeAll();
   };
-  return { server, router, db, accounts, push, scope, routines: scheduler, workers, closeEvents, limits };
+  return {
+    server,
+    router,
+    db,
+    accounts,
+    push,
+    scope,
+    routines: scheduler,
+    workers,
+    jobs,
+    closeEvents,
+    limits,
+  };
 }

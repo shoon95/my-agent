@@ -81,6 +81,13 @@ const EXPECTED: Row[] = [
   ['POST', '/v1/projects', false],
   ['PATCH', '/v1/projects/:id', false],
   ['DELETE', '/v1/projects/:id', false],
+  ['GET', '/v1/jobs', false],
+  ['GET', '/v1/jobs/:id', false],
+  ['POST', '/v1/jobs/:id/cancel', false],
+  ['POST', '/v1/worker/jobs/:id/accept', true],
+  ['POST', '/v1/worker/jobs/:id/progress', true],
+  ['POST', '/v1/worker/jobs/:id/done', true],
+  ['POST', '/v1/worker/jobs/:id/fail', true],
 ];
 
 const sorted = (rows: Row[]) => [...rows].sort((a, b) => (`${a[1]} ${a[0]}` < `${b[1]} ${b[0]}` ? -1 : 1));

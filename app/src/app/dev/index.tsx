@@ -2,15 +2,16 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useDevData } from '@/features/dev/hooks';
-import { ProjectRow, WorkerRow } from '@/features/dev/parts';
+import { isActive } from '@/features/dev/form';
+import { type Job, useDevData } from '@/features/dev/hooks';
+import { JobRow, ProjectRow, WorkerRow } from '@/features/dev/parts';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { useNow } from '@/shared/ui/useNow';
 import { Button, LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
 
 /**
- * 개발(dev): 작업을 할 내 컴퓨터, 작업할 저장소(프로젝트)를 한 화면에.
- * 컴퓨터 켜짐·꺼짐은 이벤트 채널로 바로 바뀐다. 줄을 누르면 각 화면으로 간다.
+ * 개발(dev): 개발 봇이 맡긴 작업, 작업을 할 내 컴퓨터, 작업할 저장소(프로젝트)를 한 화면에.
+ * 작업 상태와 컴퓨터 켜짐·꺼짐은 이벤트 채널로 바로 바뀐다. 줄을 누르면 각 화면으로 간다.
  */
 export default function Dev() {
   const c = useTheme();
@@ -21,9 +22,15 @@ export default function Dev() {
     if (!loading) setPulled(false);
   }, [loading]);
   const now = useNow(true, 30_000);
+  const openJob = useCallback((id: number) => router.push({ pathname: '/dev/jobs/[id]', params: { id: String(id) } }), []);
   const openWorker = useCallback((id: number) => router.push({ pathname: '/dev/workers/[id]', params: { id: String(id) } }), []);
   const openProject = useCallback((id: number) => router.push({ pathname: '/dev/projects/edit', params: { id: String(id) } }), []);
+  const workerName = useCallback((id: number) => data?.workers.find((w) => w.id === id)?.name ?? '지운 컴퓨터', [data]);
+  const projectName = (id: number) => data?.projects.find((p) => p.id === id)?.name ?? '지운 프로젝트';
   const small = [text.small, { color: c.muted }];
+
+  const jobs = (list: Job[]) =>
+    list.map((j) => <JobRow key={j.id} job={j} project={projectName(j.projectId)} workerName={workerName} now={now} onOpen={openJob} />);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
@@ -38,6 +45,9 @@ export default function Dev() {
         ) : (
           <>
             <Text style={[...small, { paddingTop: space.lg }]}>개발 봇에게 대화로 코드 일을 부탁하면, 승인한 뒤 프로젝트에 붙은 내 컴퓨터가 작업 브랜치에서 하고 결과를 대화에 남겨요.</Text>
+
+            <SectionTitle title="진행 중인 작업" count={data.jobs.filter(isActive).length} />
+            {data.jobs.some(isActive) ? jobs(data.jobs.filter(isActive)) : <Text style={small}>지금 하는 작업이 없어요.</Text>}
 
             <SectionTitle title="컴퓨터" count={data.workers.length} />
             {data.workers.length ? (
@@ -58,6 +68,13 @@ export default function Dev() {
             <View style={{ paddingTop: space.md }}>
               <Button label="프로젝트 추가" variant="outline" onPress={() => router.push('/dev/projects/edit')} />
             </View>
+
+            {data.jobs.some((j) => !isActive(j)) ? (
+              <>
+                <SectionTitle title="지난 작업" />
+                {jobs(data.jobs.filter((j) => !isActive(j)))}
+              </>
+            ) : null}
           </>
         )}
       </ScrollView>

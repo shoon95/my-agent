@@ -4,7 +4,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import type { Levels } from '@/features/bots/form';
 import type { Bot } from '@/features/bots/hooks';
 import { BotScreen, Notice, ToolRow } from '@/features/bots/parts';
-import { connectionLevels, connectionLevelsError, hostOf, toggleId, toolOptions } from '@/features/connections/form';
+import { connectionLevels, connectionLevelsError, toggleId, toolOptions } from '@/features/connections/form';
+import { rowView } from '@/features/connections/google';
 import { type Connection, useBotConnections } from '@/features/connections/hooks';
 import { Toggle } from '@/features/routines/parts';
 import { space, text, useTheme } from '@/shared/ui/theme';
@@ -64,7 +65,7 @@ function Form({ bot, connections, e }: { bot: Bot; connections: Connection[]; e:
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
               <View style={{ flex: 1, gap: space.xs }}>
                 <Text style={[text.heading, { color: c.ink }]} numberOfLines={1}>{k.name}</Text>
-                <Text style={[text.small, { color: c.muted }]} numberOfLines={1}>{[hostOf(k.url), k.enabled ? null : '연결이 꺼져 있어 쓰지 않아요'].filter(Boolean).join(' · ')}</Text>
+                <Text style={[text.small, { color: c.muted }]} numberOfLines={1}>{[rowView(k).subtitle, k.enabled ? null : '연결이 꺼져 있어 쓰지 않아요'].filter(Boolean).join(' · ')}</Text>
               </View>
               <Toggle label={`${k.name} 쓰기`} value={on} onChange={(v) => (setIds((x) => toggleId(x, k.id, v)), touch())} />
             </View>

@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Notice } from '@/features/bots/parts';
-import { authOf, checkAuth, checkName, type ConnectionErrors, DEFAULT_HEADER, FETCH_TEXT, hostOf, isFetchProblem } from '@/features/connections/form';
+import { authOf, checkAuth, checkName, type ConnectionErrors, DEFAULT_HEADER, FETCH_TEXT, isFetchProblem } from '@/features/connections/form';
+import { connectionView, GOOGLE_APPROVAL_TEXT, GOOGLE_STATUS_TEXT, googleErrorText, rowView } from '@/features/connections/google';
 import { useConnection } from '@/features/connections/hooks';
-import { isOAuthOutcome, OAUTH_TEXT, oauthView } from '@/features/connections/oauth';
+import { isOAuthOutcome, OAUTH_TEXT } from '@/features/connections/oauth';
 import { connectionMeta, PLAIN, Tag, ToolItem } from '@/features/connections/parts';
 import { Toggle } from '@/features/routines/parts';
 import { space, text, useTheme } from '@/shared/ui/theme';
@@ -15,17 +16,19 @@ import { Button, ErrorText, goBack, LoadFailed, ScreenHeader, SectionTitle, Text
  * 연결 화면(connections/3): 켜기·끄기, 쓰는 봇, 받아 온 도구와 다시 받기, 이름 바꾸기, 인증(로그인·토큰), 연결 끊기.
  * 추가 화면에서 오면 ?added=ok(추가함) 또는 ?added=<까닭>(추가했지만 도구 목록을 받지 못함)이 붙는다.
  * 앱 링크로 로그인을 마친 oauth 화면에서 오면 ?oauth=<결과>&problem=<까닭>이 붙는다.
+ * 목록에서 Google 계정을 연결하고 오면 같은 ?oauth=<결과>에 로그인 실패 코드(?code=)가 붙을 수 있다.
+ * Google 연결은 주소 대신 계정 이메일을 보이고, 토큰·도구 목록 다시 받기가 없다(connectionView).
  * 켜기·봇 고르기는 누르면 바로 저장한다.
  */
 export default function ConnectionScreen() {
   const c = useTheme();
-  const params = useLocalSearchParams<{ id: string; added?: string; oauth?: string; problem?: string }>();
+  const params = useLocalSearchParams<{ id: string; added?: string; oauth?: string; problem?: string; code?: string }>();
   const k = useConnection(Number(params.id), isFetchProblem(params.added) ? params.added : null);
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
       <ScreenHeader title={k.connection?.name ?? '연결'} />
       {k.connection && k.bots ? (
-        <Body k={k} added={params.added} oauth={params.oauth} problem={params.problem} />
+        <Body k={k} added={params.added} oauth={params.oauth} problem={params.problem} code={params.code} />
       ) : k.failed ? (
         <View style={{ paddingHorizontal: space.lg }}>
           <LoadFailed message="연결을 불러오지 못했어요." onRetry={k.reload} />
@@ -39,7 +42,7 @@ export default function ConnectionScreen() {
   );
 }
 
-function Body({ k, added, oauth, problem }: { k: ReturnType<typeof useConnection>; added?: string; oauth?: string; problem?: string }) {
+function Body({ k, added, oauth, problem, code }: { k: ReturnType<typeof useConnection>; added?: string; oauth?: string; problem?: string; code?: string }) {
   const c = useTheme();
   const conn = k.connection as NonNullable<typeof k.connection>;
   const bots = k.bots ?? [];
@@ -52,7 +55,7 @@ function Body({ k, added, oauth, problem }: { k: ReturnType<typeof useConnection
   const [confirmLogout, setConfirmLogout] = useState(false);
   /** 로그인을 마치지 못한 결과(창을 닫음·취소·시간 지남) */
   const [loginNote, setLoginNote] = useState<string | null>(null);
-  const o = oauthView(conn, k.problem);
+  const o = connectionView(conn, k.problem);
   const { loggedIn } = k;
 
   // oauth 화면(앱 링크)이 로그인을 마치고 돌려보냈을 때. 반영한 뒤 주소 값을 비워야
@@ -60,9 +63,9 @@ function Body({ k, added, oauth, problem }: { k: ReturnType<typeof useConnection
   useEffect(() => {
     if (!isOAuthOutcome(oauth)) return;
     if (oauth === 'connected') (loggedIn(isFetchProblem(problem) ? problem : null), setNotice(OAUTH_TEXT.connected), setLoginNote(null));
-    else setLoginNote(OAUTH_TEXT[oauth]);
-    router.setParams({ oauth: undefined, problem: undefined });
-  }, [oauth, problem, loggedIn]);
+    else setLoginNote(code ? googleErrorText(code, OAUTH_TEXT[oauth]) : OAUTH_TEXT[oauth]);
+    router.setParams({ oauth: undefined, problem: undefined, code: undefined });
+  }, [oauth, problem, code, loggedIn]);
 
   async function login() {
     setLoginNote(null);
@@ -90,11 +93,13 @@ function Body({ k, added, oauth, problem }: { k: ReturnType<typeof useConnection
   }
 
   const used = bots.filter((b) => b.connectionIds.includes(conn.id)).length;
+  /** Google이 로그인을 더 이어 주지 않을 때는 까닭을 다시 로그인 버튼 바로 아래(위쪽)에 보인다 */
+  const reauthOnTop = o.google && o.status === GOOGLE_STATUS_TEXT.reauth && !k.problem;
   const loginMessage = <ErrorText message={loginNote ?? errorAt('login')} />;
   const loginButton = o.login ? (
     <>
       <Button label={o.login} variant={o.loginPrimary ? 'fill' : 'outline'} onPress={() => void login()} loading={k.busy === 'login'} />
-      {k.busy === 'login' ? <Text style={[text.small, { color: c.muted }]}>열린 창에서 서비스에 로그인해 주세요. 끝나면 이 화면으로 돌아와요.</Text> : null}
+      {k.busy === 'login' ? <Text style={[text.small, { color: c.muted }]}>{o.loginHint}</Text> : null}
       {loginMessage}
     </>
   ) : null;
@@ -102,12 +107,14 @@ function Body({ k, added, oauth, problem }: { k: ReturnType<typeof useConnection
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.md, paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled">
         {k.failed ? <LoadFailed message="새로 불러오지 못했어요. 보이는 내용은 예전 것일 수 있어요." onRetry={k.reload} /> : null}
-        <Text style={[text.body, { color: c.ink }]}>{hostOf(conn.url)}</Text>
+        <Text style={[text.body, { color: c.ink }]}>{rowView(conn).subtitle}</Text>
         <Text style={[text.small, { color: c.muted }]}>{connectionMeta(conn, used, Date.now())}</Text>
         <Notice message={notice} />
         {k.problem ? <ErrorText message={`${added && added !== 'ok' && !conn.tools ? '추가했지만 도구 목록을 받지 못했어요. ' : ''}${FETCH_TEXT[k.problem]}`} /> : null}
         {/* 인증을 거절당했거나 다시 로그인해야 하면 로그인 버튼을 위에 바로 둔다 */}
         {o.loginPrimary ? loginButton : null}
+        {/* Google이 로그인을 더 이어 주지 않을 때는 까닭을 버튼 바로 아래에 둔다 */}
+        {reauthOnTop ? <ErrorText message={o.authText} /> : null}
         {/* 로그인 버튼이 없을 때(이미 연결됨) 앱 링크로 온 결과는 위에 보인다 */}
         {o.login ? null : loginMessage}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
@@ -131,23 +138,39 @@ function Body({ k, added, oauth, problem }: { k: ReturnType<typeof useConnection
         ))}
         <ErrorText message={k.botError} />
 
-        <SectionTitle title="도구" count={conn.tools?.length} />
+        <SectionTitle title={o.google ? '봇이 할 수 있는 일' : '도구'} count={conn.tools?.length} />
         {conn.tools === null ? (
           <Text style={[text.small, { color: c.muted }]}>아직 도구 목록을 받지 못했어요.</Text>
         ) : conn.tools.length ? (
-          conn.tools.map((t) => <ToolItem key={t.name} tool={t} />)
+          conn.tools.map((t) => <ToolItem key={t.name} tool={t} kind={conn.kind} />)
         ) : (
           <Text style={[text.small, { color: c.muted }]}>이 서버는 도구를 하나도 알려 주지 않았어요.</Text>
         )}
-        <Button label="도구 목록 다시 받기" variant="outline" onPress={() => void k.refresh().then((ok) => ok && setNotice(null))} loading={k.busy === 'refresh'} />
-        <ErrorText message={errorAt('refresh')} />
+        {o.google ? <Text style={[text.small, { color: c.muted }]}>{GOOGLE_APPROVAL_TEXT}</Text> : null}
+        {o.refresh ? (
+          <>
+            <Button label="도구 목록 다시 받기" variant="outline" onPress={() => void k.refresh().then((ok) => ok && setNotice(null))} loading={k.busy === 'refresh'} />
+            <ErrorText message={errorAt('refresh')} />
+          </>
+        ) : null}
 
         <SectionTitle title="이름" />
         <TextField label="이름" value={name} onChangeText={(v) => (setName(v), setNameError(null), k.clearError())} error={nameError ?? (k.error?.at === 'name' ? k.error.text : null)} />
         <Button label="이름 저장" variant="outline" onPress={rename} loading={k.busy === 'name'} />
 
-        <SectionTitle title="인증" />
-        {conn.oauth ? (
+        <SectionTitle title={o.google ? 'Google 계정' : '인증'} />
+        {o.authText !== null ? (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
+              <Text style={[text.body, { color: c.ink, flex: 1 }]} numberOfLines={1}>
+                {conn.oauth?.account ?? 'Google 계정'}
+              </Text>
+              <Tag label={o.status ?? ''} strong={o.loginPrimary} />
+            </View>
+            {/* 같은 까닭을 위에 이미 보였으면 되풀이하지 않는다 */}
+            {reauthOnTop ? null : <Text style={[text.small, { color: c.muted }]}>{o.authText}</Text>}
+          </>
+        ) : conn.oauth ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 44 }}>
               <Text style={[text.body, { color: c.ink, flex: 1 }]}>서비스 로그인</Text>
