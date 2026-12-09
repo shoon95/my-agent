@@ -138,18 +138,28 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
   return tools.filter((t) => names.includes(`mcp__${BROWSER_SERVER}__${t.name}`));
 }
 
-/** runner에 넘길 브라우저 도구 묶음. 봇 설정에 적은 봇만 쓴다(적지 않은 도구를 기본 단계로 열지 않는다). */
+/**
+ * 봇 도구 설정에 브라우저 도구 단계를 채운다. 모든 봇이 기본으로 쓴다: 적지 않은 도구는 기본 단계로 열고,
+ * 적은 것은 그 단계를 쓰되 하한보다 느슨하면 하한으로 올린다. 봇 설정에서 block으로 끌 수 있다.
+ */
+export function withBrowserGrants(grants: readonly ToolGrant[]): ToolGrant[] {
+  const owns = (name: string) => NAMES.includes(name);
+  const raised = grants.map((g) =>
+    owns(g.name) && belowFloor(g.name, g.level)
+      ? { name: g.name, level: TOOL_RULES[g.name]?.floor ?? 'ask' }
+      : g,
+  );
+  const missing = NAMES.filter((n) => !grants.some((g) => g.name === n));
+  return [...raised, ...missing.map((name) => ({ name, level: TOOL_RULES[name]?.default ?? 'ask' }))];
+}
+
+/** runner에 넘길 브라우저 도구 묶음. 모든 봇이 기본으로 쓰고, 봇 설정에서 끌 수 있다. */
 export function browserToolKit(ctx: BrowserToolContext): ToolKit {
   const owns = (name: string) => NAMES.includes(name);
   return {
     server: BROWSER_SERVER,
     owns,
-    withDefaults: (grants: readonly ToolGrant[]) =>
-      grants.map((g) =>
-        owns(g.name) && belowFloor(g.name, g.level)
-          ? { name: g.name, level: TOOL_RULES[g.name]?.floor ?? 'ask' }
-          : g,
-      ),
+    withDefaults: withBrowserGrants,
     openTools: () => [...NAMES],
     check: (tool, input, botId) => checkBrowserCall(ctx, tool, input, botId ?? ctx.botId),
     build: (names) =>

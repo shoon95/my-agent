@@ -22,7 +22,7 @@ export const ROUTINE_TOOLS = {
   delete: `mcp__${ROUTINE_SERVER}__routine_delete`,
 } as const;
 
-/** 봇 브라우저 도구(서버 안 MCP 서버 browser의 도구). 봇 설정에 적은 봇만 쓴다(기본 봇·새 봇에는 없다). */
+/** 봇 브라우저 도구(서버 안 MCP 서버 browser의 도구). 모든 봇이 기본 단계로 쓰고, 봇 설정에서 block으로 끌 수 있다. */
 export const BROWSER_SERVER = 'browser';
 export const BROWSER_TOOLS = {
   open: `mcp__${BROWSER_SERVER}__browser_open`,
