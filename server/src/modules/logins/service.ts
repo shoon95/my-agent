@@ -256,8 +256,8 @@ export class LoginService {
     if (save) {
       mode = save.save;
       if (save.save === 'password') {
-        this.vault.put(this.userId, secretName(row.id, 'username'), save.username, now, { hint: false });
-        this.vault.put(this.userId, secretName(row.id, 'password'), save.password, now, { hint: false });
+        this.vault.put(this.userId, secretName(row.id, 'username'), save.username, now, false);
+        this.vault.put(this.userId, secretName(row.id, 'password'), save.password, now, false);
       } else this.forget(row.id);
     }
     this.db

@@ -21,6 +21,11 @@ ENV NODE_ENV=production \
     CLAUDE_CONFIG_DIR=/data/claude
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
+# 봇 브라우저용 Chromium(headless shell)과 그 시스템 라이브러리. 버전은 package.json에 고정한 playwright를 따른다.
+# 모든 사용자가 읽는 폴더에 두어 아래 node 사용자로 띄운다.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN node node_modules/playwright/cli.js install --with-deps --only-shell chromium \
+ && rm -rf /var/lib/apt/lists/*
 COPY package.json ./
 COPY src ./src
 # 새 named volume은 이 폴더의 소유자(node)를 그대로 물려받는다.
