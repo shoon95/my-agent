@@ -73,6 +73,7 @@ export function checkBrowserCall(
 export function describeBrowserCall(tool: string, input: Record<string, unknown>): string {
   const at = `브라우저: ${String(input.page ?? '')}`;
   const target = String(input.target ?? '');
+  if (tool === BROWSER_TOOLS.open) return `브라우저: ${String(input.url ?? '')} 페이지를 열려고 해요.`;
   if (tool === BROWSER_TOOLS.click) return `${at}에서 ${target}을(를) 누르려고 해요.`;
   if (tool === BROWSER_TOOLS.login)
     return '봇 브라우저: 지금 페이지에서 로그인하려고 해요(값은 앱에서 받아요).';
@@ -89,10 +90,27 @@ const REF = z.string().describe('browser_read의 [ref=…] 값(예: e12)');
 /** 모델이 쓰는 브라우저 도구들. names를 주면 그 도구만. */
 export function browserTools(ctx: BrowserToolContext, names: readonly string[] = NAMES) {
   /** bot은 check가 채운다. 없으면 검사를 거치지 않은 호출이라 쓰지 않는다. */
-  const on = async <T>(bot: unknown, fn: (p: BrowserProfile) => Promise<T>) => {
+  const botOf = (bot: unknown): string => {
     if (typeof bot !== 'string' || !bot)
       throw new AppError('forbidden', 'unchecked', '확인을 거치지 않은 브라우저 호출이에요.');
-    return fn(await ctx.manager.session(ctx.userId, bot));
+    return bot;
+  };
+  /** 열기: 주소를 먼저 검사하고, 통과했을 때만 브라우저를 띄운다(막힌 주소로 Chromium을 띄우지 않게). */
+  const open = async (bot: unknown, url: unknown) => {
+    const id = botOf(bot);
+    const checked = await ctx.manager.check(url);
+    return (await ctx.manager.session(ctx.userId, id)).open(checked);
+  };
+  /** 읽기·누르기·입력·스크롤·화면: 이미 열린 브라우저에서만 한다(새로 띄우지 않는다). */
+  const on = async <T>(bot: unknown, fn: (p: BrowserProfile) => Promise<T>) => {
+    const p = ctx.manager.peek(ctx.userId, botOf(bot));
+    if (!p || p.closed)
+      throw new AppError(
+        'invalid',
+        'no_browser',
+        '열린 브라우저가 없어요. browser_open으로 페이지를 먼저 열어 주세요.',
+      );
+    return fn(p);
   };
   const tools = [
     tool(
@@ -100,7 +118,7 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
       '봇 브라우저(이 봇의 쿠키·로그인이 남는 Chromium)로 http·https 공개 주소를 열고 제목·주소·본문 앞부분을 돌려준다. ' +
         '누르거나 입력하려면 이어서 browser_read로 ref를 본다.',
       { url: z.string().describe('열 주소(https://…)'), bot: FILLED },
-      async (a) => attempt(() => on(a.bot, async (p) => p.open(await ctx.manager.check(a.url)))),
+      async (a) => attempt(() => open(a.bot, a.url)),
     ),
     tool(
       'browser_read',

@@ -199,6 +199,8 @@ export class LoginService {
    * - ok: 연속 실패를 0으로. 로그인 요청이면 고른 저장 방식을 반영한다(password면 봉인, session이면 저장한 값을 지운다).
    * - failed: 연속 실패 +1(상한에 닿으면 login_blocked를 알린다).
    * - error: 값을 넣지 못함(페이지가 바뀜 등). 실패로 세지 않는다.
+   * answered가 아니면(이미 끝남) 기록·알림 없이 409 already_decided.
+   * 기록이 실패하면(서버 키가 바뀌어 봉인하지 못함 등) 요청을 failed로 닫고 알린 뒤 그 오류를 그대로 던진다.
    */
   finish(
     id: number,
@@ -208,11 +210,22 @@ export class LoginService {
   ): LoginRequest {
     const req = this.get(id);
     if (!req) throw new AppError('not_found', 'not_found', '없는 로그인 요청이에요.');
-    if (outcome !== 'error') {
-      const save = outcome === 'ok' && values?.kind === 'login' ? values : undefined;
-      this.record(req.botId, req.origin, outcome === 'ok', save, now);
+    // 상태를 먼저 옮긴다. 같은 요청에 결과가 두 번 와도 실패 횟수와 알림은 한 번만 남는다.
+    const to = outcome === 'ok' ? 'succeeded' : 'failed';
+    if (!this.mark(id, 'answered', to, now))
+      throw new AppError('conflict', 'already_decided', '이미 처리된 로그인 요청이에요.');
+    try {
+      if (outcome !== 'error') {
+        const save = outcome === 'ok' && values?.kind === 'login' ? values : undefined;
+        this.record(req.botId, req.origin, outcome === 'ok', save, now);
+      }
+    } catch (e) {
+      // 로그인은 됐어도 결과(저장 방식)를 남기지 못했으면 성공으로 두지 않는다. 앱 카드가 넣는 중에 멈추지 않게 닫는다.
+      if (to === 'succeeded') this.mark(id, 'succeeded', 'failed', now);
+      console.error('로그인 결과 기록 실패:', (e as Error).name);
+      this.emit({ type: 'login_request', request: this.get(id) as LoginRequest });
+      throw e;
     }
-    this.mark(id, 'answered', outcome === 'ok' ? 'succeeded' : 'failed', now);
     const request = this.get(id) as LoginRequest;
     this.emit({ type: 'login_request', request });
     return request;
