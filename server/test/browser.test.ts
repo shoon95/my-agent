@@ -513,7 +513,8 @@ test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰�
     if (req.url === '/slow') setTimeout(() => html(res, '느림'), 800);
     else html(res, '<a href="/p" target="_blank">새 창</a>');
   });
-  const b = managerOf({ maxTabs: 2, maxProfiles: 2, idleMs: 1500 });
+  // 쉬는 시간은 넉넉히 둔다(브라우저를 띄우는 사이 앞 프로필이 쉬는 시간으로 닫히지 않게, 느린 기계에서도).
+  const b = managerOf({ maxTabs: 2, maxProfiles: 2, idleMs: 4000 });
   try {
     // 같은 봇을 동시에 두 번 불러도 브라우저는 하나만 띄운다.
     const [a, again] = await Promise.all([b.manager.session(1, 'a'), b.manager.session(1, 'a')]);
@@ -534,7 +535,7 @@ test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰�
     await new Promise((r) => setTimeout(r, 100));
     await assert.rejects(b.manager.session(3, 'z'), (e: AppError) => e.code === 'browser_busy');
     await Promise.all(busy);
-    await new Promise((r) => setTimeout(r, 1800));
+    await new Promise((r) => setTimeout(r, 4300));
     assert.equal(b.manager.openCount, 0, '쉬는 시간이 지나면 닫힌다');
   } finally {
     await b.done();

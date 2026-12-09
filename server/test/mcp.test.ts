@@ -356,7 +356,7 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
     'researcher',
   );
   const opts = runs.find((o) => o.mcpServers) as Options;
-  // 루틴·스킬 도구 서버와 함께 이 연결 하나만 넘긴다.
+  // 루틴·스킬 도구 서버와 함께 이 연결 하나만 넘긴다(작업 도구는 개발자 봇만 기본으로 받아 리서처에게는 없다).
   assert.deepEqual(Object.keys(opts.mcpServers ?? {}), ['routines', 'skills', `c${id}`]);
   assert.deepEqual(opts.mcpServers?.[`c${id}`], {
     type: 'http',
@@ -376,10 +376,10 @@ test('앱: 만들 때·다시 받을 때 목록을 저장하고, 켜진 내 연�
     'deny',
   );
 
-  // 비서가 맡을 수 있는 봇의 연결도 넘기되, 비서 자신은 그 도구를 쓸 수 없다.
+  // 비서가 맡을 수 있는 봇의 연결도 넘기되, 비서 자신은 그 도구를 쓸 수 없다. 맡을 개발자 봇의 작업 도구 서버도 넘긴다.
   await s.chat.send('정리해 줘');
   const last = runs.filter((o) => o.agents).at(-1) as Options;
-  assert.deepEqual(Object.keys(last.mcpServers ?? {}), ['routines', 'skills', `c${id}`]);
+  assert.deepEqual(Object.keys(last.mcpServers ?? {}), ['routines', 'skills', 'jobs', `c${id}`]);
   assert.ok(last.agents?.researcher?.tools?.includes(`mcp__c${id}__read_wiki`));
   const hook = last.hooks?.PreToolUse?.[0]?.hooks[0] as HookCallback;
   const asMain = { hook_event_name: 'PreToolUse', tool_use_id: 'u9', tool_name: `mcp__c${id}__read_wiki` };

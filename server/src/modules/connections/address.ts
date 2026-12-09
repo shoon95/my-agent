@@ -51,8 +51,17 @@ const blocked = () =>
  * 호스트를 해석한 모든 주소가 공개 주소여야 한다. 숫자 표기(2130706433, 0x7f.1 등)는 URL 해석이 IPv4로 바꿔 함께 걸린다.
  * 오류 메시지에 주소를 넣지 않는다(쿼리에 키가 들어 있을 수 있다).
  * 한계: 검사한 뒤 DNS 답이 바뀌면(재바인딩) 실제 연결은 다른 곳으로 갈 수 있다. 연결할 때 다시 검사한다.
+ * 검사한 IP로 바로 붙어야 하면 checkTarget을 쓴다.
  */
 export async function checkUrl(raw: unknown, policy: UrlPolicy = {}): Promise<URL> {
+  return (await checkTarget(raw, policy)).url;
+}
+
+/** checkUrl과 같은 검사. 연결할 곳(checkHost의 답: 검사한 IP)을 함께 준다. */
+export async function checkTarget(
+  raw: unknown,
+  policy: UrlPolicy = {},
+): Promise<{ url: URL; address: string }> {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > MAX_URL)
     throw bad(`주소는 ${MAX_URL}자 이하 문자열이어야 해요.`);
   let url: URL;
@@ -64,8 +73,7 @@ export async function checkUrl(raw: unknown, policy: UrlPolicy = {}): Promise<UR
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && policy.allowHttp))
     throw bad('https 주소만 쓸 수 있어요.');
   if (url.username || url.password) throw bad('주소에 아이디·비밀번호를 넣지 말고 토큰 칸을 쓰세요.');
-  await checkHost(url.hostname, policy);
-  return url;
+  return { url, address: await checkHost(url.hostname, policy) };
 }
 
 /**

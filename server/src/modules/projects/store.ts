@@ -88,6 +88,18 @@ export class ProjectStore {
     });
     const workerIds = o.workerIds === undefined ? undefined : this.checkWorkers(o.workerIds);
     this.checkName(f.name, id);
+    // 맡긴 작업은 승인한 저장소에서 일해야 한다. 끝나지 않은 작업이 있으면 주소를 바꾸지 않는다.
+    if (f.repo !== cur.repo) {
+      const active = this.db
+        .prepare("SELECT 1 FROM jobs WHERE project_id = ? AND status IN ('queued', 'running') LIMIT 1")
+        .get(id);
+      if (active)
+        throw new AppError(
+          'conflict',
+          'project_busy',
+          '끝나지 않은 작업이 있어 저장소 주소를 바꿀 수 없어요. 작업을 멈추거나 끝난 뒤에 바꿔 주세요.',
+        );
+    }
     return this.transaction(() => {
       this.db
         .prepare(

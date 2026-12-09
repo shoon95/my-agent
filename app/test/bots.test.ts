@@ -114,6 +114,22 @@ test('스킬 도구도 서버가 기본 단계로 열어 두므로, 적지 않�
   assert.equal(levelsOf([{ name: 'mcp__skills__skill_save', level: 'block' }], withSkills).mcp__skills__skill_save, 'block');
 });
 
+test('봇 브라우저 도구도 서버가 모든 봇에 기본 단계로 열어 두므로, 적지 않았으면 기본 단계로 보이고 끔으로 적으면 꺼진다', () => {
+  const withBrowser: BotOptions = {
+    ...options,
+    tools: [
+      ...options.tools,
+      { name: 'mcp__browser__browser_read', label: '브라우저 읽기', summary: '', default: 'always', floor: 'always' },
+      { name: 'mcp__browser__browser_click', label: '브라우저 누르기', summary: '', default: 'review', floor: 'review' },
+    ],
+  };
+  const l = levelsOf(bot().tools, withBrowser);
+  assert.equal(l.mcp__browser__browser_read, 'always');
+  assert.equal(l.mcp__browser__browser_click, 'review');
+  const off = levelsOf([{ name: 'mcp__browser__browser_click', level: 'block' }], withBrowser);
+  assert.equal(off.mcp__browser__browser_click, 'block');
+});
+
 test('방식 추정: 바꾸는 도구가 모두 기본 단계로 켜져 있으면 기본, 모두 꺼져 있으면 읽기만, 아니면 도구마다', () => {
   // 웹만 쓰고 예약은 서버 기본으로 열려 있으며 파일 쓰기는 꺼져 있다.
   assert.equal(toolMode(levels(bot()), options), 'custom');

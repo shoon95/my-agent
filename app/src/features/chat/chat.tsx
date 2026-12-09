@@ -2,6 +2,8 @@ import { fetch as streamFetch } from 'expo/fetch';
 import { createContext, type Dispatch, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { approvalsApi } from '@/features/approvals/api';
 import { type Bot, botsApi } from '@/features/bots/api';
+import { loginsApi } from '@/features/logins/api';
+import { reloadLogins } from '@/features/logins/state';
 import { API_URL } from '@/shared/api/client';
 import { chatApi, type Message } from './api';
 import { useAuth } from '@/features/auth/auth';
@@ -68,6 +70,13 @@ function Scoped({ children }: { children: ReactNode }) {
           ([{ approvals }]) => dispatch({ type: 'approvals', epoch: at, approvals }),
           () => {},
         );
+        // 기다리는 로그인 요청, 끊긴 사이 값을 넣는 중이던 요청(결과 이벤트가 이어서 온다), 최근 요청(끊긴 사이 끝난 요청의 결과를
+        // 숨겨 둔 카드에 채운다. 처음 보는 끝난 요청은 카드로 끼어들지 않는다).
+        // 세 조회를 모두 기다려 성공한 것만 기다림 → 넣는 중 → 최근 순서로 넣는다. 처음 보는 요청은 진행 중 상태를 먼저 봐야
+        // 카드로 보이고(seen), 하나가 실패해도 나머지 결과는 보인다.
+        reloadLogins((opts) => loginsApi.list(token, opts)).then((requests) => {
+          if (requests.length) dispatch({ type: 'logins', epoch: at, requests });
+        });
       },
       onUnauthorized: () => void signOut(),
     });

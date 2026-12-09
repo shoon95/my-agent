@@ -30,8 +30,13 @@ export type Config = {
   mcpAllowPrivateHosts?: string[];
   /** 봇 브라우저가 내부 주소로 해석돼도 열 수 있는 호스트 이름(소문자, 정확히 같을 때만). */
   browserAllowPrivateHosts?: string[];
-  /** 바깥에서 이 서버에 닿는 주소(예: https://agent.example.com). 있으면 웹훅 주소를 절대 주소로 알려 준다. */
+  /**
+   * 폰·브라우저와 바깥 서비스가 이 서버에 닿는 공개 주소(끝 / 없이, 예: https://agent.example.com).
+   * 웹훅 주소를 절대 주소로 알려 주고, MCP 로그인(OAuth) 콜백 주소를 만든다. 없으면 로그인 연결만 503.
+   */
   publicUrl?: string;
+  /** Google 계정 연결(캘린더)에 쓰는 OAuth 클라이언트. 둘 다 있을 때만. 없으면 Google 연결만 503. */
+  google?: { clientId: string; clientSecret: string };
   /** 회원 한 명의 하루 사용 한도 기본값(USD 요금 환산). 없으면 한도가 없다. 관리자가 회원마다 바꿀 수 있다. */
   dailyLimitUsd?: number;
   /**
@@ -57,23 +62,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // 빈 값(PORT=)은 기본값으로 본다. Number('')는 0이라 그대로 두면 아무 포트에나 뜬다.
   const port = Number(env.PORT?.trim() || 8787);
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new ConfigError(`PORT가 올바른 숫자가 아니에요: ${env.PORT}`);
+    throw new ConfigError('PORT는 0~65535 사이 정수여야 해요.');
   }
   const maxConcurrentRuns = Number(env.MAX_CONCURRENT_RUNS?.trim() || 3);
   if (!Number.isInteger(maxConcurrentRuns) || maxConcurrentRuns < 1 || maxConcurrentRuns > 20) {
-    throw new ConfigError(`MAX_CONCURRENT_RUNS는 1~20 사이 정수여야 해요: ${env.MAX_CONCURRENT_RUNS}`);
+    throw new ConfigError('MAX_CONCURRENT_RUNS는 1~20 사이 정수여야 해요.');
   }
   const routineDailyRunLimit = Number(env.ROUTINE_DAILY_RUN_LIMIT?.trim() || 100);
   if (!Number.isInteger(routineDailyRunLimit) || routineDailyRunLimit < 1 || routineDailyRunLimit > 10_000) {
-    throw new ConfigError(
-      `ROUTINE_DAILY_RUN_LIMIT는 1~10000 사이 정수여야 해요: ${env.ROUTINE_DAILY_RUN_LIMIT}`,
-    );
+    throw new ConfigError('ROUTINE_DAILY_RUN_LIMIT는 1~10000 사이 정수여야 해요.');
   }
   const dailyLimitUsd = env.DAILY_LIMIT_USD?.trim() ? Number(env.DAILY_LIMIT_USD.trim()) : undefined;
   if (dailyLimitUsd !== undefined && !(dailyLimitUsd >= 0 && dailyLimitUsd <= 10_000)) {
-    throw new ConfigError(
-      `DAILY_LIMIT_USD는 0~10000 사이 숫자예요(비우면 한도 없음): ${env.DAILY_LIMIT_USD}`,
-    );
+    throw new ConfigError('DAILY_LIMIT_USD는 0~10000 사이 숫자예요(비우면 한도 없음).');
   }
   const adminUserIds = (env.ADMIN_USER_IDS ?? '')
     .split(',')
@@ -82,7 +83,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     .map((v) => {
       const id = Number(v);
       if (!/^\d+$/.test(v) || !Number.isSafeInteger(id) || id <= 0)
-        throw new ConfigError(`ADMIN_USER_IDS는 쉼표로 나눈 회원 id(양의 정수)예요: ${v}`);
+        throw new ConfigError('ADMIN_USER_IDS는 쉼표로 나눈 회원 id(양의 정수)예요.');
       return id;
     });
   return {
@@ -91,6 +92,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mcpAllowHttp: env.MCP_ALLOW_HTTP?.trim() === '1',
     mcpAllowPrivateHosts: hosts(env.MCP_ALLOW_PRIVATE_HOSTS),
     browserAllowPrivateHosts: hosts(env.BROWSER_ALLOW_PRIVATE_HOSTS),
+    google: parseGoogle(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
     port,
     host: env.HOST || '127.0.0.1',
     dataDir: path.resolve(env.DATA_DIR || './data'),
@@ -122,15 +124,6 @@ const list = (v: string | undefined) =>
     .filter(Boolean);
 const hosts = (v: string | undefined) => list(v).map((h) => h.toLowerCase().replace(/\.$/, ''));
 
-/** PUBLIC_URL: http(s) 주소. 끝의 /는 뗀다. 비우면 undefined, 틀리면 서버를 띄우지 않는다. */
-function parsePublicUrl(raw: string | undefined): string | undefined {
-  const v = raw?.trim().replace(/\/+$/, '');
-  if (!v) return undefined;
-  if (!/^https?:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(v) || !URL.canParse(v))
-    throw new ConfigError(`PUBLIC_URL은 http(s) 주소여야 해요(쿼리·# 없이): ${v}`);
-  return v;
-}
-
 /**
  * SECRETS_KEY: 32바이트 키를 hex(64자) 또는 base64(44자)로 쓴다. 비우면 undefined.
  * 값이 있는데 형식이 틀리면 서버를 띄우지 않는다(잘못된 키로 암호화하면 나중에 풀 수 없다). 오류에 값은 넣지 않는다.
@@ -144,4 +137,29 @@ function parseSecretsKey(raw: string | undefined): Buffer | undefined {
   throw new ConfigError(
     'SECRETS_KEY는 32바이트 키를 hex(64자) 또는 base64(44자)로 넣어야 해요. 예: openssl rand -hex 32',
   );
+}
+
+/** GOOGLE_CLIENT_ID·GOOGLE_CLIENT_SECRET은 함께 넣거나 함께 비운다. 하나만 있으면 서버를 띄우지 않는다(값은 오류에 넣지 않는다). */
+function parseGoogle(id: string | undefined, secret: string | undefined): Config['google'] {
+  const [clientId, clientSecret] = [id?.trim() ?? '', secret?.trim() ?? ''];
+  if (!clientId && !clientSecret) return undefined;
+  if (!clientId || !clientSecret)
+    throw new ConfigError('GOOGLE_CLIENT_ID와 GOOGLE_CLIENT_SECRET은 함께 넣어야 해요(하나만 넣었어요).');
+  return { clientId, clientSecret };
+}
+
+/**
+ * PUBLIC_URL: http(s) 주소(쿼리·# 없이). 끝의 /는 뗀다. 형식이 틀리면 서버를 띄우지 않는다.
+ * 오류에 값은 넣지 않는다(주소에 비밀번호가 들어 있을 수 있고 시작 로그에 남는다). 로그인 연결은 https만 쓴다.
+ */
+function parsePublicUrl(raw: string | undefined): string | undefined {
+  const v = raw?.trim();
+  if (!v) return undefined;
+  let u: URL | undefined;
+  try {
+    u = new URL(v);
+  } catch {}
+  if (!u || !/^https?:$/.test(u.protocol) || u.username || u.password || u.search || u.hash)
+    throw new ConfigError('PUBLIC_URL은 https://도메인 형식이어야 해요(아이디·비밀번호·쿼리·# 없이).');
+  return u.href.replace(/\/+$/, '');
 }

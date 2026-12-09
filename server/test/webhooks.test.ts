@@ -379,3 +379,21 @@ test('PUBLIC_URL: 있으면 끝의 /를 떼고, http(s) 주소가 아니면 서�
   assert.throws(() => cfg('ftp://x'), /PUBLIC_URL/);
   assert.throws(() => cfg('https://x/?a=1'), /PUBLIC_URL/);
 });
+
+test('설정 오류 메시지에 넣은 값을 옮기지 않는다(시작 로그에 남는다)', () => {
+  const secret = 'hunter2-not-for-logs';
+  const cases: Record<string, string> = {
+    PUBLIC_URL: `https://admin:${secret}@agent.example.invalid/`,
+    PORT: `x${secret}`,
+    MAX_CONCURRENT_RUNS: `x${secret}`,
+    ROUTINE_DAILY_RUN_LIMIT: `x${secret}`,
+    DAILY_LIMIT_USD: `x${secret}`,
+    ADMIN_USER_IDS: `1,${secret}`,
+  };
+  for (const [key, value] of Object.entries(cases))
+    assert.throws(
+      () => loadConfig({ SIGNUP_CODE: SIGNUP, [key]: value }),
+      (e: Error) => e.message.includes(key) && !e.message.includes(secret),
+      key,
+    );
+});
