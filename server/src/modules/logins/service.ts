@@ -168,6 +168,14 @@ export class LoginService {
   answer(id: number, body: unknown, now = Date.now()): LoginRequest | undefined {
     const req = this.get(id);
     if (!req) return undefined;
+    // 끝난 요청(만료·거절·답함)은 입력 검사보다 먼저 409로 답한다(앱이 입력 오류로 안내하지 않게).
+    if (req.status !== 'pending')
+      throw new AppError('conflict', 'already_decided', '이미 처리된 로그인 요청이에요.');
+    // 만료 타이머가 늦어도 기한이 지난 요청에는 값을 넘기지 않는다. 입력 검사보다 먼저 봐서 늘 만료로 답한다.
+    if (now >= req.expiresAt) {
+      this.close(id, 'expired', now);
+      throw new AppError('conflict', 'already_decided', '기한이 지난 로그인 요청이에요.');
+    }
     const values = parseValues(req, body);
     if (values.kind === 'login' && values.save === 'password') this.vault.assertReady();
     const w = this.waiting.get(id);
@@ -252,19 +260,25 @@ export class LoginService {
         this.emit({ type: 'login_blocked', login: this.saved(row.id) as SavedLogin });
       return failures;
     }
-    let mode = row.save;
-    if (save) {
-      mode = save.save;
-      if (save.save === 'password') {
-        this.vault.put(this.userId, secretName(row.id, 'username'), save.username, now, { hint: false });
-        this.vault.put(this.userId, secretName(row.id, 'password'), save.password, now, { hint: false });
-      } else this.forget(row.id);
+    const mode = save ? save.save : row.save;
+    // 아이디·비밀번호와 저장 방식을 한 번에 바꾼다. 중간에 실패하면 모두 예전 값으로 둔다
+    // (새 아이디와 예전 비밀번호가 한 쌍으로 남지 않게).
+    this.db.exec('BEGIN');
+    try {
+      if (save?.save === 'password') {
+        this.vault.put(this.userId, secretName(row.id, 'username'), save.username, now, false);
+        this.vault.put(this.userId, secretName(row.id, 'password'), save.password, now, false);
+      } else if (save) this.forget(row.id);
+      this.db
+        .prepare(
+          'UPDATE saved_logins SET failures = 0, save = ?, last_used_at = ?, updated_at = ? WHERE id = ?',
+        )
+        .run(mode === 'none' ? 'session' : mode, now, now, row.id);
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
     }
-    this.db
-      .prepare(
-        'UPDATE saved_logins SET failures = 0, save = ?, last_used_at = ?, updated_at = ? WHERE id = ?',
-      )
-      .run(mode === 'none' ? 'session' : mode, now, now, row.id);
     return 0;
   }
 
