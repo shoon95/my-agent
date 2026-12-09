@@ -3,6 +3,8 @@ import { useAuth } from '@/features/auth/auth';
 import { useChat } from '@/features/chat/chat';
 import { ApiError } from '@/shared/api/client';
 import { useLoad } from '@/shared/useLoad';
+import { handoffsApi } from '@/features/browser/api';
+import { pendingHandoffs } from '@/features/browser/state';
 import { loginsApi } from '@/features/logins/api';
 import { pendingLogins } from '@/features/logins/state';
 import { approvalsApi, type Decision } from './api';
@@ -71,20 +73,37 @@ export function useApprovalList() {
           return false;
         })
         .catch(() => true),
-    ]).then(([, loginsFailed]) => ({ loginsFailed }));
+      // 넘겨받기는 열린 것만 다시 읽는다(끝난 것은 이벤트와 응답으로 이미 들고 있다). 두 목록은 따로 반영하고,
+      // 하나라도 못 읽으면 handoffsFailed로 알린다(승인 목록 실패와 따로).
+      Promise.all(
+        (['pending', 'active'] as const).map((status) =>
+          handoffsApi.list(token, status).then(
+            ({ handoffs }) => {
+              dispatch({ type: 'handoffs', epoch: at, handoffs });
+              return false;
+            },
+            () => true,
+          ),
+        ),
+      ).then((r) => r.includes(true)),
+    ]).then(([, loginsFailed, handoffsFailed]) => ({ loginsFailed, handoffsFailed }));
   }, [token, dispatch, at]);
   const { data, loading, failed, reload } = useLoad(load);
   // 로그인 요청 목록만 못 읽었을 때. 승인 목록 실패와 따로 알리고, 이때는 찾는 로그인 요청이 "없다"고 하지 않는다.
   const loginsFailed = data?.loginsFailed ?? false;
+  const handoffsFailed = data?.handoffsFailed ?? false;
   const pending = useMemo(() => pendingApprovals(state.approvals), [state.approvals]);
   const settled = useMemo(() => settledApprovals(state.approvals), [state.approvals]);
-  return { pending, settled, loading, failed, loginsFailed, reload };
+  return { pending, settled, loading, failed, loginsFailed, handoffsFailed, reload };
 }
 
-/** 기다리는 승인과 로그인 요청 수(첫 화면 배지) */
+/** 기다리는 승인·로그인·브라우저 도움 요청 수(첫 화면 배지) */
 export function usePendingApprovalCount(): number {
   const { state } = useChat();
-  return useMemo(() => pendingApprovals(state.approvals).length + pendingLogins(state.logins).length, [state.approvals, state.logins]);
+  return useMemo(
+    () => pendingApprovals(state.approvals).length + pendingLogins(state.logins).length + pendingHandoffs(state.handoffs).length,
+    [state.approvals, state.logins, state.handoffs],
+  );
 }
 
 /** 봇 대화에 보일 승인 */
