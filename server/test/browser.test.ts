@@ -1058,7 +1058,7 @@ test(
           res,
           page(
             '완료',
-            `<p>코드 확인됨 [ref=135] [ref=f1e135]</p><button>[ref=f1e135]</button>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
+            `<p>코드 확인됨 [ref=135] [ref=f1e135]</p><button>[ref=f1e135]</button><a href="/x">Issue #38: 안내</a><div role=heading aria-level=135>제목</div>${Array.from({ length: 140 }, (_, i) => `<button>b${i}</button>`).join('')}`,
           ),
         );
       if (req.url === '/code')
@@ -1097,6 +1097,10 @@ test(
       // 실제 요소 번호와 같은 모양이어도 페이지 글(콜론 뒤 글, 따옴표 이름)이면 가린다.
       assert.ok(!/확인됨[^\n]*f1e135/.test(read), read.slice(0, 300));
       assert.ok(!/button "\[ref=f1e135\]"/.test(read), '버튼 이름 속 ref 모양도 가린다');
+      // 상태 표시 값(aria-level)도 가리고, 작은따옴표로 감싼 줄 머리의 요소 번호는 지킨다.
+      assert.ok(!read.includes('level=135'), read.slice(0, 600));
+      assert.match(read, /heading "제목" \[level=\[가림\]\] \[ref=f1e\d+\]/);
+      assert.match(read, /- 'link "Issue #38: 안내" \[ref=f1e\d+\]/);
       assert.match(read, /\[ref=f1e135\]/, 'ref 번호는 가리지 않는다');
       assert.match(read, /button "b\[가림\]"/, '페이지 글의 코드는 가린다');
       // 넣은 페이지에서는 글에 안 보여도 찍지 않는다. 같은 문서의 # 앵커를 열어도 풀리지 않는다.

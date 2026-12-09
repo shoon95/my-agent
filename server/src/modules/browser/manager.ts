@@ -409,8 +409,12 @@ export class BrowserProfile {
   private maskLine(line: string): { text: string; ref?: string } {
     const m = REF_LINE.exec(line);
     if (!m) return { text: this.mask(line) };
-    const [, role = '', name = '', attrs = '', token = '', ref = '', rest = ''] = m;
-    return { text: `${role}${this.mask(name)}${attrs} ${token}${this.mask(rest)}`, ref };
+    const [, lead = '', role = '', name = '', attrs = '', token = '', ref = '', close = '', rest = ''] = m;
+    // 상태 표시([level=…] 등)도 페이지가 정할 수 있는 값이라 가린다. 그대로 두는 것은 역할과 요소 번호뿐이다.
+    return {
+      text: `${lead}${role}${this.mask(name)}${this.mask(attrs)} ${token}${close}${this.mask(rest)}`,
+      ref,
+    };
   }
 
   /** 닫는다. 여러 번 불러도 같은 닫기를 기다린다. */
@@ -730,8 +734,11 @@ async function frameText(frame: Frame): Promise<string> {
   return `${inPage}\n${frame.url()}`;
 }
 
-/** aria 스냅샷 줄 머리: 들여쓰기와 "- 역할", 따옴표 이름(있으면), 상태 표시([level=1] 등), 그 뒤 첫 [ref=…]. 나머지는 페이지 글 */
-const REF_LINE = /^(\s*- [\w-]+)( "(?:[^"\\]|\\.)*")?((?: \[[^\]\s"]*\])*?) (\[ref=(\w+)\])(.*)$/;
+/**
+ * aria 스냅샷 줄 머리: 들여쓰기와 "- 역할", 따옴표 이름(있으면), 상태 표시([level=1] 등), 그 뒤 첫 [ref=…]. 나머지는 페이지 글.
+ * 이름에 ": "나 " #"이 있으면 Playwright가 줄 머리를 작은따옴표로 감싼다(- 'link "Issue #38" [ref=e12]'). 그 따옴표도 받는다.
+ */
+const REF_LINE = /^(\s*- '?)([\w-]+)( "(?:[^"\\]|\\.)*")?((?: \[[^\]\s"]*\])*?) (\[ref=(\w+)\])('?)(.*)$/;
 
 const REF_HELP = '누르기·입력은 아래 [ref=…] 값을 browser_click·browser_type의 ref로 줘요.';
 
