@@ -1,4 +1,5 @@
-import { type Href, router } from 'expo-router';
+import { type Href, router, useNavigation } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { StatusTag } from '@/features/dev/parts';
 import { space, text, useTheme } from '@/shared/ui/theme';
@@ -36,10 +37,19 @@ function StepRow({ step }: { step: SetupStep }) {
 export function PrDigestPanel() {
   const c = useTheme();
   const p = usePrDigest();
+  const nav = useNavigation();
+  // 만드는 동안 패널이 닫혔거나(다른 템플릿·화면) 이 화면을 떠났으면 끝나도 화면을 바꾸지 않는다. 봇은 목록에 생긴다.
+  const shown = useRef(true);
+  useEffect(
+    () => () => {
+      shown.current = false;
+    },
+    [],
+  );
 
   async function create() {
     const r = await p.create();
-    if (r) openBot({ made: r.webhookSkipped ? 'nohook' : 'pr' });
+    if (r && shown.current && nav.isFocused()) openBot({ made: r.webhookSkipped ? 'nohook' : 'pr' });
   }
 
   if (!p.setup) return p.failed ? <LoadFailed message="만들 준비가 됐는지 확인하지 못했어요." onRetry={p.reload} /> : <ActivityIndicator color={c.accent} style={{ padding: space.xl }} />;

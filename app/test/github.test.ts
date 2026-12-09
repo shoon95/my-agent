@@ -49,7 +49,12 @@ test('만들기 전 할 일: GitHub 프로젝트가 없으면 막고, 토큰은 
 
   const noToken = prDigestSetup({ info: info(false), projects: [...gitlab, { repo: 'git@github.com:me/a.git' }, { repo: 'https://github.com/me/b' }], bots: [{ id: 'assistant' }] });
   assert.equal(noToken.ready, true);
-  assert.equal(noToken.steps[0].text, 'GitHub 저장소 프로젝트 2개를 읽어요.');
+  assert.equal(noToken.steps[0].text, 'GitHub 저장소를 쓰는 프로젝트를 2개 등록했어요(저장소 2개).');
+  // 같은 저장소는 한 번 센다. 저장소가 상한보다 많으면 한 번에 보는 수를 알린다.
+  const same = prDigestSetup({ info: info(false), projects: [{ repo: 'git@github.com:me/a.git' }, { repo: 'https://github.com/Me/A' }], bots: [] });
+  assert.equal(same.steps[0].text, 'GitHub 저장소를 쓰는 프로젝트를 2개 등록했어요(저장소 1개).');
+  const six = prDigestSetup({ info: info(false), projects: [1, 2, 3, 4, 5, 6].map((i) => ({ repo: `https://github.com/me/r${i}` })), bots: [] });
+  assert.match(six.steps[0].text, /저장소 6개\)\. 저장소를 정하지 않고 물으면 한 번에 5개까지 봐요/);
 
   const all = prDigestSetup({ info: info(true, 'ab12'), projects: [{ repo: 'https://github.com/me/b' }], bots: [] });
   assert.deepEqual(all.steps.map((s) => s.done), [true, true]);
@@ -77,7 +82,8 @@ test('만들기 오류: 409 exists는 이미 있음, 루틴 상한은 고치는 
 });
 
 test('만든 뒤 안내: 웹훅 예약을 만들었는지에 따라 다르게 말한다', () => {
-  assert.match(prDigestNotice(false), /아침 예약과 PR 웹훅 예약은 꺼 둔 채로/);
+  assert.match(prDigestNotice(false), /아침 예약은 꺼 둔 채로 두었으니 예약에서 켜 주세요/);
+  assert.match(prDigestNotice(false), /PR 웹훅 예약은 GitHub 저장소에 웹훅 주소와 서명 비밀을 등록해야 동작해요/);
   assert.match(prDigestNotice(true), /PR 웹훅 예약은 만들지 않았어요/);
 });
 

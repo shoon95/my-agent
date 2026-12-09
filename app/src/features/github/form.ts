@@ -47,18 +47,23 @@ export const TOKEN_STEPS = [
   'Repository permissions에서 Pull requests, Checks, Commit statuses를 Read-only로 둬요. 쓰기 권한은 주지 않아요.',
 ] as const;
 
+/** 저장소를 지정하지 않은 PR 모아 보기가 한 번에 읽는 저장소 수(server/src/modules/github/overview.ts의 MAX_REPOS와 같다) */
+export const MAX_REPOS = 5;
+
 /**
- * git 원격 주소가 GitHub 저장소인지(server/src/modules/github/overview.ts의 parseRepo와 같은 규칙).
- * PR 정리 봇은 이런 주소의 프로젝트만 읽는다.
+ * git 원격 주소의 GitHub 저장소 'owner/name'(소문자). GitHub이 아니면 null.
+ * server/src/modules/github/overview.ts의 parseRepo와 같은 규칙이다. PR 정리 봇은 이런 주소의 프로젝트만 읽는다.
  */
-export function isGithubRepo(url: string): boolean {
+export function githubRepoKey(url: string): string | null {
   const m =
     /^(?:https:\/\/(?:[^@/\s]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(?::\d{1,5})?\/)([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9._-]{1,100})\/?$/i.exec(
       url.trim(),
     );
   const name = m?.[2]?.replace(/\.git$/i, '');
-  return !!name && name !== '.' && name !== '..';
+  return name && name !== '.' && name !== '..' ? `${m?.[1]}/${name}`.toLowerCase() : null;
 }
+
+export const isGithubRepo = (url: string) => githubRepoKey(url) !== null;
 
 /** 만들기 전 할 일 하나. required면 끝내야 만들 수 있다. */
 export type SetupStep = { key: 'project' | 'token'; title: string; done: boolean; required: boolean; text: string };
@@ -69,13 +74,18 @@ export type PrDigestSetup = { exists: boolean; ready: boolean; steps: SetupStep[
  * 토큰은 공개 저장소만 읽을 때는 없어도 되니 막지 않고 알려만 준다.
  */
 export function prDigestSetup(d: { info: GithubInfo; projects: { repo: string }[]; bots: { id: string }[] }): PrDigestSetup {
-  const repos = d.projects.filter((p) => isGithubRepo(p.repo)).length;
+  const projects = d.projects.filter((p) => isGithubRepo(p.repo)).length;
+  // 같은 저장소를 쓰는 프로젝트는 한 번만 읽는다(서버와 같다).
+  const repos = new Set(d.projects.map((p) => githubRepoKey(p.repo)).filter(Boolean)).size;
+  const limit = repos > MAX_REPOS ? ` 저장소를 정하지 않고 물으면 한 번에 ${MAX_REPOS}개까지 봐요. 나머지는 저장소를 정해 물어봐 주세요.` : '';
   const project: SetupStep = {
     key: 'project',
     title: 'GitHub 저장소 프로젝트',
     done: repos > 0,
     required: true,
-    text: repos ? `GitHub 저장소 프로젝트 ${repos}개를 읽어요.` : '읽을 GitHub 저장소가 없어요. 개발 화면에서 GitHub 주소로 프로젝트를 먼저 추가해 주세요.',
+    text: repos
+      ? `GitHub 저장소를 쓰는 프로젝트를 ${projects}개 등록했어요(저장소 ${repos}개).${limit}`
+      : '읽을 GitHub 저장소가 없어요. 개발 화면에서 GitHub 주소로 프로젝트를 먼저 추가해 주세요.',
   };
   const token: SetupStep = {
     key: 'token',
@@ -105,4 +115,4 @@ export function prDigestError(code: string, message: string): { exists: boolean;
 export const prDigestNotice = (webhookSkipped: boolean) =>
   webhookSkipped
     ? 'PR 정리 봇을 만들었어요. 아침 예약은 꺼 둔 채로 두었고, 서버 보관함이 없어 PR 웹훅 예약은 만들지 않았어요.'
-    : 'PR 정리 봇을 만들었어요. 아침 예약과 PR 웹훅 예약은 꺼 둔 채로 두었어요. 예약에서 켜 주세요.';
+    : 'PR 정리 봇을 만들었어요. 아침 예약은 꺼 둔 채로 두었으니 예약에서 켜 주세요. PR 웹훅 예약은 GitHub 저장소에 웹훅 주소와 서명 비밀을 등록해야 동작해요. 등록하기 전에는 켜지 마세요.';
