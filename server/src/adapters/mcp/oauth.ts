@@ -49,12 +49,16 @@ export type OAuthClient = {
 /** 인가 서버와 거기 등록한 클라이언트 */
 export type Login = { server: OAuthServer; client: OAuthClient };
 
-/** idToken은 OpenID 서버가 함께 준 경우만(계정 이메일을 읽는 데 쓰고 저장하지 않는다) */
+/**
+ * idToken은 OpenID 서버가 함께 준 경우만(계정 이메일을 읽는 데 쓰고 저장하지 않는다).
+ * scope는 서버가 실제로 허락한 범위(공백으로 나눈 글, 서버가 알려 줄 때만)
+ */
 export type Tokens = {
   accessToken: string;
   refreshToken?: string;
   expiresAt: number | null;
   idToken?: string;
+  scope?: string;
 };
 
 const TIMEOUT_MS = 10_000;
@@ -333,6 +337,7 @@ export async function token(
     refreshToken: refresh && TOKEN_TEXT.test(refresh) ? refresh : params.refresh_token,
     expiresAt: expiry(r.json?.expires_in, now),
     idToken: str(r.json?.id_token),
+    scope: str(r.json?.scope),
   };
 }
 

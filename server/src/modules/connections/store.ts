@@ -31,7 +31,7 @@ import type { PendingLogin, PendingLogins } from './oauth.ts';
 /** 회원 한 명이 둘 수 있는 연결 수 */
 export const MAX_CONNECTIONS = 20;
 
-/** mcp_http: 원격 MCP 서버(HTTP). google: Google 계정 로그인으로 붙인 캘린더(도구는 서버 안에 있다). */
+/** mcp_http: 원격 MCP 서버(HTTP). google: Google 계정 로그인으로 붙인 캘린더·Gmail(도구는 서버 안에 있다). */
 export type ConnectionKind = 'mcp_http' | 'google';
 
 /** 앱에 보이는 연결. 토큰 값은 없고 "설정됨"과 끝 4자(긴 값일 때만)만 있다. */
@@ -45,8 +45,14 @@ export type Connection = {
   /**
    * 로그인(OAuth)으로 붙인 연결. reauth_required면 갱신이 거절돼 다시 로그인해야 한다. 만료 시각은 접근 토큰의 것.
    * account는 Google 연결이면 로그인한 계정 이메일(그 밖에는 null).
+   * scopes는 Google 연결에서 사용자가 실제로 허락한 범위(동의 화면에서 뺄 수 있다). 모르면 null.
    */
-  oauth: { status: OAuthStatus; expiresAt: number | null; account: string | null } | null;
+  oauth: {
+    status: OAuthStatus;
+    expiresAt: number | null;
+    account: string | null;
+    scopes: string[] | null;
+  } | null;
   /** 마지막으로 받은 도구 목록(아직 받지 않았으면 null). 봇 설정에서는 mcp__c<id>__<name>으로 쓴다. */
   tools: McpTool[] | null;
   toolsFetchedAt: number | null;
@@ -85,15 +91,16 @@ const RESERVED_HEADERS = new Set(
 const MAX_TOKEN = 4096;
 
 export type OAuthStatus = 'connected' | 'reauth_required';
-/** DB의 oauth_json(비밀 아님). account는 Google 계정 이메일(Google 연결만) */
+/** DB의 oauth_json(비밀 아님). account는 Google 계정 이메일, scopes는 허락받은 범위(Google 연결만) */
 type OAuthMeta = {
   server: OAuthServer;
   status: OAuthStatus;
   expiresAt: number | null;
   account?: string | null;
+  scopes?: string[] | null;
 };
 /** 보관함의 `connection:<id>:oauth`(JSON). 접근·갱신 토큰과 등록한 클라이언트(Google은 설정의 클라이언트를 써서 두지 않는다) */
-type OAuthSecret = Omit<Tokens, 'expiresAt' | 'idToken'> & { client?: OAuthClient };
+type OAuthSecret = Omit<Tokens, 'expiresAt' | 'idToken' | 'scope'> & { client?: OAuthClient };
 /** 폐기를 알릴 인가 서버·토큰·클라이언트와 연결 종류 */
 type Held = {
   meta: Pick<OAuthMeta, 'server'>;
@@ -402,7 +409,7 @@ export class ConnectionStore {
     const client = google ? this.googleClient() : p.client;
     const t = await token({ server: p.server, client }, grant, this.oauthDeps(r.kind), now);
     const meta: OAuthMeta = { server: p.server, status: 'connected', expiresAt: t.expiresAt };
-    if (google) meta.account = emailOf(t.idToken);
+    if (google) Object.assign(meta, { account: emailOf(t.idToken), scopes: scopesOf(t.scope) });
     try {
       this.transaction(() => {
         // 토큰을 받는 사이 연결을 지웠으면 보관함에 주인 없는 토큰을 남기지 않는다.
@@ -545,7 +552,9 @@ export class ConnectionStore {
     const tokens = t;
     const saved = this.transaction(() => {
       if (!current() || this.row(id)?.oauth_json !== JSON.stringify(meta)) return false;
-      this.saveOAuth(id, { ...meta, expiresAt: tokens.expiresAt }, tokens, s.client, now);
+      // Google은 갱신 답에도 허락한 범위가 있어 예전 연결도 갱신하면 범위를 알게 된다.
+      const scopes = r.kind === 'google' && tokens.scope ? { scopes: scopesOf(tokens.scope) } : {};
+      this.saveOAuth(id, { ...meta, expiresAt: tokens.expiresAt, ...scopes }, tokens, s.client, now);
       return true;
     });
     if (!saved) {
@@ -705,11 +714,20 @@ export class ConnectionStore {
   }
 }
 
-const pickOAuth = ({ status, expiresAt, account }: OAuthMeta) => ({
+const pickOAuth = ({ status, expiresAt, account, scopes }: OAuthMeta) => ({
   status,
   expiresAt,
   account: account ?? null,
+  scopes: scopes ?? null,
 });
+/** 토큰 응답의 scope(공백으로 나눈 글) → 목록. 없으면 null(모른다). */
+const scopesOf = (scope: string | undefined) =>
+  scope
+    ? scope
+        .split(/\s+/)
+        .filter((v) => v && v.length <= 200)
+        .slice(0, 20)
+    : null;
 /** 갱신 중 잠깐의 오류. 함께 기다린 호출마다 지금 토큰을 대신 쓸지 따로 정하려고 원래 오류를 감싼다. */
 class TransientRenewError extends Error {
   override readonly cause: AppError;

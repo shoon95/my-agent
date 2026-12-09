@@ -23,6 +23,11 @@ const issued: string[] = [];
 const fake = {
   ttl: 3600,
   refresh: 'ok' as 'ok' | 'invalid_grant' | 'down',
+  /** 로그인 때 허락한 범위(사용자가 동의 화면에서 Gmail을 뺀 경우) */
+  scope:
+    'openid https://www.googleapis.com/auth/calendar.events  https://www.googleapis.com/auth/userinfo.email',
+  /** 갱신 답에 넣는 허락 범위(Google은 갱신 답에도 scope를 준다). 비우면 넣지 않는다 */
+  refreshScope: '',
   /** 갱신 응답을 늦추기(ms) */
   slow: 0,
   /** 로그인 때 id_token의 이메일 */
@@ -61,7 +66,14 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
       expires_in: fake.ttl,
       token_type: 'Bearer',
       ...(form.get('grant_type') === 'authorization_code'
-        ? { refresh_token: issue('rt'), id_token: jwt({ email: fake.email, sub: '1' }) }
+        ? {
+            refresh_token: issue('rt'),
+            id_token: jwt({ email: fake.email, sub: '1' }),
+            scope: fake.scope,
+          }
+        : {}),
+      ...(form.get('grant_type') === 'refresh_token' && fake.refreshScope
+        ? { scope: fake.refreshScope }
         : {}),
     });
   }
@@ -193,7 +205,10 @@ test('로그인: 찾기·등록 없이 Google 인가 주소(offline·consent·PK
     client_id: google.clientId,
     redirect_uri: REDIRECT,
     code_challenge_method: 'S256',
-    scope: 'openid email https://www.googleapis.com/auth/calendar.events',
+    scope: [
+      'openid email https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose',
+    ].join(' '),
     access_type: 'offline',
     prompt: 'consent',
   });
@@ -215,7 +230,16 @@ test('로그인: 찾기·등록 없이 Google 인가 주소(offline·consent·PK
   assert.equal(sent.at(-1)?.headers.authorization, undefined);
   assert.deepEqual(
     { ...done.connection.oauth, expiresAt: 0 },
-    { status: 'connected', expiresAt: 0, account: 'me@gmail.test' },
+    {
+      status: 'connected',
+      expiresAt: 0,
+      account: 'me@gmail.test',
+      scopes: [
+        'openid',
+        'https://www.googleapis.com/auth/calendar.events',
+        'https://www.googleapis.com/auth/userinfo.email',
+      ],
+    },
   );
   const sealed = JSON.parse(new Vault(db, key).reveal(1, `connection:${id}:oauth`) ?? '{}');
   assert.deepEqual(Object.keys(sealed), ['accessToken', 'refreshToken']);
@@ -228,7 +252,13 @@ test('로그인: 찾기·등록 없이 Google 인가 주소(offline·consent·PK
 
 test('갱신·끊기: 설정의 클라이언트로 갱신하고, 거절되면 다시 로그인 필요로 두며, 끊으면 Google 폐기 주소로 알린다', async () => {
   fake.ttl = 30;
+  // 허락 범위를 모르는 예전 연결(로그인 답에 scope 없음)도 갱신 답의 scope로 범위를 알게 된다.
+  const loginScope = fake.scope;
+  fake.scope = '';
   const id = await connect();
+  fake.scope = loginScope;
+  assert.equal(me().get(id)?.oauth?.scopes, null);
+  fake.refreshScope = 'openid https://www.googleapis.com/auth/calendar.events';
   me().setBotConnections('assistant', [id]);
   sent.length = 0;
   const [run] = await me().forRun(['assistant']);
@@ -238,7 +268,12 @@ test('갱신·끊기: 설정의 클라이언트로 갱신하고, 거절되면 �
     [1, 'refresh_token', google.clientId, CLIENT_SECRET],
   );
   assert.ok(run?.google);
-  assert.deepEqual([run.headers, run.tools.length], [{}, 5]);
+  assert.deepEqual([run.headers, run.tools.length], [{}, 9]);
+  assert.deepEqual(me().get(id)?.oauth?.scopes, [
+    'openid',
+    'https://www.googleapis.com/auth/calendar.events',
+  ]);
+  fake.refreshScope = '';
 
   fake.refresh = 'invalid_grant';
   assert.deepEqual(await me().forRun(['assistant']), []);
@@ -262,8 +297,9 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   const [run] = await me().forRun(['assistant']);
   assert.ok(run);
   const kit = connectionKit(run, 'assistant', 'Asia/Seoul');
+  assert.equal(kit.sendsOut, false, 'Google 도구는 Google API로만 간다(보내기·쓰기는 ask 하한)');
   const levels = kit.withDefaults([]).map((g) => g.level);
-  assert.deepEqual(levels, ['review', 'review', 'ask', 'ask', 'ask']);
+  assert.deepEqual(levels, ['review', 'review', 'ask', 'ask', 'ask', 'review', 'review', 'ask', 'ask']);
   const raised = kit.withDefaults([{ name: `mcp__c${id}__calendar_delete_event`, level: 'always' }]);
   assert.equal(raised.find((g) => g.name.endsWith('delete_event'))?.level, 'ask');
   const server = kit.build([`mcp__c${id}__calendar_list_events`]) as { type: string; name: string };
@@ -272,7 +308,8 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   const bots = app.scope(app.accounts.authenticate(`Bearer ${tokens.me}`) as never).bots;
   const set = (tool: string, level: string) => {
     try {
-      bots.update('researcher', { tools: [{ name: `mcp__c${id}__calendar_${tool}`, level } as never] });
+      const name = `mcp__c${id}__${tool.startsWith('gmail_') ? '' : 'calendar_'}${tool}`;
+      bots.update('researcher', { tools: [{ name, level } as never] });
       return 'ok';
     } catch (e) {
       return (e as AppError).code;
@@ -284,6 +321,11 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
       ['below_floor', 'below_floor', 'ok'],
     );
   assert.equal(set('list_events', 'always'), 'ok');
+  // 메일: 보내기는 ask 아래로, 초안은 always로 내릴 수 없고, 찾기·읽기는 always까지 풀 수 있다.
+  const gmail = (tool: string) => ['always', 'review', 'ask'].map((l) => set(tool, l));
+  assert.deepEqual(gmail('gmail_send'), ['below_floor', 'below_floor', 'ok']);
+  assert.deepEqual(gmail('gmail_create_draft'), ['below_floor', 'ok', 'ok']);
+  assert.deepEqual([set('gmail_search', 'always'), set('gmail_read', 'always')], ['ok', 'ok']);
 
   // 도구 호출마다 저장소에서 토큰을 받고, API가 401이면 Google에서 갱신한 토큰으로 다시 보낸다.
   const old = lastIssued('at');
