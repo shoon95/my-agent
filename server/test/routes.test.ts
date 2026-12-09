@@ -50,6 +50,12 @@ const EXPECTED: Row[] = [
   ['PATCH', '/v1/connections/:id', false],
   ['DELETE', '/v1/connections/:id', false],
   ['PUT', '/v1/bots/:id/connections', false],
+  ['GET', '/v1/rooms', false],
+  ['POST', '/v1/rooms', false],
+  ['PATCH', '/v1/rooms/:id', false],
+  ['DELETE', '/v1/rooms/:id', false],
+  ['GET', '/v1/rooms/:id/messages', false],
+  ['POST', '/v1/rooms/:id/messages', false],
 ];
 
 const sorted = (rows: Row[]) => [...rows].sort((a, b) => (`${a[1]} ${a[0]}` < `${b[1]} ${b[0]}` ? -1 : 1));

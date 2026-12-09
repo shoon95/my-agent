@@ -229,6 +229,36 @@ export const MIGRATIONS: readonly string[] = [
      FOREIGN KEY (user_id, bot_id) REFERENCES bots(user_id, id) ON DELETE CASCADE
    );
    CREATE INDEX bot_connections_connection ON bot_connections(connection_id);`,
+  // 14: 단톡방(나와 여러 봇). 방 메시지는 방마다 seq로 순서를 지킨다. 방에서 돈 실행은 room_id를 남기고,
+  //     그 실행의 user_message_id·reply_message_id는 방 메시지 seq다.
+  `CREATE TABLE rooms (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   );
+   CREATE INDEX rooms_user ON rooms(user_id, id);
+   CREATE TABLE room_members (
+     room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+     user_id INTEGER NOT NULL,
+     bot_id TEXT NOT NULL,
+     position INTEGER NOT NULL,
+     PRIMARY KEY (room_id, bot_id),
+     FOREIGN KEY (user_id, bot_id) REFERENCES bots(user_id, id) ON DELETE CASCADE
+   );
+   CREATE TABLE room_messages (
+     room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+     seq INTEGER NOT NULL,
+     role TEXT NOT NULL CHECK (role IN ('user', 'bot', 'system')),
+     bot_id TEXT,
+     text TEXT NOT NULL,
+     reply_to INTEGER,
+     run_id INTEGER,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (room_id, seq)
+   );
+   ALTER TABLE runs ADD COLUMN room_id INTEGER;`,
 ];
 
 export type Db = DatabaseSync;
