@@ -276,8 +276,13 @@ export class ConnectionStore {
       try {
         if (r.kind === 'google') {
           // 지금 쓸 수 있는지(로그인·갱신)만 미리 보고, 토큰은 도구 호출마다 받는다(오래 도는 실행에서도 갱신되게).
-          await this.googleToken(r.id, false);
-          const google = { token: (fresh: boolean) => this.googleToken(r.id, fresh), fetch: this.mcp.fetch };
+          // 실행을 만들 때의 인증 세대를 기억해, 실행 중에 다시 로그인(다른 계정)·끊기를 하면 그 실행의 호출은 멈춘다.
+          const gen = this.authGen(r.id);
+          await this.googleToken(r.id, gen, false);
+          const google = {
+            token: (fresh: boolean) => this.googleToken(r.id, gen, fresh),
+            fetch: this.mcp.fetch,
+          };
           out.push({
             id: r.id,
             name: r.name,
@@ -308,9 +313,11 @@ export class ConnectionStore {
   }
 
   /** Google 캘린더 도구가 호출마다 쓰는 접근 토큰. fresh면 만료 전이라도 갱신한다(API가 401을 준 뒤). */
-  private googleToken(id: number, fresh: boolean): Promise<string> {
+  private googleToken(id: number, gen: number, fresh: boolean): Promise<string> {
     const r = this.row(id);
     if (!r?.oauth_json) return Promise.reject(notLoggedIn());
+    // 실행을 만든 뒤 인증이 바뀌었으면(다른 계정으로 다시 로그인·끊기) 새 토큰을 주지 않는다(409 oauth_changed).
+    if (this.authGen(id) !== gen) return Promise.reject(authChanged());
     return this.accessToken(id, Date.now(), fresh);
   }
 
@@ -485,44 +492,43 @@ export class ConnectionStore {
     const secret = JSON.parse(this.reveal(oauthName(r.id))) as OAuthSecret;
     if (!fresh && (meta.expiresAt === null || meta.expiresAt - now > REFRESH_EARLY_MS))
       return Promise.resolve(secret.accessToken);
+    // 지금 토큰을 대신 써도 되는지는 부른 쪽마다 정한다. fresh(401을 받은 뒤)면 이미 거절된 토큰이라 쓰지 않는다.
+    const started = Date.now();
+    const stillValid = () =>
+      !fresh && meta.expiresAt !== null && meta.expiresAt > now + Math.max(0, Date.now() - started);
+    // 갱신 토큰이 없으면 갱신할 수 없으니 아직 살아 있는 토큰을 그대로 쓴다.
+    if (!secret.refreshToken && stillValid()) return Promise.resolve(secret.accessToken);
     const gen = this.authGen(r.id);
     const key = `${r.id}:${gen}`;
     let p = this.refreshing.get(key);
     if (!p) {
-      p = this.renew(r, gen, meta, secret, now, fresh).finally(() => this.refreshing.delete(key));
+      p = this.renew(r, gen, meta, secret, now).finally(() => this.refreshing.delete(key));
       this.refreshing.set(key, p);
     }
-    return p;
+    // 갱신 요청은 함께 기다리되, 잠깐의 오류(연결 실패·5xx)일 때 지금 토큰을 쓸지는 이 호출이 정한다.
+    return p.catch((e) => {
+      if (e instanceof TransientRenewError && stillValid()) return secret.accessToken;
+      throw e instanceof TransientRenewError ? e.cause : e;
+    });
   }
 
   /**
    * 갱신. 갱신하는 사이 인증이 바뀌었으면(끊기·다시 로그인·정적 토큰·지우기) 저장하지 않고(새 토큰은 폐기를 알린다),
    * 상태도 바꾸지 않으며, 새 토큰도 전 토큰도 돌려주지 않는다(409 oauth_changed). 부르는 쪽은 이번 실행에서 그 연결을 뺀다.
    * 받은 접근 토큰이 이미 만료(expires_in 0 등)면 갱신 토큰은 저장하되 접근 토큰은 넘기지 않는다(503 oauth_token_expired).
-   * fresh(401을 받은 뒤)면 지금 토큰은 이미 거절됐으니, 갱신하지 못해도 그 토큰을 다시 돌려주지 않는다.
+   * 잠깐의 오류(연결 실패·5xx)는 TransientRenewError로 던진다. 지금 토큰을 대신 쓸지는 부른 쪽(accessToken)이 정한다.
    */
-  private async renew(
-    r: Row,
-    gen: number,
-    meta: OAuthMeta,
-    s: OAuthSecret,
-    now: number,
-    fresh: boolean,
-  ): Promise<string> {
+  private async renew(r: Row, gen: number, meta: OAuthMeta, s: OAuthSecret, now: number): Promise<string> {
     const id = r.id;
     // 응답을 기다린 시간만큼 지금 시각을 늦춰 만료를 본다(now는 요청을 시작한 시각이다).
     const started = Date.now();
     const at = () => now + Math.max(0, Date.now() - started);
-    const stillValid = () => !fresh && meta.expiresAt !== null && meta.expiresAt > at();
     // 지운 연결은 세대 기록도 지우므로 행이 있는지도 함께 본다.
     const current = () => this.authGen(id) === gen && this.row(id) !== undefined;
     let t: Tokens;
     const client = this.clientOf(r, s);
     try {
-      if (!s.refreshToken) {
-        if (stillValid()) return s.accessToken;
-        throw new AppError('invalid', 'oauth_invalid_grant', '갱신 토큰이 없어요.');
-      }
+      if (!s.refreshToken) throw new AppError('invalid', 'oauth_invalid_grant', '갱신 토큰이 없어요.');
       const grant = { grant_type: 'refresh_token', refresh_token: s.refreshToken };
       t = await token({ server: meta.server, client }, grant, this.oauthDeps(r.kind), now);
     } catch (e) {
@@ -533,9 +539,8 @@ export class ConnectionStore {
         this.setOAuthStatus(id, meta, 'reauth_required');
         throw reauth();
       }
-      // 잠깐의 오류(연결 실패·5xx)면 아직 만료되지 않은 토큰을 그대로 쓴다.
-      if (stillValid()) return s.accessToken;
-      throw e;
+      // 잠깐의 오류(연결 실패·5xx). 지금 토큰을 쓸지는 부른 쪽이 정한다.
+      throw new TransientRenewError(e);
     }
     const tokens = t;
     const saved = this.transaction(() => {
@@ -705,6 +710,14 @@ const pickOAuth = ({ status, expiresAt, account }: OAuthMeta) => ({
   expiresAt,
   account: account ?? null,
 });
+/** 갱신 중 잠깐의 오류. 함께 기다린 호출마다 지금 토큰을 대신 쓸지 따로 정하려고 원래 오류를 감싼다. */
+class TransientRenewError extends Error {
+  override readonly cause: AppError;
+  constructor(cause: AppError) {
+    super(cause.message);
+    this.cause = cause;
+  }
+}
 const notLoggedIn = () =>
   new AppError('unavailable', 'oauth_not_connected', '아직 로그인하지 않은 연결이에요. 로그인해 주세요.');
 const notFound = () => new AppError('not_found', 'not_found', '없는 연결이에요.');
