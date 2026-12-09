@@ -133,6 +133,16 @@ export class Accounts {
     const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
     return row && toUser(row);
   }
+
+  /** 모든 회원(가입 순서). 관리자 화면에 쓴다. */
+  list(): User[] {
+    return (this.db.prepare('SELECT * FROM users ORDER BY id').all() as UserRow[]).map(toUser);
+  }
+}
+
+/** 서버 설정의 관리자 회원 id(ADMIN_USER_IDS)에 있는 회원인지 */
+export function isAdmin(user: User, adminUserIds: readonly number[] = []): boolean {
+  return adminUserIds.includes(user.id);
 }
 
 function toUser(r: UserRow): User {

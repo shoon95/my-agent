@@ -43,6 +43,9 @@ const EXPECTED: Row[] = [
   // 웹훅은 회원 로그인 없이 열고, 핸들러가 서명을 확인한다.
   ['POST', '/v1/hooks/:hookId', true],
   ['GET', '/v1/usage', false],
+  ['GET', '/v1/admin/limits', false],
+  ['PUT', '/v1/admin/users/:id/limit', false],
+  ['DELETE', '/v1/admin/users/:id/limit', false],
   ['GET', '/v1/memory', false],
   ['DELETE', '/v1/memory/:id', false],
   ['GET', '/v1/connections', false],
