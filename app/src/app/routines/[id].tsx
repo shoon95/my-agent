@@ -21,6 +21,16 @@ export default function RoutineDetail() {
   const [confirming, setConfirming] = useState(false);
   const routine = r.routine;
 
+  // 확인 단계를 열고 닫을 때 지난 지우기 실패 문구를 지운다.
+  function open() {
+    r.clearRemoveError();
+    setConfirming(true);
+  }
+  function close() {
+    r.clearRemoveError();
+    setConfirming(false);
+  }
+
   async function remove() {
     if (await r.remove()) goBack('/routines');
   }
@@ -91,10 +101,10 @@ export default function RoutineDetail() {
                   <Text style={[text.small, { color: c.ink }]}>이 예약을 지울까요? 실행 기록도 함께 사라지고 되돌릴 수 없어요.</Text>
                   <Button label="지우기" variant="danger" onPress={remove} loading={r.acting === 'remove'} />
                   <ErrorText message={r.removeError} />
-                  <Button label="그만두기" variant="outline" onPress={() => setConfirming(false)} />
+                  <Button label="그만두기" variant="outline" onPress={() => close()} />
                 </>
               ) : (
-                <Button label="예약 지우기" variant="outline" onPress={() => setConfirming(true)} />
+                <Button label="예약 지우기" variant="outline" onPress={() => open()} />
               )}
             </View>
           </>

@@ -15,9 +15,18 @@ const MAX_CODE = 32;
 export const needsUsername = (r: Pick<LoginRequest, 'fields'>) => r.fields.some((f) => f.name === 'username');
 
 /** 칸 이름. 페이지가 정한 이름이 있으면 그것을, 없으면 기본 이름 */
-export function fieldLabel(r: Pick<LoginRequest, 'fields'>, name: 'username' | 'password' | 'code'): string {
-  const label = r.fields.find((f) => f.name === name)?.label.trim();
-  return label || { username: '아이디', password: '비밀번호', code: '인증 코드' }[name];
+/** 칸의 이름은 앱이 정한다. 사이트가 붙인 이름은 틀릴 수 있어(아이디 칸에 '비밀번호' 등) 이름으로 쓰지 않는다. */
+export const FIELD_NAMES = { username: '아이디', password: '비밀번호', code: '인증 코드' } as const;
+type FieldName = keyof typeof FIELD_NAMES;
+
+/** 칸 위에 보일 이름: 앱이 정한 이름. 사이트가 다른 이름을 붙였으면 출처를 밝혀 뒤에 덧붙인다. */
+export function fieldLabel(r: Pick<LoginRequest, 'fields'>, name: FieldName): string {
+  const site = r.fields
+    .find((f) => f.name === name)
+    ?.label.replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+  return site && site !== FIELD_NAMES[name] ? `${FIELD_NAMES[name]} (사이트 표기: ${site})` : FIELD_NAMES[name];
 }
 
 /** 보낼 값을 만든다. 맞지 않으면 사람이 읽는 이유(값은 넣지 않는다) */

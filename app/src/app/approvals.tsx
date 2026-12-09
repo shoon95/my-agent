@@ -24,12 +24,12 @@ export default function Approvals() {
   const loginId = parseFocusId(params.login);
   const focusWhat = loginId !== null ? 'login' : 'approval';
   const focusId = loginId ?? parseFocusId(params.id);
-  const { pending, settled, loading, failed, reload } = useApprovalList();
+  const { pending, settled, loading, failed, loginsFailed, reload } = useApprovalList();
   const logins = useScreenLogins();
   const botName = useBotNames();
   const rows = useMemo(() => approvalRows(pending, settled, loading, logins), [pending, settled, loading, logins]);
-  // 읽기에 실패했으면 목록이 비었을 수 있으니 "없어요"를 띄우지 않는다(실패 안내만 보인다).
-  const focus = findFocus(rows, focusId, !loading && !failed, focusWhat);
+  // 읽기에 실패했으면 목록이 비었을 수 있으니 "없어요"를 띄우지 않는다(실패 안내만 보인다). 로그인 요청은 그 목록 읽기도 성공해야 한다.
+  const focus = findFocus(rows, focusId, !loading && !failed && !(focusWhat === 'login' && loginsFailed), focusWhat);
   const focusIndex = focus.kind === 'found' ? focus.index : -1;
   const list = useRef<FlatList<ApprovalRow>>(null);
   // 같은 요청으로는 한 번만 내려간다(목록이 바뀔 때마다 다시 끌어오지 않게). 승인과 로그인 요청은 번호가 따로라 종류를 함께 적는다.
@@ -111,6 +111,7 @@ export default function Approvals() {
           ListHeaderComponent={
             <View style={{ gap: space.sm }}>
               {failed ? <LoadFailed message="승인 요청을 불러오지 못했어요." onRetry={reload} /> : null}
+              {!failed && loginsFailed ? <LoadFailed message="로그인 요청을 불러오지 못했어요." onRetry={reload} /> : null}
               {focus.kind === 'missing' ? (
                 <Text accessibilityRole="alert" style={[text.small, { color: c.muted, paddingTop: space.lg }]}>
                   찾는 {focusWhat === 'login' ? '로그인' : '승인'} 요청이 최근 목록에 없어요. 이미 처리됐을 수 있어요.

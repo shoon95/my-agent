@@ -60,19 +60,25 @@ export function useApprovalList() {
   const load = useCallback(() => {
     if (!token) return Promise.reject(new Error('로그인 필요'));
     // 로그인 요청은 상태와 상관없이 최근 것을 다시 읽는다(다른 기기에서 답했거나 끝난 것도 반영한다).
-    // 처음 보는 끝난 요청은 seen이 아니라 카드로 끼어들지 않는다. 로그인 요청 읽기 실패는 승인 목록 실패로 보이지 않는다.
+    // 처음 보는 끝난 요청은 seen이 아니라 카드로 끼어들지 않는다. 로그인 요청 읽기 실패는 결과의 loginsFailed로 따로 알린다
+    // (useLoad가 늦게 온 이전 읽기의 결과를 버리므로 실패 표시도 마지막 읽기를 따른다).
     return Promise.all([
       approvalsApi.list(token, { limit: 50 }).then(({ approvals }) => dispatch({ type: 'approvals', epoch: at, approvals })),
       loginsApi
         .list(token, { limit: 50 })
-        .then(({ requests }) => dispatch({ type: 'logins', epoch: at, requests }))
-        .catch(() => {}),
-    ]).then(() => {});
+        .then(({ requests }) => {
+          dispatch({ type: 'logins', epoch: at, requests });
+          return false;
+        })
+        .catch(() => true),
+    ]).then(([, loginsFailed]) => ({ loginsFailed }));
   }, [token, dispatch, at]);
-  const { loading, failed, reload } = useLoad(load);
+  const { data, loading, failed, reload } = useLoad(load);
+  // 로그인 요청 목록만 못 읽었을 때. 승인 목록 실패와 따로 알리고, 이때는 찾는 로그인 요청이 "없다"고 하지 않는다.
+  const loginsFailed = data?.loginsFailed ?? false;
   const pending = useMemo(() => pendingApprovals(state.approvals), [state.approvals]);
   const settled = useMemo(() => settledApprovals(state.approvals), [state.approvals]);
-  return { pending, settled, loading, failed, reload };
+  return { pending, settled, loading, failed, loginsFailed, reload };
 }
 
 /** 기다리는 승인과 로그인 요청 수(첫 화면 배지) */
