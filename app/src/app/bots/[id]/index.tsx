@@ -6,13 +6,15 @@ import { cloneName, cloneNotice, levelsOf, MODE_SHORT, modelLabel, routineSummar
 import { type Bot, useBot, useCloneBot } from '@/features/bots/hooks';
 import { BotScreen, HubRow, Notice } from '@/features/bots/parts';
 import { useRoutineList } from '@/features/routines/hooks';
+import { botSkillSummary } from '@/features/skills/form';
+import { useSkillList } from '@/features/skills/hooks';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { Avatar, Button, botColor, SectionTitle, TextField } from '@/shared/ui/ui';
 
-type Sub = 'edit' | 'instructions' | 'tools' | 'advanced';
+type Sub = 'edit' | 'instructions' | 'skills' | 'tools' | 'advanced';
 
 /**
- * 봇 설정 허브(bots/x): 얼굴·이름·역할, 하는 일(지침·예약), 설정(도구와 승인·고급), 복제.
+ * 봇 설정 허브(bots/x): 얼굴·이름·역할, 하는 일(지침·스킬·예약), 설정(도구와 승인·고급), 복제.
  * 각 줄은 하위 화면으로 가고, 돌아오면 다시 읽어 바뀐 요약을 보인다. 복제하면 새 봇의 허브로 바뀐다(?cloned=예약 수).
  */
 export default function BotHub() {
@@ -20,6 +22,7 @@ export default function BotHub() {
   const { id, cloned } = useLocalSearchParams<{ id: string; cloned?: string }>();
   const b = useBot(id);
   const { routines, failed: routinesFailed } = useRoutineList(id);
+  const { skills, failed: skillsFailed } = useSkillList();
   const { avatarColor } = useAuth();
   const [notice, setNotice] = useState(cloned !== undefined ? cloneNotice(Number(cloned) || 0) : null);
   const open = (sub: Sub) => {
@@ -46,6 +49,11 @@ export default function BotHub() {
           <View>
             <SectionTitle title="하는 일" />
             <HubRow label="지침" value={bot.systemPrompt.split('\n')[0]} onPress={() => open('instructions')} />
+            <HubRow
+              label="스킬"
+              value={skills ? botSkillSummary(skills, id) : skillsFailed ? '불러오지 못했어요' : '불러오는 중'}
+              onPress={() => open('skills')}
+            />
             <HubRow
               label="예약"
               value={routines ? routineSummary(routines) : routinesFailed ? '불러오지 못했어요' : '불러오는 중'}
