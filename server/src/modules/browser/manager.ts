@@ -81,8 +81,18 @@ export class BrowserProfile {
   private readonly onClose: (ended: Promise<void>) => void;
   private busy = 0;
   private chain: Promise<unknown> = Promise.resolve();
-  /** 마지막 읽기. id는 읽을 때마다 새로 만든다(승인한 그 읽기인지 실행 때 확인한다). */
-  private snap?: { id: string; page: Page; url: string; selector?: string; items: Map<string, RefItem> };
+  /**
+   * 마지막 읽기. id는 읽거나 입력할 때마다 새로 만든다(승인한 그 상태인지 실행 때 확인한다).
+   * values는 읽은 범위의 입력칸 값들의 해시(값 자체는 두지 않는다). 승인 뒤 값이 바뀌면 누르지 않는다.
+   */
+  private snap?: {
+    id: string;
+    page: Page;
+    url: string;
+    selector?: string;
+    items: Map<string, RefItem>;
+    values: string;
+  };
   private timer?: NodeJS.Timeout;
   private ended?: Promise<void>;
 
@@ -138,7 +148,7 @@ export class BrowserProfile {
       const items = refItems(tree);
       const fields = [...items.values()].filter((i) => i.editable).slice(0, MAX_FIELDS);
       await Promise.all(fields.map(async (i) => (i.password = await isPassword(page.getByRef(i.ref)))));
-      this.snap = { id: randomBytes(9).toString('base64url'), page, url: page.url(), selector, items };
+      this.snap = { id: newId(), page, url: page.url(), selector, items, values: valuesOf(tree) };
       const head = [`제목: ${await page.title()}`, `주소: ${page.url()}`, OUTSIDE, REF_HELP].join('\n');
       // 긴 글 한 줄이 링크·버튼 자리를 다 먹지 않게 줄마다 자른다.
       // 비밀번호 칸은 표시해 둔다(입력은 거절한다).
@@ -169,6 +179,9 @@ export class BrowserProfile {
     return this.run(async () => {
       const el = await this.element(ref, target, snap);
       await el.fill(text);
+      // 값이 바뀌었으니 읽기 id와 값 해시를 새로 둔다. 입력 전에 받은 다른 승인(예: 제출 버튼)은 쓸 수 없게 된다.
+      const s = this.snap;
+      if (s) this.snap = { ...s, id: newId(), values: valuesOf(await treeOf(this.need(), s.selector)) };
       if (!submit) return '입력했어요.';
       await el.press('Enter');
       return this.settled();
@@ -261,9 +274,9 @@ export class BrowserProfile {
     const el = page.getByRef(ref);
     if (!found || found.snap !== snap || (await el.count().catch(() => 0)) !== 1) throw stale;
     if (targetText(found.item) !== target) throw changed;
-    const tree = (await rootOf(page, this.snap?.selector)
-      .ariaSnapshotJSON({ mode: 'ai' })
-      .catch(() => [])) as AriaNode[];
+    const tree = await treeOf(page, this.snap?.selector);
+    // 주변 글에는 입력칸 값을 넣지 않으므로 값은 따로 본다(승인 뒤 다른 내용이 제출되지 않게).
+    if (valuesOf(tree) !== this.snap?.values) throw changed;
     const now = refItems(tree).get(ref);
     if (!now || now.role !== found.item.role || now.name !== found.item.name || now.near !== found.item.near)
       throw changed;
@@ -455,6 +468,30 @@ const rootOf = (page: Page, selector?: string) =>
 /** type=password 칸이면 true, 아니면 false. 요소를 찾지 못하거나 평가가 실패하면 null(모름: 입력을 막는다). */
 const isPassword = (el: Locator): Promise<boolean | null> =>
   el.evaluate((e) => e instanceof HTMLInputElement && e.type === 'password').catch(() => null);
+
+const newId = () => randomBytes(9).toString('base64url');
+
+/** 읽기 범위의 aria 트리. 읽지 못하면 빈 트리 */
+const treeOf = (page: Page, selector?: string) =>
+  rootOf(page, selector)
+    .ariaSnapshotJSON({ mode: 'ai' })
+    .catch(() => []) as Promise<AriaNode[]>;
+
+/** 트리 안 입력칸들의 값(이름을 뺀 글)을 ref와 함께 모은 해시. 값은 남기지 않는다. */
+function valuesOf(nodes: (AriaNode | string)[]): string {
+  const parts: string[] = [];
+  const textOf = (n: AriaNode | string): string =>
+    typeof n === 'string' ? n : [n.text, ...(n.children ?? []).map(textOf)].filter(Boolean).join(' ');
+  const walk = (list: (AriaNode | string)[]) => {
+    for (const n of list) {
+      if (typeof n === 'string') continue;
+      if (EDITABLE.has(n.role ?? '')) parts.push(`${n.ref ?? ''}=${textOf(n)}`);
+      else walk(n.children ?? []);
+    }
+  };
+  walk(nodes);
+  return createHash('sha256').update(parts.join('\n')).digest('hex');
+}
 
 /** aria 스냅샷 트리에서 ref가 있는 요소마다 역할·이름·주변 글을 모은다. */
 function refItems(

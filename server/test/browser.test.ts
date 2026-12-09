@@ -626,26 +626,55 @@ test(
   },
 );
 
-test('실제 브라우저: 같은 묶음의 입력칸에 글을 넣어도 옆 버튼의 주변 글은 그대로다', real, async () => {
-  const s = await site((req, res) => {
-    if (req.url?.startsWith('/find')) return html(res, '찾음');
-    html(res, '<form action="/find"><label>검색어 <input name=q></label><button>검색</button></form>');
-  });
-  const b = managerOf();
-  try {
-    const p = await b.manager.session(1, 'assistant');
-    await p.open(await b.url(s.port, '/'));
-    const read = await p.read();
-    const q = read.match(/textbox "검색어" \[ref=(\w+)\]/)?.[1] ?? '';
-    const btn = read.match(/button "검색" \[ref=(\w+)\]/)?.[1] ?? '';
-    const btnOk = { target: targetText(p.refOf(btn)?.item as RefItem), snap: p.refOf(btn)?.snap ?? '' };
-    await p.type(q, targetText(p.refOf(q)?.item as RefItem), p.refOf(q)?.snap ?? '', '서울', false);
-    assert.match(await p.click(btn, btnOk.target, btnOk.snap), /찾음/);
-  } finally {
-    await b.done();
-    await s.close();
-  }
-});
+test(
+  '실제 브라우저: 입력칸 값은 주변 글에 넣지 않고 따로 본다. 승인 뒤 값이 바뀌면 누르지 않고, 입력하면 전 승인은 못 쓴다',
+  real,
+  async () => {
+    const s = await site((req, res) => {
+      if (req.url?.startsWith('/find'))
+        return html(res, `찾음 ${decodeURIComponent(req.url.split('q=')[1] ?? '')}`);
+      html(res, '<form action="/find"><label>검색어 <input name=q></label><button>검색</button></form>');
+    });
+    const b = managerOf();
+    try {
+      const p = await b.manager.session(1, 'assistant');
+      await p.open(await b.url(s.port, '/'));
+      const read = await p.read();
+      const q = read.match(/textbox "검색어" \[ref=(\w+)\]/)?.[1] ?? '';
+      const btn = read.match(/button "검색" \[ref=(\w+)\]/)?.[1] ?? '';
+      const ok = (r: string) => ({
+        target: targetText(p.refOf(r)?.item as RefItem),
+        snap: p.refOf(r)?.snap ?? '',
+      });
+      const before = ok(btn);
+      // 제출 버튼 승인을 기다리는 사이 봇이 입력하면 그 승인은 쓸 수 없다(읽기 id가 바뀐다).
+      await p.type(q, ok(q).target, ok(q).snap, '서울', false);
+      await assert.rejects(p.click(btn, before.target, before.snap), (e: AppError) => e.code === 'stale');
+      // 입력한 뒤 받은 승인: 버튼 설명(주변 글)은 입력값 때문에 바뀌지 않는다.
+      const after = ok(btn);
+      assert.equal(after.target, before.target);
+      // 그 승인 뒤 페이지가 값을 바꾸면 다른 내용이 제출되니 누르지 않는다.
+      const page = (p as unknown as { context: { pages(): import('playwright').Page[] } }).context.pages()[0];
+      await page?.evaluate(() => {
+        const input = document.querySelector('input');
+        if (input) input.value = '부산';
+      });
+      await assert.rejects(p.click(btn, after.target, after.snap), (e: AppError) => e.code === 'changed');
+      assert.equal(
+        s.hits.some((h) => h.includes('/find')),
+        false,
+      );
+      await page?.evaluate(() => {
+        const input = document.querySelector('input');
+        if (input) input.value = '서울';
+      });
+      assert.match(await p.click(btn, after.target, after.snap), /찾음 서울/);
+    } finally {
+      await b.done();
+      await s.close();
+    }
+  },
+);
 
 test(
   '실제 브라우저: 확인하지 못한 입력칸(51번째부터)은 비밀번호 여부를 모름으로 두고, 좁혀 읽으면 확인한다',
