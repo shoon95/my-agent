@@ -641,6 +641,8 @@ test(
           res,
           '<form action="/buy"><select name=plan><option value=paid selected disabled>유료</option></select><button>주문</button></form>',
         );
+      if (req.url === '/order-empty')
+        return html(res, '<base href="/free/"><form action="/free/"><button>주문</button></form>');
       if (req.url === '/order-base')
         return html(res, '<base href="/free/"><form action="buy"><button>주문</button></form>');
       if (req.url === '/order-formaction')
@@ -783,6 +785,10 @@ test(
       // 상대 주소는 그대로여도 기준 주소(<base>)가 바뀌어 실제 목적지가 바뀌면 누르지 않는다.
       await flip('/order-base', () => {
         document.querySelector('base')?.setAttribute('href', '/paid/');
+      });
+      // 빈 제출 주소는 기준 주소가 아니라 문서 URL로 간다. 기준 주소와 같던 주소가 승인 뒤 비면 누르지 않는다.
+      await flip('/order-empty', () => {
+        document.querySelector('form')?.setAttribute('action', '');
       });
       // 열린 Shadow DOM 안의 입력칸 값이 바뀌어도 누르지 않는다.
       await flip('/order-shadow', () => {

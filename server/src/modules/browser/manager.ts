@@ -500,7 +500,9 @@ async function formState(page: Page): Promise<string | null> {
       // 주소 속성은 기준 주소(<base>)로 풀어 실제 목적지를 넣는다. baseURI도 칸 이름에 가려지지 않게 Node.prototype에서 읽는다.
       const baseOf = Object.getOwnPropertyDescriptor(Node.prototype, 'baseURI')?.get;
       const URLS = new Set(['action', 'formaction']);
+      // 빈 제출 주소는 기준 주소가 아니라 그 문서의 URL로 보낸다(HTML 폼 제출 규칙).
       const resolve = (e: Element, v: string) => {
+        if (v === '') return e.ownerDocument.URL;
         try {
           return new URL(v, baseOf?.call(e) as string).href;
         } catch {
