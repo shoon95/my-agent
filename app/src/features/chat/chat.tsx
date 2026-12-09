@@ -71,14 +71,12 @@ function Scoped({ children }: { children: ReactNode }) {
         );
         // 기다리는 로그인 요청, 끊긴 사이 값을 넣는 중이던 요청(결과 이벤트가 이어서 온다), 최근 요청(끊긴 사이 끝난 요청의 결과를
         // 숨겨 둔 카드에 채운다. 처음 보는 끝난 요청은 카드로 끼어들지 않는다).
-        Promise.all([
-          loginsApi.list(token, { status: 'pending' }),
-          loginsApi.list(token, { status: 'answered' }),
-          loginsApi.list(token, { limit: 50 }),
-        ]).then(
-          (res) => dispatch({ type: 'logins', epoch: at, requests: res.flatMap((r) => r.requests) }),
-          () => {},
-        );
+        // 조회마다 따로 넣는다(요청마다 덮어쓰므로 순서와 상관없고, 하나가 실패해도 나머지는 보인다).
+        for (const opts of [{ status: 'pending' as const }, { status: 'answered' as const }, { limit: 50 }])
+          loginsApi.list(token, opts).then(
+            ({ requests }) => dispatch({ type: 'logins', epoch: at, requests }),
+            () => {},
+          );
       },
       onUnauthorized: () => void signOut(),
     });
