@@ -187,3 +187,20 @@ test('복제 이름은 "<이름> 사본"이고 길면 앞 이름을 줄이며, �
   assert.equal(cloneNotice(2), '복제했어요. 예약 2개는 꺼진 채로 옮겼어요. 대화와 기억은 옮기지 않았어요.');
   assert.equal(cloneNotice(0), '복제했어요. 대화와 기억은 옮기지 않았어요.');
 });
+
+test('봇 브라우저 도구도 서버가 모든 봇에 기본 단계로 열어 두므로, 적지 않았으면 기본 단계로 보이고 끔으로 적으면 꺼진다', () => {
+  const withBrowser: BotOptions = {
+    ...options,
+    tools: [
+      ...options.tools,
+      { name: 'mcp__browser__browser_read', label: '브라우저 읽기', summary: '', default: 'always', floor: 'always' },
+      { name: 'mcp__browser__browser_click', label: '브라우저 누르기', summary: '', default: 'review', floor: 'review' },
+    ],
+  };
+  const l = levelsOf(bot().tools, withBrowser);
+  assert.equal(l.mcp__browser__browser_read, 'always');
+  assert.equal(l.mcp__browser__browser_click, 'review');
+  const off = levelsOf([{ name: 'mcp__browser__browser_click', level: 'block' }], withBrowser);
+  assert.equal(off.mcp__browser__browser_click, 'block');
+});
+
