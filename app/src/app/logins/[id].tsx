@@ -19,6 +19,8 @@ export default function SavedLoginScreen() {
   const [confirm, setConfirm] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 가려진 채 지웠으면 다시 읽기를 기다리지 않고 바로 '없는 저장 로그인'으로 보인다(다시 읽기가 실패해도).
+  const [removed, setRemoved] = useState(false);
   // 화면이 다시 그려지기 전에 두 번 눌러도 한 번만 지우고 한 번만 돌아간다.
   const busy = useRef(false);
   // 지우는 사이 사용자가 뒤로 가 이 화면이 닫혔거나 가려졌으면, 응답이 와도 다시 뒤로 가지 않는다.
@@ -41,11 +43,11 @@ export default function SavedLoginScreen() {
     if (next === 'back') return goBack('/logins');
     if (next === 'stay') return;
     if (next === 'refresh') {
-      // 가려진 채 지웠다: 확인창·로딩을 풀고 다시 읽어, 돌아오면 '없는 저장 로그인' 안내가 보이게 한다.
+      // 가려진 채 지웠다: 확인창·로딩을 풀고 지운 것으로 표시해, 돌아오면 '없는 저장 로그인' 안내가 보이게 한다.
       setConfirm(false);
       setRemoving(false);
       busy.current = false;
-      reload();
+      setRemoved(true);
       return;
     }
     setError('지우지 못했어요. 다시 해 주세요.');
@@ -58,7 +60,7 @@ export default function SavedLoginScreen() {
     setConfirm(open);
   }
 
-  const l = data?.login;
+  const l = removed ? undefined : data?.login;
   const state = l ? savedState(l) : null;
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>

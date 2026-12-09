@@ -273,7 +273,10 @@ test('지우기 뒤 이동: 상세 화면이 아직 보일 때만 뒤로 가고,
   assert.match(screen, /afterRemove\(await removeSaved\(\), shown\.current, nav\.isFocused\(\)\)/);
   // 가려진 채 지웠으면 확인창·로딩·두 번 누름 막기를 풀고 다시 읽는다.
   const refresh = screen.slice(screen.indexOf("if (next === 'refresh')"), screen.indexOf("setError('지우지"));
-  for (const step of ['setConfirm(false)', 'setRemoving(false)', 'busy.current = false', 'reload()'])
+  for (const step of ['setConfirm(false)', 'setRemoving(false)', 'busy.current = false', 'setRemoved(true)'])
     assert.ok(refresh.includes(step), `refresh에서 ${step}`);
+  // 지운 것으로 표시하면 다시 읽기 결과와 상관없이 상세 대신 '없는 저장 로그인' 안내가 보인다.
+  assert.match(screen, /const l = removed \? undefined : data\?\.login;/);
+  assert.match(screen, /!l \? \(\s*<Text[^>]*>없는 저장 로그인이에요/);
   assert.doesNotMatch(screen, /if \(await removeSaved\(\)\) return goBack/);
 });
