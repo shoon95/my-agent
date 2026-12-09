@@ -103,8 +103,8 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       return logins === state.logins ? state : { ...state, logins };
     }
     case 'reset': {
-      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인, 끝나지 않은 로그인 요청을 지운다.
-      // REST 응답(runs·tasks·approvals·logins)이 다시 채운다.
+      // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인을 지우고, 끝나지 않은 로그인 요청은 숨긴다
+      // (본 기록은 남겨 REST가 끝난 상태를 주면 원래 카드에 보인다). REST 응답(runs·tasks·approvals·logins)이 다시 채운다.
       const next = mapThreads(state, (t) => ({ ...t, loaded: false, live: {}, ended: [], tasks: finishedTasks(t.tasks) }));
       return { ...next, epoch: state.epoch + 1, approvals: dropPending(state.approvals), logins: dropActive(state.logins) };
     }
@@ -115,13 +115,14 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
   if (!raw || typeof raw !== 'object') return state;
   const d = raw as EventData;
   if (typeof d.botId !== 'string') return state;
-  // 단톡방 실행: 실행 id를 기억하고, 그 실행(또는 roomId가 붙은 이벤트)의 글 조각·결과·오류는 1:1 대화에 넣지 않는다(승인·할 일은 받는다).
+  // 단톡방 실행: 실행 id를 기억하고, 그 실행(또는 roomId가 붙은 이벤트)의 글 조각·결과·오류는 1:1 대화에 넣지 않는다
+  // (승인·할 일·로그인 요청·로그인 멈춤은 받는다. 단톡방 봇도 사용자 답을 기다린다).
   if (name === 'run' && d.run && d.run.roomId != null) {
     const ended = d.run.status === 'done' || d.run.status === 'failed';
     const roomRuns = ended ? state.roomRuns.filter((id) => id !== d.run?.id) : addRoomRuns(state.roomRuns, [d.run.id]);
     return { ...state, roomRuns };
   }
-  if (name !== 'approval' && name !== 'task' && (typeof d.roomId === 'number' || state.roomRuns.includes(d.runId))) return state;
+  if (!ROOM_PASS.has(name) && (typeof d.roomId === 'number' || state.roomRuns.includes(d.runId))) return state;
   switch (name) {
     case 'user':
       if (!d.message || typeof d.message !== 'object') return state;
@@ -174,6 +175,9 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
       return state;
   }
 }
+
+/** 단톡방 실행에서 와도 받는 이벤트 */
+const ROOM_PASS = new Set(['approval', 'task', 'login_request', 'login_blocked']);
 
 function update(state: ChatState, botId: string, fn: (t: Thread) => Thread): ChatState {
   return { ...state, threads: { ...state.threads, [botId]: fn(state.threads[botId] ?? emptyThread) } };

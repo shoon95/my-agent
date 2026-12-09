@@ -63,11 +63,14 @@ test('연속 실패로 멈추면(login_blocked) 같은 봇·사이트 카드에 
   assert.equal(reduce(s, { type: 'event', name: 'login_request', data: { botId: 'assistant', request: { id: 'x' } } }), s);
 });
 
-test('reset은 끝나지 않은 요청만 지우고, reset 전 응답의 기다림·넣는 중은 버리며 끝난 상태는 받는다', () => {
+test('reset은 끝나지 않은 요청만 숨기고, reset 전 응답의 기다림·넣는 중은 버리며 끝난 상태는 받는다', () => {
   const s = play([ev(req(1)), ev(req(2, 'answered')), ev(req(3, 'denied')), { type: 'reset' }]);
-  assert.deepEqual(Object.keys(s.logins), ['3']); // 끝난 요청만 남는다
+  // 끝나지 않은 요청(1·2)은 숨기고(상태 모름), 끝난 요청(3)은 그대로 둔다.
+  assert.deepEqual(Object.values(s.logins).map((r) => [r.id, !!r.stale]), [[1, true], [2, true], [3, false]]);
+  assert.deepEqual(pendingLogins(s.logins), []);
+  assert.deepEqual(threadLogins(s.logins, 'assistant'), []);
   const t = play([ev(req(1)), ev(req(3)), ev(req(3, 'denied')), { type: 'reset' }]);
-  assert.deepEqual(Object.keys(t.logins), ['3']);
+  assert.deepEqual(threadLogins(t.logins, 'assistant').map((r) => r.id), [3]);
 
   assert.equal(reduce(t, { type: 'logins', epoch: t.epoch - 1, requests: [req(4)] }), t);
   const late = reduce(t, { type: 'logins', epoch: t.epoch - 1, requests: [req(4, 'expired')] });
@@ -76,6 +79,37 @@ test('reset은 끝나지 않은 요청만 지우고, reset 전 응답의 기다�
 
   const fresh = reduce(t, { type: 'logins', epoch: t.epoch, requests: [req(5), req(6, 'answered')] });
   assert.deepEqual(threadLogins(fresh.logins, 'assistant').map((r) => r.id), [3, 5, 6]);
+});
+
+test('reset 전에 본 요청이 끊긴 사이 끝났으면, 다시 읽은 결과가 원래 카드로 보인다', () => {
+  // 비밀번호를 보내 넣는 중(answered)일 때 끊겼고, 그 사이 실패했다.
+  const s = play([ev(req(2)), ev(req(2, 'answered')), { type: 'reset' }]);
+  assert.deepEqual(threadLogins(s.logins, 'assistant'), []);
+  const after = reduce(s, { type: 'logins', epoch: s.epoch, requests: [req(2, 'failed', { failures: 1 })] });
+  assert.deepEqual(threadLogins(after.logins, 'assistant').map((r) => [r.id, r.status]), [[2, 'failed']]);
+  assert.deepEqual(screenLogins(after.logins).map((r) => r.id), [2]);
+  // reset 전에 보낸 응답이라도 끝난 상태면 받는다.
+  const late = reduce(s, { type: 'logins', epoch: s.epoch - 1, requests: [req(2, 'succeeded')] });
+  assert.equal(threadLogins(late.logins, 'assistant')[0]?.status, 'succeeded');
+  // 아직 넣는 중이면 다시 보인다.
+  const still = reduce(s, { type: 'logins', epoch: s.epoch, requests: [req(2, 'answered')] });
+  assert.deepEqual(threadLogins(still.logins, 'assistant').map((r) => r.status), ['answered']);
+});
+
+test('단톡방 실행의 로그인 요청과 멈춤도 받는다(봇이 답을 기다린다)', () => {
+  const roomRun: ChatAction = {
+    type: 'event',
+    name: 'run',
+    data: { botId: 'assistant', runId: 7, run: { id: 7, status: 'running', roomId: 3 } },
+  };
+  const s = play([roomRun, ev(req(1))]);
+  assert.deepEqual(pendingLogins(s.logins).map((r) => r.id), [1]);
+  const blocked = reduce(s, {
+    type: 'event',
+    name: 'login_blocked',
+    data: { botId: 'assistant', runId: 7, roomId: 3, login: { botId: 'assistant', origin: req(1).origin } },
+  });
+  assert.equal(blocked.logins[1].blocked, true);
 });
 
 test('만료 시각이 지나면 알림 전이라도 만료로 보이고, 승인 화면은 끝나지 않은 요청을 먼저 보인다', () => {
@@ -106,7 +140,11 @@ test('값 검사: 아이디 칸이 있을 때만 아이디가 필요하고, 코�
   const pwOnly = req(1, 'pending', { fields: [{ name: 'password', label: '' }] });
   assert.deepEqual(toAnswer(pwOnly, { ...filled, username: '' }), { body: { username: '', password: SECRETS.password, save: 'session' } });
   assert.equal(fieldLabel(pwOnly, 'password'), '비밀번호');
-  assert.equal(fieldLabel(req(1, 'pending', { fields: [{ name: 'username', label: '이메일' }] }), 'username'), '이메일');
+  // 칸 이름은 앱이 정한다. 사이트가 붙인 이름은 출처를 밝혀 뒤에 붙인다.
+  assert.equal(fieldLabel(req(1, 'pending', { fields: [{ name: 'username', label: '이메일' }] }), 'username'), '아이디 (사이트 표기: 이메일)');
+  assert.equal(fieldLabel(req(1), 'username'), '아이디');
+  // 사이트가 아이디 칸에 '비밀번호'라고 붙여도 칸 이름은 아이디다.
+  assert.match(fieldLabel(req(1, 'pending', { fields: [{ name: 'username', label: '비밀번호' }] }), 'username'), /^아이디 /);
   assert.ok('error' in toAnswer(req(1), { ...filled, password: 'x'.repeat(513) }));
 
   const code = req(2, 'pending', { kind: 'code', fields: [{ name: 'code', label: '인증 코드' }] });

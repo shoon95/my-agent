@@ -4,7 +4,8 @@ import type { LoginRequest, LoginRequestStatus, SavedLogin } from './api';
  * 앱이 들고 있는 로그인 요청 한 건(값은 없다).
  * seen: 기다리거나 넣는 중인 상태로 받은 적이 있는지. 대화와 승인 화면은 이런 요청만 보여 준다.
  */
-export type LoginEntry = LoginRequest & { seen: boolean };
+/** seen: 기다리거나 넣는 중일 때 본 요청(카드로 보인다). stale: 끊겼다 다시 이어져 지금 상태를 모른다(숨기고, 다음 응답이 채운다). */
+export type LoginEntry = LoginRequest & { seen: boolean; stale?: boolean };
 
 export type LoginMap = Record<number, LoginEntry>;
 
@@ -36,8 +37,9 @@ export function upsertLogin(map: LoginMap, r: unknown, fresh = true): LoginMap {
   if (!isLoginRequest(r)) return map;
   if (!fresh && isActive(r.status)) return map;
   const prev = map[r.id];
-  if (prev && STEP[r.status] < STEP[prev.status]) return map;
-  if (prev && STEP[prev.status] === 2) return map;
+  // 상태를 모르는(stale) 요청은 순서 검사 없이 새 상태로 채운다. 본 기록(seen)은 이어받는다.
+  if (prev && !prev.stale && STEP[r.status] < STEP[prev.status]) return map;
+  if (prev && !prev.stale && STEP[prev.status] === 2) return map;
   return { ...map, [r.id]: { ...r, seen: !!prev?.seen || isActive(r.status) } };
 }
 
@@ -57,9 +59,14 @@ export function markBlocked(map: LoginMap, login: unknown): LoginMap {
   return next;
 }
 
-/** 끊긴 사이 무엇이 됐는지 모르니 끝나지 않은 요청을 지운다. 목록(REST)이 다시 채운다. */
+/**
+ * 끊긴 사이 무엇이 됐는지 모르니 끝나지 않은 요청을 숨긴다(stale). 목록(REST)이나 이벤트가 지금 상태로 채운다.
+ * 지우지 않고 본 기록을 남겨서, 그 사이 끝난 요청(예: 넣는 중 → 실패)도 원래 카드로 결과를 보인다.
+ */
 export function dropActive(map: LoginMap): LoginMap {
-  return Object.fromEntries(Object.entries(map).filter(([, r]) => !isActive(r.status)));
+  let next = map;
+  for (const r of Object.values(map)) if (isActive(r.status) && !r.stale) next = { ...next, [r.id]: { ...r, stale: true } };
+  return next;
 }
 
 /** 화면에 보일 상태. 만료 시각이 지났으면 서버 알림이 오기 전이라도 만료로 보인다. */
@@ -70,18 +77,18 @@ export function shownLoginStatus(r: LoginRequest, now: number): LoginRequestStat
 /** 기다리는 요청. 먼저 만료되는 것부터 */
 export function pendingLogins(map: LoginMap): LoginEntry[] {
   return Object.values(map)
-    .filter((r) => r.status === 'pending')
+    .filter((r) => r.status === 'pending' && !r.stale)
     .sort((x, y) => x.expiresAt - y.expiresAt || x.id - y.id);
 }
 
 /** 봇 대화에 보일 요청: 기다리거나 넣는 중으로 본 적이 있는 이 봇의 요청 */
 export function threadLogins(map: LoginMap, botId: string): LoginEntry[] {
-  return Object.values(map).filter((r) => r.seen && r.botId === botId);
+  return Object.values(map).filter((r) => r.seen && !r.stale && r.botId === botId);
 }
 
 /** 승인 화면에 보일 요청: 끝나지 않은 것 먼저(만료 순), 이어서 이번에 본 끝난 요청을 최근 것부터 limit개 */
 export function screenLogins(map: LoginMap, limit = 5): LoginEntry[] {
-  const all = Object.values(map).filter((r) => r.seen);
+  const all = Object.values(map).filter((r) => r.seen && !r.stale);
   const active = all.filter((r) => isActive(r.status)).sort((x, y) => x.expiresAt - y.expiresAt || x.id - y.id);
   const done = all
     .filter((r) => !isActive(r.status))
