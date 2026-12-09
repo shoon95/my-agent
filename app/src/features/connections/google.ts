@@ -29,7 +29,9 @@ const SCOPE = 'https://www.googleapis.com/auth/';
 export const GOOGLE_SERVICES = [
   { label: '캘린더', scopes: ['calendar.events'] },
   { label: '메일', scopes: ['gmail.readonly', 'gmail.compose'] },
-  { label: '드라이브', scopes: ['drive.readonly', 'drive.file'] },
+  // 드라이브는 읽기·고치기·휴지통까지 쓰는 전체 범위 하나다. 예전 범위(drive.readonly·drive.file)만 허락한 연결은
+  // 고치기·지우기를 못 해서 빠진 것으로 보고 다시 로그인을 안내한다.
+  { label: '드라이브', scopes: ['drive'] },
 ] as const;
 
 /** 허락받지 못한 서비스 이름. 서버가 범위를 모르면(예전 서버·아직 갱신 전인 예전 연결) 빈 목록 */
@@ -88,7 +90,7 @@ export function connectionView(c: Pick<Connection, 'kind' | 'oauth'>, problem: F
 
 /** Google 도구 설명 아래에 두는 승인 안내 */
 export const GOOGLE_APPROVAL_TEXT =
-  '일정 만들기·바꾸기·지우기와 메일 보내기는 언제나 앱에서 내 승인을 받은 뒤에 해요. 메일 초안과 드라이브에 파일 올리기도 처음에는 승인을 받아요.';
+  '일정 만들기·바꾸기·지우기, 메일 보내기, 드라이브 파일 고치기·지우기는 언제나 앱에서 내 승인을 받은 뒤에 해요. 메일 초안과 드라이브에 파일 올리기도 처음에는 승인을 받아요.';
 
 /** 도구에 붙이는 표시. MCP는 예전 그대로, Google은 읽기 전용 아니면 모두 승인 필요(서버가 하한을 승인으로 둔다) */
 export function toolTagFor(kind: Connection['kind'], t: McpTool): { label: string; strong: boolean } | null {

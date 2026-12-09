@@ -89,7 +89,10 @@ const granted = (...drop: string[]) => conn({ oauth: { ...ok, scopes: ['openid',
 test('빠진 권한: 동의 화면에서 뺀 서비스만 알리고, 범위를 모르면(예전 서버·예전 연결) 알리지 않는다', () => {
   assert.deepEqual(missingServices(granted()), []);
   assert.deepEqual(missingServices(granted('gmail.compose')), ['메일']);
-  assert.deepEqual(missingServices(granted('calendar.events', 'drive.readonly', 'drive.file')), ['캘린더', '드라이브']);
+  assert.deepEqual(missingServices(granted('calendar.events', 'drive')), ['캘린더', '드라이브']);
+  // 드라이브 고치기·지우기가 생기기 전에 연결해 읽기·새 파일 범위만 허락한 연결
+  const oldDrive = ['https://www.googleapis.com/auth/drive.readonly', 'https://www.googleapis.com/auth/drive.file'];
+  assert.deepEqual(missingServices(conn({ oauth: { ...ok, scopes: ['openid', ...ALL.filter((x) => !x.endsWith('/drive')), ...oldDrive] } })), ['드라이브']);
   // Gmail·드라이브가 생기기 전에 연결해 캘린더만 허락한 연결
   assert.deepEqual(missingServices(conn({ oauth: { ...ok, scopes: ['openid', 'https://www.googleapis.com/auth/calendar.events'] } })), ['메일', '드라이브']);
   assert.deepEqual(missingServices(conn({ oauth: ok })), []);
@@ -100,7 +103,7 @@ test('빠진 권한: 동의 화면에서 뺀 서비스만 알리고, 범위를 �
 });
 
 test('빠진 권한 화면: 목록은 "권한 일부", 연결 화면은 안내와 함께 다시 로그인 버튼을 앞에(다시 로그인 필요가 먼저)', () => {
-  assert.deepEqual(rowView(granted('drive.file')).tag, { label: '권한 일부', strong: false });
+  assert.deepEqual(rowView(granted('drive')).tag, { label: '권한 일부', strong: false });
   assert.equal(rowView(granted()).tag, null);
   const v = connectionView(granted('gmail.readonly'), null);
   assert.deepEqual([v.status, v.login, v.loginPrimary, v.disconnect], ['권한 일부', '다시 로그인', true, true]);
