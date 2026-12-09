@@ -824,6 +824,32 @@ test('X16 응답을 기다린 시간: 갱신 응답을 기다리는 사이 만�
   assert.match(logged.join('\n'), new RegExp(`#${id}\\)을 이번 실행에서 뺐어요: oauth_token_expired`));
 });
 
+test('X17 코드 교환을 기다린 시간: 교환이 늦고 이어지는 갱신이 실패하면 만료된 토큰으로 도구 목록을 받지 않는다', async () => {
+  const id = await newConnection('늦은 교환');
+  // 수명 1초 토큰을 1.2초 걸려 받았고, 곧바로 한 갱신도 503이다.
+  Object.assign(fake, { ttl: 1, refresh: 'error' });
+  fake.slow.code = 1200;
+  try {
+    const done = await call('GET', (await login(id)).callback, '');
+    // 로그인 시작 때 찾기로 부른 /mcp는 빼고, 마무리 뒤 도구 목록 요청만 센다.
+    const before = fake.paths.filter((x) => x === '/mcp').length;
+    const res = await finish(id, handleOf(done.location));
+    assert.equal(res.status, 200);
+    assert.match(
+      String((res.json.toolsError as { code?: string } | null)?.code),
+      /^oauth_token_(failed|expired)$/,
+    );
+    assert.equal(
+      fake.paths.filter((x) => x === '/mcp').length,
+      before,
+      '만료된 토큰으로 MCP를 부르지 않는다',
+    );
+  } finally {
+    Object.assign(fake, { ttl: 3600, refresh: 'ok' });
+    fake.slow.code = 0;
+  }
+});
+
 /** 토큰 주소 흉내. 받은 Host 헤더를 기록하고 body를 그대로 답한다. */
 async function tokenServer(body: () => Record<string, unknown>) {
   const hosts: string[] = [];

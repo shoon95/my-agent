@@ -276,6 +276,7 @@ export class ConnectionStore {
    * (늦게 온 토큰으로 다시 붙이지 않고, 받은 토큰은 인가 서버에 폐기를 알린다).
    */
   async oauthFinish(p: PendingLogin, code: string, now = Date.now()): Promise<ToolsResult> {
+    const started = Date.now();
     const r = this.row(p.connectionId);
     if (!r || p.userId !== this.userId) throw notFound();
     const latest = () => this.authGen(r.id) === p.generation && this.attempts.get(r.id) === p.attempt;
@@ -307,7 +308,8 @@ export class ConnectionStore {
       void this.revokeQuietly({ meta: { server: p.server }, secret: { ...t, client: p.client } });
       throw e;
     }
-    return this.refresh(r.id, now);
+    // 코드 교환을 기다린 시간만큼 기준 시각을 늦춰 첫 도구 목록 요청의 만료 판정에 쓴다.
+    return this.refresh(r.id, now + Math.max(0, Date.now() - started));
   }
 
   /**
