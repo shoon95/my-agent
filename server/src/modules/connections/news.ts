@@ -13,8 +13,7 @@ import { toolName } from './kit.ts';
  * 먼저 말할지 판단할 때 보는 Google 새 소식: since < 시각 <= until 사이에 받은 메일과 새로 생기거나 바뀐 일정.
  * 읽기만 한다(모델을 부르지 않는다). 메일·일정 글은 바깥 글이라 부르는 쪽이 자료 경계 안에 넣는다.
  */
-/** upTo: 바깥 소식을 이 시각까지만 다 읽었다(다음 확인은 거기서부터). */
-export type OutsideItem = { at: number; line: string; upTo?: number };
+export type OutsideItem = { at: number; line: string };
 
 /** 한 번에 판단에 넘기는 메일·일정 수(가장 최근 것부터). 넘으면 몇 개를 뺐는지 한 줄로 알린다. */
 const MAX_ITEMS = 20;
@@ -156,24 +155,11 @@ export async function changedEvents(
   // 가장 최근 변경 MAX_ITEMS개만 넘기고, 뺀 수(와 더 읽지 못한 쪽)를 앞에 한 줄로 알린다.
   const kept = items.slice(-MAX_ITEMS);
   const dropped = items.length - kept.length;
-  // 쪽 상한으로 다 읽지 못했으면 마지막으로 읽은 변경 시각까지만 본 것으로 알린다(upTo). 남은 쪽은 다음 확인이 읽는다.
-  const lastRead = truncated
-    ? Math.max(
-        since,
-        ...raws.map((x) => Date.parse(String((x as { updated?: unknown })?.updated))).filter(Number.isFinite),
-      )
-    : undefined;
-  if (dropped || truncated) {
-    const parts = [
-      dropped ? `앞의 ${dropped}건은 생략` : '',
-      truncated ? '나머지는 다음 확인에서 이어 읽음' : '',
-    ];
+  if ((dropped || truncated) && kept.length)
     kept.unshift({
-      at: kept.length ? kept[0].at - 1 : (lastRead ?? until),
-      line: `일정이 더 바뀌었어요(${parts.filter(Boolean).join(', ')})`,
-      ...(lastRead !== undefined ? { upTo: lastRead } : {}),
+      at: kept[0].at - 1,
+      line: `일정이 더 바뀌었어요(${[dropped ? `앞의 ${dropped}건은 생략` : '', truncated ? '더 있음' : ''].filter(Boolean).join(', ')})`,
     });
-  }
   return kept;
 }
 

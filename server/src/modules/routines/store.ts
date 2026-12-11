@@ -558,11 +558,7 @@ export class RoutineScheduler {
       const items = await this.opts.outsideNews(r.userId, bare(r), since, until);
       return items
         .filter((i) => i.at > since && i.at <= until)
-        .map((i) => ({
-          at: i.at,
-          line: `- ${when(i.at, this.opts.timeZone)} ${clip(i.line)}`,
-          ...(i.upTo !== undefined ? { upTo: i.upTo } : {}),
-        }));
+        .map((i) => ({ at: i.at, line: `- ${when(i.at, this.opts.timeZone)} ${clip(i.line)}` }));
     } catch (e) {
       console.warn(`루틴 ${r.id} 바깥 새 소식을 읽지 못했어요:`, (e as Error).name);
       return [];
@@ -687,11 +683,6 @@ export class RoutineScheduler {
     }
     // DB 새 소식과 바깥 새 소식(메일·일정)을 시각 순서로 합친다. 바깥 것은 미리 받았으면 그것을 쓴다.
     const outside = pre ?? (await this.outside(r, since, until));
-    // 바깥 소식을 다 읽지 못했으면(쪽 상한) 다 읽은 곳까지만 본 것으로 적어, 남은 것을 다음 확인에서 읽는다.
-    const seenTo = Math.min(
-      until,
-      ...outside.flatMap((i) => (i.upTo !== undefined && i.upTo >= since ? [i.upTo] : [])),
-    );
     if (!pre && this.changedWhileReading(r)) {
       this.settle(recId, 'skipped', '메일·일정을 읽는 사이 루틴이 바뀌거나 꺼졌어요.');
       return;
@@ -710,7 +701,7 @@ export class RoutineScheduler {
       return;
     }
     if (!v.speak) {
-      this.markSeen(r.id, seenTo);
+      this.markSeen(r.id, until);
       this.settle(recId, 'silent', '지금은 먼저 알릴 일이 없다고 판단했어요.');
       return;
     }
@@ -722,7 +713,7 @@ export class RoutineScheduler {
     }
     const material = `판단 메모: ${v.about || '(없음)'}\n\n새 소식:\n${news || '- 없음'}`;
     this.send(r, recId, true, undefined, material, (status) => {
-      if (status !== 'failed') this.markSeen(r.id, seenTo);
+      if (status !== 'failed') this.markSeen(r.id, until);
     });
   }
 
