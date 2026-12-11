@@ -152,9 +152,29 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
         kind: FIELDS.kind,
         endAt: FIELDS.endAt,
         enabled: z.boolean().optional().describe('켜기(true)·끄기(false)'),
+        current: z
+          .object({ name: z.string(), instruction: z.string(), botId: z.string(), enabled: z.boolean() })
+          .optional()
+          .describe('넣지 않는다. 서버가 검토용으로 지금 예약을 채운다.'),
       },
       async (a) =>
         attempt(() => {
+          // 검토·승인한 뒤 실행 전에 예약이 바뀌었으면, 본 것과 다른 예약을 바꾸지 않도록 멈춘다.
+          const now = ctx.store.get(routineId(a.id));
+          const seen = a.current;
+          if (
+            seen &&
+            now &&
+            (seen.name !== now.name ||
+              seen.instruction !== now.instruction ||
+              seen.botId !== now.botId ||
+              seen.enabled !== now.enabled)
+          )
+            throw new AppError(
+              'conflict',
+              'changed',
+              '확인하는 사이 예약이 바뀌었어요. routine_list로 다시 보고 해 주세요.',
+            );
           const r = ctx.store.update(routineId(a.id), fields(a, ctx.timeZone));
           return `루틴을 바꿨어요.\n${routineLine(r, ctx.timeZone)}`;
         }),

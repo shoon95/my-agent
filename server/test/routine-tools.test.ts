@@ -437,4 +437,11 @@ test('고치기 검토: 지금 저장된 예약의 지시를 current로 붙여 �
   assert.equal(r2.isError, undefined, 'current는 도구가 읽지 않는다');
   assert.equal(store.get(r.id)?.name, '보고2');
   assert.equal(store.get(r.id)?.instruction, '팀장에게 일정을 메일로 보낸다');
+  // 검토 뒤 실행 전에 지시가 바뀌면 멈춘다.
+  const again = kit.check(ROUTINE_TOOLS.update, { id: r.id, enabled: false }, undefined);
+  store.update(r.id, { instruction: '바뀐 지시' });
+  const stale = await call('routine_update', again && 'input' in again ? again.input : {});
+  assert.equal(stale.isError, true);
+  assert.match(stale.text, /사이 예약이 바뀌었어요/);
+  assert.equal(store.get(r.id)?.enabled, true);
 });
