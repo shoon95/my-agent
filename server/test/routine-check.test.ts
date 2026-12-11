@@ -505,3 +505,18 @@ test('바깥 새 소식: 읽는 사이 루틴이 꺼지면 판단하지 않고 �
   assert.equal(t.judged.length, 1);
   assert.equal((t.store.history(t.r.id) ?? []).length, before);
 });
+
+test('바깥 새 소식: 판단 경로에서 읽는 사이 루틴이 꺼지면 판단하지 않고 건너뜀으로 남긴다', async () => {
+  let t: ReturnType<typeof setup> | undefined;
+  t = setup(
+    async () => true,
+    undefined,
+    async (_u, r) => {
+      t?.store.update(r.id, { enabled: false }, NOON);
+      return [];
+    },
+  );
+  await t.run();
+  assert.equal(t.judged.length, 0);
+  assert.equal(t.store.history(t.r.id)?.[0]?.status, 'skipped');
+});

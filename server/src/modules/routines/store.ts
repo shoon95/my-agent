@@ -547,9 +547,7 @@ export class RoutineScheduler {
     if (since === null) return;
     const items = await this.outside(r, since, now - 1);
     if (!items.length) return;
-    // 읽는 사이 루틴이 지워지거나 꺼지거나 봇이 바뀌었으면 판단하지 않는다.
-    const [cur] = select(this.db, 'id = ?', r.id);
-    if (!cur || cur.kind !== 'check' || cur.botId !== r.botId || (r.enabled && !cur.enabled)) return;
+    if (this.changedWhileReading(r)) return;
     this.begin(r, now, items);
   }
 
@@ -685,6 +683,10 @@ export class RoutineScheduler {
     }
     // DB 새 소식과 바깥 새 소식(메일·일정)을 시각 순서로 합친다. 바깥 것은 미리 받았으면 그것을 쓴다.
     const outside = pre ?? (await this.outside(r, since, until));
+    if (!pre && this.changedWhileReading(r)) {
+      this.settle(recId, 'skipped', '메일·일정을 읽는 사이 루틴이 바뀌거나 꺼졌어요.');
+      return;
+    }
     const news = newsText(
       [...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id), ...outside].sort(
         (a, b) => a.at - b.at,
@@ -713,6 +715,12 @@ export class RoutineScheduler {
     this.send(r, recId, true, undefined, material, (status) => {
       if (status !== 'failed') this.markSeen(r.id, until);
     });
+  }
+
+  /** 바깥 소식을 읽는 사이 루틴이 지워지거나 꺼지거나 check가 아니게 되거나 봇이 바뀌었는지 */
+  private changedWhileReading(r: Owned): boolean {
+    const [cur] = select(this.db, 'id = ?', r.id);
+    return !cur || cur.kind !== 'check' || cur.botId !== r.botId || (r.enabled && !cur.enabled);
   }
 
   /** 판단을 마친 소식의 끝을 적는다. 뒤로 가지 않는다. */
