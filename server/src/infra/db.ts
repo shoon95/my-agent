@@ -393,12 +393,10 @@ export const MIGRATIONS: readonly string[] = [
      UNIQUE (user_id, bot_id, origin)
    );`,
   // 21: 먼저 말 걸기 하루 횟수 상한을 없앤다(비서가 새 소식을 보고 필요할 때만 말한다).
-  //     상한을 0(먼저 말 걸지 않음)으로 둔 회원은 그 선택을 지키려고 루틴을 모두 꺼 둔다(켜는 것은 사용자가 한다).
+  //     예전 상한 값(0 포함)은 옮기지 않는다. 사용자 결정으로 횟수 상한은 어떤 형태로도 남기지 않는다.
   //     check 루틴이 마지막으로 새 소식을 살펴본 때(판단을 마친 소식의 끝, 밀리초). 아직 살펴본 적이 없으면 NULL이다.
   //     루틴 실행 기록이 끝난 때. 오래 돈 실행의 실패를 끝난 때로 새 소식에 넣는다.
-  `UPDATE routines SET enabled = 0, next_run_at = NULL
-     WHERE user_id IN (SELECT user_id FROM user_settings WHERE daily_proactive_max = 0);
-   ALTER TABLE user_settings DROP COLUMN daily_proactive_max;
+  `ALTER TABLE user_settings DROP COLUMN daily_proactive_max;
    ALTER TABLE routines ADD COLUMN seen_at INTEGER;
    ALTER TABLE routine_runs ADD COLUMN ended_at INTEGER;`,
 ];

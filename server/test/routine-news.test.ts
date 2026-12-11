@@ -92,7 +92,7 @@ test('newsText: 많으면 가장 최근 MAX_NEWS개만 넣고 앞의 수를 적�
   assert.equal(newsText([]), '');
 });
 
-test('마이그레이션 21: 먼저 말 걸기 상한을 0으로 둔 회원의 루틴은 꺼 두고, 나머지는 그대로 둔다', () => {
+test('마이그레이션 21: 예전 상한 값(0 포함)과 상관없이 루틴은 그대로 두고 상한 열만 지운다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-mig21-'));
   const old = openDb(dir, MIGRATIONS.slice(0, 20));
   old.exec(`INSERT INTO users(id, email, name, password_hash, created_at) VALUES
@@ -109,9 +109,14 @@ test('마이그레이션 21: 먼저 말 걸기 상한을 0으로 둔 회원의 �
         .all() as object[]
     ).map((r) => ({ ...r })),
     [
-      { u: 1, e: 0, n: null },
+      { u: 1, e: 1, n: 5 },
       { u: 2, e: 1, n: 5 },
     ],
+  );
+  assert.ok(
+    !(db.prepare('PRAGMA table_info(user_settings)').all() as { name: string }[]).some(
+      (c) => c.name === 'daily_proactive_max',
+    ),
   );
   db.close();
 });
