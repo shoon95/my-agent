@@ -18,9 +18,11 @@ export type OutsideItem = { at: number; line: string };
 /** 한 번에 판단에 넘기는 메일·일정 수(가장 최근 것부터). 넘으면 몇 개를 뺐는지 한 줄로 알린다. */
 const MAX_ITEMS = 20;
 /** 일정 목록을 읽을 쪽 수 상한(한 쪽 250개). 바뀐 순서로 오므라 끝까지 읽어야 최근 변경이 남는다. */
-const MAX_PAGES = 4;
+const MAX_PAGES = 20;
 /** 같은 반복 일정의 변경이 이보다 많으면 한 줄로 합친다. */
 const SERIES_MAX = 3;
+/** 반복 일정을 합칠 때도 이 안에 시작하는 회차는 따로 남긴다(가까운 일정의 변화는 알릴 만해서). */
+const NEAR_MS = 48 * 60 * 60_000;
 const MAX_CHARS = 200;
 
 const GMAIL: GoogleRequest['service'] = { name: 'Gmail', errors: {} };
@@ -119,7 +121,7 @@ export async function changedEvents(
   const items: OutsideItem[] = [];
   // 반복 일정을 한꺼번에 고치면 회차마다 한 건씩 온다. 같은 묶음(recurringEventId)이 SERIES_MAX건을 넘을 때만
   // 가장 최근 것 한 줄로 합친다. 그보다 적으면 회차마다 내용이 다를 수 있어 그대로 둔다.
-  const series = new Map<string, OutsideItem[]>();
+  const series = new Map<string, (OutsideItem & { startAt: number })[]>();
   for (const raw of raws) {
     const e = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const at = Date.parse(String(e.updated));
@@ -142,13 +144,21 @@ export async function changedEvents(
     };
     // 취소는 묶음과 따로 늘 한 줄씩 남긴다(장소 변경 등에 묻히지 않게).
     if (group === undefined || e.status === 'cancelled') items.push(item);
-    else series.set(group, [...(series.get(group) ?? []), item]);
+    else
+      series.set(group, [...(series.get(group) ?? []), { ...item, startAt: endAt(e.start, calendarZone) }]);
   }
+  const plain = ({ at, line }: OutsideItem) => ({ at, line });
   for (const list of series.values()) {
-    if (list.length <= SERIES_MAX) items.push(...list);
-    else {
-      const last = list.reduce((a, b) => (b.at >= a.at ? b : a));
-      items.push({ ...last, line: `${last.line} (반복 일정, ${list.length}개 회차가 바뀜)` });
+    if (list.length <= SERIES_MAX) {
+      items.push(...list.map(plain));
+      continue;
+    }
+    const near = list.filter((x) => x.startAt <= until + NEAR_MS);
+    const far = list.filter((x) => !(x.startAt <= until + NEAR_MS));
+    items.push(...near.map(plain));
+    if (far.length) {
+      const last = far.reduce((a, b) => (b.at >= a.at ? b : a));
+      items.push({ at: last.at, line: `${last.line} (반복 일정, ${far.length}개 회차가 바뀜)` });
     }
   }
   items.sort((a, b) => a.at - b.at);

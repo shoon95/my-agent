@@ -315,3 +315,32 @@ test('일정: 쪽 상한까지 읽은 일정이 모두 끝난 것이어도 더 �
     [[T, '일정이 더 바뀌었어요(더 있음)']],
   );
 });
+
+test('일정: 반복 일정을 합칠 때도 48시간 안에 시작하는 회차는 따로 남긴다', async () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const ev = (at: number, start: string) => ({
+    summary: '주간 회의',
+    recurringEventId: 'w',
+    created: iso(at - 9 * 24 * 60 * MIN),
+    updated: iso(at),
+    start: { dateTime: start },
+    end: { dateTime: start.replace('T10', 'T11') },
+  });
+  const g = google(() =>
+    Response.json({
+      items: [
+        ev(SINCE + 1, '2026-12-12T10:00:00+09:00'),
+        ev(SINCE + 2, '2026-12-19T10:00:00+09:00'),
+        ev(SINCE + 3, '2026-12-26T10:00:00+09:00'),
+        ev(SINCE + 4, '2027-01-02T10:00:00+09:00'),
+      ],
+    }),
+  );
+  assert.deepEqual(
+    (await changedEvents(g.deps, SINCE, T, 'Asia/Seoul')).map((i) => i.line),
+    [
+      '일정 바뀜: "주간 회의" 2026-12-12T10:00:00+09:00',
+      '일정 바뀜: "주간 회의" 2027-01-02T10:00:00+09:00 (반복 일정, 3개 회차가 바뀜)',
+    ],
+  );
+});
