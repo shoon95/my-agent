@@ -131,7 +131,9 @@ pstack과 이 문서가 충돌하면 이 문서를 따른다.
 PR을 만든 작성 세션에만 적용한다. 리뷰 봇이 띄운 리뷰어는 이 절을 따르지 않는다.
 
 1. 리뷰는 mate-dev의 공용 리뷰 봇(`~/agent-tools`, 1분 타이머)이 모든 PR에 똑같이 돌린다. 마지막 push 뒤 2분 동안 새 push가 없으면 Gemini와 맥락 없는 Claude가 코드 줄 스레드로 리뷰한다. 체크리스트는 base 브랜치의 `.agents/review/REVIEW.md`다. 초안(draft)과 `hold` 라벨 PR은 리뷰하지 않는다.
-2. Mac에서 올린 PR은 데스크톱 앱의 PR 모니터링(Auto-fix)을 켜서 리뷰 댓글과 CI 실패에 대응한다.
+2. 리뷰 봇은 PR에 댓글만 달고 세션을 깨우지 않는다. 작성 세션은 PR을 열거나 push하면 `.agents/bin/pr-watch <PR>`을 백그라운드 감시(Monitor)로 띄워 새 리뷰·사용자 댓글·CI 결과를 받는다. 감시가 만료되면 다시 띄운다.
+   - 데스크톱 앱의 Auto-fix는 PR 작성자가 앱의 gh 계정일 때만 켜져서, 봇 계정으로 연 PR에는 쓸 수 없다.
+   - `git push`·`gh pr create` 뒤에는 `.claude/settings.json` 훅이 감시를 띄우라고 알린다.
 3. 지적마다 fix·dismiss·ask 중 하나로 정하고 해당 스레드에 답한다. 동의하지 않으면 근거를 달아 토론한다.
    - 답글 다는 법: `gh api -X POST repos/shoon95/my-agent/pulls/<PR>/comments/<스레드 첫 댓글 id>/replies -F body=@<파일>`. mate-dev에서는 `python3 ~/agent-tools/pr_review.py reply <PR> --comment-id <id> --body-file <파일>`(스레드 목록은 `threads <PR>`).
    - 세션이 PR에 다는 모든 글(답글·댓글) 끝에 `<!-- by-claude -->`를 넣는다. shoon95 계정은 사용자만 쓰고, 세션은 봇 계정(shoon-dev-bot)으로 단다. 봇 로그인이 없는 컴퓨터에서 사용자 계정으로 달리더라도 이 표식이 있으면 봇과 리뷰어가 사용자 지시로 보지 않는다.
@@ -154,6 +156,7 @@ PR을 만든 작성 세션에만 적용한다. 리뷰 봇이 띄운 리뷰어는
 | 규칙 | 강제 수단 |
 | --- | --- |
 | PR 크기 상한, branch·key 일치, 화면 증거 | `.agents/bin/workflow guard commit` |
+| push 뒤 리뷰 감시를 띄운다 | `.claude/settings.json` PostToolUse 훅(`.agents/bin/pr-watch-hint`) |
 | 하네스 스크립트 문법과 workflow 회귀 | `.agents/bin/harness-check` (CI `harness` 작업) |
 | server lint·단위 테스트·타입 오류 | `pnpm lint`, `pnpm typecheck`, `pnpm test` (CI `server` 작업) |
 | app 타입 오류·단위 테스트 | `npm run typecheck`, `npm test` (CI `app` 작업) |
