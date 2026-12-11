@@ -406,11 +406,15 @@ test('고치기 검토: 지금 저장된 예약의 지시를 current로 붙여 �
     instruction: '팀장에게 일정을 메일로 보낸다',
     schedule: daily,
   });
-  const checked = kit.check(ROUTINE_TOOLS.update, {
-    id: r.id,
-    enabled: true,
-    current: { instruction: '가짜' },
-  });
+  const checked = kit.check(
+    ROUTINE_TOOLS.update,
+    {
+      id: r.id,
+      enabled: true,
+      current: { instruction: '가짜' },
+    },
+    undefined,
+  );
   assert.deepEqual(checked, {
     input: {
       id: r.id,
@@ -423,7 +427,7 @@ test('고치기 검토: 지금 저장된 예약의 지시를 current로 붙여 �
       },
     },
   });
-  assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: 999, enabled: true }), {
+  assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: 999, enabled: true }, undefined), {
     input: { id: 999, enabled: true },
   });
   const r2 = await call('routine_update', {
