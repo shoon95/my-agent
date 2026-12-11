@@ -462,9 +462,9 @@ export class RoutineScheduler {
   failStale(): void {
     this.db
       .prepare(
-        "UPDATE routine_runs SET status = 'failed', note = '서버가 다시 시작돼서 끝내지 못했어요.' WHERE status = 'running'",
+        "UPDATE routine_runs SET status = 'failed', note = '서버가 다시 시작돼서 끝내지 못했어요.', ended_at = ? WHERE status = 'running'",
       )
-      .run();
+      .run(this.now());
   }
 
   /**
@@ -563,13 +563,18 @@ export class RoutineScheduler {
     return why;
   }
 
-  /** 사용자가 최근 RECENT_CHAT_MS 안에 직접 보낸 메시지가 있는지(어느 봇에게든) */
+  /** 사용자가 최근 RECENT_CHAT_MS 안에 직접 보낸 메시지가 있는지(어느 봇에게든, 단톡방 포함) */
   private chattedRecently(userId: number, now: number): boolean {
+    const since = now - RECENT_CHAT_MS;
     return !!this.db
       .prepare(
-        "SELECT 1 FROM messages WHERE user_id = ? AND role = 'user' AND source = 'chat' AND created_at >= ?",
+        `SELECT 1 FROM messages WHERE user_id = ? AND role = 'user' AND source = 'chat' AND created_at >= ?
+         UNION ALL
+         SELECT 1 FROM room_messages rm JOIN rooms ro ON ro.id = rm.room_id
+           WHERE ro.user_id = ? AND rm.role = 'user' AND rm.created_at >= ?
+         LIMIT 1`,
       )
-      .get(userId, now - RECENT_CHAT_MS);
+      .get(userId, since, userId, since);
   }
 
   /** 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행 수와 check 판단 호출 수. 답을 남겼는지와 상관없이 센다. */
@@ -620,7 +625,8 @@ export class RoutineScheduler {
   /**
    * 새 소식을 모아 판단하고, 말하자면 보낸다.
    * 소식 창은 (마지막으로 살펴본 때, 시작 시각 - 1]이다. 같은 밀리초에 뒤늦게 들어오는 소식은 다음 창에 들어간다.
-   * 판단이 말하지 않기로 했거나 보냈으면 그 창을 본 것으로 적는다. 판단이 실패했거나 보내기 직전에 막혔으면 적지 않고 다음에 다시 본다.
+   * 판단이 말하지 않기로 했거나 보낸 실행이 끝났으면(done·silent) 그 창을 본 것으로 적는다.
+   * 판단이 실패했거나, 보내기 직전에 막혔거나, 보낸 실행이 실패했으면 적지 않고 다음에 다시 본다.
    */
   private async judgeThenSend(r: Owned, recId: number, now: number): Promise<void> {
     const until = now - 1;
@@ -645,9 +651,10 @@ export class RoutineScheduler {
       this.settle(recId, 'skipped', why);
       return;
     }
-    this.markSeen(r.id, until);
     const material = `판단 메모: ${v.about || '(없음)'}\n\n새 소식:\n${news || '- 없음'}`;
-    this.send(r, recId, true, undefined, material);
+    this.send(r, recId, true, undefined, material, (status) => {
+      if (status !== 'failed') this.markSeen(r.id, until);
+    });
   }
 
   /** 판단을 마친 소식의 끝을 적는다. 뒤로 가지 않는다. */
@@ -682,8 +689,16 @@ export class RoutineScheduler {
   /**
    * 지시를 봇의 대화 줄에 넣고, 끝나면 기록(recId)을 닫는다. 웹훅 실행이면 대화에 이벤트 한 줄을 덧붙인다.
    * news는 check 판단이 말하기로 했을 때의 판단 메모와 새 소식이다(프롬프트에 자료로만 넣는다).
+   * settled는 실행이 끝나 기록을 닫은 뒤 그 상태로 부른다(시작하지 못했으면 부르지 않는다).
    */
-  private send(r: Owned, recId: number, proactive: boolean, event?: HookEvent, news?: string): RoutineRun {
+  private send(
+    r: Owned,
+    recId: number,
+    proactive: boolean,
+    event?: HookEvent,
+    news?: string,
+    settled?: (status: RoutineRunStatus) => void,
+  ): RoutineRun {
     let last: Run | undefined;
     let done: Promise<unknown>;
     try {
@@ -713,8 +728,11 @@ export class RoutineScheduler {
       done.then(
         () => {
           // 마지막 run 이벤트가 실행의 끝 상태다. 답 없이 done이면 조용히 끝난 것이다.
-          if (last?.status === 'done') this.settle(recId, last.replyMessageId === null ? 'silent' : 'done');
-          else this.settle(recId, 'failed', last?.error ?? '실행이 끝나지 않았어요.');
+          const rec =
+            last?.status === 'done'
+              ? this.settle(recId, last.replyMessageId === null ? 'silent' : 'done')
+              : this.settle(recId, 'failed', last?.error ?? '실행이 끝나지 않았어요.');
+          settled?.(rec.status);
         },
         (e) => {
           // 실행이 예외로 끝나도 기록을 running으로 두지 않는다(그러면 이 루틴은 서버를 다시 켤 때까지 계속 건너뛴다).
@@ -746,8 +764,8 @@ export class RoutineScheduler {
 
   private settle(id: number, status: RoutineRunStatus, note: string | null = null): RoutineRun {
     this.db
-      .prepare('UPDATE routine_runs SET status = ?, note = ? WHERE id = ?')
-      .run(status, note?.slice(0, MAX_NOTE) ?? null, id);
+      .prepare('UPDATE routine_runs SET status = ?, note = ?, ended_at = ? WHERE id = ?')
+      .run(status, note?.slice(0, MAX_NOTE) ?? null, this.now(), id);
     return this.getRun(id) as RoutineRun;
   }
 

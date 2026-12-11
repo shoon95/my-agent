@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
-import { openDb } from '../src/infra/db.ts';
+import { MIGRATIONS, openDb } from '../src/infra/db.ts';
 import { Store } from '../src/modules/messages/store.ts';
 import { collectNews, MAX_NEWS, newsText } from '../src/modules/routines/news.ts';
 
@@ -50,15 +53,18 @@ test('collectNews: 단톡방, 끝나거나 실패한 맡긴 일, 실패한 답, 
     INSERT INTO room_messages(room_id, seq, role, bot_id, text, created_at) VALUES
       (1, 1, 'user', NULL, '다들 의견?', ${T}), (1, 2, 'bot', 'researcher', '좋아요', ${T}), (1, 3, 'system', NULL, '안내', ${T});
     INSERT INTO tasks(user_id, bot_id, from_bot_id, title, input, status, created_at, updated_at) VALUES
-      (1, 'researcher', 'assistant', '공고 찾기', 'i', 'done', 0, ${T}), (1, 'researcher', 'assistant', '돌던 일', 'i', 'running', 0, ${T});
+      (1, 'researcher', 'assistant', '공고 찾기', 'i', 'done', 0, ${T}),
+      (1, 'researcher', 'assistant', '마감 확인', 'i', 'done', 0, ${T}), (1, 'researcher', 'assistant', '돌던 일', 'i', 'running', 0, ${T});
     INSERT INTO runs(user_id, bot_id, status, user_message_id, error, source, created_at, updated_at) VALUES
       (1, 'researcher', 'failed', 1, '시간 초과', 'chat', 0, ${T}), (1, 'assistant', 'failed', 1, '예약 실패', 'routine', 0, ${T});
     INSERT INTO approvals(user_id, run_id, bot_id, tool, input, reason, status, created_at, expires_at) VALUES
       (1, 1, 'researcher', 'Write', '{}', 'r', 'pending', ${T}, 0), (1, 1, 'researcher', 'Edit', '{}', 'r', 'approved', ${T}, 0);
     INSERT INTO routines(id, user_id, bot_id, name, instruction, schedule, created_at, updated_at) VALUES
       (1, 1, 'assistant', '브리핑', 'i', '{}', 0, 0), (2, 1, 'assistant', '자기', 'i', '{}', 0, 0);
-    INSERT INTO routine_runs(routine_id, status, note, created_at) VALUES
-      (1, 'failed', '봇이 없어요', ${T}), (2, 'failed', '자기 실패', ${T}), (1, 'silent', '조용', ${T});`);
+    INSERT INTO routine_runs(routine_id, status, note, created_at, ended_at) VALUES
+      (1, 'failed', '봇이 없어요', ${T}, NULL), (2, 'failed', '자기 실패', ${T}, NULL), (1, 'silent', '조용', ${T}, NULL),
+      (1, 'failed', '오래 돌다 실패', ${T - 1000}, ${T}), (1, 'failed', '창 뒤에 끝남', ${T}, ${T + 1000});
+    UPDATE tasks SET result = '오늘 18시 마감인 공고가 있어요' WHERE title = '마감 확인';`);
   const text = news(T - 100, T + 100, 2).join('\n');
   for (const s of [
     '단톡방 "팀" 사용자: 다들 의견?',
@@ -67,6 +73,8 @@ test('collectNews: 단톡방, 끝나거나 실패한 맡긴 일, 실패한 답, 
     '리서처의 답이 실패함: 시간 초과',
     '리서처가 Write 승인을 기다림',
     '예약 "브리핑" 실패: 봇이 없어요',
+    '예약 "브리핑" 실패: 오래 돌다 실패',
+    '맡긴 일 "마감 확인": 끝남 — 오늘 18시 마감인 공고가 있어요',
   ])
     assert.ok(text.includes(s), s);
   for (const s of ['안내', '돌던 일', '예약 실패', 'Edit', '자기 실패', '조용'])
@@ -82,4 +90,28 @@ test('newsText: 많으면 가장 최근 MAX_NEWS개만 넣고 앞의 수를 적�
     ['- (앞의 소식 3개는 생략)', '- 3', `- ${MAX_NEWS + 2}`],
   );
   assert.equal(newsText([]), '');
+});
+
+test('마이그레이션 21: 먼저 말 걸기 상한을 0으로 둔 회원의 루틴은 꺼 두고, 나머지는 그대로 둔다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-mig21-'));
+  const old = openDb(dir, MIGRATIONS.slice(0, 20));
+  old.exec(`INSERT INTO users(id, email, name, password_hash, created_at) VALUES
+      (1, 'a@example.invalid', 'a', 'h', 0), (2, 'b@example.invalid', 'b', 'h', 0);
+    INSERT INTO user_settings(user_id, quiet_start, quiet_end, daily_proactive_max) VALUES (1, '23:00', '08:00', 0), (2, '23:00', '08:00', 3);
+    INSERT INTO routines(user_id, bot_id, name, instruction, schedule, enabled, next_run_at, created_at, updated_at) VALUES
+      (1, 'assistant', 'x', 'i', '{}', 1, 5, 0, 0), (2, 'assistant', 'y', 'i', '{}', 1, 5, 0, 0);`);
+  old.close();
+  const db = openDb(dir);
+  assert.deepEqual(
+    (
+      db
+        .prepare('SELECT user_id AS u, enabled AS e, next_run_at AS n FROM routines ORDER BY user_id')
+        .all() as object[]
+    ).map((r) => ({ ...r })),
+    [
+      { u: 1, e: 0, n: null },
+      { u: 2, e: 1, n: 5 },
+    ],
+  );
+  db.close();
 });

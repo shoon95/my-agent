@@ -3,7 +3,7 @@ import type { Db } from '../../infra/db.ts';
 /**
  * 비서가 먼저 말할지 판단할 때 보는 "새 소식": 마지막으로 살펴본 뒤 회원 주변에서 생긴 일이다.
  * - 모든 봇과의 대화(사용자의 말, 봇의 답, 개발 작업 보고)와 단톡방 대화
- * - 봇끼리 맡긴 일의 끝남·실패, 실패한 대화 실행, 아직 기다리는 새 승인 요청, 실패한 예약
+ * - 봇끼리 맡긴 일의 끝남·실패(결과 글 포함), 실패한 대화 실행, 아직 기다리는 새 승인 요청, 실패한 예약(끝난 때 기준)
  * 예약이 남긴 지시·답(source routine·webhook)은 넣지 않는다. 이미 사용자에게 먼저 보낸 것이다.
  * 모델을 부르지 않는 DB 조회만 한다. 소식이 없으면 판단 모델도 부르지 않는다.
  */
@@ -61,12 +61,14 @@ export function collectNews(
   add(
     db
       .prepare(
-        `SELECT t.updated_at AS at, t.title, t.status, ${bot('t', 't.bot_id')} AS bot, ${bot('t', 't.from_bot_id')} AS fromBot
+        `SELECT t.updated_at AS at, t.title, t.status, t.result, ${bot('t', 't.bot_id')} AS bot, ${bot('t', 't.from_bot_id')} AS fromBot
          FROM tasks t WHERE t.user_id = ? AND t.updated_at > ? AND t.updated_at <= ? AND t.status IN ('done', 'failed')
          ORDER BY t.id DESC LIMIT ${MAX_NEWS}`,
       )
       .all(...w),
-    (r) => `${r.fromBot}가 ${r.bot}에게 맡긴 일 "${clip(r.title)}": ${r.status === 'done' ? '끝남' : '실패'}`,
+    (r) =>
+      `${r.fromBot}가 ${r.bot}에게 맡긴 일 "${clip(r.title)}": ${r.status === 'done' ? '끝남' : '실패'}` +
+      (r.result ? ` — ${clip(r.result)}` : ''),
   );
   add(
     db
@@ -91,8 +93,10 @@ export function collectNews(
   add(
     db
       .prepare(
-        `SELECT rr.created_at AS at, ro.name, rr.note FROM routine_runs rr JOIN routines ro ON ro.id = rr.routine_id
-         WHERE ro.user_id = ? AND rr.created_at > ? AND rr.created_at <= ? AND rr.status = 'failed' AND ro.id != ?
+        `SELECT COALESCE(rr.ended_at, rr.created_at) AS at, ro.name, rr.note
+         FROM routine_runs rr JOIN routines ro ON ro.id = rr.routine_id
+         WHERE ro.user_id = ? AND COALESCE(rr.ended_at, rr.created_at) > ? AND COALESCE(rr.ended_at, rr.created_at) <= ?
+           AND rr.status = 'failed' AND ro.id != ?
          ORDER BY rr.id DESC LIMIT ${MAX_NEWS}`,
       )
       .all(...w, skipRoutineId),
