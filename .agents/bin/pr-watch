@@ -6,6 +6,7 @@
 # - 작성자가 리뷰 봇(PR_WATCH_BOTS)이나 저장소 주인이 아닌 글, 세션이 단 글(<!-- by-claude -->)은 내지 않는다.
 # - CI는 다 끝난 결과가 직전에 낸 결과와 다를 때 낸다(새 push, 같은 커밋의 다시 돌리기 모두).
 # - 3분마다 본다. 모든 PR이 merge되거나 닫히면 끝난다. 조회가 5번 연달아 실패한 PR은 알리고 감시에서 뺀다.
+#   뺀 PR이 있으면 실패 코드(1)로 끝난다(모든 PR이 끝난 것과 구별되게).
 # 봇 계정 gh 설정(~/.config/gh-shoon-dev-bot)이 있으면 그것을 쓴다.
 set -uo pipefail
 [ $# -gt 0 ] || { echo "사용: $0 <PR 번호>..." >&2; exit 2; }
@@ -47,8 +48,9 @@ fail() { # PR n의 조회 실패를 알리고, 5번 연달아 실패하면 감�
   local c
   eval "c=\${fails_$1:-0}"; c=$((c + 1)); eval "fails_$1=$c"
   echo "#$1 $2"
-  [ "$c" -ge 5 ] && { echo "#$1 조회가 5번 연달아 실패해 이 PR은 감시에서 빼요."; eval "dead_$1=1"; }
+  [ "$c" -ge 5 ] && { echo "#$1 조회가 5번 연달아 실패해 이 PR은 감시에서 빼요."; eval "dead_$1=1"; dead=1; }
 }
+dead=0
 while true; do
   open=0
   for n in "$@"; do
@@ -61,9 +63,11 @@ while true; do
     fi
     st=${pr%% *} head=${pr#* }
     [ "$st" = OPEN ] && open=1
-    # merge·닫힘은 댓글·CI 조회와 상관없이 한 번 낸다.
-    if [ "$st" = MERGED ] || [ "$st" = CLOSED ]; then
-      [ -f "$seenf.end" ] || { : > "$seenf.end"; [ "$st" = MERGED ] && echo "#$n merge됨" || echo "#$n 닫힘"; }
+    # merge·닫힘은 댓글·CI 조회와 상관없이 상태가 바뀔 때 한 번 낸다(닫혔다 다시 열려 merge되어도 낸다).
+    if [ "$st" != "$(cat "$seenf.end" 2>/dev/null)" ]; then
+      echo "$st" > "$seenf.end"
+      [ "$st" = MERGED ] && echo "#$n merge됨"
+      [ "$st" = CLOSED ] && echo "#$n 닫힘"
     fi
     if ! out=$(events "$n" "$head" 2>&1); then
       fail "$n" "댓글·CI를 읽지 못했어요: $(echo "$out" | tail -1)"
@@ -87,6 +91,6 @@ while true; do
       [ "$fresh" = 1 ] || echo "${line#* }"
     done <<< "$out"
   done
-  [ "$open" = 1 ] || exit 0
+  [ "$open" = 1 ] || exit "$dead"
   sleep "$INTERVAL"
 done
