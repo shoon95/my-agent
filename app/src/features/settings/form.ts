@@ -53,3 +53,15 @@ export function proactiveError(code: string | null, enabled: boolean): string {
   if (code === 'too_many_routines') return '예약이 너무 많아 확인 예약을 만들 수 없어요. 예약 화면에서 쓰지 않는 예약을 지운 뒤 다시 켜 주세요.';
   return enabled ? '켜지 못했어요. 다시 시도해 주세요.' : '바꾸지 못했어요. 다시 시도해 주세요.';
 }
+
+/**
+ * 확인 예약이 없어 보일 때 켜기: 서버 목록을 다시 읽어 있으면 그것을 쓰고, 정말 없을 때만 하나 만든다.
+ * 앞서 만들기 응답만 놓쳤을 때 같은 예약이 둘 생기지 않게 한다.
+ */
+export async function findOrCreateCheck(
+  list: () => Promise<Routine[]>,
+  create: () => Promise<Routine>,
+): Promise<{ routines: Routine[]; created: boolean }> {
+  const found = assistantChecks(await list());
+  return found.length ? { routines: found, created: false } : { routines: [await create()], created: true };
+}

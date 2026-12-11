@@ -4,7 +4,7 @@ import { ApiError } from '@/shared/api/client';
 import { useLoad, useReloadOnFocus } from '@/shared/useLoad';
 import { type Routine, routinesApi } from '../routines/api';
 import { type Settings, settingsApi } from './api';
-import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, proactiveError } from './form';
+import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, findOrCreateCheck, proactiveError } from './form';
 
 export type { Settings };
 
@@ -79,15 +79,16 @@ export function useProactive() {
         let list = routines;
         if (!list.length) {
           if (!enabled) return;
-          // 앞서 만들기 응답만 못 받았을 수 있으니 서버 목록을 다시 보고, 정말 없을 때만 만든다(같은 예약이 둘 생기지 않게).
-          list = assistantChecks((await routinesApi.list(token, 'assistant')).routines);
-          if (!list.length) {
-            const { routine } = await routinesApi.create(token, DEFAULT_CHECK);
-            setSaved([routine]);
+          const got = await findOrCreateCheck(
+            () => routinesApi.list(token, 'assistant').then((r) => r.routines),
+            () => routinesApi.create(token, DEFAULT_CHECK).then((r) => r.routine),
+          );
+          setSaved(got.routines);
+          if (got.created) {
             setRetry(null);
             return;
           }
-          setSaved(list);
+          list = got.routines;
         }
         const targets = checksToChange(list, enabled);
         const res = await Promise.allSettled(targets.map((r) => routinesApi.update(token, r.id, { enabled })));

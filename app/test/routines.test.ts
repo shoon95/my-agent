@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Routine, RoutineRun } from '../src/features/routines/api.ts';
 import { changedFields, draftFromRoutine, emptyDraft, normalizeTime, type RoutineDraft, validateRoutine } from '../src/features/routines/form.ts';
 import { describeSchedule, formatUpcoming, hasRunning, nextText, routineRows, runSummary } from '../src/features/routines/format.ts';
-import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, describeQuiet, proactiveError, validateSettings } from '../src/features/settings/form.ts';
+import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, describeQuiet, findOrCreateCheck, proactiveError, validateSettings } from '../src/features/settings/form.ts';
 
 const now = new Date(2026, 11, 8, 15, 0).getTime();
 const routine = (extra: Partial<Routine> = {}): Routine => ({
@@ -170,4 +170,22 @@ test('먼저 알려 주기: 예약 개수 한도면 다시 시도 대신 지울 
   assert.match(proactiveError('too_many_routines', true), /예약 화면에서 쓰지 않는 예약을 지운/);
   assert.match(proactiveError(null, true), /켜지 못했어요/);
   assert.match(proactiveError('offline', false), /바꾸지 못했어요/);
+});
+
+test('먼저 알려 주기: 만들기 응답을 놓친 뒤 다시 켜면 서버에 있는 확인 예약을 쓰고 새로 만들지 않는다', async () => {
+  let creates = 0;
+  const create = async () => {
+    creates++;
+    return routine({ id: 9, kind: 'check' });
+  };
+  // 서버에는 앞서 만든 예약이 있다(응답만 놓침) → 만들지 않고 그것을 쓴다.
+  const existing = await findOrCreateCheck(async () => [routine({ id: 1 }), routine({ id: 7, kind: 'check', enabled: false })], create);
+  assert.deepEqual(existing.routines.map((r) => r.id), [7]);
+  assert.equal(existing.created, false);
+  assert.equal(creates, 0);
+  // 정말 없으면 한 번만 만든다.
+  const made = await findOrCreateCheck(async () => [routine({ id: 1 })], create);
+  assert.deepEqual(made.routines.map((r) => r.id), [9]);
+  assert.equal(made.created, true);
+  assert.equal(creates, 1);
 });
