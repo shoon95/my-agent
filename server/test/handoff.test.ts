@@ -253,8 +253,11 @@ function fakePage() {
           ? (page.field ?? page.body)
           : null
         : `입력: ${page.frameField ?? page.field ?? page.body}`,
+    /** 바깥 문서와 칸이 든 iframe 사이에 둘 빈 프레임 수 */
+    emptyFrames: 0,
     frames: () => [
       page,
+      ...Array.from({ length: page.emptyFrames }, () => ({ evaluate: async () => null })),
       {
         evaluate: async (fn?: { name?: string }) =>
           fn?.name === 'focusedValue' ? (page.frameField ?? null) : '',
@@ -760,4 +763,39 @@ test('iframe 안의 칸을 고쳐도(13 → ← → 2) 그 프레임에서 칸�
     await svc.input(id, { type: 'key', key: 'Enter' });
   });
   assert.ok(!out.includes('123'), `iframe 칸의 값이 남았다: ${out}`);
+});
+
+test('스크롤한 뒤 같은 칸을 Backspace로 고쳐도(123 → 스크롤 → 12) 고친 값을 가린다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    page.field = '123';
+    await svc.input(id, { type: 'text', text: '123' });
+    await svc.input(id, { type: 'scroll', dy: 0.2 });
+    page.field = '12';
+    await svc.input(id, { type: 'key', key: 'Backspace' });
+  });
+  assert.ok(!out.includes('12'), `스크롤 뒤 고친 값이 남았다: ${out}`);
+});
+
+test('칸이 앞의 많은 프레임(25개) 뒤 iframe에 있어도 그 칸의 값을 읽어 가린다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    page.emptyFrames = 25;
+    page.frameField = '13';
+    await svc.input(id, { type: 'text', text: '13' });
+    await svc.input(id, { type: 'key', key: 'ArrowLeft' });
+    page.frameField = '123';
+    await svc.input(id, { type: 'text', text: '2' });
+  });
+  assert.ok(!out.includes('123'), `뒤쪽 프레임 칸의 값이 남았다: ${out}`);
+});
+
+test('미리 채워진 칸을 지나가기만 하면(사람이 고치지 않으면) 그 값은 가리지 않는다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    page.field = '42';
+    await svc.input(id, { type: 'text', text: '42' });
+    await svc.input(id, { type: 'key', key: 'Tab' });
+    page.field = '서울';
+    await svc.input(id, { type: 'key', key: 'Tab' });
+    await svc.input(id, { type: 'key', key: 'Tab' });
+  });
+  assert.ok(out.includes('서울'), `고치지 않은 미리 채워진 값까지 가렸다: ${out}`);
 });
