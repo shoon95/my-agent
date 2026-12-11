@@ -5,7 +5,12 @@ import { openDb } from '../src/infra/db.ts';
 import type { ChatEvent } from '../src/modules/chat/events.ts';
 import { Store } from '../src/modules/messages/store.ts';
 import { judgeCheck, type Verdict, verdict } from '../src/modules/routines/check.ts';
-import { type Routine, RoutineScheduler, RoutineStore } from '../src/modules/routines/store.ts';
+import {
+  type Routine,
+  RoutineScheduler,
+  type RoutineSchedulerOptions,
+  RoutineStore,
+} from '../src/modules/routines/store.ts';
 import type { Run } from '../src/modules/runs/store.ts';
 import type { Task } from '../src/modules/tasks/store.ts';
 import { FakeRunner } from './fake-runner.ts';
@@ -19,6 +24,7 @@ const NOON = Date.UTC(2026, 11, 8, 3);
 function setup(
   judge?: (userId: number, r: Routine, news: string) => Promise<boolean | Verdict>,
   dailyRunLimit?: number,
+  outsideNews?: RoutineSchedulerOptions['outsideNews'],
 ) {
   const db = openDb(':memory:');
   db.exec(
@@ -55,6 +61,7 @@ function setup(
     chat: () => chat,
     now: () => now,
     dailyRunLimit,
+    outsideNews,
     judge:
       judge &&
       (async (userId, routine, n) => {
@@ -414,4 +421,102 @@ test('check 루틴: 사용자가 20분 안에 단톡방에 쓴 글이 있어도 
     INSERT INTO room_messages(room_id, seq, role, text, created_at) VALUES (1, 1, 'user', '다들 의견?', ${NOON - 5 * MIN});`);
   const h = await t.run();
   assert.deepEqual([h?.status, t.judged.length], ['skipped', 0]);
+});
+
+// --- 바깥 새 소식(메일·일정)
+
+test('바깥 새 소식: DB 새 소식이 없어도 새 메일이 있으면 판단하고, 메일 줄을 시각 순서로 넣는다', async () => {
+  const windows: [number, number][] = [];
+  const t = setup(
+    async () => false,
+    undefined,
+    async (_u, _r, since, until) => {
+      windows.push([since, until]);
+      return since >= NOON - 10
+        ? []
+        : [{ at: NOON - 2 * MIN, line: '메일 받음(a@example.com): "견적서" 확인 부탁' }];
+    },
+  );
+  t.messages.addMessage('assistant', '조사 끝났어요', 'researcher', NOON - 5 * MIN, 'chat');
+  await t.run();
+  assert.match(
+    t.news[0] ?? '',
+    /조사 끝났어요\n- \S.* 메일 받음\(a@example.com\): "견적서"/,
+    '메일(2분 전)은 대화(5분 전) 뒤에 같은 줄 모양으로 들어간다',
+  );
+  // 다음 확인: DB 새 소식은 없고 바깥도 없으면 판단도 기록도 없다.
+  t.setNow(NOON + 30 * MIN);
+  const before = (t.store.history(t.r.id) ?? []).length;
+  await t.run();
+  assert.equal(t.judged.length, 1);
+  assert.equal((t.store.history(t.r.id) ?? []).length, before);
+  assert.deepEqual(windows.at(-1), [NOON - 1, NOON + 30 * MIN - 1], '본 창 다음부터 묻는다');
+});
+
+test('바깥 새 소식: DB 새 소식이 없을 때 바깥에서만 새 일정이 오면 그것으로 판단한다', async () => {
+  let calls = 0;
+  const t = setup(
+    async () => true,
+    undefined,
+    async (_u, _r, since) => {
+      calls++;
+      return since >= NOON - 1
+        ? [{ at: NOON + 20 * MIN, line: '일정 새로 생김: "치과" 2026-12-12T15:00:00+09:00' }]
+        : [];
+    },
+  );
+  await t.run(); // 처음 확인(살펴본 적 없음)
+  t.setNow(NOON + 30 * MIN);
+  await t.run();
+  assert.equal(t.judged.length, 2);
+  assert.match(t.news[1] ?? '', /일정 새로 생김: "치과"/);
+  assert.match(t.prompts.at(-1) ?? '', /치과/, '말할 때 자료에도 넣는다');
+  assert.equal(calls, 2, '미리 받은 바깥 소식을 판단에 다시 묻지 않는다');
+});
+
+test('바깥 새 소식: 읽다가 실패하면 조용히 건너뛰고 DB 새 소식만으로 판단한다', async () => {
+  const t = setup(
+    async () => false,
+    undefined,
+    async () => {
+      throw new Error('네트워크');
+    },
+  );
+  t.messages.addMessage('assistant', '조사 끝났어요', 'researcher', NOON - 5 * MIN, 'chat');
+  const h = await t.run();
+  assert.equal(h?.status, 'silent');
+  assert.match(t.news[0] ?? '', /조사 끝났어요/);
+});
+
+test('바깥 새 소식: 읽는 사이 루틴이 꺼지면 판단하지 않고 기록도 남기지 않는다', async () => {
+  let t: ReturnType<typeof setup> | undefined;
+  t = setup(
+    async () => true,
+    undefined,
+    async (_u, r, since) => {
+      if (since >= NOON - 1) t?.store.update(r.id, { enabled: false }, NOON + 30 * MIN);
+      return since >= NOON - 1 ? [{ at: NOON + 20 * MIN, line: '메일 받음(a): "b"' }] : [];
+    },
+  );
+  await t.run();
+  t.setNow(NOON + 30 * MIN);
+  const before = (t.store.history(t.r.id) ?? []).length;
+  await t.run();
+  assert.equal(t.judged.length, 1);
+  assert.equal((t.store.history(t.r.id) ?? []).length, before);
+});
+
+test('바깥 새 소식: 판단 경로에서 읽는 사이 루틴이 꺼지면 판단하지 않고 건너뜀으로 남긴다', async () => {
+  let t: ReturnType<typeof setup> | undefined;
+  t = setup(
+    async () => true,
+    undefined,
+    async (_u, r) => {
+      t?.store.update(r.id, { enabled: false }, NOON);
+      return [];
+    },
+  );
+  await t.run();
+  assert.equal(t.judged.length, 0);
+  assert.equal(t.store.history(t.r.id)?.[0]?.status, 'skipped');
 });

@@ -27,6 +27,7 @@ import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
 import { connectionKit } from './modules/connections/kit.ts';
+import { autoRead, googleNews } from './modules/connections/news.ts';
 import { PendingLogins } from './modules/connections/oauth.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
@@ -349,6 +350,22 @@ export function createApp(
     chat: (userId) => {
       const u = accounts.user(userId);
       return u && scope(u).chat;
+    },
+    // check 루틴의 바깥 새 소식: 그 봇에 연결된 켜진 Google 계정의 새 메일과 새로 생기거나 바뀐 일정.
+    outsideNews: async (userId, routine, since, until) => {
+      const u = accounts.user(userId);
+      if (!u) return [];
+      const s = scope(u);
+      // 봇 설정에서 그 읽기 도구를 매번 승인(ask)이나 막기(block)로 둔 서비스는 자동으로 읽지 않는다.
+      // 사용자 결정(2026-12-11): 기본(review)인 봇은 자동으로 읽는다. 읽은 내용은 판단 모델과, 알리기로 하면 그 예약의
+      // 봇(사용자에게 말을 거는 같은 봇)의 지시에 바깥 글로 들어간다. 다른 봇이나 바깥으로는 보내지 않는다.
+      const grants = s.bots.get(routine.botId)?.tools ?? [];
+      const all = await Promise.all(
+        (await s.connections.forRun([routine.botId])).map((c) =>
+          c.google ? googleNews(c.google, since, until, config.timezone, autoRead(grants, c.id)) : [],
+        ),
+      );
+      return all.flat();
     },
     // check 루틴: 가벼운 모델이 새 소식과 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.
     judge: async (userId, routine, news) => {
