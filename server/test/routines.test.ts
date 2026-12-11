@@ -396,14 +396,14 @@ test('설정 API: 기본값, 부분 수정, 틀리면 400 bad_settings, 회원�
   const get = async (token = me) =>
     (await api<{ settings: unknown }>('/v1/settings', {}, token)).body.settings;
   const patch = (body: unknown) => api<{ settings: unknown }>('/v1/settings', { method: 'PATCH', body });
-  assert.deepEqual(await get(), { quietStart: '23:00', quietEnd: '08:00', dailyProactiveMax: 6 });
-  const saved = await patch({ quietStart: '22:30', dailyProactiveMax: 0 });
-  assert.deepEqual(saved.body.settings, { quietStart: '22:30', quietEnd: '08:00', dailyProactiveMax: 0 });
+  assert.deepEqual(await get(), { quietStart: '23:00', quietEnd: '08:00' });
+  const saved = await patch({ quietStart: '22:30' });
+  assert.deepEqual(saved.body.settings, { quietStart: '22:30', quietEnd: '08:00' });
   assert.deepEqual(await get(), saved.body.settings);
   assert.deepEqual(await get(other), DEFAULT_SETTINGS);
   const bad: unknown[] = [null, [], { quietStart: '24:00' }, { quietEnd: '8:00' }, { quietEnd: 800 }];
-  bad.push({ dailyProactiveMax: -1 }, { dailyProactiveMax: 51 }, { dailyProactiveMax: 1.5 });
-  bad.push({ dailyProactiveMax: '3' }, { mood: 'happy' });
+  // 하루 먼저 말 걸기 횟수는 없앤 설정이라 모르는 설정이다.
+  bad.push({ dailyProactiveMax: 6 }, { mood: 'happy' });
   for (const body of bad) {
     const r = await patch(body);
     assert.deepEqual([r.status, (r.body as { error?: { code: string } }).error?.code], [400, 'bad_settings']);
@@ -427,32 +427,14 @@ test('조용한 시간: 때가 와도 돌지 않고 끝날 때로 미뤘다가 �
   assert.equal((await routine(r.id)).nextRunAt, clock + 60 * MIN);
 });
 
-test('하루 상한: 메시지를 남긴 실행만 세고, 닿으면 skipped로 넘기며, 다음 날 다시 돈다', async () => {
-  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 1 } });
-  const r = await create({ schedule: { kind: 'interval', minutes: 15 }, quiet: true });
-  const usage = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 };
-  runner.next = () => [{ type: 'done', sessionId: 's', text: '[[조용히]]', model: 'm', costUsd: 0, usage }];
-  await advance(15);
-  runner.next = new FakeRunner().next;
-  await advance(15);
-  await advance(15);
-  assert.equal(routineCalls().length, 2, '조용히 끝난 실행은 세지 않는다');
-  assert.equal(await statuses(r.id), 'skipped,done,silent');
-  assert.equal((await history(r.id))[0].note, '오늘 먼저 말 걸기 상한(1번)에 닿았어요.');
-  assert.equal((await routine(r.id)).nextRunAt, clock + 15 * MIN, '다음 일정으로 넘어간다');
-  // 다음 날(서울 12/9 09:00)에는 다시 돈다. 하루 상한은 대화 실행의 실제 시각으로 세므로 어제 것으로 옮겨 둔다.
-  app.db.exec("UPDATE runs SET created_at = 0 WHERE source = 'routine'");
-  clock = utc(2026, 12, 9, 0);
-  await advance(0);
-  assert.equal(await statuses(r.id), 'done,skipped,done,silent');
-  // 0이면 먼저 말 걸기를 끈다
-  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 0 } });
-  await advance(15);
-  assert.equal((await history(r.id))[0].note, '먼저 말 걸기를 꺼 두었어요.');
+test('먼저 말한 횟수는 세지 않는다: 하루에 여러 번 말해도 다음 때에 또 돈다', async () => {
+  const r = await create({ schedule: { kind: 'interval', minutes: 15 } });
+  for (let i = 0; i < 8; i++) await advance(15);
+  assert.equal(routineCalls().length, 8);
+  assert.equal(await statuses(r.id), Array(8).fill('done').join(','));
 });
 
-test('지금 실행은 조용한 시간과 하루 상한을 따르지 않는다', async () => {
-  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 0 } });
+test('지금 실행은 조용한 시간을 따르지 않는다', async () => {
   clock = utc(2026, 12, 8, 15); // 서울 자정
   const r = await create({ schedule: daily });
   await api(`/v1/routines/${r.id}/run`, { method: 'POST' });
@@ -460,28 +442,15 @@ test('지금 실행은 조용한 시간과 하루 상한을 따르지 않는다'
   assert.equal(await statuses(r.id), 'done');
 });
 
-test('지금 실행은 하루 상한에 세지 않는다: 여러 번 눌러도 예약 실행은 돈다', async () => {
-  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 1 } });
-  const r = await create({ schedule: { kind: 'interval', minutes: 15 } });
-  for (let i = 0; i < 2; i++) {
-    await api(`/v1/routines/${r.id}/run`, { method: 'POST' });
-    await app.routines.idle();
-  }
-  await advance(15);
-  assert.equal(await statuses(r.id), 'done,done,done');
-  await advance(15);
-  assert.equal((await history(r.id))[0].note, '오늘 먼저 말 걸기 상한(1번)에 닿았어요.');
-});
-
-test('가입하면 비서에게 꺼진 예시 루틴 2개가 생기고, 다시 만들어도 겹치지 않는다', async () => {
+test('가입하면 비서에게 예시 루틴 2개가 생기고(알아서 확인만 켜짐), 다시 만들어도 겹치지 않는다', async () => {
   const token = await signup('new@example.invalid');
   const list = async () => (await api<{ routines: Routine[] }>('/v1/routines', {}, token)).body.routines;
   const made = await list();
   assert.deepEqual(
-    made.map((r) => [r.botId, r.name, r.kind, r.schedule?.kind, r.enabled, r.quiet, r.nextRunAt]),
+    made.map((r) => [r.botId, r.name, r.kind, r.schedule, r.enabled, r.quiet, r.nextRunAt !== null]),
     [
-      ['assistant', '아침 브리핑', 'task', 'daily', false, true, null],
-      ['assistant', '알아서 확인', 'check', 'interval', false, true, null],
+      ['assistant', '아침 브리핑', 'task', { kind: 'daily', time: '08:00' }, false, true, false],
+      ['assistant', '알아서 확인', 'check', { kind: 'interval', minutes: 15 }, true, true, true],
     ],
   );
   const { id } = (await api<{ user: { id: number } }>('/v1/me', {}, token)).body.user;
@@ -515,7 +484,6 @@ test('만들다 다음 때를 못 정하면(잘못된 시간대) 반쯤 만든 �
 });
 
 test('하루 자동 실행 상한: 조용히 끝난 실행까지 세어 닿으면 skipped로 넘긴다', async () => {
-  await api('/v1/settings', { method: 'PATCH', body: { dailyProactiveMax: 50 } });
   const r = await create({ schedule: { kind: 'interval', minutes: 15 }, quiet: true });
   const { id } = (await api<{ user: { id: number } }>('/v1/me')).body.user;
   // 오늘 이미 스스로 돈 실행 99개(조용히 끝나 답 없음)가 있다고 둔다. 실제 시각으로 세므로 지금 시각으로 넣는다.

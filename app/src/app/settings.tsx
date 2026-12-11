@@ -6,7 +6,7 @@ import { type Settings, useSettings } from '@/features/settings/hooks';
 import { space, text, useTheme } from '@/shared/ui/theme';
 import { Button, ErrorText, goBack, LoadFailed, ScreenHeader, TextField } from '@/shared/ui/ui';
 
-/** 먼저 말 걸기 설정: 조용한 시간과 하루 최대 횟수. 예약 실행에 씌운다. */
+/** 먼저 말 걸기 설정: 조용한 시간. 예약 실행에 씌운다. 먼저 말하는 횟수는 정하지 않는다(비서가 필요할 때만 말한다). */
 export default function SettingsScreen() {
   const c = useTheme();
   const s = useSettings();
@@ -63,16 +63,8 @@ function Form({ initial, s }: { initial: Settings; s: ReturnType<typeof useSetti
             <TextField label="끝" value={d.quietEnd} onChangeText={(quietEnd) => set({ quietEnd })} placeholder="08:00" keyboardType="numbers-and-punctuation" error={errors.quietEnd} />
           </View>
         </View>
-        <TextField
-          label="하루 최대 먼저 말 걸기 (0~50번)"
-          value={d.dailyProactiveMax}
-          onChangeText={(dailyProactiveMax) => set({ dailyProactiveMax })}
-          keyboardType="number-pad"
-          error={errors.dailyProactiveMax}
-        />
         <Text style={[text.small, { color: c.muted }]}>
-          예약이 대화에 메시지를 남긴 횟수를 자정부터 세요. 조용히 끝난 실행과 직접 누른 지금 실행은 세지 않아요. 0이면 먼저 말을 걸지
-          않아요.
+          비서는 횟수를 정해 두지 않고, 새 소식을 보고 알릴 일이 있을 때만 먼저 말해요. 끄려면 예약에서 "알아서 확인"을 꺼 주세요.
         </Text>
         <ErrorText message={s.error} />
         <Button label="저장" onPress={save} loading={s.saving} />

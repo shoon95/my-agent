@@ -129,14 +129,14 @@ test('도는 실행이 맨 위가 아니어도(뒤에 건너뜀이 쌓여도) �
 });
 
 test('조용한 시간 설정은 검사해 서버 모양으로 바꾸고, 밤을 넘으면 다음 날로 보인다', () => {
-  assert.deepEqual(validateSettings({ quietStart: '23:00', quietEnd: '7:30', dailyProactiveMax: '0' }), {
+  assert.deepEqual(validateSettings({ quietStart: '23:00', quietEnd: '7:30' }), {
     ok: true,
-    settings: { quietStart: '23:00', quietEnd: '07:30', dailyProactiveMax: 0 },
+    settings: { quietStart: '23:00', quietEnd: '07:30' },
   });
-  const bad = validateSettings({ quietStart: '25:00', quietEnd: '08:00', dailyProactiveMax: '51' });
-  assert.deepEqual(Object.keys(bad.ok ? {} : bad.errors).sort(), ['dailyProactiveMax', 'quietStart']);
-  assert.equal(describeQuiet({ quietStart: '23:00', quietEnd: '08:00', dailyProactiveMax: 6 }), '23:00 ~ 다음 날 08:00');
-  assert.equal(describeQuiet({ quietStart: '13:00', quietEnd: '14:00', dailyProactiveMax: 6 }), '13:00 ~ 14:00');
-  assert.equal(describeQuiet({ quietStart: '08:00', quietEnd: '08:00', dailyProactiveMax: 6 }), '없음');
+  const bad = validateSettings({ quietStart: '25:00', quietEnd: '08:00' });
+  assert.deepEqual(Object.keys(bad.ok ? {} : bad.errors).sort(), ['quietStart']);
+  assert.equal(describeQuiet({ quietStart: '23:00', quietEnd: '08:00' }), '23:00 ~ 다음 날 08:00');
+  assert.equal(describeQuiet({ quietStart: '13:00', quietEnd: '14:00' }), '13:00 ~ 14:00');
+  assert.equal(describeQuiet({ quietStart: '08:00', quietEnd: '08:00' }), '없음');
   assert.equal(normalizeTime('7:5'), null);
 });
