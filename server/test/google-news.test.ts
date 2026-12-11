@@ -299,3 +299,19 @@ test('일정: 종일 일정 끝은 캘린더 시간대로 보고, 반복 일정 
   assert.match(lines[0], /^일정 취소됨: "주간 회의"/);
   assert.match(lines[1], /\(반복 일정, 4개 회차가 바뀜\)$/);
 });
+
+test('일정: 쪽 상한까지 읽은 일정이 모두 끝난 것이어도 더 있다는 줄을 남긴다', async () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const done = {
+    summary: '끝남',
+    created: iso(SINCE),
+    updated: iso(SINCE + 1000),
+    start: { dateTime: iso(T - 60 * MIN) },
+    end: { dateTime: iso(T - 30 * MIN) },
+  };
+  const g = google(() => Response.json({ items: [done], nextPageToken: 'n' }));
+  assert.deepEqual(
+    (await changedEvents(g.deps, SINCE, T, 'Asia/Seoul')).map((i) => [i.at, i.line]),
+    [[T, '일정이 더 바뀌었어요(더 있음)']],
+  );
+});

@@ -155,9 +155,10 @@ export async function changedEvents(
   // 가장 최근 변경 MAX_ITEMS개만 넘기고, 뺀 수(와 더 읽지 못한 쪽)를 앞에 한 줄로 알린다.
   const kept = items.slice(-MAX_ITEMS);
   const dropped = items.length - kept.length;
-  if ((dropped || truncated) && kept.length)
+  // 다 읽지 못했으면 남긴 일정이 없어도 알린다(빈 결과가 "새 소식 없음"과 같아지지 않게).
+  if ((dropped && kept.length) || truncated)
     kept.unshift({
-      at: kept[0].at - 1,
+      at: kept.length ? kept[0].at - 1 : until,
       line: `일정이 더 바뀌었어요(${[dropped ? `앞의 ${dropped}건은 생략` : '', truncated ? '더 있음' : ''].filter(Boolean).join(', ')})`,
     });
   return kept;
