@@ -126,7 +126,10 @@ function deps(asks: AskStore, admit = () => {}) {
         log.sent.push([botId, text]);
       },
     },
-    remember: (c) => log.remembered.push(c),
+    remember: (c) => {
+      log.remembered.push(c);
+      return () => void log.remembered.splice(log.remembered.indexOf(c), 1);
+    },
     publish: (a) => log.published.push(a),
   };
   return { d, log };
@@ -206,6 +209,23 @@ test('답 처리: 봇에게 넘기지 못하면 답을 되돌려 다시 누를 �
   );
   assert.deepEqual([asks.get(a.id, T)?.status, asks.get(a.id, T)?.answer], ['pending', null]);
   assert.deepEqual(log.published, []);
+  // 이번에 새로 남긴 기억은 지운다(다시 열린 카드에서 다른 답을 고르면 처음 답의 기억이 남지 않게).
+  assert.deepEqual(log.remembered, []);
+});
+
+test('답 처리: 보내기가 실패해도 원래 있던 같은 기억은 지우지 않는다', () => {
+  const { asks } = setup();
+  const a = asks.create('gone', '질문', OPTIONS, T);
+  const { d } = deps(asks);
+  d.remember = () => null; // 이미 있던 기억이라 새로 남기지 않음
+  d.chat.send = () => {
+    throw new AppError('not_found', 'unknown_bot', '없는 봇이에요.');
+  };
+  assert.equal(
+    code(() => answerAsk(d, a.id, 2, T)),
+    'unknown_bot',
+  );
+  assert.equal(asks.get(a.id, T)?.status, 'pending');
 });
 
 test('답 처리: 기억 저장이 실패하면 카드는 열린 채로 두고 보내지 않아, 다시 고를 수 있다', () => {
