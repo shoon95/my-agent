@@ -14,7 +14,7 @@ export const MAX_NEWS = 40;
 const MAX_CHARS = 300;
 
 /**
- * since < 시각 <= until 사이의 새 소식(오래된 것부터). skipRoutineId는 지금 판단하는 루틴(자기 실패는 넣지 않는다).
+ * since < 시각 <= until 사이의 새 소식(오래된 것부터). 종류마다 그 시각으로 가장 최근 MAX_NEWS개까지 고른다. skipRoutineId는 지금 판단하는 루틴(자기 실패는 넣지 않는다).
  * 소식 글은 대화·작업 결과 그대로라 바깥 글이 섞인다. 부르는 쪽이 자료 경계 안에 넣는다.
  */
 export function collectNews(
@@ -63,7 +63,7 @@ export function collectNews(
       .prepare(
         `SELECT t.updated_at AS at, t.title, t.status, t.result, ${bot('t', 't.bot_id')} AS bot, ${bot('t', 't.from_bot_id')} AS fromBot
          FROM tasks t WHERE t.user_id = ? AND t.updated_at > ? AND t.updated_at <= ? AND t.status IN ('done', 'failed')
-         ORDER BY t.id DESC LIMIT ${MAX_NEWS}`,
+         ORDER BY t.updated_at DESC LIMIT ${MAX_NEWS}`,
       )
       .all(...w),
     (r) =>
@@ -75,7 +75,7 @@ export function collectNews(
       .prepare(
         `SELECT r.updated_at AS at, r.error, ${bot('r', 'r.bot_id')} AS bot FROM runs r
          WHERE r.user_id = ? AND r.updated_at > ? AND r.updated_at <= ? AND r.status = 'failed' AND r.source = 'chat'
-         ORDER BY r.id DESC LIMIT ${MAX_NEWS}`,
+         ORDER BY r.updated_at DESC LIMIT ${MAX_NEWS}`,
       )
       .all(...w),
     (r) => `${r.bot}의 답이 실패함: ${clip(r.error ?? '사유 없음')}`,
@@ -97,7 +97,7 @@ export function collectNews(
          FROM routine_runs rr JOIN routines ro ON ro.id = rr.routine_id
          WHERE ro.user_id = ? AND COALESCE(rr.ended_at, rr.created_at) > ? AND COALESCE(rr.ended_at, rr.created_at) <= ?
            AND rr.status = 'failed' AND ro.id != ?
-         ORDER BY rr.id DESC LIMIT ${MAX_NEWS}`,
+         ORDER BY COALESCE(rr.ended_at, rr.created_at) DESC LIMIT ${MAX_NEWS}`,
       )
       .all(...w, skipRoutineId),
     (r) => `예약 "${r.name}" 실패: ${clip(r.note ?? '사유 없음')}`,

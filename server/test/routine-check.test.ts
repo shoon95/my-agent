@@ -342,12 +342,14 @@ test('check 루틴: 판단이 실패하거나 보내기 직전에 막히면 소�
     return true;
   });
   t.messages.addMessage('assistant', '조사 끝났어요', 'researcher', NOON - MIN, 'chat');
+  t.messages.addMessage('assistant', '오래전 소식', 'researcher', NOON - 170 * MIN, 'chat');
   await t.run();
-  assert.equal(seenAt(t), null);
+  assert.equal(seenAt(t), NOON - 3 * 60 * MIN, '처음 볼 때의 시작점만 적는다');
   fail = false;
   t.setNow(NOON + 31 * MIN);
   await t.run();
   assert.match(t.news[1], /researcher: 조사 끝났어요/, '같은 소식을 다시 넘긴다');
+  assert.match(t.news[1], /researcher: 오래전 소식/, '다시 볼 때도 처음 시작점부터 본다');
   assert.equal(seenAt(t), NOON + 31 * MIN - 1);
 
   let release = (_: boolean) => {};
@@ -356,7 +358,7 @@ test('check 루틴: 판단이 실패하거나 보내기 직전에 막히면 소�
   u.messages.addMessage('user', '지금 말함', 'assistant', NOON, 'chat');
   release(true);
   await u.s.idle();
-  assert.equal(seenAt(u), null, '대화가 시작돼 못 보냈으면 다음에 다시 본다');
+  assert.equal(seenAt(u), NOON - 3 * 60 * MIN, '대화가 시작돼 못 보냈으면 다음에 다시 본다');
 });
 
 test('check 루틴: 말하기로 하면 판단 메모와 새 소식을 경계 표시 안의 자료로 넣어 보낸다', async () => {
@@ -397,7 +399,7 @@ test('check 루틴: 말하기로 해 보낸 실행이 실패하면 소식을 본
     },
   });
   assert.equal((await t.run())?.status, 'failed');
-  assert.equal(seenAt(t), null, '실패하면 다음에 다시 본다');
+  assert.equal(seenAt(t), NOON - 3 * 60 * MIN, '실패하면 다음에 다시 본다');
   ok = true;
   t.setNow(NOON + 31 * MIN);
   assert.equal((await t.run())?.status, 'done');

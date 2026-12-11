@@ -115,3 +115,17 @@ test('마이그레이션 21: 먼저 말 걸기 상한을 0으로 둔 회원의 �
   );
   db.close();
 });
+
+test('collectNews: 종류마다 끝난 때로 가장 최근 것을 고른다(먼저 시작해 나중에 실패한 예약이 빠지지 않는다)', () => {
+  const { db, news } = setup();
+  db.exec(
+    "INSERT INTO routines(id, user_id, bot_id, name, instruction, schedule, created_at, updated_at) VALUES (1, 1, 'assistant', '브리핑', 'i', '{}', 0, 0)",
+  );
+  // 먼저 시작해 가장 늦게 실패한 기록(id 1) 뒤에, 나중에 시작해 일찍 실패한 기록이 MAX_NEWS개 있다.
+  const add = db.prepare(
+    "INSERT INTO routine_runs(routine_id, status, note, created_at, ended_at) VALUES (1, 'failed', ?, ?, ?)",
+  );
+  add.run('가장 늦게 실패', T - 50, T + 50);
+  for (let i = 0; i < MAX_NEWS; i++) add.run(`일찍 실패 ${i}`, T - 10, T - 5);
+  assert.ok(news().some((l) => l.includes('가장 늦게 실패')));
+});

@@ -630,7 +630,12 @@ export class RoutineScheduler {
    */
   private async judgeThenSend(r: Owned, recId: number, now: number): Promise<void> {
     const until = now - 1;
-    const since = this.seenAt(r.id) ?? now - SWEEP_MS;
+    let since = this.seenAt(r.id);
+    // 처음 살펴볼 때는 SWEEP_MS 전부터 본다. 판단·전송이 실패해 다시 볼 때 시작점이 밀리지 않게 그 시작점을 먼저 적어 둔다.
+    if (since === null) {
+      since = now - SWEEP_MS;
+      this.markSeen(r.id, since);
+    }
     const news = newsText(collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id));
     let v: Verdict = { speak: false };
     try {
