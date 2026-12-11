@@ -76,7 +76,7 @@ export interface ToolKit {
   build(names: string[]): McpServerConfig;
   /** 있으면: 이 봇이 설정에 없는 이 묶음 도구(서버가 나중에 더한 도구)를 ask 단계로 쓸 수 있는지 */
   attached?(botId: string | undefined): boolean;
-  /** 있으면: 승인 카드에 붙일 설명(어느 연결의 어떤 도구인지, 브라우저면 어느 페이지의 무엇인지). input은 check를 거친 입력이다. */
+  /** 있으면: 승인 카드에 붙일 설명(어느 연결의 어떤 도구인지, 브라우저면 어느 페이지의 무엇인지, 드라이브면 어느 파일을 어떻게 바꾸는지). input은 check를 거친 입력이다. */
   describe?(tool: string, input: Record<string, unknown>): string;
   /** true면 이 묶음 도구는 연결 서비스(메일·파일 등)의 개인 내용을 모델에게 읽힌다. 쓰고 나면 EGRESS_TOOLS를 올린다. */
   readsPrivate?: boolean;
