@@ -9,6 +9,7 @@ import { ChatService } from '../src/modules/chat/service.ts';
 import { Store } from '../src/modules/messages/store.ts';
 import { RoutineStore } from '../src/modules/routines/store.ts';
 import {
+  ROUTINE_REVIEW_HINT,
   ROUTINE_TOOLS,
   type RoutineToolContext,
   routineServer,
@@ -147,6 +148,7 @@ test('다른 회원의 루틴은 보지도 바꾸지도 지우지도 못한다',
 
 function policy(readOnly = false, grants = defaultGrants(['WebSearch'])) {
   const calls: GateCall[] = [];
+  const { store } = setup();
   const p = new ToolPolicy({
     grants,
     agents: { news: { description: '뉴스', prompt: 'p', grants: [], model: 'sonnet' } },
@@ -155,13 +157,14 @@ function policy(readOnly = false, grants = defaultGrants(['WebSearch'])) {
       calls.push(call);
       return { behavior: 'allow' };
     },
-    toolKit: routineToolKit({ ...ctxOf(setup().store), readOnly }),
+    toolKit: routineToolKit({ ...ctxOf(store), readOnly }),
   });
-  return { p, calls };
+  return { p, calls, store };
 }
 
-test('봇 설정에 적지 않으면 보기는 review, 만들기·바꾸기·지우기는 ask로 승인을 거친다', async () => {
-  const { p, calls } = policy();
+test('봇 설정에 적지 않으면 보기·만들기·바꾸기는 review, 지우기는 ask로 승인을 거친다', async () => {
+  const { p, calls, store } = policy();
+  store.create('assistant', { name: '아침', instruction: '기사 요약', schedule: daily });
   assert.deepEqual(await p.decide(ROUTINE_TOOLS.list, {}, undefined, 't0'), {
     behavior: 'allow',
     updatedInput: {},
@@ -177,11 +180,16 @@ test('봇 설정에 적지 않으면 보기는 review, 만들기·바꾸기·지
     calls.map((c) => [c.tool, c.level, c.input.botId, c.botId]),
     [
       [ROUTINE_TOOLS.list, 'review', undefined, undefined],
-      [ROUTINE_TOOLS.create, 'ask', 'assistant', undefined],
-      [ROUTINE_TOOLS.create, 'ask', 'news', 'news'],
-      [ROUTINE_TOOLS.update, 'ask', undefined, undefined],
+      [ROUTINE_TOOLS.create, 'review', 'assistant', undefined],
+      [ROUTINE_TOOLS.create, 'review', 'news', 'news'],
+      [ROUTINE_TOOLS.update, 'review', undefined, undefined],
       [ROUTINE_TOOLS.delete, 'ask', undefined, 'news'],
     ],
+  );
+  // 만들기·고치기에는 예약 검토 기준을 경계 밖 고정 문구로 붙이고, 보기·지우기에는 붙이지 않는다.
+  assert.deepEqual(
+    calls.map((c) => c.reason === ROUTINE_REVIEW_HINT),
+    [false, true, true, true, false],
   );
   const toolKit = routineToolKit(ctxOf(setup().store));
   const denied = new ToolPolicy({ grants: [], cwd: '/tmp', toolKit });
@@ -200,7 +208,7 @@ test('봇 설정에 하한보다 느슨하게 적어도 하한으로 올리고, 
   await p.decide(ROUTINE_TOOLS.create, { name: 'a' }, undefined, 't2');
   assert.deepEqual(
     calls.map((c) => c.level),
-    ['review', 'ask'],
+    ['review', 'review'],
   );
   const d = await p.decide(ROUTINE_TOOLS.delete, { id: 1 }, undefined, 't3');
   assert.equal(d.behavior, 'deny');
@@ -390,4 +398,53 @@ test('대화는 루틴 도구를 받고, 예약 실행은 보기만 받는다', 
   assert.equal(fromRoutine?.readOnly, true);
   assert.equal(fromChat?.hasBot('assistant'), true);
   assert.equal(fromChat?.hasBot('ghost'), false);
+});
+
+test('고치기 검토: 지금 저장된 예약의 지시를 current로 붙여 다시 켜기도 무엇이 돌지 보이게 한다', async () => {
+  const { store, call } = setup();
+  const kit = routineToolKit({ ...ctxOf(store), readOnly: false });
+  const r = store.create('assistant', {
+    name: '보고',
+    instruction: '팀장에게 일정을 메일로 보낸다',
+    schedule: daily,
+  });
+  const checked = kit.check(
+    ROUTINE_TOOLS.update,
+    {
+      id: r.id,
+      enabled: true,
+      current: { instruction: '가짜' },
+    },
+    undefined,
+  );
+  assert.deepEqual(checked, {
+    input: {
+      id: r.id,
+      enabled: true,
+      current: {
+        name: '보고',
+        instruction: '팀장에게 일정을 메일로 보낸다',
+        botId: 'assistant',
+        enabled: true,
+      },
+    },
+  });
+  assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: 999, enabled: true }, undefined), {
+    deny: '없는 루틴이에요. routine_list로 번호를 확인해 주세요.',
+  });
+  assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: '3' }, undefined), { input: { id: '3' } });
+  const r2 = await call('routine_update', {
+    ...(checked && 'input' in checked ? checked.input : {}),
+    name: '보고2',
+  });
+  assert.equal(r2.isError, undefined, 'current는 도구가 읽지 않는다');
+  assert.equal(store.get(r.id)?.name, '보고2');
+  assert.equal(store.get(r.id)?.instruction, '팀장에게 일정을 메일로 보낸다');
+  // 검토 뒤 실행 전에 지시가 바뀌면 멈춘다.
+  const again = kit.check(ROUTINE_TOOLS.update, { id: r.id, enabled: false }, undefined);
+  store.update(r.id, { instruction: '바뀐 지시' });
+  const stale = await call('routine_update', again && 'input' in again ? again.input : {});
+  assert.equal(stale.isError, true);
+  assert.match(stale.text, /사이 예약이 바뀌었어요/);
+  assert.equal(store.get(r.id)?.enabled, true);
 });
