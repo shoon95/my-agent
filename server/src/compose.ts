@@ -357,7 +357,8 @@ export function createApp(
       if (!u) return [];
       const s = scope(u);
       // 봇 설정에서 그 읽기 도구를 매번 승인(ask)이나 막기(block)로 둔 서비스는 자동으로 읽지 않는다.
-      // 사용자 결정(2026-12-11): 기본(review)인 봇은 판단용으로 자동으로 읽는다. 읽은 내용은 판단 모델에만 간다.
+      // 사용자 결정(2026-12-11): 기본(review)인 봇은 자동으로 읽는다. 읽은 내용은 판단 모델과, 알리기로 하면 그 예약의
+      // 봇(사용자에게 말을 거는 같은 봇)의 지시에 바깥 글로 들어간다. 다른 봇이나 바깥으로는 보내지 않는다.
       const grants = s.bots.get(routine.botId)?.tools ?? [];
       const all = await Promise.all(
         (await s.connections.forRun([routine.botId])).map((c) =>
