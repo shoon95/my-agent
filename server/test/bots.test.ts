@@ -96,11 +96,12 @@ test('기본 단계: 읽기·웹 도구는 always, 쓰기 도구는 ask. floor�
     bots.update('developer', { tools: [{ name: 'Write', level: 'review' }] }).tools[0].level,
     'review',
   );
-  // 루틴 도구도 같은 표를 따른다: 보기는 review, 나머지는 ask보다 느슨하게 둘 수 없고 block은 된다.
+  // 루틴 도구도 같은 표를 따른다: 보기·만들기는 review, 지우기는 ask보다 느슨하게 둘 수 없고 block은 된다.
   const list = 'mcp__routines__routine_list';
   for (const [name, level, floor] of [
     [list, 'always', 'review'],
-    ['mcp__routines__routine_create', 'review', 'ask'],
+    ['mcp__routines__routine_create', 'always', 'review'],
+    ['mcp__routines__routine_delete', 'review', 'ask'],
   ] as const) {
     assert.throws(
       () => bots.update('researcher', { tools: [{ name, level }] }),
