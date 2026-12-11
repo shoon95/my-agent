@@ -78,6 +78,11 @@ export interface ToolKit {
   attached?(botId: string | undefined): boolean;
   /** 있으면: 승인 카드에 붙일 설명(어느 연결의 어떤 도구인지, 브라우저면 어느 페이지의 무엇인지, 드라이브면 어느 파일을 어떻게 바꾸는지). input은 check를 거친 입력이다. */
   describe?(tool: string, input: Record<string, unknown>): string;
+  /**
+   * 있으면: review 단계에서 검토 모델에게 입력 경계 밖에서 알릴 이 도구의 검토 기준. 서버가 정한 고정 문구만 돌려준다
+   * (입력이나 남이 쓴 글을 섞지 않는다).
+   */
+  reviewHint?(tool: string): string | undefined;
   /** true면 이 묶음 도구는 연결 서비스(메일·파일 등)의 개인 내용을 모델에게 읽힌다. 쓰고 나면 EGRESS_TOOLS를 올린다. */
   readsPrivate?: boolean;
   /**
@@ -289,7 +294,8 @@ export class ToolPolicy {
         .filter(Boolean)
         .join(' ');
       if (note) call.note = note;
-      if (egress) call.reason = PRIVATE_READ_NOTE;
+      const reason = [kit?.reviewHint?.(toolName), egress ? PRIVATE_READ_NOTE : ''].filter(Boolean).join(' ');
+      if (reason) call.reason = reason;
       const d = await this.gate(call);
       return d.behavior === 'allow' ? this.allowed(kit, allow) : d;
     } catch (e) {

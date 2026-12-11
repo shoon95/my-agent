@@ -442,7 +442,10 @@ export function createApp(
         asks: s.asks,
         chat: s.chat,
         // 고른 버튼의 remember 문장은 사용자의 선호로 기억한다(다음 판단에 쓰여 다시 묻지 않게).
-        remember: (content) => s.memory.apply([{ op: 'add', content, category: 'preference' }], new Set()),
+        remember: (content) => {
+          const id = s.memory.add(content, 'preference');
+          return id === null ? null : () => void s.memory.remove(id);
+        },
         publish: (ask) => s.events.publish('ask', { botId: ask.botId, ask }),
       };
     },

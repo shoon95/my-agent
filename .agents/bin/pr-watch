@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# PR을 지켜보다가 새 일이 생기면 한 줄씩 낸다(세션이 백그라운드 감시로 띄워 리뷰·CI에 대응한다).
+# 사용: .agents/bin/pr-watch <PR 번호>...
+# 내는 줄: 리뷰 봇의 요약(통과·지적있음)과 리뷰 댓글, 저장소 주인(사용자)의 댓글, push마다의 CI 결과, merge·닫힘, 조회 실패.
+# - 본 것은 PR마다 상태 파일에 적는다. 감시를 다시 띄워도 그 사이에 온 것을 낸다. 상태 파일이 없는 처음에는 있던 것을 내지 않는다.
+# - 작성자가 리뷰 봇(PR_WATCH_BOTS)이나 저장소 주인이 아닌 글, 세션이 단 글(<!-- by-claude -->)은 내지 않는다.
+# - CI는 다 끝난 결과가 직전에 낸 결과와 다를 때 낸다(새 push, 같은 커밋의 다시 돌리기 모두).
+# - 3분마다 본다. 모든 PR이 merge되거나 닫히면 끝난다. 조회가 5번 연달아 실패한 PR은 알리고 감시에서 뺀다.
+#   뺀 PR이 있으면 실패 코드(1)로 끝난다(모든 PR이 끝난 것과 구별되게).
+# 봇 계정 gh 설정(~/.config/gh-shoon-dev-bot)이 있으면 그것을 쓴다.
+set -uo pipefail
+[ $# -gt 0 ] || { echo "사용: $0 <PR 번호>..." >&2; exit 2; }
+for n in "$@"; do case "$n" in '' | *[!0-9]*) echo "PR 번호는 숫자예요: $n" >&2; exit 2 ;; esac; done
+unset GH_TOKEN
+[ -d "$HOME/.config/gh-shoon-dev-bot" ] && export GH_CONFIG_DIR="$HOME/.config/gh-shoon-dev-bot"
+R=${PR_WATCH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)} || exit 1
+OWNER=${R%%/*}
+INTERVAL=${PR_WATCH_INTERVAL:-180}
+BOTS=${PR_WATCH_BOTS:-"shoon-claude[bot] shoon-codex[bot] shoon-gemini[bot]"}
+BOTS_JSON=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1].split()))' "$BOTS")
+STATE=${PR_WATCH_STATE:-${TMPDIR:-/tmp}/pr-watch}
+mkdir -p "$STATE"
+
+events() {
+  local n=$1 head=$2 bot='(.user.login as $u | '"$BOTS_JSON"' | index($u) != null)'
+  local who="($bot or .user.login==\"$OWNER\") and (.body|test(\"by-claude\")|not)"
+  gh api --paginate "repos/$R/issues/$n/comments" --jq '.[] | select('"$who"') |
+    if ('"$bot"' and (.body|test("agent-review-summary:"))) then
+      "\(.id) #'"$n"' 리뷰요약 \(.body|capture("agent-review-summary:(?<w>[a-z]+) round=(?<r>[0-9]+)")|"\(.w) \(.r)라운드") \(if (.body|test("통과")) then "통과" else "지적있음" end)"
+    elif (.user.login=="'"$OWNER"'") then "\(.id) #'"$n"' 사용자댓글 \(.body|gsub("\n";" ")|.[0:200])"
+    else empty end' || return 1
+  gh api --paginate "repos/$R/pulls/$n/comments" --jq '.[] | select('"$who"') |
+    "\(.id) #'"$n"' \(if .user.login=="'"$OWNER"'" then "사용자리뷰" else "리뷰" end) \(.path):\(.line // .original_line) \(.body|gsub("<!--[^>]*-->";"")|gsub("\n";" ")|.[0:160])"' || return 1
+  # CI는 head 커밋과 결과 조합마다 한 번 낸다. 검사가 다 끝났을 때만 낸다. 검사가 아직 없으면(gh 종료 코드 8 아님) 빈 결과다.
+  local c rc
+  c=$(gh pr checks "$n" -R "$R" --json name,workflow,bucket \
+    --jq 'if any(.[]; .bucket=="pending") or length==0 then "" else [.[] | "\(if .workflow=="" then .name else .workflow end):\(.bucket)"] | sort | join(" ") end' 2>&1)
+  rc=$?
+  if [ "$rc" != 0 ] && [ "$rc" != 8 ]; then
+    case "$c" in *"no checks reported"*) c="" ;; *) echo "CI 조회 실패: $(echo "$c" | tail -1)" >&2; return 1 ;; esac
+  fi
+  [ -n "$c" ] && echo "CI ${head:0:7} $c"
+  return 0
+}
+
+# PR마다 연달아 실패한 횟수(fails_<번호>). macOS 기본 bash 3.2에는 연관 배열이 없어 변수 이름으로 나눈다.
+fail() { # PR n의 조회 실패를 알리고, 5번 연달아 실패하면 감시에서 뺀다(dead_<번호>).
+  local c
+  eval "c=\${fails_$1:-0}"; c=$((c + 1)); eval "fails_$1=$c"
+  echo "#$1 $2"
+  [ "$c" -ge 5 ] && { echo "#$1 조회가 5번 연달아 실패해 이 PR은 감시에서 빼요."; eval "dead_$1=1"; dead=1; }
+}
+dead=0
+while true; do
+  open=0
+  for n in "$@"; do
+    eval "[ -z \"\${dead_$n:-}\" ]" || continue
+    seenf="$STATE/$(echo "$R" | tr / _)-$n"
+    if ! pr=$(gh pr view "$n" -R "$R" --json state,headRefOid --jq '.state+" "+.headRefOid' 2>&1); then
+      open=1
+      fail "$n" "PR을 읽지 못했어요: $(echo "$pr" | head -1)"
+      continue
+    fi
+    st=${pr%% *} head=${pr#* }
+    [ "$st" = OPEN ] && open=1
+    # merge·닫힘은 댓글·CI 조회와 상관없이 상태가 바뀔 때 한 번 낸다(닫혔다 다시 열려 merge되어도 낸다).
+    if [ "$st" != "$(cat "$seenf.end" 2>/dev/null)" ]; then
+      echo "$st" > "$seenf.end"
+      [ "$st" = MERGED ] && echo "#$n merge됨"
+      [ "$st" = CLOSED ] && echo "#$n 닫힘"
+    fi
+    if ! out=$(events "$n" "$head" 2>&1); then
+      fail "$n" "댓글·CI를 읽지 못했어요: $(echo "$out" | tail -1)"
+      continue
+    fi
+    eval "fails_$n=0"
+    # 상태 파일은 첫 조회가 성공한 뒤에 만든다(조회가 실패한 처음 바퀴를 '이미 본 것'으로 여기지 않게).
+    fresh=0; [ -f "$seenf" ] || { fresh=1; : > "$seenf"; }
+    # CI 줄은 직전에 낸 결과와 다를 때만 낸다.
+    ci=$(grep '^CI ' <<< "$out")
+    out=$(grep -v '^CI ' <<< "$out")
+    if [ -n "$ci" ] && [ "$ci" != "$(cat "$seenf.ci" 2>/dev/null)" ]; then
+      printf '%s\n' "$ci" > "$seenf.ci"
+      [ "$fresh" = 1 ] || echo "#$n ${ci#CI }" | sed 's/^\(#[0-9]*\) \([0-9a-f]*\) /\1 CI(\2) /'
+    fi
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      id=${line%% *}
+      grep -qxF -- "$id" "$seenf" && continue
+      echo "$id" >> "$seenf"
+      [ "$fresh" = 1 ] || echo "${line#* }"
+    done <<< "$out"
+  done
+  [ "$open" = 1 ] || exit "$dead"
+  sleep "$INTERVAL"
+done

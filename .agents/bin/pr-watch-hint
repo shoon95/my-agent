@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# PostToolUse(Bash) 훅: PR을 열었거나 push했으면 리뷰 감시를 띄우라고 세션에 알린다.
+# 리뷰 봇은 PR에 댓글만 달고 세션을 깨우지 않으므로, 세션이 직접 지켜봐야 리뷰에 대응할 수 있다.
+input=$(cat)
+cmd=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)
+case "$cmd" in
+  *"gh pr create"* | *"git push"* | *" push -"*" origin"* | *" push origin"*)
+    msg='PR을 열었거나 push했다면, 이 PR을 지켜보는 감시가 없을 때 Monitor로 `.agents/bin/pr-watch <PR 번호>`를 띄운다(timeout 최대, 만료되면 다시 띄운다). 리뷰·사용자 댓글·CI 줄이 오면 AGENTS.md "PR 리뷰"대로 대응한다.'
+    python3 -c 'import json,sys; print(json.dumps({"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":sys.argv[1]}}, ensure_ascii=False))' "$msg"
+    ;;
+esac
+exit 0
