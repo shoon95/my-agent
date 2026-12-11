@@ -208,6 +208,17 @@ test('답 처리: 봇에게 넘기지 못하면 답을 되돌려 다시 누를 �
   assert.deepEqual([log.remembered, log.published], [[], []]);
 });
 
+test('답 처리: 기억 저장이 실패해도 답과 이벤트는 그대로 성공한다', () => {
+  const { asks } = setup();
+  const a = asks.create('assistant', '질문', OPTIONS, T);
+  const { d, log } = deps(asks);
+  d.remember = () => {
+    throw new Error('디스크');
+  };
+  assert.equal(answerAsk(d, a.id, 2, T)?.status, 'answered');
+  assert.deepEqual([log.sent.length, log.published.length], [1, 1]);
+});
+
 test('도구: ask_user는 카드를 만들고 알린 뒤 바로 끝난다. 맡은 봇이 부르면 그 봇의 카드가 된다', async () => {
   const { asks } = setup();
   const seen: Ask[] = [];
