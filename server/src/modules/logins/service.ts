@@ -282,6 +282,26 @@ export class LoginService {
     return 0;
   }
 
+  /**
+   * 저장한 비밀번호로 넣어 본 것을 사용 기록(login_requests)에 남긴다. 값 없이, 앱 카드·알림 없이 바로 끝난 상태로 둔다.
+   * 칸 목록(fields)이 비어 있으면 사용자에게 묻지 않고 저장한 값으로 넣은 기록이다.
+   */
+  logSaved(
+    input: { runId: number | null; botId: string; origin: string; title: string },
+    ok: boolean,
+    now = Date.now(),
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO login_requests(user_id, run_id, bot_id, kind, origin, title, fields, status, created_at, expires_at, decided_at)
+         VALUES (?, ?, ?, 'login', ?, ?, '[]', ?, ?, ?, ?)`,
+      )
+      .run(
+        ...[this.userId, input.runId, input.botId, input.origin, input.title.slice(0, 80)],
+        ...[ok ? 'succeeded' : 'failed', now, now, now],
+      );
+  }
+
   /** 이 봇·사이트(origin 정확히 같음)에 저장한 아이디·비밀번호. 없거나 서버 키가 없으면 undefined. */
   savedPassword(botId: string, origin: string): { username: string; password: string } | undefined {
     const row = this.find(botId, origin);
@@ -308,18 +328,21 @@ export class LoginService {
     return r && this.toRequest(r);
   }
 
-  /** 최근 것부터 */
-  list(opts: { status?: LoginRequestStatus; limit?: number } = {}): LoginRequest[] {
-    const limit = Math.min(opts.limit ?? 50, 200);
-    const rows = (
-      opts.status
-        ? this.db
-            .prepare('SELECT * FROM login_requests WHERE user_id = ? AND status = ? ORDER BY id DESC LIMIT ?')
-            .all(this.userId, opts.status, limit)
-        : this.db
-            .prepare('SELECT * FROM login_requests WHERE user_id = ? ORDER BY id DESC LIMIT ?')
-            .all(this.userId, limit)
-    ) as RequestRow[];
+  /** 최근 것부터. botId·origin을 주면 그 봇·사이트 요청만(저장 로그인의 사용 기록). */
+  list(
+    opts: { status?: LoginRequestStatus; botId?: string; origin?: string; limit?: number } = {},
+  ): LoginRequest[] {
+    const where = ['user_id = ?'];
+    const args: (string | number)[] = [this.userId];
+    for (const [col, v] of [
+      ['status', opts.status],
+      ['bot_id', opts.botId],
+      ['origin', opts.origin],
+    ] as const)
+      if (v !== undefined) where.push(`${col} = ?`) && args.push(v);
+    const rows = this.db
+      .prepare(`SELECT * FROM login_requests WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT ?`)
+      .all(...args, Math.min(opts.limit ?? 50, 200)) as RequestRow[];
     return rows.map((r) => this.toRequest(r));
   }
 

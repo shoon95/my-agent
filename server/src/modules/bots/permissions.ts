@@ -33,6 +33,7 @@ export const BROWSER_TOOLS = {
   screenshot: `mcp__${BROWSER_SERVER}__browser_screenshot`,
   login: `mcp__${BROWSER_SERVER}__browser_login`,
   code: `mcp__${BROWSER_SERVER}__browser_code`,
+  handoff: `mcp__${BROWSER_SERVER}__browser_handoff`,
 } as const;
 
 /** 스킬 도구(서버 안 MCP 서버 skills의 도구). 봇에게 켠 저장된 방법을 보고 읽고, 새 방법을 저장한다. */
@@ -95,6 +96,9 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   // 사용자 결정(2026-12-09): 카드 띄우기와 저장한 비밀번호로 다시 로그인하기 모두 묻지 않고 바로 한다(always).
   [BROWSER_TOOLS.login]: { default: 'always', floor: 'always' },
   [BROWSER_TOOLS.code]: { default: 'always', floor: 'always' },
+  // 넘겨받기는 사용자가 앱에서 잡는 것 자체가 승인이고(거절할 수 있다), 봇은 기다리기만 한다.
+  // 봇 브라우저당 열린 요청 1개, 회원당 3개, 10분 안에 안 잡으면 닫혀서 알림이 쌓이지 않는다.
+  [BROWSER_TOOLS.handoff]: { default: 'always', floor: 'always' },
   // 스킬 보기·읽기는 이 봇에게 켠 스킬만 다뤄 always, 저장은 봇이 따를 방법을 바꾸므로 매번 승인(ask).
   [SKILL_TOOLS.list]: { default: 'always', floor: 'always' },
   [SKILL_TOOLS.read]: { default: 'always', floor: 'always' },
@@ -139,6 +143,10 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [BROWSER_TOOLS.code]: {
     label: '브라우저 인증 코드',
     summary: '문자·메일 인증 코드를 앱으로 받아 서버가 한 번만 넣어요',
+  },
+  [BROWSER_TOOLS.handoff]: {
+    label: '브라우저 넘겨주기',
+    summary: '캡차처럼 봇이 못 넘는 화면에서 사람에게 브라우저를 넘겨 직접 조작하게 해요',
   },
   [SKILL_TOOLS.list]: { label: '스킬 보기', summary: '이 봇에게 켠 저장된 방법을 봐요' },
   [SKILL_TOOLS.read]: { label: '스킬 읽기', summary: '저장된 방법의 내용을 읽어요' },

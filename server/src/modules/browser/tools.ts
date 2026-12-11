@@ -10,10 +10,12 @@ import {
   type ToolGrant,
 } from '../bots/permissions.ts';
 import { type LoginService, type LoginValues, MAX_LOGIN_FAILURES } from '../logins/service.ts';
+import type { Handoff, HandoffService } from './handoff.ts';
 import {
   type BrowserManager,
   type BrowserProfile,
   type FillResult,
+  HELD_DENY,
   PASSWORD_DENY,
   type RefItem,
   targetText,
@@ -32,6 +34,8 @@ export type BrowserToolContext = {
   userId: number;
   botId: string;
   logins?: LoginService;
+  /** 없으면 넘겨받기 도구는 쓸 수 없다고 답한다. */
+  handoffs?: HandoffService;
   runId?: number;
 };
 
@@ -42,6 +46,7 @@ export type BrowserToolContext = {
  * - 비밀번호 칸 입력은 단계와 상관없이 거절한다(로그인은 서버가 따로 넣는다). 비밀번호 칸인지 확인하지 못한 칸도 거절한다.
  * - 열기는 주소 모양(아이디·비밀번호가 든 주소 등)을 검토·승인 카드보다 먼저 거절한다. 거절 글에 주소를 넣지 않는다.
  * 이 검사는 검토 모델·승인 카드보다 먼저 돈다(runner).
+ * - 사람이 그 봇 브라우저를 넘겨받아 조작 중이면 모든 브라우저 도구를 거절한다(실행 때도 다시 막는다).
  */
 export function checkBrowserCall(
   ctx: BrowserToolContext,
@@ -50,6 +55,8 @@ export function checkBrowserCall(
   caller: string,
 ): { deny: string } | { input: Record<string, unknown> } | undefined {
   if (!NAMES.includes(tool)) return undefined;
+  const profile = ctx.manager.peek(ctx.userId, caller);
+  if (profile?.heldBy !== undefined) return { deny: HELD_DENY };
   const base = { ...input, bot: caller };
   if (tool === BROWSER_TOOLS.open) {
     try {
@@ -61,7 +68,7 @@ export function checkBrowserCall(
   // 인증 코드 도구도 칸(ref)을 주면 입력처럼 검사한다.
   const coded = tool === BROWSER_TOOLS.code && input.ref !== undefined && input.ref !== '';
   if (tool !== BROWSER_TOOLS.click && tool !== BROWSER_TOOLS.type && !coded) return { input: base };
-  const found = typeof input.ref === 'string' && ctx.manager.peek(ctx.userId, caller)?.refOf(input.ref);
+  const found = typeof input.ref === 'string' && profile?.refOf(input.ref);
   if (!found) return { deny: '그 ref를 모르겠어요. browser_read로 지금 페이지를 먼저 읽어 주세요.' };
   const typing = tool === BROWSER_TOOLS.type || tool === BROWSER_TOOLS.code;
   if (typing && found.item.password) return { deny: PASSWORD_DENY };
@@ -172,6 +179,16 @@ export function browserTools(ctx: BrowserToolContext, names: readonly string[] =
       async (a) => attempt(() => on(a.bot, (p) => code(ctx, a.bot as string, p, a.ref || undefined))),
     ),
     tool(
+      'browser_handoff',
+      '캡차·사람 확인처럼 네가 넘을 수 없는 화면에서 사용자에게 브라우저를 넘긴다. 사용자가 앱에서 화면을 보며 직접 조작하고 돌려주면 ' +
+        '지금 페이지 요약을 돌려준다. 사용자가 거절하거나 10분 안에 잡지 않으면 그렇게 알려 준다. 로그인은 browser_login을 쓴다.',
+      {
+        reason: z.string().min(1).max(200).describe('사용자에게 보일 이유(예: 사람 확인 체크가 있어요)'),
+        bot: FILLED,
+      },
+      async (a) => attempt(() => on(a.bot, (p) => handoff(ctx, a.bot as string, p, a.reason))),
+    ),
+    tool(
       'browser_screenshot',
       '지금 탭의 보이는 화면을 이미지로 돌려준다. 글은 browser_read가 더 정확하고 싸다.',
       { bot: FILLED },
@@ -245,6 +262,8 @@ async function login(ctx: BrowserToolContext, bot: string, p: BrowserProfile): P
   if (saved) {
     const r = await p.fillLogin(form.origin, saved.username || undefined, saved.password);
     const failures = logins.record(bot, form.origin, r.ok);
+    // 저장 로그인 사용 기록에도 남긴다(값 없이).
+    logins.logSaved({ runId: ctx.runId ?? null, botId: bot, origin: form.origin, title: form.title }, r.ok);
     if (r.ok) return `저장한 로그인으로 로그인했어요.\n${r.page}`;
     if (failures >= MAX) return BLOCKED;
     form = await p.loginForm();
@@ -277,6 +296,31 @@ async function code(ctx: BrowserToolContext, bot: string, p: BrowserProfile, ref
   const r = await fill(logins, wait.id, v, () => p.fillCode(origin, v.code, ref));
   if (r.ok) return `인증 코드를 넣었어요.\n${r.page}`;
   return failedText(r);
+}
+
+const HANDED: Record<Exclude<Handoff['status'], 'pending' | 'active'>, string> = {
+  returned: '사용자가 브라우저를 돌려줬어요.',
+  idle: '사용자 입력이 1분 동안 없어서 브라우저를 돌려받았어요. 사용자가 끝냈는지는 페이지를 보고 판단해요.',
+  expired: '조작 시간 상한(10분)이 지나 브라우저를 돌려받았어요.',
+  denied: '사용자가 넘겨받기를 거절했어요. 다른 방법을 찾거나 그렇게 알려 주세요.',
+  closed: '브라우저가 닫혔어요. 다시 열어 주세요.',
+};
+
+/**
+ * browser_handoff: 넘겨받기를 요청하고 끝날 때까지 기다린다(그동안 브라우저가 쉬는 것으로 닫히지 않게 keep).
+ * 돌려받았으면 지금 페이지 요약(사람이 넣은 글은 가린다)을 붙인다. ref는 다시 읽어야 한다.
+ */
+async function handoff(ctx: BrowserToolContext, bot: string, p: BrowserProfile, reason: string) {
+  if (!ctx.handoffs)
+    throw new AppError('unavailable', 'handoff_unavailable', '이 서버에서는 넘겨받기를 쓸 수 없어요.');
+  const { site, title } = await p.about();
+  const ask = ctx.handoffs.ask({ browser: p, runId: ctx.runId ?? null, botId: bot, reason, site, title });
+  const h = await p.keep(ask);
+  if (h.status === 'pending' || h.status === 'active') throw new Error('끝나지 않은 넘겨받기');
+  if (h.status === 'expired' && h.startedAt === null)
+    return '사용자가 10분 안에 넘겨받지 않았어요. 나중에 다시 해 달라고 알려 주세요.';
+  if (h.status === 'denied' || h.status === 'closed') return HANDED[h.status];
+  return `${HANDED[h.status]} browser_read로 다시 읽은 뒤 이어 가요.\n${await p.current()}`;
 }
 
 /** 값을 넣고 결과를 요청에 남긴다. 넣지 못하면(페이지가 바뀜 등) 실패로 세지 않고 닫는다. */

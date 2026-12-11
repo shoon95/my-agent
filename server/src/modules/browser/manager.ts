@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   type BrowserContext,
+  type CDPSession,
   chromium,
   type ElementHandle,
   type Frame,
@@ -69,6 +70,18 @@ export type RefItem = {
   editable: boolean;
   near?: string;
 };
+/** 사람이 넘겨받아 하는 입력. x·y는 화면 비율(0~1), dy는 화면 높이 배수, key는 허용한 키만(검사는 handoff.ts). */
+export type HumanInput =
+  | { type: 'click'; x: number; y: number }
+  | { type: 'text'; text: string }
+  | { type: 'key'; key: string }
+  | { type: 'scroll'; dy: number };
+/** 넘겨받은 화면의 JPEG 프레임(base64). width·height는 페이지 화면 크기(CSS 픽셀). */
+export type ScreenFrame = { data: string; width: number; height: number };
+/** 화면 프레임 상한: 긴 변 픽셀과 JPEG 품질 */
+const SCREEN = { maxSide: 960, quality: 50 };
+export const HELD_DENY =
+  '사용자가 이 브라우저를 넘겨받아 조작 중이에요. browser_handoff 결과를 기다리거나 돌려받은 뒤 다시 해 주세요.';
 
 /** 승인 카드·검토 모델에 보여 줄 요소 설명. 실행 직전에 이 설명이 그대로인지 다시 본다. */
 export function targetText(i: RefItem): string {
@@ -106,6 +119,8 @@ export function cookieDomain(origin: string): RegExp {
 export class BrowserProfile {
   lastUsed = Date.now();
   closed = false;
+  /** 사람이 넘겨받아 조작 중이면 그 넘겨받기 id. 그동안 봇 작업은 거절한다. */
+  heldBy?: number;
   private readonly context: BrowserContext;
   private readonly limits: BrowserLimits;
   private readonly onClose: (ended: Promise<void>) => void;
@@ -130,6 +145,16 @@ export class BrowserProfile {
   private readonly secrets = new Set<string>();
   /** 비밀 값을 넣은 뒤 봇이 새로 열기(open) 전까지는 스크린샷을 주지 않는다(하위 프레임·캔버스에 보일 수 있어 이미지는 검사할 수 없다). */
   private shotBlocked = false;
+  /** 넘겨받은 동안 이어 친 글(한 칸 값). 글을 나눠 보내도 칸 하나의 값으로 가리려고 모은다. */
+  private typed = '';
+  /**
+   * 사람이 넘겨받은 동안 포커스된 입력 칸의 값. 사람이 한 번이라도 글을 쳤으면 입력마다 다시 읽는다.
+   * field는 지금 값, base는 그 칸에 포커스가 왔을 때(칸을 옮기는 입력 직후)의 값이다.
+   * 칸을 떠날 때 지금 값이 처음 값과 다르면(사람이 고쳤으면) 가린다. 미리 채워진 값을 지나가기만 하면 가리지 않는다.
+   */
+  private field = '';
+  private base: string | undefined;
+  private typedAny = false;
   private timer?: NodeJS.Timeout;
   private ended?: Promise<void>;
 
@@ -151,7 +176,7 @@ export class BrowserProfile {
   }
 
   get inUse(): boolean {
-    return this.busy > 0;
+    return this.busy > 0 || this.heldBy !== undefined;
   }
 
   get tabCount(): number {
@@ -274,6 +299,144 @@ export class BrowserProfile {
     });
   }
 
+  /** 지금 탭의 사이트(호스트)와 제목. 넘겨받기 요청에 보인다. */
+  about(): Promise<{ site: string; title: string }> {
+    return this.run(async () => {
+      const page = this.need();
+      return { site: new URL(page.url()).host, title: (await page.title()).slice(0, 80) };
+    });
+  }
+
+  /** 지금 탭 요약(가림 적용). 사람이 돌려준 뒤 봇에게 준다(방금 누른 것으로 넘어가는 중일 수 있어 자리 잡기를 기다린다). */
+  current(): Promise<string> {
+    return this.run(() => this.settled());
+  }
+
+  /** 사람이 넘겨받는다. 돌려줄 때까지 봇 작업(run)은 거절한다. */
+  hold(id: number): void {
+    this.heldBy = id;
+    // 새 넘겨받기마다 처음부터 센다(돌려줄 때 지우면 돌려주기와 겹친 입력이 칸 값을 읽지 않는다).
+    this.typedAny = false;
+    this.touch();
+  }
+
+  /**
+   * 봇에게 돌려준다. 사람이 페이지를 바꿨을 수 있어 ref는 다시 읽어야 한다.
+   * 대기열에 남은 사람 입력은 실행 직전에 heldBy를 다시 보고 버려지므로, 여기서 모은 글(이미 친 글)이 사람이 친 글 전부다.
+   */
+  release(): void {
+    this.leaveField();
+    this.heldBy = undefined;
+    this.snap = undefined;
+    this.touch();
+  }
+
+  /**
+   * 사람의 입력 한 번(넘겨받기 id가 잡고 있는 동안만). 입력한 글은 가림 목록에 넣어 봇에게 주는 글에서 가린다.
+   * 대기열에서 기다리는 동안 돌려줬거나 다른 넘겨받기로 바뀌었으면 넣지 않고 거절한다(돌려준 뒤 친 글은 가림 목록에 못 들어가므로).
+   * Playwright 오류 글에 입력이 섞일 수 있어 고정 글로 바꾼다.
+   */
+  humanInput(input: HumanInput, id: number): Promise<void> {
+    return this.run(async () => {
+      if (this.heldBy !== id)
+        throw new AppError('conflict', 'not_held', '넘겨받기가 끝나서 입력을 넣지 않았어요.');
+      const page = this.need();
+      // 글은 조각마다, 그리고 이어 친 값 전체로 가린다. 칸 안의 키(방향키·Delete 등)가 아닌 입력
+      // (누르기·스크롤·Tab·Enter 등)은 포커스를 옮길 수 있어 한 칸이 끝난 것으로 본다.
+      const leave = !(input.type === 'text' || (input.type === 'key' && IN_FIELD.has(input.key)));
+      if (input.type === 'text') this.typed += input.text;
+      else if (input.type === 'key' && input.key === 'Backspace') this.typed = this.typed.slice(0, -1);
+      else if (!leave) this.keepTyped();
+      else this.leaveField();
+      if (input.type === 'text') {
+        this.typedAny = true;
+        // 사람이 친 글은 비밀일 수 있다(인증 코드 등). 봇이 새로 열기 전까지 스크린샷을 주지 않는다(이미지는 가릴 수 없어서).
+        this.shotBlocked = true;
+        if (input.text.length >= MIN_HIDDEN) this.hide(input.text);
+      }
+      try {
+        if (input.type === 'click')
+          await page.mouse.click(input.x * VIEWPORT.width, input.y * VIEWPORT.height);
+        else if (input.type === 'text') await page.keyboard.type(input.text);
+        else if (input.type === 'key') await page.keyboard.press(input.key);
+        else await page.mouse.wheel(0, input.dy * VIEWPORT.height);
+      } catch {
+        throw new AppError('invalid', 'input_failed', '입력을 넣지 못했어요. 화면을 다시 보고 해 주세요.');
+      }
+      // 사람이 글을 친 뒤로는 입력마다 포커스된 칸의 실제 값을 읽는다
+      // (방향키로 옮겨 중간에 넣거나, Delete로 지우거나, 스크롤한 뒤 같은 칸을 고치면 친 조각과 칸의 값이 다르다).
+      if (this.typedAny) {
+        const v = await readField(page);
+        // 포커스된 칸을 찾지 못했으면(페이지가 포커스를 칸 밖으로 옮겼거나 제때 읽지 못함) 칸을 떠난 것으로 보고
+        // 직전에 읽어 둔 고친 값을 먼저 가린다. 빈 칸을 실제로 읽은 것('')과는 다르다.
+        if (v === undefined) this.leaveField();
+        else {
+          if (leave) this.base = v;
+          this.field = v;
+        }
+      }
+      // 입력을 넣는 사이 돌려줬으면(release가 먼저 가림을 정했으면) 방금 읽은 값을 바로 가린다.
+      // 봇의 다음 읽기는 같은 줄(run)에서 이 입력이 끝난 뒤에 돈다.
+      if (this.heldBy !== id) this.leaveField();
+    }, true);
+  }
+
+  /**
+   * 지금 탭 화면을 CDP screencast(JPEG)로 흘린다. 화면이 바뀔 때만 프레임이 온다.
+   * 탭이 바뀌면(팝업·닫힘) 새 지금 탭으로 옮긴다. 돌려준 함수로 멈춘다.
+   */
+  async screencast(onFrame: (f: ScreenFrame) => void): Promise<() => Promise<void>> {
+    let stopped = false;
+    let page: Page | undefined;
+    let cdp: CDPSession | undefined;
+    let closing: (() => void) | undefined;
+    const attach = async () => {
+      const next = this.page();
+      if (stopped || !next || next === page) return;
+      page = next;
+      await cdp?.detach().catch(() => {});
+      const s = await this.context.newCDPSession(next);
+      // 세션을 만드는 동안 멈췄거나 다른 탭으로 옮겼으면 이 세션은 쓰지 않는다.
+      const gone = () => stopped || page !== next;
+      if (gone()) return void (await s.detach().catch(() => {}));
+      cdp = s;
+      // 탭이 닫히면 다음 탭으로 옮긴다. 화면을 멈추거나 다른 탭으로 옮기면 이 구독을 뗀다(같은 탭에 쌓이지 않게).
+      closing?.();
+      const onClose = () => void attach().catch(() => {});
+      next.once('close', onClose);
+      closing = () => void next.off('close', onClose);
+      s.on('Page.screencastFrame', (f) => {
+        void s.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+        if (!stopped && cdp === s)
+          onFrame({ data: f.data, width: f.metadata.deviceWidth, height: f.metadata.deviceHeight });
+      });
+      const { maxSide: m, quality } = SCREEN;
+      await s.send('Page.startScreencast', { format: 'jpeg', quality, maxWidth: m, maxHeight: m });
+      if (gone()) {
+        await s.send('Page.stopScreencast').catch(() => {});
+        await s.detach().catch(() => {});
+      }
+    };
+    const onPage = () => void attach().catch(() => {});
+    const stop = async () => {
+      stopped = true;
+      this.context.off('page', onPage);
+      closing?.();
+      closing = undefined;
+      await cdp?.send('Page.stopScreencast').catch(() => {});
+      await cdp?.detach().catch(() => {});
+    };
+    this.context.on('page', onPage);
+    try {
+      await attach();
+    } catch (e) {
+      // 처음 화면 연결이 실패하면 탭 구독과 만든 세션을 정리한 뒤 오류를 돌려준다(남은 구독이 나중 탭에서 화면을 켜지 않게).
+      await stop();
+      throw e;
+    }
+    return stop;
+  }
+
   /** 서버 전용: 지금 탭의 로그인 칸(보이는 비밀번호 칸과 그 앞의 아이디 칸). 없으면 undefined. */
   loginForm(): Promise<LoginForm | undefined> {
     return this.run(async () => {
@@ -376,6 +539,19 @@ export class BrowserProfile {
     }
   }
 
+  private keepTyped() {
+    // 한 칸에 다 친 값은 짧아도(2자 이상) 가린다. 1자는 페이지 글의 그 글자를 모두 지워 읽을 수 없게 되므로 두지 않는다.
+    if (this.typed.length >= MIN_TYPED) this.hide(this.typed);
+    this.typed = '';
+  }
+  /** 사람이 고친 칸을 떠날 때(누르기·스크롤·Tab·Enter·돌려주기) 그 칸의 마지막 값을 가린다. */
+  private leaveField() {
+    this.keepTyped();
+    if (this.field !== this.base && this.field.length >= MIN_TYPED) this.hide(this.field);
+    this.field = '';
+    this.base = undefined;
+  }
+
   private hide(secret: string) {
     if (!secret) return;
     this.shotBlocked = true;
@@ -439,13 +615,16 @@ export class BrowserProfile {
     return this.ended;
   }
 
-  /** 작업을 차례로 돌린다. 쓰는 동안은 쉬는 시간을 세지 않는다. */
-  private run<T>(fn: () => Promise<T>): Promise<T> {
+  /** 작업을 차례로 돌린다. 쓰는 동안은 쉬는 시간을 세지 않는다. 사람이 넘겨받은 동안 봇 작업(human 아님)은 거절한다. */
+  private run<T>(fn: () => Promise<T>, human = false): Promise<T> {
     if (this.closed)
       return Promise.reject(new AppError('conflict', 'closed', '브라우저가 닫혔어요. 다시 열어 주세요.'));
+    const held = () => !human && this.heldBy !== undefined;
+    const deny = new AppError('conflict', 'human_control', HELD_DENY);
+    if (held()) return Promise.reject(deny);
     this.busy += 1;
     this.touch();
-    const p = this.chain.then(fn);
+    const p = this.chain.then(() => (held() ? Promise.reject(deny) : fn()));
     this.chain = p.catch(() => {});
     return p.finally(() => {
       this.busy -= 1;
@@ -456,7 +635,8 @@ export class BrowserProfile {
   private touch() {
     this.lastUsed = Date.now();
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => (this.busy ? this.touch() : void this.close()), this.limits.idleMs);
+    const using = () => this.busy || this.heldBy !== undefined;
+    this.timer = setTimeout(() => (using() ? this.touch() : void this.close()), this.limits.idleMs);
     this.timer.unref();
   }
 
@@ -898,6 +1078,53 @@ async function formState(page: Page): Promise<string | null> {
 
 /** 아이디는 이보다 짧으면 가리지 않는다(흔한 글까지 가리지 않게). 비밀번호·인증 코드는 길이와 상관없이 가린다. */
 const MIN_HIDDEN = 4;
+/** 넘겨받기에서 사람이 한 칸에 다 친 값을 가리는 최소 길이 */
+const MIN_TYPED = 2;
+/** 칸 안에서 커서를 옮기거나 글을 지우는 키(칸을 떠나지 않는다) */
+const IN_FIELD = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'Delete',
+  'Backspace',
+]);
+/**
+ * 포커스된 입력 칸의 값(프레임 안에서 실행). 이 문서가 포커스를 갖고 있고 입력 칸에 있으면 값, 아니면 null.
+ * iframe 안의 칸이면 바깥 문서의 activeElement는 iframe이라 null이고, 그 iframe 문서에서 값이 나온다.
+ */
+function focusedValue(): string | null {
+  if (!document.hasFocus()) return null;
+  const e = document.activeElement;
+  if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) return e.value.slice(0, 2000);
+  if (e instanceof HTMLElement && e.isContentEditable) return (e.innerText ?? '').slice(0, 2000);
+  return null;
+}
+/** 칸 값을 찾는 최대 시간(응답이 멎은 프레임이 다음 작업을 막지 않게) */
+const FIELD_READ_MS = 1000;
+/**
+ * 사람이 입력한 칸의 지금 값. 모든 프레임(바깥 문서 + iframe, 개수 제한 없이)에서 동시에 포커스된 칸을 찾는다.
+ * 포커스된 칸은 한 문서에만 있어 처음 찾은 값을 바로 돌려준다. 모든 프레임이 없다고 답했거나 시간이 지나면 undefined.
+ */
+function readField(page: Page): Promise<string | undefined> {
+  const frames = page.frames();
+  return new Promise((resolve) => {
+    let left = frames.length;
+    const timer = setTimeout(() => resolve(undefined), FIELD_READ_MS);
+    const done = (v: string | undefined) => {
+      clearTimeout(timer);
+      resolve(v);
+    };
+    if (!left) return done(undefined);
+    for (const f of frames)
+      f.evaluate(focusedValue)
+        .then((v) => typeof v === 'string' && done(v))
+        .catch(() => {})
+        .finally(() => --left === 0 && done(undefined));
+  });
+}
 const STALE = () => new AppError('conflict', 'stale', '페이지가 바뀌었어요. 다시 읽어 주세요.');
 /** 지금 탭의 출처. http·https 페이지가 아니면(about:blank, data: 등 origin이 'null') 로그인 값을 넣지 않게 거절한다. */
 export function originOf(page: Pick<Page, 'url'>): string {
