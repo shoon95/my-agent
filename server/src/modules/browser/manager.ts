@@ -147,6 +147,8 @@ export class BrowserProfile {
   private shotBlocked = false;
   /** 넘겨받은 동안 이어 친 글(한 칸 값). 글을 나눠 보내도 칸 하나의 값으로 가리려고 모은다. */
   private typed = '';
+  /** 사람이 넘겨받아 고친 입력 칸의 지금 값(커서를 옮겨 중간에 넣은 글까지). 칸을 떠날 때 가린다. */
+  private field = '';
   private timer?: NodeJS.Timeout;
   private ended?: Promise<void>;
 
@@ -315,7 +317,7 @@ export class BrowserProfile {
    * 대기열에 남은 사람 입력은 실행 직전에 heldBy를 다시 보고 버려지므로, 여기서 모은 글(이미 친 글)이 사람이 친 글 전부다.
    */
   release(): void {
-    this.keepTyped();
+    this.leaveField();
     this.heldBy = undefined;
     this.snap = undefined;
     this.touch();
@@ -334,7 +336,8 @@ export class BrowserProfile {
       // 글은 조각마다, 그리고 이어 친 값 전체로 가린다(누르기·다른 키·스크롤이면 한 칸이 끝난 것으로 본다).
       if (input.type === 'text') this.typed += input.text;
       else if (input.type === 'key' && input.key === 'Backspace') this.typed = this.typed.slice(0, -1);
-      else this.keepTyped();
+      else if (input.type === 'key' && ARROWS.has(input.key)) this.keepTyped();
+      else this.leaveField();
       if (input.type === 'text') {
         // 사람이 친 글은 비밀일 수 있다(인증 코드 등). 봇이 새로 열기 전까지 스크린샷을 주지 않는다(이미지는 가릴 수 없어서).
         this.shotBlocked = true;
@@ -349,6 +352,9 @@ export class BrowserProfile {
       } catch {
         throw new AppError('invalid', 'input_failed', '입력을 넣지 못했어요. 화면을 다시 보고 해 주세요.');
       }
+      // 글을 친 칸의 실제 값을 읽어 둔다(방향키로 옮겨 중간에 넣으면 친 조각과 칸의 값이 다르다).
+      if (input.type === 'text' || (input.type === 'key' && this.field))
+        this.field = await page.evaluate(focusedValue).catch(() => this.field);
     }, true);
   }
 
@@ -360,6 +366,7 @@ export class BrowserProfile {
     let stopped = false;
     let page: Page | undefined;
     let cdp: CDPSession | undefined;
+    let closing: (() => void) | undefined;
     const attach = async () => {
       const next = this.page();
       if (stopped || !next || next === page) return;
@@ -370,7 +377,11 @@ export class BrowserProfile {
       const gone = () => stopped || page !== next;
       if (gone()) return void (await s.detach().catch(() => {}));
       cdp = s;
-      next.once('close', () => void attach().catch(() => {}));
+      // 탭이 닫히면 다음 탭으로 옮긴다. 화면을 멈추거나 다른 탭으로 옮기면 이 구독을 뗀다(같은 탭에 쌓이지 않게).
+      closing?.();
+      const onClose = () => void attach().catch(() => {});
+      next.once('close', onClose);
+      closing = () => void next.off('close', onClose);
       s.on('Page.screencastFrame', (f) => {
         void s.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
         if (!stopped && cdp === s)
@@ -387,6 +398,8 @@ export class BrowserProfile {
     const stop = async () => {
       stopped = true;
       this.context.off('page', onPage);
+      closing?.();
+      closing = undefined;
       await cdp?.send('Page.stopScreencast').catch(() => {});
       await cdp?.detach().catch(() => {});
     };
@@ -507,6 +520,12 @@ export class BrowserProfile {
     // 한 칸에 다 친 값은 짧아도(2자 이상) 가린다. 1자는 페이지 글의 그 글자를 모두 지워 읽을 수 없게 되므로 두지 않는다.
     if (this.typed.length >= MIN_TYPED) this.hide(this.typed);
     this.typed = '';
+  }
+  /** 사람이 고친 칸을 떠날 때(누르기·스크롤·Tab·Enter·돌려주기) 그 칸의 마지막 값을 가린다. */
+  private leaveField() {
+    this.keepTyped();
+    if (this.field.length >= MIN_TYPED) this.hide(this.field);
+    this.field = '';
   }
 
   private hide(secret: string) {
@@ -1037,6 +1056,15 @@ async function formState(page: Page): Promise<string | null> {
 const MIN_HIDDEN = 4;
 /** 넘겨받기에서 사람이 한 칸에 다 친 값을 가리는 최소 길이 */
 const MIN_TYPED = 2;
+/** 칸 안에서 커서만 옮기는 키(칸을 떠나지 않는다) */
+const ARROWS = new Set(['ArrowLeft', 'ArrowRight']);
+/** 포커스된 입력 칸의 값(페이지 안에서 실행). 입력 칸이 아니면 빈 글 */
+function focusedValue(): string {
+  const e = document.activeElement;
+  if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) return e.value.slice(0, 2000);
+  if (e instanceof HTMLElement && e.isContentEditable) return (e.innerText ?? '').slice(0, 2000);
+  return '';
+}
 const STALE = () => new AppError('conflict', 'stale', '페이지가 바뀌었어요. 다시 읽어 주세요.');
 /** 지금 탭의 출처. http·https 페이지가 아니면(about:blank, data: 등 origin이 'null') 로그인 값을 넣지 않게 거절한다. */
 export function originOf(page: Pick<Page, 'url'>): string {

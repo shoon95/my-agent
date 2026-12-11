@@ -233,6 +233,8 @@ test('화면: 같은 넘겨받기에 화면 요청이 겹치면 가장 나중 �
 function fakePage() {
   const page = Object.assign(new EventEmitter(), {
     body: '',
+    /** 포커스된 입력 칸의 값(있으면 페이지 글도 이 값을 보인다) */
+    field: undefined as string | undefined,
     keyboard: {
       type: async (t: string) => {
         page.body += t;
@@ -240,7 +242,8 @@ function fakePage() {
       press: async () => {},
     },
     mouse: { click: async () => {}, wheel: async () => {} },
-    evaluate: async () => `입력: ${page.body}`,
+    evaluate: async (fn?: { name?: string }) =>
+      fn?.name === 'focusedValue' ? (page.field ?? page.body) : `입력: ${page.field ?? page.body}`,
     title: async () => '확인',
     url: () => 'https://a.example/',
     waitForLoadState: async () => {},
@@ -252,7 +255,7 @@ function fakeContext() {
   const pages = [fakePage()];
   const sessions: { page: unknown; sent: string[]; detached: boolean }[] = [];
   /** gate가 켜져 있으면 새 CDP 세션은 open()을 부를 때까지 만들어지지 않는다. fail이면 세션 만들기가 실패한다. */
-  const gate = { on: false, open: [] as (() => void)[], fail: false };
+  const gate = { on: false, open: [] as (() => void)[], fail: false, failStart: false };
   const context = Object.assign(new EventEmitter(), {
     setDefaultNavigationTimeout: () => {},
     setDefaultTimeout: () => {},
@@ -265,7 +268,10 @@ function fakeContext() {
           page,
           sent: [] as string[],
           detached: false,
-          send: async (m: string) => void s.sent.push(m),
+          send: async (m: string) => {
+            if (gate.failStart && m === 'Page.startScreencast') throw new Error('Target closed');
+            s.sent.push(m);
+          },
           detach: async () => void Object.assign(s, { detached: true }),
         });
         sessions.push(s);
@@ -640,4 +646,37 @@ test('화면 보내기: 쓰기가 밀린 동안에는 최신 프레임 하나만
   res.writableEnded = true;
   res.emit('drain');
   assert.deepEqual(sent, [1, 4], '끝난 응답에는 보내지 않는다');
+});
+
+test('사람이 칸 안에서 커서를 옮겨 고치면(13 → ← → 2) 칸의 실제 값(123)을 가린다', async () => {
+  const { profile, pages } = fakeContext();
+  const page = pages[0] as ReturnType<typeof fakePage>;
+  const { svc, ask } = service();
+  const { wait, id } = ask(profile);
+  svc.start(id);
+  await svc.input(id, { type: 'text', text: '13' });
+  await svc.input(id, { type: 'key', key: 'ArrowLeft' });
+  page.field = '123'; // 커서 앞에 2를 넣으면 칸에는 123이 남는다
+  await svc.input(id, { type: 'text', text: '2' });
+  await svc.input(id, { type: 'click', x: 0.5, y: 0.5 });
+  svc.done(id);
+  assert.equal((await wait).status, 'returned');
+  const out = await profile.current();
+  assert.ok(!out.includes('123'), `고친 칸의 값이 남았다: ${out}`);
+  await profile.close();
+});
+
+test('화면: 화면 켜기가 실패하거나 멈추면 탭 닫힘 구독도 뗀다(같은 탭에서 여러 번 열어도 쌓이지 않는다)', async () => {
+  const { pages, gate, profile } = fakeContext();
+  const page = pages[0] as ReturnType<typeof fakePage>;
+  const base = page.listenerCount('close');
+  for (let i = 0; i < 3; i++) await (await profile.screencast(() => {}))();
+  assert.equal(page.listenerCount('close'), base, '멈춘 뒤 남지 않는다');
+  gate.failStart = true;
+  await assert.rejects(
+    profile.screencast(() => {}),
+    /Target closed/,
+  );
+  assert.equal(page.listenerCount('close'), base, '켜기가 실패해도 남지 않는다');
+  await profile.close();
 });
