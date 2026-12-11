@@ -4,7 +4,7 @@ import { ApiError } from '@/shared/api/client';
 import { useLoad, useReloadOnFocus } from '@/shared/useLoad';
 import { type Routine, routinesApi } from '../routines/api';
 import { type Settings, settingsApi } from './api';
-import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK } from './form';
+import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, proactiveError } from './form';
 
 export type { Settings };
 
@@ -62,7 +62,11 @@ export function useProactive() {
   const [retry, setRetry] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
-  useEffect(() => setSaved(null), [data]);
+  // 예약을 새로 읽으면(화면에 다시 들어옴 등) 서버 상태를 그대로 보인다. 일부 실패 때 남긴 값도 버린다.
+  useEffect(() => {
+    setSaved(null);
+    setRetry(null);
+  }, [data]);
   const routines = saved ?? data;
 
   const set = useCallback(
@@ -72,18 +76,24 @@ export function useProactive() {
       setPending(enabled);
       setError(null);
       try {
-        if (!routines.length) {
+        let list = routines;
+        if (!list.length) {
           if (!enabled) return;
-          const { routine } = await routinesApi.create(token, DEFAULT_CHECK);
-          setSaved([routine]);
-          setRetry(null);
-          return;
+          // 앞서 만들기 응답만 못 받았을 수 있으니 서버 목록을 다시 보고, 정말 없을 때만 만든다(같은 예약이 둘 생기지 않게).
+          list = assistantChecks((await routinesApi.list(token, 'assistant')).routines);
+          if (!list.length) {
+            const { routine } = await routinesApi.create(token, DEFAULT_CHECK);
+            setSaved([routine]);
+            setRetry(null);
+            return;
+          }
+          setSaved(list);
         }
-        const targets = checksToChange(routines, enabled);
+        const targets = checksToChange(list, enabled);
         const res = await Promise.allSettled(targets.map((r) => routinesApi.update(token, r.id, { enabled })));
         const done = new Map<number, Routine>();
         res.forEach((x, i) => x.status === 'fulfilled' && done.set(targets[i].id, x.value.routine));
-        const next = routines.map((r) => done.get(r.id) ?? r);
+        const next = list.map((r) => done.get(r.id) ?? r);
         setSaved(next);
         if (res.some((x) => x.status === 'rejected')) {
           setRetry(enabled);
@@ -92,8 +102,8 @@ export function useProactive() {
           setRetry(null);
           if (enabled && !checksOn(next)) setError('더 돌 때가 없어 켜지 않았어요. 예약에서 일정이나 종료일을 고쳐 주세요.');
         }
-      } catch {
-        setError(enabled ? '켜지 못했어요. 다시 시도해 주세요.' : '바꾸지 못했어요. 다시 시도해 주세요.');
+      } catch (e) {
+        setError(proactiveError(e instanceof ApiError ? e.code : null, enabled));
       } finally {
         busy.current = false;
         setPending(null);
@@ -104,3 +114,4 @@ export function useProactive() {
   const on = pending ?? retry ?? (routines ? checksOn(routines) : false);
   return { routines, on, set, retry: retry === null ? null : () => set(retry), saving: pending !== null, loading, failed, reload, error };
 }
+

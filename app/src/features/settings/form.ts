@@ -47,3 +47,9 @@ export const checksToChange = (routines: Routine[], enabled: boolean) => routine
 
 /** 하나라도 켜져 있으면 켜짐 */
 export const checksOn = (routines: Routine[]) => routines.some((r) => r.enabled);
+
+/** 켜기·끄기 실패 안내. 예약 개수 한도(409 too_many_routines)면 다시 눌러도 안 되니 지울 곳을 알려 준다. */
+export function proactiveError(code: string | null, enabled: boolean): string {
+  if (code === 'too_many_routines') return '예약이 너무 많아 확인 예약을 만들 수 없어요. 예약 화면에서 쓰지 않는 예약을 지운 뒤 다시 켜 주세요.';
+  return enabled ? '켜지 못했어요. 다시 시도해 주세요.' : '바꾸지 못했어요. 다시 시도해 주세요.';
+}

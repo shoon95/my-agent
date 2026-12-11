@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Routine, RoutineRun } from '../src/features/routines/api.ts';
 import { changedFields, draftFromRoutine, emptyDraft, normalizeTime, type RoutineDraft, validateRoutine } from '../src/features/routines/form.ts';
 import { describeSchedule, formatUpcoming, hasRunning, nextText, routineRows, runSummary } from '../src/features/routines/format.ts';
-import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, describeQuiet, validateSettings } from '../src/features/settings/form.ts';
+import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, describeQuiet, proactiveError, validateSettings } from '../src/features/settings/form.ts';
 
 const now = new Date(2026, 11, 8, 15, 0).getTime();
 const routine = (extra: Partial<Routine> = {}): Routine => ({
@@ -164,4 +164,10 @@ test('먼저 알려 주기: 원하는 값과 다른 예약만 보내고, 없으�
   assert.equal(DEFAULT_CHECK.kind, 'check');
   assert.equal(DEFAULT_CHECK.quiet, true);
   assert.deepEqual(DEFAULT_CHECK.schedule, { kind: 'interval', minutes: 15 });
+});
+
+test('먼저 알려 주기: 예약 개수 한도면 다시 시도 대신 지울 곳을 안내한다', () => {
+  assert.match(proactiveError('too_many_routines', true), /예약 화면에서 쓰지 않는 예약을 지운/);
+  assert.match(proactiveError(null, true), /켜지 못했어요/);
+  assert.match(proactiveError('offline', false), /바꾸지 못했어요/);
 });
