@@ -1,6 +1,7 @@
 import { fetch as streamFetch } from 'expo/fetch';
 import { createContext, type Dispatch, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { approvalsApi } from '@/features/approvals/api';
+import { asksApi } from '@/features/asks/api';
 import { type Bot, botsApi } from '@/features/bots/api';
 import { handoffsApi } from '@/features/browser/api';
 import { loginsApi } from '@/features/logins/api';
@@ -84,6 +85,8 @@ function Scoped({ children }: { children: ReactNode }) {
             ({ handoffs }) => dispatch({ type: 'handoffs', epoch: at, handoffs }),
             () => {},
           );
+        // 답을 기다리는 묻기 카드
+        asksApi.list(token, { status: 'pending' }).then(({ asks }) => dispatch({ type: 'asks', epoch: at, asks }), () => {});
       },
       onUnauthorized: () => void signOut(),
     });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Routine, RoutineRun } from '../src/features/routines/api.ts';
 import { changedFields, draftFromRoutine, emptyDraft, normalizeTime, type RoutineDraft, validateRoutine } from '../src/features/routines/form.ts';
 import { describeSchedule, formatUpcoming, hasRunning, nextText, routineRows, runSummary } from '../src/features/routines/format.ts';
-import { describeQuiet, validateSettings } from '../src/features/settings/form.ts';
+import { assistantChecks, checksOn, describeQuiet, validateSettings } from '../src/features/settings/form.ts';
 
 const now = new Date(2026, 11, 8, 15, 0).getTime();
 const routine = (extra: Partial<Routine> = {}): Routine => ({
@@ -139,4 +139,18 @@ test('조용한 시간 설정은 검사해 서버 모양으로 바꾸고, 밤을
   assert.equal(describeQuiet({ quietStart: '13:00', quietEnd: '14:00' }), '13:00 ~ 14:00');
   assert.equal(describeQuiet({ quietStart: '08:00', quietEnd: '08:00' }), '없음');
   assert.equal(normalizeTime('7:5'), null);
+});
+
+test('비서가 먼저 알려 주기는 비서의 알아서 확인 예약만 보고, 하나라도 켜져 있으면 켜짐이다', () => {
+  const list = [
+    routine({ id: 1, kind: 'check', enabled: false }),
+    routine({ id: 2, kind: 'task', enabled: true }),
+    routine({ id: 3, kind: 'check', botId: 'researcher', enabled: true }),
+    routine({ id: 4, kind: 'check', enabled: true }),
+  ];
+  const checks = assistantChecks(list);
+  assert.deepEqual(checks.map((r) => r.id), [1, 4]);
+  assert.equal(checksOn(checks), true);
+  assert.equal(checksOn(checks.map((r) => ({ ...r, enabled: false }))), false);
+  assert.equal(checksOn([]), false);
 });

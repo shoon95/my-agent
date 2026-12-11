@@ -1,3 +1,4 @@
+import type { Routine } from '../routines/api';
 import { normalizeTime } from '../routines/form.ts';
 import type { Settings } from './api';
 
@@ -22,3 +23,9 @@ export function describeQuiet(s: Settings): string {
   if (s.quietStart === s.quietEnd) return '없음';
   return `${s.quietStart} ~ ${s.quietStart > s.quietEnd ? '다음 날 ' : ''}${s.quietEnd}`;
 }
+
+/** 비서가 먼저 알려 주기에 쓰는 예약: 비서의 "알아서 확인"(check) 예약 */
+export const assistantChecks = (routines: Routine[]) => routines.filter((r) => r.botId === 'assistant' && r.kind === 'check');
+
+/** 하나라도 켜져 있으면 켜짐 */
+export const checksOn = (routines: Routine[]) => routines.some((r) => r.enabled);
