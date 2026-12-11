@@ -193,7 +193,7 @@ test('답 처리: 카드·버튼 오류는 한도보다 먼저 알린다(이미 
   );
 });
 
-test('답 처리: 봇에게 넘기지 못하면 답을 되돌려 다시 누를 수 있고, 기억도 남기지 않는다', () => {
+test('답 처리: 봇에게 넘기지 못하면 답을 되돌려 다시 누를 수 있다(기억은 같은 내용이 두 번 들어가지 않는다)', () => {
   const { asks } = setup();
   const a = asks.create('gone', '질문', OPTIONS, T);
   const { d, log } = deps(asks);
@@ -205,16 +205,21 @@ test('답 처리: 봇에게 넘기지 못하면 답을 되돌려 다시 누를 �
     'unknown_bot',
   );
   assert.deepEqual([asks.get(a.id, T)?.status, asks.get(a.id, T)?.answer], ['pending', null]);
-  assert.deepEqual([log.remembered, log.published], [[], []]);
+  assert.deepEqual(log.published, []);
 });
 
-test('답 처리: 기억 저장이 실패해도 답과 이벤트는 그대로 성공한다', () => {
+test('답 처리: 기억 저장이 실패하면 카드는 열린 채로 두고 보내지 않아, 다시 고를 수 있다', () => {
   const { asks } = setup();
   const a = asks.create('assistant', '질문', OPTIONS, T);
   const { d, log } = deps(asks);
+  const save = d.remember;
   d.remember = () => {
     throw new Error('디스크');
   };
+  assert.throws(() => answerAsk(d, a.id, 2, T), /디스크/);
+  assert.equal(asks.get(a.id, T)?.status, 'pending');
+  assert.deepEqual([log.sent.length, log.published.length], [0, 0]);
+  d.remember = save;
   assert.equal(answerAsk(d, a.id, 2, T)?.status, 'answered');
   assert.deepEqual([log.sent.length, log.published.length], [1, 1]);
 });
