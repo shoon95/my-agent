@@ -77,7 +77,8 @@ test('일정 템플릿은 예약 도구만, 취업 템플릿은 웹 검색과 �
     return v.ok ? Object.fromEntries(v.input.tools.map((g) => [g.name, g.level])) : {};
   };
   assert.equal(sent('schedule').WebSearch, undefined);
-  assert.equal(sent('schedule')[ROUTINE_TOOL.create], 'ask');
+  assert.equal(sent('schedule')[ROUTINE_TOOL.create], 'review');
+  assert.equal(sent('schedule')[ROUTINE_TOOL.delete], 'ask');
   assert.equal(sent('jobs').WebSearch, 'always');
   assert.equal(sent('jobs')[ROUTINE_TOOL.list], 'review');
   // 서버 첫 인사가 설명을 따옴표로 인용하고 "일을 맡을게요"로 잇는다.

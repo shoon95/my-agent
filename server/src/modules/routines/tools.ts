@@ -121,7 +121,7 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
     tool(
       'routine_create',
       [
-        '정해 둔 때마다 봇에게 지시를 자동으로 보내는 루틴을 만든다. 사용자가 앱에서 승인해야 저장된다.',
+        '정해 둔 때마다 봇에게 지시를 자동으로 보내는 루틴을 만든다. 가벼운 모델이 먼저 보고 애매하면 사용자 승인을 받는다.',
         SCHEDULE_HELP,
         '- instruction은 나중에 혼자 읽고 할 수 있는 완결된 지시로 쓴다. "이 대화", "아까 말한 것" 같은 말은 쓰지 않는다.',
         '- "새 소식 있을 때만 알려 줘"처럼 알릴 것이 없으면 조용히 있어야 하는 부탁이면 quiet=true.',
@@ -139,7 +139,7 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
     tool(
       'routine_update',
       [
-        '루틴에서 준 항목만 바꾼다. 사용자가 앱에서 승인해야 바뀐다. id는 routine_list로 확인한다.',
+        '루틴에서 준 항목만 바꾼다. 가벼운 모델이 먼저 보고 애매하면 사용자 승인을 받는다. id는 routine_list로 확인한다.',
         'enabled=false로 잠시 끄고 true로 다시 켠다.',
         SCHEDULE_HELP,
       ].join('\n'),
@@ -152,9 +152,29 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
         kind: FIELDS.kind,
         endAt: FIELDS.endAt,
         enabled: z.boolean().optional().describe('켜기(true)·끄기(false)'),
+        current: z
+          .object({ name: z.string(), instruction: z.string(), botId: z.string(), enabled: z.boolean() })
+          .optional()
+          .describe('넣지 않는다. 서버가 검토용으로 지금 예약을 채운다.'),
       },
       async (a) =>
         attempt(() => {
+          // 검토·승인한 뒤 실행 전에 예약이 바뀌었으면, 본 것과 다른 예약을 바꾸지 않도록 멈춘다.
+          const now = ctx.store.get(routineId(a.id));
+          const seen = a.current;
+          if (
+            seen &&
+            now &&
+            (seen.name !== now.name ||
+              seen.instruction !== now.instruction ||
+              seen.botId !== now.botId ||
+              seen.enabled !== now.enabled)
+          )
+            throw new AppError(
+              'conflict',
+              'changed',
+              '확인하는 사이 예약이 바뀌었어요. routine_list로 다시 보고 해 주세요.',
+            );
           const r = ctx.store.update(routineId(a.id), fields(a, ctx.timeZone));
           return `루틴을 바꿨어요.\n${routineLine(r, ctx.timeZone)}`;
         }),
@@ -189,8 +209,41 @@ export function routineToolKit(ctx: RoutineToolContext): ToolKit {
     owns: isRoutineTool,
     withDefaults: withRoutineGrants,
     openTools: () => routineToolNames(ctx.readOnly),
-    check: (tool, input, botId) => checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly),
+    check: (tool, input, botId) =>
+      withCurrent(ctx, checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly), tool),
     build: (names) => routineServer(ctx, names),
+    reviewHint: (tool) =>
+      tool === ROUTINE_TOOLS.create || tool === ROUTINE_TOOLS.update ? ROUTINE_REVIEW_HINT : undefined,
+  };
+}
+
+/**
+ * 예약 만들기·고치기의 검토 기준(사용자 결정 2026-12-11: 예약은 끄고 지울 수 있어 평범한 것은 묻지 않는다).
+ * 예약이 돌 때 쓰는 도구는 그때 다시 자기 단계대로 확인을 거친다.
+ */
+export const ROUTINE_REVIEW_HINT =
+  '예약은 사용자가 언제든 끄거나 지울 수 있고, 예약이 돌 때 쓰는 도구는 그때 따로 승인을 거친다. ' +
+  '사용자에게 알려 주기·정리해 주기·찾아보기·확인하기처럼 사용자 자신을 위한 예약이면 ALLOW. ' +
+  '남에게 보내기·게시·구매·결제·삭제를 시키는 예약이면 ASK.';
+
+/**
+ * 고치기는 바꿀 항목만 받아서, 다시 켜기처럼 지시를 그대로 두는 변경은 검토 모델과 승인 카드가 무엇이 돌지 알 수 없다.
+ * 그래서 지금 저장된 예약(이름·지시·봇·켜짐)을 current로 입력에 붙여 함께 보인다. 도구는 current를 읽지 않는다.
+ */
+function withCurrent(ctx: RoutineToolContext, checked: RoutineCheck | undefined, tool: string) {
+  if (tool !== ROUTINE_TOOLS.update || !checked || 'deny' in checked) return checked;
+  const id = checked.input.id;
+  // 번호가 정수가 아니면 도구가 "번호(정수)예요"로 안내하게 그대로 둔다.
+  if (!Number.isSafeInteger(id)) return checked;
+  const r = ctx.store.get(id as number);
+  // 검토 때 없는 예약이면 검토할 것이 없으니 거절한다(그사이 그 번호로 새 예약이 생겨도 모르고 바꾸지 않게).
+  if (!r) return { deny: '없는 루틴이에요. routine_list로 번호를 확인해 주세요.' };
+  const { current: _, ...rest } = checked.input;
+  return {
+    input: {
+      ...rest,
+      current: { name: r.name, instruction: r.instruction, botId: r.botId, enabled: r.enabled },
+    },
   };
 }
 
