@@ -520,3 +520,21 @@ test('바깥 새 소식: 판단 경로에서 읽는 사이 루틴이 꺼지면 �
   assert.equal(t.judged.length, 0);
   assert.equal(t.store.history(t.r.id)?.[0]?.status, 'skipped');
 });
+
+test('바깥 새 소식: 다 읽지 못했다는 upTo가 있으면 거기까지만 본 것으로 적어 다음에 이어 읽는다', async () => {
+  const windows: number[][] = [];
+  const t = setup(
+    async () => false,
+    undefined,
+    async (_u, _r, since, until) => {
+      windows.push([since, until]);
+      return windows.length === 1
+        ? [{ at: NOON - 10 * MIN, line: '일정이 더 바뀌었어요', upTo: NOON - 10 * MIN }]
+        : [];
+    },
+  );
+  await t.run();
+  t.setNow(NOON + 30 * MIN);
+  await t.run();
+  assert.equal(windows[1]?.[0], NOON - 10 * MIN, '다 읽은 곳부터 다시 읽는다');
+});

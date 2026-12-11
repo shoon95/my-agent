@@ -7,7 +7,8 @@ import type { Db } from '../../infra/db.ts';
  * 예약이 남긴 지시·답(source routine·webhook)은 넣지 않는다. 이미 사용자에게 먼저 보낸 것이다.
  * 모델을 부르지 않는 DB 조회만 한다. 소식이 없으면 판단 모델도 부르지 않는다.
  */
-export type NewsItem = { at: number; line: string };
+/** upTo가 있으면 바깥 소식을 그 시각까지만 다 읽었다는 뜻이다(다음 확인은 거기서부터 다시 읽는다). */
+export type NewsItem = { at: number; line: string; upTo?: number };
 
 /** 한 번에 판단에 넘기는 소식 수. 넘으면 가장 최근 것만 넘기고 앞의 수를 알린다. */
 export const MAX_NEWS = 40;

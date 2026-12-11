@@ -257,3 +257,71 @@ test('권한: 봇 설정에서 읽기 도구를 ask·block으로 둔 서비스�
   assert.deepEqual(await googleNews(g.deps, SINCE, T, 'Asia/Seoul', { mail: false, calendar: false }), []);
   assert.equal(g.sent.length, 0);
 });
+
+test('일정: 종일 일정 끝은 캘린더 시간대로 보고, 반복 일정 취소는 묶음과 따로 남긴다', async () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const until = Date.UTC(2026, 11, 11, 22); // 서울 12/12 07:00, 뉴욕 12/11 17:00
+  const allDay = {
+    summary: '뉴욕 종일',
+    created: iso(until - 60 * MIN),
+    updated: iso(until - MIN),
+    start: { date: '2026-12-11' },
+    end: { date: '2026-12-12' },
+  };
+  const ny = google(() => Response.json({ timeZone: 'America/New_York', items: [allDay] }));
+  assert.deepEqual(
+    (await changedEvents(ny.deps, until - 15 * MIN, until, 'Asia/Seoul')).map((i) => i.line),
+    ['일정 바뀜: "뉴욕 종일" 2026-12-11'],
+    '뉴욕에서는 아직 진행 중이라 남는다',
+  );
+  const ev = (at: number, extra: Record<string, unknown> = {}) => ({
+    summary: '주간 회의',
+    recurringEventId: 'w',
+    created: iso(at - 60 * MIN),
+    updated: iso(at),
+    start: { dateTime: '2026-12-20T10:00:00+09:00' },
+    end: { dateTime: '2026-12-20T11:00:00+09:00' },
+    ...extra,
+  });
+  const g = google(() =>
+    Response.json({
+      items: [
+        ev(SINCE + 1, { status: 'cancelled' }),
+        ev(SINCE + 2),
+        ev(SINCE + 3),
+        ev(SINCE + 4),
+        ev(SINCE + 5),
+      ],
+    }),
+  );
+  const lines = (await changedEvents(g.deps, SINCE, T, 'Asia/Seoul')).map((i) => i.line);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^일정 취소됨: "주간 회의"/);
+  assert.match(lines[1], /\(반복 일정, 4개 회차가 바뀜\)$/);
+});
+
+test('일정: 쪽 상한까지 읽고도 더 있으면 마지막으로 읽은 변경 시각을 upTo로 알린다', async () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  let n = 0;
+  const g = google(() => {
+    n++;
+    const at = SINCE + n * 1000;
+    return Response.json({
+      items: [
+        {
+          summary: `일정${n}`,
+          created: iso(at - 60 * MIN),
+          updated: iso(at),
+          start: { date: '2026-12-20' },
+          end: { date: '2026-12-21' },
+        },
+      ],
+      nextPageToken: `p${n}`,
+    });
+  });
+  const items = await changedEvents(g.deps, SINCE, T, 'Asia/Seoul');
+  assert.equal(g.sent.length, 4);
+  assert.equal(items[0].line, '일정이 더 바뀌었어요(나머지는 다음 확인에서 이어 읽음)');
+  assert.equal(items[0].upTo, SINCE + 4000);
+  assert.equal(items.length, 5);
+});
