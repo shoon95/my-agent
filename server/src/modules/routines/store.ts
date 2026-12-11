@@ -7,7 +7,7 @@ import type { Run } from '../runs/store.ts';
 import { getSettings, quietUntil } from '../settings/service.ts';
 import type { Vault } from '../vault/service.ts';
 import type { Verdict } from './check.ts';
-import { collectNews, newsText } from './news.ts';
+import { clip, collectNews, type NewsItem, newsText, when } from './news.ts';
 import { nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
 import {
   type Delivery,
@@ -422,6 +422,11 @@ export type RoutineSchedulerOptions = {
   dailyRunLimit?: number;
   /** check 루틴이 새 소식(글, 없으면 빈 글)을 보고 지금 말할지 판단한다. 없거나 실패하면 말하지 않는다. */
   judge?: (userId: number, routine: Routine, news: string) => Promise<Verdict>;
+  /**
+   * check 루틴이 볼 바깥 새 소식(그 봇에 연결된 메일·일정 등). since < 시각 <= until 사이의 것만 돌려준다.
+   * 연결이 없거나 끊기면 빈 목록. 실패해도 조용히 건너뛴다(DB 새 소식만으로 판단한다).
+   */
+  outsideNews?: (userId: number, routine: Routine, since: number, until: number) => Promise<NewsItem[]>;
   /** 회원이 지금 새 실행을 시작할 수 없으면 사람이 읽을 까닭(예: 하루 사용 한도), 아니면 null */
   blocked?: (userId: number) => string | null;
   /** 예약 실행이 blocked로 건너뛰어질 때마다 부른다. 알림을 하루 한 번으로 줄이는 일은 받는 쪽이 한다. */
@@ -519,12 +524,43 @@ export class RoutineScheduler {
       .prepare('UPDATE routines SET next_run_at = ?, enabled = ?, updated_at = ? WHERE id = ?')
       .run(next, next === null ? 0 : 1, now, r.id);
     if (until !== null) return;
-    // 새 소식이 없으면 모델을 부르지 않고 기록도 남기지 않는다.
-    if (r.kind === 'check' && !this.lookDue(r, now)) return;
+    // 다음 때가 없어 방금 끈 루틴(once, endAt 직전 마지막 실행)은 꺼진 채로 넘긴다. 판단 뒤 다시 볼 때 '그 사이 꺼짐'과 구분한다.
+    const owned = { ...r, enabled: next !== null };
+    // 새 소식이 없으면 모델을 부르지 않고 기록도 남기지 않는다. DB에 없으면 바깥 새 소식(메일·일정)만 따로 본다.
+    if (r.kind === 'check' && !this.lookDue(r, now)) {
+      if (this.opts.outsideNews) this.track(this.lookOutside(owned, now));
+      return;
+    }
+    this.begin(owned, now);
+  }
+
+  /** 막는 까닭이 있으면 건너뛴 기록을, 없으면 실행을 시작한다. outside는 미리 받아 둔 바깥 새 소식이다. */
+  private begin(r: Owned, now: number, outside?: NewsItem[]): void {
     const why = this.blocked(r, now);
     if (why) this.record(r.id, 'skipped', why, now);
-    // 다음 때가 없어 방금 끈 루틴(once, endAt 직전 마지막 실행)은 꺼진 채로 넘긴다. 판단 뒤 다시 볼 때 '그 사이 꺼짐'과 구분한다.
-    else this.launch({ ...r, enabled: next !== null }, now, true);
+    else this.launch(r, now, true, undefined, outside);
+  }
+
+  /** DB 새 소식이 없을 때: 바깥 새 소식이 있으면 그것으로 판단을 시작한다. 없으면 기록도 남기지 않는다. */
+  private async lookOutside(r: Owned, now: number): Promise<void> {
+    const since = this.seenAt(r.id);
+    if (since === null) return;
+    const items = await this.outside(r, since, now - 1);
+    if (items.length) this.begin(r, now, items);
+  }
+
+  /** 바깥 새 소식을 DB 새 소식과 같은 줄 모양(- 시각 글)으로. 실패하면 빈 목록(DB 새 소식만으로 판단한다). */
+  private async outside(r: Owned, since: number, until: number): Promise<NewsItem[]> {
+    if (!this.opts.outsideNews) return [];
+    try {
+      const items = await this.opts.outsideNews(r.userId, bare(r), since, until);
+      return items
+        .filter((i) => i.at > since && i.at <= until)
+        .map((i) => ({ at: i.at, line: `- ${when(i.at, this.opts.timeZone)} ${clip(i.line)}` }));
+    } catch (e) {
+      console.warn(`루틴 ${r.id} 바깥 새 소식을 읽지 못했어요:`, (e as Error).name);
+      return [];
+    }
   }
 
   /**
@@ -615,11 +651,17 @@ export class RoutineScheduler {
    * proactive: 예약된 때가 되어 돈 실행이면 true, 사용자가 누른 지금 실행이면 false.
    * 예약된 check 루틴은 먼저 판단하고(기록은 running), 말할 게 없으면 조용히(silent) 끝낸다. 지금 실행은 판단하지 않는다.
    */
-  private launch(r: Owned, now: number, proactive: boolean, event?: HookEvent): RoutineRun {
+  private launch(
+    r: Owned,
+    now: number,
+    proactive: boolean,
+    event?: HookEvent,
+    outside?: NewsItem[],
+  ): RoutineRun {
     this.db.prepare('UPDATE routines SET last_run_at = ? WHERE id = ?').run(now, r.id);
     const rec = this.record(r.id, 'running', null, now);
     if (!proactive || r.kind !== 'check') return this.send(r, rec.id, proactive, event);
-    this.track(this.judgeThenSend(r, rec.id, now));
+    this.track(this.judgeThenSend(r, rec.id, now, outside));
     return this.getRun(rec.id) as RoutineRun;
   }
 
@@ -629,7 +671,7 @@ export class RoutineScheduler {
    * 판단이 말하지 않기로 했거나 보낸 실행이 끝났으면(done·silent) 그 창을 본 것으로 적는다.
    * 판단이 실패했거나, 보내기 직전에 막혔거나, 보낸 실행이 실패했으면 적지 않고 다음에 다시 본다.
    */
-  private async judgeThenSend(r: Owned, recId: number, now: number): Promise<void> {
+  private async judgeThenSend(r: Owned, recId: number, now: number, pre?: NewsItem[]): Promise<void> {
     const until = now - 1;
     let since = this.seenAt(r.id);
     // 처음 살펴볼 때는 SWEEP_MS 전부터 본다. 판단·전송이 실패해 다시 볼 때 시작점이 밀리지 않게 그 시작점을 먼저 적어 둔다.
@@ -637,7 +679,13 @@ export class RoutineScheduler {
       since = now - SWEEP_MS;
       this.markSeen(r.id, since);
     }
-    const news = newsText(collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id));
+    // DB 새 소식과 바깥 새 소식(메일·일정)을 시각 순서로 합친다. 바깥 것은 미리 받았으면 그것을 쓴다.
+    const outside = pre ?? (await this.outside(r, since, until));
+    const news = newsText(
+      [...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id), ...outside].sort(
+        (a, b) => a.at - b.at,
+      ),
+    );
     let v: Verdict = { speak: false };
     try {
       v = (await this.opts.judge?.(r.userId, bare(r), news)) ?? v;

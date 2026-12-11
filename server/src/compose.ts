@@ -27,6 +27,7 @@ import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
 import { connectionKit } from './modules/connections/kit.ts';
+import { googleNews } from './modules/connections/news.ts';
 import { PendingLogins } from './modules/connections/oauth.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
@@ -349,6 +350,14 @@ export function createApp(
     chat: (userId) => {
       const u = accounts.user(userId);
       return u && scope(u).chat;
+    },
+    // check 루틴의 바깥 새 소식: 그 봇에 연결된 켜진 Google 계정의 새 메일과 새로 생기거나 바뀐 일정.
+    outsideNews: async (userId, routine, since, until) => {
+      const u = accounts.user(userId);
+      if (!u) return [];
+      const google = (await scope(u).connections.forRun([routine.botId])).flatMap((c) => c.google ?? []);
+      const all = await Promise.all(google.map((g) => googleNews(g, since, until, config.timezone)));
+      return all.flat();
     },
     // check 루틴: 가벼운 모델이 새 소식과 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.
     judge: async (userId, routine, news) => {
