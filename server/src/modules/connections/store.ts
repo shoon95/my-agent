@@ -289,6 +289,8 @@ export class ConnectionStore {
           const google = {
             token: (fresh: boolean) => this.googleToken(r.id, gen, fresh),
             fetch: this.mcp.fetch,
+            // 허락 범위는 갱신 뒤 값을 읽는다(갱신 답이 예전 연결의 범위를 채울 수 있다).
+            scopes: this.get(r.id)?.oauth?.scopes ?? null,
           };
           out.push({
             id: r.id,

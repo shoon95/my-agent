@@ -3,7 +3,13 @@ import type { ToolKit } from '../../adapters/claude/runner.ts';
 import type { GoogleDeps } from '../../adapters/google/api.ts';
 import type { McpTool } from '../../adapters/mcp/client.ts';
 import { belowFloor, type ToolGrant, type ToolRule } from '../bots/permissions.ts';
-import { driveTools } from './drive.ts';
+import {
+  DRIVE_WRITE_TOOLS,
+  driveApprovalNote,
+  driveNameMissing,
+  driveTools,
+  driveWriteDenied,
+} from './drive.ts';
 import { gmailTools } from './gmail.ts';
 import { calendarTools } from './google.ts';
 
@@ -77,15 +83,24 @@ export function connectionKit(c: RunConnection, mainBotId: string, timeZone = 'U
       return out;
     },
     openTools: () => [...known.keys()],
-    check: () => undefined,
+    // 드라이브 바꾸기·지우기는 범위가 없으면 승인 카드를 띄우기 전에 막는다(승인해도 실행되지 않으니까).
+    // 파일 이름이 없는 요청도 막는다(카드에 id만 보이면 어느 파일인지 알 수 없다).
+    check: (tool, input) => {
+      const denied =
+        c.google &&
+        DRIVE_WRITE_TOOLS.includes(tool.slice(prefix.length)) &&
+        (driveWriteDenied(c.google.scopes) ?? driveNameMissing(input));
+      return denied ? { deny: denied } : undefined;
+    },
     build: (names) =>
       c.google
         ? googleServer(serverName(c.id), c.google, timeZone, (t) => names.includes(toolName(c.id, t)))
         : { type: 'http', url: c.url, headers: c.headers },
-    describe(tool) {
+    describe(tool, input) {
       const t = known.get(tool);
+      const what = t && c.google ? driveApprovalNote(t.name, input) : undefined;
       return t
-        ? `연결 '${c.name}'의 ${t.name} 도구예요.`
+        ? `연결 '${c.name}'의 ${t.name} 도구예요.${what ? ` ${what}` : ''}`
         : `연결 '${c.name}'에 새로 생긴 ${tool.slice(prefix.length)} 도구예요(받아 둔 목록에 없어요).`;
     },
   };
