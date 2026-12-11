@@ -19,6 +19,8 @@ export type OutsideItem = { at: number; line: string };
 const MAX_ITEMS = 20;
 /** 일정 목록을 읽을 쪽 수 상한(한 쪽 250개). 바뀐 순서로 오므라 끝까지 읽어야 최근 변경이 남는다. */
 const MAX_PAGES = 4;
+/** 같은 반복 일정의 변경이 이보다 많으면 한 줄로 합친다. */
+const SERIES_MAX = 3;
 const MAX_CHARS = 200;
 
 const GMAIL: GoogleRequest['service'] = { name: 'Gmail', errors: {} };
@@ -112,8 +114,9 @@ export async function changedEvents(
     truncated = page === MAX_PAGES - 1;
   }
   const items: OutsideItem[] = [];
-  // 반복 일정을 한꺼번에 고치면 회차마다 한 건씩 온다. 같은 묶음(recurringEventId)은 가장 최근 것 한 줄로 합친다.
-  const series = new Map<string, number>();
+  // 반복 일정을 한꺼번에 고치면 회차마다 한 건씩 온다. 같은 묶음(recurringEventId)이 SERIES_MAX건을 넘을 때만
+  // 가장 최근 것 한 줄로 합친다. 그보다 적으면 회차마다 내용이 다를 수 있어 그대로 둔다.
+  const series = new Map<string, OutsideItem[]>();
   for (const raw of raws) {
     const e = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const at = Date.parse(String(e.updated));
@@ -134,20 +137,15 @@ export async function changedEvents(
       at,
       line: `일정 ${kind}: "${clip(e.summary) || '(제목 없음)'}" ${start}${place ? ` 장소 ${place}` : ''}`.trim(),
     };
-    if (group === undefined) {
-      items.push(item);
-      continue;
+    if (group === undefined) items.push(item);
+    else series.set(group, [...(series.get(group) ?? []), item]);
+  }
+  for (const list of series.values()) {
+    if (list.length <= SERIES_MAX) items.push(...list);
+    else {
+      const last = list.reduce((a, b) => (b.at >= a.at ? b : a));
+      items.push({ ...last, line: `${last.line} (반복 일정, ${list.length}개 회차가 바뀜)` });
     }
-    const seen = series.get(group);
-    if (seen === undefined) {
-      series.set(group, items.length);
-      items.push({ ...item, line: `${item.line} (반복 일정)` });
-    } else if (items[seen].at <= at) items[seen] = { ...item, line: `${item.line} (반복 일정, 여러 회차)` };
-    else
-      items[seen] = {
-        ...items[seen],
-        line: items[seen].line.replace('(반복 일정)', '(반복 일정, 여러 회차)'),
-      };
   }
   items.sort((a, b) => a.at - b.at);
   // 가장 최근 변경 MAX_ITEMS개만 넘기고, 뺀 수(와 더 읽지 못한 쪽)를 앞에 한 줄로 알린다.

@@ -200,7 +200,23 @@ test('일정: 다음 쪽까지 읽고, 반복 일정은 한 줄로 합치고, �
   const h = google(() => Response.json({ items: first.slice(0, 5) }));
   assert.deepEqual(
     (await changedEvents(h.deps, SINCE, T, 'Asia/Seoul')).map((i) => i.line),
-    ['일정 바뀜: "주간 회의" 2026-12-20T10:00:00+09:00 (반복 일정, 여러 회차)'],
+    ['일정 바뀜: "주간 회의" 2026-12-20T10:00:00+09:00 (반복 일정, 5개 회차가 바뀜)'],
+  );
+  // 같은 묶음이라도 몇 건뿐이면 회차마다 따로 둔다(취소와 시각 변경이 섞여도 사라지지 않게).
+  const few = google(() =>
+    Response.json({
+      items: [
+        ev('주간 회의', SINCE + 1, { recurringEventId: 'w', status: 'cancelled' }),
+        ev('주간 회의', SINCE + 2, { recurringEventId: 'w' }),
+      ],
+    }),
+  );
+  assert.deepEqual(
+    (await changedEvents(few.deps, SINCE, T, 'Asia/Seoul')).map((i) => i.line),
+    [
+      '일정 취소됨: "주간 회의" 2026-12-20T10:00:00+09:00',
+      '일정 바뀜: "주간 회의" 2026-12-20T10:00:00+09:00',
+    ],
   );
 });
 
