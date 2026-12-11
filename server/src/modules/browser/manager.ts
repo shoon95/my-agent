@@ -149,6 +149,8 @@ export class BrowserProfile {
   private typed = '';
   /** 사람이 넘겨받아 고친 입력 칸의 지금 값(커서를 옮겨 중간에 넣은 글까지). 칸을 떠날 때 가린다. */
   private field = '';
+  /** 사람이 지금 칸에 글을 쳤는지(칸 안의 키를 누른 뒤에도 그 칸의 값을 다시 읽는다) */
+  private editing = false;
   private timer?: NodeJS.Timeout;
   private ended?: Promise<void>;
 
@@ -336,8 +338,11 @@ export class BrowserProfile {
       // 글은 조각마다, 그리고 이어 친 값 전체로 가린다(누르기·다른 키·스크롤이면 한 칸이 끝난 것으로 본다).
       if (input.type === 'text') this.typed += input.text;
       else if (input.type === 'key' && input.key === 'Backspace') this.typed = this.typed.slice(0, -1);
-      else if (input.type === 'key' && ARROWS.has(input.key)) this.keepTyped();
+      else if (input.type === 'key' && IN_FIELD.has(input.key)) this.keepTyped();
       else this.leaveField();
+      // 글을 쳤거나, 글을 친 칸에서 칸 안의 키(방향키·Delete 등)를 누르면 누른 뒤 칸의 실제 값을 읽는다.
+      const read = input.type === 'text' || (input.type === 'key' && this.editing && IN_FIELD.has(input.key));
+      if (input.type === 'text') this.editing = true;
       if (input.type === 'text') {
         // 사람이 친 글은 비밀일 수 있다(인증 코드 등). 봇이 새로 열기 전까지 스크린샷을 주지 않는다(이미지는 가릴 수 없어서).
         this.shotBlocked = true;
@@ -352,9 +357,11 @@ export class BrowserProfile {
       } catch {
         throw new AppError('invalid', 'input_failed', '입력을 넣지 못했어요. 화면을 다시 보고 해 주세요.');
       }
-      // 글을 친 칸의 실제 값을 읽어 둔다(방향키로 옮겨 중간에 넣으면 친 조각과 칸의 값이 다르다).
-      if (input.type === 'text' || (input.type === 'key' && this.field))
-        this.field = await page.evaluate(focusedValue).catch(() => this.field);
+      // 글을 친 칸의 실제 값을 읽어 둔다(방향키로 옮겨 중간에 넣거나 Delete로 지우면 친 조각과 칸의 값이 다르다).
+      if (read) this.field = (await readField(page)) ?? this.field;
+      // 입력을 넣는 사이 돌려줬으면(release가 먼저 가림을 정했으면) 방금 읽은 값을 바로 가린다.
+      // 봇의 다음 읽기는 같은 줄(run)에서 이 입력이 끝난 뒤에 돈다.
+      if (this.heldBy !== id) this.leaveField();
     }, true);
   }
 
@@ -526,6 +533,7 @@ export class BrowserProfile {
     this.keepTyped();
     if (this.field.length >= MIN_TYPED) this.hide(this.field);
     this.field = '';
+    this.editing = false;
   }
 
   private hide(secret: string) {
@@ -1056,14 +1064,37 @@ async function formState(page: Page): Promise<string | null> {
 const MIN_HIDDEN = 4;
 /** 넘겨받기에서 사람이 한 칸에 다 친 값을 가리는 최소 길이 */
 const MIN_TYPED = 2;
-/** 칸 안에서 커서만 옮기는 키(칸을 떠나지 않는다) */
-const ARROWS = new Set(['ArrowLeft', 'ArrowRight']);
-/** 포커스된 입력 칸의 값(페이지 안에서 실행). 입력 칸이 아니면 빈 글 */
-function focusedValue(): string {
+/** 칸 안에서 커서를 옮기거나 글을 지우는 키(칸을 떠나지 않는다) */
+const IN_FIELD = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'Delete',
+  'Backspace',
+]);
+/** 칸 값을 찾아볼 최대 프레임 수 */
+const MAX_FIELD_FRAMES = 20;
+/**
+ * 포커스된 입력 칸의 값(프레임 안에서 실행). 이 문서가 포커스를 갖고 있고 입력 칸에 있으면 값, 아니면 null.
+ * iframe 안의 칸이면 바깥 문서의 activeElement는 iframe이라 null이고, 그 iframe 문서에서 값이 나온다.
+ */
+function focusedValue(): string | null {
+  if (!document.hasFocus()) return null;
   const e = document.activeElement;
   if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) return e.value.slice(0, 2000);
   if (e instanceof HTMLElement && e.isContentEditable) return (e.innerText ?? '').slice(0, 2000);
-  return '';
+  return null;
+}
+/** 사람이 입력한 칸의 지금 값. 모든 프레임(바깥 문서 + iframe)에서 포커스된 칸을 찾는다. 못 찾으면 undefined. */
+async function readField(page: Page): Promise<string | undefined> {
+  for (const frame of page.frames().slice(0, MAX_FIELD_FRAMES)) {
+    const v = await frame.evaluate(focusedValue).catch(() => null);
+    if (typeof v === 'string') return v;
+  }
+  return undefined;
 }
 const STALE = () => new AppError('conflict', 'stale', '페이지가 바뀌었어요. 다시 읽어 주세요.');
 /** 지금 탭의 출처. http·https 페이지가 아니면(about:blank, data: 등 origin이 'null') 로그인 값을 넣지 않게 거절한다. */

@@ -235,15 +235,31 @@ function fakePage() {
     body: '',
     /** 포커스된 입력 칸의 값(있으면 페이지 글도 이 값을 보인다) */
     field: undefined as string | undefined,
+    /** 있으면 포커스된 칸이 iframe 안에 있고 그 값이다(바깥 문서에서는 칸을 찾지 못한다) */
+    frameField: undefined as string | undefined,
+    /** 있으면 글 넣기가 이 약속을 기다린다(입력이 도는 사이를 만든다) */
+    typeGate: undefined as Promise<void> | undefined,
     keyboard: {
       type: async (t: string) => {
+        await page.typeGate;
         page.body += t;
       },
       press: async () => {},
     },
     mouse: { click: async () => {}, wheel: async () => {} },
     evaluate: async (fn?: { name?: string }) =>
-      fn?.name === 'focusedValue' ? (page.field ?? page.body) : `입력: ${page.field ?? page.body}`,
+      fn?.name === 'focusedValue'
+        ? page.frameField === undefined
+          ? (page.field ?? page.body)
+          : null
+        : `입력: ${page.frameField ?? page.field ?? page.body}`,
+    frames: () => [
+      page,
+      {
+        evaluate: async (fn?: { name?: string }) =>
+          fn?.name === 'focusedValue' ? (page.frameField ?? null) : '',
+      },
+    ],
     title: async () => '확인',
     url: () => 'https://a.example/',
     waitForLoadState: async () => {},
@@ -679,4 +695,69 @@ test('화면: 화면 켜기가 실패하거나 멈추면 탭 닫힘 구독도 �
   );
   assert.equal(page.listenerCount('close'), base, '켜기가 실패해도 남지 않는다');
   await profile.close();
+});
+
+/** 넘겨받아 입력을 넣고 돌려준 뒤 봇이 읽는 글 */
+async function typedThenRead(
+  steps: (
+    svc: ReturnType<typeof service>['svc'],
+    id: number,
+    page: ReturnType<typeof fakePage>,
+  ) => Promise<void>,
+) {
+  const { profile, pages } = fakeContext();
+  const page = pages[0] as ReturnType<typeof fakePage>;
+  const { svc, ask } = service();
+  const { wait, id } = ask(profile);
+  svc.start(id);
+  await steps(svc, id, page);
+  if (svc.get(id)?.status === 'active') svc.done(id);
+  assert.equal((await wait).status, 'returned');
+  const out = await profile.current();
+  await profile.close();
+  return out;
+}
+
+test('사람이 칸 안에서 Delete·Home·End로 고쳐도(1234 → ←← Delete → 124) 칸의 마지막 값을 가린다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    await svc.input(id, { type: 'text', text: '1234' });
+    await svc.input(id, { type: 'key', key: 'Home' });
+    await svc.input(id, { type: 'key', key: 'ArrowRight' });
+    await svc.input(id, { type: 'key', key: 'ArrowRight' });
+    page.field = '124';
+    await svc.input(id, { type: 'key', key: 'Delete' });
+    await svc.input(id, { type: 'key', key: 'End' });
+    await svc.input(id, { type: 'click', x: 0.5, y: 0.5 });
+  });
+  assert.ok(!out.includes('124'), `Delete로 고친 값이 남았다: ${out}`);
+});
+
+test('마지막 입력을 넣는 사이 돌려줘도 그 입력 뒤 칸의 값(123)을 가린 다음 봇이 읽는다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    await svc.input(id, { type: 'text', text: '13' });
+    await svc.input(id, { type: 'key', key: 'ArrowLeft' });
+    let open = () => {};
+    page.typeGate = new Promise((r) => {
+      open = r;
+    });
+    page.field = '123';
+    const last = svc.input(id, { type: 'text', text: '2' });
+    await ticks();
+    svc.done(id); // 입력이 도는 중에 돌려준다
+    open();
+    await last.catch(() => {});
+  });
+  assert.ok(!out.includes('123'), `돌려주기와 겹친 입력의 값이 남았다: ${out}`);
+});
+
+test('iframe 안의 칸을 고쳐도(13 → ← → 2) 그 프레임에서 칸의 값을 읽어 가린다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    page.frameField = '13';
+    await svc.input(id, { type: 'text', text: '13' });
+    await svc.input(id, { type: 'key', key: 'ArrowLeft' });
+    page.frameField = '123';
+    await svc.input(id, { type: 'text', text: '2' });
+    await svc.input(id, { type: 'key', key: 'Enter' });
+  });
+  assert.ok(!out.includes('123'), `iframe 칸의 값이 남았다: ${out}`);
 });
