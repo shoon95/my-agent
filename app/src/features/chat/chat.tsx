@@ -2,6 +2,7 @@ import { fetch as streamFetch } from 'expo/fetch';
 import { createContext, type Dispatch, type ReactNode, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { approvalsApi } from '@/features/approvals/api';
 import { type Bot, botsApi } from '@/features/bots/api';
+import { handoffsApi } from '@/features/browser/api';
 import { loginsApi } from '@/features/logins/api';
 import { reloadLogins } from '@/features/logins/state';
 import { API_URL } from '@/shared/api/client';
@@ -77,6 +78,12 @@ function Scoped({ children }: { children: ReactNode }) {
         reloadLogins((opts) => loginsApi.list(token, opts)).then((requests) => {
           if (requests.length) dispatch({ type: 'logins', epoch: at, requests });
         });
+        // 둘은 따로 반영한다(하나를 못 읽어도 다른 목록은 보이게).
+        for (const status of ['pending', 'active'] as const)
+          handoffsApi.list(token, status).then(
+            ({ handoffs }) => dispatch({ type: 'handoffs', epoch: at, handoffs }),
+            () => {},
+          );
       },
       onUnauthorized: () => void signOut(),
     });

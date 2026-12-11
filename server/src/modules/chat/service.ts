@@ -34,8 +34,8 @@ export type ChatOptions = {
   moreKits?: (run: ToolKitRun) => ToolKit[];
   /** 있으면 봇마다 프롬프트에 붙일 글(예: 켠 스킬 목록). 답하는 봇은 <맥락>에, 맡을 봇은 봇 정의 프롬프트에 붙인다. */
   botBlock?: (botId: string) => string;
-  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결을 도구 묶음으로 받는다. */
-  connectionKits?: (botIds: string[], botId: string) => Promise<ToolKit[]>;
+  /** 있으면 실행마다 봇들(답하는 봇 botId와 맡을 봇들 botIds)이 고른 바깥 연결과 봇 브라우저를 도구 묶음으로 받는다. runId는 이 실행이다. */
+  connectionKits?: (botIds: string[], botId: string, runId: number) => Promise<ToolKit[]>;
   /** 대화 실행 상태를 기록할 곳 */
   runs: RunStore;
   /** 동시에 돌 수 있는 실행 수(기본 3). 같은 봇의 실행은 이와 상관없이 항상 하나씩이다. */
@@ -88,6 +88,11 @@ export type RoomTurn = {
   seq: number;
   /** 방 대화를 담은 글. <맥락> 블록 뒤에 붙여 보낸다. */
   prompt: string;
+  /**
+   * prompt에 넣은 방 메시지를 만든 실행 id. 그중 연결 서비스의 개인 내용을 읽은 실행이 있으면
+   * 이 차례도 처음부터 바깥으로 보내는 도구를 올린다(앞 봇의 답에 개인 내용이 실려 있을 수 있어서).
+   */
+  fromRuns?: readonly number[];
   /** 답을 방 메시지로 저장하고 그 seq를 돌려준다. 실행 완료와 같은 트랜잭션 안에서 부른다. */
   saveReply: (botId: string, text: string, runId: number) => number;
   /** 저장 트랜잭션이 끝난 뒤, 끝난 run 이벤트보다 먼저 부른다(방 화면이 답을 먼저 받게). */
@@ -296,11 +301,21 @@ export class ChatService {
     };
     const toolKits = [
       ...(this.opts.moreKits?.(run) ?? []),
-      ...((await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id)) ?? []),
+      ...((await this.opts.connectionKits?.([bot.id, ...Object.keys(agents ?? {})], bot.id, runId)) ?? []),
     ];
+    // 메일 같은 개인 내용을 읽었다는 표시는 대화 세션과 함께 남긴다. 이어 가는 대화는 모델이 앞에서 읽은 내용을
+    // 볼 수 있어, 새 실행에서도 바깥으로 보내는 도구를 올려야 한다. 새 대화는 '읽지 않음'을 적고 시작한다.
+    // 실행이 실패해 세션을 저장하지 못해도 읽은 순간 남긴다(넉넉히 올리는 쪽이 안전하다).
+    // 단톡방은 세션을 잇지 않는 대신 앞 봇들의 답을 프롬프트에 넣으므로, 실행마다 표시해 그 답을 받는 차례를 올린다.
+    const { room } = input;
     let done: Extract<AgentEvent, { type: 'done' }> | null = null;
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
       let received = false;
+      if (!room && !resume) this.store.setSessionReadPrivate(bot.id, false);
+      // 방 실행은 시작할 때 표시를 적는다. 앞 답에서 이어받았으면 이 실행도 읽은 것으로 적어,
+      // 이 실행의 답을 받는 다음 봇에게도 이어진다(앞 답이 최근 메시지 범위에서 빠져도).
+      const inherited = room ? this.store.runsReadPrivate(room.fromRuns ?? []) : false;
+      if (room) this.store.setRunReadPrivate(runId, inherited);
       try {
         for await (const e of this.runner.run({
           prompt: `${contextBlock(bot, this.opts.timezone, this.opts.memoryBlock, block(bot.id))}\n\n${input.prompt ?? input.text}`,
@@ -312,6 +327,10 @@ export class ChatService {
           cwd: this.opts.cwd,
           agents,
           toolKits,
+          readPrivate: room ? inherited : resume !== undefined && this.store.sessionReadPrivate(bot.id),
+          onReadPrivate: room
+            ? () => this.store.setRunReadPrivate(runId, true)
+            : () => this.store.setSessionReadPrivate(bot.id, true),
           gate: toolGate({ ...this.opts, runner: this.runner, store: this.store }, bot, runId, emit),
           toolKit: this.opts.toolKit?.(run),
         })) {

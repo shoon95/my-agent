@@ -44,6 +44,9 @@ function RootStack() {
         <Stack.Screen name="bots/[id]/advanced" />
         <Stack.Screen name="tasks" />
         <Stack.Screen name="approvals" />
+        <Stack.Screen name="handoff/[id]" />
+        <Stack.Screen name="logins/index" />
+        <Stack.Screen name="logins/[id]" />
         <Stack.Screen name="usage" />
         <Stack.Screen name="limits" />
         <Stack.Screen name="routines/index" />

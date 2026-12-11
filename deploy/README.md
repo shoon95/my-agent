@@ -27,6 +27,7 @@
    - `CLAUDE_CODE_OAUTH_TOKEN`: 맥에서 `claude setup-token`으로 받은 토큰.
    - `TRUSTED_PROXIES`: EC2 Caddy의 Tailscale IP.
    - `SECRETS_KEY`: 앱에서 넣은 MCP 토큰을 암호화하는 키. `openssl rand -hex 32`로 만든다. 한 번 정하면 바꾸지 않고 따로 보관한다(잃으면 저장한 토큰을 풀 수 없다). 비우면 토큰 저장만 막힌다.
+   - `PUBLIC_URL`: 폰이 이 서버에 닿는 공개 주소(Caddy 도메인, 예: `https://agent.example.com`). MCP 서비스 로그인 뒤 돌아올 콜백 주소(`/v1/oauth/callback`)를 만든다. 비우거나 https가 아니면 로그인 연결만 막힌다.
    - `HOST`, `PORT`, `DATA_DIR`는 compose가 컨테이너 값으로 덮어쓴다(`0.0.0.0`, `8787`, `/data`).
 
 2. 열 주소를 정한다. 기본은 `127.0.0.1:8787`(이 기계 안에서만)이다. Caddy가 들어오게 하려면 집 서버의 Tailscale IP에 묶는다. `deploy/.env`(compose 변수 파일, 이것도 commit 안 됨)에 적는다.

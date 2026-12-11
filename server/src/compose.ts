@@ -14,11 +14,15 @@ import { registerApprovalRoutes } from './modules/approvals/routes.ts';
 import { ApprovalService } from './modules/approvals/service.ts';
 import { BotRegistry } from './modules/bots/registry.ts';
 import { registerBotRoutes } from './modules/bots/routes.ts';
+import { BrowserManager } from './modules/browser/manager.ts';
+import { UrlGuard } from './modules/browser/proxy.ts';
+import { browserToolKit } from './modules/browser/tools.ts';
 import { registerChatRoutes } from './modules/chat/routes.ts';
 import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
 import { connectionKit } from './modules/connections/kit.ts';
+import { PendingLogins } from './modules/connections/oauth.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
 import { EventHub } from './modules/events/hub.ts';
@@ -28,6 +32,8 @@ import { GITHUB_TOKEN_SECRET, githubToolKit } from './modules/github/tools.ts';
 import { registerJobRoutes } from './modules/jobs/routes.ts';
 import { Jobs } from './modules/jobs/service.ts';
 import { jobToolKit } from './modules/jobs/tools.ts';
+import { registerLoginRoutes } from './modules/logins/routes.ts';
+import { LoginService, loginPush } from './modules/logins/service.ts';
 import { registerMemoryRoutes } from './modules/memory/routes.ts';
 import { MemoryService } from './modules/memory/service.ts';
 import { Store } from './modules/messages/store.ts';
@@ -74,6 +80,8 @@ export type Scope = {
   routines: RoutineStore;
   /** 바깥 서비스 연결(MCP)과 봇별로 고른 연결 */
   connections: ConnectionStore;
+  /** 봇 브라우저 로그인 요청과 사이트별 로그인 상태 */
+  logins: LoginService;
   /** 단톡방(나와 여러 봇)과 방 대화 */
   rooms: RoomStore;
   roomChat: RoomService;
@@ -99,6 +107,8 @@ export type App = {
   jobs: Jobs;
   /** 열린 이벤트 채널과 작업자 스트림을 모두 닫는다(서버를 멈출 때). */
   closeEvents: () => void;
+  /** 열린 봇 브라우저를 모두 닫는다(서버를 멈출 때). */
+  closeBrowsers: () => Promise<void>;
   /** 회원별 하루 사용 한도 */
   limits: DailyLimits;
 };
@@ -106,8 +116,9 @@ export type App = {
 /**
  * 라우트를 등록한 HTTP 서버를 만든다(아직 listen하지 않는다). pingMs는 이벤트 채널의 연결 유지 간격(기본 25초).
  * pushFetch를 주면 Expo 대신 그 함수로 푸시를 보낸다(테스트용). now를 주면 루틴·하루 한도가 그 시계를 쓴다(테스트용).
- * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록을 받을 때 그 함수를 쓴다(테스트용).
+ * lookup을 주면 연결 주소를 검사할 때 DNS 대신, mcpFetch를 주면 MCP 도구 목록·로그인·Google 호출에 그 함수를 쓴다(테스트용).
  * githubFetch를 주면 PR 모아 보기 도구가 GitHub을 읽을 때 그 함수를 쓴다(테스트용).
+ * browser를 주면 그 봇 브라우저 관리자를 쓴다(테스트용). 없으면 DATA_DIR/browser에 프로필을 둔다(:memory:면 브라우저 없음).
  */
 export function createApp(
   config: Config,
@@ -119,6 +130,7 @@ export function createApp(
     now?: () => number;
     lookup?: Lookup;
     mcpFetch?: McpFetch;
+    browser?: BrowserManager;
     githubFetch?: GithubFetch;
   } = {},
 ): App {
@@ -136,13 +148,24 @@ export function createApp(
     allowPrivateHosts: config.mcpAllowPrivateHosts,
     lookup: opts.lookup,
   };
+  const mcpOpts = { fetch: opts.mcpFetch };
   const limits = new DailyLimits(db, { defaultUsd: config.dailyLimitUsd, timeZone: config.timezone, now });
   // 봇이 파일을 만들 일이 생겨도 이 폴더 밖으로 나가지 않게 회원마다 작업 폴더를 따로 둔다.
   const workspaceRoot = config.dataDir === ':memory:' ? null : path.join(config.dataDir, 'workspace');
+  // 봇 브라우저는 처음 쓸 때 띄운다. 모든 연결은 검사 프록시를 지나 내부 주소로 가지 못한다.
+  const browser =
+    opts.browser ??
+    (workspaceRoot
+      ? new BrowserManager({
+          root: path.join(config.dataDir, 'browser'),
+          guard: new UrlGuard({ allowPrivateHosts: config.browserAllowPrivateHosts, lookup: opts.lookup }),
+        })
+      : undefined);
   // 서버가 꺼지는 등으로 끝나지 못한 일은 모두 실패로 정리한다.
   new TaskStore(db, 0).failStale();
   new RunStore(db, 0).failStale();
   new ApprovalService(db, 0).expireStale();
+  new LoginService(db, 0, vault).expireStale();
 
   const scopes = new Map<number, Scope>();
   function scope(user: User): Scope {
@@ -152,7 +175,7 @@ export function createApp(
     if (workspaceRoot) fs.mkdirSync(cwd, { recursive: true });
     const store = new Store(db, user.id);
     const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd });
-    const connections = new ConnectionStore(db, user.id, vault, urlPolicy, { fetch: opts.mcpFetch });
+    const connections = new ConnectionStore(db, user.id, vault, urlPolicy, mcpOpts, config.google);
     // 봇 도구 설정에 연결 도구(mcp__c<id>__<도구>)를 적을 수 있다. 단계 규칙은 받아 둔 도구 목록의 힌트를 따른다.
     const bots = new BotRegistry(db, user.id, {
       mainModel: config.mainModel,
@@ -162,6 +185,17 @@ export function createApp(
     const runs = new RunStore(db, user.id);
     const approvals = new ApprovalService(db, user.id);
     const events = new EventHub();
+    // 로그인 요청·멈춤을 이벤트 채널로 알리고(값 없이), 요청이 생기거나 멈추면 푸시도 보낸다.
+    const logins = new LoginService(db, user.id, vault, {
+      notify: (e) => {
+        const botId = e.type === 'login_request' ? e.request.botId : e.login.botId;
+        const runId = e.type === 'login_request' ? e.request.runId : null;
+        const { type, ...fields } = e;
+        events.publish(type, { botId, runId, ...fields });
+        const msg = loginPush(e, bots.get(botId)?.name ?? botId);
+        if (msg) void push.notify(user.id, msg);
+      },
+    });
     const routines = new RoutineStore(db, user.id, config.timezone, vault);
     const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const projects = new ProjectStore(db, user.id);
@@ -196,9 +230,12 @@ export function createApp(
         githubToolKit({ projects: () => projects.list(), token: githubToken, fetch: opts.githubFetch }),
       ],
       botBlock: (botId) => skillBlock(skills.forBot(botId)),
-      // 봇이 고른 켜진 바깥 연결(MCP). 토큰은 실행 직전에 풀어 헤더로만 넘긴다.
-      connectionKits: async (botIds, botId) =>
-        (await connections.forRun(botIds)).map((c) => connectionKit(c, botId)),
+      // 봇이 고른 켜진 바깥 연결(MCP·Google). MCP 토큰은 실행 직전에 풀어 헤더로만, Google은 도구 호출마다 받는다.
+      // 봇 브라우저 도구도 여기서 준다(모든 봇이 기본으로 쓰고, 봇 설정에서 끌 수 있다).
+      connectionKits: async (botIds, botId, runId) => [
+        ...(browser ? [browserToolKit({ manager: browser, userId: user.id, botId, logins, runId })] : []),
+        ...(await connections.forRun(botIds)).map((c) => connectionKit(c, botId, config.timezone)),
+      ],
       lightModel: config.lightModel,
       maxConcurrentRuns: config.maxConcurrentRuns,
       // 하루 한도를 다 썼으면 대화·루틴·방 모두 새 실행을 시작하지 않는다(429 daily_limit). 방은 메시지를 남기기 전에 거절한다.
@@ -248,6 +285,7 @@ export function createApp(
       chat,
       routines,
       connections,
+      logins,
       rooms,
       roomChat,
       skills,
@@ -364,7 +402,17 @@ export function createApp(
   });
   registerUsageRoutes(router, { scope, config, limits, members: accounts });
   registerMemoryRoutes(router, { scope });
-  registerConnectionRoutes(router, { scope });
+  registerConnectionRoutes(router, {
+    scope,
+    logins: new PendingLogins(config.publicUrl),
+    now,
+  });
+  registerLoginRoutes(router, {
+    scope,
+    clearCookies: async (userId, botId, origin) => {
+      if (browser) await (await browser.session(userId, botId)).clearCookies(origin);
+    },
+  });
   registerRoomRoutes(router, { scope });
   registerSkillRoutes(router, { scope });
   registerWorkerRoutes(router, { workers, pingMs, onReady: (auth) => jobs.ready(auth) });
@@ -377,6 +425,7 @@ export function createApp(
     channels.closeAll();
     workers.closeAll();
   };
+  const closeBrowsers = async () => browser?.closeAll();
   return {
     server,
     router,
@@ -388,6 +437,7 @@ export function createApp(
     workers,
     jobs,
     closeEvents,
+    closeBrowsers,
     limits,
   };
 }

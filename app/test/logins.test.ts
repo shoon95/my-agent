@@ -243,3 +243,40 @@ test('로그인 기능 코드는 값을 기기 저장소·로그에 쓰지 않�
   const found = readdirSync(dir).filter((f) => bad.test(readFileSync(join(dir, f), 'utf8')));
   assert.deepEqual(found, [], `로그인 기능 파일이 저장소·로그를 써요: ${found.join(', ')}. 입력값은 카드 지역 상태에만 두세요.`);
 });
+
+test('저장된 로그인 표시: 저장 방식, 실패·멈춤, 마지막 사용, 사용 기록 한 줄', async () => {
+  const { SAVE_LABEL, savedState, lastUsedText, historyLine } = await import('../src/features/logins/saved.ts');
+  assert.equal(SAVE_LABEL.password, '비밀번호도 저장');
+  assert.equal(savedState({ failures: 0, blocked: false }), null);
+  assert.deepEqual(savedState({ failures: 2, blocked: false }), { text: '연속 실패 2번', strong: false });
+  assert.equal(savedState({ failures: 3, blocked: true })?.strong, true);
+  assert.equal(lastUsedText({ lastUsedAt: null }, Date.now()), '아직 쓰지 않음');
+  const now = new Date(2026, 11, 9, 15, 0).getTime();
+  assert.equal(lastUsedText({ lastUsedAt: new Date(2026, 11, 9, 9, 5).getTime() }, now), '오전 9:05에 사용');
+  assert.deepEqual(historyLine({ kind: 'code', status: 'failed', createdAt: new Date(2026, 11, 8, 13, 0).getTime() }, now), {
+    when: '어제 오후 1:00',
+    what: '인증 코드',
+    result: '실패',
+    failed: true,
+  });
+});
+
+test('지우기 뒤 이동: 상세 화면이 아직 보일 때만 뒤로 가고, 응답 전에 목록으로 돌아갔으면 그 자리에 둔다', async () => {
+  const { afterRemove } = await import('../src/features/logins/saved.ts');
+  assert.equal(afterRemove(true, true, true), 'back');
+  assert.equal(afterRemove(true, false, false), 'stay', '응답 전에 목록으로 돌아갔으면 연결 화면까지 밀려나지 않는다');
+  assert.equal(afterRemove(true, true, false), 'refresh', '알림 등으로 가려졌으면 뒤로 가지 않고 지운 결과를 반영한다');
+  for (const [open, focused] of [[true, true], [true, false], [false, false]])
+    assert.equal(afterRemove(false, open, focused), 'error');
+  // 상세 화면은 이 판단을 거쳐서만 뒤로 간다(화면이 닫혔거나 가려졌는지 함께 넘긴다).
+  const screen = readFileSync(join(import.meta.dirname, '../src/app/logins/[id].tsx'), 'utf8');
+  assert.match(screen, /afterRemove\(await removeSaved\(\), shown\.current, nav\.isFocused\(\)\)/);
+  // 가려진 채 지웠으면 확인창·로딩·두 번 누름 막기를 풀고 다시 읽는다.
+  const refresh = screen.slice(screen.indexOf("if (next === 'refresh')"), screen.indexOf("setError('지우지"));
+  for (const step of ['setConfirm(false)', 'setRemoving(false)', 'busy.current = false', 'setRemoved(true)'])
+    assert.ok(refresh.includes(step), `refresh에서 ${step}`);
+  // 지운 것으로 표시하면 다시 읽기 결과와 상관없이 상세 대신 '없는 저장 로그인' 안내가 보인다.
+  assert.match(screen, /const l = removed \? undefined : data\?\.login;/);
+  assert.match(screen, /!l \? \(\s*<Text[^>]*>없는 저장 로그인이에요/);
+  assert.doesNotMatch(screen, /if \(await removeSaved\(\)\) return goBack/);
+});
