@@ -75,10 +75,12 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   Grep: { default: 'always', floor: 'always' },
   Write: { default: 'ask', floor: 'review' },
   Edit: { default: 'ask', floor: 'review' },
-  // 루틴 보기는 다른 봇 루틴의 지시 앞부분까지 읽어서 review, 만들기·바꾸기·지우기는 매번 승인(ask).
+  // 루틴 보기는 다른 봇 루틴의 지시 앞부분까지 읽어서 review.
+  // 사용자 결정(2026-12-11): 예약은 언제든 끄고 지울 수 있어 만들기·바꾸기는 가벼운 모델 검토(review)만 거친다.
+  // 지우기는 실행 기록까지 사라져 되돌릴 수 없으니 매번 승인(ask).
   [ROUTINE_TOOLS.list]: { default: 'review', floor: 'review' },
-  [ROUTINE_TOOLS.create]: { default: 'ask', floor: 'ask' },
-  [ROUTINE_TOOLS.update]: { default: 'ask', floor: 'ask' },
+  [ROUTINE_TOOLS.create]: { default: 'review', floor: 'review' },
+  [ROUTINE_TOOLS.update]: { default: 'review', floor: 'review' },
   [ROUTINE_TOOLS.delete]: { default: 'ask', floor: 'ask' },
   // 브라우저: 읽기·스크롤·화면은 바로 쓴다. 누르기·입력은 가벼운 모델이 보고 되돌리기 어려운 동작이면 ask로 올린다.
   // 열기는 기본 review: 로그인된 프로필에서 읽은 내용을 주소에 실어 밖으로 보내는 경우를 가벼운 모델이 한 번 본다

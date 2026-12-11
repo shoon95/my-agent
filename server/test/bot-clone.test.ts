@@ -86,7 +86,7 @@ test('bot-options: 도구는 AVAILABLE_TOOLS 순서로 한국어 이름·설명�
   assert.deepEqual([pick('Write')?.default, pick('Write')?.floor], ['ask', 'review']);
   assert.deepEqual(
     [pick('mcp__routines__routine_list')?.floor, pick('mcp__routines__routine_create')?.floor],
-    ['review', 'ask'],
+    ['review', 'review'],
   );
   assert.deepEqual(
     body.models.map((m) => m.id),

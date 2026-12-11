@@ -121,7 +121,7 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
     tool(
       'routine_create',
       [
-        '정해 둔 때마다 봇에게 지시를 자동으로 보내는 루틴을 만든다. 사용자가 앱에서 승인해야 저장된다.',
+        '정해 둔 때마다 봇에게 지시를 자동으로 보내는 루틴을 만든다. 가벼운 모델이 먼저 보고 애매하면 사용자 승인을 받는다.',
         SCHEDULE_HELP,
         '- instruction은 나중에 혼자 읽고 할 수 있는 완결된 지시로 쓴다. "이 대화", "아까 말한 것" 같은 말은 쓰지 않는다.',
         '- "새 소식 있을 때만 알려 줘"처럼 알릴 것이 없으면 조용히 있어야 하는 부탁이면 quiet=true.',
@@ -139,7 +139,7 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
     tool(
       'routine_update',
       [
-        '루틴에서 준 항목만 바꾼다. 사용자가 앱에서 승인해야 바뀐다. id는 routine_list로 확인한다.',
+        '루틴에서 준 항목만 바꾼다. 가벼운 모델이 먼저 보고 애매하면 사용자 승인을 받는다. id는 routine_list로 확인한다.',
         'enabled=false로 잠시 끄고 true로 다시 켠다.',
         SCHEDULE_HELP,
       ].join('\n'),
@@ -191,8 +191,19 @@ export function routineToolKit(ctx: RoutineToolContext): ToolKit {
     openTools: () => routineToolNames(ctx.readOnly),
     check: (tool, input, botId) => checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly),
     build: (names) => routineServer(ctx, names),
+    reviewHint: (tool) =>
+      tool === ROUTINE_TOOLS.create || tool === ROUTINE_TOOLS.update ? ROUTINE_REVIEW_HINT : undefined,
   };
 }
+
+/**
+ * 예약 만들기·고치기의 검토 기준(사용자 결정 2026-12-11: 예약은 끄고 지울 수 있어 평범한 것은 묻지 않는다).
+ * 예약이 돌 때 쓰는 도구는 그때 다시 자기 단계대로 확인을 거친다.
+ */
+export const ROUTINE_REVIEW_HINT =
+  '예약은 사용자가 언제든 끄거나 지울 수 있고, 예약이 돌 때 쓰는 도구는 그때 따로 승인을 거친다. ' +
+  '사용자에게 알려 주기·정리해 주기·찾아보기·확인하기처럼 사용자 자신을 위한 예약이면 ALLOW. ' +
+  '남에게 보내기·게시·구매·결제·삭제를 시키는 예약이면 ASK.';
 
 /** 검사 오류(AppError)는 모델이 고쳐서 다시 하도록 도구 오류 글로 돌려준다. */
 function attempt(fn: () => string) {

@@ -9,6 +9,7 @@ import { ChatService } from '../src/modules/chat/service.ts';
 import { Store } from '../src/modules/messages/store.ts';
 import { RoutineStore } from '../src/modules/routines/store.ts';
 import {
+  ROUTINE_REVIEW_HINT,
   ROUTINE_TOOLS,
   type RoutineToolContext,
   routineServer,
@@ -160,7 +161,7 @@ function policy(readOnly = false, grants = defaultGrants(['WebSearch'])) {
   return { p, calls };
 }
 
-test('봇 설정에 적지 않으면 보기는 review, 만들기·바꾸기·지우기는 ask로 승인을 거친다', async () => {
+test('봇 설정에 적지 않으면 보기·만들기·바꾸기는 review, 지우기는 ask로 승인을 거친다', async () => {
   const { p, calls } = policy();
   assert.deepEqual(await p.decide(ROUTINE_TOOLS.list, {}, undefined, 't0'), {
     behavior: 'allow',
@@ -177,11 +178,16 @@ test('봇 설정에 적지 않으면 보기는 review, 만들기·바꾸기·지
     calls.map((c) => [c.tool, c.level, c.input.botId, c.botId]),
     [
       [ROUTINE_TOOLS.list, 'review', undefined, undefined],
-      [ROUTINE_TOOLS.create, 'ask', 'assistant', undefined],
-      [ROUTINE_TOOLS.create, 'ask', 'news', 'news'],
-      [ROUTINE_TOOLS.update, 'ask', undefined, undefined],
+      [ROUTINE_TOOLS.create, 'review', 'assistant', undefined],
+      [ROUTINE_TOOLS.create, 'review', 'news', 'news'],
+      [ROUTINE_TOOLS.update, 'review', undefined, undefined],
       [ROUTINE_TOOLS.delete, 'ask', undefined, 'news'],
     ],
+  );
+  // 만들기·고치기에는 예약 검토 기준을 경계 밖 고정 문구로 붙이고, 보기·지우기에는 붙이지 않는다.
+  assert.deepEqual(
+    calls.map((c) => c.reason === ROUTINE_REVIEW_HINT),
+    [false, true, true, true, false],
   );
   const toolKit = routineToolKit(ctxOf(setup().store));
   const denied = new ToolPolicy({ grants: [], cwd: '/tmp', toolKit });
@@ -200,7 +206,7 @@ test('봇 설정에 하한보다 느슨하게 적어도 하한으로 올리고, 
   await p.decide(ROUTINE_TOOLS.create, { name: 'a' }, undefined, 't2');
   assert.deepEqual(
     calls.map((c) => c.level),
-    ['review', 'ask'],
+    ['review', 'review'],
   );
   const d = await p.decide(ROUTINE_TOOLS.delete, { id: 1 }, undefined, 't3');
   assert.equal(d.behavior, 'deny');
