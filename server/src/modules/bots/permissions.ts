@@ -84,6 +84,7 @@ export const TOOL_RULES: Record<string, ToolRule> = {
   Edit: { default: 'ask', floor: 'review' },
   // 루틴 보기는 다른 봇 루틴의 지시 앞부분까지 읽어서 review, 만들기·바꾸기·지우기는 매번 승인(ask).
   // 묻기 카드는 질문을 보내기만 하고 아무것도 바꾸지 않는다. 답대로 하는 일은 그 도구의 단계를 따른다.
+  // 사용자 결정(2026-12-11): 모든 봇이 기본으로 바로 쓴다. 봇 설정에서 막기(block)로 끌 수 있다.
   [ASK_TOOLS.ask]: { default: 'always', floor: 'always' },
   [ROUTINE_TOOLS.list]: { default: 'review', floor: 'review' },
   [ROUTINE_TOOLS.create]: { default: 'ask', floor: 'ask' },
