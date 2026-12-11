@@ -189,7 +189,8 @@ export function routineToolKit(ctx: RoutineToolContext): ToolKit {
     owns: isRoutineTool,
     withDefaults: withRoutineGrants,
     openTools: () => routineToolNames(ctx.readOnly),
-    check: (tool, input, botId) => checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly),
+    check: (tool, input, botId) =>
+      withCurrent(ctx, checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly), tool),
     build: (names) => routineServer(ctx, names),
     reviewHint: (tool) =>
       tool === ROUTINE_TOOLS.create || tool === ROUTINE_TOOLS.update ? ROUTINE_REVIEW_HINT : undefined,
@@ -204,6 +205,24 @@ export const ROUTINE_REVIEW_HINT =
   '예약은 사용자가 언제든 끄거나 지울 수 있고, 예약이 돌 때 쓰는 도구는 그때 따로 승인을 거친다. ' +
   '사용자에게 알려 주기·정리해 주기·찾아보기·확인하기처럼 사용자 자신을 위한 예약이면 ALLOW. ' +
   '남에게 보내기·게시·구매·결제·삭제를 시키는 예약이면 ASK.';
+
+/**
+ * 고치기는 바꿀 항목만 받아서, 다시 켜기처럼 지시를 그대로 두는 변경은 검토 모델과 승인 카드가 무엇이 돌지 알 수 없다.
+ * 그래서 지금 저장된 예약(이름·지시·봇·켜짐)을 current로 입력에 붙여 함께 보인다. 도구는 current를 읽지 않는다.
+ */
+function withCurrent(ctx: RoutineToolContext, checked: RoutineCheck | undefined, tool: string) {
+  if (tool !== ROUTINE_TOOLS.update || !checked || 'deny' in checked) return checked;
+  const id = checked.input.id;
+  const r = Number.isSafeInteger(id) ? ctx.store.get(id as number) : undefined;
+  if (!r) return checked;
+  const { current: _, ...rest } = checked.input;
+  return {
+    input: {
+      ...rest,
+      current: { name: r.name, instruction: r.instruction, botId: r.botId, enabled: r.enabled },
+    },
+  };
+}
 
 /** 검사 오류(AppError)는 모델이 고쳐서 다시 하도록 도구 오류 글로 돌려준다. */
 function attempt(fn: () => string) {

@@ -397,3 +397,40 @@ test('대화는 루틴 도구를 받고, 예약 실행은 보기만 받는다', 
   assert.equal(fromChat?.hasBot('assistant'), true);
   assert.equal(fromChat?.hasBot('ghost'), false);
 });
+
+test('고치기 검토: 지금 저장된 예약의 지시를 current로 붙여 다시 켜기도 무엇이 돌지 보이게 한다', async () => {
+  const { store, call } = setup();
+  const kit = routineToolKit({ ...ctxOf(store), readOnly: false });
+  const r = store.create('assistant', {
+    name: '보고',
+    instruction: '팀장에게 일정을 메일로 보낸다',
+    schedule: daily,
+  });
+  const checked = kit.check(ROUTINE_TOOLS.update, {
+    id: r.id,
+    enabled: true,
+    current: { instruction: '가짜' },
+  });
+  assert.deepEqual(checked, {
+    input: {
+      id: r.id,
+      enabled: true,
+      current: {
+        name: '보고',
+        instruction: '팀장에게 일정을 메일로 보낸다',
+        botId: 'assistant',
+        enabled: true,
+      },
+    },
+  });
+  assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: 999, enabled: true }), {
+    input: { id: 999, enabled: true },
+  });
+  const r2 = await call('routine_update', {
+    ...(checked && 'input' in checked ? checked.input : {}),
+    name: '보고2',
+  });
+  assert.equal(r2.isError, undefined, 'current는 도구가 읽지 않는다');
+  assert.equal(store.get(r.id)?.name, '보고2');
+  assert.equal(store.get(r.id)?.instruction, '팀장에게 일정을 메일로 보낸다');
+});

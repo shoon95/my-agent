@@ -11,8 +11,8 @@ export const ROUTINE_TOOL = {
 /** 예약을 보고 걸고 고치는 도구. 만들기·고치기는 가벼운 모델 검토를 거치고, 지우기는 매번 내 승인을 받는다. */
 const ROUTINES: Record<string, ToolLevel> = {
   [ROUTINE_TOOL.list]: 'review',
-  [ROUTINE_TOOL.create]: 'ask',
-  [ROUTINE_TOOL.update]: 'ask',
+  [ROUTINE_TOOL.create]: 'review',
+  [ROUTINE_TOOL.update]: 'review',
   [ROUTINE_TOOL.delete]: 'ask',
 };
 const WEB: Record<string, ToolLevel> = { WebSearch: 'always', WebFetch: 'always' };
