@@ -105,14 +105,7 @@ export class MemoryService {
   apply(ops: MemoryOp[], knownIds: Set<number>, now = Date.now()): void {
     for (const op of ops) {
       if (op.op === 'add') {
-        const content = clean(op.content);
-        if (!content || this.hasSame(content)) continue;
-        const category = (CATEGORIES as readonly string[]).includes(op.category) ? op.category : 'other';
-        this.db
-          .prepare(
-            'INSERT INTO memories(user_id, content, category, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-          )
-          .run(this.userId, content, category, now, now);
+        this.add(op.content, op.category, now);
       } else if (op.op === 'update' && knownIds.has(op.id)) {
         const content = clean(op.content);
         if (content) {
@@ -124,6 +117,22 @@ export class MemoryService {
         this.remove(op.id);
       }
     }
+  }
+
+  /** 하나를 더하고 새 id를 돌려준다. 내용이 비었거나 같은 내용이 이미 있으면 더하지 않고 null. */
+  add(raw: unknown, rawCategory: unknown, now = Date.now()): number | null {
+    const content = clean(raw);
+    if (!content || this.hasSame(content)) return null;
+    const category = (CATEGORIES as readonly string[]).includes(rawCategory as string)
+      ? rawCategory
+      : 'other';
+    return Number(
+      this.db
+        .prepare(
+          'INSERT INTO memories(user_id, content, category, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(this.userId, content, category as string, now, now).lastInsertRowid,
+    );
   }
 
   private hasSame(content: string): boolean {

@@ -126,3 +126,13 @@ test('추출 실행이 error로 끝나면 원인을 로그로 남기고 기억�
   assert.deepEqual(memory.list(), []);
   assert.deepEqual(logged[0], ['기억 추출 실패:', 'error_max_turns']);
 });
+
+test('하나 더하기: 새로 남기면 id, 비었거나 같은 내용이 있으면 null', () => {
+  const { memory } = setup('');
+  const id = memory.add(' 병원 예약은 미리 알리지 않음 ', 'preference');
+  assert.equal(typeof id, 'number');
+  assert.equal(memory.add('병원 예약은 미리 알리지 않음', 'preference'), null);
+  assert.equal(memory.add('  ', 'preference'), null);
+  assert.equal(memory.list().find((m) => m.id === id)?.category, 'preference');
+  assert.equal(memory.remove(id as number), true);
+});

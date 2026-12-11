@@ -399,6 +399,20 @@ export const MIGRATIONS: readonly string[] = [
   `ALTER TABLE user_settings DROP COLUMN daily_proactive_max;
    ALTER TABLE routines ADD COLUMN seen_at INTEGER;
    ALTER TABLE routine_runs ADD COLUMN ended_at INTEGER;`,
+  // 22: 묻기 카드. 봇이 버튼 2~3개 달린 질문을 보내고, 사용자가 고른 버튼 번호(answer)를 남긴다. 하루가 지나면 만료된다.
+  `CREATE TABLE asks (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL,
+     bot_id TEXT NOT NULL,
+     question TEXT NOT NULL,
+     options TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('pending', 'answered', 'expired')),
+     answer INTEGER,
+     created_at INTEGER NOT NULL,
+     expires_at INTEGER NOT NULL,
+     answered_at INTEGER
+   );
+   CREATE INDEX asks_user_status ON asks(user_id, status, id);`,
 ];
 
 export type Db = DatabaseSync;

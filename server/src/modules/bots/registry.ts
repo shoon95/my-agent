@@ -2,6 +2,7 @@ import type { AgentDefinitionLite } from '../../adapters/claude/runner.ts';
 import { AppError } from '../../core/errors.ts';
 import type { Db } from '../../infra/db.ts';
 import {
+  ASK_TOOLS,
   BROWSER_TOOLS,
   belowFloor,
   defaultGrants,
@@ -55,6 +56,7 @@ export const AVAILABLE_TOOLS: readonly string[] = [
   ...Object.values(SKILL_TOOLS),
   ...Object.values(JOB_TOOLS),
   ...Object.values(GITHUB_TOOLS),
+  ...Object.values(ASK_TOOLS),
 ];
 /** 봇 편집 화면이 고를 수 있는 도구 하나: 이름, 보여 줄 말, 기본 단계, 가장 느슨하게 둘 수 있는 단계 */
 export type ToolOption = {
