@@ -5,8 +5,6 @@ export type Settings = {
   /** 조용한 시간 [시작, 끝). 둘이 같으면 조용한 시간이 없다. 시작이 끝보다 늦으면 밤을 넘는다. */
   quietStart: string;
   quietEnd: string;
-  /** 하루에 루틴이 먼저 말을 걸 수 있는 횟수(0~50). 0이면 끈다. */
-  dailyProactiveMax: number;
 };
 
 export const settingsApi = {

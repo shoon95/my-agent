@@ -392,6 +392,10 @@ export const MIGRATIONS: readonly string[] = [
      updated_at INTEGER NOT NULL,
      UNIQUE (user_id, bot_id, origin)
    );`,
+  // 21: 먼저 말 걸기 하루 횟수 상한을 없앤다(비서가 새 소식을 보고 필요할 때만 말한다).
+  //     check 루틴이 마지막으로 새 소식을 살펴본 때(판단을 마친 소식의 끝, 밀리초). 아직 살펴본 적이 없으면 NULL이다.
+  `ALTER TABLE user_settings DROP COLUMN daily_proactive_max;
+   ALTER TABLE routines ADD COLUMN seen_at INTEGER;`,
 ];
 
 export type Db = DatabaseSync;

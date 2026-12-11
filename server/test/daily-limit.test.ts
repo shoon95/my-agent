@@ -199,11 +199,8 @@ before(async () => {
   assert.equal((await api<{ user: { id: number } }>('/v1/me', {}, boss)).body.user.id, 1);
   memberId = (await api<{ user: { id: number } }>('/v1/me')).body.user.id;
   await api('/v1/push-token', { method: 'PUT', body: { token: 'ExpoPushToken[member]' } });
-  // 조용한 시간과 먼저 말 걸기 상한이 루틴 시험에 끼어들지 않게 한다.
-  await api('/v1/settings', {
-    method: 'PATCH',
-    body: { quietStart: '00:00', quietEnd: '00:00', dailyProactiveMax: 50 },
-  });
+  // 조용한 시간이 루틴 시험에 끼어들지 않게 한다.
+  await api('/v1/settings', { method: 'PATCH', body: { quietStart: '00:00', quietEnd: '00:00' } });
 });
 
 beforeEach(async () => {

@@ -326,10 +326,10 @@ export function createApp(
       const u = accounts.user(userId);
       return u && scope(u).chat;
     },
-    // check 루틴: 가벼운 모델이 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.
-    judge: async (userId, routine) => {
+    // check 루틴: 가벼운 모델이 새 소식과 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.
+    judge: async (userId, routine, news) => {
       const u = accounts.user(userId);
-      if (!u) return false;
+      if (!u) return { speak: false };
       const s = scope(u);
       return judgeCheck(
         {
@@ -343,6 +343,7 @@ export function createApp(
           now,
         },
         routine,
+        news,
       );
     },
   });

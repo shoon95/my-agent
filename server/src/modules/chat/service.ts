@@ -74,7 +74,7 @@ export type SendOptions = {
    * 실행은 replyMessageId 없이 done으로 끝나고 done 이벤트는 보내지 않는다(푸시도 없다).
    */
   silentReply?: string;
-  /** 사용자가 시키지 않았는데 봇이 먼저 시작한 실행이다(예약된 때가 된 루틴). 하루 상한에 센다. */
+  /** 사용자가 시키지 않았는데 봇이 먼저 시작한 실행이다(예약된 때가 된 루틴). 하루 자동 실행 상한에 센다. */
   proactive?: boolean;
 };
 

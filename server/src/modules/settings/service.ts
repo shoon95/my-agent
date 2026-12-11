@@ -4,6 +4,7 @@ import type { Db } from '../../infra/db.ts';
 
 /**
  * 회원 전체 설정. 예약 실행(루틴)이 먼저 말을 거는 데 씌우는 규칙이다.
+ * 먼저 말하는 횟수는 정하지 않는다. 비서(check 루틴)가 새 소식을 보고 필요할 때만 말한다.
  * 시각(HH:MM)은 서버 설정 시간대(TZ_NAME)의 벽시계 시각이다.
  */
 export type Settings = {
@@ -11,12 +12,9 @@ export type Settings = {
   quietStart: string;
   /** 조용한 시간 끝(이 시각부터는 조용한 시간이 아니다). 시작보다 앞이면 밤을 넘는 구간이다. */
   quietEnd: string;
-  /** 하루(자정 기준)에 루틴이 사용자에게 메시지를 남길 수 있는 횟수. 0이면 먼저 말 걸기를 끈다. */
-  dailyProactiveMax: number;
 };
 
-export const DEFAULT_SETTINGS: Settings = { quietStart: '23:00', quietEnd: '08:00', dailyProactiveMax: 6 };
-const MAX_DAILY = 50;
+export const DEFAULT_SETTINGS: Settings = { quietStart: '23:00', quietEnd: '08:00' };
 const KEYS = Object.keys(DEFAULT_SETTINGS);
 
 function bad(message: string): never {
@@ -26,10 +24,7 @@ function bad(message: string): never {
 /** 저장한 설정. 행이 없으면 기본값이다. */
 export function getSettings(db: Db, userId: number): Settings {
   const row = db
-    .prepare(
-      `SELECT quiet_start AS quietStart, quiet_end AS quietEnd, daily_proactive_max AS dailyProactiveMax
-       FROM user_settings WHERE user_id = ?`,
-    )
+    .prepare('SELECT quiet_start AS quietStart, quiet_end AS quietEnd FROM user_settings WHERE user_id = ?')
     .get(userId) as Settings | undefined;
   return row ? { ...row } : { ...DEFAULT_SETTINGS };
 }
@@ -43,15 +38,11 @@ export function updateSettings(db: Db, userId: number, raw: unknown): Settings {
   for (const k of ['quietStart', 'quietEnd'] as const)
     if (o[k] !== undefined && (typeof o[k] !== 'string' || !TIME.test(o[k])))
       bad(`${k}는 00:00~23:59 형식이에요.`);
-  const max = o.dailyProactiveMax;
-  if (max !== undefined && (!Number.isInteger(max) || (max as number) < 0 || (max as number) > MAX_DAILY))
-    bad(`dailyProactiveMax는 0~${MAX_DAILY} 사이 정수예요.`);
   const s = { ...getSettings(db, userId), ...(o as Partial<Settings>) };
   db.prepare(
-    `INSERT INTO user_settings(user_id, quiet_start, quiet_end, daily_proactive_max) VALUES (?, ?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET quiet_start = excluded.quiet_start, quiet_end = excluded.quiet_end,
-       daily_proactive_max = excluded.daily_proactive_max`,
-  ).run(userId, s.quietStart, s.quietEnd, s.dailyProactiveMax);
+    `INSERT INTO user_settings(user_id, quiet_start, quiet_end) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET quiet_start = excluded.quiet_start, quiet_end = excluded.quiet_end`,
+  ).run(userId, s.quietStart, s.quietEnd);
   return getSettings(db, userId);
 }
 

@@ -6,7 +6,7 @@ import { type Settings, settingsApi } from './api';
 
 export type { Settings };
 
-/** 회원 설정(조용한 시간, 하루 먼저 말 걸기 상한). 저장하면 서버가 돌려준 값을 보인다. */
+/** 회원 설정(조용한 시간). 저장하면 서버가 돌려준 값을 보인다. */
 export function useSettings() {
   const { token } = useAuth();
   const load = useCallback(

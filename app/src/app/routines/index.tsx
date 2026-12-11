@@ -6,7 +6,7 @@ import { useBotNames, useChat } from '@/features/chat/chat';
 import { type RoutineListRow, routineRows } from '@/features/routines/format';
 import { useRoutineList } from '@/features/routines/hooks';
 import { RoutineRow } from '@/features/routines/parts';
-import { describeDailyMax, describeQuiet } from '@/features/settings/form';
+import { describeQuiet } from '@/features/settings/form';
 import { useSettings } from '@/features/settings/hooks';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button, LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
@@ -66,8 +66,8 @@ export default function Routines() {
               </View>
               <Text style={[text.small, { color: c.muted }]}>
                 {settings
-                  ? `조용한 시간 ${describeQuiet(settings)} · ${describeDailyMax(settings.dailyProactiveMax)}`
-                  : '조용한 시간과 하루 횟수를 정해요.'}
+                  ? `조용한 시간 ${describeQuiet(settings)}`
+                  : '조용한 시간을 정해요.'}
               </Text>
             </Pressable>
             <Button label="새 예약 만들기" variant="outline" onPress={() => router.push({ pathname: '/routines/edit', params: botId ? { botId } : {} })} />
