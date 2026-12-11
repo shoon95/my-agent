@@ -432,6 +432,7 @@ test('고치기 검토: 지금 저장된 예약의 지시를 current로 붙여 �
   assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: 999, enabled: true }, undefined), {
     deny: '없는 루틴이에요. routine_list로 번호를 확인해 주세요.',
   });
+  assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: '3' }, undefined), { input: { id: '3' } });
   const r2 = await call('routine_update', {
     ...(checked && 'input' in checked ? checked.input : {}),
     name: '보고2',
