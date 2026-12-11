@@ -569,3 +569,100 @@ test('검토를 기다리는 사이 실행이 끝나면 승인 요청을 새로 
   assert.deepEqual(approvals.list(), [], '끝난 실행에 승인 요청이 남지 않는다');
   assert.equal(runner.decisions[0].behavior, 'deny');
 });
+
+test('afterRuns: 봇이 답하는 중에 생긴 결과는 그 답이 기록된 뒤에 남긴다', async () => {
+  const { chat, store, runner } = setup({ bots: anyBot });
+  runner.delayMs = 20;
+  const reply = chat.send('맡겨 줘', () => {}, 'developer');
+  // 실행 중에 결과가 먼저 도착한 경우
+  const late = chat.afterRuns('developer', () =>
+    store.addMessage('assistant', '작업 결과', 'developer', Date.now(), 'job'),
+  );
+  await Promise.all([reply, late]);
+  assert.deepEqual(
+    store.listMessages('developer').map((m) => m.text),
+    ['맡겨 줘', '답:맡겨 줘', '작업 결과'],
+  );
+  // 쉬는 봇이면 바로 돈다.
+  assert.equal(await chat.afterRuns('other', () => 1), 1);
+});
+
+test('개인 내용 표시는 대화 세션과 함께 남는다: 읽은 대화를 이어 가면 처음부터 올리고, 새 대화·세션 지우기는 끈다', async () => {
+  const { db, store, runner, chat } = setup();
+  // 첫 실행에서 연결 서비스 도구(메일 등)를 허용했다.
+  runner.next = (opts, n) => {
+    if (n === 1) opts.onReadPrivate?.();
+    return [
+      {
+        type: 'done',
+        sessionId: 's-1',
+        text: '읽음',
+        model: 'm',
+        costUsd: 0,
+        usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 },
+      },
+    ];
+  };
+  await chat.send('메일 읽어 줘');
+  assert.equal(runner.calls[0].readPrivate, false, '새 대화는 표시 없이 시작');
+  assert.equal(store.sessionReadPrivate(ASSISTANT_ID), true);
+  // 같은 대화를 이어 가면 모델이 앞에서 읽은 메일을 볼 수 있어 처음부터 올린 채 시작한다.
+  await chat.send('관련 자료 찾아 줘');
+  assert.deepEqual([runner.calls[1].resume, runner.calls[1].readPrivate], ['s-1', true]);
+  // 세션을 지우면(새 대화) 표시도 함께 지우고, 새 대화는 '읽지 않음'을 적고 시작한다.
+  store.clearSession(ASSISTANT_ID);
+  await chat.send('새 이야기');
+  assert.deepEqual([runner.calls[2].resume, runner.calls[2].readPrivate], [undefined, false]);
+  assert.equal(store.sessionReadPrivate(ASSISTANT_ID), false);
+  // 남아 있던 표시라도 새 대화를 시작하면 '읽지 않음'으로 시작한다(세션 없이 표시만 남은 경우).
+  store.clearSession(ASSISTANT_ID);
+  store.setSessionReadPrivate(ASSISTANT_ID, true);
+  await chat.send('또 새 이야기');
+  assert.equal(runner.calls[3].readPrivate, false);
+  assert.equal(store.sessionReadPrivate(ASSISTANT_ID), false);
+  // 표시가 생기기 전에 시작한 대화(세션은 있고 표시는 없음)를 이어 가면 읽었다고 보고 올린 채 시작한다.
+  db.prepare("DELETE FROM kv WHERE k LIKE 'session-private:%'").run();
+  await chat.send('예전 대화 이어서');
+  assert.deepEqual([runner.calls[4].resume, runner.calls[4].readPrivate], ['s-1', true]);
+});
+
+test('단톡방: 개인 내용을 읽은 실행의 답이 프롬프트에 들어가면 다음 봇도 처음부터 올린다', async () => {
+  const { runs, store, runner, chat } = setup({ bots: anyBot });
+  runner.next = (opts, n) => {
+    if (n === 1) opts.onReadPrivate?.();
+    return [
+      {
+        type: 'done',
+        sessionId: `s-${n}`,
+        text: '답',
+        model: 'm',
+        costUsd: 0,
+        usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 },
+      },
+    ];
+  };
+  const turn = (seq: number, fromRuns: number[]) => ({
+    roomId: 1,
+    seq,
+    prompt: '방 대화',
+    fromRuns,
+    saveReply: () => seq + 1,
+  });
+  // 첫 봇이 메일을 읽었다(그 실행에 표시).
+  const first = await chat.sendToRoom('mailer', turn(1, []));
+  assert.equal(runner.calls[0].readPrivate, false);
+  assert.ok(first);
+  // 그 답이 들어간 다음 차례는 처음부터 올리고, 이어받은 실행도 읽은 것으로 적는다(X6: 다음 봇에게 이어지게).
+  const second = await chat.sendToRoom('searcher', turn(2, [first.id]));
+  assert.equal(runner.calls[1].readPrivate, true);
+  assert.ok(second);
+  assert.equal(store.runsReadPrivate([second.id]), true, '앞 답이 빠져도 이 실행의 답으로 이어진다');
+  // 개인 내용을 읽지 않은 방 실행의 답만 들어간 차례는 올리지 않는다.
+  const quiet = await chat.sendToRoom('writer', turn(3, []));
+  assert.ok(quiet);
+  await chat.sendToRoom('searcher', turn(4, [quiet.id]));
+  assert.equal(runner.calls[3].readPrivate, false);
+  // 표시가 없는 실행(이 표시가 생기기 전의 방 실행)의 답이 들어가면 읽었다고 보고 올린다(X7).
+  await chat.sendToRoom('searcher', turn(5, [quiet.id, runs.create('x', 0, 0, 'chat').id]));
+  assert.equal(runner.calls[4].readPrivate, true);
+});

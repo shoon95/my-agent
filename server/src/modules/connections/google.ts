@@ -10,7 +10,7 @@ import { AppError } from '../../core/errors.ts';
  * 만들기·바꾸기·지우기는 참석자에게 초대가 나가는 등 되돌리기 어려워 destructiveHint(기본·하한 ask).
  * 메일 초안은 힌트 없음(기본 ask, 하한 review), 메일 보내기는 되돌릴 수 없어 destructiveHint다.
  * 드라이브 찾기·읽기는 readOnlyHint, 새 파일 올리기는 지우거나 덮어쓰지 않아 힌트 없음(기본 ask, 하한 review)이다.
- * 드라이브 바꾸기(내용 덮어쓰기·이름)와 휴지통으로 옮기기는 destructiveHint라 매번 승인을 받는다(기본·하한 ask).
+ * 기존 파일 내용·이름 바꾸기와 휴지통 옮기기는 남의 파일도 바꿀 수 있어 destructiveHint(기본·하한 ask)다.
  */
 export const GOOGLE_TOOLS: McpTool[] = [
   { name: 'calendar_list_events', description: '기간 안의 일정 목록을 봐요', readOnlyHint: true },
@@ -26,7 +26,7 @@ export const GOOGLE_TOOLS: McpTool[] = [
   { name: 'drive_read', description: '드라이브 파일 하나를 읽어요', readOnlyHint: true },
   { name: 'drive_upload', description: '드라이브에 새 파일을 만들어요' },
   { name: 'drive_update', description: '드라이브 파일 내용이나 이름을 바꿔요', destructiveHint: true },
-  { name: 'drive_delete', description: '드라이브 파일을 휴지통으로 옮겨요', destructiveHint: true },
+  { name: 'drive_trash', description: '드라이브 파일을 휴지통으로 옮겨요', destructiveHint: true },
 ];
 
 /** 모델에게 돌려주는 캘린더 글 앞에 붙인다. 일정 제목·장소는 남이 쓴 글일 수 있다. */

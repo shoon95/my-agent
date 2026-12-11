@@ -121,9 +121,20 @@ function walk(p: Part | undefined, out: Part[] = []): Part[] {
   return out;
 }
 
-/** 본문 글. text/plain을 먼저 쓰고, 없으면 text/html을 글로 바꾼다. 첨부 파일 부분은 건너뛴다. */
+/**
+ * 본문 후보. 첨부 파일 부분과 첨부된 메일(message/rfc822)에서는 아래로 내려가지 않는다
+ * (첨부 메일 속 파일 이름 없는 본문이 원래 메일 본문으로 뽑히지 않게).
+ */
+function bodyParts(p: Part | undefined, out: Part[] = []): Part[] {
+  if (!p || isAttachment(p) || p.mimeType?.toLowerCase() === 'message/rfc822') return out;
+  if (p.body?.data) out.push(p);
+  for (const c of p.parts ?? []) bodyParts(c, out);
+  return out;
+}
+
+/** 본문 글. text/plain을 먼저 쓰고, 없으면 text/html을 글로 바꾼다. 첨부 파일·첨부 메일은 건너뛴다. */
 export function messageText(payload: Part | undefined): string {
-  const parts = walk(payload).filter((p) => !isAttachment(p) && p.body?.data);
+  const parts = bodyParts(payload);
   const plain = parts.find((p) => p.mimeType === 'text/plain');
   if (plain) return decodePart(plain);
   const html = parts.find((p) => p.mimeType === 'text/html');

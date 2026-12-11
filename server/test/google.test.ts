@@ -29,6 +29,10 @@ const fake = {
     'openid https://www.googleapis.com/auth/calendar.events  https://www.googleapis.com/auth/userinfo.email',
   /** 갱신 답에 넣는 허락 범위(Google은 갱신 답에도 scope를 준다). 비우면 넣지 않는다 */
   refreshScope: '',
+  /** 갱신 응답을 늦추기(ms) */
+  slow: 0,
+  /** 로그인 때 id_token의 이메일 */
+  email: 'me@gmail.test',
   /** Calendar API 답(토큰을 보고 정한다) */
   api: (_s: Sent): Response => Response.json({}),
 };
@@ -52,6 +56,8 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
   sent.push(s);
   if (url === 'https://oauth2.googleapis.com/token') {
     const form = new URLSearchParams(s.body);
+    if (form.get('grant_type') === 'refresh_token' && fake.slow)
+      await new Promise((r) => setTimeout(r, fake.slow));
     if (form.get('grant_type') === 'refresh_token' && fake.refresh === 'invalid_grant')
       return Response.json({ error: 'invalid_grant' }, { status: 400 });
     if (form.get('grant_type') === 'refresh_token' && fake.refresh === 'down')
@@ -63,7 +69,7 @@ async function fakeFetch(url: string, init: RequestInit): Promise<Response> {
       ...(form.get('grant_type') === 'authorization_code'
         ? {
             refresh_token: issue('rt'),
-            id_token: jwt({ email: 'me@gmail.test', sub: '1' }),
+            id_token: jwt({ email: fake.email, sub: '1' }),
             scope: fake.scope,
           }
         : {}),
@@ -293,10 +299,21 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   const [run] = await me().forRun(['assistant']);
   assert.ok(run);
   const kit = connectionKit(run, 'assistant', 'Asia/Seoul');
+  assert.equal(kit.sendsOut, false, 'Google 도구는 Google API로만 간다(보내기·쓰기는 ask 하한)');
   const levels = kit.withDefaults([]).map((g) => g.level);
   const calendar = ['review', 'review', 'ask', 'ask', 'ask'];
-  const drive = ['review', 'review', 'ask', 'ask', 'ask'];
-  assert.deepEqual(levels, [...calendar, 'review', 'review', 'ask', 'ask', ...drive]);
+  assert.deepEqual(levels, [
+    ...calendar,
+    'review',
+    'review',
+    'ask',
+    'ask',
+    'review',
+    'review',
+    'ask',
+    'ask',
+    'ask',
+  ]);
   const raised = kit.withDefaults([{ name: `mcp__c${id}__calendar_delete_event`, level: 'always' }]);
   assert.equal(raised.find((g) => g.name.endsWith('delete_event'))?.level, 'ask');
   const server = kit.build([`mcp__c${id}__calendar_list_events`]) as { type: string; name: string };
@@ -325,10 +342,10 @@ test('실행: 보기는 기본 review(always까지), 만들기·바꾸기·지�
   assert.deepEqual([set('gmail_search', 'always'), set('gmail_read', 'always')], ['ok', 'ok']);
   // 드라이브: 올리기는 always로 내릴 수 없고, 찾기·읽기는 always까지 풀 수 있다.
   assert.deepEqual(each('drive_upload'), ['below_floor', 'ok', 'ok']);
+  // 기존 파일 내용 바꾸기·휴지통 옮기기는 ask 아래로 내릴 수 없다(언제나 앱 승인).
+  assert.deepEqual(each('drive_update'), ['below_floor', 'below_floor', 'ok']);
+  assert.deepEqual(each('drive_trash'), ['below_floor', 'below_floor', 'ok']);
   assert.deepEqual([set('drive_search', 'always'), set('drive_read', 'always')], ['ok', 'ok']);
-  // 드라이브 바꾸기·휴지통으로 옮기기는 매번 승인(ask 아래로 내릴 수 없다).
-  for (const t of ['drive_update', 'drive_delete'])
-    assert.deepEqual(each(t), ['below_floor', 'below_floor', 'ok'], t);
 
   // 도구 호출마다 저장소에서 토큰을 받고, API가 401이면 Google에서 갱신한 토큰으로 다시 보낸다.
   const old = lastIssued('at');
@@ -373,7 +390,7 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
   assert.deepEqual(runs[1]?.google?.scopes, ['openid', DRIVE_SCOPE]);
 
   const input = { fileId: 'f1', fileName: '회의록', content: '새 본문', newName: '회의록 v2' };
-  for (const t of ['drive_update', 'drive_delete'])
+  for (const t of ['drive_update', 'drive_trash'])
     assert.match(
       (before.check(`mcp__c${oldId}__${t}`, input, undefined) as { deny: string }).deny,
       /다시 로그인하고 드라이브 권한을 허용/,
@@ -381,7 +398,7 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
     );
   for (const t of ['drive_search', 'drive_read', 'drive_upload', 'calendar_delete_event'])
     assert.equal(before.check(`mcp__c${oldId}__${t}`, input, undefined), undefined, t);
-  assert.equal(after.check(`mcp__c${newId}__drive_delete`, input, undefined), undefined);
+  assert.equal(after.check(`mcp__c${newId}__drive_trash`, input, undefined), undefined);
 
   const note = (t: string, i: Record<string, unknown>) => after.describe?.(`mcp__c${newId}__${t}`, i);
   assert.equal(
@@ -389,8 +406,8 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
     "연결 'Google'의 drive_update 도구예요. 드라이브 파일 '회의록'(id: f1): 내용을 새 글(4자)로 통째로 바꿔요, 이름을 '회의록 v2'(으)로 바꿔요.",
   );
   assert.equal(
-    note('drive_delete', { fileId: 'f1' }),
-    "연결 'Google'의 drive_delete 도구예요. 드라이브 파일 id: f1(이름을 받지 못했어요)을(를) 휴지통으로 옮겨요. 30일 안에 드라이브 휴지통에서 되돌릴 수 있어요.",
+    note('drive_trash', { fileId: 'f1' }),
+    "연결 'Google'의 drive_trash 도구예요. 드라이브 파일 id: f1(이름을 받지 못했어요)을(를) 휴지통으로 옮겨요. 30일 안에 드라이브 휴지통에서 되돌릴 수 있어요.",
   );
   assert.equal(note('drive_upload', input), "연결 'Google'의 drive_upload 도구예요.");
 
@@ -406,12 +423,72 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
     },
     toolKits: [before, after],
   });
-  const denied = await policy.decide(`mcp__c${oldId}__drive_delete`, input);
+  const denied = await policy.decide(`mcp__c${oldId}__drive_trash`, input);
   assert.deepEqual(denied.behavior, 'deny');
   assert.equal(calls.length, 0);
-  assert.equal((await policy.decide(`mcp__c${newId}__drive_delete`, input)).behavior, 'allow');
+  assert.equal((await policy.decide(`mcp__c${newId}__drive_trash`, input)).behavior, 'allow');
   assert.deepEqual([calls[0]?.level, calls[0]?.input], ['ask', input]);
   assert.match(calls[0]?.note ?? '', /드라이브 파일 '회의록'\(id: f1\)을\(를\) 휴지통으로 옮겨요/);
+  me().setBotConnections('assistant', []);
+});
+
+test('X1 실행 중 다시 로그인: 실행을 만든 뒤 다른 계정으로 다시 로그인하면 그 실행의 호출은 새 계정 토큰을 받지 않는다', async () => {
+  const id = await connect();
+  me().setBotConnections('assistant', [id]);
+  const [run] = await me().forRun(['assistant']);
+  assert.ok(run?.google);
+  // 승인을 기다리는 사이 같은 연결을 회사 계정으로 다시 로그인한다.
+  fake.email = 'work@company.test';
+  const { authorizeUrl } = await me().oauthStart(id, logins);
+  const p = logins.take(new URL(authorizeUrl).searchParams.get('state') ?? '');
+  assert.ok(p);
+  await me().oauthFinish(p, 'code-2');
+  fake.email = 'me@gmail.test';
+  assert.equal(me().get(id)?.oauth?.account, 'work@company.test');
+  for (const fresh of [false, true])
+    await assert.rejects(run.google.token(fresh), (e: AppError) => e.code === 'oauth_changed');
+  // 승인한 카드가 실행돼도 Calendar API를 부르지 않는다.
+  sent.length = 0;
+  const r = await tool(
+    'create_event',
+    { summary: 'x', start: '2026-12-10T10:00:00+09:00', end: '2026-12-10T11:00:00+09:00' },
+    run.google,
+  );
+  // 입력은 올바르고, 토큰을 받는 단계에서 인증이 바뀌어 멈춘다.
+  assert.equal(r.isError, true);
+  assert.match(r.text, /인증이 바뀌었어요/);
+  assert.equal(sent.filter((x) => x.url.href.startsWith(CALENDAR_API)).length, 0);
+  // 새 실행은 새 계정으로 붙는다.
+  const [next] = await me().forRun(['assistant']);
+  assert.equal(typeof (await next?.google?.token(false)), 'string');
+  me().setBotConnections('assistant', []);
+});
+
+test('X2 겹친 갱신: 401을 받은 호출은 먼저 시작한 일반 갱신이 잠깐 실패해도 거절된 토큰을 다시 받지 않는다', async () => {
+  fake.ttl = 30; // 만료가 가까워 일반 호출도 갱신한다
+  const id = await connect();
+  me().setBotConnections('assistant', [id]);
+  const [run] = await me().forRun(['assistant']);
+  assert.ok(run?.google);
+  const current = lastIssued('at');
+  Object.assign(fake, { refresh: 'down', slow: 50 });
+  sent.length = 0;
+  try {
+    const plain = run.google.token(false);
+    const after401 = run.google.token(true);
+    // 일반 호출은 아직 살아 있는 지금 토큰을 쓰고, 401 뒤 호출은 그 토큰을 받지 않는다.
+    assert.equal(await plain, current);
+    await assert.rejects(after401, (e: AppError) => e.code !== undefined);
+    assert.equal(formOf(sent[0]).grant_type, 'refresh_token');
+    assert.equal(
+      sent.filter((x) => formOf(x).grant_type === 'refresh_token').length,
+      1,
+      '갱신은 한 번만 보낸다',
+    );
+  } finally {
+    Object.assign(fake, { ttl: 3600, refresh: 'ok', slow: 0 });
+  }
+  assert.equal(me().get(id)?.oauth?.status, 'connected');
   me().setBotConnections('assistant', []);
 });
 

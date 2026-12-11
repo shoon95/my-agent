@@ -1,4 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
+import { isIP, type LookupFunction } from 'node:net';
+import { Readable } from 'node:stream';
 import { AppError } from '../../core/errors.ts';
 import type { McpFetch } from './client.ts';
 
@@ -7,10 +11,19 @@ import type { McpFetch } from './client.ts';
  * 401의 WWW-Authenticate·보호 자원 메타데이터(RFC 9728) → 인가 서버 메타데이터(RFC 8414, OpenID 설정)
  * → 동적 등록(RFC 7591) → 인가 코드 + PKCE S256(RFC 7636) + resource(RFC 8707) → 토큰 교환·갱신 → 폐기(RFC 7009).
  * 모든 바깥 주소는 부르는 쪽이 준 check(https·사설 주소 검사)를 지나고 리다이렉트는 따라가지 않는다.
+ * 요청은 check가 검사한 IP로 바로 붙는다(검사 뒤 DNS가 바뀌어도 내부 주소로 가지 않게).
  * 토큰·code·verifier·client_secret과 서버가 보낸 글은 오류 메시지에 넣지 않는다.
  */
 
-export type OAuthDeps = { check: (raw: unknown) => Promise<URL>; fetch?: McpFetch; timeoutMs?: number };
+/**
+ * check: 주소 검사. 통과한 주소와 연결할 곳(검사한 IP, 운영자가 허용한 호스트면 그 이름)을 준다.
+ * fetch를 주면 그 함수로 보낸다(테스트용, IP 고정은 하지 않는다).
+ */
+export type OAuthDeps = {
+  check: (raw: unknown) => Promise<{ url: URL; address: string }>;
+  fetch?: McpFetch;
+  timeoutMs?: number;
+};
 
 /** 찾아낸 인가 서버 정보. 비밀이 아니라 DB에 둔다. */
 export type OAuthServer = {
@@ -22,6 +35,8 @@ export type OAuthServer = {
   /** 토큰을 쓸 MCP 서버(RFC 8707 resource). 고정 인가 서버(Google)는 보내지 않는다. */
   resource?: string;
   scope?: string;
+  /** 인가 서버가 콜백에 iss를 꼭 붙인다고 밝혔다(RFC 9207). 그러면 콜백의 iss가 없을 때도 거절한다. */
+  issParameterSupported?: boolean;
 };
 
 /** 동적 등록으로 받은 클라이언트. secret은 비밀이다. */
@@ -58,13 +73,62 @@ const noSlash = (s: string) => s.replace(/\/+$/, '');
 
 type Reply = { status: number; headers: Headers; json: Record<string, unknown> | undefined };
 
+/** 이름이 무엇이든 검사한 주소 하나만 돌려주는 lookup. DNS를 다시 묻지 않는다(재바인딩 막기). */
+export function pinnedLookup(address: string): LookupFunction {
+  const family = isIP(address);
+  return (_host, opts, cb) => {
+    if (opts.all) cb(null, [{ address, family }]);
+    else cb(null, address, family);
+  };
+}
+
+/**
+ * 검사한 address로 붙는 fetch. TLS 인증서 확인(SNI)과 Host 헤더는 주소의 원래 이름을 쓴다.
+ * address가 IP가 아니면(운영자가 허용한 내부 호스트) 보통처럼 이름으로 붙는다. 리다이렉트는 따라가지 않는다.
+ */
+export function pinnedFetch(address: string): McpFetch {
+  return (raw, init) =>
+    new Promise((resolve, reject) => {
+      const url = new URL(raw);
+      const host = url.hostname.replace(/^\[|\]$/g, '');
+      const body = typeof init.body === 'string' ? init.body : undefined;
+      const headers = Object.fromEntries(new Headers(init.headers));
+      if (body !== undefined) headers['content-length'] = String(Buffer.byteLength(body));
+      const options: https.RequestOptions = {
+        method: init.method ?? 'GET',
+        headers,
+        signal: init.signal ?? undefined,
+        agent: false, // 다른 요청이 열어 둔 소켓을 다시 쓰지 않는다
+        ...(isIP(address) ? { lookup: pinnedLookup(address) } : {}),
+        ...(isIP(host) ? {} : { servername: host }),
+      };
+      const req = (url.protocol === 'https:' ? https : http).request(url, options, (res) => {
+        try {
+          const h = new Headers();
+          for (let i = 0; i + 1 < res.rawHeaders.length; i += 2)
+            h.append(res.rawHeaders[i] as string, res.rawHeaders[i + 1] as string);
+          const status = res.statusCode ?? 0;
+          const empty = status === 204 || status === 205 || status === 304;
+          if (empty) res.resume();
+          const stream = empty ? null : (Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>);
+          resolve(new Response(stream, { status, headers: h }));
+        } catch (e) {
+          res.destroy();
+          reject(e);
+        }
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
+}
+
 /** 검사한 주소로 한 번 보낸다. 답은 MAX_BYTES까지 JSON으로 읽고, read=false(probe)면 바로 닫는다. */
 async function send(deps: OAuthDeps, raw: string, init: RequestInit, read = true): Promise<Reply> {
-  const url = await deps.check(raw);
+  const { url, address } = await deps.check(raw);
   const signal = AbortSignal.timeout(deps.timeoutMs ?? TIMEOUT_MS);
   let res: Response;
   try {
-    res = await (deps.fetch ?? fetch)(url.href, { ...init, redirect: 'manual', signal });
+    res = await (deps.fetch ?? pinnedFetch(address))(url.href, { ...init, redirect: 'manual', signal });
   } catch {
     throw fail('oauth_unreachable', '로그인 서버에 연결하지 못했어요.');
   }
@@ -139,7 +203,7 @@ export async function discover(mcp: URL, deps: OAuthDeps): Promise<OAuthServer> 
   }
 
   // 경로가 있는 issuer는 RFC 8414 경로 끼우기 → OpenID 경로 끼우기 → OpenID 경로 붙이기 순서다.
-  const iss = await deps.check(issuer);
+  const { url: iss } = await deps.check(issuer);
   const [o, ip] = [iss.origin, noSlash(iss.pathname)];
   const m = await firstJson(deps, [
     `${o}/.well-known/oauth-authorization-server${ip}`,
@@ -155,6 +219,7 @@ export async function discover(mcp: URL, deps: OAuthDeps): Promise<OAuthServer> 
     revocationEndpoint: str(m.revocation_endpoint),
     resource,
     scope,
+    issParameterSupported: m.authorization_response_iss_parameter_supported === true,
   };
   if (noSlash(server.issuer) !== noSlash(issuer) || !server.authorizationEndpoint || !server.tokenEndpoint)
     throw badMeta();
@@ -267,14 +332,23 @@ export async function token(
   if (!access || !TOKEN_TEXT.test(access) || (type !== undefined && String(type).toLowerCase() !== 'bearer'))
     throw fail('oauth_bad_response', '로그인 서버가 쓸 수 없는 토큰을 줬어요.');
   const refresh = str(r.json?.refresh_token);
-  const ttl = r.json?.expires_in;
   return {
     accessToken: access,
     refreshToken: refresh && TOKEN_TEXT.test(refresh) ? refresh : params.refresh_token,
-    expiresAt: typeof ttl === 'number' && ttl > 0 ? now + Math.floor(ttl * 1000) : null,
+    expiresAt: expiry(r.json?.expires_in, now),
     idToken: str(r.json?.id_token),
     scope: str(r.json?.scope),
   };
+}
+
+/**
+ * expires_in → 만료 시각. 없으면 null(서버가 만료를 알리지 않음). 0은 이미 만료다.
+ * 음수·무한·숫자가 아닌 값은 믿을 수 없으니 이미 만료로 본다(다음에 쓸 때 갱신을 먼저 시도한다).
+ */
+function expiry(ttl: unknown, now: number): number | null {
+  if (ttl === undefined || ttl === null) return null;
+  if (typeof ttl !== 'number' || !Number.isFinite(ttl) || ttl <= 0) return now;
+  return now + Math.floor(ttl * 1000);
 }
 
 /** 토큰 폐기(RFC 7009). 할 수 있으면 알리고, 실패는 무시한다. */

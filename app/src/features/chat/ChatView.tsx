@@ -6,19 +6,26 @@ import { ApprovalCard } from '@/features/approvals/ApprovalCard';
 import { useThreadApprovals } from '@/features/approvals/hooks';
 import type { ApprovalEntry } from '@/features/approvals/state';
 import { AssistantPicker } from '@/features/chat/AssistantPicker';
+import type { Handoff } from '@/features/browser/api';
+import { HandoffCard } from '@/features/browser/HandoffCard';
+import { useThreadHandoffs } from '@/features/browser/hooks';
+import { LoginCard } from '@/features/logins/LoginCard';
+import { useThreadLogins } from '@/features/logins/hooks';
+import type { LoginEntry } from '@/features/logins/state';
 import { Avatar, Button, ErrorText, botColor } from '@/shared/ui/ui';
 import { botsApi } from '@/features/bots/api';
 import { chatApi, type Task } from '@/features/chat/api';
-import { ApiError } from '@/shared/api/client';
 import { useAuth } from '@/features/auth/auth';
 import { useBotNames, useChat, useThread } from '@/features/chat/chat';
-import { isBusy, lastMessage, type Thread } from '@/features/chat/state';
+import { isBusy, lastMessage, type SendFailure, sendFailure, type Thread } from '@/features/chat/state';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 
 type Row =
   | { kind: 'msg'; key: string; role: 'user' | 'assistant'; text: string; pending?: boolean }
   | { kind: 'task'; key: string; task: Task }
-  | { kind: 'approval'; key: string; approval: ApprovalEntry };
+  | { kind: 'approval'; key: string; approval: ApprovalEntry }
+  | { kind: 'login'; key: string; request: LoginEntry }
+  | { kind: 'handoff'; key: string; handoff: Handoff };
 
 /** 저장을 기다리는 내 메시지. after는 보낼 때 마지막 메시지 id다. */
 type Sending = { text: string; after: number };
@@ -38,11 +45,13 @@ export function ChatView({ botId }: { botId: string }) {
   const { bots, reloadBots, received } = useChat();
   const { thread, failed, reload } = useThread(botId);
   const approvals = useThreadApprovals(botId);
+  const logins = useThreadLogins(botId);
+  const handoffs = useThreadHandoffs(botId);
   const botName = useBotNames();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState<Sending | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<SendFailure | null>(null);
   const list = useRef<FlatList<Row>>(null);
 
   const bot = bots?.find((b) => b.id === botId);
@@ -50,7 +59,7 @@ export function ChatView({ botId }: { botId: string }) {
   const isAssistant = botId === 'assistant';
   const color = botColor(botId, avatarColor);
   const busy = isBusy(thread);
-  const rows = useMemo(() => toRows(thread, approvals, sending), [thread, approvals, sending]);
+  const rows = useMemo(() => toRows(thread, approvals, logins, handoffs, sending), [thread, approvals, logins, handoffs, sending]);
 
   async function send() {
     const body = draft.trim();
@@ -61,18 +70,21 @@ export function ChatView({ botId }: { botId: string }) {
     try {
       received(await chatApi.sendChat(token, botId, body));
     } catch (e) {
-      // 저장되기 전에 실패했으니 보낸 것처럼 보이지 않게 입력창 글을 돌려 놓는다.
-      setError(e instanceof ApiError ? e.message : '보내지 못했어요.');
+      // 저장되기 전에 실패했으니 보낸 것처럼 보이지 않게 입력창 글을 돌려 놓는다(하루 한도로 거절돼도 같다).
+      setError(sendFailure(e));
       setDraft(body);
     } finally {
       setSending(null);
     }
   }
 
-  const shownError = error ?? thread.error;
+  const shownError = error?.message ?? thread.error;
   const owner = user?.name ? `${user.name}님의 비서` : '나의 비서';
   const waiting = approvals.some((a) => a.status === 'pending');
-  const subtitle = waiting ? '승인을 기다리는 중' : busy ? '답을 쓰는 중…' : isAssistant ? `${owner} · 눌러서 바꾸기` : (bot?.title ?? '');
+  const loginWaiting = logins.some((r) => r.status === 'pending');
+  const loggingIn = logins.some((r) => r.status === 'answered');
+  const helpWaiting = handoffs.some((h) => h.status === 'pending' || h.status === 'active');
+  const subtitle = waiting ? '승인을 기다리는 중' : helpWaiting ? '브라우저 도움을 기다리는 중' : loginWaiting ? '로그인을 기다리는 중' : loggingIn ? '로그인하는 중…' : busy ? '답을 쓰는 중…' : isAssistant ? `${owner} · 눌러서 바꾸기` : (bot?.title ?? '');
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
@@ -110,11 +122,21 @@ export function ChatView({ botId }: { botId: string }) {
         >
           <Text style={[text.small, { color: c.muted }]}>예약</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${name} 설정`}
+          onPress={() => router.push({ pathname: '/bots/[id]', params: { id: botId } })}
+          hitSlop={12}
+          style={{ padding: space.sm }}
+        >
+          <Text style={[text.small, { color: c.muted }]}>설정</Text>
+        </Pressable>
       </View>
 
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <FlatList
           ref={list}
+          keyboardShouldPersistTaps="handled"
           data={rows}
           keyExtractor={(r) => r.key}
           contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1 }}
@@ -134,12 +156,18 @@ export function ChatView({ botId }: { botId: string }) {
               <TaskChip task={item.task} />
             ) : item.kind === 'approval' ? (
               <ApprovalCard approval={item.approval} botName={botName(item.approval.botId)} />
+            ) : item.kind === 'handoff' ? (
+              <HandoffCard handoff={item.handoff} botName={botName(item.handoff.botId)} />
+            ) : item.kind === 'login' ? (
+              <LoginCard request={item.request} botName={botName(item.request.botId)} />
             ) : (
               <Bubble row={item} />
             )
           }
         />
-        {shownError ? (
+        {error?.limit ? (
+          <LimitNotice message={error.message} />
+        ) : shownError ? (
           <Text accessibilityRole="alert" style={[text.small, { color: c.danger, paddingHorizontal: space.lg, paddingBottom: space.sm }]}>
             {shownError}
           </Text>
@@ -211,6 +239,41 @@ export function ChatView({ botId }: { botId: string }) {
         />
       ) : null}
     </SafeAreaView>
+  );
+}
+
+/** 하루 한도를 다 써서 보내지 못했을 때: 서버가 준 안내(다시 열리는 시각)와 사용량 화면으로 가는 버튼. 입력한 글은 그대로 남는다. */
+function LimitNotice({ message }: { message: string }) {
+  const c = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        marginHorizontal: space.lg,
+        marginBottom: space.sm,
+        paddingHorizontal: space.md,
+        paddingVertical: space.sm,
+        borderRadius: radius.card,
+        borderWidth: 1,
+        borderColor: c.danger,
+        backgroundColor: c.surface,
+      }}
+    >
+      <Text accessibilityRole="alert" style={[text.small, { flex: 1, color: c.ink }]}>
+        {message}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="사용량과 한도 보기"
+        onPress={() => router.push('/usage')}
+        hitSlop={8}
+        style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+      >
+        <Text style={[text.small, { color: c.accent, fontWeight: '600' }]}>사용량 보기</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -334,12 +397,14 @@ function Welcome({ name, userName }: { name: string; userName: string }) {
   );
 }
 
-/** 메시지, 맡긴 일, 승인 요청을 시간 순으로 늘어놓고, 저장을 기다리는 내 메시지와 쓰는 중인 답을 뒤에 붙인다. */
-function toRows(thread: Thread, approvals: ApprovalEntry[], sending: Sending | null): Row[] {
+/** 메시지, 맡긴 일, 승인·로그인·브라우저 도움 요청을 시간 순으로 늘어놓고, 저장을 기다리는 내 메시지와 쓰는 중인 답을 뒤에 붙인다. */
+function toRows(thread: Thread, approvals: ApprovalEntry[], logins: LoginEntry[], handoffs: Handoff[], sending: Sending | null): Row[] {
   const items: { at: number; row: Row }[] = [
     ...thread.messages.map((m) => ({ at: m.createdAt, row: { kind: 'msg', key: `m-${m.id}`, role: m.role, text: m.text } as Row })),
     ...Object.values(thread.tasks).map((t) => ({ at: t.createdAt, row: { kind: 'task', key: `task-${t.id}`, task: t } as Row })),
     ...approvals.map((a) => ({ at: a.createdAt, row: { kind: 'approval', key: `approval-${a.id}`, approval: a } as Row })),
+    ...logins.map((r) => ({ at: r.createdAt, row: { kind: 'login', key: `login-${r.id}`, request: r } as Row })),
+    ...handoffs.map((h) => ({ at: h.createdAt, row: { kind: 'handoff', key: `handoff-${h.id}`, handoff: h } as Row })),
   ];
   const rows = items.sort((a, b) => a.at - b.at).map((i) => i.row);
   // 이벤트 채널로 저장된 메시지가 먼저 왔으면 같은 말풍선을 두 번 보이지 않는다.

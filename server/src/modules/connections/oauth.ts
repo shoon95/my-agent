@@ -16,13 +16,17 @@ export type PendingLogin = {
   client: OAuthClient;
   verifier: string;
   redirectUri: string;
+  /** 시작할 때의 연결 인증 세대. finish 때 바뀌었으면(끊기·인증 바꾸기) 토큰을 저장하지 않는다. */
+  generation: number;
+  /** 연결의 로그인 시도 번호. 같은 연결의 새 로그인을 시작하면 전 시도(코드 교환 중이어도)는 저장하지 않는다. */
+  attempt: number;
   expiresAt: number;
 };
 
 /**
  * 진행 중인 OAuth 로그인(state → 회원·연결·PKCE verifier). 서버 메모리에만 두어 verifier가 디스크에 남지 않는다.
  * 서버를 다시 켜면 진행 중이던 로그인은 처음부터 다시 한다.
- * state는 32바이트 랜덤이고 한 번 꺼내면 지운다. 같은 연결의 새 로그인을 시작하면 전 것은 무효다.
+ * state는 32바이트 랜덤이고 한 번 꺼내면 지운다. 같은 연결의 새 로그인을 시작하면 전 것(state와 이미 준 handle)은 무효다.
  */
 export class PendingLogins {
   /** `${PUBLIC_URL}/v1/oauth/callback`. 설정이 없으면 undefined. */
@@ -34,17 +38,27 @@ export class PendingLogins {
     this.redirectUri = publicUrl ? `${publicUrl}/v1/oauth/callback` : undefined;
   }
 
-  /** 콜백 주소. PUBLIC_URL이 없으면 503 public_url_missing. */
+  /**
+   * 콜백 주소. PUBLIC_URL이 없으면 503 public_url_missing, https가 아니면 503 public_url_insecure.
+   * 콜백 쿼리에 code가 오므로 로그인에는 https만 쓴다(웹훅은 PUBLIC_URL을 그대로 쓴다).
+   */
   callbackUrl(): string {
     if (!this.redirectUri)
       throw new AppError('unavailable', 'public_url_missing', '운영자가 PUBLIC_URL을 설정해야 해요.');
+    if (!this.redirectUri.startsWith('https://'))
+      throw new AppError(
+        'unavailable',
+        'public_url_insecure',
+        '로그인 연결에는 https로 된 PUBLIC_URL이 필요해요. 운영자가 https 주소로 바꿔야 해요.',
+      );
     return this.redirectUri;
   }
 
   add(p: Omit<PendingLogin, 'expiresAt'>, now = Date.now()): string {
-    for (const [k, v] of this.map)
-      if (v.expiresAt <= now || (v.userId === p.userId && v.connectionId === p.connectionId))
-        this.map.delete(k);
+    const same = (v: PendingLogin) => v.userId === p.userId && v.connectionId === p.connectionId;
+    for (const [k, v] of this.map) if (v.expiresAt <= now || same(v)) this.map.delete(k);
+    // 전 로그인의 콜백이 이미 준 handle도 지운다. 늦게 온 앱 주소가 연결을 전 계정으로 되돌리지 않게.
+    for (const [k, v] of this.parked) if (same(v.login)) this.parked.delete(k);
     if (this.map.size >= MAX_PENDING) this.map.delete(this.map.keys().next().value as string);
     const state = randomBytes(32).toString('base64url');
     this.map.set(state, { ...p, expiresAt: now + LOGIN_TTL_MS });
