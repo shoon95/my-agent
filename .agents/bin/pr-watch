@@ -4,8 +4,8 @@
 # 내는 줄: 리뷰 봇의 요약(통과·지적있음)과 리뷰 댓글, 저장소 주인(사용자)의 댓글, push마다의 CI 결과, merge·닫힘, 조회 실패.
 # - 본 것은 PR마다 상태 파일에 적는다. 감시를 다시 띄워도 그 사이에 온 것을 낸다. 상태 파일이 없는 처음에는 있던 것을 내지 않는다.
 # - 작성자가 리뷰 봇(PR_WATCH_BOTS)이나 저장소 주인이 아닌 글, 세션이 단 글(<!-- by-claude -->)은 내지 않는다.
-# - CI는 head 커밋과 결과마다 한 번 낸다(같은 커밋을 다시 돌려 결과가 바뀌어도 낸다).
-# - 3분마다 본다. 모든 PR이 merge되거나 닫히면 끝난다. 어떤 PR의 조회가 5번 연달아 실패하면 실패로 끝난다.
+# - CI는 다 끝난 결과가 직전에 낸 결과와 다를 때 낸다(새 push, 같은 커밋의 다시 돌리기 모두).
+# - 3분마다 본다. 모든 PR이 merge되거나 닫히면 끝난다. 조회가 5번 연달아 실패한 PR은 알리고 감시에서 뺀다.
 # 봇 계정 gh 설정(~/.config/gh-shoon-dev-bot)이 있으면 그것을 쓴다.
 set -uo pipefail
 [ $# -gt 0 ] || { echo "사용: $0 <PR 번호>..." >&2; exit 2; }
@@ -38,20 +38,21 @@ events() {
   if [ "$rc" != 0 ] && [ "$rc" != 8 ]; then
     case "$c" in *"no checks reported"*) c="" ;; *) echo "CI 조회 실패: $(echo "$c" | tail -1)" >&2; return 1 ;; esac
   fi
-  [ -n "$c" ] && echo "ci-$n-$head-$(printf '%s' "$c" | cksum | cut -d' ' -f1) #$n CI(${head:0:7}) $c"
+  [ -n "$c" ] && echo "CI ${head:0:7} $c"
   return 0
 }
 
 # PR마다 연달아 실패한 횟수(fails_<번호>). macOS 기본 bash 3.2에는 연관 배열이 없어 변수 이름으로 나눈다.
-fail() { # PR n의 조회 실패를 알리고, 5번 연달아 실패하면 감시를 끝낸다.
+fail() { # PR n의 조회 실패를 알리고, 5번 연달아 실패하면 감시에서 뺀다(dead_<번호>).
   local c
   eval "c=\${fails_$1:-0}"; c=$((c + 1)); eval "fails_$1=$c"
   echo "#$1 $2"
-  [ "$c" -ge 5 ] && { echo "#$1 조회가 5번 연달아 실패해 감시를 끝내요."; exit 1; }
+  [ "$c" -ge 5 ] && { echo "#$1 조회가 5번 연달아 실패해 이 PR은 감시에서 빼요."; eval "dead_$1=1"; }
 }
 while true; do
   open=0
   for n in "$@"; do
+    eval "[ -z \"\${dead_$n:-}\" ]" || continue
     seenf="$STATE/$(echo "$R" | tr / _)-$n"
     if ! pr=$(gh pr view "$n" -R "$R" --json state,headRefOid --jq '.state+" "+.headRefOid' 2>&1); then
       open=1
@@ -60,6 +61,10 @@ while true; do
     fi
     st=${pr%% *} head=${pr#* }
     [ "$st" = OPEN ] && open=1
+    # merge·닫힘은 댓글·CI 조회와 상관없이 한 번 낸다.
+    if [ "$st" = MERGED ] || [ "$st" = CLOSED ]; then
+      [ -f "$seenf.end" ] || { : > "$seenf.end"; [ "$st" = MERGED ] && echo "#$n merge됨" || echo "#$n 닫힘"; }
+    fi
     if ! out=$(events "$n" "$head" 2>&1); then
       fail "$n" "댓글·CI를 읽지 못했어요: $(echo "$out" | tail -1)"
       continue
@@ -67,8 +72,13 @@ while true; do
     eval "fails_$n=0"
     # 상태 파일은 첫 조회가 성공한 뒤에 만든다(조회가 실패한 처음 바퀴를 '이미 본 것'으로 여기지 않게).
     fresh=0; [ -f "$seenf" ] || { fresh=1; : > "$seenf"; }
-    [ "$st" = MERGED ] && out+=$'\n'"st-$n #$n merge됨"
-    [ "$st" = CLOSED ] && out+=$'\n'"st-$n #$n 닫힘"
+    # CI 줄은 직전에 낸 결과와 다를 때만 낸다.
+    ci=$(grep '^CI ' <<< "$out")
+    out=$(grep -v '^CI ' <<< "$out")
+    if [ -n "$ci" ] && [ "$ci" != "$(cat "$seenf.ci" 2>/dev/null)" ]; then
+      printf '%s\n' "$ci" > "$seenf.ci"
+      [ "$fresh" = 1 ] || echo "#$n ${ci#CI }" | sed 's/^\(#[0-9]*\) \([0-9a-f]*\) /\1 CI(\2) /'
+    fi
     while IFS= read -r line; do
       [ -n "$line" ] || continue
       id=${line%% *}
