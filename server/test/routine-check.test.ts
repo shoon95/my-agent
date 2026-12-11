@@ -487,3 +487,21 @@ test('바깥 새 소식: 읽다가 실패하면 조용히 건너뛰고 DB 새 �
   assert.equal(h?.status, 'silent');
   assert.match(t.news[0] ?? '', /조사 끝났어요/);
 });
+
+test('바깥 새 소식: 읽는 사이 루틴이 꺼지면 판단하지 않고 기록도 남기지 않는다', async () => {
+  let t: ReturnType<typeof setup> | undefined;
+  t = setup(
+    async () => true,
+    undefined,
+    async (_u, r, since) => {
+      if (since >= NOON - 1) t?.store.update(r.id, { enabled: false }, NOON + 30 * MIN);
+      return since >= NOON - 1 ? [{ at: NOON + 20 * MIN, line: '메일 받음(a): "b"' }] : [];
+    },
+  );
+  await t.run();
+  t.setNow(NOON + 30 * MIN);
+  const before = (t.store.history(t.r.id) ?? []).length;
+  await t.run();
+  assert.equal(t.judged.length, 1);
+  assert.equal((t.store.history(t.r.id) ?? []).length, before);
+});

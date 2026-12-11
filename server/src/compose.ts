@@ -27,7 +27,7 @@ import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
 import { connectionKit } from './modules/connections/kit.ts';
-import { googleNews } from './modules/connections/news.ts';
+import { autoRead, googleNews } from './modules/connections/news.ts';
 import { PendingLogins } from './modules/connections/oauth.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
@@ -355,8 +355,14 @@ export function createApp(
     outsideNews: async (userId, routine, since, until) => {
       const u = accounts.user(userId);
       if (!u) return [];
-      const google = (await scope(u).connections.forRun([routine.botId])).flatMap((c) => c.google ?? []);
-      const all = await Promise.all(google.map((g) => googleNews(g, since, until, config.timezone)));
+      const s = scope(u);
+      // 봇 설정에서 그 읽기 도구를 매번 승인(ask)이나 막기(block)로 둔 서비스는 자동으로 읽지 않는다.
+      const grants = s.bots.get(routine.botId)?.tools ?? [];
+      const all = await Promise.all(
+        (await s.connections.forRun([routine.botId])).map((c) =>
+          c.google ? googleNews(c.google, since, until, config.timezone, autoRead(grants, c.id)) : [],
+        ),
+      );
       return all.flat();
     },
     // check 루틴: 가벼운 모델이 새 소식과 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.

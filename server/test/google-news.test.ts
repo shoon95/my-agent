@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CALENDAR_API, GMAIL_API, type GoogleDeps } from '../src/adapters/google/api.ts';
-import { changedEvents, googleNews, newMail } from '../src/modules/connections/news.ts';
+import {
+  autoRead,
+  changedEvents,
+  googleNews,
+  newMail,
+  zonedMidnight,
+} from '../src/modules/connections/news.ts';
 
 // 바깥에 나가지 않는 흉내 Google. 받은 요청을 남기고 경로별 답을 돌려준다.
 type Sent = { url: URL };
@@ -146,4 +152,92 @@ test('합치기: 한쪽이 실패해도(권한 없음) 다른 쪽 소식은 시�
     items.map((i) => i.line),
     ['일정 새로 생김: "치과" 2026-12-20'],
   );
+});
+
+test('메일: 한 통이 사라져도(404) 나머지는 읽고, 더 온 메일이 있으면 한 줄로 알린다', async () => {
+  const g = google((u) => {
+    if (u.pathname.endsWith('/messages'))
+      return Response.json({
+        messages: [{ id: 'm1' }, { id: 'gone' }],
+        nextPageToken: 'n',
+        resultSizeEstimate: 30,
+      });
+    if (u.pathname.endsWith('/gone')) return new Response('{}', { status: 404 });
+    return Response.json(mail('m1', T - MIN, '남은 메일'));
+  });
+  assert.deepEqual(
+    (await newMail(g.deps, SINCE, T)).map((i) => i.line),
+    ['메일이 더 왔어요(오래된 약 28통은 생략)', '메일 받음(Kim <kim@example.com>): "남은 메일"'],
+  );
+});
+
+test('일정: 다음 쪽까지 읽고, 반복 일정은 한 줄로 합치고, 최근 20건만 넘기며 뺀 수를 알린다', async () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const ev = (summary: string, at: number, extra: Record<string, unknown> = {}) => ({
+    summary,
+    created: iso(at - 60 * MIN),
+    updated: iso(at),
+    start: { dateTime: '2026-12-20T10:00:00+09:00' },
+    end: { dateTime: '2026-12-20T11:00:00+09:00' },
+    ...extra,
+  });
+  const first = [
+    ...Array.from({ length: 5 }, (_, i) => ev('주간 회의', SINCE + 1 + i, { recurringEventId: 'w' })),
+    ...Array.from({ length: 22 }, (_, i) => ev(`일정${i}`, SINCE + 100 + i)),
+  ];
+  const g = google((u) =>
+    u.searchParams.get('pageToken')
+      ? Response.json({ items: [ev('내일 치과', T - MIN)] })
+      : Response.json({ items: first, nextPageToken: 'p2' }),
+  );
+  const lines = (await changedEvents(g.deps, SINCE, T, 'Asia/Seoul')).map((i) => i.line);
+  assert.equal(g.sent.length, 2, '다음 쪽도 읽는다');
+  assert.equal(lines.at(-1), '일정 바뀜: "내일 치과" 2026-12-20T10:00:00+09:00', '가장 최근 변경이 남는다');
+  assert.equal(lines.length, 21);
+  assert.equal(lines[0], '일정이 더 바뀌었어요(앞의 4건은 생략)');
+  assert.ok(!lines.some((l) => l.includes('주간 회의')), '오래된 반복 일정 묶음은 잘린다');
+
+  const h = google(() => Response.json({ items: first.slice(0, 5) }));
+  assert.deepEqual(
+    (await changedEvents(h.deps, SINCE, T, 'Asia/Seoul')).map((i) => i.line),
+    ['일정 바뀜: "주간 회의" 2026-12-20T10:00:00+09:00 (반복 일정, 여러 회차)'],
+  );
+});
+
+test('일정: 종일 일정의 끝 날짜는 회원 시간대의 0시로 본다(서울에서 끝난 종일 일정은 뺀다)', async () => {
+  assert.equal(zonedMidnight('2026-12-12', 'Asia/Seoul'), Date.UTC(2026, 11, 11, 15));
+  assert.equal(zonedMidnight('2026-07-01', 'America/New_York'), Date.UTC(2026, 6, 1, 4));
+  const until = Date.UTC(2026, 11, 11, 22); // 서울 12/12 07:00
+  const g = google(() =>
+    Response.json({
+      items: [
+        {
+          summary: '어제 종일',
+          created: new Date(until - 2 * MIN).toISOString(),
+          updated: new Date(until - MIN).toISOString(),
+          start: { date: '2026-12-11' },
+          end: { date: '2026-12-12' },
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(await changedEvents(g.deps, until - 15 * MIN, until, 'Asia/Seoul'), []);
+});
+
+test('권한: 봇 설정에서 읽기 도구를 ask·block으로 둔 서비스는 자동으로 읽지 않는다', async () => {
+  assert.deepEqual(autoRead([], 3), { mail: true, calendar: true });
+  assert.deepEqual(
+    autoRead(
+      [
+        { name: 'mcp__c3__gmail_search', level: 'ask' },
+        { name: 'mcp__c3__calendar_list_events', level: 'review' },
+        { name: 'mcp__c4__gmail_search', level: 'block' },
+      ],
+      3,
+    ),
+    { mail: false, calendar: true },
+  );
+  const g = google(() => Response.json({}));
+  assert.deepEqual(await googleNews(g.deps, SINCE, T, 'Asia/Seoul', { mail: false, calendar: false }), []);
+  assert.equal(g.sent.length, 0);
 });

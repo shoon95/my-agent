@@ -546,7 +546,11 @@ export class RoutineScheduler {
     const since = this.seenAt(r.id);
     if (since === null) return;
     const items = await this.outside(r, since, now - 1);
-    if (items.length) this.begin(r, now, items);
+    if (!items.length) return;
+    // 읽는 사이 루틴이 지워지거나 꺼지거나 봇이 바뀌었으면 판단하지 않는다.
+    const [cur] = select(this.db, 'id = ?', r.id);
+    if (!cur || cur.kind !== 'check' || cur.botId !== r.botId || (r.enabled && !cur.enabled)) return;
+    this.begin(r, now, items);
   }
 
   /** 바깥 새 소식을 DB 새 소식과 같은 줄 모양(- 시각 글)으로. 실패하면 빈 목록(DB 새 소식만으로 판단한다). */
