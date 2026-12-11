@@ -262,6 +262,8 @@ async function login(ctx: BrowserToolContext, bot: string, p: BrowserProfile): P
   if (saved) {
     const r = await p.fillLogin(form.origin, saved.username || undefined, saved.password);
     const failures = logins.record(bot, form.origin, r.ok);
+    // 저장 로그인 사용 기록에도 남긴다(값 없이).
+    logins.logSaved({ runId: ctx.runId ?? null, botId: bot, origin: form.origin, title: form.title }, r.ok);
     if (r.ok) return `저장한 로그인으로 로그인했어요.\n${r.page}`;
     if (failures >= MAX) return BLOCKED;
     form = await p.loginForm();

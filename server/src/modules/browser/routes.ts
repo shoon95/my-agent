@@ -45,7 +45,8 @@ export function registerBrowserRoutes(
    * 잡힌 넘겨받기의 화면(SSE). frame: { data(JPEG base64), width, height, at }는 화면이 바뀔 때만 온다.
    * 넘겨받기가 끝나면 end: { handoff }를 보내고 닫는다. 같은 넘겨받기에 화면을 새로 열면 앞의 연결도 end(그때 handoff는 active)를 받고 닫힌다.
    * 잡기 전이면 409 not_active, 이미 끝났으면 409 already_decided(입력·돌려주기와 같다).
-   * 앱이 느려 쓰기가 밀리면 그동안의 프레임은 버린다(늦은 화면보다 최신 화면).
+   * 앱이 느려 쓰기가 밀리면 그동안의 프레임은 가장 최신 것 하나만 두었다가 drain 뒤에 보낸다
+   * (늦은 화면보다 최신 화면, 화면이 더 바뀌지 않아도 마지막 화면은 앱에 닿게).
    */
   router.get('/v1/browser/handoffs/:id/screen', async ({ req, res, params, user }) => {
     const { handoffs } = scope(user);
@@ -64,10 +65,9 @@ export function registerBrowserRoutes(
       removeChannel();
       void stop?.();
     });
+    const frame = latestFrame(res, (f) => send('frame', f));
     stop = await handoffs.screen(h.id, {
-      frame: (f) => {
-        if (!res.writableNeedDrain) send('frame', { ...f, at: Date.now() });
-      },
+      frame: (f) => frame({ ...f, at: Date.now() }),
       end: (handoff) => {
         send('end', { handoff });
         res.end();
@@ -75,4 +75,30 @@ export function registerBrowserRoutes(
     });
     if (closed || res.destroyed || res.writableEnded) void stop();
   });
+}
+
+/** 화면 프레임을 보내는 쪽에서 본 응답(쓰기 밀림과 drain) */
+export type FrameSink = {
+  readonly writableNeedDrain: boolean;
+  readonly destroyed: boolean;
+  readonly writableEnded: boolean;
+  once(event: 'drain', fn: () => void): unknown;
+};
+
+/**
+ * 쓰기가 밀리지 않으면 바로 보내고, 밀린 동안에는 가장 최신 프레임 하나만 두었다가 drain 뒤에 보낸다.
+ * 화면이 더 바뀌지 않아도(새 프레임이 없어도) 마지막 화면은 앱에 닿는다.
+ */
+export function latestFrame<F>(res: FrameSink, send: (f: F) => void): (f: F) => void {
+  let latest: F | undefined;
+  const flush = () => {
+    const f = latest;
+    latest = undefined;
+    if (f !== undefined && !res.destroyed && !res.writableEnded) send(f);
+  };
+  return (f) => {
+    if (!res.writableNeedDrain && latest === undefined) return send(f);
+    if (latest === undefined) res.once('drain', flush);
+    latest = f;
+  };
 }

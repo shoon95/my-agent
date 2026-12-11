@@ -335,7 +335,11 @@ export class BrowserProfile {
       if (input.type === 'text') this.typed += input.text;
       else if (input.type === 'key' && input.key === 'Backspace') this.typed = this.typed.slice(0, -1);
       else this.keepTyped();
-      if (input.type === 'text' && input.text.length >= MIN_HIDDEN) this.hidden.add(input.text);
+      if (input.type === 'text') {
+        // 사람이 친 글은 비밀일 수 있다(인증 코드 등). 봇이 새로 열기 전까지 스크린샷을 주지 않는다(이미지는 가릴 수 없어서).
+        this.shotBlocked = true;
+        if (input.text.length >= MIN_HIDDEN) this.hide(input.text);
+      }
       try {
         if (input.type === 'click')
           await page.mouse.click(input.x * VIEWPORT.width, input.y * VIEWPORT.height);
@@ -380,14 +384,21 @@ export class BrowserProfile {
       }
     };
     const onPage = () => void attach().catch(() => {});
-    this.context.on('page', onPage);
-    await attach();
-    return async () => {
+    const stop = async () => {
       stopped = true;
       this.context.off('page', onPage);
       await cdp?.send('Page.stopScreencast').catch(() => {});
       await cdp?.detach().catch(() => {});
     };
+    this.context.on('page', onPage);
+    try {
+      await attach();
+    } catch (e) {
+      // 처음 화면 연결이 실패하면 탭 구독과 만든 세션을 정리한 뒤 오류를 돌려준다(남은 구독이 나중 탭에서 화면을 켜지 않게).
+      await stop();
+      throw e;
+    }
+    return stop;
   }
 
   /** 서버 전용: 지금 탭의 로그인 칸(보이는 비밀번호 칸과 그 앞의 아이디 칸). 없으면 undefined. */
@@ -493,7 +504,8 @@ export class BrowserProfile {
   }
 
   private keepTyped() {
-    if (this.typed.length >= MIN_HIDDEN) this.hidden.add(this.typed);
+    // 한 칸에 다 친 값은 짧아도(2자 이상) 가린다. 1자는 페이지 글의 그 글자를 모두 지워 읽을 수 없게 되므로 두지 않는다.
+    if (this.typed.length >= MIN_TYPED) this.hide(this.typed);
     this.typed = '';
   }
 
@@ -1023,6 +1035,8 @@ async function formState(page: Page): Promise<string | null> {
 
 /** 아이디는 이보다 짧으면 가리지 않는다(흔한 글까지 가리지 않게). 비밀번호·인증 코드는 길이와 상관없이 가린다. */
 const MIN_HIDDEN = 4;
+/** 넘겨받기에서 사람이 한 칸에 다 친 값을 가리는 최소 길이 */
+const MIN_TYPED = 2;
 const STALE = () => new AppError('conflict', 'stale', '페이지가 바뀌었어요. 다시 읽어 주세요.');
 /** 지금 탭의 출처. http·https 페이지가 아니면(about:blank, data: 등 origin이 'null') 로그인 값을 넣지 않게 거절한다. */
 export function originOf(page: Pick<Page, 'url'>): string {

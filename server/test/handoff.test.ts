@@ -30,6 +30,7 @@ import {
   type ScreenFrame,
 } from '../src/modules/browser/manager.ts';
 import { UrlGuard } from '../src/modules/browser/proxy.ts';
+import { latestFrame } from '../src/modules/browser/routes.ts';
 import { browserTools, checkBrowserCall } from '../src/modules/browser/tools.ts';
 import { FakeRunner } from './fake-runner.ts';
 
@@ -250,15 +251,16 @@ function fakePage() {
 function fakeContext() {
   const pages = [fakePage()];
   const sessions: { page: unknown; sent: string[]; detached: boolean }[] = [];
-  /** gate가 켜져 있으면 새 CDP 세션은 open()을 부를 때까지 만들어지지 않는다. */
-  const gate = { on: false, open: [] as (() => void)[] };
+  /** gate가 켜져 있으면 새 CDP 세션은 open()을 부를 때까지 만들어지지 않는다. fail이면 세션 만들기가 실패한다. */
+  const gate = { on: false, open: [] as (() => void)[], fail: false };
   const context = Object.assign(new EventEmitter(), {
     setDefaultNavigationTimeout: () => {},
     setDefaultTimeout: () => {},
     pages: () => pages,
     close: async () => {},
     newCDPSession: (page: unknown) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
+        if (gate.fail) return reject(new Error('Target closed'));
         const s = Object.assign(new EventEmitter(), {
           page,
           sent: [] as string[],
@@ -580,3 +582,62 @@ test(
     }
   },
 );
+
+test('사람이 친 글: 짧아도(2자) 칸을 마치면 가리고, 친 뒤로는 봇이 새로 열기 전까지 스크린샷을 주지 않는다', async () => {
+  const { profile } = fakeContext();
+  const { svc, ask } = service();
+  const { wait, id } = ask(profile);
+  svc.start(id);
+  await svc.input(id, { type: 'text', text: '7' });
+  await svc.input(id, { type: 'text', text: '3' });
+  await svc.input(id, { type: 'click', x: 0.5, y: 0.5 });
+  svc.done(id);
+  assert.equal((await wait).status, 'returned');
+  const out = await profile.current();
+  assert.ok(!out.includes('73'), `짧은 값이 남았다: ${out}`);
+  await assert.rejects(profile.screenshot(), code('secret_on_screen'));
+  await profile.close();
+});
+
+test('화면: 처음 화면 연결이 실패하면 탭 구독과 세션을 정리하고 오류를 돌려준다(나중 탭에서 화면을 켜지 않는다)', async () => {
+  const { context, pages, sessions, gate, profile } = fakeContext();
+  const base = context.listenerCount('page');
+  gate.fail = true;
+  await assert.rejects(
+    profile.screencast(() => {}),
+    /Target closed/,
+  );
+  assert.equal(context.listenerCount('page'), base, '화면 요청의 탭 구독이 남지 않는다');
+  gate.fail = false;
+  pages.push(fakePage());
+  context.emit('page', pages[1]);
+  await ticks();
+  assert.equal(sessions.length, 0, '끊긴 화면 요청이 새 탭에서 세션을 만들지 않는다');
+  await profile.close();
+});
+
+test('화면 보내기: 쓰기가 밀린 동안에는 최신 프레임 하나만 두었다가 drain 뒤에 보낸다(마지막 화면을 버리지 않는다)', () => {
+  const res = Object.assign(new EventEmitter(), {
+    writableNeedDrain: false,
+    destroyed: false,
+    writableEnded: false,
+  });
+  const sent: number[] = [];
+  const frame = latestFrame<number>(res, (f) => sent.push(f));
+  frame(1);
+  res.writableNeedDrain = true;
+  frame(2);
+  frame(3);
+  assert.deepEqual(sent, [1], '밀린 동안에는 보내지 않는다');
+  res.writableNeedDrain = false;
+  frame(4);
+  assert.deepEqual(sent, [1], 'drain 전에는 순서를 지키려 바로 보내지 않는다');
+  res.emit('drain');
+  assert.deepEqual(sent, [1, 4], '가장 최신 프레임 하나만 보낸다');
+  assert.equal(res.listenerCount('drain'), 0);
+  res.writableNeedDrain = true;
+  frame(5);
+  res.writableEnded = true;
+  res.emit('drain');
+  assert.deepEqual(sent, [1, 4], '끝난 응답에는 보내지 않는다');
+});

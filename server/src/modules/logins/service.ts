@@ -282,6 +282,26 @@ export class LoginService {
     return 0;
   }
 
+  /**
+   * 저장한 비밀번호로 넣어 본 것을 사용 기록(login_requests)에 남긴다. 값 없이, 앱 카드·알림 없이 바로 끝난 상태로 둔다.
+   * 칸 목록(fields)이 비어 있으면 사용자에게 묻지 않고 저장한 값으로 넣은 기록이다.
+   */
+  logSaved(
+    input: { runId: number | null; botId: string; origin: string; title: string },
+    ok: boolean,
+    now = Date.now(),
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO login_requests(user_id, run_id, bot_id, kind, origin, title, fields, status, created_at, expires_at, decided_at)
+         VALUES (?, ?, ?, 'login', ?, ?, '[]', ?, ?, ?, ?)`,
+      )
+      .run(
+        ...[this.userId, input.runId, input.botId, input.origin, input.title.slice(0, 80)],
+        ...[ok ? 'succeeded' : 'failed', now, now, now],
+      );
+  }
+
   /** 이 봇·사이트(origin 정확히 같음)에 저장한 아이디·비밀번호. 없거나 서버 키가 없으면 undefined. */
   savedPassword(botId: string, origin: string): { username: string; password: string } | undefined {
     const row = this.find(botId, origin);

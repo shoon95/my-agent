@@ -485,6 +485,22 @@ test(
       assert.match(await run('browser_open', { url: `${a.origin}/me` }), /데모 로그인/);
       assert.match(await run('browser_login'), /저장한 로그인으로 로그인했어요[\s\S]*내 정보/);
       assert.equal(events.length, before, '묻지 않았다(요청 이벤트 없음)');
+      // 저장한 값으로 다시 로그인한 것도 사용 기록에 남는다(칸 목록이 비어 있음: 묻지 않고 넣음).
+      const usedAgain = await call(
+        'GET',
+        `/v1/logins/${(saved[0] as { id?: number }).id}/requests`,
+        undefined,
+        token,
+      );
+      assert.deepEqual(
+        (usedAgain.body.requests as LoginRequest[])
+          .slice(0, 2)
+          .map((r) => [r.status, r.fields.length, r.decidedAt !== null]),
+        [
+          ['succeeded', 0, true],
+          ['succeeded', 2, true],
+        ],
+      );
 
       // 2-1) 사이트 비밀번호가 바뀌었다: 저장한 값으로 넣어 보다 실패(1번 셈) → 사용자에게 묻고, 새 값으로 로그인·저장.
       a.state.password = CHANGED;
@@ -767,4 +783,22 @@ test('서버가 다시 뜨면 넣는 중(answered)이던 요청은 failed로, �
   assert.equal(logins.get(pending)?.status, 'expired');
   assert.deepEqual(logins.listSaved(), [], '재시작은 로그인 실패로 세지 않는다');
   assert.throws(() => logins.finish(r.id, 'ok', r.values), decided);
+});
+
+test('저장한 값으로 넣은 로그인도 사용 기록에 남는다: 값 없이, 끝난 상태로, 앱 카드·알림 없이', () => {
+  const { logins, events } = service();
+  const o = 'https://a.example';
+  logins.logSaved({ runId: 7, botId: 'assistant', origin: o, title: '로그인' }, true, 1000);
+  logins.logSaved({ runId: 8, botId: 'assistant', origin: o, title: '로그인' }, false, 2000);
+  logins.logSaved({ runId: 9, botId: 'researcher', origin: o, title: '로그인' }, true, 3000);
+  const used = logins.list({ botId: 'assistant', origin: o });
+  assert.deepEqual(
+    used.map((r) => [r.runId, r.status, r.fields.length, r.decidedAt]),
+    [
+      [8, 'failed', 0, 2000],
+      [7, 'succeeded', 0, 1000],
+    ],
+  );
+  assert.equal(logins.list({ status: 'pending' }).length, 0, '앱 카드(대기 요청)로 보이지 않는다');
+  assert.equal(events.length, 0, '알림을 보내지 않는다');
 });
