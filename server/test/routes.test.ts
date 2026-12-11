@@ -46,6 +46,8 @@ const EXPECTED: Row[] = [
   ['GET', '/v1/admin/limits', false],
   ['PUT', '/v1/admin/users/:id/limit', false],
   ['DELETE', '/v1/admin/users/:id/limit', false],
+  ['GET', '/v1/asks', false],
+  ['POST', '/v1/asks/:id', false],
   ['GET', '/v1/memory', false],
   ['DELETE', '/v1/memory/:id', false],
   ['GET', '/v1/connections', false],

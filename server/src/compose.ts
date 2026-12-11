@@ -12,6 +12,9 @@ import { registerAccountRoutes } from './modules/accounts/routes.ts';
 import { Accounts, type User } from './modules/accounts/service.ts';
 import { registerApprovalRoutes } from './modules/approvals/routes.ts';
 import { ApprovalService } from './modules/approvals/service.ts';
+import { registerAskRoutes } from './modules/asks/routes.ts';
+import { type Ask, AskStore } from './modules/asks/store.ts';
+import { askToolKit } from './modules/asks/tools.ts';
 import { BotRegistry } from './modules/bots/registry.ts';
 import { registerBotRoutes } from './modules/bots/routes.ts';
 import { HandoffService, handoffPush } from './modules/browser/handoff.ts';
@@ -93,6 +96,8 @@ export type Scope = {
   skills: SkillStore;
   /** 프로젝트(저장소, 규칙, 맡을 컴퓨터) */
   projects: ProjectStore;
+  /** 봇이 보낸 묻기 카드(버튼 달린 질문) */
+  asks: AskStore;
 };
 
 export type App = {
@@ -212,6 +217,9 @@ export function createApp(
     const routines = new RoutineStore(db, user.id, config.timezone, vault);
     const skills = new SkillStore(db, user.id, (id) => bots.get(id) !== undefined);
     const projects = new ProjectStore(db, user.id);
+    const asks = new AskStore(db, user.id);
+    // 묻기 카드를 만들거나 답하면 이벤트 채널로 알린다. 새 카드는 푸시도 보낸다.
+    const publishAsk = (ask: Ask) => events.publish('ask', { botId: ask.botId, ask });
     // GitHub 토큰은 도구를 부를 때마다 보관함에서 푼다. 풀 수 없으면(키 없음·키 바뀜) 인증 없이 읽는다.
     const githubToken = () => {
       if (!vault.info(user.id, GITHUB_TOKEN_SECRET)) return {};
@@ -237,7 +245,21 @@ export function createApp(
       // 봇에게 켠 스킬을 보고 읽고(바로), 새 방법을 저장한다(매번 승인). 켠 스킬 목록은 프롬프트에 넣는다.
       // 개발 작업: 프로젝트의 컴퓨터에 작업을 맡기고(매번 승인) 상태를 본다. 개발자 봇은 기본으로 쓴다.
       // GitHub PR 모아 보기(읽기만). 봇 설정에 적은 봇만 쓰고, 등록한 프로젝트의 GitHub 저장소만 읽는다.
+      // 묻기 카드: 버튼 달린 질문을 보낸다(바로, 예약 실행에서도). 답은 /v1/asks/:id로 와서 사용자 메시지로 이어진다.
       moreKits: ({ botId, readOnly }) => [
+        askToolKit({
+          store: asks,
+          botId,
+          notify: (ask) => {
+            publishAsk(ask);
+            const name = bots.get(ask.botId)?.name ?? ask.botId;
+            void push.notify(user.id, {
+              title: `${name}의 질문`,
+              body: ask.question,
+              data: { type: 'ask', askId: ask.id, botId: ask.botId },
+            });
+          },
+        }),
         skillToolKit({ store: skills, botId, readOnly }),
         jobToolKit({ jobs, userId: user.id, botId, readOnly }),
         githubToolKit({ projects: () => projects.list(), token: githubToken, fetch: opts.githubFetch }),
@@ -306,6 +328,7 @@ export function createApp(
       roomChat,
       skills,
       projects,
+      asks,
     };
     scopes.set(user.id, s);
     return s;
@@ -394,6 +417,18 @@ export function createApp(
   registerBotRoutes(router, { scope, now });
   registerTaskRoutes(router, { scope });
   registerApprovalRoutes(router, { scope });
+  registerAskRoutes(router, {
+    scope: (user) => {
+      const s = scope(user);
+      return {
+        asks: s.asks,
+        chat: s.chat,
+        // 고른 버튼의 remember 문장은 사용자의 선호로 기억한다(다음 판단에 쓰여 다시 묻지 않게).
+        remember: (content) => s.memory.apply([{ op: 'add', content, category: 'preference' }], new Set()),
+        publish: (ask) => s.events.publish('ask', { botId: ask.botId, ask }),
+      };
+    },
+  });
   registerRoutineRoutes(router, {
     scope,
     scheduler,
