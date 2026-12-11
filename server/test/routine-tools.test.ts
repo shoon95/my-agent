@@ -148,6 +148,7 @@ test('다른 회원의 루틴은 보지도 바꾸지도 지우지도 못한다',
 
 function policy(readOnly = false, grants = defaultGrants(['WebSearch'])) {
   const calls: GateCall[] = [];
+  const { store } = setup();
   const p = new ToolPolicy({
     grants,
     agents: { news: { description: '뉴스', prompt: 'p', grants: [], model: 'sonnet' } },
@@ -156,13 +157,14 @@ function policy(readOnly = false, grants = defaultGrants(['WebSearch'])) {
       calls.push(call);
       return { behavior: 'allow' };
     },
-    toolKit: routineToolKit({ ...ctxOf(setup().store), readOnly }),
+    toolKit: routineToolKit({ ...ctxOf(store), readOnly }),
   });
-  return { p, calls };
+  return { p, calls, store };
 }
 
 test('봇 설정에 적지 않으면 보기·만들기·바꾸기는 review, 지우기는 ask로 승인을 거친다', async () => {
-  const { p, calls } = policy();
+  const { p, calls, store } = policy();
+  store.create('assistant', { name: '아침', instruction: '기사 요약', schedule: daily });
   assert.deepEqual(await p.decide(ROUTINE_TOOLS.list, {}, undefined, 't0'), {
     behavior: 'allow',
     updatedInput: {},
@@ -428,7 +430,7 @@ test('고치기 검토: 지금 저장된 예약의 지시를 current로 붙여 �
     },
   });
   assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: 999, enabled: true }, undefined), {
-    input: { id: 999, enabled: true },
+    deny: '없는 루틴이에요. routine_list로 번호를 확인해 주세요.',
   });
   const r2 = await call('routine_update', {
     ...(checked && 'input' in checked ? checked.input : {}),

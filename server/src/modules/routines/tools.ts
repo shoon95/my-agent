@@ -234,7 +234,8 @@ function withCurrent(ctx: RoutineToolContext, checked: RoutineCheck | undefined,
   if (tool !== ROUTINE_TOOLS.update || !checked || 'deny' in checked) return checked;
   const id = checked.input.id;
   const r = Number.isSafeInteger(id) ? ctx.store.get(id as number) : undefined;
-  if (!r) return checked;
+  // 검토 때 없는 예약이면 검토할 것이 없으니 거절한다(그사이 그 번호로 새 예약이 생겨도 모르고 바꾸지 않게).
+  if (!r) return { deny: '없는 루틴이에요. routine_list로 번호를 확인해 주세요.' };
   const { current: _, ...rest } = checked.input;
   return {
     input: {
