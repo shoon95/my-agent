@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# PR을 지켜보다가 새 일이 생기면 한 줄씩 낸다(세션이 백그라운드 감시로 띄워 리뷰·CI에 대응한다).
+# 사용: .agents/bin/pr-watch <PR 번호>...
+# 내는 줄: 리뷰 요약(통과·지적있음), 새 리뷰 댓글, 사용자 댓글, CI 결과, merge됨. 시작할 때 이미 있던 것은 내지 않는다.
+# 세션이 단 글(<!-- by-claude -->)은 빼고, 3분마다 본다. 모든 PR이 merge되거나 닫히면 끝난다.
+# 봇 계정 gh 설정(~/.config/gh-shoon-dev-bot)이 있으면 그것을 쓴다.
+set -uo pipefail
+[ $# -gt 0 ] || { echo "사용: $0 <PR 번호>..." >&2; exit 2; }
+unset GH_TOKEN
+[ -d "$HOME/.config/gh-shoon-dev-bot" ] && export GH_CONFIG_DIR="$HOME/.config/gh-shoon-dev-bot"
+R=${PR_WATCH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
+OWNER=${R%%/*}
+INTERVAL=${PR_WATCH_INTERVAL:-180}
+seen=" "
+first=1
+
+events() {
+  local n=$1
+  gh api --paginate "repos/$R/issues/$n/comments" --jq '.[] | select(.body|test("by-claude")|not) |
+    if (.body|test("agent-review-summary:")) then
+      "\(.id) #'"$n"' 리뷰요약 \(.body|capture("agent-review-summary:(?<w>[a-z]+) round=(?<r>[0-9]+)")|"\(.w) \(.r)라운드") \(if (.body|test("통과")) then "통과" else "지적있음" end)"
+    elif (.user.login=="'"$OWNER"'") then "\(.id) #'"$n"' 사용자댓글 \(.body|gsub("\n";" ")|.[0:200])"
+    else empty end' 2>/dev/null
+  gh api --paginate "repos/$R/pulls/$n/comments" --jq '.[] | select(.body|test("by-claude")|not) |
+    "\(.id) #'"$n"' \(if .user.login=="'"$OWNER"'" then "사용자리뷰" else "리뷰" end) \(.path):\(.line // .original_line) \(.body|gsub("<!--[^>]*-->";"")|gsub("\n";" ")|.[0:160])"' 2>/dev/null
+  local c
+  c=$(gh pr checks "$n" -R "$R" 2>/dev/null | awk '{print $1":"$2}' | sort | tr '\n' ' ')
+  case "$c" in *pending*|"") ;; *) echo "ci-$n-$(printf '%s' "$c" | cksum | cut -d' ' -f1) #$n CI $c" ;; esac
+}
+
+while true; do
+  open=0
+  for n in "$@"; do
+    st=$(gh pr view "$n" -R "$R" --json state --jq .state 2>/dev/null || echo UNKNOWN)
+    [ "$st" = OPEN ] || [ "$st" = UNKNOWN ] && open=1
+    out=$( { events "$n"; [ "$st" = MERGED ] && echo "st-$n #$n merge됨"; [ "$st" = CLOSED ] && echo "st-$n #$n 닫힘"; } || true)
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      id=${line%% *}
+      case "$seen" in *" $id "*) continue ;; esac
+      seen="$seen$id "
+      [ "$first" = 1 ] || echo "${line#* }"
+    done <<< "$out"
+  done
+  first=0
+  [ "$open" = 1 ] || exit 0
+  sleep "$INTERVAL"
+done
