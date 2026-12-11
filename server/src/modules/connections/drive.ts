@@ -36,6 +36,15 @@ export const DRIVE_NOTE =
 /** 바꾸기·휴지통 도구. 승인 카드 설명과 범위 검사에 쓴다. */
 export const DRIVE_WRITE_TOOLS = ['drive_update', 'drive_trash'];
 
+/**
+ * 바꾸기·휴지통 입력에 파일 이름(fileName)이 없으면 승인 카드를 띄우기 전에 막는 안내. 있으면 undefined.
+ * 카드에 id만 보이면 사용자가 어느 파일인지 알 수 없어 다른 파일을 승인할 수 있다.
+ */
+export function driveNameMissing(input: Record<string, unknown>): string | undefined {
+  if (typeof input.fileName === 'string' && input.fileName.trim()) return undefined;
+  return 'fileName이 없어요. drive_search·drive_read에서 본 그 파일의 지금 이름을 fileName으로 함께 주세요(승인 카드에 보여요).';
+}
+
 /** 드라이브 전체 범위가 없으면(예전 연결이거나 동의 화면에서 뺐으면) 바꾸기·휴지통을 막는 안내. 있으면 undefined. */
 export function driveWriteDenied(scopes: readonly string[] | null | undefined): string | undefined {
   if (scopes?.includes(DRIVE_SCOPE)) return undefined;
@@ -147,7 +156,8 @@ export function driveApprovalNote(tool: string, input: Record<string, unknown>):
   const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   const id = clip(input.fileId, 200) || '?';
   const name = clip(input.fileName, 300);
-  const target = `드라이브 파일 ${name ? `'${name}'(id: ${id})` : `id: ${id}(이름을 받지 못했어요)`}`;
+  // 이름이 없는 요청은 승인 카드 전에 막는다(driveNameMissing).
+  const target = `드라이브 파일 '${name}'(id: ${id})`;
   if (tool === 'drive_trash')
     return `${target}을(를) 휴지통으로 옮겨요. 30일 안에 드라이브 휴지통에서 되돌릴 수 있어요.`;
   const changes = [
@@ -168,11 +178,11 @@ export function driveTools(deps: GoogleDeps) {
 
   /** 바꾸기·휴지통 전에: 범위를 보고, 지금 파일 정보를 받아 봇이 준 이름(승인 카드에 보인 이름)과 같은지, 휴지통에 없는지 본다. */
   async function target(a: { fileName?: unknown }, id: string) {
-    const expected = a.fileName === undefined ? undefined : text(a.fileName, 'fileName', 300);
     const denied = driveWriteDenied(deps.scopes);
     if (denied) throw new AppError('unavailable', 'drive_scope_missing', denied);
+    const expected = text(a.fileName, 'fileName', 300);
     const meta = (await edit('GET', file(id), { query: { fields: EDIT_FIELDS } })) as File;
-    if (expected !== undefined && str(meta.name)?.trim() !== expected)
+    if (str(meta.name)?.trim() !== expected)
       throw bad(
         'fileId 파일의 실제 이름이 fileName과 달라요. 승인 카드와 다른 파일일 수 있어 바꾸지 않았어요. 사용자에게 다시 확인해 주세요.',
       );
@@ -183,9 +193,8 @@ export function driveTools(deps: GoogleDeps) {
     fileId: z.string().describe('drive_search에서 본 파일 id'),
     fileName: z
       .string()
-      .optional()
       .describe(
-        'drive_search·drive_read에서 본 지금 파일 이름. 승인 카드에 보이고, 실제 이름과 다르면 바꾸지 않는다',
+        'drive_search·drive_read에서 본 지금 파일 이름(꼭). 승인 카드에 보이고, 실제 이름과 다르면 바꾸지 않는다',
       ),
   };
 

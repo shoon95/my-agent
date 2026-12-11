@@ -406,9 +406,17 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
     "연결 'Google'의 drive_update 도구예요. 드라이브 파일 '회의록'(id: f1): 내용을 새 글(4자)로 통째로 바꿔요, 이름을 '회의록 v2'(으)로 바꿔요.",
   );
   assert.equal(
-    note('drive_trash', { fileId: 'f1' }),
-    "연결 'Google'의 drive_trash 도구예요. 드라이브 파일 id: f1(이름을 받지 못했어요)을(를) 휴지통으로 옮겨요. 30일 안에 드라이브 휴지통에서 되돌릴 수 있어요.",
+    note('drive_trash', { fileId: 'f1', fileName: '회의록' }),
+    "연결 'Google'의 drive_trash 도구예요. 드라이브 파일 '회의록'(id: f1)을(를) 휴지통으로 옮겨요. 30일 안에 드라이브 휴지통에서 되돌릴 수 있어요.",
   );
+  // 파일 이름 없이 id만 준 바꾸기·휴지통은 승인 카드를 띄우기 전에 막는다(카드에 어느 파일인지 보이지 않으므로).
+  for (const t of ['drive_update', 'drive_trash'])
+    assert.match(
+      (after.check(`mcp__c${newId}__${t}`, { fileId: 'f1', newName: 'a' }, undefined) as { deny: string })
+        .deny,
+      /fileName이 없어요/,
+      t,
+    );
   assert.equal(note('drive_upload', input), "연결 'Google'의 drive_upload 도구예요.");
 
   // 실행 정책: 예전 연결은 승인 카드 없이 거절하고, 새 연결은 ask 단계로 묻되 카드에 파일과 바뀔 점을 붙인다.
@@ -429,6 +437,9 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
   assert.equal((await policy.decide(`mcp__c${newId}__drive_trash`, input)).behavior, 'allow');
   assert.deepEqual([calls[0]?.level, calls[0]?.input], ['ask', input]);
   assert.match(calls[0]?.note ?? '', /드라이브 파일 '회의록'\(id: f1\)을\(를\) 휴지통으로 옮겨요/);
+  // 이름 없는 요청은 카드 없이 거절한다.
+  assert.equal((await policy.decide(`mcp__c${newId}__drive_trash`, { fileId: 'f1' })).behavior, 'deny');
+  assert.equal(calls.length, 1);
   me().setBotConnections('assistant', []);
 });
 

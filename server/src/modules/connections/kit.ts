@@ -3,7 +3,13 @@ import type { ToolKit } from '../../adapters/claude/runner.ts';
 import type { GoogleDeps } from '../../adapters/google/api.ts';
 import type { McpTool } from '../../adapters/mcp/client.ts';
 import { belowFloor, type ToolGrant, type ToolRule } from '../bots/permissions.ts';
-import { DRIVE_WRITE_TOOLS, driveApprovalNote, driveTools, driveWriteDenied } from './drive.ts';
+import {
+  DRIVE_WRITE_TOOLS,
+  driveApprovalNote,
+  driveNameMissing,
+  driveTools,
+  driveWriteDenied,
+} from './drive.ts';
 import { gmailTools } from './gmail.ts';
 import { calendarTools } from './google.ts';
 
@@ -78,11 +84,12 @@ export function connectionKit(c: RunConnection, mainBotId: string, timeZone = 'U
     },
     openTools: () => [...known.keys()],
     // 드라이브 바꾸기·지우기는 범위가 없으면 승인 카드를 띄우기 전에 막는다(승인해도 실행되지 않으니까).
-    check: (tool) => {
+    // 파일 이름이 없는 요청도 막는다(카드에 id만 보이면 어느 파일인지 알 수 없다).
+    check: (tool, input) => {
       const denied =
         c.google &&
         DRIVE_WRITE_TOOLS.includes(tool.slice(prefix.length)) &&
-        driveWriteDenied(c.google.scopes);
+        (driveWriteDenied(c.google.scopes) ?? driveNameMissing(input));
       return denied ? { deny: denied } : undefined;
     },
     build: (names) =>

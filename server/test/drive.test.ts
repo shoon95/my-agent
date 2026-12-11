@@ -214,12 +214,12 @@ test('입력 검사: 잘못된 id·이름·종류·개수·내용은 드라이�
     ['upload', { ...ok, content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
     ['upload', { ...ok, format: 'html' }, /format/],
     ['upload', { ...ok, folderId: 'a/b' }, /folderId/],
-    ['update', { fileId: '../x', content: '본문' }, /fileId/],
-    ['update', { fileId: 'f1', content: '' }, /content/],
-    ['update', { fileId: 'f1', content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
-    ['update', { fileId: 'f1', content: '본문', format: 'html' }, /format/],
-    ['update', { fileId: 'f1', content: '본문' }, /modifiedTime/],
-    ['trash', { fileId: "a' or 'b" }, /fileId/],
+    ['update', { fileName: '메모.md', fileId: '../x', content: '본문' }, /fileId/],
+    ['update', { fileName: '메모.md', fileId: 'f1', content: '' }, /content/],
+    ['update', { fileName: '메모.md', fileId: 'f1', content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
+    ['update', { fileName: '메모.md', fileId: 'f1', content: '본문', format: 'html' }, /format/],
+    ['update', { fileName: '메모.md', fileId: 'f1', content: '본문' }, /modifiedTime/],
+    ['trash', { fileName: '메모.md', fileId: "a' or 'b" }, /fileId/],
   ];
   sent.length = 0;
   for (const [name, args, want] of cases) {
@@ -273,6 +273,7 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   sent.length = 0;
   const r = await tool('update', {
     fileId: 'f1',
+    fileName: '회의록',
     modifiedTime: T,
     content: '고친 회의록\n둘째 줄',
     format: 'markdown',
@@ -298,7 +299,7 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   ]) {
     mime = m;
     sent.length = 0;
-    const no = await tool('update', { fileId: 'f1', modifiedTime: T, content: '본문' });
+    const no = await tool('update', { fileName: '회의록', fileId: 'f1', modifiedTime: T, content: '본문' });
     assert.equal(no.isError, true, m);
     assert.match(
       no.text,
@@ -311,14 +312,17 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
     );
   }
   mime = 'text/plain';
-  assert.equal((await tool('update', { fileId: 'f1', modifiedTime: T, content: '본문' })).isError, undefined);
+  assert.equal(
+    (await tool('update', { fileName: '회의록', fileId: 'f1', modifiedTime: T, content: '본문' })).isError,
+    undefined,
+  );
 
   // 지금 내용이 15,000자를 넘으면(봇이 다 다시 쓸 수 없다) 바꾸기 요청을 보내지 않는다. 1MB 넘는 글 파일도 같다.
   for (const m of [DOC, 'text/plain']) {
     mime = m;
     current = 'x'.repeat(15_001);
     sent.length = 0;
-    const no = await tool('update', { fileId: 'f1', modifiedTime: T, content: '짧게' });
+    const no = await tool('update', { fileName: '회의록', fileId: 'f1', modifiedTime: T, content: '짧게' });
     assert.equal(no.isError, true, m);
     assert.match(no.text, /뒷부분이 사라져.*drive_upload/);
     assert.ok(!sent.some((x) => x.method === 'PATCH'), m);
@@ -326,7 +330,7 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   current = 'x'.repeat(1_000_001);
   sent.length = 0;
   assert.match(
-    (await tool('update', { fileId: 'f1', modifiedTime: T, content: '짧게' })).text,
+    (await tool('update', { fileName: '회의록', fileId: 'f1', modifiedTime: T, content: '짧게' })).text,
     /뒷부분이 사라져/,
   );
   assert.deepEqual(
@@ -340,7 +344,12 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   mime = DOC;
   modified = '2026-12-09T01:05:00.000Z';
   sent.length = 0;
-  const moved = await tool('update', { fileId: 'f1', modifiedTime: T, content: '고친 내용' });
+  const moved = await tool('update', {
+    fileName: '회의록',
+    fileId: 'f1',
+    modifiedTime: T,
+    content: '고친 내용',
+  });
   assert.equal(moved.isError, true);
   assert.match(moved.text, /읽은 뒤 파일이 바뀌었어요.*drive_read/);
   assert.deepEqual(
@@ -352,13 +361,18 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
   // 내용을 받는 사이 바뀌면 쓰기 직전 다시 보고 멈춘다.
   later = '2026-12-09T01:00:01.000Z';
   sent.length = 0;
-  const raced = await tool('update', { fileId: 'f1', modifiedTime: T, content: '고친 내용' });
+  const raced = await tool('update', {
+    fileName: '회의록',
+    fileId: 'f1',
+    modifiedTime: T,
+    content: '고친 내용',
+  });
   assert.match(raced.text, /방금 파일이 바뀌었어요/);
   assert.ok(!sent.some((x) => x.method === 'PATCH'));
   later = undefined;
 
   sent.length = 0;
-  const t = await tool('trash', { fileId: 'f1' });
+  const t = await tool('trash', { fileName: '회의록', fileId: 'f1' });
   assert.equal(t.isError, undefined, t.text);
   assert.match(t.text, /휴지통으로 옮겼어요.*30일/);
   assert.deepEqual(
@@ -372,7 +386,10 @@ test('고치기: 파일 종류를 먼저 보고 문서·글 파일만 전체 내
 
   // 보기 권한만 있는 파일: 바꿀 권한이 없다고 안내한다.
   answer = () => new Response(null, { status: 403 });
-  assert.match((await tool('trash', { fileId: 'f1' })).text, /바꾸거나 휴지통으로 옮길 권한이 없어요/);
+  assert.match(
+    (await tool('trash', { fileName: '회의록', fileId: 'f1' })).text,
+    /바꾸거나 휴지통으로 옮길 권한이 없어요/,
+  );
 });
 
 // --- 바꾸기·휴지통으로 옮기기
@@ -447,7 +464,7 @@ test('바꾸기: 내용은 upload 주소에 PATCH multipart(글 파일은 종류
 
   // 내용만: 메타데이터는 빈 객체(이름을 바꾸지 않는다)
   files({ mimeType: 'text/plain' });
-  await tool('update', { fileId: 'f1', content: '본문', modifiedTime: SEEN }, full);
+  await tool('update', { fileName: '메모.md', fileId: 'f1', content: '본문', modifiedTime: SEEN }, full);
   const only = sent[3]?.body ?? '';
   assert.match(only, /\r\n\r\n\{\}\r\n/);
   assert.match(only, /Content-Type: text\/plain; charset=UTF-8\r\n\r\n본문\r\n/);
@@ -489,7 +506,7 @@ test('바꾸기: 시트·PDF·폴더 내용, 휴지통 파일, 이름이 다른 
   ];
   for (const [meta, args, want] of cases) {
     files(meta);
-    const r = await tool('update', { fileId: 'f1', ...args }, full);
+    const r = await tool('update', { fileName: '메모.md', fileId: 'f1', ...args }, full);
     assert.equal(r.isError, true, JSON.stringify(meta));
     assert.match(r.text, want);
     assert.deepEqual(
@@ -551,8 +568,8 @@ test('바꾸기·지우기 범위: 전체 드라이브 범위가 없으면(예�
   files({});
   for (const d of [old, { ...deps, scopes: null }, deps])
     for (const [name, args] of [
-      ['update', { fileId: 'f1', newName: 'a' }],
-      ['trash', { fileId: 'f1' }],
+      ['update', { fileName: '메모.md', fileId: 'f1', newName: 'a' }],
+      ['trash', { fileName: '메모.md', fileId: 'f1' }],
     ] as const) {
       const r = await tool(name, args, d);
       assert.equal(r.isError, true);
@@ -566,15 +583,15 @@ test('바꾸기·지우기 범위: 전체 드라이브 범위가 없으면(예�
 
 test('바꾸기·지우기 입력 검사: 잘못된 id·이름, 빈 변경, 15,000자 넘는 내용은 드라이브를 부르지 않는다', async () => {
   const cases: [string, Record<string, unknown>, RegExp][] = [
-    ['update', { fileId: '../files', newName: 'a' }, /fileId/],
-    ['update', { fileId: 'a.b', newName: 'a' }, /fileId/],
-    ['update', { fileId: 'f1' }, /content나 newName 중 하나/],
-    ['update', { fileId: 'f1', content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
-    ['update', { fileId: 'f1', content: '' }, /content는 1~15,000자/],
-    ['update', { fileId: 'f1', newName: '폴더/이름' }, /newName에 줄바꿈이나 \//],
-    ['update', { fileId: 'f1', newName: '' }, /newName/],
+    ['update', { fileName: '메모.md', fileId: '../files', newName: 'a' }, /fileId/],
+    ['update', { fileName: '메모.md', fileId: 'a.b', newName: 'a' }, /fileId/],
+    ['update', { fileName: '메모.md', fileId: 'f1' }, /content나 newName 중 하나/],
+    ['update', { fileName: '메모.md', fileId: 'f1', content: 'x'.repeat(15_001) }, /content는 1~15,000자/],
+    ['update', { fileName: '메모.md', fileId: 'f1', content: '' }, /content는 1~15,000자/],
+    ['update', { fileName: '메모.md', fileId: 'f1', newName: '폴더/이름' }, /newName에 줄바꿈이나 \//],
+    ['update', { fileName: '메모.md', fileId: 'f1', newName: '' }, /newName/],
     ['update', { fileId: 'f1', newName: 'a', fileName: '' }, /fileName/],
-    ['trash', { fileId: "a' or 'b" }, /fileId/],
+    ['trash', { fileName: '메모.md', fileId: "a' or 'b" }, /fileId/],
     ['trash', {}, /fileId/],
   ];
   sent.length = 0;
@@ -603,9 +620,9 @@ test('바꾸기·지우기 오류: 403은 권한 안내(보기 권한만 있거�
   };
   for (const on of ['GET', 'PATCH'] as const)
     for (const [name, args] of [
-      ['update', { fileId: 'f1', content: '본문', modifiedTime: SEEN }],
-      ['update', { fileId: 'f1', newName: 'a' }],
-      ['trash', { fileId: 'f1' }],
+      ['update', { fileName: '메모.md', fileId: 'f1', content: '본문', modifiedTime: SEEN }],
+      ['update', { fileName: '메모.md', fileId: 'f1', newName: 'a' }],
+      ['trash', { fileName: '메모.md', fileId: 'f1' }],
     ] as const) {
       fail(403, on);
       const r = await tool(name, args, full);
@@ -618,4 +635,19 @@ test('바꾸기·지우기 오류: 403은 권한 안내(보기 권한만 있거�
       fail(404, on);
       assert.match((await tool(name, args, full)).text, /파일\(또는 폴더\)을 찾지 못했어요/);
     }
+});
+
+test('바꾸기·휴지통: 파일 이름(fileName)이 없으면 드라이브를 부르지 않고 거절한다(id만으로는 어느 파일인지 알 수 없다)', async () => {
+  files({ name: '급여표' });
+  for (const [name, args] of [
+    ['update', { fileId: 'f1', newName: 'a' }],
+    ['update', { fileId: 'f1', content: '본문', modifiedTime: SEEN }],
+    ['trash', { fileId: 'f1' }],
+    ['trash', { fileId: 'f1', fileName: '  ' }],
+  ] as const) {
+    const r = await tool(name, args, full);
+    assert.equal(r.isError, true, `${name} ${JSON.stringify(args)}`);
+    assert.match(r.text, /fileName/);
+  }
+  assert.equal(sent.length, 0);
 });
