@@ -4,7 +4,10 @@ import type { Db } from '../../infra/db.ts';
 export type AskStatus = 'pending' | 'answered' | 'expired';
 export const ASK_STATUSES: readonly AskStatus[] = ['pending', 'answered', 'expired'];
 
-/** 버튼 하나. remember가 있으면 사용자가 이 버튼을 고를 때 그 문장을 기억으로 남긴다(예: "앞으로 늘"). */
+/**
+ * 버튼 하나. remember가 있으면 사용자가 이 버튼을 고를 때 그 문장을 기억으로 남긴다(예: "앞으로 늘").
+ * remember는 봇이 쓴 글이라, 앱은 버튼과 함께 "고르면 기억해요: …"로 꼭 보여 준다(사용자가 무엇에 동의하는지 보이게).
+ */
 export type AskOption = { label: string; remember?: string };
 
 /** 봇이 사용자에게 보내는 묻기 카드 한 장(질문과 버튼 2~3개) */
@@ -129,13 +132,7 @@ export class AskStore {
    * 이미 답했거나 만료됐으면 409, 없는 버튼 번호면 400. 같은 카드에 두 번 답할 수 없다.
    */
   answer(id: number, choice: number, now = Date.now()): Ask | undefined {
-    const cur = this.get(id, now);
-    if (!cur) return undefined;
-    if (cur.status === 'expired')
-      throw new AppError('conflict', 'expired', '시간이 지나 답할 수 없는 카드예요.');
-    if (cur.status === 'answered') throw new AppError('conflict', 'already_answered', '이미 답한 카드예요.');
-    if (!Number.isInteger(choice) || choice < 0 || choice >= cur.options.length)
-      throw new AppError('invalid', 'bad_choice', `choice는 0~${cur.options.length - 1} 중 하나예요.`);
+    if (!this.answerable(id, choice, now)) return undefined;
     const changes = this.db
       .prepare(
         "UPDATE asks SET status = 'answered', answer = ?, answered_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'",
@@ -143,6 +140,27 @@ export class AskStore {
       .run(choice, now, id, this.userId).changes;
     if (!Number(changes)) throw new AppError('conflict', 'already_answered', '이미 답한 카드예요.');
     return this.get(id, now);
+  }
+
+  /** 답할 수 있는 카드와 버튼인지 본다(바꾸지 않는다). 없는 카드면 undefined, 만료·이미 답함은 409, 없는 버튼은 400. */
+  answerable(id: number, choice: number, now = Date.now()): Ask | undefined {
+    const cur = this.get(id, now);
+    if (!cur) return undefined;
+    if (cur.status === 'expired')
+      throw new AppError('conflict', 'expired', '시간이 지나 답할 수 없는 카드예요.');
+    if (cur.status === 'answered') throw new AppError('conflict', 'already_answered', '이미 답한 카드예요.');
+    if (!Number.isInteger(choice) || choice < 0 || choice >= cur.options.length)
+      throw new AppError('invalid', 'bad_choice', `choice는 0~${cur.options.length - 1} 중 하나예요.`);
+    return cur;
+  }
+
+  /** 답을 되돌린다(답을 봇에게 넘기지 못했을 때, 다시 누를 수 있게). */
+  reopen(id: number): void {
+    this.db
+      .prepare(
+        "UPDATE asks SET status = 'pending', answer = NULL, answered_at = NULL WHERE id = ? AND user_id = ? AND status = 'answered'",
+      )
+      .run(id, this.userId);
   }
 
   private expireOld(now: number): void {

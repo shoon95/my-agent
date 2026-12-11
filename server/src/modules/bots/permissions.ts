@@ -160,6 +160,7 @@ export const TOOL_TEXT: Record<string, { label: string; summary: string }> = {
   [SKILL_TOOLS.list]: { label: '스킬 보기', summary: '이 봇에게 켠 저장된 방법을 봐요' },
   [SKILL_TOOLS.read]: { label: '스킬 읽기', summary: '저장된 방법의 내용을 읽어요' },
   [SKILL_TOOLS.save]: { label: '스킬 저장', summary: '해 본 방법을 스킬로 저장해요' },
+  [ASK_TOOLS.ask]: { label: '묻기 카드', summary: '버튼 달린 질문을 보내 내 답을 받아요' },
   [JOB_TOOLS.list]: { label: '작업 목록', summary: '프로젝트와 맡긴 개발 작업을 봐요' },
   [JOB_TOOLS.status]: { label: '작업 상태', summary: '맡긴 개발 작업의 진행과 결과를 봐요' },
   [JOB_TOOLS.start]: { label: '작업 맡기기', summary: '프로젝트의 컴퓨터에 개발 작업을 맡겨요' },

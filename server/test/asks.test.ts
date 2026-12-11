@@ -175,6 +175,39 @@ test('답 처리: 한도로 새 실행을 못 하면 카드를 그대로 두고 
   assert.deepEqual([log.sent, log.remembered], [[], []]);
 });
 
+test('답 처리: 카드·버튼 오류는 한도보다 먼저 알린다(이미 답한 카드는 한도여도 409)', () => {
+  const { asks } = setup();
+  const a = asks.create('assistant', '질문', OPTIONS, T);
+  asks.answer(a.id, 0, T);
+  const { d } = deps(asks, () => {
+    throw new AppError('too_many', 'daily_limit', '오늘 한도를 다 썼어요.');
+  });
+  assert.equal(
+    code(() => answerAsk(d, a.id, 0, T)),
+    'already_answered',
+  );
+  const b = asks.create('assistant', '질문', OPTIONS, T);
+  assert.equal(
+    code(() => answerAsk(d, b.id, 9, T)),
+    'bad_choice',
+  );
+});
+
+test('답 처리: 봇에게 넘기지 못하면 답을 되돌려 다시 누를 수 있고, 기억도 남기지 않는다', () => {
+  const { asks } = setup();
+  const a = asks.create('gone', '질문', OPTIONS, T);
+  const { d, log } = deps(asks);
+  d.chat.send = () => {
+    throw new AppError('not_found', 'unknown_bot', '없는 봇이에요.');
+  };
+  assert.equal(
+    code(() => answerAsk(d, a.id, 2, T)),
+    'unknown_bot',
+  );
+  assert.deepEqual([asks.get(a.id, T)?.status, asks.get(a.id, T)?.answer], ['pending', null]);
+  assert.deepEqual([log.remembered, log.published], [[], []]);
+});
+
 test('도구: ask_user는 카드를 만들고 알린 뒤 바로 끝난다. 맡은 봇이 부르면 그 봇의 카드가 된다', async () => {
   const { asks } = setup();
   const seen: Ask[] = [];
@@ -275,6 +308,28 @@ test('앱: 카드에 답하면 봇이 그 답을 메시지로 받아 이어서 �
     body: { choice: 0 },
   });
   assert.deepEqual([again.status, again.body.error.code], [409, 'already_answered']);
+  // 봇 설정에서 묻기 카드를 끌 수 있다(편집 화면 선택지에도 있다).
+  const options = (await api<{ tools: { name: string }[] }>('/v1/bot-options')).body.tools;
+  assert.ok(options.some((t) => t.name === ASK_TOOLS.ask));
+  const blocked = await api(`/v1/bots/assistant`, {
+    method: 'PATCH',
+    body: { tools: [{ name: ASK_TOOLS.ask, level: 'block' }] },
+  });
+  assert.equal(blocked.status, 200);
+  const n = runner.calls.length;
+  await (
+    await fetch(`${base}/v1/chat`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({ text: '안녕' }),
+    })
+  ).text();
+  const run = runner.calls.slice(n).find((c) => c.toolKits?.length);
+  assert.equal(
+    run?.grants.find((g) => g.name === ASK_TOOLS.ask)?.level,
+    'block',
+    '끈 봇은 묻기 도구를 쓰지 않는다',
+  );
   const missing = await api(`/v1/asks/9999`, { method: 'POST', body: { choice: 0 } });
   assert.equal(missing.status, 404);
   const bad = await api('/v1/asks?status=nope');

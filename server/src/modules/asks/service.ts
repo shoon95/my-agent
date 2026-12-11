@@ -13,25 +13,26 @@ export type AnswerDeps = {
 };
 
 /**
- * 묻기 카드에 답한다. 없는 카드면 undefined. 한도·만료·이미 답함은 카드를 바꾸지 않고 오류를 던진다.
- * 답하면 remember를 기억에 남기고, "질문·고른 답"을 그 봇에게 사용자 메시지로 보내 이어서 일하게 한다(기다리지 않는다).
+ * 묻기 카드에 답한다. 없는 카드면 undefined. 카드·버튼 검사(만료·이미 답함·없는 버튼)를 먼저, 그다음 한도를 본다.
+ * 답을 적고 "질문·고른 답"을 그 봇에게 사용자 메시지로 보낸다(실행이 기록되면 돌아오고, 답은 기다리지 않는다).
+ * 보내기가 바로 실패하면(봇이 없음 등) 답을 되돌리고 오류를 던진다. 보낸 뒤에만 remember를 기억에 남긴다.
  */
 export function answerAsk(d: AnswerDeps, id: number, choice: unknown, now = Date.now()): Ask | undefined {
   if (typeof choice !== 'number' || !Number.isInteger(choice))
     throw new AppError('invalid', 'bad_choice', 'choice는 고른 버튼의 번호(0부터)예요.');
-  if (!d.asks.get(id, now)) return undefined;
+  if (!d.asks.answerable(id, choice, now)) return undefined;
   d.chat.admit();
   const ask = d.asks.answer(id, choice, now) as Ask;
+  let sent: Promise<unknown>;
+  try {
+    sent = d.chat.send(answerText(ask), undefined, ask.botId);
+  } catch (e) {
+    d.asks.reopen(id);
+    throw e;
+  }
+  sent.catch((e) => console.error('카드 답 처리 실패:', (e as Error).message));
   const remember = ask.options[choice]?.remember;
   if (remember) d.remember(remember);
   d.publish(ask);
-  try {
-    void d.chat
-      .send(answerText(ask), undefined, ask.botId)
-      .catch((e) => console.error('카드 답 전달 실패:', (e as Error).message));
-  } catch (e) {
-    // 봇이 지워졌으면 답은 카드에만 남는다.
-    console.error('카드 답 전달 실패:', (e as Error).message);
-  }
   return ask;
 }

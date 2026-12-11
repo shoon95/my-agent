@@ -253,9 +253,10 @@ export function createApp(
           notify: (ask) => {
             publishAsk(ask);
             const name = bots.get(ask.botId)?.name ?? ask.botId;
+            // 푸시에는 질문 원문(일정·개인 내용)을 싣지 않는다. 앱이 카드 목록 API에서 읽는다.
             void push.notify(user.id, {
               title: `${name}의 질문`,
-              body: ask.question,
+              body: '답을 골라 주세요',
               data: { type: 'ask', askId: ask.id, botId: ask.botId },
             });
           },
