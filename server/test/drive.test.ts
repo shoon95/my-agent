@@ -651,3 +651,21 @@ test('바꾸기·휴지통: 파일 이름(fileName)이 없으면 드라이브를
   }
   assert.equal(sent.length, 0);
 });
+
+test('바꾸기·휴지통: 실제 이름은 자르지 않고 비교한다(카드에 보인 앞 300자 뒤에 다른 글이 붙은 파일은 바꾸지 않는다)', async () => {
+  const shown = '가'.repeat(300);
+  for (const [name, args] of [
+    ['update', { fileId: 'f1', fileName: shown, newName: 'a' }],
+    ['trash', { fileId: 'f1', fileName: shown }],
+  ] as const) {
+    files({ name: `${shown} - 급여표` });
+    const r = await tool(name, args, full);
+    assert.equal(r.isError, true, name);
+    assert.match(r.text, /실제 이름이 fileName과 달라요/);
+    assert.deepEqual(
+      sent.map((s) => s.method),
+      ['GET'],
+      name,
+    );
+  }
+});

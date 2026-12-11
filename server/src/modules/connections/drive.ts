@@ -182,7 +182,8 @@ export function driveTools(deps: GoogleDeps) {
     if (denied) throw new AppError('unavailable', 'drive_scope_missing', denied);
     const expected = text(a.fileName, 'fileName', 300);
     const meta = (await edit('GET', file(id), { query: { fields: EDIT_FIELDS } })) as File;
-    if (str(meta.name)?.trim() !== expected)
+    // 실제 이름은 자르지 않고 통째로 비교한다(카드에 보이지 않은 뒷부분이 붙은 다른 파일을 막는다).
+    if ((typeof meta.name === 'string' ? meta.name.trim() : undefined) !== expected)
       throw bad(
         'fileId 파일의 실제 이름이 fileName과 달라요. 승인 카드와 다른 파일일 수 있어 바꾸지 않았어요. 사용자에게 다시 확인해 주세요.',
       );
