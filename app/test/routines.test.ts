@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Routine, RoutineRun } from '../src/features/routines/api.ts';
 import { changedFields, draftFromRoutine, emptyDraft, normalizeTime, type RoutineDraft, validateRoutine } from '../src/features/routines/form.ts';
 import { describeSchedule, formatUpcoming, hasRunning, nextText, routineRows, runSummary } from '../src/features/routines/format.ts';
-import { describeQuiet, validateSettings } from '../src/features/settings/form.ts';
+import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, describeQuiet, findOrCreateCheck, proactiveError, validateSettings } from '../src/features/settings/form.ts';
 
 const now = new Date(2026, 11, 8, 15, 0).getTime();
 const routine = (extra: Partial<Routine> = {}): Routine => ({
@@ -139,4 +139,53 @@ test('조용한 시간 설정은 검사해 서버 모양으로 바꾸고, 밤을
   assert.equal(describeQuiet({ quietStart: '13:00', quietEnd: '14:00' }), '13:00 ~ 14:00');
   assert.equal(describeQuiet({ quietStart: '08:00', quietEnd: '08:00' }), '없음');
   assert.equal(normalizeTime('7:5'), null);
+});
+
+test('비서가 먼저 알려 주기는 비서의 알아서 확인 예약만 보고, 하나라도 켜져 있으면 켜짐이다', () => {
+  const list = [
+    routine({ id: 1, kind: 'check', enabled: false }),
+    routine({ id: 2, kind: 'task', enabled: true }),
+    routine({ id: 3, kind: 'check', botId: 'researcher', enabled: true }),
+    routine({ id: 4, kind: 'check', enabled: true }),
+  ];
+  const checks = assistantChecks(list);
+  assert.deepEqual(checks.map((r) => r.id), [1, 4]);
+  assert.equal(checksOn(checks), true);
+  assert.equal(checksOn(checks.map((r) => ({ ...r, enabled: false }))), false);
+  assert.equal(checksOn([]), false);
+});
+
+test('먼저 알려 주기: 원하는 값과 다른 예약만 보내고, 없으면 비서의 확인 예약을 새로 만든다', () => {
+  const list = [routine({ id: 1, kind: 'check', enabled: true }), routine({ id: 2, kind: 'check', enabled: false })];
+  // 일부만 켜진 뒤 다시 켜면 꺼진 것만 보낸다(켜진 것을 끄지 않는다).
+  assert.deepEqual(checksToChange(list, true).map((r) => r.id), [2]);
+  assert.deepEqual(checksToChange(list, false).map((r) => r.id), [1]);
+  assert.equal(DEFAULT_CHECK.botId, 'assistant');
+  assert.equal(DEFAULT_CHECK.kind, 'check');
+  assert.equal(DEFAULT_CHECK.quiet, true);
+  assert.deepEqual(DEFAULT_CHECK.schedule, { kind: 'interval', minutes: 15 });
+});
+
+test('먼저 알려 주기: 예약 개수 한도면 다시 시도 대신 지울 곳을 안내한다', () => {
+  assert.match(proactiveError('too_many_routines', true), /예약 화면에서 쓰지 않는 예약을 지운/);
+  assert.match(proactiveError(null, true), /켜지 못했어요/);
+  assert.match(proactiveError('offline', false), /바꾸지 못했어요/);
+});
+
+test('먼저 알려 주기: 만들기 응답을 놓친 뒤 다시 켜면 서버에 있는 확인 예약을 쓰고 새로 만들지 않는다', async () => {
+  let creates = 0;
+  const create = async () => {
+    creates++;
+    return routine({ id: 9, kind: 'check' });
+  };
+  // 서버에는 앞서 만든 예약이 있다(응답만 놓침) → 만들지 않고 그것을 쓴다.
+  const existing = await findOrCreateCheck(async () => [routine({ id: 1 }), routine({ id: 7, kind: 'check', enabled: false })], create);
+  assert.deepEqual(existing.routines.map((r) => r.id), [7]);
+  assert.equal(existing.created, false);
+  assert.equal(creates, 0);
+  // 정말 없으면 한 번만 만든다.
+  const made = await findOrCreateCheck(async () => [routine({ id: 1 })], create);
+  assert.deepEqual(made.routines.map((r) => r.id), [9]);
+  assert.equal(made.created, true);
+  assert.equal(creates, 1);
 });

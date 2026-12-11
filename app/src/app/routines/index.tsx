@@ -12,7 +12,7 @@ import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button, LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
 import { useNow } from '@/shared/ui/useNow';
 
-/** 예약 화면: 봇별로 묶은 예약과 켜기·끄기. routines?botId=x로 열면 그 봇 것만 보인다. 위쪽에서 먼저 말 걸기 설정으로 간다. */
+/** 예약 화면: 봇별로 묶은 예약과 켜기·끄기. routines?botId=x로 열면 그 봇 것만 보인다. 위쪽에서 비서가 먼저 알려 주기 설정으로 간다. */
 export default function Routines() {
   const c = useTheme();
   const { botId } = useLocalSearchParams<{ botId?: string }>();
@@ -56,18 +56,18 @@ export default function Routines() {
             ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="먼저 말 걸기 설정 바꾸기"
+              accessibilityLabel="비서가 먼저 알려 주기 설정 바꾸기"
               onPress={() => router.push('/settings')}
               style={({ pressed }) => ({ gap: space.xs, padding: space.md, borderRadius: radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}
             >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <Text style={[text.small, { color: c.ink, fontWeight: '600' }]}>먼저 말 걸기</Text>
+                <Text style={[text.small, { color: c.ink, fontWeight: '600' }]}>비서가 먼저 알려 주기</Text>
                 <Text style={[text.small, { color: c.accent, fontWeight: '600' }]}>바꾸기</Text>
               </View>
               <Text style={[text.small, { color: c.muted }]}>
                 {settings
-                  ? `조용한 시간 ${describeQuiet(settings)}`
-                  : '조용한 시간을 정해요.'}
+                  ? `방해 금지 시간 ${describeQuiet(settings)}`
+                  : '켜고 끄기, 방해 금지 시간을 정해요.'}
               </Text>
             </Pressable>
             <Button label="새 예약 만들기" variant="outline" onPress={() => router.push({ pathname: '/routines/edit', params: botId ? { botId } : {} })} />

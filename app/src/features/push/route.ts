@@ -7,6 +7,7 @@
  * - 로그인 멈춤 {type:'login_blocked', loginId, botId} → 그 봇과의 대화
  * - 브라우저 도움 요청 {type:'browser_handoff', handoffId, botId} → 승인 화면에서 그 요청 카드로 이동(사이트를 확인하고 잡게)
  *   (server/src/modules/browser/handoff.ts의 handoffPush)
+ * - 묻기 카드 {type:'ask', askId, botId} → 그 봇과의 대화(카드가 대화에 뜬다, server/src/compose.ts의 askToolKit notify)
  * - 하루 한도로 예약 실행을 쉼 {type:'daily_limit'} → 사용량 화면(server/src/compose.ts의 onBlocked)
  * 이 파일은 expo-notifications를 가져오지 않는다(node --test로 시험한다).
  */
@@ -47,7 +48,7 @@ export function routeForPush(data: unknown): PushRoute | null {
     const id = positiveId(d.handoffId);
     return id ? { pathname: '/approvals', params: { handoff: id } } : null;
   }
-  if (d.type === 'reply' || d.type === 'error' || d.type === 'login_blocked') {
+  if (d.type === 'reply' || d.type === 'error' || d.type === 'login_blocked' || d.type === 'ask') {
     const id = botId(d.botId);
     return id ? { pathname: '/bot/[id]', params: { id } } : null;
   }

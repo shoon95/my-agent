@@ -5,6 +5,8 @@ import type { LoginRequest } from '../logins/api';
 import { dropActive, type LoginMap, markBlocked, upsertLogin } from '../logins/state.ts';
 import type { Handoff } from '../browser/api';
 import { dropOpen, type HandoffMap, upsertHandoff } from '../browser/state.ts';
+import type { Ask } from '../asks/api';
+import { type AskMap, dropPendingAsks, upsertAsk } from '../asks/state.ts';
 
 /** 답을 만드는 중인 실행. 글은 done이 오기 전까지 여기에 쌓인다. */
 export type Live = { text: string; status: RunStatus };
@@ -26,9 +28,9 @@ export type Thread = {
  * roomRuns는 단톡방에서 도는 실행 id다. 그 실행의 글 조각·오류는 1:1 대화에 넣지 않는다(방 화면이 따로 본다).
  * epoch는 reset마다 1씩 오른다. REST 응답은 요청할 때의 epoch를 달고 와서, 그 사이 reset이 있었으면 버려진다.
  * approvals는 모든 봇의 승인 요청, logins는 봇 브라우저의 로그인 요청이다(값은 없다). 승인 화면과 봇 대화가 함께 본다.
- * handoffs는 봇 브라우저 넘겨받기 요청이다.
+ * handoffs는 봇 브라우저 넘겨받기 요청, asks는 봇이 버튼으로 묻는 카드다.
  */
-export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap; logins: LoginMap; handoffs: HandoffMap; roomRuns: number[] };
+export type ChatState = { threads: Record<string, Thread>; epoch: number; approvals: ApprovalMap; logins: LoginMap; handoffs: HandoffMap; asks: AskMap; roomRuns: number[] };
 
 export type ChatAction =
   | { type: 'loaded'; epoch: number; botId: string; messages: Message[] }
@@ -38,9 +40,10 @@ export type ChatAction =
   | { type: 'approvals'; epoch: number; approvals: Approval[] }
   | { type: 'logins'; epoch: number; requests: LoginRequest[] }
   | { type: 'handoffs'; epoch: number; handoffs: Handoff[] }
+  | { type: 'asks'; epoch: number; asks: Ask[] }
   | { type: 'reset' };
 
-export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {}, logins: {}, handoffs: {}, roomRuns: [] };
+export const initialChatState: ChatState = { threads: {}, epoch: 0, approvals: {}, logins: {}, handoffs: {}, asks: {}, roomRuns: [] };
 
 export const emptyThread: Thread = { messages: [], live: {}, tasks: {}, loaded: false, error: null, ended: [] };
 
@@ -57,6 +60,7 @@ type EventData = {
   request?: unknown;
   login?: unknown;
   handoff?: unknown;
+  ask?: unknown;
 };
 
 export function reduce(state: ChatState, action: ChatAction): ChatState {
@@ -114,6 +118,13 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
       for (const h of action.handoffs) handoffs = upsertHandoff(handoffs, h, fresh);
       return handoffs === state.handoffs ? state : { ...state, handoffs };
     }
+    case 'asks': {
+      // 묻기 카드 목록이나 답하기 응답. 같은 규칙: reset 전 응답이면 끝난 상태만 받는다.
+      const fresh = action.epoch === state.epoch;
+      let asks = state.asks;
+      for (const a of action.asks) asks = upsertAsk(asks, a, fresh);
+      return asks === state.asks ? state : { ...state, asks };
+    }
     case 'reset': {
       // 끊긴 사이 무엇이 바뀌었는지 모르니 도는 실행, 끝나지 않은 할 일, 기다리는 승인을 지우고, 끝나지 않은 로그인 요청은 숨긴다
       // (본 기록은 남겨 REST가 끝난 상태를 주면 원래 카드에 보인다). REST 응답(runs·tasks·approvals·logins)이 다시 채운다.
@@ -124,6 +135,7 @@ export function reduce(state: ChatState, action: ChatAction): ChatState {
         approvals: dropPending(state.approvals),
         logins: dropActive(state.logins),
         handoffs: dropOpen(state.handoffs),
+        asks: dropPendingAsks(state.asks),
       };
     }
   }
@@ -193,6 +205,11 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
       const handoffs = upsertHandoff(state.handoffs, d.handoff);
       return handoffs === state.handoffs ? state : { ...state, handoffs };
     }
+    case 'ask': {
+      // 묻기 카드를 만들 때와 답할 때 온다. 카드는 물은 봇의 대화에 뜬다.
+      const asks = upsertAsk(state.asks, d.ask);
+      return asks === state.asks ? state : { ...state, asks };
+    }
     default:
       // 아직 모르는 이벤트는 무시한다.
       return state;
@@ -200,7 +217,7 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
 }
 
 /** 단톡방 실행에서 와도 받는 이벤트 */
-const ROOM_PASS = new Set(['approval', 'task', 'login_request', 'login_blocked']);
+const ROOM_PASS = new Set(['approval', 'task', 'login_request', 'login_blocked', 'ask']);
 
 function update(state: ChatState, botId: string, fn: (t: Thread) => Thread): ChatState {
   return { ...state, threads: { ...state.threads, [botId]: fn(state.threads[botId] ?? emptyThread) } };

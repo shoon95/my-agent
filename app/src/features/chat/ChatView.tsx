@@ -5,6 +5,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/features/approvals/ApprovalCard';
 import { useThreadApprovals } from '@/features/approvals/hooks';
 import type { ApprovalEntry } from '@/features/approvals/state';
+import { AskCard } from '@/features/asks/AskCard';
+import { type Ask, useThreadAsks } from '@/features/asks/hooks';
+import { shownAskStatus } from '@/features/asks/state';
 import { AssistantPicker } from '@/features/chat/AssistantPicker';
 import type { Handoff } from '@/features/browser/api';
 import { HandoffCard } from '@/features/browser/HandoffCard';
@@ -19,20 +22,22 @@ import { useAuth } from '@/features/auth/auth';
 import { useBotNames, useChat, useThread } from '@/features/chat/chat';
 import { isBusy, lastMessage, type SendFailure, sendFailure, type Thread } from '@/features/chat/state';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
+import { useNow } from '@/shared/ui/useNow';
 
 type Row =
   | { kind: 'msg'; key: string; role: 'user' | 'assistant'; text: string; pending?: boolean }
   | { kind: 'task'; key: string; task: Task }
   | { kind: 'approval'; key: string; approval: ApprovalEntry }
   | { kind: 'login'; key: string; request: LoginEntry }
-  | { kind: 'handoff'; key: string; handoff: Handoff };
+  | { kind: 'handoff'; key: string; handoff: Handoff }
+  | { kind: 'ask'; key: string; ask: Ask };
 
 /** 저장을 기다리는 내 메시지. after는 보낼 때 마지막 메시지 id다. */
 type Sending = { text: string; after: number };
 
 const TASK_LABEL: Record<Task['status'], string> = { running: '진행 중', waiting_approval: '승인 기다리는 중', done: '끝났어요', failed: '실패' };
 
-/** 첫 대화 화면에 보이는 연결 카드. 실제 연결은 3단계에서 붙인다. */
+/** 첫 대화 화면에 보이는 연결 카드. 누르면 연결 화면(Google 계정 연결)으로 간다. */
 const CONNECT_CARDS = [
   { key: 'gcal', title: 'Google 캘린더', body: '일정을 보고 아침마다 정리해 드려요.' },
   { key: 'gmail', title: 'Gmail', body: '중요한 메일만 골라 알려 드려요.' },
@@ -47,6 +52,7 @@ export function ChatView({ botId }: { botId: string }) {
   const approvals = useThreadApprovals(botId);
   const logins = useThreadLogins(botId);
   const handoffs = useThreadHandoffs(botId);
+  const asks = useThreadAsks(botId);
   const botName = useBotNames();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -59,7 +65,7 @@ export function ChatView({ botId }: { botId: string }) {
   const isAssistant = botId === 'assistant';
   const color = botColor(botId, avatarColor);
   const busy = isBusy(thread);
-  const rows = useMemo(() => toRows(thread, approvals, logins, handoffs, sending), [thread, approvals, logins, handoffs, sending]);
+  const rows = useMemo(() => toRows(thread, approvals, logins, handoffs, asks, sending), [thread, approvals, logins, handoffs, asks, sending]);
 
   async function send() {
     const body = draft.trim();
@@ -84,7 +90,10 @@ export function ChatView({ botId }: { botId: string }) {
   const loginWaiting = logins.some((r) => r.status === 'pending');
   const loggingIn = logins.some((r) => r.status === 'answered');
   const helpWaiting = handoffs.some((h) => h.status === 'pending' || h.status === 'active');
-  const subtitle = waiting ? '승인을 기다리는 중' : helpWaiting ? '브라우저 도움을 기다리는 중' : loginWaiting ? '로그인을 기다리는 중' : loggingIn ? '로그인하는 중…' : busy ? '답을 쓰는 중…' : isAssistant ? `${owner} · 눌러서 바꾸기` : (bot?.title ?? '');
+  // 서버는 만료될 때 알리지 않으니, 카드와 같이 만료 시각을 보고 판단한다(기다리는 카드가 있을 때만 시각을 다시 잰다).
+  const askNow = useNow(asks.some((a) => a.status === 'pending'));
+  const askWaiting = asks.some((a) => shownAskStatus(a, askNow) === 'pending');
+  const subtitle = waiting ? '승인을 기다리는 중' : askWaiting ? '질문에 답을 기다리는 중' : helpWaiting ? '브라우저 도움을 기다리는 중' : loginWaiting ? '로그인을 기다리는 중' : loggingIn ? '로그인하는 중…' : busy ? '답을 쓰는 중…' : isAssistant ? `${owner} · 눌러서 바꾸기` : (bot?.title ?? '');
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
@@ -158,6 +167,8 @@ export function ChatView({ botId }: { botId: string }) {
               <ApprovalCard approval={item.approval} botName={botName(item.approval.botId)} />
             ) : item.kind === 'handoff' ? (
               <HandoffCard handoff={item.handoff} botName={botName(item.handoff.botId)} />
+            ) : item.kind === 'ask' ? (
+              <AskCard ask={item.ask} botName={botName(item.ask.botId)} />
             ) : item.kind === 'login' ? (
               <LoginCard request={item.request} botName={botName(item.request.botId)} />
             ) : (
@@ -385,26 +396,33 @@ function Welcome({ name, userName }: { name: string; userName: string }) {
       </View>
       <Text style={[text.small, { color: c.muted }]}>연결하면 더 많은 걸 할 수 있어요</Text>
       {CONNECT_CARDS.map((card) => (
-        <View key={card.key} style={{ borderWidth: 1, borderColor: c.line, borderRadius: radius.card, padding: space.lg, gap: space.xs, backgroundColor: c.surface }}>
+        <Pressable
+          key={card.key}
+          accessibilityRole="button"
+          accessibilityLabel={`${card.title} 연결하러 가기`}
+          onPress={() => router.push('/connections')}
+          style={({ pressed }) => ({ borderWidth: 1, borderColor: c.line, borderRadius: radius.card, padding: space.lg, gap: space.xs, backgroundColor: c.surface, opacity: pressed ? 0.7 : 1 })}
+        >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={[text.heading, { color: c.ink }]}>{card.title}</Text>
-            <Text style={[text.small, { color: c.muted }]}>곧 연결할 수 있어요</Text>
+            <Text style={[text.small, { color: c.accent, fontWeight: '600' }]}>연결하기</Text>
           </View>
           <Text style={[text.small, { color: c.muted }]}>{card.body}</Text>
-        </View>
+        </Pressable>
       ))}
     </View>
   );
 }
 
-/** 메시지, 맡긴 일, 승인·로그인·브라우저 도움 요청을 시간 순으로 늘어놓고, 저장을 기다리는 내 메시지와 쓰는 중인 답을 뒤에 붙인다. */
-function toRows(thread: Thread, approvals: ApprovalEntry[], logins: LoginEntry[], handoffs: Handoff[], sending: Sending | null): Row[] {
+/** 메시지, 맡긴 일, 승인·로그인·브라우저 도움 요청·묻기 카드를 시간 순으로 늘어놓고, 저장을 기다리는 내 메시지와 쓰는 중인 답을 뒤에 붙인다. */
+function toRows(thread: Thread, approvals: ApprovalEntry[], logins: LoginEntry[], handoffs: Handoff[], asks: Ask[], sending: Sending | null): Row[] {
   const items: { at: number; row: Row }[] = [
     ...thread.messages.map((m) => ({ at: m.createdAt, row: { kind: 'msg', key: `m-${m.id}`, role: m.role, text: m.text } as Row })),
     ...Object.values(thread.tasks).map((t) => ({ at: t.createdAt, row: { kind: 'task', key: `task-${t.id}`, task: t } as Row })),
     ...approvals.map((a) => ({ at: a.createdAt, row: { kind: 'approval', key: `approval-${a.id}`, approval: a } as Row })),
     ...logins.map((r) => ({ at: r.createdAt, row: { kind: 'login', key: `login-${r.id}`, request: r } as Row })),
     ...handoffs.map((h) => ({ at: h.createdAt, row: { kind: 'handoff', key: `handoff-${h.id}`, handoff: h } as Row })),
+    ...asks.map((a) => ({ at: a.createdAt, row: { kind: 'ask', key: `ask-${a.id}`, ask: a } as Row })),
   ];
   const rows = items.sort((a, b) => a.at - b.at).map((i) => i.row);
   // 이벤트 채널로 저장된 메시지가 먼저 왔으면 같은 말풍선을 두 번 보이지 않는다.
