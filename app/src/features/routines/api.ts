@@ -38,7 +38,7 @@ export const routinesApi = {
   list: (token: string, botId?: string) =>
     request<{ routines: Routine[] }>(`/v1/routines${botId ? `?botId=${encodeURIComponent(botId)}` : ''}`, { token }),
   /** 봇마다 10개, 회원 전체 20개까지(넘으면 409 too_many_routines) */
-  create: (token: string, body: RoutineInput & { botId: string }) =>
+  create: (token: string, body: RoutineInput & { botId: string; kind?: RoutineKind }) =>
     request<{ routine: Routine }>('/v1/routines', { method: 'POST', body, token }),
   /** 준 항목만 바꾼다. 일정·켜기·끝나는 때가 바뀌면 서버가 다음 때를 다시 정한다(더 돌 일이 없으면 꺼진다). */
   update: (token: string, id: number, body: Partial<RoutineInput & { enabled: boolean }>) =>

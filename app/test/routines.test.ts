@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { Routine, RoutineRun } from '../src/features/routines/api.ts';
 import { changedFields, draftFromRoutine, emptyDraft, normalizeTime, type RoutineDraft, validateRoutine } from '../src/features/routines/form.ts';
 import { describeSchedule, formatUpcoming, hasRunning, nextText, routineRows, runSummary } from '../src/features/routines/format.ts';
-import { assistantChecks, checksOn, describeQuiet, validateSettings } from '../src/features/settings/form.ts';
+import { assistantChecks, checksOn, checksToChange, DEFAULT_CHECK, describeQuiet, validateSettings } from '../src/features/settings/form.ts';
 
 const now = new Date(2026, 11, 8, 15, 0).getTime();
 const routine = (extra: Partial<Routine> = {}): Routine => ({
@@ -153,4 +153,15 @@ test('비서가 먼저 알려 주기는 비서의 알아서 확인 예약만 보
   assert.equal(checksOn(checks), true);
   assert.equal(checksOn(checks.map((r) => ({ ...r, enabled: false }))), false);
   assert.equal(checksOn([]), false);
+});
+
+test('먼저 알려 주기: 원하는 값과 다른 예약만 보내고, 없으면 비서의 확인 예약을 새로 만든다', () => {
+  const list = [routine({ id: 1, kind: 'check', enabled: true }), routine({ id: 2, kind: 'check', enabled: false })];
+  // 일부만 켜진 뒤 다시 켜면 꺼진 것만 보낸다(켜진 것을 끄지 않는다).
+  assert.deepEqual(checksToChange(list, true).map((r) => r.id), [2]);
+  assert.deepEqual(checksToChange(list, false).map((r) => r.id), [1]);
+  assert.equal(DEFAULT_CHECK.botId, 'assistant');
+  assert.equal(DEFAULT_CHECK.kind, 'check');
+  assert.equal(DEFAULT_CHECK.quiet, true);
+  assert.deepEqual(DEFAULT_CHECK.schedule, { kind: 'interval', minutes: 15 });
 });

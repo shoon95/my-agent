@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -47,18 +46,14 @@ function Proactive() {
     <View style={{ gap: space.md }}>
       {p.routines === null ? (
         p.failed ? <LoadFailed message="예약을 불러오지 못했어요." onRetry={p.reload} /> : <ActivityIndicator color={c.accent} />
-      ) : p.routines.length ? (
+      ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <Text style={[text.heading, { color: c.ink, flex: 1 }]}>켜기</Text>
           <Toggle label="비서가 먼저 알려 주기 켜기" value={p.on} onChange={(v) => void p.set(v)} disabled={p.saving} />
         </View>
-      ) : (
-        <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-          <Text style={[text.small, { color: c.muted }]}>비서의 "알아서 확인" 예약이 없어 먼저 알려 줄 수 없어요. 예약 화면에서 만들 수 있어요.</Text>
-          <Button label="예약 보기" variant="outline" onPress={() => router.push('/routines')} />
-        </View>
       )}
       <ErrorText message={p.error} />
+      {p.retry ? <Button label="다시 시도" variant="outline" onPress={() => void p.retry?.()} loading={p.saving} /> : null}
       <View style={{ gap: space.xs }}>
         <Text style={[text.heading, { color: c.ink }]}>보는 것</Text>
         {WATCHES.map((w) => (

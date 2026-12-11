@@ -7,6 +7,7 @@ import { useThreadApprovals } from '@/features/approvals/hooks';
 import type { ApprovalEntry } from '@/features/approvals/state';
 import { AskCard } from '@/features/asks/AskCard';
 import { type Ask, useThreadAsks } from '@/features/asks/hooks';
+import { shownAskStatus } from '@/features/asks/state';
 import { AssistantPicker } from '@/features/chat/AssistantPicker';
 import type { Handoff } from '@/features/browser/api';
 import { HandoffCard } from '@/features/browser/HandoffCard';
@@ -21,6 +22,7 @@ import { useAuth } from '@/features/auth/auth';
 import { useBotNames, useChat, useThread } from '@/features/chat/chat';
 import { isBusy, lastMessage, type SendFailure, sendFailure, type Thread } from '@/features/chat/state';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
+import { useNow } from '@/shared/ui/useNow';
 
 type Row =
   | { kind: 'msg'; key: string; role: 'user' | 'assistant'; text: string; pending?: boolean }
@@ -88,7 +90,9 @@ export function ChatView({ botId }: { botId: string }) {
   const loginWaiting = logins.some((r) => r.status === 'pending');
   const loggingIn = logins.some((r) => r.status === 'answered');
   const helpWaiting = handoffs.some((h) => h.status === 'pending' || h.status === 'active');
-  const askWaiting = asks.some((a) => a.status === 'pending');
+  // 서버는 만료될 때 알리지 않으니, 카드와 같이 만료 시각을 보고 판단한다(기다리는 카드가 있을 때만 시각을 다시 잰다).
+  const askNow = useNow(asks.some((a) => a.status === 'pending'));
+  const askWaiting = asks.some((a) => shownAskStatus(a, askNow) === 'pending');
   const subtitle = waiting ? '승인을 기다리는 중' : askWaiting ? '질문에 답을 기다리는 중' : helpWaiting ? '브라우저 도움을 기다리는 중' : loginWaiting ? '로그인을 기다리는 중' : loggingIn ? '로그인하는 중…' : busy ? '답을 쓰는 중…' : isAssistant ? `${owner} · 눌러서 바꾸기` : (bot?.title ?? '');
 
   return (

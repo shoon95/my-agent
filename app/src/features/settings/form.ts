@@ -27,5 +27,23 @@ export function describeQuiet(s: Settings): string {
 /** 비서가 먼저 알려 주기에 쓰는 예약: 비서의 "알아서 확인"(check) 예약 */
 export const assistantChecks = (routines: Routine[]) => routines.filter((r) => r.botId === 'assistant' && r.kind === 'check');
 
+/**
+ * 비서의 확인 예약이 없을 때 켜기로 새로 만드는 예약. 서버의 기본 예약(server/src/modules/routines/store.ts의
+ * EXAMPLE_ROUTINES "알아서 확인")과 같은 이름·지시·간격이다.
+ */
+export const DEFAULT_CHECK = {
+  botId: 'assistant',
+  kind: 'check' as const,
+  name: '알아서 확인',
+  instruction:
+    '새 소식(다른 봇과의 대화, 맡긴 일의 결과, 실패, 기다리는 승인)과 기억을 보고 지금 먼저 알려 줄 일이 있을 때만 짧게 말해 줘. 없으면 조용히 넘어가.',
+  schedule: { kind: 'interval' as const, minutes: 15 },
+  quiet: true,
+  endAt: null,
+};
+
+/** 바꿀 예약: 이미 원하는 값인 예약은 건드리지 않는다(일부만 바뀐 뒤 다시 눌러도 남은 것만 보낸다). */
+export const checksToChange = (routines: Routine[], enabled: boolean) => routines.filter((r) => r.enabled !== enabled);
+
 /** 하나라도 켜져 있으면 켜짐 */
 export const checksOn = (routines: Routine[]) => routines.some((r) => r.enabled);

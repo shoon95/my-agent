@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/features/auth/auth';
 import { errorCode } from '@/features/browser/input';
 import { useChat } from '@/features/chat/chat';
@@ -40,7 +40,17 @@ export function useAskAnswer(id: number, botId: string) {
   return { answer, sending, error };
 }
 
+/**
+ * 봇 대화에 보일 카드. 대화를 열거나 다시 연결되면 그 봇의 기다리는 카드를 읽어 넣는다
+ * (전체 목록은 최신 50장까지라 오래된 카드가 빠질 수 있다. 봇마다 기다리는 카드는 몇 장뿐이라 한 번에 읽힌다).
+ */
 export function useThreadAsks(botId: string) {
-  const { state } = useChat();
+  const { token } = useAuth();
+  const { state, dispatch } = useChat();
+  const at = state.epoch;
+  useEffect(() => {
+    if (!token) return;
+    asksApi.list(token, { status: 'pending', botId }).then(({ asks }) => dispatch({ type: 'asks', epoch: at, asks }), () => {});
+  }, [token, botId, at, dispatch]);
   return useMemo(() => threadAsks(state.asks, botId), [state.asks, botId]);
 }
