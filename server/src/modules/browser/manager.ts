@@ -366,9 +366,14 @@ export class BrowserProfile {
       // 사람이 글을 친 뒤로는 입력마다 포커스된 칸의 실제 값을 읽는다
       // (방향키로 옮겨 중간에 넣거나, Delete로 지우거나, 스크롤한 뒤 같은 칸을 고치면 친 조각과 칸의 값이 다르다).
       if (this.typedAny) {
-        const v = (await readField(page)) ?? '';
-        if (leave) this.base = v;
-        this.field = v;
+        const v = await readField(page);
+        // 포커스된 칸을 찾지 못했으면(페이지가 포커스를 칸 밖으로 옮겼거나 제때 읽지 못함) 칸을 떠난 것으로 보고
+        // 직전에 읽어 둔 고친 값을 먼저 가린다. 빈 칸을 실제로 읽은 것('')과는 다르다.
+        if (v === undefined) this.leaveField();
+        else {
+          if (leave) this.base = v;
+          this.field = v;
+        }
       }
       // 입력을 넣는 사이 돌려줬으면(release가 먼저 가림을 정했으면) 방금 읽은 값을 바로 가린다.
       // 봇의 다음 읽기는 같은 줄(run)에서 이 입력이 끝난 뒤에 돈다.
@@ -1097,13 +1102,28 @@ function focusedValue(): string | null {
   if (e instanceof HTMLElement && e.isContentEditable) return (e.innerText ?? '').slice(0, 2000);
   return null;
 }
+/** 칸 값을 찾는 최대 시간(응답이 멎은 프레임이 다음 작업을 막지 않게) */
+const FIELD_READ_MS = 1000;
 /**
  * 사람이 입력한 칸의 지금 값. 모든 프레임(바깥 문서 + iframe, 개수 제한 없이)에서 동시에 포커스된 칸을 찾는다.
- * 포커스된 칸은 한 문서에만 있다. 못 찾으면 undefined.
+ * 포커스된 칸은 한 문서에만 있어 처음 찾은 값을 바로 돌려준다. 모든 프레임이 없다고 답했거나 시간이 지나면 undefined.
  */
-async function readField(page: Page): Promise<string | undefined> {
-  const values = await Promise.all(page.frames().map((f) => f.evaluate(focusedValue).catch(() => null)));
-  return values.find((v): v is string => typeof v === 'string');
+function readField(page: Page): Promise<string | undefined> {
+  const frames = page.frames();
+  return new Promise((resolve) => {
+    let left = frames.length;
+    const timer = setTimeout(() => resolve(undefined), FIELD_READ_MS);
+    const done = (v: string | undefined) => {
+      clearTimeout(timer);
+      resolve(v);
+    };
+    if (!left) return done(undefined);
+    for (const f of frames)
+      f.evaluate(focusedValue)
+        .then((v) => typeof v === 'string' && done(v))
+        .catch(() => {})
+        .finally(() => --left === 0 && done(undefined));
+  });
 }
 const STALE = () => new AppError('conflict', 'stale', '페이지가 바뀌었어요. 다시 읽어 주세요.');
 /** 지금 탭의 출처. http·https 페이지가 아니면(about:blank, data: 등 origin이 'null') 로그인 값을 넣지 않게 거절한다. */

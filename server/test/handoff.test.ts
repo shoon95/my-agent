@@ -249,15 +249,20 @@ function fakePage() {
     mouse: { click: async () => {}, wheel: async () => {} },
     evaluate: async (fn?: { name?: string }) =>
       fn?.name === 'focusedValue'
-        ? page.frameField === undefined
+        ? page.frameField === undefined && !page.noFocus
           ? (page.field ?? page.body)
           : null
         : `입력: ${page.frameField ?? page.field ?? page.body}`,
     /** 바깥 문서와 칸이 든 iframe 사이에 둘 빈 프레임 수 */
     emptyFrames: 0,
+    /** 답하지 않는(멎은) 프레임 수 */
+    hungFrames: 0,
+    /** 포커스가 입력 칸 밖에 있다(어느 프레임에도 칸이 없다) */
+    noFocus: false,
     frames: () => [
       page,
       ...Array.from({ length: page.emptyFrames }, () => ({ evaluate: async () => null })),
+      ...Array.from({ length: page.hungFrames }, () => ({ evaluate: () => new Promise(() => {}) })),
       {
         evaluate: async (fn?: { name?: string }) =>
           fn?.name === 'focusedValue' ? (page.frameField ?? null) : '',
@@ -798,4 +803,34 @@ test('미리 채워진 칸을 지나가기만 하면(사람이 고치지 않으�
     await svc.input(id, { type: 'key', key: 'Tab' });
   });
   assert.ok(out.includes('서울'), `고치지 않은 미리 채워진 값까지 가렸다: ${out}`);
+});
+
+test('칸을 고친 뒤 페이지가 포커스를 칸 밖으로 옮겨 칸을 찾지 못해도 직전에 읽은 고친 값(123)을 가린다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    await svc.input(id, { type: 'text', text: '13' });
+    await svc.input(id, { type: 'key', key: 'ArrowLeft' });
+    page.field = '123';
+    await svc.input(id, { type: 'text', text: '2' });
+    page.noFocus = true; // 방향키에 페이지가 포커스를 버튼으로 옮긴다
+    await svc.input(id, { type: 'key', key: 'ArrowRight' });
+  });
+  assert.ok(!out.includes('123'), `포커스가 옮겨진 뒤 고친 값이 남았다: ${out}`);
+});
+
+test('멎은 iframe이 있어도 칸 값을 찾으면 바로, 못 찾아도 정해진 시간 안에 입력을 끝낸다', async () => {
+  const out = await typedThenRead(async (svc, id, page) => {
+    page.hungFrames = 2;
+    page.field = '13';
+    const t0 = Date.now();
+    await svc.input(id, { type: 'text', text: '13' });
+    await svc.input(id, { type: 'key', key: 'ArrowLeft' });
+    page.field = '123';
+    await svc.input(id, { type: 'text', text: '2' });
+    assert.ok(Date.now() - t0 < 900, '찾은 값은 멎은 프레임을 기다리지 않는다');
+    page.noFocus = true;
+    const t1 = Date.now();
+    await svc.input(id, { type: 'click', x: 0.5, y: 0.5 });
+    assert.ok(Date.now() - t1 < 3000, '못 찾아도 시간이 지나면 끝난다');
+  });
+  assert.ok(!out.includes('123'), `값이 남았다: ${out}`);
 });
