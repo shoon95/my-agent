@@ -412,7 +412,14 @@ export interface RoutineChat {
     text: string,
     listener: (e: ChatEvent) => void,
     botId: string,
-    opts: { source: 'routine' | 'webhook'; prompt: string; silentReply?: string; proactive: boolean },
+    opts: {
+      source: 'routine' | 'webhook';
+      prompt: string;
+      silentReply?: string;
+      proactive: boolean;
+      /** prompt에 연결 서비스의 개인 내용(메일·일정, 그것으로 쓴 판단 메모)이 들어 있으면 true */
+      readPrivate?: boolean;
+    },
   ): Promise<unknown>;
 }
 
@@ -582,7 +589,7 @@ export class RoutineScheduler {
     const to = now + AHEAD_EVENT_DAYS * 24 * 60 * 60_000;
     try {
       const items = await this.opts.upcoming(r.userId, bare(r), now, to);
-      return items.filter((i) => i.at < to).map((i) => ({ at: i.at, line: clip(i.line) }));
+      return items.filter((i) => i.at >= now && i.at < to).map((i) => ({ at: i.at, line: clip(i.line) }));
     } catch (e) {
       console.warn(`루틴 ${r.id} 다가오는 일정을 읽지 못했어요:`, (e as Error).name);
       return [];
@@ -609,6 +616,8 @@ export class RoutineScheduler {
   private blocked(r: Owned, now: number): string | null {
     const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
     if (this.busy(r.id)) return '이전 실행이 아직 끝나지 않았어요.';
+    // 같은 봇의 check 루틴은 지난 제안 기록을 함께 쓴다. 하나가 판단·말하기를 마치고 기록을 남긴 뒤에 다음이 판단한다.
+    if (r.kind === 'check' && this.botCheckBusy(r)) return '같은 봇의 다른 살피기가 아직 끝나지 않았어요.';
     // 하루 사용 한도를 다 썼으면 그 까닭을 알리고 건너뛴다.
     const over = this.overBudget(r.userId);
     if (over) return over;
@@ -667,6 +676,16 @@ export class RoutineScheduler {
     return collectNews(this.db, r.userId, seen, now - 1, this.opts.timeZone, r.id).length > 0;
   }
 
+  /** 같은 회원·봇의 다른 check 루틴이 돌고 있는지 */
+  private botCheckBusy(r: Owned): boolean {
+    return !!this.db
+      .prepare(
+        `SELECT 1 FROM routine_runs rr JOIN routines ro ON ro.id = rr.routine_id
+         WHERE ro.user_id = ? AND ro.bot_id = ? AND ro.kind = 'check' AND ro.id != ? AND rr.status = 'running' LIMIT 1`,
+      )
+      .get(r.userId, r.botId, r.id);
+  }
+
   private busy(routineId: number): boolean {
     return !!this.db
       .prepare("SELECT 1 FROM routine_runs WHERE routine_id = ? AND status = 'running'")
@@ -720,12 +739,10 @@ export class RoutineScheduler {
         (a, b) => a.at - b.at,
       ),
     );
-    const ahead = aheadText({
-      now,
-      timeZone: this.opts.timeZone,
-      events,
-      history: pastSuggestions(this.db, r.userId, r.botId, now, this.opts.timeZone),
-    });
+    const history = pastSuggestions(this.db, r.userId, r.botId, now, this.opts.timeZone);
+    const ahead = aheadText({ now, timeZone: this.opts.timeZone, events, history });
+    // 메일·일정 글과, 그것을 보고 쓴 지난 판단 메모·물음이 봇 지시에 들어가면 개인 내용을 읽은 실행으로 보낸다.
+    const readPrivate = outside.length > 0 || events.length > 0 || history.length > 0;
     let v: Verdict = { speak: false };
     try {
       v = (await this.opts.judge?.(r.userId, bare(r), news, ahead)) ?? v;
@@ -747,12 +764,20 @@ export class RoutineScheduler {
     }
     const material = `판단 메모: ${v.about || '(없음)'}\n\n새 소식:\n${news || '- 없음'}\n\n${ahead}`;
     const about = v.about;
-    this.send(r, recId, true, undefined, material, (status) => {
-      if (status !== 'failed') this.markSeen(r.id, until);
-      // 실제로 말했으면(조용히 끝나지 않았으면) 다음 판단이 같은 제안을 되풀이하지 않게 남긴다.
-      if (status === 'done')
-        recordNote(this.db, { userId: r.userId, routineId: r.id, botId: r.botId, about }, this.now());
-    });
+    this.send(
+      r,
+      recId,
+      true,
+      undefined,
+      material,
+      (status) => {
+        if (status !== 'failed') this.markSeen(r.id, until);
+        // 실제로 말했으면(조용히 끝나지 않았으면) 다음 판단이 같은 제안을 되풀이하지 않게 남긴다.
+        if (status === 'done')
+          recordNote(this.db, { userId: r.userId, routineId: r.id, botId: r.botId, about }, this.now());
+      },
+      readPrivate,
+    );
   }
 
   /** 바깥 소식을 읽는 사이 루틴이 지워지거나 꺼지거나 check가 아니게 되거나 봇이 바뀌었는지 */
@@ -802,6 +827,7 @@ export class RoutineScheduler {
     event?: HookEvent,
     news?: string,
     settled?: (status: RoutineRunStatus) => void,
+    readPrivate = false,
   ): RoutineRun {
     let last: Run | undefined;
     let done: Promise<unknown>;
@@ -819,6 +845,7 @@ export class RoutineScheduler {
           prompt: news === undefined ? routinePrompt(r, event?.material) : routinePrompt(r, news, 'news'),
           silentReply: r.quiet ? SILENT_REPLY : undefined,
           proactive,
+          ...(readPrivate ? { readPrivate } : {}),
         },
       );
     } catch (e) {

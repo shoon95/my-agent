@@ -151,10 +151,12 @@ test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모�
         timeZone: SEOUL,
         nextPageToken: 'p2',
         items: [
-          { summary: '가족 모임', start: { date: '2026-09-25' }, location: '본가' },
+          { summary: '가족 모임', start: { date: '2026-09-15' }, location: '본가' },
           { summary: '치과', start: { dateTime: '2026-09-02T15:00:00+09:00' } },
           { summary: '취소됨', status: 'cancelled', start: { dateTime: '2026-09-03T10:00:00+09:00' } },
           { summary: '시작 모름' },
+          { summary: '이미 시작한 출장', start: { date: '2026-08-31' } },
+          { summary: '기간 끝', start: { dateTime: new Date(NOON + 21 * DAY).toISOString() } },
         ],
       });
     },
@@ -164,11 +166,11 @@ test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모�
     items.map((i) => i.line),
     [
       '일정 "치과" 2026-09-02T15:00:00+09:00',
-      '일정 "가족 모임" 2026-09-25 장소 본가',
+      '일정 "가족 모임" 2026-09-15 장소 본가',
       '일정이 더 있어요(뒤쪽은 생략)',
     ],
   );
-  assert.equal(items[1].at, Date.UTC(2026, 8, 24, 15));
+  assert.equal(items[1].at, Date.UTC(2026, 8, 14, 15));
   const q = urls[0].searchParams;
   assert.deepEqual(
     [q.get('timeMin'), q.get('timeMax'), q.get('orderBy'), q.get('singleEvents')],
@@ -192,14 +194,21 @@ function setup(o: { speak: boolean; reply?: boolean; upcoming?: RoutineScheduler
   );
   const aheads: string[] = [];
   const prompts: string[] = [];
+  const privates: boolean[] = [];
   let now = NOON;
   const s = new RoutineScheduler(db, {
     timeZone: SEOUL,
     now: () => now,
     upcoming: o.upcoming,
     chat: () => ({
-      send: (_t: string, listener: (e: ChatEvent) => void, _b: string, opts: { prompt: string }) => {
+      send: (
+        _t: string,
+        listener: (e: ChatEvent) => void,
+        _b: string,
+        opts: { prompt: string; readPrivate?: boolean },
+      ) => {
         prompts.push(opts.prompt);
+        privates.push(opts.readPrivate === true);
         listener({ type: 'run', run: { id: 7, status: 'queued' } as Run });
         listener({
           type: 'run',
@@ -220,7 +229,7 @@ function setup(o: { speak: boolean; reply?: boolean; upcoming?: RoutineScheduler
     await s.tick();
     await s.idle();
   };
-  return { db, r, aheads, prompts, run };
+  return { db, r, store, aheads, prompts, privates, run };
 }
 
 test('check 루틴: 새 소식이 없어도 다가오는 공휴일·일정을 판단에 넘기고, 말하면 봇 자료에도 넣는다', async () => {
@@ -304,4 +313,31 @@ test('judgeCheck: 앞일 자료를 경계 표시 안에 넣고, 미리 챙길 �
   assert.match(inside, /2026-09-25\(금\) 추석/);
   assert.match(call.systemPrompt, /명절·연휴 교통편 예매/);
   assert.match(call.systemPrompt, /지난번에 먼저 알렸거나 물은 일/);
+});
+
+test('check 루틴: 일정·지난 제안을 지시에 넣으면 개인 내용을 읽은 실행으로 보내고, 공휴일뿐이면 그러지 않는다', async () => {
+  const withEvents = setup({ speak: true, upcoming: async () => [{ at: NOON + DAY, line: '일정 "치과"' }] });
+  await withEvents.run(NOON);
+  assert.deepEqual(withEvents.privates, [true]);
+
+  const plain = setup({ speak: true });
+  await plain.run(NOON);
+  // 처음엔 공휴일뿐이라 올리지 않는다. 말한 뒤에는 지난 판단 메모가 들어가 올린다.
+  await plain.run(NOON + 4 * 60 * MIN);
+  assert.deepEqual(plain.privates, [false, true]);
+});
+
+test('check 루틴: 같은 봇의 다른 살피기가 돌고 있으면 건너뛰어 같은 지난 기록으로 두 번 판단하지 않는다', async () => {
+  const t = setup({ speak: true });
+  const second = t.store.create(
+    'assistant',
+    { name: '또 살피기', kind: 'check', instruction: '봐 줘', schedule: { kind: 'interval', minutes: 30 } },
+    NOON - 30 * MIN,
+  );
+  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON, second.id);
+  await t.run(NOON);
+  assert.equal(t.aheads.length, 1);
+  const [h] = t.store.history(second.id) ?? [];
+  assert.equal(h?.status, 'skipped');
+  assert.match(h?.note ?? '', /같은 봇의 다른 살피기/);
 });

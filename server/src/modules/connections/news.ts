@@ -180,6 +180,7 @@ const MAX_UPCOMING = 30;
 /**
  * from <= 시작 < to 인 다가오는 일정(취소된 것은 빼고 시작이 이른 것부터). 앞일을 내다보는 판단 자료다.
  * at은 시작 시각이다(종일 일정은 캘린더 시간대의 그날 0시). 더 있으면 끝에 한 줄로 알린다.
+ * Google의 timeMin은 끝나는 시각으로 거르므로, 이미 시작해 아직 끝나지 않은 일정은 여기서 뺀다.
  */
 export async function upcomingEvents(
   deps: GoogleDeps,
@@ -206,7 +207,7 @@ export async function upcomingEvents(
     const e = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     if (e.status === 'cancelled') continue;
     const at = endAt(e.start, calendarZone);
-    if (!Number.isFinite(at)) continue;
+    if (!Number.isFinite(at) || at < from || at >= to) continue;
     const place = clip(e.location);
     items.push({
       at,
