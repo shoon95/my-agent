@@ -27,7 +27,7 @@ import { ChatService } from './modules/chat/service.ts';
 import { toSse } from './modules/chat/sse.ts';
 import type { Lookup } from './modules/connections/address.ts';
 import { connectionKit } from './modules/connections/kit.ts';
-import { autoRead, googleNews } from './modules/connections/news.ts';
+import { autoRead, googleNews, upcomingEvents } from './modules/connections/news.ts';
 import { PendingLogins } from './modules/connections/oauth.ts';
 import { registerConnectionRoutes } from './modules/connections/routes.ts';
 import { ConnectionStore } from './modules/connections/store.ts';
@@ -367,8 +367,30 @@ export function createApp(
       );
       return all.flat();
     },
+    // check 루틴이 앞일을 내다볼 때 보는 다가오는 일정: 그 봇에 연결된 켜진 Google 계정의 캘린더.
+    // 새 소식과 같은 규칙으로, 봇 설정에서 캘린더 읽기를 승인(ask)이나 막기(block)로 둔 계정은 읽지 않는다.
+    upcoming: async (userId, routine, from, to) => {
+      const u = accounts.user(userId);
+      if (!u) return [];
+      const s = scope(u);
+      const grants = s.bots.get(routine.botId)?.tools ?? [];
+      const all = await Promise.all(
+        (await s.connections.forRun([routine.botId])).map((c) =>
+          c.google && autoRead(grants, c.id).calendar
+            ? upcomingEvents(c.google, from, to, config.timezone).catch((e) => {
+                console.warn(
+                  '다가오는 일정을 읽지 못했어요:',
+                  (e as { code?: string }).code ?? (e as Error).name,
+                );
+                return [];
+              })
+            : [],
+        ),
+      );
+      return all.flat().sort((a, b) => a.at - b.at);
+    },
     // check 루틴: 가벼운 모델이 새 소식과 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.
-    judge: async (userId, routine, news) => {
+    judge: async (userId, routine, news, ahead) => {
       const u = accounts.user(userId);
       if (!u) return { speak: false };
       const s = scope(u);
@@ -385,6 +407,7 @@ export function createApp(
         },
         routine,
         news,
+        ahead,
       );
     },
   });

@@ -1,0 +1,307 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { RunOptions } from '../src/adapters/claude/runner.ts';
+import { CALENDAR_API, type GoogleDeps } from '../src/adapters/google/api.ts';
+import { openDb } from '../src/infra/db.ts';
+import type { ChatEvent } from '../src/modules/chat/events.ts';
+import { upcomingEvents } from '../src/modules/connections/news.ts';
+import { Store } from '../src/modules/messages/store.ts';
+import { aheadText, localDate, pastSuggestions, recordNote } from '../src/modules/routines/ahead.ts';
+import { judgeCheck } from '../src/modules/routines/check.ts';
+import { holidayLine, holidaysAhead, koreanHolidays } from '../src/modules/routines/holidays.ts';
+import {
+  type Routine,
+  RoutineScheduler,
+  type RoutineSchedulerOptions,
+  RoutineStore,
+} from '../src/modules/routines/store.ts';
+import type { Run } from '../src/modules/runs/store.ts';
+import { FakeRunner } from './fake-runner.ts';
+
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+const SEOUL = 'Asia/Seoul';
+/** 서울 2026-09-01 12:00. 추석(9/24~26)이 45일 안에 있다. */
+const NOON = Date.UTC(2026, 8, 1, 3);
+
+const dates = (year: number, name: RegExp) =>
+  koreanHolidays(year)
+    .filter((h) => name.test(h.name))
+    .map((h) => h.date);
+
+test('공휴일: 설날·추석·부처님오신날은 음력으로 구하고, 2026년 대체공휴일이 맞다', () => {
+  assert.deepEqual(dates(2026, /^설날/), ['2026-02-16', '2026-02-17', '2026-02-18']);
+  assert.deepEqual(dates(2026, /^추석/), ['2026-09-24', '2026-09-25', '2026-09-26']);
+  assert.deepEqual(dates(2026, /^부처님/), ['2026-05-24']);
+  assert.deepEqual(dates(2026, /^대체/), ['2026-03-02', '2026-05-25', '2026-08-17', '2026-10-05']);
+  // 현충일(토)·신정은 대체공휴일이 없다.
+  assert.equal(dates(2026, /^현충일/).length, 1);
+});
+
+test('공휴일: 설 연휴의 일요일, 토·일요일과 겹친 국경일, 추석과 겹친 개천절은 다음 첫 평일을 쉰다', () => {
+  // 2027 설 연휴 2/6(토)~2/8(월)에 일요일이 있다. 광복절(일)·개천절(일)·한글날(토)·성탄절(토)
+  assert.deepEqual(dates(2027, /^대체/), [
+    '2027-02-09',
+    '2027-08-16',
+    '2027-10-04',
+    '2027-10-11',
+    '2027-12-27',
+  ]);
+  // 2028 추석 연휴 10/2~10/4가 개천절(10/3)과 겹친다: 하루만 더 쉰다.
+  assert.deepEqual(dates(2028, /^대체/), ['2028-10-05']);
+  // 설날 연휴가 해를 넘어 1월에 걸쳐도 그해 것만 돌려준다.
+  assert.ok(koreanHolidays(2028).every((h) => h.date.startsWith('2028-')));
+});
+
+test('공휴일: 오늘부터 며칠 안의 것만, 해를 넘겨서도 고르고 요일을 붙인다', () => {
+  assert.deepEqual(holidaysAhead('2026-12-20', 14).map(holidayLine), [
+    '- 2026-12-25(금) 성탄절',
+    '- 2027-01-01(금) 신정',
+  ]);
+  assert.deepEqual(
+    holidaysAhead('2026-09-25', 1).map((h) => h.name),
+    ['추석'],
+  );
+  assert.equal(localDate(Date.UTC(2026, 11, 31, 16), SEOUL), '2027-01-01');
+});
+
+function db1() {
+  const db = openDb(':memory:');
+  db.exec(
+    "INSERT INTO users(email, name, password_hash, created_at) VALUES ('x@example.invalid', 'x', 'h', 0)",
+  );
+  return db;
+}
+
+function addAsk(
+  db: ReturnType<typeof db1>,
+  at: number,
+  question: string,
+  status: string,
+  answer: number | null,
+) {
+  db.prepare(
+    `INSERT INTO asks(user_id, bot_id, question, options, status, answer, created_at, expires_at)
+     VALUES (1, 'assistant', ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    question,
+    JSON.stringify([{ label: '예매해 줘' }, { label: '괜찮아' }]),
+    status,
+    answer,
+    at,
+    at + DAY,
+  );
+}
+
+test('지난 제안: 30일 안의 그 봇 기록만 먼저 알린 것과 물음·답으로 오래된 것부터 보여 준다', () => {
+  const db = db1();
+  recordNote(
+    db,
+    { userId: 1, routineId: 1, botId: 'assistant', about: '추석 기차표 예매를 물어봄' },
+    NOON - 3 * DAY,
+  );
+  recordNote(db, { userId: 1, routineId: 1, botId: 'assistant', about: '31일 전이라 빠짐' }, NOON - 31 * DAY);
+  recordNote(db, { userId: 1, routineId: 2, botId: 'researcher', about: '다른 봇' }, NOON - DAY);
+  addAsk(db, NOON - 3 * DAY + MIN, '추석 기차표 예매할까요?', 'answered', 1);
+  addAsk(db, NOON - 2 * DAY, '선물 알아볼까요?', 'pending', null);
+  addAsk(db, NOON - 2 * MIN, '방금 물음', 'pending', null);
+  const lines = pastSuggestions(db, 1, 'assistant', NOON, SEOUL);
+  assert.equal(lines.length, 4);
+  assert.match(lines[0], /먼저 알림: 추석 기차표 예매를 물어봄$/);
+  assert.match(lines[1], /물음: "추석 기차표 예매할까요\?" → 답: "괜찮아"$/);
+  // 하루가 지난 기다림은 만료로 본다.
+  assert.match(lines[2], /물음: "선물 알아볼까요\?" → 답 없이 만료됨$/);
+  assert.match(lines[3], /물음: "방금 물음" → 답을 기다리는 중$/);
+});
+
+test('지난 제안: 먼저 알린 기록은 90일이 지나면 새로 남길 때 지운다', () => {
+  const db = db1();
+  recordNote(db, { userId: 1, routineId: 1, botId: 'assistant', about: '오래됨' }, NOON - 91 * DAY);
+  recordNote(db, { userId: 1, routineId: 1, botId: 'assistant', about: '새것' }, NOON);
+  const rows = db.prepare('SELECT about FROM check_notes').all() as Array<{ about: string }>;
+  assert.deepEqual(
+    rows.map((r) => r.about),
+    ['새것'],
+  );
+});
+
+test('앞일 자료: 공휴일·일정·지난 제안 세 칸을 두고, 없으면 없음으로 적는다', () => {
+  const text = aheadText({
+    now: NOON,
+    timeZone: SEOUL,
+    events: [{ at: NOON + DAY, line: '일정 "치과" 2026-09-02T15:00:00+09:00' }],
+    history: [],
+  });
+  assert.match(
+    text,
+    /다가오는 공휴일\(오늘부터 45일\):\n- 2026-09-24\(목\) 추석 연휴\n- 2026-09-25\(금\) 추석/,
+  );
+  assert.match(text, /다가오는 일정\(오늘부터 21일, 연결한 캘린더\):\n- 일정 "치과"/);
+  assert.match(text, /이 봇이 먼저 알린 것과 보낸 물음\(오래된 것부터\):\n- 없음$/);
+});
+
+test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모름은 빼고, 더 있으면 알린다', async () => {
+  const urls: URL[] = [];
+  const deps: GoogleDeps = {
+    token: async () => 'tok',
+    fetch: async (url) => {
+      if (!url.startsWith(CALENDAR_API)) throw new Error(`바깥 주소: ${url}`);
+      urls.push(new URL(url));
+      return Response.json({
+        timeZone: SEOUL,
+        nextPageToken: 'p2',
+        items: [
+          { summary: '가족 모임', start: { date: '2026-09-25' }, location: '본가' },
+          { summary: '치과', start: { dateTime: '2026-09-02T15:00:00+09:00' } },
+          { summary: '취소됨', status: 'cancelled', start: { dateTime: '2026-09-03T10:00:00+09:00' } },
+          { summary: '시작 모름' },
+        ],
+      });
+    },
+  };
+  const items = await upcomingEvents(deps, NOON, NOON + 21 * DAY, SEOUL);
+  assert.deepEqual(
+    items.map((i) => i.line),
+    [
+      '일정 "치과" 2026-09-02T15:00:00+09:00',
+      '일정 "가족 모임" 2026-09-25 장소 본가',
+      '일정이 더 있어요(뒤쪽은 생략)',
+    ],
+  );
+  assert.equal(items[1].at, Date.UTC(2026, 8, 24, 15));
+  const q = urls[0].searchParams;
+  assert.deepEqual(
+    [q.get('timeMin'), q.get('timeMax'), q.get('orderBy'), q.get('singleEvents')],
+    [new Date(NOON).toISOString(), new Date(NOON + 21 * DAY).toISOString(), 'startTime', 'true'],
+  );
+});
+
+/** 30분마다 도는 check 루틴과, 판단에 넘어온 앞일 자료를 남기는 스케줄러 */
+function setup(o: { speak: boolean; reply?: boolean; upcoming?: RoutineSchedulerOptions['upcoming'] }) {
+  const db = db1();
+  const store = new RoutineStore(db, 1, SEOUL);
+  const r = store.create(
+    'assistant',
+    {
+      name: '알아서',
+      kind: 'check',
+      instruction: '알릴 게 있나 봐 줘',
+      schedule: { kind: 'interval', minutes: 30 },
+    },
+    NOON - 30 * MIN,
+  );
+  const aheads: string[] = [];
+  const prompts: string[] = [];
+  let now = NOON;
+  const s = new RoutineScheduler(db, {
+    timeZone: SEOUL,
+    now: () => now,
+    upcoming: o.upcoming,
+    chat: () => ({
+      send: (_t: string, listener: (e: ChatEvent) => void, _b: string, opts: { prompt: string }) => {
+        prompts.push(opts.prompt);
+        listener({ type: 'run', run: { id: 7, status: 'queued' } as Run });
+        listener({
+          type: 'run',
+          run: { id: 7, status: 'done', replyMessageId: o.reply === false ? null : 9 } as Run,
+        });
+        return Promise.resolve();
+      },
+    }),
+    judge: async (_u, _r, _news, ahead) => {
+      aheads.push(ahead);
+      return o.speak ? { speak: true, about: '추석 기차표를 미리 알아볼지 물어봄' } : { speak: false };
+    },
+  });
+  const run = async (at: number) => {
+    now = at;
+    store.update(r.id, { enabled: true }, at);
+    db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(at, r.id);
+    await s.tick();
+    await s.idle();
+  };
+  return { db, r, aheads, prompts, run };
+}
+
+test('check 루틴: 새 소식이 없어도 다가오는 공휴일·일정을 판단에 넘기고, 말하면 봇 자료에도 넣는다', async () => {
+  const seen: Array<[number, number]> = [];
+  const t = setup({
+    speak: true,
+    upcoming: async (_u, _r, from, to) => {
+      seen.push([from, to]);
+      return [
+        { at: NOON + DAY, line: '일정 "치과"' },
+        { at: NOON + 30 * DAY, line: '기간 밖 일정' },
+      ];
+    },
+  });
+  await t.run(NOON);
+  assert.deepEqual(seen, [[NOON, NOON + 21 * DAY]]);
+  assert.match(t.aheads[0], /- 2026-09-25\(금\) 추석/);
+  assert.match(t.aheads[0], /- 일정 "치과"/);
+  assert.doesNotMatch(t.aheads[0], /기간 밖/);
+  assert.match(t.prompts[0], /이미 물었거나 사용자가 거절한 일은 다시 묻지 않는다/);
+  assert.match(t.prompts[0], /- 2026-09-25\(금\) 추석/);
+});
+
+test('check 루틴: 말해서 답을 남겼으면 판단 메모를 남기고, 다음 판단에 지난 제안으로 넘긴다', async () => {
+  const t = setup({ speak: true });
+  await t.run(NOON);
+  await t.run(NOON + 4 * 60 * MIN);
+  assert.match(t.aheads[0], /보낸 물음\(오래된 것부터\):\n- 없음/);
+  assert.match(t.aheads[1], /먼저 알림: 추석 기차표를 미리 알아볼지 물어봄/);
+
+  // 봇이 조용히 끝냈거나(말하지 않음) 판단이 말하지 않기로 하면 남기지 않는다.
+  for (const o of [{ speak: true, reply: false }, { speak: false }]) {
+    const u = setup(o);
+    await u.run(NOON);
+    assert.equal((u.db.prepare('SELECT COUNT(*) AS n FROM check_notes').get() as { n: number }).n, 0);
+  }
+});
+
+test('check 루틴: 다가오는 일정을 읽지 못해도 공휴일과 지난 제안으로 판단한다', async () => {
+  const t = setup({
+    speak: false,
+    upcoming: async () => {
+      throw new Error('연결 끊김');
+    },
+  });
+  await t.run(NOON);
+  assert.equal(t.aheads.length, 1);
+  assert.match(t.aheads[0], /다가오는 일정\(오늘부터 21일, 연결한 캘린더\):\n- 없음/);
+});
+
+test('judgeCheck: 앞일 자료를 경계 표시 안에 넣고, 미리 챙길 일과 지난 제안 기준을 알려 준다', async () => {
+  const runner = new FakeRunner();
+  runner.next = () => [
+    {
+      type: 'done',
+      sessionId: 's',
+      text: 'SILENT',
+      model: 'haiku',
+      costUsd: 0,
+      usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 },
+    },
+  ];
+  const db = db1();
+  await judgeCheck(
+    {
+      runner,
+      model: 'haiku',
+      cwd: '/tmp',
+      timeZone: SEOUL,
+      store: new Store(db, 1),
+      memory: () => '',
+      openTasks: () => [],
+    },
+    { botId: 'assistant', instruction: '봐 줘' } as Routine,
+    '',
+    '다가오는 공휴일(오늘부터 45일):\n- 2026-09-25(금) 추석',
+  );
+  const call = runner.calls[0] as RunOptions;
+  const tag = /<자료-([0-9a-f]{32})>/.exec(call.prompt)?.[1];
+  const inside = call.prompt.split(`<자료-${tag}>`)[1].split(`</자료-${tag}>`)[0];
+  assert.match(inside, /2026-09-25\(금\) 추석/);
+  assert.match(call.systemPrompt, /명절·연휴 교통편 예매/);
+  assert.match(call.systemPrompt, /지난번에 먼저 알렸거나 물은 일/);
+});

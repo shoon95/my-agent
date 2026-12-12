@@ -413,6 +413,16 @@ export const MIGRATIONS: readonly string[] = [
      answered_at INTEGER
    );
    CREATE INDEX asks_user_status ON asks(user_id, status, id);`,
+  // 23: check 루틴이 먼저 알린 기록(판단 메모). 같은 제안을 되풀이하지 않도록 다음 판단에 지난 기록으로 넣는다. 90일 뒤 지운다.
+  `CREATE TABLE check_notes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL,
+     routine_id INTEGER NOT NULL,
+     bot_id TEXT NOT NULL,
+     about TEXT NOT NULL,
+     created_at INTEGER NOT NULL
+   );
+   CREATE INDEX check_notes_bot ON check_notes(user_id, bot_id, created_at);`,
 ];
 
 export type Db = DatabaseSync;
