@@ -5,7 +5,7 @@ import type { Routine, RoutineKind, RoutineRun, RoutineRunStatus, Schedule } fro
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 export const DAY_LABEL = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
-export const KIND_LABEL: Record<RoutineKind, string> = { task: '예약 지시', check: '알아서 확인' };
+export const KIND_LABEL: Record<RoutineKind, string> = { task: '예약 지시', check: '먼저 살피기' };
 
 /** 실행 상태 이름과 색 쓰임(accent: 진행, muted: 끝남, danger: 실패) */
 export const RUN_STATUS: Record<RoutineRunStatus, { label: string; tone: 'accent' | 'muted' | 'danger'; summary: string }> = {

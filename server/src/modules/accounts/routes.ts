@@ -1,7 +1,7 @@
 import type { Config } from '../../infra/config.ts';
 import type { Db } from '../../infra/db.ts';
 import { clientAddress, type Router, readJson } from '../../infra/http/router.ts';
-import { RoutineStore, seedExampleRoutines } from '../routines/store.ts';
+import { ensureAssistantChecks, RoutineStore, seedExampleRoutines } from '../routines/store.ts';
 import { type Accounts, isAdmin, sessionHash, type User } from './service.ts';
 
 /** 회원 경로: 가입, 로그인, 로그아웃, 내 정보. closeSession은 로그아웃한 세션의 이벤트 채널을 닫는다. */
@@ -20,8 +20,9 @@ export function registerAccountRoutes(
   /** 가입. 서버의 가입 코드가 맞아야 한다. 가입하면 바로 이 기기의 세션 토큰을 준다. */
   router.publicPost('/v1/auth/signup', async ({ req }) => {
     const result = await accounts.signup(await readJson(req));
-    // 가입이 끝난 뒤 꺼 둔 예시 루틴을 만든다. 만들다 실패해도 가입은 그대로 성공한다.
+    // 가입이 끝난 뒤 비서의 기본 살피기 루틴(켜짐)과 꺼 둔 예시 루틴을 만든다. 만들다 실패해도 가입은 그대로 성공한다.
     try {
+      ensureAssistantChecks(db, now(), config.timezone, result.user.id);
       seedExampleRoutines(new RoutineStore(db, result.user.id, config.timezone), now());
     } catch (e) {
       console.error('예시 루틴을 만들지 못했어요:', (e as Error).message);

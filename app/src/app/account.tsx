@@ -1,17 +1,27 @@
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { deviceRows } from '@/features/account/format';
 import { useAccount } from '@/features/account/hooks';
+import { HubRow } from '@/features/bots/parts';
+import { describeQuiet } from '@/features/settings/form';
+import { useSettings } from '@/features/settings/hooks';
 import { formatWhen } from '@/shared/format';
 import { radius, space, text, useTheme } from '@/shared/ui/theme';
 import { Button, LoadFailed, ScreenHeader, SectionTitle } from '@/shared/ui/ui';
 import { useNow } from '@/shared/ui/useNow';
 
-/** 계정 화면: 내 정보, 로그인한 기기(이 기기가 맨 위), 이 기기 로그아웃 */
+/** 설정 화면: 내 정보, 알림(방해 금지 시간), 로그인한 기기(이 기기가 맨 위), 이 기기 로그아웃 */
 export default function AccountScreen() {
   const c = useTheme();
   const a = useAccount();
+  const s = useSettings();
+  // 당겨서 새로고침·다시 불러오기는 계정 정보와 방해 금지 시간을 함께 다시 읽는다.
+  const reload = useCallback(() => {
+    a.reload();
+    s.reload();
+  }, [a.reload, s.reload]);
   const now = useNow(true, 60_000);
   const [confirming, setConfirming] = useState(false);
   const devices = a.sessions ? deviceRows(a.sessions, now) : null;
@@ -25,10 +35,10 @@ export default function AccountScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={['top', 'bottom']}>
-      <ScreenHeader title="계정" />
+      <ScreenHeader title="설정" />
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={a.loading} onRefresh={a.reload} tintColor={c.accent} colors={[c.accent]} />}
+        refreshControl={<RefreshControl refreshing={a.loading} onRefresh={reload} tintColor={c.accent} colors={[c.accent]} />}
       >
         {a.failed ? (
           <LoadFailed message={a.sessions ? '새로 불러오지 못했어요. 보이는 내용은 예전 것일 수 있어요.' : '계정 정보를 불러오지 못했어요.'} onRetry={a.reload} />
@@ -47,6 +57,12 @@ export default function AccountScreen() {
             </Text>
           </View>
         ))}
+        <SectionTitle title="알림" />
+        <HubRow
+          label="방해 금지 시간"
+          value={s.settings ? describeQuiet(s.settings) : s.failed ? '불러오지 못했어요' : ''}
+          onPress={() => router.push('/settings')}
+        />
         <SectionTitle title="로그인한 기기" count={devices?.length} />
         {devices?.map((d) => (
           <View

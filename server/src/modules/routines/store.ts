@@ -32,6 +32,15 @@ import {
 export type RoutineKind = 'task' | 'check';
 const KINDS: readonly RoutineKind[] = ['task', 'check'];
 
+/**
+ * 비서가 먼저 살피기는 비서의 기본 동작이다(사용자 결정 2026-12-12). 비서(assistant)의 check 루틴이 그것이고,
+ * 서버가 회원마다 하나를 켜 둔다(ensureAssistantChecks). 사용자 API와 봇 도구(RoutineStore)에는 보이지 않아
+ * 끄거나 지울 수 없다. 스케줄러는 다른 루틴처럼 돌린다.
+ */
+const ASSISTANT_BOT = 'assistant';
+/** RoutineStore에서 빼는 비서의 기본 살피기 루틴 조건(SQL) */
+const VISIBLE = `NOT (bot_id = '${ASSISTANT_BOT}' AND kind = 'check')`;
+
 /** 루틴을 돌리는 것. schedule: 정해 둔 때. webhook: 바깥 서비스가 보낸 웹훅(webhook.ts). */
 export type RoutineTrigger = 'schedule' | 'webhook';
 const TRIGGERS: readonly RoutineTrigger[] = ['schedule', 'webhook'];
@@ -160,6 +169,9 @@ function parseFields(raw: unknown, now: number, creating: boolean): Fields {
   if (o.filter !== undefined) f.filter = parseHookFilter(o.filter);
   if (o.kind !== undefined) {
     if (!KINDS.includes(o.kind as RoutineKind)) bad(`종류(kind)는 ${KINDS.join(', ')} 중 하나예요.`);
+    // 먼저 살피기는 비서의 기본 동작이라 사용자·봇이 새로 만들거나 그 종류로 바꾸지 못한다.
+    if (o.kind === 'check')
+      bad('먼저 살피기는 비서의 기본 동작이라 예약으로 만들 수 없어요. 종류(kind)는 task만 돼요.');
     f.kind = o.kind as RoutineKind;
   }
   if (o.quiet !== undefined) f.quiet = flag(o.quiet, 'quiet');
@@ -185,7 +197,7 @@ function byTrigger(r: Draft, f: Fields): Draft {
   return { ...r, schedule: null, filter: f.filter ?? r.filter ?? { events: [], conditions: [] } };
 }
 
-/** 한 회원의 루틴. 모든 질의에 user_id 조건이 붙는다. */
+/** 한 회원의 루틴. 모든 질의에 user_id 조건이 붙는다. 비서의 기본 살피기 루틴은 없는 것처럼 다룬다(VISIBLE). */
 export class RoutineStore {
   private readonly db: Db;
   private readonly userId: number;
@@ -202,11 +214,12 @@ export class RoutineStore {
 
   list(botId?: string): Routine[] {
     const bot = botId ?? null;
-    return select(this.db, 'user_id = ? AND (? IS NULL OR bot_id = ?)', this.userId, bot, bot).map(bare);
+    const where = `user_id = ? AND (? IS NULL OR bot_id = ?) AND ${VISIBLE}`;
+    return select(this.db, where, this.userId, bot, bot).map(bare);
   }
 
   get(id: number): Routine | undefined {
-    const [r] = select(this.db, 'id = ? AND user_id = ?', id, this.userId);
+    const [r] = select(this.db, `id = ? AND user_id = ? AND ${VISIBLE}`, id, this.userId);
     return r && bare(r);
   }
 
@@ -217,7 +230,9 @@ export class RoutineStore {
   create(botId: string, raw: unknown, now = Date.now()): Routine {
     const f = parseFields(raw, now, true);
     const count = this.db
-      .prepare('SELECT COUNT(*) AS n, COALESCE(SUM(bot_id = ?), 0) AS bot FROM routines WHERE user_id = ?')
+      .prepare(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(bot_id = ?), 0) AS bot FROM routines WHERE user_id = ? AND ${VISIBLE}`,
+      )
       .get(botId, this.userId) as { n: number; bot: number };
     if (count.bot >= MAX_ROUTINES_PER_BOT)
       throw new AppError(
@@ -268,7 +283,8 @@ export class RoutineStore {
   copyAll(fromBotId: string, toBotId: string, now = Date.now()): number {
     let copied = 0;
     for (const { name, kind, instruction, schedule, quiet, endAt, trigger } of this.list(fromBotId)) {
-      if (trigger === 'webhook') continue;
+      // 먼저 살피기(check)는 새로 만들 수 없는 종류라 건너뛴다.
+      if (trigger === 'webhook' || kind === 'check') continue;
       try {
         this.create(toBotId, { name, kind, instruction, schedule, quiet, endAt, enabled: false }, now);
         copied++;
@@ -331,7 +347,9 @@ export class RoutineStore {
   }
 
   remove(id: number): boolean {
-    const r = this.db.prepare('DELETE FROM routines WHERE id = ? AND user_id = ?').run(id, this.userId);
+    const r = this.db
+      .prepare(`DELETE FROM routines WHERE id = ? AND user_id = ? AND ${VISIBLE}`)
+      .run(id, this.userId);
     if (Number(r.changes) > 0) this.vault?.remove(this.userId, hookSecretName(id));
     return Number(r.changes) > 0;
   }
@@ -350,7 +368,7 @@ export class RoutineStore {
   }
 }
 
-/** 가입하면 비서에게 만들어 두는 루틴. 아침 브리핑은 꺼 둔 예시이고, 알아서 확인은 켜 둔다(비서가 먼저 알리는 기본 동작). */
+/** 가입하면 비서에게 꺼 두고 만들어 두는 예시 루틴 */
 export const EXAMPLE_ROUTINES = [
   {
     name: '아침 브리핑',
@@ -359,21 +377,65 @@ export const EXAMPLE_ROUTINES = [
       '오늘 일정, 할 일, 기억해 둔 중요한 일을 짧게 정리해 알려 줘. 알릴 것이 없으면 조용히 넘어가.',
     schedule: { kind: 'daily', time: '08:00' },
   },
-  {
-    name: '알아서 확인',
-    enabled: true,
-    kind: 'check',
-    instruction:
-      '새 소식(다른 봇과의 대화, 맡긴 일의 결과, 실패, 기다리는 승인)과 기억을 보고 지금 먼저 알려 줄 일이 있을 때만 짧게 말해 줘. 없으면 조용히 넘어가.',
-    schedule: { kind: 'interval', minutes: 15 },
-  },
 ] as const;
 
 /** 예시 루틴을 만든다(quiet는 켜서, 켜짐은 예시마다). 같은 이름의 비서 루틴이 이미 있으면 건너뛴다. */
 export function seedExampleRoutines(store: RoutineStore, now = Date.now()): void {
-  const names = new Set(store.list('assistant').map((r) => r.name));
+  const names = new Set(store.list(ASSISTANT_BOT).map((r) => r.name));
   for (const ex of EXAMPLE_ROUTINES)
-    if (!names.has(ex.name)) store.create('assistant', { ...ex, quiet: true }, now);
+    if (!names.has(ex.name)) store.create(ASSISTANT_BOT, { ...ex, quiet: true }, now);
+}
+
+/** 비서의 기본 살피기 루틴(ensureAssistantChecks가 없을 때 만든다) */
+const ASSISTANT_CHECK = {
+  name: '알아서 확인',
+  instruction:
+    '새 소식(다른 봇과의 대화, 맡긴 일의 결과, 실패, 기다리는 승인)과 기억을 보고 지금 먼저 알려 줄 일이 있을 때만 짧게 말해 줘. 없으면 조용히 넘어가.',
+  schedule: { kind: 'interval', minutes: 15 } as Schedule,
+};
+
+/**
+ * 회원마다 비서의 살피기 루틴이 켜진 채로 하나 이상 있게 한다(서버가 뜰 때, 가입할 때). 여러 번 불러도 같다.
+ * - 없으면 ASSISTANT_CHECK로 켜고(quiet) 만든다.
+ * - 있지만 켜져 돌 차례가 있는 것이 하나도 없으면 첫 것을 켜고 끝나는 때를 지운 뒤 다음 때를 일정대로 다시 정한다.
+ *   더 돌 때가 없는 일정(지난 once 등)이면 기본 간격으로 바꾼다.
+ * userId를 주면 그 회원만 본다. 바꾸거나 만든 루틴 수를 돌려준다.
+ */
+export function ensureAssistantChecks(db: Db, now: number, timeZone: string, userId?: number): number {
+  const users = (
+    userId === undefined
+      ? db.prepare('SELECT id FROM users ORDER BY id').all()
+      : db.prepare('SELECT id FROM users WHERE id = ?').all(userId)
+  ) as { id: number }[];
+  let changed = 0;
+  for (const { id } of users) {
+    const checks = select(db, "user_id = ? AND bot_id = ? AND kind = 'check'", id, ASSISTANT_BOT);
+    if (checks.some((r) => r.enabled && r.nextRunAt !== null)) continue;
+    const [first] = checks;
+    const kept = first?.schedule && nextRunAt(first.schedule, now, timeZone);
+    const schedule = kept ? (first.schedule as Schedule) : ASSISTANT_CHECK.schedule;
+    const next = kept || (nextRunAt(schedule, now, timeZone) as number);
+    if (first)
+      db.prepare(
+        'UPDATE routines SET enabled = 1, end_at = NULL, schedule = ?, next_run_at = ?, updated_at = ? WHERE id = ?',
+      ).run(JSON.stringify(schedule), next, now, first.id);
+    else
+      db.prepare(
+        `INSERT INTO routines(user_id, bot_id, name, kind, instruction, schedule, quiet, enabled, end_at, next_run_at,
+           trigger_kind, created_at, updated_at) VALUES (?, ?, ?, 'check', ?, ?, 1, 1, NULL, ?, 'schedule', ?, ?)`,
+      ).run(
+        id,
+        ASSISTANT_BOT,
+        ASSISTANT_CHECK.name,
+        ASSISTANT_CHECK.instruction,
+        JSON.stringify(schedule),
+        next,
+        now,
+        now,
+      );
+    changed++;
+  }
+  return changed;
 }
 
 /**

@@ -40,7 +40,7 @@ export function ChoiceChip(props: { label: string; selected: boolean; onPress: (
   );
 }
 
-/** "알아서 확인"처럼 종류를 구분하는 작은 표시 */
+/** "먼저 살피기"처럼 종류를 구분하는 작은 표시 */
 export function KindTag({ kind }: { kind: Routine['kind'] }) {
   const c = useTheme();
   return (

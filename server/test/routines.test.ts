@@ -7,6 +7,7 @@ import { openDb } from '../src/infra/db.ts';
 import type { ChatService } from '../src/modules/chat/service.ts';
 import { nextRunAt, parseSchedule, type Schedule } from '../src/modules/routines/schedule.ts';
 import {
+  ensureAssistantChecks,
   type Routine,
   type RoutineRun,
   RoutineScheduler,
@@ -442,20 +443,129 @@ test('지금 실행은 조용한 시간을 따르지 않는다', async () => {
   assert.equal(await statuses(r.id), 'done');
 });
 
-test('가입하면 비서에게 예시 루틴 2개가 생기고(알아서 확인만 켜짐), 다시 만들어도 겹치지 않는다', async () => {
+/** 이 회원의 비서 기본 살피기 루틴(API에는 보이지 않는다) */
+const assistantChecks = (userId: number) =>
+  app.db
+    .prepare(
+      `SELECT id, enabled, quiet, schedule, end_at AS endAt, next_run_at AS nextRunAt FROM routines
+       WHERE user_id = ? AND bot_id = 'assistant' AND kind = 'check' ORDER BY id`,
+    )
+    .all(userId) as {
+    id: number;
+    enabled: number;
+    quiet: number;
+    schedule: string;
+    endAt: number | null;
+    nextRunAt: number | null;
+  }[];
+const myId = async (token = me) => (await api<{ user: { id: number } }>('/v1/me', {}, token)).body.user.id;
+
+test('가입하면 비서의 살피기 루틴이 켜진 채 생기고(목록에는 안 보임), 예시 아침 브리핑은 꺼져 있으며 다시 만들어도 겹치지 않는다', async () => {
   const token = await signup('new@example.invalid');
   const list = async () => (await api<{ routines: Routine[] }>('/v1/routines', {}, token)).body.routines;
   const made = await list();
   assert.deepEqual(
     made.map((r) => [r.botId, r.name, r.kind, r.schedule, r.enabled, r.quiet, r.nextRunAt !== null]),
-    [
-      ['assistant', '아침 브리핑', 'task', { kind: 'daily', time: '08:00' }, false, true, false],
-      ['assistant', '알아서 확인', 'check', { kind: 'interval', minutes: 15 }, true, true, true],
-    ],
+    [['assistant', '아침 브리핑', 'task', { kind: 'daily', time: '08:00' }, false, true, false]],
   );
-  const { id } = (await api<{ user: { id: number } }>('/v1/me', {}, token)).body.user;
+  const id = await myId(token);
+  assert.deepEqual(
+    assistantChecks(id).map((r) => [r.enabled, r.quiet, JSON.parse(r.schedule), r.nextRunAt]),
+    [[1, 1, { kind: 'interval', minutes: 15 }, clock + 15 * MIN]],
+  );
   seedExampleRoutines(new RoutineStore(app.db, id, SEOUL), clock);
-  assert.equal((await list()).length, 2);
+  ensureAssistantChecks(app.db, clock, SEOUL);
+  assert.equal((await list()).length, 1);
+  assert.equal(assistantChecks(id).length, 1);
+});
+
+test('비서의 살피기 루틴: 목록에 안 보이고, 보기·고치기·지우기·지금 실행·기록은 404', async () => {
+  const id = await myId();
+  ensureAssistantChecks(app.db, clock, SEOUL, id);
+  const [hidden] = assistantChecks(id);
+  const visible = await create({ schedule: daily });
+  for (const path of ['/v1/routines', '/v1/routines?botId=assistant'])
+    assert.deepEqual(
+      (await api<{ routines: Routine[] }>(path)).body.routines.map((r) => r.id),
+      [visible.id],
+      path,
+    );
+  const at = `/v1/routines/${hidden.id}`;
+  for (const [method, path] of [
+    ['PATCH', at],
+    ['DELETE', at],
+    ['GET', `${at}/runs`],
+    ['POST', `${at}/run`],
+    ['POST', `${at}/webhook/secret`],
+    ['GET', `${at}/webhook/deliveries`],
+  ] as const) {
+    const res = await api<{ error: { code: string } }>(path, {
+      method,
+      body: method === 'PATCH' ? { enabled: false } : undefined,
+    });
+    assert.deepEqual([res.status, res.body.error.code], [404, 'not_found'], `${method} ${path}`);
+  }
+  assert.deepEqual(
+    assistantChecks(id).map((r) => r.enabled),
+    [1],
+    '그대로 켜져 있다',
+  );
+  // 비서에게 보이는 루틴은 따로 10개까지 만들 수 있다(기본 살피기 루틴은 세지 않는다).
+  for (let i = 1; i < 10; i++) assert.equal((await create({ schedule: daily })).botId, 'assistant');
+});
+
+test('kind=check로 만들거나 바꾸면 400 bad_routine. 예전 다른 봇의 check 루틴은 보이고 고치고 지울 수 있다', async () => {
+  const post = await api<{ error: { code: string; message: string } }>('/v1/routines', {
+    method: 'POST',
+    body: { botId: 'assistant', name: '살피기', instruction: '봐 줘', schedule: daily, kind: 'check' },
+  });
+  assert.deepEqual([post.status, post.body.error.code], [400, 'bad_routine']);
+  assert.match(post.body.error.message, /먼저 살피기는 비서의 기본 동작/);
+  const r = await create({ botId: 'researcher', schedule: daily });
+  const patch = (body: unknown) =>
+    api<{ routine: Routine; error: { code: string } }>(`/v1/routines/${r.id}`, { method: 'PATCH', body });
+  const bad = await patch({ kind: 'check' });
+  assert.deepEqual([bad.status, bad.body.error.code], [400, 'bad_routine']);
+  // 예전에 만들어 둔 다른 봇의 check 루틴
+  app.db.prepare("UPDATE routines SET kind = 'check' WHERE id = ?").run(r.id);
+  assert.equal((await routine(r.id)).kind, 'check');
+  assert.equal((await patch({ name: '새 이름' })).body.routine.kind, 'check');
+  assert.equal((await api(`/v1/routines/${r.id}/runs`)).status, 200);
+  assert.equal((await patch({ kind: 'task' })).body.routine.kind, 'task');
+  assert.equal((await api(`/v1/routines/${r.id}`, { method: 'DELETE' })).status, 200);
+});
+
+test('ensureAssistantChecks: 없으면 회원마다 만들고, 꺼졌거나 다음 때가 없으면 다시 켜며, 여러 번 불러도 겹치지 않는다', async () => {
+  const [a, b] = [await myId(), await myId(other)];
+  const users = (app.db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n;
+  assert.equal(
+    ensureAssistantChecks(app.db, clock, SEOUL),
+    users,
+    '루틴을 앞에서 모두 지워서 회원마다 만든다',
+  );
+  assert.equal(ensureAssistantChecks(app.db, clock, SEOUL), 0, '두 번째는 바꿀 것이 없다');
+  assert.deepEqual([assistantChecks(a).length, assistantChecks(b).length], [1, 1]);
+  const [ca] = assistantChecks(a);
+  const [cb] = assistantChecks(b);
+  // a는 꺼지고 끝나는 때가 지났고, b는 켜져 있지만 다음 때가 없다(지난 한 번 실행).
+  app.db
+    .prepare('UPDATE routines SET enabled = 0, end_at = ?, next_run_at = NULL WHERE id = ?')
+    .run(clock - MIN, ca.id);
+  app.db
+    .prepare('UPDATE routines SET schedule = ?, next_run_at = NULL WHERE id = ?')
+    .run(JSON.stringify({ kind: 'once', at: clock - MIN }), cb.id);
+  clock += 5 * MIN;
+  assert.equal(ensureAssistantChecks(app.db, clock, SEOUL), 2);
+  const [fa] = assistantChecks(a);
+  const [fb] = assistantChecks(b);
+  assert.deepEqual([fa.id, fa.enabled, fa.endAt, fa.nextRunAt], [ca.id, 1, null, clock + 15 * MIN]);
+  assert.deepEqual(
+    [fb.id, fb.enabled, JSON.parse(fb.schedule), fb.nextRunAt],
+    [cb.id, 1, { kind: 'interval', minutes: 15 }, clock + 15 * MIN],
+    '더 돌 때가 없는 일정은 기본 간격으로 바꾼다',
+  );
+  assert.equal(ensureAssistantChecks(app.db, clock, SEOUL), 0);
+  assert.equal(assistantChecks(a).length + assistantChecks(b).length, 2);
 });
 
 test('failStale: 서버가 꺼져 running으로 남은 기록은 failed와 사유가 되고, 그 루틴은 다시 돈다', async () => {
