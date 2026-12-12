@@ -210,7 +210,6 @@ test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모�
   );
 });
 
-/** 30분마다 도는 check 루틴과, 판단에 넘어온 앞일 자료를 남기는 스케줄러 */
 /** 비서의 check 루틴. check는 새로 만들 수 없어 task로 만든 뒤 종류만 바꾼다(예전에 만들어 둔 check 루틴). */
 function checkRoutine(
   store: RoutineStore,
@@ -223,6 +222,7 @@ function checkRoutine(
   return store.get(id) as NonNullable<ReturnType<RoutineStore['get']>>;
 }
 
+/** 30분마다 도는 check 루틴과, 판단에 넘어온 앞일 자료를 남기는 스케줄러 */
 function setup(o: {
   speak: boolean;
   reply?: boolean;
