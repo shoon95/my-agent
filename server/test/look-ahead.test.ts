@@ -140,6 +140,35 @@ test('앞일 자료: 공휴일·일정·지난 제안 세 칸을 두고, 없으�
   assert.match(text, /이 봇이 먼저 알린 것과 보낸 물음\(오래된 것부터\):\n- 없음$/);
 });
 
+test('다가오는 일정: 첫 페이지가 모두 걸러져도 더 있다는 안내는 기간 안 시각으로 남아 판단에 들어간다', async () => {
+  const deps: GoogleDeps = {
+    token: async () => 'tok',
+    fetch: async () =>
+      Response.json({
+        timeZone: SEOUL,
+        nextPageToken: 'p2',
+        items: [{ summary: '긴 출장', start: { date: '2026-08-20' } }],
+      }),
+  };
+  const items = await upcomingEvents(deps, NOON, NOON + 21 * DAY, SEOUL);
+  assert.deepEqual(items, [{ at: NOON, line: '일정이 더 있어요(뒤쪽은 생략)' }]);
+  const t = setup({
+    speak: false,
+    upcoming: async (_u, _r, from, to) => upcomingEvents(deps, from, to, SEOUL),
+  });
+  await t.run(NOON);
+  assert.match(t.aheads[0], /- 일정이 더 있어요/);
+});
+
+test('check 루틴: 오늘의 종일 일정(오늘 0시 시작)은 다가오는 일정에 남는다', async () => {
+  const t = setup({
+    speak: false,
+    upcoming: async () => [{ at: Date.UTC(2026, 7, 31, 15), line: '일정 "오늘 종일"' }],
+  });
+  await t.run(NOON);
+  assert.match(t.aheads[0], /- 일정 "오늘 종일"/);
+});
+
 test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모름은 빼고, 더 있으면 알린다', async () => {
   const urls: URL[] = [];
   const deps: GoogleDeps = {
@@ -156,6 +185,8 @@ test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모�
           { summary: '취소됨', status: 'cancelled', start: { dateTime: '2026-09-03T10:00:00+09:00' } },
           { summary: '시작 모름' },
           { summary: '이미 시작한 출장', start: { date: '2026-08-31' } },
+          { summary: '오늘 종일', start: { date: '2026-09-01' } },
+          { summary: '오늘 아침 회의', start: { dateTime: '2026-09-01T09:00:00+09:00' } },
           { summary: '기간 끝', start: { dateTime: new Date(NOON + 21 * DAY).toISOString() } },
         ],
       });
@@ -165,12 +196,13 @@ test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모�
   assert.deepEqual(
     items.map((i) => i.line),
     [
+      '일정 "오늘 종일" 2026-09-01',
       '일정 "치과" 2026-09-02T15:00:00+09:00',
       '일정 "가족 모임" 2026-09-15 장소 본가',
       '일정이 더 있어요(뒤쪽은 생략)',
     ],
   );
-  assert.equal(items[1].at, Date.UTC(2026, 8, 14, 15));
+  assert.equal(items[2].at, Date.UTC(2026, 8, 14, 15));
   const q = urls[0].searchParams;
   assert.deepEqual(
     [q.get('timeMin'), q.get('timeMax'), q.get('orderBy'), q.get('singleEvents')],
@@ -179,7 +211,12 @@ test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모�
 });
 
 /** 30분마다 도는 check 루틴과, 판단에 넘어온 앞일 자료를 남기는 스케줄러 */
-function setup(o: { speak: boolean; reply?: boolean; upcoming?: RoutineSchedulerOptions['upcoming'] }) {
+function setup(o: {
+  speak: boolean;
+  reply?: boolean;
+  upcoming?: RoutineSchedulerOptions['upcoming'];
+  hold?: Promise<void>;
+}) {
   const db = db1();
   const store = new RoutineStore(db, 1, SEOUL);
   const r = store.create(
@@ -219,6 +256,7 @@ function setup(o: { speak: boolean; reply?: boolean; upcoming?: RoutineScheduler
     }),
     judge: async (_u, _r, _news, ahead) => {
       aheads.push(ahead);
+      await o.hold;
       return o.speak ? { speak: true, about: '추석 기차표를 미리 알아볼지 물어봄' } : { speak: false };
     },
   });
@@ -229,7 +267,13 @@ function setup(o: { speak: boolean; reply?: boolean; upcoming?: RoutineScheduler
     await s.tick();
     await s.idle();
   };
-  return { db, r, store, aheads, prompts, privates, run };
+  // 루틴 설정은 그대로 두고 시각만 옮겨 스케줄러를 한 바퀴 돌린다.
+  const tickAt = async (at: number, wait = true) => {
+    now = at;
+    await s.tick();
+    if (wait) await s.idle();
+  };
+  return { db, r, store, aheads, prompts, privates, run, tickAt, idle: () => s.idle() };
 }
 
 test('check 루틴: 새 소식이 없어도 다가오는 공휴일·일정을 판단에 넘기고, 말하면 봇 자료에도 넣는다', async () => {
@@ -327,7 +371,7 @@ test('check 루틴: 일정·지난 제안을 지시에 넣으면 개인 내용�
   assert.deepEqual(plain.privates, [false, true]);
 });
 
-test('check 루틴: 같은 봇의 다른 살피기가 돌고 있으면 건너뛰어 같은 지난 기록으로 두 번 판단하지 않는다', async () => {
+test('check 루틴: 같은 봇의 다른 살피기가 판단·말하기 중이면 건너뛰지 않고 미뤘다가, 그 기록을 보고 판단한다', async () => {
   const t = setup({ speak: true });
   const second = t.store.create(
     'assistant',
@@ -337,7 +381,31 @@ test('check 루틴: 같은 봇의 다른 살피기가 돌고 있으면 건너뛰
   t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON, second.id);
   await t.run(NOON);
   assert.equal(t.aheads.length, 1);
-  const [h] = t.store.history(second.id) ?? [];
-  assert.equal(h?.status, 'skipped');
-  assert.match(h?.note ?? '', /같은 봇의 다른 살피기/);
+  assert.deepEqual(t.store.history(second.id), [], '건너뛴 기록을 남기지 않는다');
+  assert.equal(t.store.get(second.id)?.nextRunAt, NOON + MIN, '한 바퀴 뒤 다시 본다');
+  await t.tickAt(NOON + MIN);
+  assert.equal(t.aheads.length, 2);
+  assert.match(t.aheads[1], /먼저 알림: 추석 기차표를 미리 알아볼지 물어봄/);
+});
+
+test('check 루틴: 판단하는 동안 앞 루틴의 종류를 바꿔도 그 실행이 끝날 때까지 같은 봇의 다음 판단을 미룬다', async () => {
+  let release = () => {};
+  const t = setup({ speak: true, hold: new Promise<void>((r) => (release = r)) });
+  const second = t.store.create(
+    'assistant',
+    { name: '또 살피기', kind: 'check', instruction: '봐 줘', schedule: { kind: 'interval', minutes: 30 } },
+    NOON - 30 * MIN,
+  );
+  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON + 31 * MIN, second.id);
+  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON, t.r.id);
+  await t.tickAt(NOON, false);
+  while (t.aheads.length < 1) await new Promise((r) => setImmediate(r));
+  t.db.prepare("UPDATE routines SET kind = 'task' WHERE id = ?").run(t.r.id);
+  await t.tickAt(NOON + 31 * MIN, false);
+  assert.equal(t.aheads.length, 1, '앞 실행이 끝나기 전에는 판단하지 않는다');
+  assert.equal(t.store.get(second.id)?.nextRunAt, NOON + 32 * MIN);
+  release();
+  await t.idle();
+  await t.tickAt(NOON + 32 * MIN);
+  assert.equal(t.aheads.length, 2);
 });

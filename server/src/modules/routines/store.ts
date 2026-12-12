@@ -116,6 +116,8 @@ export const SILENT_REPLY = '[[조용히]]';
 export const RECENT_CHAT_MS = 20 * 60_000;
 /** check 루틴은 새 소식이 없어도 이만큼 지나면 한 번 살펴본다(기억·대화 속 다가오는 일을 챙기려고). */
 export const SWEEP_MS = 3 * 60 * 60_000;
+/** 같은 봇의 다른 check가 판단·말하기 중일 때 다시 볼 때까지(스케줄러 한 바퀴) */
+const CHECK_RETRY_MS = 60_000;
 const MAX_NAME = 40;
 const MAX_INSTRUCTION = 2000;
 const KEEP_RUNS = 20;
@@ -464,6 +466,11 @@ export class RoutineScheduler {
   private readonly now: () => number;
   private timer: NodeJS.Timeout | undefined;
   private readonly inflight = new Set<Promise<void>>();
+  /**
+   * 회원·봇마다 지금 판단·말하기 중인 check 실행(기록 id, 루틴 id). 같은 봇의 check는 지난 제안 기록을 함께 쓰므로
+   * 하나가 끝나 기록을 남긴 뒤에 다음이 판단한다. 루틴 설정과 상관없이 기록이 닫힐 때(settle) 푼다.
+   */
+  private readonly checking = new Map<string, { recId: number; routineId: number }>();
 
   constructor(db: Db, opts: RoutineSchedulerOptions) {
     this.db = db;
@@ -535,6 +542,13 @@ export class RoutineScheduler {
         .run(until, now, r.id);
       return;
     }
+    // 같은 봇의 다른 check가 판단·말하기 중이면 건너뛰지 않고 잠시 뒤 다시 본다(그 기록을 보고 판단하게).
+    if (r.kind === 'check' && this.otherCheckRunning(r)) {
+      this.db
+        .prepare('UPDATE routines SET next_run_at = ?, updated_at = ? WHERE id = ?')
+        .run(now + CHECK_RETRY_MS, now, r.id);
+      return;
+    }
     // 밀린 실행은 한 번으로 합치고 다음 때는 지금 기준으로 정한다. once는 한 번 돌면 끈다(웹훅 루틴은 다음 때가 없다).
     const s = r.schedule;
     const next = !s || s.kind === 'once' ? null : nextRunAt(s, now, this.opts.timeZone, r.endAt);
@@ -554,6 +568,8 @@ export class RoutineScheduler {
 
   /** 막는 까닭이 있으면 건너뛴 기록을, 없으면 실행을 시작한다. outside는 미리 받아 둔 바깥 새 소식이다. */
   private begin(r: Owned, now: number, outside?: NewsItem[]): void {
+    // 바깥 새 소식을 읽는 사이 같은 봇의 다른 check가 시작했으면 기록 없이 넘긴다(본 때를 적지 않아 다음에 다시 본다).
+    if (r.kind === 'check' && this.otherCheckRunning(r)) return;
     const why = this.blocked(r, now);
     if (why) this.record(r.id, 'skipped', why, now);
     else this.launch(r, now, true, undefined, outside);
@@ -589,7 +605,9 @@ export class RoutineScheduler {
     const to = now + AHEAD_EVENT_DAYS * 24 * 60 * 60_000;
     try {
       const items = await this.opts.upcoming(r.userId, bare(r), now, to);
-      return items.filter((i) => i.at >= now && i.at < to).map((i) => ({ at: i.at, line: clip(i.line) }));
+      // 오늘의 종일 일정은 오늘 0시에 시작하므로 아래 끝은 오늘 0시다(이미 시작한 일정은 upcoming이 뺀다).
+      const today = localDayStart(now, this.opts.timeZone);
+      return items.filter((i) => i.at >= today && i.at < to).map((i) => ({ at: i.at, line: clip(i.line) }));
     } catch (e) {
       console.warn(`루틴 ${r.id} 다가오는 일정을 읽지 못했어요:`, (e as Error).name);
       return [];
@@ -617,7 +635,8 @@ export class RoutineScheduler {
     const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
     if (this.busy(r.id)) return '이전 실행이 아직 끝나지 않았어요.';
     // 같은 봇의 check 루틴은 지난 제안 기록을 함께 쓴다. 하나가 판단·말하기를 마치고 기록을 남긴 뒤에 다음이 판단한다.
-    if (r.kind === 'check' && this.botCheckBusy(r)) return '같은 봇의 다른 살피기가 아직 끝나지 않았어요.';
+    if (r.kind === 'check' && this.otherCheckRunning(r))
+      return '같은 봇의 다른 살피기가 아직 끝나지 않았어요.';
     // 하루 사용 한도를 다 썼으면 그 까닭을 알리고 건너뛴다.
     const over = this.overBudget(r.userId);
     if (over) return over;
@@ -676,14 +695,10 @@ export class RoutineScheduler {
     return collectNews(this.db, r.userId, seen, now - 1, this.opts.timeZone, r.id).length > 0;
   }
 
-  /** 같은 회원·봇의 다른 check 루틴이 돌고 있는지 */
-  private botCheckBusy(r: Owned): boolean {
-    return !!this.db
-      .prepare(
-        `SELECT 1 FROM routine_runs rr JOIN routines ro ON ro.id = rr.routine_id
-         WHERE ro.user_id = ? AND ro.bot_id = ? AND ro.kind = 'check' AND ro.id != ? AND rr.status = 'running' LIMIT 1`,
-      )
-      .get(r.userId, r.botId, r.id);
+  /** 같은 회원·봇의 다른 루틴이 check 판단·말하기 중인지 */
+  private otherCheckRunning(r: Owned): boolean {
+    const held = this.checking.get(`${r.userId}:${r.botId}`);
+    return held !== undefined && held.routineId !== r.id;
   }
 
   private busy(routineId: number): boolean {
@@ -706,7 +721,14 @@ export class RoutineScheduler {
     this.db.prepare('UPDATE routines SET last_run_at = ? WHERE id = ?').run(now, r.id);
     const rec = this.record(r.id, 'running', null, now);
     if (!proactive || r.kind !== 'check') return this.send(r, rec.id, proactive, event);
-    this.track(this.judgeThenSend(r, rec.id, now, outside));
+    this.checking.set(`${r.userId}:${r.botId}`, { recId: rec.id, routineId: r.id });
+    this.track(
+      this.judgeThenSend(r, rec.id, now, outside).catch((e) => {
+        // 판단 흐름이 예외로 끝나도 기록을 running으로 두지 않는다(같은 봇의 다음 check가 막히지 않게).
+        this.settle(rec.id, 'failed', '판단하다 서버 오류가 났어요.');
+        throw e;
+      }),
+    );
     return this.getRun(rec.id) as RoutineRun;
   }
 
@@ -894,6 +916,8 @@ export class RoutineScheduler {
   }
 
   private settle(id: number, status: RoutineRunStatus, note: string | null = null): RoutineRun {
+    // 기록 저장이 실패해도 같은 봇의 다음 check가 영영 막히지 않게 먼저 푼다.
+    for (const [key, held] of this.checking) if (held.recId === id) this.checking.delete(key);
     this.db
       .prepare('UPDATE routine_runs SET status = ?, note = ?, ended_at = ? WHERE id = ?')
       .run(status, note?.slice(0, MAX_NOTE) ?? null, this.now(), id);

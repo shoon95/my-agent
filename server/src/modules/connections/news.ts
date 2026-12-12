@@ -174,13 +174,16 @@ export async function changedEvents(
   return kept;
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+
 /** 다가오는 일정을 판단에 넘기는 수(시작이 이른 것부터) */
 const MAX_UPCOMING = 30;
 
 /**
  * from <= 시작 < to 인 다가오는 일정(취소된 것은 빼고 시작이 이른 것부터). 앞일을 내다보는 판단 자료다.
- * at은 시작 시각이다(종일 일정은 캘린더 시간대의 그날 0시). 더 있으면 끝에 한 줄로 알린다.
+ * at은 시작 시각이다(종일 일정은 캘린더 시간대의 그날 0시). 더 있으면 끝에 한 줄로 알린다(at은 마지막 일정, 없으면 from).
  * Google의 timeMin은 끝나는 시각으로 거르므로, 이미 시작해 아직 끝나지 않은 일정은 여기서 뺀다.
+ * 다만 오늘의 종일 일정은 0시에 시작했어도 오늘 일정이라 남긴다.
  */
 export async function upcomingEvents(
   deps: GoogleDeps,
@@ -207,7 +210,9 @@ export async function upcomingEvents(
     const e = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     if (e.status === 'cancelled') continue;
     const at = endAt(e.start, calendarZone);
-    if (!Number.isFinite(at) || at < from || at >= to) continue;
+    const allDay = typeof (e.start as { date?: unknown } | undefined)?.date === 'string';
+    const started = allDay ? at + DAY_MS <= from : at < from;
+    if (!Number.isFinite(at) || started || at >= to) continue;
     const place = clip(e.location);
     items.push({
       at,
@@ -216,7 +221,7 @@ export async function upcomingEvents(
   }
   items.sort((a, b) => a.at - b.at);
   if (typeof r?.nextPageToken === 'string')
-    items.push({ at: items.at(-1)?.at ?? to, line: '일정이 더 있어요(뒤쪽은 생략)' });
+    items.push({ at: items.at(-1)?.at ?? from, line: '일정이 더 있어요(뒤쪽은 생략)' });
   return items;
 }
 
