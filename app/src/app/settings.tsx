@@ -56,8 +56,8 @@ function Form({ initial, s }: { initial: Settings; s: ReturnType<typeof useSetti
   return (
     <View style={{ gap: space.lg }}>
       <Text style={[text.small, { color: c.muted }]}>
-        이 시간에는 비서와 봇이 먼저 말을 걸지 않아요. 그 사이 생긴 소식과 이 시간에 돌 예약은 시간이 끝나면 챙겨요. 웹훅으로
-        도는 예약은 이 시간에 건너뛰어요. 시작과 끝을 같게 두면 방해 금지 시간이 없어요. 시각은 서버 시간대 기준이에요.
+        이 시간에는 비서와 봇이 먼저 말을 걸지 않아요. 그 사이 생긴 소식과 이 시간에 돌 예약은 시간이 끝나면 챙겨요. 그 전에
+        끝나는 예약과 웹훅으로 도는 예약은 건너뛰어요. 시작과 끝을 같게 두면 방해 금지 시간이 없어요. 시각은 서버 시간대 기준이에요.
       </Text>
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <View style={{ flex: 1 }}>
