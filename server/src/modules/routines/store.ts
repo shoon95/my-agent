@@ -543,7 +543,7 @@ export class RoutineScheduler {
       return;
     }
     if (r.kind === 'check' && this.otherCheckRunning(r)) {
-      this.deferCheck(r, now);
+      this.deferCheck(r, now, r.updatedAt);
       return;
     }
     // 밀린 실행은 한 번으로 합치고 다음 때는 지금 기준으로 정한다. once는 한 번 돌면 끈다(웹훅 루틴은 다음 때가 없다).
@@ -567,7 +567,8 @@ export class RoutineScheduler {
   private begin(r: Owned, now: number, outside?: NewsItem[]): void {
     // 바깥 새 소식을 읽는 사이 같은 봇의 다른 check가 시작했으면 이 판단도 잠시 뒤로 미룬다.
     if (r.kind === 'check' && this.otherCheckRunning(r)) {
-      this.deferCheck(r, now);
+      // fire가 다음 때를 정하며 updated_at을 now로 적었다.
+      this.deferCheck(r, now, now);
       return;
     }
     const why = this.blocked(r, now);
@@ -698,21 +699,21 @@ export class RoutineScheduler {
 
   /**
    * 같은 봇의 다른 check가 판단·말하기 중일 때: 건너뛰지 않고 CHECK_RETRY_MS 뒤에 다시 돌게 한다(그 기록을 보고 판단하게).
-   * 이번이 마지막 실행이라 방금 꺼졌어도 다시 켜서 한 번 돈다. 그때가 끝나는 때(endAt)를 넘으면 건너뛴 기록을 남긴다.
+   * 이번이 마지막 실행이라 방금 꺼졌어도 다시 켜서 한 번 돈다. 그때가 끝나는 때(endAt)를 넘으면 끄고 건너뛴 기록을 남긴다.
+   * seenUpdate는 이 판단을 정할 때 본 루틴의 updated_at이다. 그 뒤 사용자가 루틴을 바꿨으면(바깥 새 소식을 읽는 사이)
+   * 바꾼 설정을 그대로 두고 아무것도 하지 않는다(읽은 소식은 본 때를 적지 않아 다음 실행에서 다시 본다).
    */
-  private deferCheck(r: Owned, now: number): void {
+  private deferCheck(r: Owned, now: number, seenUpdate: number): void {
     const at = now + CHECK_RETRY_MS;
-    if (r.endAt !== null && at > r.endAt) {
-      // 끝나는 때 전에는 더 돌 때가 없으니 끈다(그대로 두면 다음 바퀴에 끝나는 때를 넘겨 돈다).
-      this.db
-        .prepare('UPDATE routines SET next_run_at = NULL, enabled = 0, updated_at = ? WHERE id = ?')
-        .run(now, r.id);
+    const past = r.endAt !== null && at > r.endAt;
+    // 끝나는 때 전에는 더 돌 때가 없으면 끈다(그대로 두면 다음 바퀴에 끝나는 때를 넘겨 돈다).
+    const changed = this.db
+      .prepare(
+        'UPDATE routines SET next_run_at = ?, enabled = ?, updated_at = ? WHERE id = ? AND updated_at = ?',
+      )
+      .run(past ? null : at, past ? 0 : 1, now, r.id, seenUpdate).changes;
+    if (past && Number(changed) > 0)
       this.record(r.id, 'skipped', '같은 봇의 다른 살피기가 끝나지 않았는데 끝나는 때가 지났어요.', now);
-      return;
-    }
-    this.db
-      .prepare('UPDATE routines SET next_run_at = ?, enabled = 1, updated_at = ? WHERE id = ?')
-      .run(at, now, r.id);
   }
 
   /** 같은 회원·봇의 다른 루틴이 check 판단·말하기 중인지 */

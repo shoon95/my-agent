@@ -512,3 +512,48 @@ test('check 루틴: 봇이 답하는 사이 루틴이 지워져도 판단 메모
   assert.equal(t.aheads.length, 2);
   assert.match(t.aheads[1], /먼저 알림: 추석 기차표/);
 });
+
+test('check 루틴: 바깥 새 소식을 읽는 사이 사용자가 예약을 바꿨으면, 미루거나 끄지 않고 바꾼 설정을 그대로 둔다', async () => {
+  let release = () => {};
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  let reading = false;
+  const t = setup({
+    speak: false,
+    hold: new Promise<void>((r) => (release = r)),
+    outsideNews: async (_u, r) => {
+      if (r.name !== '또 살피기') return [];
+      reading = true;
+      await gate;
+      return [{ at: NOON + 30_000, line: '새 메일' }];
+    },
+  });
+  const second = t.store.create(
+    'assistant',
+    { name: '또 살피기', kind: 'check', instruction: '봐 줘', schedule: { kind: 'interval', minutes: 30 } },
+    NOON - 30 * MIN,
+  );
+  t.db
+    .prepare('UPDATE routines SET seen_at = ?, next_run_at = ? WHERE id = ?')
+    .run(NOON, NOON + MIN, second.id);
+  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON + 31 * MIN, t.r.id);
+  await t.tickAt(NOON + MIN, false);
+  while (!reading) await new Promise((r) => setImmediate(r));
+  // 읽는 사이 사용자가 내일 한 번 도는 예약으로 바꾸고, 앞 루틴이 판단을 시작한다.
+  const tomorrow = NOON + DAY;
+  t.store.update(second.id, { schedule: { kind: 'once', at: tomorrow } }, NOON + MIN + 1000);
+  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON + MIN, t.r.id);
+  await t.tickAt(NOON + MIN, false);
+  while (t.aheads.length < 1) await new Promise((r) => setImmediate(r));
+  open();
+  // 앞 판단이 끝나기 전에 뒤 루틴이 읽기를 마치고 막히는 경로를 지나게 한다.
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  release();
+  await t.idle();
+  const after = t.store.get(second.id);
+  assert.deepEqual(
+    [after?.enabled, after?.nextRunAt, after?.schedule],
+    [true, tomorrow, { kind: 'once', at: tomorrow }],
+  );
+  assert.deepEqual(t.store.history(second.id), []);
+});
