@@ -703,6 +703,10 @@ export class RoutineScheduler {
   private deferCheck(r: Owned, now: number): void {
     const at = now + CHECK_RETRY_MS;
     if (r.endAt !== null && at > r.endAt) {
+      // 끝나는 때 전에는 더 돌 때가 없으니 끈다(그대로 두면 다음 바퀴에 끝나는 때를 넘겨 돈다).
+      this.db
+        .prepare('UPDATE routines SET next_run_at = NULL, enabled = 0, updated_at = ? WHERE id = ?')
+        .run(now, r.id);
       this.record(r.id, 'skipped', '같은 봇의 다른 살피기가 끝나지 않았는데 끝나는 때가 지났어요.', now);
       return;
     }

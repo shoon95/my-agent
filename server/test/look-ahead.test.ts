@@ -439,32 +439,49 @@ test('check 루틴: 미룬 때가 끝나는 때(endAt)를 넘으면 미루지 �
   assert.equal(h?.status, 'skipped');
   assert.match(h?.note ?? '', /끝나는 때가 지났어요/);
   assert.equal(t.aheads.length, 1);
+  assert.deepEqual(
+    [t.store.get(second.id)?.enabled, t.store.get(second.id)?.nextRunAt],
+    [false, null],
+    '꺼서 다시 돌지 않는다',
+  );
+  await t.tickAt(NOON + MIN);
+  assert.equal(t.aheads.length, 1);
 });
 
 test('check 루틴: 바깥 새 소식을 읽는 사이 같은 봇의 다른 판단이 시작돼도, 마지막 한 번 실행을 잃지 않고 미뤘다가 돈다', async () => {
   let release = () => {};
+  let open = () => {};
+  const gate = new Promise<void>((r) => (open = r));
+  let reading = false;
   const t = setup({
     speak: false,
     hold: new Promise<void>((r) => (release = r)),
-    outsideNews: async (_u, r) => (r.name === '또 살피기' ? [{ at: NOON + 30_000, line: '새 메일' }] : []),
+    outsideNews: async (_u, r) => {
+      if (r.name !== '또 살피기') return [];
+      reading = true;
+      await gate;
+      return [{ at: NOON + 30_000, line: '새 메일' }];
+    },
   });
   const second = t.store.create(
     'assistant',
-    {
-      name: '또 살피기',
-      kind: 'check',
-      instruction: '봐 줘',
-      schedule: { kind: 'once', at: NOON + MIN },
-    },
+    { name: '또 살피기', kind: 'check', instruction: '봐 줘', schedule: { kind: 'once', at: NOON + MIN } },
     NOON - 30 * MIN,
   );
-  t.db.prepare('UPDATE routines SET seen_at = ? WHERE id = ?').run(NOON - 1, second.id);
-  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON, t.r.id);
-  await t.tickAt(NOON, false);
-  while (t.aheads.length < 1) await new Promise((r) => setImmediate(r));
+  t.db.prepare('UPDATE routines SET seen_at = ? WHERE id = ?').run(NOON, second.id);
+  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON + 31 * MIN, t.r.id);
+  // 뒤 루틴이 먼저 돌아 바깥 새 소식을 읽기 시작한다(이때는 앞 판단이 없다).
   await t.tickAt(NOON + MIN, false);
+  while (!reading) await new Promise((r) => setImmediate(r));
+  assert.equal(t.store.get(second.id)?.enabled, false, '마지막 실행이라 꺼졌다');
+  // 읽는 사이 앞 루틴이 판단을 시작한다.
+  t.db.prepare('UPDATE routines SET next_run_at = ? WHERE id = ?').run(NOON + MIN, t.r.id);
+  await t.tickAt(NOON + MIN, false);
+  while (t.aheads.length < 1) await new Promise((r) => setImmediate(r));
+  open();
   while (t.store.get(second.id)?.nextRunAt !== NOON + 2 * MIN) await new Promise((r) => setImmediate(r));
-  assert.equal(t.store.get(second.id)?.enabled, true, '마지막 실행이라 꺼졌어도 미룬 한 번은 돈다');
+  assert.equal(t.store.get(second.id)?.enabled, true, '읽은 뒤 막혀도 미룬 한 번은 돈다');
+  assert.deepEqual(t.store.history(second.id), [], '건너뛴 기록을 남기지 않는다');
   release();
   await t.idle();
   await t.tickAt(NOON + 2 * MIN);
