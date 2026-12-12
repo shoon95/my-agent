@@ -62,7 +62,7 @@ export default function AccountScreen() {
           label="방해 금지 시간"
           value={
             s.settings
-              ? `${describeQuiet(s.settings)}${s.failed ? ' · 새로 불러오지 못했어요' : ''}`
+              ? `${s.failed ? '새로 불러오지 못했어요 · ' : ''}${describeQuiet(s.settings)}`
               : s.failed
                 ? '불러오지 못했어요'
                 : ''
