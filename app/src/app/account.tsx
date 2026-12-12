@@ -60,7 +60,13 @@ export default function AccountScreen() {
         <SectionTitle title="알림" />
         <HubRow
           label="방해 금지 시간"
-          value={s.settings ? describeQuiet(s.settings) : s.failed ? '불러오지 못했어요' : ''}
+          value={
+            s.settings
+              ? `${describeQuiet(s.settings)}${s.failed ? ' · 새로 불러오지 못했어요' : ''}`
+              : s.failed
+                ? '불러오지 못했어요'
+                : ''
+          }
           onPress={() => router.push('/settings')}
         />
         <SectionTitle title="로그인한 기기" count={devices?.length} />

@@ -33,13 +33,15 @@ export type RoutineKind = 'task' | 'check';
 const KINDS: readonly RoutineKind[] = ['task', 'check'];
 
 /**
- * 비서가 먼저 살피기는 비서의 기본 동작이다(사용자 결정 2026-12-12). 비서(assistant)의 check 루틴이 그것이고,
- * 서버가 회원마다 하나를 켜 둔다(ensureAssistantChecks). 사용자 API와 봇 도구(RoutineStore)에는 보이지 않아
- * 끄거나 지울 수 없다. 스케줄러는 다른 루틴처럼 돌린다.
+ * 비서가 먼저 살피기는 비서의 기본 동작이다(사용자 결정 2026-12-12). 서버가 회원마다 비서(assistant)의 check 루틴
+ * 하나를 켜 두고(ensureAssistantChecks) 그 id를 kv의 'assistant-check:<회원 id>'에 적는다. 이 루틴만 사용자 API와
+ * 봇 도구(RoutineStore)에 보이지 않아 끄거나 지울 수 없다. 사용자가 예전에 직접 만든 check 루틴은 그대로 보인다.
+ * 스케줄러는 다른 루틴처럼 돌린다.
  */
 const ASSISTANT_BOT = 'assistant';
+const BUILT_IN_KEY = 'assistant-check:';
 /** RoutineStore에서 빼는 비서의 기본 살피기 루틴 조건(SQL) */
-const VISIBLE = `NOT (bot_id = '${ASSISTANT_BOT}' AND kind = 'check')`;
+const VISIBLE = `id NOT IN (SELECT CAST(v AS INTEGER) FROM kv WHERE k LIKE '${BUILT_IN_KEY}%')`;
 
 /** 루틴을 돌리는 것. schedule: 정해 둔 때. webhook: 바깥 서비스가 보낸 웹훅(webhook.ts). */
 export type RoutineTrigger = 'schedule' | 'webhook';
@@ -395,10 +397,10 @@ const ASSISTANT_CHECK = {
 };
 
 /**
- * 회원마다 비서의 살피기 루틴이 켜진 채로 하나 이상 있게 한다(서버가 뜰 때, 가입할 때). 여러 번 불러도 같다.
- * - 없으면 ASSISTANT_CHECK로 켜고(quiet) 만든다.
- * - 있지만 켜져 돌 차례가 있는 것이 하나도 없으면 첫 것을 켜고 끝나는 때를 지운 뒤 다음 때를 일정대로 다시 정한다.
- *   더 돌 때가 없는 일정(지난 once 등)이면 기본 간격으로 바꾼다.
+ * 회원마다 비서의 기본 살피기 루틴이 끝없이 켜진 채로 하나 있게 한다(서버가 뜰 때, 가입할 때). 여러 번 불러도 같다.
+ * - 적어 둔 기본 루틴이 없으면, 예전 가입 때 만든 손대지 않은 '알아서 확인'(이름·지시가 그대로)을 기본 루틴으로 삼고,
+ *   그것도 없으면 ASSISTANT_CHECK로 새로 만든다. 사용자가 직접 만들거나 고친 check 루틴은 건드리지 않는다.
+ * - 기본 루틴이 꺼졌거나, 끝나는 때가 있거나, 더 돌 때가 없거나, 한 번만 도는 일정이면 기본 간격으로 다시 켠다.
  * userId를 주면 그 회원만 본다. 바꾸거나 만든 루틴 수를 돌려준다.
  */
 export function ensureAssistantChecks(db: Db, now: number, timeZone: string, userId?: number): number {
@@ -409,31 +411,62 @@ export function ensureAssistantChecks(db: Db, now: number, timeZone: string, use
   ) as { id: number }[];
   let changed = 0;
   for (const { id } of users) {
-    const checks = select(db, "user_id = ? AND bot_id = ? AND kind = 'check'", id, ASSISTANT_BOT);
-    if (checks.some((r) => r.enabled && r.nextRunAt !== null)) continue;
-    const [first] = checks;
-    const kept = first?.schedule && nextRunAt(first.schedule, now, timeZone);
-    const schedule = kept ? (first.schedule as Schedule) : ASSISTANT_CHECK.schedule;
-    const next = kept || (nextRunAt(schedule, now, timeZone) as number);
-    if (first)
-      db.prepare(
-        'UPDATE routines SET enabled = 1, end_at = NULL, schedule = ?, next_run_at = ?, updated_at = ? WHERE id = ?',
-      ).run(JSON.stringify(schedule), next, now, first.id);
-    else
-      db.prepare(
-        `INSERT INTO routines(user_id, bot_id, name, kind, instruction, schedule, quiet, enabled, end_at, next_run_at,
-           trigger_kind, created_at, updated_at) VALUES (?, ?, ?, 'check', ?, ?, 1, 1, NULL, ?, 'schedule', ?, ?)`,
-      ).run(
-        id,
-        ASSISTANT_BOT,
-        ASSISTANT_CHECK.name,
-        ASSISTANT_CHECK.instruction,
-        JSON.stringify(schedule),
-        next,
-        now,
-        now,
+    const key = `${BUILT_IN_KEY}${id}`;
+    const saved = db.prepare('SELECT v FROM kv WHERE k = ?').get(key) as { v: string } | undefined;
+    const mine = "user_id = ? AND bot_id = ? AND kind = 'check'";
+    const [built] = saved ? select(db, `id = ? AND ${mine}`, Number(saved.v), id, ASSISTANT_BOT) : [];
+    const [seeded] = built
+      ? []
+      : select(
+          db,
+          `${mine} AND name = ? AND instruction = ?`,
+          id,
+          ASSISTANT_BOT,
+          ASSISTANT_CHECK.name,
+          ASSISTANT_CHECK.instruction,
+        );
+    const r = built ?? seeded;
+    const next = nextRunAt(ASSISTANT_CHECK.schedule, now, timeZone) as number;
+    let routineId: number;
+    if (!r) {
+      const ins = db
+        .prepare(
+          `INSERT INTO routines(user_id, bot_id, name, kind, instruction, schedule, quiet, enabled, end_at, next_run_at,
+             trigger_kind, created_at, updated_at) VALUES (?, ?, ?, 'check', ?, ?, 1, 1, NULL, ?, 'schedule', ?, ?)`,
+        )
+        .run(
+          id,
+          ASSISTANT_BOT,
+          ASSISTANT_CHECK.name,
+          ASSISTANT_CHECK.instruction,
+          JSON.stringify(ASSISTANT_CHECK.schedule),
+          next,
+          now,
+          now,
+        );
+      routineId = Number(ins.lastInsertRowid);
+      changed++;
+    } else {
+      routineId = r.id;
+      const endless =
+        r.enabled &&
+        r.endAt === null &&
+        r.nextRunAt !== null &&
+        r.trigger === 'schedule' &&
+        r.schedule?.kind !== 'once';
+      if (!endless) {
+        db.prepare(
+          `UPDATE routines SET enabled = 1, end_at = NULL, schedule = ?, next_run_at = ?, trigger_kind = 'schedule',
+             updated_at = ? WHERE id = ?`,
+        ).run(JSON.stringify(ASSISTANT_CHECK.schedule), next, now, r.id);
+        changed++;
+      }
+    }
+    if (saved?.v !== String(routineId))
+      db.prepare('INSERT INTO kv(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(
+        key,
+        String(routineId),
       );
-    changed++;
   }
   return changed;
 }
