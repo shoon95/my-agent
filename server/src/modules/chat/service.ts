@@ -76,6 +76,11 @@ export type SendOptions = {
   silentReply?: string;
   /** 사용자가 시키지 않았는데 봇이 먼저 시작한 실행이다(예약된 때가 된 루틴). 하루 자동 실행 상한에 센다. */
   proactive?: boolean;
+  /**
+   * prompt에 연결 서비스의 개인 내용(메일·일정 등)을 넣었으면 true. 처음부터 개인 내용을 읽은 실행으로 보고,
+   * 바깥으로 보내는 도구를 검토로 올린다. 이어 가는 대화에도 표시가 남는다.
+   */
+  readPrivate?: boolean;
 };
 
 /**
@@ -312,6 +317,8 @@ export class ChatService {
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
       let received = false;
       if (!room && !resume) this.store.setSessionReadPrivate(bot.id, false);
+      // 지시에 개인 내용을 넣어 보낸 실행은 시작부터 읽은 것으로 적는다(모델이 처음부터 그 내용을 본다).
+      if (!room && input.readPrivate) this.store.setSessionReadPrivate(bot.id, true);
       // 방 실행은 시작할 때 표시를 적는다. 앞 답에서 이어받았으면 이 실행도 읽은 것으로 적어,
       // 이 실행의 답을 받는 다음 봇에게도 이어진다(앞 답이 최근 메시지 범위에서 빠져도).
       const inherited = room ? this.store.runsReadPrivate(room.fromRuns ?? []) : false;
@@ -327,7 +334,9 @@ export class ChatService {
           cwd: this.opts.cwd,
           agents,
           toolKits,
-          readPrivate: room ? inherited : resume !== undefined && this.store.sessionReadPrivate(bot.id),
+          readPrivate: room
+            ? inherited
+            : input.readPrivate === true || (resume !== undefined && this.store.sessionReadPrivate(bot.id)),
           onReadPrivate: room
             ? () => this.store.setRunReadPrivate(runId, true)
             : () => this.store.setSessionReadPrivate(bot.id, true),

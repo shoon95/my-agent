@@ -626,6 +626,19 @@ test('개인 내용 표시는 대화 세션과 함께 남는다: 읽은 대화�
   assert.deepEqual([runner.calls[4].resume, runner.calls[4].readPrivate], ['s-1', true]);
 });
 
+test('개인 내용을 넣어 보낸 실행(readPrivate)은 새 대화라도 처음부터 올리고, 이어 가는 대화에 표시를 남긴다', async () => {
+  const { store, runner, chat } = setup();
+  await chat.send('예약 지시', undefined, ASSISTANT_ID, {
+    source: 'routine',
+    prompt: '일정: 치과',
+    readPrivate: true,
+  });
+  assert.equal(runner.calls[0].readPrivate, true);
+  assert.equal(store.sessionReadPrivate(ASSISTANT_ID), true);
+  await chat.send('이어서');
+  assert.equal(runner.calls[1].readPrivate, true, '이어 가는 대화도 올린 채');
+});
+
 test('단톡방: 개인 내용을 읽은 실행의 답이 프롬프트에 들어가면 다음 봇도 처음부터 올린다', async () => {
   const { runs, store, runner, chat } = setup({ bots: anyBot });
   runner.next = (opts, n) => {
