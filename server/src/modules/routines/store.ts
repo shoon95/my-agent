@@ -542,11 +542,8 @@ export class RoutineScheduler {
         .run(until, now, r.id);
       return;
     }
-    // 같은 봇의 다른 check가 판단·말하기 중이면 건너뛰지 않고 잠시 뒤 다시 본다(그 기록을 보고 판단하게).
     if (r.kind === 'check' && this.otherCheckRunning(r)) {
-      this.db
-        .prepare('UPDATE routines SET next_run_at = ?, updated_at = ? WHERE id = ?')
-        .run(now + CHECK_RETRY_MS, now, r.id);
+      this.deferCheck(r, now);
       return;
     }
     // 밀린 실행은 한 번으로 합치고 다음 때는 지금 기준으로 정한다. once는 한 번 돌면 끈다(웹훅 루틴은 다음 때가 없다).
@@ -568,8 +565,11 @@ export class RoutineScheduler {
 
   /** 막는 까닭이 있으면 건너뛴 기록을, 없으면 실행을 시작한다. outside는 미리 받아 둔 바깥 새 소식이다. */
   private begin(r: Owned, now: number, outside?: NewsItem[]): void {
-    // 바깥 새 소식을 읽는 사이 같은 봇의 다른 check가 시작했으면 기록 없이 넘긴다(본 때를 적지 않아 다음에 다시 본다).
-    if (r.kind === 'check' && this.otherCheckRunning(r)) return;
+    // 바깥 새 소식을 읽는 사이 같은 봇의 다른 check가 시작했으면 이 판단도 잠시 뒤로 미룬다.
+    if (r.kind === 'check' && this.otherCheckRunning(r)) {
+      this.deferCheck(r, now);
+      return;
+    }
     const why = this.blocked(r, now);
     if (why) this.record(r.id, 'skipped', why, now);
     else this.launch(r, now, true, undefined, outside);
@@ -605,9 +605,10 @@ export class RoutineScheduler {
     const to = now + AHEAD_EVENT_DAYS * 24 * 60 * 60_000;
     try {
       const items = await this.opts.upcoming(r.userId, bare(r), now, to);
-      // 오늘의 종일 일정은 오늘 0시에 시작하므로 아래 끝은 오늘 0시다(이미 시작한 일정은 upcoming이 뺀다).
-      const today = localDayStart(now, this.opts.timeZone);
-      return items.filter((i) => i.at >= today && i.at < to).map((i) => ({ at: i.at, line: clip(i.line) }));
+      // 이미 시작한 일정은 upcoming이 캘린더 시간대로 뺀다. 오늘의 종일 일정은 캘린더 시간대의 0시라 지금보다
+      // 하루까지 이를 수 있어 아래 끝은 하루 전으로 넉넉히 둔다.
+      const from = now - 24 * 60 * 60_000;
+      return items.filter((i) => i.at >= from && i.at < to).map((i) => ({ at: i.at, line: clip(i.line) }));
     } catch (e) {
       console.warn(`루틴 ${r.id} 다가오는 일정을 읽지 못했어요:`, (e as Error).name);
       return [];
@@ -693,6 +694,21 @@ export class RoutineScheduler {
     const seen = this.seenAt(r.id);
     if (seen === null || now - seen >= SWEEP_MS) return true;
     return collectNews(this.db, r.userId, seen, now - 1, this.opts.timeZone, r.id).length > 0;
+  }
+
+  /**
+   * 같은 봇의 다른 check가 판단·말하기 중일 때: 건너뛰지 않고 CHECK_RETRY_MS 뒤에 다시 돌게 한다(그 기록을 보고 판단하게).
+   * 이번이 마지막 실행이라 방금 꺼졌어도 다시 켜서 한 번 돈다. 그때가 끝나는 때(endAt)를 넘으면 건너뛴 기록을 남긴다.
+   */
+  private deferCheck(r: Owned, now: number): void {
+    const at = now + CHECK_RETRY_MS;
+    if (r.endAt !== null && at > r.endAt) {
+      this.record(r.id, 'skipped', '같은 봇의 다른 살피기가 끝나지 않았는데 끝나는 때가 지났어요.', now);
+      return;
+    }
+    this.db
+      .prepare('UPDATE routines SET next_run_at = ?, enabled = 1, updated_at = ? WHERE id = ?')
+      .run(at, now, r.id);
   }
 
   /** 같은 회원·봇의 다른 루틴이 check 판단·말하기 중인지 */
@@ -881,11 +897,11 @@ export class RoutineScheduler {
       done.then(
         () => {
           // 마지막 run 이벤트가 실행의 끝 상태다. 답 없이 done이면 조용히 끝난 것이다.
-          const rec =
-            last?.status === 'done'
-              ? this.settle(recId, last.replyMessageId === null ? 'silent' : 'done')
-              : this.settle(recId, 'failed', last?.error ?? '실행이 끝나지 않았어요.');
-          settled?.(rec.status);
+          // 답하는 사이 루틴이 지워지면 기록도 함께 지워지므로, 끝 상태는 실행에서 정해 settled에 넘긴다.
+          const status: RoutineRunStatus =
+            last?.status === 'done' ? (last.replyMessageId === null ? 'silent' : 'done') : 'failed';
+          this.settle(recId, status, status === 'failed' ? (last?.error ?? '실행이 끝나지 않았어요.') : null);
+          settled?.(status);
         },
         (e) => {
           // 실행이 예외로 끝나도 기록을 running으로 두지 않는다(그러면 이 루틴은 서버를 다시 켤 때까지 계속 건너뛴다).
