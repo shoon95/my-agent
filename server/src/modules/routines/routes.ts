@@ -29,7 +29,7 @@ export function registerRoutineRoutes(
     secret: routines.newHookSecret(r.id, now()),
   });
 
-  /** 이 회원의 루틴. botId로 거를 수 있다. */
+  /** 이 회원의 루틴. botId로 거를 수 있다. 비서의 기본 살피기 루틴은 보이지 않는다(RoutineStore). */
   router.get('/v1/routines', ({ url, user }) => ({
     routines: scope(user)
       .routines.list(url.searchParams.get('botId') ?? undefined)
@@ -71,10 +71,12 @@ export function registerRoutineRoutes(
     return { runs };
   });
 
-  /** 지금 한 번 돌린다. 일정은 그대로다. 돌고 있는 실행이 있으면 409. */
-  router.post('/v1/routines/:id/run', ({ params, user }) => ({
-    run: scheduler.runNow(user.id, Number(params.id)),
-  }));
+  /** 지금 한 번 돌린다. 일정은 그대로다. 돌고 있는 실행이 있으면 409. 비서의 기본 살피기 루틴은 없는 루틴(404)이다. */
+  router.post('/v1/routines/:id/run', ({ params, user }) => {
+    if (!scope(user).routines.get(Number(params.id)))
+      throw new AppError('not_found', 'not_found', '없는 루틴이에요.');
+    return { run: scheduler.runNow(user.id, Number(params.id)) };
+  });
 
   /** 웹훅 서명 비밀을 다시 만든다. 새 비밀은 이번 한 번만 보이고 예전 비밀은 바로 거절된다. 웹훅 루틴이 아니면 409. */
   router.post('/v1/routines/:id/webhook/secret', ({ params, user }) => {

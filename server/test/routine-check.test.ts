@@ -20,7 +20,11 @@ const SEOUL = 'Asia/Seoul';
 /** 서울 2026-12-08 12:00 (조용한 시간 밖) */
 const NOON = Date.UTC(2026, 11, 8, 3);
 
-/** 회원 한 명과 30분마다 도는 check 루틴, 보낸 지시를 세는 가짜 대화 */
+/**
+ * 회원 한 명과 30분마다 도는 check 루틴, 보낸 지시를 세는 가짜 대화.
+ * check는 사용자·봇이 새로 만들 수 없는 종류라, 예전에 만들어 둔 다른 봇의 check 루틴처럼 task로 만든 뒤 종류만 바꾼다
+ * (비서의 기본 살피기 루틴은 RoutineStore에 보이지 않는다).
+ */
 function setup(
   judge?: (userId: number, r: Routine, news: string) => Promise<boolean | Verdict>,
   dailyRunLimit?: number,
@@ -32,16 +36,13 @@ function setup(
   );
   const store = new RoutineStore(db, 1, SEOUL);
   const messages = new Store(db, 1);
-  const r = store.create(
-    'assistant',
-    {
-      name: '알아서',
-      kind: 'check',
-      instruction: '알릴 게 있나 봐 줘',
-      schedule: { kind: 'interval', minutes: 30 },
-    },
+  const made = store.create(
+    'helper',
+    { name: '알아서', instruction: '알릴 게 있나 봐 줘', schedule: { kind: 'interval', minutes: 30 } },
     NOON - 30 * MIN,
   );
+  db.prepare("UPDATE routines SET kind = 'check' WHERE id = ?").run(made.id);
+  const r = store.get(made.id) as Routine;
   const sent: string[] = [];
   const prompts: string[] = [];
   const judged: Routine[] = [];
@@ -191,15 +192,26 @@ test('판단하는 동안 같은 루틴의 다음 때가 와도 겹쳐 돌지 �
   );
 });
 
-test('kind: 기본은 task, check로 만들고 바꿀 수 있고, 모르는 값은 bad_routine', () => {
-  const { store } = setup();
+test('kind: 기본은 task, check로 만들거나 바꾸면 bad_routine. 예전 다른 봇의 check 루틴은 task로 바꾸고 지울 수 있다', () => {
+  const { store, r } = setup();
   const base = { name: 'a', instruction: 'b', schedule: { kind: 'daily', time: '09:00' } };
-  assert.equal(store.create('assistant', base, NOON).kind, 'task');
-  const c = store.create('assistant', { ...base, kind: 'check' }, NOON);
-  assert.equal(c.kind, 'check');
-  assert.equal(store.update(c.id, { kind: 'task' }, NOON).kind, 'task');
-  for (const kind of ['speak', 1, null, 'toString'])
+  const t = store.create('assistant', base, NOON);
+  assert.equal(t.kind, 'task');
+  for (const kind of ['check', 'speak', 1, null, 'toString'])
     assert.throws(() => store.create('assistant', { ...base, kind }, NOON), { code: 'bad_routine' });
+  assert.throws(
+    () => store.create('helper', { ...base, kind: 'check' }, NOON),
+    /먼저 살피기는 비서의 기본 동작/,
+  );
+  assert.throws(() => store.update(t.id, { kind: 'check' }, NOON), { code: 'bad_routine' });
+  // 다른 봇의 check 루틴: 보이고, 종류를 그대로 둔 채 고치고, task로 바꾸고, 지울 수 있다.
+  assert.deepEqual(
+    store.list('helper').map((x) => [x.id, x.kind]),
+    [[r.id, 'check']],
+  );
+  assert.equal(store.update(r.id, { name: '새 이름' }, NOON).kind, 'check');
+  assert.equal(store.update(r.id, { kind: 'task' }, NOON).kind, 'task');
+  assert.equal(store.remove(r.id), true);
 });
 
 // --- 판단 모델 호출
