@@ -16,29 +16,19 @@ function prepare() {
   db.exec("INSERT INTO users(email,name,password_hash,created_at) VALUES ('a@test.invalid','a','h',0)");
   ensureAssistantChecks(db, start, zone);
   db.prepare('UPDATE routines SET next_run_at=?').run(start + 8 * hour);
-  let now = start;
-  let events: NewsItem[] = [];
-  let failed = false;
   const calls: string[] = [];
-  const scheduler = () =>
-    new RoutineScheduler(db, {
-      timeZone: zone,
-      now: () => now,
-      chat: () => undefined,
+  const tick = async (now: number, items: NewsItem[], outage = false) => {
+    const s = new RoutineScheduler(db, {
+      ...observe(() => now, calls),
       upcoming: async () => {
-        if (failed) throw new Error('일시 장애');
-        return events;
+        if (outage) throw new Error('일시 장애');
+        return items;
       },
       judge: async (_id, _r, _news, ahead) => {
         calls.push(ahead);
         return { speak: false, revisit: { at: now + hour, topic: '자동 반복 금지' } };
       },
     });
-  const tick = async (at: number, items: NewsItem[], outage = false) => {
-    now = at;
-    failed = outage;
-    events = items;
-    const s = scheduler();
     await s.tick();
     await s.idle();
   };
@@ -84,21 +74,13 @@ test('한 시간 전 재확인은 최신 일정으로 옮기고 취소·일시 �
 test('재확인 판단이 실패해도 매분 한도를 소모하지 않고 15분 뒤 한 번 재시도한다', async () => {
   const { db } = prepare();
   assert.ok(scheduleRevisit(db, 1, start + hour, '다시 검토', start));
-  let count = 0;
+  const calls: string[] = [];
   for (let i = 0; i <= 16; i++) {
-    const clock = start + hour + 60_000 * i;
-    const s = new RoutineScheduler(db, {
-      timeZone: zone,
-      now: () => clock,
-      chat: () => undefined,
-      judge: async () => {
-        if (++count === 1) throw new Error('일시 오류');
-        return { speak: false };
-      },
-    });
+    const clock = () => start + hour + 60_000 * i;
+    const s = new RoutineScheduler(db, observe(clock, calls, true));
     await s.tick();
     await s.idle();
-    assert.equal(count, i < 15 ? 1 : 2);
+    assert.equal(calls.length, i < 15 ? 1 : 2);
   }
   assert.equal(dueRevisits(db, 1, start + 2 * hour).length, 0);
   db.close();
@@ -109,21 +91,16 @@ test('재확인 판단이 실패한 직후 재시작해도 기본 예약이나 �
   t.after(() => db.close());
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: start + hour });
   assert.ok(scheduleRevisit(db, 1, start + hour, '약속 확인', start));
-  let count = 0;
+  const calls: string[] = [];
   const build = () =>
-    new RoutineScheduler(db, {
-      timeZone: zone,
-      now: () => Date.now(),
-      chat: () => undefined,
-      judge: async () => {
-        if (++count === 1) throw new Error('일시 장애');
-        return { speak: false };
-      },
-    });
+    new RoutineScheduler(
+      db,
+      observe(() => Date.now(), calls, true),
+    );
   const old = build();
   await old.tick();
   await old.idle();
-  assert.equal(count, 1);
+  assert.equal(calls.length, 1);
   db.prepare('UPDATE routines SET next_run_at=?').run(Date.now() + 60_000);
   const s = build();
   t.after(() => s.stop());
@@ -132,7 +109,7 @@ test('재확인 판단이 실패한 직후 재시작해도 기본 예약이나 �
     t.mock.timers.tick(ms);
     await s.tick();
     await s.idle();
-    assert.equal(count, Date.now() < start + hour + 15 * 60_000 ? 1 : 2);
+    assert.equal(calls.length, Date.now() < start + hour + 15 * 60_000 ? 1 : 2);
   }
 });
 
@@ -301,4 +278,40 @@ test('일정 조회 중 들어온 업무 판단이 실패해도 먼저 읽은 �
   assert.equal(calls.length, 2);
   assert.doesNotMatch(calls.join(''), /취소된 회의/);
   assert.ok(!calendarDue(db, 1, now));
+});
+
+test('다른 봇이 메일을 확인해도 비서의 회의 재시도를 늦추지 않는다', async (t) => {
+  const { db } = prepare();
+  t.after(() => db.close());
+  const now = start + hour;
+  refreshCalendar(db, 1, [{ timedId: 'a', at: now + hour, line: '회의' }], start);
+  db.prepare("UPDATE routines SET bot_id='researcher', next_run_at=?, seen_at=?").run(now, start);
+  const calls: string[] = [];
+  const s = new RoutineScheduler(db, {
+    ...observe(() => now, calls),
+    outsideNews: async () => [{ source: 'mail', items: [{ at: now - 1, line: '새 메일' }] }],
+  });
+  await s.tick();
+  await s.idle();
+  assert.match(calls[0], /새 메일/);
+  assert.equal(db.prepare("SELECT v FROM kv WHERE k='assistant-retry-at:1'").get(), undefined);
+});
+
+test('일정을 읽는 사이 정기 확인 시각이 오면 취소된 일정과 무관하게 정기 판단을 유지한다', async (t) => {
+  const { db } = prepare();
+  t.after(() => db.close());
+  let now = start + 3 * hour - 1;
+  refreshCalendar(db, 1, [{ timedId: 'a', at: now + hour, line: '회의' }], start);
+  db.prepare('UPDATE routines SET next_run_at=?, seen_at=?').run(now + 1, start);
+  const calls: string[] = [];
+  const slow = Promise.withResolvers<NewsItem[]>();
+  const s = new RoutineScheduler(db, { ...observe(() => now, calls), upcoming: () => slow.promise });
+  await s.tick();
+  now++;
+  await s.tick();
+  slow.resolve([]);
+  await s.idle();
+  await s.tick();
+  await s.idle();
+  assert.equal(calls.length, 1);
 });
