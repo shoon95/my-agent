@@ -41,3 +41,17 @@ test('접속 주소: 믿는 프록시에서 온 요청만 X-Forwarded-For를 읽
   assert.equal(clientAddress('100.64.0.1', '1.1.1.1', []), '100.64.0.1');
   assert.equal(clientAddress(undefined, undefined, proxy), 'unknown');
 });
+
+test('서머타임 전환 전후의 사용량은 일별·월별 자정 각각의 시차를 적용한다', () => {
+  for (const [date, day, month] of [
+    ['03-08', '03-08T05', '03-01T05'],
+    ['03-12', '03-12T04', '03-01T05'],
+    ['11-01', '11-01T04', '11-01T04'],
+    ['11-02', '11-02T05', '11-01T04'],
+  ]) {
+    assert.deepEqual(periodStarts(Date.parse(`2026-${date}T16:00:00Z`), 'America/New_York'), {
+      day: Date.parse(`2026-${day}:00:00Z`),
+      month: Date.parse(`2026-${month}:00:00Z`),
+    });
+  }
+});

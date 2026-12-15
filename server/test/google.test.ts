@@ -443,6 +443,56 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
   me().setBotConnections('assistant', []);
 });
 
+test('자동 확인: 토큰 갱신 중 장애로 못 본 일정을 서버 재시작 뒤 한 번만 읽는다', async () => {
+  const saved = { ...fake };
+  const local = openDb(':memory:');
+  const runner = new FakeRunner();
+  const noon = Date.UTC(2026, 11, 8, 3);
+  const halfHour = 30 * 60_000;
+  let now = noon - halfHour;
+  const boot = () =>
+    createApp({ ...config, timezone: 'Asia/Seoul' }, local, runner, { mcpFetch: fakeFetch, now: () => now });
+  const first = boot();
+  try {
+    // 실제 회원 가입 시 만들어지는 비서의 기본 확인 일정을 쓴다.
+    await new Promise<void>((resolve) => first.server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(first.server.address() as AddressInfo).port}`;
+    const body = { email: 'check@example.invalid', password: 'password-1', signupCode: config.signupCode };
+    const { json, status } = await call('POST', '/v1/auth/signup', body, '', base);
+    assert.equal(status, 200);
+    const { connections, bots } = first.scope(json.user);
+    const id = connections.createGoogle({}).connection.id;
+    const { authorizeUrl } = await connections.oauthStart(id, logins);
+    const pending = logins.take(new URL(authorizeUrl).searchParams.get('state') ?? '');
+    assert.ok(pending);
+    await connections.oauthFinish(pending, 'code', Date.now() - 7_200_000);
+    connections.setBotConnections('assistant', [id]);
+    bots.update('assistant', { tools: [{ name: `mcp__c${id}__gmail_search`, level: 'block' }] });
+    now = noon;
+    fake.refresh = 'down';
+    await first.routines.tick();
+    await first.routines.idle();
+    assert.equal(runner.calls.length, 1);
+    fake.refresh = 'ok';
+    const updated = new Date(noon - 60_000).toISOString();
+    const start = { date: '2026-12-10' };
+    const end = { date: '2026-12-11' };
+    fake.api = () => Response.json({ items: [{ summary: '회복한 일정', updated, start, end }] });
+    const second = boot();
+    for (let i = 0; i < 2; i++) {
+      now += halfHour;
+      await second.routines.tick();
+      await second.routines.idle();
+    }
+    assert.equal(runner.calls.length, 2);
+    assert.match(runner.calls[1].prompt, /일정 바뀜: "회복한 일정"/);
+  } finally {
+    first.server.close();
+    Object.assign(fake, saved);
+    local.close();
+  }
+});
+
 test('X1 실행 중 다시 로그인: 실행을 만든 뒤 다른 계정으로 다시 로그인하면 그 실행의 호출은 새 계정 토큰을 받지 않는다', async () => {
   const id = await connect();
   me().setBotConnections('assistant', [id]);

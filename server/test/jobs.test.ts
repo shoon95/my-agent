@@ -194,6 +194,43 @@ test('이어받기: running 작업의 작업자가 꺼지면 다른 작업자가
   assert.equal(tried.join(), `${a}:offline:true,${b}:null:true`);
 });
 
+test('A→B→A로 넘어간 뒤에는 이전 시도의 요청이 새 시도를 받거나 덮어쓸 수 없다', () => {
+  const s = setup();
+  const a = s.worker('a');
+  const b = s.worker('b');
+  s.project([a, b]);
+  const authA = s.connect(a);
+  const { id } = s.start();
+  s.jobs.accept(authA, id, { attempt: 1 });
+  s.clock.t += OFFLINE_AFTER_MS + 1;
+  const authB = s.connect(b);
+  s.jobs.sweep();
+  s.jobs.accept(authB, id, { attempt: 2 });
+  s.jobs.progress(authB, id, { attempt: 2, sha: 'b000001' });
+  s.clock.t += OFFLINE_AFTER_MS + 1;
+  s.connect(a);
+  s.jobs.sweep();
+  assert.equal(s.offers(a).at(-1)?.attempt, 3);
+  for (const stale of [{ attempt: 1 }, {}]) {
+    fails(() => s.jobs.accept(authA, id, stale), 'job_moved');
+    fails(() => s.jobs.fail(authA, id, { ...stale, reason: '이전 실패' }), 'job_moved');
+  }
+  assert.equal(s.jobs.get(1, id)?.status, 'queued');
+  s.jobs.accept(authA, id, { attempt: 3 });
+  s.connect(a);
+  assert.deepEqual(s.jobs.accept(authA, id, { attempt: 3 }), { ok: true });
+  for (const stale of [{ attempt: 1 }, { attempt: 2 }, {}]) {
+    fails(() => s.jobs.accept(authA, id, stale), 'job_moved');
+    fails(() => s.jobs.progress(authA, id, { ...stale, sha: 'a000001' }), 'job_moved');
+    fails(() => s.jobs.done(authA, id, { ...stale, summary: '이전 결과' }), 'job_moved');
+    fails(() => s.jobs.fail(authA, id, { ...stale, reason: '이전 실패' }), 'job_moved');
+  }
+  assert.equal(s.jobs.get(1, id)?.sha, 'b000001');
+  assert.equal(s.reports.length, 0);
+  s.jobs.done(authA, id, { attempt: 3, summary: '새 결과', sha: 'a000003' });
+  assert.equal(s.reports[0][1].sha, 'a000003');
+});
+
 test('이어받기 상한: 다른 작업자가 없으면 기다렸다가 원래 작업자가 돌아오면 다시 받고, 세 번째로 꺼지면 실패', () => {
   const s = setup();
   const a = s.worker('a');
@@ -208,7 +245,7 @@ test('이어받기 상한: 다른 작업자가 없으면 기다렸다가 원래 
     assert.deepEqual([waiting?.status, waiting?.workerId, waiting?.takeovers], ['queued', null, i]);
     s.connect(a); // 다시 붙으면 기다리던 작업을 resume으로 받는다.
     assert.deepEqual([s.offers(a).at(-1)?.resume, s.jobs.get(1, job.id)?.workerId], [true, a]);
-    s.jobs.accept(auth, job.id);
+    s.jobs.accept(auth, job.id, { attempt: i + 1 });
   }
   s.clock.t += OFFLINE_AFTER_MS + 1;
   s.jobs.sweep();
@@ -280,6 +317,22 @@ test('결과: done·failed는 맡긴 봇의 대화에 결과를 남기고 메시
   assert.equal(s.jobs.get(1, failed.id)?.error, '저장소를 받지 못했어요.');
 });
 
+test('마지막으로 올린 커밋은 실패해도 남기고, 마지막 보고에 sha가 없으면 직전 값을 유지한다', () => {
+  const s = setup();
+  const a = s.worker('a');
+  s.project([a]);
+  const auth = s.connect(a);
+  const first = s.start();
+  s.jobs.accept(auth, first.id);
+  s.jobs.fail(auth, first.id, { reason: '실패', sha: 'abc0001' });
+  assert.equal(s.jobs.get(1, first.id)?.sha, 'abc0001');
+  const second = s.start();
+  s.jobs.accept(auth, second.id);
+  s.jobs.progress(auth, second.id, { sha: 'abc0002' });
+  s.jobs.done(auth, second.id, { summary: '완료' });
+  assert.equal(s.jobs.get(1, second.id)?.sha, 'abc0002');
+});
+
 test('취소: 맡은 작업자에게 job_cancel을 보내고 cancelled. 결과 보고는 없고, 다시 취소하면 409', () => {
   const s = setup();
   const a = s.worker('a');
@@ -342,6 +395,8 @@ test('입력 검사: 프로젝트·컴퓨터 없음, 길이, 끝나지 않은 �
   const [job] = s.jobs.list(1).slice(-1) as [Job];
   s.jobs.accept(auth, job.id);
   fails(() => s.jobs.progress(auth, job.id, { sha: 'zz' }), 'bad_sha');
+  fails(() => s.jobs.done(auth, job.id, { summary: '완료', sha: 'zz' }), 'bad_sha');
+  fails(() => s.jobs.fail(auth, job.id, { reason: '실패', sha: 1 }), 'bad_sha');
   fails(() => s.jobs.progress(auth, job.id, { note: 'x'.repeat(501) }), 'bad_field');
   fails(() => s.jobs.done(auth, job.id, { summary: '' }), 'bad_field');
   fails(() => s.jobs.done(auth, job.id, { summary: 's', prUrl: 'http://x' }), 'bad_pr_url');
@@ -519,13 +574,15 @@ test('HTTP: 스트림으로 job을 받고 accept·progress·done, 결과는 개�
 
     const path = `/v1/worker/jobs/${job.id}`;
     assert.equal((await call('POST', `${path}/accept`, me)).status, 401);
+    assert.equal((await call('POST', `${path}/accept`, wk, { attempt: 2 })).status, 409);
     assert.equal((await call('POST', `${path}/accept`, wk)).status, 200);
     assert.equal((await call('POST', `${path}/progress`, wk, { sha: 'abcdef1' })).status, 200);
     assert.equal((await call('POST', `${path}/progress`, wk, { sha: 1 })).status, 400);
     assert.equal((await call('POST', `/v1/worker/jobs/999/accept`, wk)).status, 404);
     assert.equal((await call('GET', `/v1/jobs/${job.id}`, you)).status, 404);
     assert.equal((await call('POST', `/v1/jobs/${job.id}/cancel`, you)).status, 404);
-    assert.equal((await call('POST', `${path}/done`, wk, { summary: '고쳤어요' })).status, 200);
+    const final = { attempt: 1, summary: '고쳤어요', sha: 'abcdef2' };
+    assert.equal((await call('POST', `${path}/done`, wk, final)).status, 200);
     assert.equal((await call('POST', `${path}/done`, wk, { summary: '또' })).status, 409);
     assert.equal((await call('POST', `/v1/jobs/${job.id}/cancel`, me)).status, 409);
 
@@ -535,7 +592,7 @@ test('HTTP: 스트림으로 job을 받고 accept·progress·done, 결과는 개�
     };
     assert.deepEqual(
       [detail.job.status, detail.job.sha, detail.attempts.map((x) => x.endReason)],
-      ['done', 'abcdef1', ['done']],
+      ['done', 'abcdef2', ['done']],
     );
     const list = (await (await call('GET', '/v1/jobs?limit=1', me)).json()) as { jobs: Job[] };
     assert.deepEqual(

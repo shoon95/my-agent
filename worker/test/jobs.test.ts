@@ -123,13 +123,15 @@ test('작업을 받으면 바로 accept하고, 같은 작업이 다시 와도 �
   assert.equal(agent.runs.length, 1);
   assert.equal(agent.runs[0].dir, '/w/jobs/1');
   assert.equal(agent.runs[0].model, 'opus');
-  assert.deepEqual(sent('progress'), [['1', { note: '시작했어요. 기본 브랜치에서 새로 시작해요.' }]]);
+  assert.deepEqual(sent('progress'), [
+    ['1', { attempt: 1, note: '시작했어요. 기본 브랜치에서 새로 시작해요.' }],
+  ]);
   runner.onEvent('job', job(offer(1, { resume: true })));
   runner.onEvent('job', job(offer(2)));
   await settle();
   assert.deepEqual(sent('accept'), [
-    ['1', {}],
-    ['1', {}],
+    ['1', { attempt: 1 }],
+    ['1', { attempt: 1 }],
   ]);
   assert.deepEqual(ws.calls, ['prepare 1']);
   assert.equal(agent.runs.length, 1);
@@ -139,8 +141,95 @@ test('작업을 받으면 바로 accept하고, 같은 작업이 다시 와도 �
   await settle();
   await settle();
   assert.equal(runner.busy, 2);
-  assert.deepEqual(sent('accept').at(-1), ['2', {}]);
+  assert.deepEqual(sent('accept').at(-1), ['2', { attempt: 1 }]);
   assert.ok(ws.calls.includes('prepare 2'));
+});
+
+test('같은 작업이 새 시도로 돌아오면 이전 실행을 멈추고 정리한 뒤 새 브랜치 상태에서 이어받는다', async () => {
+  const { runner, ws, agent, sent } = setup();
+  runner.onEvent('job', job(offer()));
+  await settle();
+  const next = job(offer(1, { attempt: 3, resume: true }));
+  runner.onEvent('job', next);
+  runner.onEvent('job', job(offer(1, { attempt: 2 }))); // 늦게 온 배정이 대기 중인 시도를 덮지 않는다.
+  await settle();
+  assert.equal(agent.runs[0].signal.aborted, true);
+  assert.deepEqual(ws.calls, ['prepare 1', 'remove /w/jobs/1', 'prepare 1']);
+  assert.deepEqual(
+    agent.runs.map((r) => r.offer.attempt),
+    [1, 3],
+  );
+  assert.deepEqual([...sent('done'), ...sent('fail')], []);
+  runner.onEvent('job', job(offer()));
+  runner.onEvent('job', next); // 같은 시도로 다시 붙으면 받기만 다시 보낸다.
+  await settle();
+  assert.equal(agent.runs.length, 2);
+  assert.deepEqual(sent('accept'), [
+    ['1', { attempt: 1 }],
+    ['1', { attempt: 3 }],
+    ['1', { attempt: 3 }],
+  ]);
+  ws.changed = true;
+  agent.finish({ ok: true, text: '새 결과' });
+  await settle();
+  assert.deepEqual(sent('progress').at(-1), ['1', { attempt: 3 }]);
+  assert.deepEqual(sent('done'), [['1', { attempt: 3, summary: '새 결과', sha: 'abc0001' }]]);
+});
+
+test('마지막 push 확인 중에 새 시도가 오면 이전 시도는 올리지 않고 새 시도만 받는다', async () => {
+  const check = Promise.withResolvers<void>();
+  const { runner, ws, agent, sent } = setup(
+    {},
+    check.promise,
+    false,
+    (path, body) => path.endsWith('/progress') && !body.note && !body.sha,
+  );
+  runner.onEvent('job', job(offer()));
+  await settle();
+  ws.changed = true;
+  agent.finish({ ok: true, text: '이전 결과' });
+  await settle();
+  runner.onEvent('job', job(offer(1, { attempt: 3, resume: true })));
+  check.resolve();
+  await settle();
+  assert.equal(
+    ws.calls.some((c) => c.startsWith('push')),
+    false,
+  );
+  assert.deepEqual([...sent('done'), ...sent('fail')], []);
+  assert.deepEqual(
+    agent.runs.map((r) => r.offer.attempt),
+    [1, 3],
+  );
+});
+
+test('이어받아 그대로 마쳐도 PR 전에 시도를 확인하고, 넘어갔으면 PR과 결과를 남기지 않는다', async () => {
+  const { runner, ws, agent, status, sent } = setup();
+  let prs = 0;
+  ws.openPr = async () => {
+    prs++;
+    return undefined;
+  };
+  runner.onEvent('job', job(offer(1, { attempt: 2, resume: true })));
+  await settle();
+  status.progress = 409;
+  agent.finish({ ok: true, text: '이전 결과' });
+  await settle();
+  assert.deepEqual(sent('progress').at(-1), ['1', { attempt: 2 }]);
+  assert.equal(prs, 0);
+  assert.deepEqual([...sent('done'), ...sent('fail')], []);
+});
+
+test('임시 커밋을 올린 뒤 새 커밋으로 마치면 마지막 sha가 done에 담긴다', async () => {
+  const { runner, ws, clock, agent, sent } = setup();
+  runner.onEvent('job', job(offer()));
+  await settle();
+  ws.changed = true;
+  await clock.advance(30_000);
+  ws.changed = true;
+  agent.finish({ ok: true, text: '완료' });
+  await settle();
+  assert.deepEqual(sent('done'), [['1', { attempt: 1, summary: '완료', sha: 'abc0002' }]]);
 });
 
 test('주기마다 바뀐 것이 있으면 임시 커밋을 push하고 sha를 progress로 알린다', async () => {
@@ -151,8 +240,8 @@ test('주기마다 바뀐 것이 있으면 임시 커밋을 push하고 sha를 pr
   await clock.advance(30_000);
   assert.deepEqual(ws.calls, ['prepare 1', 'commit wip: 작업 #1 진행 중 (자동)', 'push agent/job-1 abc0001']);
   assert.deepEqual(sent('progress').slice(1), [
-    ['1', {}],
-    ['1', { note: '임시 커밋을 올렸어요.', sha: 'abc0001' }],
+    ['1', { attempt: 1 }],
+    ['1', { attempt: 1, note: '임시 커밋을 올렸어요.', sha: 'abc0001' }],
   ]);
   // 바뀐 것도 새 커밋도 없으면 다시 올리지 않는다.
   await clock.advance(30_000);
@@ -190,9 +279,10 @@ test('끝나면 마지막 커밋·push 뒤 PR 주소와 요약으로 done을 보
     'push agent/job-1 abc0001',
     'remove /w/jobs/1',
   ]);
-  const [[id, body]] = sent('done') as [string, { summary: string; prUrl: string }][];
+  const [[id, body]] = sent('done') as [string, { summary: string; prUrl: string; sha: string }][];
   assert.equal(id, '1');
   assert.equal(body.prUrl, 'https://github.com/me/app/pull/7');
+  assert.equal(body.sha, 'abc0001');
   assert.equal([...body.summary].length, 4000);
   assert.ok(body.summary.startsWith('오타를 고쳤어요.'));
   assert.equal(runner.busy, undefined);
@@ -248,7 +338,7 @@ test('프로그램을 끄면 마지막 변경을 임시 커밋·push하고 진�
   ]);
   assert.deepEqual(sent('progress').at(-1), [
     '1',
-    { note: '작업자를 꺼서 멈췄어요. 다른 컴퓨터가 이어받아요.', sha: 'abc0001' },
+    { attempt: 1, note: '작업자를 꺼서 멈췄어요. 다른 컴퓨터가 이어받아요.', sha: 'abc0001' },
   ]);
   assert.deepEqual([...sent('done'), ...sent('fail')], []);
   // 끄는 중에 온 작업은 받지 않는다.
@@ -279,7 +369,11 @@ test('Claude가 실패하면 진행분을 올리고 fail로 이유를 알린다'
   assert.deepEqual(sent('fail'), [
     [
       '1',
-      { reason: 'Claude 실행이 끝나지 못했어요(error_max_turns). 진행분은 agent/job-1 브랜치에 올렸어요.' },
+      {
+        attempt: 1,
+        sha: 'abc0001',
+        reason: 'Claude 실행이 끝나지 못했어요(error_max_turns). 진행분은 agent/job-1 브랜치에 올렸어요.',
+      },
     ],
   ]);
 });
@@ -314,6 +408,8 @@ test('job 이벤트 모양이 틀리면 무시한다', () => {
   assert.equal(parseOffer('{"id":"1"}'), undefined);
   assert.equal(parseOffer('not json'), undefined);
   assert.equal(parseOffer(JSON.stringify({ ...offer(1), resume: 'yes' })), undefined);
+  for (const attempt of [0, -1, 1.5, '3', null])
+    assert.equal(parseOffer(JSON.stringify({ ...offer(), attempt })), undefined);
   assert.deepEqual(parseOffer(job(offer(3))), offer(3));
 });
 
@@ -336,7 +432,10 @@ test('push 전 확인을 못 하면(서버 오류·끊김) 두 번 묻고도 안
   status.progress = 503;
   await clock.advance(30_000);
   assert.ok(!ws.calls.some((c) => c.startsWith('push')));
-  assert.equal(sent('progress').filter(([, b]) => Object.keys(b as object).length === 0).length, 2);
+  assert.deepEqual(sent('progress').slice(1), [
+    ['1', { attempt: 1 }],
+    ['1', { attempt: 1 }],
+  ]);
   // 서버가 돌아오면 다음 주기에 올린다.
   status.progress = 200;
   await clock.advance(30_000);
@@ -355,7 +454,7 @@ test('바뀐 파일이 없으면 빈 브랜치를 올리지 않고, PR 없이 do
   await settle();
   assert.ok(!ws.calls.some((c) => c.startsWith('push')));
   assert.deepEqual(sent('done'), [
-    ['1', { summary: '읽어 봤는데 고칠 것이 없어요.\n(바뀐 파일이 없어 PR은 만들지 않았어요.)' }],
+    ['1', { attempt: 1, summary: '읽어 봤는데 고칠 것이 없어요.\n(바뀐 파일이 없어 PR은 만들지 않았어요.)' }],
   ]);
 });
 
@@ -422,10 +521,7 @@ test('마지막 저장의 확인이 끝내 안 되면 올리지 않고, push 실
   for (const ms of REPORT_RETRY_MS) await clock.advance(ms);
   await settle();
   assert.ok(!ws.calls.some((c) => c.startsWith('push')));
-  assert.equal(
-    sent('progress').filter(([, b]) => Object.keys(b as object).length === 0).length,
-    REPORT_RETRY_MS.length + 2,
-  );
+  assert.equal(sent('progress').slice(1).length, REPORT_RETRY_MS.length + 2);
   const reason = String((sent('fail')[0]?.[1] as { reason?: string })?.reason);
   assert.match(reason, /확인하지 못해 결과를 올리지 않았어요/);
   assert.ok(!reason.includes('push 실패'));
@@ -460,7 +556,7 @@ test('done 결과 응답을 기다리는 사이 다음 작업이 오면 맡아 �
 });
 
 test('받기 응답을 잃으면(서버 오류) 다시 보내고, 끝내 확인하지 못하면 스트림을 다시 맞춘다', async () => {
-  const { runner, ws, clock, sent, status, resyncs } = setup({ accept: 503 });
+  const { runner, ws, clock, sent, status } = setup({ accept: 503 });
   runner.onEvent('job', job(offer(1)));
   await settle();
   assert.equal(sent('accept').length, 1);
@@ -504,7 +600,7 @@ test('push 전 확인 응답을 기다리는 사이 취소되면 확인이 성�
     {},
     hold,
     false,
-    (path, body) => path.endsWith('/progress') && Object.keys(body).length === 0,
+    (path, body) => path.endsWith('/progress') && !body.note && !body.sha,
   );
   runner.onEvent('job', job(offer(1)));
   await settle();

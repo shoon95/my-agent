@@ -159,3 +159,16 @@ test('message가 null인 user·done 이벤트는 무시한다', () => {
   assert.equal(reduce(s, ev('user', { botId: 'assistant', runId: 1, message: null })), s);
   assert.equal(reduce(s, ev('done', { botId: 'assistant', runId: 1, message: null })), s);
 });
+
+test('개발 작업 결과는 상태 알림과 구분해 한 번만 추가하고, 진행 중인 답은 그대로 둔다', () => {
+  const botId = 'developer';
+  const message = msg(9, botId);
+  const start = play([run(2, botId, 'running'), ev('text', { botId, runId: 2, text: '작성 중' })]);
+  assert.equal(reduce(start, ev('job', { botId, job: { id: 5 } })), start);
+  const report = ev('job', { botId, message, job: { id: 5 } });
+  const live = play([report, report], start);
+  assert.deepEqual(live.threads[botId].messages, [message]);
+  assert.deepEqual(live.threads[botId].live, start.threads[botId].live);
+  const loaded = reduce(live, { type: 'loaded', epoch: 0, botId, messages: [message] });
+  assert.deepEqual(loaded.threads[botId].messages, [message]);
+});

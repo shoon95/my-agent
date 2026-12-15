@@ -229,6 +229,18 @@ test('PR은 GitHub 저장소이고 gh가 있을 때만 만든다', async () => {
   assert.deepEqual(logs, ['gh가 없어 PR은 만들지 않아요.']);
 });
 
+test('기존 PR을 찾는 중에 배정이 바뀌면 새 PR을 만들지 않는다', async () => {
+  const ctrl = new AbortController();
+  const calls: string[] = [];
+  const ws = new Workspace('/w', async (_cmd, args) => {
+    calls.push(args[1]);
+    ctrl.abort();
+    return '';
+  });
+  await ws.openPr('/w/jobs/5', offer('https://github.com/me/app.git'), '요약', () => {}, ctrl.signal);
+  assert.deepEqual(calls, ['view']);
+});
+
 test('git 오류는 fatal 줄만, 주소의 자격 증명은 가린다', () => {
   const stderr = "Cloning into '/home/me/x'...\nfatal: unable to access 'https://user:pw@host/r.git/': 403";
   assert.equal(gitText({ stderr }), "fatal: unable to access 'https://***@host/r.git/': 403");
