@@ -35,20 +35,22 @@ export function registerJobRoutes(router: Router<User>, deps: { jobs: Jobs; work
     job: jobs.cancel(user.id, job(user, params.id).id),
   }));
 
-  router.publicPost('/v1/worker/jobs/:id/accept', ({ req, params }) =>
-    jobs.accept(worker(req.headers.authorization), Number(params.id)),
-  );
-  /** {note?, sha?} */
+  /** {attempt} */
+  router.publicPost('/v1/worker/jobs/:id/accept', async ({ req, params }) => {
+    const auth = worker(req.headers.authorization);
+    return jobs.accept(auth, Number(params.id), await readJson(req, 16_000));
+  });
+  /** {attempt, note?, sha?} */
   router.publicPost('/v1/worker/jobs/:id/progress', async ({ req, params }) => {
     const auth = worker(req.headers.authorization);
     return jobs.progress(auth, Number(params.id), await readJson(req, 16_000));
   });
-  /** {summary, prUrl?} */
+  /** {attempt, summary, prUrl?, sha?} */
   router.publicPost('/v1/worker/jobs/:id/done', async ({ req, params }) => {
     const auth = worker(req.headers.authorization);
     return jobs.done(auth, Number(params.id), await readJson(req, 64_000));
   });
-  /** {reason} */
+  /** {attempt, reason, sha?} */
   router.publicPost('/v1/worker/jobs/:id/fail', async ({ req, params }) => {
     const auth = worker(req.headers.authorization);
     return jobs.fail(auth, Number(params.id), await readJson(req, 16_000));

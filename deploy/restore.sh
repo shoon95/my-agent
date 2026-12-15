@@ -5,7 +5,8 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-사용법: deploy/restore.sh <백업 파일>
+사용법: deploy/restore.sh [--drill] <백업 파일>
+  --drill  운영 DB·환경변수·네트워크와 분리된 연습용 서버를 쓴다.
 
   예: deploy/restore.sh /srv/my-agent-backups/agent-20261208-030000.db
 
@@ -16,6 +17,15 @@ usage() {
   MY_AGENT_ENV_FILE   compose가 읽을 서버 env 파일 (기본 deploy/server.env)
 EOF
 }
+
+# 기존 연습 안내에서 사용하던 프로젝트 이름도 격리한다.
+drill=false
+if [[ ${1:-} == --drill ]]; then
+  drill=true
+  shift
+elif [[ ${COMPOSE_PROJECT_NAME:-} == my-agent-drill ]]; then
+  drill=true
+fi
 
 if [[ $# -ne 1 || $1 == -h || $1 == --help ]]; then
   usage
@@ -41,6 +51,10 @@ src_name=$(basename "$1")
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 compose=(docker compose -f "$here/compose.yml")
+if [[ $drill == true ]]; then
+  echo "격리된 프로젝트에서 복원 연습을 시작해요."
+  compose=(docker compose -p my-agent-drill -f "$here/compose.drill.yml")
+fi
 service=server
 stamp=$(date +%Y%m%d-%H%M%S)
 
@@ -107,6 +121,6 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
-echo "서버가 60초 안에 /health에 응답하지 않아요. 로그를 확인해 주세요: docker compose -f $here/compose.yml logs $service" >&2
+echo "서버가 60초 안에 /health에 응답하지 않아요. 로그를 확인해 주세요: ${compose[*]} logs $service" >&2
 echo "이전 DB는 볼륨 안 /data/pre-restore-$stamp/ 에 있어요." >&2
 exit 1

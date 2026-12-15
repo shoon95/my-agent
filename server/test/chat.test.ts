@@ -679,3 +679,32 @@ test('단톡방: 개인 내용을 읽은 실행의 답이 프롬프트에 들어
   await chat.sendToRoom('searcher', turn(5, [quiet.id, runs.create('x', 0, 0, 'chat').id]));
   assert.equal(runner.calls[4].readPrivate, true);
 });
+
+for (const [result, source, events, texts] of [
+  ['조용히 종료', 'routine', [], []],
+  ['답변', 'webhook', ['user', 'done'], ['안내', '답:안내']],
+  ['실패', 'routine', ['user', 'error'], ['안내']],
+] as const) {
+  test(`조용한 자동 실행(${result})은 재접속과 실시간 대화에 확정된 내용만 보인다`, async () => {
+    const { chat, store, runner } = setup();
+    if (result === '실패') runner.next = () => [{ type: 'error', message: '실패' }];
+    const first = store.addMessage('user', '첫 질문', ASSISTANT_ID);
+    const seen: ChatEvent[] = [];
+    const silentReply = result === '조용히 종료' ? '답:안내' : '[[조용히]]';
+    const pending = chat.send('안내', (e) => seen.push(e), ASSISTANT_ID, { source, silentReply });
+    assert.deepEqual(store.listMessages(ASSISTANT_ID, 1), [first]);
+    await pending;
+    const messages = store.listMessages(ASSISTANT_ID).slice(1);
+    const published = seen.filter((e) => e.type === 'user' || e.type === 'done').map((e) => e.message);
+    assert.deepEqual(published, messages);
+    assert.deepEqual(
+      messages.map((m) => m.text),
+      texts,
+    );
+    assert.deepEqual(
+      seen.map((e) => e.type),
+      ['run', 'run', ...events, 'run'],
+    );
+    if (messages.length) assert.deepEqual(store.listMessages(ASSISTANT_ID, 1, messages[0].id), [first]);
+  });
+}

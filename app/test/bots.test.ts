@@ -221,3 +221,28 @@ test('봇 브라우저 도구도 서버가 모든 봇에 기본 단계로 열어
   assert.equal(off.mcp__browser__browser_click, 'block');
 });
 
+
+test('묻기는 모든 봇, 개발 작업은 개발자만 기본으로 열며 다른 설정을 저장해도 이 기본값을 덮지 않는다', () => {
+  const ask = 'mcp__asks__ask_user';
+  const start = 'mcp__jobs__job_start';
+  const list = 'mcp__jobs__job_list';
+  const status = 'mcp__jobs__job_status';
+  const tools: BotOptions['tools'] = [ask, start, list, status].map((name) => ({
+    name, label: name, summary: '', default: name === start ? 'ask' : 'always', floor: name === start ? 'ask' : 'always',
+  }));
+  const opts = { ...options, tools: [...options.tools, ...tools] };
+  const dev = bot({ id: 'developer', tools: [...bot().tools, { name: 'mcp__c1__read', level: 'review' }] });
+  const current = levelsOf(dev.tools, opts, dev.id);
+  assert.deepEqual(tools.map((o) => current[o.name]), ['always', 'ask', 'always', 'always']);
+  const copy = levelsOf(dev.tools, opts, 'developer-copy');
+  assert.deepEqual(tools.map((o) => copy[o.name]), ['always', 'block', 'block', 'block']);
+  const save = (next: typeof current) => changedFields(dev, { tools: grantsOf(next, opts, dev.tools) }, opts);
+  assert.deepEqual(save(current), {});
+  assert.deepEqual(save({ ...current, WebFetch: 'ask' }).tools, [
+    dev.tools[0], { name: 'WebFetch', level: 'ask' }, dev.tools[2],
+  ]);
+  const blocked = save({ ...current, [ask]: 'block', [start]: 'block' }).tools!;
+  const reopened = levelsOf(blocked, opts, dev.id);
+  assert.equal(reopened[ask], 'block');
+  assert.equal(reopened[start], 'block');
+});

@@ -71,6 +71,7 @@ export type SendOptions = {
   prompt?: string;
   /**
    * 답이 이 글과 똑같으면(앞뒤 공백 제외) 대화에 아무것도 남기지 않는다: 답을 저장하지 않고 보낸 메시지도 지운다.
+   * 지시와 글 조각은 보류하고 실제 답이 있거나 실패한 경우에만 지시를 공개한다.
    * 실행은 replyMessageId 없이 done으로 끝나고 done 이벤트는 보내지 않는다(푸시도 없다).
    */
   silentReply?: string;
@@ -178,9 +179,24 @@ export class ChatService {
       return { user, run: this.opts.runs.create(bot.id, user.id, now, source, opts.proactive) };
     });
     const emit = this.emitter(bot.id, run.id, listener);
+    const input = { ...opts, source, text, userMessageId: user.id, runId: run.id };
+    if (opts.silentReply !== undefined) {
+      const release = this.store.holdMessage(user.id);
+      emit({ type: 'run', run });
+      let shown = false;
+      return this.enqueue(bot, input, (e) => {
+        if (e.type === 'text') return;
+        if (!shown && (e.type === 'done' || e.type === 'error')) {
+          shown = true;
+          release();
+          emit({ type: 'user', message: user });
+        }
+        emit(e);
+      }).finally(release);
+    }
     emit({ type: 'user', message: user });
     emit({ type: 'run', run });
-    return this.enqueue(bot, { ...opts, source, text, userMessageId: user.id, runId: run.id }, emit);
+    return this.enqueue(bot, input, emit);
   }
 
   /** 단톡방 차례 하나를 봇의 줄에 세우고, 끝난 실행(done·failed)을 돌려준다. 이벤트는 onEvent로만 간다(run → … → run). */

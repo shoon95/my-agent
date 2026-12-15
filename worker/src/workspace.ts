@@ -165,6 +165,7 @@ export class Workspace {
     offer: Offer,
     body: string,
     log: (l: string) => void,
+    signal?: AbortSignal,
   ): Promise<string | undefined> {
     if (!/^(https:\/\/|ssh:\/\/git@|git@)github\.com[/:]/.test(offer.repo.url)) return undefined;
     const gh = (args: string[]) => this.exec('gh', args, { cwd: dir, timeoutMs: PUSH_MS });
@@ -175,7 +176,7 @@ export class Workspace {
       const found = url(
         await view.catch((e: NodeJS.ErrnoException) => (e.code === 'ENOENT' ? Promise.reject(e) : '')),
       );
-      if (found) return found;
+      if (found || signal?.aborted) return found;
       const title = `작업 #${offer.id}: ${offer.title}`;
       return url(await gh(['pr', 'create', '--head', offer.branch, '--title', title, '--body', body]));
     } catch (e) {

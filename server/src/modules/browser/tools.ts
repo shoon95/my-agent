@@ -17,7 +17,6 @@ import {
   type FillResult,
   HELD_DENY,
   PASSWORD_DENY,
-  type RefItem,
   targetText,
   UNCHECKED_DENY,
 } from './manager.ts';

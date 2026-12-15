@@ -423,6 +423,8 @@ export const MIGRATIONS: readonly string[] = [
      created_at INTEGER NOT NULL
    );
    CREATE INDEX check_notes_bot ON check_notes(user_id, bot_id, created_at);`,
+  // 24: 바깥 소식을 읽지 못한 연결·서비스별로 다시 읽을 시작 시각만 둔다. 성공한 쪽은 seen_at을 따른다.
+  `ALTER TABLE routines ADD COLUMN outside_retry TEXT;`,
 ];
 
 export type Db = DatabaseSync;

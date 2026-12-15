@@ -24,7 +24,7 @@ export type Bot = {
 };
 
 /** 고를 수 있는 도구. floor보다 느슨한 단계는 고를 수 없다. */
-export type ToolOption = { name: string; label: string; summary: string; default: ToolLevel; floor: ToolLevel };
+export type ToolOption = { name: string; label: string; summary: string; default: ToolLevel; floor: ToolLevel; defaultFor?: 'all' | string[] };
 export type ModelOption = { id: ModelId; label: string; summary: string };
 export type BotOptions = { tools: ToolOption[]; models: ModelOption[] };
 

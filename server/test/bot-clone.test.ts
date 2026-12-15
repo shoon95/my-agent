@@ -76,6 +76,10 @@ test('bot-options: 도구는 AVAILABLE_TOOLS 순서로 한국어 이름·설명�
   );
   for (const t of body.tools) assert.ok(t.label && t.summary && !/^[A-Za-z_]+$/.test(t.label), t.name);
   const pick = (name: string) => body.tools.find((t) => t.name === name);
+  assert.equal(pick('mcp__asks__ask_user')?.defaultFor, 'all');
+  for (const name of ['job_start', 'job_list', 'job_status']) {
+    assert.deepEqual(pick(`mcp__jobs__${name}`)?.defaultFor, ['developer']);
+  }
   assert.deepEqual(pick('WebSearch'), {
     name: 'WebSearch',
     label: '웹 검색',

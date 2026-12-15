@@ -84,18 +84,28 @@ deploy/restore.sh /srv/my-agent-backups/agent-20261208-033000.db
 - 백업 검사에 실패하면 지금 DB를 건드리지 않고 서버를 그대로 다시 띄운다.
 - `pre-restore-*` 폴더는 자동으로 지우지 않는다. 확인이 끝나면 직접 정리한다.
 
-매달 한 번 연습한다. 운영 서비스는 그대로 두고, 같은 집 서버에 별도 프로젝트(볼륨도 따로)를 띄워 최신 백업을 되돌려 본다. 백업이 집 밖으로 나가지 않는다.
+### 복원 연습
+
+매달 한 번 같은 집 서버에서 최신 백업을 연습용 볼륨에 되돌린다. 이 버전으로 빌드한 `my-agent-server:latest` 이미지가 필요하다.
+`--drill`은 운영 환경 파일을 읽지 않고 예약·작업자 실행을 끈다. 컨테이너에는 외부 네트워크와 공개 포트가 없어 로그인도 내부에서 검사한다.
+운영 비밀 키가 필요한 연결 서비스는 검사하지 않는다.
 
 ```bash
-export COMPOSE_PROJECT_NAME=my-agent-drill MY_AGENT_PUBLISH=127.0.0.1:18787
-deploy/restore.sh "$(ls /srv/my-agent-backups/agent-*.db | tail -1)"   # 되돌리기 완료: /health 정상
-curl -X POST http://127.0.0.1:18787/v1/auth/login -H 'content-type: application/json' \
-  -d '{"email":"<내 이메일>","password":"<내 비밀번호>"}'                # 200이면 성공
-docker compose -p my-agent-drill -f deploy/compose.yml down -v         # 연습용 컨테이너·볼륨만 지운다
-unset COMPOSE_PROJECT_NAME MY_AGENT_PUBLISH
+deploy/restore.sh --drill "$(ls /srv/my-agent-backups/agent-*.db | tail -1)"
+# /health 정상 확인 후, 복원된 계정으로 로그인한다. 암호와 응답 토큰은 출력하지 않는다.
+read -rp '이메일: ' email
+read -rsp '비밀번호: ' password
+printf '\n'
+printf '%s\n%s\n' "$email" "$password" | docker compose -p my-agent-drill -f deploy/compose.drill.yml exec -T server node -e '
+  const [email,password] = require("node:fs").readFileSync(0,"utf8").split("\n");
+  fetch("http://127.0.0.1:8787/v1/auth/login", {
+    method: "POST", headers: {"content-type":"application/json"}, body: JSON.stringify({email,password})
+  }).then(r => { console.log("로그인 HTTP", r.status); process.exitCode = r.ok ? 0 : 1; });'
+unset email password
+docker compose -p my-agent-drill -f deploy/compose.drill.yml down -v
 ```
 
-`down -v`에는 `-p my-agent-drill`을 꼭 붙인다. 운영 프로젝트(`my-agent`)에 `down -v`를 하면 운영 DB 볼륨이 지워진다.
+로그인이 200이면 성공이다. `down -v`에는 위 연습용 프로젝트와 파일을 함께 지정한다. 운영 프로젝트에서 실행하면 운영 DB 볼륨이 지워진다.
 
 ## 로그
 

@@ -83,10 +83,14 @@ export class ApprovalService {
     if (!this.get(id)) return undefined;
     const changes = this.db
       .prepare(
-        "UPDATE approvals SET status = ?, decided_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'",
+        "UPDATE approvals SET status = ?, decided_at = ? WHERE id = ? AND user_id = ? AND status = 'pending' AND expires_at > ?",
       )
-      .run(approve ? 'approved' : 'denied', now, id, this.userId).changes;
-    if (!Number(changes)) throw new AppError('conflict', 'already_decided', '이미 처리된 승인 요청이에요.');
+      .run(approve ? 'approved' : 'denied', now, id, this.userId, now).changes;
+    if (!Number(changes)) {
+      // 만료 타이머보다 결정이 먼저 도착해도 기한을 지킨다. 이미 끝난 요청은 바뀌지 않는다.
+      this.expire(id, now);
+      throw new AppError('conflict', 'already_decided', '이미 처리된 승인 요청이에요.');
+    }
     return this.settle(id);
   }
 

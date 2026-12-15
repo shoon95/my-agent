@@ -1099,6 +1099,7 @@ function focusedValue(): string | null {
   if (!document.hasFocus()) return null;
   const e = document.activeElement;
   if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) return e.value.slice(0, 2000);
+  // biome-ignore lint/performance/useDomNodeTextContent: 편집 칸의 줄바꿈과 보이는 글만 읽는다.
   if (e instanceof HTMLElement && e.isContentEditable) return (e.innerText ?? '').slice(0, 2000);
   return null;
 }
@@ -1201,8 +1202,8 @@ async function inputsOf(page: Page): Promise<{ handles: ElementHandle<Node>[]; i
     (els) =>
       els.map((e, k) => {
         const i = e as HTMLInputElement;
-        // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 칸 이름만 쓴다.
         const label =
+          // biome-ignore lint/performance/useDomNodeTextContent: 화면에 보이는 칸 이름만 쓴다.
           i.labels?.[0]?.innerText || i.getAttribute('aria-label') || i.placeholder || i.name || '';
         const shown = label.replace(/\s+/g, ' ').trim().slice(0, 40);
         return {

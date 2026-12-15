@@ -15,6 +15,8 @@ export type Message = {
   createdAt: number;
 };
 
+type TokenUsage = { inputTokens: number; outputTokens: number; cacheReadTokens: number };
+
 export type UsageTotals = {
   requests: number;
   inputTokens: number;
@@ -36,6 +38,7 @@ type MessageRow = {
 export class Store {
   private readonly db: Db;
   readonly userId: number;
+  private readonly held = new Set<number>();
 
   /** 한 사람의 기록만 읽고 쓴다. 모든 질의에 user_id 조건이 붙는다. */
   constructor(db: Db, userId: number) {
@@ -62,20 +65,28 @@ export class Store {
     this.db.prepare('DELETE FROM messages WHERE id = ? AND user_id = ?').run(id, this.userId);
   }
 
+  /** 조용히 끝날 수 있는 실행은 결과가 확정될 때까지 재접속한 대화에서도 지시를 숨긴다. */
+  holdMessage(id: number): () => void {
+    this.held.add(id);
+    return () => this.held.delete(id);
+  }
+
   /** 최신 limit개를 오래된 순서로. before를 주면 그 id보다 앞의 기록. */
   listMessages(botId: string, limit = 50, before?: number): Message[] {
+    const count = limit + this.held.size;
     const rows = (
       before
         ? this.db
             .prepare(
               'SELECT * FROM messages WHERE user_id = ? AND bot_id = ? AND id < ? ORDER BY id DESC LIMIT ?',
             )
-            .all(this.userId, botId, before, limit)
+            .all(this.userId, botId, before, count)
         : this.db
             .prepare('SELECT * FROM messages WHERE user_id = ? AND bot_id = ? ORDER BY id DESC LIMIT ?')
-            .all(this.userId, botId, limit)
+            .all(this.userId, botId, count)
     ) as MessageRow[];
-    return rows.reverse().map((r) => ({
+    const visible = this.held.size ? rows.filter((r) => !this.held.has(r.id)).slice(0, limit) : rows;
+    return visible.reverse().map((r) => ({
       id: r.id,
       role: r.role,
       text: r.text,
@@ -85,19 +96,28 @@ export class Store {
     }));
   }
 
-  recordUsage(
-    kind: string,
-    model: string,
-    u: { inputTokens: number; outputTokens: number; cacheReadTokens: number },
-    costUsd: number,
-    now = Date.now(),
-  ): void {
-    this.db
+  recordUsage(kind: string, model: string, u: TokenUsage, costUsd: number, now = Date.now()): number {
+    const result = this.db
       .prepare(
         `INSERT INTO usage(user_id, kind, model, input_tokens, output_tokens, cache_read_tokens, cost_usd, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(this.userId, kind, model, u.inputTokens, u.outputTokens, u.cacheReadTokens, costUsd, now);
+    return Number(result.lastInsertRowid);
+  }
+
+  /** 호출 전에 하루 횟수에 넣는다. 답이 오면 같은 줄을 채우고, 실패하면 비용 0인 채로 둔다. */
+  beginCheck(model: string, now: number) {
+    const empty = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
+    const id = this.recordUsage('check', model, empty, 0, now);
+    return (actualModel: string, u: TokenUsage, costUsd: number) => {
+      this.db
+        .prepare(
+          `UPDATE usage SET model = ?, input_tokens = ?, output_tokens = ?, cache_read_tokens = ?, cost_usd = ?
+           WHERE user_id = ? AND id = ?`,
+        )
+        .run(actualModel, u.inputTokens, u.outputTokens, u.cacheReadTokens, costUsd, this.userId, id);
+    };
   }
 
   usageSince(since: number): UsageTotals {

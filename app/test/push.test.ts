@@ -230,3 +230,11 @@ test('같은 안내 로그는 한 번만 남긴다', () => {
   log('b');
   assert.deepEqual(out, ['a', 'b']);
 });
+
+test('작업 결과 알림은 유효한 작업 번호로 상세 화면을 연다', () => {
+  const routes: PushRoute[] = [];
+  const open = createResponseOpener((r) => routes.push(r));
+  assert.ok(open({ id: 'job', data: { type: 'job', jobId: 7, botId: 'developer' } }, true));
+  assert.deepEqual(routes, [{ pathname: '/dev/jobs/[id]', params: { id: '7' } }]);
+  for (const jobId of [undefined, 0, -1, '1/2', '9007199254740992']) assert.equal(routeForPush({ type: 'job', jobId }), null);
+});

@@ -509,13 +509,22 @@ test(
   },
 );
 
-test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰는 중이면 거절', real, async () => {
-  const s = await site((req, res) => {
-    if (req.url === '/slow') setTimeout(() => html(res, '느림'), 800);
-    else html(res, '<a href="/p" target="_blank">새 창</a>');
-  });
-  // 쉬는 시간은 넉넉히 둔다(브라우저를 띄우는 사이 앞 프로필이 쉬는 시간으로 닫히지 않게, 느린 기계에서도).
-  const b = managerOf({ maxTabs: 2, maxProfiles: 2, idleMs: 4000 });
+test('실제 브라우저: 쉬는 시간이 지난 프로필은 닫힌다', real, async () => {
+  const b = managerOf({ idleMs: 100 });
+  try {
+    const profile = await b.manager.session(1, 'idle');
+    assert.equal(b.manager.openCount, 1);
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(profile.closed, true);
+    assert.equal(b.manager.openCount, 0);
+  } finally {
+    await b.done();
+  }
+});
+
+test('실제 브라우저: 탭·프로필 수 상한, 모두 쓰는 중이면 거절', real, async () => {
+  const s = await site((_req, res) => html(res, '<a href="/p" target="_blank">새 창</a>'));
+  const b = managerOf({ maxTabs: 2, maxProfiles: 2 });
   try {
     // 같은 봇을 동시에 두 번 불러도 브라우저는 하나만 띄운다.
     const [a, again] = await Promise.all([b.manager.session(1, 'a'), b.manager.session(1, 'a')]);
@@ -532,12 +541,11 @@ test('실제 브라우저: 탭·프로필 수 상한, 쉬면 닫힘, 모두 쓰�
     const d = await b.manager.session(2, 'a');
     assert.equal(a.closed, true, '셋째 프로필을 열려고 가장 오래 쉰 프로필을 닫았다');
     assert.equal(b.manager.openCount, 2);
-    const busy = [c, d].map(async (p) => p.open(await b.url(s.port, '/slow')));
-    await new Promise((r) => setTimeout(r, 100));
+    // 두 작업이 시작된 같은 차례에 세 번째 요청을 보낸다. 네트워크 속도와 무관하다.
+    const url = await b.url(s.port, '/');
+    const busy = Promise.all([c.open(url), d.open(url)]);
     await assert.rejects(b.manager.session(3, 'z'), (e: AppError) => e.code === 'browser_busy');
-    await Promise.all(busy);
-    await new Promise((r) => setTimeout(r, 4300));
-    assert.equal(b.manager.openCount, 0, '쉬는 시간이 지나면 닫힌다');
+    await busy;
   } finally {
     await b.done();
     await s.close();

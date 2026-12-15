@@ -207,8 +207,8 @@ export class Jobs {
   }
 
   /** 작업자가 배정받은 작업을 받는다. 이미 받은 작업이면 그대로 둔다(다시 붙어서 다시 받은 경우). */
-  accept(auth: WorkerAuth, id: number): { ok: true } {
-    const r = this.mine(auth, id);
+  accept(auth: WorkerAuth, id: number, raw: unknown = {}): { ok: true } {
+    const r = this.mine(auth, id, input(raw).attempt);
     if (r.status === 'running') return { ok: true };
     const now = this.d.now();
     this.tx(() => {
@@ -221,25 +221,23 @@ export class Jobs {
     return { ok: true };
   }
 
-  /** 진행 기록 {note?, sha?}. push한 커밋 sha를 남기면 이어받은 작업자가 어디까지 했는지 안다. */
+  /** 진행 기록. push한 커밋 sha를 남기면 이어받은 작업자가 어디까지 했는지 안다. */
   progress(auth: WorkerAuth, id: number, raw: unknown): { ok: true } {
-    const r = this.mine(auth, id, true);
-    const { note, sha } = input(raw);
-    if (sha !== undefined && (typeof sha !== 'string' || !/^[0-9a-f]{7,64}$/i.test(sha)))
-      throw invalid('bad_sha', 'sha는 7~64자의 16진수 커밋 id예요.');
+    const { attempt, note, sha } = input(raw);
+    const r = this.mine(auth, id, attempt, true);
     this.set(id, {
       progress_at: this.d.now(),
       note: note === undefined ? r.note : text(note, 'note', 500),
-      sha: (sha as string | undefined) ?? r.sha,
+      sha: commitSha(sha, r.sha),
     });
     this.changed(auth.userId, id);
     return { ok: true };
   }
 
-  /** 끝남 {summary, prUrl?}. 맡긴 봇의 대화에 결과를 남긴다. */
+  /** 끝남. 맡긴 봇의 대화에 결과를 남긴다. */
   done(auth: WorkerAuth, id: number, raw: unknown): { ok: true } {
-    const r = this.mine(auth, id, true);
-    const { summary, prUrl } = input(raw);
+    const { attempt, summary, prUrl, sha } = input(raw);
+    const r = this.mine(auth, id, attempt, true);
     if (
       prUrl !== undefined &&
       (typeof prUrl !== 'string' || prUrl.length > 300 || !/^https:\/\/\S+$/.test(prUrl))
@@ -248,17 +246,22 @@ export class Jobs {
     this.close(
       r,
       'done',
-      { summary: text(summary, 'summary', 4000), pr_url: (prUrl as string | undefined) ?? null },
+      {
+        summary: text(summary, 'summary', 4000),
+        pr_url: (prUrl as string | undefined) ?? null,
+        sha: commitSha(sha, r.sha),
+      },
       'done',
     );
     this.assignQueued();
     return { ok: true };
   }
 
-  /** 실패 {reason}. 받기 전에도 보낼 수 있다(저장소를 받지 못함 등). 맡긴 봇의 대화에 이유를 남긴다. */
+  /** 실패. 받기 전에도 보낼 수 있다(저장소를 받지 못함 등). 맡긴 봇의 대화에 이유를 남긴다. */
   fail(auth: WorkerAuth, id: number, raw: unknown): { ok: true } {
-    const r = this.mine(auth, id);
-    this.close(r, 'failed', { error: text(input(raw).reason, 'reason', 1000) }, 'failed');
+    const { attempt, reason, sha } = input(raw);
+    const r = this.mine(auth, id, attempt);
+    this.close(r, 'failed', { error: text(reason, 'reason', 1000), sha: commitSha(sha, r.sha) }, 'failed');
     this.assignQueued();
     return { ok: true };
   }
@@ -355,12 +358,24 @@ export class Jobs {
     const p = this.db
       .prepare('SELECT name, repo, rules FROM projects WHERE id = ?')
       .get(r.projectId) as JobProject;
-    const n = this.db.prepare('SELECT COUNT(*) AS n FROM job_attempts WHERE job_id = ?').get(r.id) as {
-      n: number;
-    };
     const { id, branch, title, instruction } = r;
     const repo = { name: p.name, url: p.repo, rules: p.rules };
-    return { id, repo, branch, title, instruction, resume: r.acceptedAt !== null, attempt: n.n };
+    return {
+      id,
+      repo,
+      branch,
+      title,
+      instruction,
+      resume: r.acceptedAt !== null,
+      attempt: this.attemptCount(id),
+    };
+  }
+
+  private attemptCount(id: number, workerId: number | null = null): number {
+    const count = this.db
+      .prepare('SELECT COUNT(*) AS n FROM job_attempts WHERE job_id = ? AND (? IS NULL OR worker_id = ?)')
+      .get(id, workerId, workerId) as { n: number };
+    return count.n;
   }
 
   /** 맡은 작업자가 꺼진 running 작업. 이어받기를 세고, 상한을 넘으면 실패로 끝낸다. */
@@ -393,7 +408,7 @@ export class Jobs {
   private close(
     r: Row,
     status: 'done' | 'failed' | 'cancelled',
-    f: { summary?: string; pr_url?: string | null; error?: string },
+    f: { summary?: string; pr_url?: string | null; error?: string; sha?: string | null },
     reason: string,
   ): void {
     this.tx(() => {
@@ -429,10 +444,13 @@ export class Jobs {
    * 이 작업자에게 배정된 끝나지 않은 작업(running이면 받은 뒤여야 한다).
    * 남의 작업은 404, 다른 작업자에게 넘어갔거나 끝난 작업은 409(늦게 깨어난 작업자가 덮어쓰지 않게).
    */
-  private mine(auth: WorkerAuth, id: number, running = false): Row {
+  private mine(auth: WorkerAuth, id: number, attempt: unknown, running = false): Row {
     const [r] = this.select('user_id = ? AND id = ?', auth.userId, id);
     if (!r) throw notFound();
-    if (r.workerId !== auth.id || (r.status !== 'queued' && r.status !== 'running'))
+    // 구버전 작업자는 시도 번호를 보내지 않는다. 같은 컴퓨터가 두 번 맡으면 이전 요청과 구별할 수 없어 거절한다.
+    const current =
+      attempt === undefined ? this.attemptCount(id, auth.id) === 1 : attempt === this.attemptCount(id);
+    if (r.workerId !== auth.id || !current || (r.status !== 'queued' && r.status !== 'running'))
       throw new AppError(
         'conflict',
         'job_moved',
@@ -488,6 +506,13 @@ export function resultText(job: Job): string {
 }
 
 const view = ({ userId: _, ...job }: Row): Job => job;
+
+function commitSha(value: unknown, previous: string | null): string | null {
+  if (value === undefined) return previous;
+  if (typeof value !== 'string' || !/^[0-9a-f]{7,64}$/i.test(value))
+    throw invalid('bad_sha', 'sha는 7~64자의 16진수 커밋 id예요.');
+  return value;
+}
 
 function input(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw))

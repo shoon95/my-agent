@@ -98,7 +98,9 @@ export class JobRunner {
       else this.d.log(`작업 이벤트 모양이 맞지 않아 무시해요(${data.length}자).`);
     } else if (name === 'job_cancel') {
       const job = this.current;
-      if (job && job.offer.id === parseJson(data)?.id) {
+      const id = parseJson(data)?.id;
+      if (this.next?.id === id) this.next = undefined;
+      if (job && job.offer.id === id) {
         this.d.log(`작업 #${job.offer.id}을(를) 멈춰요(취소됨).`);
         this.halt(job, 'cancel');
       }
@@ -116,9 +118,14 @@ export class JobRunner {
 
   private offer(offer: Offer): void {
     const cur = this.current;
-    // 다시 붙을 때 서버가 같은 작업을 다시 보낸다. 받기만 다시 알리고 하던 대로 한다.
-    if (cur?.offer.id === offer.id) return void this.post(cur, 'accept');
     if (this.closing) return void this.d.log(`종료하는 중이라 작업 #${offer.id}은(는) 받지 않아요.`);
+    if (this.next?.id === offer.id && offer.attempt <= this.next.attempt) return;
+    if (cur?.offer.id === offer.id) {
+      if (offer.attempt < cur.offer.attempt) return;
+      // 같은 시도의 재연결이면 받기만 다시 알린다. 새 시도면 이전 폴더를 정리한 뒤 원격에서 다시 받는다.
+      if (offer.attempt === cur.offer.attempt) return void this.post(cur, 'accept');
+      this.halt(cur, 'gone');
+    }
     // 하던 작업이 있으면 맡아 두었다가 정리가 끝나면 받는다(서버는 결과 보내기 응답 전에 다음 작업을 보낼 수 있다).
     // 그 사이 받기 시간이 지났으면 받기가 409로 끝나 시작하지 않는다.
     if (cur) {
@@ -188,6 +195,8 @@ export class JobRunner {
         await this.d.agent({ dir, offer, model: this.d.model, signal: job.abort.signal }),
       );
     } finally {
+      // 취소·재배정 때에도 진행 중이던 git 명령이 끝나야 같은 작업 폴더를 다시 쓸 수 있다.
+      await job.queue;
       if (job.keep && job.dir) {
         // 같은 작업을 다시 받으면 준비가 jobs/<id>를 지우므로 따로 옮겨 남긴다.
         const kept = await this.d.workspace.keep(job.dir).catch(() => undefined);
@@ -244,7 +253,14 @@ export class JobRunner {
       return this.report(job, 'done', {
         summary: clip(`${summary}\n(바뀐 파일이 없어 PR은 만들지 않았어요.)`, SUMMARY_MAX),
       });
-    const prUrl = job.dir && (await this.d.workspace.openPr(job.dir, offer, summary, this.d.log));
+    // 이어받은 브랜치를 그대로 쓰면 push 전 확인을 거치지 않는다. PR도 현재 시도일 때만 만든다.
+    const mine = await this.retrying(job, () => this.post(job, 'progress'));
+    if (this.stopped(job)) return;
+    if (this.closing) return this.parked(job, sha);
+    const prUrl =
+      mine === 'ok' && job.dir
+        ? await this.d.workspace.openPr(job.dir, offer, summary, this.d.log, job.abort.signal)
+        : undefined;
     await this.report(job, 'done', prUrl ? { summary, prUrl } : { summary });
   }
 
@@ -334,11 +350,13 @@ export class JobRunner {
    * 재시도를 다 쓰면 결과를 들고 같은 간격으로 계속 보낸다. 서버가 이미 받았으면 409(넘어감·끝남)로 끝난다. 끄거나 취소되면 멈춘다.
    */
   private async report(job: Running, action: 'done' | 'fail', body: Record<string, unknown>): Promise<void> {
+    // 마지막 push는 주기 진행 보고보다 늦을 수 있다. 결과와 함께 원격에 올린 마지막 커밋을 알린다.
+    const sha = job.pushed && this.hasWork(job, job.pushed) ? job.pushed : undefined;
     const plain =
       action === 'done'
         ? { summary: '작업을 끝냈어요(작업자가 보낸 요약을 서버가 받지 않았어요).' }
         : { reason: '작업이 실패했어요(작업자가 보낸 실패 사유를 서버가 받지 않았어요).' };
-    let send = () => this.post(job, action, body);
+    let send = () => this.post(job, action, { ...body, sha });
     let swapped = false;
     let r = await this.retrying(job, send);
     // 서버가 받을 때까지(또는 종료·취소까지) 작업을 놓지 않는다. 놓으면 서버는 작업자가 켜져 있는 동안 그 작업을 회수하지 않는다.
@@ -346,7 +364,7 @@ export class JobRunner {
       // 본문을 받지 않으면(입력 검증 오류) 언제 처음 거절되든 같은 본문을 되풀이하지 않고, 받을 수 있는 짧은 결과로 한 번 바꾼다.
       if (r === 'invalid' && !swapped) {
         swapped = true;
-        send = () => this.post(job, action, plain);
+        send = () => this.post(job, action, { ...plain, sha });
         r = await this.retrying(job, send);
         continue;
       }
@@ -397,6 +415,7 @@ export class JobRunner {
 
   /** 작업 API. 409·404면 이 작업을 바로 멈춘다(넘어갔거나 끝남). 401(토큰 무효: 컴퓨터를 지웠거나 토큰을 바꿈)도 같다. */
   private async post(job: Running, action: string, body = {}): Promise<PostResult> {
+    if (this.stopped(job)) return 'gone';
     const ctrl = new AbortController();
     const timer = this.d.setTimeout(() => ctrl.abort(), API_TIMEOUT_MS);
     const head = `작업 #${job.offer.id}: ${action}`;
@@ -404,7 +423,7 @@ export class JobRunner {
       const res = await this.d.fetch(`${this.d.url}/v1/worker/jobs/${job.offer.id}/${action}`, {
         method: 'POST',
         headers: { authorization: `Bearer ${this.d.token}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, attempt: job.offer.attempt }),
         signal: ctrl.signal,
       });
       const { code } = (await res.json().catch(() => ({}))) as { code?: string };
@@ -447,9 +466,10 @@ export function parseOffer(data: string): Offer | undefined {
   const fields = [o?.repo?.name, o?.repo?.url, o?.repo?.rules, o?.branch, o?.title, o?.instruction];
   if (!o || !Number.isSafeInteger(o.id) || o.id <= 0 || typeof o.resume !== 'boolean') return undefined;
   if (!fields.every((f) => typeof f === 'string')) return undefined;
-  const { id, repo, branch, title, instruction, resume } = o;
+  const { id, repo, branch, title, instruction, resume, attempt = 1 } = o;
+  if (!Number.isSafeInteger(attempt) || attempt <= 0) return undefined;
   const r = { name: repo.name, url: repo.url, rules: repo.rules };
-  return { id, repo: r, branch, title, instruction, resume, attempt: Number(o.attempt) || 1 };
+  return { id, repo: r, branch, title, instruction, resume, attempt };
 }
 
 function clip(s: string, max: number): string {

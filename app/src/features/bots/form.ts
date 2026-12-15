@@ -34,19 +34,22 @@ export function belowFloor(level: ToolLevel, floor: ToolLevel): boolean {
 /** 고를 수 있는 도구마다의 단계 */
 export type Levels = Record<string, ToolLevel>;
 
-/** 서버가 적지 않아도 기본 단계로 열어 두는 도구(예약·스킬·봇 브라우저)의 이름 앞부분 */
-const OPEN_BY_DEFAULT = ['mcp__routines__', 'mcp__skills__', 'mcp__browser__'];
+/** 서버가 적지 않아도 기본 단계로 열어 두는 도구(예약·스킬·봇 브라우저·묻기)의 이름 앞부분 */
+const OPEN_BY_DEFAULT = ['mcp__routines__', 'mcp__skills__', 'mcp__browser__', 'mcp__asks__'];
 
 /** 적지 않은 도구의 단계: 서버가 기본으로 여는 도구는 기본 단계, 나머지는 꺼져 있다. */
-function implicitLevel(o: ToolOption): ToolLevel {
+function implicitLevel(o: ToolOption, botId?: string): ToolLevel {
+  if (o.defaultFor !== undefined) return o.defaultFor === 'all' || (botId && o.defaultFor.includes(botId)) ? o.default : 'block';
+  // defaultFor를 아직 주지 않는 서버와도 같은 권한을 표시한다.
+  if (o.name.startsWith('mcp__jobs__')) return botId === 'developer' ? o.default : 'block';
   return OPEN_BY_DEFAULT.some((p) => o.name.startsWith(p)) ? o.default : 'block';
 }
 const levelIn = (levels: Levels, o: ToolOption) => levels[o.name] ?? implicitLevel(o);
 
 /** 봇에 적힌 도구 단계를 고를 수 있는 도구 전체로 펼친다. */
-export function levelsOf(tools: ToolGrant[], options: BotOptions): Levels {
+export function levelsOf(tools: ToolGrant[], options: BotOptions, botId?: string): Levels {
   const set = new Map(tools.map((g) => [g.name, g.level]));
-  return Object.fromEntries(options.tools.map((o) => [o.name, set.get(o.name) ?? implicitLevel(o)]));
+  return Object.fromEntries(options.tools.map((o) => [o.name, set.get(o.name) ?? implicitLevel(o, botId)]));
 }
 
 /**
@@ -117,7 +120,13 @@ export function changedFields(base: Bot, patch: Partial<BotInput>, options: BotO
   const out: Partial<BotInput> = {};
   for (const k of ['name', 'title', 'description', 'systemPrompt', 'model'] as const)
     if (patch[k] !== undefined && patch[k] !== base[k]) out[k] = patch[k];
-  if (patch.tools && JSON.stringify(patch.tools) !== JSON.stringify(grantsOf(levelsOf(base.tools, options), options, base.tools))) out.tools = patch.tools;
+  if (patch.tools) {
+    const before = levelsOf(base.tools, options, base.id);
+    // 전체 교체이므로 기존 명시값과 연결 도구는 남기고, 건드리지 않은 서버 기본값은 적지 않는다.
+    const explicit = new Set(base.tools.map((g) => g.name));
+    const changed = (g: ToolGrant) => g.name in before && before[g.name] !== g.level;
+    if (patch.tools.some(changed)) out.tools = patch.tools.filter((g) => explicit.has(g.name) || changed(g));
+  }
   return out;
 }
 

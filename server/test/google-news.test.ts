@@ -147,9 +147,17 @@ test('합치기: 한쪽이 실패해도(권한 없음) 다른 쪽 소식은 시�
           ],
         }),
   );
-  const items = await googleNews(g.deps, SINCE, T, 'Asia/Seoul');
+  const [mail, calendar] = await googleNews(
+    g.deps,
+    () => SINCE,
+    T,
+    'Asia/Seoul',
+    { mail: true, calendar: true },
+    3,
+  );
+  assert.deepEqual(mail, { source: '3:mail', items: null });
   assert.deepEqual(
-    items.map((i) => i.line),
+    calendar.items?.map((i) => i.line),
     ['일정 새로 생김: "치과" 2026-12-20'],
   );
 });
@@ -254,7 +262,10 @@ test('권한: 봇 설정에서 읽기 도구를 ask·block으로 둔 서비스�
     { mail: false, calendar: true },
   );
   const g = google(() => Response.json({}));
-  assert.deepEqual(await googleNews(g.deps, SINCE, T, 'Asia/Seoul', { mail: false, calendar: false }), []);
+  assert.deepEqual(
+    await googleNews(g.deps, () => SINCE, T, 'Asia/Seoul', { mail: false, calendar: false }, 3),
+    [],
+  );
   assert.equal(g.sent.length, 0);
 });
 

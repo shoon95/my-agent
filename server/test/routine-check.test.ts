@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { RunOptions } from '../src/adapters/claude/runner.ts';
+import type { GoogleDeps } from '../src/adapters/google/api.ts';
 import { openDb } from '../src/infra/db.ts';
 import type { ChatEvent } from '../src/modules/chat/events.ts';
+import { googleNews } from '../src/modules/connections/news.ts';
 import { Store } from '../src/modules/messages/store.ts';
 import { judgeCheck, type Verdict, verdict } from '../src/modules/routines/check.ts';
 import {
@@ -29,6 +31,7 @@ function setup(
   judge?: (userId: number, r: Routine, news: string) => Promise<boolean | Verdict>,
   dailyRunLimit?: number,
   outsideNews?: RoutineSchedulerOptions['outsideNews'],
+  newsAccess?: RoutineSchedulerOptions['newsAccess'],
 ) {
   const db = openDb(':memory:');
   db.exec(
@@ -63,6 +66,7 @@ function setup(
     now: () => now,
     dailyRunLimit,
     outsideNews,
+    newsAccess,
     judge:
       judge &&
       (async (userId, routine, n) => {
@@ -162,6 +166,28 @@ test('하루 자동 실행 상한은 check 판단 호출(usage의 check)도 센�
   assert.match(h?.note ?? '', /자동 실행 상한\(2번\)에 닿았어요\. 조용히 끝난 실행과 check 판단도 세요/);
 });
 
+test('같은 회원의 여러 봇이 동시에 판단할 때 남은 한 번만 쓰고, 실제 사용량도 한 줄만 남긴다', async () => {
+  const { deps, runner } = judgeDeps('SILENT');
+  const t = setup((_user, r, news) => judgeCheck(deps, r, news), 2);
+  deps.store = t.messages;
+  t.messages.beginCheck('haiku', NOON - 24 * 60 * MIN); // 어제의 판단은 세지 않는다.
+  t.messages.beginCheck('haiku', NOON - MIN);
+  const ids = [t.r.id];
+  // 이미 저장된 다른 봇의 확인 일정으로 동시 실행을 재현한다.
+  for (const bot of ['researcher', 'developer']) {
+    const input = { name: bot, instruction: '봐 줘', schedule: t.r.schedule };
+    const { id } = t.store.create(bot, input, NOON - 30 * MIN);
+    t.db.prepare("UPDATE routines SET kind = 'check' WHERE id = ?").run(id);
+    ids.push(id);
+  }
+  await t.run();
+  assert.equal(runner.calls.length, 1);
+  const statuses = ids.map((id) => t.store.history(id)?.[0]?.status);
+  assert.deepEqual(statuses.sort(), ['silent', 'skipped', 'skipped']);
+  const { requests, inputTokens, outputTokens, costUsd } = t.messages.usageSince(NOON);
+  assert.deepEqual([requests, inputTokens, outputTokens, costUsd], [1, 5, 1, 0.001]);
+});
+
 test('task 루틴은 판단·최근 대화 규칙 없이 바로 보낸다', async () => {
   const t = setup(async () => false);
   t.store.update(t.r.id, { kind: 'task' }, NOON - 30 * MIN);
@@ -255,7 +281,9 @@ const routine = { botId: 'assistant', instruction: '알릴 게 있나 봐 줘' }
 
 test('judgeCheck: SPEAK면 말한다. 기억·새 소식·할 일·그 봇의 최근 대화를 경계 표시 안에 넣고 사용량을 check로 남긴다', async () => {
   const { deps, runner, db } = judgeDeps(' speak: 리서처 조사가 끝나서 알린다\n');
-  assert.deepEqual(await judgeCheck(deps, routine, '- 12. 8. 오후 12:00 리서처: 조사 끝'), {
+  const pending = judgeCheck(deps, routine, '- 12. 8. 오후 12:00 리서처: 조사 끝');
+  assert.equal(deps.store.usageSince(NOON).requests, 1, '모델 응답을 기다리는 동안에도 한 번으로 센다');
+  assert.deepEqual(await pending, {
     speak: true,
     about: '리서처 조사가 끝나서 알린다',
   });
@@ -442,11 +470,14 @@ test('바깥 새 소식: DB 새 소식이 없어도 새 메일이 있으면 판�
   const t = setup(
     async () => false,
     undefined,
-    async (_u, _r, since, until) => {
+    async (_u, _r, sinceFor, until) => {
+      const since = sinceFor('mail');
       windows.push([since, until]);
-      return since >= NOON - 10
-        ? []
-        : [{ at: NOON - 2 * MIN, line: '메일 받음(a@example.com): "견적서" 확인 부탁' }];
+      const items =
+        since >= NOON - 10
+          ? []
+          : [{ at: NOON - 2 * MIN, line: '메일 받음(a@example.com): "견적서" 확인 부탁' }];
+      return [{ source: 'mail', items }];
     },
   );
   t.messages.addMessage('assistant', '조사 끝났어요', 'researcher', NOON - 5 * MIN, 'chat');
@@ -470,11 +501,13 @@ test('바깥 새 소식: DB 새 소식이 없을 때 바깥에서만 새 일정�
   const t = setup(
     async () => true,
     undefined,
-    async (_u, _r, since) => {
+    async (_u, _r, sinceFor) => {
       calls++;
-      return since >= NOON - 1
-        ? [{ at: NOON + 20 * MIN, line: '일정 새로 생김: "치과" 2026-12-12T15:00:00+09:00' }]
-        : [];
+      const items =
+        sinceFor('calendar') >= NOON - 1
+          ? [{ at: NOON + 20 * MIN, line: '일정 새로 생김: "치과" 2026-12-12T15:00:00+09:00' }]
+          : [];
+      return [{ source: 'calendar', items }];
     },
   );
   await t.run(); // 처음 확인(살펴본 적 없음)
@@ -486,18 +519,73 @@ test('바깥 새 소식: DB 새 소식이 없을 때 바깥에서만 새 일정�
   assert.equal(calls, 2, '미리 받은 바깥 소식을 판단에 다시 묻지 않는다');
 });
 
-test('바깥 새 소식: 읽다가 실패하면 조용히 건너뛰고 DB 새 소식만으로 판단한다', async () => {
+test('바깥 새 소식: 연결 목록 읽기가 실패하면 DB 소식으로 판단하고, 다음에 바깥 소식만 다시 본다', async () => {
+  let down = true;
   const t = setup(
     async () => false,
     undefined,
     async () => {
-      throw new Error('네트워크');
+      if (down) throw new Error('네트워크');
+      return [{ source: 'mail', items: [{ at: NOON - MIN, line: '받은 메일' }] }];
     },
   );
   t.messages.addMessage('assistant', '조사 끝났어요', 'researcher', NOON - 5 * MIN, 'chat');
   const h = await t.run();
   assert.equal(h?.status, 'silent');
   assert.match(t.news[0] ?? '', /조사 끝났어요/);
+  down = false;
+  t.setNow(NOON + 30 * MIN);
+  await t.run();
+  assert.match(t.news[1], /받은 메일/);
+  assert.doesNotMatch(t.news[1], /조사 끝났어요/);
+});
+
+test('바깥 새 소식: 한 계정의 메일 목록·개별 메일·일정 오류가 풀리면 놓친 것만 한 번 판단한다', async () => {
+  for (const failure of ['목록', '메일', '일정']) {
+    let down = true;
+    const at = NOON - 5 * MIN;
+    const google = (account: number): GoogleDeps => ({
+      token: async () => 'fake',
+      fetch: async (url) => {
+        const path = new URL(url).pathname;
+        const service = path.endsWith('/events') ? '일정' : path.endsWith('/messages') ? '목록' : '메일';
+        if (down && account === 1 && failure === service) return Response.json({}, { status: 503 });
+        if (service === '목록') return Response.json({ messages: [{ id: 'm1' }] });
+        if (service === '메일')
+          return Response.json({
+            internalDate: String(at),
+            payload: { headers: [{ name: 'Subject', value: `메일${account}` }] },
+          });
+        const start = { date: '2026-12-20' };
+        const end = { date: '2026-12-21' };
+        const updated = new Date(at).toISOString();
+        return Response.json({ items: [{ summary: `일정${account}`, updated, start, end }] });
+      },
+    });
+    const t = setup(
+      async () => false,
+      undefined,
+      async (_u, _r, since, until) => {
+        const allow = { mail: true, calendar: true };
+        const read = (id: number) => googleNews(google(id), since, until, SEOUL, allow, id);
+        return (await Promise.all([read(1), read(2)])).flat();
+      },
+    );
+    t.messages.addMessage('assistant', '조사 완료', 'researcher', at, 'chat');
+    await t.run();
+    const missed = failure === '일정' ? '일정1' : '메일1';
+    const matches = (news: string) => news.match(/조사 완료|메일[12]|일정[12]/g)?.sort();
+    const ok = ['조사 완료', '메일1', '일정1', '메일2', '일정2'].filter((s) => s !== missed).sort();
+    assert.deepEqual(matches(t.news[0]), ok, failure);
+    down = false;
+    t.setNow(NOON + 30 * MIN);
+    await t.run();
+    assert.equal(t.news.length, 2, failure);
+    assert.deepEqual(matches(t.news[1]), [missed], failure);
+    t.setNow(NOON + 60 * MIN);
+    await t.run();
+    assert.equal(t.news.length, 2, '복구된 소식도 다시 알리지 않는다');
+  }
 });
 
 test('바깥 새 소식: 읽는 사이 루틴이 꺼지면 판단하지 않고 기록도 남기지 않는다', async () => {
@@ -505,9 +593,10 @@ test('바깥 새 소식: 읽는 사이 루틴이 꺼지면 판단하지 않고 �
   t = setup(
     async () => true,
     undefined,
-    async (_u, r, since) => {
-      if (since >= NOON - 1) t?.store.update(r.id, { enabled: false }, NOON + 30 * MIN);
-      return since >= NOON - 1 ? [{ at: NOON + 20 * MIN, line: '메일 받음(a): "b"' }] : [];
+    async (_u, r, sinceFor) => {
+      if (sinceFor('mail') < NOON - 1) return [];
+      t?.store.update(r.id, { enabled: false }, NOON + 30 * MIN);
+      return [{ source: 'mail', items: [{ at: NOON + 20 * MIN, line: '메일 받음(a): "b"' }] }];
     },
   );
   await t.run();
@@ -531,4 +620,27 @@ test('바깥 새 소식: 판단 경로에서 읽는 사이 루틴이 꺼지면 �
   await t.run();
   assert.equal(t.judged.length, 0);
   assert.equal(t.store.history(t.r.id)?.[0]?.status, 'skipped');
+});
+
+test('연결이나 읽기 권한이 바뀌면 이전 계정 자료를 판단·전송하지 않는다', async () => {
+  for (const stage of ['read', 'judge']) {
+    let access = 'A';
+    const change = (at: string) => {
+      if (stage === at) access = 'B';
+    };
+    const t = setup(
+      async () => {
+        change('judge');
+        return true;
+      },
+      undefined,
+      async () => {
+        change('read');
+        return [{ source: 'gmail', items: [{ at: NOON - MIN, line: '이전 메일' }] }];
+      },
+      () => access,
+    );
+    await t.run();
+    assert.deepEqual([t.judged.length, t.sent.length], [stage === 'read' ? 0 : 1, 0]);
+  }
 });

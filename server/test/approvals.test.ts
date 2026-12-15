@@ -81,3 +81,19 @@ test('expireRun은 그 실행의 pending만 만료로 닫고 기다리던 요청
   );
   assert.equal(approvals.expireRun(1), 0, '이미 닫힌 건 다시 닫지 않는다');
 });
+
+test('만료 타이머가 아직 실행되지 않아도 기한부터 승인을 거부하고 한 번만 알린다', async () => {
+  const { approvals } = setup(1000);
+  for (const elapsed of [999, 1000, 1001]) {
+    const seen: Approval[] = [];
+    const waiting = approvals.request(1, 'developer', 'Write', {}, '이유', (a) => seen.push(a), 100);
+    const decide = () => approvals.decide(seen[0].id, true, 100 + elapsed);
+    const expired = elapsed >= 1000;
+    if (expired) assert.throws(decide, (e: AppError) => e.code === 'already_decided');
+    else assert.equal(decide()?.status, 'approved');
+    assert.equal(await waiting, !expired);
+    assert.throws(decide);
+    const statuses = seen.map((a) => a.status);
+    assert.deepEqual(statuses, ['pending', expired ? 'expired' : 'approved']);
+  }
+});

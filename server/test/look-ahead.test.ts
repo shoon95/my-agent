@@ -469,7 +469,7 @@ async function outsideRace(
       if (r.name !== '또 살피기') return [];
       reading = true;
       await gate;
-      return [{ at: NOON + 30_000, line: '새 메일' }];
+      return [{ source: 'mail', items: [{ at: NOON + 30_000, line: '새 메일' }] }];
     },
   });
   const second = checkRoutine(
