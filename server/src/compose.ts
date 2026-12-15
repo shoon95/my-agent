@@ -188,7 +188,8 @@ export function createApp(
     if (cached) return cached;
     const cwd = workspaceRoot ? path.join(workspaceRoot, String(user.id)) : process.cwd();
     if (workspaceRoot) fs.mkdirSync(cwd, { recursive: true });
-    const store = new Store(db, user.id);
+    const wake = () => scheduler.wake(user.id);
+    const store = new Store(db, user.id, wake);
     const memory = new MemoryService(db, store, runner, { model: config.lightModel, cwd });
     const connections = new ConnectionStore(db, user.id, vault, urlPolicy, mcpOpts, config.google);
     // 봇 도구 설정에 연결 도구(mcp__c<id>__<도구>)를 적을 수 있다. 단계 규칙은 받아 둔 도구 목록의 힌트를 따른다.
@@ -196,9 +197,9 @@ export function createApp(
       mainModel: config.mainModel,
       extraRule: (name) => connections.toolRule(name),
     });
-    const tasks = new TaskStore(db, user.id);
+    const tasks = new TaskStore(db, user.id, wake);
     const runs = new RunStore(db, user.id);
-    const approvals = new ApprovalService(db, user.id);
+    const approvals = new ApprovalService(db, user.id, { wake });
     const events = new EventHub();
     // 로그인 요청·멈춤을 이벤트 채널로 알리고(값 없이), 요청이 생기거나 멈추면 푸시도 보낸다.
     const logins = new LoginService(db, user.id, vault, {
@@ -315,7 +316,10 @@ export function createApp(
           members,
           recent,
         ),
-      publish: ({ type, ...data }) => events.publish(type, data),
+      publish: ({ type, ...data }) => {
+        if (data.message.role === 'bot' && data.message.botId !== 'assistant') wake();
+        events.publish(type, data);
+      },
     });
     const s = {
       cwd,
