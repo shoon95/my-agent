@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { AppError } from '../../core/errors.ts';
 import { ASSISTANT_ID, type ChatService } from '../chat/service.ts';
-import { clip, type Member, mentions, speaker } from './pick.ts';
+import { clip, type Member, mentions, mentionToken, speaker } from './pick.ts';
 import type { Room, RoomMessage, RoomStore } from './store.ts';
 
 /** 사용자 메시지 하나에 봇들이 답할 수 있는 횟수(봇끼리 이어 답한 것까지 합쳐서) */
@@ -163,9 +163,11 @@ function mentionKey(m: Member, members: Member[]): string {
   const name = m.name.toLowerCase();
   const first = name.split(/\s/, 1)[0];
   const ambiguous = members.some((other) => {
+    const id = other.id.toLowerCase();
+    if (name.startsWith(`[${id}]`)) return true;
     if (other.id === m.id) return false;
     const label = other.name.toLowerCase();
-    return other.id.toLowerCase() === first || label === name || label.startsWith(`${name} `);
+    return id === first || label === name || label.startsWith(`${name} `);
   });
   return ambiguous ? m.id : m.name;
 }
@@ -183,8 +185,8 @@ export function roomPrompt(
 ): string {
   const names = new Map<string, string>();
   const roster = members.map((m) => {
-    const key = mentionKey(m, members);
-    const label = key === m.name ? m.name : `${m.name}(@${m.id})`;
+    const key = mentionToken(mentionKey(m, members), members);
+    const label = key === m.name ? m.name : `${m.name}(@${key})`;
     names.set(m.id, label);
     return key === m.name ? `@${m.name}` : label;
   });

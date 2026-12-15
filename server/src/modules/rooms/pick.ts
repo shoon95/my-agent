@@ -11,7 +11,7 @@ const PICK_TIMEOUT_MS = 15_000;
 
 /**
  * 글에 멘션된 멤버 id를 처음 나온 순서대로(중복 없이). `@이름` 또는 `@id`이고 뒤에 조사가 붙어도 된다(`@리서처가`).
- * 공백·끝으로 구분된 id가 먼저다. 그 외에 여러 이름이 맞으면 가장 긴 것을 쓴다(`@작가2`는 작가가 아니라 작가2).
+ * 대괄호로 구분된 id와 동명이인을 제외하면 가장 긴 이름을 쓴다(`@작가2`는 작가가 아니라 작가2).
  * `@` 바로 앞이 글자·숫자·메일 주소 문자면 메일 주소(`a@developer.io`)로 보고 건너뛴다.
  */
 const EMAIL_CHAR = /[\p{L}\p{N}._%+-]/u;
@@ -21,23 +21,46 @@ export function mentions(text: string, members: Member[]): string[] {
   const lower = text.toLowerCase();
   for (let i = lower.indexOf('@'); i >= 0; i = lower.indexOf('@', i + 1)) {
     if (i > 0 && EMAIL_CHAR.test(lower[i - 1])) continue;
-    const id = mentionAt(lower, i + 1, members);
-    if (id && !out.includes(id)) out.push(id);
+    const match = mentionAt(lower, i + 1, members);
+    if (!match) continue;
+    if (!out.includes(match.id)) out.push(match.id);
+    i += match.len;
   }
   return out;
 }
 
-function mentionAt(lower: string, start: number, members: Member[]): string | undefined {
+/** 선택한 id 뒤의 질문까지 합쳐 다른 고유 이름으로 읽힐 때만 id의 끝을 표시한다. */
+export function mentionToken(key: string, members: Member[]): string {
+  const prefix = `${key.toLowerCase()} `;
+  const overlap = members.some((m) => {
+    const name = m.name.toLowerCase();
+    return name.startsWith(prefix) && !duplicateName(members, name);
+  });
+  return overlap ? `[${key}]` : key;
+}
+
+function duplicateName(members: Member[], name: string): boolean {
+  return members.filter((m) => m.name.toLowerCase() === name).length > 1;
+}
+
+function mentionAt(lower: string, start: number, members: Member[]): { id: string; len: number } | undefined {
   let best: { id: string; len: number } | undefined;
-  for (const field of ['id', 'name'] as const)
-    for (const m of members) {
-      const key = m[field].toLowerCase();
-      if (!key || !lower.startsWith(key, start)) continue;
-      // 앱이 넣은 @id 뒤의 질문을 다른 멤버 이름의 일부로 읽지 않는다.
-      if (field === 'id' && /\s/.test(lower[start + key.length] ?? ' ')) return m.id;
-      if (key.length > (best?.len ?? 0)) best = { id: m.id, len: key.length };
-    }
-  return best?.id;
+  let wordId = false;
+  for (const m of members) {
+    const id = m.id.toLowerCase();
+    if (lower.startsWith(`[${id}]`, start)) return { id: m.id, len: id.length + 2 };
+    if (!id || !lower.startsWith(id, start)) continue;
+    if (/\s/.test(lower[start + id.length] ?? ' ')) wordId = true;
+    if (id.length > (best?.len ?? 0)) best = { id: m.id, len: id.length };
+  }
+  for (const m of members) {
+    const name = m.name.toLowerCase();
+    if (name.length <= (best?.len ?? 0) || !lower.startsWith(name, start)) continue;
+    // 고유한 이름은 끝까지 읽되, 같은 이름이 여럿이면 앞의 명시적인 id를 따른다.
+    if (wordId && duplicateName(members, name)) continue;
+    best = { id: m.id, len: name.length };
+  }
+  return best;
 }
 
 export type PickDeps = {

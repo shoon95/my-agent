@@ -39,7 +39,7 @@ function RoomChat({ id }: { id: number }) {
 
   function pick(mention: string) {
     if (!q) return;
-    const next = insertMention(draft, q.start, cursor, mention);
+    const next = insertMention(draft, q.start, cursor, mention, members);
     setDraft(next.text);
     setSel({ start: next.cursor, end: next.cursor });
     setForced({ start: next.cursor, end: next.cursor });

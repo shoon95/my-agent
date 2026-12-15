@@ -19,9 +19,11 @@ function mentionKey(m: Member, members: Member[]): string {
   const name = m.name.toLowerCase();
   const first = name.split(/\s/, 1)[0];
   const ambiguous = members.some((other) => {
+    const id = other.id.toLowerCase();
+    if (name.startsWith(`[${id}]`)) return true;
     if (other.id === m.id) return false;
     const label = other.name.toLowerCase();
-    return other.id.toLowerCase() === first || label === name || label.startsWith(`${name} `);
+    return id === first || label === name || label.startsWith(`${name} `);
   });
   return ambiguous ? m.id : m.name;
 }
@@ -34,29 +36,51 @@ export function mentionCandidates<T extends Member>(members: T[], query: string)
     .map((m) => ({ ...m, mention: mentionKey(m, members) }));
 }
 
-/** start부터 커서까지를 `@이름 ` 또는 `@id `로 바꾼다. 뒤에 빈칸이 이미 있으면 하나만 둔다. */
-export function insertMention(text: string, start: number, cursor: number, mention: string): { text: string; cursor: number } {
+/** 선택한 id 뒤의 질문까지 합쳐 다른 고유 이름으로 읽힐 때만 id의 끝을 표시한다. */
+function mentionToken(key: string, members: Member[]): string {
+  const prefix = `${key.toLowerCase()} `;
+  const overlap = members.some((m) => {
+    const name = m.name.toLowerCase();
+    return name.startsWith(prefix) && !duplicateName(members, name);
+  });
+  return overlap ? `[${key}]` : key;
+}
+
+/** 해당 멤버의 이름이나 id 뒤에 빈칸을 둔다. 뒤에 빈칸이 이미 있으면 하나만 둔다. */
+export function insertMention(text: string, start: number, cursor: number, mention: string, members: Member[] = []): { text: string; cursor: number } {
   const rest = text.slice(cursor);
-  const token = `@${mention}`;
+  const token = `@${mentionToken(mention, members)}`;
   const next = `${text.slice(0, start)}${token}${rest.startsWith(' ') ? '' : ' '}${rest}`;
   return { text: next, cursor: start + token.length + 1 };
 }
 
-function mentionLength(lower: string, start: number, members: Member[]): number {
-  let len = 0;
-  for (const field of ['id', 'name'] as const)
-    for (const m of members) {
-      const key = m[field].toLowerCase();
-      if (!key || !lower.startsWith(key, start)) continue;
-      if (field === 'id' && /\s/.test(lower[start + key.length] ?? ' ')) return key.length;
-      len = Math.max(len, key.length);
-    }
-  return len;
+function duplicateName(members: Member[], name: string): boolean {
+  return members.filter((m) => m.name.toLowerCase() === name).length > 1;
+}
+
+function mentionAt(lower: string, start: number, members: Member[]): { id: string; len: number } | undefined {
+  let best: { id: string; len: number } | undefined;
+  let wordId = false;
+  for (const m of members) {
+    const id = m.id.toLowerCase();
+    if (lower.startsWith(`[${id}]`, start)) return { id: m.id, len: id.length + 2 };
+    if (!id || !lower.startsWith(id, start)) continue;
+    if (/\s/.test(lower[start + id.length] ?? ' ')) wordId = true;
+    if (id.length > (best?.len ?? 0)) best = { id: m.id, len: id.length };
+  }
+  for (const m of members) {
+    const name = m.name.toLowerCase();
+    if (name.length <= (best?.len ?? 0) || !lower.startsWith(name, start)) continue;
+    // 고유한 이름은 끝까지 읽되, 같은 이름이 여럿이면 앞의 명시적인 id를 따른다.
+    if (wordId && duplicateName(members, name)) continue;
+    best = { id: m.id, len: name.length };
+  }
+  return best;
 }
 
 /**
  * 글을 멘션과 나머지로 나눈다(말풍선에서 멘션만 강조). 서버와 같은 규칙: 뒤에 조사가 붙어도 되고(`@리서처가`), 메일 주소는 빼고,
- * 공백·끝으로 구분된 id를 우선하고 그 외에는 가장 긴 것(`@작가2`는 작가가 아니라 작가2).
+ * 대괄호로 구분된 id와 동명이인을 제외하면 가장 긴 것(`@작가2`는 작가가 아니라 작가2).
  */
 export function mentionSpans(text: string, members: Member[]): { text: string; mention: boolean }[] {
   const out: { text: string; mention: boolean }[] = [];
@@ -64,7 +88,7 @@ export function mentionSpans(text: string, members: Member[]): { text: string; m
   let from = 0;
   for (let i = lower.indexOf('@'); i >= 0; i = lower.indexOf('@', i + 1)) {
     if (i > 0 && /[\p{L}\p{N}._%+-]/u.test(lower[i - 1])) continue;
-    const len = mentionLength(lower, i + 1, members);
+    const len = mentionAt(lower, i + 1, members)?.len;
     if (!len) continue;
     if (i > from) out.push({ text: text.slice(from, i), mention: false });
     out.push({ text: text.slice(i, i + 1 + len), mention: true });
