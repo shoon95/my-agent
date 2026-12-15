@@ -15,15 +15,22 @@ export function mentionQuery(text: string, cursor: number): { start: number; que
 }
 
 /** 쓰는 중인 글자로 시작하는 멤버(이름 또는 id, 대소문자 무시). 글자가 없으면 모두 */
-export function mentionCandidates<T extends Member>(members: T[], query: string): T[] {
+export function mentionCandidates<T extends Member>(members: T[], query: string): (T & { mention: string })[] {
   const q = query.toLowerCase();
-  return members.filter((m) => m.name.toLowerCase().startsWith(q) || m.id.toLowerCase().startsWith(q));
+  return members
+    .filter((m) => m.name.toLowerCase().startsWith(q) || m.id.toLowerCase().startsWith(q))
+    .map((m) => {
+      // id로 검색해 후보가 하나뿐이어도 방 전체에서 같은 이름이 있는지 확인한다.
+      const name = m.name.toLowerCase();
+      const ambiguous = members.some((other) => other.id !== m.id && (other.name.toLowerCase() === name || other.id.toLowerCase() === name));
+      return { ...m, mention: ambiguous ? m.id : m.name };
+    });
 }
 
-/** start부터 커서까지를 `@이름 `으로 바꾼다. 뒤에 빈칸이 이미 있으면 하나만 둔다. 새 글과 커서 위치를 돌려준다. */
-export function insertMention(text: string, start: number, cursor: number, name: string): { text: string; cursor: number } {
+/** start부터 커서까지를 `@이름 ` 또는 `@id `로 바꾼다. 뒤에 빈칸이 이미 있으면 하나만 둔다. */
+export function insertMention(text: string, start: number, cursor: number, mention: string): { text: string; cursor: number } {
   const rest = text.slice(cursor);
-  const token = `@${name}`;
+  const token = `@${mention}`;
   const next = `${text.slice(0, start)}${token}${rest.startsWith(' ') ? '' : ' '}${rest}`;
   return { text: next, cursor: start + token.length + 1 };
 }
