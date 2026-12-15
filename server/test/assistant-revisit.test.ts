@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openDb } from '../src/infra/db.ts';
-import { calendarDue } from '../src/modules/routines/calendar-revisit.ts';
+import { Store } from '../src/modules/messages/store.ts';
+import { calendarDue, refreshCalendar } from '../src/modules/routines/calendar-revisit.ts';
 import type { NewsItem } from '../src/modules/routines/news.ts';
 import { dueRevisits, scheduleRevisit } from '../src/modules/routines/revisit.ts';
 import { ensureAssistantChecks, RoutineScheduler } from '../src/modules/routines/store.ts';
@@ -133,4 +134,84 @@ test('재확인 판단이 실패한 직후 재시작해도 기본 예약이나 �
     await s.idle();
     assert.equal(count, Date.now() < start + hour + 15 * 60_000 ? 1 : 2);
   }
+});
+
+function observe(now: () => number, calls: string[], failFirst = false) {
+  return {
+    timeZone: zone,
+    now,
+    chat: () => undefined,
+    judge: async (_id: number, _r: unknown, news: string, ahead: string) => {
+      calls.push(news + ahead);
+      if (failFirst && calls.length === 1) throw new Error('일시 장애');
+      return { speak: false as const };
+    },
+  };
+}
+
+test('주제와 소식을 함께 보다가 실패하면 15분 뒤에 다시 보되 새 사건은 기다리지 않는다', async () => {
+  for (const fresh of [false, true]) {
+    const { db } = prepare();
+    const messages = new Store(db, 1);
+    let now = start + hour;
+    assert.ok(scheduleRevisit(db, 1, now, '약속 확인', start));
+    messages.addMessage('assistant', '첫 결과', 'developer', now - 1);
+    const calls: string[] = [];
+    const clock = () => now;
+    const s = new RoutineScheduler(db, observe(clock, calls, true));
+    for (let i = 0; i <= 15; i++) {
+      if (fresh && i === 2) messages.addMessage('assistant', '새 결과', 'developer', now - 1);
+      await s.tick();
+      await s.idle();
+      assert.equal(calls.length, i < (fresh ? 2 : 15) ? 1 : 2);
+      now += 60_000;
+    }
+    assert.match(calls[1], /첫 결과/);
+    assert.match(calls[1], /약속 확인/);
+    if (fresh) assert.match(calls[1], /새 결과/);
+    db.close();
+  }
+});
+
+test('일정이 옮겨지거나 일부 조회에 실패해도 겹친 세 시간 앞일 확인은 건너뛰지 않는다', async () => {
+  for (const sweep of [false, true]) {
+    for (const partial of [false, true]) {
+      const { db } = prepare();
+      const now = start + 3 * hour;
+      const event = { timedId: 'a', at: now + hour, line: '회의' };
+      refreshCalendar(db, 1, [event], start);
+      db.prepare('UPDATE routines SET next_run_at = ?, seen_at = ?').run(now, sweep ? start - 1 : now - hour);
+      const calls: string[] = [];
+      const s = new RoutineScheduler(db, {
+        ...observe(() => now, calls),
+        upcoming: async () => ({ items: partial ? [] : [{ ...event, at: now + 2 * hour }], partial }),
+      });
+      await s.tick();
+      await s.idle();
+      assert.equal(calls.length, sweep ? 1 : 0);
+      db.close();
+    }
+  }
+});
+
+test('주제와 내부 소식은 느린 메일 조회가 끝나기 전에 한 번에 판단한다', async () => {
+  const { db } = prepare();
+  const now = start + hour;
+  assert.ok(scheduleRevisit(db, 1, now, '보고서 준비', start));
+  new Store(db, 1).addMessage('assistant', '새 결과', 'developer', now - 1);
+  const wait = Promise.withResolvers<void>();
+  const calls: string[] = [];
+  const s = new RoutineScheduler(db, {
+    ...observe(() => now, calls),
+    outsideNews: () => wait.promise.then(() => []),
+  });
+  await s.tick();
+  await new Promise((resolve) => setImmediate(resolve));
+  const early = calls.length;
+  wait.resolve();
+  await s.idle();
+  assert.deepEqual([early, calls.length], [1, 1]);
+  assert.match(calls[0], /보고서 준비/);
+  assert.match(calls[0], /새 결과/);
+  db.close();
 });

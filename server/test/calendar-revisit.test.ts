@@ -96,3 +96,20 @@ test('계정 일부가 실패해도 성공한 일정을 처리하고 복구한 �
   completeCalendar(db, 1, NOON + 7 * 60_000);
   assert.equal(refreshCalendar(db, 1, [a, b], NOON + 8 * 60_000), false);
 });
+
+test('일부 계정이 계속 실패하면 5분, 15분, 30분 간격으로 확인하고 정상 일정 시각은 지킨다', (t) => {
+  const db = openDb(':memory:');
+  t.after(() => db.close());
+  const minute = 60_000;
+  const checks: number[] = [];
+  for (let m = 0; m <= 82; m++) {
+    const now = NOON + m * minute;
+    if (m && !calendarDue(db, 1, now)) continue;
+    checks.push(m);
+    refreshCalendar(db, 1, [], now, true);
+  }
+  assert.deepEqual(checks, [0, 5, 20, 50, 80]);
+  const now = NOON + 82 * minute;
+  refreshCalendar(db, 1, [event(now + HOUR + minute)], now, true);
+  assert.ok(calendarDue(db, 1, now + minute));
+});
