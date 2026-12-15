@@ -47,6 +47,12 @@ export function localDayStart(t: number, timeZone: string): number {
   return zonedTime(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), timeZone);
 }
 
+/** 그 시간대에서 t가 속한 달의 첫날 0시(밀리초) */
+export function localMonthStart(t: number, timeZone: string): number {
+  const d = new Date(localAsUtc(t, timeZone));
+  return zonedTime(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), timeZone);
+}
+
 /** 그 시간대에서 t의 벽시계 시각을 UTC로 읽은 값(밀리초, 초 단위로 버림) */
 function localAsUtc(t: number, timeZone: string): number {
   const f = new Intl.DateTimeFormat('en-US', {

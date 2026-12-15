@@ -20,7 +20,7 @@ export type JudgeDeps = {
   cwd: string;
   timeZone: string;
   /** 최근 대화를 읽고 판단 사용량을 남길 곳 */
-  store: Pick<Store, 'listMessages' | 'recordUsage'>;
+  store: Pick<Store, 'listMessages' | 'beginCheck'>;
   /** 기억 목록 글(없으면 빈 글) */
   memory: () => string;
   /** 진행 중인 할 일 */
@@ -63,7 +63,8 @@ export async function judgeCheck(deps: JudgeDeps, routine: Routine, news = '', a
   } while (material.includes(tag));
   const open = `<자료-${tag}>`;
   const close = `</자료-${tag}>`;
-  const now = new Date(deps.now?.() ?? Date.now()).toLocaleString('ko-KR', { timeZone: deps.timeZone });
+  const at = deps.now?.() ?? Date.now();
+  const now = new Date(at).toLocaleString('ko-KR', { timeZone: deps.timeZone });
   const ask = async () => {
     let done: Extract<AgentEvent, { type: 'done' }> | null = null;
     let error = '';
@@ -100,7 +101,7 @@ export async function judgeCheck(deps: JudgeDeps, routine: Routine, news = '', a
     return done;
   };
   let timer: NodeJS.Timeout | undefined;
-  const at = deps.now?.() ?? Date.now();
+  const finish = deps.store.beginCheck(deps.model, at);
   try {
     const done = await Promise.race([
       ask(),
@@ -111,17 +112,12 @@ export async function judgeCheck(deps: JudgeDeps, routine: Routine, news = '', a
         );
       }),
     ]);
-    deps.store.recordUsage('check', done.model, done.usage, done.costUsd, at);
+    finish(done.model, done.usage, done.costUsd);
     return verdict(done.text);
-  } catch (e) {
-    deps.store.recordUsage('check', deps.model, NO_USAGE, 0, at);
-    throw e;
   } finally {
     clearTimeout(timer);
   }
 }
-
-const NO_USAGE = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 };
 
 /** 판단 모델의 답을 읽는다. "SPEAK: 한 문장"(또는 SPEAK만)이면 말하고, 나머지는 말하지 않는다. */
 export function verdict(text: string): Verdict {

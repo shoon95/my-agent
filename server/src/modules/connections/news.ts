@@ -61,9 +61,10 @@ export async function newMail(deps: GoogleDeps, since: number, until: number): P
         service: GMAIL,
       })) as typeof m;
     } catch (e) {
-      // 목록을 받은 사이 지워진 메일 등은 그 한 통만 건너뛴다.
-      console.warn('메일 한 통을 읽지 못했어요:', (e as { code?: string }).code ?? (e as Error).name);
-      continue;
+      // 목록을 받은 사이 지워진 메일만 건너뛴다. 일시 오류라면 메일 창 전체를 다음에 다시 읽는다.
+      const code = (e as { code?: string }).code;
+      if (code === 'google_404' || code === 'google_410') continue;
+      throw e;
     }
     const at = Number(m?.internalDate);
     if (!inWindow(at, since, until)) continue;
@@ -273,29 +274,37 @@ function when(t: unknown): string {
 }
 
 /**
- * 한 Google 연결의 새 소식(메일 + 일정). 한쪽이 실패해도(권한 없음 등) 다른 쪽은 돌려준다.
- * 실패는 로그에 까닭 코드만 남긴다(메일·일정 내용과 토큰은 남기지 않는다).
+ * 메일과 일정은 연결별로 마지막에 읽은 때가 다를 수 있다.
+ * 실패(null)는 새 소식 없음([])과 구분한다. 로그에는 메일·일정 내용과 토큰을 남기지 않는다.
  */
 export async function googleNews(
-  deps: GoogleDeps,
-  since: number,
+  deps: GoogleDeps | undefined,
+  sinceFor: (source: string) => number,
   until: number,
   timeZone: string,
-  allow: { mail: boolean; calendar: boolean } = { mail: true, calendar: true },
-): Promise<OutsideItem[]> {
-  const safe = async (name: string, f: () => Promise<OutsideItem[]>) => {
+  allow: { mail: boolean; calendar: boolean },
+  connectionId: number,
+) {
+  const read = async (
+    service: string,
+    get: (google: GoogleDeps, since: number) => Promise<OutsideItem[]>,
+  ) => {
+    const source = `${connectionId}:${service}`;
     try {
-      return await f();
+      return { source, items: deps ? await get(deps, sinceFor(source)) : null };
     } catch (e) {
-      console.warn(`${name} 새 소식을 읽지 못했어요:`, (e as { code?: string }).code ?? (e as Error).name);
-      return [];
+      console.warn(
+        `Google ${service} 새 소식을 읽지 못했어요:`,
+        (e as { code?: string }).code ?? (e as Error).name,
+      );
+      return { source, items: null };
     }
   };
-  const [mail, events] = await Promise.all([
-    allow.mail ? safe('Gmail', () => newMail(deps, since, until)) : [],
-    allow.calendar ? safe('Google 캘린더', () => changedEvents(deps, since, until, timeZone)) : [],
-  ]);
-  return [...mail, ...events].sort((a, b) => a.at - b.at);
+  const reads = [];
+  if (allow.mail) reads.push(read('mail', (google, since) => newMail(google, since, until)));
+  if (allow.calendar)
+    reads.push(read('calendar', (google, since) => changedEvents(google, since, until, timeZone)));
+  return Promise.all(reads);
 }
 
 /**

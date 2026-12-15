@@ -357,7 +357,7 @@ export function createApp(
       return u && scope(u).chat;
     },
     // check 루틴의 바깥 새 소식: 그 봇에 연결된 켜진 Google 계정의 새 메일과 새로 생기거나 바뀐 일정.
-    outsideNews: async (userId, routine, since, until) => {
+    outsideNews: async (userId, routine, sinceFor, until) => {
       const u = accounts.user(userId);
       if (!u) return [];
       const s = scope(u);
@@ -365,10 +365,17 @@ export function createApp(
       // 사용자 결정(2026-12-11): 기본(review)인 봇은 자동으로 읽는다. 읽은 내용은 판단 모델과, 알리기로 하면 그 예약의
       // 봇(사용자에게 말을 거는 같은 봇)의 지시에 바깥 글로 들어간다. 다른 봇이나 바깥으로는 보내지 않는다.
       const grants = s.bots.get(routine.botId)?.tools ?? [];
+      const ready = await s.connections.forRun([routine.botId]);
       const all = await Promise.all(
-        (await s.connections.forRun([routine.botId])).map((c) =>
-          c.google ? googleNews(c.google, since, until, config.timezone, autoRead(grants, c.id)) : [],
-        ),
+        s.connections.botConnectionIds(routine.botId).map((id) => {
+          const google = ready.find((c) => c.id === id)?.google;
+          if (!google) {
+            // forRun은 토큰 갱신이 잠시 실패해도 연결을 뺀다. 여전히 로그인된 계정이면 읽기 실패로 남긴다.
+            const c = s.connections.get(id);
+            if (c?.kind !== 'google' || !c.enabled || c.oauth?.status !== 'connected') return [];
+          }
+          return googleNews(google, sinceFor, until, config.timezone, autoRead(grants, id), id);
+        }),
       );
       return all.flat();
     },

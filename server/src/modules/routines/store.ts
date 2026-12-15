@@ -520,6 +520,8 @@ export interface RoutineChat {
   ): Promise<unknown>;
 }
 
+type OutsideNews = { items: NewsItem[]; retry: Record<string, number> };
+
 export type RoutineSchedulerOptions = {
   timeZone: string;
   /** 회원의 대화 서비스(봇별 차례를 지키려고 앱과 같은 것을 쓴다). 회원이 없으면 undefined */
@@ -529,14 +531,19 @@ export type RoutineSchedulerOptions = {
   dailyRunLimit?: number;
   /**
    * check 루틴이 새 소식(글, 없으면 빈 글)과 앞일 자료(다가오는 공휴일·일정, 지난 제안. ahead.ts)를 보고 지금 말할지 판단한다.
-   * 없거나 실패하면 말하지 않는다.
+   * judgeCheck처럼 첫 await 전에 한 번의 사용량을 남긴다. 없거나 실패하면 말하지 않는다.
    */
   judge?: (userId: number, routine: Routine, news: string, ahead: string) => Promise<Verdict>;
   /**
-   * check 루틴이 볼 바깥 새 소식(그 봇에 연결된 메일·일정 등). since < 시각 <= until 사이의 것만 돌려준다.
-   * 연결이 없거나 끊기면 빈 목록. 실패해도 조용히 건너뛴다(DB 새 소식만으로 판단한다).
+   * 연결·서비스별 바깥 새 소식. sinceFor(source) < 시각 <= until 사이의 것을 돌려준다.
+   * 연결이 없으면 빈 목록. 읽지 못한 출처는 items를 null로 돌려줘 다음에 다시 읽는다.
    */
-  outsideNews?: (userId: number, routine: Routine, since: number, until: number) => Promise<NewsItem[]>;
+  outsideNews?: (
+    userId: number,
+    routine: Routine,
+    sinceFor: (source: string) => number,
+    until: number,
+  ) => Promise<{ source: string; items: NewsItem[] | null }[]>;
   /**
    * check 루틴이 앞일을 내다볼 때 볼 다가오는 일정(그 봇에 연결된 캘린더). from <= 시작 < to인 것만, 시작이 이른 것부터.
    * 연결이 없으면 빈 목록. 실패해도 조용히 건너뛴다(공휴일·지난 제안만으로 판단한다).
@@ -659,7 +666,7 @@ export class RoutineScheduler {
   }
 
   /** 막는 까닭이 있으면 건너뛴 기록을, 없으면 실행을 시작한다. outside는 미리 받아 둔 바깥 새 소식이다. */
-  private begin(r: Owned, now: number, outside?: NewsItem[]): void {
+  private begin(r: Owned, now: number, outside?: OutsideNews): void {
     // 바깥 새 소식을 읽는 사이 같은 봇의 다른 check가 시작했으면 이 판단도 잠시 뒤로 미룬다.
     if (r.kind === 'check' && this.otherCheckRunning(r)) {
       // fire가 다음 때를 정하며 updated_at을 now로 적었다.
@@ -675,23 +682,37 @@ export class RoutineScheduler {
   private async lookOutside(r: Owned, now: number): Promise<void> {
     const since = this.seenAt(r.id);
     if (since === null) return;
-    const items = await this.outside(r, since, now - 1);
-    if (!items.length) return;
+    const outside = await this.outside(r, since, now - 1);
+    if (!outside.items.length) return;
     if (this.changedWhileReading(r)) return;
-    this.begin(r, now, items);
+    this.begin(r, now, outside);
   }
 
-  /** 바깥 새 소식을 DB 새 소식과 같은 줄 모양(- 시각 글)으로. 실패하면 빈 목록(DB 새 소식만으로 판단한다). */
-  private async outside(r: Owned, since: number, until: number): Promise<NewsItem[]> {
-    if (!this.opts.outsideNews) return [];
+  /** 한 출처가 실패하면 그 출처만 예전 시작점을 유지한다. 연결 목록 자체를 못 읽은 경우는 *로 남긴다. */
+  private async outside(r: Owned, since: number, until: number): Promise<OutsideNews> {
+    const items: NewsItem[] = [];
+    const retry: Record<string, number> = {};
+    if (!this.opts.outsideNews) return { items, retry };
+    const row = this.db.prepare('SELECT outside_retry FROM routines WHERE id = ?').get(r.id);
+    const previous: Record<string, number> = JSON.parse(String(row?.outside_retry ?? '{}'));
+    const sinceFor = (source: string) => previous[source] ?? previous['*'] ?? since;
     try {
-      const items = await this.opts.outsideNews(r.userId, bare(r), since, until);
-      return items
-        .filter((i) => i.at > since && i.at <= until)
-        .map((i) => ({ at: i.at, line: `- ${when(i.at, this.opts.timeZone)} ${clip(i.line)}` }));
+      const batches = await this.opts.outsideNews(r.userId, bare(r), sinceFor, until);
+      for (const batch of batches) {
+        const from = sinceFor(batch.source);
+        if (!batch.items) {
+          retry[batch.source] = from;
+          continue;
+        }
+        for (const i of batch.items) {
+          if (i.at > from && i.at <= until)
+            items.push({ at: i.at, line: `- ${when(i.at, this.opts.timeZone)} ${clip(i.line)}` });
+        }
+      }
+      return { items, retry };
     } catch (e) {
       console.warn(`루틴 ${r.id} 바깥 새 소식을 읽지 못했어요:`, (e as Error).name);
-      return [];
+      return { items: [], retry: { '*': since, ...previous } };
     }
   }
 
@@ -729,16 +750,13 @@ export class RoutineScheduler {
 
   /** 봇이 먼저 시작하는 실행을 지금 막는 까닭(없으면 null) */
   private blocked(r: Owned, now: number): string | null {
-    const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
     if (this.busy(r.id)) return '이전 실행이 아직 끝나지 않았어요.';
     // 같은 봇의 check 루틴은 지난 제안 기록을 함께 쓴다. 하나가 판단·말하기를 마치고 기록을 남긴 뒤에 다음이 판단한다.
     if (r.kind === 'check' && this.otherCheckRunning(r))
       return '같은 봇의 다른 살피기가 아직 끝나지 않았어요.';
     // 하루 사용 한도를 다 썼으면 그 까닭을 알리고 건너뛴다.
-    const over = this.overBudget(r.userId);
+    const over = this.autoLimit(r.userId, now);
     if (over) return over;
-    if (this.autoRunsToday(r.userId, now) >= limit)
-      return `오늘 자동 실행 상한(${limit}번)에 닿았어요. 조용히 끝난 실행과 check 판단도 세요.`;
     if (r.kind === 'check' && this.chattedRecently(r.userId, now))
       return `최근 ${RECENT_CHAT_MS / 60_000}분 안에 대화해서 끼어들지 않았어요.`;
     return null;
@@ -766,7 +784,10 @@ export class RoutineScheduler {
   }
 
   /** 오늘(설정 시간대 자정부터) 봇이 먼저 시작한 실행 수와 check 판단 호출 수. 답을 남겼는지와 상관없이 센다. */
-  private autoRunsToday(userId: number, now: number): number {
+  private autoLimit(userId: number, now: number): string | null {
+    const over = this.overBudget(userId);
+    if (over) return over;
+    const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
     const since = localDayStart(now, this.opts.timeZone);
     const { n } = this.db
       .prepare(
@@ -774,7 +795,9 @@ export class RoutineScheduler {
               + (SELECT COUNT(*) FROM usage WHERE user_id = ? AND kind = 'check' AND created_at >= ?) AS n`,
       )
       .get(userId, since, userId, since) as { n: number };
-    return n;
+    return n >= limit
+      ? `오늘 자동 실행 상한(${limit}번)에 닿았어요. 조용히 끝난 실행과 check 판단도 세요.`
+      : null;
   }
 
   /** check 루틴이 마지막으로 새 소식을 살펴본 때(판단을 마친 소식의 끝). 아직 살펴본 적이 없으면 null */
@@ -832,7 +855,7 @@ export class RoutineScheduler {
     now: number,
     proactive: boolean,
     event?: HookEvent,
-    outside?: NewsItem[],
+    outside?: OutsideNews,
   ): RoutineRun {
     this.db.prepare('UPDATE routines SET last_run_at = ? WHERE id = ?').run(now, r.id);
     const rec = this.record(r.id, 'running', null, now);
@@ -854,7 +877,7 @@ export class RoutineScheduler {
    * 판단이 말하지 않기로 했거나 보낸 실행이 끝났으면(done·silent) 그 창을 본 것으로 적는다.
    * 판단이 실패했거나, 보내기 직전에 막혔거나, 보낸 실행이 실패했으면 적지 않고 다음에 다시 본다.
    */
-  private async judgeThenSend(r: Owned, recId: number, now: number, pre?: NewsItem[]): Promise<void> {
+  private async judgeThenSend(r: Owned, recId: number, now: number, pre?: OutsideNews): Promise<void> {
     const until = now - 1;
     let since = this.seenAt(r.id);
     // 처음 살펴볼 때는 SWEEP_MS 전부터 본다. 판단·전송이 실패해 다시 볼 때 시작점이 밀리지 않게 그 시작점을 먼저 적어 둔다.
@@ -873,14 +896,21 @@ export class RoutineScheduler {
       return;
     }
     const news = newsText(
-      [...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id), ...outside].sort(
+      [...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id), ...outside.items].sort(
         (a, b) => a.at - b.at,
       ),
     );
     const history = pastSuggestions(this.db, r.userId, r.botId, now, this.opts.timeZone);
     const ahead = aheadText({ now, timeZone: this.opts.timeZone, events, history });
     // 메일·일정 글과, 그것을 보고 쓴 지난 판단 메모·물음이 봇 지시에 들어가면 개인 내용을 읽은 실행으로 보낸다.
-    const readPrivate = outside.length > 0 || events.length > 0 || history.length > 0;
+    const readPrivate = outside.items.length > 0 || events.length > 0 || history.length > 0;
+    // 바깥 소식을 기다리던 사이 다른 봇이 마지막 횟수를 쓸 수 있다.
+    // 여기서 확인한 직후 judgeCheck가 첫 await 전에 사용량 한 줄을 남긴다.
+    const over = this.autoLimit(r.userId, this.now());
+    if (over) {
+      this.settle(recId, 'skipped', over);
+      return;
+    }
     let v: Verdict = { speak: false };
     try {
       v = (await this.opts.judge?.(r.userId, bare(r), news, ahead)) ?? v;
@@ -890,7 +920,7 @@ export class RoutineScheduler {
       return;
     }
     if (!v.speak) {
-      this.markSeen(r.id, until);
+      this.markSeen(r.id, until, outside.retry);
       this.settle(recId, 'silent', '지금은 먼저 알릴 일이 없다고 판단했어요.');
       return;
     }
@@ -909,7 +939,7 @@ export class RoutineScheduler {
       undefined,
       material,
       (status) => {
-        if (status !== 'failed') this.markSeen(r.id, until);
+        if (status !== 'failed') this.markSeen(r.id, until, outside.retry);
         // 실제로 말했으면(조용히 끝나지 않았으면) 다음 판단이 같은 제안을 되풀이하지 않게 남긴다.
         if (status === 'done')
           recordNote(this.db, { userId: r.userId, routineId: r.id, botId: r.botId, about }, this.now());
@@ -921,14 +951,16 @@ export class RoutineScheduler {
   /** 바깥 소식을 읽는 사이 루틴이 지워지거나 꺼지거나 check가 아니게 되거나 봇이 바뀌었는지 */
   private changedWhileReading(r: Owned): boolean {
     const [cur] = select(this.db, 'id = ?', r.id);
-    return !cur || cur.kind !== 'check' || cur.botId !== r.botId || (r.enabled && !cur.enabled);
+    return cur?.kind !== 'check' || cur.botId !== r.botId || (r.enabled && !cur.enabled);
   }
 
-  /** 판단을 마친 소식의 끝을 적는다. 뒤로 가지 않는다. */
-  private markSeen(routineId: number, until: number): void {
+  /** 판단을 마친 소식의 끝과 읽지 못한 출처의 시작점을 함께 적는다. 뒤로 가지 않는다. */
+  private markSeen(routineId: number, until: number, retry: Record<string, number> = {}): void {
     this.db
-      .prepare('UPDATE routines SET seen_at = MAX(COALESCE(seen_at, 0), ?) WHERE id = ?')
-      .run(until, routineId);
+      .prepare(
+        'UPDATE routines SET seen_at = ?, outside_retry = ? WHERE id = ? AND (seen_at IS NULL OR seen_at < ?)',
+      )
+      .run(until, Object.keys(retry).length ? JSON.stringify(retry) : null, routineId, until);
   }
 
   /** 판단 뒤 보내면 안 되는 까닭(없으면 null). 시작할 때 본 규칙 중 판단하는 동안 바뀔 수 있는 것만 다시 본다. */
@@ -938,11 +970,7 @@ export class RoutineScheduler {
       return '판단하는 동안 루틴이 바뀌거나 꺼졌어요.';
     if (this.chattedRecently(r.userId, now)) return `판단하는 동안 대화가 시작돼서 끼어들지 않았어요.`;
     // 판단 호출 자체로 한도를 넘었을 수 있다.
-    const over = this.overBudget(r.userId);
-    if (over) return over;
-    const limit = this.opts.dailyRunLimit ?? DEFAULT_DAILY_RUN_LIMIT;
-    if (this.autoRunsToday(r.userId, now) >= limit) return `오늘 자동 실행 상한(${limit}번)에 닿았어요.`;
-    return null;
+    return this.autoLimit(r.userId, now);
   }
 
   /** 실행이 끝날 때까지 idle()이 기다리게 한다. */
