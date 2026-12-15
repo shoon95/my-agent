@@ -1145,7 +1145,7 @@ export class RoutineScheduler {
       return;
     }
     // 처리할 회차가 남은 채로 판단이나 전송이 실패해도 매분 재시도하지 않는다.
-    const timed = interrupted || ready || topics.length > 0;
+    const timed = topics.length > 0 || (builtIn && calendarDue(this.db, r.userId, now));
     if (timed)
       this.db
         .prepare('INSERT OR REPLACE INTO kv(k,v) VALUES (?,?)')
