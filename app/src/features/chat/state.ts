@@ -154,6 +154,12 @@ function onEvent(state: ChatState, name: string, raw: unknown): ChatState {
   }
   if (!ROOM_PASS.has(name) && (typeof d.roomId === 'number' || state.roomRuns.includes(d.runId))) return state;
   switch (name) {
+    case 'job': {
+      // 작업 진행 이벤트에는 메시지가 없다. 결과 보고는 대화 실행과 별개다.
+      const message = d.message;
+      if (!message || typeof message !== 'object') return state;
+      return update(state, d.botId, (t) => ({ ...t, messages: merge(t.messages, [message]) }));
+    }
     case 'user':
       if (!d.message || typeof d.message !== 'object') return state;
       return update(state, d.botId, (t) => ({ ...t, error: null, messages: merge(t.messages, [d.message as Message]) }));
