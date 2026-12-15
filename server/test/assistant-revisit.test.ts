@@ -215,3 +215,60 @@ test('주제와 내부 소식은 느린 메일 조회가 끝나기 전에 한 �
   assert.match(calls[0], /새 결과/);
   db.close();
 });
+
+test('임박한 일정과 함께 들어온 계정 오류 한 번은 한 번만 센다', async (t) => {
+  const { db } = prepare();
+  t.after(() => db.close());
+  let now = start + hour;
+  const event = { timedId: 'a', at: now + hour, line: '회의' };
+  refreshCalendar(db, 1, [event], start);
+  const reads: number[] = [];
+  const calls: string[] = [];
+  const s = new RoutineScheduler(db, {
+    ...observe(() => now, calls),
+    upcoming: async () => {
+      reads.push((now - start - hour) / 60_000);
+      return { items: [event], partial: true };
+    },
+  });
+  for (let i = 0; i <= 20; i++) {
+    now = start + hour + i * 60_000;
+    await s.tick();
+    await s.idle();
+  }
+  assert.deepEqual(reads, [0, 5, 20]);
+  assert.equal(calls.length, 1);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM routine_runs').get()?.n, 1);
+});
+
+test('보류를 푼 뒤 같은 일정 조회 하나만 시작하고 재시작 전 늦은 응답으로 취소를 되돌리지 않는다', async (t) => {
+  const { db } = prepare();
+  t.after(() => db.close());
+  const now = start + hour;
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now });
+  const event = { timedId: 'a', at: now + hour, line: '취소된 회의' };
+  refreshCalendar(db, 1, [event], start);
+  const calls: string[] = [];
+  const slow = Promise.withResolvers<NewsItem[]>();
+  let reads = 0,
+    blocked = true;
+  const s = new RoutineScheduler(db, {
+    ...observe(() => Date.now(), calls),
+    blocked: () => (blocked ? '잠시 보류' : null),
+    upcoming: async () => (++reads === 1 ? slow.promise : []),
+  });
+  t.after(() => s.stop());
+  s.start();
+  t.mock.timers.tick(2000);
+  blocked = false;
+  await s.tick();
+  await s.tick();
+  const first = reads;
+  s.start();
+  t.mock.timers.tick(2000);
+  await new Promise((resolve) => setImmediate(resolve));
+  slow.resolve([event]);
+  await s.idle();
+  assert.deepEqual([first, reads, calls.length], [1, 2, 0]);
+  assert.ok(!calendarDue(db, 1, now));
+});
