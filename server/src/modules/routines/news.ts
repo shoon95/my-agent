@@ -24,6 +24,7 @@ export function collectNews(
   until: number,
   timeZone: string,
   skipRoutineId: number,
+  now = until + 1,
 ): NewsItem[] {
   const w = [userId, since, until] as const;
   const bot = (alias: string, col: string) =>
@@ -84,10 +85,10 @@ export function collectNews(
     db
       .prepare(
         `SELECT a.created_at AS at, a.tool, ${bot('a', 'a.bot_id')} AS bot FROM approvals a
-         WHERE a.user_id = ? AND a.created_at > ? AND a.created_at <= ? AND a.status = 'pending'
+         WHERE a.user_id = ? AND a.created_at > ? AND a.created_at <= ? AND a.status = 'pending' AND a.expires_at > ?
          ORDER BY a.id DESC LIMIT ${MAX_NEWS}`,
       )
-      .all(...w),
+      .all(...w, now),
     (r) => `${r.bot}가 ${r.tool} 승인을 기다림`,
   );
   add(

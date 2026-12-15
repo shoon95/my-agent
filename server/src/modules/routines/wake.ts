@@ -7,7 +7,7 @@ export function hasWakeNews(db: Db, userId: number, since: number, until: number
     .prepare(`
     SELECT 1 FROM tasks WHERE user_id = ? AND updated_at > ? AND updated_at <= ? AND status IN ('done', 'failed')
     UNION ALL
-    SELECT 1 FROM approvals WHERE user_id = ? AND created_at > ? AND created_at <= ? AND status = 'pending'
+    SELECT 1 FROM approvals WHERE user_id = ? AND created_at > ? AND created_at <= ? AND status = 'pending' AND expires_at > ?
     UNION ALL
     SELECT 1 FROM messages WHERE user_id = ? AND created_at > ? AND created_at <= ? AND role = 'assistant'
       AND (source = 'job' OR (source = 'chat' AND bot_id != 'assistant'))
@@ -15,7 +15,7 @@ export function hasWakeNews(db: Db, userId: number, since: number, until: number
     SELECT 1 FROM room_messages m JOIN rooms r ON r.id = m.room_id
       WHERE r.user_id = ? AND m.created_at > ? AND m.created_at <= ? AND m.role = 'bot' AND m.bot_id != 'assistant'
     LIMIT 1`)
-    .get(...w, ...w, ...w, ...w);
+    .get(...w, ...w, until + 1, ...w, ...w);
 }
 
 /** 회원마다 첫 소식에서 2초를 센다. 새 소식이 계속 와도 끝을 미루지 않는다. */
@@ -26,6 +26,10 @@ export class WakeQueue {
 
   constructor(run: (userId: number, sweep: boolean) => void) {
     this.run = run;
+  }
+
+  hasWindow(userId: number): boolean {
+    return this.timers.has(userId);
   }
 
   signal(userId: number): void {
