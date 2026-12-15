@@ -54,16 +54,6 @@ test('멘션 후보는 이름이나 id 앞부분으로 거르고, 고르면 @이
   assert.deepEqual(insertMention('@작 정리해 줘', 0, 2, '작가2'), { text: '@작가2 정리해 줘', cursor: 5 });
 });
 
-test('동명이인이거나 이름이 다른 봇의 id와 겹치면 선택한 봇의 id를 넣는다', () => {
-  const bots = [...members, { id: 'copy', name: '작가' }, { id: 'other', name: 'WRITER' }];
-  const [first, , copy] = mentionCandidates(bots, '작');
-  assert.equal(first.mention, 'writer');
-  assert.equal(insertMention('@작', 0, 2, copy.mention).text, '@copy ');
-  assert.equal(mentionCandidates(bots, 'co')[0].mention, 'copy');
-  assert.equal(mentionCandidates(bots, 'ot')[0].mention, 'other');
-  assert.equal(mentionCandidates(bots, '리')[0].mention, '리서처');
-});
-
 test('말풍선 멘션은 조사를 빼고 가장 긴 이름을 강조한다', () => {
   assert.deepEqual(mentionSpans('@리서처가 찾고 @작가2는 써 줘', members), [
     { text: '@리서처', mention: true },

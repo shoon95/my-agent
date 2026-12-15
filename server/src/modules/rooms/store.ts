@@ -158,18 +158,6 @@ export class RoomStore {
     return rows.reverse().map(toMessage);
   }
 
-  /** 이번 질문 뒤에 대기하는 사용자 글은 빼되 먼저 처리한 질문의 답과 봇끼리 이어 쓴 글은 남긴다. */
-  turnMessages(roomId: number, userSeq: number, limit: number): RoomMessage[] {
-    const rows = this.db
-      .prepare(
-        `SELECT m.* FROM room_messages m JOIN rooms r ON r.id = m.room_id
-         WHERE r.user_id = ? AND m.room_id = ? AND (m.seq <= ? OR m.role != 'user')
-         ORDER BY m.seq DESC LIMIT ?`,
-      )
-      .all(this.userId, roomId, userSeq, limit) as MessageRow[];
-    return rows.reverse().map(toMessage);
-  }
-
   private checkMembers(raw: unknown): string[] {
     if (!Array.isArray(raw) || raw.length === 0 || raw.some((id) => typeof id !== 'string'))
       throw new AppError('invalid', 'bad_members', 'botIds는 봇 id 목록이어야 하고 한 명 이상이어야 해요.');

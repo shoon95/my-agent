@@ -22,13 +22,10 @@ export function mentions(text: string, members: Member[]): string[] {
   for (let i = lower.indexOf('@'); i >= 0; i = lower.indexOf('@', i + 1)) {
     if (i > 0 && EMAIL_CHAR.test(lower[i - 1])) continue;
     let best: { id: string; len: number } | undefined;
-    // 길이가 같으면 고유 id가 다른 멤버의 표시 이름보다 우선한다.
-    for (const field of ['id', 'name'] as const)
-      for (const m of members) {
-        const key = m[field].toLowerCase();
+    for (const m of members)
+      for (const key of [m.name.toLowerCase(), m.id.toLowerCase()])
         if (key && lower.startsWith(key, i + 1) && key.length > (best?.len ?? 0))
           best = { id: m.id, len: key.length };
-      }
     if (best && !out.includes(best.id)) out.push(best.id);
   }
   return out;
@@ -56,15 +53,11 @@ export async function pickByJudge(
   recent: RoomMessage[],
 ): Promise<string[]> {
   const names = new Map(members.map((m) => [m.id, m.name]));
-  const trigger = recent.at(-1);
   const material = [
     '멤버:',
     ...members.map((m) => `- ${m.id} (${m.name}): ${m.description}`),
     '최근 대화(오래된 것부터, 마지막이 지금 답할 사용자 메시지):',
-    ...recent.map((m) => {
-      const text = m === trigger || m.seq === trigger?.replyTo ? m.text : clip(m.text, 500);
-      return `- #${m.seq} ${speaker(m, names)}${m.replyTo ? ` → #${m.replyTo}` : ''}: ${text}`;
-    }),
+    ...recent.map((m) => `- ${speaker(m, names)}: ${clip(m.text, 500)}`),
   ].join('\n');
   // 자료 경계 표시는 호출마다 새로 만든 무작위 값이다. 자료 안에 닫는 표시를 넣어 경계를 흉내 낼 수 없다.
   let tag = '';
