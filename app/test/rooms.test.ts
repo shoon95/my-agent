@@ -54,6 +54,60 @@ test('멘션 후보는 이름이나 id 앞부분으로 거르고, 고르면 @이
   assert.deepEqual(insertMention('@작 정리해 줘', 0, 2, '작가2'), { text: '@작가2 정리해 줘', cursor: 5 });
 });
 
+test('동명이인이거나 이름이 다른 봇의 id와 겹치면 선택한 봇의 id를 넣는다', () => {
+  const bots = [...members, { id: 'copy', name: '작가' }, { id: 'other', name: 'WRITER' }];
+  const [first, , copy] = mentionCandidates(bots, '작');
+  assert.equal(first.mention, 'writer');
+  assert.equal(insertMention('@작', 0, 2, copy.mention).text, '@copy ');
+  assert.equal(mentionCandidates(bots, 'co')[0].mention, 'copy');
+  assert.equal(mentionCandidates(bots, 'ot')[0].mention, 'other');
+  assert.equal(mentionCandidates(bots, '리')[0].mention, '리서처');
+});
+
+test('동명 봇의 id 뒤에 이어진 질문은 멘션으로 강조하지 않는다', () => {
+  const bots = ['ai-2', 'ai'].map((id) => ({ id, name: 'AI 요약' }));
+  for (const order of [bots, bots.toReversed()]) {
+    for (const m of mentionCandidates(order, 'ai')) {
+      const { text } = insertMention('@ai 요약해 줘', 0, 3, m.mention);
+      assert.deepEqual(mentionSpans(text, order), [
+        { text: `@${m.id}`, mention: true },
+        { text: ' 요약해 줘', mention: false },
+      ]);
+    }
+  }
+});
+
+test('이름이 다른 id로 시작하거나 더 긴 이름의 첫 단어면 id로 부른다', () => {
+  const bots = [{ id: 'ai', name: '분석' }, { id: 'copy', name: 'AI 요약' }, { id: 'memo', name: '분석 메모' }];
+  assert.deepEqual(mentionCandidates(bots, '').map((m) => m.mention), ['ai', 'copy', '분석 메모']);
+});
+
+test('직접 입력한 고유 이름과 자기 id로 시작하는 이름은 끝까지 강조한다', () => {
+  const bots = [...members, { id: 'writer-pro', name: 'Writer Pro' }, { id: 'ai', name: 'AI 요약' }];
+  const ai = mentionCandidates(bots, 'ai')[0];
+  const typed = insertMention('@ai', 0, 3, ai.mention, bots).text;
+  assert.equal(typed, '@AI 요약 ');
+  assert.deepEqual(mentionSpans(`@Writer Pro 다듬고 ${typed}해 줘`, bots), [
+    { text: '@Writer Pro', mention: true },
+    { text: ' 다듬고 ', mention: false },
+    { text: '@AI 요약', mention: true },
+    { text: ' 해 줘', mention: false },
+  ]);
+});
+
+test('선택한 id 뒤의 질문이 다른 고유 이름을 완성할 수 있으면 대괄호로 구분한다', () => {
+  const bots = [...members, { id: 'copy', name: '작가' }, { id: 'writer-pro', name: 'Writer Pro' }];
+  const [picked] = mentionCandidates(bots, 'writer');
+  const brackets = [...bots, { id: 'alias', name: '[writer] 봇' }];
+  assert.equal(mentionCandidates(brackets, '[')[0].mention, 'alias');
+  const selected = insertMention('@w Pro 다듬어 줘', 0, 2, picked.mention, bots);
+  assert.deepEqual(selected, { text: '@[writer] Pro 다듬어 줘', cursor: 10 });
+  assert.deepEqual(mentionSpans(selected.text, bots), [
+    { text: '@[writer]', mention: true },
+    { text: ' Pro 다듬어 줘', mention: false },
+  ]);
+});
+
 test('말풍선 멘션은 조사를 빼고 가장 긴 이름을 강조한다', () => {
   assert.deepEqual(mentionSpans('@리서처가 찾고 @작가2는 써 줘', members), [
     { text: '@리서처', mention: true },

@@ -37,9 +37,9 @@ function RoomChat({ id }: { id: number }) {
   const q = sel.start === sel.end ? mentionQuery(draft, cursor) : null;
   const candidates = q ? mentionCandidates(members, q.query) : [];
 
-  function pick(name: string) {
+  function pick(mention: string) {
     if (!q) return;
-    const next = insertMention(draft, q.start, cursor, name);
+    const next = insertMention(draft, q.start, cursor, mention, members);
     setDraft(next.text);
     setSel({ start: next.cursor, end: next.cursor });
     setForced({ start: next.cursor, end: next.cursor });
@@ -134,15 +134,18 @@ function RoomChat({ id }: { id: number }) {
                   <Pressable
                     key={m.id}
                     accessibilityRole="button"
-                    accessibilityLabel={`${m.name} 부르기`}
-                    onPress={() => pick(m.name)}
+                    accessibilityLabel={m.mention === m.name ? `${m.name} 부르기` : `${m.name} @${m.id} 부르기`}
+                    onPress={() => pick(m.mention)}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, paddingHorizontal: space.lg, opacity: pressed ? 0.6 : 1 })}
                   >
                     <Avatar name={m.name} color={m.color} size={28} />
-                    <Text style={[text.body, { color: c.ink, flexShrink: 1 }]} numberOfLines={1}>
-                      {m.name}
-                      {m.title ? <Text style={[text.small, { color: c.muted }]}>{`  ${m.title}`}</Text> : null}
-                    </Text>
+                    <View style={{ flexShrink: 1 }}>
+                      <Text style={[text.body, { color: c.ink }]} numberOfLines={1}>
+                        {m.name}
+                        {m.title ? <Text style={[text.small, { color: c.muted }]}>{`  ${m.title}`}</Text> : null}
+                      </Text>
+                      {m.mention !== m.name ? <Text style={[text.small, { color: c.muted }]}>{`@${m.id}`}</Text> : null}
+                    </View>
                   </Pressable>
                 ))}
               </ScrollView>
