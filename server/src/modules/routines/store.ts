@@ -44,6 +44,7 @@ const KINDS: readonly RoutineKind[] = ['task', 'check'];
  */
 const ASSISTANT_BOT = 'assistant';
 const BUILT_IN_KEY = 'assistant-check:';
+const REVISIT_RETRY_MS = 15 * 60_000;
 const retryKey = (id: number) => `assistant-retry-at:${id}`;
 /** RoutineStore에서 빼는 비서의 기본 살피기 루틴 조건(SQL) */
 const VISIBLE = `id NOT IN (SELECT CAST(v AS INTEGER) FROM kv WHERE k LIKE '${BUILT_IN_KEY}%')`;
@@ -634,17 +635,21 @@ export class RoutineScheduler {
 
   private retryLater(userId: number, now: number): boolean {
     const row = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(retryKey(userId));
-    return !!row && Number(row.v) > now;
+    const retry = Number(row?.v);
+    // 실패한 판단이 이미 읽은 소식은 새 사건이 아니다. 판단을 시작한 밀리초부터 다시 구분한다.
+    return retry > now && !hasWakeNews(this.db, userId, retry - REVISIT_RETRY_MS - 1, now - 1);
   }
 
   private checkAssistant(r: Owned, now: number, sweep: boolean): void {
     const { userId } = r;
     const seen = this.seenAt(r.id);
     const since = seen ?? Math.min(now - SWEEP_MS, r.createdAt - 1);
-    const timed = calendarDue(this.db, userId, now) || dueRevisits(this.db, userId, now).length > 0;
+    const calendar = calendarDue(this.db, userId, now);
+    const topics = dueRevisits(this.db, userId, now).length > 0;
+    const timed = calendar || topics;
     const pending = hasWakeNews(this.db, userId, since, now - 1);
     const due = r.nextRunAt !== null && r.nextRunAt <= now;
-    if (!pending && timed && this.retryLater(userId, now)) return;
+    if (timed && this.retryLater(userId, now)) return;
     if (!pending && !sweep && !timed) {
       if (due) this.fire(r, now);
       return;
@@ -665,7 +670,12 @@ export class RoutineScheduler {
     // 밀린 기본 예약은 여기서 한 번만 소비한다. 실행 중이거나 보류한 소식은 위에서 그대로 남겨 둔다.
     if (due) this.advanceSchedule(r, now);
     // 즉시 판단은 Google 응답을 기다리지 않는다. 메일·일정은 종전 시작점을 그대로 쓴다.
-    if (timed) {
+    // 일정만 다시 읽을 때는 변경·취소를 확인한 뒤에만 실행 기록을 만든다.
+    if (calendar && !pending && !topics && !(due && this.lookDue(r, now))) {
+      this.track(this.lookOutside(r, now, since, true));
+      return;
+    }
+    if (timed && (!pending || calendar)) {
       this.launch(r, now, true);
       return;
     }
@@ -675,7 +685,7 @@ export class RoutineScheduler {
       retry: { '*': since, ahead: since, ...this.retries(r.id) },
       access: this.opts.newsAccess?.(userId, r.botId),
       internalOnly: true,
-      sweepAfter: sweep || due,
+      sweepAfter: sweep || due || topics,
     });
     // 판단 실패는 매분 다시 깨우지 않고 다음 예약이나 새 사건에서 재시도한다.
   }
@@ -795,12 +805,13 @@ export class RoutineScheduler {
     const cursor = this.seenAt(r.id);
     const timer = this.timer;
     if (since === null) return;
+    const calendar = sweep && calendarDue(this.db, r.userId, now);
     const ahead = sweep ? this.retries(r.id).ahead : undefined;
     const [outside, events] = await Promise.all([
       this.outside(r, since, now - 1),
-      ahead !== undefined && now - ahead >= SWEEP_MS ? this.upcoming(r, now) : undefined,
+      calendar || (ahead !== undefined && now - ahead >= SWEEP_MS) ? this.upcoming(r, now) : undefined,
     ]);
-    if (!outside.items.length && !events?.items.length) return;
+    if (!calendar && !outside.items.length && !events?.items.length) return;
     if (this.timer !== timer || this.changedWhileReading(r)) return;
     const builtIn = this.wakes && this.assistant(r.userId)?.id === r.id;
     if (this.seenAt(r.id) !== cursor || this.busy(r.id) || (builtIn && this.wakes?.hasPending(r.userId))) {
@@ -810,6 +821,10 @@ export class RoutineScheduler {
         this.wake(r.userId);
       }
       return;
+    }
+    if (outside.access !== this.opts.newsAccess?.(r.userId, r.botId)) return;
+    if (calendar && !outside.items.length) {
+      if (!events || !refreshCalendar(this.db, r.userId, events.items, now, events.partial)) return;
     }
     if (events !== undefined) outside.events = events;
     this.begin(r, now, outside);
@@ -1076,7 +1091,6 @@ export class RoutineScheduler {
     }
     const builtIn = r.botId === ASSISTANT_BOT && this.assistant(r.userId)?.id === r.id;
     const events = upcoming?.items ?? [];
-    const calendarOnly = builtIn && calendarDue(this.db, r.userId, now);
     const ready =
       builtIn &&
       !pre?.internalOnly &&
@@ -1087,10 +1101,6 @@ export class RoutineScheduler {
       ...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id, checkedAt),
       ...outside.items,
     ];
-    if (calendarOnly && !ready && !topics.length && !items.length) {
-      this.settle(recId, 'skipped', '일정이 바뀌었거나 지금은 확인할 수 없어요.');
-      return;
-    }
     const news = newsText(items.sort((a, b) => a.at - b.at));
     const history = pastSuggestions(this.db, r.userId, r.botId, now, this.opts.timeZone);
     const ahead = [
@@ -1111,7 +1121,7 @@ export class RoutineScheduler {
     if (timed)
       this.db
         .prepare('INSERT OR REPLACE INTO kv(k,v) VALUES (?,?)')
-        .run(retryKey(r.userId), String(now + 15 * 60_000));
+        .run(retryKey(r.userId), String(now + REVISIT_RETRY_MS));
     let v: Verdict = { speak: false };
     try {
       v = (await this.opts.judge?.(r.userId, bare(r), news, ahead)) ?? v;

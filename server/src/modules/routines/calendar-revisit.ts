@@ -10,6 +10,7 @@ type Calendar = {
   next: number | null;
   pending: { at: number; ids: string[] } | null;
   checked: string[];
+  failures?: number;
 };
 
 function read(db: Db, userId: number): Calendar | undefined {
@@ -43,8 +44,10 @@ export function refreshCalendar(
   const checked = new Set<string>(partial ? done : []);
   const ready = new Set<string>();
   // 일부 계정만 응답한 경우 누락된 일정을 취소로 간주하지 않는다.
+  const failures = partial ? Math.min((previous?.failures ?? 0) + 1, 3) : 0;
+  const delayed = now + [0, 5, 15, 30][failures] * 60_000;
   let next: number | null = partial
-    ? Math.min(now + 5 * 60_000, Math.max(now + 60_000, previous?.next ?? Infinity))
+    ? Math.min(delayed, previous?.next && previous.next > now ? previous.next : Infinity)
     : null;
   for (const { at, timedId } of events) {
     if (!timedId || !Number.isSafeInteger(at) || at <= now) continue;
@@ -64,7 +67,7 @@ export function refreshCalendar(
     return false;
   }
   const pending = ready.size ? { at: now, ids: [...ready] } : null;
-  save(db, userId, { next, pending, checked: [...checked] });
+  save(db, userId, { next, pending, failures, checked: [...checked] });
   return pending !== null;
 }
 
@@ -72,5 +75,5 @@ export function refreshCalendar(
 export function completeCalendar(db: Db, userId: number, now: number): void {
   const state = read(db, userId);
   if (state?.pending?.at !== now) return;
-  save(db, userId, { next: state.next, pending: null, checked: [...state.checked, ...state.pending.ids] });
+  save(db, userId, { ...state, pending: null, checked: [...state.checked, ...state.pending.ids] });
 }
