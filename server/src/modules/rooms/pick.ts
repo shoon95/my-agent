@@ -11,7 +11,7 @@ const PICK_TIMEOUT_MS = 15_000;
 
 /**
  * 글에 멘션된 멤버 id를 처음 나온 순서대로(중복 없이). `@이름` 또는 `@id`이고 뒤에 조사가 붙어도 된다(`@리서처가`).
- * 한 자리에서 여러 이름이 맞으면 가장 긴 것을 쓴다(`@작가2`는 작가가 아니라 작가2).
+ * 공백·끝으로 구분된 id가 먼저다. 그 외에 여러 이름이 맞으면 가장 긴 것을 쓴다(`@작가2`는 작가가 아니라 작가2).
  * `@` 바로 앞이 글자·숫자·메일 주소 문자면 메일 주소(`a@developer.io`)로 보고 건너뛴다.
  */
 const EMAIL_CHAR = /[\p{L}\p{N}._%+-]/u;
@@ -21,17 +21,23 @@ export function mentions(text: string, members: Member[]): string[] {
   const lower = text.toLowerCase();
   for (let i = lower.indexOf('@'); i >= 0; i = lower.indexOf('@', i + 1)) {
     if (i > 0 && EMAIL_CHAR.test(lower[i - 1])) continue;
-    let best: { id: string; len: number } | undefined;
-    // 길이가 같으면 고유 id가 다른 멤버의 표시 이름보다 우선한다.
-    for (const field of ['id', 'name'] as const)
-      for (const m of members) {
-        const key = m[field].toLowerCase();
-        if (key && lower.startsWith(key, i + 1) && key.length > (best?.len ?? 0))
-          best = { id: m.id, len: key.length };
-      }
-    if (best && !out.includes(best.id)) out.push(best.id);
+    const id = mentionAt(lower, i + 1, members);
+    if (id && !out.includes(id)) out.push(id);
   }
   return out;
+}
+
+function mentionAt(lower: string, start: number, members: Member[]): string | undefined {
+  let best: { id: string; len: number } | undefined;
+  for (const field of ['id', 'name'] as const)
+    for (const m of members) {
+      const key = m[field].toLowerCase();
+      if (!key || !lower.startsWith(key, start)) continue;
+      // 앱이 넣은 @id 뒤의 질문을 다른 멤버 이름의 일부로 읽지 않는다.
+      if (field === 'id' && /\s/.test(lower[start + key.length] ?? ' ')) return m.id;
+      if (key.length > (best?.len ?? 0)) best = { id: m.id, len: key.length };
+    }
+  return best?.id;
 }
 
 export type PickDeps = {
