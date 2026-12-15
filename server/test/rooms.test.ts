@@ -90,6 +90,22 @@ test('멘션: 이름·id·조사 붙은 이름, 처음 나온 순서, 긴 이름
   assert.deepEqual(mentions('(@작가) 확인', ms), ['writer']);
 });
 
+test('동명이인은 고유 id로 부르고, 다른 봇의 이름과 겹쳐도 id가 우선한다', async () => {
+  const t = setup(() => '확인');
+  const copy = t.bots.clone('researcher', '리서처');
+  const r = t.room(['researcher', copy.id]);
+  await t.service.send(r.id, { text: `@${copy.id} 조사해 줘` }).done;
+  assert.equal(t.rooms.message(r.id, 2)?.botId, copy.id);
+  assert.ok(t.runner.calls[0].prompt.includes(`리서처(@${copy.id})`));
+  assert.deepEqual(
+    mentions('@writer', [
+      { id: 'other', name: 'WRITER', description: '' },
+      { id: 'writer', name: '작가', description: '' },
+    ]),
+    ['writer'],
+  );
+});
+
 test('멘션된 봇이 멘션 순서대로 답하고, 뒤 봇의 프롬프트에 앞 봇의 답이 말한 사람과 함께 들어간다', async () => {
   const t = setup((bot) => `${bot} 답`);
   const r = t.room();
@@ -219,6 +235,63 @@ test('이벤트: 모든 방 메시지는 room_message {roomId, message}, 봇 실
   assert.ok(t.chatEvents.length > 0 && t.chatEvents.every((c) => c.roomId === r.id));
   // 방 답(room_message)이 끝난 run 이벤트보다 먼저 나가서, 방 화면이 답을 잠깐 잃지 않는다.
   assert.deepEqual(t.order.slice(-2), ['room_message:bot', 'run:done']);
+});
+
+test('판단 모델과 이어 답하는 봇까지 현재 질문 2만 자를 끝까지 읽는다', async () => {
+  const t = setup((bot) => (bot === '리서처' ? '@작가 정리해 줘' : '완료'));
+  const r = t.room();
+  const text = '마지막 요청'.padStart(20_000, '가');
+  await t.service.send(r.id, { text }).done;
+  assert.equal(t.runner.calls.length, 3);
+  for (const call of t.runner.calls) assert.ok(call.prompt.includes(text));
+  await t.service.send(r.id, { text: '@작가 확인' }).done;
+  assert.ok(!t.runner.calls.at(-1)?.prompt.includes(text), '일반 과거 대화는 길이 제한을 유지한다');
+});
+
+test('오래된 인용도 원문을 한 번만 포함하고, 그 실행의 개인 정보 표시를 함께 넘긴다', async () => {
+  const original = '인용할 원문'.padStart(4100, '가');
+  const t = setup((bot) => (bot === '작가' ? original : '확인'));
+  const r = t.room();
+  await t.service.send(r.id, { text: '@작가 원문' }).done;
+  const run = t.rooms.message(r.id, 2)?.runId;
+  assert.ok(run);
+  new Store(t.db, 1).setRunReadPrivate(run, true);
+  for (let i = 0; i < 21; i++)
+    t.rooms.add(r.id, { role: 'user', botId: null, text: '다른 글', replyTo: null, runId: null });
+  await t.service.send(r.id, { text: '@리서처 확인' }).done;
+  assert.equal(t.runner.calls.at(-1)?.readPrivate, false, '인용하지 않으면 범위를 벗어난 실행은 제외한다');
+  await t.service.send(r.id, { text: '번역해 줘', replyTo: 2 }).done;
+  const call = t.runner.calls.at(-1);
+  assert.ok(call);
+  assert.equal(call.prompt.split(original).length, 2);
+  assert.match(call.prompt, /#2 동료 봇 작가 → #1\]/);
+  assert.equal(call.readPrivate, true);
+});
+
+test('판단 모델도 최근 대화를 벗어난 사용자 인용문을 보고 자기 질문을 마지막에 본다', async () => {
+  const t = setup(() => '확인');
+  const r = t.room();
+  const original = '첫 사용자 질문'.padStart(4100, '가');
+  await t.service.send(r.id, { text: original }).done;
+  for (let i = 0; i < 10; i++) await t.service.send(r.id, { text: '@작가 다른 글' }).done;
+  await t.service.send(r.id, { text: '이걸 다시 설명해 줘', replyTo: 1 }).done;
+  for (const { prompt } of t.runner.calls.slice(-2)) {
+    assert.ok(prompt.includes(original));
+    assert.ok(prompt.indexOf(original) < prompt.indexOf('이걸 다시 설명해 줘'));
+  }
+});
+
+test('21건을 연달아 보내도 각 답변은 자기 질문을 한 번만 보고, 뒤에 대기하는 질문은 보지 않는다', async () => {
+  const t = setup(() => '앞선 답');
+  const r = t.room();
+  const sent = Array.from({ length: 21 }, (_, i) => t.service.send(r.id, { text: `@작가 요청[${i}]` }));
+  await Promise.all(sent.map((s) => s.done));
+  assert.equal(t.runner.calls.length, sent.length);
+  for (const [i, { prompt }] of t.runner.calls.entries()) {
+    assert.equal(prompt.split(sent[i].message.text).length, 2);
+    if (i > 0) assert.ok(prompt.includes('앞선 답'));
+    for (const later of sent.slice(i + 1)) assert.ok(!prompt.includes(later.message.text));
+  }
 });
 
 test('판단 모델은 지금 처리하는 메시지까지만 본다(뒤에 쌓인 메시지를 끝 메시지로 보지 않는다)', async () => {
