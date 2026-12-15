@@ -272,3 +272,33 @@ test('보류를 푼 뒤 같은 일정 조회 하나만 시작하고 재시작 �
   assert.deepEqual([first, reads, calls.length], [1, 2, 0]);
   assert.ok(!calendarDue(db, 1, now));
 });
+
+test('일정 조회 중 들어온 업무 판단이 실패해도 먼저 읽은 회의가 취소를 덮지 않는다', async (t) => {
+  const { db } = prepare();
+  t.after(() => db.close());
+  let now = start + hour;
+  const old = { timedId: 'a', at: now + hour, line: '취소된 회의' };
+  refreshCalendar(db, 1, [old], start);
+  const slow = Promise.withResolvers<NewsItem[]>();
+  const calls: string[] = [];
+  let reads = 0;
+  const s = new RoutineScheduler(db, {
+    ...observe(() => now, calls, true),
+    upcoming: async () => (++reads === 1 ? slow.promise : []),
+  });
+  await s.tick();
+  new Store(db, 1).addMessage('assistant', '새 업무', 'developer', now++);
+  await s.tick();
+  await new Promise((resolve) => setImmediate(resolve));
+  const early = [reads, calls.length];
+  slow.resolve([old]);
+  await s.idle();
+  now += 15 * 60_000;
+  await s.tick();
+  await s.idle();
+  assert.deepEqual(early, [1, 1]);
+  assert.equal(reads, 2);
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(calls.join(''), /취소된 회의/);
+  assert.ok(!calendarDue(db, 1, now));
+});
