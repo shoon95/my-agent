@@ -365,7 +365,8 @@ export function createApp(
         connections.botConnectionIds(botId).flatMap((id) => {
           const c = connections.get(id);
           if (c?.kind !== 'google' || !c.enabled || c.oauth?.status !== 'connected') return [];
-          return [[id, connections.newsSince(id), autoRead(grants, id), c.oauth.scopes]];
+          const scopes = c.oauth.scopes && [...new Set(c.oauth.scopes)].sort();
+          return [[id, connections.newsSince(id), autoRead(grants, id), scopes]];
         }),
       );
     },
