@@ -7,8 +7,10 @@ import type { Run } from '../runs/store.ts';
 import { getSettings, quietUntil } from '../settings/service.ts';
 import type { Vault } from '../vault/service.ts';
 import { AHEAD_EVENT_DAYS, aheadText, pastSuggestions, recordNote } from './ahead.ts';
+import { calendarDue, completeCalendar, refreshCalendar } from './calendar-revisit.ts';
 import type { Verdict } from './check.ts';
 import { clip, collectNews, type NewsItem, newsText, when } from './news.ts';
+import { completeRevisits, dueRevisits, scheduleRevisit } from './revisit.ts';
 import { nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
 import { hasWakeNews, WakeQueue } from './wake.ts';
 import {
@@ -42,6 +44,8 @@ const KINDS: readonly RoutineKind[] = ['task', 'check'];
  */
 const ASSISTANT_BOT = 'assistant';
 const BUILT_IN_KEY = 'assistant-check:';
+const REVISIT_RETRY_MS = 15 * 60_000;
+const retryKey = (id: number) => `assistant-retry-at:${id}`;
 /** RoutineStore에서 빼는 비서의 기본 살피기 루틴 조건(SQL) */
 const VISIBLE = `id NOT IN (SELECT CAST(v AS INTEGER) FROM kv WHERE k LIKE '${BUILT_IN_KEY}%')`;
 
@@ -521,13 +525,15 @@ export interface RoutineChat {
   ): Promise<unknown>;
 }
 
+type Upcoming = { items: NewsItem[]; partial: boolean };
 type OutsideNews = {
   items: NewsItem[];
   retry: Record<string, number>;
   access?: string;
   internalOnly?: boolean;
   sweepAfter?: boolean;
-  events?: NewsItem[];
+  events?: Upcoming | null;
+  calendarReady?: boolean;
 };
 
 export type RoutineSchedulerOptions = {
@@ -558,7 +564,7 @@ export type RoutineSchedulerOptions = {
    * check 루틴이 앞일을 내다볼 때 볼 다가오는 일정(그 봇에 연결된 캘린더). from <= 시작 < to인 것만, 시작이 이른 것부터.
    * 연결이 없으면 빈 목록. 실패해도 조용히 건너뛴다(공휴일·지난 제안만으로 판단한다).
    */
-  upcoming?: (userId: number, routine: Routine, from: number, to: number) => Promise<NewsItem[]>;
+  upcoming?: (userId: number, routine: Routine, from: number, to: number) => Promise<NewsItem[] | Upcoming>;
   /** 회원이 지금 새 실행을 시작할 수 없으면 사람이 읽을 까닭(예: 하루 사용 한도), 아니면 null */
   blocked?: (userId: number) => string | null;
   /** 예약 실행이 blocked로 건너뛰어질 때마다 부른다. 알림을 하루 한 번으로 줄이는 일은 받는 쪽이 한다. */
@@ -578,6 +584,8 @@ export class RoutineScheduler {
   private readonly now: () => number;
   private timer: NodeJS.Timeout | undefined;
   private wakes?: WakeQueue;
+  // true면 읽는 중이고, false면 응답을 기다리되 이미 내부 판단이 시작돼 폐기할 조회다.
+  private readonly reading = new Map<number, boolean>();
   private readonly inflight = new Set<Promise<void>>();
   /**
    * 회원·봇마다 지금 판단·말하기 중인 check 실행(기록 id, 루틴 id). 같은 봇의 check는 지난 제안 기록을 함께 쓰므로
@@ -609,6 +617,7 @@ export class RoutineScheduler {
   stop(): void {
     clearInterval(this.timer);
     this.timer = undefined;
+    this.reading.clear();
     this.wakes?.stop();
     this.wakes = undefined;
   }
@@ -628,13 +637,24 @@ export class RoutineScheduler {
     )[0];
   }
 
+  private retryLater(userId: number, now: number): boolean {
+    const row = this.db.prepare('SELECT v FROM kv WHERE k = ?').get(retryKey(userId));
+    const retry = Number(row?.v);
+    // 실패한 판단이 이미 읽은 소식은 새 사건이 아니다. 판단을 시작한 밀리초부터 다시 구분한다.
+    return retry > now && !hasWakeNews(this.db, userId, retry - REVISIT_RETRY_MS - 1, now - 1);
+  }
+
   private checkAssistant(r: Owned, now: number, sweep: boolean): void {
     const { userId } = r;
     const seen = this.seenAt(r.id);
     const since = seen ?? Math.min(now - SWEEP_MS, r.createdAt - 1);
+    const calendar = calendarDue(this.db, userId, now);
+    const topics = dueRevisits(this.db, userId, now).length > 0;
+    const timed = calendar || topics;
     const pending = hasWakeNews(this.db, userId, since, now - 1);
     const due = r.nextRunAt !== null && r.nextRunAt <= now;
-    if (!pending && !sweep) {
+    if (timed && this.retryLater(userId, now)) return;
+    if (!pending && !sweep && !timed) {
       if (due) this.fire(r, now);
       return;
     }
@@ -644,23 +664,34 @@ export class RoutineScheduler {
       this.wakes?.defer(userId, sweep);
       return;
     }
-    if (!pending) {
+    if (!pending && !timed) {
       if (due) this.fire(r, now);
       else if (this.opts.outsideNews || this.opts.upcoming) this.track(this.lookOutside(r, now, since, true));
       return;
     }
+    const reading = this.reading.has(r.id);
+    if (timed && reading && !pending) return;
     // 첫 소식이 조용한 시간 동안 3시간보다 오래 밀렸을 수 있다.
     if (seen === null) this.markSeen(r.id, since);
     // 밀린 기본 예약은 여기서 한 번만 소비한다. 실행 중이거나 보류한 소식은 위에서 그대로 남겨 둔다.
     if (due) this.advanceSchedule(r, now);
     // 즉시 판단은 Google 응답을 기다리지 않는다. 메일·일정은 종전 시작점을 그대로 쓴다.
+    // 일정만 다시 읽을 때는 변경·취소를 확인한 뒤에만 실행 기록을 만든다.
+    if (calendar && !pending && !topics && !(due && this.lookDue(r, now))) {
+      this.track(this.lookOutside(r, now, since, true));
+      return;
+    }
+    if (timed && (!pending || calendar) && !reading) {
+      this.launch(r, now, true);
+      return;
+    }
     this.launch(r, now, true, undefined, {
       items: [],
       // 앞일을 보지 않은 판단은 마지막 전체 확인 시각도 함께 보존한다.
       retry: { '*': since, ahead: since, ...this.retries(r.id) },
       access: this.opts.newsAccess?.(userId, r.botId),
       internalOnly: true,
-      sweepAfter: sweep || due,
+      sweepAfter: sweep || due || timed,
     });
     // 판단 실패는 매분 다시 깨우지 않고 다음 예약이나 새 사건에서 재시도한다.
   }
@@ -682,9 +713,20 @@ export class RoutineScheduler {
     try {
       const now = this.now();
       this.wakes?.retry();
+      // 회원별로 가장 가까운 시각을 검사한다. 같은 분에 두 종류가 겹쳐도 한 번만 본다.
+      const keys = this.db
+        .prepare("SELECT k FROM kv WHERE k GLOB 'assistant-calendar:*' OR k GLOB 'assistant-revisit:*'")
+        .all();
+      for (const id of new Set(keys.map(({ k }) => Number(String(k).split(':')[1])))) {
+        if (!calendarDue(this.db, id, now) && !dueRevisits(this.db, id, now).length) continue;
+        if (this.wakes?.hasPending(id)) continue;
+        const row = this.assistant(id);
+        if (row && !this.busy(row.id)) this.checkAssistant(row, now, false);
+      }
       for (const row of select(this.db, 'enabled = 1 AND next_run_at <= ?', now)) {
         try {
           // 기본 비서만 첫 신호의 2초 창이 닫힐 때 예약과 함께 본다.
+          if (this.reading.has(row.id)) continue;
           if (this.wakes?.hasPending(row.userId) && this.assistant(row.userId)?.id === row.id) continue;
           this.fire(row, now);
         } catch (e) {
@@ -738,9 +780,14 @@ export class RoutineScheduler {
     const next = this.advanceSchedule(r, now);
     if (until !== null) return;
     // 다음 때가 없어 방금 끈 루틴(once, endAt 직전 마지막 실행)은 꺼진 채로 넘긴다. 판단 뒤 다시 볼 때 '그 사이 꺼짐'과 구분한다.
-    const owned = { ...r, enabled: next !== null };
+    const owned = { ...r, nextRunAt: next, enabled: next !== null };
     // 새 소식이 없으면 모델을 부르지 않고 기록도 남기지 않는다. DB에 없으면 바깥 새 소식(메일·일정)만 따로 본다.
-    if (r.kind === 'check' && !this.lookDue(r, now)) {
+    const timed =
+      r.botId === ASSISTANT_BOT &&
+      this.assistant(r.userId)?.id === r.id &&
+      (calendarDue(this.db, r.userId, now) || dueRevisits(this.db, r.userId, now).length > 0);
+    if (timed && this.retryLater(r.userId, now)) return;
+    if (r.kind === 'check' && !timed && !this.lookDue(r, now)) {
       if (this.opts.outsideNews) this.track(this.lookOutside(owned, now));
       return;
     }
@@ -762,16 +809,30 @@ export class RoutineScheduler {
 
   /** DB 새 소식이 없을 때: 바깥 새 소식이 있으면 그것으로 판단을 시작한다. 없으면 기록도 남기지 않는다. */
   private async lookOutside(r: Owned, now: number, since = this.seenAt(r.id), sweep = false): Promise<void> {
+    // 보류 해제와 같은 분의 예약이 겹쳐도 회원의 기본 루틴은 한 번만 읽는다.
+    if (this.reading.has(r.id)) return;
+    const timer = this.timer;
+    this.reading.set(r.id, true);
+    try {
+      await this.readOutside(r, now, since, sweep);
+    } finally {
+      if (timer === this.timer) this.reading.delete(r.id);
+    }
+  }
+
+  private async readOutside(r: Owned, now: number, since: number | null, sweep: boolean): Promise<void> {
     const cursor = this.seenAt(r.id);
     const timer = this.timer;
     if (since === null) return;
+    const calendar = sweep && calendarDue(this.db, r.userId, now);
     const ahead = sweep ? this.retries(r.id).ahead : undefined;
     const [outside, events] = await Promise.all([
       this.outside(r, since, now - 1),
-      ahead !== undefined && now - ahead >= SWEEP_MS ? this.upcoming(r, now) : undefined,
+      calendar || (ahead !== undefined && now - ahead >= SWEEP_MS) ? this.upcoming(r, now) : undefined,
     ]);
-    if (!outside.items.length && !events?.length) return;
+    if (!calendar && !outside.items.length && !events?.items.length) return;
     if (this.timer !== timer || this.changedWhileReading(r)) return;
+    if (!this.reading.get(r.id)) return;
     const builtIn = this.wakes && this.assistant(r.userId)?.id === r.id;
     if (this.seenAt(r.id) !== cursor || this.busy(r.id) || (builtIn && this.wakes?.hasPending(r.userId))) {
       // 내부 소식이 먼저 처리되면 늦은 자료는 쓰지 않고 최신 외부 상태만 다시 읽는다.
@@ -781,7 +842,12 @@ export class RoutineScheduler {
       }
       return;
     }
-    if (events) outside.events = events;
+    if (outside.access !== this.opts.newsAccess?.(r.userId, r.botId)) return;
+    if (calendar && !outside.items.length) {
+      if (!events || !refreshCalendar(this.db, r.userId, events.items, now, events.partial)) return;
+      outside.calendarReady = true;
+    }
+    if (events !== undefined) outside.events = events;
     this.begin(r, now, outside);
   }
 
@@ -820,19 +886,23 @@ export class RoutineScheduler {
     }
   }
 
-  /** 다가오는 일정(AHEAD_EVENT_DAYS일). 바깥 새 소식처럼 줄 모양을 맞추고, 실패하면 빈 목록. */
-  private async upcoming(r: Owned, now: number): Promise<NewsItem[]> {
-    if (!this.opts.upcoming) return [];
+  /** 다가오는 일정(AHEAD_EVENT_DAYS일). 바깥 새 소식처럼 줄 모양을 맞추고, 실패하면 기존 재확인을 유지하도록 null. */
+  private async upcoming(r: Owned, now: number): Promise<Upcoming | null> {
+    if (!this.opts.upcoming) return null;
     const to = now + AHEAD_EVENT_DAYS * 24 * 60 * 60_000;
     try {
-      const items = await this.opts.upcoming(r.userId, bare(r), now, to);
+      const result = await this.opts.upcoming(r.userId, bare(r), now, to);
+      const { items, partial } = Array.isArray(result) ? { items: result, partial: false } : result;
       // 이미 시작한 일정은 upcoming이 캘린더 시간대로 뺀다. 오늘의 종일 일정은 캘린더 시간대의 0시라 지금보다
       // 하루까지 이를 수 있어 아래 끝은 하루 전으로 넉넉히 둔다.
       const from = now - 24 * 60 * 60_000;
-      return items.filter((i) => i.at >= from && i.at < to).map((i) => ({ at: i.at, line: clip(i.line) }));
+      return {
+        items: items.filter((i) => i.at >= from && i.at < to).map((i) => ({ ...i, line: clip(i.line) })),
+        partial,
+      };
     } catch (e) {
       console.warn(`루틴 ${r.id} 다가오는 일정을 읽지 못했어요:`, (e as Error).name);
-      return [];
+      return null;
     }
   }
 
@@ -998,6 +1068,13 @@ export class RoutineScheduler {
   private async judgeThenSend(r: Owned, recId: number, now: number, pre?: OutsideNews): Promise<void> {
     const timer = this.timer;
     const until = now - 1;
+    // 진행 중인 일정 재조회와 새 판단은 같은 상태를 사용한다. 판단 실패로 확인 시각이 그대로여도 늦은 응답을 버린다.
+    const interrupted =
+      !!pre?.internalOnly &&
+      this.reading.has(r.id) &&
+      this.assistant(r.userId)?.id === r.id &&
+      calendarDue(this.db, r.userId, now);
+    if (interrupted) this.reading.set(r.id, false);
     let since = this.seenAt(r.id);
     // 처음 살펴볼 때는 SWEEP_MS 전부터 본다. 판단·전송이 실패해 다시 볼 때 시작점이 밀리지 않게 그 시작점을 먼저 적어 둔다.
     if (since === null) {
@@ -1007,10 +1084,13 @@ export class RoutineScheduler {
     // DB 새 소식과 바깥 새 소식(메일·일정)을 시각 순서로 합친다. 바깥 것은 미리 받았으면 그것을 쓴다.
     // 앞일 자료(다가오는 일정)도 함께 읽는다.
     // 다가오는 일정을 읽지 않으면 예전과 같은 순서로 바깥 새 소식만 기다린다.
-    const [outside, events] =
+    const [outside, upcoming] =
       this.opts.upcoming && !pre?.internalOnly
-        ? await Promise.all([pre ?? this.outside(r, since, until), pre?.events ?? this.upcoming(r, now)])
-        : [pre ?? (await this.outside(r, since, until)), []];
+        ? await Promise.all([
+            pre ?? this.outside(r, since, until),
+            pre?.events !== undefined ? pre.events : this.upcoming(r, now),
+          ])
+        : [pre ?? (await this.outside(r, since, until)), null];
     if ((!pre || this.opts.upcoming) && this.changedWhileReading(r)) {
       this.settle(recId, 'skipped', '메일·일정을 읽는 사이 루틴이 바뀌거나 꺼졌어요.');
       return;
@@ -1037,16 +1117,26 @@ export class RoutineScheduler {
       this.settle(recId, 'skipped', '소식을 읽는 동안 비서가 다른 일을 시작했어요.');
       return;
     }
-    const news = newsText(
-      [
-        ...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id, checkedAt),
-        ...outside.items,
-      ].sort((a, b) => a.at - b.at),
-    );
+    const builtIn = r.botId === ASSISTANT_BOT && this.assistant(r.userId)?.id === r.id;
+    const events = upcoming?.items ?? [];
+    const ready =
+      builtIn &&
+      !pre?.internalOnly &&
+      upcoming !== null &&
+      (pre?.calendarReady || refreshCalendar(this.db, r.userId, events, now, upcoming.partial));
+    const topics = builtIn ? dueRevisits(this.db, r.userId, now) : [];
+    const items = [
+      ...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id, checkedAt),
+      ...outside.items,
+    ];
+    const news = newsText(items.sort((a, b) => a.at - b.at));
     const history = pastSuggestions(this.db, r.userId, r.botId, now, this.opts.timeZone);
-    const ahead = aheadText({ now, timeZone: this.opts.timeZone, events, history });
-    // 메일·일정 글과, 그것을 보고 쓴 지난 판단 메모·물음이 봇 지시에 들어가면 개인 내용을 읽은 실행으로 보낸다.
-    const readPrivate = outside.items.length > 0 || events.length > 0 || history.length > 0;
+    const ahead = [
+      aheadText({ now, timeZone: this.opts.timeZone, events, history }),
+      ...topics.map(({ topic }) => `지금 다시 살펴볼 주제: ${topic}`),
+    ].join('\n');
+    const readPrivate =
+      outside.items.length > 0 || events.length > 0 || history.length > 0 || topics.length > 0;
     // 바깥 소식을 기다리던 사이 다른 봇이 마지막 횟수를 쓸 수 있다.
     // 여기서 확인한 직후 judgeCheck가 첫 await 전에 사용량 한 줄을 남긴다.
     const over = this.autoLimit(r.userId, this.now());
@@ -1054,6 +1144,12 @@ export class RoutineScheduler {
       this.settle(recId, 'skipped', over);
       return;
     }
+    // 처리할 회차가 남은 채로 판단이나 전송이 실패해도 매분 재시도하지 않는다.
+    const timed = topics.length > 0 || (builtIn && calendarDue(this.db, r.userId, now));
+    if (timed)
+      this.db
+        .prepare('INSERT OR REPLACE INTO kv(k,v) VALUES (?,?)')
+        .run(retryKey(r.userId), String(now + REVISIT_RETRY_MS));
     let v: Verdict = { speak: false };
     try {
       v = (await this.opts.judge?.(r.userId, bare(r), news, ahead)) ?? v;
@@ -1066,15 +1162,22 @@ export class RoutineScheduler {
       this.settle(recId, 'skipped', '판단하는 사이 연결이나 권한이 바뀌었어요.');
       return;
     }
-    const markChecked = () => {
+    const complete = () => {
       this.markSeen(r.id, until, outside.retry);
       if (outside.sweepAfter && timer === this.timer) {
         this.wakes?.defer(r.userId, true);
         this.wake(r.userId);
       }
+      if (!builtIn) return;
+      if (timed) this.db.prepare('DELETE FROM kv WHERE k = ?').run(retryKey(r.userId));
+      if (ready) completeCalendar(this.db, r.userId, now);
+      if (topics.length) completeRevisits(this.db, r.userId, now);
+      // 재확인으로 시작한 판단이 스스로 같은 예약을 반복해 만들 수 없게 한다.
+      if (v.revisit && !topics.length && !ready)
+        scheduleRevisit(this.db, r.userId, v.revisit.at, v.revisit.topic, now);
     };
     if (!v.speak) {
-      markChecked();
+      complete();
       this.settle(recId, 'silent', '지금은 먼저 알릴 일이 없다고 판단했어요.');
       return;
     }
@@ -1096,7 +1199,7 @@ export class RoutineScheduler {
       undefined,
       material,
       (status) => {
-        if (status !== 'failed') markChecked();
+        if (status !== 'failed') complete();
         // 실제로 말했으면(조용히 끝나지 않았으면) 다음 판단이 같은 제안을 되풀이하지 않게 남긴다.
         if (status === 'done')
           recordNote(this.db, { userId: r.userId, routineId: r.id, botId: r.botId, about }, this.now());
