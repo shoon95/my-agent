@@ -52,6 +52,7 @@ import { registerRoomRoutes } from './modules/rooms/routes.ts';
 import { RoomService } from './modules/rooms/service.ts';
 import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
+import { scheduleRevisit } from './modules/routines/revisit.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
 import {
   ensureAssistantChecks,
@@ -59,7 +60,7 @@ import {
   RoutineStore,
   routineByHook,
 } from './modules/routines/store.ts';
-import { routineToolKit } from './modules/routines/tools.ts';
+import { ROUTINE_TOOLS, routineToolKit, withRoutineGrants } from './modules/routines/tools.ts';
 import { hookSecretName, receiveHook } from './modules/routines/webhook.ts';
 import { registerRunRoutes } from './modules/runs/routes.ts';
 import { RunStore } from './modules/runs/store.ts';
@@ -247,8 +248,17 @@ export function createApp(
       tasks,
       runs,
       approvals,
-      // 봇이 대화로 이 회원의 루틴을 보고 만들고 바꾸고 지울 수 있다(보기 말고는 매번 승인).
-      toolKit: (run) => routineToolKit({ store: routines, timeZone: config.timezone, ...run }),
+      // 다시 보기는 비서와의 개인 대화에서만 열고, 예약 만들기와 같은 권한을 적용한다.
+      toolKit: (run) =>
+        routineToolKit({
+          store: routines,
+          timeZone: config.timezone,
+          ...run,
+          revisit:
+            run.directChat && run.botId === 'assistant'
+              ? (at, topic) => scheduleRevisit(db, user.id, at, topic, now())
+              : undefined,
+        }),
       // 봇에게 켠 스킬을 보고 읽고(바로), 새 방법을 저장한다(매번 승인). 켠 스킬 목록은 프롬프트에 넣는다.
       // 개발 작업: 프로젝트의 컴퓨터에 작업을 맡기고(매번 승인) 상태를 본다. 개발자 봇은 기본으로 쓴다.
       // GitHub PR 모아 보기(읽기만). 봇 설정에 적은 봇만 쓰고, 등록한 프로젝트의 GitHub 저장소만 읽는다.
@@ -406,20 +416,29 @@ export function createApp(
       if (!u) return [];
       const s = scope(u);
       const grants = s.bots.get(routine.botId)?.tools ?? [];
-      const all = await Promise.all(
-        (await s.connections.forRun([routine.botId])).map((c) =>
-          c.google && autoRead(grants, c.id).calendar
-            ? upcomingEvents(c.google, from, to, config.timezone).catch((e) => {
-                console.warn(
-                  '다가오는 일정을 읽지 못했어요:',
-                  (e as { code?: string }).code ?? (e as Error).name,
-                );
-                return [];
-              })
-            : [],
-        ),
+      const ready = await s.connections.forRun([routine.botId]);
+      const all = await Promise.allSettled(
+        s.connections.botConnectionIds(routine.botId).map(async (id) => {
+          const c = s.connections.get(id);
+          if (
+            c?.kind !== 'google' ||
+            !c.enabled ||
+            c.oauth?.status !== 'connected' ||
+            !autoRead(grants, id).calendar
+          )
+            return [];
+          const google = ready.find((entry) => entry.id === id)?.google;
+          if (!google) throw new Error('Google 토큰 갱신을 기다리고 있어요.');
+          const source = `${id}:${s.connections.newsSince(id)}`;
+          const events = await upcomingEvents(google, from, to, config.timezone);
+          return events.map((event) =>
+            event.timedId ? { ...event, timedId: `${source}:${event.timedId}` } : event,
+          );
+        }),
       );
-      return all.flat().sort((a, b) => a.at - b.at);
+      // 한 계정이 일시적으로 끊겨도 다른 계정의 일정은 보여 준다. 실패한 계정은 다음에 다시 본다.
+      const items = all.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).sort((a, b) => a.at - b.at);
+      return { items, partial: all.some((r) => r.status === 'rejected') };
     },
     // check 루틴: 가벼운 모델이 새 소식과 기억·할 일·최근 대화를 보고 지금 먼저 말할지 정한다.
     judge: async (userId, routine, news, ahead) => {
@@ -435,6 +454,11 @@ export function createApp(
           store: s.store,
           memory: () => s.memory.promptBlock(),
           openTasks: () => s.tasks.list({ status: 'running' }),
+          mayRevisit: () =>
+            routine.botId === 'assistant' &&
+            withRoutineGrants(s.bots.get(routine.botId)?.tools ?? []).some(
+              (g) => g.name === ROUTINE_TOOLS.create && g.level === 'review',
+            ),
           now,
         },
         routine,

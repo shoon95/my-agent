@@ -13,7 +13,7 @@ import { toolName } from './kit.ts';
  * 먼저 말할지 판단할 때 보는 Google 새 소식: since < 시각 <= until 사이에 받은 메일과 새로 생기거나 바뀐 일정.
  * 읽기만 한다(모델을 부르지 않는다). 메일·일정 글은 바깥 글이라 부르는 쪽이 자료 경계 안에 넣는다.
  */
-export type OutsideItem = { at: number; line: string };
+export type OutsideItem = { at: number; line: string; timedId?: string };
 
 /** 한 번에 판단에 넘기는 메일·일정 수(가장 최근 것부터). 넘으면 몇 개를 뺐는지 한 줄로 알린다. */
 const MAX_ITEMS = 20;
@@ -217,6 +217,7 @@ export async function upcomingEvents(
     const place = clip(e.location);
     items.push({
       at,
+      ...(!allDay && typeof e.id === 'string' && e.id ? { timedId: e.id } : {}),
       line: `일정 "${clip(e.summary) || '(제목 없음)'}" ${when(e.start)}${place ? ` 장소 ${place}` : ''}`.trim(),
     });
   }

@@ -10,6 +10,7 @@ import type { Routine, RoutineStore } from './store.ts';
 export { ROUTINE_SERVER, ROUTINE_TOOLS };
 
 const fullName = (name: string) => `mcp__${ROUTINE_SERVER}__${name}`;
+const REVISIT = fullName('routine_revisit');
 const NAMES: readonly string[] = Object.values(ROUTINE_TOOLS);
 
 export function isRoutineTool(name: string): boolean {
@@ -18,7 +19,7 @@ export function isRoutineTool(name: string): boolean {
 
 /**
  * 봇 도구 설정에 루틴 도구 단계를 채운다. 적지 않은 루틴 도구는 기본 단계(=하한)로 열고,
- * 적은 것은 그 단계를 쓰되 하한(보기 review, 나머지 ask)보다 느슨하면 하한으로 올린다. block이면 막힌다.
+ * 적은 것은 그 단계를 쓰되 하한(지우기 ask, 나머지 review)보다 느슨하면 하한으로 올린다. block이면 막힌다.
  */
 export function withRoutineGrants(grants: readonly ToolGrant[]): ToolGrant[] {
   return withKitGrants(NAMES, grants);
@@ -37,6 +38,8 @@ export type RoutineToolContext = {
   timeZone: string;
   /** 루틴이 보낸 실행이면 true. 루틴이 루틴을 만들면 끝없이 늘 수 있어서 보기만 허용한다. */
   readOnly: boolean;
+  /** 비서와의 개인 대화에만 연결한다. */
+  revisit?: (at: number, topic: string) => boolean;
 };
 
 /** 봇에게 보여 줄 수 있는 루틴 도구 이름. 예약 실행(readOnly)이면 보기만. */
@@ -95,8 +98,27 @@ const SCHEDULE_HELP = [
 ].join('\n');
 
 /** 모델이 쓰는 루틴 도구들. 예약 실행(readOnly)에서는 보기만 준다. names를 주면 그 도구만(봇 설정에서 모두 막은 도구는 뺀다). */
-export function routineTools(ctx: RoutineToolContext, names = routineToolNames(ctx.readOnly)) {
+export function routineTools(ctx: RoutineToolContext, names = openNames(ctx)) {
   const tools = [
+    tool(
+      'routine_revisit',
+      '비서가 15분~30일 뒤 한 번 다시 판단할 주제만 남긴다. 실행이나 알림을 보장하지 않는다. 사용자가 시각을 정해 요청한 실행은 routine_create를 쓴다.',
+      {
+        at: z.string().describe(WHEN),
+        topic: z.string().max(100).describe('다시 살펴볼 주제. 명령·비밀은 쓰지 않는다.'),
+      },
+      async ({ at, topic }) =>
+        attempt(() => {
+          const time = localTimeToMs(at, ctx.timeZone);
+          if (time === null || !ctx.revisit?.(time, topic))
+            throw new AppError(
+              'invalid',
+              'bad_revisit',
+              '15분~30일 뒤, 서로 다른 주제 10개까지만 다시 볼 수 있어요.',
+            );
+          return '비서가 그때 다시 살펴볼게요.';
+        }),
+    ),
     tool(
       'routine_list',
       '사용자의 루틴 목록(번호, 봇, 일정, 켜짐, 다음 실행)을 본다. botId를 주면 그 봇의 루틴만 본다.',
@@ -184,8 +206,14 @@ export function routineTools(ctx: RoutineToolContext, names = routineToolNames(c
         }),
     ),
   ];
-  const shown = routineToolNames(ctx.readOnly).filter((n) => names.includes(n));
+  const shown = openNames(ctx).filter((n) => names.includes(n));
   return tools.filter((t) => shown.includes(fullName(t.name)));
+}
+
+function openNames(ctx: RoutineToolContext): string[] {
+  const names = routineToolNames(ctx.readOnly);
+  if (ctx.revisit && !ctx.readOnly && ctx.botId === 'assistant') names.push(REVISIT);
+  return names;
 }
 
 /** 한 실행에 넘길 루틴 MCP 서버. 실행마다 회원 저장소·봇이 달라서 매번 새로 만든다. */
@@ -198,11 +226,23 @@ export function routineServer(ctx: RoutineToolContext, names?: string[]) {
 export function routineToolKit(ctx: RoutineToolContext): ToolKit {
   return {
     server: ROUTINE_SERVER,
-    owns: isRoutineTool,
-    withDefaults: withRoutineGrants,
-    openTools: () => routineToolNames(ctx.readOnly),
-    check: (tool, input, botId) =>
-      withCurrent(ctx, checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly), tool),
+    owns: (name) => name === REVISIT || isRoutineTool(name),
+    withDefaults: (grants, botId) => {
+      const levels = withRoutineGrants(grants);
+      // 다시 보기는 예약 만들기의 설정과 하한을 그대로 따르고 위임받은 봇에게는 열지 않는다.
+      const create = levels.find((g) => g.name === ROUTINE_TOOLS.create);
+      if (create && botId === undefined && openNames(ctx).includes(REVISIT))
+        levels.push({ name: REVISIT, level: create.level });
+      return levels;
+    },
+    openTools: () => openNames(ctx),
+    check: (tool, input, botId) => {
+      if (tool === REVISIT)
+        return botId === undefined && openNames(ctx).includes(REVISIT)
+          ? { input }
+          : { deny: '다시 보기는 비서와의 개인 대화에서만 쓸 수 있어요.' };
+      return withCurrent(ctx, checkRoutineCall(tool, input, botId ?? ctx.botId, ctx.readOnly), tool);
+    },
     build: (names) => routineServer(ctx, names),
     reviewHint: (tool) =>
       tool === ROUTINE_TOOLS.create || tool === ROUTINE_TOOLS.update ? ROUTINE_REVIEW_HINT : undefined,

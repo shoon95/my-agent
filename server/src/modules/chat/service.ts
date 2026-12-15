@@ -59,6 +59,7 @@ export type ToolKitRun = {
   hasBot: (id: string) => boolean;
   /** 사용자가 보낸 대화가 아닌 실행(루틴 등)이면 true. 묶음은 보기만 열어야 한다. */
   readOnly: boolean;
+  directChat: boolean;
 };
 
 /** reply가 null이면 조용히(silentReply로) 끝나 남긴 답이 없다. */
@@ -319,6 +320,7 @@ export class ChatService {
       hasBot: (id: string) => this.hasBot(id),
       // 루틴이 보낸 실행은 루틴·스킬을 만들거나 바꾸지 못한다(루틴이 루틴을 끝없이 늘리지 않게).
       readOnly: input.source !== 'chat',
+      directChat: input.source === 'chat' && !input.room,
     };
     const toolKits = [
       ...(this.opts.moreKits?.(run) ?? []),
