@@ -771,8 +771,16 @@ export class RoutineScheduler {
       ahead !== undefined && now - ahead >= SWEEP_MS ? this.upcoming(r, now) : undefined,
     ]);
     if (!outside.items.length && !events?.length) return;
-    if (this.timer !== timer || this.seenAt(r.id) !== cursor || this.busy(r.id)) return;
-    if (this.changedWhileReading(r)) return;
+    if (this.timer !== timer || this.changedWhileReading(r)) return;
+    const builtIn = this.wakes && this.assistant(r.userId)?.id === r.id;
+    if (this.seenAt(r.id) !== cursor || this.busy(r.id) || (builtIn && this.wakes?.hasPending(r.userId))) {
+      // 내부 소식이 먼저 처리되면 늦은 자료는 쓰지 않고 최신 외부 상태만 다시 읽는다.
+      if (builtIn) {
+        this.wakes?.defer(r.userId, true);
+        this.wake(r.userId);
+      }
+      return;
+    }
     if (events) outside.events = events;
     this.begin(r, now, outside);
   }
