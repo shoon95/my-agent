@@ -351,7 +351,7 @@ export class JobRunner {
    */
   private async report(job: Running, action: 'done' | 'fail', body: Record<string, unknown>): Promise<void> {
     // 마지막 push는 주기 진행 보고보다 늦을 수 있다. 결과와 함께 원격에 올린 마지막 커밋을 알린다.
-    const sha = job.pushed === job.base ? undefined : job.pushed;
+    const sha = job.pushed && this.hasWork(job, job.pushed) ? job.pushed : undefined;
     const plain =
       action === 'done'
         ? { summary: '작업을 끝냈어요(작업자가 보낸 요약을 서버가 받지 않았어요).' }
