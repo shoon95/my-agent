@@ -490,13 +490,15 @@ async function afterOutage(relogin: boolean) {
       items.push({ summary: '새 일정', updated: new Date(noon + 120_000).toISOString(), start, end });
     }
     fake.api = ({ url }) => Response.json({ items: url.searchParams.has('updatedMin') ? items : [] });
+    // 같은 권한을 다른 순서로 돌려받아도 첫 재시도에서 놓친 일정을 처리해야 한다.
+    fake.refreshScope = [...fake.scope.trim().split(/\s+/).reverse(), 'openid'].join(' ');
     const second = boot();
     for (let i = 0; i < 2; i++) {
       now += halfHour;
       await second.routines.tick();
       await second.routines.idle();
+      assert.equal(runner.calls.length, 2);
     }
-    assert.equal(runner.calls.length, 2);
     const prompt = runner.calls[1].prompt;
     if (relogin) assert.doesNotMatch(prompt, /회복한 일정/);
     assert.match(prompt, relogin ? /일정 바뀜: "새 일정"/ : /일정 바뀜: "회복한 일정"/);
