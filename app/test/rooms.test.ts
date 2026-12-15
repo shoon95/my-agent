@@ -64,6 +64,24 @@ test('동명이인이거나 이름이 다른 봇의 id와 겹치면 선택한 �
   assert.equal(mentionCandidates(bots, '리')[0].mention, '리서처');
 });
 
+test('동명 봇의 id 뒤에 이어진 질문은 멘션으로 강조하지 않는다', () => {
+  const bots = ['ai-2', 'ai'].map((id) => ({ id, name: 'AI 요약' }));
+  for (const order of [bots, bots.toReversed()]) {
+    for (const m of mentionCandidates(order, 'ai')) {
+      const { text } = insertMention('@ai 요약해 줘', 0, 3, m.mention);
+      assert.deepEqual(mentionSpans(text, order), [
+        { text: `@${m.id}`, mention: true },
+        { text: ' 요약해 줘', mention: false },
+      ]);
+    }
+  }
+});
+
+test('이름이 다른 id로 시작하거나 더 긴 이름의 첫 단어면 id로 부른다', () => {
+  const bots = [{ id: 'ai', name: '분석' }, { id: 'copy', name: 'AI 요약' }, { id: 'memo', name: '분석 메모' }];
+  assert.deepEqual(mentionCandidates(bots, '').map((m) => m.mention), ['ai', 'copy', '분석 메모']);
+});
+
 test('말풍선 멘션은 조사를 빼고 가장 긴 이름을 강조한다', () => {
   assert.deepEqual(mentionSpans('@리서처가 찾고 @작가2는 써 줘', members), [
     { text: '@리서처', mention: true },

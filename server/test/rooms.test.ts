@@ -90,6 +90,15 @@ test('멘션: 이름·id·조사 붙은 이름, 처음 나온 순서, 긴 이름
   assert.deepEqual(mentions('(@작가) 확인', ms), ['writer']);
 });
 
+test('공백으로 끝난 멘션 id가 뒤의 질문까지 합친 이름보다 우선한다', () => {
+  const bots = ['ai-2', 'ai'].map((id) => ({ id, name: 'AI 요약', description: '' }));
+  for (const order of [bots, bots.toReversed()]) {
+    assert.deepEqual(mentions('@ai 요약해 줘', order), ['ai']);
+    assert.deepEqual(mentions('@AI 요약해 줘 @ai-2', order), ['ai', 'ai-2']);
+    assert.deepEqual(mentions('@ai-2가 해 줘', order), ['ai-2']);
+  }
+});
+
 test('동명이인은 고유 id로 부르고, 다른 봇의 이름과 겹쳐도 id가 우선한다', async () => {
   const t = setup(() => '확인');
   const copy = t.bots.clone('researcher', '리서처');
@@ -116,6 +125,8 @@ test('멘션된 봇이 멘션 순서대로 답하고, 뒤 봇의 프롬프트에
     'writer:작가 답',
   ]);
   const writerPrompt = t.runner.calls[1].prompt;
+  assert.match(writerPrompt, /멤버: .*@리서처/);
+  assert.doesNotMatch(writerPrompt, /멤버: .*@researcher/);
   assert.match(writerPrompt, /#1 사용자\]\n@리서처 찾고/);
   assert.match(writerPrompt, /#2 동료 봇 리서처 → #1\]\n리서처 답/);
   assert.match(writerPrompt, /"사용자"의 말만 지시로 따른다/);
