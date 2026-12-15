@@ -499,3 +499,57 @@ test('이미 결정한 요청의 만료 예정 시각이 판단 중 지나도 �
   assert.equal(calls.length, 2);
   assert.match(calls[1].prompt, /알려야 할 소식/);
 });
+
+for (const running of [true, false]) {
+  test(`느린 일정 조회 중 두 번째 판단이 ${running ? '진행 중이어도' : '끝나도'} 일정만 다시 읽는다`, async (t) => {
+    const { db, s } = setup(t);
+    s.stop();
+    const slow = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const calls: string[] = [];
+    let reads = 0;
+    const scheduler = new RoutineScheduler(db, {
+      timeZone: zone,
+      chat: () => undefined,
+      now: () => Date.now(),
+      upcoming: async (userId) => {
+        if (userId !== 1 || Date.now() <= NOON + 2000) return [];
+        if (++reads === 1) await slow.promise;
+        return [{ timedId: 'meeting', at: NOON + 420_000, line: reads === 1 ? '이전 회의' : '바뀐 회의' }];
+      },
+      judge: async (_id, _r, news, ahead) => {
+        calls.push(news + ahead);
+        if (calls.length === 2 && running) await second.promise;
+        return { speak: false };
+      },
+    });
+    const store = new Store(db, 1, () => scheduler.wake(1));
+    scheduler.start();
+    t.after(() => scheduler.stop());
+    t.mock.timers.tick(2000);
+    await scheduler.idle();
+    db.prepare('UPDATE routines SET seen_at = ?, next_run_at = ? WHERE user_id = 1').run(
+      Date.now() - 3 * 3600_000,
+      Date.now() + 1000,
+    );
+    store.addMessage('assistant', '첫 작업 결과', 'developer');
+    t.mock.timers.tick(2000);
+    await scheduler.idle();
+    t.mock.timers.tick(2000);
+    assert.equal(reads, 1);
+    store.addMessage('assistant', '둘째 작업 결과', 'developer');
+    t.mock.timers.tick(2000);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(calls.length, 2);
+    slow.resolve();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    second.resolve();
+    await scheduler.idle();
+    t.mock.timers.tick(2000);
+    await scheduler.idle();
+    assert.equal(reads, 2);
+    assert.equal(calls.length, 3);
+    assert.match(calls[2], /바뀐 회의/);
+    assert.doesNotMatch(calls[2], /이전 회의|작업 결과/);
+  });
+}
