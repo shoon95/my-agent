@@ -191,6 +191,16 @@ async function chat(token = member): Promise<{ status: number; error?: ErrorBody
 const limit = async (token = member) =>
   (await api<{ limit: LimitStatus }>('/v1/usage', {}, token)).body.limit;
 
+/** 만든 비서 루틴을 check로 바꾼다(비서의 기본 살피기 루틴처럼 API에는 보이지 않는다). 기록은 routineRuns로 본다. */
+const asAssistantCheck = (id: number) => {
+  app.db.prepare("UPDATE routines SET kind = 'check' WHERE id = ?").run(id);
+  return id;
+};
+const routineRuns = (id: number) =>
+  app.db
+    .prepare('SELECT status, note FROM routine_runs WHERE routine_id = ? ORDER BY id DESC')
+    .all(id) as Pick<RoutineRun, 'status' | 'note'>[];
+
 before(async () => {
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
@@ -299,8 +309,8 @@ test('루틴: 한도를 넘으면 예약 실행(task·check)은 조용히 건너
   // 이 시험은 사용량을 직접 넣으므로 실제 시각과 상관없이 서울 12/8 12:00에서 시작한다(자정을 넘지 않게).
   clock = utc(2026, 12, 8, 3);
   const task = await create({});
-  const check = await create({ kind: 'check' });
-  const runs = async (id: number) => (await api<{ runs: RoutineRun[] }>(`/v1/routines/${id}/runs`)).body.runs;
+  const check = asAssistantCheck(await create({}));
+  const runs = async (id: number) => routineRuns(id);
   const advance = async (minutes: number) => {
     clock += minutes * MIN;
     await app.routines.tick();
@@ -372,18 +382,19 @@ test('check 루틴: 판단 전에는 한도 아래였다가 판단 비용으로 
   clock = utc(2026, 12, 8, 3);
   // 앞 시험의 대화(실제 시각)가 "최근 대화"로 잡혀 판단을 건너뛰지 않게 지운다.
   app.db.exec('DELETE FROM messages');
-  const id = (
-    await api<{ routine: { id: number } }>('/v1/routines', {
-      method: 'POST',
-      body: {
-        botId: 'assistant',
-        name: '확인',
-        instruction: '봐 줘',
-        kind: 'check',
-        schedule: { kind: 'interval', minutes: 30 },
-      },
-    })
-  ).body.routine.id;
+  const id = asAssistantCheck(
+    (
+      await api<{ routine: { id: number } }>('/v1/routines', {
+        method: 'POST',
+        body: {
+          botId: 'assistant',
+          name: '확인',
+          instruction: '봐 줘',
+          schedule: { kind: 'interval', minutes: 30 },
+        },
+      })
+    ).body.routine.id,
+  );
   app.db
     .prepare(
       `INSERT INTO usage(user_id, kind, model, input_tokens, output_tokens, cache_read_tokens, cost_usd, created_at)
@@ -408,7 +419,7 @@ test('check 루틴: 판단 전에는 한도 아래였다가 판단 비용으로 
   await app.routines.tick();
   await app.routines.idle();
   assert.equal(runner.calls.length, 1, '판단만 부르고 본 실행은 부르지 않는다');
-  const [run] = (await api<{ runs: RoutineRun[] }>(`/v1/routines/${id}/runs`)).body.runs;
+  const [run] = routineRuns(id);
   assert.equal(run.status, 'skipped');
   assert.match(run.note ?? '', /한도를 다 썼어요/);
   assert.equal(pushes.length, 1);

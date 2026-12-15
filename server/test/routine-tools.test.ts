@@ -7,7 +7,7 @@ import { ApprovalService } from '../src/modules/approvals/service.ts';
 import { defaultGrants, type ToolGrant } from '../src/modules/bots/permissions.ts';
 import { ChatService } from '../src/modules/chat/service.ts';
 import { Store } from '../src/modules/messages/store.ts';
-import { RoutineStore } from '../src/modules/routines/store.ts';
+import { ensureAssistantChecks, RoutineStore } from '../src/modules/routines/store.ts';
 import {
   ROUTINE_REVIEW_HINT,
   ROUTINE_TOOLS,
@@ -58,15 +58,37 @@ test('만들기: 맞으면 저장하고 다음 실행을 서버 시간대로 알
   assert.deepEqual(saved?.schedule, daily);
 });
 
-test('만들기·바꾸기: kind=check면 알릴 게 있을 때만 도는 루틴이 되고, task로 되돌릴 수 있다', async () => {
-  const { store, call } = setup();
+test('만들기·바꾸기: kind=check는 도구 오류이고, 비서의 기본 살피기 루틴은 목록에 없고 바꾸거나 지울 수 없다', async () => {
+  const { db, store, call } = setup();
   const interval = { kind: 'interval', minutes: 60 };
-  const r = await call('routine_create', { ...X, kind: 'check', quiet: true, schedule: interval });
-  assert.match(r.text, /60분마다 · 켜짐 · 알릴 게 있을 때만 · 조용히/);
-  const [saved] = store.list();
-  assert.equal(saved?.kind, 'check');
-  await call('routine_update', { id: saved?.id, kind: 'task' });
-  assert.equal(store.get(saved?.id as number)?.kind, 'task');
+  const made = await call('routine_create', { ...X, kind: 'check', quiet: true, schedule: interval });
+  assert.equal(made.isError, true);
+  assert.match(made.text, /먼저 살피기는 비서의 기본 동작/);
+  assert.equal(store.list().length, 0);
+  const r = store.create('assistant', { ...X, schedule: interval });
+  const changed = await call('routine_update', { id: r.id, kind: 'check' });
+  assert.equal(changed.isError, true);
+  assert.equal(store.get(r.id)?.kind, 'task');
+
+  ensureAssistantChecks(db, Date.now(), SEOUL);
+  const hidden = db.prepare("SELECT id FROM routines WHERE user_id = 1 AND kind = 'check'").get() as {
+    id: number;
+  };
+  assert.doesNotMatch((await call('routine_list', {})).text, /알아서 확인/);
+  assert.doesNotMatch((await call('routine_list', { botId: 'assistant' })).text, /알아서 확인/);
+  for (const [name, args] of [
+    ['routine_update', { id: hidden.id, enabled: false }],
+    ['routine_delete', { id: hidden.id }],
+  ] as const) {
+    const res = await call(name, args);
+    assert.deepEqual([res.isError, res.text], [true, '없는 루틴이에요.'], name);
+  }
+  const kit = routineToolKit(ctxOf(store));
+  assert.deepEqual(kit.check(ROUTINE_TOOLS.update, { id: hidden.id, enabled: false }, 'assistant'), {
+    deny: '없는 루틴이에요. routine_list로 번호를 확인해 주세요.',
+  });
+  const row = db.prepare('SELECT enabled FROM routines WHERE id = ?').get(hidden.id) as { enabled: number };
+  assert.equal(row.enabled, 1);
 });
 
 test("만들기: once의 at과 endAt은 'YYYY-MM-DDTHH:MM' 서버 시간대 시각으로 받는다", async () => {

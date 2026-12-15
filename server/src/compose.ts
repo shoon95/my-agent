@@ -53,7 +53,12 @@ import { RoomService } from './modules/rooms/service.ts';
 import { RoomStore } from './modules/rooms/store.ts';
 import { judgeCheck } from './modules/routines/check.ts';
 import { registerRoutineRoutes } from './modules/routines/routes.ts';
-import { RoutineScheduler, RoutineStore, routineByHook } from './modules/routines/store.ts';
+import {
+  ensureAssistantChecks,
+  RoutineScheduler,
+  RoutineStore,
+  routineByHook,
+} from './modules/routines/store.ts';
 import { routineToolKit } from './modules/routines/tools.ts';
 import { hookSecretName, receiveHook } from './modules/routines/webhook.ts';
 import { registerRunRoutes } from './modules/runs/routes.ts';
@@ -412,6 +417,8 @@ export function createApp(
     },
   });
   scheduler.failStale();
+  // 비서가 먼저 살피기는 기본 동작이라 회원마다 켜 둔다(없으면 만들고 꺼져 있으면 다시 켠다).
+  ensureAssistantChecks(db, now(), config.timezone);
 
   // 작업자 켜짐·꺼짐이 바뀌면 그 회원의 이벤트 채널로 알린다.
   const workers = new Workers(db, {

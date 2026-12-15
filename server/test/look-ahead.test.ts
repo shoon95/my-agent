@@ -210,6 +210,18 @@ test('다가오는 일정: 기간·시작 순서로 묻고, 취소·시작 모�
   );
 });
 
+/** 비서의 check 루틴. check는 새로 만들 수 없어 task로 만든 뒤 종류만 바꾼다(예전에 만들어 둔 check 루틴). */
+function checkRoutine(
+  store: RoutineStore,
+  db: ReturnType<typeof db1>,
+  fields: Record<string, unknown>,
+  now: number,
+) {
+  const { id } = store.create('assistant', fields, now);
+  db.prepare("UPDATE routines SET kind = 'check' WHERE id = ?").run(id);
+  return store.get(id) as NonNullable<ReturnType<RoutineStore['get']>>;
+}
+
 /** 30분마다 도는 check 루틴과, 판단에 넘어온 앞일 자료를 남기는 스케줄러 */
 function setup(o: {
   speak: boolean;
@@ -221,11 +233,11 @@ function setup(o: {
 }) {
   const db = db1();
   const store = new RoutineStore(db, 1, SEOUL);
-  const r = store.create(
-    'assistant',
+  const r = checkRoutine(
+    store,
+    db,
     {
       name: '알아서',
-      kind: 'check',
       instruction: '알릴 게 있나 봐 줘',
       schedule: { kind: 'interval', minutes: 30 },
     },
@@ -377,11 +389,11 @@ test('check 루틴: 일정·지난 제안을 지시에 넣으면 개인 내용�
 
 /** 같은 봇의 두 번째 check 루틴(30분 간격)을 만든다. */
 function secondCheck(t: ReturnType<typeof setup>, next: number, more: Record<string, unknown> = {}) {
-  const second = t.store.create(
-    'assistant',
+  const second = checkRoutine(
+    t.store,
+    t.db,
     {
       name: '또 살피기',
-      kind: 'check',
       instruction: '봐 줘',
       schedule: { kind: 'interval', minutes: 30 },
       ...more,
@@ -460,9 +472,10 @@ async function outsideRace(
       return [{ at: NOON + 30_000, line: '새 메일' }];
     },
   });
-  const second = t.store.create(
-    'assistant',
-    { name: '또 살피기', kind: 'check', instruction: '봐 줘', schedule },
+  const second = checkRoutine(
+    t.store,
+    t.db,
+    { name: '또 살피기', instruction: '봐 줘', schedule },
     NOON - 30 * MIN,
   );
   t.db
