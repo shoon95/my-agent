@@ -584,7 +584,8 @@ export class RoutineScheduler {
   private readonly now: () => number;
   private timer: NodeJS.Timeout | undefined;
   private wakes?: WakeQueue;
-  private readonly reading = new Set<number>();
+  // true면 읽는 중이고, false면 응답을 기다리되 이미 내부 판단이 시작돼 폐기할 조회다.
+  private readonly reading = new Map<number, boolean>();
   private readonly inflight = new Set<Promise<void>>();
   /**
    * 회원·봇마다 지금 판단·말하기 중인 check 실행(기록 id, 루틴 id). 같은 봇의 check는 지난 제안 기록을 함께 쓰므로
@@ -678,7 +679,9 @@ export class RoutineScheduler {
       this.track(this.lookOutside(r, now, since, true));
       return;
     }
-    if (timed && (!pending || calendar)) {
+    const reading = this.reading.has(r.id);
+    if (timed && reading && !pending) return;
+    if (timed && (!pending || calendar) && !reading) {
       this.launch(r, now, true);
       return;
     }
@@ -688,7 +691,7 @@ export class RoutineScheduler {
       retry: { '*': since, ahead: since, ...this.retries(r.id) },
       access: this.opts.newsAccess?.(userId, r.botId),
       internalOnly: true,
-      sweepAfter: sweep || due || topics,
+      sweepAfter: sweep || due || timed,
     });
     // 판단 실패는 매분 다시 깨우지 않고 다음 예약이나 새 사건에서 재시도한다.
   }
@@ -808,7 +811,7 @@ export class RoutineScheduler {
     // 보류 해제와 같은 분의 예약이 겹쳐도 회원의 기본 루틴은 한 번만 읽는다.
     if (this.reading.has(r.id)) return;
     const timer = this.timer;
-    this.reading.add(r.id);
+    this.reading.set(r.id, true);
     try {
       await this.readOutside(r, now, since, sweep);
     } finally {
@@ -828,6 +831,7 @@ export class RoutineScheduler {
     ]);
     if (!calendar && !outside.items.length && !events?.items.length) return;
     if (this.timer !== timer || this.changedWhileReading(r)) return;
+    if (!this.reading.get(r.id)) return;
     const builtIn = this.wakes && this.assistant(r.userId)?.id === r.id;
     if (this.seenAt(r.id) !== cursor || this.busy(r.id) || (builtIn && this.wakes?.hasPending(r.userId))) {
       // 내부 소식이 먼저 처리되면 늦은 자료는 쓰지 않고 최신 외부 상태만 다시 읽는다.
@@ -1063,6 +1067,9 @@ export class RoutineScheduler {
   private async judgeThenSend(r: Owned, recId: number, now: number, pre?: OutsideNews): Promise<void> {
     const timer = this.timer;
     const until = now - 1;
+    // 진행 중인 일정 재조회와 새 판단은 같은 상태를 사용한다. 판단 실패로 확인 시각이 그대로여도 늦은 응답을 버린다.
+    const interrupted = this.reading.has(r.id) && !pre?.events && calendarDue(this.db, r.userId, now);
+    if (interrupted) this.reading.set(r.id, false);
     let since = this.seenAt(r.id);
     // 처음 살펴볼 때는 SWEEP_MS 전부터 본다. 판단·전송이 실패해 다시 볼 때 시작점이 밀리지 않게 그 시작점을 먼저 적어 둔다.
     if (since === null) {
@@ -1133,7 +1140,7 @@ export class RoutineScheduler {
       return;
     }
     // 처리할 회차가 남은 채로 판단이나 전송이 실패해도 매분 재시도하지 않는다.
-    const timed = ready || topics.length > 0;
+    const timed = interrupted || ready || topics.length > 0;
     if (timed)
       this.db
         .prepare('INSERT OR REPLACE INTO kv(k,v) VALUES (?,?)')
