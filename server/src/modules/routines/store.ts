@@ -520,7 +520,7 @@ export interface RoutineChat {
   ): Promise<unknown>;
 }
 
-type OutsideNews = { items: NewsItem[]; retry: Record<string, number> };
+type OutsideNews = { items: NewsItem[]; retry: Record<string, number>; access?: string };
 
 export type RoutineSchedulerOptions = {
   timeZone: string;
@@ -534,6 +534,8 @@ export type RoutineSchedulerOptions = {
    * judgeCheck처럼 첫 await 전에 한 번의 사용량을 남긴다. 없거나 실패하면 말하지 않는다.
    */
   judge?: (userId: number, routine: Routine, news: string, ahead: string) => Promise<Verdict>;
+  /** 외부 소식의 읽기 범위. 로그인이나 권한이 바뀌면 값이 달라진다. */
+  newsAccess?: (userId: number, botId: string) => string;
   /**
    * 연결·서비스별 바깥 새 소식. sinceFor(source) < 시각 <= until 사이의 것을 돌려준다.
    * 연결이 없으면 빈 목록. 읽지 못한 출처는 items를 null로 돌려줘 다음에 다시 읽는다.
@@ -692,7 +694,8 @@ export class RoutineScheduler {
   private async outside(r: Owned, since: number, until: number): Promise<OutsideNews> {
     const items: NewsItem[] = [];
     const retry: Record<string, number> = {};
-    if (!this.opts.outsideNews) return { items, retry };
+    const access = this.opts.newsAccess?.(r.userId, r.botId);
+    if (!this.opts.outsideNews) return { items, retry, access };
     const row = this.db.prepare('SELECT outside_retry FROM routines WHERE id = ?').get(r.id);
     const previous: Record<string, number> = JSON.parse(String(row?.outside_retry ?? '{}'));
     const sinceFor = (source: string) => previous[source] ?? previous['*'] ?? since;
@@ -709,10 +712,10 @@ export class RoutineScheduler {
             items.push({ at: i.at, line: `- ${when(i.at, this.opts.timeZone)} ${clip(i.line)}` });
         }
       }
-      return { items, retry };
+      return { items, retry, access };
     } catch (e) {
       console.warn(`루틴 ${r.id} 바깥 새 소식을 읽지 못했어요:`, (e as Error).name);
-      return { items: [], retry: { '*': since, ...previous } };
+      return { items: [], retry: { '*': since, ...previous }, access };
     }
   }
 
@@ -895,6 +898,12 @@ export class RoutineScheduler {
       this.settle(recId, 'skipped', '메일·일정을 읽는 사이 루틴이 바뀌거나 꺼졌어요.');
       return;
     }
+    // 메일·일정을 읽거나 판단을 기다리는 동안 계정이 바뀌면 예전 자료를 넘기지 않는다.
+    const accessChanged = () => outside.access !== this.opts.newsAccess?.(r.userId, r.botId);
+    if (accessChanged()) {
+      this.settle(recId, 'skipped', '소식을 읽는 사이 연결이나 권한이 바뀌었어요.');
+      return;
+    }
     const news = newsText(
       [...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id), ...outside.items].sort(
         (a, b) => a.at - b.at,
@@ -917,6 +926,10 @@ export class RoutineScheduler {
     } catch (e) {
       console.error(`루틴 ${r.id} 판단 실패:`, (e as Error).message);
       this.settle(recId, 'silent', `말할지 판단하지 못해서 조용히 넘어갔어요: ${(e as Error).message}`);
+      return;
+    }
+    if (accessChanged()) {
+      this.settle(recId, 'skipped', '판단하는 사이 연결이나 권한이 바뀌었어요.');
       return;
     }
     if (!v.speak) {

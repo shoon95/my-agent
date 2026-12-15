@@ -98,6 +98,7 @@ type OAuthMeta = {
   expiresAt: number | null;
   account?: string | null;
   scopes?: string[] | null;
+  newsSince?: number;
 };
 /** 보관함의 `connection:<id>:oauth`(JSON). 접근·갱신 토큰과 등록한 클라이언트(Google은 설정의 클라이언트를 써서 두지 않는다) */
 type OAuthSecret = Omit<Tokens, 'expiresAt' | 'idToken' | 'scope'> & { client?: OAuthClient };
@@ -173,6 +174,12 @@ export class ConnectionStore {
   get(id: number): Connection | undefined {
     const r = this.row(id);
     return r && this.toConnection(r);
+  }
+
+  /** Google 새 소식은 이번 로그인 이후부터 읽는다. 이전 버전의 연결은 기존 조회 구간을 유지한다. */
+  newsSince(id: number): number {
+    const raw = this.row(id)?.oauth_json;
+    return raw ? ((JSON.parse(raw) as OAuthMeta).newsSince ?? 0) : 0;
   }
 
   /** 새 연결 {name, url, auth?: {header?, token}}. 주소 검사(DNS 포함) 뒤 토큰을 암호화해 저장하고 도구 목록을 받는다. */
@@ -411,7 +418,9 @@ export class ConnectionStore {
     const client = google ? this.googleClient() : p.client;
     const t = await token({ server: p.server, client }, grant, this.oauthDeps(r.kind), now);
     const meta: OAuthMeta = { server: p.server, status: 'connected', expiresAt: t.expiresAt };
-    if (google) Object.assign(meta, { account: emailOf(t.idToken), scopes: scopesOf(t.scope) });
+    const completed = now + Math.max(0, Date.now() - started);
+    if (google)
+      Object.assign(meta, { account: emailOf(t.idToken), scopes: scopesOf(t.scope), newsSince: completed });
     try {
       this.transaction(() => {
         // 토큰을 받는 사이 연결을 지웠으면 보관함에 주인 없는 토큰을 남기지 않는다.
@@ -427,7 +436,7 @@ export class ConnectionStore {
       throw e;
     }
     // 코드 교환을 기다린 시간만큼 기준 시각을 늦춰 첫 도구 목록 요청의 만료 판정에 쓴다.
-    return this.refresh(r.id, now + Math.max(0, Date.now() - started));
+    return this.refresh(r.id, completed);
   }
 
   /**

@@ -284,14 +284,15 @@ export async function googleNews(
   timeZone: string,
   allow: { mail: boolean; calendar: boolean },
   connectionId: number,
+  newsSince = 0,
 ) {
   const read = async (
     service: string,
     get: (google: GoogleDeps, since: number) => Promise<OutsideItem[]>,
   ) => {
-    const source = `${connectionId}:${service}`;
+    const source = newsSince ? `${connectionId}:${newsSince}:${service}` : `${connectionId}:${service}`;
     try {
-      return { source, items: deps ? await get(deps, sinceFor(source)) : null };
+      return { source, items: deps ? await get(deps, Math.max(newsSince, sinceFor(source))) : null };
     } catch (e) {
       console.warn(
         `Google ${service} 새 소식을 읽지 못했어요:`,

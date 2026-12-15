@@ -356,6 +356,19 @@ export function createApp(
       const u = accounts.user(userId);
       return u && scope(u).chat;
     },
+    newsAccess: (userId, botId) => {
+      const u = accounts.user(userId);
+      if (!u) return '';
+      const { connections, bots } = scope(u);
+      const grants = bots.get(botId)?.tools ?? [];
+      return JSON.stringify(
+        connections.botConnectionIds(botId).flatMap((id) => {
+          const c = connections.get(id);
+          if (c?.kind !== 'google' || !c.enabled || c.oauth?.status !== 'connected') return [];
+          return [[id, connections.newsSince(id), autoRead(grants, id), c.oauth.scopes]];
+        }),
+      );
+    },
     // check 루틴의 바깥 새 소식: 그 봇에 연결된 켜진 Google 계정의 새 메일과 새로 생기거나 바뀐 일정.
     outsideNews: async (userId, routine, sinceFor, until) => {
       const u = accounts.user(userId);
@@ -374,7 +387,9 @@ export function createApp(
             const c = s.connections.get(id);
             if (c?.kind !== 'google' || !c.enabled || c.oauth?.status !== 'connected') return [];
           }
-          return googleNews(google, sinceFor, until, config.timezone, autoRead(grants, id), id);
+          const allow = autoRead(grants, id);
+          const newsSince = s.connections.newsSince(id);
+          return googleNews(google, sinceFor, until, config.timezone, allow, id, newsSince);
         }),
       );
       return all.flat();
