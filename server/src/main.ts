@@ -20,6 +20,10 @@ function main() {
   const { server, routines, workers, jobs, closeEvents, closeBrowsers } = createApp(config, db);
   server.listen(config.port, config.host, () => {
     console.log(`my-agent 서버 시작: http://${config.host}:${config.port}`);
+    if (process.env.RESTORE_DRILL === '1') {
+      console.log('복원 연습 중에는 예약과 작업자를 시작하지 않아요.');
+      return;
+    }
     routines.start();
     workers.start();
     jobs.start();
