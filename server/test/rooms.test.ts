@@ -99,6 +99,19 @@ test('공백으로 끝난 멘션 id가 뒤의 질문까지 합친 이름보다 �
   }
 });
 
+test('직접 쓴 고유 이름과 선택을 명시한 id를 구분한다', () => {
+  const bots = [
+    { id: 'writer', name: '작가', description: '' },
+    { id: 'copy', name: '작가', description: '' },
+    { id: 'writer-pro', name: 'Writer Pro', description: '' },
+  ];
+  for (const order of [bots, bots.toReversed()]) {
+    assert.deepEqual(mentions('@Writer Pro 다듬어 줘', order), ['writer-pro']);
+    assert.deepEqual(mentions('@[writer] Pro 다듬어 줘', order), ['writer']);
+    assert.deepEqual(mentions('@[writer]와 @Writer Pro가', order), ['writer', 'writer-pro']);
+  }
+});
+
 test('동명이인은 고유 id로 부르고, 다른 봇의 이름과 겹쳐도 id가 우선한다', async () => {
   const t = setup(() => '확인');
   const copy = t.bots.clone('researcher', '리서처');
