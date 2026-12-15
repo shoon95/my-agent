@@ -32,13 +32,15 @@ const MAX_RESULT = 4000;
 /** 봇에게 맡긴 일. 위임이 시작되면 running, 결과가 오면 done 또는 failed. */
 export class TaskStore {
   private readonly db: Db;
+  private readonly wake?: () => void;
 
   private readonly userId: number;
 
   /** 한 사람의 일만 다룬다. failStale만 서버 전체를 본다. */
-  constructor(db: Db, userId: number) {
+  constructor(db: Db, userId: number, wake?: () => void) {
     this.db = db;
     this.userId = userId;
+    this.wake = wake;
   }
 
   start(botId: string, fromBotId: string, title: string, input: string, now = Date.now()): Task {
@@ -52,11 +54,12 @@ export class TaskStore {
   }
 
   finish(id: number, ok: boolean, result: string, now = Date.now()): Task | undefined {
-    this.db
+    const changed = this.db
       .prepare(
         'UPDATE tasks SET status = ?, result = ?, updated_at = ? WHERE id = ? AND user_id = ? AND status = ?',
       )
-      .run(ok ? 'done' : 'failed', result.slice(0, MAX_RESULT), now, id, this.userId, 'running');
+      .run(ok ? 'done' : 'failed', result.slice(0, MAX_RESULT), now, id, this.userId, 'running').changes;
+    if (changed) this.wake?.();
     return this.get(id);
   }
 

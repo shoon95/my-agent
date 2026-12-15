@@ -10,6 +10,7 @@ import { AHEAD_EVENT_DAYS, aheadText, pastSuggestions, recordNote } from './ahea
 import type { Verdict } from './check.ts';
 import { clip, collectNews, type NewsItem, newsText, when } from './news.ts';
 import { nextRunAt, parseSchedule, type Schedule } from './schedule.ts';
+import { hasWakeNews, WakeQueue } from './wake.ts';
 import {
   type Delivery,
   fenceTags,
@@ -520,7 +521,14 @@ export interface RoutineChat {
   ): Promise<unknown>;
 }
 
-type OutsideNews = { items: NewsItem[]; retry: Record<string, number>; access?: string };
+type OutsideNews = {
+  items: NewsItem[];
+  retry: Record<string, number>;
+  access?: string;
+  internalOnly?: boolean;
+  sweepAfter?: boolean;
+  events?: NewsItem[];
+};
 
 export type RoutineSchedulerOptions = {
   timeZone: string;
@@ -569,12 +577,13 @@ export class RoutineScheduler {
   private readonly opts: RoutineSchedulerOptions;
   private readonly now: () => number;
   private timer: NodeJS.Timeout | undefined;
+  private wakes?: WakeQueue;
   private readonly inflight = new Set<Promise<void>>();
   /**
    * 회원·봇마다 지금 판단·말하기 중인 check 실행(기록 id, 루틴 id). 같은 봇의 check는 지난 제안 기록을 함께 쓰므로
    * 하나가 끝나 기록을 남긴 뒤에 다음이 판단한다. 루틴 설정과 상관없이 기록이 닫힐 때(settle) 푼다.
    */
-  private readonly checking = new Map<string, { recId: number; routineId: number }>();
+  private readonly checking = new Map<string, { recId: number; routineId: number; wakeAfter?: number }>();
 
   constructor(db: Db, opts: RoutineSchedulerOptions) {
     this.db = db;
@@ -586,11 +595,74 @@ export class RoutineScheduler {
     this.stop();
     this.timer = setInterval(() => void this.tick(), intervalMs);
     this.timer.unref();
+    this.wakes = new WakeQueue((userId, sweep) => {
+      const r = this.assistant(userId);
+      if (r) this.checkAssistant(r, this.now(), sweep);
+    });
+    // 재시작 직후에는 밀린 내용만 본다. 같은 순간 저장되는 일도 한 번으로 묶는다.
+    for (const { id } of this.db.prepare('SELECT id FROM users').all()) {
+      this.wakes.defer(Number(id), true);
+      this.wake(Number(id));
+    }
   }
 
   stop(): void {
     clearInterval(this.timer);
     this.timer = undefined;
+    this.wakes?.stop();
+    this.wakes = undefined;
+  }
+
+  /** 저장 알림은 회원 번호만 넘긴다. 서버를 멈췄거나 복원 연습 중이면 아무 일도 하지 않는다. */
+  wake(userId: number): void {
+    this.wakes?.signal(userId);
+  }
+
+  private assistant(userId: number): Owned | undefined {
+    return select(
+      this.db,
+      "id = (SELECT CAST(v AS INTEGER) FROM kv WHERE k = ?) AND user_id = ? AND enabled = 1 AND bot_id = ? AND kind = 'check'",
+      BUILT_IN_KEY + userId,
+      userId,
+      ASSISTANT_BOT,
+    )[0];
+  }
+
+  private checkAssistant(r: Owned, now: number, sweep: boolean): void {
+    const { userId } = r;
+    const seen = this.seenAt(r.id);
+    const since = seen ?? Math.min(now - SWEEP_MS, r.createdAt - 1);
+    const pending = hasWakeNews(this.db, userId, since, now - 1);
+    const due = r.nextRunAt !== null && r.nextRunAt <= now;
+    if (!pending && !sweep) {
+      if (due) this.fire(r, now);
+      return;
+    }
+    const running = this.checking.get(`${userId}:${r.botId}`);
+    if (running) running.wakeAfter = userId;
+    if (quietUntil(getSettings(this.db, userId), now, this.opts.timeZone) !== null || this.blocked(r, now)) {
+      this.wakes?.defer(userId, sweep);
+      return;
+    }
+    if (!pending) {
+      if (due) this.fire(r, now);
+      else if (this.opts.outsideNews || this.opts.upcoming) this.track(this.lookOutside(r, now, since, true));
+      return;
+    }
+    // 첫 소식이 조용한 시간 동안 3시간보다 오래 밀렸을 수 있다.
+    if (seen === null) this.markSeen(r.id, since);
+    // 밀린 기본 예약은 여기서 한 번만 소비한다. 실행 중이거나 보류한 소식은 위에서 그대로 남겨 둔다.
+    if (due) this.advanceSchedule(r, now);
+    // 즉시 판단은 Google 응답을 기다리지 않는다. 메일·일정은 종전 시작점을 그대로 쓴다.
+    this.launch(r, now, true, undefined, {
+      items: [],
+      // 앞일을 보지 않은 판단은 마지막 전체 확인 시각도 함께 보존한다.
+      retry: { '*': since, ahead: since, ...this.retries(r.id) },
+      access: this.opts.newsAccess?.(userId, r.botId),
+      internalOnly: true,
+      sweepAfter: sweep || due,
+    });
+    // 판단 실패는 매분 다시 깨우지 않고 다음 예약이나 새 사건에서 재시도한다.
   }
 
   /** 서버가 꺼져 끝나지 못한 실행 기록을 실패로 정리한다(서버가 뜰 때 한 번). 안 하면 그 루틴은 계속 건너뛴다. */
@@ -609,8 +681,11 @@ export class RoutineScheduler {
   async tick(): Promise<void> {
     try {
       const now = this.now();
+      this.wakes?.retry();
       for (const row of select(this.db, 'enabled = 1 AND next_run_at <= ?', now)) {
         try {
+          // 기본 비서만 첫 신호의 2초 창이 닫힐 때 예약과 함께 본다.
+          if (this.wakes?.hasPending(row.userId) && this.assistant(row.userId)?.id === row.id) continue;
           this.fire(row, now);
         } catch (e) {
           console.error(`루틴 ${row.id} 실행 실패:`, (e as Error).message);
@@ -636,6 +711,16 @@ export class RoutineScheduler {
     while (this.inflight.size) await Promise.all([...this.inflight]);
   }
 
+  private advanceSchedule(r: Owned, now: number): number | null {
+    // 밀린 실행은 한 번으로 합치고 다음 때는 지금 기준으로 정한다. once는 한 번 돌면 끈다(웹훅 루틴은 다음 때가 없다).
+    const s = r.schedule;
+    const next = !s || s.kind === 'once' ? null : nextRunAt(s, now, this.opts.timeZone, r.endAt);
+    this.db
+      .prepare('UPDATE routines SET next_run_at = ?, enabled = ?, updated_at = ? WHERE id = ?')
+      .run(next, next === null ? 0 : 1, now, r.id);
+    return next;
+  }
+
   private fire(r: Owned, now: number): void {
     const settings = getSettings(this.db, r.userId);
     const until = quietUntil(settings, now, this.opts.timeZone);
@@ -650,12 +735,7 @@ export class RoutineScheduler {
       this.deferCheck(r, now, r.updatedAt);
       return;
     }
-    // 밀린 실행은 한 번으로 합치고 다음 때는 지금 기준으로 정한다. once는 한 번 돌면 끈다(웹훅 루틴은 다음 때가 없다).
-    const s = r.schedule;
-    const next = !s || s.kind === 'once' ? null : nextRunAt(s, now, this.opts.timeZone, r.endAt);
-    this.db
-      .prepare('UPDATE routines SET next_run_at = ?, enabled = ?, updated_at = ? WHERE id = ?')
-      .run(next, next === null ? 0 : 1, now, r.id);
+    const next = this.advanceSchedule(r, now);
     if (until !== null) return;
     // 다음 때가 없어 방금 끈 루틴(once, endAt 직전 마지막 실행)은 꺼진 채로 넘긴다. 판단 뒤 다시 볼 때 '그 사이 꺼짐'과 구분한다.
     const owned = { ...r, enabled: next !== null };
@@ -681,13 +761,33 @@ export class RoutineScheduler {
   }
 
   /** DB 새 소식이 없을 때: 바깥 새 소식이 있으면 그것으로 판단을 시작한다. 없으면 기록도 남기지 않는다. */
-  private async lookOutside(r: Owned, now: number): Promise<void> {
-    const since = this.seenAt(r.id);
+  private async lookOutside(r: Owned, now: number, since = this.seenAt(r.id), sweep = false): Promise<void> {
+    const cursor = this.seenAt(r.id);
+    const timer = this.timer;
     if (since === null) return;
-    const outside = await this.outside(r, since, now - 1);
-    if (!outside.items.length) return;
-    if (this.changedWhileReading(r)) return;
+    const ahead = sweep ? this.retries(r.id).ahead : undefined;
+    const [outside, events] = await Promise.all([
+      this.outside(r, since, now - 1),
+      ahead !== undefined && now - ahead >= SWEEP_MS ? this.upcoming(r, now) : undefined,
+    ]);
+    if (!outside.items.length && !events?.length) return;
+    if (this.timer !== timer || this.changedWhileReading(r)) return;
+    const builtIn = this.wakes && this.assistant(r.userId)?.id === r.id;
+    if (this.seenAt(r.id) !== cursor || this.busy(r.id) || (builtIn && this.wakes?.hasPending(r.userId))) {
+      // 내부 소식이 먼저 처리되면 늦은 자료는 쓰지 않고 최신 외부 상태만 다시 읽는다.
+      if (builtIn) {
+        this.wakes?.defer(r.userId, true);
+        this.wake(r.userId);
+      }
+      return;
+    }
+    if (events) outside.events = events;
     this.begin(r, now, outside);
+  }
+
+  private retries(id: number): Record<string, number> {
+    const row = this.db.prepare('SELECT outside_retry FROM routines WHERE id = ?').get(id);
+    return JSON.parse(String(row?.outside_retry ?? '{}'));
   }
 
   /** 한 출처가 실패하면 그 출처만 예전 시작점을 유지한다. 연결 목록 자체를 못 읽은 경우는 *로 남긴다. */
@@ -696,8 +796,7 @@ export class RoutineScheduler {
     const retry: Record<string, number> = {};
     const access = this.opts.newsAccess?.(r.userId, r.botId);
     if (!this.opts.outsideNews) return { items, retry, access };
-    const row = this.db.prepare('SELECT outside_retry FROM routines WHERE id = ?').get(r.id);
-    const previous: Record<string, number> = JSON.parse(String(row?.outside_retry ?? '{}'));
+    const previous = this.retries(r.id);
     const sinceFor = (source: string) => previous[source] ?? previous['*'] ?? since;
     try {
       const batches = await this.opts.outsideNews(r.userId, bare(r), sinceFor, until);
@@ -715,6 +814,8 @@ export class RoutineScheduler {
       return { items, retry, access };
     } catch (e) {
       console.warn(`루틴 ${r.id} 바깥 새 소식을 읽지 못했어요:`, (e as Error).name);
+      // 메일·일정 변경 조회가 실패해도 앞일 확인까지 다시 부르지는 않는다.
+      delete previous.ahead;
       return { items: [], retry: { '*': since, ...previous }, access };
     }
   }
@@ -751,8 +852,22 @@ export class RoutineScheduler {
     return why;
   }
 
+  /** 비서가 승인이나 대화를 기다리면, 그 뒤에 유효하지 않을 알림을 대기열에 넣지 않는다. */
+  private assistantOccupied(r: Owned): boolean {
+    return (
+      r.botId === ASSISTANT_BOT &&
+      r.kind === 'check' &&
+      !!this.db
+        .prepare(
+          "SELECT 1 FROM runs WHERE user_id = ? AND bot_id = ? AND status IN ('queued', 'running') LIMIT 1",
+        )
+        .get(r.userId, r.botId)
+    );
+  }
+
   /** 봇이 먼저 시작하는 실행을 지금 막는 까닭(없으면 null) */
   private blocked(r: Owned, now: number): string | null {
+    if (this.assistantOccupied(r)) return '비서가 다른 일을 하고 있어요.';
     if (this.busy(r.id)) return '이전 실행이 아직 끝나지 않았어요.';
     // 같은 봇의 check 루틴은 지난 제안 기록을 함께 쓴다. 하나가 판단·말하기를 마치고 기록을 남긴 뒤에 다음이 판단한다.
     if (r.kind === 'check' && this.otherCheckRunning(r))
@@ -814,7 +929,7 @@ export class RoutineScheduler {
   /** check 루틴이 지금 살펴볼 때인지: 새 소식이 있거나, 살펴본 적이 없거나, SWEEP_MS가 지났으면 true */
   private lookDue(r: Owned, now: number): boolean {
     const seen = this.seenAt(r.id);
-    if (seen === null || now - seen >= SWEEP_MS) return true;
+    if (seen === null || now - (this.retries(r.id).ahead ?? seen) >= SWEEP_MS) return true;
     return collectNews(this.db, r.userId, seen, now - 1, this.opts.timeZone, r.id).length > 0;
   }
 
@@ -881,6 +996,7 @@ export class RoutineScheduler {
    * 판단이 실패했거나, 보내기 직전에 막혔거나, 보낸 실행이 실패했으면 적지 않고 다음에 다시 본다.
    */
   private async judgeThenSend(r: Owned, recId: number, now: number, pre?: OutsideNews): Promise<void> {
+    const timer = this.timer;
     const until = now - 1;
     let since = this.seenAt(r.id);
     // 처음 살펴볼 때는 SWEEP_MS 전부터 본다. 판단·전송이 실패해 다시 볼 때 시작점이 밀리지 않게 그 시작점을 먼저 적어 둔다.
@@ -891,23 +1007,41 @@ export class RoutineScheduler {
     // DB 새 소식과 바깥 새 소식(메일·일정)을 시각 순서로 합친다. 바깥 것은 미리 받았으면 그것을 쓴다.
     // 앞일 자료(다가오는 일정)도 함께 읽는다.
     // 다가오는 일정을 읽지 않으면 예전과 같은 순서로 바깥 새 소식만 기다린다.
-    const [outside, events] = this.opts.upcoming
-      ? await Promise.all([pre ?? this.outside(r, since, until), this.upcoming(r, now)])
-      : [pre ?? (await this.outside(r, since, until)), []];
+    const [outside, events] =
+      this.opts.upcoming && !pre?.internalOnly
+        ? await Promise.all([pre ?? this.outside(r, since, until), pre?.events ?? this.upcoming(r, now)])
+        : [pre ?? (await this.outside(r, since, until)), []];
     if ((!pre || this.opts.upcoming) && this.changedWhileReading(r)) {
       this.settle(recId, 'skipped', '메일·일정을 읽는 사이 루틴이 바뀌거나 꺼졌어요.');
       return;
     }
     // 메일·일정을 읽거나 판단을 기다리는 동안 계정이 바뀌면 예전 자료를 넘기지 않는다.
-    const accessChanged = () => outside.access !== this.opts.newsAccess?.(r.userId, r.botId);
+    const accessChanged = () =>
+      timer !== this.timer || outside.access !== this.opts.newsAccess?.(r.userId, r.botId);
     if (accessChanged()) {
       this.settle(recId, 'skipped', '소식을 읽는 사이 연결이나 권한이 바뀌었어요.');
       return;
     }
+    const checkedAt = this.now();
+    // 판단에 담긴 시각 범위에서 그때 실제 대기 중인 요청만 비교한다.
+    const pendingApprovals = (at: number) =>
+      this.db
+        .prepare(`
+        SELECT group_concat(id ORDER BY id) AS ids FROM approvals
+        WHERE user_id = ? AND created_at > ? AND created_at <= ?
+          AND status = 'pending' AND expires_at > ?
+      `)
+        .get(r.userId, since, until, at)?.ids;
+    const approvals = pendingApprovals(checkedAt);
+    if (this.assistantOccupied(r)) {
+      this.settle(recId, 'skipped', '소식을 읽는 동안 비서가 다른 일을 시작했어요.');
+      return;
+    }
     const news = newsText(
-      [...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id), ...outside.items].sort(
-        (a, b) => a.at - b.at,
-      ),
+      [
+        ...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id, checkedAt),
+        ...outside.items,
+      ].sort((a, b) => a.at - b.at),
     );
     const history = pastSuggestions(this.db, r.userId, r.botId, now, this.opts.timeZone);
     const ahead = aheadText({ now, timeZone: this.opts.timeZone, events, history });
@@ -932,15 +1066,25 @@ export class RoutineScheduler {
       this.settle(recId, 'skipped', '판단하는 사이 연결이나 권한이 바뀌었어요.');
       return;
     }
-    if (!v.speak) {
+    const markChecked = () => {
       this.markSeen(r.id, until, outside.retry);
+      if (outside.sweepAfter && timer === this.timer) {
+        this.wakes?.defer(r.userId, true);
+        this.wake(r.userId);
+      }
+    };
+    if (!v.speak) {
+      markChecked();
       this.settle(recId, 'silent', '지금은 먼저 알릴 일이 없다고 판단했어요.');
       return;
     }
     // 판단을 기다리는 사이 사용자가 대화를 시작했거나 루틴을 껐을 수 있으니 보내기 직전에 다시 본다.
-    const why = this.blockedAfterJudge(r, this.now());
-    if (why) {
-      this.settle(recId, 'skipped', why);
+    const at = this.now();
+    const why = this.blockedAfterJudge(r, at);
+    const approvalChanged = approvals !== pendingApprovals(at);
+    if (why || approvalChanged) {
+      if (outside.internalOnly) this.wakes?.defer(r.userId, !!outside.sweepAfter);
+      this.settle(recId, 'skipped', why ?? '판단하는 동안 대기하던 승인이 처리됐어요.');
       return;
     }
     const material = `판단 메모: ${v.about || '(없음)'}\n\n새 소식:\n${news || '- 없음'}\n\n${ahead}`;
@@ -952,7 +1096,7 @@ export class RoutineScheduler {
       undefined,
       material,
       (status) => {
-        if (status !== 'failed') this.markSeen(r.id, until, outside.retry);
+        if (status !== 'failed') markChecked();
         // 실제로 말했으면(조용히 끝나지 않았으면) 다음 판단이 같은 제안을 되풀이하지 않게 남긴다.
         if (status === 'done')
           recordNote(this.db, { userId: r.userId, routineId: r.id, botId: r.botId, about }, this.now());
@@ -978,9 +1122,12 @@ export class RoutineScheduler {
 
   /** 판단 뒤 보내면 안 되는 까닭(없으면 null). 시작할 때 본 규칙 중 판단하는 동안 바뀔 수 있는 것만 다시 본다. */
   private blockedAfterJudge(r: Owned, now: number): string | null {
+    if (this.assistantOccupied(r)) return '판단하는 동안 비서가 다른 일을 시작했어요.';
     const [cur] = select(this.db, 'id = ?', r.id);
     if (cur?.kind !== 'check' || (r.enabled && !cur.enabled))
       return '판단하는 동안 루틴이 바뀌거나 꺼졌어요.';
+    if (quietUntil(getSettings(this.db, r.userId), now, this.opts.timeZone) !== null)
+      return '판단하는 동안 조용한 시간이 시작됐어요.';
     if (this.chattedRecently(r.userId, now)) return `판단하는 동안 대화가 시작돼서 끼어들지 않았어요.`;
     // 판단 호출 자체로 한도를 넘었을 수 있다.
     return this.autoLimit(r.userId, now);
@@ -1074,7 +1221,11 @@ export class RoutineScheduler {
 
   private settle(id: number, status: RoutineRunStatus, note: string | null = null): RoutineRun {
     // 기록 저장이 실패해도 같은 봇의 다음 check가 영영 막히지 않게 먼저 푼다.
-    for (const [key, held] of this.checking) if (held.recId === id) this.checking.delete(key);
+    for (const [key, held] of this.checking) {
+      if (held.recId !== id) continue;
+      this.checking.delete(key);
+      if (held.wakeAfter !== undefined) this.wake(held.wakeAfter);
+    }
     this.db
       .prepare('UPDATE routine_runs SET status = ?, note = ?, ended_at = ? WHERE id = ?')
       .run(status, note?.slice(0, MAX_NOTE) ?? null, this.now(), id);

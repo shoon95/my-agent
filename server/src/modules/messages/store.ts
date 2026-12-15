@@ -37,13 +37,15 @@ type MessageRow = {
 /** 대화 기록, 사용량, 세션 id를 SQLite에 읽고 쓴다. */
 export class Store {
   private readonly db: Db;
+  private readonly wake?: () => void;
   readonly userId: number;
   private readonly held = new Set<number>();
 
   /** 한 사람의 기록만 읽고 쓴다. 모든 질의에 user_id 조건이 붙는다. */
-  constructor(db: Db, userId: number) {
+  constructor(db: Db, userId: number, wake?: () => void) {
     this.db = db;
     this.userId = userId;
+    this.wake = wake;
   }
 
   addMessage(
@@ -58,6 +60,8 @@ export class Store {
         'INSERT INTO messages(user_id, role, text, bot_id, source, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       )
       .run(this.userId, role, text, botId, source, now);
+    if (role === 'assistant' && (source === 'job' || (source === 'chat' && botId !== 'assistant')))
+      this.wake?.();
     return { id: Number(r.lastInsertRowid), role, text, botId, source, createdAt: now };
   }
 

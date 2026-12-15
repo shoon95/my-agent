@@ -42,14 +42,16 @@ type Waiter = { resolve: (ok: boolean) => void; notify: (a: Approval) => void; t
  */
 export class ApprovalService {
   private readonly db: Db;
+  private readonly wake?: () => void;
   private readonly userId: number;
   private readonly ttlMs: number;
   private readonly waiting = new Map<number, Waiter>();
 
   /** 한 사람의 승인만 다룬다. expireStale만 서버 전체를 본다. */
-  constructor(db: Db, userId: number, opts: { ttlMs?: number } = {}) {
+  constructor(db: Db, userId: number, opts: { ttlMs?: number; wake?: () => void } = {}) {
     this.db = db;
     this.userId = userId;
+    this.wake = opts.wake;
     this.ttlMs = opts.ttlMs ?? ASK_TTL_MS;
   }
 
@@ -70,6 +72,7 @@ export class ApprovalService {
       )
       .run(this.userId, runId, botId, tool, JSON.stringify(input ?? null), reason, now, now + this.ttlMs);
     const id = Number(r.lastInsertRowid);
+    this.wake?.();
     return new Promise<boolean>((resolve) => {
       const timer = setTimeout(() => this.expire(id), this.ttlMs);
       timer.unref();
