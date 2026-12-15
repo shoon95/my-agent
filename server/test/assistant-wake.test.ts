@@ -9,6 +9,15 @@ import { RECENT_CHAT_MS, RoutineScheduler } from '../src/modules/routines/store.
 import { updateSettings } from '../src/modules/settings/service.ts';
 import { FakeRunner } from './fake-runner.ts';
 
+const done = (text: string) => ({
+  type: 'done' as const,
+  model: 'test',
+  sessionId: 'x',
+  text,
+  costUsd: 0,
+  usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0 },
+});
+
 const NOON = Date.UTC(2026, 11, 8, 3);
 const zone = 'Asia/Seoul';
 
@@ -209,4 +218,152 @@ test('내부 소식은 외부 조회를 기다리지 않고, 그 사이 도착�
   assert.equal(calls.length, 2);
   assert.equal(times.length, 2);
   assert.ok(times[1] < NOON);
+});
+
+test('판단 실패가 이어져도 매분 반복하지 않고 새 사건은 바로 처리한다', async (t) => {
+  const { s, a, advance, runner, calls } = setup(t);
+  await advance();
+  runner.next = () => [{ type: 'error', message: '일시 장애' }];
+  a.store.addMessage('assistant', '첫 소식', 'researcher');
+  await advance();
+  for (let i = 0; i < 10; i++) {
+    await advance(60_000);
+    await s.tick();
+    await s.idle();
+  }
+  assert.equal(calls.length, 1);
+  a.store.addMessage('assistant', '다른 소식', 'researcher');
+  await advance();
+  assert.equal(calls.length, 2);
+});
+
+test('실제 방에서 비서 자신의 답은 제외하고 다른 봇의 답을 한 번 본다', async (t) => {
+  const { a, advance, runner, db } = setup(t);
+  await advance();
+  const room = a.rooms.create({ name: '테스트', botIds: ['assistant', 'researcher'] });
+  runner.next = () => [done('회의 결과')];
+  for (const name of ['비서', '리서처']) {
+    await a.roomChat.send(room.id, { text: `@${name} 결과는?` }).done;
+    // 대화는 20분 전에 끝나고 답만 늦게 도착한 경우다.
+    db.prepare("UPDATE room_messages SET created_at = ? WHERE role = 'user'").run(
+      Date.now() - RECENT_CHAT_MS - 1,
+    );
+    const before = runner.calls.length;
+    await advance();
+    assert.equal(runner.calls.length - before, name === '비서' ? 0 : 1);
+  }
+  assert.match(runner.calls.at(-1)?.prompt ?? '', /단톡방 "테스트".*회의 결과/);
+});
+
+test('비서가 대기·실행 중이면 미루고 결정했거나 만료된 승인은 알리지 않는다', async (t) => {
+  const { s, a, db, calls, advance } = setup(t);
+  await advance();
+  const run = a.runs.create('assistant', 1, Date.now(), 'routine');
+  const pending = a.approvals.request(run.id, 'assistant', 'Write', {}, '쓰기');
+  await advance();
+  assert.equal(calls.length, 0);
+  a.runs.start(run.id);
+  await s.tick();
+  await s.idle();
+  assert.equal(calls.length, 0);
+  a.approvals.decide(1, false);
+  await pending;
+  a.runs.finish(run.id, null);
+  await s.tick();
+  await s.idle();
+  assert.equal(calls.length, 0);
+  const expired = a.approvals.request(2, 'researcher', 'Read', {}, '읽기');
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = 2').run(Date.now() + 2000);
+  a.store.addMessage('assistant', '다른 소식', 'researcher');
+  await advance();
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(calls[0].prompt, /Read 승인을 기다림/);
+  a.approvals.expireRun(2);
+  await expired;
+});
+
+test('판단 중 비서가 실행을 시작하거나 승인이 결정되면 뒤늦은 알림을 보내지 않는다', async (t) => {
+  const { a, runner, calls, advance } = setup(t);
+  await advance();
+  const pending = a.approvals.request(1, 'researcher', 'Read', {}, '읽기');
+  runner.next = () => {
+    if (calls.length === 1) a.approvals.decide(1, false);
+    if (calls.length === 2) a.runs.create('assistant', 2);
+    return [done('SPEAK: 알림')];
+  };
+  await advance();
+  await pending;
+  assert.equal(calls.length, 1);
+  a.store.addMessage('assistant', '다음 소식', 'researcher');
+  await advance();
+  assert.equal(calls.length, 2);
+});
+
+test('2초 안에 정기 시각이 와도 앞뒤 소식을 한 번에 본다', async (t) => {
+  const { db, s, a, advance, calls } = setup(t);
+  await advance();
+  db.prepare('UPDATE routines SET next_run_at = ? WHERE user_id = 1').run(Date.now() + 1000);
+  a.store.addMessage('assistant', '첫 소식', 'developer');
+  await advance(1000);
+  await s.tick();
+  await s.idle();
+  assert.equal(calls.length, 0);
+  await advance(500);
+  a.store.addMessage('assistant', '다음 소식', 'developer');
+  await advance(500);
+  await s.tick();
+  await s.idle();
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].prompt, /첫 소식/);
+  assert.match(calls[0].prompt, /다음 소식/);
+});
+
+test('내부 소식이 계속 와도 예정된 앞일 확인을 미루지 않는다', async (t) => {
+  const { db, s, a, advance, calls } = setup(t);
+  await advance();
+  db.prepare('UPDATE routines SET seen_at = ?, next_run_at = ? WHERE user_id = 1').run(
+    Date.now() - 3 * 3600_000,
+    Date.now() + 3000,
+  );
+  a.store.addMessage('assistant', '내부 소식', 'developer');
+  await advance();
+  assert.equal(calls.length, 1);
+  await advance(1000);
+  await s.tick();
+  await s.idle();
+  assert.equal(calls.length, 2);
+});
+
+test('재시작과 내부 소식이 겹쳐도 느린 외부 요청보다 먼저 판단하고 뒤에 외부만 이어 본다', async (t) => {
+  const { db, a, s } = setup(t);
+  s.stop();
+  const calls: string[] = [];
+  const gate = Promise.withResolvers<void>();
+  const scheduler = new RoutineScheduler(db, {
+    timeZone: zone,
+    chat: () => undefined,
+    now: () => Date.now(),
+    outsideNews: async (id) => {
+      if (id !== 1) return [];
+      await gate.promise;
+      return [{ source: 'mail', items: [{ at: NOON, line: '외부 메일' }] }];
+    },
+    judge: async (_id, _r, news) => {
+      calls.push(news);
+      return { speak: false };
+    },
+  });
+  t.after(() => scheduler.stop());
+  a.store.addMessage('assistant', '먼저 볼 소식', 'developer');
+  scheduler.start();
+  t.mock.timers.tick(2000);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /먼저 볼 소식/);
+  gate.resolve();
+  await scheduler.idle();
+  t.mock.timers.tick(2000);
+  await scheduler.idle();
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(calls[1], /먼저 볼 소식/);
+  assert.match(calls[1], /외부 메일/);
 });

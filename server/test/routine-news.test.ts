@@ -58,7 +58,7 @@ test('collectNews: 단톡방, 끝나거나 실패한 맡긴 일, 실패한 답, 
     INSERT INTO runs(user_id, bot_id, status, user_message_id, error, source, created_at, updated_at) VALUES
       (1, 'researcher', 'failed', 1, '시간 초과', 'chat', 0, ${T}), (1, 'assistant', 'failed', 1, '예약 실패', 'routine', 0, ${T});
     INSERT INTO approvals(user_id, run_id, bot_id, tool, input, reason, status, created_at, expires_at) VALUES
-      (1, 1, 'researcher', 'Write', '{}', 'r', 'pending', ${T}, 0), (1, 1, 'researcher', 'Edit', '{}', 'r', 'approved', ${T}, 0);
+      (1, 1, 'researcher', 'Write', '{}', 'r', 'pending', ${T}, ${T + 1000}), (1, 1, 'researcher', 'Edit', '{}', 'r', 'approved', ${T}, 0);
     INSERT INTO routines(id, user_id, bot_id, name, instruction, schedule, created_at, updated_at) VALUES
       (1, 1, 'assistant', '브리핑', 'i', '{}', 0, 0), (2, 1, 'assistant', '자기', 'i', '{}', 0, 0);
     INSERT INTO routine_runs(routine_id, status, note, created_at, ended_at) VALUES
