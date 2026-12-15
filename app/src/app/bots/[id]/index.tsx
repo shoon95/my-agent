@@ -65,7 +65,7 @@ export default function BotHub() {
               onPress={() => router.push({ pathname: '/routines', params: { botId: id } })}
             />
             <SectionTitle title="설정" />
-            <HubRow label="도구와 승인" value={MODE_SHORT[toolMode(levelsOf(bot.tools, options), options)]} onPress={() => open('tools')} />
+            <HubRow label="도구와 승인" value={MODE_SHORT[toolMode(levelsOf(bot.tools, options, bot.id), options)]} onPress={() => open('tools')} />
             <HubRow label="연결" value={botConnectionSummary(bot.connectionIds)} onPress={() => open('connections')} />
             <HubRow label="고급" value={modelLabel(bot.model, options)} onPress={() => open('advanced')} />
           </View>

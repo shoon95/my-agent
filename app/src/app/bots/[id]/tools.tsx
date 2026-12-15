@@ -23,7 +23,7 @@ export default function BotTools() {
 
 function Form({ bot, options, e }: { bot: Bot; options: BotOptions; e: ReturnType<typeof useBotEdit> }) {
   const c = useTheme();
-  const base = useMemo(() => levelsOf(bot.tools, options), [bot, options]);
+  const base = useMemo(() => levelsOf(bot.tools, options, bot.id), [bot, options]);
   const [levels, setLevels] = useState<Levels>(base);
   const [mode, setMode] = useState<ToolMode>(() => toolMode(base, options));
   const used = usedTools(levels, options);

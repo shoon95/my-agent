@@ -65,14 +65,26 @@ export type ToolOption = {
   summary: string;
   default: ToolLevel;
   floor: ToolLevel;
+  /** 봇 설정에서 생략해도 열리는 대상. 없으면 명시한 봇만 쓴다. */
+  defaultFor?: 'all' | string[];
 };
 
 /** 봇 편집 화면에 줄 도구·모델 선택지. 도구는 AVAILABLE_TOOLS 순서다. */
 export function botOptions(): { tools: ToolOption[]; models: ModelOption[] } {
-  const tools = AVAILABLE_TOOLS.map((name) => {
+  const common = new Set<string>([
+    ...Object.values(ROUTINE_TOOLS),
+    ...Object.values(BROWSER_TOOLS),
+    ...Object.values(SKILL_TOOLS),
+    ...Object.values(ASK_TOOLS),
+  ]);
+  const jobs = new Set<string>(Object.values(JOB_TOOLS));
+  const tools = AVAILABLE_TOOLS.map((name): ToolOption => {
     const text = TOOL_TEXT[name] ?? { label: name, summary: '' };
     const rule = TOOL_RULES[name] ?? { default: 'ask', floor: 'ask' };
-    return { name, ...text, ...rule };
+    const option: ToolOption = { name, ...text, ...rule };
+    if (common.has(name)) option.defaultFor = 'all';
+    else if (jobs.has(name)) option.defaultFor = [DEVELOPER_ID];
+    return option;
   });
   return { tools, models: [...MODEL_OPTIONS] };
 }
