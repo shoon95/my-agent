@@ -443,7 +443,10 @@ test('드라이브 바꾸기·지우기: 허락 범위를 실행에 넘기고, �
   me().setBotConnections('assistant', []);
 });
 
-test('자동 확인: 토큰 갱신 중 장애로 못 본 일정을 서버 재시작 뒤 한 번만 읽는다', async () => {
+test('자동 확인: 토큰 갱신 중 장애로 못 본 일정을 서버 재시작 뒤 한 번만 읽는다', () => afterOutage(false));
+test('자동 확인: 계정을 바꾸면 새 로그인 전 일정은 소급해 읽지 않는다', () => afterOutage(true));
+
+async function afterOutage(relogin: boolean) {
   const saved = { ...fake };
   const local = openDb(':memory:');
   const runner = new FakeRunner();
@@ -462,10 +465,13 @@ test('자동 확인: 토큰 갱신 중 장애로 못 본 일정을 서버 재시
     assert.equal(status, 200);
     const { connections, bots } = first.scope(json.user);
     const id = connections.createGoogle({}).connection.id;
-    const { authorizeUrl } = await connections.oauthStart(id, logins);
-    const pending = logins.take(new URL(authorizeUrl).searchParams.get('state') ?? '');
-    assert.ok(pending);
-    await connections.oauthFinish(pending, 'code', Date.now() - 7_200_000);
+    const login = async (at: number) => {
+      const { authorizeUrl } = await connections.oauthStart(id, logins);
+      const pending = logins.take(new URL(authorizeUrl).searchParams.get('state') ?? '');
+      assert.ok(pending);
+      await connections.oauthFinish(pending, 'code', at);
+    };
+    await login(Math.min(noon, Date.now()) - 7_200_000);
     connections.setBotConnections('assistant', [id]);
     bots.update('assistant', { tools: [{ name: `mcp__c${id}__gmail_search`, level: 'block' }] });
     now = noon;
@@ -474,10 +480,16 @@ test('자동 확인: 토큰 갱신 중 장애로 못 본 일정을 서버 재시
     await first.routines.idle();
     assert.equal(runner.calls.length, 1);
     fake.refresh = 'ok';
-    const updated = new Date(noon - 60_000).toISOString();
+    const updated = new Date(noon + (relogin ? 30_000 : -60_000)).toISOString();
     const start = { date: '2026-12-10' };
     const end = { date: '2026-12-11' };
-    fake.api = () => Response.json({ items: [{ summary: '회복한 일정', updated, start, end }] });
+    const items = [{ summary: '회복한 일정', updated, start, end }];
+    if (relogin) {
+      fake.email = 'work@company.test';
+      await login(noon + 60_000);
+      items.push({ summary: '새 일정', updated: new Date(noon + 120_000).toISOString(), start, end });
+    }
+    fake.api = ({ url }) => Response.json({ items: url.searchParams.has('updatedMin') ? items : [] });
     const second = boot();
     for (let i = 0; i < 2; i++) {
       now += halfHour;
@@ -485,13 +497,15 @@ test('자동 확인: 토큰 갱신 중 장애로 못 본 일정을 서버 재시
       await second.routines.idle();
     }
     assert.equal(runner.calls.length, 2);
-    assert.match(runner.calls[1].prompt, /일정 바뀜: "회복한 일정"/);
+    const prompt = runner.calls[1].prompt;
+    if (relogin) assert.doesNotMatch(prompt, /회복한 일정/);
+    assert.match(prompt, relogin ? /일정 바뀜: "새 일정"/ : /일정 바뀜: "회복한 일정"/);
   } finally {
     first.server.close();
     Object.assign(fake, saved);
     local.close();
   }
-});
+}
 
 test('X1 실행 중 다시 로그인: 실행을 만든 뒤 다른 계정으로 다시 로그인하면 그 실행의 호출은 새 계정 토큰을 받지 않는다', async () => {
   const id = await connect();

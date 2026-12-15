@@ -192,10 +192,7 @@ test('마지막 push 확인 중에 새 시도가 오면 이전 시도는 올리�
   runner.onEvent('job', job(offer(1, { attempt: 3, resume: true })));
   check.resolve();
   await settle();
-  assert.equal(
-    ws.calls.some((c) => c.startsWith('push')),
-    false,
-  );
+  assert.ok(!ws.calls.some((c) => c.startsWith('push')));
   assert.deepEqual([...sent('done'), ...sent('fail')], []);
   assert.deepEqual(
     agent.runs.map((r) => r.offer.attempt),
@@ -203,22 +200,29 @@ test('마지막 push 확인 중에 새 시도가 오면 이전 시도는 올리�
   );
 });
 
-test('이어받아 그대로 마쳐도 PR 전에 시도를 확인하고, 넘어갔으면 PR과 결과를 남기지 않는다', async () => {
+test('이어받아 그대로 마쳐도 PR 전에 시도를 확인하고, 넘어갔으면 PR과 결과를 남기지 않는다', async (t) => {
   const { runner, ws, agent, status, sent } = setup();
-  let prs = 0;
-  ws.openPr = async () => {
-    prs++;
-    return undefined;
-  };
+  const openPr = t.mock.method(ws, 'openPr');
   runner.onEvent('job', job(offer(1, { attempt: 2, resume: true })));
   await settle();
   status.progress = 409;
   agent.finish({ ok: true, text: '이전 결과' });
   await settle();
   assert.deepEqual(sent('progress').at(-1), ['1', { attempt: 2 }]);
-  assert.equal(prs, 0);
+  assert.equal(openPr.mock.callCount(), 0);
   assert.deepEqual([...sent('done'), ...sent('fail')], []);
 });
+
+for (const action of ['done', 'fail']) {
+  test(`이어받아 수정 없이 끝내면 원격 커밋을 ${action}에 담는다`, async () => {
+    const { runner, agent, calls } = setup();
+    runner.onEvent('job', job(offer(1, { attempt: 2, resume: true })));
+    await settle();
+    agent.finish(action === 'done' ? { ok: true, text: '완료' } : { ok: false, error: '오류' });
+    await settle();
+    assert.equal(calls.find((c) => c.path.endsWith(`/${action}`))?.body.sha, 'abc0000');
+  });
+}
 
 test('임시 커밋을 올린 뒤 새 커밋으로 마치면 마지막 sha가 done에 담긴다', async () => {
   const { runner, ws, clock, agent, sent } = setup();

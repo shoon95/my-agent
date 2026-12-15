@@ -31,6 +31,7 @@ function setup(
   judge?: (userId: number, r: Routine, news: string) => Promise<boolean | Verdict>,
   dailyRunLimit?: number,
   outsideNews?: RoutineSchedulerOptions['outsideNews'],
+  newsAccess?: RoutineSchedulerOptions['newsAccess'],
 ) {
   const db = openDb(':memory:');
   db.exec(
@@ -65,6 +66,7 @@ function setup(
     now: () => now,
     dailyRunLimit,
     outsideNews,
+    newsAccess,
     judge:
       judge &&
       (async (userId, routine, n) => {
@@ -618,4 +620,27 @@ test('바깥 새 소식: 판단 경로에서 읽는 사이 루틴이 꺼지면 �
   await t.run();
   assert.equal(t.judged.length, 0);
   assert.equal(t.store.history(t.r.id)?.[0]?.status, 'skipped');
+});
+
+test('연결이나 읽기 권한이 바뀌면 이전 계정 자료를 판단·전송하지 않는다', async () => {
+  for (const stage of ['read', 'judge']) {
+    let access = 'A';
+    const change = (at: string) => {
+      if (stage === at) access = 'B';
+    };
+    const t = setup(
+      async () => {
+        change('judge');
+        return true;
+      },
+      undefined,
+      async () => {
+        change('read');
+        return [{ source: 'gmail', items: [{ at: NOON - MIN, line: '이전 메일' }] }];
+      },
+      () => access,
+    );
+    await t.run();
+    assert.deepEqual([t.judged.length, t.sent.length], [stage === 'read' ? 0 : 1, 0]);
+  }
 });
