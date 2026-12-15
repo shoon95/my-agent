@@ -28,8 +28,8 @@ export class WakeQueue {
     this.run = run;
   }
 
-  hasWindow(userId: number): boolean {
-    return this.timers.has(userId);
+  hasPending(userId: number): boolean {
+    return this.timers.has(userId) || this.deferred.has(userId);
   }
 
   signal(userId: number): void {
