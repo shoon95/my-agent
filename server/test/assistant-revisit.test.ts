@@ -29,8 +29,7 @@ function prepare() {
         return { speak: false, revisit: { at: now + hour, topic: '자동 반복 금지' } };
       },
     });
-    await s.tick();
-    await s.idle();
+    await step(s);
   };
   return { db, calls, tick };
 }
@@ -71,20 +70,35 @@ test('한 시간 전 재확인은 최신 일정으로 옮기고 취소·일시 �
   }
 });
 
-test('재확인 판단이 실패해도 매분 한도를 소모하지 않고 15분 뒤 한 번 재시도한다', async () => {
-  const { db } = prepare();
-  assert.ok(scheduleRevisit(db, 1, start + hour, '다시 검토', start));
-  const calls: string[] = [];
-  for (let i = 0; i <= 16; i++) {
-    const clock = () => start + hour + 60_000 * i;
-    const s = new RoutineScheduler(db, observe(clock, calls, true));
-    await s.tick();
-    await s.idle();
-    assert.equal(calls.length, i < 15 ? 1 : 2);
-  }
-  assert.equal(dueRevisits(db, 1, start + 2 * hour).length, 0);
-  db.close();
-});
+async function step(s: RoutineScheduler) {
+  await s.tick();
+  await s.idle();
+}
+
+for (const mail of [false, true]) {
+  test(`${mail ? '일정 조회 장애와 새 메일' : '재확인 주제'} 판단이 실패하면 15분 뒤 한 번만 재시도한다`, async (t) => {
+    const { db } = prepare();
+    t.after(() => db.close());
+    const at = start + hour;
+    if (mail) refreshCalendar(db, 1, [{ timedId: 'a', at: at + hour, line: '회의' }], start);
+    else assert.ok(scheduleRevisit(db, 1, at, '다시 검토', start));
+    const calls: string[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const s = new RoutineScheduler(db, {
+        ...observe(() => at + 60_000 * i, calls, true),
+        upcoming: async () => {
+          if (mail) throw new Error('일정 장애');
+          return [];
+        },
+        outsideNews: async () => (mail ? [{ source: 'mail', items: [{ at: at - 1, line: '새 메일' }] }] : []),
+      });
+      await step(s);
+      assert.equal(calls.length, i < 15 ? 1 : 2);
+    }
+    assert.match(calls[1], mail ? /새 메일/ : /다시 검토/);
+    assert.equal(dueRevisits(db, 1, at + hour).length, 0);
+  });
+}
 
 test('재확인 판단이 실패한 직후 재시작해도 기본 예약이나 시작 확인이 재시도 간격을 건너뛰지 않는다', async (t) => {
   const { db } = prepare();
@@ -92,14 +106,10 @@ test('재확인 판단이 실패한 직후 재시작해도 기본 예약이나 �
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: start + hour });
   assert.ok(scheduleRevisit(db, 1, start + hour, '약속 확인', start));
   const calls: string[] = [];
-  const build = () =>
-    new RoutineScheduler(
-      db,
-      observe(() => Date.now(), calls, true),
-    );
+  const clock = () => Date.now();
+  const build = () => new RoutineScheduler(db, observe(clock, calls, true));
   const old = build();
-  await old.tick();
-  await old.idle();
+  await step(old);
   assert.equal(calls.length, 1);
   db.prepare('UPDATE routines SET next_run_at=?').run(Date.now() + 60_000);
   const s = build();
@@ -107,8 +117,7 @@ test('재확인 판단이 실패한 직후 재시작해도 기본 예약이나 �
   s.start();
   for (const ms of [2_000, 58_000, 14 * 60_000]) {
     t.mock.timers.tick(ms);
-    await s.tick();
-    await s.idle();
+    await step(s);
     assert.equal(calls.length, Date.now() < start + hour + 15 * 60_000 ? 1 : 2);
   }
 });
@@ -138,8 +147,7 @@ test('주제와 소식을 함께 보다가 실패하면 15분 뒤에 다시 보�
     const s = new RoutineScheduler(db, observe(clock, calls, true));
     for (let i = 0; i <= 15; i++) {
       if (fresh && i === 2) messages.addMessage('assistant', '새 결과', 'developer', now - 1);
-      await s.tick();
-      await s.idle();
+      await step(s);
       assert.equal(calls.length, i < (fresh ? 2 : 15) ? 1 : 2);
       now += 60_000;
     }
@@ -163,8 +171,7 @@ test('일정이 옮겨지거나 일부 조회에 실패해도 겹친 세 시간 
         ...observe(() => now, calls),
         upcoming: async () => ({ items: partial ? [] : [{ ...event, at: now + 2 * hour }], partial }),
       });
-      await s.tick();
-      await s.idle();
+      await step(s);
       assert.equal(calls.length, sweep ? 1 : 0);
       db.close();
     }
@@ -210,8 +217,7 @@ test('임박한 일정과 함께 들어온 계정 오류 한 번은 한 번만 �
   });
   for (let i = 0; i <= 20; i++) {
     now = start + hour + i * 60_000;
-    await s.tick();
-    await s.idle();
+    await step(s);
   }
   assert.deepEqual(reads, [0, 5, 20]);
   assert.equal(calls.length, 1);
@@ -271,8 +277,7 @@ test('일정 조회 중 들어온 업무 판단이 실패해도 먼저 읽은 �
   slow.resolve([old]);
   await s.idle();
   now += 15 * 60_000;
-  await s.tick();
-  await s.idle();
+  await step(s);
   assert.deepEqual(early, [1, 1]);
   assert.equal(reads, 2);
   assert.equal(calls.length, 2);
@@ -291,8 +296,7 @@ test('다른 봇이 메일을 확인해도 비서의 회의 재시도를 늦추�
     ...observe(() => now, calls),
     outsideNews: async () => [{ source: 'mail', items: [{ at: now - 1, line: '새 메일' }] }],
   });
-  await s.tick();
-  await s.idle();
+  await step(s);
   assert.match(calls[0], /새 메일/);
   assert.equal(db.prepare("SELECT v FROM kv WHERE k='assistant-retry-at:1'").get(), undefined);
 });
@@ -311,7 +315,6 @@ test('일정을 읽는 사이 정기 확인 시각이 오면 취소된 일정과
   await s.tick();
   slow.resolve([]);
   await s.idle();
-  await s.tick();
-  await s.idle();
+  await step(s);
   assert.equal(calls.length, 1);
 });
