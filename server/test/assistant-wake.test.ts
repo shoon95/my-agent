@@ -5,7 +5,7 @@ import { createApp } from '../src/compose.ts';
 import { loadConfig } from '../src/infra/config.ts';
 import { openDb } from '../src/infra/db.ts';
 import { Store } from '../src/modules/messages/store.ts';
-import { RECENT_CHAT_MS, RoutineScheduler } from '../src/modules/routines/store.ts';
+import { ensureAssistantChecks, RECENT_CHAT_MS, RoutineScheduler } from '../src/modules/routines/store.ts';
 import { updateSettings } from '../src/modules/settings/service.ts';
 import { FakeRunner } from './fake-runner.ts';
 
@@ -52,7 +52,7 @@ function setup(t: TestContext, limit = 100) {
   });
   const [a, b] = users.map((u) => app.scope(u));
   s.start();
-  return { db, a, b, s, advance, calls: runner.calls, runner };
+  return { app, db, a, b, s, advance, calls: runner.calls, runner };
 }
 
 test('맡긴 일의 완료·실패를 첫 신호부터 2초간 모은다. 다른 회원과 섞거나 이미 끝난 일을 다시 보내지 않는다', async (t) => {
@@ -366,4 +366,136 @@ test('재시작과 내부 소식이 겹쳐도 느린 외부 요청보다 먼저 
   assert.equal(calls.length, 2);
   assert.doesNotMatch(calls[1], /먼저 볼 소식/);
   assert.match(calls[1], /외부 메일/);
+});
+
+test('밤에 가입해 새벽 1시에 끝난 작업은 오전 8시 첫 확인에서 놓치지 않는다', async (t) => {
+  const { app, db, s, calls, advance } = setup(t);
+  await advance();
+  const hour = 3_600_000;
+  db.prepare('UPDATE routines SET next_run_at = ?').run(NOON + 24 * hour);
+  t.mock.timers.setTime(NOON + 11 * hour);
+  const user = { id: 3, email: 'night@example.invalid', name: '밤', createdAt: Date.now() };
+  db.prepare("INSERT INTO users(email, name, password_hash, created_at) VALUES (?, ?, 'h', ?)").run(
+    user.email,
+    user.name,
+    user.createdAt,
+  );
+  ensureAssistantChecks(db, Date.now(), zone, user.id);
+  const { tasks } = app.scope(user);
+  const task = tasks.start('developer', 'assistant', '야간 작업', '');
+  await advance(2 * hour);
+  await s.tick();
+  tasks.finish(task.id, true, '새벽 1시 완료');
+  await advance();
+  assert.equal(calls.length, 0);
+  t.mock.timers.setTime(NOON + 20 * hour);
+  await s.tick();
+  await s.idle();
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].prompt, /새벽 1시 완료/);
+});
+
+test('기본 예약 시각이 겹쳐도 먼저 내부 소식을 판단하고, 느린 외부 소식과 앞일을 이어 본다', async (t) => {
+  const { db, s } = setup(t);
+  s.stop();
+  const calls: string[] = [];
+  const google = Promise.withResolvers<void>();
+  const scheduler = new RoutineScheduler(db, {
+    timeZone: zone,
+    chat: () => undefined,
+    now: () => Date.now(),
+    outsideNews: async (id) => {
+      if (id !== 1 || Date.now() <= NOON + 2000) return [];
+      await google.promise;
+      return [{ source: 'mail', items: [{ at: NOON, line: '바깥 메일' }] }];
+    },
+    upcoming: async () => {
+      await google.promise;
+      return [{ at: Date.now() + 3600_000, line: '회의 준비' }];
+    },
+    judge: async (_id, _r, news, ahead) => {
+      calls.push(news + ahead);
+      return { speak: false };
+    },
+  });
+  scheduler.start();
+  t.after(() => scheduler.stop());
+  t.mock.timers.tick(2000);
+  await scheduler.idle();
+  db.prepare('UPDATE routines SET seen_at = ?, next_run_at = ? WHERE user_id = 1').run(
+    Date.now() - 3 * 3600_000,
+    Date.now() + 1000,
+  );
+  new Store(db, 1, () => scheduler.wake(1)).addMessage('assistant', '즉시 결과', 'developer');
+  t.mock.timers.tick(1000);
+  await scheduler.tick();
+  t.mock.timers.tick(1000);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0], /즉시 결과/);
+  google.resolve();
+  await scheduler.idle();
+  t.mock.timers.tick(2000);
+  await scheduler.tick();
+  await scheduler.idle();
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(calls[1], /즉시 결과/);
+  assert.match(calls[1], /바깥 메일/);
+  assert.match(calls[1], /회의 준비/);
+});
+
+test('첫 판단이 예약 시각을 넘겨도 그 사이 들어온 두 번째 작업은 끝난 직후에 본다', async (t) => {
+  const { db, s } = setup(t);
+  s.stop();
+  const calls: string[] = [];
+  const first = Promise.withResolvers<void>();
+  const scheduler = new RoutineScheduler(db, {
+    timeZone: zone,
+    chat: () => undefined,
+    now: () => Date.now(),
+    judge: async (_id, _r, news) => {
+      calls.push(news);
+      if (calls.length === 1) await first.promise;
+      return { speak: false };
+    },
+  });
+  const store = new Store(db, 1, () => scheduler.wake(1));
+  scheduler.start();
+  t.after(() => scheduler.stop());
+  t.mock.timers.tick(2000);
+  await scheduler.idle();
+  db.prepare('UPDATE routines SET next_run_at = ? WHERE user_id = 1').run(Date.now() + 3000);
+  store.addMessage('assistant', '첫 작업 완료', 'developer');
+  t.mock.timers.tick(2000);
+  store.addMessage('assistant', '둘째 작업 완료', 'developer');
+  t.mock.timers.tick(1000);
+  await scheduler.tick();
+  t.mock.timers.tick(1000);
+  assert.equal(calls.length, 1);
+  first.resolve();
+  await scheduler.idle();
+  t.mock.timers.tick(2000);
+  await scheduler.idle();
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(calls[1], /첫 작업 완료/);
+  assert.match(calls[1], /둘째 작업 완료/);
+});
+
+test('이미 결정한 요청의 만료 예정 시각이 판단 중 지나도 다른 소식은 그대로 알린다', async (t) => {
+  const { db, a, runner, calls, advance } = setup(t);
+  await advance();
+  for (const id of [1, 2]) {
+    const waiting = a.approvals.request(id, 'developer', 'Write', {}, '이미 결정');
+    db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(Date.now() + 3000, id);
+    a.approvals.decide(id, id === 1);
+    await waiting;
+  }
+  a.store.addMessage('assistant', '알려야 할 소식', 'researcher');
+  runner.next = () => {
+    if (calls.length === 1) t.mock.timers.tick(1500);
+    return [done(calls.length === 1 ? 'SPEAK: 알려야 할 소식' : '새 소식이에요.')];
+  };
+  await advance();
+  assert.doesNotMatch(calls[0].prompt, /Write 승인을 기다림/);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].prompt, /알려야 할 소식/);
 });
