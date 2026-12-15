@@ -533,6 +533,7 @@ type OutsideNews = {
   internalOnly?: boolean;
   sweepAfter?: boolean;
   events?: Upcoming | null;
+  calendarReady?: boolean;
 };
 
 export type RoutineSchedulerOptions = {
@@ -583,6 +584,7 @@ export class RoutineScheduler {
   private readonly now: () => number;
   private timer: NodeJS.Timeout | undefined;
   private wakes?: WakeQueue;
+  private readonly reading = new Set<number>();
   private readonly inflight = new Set<Promise<void>>();
   /**
    * 회원·봇마다 지금 판단·말하기 중인 check 실행(기록 id, 루틴 id). 같은 봇의 check는 지난 제안 기록을 함께 쓰므로
@@ -614,6 +616,7 @@ export class RoutineScheduler {
   stop(): void {
     clearInterval(this.timer);
     this.timer = undefined;
+    this.reading.clear();
     this.wakes?.stop();
     this.wakes = undefined;
   }
@@ -802,6 +805,18 @@ export class RoutineScheduler {
 
   /** DB 새 소식이 없을 때: 바깥 새 소식이 있으면 그것으로 판단을 시작한다. 없으면 기록도 남기지 않는다. */
   private async lookOutside(r: Owned, now: number, since = this.seenAt(r.id), sweep = false): Promise<void> {
+    // 보류 해제와 같은 분의 예약이 겹쳐도 회원의 기본 루틴은 한 번만 읽는다.
+    if (this.reading.has(r.id)) return;
+    const timer = this.timer;
+    this.reading.add(r.id);
+    try {
+      await this.readOutside(r, now, since, sweep);
+    } finally {
+      if (timer === this.timer) this.reading.delete(r.id);
+    }
+  }
+
+  private async readOutside(r: Owned, now: number, since: number | null, sweep: boolean): Promise<void> {
     const cursor = this.seenAt(r.id);
     const timer = this.timer;
     if (since === null) return;
@@ -825,6 +840,7 @@ export class RoutineScheduler {
     if (outside.access !== this.opts.newsAccess?.(r.userId, r.botId)) return;
     if (calendar && !outside.items.length) {
       if (!events || !refreshCalendar(this.db, r.userId, events.items, now, events.partial)) return;
+      outside.calendarReady = true;
     }
     if (events !== undefined) outside.events = events;
     this.begin(r, now, outside);
@@ -1095,7 +1111,7 @@ export class RoutineScheduler {
       builtIn &&
       !pre?.internalOnly &&
       upcoming !== null &&
-      refreshCalendar(this.db, r.userId, events, now, upcoming.partial);
+      (pre?.calendarReady || refreshCalendar(this.db, r.userId, events, now, upcoming.partial));
     const topics = builtIn ? dueRevisits(this.db, r.userId, now) : [];
     const items = [
       ...collectNews(this.db, r.userId, since, until, this.opts.timeZone, r.id, checkedAt),
