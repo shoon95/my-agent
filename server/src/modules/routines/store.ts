@@ -669,6 +669,8 @@ export class RoutineScheduler {
       else if (this.opts.outsideNews || this.opts.upcoming) this.track(this.lookOutside(r, now, since, true));
       return;
     }
+    const reading = this.reading.has(r.id);
+    if (timed && reading && !pending) return;
     // 첫 소식이 조용한 시간 동안 3시간보다 오래 밀렸을 수 있다.
     if (seen === null) this.markSeen(r.id, since);
     // 밀린 기본 예약은 여기서 한 번만 소비한다. 실행 중이거나 보류한 소식은 위에서 그대로 남겨 둔다.
@@ -679,8 +681,6 @@ export class RoutineScheduler {
       this.track(this.lookOutside(r, now, since, true));
       return;
     }
-    const reading = this.reading.has(r.id);
-    if (timed && reading && !pending) return;
     if (timed && (!pending || calendar) && !reading) {
       this.launch(r, now, true);
       return;
@@ -726,6 +726,7 @@ export class RoutineScheduler {
       for (const row of select(this.db, 'enabled = 1 AND next_run_at <= ?', now)) {
         try {
           // 기본 비서만 첫 신호의 2초 창이 닫힐 때 예약과 함께 본다.
+          if (this.reading.has(row.id)) continue;
           if (this.wakes?.hasPending(row.userId) && this.assistant(row.userId)?.id === row.id) continue;
           this.fire(row, now);
         } catch (e) {
@@ -1068,7 +1069,11 @@ export class RoutineScheduler {
     const timer = this.timer;
     const until = now - 1;
     // 진행 중인 일정 재조회와 새 판단은 같은 상태를 사용한다. 판단 실패로 확인 시각이 그대로여도 늦은 응답을 버린다.
-    const interrupted = this.reading.has(r.id) && !pre?.events && calendarDue(this.db, r.userId, now);
+    const interrupted =
+      !!pre?.internalOnly &&
+      this.reading.has(r.id) &&
+      this.assistant(r.userId)?.id === r.id &&
+      calendarDue(this.db, r.userId, now);
     if (interrupted) this.reading.set(r.id, false);
     let since = this.seenAt(r.id);
     // 처음 살펴볼 때는 SWEEP_MS 전부터 본다. 판단·전송이 실패해 다시 볼 때 시작점이 밀리지 않게 그 시작점을 먼저 적어 둔다.
