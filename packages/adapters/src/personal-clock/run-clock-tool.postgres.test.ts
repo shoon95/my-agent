@@ -7,6 +7,7 @@ import {
   createThreadEvents,
   createThreadMessage,
   provisionMessagingIdentity,
+  RunHistoryWriteError,
   runAsTenant,
 } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -34,6 +35,12 @@ describe.skipIf(!url)("phone clock", () => {
   let events: ReturnType<typeof createThreadEvents>;
   let identity: { userId: string; spaceId: string; botId: string; threadId: string };
   const sessionId = randomUUID();
+  const session = () => {
+    const { userId, spaceId } = identity;
+    return { userId, spaceId, sessionId, deviceDigest };
+  };
+  const opensNothing = async () => ({ status: "unavailable" as const });
+  const setsTimer = async () => ({ status: "ok" as const, data: { seconds: 1200 } });
 
   beforeAll(async () => {
     db = createDb(url as string);
@@ -54,20 +61,21 @@ describe.skipIf(!url)("phone clock", () => {
     if (db) await db.pool.end();
   });
 
-  const message = (sent: { nativeDeviceApps?: string[]; digest?: string; anonymous?: boolean }) =>
+  type Sent = Partial<Parameters<typeof createThreadMessage>[1]>;
+  const message = (sent: Sent) =>
     createThreadMessage(system, {
       threadId: identity.threadId,
       role: "user",
-      authorUserId: sent.anonymous ? undefined : identity.userId,
+      authorUserId: identity.userId,
       blocks: [{ kind: "text", text: "20 minute timer" }],
       nativeCalendarSessionId: sessionId,
-      nativeCalendarDeviceDigest: sent.digest ?? deviceDigest,
-      nativeDeviceApps: sent.nativeDeviceApps,
+      nativeCalendarDeviceDigest: deviceDigest,
+      ...sent,
     });
 
   async function start(
     nativeDeviceApps?: string[],
-    { trigger = "user", ...sent }: { trigger?: string; digest?: string; anonymous?: boolean } = {},
+    { trigger = "user", ...sent }: Sent & { trigger?: string } = {},
   ) {
     const source = await message({ nativeDeviceApps, ...sent });
     const task = await system.task.create({
@@ -90,7 +98,6 @@ describe.skipIf(!url)("phone clock", () => {
       deps: { prisma: db.prisma, events },
       run,
       workerId: "worker",
-      fence: 1,
       trust,
       context: { signal: new AbortController().signal },
     } as unknown as RunContext;
@@ -108,33 +115,30 @@ describe.skipIf(!url)("phone clock", () => {
       },
       /** The owner writes into this run from another device, or from this app after a restart. */
       steer: async () => {
-        const { id: messageId } = await message({ digest: nativeCalendarDeviceDigest("other") });
+        const { id: messageId } = await message({ nativeCalendarDeviceDigest: "other" });
         const { userId, botId } = identity;
         await system.steeringMessage.create({
           data: { messageId, userId, botId, runId: run.id, claimedAt: new Date() },
         });
       },
-      offered: async () =>
-        runAsTenant(identity, async () =>
-          deviceAppsAvailable(
-            db.prisma,
-            run,
-            await db.prisma.message.findUnique({ where: { id: source.id } }),
-          ),
-        ),
-      ask: (operation: ClockOperation) =>
-        runAsTenant(identity, () => clockTool(ctx, call(operation))),
+      offered: () => runAsTenant(identity, () => deviceAppsAvailable(db.prisma, run, source)),
+      /** `meanwhile` runs after the call has looked for an earlier request. */
+      ask: (operation: ClockOperation, meanwhile?: () => Promise<unknown>) => {
+        const receivedOutsideMessage = async () => {
+          await meanwhile?.();
+          return trust.receivedOutsideMessage();
+        };
+        const own = { ...ctx, fence: run.leaseFence, trust: { receivedOutsideMessage } };
+        return runAsTenant(identity, () => clockTool(own as never, call(operation)));
+      },
       recover: () => runAsTenant(identity, () => recoverNativeWrite(ctx, call(timer))),
       /** The timer's request as an earlier attempt left it. */
-      leave: (status: "pending" | "claimed", expiresInMs: number) =>
-        system.nativeCalendarRequest.create({
+      leave: (status: string, expiresInMs: number, store = system) =>
+        store.nativeCalendarRequest.create({
           data: {
             id: calendarWriteKey(run.id, timer),
             runId: run.id,
-            userId: identity.userId,
-            spaceId: identity.spaceId,
-            sessionId,
-            deviceDigest,
+            ...session(),
             operation: timer,
             status,
             expiresAt: new Date(Date.now() + expiresInMs),
@@ -144,32 +148,26 @@ describe.skipIf(!url)("phone clock", () => {
     };
   }
 
-  /** The app reading its requests once, as it does on every reconnect. */
-  async function visit(perform: () => Promise<CalendarResponse>) {
-    const { userId, spaceId, botId } = identity;
-    const session = { userId, spaceId, sessionId, deviceDigest };
-    const deps = { prisma: db.prisma, events };
-    await runAsTenant(identity, () =>
-      serveNativeRequests({
-        deviceKey: "phone",
-        current: () => true,
-        pending: () => pendingNativeCalendar(db.prisma, session, botId),
-        prepare: async () => ({ perform }),
-        claim: (ids) => claimNativeCalendar(db.prisma, session, ids),
-        report: ({ response, ...ids }) => finishNativeCalendar(deps, session, ids, response),
-        failed: () => undefined,
-      }),
-    );
-  }
-
   async function whilePhoneAnswers<T>(
     asked: Promise<T>,
     perform: () => Promise<CalendarResponse>,
   ): Promise<T> {
     let settled = false;
     void asked.finally(() => (settled = true)).catch(() => undefined);
+    const deps = { prisma: db.prisma, events };
+    // The app reads its requests once on every reconnect.
     const answered = async () => {
-      await visit(perform);
+      await runAsTenant(identity, () =>
+        serveNativeRequests({
+          deviceKey: "phone",
+          current: () => true,
+          pending: () => pendingNativeCalendar(db.prisma, session(), identity.botId),
+          prepare: async () => ({ perform }),
+          claim: (ids) => claimNativeCalendar(db.prisma, session(), ids),
+          report: ({ response, ...ids }) => finishNativeCalendar(deps, session(), ids, response),
+          failed: () => undefined,
+        }),
+      );
       return settled;
     };
     await vi.waitUntil(answered, { timeout: 8_000 });
@@ -178,7 +176,7 @@ describe.skipIf(!url)("phone clock", () => {
 
   it("starts one timer however often the bot asks or the app reconnects", async () => {
     const chat = await start(["clock"]);
-    const clock = vi.fn(async () => ({ status: "ok" as const, data: { seconds: 1200 } }));
+    const clock = vi.fn(setsTimer);
     const sent = await whilePhoneAnswers(chat.ask(timer), clock);
     expect(sent).toMatchObject({ status: "sent_to_clock_app", seconds: 1200 });
     expect(JSON.stringify(sent)).toContain("does not report whether it was saved");
@@ -189,18 +187,11 @@ describe.skipIf(!url)("phone clock", () => {
     });
     expect(await chat.recover()).toEqual(sent);
     expect(clock).toHaveBeenCalledTimes(1);
-
-    const tea: ClockOperation = { ...timer, input: { seconds: 1200, label: "Tea" } };
-    const both = (await whilePhoneAnswers(Promise.all([chat.ask(tea), chat.ask(tea)]), clock)) as {
-      status: string;
-    }[];
-    expect(both.map(({ status }) => status).sort()).toEqual(["already_sent", "sent_to_clock_app"]);
-    expect(clock).toHaveBeenCalledTimes(2);
   });
 
   it("answers from the first request once another device or an outsider joins the run", async () => {
-    const chat = await start(["clock"]);
-    const clock = vi.fn(async () => ({ status: "ok" as const, data: { seconds: 1200 } }));
+    const chat = await start(["clock"], { trigger: "follow_up" });
+    const clock = vi.fn(setsTimer);
     const sent = await whilePhoneAnswers(chat.ask(timer), clock);
     const longer: ClockOperation = { ...timer, input: { seconds: 1800 } };
     for (const join of [chat.hearOutsider, chat.steer]) {
@@ -215,7 +206,7 @@ describe.skipIf(!url)("phone clock", () => {
   it("never sends again or claims success once the phone's answer is lost", async () => {
     const chat = await start(["clock"]);
     await chat.leave("claimed", 300);
-    const clock = vi.fn(async () => ({ status: "ok" as const, data: { seconds: 1200 } }));
+    const clock = vi.fn(setsTimer);
     for (let i = 0; i < 2; i += 1) {
       expect(await whilePhoneAnswers(chat.ask(timer), clock)).toMatchObject({
         status: "uncertain",
@@ -225,30 +216,59 @@ describe.skipIf(!url)("phone clock", () => {
       await chat.steer();
     }
     expect(clock).not.toHaveBeenCalled();
-
-    const other = await start(["clock"]);
-    const broken = vi.fn().mockRejectedValue(new Error("lost"));
-    for (let i = 0; i < 2; i += 1)
-      expect(await whilePhoneAnswers(other.ask(timer), broken)).toMatchObject({
-        status: "uncertain",
-      });
-    expect(broken).toHaveBeenCalledTimes(1);
   });
 
   it("can be asked again after the phone set nothing", async () => {
     const chat = await start(["clock"], { trigger: "follow_up" });
-    const hidden = async () => ({ status: "unavailable" as const });
-    expect(await whilePhoneAnswers(chat.ask(timer), hidden)).toMatchObject({
+    expect(await chat.offered()).toEqual(["clock"]);
+    expect(await whilePhoneAnswers(chat.ask(timer), opensNothing)).toMatchObject({
       status: "unavailable",
       error: expect.stringContaining("Nothing was set"),
     });
     const missed = await start(["clock"]);
     await missed.leave("pending", -1);
-    const clock = async () => ({ status: "ok" as const, data: { seconds: 1200 } });
     for (const { ask } of [chat, missed])
-      expect(await whilePhoneAnswers(ask(timer), clock)).toMatchObject({
+      expect(await whilePhoneAnswers(ask(timer), setsTimer)).toMatchObject({
         status: "sent_to_clock_app",
       });
+  });
+
+  it.each([
+    ["late", "already_sent"],
+    ["late", "uncertain"],
+    ["replaced", "already_sent"],
+  ])("keeps what was set behind a %s worker's back: %s", async (kind, status) => {
+    const { run, ask } = await start(["clock"]);
+    await whilePhoneAnswers(ask(timer), opensNothing);
+    const clock = vi.fn(
+      status === "uncertain" ? () => Promise.reject(new Error("lost")) : setsTimer,
+    );
+    // It has read that failure when another call sets the timer.
+    const slow = ask(timer, async () => {
+      run.leaseFence = kind === "late" ? 1 : 2;
+      await system.run.update({ where: { id: run.id }, data: { leaseFence: run.leaseFence } });
+      await whilePhoneAnswers(ask(timer), clock);
+    });
+    if (kind === "late") expect(await whilePhoneAnswers(slow, clock)).toMatchObject({ status });
+    else await expect(slow).rejects.toThrow(RunHistoryWriteError);
+    expect(await whilePhoneAnswers(ask(timer), clock)).toMatchObject({ status });
+    expect(clock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["waiting", "made", "taken"])("joins a request %s as it asks", async (kind) => {
+    const chat = await start(["clock"]);
+    if (kind !== "made") await chat.leave("pending", kind === "taken" ? -1 : 9_000);
+    let asked = Promise.resolve<unknown>(undefined);
+    await system.$transaction(async (tx) => {
+      if (kind === "made") await chat.leave("pending", 9_000, tx as typeof system);
+      const where = { runId: chat.run.id };
+      const data = { status: "claimed", expiresAt: new Date(Date.now() + 900) };
+      if (kind === "taken") await tx.nativeCalendarRequest.updateMany({ where, data });
+      asked = chat.ask(timer);
+      await new Promise((done) => setTimeout(done, 300));
+    });
+    const status = kind === "taken" ? "uncertain" : "already_sent";
+    expect(await whilePhoneAnswers(asked, setsTimer)).toMatchObject({ status });
   });
 
   it("asks only a phone whose app said it can answer for the clock", async () => {
@@ -259,10 +279,10 @@ describe.skipIf(!url)("phone clock", () => {
     for (const chat of [
       await start(),
       await start(["health"]),
-      await start(["clock"], { digest }),
+      await start(["clock"], { nativeCalendarDeviceDigest: digest }),
       await start(["clock"], { trigger: "messaging" }),
       await start(["clock"], { trigger: "webhook" }),
-      await start(["clock"], { trigger: "follow_up", anonymous: true }),
+      await start(["clock"], { trigger: "follow_up", authorUserId: undefined }),
     ]) {
       expect(await chat.offered()).not.toContain("clock");
       expect(await chat.ask(timer)).toMatchObject({ status: "unavailable" });

@@ -113,30 +113,15 @@ describe.skipIf(!enabled)("message authors (PostgreSQL)", () => {
   });
 
   it("stores the apps the sending phone can answer for, and none without its device key", async () => {
-    const deps = {
-      prisma,
-      events: { notify },
-      jobs: { enqueue },
-      env: { agentRuntime: "scripted" },
-    } as unknown as RouterDeps;
+    const env = { agentRuntime: "scripted" };
+    const deps = { prisma, events: { notify }, jobs: { enqueue }, env } as unknown as RouterDeps;
     const { botId } = target as Extract<ThreadTarget, { kind: "bot" }>;
     const phone = { nativeCalendarDeviceKey: "phone" };
     const nativeDeviceApps = ["clock"];
-    for (const sent of [{ ...phone, nativeDeviceApps }, phone, { nativeDeviceApps }])
-      await runAsTenant(actor, () =>
-        sendAsUser(
-          deps,
-          actor,
-          {
-            ...sent,
-            botId,
-            text: "20 minute timer",
-            clientNonce: randomUUID(),
-          },
-          undefined,
-          "session",
-        ),
-      );
+    for (const sent of [{ ...phone, nativeDeviceApps }, phone, { nativeDeviceApps }]) {
+      const input = { ...sent, botId, text: "20 minute timer", clientNonce: randomUUID() };
+      await runAsTenant(actor, () => sendAsUser(deps, actor, input, undefined, "session"));
+    }
     const rows = await system.message.findMany({
       where: { threadId: target.threadId, role: "user" },
       orderBy: { seq: "asc" },

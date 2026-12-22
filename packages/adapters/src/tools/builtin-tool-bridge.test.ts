@@ -341,11 +341,8 @@ it("keeps device tools out of other chats and defers their schemas", () => {
     ]),
   );
   for (const groupId of [null, "group"]) {
-    const tools = selectBuiltinToolsForRun({
-      ...options,
-      groupId,
-      deviceApps: groupId ? deviceApps : [],
-    });
+    const apps = groupId ? deviceApps : [];
+    const tools = selectBuiltinToolsForRun({ ...options, groupId, deviceApps: apps });
     expect(tools.some((t) => names.includes(t.name))).toBe(false);
   }
   const phone = selectBuiltinToolsForRun({ ...options, deviceApps: ["clock", "health"] });

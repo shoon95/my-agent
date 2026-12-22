@@ -86,6 +86,7 @@ describe.skipIf(!url)("native device execution", () => {
     trigger = "user",
     nativeCalendarSessionId: string | null = sessionId,
     digest = deviceDigest,
+    nativeDeviceApps?: string[],
   ) {
     const source = await createThreadMessage(system, {
       threadId: identity.threadId,
@@ -94,6 +95,7 @@ describe.skipIf(!url)("native device execution", () => {
       blocks: [{ kind: "text", text: "Calendar fixture" }],
       nativeCalendarSessionId: nativeCalendarSessionId ?? undefined,
       nativeCalendarDeviceDigest: nativeCalendarSessionId ? digest : undefined,
+      nativeDeviceApps,
     });
     const task = await system.task.create({
       data: { ...identity, prompt: "Calendar fixture", status: "running" },
@@ -319,6 +321,53 @@ describe.skipIf(!url)("native device execution", () => {
         ),
       ).resolves.toEqual({ status: "unavailable" });
     }
+  });
+
+  it.each([
+    ["user", "phone", true],
+    ["follow_up", "phone", false],
+    ["follow_up", "Mac", true],
+  ])("lets a %s run from a %s ask for its calendar: %s", async (trigger, device, calendar) => {
+    const digest = device === "Mac" ? macDigest : deviceDigest;
+    const record = await run(trigger, sessionId, digest, ["clock"]);
+    const { userId, spaceId, botId, threadId } = identity;
+    const origin = { userId, spaceId, sessionId, deviceDigest: digest };
+    const deps = { prisma: db.prisma, events: { ...events, async *followSpaceChanges() {} } };
+    const { signal } = new AbortController();
+    const denied = { status: "denied" } as const;
+    const calendars = { action: "list_calendars", input: { source: "device" } } as const;
+    const timer = { action: "start_phone_timer", input: { seconds: 60 } } as const;
+    await runAsTenant(origin, async () => {
+      for (const asked of [calendars, operation, ...(device === "Mac" ? [] : [timer])]) {
+        // What it may not ask for is not served either when it is there all the same.
+        const allowed = calendar || asked === timer;
+        expect(await requestNativeCalendar(deps, record, lease, asked, signal)).toEqual({
+          status: allowed ? "expired" : "unavailable",
+        });
+        const [id, attemptId, runId] = [randomUUID(), randomUUID(), record.id];
+        const target = { id, runId, threadId, attemptId };
+        const expiresAt = new Date(Date.now() + 300_000);
+        const row = { ...origin, id, runId, status: "pending", operation: asked, expiresAt };
+        await system.nativeCalendarRequest.create({ data: row });
+        const listed = await pendingNativeCalendar(db.prisma, origin, botId);
+        const claimed = await claimNativeCalendar(db.prisma, origin, target);
+        const data = { status: "claimed", result: { attemptId }, expiresAt };
+        await system.nativeCalendarRequest.update({ where: { id }, data });
+        const steps = [
+          listed.some((row) => row.id === id),
+          Boolean(claimed),
+          Boolean(await claimNativeCalendar(db.prisma, origin, target)),
+          await finishNativeCalendar(deps, origin, target, denied),
+          Boolean(await nativeWriteReceipt(deps, record, id, signal, asked === timer)),
+        ];
+        expect(steps).toEqual(steps.map(() => allowed));
+        // Only a clock request that set nothing is made again.
+        if (calendar && asked === operation)
+          expect(await requestNativeCalendar(deps, record, lease, asked, signal, id)).toEqual(
+            denied,
+          );
+      }
+    });
   });
 
   it("keeps Mac apps off phone sessions", async () => {

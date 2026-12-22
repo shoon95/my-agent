@@ -1,1 +1,1 @@
-ALTER TABLE "messages" ADD COLUMN "nativeDeviceApps" TEXT[];
+ALTER TABLE "messages" ADD COLUMN "nativeDeviceApps" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

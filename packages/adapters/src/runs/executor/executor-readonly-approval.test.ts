@@ -516,11 +516,7 @@ function fixture({
       ),
       findUnique: vi.fn(async () =>
         sourceRole
-          ? {
-              role: sourceRole,
-              blocks: [{ kind: "text", text: prompt }],
-              nativeDeviceApps: [],
-            }
+          ? { role: sourceRole, blocks: [{ kind: "text", text: prompt }], nativeDeviceApps: [] }
           : null,
       ),
       findMany: vi.fn(async () => []),

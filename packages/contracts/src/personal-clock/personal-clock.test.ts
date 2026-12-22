@@ -13,9 +13,6 @@ it("takes either the day an alarm rings or the days it repeats", () => {
 
 it("reads the same days in any order as the same alarm", () => {
   const repeat = ["sunday", "saturday"];
-  expect(alarm({ repeat: ["saturday", "sunday", "saturday"] }).data).toEqual({
-    time: "07:00",
-    repeat,
-  });
-  expect(alarm({ repeat }).data).toEqual({ time: "07:00", repeat });
+  for (const days of [repeat, ["saturday", "sunday", "saturday"]])
+    expect(alarm({ repeat: days }).data).toEqual({ time: "07:00", repeat });
 });
