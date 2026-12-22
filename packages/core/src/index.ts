@@ -98,6 +98,7 @@ export * from "./deployment/compose-update.js";
 export * from "./deployment/env-flag.js";
 export * from "./deployment/self-update.js";
 export * from "./devices/serve-native-requests.js";
+export * from "./devices/signed-in-device-client.js";
 export * from "./devices/user-device-client.js";
 export * from "./integrations/app-connect.js";
 export * from "./integrations/cloud-agent.js";
