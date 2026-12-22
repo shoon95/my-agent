@@ -25,14 +25,28 @@ vi.mock("../platform/app-foreground", () => ({
 
 import { returnedFromPrompt } from "../platform/app-foreground";
 import type { Side } from "./face-to-face";
-import { halfOf, linesOf, newsOf, SITTING_MS, TURN_MS, useFaceToFace } from "./face-to-face";
+import {
+  halfOf,
+  linesOf,
+  newsOf,
+  SITTING_MS,
+  TURN_MS,
+  useFaceToFace,
+  useReadingPlace,
+} from "./face-to-face";
 
 let root: Root;
 let talk: ReturnType<typeof useFaceToFace>;
 let blocked: "call" | "voice" | undefined;
+let places: ReturnType<typeof useReadingPlace>[];
+const scrollTo = vi.fn<(side: Side, y: number) => void>();
 
 function Harness() {
   talk = useFaceToFace({ mine: "ko", theirs: "ja" }, blocked);
+  places = [
+    useReadingPlace("mine", talk, (y) => scrollTo("mine", y)),
+    useReadingPlace("theirs", talk, (y) => scrollTo("theirs", y)),
+  ];
   return null;
 }
 const draw = () => act(async () => root.render(<Harness />));
@@ -121,6 +135,33 @@ it("moves a half only to what is new to its reader", async () => {
   // The same alert in another language is not new.
   expect(await news(() => talk.choose("mine", "ja"))).toEqual([undefined, undefined]);
   expect(talk.languages).toEqual({ mine: "ja", theirs: "ko" });
+});
+
+it("scrolls to an earlier turn that is translated without being laid out again", async () => {
+  rpc.mockRejectedValueOnce(failure("offline"));
+  await say("mine");
+  await say("mine");
+  for (const { show, placed } of places) {
+    show({ content: 1000, view: 200 });
+    placed(0, 50);
+    placed(1, 300);
+  }
+  const again = deferred<object>();
+  rpc.mockReturnValueOnce(again.promise);
+  await act(async () => talk.retry(talk.turns[0]!));
+  scrollTo.mockClear();
+  await act(async () => again.resolve({ translation: "はい" }));
+  expect(scrollTo.mock.calls).toEqual([
+    ["mine", 50],
+    ["theirs", 50],
+  ]);
+  // Never past the end, and nowhere once the reader has scrolled away.
+  for (const { show } of places) show({ content: 230 });
+  expect(scrollTo.mock.lastCall).toEqual(["theirs", 30]);
+  scrollTo.mockClear();
+  for (const { show } of places) show({ news: undefined, top: undefined });
+  for (const { show } of places) show({ content: 1000 });
+  expect(scrollTo).not.toHaveBeenCalled();
 });
 
 it("stops listening after half an hour until someone goes on", async () => {

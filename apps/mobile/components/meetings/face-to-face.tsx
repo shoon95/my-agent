@@ -5,8 +5,8 @@ import { transcriptTime } from "@rakazo/core";
 import { mobileRadius, typeScale } from "@rakazo/ui-tokens";
 import { useKeepAwake } from "expo-keep-awake";
 import { useIsFocused, useRouter } from "expo-router";
-import { useLayoutEffect, useRef } from "react";
-import type { LayoutChangeEvent, ScrollViewInstance } from "react-native";
+import { useRef } from "react";
+import type { ScrollViewInstance } from "react-native";
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -15,7 +15,13 @@ import { getActiveUiLocale } from "../../lib/i18n/i18n";
 import { useFloatingHeaderInset } from "../../lib/layout/floating-header";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import type { Side, Talk } from "../../lib/meetings/face-to-face";
-import { halfOf, linesOf, newsOf, TURN_MS, useFaceToFace } from "../../lib/meetings/face-to-face";
+import {
+  halfOf,
+  linesOf,
+  TURN_MS,
+  useFaceToFace,
+  useReadingPlace,
+} from "../../lib/meetings/face-to-face";
 import { INTERPRETER_PHRASES } from "../../lib/meetings/interpreter-phrases";
 import { useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
@@ -63,8 +69,6 @@ function KeepAwake() {
   return null;
 }
 
-type Place = { news?: ReturnType<typeof newsOf>; top?: number; content: number; view: number };
-
 function Half({ side, talk }: { side: Side; talk: Talk }) {
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
@@ -74,28 +78,9 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
   // The clock is behind until its first tick.
   const left = since === undefined ? undefined : Math.min(TURN_MS, since + TURN_MS - now);
 
-  // What is new is shown from its top, as a long turn is read from its beginning. Any other change,
-  // or scrolling away from it, leaves the reader where they are.
-  const seen = useRef(talk);
-  const place = useRef<Place>({ content: 0, view: 0 });
-  // A turn that keeps its size is not laid out again. An alert is new each time, so it always is.
-  const tops = useRef(new Map<Place["news"], number>());
-  useLayoutEffect(() => {
-    const news = newsOf(side, seen.current, talk);
-    show({ news, top: tops.current.get(news) });
-    seen.current = talk;
-  }, [talk.turns, reason]);
-  function show(changed: Partial<Place>) {
-    const { top, content, view } = Object.assign(place.current, changed);
-    // Not laid out yet, or nothing new.
-    if (top === undefined) return;
-    // iOS scrolls past the end when asked to.
-    scroll.current?.scrollTo({ y: Math.max(0, Math.min(top, content - view)), animated: false });
-  }
-  function placed(item: Place["news"], { nativeEvent }: LayoutChangeEvent) {
-    if (item !== "alert") tops.current.set(item, nativeEvent.layout.y);
-    if (item === place.current.news) show({ top: nativeEvent.layout.y });
-  }
+  const { show, placed } = useReadingPlace(side, talk, (y) =>
+    scroll.current?.scrollTo({ y, animated: false }),
+  );
 
   return (
     <View style={[styles.half, side === "theirs" && styles.turned]}>
@@ -123,7 +108,7 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
           return (
             <View
               key={turn.id}
-              onLayout={(event) => placed(turn.id, event)}
+              onLayout={({ nativeEvent }) => placed(turn.id, nativeEvent.layout.y)}
               style={[styles.said, own && styles.own]}
             >
               <Text
@@ -154,7 +139,7 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
         {alert ? (
           <Text
             key={reason}
-            onLayout={(event) => placed("alert", event)}
+            onLayout={({ nativeEvent }) => placed("alert", nativeEvent.layout.y)}
             accessibilityRole="alert"
             accessibilityLanguage={language}
             style={[styles.alert, talk.expired && styles.quiet]}

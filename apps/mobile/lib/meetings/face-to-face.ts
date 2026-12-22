@@ -2,7 +2,7 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { InterpreterLanguage } from "@rakazo/contracts";
 import { AI_CONSENT_REQUIRED, INTERPRETER_MAX_CHARS } from "@rakazo/contracts";
 import { errorCode, errorStatus, requestDeadline, VOICE_RESPONSE_TIMEOUT_MS } from "@rakazo/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ApiRequestContext } from "../api/api";
 import { captureApiRequestContext, rpc } from "../api/api";
 import { errorText } from "../api/user-error";
@@ -227,6 +227,37 @@ export function newsOf(side: Side, before: Talk, after: Talk) {
   };
   const old = (id: number) => before.turns.find((turn) => turn.id === id);
   return after.turns.findLast((turn) => readable(turn) > readable(old(turn.id)))?.id;
+}
+
+type Place = { news?: ReturnType<typeof newsOf>; top?: number; content: number; view: number };
+
+/**
+ * Where a half is scrolled to. What is new is shown from its top, as a long turn is read from its
+ * beginning. Any other change, or scrolling away from it, leaves the reader where they are.
+ */
+export function useReadingPlace(side: Side, talk: Talk, scrollTo: (y: number) => void) {
+  const { reason } = halfOf(talk, side);
+  const seen = useRef(talk);
+  const place = useRef<Place>({ content: 0, view: 0 });
+  // A turn that keeps its size is not laid out again. An alert is new each time, so it always is.
+  const tops = useRef(new Map<Place["news"], number>());
+  useLayoutEffect(() => {
+    const news = newsOf(side, seen.current, talk);
+    show({ news, top: tops.current.get(news) });
+    seen.current = talk;
+  }, [talk.turns, reason]);
+  function show(changed: Partial<Place>) {
+    const { top, content, view } = Object.assign(place.current, changed);
+    // Not laid out yet, or nothing new.
+    if (top === undefined) return;
+    // iOS scrolls past the end when asked to.
+    scrollTo(Math.max(0, Math.min(top, content - view)));
+  }
+  function placed(item: Place["news"], top: number) {
+    if (item !== "alert") tops.current.set(item, top);
+    if (item === place.current.news) show({ top });
+  }
+  return { show, placed };
 }
 
 /** One turn as a half shows it: the line its reader can read, then the other person's. */
