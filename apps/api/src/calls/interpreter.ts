@@ -15,6 +15,7 @@ import { INTERPRETER_LANGUAGES } from "@rakazo/contracts";
 import {
   ClientError,
   deadlineSignal,
+  HOSTED_MODEL_CREDITS_REQUIRED_ERROR,
   MISSING_MODEL_RUN_ERROR,
   normalizeRunError,
 } from "@rakazo/core";
@@ -156,7 +157,11 @@ function needsConnection(error: unknown) {
     error instanceof ModelConnectionGoneError ||
     isRetiredModelCredentialError(error) ||
     (error instanceof Error &&
-      [MISSING_MODEL_RUN_ERROR, PINNED_PROVIDER_NOT_CONNECTED].includes(error.message))
+      [
+        MISSING_MODEL_RUN_ERROR,
+        PINNED_PROVIDER_NOT_CONNECTED,
+        HOSTED_MODEL_CREDITS_REQUIRED_ERROR,
+      ].includes(error.message))
   );
 }
 

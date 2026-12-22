@@ -1,7 +1,11 @@
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
 import * as adapters from "@rakazo/adapters";
 import { appContract, INTERPRETER_MAX_CHARS } from "@rakazo/contracts";
-import { ClientError, MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
+import {
+  ClientError,
+  HOSTED_MODEL_CREDITS_REQUIRED_ERROR,
+  MISSING_MODEL_RUN_ERROR,
+} from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createInterpreter } from "./interpreter.js";
@@ -17,7 +21,7 @@ const small = { provider: "fixture", modelId: "small", credentialId: "credential
 
 function fixture(
   reply: (request: AgentRunRequest, signal?: AbortSignal) => string | Promise<string>,
-  options: { small?: typeof small | null; locked?: boolean } = {},
+  options: { small?: typeof small | null; locked?: boolean; noPlan?: boolean } = {},
 ) {
   vi.spyOn(adapters, "mainProviderReviewModel").mockResolvedValue(
     options.small === undefined ? small : options.small,
@@ -39,6 +43,7 @@ function fixture(
       findUnique: async () =>
         options.locked ? { modelProvider: "fixture", modelId: "main", allowedTools: [] } : null,
     },
+    spaceMember: { findUnique: async () => null },
   } as unknown as PrismaClient;
   const resolveModel = vi.fn(async () => ({ provider: "fixture", id: "main" }));
   const resolveConnectedModel = vi.fn(
@@ -48,7 +53,12 @@ function fixture(
     }),
   );
   const interpret = createInterpreter(
-    { prisma, secrets: { load: vi.fn() }, executor: { resolveModel, resolveConnectedModel } },
+    {
+      prisma,
+      secrets: { load: vi.fn() },
+      executor: { resolveModel, resolveConnectedModel },
+      modelCreditsEnabled: options.noPlan,
+    },
     { run } as unknown as AgentRuntime,
   );
   return { interpret, run, createMany, resolveModel, resolveConnectedModel };
@@ -116,10 +126,21 @@ describe("face-to-face interpreter", () => {
     expect(resolveConnectedModel).not.toHaveBeenCalled();
   });
 
+  it("asks for a plan before any model is chosen where the server sells credits", async () => {
+    const { interpret, run, resolveModel, resolveConnectedModel } = fixture(() => "", {
+      noPlan: true,
+    });
+    const error = await refusal(interpret(actor, turn));
+    expect(error.kind).toBe("FORBIDDEN");
+    for (const call of [run, resolveModel, resolveConnectedModel])
+      expect(call).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["there is no connection", new Error(MISSING_MODEL_RUN_ERROR)],
     ["the connection was removed", new Error(adapters.PINNED_PROVIDER_NOT_CONNECTED)],
     ["the connection's key is gone", new adapters.ModelConnectionGoneError("Connect it again.")],
+    ["an own-key plan has no key", new Error(HOSTED_MODEL_CREDITS_REQUIRED_ERROR)],
     ["the login has expired", new adapters.RetiredModelCredentialError("Connect it again.")],
     ["the login cannot run the model", new adapters.UnavailableModelForAuthError()],
   ])("asks for a model connection when %s", async (_case, reason) => {
