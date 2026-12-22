@@ -174,6 +174,7 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   MarkdownLongPressContext: createContext(undefined),
   ChatMarkdown: ({ children }: { children: string }) => <p>{children}</p>,
   withBlockMentions: <T,>(blocks: T) => blocks,
+  markdownCodeBlocks: () => [],
   useNativeLinkConfirm: () => linkConfirm,
   useLinkFavicon: () => ({ icon: null, unusable: () => undefined }),
   // Most cases read as someone who turned on loading web images.
@@ -182,6 +183,11 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   markRemoteImageLoaded: (href: string) => loadedImages.add(href),
 }));
 
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("../messages/message-action-menu", () => ({ presentMessageMenu: vi.fn() }));
+vi.mock("../messages/message-context-menu", () => ({
+  MessageContextMenu: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("../messages/message-caption", () => ({
   MessageCaption: ({ text }: { text: string }) => <span>{text}</span>,
 }));
@@ -267,6 +273,7 @@ import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
 import { PendingApprovalsScreen } from "../inbox/pending-approvals";
 import { MessageBubble } from "./message-bubble";
+import { MessageRow } from "./message-row";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
@@ -274,6 +281,7 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
   return (
     <MessageBubble
       botId="bot-1"
+      approvalTarget={props.groupId ? { groupId: props.groupId } : { botId: "bot-1" }}
       bots={[]}
       showBotSenderName={false}
       canAnswer={false}
@@ -285,6 +293,40 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
       onPreviewImage={() => undefined}
       onOpenPeerChat={() => undefined}
       actionProps={{}}
+      {...props}
+    />
+  );
+}
+
+type RowProps = ComponentProps<typeof MessageRow>;
+
+function Row(props: Partial<RowProps> & Pick<RowProps, "message">) {
+  return (
+    <MessageRow
+      actions={{} as RowProps["actions"]}
+      botId="bot-1"
+      bubbleBotId="bot-1"
+      sideThreadId={undefined}
+      showBotSenderName={false}
+      bots={[]}
+      readOnly={false}
+      onCall={false}
+      canAnswer
+      canDismiss={false}
+      viewerId="me"
+      highlighted={false}
+      separator={false}
+      headerAdjacent={false}
+      unreadDivider={false}
+      markedUnread={false}
+      replyAuthor=""
+      waitingForUser={false}
+      inGroup={false}
+      columnWidth={393}
+      enableJump={false}
+      index={0}
+      selecting={false}
+      selected={false}
       {...props}
     />
   );
@@ -1225,6 +1267,25 @@ describe("thread cards", () => {
     const body = { ...target, messageId: "card-1", ...input };
     await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
   });
+
+  it.each([
+    ["threads/redoApproval", missed, { text: "Do it again" }],
+    ["threads/answer", draft, sent],
+  ])(
+    "sends a card's button in a side chat with %s, to the side chat",
+    async (path, block, input) => {
+      const message = {
+        id: "card-1",
+        role: "bot",
+        runId: "run-1",
+        blocks: [block],
+      } as MobileMessage;
+      act(() => root.render(<Row message={message} sideThreadId="side-1" />));
+      act(() => container.querySelector("button")?.click());
+      const body = { ...side, messageId: "card-1", ...input };
+      await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
+    },
+  );
 
   it("ignores a tap meant for the approval that just left, answered here or elsewhere", async () => {
     vi.useFakeTimers();

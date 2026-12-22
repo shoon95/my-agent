@@ -271,8 +271,8 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName: boolean;
   bots: MobileBot[];
   groupId?: string;
-  /** Where the message's approval is answered, when not simply this bot's or group's chat. */
-  approvalTarget?: ApprovalTarget;
+  /** The chat an approval here is answered in: a side chat is not the bot's own. */
+  approvalTarget: ApprovalTarget;
   message: MobileMessage;
   members?: MobileSnapshot["members"];
   canAnswer: boolean;
@@ -501,7 +501,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 block={askBlock}
                 messageId={message.id}
                 runId={message.runId}
-                target={approvalTarget ?? artifactTarget}
+                target={approvalTarget}
                 canAnswer={canAnswer}
               />
             ) : isUndoableChange(askBlock) ? (
@@ -611,7 +611,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
         <ApprovalRedo
           block={askBlock}
           viewerId={viewerId}
-          target={approvalTarget ?? artifactTarget}
+          target={approvalTarget}
           messageId={message.id}
         />
         {appConnectBlocks.map((block, index) => (
