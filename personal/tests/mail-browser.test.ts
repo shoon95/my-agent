@@ -6,7 +6,7 @@ import {
   originalMailInstructions,
 } from "../src/mail-browser.prompt";
 
-function fixture(userId: string) {
+export function fixture(userId: string) {
   const bot = {
     id: "bot-stub",
     threadId: "private-chat",
@@ -75,6 +75,7 @@ function fixture(userId: string) {
         return screen;
       case "computer/input":
         return { ok: true };
+      case "computer/stop":
       case "computer/release":
         machine.controlHolder = "none";
         return { ok: true };

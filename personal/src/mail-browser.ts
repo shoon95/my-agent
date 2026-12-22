@@ -7,11 +7,14 @@ import {
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { Problem } from "./domain";
+import { connectNaver } from "./naver-connect";
+import type { Browse, Control } from "./naver-page";
 
 // Each call acts as the same verified person in the same Space. No password, page
-// content or account session is kept here. The screen is the original core viewer.
+// content or account session is kept here. An issued app password only passes through
+// to the phone that asked for it. The screen is the original core viewer.
 type Payload = Record<string, unknown>;
-type Core = (method: string, arg?: Payload) => Promise<unknown>;
+export type Core = (method: string, arg?: Payload) => Promise<unknown>;
 const id = z.string().min(1);
 const spaceSchema = z.object({ current: z.object({ id }) });
 const membersSchema = z.object({
@@ -116,6 +119,7 @@ const sites = {
   map: "https://map.naver.com/",
 } as const;
 export function naverRequest(view: unknown, nonce: unknown) {
+  if (view === "imap" || view === "password") return { connect: view } as const;
   if (view === "setup" || view === "agenda" || view === "booking") {
     if (typeof nonce !== "string" || !z.uuid().safeParse(nonce).success)
       throw new Problem("요청 번호를 확인해 주세요.");
@@ -143,7 +147,12 @@ export async function openMailBrowser(
   mobile: boolean,
   isOpen = () => true,
   request = naverRequest(undefined, undefined),
+  pages?: (control: Control) => Browse,
 ) {
+  // 앱이 90초에 요청을 끊으므로 화면을 치우고 돌려줄 시간을 남기고 멈춘다.
+  const budget = AbortSignal.timeout(60000);
+  if (request.connect && (!mobile || !pages))
+    throw new Problem("네이버 연결은 휴대폰 앱에서 진행해 주세요.");
   if (pending.has(account))
     throw new Problem("이미 네이버 메일을 열고 있어요.");
   pending.add(account);
@@ -284,10 +293,6 @@ export async function openMailBrowser(
       );
       return { ...target, spaceId, taskId: receipt.taskId };
     }
-    const mailboxURL = sites[request.site];
-    const loginURL =
-      "https://nid.naver.com/nidlogin.login?url=" +
-      encodeURIComponent(mailboxURL);
     const { leaseId } = z
       .object({ leaseId: id })
       .parse(
@@ -321,6 +326,31 @@ export async function openMailBrowser(
         check.mode !== "dedicated"
       )
         throw new Problem(busy);
+      if (request.connect) {
+        const result = await connectNaver({
+          connect: request.connect,
+          core,
+          browse: pages!({
+            account,
+            space: spaceId,
+            bot: b.id,
+            lease: leaseId,
+          }),
+          botId: b.id,
+          leaseId,
+          isOpen,
+          signal: budget,
+        });
+        // 화면을 넘길 때는 제어권을 쥔 채 돌려주고 앱이 그 화면을 연다.
+        if (result.state === "handoff")
+          return { ...result, botId: b.id, spaceId, leaseId };
+        await core("computer/release", { ...target, leaseId }).catch(() => {});
+        return result;
+      }
+      const mailboxURL = sites[request.site];
+      const loginURL =
+        "https://nid.naver.com/nidlogin.login?url=" +
+        encodeURIComponent(mailboxURL);
       for (const [kind, payload] of [
         ["key", { key: "ctrl+l" }],
         ["clipboard", { text: initial ? loginURL : mailboxURL }],
