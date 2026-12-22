@@ -1330,7 +1330,7 @@ test("prepared materials, suggestions and follow-up ideas are saved together wit
 });
 
 test("scheduled assessment includes fresh mail on the first pass even with an overlapping tick", async (t) => {
-  // Just before 9, 13, 17 or 21 o'clock the last check below would run the next review.
+  // 9, 13, 17, 21시 직전에는 맨 아래 확인이 다음 정기 확인을 실제로 돌린다.
   t.mock.timers.enable({
     apis: ["Date"],
     now: Date.parse("2026-12-22T10:00:00+09:00"),
