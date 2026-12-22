@@ -64,6 +64,8 @@ import {
   routineRunToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
 import {
+  USER_COMPUTER_ACT_TOOL,
+  USER_COMPUTER_OBSERVE_TOOL,
   USER_COMPUTER_SCREEN_TOOLS,
   USER_COMPUTER_SHELL_TOOL,
   USER_COMPUTER_TOOLS,
@@ -335,6 +337,7 @@ export function selectBuiltinToolsForRun(options: {
     };
     const names = new Set(selectBuiltinToolsForRun(webhook).map(({ name }) => name));
     names.add(redoneAction);
+    if (redoneAction === USER_COMPUTER_OBSERVE_TOOL) names.delete(USER_COMPUTER_ACT_TOOL);
     return selectBuiltinToolsForRun(own).filter(({ name }) => names.has(name));
   }
   const disabled = disabledBuiltinToolSet(options.disabledBuiltinTools);

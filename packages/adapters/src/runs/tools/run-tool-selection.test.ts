@@ -284,8 +284,9 @@ describe("selectBuiltinToolsForRun", () => {
     expect(again("place_call")).toEqual(["place_call"]);
     expect(again("phone_app_usage")).toEqual(["phone_app_usage"]);
     expect(again("user_computer_shell")).toEqual(["user_computer_list", "user_computer_shell"]);
-    // Acting on a screen needs a look at it first, so both screen tools come together.
-    const screen = ["user_computer_act", "user_computer_list", "user_computer_observe"];
-    expect(again("user_computer_act")).toEqual(screen);
+    // Acting on a screen needs a look at it first; a look needs no control of it.
+    const look = ["user_computer_list", "user_computer_observe"];
+    expect(again("user_computer_observe")).toEqual(look);
+    expect(again("user_computer_act")).toEqual(["user_computer_act", ...look]);
   });
 });
