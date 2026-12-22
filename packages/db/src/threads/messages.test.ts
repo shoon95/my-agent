@@ -377,4 +377,23 @@ describe("loadRunHistoryMessages", () => {
     expect(runFindMany).toHaveBeenCalledOnce();
     expect(loaded[0]?.toolHistory).toBeNull();
   });
+
+  it("keeps only the outside mark of a reply that is not this bot's own", async () => {
+    const steps = [{ tool: "web_search", calls: [{ result: "Private" }] }];
+    const row = (id: string, runId: string | null, readOutside?: true) => ({
+      ...{ id, runId, seq: 1, botId: "bot-2", role: "bot", blocks: [] },
+      toolHistory: JSON.stringify({ steps, transcript: "Private", readOutside }),
+    });
+    const rows = [row("read", "run-1", true), row("own", "run-1"), row("posted", null, true)];
+    const prisma = {
+      message: { findMany: async () => rows },
+      run: { findMany: async () => [{ id: "run-1", userId: "user-1" }] },
+    } as unknown as PrismaClient;
+    const run = { id: "run-2", threadId: "t-1", botId: "bot-1", userId: "user-1" };
+    const loaded = await loadRunHistoryMessages(prisma, run, 10);
+    const mark = '{"steps":[],"readOutside":true}';
+    expect(Object.fromEntries(loaded.map((m) => [m.id, m.toolHistory]))).toEqual({
+      ...{ read: mark, own: null, posted: mark },
+    });
+  });
 });

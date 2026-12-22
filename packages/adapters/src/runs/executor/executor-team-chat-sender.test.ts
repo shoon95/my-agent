@@ -345,8 +345,8 @@ async function teamChatRun(input: {
           );
         },
       ),
-      findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-        externalMessages.filter((message) => where.id.in.includes(message.id)),
+      findMany: vi.fn(async ({ where }: { where: { id?: { in: string[] } } }) =>
+        externalMessages.filter((message) => where.id?.in.includes(message.id)),
       ),
     },
     messagingInstallation: {
@@ -369,6 +369,9 @@ async function teamChatRun(input: {
     request = next;
     yield { type: "done" as const, text: "Done" };
   });
+  const finalizeRun = vi.fn(async (_input: { readOutside?: true }) => ({
+    continuationRunId: null,
+  }));
   const executor = createRunExecutor(
     executorDeps({
       deploymentModelKey: "fixture-model-key",
@@ -397,7 +400,7 @@ async function teamChatRun(input: {
         append: vi.fn(async () => undefined),
         notify: vi.fn(async () => undefined),
         pauseRunForInput: vi.fn(async () => true),
-        finalizeRun: vi.fn(async () => ({ continuationRunId: null })),
+        finalizeRun,
       },
     }),
   );
@@ -414,6 +417,7 @@ async function teamChatRun(input: {
     sawPrivateReply: JSON.stringify(request.history).includes(PRIVATE_REPLY),
     sawChannelHistory: JSON.stringify(request.history).includes(CHANNEL_HISTORY),
     toldNonOwner: context.includes("someone other than your owner"),
+    readOutside: finalizeRun.mock.lastCall?.[0].readOutside ?? false,
   };
 }
 
@@ -430,6 +434,7 @@ describe("team chat runs from people other than the owner", () => {
     expect(result.sawOwnerState).toBe(false);
     expect(result.sawOwnerToolResult).toBe(false);
     expect(result.toldNonOwner).toBe(true);
+    expect(result.readOutside).toBe(true);
     for (const tool of ownerOnlyTools) expect(result.tools).not.toContain(tool);
     expect(result.tools).toContain("web_fetch");
   });
@@ -456,6 +461,7 @@ describe("team chat runs from the owner", () => {
     expect(result.sawOwnerState).toBe(true);
     expect(result.sawOwnerToolResult).toBe(true);
     expect(result.toldNonOwner).toBe(false);
+    expect(result.readOutside).toBe(false);
     for (const tool of ownerOnlyTools) expect(result.tools).toContain(tool);
   });
 });

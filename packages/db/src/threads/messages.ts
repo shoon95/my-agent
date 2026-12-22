@@ -247,13 +247,13 @@ async function earlierRoutineResults(
 /**
  * Keeps a reply's tool history only for runs of the same bot started by the same person: in a
  * shared space another member's run of the bot sees the reply as everyone does, never what its
- * tools read (an owner's inbox, say).
+ * tools read (an owner's inbox, say). That the reply followed outside content stays known.
  */
 async function withOwnToolHistory<
   M extends { runId: string | null; botId: string | null; toolHistory: string | null },
 >(prisma: PrismaClient, run: { botId: string; userId: string }, messages: M[]): Promise<M[]> {
+  if (!messages.some((m) => m.toolHistory)) return messages;
   const runIds = [...new Set(messages.flatMap((m) => (m.toolHistory && m.runId ? [m.runId] : [])))];
-  if (!runIds.length) return messages;
   const owners = new Map(
     (
       await prisma.run.findMany({
@@ -264,9 +264,18 @@ async function withOwnToolHistory<
   );
   return messages.map((m) =>
     m.toolHistory && !(m.botId === run.botId && m.runId && owners.get(m.runId) === run.userId)
-      ? { ...m, toolHistory: null }
+      ? { ...m, toolHistory: outsideMarkOnly(m.toolHistory) }
       : m,
   );
+}
+
+function outsideMarkOnly(toolHistory: string): string | null {
+  try {
+    const kept = JSON.parse(toolHistory) as { readOutside?: unknown } | null;
+    return kept?.readOutside === true ? JSON.stringify({ steps: [], readOutside: true }) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

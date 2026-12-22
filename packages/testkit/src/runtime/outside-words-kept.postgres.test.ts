@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeWebProvider } from "@rakazo/adapters";
 import { deferred } from "@rakazo/core/test-async";
-import { handQueuedRunToWorkingRun } from "@rakazo/db";
+import { createThreadMessage, handQueuedRunToWorkingRun } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
 import { sessionCookieHeader } from "../index.js";
@@ -84,6 +84,7 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
       };
       const botId = await newBot("Scout");
       const prisma = asSystem(handles.prisma);
+      const { spaceId } = await prisma.bot.findUniqueOrThrow({ where: { id: botId } });
       const settled = (where: object) =>
         expect
           .poll(
@@ -92,9 +93,11 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
             { timeout: 15_000, interval: 50 },
           )
           .not.toMatch(/queued|running|undefined/);
-      const askBot = async (to: string, ...responses: ModelEmulatorResponse[]) => {
+      type Chat = string | { groupId: string };
+      const chatOf = (to: Chat) => (typeof to === "string" ? { botId: to } : to);
+      const askBot = async (to: Chat, ...responses: ModelEmulatorResponse[]) => {
         chat = responses;
-        const sent = { botId: to, text: "Hello." };
+        const sent = { ...chatOf(to), text: "Hello." };
         const { runId } = await rpc<{ runId: string }>("threads/send", sent);
         await settled({ id: runId });
         return prisma.run.findUniqueOrThrow({ where: { id: runId } });
@@ -109,16 +112,16 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
         return call("schedule_create", { name: randomUUID(), prompt: "Write.", ...when });
       };
       /** Whether the next turn waits for approval of an action a chat without outside words takes. */
-      const nextTurnAsks = async (of = botId) => {
+      const nextTurnAsks = async (of: Chat = botId, to = chatOf(of)) => {
         // A run another one woke would take this turn's answers.
-        const active = { status: { in: ["queued", "leased", "running"] } };
+        const active = { spaceId, status: { in: ["queued", "leased", "running"] } };
         await expect
           .poll(() => prisma.run.count({ where: active }), { timeout: 15_000, interval: 50 })
           .toBe(0);
         const next = await askBot(of, schedule(), quiet);
         expect(JSON.stringify(model.requests.at(-1))).toContain(QUOTE);
-        await rpc("threads/stop", { botId: of });
-        await rpc("threads/clear", { botId: of });
+        await rpc("threads/stop", to);
+        await rpc("threads/clear", to);
         return next.status === "waiting_input";
       };
       /** Runs the turn's one approved action. */
@@ -243,6 +246,46 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
         await settled({ botId: peerId, trigger: "bot_message" });
         expect.soft(await nextTurnAsks(peerId), `told after ${read().name}`).toBe(asks);
         await rpc("threads/clear", { botId });
+      }
+
+      // A group's next member reads what the one before it passed on, and a new bot its first task.
+      const { id: groupId } = await rpc<{ id: string }>("groups/create", {
+        ...{ name: "Trip", botIds: [botId, peerId] },
+      });
+      const inGroup = (id: string) => ({ groupId, mentions: [{ kind: "bot", id }] });
+      for (const [read, asks] of [
+        [web, true],
+        [calculate, false],
+      ] as const) {
+        const next = { bot_id: peerId, message: QUOTE };
+        await askBot(inGroup(botId), read(), call("handoff_to_bot", next), quiet);
+        await settled({ botId: peerId, trigger: "follow_up" });
+        const asked = await nextTurnAsks(inGroup(peerId), { groupId });
+        expect.soft(asked, `handed over after ${read().name}`).toBe(asks);
+
+        const name = `Child ${read().name}`;
+        const made = await ask(read(), use("spawn_bot", { name, prompt: QUOTE }), quiet);
+        if (made.status === "waiting_input") await approve(made.id);
+        const child = await prisma.bot.findFirstOrThrow({
+          where: { parentBotId: botId },
+          orderBy: { createdAt: "desc" },
+        });
+        await settled({ botId: child.id, trigger: "spawn" });
+        expect.soft(await nextTurnAsks(child.id), name).toBe(asks);
+        await rpc("threads/clear", { botId });
+      }
+
+      // Other people's words from a connected chat app, or an agent in another Space.
+      const { id: threadId } = await prisma.thread.findUniqueOrThrow({ where: { botId } });
+      const person = { provider: "whatsapp", channelId: "c", fromAddress: "+1", fromLabel: "Kim" };
+      const agent = { fromBotId: "elsewhere", fromBotName: "Visitor" };
+      for (const from of [
+        { kind: "channel_message" as const, ...person },
+        { kind: "bot_message_received" as const, ...agent },
+      ]) {
+        const blocks = [{ ...from, text: QUOTE, hop: 0 }];
+        await createThreadMessage(prisma, { threadId, role: "user", blocks });
+        expect.soft(await nextTurnAsks(), from.kind).toBe(true);
       }
     } finally {
       await stop?.();

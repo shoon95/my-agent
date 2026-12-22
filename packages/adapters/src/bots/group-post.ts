@@ -118,6 +118,7 @@ export async function postToGroup(
         blocks,
         botId: run.botId,
         clientNonce,
+        readOutside: runLeaseFor(deps, run.id)?.readOutside,
       });
       const event = await appendEventInTransaction(tx, {
         spaceId: run.spaceId,

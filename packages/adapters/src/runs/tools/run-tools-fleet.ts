@@ -229,6 +229,7 @@ export const fleetTools: ToolHandlers = {
       description: args.description ? String(args.description) : undefined,
       instructions: args.instructions ? String(args.instructions) : undefined,
       prompt: args.prompt ? String(args.prompt) : undefined,
+      readOutside: deps.runLease?.readOutside,
       computerMode,
     });
     if ("error" in spawned) return call.finish(spawned);

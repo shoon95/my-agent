@@ -130,7 +130,7 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
     people,
   );
   const wokeWithOutside = replaysToolHistory
-    ? await outsideWakeMessages(deps.prisma, readable)
+    ? await outsideWakeMessages(deps.prisma, readable, thread.externalConversationId)
     : new Set<string>();
   const threadContext = threadContextForRun(
     run.trigger,
@@ -165,11 +165,8 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
               );
         // The turn exactly as this bot's model was sent it, so the next request extends it. In a
         // group, what tools returned and the bot wrote may not pose as a speaker either.
-        const kept =
-          m.role === "bot" && !speaker && replaysToolHistory
-            ? parsedToolHistory(m.toolHistory)
-            : undefined;
-        const stored = partial ? undefined : kept?.transcript;
+        const kept = replaysToolHistory ? parsedToolHistory(m.toolHistory) : undefined;
+        const stored = partial || speaker ? undefined : kept?.transcript;
         const transcript =
           stored && speakers
             ? mapTurnTranscript(stored, (value, kind) =>

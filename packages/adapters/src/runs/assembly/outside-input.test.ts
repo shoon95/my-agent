@@ -51,18 +51,27 @@ describe("inputIsOutside", () => {
     await expect(own.check(HELPER_RESULT_TRIGGER)).resolves.toBe(false);
     await expect(own.check("bot_message", "", peer)).resolves.toBe(false);
   });
+
+  it("counts a message from an agent in another Space, which names no message it was sent as", async () => {
+    await expect(sent(null).check("bot_message", "", {})).resolves.toBe(true);
+  });
 });
 
 it("marks the messages that woke the bot by the same rule", async () => {
   const text = (value: string) => ({ kind: "text", text: value });
   const sender = { fromBotId: "bot-2", fromBotName: "Relay", hop: 1 };
   const told = { kind: "bot_message_received", text: "Hi", ...sender };
+  const from = { provider: "whatsapp", fromAddress: "+1", fromLabel: "Kim" };
+  const channel = { ...from, channelId: "c", text: "Hi", hop: 0 };
   const messages = [
     { id: "webhook", role: "user", blocks: [{ kind: "delivery" }, text("New issue")] },
     { id: "schedule", role: "user", blocks: [{ kind: "delivery" }, text("Tell me.")] },
     { id: "watch", role: "user", blocks: [{ kind: "delivery" }, text(ROUTINE_APP_DATA_NOTE)] },
     { id: "told", role: "user", blocks: [{ ...told, returnToMessageId: "read" }] },
     { id: "told-own", role: "user", blocks: [{ ...told, returnToMessageId: "own" }] },
+    { id: "told-elsewhere", role: "user", blocks: [told] },
+    { id: "channel", role: "user", blocks: [{ kind: "channel_message", ...channel }] },
+    { id: "guest", role: "user", blocks: [text("Hi from Slack.")] },
     { id: "owner", role: "user", blocks: [text("Hello.")] },
   ];
   const schedules = [{ sourceMessageId: "schedule" }, { sourceMessageId: "watch" }];
@@ -71,8 +80,21 @@ it("marks the messages that woke the bot by the same rule", async () => {
   const prisma = {
     run: { findMany: async () => schedules },
     message: { findMany: async () => rows },
+    externalConversation: { findUnique: async () => ({ userId: "user-1", botId: "bot-1" }) },
+    externalMessage: {
+      findMany: async () => [
+        { threadMessageId: "guest", senderId: "U2", senderIsBot: false },
+        { threadMessageId: "owner", senderId: "U1", senderIsBot: false },
+      ],
+    },
+    messagingInstallation: { findUnique: async () => null },
+    messagingIdentity: { findMany: async () => [{ address: "U1" }] },
   };
-  await expect(outsideWakeMessages(prisma as never, messages)).resolves.toEqual(
-    new Set(["webhook", "watch", "told"]),
+  const always = ["webhook", "watch", "told", "told-elsewhere", "channel"];
+  await expect(outsideWakeMessages(prisma as never, messages, null)).resolves.toEqual(
+    new Set(always),
+  );
+  await expect(outsideWakeMessages(prisma as never, messages, "team-chat")).resolves.toEqual(
+    new Set([...always, "guest"]),
   );
 });

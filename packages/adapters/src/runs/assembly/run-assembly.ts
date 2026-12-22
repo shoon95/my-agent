@@ -83,7 +83,11 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     meetingChat,
     media,
   });
-  if (await inputIsOutside(hold.deps.prisma, hold.run, records.task.prompt, records.peerMessage))
+  // A chat app's group or another person there is outside too.
+  if (
+    records.nonOwnerChatRun ||
+    (await inputIsOutside(hold.deps.prisma, hold.run, records.task.prompt, records.peerMessage))
+  )
     await markReadOutsideContent(ctx);
   const prompt = await buildTurnPrompt(hold, {
     saved,

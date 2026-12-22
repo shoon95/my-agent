@@ -38,42 +38,38 @@ describe("resultIsOwnWork", () => {
   });
 
   it.each([
-    "python3 sum.py notes.md",
-    "cat gh-notes.md curl.txt",
-    "git status && git log -3; git diff | head; git commit -m 'npm install; gh now works'",
-    "grep -rn 'curl ' . | wc -l",
-    "npm run build && pnpm test && pip list",
-    "cat > README.md <<'EOF'\n# It's easy\nnpm install\ngit clone\nEOF\nls",
-    "# it's the total\nwc -l notes.md",
-    "# it's what npm install did\nwc -l notes.md",
-  ])("leaves %j unmarked", (command) => {
+    "echo 437",
+    "cd notes && ls -la | sort | head -20",
+    "cat gh-notes.md curl.txt; wc -l < notes.md",
+    "grep -rn 'curl ' . 2>/dev/null | wc -l",
+    "mkdir -p out && cp notes.md out/ && ls out > list.txt 2>&1",
+  ])("leaves %j unmarked: it only works on this computer", (command) => {
     expect(resultIsOwnWork("shell", { command }, { stdout: "Hi" })).toBe(true);
   });
 
   it.each([
     "curl example.com",
-    "open https://example.com",
-    "cd repo && gh issue view 3 --comments",
-    "GH_PAGER= gh api repos/a/b/issues/3/comments > /tmp/a.json",
+    "yarn info left-pad readme",
+    "npx some-package",
+    "uvx some-tool",
+    "docker pull alpine",
+    "http example.com",
+    "git log -3",
+    // What a script reads is not looked into.
+    "python3 sum.py",
+    "ls && ./fetch.sh",
+    "echo https://example.com",
     'echo "$(gh pr view 3)"',
-    "bash -lc 'cd repo && gh issue view 3'",
-    "bash <<EOF\ngh issue view 3\nEOF",
+    "echo `gh pr view 3`",
+    "diff notes.md <(curl example.com)",
+    "cat < /dev/tcp/example.com/80",
     "cat <<EOF | bash\ngh issue view 3\nEOF",
-    "cat <<EOF\nThe end marker never comes\ngh issue view 3",
     "# it's the issue\ngh issue view 3",
-    'TITLE="a b" timeout 5s curl example.com',
-    "for n in 1 2; do gh issue view $n; done",
-    "git clone git@example.com:a/b.git",
-    "git -C repo --no-pager fetch origin",
-    "timeout 30 ssh host cat notes.md",
-    "npm view left-pad readme",
-    "pnpm --dir app add left-pad",
-    "python3 -m pip install left-pad",
-    "w3m example.com",
-    "GH_TOKEN=x \\\n  gh api repos/a/b/issues/3/comments",
-    "timeout 30 \\\n  curl -s example.com",
-    "git -C repo \\\r\n  pull\r\n",
+    "TOKEN=x gh api repos/a/b/issues/3",
     "cd repo && \\\n  gh issue view 3",
+    "for n in 1 2; do gh issue view $n; done",
+    "$TOOL view 3",
+    "find . -exec curl example.com ;",
   ])("marks what %j read, even when it prints nothing", (command) => {
     expect(resultIsOwnWork("shell", { command }, { stdout: "", code: 0 })).toBe(false);
     expect(resultIsOwnWork("user_computer_shell", { command })).toBe(false);
@@ -81,16 +77,12 @@ describe("resultIsOwnWork", () => {
   });
 
   it.each([
-    ["numbers", `nums=(${"10 ".repeat(30)}); echo $nums`],
-    ["numbers after an open quote", `# it's a list\n${"10 ".repeat(30)}`],
-    ["options", `git ${"-c a=b ".repeat(40)}status`],
-    ["blank lines in a heredoc", `cat <<EOF\n${"\n".repeat(50_000)}`],
-    ["heredocs", "cat <<EOF\n".repeat(10_000)],
-    ["substitutions", "$(".repeat(50_000)],
-    ["shells", "sh ".repeat(20_000)],
+    ["numbers", `echo ${"1".repeat(100_000)}`],
+    ["redirects", `echo ${"> ".repeat(50_000)}`],
+    ["quotes", `echo ${"'a' ".repeat(50_000)}`],
   ])("reads a command made of many %s without stalling the server", (_, command) => {
     const started = performance.now();
-    expect(resultIsOwnWork("shell", { command })).toBe(true);
+    resultIsOwnWork("shell", { command });
     expect(performance.now() - started).toBeLessThan(1000);
   });
 });

@@ -6,7 +6,7 @@ import {
   isDeliveryMessage,
 } from "@rakazo/core";
 import type { PrismaClient, Run } from "@rakazo/db";
-import { storedMessageBlocks } from "@rakazo/db";
+import { storedMessageBlocks, teamChatMessagesFromOthers } from "@rakazo/db";
 import {
   ROUTINE_APP_DATA_NOTE,
   ROUTINE_MCP_EVENT_NOTE_START,
@@ -64,6 +64,8 @@ export async function inputIsOutside(
   if (wakesWithOutsideText(run.trigger, prompt)) return true;
   if (run.trigger === HELPER_RESULT_TRIGGER && run.delegatedFromRunId)
     return (await sentAfterReading(prisma, { runId: run.delegatedFromRunId })).length > 0;
+  // Only an agent in another Space sends without naming the message in its own chat.
+  if (peer && !peer.returnToMessageId) return true;
   // A group handoff starts the next bot's follow-up from the message that hands over.
   const sentAs =
     peer?.returnToMessageId ?? (run.trigger === "follow_up" ? run.sourceMessageId : undefined);
@@ -72,11 +74,13 @@ export async function inputIsOutside(
 
 /**
  * The messages that woke this bot with outside content, by the same rule as the runs they
- * started. They stay in the chat for later turns even when the turn they started said nothing.
+ * started, and what other people wrote in a connected chat app. They stay in the chat for later
+ * turns even when the turn they started said nothing.
  */
 export async function outsideWakeMessages(
-  prisma: Pick<PrismaClient, "message" | "run">,
+  prisma: Pick<PrismaClient, "message" | "run"> & Parameters<typeof teamChatMessagesFromOthers>[0],
   messages: ReadonlyArray<{ id: string; role: string; blocks: unknown }>,
+  externalConversationId: string | null,
 ): Promise<Set<string>> {
   const received = messages
     .filter(({ role }) => role === "user")
@@ -86,6 +90,19 @@ export async function outsideWakeMessages(
     const sentAs = botMessageContext(blocks)?.returnToMessageId;
     return sentAs ? [{ id, sentAs }] : [];
   });
+  const elsewhere = received.filter(({ blocks }) =>
+    blocks.some(
+      (block) =>
+        block.kind === "channel_message" ||
+        (block.kind === "bot_message_received" && !block.returnToMessageId),
+    ),
+  );
+  const guests = externalConversationId
+    ? await teamChatMessagesFromOthers(prisma, {
+        externalConversationId,
+        messageIds: received.map(({ id }) => id),
+      })
+    : [];
   // The owner's own schedule, handed to a run that was already working, is stored the same way.
   const schedules = delivered.length
     ? await prisma.run.findMany({
@@ -101,5 +118,5 @@ export async function outsideWakeMessages(
     return wakesWithOutsideText(trigger, blocksToAgentHistoryText(blocks));
   });
   const relayed = told.filter(({ sentAs }) => read.includes(sentAs));
-  return new Set([...outside, ...relayed].map(({ id }) => id));
+  return new Set([...[...outside, ...relayed, ...elsewhere].map(({ id }) => id), ...guests]);
 }
