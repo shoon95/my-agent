@@ -86,6 +86,7 @@ export interface PauseRunForInput {
   attemptId: string;
   leaseOwner: string;
   leaseFence: number;
+  readOutside?: true;
   blocks: MessageBlock[];
   /**
    * Choice actions for resume, with one-time location removed. Persisted only on the run checkpoint
@@ -940,6 +941,7 @@ export async function pauseRunForInput(
       blocks: input.blocks,
       botId: input.botId,
       runId: input.runId,
+      readOutside: input.readOutside,
     });
     const response = await appendEventInTransaction(tx, {
       spaceId: input.spaceId,

@@ -180,8 +180,6 @@ export interface ReplyState {
   redactor: ReturnType<typeof createStreamingRedactor>;
   /** The runtime's record of the turn as sent, stored with the final reply. */
   transcript?: string;
-  /** The turn read outside text that is not in that record, which is stored with the reply too. */
-  readOutside?: true;
 }
 
 export interface ApprovalState {
@@ -629,6 +627,7 @@ export async function saveTurnCheckpoint(
   const saved = JSON.parse(checkpoint);
   saved.effectOccurrences = effects.occurrences;
   saved.ownInstructionsBaseline = ctx.state.ownInstructionsBaseline;
+  saved.readOutside = deps.runLease?.readOutside;
   if (reply) saved.reply = reply;
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
@@ -685,6 +684,7 @@ export function restoreTurnCheckpointEffects(
     const saved = restoreTurnCheckpoint(turnCheckpoint, model);
     // An opted-out run starts fresh so a saved turn cannot bring its item context back.
     if (saved.routineItemsEnabled && !ctx.tools.routineItems) return undefined;
+    if (saved.readOutside && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
     for (const message of saved.messages) {
       if (message.role !== "toolResult") continue;
       // The saved turn's tool results are outside content this run already read.

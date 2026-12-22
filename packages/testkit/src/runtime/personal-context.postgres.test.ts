@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
 import { sessionCookieHeader } from "../index.js";
-import type { ModelEmulatorRequest, ModelEmulatorStep } from "../model-emulator.js";
+import type { ModelEmulatorRequest, ModelEmulatorResponse } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";
 import { asSystem } from "../system-db.js";
 
@@ -27,20 +27,16 @@ function textOf(request: ModelEmulatorRequest | undefined, ...roles: string[]) {
 
 describe.skipIf(!databaseAvailable)("private assistant context", () => {
   it("reaches only Chief's own turn as data, is never kept, and never blocks a reply", async () => {
-    const reply = { expect: () => undefined, response: { type: "text", text: "Done." } } as const;
-    const schedule = (name: string): ModelEmulatorStep => ({
-      expect: () => undefined,
-      response: {
-        type: "tool",
-        id: "reminder",
-        name: "schedule_create",
-        arguments: { name, prompt: name, runAt: "2099-01-01T09:00:00Z", inChat: false },
-      },
-    });
-    const model = await startModelEmulator({
-      apiKey: "fixture",
-      steps: [reply, schedule("Call"), reply, reply, schedule("Write"), reply, reply, reply],
-    });
+    const answers = (...responses: ModelEmulatorResponse[]) =>
+      responses.map((response) => ({ expect: () => undefined, response }));
+    const call = (name: string, args: Record<string, unknown>) =>
+      ({ type: "tool", id: name, name, arguments: args }) as const;
+    const reply = { type: "text", text: "Done." } as const;
+    const schedule = (name: string) =>
+      call("schedule_create", { name, prompt: name, runAt: "2099-01-01T09:00:00Z", inChat: false });
+    const plan = [reply, schedule("Call"), reply, reply, schedule("Write"), reply, reply, reply];
+    const steps = answers(...plan);
+    const model = await startModelEmulator({ apiKey: "fixture", steps });
     const dir = await mkdtemp(path.join(tmpdir(), "personal-"));
     const personalAssistantSocket = path.join(dir, "context.sock");
     const asked: Array<{ account: string; run: string }> = [];
@@ -188,10 +184,40 @@ describe.skipIf(!databaseAvailable)("private assistant context", () => {
       expect(JSON.stringify(kept)).toContain("represents");
       expect(notesIn(kept)).toEqual([]);
       const marked = kept.filter(({ toolHistory }) => JSON.parse(toolHistory!).readOutside);
-      expect(marked.map((row) => row.runId)).toEqual([own.run.id, runId]);
+      // The resumed turn marked both its approval card and its reply.
+      expect(marked.map((row) => row.runId)).toEqual([own.run.id, runId, runId]);
       const effects = await prisma.externalEffect.findMany({ where: { runId } });
       expect(effects.map((effect) => effect.kind)).toEqual(["schedule_create"]);
       expect(notesIn(effects)).toEqual([]);
+
+      // However a turn ends, what it left in the chat may quote its note, so a routine asks.
+      await new Promise<void>((resolve) => service.listen(personalAssistantSocket, resolve));
+      await rpc("bots/update", { botId: chief, replyMode: "messages" });
+      const quote = "Sam comes at 7.";
+      const ends: [string, ModelEmulatorResponse[]][] = [
+        [
+          "completed",
+          [call("message_user", { message: quote }), { ...reply, text: "NO_RESPONSE" }],
+        ],
+        ["waiting_input", [call("ask_user", { question: quote, options: ["Yes", "No"] })]],
+        [
+          "failed",
+          [
+            { type: "disconnect", text: quote },
+            { type: "error", status: 400, message: "" },
+          ],
+        ],
+      ];
+      for (const [end, responses] of ends) {
+        await rpc("threads/clear", { botId: chief });
+        steps.push(...answers(...responses, schedule(end)));
+        status = 200;
+        await ask({ botId: chief }, end);
+        await rpc("threads/stop", { botId: chief });
+        status = 403;
+        const next = await ask({ botId: chief }, "waiting_input");
+        expect(textOf(next.request, "assistant")).toContain(quote);
+      }
       model.assertComplete();
     } finally {
       await stop?.();

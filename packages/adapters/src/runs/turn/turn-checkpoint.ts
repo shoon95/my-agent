@@ -60,6 +60,8 @@ export interface TurnCheckpoint {
   foundConnectorTools?: [id: string, connectorId: string][];
   /** The instructions the saved system prompt was built from; own writes resume guarding on it. */
   ownInstructionsBaseline?: string;
+  /** The run lease's, for the messages the resumed turn writes. */
+  readOutside?: true;
   /** Executor-assigned occurrences include canonical arguments and the paused call. */
   effectOccurrences?: Array<{ executionId: string; fingerprint: string; occurrence: number }>;
   /** Tool calls the turn made before it was saved; the resumed turn counts on from here. */

@@ -155,6 +155,6 @@ python3 -B tests/media.py
 
 | 값 | 쓰는 곳 | 하는 일 |
 | --- | --- | --- |
-| `PERSONAL_ASSISTANT_SOCKET=/run/private-assistant/context.sock` | API와 워커 | 본인이 Chief와 나누는 개인 대화를 시작할 때 이 소켓에서 참고 자료를 받는다. 자료는 그 차례에만 쓰고 답장 기록에는 바깥 글을 읽었다는 사실만 남긴다. 승인이나 모델 한도를 기다리거나 배포로 멈추면 이어서 끝낼 때까지 보관하고, 끝나면 지운다. 대화는 요청을 받은 API에서 바로 실행되므로 `assistant-link` 마운트도 API와 워커에 모두 넣는다. 개인 비서가 꺼졌거나 4.5초 안에 답하지 않으면 자료 없이 대화한다. |
+| `PERSONAL_ASSISTANT_SOCKET=/run/private-assistant/context.sock` | API와 워커 | 본인이 Chief와 나누는 개인 대화를 시작할 때 이 소켓에서 참고 자료를 받는다. 자료는 그 차례에만 쓰고, 그 차례가 대화에 남긴 글의 기록에는 바깥 글을 읽었다는 사실만 남긴다. 승인이나 모델 한도를 기다리거나 배포로 멈추면 이어서 끝낼 때까지 보관하고, 끝나면 지운다. 대화는 요청을 받은 API에서 바로 실행되므로 `assistant-link` 마운트도 API와 워커에 모두 넣는다. 개인 비서가 꺼졌거나 4.5초 안에 답하지 않으면 자료 없이 대화한다. |
 | `MCP_OAUTH_GOOGLE_NARROW_SCOPES=true` | API와 워커 | Gmail, Calendar, Drive마다 위에 적은 권한만 요청한다. |
 | `EXPO_PUBLIC_MOA=1` | 웹을 빌드할 때 | 화면과 설치한 웹 앱의 이름을 모아로 보여 준다. 주소, 크레딧과 Cloud 이름은 그대로다. |
