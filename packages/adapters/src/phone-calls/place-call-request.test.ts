@@ -53,6 +53,9 @@ describe("a call to South Korea", () => {
       "Sam님을 대신해 전화드린 인공지능 비서입니다. 이 통화 내용은 글로 기록됩니다.",
     );
     expect(korean).toMatch(/do not want to talk to an AI or to be transcribed.* call end_call/);
+    const english = callAgentInstructions({ ...call, language: "English" });
+    expect(english).not.toContain("안녕하세요");
+    expect(english).toMatch(/do not want to talk to an AI or to be transcribed.* call end_call/);
     const unnamed = callAgentInstructions({ ...call, userName: "the person I work for" });
     expect(unnamed).toContain("안녕하세요. 고객님을 대신해");
     const american = callAgentInstructions({ ...briefing, toNumber: "+14155550100" });

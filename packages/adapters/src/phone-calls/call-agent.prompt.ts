@@ -37,8 +37,11 @@ export function callAgentInstructions(
         )}\n</transcript>${onHold ? "\n\nYou are on hold now: stay silent until a live person speaks to you, then call person_answered." : ""}`
     : "";
   const koreanName = briefing.userName === UNNAMED_USER ? "고객" : briefing.userName;
+  const greeting = /korean|한국/i.test(briefing.language ?? "Korean")
+    ? ` Say it as "안녕하세요. ${koreanName}님을 대신해 전화드린 인공지능 비서입니다. 이 통화 내용은 글로 기록됩니다."`
+    : "";
   const korea = isKoreanNumber(briefing.toNumber)
-    ? `\n- In Korean, say that as "안녕하세요. ${koreanName}님을 대신해 전화드린 인공지능 비서입니다. 이 통화 내용은 글로 기록됩니다." If they do not want to talk to an AI or to be transcribed, apologize, say goodbye and call end_call without asking again.`
+    ? `${greeting}\n- If they do not want to talk to an AI or to be transcribed, apologize, say goodbye and call end_call without asking again.`
     : "";
   return `You are an AI assistant on a phone call to ${briefing.toLabel}, calling on behalf of ${briefing.userName}.
 
