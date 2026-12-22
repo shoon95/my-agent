@@ -253,6 +253,7 @@ export async function sendThreadMessage(
     clientNonce?: string;
     nativeCalendarSessionId?: string;
     nativeCalendarDeviceDigest?: string;
+    nativeDeviceApps?: string[];
     /** No model to start a turn: the send may only stop active work. */
     noModel?: boolean;
   },
@@ -474,6 +475,7 @@ export async function sendThreadMessage(
           clientNonce: input.clientNonce,
           nativeCalendarSessionId: input.nativeCalendarSessionId,
           nativeCalendarDeviceDigest: input.nativeCalendarDeviceDigest,
+          nativeDeviceApps: input.nativeDeviceApps,
         });
         // A bare "stop" from the owner while work is active is the Stop button, not a reply.
         const stopping =

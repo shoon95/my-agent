@@ -23,7 +23,7 @@ import { errorText } from "../../api/user-error";
 import { verifiedScope } from "../../api/verified-scope";
 import { artifactCacheSession } from "../../artifacts/artifact-cache-session";
 import { askToAddModel } from "../../models/model-settings";
-import { foregroundCalendarDeviceKey } from "../../personal-calendar/device-calendar-key";
+import { foregroundDevice } from "../../personal-calendar/device-calendar-key";
 import { hasSavedUnsentSends, outboxDisk } from "./outbox-disk";
 import type { OutboxScope } from "./thread-feedback";
 import {
@@ -115,7 +115,7 @@ export function prepareUnsentSends(): Promise<void> {
 }
 // Configure the wipe before bootstrap can replace credentials or the saved server.
 configureUnsentSends({
-  foregroundCalendarDeviceKey,
+  foregroundDevice,
   seedImagePreview: async (target, artifactId, mimeType, source) => {
     const generation = currentSessionGeneration();
     const selectionId = selectedSpaceId();

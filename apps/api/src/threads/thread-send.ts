@@ -71,6 +71,7 @@ export async function sendAsUser(
       noModel,
       nativeCalendarSessionId: deviceKey ? nativeSessionId : undefined,
       nativeCalendarDeviceDigest: deviceKey ? nativeCalendarDeviceDigest(deviceKey) : undefined,
+      nativeDeviceApps: deviceKey ? input.nativeDeviceApps : undefined,
     },
     takeoverReleaser(deps, actor, target),
     startRoutines,

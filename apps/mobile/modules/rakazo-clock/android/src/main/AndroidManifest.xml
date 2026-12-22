@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Granted at install. Opening the clock needs no <queries>: a missing one just throws. -->
+  <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+</manifest>

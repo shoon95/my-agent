@@ -1,8 +1,8 @@
 import type { NativeDeviceOperation } from "./native-device.js";
 
 /**
- * Actions that change something on the device. Each asks in the chat and on the device, and the
- * device can claim it only once.
+ * Actions that change something on the device. Each asks in the chat and, except for
+ * the clock, on the device, and the device can claim it only once.
  */
 export const NATIVE_DEVICE_WRITES: ReadonlySet<NativeDeviceOperation["action"]> = new Set([
   "create_calendar_event",
@@ -11,4 +11,6 @@ export const NATIVE_DEVICE_WRITES: ReadonlySet<NativeDeviceOperation["action"]> 
   "create_note",
   "draft_mac_mail",
   "send_mac_message",
+  "set_phone_alarm",
+  "start_phone_timer",
 ]);

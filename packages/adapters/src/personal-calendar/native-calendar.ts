@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type {
   Actor,
+  NativeDeviceApp,
   NativeDeviceOperation as Operation,
   NativeCalendarRequest as Request,
   CalendarResponse as Response,
@@ -39,6 +40,16 @@ import { calendarWriteKey } from "./calendar-write-key.js";
 type Store = Pick<PrismaClient, "run" | "nativeCalendarRequest">;
 type Session = Pick<Actor, "spaceId" | "userId"> & { sessionId: string };
 type Device = Session & { deviceDigest: string };
+type Sender = { nativeCalendarDeviceDigest: string | null; nativeDeviceApps: string[] };
+
+const MAC_APPS: NativeDeviceApp[] = ["notes", "messages", "contacts", "mail", "location"];
+const PHONE_APPS = ["clock"];
+
+/** The apps beyond the calendar that the device a message came from can answer for. */
+const senderApps = ({ nativeCalendarDeviceDigest, nativeDeviceApps }: Sender): string[] =>
+  nativeCalendarDeviceDigest?.startsWith(MAC_DEVICE_PREFIX)
+    ? MAC_APPS
+    : nativeDeviceApps.filter((app) => PHONE_APPS.includes(app));
 
 export const nativeCalendarDeviceDigest = (key: string) =>
   (key.startsWith(MAC_DEVICE_PREFIX) ? MAC_DEVICE_PREFIX : "") +
@@ -83,7 +94,10 @@ function privateDeviceRun(userId: string): Prisma.RunWhereInput {
         sourceMessage: {
           role: "user",
           authorUserId: userId,
-          nativeCalendarDeviceDigest: { startsWith: MAC_DEVICE_PREFIX },
+          OR: [
+            { nativeCalendarDeviceDigest: { startsWith: MAC_DEVICE_PREFIX } },
+            { nativeDeviceApps: { isEmpty: false } },
+          ],
         },
       },
     ],
@@ -107,18 +121,19 @@ function privateDeviceRun(userId: string): Prisma.RunWhereInput {
   };
 }
 
-export async function macAppsAvailable(
+/** The apps this run may ask its device for: none unless only the owner reads the chat. */
+export async function deviceAppsAvailable(
   store: Pick<Store, "run">,
   run: { id: string; userId: string },
-  digest?: string | null,
+  sender: Sender | null,
 ) {
-  if (!digest?.startsWith(MAC_DEVICE_PREFIX)) return false;
-  return Boolean(
-    await store.run.findFirst({
-      where: { id: run.id, ...privateDeviceRun(run.userId) },
-      select: { id: true },
-    }),
-  );
+  const apps = sender ? senderApps(sender) : [];
+  if (!apps.length) return [];
+  const own = await store.run.findFirst({
+    where: { id: run.id, ...privateDeviceRun(run.userId) },
+    select: { id: true },
+  });
+  return own ? apps : [];
 }
 
 function originatingRun(session: Device, threadId?: string): Prisma.RunWhereInput {
@@ -350,6 +365,9 @@ function matchesNativeTarget(operation: Operation, data: unknown) {
     case "search_mac_mail":
     case "draft_mac_mail":
     case "get_current_location":
+    case "set_phone_alarm":
+    case "start_phone_timer":
+    case "open_phone_clock":
       return true;
     case "read_mac_messages": {
       const { chat } = operation.input;
@@ -400,14 +418,17 @@ export async function requestNativeCalendar(
         select: {
           nativeCalendarSessionId: true,
           nativeCalendarDeviceDigest: true,
+          nativeDeviceApps: true,
         },
       },
     },
   });
-  const sessionId = owner?.sourceMessage?.nativeCalendarSessionId;
-  const deviceDigest = owner?.sourceMessage?.nativeCalendarDeviceDigest;
+  const sender = owner?.sourceMessage;
+  const sessionId = sender?.nativeCalendarSessionId;
+  const deviceDigest = sender?.nativeCalendarDeviceDigest;
   const app = nativeDeviceApp(operation);
-  if (app && !deviceDigest?.startsWith(MAC_DEVICE_PREFIX)) return { status: "unsupported" };
+  if (app && !(sender && senderApps(sender).includes(app)))
+    return { status: app === "clock" ? "unavailable" : "unsupported" };
   if (!sessionId || !deviceDigest || !events.publishSpaceChange || !events.followSpaceChanges)
     return { status: "unavailable" };
   const live = await runAsSystem("verify the originating calendar session", () =>

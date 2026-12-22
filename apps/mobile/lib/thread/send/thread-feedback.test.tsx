@@ -908,7 +908,10 @@ describe("scoped mobile outbox", () => {
     };
     const attempt = feedback.sendAttempt(sendPayload);
     const deliver = () =>
-      deliverSend(sendPayload, attempt, request as unknown as typeof rpc, () => "phone-proof");
+      deliverSend(sendPayload, attempt, request as unknown as typeof rpc, () => ({
+        nativeCalendarDeviceKey: "phone-proof",
+        nativeDeviceApps: ["clock"],
+      }));
     request.mockRejectedValueOnce(new Error("Upload failed"));
     await expect(deliver()).rejects.toThrow("Upload failed");
     expect(request.mock.calls.map(([proc]) => proc)).toEqual(["artifacts/create"]);
@@ -934,6 +937,7 @@ describe("scoped mobile outbox", () => {
       artifactIds: ["artifact-a"],
       routineIds: ["routine-1", "routine-2"],
       nativeCalendarDeviceKey: "phone-proof",
+      nativeDeviceApps: ["clock"],
     });
     expect(retried).toEqual(first);
   });

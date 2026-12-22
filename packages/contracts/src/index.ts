@@ -100,6 +100,7 @@ export * from "./native-device/device-key.js";
 export * from "./native-device/native-device.js";
 export * from "./native-device/native-device-writes.js";
 export * from "./personal-calendar/personal-calendar.js";
+export * from "./personal-clock/personal-clock.js";
 export * from "./personal-contacts/personal-contacts.js";
 export * from "./personal-location/personal-location.js";
 export * from "./personal-mail/personal-mail.js";

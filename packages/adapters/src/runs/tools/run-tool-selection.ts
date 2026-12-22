@@ -4,6 +4,7 @@ import {
   disabledBuiltinToolSet,
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
+  nativeDeviceApp,
 } from "@rakazo/contracts";
 import {
   approvalCardExpires,
@@ -31,11 +32,7 @@ import {
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
-import {
-  agentConnectionTools,
-  builtinAgentTools,
-  macAppTools,
-} from "../../tools/builtin.tool-definition.js";
+import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   attachFileWithScreenshot,
   shellDescription,
@@ -130,7 +127,6 @@ const COLLECTION_TOOL_NAMES = new Set(["collections", "save_collection"]);
 /** Offered only to a user who connected a wallet. */
 const PURCHASE_TOOL_NAMES = new Set(["request_purchase", "purchase_status", "paid_request"]);
 
-const MAC_APP_NAMES = new Set(macAppTools.map((tool) => tool.name));
 export const BUILTIN_AGENT_TOOL_NAMES = new Set(builtinAgentTools.map((tool) => tool.name));
 
 const CONNECTOR_PREFIX = "connector__";
@@ -152,7 +148,7 @@ export function dispatchToolName(tool: ConnectorTool): string | undefined {
   const reserved = tool.name.startsWith(CONNECTOR_PREFIX);
   if (!reserved && !BUILTIN_AGENT_TOOL_NAMES.has(tool.name)) return tool.name;
   if (
-    (reserved || MAC_APP_NAMES.has(tool.name)) &&
+    (reserved || nativeDeviceApp({ action: tool.name })) &&
     tool.route?.toolName === tool.name &&
     tool.route.connectorId !== "installed"
   )
@@ -304,8 +300,9 @@ export function selectBuiltinToolsForRun(options: {
   userComputer?: boolean;
   /** Their connected desktop can look at and drive its apps. */
   userComputerScreen?: boolean;
+  /** Apps on the device this run answers, such as Notes on a Mac or the clock on a phone. */
+  deviceApps?: readonly string[];
   /** One of their paired phones lets bots read its app usage. */
-  macApps?: boolean;
   phoneAppUsage?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
@@ -416,11 +413,11 @@ export function selectBuiltinToolsForRun(options: {
       (options.userComputer || tool.name !== "user_computer_shell") &&
       (options.userComputer || options.userComputerScreen || tool.name !== "user_computer_list") &&
       (options.userComputerScreen || !USER_COMPUTER_SCREEN_TOOLS.has(tool.name)) &&
-      ((options.macApps &&
+      ((options.deviceApps?.includes(nativeDeviceApp({ action: tool.name }) ?? "") &&
         ownChatRun &&
         (options.trigger === "user" || options.trigger === "follow_up") &&
         !options.voiceCall) ||
-        !MAC_APP_NAMES.has(tool.name)) &&
+        !nativeDeviceApp({ action: tool.name })) &&
       (options.phoneAppUsage || tool.name !== PHONE_APP_USAGE_TOOL) &&
       (options.routineItemsEnabled || tool.name !== ROUTINE_ITEMS_TOOL) &&
       ((options.phoneCallsEnabled && ownChatRun && !options.voiceCall) ||
