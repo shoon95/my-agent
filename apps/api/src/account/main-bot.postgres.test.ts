@@ -109,8 +109,16 @@ describePostgres("the main bot (PostgreSQL)", () => {
     await expect(as(me).read()).resolves.toBeNull();
 
     await join(other.spaceId, me.userId);
-    await as(me).choose(await makeBot(other.spaceId, other.userId));
+    const theirs = await makeBot(other.spaceId, other.userId);
+    await as(me).choose(theirs);
     const seat = { spaceId: other.spaceId, userId: me.userId };
+    await system.bot.update({ where: { id: theirs }, data: { access: "selected" } });
+    await expect(as(me).read()).resolves.toBeNull();
+    await system.spaceMember.updateMany({ where: seat, data: { role: "owner" } });
+    await expect(as(me).read()).resolves.toBe(theirs);
+    await system.spaceMember.updateMany({ where: seat, data: { role: "member" } });
+    await system.botMember.create({ data: { ...seat, botId: theirs } });
+    await expect(as(me).read()).resolves.toBe(theirs);
     await system.spaceMember.deleteMany({ where: seat });
     await expect(as(me).read()).resolves.toBeNull();
   });

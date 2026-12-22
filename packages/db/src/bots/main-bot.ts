@@ -2,10 +2,10 @@ import { MAIN_BOT_NAME } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
-import { canViewBot } from "./bot-access.js";
+import { canViewBot, visibleBotWhere } from "./bot-access.js";
 
 /**
- * The bot this person chose as their own, while it is not archived and they belong to its Space.
+ * The bot this person chose as their own, while it is not archived and they can open it.
  * Null falls back to the bot named Chief. The private assistant's `readCore` keeps the same rule.
  */
 export async function chosenMainBotId(
@@ -18,6 +18,10 @@ export async function chosenMainBotId(
         mainForUsers: { some: { id: userId } },
         archivedAt: null,
         space: { memberships: { some: { userId } } },
+        OR: [
+          visibleBotWhere(userId, false),
+          { space: { memberships: { some: { userId, role: "owner" } } } },
+        ],
       },
       select: { id: true },
     }),

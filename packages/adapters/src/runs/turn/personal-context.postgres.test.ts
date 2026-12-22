@@ -85,6 +85,12 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   };
   const choose = (mainBotId: string) =>
     system.user.update({ where: { id: me }, data: { mainBotId } });
+  /** The person chose another member's bot, which then opens to all or only to those it names. */
+  const chooseTheirs = async (access = "selected") => {
+    await choose(bots.team);
+    const data = { userId: other, access };
+    await system.bot.update({ where: { id: bots.team }, data });
+  };
   const chosen = async () => (await system.user.findUniqueOrThrow({ where: { id: me } })).mainBotId;
   const edit = (botId: string, data: { name: string } | { archivedAt: Date }) =>
     system.bot.update({ where: { id: botId }, data });
@@ -198,6 +204,35 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
         await system.spaceMember.deleteMany({ where: { spaceId: shared, userId: me } });
       },
       { chief: both, team: neither },
+    ],
+    [
+      "another member's open bot chosen",
+      () => chooseTheirs("space"),
+      { chief: neither, helper: neither, team: "asks -" },
+    ],
+    [
+      "the chosen bot closed to the person",
+      () => chooseTheirs(),
+      { chief: both, helper: neither, team: neither },
+    ],
+    [
+      "the chosen bot closed to others in its Space",
+      async () => {
+        await chooseTheirs();
+        await system.botMember.create({
+          data: { spaceId: shared, botId: bots.team, userId: me },
+        });
+      },
+      { chief: neither, helper: neither, team: "asks -" },
+    ],
+    [
+      "the chosen bot closed to all but the owners of its Space, as the person is",
+      async () => {
+        await chooseTheirs();
+        const where = { spaceId: shared, userId: me };
+        await system.spaceMember.updateMany({ where, data: { role: "owner" } });
+      },
+      { chief: neither, helper: neither, team: "asks -" },
     ],
     // Only the assistant knows who else is in a Space, and it answers nobody there.
     ["a shared Space's bot chosen", () => choose(bots.team), { chief: neither, team: "asks -" }],

@@ -237,6 +237,21 @@ it("finds a check running in another Space, and turns it off there", async () =>
   expect(button("하루 네 번 확인하기")?.disabled).toBe(false);
 });
 
+it.each([
+  ["the bot chosen", "assistant"],
+  ["Chief, with none chosen", null],
+])("asks nobody to turn off the check of %s from another Space", async (_case, mainBotId) => {
+  const name = mainBotId ? "비서" : "Chief";
+  spaces[0]!.bots = [bot("helper", "Helper"), bot("other", "Other")];
+  spaces.push({ id: "work", name: "Work", bots: [bot("assistant", name, "work")] });
+  me.mainBotId = mainBotId;
+  reviewing = new Set(["assistant"]);
+  await open(GoogleConnections);
+  expect(host.textContent).toContain(`결과는 ${name}의 대화에 남고`);
+  expect(button("자동 확인 끄기")?.disabled).toBe(false);
+  expect(host.textContent).not.toContain("먼저 꺼 주세요");
+});
+
 it("says the bot chosen cannot be shown, as in another organization, whose Spaces are not listed", async () => {
   me.mainBotId = "far";
   await open(MainBotSettings);

@@ -69,7 +69,8 @@ export async function readCore(
  and r.status='running' and r.trigger='user'
  and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b."userId"=u.id and b."archivedAt" is null
  and b.id=coalesce((select c.id from bots c where c.id=to_jsonb(u)->>'mainBotId' and c."archivedAt" is null
- and exists(select 1 from space_members m where m."spaceId"=c."spaceId" and m."userId"=u.id)), case when b.name='Chief' then b.id end)
+ and exists(select 1 from space_members m where m."spaceId"=c."spaceId" and m."userId"=u.id
+ and (m.role='owner' or c.access='space' or c."userId"=u.id or exists(select 1 from bot_members v where v."botId"=c.id and v."userId"=u.id)))), case when b.name='Chief' then b.id end)
  and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
  and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';

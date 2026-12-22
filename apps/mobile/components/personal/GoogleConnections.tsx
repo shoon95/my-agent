@@ -119,6 +119,8 @@ export function GoogleConnections() {
   const me = useScreenQuery(accountRpcQuery("me")).data;
   const only = !me?.mainBotId && bots?.length === 1 ? bots[0] : undefined;
   const main = me && bots && (mainBot(bots, me.mainBotId) ?? only);
+  // The bots above are this Space's, and the one chosen may be in another.
+  const mainId = me?.mainBotId ?? main?.id;
   const reviews = useRunningMailReviews();
   const reviewers = reviews.running.length ? reviews.running : main ? [main] : [];
   const [notice, setNotice] = useState("");
@@ -238,7 +240,7 @@ export function GoogleConnections() {
           spaceId={bot.spaceId}
           name={bot.name}
           reviews={reviews}
-          blocksMain={reviews.running.length > 0 && bot.id !== main?.id}
+          blocksMain={reviews.running.length > 0 && Boolean(mainId) && bot.id !== mainId}
           connected={rows.some(
             ({ preset, server }) =>
               preset.id !== "google-drive" && server?.enabled && server.oauthStatus === "connected",
