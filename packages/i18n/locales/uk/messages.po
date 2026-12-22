@@ -6697,6 +6697,7 @@ msgstr "Не вдалося оновити реакцію"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "Не вдалося оновити рутину"
 
@@ -7268,6 +7269,7 @@ msgstr "Дані"
 msgid "Data"
 msgstr "Дані"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13131,6 +13133,11 @@ msgstr "Призупинити"
 msgid "Pause {name}"
 msgstr "Призупинити {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "Призупинити всі рутини"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14705,6 +14712,10 @@ msgstr "Відновлюємо…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "Відновити сповіщення"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "Відновити у вибраний день"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18247,6 +18258,7 @@ msgstr "Спробувати ще раз"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19687,6 +19699,10 @@ msgstr "Ваші записи й текст, який ви відтворюєт�
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "Ваші записи надсилаються для транскрипції, а текст, який ви відтворюєте, надсилається для синтезу мовлення."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "Ваші рутини зупиняються в усіх ботах. Час, що мине, і листи, які отримає бот за цей період, не запустять їх і пізніше."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

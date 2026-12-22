@@ -6702,6 +6702,7 @@ msgstr "تعذّر تحديث التفاعل"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "تعذّر تحديث الروتين"
 
@@ -7273,6 +7274,7 @@ msgstr "البيانات"
 msgid "Data"
 msgstr "البيانات"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13136,6 +13138,11 @@ msgstr "إيقاف مؤقت"
 msgid "Pause {name}"
 msgstr "إيقاف {name} مؤقتًا"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "إيقاف كل الروتينات مؤقتًا"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14710,6 +14717,10 @@ msgstr "جارٍ الاستعادة…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "استئناف الإشعارات"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "الاستئناف في تاريخ محدد"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18252,6 +18263,7 @@ msgstr "حاول مرة أخرى"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19692,6 +19704,10 @@ msgstr "تُرسل تسجيلاتك والنص الذي تشغّله للتفر�
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "تُرسل تسجيلاتك للتفريغ النصي، ويُرسل النص الذي تشغّله لتوليد الكلام."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "تتوقف روتيناتك في كل البوتات. المواعيد التي تمر والبريد الذي يصل إلى البوت أثناء ذلك لا يشغّلانها لاحقًا."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

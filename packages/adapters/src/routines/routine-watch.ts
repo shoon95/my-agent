@@ -36,6 +36,7 @@ import {
   createThreadMessageInTransaction,
   isPrivateBot,
   JsonColumnMismatchError,
+  lastRoutinePause,
   listApprovalRules,
   PRIVATE_CHAT_COMPUTER_OFF,
   parseComputerMode,
@@ -223,7 +224,14 @@ export async function checkRoutineWatch(
   if (!watch) throw new RoutineWatchError("The change trigger's settings are not valid.");
   const filter = watchFilter(routine);
   if (watch.kind === "mcp")
-    return checkRoutineMcpWatch(deps.mcpEvents, routine, watch.mcpEvent, now, filter);
+    return checkRoutineMcpWatch(
+      deps.mcpEvents,
+      routine,
+      watch.mcpEvent,
+      now,
+      filter,
+      await lastRoutinePause(deps.prisma, routine),
+    );
   const previous = parseRoutineWatchState(routine.watchState);
   if (watch.kind === "restock")
     return compareRestockObservation(

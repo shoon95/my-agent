@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   blur: undefined as (() => void) | undefined,
   hardwareBack: undefined as (() => boolean) | undefined,
   params: { botId: "bot-1", routineId: "routine-1", origin: "profile" },
+  pause: null as { paused: boolean } | null,
 }));
 const element =
   (tag: string) =>
@@ -100,6 +101,10 @@ vi.mock("../../components/thread/routine-event-row", () => ({
 }));
 vi.mock("../../components/ui/growing-text-input", () => ({ GrowingTextInput: () => null }));
 vi.mock("../../components/routines/routine-end-date", () => ({ RoutineEndDate: () => null }));
+vi.mock("../../components/routines/routines-pause", () => ({
+  useRoutinePause: () => state.pause,
+  RoutinesPause: () => "All paused",
+}));
 vi.mock("../../components/routines/routine-email-trigger", () => ({
   RoutineEmailTrigger: () => null,
 }));
@@ -173,6 +178,7 @@ beforeEach(async () => {
   state.removeBotRoutine.mockReset();
   state.saveBotRoutine.mockReset().mockImplementation(async () => routine);
   state.params = { botId: "bot-1", routineId: "routine-1", origin: "profile" };
+  state.pause = null;
   state.useBotRoutines
     .mockReset()
     .mockReturnValue({ routines: [routine], failedSinceShown: false });
@@ -207,6 +213,19 @@ it("shows another member's routine with its owner and a copy in place of the edi
   expect(container.textContent).toContain("OwnerDana");
   expect(container.textContent).toContain("Make a copy");
   expect(container.textContent).not.toContain("Edit routine");
+});
+
+it("says the person's routines are paused in place of a next run, on their own only", async () => {
+  state.pause = { paused: true };
+  await act(async () => root.render(createElement(RoutineDetail)));
+  expect(container.textContent).toContain("All paused");
+  expect(container.textContent).not.toContain("Next run");
+  state.useBotRoutines.mockReturnValue({
+    routines: [{ ...routine, runsAs: { name: "Dana", isViewer: false } }],
+  });
+  await act(async () => root.render(createElement(RoutineDetail)));
+  expect(container.textContent).not.toContain("All paused");
+  expect(container.textContent).toContain("Next run");
 });
 
 it("names no owner on the viewer's own routine", async () => {

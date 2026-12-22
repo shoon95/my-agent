@@ -6703,6 +6703,7 @@ msgstr "無法更新表情回應"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "無法更新例行任務"
 
@@ -7274,6 +7275,7 @@ msgstr "資料"
 msgid "Data"
 msgstr "資料"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13137,6 +13139,11 @@ msgstr "暫停"
 msgid "Pause {name}"
 msgstr "暫停 {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "暫停所有例行任務"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14711,6 +14718,10 @@ msgstr "正在還原…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "恢復通知"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "在指定日期恢復"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18253,6 +18264,7 @@ msgstr "重試"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19693,6 +19705,10 @@ msgstr "為了語音轉文字和語音合成，會傳送你的錄音和你播放
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "你的錄音會傳送至服務進行轉錄，播放的文字則會傳送至服務產生語音。"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "你在所有機器人中的例行任務都會停止。期間錯過的時間和機器人收到的郵件，之後也不會觸發它們。"
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

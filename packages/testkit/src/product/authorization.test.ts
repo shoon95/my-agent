@@ -749,6 +749,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["memory/setDefaultScope"],
       ["memory/disconnectProvider"],
       ["routines/list", { botId: "missing-bot" }],
+      ["routines/getPause"],
+      ["routines/setPause", { paused: true }],
       [
         "routines/stopRun",
         { botId: "missing-bot", routineId: "missing-routine", runId: "missing-run" },

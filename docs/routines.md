@@ -130,6 +130,11 @@ runs only on items or events it can confirm match.
 
 - **Test run** runs a saved routine now.
 - Turn off **Active** to pause a routine without deleting it.
+- In the mobile app, **Pause all routines** above a bot's list stops all of your own routines in
+  every bot, however they start, until you turn it off or on a date you pick. Each routine keeps its
+  own switch. Times that pass and events that arrive meanwhile never start a routine later. If a web
+  page or anything else you watch changed meanwhile, its routine runs once after. Daily check-ins
+  stop too. Mail you send a bot yourself still gets an answer, and **Run now** still works.
 - **Run history** shows each past run and its result.
 - A running routine shows **Running** in the list, with **Stop**.
 

@@ -27,6 +27,7 @@ import { NativeActionButton } from "../components/native/native-action-button";
 import { RoutineEmailTrigger } from "../components/routines/routine-email-trigger";
 import { RoutineEndDate } from "../components/routines/routine-end-date";
 import { RoutineScheduleEditor } from "../components/routines/routine-schedule-editor";
+import { RoutinesPause, useRoutinePause } from "../components/routines/routines-pause";
 import {
   SettingsGroup,
   SettingsInputRow,
@@ -192,8 +193,11 @@ function RoutineView({
   const webhookLabel = routineWebTriggers(routine).find(
     (trigger) => trigger.key === "webhookEnabled",
   )?.label;
+  const pause = useRoutinePause();
+  // The person's pause of all their routines stops only their own.
+  const pausedAll = pause?.paused && routine.runsAs?.isViewer !== false ? pause : null;
   const nextRun =
-    !routine.active || !routine.nextRunAt
+    !routine.active || pausedAll || !routine.nextRunAt
       ? null
       : routine.scheduleDelayed
         ? t`Schedule delayed`
@@ -242,6 +246,7 @@ function RoutineView({
               }),
         }}
       />
+      {pausedAll ? <RoutinesPause pause={pausedAll} /> : null}
       <SettingsGroup>
         <SettingsSwitch
           key="active"
