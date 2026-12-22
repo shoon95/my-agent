@@ -2,7 +2,7 @@ import { createRouterClient } from "@orpc/server";
 import type { BackgroundJob } from "@rakazo/adapter-kit";
 import type { Actor } from "@rakazo/contracts";
 import { accountPreferencesChangesScope } from "@rakazo/db";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
 import { meDto } from "./shared.js";
@@ -46,6 +46,8 @@ const actor: Actor = {
 const unpausedSpace = { findUnique: async () => null };
 
 describe("preferences realtime signals", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("signals account preferences when updating labs or locale", async () => {
     const publishSpaceChange = vi.fn(async () => {});
     const client = createRouterClient(

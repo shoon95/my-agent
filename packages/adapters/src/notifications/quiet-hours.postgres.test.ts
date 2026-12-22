@@ -1,14 +1,16 @@
 import { randomUUID } from "node:crypto";
-import type { NotificationMessage } from "@rakazo/adapter-kit";
+import type { NotificationMessage, NotificationProvider } from "@rakazo/adapter-kit";
 import { quietHoursEndJob } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
 import {
   asSystem,
+  clearThreadReads,
   createDb,
   createThreadEvents,
   createThreadMessage,
   markThreadReadFor,
   setThreadSnoozeFor,
+  setThreadUnreadFor,
 } from "@rakazo/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../runs/assembly/run-context.js";
@@ -162,8 +164,12 @@ describePostgres("quiet hours (PostgreSQL)", () => {
     await endQuietHours();
     return pushesTo(ada).map((one) => one.body);
   }
+  const sendThrough = (send: NotificationProvider["send"]) => {
+    const notifications = { ...push.notifications, send } as NotificationProvider;
+    return sendHeldPushes({ prisma, jobs: publisher, notifications }, ada);
+  };
   /** Has `count` callers of `work` wait for a write to her read state, then lets them go on. */
-  async function behindWrite(data: { unread: boolean }, count: number, work: () => unknown) {
+  async function behindWrite(data: object, count: number, work: () => unknown) {
     let done: unknown;
     await prisma.$transaction(async (tx) => {
       await tx.threadRead.updateMany({ where: { userId: ada }, data });
@@ -222,6 +228,36 @@ describePostgres("quiet hours (PostgreSQL)", () => {
     expect(await toldBy()).toHaveLength(1);
   });
 
+  it.each([
+    ["opened it", read],
+    ["marked it as read", (chat: Chat) => setThreadUnreadFor(prisma, reader(chat), false)],
+    [
+      "wrote in it",
+      ({ threadId }: Chat) =>
+        createThreadMessage(prisma, { threadId, role: "user", authorUserId: ada, blocks }),
+    ],
+    [
+      "had it snoozed and cleared",
+      async (chat: Chat) => {
+        await setThreadSnoozeFor(prisma, reader(chat), new Date("2099-01-01"));
+        await prisma.$transaction((tx) => clearThreadReads(tx, chat.threadId));
+        await setThreadSnoozeFor(prisma, reader(chat), null);
+      },
+    ],
+  ])("forgets a question once they %s", async (_how, see) => {
+    await notify(planner, "help", await say(planner));
+    await see(planner);
+    await say(planner); // Unread again, without a push.
+    expect(await toldBy()).toEqual([]);
+
+    at(night);
+    await notify(planner, "help", await say(planner));
+    await see(planner);
+    await reply(planner);
+    expect(await toldBy()).toEqual([news(1)]);
+    expect(pushesTo(ada)[0]?.data.kind).toBe("completion");
+  });
+
   it("counts a chat once, and not one that was unread but never held", async () => {
     await say(planner); // As a muted bot's reply: unread, without a push.
     await reply(scout);
@@ -276,12 +312,35 @@ describePostgres("quiet hours (PostgreSQL)", () => {
     expect(pushesTo(ada)).toMatchObject([{ body: news(2) }]);
   });
 
+  it("tells of every chat when the next quiet hours start as it is sent", async () => {
+    await reply(planner);
+    await reply(scout);
+    at(morning);
+    await sendThrough(async (...args) => {
+      at("2026-12-21T14:00:00Z");
+      await push.notifications.send(...args);
+    });
+    expect(pushesTo(ada).map((one) => one.body)).toEqual([news(2)]);
+  });
+
   it("keeps what it held when the push fails, for the next try", async () => {
     await reply(planner);
     expoStatus = 400;
     await expect(toldBy()).rejects.toThrow();
     expoStatus = 200;
     expect(await toldBy()).toEqual([news(1)]);
+
+    // But not for a chat they read meanwhile.
+    at(night);
+    await reply(planner);
+    at(morning);
+    const offline = sendThrough(async () => {
+      await read(planner);
+      throw new Error("offline");
+    });
+    await expect(offline).rejects.toThrow("offline");
+    await say(planner);
+    expect(await toldBy()).toHaveLength(1);
   });
 
   it("opens the chat that needs an answer first", async () => {
@@ -342,8 +401,11 @@ describePostgres("quiet hours (PostgreSQL)", () => {
 
   it("leaves a chat read when they read it while its push was being held", async () => {
     const messageId = await say(planner);
-    await behindWrite({ unread: false }, 1, () => notify(planner, "completion", messageId));
+    const seen = { unread: false, lastReadSeq: 99 };
+    await behindWrite(seen, 1, () => notify(planner, "completion", messageId));
     expect(await unread()).toBe(0);
+    await say(planner);
+    expect(await toldBy()).toEqual([]);
   });
 
   it("counts side chats and team chats, also for a desktop app that is open", async () => {

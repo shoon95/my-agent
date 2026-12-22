@@ -132,7 +132,7 @@ export function restoreHeldPushes(
   return runAsSystem("restore the pushes quiet hours held for a member", async () => {
     for (const { threadId, kind } of held)
       await prisma.threadRead.updateMany({
-        where: { threadId, userId, heldPush: null },
+        where: { threadId, userId, unread: true, heldPush: null },
         data: { heldPush: kind },
       });
   });

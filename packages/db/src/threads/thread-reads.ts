@@ -13,6 +13,9 @@ import { resolveMarkReadAdvance } from "./read-advance.js";
 
 type Reader = { threadId: string; spaceId: string; userId: string };
 
+/** Read, so a push that quiet hours held back about it has nothing left to tell. */
+const caughtUp = { unread: false, heldPush: null };
+
 /** Selects one person's read state on a thread, for `unreadFor` and `snoozedUntilFor`. */
 export function readStateFor(userId: string) {
   return { where: { userId }, select: { unread: true, snoozedUntil: true } } as const;
@@ -66,7 +69,8 @@ export async function markThreadReadForAuthor(
     () =>
       tx.$executeRaw`
       UPDATE thread_reads
-      SET unread = false, "lastReadSeq" = GREATEST("lastReadSeq", ${input.seq}::int)
+      SET unread = false, "heldPush" = NULL,
+        "lastReadSeq" = GREATEST("lastReadSeq", ${input.seq}::int)
       WHERE "threadId" = ${input.threadId} AND "userId" = ${input.userId}`,
   );
 }
@@ -78,7 +82,7 @@ export async function clearThreadReads(tx: Prisma.TransactionClient, threadId: s
     "clear every member's read state for a cleared chat",
     async () => {
       await tx.threadRead.deleteMany({ where: { threadId, snoozedUntil: null } });
-      await tx.threadRead.updateMany({ where: { threadId }, data: { unread: false } });
+      await tx.threadRead.updateMany({ where: { threadId }, data: caughtUp });
     },
   );
 }
@@ -127,7 +131,7 @@ export function markThreadReadFor(
         // unseen newer messages still surface. A full read clears it; a snooze wake ends snooze.
         data: {
           lastReadSeq: advance.seq,
-          ...(advance.clearUnread ? { unread: false } : {}),
+          ...(advance.clearUnread ? caughtUp : {}),
           ...(read?.woke ? { snoozedUntil: null } : {}),
         },
       });
@@ -178,7 +182,7 @@ export async function setThreadUnreadFor(prisma: PrismaClient, reader: Reader, u
   if (!unread) {
     await prisma.threadRead.updateMany({
       where: { threadId: reader.threadId, userId: reader.userId, unread: true },
-      data: { unread: false },
+      data: caughtUp,
     });
     return;
   }
@@ -209,15 +213,18 @@ export async function holdPushFor(
   const thread = await lockThread(tx, reader);
   if (!thread) return;
   const { threadId, userId } = reader;
-  const read = await tx.threadRead.findUnique({ where: { threadId_userId: { threadId, userId } } });
+  // Held until commit, so a read lands before or after: it never leaves a push for a read chat.
+  const [read] = await tx.$queryRaw<Array<{ lastReadSeq: number; heldPush: string | null }>>`
+    SELECT "lastReadSeq", "heldPush" FROM thread_reads
+    WHERE "threadId" = ${threadId} AND "userId" = ${userId}
+    FOR UPDATE`;
   const seen = { id: messageId, seq: { lte: read?.lastReadSeq ?? -1 } };
   if (messageId && (await tx.message.count({ where: seen })) > 0) return;
-  const heldPush = read?.unread && read.heldPush === "help" ? "help" : kind;
+  const heldPush = read?.heldPush === "help" ? "help" : kind;
   await tx.threadRead.upsert({
     where: { threadId_userId: { threadId, userId } },
     create: { ...reader, unread: true, lastReadSeq: thread.nextMessageSeq - 1, heldPush },
-    // One that was unread may be read by now: leave the flag to that.
-    update: read?.unread ? { heldPush } : { unread: true, heldPush },
+    update: { unread: true, heldPush },
   });
 }
 

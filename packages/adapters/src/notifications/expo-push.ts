@@ -366,7 +366,7 @@ export class ExpoPushProvider implements NotificationProvider {
   async deliver(message: NotificationMessage, context: AdapterContext): Promise<ExpoPushDelivery> {
     const urgent = chatAlertNeedsAttention(message.kind);
     const preferences = await this.readPreferences(context.userId);
-    if (preferences?.quietUntil && this.hold) {
+    if (preferences?.quietUntil && this.hold && !message.afterQuietHours) {
       const hold = this.hold(message, context, preferences.quietUntil).then(() => true);
       if (await bestEffort("hold a push for quiet hours", hold)) return "undeliverable";
     }

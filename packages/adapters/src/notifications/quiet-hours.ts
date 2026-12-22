@@ -91,6 +91,7 @@ export async function sendHeldPushes(
     await notifications.send(
       {
         kind,
+        afterQuietHours: true,
         ...quietHoursSummary(held.length, user?.locale),
         botId,
         threadId,
