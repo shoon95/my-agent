@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ThreadJumpAnchor } from "./thread-jump.js";
+import { rowNearest, ThreadJumpAnchor } from "./thread-jump.js";
 
 describe("ThreadJumpAnchor", () => {
   it("scrolls to the matched message and ignores a provisional zero from a later row", () => {
@@ -47,4 +47,16 @@ describe("ThreadJumpAnchor", () => {
     expect(anchor.holds()).toBe(false);
     expect(anchor.onMessageLayout("message-1", 400, 1, 120)).toBeNull();
   });
+});
+
+it("names the row being read by where it starts", () => {
+  const offsets = new Map([
+    ["first", 0],
+    ["long", 100],
+    ["last", 900],
+  ]);
+  expect(rowNearest(offsets, 60)).toBe("long");
+  expect(rowNearest(offsets, 480)).toBe("long");
+  expect(rowNearest(offsets, 700)).toBe("last");
+  expect(rowNearest(new Map(), 10)).toBeNull();
 });
