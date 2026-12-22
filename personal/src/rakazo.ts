@@ -18,12 +18,13 @@ const mount = "/ext/moa/";
 async function verifiedAccount(
   headers: Record<string, string>,
   ownerPath: string,
+  workspaceOwner: string,
   port: number,
 ) {
   if (!headers.cookie && !headers.authorization) return false;
   try {
     const owner = readFileSync(ownerPath, "utf8").trim();
-    if (!owner) return false;
+    if (!owner || owner !== workspaceOwner) return false;
     const r = await fetch(
       "http://127.0.0.1:" + port + "/api/auth/get-session?disableRefresh=true",
       {
@@ -61,6 +62,7 @@ export function bindRakazo(
   phone?: PhoneDownload,
   settings?: ReturnType<typeof loginSettings>,
   member?: (id: string) => typeof personal | undefined,
+  workspaceOwner = readFileSync(owner, "utf8").trim(),
 ) {
   const upstream = { hostname: "127.0.0.1", port };
   const external = typeof socket !== "string";
@@ -133,7 +135,7 @@ export function bindRakazo(
       const credentials: Record<string, string> = mobile
         ? { authorization: req.headers.authorization! }
         : { cookie: req.headers.cookie || "" };
-      const actor = await verifiedAccount(credentials, owner, port);
+      const actor = await verifiedAccount(credentials, owner, workspaceOwner, port);
       const target =
         actor && (actor.primary ? personal : member?.(actor.owner));
       // Chrome can classify the launcher's redirect from a different loopback

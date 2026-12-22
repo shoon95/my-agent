@@ -151,7 +151,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           {
             action: "VIEW",
             category: ["DEFAULT", "BROWSABLE"],
-            data: [{ scheme: "rakazo", host: "mcp-oauth" }],
+            data: ["mcp-oauth", "thread", "group-thread"].map((host) => ({
+              scheme: "rakazo",
+              host,
+            })),
           },
         ],
       },

@@ -91,6 +91,7 @@ class RakazoNotificationService : Service() {
       }
     }
     mail.refresh(scope)
+    if (mail.activeStream() != null && !showMailStandby()) mail.stop()
     pollJob?.cancel()
     pollJob = scope.launch { poll(generation) }
     return START_STICKY
@@ -115,7 +116,6 @@ class RakazoNotificationService : Service() {
       if (
         !settings.liveConnection ||
         storage.endpoint.isBlank() ||
-        storage.spaceId.isBlank() ||
         !isAllowedNotificationEndpoint(storage.endpoint)
       ) {
         stopIfCurrent(generation)
@@ -126,6 +126,10 @@ class RakazoNotificationService : Service() {
       } ?: return
       if (token.isBlank()) {
         stopIfCurrent(generation)
+        return
+      }
+      if (storage.spaceId.isBlank()) {
+        waitForIdleMail(generation)
         return
       }
       val seeded = prepareHistorySpace(generation, storage.endpoint, storage.spaceId, token) ?: return
@@ -203,9 +207,7 @@ class RakazoNotificationService : Service() {
           }
         }
         if (working.isEmpty()) {
-          // Expo push owns background completion and attention delivery. Keeping this service
-          // foreground while idle would require the persistent notification the product avoids.
-          stopIfCurrent(generation)
+          waitForIdleMail(generation)
           return
         }
         cadence.success()
@@ -316,7 +318,10 @@ class RakazoNotificationService : Service() {
       liveBuilder.extras.putBoolean(PROMOTED_ONGOING_EXTRA, true)
       liveBuilder.setShortCriticalText(context.getString(R.string.rakazo_live_working))
     }
-    val notification = liveBuilder.build()
+    foreground(liveBuilder.build())
+  }
+
+  private fun foreground(notification: Notification) {
     if (Build.VERSION.SDK_INT >= 34) {
       startForeground(
         LIVE_NOTIFICATION_ID,
@@ -355,7 +360,34 @@ class RakazoNotificationService : Service() {
     return Icon.createWithBitmap(bitmap)
   }
 
+  private fun showMailStandby(): Boolean = try {
+    foreground(
+      builder(Channels.LIVE)
+        .setSmallIcon(R.drawable.ic_rakazo_notification)
+        .setContentTitle("중요 메일 알림 켜짐")
+        .setContentIntent(openApp())
+        .setOnlyAlertOnce(true)
+        .setOngoing(true)
+        .setCategory(Notification.CATEGORY_SERVICE)
+        .build(),
+    )
+    true
+  } catch (_: RuntimeException) {
+    // Android가 백그라운드 시작을 거절하면 표시 없이 연결을 유지하지 않는다.
+    false
+  }
+
+  private suspend fun waitForIdleMail(generation: Long) {
+    waitForMailWhenIdle(mail.activeStream()) {
+      synchronized(sessionLock) {
+        generation == sessionGeneration.get() && showMailStandby()
+      }
+    }
+    stopIfCurrent(generation)
+  }
+
   private fun clearLive() {
+    if (mail.activeStream() != null && showMailStandby()) return
     stopForeground(STOP_FOREGROUND_REMOVE)
     manager.cancel(LIVE_NOTIFICATION_ID)
   }

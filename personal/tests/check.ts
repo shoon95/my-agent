@@ -523,6 +523,7 @@ test("only verified accounts can open their own assistant, and only the owner ma
   assert.ok(addr && typeof addr !== "string");
   const socket = path + "/web.sock",
     file = path + "/owner";
+  writeFileSync(file, "owner\n");
   const relay = bindRakazo(
     socket,
     file,
@@ -573,6 +574,9 @@ test("only verified accounts can open their own assistant, and only the owner ma
   }
   const page = "/ext/moa/state?room=example";
   assert.equal(await visit("/app"), "rakazo");
+  writeFileSync(file, "guest\n");
+  assert.equal(await visit(page, "login=other"), 403);
+  rmSync(file);
   assert.equal(await visit(page, "login=test"), 403);
   writeFileSync(file, "owner\n");
   assert.equal(await visit(page), 403);
@@ -1252,6 +1256,14 @@ test("mail preview has no password in SQLite and disconnect fences in-flight imp
     },
     { sender: "other@example.test", title: "인증번호", excerpt: "123456" },
   ];
+  const unboundMailbox = new Mailbox(db, dir, "", "fake", async () =>
+    assert.fail("소유자 등록 전에는 메일을 읽으면 안 됩니다."),
+  );
+  await assert.rejects(
+    unboundMailbox.check({ action: "attachMail", mail: "example@naver.com", password: "mockPassword" }),
+    /소유자 연결/,
+  );
+  assert.equal(unboundMailbox.status().connected, false);
   const m = new Mailbox(db, dir, "member-1", "fake", async () =>
     previews.slice(),
   );

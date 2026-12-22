@@ -1105,6 +1105,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
           ? (req, res) => void serve(req, res, true, space.web)
           : undefined;
       },
+      owner,
     );
   if (name === "web" && publicHost)
     bindRakazo(
@@ -1120,6 +1121,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
           ? (req, res) => void serve(req, res, true, space.web)
           : undefined;
       },
+      owner,
     );
   const server = createServer((req, res) => void serve(req, res));
   server.requestTimeout = 3600000;
@@ -1129,6 +1131,7 @@ const ownerFile = join(root, "rakazo-owner");
 const owner = existsSync(ownerFile)
   ? readFileSync(ownerFile, "utf8").trim()
   : "";
+if (owner && !accountId.test(owner)) throw Error("Invalid owner identity");
 const main = workspace(data, owner, true);
 const members = new Map<string, ReturnType<typeof workspace>>();
 const memberFile = join(root, "assistant-members.json");

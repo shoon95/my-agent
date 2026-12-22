@@ -25,9 +25,16 @@ internal object MailWire {
     return value.takeIf { it == "clear" || id.matches(it) }
   }
 }
+// 작업 폴링이 멈춰도 사용자가 켜 둔 메일 수신이 끝날 때까지 서비스는 유지한다.
+// 대기하던 폴링을 취소해도 새 폴링과 공유하는 수신 작업은 취소하지 않는다.
+internal suspend fun waitForMailWhenIdle(stream: Job?, standby: () -> Boolean) {
+  if (stream?.isActive == true && standby()) stream.join()
+}
+
 internal class PersonalMail(private val context: Context) {
   private val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
-  private var job: Job? = null
+  @Volatile private var job: Job? = null
+  fun activeStream(): Job? = job?.takeIf { it.isActive }
   @Volatile private var connection: HttpURLConnection? = null
   @Volatile private var owner: String? = null
 
@@ -54,6 +61,9 @@ internal class PersonalMail(private val context: Context) {
     job = scope.launch {
       var retry=2000L
       while (isActive && owner==bound) {
+        val liveAccount = NotificationStorage(context)
+        if (!liveAccount.settings.liveConnection ||
+          allowed(context, liveAccount.endpoint.trimEnd('/'), liveAccount.token) != bound) break
         var stream:HttpURLConnection?=null
         try {
           val c=URL(endpoint+"/ext/moa/mail-events").openConnection() as HttpURLConnection

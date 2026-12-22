@@ -1,3 +1,4 @@
+// My Agent에서 개인용 알림 경로 회귀 검사를 추가했습니다.
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import appConfig from "../../../app.config";
@@ -35,6 +36,18 @@ const passkeys = {
 };
 
 describe("mobile app config", () => {
+  it("개인용 앱에서 알림의 개인·그룹 대화와 인증 콜백을 연다", () => {
+    vi.stubEnv("MOA_PERSONAL", "1");
+    const personal = appConfig(context(config));
+    expect(personal.scheme).toBe("shoonagent");
+    expect(personal.android?.intentFilters).toContainEqual({
+      action: "VIEW",
+      category: ["DEFAULT", "BROWSABLE"],
+      data: ["mcp-oauth", "thread", "group-thread"].map((host) => ({ scheme: "rakazo", host })),
+    });
+    expect(config.android).not.toHaveProperty("intentFilters");
+  });
+
   it("loads the Firebase file path while preserving the existing config", () => {
     vi.stubEnv("GOOGLE_SERVICES_JSON", "/build/google-services.json");
 

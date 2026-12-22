@@ -144,6 +144,8 @@ export class Mailbox {
     invalidateContext(this.db);
   }
   async check(b: Record<string, unknown> = {}) {
+    if (!this.account.trim())
+      throw new Problem("소유자 연결이 끝난 뒤 메일을 연결해 주세요.");
     if (this.busy) throw new Problem("메일을 확인 중이에요.");
     if (this.lastTry > Date.now() - 3000)
       throw new Problem("잠시 후 다시 확인해 주세요.");
