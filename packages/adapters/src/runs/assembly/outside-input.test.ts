@@ -17,6 +17,7 @@ function sent(...toolHistory: (string | null)[]) {
         trigger,
         delegatedFromRunId: trigger === HELPER_RESULT_TRIGGER ? "helper-run" : null,
         sourceMessageId: "source-1",
+        threadId: "chat-1",
       },
       prompt,
       peer,
@@ -42,14 +43,18 @@ describe("inputIsOutside", () => {
     await expect(read.check("bot_message", "", peer)).resolves.toBe(true);
     // The bot a group's stage was handed to starts from the message that hands over.
     await expect(read.check("follow_up")).resolves.toBe(true);
+    // A new bot's first run reads no history, only the task its chat begins with.
+    await expect(read.check("spawn")).resolves.toBe(true);
     expect(read.findMany.mock.calls.map(([query]) => query.where)).toEqual([
       { runId: "helper-run" },
       { id: "sent-1" },
       { id: "source-1" },
+      { threadId: "chat-1" },
     ]);
     const own = sent(null, JSON.stringify({ steps: [] }));
     await expect(own.check(HELPER_RESULT_TRIGGER)).resolves.toBe(false);
     await expect(own.check("bot_message", "", peer)).resolves.toBe(false);
+    await expect(own.check("spawn")).resolves.toBe(false);
   });
 
   it("counts a message from an agent in another Space, which names no message it was sent as", async () => {

@@ -11,7 +11,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
 } from "@rakazo/db";
-import { runLeaseFor } from "../runs/assembly/run-messages.js";
+import { relaysOutside, runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 
 type PostingRun = { id: string; spaceId: string; threadId: string; botId: string };
@@ -118,7 +118,7 @@ export async function postToGroup(
         blocks,
         botId: run.botId,
         clientNonce,
-        readOutside: runLeaseFor(deps, run.id)?.readOutside,
+        readOutside: relaysOutside(deps, run.id),
       });
       const event = await appendEventInTransaction(tx, {
         spaceId: run.spaceId,

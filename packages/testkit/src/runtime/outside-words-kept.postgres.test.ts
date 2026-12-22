@@ -235,16 +235,24 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
       await busy;
       expect.soft(await nextTurnAsks(), "own schedule").toBe(false);
 
-      // Another bot's message that the receiving bot took in without a word.
+      // Another bot's message that the receiving bot took in without a word, sent by the turn that
+      // read or by a later one.
       const peerId = await newBot("Relay");
+      const tell = () => call("message_bot", { bot_id: peerId, message: QUOTE, intent: "fyi" });
+      const peerAsks = async () => {
+        await settled({ botId: peerId, trigger: "bot_message" });
+        return nextTurnAsks(peerId);
+      };
       for (const [read, asks] of [
         [web, true],
         [calculate, false],
       ] as const) {
-        const told = { bot_id: peerId, message: QUOTE, intent: "fyi" };
-        await ask(read(), call("message_bot", told), quiet);
-        await settled({ botId: peerId, trigger: "bot_message" });
-        expect.soft(await nextTurnAsks(peerId), `told after ${read().name}`).toBe(asks);
+        await ask(read(), tell(), quiet);
+        expect.soft(await peerAsks(), `told after ${read().name}`).toBe(asks);
+        await rpc("threads/clear", { botId });
+        await ask(read(), say(), quiet);
+        await ask(tell(), quiet);
+        expect.soft(await peerAsks(), `told a turn after ${read().name}`).toBe(asks);
         await rpc("threads/clear", { botId });
       }
 
@@ -263,16 +271,23 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
         const asked = await nextTurnAsks(inGroup(peerId), { groupId });
         expect.soft(asked, `handed over after ${read().name}`).toBe(asks);
 
-        const name = `Child ${read().name}`;
-        const made = await ask(read(), use("spawn_bot", { name, prompt: QUOTE }), quiet);
-        if (made.status === "waiting_input") await approve(made.id);
-        const child = await prisma.bot.findFirstOrThrow({
-          where: { parentBotId: botId },
-          orderBy: { createdAt: "desc" },
-        });
-        await settled({ botId: child.id, trigger: "spawn" });
-        expect.soft(await nextTurnAsks(child.id), name).toBe(asks);
-        await rpc("threads/clear", { botId });
+        const spawn = async (...answers: ModelEmulatorResponse[]) => {
+          helper = answers;
+          const task = { name: `Child ${randomUUID()}`, prompt: `${HELPER_TASK} ${QUOTE}` };
+          const made = await ask(read(), use("spawn_bot", task), quiet);
+          if (made.status === "waiting_input") await approve(made.id);
+          const child = await prisma.bot.findFirstOrThrow({
+            where: { parentBotId: botId },
+            orderBy: { createdAt: "desc" },
+          });
+          await settled({ botId: child.id, trigger: "spawn" });
+          await rpc("threads/clear", { botId });
+          return child.id;
+        };
+        const child = await spawn(quiet);
+        expect.soft(await nextTurnAsks(child), `new bot after ${read().name}`).toBe(asks);
+        await spawn(tell(), quiet);
+        expect.soft(await peerAsks(), `told by a new bot after ${read().name}`).toBe(asks);
       }
 
       // Other people's words from a connected chat app, or an agent in another Space.

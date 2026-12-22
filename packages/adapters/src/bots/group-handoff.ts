@@ -20,7 +20,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
 } from "@rakazo/db";
-import { runLeaseFor } from "../runs/assembly/run-messages.js";
+import { relaysOutside, runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 
@@ -182,7 +182,7 @@ export async function handoffToGroupBot(
       runId: inGroup ? run.id : undefined,
       clientNonce: deliveryKey,
       lease: inGroup ? runLeaseFor(deps, run.id) : undefined,
-      readOutside: runLeaseFor(deps, run.id)?.readOutside,
+      readOutside: relaysOutside(deps, run.id),
     });
     const task = await tx.task.create({
       data: {

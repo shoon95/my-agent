@@ -156,5 +156,10 @@ export interface ExecutorDeps {
   /** Tells running attempts their run or computer lease changed; without it they poll as before. */
   realtime?: RealtimeFanout;
   /** Set by withRunLease for one attempt; that run's history writes carry its lease. */
-  runLease?: RunLease & { runId: string; requestThreadId?: string };
+  runLease?: RunLease & {
+    runId: string;
+    requestThreadId?: string;
+    /** Its chat still shows a turn that read outside content; see `relaysOutside`. */
+    recallsOutside?: true;
+  };
 }

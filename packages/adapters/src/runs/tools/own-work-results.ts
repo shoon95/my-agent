@@ -89,12 +89,13 @@ const LOCAL_COMMANDS = new Set(
 /**
  * Whether a shell command only works on what is already on this computer: every command in it is
  * one of the plain ones above. Anything else, such as a script, may have read from the network,
- * and so may a link, a device or a substitution. A chat that keeps its replies' tool results asks
- * after any command, so counting too much here asks no more often than that.
+ * and so may a link, a device or a substitution. So does quoting `shellWords` does not follow:
+ * a comment, a here-document, `$'…'`. A chat that keeps its replies' tool results asks after any
+ * command, so counting too much here asks no more often than that.
  */
 function staysLocal(command: string): boolean {
-  if (/:\/\/|\/dev\/(?:tcp|udp)|`|\$\(/.test(command)) return false;
-  const redirects = /(?:(?<!\d)\d)?(?:>>?|<)(?:&\d|\s*[\w./~-]+)/g;
+  if (/:\/\/|\/dev\/(?:tcp|udp)|[`#]|<<|\$[('"]/.test(command)) return false;
+  const redirects = /(?:(?<!\d)\d)?(?:>>?|<)(?:&\d|[ \t]*[\w./~-]+)/g;
   const words = shellWords(command.replace(redirects, ""));
   return (
     words?.every(({ value, commandStart }) => !commandStart || LOCAL_COMMANDS.has(value)) ?? false

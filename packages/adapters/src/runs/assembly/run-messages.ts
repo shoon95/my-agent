@@ -57,6 +57,17 @@ export function runLeaseFor(
   return deps.runLease?.runId === runId ? deps.runLease : undefined;
 }
 
+/**
+ * Whether what this run tells another bot may repeat outside content: it read some, or an earlier
+ * turn did and its chat still shows that. In its own chat the earlier turn's mark is enough.
+ */
+export function relaysOutside(
+  { runLease }: Pick<ExecutorDeps, "runLease">,
+  runId: string,
+): true | undefined {
+  return runLease?.runId === runId ? (runLease.readOutside ?? runLease.recallsOutside) : undefined;
+}
+
 /** Stored call arguments with the run's secrets redacted inside their values, still valid JSON. */
 function redactedArguments(json: string, secrets: string[]): string {
   try {

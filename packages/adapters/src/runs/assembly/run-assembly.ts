@@ -89,6 +89,8 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     (await inputIsOutside(hold.deps.prisma, hold.run, records.task.prompt, records.peerMessage))
   )
     await markReadOutsideContent(ctx);
+  if (ctx.deps.runLease && turnContext.history.some(({ readOutside }) => readOutside))
+    ctx.deps.runLease.recallsOutside = true;
   const prompt = await buildTurnPrompt(hold, {
     saved,
     records,

@@ -14,7 +14,7 @@ import {
 } from "../../routines/routine-watch.prompt.js";
 import { parsedToolHistory } from "./reply-context.js";
 
-type StartedRun = Pick<Run, "trigger" | "delegatedFromRunId" | "sourceMessageId">;
+type StartedRun = Pick<Run, "trigger" | "delegatedFromRunId" | "sourceMessageId" | "threadId">;
 
 /**
  * Whether a routine's task carries text from outside. The task keeps the event, restock or app
@@ -42,7 +42,7 @@ function wakesWithOutsideText(trigger: string, text: string): boolean {
 /** Which of the messages a bot wrote came after its run read outside content. */
 async function sentAfterReading(
   prisma: Pick<PrismaClient, "message">,
-  where: { runId: string } | { id: string } | { id: { in: string[] } },
+  where: { runId: string } | { threadId: string } | { id: string } | { id: { in: string[] } },
 ): Promise<string[]> {
   const sent = await prisma.message.findMany({ where, select: { id: true, toolHistory: true } });
   return sent
@@ -64,6 +64,9 @@ export async function inputIsOutside(
   if (wakesWithOutsideText(run.trigger, prompt)) return true;
   if (run.trigger === HELPER_RESULT_TRIGGER && run.delegatedFromRunId)
     return (await sentAfterReading(prisma, { runId: run.delegatedFromRunId })).length > 0;
+  // A new bot's chat holds only its first task, which this run takes as its prompt.
+  if (run.trigger === "spawn")
+    return (await sentAfterReading(prisma, { threadId: run.threadId })).length > 0;
   // Only an agent in another Space sends without naming the message in its own chat.
   if (peer && !peer.returnToMessageId) return true;
   // A group handoff starts the next bot's follow-up from the message that hands over.
