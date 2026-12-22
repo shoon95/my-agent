@@ -534,6 +534,9 @@ try {
   await action({ action: "chat", room: id, text: "할 일 추출" });
   const chat = await work("next");
   assert.equal(chat.context.notes, "테스트 요약");
+  const openFile = async ({ id, lease }) =>
+    (await work("mailfile", { id, lease, file: "none" })).error;
+  assert.match(await openFile(chat), /작업 오류/);
   await work("finish", {
     id: chat.id,
     lease: chat.lease,
@@ -554,6 +557,16 @@ try {
   await action({ action: "done", room: "home", id: task.id, done: true });
   assert.equal((await phone("tasks")).tasks[0].done, 1);
   assert.deepEqual((await phone("invalid")).messages, []);
+  await action({ action: "chat", room: "home", text: "첨부 내용 알려줘" });
+  const personal = await work("next");
+  assert.match(await openFile(personal), /첨부를 찾지 못했어요/);
+  await work("finish", { ...personal, text: "없는 첨부" });
+  assert.match(await openFile(personal), /이미 종료/);
+  await call("/today", { action: "prepare", text: "면접 연습지" });
+  const material = await work("next");
+  assert.equal(material.kind, "prepare");
+  assert.match(await openFile(material), /작업 오류/);
+  await call("/today", { action: "stopWork", id: material.id });
   console.log(
     "PASS mobile scoped approval, media retry, meeting questions and task confirmation",
   );

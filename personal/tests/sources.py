@@ -1,12 +1,26 @@
-"""Exercise mail parsing and protocol choices without any network access."""
+"""Exercise mail parsing and protocol choices. Sockets stay on this computer."""
 
+import base64
+import contextlib
+import imaplib
+import io
+import json
+import quopri
+import re
+import runpy
+import signal
 import sys
+import tempfile
+import time
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops"))
 import inbox
+import worker
+from imap_server import Server, message, multipart, part
 
 
 class Preview(unittest.TestCase):
@@ -27,6 +41,8 @@ class Preview(unittest.TestCase):
         test = self
 
         class IMAP:
+            tagged_commands, abort = {}, imaplib.IMAP4.abort
+
             def __init__(self, host, port, ssl_context, timeout):
                 test.assertEqual((host, port), ("imap.naver.com", 993))
                 test.assertTrue(ssl_context.check_hostname)
@@ -45,12 +61,17 @@ class Preview(unittest.TestCase):
                 test.assertTrue(readonly)
                 return "OK", []
 
+            def response(self, code):
+                return code, [b"77"]
+
             def uid(self, verb, *args):
                 if verb == "SEARCH":
                     test.assertEqual(self.literal, profile["query"].encode())
                     test.assertEqual(args, ("CHARSET", "UTF-8", "SUBJECT"))
                     return "OK", [b"1 2 3 4 5 6 7 8 9"]
                 test.assertEqual(verb, "FETCH")
+                if "BODYSTRUCTURE" in args[1]:
+                    return "OK", [None]
                 test.assertIn("BODY.PEEK", args[1])
                 seen.append(int(args[0]))
                 return "OK", [(b"", message.as_bytes())]
@@ -73,6 +94,274 @@ class Preview(unittest.TestCase):
             b"Subject: test\r\nContent-Type: text/html\r\n\r\n<img src='https://example.test'>"
         )
         self.assertEqual(row["excerpt"], "")
+
+
+def base64_lines(data):
+    return base64.encodebytes(data).replace(b"\n", b"\r\n")
+
+
+def attached(name, body=b"x", encoding=b"7bit", params=b"NIL"):
+    """name은 따옴표를 포함해 서버가 보내는 모양 그대로 적는다."""
+    names = name if name.startswith(b"(") else b'("filename" %s)' % name
+    where = b'("attachment" %s)' % names
+    return part(b"text/plain", encoding, body, params, where)
+
+
+def png(width, height):
+    size = width.to_bytes(4, "big") + height.to_bytes(4, "big")
+    return b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + size + b"\x08\2\0\0\0"
+
+
+def jpeg(width, height):
+    size = height.to_bytes(2, "big") + width.to_bytes(2, "big")
+    return b"\xff\xd8\xff\xe0\0\4ab\xff\xc2\0\x0b\x08" + size + b"\1\1\x11\0"
+
+
+class Attachments(unittest.TestCase):
+    def serve(self, *trees):
+        mails = {900 + n: message("메일", tree) for n, tree in enumerate(trees)}
+        server = Server(mails)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def fetch(self, server, **more):
+        def connect(host, port, ssl_context, timeout):
+            return imaplib.IMAP4(*server.server_address, timeout)
+
+        config = {"mail": "example@naver.com", "password": "example"}
+        return inbox.fetch({**config, **more}, connect)
+
+    def open(self, server, row, index=0):
+        keys = {"uid": row["uid"], "validity": row["validity"]}
+        return self.fetch(server, file=row["files"][index], **keys)
+
+    def test_names_and_numbers_inside_nested_parts(self):
+        encoded = base64.b64encode("견적서.txt".encode("cp949"))
+        encoded = b'("name" "=?ks_c_5601-1987?B?%s?=" "charset" "iso-8859-1")' % encoded
+        # RFC 2231은 긴 이름을 여러 조각으로 나누고 첫 조각에만 문자 집합을 적는다.
+        split = b'"filename*0*" "UTF-8\'\'%EC%9D%BC%EC%A0%95"'
+        split = b'(%s "filename*1*" "%%20%%ED%%91%%9C.csv")' % split
+        inline = b'("inline" ("filename" "logo.png"))'
+        logo = part(b"image/png", b"base64", b"", b"NIL", inline, b'"<logo@x>"')
+        quote = "합계 1,230,000원 똠".encode("cp949")
+        csv = quopri.encodestring("날짜,할 일\n24일,납품=3\n".encode())
+        plain = part(b"text/plain", b"8bit", b"hi")
+        html = part(b"text/html", b"8bit", b"")
+        tree = multipart(
+            b"mixed",
+            multipart(b"alternative", plain, multipart(b"related", html, logo)),
+            part(b"text/plain", b"BASE64", base64_lines(quote), encoded),
+            multipart(
+                b"mixed",
+                attached(split, csv, b"quoted-printable"),
+                attached(b'"..\\\\..\\\\etc/pass\xe2\x80\xaewd.txt"'),
+            ),
+            attached(b"{12}\r\nmemo (1).txt"),
+            attached(b'("filename*" "punycode\'\'a-b.txt")'),
+        )
+        server = self.serve(plain, tree)
+        row, without = self.fetch(server)
+        self.assertEqual(set(without), {"sender", "title", "excerpt"})
+        keys = (row["uid"], row["validity"], row["at"])
+        self.assertEqual(keys, ("901", "77", 1_797_897_600_000))
+        names = ["견적서.txt", "일정 표.csv", "passwd.txt", "memo (1).txt", "a-b.txt"]
+        self.assertEqual([f["name"] for f in row["files"]], names)
+        numbers = ["2", "3.1", "3.2", "4", "5"]
+        self.assertEqual([f["part"] for f in row["files"]], numbers)
+        self.assertEqual({f["kind"] for f in row["files"]}, {"text"})
+        long = [b"name", b"a" * 3_000 + b".txt"]
+        self.assertEqual(inbox.filename(long, "name"), "a" * 2_000)
+        self.assertEqual(inbox.decoded("报价".encode("gbk"), "gbk"), "报价")
+        self.assertEqual(self.received(server), [])
+        self.assertEqual(self.open(server, row)["text"], quote.decode("cp949"))
+        self.assertEqual(self.open(server, row, 1)["text"], "날짜,할 일\n24일,납품=3\n")
+        self.assertEqual(self.received(server), [b"2", b"3.1"])
+        # 읽음 표시를 바꾸는 명령은 쓰지 않는다.
+        self.assertNotRegex(b"\n".join(server.commands), rb"BODY\[|SELECT|STORE")
+
+    def received(self, server):
+        """내용을 받은 첨부의 번호."""
+        found = (re.search(rb"PEEK\[([\d.]+)\]", c) for c in server.commands)
+        return [m[1] for m in found if m]
+
+    def test_only_listed_formats_within_limits_are_received(self):
+        files = [
+            (b"%PDF", "a.pdf", "unsupported"),
+            (b"MZ", "b.txt.exe", "unsupported"),
+            (b"a" * 1_100_000, "c.txt", "big"),
+            (b"MZ\0\0", "d.txt", "broken"),
+            (b"GIF89a", "e.jpg", "broken"),
+            (png(60_000, 60_000), "f.png", "big"),
+            (jpeg(65_000, 65_000), "g.jpg", "big"),
+            (jpeg(4_000, 3_000), "h.jpg", None),
+            (b"a" * 50_001, "i.txt", None),
+            (b"small", "j.txt", "big"),
+        ]
+        # punycode는 느리고 다른 글이 되므로, 적혀 있어도 쓰지 않는다.
+        charset = b'("charset" "punycode")'
+        parts = [
+            attached(b'"%s"' % name.encode(), base64_lines(data), b"base64", charset)
+            for data, name, _ in files
+        ]
+        # 부호화한 글자는 1,197,000개지만 원래 글은 399KB다. 열두 번째는 목록에 없다.
+        korean = b"=EA=B0=80" * 133_000
+        parts.append(attached(b'"k.txt"', korean, b"quoted-printable"))
+        parts.append(attached(b'"l.txt"'))
+        server = self.serve(multipart(b"mixed", *parts))
+        # 구조에 적힌 크기보다 실제 내용이 큰 경우다. 줄이 짧아 앞부분만 풀면 상한 안이다.
+        server.mails[900]["parts"][b"10"] = b"YWFh\r\n" * 400_000
+        row = self.fetch(server)[0]
+        self.assertEqual(len(row["files"]), 11)
+        # base64로 늘어난 크기가 아니라 원래 크기를 보여 준다.
+        self.assertAlmostEqual(row["files"][8]["size"], 50_001, delta=60)
+        opened = [self.open(server, row, n) for n in range(11)]
+        wanted = [*[f[2] for f in files], None]
+        self.assertEqual([o.get("problem") for o in opened], wanted)
+        self.assertEqual(base64.b64decode(opened[7]["image"]), jpeg(4_000, 3_000))
+        self.assertEqual(opened[8], {"text": "a" * 50_000, "cut": True})
+        server.mails[900]["parts"][b"11"] = b"a" * 1_100_000
+        self.assertEqual(self.open(server, row, 10), {"problem": "big"})
+        # 앞의 셋은 구조만 보고 거절해 내용을 받지 않는다.
+        self.assertEqual(
+            self.received(server), [*(b"%d" % n for n in range(4, 12)), b"11"]
+        )
+        # 구조의 크기가 틀려도 5MB 사진이 base64로 늘어난 만큼까지만 받는다.
+        asked = re.findall(rb"\d\]<0\.(\d+)>", b"\n".join(server.commands))
+        self.assertLess(max(map(int, asked)), 7_000_000)
+
+    def test_a_strange_mail_costs_only_its_own_list(self):
+        good = attached('"견적서.txt"'.encode())
+        tiny = part(b"text/plain", b"7bit", b"a")
+        ten = b"".join(attached(b'"a%d.txt"' % n)[0] for n in range(10))
+        slow = b'"=?punycode?q?%s?=.txt"' % (b"ab" * 490_000)
+        strange = {
+            "NO": b"NO",
+            "BAD": b"BAD",
+            "깊은 겹침": b"(" * 8_000 + ten + b' "mixed" NIL NIL NIL)' * 8_000,
+            "느린 이름": attached(slow)[0],
+            # 아래 셋은 연결을 더 쓸 수 없어 다음 메일의 목록도 받지 못한다.
+            "한 줄 상한": multipart(b"mixed", *[tiny] * 20_000)[0],
+            "끊김": b"",
+            "답이 없음": b"STALL",
+        }
+        for n, (label, structure) in enumerate(strange.items()):
+            with self.subTest(label), mock.patch.object(inbox, "LIST_UNTIL", 1):
+                server = self.serve(good, good)
+                server.mails[901]["structure"] = structure
+                started = time.monotonic()
+                rows = self.fetch(server)
+                self.assertLess(time.monotonic() - started, 3)
+                self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
+                self.assertEqual([row["title"] for row in rows], ["메일", "메일"])
+                listed = ["files" in row for row in rows]
+                self.assertEqual(listed, [False, n < 4])
+
+    def test_a_refused_list_is_not_given_to_the_next_mail(self):
+        server = self.serve(*[attached(b'"a.txt"')] * 2)
+        # 구조를 보낸 뒤 거절로 끝냈고, 다음 메일은 그사이 지워졌다.
+        server.mails[901]["end"], server.mails[900]["structure"] = b"NO", b"OK"
+        self.assertEqual(["files" in r for r in self.fetch(server)], [False] * 2)
+
+    def test_a_changed_mailbox_never_opens_another_file(self):
+        server = self.serve(attached(b'"a.txt"', b"first"))
+        row = self.fetch(server)[0]
+        self.assertEqual(self.open(server, row), {"text": "first", "cut": False})
+        server.commands.clear()
+        server.mails[900] = message("다른 메일", attached(b'"a.txt"', b"second"))
+        self.assertEqual(self.open(server, row), {"problem": "gone"})
+        server.mails.clear()
+        self.assertEqual(self.open(server, row), {"problem": "gone"})
+        server.mails[900] = message("다른 메일", attached(b'"a.txt"', b"again"))
+        server.validity = 78
+        self.assertEqual(self.open(server, row), {"problem": "gone"})
+        self.assertEqual(self.received(server), [])
+
+    def test_broken_structure_and_cut_connection(self):
+        broken = [(b"(" * 5_000, b""), (b'("text" "plain")', b"")]
+        server = self.serve(attached(b'"a.txt"'), *broken)
+        rows = self.fetch(server)
+        self.assertEqual(["files" in row for row in rows], [False, False, True])
+        server.cut = True
+        with self.assertRaises(imaplib.IMAP4.abort):
+            self.open(server, rows[2])
+        # 끊긴 것(3)과 네이버가 거절한 것(2)은 사용자가 할 일이 다르다.
+        self.assertEqual(self.exit_code(imaplib.IMAP4.abort), 3)
+        self.assertEqual(self.exit_code(imaplib.IMAP4.error), 2)
+
+    def exit_code(self, error):
+        config = io.StringIO('{"mail": "example@naver.com"}')
+        with (
+            mock.patch.object(imaplib, "IMAP4_SSL", side_effect=error),
+            mock.patch.object(sys, "stdin", config),
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            runpy.run_path(inbox.__file__, run_name="__main__")
+        return stopped.exception.code
+
+
+class ChatWithFile(unittest.TestCase):
+    def answer(self, choice, found, files=({"id": "f1", "name": "a.txt"},)):
+        """가짜 모델로 개인 대화를 한 번 돌린다. 답, 모델 입력, 서버에 한 요청을 준다."""
+        turns, posts = [], []
+
+        class Session(contextlib.nullcontext):
+            def __init__(self, folder):
+                super().__init__(self)
+
+            def summarize(self, items, model, instructions, schema):
+                images = [Path(i["path"]) for i in items if i["type"] == "localImage"]
+                images = [(path.name, path.read_bytes()) for path in images]
+                text = items[0]["text"]
+                turns.append((text, schema["properties"], images, instructions))
+                reply = {"answer": f"답 {len(turns)}", "suggestions": []}
+                if "file" in schema["properties"]:
+                    reply["file"] = choice
+                return json.dumps(reply)
+
+        def post(path, body, limit=0):
+            posts.append((path, body.get("file")))
+            if path != "mailfile":
+                return {}
+            # 5MB 사진은 base64로 6.7MB다.
+            self.assertGreater(limit, 6_700_000)
+            return dict(found)
+
+        updates = [{"kind": "mail", **({"files": files} if files else {})}]
+        job = {"kind": "chat", "request": "첨부 알려줘"}
+        job["context"] = {"assistant": {"updates": updates}}
+        with (
+            mock.patch.object(worker.meeting, "Session", Session),
+            mock.patch.object(worker, "post", post),
+        ):
+            return worker.analyze(job, {"id": "j", "lease": "l"}, [""]), turns, posts
+
+    def test_one_chosen_file_is_opened_once_and_removed(self):
+        def leftovers():
+            return set(Path(tempfile.gettempdir()).glob("agent-chat-*"))
+
+        before = leftovers()
+        found = {"name": "a.txt", "text": "합계", "cut": False}
+        reply, turns, posts = self.answer("f1", found)
+        self.assertEqual(reply["answer"], "답 2")
+        self.assertEqual(posts, [("progress", None), ("mailfile", "f1")])
+        self.assertEqual(["합계" in turn[0] for turn in turns], [False, True])
+        # 내용을 읽은 다음에는 다른 첨부를 더 고를 수 없다.
+        self.assertEqual(turns[0][1]["file"]["enum"], ["none", "f1"])
+        self.assertNotIn("file", turns[1][1])
+        self.assertIn(worker.OPENED, turns[1][3])
+        image = base64.b64encode(png(8, 8)).decode()
+        _, turns, _ = self.answer("f1", {"name": "../../x.png", "image": image})
+        self.assertEqual(turns[1][2], [("attachment.png", png(8, 8))])
+        self.assertEqual(leftovers(), before)
+
+    def test_nothing_is_opened_without_a_listed_choice(self):
+        for choice in ("none", "f2"):
+            reply, turns, posts = self.answer(choice, {})
+            self.assertEqual((reply["answer"], len(turns), posts), ("답 1", 1, []))
+        self.assertNotIn("file", self.answer("f1", {}, ())[1][0][1])
+        reply, turns, _ = self.answer("f1", {"error": "읽지 못하는 형식이에요."})
+        self.assertEqual((reply["answer"], len(turns)), ("읽지 못하는 형식이에요.", 1))
 
 
 if __name__ == "__main__":

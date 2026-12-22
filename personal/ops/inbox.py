@@ -1,13 +1,45 @@
-"""Read a bounded preview from an explicitly connected IMAP mailbox."""
+"""Read bounded previews, or one listed attachment, from an explicitly connected IMAP mailbox."""
 
+import base64
+import contextlib
 import email.policy
 import imaplib
 import json
+import quopri
 import re
+import signal
 import ssl
 import sys
+import time
+import unicodedata
+from email.header import decode_header
 from email.parser import BytesParser
-from email.utils import parseaddr
+from email.utils import decode_params, parseaddr, parsedate_to_datetime, unquote
+from itertools import takewhile
+
+# 이름의 끝으로 여는 방법을 정한다. 여기에 없는 형식은 받지 않는다.
+KINDS = {
+    **dict.fromkeys(("txt", "csv", "tsv", "md", "log", "json", "ics"), "text"),
+    **dict.fromkeys(("jpg", "jpeg", "png"), "image"),
+}
+LIMITS = {"text": 1_000_000, "image": 5_000_000}
+TEXT_CHARS = 50_000
+PIXELS = 50_000_000
+# 열 개만 보여 준다. 하나 더 찾아 두면 더 있다는 것을 알 수 있다.
+MAX_FILES = 11
+# 부호화한 78바이트에 들어가는 원래 내용의 가장 작은 크기.
+PACKED = {b"base64": 57, b"quoted-printable": 24}
+# 적혀 있을 때 믿는 문자 집합. iso-8859-1은 한글도 깨진 글자로 통과시키고 punycode는 느리다.
+CHARSETS = ("euc-kr", "ks_c_5601-1987", "cp949", "iso-2022-kr", "gb2312", "gb18030")
+CHARSETS += ("gbk", "big5", "shift_jis", "euc-jp", "iso-2022-jp", "windows-1252")
+# 풀기 전의 상한. 넘는 구조는 버리고, 긴 이름은 자르고, 깊이 든 첨부는 뺀다.
+STRUCTURE, NAME, DEPTH = 200_000, 2_000, 40
+# 켜고 이만큼 지나면 첨부 목록을 그만 받는다. 앱은 38초에 이 프로그램을 끝낸다.
+LIST_UNTIL = 20
+LISTED = "(INTERNALDATE BODYSTRUCTURE)"
+TOKEN = re.compile(
+    rb'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|\{(\d+)\}\r\n|([^\s()"{}]+))', re.DOTALL
+)
 
 
 def checked(result):
@@ -30,7 +62,203 @@ def preview(raw):
     return {"sender": sender[:95], "title": title[:150], "excerpt": excerpt}
 
 
+def parse(data):
+    """괄호로 겹친 IMAP 답을 목록으로 바꾼다. 글자는 bytes, NIL은 None이다."""
+    stack, at = [[]], 0
+    while True:
+        token = TOKEN.match(data, at)
+        if token is None:
+            raise ValueError("mail structure")
+        at = token.end()
+        opened, closed, quoted, literal, atom = token.groups()
+        if opened:
+            stack.append([])
+        elif closed:
+            done = stack.pop()
+            if not stack:
+                raise ValueError("mail structure")
+            stack[-1].append(done)
+            if len(stack) == 1:
+                return done
+        elif literal:
+            stack[-1].append(data[at : at + int(literal)])
+            at += int(literal)
+        elif quoted is not None:
+            stack[-1].append(re.sub(rb"\\(.)", rb"\1", quoted))
+        else:
+            stack[-1].append(None if atom.upper() == b"NIL" else atom)
+
+
+def items(rows, limit=STRUCTURE):
+    """FETCH 답을 {이름: 값}으로 바꾼다. 지워진 메일이면 비어 있다."""
+    found, data = {}, b""
+    for row in rows:
+        ended = not isinstance(row, tuple)
+        data += (row or b"") if ended else b"\r\n".join(row)
+        if len(data) > limit:
+            raise ValueError("mail structure")
+        if ended and data:
+            values = parse(data.partition(b" ")[2])
+            found.update(zip(values[::2], values[1::2]))
+            data = b""
+    return found
+
+
+def decoded(data, charset=None):
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16")
+    written = [charset] if charset and charset.lower() in CHARSETS else []
+    for name in (*written, "utf-8-sig", "cp949"):
+        with contextlib.suppress(UnicodeError):
+            return data.decode(name)
+    raise ValueError("mail text")
+
+
+def pairs(params):
+    params = params or []
+    return [
+        (decoded(key).lower(), decoded(value or b""))
+        for key, value in zip(params[::2], params[1::2])
+    ]
+
+
+def filename(params, key):
+    """RFC 2231과 RFC 2047로 적힌 이름을 푼다. 경로와 보이지 않는 글자는 뺀다."""
+    value = dict(decode_params([("", ""), *pairs(params)])).get(key, "")
+    if isinstance(value, tuple):
+        value = decoded(value[2].encode("raw-unicode-escape"), value[0])
+    name = "".join(
+        part if isinstance(part, str) else decoded(part, charset)
+        for part, charset in decode_header(unquote(value)[:NAME])
+    )
+    name = "".join(c for c in name if unicodedata.category(c)[0] != "C")
+    return name.replace("\\", "/").rpartition("/")[2].strip()
+
+
+def attachments(structure):
+    """BODYSTRUCTURE에서 첨부를 찾는다. 번호는 RFC 3501의 6.4.5를 따른다."""
+    found, waiting = [], [("", structure)]
+    while waiting and len(found) < MAX_FILES:
+        at, node = waiting.pop()
+        if len(at) > DEPTH:
+            continue
+        if isinstance(node[0], list):
+            children = takewhile(lambda x: isinstance(x, list), node)
+            inner = [(f"{at}.{n}".strip("."), x) for n, x in enumerate(children, 1)]
+            waiting += reversed(inner)
+            continue
+        # 형식마다 자리가 달라 이름으로 찾는다.
+        marks = {
+            x[0].lower(): x[1]
+            for x in node[7:]
+            if isinstance(x, list) and len(x) > 1 and isinstance(x[0], bytes)
+        }
+        extra = marks.get(b"attachment") or marks.get(b"inline")
+        name = filename(extra, "filename") or filename(node[2], "name")
+        # 본문에 끼워 넣은 그림은 첨부가 아니다.
+        embedded = node[0].lower() == b"image" and node[3]
+        if b"attachment" not in marks and (embedded or not name):
+            continue
+        encoding = (node[5] or b"").lower()
+        size = int(node[6]) * PACKED.get(encoding, 78) // 78
+        kind = KINDS.get(name.rpartition(".")[2].lower(), "unsupported")
+        if size > LIMITS.get(kind, size):
+            kind = "big"
+        name = name[:120] or "이름 없는 파일"
+        file = {"part": at or "1", "name": name, "size": size, "kind": kind}
+        found.append((file, encoding, dict(pairs(node[2])).get("charset")))
+    return found
+
+
+def add_files(box, mails, validity, seconds):
+    """미리보기에 첨부 목록을 붙인다. 여기서 난 오류로는 목록만 잃는다."""
+
+    def stop(*_):
+        raise TimeoutError
+
+    signal.signal(signal.SIGALRM, stop)
+    with contextlib.suppress(OSError):
+        try:
+            signal.setitimer(signal.ITIMER_REAL, seconds)
+            for uid, mail in mails:
+                try:
+                    found = items(checked(box.uid("FETCH", uid, LISTED)))
+                    files = [f for f, *_ in attachments(found[b"BODYSTRUCTURE"])]
+                    at = parsedate_to_datetime(found[b"INTERNALDATE"].decode())
+                    # 거절된 답은 남아 있다가 다음 답에 섞인다.
+                    if files and found.get(b"UID") == uid:
+                        when = {"validity": validity, "at": int(at.timestamp() * 1000)}
+                        mail.update(uid=uid.decode(), files=files, **when)
+                except Exception as error:
+                    # 시간이 다 됐거나 답이 끝나지 않은 연결이다.
+                    if box.tagged_commands or isinstance(error, (OSError, box.abort)):
+                        break
+            else:
+                return
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+    # 더 쓸 수 없는 연결이라 끝인사도 하지 않는다.
+    with contextlib.suppress(OSError):
+        box.shutdown()
+    box.state = "LOGOUT"
+
+
+def dimensions(data):
+    """PNG와 JPEG의 머리말에서 가로와 세로를 읽는다. 둘 다 아니면 (0, 0)이다."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    at = 2 if data[:2] == b"\xff\xd8" else len(data)
+    while at + 9 <= len(data) and data[at] == 0xFF:
+        marker = data[at + 1]
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            height, width = data[at + 5 : at + 7], data[at + 7 : at + 9]
+            return int.from_bytes(width, "big"), int.from_bytes(height, "big")
+        at += 2 + int.from_bytes(data[at + 2 : at + 4], "big")
+    return 0, 0
+
+
+def attachment(box, uid, wanted):
+    """목록에 있던 첨부 하나의 내용을 준다. 열 수 없으면 이유만 준다."""
+    found = items(checked(box.uid("FETCH", uid, LISTED))).get(b"BODYSTRUCTURE")
+    for file, encoding, charset in attachments(found) if found else []:
+        if file == wanted:
+            break
+    else:
+        return {"problem": "gone"}
+    kind = file["kind"]
+    if kind not in LIMITS:
+        return {"problem": kind}
+    # 적힌 크기가 틀려도 상한을 넘겼다고 알 만큼까지만 받는다.
+    most = LIMITS[kind] * 78 // PACKED.get(encoding, 78) + 1
+    item = f"(BODY.PEEK[{file['part']}]<0.{most}>)"
+    answer = items(checked(box.uid("FETCH", uid, item)), most + STRUCTURE)
+    data = next(v for k, v in answer.items() if k.startswith(b"BODY[")) or b""
+    if len(data) == most:
+        return {"problem": "big"}
+    try:
+        if encoding == b"base64":
+            data = base64.b64decode(data)
+        elif encoding == b"quoted-printable":
+            data = quopri.decodestring(data)
+        if len(data) > LIMITS[kind]:
+            return {"problem": "big"}
+        if kind == "text":
+            text = decoded(data, charset)
+            if "\0" in text:
+                return {"problem": "broken"}
+            return {"text": text[:TEXT_CHARS], "cut": len(text) > TEXT_CHARS}
+    except ValueError:
+        return {"problem": "broken"}
+    width, height = dimensions(data)
+    if not width * height:
+        return {"problem": "broken"}
+    if width * height > PIXELS:
+        return {"problem": "big"}
+    return {"image": base64.b64encode(data).decode()}
+
+
 def fetch(config, client=imaplib.IMAP4_SSL):
+    started = time.monotonic()
     if not re.fullmatch(r"[A-Za-z0-9._-]{2,50}@naver[.]com", config["mail"]):
         raise ValueError("mail")
     with client(
@@ -38,6 +266,12 @@ def fetch(config, client=imaplib.IMAP4_SSL):
     ) as box:
         checked(box.login(config["mail"].split("@")[0], config["password"]))
         checked(box.select("INBOX", readonly=True))
+        # 이 값이 바뀌면 전에 받은 메일 번호가 다른 메일을 가리킬 수 있다.
+        validity = (box.response("UIDVALIDITY")[1][0] or b"").decode()
+        if "file" in config:
+            if config["validity"] != validity:
+                return {"problem": "gone"}
+            return attachment(box, config["uid"], config["file"])
         needle = config.get("query", "")
         if needle:
             # imaplib sends the search literal after the server continuation.
@@ -52,15 +286,18 @@ def fetch(config, client=imaplib.IMAP4_SSL):
             rows = checked(box.uid("FETCH", uid, "(BODY.PEEK[]<0.16384>)"))
             for row in rows:
                 if isinstance(row, tuple) and isinstance(row[1], bytes):
-                    results.append(preview(row[1][:16384]))
+                    results.append((uid, preview(row[1][:16384])))
                     break
-        return results
+        left = LIST_UNTIL - (time.monotonic() - started)
+        add_files(box, results, validity, max(left, 0.1))
+        return [mail for _, mail in results]
 
 
 if __name__ == "__main__":
     try:
         print(json.dumps(fetch(json.load(sys.stdin)), ensure_ascii=False))
-    except imaplib.IMAP4.error:
-        sys.exit(2)
+    except imaplib.IMAP4.error as error:
+        # 받는 도중 끊긴 것(3)은 비밀번호가 틀린 것(2)과 다르다.
+        sys.exit(3 if isinstance(error, imaplib.IMAP4.abort) else 2)
     except (OSError, ValueError, TypeError, KeyError, EOFError):
         sys.exit(3)

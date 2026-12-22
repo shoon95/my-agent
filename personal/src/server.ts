@@ -824,6 +824,14 @@ function workspace(data: string, account: string, primary: boolean) {
       /^(piece\d{3}\.mp3|frame\d{5}\.jpg)$/.test(b.name)
     )
       return file(res, join(media(j.room), b.name));
+    if (path === "/mailfile" && j.kind === "chat" && j.room === "home") {
+      try {
+        return respond(res, await mailbox.open(b.file));
+      } catch (e) {
+        if (!(e instanceof Problem)) throw e;
+        return respond(res, { error: e.message });
+      }
+    }
     if (path === "/checkpoint" && j.kind === "media" && j.worker === "server") {
       if (
         !Number.isInteger(b.part) ||
