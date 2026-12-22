@@ -109,6 +109,7 @@ export default function Routines() {
         )
       }
       onDelete={confirmDelete}
+      onCleanUp={() => router.push({ pathname: "/routines-unused", params: { botId } })}
     />
   ) : routines ? (
     <ScrollView

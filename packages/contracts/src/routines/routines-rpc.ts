@@ -16,6 +16,7 @@ import {
   RoutineEmailSendersSchema,
   RoutineEventFiltersSchema,
   RoutineSchema,
+  UnusedRoutineSchema,
 } from "./routine.js";
 import { McpRoutineEventTypeSchema, RoutineWatchSchema } from "./routine-watch.js";
 
@@ -114,6 +115,10 @@ export const routinesRpc = {
       )
       .output(RoutineSchema),
     remove: oc.input(z.object({ routineId: Id })).output(z.object({ ok: z.literal(true) })),
+    /** Not removed when it is no longer unused or changed since `updatedAt`. */
+    removeUnused: oc
+      .input(UnusedRoutineSchema.pick({ updatedAt: true }).extend({ routineId: Id }))
+      .output(z.object({ removed: z.boolean() })),
     testRun: oc
       .input(
         z.object({

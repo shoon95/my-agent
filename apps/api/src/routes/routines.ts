@@ -69,6 +69,7 @@ import {
 } from "../content/page-routine-action.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";
+import { removeUnusedRoutine } from "../routines/routine-unused.js";
 import {
   assertRoutineSchedule,
   createRoutineTestRun,
@@ -249,6 +250,19 @@ export function routinesRoutes(ctx: RouterContext) {
     }
     await wakeRun(deps.jobs, run.id);
     return runResult(run);
+  }
+
+  async function afterRemove(
+    actor: Actor,
+    routine: Parameters<typeof routineNoticeTarget>[0] & { id: string; name: string },
+  ) {
+    deps.analytics?.capture(actor.userId, { name: "routine_deleted" });
+    await deps.jobs.cancel(routineJobKey(routine.id));
+    await postRoutineNotice(deps, {
+      ...routineNoticeTarget(routine),
+      change: "deleted",
+      name: routine.name,
+    });
   }
 
   async function pauseView(actor: Actor) {
@@ -790,14 +804,13 @@ export function routinesRoutes(ctx: RouterContext) {
           await assertCanChangeBot(deps.prisma, context.actor, bot, { ignorePrivateMode: true });
         }
         await deps.prisma.routine.delete({ where: { id: existing.id } });
-        deps.analytics?.capture(context.actor.userId, { name: "routine_deleted" });
-        await deps.jobs.cancel(routineJobKey(existing.id));
-        await postRoutineNotice(deps, {
-          ...routineNoticeTarget(existing),
-          change: "deleted",
-          name: existing.name,
-        });
+        await afterRemove(context.actor, existing);
         return { ok: true as const };
+      }),
+      removeUnused: authed.routines.removeUnused.handler(async ({ context, input }) => {
+        const routine = await removeUnusedRoutine(deps.prisma, context.actor, input);
+        if (routine) await afterRemove(context.actor, routine);
+        return { removed: routine !== null };
       }),
       getPause: authed.routines.getPause.handler(({ context }) => pauseView(context.actor)),
       setPause: authed.routines.setPause.handler(async ({ context, input }) => {

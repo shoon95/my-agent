@@ -1,4 +1,4 @@
-import { ph } from "@lingui/core/macro";
+import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
 import { ScrollView, StyleSheet } from "react-native";
@@ -16,6 +16,8 @@ export type RoutineListProps = {
   onOpen: (routine: Routine) => void;
   onToggle: (routine: Routine, active: boolean) => void;
   onDelete: (routine: Routine) => void;
+  /** Opens the routines the server lists as unused. */
+  onCleanUp: () => void;
 };
 
 /** Settings-style rows; iOS adds the system swipe to delete. Here a long press deletes. */
@@ -26,8 +28,10 @@ export function RoutineList({
   onOpen,
   onToggle,
   onDelete,
+  onCleanUp,
 }: RoutineListProps) {
   const { t } = useLingui();
+  const unused = routines.filter((routine) => routine.unused).length;
   const styles = useThemedStyles(createStyles);
   const stacked = useStackedSettings();
   const sideInsets = useSideInsets();
@@ -71,6 +75,15 @@ export function RoutineList({
           );
         })}
       </SettingsGroup>
+      {unused ? (
+        <SettingsGroup>
+          <SettingsRow
+            chevron="right"
+            title={t`${plural(unused, { one: "# routine to clean up", other: "# routines to clean up" })}`}
+            onPress={onCleanUp}
+          />
+        </SettingsGroup>
+      ) : null}
     </ScrollView>
   );
 }
@@ -78,7 +91,7 @@ export function RoutineList({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 24 },
     compactContent: { paddingHorizontal: 8 },
   });
 }

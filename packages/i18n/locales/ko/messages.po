@@ -171,6 +171,11 @@ msgstr "{0, plural, other {스킬 #개}}"
 msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {스페이스 #개}}"
 
+#. placeholder {0}: left.length
+#: apps/mobile/app/routines-unused.tsx
+msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
+msgstr "{0, plural, other {#개를 지우지 못했어요}}"
+
 #. placeholder {0}: selectedShown.length
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "{0, plural, one {Delete # artifact?} other {Delete # artifacts?}}"
@@ -492,6 +497,10 @@ msgstr "{count, plural, other {#개 선택됨}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {스킬 #개}}"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
+msgstr "{count, plural, other {자동 실행 #개를 지울까요?}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, other {봇 #개를 스페이스 기본값으로 전환할까요?}}"
@@ -779,6 +788,10 @@ msgstr "{name}, 켜짐"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{name}: account settings or add an account"
 msgstr "{name}: 계정 설정 또는 계정 추가"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "{name}: turned on or changed since"
+msgstr "{name}: 그사이 켜졌거나 바뀌었어요"
 
 #: packages/i18n/src/computer-usage.ts
 msgid "{name}’s computer"
@@ -1076,6 +1089,11 @@ msgstr "{title}, {savedAs}(으)로 저장"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, other {도구 #개}}"
+
+#: apps/mobile/components/routines/routine-list.ios.tsx
+#: apps/mobile/components/routines/routine-list.tsx
+msgid "{unused, plural, one {# routine to clean up} other {# routines to clean up}}"
+msgstr "{unused, plural, other {정리할 자동 실행 #개}}"
 
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "{used}% of this month's usage used"
@@ -3455,6 +3473,7 @@ msgstr "이미지를 읽을 수 없음"
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/app/pair.tsx
 #: apps/mobile/app/routine.tsx
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/app/server.tsx
 #: apps/mobile/app/space-members.tsx
@@ -4072,6 +4091,10 @@ msgstr "Claude 구독"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
 msgstr "정리하기"
+
+#: apps/mobile/app/_layout.tsx
+msgid "Clean up routines"
+msgstr "자동 실행 정리"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/search.tsx
@@ -5831,6 +5854,7 @@ msgstr "레코드를 불러오지 못했습니다."
 msgid "Could not load routine"
 msgstr "자동 실행을 불러오지 못했습니다"
 
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 msgid "Could not load routines"
 msgstr "자동 실행 목록을 불러오지 못했습니다"
@@ -7386,6 +7410,7 @@ msgstr "기본 기억 범위"
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/app/routine.tsx
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/mobile/components/inbox/archived-bot-list.ios.tsx
@@ -7456,6 +7481,10 @@ msgstr "{0} 삭제"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
 msgstr "{0}을 삭제할까요?"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "Delete {count}"
+msgstr "{count}개 지우기"
 
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/routines/routine-list.tsx
@@ -7667,6 +7696,7 @@ msgstr "설명"
 msgid "Description (optional)"
 msgstr "설명 (선택 사항)"
 
+#: apps/mobile/app/routines-unused.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Deselect all"
 msgstr "모두 선택 해제"
@@ -9946,6 +9976,10 @@ msgstr "대화, 파일, 자동 실행이 영구 삭제됩니다. 이 Bot이 만�
 msgid "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
 msgstr "대화, 파일, 자동 실행이 영구 삭제됩니다. 기억은 어떻게 할까요?"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its end date has passed"
+msgstr "끝나는 날이 지났어요"
+
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Its instructions are longer than a bot can have."
 msgstr "지침이 봇에 넣을 수 있는 길이를 넘습니다."
@@ -9962,6 +9996,14 @@ msgstr "이 서비스의 로그인 정보가 더 이상 자동 입력되지 않�
 #: apps/web/src/components/pages/PagesList.tsx
 msgid "Its shared link stops working and its cards in chat show it as deleted. This can't be undone."
 msgstr "공유 링크가 더 이상 작동하지 않고 채팅의 카드는 삭제됨으로 표시됩니다. 되돌릴 수 없습니다."
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time has passed"
+msgstr "정한 시각이 지났어요"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time passed while routines were paused"
+msgstr "멈춘 동안 시각이 지나갔어요"
 
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -12002,6 +12044,10 @@ msgstr "초기화 안 함"
 msgid "No results"
 msgstr "검색 결과가 없습니다"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "No routines to clean up"
+msgstr "정리할 자동 실행이 없어요"
+
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "No routines yet"
 msgstr "아직 자동 실행이 없습니다"
@@ -12363,6 +12409,10 @@ msgstr "OAuth 연결 실패"
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
 msgstr "꺼짐"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Off for more than 30 days"
+msgstr "꺼 둔 지 30일이 넘었어요"
 
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
@@ -15546,6 +15596,10 @@ msgstr "{0} 선택"
 msgid "Select a conversation to read"
 msgstr "읽을 대화를 선택하세요"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "Select all"
+msgstr "모두 고르기"
+
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Select all shown"
 msgstr "표시된 항목 모두 선택"
@@ -16896,6 +16950,10 @@ msgstr "먼저 컴퓨터를 중지하세요."
 #: apps/web/src/components/messages/SubagentCard.tsx
 msgid "Stopped"
 msgstr "중지됨"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Stopped after repeated failures"
+msgstr "계속 실패해서 멈췄어요"
 
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
@@ -18261,6 +18319,7 @@ msgstr "신뢰할 수 있는 사이트"
 #: apps/mobile/app/meetings.tsx
 #: apps/mobile/app/paywall.tsx
 #: apps/mobile/app/peer-chat.tsx
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/cards/run-error-actions.tsx
@@ -19566,6 +19625,10 @@ msgstr "최대 {MAX_SIGNED_IN_ACCOUNTS}개 계정에 로그인된 상태를 유�
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "보유한 크레딧으로 Rakazo를 체험할 수 있습니다. 크레딧을 모두 사용하면 자체 AI를 연결하거나 크레딧을 추가로 구매하세요."
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "You can't see their run history after this."
+msgstr "실행 기록도 더 볼 수 없어요."
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"

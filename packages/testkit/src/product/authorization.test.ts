@@ -761,6 +761,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["routines/create", routineInput("missing-bot")],
       ["routines/update", { routineId: "missing-routine", name: "Nope" }],
       ["routines/remove", { routineId: "missing-routine" }],
+      ["routines/removeUnused"],
       ["routines/testRun", { routineId: "missing-routine" }],
       ["routines/runFromPage"],
       ["routines/history"],
@@ -1404,6 +1405,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const resourceIdCalls = [
       ["routines/update", { routineId: ownerRoutine.id, name: "Stolen Routine" }],
       ["routines/remove", { routineId: ownerRoutine.id }],
+      [
+        "routines/removeUnused",
+        { routineId: ownerRoutine.id, updatedAt: new Date().toISOString() },
+      ],
       ["routines/testRun", { routineId: ownerRoutine.id }],
       [
         "threads/sendWithRoutines",
