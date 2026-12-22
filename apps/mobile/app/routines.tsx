@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { RoutineList } from "../components/routines/routine-list";
+import { RoutineSuggestions } from "../components/routines/routine-suggestions";
 import { RoutinesPause, useRoutinePause } from "../components/routines/routines-pause";
 import { useStackedSettings } from "../components/settings/settings-group";
 import { EmptyState } from "../components/ui/empty-state";
@@ -61,8 +62,8 @@ export default function Routines() {
     );
   }
 
-  const create = () =>
-    router.push({ pathname: "/routine", params: { botId, botName: name, origin: "profile" } });
+  const newRoutine = { botId, botName: name, origin: "profile" };
+  const create = () => router.push({ pathname: "/routine", params: newRoutine });
   const header = (
     <Stack.Screen
       options={
@@ -109,19 +110,30 @@ export default function Routines() {
       }
       onDelete={confirmDelete}
     />
+  ) : routines ? (
+    <ScrollView
+      style={[styles.screen, sideInsets]}
+      contentContainerStyle={[styles.starters, stacked && styles.compactStarters]}
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <EmptyState
+        message={t`Ask this Bot in chat to set up a routine.`}
+        action={{
+          label: t`New routine`,
+          variant: "text",
+          prominence: "secondary",
+          onPress: create,
+        }}
+      />
+      <RoutineSuggestions
+        onPick={({ id }) =>
+          router.push({ pathname: "/routine", params: { ...newRoutine, suggestion: id } })
+        }
+      />
+    </ScrollView>
   ) : (
     <View style={[styles.empty, sideInsets]}>
-      {routines ? (
-        <EmptyState
-          message={t`Ask this Bot in chat to set up a routine.`}
-          action={{
-            label: t`New routine`,
-            variant: "text",
-            prominence: "secondary",
-            onPress: create,
-          }}
-        />
-      ) : error ? (
+      {error ? (
         <LoadFailure
           message={t`Could not load routines`}
           actionLabel={t`Try again`}
@@ -162,6 +174,8 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     pause: { flexGrow: 0, maxHeight: "50%" },
+    starters: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 32 },
+    compactStarters: { paddingHorizontal: 8 },
     empty: {
       flex: 1,
       alignItems: "center",

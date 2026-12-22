@@ -865,7 +865,7 @@ describe("routines screen", () => {
     expect(container.textContent).toContain("New routine");
   });
 
-  it("shows a spinner, then the empty text and a way to create one", async () => {
+  it("shows a spinner, then the empty text, a way to create one and suggestions", async () => {
     let load!: Deferred<unknown>;
     profileRpc(() => {
       load = deferred<unknown>();
@@ -877,12 +877,23 @@ describe("routines screen", () => {
 
     await act(async () => load.resolve([]));
     expect(container.querySelector("progress")).toBeNull();
-    expect(container.textContent).toBe("Ask this Bot in chat to set up a routine.New routine");
+    expect(container.textContent).toContain("Ask this Bot in chat to set up a routine.New routine");
+    const params = { botId: "bot-fixture", botName: "Fixture", origin: "profile" };
     rowFor("New routine")!.click();
-    expect(push).toHaveBeenCalledWith({
+    expect(push).toHaveBeenLastCalledWith({ pathname: "/routine", params });
+    const buttons = [...container.querySelectorAll("button")];
+    buttons.find((button) => button.textContent?.startsWith("Morning weather"))!.click();
+    expect(push).toHaveBeenLastCalledWith({
       pathname: "/routine",
-      params: { botId: "bot-fixture", botName: "Fixture", origin: "profile" },
+      params: { ...params, suggestion: "weather" },
     });
+  });
+
+  it("offers no suggestions on a bot that has a routine", async () => {
+    profileRpc(async () => [digest()]);
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).toContain("Morning digest");
+    expect(container.textContent).not.toContain("Start from a suggestion");
   });
 
   it("offers Try again after a failed read and its retry, and reloads", async () => {

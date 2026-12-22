@@ -2618,6 +2618,10 @@ msgstr "Ask bot to revise"
 msgid "Ask first"
 msgstr "Ask first"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Ask me one easy question about how my day went. In the same message, say that once I answer you'll sum it up in two or three lines and note anything I need to take care of tomorrow."
+msgstr "Ask me one easy question about how my day went. In the same message, say that once I answer you'll sum it up in two or three lines and note anything I need to take care of tomorrow."
+
 #: apps/web/src/components/pages/PageAppButton.tsx
 msgid "Ask the bot questions"
 msgstr "Ask the bot questions"
@@ -8246,6 +8250,10 @@ msgstr "Email verification required"
 msgid "Emails separated by commas"
 msgstr "Emails separated by commas"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Emails waiting for my reply"
+msgstr "Emails waiting for my reply"
+
 #: apps/mobile/lib/platform/app-version.ts
 msgid "Embedded"
 msgstr "Embedded"
@@ -8828,6 +8836,10 @@ msgstr "Find a page"
 msgid "Find in chat"
 msgstr "Find in chat"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Find up to five emails in Gmail that arrived more than two days ago and that I haven't answered. Skip promotions and automated mail. Don't send any replies. If there are none, finish without a message."
+msgstr "Find up to five emails in Gmail that arrived more than two days ago and that I haven't answered. Skip promotions and automated mail. Don't send any replies. If there are none, finish without a message."
+
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -9106,6 +9118,10 @@ msgstr "Give a bot an email address"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "Give a friend {weeks} weeks free"
 msgstr "Give a friend {weeks} weeks free"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Give me today's weather and air quality in three or four lines, including when it might rain or snow and what to wear. If you don't know where I live, go by the main city in my time zone for today and ask me where I am."
+msgstr "Give me today's weather and air quality in three or four lines, including when it might rain or snow and what to wear. If you don't know where I live, go by the main city in my time zone for today and ask me where I am."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -10566,6 +10582,14 @@ msgstr "Long press to pin or move to a section"
 msgid "Long press to pin, move, or silence notifications"
 msgstr "Long press to pin, move, or silence notifications"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look back on the day"
+msgstr "Look back on the day"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look through our chats from the past week and turn what I said I need to buy into a shopping list. Leave out anything I already bought. Don't order anything. If there's nothing to buy, finish without a message."
+msgstr "Look through our chats from the past week and turn what I said I need to buy into a shopping list. Leave out anything I already bought. Don't order anything. If there's nothing to buy, finish without a message."
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: packages/i18n/src/import-need.ts
 msgid "Looks like it contains a key"
@@ -11272,6 +11296,10 @@ msgstr "More providers"
 #: packages/i18n/src/bot-template-copy.ts
 msgid "Morning briefing"
 msgstr "Morning briefing"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Morning weather"
+msgstr "Morning weather"
 
 #: apps/mobile/components/inbox/bot-reorder-list.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
@@ -13777,6 +13805,10 @@ msgstr "Read reminders?"
 msgid "Read replies aloud"
 msgstr "Read replies aloud"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Read this week's events in Google Calendar and give me a short day-by-day overview. Point out my busiest days and the evenings I have free. Don't change any events."
+msgstr "Read this week's events in Google Calendar and give me a short day-by-day overview. Point out my busiest days and the evenings I have free. Don't change any events."
+
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Read-only files were kept."
 msgstr "Read-only files were kept."
@@ -15961,6 +15993,10 @@ msgstr "Share link"
 msgid "Share Space"
 msgstr "Share Space"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Share three new stories on topics I care about, each with a one-line summary and a link to the source. If you don't know my interests yet, share today's top three stories and ask what I'd like to follow."
+msgstr "Share three new stories on topics I care about, each with a one-line summary and a link to the source. If you don't know my interests yet, share today's top three stories and ask what I'd like to follow."
+
 #: apps/mobile/app/share.tsx
 msgid "Share to"
 msgstr "Share to"
@@ -16028,6 +16064,10 @@ msgstr "Shared with guests"
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
 msgid "Shares its name, description, instructions, routines and skills. Chats, memory, files and connections stay private. An admin reviews it first."
 msgstr "Shares its name, description, instructions, routines and skills. Chats, memory, files and connections stay private. An admin reviews it first."
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Shopping list"
+msgstr "Shopping list"
 
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
@@ -16692,6 +16732,10 @@ msgstr "Start {trialDays}-day free trial"
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "Start free trial"
+
+#: apps/mobile/components/routines/routine-suggestions.tsx
+msgid "Start from a suggestion"
+msgstr "Start from a suggestion"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
@@ -17409,6 +17453,10 @@ msgstr "The transcript will be removed from Rakazo."
 msgid "The unused difference is credited to your next invoice."
 msgstr "The unused difference is credited to your next invoice."
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "The week ahead"
+msgstr "The week ahead"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Their own model is cleared. You can pick one again in each bot."
 msgstr "Their own model is cleared. You can pick one again in each bot."
@@ -17930,6 +17978,10 @@ msgstr "Thought"
 #: apps/mobile/components/thread/thread-header.tsx
 msgid "Thread"
 msgstr "Thread"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Three stories for you"
+msgstr "Three stories for you"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -18845,6 +18897,14 @@ msgstr "Uses computer hours while idle."
 #: packages/i18n/src/import-need.ts
 msgid "Uses files that are not imported"
 msgstr "Uses files that are not imported"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Gmail"
+msgstr "uses Gmail"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Google Calendar"
+msgstr "uses Google Calendar"
 
 #: packages/i18n/src/import-need.ts
 msgid "Uses paths on your computer"

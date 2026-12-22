@@ -27,6 +27,7 @@ import { NativeActionButton } from "../components/native/native-action-button";
 import { RoutineEmailTrigger } from "../components/routines/routine-email-trigger";
 import { RoutineEndDate } from "../components/routines/routine-end-date";
 import { RoutineScheduleEditor } from "../components/routines/routine-schedule-editor";
+import { RoutineSuggestions } from "../components/routines/routine-suggestions";
 import { RoutinesPause, useRoutinePause } from "../components/routines/routines-pause";
 import {
   SettingsGroup,
@@ -63,19 +64,22 @@ import {
   setRoutineActive,
   useBotRoutines,
 } from "../lib/routines/routine-store";
+import { routineSuggestions, suggestedRoutineDraft } from "../lib/routines/routine-suggestions";
 
 export default function RoutineDetail() {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const sideInsets = useSideInsets();
   const tokens = useMobileTokens();
   const { t } = useLingui();
-  const { botId, botName, routineId, origin, copyOf } = useLocalSearchParams<{
+  const { botId, botName, routineId, origin, copyOf, suggestion } = useLocalSearchParams<{
     botId?: string;
     botName?: string;
     routineId?: string;
     origin?: string;
     /** A new routine that starts as a copy of this one, usually another member's. */
     copyOf?: string;
+    /** A new routine whose form starts filled in from this suggestion. */
+    suggestion?: string;
   }>();
   const router = useRouter();
   const deletionContext = useMemo(() => ({ active: false }), [botId, routineId]);
@@ -133,6 +137,7 @@ export default function RoutineDetail() {
           botName={botName ?? ""}
           routine={routine}
           template={template}
+          suggestion={suggestion}
           onCancel={() => setEditing(false)}
           onSaved={(saved) => {
             if (creating) router.setParams({ routineId: saved.id });
@@ -363,6 +368,7 @@ function RoutineEditor({
   botName,
   routine,
   template,
+  suggestion,
   onCancel,
   onSaved,
   onDeleted,
@@ -372,6 +378,8 @@ function RoutineEditor({
   routine: Routine | null;
   /** For a new routine: the one it starts as a copy of. */
   template: Routine | null;
+  /** For a new routine: the ID of the suggestion that fills it in. */
+  suggestion: string | undefined;
   onCancel: () => void;
   onSaved: (routine: Routine) => void;
   onDeleted: () => void;
@@ -380,9 +388,12 @@ function RoutineEditor({
   const { t } = useLingui();
   // The routine as it was when Edit opened; a save sends only what changed since.
   const [base] = useState(routine);
-  const [draft, setDraft] = useState<MobileRoutineDraft>(() =>
-    base ? draftFromRoutine(base) : template ? draftFromRoutine(template) : emptyRoutineDraft(),
-  );
+  const [draft, setDraft] = useState<MobileRoutineDraft>(() => {
+    const source = base ?? template;
+    if (source) return draftFromRoutine(source);
+    const picked = routineSuggestions().find(({ id }) => id === suggestion);
+    return { ...emptyRoutineDraft(), ...(picked && suggestedRoutineDraft(picked)) };
+  });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -590,6 +601,10 @@ function RoutineEditor({
       {saveError ? (
         <Text style={{ color: tokens.destructive, fontSize: 15 }}>{saveError}</Text>
       ) : null}
+      {/* Gone once anything is filled in, so picking one never replaces what the person wrote. */}
+      {source || dirty ? null : (
+        <RoutineSuggestions collapsed onPick={(picked) => update(suggestedRoutineDraft(picked))} />
+      )}
       <SettingsGroup>
         <SettingsInputRow
           key="name"
