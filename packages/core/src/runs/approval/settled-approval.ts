@@ -37,6 +37,17 @@ export function isSettledApprovalBlock(
   );
 }
 
+/** What an expired card shows this viewer: a way to ask for its action again, or that someone did. */
+export function approvalRedoState(
+  block: { expired?: boolean; expiredFor?: string; redone?: boolean; approvalEffectId?: string },
+  viewerId: string | undefined,
+): "offered" | "done" | undefined {
+  if (!block.expired || !block.approvalEffectId || !viewerId) return undefined;
+  if (block.redone) return "done";
+  // A card that expired before it kept this leaves the check to the server.
+  return !block.expiredFor || block.expiredFor === viewerId ? "offered" : undefined;
+}
+
 /** Whether a settled approval ended in an accepted (non-denied, non-cancelled, non-expired) outcome. */
 export function isApprovalAccepted(
   block: {

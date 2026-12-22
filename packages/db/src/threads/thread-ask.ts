@@ -583,7 +583,7 @@ async function commitAnswerRunInput(
             ? { answerMessageId: input.answerMessageId }
             : {}),
           ...(dismissed ? { dismissed: true as const } : {}),
-          ...(expired ? { expired: true as const } : {}),
+          ...(expired ? { expired: true as const, expiredFor: run.userId } : {}),
           ...(input.remember === false ? { remembered: false as const } : {}),
           ...(editedDraft && pendingAsk.outgoingDraft
             ? { outgoingDraft: { ...pendingAsk.outgoingDraft, values: editedDraft.values } }

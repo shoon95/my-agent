@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BackgroundJob } from "@rakazo/adapter-kit";
+import { APPROVAL_REDO_NONCE_PREFIX } from "@rakazo/contracts";
 import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
 import type { Prisma, PrismaClient } from "@rakazo/db";
@@ -363,7 +364,7 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
     }
   });
 
-  it.each(["routine", "bot_message", "follow_up"])(
+  it.each(["routine", "bot_message", "follow_up", "user"])(
     "waits for the chat's working run, then starts a %s run when that run lets go",
     async (trigger) => {
       const working = await createRun({
@@ -374,8 +375,11 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
       const waiting = await createRun({
         trigger,
         status: "queued",
-        clientNonce:
-          trigger === "follow_up" ? `${APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX}card` : undefined,
+        clientNonce: {
+          follow_up: `${APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX}card`,
+          // A person's own message never waits; an expired approval they asked for again does.
+          user: `${APPROVAL_REDO_NONCE_PREFIX}effect`,
+        }[trigger],
       });
 
       expect(await claimRun(deps, waiting, "worker-2")).toBeUndefined();
@@ -399,6 +403,27 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
       expect(await claimRun(deps, waiting, "worker-2")).toBeDefined();
     },
   );
+
+  it("does expired approvals again in turn, after a message the person sent since", async () => {
+    const redo = (effect: string) =>
+      createRun({
+        trigger: "user",
+        status: "queued",
+        clientNonce: `${APPROVAL_REDO_NONCE_PREFIX}${effect}`,
+      });
+    const [first, second] = [await redo("effect-1"), await redo("effect-2")];
+    const message = await createRun({ trigger: "user", status: "queued" });
+    const done = (id: string) =>
+      system.run.update({ where: { id }, data: { status: "completed" } });
+
+    expect(await claimRun(deps, first, "worker-2")).toBeUndefined();
+    expect(await claimRun(deps, message, "worker-2")).toBeDefined();
+    await done(message.id);
+    expect(await claimRun(deps, second, "worker-2")).toBeUndefined();
+    expect(await claimRun(deps, first, "worker-2")).toBeDefined();
+    await done(first.id);
+    expect(await claimRun(deps, second, "worker-2")).toBeDefined();
+  });
 
   it("wakes a due app follow-up when the chat frees before its wait is recorded", async () => {
     const working = await createRun({

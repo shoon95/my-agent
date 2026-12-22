@@ -13,6 +13,7 @@ import {
   PERSON_RUN_TRIGGERS,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import { READ_USAGE } from "../../billing/read-usage.tool-definition.js";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import { isKnownSandboxKind } from "../../computers/computer-providers.js";
@@ -304,6 +305,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputer?: boolean;
   /** Their connected desktop can look at and drive its apps. */
   userComputerScreen?: boolean;
+  /** The action an expired approval is asked for again; otherwise the run gets a webhook's tools. */
+  redoneAction?: string | undefined;
   /** One of their paired phones lets bots read its app usage. */
   macApps?: boolean;
   phoneAppUsage?: boolean;
@@ -313,7 +316,14 @@ export function selectBuiltinToolsForRun(options: {
   emailClaimable?: boolean;
   /** The inbox may be read and this server can send email. */
   emailSend?: boolean;
-}) {
+}): typeof builtinAgentTools {
+  const { redoneAction, ...own } = options;
+  if (redoneAction) {
+    const trigger = limitsTrigger(own.trigger, redoneAction);
+    const names = new Set(selectBuiltinToolsForRun({ ...own, trigger }).map(({ name }) => name));
+    names.add(redoneAction);
+    return selectBuiltinToolsForRun(own).filter(({ name }) => names.has(name));
+  }
   const disabled = disabledBuiltinToolSet(options.disabledBuiltinTools);
   const ownerStartedRun = isOwnerStartedRun(
     options.trigger,
