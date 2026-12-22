@@ -221,7 +221,10 @@ export async function removeBotRoutine(
 }
 
 /** Deletes unused routines one by one, past any failure. Returns the ones still there, and why. */
-export async function removeUnusedRoutines(botId: string, routines: Routine[]) {
+export async function removeUnusedRoutines(
+  botId: string,
+  routines: Array<Routine & { unused: UnusedRoutine }>,
+) {
   const kept = new Map<string, "changed" | "failed">();
   for (const { id, unused } of routines) {
     try {

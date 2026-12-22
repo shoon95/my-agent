@@ -36,7 +36,8 @@ export function routineUnusedReason(
     const { onceAt, lastRunAt } = routine;
     // A time still ahead counts even for one that ran before: chat can set it again.
     if (onceAt && onceAt > now) return null;
-    if (onceAt && !lastRunAt && inRoutinePause(pause, onceAt)) return "missed";
+    const ran = onceAt && lastRunAt && lastRunAt >= onceAt;
+    if (onceAt && !ran && inRoutinePause(pause, onceAt)) return "missed";
     if (onceAt || lastRunAt) return "past";
   }
   if (routine.endsAt && routine.endsAt <= now) return "ended";

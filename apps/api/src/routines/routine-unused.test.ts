@@ -51,6 +51,12 @@ it.each([
   ["one time nobody noted", once, paused, null],
   ["one time nobody noted that ran", { ...once, lastRunAt: daysAgo(2) }, paused, "past"],
   [
+    "one time that ran, then missed the next one it was set for",
+    { ...once, onceAt: daysAgo(2), lastRunAt: daysAgo(9) },
+    paused,
+    "missed",
+  ],
+  [
     "one time that ran, then was paused over",
     { ...once, onceAt: daysAgo(2), lastRunAt: daysAgo(2) },
     paused,

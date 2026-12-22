@@ -150,6 +150,12 @@ describePostgres("routines no longer in use (API, PostgreSQL)", () => {
     await as().update({ routineId: id, active: true, runAt });
     const off = await as().update({ routineId: id, active: false });
     expect(off).toMatchObject({ onceAt: runAt, nextRunAt: null });
+
+    // The next time of a repeating one is not a time anybody set it for.
+    const { id: daily } = await add("daily", { active: true, nextRunAt: at });
+    const data = { active: false, crons: ["@once"], nextRunAt: null };
+    const turned = await system.routine.update({ where: { id: daily }, data });
+    expect(turned.onceAt).toBeNull();
   });
 
   it.each<[string, Partial<Prisma.RoutineUncheckedCreateInput>, number]>([

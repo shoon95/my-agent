@@ -11,5 +11,8 @@ END;
 $keep$;
 DROP TRIGGER IF EXISTS routines_keep_once_at ON routines;
 CREATE TRIGGER routines_keep_once_at BEFORE UPDATE OF "nextRunAt" ON routines
-FOR EACH ROW WHEN (NEW.crons = ARRAY['@once'] AND OLD."nextRunAt" IS NOT NULL AND NEW."nextRunAt" IS NULL)
+FOR EACH ROW WHEN (
+  OLD.crons = ARRAY['@once'] AND NEW.crons = ARRAY['@once']
+  AND OLD."nextRunAt" IS NOT NULL AND NEW."nextRunAt" IS NULL
+)
 EXECUTE FUNCTION keep_routine_once_at();
