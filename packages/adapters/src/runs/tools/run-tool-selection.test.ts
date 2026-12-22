@@ -266,4 +266,26 @@ describe("selectBuiltinToolsForRun", () => {
     expect(offered).toContain("save_page");
     expect(offered).toContain("user_computer_shell");
   });
+
+  it("gives an expired action asked for again no other calls or devices of its owner's own runs", () => {
+    const own = /^(user_computer_\w+|place_call|phone_app_usage)$/;
+    const again = (redoneAction: string) => {
+      const chat = { groupId: null, messagingChannelRun: false, semanticMemoryEnabled: false };
+      const calls = { placeCallsEnabled: true, phoneAppUsage: true, trigger: "user" };
+      const computer = {
+        userComputer: true,
+        userComputerScreen: true,
+        graphicalToolsAllowed: false,
+      };
+      const tools = selectBuiltinToolsForRun({ ...chat, ...calls, ...computer, redoneAction });
+      return tools.flatMap(({ name }) => (own.test(name) ? [name] : [])).toSorted();
+    };
+    expect(again("shell")).toEqual([]);
+    expect(again("place_call")).toEqual(["place_call"]);
+    expect(again("phone_app_usage")).toEqual(["phone_app_usage"]);
+    expect(again("user_computer_shell")).toEqual(["user_computer_list", "user_computer_shell"]);
+    // Acting on a screen needs a look at it first, so both screen tools come together.
+    const screen = ["user_computer_act", "user_computer_list", "user_computer_observe"];
+    expect(again("user_computer_act")).toEqual(screen);
+  });
 });

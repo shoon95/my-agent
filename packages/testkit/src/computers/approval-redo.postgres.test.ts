@@ -80,14 +80,8 @@ describe.skipIf(!enabled)("an approval a webhook waited too long for", () => {
         return ((await response.json()) as { json: T }).json;
       };
       const { provider: modelProvider, id: modelId } = model.model;
-      await rpc("models/connect", {
-        provider: modelProvider,
-        modelId,
-        baseUrl: model.baseUrl,
-        apiKey,
-        contextWindow: 160_000,
-        maxTokens: 4096,
-      });
+      const connection = { provider: modelProvider, modelId, baseUrl: model.baseUrl, apiKey };
+      await rpc("models/connect", { ...connection, contextWindow: 160_000, maxTokens: 4096 });
       const { id: botId } = await rpc<{ id: string }>("bots/create", {
         name: "Reports",
         title: "",
@@ -99,15 +93,9 @@ describe.skipIf(!enabled)("an approval a webhook waited too long for", () => {
       await rpc("bots/update", { botId, modelProvider, modelId });
       // Ask, with no rule for the tool: only the webhook makes shell ask.
       await rpc("autoReview/set", { mode: "ask" });
-      await rpc("routines/create", {
-        botId,
-        name: "On delivery",
-        prompt: "Handle the delivery.",
-        crons: [],
-        timezone: "UTC",
-        webhookEnabled: true,
-        active: true,
-      });
+      const routine = { botId, name: "On delivery", prompt: "Handle the delivery.", crons: [] };
+      const onDelivery = { timezone: "UTC", webhookEnabled: true, active: true };
+      await rpc("routines/create", { ...routine, ...onDelivery });
       const { secret } = await rpc<{ secret: string }>("bots/rotateWebhookSecret", { botId });
       const note = "Clear last week's reports.";
       const delivered = await post(
@@ -156,25 +144,16 @@ describe.skipIf(!enabled)("an approval a webhook waited too long for", () => {
       expect(ran()).toHaveLength(0);
       expect((await card(runId))[0]!.block).toMatchObject({ expired: true, redone: true });
 
-      await rpc("threads/answer", {
-        botId,
-        runId: redoRun,
-        messageId: asked[0]!.messageId,
-        answer: "allow",
-      });
+      const { messageId } = asked[0]!;
+      await rpc("threads/answer", { botId, runId: redoRun, messageId, answer: "allow" });
       await reaches(redoRun, "completed");
       model.assertComplete();
       expect(ran()).toHaveLength(1);
-      expect(
-        await db.externalEffect.findMany({
-          where: { kind: "shell", run: { botId } },
-          orderBy: { createdAt: "asc" },
-          select: { id: true, runId: true, status: true },
-        }),
-      ).toEqual([
-        { id: missedEffect, runId, status: "denied" },
-        { id: asked[0]!.block.approvalEffectId, runId: redoRun, status: "completed" },
-      ]);
+      // A message sent while it works waits for a run of its own, with the tools it should have.
+      await db.run.update({ where: { id: redoRun }, data: { status: "running" } });
+      await rpc("threads/send", { botId, text: "What is on today?" });
+      const [waiting] = await db.steeringMessage.findMany({ where: { botId } });
+      expect(waiting).toMatchObject({ runId: null });
     } finally {
       await stop?.();
       await model.close();

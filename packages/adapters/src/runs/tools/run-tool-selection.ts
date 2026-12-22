@@ -63,7 +63,11 @@ import {
   groupMessageBotUnavailableReason,
   routineRunToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
-import { USER_COMPUTER_SCREEN_TOOLS, USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
+import {
+  USER_COMPUTER_SCREEN_TOOLS,
+  USER_COMPUTER_SHELL_TOOL,
+  USER_COMPUTER_TOOLS,
+} from "./run-tools-user-computer.js";
 
 export const READ_ONLY_AGENT_TOOLS = new Set([
   "computer_observe",
@@ -319,8 +323,17 @@ export function selectBuiltinToolsForRun(options: {
 }): typeof builtinAgentTools {
   const { redoneAction, ...own } = options;
   if (redoneAction) {
-    const trigger = limitsTrigger(own.trigger, redoneAction);
-    const names = new Set(selectBuiltinToolsForRun({ ...own, trigger }).map(({ name }) => name));
+    const webhook = {
+      ...own,
+      trigger: limitsTrigger(own.trigger, redoneAction),
+      // Only a run its owner started has these, so they come with the one action that needs them:
+      // finding a computer, and looking at a screen before acting on it.
+      userComputer: own.userComputer && redoneAction === USER_COMPUTER_SHELL_TOOL,
+      userComputerScreen: own.userComputerScreen && USER_COMPUTER_SCREEN_TOOLS.has(redoneAction),
+      phoneAppUsage: false,
+      placeCallsEnabled: false,
+    };
+    const names = new Set(selectBuiltinToolsForRun(webhook).map(({ name }) => name));
     names.add(redoneAction);
     return selectBuiltinToolsForRun(own).filter(({ name }) => names.has(name));
   }

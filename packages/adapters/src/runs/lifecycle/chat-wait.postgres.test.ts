@@ -425,6 +425,27 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
     expect(await claimRun(deps, second, "worker-2")).toBeDefined();
   });
 
+  it("hands no scheduled task to a run that asks for an expired approval again", async () => {
+    const source = await createThreadMessage(system, {
+      threadId: identity.threadId,
+      role: "user",
+      blocks: [{ kind: "text", text: "Do it again" }],
+      clientNonce: `${APPROVAL_REDO_NONCE_PREFIX}${randomUUID()}`,
+    });
+    const working = await createRun({ trigger: "user", status: "running", startedAt: new Date() });
+    await system.run.update({ where: { id: working.id }, data: { sourceMessageId: source.id } });
+    const scheduled = await createRun({
+      trigger: "routine",
+      status: "queued",
+      routineId: (await routine()).id,
+      createdAt: new Date(Date.now() - CHAT_WAIT_MS - 1_000),
+    });
+
+    await holdRunForChat(deps, scheduled);
+    const { status } = await system.run.findUniqueOrThrow({ where: { id: scheduled.id } });
+    expect(status).toBe("queued");
+  });
+
   it("wakes a due app follow-up when the chat frees before its wait is recorded", async () => {
     const working = await createRun({
       trigger: "user",
