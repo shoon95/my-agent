@@ -9814,6 +9814,10 @@ msgstr "整合"
 msgid "Internal meetings"
 msgstr "內部會議"
 
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "面對面翻譯"
+
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
 msgid "Interval"

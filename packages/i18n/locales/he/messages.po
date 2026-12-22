@@ -9813,6 +9813,10 @@ msgstr "אינטגרציות"
 msgid "Internal meetings"
 msgstr "פגישות פנימיות"
 
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "תרגום שיחה פנים אל פנים"
+
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
 msgid "Interval"

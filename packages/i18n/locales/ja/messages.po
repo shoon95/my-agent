@@ -9813,6 +9813,10 @@ msgstr "連携"
 msgid "Internal meetings"
 msgstr "社内会議"
 
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "対面通訳"
+
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
 msgid "Interval"

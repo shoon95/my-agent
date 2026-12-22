@@ -9808,6 +9808,10 @@ msgstr "Інтеграції"
 msgid "Internal meetings"
 msgstr "Внутрішні зустрічі"
 
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "Переклад розмови наживо"
+
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
 msgid "Interval"
