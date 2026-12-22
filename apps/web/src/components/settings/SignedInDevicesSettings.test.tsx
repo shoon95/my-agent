@@ -85,3 +85,11 @@ it("signs out every other device at once", async () => {
   expect(posted).toEqual([["/api/auth/revoke-other-sessions", {}]]);
   expect(names()).toEqual([]);
 });
+
+it("shows no empty box while the first list is on its way", async () => {
+  await act(async () => root.unmount());
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  root = createQueryRoot(container);
+  await act(async () => root.render(<SignedInDevicesSettings />));
+  expect(container.innerHTML).toBe("");
+});

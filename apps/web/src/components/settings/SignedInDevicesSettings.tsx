@@ -22,6 +22,7 @@ export function SignedInDevicesSettings() {
     stale: [queryKey],
     onSaved: () => setEnding(null),
   });
+  if (read.isPending) return null;
   const devices = read.data ?? [];
 
   return (
