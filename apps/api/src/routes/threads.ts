@@ -49,6 +49,7 @@ import {
   routineTestTarget,
 } from "../routines/routines.js";
 import { exportChat } from "../threads/chat-export.js";
+import { findInChat } from "../threads/chat-find.js";
 import { assertShownThread } from "../threads/chat-moved.js";
 import {
   addThreadCartItem,
@@ -310,6 +311,12 @@ export function threadsRoutes(ctx: RouterContext) {
           ...(await threadSnapshot(deps, target, context.actor.userId)),
           spaceId: context.actor.spaceId,
         };
+      }),
+      find: authed.threads.find.handler(async ({ context, input }) => {
+        const { threadId } = await resolveThreadTarget(deps.prisma, context.actor, input, {
+          includeArchived: true,
+        });
+        return findInChat(deps.prisma, threadId, input.q, context.signal);
       }),
       pins: authed.threads.pins.handler(async ({ context, input }) => {
         const { threadId } = await resolveThreadTarget(deps.prisma, context.actor, input, {
