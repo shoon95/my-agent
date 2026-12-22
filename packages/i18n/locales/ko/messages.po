@@ -8052,6 +8052,10 @@ msgstr "이미지를 끌어다 놓거나 붙여넣으세요"
 msgid "Draw"
 msgstr "그리기"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Driver’s license number"
+msgstr "운전면허 번호"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13032,6 +13036,10 @@ msgstr "패스키"
 msgid "Passkeys"
 msgstr "패스키"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Passport number"
+msgstr "여권 번호"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
 #: apps/mobile/components/thread/ask-block.tsx
@@ -13544,6 +13552,10 @@ msgstr "비공개 채팅은 비공개로 유지됩니다."
 #: packages/i18n/src/computer-usage.ts
 msgid "Private Computer"
 msgstr "개인 컴퓨터"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Private details in this action"
+msgstr "이 작업에 민감한 정보가 들어 있어요"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
@@ -14593,6 +14605,10 @@ msgstr "{date}에 초기화됩니다."
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "Resets in {reset}"
 msgstr "{reset} 후 초기화"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Resident registration number"
+msgstr "주민등록번호"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"

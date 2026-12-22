@@ -2,14 +2,12 @@ import type { AgentToolExecutionObserver, ConnectorCall } from "@rakazo/adapter-
 import {
   approvalEffectStatusSources,
   approvalModeFromPreference,
-  approvalRuleLabel,
   batchActions,
   clicksBeforeTyping,
   connectorKindFromToolName,
   connectorReadRequiresApproval,
   connectorToolApprovalIdentity,
   connectorToolRequiresApproval,
-  decisiveActionApprovalRules,
   displayName,
   outboundSiteGate,
   outsideRunToolRequiresApproval,
@@ -39,6 +37,7 @@ import {
 import {
   approvalRequestRoute,
   approvalRoutesMatch,
+  blockingRuleSuffix,
   boundDirectApprovalDetails,
   DENIED_ACTION_ERROR,
   resolveDuplicateEffectGate,
@@ -98,6 +97,7 @@ import {
   userComputerCallRefusal,
   userComputerGate,
 } from "./run-tools-user-computer.js";
+import { checkSensitiveSend } from "./sensitive-send.js";
 
 export type AppliedEffect = Awaited<ReturnType<typeof recordEffect>>;
 
@@ -319,6 +319,14 @@ export async function gateToolCall(
   const pageUrl = typeof pageTarget === "string" ? normalizedHttpUrl(pageTarget) : undefined;
   const pageSite = pageUrl ? urlSite(pageUrl) : undefined;
   const mode = approvalModeFromPreference(await ctx.trust.loadAutoReviewPreference());
+  const sensitive = await checkSensitiveSend(ctx, request, {
+    args,
+    effectRequest,
+    mode,
+    site: pageSite,
+    connectorWrite: viaConnector && !toolDiscoveryRead && readTrusts === undefined,
+  });
+  effectRequest = sensitive.effectRequest;
   // Only the approval model reads this, so only Auto looks for outside content here.
   const ownComputerActionReviewed = await ownComputerActionNeedsReview(name, args, {
     tainted: async () => mode === "auto" && (await isRunTainted(ctx)),
@@ -447,7 +455,7 @@ export async function gateToolCall(
             ),
           )
         : false));
-  const plan = USER_COMPUTER_TOOLS.has(name)
+  const planned = USER_COMPUTER_TOOLS.has(name)
     ? await userComputerGate(ctx, approvalResolved.decision === "deny", name, args, mode)
     : planActionGate({
         resolved: approvalResolved,
@@ -468,6 +476,7 @@ export async function gateToolCall(
         newDestination: siteGate === "new",
         purchase: paying,
       });
+  const plan = sensitive.asks && planned !== "deny" ? "ask" : planned;
   if (plan === "deny") {
     await auditToolCall(ctx, name, "denied", {
       reason: approvalResolved.decision === "deny" ? "rule" : "never_asks",
@@ -668,10 +677,10 @@ export async function gateToolCall(
   const runAutoReview = async () => {
     const judged = await reviewToolCall(ctx, {
       name,
-      args,
+      args: sensitive.forReview(args),
       routinePrompt: routineBaseline?.prompt,
       connectorKind,
-      newSiteUrl: siteGate === "new" ? fetchUrl : newPageUrl,
+      newSiteUrl: sensitive.forReview(siteGate === "new" ? fetchUrl : newPageUrl),
       savedContextWrite: savedContextWriteReviewed,
       ownComputerAction: ownComputerActionReviewed && !newPageUrl,
       // Only a page the gate knows this call types into; one that may have changed shows none.
@@ -731,10 +740,11 @@ export async function gateToolCall(
   });
   const card = {
     reviewReason,
-    summary: request.fleetSummary,
+    summary: request.fleetSummary ?? sensitive.summary,
+    sensitive: sensitive.found,
     batch: connectorTool?.batch,
     // A standing rule from this card would allow attachments without changing screen permissions.
-    onceOnly: asksEveryTime || explicitApproval || attachesScreenshot,
+    onceOnly: asksEveryTime || explicitApproval || attachesScreenshot || sensitive.asks,
     outgoingDraft: connectorTool?.outgoingDraft,
     allowOutgoingDraft:
       Boolean(connectorTool?.outgoingDraft || connectorTool?.batch?.outgoingDrafts) &&
@@ -827,19 +837,6 @@ export async function gateToolCall(
     for (const trust of connectorTrusts) trusted.add(trust);
   }
   return { call };
-}
-
-function blockingRuleSuffix(resolved: ReturnType<typeof resolveActionApprovalForTools>): string {
-  const labels = decisiveActionApprovalRules(resolved).map((rule) => {
-    const value = rule.matchValue.trim().replace(/\s+/g, " ");
-    return JSON.stringify(
-      approvalRuleLabel(
-        rule.matchKind === "connection_tool" ? rule : { ...rule, matchValue: value },
-      ),
-    );
-  });
-  if (labels.length === 0) return "";
-  return ` by the saved ${labels.length === 1 ? "rule" : "rules"} ${labels.join(", ")}`;
 }
 
 function createToolCall(

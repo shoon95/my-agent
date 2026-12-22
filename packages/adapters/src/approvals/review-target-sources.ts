@@ -33,7 +33,7 @@ function isFreeTextCompound(word: string): boolean {
   return false;
 }
 /** Whole words only, so `context_email` and `footnote_url` still name where an action goes. */
-const isFreeTextKey = (key: string) =>
+export const isFreeTextKey = (key: string) =>
   key
     .split(KEY_WORD_BREAK)
     .some((word) => isFreeTextWord(word.toLowerCase()) || isFreeTextCompound(word));

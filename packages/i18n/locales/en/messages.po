@@ -8052,6 +8052,10 @@ msgstr "Drag, drop, or paste an image"
 msgid "Draw"
 msgstr "Draw"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Driver’s license number"
+msgstr "Driver’s license number"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13032,6 +13036,10 @@ msgstr "Passkey"
 msgid "Passkeys"
 msgstr "Passkeys"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Passport number"
+msgstr "Passport number"
+
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
 #: apps/mobile/components/thread/ask-block.tsx
@@ -13544,6 +13552,10 @@ msgstr "Private chats stay private."
 #: packages/i18n/src/computer-usage.ts
 msgid "Private Computer"
 msgstr "Private Computer"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Private details in this action"
+msgstr "Private details in this action"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
@@ -14593,6 +14605,10 @@ msgstr "Resets {date}."
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "Resets in {reset}"
 msgstr "Resets in {reset}"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Resident registration number"
+msgstr "Resident registration number"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"

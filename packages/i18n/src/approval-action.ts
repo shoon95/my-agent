@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import type { ActionApprovalRule, ToolApprovalValue } from "@rakazo/contracts";
+import type { ActionApprovalRule, SensitiveKind, ToolApprovalValue } from "@rakazo/contracts";
 import { ALWAYS_ALLOW_BATCH_LABEL, ANY_SITE_RULE_VALUE } from "@rakazo/contracts";
 import { approvalRuleLabel } from "@rakazo/core";
 
@@ -42,5 +42,27 @@ export function toolApprovalLabel(value: ToolApprovalValue) {
       return t`Always allow for these owners`;
     case "ALLOW_AUDIENCE_ALWAYS":
       return t`Always allow for these recipients`;
+  }
+}
+
+/** Above the private details an action would send. */
+export function sensitiveNotice(): string {
+  return t`Private details in this action`;
+}
+
+export function sensitiveKindLabel(kind: SensitiveKind): string {
+  switch (kind) {
+    case "resident_number":
+      return t`Resident registration number`;
+    case "card_number":
+      return t`Card number`;
+    case "passport_number":
+      return t`Passport number`;
+    case "driver_license":
+      return t`Driver’s license number`;
+    case "password":
+      return t`Password`;
+    case "api_key":
+      return t`API key`;
   }
 }

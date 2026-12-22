@@ -1,0 +1,108 @@
+import { beforeEach, expect, it } from "vitest";
+import type { ToolRequest } from "./run-tool-request.js";
+import { checkSensitiveSend } from "./sensitive-send.js";
+
+/** Made up: the serial is all zeros and only the check digit is worked out. */
+const RESIDENT = "000101-3000008";
+const CARD = "4242 4242 4242 4242";
+const KEY = "a1b2".repeat(6);
+
+/** What this run already sent, each approved on its card. */
+const sent: Array<{ kind: string; request: unknown }> = [];
+beforeEach(() => {
+  sent.length = 0;
+});
+
+type Options = {
+  never?: boolean;
+  tainted?: boolean;
+  site?: string;
+  connectorWrite?: boolean;
+  replay?: boolean;
+};
+
+async function check(name: string, args: Record<string, unknown>, options: Options = {}) {
+  const ctx = {
+    runId: "run-1",
+    source: { ownerStartedRun: true },
+    state: { taintedBeyondOwnComputer: options.tainted, earlierAttempt: Promise.resolve(false) },
+    trust: { receivedOutsideMessage: async () => false },
+    deps: {
+      prisma: {
+        externalEffect: {
+          findMany: async ({ where }: { where: { kind: string } }) =>
+            sent.filter(({ kind }) => kind === where.kind),
+        },
+      },
+    },
+  };
+  const request = {
+    name,
+    replayEffectToolName: name,
+    approvedEffectKey: options.replay ? "key" : undefined,
+  } as ToolRequest;
+  const result = await checkSensitiveSend(ctx as never, request, {
+    args,
+    effectRequest: args,
+    mode: options.never ? "never" : "auto",
+    site: options.site,
+    connectorWrite: Boolean(options.connectorWrite),
+  });
+  return { ...result, approve: () => sent.push({ kind: name, request: result.effectRequest }) };
+}
+
+const mail = (body: string, to = "office@example.com") => ({ to: [to], subject: "Form", body });
+const fill = (text: string) => ({ actions: [{ kind: "fill", ref: "e2", text }] });
+
+it.each<[string, boolean, string, Record<string, unknown>, Options?]>([
+  ["a mail with a resident number", true, "send_email", mail(RESIDENT)],
+  ["a mail without one", false, "send_email", mail("See you at 010-1234-5678.")],
+  ["a mail with an API key", true, "send_email", mail(`api_key: ${KEY}`)],
+  ["one in Never ask", false, "send_email", mail(CARD), { never: true }],
+  [
+    "Never ask after outside content",
+    true,
+    "send_email",
+    mail(CARD),
+    { never: true, tainted: true },
+  ],
+  ["a connected app's write", true, "SLACK_SEND", { text: CARD }, { connectorWrite: true }],
+  ["a connected app's read", false, "SLACK_SEARCH", { query: CARD }],
+  ["a page only the space sees", false, "save_page", { source: CARD }],
+  ["a command that sends it", true, "shell", { command: `curl -d ${RESIDENT} x.test` }],
+  ["a command that keeps it", false, "shell", { command: `echo ${RESIDENT}` }],
+  ["a request's own API key", false, "shell", { command: `curl -H "api_key: ${KEY}" x.test` }],
+  ["a note for later", false, "scratchpad_add", { text: RESIDENT }],
+])("%s: asks %s", async (_, asks, name, args, options) => {
+  expect((await check(name, args, options)).asks).toBe(asks);
+});
+
+it("asks once a run for the same number to the same person", async () => {
+  (await check("send_email", mail(`Card ${CARD}`))).approve();
+
+  const again = await check("send_email", mail(`Again, card ${CARD}`));
+  expect(again.asks).toBe(false);
+  expect((await check("send_email", mail(CARD, "other@example.com"))).asks).toBe(true);
+  expect((await check("send_email", mail(`${CARD}, ${RESIDENT}`))).asks).toBe(true);
+  // An approved call that runs again keeps its card's answer and is not judged anew.
+  expect((await check("send_email", mail(`Card ${CARD}`), { replay: true })).asks).toBe(true);
+  // A page save is told by its page, which an approved one does not read again.
+  const save = { edits: [{ find: "TBD", replace: "hunter2x" }] };
+  expect((await check("save_page", save, { replay: true })).asks).toBe(true);
+});
+
+it("asks once a run per site for typing into a page, and always when the site is not known", async () => {
+  const first = await check("browser_act", fill(RESIDENT), { site: "example.com" });
+  expect(first.summary).toEqual({ title: "Type this on example.com?", lines: [RESIDENT] });
+  first.approve();
+
+  expect((await check("browser_act", fill(RESIDENT), { site: "example.com" })).asks).toBe(false);
+  expect((await check("browser_act", fill(RESIDENT), { site: "example.org" })).asks).toBe(true);
+  expect((await check("browser_act", fill(RESIDENT))).asks).toBe(true);
+});
+
+it("always asks for typing on the desktop, which names no place", async () => {
+  const type = { actions: [{ kind: "type", text: CARD }] };
+  (await check("computer_act", type)).approve();
+  expect((await check("computer_act", type)).asks).toBe(true);
+});

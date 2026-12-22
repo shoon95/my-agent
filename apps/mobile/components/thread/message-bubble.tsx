@@ -40,6 +40,7 @@ import { AppConnectCard } from "../cards/AppConnectCard";
 import { AskActions } from "../cards/AskActions";
 import { AskTitle } from "../cards/AskTitle";
 import { AskReceiptView } from "../cards/ask-receipt";
+import { AskSensitive } from "../cards/ask-sensitive";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
@@ -509,6 +510,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                       canAnswer && onAnswer ? (answer) => onAnswer(message, answer) : undefined
                     }
                   />
+                ) : null}
+                {askBlock.sensitive?.length ? (
+                  <AskSensitive found={askBlock.sensitive} more={askBlock.sensitiveMore} />
                 ) : null}
                 {askBlock.routineUpdate ? (
                   <RoutineApprovalDetail review={askBlock.routineUpdate} />

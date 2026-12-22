@@ -1,5 +1,7 @@
+import { findSensitiveArgs } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { composioOutgoingDraft } from "../providers/integration/composio/composio-batch.js";
+import type { ApprovalCardOptions } from "./approval-ask.js";
 import {
   approvalActionName,
   approvalDetailLength,
@@ -522,6 +524,60 @@ it("shows a bot's first instructions as plain text", () => {
     [],
   );
   expect(block).toMatchObject({ detail: "Draft only" });
+});
+
+describe("private details on an approval card", () => {
+  // Every number is made up: only its check digit is worked out.
+  const cardFor = (args: Record<string, unknown>, options: ApprovalCardOptions = {}) => {
+    const block = buildApprovalAskBlock("effect-1", "send_email", args, ["bot-secret"], {
+      ...options,
+      sensitive: findSensitiveArgs(args),
+    });
+    if (block.kind !== "ask") throw new Error(`Expected an ask card, got ${block.kind}`);
+    return block;
+  };
+
+  it.each<[string, Record<string, unknown>, string[]]>([
+    [
+      "a number, masked in its sentence, and the bot's own secret as before",
+      { body: "주민등록번호는 000101-3000008입니다, 0001013000008, bot-secret" },
+      ["주민등록번호는 000101-•••••••입니다, 000101-•••••••, [redacted]"],
+    ],
+    [
+      "a short password, without hiding part of an address",
+      { to: ["kim1234@example.test", "1234@example.test"], body: "비밀번호: 1234, 문서 A1234" },
+      ["kim1234@example.test", "1234@example.test", "비밀번호: ••••••••, 문서 A1234"],
+    ],
+    [
+      "one in arguments written as JSON",
+      { arguments: JSON.stringify({ body: "비밀번호: hunter2x\n감사합니다" }) },
+      ["비밀번호: ••••••••"],
+    ],
+  ])("shows %s", (_, args, shown) => {
+    const { detail } = cardFor(args);
+    for (const text of shown) expect(detail).toContain(text);
+    expect(detail).not.toMatch(/3000008|hunter2x|: 1234|bot-secret/);
+  });
+
+  it("shows a number typed over two fields field by field", () => {
+    const lines = ["Seoul", "000101", "3000008"];
+    const card = cardFor(
+      { actions: lines.map((text) => ({ kind: "fill", text })) },
+      { summary: { title: "Type this on example.com?", lines } },
+    );
+    expect(card).toMatchObject({
+      detail: "Seoul\n000101\n•••••••",
+      sensitive: [{ kind: "resident_number", masked: "000101-•••••••" }],
+    });
+  });
+
+  it("names ten and counts the rest", () => {
+    const keys = Array.from({ length: 12 }, (_, index) => `api_key: ${"a1b2".repeat(5)}${index}`);
+    expect(cardFor({ body: "api_key: 1" })).not.toHaveProperty("sensitive");
+    const card = cardFor({ body: keys.join("\n") });
+    expect(card.sensitive).toHaveLength(10);
+    expect(card.sensitiveMore).toBe(2);
+  });
 });
 
 describe("approval card arguments", () => {
