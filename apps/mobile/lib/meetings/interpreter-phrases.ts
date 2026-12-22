@@ -2,7 +2,11 @@ import type { InterpreterLanguage } from "@rakazo/contracts";
 
 const ko = {
   title: "마주 보고 통역",
-  notice: "말소리는 글로 바꾸려고 서버로 보내요. 여기 보이는 글은 이 화면을 닫으면 사라져요.",
+  notice: "말소리는 글로 바꾸려고 서버로 보내요.",
+  clears: "여기 보이는 글은 이 화면을 닫으면 사라져요.",
+  private: "폰 주인이 대화로 남길 수 있고, 그러면 폰 주인과 AI 봇이 읽을 수 있어요.",
+  shared: "폰 주인이 대화로 남길 수 있고, 그러면 대화를 함께 보는 사람과 AI 봇이 읽을 수 있어요.",
+  past: "이 대화는 지난 대화라 새 글을 남길 수 없어요.",
   speak: "눌러서 말하기",
   finish: "말 다 했어요",
   translating: "번역하고 있어요…",
@@ -22,6 +26,20 @@ const ko = {
   resume: "이어서 하기",
   me: "나",
   them: "상대",
+  keep: "대화로 남기기",
+  cancel: "취소",
+  keepPrivate: "‘{bot}’ 대화에 남겨요. 이 대화는 나만 볼 수 있어요. 봇이 읽고 요약해 줘요.",
+  keepShared:
+    "‘{bot}’ 대화에 남겨요. 이 대화를 함께 보는 사람이 있으면 그 사람도 읽을 수 있어요. 봇이 읽고 요약해 줘요.",
+  originalOnly: "번역하지 못한 말은 원문만 남아요.",
+  keeping: "대화로 남기는 중…",
+  unkept: "대화로 남기지 못했어요.",
+  unconsented: "글을 AI 서비스로 보내도 된다고 허락해야 봇과의 대화에 남길 수 있어요.",
+  unanswered:
+    "서버의 답을 받지 못했어요. 연결을 확인하고 ‘대화로 남기기’를 눌러 주세요. 다시 해도 두 번 남지 않아요.",
+  gone: "통역 화면을 이미 닫아서, 취소하면 나눈 말이 사라질 수 있어요.",
+  switched: "로그인이 바뀌어서 남길 수 없어요.",
+  kept: "앞의 말은 대화로 남겼어요. 그 뒤에 한 말도 남기려면 ‘대화로 남기기’를 한 번 더 눌러 주세요.",
 };
 
 /**
@@ -32,7 +50,11 @@ export const INTERPRETER_PHRASES: Record<InterpreterLanguage, typeof ko> = {
   ko,
   en: {
     title: "Interpret face to face",
-    notice: "Speech is sent to a server to become text. Closing this screen clears the text here.",
+    notice: "Speech is sent to a server to become text.",
+    clears: "Closing this screen clears the text.",
+    private: "The phone's owner can keep it in a chat that the owner and an AI bot can read.",
+    shared: "The phone's owner can keep it in a chat that its members and an AI bot can read.",
+    past: "This is an earlier chat, so nothing new can be kept in it.",
     speak: "Tap to speak",
     finish: "Done speaking",
     translating: "Translating…",
@@ -52,11 +74,30 @@ export const INTERPRETER_PHRASES: Record<InterpreterLanguage, typeof ko> = {
     resume: "Keep going",
     me: "Me",
     them: "Them",
+    keep: "Keep in chat",
+    cancel: "Cancel",
+    keepPrivate:
+      "This goes to your chat with “{bot}”. Only you can see that chat. The bot reads it and sums it up.",
+    keepShared:
+      "This goes to the chat with “{bot}”. Anyone else in that chat can read it too. The bot reads it and sums it up.",
+    originalOnly: "Anything not translated is kept only as it was said.",
+    keeping: "Keeping in chat…",
+    unkept: "Couldn't keep this in the chat.",
+    unconsented: "Allow text to be sent to AI services to keep it in a chat with a bot.",
+    unanswered:
+      "The server didn't answer. Check the connection and press “Keep in chat”. It won't be kept twice.",
+    gone: "The interpreter is closed, so if you cancel, what was said may be lost.",
+    switched: "The sign-in on this phone changed, so this can't be kept.",
+    kept: "What was said earlier is in the chat. To keep what came after it too, press “Keep in chat” again.",
   },
   ja: {
     title: "対面通訳",
-    notice:
-      "話した声は、文字にするためサーバーに送られます。ここの文字は、この画面を閉じると消えます。",
+    notice: "話した声は、文字にするためサーバーに送られます。",
+    clears: "ここの文字は、この画面を閉じると消えます。",
+    private: "スマホの持ち主はチャットに残すことができ、残した文字は持ち主とAIボットが読めます。",
+    shared:
+      "スマホの持ち主はチャットに残すことができ、残した文字はそのチャットを見られる人とAIボットが読めます。",
+    past: "以前のチャットなので、新しく残すことはできません。",
     speak: "タップして話す",
     finish: "話し終わりました",
     translating: "翻訳しています…",
@@ -76,10 +117,29 @@ export const INTERPRETER_PHRASES: Record<InterpreterLanguage, typeof ko> = {
     resume: "続ける",
     me: "自分",
     them: "相手",
+    keep: "チャットに残す",
+    cancel: "キャンセル",
+    keepPrivate:
+      "「{bot}」とのチャットに残します。このチャットは自分だけが見られます。ボットが読んで要約します。",
+    keepShared:
+      "「{bot}」とのチャットに残します。このチャットをほかに見られる人がいれば、その人も読めます。ボットが読んで要約します。",
+    originalOnly: "翻訳できなかった言葉は、原文だけが残ります。",
+    keeping: "チャットに残しています…",
+    unkept: "チャットに残せませんでした。",
+    unconsented: "ボットとのチャットに残すには、文字をAIサービスに送ることを許可してください。",
+    unanswered:
+      "サーバーから返事がありませんでした。接続を確かめて「チャットに残す」を押してください。二重に残ることはありません。",
+    gone: "通訳の画面は閉じているため、キャンセルすると会話が失われることがあります。",
+    switched: "ログインが変わったため、残せません。",
+    kept: "ここまでの会話はチャットに残しました。そのあとの言葉も残すには、もう一度「チャットに残す」を押してください。",
   },
   "zh-CN": {
     title: "面对面翻译",
-    notice: "说话声会发送到服务器转成文字。这里显示的文字会在关闭此画面后消失。",
+    notice: "说话声会发送到服务器转成文字。",
+    clears: "这里显示的文字会在关闭此画面后消失。",
+    private: "手机主人可以把它保存到聊天，保存后手机主人和 AI 机器人都能看到。",
+    shared: "手机主人可以把它保存到聊天，保存后能看到该聊天的人和 AI 机器人都能看到。",
+    past: "这是以前的聊天，无法再保存新内容。",
     speak: "点按说话",
     finish: "说完了",
     translating: "正在翻译…",
@@ -99,5 +159,18 @@ export const INTERPRETER_PHRASES: Record<InterpreterLanguage, typeof ko> = {
     resume: "继续",
     me: "我",
     them: "对方",
+    keep: "保存到聊天",
+    cancel: "取消",
+    keepPrivate: "将保存到与“{bot}”的聊天。只有你能看到这个聊天。机器人会阅读并总结。",
+    keepShared:
+      "将保存到与“{bot}”的聊天。如果还有其他人能看到这个聊天，他们也能阅读。机器人会阅读并总结。",
+    originalOnly: "没能翻译的话只保存原文。",
+    keeping: "正在保存到聊天…",
+    unkept: "没能保存到聊天。",
+    unconsented: "需要允许把文字发送给 AI 服务，才能保存到与机器人的聊天。",
+    unanswered: "没有收到服务器的回应。请检查连接，然后按“保存到聊天”。不会重复保存。",
+    gone: "翻译画面已经关闭，如果取消，说过的话可能会丢失。",
+    switched: "登录已改变，无法保存。",
+    kept: "前面的话已保存到聊天。要把之后说的也保存，请再按一次“保存到聊天”。",
   },
 };

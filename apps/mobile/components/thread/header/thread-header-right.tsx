@@ -55,7 +55,7 @@ export function chatMenuLead(
       id: "face-to-face",
       text: t`Interpret face to face`,
       icon: "person.2.wave.2",
-      onPress: () => router.push({ pathname: "/face-to-face", params: { botId } }),
+      onPress: () => router.push({ pathname: "/face-to-face", params: { botId, threadId } }),
     },
     ...(onShowPins
       ? [{ id: "pins", text: t`Pinned messages`, icon: "pin" as const, onPress: onShowPins }]

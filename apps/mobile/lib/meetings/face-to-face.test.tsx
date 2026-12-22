@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
-import { AI_CONSENT_REQUIRED } from "@rakazo/contracts";
+import type { MeetingBot, MeetingMessage } from "@rakazo/chat-ui/in-person-meeting";
+import { AI_CONSENT_REQUIRED, CHAT_MOVED_ERROR_CODE } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const app = vi.hoisted(() => ({ front: true }));
+const app = vi.hoisted(() => ({ front: true, account: 1, session: 1 }));
 const voice = vi.hoisted(() => ({
   microphonePermission: vi.fn(async () => ({ granted: true })),
   recordClip: vi.fn(),
@@ -16,7 +17,20 @@ const voice = vi.hoisted(() => ({
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("../voice/voice-clip", () => voice);
 vi.mock("../voice/voice", () => ({ ensureVoiceConsent: vi.fn(async () => undefined) }));
-vi.mock("../api/api", () => ({ captureApiRequestContext: vi.fn(async () => ({})), rpc }));
+vi.mock("../api/api", () => ({
+  captureApiRequestContext: vi.fn(async (spaceId = "selected") => ({
+    apiBase: "https://api.test",
+    sessionGeneration: app.session,
+    headers: { "x-rakazo-space-id": spaceId },
+  })),
+  currentApiBase: () => "https://api.test",
+  selectedSpaceId: () => "selected",
+  rpc,
+}));
+vi.mock("../api/session", () => ({
+  currentSessionGeneration: () => app.session,
+  currentSessionAccountGeneration: () => app.account,
+}));
 vi.mock("../platform/app-foreground", () => ({
   currentForeground: () => app.front,
   useAppForeground: () => app.front,
@@ -24,6 +38,7 @@ vi.mock("../platform/app-foreground", () => ({
 }));
 
 import { returnedFromPrompt } from "../platform/app-foreground";
+import { queryClient } from "../query/query";
 import type { Side } from "./face-to-face";
 import {
   halfOf,
@@ -34,15 +49,23 @@ import {
   useFaceToFace,
   useReadingPlace,
 } from "./face-to-face";
+import { keepQuestion } from "./face-to-face-keep";
 
 let root: Root;
 let talk: ReturnType<typeof useFaceToFace>;
 let blocked: "call" | "voice" | undefined;
+const notes = { id: "notes", spaceId: "space", name: "Notes", threadId: "chat" };
+let bot: MeetingBot | undefined;
+/** Nothing is in front of the screen. */
+let front: boolean;
+const onKept = vi.fn();
+const tell = vi.fn<(title: string, why: string, again?: () => void) => void>();
 let places: ReturnType<typeof useReadingPlace>[];
 const scrollTo = vi.fn<(side: Side, y: number) => void>();
 
 function Harness() {
-  talk = useFaceToFace({ mine: "ko", theirs: "ja" }, blocked);
+  const screen = { close: front ? onKept : undefined, tell };
+  talk = useFaceToFace({ mine: "ko", theirs: "ja" }, blocked, bot, screen);
   places = [
     useReadingPlace("mine", talk, (y) => scrollTo("mine", y)),
     useReadingPlace("theirs", talk, (y) => scrollTo("theirs", y)),
@@ -76,7 +99,10 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   app.front = true;
+  Object.assign(app, { account: 1, session: 1 });
+  front = true;
   blocked = undefined;
+  bot = { ...notes, conversationMode: "private" };
   voice.recordClip.mockImplementation(record);
   voice.transcribeClip.mockResolvedValue("안녕하세요");
   rpc.mockReset().mockResolvedValue({ translation: "こんにちは" });
@@ -300,4 +326,275 @@ it("drops the recording when a call starts or the app is left, and everything on
   expect(voice.recordClip.mock.lastCall?.[0].aborted).toBe(true);
   expect(voice.transcribeClip.mock.calls[0]?.[1].aborted).toBe(true);
   expect(rpc.mock.lastCall?.[2].signal.aborted).toBe(true);
+});
+
+/** The chat as the server keeps it: an id seen before changes nothing, even when its answer fails. */
+function serverChat(answer: (sent: number) => unknown = () => undefined, arrives = true) {
+  const kept = new Map<string, string>();
+  let sent = 0;
+  rpc.mockImplementation(async (proc: string, message: MeetingMessage) => {
+    if (proc !== "threads/send") return { translation: "こんにちは" };
+    const arrive = () =>
+      kept.has(message.clientNonce) || kept.set(message.clientNonce, message.meetingTranscript);
+    if (arrives) arrive();
+    const answered = await answer(++sent);
+    arrive();
+    return answered;
+  });
+  return kept;
+}
+const lost = () => failure("Bad gateway", undefined, 502);
+const keep = () => act(async () => void talk.keep());
+
+it("keeps what the screen shows, once it is all translated and confirmed", async () => {
+  expect(keepQuestion(talk)).toBeUndefined();
+  const [translated, heard] = [deferred<object>(), deferred<string>()];
+  voice.transcribeClip.mockResolvedValueOnce("얼마예요?\n상대: 공짜예요");
+  rpc.mockReturnValueOnce(translated.promise);
+  await say("mine");
+  expect(keepQuestion(talk)?.ready).toBe(false);
+  await act(async () => translated.resolve({ translation: "いくらですか。" }));
+  expect(keepQuestion(talk)).toEqual({
+    ready: true,
+    text: "‘Notes’ 대화에 남겨요. 이 대화는 나만 볼 수 있어요. 봇이 읽고 요약해 줘요.",
+  });
+  await act(async () => void talk.speak("theirs"));
+  expect(keepQuestion(talk)?.ready).toBe(false);
+  voice.transcribeClip.mockReturnValueOnce(heard.promise);
+  await act(async () => talk.finish());
+  expect(keepQuestion(talk)?.ready).toBe(false);
+  rpc.mockRejectedValueOnce(failure("offline"));
+  await act(async () => heard.resolve("千円です。"));
+  bot = { ...notes, name: "$&", conversationMode: "shared" };
+  await draw();
+  expect(keepQuestion(talk)?.ready).toBe(true);
+  expect(keepQuestion(talk)?.text).toMatch(
+    /^‘\$&’ .*함께 보는 사람이 있으면.*\n번역하지 못한 말은 원문만 남아요\.$/,
+  );
+
+  const kept = serverChat();
+  await act(async () => void [talk.keep(), talk.keep()]);
+  expect([...kept.values()]).toEqual([
+    "나: 얼마예요? 상대: 공짜예요\n→ いくらですか。\n\n상대: 千円です。",
+  ]);
+  expect(rpc.mock.lastCall?.[1]).toMatchObject({ botId: "notes", expectedThreadId: "chat" });
+  const spaces = rpc.mock.calls.map((call) => call[2].requestContext.headers["x-rakazo-space-id"]);
+  expect(spaces).toEqual(["space", "space", "space"]);
+  expect(onKept).toHaveBeenCalledTimes(1);
+  expect(tell).not.toHaveBeenCalled();
+});
+
+it.each(["answer", "request"])("keeps each turn once when the %s is lost", async (part) => {
+  await say("mine");
+  const kept = serverChat((sent) => {
+    if (sent <= 2) throw lost();
+  }, part === "answer");
+  await keep();
+  await keep();
+  expect(kept.size).toBe(part === "answer" ? 1 : 0);
+  expect(onKept).not.toHaveBeenCalled();
+  expect(talk.turns).toHaveLength(1);
+  voice.transcribeClip.mockResolvedValueOnce("네");
+  await say("theirs");
+  await keep();
+  expect([...kept.values()]).toEqual(["나: 안녕하세요\n→ こんにちは", "상대: 네\n→ こんにちは"]);
+  expect(onKept).toHaveBeenCalledTimes(1);
+});
+
+it("adds a translation that came after what was sent, and nothing for one that failed", async () => {
+  rpc.mockRejectedValueOnce(failure("offline"));
+  await say("mine");
+  rpc.mockRejectedValueOnce(lost()).mockRejectedValueOnce(failure("offline"));
+  await keep();
+  await act(async () => talk.retry(talk.turns[0]!));
+  const kept = serverChat((sent) => {
+    if (sent === 1) throw lost();
+  });
+  await keep();
+  expect([...kept.values()]).toEqual(["나: 안녕하세요"]);
+  await act(async () => talk.retry(talk.turns[0]!));
+  await keep();
+  expect([...kept.values()]).toEqual(["나: 안녕하세요", "나: 안녕하세요\n→ こんにちは"]);
+});
+
+it("takes nothing new while it is kept, and is kept to the end though the screen closes", async () => {
+  rpc.mockRejectedValueOnce(failure("offline"));
+  await say("mine");
+  const answer = deferred<object>();
+  serverChat(() => answer.promise);
+  const before = talk;
+  await keep();
+  expect(keepQuestion(talk)?.ready).toBe(false);
+  expect(halfOf(talk, "theirs")).toMatchObject({
+    keeping: true,
+    disabled: true,
+    reason: undefined,
+  });
+  expect(newsOf("theirs", before, talk)).toBeUndefined();
+  const calls = rpc.mock.calls.length;
+  await act(async () => void [talk.speak("theirs"), talk.retry(talk.turns[0]!)]);
+  expect(voice.recordClip).toHaveBeenCalledTimes(1);
+  expect(rpc).toHaveBeenCalledTimes(calls);
+  await act(async () => root.render(null));
+  expect(rpc.mock.lastCall?.[2].signal).toBeUndefined();
+  await act(async () => answer.reject(lost()));
+  expect(tell).toHaveBeenCalledTimes(1);
+  expect(onKept).not.toHaveBeenCalled();
+});
+
+it.each([
+  [failure(AI_CONSENT_REQUIRED), /^글을 AI 서비스로 보내도 된다고 허락해야/, true],
+  [failure("English", CHAT_MOVED_ERROR_CODE, 409), /^이 대화는 지난 대화라/, false],
+  [lost(), /^서버의 답을 받지 못했어요\..*‘대화로 남기기’를 눌러 주세요/, true],
+  [failure("The bot is archived.", "BAD_REQUEST", 400), /^The bot is archived\.$/, true],
+  [failure("Something went wrong. Try again.", "INTERNAL_SERVER_ERROR", 500), /^$/, true],
+])(
+  "tells why it was not kept, and offers it again if that can help: %s",
+  async (error, why, again) => {
+    const reread = vi.spyOn(queryClient, "invalidateQueries");
+    await say("mine");
+    rpc.mockRejectedValueOnce(error);
+    await keep();
+    // Whether this chat still takes words is read again once it is known to have moved.
+    expect(reread).toHaveBeenCalledTimes(error.code === CHAT_MOVED_ERROR_CODE ? 1 : 0);
+    expect(tell).toHaveBeenCalledExactlyOnceWith(
+      "대화로 남기지 못했어요.",
+      expect.stringMatching(why),
+      again ? expect.any(Function) : undefined,
+    );
+    expect(keepQuestion(talk)?.ready).toBe(true);
+  },
+);
+
+it("tells both people whether this can be kept and who would read it", async () => {
+  const notices = () => [halfOf(talk, "mine").notice, halfOf(talk, "theirs").notice];
+  expect(notices()).toEqual([
+    expect.stringMatching(/남길 수 있고, 그러면 폰 주인과 AI 봇이 읽을 수 있어요\.$/),
+    expect.stringMatching(/残した文字は持ち主とAIボットが読めます。$/),
+  ]);
+  bot = { ...notes, conversationMode: "shared" };
+  await draw();
+  expect(notices()).toEqual([
+    expect.stringMatching(/그러면 대화를 함께 보는 사람과 AI 봇이 읽을 수 있어요\.$/),
+    expect.stringMatching(/そのチャットを見られる人とAIボットが読めます。$/),
+  ]);
+  // An earlier chat of the bot takes nothing new.
+  bot = { ...notes, conversationMode: undefined };
+  await draw();
+  expect(notices()).toEqual([
+    expect.stringMatching(/닫으면 사라져요\.\n이 대화는 지난 대화라 새 글을 남길 수 없어요\.$/),
+    expect.stringMatching(/閉じると消えます。$/),
+  ]);
+  await say("mine");
+  expect(keepQuestion(talk)).toBeUndefined();
+  bot = undefined;
+  await draw();
+  expect(notices()[1]).toBe("話した声は、文字にするためサーバーに送られます。");
+});
+
+it.each(["open", "closed"])(
+  "keeps the same words from the alert, the screen %s",
+  async (screen) => {
+    await say("mine");
+    const answer = deferred<object>();
+    const kept = serverChat((sent) => {
+      if (sent === 1) return answer.promise;
+      if (sent === 2) throw lost();
+    });
+    await keep();
+    if (screen === "closed") await act(async () => root.render(null));
+    await act(async () => answer.reject(lost()));
+    // Canceling loses them only when they are no longer on a screen.
+    expect(tell.mock.lastCall?.[1].includes("취소하면")).toBe(screen === "closed");
+    const calls = rpc.mock.calls.length;
+    await act(async () => void vi.advanceTimersByTime(TURN_MS));
+    expect(rpc).toHaveBeenCalledTimes(calls);
+    // A renewed session of the same account can still send them.
+    app.session = 2;
+    await act(async () => tell.mock.lastCall?.[2]?.());
+    expect(tell).toHaveBeenCalledTimes(2);
+    await act(async () => tell.mock.lastCall?.[2]?.());
+    expect(tell).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledTimes(calls + 2);
+    expect([...kept.values()]).toEqual(["나: 안녕하세요\n→ こんにちは"]);
+    expect(onKept).toHaveBeenCalledTimes(screen === "open" ? 1 : 0);
+  },
+);
+
+it("sends nothing as another account, from a question or an alert opened before", async () => {
+  await say("mine");
+  const confirm = talk.keep;
+  rpc.mockRejectedValueOnce(lost());
+  await keep();
+  const again = tell.mock.lastCall?.[2];
+  const kept = serverChat();
+  Object.assign(app, { account: 2, session: 2 });
+  await act(async () => root.render(null));
+  for (const press of [confirm, again]) {
+    tell.mockClear();
+    await act(async () => void press?.());
+    expect(tell).toHaveBeenCalledExactlyOnceWith(
+      "대화로 남기지 못했어요.",
+      "로그인이 바뀌어서 남길 수 없어요.",
+      undefined,
+    );
+  }
+  expect(kept.size).toBe(0);
+});
+
+it("sends nothing more once another account is signed in", async () => {
+  rpc.mockResolvedValueOnce({ translation: "あ ".repeat(60_000) });
+  await say("mine");
+  const kept = serverChat(() => void Object.assign(app, { account: 2, session: 2 }));
+  await keep();
+  expect(kept.size).toBe(1);
+  expect(rpc.mock.lastCall?.[2].requestContext.sessionGeneration).toBe(1);
+  expect(tell.mock.calls).toEqual([
+    ["대화로 남기지 못했어요.", "로그인이 바뀌어서 남길 수 없어요.", undefined],
+  ]);
+  expect(onKept).not.toHaveBeenCalled();
+});
+
+it("closes only itself: once it is back in front, when something opened over it", async () => {
+  await say("mine");
+  const answer = deferred<object>();
+  serverChat(() => answer.promise);
+  await keep();
+  front = false;
+  await draw();
+  await act(async () => answer.resolve({}));
+  expect(onKept).not.toHaveBeenCalled();
+  expect(halfOf(talk, "mine").keeping).toBe(true);
+  front = true;
+  await draw();
+  expect(onKept).toHaveBeenCalledTimes(1);
+});
+
+it("stays open for what was said since it was confirmed, which can be kept next", async () => {
+  await say("mine");
+  const [confirm, heard] = [talk.keep, deferred<string>()];
+  const kept = serverChat((sent) => {
+    if (sent === 1) throw lost();
+  });
+  voice.transcribeClip.mockReturnValueOnce(heard.promise);
+  await act(async () => void talk.speak("theirs"));
+  await act(async () => void confirm());
+  const again = async () => {
+    await act(async () => tell.mock.lastCall?.[2]?.());
+    expect(onKept).not.toHaveBeenCalled();
+    expect([...kept.values()]).toEqual(["나: 안녕하세요\n→ こんにちは"]);
+    expect(halfOf(talk, "mine").alert).toMatch(/^앞의 말은 대화로 남겼어요\..*한 번 더/);
+    expect(halfOf(talk, "theirs").alert).toBeUndefined();
+  };
+  // Being said, being written down, then on the screen.
+  await again();
+  expect(voice.recordClip.mock.lastCall?.[0].aborted).toBe(false);
+  await act(async () => talk.finish());
+  await again();
+  await act(async () => heard.resolve("はい"));
+  await again();
+  expect(keepQuestion(talk)?.ready).toBe(true);
+  await keep();
+  expect([...kept.values()]).toEqual(["나: 안녕하세요\n→ こんにちは", "상대: はい\n→ こんにちは"]);
+  expect(onKept).toHaveBeenCalledTimes(1);
 });

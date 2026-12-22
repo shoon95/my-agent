@@ -70,7 +70,10 @@ it("declares a bot chat's … menu, which leads with the bot's profile", () => {
     "Interpret face to face",
   ]);
   menu?.menu.items[2]?.onPress();
-  expect(push).toHaveBeenCalledWith({ pathname: "/face-to-face", params: { botId: "bot-1" } });
+  expect(push).toHaveBeenCalledWith({
+    pathname: "/face-to-face",
+    params: { botId: "bot-1", threadId: "displayed" },
+  });
   menu?.menu.items[1]?.onPress();
   expect(push).toHaveBeenCalledWith({
     pathname: "/meetings",

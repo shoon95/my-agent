@@ -1,4 +1,5 @@
 import { useTimeout } from "@rakazo/chat-ui/hooks";
+import type { MeetingBot } from "@rakazo/chat-ui/in-person-meeting";
 import type { InterpreterLanguage } from "@rakazo/contracts";
 import { AI_CONSENT_REQUIRED, INTERPRETER_MAX_CHARS } from "@rakazo/contracts";
 import { errorCode, errorStatus, requestDeadline, VOICE_RESPONSE_TIMEOUT_MS } from "@rakazo/core";
@@ -14,6 +15,8 @@ import {
 import { ensureVoiceConsent } from "../voice/voice";
 import type { VoiceClip } from "../voice/voice-clip";
 import { microphonePermission, recordClip, transcribeClip } from "../voice/voice-clip";
+import type { KeepingScreen } from "./face-to-face-keep";
+import { useKeeping } from "./face-to-face-keep";
 import { INTERPRETER_PHRASES } from "./interpreter-phrases";
 
 /** The longest one person speaks at a time. */
@@ -58,20 +61,27 @@ function whyOf(error: unknown, kind: Why["kind"]): Why {
 }
 
 /**
- * Two people taking turns at one phone. What they say lives only in this hook's state: it is
- * never stored or logged, and each recording is deleted once it is read.
+ * Two people taking turns at one phone. What they say lives only in this hook's state until the
+ * phone's owner keeps it in the bot's chat, and each recording is deleted once it is read.
  */
 export function useFaceToFace(
   starting: Record<Side, InterpreterLanguage>,
   /** Why nobody can speak for now; a recording under way is dropped. */
-  blocked?: "call" | "voice" | "away",
-  spaceId?: string,
+  stopped: "call" | "voice" | "away" | undefined,
+  /** The chat this was opened from. */
+  bot: MeetingBot | undefined,
+  screen: KeepingScreen,
 ) {
+  const spaceId = bot?.spaceId;
   const [languages, setLanguages] = useState(starting);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [speaking, setSpeaking] = useState<{ side: Side; since?: number }>();
   const [problem, setProblem] = useState<Why & { side: Side }>();
   const [expired, setExpired] = useState(false);
+  const onMore = () => setProblem({ side: "mine", kind: "kept" });
+  const keeping = useKeeping(bot, { turns, speaking }, screen, onMore);
+  // The screen closes once this is kept, so nobody starts to speak.
+  const blocked = keeping.pending ? ("keeping" as const) : stopped;
   const foreground = useAppForeground();
   const microphone = useRef<{ drop: AbortController; finish: AbortController }>(undefined);
   const open = useRef<AbortSignal>(undefined);
@@ -90,8 +100,8 @@ export function useFaceToFace(
   const live = speaking?.since !== undefined;
   useEffect(() => {
     // A permission prompt also reads as leaving the app, so that only counts once it is over.
-    if (blocked || (live && !foreground)) microphone.current?.drop.abort();
-  }, [blocked, live, foreground]);
+    if (stopped || (live && !foreground)) microphone.current?.drop.abort();
+  }, [stopped, live, foreground]);
 
   const finish = () => microphone.current?.finish.abort();
   useTimeout(finish, live ? TURN_MS : null);
@@ -175,6 +185,7 @@ export function useFaceToFace(
   }
 
   const retry = (turn: Turn) => {
+    if (blocked === "keeping") return;
     setProblem(undefined);
     void translate(turn);
   };
@@ -185,27 +196,34 @@ export function useFaceToFace(
       const trade = language === (side === "mine" ? theirs : mine);
       return trade ? { mine: theirs, theirs: mine } : { mine, theirs, [side]: language };
     });
-  const shown = { turns, languages, speaking, problem, expired, blocked };
-  return { ...shown, speak, finish, retry, resume, choose };
+  const keep = () =>
+    bot && keeping.keep({ bot, turns, words: INTERPRETER_PHRASES[languages.mine] });
+  const shown = { bot, turns, languages, speaking, problem, expired, blocked };
+  return { ...shown, speak, finish, retry, resume, choose, keep };
 }
 
 export type Talk = ReturnType<typeof useFaceToFace>;
 
 /** What one half says and offers, in the language of the person reading it. */
 export function halfOf(talk: Talk, side: Side) {
-  const { speaking, problem, expired, blocked } = talk;
+  const { bot, speaking, problem, expired, blocked } = talk;
   const language = talk.languages[side];
   const words = INTERPRETER_PHRASES[language];
   const owner = side === "mine";
   // Only the speaker is asked to say it again; the phone's owner hears about everything else.
   const told = problem?.side === side || (owner && problem?.kind !== "unheard");
-  const stopped = expired ? "expired" : blocked === "away" ? undefined : blocked;
+  const keeping = blocked === "keeping";
+  const stopped = expired ? "expired" : blocked === "away" || keeping ? undefined : blocked;
   const reason = stopped ?? (told ? problem?.kind : undefined);
   const detail = owner && !stopped && problem?.detail;
+  // Until the chat is known, nothing is promised about keeping.
+  const mode = bot?.conversationMode;
+  const keeps = mode ? words[mode] : owner && words.past;
   const settings = reason === "voice" ? "/voice" : reason === "model" ? "/models" : undefined;
   return {
     language,
     words,
+    notice: [words.notice, ...(bot ? [words.clears, keeps] : [])].filter(Boolean).join("\n"),
     reason,
     alert: reason && (detail ? `${words[reason]}\n${detail}` : words[reason]),
     // What is missing is connected in the phone's settings, so only its owner is sent there.
@@ -213,6 +231,7 @@ export function halfOf(talk: Talk, side: Side) {
     busy: speaking?.side === side,
     since: speaking?.side === side ? speaking.since : undefined,
     disabled: Boolean(speaking || blocked),
+    keeping,
   };
 }
 
