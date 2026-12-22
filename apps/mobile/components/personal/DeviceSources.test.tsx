@@ -2,17 +2,25 @@
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DeviceSources } from "./DeviceSources";
+import type { MailKeeper } from "./MailConnect";
 
 const phone = vi.hoisted(() => ({
   mailAlertsEnabled: vi.fn(),
   enableMailAlerts: vi.fn(),
+  mailPasswordKept: vi.fn(),
+  keepMailPassword: vi.fn(),
   today: vi.fn(),
+  live: vi.fn(),
+  alert: vi.fn(),
+  connect: vi.fn(),
 }));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => phone }));
 vi.mock("react-native", () => ({
   Platform: { OS: "android" },
+  Alert: { alert: phone.alert },
+  TextInput: () => null,
   AppState: { addEventListener: () => ({ remove: vi.fn() }) },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
@@ -32,36 +40,122 @@ vi.mock("react-native", () => ({
       "메일",
     ),
 }));
-vi.mock("../../lib/notifications/live-notifications", () => ({}));
+vi.mock("../../lib/notifications/live-notifications", () => ({
+  getLiveNotificationSettings: async () => ({ messages: true }),
+  setLiveNotificationSettings: phone.live,
+}));
 vi.mock("../../lib/api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../../lib/api/api", () => ({
+  selectedSpaceId: () => "one",
   captureApiRequestContext: async () => ({
     sessionGeneration: 1,
     apiBase: "https://example.test",
     headers: { authorization: "Bearer fixture" },
   }),
 }));
-vi.mock("../../lib/meetings/personal-api", () => ({ requestPersonal: phone.today }));
+vi.mock("../../lib/meetings/personal-api", () => ({
+  ActionError: class extends Error {},
+  mailTimeout: 70000,
+  requestPersonal: phone.today,
+}));
 vi.mock("../../lib/native/native", () => ({ useMobileTokens: () => ({}) }));
-vi.mock("../native/native-action-button", () => ({ NativeActionButton: () => null }));
+vi.mock("../native/native-action-button", () => ({
+  NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement("a", { onClick: onPress }, label),
+}));
 vi.mock("./MailBrowser", () => ({ MailBrowser: () => null }));
+vi.mock("./MailConnect", () => ({
+  MailConnect: (props: object) => {
+    phone.connect(props);
+    return null;
+  },
+}));
+
+const base = "https://example.test";
+let host: HTMLElement;
+let root: ReturnType<typeof createRoot>;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.resetAllMocks();
+  phone.mailAlertsEnabled.mockResolvedValue(false);
+  phone.mailPasswordKept.mockResolvedValue(true);
+  host = document.createElement("div");
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  vi.unstubAllGlobals();
+});
+async function click(label: string) {
+  const link = Array.from(host.querySelectorAll("a")).find((a) => a.textContent === label);
+  expect(link, label).toBeDefined();
+  await act(async () => link!.click());
+}
+async function open(mailbox: object, button: string) {
+  phone.today.mockResolvedValue({ enabled: true, mailbox: { last: 0, error: "", ...mailbox } });
+  await act(async () => root.render(<DeviceSources />));
+  await click(button);
+}
 
 it("서버 상태가 도착하지 않아도 연결된 기기의 중요 메일 알림을 끌 수 있다", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const host = document.createElement("div");
-  const root = createRoot(host);
-  try {
-    phone.today.mockReturnValue(new Promise(() => {}));
-    phone.mailAlertsEnabled.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    await act(async () => root.render(<DeviceSources />));
-    expect(phone.today).toHaveBeenCalled();
-    const toggle = host.querySelector("button");
-    expect(toggle?.disabled).toBe(false);
-    await act(async () => toggle!.click());
-    expect(phone.enableMailAlerts).toHaveBeenCalledWith("https://example.test", "fixture", false);
-    expect(host.querySelector("button")).toBeNull();
-  } finally {
-    act(() => root.unmount());
-    vi.unstubAllGlobals();
-  }
+  phone.today.mockReturnValue(new Promise(() => {}));
+  phone.mailAlertsEnabled.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  await act(async () => root.render(<DeviceSources />));
+  expect(phone.today).toHaveBeenCalled();
+  const toggle = host.querySelector("button");
+  expect(toggle?.disabled).toBe(false);
+  await act(async () => toggle!.click());
+  expect(phone.enableMailAlerts).toHaveBeenCalledWith(base, "fixture", false);
+  expect(host.querySelector("button")).toBeNull();
+});
+
+it("폰 보관을 모르는 이전 서버에는 기존 연결만 쓴다", async () => {
+  await open({ connected: false }, "자동 확인 연결");
+  expect(phone.connect.mock.lastCall![0].keeper).toBeUndefined();
+});
+
+it("연결하면 이 폰에 저장하고 중요 메일 알림을 기본으로 켠다", async () => {
+  await open({ connected: false, keeper: null }, "자동 확인 연결");
+  const { keeper, onConnected } = phone.connect.mock.lastCall![0] as {
+    keeper: MailKeeper;
+    onConnected: (result: object) => Promise<void>;
+  };
+  await act(async () => keeper.prepare());
+  expect(phone.live).toHaveBeenCalledWith(
+    { messages: true, liveConnection: true },
+    base,
+    "fixture",
+    "one",
+  );
+  await act(async () => keeper.keep("phoneOnlySecret"));
+  expect(phone.keepMailPassword).toHaveBeenCalledWith(base, "fixture", "phoneOnlySecret");
+  await act(async () => onConnected({ mailbox: { connected: true, keeper: "phone" } }));
+  expect(phone.enableMailAlerts).toHaveBeenCalledWith(base, "fixture", true);
+  expect(host.textContent).toContain("중요한 메일이 오면 알려드릴게요");
+});
+
+it("폰에 둔 비밀번호로 확인할 때는 실시간 연결을 먼저 켜고 오래 기다린다", async () => {
+  await open({ connected: true, keeper: "phone" }, "관리");
+  await click("메일 확인");
+  expect(phone.live).toHaveBeenCalledOnce();
+  expect(phone.today).toHaveBeenLastCalledWith(
+    1,
+    "today",
+    { action: "checkMail", query: "" },
+    70000,
+  );
+});
+
+it("연결을 해제하면 이 폰의 비밀번호도 지운다", async () => {
+  await open({ connected: true, keeper: "phone" }, "관리");
+  await click("연결 해제");
+  expect(phone.keepMailPassword).not.toHaveBeenCalled();
+  await act(async () => phone.alert.mock.calls[0]![2][1].onPress());
+  expect(phone.keepMailPassword).toHaveBeenCalledWith(base, "fixture", "");
+});
+
+it("비밀번호가 다른 폰에 있으면 이 폰에서는 확인할 수 없다고 알린다", async () => {
+  phone.mailPasswordKept.mockResolvedValue(false);
+  await open({ connected: true, keeper: "phone" }, "관리");
+  expect(host.textContent).toContain("이 폰에 없어");
 });
