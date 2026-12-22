@@ -13,8 +13,8 @@ import {
   formatRoutineEnd,
   isOneShotRoutineCrons,
   routineCanEnd,
+  routineCanToggle,
   routineCopy,
-  routineFinished,
   routineMessagingApp,
   routineNeedsOneShotArm,
   wallClock,
@@ -264,20 +264,20 @@ function RoutineView({
       />
       {pausedAll ? <RoutinesPause pause={pausedAll} /> : null}
       <SettingsGroup>
-        {routineFinished(routine) ? null : (
+        {routineCanToggle(routine) ? (
           <SettingsSwitch
             key="active"
             label={t`Active`}
             value={routine.active}
             onChange={(active) =>
-              active && editable && routineNeedsOneShotArm(routine, routine.crons)
+              active && routineNeedsOneShotArm(routine, routine.crons)
                 ? onNewTime()
                 : setRoutineActive(botId, routine, active, (cause) =>
                     Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
                   )
             }
           />
-        )}
+        ) : null}
         {routine.runsAs && !routine.runsAs.isViewer ? (
           <SettingsRow key="owner" title={t`Owner`} value={routine.runsAs.name} />
         ) : null}

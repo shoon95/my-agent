@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Routine, RoutineEventTrigger } from "@rakazo/contracts";
 import type { CronLabels } from "@rakazo/core";
-import { ENGLISH_CRON_LABELS, formatCron, formatRoutineEnd, routineFinished } from "@rakazo/core";
+import { ENGLISH_CRON_LABELS, formatCron, formatRoutineEnd, routineCanToggle } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
 import { Button, Empty, EmptyHeader, EmptyMedia, EmptyTitle, Switch } from "@rakazo/ui-web";
@@ -243,7 +243,7 @@ function RoutineListRow({
       )}
       <Switch
         checked={routine.active}
-        disabled={routineFinished(routine)}
+        disabled={!routineCanToggle(routine)}
         aria-label={t`Turn ${routine.name} on or off`}
         onCheckedChange={onToggle}
       />

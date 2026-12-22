@@ -620,8 +620,11 @@ describe("one-time routines", () => {
     await act(async () => items()[0]!.onPress());
   };
 
-  it("show no switch once they ran", async () => {
-    profileRpc(async () => [once({ lastRunAt: "2026-10-01T09:00:00.000Z" })]);
+  it.each([
+    ["once they ran", { lastRunAt: "2026-10-01T09:00:00.000Z" }],
+    ["for someone who cannot give them a new time", { editable: false }],
+  ])("show no switch %s", async (_name, state) => {
+    profileRpc(async () => [once(state)]);
     await render(createElement(RoutinesScreen));
     expect(container.textContent).toContain("Call the bank");
     expect(switchInput()).toBeNull();

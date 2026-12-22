@@ -31,7 +31,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { routineFinished } from "@rakazo/core";
+import { routineCanToggle } from "@rakazo/core";
 import { PlatformColor, StyleSheet } from "react-native";
 import { native, useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { routineRowDetail, routineRowLabel } from "../../lib/routines/routine";
@@ -127,7 +127,7 @@ export function RoutineList({
                         ) : null}
                       </VStack>
                     </Button>
-                    {routineFinished(routine) ? null : (
+                    {routineCanToggle(routine) ? (
                       <Toggle
                         isOn={routine.active}
                         label={switchLabel}
@@ -138,7 +138,7 @@ export function RoutineList({
                           accessibilityLabel(switchLabel),
                         ]}
                       />
-                    )}
+                    ) : null}
                   </HStack>
                 </VStack>
                 {canDelete ? (

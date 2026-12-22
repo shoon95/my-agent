@@ -23,12 +23,12 @@ export {
   ROUTINE_DEFAULT_NAME,
   ROUTINE_DEFAULT_PROMPT,
   routineCanEnd,
+  routineCanToggle,
   routineComputerUpdate,
   routineCopy,
   routineDraftEndsAt,
   routineEndUpdate,
   routineEventTriggered,
-  routineFinished,
   routineNeedsOneShotArm,
   routineRepeats,
 } from "./routine-draft.js";

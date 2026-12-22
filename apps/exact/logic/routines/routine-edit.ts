@@ -11,8 +11,8 @@ import {
   isOneShotRoutineCrons,
   ROUTINE_SCHEDULE_TIMES,
   ROUTINE_WATCH_DEFAULT_MINUTES,
+  routineCanToggle,
   routineCopy,
-  routineFinished,
   routineNeedsOneShotArm,
   routineScheduleUsesTime,
 } from "@rakazo/core/routine-presets";
@@ -59,7 +59,7 @@ export function routineRow(routine: Routine): Result<"routines">[number] {
     summary: summary(routine),
     owner: ownerName(routine),
     model: routine.modelProvider && routine.modelId ? routine.modelId : "",
-    canToggle: !routineFinished(routine) && (!needsRunTime || routine.editable !== false),
+    canToggle: routineCanToggle(routine),
     needsRunTime,
     activeRunId: routine.activeRunId ?? "",
   };

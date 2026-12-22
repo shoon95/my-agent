@@ -46,16 +46,15 @@ export function routineNeedsOneShotArm(routine: OneShotTimes, crons: string[]): 
   return isOneShotRoutineCrons(crons) && !routine.nextRunAt && !oneShotRan(routine);
 }
 
-/** Whether a one-time routine is done: only chat can set it again, so it has no switch. */
-export function routineFinished(
-  routine: OneShotTimes & { active: boolean; crons: string[] },
+/**
+ * Whether its switch does anything for this viewer. Only chat can set a one-time routine that ran
+ * again, and only its owner can give one that missed its time a new one.
+ */
+export function routineCanToggle(
+  routine: OneShotTimes & { active: boolean; crons: string[]; editable?: boolean },
 ): boolean {
-  return (
-    !routine.active &&
-    isOneShotRoutineCrons(routine.crons) &&
-    !routine.nextRunAt &&
-    oneShotRan(routine)
-  );
+  if (routine.active || routine.nextRunAt || !isOneShotRoutineCrons(routine.crons)) return true;
+  return !oneShotRan(routine) && routine.editable !== false;
 }
 
 export function emptyRoutineDraft(): RoutineDraft {

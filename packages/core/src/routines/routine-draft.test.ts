@@ -3,10 +3,10 @@ import {
   defaultRoutineEndDay,
   draftFromRoutine,
   formatRoutineEnd,
+  routineCanToggle,
   routineComputerUpdate,
   routineCopy,
   routineEndUpdate,
-  routineFinished,
   routineNeedsOneShotArm,
 } from "./routine-draft.js";
 
@@ -65,17 +65,18 @@ describe("one-time routines that ran", () => {
     ["ran before the time it is set for", { onceAt: at, lastRunAt: "2026-10-01T09:00:00Z" }, false],
   ])("tells one that %s", (_name, state: Partial<Record<"onceAt" | "lastRunAt", string>>, ran) => {
     const routine = { ...once, ...state };
-    expect(routineFinished(routine)).toBe(ran);
+    expect(routineCanToggle(routine)).toBe(!ran);
     expect(routineNeedsOneShotArm(routine, routine.crons)).toBe(!ran);
     // The server asks with dates.
     const date = (value: string | null) => value && new Date(value);
     const row = { ...routine, onceAt: date(routine.onceAt), lastRunAt: date(routine.lastRunAt) };
-    expect(routineFinished(row)).toBe(ran);
+    expect(routineCanToggle(row)).toBe(!ran);
   });
 
-  it("never finishes one that is on or repeats", () => {
-    expect(routineFinished({ ...once, active: true, lastRunAt: at })).toBe(false);
-    expect(routineFinished({ ...once, crons: ["0 9 * * *"], lastRunAt: at })).toBe(false);
+  it("always leaves a switch on one that is on, repeats or has a time ahead", () => {
+    expect(routineCanToggle({ ...once, active: true, lastRunAt: at })).toBe(true);
+    expect(routineCanToggle({ ...once, crons: ["0 9 * * *"], lastRunAt: at })).toBe(true);
+    expect(routineCanToggle({ ...once, nextRunAt: at, editable: false })).toBe(true);
   });
 });
 

@@ -145,10 +145,11 @@ it("offers no switch to restart a one-shot that already ran", async () => {
     name: "Routine 2",
     onceAt: "2026-11-17T09:00:00.000Z",
   };
-  await render({ routines: [done, missed] });
+  const others = { ...missed, id: "routine-3", name: "Routine 3", editable: false };
+  await render({ routines: [done, missed, others] });
   const toggle = (name: string) =>
     container.querySelector(`[aria-label="Turn ${name} on or off"]`)?.hasAttribute("data-disabled");
-  expect([toggle("Routine 1"), toggle("Routine 2")]).toEqual([true, false]);
+  expect(["Routine 1", "Routine 2", "Routine 3"].map(toggle)).toEqual([true, false, true]);
 });
 
 it("names a routine's owner only when it is another member's", async () => {

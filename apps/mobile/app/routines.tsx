@@ -105,8 +105,8 @@ export default function Routines() {
       canDelete={!deleting}
       onOpen={(routine) => open(routine)}
       onToggle={(routine, active) =>
-        // Only its editor can take the new time, and only its owner gets the editor.
-        active && routine.editable !== false && routineNeedsOneShotArm(routine, routine.crons)
+        // Only its editor can take the new time.
+        active && routineNeedsOneShotArm(routine, routine.crons)
           ? open(routine, { newTime: "1" })
           : setRoutineActive(botId, routine, active, (cause) =>
               Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),

@@ -1,7 +1,7 @@
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
-import { routineFinished } from "@rakazo/core";
+import { routineCanToggle } from "@rakazo/core";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -46,7 +46,7 @@ export function RoutineList({
         {routines.map((routine) => {
           const deleteLabel = t`Delete ${ph({ name: routine.name })}`;
           const switchLabel = t`Active: ${ph({ name: routine.name })}`;
-          const finished = routineFinished(routine);
+          const canToggle = routineCanToggle(routine);
           return (
             <SettingsRow
               key={routine.id}
@@ -54,7 +54,7 @@ export function RoutineList({
               accessibilityLabel={routineRowLabel(routine)}
               // The row is one element for screen readers, so its switch and delete are actions.
               accessibilityActions={[
-                ...(finished ? [] : [{ name: "toggle", label: switchLabel }]),
+                ...(canToggle ? [{ name: "toggle", label: switchLabel }] : []),
                 ...(canDelete ? [{ name: "delete", label: deleteLabel }] : []),
               ]}
               onAccessibilityAction={({ nativeEvent }) =>
@@ -67,13 +67,13 @@ export function RoutineList({
               onPress={() => onOpen(routine)}
               onLongPress={canDelete ? () => onDelete(routine) : undefined}
               trailing={
-                finished ? null : (
+                canToggle ? (
                   <NativeSwitch
                     accessibilityLabel={switchLabel}
                     value={routine.active}
                     onValueChange={(active) => onToggle(routine, active)}
                   />
-                )
+                ) : null
               }
             />
           );
