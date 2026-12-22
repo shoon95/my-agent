@@ -53,6 +53,7 @@ class RakazoNotificationService : Service() {
   private lateinit var manager: NotificationManager
   private var pollJob: Job? = null
   private val mail by lazy { PersonalMail(this) }
+  @Volatile private var showingMailStandby = false
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
   private val alertedAttention = mutableSetOf<String>()
@@ -92,6 +93,8 @@ class RakazoNotificationService : Service() {
     }
     mail.refresh(scope)
     if (mail.activeStream() != null && !showMailStandby()) mail.stop()
+    // 연결이 끊겨 있어도 메일 표시만 바로 제거하고 봇의 작업 알림은 유지한다.
+    if (showingMailStandby && mail.activeStream() == null) clearLive()
     pollJob?.cancel()
     pollJob = scope.launch { poll(generation) }
     return START_STICKY
@@ -321,7 +324,7 @@ class RakazoNotificationService : Service() {
     foreground(liveBuilder.build())
   }
 
-  private fun foreground(notification: Notification) {
+  private fun foreground(notification: Notification, standby: Boolean = false) {
     if (Build.VERSION.SDK_INT >= 34) {
       startForeground(
         LIVE_NOTIFICATION_ID,
@@ -331,6 +334,7 @@ class RakazoNotificationService : Service() {
     } else {
       startForeground(LIVE_NOTIFICATION_ID, notification)
     }
+    showingMailStandby = standby
   }
 
   private fun liveStatusIcon(run: RunRecord, avatarStyle: String): Icon {
@@ -370,6 +374,7 @@ class RakazoNotificationService : Service() {
         .setOngoing(true)
         .setCategory(Notification.CATEGORY_SERVICE)
         .build(),
+      standby = true,
     )
     true
   } catch (_: RuntimeException) {
@@ -389,6 +394,7 @@ class RakazoNotificationService : Service() {
   private fun clearLive() {
     if (mail.activeStream() != null && showMailStandby()) return
     stopForeground(STOP_FOREGROUND_REMOVE)
+    showingMailStandby = false
     manager.cancel(LIVE_NOTIFICATION_ID)
   }
 

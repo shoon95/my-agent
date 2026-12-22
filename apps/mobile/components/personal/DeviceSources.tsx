@@ -1,26 +1,26 @@
-import { MailBrowser } from "./MailBrowser";
 import { requireOptionalNativeModule } from "expo-modules-core";
-import { useState, useEffect } from "react";
-import {
-  getLiveNotificationSettings,
-  setLiveNotificationSettings,
-} from "../../lib/notifications/live-notifications";
+import { useEffect, useState } from "react";
 import {
   Alert,
   AppState,
   Linking,
   Platform,
+  StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
-  StyleSheet,
-  Switch,
 } from "react-native";
 import { captureApiRequestContext, selectedSpaceId } from "../../lib/api/api";
 import { currentSessionGeneration } from "../../lib/api/session";
-import { requestPersonal, ActionError } from "../../lib/meetings/personal-api";
+import { ActionError, requestPersonal } from "../../lib/meetings/personal-api";
 import { useMobileTokens } from "../../lib/native/native";
+import {
+  getLiveNotificationSettings,
+  setLiveNotificationSettings,
+} from "../../lib/notifications/live-notifications";
 import { NativeActionButton as Button } from "../native/native-action-button";
+import { MailBrowser } from "./MailBrowser";
 
 type Source = { granted: boolean; selected: string[]; apps: { id: string; label: string }[] };
 type Native = {
@@ -61,6 +61,15 @@ export function DeviceSources() {
   useEffect(() => {
     let mounted = true;
     const read = async () => {
+      // 오프라인에서도 알림을 끌 수 있도록 이 기기의 상태를 먼저 읽는다.
+      try {
+        if (device?.mailAlertsEnabled) {
+          const enabled = await device.mailAlertsEnabled(...(await access()));
+          if (mounted && current()) setPush(enabled);
+        }
+      } catch {
+        if (mounted && current()) show("이 기기의 알림 설정을 확인해 주세요.");
+      }
       try {
         if (active === "알림" && device?.assistantApps) {
           const state = await device.assistantApps(...(await access()));
@@ -70,10 +79,6 @@ export function DeviceSources() {
         if (mounted && current()) {
           status(day.mailbox);
           setAutomatic(!!day.enabled);
-        }
-        if (device?.mailAlertsEnabled) {
-          const enabled = await device.mailAlertsEnabled(...(await access()));
-          if (mounted && current()) setPush(enabled);
         }
       } catch {
         if (mounted && current()) show("계정 연결을 다시 확인해 주세요.");
@@ -179,11 +184,13 @@ export function DeviceSources() {
             />
           </View>
           <Text style={muted}>
-            {!mailbox?.connected
-              ? "메일 연결이 끊겨 알림이 멈췄어요."
-              : !automatic
-                ? "오늘에서 자동 제안을 켜 주세요."
-                : "하루 네 번 확인한 메일 중 회신이나 마감이 중요할 때 알려드려요. 제목과 발신자는 알림에 표시하지 않아요. 켜면 Android의 실시간 연결이 유지돼요."}
+            {!mailbox
+              ? "서버에 연결할 수 없어도 이 기기의 알림을 끌 수 있어요."
+              : !mailbox.connected
+                ? "메일 연결이 끊겨 알림이 멈췄어요."
+                : !automatic
+                  ? "오늘에서 자동 제안을 켜 주세요."
+                  : "하루 네 번 확인한 메일 중 회신이나 마감이 중요할 때 알려드려요. 제목과 발신자는 알림에 표시하지 않아요. 켜면 알림창에 수신 상태가 계속 표시돼요."}
           </Text>
         </View>
       ) : null}
