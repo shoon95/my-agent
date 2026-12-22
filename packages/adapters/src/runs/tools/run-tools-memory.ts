@@ -446,7 +446,9 @@ export const memoryTools: ToolHandlers = {
           context,
         )
       : [];
-    if (local.length) await markReadOutsideContent(ctx, local);
+    // The prompt holds these notes on every turn, so later turns need no mark for them.
+    if (local.length)
+      await markReadOutsideContent(ctx, local, { ownComputer: false, ownWork: true });
     if (!ctx.memory.semantic) return { ok: true, value: local };
     const response = await ctx.memory.semantic.recall(
       {

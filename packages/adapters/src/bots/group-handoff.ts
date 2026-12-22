@@ -182,6 +182,7 @@ export async function handoffToGroupBot(
       runId: inGroup ? run.id : undefined,
       clientNonce: deliveryKey,
       lease: inGroup ? runLeaseFor(deps, run.id) : undefined,
+      readOutside: runLeaseFor(deps, run.id)?.readOutside,
     });
     const task = await tx.task.create({
       data: {

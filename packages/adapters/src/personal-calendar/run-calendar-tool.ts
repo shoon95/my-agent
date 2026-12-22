@@ -4,6 +4,7 @@ import { CalendarOperation, CalendarResults, calendarOperationSource } from "@ra
 import { connectionIn } from "@rakazo/db";
 import { connectedContext } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
+import { ownAnswer } from "../runs/tools/own-work-results.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
 import { calendarOutcome } from "./calendar.prompt.js";
 import { calendarWriteKey } from "./calendar-write-key.js";
@@ -88,15 +89,21 @@ async function connectedCalendar(
 
 const unavailable: CalendarResponse = { status: "unavailable" };
 
+/** A failure's detail quotes the calendar service, so only one without it is this server's own. */
+export function calendarAnswer(response: CalendarResponse) {
+  const outcome = calendarOutcome(response);
+  return response.status === "ok" ? outcome : ownAnswer(outcome, !response.detail);
+}
+
 export const calendarTool: ToolHandler = async (ctx, call) => {
   const parsed = CalendarOperation.safeParse({ action: call.name, input: call.args });
   if (!parsed.success)
     return call.finish({ error: parsed.error.issues[0]?.message ?? "Invalid calendar request." });
   const operation = parsed.data;
   if (calendarOperationSource(operation) === "device") {
-    if (await ctx.trust.receivedOutsideMessage()) return call.finish(calendarOutcome(unavailable));
+    if (await ctx.trust.receivedOutsideMessage()) return call.finish(calendarAnswer(unavailable));
     return call.finish(
-      calendarOutcome(
+      calendarAnswer(
         await requestNativeCalendar(
           ctx.deps,
           ctx.run,
@@ -113,6 +120,6 @@ export const calendarTool: ToolHandler = async (ctx, call) => {
     operation.action === "list_calendar_events" ||
     operation.action === "create_calendar_event"
   )
-    return call.finish(calendarOutcome(await connectedCalendar(ctx, operation)));
-  return call.finish(calendarOutcome(unavailable));
+    return call.finish(calendarAnswer(await connectedCalendar(ctx, operation)));
+  return call.finish(calendarAnswer(unavailable));
 };

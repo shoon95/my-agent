@@ -72,7 +72,7 @@ function chiefTurn(
     capabilities: { ownerStartedRun: change.started ?? true },
     prompt: { turnCheckpoint: change.checkpoint },
     connected: { context: { signal: new AbortController().signal } },
-    ctx: { state },
+    ctx: { state, deps: hold.deps },
   } as unknown as Turn;
   return { state, runLease, read: () => personalContext(hold, turn) };
 }

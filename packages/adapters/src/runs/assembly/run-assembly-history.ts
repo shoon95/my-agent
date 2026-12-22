@@ -33,6 +33,7 @@ import { mapTurnTranscript } from "../../runtime/pi/pi-runtime-transcript.js";
 import { loadAgentTicketContext } from "../../tasks/ticket-context.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import { loadCurrentTurnImages } from "../turn/run-turn-images.js";
+import { outsideWakeMessages } from "./outside-input.js";
 import {
   messageToAgentHistorySegments,
   messageToAgentHistoryText,
@@ -128,6 +129,9 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
     readable,
     people,
   );
+  const wokeWithOutside = replaysToolHistory
+    ? await outsideWakeMessages(deps.prisma, readable)
+    : new Set<string>();
   const threadContext = threadContextForRun(
     run.trigger,
     {
@@ -187,7 +191,7 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
             ? { segments: partial ? [...segments, { text: PARTIAL_REPLY_NOTE }] : segments }
             : {}),
           ...(transcript ? { transcript } : {}),
-          ...(kept?.readOutside ? { readOutside: kept.readOutside } : {}),
+          ...(kept?.readOutside || wokeWithOutside.has(m.id) ? { readOutside: true as const } : {}),
         };
       }),
       summary: summaryReadable ? thread.historyCompactionSummary : null,

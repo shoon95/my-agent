@@ -56,8 +56,6 @@ export async function personalContext(
     const { data, guidance } = context;
     if (!data) return { guidance };
     await markReadOutsideContent(turn.ctx, data);
-    // Later turns get what this one writes but not these notes, so every message it writes says so.
-    if (deps.runLease) deps.runLease.readOutside = true;
     return { guidance, notes: JSON.stringify(redactConnectorPayload(data, secrets)) };
   } catch (error) {
     // A parse error quotes the reply, which is private, so only the kind of failure is logged.

@@ -532,13 +532,15 @@ export async function isRunTaintedBeyondOwnComputer(ctx: RunContext) {
 
 /**
  * Fresh outside input applies the existing action protections for this run, and its text is kept
- * so Auto Review can tell which targets of a later call only it named.
+ * so Auto Review can tell which targets of a later call only it named. Every message the run
+ * writes from here on says so too, however the turn ends, unless it is the bot's `ownWork`.
  */
 export async function markReadOutsideContent(
   ctx: RunContext,
   content?: unknown,
-  from?: { ownComputer: boolean },
+  from?: { ownComputer: boolean; ownWork?: boolean },
 ) {
+  if (!from?.ownWork && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
   ctx.state.tainted = true;
   if (!from?.ownComputer) ctx.state.taintedBeyondOwnComputer = true;
   if (content !== undefined)

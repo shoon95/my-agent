@@ -42,6 +42,7 @@ import { markReadOutsideContent } from "../assembly/run-context.js";
 import { noteComputerTaskStep } from "../lifecycle/run-progress.js";
 import { logToolRefusal } from "../turn/tool-completion-audit.js";
 import { locationInputRefusal, refusal, refusalCode } from "../turn/tool-refusal.js";
+import { resultIsOwnWork } from "./own-work-results.js";
 import { auditToolCall } from "./run-tool-audit.js";
 import type { ToolHandler } from "./run-tool-gate.js";
 import { gateToolCall } from "./run-tool-gate.js";
@@ -418,6 +419,7 @@ async function dispatchTool(
     if (gate.replayed && toolResultTaintsRun(request.name) && !ownProfile) {
       await markReadOutsideContent(ctx, gate.result, {
         ownComputer: ownComputerResult(request.name),
+        ownWork: resultIsOwnWork(request.name, request.args, gate.result),
       });
     }
     // A replayed broadcast already answered in the channel, as a fresh one does.
@@ -447,6 +449,7 @@ async function dispatchTool(
       if (toolResultTaintsRun(name) && !ownProfile)
         await markReadOutsideContent(ctx, result, {
           ownComputer: ownComputerResult(name),
+          ownWork: resultIsOwnWork(name, args, result),
         });
     }
   };
