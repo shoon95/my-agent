@@ -1,0 +1,265 @@
+import { describe, expect, it } from "vitest";
+import { readThreadHistory } from "./run-assembly-history.js";
+
+type ReadHistoryInput = Parameters<typeof readThreadHistory>;
+
+function reply(seq: number, text: string, earlierRoutineResult = false, role = "bot") {
+  return {
+    id: `message-${seq}`,
+    seq,
+    role,
+    blocks: [{ kind: "text", text }],
+    steeringMessages: [],
+    earlierRoutineResult,
+  };
+}
+
+async function routineHistory(messages: ReturnType<typeof reply>[], cursor: number | null = null) {
+  const { compactedHistory, threadContext } = await readThreadHistory(
+    {
+      deps: {
+        prisma: {
+          thread: { findUniqueOrThrow: async () => ({ historyCompactedUpToSeq: cursor }) },
+        },
+      },
+      run: { trigger: "routine" },
+    } as unknown as ReadHistoryInput[0],
+    {
+      records: {
+        bot: { id: "bot" },
+        historyReach: "recent",
+        messages: [...messages].reverse(),
+        thread: {
+          id: "thread",
+          historyCompactionSummary: "Private summary",
+          historyCompactedUpToSeq: null,
+        },
+      } as unknown as ReadHistoryInput[1]["records"],
+    },
+  );
+  return { ...compactedHistory, includeSemanticRecall: threadContext.includeSemanticRecall };
+}
+
+it.each([false, true])(
+  "keeps context through the side chat anchor (compacted: %s)",
+  async (compacted) => {
+    const main = [reply(8, "Before"), reply(9, "Anchor"), reply(10, "Later")];
+    const prisma = {
+      message: {
+        findUniqueOrThrow: async () => ({ threadId: "main", seq: 9 }),
+        findMany: async ({ where }: { where: { threadId: string; seq: { lte: number } } }) =>
+          where.threadId === "main" ? main.filter((m) => m.seq <= where.seq.lte).reverse() : [],
+      },
+    };
+    const { compactedHistory } = await readThreadHistory(
+      {
+        deps: { prisma },
+        run: { trigger: "user", botId: "bot", threadId: "side" },
+      } as unknown as ReadHistoryInput[0],
+      {
+        records: {
+          bot: { id: "bot" },
+          historyReach: "all",
+          messages: [reply(1, "Side reply"), reply(0, "Earlier side turn")],
+          thread: {
+            id: "side",
+            sideChatOfMessageId: "message-9",
+            historyCompactionSummary: compacted ? "Earlier summary" : null,
+            historyCompactedUpToSeq: compacted ? 0 : null,
+          },
+        } as unknown as ReadHistoryInput[1]["records"],
+      },
+    );
+    expect(compactedHistory.summary).toBe(compacted ? "Earlier summary" : null);
+    expect(compactedHistory.history.map((m) => m.content)).toEqual([
+      "Before",
+      "Anchor",
+      ...(compacted ? [] : ["Earlier side turn"]),
+      "Side reply",
+    ]);
+  },
+);
+
+describe("routine history alongside chat", () => {
+  it("clips oversized chat replies and earlier results", async () => {
+    const text = "A".repeat(30_000);
+    const { history } = await routineHistory([reply(1, text, true), reply(2, text)]);
+    expect(history.map((message) => message.content)).toEqual(
+      Array(2).fill(`${"A".repeat(1_990)}\n[clipped]`),
+    );
+  });
+
+  it("drops the oldest recent replies when the replay budget is full", async () => {
+    const text = "A".repeat(2_000);
+    const recent = Array.from({ length: 10 }, (_, index) => reply(index + 3, text));
+    const { history } = await routineHistory([
+      reply(1, text, true),
+      reply(2, text, true),
+      ...recent,
+    ]);
+    expect(history.map((message) => message.seq)).toEqual([1, 2, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it("keeps an owner decision ahead of newer reports that fill the budget", async () => {
+    const reports = Array.from({ length: 10 }, (_, index) => reply(index + 2, "A".repeat(30_000)));
+    const { history } = await routineHistory([
+      reply(1, "Skip tomorrow's report", false, "user"),
+      ...reports,
+    ]);
+    expect(history.map((message) => message.seq)).toEqual([1, 5, 6, 7, 8, 9, 10, 11]);
+  });
+
+  it("uses a cursor advanced after record loading without using summary or recall", async () => {
+    const { history, summary, includeSemanticRecall } = await routineHistory(
+      [reply(1, "Earlier result", true), reply(2, "At the cursor"), reply(3, "After the cursor")],
+      2,
+    );
+    expect(history.map((message) => message.seq)).toEqual([3]);
+    expect(summary).toBeNull();
+    expect(includeSemanticRecall).toBe(false);
+  });
+});
+
+function chatMessage(seq: number, role: "user" | "bot", runId: string | null = null) {
+  return {
+    id: `message-${seq}`,
+    seq,
+    role,
+    runId,
+    blocks: [{ kind: "text", text: `Message ${seq}` }],
+    steeringMessages: [],
+  };
+}
+
+async function conversationHistory(
+  messages: ReturnType<typeof chatMessage>[],
+  options: {
+    externalConversationId?: string | null;
+    sourceMessageId?: string;
+    storedSourceSeq?: number;
+    transcriptSeq?: number;
+    compactedUpToSeq?: number | null;
+    /** A helper's result wake, continuing run-1's request. */
+    helperWake?: boolean;
+  } = {},
+) {
+  const request = { id: "run-1", sourceMessageId: options.sourceMessageId ?? "message-2" };
+  const run = options.helperWake
+    ? {
+        id: "run-wake",
+        trigger: "helper_result",
+        sourceMessageId: null,
+        delegatedFromRunId: "run-helper",
+      }
+    : { ...request, trigger: "messaging", delegatedFromRunId: null };
+  const { compactedHistory } = await readThreadHistory(
+    {
+      deps: {
+        prisma: {
+          externalMessage: {
+            findUnique: async () =>
+              options.transcriptSeq === undefined
+                ? null
+                : { threadMessage: { seq: options.transcriptSeq, threadId: "thread" } },
+          },
+          message: {
+            findUnique: async () =>
+              options.storedSourceSeq === undefined ? null : { seq: options.storedSourceSeq },
+          },
+        },
+      },
+      run,
+    } as unknown as ReadHistoryInput[0],
+    {
+      records: {
+        bot: { id: "bot" },
+        conversationRun: options.helperWake ? request : run,
+        historyReach: "all",
+        replaysToolHistory: false,
+        messages: [...messages].reverse(),
+        thread: {
+          id: "thread",
+          externalConversationId:
+            options.externalConversationId === undefined
+              ? "conversation"
+              : options.externalConversationId,
+          historyCompactionSummary: "Summary",
+          historyCompactedUpToSeq: options.compactedUpToSeq ?? null,
+        },
+      } as unknown as ReadHistoryInput[1]["records"],
+    },
+  );
+  return compactedHistory;
+}
+
+describe("team-chat conversation history", () => {
+  // 1 earlier message, 2 this run's request, 3 a later message's transcript copy, 4 the request
+  // of a parallel run, 5 that run's answer, 6 this run's own reply after resuming.
+  const conversation = [
+    chatMessage(1, "user"),
+    chatMessage(2, "user", "run-1"),
+    chatMessage(3, "user"),
+    chatMessage(4, "user", "run-2"),
+    chatMessage(5, "bot", "run-2"),
+    chatMessage(6, "bot", "run-1"),
+  ];
+
+  it("reads the conversation up to its own request, plus its own messages", async () => {
+    const { history } = await conversationHistory(conversation);
+    expect(history.map((message) => message.seq)).toEqual([1, 2, 6]);
+  });
+
+  it("cuts at the chat message it answers, so a mention mirrored during routing stays out", async () => {
+    // 1 earlier message, 2 the transcript copy of this run's chat message, 3 a later mention's
+    // copy mirrored while this one was routing, 4 this run's prompt, 5 its reply.
+    const { history } = await conversationHistory(
+      [
+        chatMessage(1, "user"),
+        chatMessage(2, "user"),
+        chatMessage(3, "user"),
+        chatMessage(4, "user", "run-1"),
+        chatMessage(5, "bot", "run-1"),
+      ],
+      { sourceMessageId: "message-4", transcriptSeq: 2 },
+    );
+    expect(history.map((message) => message.seq)).toEqual([1, 2, 4, 5]);
+  });
+
+  it("lets a helper's result wake read its request's turn and leave later requests out", async () => {
+    // 1 earlier message, 2 the request, 3 its run's reply, 4 a later request's prompt, 5 the
+    // helper's question, 6 the wake's own reply.
+    const { history } = await conversationHistory(
+      [
+        chatMessage(1, "user"),
+        chatMessage(2, "user", "run-1"),
+        chatMessage(3, "bot", "run-1"),
+        chatMessage(4, "user", "run-2"),
+        chatMessage(5, "bot", "run-helper"),
+        chatMessage(6, "bot", "run-wake"),
+      ],
+      { helperWake: true },
+    );
+    expect(history.map((message) => message.seq)).toEqual([1, 2, 3, 5, 6]);
+  });
+
+  it("finds a request that fell out of the loaded window", async () => {
+    const { history } = await conversationHistory(conversation.slice(2), {
+      sourceMessageId: "message-0",
+      storedSourceSeq: 0,
+    });
+    expect(history.map((message) => message.seq)).toEqual([6]);
+  });
+
+  it("leaves out a summary written past its request", async () => {
+    const past = await conversationHistory(conversation, { compactedUpToSeq: 3 });
+    expect(past.summary).toBeNull();
+    const before = await conversationHistory(conversation.slice(1), { compactedUpToSeq: 1 });
+    expect(before.summary).toBe("Summary");
+    expect(before.history.map((message) => message.seq)).toEqual([2, 6]);
+  });
+
+  it("reads everything in a thread outside team chat", async () => {
+    const { history } = await conversationHistory(conversation, { externalConversationId: null });
+    expect(history.map((message) => message.seq)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});

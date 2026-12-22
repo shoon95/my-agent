@@ -1,0 +1,13 @@
+node_modules
+dist
+__pycache__
+*.log
+.env
+*.sqlite*
+
+mail.key
+mail.private
+*.sock
+sockets/
+assistant-link/
+release/

@@ -1,0 +1,35 @@
+{
+  "name": "rakazo-personal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test dist/check.mjs",
+    "check": "tsc -p tsconfig.json",
+    "test:flow": "node build.mjs && node tests/lifecycle.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.10.0",
+    "@orpc/contract": "1.17.4",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "croner": "10.0.1",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.94.0",
+    "qrcode.react": "4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "tailwind-merge": "3.7.3",
+    "typescript": "7.1.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "types": ["node", "react", "react-dom"],
+    "paths": {
+      "@rakazo/ui-web/*": ["../packages/ui-web/src/*"],
+      "@rakazo/ui-tokens/*": ["../packages/ui-tokens/src/*"],
+      "@rakazo/contracts": ["./src/contracts.ts"],
+      "*": ["./node_modules/*", "./node_modules/@types/*"],
+      "@orpc/contract": ["./node_modules/@orpc/contract/dist/index.d.mts"],
+      "react": ["./node_modules/@types/react/index.d.ts"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-dom/*": ["./node_modules/@types/react-dom/*"]
+    }
+  },
+  "include": ["src/**/*", "web/**/*", "tests/**/*"]
+}

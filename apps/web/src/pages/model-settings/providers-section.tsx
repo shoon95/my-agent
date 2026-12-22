@@ -1,0 +1,238 @@
+import { Trans, useLingui } from "@lingui/react/macro";
+import { useListSearch } from "@rakazo/chat-ui/hooks";
+import { MAX_MODEL_CONNECTION_LABEL } from "@rakazo/contracts";
+import { modelMark } from "@rakazo/core";
+import {
+  Button,
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+  CommandList,
+  Input,
+  ListSearchInput,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@rakazo/ui-web";
+import { Plus } from "lucide-react";
+import type { ReactNode } from "react";
+import { useRef, useState } from "react";
+import { ModelMarkIcon } from "../../components/models/ModelMarkIcon";
+import { SettingsGroup, SettingsListRow } from "../../components/settings/SettingsRows";
+import type { ModelCredential } from "../../lib/models/model-auth";
+import { useSave, useSpaceQueries } from "../../lib/query/query";
+import type { ConnectableProvider } from "./role-model-picker";
+
+/** Every connection the member has, with the way to add another, even for a connected provider. */
+export function ProvidersSection({
+  credentials,
+  providers,
+  name: nameOf,
+  disabled,
+  onAdd,
+  onOpen,
+  panel,
+}: {
+  credentials: ModelCredential[];
+  /** Every provider that can be connected, connected ones included. */
+  providers: ConnectableProvider[];
+  /** A connection's name, such as "OpenAI" or "OpenAI (Work)". */
+  name: (credential: ModelCredential) => string;
+  disabled?: boolean;
+  onAdd: (provider: ConnectableProvider) => void;
+  /** Opens a connection's page. */
+  onOpen: (credential: ModelCredential) => void;
+  /** The form for a new connection, shown after the list. */
+  panel?: ReactNode;
+}) {
+  return (
+    <div className="mb-8" data-testid="model-providers">
+      <SettingsGroup as="ul" title={<Trans>Providers</Trans>}>
+        {[...credentials]
+          // Saving a key reorders the account's connections; this list stays put.
+          .sort((left, right) => nameOf(left).localeCompare(nameOf(right)))
+          .map((credential) => (
+            <li key={credential.id} data-testid={`model-provider-${credential.id}`}>
+              <SettingsListRow
+                disabled={disabled}
+                onClick={() => onOpen(credential)}
+                leading={
+                  <ModelMarkIcon
+                    mark={modelMark({ provider: credential.provider })}
+                    className="size-4 shrink-0 text-foreground"
+                  />
+                }
+                label={nameOf(credential)}
+                labelTestId="provider-row-name"
+              >
+                {credential.reconnectRequired ? (
+                  <span className="shrink-0 text-body-sm text-warning">
+                    <Trans>Sign in again</Trans>
+                  </span>
+                ) : null}
+              </SettingsListRow>
+            </li>
+          ))}
+        <li>
+          <AddProvider providers={providers} disabled={disabled} onPick={onAdd} />
+        </li>
+      </SettingsGroup>
+      {panel}
+    </div>
+  );
+}
+
+/** Renames a connection: a button that opens its name field, saved on its own. */
+export function ConnectionNameField({
+  credential,
+  disabled,
+}: {
+  credential: ModelCredential;
+  /** Another save on the connection is in flight. */
+  disabled?: boolean;
+}) {
+  const { t } = useLingui();
+  const queries = useSpaceQueries();
+  const [name, setName] = useState<string | null>(null);
+  const rename = useSave({
+    failed: t`Could not rename connection`,
+    save: (label: string, rpc) => rpc.models.rename({ credentialId: credential.id, label }),
+    stale: [queries.models.credentials.key()],
+    onSaved: () => setName(null),
+  });
+  const saving = rename.pending;
+  if (name === null)
+    return (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={disabled}
+        onClick={() => setName(credential.label)}
+      >
+        <Trans>Rename</Trans>
+      </Button>
+    );
+  const trimmed = name.trim();
+  return (
+    <form
+      className="w-80 max-w-full"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!trimmed || trimmed === credential.label) return setName(null);
+        rename.run(trimmed);
+      }}
+    >
+      <div className="flex gap-2">
+        <Input
+          aria-label={t`Name`}
+          autoFocus
+          maxLength={MAX_MODEL_CONNECTION_LABEL}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.stopPropagation();
+            setName(null);
+          }}
+          size="sm"
+          className="text-foreground"
+        />
+        <Button
+          type="submit"
+          variant="secondary"
+          size="sm"
+          disabled={saving || disabled || !trimmed}
+        >
+          {saving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function AddProvider({
+  providers,
+  disabled,
+  onPick,
+}: {
+  providers: ConnectableProvider[];
+  disabled?: boolean;
+  onPick: (provider: ConnectableProvider) => void;
+}) {
+  const { t } = useLingui();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const {
+    query,
+    setQuery,
+    showSearch,
+    visible: matching,
+  } = useListSearch(providers, { text: (provider) => provider.name });
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setQuery("");
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger
+        disabled={disabled}
+        render={
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-b-xl px-3 py-3 text-start text-body text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <Plus className="size-4" aria-hidden />
+            <Trans>Add provider</Trans>
+          </button>
+        }
+      />
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        initialFocus={showSearch ? searchRef : undefined}
+        className="w-[min(360px,var(--available-width))] gap-0 overflow-hidden p-0 motion-reduce:animate-none"
+      >
+        <Command
+          tabIndex={showSearch ? undefined : 0}
+          label={t`Add provider`}
+          shouldFilter={false}
+          loop
+        >
+          {showSearch ? (
+            <ListSearchInput
+              command
+              inputRef={searchRef}
+              query={query}
+              setQuery={setQuery}
+              label={t`Add provider`}
+              placeholder={t`Search`}
+            />
+          ) : null}
+          <CommandList className="rk-scroll max-h-80">
+            <CommandEmpty>
+              <Trans>No results</Trans>
+            </CommandEmpty>
+            <CommandGroup>
+              {matching.map((provider) => (
+                <CommandItem
+                  key={`${provider.id}:${provider.baseUrl ?? ""}`}
+                  value={`${provider.id}:${provider.baseUrl ?? ""}`}
+                  onSelect={() => {
+                    setOpen(false);
+                    onPick(provider);
+                  }}
+                >
+                  <span className="min-w-0 truncate">{provider.name}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}

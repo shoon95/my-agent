@@ -1,0 +1,633 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { onError } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/fetch";
+import type { AdapterContext, ComputerRef, JobPublisher, PortableFile } from "@rakazo/adapter-kit";
+import { SandboxDamagedError, SandboxRateLimitError } from "@rakazo/adapter-kit";
+import {
+  createIdleComputerSweeper,
+  FakeSandboxProvider,
+  LocalAgentHomeStore,
+  provisionComputer,
+} from "@rakazo/adapters";
+import type { Actor } from "@rakazo/contracts";
+import type { PrismaClient } from "@rakazo/db";
+import {
+  asSystem,
+  createDb,
+  createThreadEvents,
+  reconcileComputerRuns,
+  runAsSystem,
+  runAsTenant,
+} from "@rakazo/db";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { RouterDeps } from "../router.js";
+import { createRouter } from "../router.js";
+import { handleRpcError } from "../rpc-errors.js";
+
+const describePostgres =
+  process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL ? describe : describe.skip;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+class FailingSandbox extends FakeSandboxProvider {
+  saveError: Error | undefined;
+  stopError: Error | undefined;
+  onStop: (() => Promise<void> | void) | undefined;
+  exported = vi.fn();
+  stopped = vi.fn();
+
+  override async *exportWorkspace(
+    computer: ComputerRef,
+    context: AdapterContext,
+  ): AsyncIterable<PortableFile> {
+    this.exported();
+    if (this.saveError) throw this.saveError;
+    yield* super.exportWorkspace(computer, context);
+  }
+
+  override async stop(
+    computer: ComputerRef,
+    context: AdapterContext,
+    options?: { discardUnsaved?: boolean },
+  ): Promise<void> {
+    this.stopped(options);
+    if (this.stopError) throw this.stopError;
+    await this.onStop?.();
+    await super.stop(computer, context);
+  }
+}
+
+describePostgres("computer stop (PostgreSQL)", () => {
+  let db: ReturnType<typeof createDb>;
+  let prisma: PrismaClient;
+  let system: PrismaClient;
+  let dataDir: string;
+  const organizations: string[] = [];
+
+  beforeAll(async () => {
+    db = createDb(process.env.DATABASE_URL!);
+    prisma = db.prisma;
+    system = asSystem(prisma);
+    dataDir = await mkdtemp(join(process.cwd(), ".computer-stop-test-"));
+  });
+
+  afterAll(async () => {
+    if (prisma) {
+      await system.computerRun.deleteMany({ where: { spaceId: { in: organizations } } });
+      await system.organization.deleteMany({ where: { id: { in: organizations } } });
+      await system.user.deleteMany({ where: { id: { in: organizations } } });
+      await prisma.$disconnect();
+      await db.pool.end();
+    }
+    if (dataDir) await rm(dataDir, { recursive: true, force: true });
+  });
+
+  async function runningComputer() {
+    const id = randomUUID();
+    organizations.push(id);
+    await system.user.create({
+      data: { id, name: "Stop fixture", email: `${id}@example.test`, emailVerified: true },
+    });
+    await system.organization.create({
+      data: { id, name: "Stop fixture", slug: id, createdAt: new Date() },
+    });
+    await system.space.create({ data: { id, organizationId: id, name: "Fixture" } });
+    const computer = await system.computer.create({
+      data: { spaceId: id, userId: id, scopeKey: id, homeKey: id, kind: "fake" },
+    });
+    const bot = await system.bot.create({
+      data: { spaceId: id, userId: id, name: "Fixture", color: "test", computerId: computer.id },
+    });
+    const thread = await system.thread.create({
+      data: { spaceId: id, userId: id, botId: bot.id },
+    });
+    const sandbox = new FailingSandbox();
+    const enqueue = vi.fn<JobPublisher["enqueue"]>(async () => undefined);
+    const jobs: JobPublisher = {
+      enqueue,
+      enqueueIn: vi.fn(),
+      enqueueManyIn: vi.fn(),
+      cancelIn: vi.fn(),
+      cancel: vi.fn(),
+      close: async () => undefined,
+    };
+    const events = createThreadEvents(prisma);
+    const home = new LocalAgentHomeStore(dataDir);
+    const actor: Actor = {
+      spaceId: id,
+      userId: id,
+      email: `${id}@example.test`,
+      isDeploymentOwner: false,
+    };
+    const boot = () =>
+      runAsTenant(actor, () =>
+        provisionComputer({ prisma, sandbox, home, jobs, events, dataDir }, computer.id, {
+          ...actor,
+          botId: bot.id,
+          operationId: "fixture",
+          traceId: "fixture",
+          signal: new AbortController().signal,
+        }),
+      );
+    await boot();
+    // Runs once, right after Stop reads the bot and its computer.
+    let afterRead: (() => Promise<unknown>) | undefined;
+    // Runs once, right after force restart records the provider-confirmed stop.
+    let afterStoppedWrite: (() => Promise<void>) | undefined;
+    const reading = new Proxy(prisma, {
+      get(target, key) {
+        const value = Reflect.get(target, key);
+        if (key === "bot") {
+          return new Proxy(value, {
+            get(bots, method) {
+              const found = Reflect.get(bots, method);
+              if (method !== "findFirst")
+                return typeof found === "function" ? found.bind(bots) : found;
+              return async (...args: unknown[]) => {
+                const bot = await found.apply(bots, args);
+                const hook = afterRead;
+                afterRead = undefined;
+                await hook?.();
+                return bot;
+              };
+            },
+          });
+        }
+        if (key === "computer") {
+          return new Proxy(value, {
+            get(computers, method) {
+              const found = Reflect.get(computers, method);
+              if (method !== "updateMany")
+                return typeof found === "function" ? found.bind(computers) : found;
+              return async (...args: unknown[]) => {
+                const result = await found.apply(computers, args);
+                const input = args[0] as { data?: Record<string, unknown> } | undefined;
+                if (result?.count === 1 && input?.data?.state === "stopped") {
+                  const hook = afterStoppedWrite;
+                  afterStoppedWrite = undefined;
+                  await hook?.();
+                }
+                return result;
+              };
+            },
+          });
+        }
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    const router = createRouter({
+      prisma: reading,
+      events,
+      jobs,
+      sandbox,
+      home,
+      dataDir,
+      env: {},
+    } as unknown as RouterDeps);
+    const computerRequest = (path: string, json: Record<string, unknown>) =>
+      new Request(`https://api.example.test/rpc/computer/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ json }),
+      });
+    const stopHandler = new RPCHandler(router);
+    const restartHandler = new RPCHandler(router, {
+      clientInterceptors: [onError((error, { path }) => handleRpcError(error, path))],
+    });
+    const stop = async () =>
+      (
+        await stopHandler.handle(computerRequest("stop", { botId: bot.id }), {
+          prefix: "/rpc",
+          context: { actor },
+        })
+      ).response?.status;
+    const restart = async (expectedComputerId: string | null = computer.id) =>
+      (
+        await restartHandler.handle(
+          computerRequest("restart", {
+            botId: bot.id,
+            ...(expectedComputerId === null ? {} : { expectedComputerId }),
+          }),
+          { prefix: "/rpc", context: { actor } },
+        )
+      ).response?.status;
+    const staleRead = (change: () => Promise<unknown>) => {
+      afterRead = change;
+    };
+    const afterStopped = (change: () => Promise<void>) => {
+      afterStoppedWrite = change;
+    };
+    return {
+      id,
+      bot,
+      computer,
+      thread,
+      sandbox,
+      enqueue,
+      jobs,
+      stop,
+      restart,
+      boot,
+      staleRead,
+      afterStopped,
+    };
+  }
+
+  async function startRunningRun(input: {
+    spaceId: string;
+    userId: string;
+    botId: string;
+    threadId: string;
+  }) {
+    const task = await system.task.create({
+      data: {
+        spaceId: input.spaceId,
+        botId: input.botId,
+        threadId: input.threadId,
+        userId: input.userId,
+        prompt: "Restart fixture",
+        status: "running",
+      },
+    });
+    return system.run.create({
+      data: {
+        spaceId: input.spaceId,
+        botId: input.botId,
+        threadId: input.threadId,
+        taskId: task.id,
+        userId: input.userId,
+        status: "running",
+        trigger: "message",
+        leaseOwner: "worker-1",
+        leaseFence: 1,
+        leaseExpiresAt: new Date(Date.now() + 60_000),
+        computerUseStartedAt: new Date(),
+      },
+    });
+  }
+
+  it.each([
+    { when: "its save fails", saveError: new Error("export failed"), stops: false },
+    {
+      when: "the provider puts its stop off",
+      stopError: new SandboxRateLimitError({ retryAfterMs: DAY_MS }),
+      stops: true,
+    },
+  ])("keeps a computer running, slept when idle and metered when $when", async (failure) => {
+    const { computer, sandbox, enqueue, jobs, stop } = await runningComputer();
+    sandbox.saveError = failure.saveError;
+    sandbox.stopError = failure.stopError;
+    enqueue.mockClear();
+    const startedAt = Date.now();
+
+    expect(await stop()).toBe(500);
+
+    expect(sandbox.stopped).toHaveBeenCalledTimes(failure.stops ? 1 : 0);
+    expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject({
+      state: "running",
+      providerRef: expect.any(String),
+    });
+    // Not before the provider said it takes requests again.
+    const check = enqueue.mock.calls[0]?.[0];
+    expect(check).toMatchObject({ name: "computer.sleep", payload: { computerId: computer.id } });
+    expect((check?.availableAt?.getTime() ?? 0) >= startedAt + DAY_MS).toBe(failure.stops);
+    await runAsSystem("test reconcile", () => reconcileComputerRuns(system));
+    expect(
+      await system.computerRun.count({ where: { computerId: computer.id, endedAt: null } }),
+    ).toBe(1);
+    enqueue.mockClear();
+    await runAsSystem("test sweep", () => createIdleComputerSweeper({ prisma: system, jobs })());
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "computer.sleep", payload: { computerId: computer.id } }),
+    );
+  });
+
+  it.each([
+    { from: "stopped", stopError: undefined, status: 200, state: "stopped" },
+    { from: "suspended", stopError: new SandboxRateLimitError(), status: 500, state: "suspended" },
+    {
+      from: "suspended",
+      stopError: new Error("Boat refused the stop"),
+      status: 500,
+      state: "error",
+    },
+  ])("stops a $from computer without waking it to save it (ends $state)", async (outcome) => {
+    const { computer, sandbox, stop } = await runningComputer();
+    await system.computer.update({ where: { id: computer.id }, data: { state: outcome.from } });
+    sandbox.stopError = outcome.stopError;
+
+    expect(await stop()).toBe(outcome.status);
+
+    expect(sandbox.exported).not.toHaveBeenCalled();
+    expect(sandbox.stopped).toHaveBeenCalledOnce();
+    expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject({
+      state: outcome.state,
+    });
+  });
+
+  it.each([
+    { when: "damaged", saveError: new SandboxDamagedError(), restorePending: false, exports: 1 },
+    { when: "half restored", saveError: undefined, restorePending: true, exports: 0 },
+  ])("stops an errored $when computer that is still up", async (row) => {
+    const { computer, sandbox, stop } = await runningComputer();
+    await system.computer.update({
+      where: { id: computer.id },
+      data: { state: "error", restorePending: row.restorePending },
+    });
+    sandbox.saveError = row.saveError;
+
+    expect(await stop()).toBe(200);
+
+    expect(sandbox.exported).toHaveBeenCalledTimes(row.exports);
+    expect(sandbox.stopped).toHaveBeenCalledExactlyOnceWith(
+      row.saveError ? { discardUnsaved: true } : undefined,
+    );
+    expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject({
+      state: "stopped",
+    });
+  });
+
+  it("refuses a Stop whose computer started after it was read", async () => {
+    const { computer, sandbox, stop, boot, staleRead } = await runningComputer();
+    await system.computer.update({ where: { id: computer.id }, data: { state: "suspended" } });
+    staleRead(boot);
+
+    expect(await stop()).toBe(409);
+
+    expect(sandbox.stopped).not.toHaveBeenCalled();
+    expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject({
+      state: "running",
+    });
+  });
+
+  it.each([
+    { when: "without the computer it saw", target: null, status: 400 },
+    { when: "for a computer that replaced it", target: randomUUID(), status: 409 },
+  ])("refuses Restart $when before stopping the running guest", async ({ target, status }) => {
+    const { computer, sandbox, restart } = await runningComputer();
+    const before = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+    const box = sandbox.boxes.get(before.providerRef!);
+    expect(box?.running).toBe(true);
+
+    expect(await restart(target)).toBe(status);
+
+    expect(sandbox.stopped).not.toHaveBeenCalled();
+    expect(box?.running).toBe(true);
+    const after = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+    expect(after).toMatchObject({
+      state: "running",
+      providerRef: before.providerRef,
+    });
+    expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
+  });
+
+  it("does not overwrite or boot a computer another claimant took during Restart's stop", async () => {
+    const { computer, sandbox, restart } = await runningComputer();
+    const provision = vi.spyOn(sandbox, "provision");
+    const before = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+    let newerStamp: Date | undefined;
+    sandbox.onStop = async () => {
+      const claimed = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+      newerStamp = new Date(claimed.updatedAt.getTime() + 1_000);
+      await system.computer.update({
+        where: { id: computer.id },
+        data: {
+          state: "suspending",
+          updatedAt: newerStamp,
+          controlFence: { increment: 1 },
+        },
+      });
+    };
+
+    expect(await restart()).toBe(409);
+
+    expect(newerStamp).toBeDefined();
+    expect(sandbox.stopped).toHaveBeenCalledOnce();
+    expect(provision).not.toHaveBeenCalled();
+    expect(sandbox.boxes.get(before.providerRef!)?.running).toBe(false);
+    const after = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+    expect(after).toMatchObject({
+      state: "suspending",
+      kind: before.kind,
+      providerRef: before.providerRef,
+      controlFence: before.controlFence + 2,
+    });
+    expect(after.updatedAt.getTime()).toBe(newerStamp!.getTime());
+  });
+
+  it("finishes Restart when metadata writes advance the computer stamp during the provider stop", async () => {
+    const { computer, sandbox, restart } = await runningComputer();
+    const provision = vi.spyOn(sandbox, "provision");
+    sandbox.onStop = async () => {
+      const claimed = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+      expect(claimed.state).toBe("suspending");
+      // Model the stamp from a concurrent workspace save without relying on wall-clock timing.
+      await system.computer.update({
+        where: { id: computer.id },
+        data: {
+          homeRevision: "rev-during-stop",
+          updatedAt: new Date(claimed.updatedAt.getTime() + 1_000),
+        },
+      });
+    };
+
+    expect(await restart()).toBe(200);
+    expect(sandbox.stopped).toHaveBeenCalledOnce();
+    expect(provision).toHaveBeenCalled();
+    const after = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+    expect(after).toMatchObject({
+      state: "running",
+      homeRevision: "rev-during-stop",
+    });
+  });
+
+  it("refuses Restart before changing state, leases or the provider for a memory-preserving kind", async () => {
+    const { bot, computer, sandbox, restart } = await runningComputer();
+    await system.computer.update({ where: { id: computer.id }, data: { kind: "instabox" } });
+    const lease = await system.computerExecutionLease.create({
+      data: {
+        computerId: computer.id,
+        botId: bot.id,
+        runId: randomUUID(),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const provision = vi.spyOn(sandbox, "provision");
+    const before = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+
+    expect(await restart()).toBe(400);
+
+    expect(sandbox.stopped).not.toHaveBeenCalled();
+    expect(provision).not.toHaveBeenCalled();
+    const after = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+    expect(after).toMatchObject({
+      state: before.state,
+      kind: "instabox",
+      providerRef: before.providerRef,
+    });
+    expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
+    const afterLease = await system.computerExecutionLease.findUniqueOrThrow({
+      where: { computerId_botId: { computerId: computer.id, botId: bot.id } },
+    });
+    expect(afterLease.expiresAt.getTime()).toBe(lease.expiresAt.getTime());
+    expect(afterLease.updatedAt.getTime()).toBe(lease.updatedAt.getTime());
+    expect(afterLease.fence).toBe(lease.fence);
+  });
+
+  it.each([
+    { chat: "a private chat", conversationMode: "private", status: 200, state: "stopped" },
+    { chat: "a shared chat", conversationMode: "shared", status: 409, state: "running" },
+  ])("lets Stop pass another bot's run in $chat only when that chat is private", async (row) => {
+    const { id, computer, stop } = await runningComputer();
+    const other = await system.bot.create({
+      data: {
+        spaceId: id,
+        userId: id,
+        name: "Other",
+        color: "test",
+        computerId: computer.id,
+        conversationMode: row.conversationMode,
+      },
+    });
+    const thread = await system.thread.create({
+      data:
+        row.conversationMode === "private"
+          ? { spaceId: id, userId: id, memberBotId: other.id, memberUserId: id }
+          : { spaceId: id, userId: id, botId: other.id },
+    });
+    const task = await system.task.create({
+      data: {
+        spaceId: id,
+        botId: other.id,
+        threadId: thread.id,
+        userId: id,
+        prompt: "Hi",
+        status: "running",
+      },
+    });
+    await system.run.create({
+      data: {
+        spaceId: id,
+        botId: other.id,
+        threadId: thread.id,
+        taskId: task.id,
+        userId: id,
+        status: "running",
+        trigger: "message",
+      },
+    });
+
+    expect(await stop()).toBe(row.status);
+
+    expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject({
+      state: row.state,
+    });
+  });
+
+  it("succeeds without a second boot when this bot's live run takes the lease during the stop", async () => {
+    const { id, bot, computer, thread, sandbox, restart, afterStopped } = await runningComputer();
+    const run = await startRunningRun({
+      spaceId: id,
+      userId: id,
+      botId: bot.id,
+      threadId: thread.id,
+    });
+    const provision = vi.spyOn(sandbox, "provision");
+    sandbox.onStop = async () => {
+      await system.computerExecutionLease.create({
+        data: {
+          computerId: computer.id,
+          botId: bot.id,
+          runId: run.id,
+          fence: 1,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+    };
+    // The live run claims the replacement boot after the stop is recorded, before the manual boot.
+    afterStopped(async () => {
+      const stopped = await system.computer.findUniqueOrThrow({ where: { id: computer.id } });
+      await system.computer.update({
+        where: { id: computer.id },
+        data: { state: "booting", updatedAt: new Date(stopped.updatedAt.getTime() + 1_000) },
+      });
+    });
+
+    expect(await restart()).toBe(200);
+
+    expect(sandbox.stopped).toHaveBeenCalledOnce();
+    expect(provision).not.toHaveBeenCalled();
+    expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject({
+      state: "booting",
+    });
+    expect(
+      await system.computerExecutionLease.findUniqueOrThrow({
+        where: { computerId_botId: { computerId: computer.id, botId: bot.id } },
+      }),
+    ).toMatchObject({ runId: run.id, fence: 1 });
+  });
+
+  it.each(["manual", "other bot"] as const)(
+    "still refuses a restart whose replacement boot meets a %s lease",
+    async (holder) => {
+      const { id, bot, computer, sandbox, restart } = await runningComputer();
+      const provision = vi.spyOn(sandbox, "provision");
+      const manualRunId = `boot:${randomUUID()}`;
+      sandbox.onStop = async () => {
+        let runId = manualRunId;
+        if (holder === "other bot") {
+          const other = await system.bot.create({
+            data: {
+              spaceId: id,
+              userId: id,
+              name: "Other",
+              color: "test",
+              computerId: computer.id,
+            },
+          });
+          const thread = await system.thread.create({
+            data: { spaceId: id, userId: id, botId: other.id },
+          });
+          const run = await startRunningRun({
+            spaceId: id,
+            userId: id,
+            botId: other.id,
+            threadId: thread.id,
+          });
+          runId = run.id;
+        }
+        await system.computerExecutionLease.create({
+          data: {
+            computerId: computer.id,
+            botId: bot.id,
+            runId,
+            fence: 1,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        });
+      };
+
+      expect(await restart()).toBe(409);
+
+      expect(sandbox.stopped).toHaveBeenCalledOnce();
+      expect(provision).not.toHaveBeenCalled();
+      expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject(
+        { state: "stopped" },
+      );
+    },
+  );
+
+  it("still marks a computer errored when the provider fails its stop", async () => {
+    const { computer, sandbox, stop } = await runningComputer();
+    sandbox.stopError = new Error("Boat refused the stop");
+
+    expect(await stop()).toBe(500);
+
+    expect(sandbox.stopped).toHaveBeenCalledOnce();
+    expect(await system.computer.findUniqueOrThrow({ where: { id: computer.id } })).toMatchObject({
+      state: "error",
+    });
+  });
+});

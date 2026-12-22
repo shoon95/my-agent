@@ -1,0 +1,57 @@
+name: personal-meet
+x-attendee: &attendee
+  image: personal-attendee:2b59e3e
+  env_file: private.env
+  restart: unless-stopped
+  logging: &logs
+    driver: local
+    options: {max-size: "5m", max-file: "2"}
+  depends_on:
+    db: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    storage: {condition: service_started}
+services:
+  storage:
+    image: chrislusf/seaweedfs@sha256:a064c6923daf4451c943cec2f437a67523d7792ee589089bc4d4c27a61d78dea
+    command: mini -dir=/data -ip=storage -ip.bind=0.0.0.0 -s3.config=/etc/weed-auth.json -s3.port=8333 -admin.ui=false -master.volumeSizeLimitMB=256
+    volumes: ["recordings:/data", "./storage.json:/etc/weed-auth.json:ro"]
+    ports: ["127.0.0.1:18493:8333"]
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logs
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing}
+      POSTGRES_USER: recorder
+      POSTGRES_DB: recorder
+    volumes: ["db:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    mem_limit: 384m
+    healthcheck: {test: ["CMD","pg_isready","-U","recorder"], interval: 5s, retries: 10}
+    logging: *logs
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes"]
+    volumes: ["queue:/data"]
+    restart: unless-stopped
+    mem_limit: 128m
+    healthcheck: {test: ["CMD","redis-cli","ping"],interval: 5s, retries: 10}
+    logging: *logs
+  api:
+    <<: *attendee
+    entrypoint: ["/tini","--"]
+    command: ["gunicorn","attendee.wsgi:application","--workers=1","--threads=3","--timeout=60","--bind=0.0.0.0:8000"]
+    ports: ["127.0.0.1:18492:8000"]
+    mem_limit: 550m
+  worker:
+    <<: *attendee
+    command: ["celery","-A","attendee","worker","-l","WARNING","--concurrency=2","--without-gossip","--without-mingle"]
+    shm_size: 512m
+    mem_limit: 2900m
+    cpus: 3
+    security_opt: ["seccomp=./browser.json"]
+volumes:
+  db:
+  queue:
+  recordings:

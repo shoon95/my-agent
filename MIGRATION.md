@@ -1,0 +1,38 @@
+# 통합 버전으로 전환하기
+
+## 기준점
+
+- [이전 main](https://github.com/shoon95/my-agent/commit/1aab4d59a89499485e551686f17c92dd4c2bc3b7)을 `legacy/v1`에 보존했다. 기존 커밋은 통합 버전의 부모 이력에도 남는다.
+- [Rakazo 원본](https://github.com/elie222/rakazo/tree/de4a4dcd0c59677065b0d0afc45ceb15307ee08f)에 개인 비서 v19까지의 변경을 반영한 스냅샷이다. 원본의 배포 워크플로, 조직 전용 봇 설정 및 로컬 커밋의 작성자 정보는 가져오지 않았다.
+- 전환 자체는 서비스 배포, 앱 서명, 계정 생성이나 데이터 이관을 실행하지 않는다. v1 서버 데이터는 v1에서 관리한다.
+
+## 원본에서 변경한 범위
+
+- `personal/`에 회의 녹화와 분석, 실시간 제안, 메일 검토, 작업 복구, Mac 보조 프로그램과 테스트를 추가했다.
+- `apps/mobile/`에 개인용 빌드, 대화·회의·목표·연결 화면, 금고 바로가기와 Android 알림을 추가했다.
+- `apps/api/src/auth/`, `apps/web/src/pages/auth/`, `packages/core/src/`의 최초 계정 설정과 로그인 검사를 조정했다.
+- 기존 저장소의 PR 절차를 유지하고 비밀값 없이 동작하는 검사를 구성했다. 원본의 `.gitignore`와 `.dockerignore`에 개인 인증 자료 및 로컬 결과물 제외 규칙을 추가했다. 원본 안내서는 `README.rakazo.md`에 둔다.
+- Mac 보조 프로그램의 서버 대상은 로컬 SSH 별칭 `my-agent-host`로 지정한다. 기존 앱과 통신하는 URL 스킴은 유지한다.
+- `scripts/checks/`에서 원본 배포 워크플로에만 적용되는 두 검사를 이 저장소의 CI 구성에 맞춰 수정했다.
+
+## 원본 업데이트
+
+새 복제본에서는 한 번만 아래 명령을 실행한다. `origin`은 이 저장소이며 `upstream`은 원본 변경을 검토하는 용도다.
+
+```sh
+git remote add -t main --no-tags upstream https://github.com/elie222/rakazo.git
+git remote set-url --push upstream DISABLED
+git fetch upstream main
+git diff --stat de4a4dcd0c59677065b0d0afc45ceb15307ee08f upstream/main -- apps packages infra
+```
+
+두 프로젝트는 별도 이력을 갖는다. 필요한 변경을 작업 브랜치에 적용하고 개인 비서와 앱 검사를 거친 뒤 PR로 반영한다. 원본 CI와 릴리스 설정에는 다른 조직의 권한과 환경이 필요하므로 별도로 검토한다.
+
+## 이전 버전 확인
+
+```sh
+git fetch origin legacy/v1
+git worktree add --detach ../my-agent-v1 origin/legacy/v1
+```
+
+전환을 되돌리는 경우 병합 커밋을 되돌리는 PR을 만든다. 실행 중인 서비스와 데이터 복구는 별도 절차로 진행한다.
