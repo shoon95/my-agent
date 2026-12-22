@@ -7920,6 +7920,10 @@ msgstr "표시 이름"
 msgid "DJ"
 msgstr "DJ"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "다시 하기"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "문서"
@@ -16733,6 +16737,10 @@ msgstr "{count}시간 늦게 시작됨"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "{count}분 늦게 시작됨"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "다시 시작했어요"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts

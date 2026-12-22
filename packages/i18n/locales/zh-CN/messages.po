@@ -7920,6 +7920,10 @@ msgstr "显示名称"
 msgid "DJ"
 msgstr "DJ"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "重新执行"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "文档"
@@ -16733,6 +16737,10 @@ msgstr "延迟 {count} 小时开始"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "延迟 {count} 分钟开始"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "已重新开始"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts

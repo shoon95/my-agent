@@ -7920,6 +7920,10 @@ msgstr "Display name"
 msgid "DJ"
 msgstr "DJ"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "Do it again"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "Docs"
@@ -16733,6 +16737,10 @@ msgstr "Started {count}h late"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "Started {count}m late"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "Started again"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts

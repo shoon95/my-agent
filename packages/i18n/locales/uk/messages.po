@@ -7915,6 +7915,10 @@ msgstr "Показуване ім'я"
 msgid "DJ"
 msgstr "Діджей"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "Зробити ще раз"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "Документація"
@@ -16728,6 +16732,10 @@ msgstr "Запущено із запізненням на {count} год"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "Запущено із запізненням на {count} хв"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "Запущено знову"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
