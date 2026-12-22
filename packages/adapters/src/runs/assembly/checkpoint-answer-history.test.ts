@@ -75,6 +75,15 @@ describe("checkpoint answer history", () => {
     expect(result.representedMessageIds).toContain("answer");
   });
 
+  it("removes the answer but keeps the text shared with it", async () => {
+    const shared = { kind: "text", text: "An article.", shared: true } as const;
+    const result = await project([{ ...reply, blocks: [...reply.blocks, shared] }]);
+    expect(result.history).toEqual([
+      expect.objectContaining({ content: expect.stringContaining("An article.") }),
+    ]);
+    expect(result.history[0]?.content).not.toContain(answer);
+  });
+
   it("finds the link when the card has aged out of the loaded history", async () => {
     expect((await project([reply])).history).toEqual([]);
   });

@@ -1147,6 +1147,11 @@ test("a core run is looked up by its cuid, and nothing else reaches the query", 
     readFileSync(dir + "/query", "utf8"),
     /r\.id='cmxygldzk000f58amda8vconr'/,
   );
+  // Both a message and a run's title say when text was shared from another app.
+  assert.equal(
+    readFileSync(dir + "/query", "utf8").split("'공유한 글: '").length,
+    3,
+  );
   for (const run of ["", "short", "cmxygldzk000f58amda8v' or '1'='1"])
     assert.equal(await read(run), null);
 });

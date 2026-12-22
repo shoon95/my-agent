@@ -3,7 +3,7 @@ import type { connectorKindFromToolName, resolveActionApprovalForTools } from "@
 import {
   applyJudgeDecision,
   BACKGROUND_HELPER_TRIGGER,
-  containsMeetingTranscript,
+  containsOutsideText,
   HELPER_RESULT_TRIGGER,
   lastingWriteKind,
   redactSecrets,
@@ -68,8 +68,12 @@ export async function reviewToolCall(
     // Older helpers and deleted origins cannot establish authorization from their brief.
     if (delegated && !userTask.trim()) return { decision: "ask", reason: undefined };
     const botDescription = redactSecrets(`${bot.name}\n${bot.description}`, ctx.secrets);
-    // A webhook or meeting can carry someone else's instructions. Only the owner's words can authorize a call.
-    const outsideRun = run.trigger === "webhook" || containsMeetingTranscript(ctx.task.prompt);
+    // A webhook, meeting or shared text can carry someone else's instructions. Only the owner's
+    // words can authorize a call. A follow-up's fixed prompt does not hold its message's share.
+    const outsideRun =
+      run.trigger === "webhook" ||
+      containsOutsideText(ctx.task.prompt) ||
+      (run.trigger === "follow_up" && (await ctx.trust.loadSharedTexts()).length > 0);
     const ownerWords = outsideRun ? await ctx.trust.loadOwnerWords() : "";
     if (outsideRun && !ownerWords.trim()) return { reason: undefined, decision: "ask" };
     // A new site, a write that outlives the run (a memory or skill save, a routine, the bot's own

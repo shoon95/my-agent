@@ -107,13 +107,18 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
 
   const privateTarget = () =>
     ({ kind: "bot", botId, threadId, bot: { computer: null } }) as ThreadTarget;
-  function send(target: ThreadTarget, text = "Paris", clientNonce: string = randomUUID()) {
+  function send(
+    target: ThreadTarget,
+    text = "Paris",
+    clientNonce: string = randomUUID(),
+    sharedText?: string,
+  ) {
     return runAsTenant(actor, () =>
       sendThreadMessage(
         { prisma, sandbox: {} as never, events: { notify } as never, jobs: { enqueue } as never },
         actor,
         target,
-        { text, mentions: target.kind === "group" ? [botId] : [], clientNonce },
+        { text, sharedText, mentions: target.kind === "group" ? [botId] : [], clientNonce },
       ),
     );
   }
@@ -175,7 +180,7 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
           leaseFence: 1,
         },
       });
-      const reply = (clientNonce: string) =>
+      const reply = (clientNonce: string, sharedText?: string) =>
         runAsTenant(actor, () =>
           sendThreadMessage(
             {
@@ -186,7 +191,13 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
             },
             actor,
             target,
-            { text: "stop", clientNonce, replyToMessageId: card.id, helperReply: true },
+            {
+              text: "stop",
+              sharedText,
+              clientNonce,
+              replyToMessageId: card.id,
+              helperReply: true,
+            },
           ),
         );
       await system.run.update({ where: { id: helper.id }, data: { userId: randomUUID() } });
@@ -195,6 +206,8 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
       await system.run.update({ where: { id: parent.runId }, data: { trigger: "messaging" } });
       await expect(reply("external")).rejects.toMatchObject({ code: "CONFLICT" });
       await system.run.update({ where: { id: parent.runId }, data: { trigger } });
+      // A helper reads only the reply's words, so a share is refused, not dropped.
+      await expect(reply("shared", "An article")).rejects.toMatchObject({ code: "BAD_REQUEST" });
       expect((await reply("first")).runIds).toEqual([helper.id]);
       expect((await reply("first")).runIds).toEqual([helper.id]);
       const claimed = await runAsSystem("claim helper reply", () =>
@@ -965,6 +978,20 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
     const message = await system.message.findFirstOrThrow({ where: { threadId, seq: result.seq } });
     expect(await system.steeringMessage.count({ where: { messageId: message.id } })).toBe(0);
   });
+
+  it.each(["bot", "group"] as const)(
+    "steers a waiting routine with the text shared alongside its answer in a %s thread",
+    async (kind) => {
+      const target = kind === "bot" ? privateTarget() : groupTarget;
+      const waiting = await waitingCard(question, target.threadId, botId, "routine");
+      const result = await send(target, "Paris", undefined, "An article");
+      expect(result.runId).toBe(waiting.run.id);
+      const message = await system.message.findFirstOrThrow({
+        where: { threadId: target.threadId, seq: result.seq },
+      });
+      expect(await system.steeringMessage.count({ where: { messageId: message.id } })).toBe(1);
+    },
+  );
 
   it("leaves a confirmed image sent during a background routine to its continuation", async () => {
     const task = await system.task.create({

@@ -501,7 +501,6 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   useFocusEffect(composer.receivePageReply);
   useIncomingShareImport({
     attachments,
-    composerRef: composer.composerRef,
     focused,
     readOnly,
     threadKey,
@@ -846,6 +845,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
                 />
               ) : undefined
             }
+            sharedText={attachments.sharedText}
+            onRemoveSharedText={() => attachments.setSharedText("")}
             onRemoveAttachment={(id) =>
               attachments.setPendingAttachments((current) =>
                 current.filter((item) => item.id !== id),
@@ -866,9 +867,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
                 text,
                 ...(comment ? { comment } : {}),
               }))}
-              attachmentIds={attachments.activePendingAttachments.map(
-                (attachment) => attachment.id,
-              )}
+              attachmentIds={attachments.draftIds}
               botId={sideThreadId ? undefined : botId}
               onCall={call !== null}
               // Until the bot's chat is known, a send could land in a chat a mode switch replaced.

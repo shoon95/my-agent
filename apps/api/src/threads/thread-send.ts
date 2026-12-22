@@ -12,7 +12,9 @@ import { sendThreadMessage } from "./thread-dispatch.js";
 import { takeoverReleaser } from "./thread-takeover.js";
 import { replyParentBotId, resolveThreadTarget, sendTargetBotIds } from "./thread-target.js";
 
-export type UserSendInput = Parameters<typeof sendThreadMessage>[3] & {
+export type UserSendInput = Omit<Parameters<typeof sendThreadMessage>[3], "sharedText"> & {
+  /** Where the text shared from another app starts in `text`. */
+  sharedFrom?: number;
   botId?: string;
   groupId?: string;
   nativeCalendarDeviceKey?: string;
@@ -26,10 +28,19 @@ export type UserSendInput = Parameters<typeof sendThreadMessage>[3] & {
 export async function sendAsUser(
   deps: RouterDeps & { codexCatalog?: CodexLiveCatalog },
   actor: Actor,
-  input: UserSendInput,
+  sent: UserSendInput,
   startRoutines?: Parameters<typeof sendThreadMessage>[5],
   nativeSessionId?: string,
 ) {
+  // From here on, what the person wrote and what they shared are never one text.
+  const input =
+    sent.sharedFrom === undefined
+      ? sent
+      : {
+          ...sent,
+          text: sent.text?.slice(0, sent.sharedFrom).trim(),
+          sharedText: sent.text?.slice(sent.sharedFrom).trim(),
+        };
   const setup = await modelSetup(deps, actor);
   const target = await resolveThreadTarget(deps.prisma, actor, input);
   assertShownThread(target, input.expectedThreadId);

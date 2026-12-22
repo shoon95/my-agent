@@ -166,7 +166,12 @@ vi.mock("@rakazo/chat-ui/native", () => ({
 }));
 
 vi.mock("../messages/message-caption", () => ({
-  MessageCaption: ({ text }: { text: string }) => <span>{text}</span>,
+  MessageCaption: ({ text, sharedText }: { text: string; sharedText?: string }) => (
+    <>
+      <span>{text}</span>
+      {sharedText ? <blockquote>{sharedText}</blockquote> : null}
+    </>
+  ),
 }));
 vi.mock("../bots/bot-avatar", () => ({ BotAvatar: () => <i /> }));
 vi.mock("../native/native-symbol", () => ({
@@ -673,6 +678,25 @@ describe("thread cards", () => {
       'Notify me when "Kettle" (Matte black) is back in stock: https://shop.example.test/kettle',
     );
     expect(linkConfirm).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["on its own", []],
+    ["with a file", [{ kind: "file", artifactId: "a", name: "notes.txt" }]],
+  ] as [string, MessageBlock[]][])("sets text shared from another app apart, %s", (_, files) => {
+    const shared = { kind: "text", text: "An article.", shared: true } as const;
+    const show = (...blocks: MessageBlock[]) =>
+      act(() => root.render(<Bubble message={{ id: "m", role: "user", blocks }} />));
+    const parts = () => [
+      container.querySelector("span")?.textContent,
+      container.querySelector("blockquote")?.textContent,
+    ];
+    show({ kind: "text", text: "What is this?" }, shared, ...files);
+    expect(parts()).toEqual(["What is this?", "An article."]);
+    show(shared, ...files);
+    expect(parts()).toEqual(["", "An article."]);
+    show({ kind: "text", text: "An article." }, ...files);
+    expect(parts()).toEqual(["An article.", undefined]);
   });
 
   it("offers no restock watch in a chat the reader cannot write in", () => {

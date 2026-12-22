@@ -1,4 +1,4 @@
-import { containsMeetingTranscript } from "@rakazo/contracts";
+import { containsMeetingTranscript, splitSharedPrompt } from "@rakazo/contracts";
 import {
   DEFAULT_APPROVAL,
   DEFAULT_FAILURE,
@@ -219,7 +219,7 @@ function escapeRegExp(value: string): string {
 export function promptInvokesSkill(prompt: string, name: string): boolean {
   if (containsMeetingTranscript(prompt)) return false;
   const skill = name.trim().toLowerCase();
-  const text = prompt.toLowerCase();
+  const text = splitSharedPrompt(prompt).own.toLowerCase();
   if (skill.length < 3) return false;
   if (text.startsWith(SKILL_RUN_PROMPT_PREFIX)) return false;
   if (!SKILL_INVOCATION_VERB.test(text)) return false;

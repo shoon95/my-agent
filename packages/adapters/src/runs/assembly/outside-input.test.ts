@@ -1,4 +1,4 @@
-import { meetingTranscriptMessage } from "@rakazo/contracts";
+import { meetingTranscriptMessage, sharedTextNote } from "@rakazo/contracts";
 import { HELPER_RESULT_TRIGGER } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { ROUTINE_APP_DATA_NOTE } from "../../routines/routine-watch.prompt.js";
@@ -26,11 +26,12 @@ function sent(...toolHistory: (string | null)[]) {
 }
 
 describe("inputIsOutside", () => {
-  it("counts a webhook's text, a meeting transcript and what a routine watched", async () => {
+  it("counts a webhook's text, a meeting transcript, shared text and what a routine watched", async () => {
     const { check, findMany } = sent(READ);
     await expect(check("webhook")).resolves.toBe(true);
     await expect(check("routine", `Tell me.\n${ROUTINE_APP_DATA_NOTE}`)).resolves.toBe(true);
     await expect(check("user", meetingTranscriptMessage("Hi"))).resolves.toBe(true);
+    await expect(check("user", `Look:\n\n${sharedTextNote("Hi")}`)).resolves.toBe(true);
     await expect(check("routine", "Tell me.")).resolves.toBe(false);
     await expect(check("user", "Hello.")).resolves.toBe(false);
     expect(findMany).not.toHaveBeenCalled();
@@ -77,6 +78,7 @@ it("marks the messages that woke the bot by the same rule", async () => {
     { id: "told-elsewhere", role: "user", blocks: [told] },
     { id: "channel", role: "user", blocks: [{ kind: "channel_message", ...channel }] },
     { id: "guest", role: "user", blocks: [text("Hi from Slack.")] },
+    { id: "shared", role: "user", blocks: [text("Look:"), { ...text("Hi"), shared: true }] },
     { id: "owner", role: "user", blocks: [text("Hello.")] },
   ];
   const schedules = [{ sourceMessageId: "schedule" }, { sourceMessageId: "watch" }];
@@ -95,7 +97,7 @@ it("marks the messages that woke the bot by the same rule", async () => {
     messagingInstallation: { findUnique: async () => null },
     messagingIdentity: { findMany: async () => [{ address: "U1" }] },
   };
-  const always = ["webhook", "watch", "told", "told-elsewhere", "channel"];
+  const always = ["webhook", "watch", "told", "told-elsewhere", "channel", "shared"];
   await expect(outsideWakeMessages(prisma as never, messages, null)).resolves.toEqual(
     new Set(always),
   );

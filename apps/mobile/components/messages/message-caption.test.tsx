@@ -120,6 +120,31 @@ describe("attachment captions", () => {
     expect(linking.openURL).toHaveBeenCalledWith("https://example.test/docs");
   });
 
+  it("labels shared text and mentions no one in it", () => {
+    const role = "user";
+    const everyone = { kind: "everyone", id: "everyone", name: "everyone" } as const;
+    const show = (text: string) =>
+      act(() =>
+        root.render(
+          <UserMentionsContext.Provider value={{ targets: [everyone], onOpenBot: vi.fn() }}>
+            <MessageCaption
+              role={role}
+              text={text}
+              sharedText="An article for @everyone"
+              tokens={lightTokens}
+              colorScheme="light"
+              streaming={false}
+            />
+          </UserMentionsContext.Provider>,
+        ),
+      );
+    show("Hi @everyone");
+    expect(container.textContent).toMatch(/^Hi .*Shared textAn article for @everyone$/);
+    expect(container.querySelectorAll("[data-symbol]")).toHaveLength(1);
+    show("");
+    expect(container.textContent).toBe("Shared textAn article for @everyone");
+  });
+
   it("uses the received caption foreground for the everyone icon", () => {
     const role = "user";
     act(() => {

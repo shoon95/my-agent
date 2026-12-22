@@ -950,10 +950,12 @@ export async function resolveGroupSendAttachments(
 export function buildUserMessageBlocks(
   text: string | undefined,
   attachmentBlocks: ReturnType<typeof messageBlockForArtifact>[],
+  sharedText?: string,
 ) {
   const blocks = [];
   const caption = text?.trim();
   if (caption) blocks.push({ kind: "text" as const, text: caption });
+  if (sharedText) blocks.push({ kind: "text" as const, text: sharedText, shared: true as const });
   blocks.push(...attachmentBlocks);
   return blocks;
 }

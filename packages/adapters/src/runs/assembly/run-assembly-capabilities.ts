@@ -4,7 +4,7 @@ import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
-  containsMeetingTranscript,
+  containsOutsideText,
   HELPER_RESULT_TRIGGER,
   isAppConnectionFollowUp,
   isCallClientNonce,
@@ -913,11 +913,11 @@ export async function selectRunTools(
   // connectorReadRequiresApproval; approvals from earlier attempts are read back from effects.
   const searchResultUrls = new Set<string>();
   const recordedHistory = history.flatMap((entry) =>
-    entry.role === "user" && containsMeetingTranscript(entry.content) ? [entry.content] : [],
+    entry.role === "user" && containsOutsideText(entry.content) ? [entry.content] : [],
   );
   const initiallyTainted =
     recordedHistory.length > 0 ||
-    containsMeetingTranscript(task.prompt) ||
+    containsOutsideText(task.prompt) ||
     run.trigger === BACKGROUND_HELPER_TRIGGER ||
     run.trigger === HELPER_RESULT_TRIGGER ||
     !ownerStartedRun ||

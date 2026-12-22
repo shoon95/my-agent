@@ -2,7 +2,7 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { isModelImageBlock, modelRoleConnectionId } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
-  containsMeetingTranscript,
+  containsOutsideText,
   isAppConnectionFollowUp,
   redactSecrets,
 } from "@rakazo/core";
@@ -446,8 +446,7 @@ function modelTurnRequest(
         },
       );
       for (const message of messages) {
-        if (containsMeetingTranscript(message.text))
-          await markReadOutsideContent(ctx, message.text);
+        if (containsOutsideText(message.text)) await markReadOutsideContent(ctx, message.text);
       }
       return messages;
     },

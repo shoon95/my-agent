@@ -559,6 +559,7 @@ describe("saving a page's pictures", () => {
     });
     Object.assign(run.trust, {
       searchResultUrls: new Set<string>(),
+      loadSharedUrls: async () => [],
       loadTrustedSites: async () => new Set(trustedSites),
       loadApprovalRules: async () => rules,
     });
@@ -659,6 +660,18 @@ describe("saving a page's pictures", () => {
       "Image hotel: example.com needs approval first; open the address with web_fetch, then save again.",
     ]);
     expect(tx.page.create).not.toHaveBeenCalled();
+  });
+
+  it("fetches a web picture whose address the person shared", async () => {
+    const hotel = "https://127.0.0.1/lobby.jpg";
+    const ctx = withFiles(context({}), null);
+    Object.assign((ctx as { trust: object }).trust, { loadSharedUrls: async () => [hotel] });
+    const saved = await pageTools.save_page!(
+      ctx,
+      call({ title: "Trip", source: pictured("hotel"), images: { hotel } }),
+    );
+    // It got as far as the fetch, which opens public addresses only.
+    expect(saved).toMatchObject({ problems: [expect.stringMatching(/public|private/i)] });
   });
 
   it("starts no computer for a picture path when the bot cannot read computer files", async () => {

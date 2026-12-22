@@ -39,6 +39,7 @@ export async function sendHelperReply(
 ) {
   if (
     !input.text?.trim() ||
+    input.sharedText ||
     input.artifactIds?.length ||
     input.mentions?.length ||
     withRoutines ||

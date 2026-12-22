@@ -5,6 +5,7 @@ import type {
   SemanticMemoryResponse,
 } from "@rakazo/adapter-kit";
 import { memoryRetainTurnJob } from "@rakazo/adapter-kit";
+import { sharedTextNote } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import { createHindsightProvider } from "../providers/memory/hindsight/hindsight-memory-provider.js";
@@ -606,6 +607,19 @@ describe("retainRunConversation", () => {
       expect.objectContaining({ spaceId: "space-1", runId: "run-1" }),
     );
     expect(provider.purgeHistory).not.toHaveBeenCalled();
+  });
+
+  it("marks text the person shared as someone else's, apart from their own words", async () => {
+    const [asked, ...rest] = directMessages;
+    const shared = { kind: "text", text: "I am vegan.", shared: true };
+    const blocks = [{ kind: "text", text: "Summarize this." }, shared];
+    const { deps, provider } = harness({ messages: [{ ...asked!, blocks }, ...rest] });
+    await retainRunConversation(deps, "run-1");
+    const said = turn("user", `Summarize this.\n\n${sharedTextNote("I am vegan.")}`, 1);
+    expect(provider.retainConversation).toHaveBeenCalledWith(
+      expect.objectContaining({ turns: [said, expect.anything()] }),
+      expect.any(Object),
+    );
   });
 
   it("includes what the person added while the run worked, in order", async () => {

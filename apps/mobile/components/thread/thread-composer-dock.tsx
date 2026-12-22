@@ -52,6 +52,8 @@ export function ThreadComposerDock({
   attachmentNotice,
   attachments,
   onRemoveAttachment,
+  sharedText,
+  onRemoveSharedText,
   selectionBar,
   children,
 }: {
@@ -74,6 +76,9 @@ export function ThreadComposerDock({
   attachmentNotice: string | null;
   attachments: readonly PendingAttachment[];
   onRemoveAttachment: (id: string) => void;
+  /** Text shared from another app, sent with the draft but not part of what is typed. */
+  sharedText: string;
+  onRemoveSharedText: () => void;
   /** Takes the composer's place while messages are being chosen; the composer stays mounted. */
   selectionBar?: ReactNode;
   children: ReactNode;
@@ -215,6 +220,15 @@ export function ThreadComposerDock({
                   threadTarget={threadTarget}
                 />
                 <ReplyDismissButton onPress={onDismissReply} />
+              </ReplySurface>
+            ) : null}
+            {sharedText ? (
+              <ReplySurface>
+                <ComposerReplyPreview author={t`Shared text`} text={sharedText} />
+                <ReplyDismissButton
+                  label={t`Remove ${ph({ name: t`Shared text` })}`}
+                  onPress={onRemoveSharedText}
+                />
               </ReplySurface>
             ) : null}
             {attachmentNotice ? (

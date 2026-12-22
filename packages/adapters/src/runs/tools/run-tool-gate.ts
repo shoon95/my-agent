@@ -231,13 +231,16 @@ export async function gateToolCall(
     connectorKind,
     connectorProviders,
   );
+  // A link the person shared may be opened, but nothing is sent to it unasked.
+  const sharedByPerson = async (url: string) => (await ctx.trust.loadSharedUrls()).includes(url);
   const siteGate =
     fetchUrl && fetchSite
       ? outboundSiteGate({
           site: fetchSite,
           trusted:
             ctx.trust.searchResultUrls.has(fetchUrl) ||
-            (name === "web_fetch" && RAKAZO_DOCS_URLS.includes(fetchUrl)) ||
+            (name === "web_fetch" &&
+              (RAKAZO_DOCS_URLS.includes(fetchUrl) || (await sharedByPerson(fetchUrl)))) ||
             (await ctx.trust.loadTrustedSites()).has(fetchSite),
           rules: await ctx.trust.loadApprovalRules(),
           toolName: name,
@@ -330,7 +333,8 @@ export async function gateToolCall(
         // A search result's exact URL may be opened, as it may be fetched, but what the bot types
         // or uploads there goes to a page outside content chose.
         trusted:
-          (opensPage && ctx.trust.searchResultUrls.has(pageUrl)) ||
+          (opensPage &&
+            (ctx.trust.searchResultUrls.has(pageUrl) || (await sharedByPerson(pageUrl)))) ||
           (await ctx.trust.loadTrustedSites()).has(pageSite),
         rules: await ctx.trust.loadApprovalRules(),
         toolName: name,

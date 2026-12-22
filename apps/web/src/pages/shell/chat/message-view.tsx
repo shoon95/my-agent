@@ -780,6 +780,11 @@ export const MessageView = memo(function MessageView({
                   dir="auto"
                 >
                   {i === firstTextIndex ? quoteWells : null}
+                  {block.shared ? (
+                    <span className="block text-label opacity-80">
+                      <Trans>Shared text</Trans>
+                    </span>
+                  ) : null}
                   <LinkifiedText onOpenPage={openPage}>{block.text}</LinkifiedText>
                 </div>
                 {i === hoverAnchorIndex ? hoverActions : null}

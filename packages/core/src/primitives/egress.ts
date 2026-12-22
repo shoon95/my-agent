@@ -64,14 +64,21 @@ const EMAIL_IN_TEXT =
 const DOMAIN_IN_TEXT =
   /(?<![\p{L}\p{N}\p{M}_@.-])(?:[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}-]{0,61}[\p{L}\p{N}\p{M}])?\.)+\p{L}[\p{L}\p{N}\p{M}-]{0,62}[\p{L}\p{N}\p{M}](?![\p{L}\p{N}\p{M}_-])/gu;
 
+/** The http(s) links in text, normalized the way a fetch compares them. */
+export function urlsInText(text: string): string[] {
+  return [...text.matchAll(URL_IN_TEXT)].flatMap(
+    ([match]) => normalizedHttpUrl(trimEndChars(match, ".,;:!?)]}*~")) ?? [],
+  );
+}
+
 /**
  * The sites a person named in their own words: http(s) links and bare domain names on a known
  * public suffix. Neither part of an email address names a site to fetch.
  */
 export function sitesInText(text: string): Set<string> {
   const sites = new Set<string>();
-  for (const [match] of text.matchAll(URL_IN_TEXT)) {
-    const site = urlSite(trimEndChars(match, ".,;:!?)]}*~"));
+  for (const url of urlsInText(text)) {
+    const site = urlSite(url);
     if (site) sites.add(site);
   }
   // A link grants only its own host: a domain in its path or query is not one the person named.

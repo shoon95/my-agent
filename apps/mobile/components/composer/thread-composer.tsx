@@ -70,7 +70,6 @@ export type ThreadComposerHandle = {
   focus: () => void;
   snapshot: (appendReply?: string) => ComposerSnapshot;
   reset: () => void;
-  insert: (text: string) => void;
   /** A page's reply, added on the same line as the web composer does. */
   addReply: (text: string) => void;
 };
@@ -281,15 +280,6 @@ export function ThreadComposer({
       selectMention(null);
       selectionHistory.current = [];
       pendingNativeEdit.current = null;
-    },
-    insert: (text) => {
-      setSlashQuery(null);
-      setMentionQuery(null);
-      // A delayed selection must not replay the edit from before the share.
-      pendingNativeEdit.current = null;
-      const current = draftRef.current;
-      draftRef.current = current ? `${current}\n${text}` : text;
-      setDraft(draftRef.current);
     },
     addReply: (text) => {
       setSlashQuery(null);
