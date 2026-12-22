@@ -1,0 +1,139 @@
+import { t } from "@lingui/core/macro";
+import { bestEffort } from "@rakazo/logging/best-effort";
+import { requireOptionalNativeModule } from "expo-modules-core";
+import * as SecureStore from "expo-secure-store";
+import { useSyncExternalStore } from "react";
+import { setAppLocked, subscribeAppState } from "../platform/app-foreground";
+import type { AppLock, AuthResult, LockChoice, LockEvent } from "./lock-state";
+import { isClosed, LOCK_DELAYS, nextLock } from "./lock-state";
+
+type ScreenCover = {
+  supported: boolean;
+  /** 켜면 최근 앱 화면에서 내용을 가리고, 앱을 떠날 때마다 스스로 `cover`한다. */
+  setEnabled(enabled: boolean): Promise<void>;
+  /** `uncover`할 때까지 `ABOVE_LOCK` 표시가 없는 화면과 창을 모두 숨긴다. */
+  cover(): Promise<void>;
+  uncover(): void;
+  /** 마지막 `uncover` 뒤로 앱을 떠난 지 얼마나 됐는지. 떠난 적이 없으면 null. */
+  awayMs(): number | null;
+};
+
+const native = requireOptionalNativeModule<ScreenCover>("RakazoScreenCover");
+const cover = native?.supported ? native : null;
+
+/** 화면을 가릴 수 없는 폰과 예전 설치 파일에서는 앱 잠금을 쓰지 않는다. */
+export const appLockSupported = cover !== null;
+
+// 계정이 아니라 이 폰의 설정이다. 계정을 바꾸거나 로그아웃해도 남는다.
+const APP_LOCK_KEY = "rakazo.app-lock";
+
+// 저장된 값을 읽기 전에는 잠긴 것으로 본다.
+let lock: AppLock = { state: "locked", delay: "now" };
+let loading: Promise<void> | undefined;
+let attempt = 0;
+const listeners = new Set<() => void>();
+
+function dispatch(event: LockEvent) {
+  show(nextLock(lock, event));
+}
+
+function show(next: AppLock) {
+  lock = next;
+  if (!isClosed(next)) cover?.uncover();
+  setAppLocked(isClosed(next));
+  for (const listener of listeners) listener();
+}
+
+export const getAppLock = () => lock;
+
+function subscribeAppLock(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useAppLock() {
+  return useSyncExternalStore(subscribeAppLock, getAppLock, getAppLock);
+}
+
+async function savedChoice(): Promise<LockChoice> {
+  try {
+    const saved = await SecureStore.getItemAsync(APP_LOCK_KEY);
+    if (saved === null) return "off";
+    return saved in LOCK_DELAYS ? (saved as LockChoice) : "now";
+  } catch {
+    return "now";
+  }
+}
+
+/** 첫 화면을 그리기 전에 부른다. 잠금이 켜져 있으면 앱을 새로 켤 때마다 잠긴 채로 시작한다. */
+export function loadAppLock(): Promise<void> {
+  loading ??= (async () => {
+    subscribeAppState((state) => {
+      if (state === "active" && lock.state !== "off")
+        dispatch({ type: "returned", awayMs: cover?.awayMs() ?? null });
+    });
+    const choice = cover ? await savedChoice() : "off";
+    if (choice === "off") {
+      show({ state: "off" });
+    } else {
+      show({ state: "locked", delay: choice });
+      await cover?.cover();
+      await cover?.setEnabled(true);
+    }
+  })();
+  return loading;
+}
+
+/** 생체 인증이 없거나 실패하면 폰의 화면 잠금 비밀번호로 이어진다. */
+async function authenticate(): Promise<AuthResult> {
+  try {
+    const { authenticateAsync, cancelAuthenticate } = await import("expo-local-authentication");
+    // 앱을 떠나 답을 받지 못한 인증이 남아 있으면 새 인증이 거절된다.
+    await cancelAuthenticate();
+    const result = await authenticateAsync({
+      promptMessage: t`Confirm it's you`,
+      requireConfirmation: false,
+    });
+    if (result.success) return "ok";
+    switch (result.error) {
+      case "not_enrolled":
+        return "noScreenLock";
+      case "user_cancel":
+      case "system_cancel":
+      case "app_cancel":
+        return "cancelled";
+      default:
+        return "failed";
+    }
+  } catch {
+    return "failed";
+  }
+}
+
+export async function unlockApp() {
+  const current = ++attempt;
+  dispatch({ type: "unlock" });
+  if (lock.state !== "unlocking") return;
+  const result = await authenticate();
+  if (current === attempt) dispatch({ type: "authenticated", result });
+}
+
+/** 켤 때는 먼저 인증한다. 그래야 열 수 없는 폰에서 잠금이 켜지지 않는다. */
+export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
+  if (lock.state === "off" && choice !== "off") {
+    const result = await authenticate();
+    if (result !== "ok") return result;
+  }
+  if (choice === "off") await SecureStore.deleteItemAsync(APP_LOCK_KEY);
+  else await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
+  await cover?.setEnabled(choice !== "off");
+  dispatch({ type: "set", choice });
+  return "ok";
+}
+
+/** 잠긴 화면에서 로그아웃한 뒤 부른다. 화면 잠금을 없앤 폰에서 다시 갇히지 않게 잠금도 지운다. */
+export async function forgetAppLock() {
+  await bestEffort("forget app lock", SecureStore.deleteItemAsync(APP_LOCK_KEY));
+}

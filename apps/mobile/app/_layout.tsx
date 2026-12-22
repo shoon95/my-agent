@@ -45,6 +45,7 @@ import { CallKeyboardFrame } from "../components/calls/call-keyboard-frame";
 import { IncomingCall } from "../components/calls/IncomingCall";
 import { VoicePlayerBar } from "../components/calls/voice-player-bar";
 import { ComputerUpdateProgress } from "../components/computers/computer-update-progress";
+import { AppLockGate } from "../components/lock/app-lock-gate";
 import { CodeCopyButton } from "../components/messages/code-copy-button";
 import { MermaidDiagram } from "../components/messages/mermaid-diagram";
 import { MessageMenuHost } from "../components/messages/message-action-menu";
@@ -101,6 +102,7 @@ import {
   loadInboxWidth,
   useSplitView,
 } from "../lib/layout/split-view";
+import { loadAppLock } from "../lib/lock/app-lock";
 import { loadLinkFavicon } from "../lib/messages/link-favicons";
 import { OpenPageContext } from "../lib/messages/message-mentions";
 import { loadHapticsPreference } from "../lib/native/haptics";
@@ -528,6 +530,7 @@ function LayoutContent() {
             trackMobileStartup("inbox", loadInboxWidth()),
           ]).catch(() => undefined),
           trackMobileStartup("language", bootstrapI18n()).catch(() => undefined),
+          loadAppLock(),
         ]),
       )
       .then(() => {
@@ -837,7 +840,9 @@ function LayoutContent() {
               <ComputerUpdateProgress />
               <MessageMenuHost />
               <MessageActionSheetHost />
-              <IncomingCall />
+              <AppLockGate>
+                <IncomingCall />
+              </AppLockGate>
             </ThemeProvider>
           </ChatContentProviders>
         ) : (

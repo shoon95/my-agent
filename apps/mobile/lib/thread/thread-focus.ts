@@ -1,7 +1,6 @@
 import { useFocusEffect, useNavigation } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect } from "react";
-import { AppState } from "react-native";
 import { selectedSpaceId } from "../api/api";
 import { saveLastBotId } from "../inbox/last-bot";
 import { cancelFocusPrompt, focusPromptThreadActive } from "../notifications/focus-prompt";
@@ -10,6 +9,7 @@ import {
   setOpenNotificationThread,
 } from "../notifications/live-notifications";
 import { useOpenNotificationThread } from "../notifications/use-open-notification-thread";
+import { isAppVisible } from "../platform/app-foreground";
 
 /**
  * What the chat does while it is in front: clears its notifications, holds the bot's delayed
@@ -33,8 +33,7 @@ export function useThreadFocus({
   const navigation = useNavigation();
 
   useEffect(() => {
-    if (!notificationThreadId || AppState.currentState !== "active" || !navigation.isFocused())
-      return;
+    if (!notificationThreadId || !isAppVisible() || !navigation.isFocused()) return;
     void setOpenNotificationThread({ botId, threadId: notificationThreadId }).catch(
       () => undefined,
     );

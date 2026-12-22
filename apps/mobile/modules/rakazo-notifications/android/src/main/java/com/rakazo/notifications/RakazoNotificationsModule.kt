@@ -79,6 +79,8 @@ class RakazoNotificationsModule : Module() {
     AsyncFunction("clearIncomingCalls") { IncomingCalls.clear(context()) }
     AsyncFunction("incomingState") { mapOf("token" to "", "actions" to IncomingCalls.take(context()), "ringing" to IncomingCalls.ringing(context())) }
 
+    Function("hasPendingAnswer") { IncomingCalls.hasPendingAnswer(context()) }
+
     AsyncFunction("mailAlertsEnabled") { endpoint:String,token:String ->
       val c=context()
       PersonalMail.allowed(c,endpoint,token)!=null && NotificationStorage(c).settings.liveConnection

@@ -1880,6 +1880,14 @@ msgstr "Advanced"
 msgid "Advanced..."
 msgstr "Advanced..."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 1 minute"
+msgstr "After 1 minute"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 15 minutes"
+msgstr "After 15 minutes"
+
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Agenda"
 msgstr "Agenda"
@@ -2434,6 +2442,10 @@ msgstr "API URL"
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "App icon"
 msgstr "App icon"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "App lock"
+msgstr "App lock"
 
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
@@ -3467,6 +3479,7 @@ msgstr "Can't read images"
 #: apps/mobile/components/inbox/pinned-pages-section.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/meetings/in-person-meeting.tsx
 #: apps/mobile/components/messages/message-action-menu.tsx
@@ -4507,6 +4520,7 @@ msgid "Confirm delete"
 msgstr "Confirm delete"
 
 #: apps/mobile/components/vault/confirm-identity.tsx
+#: apps/mobile/lib/lock/app-lock.ts
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 msgid "Confirm it's you"
 msgstr "Confirm it's you"
@@ -6220,6 +6234,7 @@ msgstr "Could not run routine"
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/mobile/app/(settings)/this-phone.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
@@ -6488,6 +6503,7 @@ msgstr "Could not sign in"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/paywall.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 msgid "Could not sign out"
 msgstr "Could not sign out"
 
@@ -6895,6 +6911,11 @@ msgstr "Couldn’t start the side chat."
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Couldn’t submit the draft"
 msgstr "Couldn’t submit the draft"
+
+#: apps/mobile/components/lock/lock-window.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't unlock. Try again."
+msgstr "Couldn't unlock. Try again."
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -9215,6 +9236,7 @@ msgstr "Hands-free Live on this device"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Hang up"
 msgstr "Hang up"
@@ -10520,6 +10542,10 @@ msgstr "Local computer access requires the latest desktop app."
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "Local network (HTTP)"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Locked"
+msgstr "Locked"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
@@ -12327,6 +12353,7 @@ msgstr "OAuth client secret (optional)"
 msgid "OAuth connection failed"
 msgstr "OAuth connection failed"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 #: packages/i18n/src/routine-approval.ts
@@ -12693,6 +12720,10 @@ msgstr "OpenAPI JSON"
 #: packages/i18n/src/meeting.ts
 msgid "Opening recording…"
 msgstr "Opening recording…"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14838,6 +14869,10 @@ msgstr "Revoked"
 msgid "Right"
 msgstr "Right"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Right away"
+msgstr "Right away"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
 msgid "Rocket"
@@ -16252,6 +16287,7 @@ msgstr "Sign in with passkey"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/paywall.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 msgid "Sign out"
 msgstr "Sign out"
 
@@ -16267,6 +16303,10 @@ msgstr "Sign out of {0}?"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Sign out of all accounts"
 msgstr "Sign out of all accounts"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Sign out?"
+msgstr "Sign out?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -16328,6 +16368,7 @@ msgstr "Signed in as {email}"
 msgid "Signing in deletes unsent messages."
 msgstr "Signing in deletes unsent messages."
 
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing out deletes unsent messages."
 msgstr "Signing out deletes unsent messages."
@@ -17492,6 +17533,10 @@ msgstr "This account is deactivated"
 msgid "This also removes its message filter."
 msgstr "This also removes its message filter."
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This also turns off app lock. Sign in again to see your conversations."
+msgstr "This also turns off app lock. Sign in again to see your conversations."
+
 #: packages/i18n/src/user-error.ts
 msgid "This app needs its own sign-in setup to connect."
 msgstr "This app needs its own sign-in setup to connect."
@@ -17780,6 +17825,10 @@ msgstr "This permanently removes every message and stops current work. The chat 
 #: apps/mobile/app/(settings)/this-phone.tsx
 msgid "This phone"
 msgstr "This phone"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
+msgstr "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -18300,6 +18349,10 @@ msgstr "Turn off"
 msgid "Turn on"
 msgstr "Turn on"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Turn on a screen lock in this phone's settings first."
+msgstr "Turn on a screen lock in this phone's settings first."
+
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -18370,6 +18423,10 @@ msgstr "Unlink"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Unlisted model"
 msgstr "Unlisted model"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Unlock"
+msgstr "Unlock"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx
