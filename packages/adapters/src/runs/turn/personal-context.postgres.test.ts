@@ -1,0 +1,346 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import type { Server } from "node:http";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { PrismaClient } from "@rakazo/db";
+import { asSystem, bootstrapUserSpace, commitBotUpdate, createDb, runAsTenant } from "@rakazo/db";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { updateOwnBotFromTool } from "../../tools/fleet-tools.js";
+import { personalContext } from "./personal-context.js";
+
+const url = process.env.DATABASE_URL;
+const describePostgres = process.env.VERIFY_DATABASE === "1" && url ? describe : describe.skip;
+/** The assistant reads the core's database as its owner, past row-level security. */
+const ownerUrl = process.env.DATABASE_MIGRATION_URL ?? url!;
+const assistant = new URL("../../../../../personal/src/activity.ts", import.meta.url).href;
+
+type Bot = "chief" | "helper" | "team";
+type Kind = "own" | "group" | "channel" | "routine" | "stranger";
+
+/**
+ * The worker and the private assistant ship apart, and each decides on its own whose turn may read
+ * the person's mail and schedule. Both answer one table here, on one database: the worker through
+ * `personalContext`, the assistant through its real `readCore`, with `psql` standing in for Docker.
+ */
+describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
+  const { PATH } = process.env;
+  let db: ReturnType<typeof createDb>;
+  let system: PrismaClient;
+  let dir: string;
+  let server: Server;
+  let asked: number;
+  let readCore: (root: string, account: string, run: string) => Promise<object | null>;
+  let me: string;
+  let other: string;
+  let own: string;
+  let shared: string;
+  let bots: Record<Bot, string>;
+
+  beforeAll(async () => {
+    db = createDb(url!);
+    system = asSystem(db.prisma);
+    ({ readCore } = await import(assistant));
+    dir = await mkdtemp(path.join(tmpdir(), "notes-"));
+    await mkdir(path.join(dir, "rakazo-core"));
+    await writeFile(path.join(dir, "rakazo-core/compose.yaml"), "");
+    const psql = `#!/bin/sh\nfor last; do :; done\nexec psql -XqAt -v ON_ERROR_STOP=1 "$NOTES_DATABASE_URL" -c "$last"\n`;
+    await writeFile(path.join(dir, "docker"), psql, { mode: 0o755 });
+    process.env.PATH = `${dir}:${PATH}`;
+    process.env.NOTES_DATABASE_URL = ownerUrl;
+    server = createServer((_req, res) => {
+      asked++;
+      res.end("{}");
+    });
+    await new Promise<void>((resolve) => server.listen(path.join(dir, "context.sock"), resolve));
+  });
+  afterAll(async () => {
+    process.env.PATH = PATH;
+    delete process.env.NOTES_DATABASE_URL;
+    server.close();
+    await rm(dir, { recursive: true, force: true });
+    await db.prisma.$disconnect();
+    await db.pool.end();
+  });
+
+  const signup = async () => {
+    const id = randomUUID();
+    await system.user.create({ data: { id, name: "Fixture", email: `${id}@rakazo.test` } });
+    return { id, ...(await bootstrapUserSpace(system, { id })) };
+  };
+  const join = async (spaceId: string, userId: string) => {
+    const { organizationId } = await system.space.findUniqueOrThrow({ where: { id: spaceId } });
+    const member = { organizationId, userId, role: "member", createdAt: new Date() };
+    await system.member.createMany({ data: { id: randomUUID(), ...member }, skipDuplicates: true });
+    // Joining the organization may already have added them to its default Space.
+    const seat = { id: randomUUID(), spaceId, ...member };
+    await system.spaceMember.createMany({ data: seat, skipDuplicates: true });
+  };
+  const makeBot = async (spaceId: string, name: string) => {
+    const { id } = await system.bot.create({ data: { spaceId, userId: me, name, color: "blue" } });
+    await system.thread.create({ data: { spaceId, userId: me, botId: id } });
+    return id;
+  };
+  const choose = (mainBotId: string) =>
+    system.user.update({ where: { id: me }, data: { mainBotId } });
+  const chosen = async () => (await system.user.findUniqueOrThrow({ where: { id: me } })).mainBotId;
+  const edit = (botId: string, data: { name: string } | { archivedAt: Date }) =>
+    system.bot.update({ where: { id: botId }, data });
+  /** A new name saved in the app, under row-level security as there. */
+  const rename = async (botId: string, append?: Parameters<typeof commitBotUpdate>[1]) => {
+    const { spaceId, thread } = await system.bot.findUniqueOrThrow({
+      where: { id: botId },
+      include: { thread: true },
+    });
+    const actor = { spaceId, userId: me };
+    const target = { spaceId, threadId: thread!.id, botId, data: { name: "비서" } };
+    const save = { prisma: db.prisma, notify: async () => {}, emitBotUpdated: true, ...target };
+    await runAsTenant(actor, () => commitBotUpdate({ ...save, actor: actor as never }, append));
+  };
+  /** A new name the bot gives itself with its own tool. */
+  const renameItself = async (botId: string) => {
+    const { spaceId, thread } = await system.bot.findUniqueOrThrow({
+      where: { id: botId },
+      include: { thread: true },
+    });
+    const run = { id: randomUUID(), spaceId, userId: me, sourceMessageId: null };
+    const deps = { prisma: db.prisma, events: { append: async () => {} } } as never;
+    const own = { id: botId, name: "Chief" };
+    const saved = await runAsTenant(run, () =>
+      updateOwnBotFromTool(deps, run, thread!.id, own, { name: "비서" }, {} as never),
+    );
+    expect(saved).toMatchObject({ ok: true, name: "비서" });
+  };
+
+  beforeEach(async () => {
+    const [mine, theirs] = [await signup(), await signup()];
+    me = mine.id;
+    other = theirs.id;
+    own = mine.spaceId;
+    shared = theirs.spaceId;
+    await join(shared, me);
+    bots = {
+      chief: await makeBot(own, "Chief"),
+      helper: await makeBot(own, "Helper"),
+      team: await makeBot(shared, "Team"),
+    };
+  });
+
+  /** Whether the worker asks for `bot`'s turn, and whether the assistant would answer it. */
+  async function reads(name: Bot, kind: Kind = "own") {
+    const where = { id: bots[name] };
+    const bot = await system.bot.findUniqueOrThrow({ where, include: { thread: true } });
+    const at = { spaceId: bot.spaceId, userId: me };
+    const own = { ...at, botId: bot.id };
+    let place: { groupId: string } | { externalConversationId: string } | undefined;
+    if (kind === "group") {
+      const data = { ...at, name: "Trip", members: { create: [{ botId: bot.id }] } };
+      place = { groupId: (await system.chatGroup.create({ data })).id };
+    }
+    if (kind === "channel") {
+      const key = { workspaceId: "T", externalKey: bot.id, conversationId: "C" };
+      const data = { ...own, ...key, provider: "slack" };
+      place = { externalConversationId: (await system.externalConversation.create({ data })).id };
+    }
+    const thread = place ? await system.thread.create({ data: { ...at, ...place } }) : bot.thread!;
+    const authorUserId = kind === "stranger" ? other : me;
+    const source = await system.message.create({
+      data: { threadId: thread.id, seq: Date.now() % 1e9, role: "user", blocks: [], authorUserId },
+    });
+    const link = { ...own, threadId: thread.id };
+    const task = await system.task.create({ data: { ...link, prompt: "Hi", status: "running" } });
+    const trigger = kind === "routine" ? "routine" : "user";
+    const run = await system.run.create({
+      data: { ...link, taskId: task.id, sourceMessageId: source.id, status: "running", trigger },
+    });
+    asked = 0;
+    const deps = { prisma: db.prisma, personalAssistantSocket: path.join(dir, "context.sock") };
+    const records = {
+      ...{ bot, thread, conversationThread: thread },
+      ...{ messagingChannelRun: false, nonOwnerChatRun: kind === "stranger" },
+    };
+    const turn = {
+      records,
+      capabilities: { ownerStartedRun: trigger === "user" && kind !== "stranger" },
+      prompt: {},
+      connected: { context: { signal: new AbortController().signal } },
+      ctx: { state: {} },
+    };
+    await personalContext({ deps, run, runId: run.id, secrets: [] } as never, turn as never);
+    const answer = await readCore(path.join(dir, "personal"), me, run.id);
+    return `${asked ? "asks" : "-"} ${answer ? "answers" : "-"}`;
+  }
+
+  const both = "asks answers";
+  const neither = "- -";
+  const cases: [string, () => Promise<unknown>, Partial<Record<Bot, string>>][] = [
+    ["nothing chosen", async () => {}, { chief: both, helper: neither, team: neither }],
+    [
+      "Chief renamed before a new name kept it",
+      () => edit(bots.chief, { name: "비서" }),
+      { chief: neither, helper: neither },
+    ],
+    ["another bot chosen", () => choose(bots.helper), { chief: neither, helper: both }],
+    [
+      "the chosen bot archived",
+      async () => {
+        await choose(bots.helper);
+        await edit(bots.helper, { archivedAt: new Date() });
+      },
+      { chief: both, helper: neither },
+    ],
+    [
+      "the chosen bot's Space left",
+      async () => {
+        await choose(bots.team);
+        await system.spaceMember.deleteMany({ where: { spaceId: shared, userId: me } });
+      },
+      { chief: both, team: neither },
+    ],
+    // Only the assistant knows who else is in a Space, and it answers nobody there.
+    ["a shared Space's bot chosen", () => choose(bots.team), { chief: neither, team: "asks -" }],
+    [
+      "someone joining the chosen bot's Space",
+      async () => {
+        await choose(bots.helper);
+        await join(own, other);
+      },
+      { chief: neither, helper: "asks -" },
+    ],
+  ];
+  it.each(cases)("with %s", async (_case, change, expected) => {
+    await change();
+    const actual: Partial<Record<Bot, string>> = {};
+    for (const name of Object.keys(expected) as Bot[]) actual[name] = await reads(name);
+    expect(actual).toEqual(expected);
+  });
+
+  // A new name keeps the bot that read the notes until then, and hands them to no other.
+  const renames: [string, () => Promise<unknown>, Bot, string, string, Bot | null][] = [
+    ["Chief", async () => {}, "chief", both, both, "chief"],
+    ["another bot", async () => {}, "helper", neither, neither, null],
+    [
+      "Chief once another is chosen",
+      () => choose(bots.helper),
+      "chief",
+      neither,
+      neither,
+      "helper",
+    ],
+    ["the chosen bot", () => choose(bots.helper), "helper", both, both, "helper"],
+    [
+      "Chief once the chosen bot is archived",
+      async () => {
+        await choose(bots.helper);
+        await edit(bots.helper, { archivedAt: new Date() });
+      },
+      ...(["chief", both, both, "chief"] as const),
+    ],
+    [
+      "Chief once the chosen bot's Space is left",
+      async () => {
+        await choose(bots.team);
+        await system.spaceMember.deleteMany({ where: { spaceId: shared, userId: me } });
+      },
+      ...(["chief", both, both, "chief"] as const),
+    ],
+    [
+      "Chief when another of mine is in a shared Space",
+      () => edit(bots.team, { name: "Chief" }),
+      ...(["chief", both, both, "chief"] as const),
+    ],
+    [
+      "a Chief in a shared Space when another reads the notes",
+      () => edit(bots.team, { name: "Chief" }),
+      ...(["team", "asks -", neither, null] as const),
+    ],
+    [
+      "one of two Chiefs",
+      () => edit(bots.helper, { name: "Chief" }),
+      ...(["chief", both, neither, null] as const),
+    ],
+    [
+      "Chief when an archived bot has that name too",
+      async () => {
+        await edit(bots.helper, { name: "Chief" });
+        await edit(bots.helper, { archivedAt: new Date() });
+      },
+      ...(["chief", both, both, "chief"] as const),
+    ],
+    [
+      "a Chief in a Space someone joined",
+      () => join(own, other),
+      ...(["chief", "asks -", neither, null] as const),
+    ],
+    [
+      "a Chief in a Space of someone who left it",
+      async () => {
+        await edit(bots.chief, { name: "Old" });
+        await edit(bots.team, { name: "Chief" });
+        await system.spaceMember.deleteMany({ where: { spaceId: shared, userId: other } });
+      },
+      ...(["team", "asks -", neither, null] as const),
+    ],
+    [
+      "a Chief in someone else's Space",
+      async () => {
+        await edit(bots.chief, { name: "Old" });
+        await edit(bots.team, { name: "Chief" });
+      },
+      ...(["team", "asks -", neither, null] as const),
+    ],
+  ];
+  it.each(
+    renames.flatMap(([label, ...rest]) => [
+      [`${label}, in the app`, rename, ...rest] as const,
+      [`${label}, by the bot itself`, renameItself, ...rest] as const,
+    ]),
+  )("renaming %s", async (_case, renaming, setup, name, before, after, kept) => {
+    await setup();
+    await expect(reads(name)).resolves.toBe(before);
+    await renaming(bots[name]);
+    await expect(reads(name)).resolves.toBe(after);
+    await expect(chosen()).resolves.toBe(kept && bots[kept]);
+  });
+
+  it("keeps no archived Chief, and none whose new name was not saved", async () => {
+    const lost = async () => Promise.reject(new Error("not saved"));
+    await expect(rename(bots.chief, lost)).rejects.toThrow("not saved");
+    await expect(chosen()).resolves.toBeNull();
+    await edit(bots.chief, { archivedAt: new Date() });
+    await rename(bots.chief);
+    await expect(chosen()).resolves.toBeNull();
+  });
+
+  it("leaves a choice saved while Chief is being renamed", async () => {
+    let renamed: Promise<void> | undefined;
+    await system.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: me }, data: { mainBotId: bots.helper } });
+      renamed = rename(bots.chief);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    await renamed;
+    await expect(chosen()).resolves.toBe(bots.helper);
+  });
+
+  it("stays out of every turn of the chosen bot that is not the person's own chat", async () => {
+    await choose(bots.helper);
+    for (const kind of ["group", "channel", "routine", "stranger"] as const)
+      await expect(reads("helper", kind), kind).resolves.toBe(neither);
+  });
+
+  it("falls back to Chief on a core whose database has no choice yet", async () => {
+    await choose(bots.helper);
+    const column = (from: string, to: string) =>
+      execFileSync("psql", [ownerUrl, "-c", `ALTER TABLE "user" RENAME "${from}" TO "${to}"`]);
+    column("mainBotId", "added later");
+    try {
+      await expect(reads("chief")).resolves.toMatch(/ answers$/);
+      await expect(reads("helper")).resolves.toMatch(/ -$/);
+    } finally {
+      column("added later", "mainBotId");
+    }
+  });
+});

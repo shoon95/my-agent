@@ -50,19 +50,29 @@ async function service(answer: RequestListener) {
 
 function chiefTurn(
   socket: string | undefined,
-  change: { trigger?: string; records?: object; started?: boolean; checkpoint?: string } = {},
+  change: {
+    trigger?: string;
+    records?: object;
+    started?: boolean;
+    checkpoint?: string;
+    chosen?: () => Promise<{ id: string } | null>;
+  } = {},
 ) {
   const state = { tainted: false, outsideText: "" };
   const runLease = {};
   const hold = {
-    deps: { personalAssistantSocket: socket, runLease },
+    deps: {
+      personalAssistantSocket: socket,
+      runLease,
+      prisma: { bot: { findFirst: change.chosen ?? (async () => null) } },
+    },
     run: { trigger: change.trigger ?? "user", userId: "user-1" },
     runId: "run-1",
     secrets: ['pa"ss-word'],
   } as unknown as Hold;
   const turn = {
     records: {
-      bot: { name: "Chief" },
+      bot: { id: "chief", name: "Chief" },
       thread: { externalConversationId: null },
       conversationThread: { groupId: null },
       nonOwnerChatRun: false,
@@ -102,7 +112,8 @@ describe("personalContext", () => {
   });
 
   it.each([
-    ["another bot", { records: { bot: { name: "Helper" } } }],
+    ["another bot", { records: { bot: { id: "helper", name: "Helper" } } }],
+    ["Chief once they chose another bot", { chosen: async () => ({ id: "helper" }) }],
     ["a routine", { trigger: "routine" }],
     ["a run someone else started", { started: false }],
     ["a group", { records: { conversationThread: { groupId: "group-1" } } }],
@@ -116,6 +127,13 @@ describe("personalContext", () => {
     await expect(read()).resolves.toBeUndefined();
     expect(requests).toEqual([]);
     expect(state.tainted).toBe(false);
+  });
+
+  it("never asks when the person's choice cannot be read", async () => {
+    const { socket, requests } = await service(reply("{}"));
+    const chosen = () => Promise.reject(new Error("offline"));
+    await expect(chiefTurn(socket, { chosen }).read()).resolves.toBeUndefined();
+    expect(requests).toEqual([]);
   });
 
   it("does nothing on an install without the service", async () => {

@@ -1,35 +1,48 @@
+import { mainBot } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { View, Text, StyleSheet, ActivityIndicator, Alert } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
-import { refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
+import { accountRpcQuery, refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { personalGoogle } from "../../lib/integrations/personal-google";
 import { mailReviewPrompt } from "../../lib/integrations/mail-review.prompt";
+import {
+  isMyMailReview,
+  mailReviewName as reviewName,
+  useRunningMailReviews,
+} from "../../lib/integrations/mail-reviews";
 import { finishMcpSignIn, signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import { PluginIcon } from "../integrations/plugin-icon";
 import { NativeActionButton } from "../native/native-action-button";
 
-const reviewName = "메일과 일정 미리 챙기기";
 function MailReview({
   botId,
+  spaceId,
   name,
   connected,
+  reviews,
+  blocksMain,
 }: {
   botId: string;
+  spaceId?: string;
   name: string;
   connected: boolean;
+  reviews: { ready: boolean; failed: boolean };
+  /** This bot still runs the check, so the person's main bot cannot start its own. */
+  blocksMain: boolean;
 }) {
   const c = useMobileTokens();
-  const routines = useScreenQuery(rpcQuery("routines/list", { botId }));
+  const routines = useScreenQuery(rpcQuery("routines/list", { botId }, spaceId));
   const saved = routines.data?.find(
-    (item) => item.name === reviewName && item.prompt === mailReviewPrompt,
+    (item) => isMyMailReview(item) && item.prompt === mailReviewPrompt,
   );
   const toggle = useSave({
+    target: spaceId ? { scope: "space", spaceId } : undefined,
     save: async (_: void, send) => {
       if (saved) return send("routines/update", { routineId: saved.id, active: !saved.active });
       const latest = await send("routines/list", { botId });
-      if (latest.some((item) => item.name === reviewName)) return;
+      if (latest.some(isMyMailReview)) return;
       return send("routines/create", {
         botId,
         name: reviewName,
@@ -43,17 +56,26 @@ function MailReview({
         sendToMessagingApp: false,
       });
     },
-    onSaved: () => refreshRpcQueries("routines/list"),
+    onSaved: () =>
+      Promise.all([
+        refreshRpcQueries("routines/list"),
+        refreshRpcQueries("routines/listForMentions"),
+      ]),
   });
   if (!saved && !connected) return null;
-  const conflict = !saved && routines.data?.some((item) => item.name === reviewName);
+  const conflict = !saved && routines.data?.some(isMyMailReview);
   return (
     <View style={[styles.panel, { borderColor: c.border }]}>
       <Text style={[styles.name, { color: c.foreground }]}>{reviewName}</Text>
       <Text style={[styles.body, { color: c.mutedForeground }]}>
-        매일 한국 시간 9시 · 13시 · 17시 · 21시에 {name}가 연결된 메일과 일정을 확인해요. 결과는 이
-        봇의 대화에 남고 모델 사용량이 들어요.
+        매일 한국 시간 9시 · 13시 · 17시 · 21시에 연결된 메일과 일정을 확인해요. 결과는 {name}의
+        대화에 남고 모델 사용량이 들어요.
       </Text>
+      {blocksMain ? (
+        <Text style={[styles.body, { color: c.mutedForeground }]}>
+          지금은 이 봇이 맡고 있어요. 다른 비서에게 맡기려면 먼저 꺼 주세요.
+        </Text>
+      ) : null}
       {conflict ? (
         <Text style={{ color: c.mutedForeground }}>
           같은 이름의 작업이 있어요. 봇의 루틴에서 확인해 주세요.
@@ -65,6 +87,7 @@ function MailReview({
             toggle.pending ||
             !routines.isSuccess ||
             routines.isFetching ||
+            !reviews.ready ||
             (!saved?.active && !connected)
           }
           onPress={() => {
@@ -80,7 +103,7 @@ function MailReview({
           }}
         />
       )}
-      {toggle.error || routines.isError ? (
+      {toggle.error || routines.isError || reviews.failed ? (
         <Text style={{ color: c.destructive }}>
           루틴 상태를 확인할 수 없어요. 다시 열어 주세요.
         </Text>
@@ -93,7 +116,11 @@ export function GoogleConnections() {
   const router = useRouter();
   const list = useScreenQuery(rpcQuery("mcp/servers/list"));
   const bots = useScreenQuery(rpcQuery("bots/list")).data;
-  const chief = bots?.find((b) => b.name === "Chief") ?? (bots?.length === 1 ? bots[0] : undefined);
+  const me = useScreenQuery(accountRpcQuery("me")).data;
+  const only = !me?.mainBotId && bots?.length === 1 ? bots[0] : undefined;
+  const main = me && bots && (mainBot(bots, me.mainBotId) ?? only);
+  const reviews = useRunningMailReviews();
+  const reviewers = reviews.running.length ? reviews.running : main ? [main] : [];
   const [notice, setNotice] = useState("");
   const attempt = useRef<AbortController | null>(null);
   useEffect(() => () => attempt.current?.abort(), []);
@@ -204,17 +231,20 @@ export function GoogleConnections() {
         연결한 자료는 요청을 처리하는 봇과 AI 모델이 사용할 수 있어요. 연결 해제는 관리에서 할 수
         있어요.
       </Text>
-      {chief ? (
+      {reviewers.map((bot) => (
         <MailReview
-          key={chief.id}
-          botId={chief.id}
-          name={chief.name}
+          key={bot.id}
+          botId={bot.id}
+          spaceId={bot.spaceId}
+          name={bot.name}
+          reviews={reviews}
+          blocksMain={reviews.running.length > 0 && bot.id !== main?.id}
           connected={rows.some(
             ({ preset, server }) =>
               preset.id !== "google-drive" && server?.enabled && server.oauthStatus === "connected",
           )}
         />
-      ) : null}
+      ))}
       <NativeActionButton
         prominence="secondary"
         label="다른 앱과 계정 관리"

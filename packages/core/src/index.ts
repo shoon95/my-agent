@@ -56,6 +56,7 @@ export * from "./bots/home-bots.js";
 export * from "./bots/identity-display.js";
 export { identitySource } from "./bots/identity-source.js";
 export * from "./bots/instruction-diff.js";
+export * from "./bots/main-bot.js";
 export * from "./bots/open-work-list.js";
 export * from "./bots/room-settings.js";
 export * from "./calendar/local-day.js";

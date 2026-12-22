@@ -751,6 +751,10 @@ msgstr "{name} 작업 중"
 msgid "{name} options"
 msgstr "{name} 옵션"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "메일·일정 챙기기는 {name}에서 계속해요."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -3407,6 +3411,10 @@ msgstr "사용 가능"
 msgid "Can view without signing in"
 msgstr "로그인 없이 볼 수 있음"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "여기서 볼 수 없음"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "서버에 연결할 수 없습니다."
@@ -3900,6 +3908,10 @@ msgstr "봇 선택"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "봇 모양과 색을 고르거나 이미지를 업로드하세요"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "메일·일정을 맡길 봇을 골라 주세요. 나만 쓰는 스페이스의 봇이어야 해요."
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
@@ -6216,6 +6228,7 @@ msgstr "루틴을 실행할 수 없습니다"
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/labs.tsx
+#: apps/mobile/app/(settings)/main-bot/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/team-conversation.tsx
@@ -11320,6 +11333,11 @@ msgstr "음소거"
 msgid "Muted"
 msgstr "음소거됨"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "내 비서"
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -12069,6 +12087,7 @@ msgid "None"
 msgstr "없음"
 
 #: apps/mobile/app/(settings)/billing.tsx
+#: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
 #: apps/mobile/components/models/media-model-settings.tsx
@@ -12838,6 +12857,10 @@ msgstr "기타 컴퓨터"
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Other model…"
 msgstr "다른 모델 직접 입력…"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "이 스페이스의 다른 사람도 대화를 볼 수 있고, 여기 봇은 내 메일·일정 자료를 쓰지 못해요."
 
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -17516,6 +17539,10 @@ msgstr "이 봇은 이 항목을 사용할 수 없습니다. 보관함에서 변
 msgid "This bot has no name. Review it to give it one."
 msgstr "이 봇에는 이름이 없습니다. 검토하여 이름을 지정하세요."
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "메일·일정 같은 개인 자료를 이 봇이 맡아요."
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "이 Bot은 별도 Linux 화면이 아니라 현재 컴퓨터에서 실행됩니다. 터미널과 파일 작업은 홈 폴더를 사용합니다."
@@ -19553,6 +19580,10 @@ msgstr "사용 중인 Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "내 앱"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "고른 봇을 여기서는 볼 수 없어요. 여기서 봇을 고르면 바뀌어요."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
