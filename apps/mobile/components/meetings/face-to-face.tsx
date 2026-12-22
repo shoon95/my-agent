@@ -78,8 +78,11 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
   // or scrolling away from it, leaves the reader where they are.
   const seen = useRef(talk);
   const place = useRef<Place>({ content: 0, view: 0 });
+  // A turn that keeps its size is not laid out again. An alert is new each time, so it always is.
+  const tops = useRef(new Map<Place["news"], number>());
   useLayoutEffect(() => {
-    show({ news: newsOf(side, seen.current, talk), top: undefined });
+    const news = newsOf(side, seen.current, talk);
+    show({ news, top: tops.current.get(news) });
     seen.current = talk;
   }, [talk.turns, reason]);
   function show(changed: Partial<Place>) {
@@ -89,8 +92,10 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
     // iOS scrolls past the end when asked to.
     scroll.current?.scrollTo({ y: Math.max(0, Math.min(top, content - view)), animated: false });
   }
-  const placed = (item: Place["news"], { nativeEvent }: LayoutChangeEvent) =>
-    item === place.current.news && show({ top: nativeEvent.layout.y });
+  function placed(item: Place["news"], { nativeEvent }: LayoutChangeEvent) {
+    if (item !== "alert") tops.current.set(item, nativeEvent.layout.y);
+    if (item === place.current.news) show({ top: nativeEvent.layout.y });
+  }
 
   return (
     <View style={[styles.half, side === "theirs" && styles.turned]}>
