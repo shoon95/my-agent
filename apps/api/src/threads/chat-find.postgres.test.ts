@@ -98,6 +98,10 @@ describePostgres.each([true, false])("find in chat with encryptContent %s", (enc
     await say("새 봇을 만들었어요");
     expect((await find("마케팅봇")).messageIds).toEqual([named]);
     expect((await find("회계봇")).messageIds).toEqual([unnamed]);
+    await notice("여행봇1");
+    const latest = await notice("여행봇2");
+    await say("새 봇 2개를 만들었어요");
+    expect((await find("여행봇")).messageIds).toEqual([latest]);
   });
 
   it("leaves out what the chat hides from this person", async () => {
