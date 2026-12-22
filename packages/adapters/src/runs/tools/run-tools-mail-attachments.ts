@@ -27,7 +27,7 @@ const MAX_BYTES = 25 * 1024 * 1024;
 /** The owner's own chat with Chief. The service checks the run against the same conditions. */
 export function mailAttachmentsOffered(
   deps: Pick<ExecutorDeps, "personalAssistantSocket">,
-  run: { trigger: string },
+  run: { trigger: string; userId: string },
   records: Pick<
     RunRecords,
     "bot" | "thread" | "conversationThread" | "messagingChannelRun" | "nonOwnerChatRun"
@@ -37,11 +37,14 @@ export function mailAttachmentsOffered(
   return (
     Boolean(deps.personalAssistantSocket) &&
     bot.name === "Chief" &&
+    bot.userId === run.userId &&
+    thread.space?.memberships.length === 1 &&
     run.trigger === "user" &&
     !nonOwnerChatRun &&
     !messagingChannelRun &&
     !conversationThread.groupId &&
     !thread.externalConversationId &&
+    !thread.memberBotId &&
     !thread.sideChatOfMessageId
   );
 }

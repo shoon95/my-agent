@@ -155,24 +155,36 @@ describe("open_mail_attachment", () => {
 
   it("is offered only in the owner's own chat with Chief, on a bot with a computer", () => {
     const deps = { personalAssistantSocket: "/run/assistant.sock" };
+    const chat = {
+      externalConversationId: null,
+      sideChatOfMessageId: null,
+      memberBotId: null,
+      space: { memberships: [{ id: "member-1" }] },
+    };
     const chief = {
-      bot: { name: "Chief" },
-      thread: { externalConversationId: null, sideChatOfMessageId: null },
+      bot: { name: "Chief", userId: "user-1" },
+      thread: chat,
       conversationThread: { groupId: null },
       messagingChannelRun: false,
       nonOwnerChatRun: false,
     };
     type Records = Parameters<typeof mailAttachmentsOffered>[2];
     const offered = (change: object = {}, trigger = "user", from: typeof deps | object = deps) =>
-      mailAttachmentsOffered(from, { trigger }, { ...chief, ...change } as unknown as Records);
+      mailAttachmentsOffered(from, { trigger, userId: "user-1" }, {
+        ...chief,
+        ...change,
+      } as unknown as Records);
     expect(offered()).toBe(true);
     expect(offered({}, "user", {})).toBe(false);
     expect(offered({}, "routine")).toBe(false);
     for (const change of [
-      { bot: { name: "Helper" } },
+      { bot: { name: "Helper", userId: "user-1" } },
+      { bot: { name: "Chief", userId: "user-2" } },
       { conversationThread: { groupId: "group-1" } },
-      { thread: { externalConversationId: "slack-1", sideChatOfMessageId: null } },
-      { thread: { externalConversationId: null, sideChatOfMessageId: "message-1" } },
+      { thread: { ...chat, externalConversationId: "slack-1" } },
+      { thread: { ...chat, sideChatOfMessageId: "message-1" } },
+      { thread: { ...chat, memberBotId: "bot-1" } },
+      { thread: { ...chat, space: { memberships: [{ id: "member-1" }, { id: "member-2" }] } } },
       { messagingChannelRun: true },
       { nonOwnerChatRun: true },
     ])
