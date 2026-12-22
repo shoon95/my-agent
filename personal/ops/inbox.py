@@ -19,8 +19,8 @@ from itertools import takewhile
 
 # 이름의 끝으로 여는 방법을 정한다. 여기에 없는 형식은 받지 않는다.
 KINDS = {
-    **dict.fromkeys(("txt", "csv", "tsv", "md", "log", "json", "ics"), "text"),
-    **dict.fromkeys(("jpg", "jpeg", "png"), "image"),
+    **dict.fromkeys((".txt", ".csv", ".tsv", ".md", ".log", ".json", ".ics"), "text"),
+    **dict.fromkeys((".jpg", ".jpeg", ".png"), "image"),
 }
 LIMITS = {"text": 1_000_000, "image": 5_000_000}
 TEXT_CHARS = 50_000
@@ -161,7 +161,7 @@ def attachments(structure):
             continue
         encoding = (node[5] or b"").lower()
         size = int(node[6]) * PACKED.get(encoding, 78) // 78
-        kind = KINDS.get(name.rpartition(".")[2].lower(), "unsupported")
+        kind = KINDS.get("".join(name.lower().rpartition(".")[1:]), "unsupported")
         if size > LIMITS.get(kind, size):
             kind = "big"
         name = name[:120] or "이름 없는 파일"
@@ -232,7 +232,9 @@ def attachment(box, uid, wanted):
     most = LIMITS[kind] * 78 // PACKED.get(encoding, 78) + 1
     item = f"(BODY.PEEK[{file['part']}]<0.{most}>)"
     answer = items(checked(box.uid("FETCH", uid, item)), most + STRUCTURE)
-    data = next(v for k, v in answer.items() if k.startswith(b"BODY[")) or b""
+    data = next((v or b"" for k, v in answer.items() if k.startswith(b"BODY[")), None)
+    if data is None:
+        return {"problem": "gone"}
     if len(data) == most:
         return {"problem": "big"}
     try:

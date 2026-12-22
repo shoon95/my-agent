@@ -36,7 +36,6 @@ def message(subject, tree, date=b"22-Dec-2026 09:00:00 +0900"):
 class Handler(socketserver.StreamRequestHandler):
     def send(self, *data):
         self.wfile.write(b"".join(data))
-        self.wfile.flush()
 
     def handle(self):
         self.send(b"* OK ready\r\n")
@@ -75,7 +74,8 @@ class Handler(socketserver.StreamRequestHandler):
                 self.send(b" BODYSTRUCTURE ", mail["structure"], b")\r\n")
                 return mail.get("end", b"OK")
             wanted = re.fullmatch(rb"BODY\.PEEK\[([\d.]*)\]<0\.(\d+)>", item)
-            data = mail["parts"][wanted[1]][: int(wanted[2])]
+            if not (data := mail["parts"][wanted[1]][: int(wanted[2])]):
+                return b"OK"
             self.send(b"* 2 FETCH (UID %d BODY[%s]<0> " % (uid, wanted[1]))
             if wanted[1] and server.cut:
                 self.send(b"{%d}\r\n" % len(data), data[: len(data) // 2])

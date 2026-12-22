@@ -119,8 +119,7 @@ def jpeg(width, height):
 
 class Attachments(unittest.TestCase):
     def serve(self, *trees):
-        mails = {900 + n: message("메일", tree) for n, tree in enumerate(trees)}
-        server = Server(mails)
+        server = Server({900 + n: message("메일", x) for n, x in enumerate(trees)})
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         return server
@@ -182,12 +181,11 @@ class Attachments(unittest.TestCase):
 
     def received(self, server):
         """내용을 받은 첨부의 번호."""
-        found = (re.search(rb"PEEK\[([\d.]+)\]", c) for c in server.commands)
-        return [m[1] for m in found if m]
+        return re.findall(rb"PEEK\[([\d.]+)\]", b"\n".join(server.commands))
 
     def test_only_listed_formats_within_limits_are_received(self):
         files = [
-            (b"%PDF", "a.pdf", "unsupported"),
+            (b"%PDF", "log", "unsupported"),
             (b"MZ", "b.txt.exe", "unsupported"),
             (b"a" * 1_100_000, "c.txt", "big"),
             (b"MZ\0\0", "d.txt", "broken"),
@@ -205,8 +203,7 @@ class Attachments(unittest.TestCase):
             for data, name, _ in files
         ]
         # 부호화한 글자는 1,197,000개지만 원래 글은 399KB다. 열두 번째는 목록에 없다.
-        korean = b"=EA=B0=80" * 133_000
-        parts.append(attached(b'"k.txt"', korean, b"quoted-printable"))
+        parts.append(attached(b'"k.txt"', b"=EA=B0=80" * 133_000, b"quoted-printable"))
         parts.append(attached(b'"l.txt"'))
         server = self.serve(multipart(b"mixed", *parts))
         # 구조에 적힌 크기보다 실제 내용이 큰 경우다. 줄이 짧아 앞부분만 풀면 상한 안이다.
@@ -267,6 +264,9 @@ class Attachments(unittest.TestCase):
         server = self.serve(attached(b'"a.txt"', b"first"))
         row = self.fetch(server)[0]
         self.assertEqual(self.open(server, row), {"text": "first", "cut": False})
+        # 구조를 받은 뒤 지워지면 서버는 내용 없이 끝낸다.
+        server.mails[900]["parts"][b"1"] = b""
+        self.assertEqual(self.open(server, row), {"problem": "gone"})
         server.commands.clear()
         server.mails[900] = message("다른 메일", attached(b'"a.txt"', b"second"))
         self.assertEqual(self.open(server, row), {"problem": "gone"})
@@ -337,10 +337,8 @@ class ChatWithFile(unittest.TestCase):
             return worker.analyze(job, {"id": "j", "lease": "l"}, [""]), turns, posts
 
     def test_one_chosen_file_is_opened_once_and_removed(self):
-        def leftovers():
-            return set(Path(tempfile.gettempdir()).glob("agent-chat-*"))
-
-        before = leftovers()
+        folders = Path(tempfile.gettempdir())
+        before = set(folders.glob("agent-chat-*"))
         found = {"name": "a.txt", "text": "합계", "cut": False}
         reply, turns, posts = self.answer("f1", found)
         self.assertEqual(reply["answer"], "답 2")
@@ -353,7 +351,7 @@ class ChatWithFile(unittest.TestCase):
         image = base64.b64encode(png(8, 8)).decode()
         _, turns, _ = self.answer("f1", {"name": "../../x.png", "image": image})
         self.assertEqual(turns[1][2], [("attachment.png", png(8, 8))])
-        self.assertEqual(leftovers(), before)
+        self.assertEqual(set(folders.glob("agent-chat-*")), before)
 
     def test_nothing_is_opened_without_a_listed_choice(self):
         for choice in ("none", "f2"):
