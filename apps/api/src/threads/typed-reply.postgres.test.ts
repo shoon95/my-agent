@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Actor, MessageBlock, OutgoingDraft } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
+import { sharedTextNote } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   answerRunInput,
@@ -180,7 +181,7 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
           leaseFence: 1,
         },
       });
-      const reply = (clientNonce: string, sharedText?: string) =>
+      const reply = (clientNonce: string, sharedText?: string, text = "stop") =>
         runAsTenant(actor, () =>
           sendThreadMessage(
             {
@@ -192,7 +193,7 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
             actor,
             target,
             {
-              text: "stop",
+              text,
               sharedText,
               clientNonce,
               replyToMessageId: card.id,
@@ -206,10 +207,11 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
       await system.run.update({ where: { id: parent.runId }, data: { trigger: "messaging" } });
       await expect(reply("external")).rejects.toMatchObject({ code: "CONFLICT" });
       await system.run.update({ where: { id: parent.runId }, data: { trigger } });
-      // A helper reads only the reply's words, so a share is refused, not dropped.
-      await expect(reply("shared", "An article")).rejects.toMatchObject({ code: "BAD_REQUEST" });
       expect((await reply("first")).runIds).toEqual([helper.id]);
       expect((await reply("first")).runIds).toEqual([helper.id]);
+      // A share reaches the helper marked as one, with or without a line of their own.
+      expect((await reply("shared", "An article")).runIds).toEqual([helper.id]);
+      expect((await reply("alone", "A page", "")).runIds).toEqual([helper.id]);
       const claimed = await runAsSystem("claim helper reply", () =>
         claimSteering(system, {
           threadId: thread.id,
@@ -220,10 +222,14 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
           seenIds: [],
         }),
       );
-      expect(claimed.map((item) => item.text)).toEqual(["stop"]);
+      expect(claimed.map((item) => item.text)).toEqual([
+        "stop",
+        `stop\n${sharedTextNote("An article")}`,
+        sharedTextNote("A page"),
+      ]);
       await system.run.update({ where: { id: helper.id }, data: { status: "waiting_input" } });
       await expect(reply("paused")).rejects.toMatchObject({ code: "CONFLICT" });
-      expect(await system.message.count({ where: { replyToMessageId: card.id } })).toBe(1);
+      expect(await system.message.count({ where: { replyToMessageId: card.id } })).toBe(3);
       expect((await system.run.findUniqueOrThrow({ where: { id: parent.runId } })).status).toBe(
         "queued",
       );

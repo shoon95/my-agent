@@ -162,17 +162,26 @@ describe.skipIf(!databaseAvailable)("text shared from another app", () => {
       await fresh();
 
       // Shared while a turn that then fails was busy, it starts one whose task is a fixed prompt.
-      const [opened, busy] = [deferred(), deferred()];
-      hold = { opened: opened.resolve, until: busy.promise };
-      chat = [{ type: "error", status: 400, message: "" }, email()];
-      await send({ text: "Plan my week." });
-      await opened.promise;
-      await send({ text: SHARED, sharedFrom: 0 });
-      reviews.length = 0;
-      busy.resolve();
-      expect((await settled({ botId, trigger: "follow_up" })).status).toBe("waiting_input");
-      expect(reviews).toEqual([]);
-      await fresh();
+      // A file sent after it is that turn's own message, and says nothing either.
+      const { id: file } = await rpc<{ id: string }>("artifacts/create", {
+        ...{ botId, name: "a.txt", mimeType: "text/plain", contentBase64: "aGk=" },
+      });
+      let followUp = "";
+      for (const waiting of [[], [{ artifactIds: [file] }]]) {
+        const [opened, busy] = [deferred(), deferred()];
+        hold = { opened: opened.resolve, until: busy.promise };
+        chat = [{ type: "error", status: 400, message: "" }, email()];
+        await send({ text: "Plan my week." });
+        await opened.promise;
+        for (const message of [{ text: SHARED, sharedFrom: 0 }, ...waiting]) await send(message);
+        reviews.length = 0;
+        busy.resolve();
+        const next = await settled({ botId, trigger: "follow_up", id: { not: followUp } });
+        expect(next.status).toBe("waiting_input");
+        expect(reviews).toEqual([]);
+        followUp = next.id;
+        await fresh();
+      }
 
       // Shared while a turn works, it joins that turn marked the same way.
       const [working, added] = [deferred(), deferred()];

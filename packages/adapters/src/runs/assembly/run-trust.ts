@@ -178,10 +178,17 @@ export function createRunTrustLoaders(
     })();
     return sentBlocksPromise;
   };
-  const loadSharedTexts = async () =>
-    ((await loadSentBlocks()) ?? []).flatMap((block) =>
+  // What they shared with this run: in its message, and in any that waited for it or joined it.
+  const loadSharedTexts = async () => {
+    const joined = await deps.prisma.steeringMessage.findMany({
+      where: { runId, claimedAt: { not: null }, message: { authorUserId: run.userId } },
+      select: { message: { select: { id: true, blocks: true } } },
+    });
+    const blocks = joined.flatMap(({ message }) => storedMessageBlocks(message));
+    return [...((await loadSentBlocks()) ?? []), ...blocks].flatMap((block) =>
       block.kind === "text" && block.shared ? [block.text] : [],
     );
+  };
   const startingOwnerWords = async () => {
     const sentBlocks = await loadSentBlocks();
     if (sentBlocks) return ownerText(sentBlocks);

@@ -17,12 +17,13 @@ const sent = [
   { kind: "text", text: SHARED, shared: true },
 ];
 
-function trust(trigger: string, blocks: unknown[]) {
+function trust(trigger: string, blocks: unknown[], joined: unknown[] = []) {
   const message = { id: "m", role: "user", authorUserId: "me", threadId: "t", blocks };
   const run = { trigger: "user", threadId: "t", delegatedFromRunId: null, sourceMessage: message };
   const prisma = {
     message: { findMany: async () => [] },
     externalEffect: { findMany: async () => [] },
+    steeringMessage: { findMany: async () => [{ message: { id: "j", blocks: joined } }] },
     run: { findFirst: async () => run },
   };
   const delegated = trigger === "helper";
@@ -55,6 +56,12 @@ describe("text shared from another app", () => {
     expect(await loaders.loadOwnerWords()).toBe(SHARED);
     expect(await loaders.loadSharedUrls()).toEqual([]);
     expect([...(await loaders.loadTrustedSites())]).toEqual(["example.test"]);
+  });
+
+  it("counts what waited for the run or joined it, not only its own message", async () => {
+    const loaders = trust("follow_up", [], sent);
+    expect(await loaders.loadSharedTexts()).toEqual([SHARED]);
+    expect(await loaders.loadSharedUrls()).toEqual([LINK]);
   });
 
   it("turns on no skill, while the person's own line still does", () => {

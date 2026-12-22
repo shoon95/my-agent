@@ -38,8 +38,7 @@ export async function sendHelperReply(
   },
 ) {
   if (
-    !input.text?.trim() ||
-    input.sharedText ||
+    !(input.text?.trim() || input.sharedText) ||
     input.artifactIds?.length ||
     input.mentions?.length ||
     withRoutines ||
@@ -104,7 +103,7 @@ export async function sendHelperReply(
     }))
   )
     throw new ClientError("CONFLICT", "You can only reply to helpers started in this chat.");
-  const blocks = buildUserMessageBlocks(input.text, []);
+  const blocks = buildUserMessageBlocks(input.text, [], input.sharedText);
   const message = await createThreadMessageInTransaction(tx, {
     threadId: target.threadId,
     role: "user",
