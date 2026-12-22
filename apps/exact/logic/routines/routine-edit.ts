@@ -12,6 +12,7 @@ import {
   ROUTINE_SCHEDULE_TIMES,
   ROUTINE_WATCH_DEFAULT_MINUTES,
   routineCopy,
+  routineFinished,
   routineNeedsOneShotArm,
   routineScheduleUsesTime,
 } from "@rakazo/core/routine-presets";
@@ -45,16 +46,6 @@ function summary(routine: Routine): string {
   return parts.length ? parts.join(", ") : "No trigger";
 }
 
-/** A one-time routine that already ran cannot run again, so it has no switch to turn back on. */
-function finishedOneShot(routine: Routine): boolean {
-  return (
-    !routine.active &&
-    isOneShotRoutineCrons(routine.crons) &&
-    !routine.nextRunAt &&
-    Boolean(routine.lastRunAt)
-  );
-}
-
 function ownerName(routine: Routine): string {
   return routine.runsAs && !routine.runsAs.isViewer ? routine.runsAs.name : "";
 }
@@ -68,7 +59,7 @@ export function routineRow(routine: Routine): Result<"routines">[number] {
     summary: summary(routine),
     owner: ownerName(routine),
     model: routine.modelProvider && routine.modelId ? routine.modelId : "",
-    canToggle: !finishedOneShot(routine) && (!needsRunTime || routine.editable !== false),
+    canToggle: !routineFinished(routine) && (!needsRunTime || routine.editable !== false),
     needsRunTime,
     activeRunId: routine.activeRunId ?? "",
   };

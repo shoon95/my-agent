@@ -14,7 +14,9 @@ import {
   isOneShotRoutineCrons,
   routineCanEnd,
   routineCopy,
+  routineFinished,
   routineMessagingApp,
+  routineNeedsOneShotArm,
   wallClock,
 } from "@rakazo/core";
 import { routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
@@ -26,6 +28,7 @@ import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { RoutineEmailTrigger } from "../components/routines/routine-email-trigger";
 import { RoutineEndDate } from "../components/routines/routine-end-date";
+import { RoutineNewTime } from "../components/routines/routine-new-time";
 import { RoutineScheduleEditor } from "../components/routines/routine-schedule-editor";
 import { RoutineSuggestions } from "../components/routines/routine-suggestions";
 import { RoutinesPause, useRoutinePause } from "../components/routines/routines-pause";
@@ -51,6 +54,7 @@ import type { RoutineWebTrigger } from "../lib/routines/routine";
 import { deviceTimeZone, routineTriggerRows, routineWebTriggers } from "../lib/routines/routine";
 import type { MobileRoutineDraft } from "../lib/routines/routine-draft";
 import {
+  defaultRunAt,
   draftWebTriggers,
   routineDraftChanged,
   routineDraftEventTriggered,
@@ -71,7 +75,7 @@ export default function RoutineDetail() {
   const sideInsets = useSideInsets();
   const tokens = useMobileTokens();
   const { t } = useLingui();
-  const { botId, botName, routineId, origin, copyOf, suggestion } = useLocalSearchParams<{
+  const { botId, botName, routineId, origin, copyOf, suggestion, newTime } = useLocalSearchParams<{
     botId?: string;
     botName?: string;
     routineId?: string;
@@ -80,6 +84,8 @@ export default function RoutineDetail() {
     copyOf?: string;
     /** A new routine whose form starts filled in from this suggestion. */
     suggestion?: string;
+    /** Set when its switch was turned on and it first needs a new time. */
+    newTime?: string;
   }>();
   const router = useRouter();
   const deletionContext = useMemo(() => ({ active: false }), [botId, routineId]);
@@ -99,7 +105,7 @@ export default function RoutineDetail() {
     readSinceShown,
     failedSinceShown,
   } = useBotRoutines(botId ?? "");
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<false | "edit" | "newTime">(newTime ? "newTime" : false);
   const routine = routines?.find((item) => item.id === routineId) ?? null;
   const copySource = (copyOf && routines?.find((item) => item.id === copyOf)) || null;
   const template = copySource
@@ -138,6 +144,7 @@ export default function RoutineDetail() {
           routine={routine}
           template={template}
           suggestion={suggestion}
+          turningOn={editing === "newTime"}
           onCancel={() => setEditing(false)}
           onSaved={(saved) => {
             if (creating) router.setParams({ routineId: saved.id });
@@ -154,7 +161,8 @@ export default function RoutineDetail() {
           routine={routine}
           editable={editable}
           showConversation={origin !== "profile"}
-          onEdit={() => setEditing(true)}
+          onEdit={() => setEditing("edit")}
+          onNewTime={() => setEditing("newTime")}
           onCopy={() =>
             router.push({
               pathname: "/routine",
@@ -175,6 +183,7 @@ function RoutineView({
   editable,
   showConversation,
   onEdit,
+  onNewTime,
   onCopy,
 }: {
   botId: string;
@@ -184,6 +193,8 @@ function RoutineView({
   editable: boolean;
   showConversation: boolean;
   onEdit: () => void;
+  /** Turns on a one-time routine that needs a new time first. */
+  onNewTime: () => void;
   onCopy: () => void;
 }) {
   const tokens = useMobileTokens();
@@ -253,16 +264,20 @@ function RoutineView({
       />
       {pausedAll ? <RoutinesPause pause={pausedAll} /> : null}
       <SettingsGroup>
-        <SettingsSwitch
-          key="active"
-          label={t`Active`}
-          value={routine.active}
-          onChange={(active) =>
-            setRoutineActive(botId, routine, active, (cause) =>
-              Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
-            )
-          }
-        />
+        {routineFinished(routine) ? null : (
+          <SettingsSwitch
+            key="active"
+            label={t`Active`}
+            value={routine.active}
+            onChange={(active) =>
+              active && editable && routineNeedsOneShotArm(routine, routine.crons)
+                ? onNewTime()
+                : setRoutineActive(botId, routine, active, (cause) =>
+                    Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
+                  )
+            }
+          />
+        )}
         {routine.runsAs && !routine.runsAs.isViewer ? (
           <SettingsRow key="owner" title={t`Owner`} value={routine.runsAs.name} />
         ) : null}
@@ -369,6 +384,7 @@ function RoutineEditor({
   routine,
   template,
   suggestion,
+  turningOn,
   onCancel,
   onSaved,
   onDeleted,
@@ -380,6 +396,8 @@ function RoutineEditor({
   template: Routine | null;
   /** For a new routine: the ID of the suggestion that fills it in. */
   suggestion: string | undefined;
+  /** Saving also turns the routine on, at a new time. */
+  turningOn: boolean;
   onCancel: () => void;
   onSaved: (routine: Routine) => void;
   onDeleted: () => void;
@@ -389,6 +407,9 @@ function RoutineEditor({
   // The routine as it was when Edit opened; a save sends only what changed since.
   const [base] = useState(routine);
   const [draft, setDraft] = useState<MobileRoutineDraft>(() => {
+    if (base && turningOn && routineNeedsOneShotArm(base, base.crons)) {
+      return { ...draftFromRoutine(base), active: true, runAt: defaultRunAt(base.onceAt) };
+    }
     const source = base ?? template;
     if (source) return draftFromRoutine(source);
     const picked = routineSuggestions().find(({ id }) => id === suggestion);
@@ -444,7 +465,9 @@ function RoutineEditor({
           ? t`Name this routine.`
           : request.error === "prompt"
             ? t`Write what this routine should do.`
-            : t`Add a trigger to run this routine.`,
+            : request.error === "runAt"
+              ? t`Run time must be in the future.`
+              : t`Add a trigger to run this routine.`,
       );
       return;
     }
@@ -600,6 +623,13 @@ function RoutineEditor({
       />
       {saveError ? (
         <Text style={{ color: tokens.destructive, fontSize: 15 }}>{saveError}</Text>
+      ) : null}
+      {draft.runAt ? (
+        <RoutineNewTime
+          value={draft.runAt}
+          passed={base?.unused?.reason === "missed" || base?.unused?.reason === "past"}
+          onChange={(runAt) => update({ runAt })}
+        />
       ) : null}
       {/* Gone once anything is filled in, so picking one never replaces what the person wrote. */}
       {source || dirty ? null : (

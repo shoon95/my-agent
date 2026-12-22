@@ -4030,6 +4030,10 @@ msgstr "서비스 선택"
 msgid "Choose Same network to pair a phone on trusted Wi-Fi over plain HTTP."
 msgstr "신뢰할 수 있는 Wi-Fi에서 일반 HTTP로 휴대전화를 페어링하려면 '같은 네트워크'를 선택하세요."
 
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Choose when it runs."
+msgstr "언제 실행할지 골라 주세요."
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Choose where you installed Rakazo."
 msgstr "Rakazo를 설치한 곳을 선택하세요."
@@ -7302,6 +7306,7 @@ msgstr "데이터"
 msgid "Data"
 msgstr "데이터"
 
+#: apps/mobile/components/routines/routine-new-time.tsx
 #: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
@@ -10000,6 +10005,10 @@ msgstr "공유 링크가 더 이상 작동하지 않고 채팅의 카드는 삭�
 #: apps/mobile/lib/routines/routine.ts
 msgid "Its time has passed"
 msgstr "정한 시각이 지났어요"
+
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Its time has passed. Choose a new one."
+msgstr "시각이 지났어요. 새 시각을 골라 주세요."
 
 #: apps/mobile/lib/routines/routine.ts
 msgid "Its time passed while routines were paused"
@@ -15036,6 +15045,7 @@ msgstr "API 컨테이너에서 이 명령을 실행한 다음 설정을 다시 �
 msgid "Run this routine?"
 msgstr "이 자동 실행을 실행할까요?"
 
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/shell/use-routine-editor.ts
 msgid "Run time must be in the future."
 msgstr "실행 시간은 미래여야 합니다."
@@ -18058,6 +18068,7 @@ msgstr "넥타이"
 msgid "Time"
 msgstr "시간"
 
+#: apps/mobile/components/routines/routine-new-time.tsx
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "Time of day"

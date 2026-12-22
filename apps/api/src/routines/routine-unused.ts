@@ -1,5 +1,10 @@
 import type { Actor, UnusedRoutine } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, isOneShotRoutineCrons, ONCE_ROUTINE_CRON } from "@rakazo/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  isOneShotRoutineCrons,
+  ONCE_ROUTINE_CRON,
+  oneShotRan,
+} from "@rakazo/core";
 import type { PrismaClient, RoutinePause } from "@rakazo/db";
 import {
   IsolationError,
@@ -36,8 +41,7 @@ export function routineUnusedReason(
     const { onceAt, lastRunAt } = routine;
     // A time still ahead counts even for one that ran before: chat can set it again.
     if (onceAt && onceAt > now) return null;
-    const ran = onceAt && lastRunAt && lastRunAt >= onceAt;
-    if (onceAt && !ran && inRoutinePause(pause, onceAt)) return "missed";
+    if (onceAt && !oneShotRan(routine) && inRoutinePause(pause, onceAt)) return "missed";
     if (onceAt || lastRunAt) return "past";
   }
   if (routine.endsAt && routine.endsAt <= now) return "ended";

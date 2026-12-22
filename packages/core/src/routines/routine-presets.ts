@@ -28,6 +28,7 @@ export {
   routineDraftEndsAt,
   routineEndUpdate,
   routineEventTriggered,
+  routineFinished,
   routineNeedsOneShotArm,
   routineRepeats,
 } from "./routine-draft.js";

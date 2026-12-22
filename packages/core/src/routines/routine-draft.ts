@@ -28,11 +28,34 @@ export type RoutineDraft = {
 export const ROUTINE_DEFAULT_NAME = "Routine";
 export const ROUTINE_DEFAULT_PROMPT = "Check in.";
 
-export function routineNeedsOneShotArm(
-  routine: Pick<Routine, "nextRunAt" | "lastRunAt">,
-  crons: string[],
+/** How far ahead of its time a routine may start, so that `lastRunAt` can fall just short of it. */
+export const ROUTINE_EARLY_START_MS = 1_000;
+
+type RoutineTime = Date | string | null | undefined;
+/** `onceAt` is the time a one-time routine was last set for, kept once that time is used or off. */
+type OneShotTimes = { nextRunAt: RoutineTime; lastRunAt: RoutineTime; onceAt?: RoutineTime };
+
+/** Whether a one-time routine ran at the time it was last set for, not only at an earlier one. */
+export function oneShotRan({ onceAt, lastRunAt }: Omit<OneShotTimes, "nextRunAt">): boolean {
+  if (!lastRunAt || !onceAt) return Boolean(lastRunAt);
+  return new Date(lastRunAt).getTime() + ROUTINE_EARLY_START_MS >= new Date(onceAt).getTime();
+}
+
+/** Whether turning on this one-time routine takes a new run time. */
+export function routineNeedsOneShotArm(routine: OneShotTimes, crons: string[]): boolean {
+  return isOneShotRoutineCrons(crons) && !routine.nextRunAt && !oneShotRan(routine);
+}
+
+/** Whether a one-time routine is done: only chat can set it again, so it has no switch. */
+export function routineFinished(
+  routine: OneShotTimes & { active: boolean; crons: string[] },
 ): boolean {
-  return isOneShotRoutineCrons(crons) && !routine.nextRunAt && !routine.lastRunAt;
+  return (
+    !routine.active &&
+    isOneShotRoutineCrons(routine.crons) &&
+    !routine.nextRunAt &&
+    oneShotRan(routine)
+  );
 }
 
 export function emptyRoutineDraft(): RoutineDraft {

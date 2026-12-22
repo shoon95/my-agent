@@ -276,10 +276,12 @@ it("keeps the switch and delete for a routine only its owner can change", () => 
   expect(colour(swift.toggles[0]!.modifiers ?? [], "disabled")).toBeUndefined();
 });
 
-it("leads to the routines to clean up", () => {
+it("leads to the routines to clean up, and gives a one-time routine that ran no switch", () => {
   const onCleanUp = vi.fn();
+  const done = { active: false, crons: ["@once"], lastRunAt: "2026-10-01T09:00:00.000Z" };
   const unused = { reason: "past" as const, updatedAt: "2026-10-01T09:00:00.000Z" };
-  render({ routines: [routine("r1", "Call the bank", { active: false, unused })], onCleanUp });
+  render({ routines: [routine("r1", "Call the bank", { ...done, unused })], onCleanUp });
+  expect(swift.toggles).toHaveLength(0);
   expect(container.textContent).toContain("1 routine to clean up");
   swift.buttons.at(-1)!.onPress!();
   expect(onCleanUp).toHaveBeenCalledOnce();

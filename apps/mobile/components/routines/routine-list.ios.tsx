@@ -31,6 +31,7 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { routineFinished } from "@rakazo/core";
 import { PlatformColor, StyleSheet } from "react-native";
 import { native, useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { routineRowDetail, routineRowLabel } from "../../lib/routines/routine";
@@ -126,16 +127,18 @@ export function RoutineList({
                         ) : null}
                       </VStack>
                     </Button>
-                    <Toggle
-                      isOn={routine.active}
-                      label={switchLabel}
-                      onIsOnChange={(active) => onToggle(routine, active)}
-                      modifiers={[
-                        toggleStyle("switch"),
-                        labelsHidden(),
-                        accessibilityLabel(switchLabel),
-                      ]}
-                    />
+                    {routineFinished(routine) ? null : (
+                      <Toggle
+                        isOn={routine.active}
+                        label={switchLabel}
+                        onIsOnChange={(active) => onToggle(routine, active)}
+                        modifiers={[
+                          toggleStyle("switch"),
+                          labelsHidden(),
+                          accessibilityLabel(switchLabel),
+                        ]}
+                      />
+                    )}
                   </HStack>
                 </VStack>
                 {canDelete ? (

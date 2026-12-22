@@ -138,9 +138,17 @@ it("offers no switch to restart a one-shot that already ran", async () => {
     crons: ["@once"],
     lastRunAt: "2026-11-16T09:00:00.000Z",
   };
-  await render({ routines: [done] });
-  const toggle = container.querySelector('[aria-label="Turn Routine 1 on or off"]');
-  expect(toggle?.hasAttribute("data-disabled")).toBe(true);
+  // Set again since it ran, for a time it missed.
+  const missed = {
+    ...done,
+    id: "routine-2",
+    name: "Routine 2",
+    onceAt: "2026-11-17T09:00:00.000Z",
+  };
+  await render({ routines: [done, missed] });
+  const toggle = (name: string) =>
+    container.querySelector(`[aria-label="Turn ${name} on or off"]`)?.hasAttribute("data-disabled");
+  expect([toggle("Routine 1"), toggle("Routine 2")]).toEqual([true, false]);
 });
 
 it("names a routine's owner only when it is another member's", async () => {
