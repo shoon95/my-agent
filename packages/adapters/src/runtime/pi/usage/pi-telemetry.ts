@@ -4,15 +4,20 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 
 const current = new AsyncLocalStorage<{ span: TelemetryContext; omitContent: boolean }>();
 // A one-time position can recur in later model prompts, answers and tool arguments.
-export function omitRunContent(request: { tools?: readonly { name: string }[] }) {
-  return request.tools?.some((tool) => tool.name === "get_current_location") ?? false;
+export function omitRunContent(request: {
+  omitContent?: true;
+  tools?: readonly { name: string }[];
+}) {
+  return Boolean(
+    request.omitContent || request.tools?.some((tool) => tool.name === "get_current_location"),
+  );
 }
 
 let exporter: Promise<{ context: TelemetryContext; shutdown(): Promise<void> }> | undefined;
 
 /** Disabled deployments never load or initialize the OTel SDK. */
 export async function withPiTelemetry<T>(
-  request: Pick<AgentRunRequest, "botId" | "runId" | "routineId"> & {
+  request: Pick<AgentRunRequest, "botId" | "runId" | "routineId" | "omitContent"> & {
     tools?: readonly { name: string }[];
   },
   work: (span?: TelemetrySpan) => Promise<T>,
