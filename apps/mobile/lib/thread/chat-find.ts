@@ -4,6 +4,7 @@ import {
   isAbandonedRequest,
   normalizeSpaceSearchQuery,
   selectableMessageText,
+  threadWindowMessages,
 } from "@rakazo/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isServerReachable, rpc, subscribeServerReachable } from "../api/api";
@@ -16,7 +17,7 @@ const SEARCH_DELAY_MS = 250;
 export type ChatFindProps = {
   target: { botId?: string; groupId?: string; sideThreadId?: string };
   history: ThreadHistory;
-  /** Searched in place of the whole chat when the server cannot be asked. */
+  /** Its open page is searched in place of the whole chat when the server cannot be asked. */
   loadedMessages: readonly MobileMessage[];
   readingMessageId: () => string | null;
   openMessage: (messageId: string) => void;
@@ -65,6 +66,7 @@ export function useChatFind({
 
   useEffect(() => {
     setFound(null);
+    searchedAgain.current = false;
     return () => search.current?.abort();
   }, [sought]);
 
@@ -72,12 +74,18 @@ export function useChatFind({
 
   // Searches the whole chat once the lost connection is back. Only once for each query: when just
   // the search fails, every other request that gets through says the connection is back.
-  const searchedAgain = useRef<string | null>(null);
+  const searchedAgain = useRef(false);
   useEffect(() => {
-    if (!reachable || found?.loadedOnly !== "offline" || searchedAgain.current === sought) return;
-    searchedAgain.current = sought;
+    if (!reachable || found?.loadedOnly !== "offline" || searchedAgain.current) return;
+    searchedAgain.current = true;
     void find();
-  }, [reachable]);
+  }, [reachable, found?.loadedOnly]);
+
+  /** Not the latest messages past a gap: opening one drops the page on screen. */
+  function openPage() {
+    const newerCursor = history.pinnedAroundRef.current?.newerCursor ?? null;
+    return threadWindowMessages(latest.current.loadedMessages, newerCursor);
+  }
 
   async function find() {
     search.current?.abort();
@@ -88,7 +96,7 @@ export function useChatFind({
     const matches = await rpc("threads/find", { ...target, q: sought }, { signal }).then(
       ({ messageIds, more }): Matches => ({ ids: messageIds, more }),
       (error: unknown): Matches => ({
-        ids: loadedMatches(latest.current.loadedMessages, sought),
+        ids: loadedMatches(openPage(), sought),
         more: false,
         // A timeout while connected is a slow search, which every reconnect would repeat.
         loadedOnly:

@@ -14,6 +14,7 @@ import { NativeSymbol } from "../native/native-symbol";
 export function useChatFindBar(threadKey: string | undefined) {
   const [openIn, setOpenIn] = useState<string | null>(null);
   const [findBarHeight, setFindBarHeight] = useState(0);
+  useEffect(() => () => setOpenIn(null), [threadKey]);
   function renderFindBar(props: Omit<ComponentProps<typeof ChatFindBar>, "onHeight" | "onClose">) {
     if (!threadKey || openIn !== threadKey) return null;
     return (

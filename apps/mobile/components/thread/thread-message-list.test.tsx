@@ -28,11 +28,7 @@ const native = vi.hoisted(() => ({
   back: null as (() => boolean) | null,
 }));
 const link = vi.hoisted(() => ({ up: true, changed: () => {} }));
-const scope = vi.hoisted(() => ({
-  spaceId: "space-1",
-  sessionGeneration: 1,
-  selectionId: "space-1",
-}));
+const scope = vi.hoisted(() => ({ spaceId: "one", sessionGeneration: 1, selectionId: "one" }));
 
 vi.mock("react-native", async () => {
   const { createElement, useEffect, useImperativeHandle } = await import("react");
@@ -54,12 +50,8 @@ vi.mock("react-native", async () => {
         return native.os;
       },
     },
-    Pressable: (props: { accessibilityLabel: string; disabled: boolean; onPress: () => void }) =>
-      createElement("button", {
-        "aria-label": props.accessibilityLabel,
-        disabled: props.disabled,
-        onClick: props.onPress,
-      }),
+    Pressable: ({ accessibilityLabel, disabled, onPress }: Record<string, never>) =>
+      createElement("button", { "aria-label": accessibilityLabel, disabled, onClick: onPress }),
     ScrollView: (props: Record<string, unknown> & { children?: ReactNode; ref?: Ref<unknown> }) => {
       native.scroll = props;
       useImperativeHandle(props.ref, () => ({
@@ -93,7 +85,7 @@ vi.mock("../../lib/api/api", () => ({
     return () => undefined;
   },
   rpc: vi.fn(),
-  selectedSpaceId: () => "space-1",
+  selectedSpaceId: () => scope.spaceId,
 }));
 vi.mock("../../lib/api/api-live", () => ({ subscribeThread: () => new Promise(() => undefined) }));
 vi.mock("../../lib/api/session", () => ({ currentSessionGeneration: () => 1 }));
@@ -421,18 +413,13 @@ function readBack(top: string) {
   const list = native.flat as unknown as ThreadListScroll["liveListHandlers"] & ListProps;
   const size = { contentSize: { height: 4000 }, layoutMeasurement: { height: 300 } };
   const at = (y: number) => ({ nativeEvent: { contentOffset: { y }, ...size } }) as never;
-  const newestFirst = shown().ids.reverse();
-  const viewableItems = newestFirst.map((id, index) => ({
-    index,
-    item: { kind: "message", message: { id } },
-  }));
-  const first = newestFirst.indexOf(top);
+  const ids = shown().ids.reverse();
+  const rows = ids.map((id, index) => ({ index, item: { kind: "message", message: { id } } }));
+  const first = ids.indexOf(top);
   act(() => {
     list.onScrollBeginDrag(at(0));
     list.onScroll(at(500));
-    list.onViewableItemsChanged({
-      viewableItems: viewableItems.slice(first - 1, first + 1),
-    } as never);
+    list.onViewableItemsChanged({ viewableItems: rows.slice(first - 1, first + 1) } as never);
   });
 }
 
@@ -496,8 +483,10 @@ describe("find in chat", () => {
     expect(native.back).not.toBeNull();
     act(() => root.render(createElement(Chat, { focused: false })));
     expect(native.back).toBeNull();
-    act(() => root.render(createElement(Chat, { botId: "bot-2" })));
-    expect(bar()).toBeNull();
+    for (const botId of ["bot-2", "bot-1"]) {
+      act(() => root.render(createElement(Chat, { botId })));
+      expect(bar()).toBeNull();
+    }
   });
 
   it.each([
@@ -545,6 +534,17 @@ describe("find in chat", () => {
     expect(bar()).toBe(`1/1 ${lost}`);
   });
 
+  it("keeps to the open page without a connection, as it could not load that page again", async () => {
+    await act(async () => screen.openMessage("m41"));
+    vi.mocked(rpc).mockImplementation(offline as never);
+    await find("회의");
+    expect(`${shown().at} ${bar()}`).toContain("m41 1/2");
+    await press("Previous match");
+    expect(shown().at).toBe("m21");
+    await press("Close");
+    expect(shown().at).toBe("m41");
+  });
+
   it("searches the whole chat once the connection is back, and stays at the match on screen", async () => {
     vi.mocked(rpc).mockImplementation(offline as never);
     await setLink(false);
@@ -564,6 +564,7 @@ describe("find in chat", () => {
 
   it("searches again only once while the server keeps failing", async () => {
     vi.mocked(rpc).mockImplementation(offline as never);
+    await setLink(false);
     await find("회의");
     vi.mocked(rpc).mockClear();
     // Other requests get through, and each one says the server is back.
@@ -572,6 +573,18 @@ describe("find in chat", () => {
       await setLink(true);
     }
     expect(rpc).toHaveBeenCalledTimes(1);
+    // A new search gets its own try, also when the connection is back before the broken one ends.
+    await setLink(false);
+    await find("할일");
+    const broken = deferred<never>();
+    vi.mocked(rpc)
+      .mockImplementation(server as never)
+      .mockReturnValueOnce(broken.promise);
+    await find("회의");
+    await setLink(true);
+    broken.reject(new TypeError("Network request failed"));
+    await settle();
+    expect(bar()).toBe("1/3");
   });
 
   it("drops the answer to a query that has since changed", async () => {
@@ -588,28 +601,12 @@ describe("find in chat", () => {
 
 it("finds the row of a reaction folded away with the peer reply it is on", () => {
   const received = { fromBotId: "bot-3", fromBotName: "Coder", text: "Check this." };
+  const peer = { role: "bot", runId: "run-peer" } as const;
+  const text = (text: string) => [{ kind: "text" as const, text }];
   const messages: MobileMessage[] = [
-    {
-      id: "received",
-      seq: 1,
-      role: "bot",
-      runId: "run-peer",
-      blocks: [{ kind: "bot_message_received", ...received }],
-    },
-    {
-      id: "reply",
-      seq: 2,
-      role: "bot",
-      runId: "run-peer",
-      blocks: [{ kind: "text", text: "확인했어요" }],
-    },
-    {
-      id: "reaction",
-      seq: 3,
-      role: "user",
-      replyToMessageId: "reply",
-      blocks: [{ kind: "text", text: "👍" }],
-    },
+    { ...peer, id: "received", seq: 1, blocks: [{ kind: "bot_message_received", ...received }] },
+    { ...peer, id: "reply", seq: 2, blocks: text("확인했어요") },
+    { id: "reaction", seq: 3, role: "user", replyToMessageId: "reply", blocks: text("👍") },
   ];
   expect(transcriptRow(messages, "reaction")).toEqual({ messageId: "reply", markerId: "received" });
 });
