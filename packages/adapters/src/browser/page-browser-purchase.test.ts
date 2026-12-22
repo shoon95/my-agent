@@ -1019,3 +1019,381 @@ describe("a key on the screen", () => {
     ]);
   });
 });
+
+describe("Korean checkouts", () => {
+  // jsdom has no layout, so a line break in a label or a page is written as one here.
+  const button = (label: string, attributes = "") =>
+    `<button type="button" ${attributes}>${label}</button>`;
+  const ask = (html: string, selector = "button, a") => {
+    const { helper, win } = page(html);
+    return helper.purchaseOfNode(win.document.querySelector(selector)!);
+  };
+  const reason = (label: string) => ask(button(label))?.reason;
+
+  // Look-alikes side by side: the left one commits the user, the right one only looks, picks or moves on.
+  it.each([
+    ["결제하기", "결제수단 선택"],
+    ["결제", "결제 내역"],
+    ["결 제", "결 과"],
+    ["이 체 하 기", "이체 결과"],
+    ["29,900원 결제하기", "29,900원 상품 보기"],
+    ["₩29,900 결제하기", "₩29,900 할인쿠폰 받기"],
+    ["총 29,900원 결제하기", "총 결제금액 보기"],
+    ["결제하기 (29,900원)", "결제하기 전 확인사항"],
+    ["🔒 결제하기 >", "결제하기 버튼이 눌리지 않아요"],
+    ["동의하고 결제하기", "약관 동의하기"],
+    ["위 내용을 확인했으며 결제에 동의합니다", "결제 후 이용하기"],
+    ["확인 및 결제", "결제 정보 확인"],
+    ["카카오페이로 결제하기", "카카오페이"],
+    ["신용카드 결제", "계좌이체"],
+    ["결제하고 이용하기", "결제 페이지로 이동"],
+    ["결제 요청", "결제 취소"],
+    ["결제를 진행합니다", "결제가 진행됩니다"],
+    ["정기결제 등록하기", "정기결제"],
+    ["월 9,900원 결제", "월간 결제"],
+    ["지금 결제할게요", "나중에 결제하기"],
+    ["바로 결제", "나중에 결제"],
+    ["재결제", "미결제"],
+    ["지금 예약하고 나중에 결제하기", "카드로 결제하고 쌓은 포인트를 확인해 보세요"],
+    ["바로결제", "간편결제"],
+    ["주문하기", "주문 내역"],
+    ["주문하기(3)", "주문 (3)"],
+    ["주문 완료하기", "주문/배송 조회"],
+    ["주문확정", "주문 취소"],
+    ["주문서 제출하기", "주문서로 이동"],
+    ["로그인 후 주문", "최근 주문"],
+    ["바로구매", "장바구니 담기"],
+    ["구매하기", "구매하기 좋은 시간"],
+    ["네이버페이 구매하기", "구매하러 가기"],
+    ["구매하기 BUY NOW", "구매 가이드"],
+    ["구매확정", "구매 문의"],
+    ["티켓 구매", "1,204명 구매"],
+    ["예약하기", "예약 내역"],
+    ["객실 예약", "내 예약"],
+    ["예약 요청하기", "예약 변경하기"],
+    ["송금하기", "송금 내역"],
+    ["이체 실행", "자동이체"],
+    ["50,000원 보내기", "보내기"],
+    ["입찰하기", "입찰 기록"],
+    ["구독하기 9,900/월", "구독하기"],
+    ["120,000원 예매하기", "예매하기"],
+    ["월 4,990원으로 시작하기", "10,000원 할인쿠폰 받고 시작하기"],
+  ])("asks before %s but not before %s", (asks, quiet) => {
+    expect(reason(asks)).toBe("final_step");
+    expect(reason(quiet)).toBeUndefined();
+  });
+
+  it("asks whatever note stands beside the step", () => {
+    for (const label of [
+      "결제하기\n최대 1,200P 적립",
+      "결제하기\n페이지 이동",
+      "결제\n카드 할인 받기",
+      "결제 | 카드 할인 받기",
+      "결제 3개월 무이자",
+      "결제 (카드 할인)",
+      "45,800원 주문하기\n오늘 밤 도착",
+      "45,800원 결제하기 (무이자 할부)",
+      "네이버페이로 결제하기 1% 적립",
+      "바로구매 무료배송",
+    ])
+      expect(reason(label), label).toBe("final_step");
+    // A digit alone is a badge, whichever line it is on.
+    for (const label of ["결제완료 1", "결제완료\n1"]) expect(reason(label), label).toBeUndefined();
+  });
+
+  it("reads a label however its letters are stored", () => {
+    for (const label of ["결제하기".normalize("NFD"), "결제&shy;하기", "결　제"])
+      expect(reason(label), label).toBe("final_step");
+  });
+
+  it("does not take a part of the page that also takes clicks for a button", () => {
+    const text = `${"상품 설명입니다. ".repeat(40)}\n구매하기`;
+    expect(ask(`<div onclick="close()">${text}</div>`, "div")).toBeNull();
+    expect(ask(`<div onclick="buy()">구매하기</div>`, "div")).not.toBeNull();
+    expect(ask(button(text))).not.toBeNull();
+  });
+
+  it("lets a link open another page, unless it is worded as the payment", () => {
+    const total = "<p>총 결제금액 45,800원</p>";
+    const link = (label: string, href = "/next") => `<a href="${href}">${label}</a>`;
+    const menu = ["결제", "주문/결제", "예약", "공동구매", "포인트 충전", "정기구독", "주문 확인"];
+    for (const label of menu) expect(ask(total + link(label)), label).toBeNull();
+    for (const label of ["제주 감귤 19,900원 2,314개 구매", "바다 호텔 120,000원 예약하기"])
+      expect(ask(link(label)), label).toBeNull();
+    expect(ask(link("주문하기"))).toBeNull();
+    expect(ask(total + link("주문하기"))?.amount).toBe("45,800원");
+    expect(ask(link("결제하기"))?.reason).toBe("final_step");
+    // These stay on the page and run a script, as a button does.
+    for (const href of ["#none", "#", "", "javascript:;"])
+      for (const label of ["주문하기", "이체"]) expect(ask(link(label, href)), href).not.toBeNull();
+  });
+
+  it("asks before a step that may be free only beside the money it spends", () => {
+    const steps = [
+      "보내기",
+      "예매하기",
+      "결제/발권",
+      "멤버십 가입하기",
+      "구독하기",
+      "수강 신청하기",
+    ];
+    const kinds = [
+      "정기결제 시작하기",
+      "정기결제",
+      "계좌이체",
+      "일반결제",
+      "주문 확인",
+      "3개 구매",
+    ];
+    const pages = ["이체금액 50,000원", "총 결제금액\n50,000\n원", "합계 ₩50,000"];
+    for (const label of [...steps, ...kinds]) {
+      expect(reason(label), label).toBeUndefined();
+      for (const text of pages) {
+        const purchase = ask(`<pre>${text}</pre>\n${button(label)}`);
+        expect(purchase?.amount.replace(/\D/g, ""), `${label} beside ${text}`).toBe("50000");
+      }
+      // Money whose amount cannot be read still counts; money of another time or a condition does not.
+      expect(ask(`<p>총 결제금액 50,000</p>${button(label)}`)?.amount).toBe("");
+      for (const text of ["누적 결제금액 1,200,000원", "결제금액 5만원 이상 무료배송"])
+        expect(ask(`<p>${text}</p>${button(label)}`), `${label} beside ${text}`).toBeNull();
+    }
+    const free = [
+      "교환 신청",
+      "쿠폰 신청하기",
+      "메시지 보내기",
+      "본인인증 시작하기",
+      "뉴스레터 구독하기",
+      "월간 결제",
+      "1,204명 구매",
+      "확인",
+    ];
+    for (const label of free)
+      expect(ask(`<p>총 결제금액 50,000원</p>${button(label)}`), label).toBeNull();
+  });
+
+  it("takes yes for the payment where the page or its dialog asks about one", () => {
+    const dialog = (question: string, answer: string) =>
+      ask(`<div role="dialog"><p>이체금액 50,000원</p><p>${question}</p>${button(answer)}</div>`);
+    for (const question of ["이체하시겠습니까?", "결제를 진행하시겠습니까?", "주문할까요?"])
+      for (const answer of ["확인", "예", "네, 진행할게요"])
+        expect(dialog(question, answer)?.amount, `${question} ${answer}`).toBe("50,000원");
+    expect(dialog("이체하시겠습니까?", "아니오")).toBeNull();
+    expect(dialog("이체를 취소하시겠습니까?", "확인")).toBeNull();
+    expect(ask(`<p>결제하시겠습니까?</p>${button("확인")}`)?.reason).toBe("final_step");
+    expect(ask(`<p>결제하시겠습니까?</p><dialog open>${button("확인")}</dialog>`)).toBeNull();
+  });
+
+  // Paid at once from a card on file, so no order form or total follows.
+  it.each([
+    ["월 9,900원", "구독하기", "채널 구독자 1.2만명", "구독하기"],
+    ["9,900원/월", "구독 시작하기", "제주 감귤 9,900원", "구독 시작하기"],
+    ["월 이용료\n9,900원", "멤버십 가입하기", "월 5,000원 할인", "멤버십 가입하기"],
+    ["월 구독료 9,900원", "정기구독 신청하기", "월 9,900원", "뉴스레터 구독하기"],
+    ["월 9,900원", "첫 달 무료로 시작하기", "월 9,900원", "무료로 시작하기"],
+    ["매월 10,000원", "후원하기", "12월 10,000원 모금", "후원하기"],
+    ["10,000원\n등록된 카드로 충전해요", "충전하기", "10,000원\n등록된 카드가 없어요", "충전하기"],
+    ["4,500원\n매달 자동 결제됩니다", "선물하기", "4,500원\n자동결제 관리", "선물하기"],
+    ["9,900원\n저장한 결제수단", "업그레이드", "저장한 결제수단", "업그레이드"],
+    ["충전금액 10,000원\n결제수단 신한카드 1234", "충전하기", "충전금액 10,000원", "구독하기"],
+    ["기부금액\n10,000원", "기부하기", "기부금 영수증 안내", "기부하기"],
+    ["환전할 금액 139,000원", "환전하기", "환율 1,390원", "환전하기"],
+    ["7일 뒤 월 9,900원 자동 결제", "무료 체험 시작하기", "월 9,900원", "무료 체험 시작하기"],
+  ])("beside %j asks before %s, beside %j not before %s", (paid, asks, free, quiet) => {
+    expect(ask(`<pre>${paid}</pre>\n${button(asks)}`)?.reason).toBe("final_step");
+    expect(ask(`<pre>${free}</pre>\n${button(quiet)}`)).toBeNull();
+    expect(ask(`<pre>${paid}</pre>\n<a href="/plans">${asks}</a>`)).toBeNull();
+  });
+
+  it.each([
+    ["10,000원을 충전하시겠습니까?", "10,000원 충전을 취소하시겠습니까?"],
+    ["월 9,900원에 구독하시겠습니까?", "월 9,900원 구독을 해지하시겠습니까?"],
+    ["9,900원 이용권 구독을 시작하시겠습니까?", "이 채널을 구독하시겠습니까?"],
+    ["멤버십에 가입하시겠습니까? 연 99,000원", "회원 가입하시겠습니까? 10,000원 상품권을 드려요"],
+    ["50,000원을 출금하시겠습니까?", "출금 계좌를 변경하시겠습니까?"],
+    ["10,000원을 후원할까요?", "후원 내역을 볼까요?"],
+    ["기부하시겠습니까?", "기부금 영수증을 받으시겠습니까?"],
+    ["100달러를 환전하시겠습니까?", "환전 알림을 받을까요?"],
+    ["3주를 매수하시겠습니까?", "관심 종목에 추가할까요?"],
+  ])("takes yes to %j for a payment, but not to %j", (asks, quiet) => {
+    const dialog = (question: string) => `<div role="dialog"><p>${question}</p>
+${button("확인")}</div>`;
+    expect(ask(dialog(asks))?.reason).toBe("final_step");
+    expect(ask(dialog(quiet))).toBeNull();
+  });
+
+  it("does not treat choosing a payment method, a plan or a menu as paying", () => {
+    const total = "<p>총 결제금액 45,800원</p>";
+    for (const role of ['role="radio"', 'role="tab"', 'aria-pressed="false"'])
+      for (const label of ["카카오페이로 결제하기", "신용카드 결제", "계좌이체", "바로구매"])
+        expect(ask(total + button(label, role)), `${label} ${role}`).toBeNull();
+    expect(ask(button("결제하기", 'role="tab"'))).not.toBeNull();
+    expect(ask(`<nav>${button("공동구매")}</nav>`)).toBeNull();
+    expect(ask(`${total}<nav>${button("결제")}</nav>`)).not.toBeNull();
+  });
+
+  it("leaves choices, edits and history alone on a page that takes a card, but not a vague step", () => {
+    const quiet = [
+      "결제수단 변경",
+      "다른 카드 선택",
+      "쿠폰 적용",
+      "주문자 정보 변경",
+      "주문 내역 보기",
+      "주문서로 이동",
+      "장바구니에 담기",
+      "장바구니로 돌아가기",
+      "약관 보기",
+      "수정",
+      "예약 취소",
+    ];
+    const asks = ["확인", "다음", "동의하고 계속", "카드 등록", "쿠폰 적용하고 완료"];
+    const { intent } = page(`<input autocomplete="cc-number" aria-label="Card">
+      ${[...quiet, ...asks].map((label) => button(label)).join("")}`);
+    for (const label of quiet) expect(intent(label), label).toBeNull();
+    for (const label of asks) expect(intent(label)?.reason, label).toBe("payment_page");
+  });
+
+  it("reads a button drawn as a picture by its Korean alternative text", () => {
+    const pay = '<a href="#none"><img src="pay.gif" alt="결제하기 버튼"></a>';
+    expect(ask(pay)?.label).toBe("결제하기 버튼");
+    expect(ask('<img src="cart.gif" alt="장바구니 담기" onclick="add()">', "img")).toBeNull();
+  });
+
+  it.each([
+    ["29,900원 결제하기", "29,900원"],
+    ["29,900원결제하기", "29,900원"],
+    ["29,900 원 결제하기", "29,900원"],
+    ["₩29,900 결제하기", "₩29,900"],
+    ["￦29,900 결제하기", "￦29,900"],
+    ["KRW 29,900 결제하기", "KRW 29,900"],
+    ["2만 9,900원 결제하기", "2만 9,900원"],
+    ["1억 2,000만원 이체하기", "1억 2,000만원"],
+    ["29,900원으로 결제하기", "29,900원"],
+    ["29,900원 ($21.50) 결제하기", "29,900원"],
+    ["29,900원 결제하고 3,000원 할인받기", "29,900원"],
+    ["45,800원 주문하기\n3,200원 절약했어요", "45,800원"],
+    ["Pay ₩29,900", "₩29,900"],
+    ["Pay $21.50 (₩29,900)", "$21.50"],
+    // Not what is charged, or not surely: no amount rather than a wrong one.
+    ["3,000원 할인받고 결제하기", ""],
+    ["3,000원 절약하고 구매하기", ""],
+    ["5,000원 쿠폰 적용하고 결제하기", ""],
+    ["포인트 1,200원 쓰고 결제하기", ""],
+    ["5만원 이상 결제하기", ""],
+    ["₩3만 결제하기", ""],
+    ["2 900원 결제하기", ""],
+    ["1+1 원피스 결제하기", ""],
+    ["29,900원 3,000원 결제하기", "?"],
+  ])("reads the amount of %s as %j", (label, amount) => {
+    expect(ask(button(label))?.amount).toBe(amount);
+  });
+
+  it.each([
+    ["총 결제금액 29,900원", "29,900원"],
+    ["최종 결제금액: ₩29,900", "₩29,900"],
+    ["결제하실 금액은 29,900원입니다.", "29,900원"],
+    ["결제금액\t29,900원\t할인금액\t3,000원", "29,900원"],
+    ["총 결제금액 29,900원 할인 -3,000원 (적립 299원)", "29,900원"],
+    ["총 결제금액 29,900원 (약 $21.50)", "29,900원"],
+    ["총 결제금액 US$21.50 (약 29,900원)", "$21.50"],
+    ["상품금액 26,900원 + 배송비 3,000원 = 총 결제금액 29,900원", "29,900원"],
+    ["최종 결제금액\n자세히\n(배송비 포함)\n29,900\n원", "29,900원"],
+    ["총 주문금액\t45,000원\n배송비\t+3,000원\n최종 결제\t48,000원", "48,000원"],
+    ["총 주문금액 45,000원\n배송비 +3,000원\n총 지불금액 48,000원", "48,000원"],
+    ["총 주문금액 45,000원\n배송비 +3,000원\n지불하실 금액 48,000원", "48,000원"],
+    // The name of a step or a button is not that of an amount.
+    ["1 장바구니 > 2 최종 결제 > 3 완료\n결제금액 48,000원\n최종 결제", "48,000원"],
+    ["최종 결제\n상품금액 45,000원\n합계 48,000원", "48,000원"],
+    // The most exact name wins, wherever it stands.
+    ["총 결제금액 29,900원\n결제금액 1,000원\n합계 32,900원", "29,900원"],
+    ["합계 32,900원\n결제금액 29,900원\n합계 3,000원", "29,900원"],
+    ["결제금액\n상품금액 32,900원\n합계 29,900원", "29,900원"],
+    // Parts of the order, other orders, adverts and conditions are not the total.
+    ["총 결제금액 29,900원\n포인트 결제금액 9,900원\n카드 결제금액 20,000원", "29,900원"],
+    ["총 결제금액 29,900원\n월 결제금액 (12개월) 2,491원", "29,900원"],
+    ["총 결제금액 29,900원\n제휴카드 결제 시 예상 결제금액 24,900원", "29,900원"],
+    ["총 결제금액 29,900원\n카드를 만들면 최종 결제금액 9,900원!", "29,900원"],
+    ["결제금액 29,900원\n지난 주문 2026.12.01 결제금액 9,900원", "29,900원"],
+    ["총 결제금액 29,900원\n총 결제금액이 50,000원 미만이면 배송비 3,000원", "29,900원"],
+    ["합계 29,900원\n상품 합계 32,900원\n최소 결제금액 1,000원\n결제금액의 1% 적립", "29,900원"],
+    // An exact name whose amount is not sure leaves none, not that of a looser name.
+    ["총 주문금액 26,900원\n최종 결제금액 29,900", ""],
+    ["총 주문금액 26,900원\n카드 결제금액 29,900원", ""],
+    ["총 주문금액 26,900원\n결제 예상 금액 29,900원", ""],
+    ["총 결제금액 32,900원 29,900원", ""],
+    ["총 결제금액 3,000원 할인", ""],
+    ["총 할인금액\n총 결제금액\n3,000원\n29,900원", ""],
+    ["상품금액 32,900원\n소계 35,900원\n지난달 결제금액 120,000원", ""],
+    ["총 결제금액 29,900원\n최종 결제금액 26,900원", "?"],
+    // Names in one row and amounts in the next: the one in the same column.
+    ["총 주문 금액\t총 할인 금액\t총 결제예정 금액\n48,000원\t- 3,000원\t= 45,000원", "45,000원"],
+    ["상품금액\t할인금액\t배송비\t최종 결제금액\n₩48,000\t(-) ₩5,000\t무료\t₩43,000", "₩43,000"],
+    ["상품금액\t할인금액 (5%)\t결제금액\n48,000원\t0원\t48,000원", ""],
+    ["총 주문금액\t할인\t최종 결제\t적립\n48,000원\t-3,000원\t45,000원\t450원", "45,000원"],
+    ["받는분\t이체금액\t수수료\n김철수\t50,000원\t면제", "50,000원"],
+    // Not when the columns do not match, nor from a list of what is bought.
+    ["총 주문 금액\t총 할인 금액\t총 결제예정 금액\n48,000원\t-\t3,000원\t=\t45,000원", ""],
+    ["상품\t판매가\t결제금액\n5kg 감귤\t50,000원\t45,000원\n배송비 3,000원", ""],
+    ["받는분\t이체금액\n김철수\t50,000원\n이영희\t100,000원", ""],
+    // Nor when the amount goes on to be reduced, but the same money in another currency is no doubt.
+    ["총 결제금액 48,000원 - 3,000원 = 45,000원", ""],
+    ["총 결제금액\n48,000원\n-3,000원\n할인 후 45,000원", ""],
+    ["총 결제금액\n29,900원\n($21.50)", "29,900원"],
+    // A line for each cell leaves the columns unknown, but not those of a clearer total.
+    ["총 상품금액\n할인금액\n총 결제금액\n48,000원\n-3,000원\n45,000원", ""],
+    ["상품금액\n배송비\n할인\n결제금액\n45,000원\n무료\n5,000원\n40,000원", ""],
+    ["총 상품금액\n포인트\n총 결제금액\n48,000\n원\n1,000P 사용\n47,000\n원", ""],
+    ["총 상품금액\n할인\n총 결제금액\n48,000원\n3,000원 할인\n45,000원", ""],
+    [
+      "총 주문금액\n할인\n총 결제금액\n48,000원\n-3,000원\n45,000원\n최종결제 금액\n45,000원",
+      "45,000원",
+    ],
+    ["총 상품금액\n48,000원\n할인금액\n-3,000원\n총 결제금액\n45,000원\n3,000원 할인", "45,000원"],
+    ["결제 금액\n총 결제금액\n45,000원\n무이자 할부", "45,000원"],
+    // A total in another language reads as it did before; one in won only when there is no other.
+    ["Total $30.00 (≈ ₩41,000)\n결제금액 41,000원", "$30.00"],
+    ["Total ₩41,000", "₩41,000"],
+  ])("reads the total of %j as %j", (text, amount) => {
+    expect(ask(`<pre>${text}</pre>\n${button("결제하기")}`)?.amount).toBe(amount);
+  });
+
+  it("finds a total far down a long page", () => {
+    const menu = "<p>메뉴</p>\n".repeat(450);
+    expect(ask(`${menu}<p>총 결제금액 29,900원</p>${button("결제하기")}`)?.amount).toBe("29,900원");
+  });
+
+  it("lists the order lines above a Korean total", () => {
+    const html = `<ul><li><span>바나나 6개</span><span><b>3,000</b>원</span></li>
+      <li><span>귀리 우유</span><button>추가하기</button><span>8,400원</span></li></ul>
+      <p><span>소계</span> <span>3,000원</span></p><p><span>배송비</span> <span>₩3,000</span></p>
+      <p><span>실결제금액</span> <span>6,000원</span></p><button type="button">결제하기</button>`;
+    expect(page(html).intent("결제하기")).toMatchObject({
+      amount: "6,000원",
+      items: [
+        { name: "바나나 6개", amount: "3,000 원" },
+        { name: "배송비", amount: "₩3,000" },
+      ],
+    });
+  });
+
+  it("finds a Korean card form by the fields it asks for, not a membership or resident number", () => {
+    const form = (...names: string[]) =>
+      page(`<form>${names.map((name) => `<label>${name}<input></label>`).join("")}
+        <button>확인</button></form>`).intent("확인");
+    expect(form("카드번호", "유효기간")?.reason).toBe("card_form");
+    expect(form("카드 비밀번호 앞 2자리", "생년월일 6자리")?.reason).toBe("card_form");
+    expect(form("체크카드 번호")?.reason).toBe("card_form");
+    expect(form("카드번호", "CVC")?.reason).toBe("card_form");
+    expect(form("회원 카드번호", "유효기간")).toBeNull();
+    expect(form("포인트 카드번호", "카드 유효기간")).toBeNull();
+    expect(form("상품권 번호", "비밀번호")).toBeNull();
+    expect(form("주민등록번호 앞 6자리", "비밀번호")).toBeNull();
+    expect(form("쿠폰 번호", "유효기간")).toBeNull();
+    const beside = (field: string) =>
+      ask(`<input title="카드번호 앞 4자리">${field}<a href="#none">다음</a>`)?.reason;
+    expect(beside('<input title="유효기간 월/년">')).toBe("payment_page");
+    expect(beside('<select title="유효기간 월"></select>')).toBe("payment_page");
+    expect(beside('<select title="배송 요청"></select>')).toBeUndefined();
+    const english = '<input aria-label="Card number"><select aria-label="MM/YY"></select>';
+    expect(ask(`${english}${button("Next")}`)).toBeNull();
+  });
+});

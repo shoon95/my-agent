@@ -1922,18 +1922,20 @@ PURCHASE_HELPERS = r"""
   const CARD_TOKENS = ["cc-number", "cc-csc", "cc-exp", "cc-exp-month", "cc-exp-year"];
   const cardTypes = [
     /(?:credit|debit)[\s_-]*card|כרטיס[\s_-]*אשראי/i,
-    /信用卡|银行卡|銀行卡|借记卡|借記卡|クレジットカード|デビットカード|신용카드/,
+    /信用卡|银行卡|銀行卡|借记卡|借記卡|クレジットカード|デビットカード|신용카드|체크카드/,
     /tarjeta[\s_-]*de[\s_-]*(?:crédito|credito|débito|debito)|carte[\s_-]*(?:bancaire|de[\s_-]*cr[eé]dit)|kreditkarte|debitkarte|bankkarte/i,
   ];
   const MASKED_CARD_NUMBER = /(?:^|[^\d•*x])(?:\d|•|\*|x){4}[\s-]+(?:\d|•|\*|x){4}[\s-]+(?:\d|•|\*|x){4}/i;
-  const CARD_VERIFICATION = /card[\s_-]*(?:security|verification)/i;
+  const CARD_VERIFICATION = /card[\s_-]*(?:security|verification)|카드[\s_-]*(?:비밀번호|뒷면)|비밀번호[\s_-]*앞[\s_-]*(?:2|두)[\s_-]*자리/i;
   const CARD_CODE = /(?<![a-z])(?:cvv2?|cvc2?|cvn2?)(?![a-z])/i;
   const CSC_CODE = /(?:(?<!\p{L})|(?<=安全[码碼]|セキュリティコード|カード|卡|카드))csc(?:(?!\p{L})|(?=[码碼]|コード|번호|番号))/iu;
   const hasCardCode = (name) => CARD_CODE.test(name) || CSC_CODE.test(name);
-  const NON_PAYMENT_CARD = /gift|voucher|coupon|promo|loyalty|rewards?[\s_-]*(?:card|number|no\b|id|program|points?)|שובר|קופון|מתנה|הטבה|礼品|禮品|礼券|禮券|优惠券|優惠券|代金券|ギフト|クーポン|기프트|쿠폰|regalo|cup[oó]n|cadeau|bon[\s_-]*d['’]?achat|geschenk|gutschein|会员卡|會員卡|积分卡|積分卡|会員カード|メンバーズカード|회원카드|멤버십|tarjeta[\s_-]*de[\s_-]*socio|carte[\s_-]*de[\s_-]*(?:membre|fid[ée]lit[ée])|mitgliedskarte|kundenkarte/i;
+  const NON_PAYMENT_CARD = /gift|voucher|coupon|promo|loyalty|rewards?[\s_-]*(?:card|number|no\b|id|program|points?)|שובר|קופון|מתנה|הטבה|礼品|禮品|礼券|禮券|优惠券|優惠券|代金券|ギフト|クーポン|기프트|쿠폰|regalo|cup[oó]n|cadeau|bon[\s_-]*d['’]?achat|geschenk|gutschein|会员卡|會員卡|积分卡|積分卡|会員カード|メンバーズカード|멤버십|(?:회원|포인트|적립)[\s_-]*카드|상품권|tarjeta[\s_-]*de[\s_-]*socio|carte[\s_-]*de[\s_-]*(?:membre|fid[ée]lit[ée])|mitgliedskarte|kundenkarte/i;
   const CARD_NUMBER = /card[\s_-]*(?:number|no\b|num\b)|cc[\s_-]*(?:num|number)|מספר[\s_-]*כרטיס|卡号|卡號|カード番号|카드[\s_-]*번호|n[uú]mero[\s_-]*de[\s_-]*tarjeta|num[eé]ro[\s_-]*de[\s_-]*carte|kartennummer/i;
-  const CARD_COMPANION = /security[\s_-]*code|(?<![a-z])mm\s*\/\s*yy(?!yy)|קוד[\s_-]*(?:אבטחה|ביטחון)|安全[码碼]|セキュリティコード|보안[\s_-]*코드|c[oó]digo[\s_-]*de[\s_-]*seguridad|cryptogramme|sicherheitscode|pr[üu]fziffer/i;
-  const namingOf = (el) => [el.name, el.id, el.placeholder, el.getAttribute("aria-label"),
+  const CARD_COMPANION = /security[\s_-]*code|(?<![a-z])mm\s*\/\s*yy(?!yy)|קוד[\s_-]*(?:אבטחה|ביטחון)|安全[码碼]|セキュリティコード|보안[\s_-]*코드|유효[\s_-]*기간|c[oó]digo[\s_-]*de[\s_-]*seguridad|cryptogramme|sicherheitscode|pr[üu]fziffer/i;
+  // Korean pages often name a field only in its title, and a button drawn as a picture only in its alt.
+  const inKorean = (text) => /[가-힣ᄀ-ᇿ]/.test(text || "") ? text : "";
+  const namingOf = (el) => [el.name, el.id, el.placeholder, el.getAttribute("aria-label"), inKorean(el.getAttribute("title")),
     ...Array.from(el.labels || [], (label) => label.textContent)].join(" ").normalize("NFKC");
   function cardLike(el) {
     if (!(el instanceof HTMLInputElement) || !["text", "tel", "number", "password"].includes(el.type) || !visible(el)) return false;
@@ -1944,12 +1946,13 @@ PURCHASE_HELPERS = r"""
     if (NON_PAYMENT_CARD.test(naming)) return false;
     if (hasCardCode(naming) || CARD_VERIFICATION.test(naming) || MASKED_CARD_NUMBER.test(naming)) return true;
     // A card number counts beside a security code or a month/year expiry, which an ID or membership card
-    // form does not ask for.
+    // form does not ask for. Korean forms often pick the expiry from a list.
     if (!CARD_NUMBER.test(naming)) return false;
-    const around = el.form ? [...el.form.elements] : [...el.getRootNode().querySelectorAll("input")];
+    const around = el.form ? [...el.form.elements] : [...el.getRootNode().querySelectorAll("input, select")];
     return around.some((other) => {
-      if (other === el || !(other instanceof HTMLInputElement) || !visible(other)) return false;
       const name = namingOf(other);
+      if (other === el || !visible(other)
+          || !(other instanceof HTMLInputElement || (other instanceof HTMLSelectElement && inKorean(name)))) return false;
       return hasCardCode(name) || CARD_COMPANION.test(name);
     });
   }
@@ -1971,12 +1974,66 @@ PURCHASE_HELPERS = r"""
     const root = el.getRootNode();
     const named = (el.getAttribute("aria-labelledby") || "").trim().split(/\s+/).filter(Boolean)
       .map((id) => root.getElementById?.(id)?.textContent || "").join(" ");
-    return [el instanceof HTMLInputElement ? el.value || el.getAttribute("alt") : el.innerText || el.textContent,
+    const pictured = () => [el, ...el.querySelectorAll("img")].map((image) => inKorean(image.getAttribute("alt"))).join(" ");
+    return [el instanceof HTMLInputElement ? el.value || el.getAttribute("alt") : tidy(el.innerText || el.textContent) || pictured(),
       named, el.getAttribute("aria-label"), el.getAttribute("title")].map(tidy).filter(Boolean);
   }
   // A phrase compares without its case, outer punctuation or icons.
   const phrase = (text) => text.toLowerCase().replace(/^[^\p{L}\p{N}$€£₪¥]+|[^\p{L}\p{N})]+$/gu, "");
-  const CURRENCY = "[$€£₪¥]|usd|eur|gbp|ils|nis";
+  // Korean ends a phrase with what it does: "결제하기" pays, "결제 내역" and "주문서로 이동" do not. Each list
+  // below is one kind of phrase; koreanFinalStep says on which control, and beside what, that kind is final.
+  const KOREAN = (() => {
+    const labels = (...patterns) => patterns.map((pattern) => new RegExp(pattern, "i"));
+    const ORDER = "주문|구매|예약|송금|이체|입찰|납부";
+    const DEAL = `(?:결제|${ORDER})`;
+    const SEAL = "완료|확정|승인|실행|제출|결정";
+    const STEP = "요청|신청|접수|등록|재시도|진행";
+    // "하기" also names the act: "결제하기 전", "구매하기 좋은", "예약하기는" talk about it.
+    const DO = "(?:하기(?!\\s*(?:전(?:에|까지)?|위[한해]서?|좋은|좋아요|쉬운|편한|어려운|힘든|까지|방법|안내|가이드|버튼[이을은]|[를가는도만])(?![가-힣]))"
+      + "|합니다|하겠습니다|할게요|할래요|해요)";
+    // A noun is final only at the end of its line, or before a note such as "최대 1% 적립". A digit after it is a
+    // badge: "주문 3".
+    const REST = "버튼|새\\s*창";
+    const END = `(?:[^가-힣\\d]|${REST})*(?:$|(?:최대|무료|무이자|오늘|내일|\\d[\\d.,]*\\s*(?:%|p(?![a-z])|포인트|개월)))`;
+    // Later, past or someone else's: "나중에 결제", "미결제", "최근 주문", "1,204명 구매"; and a plan's "월간 결제".
+    const NOT = "(?<!(?:나중에|최근|지난|이전|번째|\\d\\s*명이?|월간|연간|매월|매년|매달|(?<![가-힣])(?:미|내|나의|월|연|년))\\s*)";
+    // "간편결제" and "계좌이체" also name a way to pay, "2,314개 구매" and "주문 3" a count.
+    const KIND = "(?<!(?:간편|일반|정기|자동|계좌|국내|해외|현장|할부|분할)\\s*)";
+    const COUNT = "(?<!\\d\\s*[개건회]\\s*)";
+    // Sent, started or asked for without money: "메시지 보내기", "교환 신청", "회원 가입".
+    const FREE = "(?<!(?:교환|반품|환불|취소|해지|쿠폰|영수증|계산서|알림|상담|채팅|메시지|문자|메일|문의|번호|링크|초대|회원|무통장|인증|뉴스레터)\\s*(?:을|를)?\\s*)";
+    const SPEND = "구독|후원|기부|충전|예매|발권|가입|시작|신청|선물|출금|환전|입금|매수|업그레이드|확정|승인";
+    const SPENDS = `${FREE}(?:${SPEND})\\s*(?:${SEAL}|${STEP}|시작)?\\s*(?:${DO}|${END})`;
+    const ASKS = `\\s*(?:을|를)?\\s*(?:${SEAL}|${STEP}|시작)?\\s*(?:하시겠|하겠습니까|할까요)`;
+    return {
+      // Final wherever it is.
+      pays: labels(`(?<!나중에\\s*)결제(?:를|을)?\\s*${DO}`, `${DEAL}(?:을|를)?\\s*(?:${SEAL})\\s*${DO}`),
+      // "Order", "Buy", "Book": a link so worded only opens the order form.
+      orders: labels(`(?<!나중에\\s*)(?:${ORDER})(?:을|를)?\\s*${DO}`, `${DEAL}(?:을|를)?\\s*(?:${STEP}|계속)\\s*${DO}`),
+      // The bare noun, which is also the name of a menu or a page.
+      names: labels(`${NOT}${KIND}${COUNT}${DEAL}${END}`, `${NOT}${DEAL}\\s*(?:${SEAL}|${STEP})${END}`, `${DEAL}\\s*하고.{0,15}$`,
+        `결제에?\\s*동의(?:${DO}|${END})`, `주문서?\\s*(?:넣기|제출)`),
+      // Final only beside the money it spends.
+      spends: labels(SPENDS, `${FREE}(?:보내기|보낼게요)`,
+        `${DEAL}\\s*확인(?:${DO}|${END})`, `${NOT}${COUNT}${DEAL}${END}`),
+      // The same, for what is charged at once. "무료로 시작하기" picks a free plan, "1개월 무료로" a trial that is billed.
+      bills: labels(`(?<!(?<!(?:개월|[일주달])\\s*(?:간\\s*)?)무료로?\\s*(?:체험\\s*)?)${SPENDS}`),
+      // The same, trials and free plans included, for a page that says it charges a card on file.
+      begins: labels(SPENDS),
+      // Final only on a page that shows what it charges.
+      counts: labels(`${NOT}${DEAL}\\s*(?:${SEAL}|${STEP})?(?:[^가-힣]|${REST})*$`),
+      // "이체하시겠습니까?", and the button that says yes to it.
+      question: new RegExp(`(?:${DEAL}|예매|발권|충전|후원|기부|출금|환전|매수)${ASKS}|보낼까요|보내시겠`),
+      // Joining may be free, so this asks about a payment only beside a price.
+      joins: new RegExp(`(?:구독|가입)(?<=${FREE}..)${ASKS}`),
+      yes: /^[^가-힣]*(?:확인|예|네|진행|계속)(?:하기|할게요|합니다)?(?![가-힣])(?!.*(?:취소|나중|닫기))/,
+      // A way to pay, which a tab or radio picks.
+      method: /(?:로|서|페이|pay|카드|폰|입금|이체)\s*결제/i,
+      // The whole label only picks, edits or looks something up.
+      notPaying: /^(?:(?:(?:다른\s*)?(?:결제\s*(?:수단|방법|카드)|카드|배송지|배송(?:\s*(?:방법|메모))?|주소|(?:할인\s*)?쿠폰|할인|포인트|적립금|옵션|수량|상품|주문자?|결제|구매|예약|(?:이용\s*)?약관)\s*(?:정보\s*)?)?(?:선택|변경|수정|삭제|취소|조회|적용|보기)(?:하기)?|(?:주문|결제|구매|예약|상품)\s*(?:내역|목록|후기|리뷰|정보|상세|안내|문의)(?:\s*(?:보기|조회|확인|작성))?(?:하기)?|(?:장바구니|주문서)(?:로|에)?\s*(?:추가|이동|가기|돌아가기|보기|작성)(?:하기)?|(?:자세히|더|전체)\s*보기|도움말)$/,
+    };
+  })();
+  const CURRENCY = "[$€£₪¥₩￦]|usd|eur|gbp|ils|nis|krw";
   const SPENDS = `${CURRENCY}|\\d`;
   // This wording can select a method or pay immediately; only an explicit choice role disambiguates it.
   const METHOD_STEP = /^pay (?:with|using|by|via) .+$/;
@@ -2019,7 +2076,35 @@ PURCHASE_HELPERS = r"""
     const form = el.form || el.closest("form");
     return Boolean(form) && (submittedForm(el) !== null || [...form.elements].some(cardLike));
   };
-  const isFinalStep = (words, el) => words.some((word) => FINAL_STEP.some((pattern) => pattern.test(phrase(word)))
+  // What a Korean label says, part by part and then whole, since a note beside "결제" does not unsay it. In each
+  // part spaced-out letters are joined ("결 제"), the price is a bare "₩", and notes in brackets after a word are
+  // out, but not a count, as in "주문 (3)".
+  function koreanTexts(words, el) {
+    const parts = String(el.innerText || "").replace(/\n+(?=[^\p{L}\n]*(?:\n|$))/gu, " ").split(/[\n|•–—]/);
+    return [...parts, ...words].map((text) => tidy(text).normalize("NFKC").replace(/\u00AD/g, "")).filter(inKorean)
+      .map((text) => text.replace(/(?<![가-힣])[가-힣](?: [가-힣](?![가-힣]))+/g, (letters) => letters.replaceAll(" ", ""))
+        .replace(LABEL_PRICE, "₩").replace(/(?<=[가-힣]\s*)[(\[](?!\s*[\d,+]+\s*[개건]?\s*[)\]])[^)\]]*[)\]]/g, " "));
+  }
+  // A choice of how to pay or what to see, not a step.
+  const isChoice = (el) => !submittedForm(el) && (el.hasAttribute("aria-pressed")
+    || ["tab", "radio", "switch", "checkbox", "option"].includes(el.getAttribute("role")));
+  function koreanFinalStep(words, el) {
+    // Something this long that is not a button is a part of the page that also takes clicks.
+    if (!words.some(inKorean) || (words[0].length > 300 && !el.matches("a, button, input, [role=button]"))) return false;
+    const texts = koreanTexts(words, el);
+    const says = (patterns) => patterns.some((pattern) => texts.some((text) => pattern.test(text)));
+    if (says(KOREAN.pays)) return !(isChoice(el) && says([KOREAN.method]));
+    if (says([KOREAN.yes]) && !isChoice(el) && asksToPay(el)) return true;
+    if (isPlainLink(el) || isChoice(el)) return says(KOREAN.orders) && chargeShown();
+    if (says(KOREAN.orders)) return true;
+    if (says(KOREAN.names) && !el.closest("nav, [role=navigation], [role=menu], [role=menubar]")) return true;
+    if (says(KOREAN.counts) && chargeShown()) return true;
+    if (says(KOREAN.bills) && billedHere()) return true;
+    if (says(KOREAN.begins) && pricedHere() && (onFileHere() || texts.some(namesAmount))) return true;
+    return says(KOREAN.spends) && (texts.some((text) => text.includes("₩")) || chargeShown() || asksToPay(el));
+  }
+  const isFinalStep = (words, el) => koreanFinalStep(words, el)
+    || words.some((word) => FINAL_STEP.some((pattern) => pattern.test(phrase(word)))
     || (!selectsMethod(el) && METHOD_STEP.test(phrase(word)))
     || (el && PAY_WORD.test(phrase(word)) && inPaymentForm(el)));
   // Controls on a payment page that never pay.
@@ -2028,6 +2113,7 @@ PURCHASE_HELPERS = r"""
     /^(?:返回|返回上一步|返回购物车|返回購物車|返回首页|返回首頁|上一步|取消|关闭|關閉|登录|登錄|登入|立即登录|立即登錄|去登录|去登錄|注册|註冊|立即注册|立即註冊|忘记密码|忘記密碼|加入购物车|加入購物車|添加到购物车|添加到購物車)$/,
     /^(?:戻る|前へ|キャンセル|閉じる|ログイン|新規登録|会員登録|パスワードを忘れた方|カートに追加|カートに入れる)$/,
     /^(?:(?:뒤로|이전|취소|닫기|로그인|회원가입|비밀번호 찾기)(?:하기)?|장바구니(?:에)? 담기)$/,
+    KOREAN.notPaying,
     /^(?:volver|atrás|cancelar|cerrar|iniciar sesión|acceder|registrarse|regístrate|olvidé mi contraseña|añadir al carrito|agregar al carrito)$/,
     /^(?:retour|retourner|précédent|annuler|fermer|connexion|se connecter|s'inscrire|créer un compte|mot de passe oublié|ajouter au panier)$/,
     /^(?:zurück|abbrechen|schließen|anmelden|einloggen|registrieren|passwort vergessen|in den warenkorb)$/,
@@ -2042,22 +2128,148 @@ PURCHASE_HELPERS = r"""
   const NUMBER = "[.,]*\\d(?:[\\d.,]|[ \\u00a0\\u202f](?=\\d{3}))*";
   const MONEY = new RegExp(`(?:[$€£₪¥]\\s?${NUMBER}|${NUMBER}\\s?(?:[$€£₪¥]|USD|EUR|GBP|ILS|NIS|ש"ח|ש״ח)|(?:USD|EUR|GBP|ILS|NIS)\\s?${NUMBER})`, "gi");
   const TOTAL = /(?<!sub)total|amount due|balance due|to pay|you pay|סה[״"'׳]?כ|סך[\s-]*הכל|לתשלום/i;
-  const moneyIn = (text) => {
+  const moneyIn = (text, money = MONEY) => {
     const value = String(text);
     if (value.length > 1000) return "?";
-    const found = value.match(MONEY);
+    const found = value.match(money);
     if (found?.length > 1) return "?";
-    return found ? found[0].replace(/[.,\s]+$/, "").slice(0, 40) : "";
+    return found ? found[0].replace(/[.,\s]+$/, "").replace(/\s+원$/, "원").slice(0, 40) : "";
   };
+  // Amounts in won, large units included: "29,900원", "2만 9,900원", "₩29,900", "29,900 KRW". 원 counts as the
+  // currency, not as the start of a word such as 원피스; "2 900원" is one number or two, so it reads as none.
+  const WON = (() => {
+    const number = "\\d[\\d.,]{0,20}";
+    const unit = "[조억만천백십]";
+    const start = `(?<!\\d[.,]*|\\d[.,]?\\s+(?=\\d{3}(?!\\d))|\\d\\s*${unit}{1,3}\\s?)`;
+    const end = "원(?=(?:을|이|에|으로|의|씩|입니다)?(?![가-힣])|(?:이상|이하|미만|초과|부터|까지|할인|적립|바로|즉시|결제|주문|구매|예약|예매|송금|이체|입찰|납부|구독|후원|기부|충전|보내))";
+    return `${start}(?:(?:${number}\\s*${unit}{1,3}\\s*){1,4}(?:${number}\\s*)?|${number}\\s*)${end}`
+      + `|(?:[₩￦]|KRW)\\s?${number}(?![\\d.,]|\\s*${unit})|${start}${number}\\s?(?:[₩￦]|KRW)`;
+  })();
+  const PRICE = `(?:${WON}|${MONEY.source})`;
+  // An amount in won that a label charges, not one it takes off, asks as a minimum or adds: "3,000원 할인".
+  const CHARGED = `(?<!(?:할인|쿠폰|적립금?|포인트|최대|최소(?:\\s*주문(?:\\s*금액)?)?|배송비|수수료)\\s*)(?:${WON})`
+    + "(?![^\\S\\n]*(?:즉시|추가|최대|상당의?|짜리)?[^\\S\\n]*(?:할인(?!가)|절약|쿠폰|적립|포인트|캐시백|혜택|이상|이하|미만|초과|부터|까지))";
+  const CHARGED_WON = new RegExp(CHARGED, "gi");
+  // The price in a Korean label with the words around it: "총 29,900원", "월 9,900원", "9,900/월".
+  const LABEL_PRICE = new RegExp(`(?:(?:총|월|연|매월|매년)\\s*)?(?:${CHARGED}|${MONEY.source}`
+    + "|(?<![\\d,])\\d{1,3}(?:,\\d{3})+(?![\\d,]|\\s*(?:원|명|개|건|회|번|점|p|포인트|%)))(?:\\s*/\\s*(?:월|년|연|개월))?", "gi");
+  const priceIn = (text) => inKorean(text) ? moneyIn(text, CHARGED_WON) || moneyIn(text) : moneyIn(text) || moneyIn(text, CHARGED_WON);
+  // What the page says, read once for each question about it.
+  let read = {};
+  const once = (key, get) => (key in read ? read[key] : (read[key] = get()));
+  const pageLines = () => once("lines", () => String(document.body?.innerText || "").split("\n"));
   // The amount next to the last total line; multiple prices on one line are ambiguous.
-  function totalShown() {
-    const lines = String(document.body?.innerText || "").split("\n").slice(0, 400);
+  function totalNamed(money) {
+    const lines = pageLines().slice(0, 400);
     let found = "";
     lines.forEach((line, i) => {
       if (!TOTAL.test(line.slice(0, 200))) return;
-      found = moneyIn(line) || moneyIn(lines[i + 1] || "") || found;
+      found = moneyIn(line, money) || moneyIn(lines[i + 1] || "", money) || found;
     });
     return found;
+  }
+  // What a Korean page calls the money of this order, the most exact name first: "총 결제금액" (group 1), then
+  // "결제금액" or "이체금액", then "합계" or "총 주문금액" (group 2).
+  const WON_TOTAL = new RegExp("((?:총|최종|실제?)\\s*)?(?:(?:결제|지불|이체|송금|납부|청구|후원|입찰|예약|출금)\\s*(?:하실|할|예정|예상)?\\s*금?액|(?:보낼|보내실|내실)\\s*금액"
+    + "|(?<=최종\\s*)결제(?! *[가-힣]))"
+    + "|((?:(?:총|최종|주문|결제|전체)\\s*){0,2}(?:합계|총액)(?:\\s*금액)?|(?:총|최종)\\s*(?:주문|구매|이용)?\\s*(?:금액|요금|가격))", "g");
+  // Nothing but marks before an amount; a minus sign makes it a discount.
+  const NEXT_AMOUNT = new RegExp(`^[^\\p{L}\\d₩￦−-]*(?:US)?(${PRICE})`, "iu");
+  const NEXT_CHARGE = new RegExp(`^[^\\p{L}\\d₩￦]*(${CHARGED})`, "iu");
+  const NEXT_PRICE = new RegExp(`^[^\\p{L}\\d₩￦]*(${CHARGED}|${MONEY.source})`, "iu");
+  // A line that only names a part of the sum.
+  const SUM_NAME = /^[^\d₩￦]*(?:금액|할인|쿠폰|포인트|적립금?|배송비|배달[비팁]|수수료|합계|요금|사용)[^가-힣\d₩￦]*$/;
+  const figures = (amount) => amount.replace(/[^\d조억만천백십]/g, "");
+  const inWon = (amount) => /[원₩￦]|krw/i.test(amount);
+  // The column of the name at `index` in a row that holds only names, as the head of a table does; else -1.
+  function headingAt(row, index) {
+    const column = row.slice(0, index).split("\t").length - 1;
+    const others = row.split("\t").filter((cell, k) => k !== column && cell.trim());
+    return others.length && !others.some((cell) => /\d/.test(cell)) ? column : -1;
+  }
+  // The cell under a name in the row on line `i`; "" when the row below has other columns, or when it is one of a
+  // list: a second row follows, or it has words, as the row of a product does. A transfer's row names who it is to.
+  function cellUnder(i, column, name) {
+    const [names, row, next] = pageLines().slice(i, i + 9).filter((line) => line.trim()).slice(0, 3).map((line) => line.split("\t"));
+    const words = () => !row.every((cell) => /^[^\p{L}\d]*(?:$|무료|면제|없음|KRW|[\d.,]+\s*(?:원|p|[만천억%]|$))/iu.test(cell));
+    if (row?.length !== names.length || next?.length === names.length) return "";
+    return words() && !/이체|송금|납부|출금|보[낼내]|내실/.test(name) ? "" : row[column];
+  }
+  // The amount right after a total's name, on its line or below. "" when it is not sure which amount that is;
+  // null when the name is part of a sentence, as in "결제금액이 5만원 이상이면", or heads a list.
+  function amountAfter(line, i, heads, cell) {
+    const rest = (cell === undefined ? line : line.split("\t")[0]).replace(/[(\[](?!\s*(?:[₩￦]\s?[\d,.]+|[\d,.만천억 ]+원)\s*[)\]])[^)\]]*[)\]]/g, " ")
+      .replace(/^[은는이가](?=\s*[\d₩￦])/, "");
+    if (/^(?:[은는이가을를의에별]|\s*(?:기준|대비|한도|안내|확인|변경|보기|시(?![가-힣])))/.test(rest)) return null;
+    const below = cell === undefined ? pageLines().slice(i + 1, i + 9).map((row) => row.trim()).filter(Boolean) : [cell];
+    while (/^\(.*\)$|^[^\d]*(?:자세히|보기|도움말|안내|포함)$/.test(below[0] || "")) below.shift();
+    const own = /[\p{L}\d₩￦]/u.test(rest);
+    const value = own ? `${rest}\n${/\d\s*$/.test(rest) ? below[0] || "" : ""}` : below.join("\n");
+    const found = value.match(NEXT_AMOUNT);
+    if (!found) return heads && !own && cell === undefined && (!below[0] || inKorean(below[0])) ? null : "";
+    const after = value.slice(found[0].length);
+    if (/^\s*(?:이상|이하|미만|초과)/.test(after)) return null;
+    // A second price leaves it unsure which is meant, unless it is the same money in another currency.
+    const next = after.match(own ? NEXT_CHARGE : NEXT_PRICE)?.[1];
+    const another = next && inWon(next) === inWon(found[1]) && figures(next) !== figures(found[1]);
+    // Names line by line are followed by what they stand for line by line, "무료" or points as well as prices.
+    const above = pageLines().slice(Math.max(0, i - 4), i).filter((row) => row.trim()).pop() || "";
+    const split = !own && cell === undefined && SUM_NAME.test(above.slice(0, 200))
+      && /^[^\p{L}\d]*.*(?:\d|무료|면제|없음)/u.test(after);
+    // "3,000원 할인" is not the total, but "45,800원 할인 3,000원" goes on to the next line of the sum.
+    if (/^ *(?:부터|까지|(?:할인|적립|쿠폰|포인트)(?![^\p{L}\d]*[\d₩￦]))/u.test(after) || another || split) return "";
+    return found[1].replace(/\s+원$/, "원").slice(0, 40);
+  }
+  // The amount a Korean page names as this order's, from the most exact name it uses; null when it uses none. A
+  // name with words of its own before it, as in "포인트 결제금액", is a part of the order or an advert: its amount
+  // is not taken, and nor is that of a looser name.
+  const wonTotal = () => once("won", () => {
+    const named = [[], [], []];
+    pageLines().slice(0, 4000).forEach((full, i) => {
+      const line = full.slice(0, 200);
+      for (const found of line.matchAll(WON_TOTAL)) {
+        const rank = found[1] ? 0 : found[2] ? 2 : 1;
+        const column = headingAt(line, found.index);
+        const before = line.slice(column < 0 ? 0 : line.lastIndexOf("\t", found.index) + 1, found.index);
+        // "최종 결제" is also a step or a button, which has no amount.
+        const step = found[0].endsWith("결제");
+        const amount = amountAfter(line.slice(found.index + found[0].length), i, rank === 1 || step,
+          column < 0 ? undefined : cellUnder(i, column, found[0]));
+        if (amount === null || /(?:최소|최대|누적|이전|기존|지난.?|전월|환불|취소|한도)\s*$/.test(before)) continue;
+        // One line may hold a whole sum, "배송비 3,000원 총 결제금액 29,900원"; the bare "결제금액" starts its own.
+        const starts = rank === 1 ? /^[^\p{L}\d]*(?:예약금|계약금)?\s*$|=\s*$/u : /(?:^|[^\p{L}\d\s]|\t|원)\s*$/u;
+        const alone = starts.test(before.replace(/(?:오늘|이번|지금)\s*$/, "")) && !found[0].includes("예상");
+        if (alone || (rank < 2 && !(step && !amount))) named[rank].push(alone ? amount : "");
+      }
+    });
+    const best = named.find((amounts) => amounts.length);
+    if (!best) return null;
+    const amounts = best.filter(Boolean);
+    return new Set(amounts.map(figures)).size > 1 ? "?" : amounts[0] || "";
+  });
+  const totalShown = () => once("total", () => totalNamed(MONEY) || (wonTotal() ?? totalNamed(CHARGED_WON)));
+  const chargeShown = () => totalShown() !== "" || wonTotal() !== null;
+  // What is charged with no total to read: a price by the month or year, or a card on file beside an amount.
+  const BY_PERIOD = new RegExp("(?<![가-힣]|\\d\\s*)(?:매?월|매달|매년|연)\\s*(?:(?:이용|구독)\\s*료|(?:이용\\s*)?요금|회비)?[\\s:：]*"
+    + `${CHARGED}|\\d{3}\\s*원?\\s*/\\s*(?:월|년|연)(?![가-힣])`, "i");
+  const ON_FILE = new RegExp("(?:등록|저장)(?:된|한|해\\s*둔)\\s*(?:결제\\s*)?(?:카드|계좌|수단)(?!(?:가|이)?\\s*없)"
+    + "|자동\\s*(?:결제|이체|청구|출금)(?!\\s*(?:관리|내역|해지|조회|설정|변경|취소))");
+  const joined = (lines) => lines.join(" ").replace(/\s+/g, " ");
+  const prices = () => once("prices", () => joined(pageLines().slice(0, 4000).map((line) => line.slice(0, 200))));
+  const pricedHere = () => once("priced", () => prices().search(CHARGED_WON) >= 0);
+  const billedHere = () => once("billed", () => BY_PERIOD.test(prices()));
+  const onFileHere = () => once("onFile", () => ON_FILE.test(prices()));
+  // "충전금액" on the page is what "충전하기" takes.
+  const namesAmount = (label) => (label.match(/충전|기부|환전/g) || [])
+    .some((act) => new RegExp(`${act}\\s*(?:하실|할)?\\s*금`).test(prices()));
+  // Whether the words around a control, its dialog's or else the page's, ask about a payment.
+  function asksToPay(el) {
+    const asks = (lines) => {
+      const words = joined(lines);
+      return KOREAN.question.test(words) || (KOREAN.joins.test(words) && pricedHere());
+    };
+    const dialog = el.closest("dialog, [role=dialog], [role=alertdialog]");
+    return dialog ? asks([dialog.innerText]) : once("asks", () => asks(pageLines()));
   }
   // Cookie notices and site menus come around every page; they are not the checkout.
   function inSurroundings(el) {
@@ -2067,9 +2279,11 @@ PURCHASE_HELPERS = r"""
     }
     return false;
   }
+  // An address on this page, such as "#none", is how a Korean page makes a button of a link.
   const isPlainLink = (el) => el.tagName.toLowerCase() === "a" && el.getAttribute("role") !== "button"
     && !el.hasAttribute("onclick") && !["", "#"].includes((el.getAttribute("href") || "").trim())
-    && !/^javascript:/i.test(el.getAttribute("href") || "");
+    && !/^javascript:/i.test(el.getAttribute("href") || "")
+    && !(/^\s*#/.test(el.getAttribute("href")) && wordsOf(el).some(inKorean));
   // A control that presses something, as opposed to a field, a choice or a link to another page.
   function pressable(el) {
     const tag = el.tagName.toLowerCase();
@@ -2084,13 +2298,14 @@ PURCHASE_HELPERS = r"""
   const cut = (text, max) => Array.from(text).slice(0, max).join("");
   // An order line ends with its one amount: "Oat milk 1L × 2 $8.40", "Delivery 6,00 €", "Discount -$5.00". A
   // minus sign right before the amount is kept, so a credit never reads as a charge.
-  const LINE_AMOUNT = new RegExp(`[-−]?(?:${MONEY.source})$`, "i");
+  const LINE_AMOUNT = new RegExp(`[-−]?(?:${PRICE})$`, "i");
   // Between two parts of a line that end and start with a digit: "2" and "150,00 €" in two cells are not "2 150,00 €".
   const APART = "\u001f";
-  const ANY_AMOUNT = new RegExp(MONEY.source, "i");
-  const SUBTOTAL = /sub-?\s?total|סכום ביניים/i;
+  const ANY_AMOUNT = new RegExp(PRICE, "i");
+  const ANY_TOTAL = new RegExp(`${TOTAL.source}|${WON_TOTAL.source}`, "i");
+  const SUBTOTAL = /sub-?\s?total|סכום ביניים|소계|중간\s*합계|상품\s*(?:합계|총액)/i;
   // A line that is itself a total says so in whole words: "Totally Oats" is an item.
-  const TOTAL_LINE = new RegExp(`(?<!\\p{L})(?:${TOTAL.source})(?!\\p{L})`, "iu");
+  const TOTAL_LINE = new RegExp(`(?<!\\p{L})(?:${ANY_TOTAL.source})(?!\\p{L})`, "iu");
   // What the shopper sees: an element hidden by its own style, or by a transparent or hidden ancestor, is not.
   const seen = (el) => visible(el) && (el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true);
   // Text drawn in a transparent color, or at no size, is on the page but not in front of the shopper.
@@ -2103,7 +2318,7 @@ PURCHASE_HELPERS = r"""
   const CHOICES = "label, input[type=radio], input[type=checkbox], [role=radio], [role=checkbox], [role=switch], "
     + "[role=option]";
   const CONTROLS = `input:not([type=hidden]), select, textarea, button, [role=button], [role=spinbutton], [contenteditable], ${CHOICES}`;
-  const OFFER = /^(?:add|select|choose|include|upgrade|הוסף|הוספה|בחר)(?:\s|$)/;
+  const OFFER = /^(?:add|select|choose|include|upgrade|הוסף|הוספה|בחר)(?:\s|$)|^(?:(?:상품\s*)?(?:추가|선택|담기)(?:하기)?|장바구니(?:에)?\s*담기)$/;
   const offers = (el) => [...el.querySelectorAll("button, a, [role=button]")]
     .some((control) => wordsOf(control).some((word) => OFFER.test(phrase(word))));
   const PAGE_EDGES = "header, nav, footer, [role=banner], [role=navigation], [role=contentinfo]";
@@ -2117,7 +2332,7 @@ PURCHASE_HELPERS = r"""
       if (part && parent && !["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT"].includes(parent.tagName) && seen(parent) && !inkless(parent)
           && !parent.closest(CONTROLS)) {
         // A price split over tags ("$", "3", ".", "00") is one amount; two numbers side by side are not.
-        const within = (/\d$/.test(text) && /^[.,]/.test(part)) || (/[$€£₪¥.,]$/.test(text) && /^\d/.test(part));
+        const within = (/\d$/.test(text) && /^[.,]/.test(part)) || (/[$€£₪¥₩￦.,]$/.test(text) && /^\d/.test(part));
         text += (!text || within ? "" : /\d$/.test(text) && /^\d/.test(part) ? APART : " ") + part;
         parts += 1;
       }
@@ -2140,7 +2355,7 @@ PURCHASE_HELPERS = r"""
     for (let i = all.length - 1; i >= Math.max(0, all.length - 20000) && totals.length < 5; i--) {
       if (performance.now() > until) return [];
       const el = all[i];
-      if (small(el, 200) && TOTAL.test(el.textContent) && !SUBTOTAL.test(el.textContent) && visible(el)) {
+      if (small(el, 200) && ANY_TOTAL.test(el.textContent) && !SUBTOTAL.test(el.textContent) && visible(el)) {
         totals.push(el);
         if (last < 0) last = i;
       }
@@ -2180,7 +2395,7 @@ PURCHASE_HELPERS = r"""
   // A button that names another amount than the page's total also reports the total, which the spending
   // limit counts if larger. `items`: the order lines the page lists, when it lists any.
   function shownPurchase(reason, label, words = [label]) {
-    const prices = [...new Set(words.map((word) => moneyIn(word)).filter(Boolean))];
+    const prices = [...new Set(words.map(priceIn).filter(Boolean))];
     const named = prices.length > 1 ? "?" : prices[0] || "";
     const total = totalShown();
     const items = orderItems();
@@ -2245,6 +2460,7 @@ PURCHASE_HELPERS = r"""
     // What a click at a spot of this page (in viewport coordinates) would press: the purchase it completes, or
     // `inFrame` when the spot is inside a frame, whose own page must be asked.
     purchaseAt(x, y, frame = false) {
+      read = {};
       if (!(x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight)) return { offscreen: true };
       const hit = elementAtPoint(x, y);
       const inFrame = Boolean(hit) && FRAMES.includes(hit.tagName.toLowerCase());
@@ -2254,12 +2470,14 @@ PURCHASE_HELPERS = r"""
     },
     // The same for a node the browser found at a spot inside a frame of this process.
     purchaseOfNode(node, frame = false) {
+      read = {};
       const control = node instanceof Element ? pressedControl(node) : null;
       return control && !control.matches(":disabled") ? purchaseOf(control, frame) : null;
     },
     // A click or key whose spot is not known: the page shows a card form or a payment frame, or a control
     // worded as a final step. For a key (`enter`), the control with focus first.
     paymentPage(frame = false, enter = false) {
+      read = {};
       const active = enter ? document.activeElement : null;
       const typingIn = active?.form && [...active.form.elements].some(cardLike) ? active.form : null;
       const submit = typingIn && [...typingIn.elements].find((el) => submittedForm(el) === typingIn);
