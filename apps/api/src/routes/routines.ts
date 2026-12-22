@@ -434,6 +434,11 @@ export function routinesRoutes(ctx: RouterContext) {
           await assertEmailTrigger(deps.prisma, deps.env.inboundEmailDomain, bot.id);
         }
         const previousWatch = parseRoutineWatch(existing.watch);
+        if (input.watch?.kind === "restock") {
+          // An app from before price watches leaves the price out; only null removes it.
+          const { maxPrice = previousWatch?.maxPrice, ...rest } = input.watch;
+          input.watch = maxPrice ? { ...rest, maxPrice } : rest;
+        }
         const watch = input.watch === undefined ? previousWatch : input.watch;
         const triggers = {
           webhookEnabled,
@@ -502,12 +507,13 @@ export function routinesRoutes(ctx: RouterContext) {
           watch?.kind === "mcp" &&
           previousWatch?.kind === "mcp" &&
           stableStringify(watch.mcpEvent) === stableStringify(previousWatch.mcpEvent);
-        // A restock watch of the same page and variant keeps the stock it last saw.
+        // A restock watch of the same page, variant and price keeps what it last saw.
         const sameRestockTarget =
           watch?.kind === "restock" &&
           previousWatch?.kind === "restock" &&
           watch.url === previousWatch.url &&
-          watch.variant === previousWatch.variant;
+          watch.variant === previousWatch.variant &&
+          stableStringify(watch.maxPrice) === stableStringify(previousWatch.maxPrice);
         if (input.watch && !sameMcpEvent && !binding?.routeKey && !binding?.installId)
           binding = await validateWatch(input.watch, context.actor, bot);
         if (

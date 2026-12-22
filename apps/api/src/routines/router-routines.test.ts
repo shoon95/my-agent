@@ -540,6 +540,37 @@ describe("routines.update", () => {
     expect((await saved({ variant: "Red / L" })).watchState).toBe(Prisma.DbNull);
   });
 
+  it("keeps a price an older app leaves out, and starts over when the price changes", async () => {
+    const page = { kind: "restock", url: "https://shop.example.com/boots", everyMinutes: 30 };
+    const maxPrice = { amount: 50_000, currency: "krw" };
+    const nextRunAt = new Date(Date.now() + 60_000);
+    const saved = async (stored: object, watch: object) => {
+      const { call, update } = fixture(false, false, {
+        crons: [],
+        active: true,
+        nextRunAt,
+        watch: { ...page, loud: false, ...stored },
+        watchState: { restock: { priceMet: true } },
+      });
+      const edit = { active: undefined, runAt: undefined, watch: { ...page, ...watch } };
+      expect((await call(edit)).status).toBe(200);
+      return update.mock.calls[0]![0].data;
+    };
+    const kept = await saved({ maxPrice }, { everyMinutes: 60 });
+    expect(kept.watch).toMatchObject({ maxPrice, everyMinutes: 60 });
+    expect(kept).not.toHaveProperty("watchState");
+    const lowered = { amount: 40_000, currency: "krw" };
+    const changed = await saved({ maxPrice }, { maxPrice: lowered });
+    expect(changed).toMatchObject({ watch: { maxPrice: lowered }, watchState: Prisma.DbNull });
+    const removed = await saved({ maxPrice }, { maxPrice: null });
+    expect(removed.watch).not.toHaveProperty("maxPrice");
+    expect(removed.watchState).toBe(Prisma.DbNull);
+    // Saving a restock watch as it was neither checks it early nor forgets its stock.
+    const same = await saved({}, { maxPrice: null });
+    expect(same).not.toHaveProperty("watchState");
+    expect(same).not.toHaveProperty("nextRunAt");
+  });
+
   it("binds a replacement tool before the first scheduled check", async () => {
     const { call, update } = fixture(false, false, {
       crons: [],

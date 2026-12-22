@@ -1,11 +1,12 @@
-import type { RestockObservation, RoutineWatchState } from "@rakazo/contracts";
+import type { RestockObservation, RoutineWatch, RoutineWatchState } from "@rakazo/contracts";
 import { urlSite } from "@rakazo/core/egress";
 import { getLogger } from "@rakazo/logging";
 import { isEgressRefused } from "../network/network-address.js";
 import type { SafeWebFetchOptions } from "../web/web-ssrf.js";
 import { decodeWebText, fetchSafeWebBytes, WebHttpError } from "../web/web-ssrf.js";
 import { readRestockPage } from "./routine-restock-page.js";
-import { restockDetail } from "./routine-watch.prompt.js";
+import { comparePrice, watchPriceText } from "./routine-restock-price.js";
+import { priceDetail, restockDetail } from "./routine-watch.prompt.js";
 import { httpFailureKind, RoutineWatchError, RoutineWatchRetry } from "./routine-watch-errors.js";
 import { sha256, stableStringify } from "./routine-watch-reading.js";
 
@@ -16,7 +17,7 @@ import { sha256, stableStringify } from "./routine-watch-reading.js";
  */
 export async function checkRestockPage(
   http: Pick<SafeWebFetchOptions, "fetch" | "resolveHostname"> | undefined,
-  watch: { url?: string; variant?: string },
+  watch: Pick<RoutineWatch, "url" | "variant" | "maxPrice">,
   routineId: string,
 ): Promise<RestockObservation> {
   const site = urlSite(watch.url!);
@@ -52,10 +53,11 @@ export async function checkRestockPage(
     response.contentType,
     watch.variant,
     [watch.url!, response.url],
+    watch.maxPrice?.currency,
   );
 }
 
-/** Checks in a row that may fail to read a page's stock, before any ever did, until it pauses. */
+/** Checks in a row that may fail to read what a watch is for, until its owner hears about it. */
 const MAX_UNREADABLE_CHECKS = 3;
 
 /**
@@ -63,55 +65,71 @@ const MAX_UNREADABLE_CHECKS = 3;
  * again. A check that cannot tell keeps the last definite answer, so unavailable, then unknown,
  * then available still counts, and available, then unknown, then available does not. A page
  * whose stock no check has ever read pauses the watch after a few tries, since it may never tell.
+ *
+ * With `maxPrice` the price takes the stock's place: the routine runs when the price is at or below
+ * it, unless the last price compared was too, so once each time it comes down. A sold-out item, or a
+ * price that cannot be compared, keeps the last answer. After a few prices in a row that cannot be
+ * compared, the watch pauses, or only says so and goes on if it has compared one before.
  */
 export function compareRestockObservation(
   previous: RoutineWatchState | null,
   observation: RestockObservation,
   now: Date,
+  maxPrice?: RoutineWatch["maxPrice"],
 ): { changed: boolean; state: RoutineWatchState } {
+  const last = previous?.restock;
   const lastKnownAvailability =
-    observation.availability !== "unknown"
-      ? observation.availability
-      : previous?.restock?.lastKnownAvailability;
+    observation.availability !== "unknown" ? observation.availability : last?.lastKnownAvailability;
+  const price = maxPrice ? comparePrice(observation, maxPrice) : undefined;
+  const priceMet = price && (price.met ?? last?.priceMet);
+  const unread = lastKnownAvailability
+    ? undefined
+    : "Could not read product availability from this page.";
+  const problem = price ? price.problem : unread;
   // A pause starts the count over, so a resumed watch gets its tries again.
   const paused = previous?.outcome === "failed" && !previous.retrying;
-  const unknownChecks = lastKnownAvailability
-    ? undefined
-    : (paused ? 0 : (previous?.restock?.unknownChecks ?? 0)) + 1;
+  const unknownChecks = problem ? (paused ? 0 : (last?.unknownChecks ?? 0)) + 1 : undefined;
   if (unknownChecks !== undefined && unknownChecks >= MAX_UNREADABLE_CHECKS)
-    throw new RoutineWatchError("Could not read product availability from this page.");
+    throw new (priceMet === undefined ? RoutineWatchError : RoutineWatchRetry)(problem);
   const restock: RestockObservation = {
     ...observation,
     ...(lastKnownAvailability ? { lastKnownAvailability } : {}),
     ...(unknownChecks !== undefined ? { unknownChecks } : {}),
+    ...(priceMet !== undefined ? { priceMet } : {}),
   };
   const base = {
     checkedAt: now.toISOString(),
     fingerprint: sha256(stableStringify(restock)),
     restock,
   };
-  if (!previous?.restock)
-    return { changed: false, state: { ...base, outcome: "baseline", detail: null } };
-  const changed =
-    observation.availability === "available" &&
-    previous.restock.lastKnownAvailability === "unavailable";
-  if (!changed) return { changed, state: { ...base, outcome: "unchanged", detail: null } };
-  return { changed, state: { ...base, outcome: "changed", detail: restockDetail(restock) } };
+  const changed = maxPrice
+    ? priceMet === true && !last?.priceMet
+    : observation.availability === "available" && last?.lastKnownAvailability === "unavailable";
+  if (!changed)
+    return { changed, state: { ...base, outcome: last ? "unchanged" : "baseline", detail: null } };
+  const detail = maxPrice ? priceDetail(restock, maxPrice) : restockDetail(restock);
+  return { changed, state: { ...base, outcome: "changed", detail } };
 }
 
 /**
  * A watch's last check as a model may read it: a restock check keeps only its fixed fields, since
- * the product's name, variant, price and seller, and a change note naming them, are page text.
+ * the product's name, variant, price and seller, and a change note naming them, are page text. A
+ * price read as an amount is written out from it.
  */
 export function modelSafeWatchState(state: RoutineWatchState | null): RoutineWatchState | null {
   if (!state?.restock) return state;
-  const { availability, lastKnownAvailability } = state.restock;
+  const { availability, lastKnownAvailability, amount, priceMet } = state.restock;
   return {
     checkedAt: state.checkedAt,
     outcome: state.outcome,
     ...(state.retrying ? { retrying: state.retrying } : {}),
     fingerprint: state.fingerprint,
-    restock: { availability, ...(lastKnownAvailability ? { lastKnownAvailability } : {}) },
+    restock: {
+      availability,
+      ...(lastKnownAvailability ? { lastKnownAvailability } : {}),
+      ...(amount ? { price: watchPriceText(amount) } : {}),
+      ...(priceMet !== undefined ? { priceMet } : {}),
+    },
     detail: state.outcome === "failed" ? state.detail : null,
   };
 }

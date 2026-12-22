@@ -1,8 +1,16 @@
 import * as z from "zod";
+import { SPENDING_CURRENCIES } from "../billing/payments.js";
 import { Id } from "../ids.js";
 
 /** The longest variant a restock watch takes, and keeps from what a check saw. */
 export const RESTOCK_VARIANT_MAX = 200;
+
+/** A product's price in the currency's minor units, as a spending limit's amount is. */
+const WatchPriceSchema = z.object({
+  amount: z.number().int().positive(),
+  currency: z.enum(SPENDING_CURRENCIES),
+});
+export type WatchPrice = z.infer<typeof WatchPriceSchema>;
 
 /**
  * A routine that starts "when something changes". A checker, not a model,
@@ -23,7 +31,8 @@ export const RESTOCK_VARIANT_MAX = 200;
  * - `restock`: a public HTTPS product page, read like `http`. Its structured
  *   product data (JSON-LD, Open Graph, microdata or a JSON product) is checked,
  *   and the routine runs only when an item, or the `variant` asked for, goes
- *   from out of stock to available.
+ *   from out of stock to available. With `maxPrice` it runs instead each time
+ *   the price comes down to that amount, or is there on the first check.
  *
  * `track` (tool, command, and http) narrows a JSON result to its items: objects that
  * carry the first field are compared by the listed fields only, so a fetch
@@ -113,6 +122,11 @@ export const RoutineWatchSchema = z
     track: z.array(z.string().trim().min(1).max(100)).min(1).max(5).optional(),
     /** restock: the option or size to watch, such as "Blue / M". */
     variant: z.string().trim().min(1).max(RESTOCK_VARIANT_MAX).optional(),
+    /**
+     * restock: run when the price is at or below this, rather than when back in stock. An update
+     * that leaves it out keeps the saved one, since an older app does not know it; null removes it.
+     */
+    maxPrice: WatchPriceSchema.nullish(),
     everyMinutes: z
       .number()
       .int()
@@ -151,6 +165,13 @@ export const RoutineWatchSchema = z
         path: ["variant"],
       });
     }
+    if (value.kind !== "restock" && value.maxPrice) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A price applies to a product page",
+        path: ["maxPrice"],
+      });
+    }
     if (value.kind === "http" || value.kind === "restock") {
       if (!isRoutineWatchHttpsUrl(value.url ?? "")) {
         ctx.addIssue({ code: "custom", message: "Enter an HTTPS URL", path: ["url"] });
@@ -167,11 +188,18 @@ export const RestockObservationSchema = z.object({
   availability: z.enum(RESTOCK_AVAILABILITY),
   /** The last definite answer, kept across checks that could not tell. */
   lastKnownAvailability: z.enum(["available", "unavailable"]).optional(),
-  /** Checks in a row that could not read the stock, while no check ever could. */
+  /**
+   * Checks in a row that could not read the stock, while no check ever could; with a `maxPrice`,
+   * checks in a row that could not compare the price.
+   */
   unknownChecks: z.number().int().nonnegative().max(100).optional(),
   productName: z.string().max(200).optional(),
   variant: z.string().max(RESTOCK_VARIANT_MAX).optional(),
   price: z.string().max(80).optional(),
+  /** `price` as an amount, only for a watch with a `maxPrice` and only when it reads as one. */
+  amount: WatchPriceSchema.optional(),
+  /** Whether the last price a check could compare was at or below `maxPrice`. */
+  priceMet: z.boolean().optional(),
   seller: z.string().max(120).optional(),
 });
 export type RestockObservation = z.infer<typeof RestockObservationSchema>;

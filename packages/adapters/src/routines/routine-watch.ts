@@ -230,6 +230,7 @@ export async function checkRoutineWatch(
       previous,
       await checkRestockPage(deps.http, watch, routine.id),
       now,
+      watch.maxPrice,
     );
   const reading: Reading & WatchBinding =
     watch.kind === "http"
@@ -756,8 +757,9 @@ export async function tickRoutineWatch(
       if (deferred.count === 1) {
         await deps.jobs.enqueue(routineWakeupJob(routine.id, retryAt));
         if (remoteCheck && previous?.retrying !== true) {
+          const product = watch.maxPrice ? "price" : "restock";
           const label =
-            watch.kind === "http" ? "HTTPS" : watch.kind === "restock" ? "restock" : "MCP event";
+            watch.kind === "http" ? "HTTPS" : watch.kind === "restock" ? product : "MCP event";
           await postRoutineWatchMessage(deps, {
             spaceId: routine.spaceId,
             ...target,
@@ -815,7 +817,7 @@ export async function tickRoutineWatch(
       note: outcome.batch
         ? routineMcpEventNote(outcome.batch)
         : watch.kind === "restock"
-          ? routineRestockNote(watch.variant, outcome.state.detail)
+          ? routineRestockNote(watch, outcome.state.detail)
           : routineWatchNote(
               describeRoutineWatch(watch),
               outcome.state.detail,
