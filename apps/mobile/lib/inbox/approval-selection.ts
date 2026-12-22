@@ -1,6 +1,7 @@
 import { plural, t } from "@lingui/core/macro";
 import type { ApprovalAnswerOutcome, PendingApproval, WaitingApproval } from "@rakazo/contracts";
 import { CARD_NOT_WAITING_ERROR, truncatePlainText } from "@rakazo/core";
+import { wordAsk } from "@rakazo/i18n/approval-card";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, BackHandler, Keyboard } from "react-native";
@@ -27,8 +28,9 @@ export function answerLabel(answer: Answer): string {
 
 /** Which bot asks to do what, and on a second line what its card shows of it. */
 export function approvalText({ bot, message }: PendingApproval): string {
-  const [card] = message.blocks;
-  if (card?.kind !== "ask") return bot.name;
+  const [ask] = message.blocks;
+  if (ask?.kind !== "ask") return bot.name;
+  const card = wordAsk(ask);
   const draft: { to?: string; subject?: string; body?: string } = card.outgoingDraft?.values ?? {};
   const shown = [card.detail, draft.to, draft.subject, draft.body].filter(Boolean).join(", ");
   // A line break in a name or a value would read as one more card. JavaScript's \s lacks U+0085.

@@ -2020,6 +2020,11 @@ msgstr "許可"
 msgid "Allow"
 msgstr "許可"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "「{0}」を許可しますか？"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "{client}に、ボットの一覧表示、ボットへのメッセージ送信、タスクの読み取りを許可しますか？"
@@ -3195,6 +3200,10 @@ msgstr "専用のコンピューターとブラウザを持つボット"
 msgid "Bots with their own model"
 msgstr "独自のモデルを使うボット"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "このスペースのボット、グループ、チャット、ファイル、メモリ、連携は、ほかのスペースとは別に保たれます。"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "ボットに割り当て済み"
@@ -4347,6 +4356,7 @@ msgstr "ゆったり"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "コマンド"
 
@@ -7102,6 +7112,11 @@ msgstr "セクションを作成"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "スペースを作成"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "スペース「{0}」を作成しますか？"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11381,6 +11396,7 @@ msgstr "ミュート中"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "名前"

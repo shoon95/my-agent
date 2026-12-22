@@ -7,15 +7,20 @@ import {
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
 } from "@rakazo/contracts";
+import type { CardPhrase, WordedText } from "@rakazo/core";
 import {
   batchActions,
+  CARD_PHRASES,
   CARD_TITLE_ESCAPED_CHARACTERS,
+  cleanWords,
   connectionToolActionLabel,
   instructionUpdateDiff,
+  joinWords,
   messagingProviderName,
   redactSecrets,
   SITE_SENDING_TOOLS,
   sanitizeMessagingLabel,
+  say,
   sliceWellFormed,
   toolAllowsStandingApproval,
 } from "@rakazo/core";
@@ -35,7 +40,7 @@ export const MAX_FETCH_URL_LENGTH = 2_048;
 /** `onceOnly`: the card never offers Always allow, as for a purchase. */
 /** `receipt`: a payment's order, which apps draw in place of the lines. */
 export type FleetCardSummary = {
-  title: string;
+  title: string | WordedText;
   lines: string[];
   onceOnly?: boolean;
   receipt?: AskReceipt;
@@ -122,10 +127,12 @@ export function buildApprovalAskBlock(
         ? Math.max(0, approvalDetailLength(toolName) - reason.length - 2)
         : approvalDetailLength(toolName),
     );
+    const title = cardTitle(options.summary.title, secrets);
     return {
       kind: "ask",
       approvalEffectId: effectId,
-      text: truncate(redactSecrets(options.summary.title, secrets), MAX_APPROVAL_SUMMARY_LENGTH),
+      text: title.text,
+      ...(title.marks.length ? { words: { text: title.marks } } : {}),
       detail: reason ? `${reason}\n${lines}` : lines,
       detailFormat: toolName === "set_child_instructions" ? "code" : "text",
       ...(routineUpdate
@@ -250,8 +257,8 @@ export function buildApprovalAskBlock(
   const scope = batch?.approvalScope;
   const scopedActions = batch && scope ? batchActions(batch, args).actions : [];
   const scopePreview = scope && [scope.connectionName, ...scopedActions].join("\n");
-  const summary = describeApprovalAction(toolName, args, batch, secrets);
-  const detail = formatApprovalDetail(
+  const title = cardTitle(approvalQuestion(toolName, args, batch, secrets), secrets);
+  const fullDetail = formatApprovalDetail(
     toolName,
     args,
     options?.reviewReason,
@@ -259,23 +266,18 @@ export function buildApprovalAskBlock(
     secrets,
     scopePreview,
   );
-  const safeDetail = detail
-    ? truncate(redactSecrets(detail, secrets), MAX_APPROVAL_DETAIL_LENGTH)
-    : undefined;
-  const fullScopeShown = !scopePreview || safeDetail?.startsWith(scopePreview);
+  const detail =
+    fullDetail &&
+    cleanWords(fullDetail, (text) =>
+      truncate(redactSecrets(text, secrets), MAX_APPROVAL_DETAIL_LENGTH),
+    );
+  const fullScopeShown = !scopePreview || detail?.text.startsWith(scopePreview);
   return {
     kind: "ask",
     approvalEffectId: effectId,
-    text: truncate(
-      redactSecrets(
-        toolName === "create_space" || (SITE_SENDING_TOOLS.has(toolName) && fetchSite)
-          ? `${summary}?`
-          : `Allow ${summary}?`,
-        secrets,
-      ),
-      MAX_APPROVAL_SUMMARY_LENGTH,
-    ),
-    detail: safeDetail,
+    text: title.text,
+    detail: detail?.text,
+    words: { text: title.marks, detail: detail?.marks ?? [] },
     ...(fetchSite ? { site: fetchSite } : {}),
     // Fetches can ask about many sites, so the owner can stop being asked about any of them. A
     // flag rather than an action, so apps that predate it keep showing the usual card.
@@ -348,32 +350,38 @@ export function approvalActionName(
   );
 }
 
-function describeApprovalAction(
+function cardTitle(title: string | WordedText, secrets: string[]): WordedText {
+  return cleanWords(joinWords([title]), (text) =>
+    truncate(redactSecrets(text, secrets), MAX_APPROVAL_SUMMARY_LENGTH),
+  );
+}
+
+/** A card's title. One without a phrase of its own names the action in a frame apps can word. */
+function approvalQuestion(
   toolName: string,
   args: Record<string, unknown>,
   batchShape: ToolBatch | undefined,
   secrets: string[],
-): string {
+): WordedText {
   const batchName = batchActionNames(args, batchShape, secrets);
-  if (batchName) return batchName;
+  if (batchName) return say("allow", batchName);
   if (toolName === "archive_bot") {
     const name = args.confirm_name ?? args.confirmName;
-    return name ? `Archive bot (${String(name)})` : "Archive bot";
+    return say("allow", name ? `Archive bot (${String(name)})` : "Archive bot");
   }
   if (toolName === "create_space") {
-    const name = args.name ? String(args.name) : "Untitled";
-    return `Create space “${name}”`;
+    return say("createSpace", args.name ? String(args.name) : "Untitled");
   }
   if (toolName === "attach_file" && args.screenshot === true) {
-    return "sharing a screenshot of the bot's full display in this chat";
+    return joinWords(["Allow sharing a screenshot of the bot's full display in this chat?"]);
   }
   const fetchSite = webFetchSite(toolName, args);
   if (fetchSite) {
-    return toolName === "web_fetch" ? `Fetch ${fetchSite}` : `Request ${fetchSite}`;
+    return joinWords([`${toolName === "web_fetch" ? "Fetch" : "Request"} ${fetchSite}?`]);
   }
   const target = pickScopeLabel(args);
   const action = readableToolName(redactSecrets(toolName, secrets));
-  return target ? `${action} → ${target}` : action;
+  return say("allow", target ? `${action} → ${target}` : action);
 }
 
 function formatApprovalDetail(
@@ -383,15 +391,13 @@ function formatApprovalDetail(
   batch: ToolBatch | undefined,
   secrets: string[],
   scopePreview?: string,
-): string | undefined {
-  const lines: string[] = scopePreview ? [scopePreview] : [];
+): WordedText | undefined {
+  const lines: (string | WordedText)[] = scopePreview ? [scopePreview] : [];
   if (reviewReason?.trim()) {
     lines.push(reviewReason.trim().replace(/\u2014|\u2013/g, "-"));
   }
   if (toolName === "create_space") {
-    lines.push(
-      "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces.",
-    );
+    lines.push(say("spaceApart"));
   }
   // A fetch carries data in its path and query, so the card shows the whole URL.
   const shown = (values: Record<string, unknown>) =>
@@ -445,8 +451,8 @@ function formatApprovalDetail(
     // An unnamed entry keeps its "…" heading, so the card shows the action is unknown.
     const single = entries.length === 1 && entries[0]?.runs === 1 && entries[0].name !== "…";
     // Every action and its destinations first, then each action's long text.
-    const groups: string[] = [];
-    const later: string[] = [];
+    const groups: WordedText[] = [];
+    const later: WordedText[] = [];
     for (const { name, args: entryArgs, runs } of entries) {
       const { first, last } = shown(entryArgs);
       if (scopePreview && runs === 1 && first.length === 0 && last.length === 0) continue;
@@ -455,10 +461,10 @@ function formatApprovalDetail(
         continue;
       }
       const heading = runs > 1 ? `${name} ×${runs}` : name;
-      groups.push([heading, ...first].join("\n"));
-      if (last.length) later.push([heading, ...last].join("\n"));
+      groups.push(joinWords([heading, ...first], "\n"));
+      if (last.length) later.push(joinWords([heading, ...last], "\n"));
     }
-    if (groups.length) lines.push([...groups, ...later].join("\n\n"));
+    if (groups.length) lines.push(joinWords([...groups, ...later], "\n\n"));
   } else if (SITE_SENDING_TOOLS.has(toolName) && typeof args.url === "string" && args.url.trim()) {
     const redactedUrl = redactSecrets(args.url, secrets);
     const method =
@@ -476,8 +482,11 @@ function formatApprovalDetail(
     lines.push(...first, ...last);
   }
   if (lines.length === 0) return undefined;
-  return lines.join("\n");
+  return joinWords(lines, "\n");
 }
+
+/** Argument names that mean the same in every tool. A `To` can be a person or a date. */
+const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name"];
 
 /** Longer text goes below the short values, so recipients and places always come first. */
 const SHORT_ARGUMENT_LENGTH = 200;
@@ -491,16 +500,18 @@ function argumentLines(
   values: Record<string, unknown>,
   secrets: string[],
   keys = Object.keys(values),
-): { first: string[]; last: string[] } {
-  const short: string[] = [];
-  const structured: string[] = [];
-  const last: string[] = [];
+): { first: WordedText[]; last: WordedText[] } {
+  const short: WordedText[] = [];
+  const structured: WordedText[] = [];
+  const last: WordedText[] = [];
   for (const key of keys) {
     const value = values[key];
     const text = argumentText(value);
     if (!text) continue;
     // A key is redacted only as shown, so values are still read by their real keys.
-    const line = `${readableArgumentName(redactSecrets(key, secrets))}: ${text}`;
+    const name = readableArgumentName(redactSecrets(key, secrets));
+    const phrase = ARGUMENT_PHRASES.find((phrase) => CARD_PHRASES[phrase] === name);
+    const line = joinWords([phrase ? say(phrase) : name, `: ${text}`]);
     if (text.length <= SHORT_ARGUMENT_LENGTH) short.push(line);
     else (typeof value === "string" ? last : structured).push(line);
   }

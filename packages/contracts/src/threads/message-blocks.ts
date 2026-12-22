@@ -105,6 +105,15 @@ export const BotSettingsValuesSchema = z.object({
 });
 export type BotSettingsValues = z.infer<typeof BotSettingsValuesSchema>;
 
+const TextSpan = z.tuple([z.number().int().min(0), z.number().int().min(0)]);
+/** Where a card's text holds the sentence named `say`, and in it each value, as string offsets. */
+export const CardMark = z.object({
+  at: TextSpan,
+  say: z.string(),
+  values: z.array(TextSpan).optional(),
+});
+export type CardMark = z.infer<typeof CardMark>;
+
 /** A payment's order as read from the page: every value is page text, none of it checked. */
 export const AskReceipt = z.object({
   /** The pay button's label. */
@@ -177,6 +186,12 @@ export const MessageBlock = z.discriminatedUnion("kind", [
       .object({ botId: Id, before: BotSettingsValuesSchema, after: BotSettingsValuesSchema })
       .optional(),
     detail: z.string().optional(),
+    /** Where `text` and `detail` hold sentences that apps show in their own language. */
+    words: z
+      .object({ text: z.array(CardMark).optional(), detail: z.array(CardMark).optional() })
+      .optional()
+      // Broken places leave the card in English. Not `undefined`, which cannot be hashed as JSON.
+      .catch({}),
     detailFormat: z.enum(["text", "code"]).optional(),
     /** Older clients keep showing the text literally. */
     detailMarkdown: z.literal(true).optional(),

@@ -1,11 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import type { MessageBlock } from "@rakazo/contracts";
-import {
-  isApprovalAccepted,
-  isSettledApprovalBlock,
-  selectedAskActionLabel,
-  settledApprovalTitle,
-} from "@rakazo/core";
+import { isApprovalAccepted, isSettledApprovalBlock, selectedAskActionLabel } from "@rakazo/core";
+import { settledAskTitle, wordAsk } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -51,7 +47,7 @@ export function SettledApprovalRow({
   actionProps: MessageActionProps;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const title = settledApprovalTitle(askBlock.text);
+  const title = settledAskTitle(askBlock);
   const label = askBlock.expired ? t`Expired` : statusLabel;
   const accepted = isApprovalAccepted(askBlock, askBlock.answer);
   const row = (
@@ -126,7 +122,7 @@ export function SettledApprovalRow({
               : { ...typeScale.caption, fontFamily: "Menlo" }),
           }}
         >
-          {askBlock.detail}
+          {wordAsk(askBlock).detail}
         </Text>
       ) : null}
     </View>

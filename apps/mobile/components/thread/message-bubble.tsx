@@ -10,6 +10,7 @@ import {
   messagingProviderLabel,
   productOffset,
 } from "@rakazo/core";
+import { wordAsk } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
 import { memo, useMemo, useState } from "react";
@@ -471,6 +472,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     (block) => block.kind === "ask" && Boolean(block.actions?.length),
   );
   if (askBlock?.kind === "ask" && askBlock.actions?.length) {
+    const worded = wordAsk(askBlock);
     const question = isQuestionAskBlock(askBlock);
     const answered = askBlock.status === "answered";
     const answeredQuestion = question && answered;
@@ -510,7 +512,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
               <>
                 {askBlock.text ? (
                   <AskTitle
-                    block={askBlock}
+                    block={worded}
                     muted={answeredQuestion}
                     textProps={actionProps}
                     onAnswer={
@@ -545,7 +547,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                         : typeScale.body),
                     }}
                   >
-                    {askBlock.detail}
+                    {worded.detail}
                   </Text>
                 ) : null}
                 {question && (answered || canAnswer) ? (

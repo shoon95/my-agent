@@ -2020,6 +2020,11 @@ msgstr "Cho phép"
 msgid "Allow"
 msgstr "Cho phép"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "Cho phép “{0}”?"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "Cho phép {client} liệt kê các trợ lý, gửi tin nhắn cho chúng và đọc tác vụ của bạn?"
@@ -3195,6 +3200,10 @@ msgstr "Trợ lý có máy tính và trình duyệt riêng"
 msgid "Bots with their own model"
 msgstr "Trợ lý có mô hình riêng"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "Trợ lý, nhóm, hội thoại, tệp, bộ nhớ và tích hợp trong không gian này tách biệt với các không gian khác."
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "Gắn với trợ lý"
@@ -4347,6 +4356,7 @@ msgstr "Thoáng"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "Lệnh"
 
@@ -7102,6 +7112,11 @@ msgstr "Tạo mục"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Tạo không gian"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "Tạo không gian “{0}”?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11381,6 +11396,7 @@ msgstr "Đã tắt tiếng"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "Tên"

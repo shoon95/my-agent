@@ -2014,6 +2014,11 @@ msgstr "Consenti"
 msgid "Allow"
 msgstr "Consenti"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "Consentire “{0}”?"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "Consentire a {client} di elencare i tuoi bot, inviare loro messaggi e leggere le tue attività?"
@@ -3189,6 +3194,10 @@ msgstr "Bot con il proprio computer e browser"
 msgid "Bots with their own model"
 msgstr "Bot con il proprio modello"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "Bot, gruppi, chat, file, memoria e integrazioni di questo spazio restano separati dagli altri spazi."
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "Associato ai bot"
@@ -4341,6 +4350,7 @@ msgstr "Comoda"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "Comando"
 
@@ -7096,6 +7106,11 @@ msgstr "Crea sezione"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Crea spazio"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "Creare lo spazio “{0}”?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11375,6 +11390,7 @@ msgstr "Silenziato"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "Nome"

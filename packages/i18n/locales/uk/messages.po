@@ -2015,6 +2015,11 @@ msgstr "Дозволити"
 msgid "Allow"
 msgstr "Дозволити"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "Дозволити «{0}»?"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "Дозволити {client} перелічувати ваших ботів, надсилати їм повідомлення й читати ваші завдання?"
@@ -3190,6 +3195,10 @@ msgstr "Боти з власним комп'ютером і браузером"
 msgid "Bots with their own model"
 msgstr "Боти з власною моделлю"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "Боти, групи, чати, файли, пам'ять та інтеграції цього простору відокремлені від інших просторів."
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "Прив'язано до ботів"
@@ -4342,6 +4351,7 @@ msgstr "Зручно"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "Команда"
 
@@ -7097,6 +7107,11 @@ msgstr "Створити розділ"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "Створити простір"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "Створити простір «{0}»?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11376,6 +11391,7 @@ msgstr "Без звуку"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "Ім'я"

@@ -3,8 +3,9 @@
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
-import { separateAskAnswers } from "@rakazo/core";
+import { joinWords, say, separateAskAnswers } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
@@ -319,6 +320,7 @@ describe("thread cards", () => {
   afterEach(() => {
     act(() => root.unmount());
     vi.unstubAllGlobals();
+    i18n.activate("en");
   });
 
   const helper = (agentId = "agent-1"): MessageBlock => ({
@@ -1138,6 +1140,17 @@ describe("thread cards", () => {
     expect(card?.textContent).toContain("Order ten");
   });
 
+  it("words an answered approval's title and the details under it", () => {
+    const [title, name] = [say("createSpace", "Trip"), joinWords([say("name"), ": Trip"])];
+    const words = { text: title.marks, detail: name.marks };
+    const answered = { ...approval, status: "answered" as const, answer: "allow", words };
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    renderBlocks([{ ...answered, text: title.text, detail: name.text }]);
+    act(() => container.querySelector("button")!.click());
+    expect(container.textContent).toBe("“Trip” 스페이스를 만들까요?한 번 허용됨이름: Trip");
+  });
+
   it("bounds the MCP approval card the same way", () => {
     act(() =>
       root.render(
@@ -1430,6 +1443,7 @@ describe("answering approvals together", () => {
     queryClient.clear();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    i18n.activate("en");
   });
 
   it("denies every card with one press, only after the count is confirmed", async () => {
@@ -1498,6 +1512,30 @@ describe("answering approvals together", () => {
     expect(String(boxes().map(({ ariaChecked }) => ariaChecked))).toBe("true,true,false,true");
     press("Allow once");
     expect(alert()[1]).toBe([a, b, d].join("\n\n"));
+  });
+
+  it("asks in the app's language on the card, its checkbox and the confirmation", async () => {
+    const [title, name] = [say("createSpace", "Trip"), joinWords([say("name"), ": Trip"])];
+    const stored = { text: title.text, detail: name.text };
+    const words = { text: title.marks, detail: name.marks };
+    says = { a: { ...stored, words }, b: stored, c: {}, d: {} };
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    await change(waiting);
+    act(() => root.render(<PendingApprovalsScreen key="ko" />));
+    await wait();
+    expect(container.textContent).toContain("“Trip” 스페이스를 만들까요?이름: Trip");
+    // A card from an older server has only its English.
+    expect(container.textContent).toContain("Create space “Trip”?Name: Trip");
+    pressHeader();
+    const [a, b] = [
+      "Worker: “Trip” 스페이스를 만들까요?\n이름: Trip",
+      "Worker: Create space “Trip”?\nName: Trip",
+    ];
+    expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual(expect.arrayContaining([a, b]));
+    for (const box of boxes().slice(0, 2)) act(() => box.click());
+    press("한 번 허용");
+    expect(alert()[1]).toBe(`${a}\n\n${b}`);
   });
 
   it("unpicks a card that left and one that changed until it is picked again", async () => {

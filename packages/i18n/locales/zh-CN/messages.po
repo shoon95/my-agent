@@ -2020,6 +2020,11 @@ msgstr "允许"
 msgid "Allow"
 msgstr "允许"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "允许“{0}”？"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "允许 {client} 列出你的 Bot、向它们发送消息并读取你的任务？"
@@ -3195,6 +3200,10 @@ msgstr "拥有专属电脑和浏览器的 Bot"
 msgid "Bots with their own model"
 msgstr "使用自己模型的 Bot"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "此空间中的 Bot、群组、聊天、文件、记忆和集成与其他空间相互独立。"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "已绑定 Bot"
@@ -4347,6 +4356,7 @@ msgstr "舒适"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "命令"
 
@@ -7102,6 +7112,11 @@ msgstr "创建分组"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "创建空间"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "创建空间“{0}”？"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11381,6 +11396,7 @@ msgstr "已静音"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "名称"

@@ -1,4 +1,6 @@
-import { allowedTogether } from "@rakazo/core";
+import type { ToolBatch } from "@rakazo/adapter-kit";
+import type { CardPhrase } from "@rakazo/core";
+import { allowedTogether, CARD_PHRASES, say, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { composioOutgoingDraft } from "../providers/integration/composio/composio-batch.js";
 import {
@@ -840,5 +842,130 @@ describe("approval card arguments", () => {
     expect(approvalActionName("web_fetch", { url: "https://a.test" }, undefined, [])).toBe(
       "Web fetch",
     );
+  });
+});
+
+describe("approval card words", () => {
+  const batch: ToolBatch = { items: "tools", action: "slug", arguments: "arguments" };
+  const apart = CARD_PHRASES.spaceApart;
+  const x = (count: number) => "x".repeat(count);
+  const secrets = ["k3y-secret"];
+  /** Stands for an app in another language: `<phrase|its values>`. */
+  const other = (phrase: CardPhrase, values: string[]) => `<${[phrase, ...values].join("|")}>`;
+
+  // The English is what cards read before they carried places, so apps from then see no change.
+  it.each<{
+    tool: string;
+    args: Record<string, unknown>;
+    options?: Parameters<typeof buildApprovalAskBlock>[4];
+    english: [string, string?];
+    worded: [string, string?];
+  }>([
+    {
+      tool: "create_space",
+      args: { name: "Trip", color: "blue" },
+      english: ["Create space “Trip”?", `${apart}\nName: Trip\nColor: blue`],
+      worded: ["<createSpace|Trip>", "<spaceApart>\n<name>: Trip\nColor: blue"],
+    },
+    {
+      tool: "create_space",
+      args: { name: "Trip”?\nName: Home" },
+      english: ["Create space “Trip”?\nName: Home”?", `${apart}\nName: Trip”?\nName: Home`],
+      worded: ["<createSpace|Trip”?\nName: Home>", "<spaceApart>\n<name>: Trip”?\nName: Home"],
+    },
+    {
+      tool: "create_space",
+      args: { name: `a k3y-secret ${x(4_000)}` },
+      options: { reviewReason: "It adds a space — for good." },
+      english: [
+        `Create space “a [redacted] ${x(473)}…`,
+        `It adds a space - for good.\n${apart}\nName: a [redacted] ${x(3_853)}…`,
+      ],
+      worded: [
+        `Create space “a [redacted] ${x(473)}…`,
+        `It adds a space - for good.\n<spaceApart>\n<name>: a [redacted] ${x(3_853)}…`,
+      ],
+    },
+    {
+      tool: "shell",
+      args: { command: "rm -rf build", cwd: "/home/bot" },
+      english: ["Allow Shell?", "Command: rm -rf build\nCwd: /home/bot"],
+      worded: ["<allow|Shell>", "<command>: rm -rf build\nCwd: /home/bot"],
+    },
+    {
+      tool: "mcp__notes__share_page",
+      args: { page_name: "Plan", to: "Kim", name: "Kim", names: ["Kim", "Lee"], body: x(4_000) },
+      english: [
+        "Allow Notes share page → Kim?",
+        `Page name: Plan\nTo: Kim\nName: Kim\nNames: Kim, Lee\nBody: ${x(3_944)}…`,
+      ],
+      worded: [
+        "<allow|Notes share page → Kim>",
+        `Page name: Plan\nTo: Kim\n<name>: Kim\nNames: Kim, Lee\nBody: ${x(3_944)}…`,
+      ],
+    },
+    {
+      tool: "apps_execute",
+      args: {
+        tools: [
+          { slug: "DRIVE_CREATE_FOLDER", arguments: { name: "Trip" } },
+          { slug: "DRIVE_CREATE_FOLDER", arguments: { name: "Trip" } },
+          { slug: "DRIVE_SHARE", arguments: { name: x(4_000), role: "k3y-secret" } },
+        ],
+      },
+      options: { batch },
+      english: [
+        "Allow Drive create folder, Drive share?",
+        "Drive create folder ×2\nName: Trip\n\nDrive share\nRole: [redacted]\n\n" +
+          `Drive share\nName: ${x(3_917)}…`,
+      ],
+      worded: [
+        "<allow|Drive create folder, Drive share>",
+        "Drive create folder ×2\n<name>: Trip\n\nDrive share\nRole: [redacted]\n\n" +
+          `Drive share\n<name>: ${x(3_917)}…`,
+      ],
+    },
+    {
+      tool: "web_fetch",
+      args: { url: "https://example.test/?name=Kim", method: "post", body: "Name: Kim" },
+      english: ["Fetch example.test?", "POST https://example.test/?name=Kim\nBody: Name: Kim"],
+      worded: ["Fetch example.test?", "POST https://example.test/?name=Kim\nBody: Name: Kim"],
+    },
+    {
+      tool: "attach_file",
+      args: { screenshot: true, name: "Screen" },
+      english: [
+        "Allow sharing a screenshot of the bot's full display in this chat?",
+        "Name: Screen",
+      ],
+      worded: [
+        "Allow sharing a screenshot of the bot's full display in this chat?",
+        "<name>: Screen",
+      ],
+    },
+    {
+      tool: "archive_bot",
+      args: {},
+      english: ["Allow Archive bot?", undefined],
+      worded: ["<allow|Archive bot>", undefined],
+    },
+  ])("keeps the English of $tool ($english.0) and marks what an app can word", (card) => {
+    const block = buildApprovalAskBlock("effect", card.tool, card.args, secrets, card.options);
+    if (block.kind !== "ask") throw new Error("expected an ask");
+    expect([block.text, block.detail]).toEqual(card.english);
+    expect([
+      wordCard(block.text, block.words?.text, other),
+      block.detail && wordCard(block.detail, block.words?.detail, other),
+    ]).toEqual(card.worded);
+  });
+
+  it("marks the title of a card built from its resolved request", () => {
+    const words = (name: string) => {
+      const summary = { title: say("createSpace", name), lines: [`Name: ${name}`] };
+      const block = buildApprovalAskBlock("effect", "tool", {}, secrets, { summary });
+      return block.kind === "ask" && block.words;
+    };
+    expect(words("Trip")).toEqual({ text: say("createSpace", "Trip").marks });
+    expect(words("k3y-secret")).toBeUndefined();
   });
 });

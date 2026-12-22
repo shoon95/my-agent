@@ -8,6 +8,7 @@ import {
 } from "@rakazo/contracts";
 import {
   ClientError,
+  joinWords,
   messagingProviderNamed,
   ONCE_ROUTINE_CRON,
   redactSecrets,
@@ -136,7 +137,8 @@ export async function prepareFleetRequest(
   // is refused instead.
   if (
     prepared.ok &&
-    (redactSecrets(prepared.summary.title, [...secrets]).length > MAX_APPROVAL_SUMMARY_LENGTH ||
+    (redactSecrets(joinWords([prepared.summary.title]).text, [...secrets]).length >
+      MAX_APPROVAL_SUMMARY_LENGTH ||
       redactSecrets(prepared.summary.lines.join("\n"), [...secrets]).length >
         approvalDetailLength(name))
   ) {

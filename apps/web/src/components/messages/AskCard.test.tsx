@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import {
@@ -7,6 +8,8 @@ import {
   BLOCKED_ITEM_ANSWER,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
+import { joinWords, say } from "@rakazo/core";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -1360,4 +1363,31 @@ it("decodes Markdown escapes in settled approval titles", async () => {
   expect(container.querySelector('[data-testid="settled-approval"]')?.textContent).toContain(
     "Use Foo_Bar*app on your computer",
   );
+});
+
+it("shows a waiting and an answered card in the app's language, and an older one as stored", async () => {
+  const [title, name] = [say("createSpace", "Trip <!--"), joinWords([say("name"), ": Trip"])];
+  const old: AskBlock = {
+    kind: "ask",
+    approvalEffectId: "effect-1",
+    text: title.text,
+    detail: name.text,
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Create space", outcome: "created" },
+      { id: "deny", label: "Cancel", outcome: "cancelled" },
+    ],
+  };
+  const card: AskBlock = { ...old, words: { text: title.marks, detail: name.marks } };
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  await render(card);
+  const shown = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent;
+  expect(container.textContent).toContain("“Trip <!--” 스페이스를 만들까요?");
+  expect(shown("chat-markdown")).toBeUndefined();
+  expect(shown("ask-detail")).toBe("이름: Trip");
+  await render({ ...card, status: "answered", answer: "allow" });
+  expect(shown("settled-approval")).toBe("“Trip <!--” 스페이스를 만들까요?생성됨");
+  await render(old);
+  expect(container.textContent).toContain("Create space “Trip <!--”?");
 });
