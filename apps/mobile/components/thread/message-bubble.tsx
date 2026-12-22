@@ -21,6 +21,7 @@ import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { openMobileArtifact } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
 import { attachmentGroups } from "../../lib/messages/attachment-groups";
 import { isInlineImageBlock } from "../../lib/messages/inline-image";
 import { UserMentionsContext, userMentionTargets } from "../../lib/messages/message-mentions";
@@ -240,6 +241,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName,
   bots,
   groupId,
+  approvalTarget,
   message,
   members,
   canAnswer,
@@ -269,6 +271,8 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName: boolean;
   bots: MobileBot[];
   groupId?: string;
+  /** Where the message's approval is answered, when not simply this bot's or group's chat. */
+  approvalTarget?: ApprovalTarget;
   message: MobileMessage;
   members?: MobileSnapshot["members"];
   canAnswer: boolean;
@@ -497,7 +501,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 block={askBlock}
                 messageId={message.id}
                 runId={message.runId}
-                target={artifactTarget}
+                target={approvalTarget ?? artifactTarget}
                 canAnswer={canAnswer}
               />
             ) : isUndoableChange(askBlock) ? (
@@ -607,7 +611,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
         <ApprovalRedo
           block={askBlock}
           viewerId={viewerId}
-          target={artifactTarget}
+          target={approvalTarget ?? artifactTarget}
           messageId={message.id}
         />
         {appConnectBlocks.map((block, index) => (

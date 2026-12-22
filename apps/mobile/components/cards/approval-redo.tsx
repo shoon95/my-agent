@@ -5,6 +5,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
 import { useMobileTokens } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
@@ -19,7 +20,7 @@ export function ApprovalRedo({
 }: {
   block: Extract<MessageBlock, { kind: "ask" }>;
   viewerId: string | undefined;
-  target: { botId: string } | { groupId: string };
+  target: ApprovalTarget;
   messageId: string;
 }) {
   const tokens = useMobileTokens();
@@ -40,7 +41,8 @@ export function ApprovalRedo({
         {redoneApprovalLabel()}
       </Text>
     );
-  if (!state || readOnly) return null;
+  // A linked team chat has no way to ask again.
+  if (!state || readOnly || "externalConversationId" in target) return null;
   return (
     <View style={{ alignItems: "flex-start" }}>
       <NativeActionButton

@@ -38,6 +38,7 @@ import {
 import { CompactRowsContext, SelectedChatContext } from "../components/inbox/inbox-rows";
 import { createInboxStyles, inboxListPadding } from "../components/inbox/inbox-styles";
 import { INBOX_TOOLBAR_ROOM, InboxToolbar } from "../components/inbox/inbox-toolbar";
+import { InboxTop, useInboxTop } from "../components/inbox/inbox-top";
 import { NativeInboxList } from "../components/inbox/native-inbox-list";
 import {
   OnboardingChecklist,
@@ -45,7 +46,6 @@ import {
 } from "../components/inbox/onboarding-checklist";
 import { InboxOrganizationFilter } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
-import { PinnedPagesSection, usePinnedPages } from "../components/inbox/pinned-pages-section";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
 import { currentApiBase } from "../lib/api/api";
 import type { MobileBot, MobileGroup } from "../lib/api/mobile-types";
@@ -294,7 +294,7 @@ function Home({
     [paneVisible, refreshBots],
   );
 
-  const hasPinnedPages = usePinnedPages(hasSession && !onShareSelect).length > 0;
+  const hasTop = useInboxTop(hasSession && !onShareSelect, !activityMode);
   const {
     archiving,
     updateChat,
@@ -781,13 +781,13 @@ function Home({
   // Folds are saved per account, so wait for it before offering them.
   const activityView = !onShareSelect && activityMode && Boolean(userId);
   const showActivity = activityView && !showLoadFailure;
-  const showPins = !onShareSelect && !activityView && !showLoadFailure && hasPinnedPages;
+  const showTop = !onShareSelect && !showLoadFailure && hasTop;
   const showOnboarding =
     !onShareSelect && !activityView && !showLoadFailure && !creatingFirstBot && checklist.visible;
   const rows = activityView || showLoadFailure ? [] : listData;
   const showFilter = !onShareSelect && !activityView && inbox.options.length > 1;
   const hasListHeader = Boolean(
-    showFilter || inlineError || spaceRecoveryId || showActivity || showPins || showOnboarding,
+    showFilter || inlineError || spaceRecoveryId || showActivity || showTop || showOnboarding,
   );
   const openFirstBotRoutines = () => {
     const first = visible[0];
@@ -810,7 +810,7 @@ function Home({
           <Text style={styles.spaceTitle}>{t`Try again.`}</Text>
         </Pressable>
       ) : null}
-      {showPins ? <PinnedPagesSection enabled /> : null}
+      {showTop ? <InboxTop pins={!activityView} /> : null}
       {showOnboarding ? (
         <OnboardingChecklist
           checklist={checklist}

@@ -2,18 +2,20 @@
 
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
+import { outgoingDraftAnswer } from "@rakazo/contracts";
 import { separateAskAnswers } from "@rakazo/core";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
+import type { SectionListProps } from "react-native";
 import { Alert, Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../../lib/api/api";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 
 vi.mock("react-native", async () => {
-  const { createElement, useImperativeHandle } = await import("react");
+  const { createElement, Fragment, useImperativeHandle } = await import("react");
   const flatten = (style: unknown): Record<string, unknown> =>
     Array.isArray(style)
       ? Object.assign({}, ...style.map(flatten))
@@ -32,6 +34,7 @@ vi.mock("react-native", async () => {
       accessibilityState,
       accessibilityRole,
       accessibilityLabel,
+      pointerEvents,
       ref,
     }: {
       children?: ReactNode;
@@ -45,6 +48,7 @@ vi.mock("react-native", async () => {
       accessibilityState?: { expanded?: boolean; selected?: boolean };
       accessibilityRole?: string;
       accessibilityLabel?: string;
+      pointerEvents?: string;
       ref?: Ref<unknown>;
     }) => {
       useImperativeHandle(ref, () => ({
@@ -61,6 +65,7 @@ vi.mock("react-native", async () => {
           "data-actions": accessibilityActions?.map((action) => action.name).join(" "),
           role: accessibilityRole,
           "aria-label": accessibilityLabel,
+          "data-pointer-events": pointerEvents,
           onClick: onPress,
           // A View has no press handlers, so a long press on one does nothing.
           onContextMenu: tag === "div" ? undefined : onLongPress,
@@ -108,6 +113,12 @@ vi.mock("react-native", async () => {
     Linking: { openURL: vi.fn().mockResolvedValue(undefined) },
     Platform: { OS: "ios", select: (options: { ios?: unknown }) => options.ios },
     Pressable: element("button"),
+    SectionList: ({ sections, keyExtractor, renderItem }: SectionListProps<unknown>) =>
+      sections.flatMap(({ data }) =>
+        data.map((item: unknown, index: number) => (
+          <Fragment key={keyExtractor!(item, index)}>{renderItem!({ item } as never)}</Fragment>
+        )),
+      ),
     StyleSheet: { create: <T,>(styles: T) => styles },
     Text: element("span"),
     TextInput: element("input"),
@@ -128,6 +139,11 @@ vi.mock("react-native-reanimated", async () => {
 });
 
 vi.mock("../../lib/notifications/live-notifications", () => ({ resumeLiveNotifications: vi.fn() }));
+vi.mock("../../lib/api/roster-signals", () => ({ useLiveStream: () => undefined }));
+vi.mock("../../lib/layout/side-insets", () => ({ useSideInsets: () => undefined }));
+vi.mock("../../lib/native/haptics", () => ({ hapticSuccess: () => undefined }));
+vi.mock("../../lib/navigation/screen-header", () => ({ useScreenHeader: () => undefined }));
+vi.mock("../../lib/platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../../lib/api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
 vi.mock("../../lib/artifacts/artifact-open", () => ({
   openMobileArtifact: vi.fn(),
@@ -147,6 +163,7 @@ vi.mock("react-native-webview", () => ({ WebView: appWebView }));
 vi.mock("../../lib/native/native", () => ({
   native: { fill: "fill", fillPressed: "fill-pressed" },
   useMobileTokens: () => ({}),
+  useThemedStyles: (create: () => unknown) => create(),
   useResolvedAppearance: () => "light",
 }));
 
@@ -245,8 +262,10 @@ vi.mock("../../lib/api/api", async (original) => ({
 import { RemoteImagesContext } from "@rakazo/chat-ui/native";
 import { rpc } from "../../lib/api/api";
 import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
+import { refreshRpcQueries } from "../../lib/query/query";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
+import { PendingApprovalsScreen } from "../inbox/pending-approvals";
 import { MessageBubble } from "./message-bubble";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
@@ -317,6 +336,13 @@ describe("thread cards", () => {
     status: "finished",
   };
   const text = (value: string): MessageBlock => ({ kind: "text", text: value });
+  const actions = ["allow", "deny"].map((id) => ({ id, label: id }));
+  const approval = {
+    kind: "ask" as const,
+    text: "Send it?",
+    approvalEffectId: "effect-1",
+    actions,
+  };
 
   function renderBlocks(blocks: MessageBlock[], overrides = {}, role: "bot" | "user" = "bot") {
     act(() =>
@@ -1174,6 +1200,74 @@ describe("thread cards", () => {
     expect(container.textContent).toContain("Stopped");
     expect(container.textContent).not.toContain("Failed");
     expect(stopButton()).toBeUndefined();
+  });
+
+  const values = { kind: "email" as const, to: "a@example.test", subject: "Hi", body: "Hello" };
+  const draft = { ...approval, outgoingDraft: { source: "Mail", keys: { body: "body" }, values } };
+  const sent = { runId: "run-1", answer: outgoingDraftAnswer(values) };
+  const missed = {
+    ...approval,
+    status: "answered",
+    answer: "deny",
+    expired: true,
+    expiredFor: "me",
+  };
+  const side = { botId: "bot-1", sideThreadId: "side-1" };
+  it.each([
+    ["threads/redoApproval", side, missed, { text: "Do it again" }],
+    ["threads/answer", side, draft, sent],
+    ["externalConversations/answer", { externalConversationId: "room-1" }, draft, sent],
+  ])("sends a card's button with %s, to where the card is", async (path, target, block, input) => {
+    const message = { id: "card-1", role: "bot", runId: "run-1", blocks: [block] } as MobileMessage;
+    const props = { message, approvalTarget: target, canAnswer: true, viewerId: "me" };
+    act(() => root.render(<Bubble {...props} />));
+    act(() => container.querySelector("button")?.click());
+    const body = { ...target, messageId: "card-1", ...input };
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
+  });
+
+  it("ignores a tap meant for the approval that just left, answered here or elsewhere", async () => {
+    vi.useFakeTimers();
+    let waiting = ["a", "b", "c", "d"];
+    const allowed: string[] = [];
+    vi.mocked(rpc).mockImplementation((async (path: string, input: { messageId: string }) => {
+      if (path === "threads/answer") allowed.push(input.messageId);
+      waiting = waiting.filter((id) => !allowed.includes(id));
+      const bot = { id: "bot-1", name: "Worker", color: "#111111" };
+      const cards = waiting.map((id) => ({
+        bot,
+        chat: { kind: "bot" },
+        message: {
+          id,
+          runId: id,
+          role: "bot",
+          createdAt: "2026-01-01T00:00:00Z",
+          blocks: [approval],
+        },
+      }));
+      return { waiting: { cards, more: 0 }, expired: { cards: [], more: 0 } };
+    }) as never);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const tapTop = async () => {
+      const top = [...container.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Allow once",
+      );
+      if (!top?.closest('[data-pointer-events="none"]')) top?.click();
+      await wait(50);
+      return allowed.join("");
+    };
+    act(() => root.render(<PendingApprovalsScreen />));
+    await wait(50);
+    expect([await tapTop(), await tapTop()]).toEqual(["a", "a"]);
+    await wait(800);
+    expect(await tapTop()).toBe("ab");
+    await wait(800);
+    waiting = ["d"];
+    void refreshRpcQueries("runs/approvals");
+    await wait(50);
+    expect(await tapTop()).toBe("ab");
+    await wait(800);
+    expect(await tapTop()).toBe("abd");
   });
 
   it("folds a helper card to one line of the task until it is pressed, across its saved message", () => {
