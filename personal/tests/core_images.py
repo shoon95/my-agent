@@ -48,6 +48,10 @@ elif "--entrypoint=cat" in args:
     print(open({str(COMPOSE)!r}).read())
 elif "--entrypoint=node" in args:
     sys.exit(os.environ.get("CONNECT_ERROR"))
+elif args[:2] == ["buildx", "ls"]:
+    print(os.environ["BUILDERS"])
+elif args[:2] == ["buildx", "rm"]:
+    sys.stderr.write("removed " + args[2] + "\\n")
 elif args[0] == "compose":
     sys.exit(os.environ.get("CONFIG_ERROR"))
 else:
@@ -159,7 +163,7 @@ class CoreImages(unittest.TestCase):
         reinstalled = self.install(COMPUTER, APP)
         self.assertEqual(reinstalled.returncode, 0, reinstalled.stderr)
         self.assertNotIn(b"home.example.net", self.settings()[0])
-        with_key = add("KEY_ADDED_LATER=secret-value")
+        with_key = add("KEY_ADDED_LATER=secret-value\nPOSTGRES_IMAGE=postgres:custom")
         original = self.backups()[0][0]
         restored = self.run_script("enable-computers.py", "--restore", original)
         self.assertEqual(self.settings(), self.before)
@@ -170,6 +174,7 @@ class CoreImages(unittest.TestCase):
         self.assertIn("WEB_ORIGIN", reinstalled.stdout)
         self.assertNotIn("home.example.net", reinstalled.stdout)
         self.assertIn("KEY_ADDED_LATER", restored.stdout)
+        self.assertIn("POSTGRES_IMAGE", restored.stdout)
         self.assertNotIn("secret-value", restored.stdout)
 
     def test_keeps_values_already_set_in_the_core(self):
@@ -229,6 +234,15 @@ class CoreImages(unittest.TestCase):
         (self.link / "context.sock").unlink()
         self.refused(self.install(COMPUTER, APP), "Start the personal assistant first")
 
+    def test_hides_the_line_that_breaks_the_yaml(self):
+        compose = self.core / "compose.yaml"
+        broken = compose.read_text() + "PASSWORD: secret-value: broken\n"
+        compose.write_text(broken)
+        self.before = self.settings()
+        result = self.install(COMPUTER, APP)
+        self.refused(result, "Cannot read the YAML settings (line ")
+        self.assertNotIn("secret-value", result.stdout + result.stderr)
+
     def test_builds_only_with_the_scripts_of_that_commit(self):
         repository = self.core.parent / "repository"
         script = repository / "personal/ops/build-core.sh"
@@ -252,6 +266,21 @@ class CoreImages(unittest.TestCase):
         self.assertIn("git switch --detach", result.stderr)
         # 가짜 docker는 모르는 명령을 오류로 알린다. 만들기까지 가지 않았다.
         self.assertNotIn("docker", result.stderr)
+
+        # 꺼진 실행이 남긴 빌드 환경만 지운다. 1번은 다른 사용자가 켠, 살아 있는 프로세스다.
+        ended = subprocess.Popen(["true"])
+        ended.wait()
+        builders = [f"my-agent-core-{end}" for end in ["prod", 1, os.getpid(), ended.pid]]
+        result = subprocess.run(
+            [script],
+            env={**self.env, "BUILDERS": "\n".join([*builders, "default"])},
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            [line for line in result.stderr.splitlines() if "removed" in line],
+            [f"removed {builders[-1]}"],
+        )
 
 
 if __name__ == "__main__":

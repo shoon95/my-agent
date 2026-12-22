@@ -154,12 +154,13 @@ def apply():
     for file in FILES:
         shutil.copy2(file, backup / file)
     print(f"Saved the previous settings in {backup}")
-    # 값은 비밀일 수 있어 이름만 보여 준다. 이미지는 설치할 때마다 바뀌므로 뺀다.
+    # 값은 비밀일 수 있어 이름만 보여 준다. 설치할 때마다 바뀌는 이미지 두 자리는 뺀다.
     after = entries(*FILES.values())
     changed = [
         name
         for name, value in entries(*FILES).items()
-        if after.get(name) != value and not name.lower().endswith("image")
+        if after.get(name) != value
+        and not name.endswith((".image", ".RAKAZO_COMPUTER_IMAGE"))
     ]
     if changed:
         print("Changed or removed:", ", ".join(changed))
@@ -262,5 +263,9 @@ if __name__ == "__main__":
             restore(sys.argv[2])
         else:
             configure(*sys.argv[1:])
+    except yaml.YAMLError as error:
+        # 원래 오류는 근처 줄을 그대로 보여 주는데, 거기에 비밀번호가 있을 수 있다.
+        mark = getattr(error, "problem_mark", None)
+        sys.exit(f"Cannot read the YAML settings (line {mark.line + 1 if mark else '?'})")
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

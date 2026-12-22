@@ -201,7 +201,7 @@ docker compose exec -T postgres psql -X -U rakazo -d rakazo -Atc "SELECT checksu
 
 ```sh
 umask 077
-backup="core-$(date +%Y%m%d-%H%M).dump"
+backup="core-$(date +%Y%m%d-%H%M%S).dump"
 docker compose exec -T postgres pg_dump -U rakazo -Fc rakazo > "$backup" &&
   docker compose exec -T postgres pg_restore -f /dev/null < "$backup" && echo "백업 확인"
 ```
@@ -210,7 +210,7 @@ docker compose exec -T postgres pg_dump -U rakazo -Fc rakazo > "$backup" &&
 
 ### 4. 설치
 
-같은 폴더에서 1번에 적어 둔 명령을 실행한다.
+같은 폴더에서 1번에 적어 둔 명령을 실행한다. `<호스트명>`은 폰 앱이 접속하는 주소에서 `https://`를 뺀 것이다. `grep '^RAKAZO_ALLOWED_HOSTS=' .env`에 지금 값이 나온다. 다른 이름을 넣으면 주소가 바뀌므로 그대로 옮겨 적는다.
 
 ```sh
 python3 "<이 저장소를 복제한 폴더>/personal/ops/enable-computers.py" <호스트명> <컴퓨터 이미지 sha256:…> <본체 이미지 sha256:…>
@@ -251,5 +251,17 @@ docker compose up -d --pull never --wait
 
 - 설정 파일만 설치 전으로 돌아간다. 설치한 뒤 `.env`에 넣은 키나 연결은 빠진다. 되돌리기 직전의 설정도 `Saved` 폴더에 남으므로, `Changed or removed`에 직접 넣은 이름이 있으면 거기서 찾아 옮긴다.
 - DB는 그대로다. 설치 뒤에 나눈 대화도 남는다. DB 변경 목록이 같은 동안에는 옛 이미지가 이 DB를 그대로 읽는다.
-- 앞으로 DB 변경이 든 버전을 설치했다면 옛 이미지가 그 DB에서 켜지는지 먼저 확인한다. 안 되면 3번 백업으로 복원해야 하고, 백업 뒤의 대화는 사라진다.
+- 앞으로 DB 변경이 든 버전을 설치했다면 옛 이미지가 그 DB에서 켜지는지 먼저 확인한다. 안 되면 아래 순서로 3번 백업을 복원한다. 백업 뒤의 대화는 보이지 않게 된다.
 - 되돌릴 이미지를 남겨 두려면 바로 앞 버전은 지우지 않는다. 더 오래된 이미지는 `docker image ls 'my-agent-*'`로 보고 이름을 지정해 지운다.
+
+DB까지 되돌릴 때만 `--restore` 다음, `docker compose up` 전에 실행한다. 지금 DB는 지우지 않고 `rakazo_before_restore`라는 이름으로 남긴다.
+
+```sh
+backup=<3번의 백업 파일>
+docker compose stop web api worker
+docker compose exec -T postgres createdb -U rakazo rakazo_restored &&
+  docker compose exec -T postgres pg_restore -U rakazo -d rakazo_restored --exit-on-error < "$backup" &&
+  docker compose exec -T postgres psql -1 -v ON_ERROR_STOP=1 -U rakazo -d postgres -c 'ALTER DATABASE rakazo RENAME TO rakazo_before_restore' -c 'ALTER DATABASE rakazo_restored RENAME TO rakazo' && echo "복원 끝"
+```
+
+`복원 끝`이 나오지 않으면 다시 켜지 않고 오류를 먼저 본다.

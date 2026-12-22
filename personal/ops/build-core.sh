@@ -17,8 +17,8 @@ git diff --quiet "$commit" -- personal/ops || {
 }
 
 # 강제로 꺼진 실행이 남긴 빌드 환경만 지운다. 이름 끝의 번호가 만든 프로세스다.
-for old in $(docker buildx ls --format '{{.Builder.Name}}' | grep '^my-agent-core-' | sort -u); do
-  kill -0 "${old##*-}" 2>/dev/null || docker buildx rm "$old" >/dev/null || true
+for old in $(docker buildx ls --format '{{.Builder.Name}}' | grep -E '^my-agent-core-[0-9]+$' | sort -u); do
+  ps -p "${old##*-}" >/dev/null || docker buildx rm "$old" >/dev/null || true
 done
 
 work="$(mktemp -d)"
