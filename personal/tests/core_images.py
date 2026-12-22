@@ -243,6 +243,36 @@ class CoreImages(unittest.TestCase):
         self.refused(result, "Cannot read the YAML settings (line ")
         self.assertNotIn("secret-value", result.stdout + result.stderr)
 
+    def test_goes_back_from_settings_broken_by_hand(self):
+        self.install(COMPUTER, APP)
+        original = self.backups()[0][0]
+        compose = self.core / "compose.yaml"
+        for broken in ["services: [", ""]:
+            installed = compose.read_text()
+            compose.write_text(broken)
+            restored = self.run_script("enable-computers.py", "--restore", original)
+            self.assertEqual(restored.returncode, 0, restored.stderr)
+            self.assertEqual(self.settings(), self.before)
+            compose.write_text(installed)
+        # 깨진 설정이 가장 최근 백업이어도 그 앞의 원본 설정을 찾는다.
+        refused = self.install(*UPSTREAM)
+        self.assertIn(f"--restore before-core/{original.name}", refused.stderr)
+
+    def test_leaves_no_prepared_settings_when_it_stops(self):
+        result = self.install(COMPUTER, APP, CONFIG_ERROR="bad config")
+        self.refused(result, "config")
+        self.assertEqual(list(self.core.glob("next.*")), [])
+
+    def test_lists_a_removed_setting_that_had_no_value(self):
+        self.install(COMPUTER, APP)
+        original = self.backups()[0][0]
+        compose = self.core / "compose.yaml"
+        config = yaml.safe_load(compose.read_text())
+        config["services"]["api"]["environment"]["PASSED_FROM_HOST"] = None
+        compose.write_text(yaml.safe_dump(config))
+        restored = self.run_script("enable-computers.py", "--restore", original)
+        self.assertIn("api.environment.PASSED_FROM_HOST", restored.stdout)
+
     def test_builds_only_with_the_scripts_of_that_commit(self):
         repository = self.core.parent / "repository"
         script = repository / "personal/ops/build-core.sh"

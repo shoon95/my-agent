@@ -19,6 +19,8 @@ import yaml
 FILES = {".env": "next.env", "compose.yaml": "next.yaml"}
 BACKUPS = Path("before-core")
 IMAGE_ID = r"sha256:[a-f0-9]{64}"
+# 직접 고치다 깨진 compose.yaml을 읽을 때 나는 오류.
+UNREADABLE = (yaml.YAMLError, AttributeError, KeyError, TypeError)
 # compose.yaml이 있는 폴더를 기준으로 한 개인 비서의 소켓 폴더와, 컨테이너 안의 자리.
 LINK = "../rakazo-personal/assistant-link"
 MOUNT = "/run/private-assistant"
@@ -59,8 +61,11 @@ def runs_own(services):
 def before_own():
     """우리 이미지를 쓰기 전에 저장한 설정 가운데 가장 최근 것."""
     for file in sorted(BACKUPS.glob("*/compose.yaml"), reverse=True):
-        if not runs_own(yaml.safe_load(file.read_text())["services"]):
-            return file.parent
+        try:
+            if not runs_own(yaml.safe_load(file.read_text())["services"]):
+                return file.parent
+        except UNREADABLE:
+            continue
     raise ValueError(f"The core runs our image and {BACKUPS} has no settings from before it")
 
 
@@ -124,8 +129,29 @@ def entries(env, compose):
     return found
 
 
+def changed_names():
+    """바뀌거나 지워지는 설정의 이름. 값은 비밀일 수 있어 보여 주지 않는다."""
+    after = entries(*FILES.values())
+    return [
+        name
+        for name, value in entries(*FILES).items()
+        if (name not in after or after[name] != value)
+        # 설치할 때마다 바뀌는 이미지 두 자리는 뺀다.
+        and not name.endswith((".image", ".RAKAZO_COMPUTER_IMAGE"))
+    ]
+
+
 def apply():
     """준비한 설정을 검사하고, 지금 설정을 before-core에 남긴 다음 바꾼다."""
+    try:
+        replace_settings()
+    finally:
+        # 멈췄을 때 비밀번호가 든 준비 파일을 남기지 않는다.
+        for prepared in FILES.values():
+            Path(prepared).unlink(missing_ok=True)
+
+
+def replace_settings():
     subprocess.run(
         [
             "docker",
@@ -143,8 +169,6 @@ def apply():
         Path(file).read_bytes() == Path(prepared).read_bytes()
         for file, prepared in FILES.items()
     ):
-        for prepared in FILES.values():
-            os.remove(prepared)
         print("The settings are already in place")
         return
     # 이름이 초 단위라 같은 이름이 있으면 다음 초를 기다린다.
@@ -154,14 +178,12 @@ def apply():
     for file in FILES:
         shutil.copy2(file, backup / file)
     print(f"Saved the previous settings in {backup}")
-    # 값은 비밀일 수 있어 이름만 보여 준다. 설치할 때마다 바뀌는 이미지 두 자리는 뺀다.
-    after = entries(*FILES.values())
-    changed = [
-        name
-        for name, value in entries(*FILES).items()
-        if after.get(name) != value
-        and not name.endswith((".image", ".RAKAZO_COMPUTER_IMAGE"))
-    ]
+    try:
+        changed = changed_names()
+    except UNREADABLE:
+        # 지금 파일이 깨져서 되돌리는 것일 수 있으니 비교만 건너뛴다.
+        changed = []
+        print("Cannot list what changes: the current settings are not readable")
     if changed:
         print("Changed or removed:", ", ".join(changed))
     for file, prepared in FILES.items():
