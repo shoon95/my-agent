@@ -196,6 +196,7 @@ interface FinalizeRunBase {
   attemptId: string;
   leaseOwner: string;
   leaseFence: number;
+  readOutside?: true;
 }
 
 export type FinalizeRunInput = FinalizeRunBase &
@@ -207,8 +208,8 @@ export type FinalizeRunInput = FinalizeRunBase &
         markUnread?: boolean;
         routineScript?: string;
         routineItemNotes?: readonly RoutineItemNote[];
-        /** The rest of the reply's tool history, such as the runtime's record of the turn as sent. */
-        kept?: { transcript?: string; readOutside?: true };
+        /** The runtime's record of the turn as sent, kept with the reply's tool history. */
+        transcript?: string;
       }
     | {
         outcome: "failed";
@@ -930,10 +931,8 @@ async function finalizeRunOnce(
         ? completedRunBlocks(input.blocks, writableRun?.startedAt ?? null, now)
         : (input.partialReply ?? []),
     );
-    const toolHistory =
-      input.outcome === "completed" && input.kept
-        ? { steps: steps?.steps ?? [], ...input.kept }
-        : steps;
+    const transcript = input.outcome === "completed" ? input.transcript : undefined;
+    const toolHistory = transcript ? { steps: steps?.steps ?? [], transcript } : steps;
     let messageId: string | undefined;
     if (replyBlocks.length > 0) {
       const message = await createThreadMessageInTransaction(tx, {
@@ -941,6 +940,7 @@ async function finalizeRunOnce(
         role: "bot",
         blocks: replyBlocks,
         toolHistory,
+        readOutside: input.readOutside,
         botId: input.botId,
         runId: input.runId,
         ...(input.outcome === "completed"

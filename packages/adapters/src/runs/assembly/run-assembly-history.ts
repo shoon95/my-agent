@@ -162,10 +162,10 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
         // The turn exactly as this bot's model was sent it, so the next request extends it. In a
         // group, what tools returned and the bot wrote may not pose as a speaker either.
         const kept =
-          m.role === "bot" && !speaker && replaysToolHistory && !partial
+          m.role === "bot" && !speaker && replaysToolHistory
             ? parsedToolHistory(m.toolHistory)
             : undefined;
-        const stored = kept?.transcript;
+        const stored = partial ? undefined : kept?.transcript;
         const transcript =
           stored && speakers
             ? mapTurnTranscript(stored, (value, kind) =>

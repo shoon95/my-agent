@@ -52,9 +52,10 @@ function chiefTurn(
   socket: string | undefined,
   change: { trigger?: string; records?: object; started?: boolean; checkpoint?: string } = {},
 ) {
-  const state = { tainted: false, outsideText: "", reply: {} };
+  const state = { tainted: false, outsideText: "" };
+  const runLease = {};
   const hold = {
-    deps: { personalAssistantSocket: socket },
+    deps: { personalAssistantSocket: socket, runLease },
     run: { trigger: change.trigger ?? "user", userId: "user-1" },
     runId: "run-1",
     secrets: ['pa"ss-word'],
@@ -73,7 +74,7 @@ function chiefTurn(
     connected: { context: { signal: new AbortController().signal } },
     ctx: { state },
   } as unknown as Turn;
-  return { state, read: () => personalContext(hold, turn) };
+  return { state, runLease, read: () => personalContext(hold, turn) };
 }
 
 const reply =
@@ -88,14 +89,14 @@ describe("personalContext", () => {
         JSON.stringify({ guidance: "Finish the job.", data: { plan: PRIVATE, key: 'pa"ss-word' } }),
       ),
     );
-    const { read, state } = chiefTurn(socket);
+    const { read, runLease, state } = chiefTurn(socket);
     await expect(read()).resolves.toEqual({
       guidance: "Finish the job.",
       notes: JSON.stringify({ plan: PRIVATE, key: "[redacted]" }),
     });
     expect(requests).toEqual([["POST", "/turn", { account: "user-1", run: "run-1" }]]);
     expect(state).toMatchObject({ tainted: true, taintedBeyondOwnComputer: true });
-    expect(state.reply).toEqual({ readOutside: true });
+    expect(runLease).toEqual({ readOutside: true });
     expect(state.outsideText).toContain(PRIVATE.toLowerCase());
     expect(sink.events).toEqual([]);
   });
