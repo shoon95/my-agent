@@ -370,6 +370,8 @@ x-app-environment: &app-environment # Runtime
   MCP_PACKAGES_DIR:
   MCP_ALLOW_PRIVATE_ENDPOINT:
   MCP_OAUTH_DEFAULT_CLIENTS:
+  MCP_OAUTH_GOOGLE_NARROW_SCOPES:
+  PERSONAL_ASSISTANT_SOCKET:
   # Messaging (outbound delivery runs in the worker)
   MESSAGING_OPEN_SIGNUP:
   SENDBLUE_API_KEY_ID:

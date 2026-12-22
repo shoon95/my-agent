@@ -34,6 +34,7 @@ const ReplySnapshotSchema = z.object({
   steeringResets: z.number().optional(),
   lastSteeringResetAt: z.number().optional(),
   turnStartedAtMs: z.number().optional(),
+  readOutside: z.literal(true).optional(),
 });
 export type ReplySnapshot = z.infer<typeof ReplySnapshotSchema>;
 
@@ -78,6 +79,7 @@ export function snapshotReply(reply: ReplyState): ReplySnapshot {
       lastSteeringResetAt: reply.lastSteeringResetAt,
     }),
     turnStartedAtMs: reply.turnStartedAtMs,
+    readOutside: reply.readOutside,
   };
 }
 

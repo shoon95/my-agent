@@ -1200,8 +1200,7 @@ if (accountId.test(owner)) {
       const request = await body(req);
       if (
         typeof request.account !== "string" ||
-        typeof request.run !== "string" ||
-        !accountId.test(request.run)
+        typeof request.run !== "string"
       )
         return respond(res, {}, 403);
       const space = spaces.find((s) => s.account === request.account);

@@ -185,6 +185,13 @@ export async function completeRun(ctx: RunContext) {
     );
   await ctx.settleRunningHelpers();
   const answeredMessageIds = await conversationRetentionMessages(ctx);
+  const { readOutside } = reply;
+  // Only a reply that holds the whole turn stands for it; earlier messages of this run would
+  // sit between the turn's prompt and the reply.
+  const transcript =
+    reply.transcript && blocks.length > 0 && !reply.publishedMidTurnUserMessage
+      ? keptTurnTranscript(reply.transcript, ctx.secrets)
+      : undefined;
   const completed = await deps.events.finalizeRun({
     spaceId: run.spaceId,
     threadId: thread.id,
@@ -203,11 +210,7 @@ export async function completeRun(ctx: RunContext) {
       ({ key }) => !containsSecret(key, ctx.secrets),
     ),
     markUnread: marksUnread,
-    // Only a reply that holds the whole turn stands for it; earlier messages of this run would
-    // sit between the turn's prompt and the reply.
-    ...(reply.transcript && blocks.length > 0 && !reply.publishedMidTurnUserMessage
-      ? { transcript: keptTurnTranscript(reply.transcript, ctx.secrets) }
-      : {}),
+    ...(transcript || readOutside ? { kept: { transcript, readOutside } } : {}),
   });
   if (!completed) return;
   ctx.stopHeartbeatAfterCompletion();

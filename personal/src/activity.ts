@@ -7,6 +7,8 @@ import { wake } from "./planner";
 
 const execute = promisify(execFile);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+// The core names its runs with cuids, not UUIDs.
+const runId = /^[0-9a-z-]{20,40}$/i;
 export type Activity = {
   messages: {
     bot: string;
@@ -52,11 +54,11 @@ export async function readCore(
   account: string,
   run?: string,
 ): Promise<Activity | null> {
-  if (!uuid.test(account) || (run !== undefined && !uuid.test(run)))
+  if (!uuid.test(account) || (run !== undefined && !runId.test(run)))
     return null;
   const cwd = join(root, "..", "rakazo-core");
   if (!existsSync(join(cwd, "compose.yaml"))) return null;
-  // The shell is never involved. Only checked UUIDs are substituted into this fixed read.
+  // The shell is never involved. Only checked ids are substituted into this fixed read.
   const guard =
     run === undefined
       ? "TRUE"

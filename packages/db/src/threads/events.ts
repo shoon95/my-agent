@@ -207,8 +207,8 @@ export type FinalizeRunInput = FinalizeRunBase &
         markUnread?: boolean;
         routineScript?: string;
         routineItemNotes?: readonly RoutineItemNote[];
-        /** The runtime's record of the turn as sent, kept with the reply's tool history. */
-        transcript?: string;
+        /** The rest of the reply's tool history, such as the runtime's record of the turn as sent. */
+        kept?: { transcript?: string; readOutside?: true };
       }
     | {
         outcome: "failed";
@@ -931,8 +931,8 @@ async function finalizeRunOnce(
         : (input.partialReply ?? []),
     );
     const toolHistory =
-      input.outcome === "completed" && input.transcript
-        ? { steps: steps?.steps ?? [], transcript: input.transcript }
+      input.outcome === "completed" && input.kept
+        ? { steps: steps?.steps ?? [], ...input.kept }
         : steps;
     let messageId: string | undefined;
     if (replyBlocks.length > 0) {

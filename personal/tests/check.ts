@@ -1077,7 +1077,7 @@ test("no context stays silent and malformed model responses never become a displ
   db.db.close();
 });
 
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { Mailbox, deviceInput } from "../src/sources";
 import { acceptActivity, activity, readCore } from "../src/activity";
 import { chiefContext, pruneTransient, recoverFailed } from "../src/continuity";
@@ -1123,6 +1123,32 @@ test("private signals are bounded, deduplicated and distinct from permanent pref
   planAction(a, { action: "forget", id: dashboard(a).inputs[0].id });
   assert.deepEqual(chiefContext(a).saved, []);
   assert.equal(await readCore(".", "invalid"), null);
+});
+
+test("a core run is looked up by its cuid, and nothing else reaches the query", async (t) => {
+  const dir = mkdtempSync("/tmp/assistant-core-");
+  const { PATH } = process.env;
+  t.after(() => {
+    process.env.PATH = PATH;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  mkdirSync(dir + "/rakazo-core");
+  writeFileSync(dir + "/rakazo-core/compose.yaml", "");
+  writeFileSync(
+    dir + "/docker",
+    `#!/bin/sh\nprintf '%s' "$*" > ${dir}/query\necho '{"messages":[],"runs":[],"memory":[]}'\n`,
+    { mode: 0o755 },
+  );
+  process.env.PATH = dir + ":" + PATH;
+  const account = "00000000-0000-4000-8000-000000000001";
+  const read = (run: string) => readCore(dir + "/personal", account, run);
+  assert.ok(await read("cmxygldzk000f58amda8vconr"));
+  assert.match(
+    readFileSync(dir + "/query", "utf8"),
+    /r\.id='cmxygldzk000f58amda8vconr'/,
+  );
+  for (const run of ["", "short", "cmxygldzk000f58amda8v' or '1'='1"])
+    assert.equal(await read(run), null);
 });
 
 test("interrupted work survives reopening, invalid output is retried, late delivery cannot duplicate it", (t) => {

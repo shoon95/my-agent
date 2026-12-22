@@ -180,6 +180,8 @@ export interface ReplyState {
   redactor: ReturnType<typeof createStreamingRedactor>;
   /** The runtime's record of the turn as sent, stored with the final reply. */
   transcript?: string;
+  /** The turn read outside text that is not in that record, which is stored with the reply too. */
+  readOutside?: true;
 }
 
 export interface ApprovalState {

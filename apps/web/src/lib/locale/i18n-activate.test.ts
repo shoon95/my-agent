@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { deferred } from "@rakazo/core/test-async";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -40,6 +41,18 @@ describe("activateUiLocale", () => {
     i18n.activate("en");
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    ["", "Rakazo 열기"],
+    ["1", "모아 열기"],
+  ])(
+    "shows the product's name, or a personal build's own, with EXPO_PUBLIC_MOA %j",
+    async (flag, shown) => {
+      vi.stubEnv("EXPO_PUBLIC_MOA", flag);
+      await activateUiLocale("ko");
+      expect(t`Open Rakazo`).toBe(shown);
+    },
+  );
 
   it("falls back to English when the preferred catalog fails to load", async () => {
     setCatalogLoadersForTests({
