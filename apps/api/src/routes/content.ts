@@ -28,6 +28,7 @@ import {
   listSpaceArtifacts,
 } from "../content/artifacts.js";
 import { querySpaceSearch } from "../content/search.js";
+import { answerApprovals } from "../threads/approvals-together.js";
 import { assertShownThread } from "../threads/chat-moved.js";
 import { listPendingApprovals } from "../threads/pending-approvals.js";
 import { listSpaceRuns } from "../threads/runs.js";
@@ -327,8 +328,11 @@ export function contentRoutes(ctx: RouterContext) {
         ),
       })),
       approvals: authed.runs.approvals.handler(({ context }) =>
-        listPendingApprovals(deps.prisma, context.actor),
+        listPendingApprovals(deps, context.actor),
       ),
+      answerApprovals: authed.runs.answerApprovals.handler(async ({ context, input }) => ({
+        results: await answerApprovals(deps, context.actor, input),
+      })),
     },
   };
 }

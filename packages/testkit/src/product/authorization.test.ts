@@ -1056,6 +1056,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["links/favicon"],
       ["runs/list"],
       ["runs/approvals"],
+      ["runs/answerApprovals"],
       ["paymentWallet/status"],
       ["paymentWallet/connect"],
       ["paymentWallet/disconnect"],
