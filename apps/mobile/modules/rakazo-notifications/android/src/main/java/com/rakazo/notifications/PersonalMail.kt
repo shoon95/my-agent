@@ -84,6 +84,7 @@ internal class PersonalMail(private val context: Context) {
           c.inputStream.bufferedReader().use { lines ->
             while(isActive && owner==bound) {
               val line=lines.readLine()?:break
+              if(deliverNotice(bound,line)){retry=2000L;continue}
               if(line.length>256)throw java.io.IOException()
               val id=MailWire.event(line)?:continue
               retry=2000L
@@ -126,6 +127,17 @@ internal class PersonalMail(private val context: Context) {
       prefs(context).edit().putString("seen",id).commit()
     }
   }
+
+  /** 종류가 붙은 알림이면 true. 중요 메일과 같은 계정에서 켜 둔 동안만 띄운다. */
+  private fun deliverNotice(bound:String,line:String):Boolean {
+    val signal=NoticeSignal.parse(line)?:return false
+    synchronized(lock) {
+      val live=NotificationStorage(context)
+      if(owner==bound && live.settings.liveConnection && allowed(context,live.endpoint.trimEnd('/'),live.token)==bound)
+        PersonalNotices.deliver(context,signal)
+    }
+    return true
+  }
   companion object {
     private const val TAG="personal.mail"
     private val lock=Any()
@@ -148,6 +160,7 @@ internal class PersonalMail(private val context: Context) {
       synchronized(lock) {
         prefs(c).edit().clear().commit()
         c.getSystemService(NotificationManager::class.java)?.cancel(TAG,1)
+        PersonalNotices.clear(c)
       }
     }
   }
