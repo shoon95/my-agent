@@ -418,7 +418,7 @@ describe("Docker sandbox", () => {
         executable: "1",
       });
       expect(init.method).toBe("PUT");
-      expect(new Uint8Array(init.body as Buffer)).toEqual(file.content);
+      expect(init.body).toBe(file.content);
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
@@ -432,6 +432,12 @@ describe("Docker sandbox", () => {
         content: "AP/+",
         executable: true,
       });
+    });
+
+    it("does not take a failing supervisor for an older one", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ error: "starting" }, { status: 503 }));
+      await expect(write(fetchMock)).rejects.toThrow("sandbox file write failed: 503");
+      expect(fetchMock).toHaveBeenCalledOnce();
     });
 
     it("reports a refused file without trying it another way", async () => {

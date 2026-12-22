@@ -626,9 +626,10 @@ export class DockerSandboxProvider implements SandboxProvider {
   }
 
   /** Asked before each file, not learned from a refusal: an older supervisor drops the connection. */
-  private async takesRawFiles(signal: AbortSignal | undefined): Promise<boolean> {
+  private async takesRawFiles(signal: AbortSignal): Promise<boolean> {
     const res = await fetch(this.url("/health"), { signal });
-    return ((await res.json()) as { rawFiles?: boolean }).rawFiles === true;
+    if (!res.ok) throw new Error(`sandbox file write failed: ${res.status}`);
+    return (await readSandboxJson<{ rawFiles?: boolean }>(res, signal)).rawFiles === true;
   }
 
   async writeFile(computer: ComputerRef, file: PortableFile, context: AdapterContext) {
@@ -642,7 +643,8 @@ export class DockerSandboxProvider implements SandboxProvider {
       ? await fetch(`${url}?${query}`, {
           method: "PUT",
           headers: { ...headers, "content-type": "application/octet-stream" },
-          body: Buffer.from(file.content),
+          // A view, not a copy: a large file is held in memory once.
+          body: file.content as Uint8Array<ArrayBuffer>,
           signal,
         })
       : await fetch(url, {
