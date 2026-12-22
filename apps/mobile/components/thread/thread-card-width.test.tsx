@@ -550,16 +550,21 @@ describe("thread cards", () => {
     renderBlocks([expired], { viewerId: "someone-else" });
     expect(container.textContent).not.toContain("Do it again");
     renderBlocks([expired], { viewerId: "me", groupId: "group-1" });
-    const button = [...container.querySelectorAll("button")].at(-1)!;
-    await act(async () => button.click());
+    const press = () => act(async () => [...container.querySelectorAll("button")].at(-1)!.click());
+    vi.mocked(rpc).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await press();
+    expect(Alert.alert).toHaveBeenCalledOnce();
+    await press();
     expect(vi.mocked(rpc).mock.calls.at(-1)?.slice(0, 2)).toEqual([
       "threads/redoApproval",
       { groupId: "group-1", messageId: "message-1", text: "Do it again" },
     ]);
-    vi.mocked(rpc).mockRejectedValueOnce(new TypeError("Network request failed"));
-    await act(async () => button.click());
-    expect(Alert.alert).toHaveBeenCalledOnce();
-    renderBlocks([{ ...expired, redone: true }], { viewerId: "me" });
+    // The card's own update can come late or never, while the server already started the run.
+    expect(container.textContent).toContain("Started again");
+    expect(container.textContent).not.toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2" }], { viewerId: "me" });
+    expect(container.textContent).toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2", redone: true }], { viewerId: "me" });
     expect(container.textContent).toContain("Started again");
     act(() =>
       root.render(

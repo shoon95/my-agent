@@ -540,6 +540,9 @@ it("asks for an approval nobody answered in time to be done again", async () => 
     messageId: "message",
     text: "Do it again",
   });
+  // The card's own update can come late or never, while the server already started the run.
+  expect(redoButton()).toBeUndefined();
+  expect(container.textContent).toContain("Started again");
 });
 
 it("shows a card already done again, and offers it only to who could approve it", () => {

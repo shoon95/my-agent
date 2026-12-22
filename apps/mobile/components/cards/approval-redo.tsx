@@ -2,6 +2,7 @@ import type { MessageBlock } from "@rakazo/contracts";
 import { approvalRedoState } from "@rakazo/core";
 import { redoApprovalLabel, redoneApprovalLabel } from "@rakazo/i18n/approval-action";
 import { typeScale } from "@rakazo/ui-tokens";
+import { useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { useMobileTokens } from "../../lib/native/native";
@@ -23,10 +24,14 @@ export function ApprovalRedo({
 }) {
   const tokens = useMobileTokens();
   const readOnly = useThreadReadOnly();
-  const state = approvalRedoState(block, viewerId);
+  // The card's own update follows over the live connection, which may be down.
+  const [started, setStarted] = useState<string>();
+  const state =
+    started && started === block.approvalEffectId ? "done" : approvalRedoState(block, viewerId);
   const redo = useSave({
     save: (_, send) =>
       send("threads/redoApproval", { ...target, messageId, text: redoApprovalLabel() }),
+    onSaved: () => setStarted(block.approvalEffectId),
     onFailed: (error) => Alert.alert(errorText(error)),
   });
   if (state === "done")
