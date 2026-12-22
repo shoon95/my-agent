@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => ({
   open: vi.fn(),
   today: vi.fn(),
   connected: vi.fn(),
+  busy: vi.fn(),
 }));
 vi.mock("expo-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("react-native", () => ({
@@ -65,7 +66,10 @@ beforeEach(async () => {
   fake.log.length = 0;
   fake.prepare.mockResolvedValue(undefined);
   fake.keep.mockImplementation(async (value: string) => log("keep:" + value));
-  fake.open.mockImplementation(async (_, title: string) => log("open:" + title));
+  fake.open.mockImplementation(async (_, title: string) => {
+    log("open:" + title);
+    return true;
+  });
   fake.today.mockImplementation(async () => {
     log("attach");
     return { mailbox: "ready" };
@@ -97,6 +101,7 @@ async function render(withKeeper = true) {
       <MailConnect
         generation={1}
         keeper={withKeeper ? keeper : undefined}
+        onBusy={fake.busy}
         onConnected={fake.connected}
       />,
     ),
@@ -117,6 +122,7 @@ it("connects with one tap and keeps the password on the phone before the server 
   );
   expect(fake.connected).toHaveBeenCalledWith({ mailbox: "ready" });
   expect(host.innerHTML).not.toContain(secret);
+  expect(fake.busy.mock.calls).toEqual([[true], [false]]);
 });
 
 it("opens Naver for the person and continues only when they ask, without repeating IMAP", async () => {
@@ -146,8 +152,29 @@ it("an unreadable password is typed once by the person, then cleared from Naver'
   expect(button("자동으로 연결하기")).toBeUndefined();
   await type("앱 비밀번호", secret);
   await click("입력한 비밀번호로 연결");
-  expect(fake.log.slice(3)).toEqual(["keep:" + secret, "attach", "mail", "release"]);
+  expect(fake.log.slice(3)).toEqual(["mail", "release", "keep:" + secret, "attach"]);
   expect(fake.connected).toHaveBeenCalledOnce();
+});
+
+it("a password left on Naver's screen is cleared when the person gives up, and retried once", async () => {
+  answers(reply({ state: "done" }), handoff("copy"), reply({}, false), reply({ leaseId: "held" }));
+  fake.today.mockRejectedValueOnce(new ActionError("로그인하지 못했어요."));
+  await render();
+  await click("네이버 메일 연결");
+  await type("앱 비밀번호", secret);
+  await click("입력한 비밀번호로 연결");
+  expect(fake.log.slice(3)).toEqual(["mail", "keep:" + secret, "keep:"]);
+  await act(async () => root.render(null));
+  expect(fake.log.slice(6)).toEqual(["mail", "release"]);
+});
+
+it("asks to try again when Naver's screen could not be opened", async () => {
+  answers(handoff("login"));
+  fake.open.mockResolvedValue(false);
+  await render();
+  await click("네이버 메일 연결");
+  expect(host.textContent).toContain("다시 시도해 주세요");
+  expect(button("이어서 연결")).toBeUndefined();
 });
 
 it("an unexpected Naver screen falls back to typing the password", async () => {
@@ -161,14 +188,15 @@ it("an unexpected Naver screen falls back to typing the password", async () => {
   expect(host.textContent).not.toContain("메일 설정 맡기기로");
 });
 
-it("a created password survives a failed check and is forgotten only when the server refuses it", async () => {
-  for (const [error, kept] of [
-    [new ActionError("로그인하지 못했어요."), ["keep:" + secret, "keep:"]],
-    [new Error("offline"), ["keep:" + secret]],
+it("a created password survives any failure and is forgotten only when the server refuses it", async () => {
+  for (const [step, error, kept] of [
+    [fake.today, new ActionError("로그인하지 못했어요."), ["keep:" + secret, "keep:"]],
+    [fake.today, new Error("offline"), ["keep:" + secret]],
+    [fake.keep, new Error("keystore"), []],
   ] as const) {
     fake.log.length = 0;
     answers(reply({ state: "done" }), reply({ state: "issued", password: secret }));
-    fake.today.mockRejectedValueOnce(error);
+    step.mockRejectedValueOnce(error);
     await render();
     await click("네이버 메일 연결");
     expect(fake.log.slice(2)).toEqual(kept);

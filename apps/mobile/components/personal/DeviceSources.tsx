@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from "expo-modules-core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, AppState, Platform, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { captureApiRequestContext, selectedSpaceId } from "../../lib/api/api";
+import { captureApiRequestContext, currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import { currentSessionGeneration } from "../../lib/api/session";
 import { ActionError, mailTimeout, requestPersonal } from "../../lib/meetings/personal-api";
 import { useMobileTokens } from "../../lib/native/native";
@@ -45,6 +45,8 @@ export function DeviceSources() {
   const [automatic, setAutomatic] = useState(false);
   const [mailbox, status] = useState<Status>();
   const [kept, setKept] = useState<boolean>();
+  // 메일 연결을 시작하고 끝낼 때마다 1씩 는다. 홀수면 연결하는 중이다.
+  const linking = useRef(0);
   const [filter, filterApps] = useState(""),
     [active, open] = useState("");
   const [busy, lock] = useState(false),
@@ -62,6 +64,8 @@ export function DeviceSources() {
   useEffect(() => {
     let mounted = true;
     const read = async () => {
+      const at = linking.current;
+      let here = false;
       // 오프라인에서도 알림을 끌 수 있도록 이 기기의 상태를 먼저 읽는다.
       try {
         if (device?.mailAlertsEnabled) {
@@ -69,7 +73,7 @@ export function DeviceSources() {
           if (mounted && current()) setPush(enabled);
         }
         if (device?.mailPasswordKept) {
-          const here = await device.mailPasswordKept(...(await access()));
+          here = await device.mailPasswordKept(...(await access()));
           if (mounted && current()) setKept(here);
         }
       } catch {
@@ -81,10 +85,12 @@ export function DeviceSources() {
           if (mounted && current()) set(state);
         }
         const day = await requestPersonal<Result>(generation, "today");
-        if (mounted && current()) {
-          status(day.mailbox);
-          setAutomatic(!!day.enabled);
-        }
+        // 연결하는 동안 읽은 상태는 곧 달라지므로 쓰지 않는다.
+        if (!mounted || !current() || at % 2 || at !== linking.current) return;
+        status(day.mailbox);
+        setAutomatic(!!day.enabled);
+        // 연결에 실패했거나 다른 곳에서 해제했다. 지울 버튼이 없으니 남은 비밀번호를 지운다.
+        if (here && !day.mailbox.connected && !day.mailbox.busy) await keeper?.keep("");
       } catch {
         if (mounted && current()) show("계정 연결을 다시 확인해 주세요.");
       }
@@ -133,7 +139,8 @@ export function DeviceSources() {
     if (current()) setPush(actual);
   }
   const togglePush = (enabled: boolean) => void run(() => setAlerts(enabled));
-  const save = device?.keepMailPassword;
+  // 서버의 비밀번호 요청은 https 연결로만 받는다.
+  const save = currentApiBase().startsWith("https://") ? device?.keepMailPassword : undefined;
   const keeper: MailKeeper | undefined = save && {
     prepare: goLive,
     keep: async (password) => {
@@ -145,18 +152,18 @@ export function DeviceSources() {
     if (!current()) return;
     status(result.mailbox);
     // 중요한 메일을 먼저 알려 주는 것이 기본이다. 켜지 못해도 메일 연결은 끝난 것이다.
-    const alerts = keeper
-      ? await setAlerts(true).then(
-          () => true,
-          () => false,
-        )
-      : false;
-    if (current())
-      show(
-        alerts
-          ? "메일을 연결했어요. 중요한 메일이 오면 알려드릴게요."
-          : "메일 읽기를 연결했어요. 중요 메일 알림을 켤 수 있어요.",
+    const proactive = result.enabled ?? automatic;
+    let next = "메일 읽기를 연결했어요. 중요 메일 알림을 켤 수 있어요.";
+    if (!proactive)
+      next = "메일을 연결했어요. 오늘에서 자동 제안을 켜면 중요한 메일을 알려드릴 수 있어요.";
+    else if (keeper)
+      await setAlerts(true).then(
+        () => {
+          next = "메일을 연결했어요. 중요한 메일이 오면 알려드릴게요.";
+        },
+        () => {},
       );
+    if (current()) show(next);
   }
   function send(data: { action: string; [key: string]: unknown }) {
     const { action } = data;
@@ -277,6 +284,10 @@ export function DeviceSources() {
           <MailConnect<Result>
             generation={generation}
             keeper={mailbox.keeper === undefined ? undefined : keeper}
+            onBusy={(value) => {
+              linking.current += 1;
+              lock(value);
+            }}
             onConnected={connected}
           />
         )

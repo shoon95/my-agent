@@ -45,11 +45,13 @@ const manualSteps: Record<"copy" | "imap" | "password", [title: string, next: st
 export function MailConnect<T>({
   generation,
   keeper,
+  onBusy,
   onConnected,
 }: {
   generation: number;
   /** 없으면 비밀번호를 서버에 맡기는 직접 연결만 보여 준다. */
   keeper?: MailKeeper;
+  onBusy: (busy: boolean) => void;
   onConnected: (result: T) => Promise<void> | void;
 }) {
   const c = useMobileTokens();
@@ -60,21 +62,28 @@ export function MailConnect<T>({
   const [resume, setResume] = useState(false);
   // 앱 비밀번호를 만든 뒤에 다시 맡기면 하나가 더 생긴다.
   const [made, setMade] = useState(false);
-  // 비밀번호가 네이버 화면에 남아 있어 연결한 뒤 치워야 한다.
-  const [exposed, setExposed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, show] = useState("");
   const working = useRef(false);
   const request = useRef<AbortController | null>(null);
   // 이어서 할 때 이미 켠 IMAP으로 돌아가면 본인 확인을 마친 화면을 벗어나게 된다.
   const imapOn = useRef(false);
-  useEffect(() => () => request.current?.abort(), []);
+  // 비밀번호가 네이버 화면에 남아 있다. 봇이 보지 못하게 치워야 한다.
+  const exposed = useRef(false);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      void clear();
+    },
+    [],
+  );
   const target = mail.trim().toLowerCase();
 
   async function run(work: () => Promise<void>) {
     if (working.current) return;
     working.current = true;
     setBusy(true);
+    onBusy(true);
     show("");
     try {
       if (!address.test(target))
@@ -88,6 +97,7 @@ export function MailConnect<T>({
     } finally {
       working.current = false;
       setBusy(false);
+      onBusy(false);
     }
   }
   async function naver(view: "imap" | "password" | "mail") {
@@ -101,6 +111,14 @@ export function MailConnect<T>({
       request.current = null;
     }
   }
+  /** 비밀번호가 남은 네이버 화면을 메일 화면으로 바꾼다. 실패하면 이 화면을 닫을 때 다시 한다. */
+  async function clear() {
+    if (!exposed.current) return;
+    const reply = await naver("mail").catch(() => null);
+    if (!reply?.data.leaseId) return;
+    exposed.current = false;
+    await reply.release();
+  }
   /** 한 단계를 맡긴다. 사용자가 할 일이 남으면 네이버 화면을 열고 아무것도 주지 않는다. */
   async function ask(view: "imap" | "password") {
     show(progress[view]);
@@ -112,12 +130,12 @@ export function MailConnect<T>({
     const [title, next] = step ?? manualSteps[reason === "copy" ? "copy" : view];
     if (reason === "copy") {
       setMade(true);
-      setExposed(true);
+      exposed.current = true;
     }
+    if (!step) setManual(true);
+    if (!(await openNaver(reply, title, router.push))) throw new ActionError(retry);
     if (step) setResume(true);
-    else setManual(true);
     show(next);
-    await openNaver(reply, title, router.push);
   }
   function connect() {
     void run(async () => {
@@ -132,10 +150,11 @@ export function MailConnect<T>({
   }
   async function attach(secret: string) {
     show(progress.attach);
-    // 만든 비밀번호는 다시 볼 수 없으므로 확인하기 전에 폰에 저장한다.
-    await keeper?.keep(secret);
     let result: T;
     try {
+      await clear();
+      // 만든 비밀번호는 다시 볼 수 없으므로 확인하기 전에 폰에 저장한다.
+      await keeper?.keep(secret);
       result = await requestPersonal<T>(
         generation,
         "today",
@@ -149,10 +168,6 @@ export function MailConnect<T>({
       setManual(true);
       throw e;
     }
-    if (exposed)
-      await naver("mail")
-        .then((reply) => (reply?.data.leaseId ? reply.release() : undefined))
-        .catch(() => {});
     await onConnected(result);
   }
 

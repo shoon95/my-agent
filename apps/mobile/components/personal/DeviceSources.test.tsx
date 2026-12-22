@@ -7,6 +7,7 @@ import { DeviceSources } from "./DeviceSources";
 import type { MailKeeper } from "./MailConnect";
 
 const phone = vi.hoisted(() => ({
+  base: "https://example.test",
   mailAlertsEnabled: vi.fn(),
   enableMailAlerts: vi.fn(),
   mailPasswordKept: vi.fn(),
@@ -15,13 +16,19 @@ const phone = vi.hoisted(() => ({
   live: vi.fn(),
   alert: vi.fn(),
   connect: vi.fn(),
+  back: (_: string) => {},
 }));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => phone }));
 vi.mock("react-native", () => ({
   Platform: { OS: "android" },
   Alert: { alert: phone.alert },
   TextInput: () => null,
-  AppState: { addEventListener: () => ({ remove: vi.fn() }) },
+  AppState: {
+    addEventListener: (_: string, back: (state: string) => void) => {
+      phone.back = back;
+      return { remove: vi.fn() };
+    },
+  },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Text: ({ children }: { children: ReactNode }) => createElement("span", null, children),
@@ -47,6 +54,7 @@ vi.mock("../../lib/notifications/live-notifications", () => ({
 vi.mock("../../lib/api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../../lib/api/api", () => ({
   selectedSpaceId: () => "one",
+  currentApiBase: () => phone.base,
   captureApiRequestContext: async () => ({
     sessionGeneration: 1,
     apiBase: "https://example.test",
@@ -60,8 +68,8 @@ vi.mock("../../lib/meetings/personal-api", () => ({
 }));
 vi.mock("../../lib/native/native", () => ({ useMobileTokens: () => ({}) }));
 vi.mock("../native/native-action-button", () => ({
-  NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
-    createElement("a", { onClick: onPress }, label),
+  NativeActionButton: (p: { label: string; onPress: () => void; disabled: boolean }) =>
+    createElement("a", { onClick: p.onPress, "aria-disabled": !!p.disabled }, p.label),
 }));
 vi.mock("./MailBrowser", () => ({ MailBrowser: () => null }));
 vi.mock("./MailConnect", () => ({
@@ -109,9 +117,42 @@ it("서버 상태가 도착하지 않아도 연결된 기기의 중요 메일 �
   expect(host.querySelector("button")).toBeNull();
 });
 
-it("폰 보관을 모르는 이전 서버에는 기존 연결만 쓴다", async () => {
+it("폰 보관을 모르는 이전 서버와 https가 아닌 서버에는 기존 연결만 쓴다", async () => {
   await open({ connected: false }, "자동 확인 연결");
   expect(phone.connect.mock.lastCall![0].keeper).toBeUndefined();
+  await click("접기");
+  phone.base = "http://192.168.0.2";
+  await open({ connected: false, keeper: null }, "자동 확인 연결");
+  phone.base = base;
+  expect(phone.connect.mock.lastCall![0].keeper).toBeUndefined();
+});
+
+it("연결되지 않은 채 남은 비밀번호는 지우고, 연결하는 중에는 건드리지 않는다", async () => {
+  phone.mailPasswordKept.mockResolvedValue(false);
+  await open({ connected: false, keeper: null }, "자동 확인 연결");
+  phone.mailPasswordKept.mockResolvedValue(true);
+  const back = () => act(async () => phone.back("active"));
+  const locked = () => !!host.querySelector('[aria-disabled="true"]');
+  const { onBusy } = phone.connect.mock.lastCall![0];
+  await act(async () => onBusy(true));
+  await back();
+  expect(locked()).toBe(true);
+  expect(phone.keepMailPassword).not.toHaveBeenCalled();
+  await act(async () => onBusy(false));
+  expect(locked()).toBe(false);
+  phone.today.mockResolvedValueOnce({ mailbox: { connected: false, keeper: null, busy: true } });
+  await back();
+  expect(phone.keepMailPassword).not.toHaveBeenCalled();
+  await back();
+  expect(phone.keepMailPassword).toHaveBeenCalledWith(base, "fixture", "");
+});
+
+it("자동 제안을 끈 사람에게는 알림을 켜지 않고 켜는 방법을 알린다", async () => {
+  await open({ connected: false, keeper: null }, "자동 확인 연결");
+  const { onConnected } = phone.connect.mock.lastCall![0];
+  await act(async () => onConnected({ enabled: false, mailbox: { connected: true } }));
+  expect(phone.enableMailAlerts).not.toHaveBeenCalled();
+  expect(host.textContent).toContain("자동 제안을 켜면");
 });
 
 it("연결하면 이 폰에 저장하고 중요 메일 알림을 기본으로 켠다", async () => {
