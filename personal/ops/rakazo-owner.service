@@ -1,0 +1,14 @@
+[Unit]
+Description=Link the first Rakazo admin to the private meeting service
+ConditionPathExists=!%h/.local/share/rakazo-personal/rakazo-owner
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/share/rakazo-core
+ExecStart=%h/.local/share/rakazo-core/bind-owner.sh
+UMask=0077
+Restart=on-failure
+RestartSec=15
+RestartPreventExitStatus=65
+NoNewPrivileges=yes
+[Install]
+WantedBy=default.target

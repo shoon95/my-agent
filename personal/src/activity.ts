@@ -1,0 +1,126 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { join } from "node:path";
+import { existsSync } from "node:fs";
+import type { Store } from "./store";
+import { wake } from "./planner";
+
+const execute = promisify(execFile);
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+export type Activity = {
+  messages: {
+    bot: string;
+    room: string;
+    role: string;
+    text: string;
+    at: number;
+    routine: boolean;
+  }[];
+  runs: {
+    id: string;
+    bot: string;
+    status: string;
+    at: number;
+    title: string;
+    thread: string;
+    botId: string;
+    groupId: string | null;
+    spaceId: string;
+    kind: string;
+  }[];
+  memory: { content: string }[];
+};
+const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
+const cache = new WeakMap<Store, { snapshot: Activity; at: number }>();
+export function activity(db: Store, now = Date.now()) {
+  const entry = cache.get(db);
+  return entry && now - entry.at < 120000 ? entry.snapshot : blank();
+}
+export function acceptActivity(
+  db: Store,
+  snapshot: Activity,
+  now = Date.now(),
+) {
+  const before = cache.get(db)?.snapshot;
+  cache.set(db, { snapshot, at: now });
+  const changed = JSON.stringify(before) !== JSON.stringify(snapshot);
+  if (changed && before) wake(db, now);
+  return changed;
+}
+export async function readCore(
+  root: string,
+  account: string,
+  run?: string,
+): Promise<Activity | null> {
+  if (!uuid.test(account) || (run !== undefined && !uuid.test(run)))
+    return null;
+  const cwd = join(root, "..", "rakazo-core");
+  if (!existsSync(join(cwd, "compose.yaml"))) return null;
+  // The shell is never involved. Only checked UUIDs are substituted into this fixed read.
+  const guard =
+    run === undefined
+      ? "TRUE"
+      : `exists(select 1 from runs r join bots b on b.id=r."botId"
+ join threads t on t.id=r."threadId" where r.id='${run}' and r."userId"=u.id and r."spaceId"=s.id
+ and r.status='running' and r.trigger='user'
+ and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b.name='Chief' and b."userId"=u.id and b."archivedAt" is null
+ and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
+ and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
+  const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
+ WITH private AS (
+ select s.id, u.id uid from spaces s join "user" u on u.id=s."createdByUserId" where u.id='${account}' and u."deactivatedAt" is null
+ and s."deletingAt" is null and s."pausedAt" is null
+ and exists(select 1 from space_members m where m."spaceId"=s.id and m."userId"=u.id)
+ and not exists(select 1 from space_members m where m."spaceId"=s.id and m."userId"<>u.id)
+ and ${guard}
+ ), allowed AS (
+ select t.id,t."spaceId",t."groupId",p.uid,g.name as grp,b.name from threads t join private p on t."spaceId"=p.id
+ left join bots b on b.id=t."botId" left join chat_groups g on g.id=t."groupId"
+ where t."userId"=p.uid and t."externalConversationId" is null and (t."memberUserId" is null or t."memberUserId"=p.uid)
+ and b."archivedAt" is null and g."archivedAt" is null and t."sideChatOfMessageId" is null
+ ), recent as (
+ select left(coalesce(b.name,a.name,''),60) as bot,left(coalesce(a.grp,''),60) room, m.role,
+ left(block->>'text',800) as text, floor(extract(epoch from m."createdAt")*1000) as at,
+ coalesce(r.trigger='routine',false) routine
+ from allowed a join messages m on m."threadId"=a.id left join bots b on b.id=m."botId" left join runs r on r.id=m."runId"
+ cross join lateral jsonb_array_elements(m.blocks::jsonb) block
+ where m."createdAt">now()-interval '7 days' and block->>'kind'='text' and m.role in ('user','bot')
+ and (r.status is null or r.status!='cancelled')
+ and (m."authorUserId" is null or m."authorUserId"=a.uid)
+ order by m."createdAt" desc,m.seq desc limit 32
+ ), work as (
+ select r.id,r."botId",a."groupId",r."spaceId",r."threadId" thread,left(coalesce(b.name,a.name,''),60) bot,r.status, r.trigger kind,
+ floor(extract(epoch from r."updatedAt")*1000) as at, left(coalesce(k.prompt,''),300) title
+ from runs r join allowed a on r."threadId"=a.id join bots b on b.id=r."botId" left join tasks k on k.id=r."taskId"
+ where r."userId"=a.uid and r.status not in ('cancelled','queued','leased','running')
+ and (r."updatedAt">now()-interval '7 days' or r.status in ('waiting_input','waiting_takeover'))
+ order by (r.status in ('waiting_input','waiting_takeover')) desc,r."updatedAt" desc limit 18
+ ), memories as (
+ select left(content,900) content from memory_documents d join private p on p.id=d."spaceId"
+ where d."userId"=p.uid and d.scope in ('user','bot') order by d."updatedAt" desc limit 6
+ )
+ select case when exists(select 1 from private) then json_build_object('messages',coalesce((select json_agg(recent) from recent),'[]'),
+ 'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]')) else 'null'::json end;
+ ROLLBACK;`;
+  const { stdout } = await execute(
+    "docker",
+    [
+      "compose",
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-XqAt",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-U",
+      "rakazo",
+      "-d",
+      "rakazo",
+      "-c",
+      sql,
+    ],
+    { cwd, timeout: 6000, maxBuffer: 600000 },
+  );
+  return JSON.parse(stdout.trim());
+}

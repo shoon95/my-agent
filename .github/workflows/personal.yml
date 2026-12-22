@@ -1,0 +1,88 @@
+name: personal
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: personal
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: personal/package-lock.json
+      - name: 회의 녹음 검사에 필요한 FFmpeg 설치
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:flow
+      - run: python3 -B tests/media.py
+      - run: python3 -B tests/sources.py
+
+  mobile-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install --global pnpm@12.18.0 --ignore-scripts --no-audit --no-fund
+      - name: 모바일·인증 검사에 필요한 패키지 설치
+        run: >-
+          pnpm --filter rakazo --filter '@rakazo/mobile...' --filter '@rakazo/api...' --filter '@rakazo/web...' --filter '@rakazo/testkit...'
+          install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @rakazo/db generate
+      - name: 모바일 타입 검사
+        run: pnpm exec tsc --noEmit -p apps/mobile/tsconfig.json
+      - name: 모바일·로그인·봇 대화 검사
+        run: >-
+          pnpm exec vitest run --maxWorkers 3
+          apps/mobile/lib/platform/build-config/app-config.test.ts
+          apps/mobile/components/personal/ apps/mobile/lib/api/ apps/mobile/lib/computers/
+          apps/mobile/lib/meetings/ apps/mobile/lib/integrations/ packages/core/src/account/ packages/core/src/bots/bot-messages.test.ts
+          apps/web/src/pages/auth/Auth.test.tsx apps/api/src/auth/first-account-link.test.ts
+          apps/api/src/auth/actor-from-membership.test.ts apps/api/src/auth/identity-confirmation.test.ts
+          apps/api/src/auth/security-audit.test.ts apps/api/src/auth/user-devices.test.ts
+      - name: 임시 DB에서 최초 계정과 일회용 링크 검사
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          root="$(mktemp -d "$RUNNER_TEMP/pg.XXXXXXXX")"
+          export PGDATA="$root/data" PGHOST=127.0.0.1 PGUSER=agenttest
+          PGPORT="$(node -e 'const s = require("net").createServer().listen(0,"127.0.0.1",() => {console.log(s.address().port); s.close()})')"
+          export PGPORT
+          PGPASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$PGPASSWORD"
+          export PGPASSWORD
+          initdb -U "$PGUSER" --encoding=UTF8 --locale=C --auth-host=scram-sha-256 \
+            --pwfile=<(printf '%s\n' "$PGPASSWORD")
+          pg_ctl -l "$root/server.log" -o "-p $PGPORT -k $root -h $PGHOST" -w start
+          trap 'pg_ctl -m fast -w stop' EXIT
+          createdb agenttest
+          export DATABASE_URL="postgresql://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/agenttest"
+          export DATABASE_MIGRATION_URL="$DATABASE_URL" VERIFY_DATABASE=1
+          pnpm --filter @rakazo/db migrate
+          pnpm exec vitest run --maxWorkers 1 apps/api/src/auth/first-account.postgres.test.ts

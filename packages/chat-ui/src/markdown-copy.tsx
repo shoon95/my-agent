@@ -1,0 +1,63 @@
+import type { ReactNode } from "react";
+import { createContext, useContext } from "react";
+import type { TableSortDirection } from "./table-utils";
+
+/** Every user-visible string the markdown renderer draws itself. */
+export type MarkdownCopy = {
+  /** Active UI locale for locale-aware table sorting (falls back to runtime default). */
+  locale?: string;
+  /** Shared confirmation for every copy button. */
+  copied: string;
+  copyCode: string;
+  copyDiagramSource: string;
+  /** Scrollable regions and the expanded dialog's title. */
+  table: string;
+  markdownTable: string;
+  noRows: string;
+  copyRows: string;
+  downloadCsv: string;
+  expandTable: string;
+  closeTable: string;
+  sortCleared: string;
+  columnFallback: (index: number) => string;
+  columnDuplicate: (header: string, index: number) => string;
+  columnCollision: (label: string) => string;
+  sortBy: (column: string) => string;
+  sortedBy: (column: string, direction: TableSortDirection) => string;
+};
+
+export const defaultMarkdownCopy: MarkdownCopy = {
+  copied: "Copied",
+  copyCode: "Copy code",
+  copyDiagramSource: "Copy diagram source",
+  table: "Table",
+  markdownTable: "Markdown table",
+  noRows: "No rows",
+  copyRows: "Copy rows",
+  downloadCsv: "Download CSV",
+  expandTable: "Expand table",
+  closeTable: "Close table",
+  sortCleared: "Sort cleared",
+  columnFallback: (index) => `column ${index}`,
+  columnDuplicate: (header, index) => `${header}, column ${index}`,
+  columnCollision: (label) => `${label}, empty`,
+  sortBy: (column) => `Sort by ${column}`,
+  sortedBy: (column, direction) =>
+    `Sorted by ${column}, ${direction === "asc" ? "ascending" : "descending"}`,
+};
+
+const MarkdownCopyContext = createContext<MarkdownCopy>(defaultMarkdownCopy);
+
+export function MarkdownCopyProvider({
+  copy = defaultMarkdownCopy,
+  children,
+}: {
+  copy?: MarkdownCopy;
+  children: ReactNode;
+}) {
+  return <MarkdownCopyContext.Provider value={copy}>{children}</MarkdownCopyContext.Provider>;
+}
+
+export function useMarkdownCopy() {
+  return useContext(MarkdownCopyContext);
+}

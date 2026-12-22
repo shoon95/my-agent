@@ -1,0 +1,1454 @@
+import "./mail-browser.test";
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  setPublicOffers,
+  publicGrant,
+  prepareQuestion,
+} from "../src/meeting-offers";
+import { Store } from "../src/store";
+import { checkCaptions, captionWindow } from "../src/live-meeting";
+import { Attendee } from "../src/attendee";
+test("only fresh captions, private suggestion, one approval, no public route", async () => {
+  const now = Date.now(),
+    db = new Store(":memory:");
+  const room = db.createMeeting("test", true, true, true);
+  db.status(room, "joined");
+  const rows = [
+    { timestamp_ms: now - 200000, transcription: { transcript: "old" } },
+    { timestamp_ms: now, transcription: { transcript: "new" } },
+  ];
+  assert.equal(captionWindow(rows, now), "new");
+  const client = new Attendee("unused");
+  client.api = async () => rows;
+  assert.equal(await checkCaptions(db, client, room, "bot_test", now), true);
+  const job = db.claim("server")!;
+  assert.equal(job.kind, "listen");
+  assert.equal(JSON.parse(job.request).captions, "new");
+  assert.equal(db.finish(job.id, job.lease, "한국어 자막 지원"), null);
+  const offer = db.one("SELECT * FROM messages WHERE role='offer'");
+  assert.equal(
+    await checkCaptions(db, client, room, "bot_test", now + 45000),
+    false,
+  );
+  assert.equal(db.claim("server"), null);
+  assert.throws(() => db.resolveOffer("home", offer.id, true));
+  db.resolveOffer(room, offer.id, true);
+  assert.throws(() => db.resolveOffer(room, offer.id, true));
+  assert.equal(db.claim("mac"), null);
+  const research = db.claim("server")!;
+  assert.equal(research.request, "한국어 자막 지원");
+  assert.equal(research.kind, "research");
+  assert.equal(db.finish(research.id, research.lease, "result"), null);
+  const key = db.enqueue(room, "listen", "{}");
+  const after = db.claim("server")!;
+  db.stopCaptions(room);
+  db.finish(key, after.lease, "late");
+  assert.equal(
+    db.one("SELECT count(*) n FROM messages WHERE role='offer'").n,
+    0,
+  );
+  db.db.close();
+});
+import {
+  meetLink,
+  approval,
+  extension,
+  botBody,
+  observe,
+  storageURL,
+  review,
+  nextReview,
+} from "../src/domain";
+import { requestInChat } from "../src/attendee";
+const link = "https://meet.google.com/abc-defg-hij";
+test("a recording in progress still allows chat drafts, without claiming another recording", () => {
+  const db = new Store(":memory:");
+  const a = db.create("first", "upload", "processing");
+  const b = db.create("second", "meet", "processing");
+  db.enqueue(a, "media");
+  const first = db.claim("server")!;
+  db.enqueue(b, "media");
+  assert.equal(db.claim("server", Date.now(), true), null);
+  db.enqueue(b, "draft", "prepare");
+  const draft = db.claim("server", Date.now(), true)!;
+  assert.equal(draft.kind, "draft");
+  db.finish(draft.id, draft.lease, "draft");
+  db.finish(first.id, first.lease, "notes");
+  assert.equal(db.claim("server")!.room, b);
+  db.db.close();
+});
+test("only canonical Meet links and express consent", () => {
+  assert.equal(meetLink(link + "?authuser=2"), link);
+  for (const s of [
+    "https://meet.google.com.example.org/abc-defg-hij",
+    link.replace("https", "http"),
+    link.replace("meet", "x@meet"),
+    "https://meet.google.com/",
+  ])
+    assert.throws(() => meetLink(s));
+  for (const value of [undefined, null, "true", false])
+    assert.throws(() => approval(value));
+  const body = botBody(link, "one");
+  assert.equal(body.transcription_settings.enabled, false);
+  assert.equal(body.deduplication_key, "one");
+  assert.ok(body.automatic_leave_settings.max_uptime_seconds <= 7200);
+});
+test("recording cannot be ready on a failed admission", () => {
+  assert.equal(observe({ state: "waiting_room" }), "waiting");
+  for (const recording_state of ["paused", "in_progress", undefined]) {
+    assert.equal(observe({ state: "ended", recording_state }), "leaving");
+  }
+  assert.equal(observe({ state: "ended", recording_state: "failed" }), "ended");
+  assert.equal(
+    observe({ state: "ended", recording_state: "complete" }),
+    "processing",
+  );
+  assert.equal(observe({ state: "fatal_error" }), "failed");
+  assert.throws(() => extension("note.html"));
+  assert.equal(extension("clip.MP4"), "mp4");
+  assert.throws(() => storageURL("https://example.org/meetings/x"));
+  assert.throws(() => storageURL("http://storage:8333/not-mine/x"));
+  assert.equal(
+    storageURL("http://storage:8333/meetings/file.mp4?abc=1"),
+    "/meetings/file.mp4?abc=1",
+  );
+});
+const msg = {
+  id: "one",
+  sender_uuid: "a",
+  sender_name: "민지",
+  text: "@비서 발표 초안 준비해",
+  timestamp_ms: 1,
+};
+function publicRoom() {
+  const db = new Store(":memory:"),
+    room = db.createMeeting("test", true, false, true, true);
+  db.write(
+    "UPDATE rooms SET bot='bot_test',status='joined',checked=? WHERE id=?",
+    Date.now(),
+    room,
+  );
+  function listen(topic: string) {
+    const id = db.enqueue(room, "listen");
+    const job = db.claim("server")!;
+    assert.equal(job.id, id);
+    assert.ok(publicGrant(db, id));
+    db.finish(id, job.lease, topic);
+    return prepareQuestion(db, room, id);
+  }
+  return { db, room, listen };
+}
+
+function answer(db: Store, choice: string) {
+  const j = db.claim("server")!;
+  assert.equal(j.kind, "intent");
+  db.finish(j.id, j.lease, choice, false, [], choice);
+  return JSON.parse(j.request);
+}
+test("only a verified sender can answer a delivered question once, without a mention", () => {
+  const { db, room, listen } = publicRoom(),
+    q = listen("한국어 자막 지원")!;
+  assert.doesNotMatch(q.line, /@비서|조사 1/);
+  const reply = { ...msg, text: "응 그거 좀 찾아줘", timestamp_ms: Date.now() };
+  db.ingest(room, [reply], "a");
+  assert.equal(db.claim("server"), null);
+  db.write("UPDATE offer_channels SET sent=attempted");
+  db.ingest(
+    room,
+    [
+      { ...reply, id: "guest", sender_uuid: "b", text: "고객명" },
+      { ...reply, id: "stale", timestamp_ms: 1 },
+    ],
+    "a",
+  );
+  db.ingest(room, [{ ...reply, id: "unknown-host" }], null);
+  assert.equal(db.claim("server"), null);
+  const ok = { ...reply, id: "ok" };
+  db.ingest(room, [ok, ok], "a");
+  assert.equal(db.claim("mac"), null);
+  assert.deepEqual(answer(db, "search"), {
+    topic: "한국어 자막 지원",
+    reply: reply.text,
+    addressed: false,
+    direct: false,
+  });
+  const job = db.claim("server")!;
+  assert.equal(job.kind, "research");
+  assert.equal(job.request, "한국어 자막 지원");
+  assert.equal(job.context.sharedResearch, true);
+  assert.equal(publicGrant(db, job.id).sender, "a");
+  db.ingest(room, [ok], "a");
+  assert.equal(db.claim("server"), null);
+  assert.throws(() => db.resolveOffer(room, q.id, true));
+  setPublicOffers(db, room, false);
+  setPublicOffers(db, room, true);
+  assert.ok(!publicGrant(db, job.id));
+});
+test("only a direct yes is sufficient and an independent addressed request still works", () => {
+  for (const mode of [
+    "direct",
+    "guest",
+    "correction",
+    "revoked",
+    "private",
+    "draft",
+    "unknown",
+    "expired",
+  ]) {
+    const { db, room, listen } = publicRoom();
+    listen("한국어 자막 지원");
+    db.write("UPDATE offer_channels SET sent=attempted");
+    const r = {
+      ...msg,
+      text: mode === "draft" ? msg.text : "응",
+      timestamp_ms: Date.now(),
+    };
+    if (mode === "guest")
+      db.ingest(
+        room,
+        [{ ...r, id: "guest", sender_uuid: "b", text: "다음 주 회의할까?" }],
+        "a",
+      );
+    db.ingest(room, [r], "a");
+    if (mode === "correction")
+      db.ingest(
+        room,
+        [
+          {
+            ...r,
+            id: "stop",
+            text: "아냐, 됐어",
+            timestamp_ms: r.timestamp_ms + 1,
+          },
+        ],
+        "a",
+      );
+    if (mode === "revoked") {
+      setPublicOffers(db, room, false);
+      setPublicOffers(db, room, true);
+    }
+    if (mode === "expired")
+      db.write("UPDATE offer_channels SET sent=sent-181000");
+    const ctx = answer(
+      db,
+      mode === "draft"
+        ? "request"
+        : mode === "private"
+          ? "private"
+          : mode === "unknown"
+            ? "invalid"
+            : "agree",
+    );
+    assert.equal(ctx.direct, mode !== "guest");
+    if (mode === "correction") answer(db, "decline");
+    const j = db.claim("server");
+    if (mode === "direct") assert.equal(j!.context.sharedResearch, true);
+    else if (mode === "private") {
+      assert.equal(j!.kind, "research");
+      assert.ok(!j!.context.sharedResearch);
+    } else if (mode === "draft") {
+      assert.equal(j!.kind, "draft");
+      assert.equal(j!.request, "발표 초안 준비해");
+    } else assert.equal(j, null, mode);
+  }
+});
+test("a bot echo is not a competing question and a classified mention cannot replay as a draft", () => {
+  const { db, room, listen } = publicRoom();
+  const question = listen("지원 자막 언어")!;
+  db.write("UPDATE offer_channels SET sent=attempted");
+  const event = { ...msg, text: "@비서 응", timestamp_ms: Date.now() };
+  db.ingest(
+    room,
+    [{ ...event, id: "out", sender_uuid: "bot", text: question.line }, event],
+    "a",
+  );
+  assert.equal(answer(db, "agree").direct, true);
+  db.ingest(room, [event], "a");
+  assert.equal(db.claim("server")!.kind, "research");
+  assert.equal(db.claim("server"), null);
+});
+test("sensitive, repeated, expired and declined offers do not start research", () => {
+  const { db, room, listen } = publicRoom();
+  assert.equal(listen("연봉과 급여"), null);
+  assert.equal(listen("example.org"), null);
+  assert.ok(listen("자막 지원 언어"));
+  db.write("UPDATE offer_channels SET sent=attempted");
+  assert.equal(listen("접근성 설정"), null);
+  const reply = { ...msg, timestamp_ms: Date.now(), text: "아냐 됐어" };
+  db.write("UPDATE offer_channels SET sent=sent-181000");
+  db.ingest(room, [reply], "a");
+  assert.equal(db.claim("server"), null);
+  db.write("UPDATE offer_channels SET sent=attempted");
+  db.ingest(room, [{ ...reply, id: "decline" }], "a");
+  answer(db, "decline");
+  db.ingest(room, [{ ...reply, id: "late", text: "응" }], "a");
+  assert.equal(db.claim("server"), null);
+  assert.equal(
+    db.one("SELECT count(*) n FROM messages WHERE role='skipped'").n,
+    1,
+  );
+  const id = db.enqueue(room, "listen");
+  db.stopCaptions(room);
+  assert.ok(!publicGrant(db, id));
+  assert.throws(() => setPublicOffers(db, room, true));
+});
+test("no chat action without approval, duplicates and identical names do not authorize others", () => {
+  const s = new Store(":memory:"),
+    r = s.create("회의", "meet", "joined");
+  assert.equal(requestInChat({ ...msg, text: "오늘 일정" }), null);
+  assert.equal(s.ingest(r, [msg, msg]), 1);
+  assert.equal(s.claim("mac"), null);
+  s.decide(r + "/one", "pair");
+  assert.throws(() => s.decide(r + "/one", "approve"));
+  s.ingest(r, [
+    { ...msg, id: "duplicate-name", sender_uuid: "b" },
+    { ...msg, id: "two" },
+  ]);
+  assert.equal(s.all("SELECT * FROM jobs").length, 2);
+  assert.equal(s.all("SELECT * FROM inbox WHERE decision IS NULL").length, 1);
+  const j = s.claim("mac")!;
+  assert.equal(j.kind, "draft");
+  assert.deepEqual(j.context, {});
+  for (let i = 0; i < 20; i++) s.ingest(r, [{ ...msg, id: "m" + i }]);
+  assert.equal(s.all("SELECT * FROM jobs").length, 9);
+  const other = s.create("다른 회의", "meet", "joined");
+  s.ingest(other, [msg]);
+  assert.equal(s.all("SELECT * FROM jobs").length, 9);
+});
+test("single lease and idempotent completion, no cross-room context in follow-ups", () => {
+  const s = new Store(":memory:");
+  s.chat("home", "안녕");
+  assert.throws(() => s.chat("home", "두 번째"));
+  const j = s.claim("mac")!;
+  assert.equal(s.claim("server"), null);
+  assert.throws(() => s.finish(j.id, "wrong", "fake"));
+  s.finish(j.id, j.lease, "답변");
+  assert.throws(() => s.finish(j.id, j.lease, "duplicate"));
+  const r = s.create("회의", "upload", "processing");
+  s.enqueue(r, "media");
+  const m = s.claim("mac")!;
+  s.finish(m.id, m.lease, "자료");
+  s.chat(r, "다시");
+  const q = s.claim("server")!;
+  assert.equal(q.context.notes, "자료");
+  assert.ok(!JSON.stringify(q.context).includes("안녕"));
+});
+test("four daily checks KST, due only and no repeats", () => {
+  const s = new Store(":memory:");
+  const start = new Date("2026-12-20T00:00:01Z");
+  let n = start;
+  for (const at of [4, 8, 12, 0]) {
+    n = new Date(nextReview(n));
+    assert.equal(n.getUTCHours(), at);
+  }
+  assert.equal(
+    review([{ title: "나중", due: "2030-01-01" }], "2026-12-20"),
+    null,
+  );
+  s.write("INSERT INTO tasks VALUES('a','회의','2026-12-20',0,1)");
+  s.write("UPDATE settings SET v='0'");
+  assert.equal(s.review(start), true);
+  assert.equal(s.review(new Date("2026-12-20T04:00:00Z")), false);
+});
+test("deleting room removes dependent records", () => {
+  const s = new Store(":memory:"),
+    r = s.create("room", "upload", "ready");
+  s.chat(r, "질문");
+  s.write("DELETE FROM rooms WHERE id=?", r);
+  assert.equal(s.claim("server"), null);
+  assert.equal(s.all("SELECT * FROM messages").length, 0);
+});
+test("proposed work is explicit, editable, scoped and saved once", () => {
+  const s = new Store(":memory:");
+  s.chat("home", "등록");
+  const j = s.claim("server")!;
+  s.finish(j.id, j.lease, "제안", false, [
+    { title: "우산", due: "2026-02-30" },
+    {},
+  ]);
+  assert.equal(s.tasks().length, 0);
+  const proposal = s.one("SELECT * FROM suggestions");
+  assert.equal(proposal.due, "");
+  assert.throws(() => s.saveTask("확인", "", proposal.id, "other"));
+  s.saveTask("우산 확인", "2026-12-23", proposal.id, "home");
+  assert.equal(s.tasks()[0].title, "우산 확인");
+  assert.throws(() => s.saveTask("우산 확인", "", proposal.id, "home"));
+  assert.equal(s.tasks().length, 1);
+});
+import { uniqueHost } from "../src/attendee";
+test("host preapproval requires one unambiguous, unchanged host and is scoped to this admission", () => {
+  const host = { is_host: true, uuid: "a" };
+  assert.equal(uniqueHost({ results: [host] }), "a");
+  for (const data of [
+    null,
+    [],
+    { next: "next", results: [host] },
+    [host, { ...host, uuid: "b" }],
+    [{ ...host, is_the_bot: true }],
+    [{ is_host: true, uuid: "" }],
+  ]) {
+    assert.equal(uniqueHost(data), null);
+  }
+  const s = new Store(":memory:"),
+    r = s.createMeeting("테스트", true);
+  s.status(r, "joined");
+  s.ingest(r, [msg], "a");
+  assert.equal(s.claim("mac")!.kind, "draft");
+  s.ingest(r, [{ ...msg, id: "second", sender_uuid: "b" }], "a");
+  s.ingest(r, [{ ...msg, id: "third" }], null);
+  s.ingest(r, [{ ...msg, id: "fourth", sender_uuid: "b" }], "b");
+  assert.equal(s.claim("mac"), null);
+  s.disconnect(r);
+  s.ingest(r, [{ ...msg, id: "fifth" }], "a");
+  const other = s.createMeeting("테스트2", false);
+  s.ingest(other, [msg], "a");
+  assert.equal(s.claim("mac"), null);
+});
+
+import { meetingReply } from "../src/replies";
+test("public text is separate from private work and unsafe proposals are silent", () => {
+  const question = "발표 시간을 반으로 나누면 몇 분이야?";
+  const answer = "각자 10분이에요.";
+  assert.equal(meetingReply(question, "brief", answer), answer);
+  const ack = meetingReply("발표 자료 준비해", "ack", "private data");
+  assert.ok(ack && !ack.includes("private data"));
+  for (const route of ["private", null, "share", "all", true])
+    assert.equal(meetingReply(question, route, answer), null);
+  for (const input of [
+    "연봉 얘기",
+    "비공개",
+    "조용히 메모",
+    "010-1234-5678",
+    "a@example.org",
+    "토\u200b큰",
+    "비밀번호",
+    "답장하지 마",
+    "https://example.org",
+  ]) {
+    assert.equal(meetingReply(input, "ack", answer), null);
+    assert.equal(meetingReply(question, "brief", input), null);
+  }
+  for (const line of [
+    "",
+    1234,
+    "a".repeat(161),
+    "line\nother",
+    "@비서 반복",
+    "＠비서",
+    "site.example",
+    "a\u202eb",
+  ])
+    assert.equal(meetingReply(question, "brief", line), null);
+});
+test("only live owner requests covered at receipt and completion can be posted once", () => {
+  for (const mode of [
+    "host",
+    "pair",
+    "unpair",
+    "disable",
+    "leave",
+    "fail",
+    "once",
+    "other",
+    "late",
+    "expired",
+    "changed",
+  ]) {
+    const s = new Store(":memory:"),
+      r = s.createMeeting("회의", mode === "host", mode !== "late");
+    s.status(r, "joined");
+    s.write("UPDATE rooms SET bot='bot_test' WHERE id=?", r);
+    if (mode === "expired")
+      s.write("UPDATE reply_sessions SET enabled=0 WHERE room=?", r);
+    const entry = {
+      ...msg,
+      timestamp_ms: Date.now() - (mode === "expired" ? 181000 : 0),
+    };
+    s.ingest(r, [entry], mode === "host" ? "a" : null);
+    if (mode !== "host")
+      s.decide(r + "/one", mode === "once" ? "approve" : "pair");
+    const j = s.claim("mac")!;
+    assert.deepEqual(j.context, {});
+    if (mode === "unpair") s.disconnect(r);
+    if (mode === "disable") {
+      s.setReplies(r, false);
+      s.setReplies(r, true);
+    }
+    if (mode === "late") s.setReplies(r, true);
+    if (mode === "leave") s.status(r, "leaving");
+    if (mode === "other" || mode === "changed") {
+      s.ingest(r, [{ ...entry, id: "two", sender_uuid: "b" }]);
+      s.decide(r + "/two", mode === "other" ? "approve" : "pair");
+    }
+    const result = s.finish(j.id, j.lease, "작업 완료", mode === "fail");
+    assert.equal(
+      result?.bot || null,
+      ["pair", "host", "other"].includes(mode) ? "bot_test" : null,
+      mode,
+    );
+    assert.throws(() => s.finish(j.id, j.lease, "재전송"));
+    if (mode === "other") {
+      const k = s.claim("mac")!;
+      assert.equal(s.finish(k.id, k.lease, "제3자 요청"), null);
+    }
+    s.write("DELETE FROM rooms WHERE id=?", r);
+    assert.equal(s.all("SELECT * FROM reply_jobs").length, 0);
+    assert.equal(s.all("SELECT * FROM reply_sessions").length, 0);
+    s.db.close();
+  }
+});
+
+import { createServer, request } from "node:http";
+import { once } from "node:events";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { bindRakazo, appHost } from "../src/rakazo";
+test("only verified accounts can open their own assistant, and only the owner manages login", async (t) => {
+  const path = mkdtempSync("/tmp/core-test-");
+  const server = createServer((req, res) => {
+    if (req.url === "/api/auth/get-session?disableRefresh=true") {
+      const id =
+        req.headers.cookie === "login=test"
+          ? "owner"
+          : req.headers.cookie === "login=second"
+            ? "invited"
+            : "guest";
+      res.end(JSON.stringify({ session: { userId: id }, user: { id } }));
+      return;
+    }
+    res.end("rakazo");
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== "string");
+  const socket = path + "/web.sock",
+    file = path + "/owner";
+  writeFileSync(file, "owner\n");
+  const relay = bindRakazo(
+    socket,
+    file,
+    (req, res) => {
+      assert.equal(req.headers.cookie, undefined);
+      assert.equal(req.headers.authorization, undefined);
+      assert.equal(req.headers.host, "127.0.0.1:18491");
+      res.end(req.url);
+    },
+    addr.port,
+    undefined,
+    undefined,
+    (id) =>
+      id === "invited"
+        ? (req, res) => {
+            assert.equal(req.headers.cookie, undefined);
+            res.end("own data");
+          }
+        : undefined,
+  );
+  t.after(() => {
+    for (const srv of [server, relay]) {
+      srv.closeAllConnections();
+      srv.close();
+    }
+    rmSync(path, { recursive: true, force: true });
+  });
+  await once(relay, "listening");
+  function visit(url: string, cookie = "", origin = "http://" + appHost) {
+    return new Promise((resolve, reject) => {
+      const req = request(
+        {
+          socketPath: socket,
+          path: url,
+          headers: { host: appHost, cookie, origin, authorization: "private" },
+        },
+        (res) => {
+          let body = "";
+          res.on("data", (c) => (body += c));
+          res.on("end", () =>
+            resolve(res.statusCode === 200 ? body : res.statusCode),
+          );
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+  }
+  const page = "/ext/moa/state?room=example";
+  assert.equal(await visit("/app"), "rakazo");
+  writeFileSync(file, "guest\n");
+  assert.equal(await visit(page, "login=other"), 403);
+  rmSync(file);
+  assert.equal(await visit(page, "login=test"), 403);
+  writeFileSync(file, "owner\n");
+  assert.equal(await visit(page), 403);
+  assert.equal(await visit(page, "login=other"), 403);
+  assert.equal(await visit(page + "&user=owner", "login=second"), "own data");
+  assert.equal(await visit("/ext/moa/login-settings", "login=second"), 403);
+  assert.equal(await visit("/ext/moa/installer", "login=second"), 403);
+  assert.equal(await visit(page, "login=test", "https://wrong.example"), 403);
+  assert.equal(await visit(page, "login=test"), "/state?room=example");
+});
+test("HTTPS entry isolates phone bearer credentials from web cookies and other sites", async (t) => {
+  const dir = mkdtempSync("/tmp/moa-public-");
+  const owner = dir + "/owner";
+  writeFileSync(owner, "alice");
+  const api = createServer((req, res) => {
+    if (req.url?.startsWith("/api/auth/")) {
+      const id =
+        req.headers.authorization === "Bearer alice" ||
+        req.headers.cookie === "login=alice"
+          ? "alice"
+          : "other";
+      res.end(JSON.stringify({ user: { id }, session: { userId: id } }));
+      return;
+    }
+    if (req.url?.startsWith("/novnc/")) {
+      assert.equal(req.headers.cookie, undefined);
+      assert.equal(req.headers.authorization, undefined);
+    }
+    res.setHeader("Set-Cookie", "sid=test; HttpOnly; Path=/");
+    res.end("test");
+  }).listen(0, "127.0.0.1");
+  await once(api, "listening");
+  const address = api.address();
+  assert.ok(address && typeof address !== "string");
+  const host = "agent.example.org";
+  const app = bindRakazo(
+    { host: "127.0.0.1", port: 0, publicHost: host },
+    owner,
+    (req, res) => {
+      assert.ok(!req.headers.cookie && !req.headers.authorization);
+      res.end(req.url);
+    },
+    address.port,
+  );
+  t.after(() => {
+    for (const server of [api, app]) {
+      server.closeAllConnections();
+      server.close();
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await once(app, "listening");
+  const a = app.address();
+  assert.ok(a && typeof a !== "string");
+  const port = a.port;
+  function visit(headers: Record<string, string>, path = "/ext/moa/state") {
+    return new Promise<{
+      code: number | undefined;
+      cookie: string | undefined;
+    }>((resolve, reject) => {
+      const req = request(
+        { hostname: "127.0.0.1", port, path, headers: { host, ...headers } },
+        (res) => {
+          res.resume();
+          res.on("end", () =>
+            resolve({
+              code: res.statusCode,
+              cookie: res.headers["set-cookie"]?.[0],
+            }),
+          );
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+  }
+  const phone = { "x-moa-mobile": "1", authorization: "Bearer alice" };
+  const browser = { origin: "https://" + host, cookie: "login=alice" };
+  for (const h of [
+    {},
+    { ...phone, authorization: "Bearer guest", cookie: "login=alice" },
+    { ...phone, origin: "https://malicious.test" },
+    { ...phone, "sec-fetch-site": "same-origin" },
+    { ...browser, host: appHost },
+    { ...browser, origin: "http://" + host },
+    { ...browser, "sec-fetch-site": "cross-site" },
+  ])
+    assert.equal((await visit(h)).code, 403);
+  const isolated = {
+    origin: "null",
+    authorization: "Bearer guest",
+    cookie: "login=alice",
+  };
+  const screen = "/novnc/session/control/1234.fake/view.js";
+  for (const path of [screen, "/" + screen])
+    assert.equal((await visit(isolated, path)).code, 200);
+  for (const path of [
+    "/ext/moa/state",
+    "/rpc/health",
+    screen + "/../../other",
+    screen + "/%2e%2e/other",
+    "//api/auth",
+  ])
+    assert.equal((await visit(isolated, path)).code, 403);
+  assert.equal((await visit(phone)).code, 200);
+  assert.equal((await visit(browser)).code, 200);
+  assert.match((await visit({}, "/")).cookie ?? "", /HttpOnly.*Secure/);
+});
+import { PhoneDownload } from "../src/phone";
+test("the same installer survives restarts, time and upgrades, without granting login", async (t) => {
+  const dir = mkdtempSync("/tmp/phone-test-");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.mock.timers.enable({ apis: ["Date"], now: 1000 });
+  const apk = dir + "/Agent.apk",
+    key = dir + "/installer-id";
+  const create = () => new PhoneDownload("agent.example.org", apk, key);
+  let phone = create();
+  assert.equal(phone.issue(), null);
+  writeFileSync(apk, "one");
+  const first = phone.issue()!;
+  assert.deepEqual(Object.keys(first), ["url"]);
+  assert.match(
+    first.url,
+    /^https:\/\/agent\.example\.org\/install\/[0-9a-f-]{36}\/Agent\.apk$/,
+  );
+  const path = new URL(first.url).pathname;
+  const server = createServer((req, res) =>
+    phone.serve(req.url!, res, req.method === "HEAD"),
+  ).listen(0, "127.0.0.1");
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  await once(server, "listening");
+  const addr = server.address();
+  assert.ok(addr && typeof addr === "object");
+  const read = (p = path, method = "GET") =>
+    fetch("http://127.0.0.1:" + addr.port + p, { method });
+  assert.equal(await (await read()).text(), "one");
+  t.mock.timers.tick(365 * 86400000);
+  phone = create();
+  assert.deepEqual(phone.issue(), first);
+  writeFileSync(apk, "two!");
+  const result = await read();
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("set-cookie"), null);
+  assert.equal(
+    result.headers.get("content-type"),
+    "application/vnd.android.package-archive",
+  );
+  assert.equal(await result.text(), "two!");
+  const head = await read(path, "HEAD");
+  assert.equal(head.headers.get("content-length"), "4");
+  assert.equal(await head.text(), "");
+  for (const other of [
+    path + "?other",
+    path + "/",
+    path.replace("Agent.apk", "installer-id"),
+    "/install/Agent.apk",
+  ])
+    assert.equal((await read(other)).status, 404);
+  rmSync(key);
+  assert.equal((await read()).status, 404);
+  assert.notEqual(phone.issue()!.url, first.url);
+  assert.equal((await read()).status, 404);
+});
+import { loginSettings } from "../src/login-settings";
+import { validateLogin } from "../../packages/core/src/account/personal-login";
+
+test("account changes never trust client flags and consume a Mac grant only for the local owner", async (t) => {
+  const dir = mkdtempSync("/tmp/login-settings-"),
+    file = dir + "/owner",
+    socket = dir + "/local.sock";
+  const token = "a".repeat(64);
+  writeFileSync(file, "owner");
+  writeFileSync(dir + "/mac-login-grant", token);
+  const backend = createServer((req, res) => {
+    const id =
+      req.headers.cookie?.includes("login=owner") ||
+      req.headers.authorization === "Bearer owner"
+        ? "owner"
+        : "other";
+    res.end(
+      JSON.stringify({
+        session: { id: "real", userId: id },
+        user: { id, email: "old@example.org" },
+      }),
+    );
+  }).listen(0, "127.0.0.1");
+  await once(backend, "listening");
+  const address = backend.address();
+  assert.ok(address && typeof address !== "string");
+  let attempts = 0;
+  const settings = loginSettings(dir, async (data) => {
+    attempts++;
+    assert.equal(data.owner, "owner");
+    assert.equal(data.before, "old@example.org");
+    assert.equal(data.session, "real");
+    if (!data.macAuthorized && data.current !== "current")
+      return { error: "current" };
+    return { ok: true, email: data.email };
+  });
+  const fallback = () =>
+    assert.fail("account handler must not proxy credentials elsewhere");
+  const local = bindRakazo(
+    socket,
+    file,
+    fallback,
+    address.port,
+    undefined,
+    settings,
+  );
+  const host = "account.example.org";
+  const publicServer = bindRakazo(
+    { host: "127.0.0.1", port: 0, publicHost: host },
+    file,
+    fallback,
+    address.port,
+    undefined,
+    settings,
+  );
+  await once(publicServer, "listening");
+  const addr = publicServer.address();
+  assert.ok(addr && typeof addr !== "string");
+  const remote = { hostname: "127.0.0.1", port: addr.port };
+  t.after(() => {
+    for (const server of [local, publicServer, backend]) {
+      server.closeAllConnections();
+      server.close();
+    }
+    rmSync(dir, { recursive: true, force: true });
+  });
+  function post(
+    external: boolean,
+    headers: Record<string, string>,
+    current = "",
+  ) {
+    return new Promise<number>((resolve, reject) => {
+      const req = request(
+        {
+          ...(external ? remote : { socketPath: socket }),
+          method: "POST",
+          path: "/ext/moa/login-settings",
+          headers: {
+            host: external ? host : appHost,
+            "x-personal": "1",
+            "content-type": "application/json",
+            cookie: "login=owner; owner_setup=" + token,
+            ...headers,
+          },
+        },
+        (r) => {
+          r.resume();
+          r.on("end", () => resolve(r.statusCode!));
+        },
+      );
+      req.on("error", reject);
+      req.end(
+        JSON.stringify({
+          email: "new@example.org",
+          password: "new-password",
+          current,
+          macAuthorized: true,
+          owner: "attacker",
+          session: "spoofed",
+          before: "attacker@example.org",
+        }),
+      );
+    });
+  }
+  function navigate(
+    changes: Record<string, string> = {},
+    path = "/ext/moa/login-settings/open",
+    external = false,
+    method = "GET",
+  ) {
+    return new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const req = request(
+        {
+          ...(external ? remote : { socketPath: socket }),
+          method,
+          path,
+          headers: {
+            host: external ? host : appHost,
+            "sec-fetch-site": "same-site",
+            "sec-fetch-mode": "navigate",
+            cookie: "login=owner; owner_setup=" + token,
+            ...changes,
+          },
+        },
+        (r) => {
+          let body = "";
+          r.on("data", (chunk) => (body += chunk));
+          r.on("end", () => resolve({ status: r.statusCode!, body }));
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+  }
+  // A Chrome navigation from the launcher's ephemeral port is same-site.
+  // The only response allowed in that context contains a fixed local link.
+  for (const site of ["same-site", "none"]) {
+    const landing = await navigate({ "sec-fetch-site": site });
+    assert.equal(landing.status, 200);
+    assert.ok(landing.body.includes('content="0;url=/ext/moa/#account"'));
+    assert.ok(
+      !landing.body.includes(token) &&
+        !landing.body.includes("old@example.org"),
+    );
+  }
+  for (const headers of [
+    { cookie: "login=owner" },
+    { cookie: "login=other; owner_setup=" + token },
+    { "sec-fetch-site": "cross-site" },
+    { "sec-fetch-mode": "cors" },
+    { origin: "https://foreign.example.org" },
+  ] as Record<string, string>[])
+    assert.equal((await navigate(headers)).status, 403);
+  assert.equal((await navigate({}, undefined, true)).status, 403);
+  assert.equal((await navigate({}, undefined, false, "POST")).status, 403);
+  for (const path of [
+    "/ext/moa/",
+    "/ext/moa/state",
+    "/ext/moa/login-settings",
+    "/ext/moa/login-settings/open?next=other",
+  ]) {
+    assert.equal((await navigate({}, path)).status, 403);
+  }
+  const check = await navigate(
+    { "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors" },
+    "/ext/moa/login-settings",
+  );
+  assert.equal(check.status, 200);
+  assert.equal(JSON.parse(check.body).trusted, true);
+  const origin = "http://" + appHost;
+  assert.equal(await post(false, {}), 403);
+  assert.equal(
+    await post(false, { origin, cookie: "login=other; owner_setup=" + token }),
+    403,
+  );
+  assert.equal(await post(true, { origin: "https://" + host }), 403);
+  assert.equal(
+    await post(true, { "x-moa-mobile": "1", authorization: "Bearer owner" }),
+    403,
+  );
+  assert.equal(
+    await post(false, { origin: "https://foreign.example.org" }),
+    403,
+  );
+  assert.equal(attempts, 0);
+  assert.equal(await post(false, { origin }), 200);
+  assert.equal((await navigate()).status, 403);
+  assert.equal(await post(false, { origin }), 403);
+  assert.equal(
+    await post(
+      true,
+      { "x-moa-mobile": "1", authorization: "Bearer owner" },
+      "current",
+    ),
+    200,
+  );
+  for (let i = 0; i < 5; i++)
+    assert.equal(await post(false, { origin }, "incorrect"), 400);
+  assert.equal(await post(false, { origin }, "current"), 429);
+  assert.equal(attempts, 7);
+});
+
+test("the two login forms handle email, password limits and confirmation consistently", () => {
+  assert.equal(
+    validateLogin("a@example.org", "12345678", "12345678"),
+    undefined,
+  );
+  assert.equal(
+    validateLogin("a@example.org", "1234567", "1234567"),
+    "password",
+  );
+  assert.equal(
+    validateLogin("a@example.org", "12345678", "12345679"),
+    "mismatch",
+  );
+  assert.equal(validateLogin("name", "12345678", "12345678"), "email");
+});
+import {
+  planAction,
+  dashboard,
+  mailNotice,
+  reviewWithMail,
+  runPlanner,
+  wake,
+} from "../src/planner";
+test("Seoul planner coalesces changes, respects worker scope, remembers a suggestion and limits follow-up depth", () => {
+  const db = new Store(":memory:"),
+    now = Date.now();
+  planAction(db, { action: "goal", text: "스터디" }, now);
+  const goal = dashboard(db, now).goals[0];
+  assert.throws(() =>
+    planAction(db, { action: "progress", id: goal.id, value: 110 }),
+  );
+  planAction(db, { action: "progress", id: goal.id, value: 30 }, now + 1500);
+  assert.equal(runPlanner(db, false, now + 1999), false);
+  assert.equal(runPlanner(db, false, now + 2000), true);
+  assert.equal(db.claim("mac"), null);
+  const job = db.claim("server")!;
+  assert.equal(job.kind, "brief");
+  assert.equal(JSON.parse(job.request).goals[0].progress, 30);
+  const result = JSON.stringify({
+    note: "발표 연습 문제를 준비했어요.",
+    later: "발표 자료",
+    minutes: 20,
+  });
+  db.finish(job.id, job.lease, result);
+  assert.equal(dashboard(db).feed.length, 1);
+  const follow = dashboard(db).followups[0];
+  assert.equal(follow.automatic, 1);
+  wake(db, now + 3000);
+  assert.equal(runPlanner(db, false, now + 5500), false);
+  assert.equal(db.claim("server"), null);
+  assert.equal(runPlanner(db, false, follow.at), true);
+  const revisit = db.claim("server")!;
+  assert.deepEqual(JSON.parse(revisit.request).review, ["발표 자료"]);
+  db.finish(revisit.id, revisit.lease, result);
+  assert.equal(dashboard(db).followups.length, 0);
+  assert.equal(dashboard(db).feed.length, 2);
+  const note = dashboard(db).feed.find((f) => f.kind === "suggestion");
+  planAction(db, { action: "hide", id: note.id });
+  assert.equal(dashboard(db).feed.length, 1);
+  assert.equal(db.one("SELECT count(*) n FROM reply_jobs").n, 0);
+  db.db.close();
+});
+test("disabling review clears queued work and automatic reminders while keeping personal reminders", () => {
+  const db = new Store(":memory:"),
+    now = Date.now();
+  planAction(
+    db,
+    { action: "preferences", enabled: true, text: "휴가 계획" },
+    now,
+  );
+  runPlanner(db, true, now);
+  const job = db.claim("server")!;
+  db.finish(
+    job.id,
+    job.lease,
+    JSON.stringify({ note: "", later: "휴가 확인", minutes: 30 }),
+  );
+  const at = now + 16 * 60000;
+  planAction(db, { action: "later", at, text: "내 예약" }, now);
+  assert.equal(dashboard(db).followups.length, 2);
+  runPlanner(db, true, now + 1000);
+  const running = db.claim("server")!;
+  planAction(
+    db,
+    { action: "preferences", enabled: false, text: "" },
+    now + 2000,
+  );
+  assert.throws(() => db.finish(running.id, running.lease, '{"note":"late"}'));
+  assert.equal(dashboard(db).followups.length, 1);
+  assert.equal(runPlanner(db, true, at), true);
+  assert.equal(db.claim("server"), null);
+  assert.equal(dashboard(db).feed[0].text, "내 예약");
+  assert.equal(dashboard(db).feed.length, 1);
+  db.db.close();
+});
+test("followups enforce dates and count, and the dashboard uses the Korean calendar", () => {
+  const db = new Store(":memory:"),
+    now = Date.parse("2026-12-20T15:00:00Z");
+  const later = (text: string, delta: number) =>
+    planAction(db, { action: "later", at: now + delta, text }, now);
+  assert.equal(dashboard(db, now).today, "2026-12-21");
+  assert.ok(dashboard(db, now).holidays.some((h) => h.date === "2027-01-01"));
+  assert.throws(() => later("too soon", 899999));
+  assert.throws(() => later("too late", 30 * 86400000 + 1));
+  for (let i = 0; i < 10; i++) later(String(i), 900000);
+  assert.throws(() => later("overflow", 900000));
+  planAction(db, { action: "cancelLater", id: dashboard(db).followups[0].id });
+  assert.equal(dashboard(db).followups.length, 9);
+  later("end", 30 * 86400000);
+  db.db.close();
+});
+test("no context stays silent and malformed model responses never become a displayed suggestion", () => {
+  const db = new Store(":memory:");
+  assert.equal(runPlanner(db, true), false);
+  planAction(db, { action: "preferences", enabled: true, text: "시험" });
+  assert.ok(runPlanner(db, true));
+  const job = db.claim("server")!;
+  db.finish(job.id, job.lease, "not json");
+  assert.equal(dashboard(db).feed.length, 0);
+  assert.equal(dashboard(db).work[0].state, "retry");
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const next = db.claim("server", Date.now() + 600000)!;
+    assert.equal(next.id, job.id);
+    assert.equal(next.attempt, attempt);
+    assert.notEqual(next.lease, job.lease);
+    db.finish(next.id, next.lease, "not json");
+  }
+  assert.equal(dashboard(db).feed[0].kind, "error");
+  assert.equal(dashboard(db).followups.length, 0);
+  db.db.close();
+});
+
+import { readFileSync, statSync } from "node:fs";
+import { Mailbox, deviceInput } from "../src/sources";
+import { acceptActivity, activity, readCore } from "../src/activity";
+import { chiefContext, pruneTransient, recoverFailed } from "../src/continuity";
+
+test("private signals are bounded, deduplicated and distinct from permanent preferences", async (t) => {
+  const a = new Store(":memory:"),
+    b = new Store(":memory:");
+  t.after(() => {
+    a.db.close();
+    b.db.close();
+  });
+  const signal = {
+    kind: "notification",
+    label: "테스트",
+    text: "배송 지연 내일 14:30",
+  };
+  deviceInput(a, signal);
+  deviceInput(a, signal);
+  for (const text of [
+    "배송 지연 123456",
+    "결제 예정",
+    "회의 취소 원문",
+    "일정 취소 26:90",
+  ])
+    assert.throws(() => deviceInput(a, { ...signal, text }));
+  assert.throws(() =>
+    deviceInput(a, { kind: "sms", label: "문자", text: "인증 번호 123456" }),
+  );
+  assert.equal(dashboard(a).inputs.length, 1);
+  assert.equal(chiefContext(b).updates.length, 0);
+  planAction(a, { action: "memory", text: "회의 전 30분 준비" });
+  planAction(b, { action: "memory", text: "다른 선호" });
+  assert.equal(chiefContext(a).saved[0].body, "회의 전 30분 준비");
+  assert.equal(chiefContext(b).saved[0].body, "다른 선호");
+  planAction(a, { action: "linkChief", enabled: false });
+  assert.equal(dashboard(a).linkChief, false);
+  assert.equal(dashboard(b).linkChief, true);
+  pruneTransient(a, Date.now() + 4 * 86400000);
+  assert.deepEqual(
+    dashboard(a).inputs.map((r) => r.kind),
+    ["memory"],
+  );
+  planAction(a, { action: "forget", id: dashboard(a).inputs[0].id });
+  assert.deepEqual(chiefContext(a).saved, []);
+  assert.equal(await readCore(".", "invalid"), null);
+});
+
+test("interrupted work survives reopening, invalid output is retried, late delivery cannot duplicate it", (t) => {
+  const dir = mkdtempSync("/tmp/assistant-retry-");
+  const path = dir + "/data.sqlite";
+  let db = new Store(path);
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  planAction(db, { action: "prepare", text: "면접 연습지" });
+  const first = db.claim("server")!;
+  db.finish(first.id, first.lease, "unavailable", true, [], undefined, true);
+  assert.equal(db.claim("server"), null);
+  assert.equal(dashboard(db).work[0].state, "retry");
+  db.db.close();
+  db = new Store(path);
+  const again = db.claim("server", Date.now() + 16000)!;
+  assert.equal(again.attempt, 1);
+  assert.throws(() => db.finish(first.id, first.lease, "duplicate"));
+  db.finish(
+    again.id,
+    again.lease,
+    JSON.stringify({ title: "연습", body: "미완료", checked: false }),
+  );
+  assert.equal(dashboard(db).items.length, 0);
+  assert.equal(db.claim("server", Date.now() + 70000, false, true), null);
+  const last = db.claim("server", Date.now() + 70000)!;
+  assert.equal(last.attempt, 2);
+  const ready = JSON.stringify({
+    title: "연습",
+    body: "요구사항 확인 후 실패 처리, 중복 방지와 재시도 조건을 발표한다.",
+    checked: true,
+  });
+  db.finish(last.id, last.lease, ready);
+  assert.throws(() => db.finish(last.id, last.lease, ready));
+  assert.equal(dashboard(db).items.length, 1);
+  assert.equal(dashboard(db).work[0].state, "done");
+  assert.equal(db.all("select * from job_attempts").length, 0);
+  assert.equal(
+    db.all("select * from messages where role='assistant'").length,
+    1,
+  );
+});
+
+test("revoked context is not copied into a resumed job and public research never receives it", (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  planAction(db, { action: "memory", text: "PRIVATE_ENTRY" });
+  planAction(db, { action: "prepare", text: "제안서" });
+  const j = db.claim("server")!;
+  assert.match(j.request, /PRIVATE_ENTRY/);
+  db.finish(j.id, j.lease, "fail", true);
+  assert.equal(dashboard(db).work[0].state, "paused");
+  assert.doesNotMatch(
+    db.one("select request from work_log").request,
+    /PRIVATE_ENTRY/,
+  );
+  planAction(db, { action: "forget", id: dashboard(db).inputs[0].id });
+  planAction(db, { action: "resumeWork", id: j.id });
+  const resumed = db.claim("server")!;
+  assert.doesNotMatch(resumed.request, /PRIVATE_ENTRY/);
+  planAction(db, { action: "stopWork", id: resumed.id });
+  assert.throws(() => db.finish(resumed.id, resumed.lease, "stale"));
+  assert.throws(() =>
+    planAction(db, { action: "newsTopic", text: "user@example.test" }),
+  );
+  planAction(db, { action: "memory", text: "PRIVATE_ENTRY" });
+  planAction(db, { action: "newsTopic", text: "코틀린 업데이트" });
+  const search = db.claim("server")!;
+  assert.equal(search.request, "코틀린 업데이트");
+  assert.deepEqual(search.context, {});
+  planAction(db, { action: "newsTopic", text: "" });
+  assert.throws(() => db.finish(search.id, search.lease, "stale"));
+});
+
+test("only recent unsuperseded user failures trigger a single private recovery", (t) => {
+  const db = new Store(":memory:"),
+    now = Date.now();
+  t.after(() => db.db.close());
+  assert.equal(recoverFailed(db, now), false);
+  const failure = {
+    id: "id",
+    title: "요약 준비",
+    bot: "Chief",
+    status: "failed",
+    at: now + 10,
+    kind: "user",
+    thread: "t",
+    botId: "b",
+    spaceId: "s",
+    groupId: null,
+  };
+  const snapshot = { messages: [], memory: [], runs: [failure] };
+  acceptActivity(db, snapshot, now);
+  assert.equal(recoverFailed(db, now + 300), false);
+  assert.equal(recoverFailed(db, now + 65000), true);
+  const job = db.claim("server")!;
+  assert.equal(job.kind, "prepare");
+  assert.equal(JSON.parse(job.request).recovery, true);
+  planAction(db, { action: "stopWork", id: job.id });
+  assert.equal(recoverFailed(db, now + 67000), false);
+  acceptActivity(
+    db,
+    {
+      ...snapshot,
+      runs: [
+        { ...failure, id: "other" },
+        { ...failure, status: "completed", at: now + 80000 },
+      ],
+    },
+    now + 81000,
+  );
+  assert.equal(recoverFailed(db, now + 85000), false);
+  assert.equal(dashboard(db).attention.length, 0);
+  assert.equal(activity(db, now + 250000).runs.length, 0);
+});
+
+test("mail preview has no password in SQLite and disconnect fences in-flight imports", async (t) => {
+  const db = new Store(":memory:"),
+    dir = mkdtempSync("/tmp/agent-mail-");
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const previews = [
+    {
+      sender: "sender@example.test",
+      title: "약속",
+      excerpt: "목요일 오전 회의",
+    },
+    { sender: "other@example.test", title: "인증번호", excerpt: "123456" },
+  ];
+  const unboundMailbox = new Mailbox(db, dir, "", "fake", async () =>
+    assert.fail("소유자 등록 전에는 메일을 읽으면 안 됩니다."),
+  );
+  await assert.rejects(
+    unboundMailbox.check({ action: "attachMail", mail: "example@naver.com", password: "mockPassword" }),
+    /소유자 연결/,
+  );
+  assert.equal(unboundMailbox.status().connected, false);
+  const m = new Mailbox(db, dir, "member-1", "fake", async () =>
+    previews.slice(),
+  );
+  const password = "notARealSecret";
+  await m.check({ action: "attachMail", mail: "example@naver.com", password });
+  assert.equal(m.status().connected, true);
+  assert.equal(statSync(dir + "/mail.key").mode & 0o777, 0o600);
+  assert.equal(readFileSync(dir + "/mail.private").includes(password), false);
+  assert.equal(dashboard(db).inputs.length, 1);
+  assert.doesNotMatch(JSON.stringify(dashboard(db)), /123456|notARealSecret/);
+  const other = new Mailbox(db, dir, "other", "fake", async () => previews);
+  await assert.rejects(other.check());
+  const restarted = new Mailbox(db, dir, "member-1", "fake", async (_, c) => {
+    assert.equal(c.password, password);
+    return previews.slice();
+  });
+  const pending = restarted.check();
+  restarted.disconnect();
+  await pending;
+  assert.equal(restarted.status().connected, false);
+  assert.equal(dashboard(db).inputs.length, 0);
+});
+
+test("forgetting input invalidates leased private material and prevents stale writes", (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  deviceInput(db, { kind: "notification", label: "쇼핑", text: "배송 지연" });
+  planAction(db, { action: "prepare", text: "내일 준비할 일" });
+  const job = db.claim("server")!;
+  assert.match(job.request, /배송 지연/);
+  planAction(db, { action: "forget", id: dashboard(db).inputs[0].id });
+  assert.throws(() => db.finish(job.id, job.lease, "stale"));
+  const fresh = db.claim("server")!;
+  assert.doesNotMatch(fresh.request, /배송 지연/);
+  assert.notEqual(job.lease, fresh.lease);
+});
+test("prepared materials, suggestions and follow-up ideas are saved together without duplicate cards", (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  planAction(db, { action: "goal", text: "스터디 발표 연습" });
+  const value = JSON.stringify({
+    note: "수요일에 연습하면 돼요",
+    later: "",
+    minutes: 0,
+    title: "발표",
+    document: "질문과 답변을 준비하고 첫 문장부터 연습해요.",
+    ideaTitle: "추가 연습",
+    idea: "내일 오전 면접관처럼 질문 두 개를 연습하세요.",
+  });
+  for (let i = 0; i < 2; i++) {
+    runPlanner(db, true);
+    const job = db.claim("server")!;
+    db.finish(job.id, job.lease, value);
+  }
+  assert.deepEqual(
+    dashboard(db)
+      .items.map((r) => r.kind)
+      .sort(),
+    ["draft", "idea"],
+  );
+  assert.equal(dashboard(db).feed.length, 1);
+  assert.equal(chiefContext(db).documents.length, 1);
+  assert.equal(db.all("SELECT * FROM reply_jobs").length, 0);
+});
+
+test("scheduled assessment includes fresh mail on the first pass even with an overlapping tick", async (t) => {
+  const db = new Store(":memory:"),
+    dir = mkdtempSync("/tmp/mail-review-");
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await new Mailbox(db, dir, "member", "fake", async () => []).check({
+    action: "attachMail",
+    mail: "example@naver.com",
+    password: "notARealSecret",
+  });
+  let release!: () => void;
+  const arrival = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let checks = 0;
+  const mailbox = new Mailbox(db, dir, "member", "fake", async () => {
+    checks++;
+    await arrival;
+    return [
+      {
+        sender: "sender@example.test",
+        title: "회의 시간 변경",
+        excerpt: "내일 오후 3시까지 회신 부탁드립니다.",
+      },
+    ];
+  });
+  const now = Date.now();
+  db.write("UPDATE settings SET v=? WHERE k='review'", String(now));
+  const pending = reviewWithMail(db, mailbox, now);
+  assert.equal(mailbox.status().busy, true);
+  assert.equal(await reviewWithMail(db, mailbox, now + 15000), false);
+  assert.equal(db.claim("server"), null);
+  release();
+  assert.equal(await pending, true);
+  assert.equal(checks, 1);
+  const job = db.claim("server")!;
+  assert.equal(job.kind, "brief");
+  const input = JSON.parse(job.request);
+  assert.equal(input.updates.length, 1);
+  assert.equal(input.updates[0].kind, "mail");
+  assert.match(input.updates[0].body, /3시까지/);
+  db.finish(
+    job.id,
+    job.lease,
+    JSON.stringify({
+      note: "회의 변경 요청이 왔어요. 내일 오후 3시까지 답장하세요.",
+      importantMail: 1,
+      later: "",
+      minutes: 0,
+    }),
+  );
+  assert.equal(dashboard(db).feed.length, 1);
+  assert.match(
+    db.one(
+      "SELECT text FROM messages WHERE room='home' AND source=?",
+      "brief/" + job.id,
+    ).text,
+    /회의 변경/,
+  );
+  assert.equal(mailNotice(db), job.id);
+  const { saveBrief } = await import("../src/planner");
+  const more = (id: string, selection: unknown, request: string) =>
+    saveBrief(
+      db,
+      { id, request },
+      JSON.stringify({
+        note: id,
+        later: "",
+        minutes: 0,
+        importantMail: selection,
+      }),
+      false,
+    );
+  more("another-briefing", 1, job.request);
+  more("bad-index", 999, job.request);
+  more("untrusted-index", "1", job.request);
+  const original = JSON.parse(job.request);
+  more(
+    "not-mail",
+    1,
+    JSON.stringify({
+      ...original,
+      updates: [{ ...original.updates[0], kind: "sms" }],
+    }),
+  );
+  assert.equal(mailNotice(db), job.id);
+  assert.equal(db.all("SELECT * FROM mail_notices").length, 1);
+  assert.equal(mailNotice(db, Date.now() + 86400001), null);
+  planAction(db, { action: "hide", id: job.id });
+  assert.equal(mailNotice(db), null);
+  assert.equal(await reviewWithMail(db, mailbox, now + 45000), false);
+  assert.equal(db.claim("server"), null);
+  assert.equal(checks, 1);
+});
+
+test("disabled reviews never touch mail, and a mail outage cannot suppress a due review", async (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  let checks = 0;
+  const mailbox = {
+    status: () => ({ busy: false, connected: true, last: 0, error: "" }),
+    check: async () => {
+      checks++;
+      throw Error("unavailable");
+    },
+  };
+  const now = Date.now();
+  db.write("UPDATE settings SET v='0' WHERE k='review'");
+  planAction(db, { action: "preferences", enabled: false, text: "" }, now);
+  await reviewWithMail(db, mailbox, now);
+  assert.equal(checks, 0);
+  planAction(
+    db,
+    { action: "preferences", enabled: true, text: "회의 준비" },
+    now,
+  );
+  db.write("UPDATE settings SET v='0' WHERE k='review'");
+  await reviewWithMail(db, mailbox, now + 100);
+  assert.equal(checks, 1);
+  assert.equal(db.claim("server")?.kind, "brief");
+});

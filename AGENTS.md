@@ -1,6 +1,6 @@
 # my-agent Harness
 
-나만의 개인 AI 비서를 만드는 저장소다. 폰 앱(Expo, 안드로이드·아이폰)이 두뇌 서버(Node, Claude Agent SDK)와 대화하고, 두뇌 서버는 먼저 말을 걸고 여러 봇에게 일을 나눠 맡긴다.
+여러 봇의 대화와 회의, 후속 작업을 관리하는 개인 비서다. 이전 앱과 서버는 `legacy/v1`에 보존한다. 전환 범위와 원본 기준점은 [MIGRATION.md](MIGRATION.md)에 있다.
 
 이 저장소의 작업 단위는 다음과 같다.
 
@@ -21,30 +21,29 @@ PR은 독립적으로 merge, test, review, revert 가능한 최소 단위다. �
 ## 저장소 구조
 
 ```text
-server/   두뇌 서버 (Node·TypeScript, Claude Agent SDK, SQLite)
-worker/   작업자 프로그램(컴퓨터마다, Node)
-app/      폰 앱 (Expo·React Native, 안드로이드 우선)
-deploy/   배포 (Docker, mate-service(Proxmox) 실행, EC2 Caddy 프록시)
-docs/     오래 가는 결정(ADR)과 구조 설명
-.agents/  하네스 (workflow, pstack, 디자인 스킬, 문서)
+apps/api/      계정, 대화, 봇과 그룹
+apps/web/      웹 화면
+apps/mobile/   Expo 앱과 기기별 기능
+packages/      계약, 공용 코드와 데이터 계층
+personal/      개인용 회의 비서, 작업 서버, 앱 연결과 운영 도구
+infra/         서버 및 컨테이너 구성
+.agents/       하네스, 작업 절차와 디자인 스킬
 ```
-
-- 폴더는 첫 구현 PR이 만든다. 하네스 PR은 제품 폴더를 만들지 않는다.
 
 ## 기록 위치
 
 - 이슈와 진행 상황, 작업 근거(시나리오·결과·증거 링크)는 GitHub 이슈에 남긴다.
-- 앱 ↔ 서버 API 계약(요청·응답·오류)은 `server/`의 타입 정의가 원본이다. 앱은 이 계약을 따른다.
-- 전체 계획은 `docs/roadmap.md`에 있다. `docs/`는 구조, 결정 이유(ADR)처럼 오래 가는 지식만 다룬다. 변경 때문에 기존 설명이 실제와 달라질 때만 고친다.
+- 코어의 앱과 서버 API 계약은 `packages/contracts`를 따른다. 개인 비서의 추가 경로는 `personal/src`와 호출부 양쪽을 확인한다.
+- 사용법과 구조 등 오래 가는 지식은 README와 해당 모듈의 문서에 남긴다.
 
 ## PR 크기
 
 사용자가 PR 코드를 직접 읽을 수 있도록 PR 하나의 변경량을 제한한다.
 
-| `pr_type` | 상한(추가한 줄) |
-| --- | --- |
-| `feature`, `fix` | 약 1,000줄 |
-| `refactor`, `harness`, `docs` | 약 400줄 |
+| `pr_type`                     | 상한(추가한 줄) |
+| ----------------------------- | --------------- |
+| `feature`, `fix`              | 약 1,000줄      |
+| `refactor`, `harness`, `docs` | 약 400줄        |
 
 - 삭제 줄, 생성 파일(`pnpm-lock.yaml` 같은 lock 파일), 통째로 삭제한 파일, 외부 원본(`.agents/pstack/`, `.agents/skills/`)은 세지 않는다.
 - 넘으면 각각 단독 merge 가능한 PR로 나눈다. 앞 PR이 merge된 뒤 다음 PR을 origin/main에서 시작한다.
@@ -76,7 +75,7 @@ pr_type: feature                # feature | fix | refactor | harness | docs (생
 size_exception:                 # 상한을 넘길 때만 이유
 ```
 
-4. commit 전에 바뀐 쪽에서 검사를 돌린다. `server/`: `pnpm lint`, `pnpm typecheck`, `pnpm test`. `app/`: `npm run typecheck`, `npm test`(Expo는 npm을 쓴다).
+4. commit 전에 변경한 쪽을 검사한다. `personal/`은 루트 README의 검사 절차를 따른다. 본체는 `pnpm checks`, `pnpm lint`, 해당 패키지의 `check`와 변경 범위의 Vitest를 실행한다. 기존 실패와 이번 변경으로 생긴 실패를 구분해 보고한다.
 5. 마지막은 pstack의 Opening a PR이다. commit 전 `.agents/bin/workflow guard commit`을 통과한다. PR 본문은 `.github/pull_request_template.md` 틀(왜 바꿨나요 / 무엇이 바뀌나요 / 바뀌지 않는 것 / 확인한 방법 / 화면 증거 / 조심할 점)로, 짧은 문장과 항목으로 나눠 읽기 쉽게 채운다.
 
 pstack과 이 문서가 충돌하면 이 문서를 따른다.
@@ -88,9 +87,9 @@ pstack과 이 문서가 충돌하면 이 문서를 따른다.
 - 방향 정하기(색·글꼴·스타일 체계): `.agents/skills/ui-ux-pro-max/`
 - 화면 설계·다듬기·점검: `.agents/skills/impeccable/` (실행 파일은 가져오지 않았다. SKILL.md의 "Launcher unavailable" 절차대로 문서를 직접 읽는다.)
 - React Native 성능·패턴: `.agents/skills/react-native-skills/`
-- 디자인 결정(토큰, 컴포넌트 규칙)은 `app/DESIGN.md`에 모은다. 화면은 이 문서와 토큰만 쓰고 색·간격 값을 화면 코드에 직접 쓰지 않는다.
-- 스킬 지시가 서로 충돌하면 이 문서 → `app/DESIGN.md` → impeccable → ui-ux-pro-max 순서로 따른다.
-- 앱(Expo)은 SDK마다 API가 바뀐다. Expo·React Native API를 쓰기 전에 `app/package.json`의 expo 버전에 맞는 문서(`https://docs.expo.dev/versions/v<버전>.0.0/`)를 확인한다. 패키지는 `npx expo install <이름>`으로 넣어 SDK에 맞는 버전을 받는다. 화면 이동은 Expo Router(`app/src/app/`)를 쓴다.
+- 디자인 결정(토큰, 컴포넌트 규칙)은 `DESIGN.md`에 모은다. 화면은 이 문서와 토큰만 쓰고 색·간격 값을 화면 코드에 직접 쓰지 않는다.
+- 스킬 지시가 서로 충돌하면 이 문서 → `DESIGN.md` → impeccable → ui-ux-pro-max 순서로 따른다.
+- 앱(Expo)은 SDK마다 API가 바뀐다. Expo·React Native API를 쓰기 전에 `apps/mobile/package.json`의 expo 버전에 맞는 문서(`https://docs.expo.dev/versions/v<버전>.0.0/`)를 확인한다. 패키지는 `npx expo install <이름>`으로 넣어 SDK에 맞는 버전을 받는다. 화면 이동은 Expo Router(`apps/mobile/app/`)를 쓴다.
 
 ## 승인
 
@@ -153,14 +152,12 @@ PR을 만든 작성 세션에만 적용한다. 리뷰 봇이 띄운 리뷰어는
 - 같은 지적(사용자·리뷰)이 두 번 나오면 `.agents/pstack/skills/correct/SKILL.md`대로 가장 높은 단계에서 막는다: 아키텍처 → 타입 → lint·테스트(오류 메시지에 고치는 방법) → 문서.
 - 아래 표에 규칙과 강제 수단을 함께 둔다. 강제 수단이 없는 규칙이 다시 어겨지면 같은 변경에서 검사로 올린다.
 
-| 규칙 | 강제 수단 |
-| --- | --- |
-| PR 크기 상한, branch·key 일치, 화면 증거 | `.agents/bin/workflow guard commit` |
-| push 뒤 리뷰 감시를 띄운다 | `.claude/settings.json` PostToolUse 훅(`.agents/bin/pr-watch-hint`) |
-| 하네스 스크립트 문법과 workflow 회귀 | `.agents/bin/harness-check` (CI `harness` 작업) |
-| server lint·단위 테스트·타입 오류 | `pnpm lint`, `pnpm typecheck`, `pnpm test` (CI `server` 작업) |
-| app 타입 오류·단위 테스트 | `npm run typecheck`, `npm test` (CI `app` 작업) |
-| 앱 화면(`app/src/app`)은 서버 호출 모듈을 직접 가져오지 않고 기능 훅을 쓴다 | `app/test/layers.test.ts` (CI `app` 작업) |
-| 서버 계층 규칙(core·infra·adapters·modules, `docs/architecture.md`) | `server/scripts/check-layers.ts` (`pnpm lint`, CI `server` 작업) |
-| 비밀정보를 commit하지 않는다 | 없음(판단 필요) — 리뷰 |
-| 봇 도구 허용 목록과 반복 상한 | 없음(판단 필요) — 리뷰 |
+| 규칙                                     | 강제 수단                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------- |
+| PR 크기 상한, branch·key 일치, 화면 증거 | `.agents/bin/workflow guard commit`                                 |
+| push 뒤 리뷰 감시를 띄운다               | `.claude/settings.json` PostToolUse 훅(`.agents/bin/pr-watch-hint`) |
+| 하네스 스크립트 문법과 workflow 회귀     | `.agents/bin/harness-check` (CI `harness` 작업)                     |
+| 개인 비서 타입 검사와 합성 데이터 테스트 | `.github/workflows/personal.yml`                                    |
+| 모바일 타입과 인증·봇 대화 회귀 검사     | `.github/workflows/personal.yml`의 `mobile-auth` 작업               |
+| 비밀정보를 commit하지 않는다             | 없음(판단 필요) — 리뷰                                              |
+| 봇 도구 허용 목록과 반복 상한            | 없음(판단 필요) — 리뷰                                              |

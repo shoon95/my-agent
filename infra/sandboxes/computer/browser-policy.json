@@ -1,0 +1,7 @@
+{
+  "PasswordManagerEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "DefaultPopupsSetting": 1,
+  "CommandLineFlagSecurityWarningsEnabled": false
+}

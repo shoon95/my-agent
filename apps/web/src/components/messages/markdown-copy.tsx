@@ -1,0 +1,37 @@
+import { useLingui } from "@lingui/react/macro";
+import type { MarkdownCopy } from "@rakazo/chat-ui/web";
+import { MarkdownCopyProvider } from "@rakazo/chat-ui/web";
+import type { ReactNode } from "react";
+import { useMemo } from "react";
+
+/** Translated strings for the table card and code/diagram copy buttons markdown draws. */
+export function MarkdownChrome({ children }: { children: ReactNode }) {
+  const { t, i18n } = useLingui();
+  const locale = i18n.locale || "en";
+  const copy = useMemo<MarkdownCopy>(
+    () => ({
+      locale,
+      copied: t`Copied`,
+      copyCode: t`Copy code`,
+      copyDiagramSource: t`Copy diagram source`,
+      table: t`Table`,
+      markdownTable: t`Markdown table`,
+      noRows: t`No rows`,
+      copyRows: t`Copy rows`,
+      downloadCsv: t`Download CSV`,
+      expandTable: t`Expand table`,
+      closeTable: t`Close table`,
+      sortCleared: t`Sort cleared`,
+      columnFallback: (index) => t`column ${index}`,
+      columnDuplicate: (header, index) => t`${header}, column ${index}`,
+      columnCollision: (label) => t`${label}, empty`,
+      sortBy: (column) => t`Sort by ${column}`,
+      sortedBy: (column, direction) =>
+        direction === "asc"
+          ? t`Sorted by ${column}, ascending`
+          : t`Sorted by ${column}, descending`,
+    }),
+    [locale, t],
+  );
+  return <MarkdownCopyProvider copy={copy}>{children}</MarkdownCopyProvider>;
+}

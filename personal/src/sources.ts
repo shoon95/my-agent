@@ -1,0 +1,212 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
+import { readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { execFile } from "node:child_process";
+import type { Store } from "./store";
+import { clean, Problem } from "./domain";
+import { remember, invalidateContext } from "./continuity";
+import { wake } from "./planner";
+
+type Credentials = { mail: string; password: string };
+type Preview = { sender: string; title: string; excerpt: string };
+export const restricted =
+  /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+export function deviceInput(db: Store, b: Record<string, unknown>) {
+  if (!["notification", "contact", "calendar", "sms"].includes(String(b.kind)))
+    throw new Problem("지원하지 않는 자료예요.");
+  const label = clean(b.label, 75),
+    text = clean(b.text, 700);
+  if (b.kind !== "contact" && restricted.test(label + " " + text))
+    throw new Problem("인증·금융 정보가 의심돼 저장하지 않았어요.");
+  const kind = String(b.kind);
+  if (
+    kind === "notification" &&
+    !/^(배송|마감|일정|개발 작업) (지연|취소|변경|예정|실패)( 내일)?( ([01]?\d|2[0-3]):[0-5]\d)?$/.test(
+      text,
+    )
+  )
+    throw new Problem("알림에서 필요한 사건만 보낼 수 있어요.");
+  const slot = kind === "notification" ? Math.floor(Date.now() / 900000) : 0;
+  if (
+    remember(
+      db,
+      hash(JSON.stringify([kind, label, text, slot])),
+      kind,
+      label,
+      text,
+    )
+  )
+    wake(db);
+}
+function queryMailbox(file: string, c: Credentials, query: string) {
+  return new Promise<Preview[]>((resolve, reject) => {
+    const process = execFile(
+      "python3",
+      ["-B", file],
+      { timeout: 38000, maxBuffer: 150000 },
+      (err, stdout) => {
+        if (err)
+          return reject(
+            new Problem(
+              err.code === 2
+                ? "네이버의 IMAP 설정과 앱 비밀번호를 확인해 주세요."
+                : "메일 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+            ),
+          );
+        try {
+          const rows = JSON.parse(stdout);
+          if (!Array.isArray(rows)) throw Error();
+          resolve(rows.slice(0, 8));
+        } catch {
+          reject(new Problem("메일 목록을 읽지 못했어요."));
+        }
+      },
+    );
+    process.stdin?.on("error", () => {}).end(JSON.stringify({ ...c, query }));
+  });
+}
+export class Mailbox {
+  private version = 0;
+  private busy = false;
+  private lastTry = 0;
+  private readonly path: string;
+  private readonly keyFile: string;
+  constructor(
+    private db: Store,
+    folder: string,
+    private account: string,
+    private script: string,
+    private query = queryMailbox,
+  ) {
+    this.path = join(folder, "mail.private");
+    this.keyFile = join(folder, "mail.key");
+  }
+  status() {
+    return {
+      connected: existsSync(this.path),
+      busy: this.busy,
+      last:
+        Number(
+          this.db.one("select v from settings where k='mailChecked'")?.v,
+        ) || 0,
+      error: this.db.one("select v from settings where k='mailError'")?.v || "",
+    };
+  }
+  private key() {
+    if (!existsSync(this.keyFile))
+      writeFileSync(this.keyFile, randomBytes(32), { mode: 0o600, flag: "wx" });
+    return readFileSync(this.keyFile);
+  }
+  private read(): Credentials {
+    const packet = readFileSync(this.path);
+    const cipher = createDecipheriv(
+      "aes-256-gcm",
+      this.key(),
+      packet.subarray(0, 12),
+    );
+    cipher.setAAD(Buffer.from(this.account));
+    cipher.setAuthTag(packet.subarray(12, 28));
+    return JSON.parse(
+      Buffer.concat([
+        cipher.update(packet.subarray(28)),
+        cipher.final(),
+      ]).toString(),
+    );
+  }
+  private save(c: Credentials) {
+    const iv = randomBytes(12),
+      cipher = createCipheriv("aes-256-gcm", this.key(), iv);
+    cipher.setAAD(Buffer.from(this.account));
+    const data = Buffer.concat([
+      cipher.update(JSON.stringify(c)),
+      cipher.final(),
+    ]);
+    writeFileSync(this.path, Buffer.concat([iv, cipher.getAuthTag(), data]), {
+      mode: 0o600,
+      flag: "wx",
+    });
+  }
+  disconnect() {
+    this.version++;
+    rmSync(this.path, { force: true });
+    rmSync(this.keyFile, { force: true });
+    this.db.write("delete from mail_notices");
+    this.db.write("delete from inputs where kind='mail'");
+    this.db.write(
+      "delete from settings where k in ('mailChecked','mailError') or k like 'mailOmit/%'",
+    );
+    invalidateContext(this.db);
+  }
+  async check(b: Record<string, unknown> = {}) {
+    if (!this.account.trim())
+      throw new Problem("소유자 연결이 끝난 뒤 메일을 연결해 주세요.");
+    if (this.busy) throw new Problem("메일을 확인 중이에요.");
+    if (this.lastTry > Date.now() - 3000)
+      throw new Problem("잠시 후 다시 확인해 주세요.");
+    const attach = b.action === "attachMail";
+    if (attach === this.status().connected)
+      throw new Problem(
+        attach ? "기존 메일 연결부터 해제하세요." : "먼저 메일을 연결하세요.",
+      );
+    const version = this.version;
+    this.busy = true;
+    this.lastTry = Date.now();
+    try {
+      const c = attach
+        ? {
+            mail: clean(b.mail, 65).toLowerCase(),
+            password: clean(b.password, 100).replace(/ /g, ""),
+          }
+        : this.read();
+      if (
+        !/^[a-z0-9._-]{2,50}@naver[.]com$/.test(c.mail) ||
+        !/^[a-zA-Z0-9]{8,64}$/.test(c.password)
+      )
+        throw new Problem("네이버 메일 주소와 앱 비밀번호를 입력하세요.");
+      const search = b.query ? clean(b.query, 80) : "";
+      const rows = await this.query(this.script, c, search);
+      if (version !== this.version) return;
+      if (attach) this.save(c);
+      const now = Date.now();
+      this.db.atomic(() => {
+        let change = false;
+        for (const r of rows.reverse()) {
+          const text = (r.title + "\n" + r.excerpt).trim();
+          if (!text || restricted.test(r.sender + " " + text)) continue;
+          const id = hash(JSON.stringify(r));
+          if (this.db.one("SELECT 1 FROM settings WHERE k=?", "mailOmit/" + id))
+            continue;
+          if (
+            remember(this.db, id, "mail", r.sender || "네이버 메일", text, now)
+          )
+            change = true;
+        }
+        this.db.write(
+          "insert or replace into settings values('mailChecked',?)",
+          String(now),
+        );
+        this.db.write("delete from settings where k='mailError'");
+        if (change) wake(this.db);
+      });
+    } catch (e) {
+      const error =
+        e instanceof Problem
+          ? e
+          : new Problem("메일을 확인하지 못했어요. 연결 상태를 확인하세요.");
+      if (version === this.version && this.status().connected)
+        this.db.write(
+          "insert or replace into settings values('mailError',?)",
+          error.message,
+        );
+      throw error;
+    } finally {
+      this.busy = false;
+    }
+  }
+}

@@ -1,0 +1,1223 @@
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  readdirSync,
+  statSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { pipeline } from "node:stream/promises";
+import { Transform } from "node:stream";
+import { randomUUID } from "node:crypto";
+import { loginSettings } from "./login-settings";
+import { PhoneDownload } from "./phone";
+import { bindRakazo } from "./rakazo";
+import {
+  dashboard,
+  mailNotice,
+  planAction,
+  reviewWithMail,
+  wake,
+} from "./planner";
+import { Mailbox, deviceInput } from "./sources";
+import { acceptActivity, readCore } from "./activity";
+import {
+  chiefContext,
+  deferWork,
+  closeWork,
+  inbox,
+  pruneTransient,
+  recoverFailed,
+} from "./continuity";
+import {
+  briefInstruction,
+  prepareInstruction,
+  newsInstruction,
+  recoveryInstruction,
+  persistenceInstruction,
+} from "./brief.prompt";
+import { Store } from "./store";
+import { meetingReply } from "./replies";
+import {
+  approval,
+  clean,
+  Problem,
+  meetLink,
+  extension,
+  observe,
+  limit,
+  canLeaveMeeting,
+  jobTime,
+} from "./domain";
+import { checkCaptions } from "./live-meeting";
+import {
+  openQuestion,
+  prepareQuestion,
+  publicGrant,
+  setPublicOffers,
+} from "./meeting-offers";
+import {
+  replyToOffer,
+  listenForResearch,
+  researchPublicTopic,
+  researchInMeet,
+} from "./live-meeting.prompt";
+import { Attendee, chats, currentHost, requestInChat } from "./attendee";
+
+process.umask(0o077);
+const root = resolve(process.env.AGENT_HOME || ".");
+const code = resolve(process.env.AGENT_APP || ".");
+const settings = loginSettings(root);
+const data = join(root, "data");
+const runtime = join(root, "sockets");
+for (const dir of [data, runtime])
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+function respond(res: ServerResponse, data: any, code = 200) {
+  res.writeHead(code, { "Content-Type": "application/json;charset=utf-8" });
+  res.end(JSON.stringify(data));
+}
+async function body(req: IncomingMessage) {
+  const chunks: Buffer[] = [];
+  let length = 0;
+  for await (const piece of req) {
+    length += piece.length;
+    if (length > 400000) throw new Problem("요청이 너무 커요.");
+    chunks.push(piece);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  } catch {
+    throw new Problem("요청 오류");
+  }
+}
+
+const accountId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+function workspace(data: string, account: string, primary: boolean) {
+  const workers = new Map<string, number>();
+  const db = new Store(join(data, "personal.sqlite"));
+  const mailbox = new Mailbox(db, data, account, join(code, "ops/inbox.py"));
+  function day() {
+    return { ...dashboard(db), mailbox: mailbox.status() };
+  }
+  const recorder = new Attendee(join(root, "attendee.key"));
+  const listeners = new Set<ServerResponse>();
+  const mailListeners = new Set<ServerResponse>();
+  let announced: string | null = null;
+
+  const active = new Set<string>();
+  const capturing = new Set<string>();
+  const awaitingFile = new Map<string, number>();
+  const media = (id: string) => join(data, id);
+  const manifest = (id: string) =>
+    JSON.parse(readFileSync(join(media(id), "manifest.json"), "utf8"));
+  const fileTypes: Record<string, string> = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".jpg": "image/jpeg",
+    ".mp3": "audio/mpeg",
+  };
+  let ready = false,
+    uploading = false;
+  function emit() {
+    if (mailListeners.size) {
+      const next = mailNotice(db);
+      if (next !== announced) {
+        announced = next;
+        for (const c of mailListeners)
+          c.write("data: " + (next ?? "clear") + "\n\n");
+      }
+    }
+    for (const client of listeners) client.write("data: change\n\n");
+  }
+  function live(name: string) {
+    return (workers.get(name) || 0) > Date.now() - 30000;
+  }
+  function notifyWorker(name: string) {
+    if (!["mac", "server"].includes(name)) throw new Problem("실행 장치 오류");
+    const up = live(name);
+    workers.set(name, Date.now());
+    if (!up) emit();
+  }
+  async function file(res: ServerResponse, path: string) {
+    if (!existsSync(path)) throw new Problem("파일을 찾을 수 없어요.");
+    res.setHeader(
+      "Content-Type",
+      fileTypes[path.slice(path.lastIndexOf("."))] ||
+        "application/octet-stream",
+    );
+    res.setHeader("Content-Length", statSync(path).size);
+    await pipeline(createReadStream(path), res);
+  }
+  async function save(req: IncomingMessage, path: string) {
+    if (Number(req.headers["content-length"]) > limit)
+      throw new Problem("최대 2GB까지 올릴 수 있어요.");
+    let n = 0;
+    try {
+      await pipeline(
+        req,
+        new Transform({
+          transform(chunk, _, callback) {
+            n += chunk.length;
+            callback(
+              n > limit ? new Problem("최대 2GB까지 올릴 수 있어요.") : null,
+              chunk,
+            );
+          },
+        }),
+        createWriteStream(path, { flags: "wx", mode: 0o600 }),
+      );
+      if (!n) throw new Problem("파일이 비어 있어요.");
+    } catch (e) {
+      rmSync(path, { force: true });
+      throw e;
+    }
+  }
+  function purge(id: string, keepFrames = false) {
+    if (!/^[a-f0-9-]{36}$/.test(id) || !existsSync(media(id))) return;
+    if (!keepFrames) rmSync(media(id), { recursive: true, force: true });
+    else
+      for (const name of readdirSync(media(id)))
+        if (!/^(manifest\.json|frame\d+\.jpg)$/.test(name))
+          rmSync(join(media(id), name), { force: true, recursive: true });
+  }
+  function evidence(id: string) {
+    if (!existsSync(join(media(id), "manifest.json"))) return [];
+    const frames = new Map<string, number>();
+    for (const part of manifest(id))
+      for (const [time, name] of part.frames) frames.set(name, time);
+    return [...frames].map(([name, time]) => ({ time, name }));
+  }
+  async function prepare(
+    id: string,
+    input: string,
+    audioOnly: boolean,
+    remove = true,
+  ) {
+    active.add(id);
+    try {
+      const args = [
+        join(code, "ops/meeting.py"),
+        input,
+        "--prepare",
+        media(id),
+      ];
+      if (audioOnly) args.push("--audio-only");
+      await promisify(execFile)("/usr/bin/python3", args, { timeout: 3650000 });
+      db.enqueue(id, "media");
+    } catch {
+      purge(id);
+      db.status(
+        id,
+        "failed",
+        "녹화 변환에 실패했어요. 2시간 이내의 음성이 있는 파일을 확인해 주세요.",
+      );
+    } finally {
+      if (remove) rmSync(input, { force: true });
+      active.delete(id);
+      emit();
+    }
+  }
+  function snapshot(id: string) {
+    if (!db.one("SELECT id FROM rooms WHERE id=?", id)) id = "home";
+    const current = db.room(id);
+    return {
+      rooms: db.list().map((r) => ({
+        ...r,
+        retryable:
+          r.status === "failed" &&
+          (existsSync(join(media(r.id), "manifest.json")) ||
+            (r.kind === "meet" &&
+              !!db.one(
+                "SELECT 1 FROM rooms WHERE id=? AND erased=0 AND bot IS NOT NULL",
+                r.id,
+              ))),
+        capturing: r.status === "joined" && capturing.has(r.id),
+      })),
+      phoneHost: primary ? process.env.AGENT_PUBLIC_HOST : undefined,
+      selected: id,
+      messages: db.all(
+        "SELECT * FROM (SELECT * FROM messages WHERE room=? ORDER BY id DESC LIMIT 250) ORDER BY id",
+        id,
+      ),
+      tasks: db.tasks(),
+      suggestions: db.all("SELECT * FROM suggestions WHERE room=?", id),
+      pending: db.all(
+        "SELECT id,room,sender,text,at,senderId!='' AS linkable FROM inbox WHERE decision IS NULL ORDER BY at",
+      ),
+      jobs: db.all(
+        "SELECT room,kind,worker,progress FROM jobs ORDER BY created",
+      ),
+      evidence: current.status === "ready" ? evidence(id) : [],
+      ready,
+      mac: live("mac"),
+      server: live("server"),
+    };
+  }
+  async function erase(r: any) {
+    if (!r.bot || r.erased) return;
+    try {
+      await recorder.erase(r.bot);
+      db.write("UPDATE rooms SET erased=1 WHERE id=?", r.id);
+    } catch {}
+  }
+  const activeMeetings = () =>
+    db.all(
+      "SELECT * FROM rooms WHERE kind='meet' AND status IN ('joining','waiting','joined','leaving')",
+    );
+  async function joinMeeting(
+    url: string,
+    title: string,
+    host: boolean,
+    replies: boolean,
+    proactive: boolean,
+    publicOffers: boolean,
+  ) {
+    if (!ready) throw new Problem("회의 참가 서비스가 아직 준비 중이에요.");
+    if (activeMeetings().length)
+      throw new Problem("이미 참가 중인 회의가 있어요.");
+    const id = db.createMeeting(title, host, replies, proactive, publicOffers);
+    active.add(id);
+    emit();
+    try {
+      const bot = await recorder
+        .join({ sessionId: id, meetingUrl: url, proactive })
+        .catch(() => recorder.find(id));
+      if (!bot?.id) throw new Error("no bot");
+      db.write("UPDATE rooms SET bot=? WHERE id=?", bot.id, id);
+    } catch {
+      db.status(
+        id,
+        "joining",
+        "접수 여부를 확인 중이에요. 다시 신청하지 마세요.",
+      );
+    } finally {
+      active.delete(id);
+      emit();
+    }
+    return id;
+  }
+  async function listen(r: any) {
+    if (active.has(r.id)) return;
+    active.add(r.id);
+    try {
+      if (!r.bot) {
+        const previous = await recorder.find(r.id);
+        if (!previous) {
+          if (Date.now() - r.created > 60000) {
+            db.status(
+              r.id,
+              "failed",
+              "참가 요청을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.",
+            );
+            emit();
+          }
+          return;
+        }
+        r.bot = previous.id;
+        db.write("UPDATE rooms SET bot=? WHERE id=?", r.bot, r.id);
+      }
+      const bot = await recorder.status(r.bot);
+      let status = observe(bot);
+      let chatError = false;
+      if (
+        status === "joined" ||
+        r.status === "joined" ||
+        status === "processing" ||
+        status === "leaving"
+      ) {
+        try {
+          const now = Date.now();
+          const batch = await chats(
+            recorder,
+            r.bot,
+            Math.max(r.created - 60000, r.checked - 60000),
+          );
+          const acceptingTurns =
+            bot.state === "joined_recording" &&
+            bot.recording_state === "in_progress" &&
+            r.status === "joined";
+          const offered = acceptingTurns && openQuestion(db, r.id);
+          const needHost =
+            db.hasHostMode(r.id) &&
+            batch.some(
+              (m) =>
+                (requestInChat(m) ||
+                  (offered && m.timestamp_ms >= offered.sent)) &&
+                !db.one(
+                  "SELECT 1 FROM offer_turns WHERE event=?",
+                  r.id + "/" + m.id,
+                ) &&
+                !db.one("SELECT 1 FROM inbox WHERE id=?", r.id + "/" + m.id),
+            );
+          const hostId = needHost ? await currentHost(recorder, r.bot) : null;
+          if (db.ingest(r.id, batch, hostId, acceptingTurns)) emit();
+          db.write("UPDATE rooms SET checked=? WHERE id=?", now, r.id);
+        } catch {
+          chatError = true;
+        }
+      }
+      if (bot.state === "joined_recording_permission_denied") {
+        await recorder.leave(r.bot);
+        status = "leaving";
+      }
+      if (
+        (r.status === "leaving" || db.room(r.id).status === "leaving") &&
+        canLeaveMeeting(status)
+      )
+        status = "leaving";
+      if (bot.state === "ended" && status === "leaving") {
+        const start = awaitingFile.get(r.id) ?? Date.now();
+        awaitingFile.set(r.id, start);
+        if (Date.now() - start > 120000) {
+          awaitingFile.delete(r.id);
+          db.status(
+            r.id,
+            "failed",
+            "녹화가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.",
+          );
+          emit();
+          return;
+        }
+      } else awaitingFile.delete(r.id);
+      const wasCapturing = capturing.has(r.id);
+      if (
+        status === "joined" &&
+        bot.state === "joined_recording" &&
+        bot.recording_state === "in_progress" &&
+        !chatError
+      )
+        capturing.add(r.id);
+      else capturing.delete(r.id);
+      if (chatError && status === "joined") {
+        db.status(r.id, status, "채팅을 다시 연결하고 있어요.");
+        emit();
+        return;
+      }
+      if (status === "joined" && capturing.has(r.id) && live("server")) {
+        // Work on captions separately. An outage here must not block leave or chat.
+        void checkCaptions(db, recorder, r.id, r.bot)
+          .then((changed) => {
+            if (changed) emit();
+          })
+          .catch(() => {});
+      }
+      if (!canLeaveMeeting(status)) db.stopCaptions(r.id);
+      if (status === r.status && !r.error) {
+        if (wasCapturing !== capturing.has(r.id)) emit();
+        return;
+      }
+      const warning =
+        status === "failed"
+          ? "회의에 참가하지 못했어요. 링크와 입장 허용 여부를 확인해 주세요."
+          : status === "ended"
+            ? "분석할 녹화 없이 종료됐어요."
+            : null;
+      db.status(r.id, status, warning);
+      emit();
+      if (status === "processing") {
+        const tmp = join(data, r.id + ".mp4");
+        try {
+          await save(await recorder.recording(r.bot), tmp);
+          await prepare(r.id, tmp, false);
+          if (db.room(r.id).status !== "failed") await erase(r);
+        } catch {
+          db.status(
+            r.id,
+            "failed",
+            "녹화를 가져오지 못했어요. 다시 시도해 주세요.",
+          );
+          emit();
+        }
+      }
+    } catch {
+      capturing.delete(r.id);
+      if (!r.error) {
+        db.status(r.id, r.status, "참가 서비스에 다시 연결하고 있어요.");
+        emit();
+      }
+    } finally {
+      active.delete(r.id);
+    }
+  }
+  async function action(b: any) {
+    const id = clean(b.room || "home", 40),
+      r = db.room(id);
+    switch (b.action) {
+      case "chat":
+        db.chat(id, clean(b.text, 4000));
+        break;
+      case "sample": {
+        const prior = db.one(
+          "SELECT id FROM rooms WHERE kind='sample' AND status!='failed'",
+        );
+        if (prior) return prior.id;
+        const sample = db.create("봄 행사 준비 · 예시", "sample", "processing");
+        void prepare(sample, join(code, "demo/spring.mp4"), false, false);
+        return sample;
+      }
+      case "join":
+        approval(b.approved);
+        return joinMeeting(
+          meetLink(b.url),
+          b.title ? clean(b.title, 70) : "Google Meet 회의",
+          b.hostMode === true,
+          b.publicReplies === true,
+          b.proactive === true,
+          b.publicOffers === true,
+        );
+      case "leave":
+        if (!r.bot || !canLeaveMeeting(r.status))
+          throw new Problem("아직 나갈 수 없어요. 다시 확인해 주세요.");
+        await recorder.leave(r.bot);
+        db.write(
+          "UPDATE rooms SET status='leaving' WHERE id=? AND status IN ('joining','waiting','joined')",
+          id,
+        );
+        break;
+      case "task":
+        db.saveTask(
+          b.text,
+          b.date || "",
+          b.suggestion ? clean(b.suggestion) : undefined,
+          id,
+        );
+        break;
+      case "dismiss":
+        db.write(
+          "DELETE FROM suggestions WHERE id=? AND room=?",
+          clean(b.id),
+          id,
+        );
+        break;
+      case "done":
+        db.write(
+          "UPDATE tasks SET done=? WHERE id=?",
+          b.done === true ? 1 : 0,
+          clean(b.id),
+        );
+        wake(db);
+        break;
+      case "forgetTask":
+        db.write("DELETE FROM tasks WHERE id=?", clean(b.id));
+        break;
+      case "decide":
+        if (!["ignore", "pair", "approve"].includes(b.choice))
+          throw new Problem("승인 방법 오류");
+        const item = clean(b.id);
+        if (!db.one("SELECT 1 FROM inbox WHERE id=? AND room=?", item, id))
+          throw new Problem("이 회의의 요청을 다시 확인해 주세요.");
+        db.decide(item, b.choice);
+        break;
+      case "publicOffers":
+        setPublicOffers(db, id, b.enabled === true);
+        break;
+      case "replies":
+        db.setReplies(id, b.enabled === true);
+        break;
+      case "offer":
+        if (!Number.isSafeInteger(b.id) || typeof b.accept !== "boolean")
+          throw new Problem("제안을 다시 확인해 주세요.");
+        db.resolveOffer(id, b.id, b.accept);
+        break;
+      case "stopCaptions":
+        db.stopCaptions(id);
+        break;
+      case "unpair":
+        db.disconnect(id);
+        break;
+      case "retry":
+        if (r.status !== "failed") throw new Problem("이미 처리 중이에요.");
+        if (existsSync(join(media(id), "manifest.json"))) {
+          db.atomic(() => {
+            db.enqueue(id, "media");
+            db.status(id, "processing");
+          });
+        } else if (r.kind === "meet" && r.bot && !r.erased) {
+          db.status(id, "leaving");
+          void listen(db.room(id));
+        } else throw new Problem("원본 파일을 다시 올려 주세요.");
+        break;
+      case "delete":
+        if (
+          active.has(id) ||
+          db.one(
+            "SELECT id FROM jobs WHERE room=? AND lease IS NOT NULL",
+            id,
+          ) ||
+          canLeaveMeeting(r.status) ||
+          r.status === "leaving"
+        )
+          throw new Problem("진행 중인 작업이 끝나면 삭제할 수 있어요.");
+        if (id === "home") {
+          db.atomic(() => {
+            db.write("DELETE FROM messages WHERE room='home'");
+            db.write("DELETE FROM jobs WHERE room='home'");
+            db.write("DELETE FROM work_log WHERE room='home'");
+          });
+        } else {
+          if (r.bot && !r.erased) {
+            await erase(r);
+            if (!db.room(id).erased)
+              throw new Problem("서버의 원본 정리를 확인한 뒤 삭제해 주세요.");
+          }
+          db.write("DELETE FROM rooms WHERE id=?", id);
+          purge(id);
+        }
+        return "home";
+      default:
+        throw new Problem("요청한 작업이 없어요.");
+    }
+    return id;
+  }
+
+  async function web(req: IncomingMessage, res: ServerResponse) {
+    const origin = "http://127.0.0.1:18491";
+    const nav =
+      req.method === "GET" &&
+      req.url === "/" &&
+      req.headers["sec-fetch-mode"] === "navigate";
+    if (
+      req.headers.host !== "127.0.0.1:18491" ||
+      (!nav &&
+        ((req.headers.origin && req.headers.origin !== origin) ||
+          (req.headers["sec-fetch-site"] &&
+            !["same-origin", "none"].includes(
+              String(req.headers["sec-fetch-site"]),
+            ))))
+    ) {
+      return respond(res, { error: "접근할 수 없어요." }, 403);
+    }
+    const url = new URL(req.url || "/", origin),
+      path = url.pathname;
+    if (req.method === "GET") {
+      if (path === "/mail-events" && req.headers["x-moa-mobile"] === "1") {
+        if (mailListeners.size >= 12)
+          return respond(res, { error: "연결이 너무 많아요." }, 429);
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "private, no-store",
+          "X-Accel-Buffering": "no",
+        });
+        const current = mailNotice(db);
+        if (!mailListeners.size) announced = current;
+        mailListeners.add(res);
+        res.write("data: " + (current ?? "clear") + "\n\n");
+        // Bound even idle streams and recheck the session on each reconnect.
+        const end = setTimeout(() => res.end(), 240000);
+        res.on("close", () => {
+          clearTimeout(end);
+          mailListeners.delete(res);
+        });
+        return;
+      }
+      if (path === "/events") {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          Connection: "keep-alive",
+        });
+        res.write("retry: 2000\ndata: refresh\n\n");
+        listeners.add(res);
+        res.on("close", () => listeners.delete(res));
+        return;
+      }
+      if (path === "/today") return respond(res, day());
+      if (path === "/state") {
+        const state = snapshot(
+          clean(url.searchParams.get("room") || "home", 40),
+        );
+        if (req.headers["x-moa-mobile"] === "1") {
+          const rooms = state.rooms.filter(
+            (r) => r.kind === "meet" || r.kind === "upload",
+          );
+          if (url.searchParams.get("view") === "assistant") {
+            // The owner explicitly opens a single record or the task list.
+            // Never substitute personal chat if a meeting has been deleted.
+            const selected =
+              rooms.some((r) => r.id === state.selected) ||
+              (url.searchParams.get("room") === "home" &&
+                state.selected === "home")
+                ? state.selected
+                : "";
+            const tasks = url.searchParams.get("room") === "tasks";
+            const pending = state.pending.filter((p) =>
+              rooms.some((r) => r.id === p.room),
+            );
+            return respond(res, {
+              rooms,
+              selected,
+              ready: state.ready,
+              server: state.server,
+              mac: state.mac,
+              tasks: tasks ? state.tasks : [],
+              suggestions: selected ? state.suggestions : [],
+              jobs: state.jobs.filter((j) => j.room === selected),
+              pending: pending.filter((p) => p.room === selected).slice(0, 8),
+              pendingRooms: Array.from(new Set(pending.map((p) => p.room))),
+              messages: selected
+                ? state.messages.map(({ id, role, text }) => ({
+                    id,
+                    role,
+                    text,
+                  }))
+                : [],
+            });
+          }
+          const selected = rooms.some((r) => r.id === state.selected)
+            ? state.selected
+            : "";
+          return respond(res, {
+            rooms,
+            selected,
+            ready: state.ready,
+            messages: selected ? state.messages : [],
+          });
+        }
+        return respond(res, state);
+      }
+      if (/^\/frame\/[a-f0-9-]{36}\/frame\d{5}\.jpg$/.test(path)) {
+        const [, _, id, name] = path.split("/");
+        if (db.room(id).status === "ready")
+          return file(res, join(media(id), name));
+      }
+      if (["/", "/app.js", "/style.css"].includes(path))
+        return file(
+          res,
+          join(code, "dist/public", path === "/" ? "index.html" : path),
+        );
+    }
+    if (
+      req.method === "POST" &&
+      req.headers.origin === origin &&
+      req.headers["x-personal"] === "1"
+    ) {
+      if (path === "/today") {
+        const payload = await body(req);
+        if (payload.action === "device") {
+          deviceInput(db, payload);
+          emit();
+          return respond(res, { ok: true });
+        }
+        if (payload.action === "attachMail" || payload.action === "checkMail")
+          await mailbox.check(payload);
+        else if (payload.action === "disconnectMail") mailbox.disconnect();
+        else planAction(db, payload);
+        emit();
+        return respond(res, day());
+      }
+      if (path === "/action") {
+        const room = await action(await body(req));
+        emit();
+        return respond(res, { room });
+      }
+      if (path === "/upload") {
+        approval(req.headers["x-approved"] === "yes");
+        const title = clean(url.searchParams.get("file"), 255);
+        const ext = extension(title);
+        if (
+          uploading ||
+          db.one(
+            "SELECT id FROM rooms WHERE status='processing' AND kind='upload'",
+          )
+        )
+          throw new Problem("다른 파일을 처리 중이에요.");
+        const tmp = join(data, randomUUID() + "." + ext);
+        uploading = true;
+        try {
+          await save(req, tmp);
+          const id = db.create(title.slice(0, 100), "upload", "processing");
+          void prepare(
+            id,
+            tmp,
+            ["mp3", "wav", "m4a"].includes(ext) ||
+              url.searchParams.get("audio") === "1",
+          );
+          emit();
+          return respond(res, { room: id });
+        } finally {
+          uploading = false;
+        }
+      }
+    }
+    respond(res, { error: "잘못된 경로" }, 404);
+  }
+  async function internal(
+    req: IncomingMessage,
+    res: ServerResponse,
+    b: any,
+    claimed?: ReturnType<Store["claim"]>,
+  ) {
+    const path = req.url;
+    if (path === "/next") {
+      const j = claimed;
+      if (!j) return respond(res, {});
+      emit();
+      return respond(res, {
+        ...j,
+        recovery: j.attempt > 0 ? recoveryInstruction : undefined,
+        instructions:
+          j.kind === "prepare"
+            ? prepareInstruction
+            : j.kind === "news"
+              ? newsInstruction
+              : j.kind === "brief"
+                ? briefInstruction
+                : j.kind === "intent"
+                  ? replyToOffer
+                  : j.kind === "listen"
+                    ? listenForResearch
+                    : j.kind === "research"
+                      ? j.context.sharedResearch
+                        ? researchInMeet
+                        : researchPublicTopic
+                      : undefined,
+        parts: j.kind === "media" ? manifest(j.room) : undefined,
+      });
+    }
+    const j = db.lease(clean(b.id), clean(b.lease));
+    if (
+      path === "/asset" &&
+      j.kind === "media" &&
+      /^(piece\d{3}\.mp3|frame\d{5}\.jpg)$/.test(b.name)
+    )
+      return file(res, join(media(j.room), b.name));
+    if (path === "/checkpoint" && j.kind === "media" && j.worker === "server") {
+      if (
+        !Number.isInteger(b.part) ||
+        b.part < 0 ||
+        b.part >= manifest(j.room).length
+      )
+        throw new Problem("회의 구간 오류");
+      if (b.note !== undefined) {
+        if (!Array.isArray(b.note?.items) || typeof b.note.summary !== "string")
+          throw new Problem("회의 기록 오류");
+        db.write(
+          "INSERT OR IGNORE INTO media_notes VALUES(?,?,?)",
+          j.id,
+          b.part,
+          clean(JSON.stringify(b.note), 90000),
+        );
+      }
+      return respond(res, {
+        note: JSON.parse(
+          db.one(
+            "SELECT note FROM media_notes WHERE job=? AND part=?",
+            j.id,
+            b.part,
+          )?.note ?? "null",
+        ),
+      });
+    }
+    if (path === "/progress") {
+      db.write(
+        "UPDATE jobs SET expires=?,progress=? WHERE id=?",
+        Date.now() + jobTime,
+        clean(b.progress, 120),
+        j.id,
+      );
+      db.write(
+        "UPDATE work_log SET detail=? WHERE id=? AND state='running'",
+        clean(b.progress, 120),
+        j.id,
+      );
+      emit();
+    } else if (path === "/finish") {
+      const msg = clean(b.text, 90000);
+      let line =
+        !b.failed && j.kind === "draft"
+          ? meetingReply(j.request, b.route, b.announcement)
+          : null;
+      // Refresh host identity before consuming the lease. Revocations while waiting
+      // invalidate the reply job, even when the user subsequently opts back in.
+      const r = db.room(j.room);
+      const eligible =
+        line &&
+        r.bot &&
+        capturing.has(j.room) &&
+        db.one("SELECT 1 FROM reply_jobs WHERE job=?", j.id);
+      const share =
+        !b.failed &&
+        capturing.has(j.room) &&
+        (j.kind === "research" || j.kind === "listen" || j.kind === "intent");
+      const host =
+        (eligible || (share && j.kind !== "listen" && publicGrant(db, j.id))) &&
+        db.hasHostMode(j.room)
+          ? await currentHost(recorder, r.bot)
+          : null;
+      // Recheck after any host lookup. No await between this check, consuming
+      // the grant and sending. A disabled/re-enabled channel has no old grants.
+      const grant = share && publicGrant(db, j.id);
+      let question = null;
+      const fresh =
+        grant &&
+        grant.room === j.room &&
+        grant.bot === r.bot &&
+        capturing.has(j.room) &&
+        Date.now() - grant.checked < 20000;
+      const authorized =
+        fresh &&
+        grant.sender &&
+        grant.sender === grant.owner &&
+        (!db.hasHostMode(j.room) || host === grant.sender);
+      const target = db.finish(
+        j.id,
+        j.lease,
+        msg,
+        !!b.failed,
+        b.suggestions,
+        authorized && j.kind === "intent" ? msg : undefined,
+        b.recoverable === true,
+      );
+      if (
+        fresh &&
+        j.kind === "listen" &&
+        b.route === "question" &&
+        Date.now() - j.created < 60000
+      ) {
+        question = prepareQuestion(db, j.room, j.id);
+        line = question?.line ?? null;
+      }
+      if (
+        authorized &&
+        j.kind === "research" &&
+        Date.now() - j.created < 180000
+      ) {
+        const answer =
+          b.route === "unconfirmed"
+            ? "공개 자료에서 확실한 근거를 찾지 못했어요."
+            : b.route === "references"
+              ? "참고 기사를 정리했어요. 아직 사실 여부는 확인하지 못했어요."
+              : b.route === "brief"
+                ? meetingReply(j.request, "brief", b.announcement)
+                : null;
+        if (answer) line = answer;
+      }
+      const draftAllowed =
+        eligible &&
+        target &&
+        target.bot === r.bot &&
+        (!db.hasHostMode(j.room) || host === target.owner);
+      if (line && capturing.has(j.room) && (draftAllowed || fresh)) {
+        emit();
+        // The completed job cannot be replayed. An uncertain response must never
+        // cause a second post to the whole meeting.
+        let sent = false;
+        try {
+          await recorder.sendMessage(r.bot, line);
+          sent = true;
+        } catch {}
+        if (sent && question)
+          db.write(
+            "UPDATE offer_channels SET sent=? WHERE room=? AND message=?",
+            Date.now(),
+            j.room,
+            question.id,
+          );
+        if (db.one("SELECT 1 FROM rooms WHERE id=?", j.room))
+          db.add(
+            j.room,
+            sent ? "meet_reply" : "meet_uncertain",
+            line,
+            "meet/" + j.id,
+          );
+      }
+      if (j.kind === "media" && db.room(j.room).status === "ready")
+        purge(j.room, true);
+      emit();
+    } else throw new Problem("작업 오류");
+    respond(res, { ok: true });
+  }
+  for (const r of db.all(
+    "SELECT * FROM rooms WHERE status='processing' AND id NOT IN (SELECT room FROM jobs WHERE kind='media')",
+  )) {
+    purge(r.id);
+    if (r.kind === "meet" && r.bot && !r.erased) {
+      db.status(r.id, "leaving");
+    } else {
+      db.status(
+        r.id,
+        "failed",
+        "서버가 재시작됐어요. 파일을 다시 올려 주세요.",
+      );
+    }
+  }
+  for (const f of readdirSync(data))
+    if (/^[a-f0-9-]{36}\.[a-z0-9]{2,4}$/.test(f))
+      rmSync(join(data, f), { force: true });
+  let refreshing = false,
+    lastCore = 0,
+    lastPrune = 0;
+  async function syncCore(now: number) {
+    if (!accountId.test(account) || refreshing || now - lastCore < 55000)
+      return;
+    refreshing = true;
+    try {
+      const snapshot = await readCore(root, account);
+      if (
+        acceptActivity(db, snapshot ?? { messages: [], runs: [], memory: [] })
+      )
+        emit();
+    } catch {
+      console.warn("private activity sync unavailable");
+    } finally {
+      refreshing = false;
+      lastCore = Date.now();
+    }
+  }
+  async function refresh() {
+    const available = await recorder.available();
+    if (ready !== available) {
+      ready = available;
+      emit();
+    }
+    const now = Date.now();
+    if (now - lastPrune >= 60000) {
+      pruneTransient(db, now);
+      lastPrune = now;
+    }
+    await syncCore(now);
+    const recovering = recoverFailed(db, now);
+    if ((await reviewWithMail(db, mailbox, now)) || recovering) emit();
+    for (const [k] of workers)
+      if (!live(k)) {
+        workers.delete(k);
+        emit();
+      }
+    // A stale caption check should never delay live requests after reconnect.
+    if (
+      db.write(
+        "DELETE FROM jobs WHERE kind='listen' AND lease IS NULL AND created<?",
+        Date.now() - 90000,
+      ).changes
+    )
+      emit();
+    for (const j of db.all("SELECT * FROM jobs WHERE expires<?", Date.now())) {
+      db.atomic(() => {
+        if (deferWork(db, j, now)) return;
+        closeWork(db, j, true);
+        if (j.kind === "media")
+          db.status(
+            j.room,
+            "failed",
+            "분석 연결이 끊어졌어요. 다시 시도해 주세요.",
+          );
+        else if (j.kind !== "listen" && j.kind !== "brief")
+          db.add(
+            j.room,
+            "error",
+            "답변 중 연결이 끊어졌어요. 다시 요청해 주세요.",
+          );
+        db.write("DELETE FROM jobs WHERE id=?", j.id);
+      });
+      emit();
+    }
+    for (const r of db.all(
+      "SELECT * FROM rooms WHERE status IN ('ended','ready','failed') AND bot IS NOT NULL AND erased=0",
+    )) {
+      if (r.status !== "failed" || r.created < Date.now() - 86400000)
+        await erase(r);
+    }
+    for (const r of db.all(
+      "SELECT id FROM rooms WHERE status='failed' AND created<?",
+      Date.now() - 86400000,
+    ))
+      purge(r.id);
+  }
+  void refresh().catch(() => console.warn("initial health"));
+  setInterval(() => {
+    void refresh().catch(() => console.warn("health"));
+  }, 15000);
+  setInterval(() => {
+    for (const r of activeMeetings()) void listen(r);
+  }, 4200);
+  setInterval(() => {
+    for (const r of listeners) r.write(": heartbeat\n\n");
+    for (const r of mailListeners) r.write(": heartbeat\n\n");
+  }, 20000);
+
+  return { db, web, internal, notifyWorker, live, emit, data, account };
+}
+function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
+  const socket = join(runtime, name + ".sock");
+  rmSync(socket, { force: true });
+  const serve = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    embedded = false,
+    route = handler,
+  ) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors " +
+        (embedded ? "'self'" : "'none'") +
+        "; img-src 'self'",
+    );
+    res.setHeader("Referrer-Policy", "no-referrer");
+    try {
+      await route(req, res);
+    } catch (e) {
+      if (res.headersSent) return res.destroy();
+      if (!(e instanceof Problem))
+        console.warn("request", e instanceof Error ? e.name : "error");
+      respond(
+        res,
+        {
+          error:
+            e instanceof Problem
+              ? e.message
+              : "처리하지 못했어요. 연결과 요청 내용을 확인해 주세요.",
+        },
+        400,
+      );
+    }
+  };
+  const publicHost = process.env.AGENT_PUBLIC_HOST;
+  const phone = publicHost
+    ? new PhoneDownload(
+        publicHost,
+        join(root, "release", "Agent.apk"),
+        join(root, "installer-id"),
+      )
+    : undefined;
+  if (name === "web")
+    bindRakazo(
+      join(runtime, "core.sock"),
+      join(root, "rakazo-owner"),
+      (req, res) => void serve(req, res, true),
+      18494,
+      phone,
+      settings,
+      (id) => {
+        const space = members.get(id);
+        return space
+          ? (req, res) => void serve(req, res, true, space.web)
+          : undefined;
+      },
+      owner,
+    );
+  if (name === "web" && publicHost)
+    bindRakazo(
+      { host: "127.0.0.1", port: 18498, publicHost },
+      join(root, "rakazo-owner"),
+      (req, res) => void serve(req, res, true),
+      18494,
+      phone,
+      settings,
+      (id) => {
+        const space = members.get(id);
+        return space
+          ? (req, res) => void serve(req, res, true, space.web)
+          : undefined;
+      },
+      owner,
+    );
+  const server = createServer((req, res) => void serve(req, res));
+  server.requestTimeout = 3600000;
+  server.listen(socket);
+}
+const ownerFile = join(root, "rakazo-owner");
+const owner = existsSync(ownerFile)
+  ? readFileSync(ownerFile, "utf8").trim()
+  : "";
+if (owner && !accountId.test(owner)) throw Error("Invalid owner identity");
+const main = workspace(data, owner, true);
+const members = new Map<string, ReturnType<typeof workspace>>();
+const memberFile = join(root, "assistant-members.json");
+if (existsSync(memberFile)) {
+  const permitted: unknown = JSON.parse(readFileSync(memberFile, "utf8"));
+  if (!Array.isArray(permitted) || permitted.length > 40)
+    throw Error("Invalid member list");
+  for (const id of new Set(permitted)) {
+    if (
+      typeof id !== "string" ||
+      !accountId.test(id) ||
+      id === owner ||
+      !accountId.test(owner)
+    )
+      throw Error("Invalid member identity");
+    const dir = join(data, "members", id);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    members.set(id, workspace(dir, id, false));
+  }
+}
+const spaces = [main, ...members.values()];
+let cursor = 0;
+async function dispatch(req: IncomingMessage, res: ServerResponse) {
+  if (req.method !== "POST") return respond(res, {}, 405);
+  const b = await body(req);
+  for (const space of spaces) space.notifyWorker(b.worker);
+  if (req.url === "/next") {
+    if (b.worker === "mac" && main.live("server")) return respond(res, {});
+    for (let i = 0; i < spaces.length; i++) {
+      const space = spaces[(cursor + i) % spaces.length];
+      if (b.worker !== "server" && space !== main) continue;
+      const claimed = space.db.claim(
+        b.worker,
+        Date.now(),
+        b.interactiveOnly === true,
+        b.backgroundBusy === true,
+      );
+      if (claimed) {
+        cursor = (cursor + i + 1) % spaces.length;
+        return space.internal(req, res, b, claimed);
+      }
+    }
+    return respond(res, {});
+  }
+  const space = spaces.find((space) =>
+    space.db.one(
+      "SELECT 1 FROM jobs WHERE id=? AND lease=?",
+      clean(b.id),
+      clean(b.lease),
+    ),
+  );
+  if (!space) throw new Problem("작업이 이미 종료되었어요.");
+  return space.internal(req, res, b);
+}
+bind("web", main.web);
+bind("worker", dispatch);
+if (accountId.test(owner)) {
+  const folder = join(root, "assistant-link");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const socket = join(folder, "context.sock");
+  rmSync(socket, { force: true });
+  createServer(async (req, res) => {
+    try {
+      if (req.method !== "POST" || req.url !== "/turn")
+        return respond(res, {}, 404);
+      const request = await body(req);
+      if (
+        typeof request.account !== "string" ||
+        typeof request.run !== "string" ||
+        !accountId.test(request.run)
+      )
+        return respond(res, {}, 403);
+      const space = spaces.find((s) => s.account === request.account);
+      if (!space || !inbox(space.db).linkChief) return respond(res, {}, 403);
+      const allowed = await readCore(root, space.account, request.run);
+      if (!allowed || !inbox(space.db).linkChief) return respond(res, {}, 403);
+      const ctx = chiefContext(space.db);
+      const combined = {
+        ...ctx,
+        conversations: allowed.messages.slice(0, 16),
+        botMemory: allowed.memory,
+        work: allowed.runs.slice(0, 12),
+      };
+      respond(res, { guidance: persistenceInstruction, data: combined });
+    } catch {
+      respond(res, {}, 503);
+    }
+  }).listen(socket);
+}
