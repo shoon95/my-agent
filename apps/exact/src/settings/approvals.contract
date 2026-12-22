@@ -10,7 +10,7 @@ fn modes(): LabeledChoice[] = [LabeledChoice(key="never", label="Never ask"), La
 
 fn periods(): LabeledChoice[] = [LabeledChoice(key="day", label="Daily"), LabeledChoice(key="week", label="Weekly"), LabeledChoice(key="month", label="Monthly"), LabeledChoice(key="none", label="No reset")]
 
-fn currencies(): LabeledChoice[] = [LabeledChoice(key="usd", label="USD"), LabeledChoice(key="eur", label="EUR"), LabeledChoice(key="gbp", label="GBP"), LabeledChoice(key="ils", label="ILS")]
+fn currencies(): LabeledChoice[] = [LabeledChoice(key="usd", label="USD"), LabeledChoice(key="eur", label="EUR"), LabeledChoice(key="gbp", label="GBP"), LabeledChoice(key="ils", label="ILS"), LabeledChoice(key="krw", label="KRW")]
 
 fn replyError(r: option<Reply>): string = match r { case some(x) => x.error, case none => "" }
 
