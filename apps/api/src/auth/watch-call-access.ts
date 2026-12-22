@@ -32,7 +32,7 @@ type Claims = z.infer<typeof Claims>;
 export function watchCallAccess(deps: {
   prisma: PrismaClient;
   authSecret: string;
-  sessions: Pick<ReturnType<typeof requestSessions>, "admit" | "requestSession" | "sessionActor">;
+  sessions: Pick<ReturnType<typeof requestSessions>, "admit" | "requestSession">;
 }) {
   const { prisma, sessions } = deps;
   const key = createHmac("sha256", deps.authSecret).update("rakazo:watch-live-call:v1").digest();
@@ -89,10 +89,14 @@ export function watchCallAccess(deps: {
         expiresAt: new Date(claims.expiresAt).toISOString(),
       };
     },
-    /** Who opens a live call: a watch, or anyone signed in. A refused watch is not tried as both. */
+    /**
+     * Who opens or still holds a live call: a watch, or anyone signed in. A refused watch is not
+     * tried as both. It never renews the session, because a call cannot send the renewed cookie.
+     */
     callActor: async (request: Request): Promise<Actor | null> => {
       const bearer = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-      if (!bearer?.startsWith(PREFIX)) return sessions.sessionActor(request);
+      if (!bearer?.startsWith(PREFIX))
+        return sessions.admit(await sessions.requestSession(request, true));
       // Control of a computer's screen is more than a call.
       if (new URL(request.url).searchParams.has("screen")) return null;
       return watchActor(bearer.slice(PREFIX.length));
