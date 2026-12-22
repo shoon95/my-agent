@@ -5,6 +5,7 @@ import {
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
 } from "@rakazo/contracts";
+import type { CallingCode } from "@rakazo/core";
 import {
   approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
@@ -30,6 +31,7 @@ import {
   GET_TEAM_CHAT_MESSAGE_LINK,
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import {
   agentConnectionTools,
@@ -241,6 +243,8 @@ export function selectBuiltinToolsForRun(options: {
   phoneCallsEnabled?: boolean;
   /** place_call: the owner's own chat, with telephony and a realtime voice connection. */
   placeCallsEnabled?: boolean;
+  /** Where place_call can call. */
+  callingCodes?: readonly CallingCode[];
   /** read_phone_call: the owner's own chat, including the wake after a call ends. */
   readPhoneCallsEnabled?: boolean;
   historyRetrievalEnabled?: boolean;
@@ -346,6 +350,9 @@ export function selectBuiltinToolsForRun(options: {
       return { ...tool, description: `${EMAIL_ADDRESS_SETUP} ${tool.description}` };
     if (tool.name === "search_history" && !options.historyMyChats) return searchHistoryThisChat;
     if (tool.name === "attach_file" && screenshotAllowed) return attachFileWithScreenshot;
+    if (tool.name === "place_call" && options.callingCodes) {
+      return placeCallTool(options.callingCodes);
+    }
     if (tool.name === CONNECT_CREDENTIAL_PROXY && options.credentialProxy) {
       return connectCredentialProxyTool(options.credentialProxy);
     }
