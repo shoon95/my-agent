@@ -28,6 +28,8 @@ function fakeNaver() {
     pop3: false,
     // 이 이름을 누르면 바뀌기 전 화면이 한 번 더 보인다
     slow: "",
+    // 화면이 길어 이름으로 찾아야만 목록에 나오는 대상
+    cut: "",
     draft: false,
     saved: 0,
     created: 0,
@@ -120,7 +122,19 @@ function fakeNaver() {
       }
     }
     if (site.fail(command)) throw Error("stdout " + secret);
-    return render();
+    const page = render();
+    const query = command.command === "snapshot" ? command.query : undefined;
+    // 본체 도구는 이름으로 찾으면 본문 없이 맞는 대상만 돌려준다.
+    if (query)
+      return {
+        ...page,
+        text: "",
+        elements: page.elements.filter((e) => e.name === query),
+      };
+    return {
+      ...page,
+      elements: page.elements.filter((e) => e.name !== site.cut),
+    };
   };
   return { site, browse };
 }
@@ -170,6 +184,21 @@ test("a late IMAP screen never changes the POP3 setting shown before it", async 
   site.slow = "IMAP/SMTP  설정";
   assert.deepEqual(await run("imap"), { state: "done" });
   assert.deepEqual([site.imap, site.pop3], [true, false]);
+});
+
+test("a control cut from a long screen is found by name, but only on a checked screen", async () => {
+  const long = setup();
+  long.site.cut = "사용함";
+  assert.deepEqual(await long.run("imap"), { state: "done" });
+  assert.equal(long.site.imap, true);
+  const moved = setup();
+  moved.site.cut = "환경설정";
+  moved.site.fail = (c) => {
+    if (c.command === "snapshot" && c.query) moved.site.signedIn = false;
+    return false;
+  };
+  assert.deepEqual(await moved.run("imap"), moved.handoff("login"));
+  assert.deepEqual(moved.site.clicks, []);
 });
 
 test("IMAP that does not stay on is handed to the user instead of saved again", async () => {
@@ -268,18 +297,43 @@ test("a password that cannot be cleared from the screen stops the computer", asy
   assert.ok(f.calls.some(({ method }) => method === "computer/stop"));
 });
 
+test("control is kept when a shown password can be neither cleared nor stopped", async () => {
+  for (const open of [true, false]) {
+    const { f, site, client, core, run } = setup();
+    if (!open) site.shown = secret + " QW12ER34TY56";
+    site.fail = (c) => {
+      if (site.created) client.open = open;
+      return site.created > 0 && c.command === "navigate";
+    };
+    const asked: string[] = [];
+    const result = run("password", async (method, data) => {
+      asked.push(method);
+      if (method === "computer/stop") throw Error("timeout");
+      return core(method, data);
+    });
+    if (open) assert.deepEqual(await result, issued);
+    else await assert.rejects(result);
+    assert.equal(site.visible(), true);
+    assert.equal(f.machine.controlHolder, "user");
+    assert.ok(!asked.includes("computer/release"));
+  }
+});
+
 test("a changed lease or a closed phone stops the work and gives control back", async () => {
-  for (const at of [3, 6]) {
+  for (const at of [2, 5]) {
     const { f, site, core, run } = setup();
-    let taken = 0;
+    let renewed = 0;
     await assert.rejects(
-      run("password", async (method, data) =>
-        method === "computer/takeover" && ++taken === at
-          ? { leaseId: "lease-two" }
-          : core(method, data),
-      ),
-      /다른 화면/,
+      run("password", async (method, data) => {
+        if (method === "computer/heartbeat" && ++renewed === at)
+          throw Error("Computer control ended.");
+        return core(method, data);
+      }),
+      /control ended/,
     );
+    // 끝난 제어권을 새로 잡으면 아무도 놓지 않아 다시 열 수 없다.
+    const taken = f.calls.filter((c) => c.method === "computer/takeover");
+    assert.equal(taken.length, 1);
     assert.equal(f.calls.at(-1)?.method, "computer/release");
     assert.equal(site.created, 0);
   }
@@ -298,6 +352,7 @@ test("a changed lease or a closed phone stops the work and gives control back", 
 
 test("a used-up time budget hands the screen over without another command", async () => {
   const { f, site, browse, core } = setup();
+  await core("computer/takeover", {});
   assert.deepEqual(
     await connectNaver({
       connect: "imap",
@@ -307,6 +362,7 @@ test("a used-up time budget hands the screen over without another command", asyn
       leaseId: "lease-one",
       isOpen: () => true,
       signal: AbortSignal.abort(),
+      keepControl: () => assert.fail("치울 화면이 없습니다."),
     }),
     { state: "handoff", reason: "unknown" },
   );

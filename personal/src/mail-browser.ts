@@ -299,6 +299,11 @@ export async function openMailBrowser(
         await core("computer/takeover", { ...target, existingLease: "reject" }),
       );
     if (!leaseId) throw new Problem(busy);
+    let kept = false;
+    const release = async () => {
+      if (!kept)
+        await core("computer/release", { ...target, leaseId }).catch(() => {});
+    };
     try {
       const screen = z.object({ url: id }).parse(
         await core("computer/screenUrl", {
@@ -340,11 +345,14 @@ export async function openMailBrowser(
           leaseId,
           isOpen,
           signal: budget,
+          keepControl: () => {
+            kept = true;
+          },
         });
         // 화면을 넘길 때는 제어권을 쥔 채 돌려주고 앱이 그 화면을 연다.
         if (result.state === "handoff")
           return { ...result, botId: b.id, spaceId, leaseId };
-        await core("computer/release", { ...target, leaseId }).catch(() => {});
+        await release();
         return result;
       }
       const mailboxURL = sites[request.site];
@@ -372,7 +380,7 @@ export async function openMailBrowser(
         ...(mobile ? {} : { screen: url.pathname + url.search + url.hash }),
       };
     } catch (error) {
-      await core("computer/release", { ...target, leaseId }).catch(() => {});
+      await release();
       throw error;
     }
   } finally {

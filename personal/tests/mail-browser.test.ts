@@ -71,6 +71,10 @@ export function fixture(userId: string) {
         machine.controlBotId = bot.id;
         machine.controlLeaseId = "lease-one";
         return { leaseId: machine.controlLeaseId };
+      case "computer/heartbeat":
+        assert.equal(data.controlLeaseId, machine.controlLeaseId);
+        assert.equal(machine.controlHolder, "user");
+        return { ok: true };
       case "computer/screenUrl":
         return screen;
       case "computer/input":

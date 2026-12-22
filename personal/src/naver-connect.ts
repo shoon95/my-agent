@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { z } from "zod";
 import { Problem } from "./domain";
 import type { Core } from "./mail-browser";
 import type { Browse, Page, PageAction, PageCommand } from "./naver-page";
@@ -119,6 +118,7 @@ export async function connectNaver({
   leaseId,
   isOpen,
   signal,
+  keepControl,
 }: {
   connect: "imap" | "password";
   core: Core;
@@ -127,17 +127,15 @@ export async function connectNaver({
   leaseId: string;
   isOpen: () => boolean;
   signal: AbortSignal;
+  /** 비밀번호가 보이는 화면을 치우지 못했다. 봇이 보지 못하게 제어권을 놓지 말아야 한다. */
+  keepControl: () => void;
 }): Promise<Connected> {
   let page: Page = { url: "", text: "", elements: [] };
   let created = false;
 
-  async function renew() {
-    const held = z
-      .object({ leaseId: z.string() })
-      .parse(await core("computer/takeover", { botId }));
-    if (held.leaseId !== leaseId)
-      throw new Problem("다른 화면에서 네이버를 열어 작업을 멈췄어요.");
-  }
+  // 만료됐거나 다른 화면이 가져간 제어권이면 새로 잡지 않고 거절된다.
+  const renew = () =>
+    core("computer/heartbeat", { botId, controlLeaseId: leaseId });
   async function send(command: PageCommand) {
     if (!isOpen()) throw new Problem("연결이 끊겨 작업을 멈췄어요.");
     await renew();
@@ -165,9 +163,15 @@ export async function connectNaver({
       await sleep(500);
       await visit({ command: "snapshot" });
     }
-    const listed = query && read(await send({ command: "snapshot", query }));
-    if (listed) return listed;
-    throw new Handoff(stuck(page));
+    const last = page;
+    if (query) {
+      await visit({ command: "snapshot", query });
+      // 이름으로 찾은 결과에는 본문이 없어서 같은 주소에서 방금 읽은 본문을 함께 본다.
+      const text = page.url === last.url ? last.text : "";
+      const listed = read({ ...page, text });
+      if (listed !== undefined) return listed;
+    }
+    throw new Handoff(stuck(last));
   }
   const find = (target: Target, ready = (_: Page) => true) =>
     until(
@@ -245,7 +249,7 @@ export async function connectNaver({
         AbortSignal.timeout(10000),
       );
     } catch {
-      await core("computer/stop", { botId }).catch(() => {});
+      await core("computer/stop", { botId }).catch(keepControl);
     }
   }
 
