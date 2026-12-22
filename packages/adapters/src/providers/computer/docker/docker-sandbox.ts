@@ -625,17 +625,36 @@ export class DockerSandboxProvider implements SandboxProvider {
     return Uint8Array.from(Buffer.from(body.content, "base64"));
   }
 
+  /** Asked before each file, not learned from a refusal: an older supervisor drops the connection. */
+  private async takesRawFiles(signal: AbortSignal | undefined): Promise<boolean> {
+    const res = await fetch(this.url("/health"), { signal });
+    return ((await res.json()) as { rawFiles?: boolean }).rawFiles === true;
+  }
+
   async writeFile(computer: ComputerRef, file: PortableFile, context: AdapterContext) {
-    const res = await fetch(this.url(`/computers/${computer.id}/files`), {
-      method: "POST",
-      headers: { ...this.headers(context, computer.botId), "content-type": "application/json" },
-      body: JSON.stringify({
-        path: normalizeWorkspacePath(file.path),
-        content: Buffer.from(file.content).toString("base64"),
-        executable: file.executable === true,
-      }),
-      signal: context.signal,
-    });
+    const { signal } = context;
+    const path = normalizeWorkspacePath(file.path);
+    const executable = file.executable === true;
+    const url = this.url(`/computers/${computer.id}/files`);
+    const headers = this.headers(context, computer.botId);
+    const query = new URLSearchParams({ path, executable: executable ? "1" : "0" });
+    const res = (await this.takesRawFiles(signal))
+      ? await fetch(`${url}?${query}`, {
+          method: "PUT",
+          headers: { ...headers, "content-type": "application/octet-stream" },
+          body: Buffer.from(file.content),
+          signal,
+        })
+      : await fetch(url, {
+          method: "POST",
+          headers: { ...headers, "content-type": "application/json" },
+          body: JSON.stringify({
+            path,
+            content: Buffer.from(file.content).toString("base64"),
+            executable,
+          }),
+          signal,
+        });
     if (!res.ok) throw new Error(`sandbox file write failed: ${res.status}`);
   }
 
