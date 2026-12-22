@@ -297,7 +297,12 @@ test("a password that cannot be cleared from the screen stops the computer", asy
   assert.ok(f.calls.some(({ method }) => method === "computer/stop"));
 });
 
-test("control is kept when a shown password can be neither cleared nor stopped", async () => {
+test("control is kept until a shown password can be cleared or stopped", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pass = async () => {
+    t.mock.timers.tick(20000);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
   for (const open of [true, false]) {
     const { f, site, client, core, run } = setup();
     if (!open) site.shown = secret + " QW12ER34TY56";
@@ -306,9 +311,10 @@ test("control is kept when a shown password can be neither cleared nor stopped",
       return site.created > 0 && c.command === "navigate";
     };
     const asked: string[] = [];
+    let stuck = true;
     const result = run("password", async (method, data) => {
       asked.push(method);
-      if (method === "computer/stop") throw Error("timeout");
+      if (method === "computer/stop" && stuck) throw Error("timeout");
       return core(method, data);
     });
     if (open) assert.deepEqual(await result, issued);
@@ -316,6 +322,25 @@ test("control is kept when a shown password can be neither cleared nor stopped",
     assert.equal(site.visible(), true);
     assert.equal(f.machine.controlHolder, "user");
     assert.ok(!asked.includes("computer/release"));
+    const again = ["computer/heartbeat", "computer/stop"];
+    asked.length = 0;
+    await pass();
+    assert.deepEqual(asked, again);
+    stuck = false;
+    await pass();
+    await pass();
+    assert.deepEqual(asked, [...again, ...again, "computer/release"]);
+    // 끝내 끄지 못해도 끝없이 되풀이하지 않는다.
+    if (!open) continue;
+    const other = setup();
+    other.site.fail = (c) => other.site.created > 0 && c.command === "navigate";
+    let stops = 0;
+    await other.run("password", async (method, data) => {
+      if (method === "computer/stop" && ++stops) throw Error("timeout");
+      return other.core(method, data);
+    });
+    for (let i = 0; i < 15; i++) await pass();
+    assert.equal(stops, 11);
   }
 });
 

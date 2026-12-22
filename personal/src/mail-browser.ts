@@ -304,6 +304,24 @@ export async function openMailBrowser(
       if (!kept)
         await core("computer/release", { ...target, leaseId }).catch(() => {});
     };
+    // 비밀번호가 보이는 화면이 남았다. 90초 뒤 봇에게 풀리지 않게 제어권을 늘리며 다시 끈다.
+    const keepControl = async () => {
+      kept = true;
+      for (let left = 10; left; left--) {
+        await new Promise((next) => setTimeout(next, 20000).unref());
+        try {
+          await core("computer/heartbeat", {
+            ...target,
+            controlLeaseId: leaseId,
+          });
+          await core("computer/stop", target);
+          kept = false;
+          return await release();
+        } catch {
+          // 다음 차례에 다시 시도한다.
+        }
+      }
+    };
     try {
       const screen = z.object({ url: id }).parse(
         await core("computer/screenUrl", {
@@ -345,9 +363,7 @@ export async function openMailBrowser(
           leaseId,
           isOpen,
           signal: budget,
-          keepControl: () => {
-            kept = true;
-          },
+          keepControl: () => void keepControl(),
         });
         // 화면을 넘길 때는 제어권을 쥔 채 돌려주고 앱이 그 화면을 연다.
         if (result.state === "handoff")
