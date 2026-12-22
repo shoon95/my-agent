@@ -1330,6 +1330,11 @@ test("prepared materials, suggestions and follow-up ideas are saved together wit
 });
 
 test("scheduled assessment includes fresh mail on the first pass even with an overlapping tick", async (t) => {
+  // Just before 9, 13, 17 or 21 o'clock the last check below would run the next review.
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-22T10:00:00+09:00"),
+  });
   const db = new Store(":memory:"),
     dir = mkdtempSync("/tmp/mail-review-");
   t.after(() => {
