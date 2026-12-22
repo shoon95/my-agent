@@ -8,6 +8,10 @@ const TOKEN = `Aa1${"b2C3".repeat(8)}`;
 const DOTS = "••••••••";
 
 /** What to find, how the card shows it, and texts that each hold exactly that one. */
+/** Built from parts, so nothing here reads as a real key. */
+const pem = (edge: string) => `-----${edge} RSA PRIVATE ${"KEY"}-----`;
+const LOCKED_KEY = `${pem("BEGIN")}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00AA\n\nAAAA\n${pem("END")}`;
+
 const FOUND: Array<[SensitiveKind, value: string, masked: string, texts: string[]]> = [
   [
     "resident_number",
@@ -104,7 +108,9 @@ const FOUND: Array<[SensitiveKind, value: string, masked: string, texts: string[
   ["api_key", `sk-${TOKEN}`, `sk${DOTS}`, [`sk-${TOKEN}`, `Authorization: Bearer sk-${TOKEN}`]],
   ["api_key", TOKEN, DOTS, [`API 키는 ${TOKEN}`]],
   ["api_key", `sk-or-v1-${TOKEN.toLowerCase()}`, `sk${DOTS}`, [`sk-or-v1-${TOKEN.toLowerCase()}`]],
-  ["api_key", "-----BEGIN PRIVATE KEY-----\nAAAA", DOTS, ["-----BEGIN PRIVATE KEY-----\nAAAA"]],
+  ["api_key", `${pem("BEGIN")}\nAAAA`, DOTS, [`${pem("BEGIN")}\nAAAA`]],
+  // An older key with a passphrase has dashes in its header lines.
+  ["api_key", LOCKED_KEY, DOTS, [`${LOCKED_KEY}\n감사합니다`]],
 ];
 
 const LEFT_ALONE = [
@@ -165,7 +171,10 @@ describe("findSensitiveText", () => {
   });
 
   it("reads a long text in linear time", () => {
-    for (const piece of ["여권 ", "비밀번호 ", " ", "0", "4242 ", "-----BEGIN ", "면허", "a-"])
+    for (const piece of [
+      ...["여권 ", "비밀번호 ", " ", "0", "4242 ", "-----BEGIN ", "면허", "a-"],
+      ...[pem("BEGIN"), `${pem("BEGIN")} - `],
+    ])
       expectLinearTime(() => findSensitiveText(piece.repeat(200_000 / piece.length)));
   });
 });

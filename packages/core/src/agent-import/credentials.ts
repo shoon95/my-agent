@@ -29,8 +29,10 @@ const SHAPES: { pattern: RegExp; random?: boolean }[] = [
   { pattern: /(?<![A-Za-z0-9])whsec_[A-Za-z0-9+/]{24,}/g },
   // Rakazo server API keys and page-app tokens.
   { pattern: /(?<![A-Za-z0-9])rk(?:z|pa)_[A-Za-z0-9_-]{20,}/g },
+  // To its END line, or without one to the next dash.
   {
-    pattern: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[^-]*(?:-----END [A-Z0-9 ]*PRIVATE KEY-----)?/g,
+    pattern:
+      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[^-]*(?:-(?!----)[^-]*)*-----END [A-Z0-9 ]*PRIVATE KEY-----|[^-]*)/g,
   },
   { pattern: /\bbearer\s+([A-Za-z0-9._~+/-]{24,}=*)/gi, random: true },
 ];
