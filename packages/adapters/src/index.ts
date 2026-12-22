@@ -218,6 +218,7 @@ export { dispatcherFetch } from "./network/undici-fetch.js";
 export * from "./notifications/expo-push.js";
 export { notificationIdentity } from "./notifications/notification-identity.js";
 export * from "./notifications/push-token-store.js";
+export { moveQuietHoursEnd } from "./notifications/quiet-hours.js";
 export * from "./notifications/realtime.js";
 export * from "./pages/page-app-icon.js";
 export * from "./pages/page-revision.js";

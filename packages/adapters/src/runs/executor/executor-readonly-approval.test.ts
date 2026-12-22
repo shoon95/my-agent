@@ -60,6 +60,7 @@ import {
   lazyCatalogTools,
   resolveCatalogCall,
 } from "../../tools/lazy-tool-catalog.js";
+import * as runNotifications from "../lifecycle/run-notifications.js";
 import {
   approvalRuleCallArgs,
   prepareApprovalRuleSuggestion,
@@ -1064,10 +1065,13 @@ it("keys standing approvals and replay for a colliding installed tool under its 
   );
 });
 
-it("enqueues pending work when an approval pauses its current run", async () => {
+it("enqueues pending work and names the card when an approval pauses its current run", async () => {
+  const notify = vi.spyOn(runNotifications, "notifyRun");
   const f = fixture({ name: "shell", trigger: "webhook" });
-  f.pauseRunForInput.mockResolvedValueOnce({ continuationRunId: "pending-run" });
+  const paused = { continuationRunId: "pending-run", messageId: "card-1" };
+  f.pauseRunForInput.mockResolvedValueOnce(paused);
   await f.run();
+  expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "help", messageId: "card-1" });
   expect(f.enqueue).toHaveBeenCalledWith(
     expect.objectContaining({ payload: { runId: "pending-run" } }),
   );

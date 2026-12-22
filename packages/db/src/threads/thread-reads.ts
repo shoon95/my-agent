@@ -196,6 +196,31 @@ export async function setThreadUnreadFor(prisma: PrismaClient, reader: Reader, u
   );
 }
 
+/**
+ * Notes that quiet hours held back a push about this chat, unless the person has already read the
+ * message it is about. News without a message, such as a failed run or an approval that expired,
+ * leaves the chat unread: nothing else would say it happened.
+ */
+export async function holdPushFor(
+  tx: Prisma.TransactionClient,
+  reader: Reader,
+  { kind, messageId }: { kind: "help" | "completion"; messageId?: string },
+): Promise<void> {
+  const thread = await lockThread(tx, reader);
+  if (!thread) return;
+  const { threadId, userId } = reader;
+  const read = await tx.threadRead.findUnique({ where: { threadId_userId: { threadId, userId } } });
+  const seen = { id: messageId, seq: { lte: read?.lastReadSeq ?? -1 } };
+  if (messageId && (await tx.message.count({ where: seen })) > 0) return;
+  const heldPush = read?.unread && read.heldPush === "help" ? "help" : kind;
+  await tx.threadRead.upsert({
+    where: { threadId_userId: { threadId, userId } },
+    create: { ...reader, unread: true, lastReadSeq: thread.nextMessageSeq - 1, heldPush },
+    // One that was unread may be read by now: leave the flag to that.
+    update: read?.unread ? { heldPush } : { unread: true, heldPush },
+  });
+}
+
 /** Snoozes the chat for one person until `until`, or wakes it with null. */
 export async function setThreadSnoozeFor(prisma: PrismaClient, reader: Reader, until: Date | null) {
   if (!until) {

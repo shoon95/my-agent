@@ -58,7 +58,7 @@ import { API_KEY_RATE_LIMIT, apiKeyMethods, apiKeys, syncApiKeyRateLimit } from 
 import { createAppleClientSecretCache } from "./apple-client-secret.js";
 import { breachedPasswordCheck } from "./breached-password.js";
 import type { DirectoryEnrollment } from "./directory.js";
-import { DEACTIVATED_AT_FIELD, directoryAdmission } from "./directory.js";
+import { directoryAdmission } from "./directory.js";
 import type { EmailLocaleOf } from "./email.js";
 import { emailLocale, passwordResetEmail, signInCodeEmail, verificationEmail } from "./email.js";
 import { EXACT_SIGN_IN_CODE_PREFIX, exactSignIn } from "./exact-sign-in.js";
@@ -69,6 +69,7 @@ import type { OidcConfig } from "./oidc.js";
 import { isCurrentOidcAccount, oidcDiscovery } from "./oidc.js";
 import { passkeyRelyingParty } from "./passkey.js";
 import { PHONE_PAIRING_CODE_PREFIX, phonePairing } from "./phone-pairing.js";
+import { SESSION_USER_FIELDS } from "./session-user-fields.js";
 import { signupAdmission } from "./signup/admission.js";
 import type { AppleProviderConfig, GoogleProviderConfig, SocialAuthConfig } from "./social.js";
 import {
@@ -413,10 +414,9 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
         : undefined,
     },
     user: {
-      // Set by the directory; read with every session so a deactivated account is refused.
+      // Read with every session: a deactivated account is refused, the rest saves a second read.
       additionalFields: {
-        ...DEACTIVATED_AT_FIELD,
-        labs: { type: "string[]", required: false, input: false, returned: true },
+        ...SESSION_USER_FIELDS,
         signupSurface: attributionField,
         signupUtmSource: attributionField,
         signupUtmMedium: attributionField,

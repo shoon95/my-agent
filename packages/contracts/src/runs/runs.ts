@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { ZonedQuietHoursSchema } from "../account/preferences.js";
 import { Id, IsoDate, RunStatus } from "../ids.js";
 
 /** The computer provider refused a request at its own rate limit; the run tells the user to wait. */
@@ -172,6 +173,8 @@ export type RunActivityRow = z.infer<typeof RunActivityRowSchema>;
 
 export const RunsListOutputSchema = z.object({
   runs: z.array(RunActivityRowSchema),
+  /** The caller's own, for a phone that notifies from this list. Older servers omit it. */
+  quietHours: ZonedQuietHoursSchema.nullable().optional(),
 });
 export type RunsListOutput = z.infer<typeof RunsListOutputSchema>;
 

@@ -324,6 +324,7 @@ export function contentRoutes(ctx: RouterContext) {
           input.status,
           input.chats,
         ),
+        quietHours: context.quietHours ?? null,
       })),
     },
   };

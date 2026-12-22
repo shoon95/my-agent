@@ -16,7 +16,7 @@ export interface NotificationMessage {
   body: string;
   botId: string;
   threadId: string;
-  /** Saved message whose preview this notification shows, when there is one. */
+  /** Saved message this notification is about, when there is one: a reply, or a question's card. */
   messageId?: string;
   /** The finished run, so a device that also polls for finished work does not alert twice. */
   runId?: string;

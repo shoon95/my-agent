@@ -57,6 +57,7 @@ import {
 } from "../messaging/personal-linq-installations.js";
 import { ExpoPushProvider } from "../notifications/expo-push.js";
 import { PrismaPushTokenStore } from "../notifications/push-token-store.js";
+import { holdPush, readNotificationPreferences } from "../notifications/quiet-hours.js";
 import { WorkActivities } from "../runs/lifecycle/work-activity.js";
 import { createRunSecretWriter } from "../secrets/run-secret.js";
 import { withSecretWriteAhead } from "../secrets/secret-cleanup.js";
@@ -191,13 +192,8 @@ export async function createPushDelivery(input: {
     input.notifications ??
     new ExpoPushProvider(pushTokens, {
       sessionExpiresAt: (sessionId) => pushSessionExpiresAt(prisma, sessionId),
-      notificationSounds: async (userId) =>
-        (
-          await prisma.user.findUnique({
-            where: { id: userId },
-            select: { notificationSounds: true },
-          })
-        )?.notificationSounds === true,
+      preferences: (userId) => readNotificationPreferences(prisma, userId),
+      hold: (message, context, until) => holdPush(input, message, context, until),
       jobs: input.jobs,
       accessToken: input.expoAccessToken,
       voip: await createApnsVoipProvider(apnsVoip),
