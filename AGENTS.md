@@ -158,6 +158,6 @@ PR을 만든 작성 세션에만 적용한다. 리뷰 봇이 띄운 리뷰어는
 | push 뒤 리뷰 감시를 띄운다               | `.claude/settings.json` PostToolUse 훅(`.agents/bin/pr-watch-hint`) |
 | 하네스 스크립트 문법과 workflow 회귀     | `.agents/bin/harness-check` (CI `harness` 작업)                     |
 | 개인 비서 타입 검사와 합성 데이터 테스트 | `.github/workflows/personal.yml`                                    |
-| 코어와 모바일 코드 검사                  | `pnpm checks`, `pnpm lint`, 해당 패키지의 타입 검사와 Vitest        |
+| 모바일 타입과 인증·봇 대화 회귀 검사     | `.github/workflows/personal.yml`의 `mobile-auth` 작업               |
 | 비밀정보를 commit하지 않는다             | 없음(판단 필요) — 리뷰                                              |
 | 봇 도구 허용 목록과 반복 상한            | 없음(판단 필요) — 리뷰                                              |

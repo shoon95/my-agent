@@ -15,6 +15,28 @@
 - Mac 보조 프로그램의 서버 대상은 로컬 SSH 별칭 `my-agent-host`로 지정한다. 기존 앱과 통신하는 URL 스킴은 유지한다.
 - `scripts/checks/`에서 원본 배포 워크플로에만 적용되는 두 검사를 이 저장소의 CI 구성에 맞춰 수정했다.
 
+## 최초 계정과 권한 확인
+
+[원본 API](https://github.com/elie222/rakazo/blob/de4a4dcd0c59677065b0d0afc45ceb15307ee08f/apps/api/src/auth/first-account.ts)와 [이전한 API](apps/api/src/auth/first-account.ts)의 최초 계정 입력 검사 차이는 아래와 같다. [웹 설정 화면](apps/web/src/pages/auth/Auth.tsx)도 같은 최솟값을 사용한다.
+
+```diff
+-  password: z.string().min(16).max(MAX_PASSWORD_LENGTH),
++  password: z.string().min(MIN_PASSWORD_LENGTH).max(MAX_PASSWORD_LENGTH),
+-                  minLength={16}
++                  minLength={MIN_PASSWORD_LENGTH}
+```
+
+- [공통 길이 제한](packages/core/src/account/password-policy.ts)은 8~128자다. [설정 테스트](apps/api/src/auth/first-account.postgres.test.ts)는 7자를 거절한 뒤 같은 일회용 링크로 8자를 받아들이는지 확인한다.
+- 최초 설정 링크의 토큰 검사, 기존 계정 유무 재확인, 트랜잭션 안의 토큰 소비와 관리자 지정 로직은 원본과 같다. [개인용 로그인 도우미](packages/core/src/account/personal-login.ts)는 입력 검사와 오류 안내를 담당한다.
+- 원본의 `packages/db`와 `packages/adapters`는 그대로 유지한다. 개인 비서의 [SQLite 테이블 정의](personal/src/store.ts)는 별도다. CI는 테스트 전용 PostgreSQL을 새로 띄우고 그 안에서만 스키마를 적용한다. 운영 DB 주소나 인증정보는 사용하지 않는다.
+- [봇 간 연쇄 전달](packages/core/src/bots/bot-messages.ts)은 100회를 초과하면 중단한다. [회의 채팅의 선제적 질문](personal/src/meeting-offers.ts)은 회의별로 제안을 켜야 동작한다. 시도 간격은 최소 90초이고 제안 번호가 8을 넘으면 전송하지 않는다.
+
+원본을 가져온 뒤 아래 명령으로 인증 경로만 따로 대조할 수 있다.
+
+```sh
+git diff de4a4dcd0c59677065b0d0afc45ceb15307ee08f HEAD -- apps/api/src/auth apps/web/src/pages/auth packages/core/src/account packages/core/src/index.ts
+```
+
 ## 원본 업데이트
 
 새 복제본에서는 한 번만 아래 명령을 실행한다. `origin`은 이 저장소이며 `upstream`은 원본 변경을 검토하는 용도다.
