@@ -15,6 +15,26 @@ export const appHost = "127.0.0.1:18494";
 
 const mount = "/ext/moa/";
 
+/** How often a response still being sent asks whether its device is signed in. */
+const signInCheckMs = 30000;
+
+/** The account behind these credentials, or null once signed out. Throws when core cannot say. */
+async function coreAccount(headers: Record<string, string>, port: number) {
+  const r = await fetch(
+    "http://127.0.0.1:" + port + "/api/auth/get-session?disableRefresh=true",
+    {
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    },
+  );
+  if (!r.ok) throw Error("Account check failed");
+  return (await r.json()) as {
+    user?: { id?: string; email?: string };
+    session?: { userId?: string; id?: string };
+  } | null;
+}
+
 async function verifiedAccount(
   headers: Record<string, string>,
   ownerPath: string,
@@ -25,19 +45,7 @@ async function verifiedAccount(
   try {
     const owner = readFileSync(ownerPath, "utf8").trim();
     if (!owner || owner !== workspaceOwner) return false;
-    const r = await fetch(
-      "http://127.0.0.1:" + port + "/api/auth/get-session?disableRefresh=true",
-      {
-        headers,
-        redirect: "error",
-        signal: AbortSignal.timeout(5000),
-      },
-    );
-    if (!r.ok) return false;
-    const data = (await r.json()) as {
-      user?: { id?: string; email?: string };
-      session?: { userId?: string; id?: string };
-    };
+    const data = await coreAccount(headers, port);
     return (
       data?.user?.id &&
       data.session?.userId === data.user.id && {
@@ -259,6 +267,17 @@ export function bindRakazo(
       if (mobile || req.headers.origin)
         req.headers.origin = "http://127.0.0.1:18491";
       if (!mobile) delete req.headers["x-moa-mobile"];
+      // Its close event passed while the account was checked, so nothing would end the check below.
+      if (res.destroyed) return;
+      const signInCheck = setInterval(() => {
+        void coreAccount(credentials, port).then(
+          (data) => {
+            if (data?.user?.id !== actor.owner) res.destroy();
+          },
+          () => undefined,
+        );
+      }, signInCheckMs);
+      res.on("close", () => clearInterval(signInCheck));
       target(req, res);
       return;
     }
