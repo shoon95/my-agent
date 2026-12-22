@@ -91,6 +91,20 @@ it("asks once a run for the same number to the same person", async () => {
   expect((await check("save_page", save, { replay: true })).asks).toBe(true);
 });
 
+it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+  ["another message to answer", { message_id: "m-alice" }, { message_id: "m-bob" }],
+  ["another comment", { commentId: "c-1" }, { commentId: "c-2" }],
+  ["another chat", { message_thread_id: "t-1" }, { message_thread_id: "t-2" }],
+  ["a recipient named in words", { instructions: "Send to Al" }, { instructions: "Send to Bo" }],
+  ["a recipient inside a query", { query: "send(to: al)" }, { query: "send(to: bo)" }],
+])("asks again for %s", async (_, first, second) => {
+  const send = (where: Record<string, unknown>, text: string) =>
+    check("GMAIL_REPLY", { ...where, htmlBody: text }, { connectorWrite: true });
+  (await send(first, CARD)).approve();
+  expect((await send(first, `Again, ${CARD}`)).asks).toBe(false);
+  expect((await send(second, CARD)).asks).toBe(true);
+});
+
 it("asks once a run per site for typing into a page, and always when the site is not known", async () => {
   const first = await check("browser_act", fill(RESIDENT), { site: "example.com" });
   expect(first.summary).toEqual({ title: "Type this on example.com?", lines: [RESIDENT] });
@@ -99,6 +113,27 @@ it("asks once a run per site for typing into a page, and always when the site is
   expect((await check("browser_act", fill(RESIDENT), { site: "example.com" })).asks).toBe(false);
   expect((await check("browser_act", fill(RESIDENT), { site: "example.org" })).asks).toBe(true);
   expect((await check("browser_act", fill(RESIDENT))).asks).toBe(true);
+});
+
+it("keeps the full card when the page action does more than type, or the review asks", async () => {
+  const site = "example.com";
+  const upload = { kind: "upload", ref: "e3", paths: [`${RESIDENT}.pdf`] };
+  const both = { actions: [...fill(RESIDENT).actions, upload] };
+  for (const args of [both, { actions: [...fill("Hong").actions, upload] }])
+    expect(await check("browser_act", args, { site })).toMatchObject({
+      asks: true,
+      summary: undefined,
+    });
+
+  const submit = { actions: [...fill(RESIDENT).actions, { kind: "click", ref: "e4" }] };
+  const typed = await check("browser_act", submit, { site });
+  expect(typed.summary?.lines).toEqual([RESIDENT]);
+  typed.approve();
+  // Any card this one still gets comes from the review, whose reason only the full card shows.
+  expect(await check("browser_act", submit, { site })).toMatchObject({
+    asks: false,
+    summary: undefined,
+  });
 });
 
 it("always asks for typing on the desktop, which names no place", async () => {

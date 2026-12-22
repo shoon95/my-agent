@@ -3,7 +3,6 @@ import type { ApprovalMode, SensitiveFinding } from "@rakazo/core";
 import { findSensitiveArgs, hideSensitive, REDACTED_MARKER, whatCouldSend } from "@rakazo/core";
 import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
-import { isFreeTextKey } from "../../approvals/review-target-sources.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { cardName } from "../../tools/fleet/fleet-fields.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -37,6 +36,14 @@ const REQUESTS = new Set([
 const CREDENTIALS = new Set<SensitiveKind>(["password", "api_key"]);
 const COMMANDS = new Set(["shell", "sandbox", "user_computer_shell"]);
 const REACHES_NETWORK = /\b(?:curl|wget|nc|scp|sftp|rsync|ssh|mail|sendmail)\b|:\/\//;
+/**
+ * The words of a message, which may change on the way to the same place. Only a key that ends in
+ * one: `message_id` names a place, and so can an instruction or a query.
+ */
+const SAYS =
+  /(?:^|[^A-Za-z]|(?<=[a-z])(?=[A-Z]))(?:[Bb]ody|[Tt]ext|[Hh]tml|[Mm]arkdown|[Cc]ontent|[Mm]essage|[Ss]ubject|[Cc]aption|[Cc]omment|[Nn]ote)$/;
+/** Page actions a card that lists the typed text covers in full. */
+const TYPES_AND_CLICKS = new Set(["fill", "type", "click"]);
 /** Typing that names no destination, so an earlier approval never covers it. */
 const TYPES_ANYWHERE = new Set(["computer_act", "user_computer_act"]);
 
@@ -72,7 +79,7 @@ function destination(name: string, request: unknown): string | undefined {
           value === undefined ? [] : [[child, strip(value, child)]],
         ),
       );
-    return typeof node === "string" && isFreeTextKey(key) ? "" : node;
+    return typeof node === "string" && SAYS.test(key) ? "" : node;
   };
   return stableJsonValue(strip(request, ""));
 }
@@ -154,22 +161,26 @@ export async function checkSensitiveSend(
       ? { ...(call.effectRequest as object), sensitiveSite: site ?? null }
       : call.effectRequest;
   const ownersOwn = call.mode === "never" && (await ownersOwnRun(ctx));
+  const asks =
+    replaysApproval || (!ownersOwn && !(await sentBefore(ctx, request, effectRequest, found)));
   return {
-    asks:
-      replaysApproval || (!ownersOwn && !(await sentBefore(ctx, request, effectRequest, found))),
+    asks,
     found,
     effectRequest,
     forReview,
-    ...(name === "browser_act" ? { summary: typingSummary(args, site) } : {}),
+    // It shows neither a review's reason nor a file, so the usual card asks about those.
+    summary: asks && name === "browser_act" ? typingSummary(args, site) : undefined,
   };
 }
 
-function typingSummary(args: Record<string, unknown>, site: string | undefined): FleetCardSummary {
-  const { actions } = args;
+function typingSummary(
+  { actions }: Record<string, unknown>,
+  site: string | undefined,
+): FleetCardSummary | undefined {
+  if (!Array.isArray(actions) || !actions.every((action) => TYPES_AND_CLICKS.has(action?.kind)))
+    return undefined;
   return {
     title: site ? `Type this on ${cardName(site)}?` : "Type this on the page?",
-    lines: Array.isArray(actions)
-      ? actions.flatMap((action) => (typeof action?.text === "string" ? [action.text] : []))
-      : [],
+    lines: actions.flatMap((action) => (typeof action.text === "string" ? [action.text] : [])),
   };
 }

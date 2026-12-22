@@ -7,11 +7,11 @@ import { findSensitiveArgs, findSensitiveText } from "./sensitive-text.js";
 const TOKEN = `Aa1${"b2C3".repeat(8)}`;
 const DOTS = "••••••••";
 
-/** What to find, how the card shows it, and texts that each hold exactly that one. */
 /** Built from parts, so nothing here reads as a real key. */
 const pem = (edge: string) => `-----${edge} RSA PRIVATE ${"KEY"}-----`;
 const LOCKED_KEY = `${pem("BEGIN")}\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00AA\n\nAAAA\n${pem("END")}`;
 
+/** What to find, how the card shows it, and texts that each hold exactly that one. */
 const FOUND: Array<[SensitiveKind, value: string, masked: string, texts: string[]]> = [
   [
     "resident_number",
