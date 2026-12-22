@@ -162,7 +162,10 @@ component SpendingLimit
     editing = false
   action editAmount(v: string)
     amount = v
+  // 50,000 won kept as 50,000 dollars would lift the limit, so a saved amount is typed again.
   action pickCurrency(v: string)
+    if v != currency and amount == spending.amount
+      amount = ""
     currency = v
   action pickPeriod(v: string)
     period = v
