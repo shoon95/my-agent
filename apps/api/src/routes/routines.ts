@@ -355,6 +355,8 @@ export function routinesRoutes(ctx: RouterContext) {
             "Only the bot's creator can add a webhook, GitHub, or email trigger to its routines.",
           );
         }
+        // Null asks for no price; left in, a later save of the same watch would read as a change.
+        if (input.watch?.maxPrice === null) delete input.watch.maxPrice;
         const binding = input.watch && (await validateWatch(input.watch, context.actor, bot));
         if (input.emailSenders) {
           await assertEmailTrigger(deps.prisma, deps.env.inboundEmailDomain, bot.id);

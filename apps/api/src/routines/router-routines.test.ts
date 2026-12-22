@@ -1073,6 +1073,20 @@ describe("creator-only inbound event triggers", () => {
     return { client, create, update };
   }
 
+  it("saves a restock watch made without a price as one that never had it", async () => {
+    const { client, create } = fixture("user-1", "user-1");
+    const watch = { kind: "restock" as const, url: "https://shop.example.com/boots" };
+    await client.routines.create({
+      botId: "bot-1",
+      name: "Boots",
+      prompt: "Tell me",
+      watch: { ...watch, maxPrice: null },
+    });
+    // A null left in would read as a changed watch when only the name is saved later.
+    expect(create.mock.calls[0]![0].data.watch).toMatchObject(watch);
+    expect(create.mock.calls[0]![0].data.watch).not.toHaveProperty("maxPrice");
+  });
+
   it.each([
     ["webhook", { webhookEnabled: true }],
     ["GitHub", { githubEnabled: true }],
