@@ -49,7 +49,7 @@ describe("앱 잠금 상태", () => {
   });
 
   it("잠긴 채로는 시간을 바꿔 열 수 없다", () => {
-    expect(nextLock(locked("now"), { type: "set", choice: "15m" })).toEqual(locked("now"));
+    expect(nextLock(locked("now"), { type: "set", choice: "15m" })).toEqual(locked("15m"));
     expect(nextLock({ state: "off" }, { type: "set", choice: "1m" })).toEqual(open("1m"));
     expect(nextLock(open("1m"), { type: "set", choice: "off" })).toEqual({ state: "off" });
   });

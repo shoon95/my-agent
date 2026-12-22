@@ -59,6 +59,7 @@ class RakazoScreenCoverModule : Module() {
       main.post {
         Choreographer.getInstance().removeFrameCallback(everyFrame)
         closeHiddenAlerts()
+        hidden.filter { modalIn(it) != null }.forEach(::remove)
       }
     }
 
@@ -140,19 +141,24 @@ class RakazoScreenCoverModule : Module() {
     covered = false
     current()?.let { setContentVisible(it, true) }
     for (window in hidden) {
-      if (closed(window)) current()?.windowManager?.removeViewImmediate(window)
+      if (modalIn(window)?.childCount == 0) remove(window)
       else window.visibility = View.VISIBLE
     }
     hidden.clear()
   }
 
   /**
+   * React Native의 `Modal`이 띄운 창이면 그 내용을 담은 View.
    * React Native는 숨은 창을 이미 닫힌 것으로 여긴다(`Dialog.isShowing`). 가린 동안 사라진 `Modal`은
-   * 내용만 빠지고 창이 남아, 다시 보이면 빈 막이 앱을 막는다.
+   * 내용만 빠지고 창이 남아, 다시 보이면 빈 막이 앱을 막는다. 그래서 여기서 치운다.
    */
-  private fun closed(window: View): Boolean {
+  private fun modalIn(window: View): ViewGroup? {
     val modal = window.findViewById<ViewGroup>(android.R.id.content)?.getChildAt(0) as? ViewGroup
-    return window.isAttachedToWindow && modal?.context is ThemedReactContext && modal.childCount == 0
+    return modal?.takeIf { window.isAttachedToWindow && it.context is ThemedReactContext }
+  }
+
+  private fun remove(window: View) {
+    current()?.windowManager?.removeViewImmediate(window)
   }
 
   /** 가려 둔 동안 프레임마다 그리기 전에 확인한다. 앱을 떠나면 멈추고, 돌아올 때 `cover`가 다시 건다. */

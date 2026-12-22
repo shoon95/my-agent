@@ -48,9 +48,9 @@ it("잠긴 동안에는 프레임마다, 그리기 직전에 한 번 더 창을 
 
 it("잠긴 동안 닫힌 창은 풀 때 치워, 빈 막이 앱을 막지 않는다", () => {
   expect(kotlin).toMatch(
-    /if \(closed\(window\)\) current\(\)\?\.windowManager\?\.removeViewImmediate\(window\)\s+else window\.visibility = View\.VISIBLE/,
+    /if \(modalIn\(window\)\?\.childCount == 0\) remove\(window\)\s+else window\.visibility = View\.VISIBLE/,
   );
-  // React Native가 숨은 창을 닫지 않고 내용만 빼는 동안에만 필요하다. 바뀌면 `closed`를 다시 본다.
+  // React Native가 숨은 창을 닫지 않고 내용만 빼는 동안에만 필요하다. 바뀌면 `modalIn`을 쓰는 곳을 다시 본다.
   const modal = readFileSync(
     createRequire(import.meta.url)
       .resolve("react-native/package.json")
@@ -63,6 +63,12 @@ it("잠긴 동안 닫힌 창은 풀 때 치워, 빈 막이 앱을 막지 않는�
   expect(modal).toContain("if (nonNullDialog.isShowing) {");
   expect(modal).toContain("(dialogRootViewGroup.parent as? ViewGroup)?.removeViewAt(0)");
   expect(modal).toMatch(/FrameLayout\(context\)\.apply \{\s+addView\(dialogRootViewGroup\)/);
+});
+
+it("잠긴 채 앱을 다시 불러오면 숨겨 둔 창도 치운다", () => {
+  expect(kotlin).toMatch(
+    /OnDestroy \{[^}]+main\.post \{[^}]+closeHiddenAlerts\(\)\s+hidden\.filter \{ modalIn\(it\) != null \}\.forEach\(::remove\)/,
+  );
 });
 
 it("잠긴 동안 온 알림은 앱이 앞에 있어도 버리지 않는다", () => {

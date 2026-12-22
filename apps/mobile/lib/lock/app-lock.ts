@@ -76,6 +76,8 @@ export function loadAppLock(): Promise<void> {
     });
     const choice = cover ? await savedChoice() : "off";
     if (choice === "off") {
+      // 잠긴 채 로그아웃하면 같은 화면에서 앱만 다시 불러와, 켜 둔 가리기가 남아 있다.
+      void cover?.setEnabled(false);
       show({ state: "off" });
     } else {
       show({ state: "locked", delay: choice });
@@ -120,11 +122,15 @@ export async function unlockApp() {
   if (current === attempt) dispatch({ type: "authenticated", result });
 }
 
-/** 켤 때는 먼저 인증한다. 그래야 열 수 없는 폰에서 잠금이 켜지지 않는다. */
+/**
+ * 바꿀 때마다 먼저 인증한다. 열 수 없는 폰에서 켜지지 않고, 열린 폰을 잠깐 든 사람이 끄지 못한다.
+ * 화면 잠금을 없앤 폰에서는 인증할 수 없어 끄기만 된다. 없앨 때 폰이 이미 본인인지 물었다.
+ */
 export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
-  if (lock.state === "off" && choice !== "off") {
+  if (isClosed(lock)) return "cancelled";
+  if (lock.state !== "off" || choice !== "off") {
     const result = await authenticate();
-    if (result !== "ok") return result;
+    if (result !== "ok" && !(result === "noScreenLock" && choice === "off")) return result;
   }
   if (choice === "off") await SecureStore.deleteItemAsync(APP_LOCK_KEY);
   else await SecureStore.setItemAsync(APP_LOCK_KEY, choice);

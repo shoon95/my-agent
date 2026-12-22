@@ -22,6 +22,7 @@ export type LockEvent =
   | { type: "returned"; awayMs: number | null }
   | { type: "unlock" }
   | { type: "authenticated"; result: AuthResult }
+  /** 인증하고 바꾼 설정. */
   | { type: "set"; choice: LockChoice };
 
 export function nextLock(lock: AppLock, event: LockEvent): AppLock {
@@ -42,10 +43,10 @@ export function nextLock(lock: AppLock, event: LockEvent): AppLock {
     }
     case "set":
       if (event.choice === "off") return { state: "off" };
-      // 잠긴 채로는 시간을 바꿔 열 수 없다.
+      // 인증하는 사이에 잠겼으면, 시간은 바꿔도 잠긴 채로 둔다.
       return lock.state === "off" || lock.state === "open"
         ? { state: "open", delay: event.choice }
-        : lock;
+        : { ...lock, delay: event.choice };
   }
 }
 

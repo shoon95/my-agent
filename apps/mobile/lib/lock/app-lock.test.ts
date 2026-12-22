@@ -109,6 +109,56 @@ describe("앱 잠금", () => {
     expect((await coldStart()).getAppLock()).toEqual({ state: "off" });
   });
 
+  it("끄거나 시간을 바꿀 때도 인증해야 하고, 못 하면 그대로 잠긴다", async () => {
+    const app = await coldStart("now");
+    await app.unlockApp();
+    for (const choice of ["off", "15m"] as const) {
+      auth.authenticateAsync.mockResolvedValueOnce(fail("user_cancel"));
+      await expect(app.setAppLock(choice)).resolves.toBe("cancelled");
+      expect(app.getAppLock()).toEqual({ state: "open", delay: "now" });
+      expect(await app.store.getItemAsync(KEY)).toBe("now");
+    }
+    leaveFor(0);
+    expect(app.getAppLock().state).toBe("locked");
+    // 잠긴 채로는 묻지도 바꾸지도 않는다.
+    auth.authenticateAsync.mockClear();
+    await expect(app.setAppLock("off")).resolves.toBe("cancelled");
+    expect(auth.authenticateAsync).not.toHaveBeenCalled();
+    expect(phone).toMatchObject({ covered: true, locked: true, hidesRecents: true });
+  });
+
+  it("화면 잠금을 없앤 폰에서는 확인할 수 없어 끄기만 된다", async () => {
+    const app = await coldStart("now");
+    await app.unlockApp();
+    auth.authenticateAsync.mockResolvedValue(fail("not_enrolled"));
+    await expect(app.setAppLock("15m")).resolves.toBe("noScreenLock");
+    expect(app.getAppLock()).toEqual({ state: "open", delay: "now" });
+    await expect(app.setAppLock("off")).resolves.toBe("ok");
+    expect(app.getAppLock()).toEqual({ state: "off" });
+  });
+
+  it("비밀번호 화면으로 나갔다 와도 맞게 넣으면 꺼진다", async () => {
+    const app = await coldStart("now");
+    await app.unlockApp();
+    const typed = deferred<unknown>();
+    auth.authenticateAsync.mockReturnValueOnce(typed.promise);
+    const turningOff = app.setAppLock("off");
+    await vi.waitFor(() => expect(auth.authenticateAsync).toHaveBeenCalledTimes(2));
+    leaveFor(1_000);
+    typed.resolve({ success: true });
+    await expect(turningOff).resolves.toBe("ok");
+    expect(app.getAppLock()).toEqual({ state: "off" });
+    expect(phone).toMatchObject({ covered: false, hidesRecents: false });
+  });
+
+  it("로그아웃해 꺼진 채 다시 불러오면 최근 앱 가리기도 푼다", async () => {
+    const app = await coldStart("now");
+    await app.forgetAppLock();
+    vi.resetModules();
+    await (await import("./app-lock")).loadAppLock();
+    expect(phone.hidesRecents).toBe(false);
+  });
+
   it("화면 잠금이 없거나 저장하지 못하면 켜지지 않는다", async () => {
     const app = await coldStart();
     auth.authenticateAsync.mockResolvedValueOnce(fail("not_enrolled"));
