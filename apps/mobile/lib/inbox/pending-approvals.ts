@@ -6,7 +6,7 @@ import { rpc } from "../api/api";
 import type { ApprovalTarget } from "../cards/answer-approval";
 import { answerApproval } from "../cards/answer-approval";
 import { hapticSuccess } from "../native/haptics";
-import { queryClient, refreshRpcQueries, rpcQuery } from "../query/query";
+import { queryClient, rpcQuery } from "../query/query";
 import { useScreenQuery } from "../query/screen-query";
 
 /** The approvals waiting for this person across the Space's chats, and the ones they missed. */
@@ -48,18 +48,13 @@ export async function answerPendingApproval(item: PendingApproval, answer: strin
   if (!runId || card?.kind !== "ask") return;
   const { approvalEffectId } = card;
   const input = { runId, messageId, approvalEffectId, answer };
-  try {
-    await answerApproval(rpc, pendingApprovalTarget(item), input);
-    hapticSuccess();
-    queryClient.setQueryData(rpcQuery("runs/approvals").queryKey, (lists) => {
-      if (!lists) return lists;
-      const cards = lists.waiting.cards.filter(({ message }) => message.id !== messageId);
-      return { ...lists, waiting: { ...lists.waiting, cards } };
-    });
-  } finally {
-    // A refused answer means the card changed elsewhere, so the list is out of date too.
-    void refreshRpcQueries("runs/approvals");
-  }
+  await answerApproval(rpc, pendingApprovalTarget(item), input);
+  hapticSuccess();
+  queryClient.setQueryData(rpcQuery("runs/approvals").queryKey, (lists) => {
+    if (!lists) return lists;
+    const cards = lists.waiting.cards.filter(({ message }) => message.id !== messageId);
+    return { ...lists, waiting: { ...lists.waiting, cards } };
+  });
 }
 
 /** Longer than a second tap takes to follow the first. */

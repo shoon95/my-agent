@@ -13,6 +13,7 @@ vi.mock("../query/screen-query", () => ({ useScreenQuery: vi.fn() }));
 vi.mock("../native/haptics", () => ({ hapticSuccess: vi.fn() }));
 
 import { rpc } from "../api/api";
+import { answerApproval } from "../cards/answer-approval";
 import { queryClient, rpcQuery } from "../query/query";
 import {
   answerPendingApproval,
@@ -69,6 +70,19 @@ it.each<[PendingApproval["chat"], object, string?]>([
     { ...target, runId: "run-a", messageId: "a", approvalEffectId: "effect-a", answer: "allow" },
   );
   expect(left()).toEqual(["b"]);
+});
+
+it("reads the list again after a draft card sends its own answer, taken or refused", async () => {
+  const input = { runId: "run-a", messageId: "a", answer: "allow" };
+  for (const send of [
+    vi.fn().mockResolvedValue({}),
+    vi.fn().mockRejectedValue(new Error(CARD_NOT_WAITING_ERROR)),
+  ]) {
+    queryClient.setQueryData(key(), lists([card("a")]));
+    await answerApproval(send, { botId: "bot-1" }, input).catch(() => undefined);
+    expect(send).toHaveBeenCalledWith("threads/answer", { botId: "bot-1", ...input });
+    await vi.waitFor(() => expect(queryClient.getQueryState(key())?.isInvalidated).toBe(true));
+  }
 });
 
 it("keeps a refused card until the list is read again, and says the request is over", async () => {

@@ -1,4 +1,5 @@
 import type { SaveSend } from "../query/query";
+import { refreshRpcQueries } from "../query/query";
 
 /** Where an approval card is answered: the chat it is in. */
 export type ApprovalTarget =
@@ -6,13 +7,20 @@ export type ApprovalTarget =
   | { groupId: string }
   | { externalConversationId: string };
 
-/** Sends the answer to a card, which a linked team chat takes on its own route. */
-export function answerApproval(
+/**
+ * Sends the answer to a card, which a linked team chat takes on its own route. Taken, the card no
+ * longer waits; refused, it changed elsewhere. Either way the list of approvals is out of date.
+ */
+export async function answerApproval(
   send: SaveSend,
   target: ApprovalTarget,
   answer: { runId: string; messageId: string; answer: string; approvalEffectId?: string },
 ) {
-  return "externalConversationId" in target
-    ? send("externalConversations/answer", { ...target, ...answer })
-    : send("threads/answer", { ...target, ...answer });
+  try {
+    return await ("externalConversationId" in target
+      ? send("externalConversations/answer", { ...target, ...answer })
+      : send("threads/answer", { ...target, ...answer }));
+  } finally {
+    void refreshRpcQueries("runs/approvals");
+  }
 }

@@ -294,7 +294,7 @@ function Home({
     [paneVisible, refreshBots],
   );
 
-  const hasTop = useInboxTop(hasSession && !onShareSelect, !activityMode);
+  const top = useInboxTop(hasSession && !onShareSelect, !(activityMode && userId));
   const {
     archiving,
     updateChat,
@@ -781,7 +781,7 @@ function Home({
   // Folds are saved per account, so wait for it before offering them.
   const activityView = !onShareSelect && activityMode && Boolean(userId);
   const showActivity = activityView && !showLoadFailure;
-  const showTop = !onShareSelect && !showLoadFailure && hasTop;
+  const showTop = !onShareSelect && !showLoadFailure && Boolean(top);
   const showOnboarding =
     !onShareSelect && !activityView && !showLoadFailure && !creatingFirstBot && checklist.visible;
   const rows = activityView || showLoadFailure ? [] : listData;
@@ -901,7 +901,7 @@ function Home({
                         (!onShareSelect && (item.type === "bot" || item.type === "group"))
                       }
                       header={hasListHeader ? listHeader : null}
-                      headerKey={showOnboarding ? checklist.layoutKey : undefined}
+                      headerKey={showOnboarding ? `${top}:${checklist.layoutKey}` : top}
                       empty={listEmpty}
                       footer={listFooter}
                       sideInsets={inboxInsets}

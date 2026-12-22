@@ -2,11 +2,14 @@ import { pendingApprovalCount, usePendingApprovals } from "../../lib/inbox/pendi
 import { PendingApprovalsRow } from "./pending-approvals";
 import { PinnedPagesSection, usePinnedPages } from "./pinned-pages-section";
 
-/** Whether the chat list has anything above its chats: approvals, or pinned pages when shown. */
-export function useInboxTop(enabled: boolean, pins: boolean): boolean {
+/**
+ * What the chat list has above its chats: approvals, and pinned pages when shown. Empty when
+ * nothing, and different whenever its height is, for the iOS list to measure its header again.
+ */
+export function useInboxTop(enabled: boolean, pins: boolean): string {
   const approvals = pendingApprovalCount(usePendingApprovals(enabled).data) !== undefined;
-  const pinned = usePinnedPages(enabled).length > 0;
-  return approvals || (pins && pinned);
+  const pinned = usePinnedPages(enabled).length;
+  return [approvals && "approvals", pins && pinned].filter(Boolean).join();
 }
 
 export function InboxTop({ pins }: { pins: boolean }) {
