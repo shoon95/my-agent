@@ -1,0 +1,158 @@
+import type { IncomingMessage } from "node:http";
+import { request } from "node:http";
+import type { AdapterContext, ComputerRef } from "@rakazo/adapter-kit";
+import { deadlineSignal, redactSecrets } from "@rakazo/core";
+import { bestEffort, getLogger } from "@rakazo/logging";
+import { z } from "zod";
+import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
+import {
+  MAIL_ATTACHMENT_READ_FILE,
+  MAIL_ATTACHMENT_READERS,
+  MAIL_ATTACHMENTS_FOLDER,
+  MAIL_ATTACHMENTS_REFUSED,
+  MAIL_ATTACHMENTS_UNREACHABLE,
+  OPEN_MAIL_ATTACHMENT_ARGS_ERROR,
+  openMailAttachmentArgs,
+} from "../../tools/open-mail-attachment.tool-definition.js";
+import type { RunRecords } from "../assembly/run-assembly-records.js";
+import type { RunComputerUseState, RunContext } from "../assembly/run-context.js";
+import type { ExecutorDeps } from "../executor/executor-deps.js";
+import type { ToolCall } from "./run-tool-gate.js";
+
+/** The service checks the run, waits 20 seconds for the phone and gives the mail server 38. */
+const OPEN_TIMEOUT_MS = 75_000;
+const REMOVE_TIMEOUT_MS = 10_000;
+const MAX_BYTES = 25 * 1024 * 1024;
+
+/** The owner's own chat with Chief. The service checks the run against the same conditions. */
+export function mailAttachmentsOffered(
+  deps: Pick<ExecutorDeps, "personalAssistantSocket">,
+  run: { trigger: string },
+  records: Pick<
+    RunRecords,
+    "bot" | "thread" | "conversationThread" | "messagingChannelRun" | "nonOwnerChatRun"
+  >,
+): boolean {
+  const { bot, thread, conversationThread, messagingChannelRun, nonOwnerChatRun } = records;
+  return (
+    Boolean(deps.personalAssistantSocket) &&
+    bot.name === "Chief" &&
+    run.trigger === "user" &&
+    !nonOwnerChatRun &&
+    !messagingChannelRun &&
+    !conversationThread.groupId &&
+    !thread.externalConversationId &&
+    !thread.sideChatOfMessageId
+  );
+}
+
+/**
+ * Puts one attachment of the user's mail on the bot's computer for the rest of this attempt. The
+ * file is stored nowhere else, so clearing the chat has nothing of it to delete. What the bot
+ * writes outside the folder, as when asked to keep it, stays like any file of its own.
+ */
+export async function openMailAttachment(ctx: RunContext, call: ToolCall) {
+  const input = openMailAttachmentArgs.safeParse(call.args);
+  if (!input.success) return call.finish({ error: OPEN_MAIL_ATTACHMENT_ARGS_ERROR });
+  const { deps, run, runId, context } = ctx;
+  const file = await fetchMailAttachment(
+    deps.personalAssistantSocket!,
+    { account: run.userId, run: runId, file: input.data.id },
+    context.signal,
+  );
+  if ("error" in file) return call.finish(file);
+  const computer = await ctx.computer.get("tool", call.name);
+  const { computerUse } = ctx.state;
+  const inWorkspace = (path: string) =>
+    resolveBotWorkspacePath(ctx.computer.mode, ctx.bot.id, path);
+  if (!computerUse.mailAttachments) {
+    computerUse.mailAttachments = inWorkspace(MAIL_ATTACHMENTS_FOLDER);
+    // What an attempt opened stays behind when its worker stops before removing it.
+    await removeFolder(deps, computer, computerUse.mailAttachments, context);
+  }
+  // The name comes from the sender, so only its extension reaches the path.
+  const extension = /\.[a-z]{2,4}$/i.exec(file.name)?.[0].toLowerCase() ?? "";
+  const path = `${MAIL_ATTACHMENTS_FOLDER}/${input.data.id.replace(/\W/g, "")}${extension}`;
+  await deps.sandbox.writeFile(
+    computer,
+    { path: inWorkspace(path), content: file.content },
+    context,
+  );
+  return call.finish({
+    name: redactSecrets(file.name, ctx.secrets),
+    receivedKST: file.receivedKST,
+    bytes: file.content.byteLength,
+    path,
+    howToRead: MAIL_ATTACHMENT_READERS[extension] ?? MAIL_ATTACHMENT_READ_FILE,
+  });
+}
+
+/** Removes what an attempt opened, however the attempt ended. */
+export async function removeMailAttachments(
+  deps: Pick<ExecutorDeps, "sandbox">,
+  { mailAttachments, screenRelease }: RunComputerUseState,
+): Promise<void> {
+  if (!mailAttachments || !screenRelease) return;
+  const { computer, context } = screenRelease;
+  // Stopping a run aborts its signal, but not this.
+  const signal = deadlineSignal(REMOVE_TIMEOUT_MS);
+  await bestEffort(
+    "remove opened mail attachments",
+    removeFolder(deps, computer, mailAttachments, { ...context, signal }),
+  );
+}
+
+async function removeFolder(
+  { sandbox }: Pick<ExecutorDeps, "sandbox">,
+  computer: ComputerRef,
+  folder: string,
+  context: AdapterContext,
+) {
+  const command = { argv: ["rm", "-rf", "--", folder], timeoutMs: REMOVE_TIMEOUT_MS };
+  for await (const event of sandbox.execute(computer, command, context)) {
+    if (event.type === "exit" && event.code !== 0)
+      throw new Error("Mail attachments were not removed");
+  }
+}
+
+type MailAttachment = { name: string; receivedKST: string; content: Uint8Array };
+
+async function fetchMailAttachment(
+  socketPath: string,
+  body: { account: string; run: string; file: string },
+  runSignal: AbortSignal,
+): Promise<MailAttachment | { error: string }> {
+  try {
+    const signal = deadlineSignal(OPEN_TIMEOUT_MS, runSignal);
+    const response = await new Promise<IncomingMessage>((resolve, reject) => {
+      request({ socketPath, method: "POST", path: "/file", signal, agent: false }, resolve)
+        .on("error", reject)
+        .end(JSON.stringify(body));
+    });
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of response) {
+      size += chunk.length;
+      if (size > MAX_BYTES) throw new RangeError("Attachment over the limit");
+      chunks.push(chunk);
+    }
+    const content = Buffer.concat(chunks);
+    // The service's own words for the user, such as a phone that did not answer.
+    if (response.statusCode === 422)
+      return {
+        error: z.object({ problem: z.string() }).parse(JSON.parse(String(content))).problem,
+      };
+    if (response.statusCode === 403) return { error: MAIL_ATTACHMENTS_REFUSED };
+    if (response.statusCode !== 200) return { error: MAIL_ATTACHMENTS_UNREACHABLE };
+    return {
+      name: decodeURIComponent(String(response.headers["x-file-name"])),
+      receivedKST: String(response.headers["x-received-kst"]),
+      content,
+    };
+  } catch (error) {
+    runSignal.throwIfAborted();
+    const { code, name } = error as NodeJS.ErrnoException;
+    getLogger().warn("run.mail_attachment_unavailable", { "error.name": code ?? name });
+    return { error: MAIL_ATTACHMENTS_UNREACHABLE };
+  }
+}

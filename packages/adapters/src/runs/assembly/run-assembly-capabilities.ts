@@ -93,6 +93,7 @@ import {
   selectBuiltinToolsForRun,
   unavailableBuiltinToolReasons,
 } from "../tools/run-tool-selection.js";
+import { mailAttachmentsOffered } from "../tools/run-tools-mail-attachments.js";
 import { historyMyChatsAllowed } from "../tools/run-tools-memory.js";
 import type { UserComputerState } from "../tools/run-tools-user-computer.js";
 import {
@@ -867,6 +868,7 @@ export async function selectRunTools(
       userComputer: userComputerShell,
       userComputerScreen,
       phoneAppUsage,
+      mailAttachments: mailAttachmentsOffered(deps, run, parts.records),
       emailInbox,
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),

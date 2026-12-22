@@ -1559,6 +1559,7 @@ describe("Pi connector tool dispatch", () => {
           builtinAgentTools.find((tool) => tool.name === "request_secret")!,
           builtinAgentTools.find((tool) => tool.name === "computer_act")!,
           builtinAgentTools.find((tool) => tool.name === "browser_act")!,
+          builtinAgentTools.find((tool) => tool.name === "open_mail_attachment")!,
         ],
         model: { provider: "test", id: "dispatch-test-model" },
         executeTool,
@@ -1589,6 +1590,8 @@ describe("Pi connector tool dispatch", () => {
     // Page and desktop actions can change the page a sibling page action would type into.
     expect(modes.get("computer_act")).toBe("sequential");
     expect(modes.get("browser_act")).toBe("sequential");
+    // The mailbox opens one attachment at a time and refuses a sibling meanwhile.
+    expect(modes.get("open_mail_attachment")).toBe("sequential");
     expect(modes.get("destination_write")).toBe("sequential");
     expect(modes.get("destination_list")).toBe("default");
   });

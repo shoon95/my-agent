@@ -28,7 +28,10 @@ type MailFile = { part: string; name: string; size: number; kind: string };
 type Listed = { uid: string; validity: string; at: number; files: MailFile[] };
 type Preview = { sender: string; title: string; excerpt: string };
 type Opened =
-  { problem: string } | { text: string; cut: boolean } | { image: string };
+  | { problem: string }
+  | { text: string; cut: boolean }
+  | { image: string }
+  | { data: string };
 export const restricted =
   /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -97,6 +100,23 @@ const fileProblems: Record<string, string> = {
   broken: "읽지 못했어요. 파일이 깨졌거나 이름과 다른 형식이에요.",
   gone: "메일함에서 찾지 못했어요. 메일이 지워졌거나 옮겨졌는지 확인해 주세요.",
 };
+// 대표 비서는 봇의 컴퓨터에서 읽는다. 그 컴퓨터에 읽는 도구가 있는 형식만 받는다.
+const wholeKinds =
+  /\.(?:pdf|docx|xlsx|pptx|txt|csv|tsv|md|log|json|ics|jpe?g|png)$/i;
+// ops/inbox.py의 WHOLE과 같다.
+const wholeLimit = 25 * 1024 * 1024;
+const wholeProblems: Record<string, string> = {
+  ...fileProblems,
+  hwp: "한글 파일이라 열지 못했어요. 봇의 컴퓨터에 한글 파일을 읽는 도구가 없어요. PDF나 Word로 받으면 읽을 수 있어요.",
+  unsupported:
+    "읽지 못하는 형식이에요. PDF, Word(docx), Excel(xlsx), PowerPoint(pptx), 글, 사진(jpg, png)을 읽을 수 있어요.",
+  big: "너무 커서 열지 않았어요. 25MB까지 읽을 수 있어요.",
+};
+function wholeProblem(file: { name: string; size: number }) {
+  if (/\.hwpx?$/i.test(file.name)) return "hwp";
+  if (!wholeKinds.test(file.name)) return "unsupported";
+  return file.size > wholeLimit ? "big" : "";
+}
 const unlisted =
   "그 첨부를 찾지 못했어요. 메일을 다시 확인한 뒤 물어봐 주세요.";
 const badCredentials = "네이버 메일 주소와 앱 비밀번호를 입력하세요.";
@@ -231,7 +251,8 @@ export class Mailbox {
     };
   }
   // 목록에 있는 첨부 하나를 그때 받는다. 내용과 비밀번호는 저장하지 않는다.
-  async open(id: unknown) {
+  // whole이면 풀지 않은 파일을 준다. 봇의 컴퓨터에서 읽을 때 쓴다.
+  async open(id: unknown, whole = false) {
     const file = this.db.one(
       "SELECT uid,validity,part,name,size,kind,datetime(at/1000,'unixepoch','+9 hours') receivedKST FROM mail_files WHERE id=?",
       String(id),
@@ -239,9 +260,11 @@ export class Mailbox {
     const link = this.link();
     if (!file || !link) throw new Problem(unlisted);
     const { uid, validity, receivedKST, ...wanted } = file;
+    const problems = whole ? wholeProblems : fileProblems;
     const refuse = (problem: string) =>
-      new Problem("‘" + file.name + "’ 첨부는 " + fileProblems[problem]);
-    if (fileProblems[file.kind]) throw refuse(file.kind);
+      new Problem("‘" + file.name + "’ 첨부는 " + problems[problem]);
+    const listed = whole ? wholeProblem(file) : file.kind;
+    if (problems[listed]) throw refuse(listed);
     if (this.busy)
       throw new Problem("메일을 확인 중이에요. 잠시 뒤 다시 물어봐 주세요.");
     const version = this.version;
@@ -249,8 +272,15 @@ export class Mailbox {
     try {
       const opened: Opened = await runInbox(
         this.script,
-        { ...(await this.credentials(link)), uid, validity, file: wanted },
-        8_000_000,
+        {
+          ...(await this.credentials(link)),
+          uid,
+          validity,
+          file: wanted,
+          ...(whole && { whole }),
+        },
+        // 25MB는 base64로 35MB다.
+        whole ? 36_000_000 : 8_000_000,
       );
       if (version !== this.version) throw new Problem(unlisted);
       if ("problem" in opened) {

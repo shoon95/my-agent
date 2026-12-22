@@ -501,3 +501,10 @@ describe("daily check-in dispatch restriction", () => {
     ).toEqual({ code: "daily_check_in_tool_not_allowed" });
   });
 });
+
+it("refuses a mail attachment in a run that was not offered it, whatever name the runtime emits", async () => {
+  const ctx = { ...dispatchContext(false), deps: { personalAssistantSocket: "/run/unused.sock" } };
+  expect(await applyTool(ctx as never, "open_mail_attachment", { id: "a1" }, "call-1")).toEqual({
+    error: "open_mail_attachment is not available in this run.",
+  });
+});

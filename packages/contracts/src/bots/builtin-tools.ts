@@ -92,6 +92,7 @@ export const BUILTIN_TOOL_NAMES = [
   "read_mac_mail",
   "draft_mac_mail",
   "get_current_location",
+  "open_mail_attachment",
   "read_email",
   "delete_email",
   "claim_email_address",

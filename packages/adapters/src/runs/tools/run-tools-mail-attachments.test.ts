@@ -1,0 +1,198 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import type { RequestListener } from "node:http";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { AdapterContext } from "@rakazo/adapter-kit";
+import { toolRequiresApproval, toolResultTaintsRun } from "@rakazo/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { FakeSandboxProvider } from "../../providers/computer/fake/fake-sandbox.js";
+import { openMailAttachmentTool } from "../../tools/open-mail-attachment.tool-definition.js";
+import type { RunComputerUseState, RunContext } from "../assembly/run-context.js";
+import type { ToolCall } from "./run-tool-gate.js";
+import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
+import {
+  mailAttachmentsOffered,
+  openMailAttachment,
+  removeMailAttachments,
+} from "./run-tools-mail-attachments.js";
+
+const cleanups: Array<() => Promise<unknown>> = [];
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0)) await cleanup();
+});
+
+/** A run whose private assistant answers with `answer`, on a computer that keeps files in memory. */
+async function mailRun(answer: RequestListener) {
+  const dir = await mkdtemp(path.join(tmpdir(), "mail-"));
+  const socket = path.join(dir, "context.sock");
+  const asked: unknown[] = [];
+  const service = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    asked.push([req.url, JSON.parse(body)]);
+    answer(req, res);
+  });
+  await new Promise<void>((resolve) => service.listen(socket, resolve));
+  cleanups.push(async () => {
+    service.closeAllConnections();
+    service.close();
+    await rm(dir, { recursive: true });
+  });
+  const sandbox = new FakeSandboxProvider();
+  const run = new AbortController();
+  const context = { signal: run.signal } as AdapterContext;
+  const computer = await sandbox.provision({ botId: "bot-1", homePath: "/" }, context);
+  const computerUse: RunComputerUseState = {
+    reason: "none",
+    tool: undefined,
+    screenRelease: undefined,
+  };
+  const ctx = {
+    deps: { sandbox, personalAssistantSocket: socket },
+    run: { userId: "user-1" },
+    runId: "run-1",
+    bot: { id: "bot-1" },
+    secrets: ["hunter2-secret"],
+    context,
+    state: { computerUse },
+    computer: {
+      mode: "team",
+      get: async () => {
+        computerUse.screenRelease = { computer, context, keepWarm: false };
+        return computer;
+      },
+    },
+  } as unknown as RunContext;
+  const open = (id: string) =>
+    openMailAttachment(ctx, {
+      name: "open_mail_attachment",
+      args: { id },
+      finish: async (result: unknown) => result,
+    } as unknown as ToolCall) as Promise<Record<string, unknown>>;
+  const files = async () => {
+    const found: Record<string, string> = {};
+    const signal = AbortSignal.timeout(1_000);
+    for await (const file of sandbox.exportWorkspace(computer, { signal } as AdapterContext))
+      found[file.path] = Buffer.from(file.content).toString();
+    return found;
+  };
+  return { asked, computer, computerUse, context, files, open, run, sandbox };
+}
+
+const fileAnswer =
+  (name: string, content: string | Buffer = "content"): RequestListener =>
+  (_, res) => {
+    res.writeHead(200, {
+      "x-file-name": encodeURIComponent(name),
+      "x-received-kst": "2026-12-22 09:00:00",
+    });
+    res.end(content);
+  };
+
+describe("open_mail_attachment", () => {
+  it("puts the file on the bot's computer until the attempt ends, even a stopped one", async () => {
+    const t = await mailRun(fileAnswer("hunter2-secret 계약서.PDF"));
+    const folder = "bots/bot-1/.cache/mail-attachments";
+    const keep = { path: "bots/bot-1/notes.txt", content: Buffer.from("mine") };
+    await t.sandbox.writeFile(t.computer, keep, t.context);
+    const left = { path: `${folder}/old.txt`, content: Buffer.from("left by a stopped worker") };
+    await t.sandbox.writeFile(t.computer, left, t.context);
+
+    const opened = await t.open("fc25e039d673");
+    expect(t.asked).toEqual([["/file", { account: "user-1", run: "run-1", file: "fc25e039d673" }]]);
+    expect(opened).toMatchObject({
+      receivedKST: "2026-12-22 09:00:00",
+      bytes: 7,
+      path: ".cache/mail-attachments/fc25e039d673.pdf",
+      howToRead: expect.stringContaining("pdftotext"),
+    });
+    expect(opened.name).toMatch(/계약서\.PDF$/);
+    expect(opened.name).not.toContain("hunter2");
+    await t.open("b2");
+    // What the bot makes from it to read it goes where the tool says, and goes with it.
+    const page = { path: `bots/bot-1/${opened.path}-1.png`, content: Buffer.from("page 1") };
+    await t.sandbox.writeFile(t.computer, page, t.context);
+    expect(openMailAttachmentTool.description).toContain(".cache/mail-attachments");
+    expect(opened.howToRead).toContain("with this path as its output prefix too");
+    const mine = { "bots/bot-1/notes.txt": "mine" };
+    expect(await t.files()).toEqual({
+      ...mine,
+      [`${folder}/fc25e039d673.pdf`]: "content",
+      [`${folder}/fc25e039d673.pdf-1.png`]: "page 1",
+      [`${folder}/b2.pdf`]: "content",
+    });
+    t.run.abort();
+    await removeMailAttachments({ sandbox: t.sandbox }, t.computerUse);
+    expect(await t.files()).toEqual(mine);
+  });
+
+  it("keeps the sender's name and the model's id out of the path", async () => {
+    const t = await mailRun(fileAnswer("../../.bashrc/x.sh;rm"));
+    expect(await t.open("../../a b")).toMatchObject({ path: ".cache/mail-attachments/ab" });
+  });
+
+  it("says why nothing was opened, and starts no computer for it", async () => {
+    const problem = "휴대폰에 연결하지 못해 첨부를 열지 못했어요.";
+    const answers: Array<[RequestListener, RegExp]> = [
+      [(_, res) => res.writeHead(422).end(JSON.stringify({ problem })), new RegExp(problem)],
+      [(_, res) => res.writeHead(403).end("{}"), /did not allow/],
+      // Such as a core database that did not answer the service: nobody refused anything.
+      [(_, res) => res.writeHead(503).end("{}"), /did not answer/],
+      [(_, res) => res.destroy(), /did not answer/],
+      [fileAnswer("big.pdf", Buffer.alloc(25 * 1024 * 1024 + 1)), /did not answer/],
+    ];
+    for (const [answer, error] of answers) {
+      const t = await mailRun(answer);
+      expect(await t.open("a1")).toEqual({ error: expect.stringMatching(error) });
+      expect(t.computerUse.screenRelease).toBeUndefined();
+      await removeMailAttachments({ sandbox: t.sandbox }, t.computerUse);
+    }
+    // Stopping the run ends the wait for the phone.
+    const waiting = await mailRun(() => waiting.run.abort());
+    await expect(waiting.open("a1")).rejects.toThrow(/abort/i);
+  });
+
+  it("is offered only in the owner's own chat with Chief, on a bot with a computer", () => {
+    const deps = { personalAssistantSocket: "/run/assistant.sock" };
+    const chief = {
+      bot: { name: "Chief" },
+      thread: { externalConversationId: null, sideChatOfMessageId: null },
+      conversationThread: { groupId: null },
+      messagingChannelRun: false,
+      nonOwnerChatRun: false,
+    };
+    type Records = Parameters<typeof mailAttachmentsOffered>[2];
+    const offered = (change: object = {}, trigger = "user", from: typeof deps | object = deps) =>
+      mailAttachmentsOffered(from, { trigger }, { ...chief, ...change } as unknown as Records);
+    expect(offered()).toBe(true);
+    expect(offered({}, "user", {})).toBe(false);
+    expect(offered({}, "routine")).toBe(false);
+    for (const change of [
+      { bot: { name: "Helper" } },
+      { conversationThread: { groupId: "group-1" } },
+      { thread: { externalConversationId: "slack-1", sideChatOfMessageId: null } },
+      { thread: { externalConversationId: null, sideChatOfMessageId: "message-1" } },
+      { messagingChannelRun: true },
+      { nonOwnerChatRun: true },
+    ])
+      expect(offered(change), JSON.stringify(change)).toBe(false);
+
+    const names = (options: { mailAttachments?: boolean; computerAvailable?: boolean }) =>
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: false,
+        groupId: null,
+        trigger: "user",
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        ...options,
+      }).map((tool) => tool.name);
+    const tool = "open_mail_attachment";
+    expect(names({ mailAttachments: true })).toContain(tool);
+    expect(names({})).not.toContain(tool);
+    expect(names({ mailAttachments: true, computerAvailable: false })).not.toContain(tool);
+    // It asks for no approval itself, and what it brings in is another person's words.
+    expect(toolRequiresApproval(tool, false)).toBe(false);
+    expect(toolResultTaintsRun(tool)).toBe(true);
+  });
+});

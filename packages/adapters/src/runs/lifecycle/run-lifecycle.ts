@@ -50,6 +50,7 @@ import {
 } from "../assembly/run-computer.js";
 import type { RunComputerUseState, RunLeaseState } from "../assembly/run-context.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
+import { removeMailAttachments } from "../tools/run-tools-mail-attachments.js";
 import type { TakeoverResumeCheckpoint } from "../turn/takeover-resume.js";
 import { continueRunClaimFence, TAKEOVER_RESUME_CHECKPOINTS } from "../turn/takeover-resume.js";
 import { wakeRun } from "../wakeups/wake-run.js";
@@ -717,6 +718,7 @@ export async function finishRunAttempt(
   if (await runEndedForThisWorker(deps.prisma, { runId, leaseOwner: workerId })) {
     endRunConnectorState(runId);
   }
+  await removeMailAttachments(deps, computerUse);
   if (!lease.retainComputer) {
     if (computerUse.screenRelease) {
       const releaseContext = computerUse.screenRelease.keepWarm

@@ -134,6 +134,8 @@ export interface RunRuntimeEnv extends PipedreamEnvironmentValues, DigitalOceanE
   inboundEmailDomain: string | undefined;
   /** The web app's origin; an ask sent to a chat app links to the bot's chat there. */
   webOrigin: string;
+  /** The private assistant service's Unix socket (PERSONAL_ASSISTANT_SOCKET); see personalContext. */
+  personalAssistantSocket: string | undefined;
   /** Optional integrations.sh-compatible catalog base URL. */
   integrationsCatalogUrl?: string;
 }
@@ -173,6 +175,7 @@ export function runRuntimeEnvFromProcess(source: NodeJS.ProcessEnv): RunRuntimeE
     workspaceSaveLimits: workspaceSaveLimits(source),
     inboundEmailDomain: source.INBOUND_EMAIL_DOMAIN?.trim().toLowerCase() || undefined,
     webOrigin: webOriginFromEnv(source),
+    personalAssistantSocket: source.PERSONAL_ASSISTANT_SOCKET?.trim() || undefined,
     integrationsCatalogUrl: source.INTEGRATIONS_CATALOG_URL?.trim() || undefined,
   };
 }
@@ -302,6 +305,7 @@ type SetByRunRuntime =
   | "phoneCallRingSeconds"
   | "phoneCallCooldownMinutes"
   | "inboundEmailDomain"
+  | "personalAssistantSocket"
   | "maxUploadSizeBytes"
   | "maxAttachmentsPerMessage"
   | "messaging"
@@ -418,6 +422,7 @@ export function createRunRuntime(
     phoneCallRingSeconds: env.phoneCallRingSeconds,
     phoneCallCooldownMinutes: env.phoneCallCooldownMinutes,
     inboundEmailDomain: env.inboundEmailDomain,
+    personalAssistantSocket: env.personalAssistantSocket,
     messaging: messaging
       ? {
           ...createMessagingContextLoader(deps.prisma),

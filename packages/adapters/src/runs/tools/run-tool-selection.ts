@@ -46,6 +46,7 @@ import {
 } from "../../tools/builtin-memory.tool-definition.js";
 import { scheduleCreateWithTeammates } from "../../tools/builtin-work.tool-definition.js";
 import { uniquifyInstalledToolName } from "../../tools/lazy-tool-catalog.js";
+import { OPEN_MAIL_ATTACHMENT } from "../../tools/open-mail-attachment.tool-definition.js";
 import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
@@ -74,6 +75,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   GET_TEAM_CHAT_MESSAGE_LINK,
   READ_USAGE,
   ROUTINE_ITEMS_TOOL,
+  OPEN_MAIL_ATTACHMENT,
   "read_email",
   "list_calendars",
   "list_calendar_events",
@@ -307,6 +309,8 @@ export function selectBuiltinToolsForRun(options: {
   /** One of their paired phones lets bots read its app usage. */
   macApps?: boolean;
   phoneAppUsage?: boolean;
+  /** The owner's own chat with Chief, with the private assistant (see mailAttachmentsOffered). */
+  mailAttachments?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -422,6 +426,7 @@ export function selectBuiltinToolsForRun(options: {
         !options.voiceCall) ||
         !MAC_APP_NAMES.has(tool.name)) &&
       (options.phoneAppUsage || tool.name !== PHONE_APP_USAGE_TOOL) &&
+      (options.mailAttachments || tool.name !== OPEN_MAIL_ATTACHMENT) &&
       (options.routineItemsEnabled || tool.name !== ROUTINE_ITEMS_TOOL) &&
       ((options.phoneCallsEnabled && ownChatRun && !options.voiceCall) ||
         tool.name !== "call_user") &&
@@ -560,6 +565,7 @@ export const COMPUTER_TOOL_NAMES: ReadonlySet<string> = new Set([
   "attach_file",
   "render_plot",
   "request_takeover",
+  OPEN_MAIL_ATTACHMENT,
 ]);
 
 export function filterPageBrowserTools<T extends { name: string }>(

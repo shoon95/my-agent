@@ -103,6 +103,8 @@ export interface RunComputerUseState {
   tool: string | undefined;
   /** Set once the computer started, so cleanup releases its screen. */
   screenRelease: ScreenRelease | undefined;
+  /** Where this attempt put opened mail attachments, removed when it ends. */
+  mailAttachments?: string;
 }
 
 export interface ReplyState {

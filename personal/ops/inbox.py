@@ -23,6 +23,8 @@ KINDS = {
     **dict.fromkeys((".jpg", ".jpeg", ".png"), "image"),
 }
 LIMITS = {"text": 1_000_000, "image": 5_000_000}
+# 봇의 컴퓨터에서 읽을 파일은 풀지 않고 넘긴다. 상한은 앱의 파일 첨부와 같다.
+WHOLE = 25 * 1024 * 1024
 TEXT_CHARS = 50_000
 PIXELS = 50_000_000
 # 열 개만 보여 준다. 하나 더 찾아 두면 더 있다는 것을 알 수 있다.
@@ -164,7 +166,10 @@ def attachments(structure):
         kind = KINDS.get("".join(name.lower().rpartition(".")[1:]), "unsupported")
         if size > LIMITS.get(kind, size):
             kind = "big"
-        name = name[:120] or "이름 없는 파일"
+        # 여는 쪽은 이름의 끝으로 형식을 안다. 긴 이름은 가운데를 줄인다.
+        if len(name) > 120:
+            name = name[:109] + "…" + name[-10:]
+        name = name or "이름 없는 파일"
         file = {"part": at or "1", "name": name, "size": size, "kind": kind}
         found.append((file, encoding, dict(pairs(node[2])).get("charset")))
     return found
@@ -217,8 +222,11 @@ def dimensions(data):
     return 0, 0
 
 
-def attachment(box, uid, wanted):
-    """목록에 있던 첨부 하나의 내용을 준다. 열 수 없으면 이유만 준다."""
+def attachment(box, uid, wanted, whole=False):
+    """목록에 있던 첨부 하나의 내용을 준다. 열 수 없으면 이유만 준다.
+
+    whole이면 형식을 보지 않고 그대로 준다. 받을 형식은 부르는 쪽이 먼저 고른다.
+    """
     found = items(checked(box.uid("FETCH", uid, LISTED))).get(b"BODYSTRUCTURE")
     for file, encoding, charset in attachments(found) if found else []:
         if file == wanted:
@@ -226,10 +234,11 @@ def attachment(box, uid, wanted):
     else:
         return {"problem": "gone"}
     kind = file["kind"]
-    if kind not in LIMITS:
+    limit = WHOLE if whole else LIMITS.get(kind)
+    if limit is None:
         return {"problem": kind}
     # 적힌 크기가 틀려도 상한을 넘겼다고 알 만큼까지만 받는다.
-    most = LIMITS[kind] * 78 // PACKED.get(encoding, 78) + 1
+    most = limit * 78 // PACKED.get(encoding, 78) + 1
     item = f"(BODY.PEEK[{file['part']}]<0.{most}>)"
     answer = items(checked(box.uid("FETCH", uid, item)), most + STRUCTURE)
     data = next((v or b"" for k, v in answer.items() if k.startswith(b"BODY[")), None)
@@ -242,8 +251,10 @@ def attachment(box, uid, wanted):
             data = base64.b64decode(data)
         elif encoding == b"quoted-printable":
             data = quopri.decodestring(data)
-        if len(data) > LIMITS[kind]:
+        if len(data) > limit:
             return {"problem": "big"}
+        if whole:
+            return {"data": base64.b64encode(data).decode()}
         if kind == "text":
             text = decoded(data, charset)
             if "\0" in text:
@@ -273,7 +284,8 @@ def fetch(config, client=imaplib.IMAP4_SSL):
         if "file" in config:
             if config["validity"] != validity:
                 return {"problem": "gone"}
-            return attachment(box, config["uid"], config["file"])
+            whole = config.get("whole", False)
+            return attachment(box, config["uid"], config["file"], whole)
         needle = config.get("query", "")
         if needle:
             # imaplib sends the search literal after the server continuation.
