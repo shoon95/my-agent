@@ -4875,6 +4875,10 @@ msgstr "Control apps by voice with Live, or select part of the screen with Point
 msgid "Conversations"
 msgstr "Conversations"
 
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "What you say in chats is saved there, which may include your health or religion."
+msgstr "What you say in chats is saved there, which may include your health or religion."
+
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Conversations, names and searches are sent to store and recall context."
 msgstr "Conversations, names and searches are sent to store and recall context."

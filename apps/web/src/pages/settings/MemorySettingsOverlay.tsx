@@ -325,6 +325,11 @@ export function MemoryProviderSettings({
                   An external memory service for storing and recalling context across chats.
                 </Trans>
               </p>
+              <p className="mt-2 text-body-sm text-muted-foreground">
+                <Trans>
+                  What you say in chats is saved there, which may include your health or religion.
+                </Trans>
+              </p>
               <ProviderSettingsForm
                 key={descriptor.id}
                 fields={descriptor.fields}

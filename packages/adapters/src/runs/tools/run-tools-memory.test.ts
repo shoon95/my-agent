@@ -277,6 +277,85 @@ describe("remembering in another private memory document", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  const save = (args: Record<string, unknown>) => {
+    const saveSemantic = vi.fn(async () => ({ ok: true }));
+    const result = memoryTools.save_memory!(
+      { secrets: [], bot: { id: "bot-1" }, memory: { semantic: { save: saveSemantic } } } as never,
+      { args, finish: (value: unknown) => value } as never,
+    );
+    return { saveSemantic, result };
+  };
+  /** An answer the bot can act on, without the value it is about. */
+  const expectRefusal = async (result: unknown, value: string) => {
+    const answer = (await result) as { error?: string };
+    expect(answer.error).toMatch(/^Nothing was saved\. /);
+    expect(JSON.stringify(answer)).not.toContain(value);
+  };
+
+  it.each([
+    ["M12345678", "딸 여권번호는 M12345678"],
+    ["M123A4567", "Passport M123A4567, expires 2031"],
+    ["4111 1111 1111 1111", "Pays with card 4111 1111 1111 1111"],
+    ["11-22-333333-44", "운전면허 11-22-333333-44"],
+    ["110-123-456789", "월급 계좌: 신한은행 110-123-456789"],
+  ])("keeps %s only when the user asked for it", async (value, content) => {
+    const unasked = remember({ operations: [{ action: "add", content }] }, []);
+    await expectRefusal(unasked.result, value);
+    expect(unasked.memory.commit).not.toHaveBeenCalled();
+    const unaskedSave = save({ content });
+    await expectRefusal(unaskedSave.result, value);
+    expect(unaskedSave.saveSemantic).not.toHaveBeenCalled();
+
+    const asked = remember({ operations: [{ action: "add", content, asked: true }] }, []);
+    await expect(asked.result).resolves.toEqual({ ok: true });
+    expect(asked.memory.commit).toHaveBeenCalledWith(
+      expect.objectContaining({ content: expect.stringContaining(value) }),
+      {},
+    );
+    const askedSave = save({ content, asked: true });
+    await expect(askedSave.result).resolves.toEqual({ ok: true });
+    expect(askedSave.saveSemantic).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["2580*", "현관 비밀번호: 2580*"],
+    ["Lantern-2290", "Home Wi-Fi password is Lantern-2290"],
+    ["000101-3000008", "주민번호 000101-3000008"],
+    ["9f8e7d6c5b4a39281706", "API key: 9f8e7d6c5b4a39281706"],
+  ])("never keeps %s, and points to the Vault", async (value, content) => {
+    const { memory, result } = remember(
+      {
+        operations: [
+          { action: "add", content: "Moved to Pangyo" },
+          { action: "add", content, asked: true },
+        ],
+      },
+      [],
+    );
+    await expectRefusal(result, value);
+    expect(((await result) as { error: string }).error).toContain("request_secret");
+    expect(memory.commit).not.toHaveBeenCalled();
+    const { saveSemantic, result: saved } = save({ content, asked: true });
+    await expectRefusal(saved, value);
+    expect(saveSemantic).not.toHaveBeenCalled();
+  });
+
+  it("still edits an entry whose number was saved before", async () => {
+    const saved = "여권번호 M12345678, 만료 2027\n현관 비밀번호: ab&<12>cd\n";
+    const { memory, result } = remember(
+      {
+        operations: [
+          { action: "replace", old_text: "만료 2027", content: "여권번호 M12345678, 만료 2031" },
+          // As the bot reads it: what it is shown is escaped.
+          { action: "replace", old_text: "현관", content: "집 현관 비밀번호: ab&amp;&lt;12&gt;cd" },
+        ],
+      },
+      [{ path: "MEMORY.md", content: saved, revision: 1 }],
+    );
+    await expect(result).resolves.toEqual({ ok: true });
+    expect(memory.commit).toHaveBeenCalledOnce();
+  });
+
   it("edits one entry and leaves the rest of the document", async () => {
     const { memory, result } = remember(
       {
