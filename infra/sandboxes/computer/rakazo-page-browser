@@ -2023,7 +2023,7 @@ PURCHASE_HELPERS = r"""
       // Final only on a page that shows what it charges.
       counts: labels(`${NOT}${DEAL}\\s*(?:${SEAL}|${STEP})?(?:[^가-힣]|${REST})*$`),
       // "이체하시겠습니까?", and the button that says yes to it.
-      question: new RegExp(`(?:${DEAL}|예매|발권|충전|후원|기부|출금|환전|매수)${ASKS}|보낼까요|보내시겠`),
+      question: new RegExp(`(?:${DEAL}|예매|발권|충전|후원|기부|출금|환전|매수)${ASKS}|${FREE}(?:보낼까요|보내시겠)`),
       // Joining may be free, so this asks about a payment only beside a price.
       joins: new RegExp(`(?:구독|가입)(?<=${FREE}..)${ASKS}`),
       yes: /^[^가-힣]*(?:확인|예|네|진행|계속)(?:하기|할게요|합니다)?(?![가-힣])(?!.*(?:취소|나중|닫기))/,
@@ -2078,12 +2078,13 @@ PURCHASE_HELPERS = r"""
   };
   // What a Korean label says, part by part and then whole, since a note beside "결제" does not unsay it. In each
   // part spaced-out letters are joined ("결 제"), the price is a bare "₩", and notes in brackets after a word are
-  // out, but not a count, as in "주문 (3)".
+  // out, but not a count, as in "주문 (3)", or the price.
   function koreanTexts(words, el) {
     const parts = String(el.innerText || "").replace(/\n+(?=[^\p{L}\n]*(?:\n|$))/gu, " ").split(/[\n|•–—]/);
     return [...parts, ...words].map((text) => tidy(text).normalize("NFKC").replace(/\u00AD/g, "")).filter(inKorean)
       .map((text) => text.replace(/(?<![가-힣])[가-힣](?: [가-힣](?![가-힣]))+/g, (letters) => letters.replaceAll(" ", ""))
-        .replace(LABEL_PRICE, "₩").replace(/(?<=[가-힣]\s*)[(\[](?!\s*[\d,+]+\s*[개건]?\s*[)\]])[^)\]]*[)\]]/g, " "));
+        .replace(LABEL_PRICE, "₩").replace(/(?<=[가-힣]\s*)[(\[](?!\s*[\d,+]+\s*[개건]?\s*[)\]])[^)\]]*[)\]]/g,
+          (note) => (note.includes("₩") ? " ₩ " : " ")));
   }
   // A choice of how to pay or what to see, not a step.
   const isChoice = (el) => !submittedForm(el) && (el.hasAttribute("aria-pressed")
@@ -2128,12 +2129,14 @@ PURCHASE_HELPERS = r"""
   const NUMBER = "[.,]*\\d(?:[\\d.,]|[ \\u00a0\\u202f](?=\\d{3}))*";
   const MONEY = new RegExp(`(?:[$€£₪¥]\\s?${NUMBER}|${NUMBER}\\s?(?:[$€£₪¥]|USD|EUR|GBP|ILS|NIS|ש"ח|ש״ח)|(?:USD|EUR|GBP|ILS|NIS)\\s?${NUMBER})`, "gi");
   const TOTAL = /(?<!sub)total|amount due|balance due|to pay|you pay|סה[״"'׳]?כ|סך[\s-]*הכל|לתשלום/i;
+  // An amount without the end of its sentence, "29,900 원." as "29,900원".
+  const trimAmount = (amount) => amount.replace(/[.,\s]+$/, "").replace(/\s+원$/, "원").slice(0, 40);
   const moneyIn = (text, money = MONEY) => {
     const value = String(text);
     if (value.length > 1000) return "?";
     const found = value.match(money);
     if (found?.length > 1) return "?";
-    return found ? found[0].replace(/[.,\s]+$/, "").replace(/\s+원$/, "원").slice(0, 40) : "";
+    return found ? trimAmount(found[0]) : "";
   };
   // Amounts in won, large units included: "29,900원", "2만 9,900원", "₩29,900", "29,900 KRW". 원 counts as the
   // currency, not as the start of a word such as 원피스; "2 900원" is one number or two, so it reads as none.
@@ -2218,7 +2221,7 @@ PURCHASE_HELPERS = r"""
       && /^[^\p{L}\d]*.*(?:\d|무료|면제|없음)/u.test(after);
     // "3,000원 할인" is not the total, but "45,800원 할인 3,000원" goes on to the next line of the sum.
     if (/^ *(?:부터|까지|(?:할인|적립|쿠폰|포인트)(?![^\p{L}\d]*[\d₩￦]))/u.test(after) || another || split) return "";
-    return found[1].replace(/\s+원$/, "원").slice(0, 40);
+    return trimAmount(found[1]);
   }
   // The amount a Korean page names as this order's, from the most exact name it uses; null when it uses none. A
   // name with words of its own before it, as in "포인트 결제금액", is a part of the order or an advert: its amount
