@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import type { Routine, RoutineEventTrigger } from "@rakazo/contracts";
-import { formatCron, formatRoutineEnd } from "@rakazo/core";
+import { formatCron, formatMinorAmount, formatRoutineEnd } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
 import { dateLocaleForUi, getActiveUiLocale } from "../i18n/i18n";
@@ -23,8 +23,14 @@ export function routineWebTriggers(
           },
         ]
       : []),
-    ...(routine.watch ? [{ key: "watch" as const, label: t`When something changes` }] : []),
+    ...(routine.watch ? [{ key: "watch" as const, label: watchLabel(routine.watch) }] : []),
   ];
+}
+
+function watchLabel({ maxPrice }: NonNullable<Routine["watch"]>): string {
+  if (!maxPrice) return t`When something changes`;
+  const price = formatMinorAmount(maxPrice.amount, maxPrice.currency, dateLocaleForUi());
+  return t`When the price is ${price} or less`;
 }
 
 const EVENT_TRIGGER: Partial<Record<RoutineWebTrigger, RoutineEventTrigger>> = {
@@ -102,6 +108,45 @@ export function routineRowLabel(routine: Routine): string {
   return routine.active
     ? t`${ph({ name: routine.name })}, On`
     : t`${ph({ name: routine.name })}, Off`;
+}
+
+/**
+ * When a price watch last checked its page and what it saw there, in no words of the page's own.
+ * Null before a first check, as after its price changes.
+ */
+export function priceCheckText({ watch, watchState }: Routine): string | null {
+  if (!watch?.maxPrice || !watchState) return null;
+  const checkedAt = new Date(watchState.checkedAt).toLocaleString(dateLocaleForUi(), {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return t`Last check ${checkedAt}: ${seenPrice(watchState, watch.maxPrice.currency)}`;
+}
+
+function seenPrice(
+  { outcome, detail, restock }: NonNullable<Routine["watchState"]>,
+  wanted: string,
+): string {
+  // A failed check keeps what an earlier one saw, so only its reason is about this check.
+  const seen = outcome === "failed" ? undefined : restock;
+  const price =
+    seen?.amount && formatMinorAmount(seen.amount.amount, seen.amount.currency, dateLocaleForUi());
+  if (seen?.availability === "unavailable") return t`Out of stock` + (price ? `, ${price}` : "");
+  if (price && seen?.amount?.currency === wanted) return price;
+
+  const reason = (outcome === "failed" && detail) || "";
+  const page = /^(?:Product page check returned status (\d+)|Could not check the product page)\.$/;
+  const closed = page.exec(reason);
+  if (closed) return t`Could not open the product page` + (closed[1] ? ` (${closed[1]})` : "");
+  const other = seen?.amount?.currency ?? /: it is in ([A-Z]{3}), not /.exec(reason)?.[1];
+  if (other) {
+    const currency = other.toUpperCase();
+    return t`The page only shows a price in ${currency}, so it could not be compared`;
+  }
+  if (reason && !reason.startsWith("Could not compare the price on this page:")) return reason;
+  return t`Could not read a price on the page`;
 }
 
 /** The device's IANA time zone, or undefined when the runtime can't tell. */

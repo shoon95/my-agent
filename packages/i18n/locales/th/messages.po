@@ -2245,6 +2245,7 @@ msgid "Always open {site}"
 msgstr "เปิด {site} เสมอ"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Amount"
@@ -5955,6 +5956,10 @@ msgstr "เปิดการตั้งค่าความปลอดภั
 msgid "Could not open the bot"
 msgstr "เปิดบอทไม่สำเร็จ"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not open the product page"
+msgstr "เปิดหน้าสินค้าไม่สำเร็จ"
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not open the sign-in page. Try again."
 msgstr "เปิดหน้าเข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง"
@@ -6036,6 +6041,10 @@ msgstr "เชื่อมต่อเซิร์ฟเวอร์ไม่ส
 #: apps/web/src/pages/model-settings/use-model-connection-form.ts
 msgid "Could not reach this model server"
 msgstr "เชื่อมต่อเซิร์ฟเวอร์โมเดลนี้ไม่สำเร็จ"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not read a price on the page"
+msgstr "อ่านราคาในหน้านี้ไม่สำเร็จ"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Could not read the server update status"
@@ -8359,6 +8368,7 @@ msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "ป้อนจำนวนเต็มตั้งแต่ 1 ถึง 1000 สำหรับขีดจำกัดรูปภาพ"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/lib/routines/watch-price.ts
 msgid "Enter an amount"
 msgstr "ป้อนจำนวนเงิน"
 
@@ -10120,7 +10130,9 @@ msgstr "การวางข้อความยาว"
 msgid "Large text pasted inline"
 msgstr "ข้อความยาวถูกวางในเนื้อหาแล้ว"
 
+#. placeholder {0}: seenPrice(watchState, watch.maxPrice.currency)
 #. placeholder {0}: state.detail
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: {0}"
 msgstr "ตรวจสอบล่าสุด {checkedAt}: {0}"
@@ -12834,6 +12846,7 @@ msgid "Other model…"
 msgstr "โมเดลอื่น…"
 
 #: apps/mobile/components/thread/products-block.tsx
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Out of stock"
@@ -17307,6 +17320,10 @@ msgstr "เจ้าของอาจปิดลิงก์นี้หรื
 msgid "The page and selected comment are sent to draft a revision."
 msgstr "เพจและความคิดเห็นที่เลือกจะถูกส่งเพื่อร่างฉบับแก้ไข"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "The page only shows a price in {currency}, so it could not be compared"
+msgstr "หน้านี้แสดงราคาเป็น {currency} เท่านั้น จึงเปรียบเทียบไม่ได้"
+
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The provider couldn't serve the model selected for this bot."
 msgstr "ผู้ให้บริการไม่สามารถให้บริการโมเดลที่เลือกไว้สำหรับบอทนี้ได้"
@@ -17819,6 +17836,10 @@ msgstr "คำขอนี้ใหญ่เกินไปสำหรับโ
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "ลิงก์รีเซ็ตนี้ไม่ถูกต้องหรือหมดอายุแล้ว"
+
+#: apps/mobile/lib/routines/watch-price.ts
+msgid "This routine changed. Close this and check it."
+msgstr "รูทีนนี้มีการเปลี่ยนแปลง ปิดหน้าต่างนี้แล้วตรวจสอบ"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "This routine checks a connected service for new events and runs when it finds a match."
@@ -19267,6 +19288,10 @@ msgstr "เมื่อทำเสร็จหรือต้องการข
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "When something changes"
 msgstr "เมื่อมีการเปลี่ยนแปลง"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "When the price is {price} or less"
+msgstr "เมื่อราคาไม่เกิน {price}"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx

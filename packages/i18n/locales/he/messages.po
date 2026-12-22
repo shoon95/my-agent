@@ -2251,6 +2251,7 @@ msgid "Always open {site}"
 msgstr "תמיד לפתוח את {site}"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Amount"
@@ -5961,6 +5962,10 @@ msgstr "לא ניתן היה לפתוח את הגדרות האבטחה. אפשר
 msgid "Could not open the bot"
 msgstr "לא ניתן לפתוח את הבוט"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not open the product page"
+msgstr "לא ניתן לפתוח את עמוד המוצר"
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not open the sign-in page. Try again."
 msgstr "לא ניתן היה לפתוח את דף ההתחברות. אפשר לנסות שוב."
@@ -6042,6 +6047,10 @@ msgstr "אין גישה לשרת"
 #: apps/web/src/pages/model-settings/use-model-connection-form.ts
 msgid "Could not reach this model server"
 msgstr "לא ניתן להגיע לשרת המודלים הזה"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not read a price on the page"
+msgstr "לא ניתן לקרוא מחיר בעמוד"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Could not read the server update status"
@@ -8365,6 +8374,7 @@ msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "יש להזין מספר שלם בין 1 ל-1000 עבור מגבלת התמונות."
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/lib/routines/watch-price.ts
 msgid "Enter an amount"
 msgstr "יש להזין סכום"
 
@@ -10126,7 +10136,9 @@ msgstr "הדבקה גדולה"
 msgid "Large text pasted inline"
 msgstr "טקסט גדול הודבק בתוך ההודעה"
 
+#. placeholder {0}: seenPrice(watchState, watch.maxPrice.currency)
 #. placeholder {0}: state.detail
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: {0}"
 msgstr "בדיקה אחרונה {checkedAt}: {0}"
@@ -12840,6 +12852,7 @@ msgid "Other model…"
 msgstr "מודל אחר…"
 
 #: apps/mobile/components/thread/products-block.tsx
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Out of stock"
@@ -17313,6 +17326,10 @@ msgstr "ייתכן שהבעלים כיבה את הקישור או מחק את ה
 msgid "The page and selected comment are sent to draft a revision."
 msgstr "הדף והתגובה שנבחרה נשלחים כדי לנסח גרסה חדשה."
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "The page only shows a price in {currency}, so it could not be compared"
+msgstr "בעמוד מופיע מחיר רק ב-{currency}, ולכן לא ניתן להשוות"
+
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The provider couldn't serve the model selected for this bot."
 msgstr "הספק לא הצליח לספק את המודל שנבחר לבוט הזה."
@@ -17825,6 +17842,10 @@ msgstr "הבקשה הזו גדולה מדי עבור המודל. אפשר לשל
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "קישור האיפוס אינו תקין או שפג תוקפו"
+
+#: apps/mobile/lib/routines/watch-price.ts
+msgid "This routine changed. Close this and check it."
+msgstr "הרוטינה הזו השתנתה. יש לסגור את החלון ולבדוק אותה."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "This routine checks a connected service for new events and runs when it finds a match."
@@ -19273,6 +19294,10 @@ msgstr "כשהוא מסיים או זקוק לקלט"
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "When something changes"
 msgstr "כשמשהו משתנה"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "When the price is {price} or less"
+msgstr "כשהמחיר {price} או פחות"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx

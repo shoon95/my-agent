@@ -2251,6 +2251,7 @@ msgid "Always open {site}"
 msgstr "{site} 항상 열기"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Amount"
@@ -5961,6 +5962,10 @@ msgstr "보안 설정을 열지 못했습니다. 다시 시도해 주세요."
 msgid "Could not open the bot"
 msgstr "Bot을 열지 못했습니다"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not open the product page"
+msgstr "상품 페이지를 열지 못했어요"
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not open the sign-in page. Try again."
 msgstr "로그인 페이지를 열지 못했습니다. 다시 시도해 주세요."
@@ -6042,6 +6047,10 @@ msgstr "서버에 연결할 수 없습니다"
 #: apps/web/src/pages/model-settings/use-model-connection-form.ts
 msgid "Could not reach this model server"
 msgstr "이 모델 서버에 연결할 수 없습니다"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not read a price on the page"
+msgstr "페이지에서 가격을 읽지 못했어요"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Could not read the server update status"
@@ -8365,6 +8374,7 @@ msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "이미지 한도는 1에서 1000 사이의 정수로 입력하세요."
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/lib/routines/watch-price.ts
 msgid "Enter an amount"
 msgstr "금액을 입력하세요"
 
@@ -10126,7 +10136,9 @@ msgstr "긴 텍스트 붙여넣기"
 msgid "Large text pasted inline"
 msgstr "긴 텍스트를 본문에 붙여넣었습니다"
 
+#. placeholder {0}: seenPrice(watchState, watch.maxPrice.currency)
 #. placeholder {0}: state.detail
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: {0}"
 msgstr "마지막 확인 {checkedAt}: {0}"
@@ -12840,6 +12852,7 @@ msgid "Other model…"
 msgstr "다른 모델 직접 입력…"
 
 #: apps/mobile/components/thread/products-block.tsx
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Out of stock"
@@ -17313,6 +17326,10 @@ msgstr "소유자가 링크를 끄거나 페이지를 삭제했을 수 있습니
 msgid "The page and selected comment are sent to draft a revision."
 msgstr "수정본 초안을 만들기 위해 페이지와 선택한 댓글이 전송됩니다."
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "The page only shows a price in {currency}, so it could not be compared"
+msgstr "페이지에 {currency} 가격만 있어서 비교하지 못했어요"
+
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The provider couldn't serve the model selected for this bot."
 msgstr "제공업체가 이 봇에 선택된 모델을 제공하지 못했습니다."
@@ -17825,6 +17842,10 @@ msgstr "이 요청은 모델이 처리하기에 너무 큽니다. 보내는 내�
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "이 재설정 링크는 유효하지 않거나 만료되었습니다"
+
+#: apps/mobile/lib/routines/watch-price.ts
+msgid "This routine changed. Close this and check it."
+msgstr "그사이 자동 실행이 바뀌었어요. 창을 닫고 확인해 주세요."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "This routine checks a connected service for new events and runs when it finds a match."
@@ -19273,6 +19294,10 @@ msgstr "작업을 완료하거나 입력이 필요할 때"
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "When something changes"
 msgstr "변경이 있을 때"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "When the price is {price} or less"
+msgstr "가격이 {price} 이하일 때"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
