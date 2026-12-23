@@ -128,6 +128,14 @@ describePostgres("what a cleared chat's runs kept of it (PostgreSQL)", () => {
         reviewReason: null,
       });
     expect(await prisma.run.count({ where: { id: { in: [run.id, helper.id] } } })).toBe(2);
+    // An agent CLI's session from before the clear is known by the older generation.
+    const threads = { id: { in: [chat.threadId, helperThread.id] } };
+    expect(
+      await prisma.thread.findMany({
+        where: threads,
+        select: { historyCompactionGeneration: true },
+      }),
+    ).toEqual([{ historyCompactionGeneration: 1 }, { historyCompactionGeneration: 1 }]);
   });
 
   it("leaves another chat of the same bot alone", async () => {

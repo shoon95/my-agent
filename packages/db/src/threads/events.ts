@@ -400,7 +400,7 @@ export async function clearThread(
     await tx.event.deleteMany({ where: cleared });
     await clearRunContent(tx, ownThreadIds);
     await tx.thread.updateMany({
-      where: { id: { in: helperThreadIds }, historyCompactionSummary: { not: null } },
+      where: { id: { in: helperThreadIds } },
       data: { historyCompactionSummary: null, historyCompactionGeneration: { increment: 1 } },
     });
     if (thread.nextMessageSeq > 0) {

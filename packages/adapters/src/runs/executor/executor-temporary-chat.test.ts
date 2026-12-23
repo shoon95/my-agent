@@ -246,6 +246,11 @@ describe("임시 표시가 없는 대화", () => {
     ]);
   });
 
+  it("대화를 몇 번 비웠는지 모델 쪽에 알려, 비우기 전 세션을 잇지 않게 한다", async () => {
+    const { request } = await answerIn({ botId: "bot-1", historyCompactionGeneration: 3 });
+    expect(request?.threadGeneration).toBe(3);
+  });
+
   it("실패한 까닭을 전처럼 로그에 적는다", async () => {
     expect((await answerIn(SIDE_CHAT, fails)).logs).toContain(WORD);
   });

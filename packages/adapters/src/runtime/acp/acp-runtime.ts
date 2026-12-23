@@ -248,7 +248,10 @@ async function runAcpTurn(
   const claimed = owner === "chat" || owner === "routine";
   // Taken as the turn starts: only replies written before then can be in its history.
   const includeOwnReplies = claimed && takeReplyElsewhere(key);
-  const known = claimed ? findSession(key) : undefined;
+  const kept = claimed ? findSession(key) : undefined;
+  // It still holds what was removed from the chat, so the bot would go on remembering it.
+  const outdated = kept && kept.threadGeneration !== request.threadGeneration ? kept : undefined;
+  const known = outdated ? undefined : kept;
   // The model the CLI runs must see images too: a separate computer-use model, which a run may also
   // have, is not one this runtime switches to.
   const seesImages = agentCliModelSeesImages(descriptor, request.model.id);
@@ -544,6 +547,7 @@ async function runAcpTurn(
     const current: AgentSession = session ?? {
       id: activeSessionId,
       cwd,
+      threadGeneration: request.threadGeneration,
       seen: new Set(),
       imaged: new Map(),
       context: new Set(),
@@ -725,11 +729,13 @@ async function runAcpTurn(
           reportUsage(request, descriptor, (settled as Update | undefined)?.usage, push),
         );
       }
-      // A helper's or a parallel turn's session, or one never kept, is removed however the turn ended.
-      if (retention !== "cached" && sessionId && endSession) {
-        const ending = bestEffort(
-          "Remove the agent CLI's helper session",
-          connection.request(endSession, { sessionId }),
+      // A helper's or a parallel turn's session, or one never kept, is removed however the turn
+      // ended, and so is the chat's own from before messages were removed.
+      const ended = [outdated?.id, retention === "cached" ? undefined : sessionId].filter(Boolean);
+      if (ended.length && endSession) {
+        const removing = ended.map((id) => connection!.request(endSession!, { sessionId: id }));
+        const ending = Promise.all(
+          removing.map((removed) => bestEffort("Remove an agent CLI's ended session", removed)),
         );
         const waited = new AbortController();
         await Promise.race([ending, abortableDelay(CANCEL_GRACE_MS, waited.signal)]);
