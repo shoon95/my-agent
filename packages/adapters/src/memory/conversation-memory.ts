@@ -24,6 +24,7 @@ import {
 } from "../runs/lifecycle/user-progress.js";
 import { warnMemoryAccountRefused } from "./memory-failures.js";
 import type { MemoryProviderResolver } from "./memory-provider-factory.js";
+import { hideFromMemory } from "./sensitive-memory.js";
 
 /** A person or another bot talking to the bot; routines, webhooks and channels are not. */
 export const CONVERSATION_MEMORY_TRIGGERS: ReadonlySet<string> = new Set([
@@ -95,7 +96,11 @@ function capConversationWindow(messages: SaidMessage[]): SaidMessage[] {
       const text = conversationText(message);
       return {
         ...message,
-        text: { ...text, content: excerpt(text.content, MAX_CONVERSATION_MESSAGE_CHARS) },
+        // The service is given it hidden, but a cut could leave part of a number no one can tell.
+        text: {
+          ...text,
+          content: excerpt(hideFromMemory(text.content), MAX_CONVERSATION_MESSAGE_CHARS),
+        },
       };
     })
     .filter((message) => message.text.content.length > 0)
@@ -222,6 +227,7 @@ export async function retainRunConversation(
     where: { id: run.threadId },
     select: { botId: true, groupId: true, spaceId: true, historyCompactionGeneration: true },
   });
+  // 곁가지 대화는 botId도 groupId도 비어 있어 여기서 끝난다. 임시 대화도 곁가지다.
   if (!thread || thread.spaceId !== run.spaceId || (thread.botId !== run.botId && !thread.groupId))
     return done;
   const inGroup = Boolean(thread.groupId);

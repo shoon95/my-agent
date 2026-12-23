@@ -9,13 +9,15 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
-import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
+import { answerApproval } from "../../lib/cards/answer-approval";
 import { useMobileTokens } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { AskRow } from "./ask-detail";
 import { ThreadCard, ThreadCardActions } from "./ThreadCard";
 
 export function OutgoingDraftCard({
@@ -28,7 +30,7 @@ export function OutgoingDraftCard({
   block: Extract<MessageBlock, { kind: "ask" }>;
   messageId: string;
   runId?: string | null;
-  target: MobileArtifactTarget;
+  target: ApprovalTarget;
   canAnswer: boolean;
 }) {
   const draft = block.outgoingDraft!;
@@ -38,7 +40,7 @@ export function OutgoingDraftCard({
   const [values, setValues] = useState(draft.values);
   const answer = useSave({
     save: (input: { runId: string; answer: string }, send) =>
-      send("threads/answer", { ...target, messageId, ...input }),
+      answerApproval(send, target, { messageId, ...input }),
   });
   const { status, shown, isEmail, isPost, isReply } = outgoingDraftPresentation(
     block,
@@ -48,7 +50,7 @@ export function OutgoingDraftCard({
     !answer.pending && !answer.error ? answer.input?.answer : undefined,
   );
   const open = status === "pending";
-  const toLabel = t`To`;
+  const toLabel = t({ message: "To", context: "recipient" });
   const caption = [typeScale.caption, { color: tokens.mutedForeground }];
   const body = [typeScale.body, { color: tokens.foreground }];
   const subjectStyle = [typeScale.headline, { color: tokens.foreground }];
@@ -140,6 +142,10 @@ export function OutgoingDraftCard({
       ) : (
         <Text style={body}>{shown.body}</Text>
       )}
+      {/* A long message, a keyboard or a newer message can take the field above off the screen. */}
+      {open && values.kind !== "post" ? (
+        <AskRow row={{ name: toLabel, text: values.to }} style={typeScale.secondary} />
+      ) : null}
       {open && runId ? (
         <ThreadCardActions>
           <NativeActionButton

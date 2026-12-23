@@ -5,6 +5,7 @@ import { creditOfferingFromConnectionId, modelRoleConnectionId } from "@rakazo/c
 import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@rakazo/core";
 import { memberHasModelAccess } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { temporaryChatModelRefusal } from "../../cli-models/agent-clis.js";
 import { HostedModelCreditsRequiredError } from "../../models/credits/model-credit-observer.js";
 import type { SavedDeploymentModel } from "../../models/deployment-model.js";
 import { withoutDeclinedModels } from "../../models/model-ai-recipient.js";
@@ -30,6 +31,7 @@ export function runModelBackups(
   scripted: boolean,
   registerSecrets: (values: string[]) => void,
   fixedPrimaryConnection = false,
+  temporaryChat = false,
 ) {
   let backupChoices: Promise<ModelRoleChoice[]> | undefined;
   // A fixed primary connection must not silently switch to an account backup.
@@ -39,6 +41,11 @@ export function runModelBackups(
         ? Promise.resolve([])
         : effectiveModelRole(deps.prisma, run, "main", defaults)
             .then((role) => withoutDeclinedModels(deps, run, role.backups))
+            .then((choices) =>
+              temporaryChat
+                ? choices.filter((choice) => !temporaryChatModelRefusal(choice.provider))
+                : choices,
+            )
             .catch((error: unknown) => {
               getLogger().warn("Backup models could not be loaded", { runId: run.id, error });
               return [];
@@ -80,7 +87,7 @@ export function runModelBackups(
     }
     return undefined;
   };
-  return { load, unavailable, startOnBackup };
+  return { load, unavailable, startOnBackup, temporaryChat };
 }
 
 /**
@@ -103,6 +110,9 @@ export async function startRunModel(
   backups: ReturnType<typeof runModelBackups>,
   registerSecrets: (values: string[]) => void,
 ) {
+  // 대화를 남기는 모델이면 다른 모델로 몰래 바꾸지 않고 까닭을 알린다.
+  const refusal = backups.temporaryChat && temporaryChatModelRefusal(selected.provider);
+  if (refusal) return { failure: { message: refusal, accountFailure: false } };
   const pinned = restored?.main;
   const modelAccessDenied = async () =>
     (await modelCreditBillingEnabled(deps)) && !(await memberHasModelAccess(deps.prisma, run));

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   galleryIndex,
+  imageChatParams,
+  imageChatTarget,
   isMediaArtifact,
   mediaArtifactGallery,
   parseArtifactGallery,
@@ -85,6 +87,19 @@ describe("parseImageArtifactGallery", () => {
 
   it("opens a single picture without a gallery", () => {
     expect(parseImageArtifactGallery(JSON.stringify(list.slice(0, 1)))).toBeUndefined();
+  });
+});
+
+describe("the chat a picture is opened in", () => {
+  it.each([
+    [{ botId: "bot" }],
+    // Without the side chat's id a markup is sent to the main chat, which refuses it.
+    [{ botId: "bot", sideThreadId: "side" }],
+    [{ groupId: "group" }],
+  ])("comes back from the route as %o", (chat) => {
+    expect(imageChatTarget(imageChatParams({ sideThreadId: undefined, ...chat }))).toStrictEqual(
+      chat,
+    );
   });
 });
 

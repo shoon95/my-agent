@@ -45,6 +45,8 @@ function isWellFormedBase64(value: string): boolean {
 }
 
 const DEFAULT_SERVER_ATTACHMENT_COUNT = 10;
+/** The one default for every server process; clients read the limit in effect from `me`. */
+export const DEFAULT_SERVER_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
 export function attachmentCountFromEnv(source: { MAX_ATTACHMENTS_PER_MESSAGE?: string }): number {
   return positiveIntFromEnv(
@@ -57,7 +59,7 @@ export function attachmentCountFromEnv(source: { MAX_ATTACHMENTS_PER_MESSAGE?: s
 
 export function uploadSizeFromEnv(source: { MAX_UPLOAD_SIZE_MB?: string }): number {
   const value = source.MAX_UPLOAD_SIZE_MB?.trim();
-  if (!value) return ATTACHMENT_MAX_BYTES;
+  if (!value) return DEFAULT_SERVER_ATTACHMENT_BYTES;
   const mb = Number(value);
   // Leave room for base64 expansion and the JSON envelope in the HTTP body guard.
   if (
@@ -320,6 +322,7 @@ function blockHistoryText(block: MessageBlock): string {
           )
       : [];
     const question = `${block.text}${options.join("")}${detail}`;
+    if (block.expired) return `${question}\n[nobody answered in time, so this was not done]`;
     if (block.status !== "answered" || !block.answer) return question;
     const choice = block.actions?.find((action) => action.id === block.answer);
     return `${question}\nAnswer: ${choice?.label ?? block.answer}`;

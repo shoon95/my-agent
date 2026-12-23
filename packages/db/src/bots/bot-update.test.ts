@@ -138,7 +138,10 @@ describe("commitBotUpdate", () => {
       description: "Helps with keyword research",
     };
     const botUpdate = vi.fn().mockResolvedValue(updated);
-    const tx = { $queryRaw: vi.fn().mockResolvedValue([]), bot: { update: botUpdate } };
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      bot: { findUnique: vi.fn().mockResolvedValue(null), update: botUpdate },
+    };
     const transaction = vi.fn(async (run: (client: typeof tx) => Promise<unknown>) => run(tx));
     const notify = vi.fn().mockResolvedValue(undefined);
     const appendEvent = vi.fn().mockResolvedValue({ seq: 9 });
@@ -189,6 +192,7 @@ describe("commitBotUpdate", () => {
       run({
         $queryRaw: vi.fn().mockResolvedValue([]),
         bot: {
+          findUnique: vi.fn().mockResolvedValue(null),
           update: vi.fn().mockResolvedValue({
             id: "bot-1",
             name: "SEO",
@@ -373,7 +377,10 @@ it("fans out bot.updated to the bot's shared thread and every member's private t
         { id: "thread-alice" },
         { id: "thread-bob" },
       ]),
-    bot: { update: vi.fn().mockResolvedValue({ id: "bot-1", name: "Renamed", description: "" }) },
+    bot: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      update: vi.fn().mockResolvedValue({ id: "bot-1", name: "Renamed", description: "" }),
+    },
   };
   let seq = 0;
   const appendEvent = vi.fn().mockImplementation(async () => ({ seq: ++seq }));

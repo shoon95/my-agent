@@ -105,6 +105,30 @@ export const BotSettingsValuesSchema = z.object({
 });
 export type BotSettingsValues = z.infer<typeof BotSettingsValuesSchema>;
 
+const TextSpan = z.tuple([z.number().int().min(0), z.number().int().min(0)]);
+/** Where a card's text holds the sentence named `say`, and in it each value, as string offsets. */
+export const CardMark = z.object({
+  at: TextSpan,
+  say: z.string(),
+  values: z.array(TextSpan).optional(),
+});
+export type CardMark = z.infer<typeof CardMark>;
+
+/** Something private a text holds, as an approval card names it: never the value itself. */
+export const SensitiveMention = z.object({
+  kind: z.enum([
+    "resident_number",
+    "card_number",
+    "passport_number",
+    "driver_license",
+    "password",
+    "api_key",
+  ]),
+  masked: z.string().max(64),
+});
+export type SensitiveMention = z.infer<typeof SensitiveMention>;
+export type SensitiveKind = SensitiveMention["kind"];
+
 /** A payment's order as read from the page: every value is page text, none of it checked. */
 export const AskReceipt = z.object({
   /** The pay button's label. */
@@ -179,6 +203,12 @@ export const MessageBlock = z.discriminatedUnion("kind", [
       .object({ botId: Id, before: BotSettingsValuesSchema, after: BotSettingsValuesSchema })
       .optional(),
     detail: z.string().optional(),
+    /** Where `text` and `detail` hold sentences that apps show in their own language. */
+    words: z
+      .object({ text: z.array(CardMark).optional(), detail: z.array(CardMark).optional() })
+      .optional()
+      // Broken places leave the card in English. Not `undefined`, which cannot be hashed as JSON.
+      .catch({}),
     detailFormat: z.enum(["text", "code"]).optional(),
     /** Older clients keep showing the text literally. */
     detailMarkdown: z.literal(true).optional(),
@@ -186,6 +216,10 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     routineUpdate: RoutineUpdateApproval.optional(),
     /** On a payment card, the order as the page shows it, drawn as a receipt in place of `detail`. */
     receipt: AskReceipt.optional(),
+    /** Personal numbers and credentials the action would send out, masked. */
+    sensitive: z.array(SensitiveMention).optional(),
+    /** How many more there are than `sensitive` names. */
+    sensitiveMore: z.number().int().positive().optional(),
     input: z.enum(["text", "secret"]).optional(),
     /** Why the secret is needed; drives field label on the masked card. */
     purpose: SecretAskPurpose.optional(),
@@ -213,6 +247,10 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     dismissed: z.literal(true).optional(),
     /** An approval nobody answered before an unattended run's card expired; it was not done. */
     expired: z.literal(true).optional(),
+    /** Whose answer an expired card waited for: only they may ask for the action again. */
+    expiredFor: Id.optional(),
+    /** The action of an expired card was asked for again, in a run of its own. */
+    redone: z.literal(true).optional(),
     /** A login the user used for this run only instead of saving it. */
     remembered: z.literal(false).optional(),
     actions: z

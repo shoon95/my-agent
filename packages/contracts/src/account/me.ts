@@ -64,6 +64,11 @@ export const MeSchema = z.object({
   computerSettingsEnabled: z.boolean().optional(),
   /** Whether a bot can be shared as a template: this server has admins to review it. */
   templateSharingEnabled: z.boolean().optional(),
+  /**
+   * Whether a routine here can watch a product's price. Absent from older servers, whose bot would
+   * watch the product's stock instead.
+   */
+  priceWatchEnabled: z.boolean().optional(),
   /** Whether this account can add stdio MCP servers here. Absent from older servers. */
   mcpStdioEnabled: z.boolean().default(false),
   avatarStyle: AvatarStyleSchema,
@@ -81,6 +86,8 @@ export const MeSchema = z.object({
    * Absent from servers that predate it.
    */
   locale: z.string().nullable().optional(),
+  /** The bot the user chose as their assistant, or null. Absent from servers that predate it. */
+  mainBotId: Id.nullable().optional(),
   billingEnabled: z.boolean(),
   /** True until a user of a billing deployment answers or skips the signup survey. Absent from older servers. */
   needsSignupSurvey: z.boolean().optional(),

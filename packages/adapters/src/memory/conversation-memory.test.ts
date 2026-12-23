@@ -15,6 +15,7 @@ import {
   retainsConversationTurn,
   settleRetainedConversation,
 } from "./conversation-memory.js";
+import { createMemoryProvider } from "./memory-provider-factory.js";
 
 function memoryProvider(connectionIdentity = "connection-1") {
   const retain = vi.fn(
@@ -654,6 +655,59 @@ describe("retainRunConversation", () => {
     );
   });
 
+  it("hides personal numbers and passwords from everyone's words, also where a long one is cut", async () => {
+    const { deps, provider } = harness({
+      messages: [
+        message(
+          { id: "message-1", seq: 1, role: "user" },
+          "판교로 이사했어. 현관 비밀번호: 2580*, 월급 계좌는 신한은행 110-123-456789",
+        ),
+        // The 8,000th character falls inside the number.
+        message(
+          { id: "steer-1", seq: 2, role: "user" },
+          `${"a".repeat(7_989)} 여권번호는 M12345678이야`,
+        ),
+        message(
+          { id: "r-3", seq: 3, role: "bot", botId: "bot-1", runId: "run-1" },
+          "카드 4111 1111 1111 1111로 결제했어요.",
+        ),
+      ],
+    });
+    await retainRunConversation(deps, "run-1", ["steer-1"]);
+    const sent = JSON.stringify(provider.retainConversation.mock.calls);
+    expect(sent).toContain(
+      "판교로 이사했어. 현관 비밀번호: [redacted], 월급 계좌는 신한은행 [redacted]",
+    );
+    expect(sent).toContain("카드 [redacted]로 결제했어요.");
+    expect(sent).not.toMatch(/2580|110-123|M1|4111/);
+  });
+
+  it("hides a password sent in the message after its name", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => {
+      sent.push(String(init?.body));
+      return Response.json({});
+    });
+    const { deps } = harness({
+      messages: [
+        message({ id: "message-1", seq: 1, role: "user" }, "현관 비밀번호는"),
+        message({ id: "steer-1", seq: 2, role: "user" }, "2580*"),
+        message({ id: "r-3", seq: 3, role: "bot", botId: "bot-1", runId: "run-1" }, "네."),
+      ],
+    });
+    const provider = createMemoryProvider(
+      "hindsight",
+      { mode: "cloud" },
+      { apiKey: "hsk-test" },
+      "version-1",
+    );
+    deps.memoryProviders.resolve.mockResolvedValue({ provider, defaultScope: "isolated" } as never);
+    await retainRunConversation(deps, "run-1", ["steer-1"]).catch(() => undefined);
+    vi.unstubAllGlobals();
+    expect(sent.join()).toContain("현관 비밀번호는");
+    expect(sent.join()).not.toContain("2580");
+  });
+
   it("does not retain a turn before the bot has replied", async () => {
     const { deps, provider } = harness({
       messages: directMessages.filter((said) => said.role === "user"),
@@ -724,6 +778,14 @@ describe("retainRunConversation", () => {
       spaceId: "space-2",
       historyCompactionGeneration: 3,
     } as never);
+    await retainRunConversation(deps, "run-1");
+    expect(provider.retainConversation).not.toHaveBeenCalled();
+  });
+
+  it("곁가지 대화에서 배우지 않는다. 임시 대화도 곁가지다", async () => {
+    const { deps, prisma, provider } = harness();
+    const beside = { botId: null, groupId: null, spaceId: "space-1" };
+    prisma.thread.findUnique.mockResolvedValueOnce(beside as never);
     await retainRunConversation(deps, "run-1");
     expect(provider.retainConversation).not.toHaveBeenCalled();
   });

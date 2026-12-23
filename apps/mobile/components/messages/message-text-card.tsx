@@ -75,6 +75,7 @@ export function MessageTextCard({
         received={!outgoing}
         text={contentText}
         sharedText={sharedText}
+        sentAt={message.createdAt}
         tokens={tokens}
         colorScheme={colorScheme}
         streaming={message.id.startsWith("progress:")}

@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 import { listSpaceRuns } from "./runs.js";
 import { resolveThreadTarget } from "./thread-target.js";
 
+type ThreadScope = { spaceId: string; userId: string; botId: string; threadId: string };
+
 const enabled = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABASE_URL);
 
 describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
@@ -25,6 +27,26 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
     try {
       await runAsTenant(actor, async () => {
         const repos = createRepos(prisma);
+        const saveIn = async (
+          scope: ThreadScope,
+          sequence: number,
+          status: "completed" | "queued" = "completed",
+        ) => {
+          const task = await prisma.task.create({
+            data: { ...scope, prompt: "Inspect the sample", status },
+          });
+          return prisma.run.create({
+            data: {
+              ...scope,
+              taskId: task.id,
+              status,
+              trigger: "user",
+              ...(status === "completed"
+                ? { completedAt: new Date(Date.UTC(2026, 0, 1, 0, sequence)) }
+                : {}),
+            },
+          });
+        };
         const saveRun = async (sequence: number) => {
           const bot = await repos.createBot(actor, {
             name: `Sample bot ${sequence}`,
@@ -34,19 +56,7 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           });
           const { threadId } = await resolveThreadTarget(prisma, actor, { botId: bot.id });
           const scope = { spaceId: actor.spaceId, userId: actor.userId, botId: bot.id, threadId };
-          const task = await prisma.task.create({
-            data: { ...scope, prompt: "Inspect the sample", status: "completed" },
-          });
-          const run = await prisma.run.create({
-            data: {
-              ...scope,
-              taskId: task.id,
-              status: "completed",
-              trigger: "user",
-              completedAt: new Date(Date.UTC(2026, 0, 1, 0, sequence)),
-            },
-          });
-          return { runId: run.id, botId: bot.id };
+          return { runId: (await saveIn(scope, sequence)).id, botId: bot.id, threadId };
         };
         const eligible = await saveRun(0);
         for (let sequence = 1; sequence <= 20; sequence += 1) await saveRun(sequence);
@@ -55,6 +65,10 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           groups: [],
         });
         expect(recent.map((run) => run.runId)).toEqual([eligible.runId]);
+
+        const message = await prisma.message.create({
+          data: { threadId: eligible.threadId, seq: 0, role: "user", blocks: [] },
+        });
 
         // A bot that switched to private chats hides its former shared chat's runs.
         await prisma.bot.update({
@@ -66,6 +80,27 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           groups: [],
         });
         expect(afterSwitch).toEqual([]);
+
+        // 곁가지 대화의 실행은 보이지만, 임시 대화의 실행은 물어본 말과 함께 숨긴다.
+        const { spaceId, userId } = actor;
+        const side = { spaceId, userId, memberUserId: userId, sideChatOfMessageId: message.id };
+        const answerBeside = async (temporaryUntil: Date | null, sequence: number) => {
+          const thread = await prisma.thread.create({ data: { ...side, temporaryUntil } });
+          const scope = { spaceId, userId, botId: eligible.botId, threadId: thread.id };
+          return {
+            recent: (await saveIn(scope, sequence)).id,
+            active: (await saveIn(scope, sequence, "queued")).id,
+          };
+        };
+        const beside = await answerBeside(null, 1);
+        await answerBeside(new Date(), 2);
+        for (const filter of ["recent", "active"] as const) {
+          const shown = await listSpaceRuns(prisma, actor, filter, undefined, {
+            bots: [eligible.botId],
+            groups: [],
+          });
+          expect(shown.map((run) => run.runId)).toEqual([beside[filter]]);
+        }
       });
     } finally {
       await runAsSystem("clean test fixture", async () => {

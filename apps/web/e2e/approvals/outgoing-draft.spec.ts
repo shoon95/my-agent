@@ -26,6 +26,23 @@ test("an outgoing email can be reviewed and edited before sending", async ({ pag
   await expect(draft.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
 });
 
+test("a long draft shows its recipient with the button that sends it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/e2e/fixtures/gallery.html?embed&scenario=approvals&theme=dark");
+  const draft = page.getByTestId("outgoing-draft-card");
+  const to = draft.getByRole("textbox", { name: "To" });
+  const send = draft.getByRole("button", { name: "Send", exact: true });
+  await to.fill("taylor@example.test");
+  await draft
+    .getByRole("textbox", { name: "Message" })
+    .fill("One line of the message.\n".repeat(40));
+  await send.evaluate((button) => button.scrollIntoView({ block: "end" }));
+  await expect(send).toBeInViewport();
+  await expect(to).not.toBeInViewport();
+  const line = draft.getByText("taylor@example.test", { exact: true }).last();
+  await expect(line).toBeInViewport({ ratio: 1 });
+});
+
 test("a public reply can be edited and posted without a recipient", async ({ page }, testInfo) => {
   await page.goto("/e2e/fixtures/gallery.html?embed&scenario=post-draft&theme=light");
   const draft = page.getByTestId("outgoing-draft-card");

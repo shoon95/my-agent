@@ -1,4 +1,4 @@
-import type { Routine, RpcInput } from "@rakazo/contracts";
+import type { Routine, RpcInput, UnusedRoutine } from "@rakazo/contracts";
 import { abortableDelay, errorCode } from "@rakazo/core";
 import { fetchFresh, writeSaved } from "@rakazo/core/query";
 import type { QueryFunction } from "@tanstack/react-query";
@@ -185,25 +185,61 @@ export async function saveBotRoutine(
   }
 }
 
-/** Deletes a routine; its row goes once the server confirms. */
-export async function removeBotRoutine(botId: string, routineId: string): Promise<void> {
+/**
+ * Deletes a routine; its row goes once the server confirms. With `unused`, the server keeps one
+ * that was turned on or changed since. Returns whether it was deleted.
+ */
+export async function removeBotRoutine(
+  botId: string,
+  routineId: string,
+  unused?: UnusedRoutine | null,
+): Promise<boolean> {
   const { queryKey } = routinesQuery(botId);
   const scope = hashKey(queryKey);
-  // The server, account and space of the confirmation, as for a switch save.
+  // The server, account and space as this delete starts. When several are deleted, a later one can
+  // start after a switch to another space; the server refuses it there.
   const requestContext = captureApiRequestContext();
   requestContext.catch(() => undefined);
   countWrite(scope, 1);
   try {
     await queryClient.cancelQueries({ queryKey, exact: true });
     const context = await requestContext;
-    if (hashKey(routinesQuery(botId).queryKey) !== scope) return;
-    await rpc("routines/remove", { routineId }, { requestContext: context });
+    if (hashKey(routinesQuery(botId).queryKey) !== scope) return false;
+    if (unused) {
+      const { updatedAt } = unused;
+      const options = { requestContext: context };
+      const { removed } = await rpc("routines/removeUnused", { routineId, updatedAt }, options);
+      if (!removed) return false;
+    } else await rpc("routines/remove", { routineId }, { requestContext: context });
     await writeSaved(queryClient, queryKey, (rows) =>
       (rows ?? []).filter((row) => row.id !== routineId),
     );
+    return true;
   } finally {
     countWrite(scope, -1);
   }
+}
+
+/** Deletes unused routines one by one, past any failure. Returns the ones still there, and why. */
+export async function removeUnusedRoutines(
+  botId: string,
+  routines: Array<Routine & { unused: UnusedRoutine }>,
+) {
+  const kept = new Map<string, "changed" | "failed">();
+  for (const { id, unused } of routines) {
+    try {
+      if (!(await removeBotRoutine(botId, id, unused))) kept.set(id, "changed");
+    } catch {
+      kept.set(id, "failed");
+    }
+  }
+  // An answer may have been lost after the delete, or another device deleted it first.
+  await loadBotRoutines(botId, { fresh: true });
+  const left = queryClient.getQueryData<Routine[]>(routinesQuery(botId).queryKey) ?? [];
+  return oldestFirst(left).flatMap(({ id, name }) => {
+    const why = kept.get(id);
+    return why ? [{ name, why }] : [];
+  });
 }
 
 /**

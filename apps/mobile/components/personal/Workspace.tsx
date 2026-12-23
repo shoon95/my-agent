@@ -161,17 +161,17 @@ export function Workspace({
       ) : section === "기억" ? (
         <>
           <View style={styles.row}>
-            <Text style={[styles.title, fg]}>Chief와 개인 기록 연결</Text>
+            <Text style={[styles.title, fg]}>내 비서와 개인 기록 연결</Text>
             <Switch
-              accessibilityLabel="Chief와 개인 기록 연결"
+              accessibilityLabel="내 비서와 개인 기록 연결"
               value={data.linkChief}
               disabled={busy}
               onValueChange={(enabled) => void save({ action: "linkChief", enabled })}
             />
           </View>
           <Text style={dim}>
-            나 혼자 있는 공간에서 Chief가 회의, 대화, 목표와 연결 자료를 참고해요. 연락처와 알림 등
-            최근 자료는 3일간 참고해요.
+            나 혼자 있는 공간에서 내 비서가 회의, 대화, 목표와 연결 자료를 참고해요. 연락처와 알림
+            등 최근 자료는 3일간 참고해요.
           </Text>
           <TextInput
             value={text}

@@ -2253,7 +2253,7 @@ describe("a private bot's instructions and model", () => {
             : [],
         ),
         spaceMember: { findUnique: vi.fn(async () => ({ role: "owner" })) },
-        bot: { update },
+        bot: { findUnique: vi.fn(async () => null), update },
       }),
     );
     await expect(

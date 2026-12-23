@@ -11,6 +11,7 @@ import {
 } from "./account-memory-provider.js";
 import type { MemoryProviderDefinition } from "./memory-provider-descriptor.js";
 import { knownMemoryProvider, memoryProviders } from "./memory-providers.js";
+import { withNumbersHidden } from "./sensitive-memory.js";
 
 export { MemoryProviderPrivateEndpointRequiredError } from "../providers/memory/serenity/serenity-memory-provider.js";
 
@@ -143,7 +144,9 @@ export function createMemoryProvider(
   credentials: Record<string, string>,
   connectionVersion?: string,
 ): SemanticMemoryProvider {
-  return memoryProviderAdapter(provider).create(settings, credentials, connectionVersion);
+  return withNumbersHidden(
+    memoryProviderAdapter(provider).create(settings, credentials, connectionVersion),
+  );
 }
 
 export function toStringRecord(value: unknown): Record<string, string> {

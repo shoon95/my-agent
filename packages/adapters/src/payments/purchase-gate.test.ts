@@ -1,4 +1,5 @@
 import type { BrowserProvider } from "@rakazo/adapter-kit";
+import { say } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolRequest } from "../runs/tools/run-tool-request.js";
@@ -414,7 +415,7 @@ describe("purchase detection for the page tools", () => {
     const hostless = { ...good, site: "", label: "Pay $5", amount: "$5" };
     expect(purchaseApprovalOf(hostless)).toEqual(hostless);
     expect(purchaseCardSummary(hostless)).toMatchObject({
-      title: "Complete a payment on this page?",
+      title: say("payHere"),
       receipt: { button: "Pay $5", amount: "$5" },
     });
     for (const bad of [
@@ -441,7 +442,7 @@ describe("purchase detection for the page tools", () => {
     // A purchase is approved one click at a time: the card never offers Always allow.
     expect(purchaseCardSummary(approval)).toEqual({
       onceOnly: true,
-      title: "Pay on a\\_b\\*.test?",
+      title: say("payOn", "a\\_b\\*.test"),
       receipt: { items: [], amountSource: "page" },
       lines: [CHECKED],
     });
@@ -506,7 +507,7 @@ describe("purchase detection for the page tools", () => {
     const line = (n: number) => ({ name: `Item ${n}`, amount: "$1" });
     const lines = (count: number) =>
       purchaseCardSummary({ ...shop, items: Array.from({ length: count }, (_, n) => line(n)) })
-        .lines;
+        .lines as string[];
     expect(lines(8).filter((text) => text.startsWith("Item "))).toHaveLength(8);
     const long = lines(12);
     expect(long.filter((text) => text.startsWith("Item "))).toHaveLength(7);
@@ -579,6 +580,14 @@ describe("purchase detection for the page tools", () => {
     expect(request.purchase?.items).toEqual(items);
     expect(request.args.purchaseApproval).toMatchObject({ items });
     expect(request.fleetSummary?.lines).toContain("Bananas × 6: $3.00");
+    // The card for a press that also types a saved card shows the same order.
+    const cardUse = { card: "visa", site: "https://shop.example.test", title: "Visa", savedAt: "" };
+    const typed = { ...request, args: { actions: [{ kind: "click", ref: "e1" }] }, cardUse };
+    expect(await prepareToolRequest(ctx, typed)).toBeUndefined();
+    expect(typed.fleetSummary).toMatchObject({
+      title: say("payWith", "Visa", "shop.example.test"),
+      receipt: request.fleetSummary?.receipt,
+    });
     // A replay of the approved desktop press does not hold the page to its order lines: the total does.
     const replay = {
       name: "computer_act",

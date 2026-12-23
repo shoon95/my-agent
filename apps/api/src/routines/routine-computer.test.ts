@@ -82,7 +82,9 @@ function harness({
       steps.push(sql.join("").includes("computerPromptHash") ? "clear" : "lock");
       return 1;
     }),
+    run: { findMany: vi.fn(async () => []) },
     spaceMember: {
+      findUnique: vi.fn(async () => null),
       findMany: vi.fn(async () => [
         { userId: "user-1", member: { user: { name: "Riley", email: "r@example.test" } } },
       ]),

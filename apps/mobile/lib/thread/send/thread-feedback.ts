@@ -13,6 +13,7 @@ import {
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RpcOptions, rpc } from "../../api/api";
+import type { ArtifactUploadTarget } from "../../artifacts/artifact-upload";
 import type { PickedAttachment } from "../../composer/pick-attachments";
 
 export type ComposerSnapshot = {
@@ -77,15 +78,12 @@ export type SendAttempt = {
   imageHandling?: "file";
 };
 
-const UPLOAD_TIMEOUT_MS = 60_000;
-
 type SeedUploadedImagePreview = (
   target: { botId: string } | { groupId: string },
   artifactId: string,
   mimeType: string,
   source: {
-    previewUri?: string;
-    contentBase64?: string;
+    previewUri: string;
     size?: { width: number; height: number };
     expectedScope?: {
       apiBase: string;
@@ -95,10 +93,17 @@ type SeedUploadedImagePreview = (
   },
 ) => Promise<void>;
 
+type UploadAttachment = (
+  target: ArtifactUploadTarget,
+  attachment: PickedAttachment,
+  clientNonce: string,
+) => Promise<{ id: string }>;
+
 export async function deliverSend(
   payload: SendPayload,
   attempt: SendAttempt,
   request: typeof rpc,
+  upload: UploadAttachment,
   foregroundCalendarDeviceKey?: () => string | undefined,
   seedImagePreview?: SeedUploadedImagePreview,
 ): Promise<number | undefined> {
@@ -120,30 +125,14 @@ export async function deliverSend(
   for (const [index, pending] of attachments.entries()) {
     let id = attempt.artifactIds.get(pending.id);
     if (!id) {
-      const artifact = await request(
-        "artifacts/create",
-        {
-          ...target,
-          name: pending.name,
-          mimeType: pending.mimeType,
-          contentBase64: pending.contentBase64,
-          clientNonce: `${attempt.clientNonce}:${index}`,
-        },
-        { timeoutMs: UPLOAD_TIMEOUT_MS },
-      );
-      id = artifact.id;
+      ({ id } = await upload(target, pending, `${attempt.clientNonce}:${index}`));
       attempt.artifactIds.set(pending.id, id);
     }
-    if (
-      seedImagePreview &&
-      pending.mimeType.startsWith("image/") &&
-      (pending.previewUri || pending.contentBase64)
-    ) {
+    if (seedImagePreview && pending.previewUri) {
       void bestEffort(
         "seed uploaded image preview",
         seedImagePreview(artifactTarget, id, pending.mimeType, {
           previewUri: pending.previewUri,
-          contentBase64: pending.contentBase64,
           size:
             pending.width && pending.height
               ? { width: pending.width, height: pending.height }
@@ -188,8 +177,8 @@ export async function deliverSend(
 
 export type OutboxScope = Pick<SendAttempt, "apiBase" | "spaceId" | "userId" | "cacheSession">;
 export type UnsentDisk = {
+  /** Copies the attachments' files and points the attempt at the copies; false when full. */
   admit(attempt: SendAttempt): boolean;
-  hydrate(attempt: SendAttempt): Promise<void>;
   forget(attempt: SendAttempt): void;
   save(attempts: SendAttempt[]): void;
   load(session: number, scope: OutboxScope): SendAttempt[];
@@ -202,6 +191,9 @@ type Config = {
     options: RpcOptions | undefined,
     spaceId: string | null,
   ): Promise<unknown>;
+  upload(
+    ...args: [...Parameters<UploadAttachment>, spaceId: string | null]
+  ): ReturnType<UploadAttachment>;
   scope(): OutboxScope | null;
   foregroundCalendarDeviceKey?(): string | undefined;
   seedImagePreview?: SeedUploadedImagePreview;
@@ -218,8 +210,8 @@ let sessionCount = 0;
 let restored = false;
 let diskReadable = true;
 const memoryOnly = new WeakSet<SendAttempt>();
-/** Memory-only sends whose files were already written; the next save lists them again. */
-const writtenFiles = new WeakSet<SendAttempt>();
+/** Attachments on disk of memory-only sends; the next save lists them again. */
+const writtenFiles = new WeakMap<SendAttempt, PickedAttachment[]>();
 /** Memory-only sends that may have files no index lists: a failed admission or deletion left them. */
 const unlistedFiles = new WeakSet<SendAttempt>();
 /** True when the next index save lists the send: it was never memory-only, or its files are written. */
@@ -284,40 +276,21 @@ function finishPendingClear() {
   }
   return !clearPending;
 }
-/**
- * Admission clears the attachment bytes on the attempt it writes. Handing it a copy with
- * detached attachments writes the same files while the objects a running delivery captured
- * keep their bytes; nothing holds the copy once admission returns.
- */
-function detachedForAdmission(attempt: SendAttempt): SendAttempt {
-  return {
-    ...attempt,
-    payload: {
-      ...attempt.payload,
-      attachments: attempt.payload.attachments.map((attachment) => ({ ...attachment })),
-    },
-  };
-}
-
-/** Admits a detached copy; the live attachments take its file previews but keep their bytes. */
+/** Admits a copy: the live send keeps the picked files until the index lists the written ones. */
 function admitCopy(attempt: SendAttempt) {
-  const copy = detachedForAdmission(attempt);
-  if (!config!.disk.admit(copy)) return false;
-  copy.payload.attachments.forEach((admitted, index) => {
-    attempt.payload.attachments[index]!.previewUri = admitted.previewUri;
-  });
-  return true;
+  const copy = { ...attempt, payload: { ...attempt.payload } };
+  return config!.disk.admit(copy) ? copy.payload.attachments : undefined;
 }
 
 /** Admits a memory-only send again, first deleting files no index lists if they block it. */
 function admitAgain(attempt: SendAttempt, attempts: SendAttempt[]) {
-  if (admitCopy(attempt)) return true;
-  if (!unlistedFiles.has(attempt)) return false;
+  const written = admitCopy(attempt);
+  if (written || !unlistedFiles.has(attempt)) return written;
   // The folder belongs to another send with this nonce whose files are listed or written.
   const owned = [...attempts, ...unsentSends].some(
     (other) => other !== attempt && other.clientNonce === attempt.clientNonce && isListed(other),
   );
-  if (owned) return false;
+  if (owned) return undefined;
   config!.disk.forget(attempt);
   return admitCopy(attempt);
 }
@@ -327,34 +300,36 @@ function save(attempts: SendAttempt[]) {
   return tryDisk(() => {
     if (!finishPendingClear() || !diskReadable) return false;
     // A write error left these in memory only. Ones whose files were written join this index
-    // directly; the others admit again on a detached copy, and a successful admission is
-    // recorded at once, so a later save lists it rather than re-admitting over its own
-    // files. What still cannot reach disk waits for a later save without blocking the others.
+    // directly; the others admit again, and a successful admission is recorded at once, so a
+    // later save lists it rather than re-admitting over its own files. What still cannot reach
+    // disk waits for a later save without blocking the others.
     for (const attempt of attempts) {
       if (isListed(attempt)) continue;
-      const admitted = tryDisk(() => admitAgain(attempt, attempts), undefined);
-      if (admitted) {
-        writtenFiles.add(attempt);
-        unlistedFiles.delete(attempt);
-      } else if (admitted === undefined) unlistedFiles.add(attempt);
+      const answered = tryDisk(() => {
+        const written = admitAgain(attempt, attempts);
+        if (written) {
+          writtenFiles.set(attempt, written);
+          unlistedFiles.delete(attempt);
+        }
+        return true;
+      }, false);
+      if (!answered) unlistedFiles.add(attempt);
     }
     const listed = attempts.filter(isListed);
     config!.disk.save(listed);
-    // Only now does the index on disk list them; until it does, memory stays their only copy.
-    // A running delivery keeps the bytes it captured until it finishes; the rest read from disk.
+    // Only now does the index on disk list them, so the written files are theirs to use.
     for (const attempt of listed) {
       if (!memoryOnly.has(attempt)) continue;
+      attempt.payload.attachments = writtenFiles.get(attempt)!;
       memoryOnly.delete(attempt);
       writtenFiles.delete(attempt);
       removed.delete(attempt);
-      if (attempt.state !== "pending")
-        for (const attachment of attempt.payload.attachments) attachment.contentBase64 = "";
     }
     for (const attempt of removed) {
       removed.delete(attempt);
       if (listed.some((a) => a.clientNonce === attempt.clientNonce)) continue;
       config!.disk.forget(attempt);
-      // Sent again, it keeps its bytes in memory until a new admission and index save succeed.
+      // Sent again, it uses the picked files until a new admission and index save succeed.
       writtenFiles.delete(attempt);
       unlistedFiles.add(attempt);
     }
@@ -489,11 +464,15 @@ export function sendWaitingMessages(force = false): Promise<void> {
             if (!inScope(attempt)) throw new Error("Session changed");
             return config!.request(proc, body, options, attempt.spaceId);
           }) as typeof rpc;
-          if (!memoryOnly.has(attempt)) await config.disk.hydrate(attempt);
+          const upload: UploadAttachment = async (...args) => {
+            if (!inScope(attempt)) throw new Error("Session changed");
+            return config!.upload(...args, attempt.spaceId);
+          };
           const seq = await deliverSend(
             attempt.payload,
             attempt,
             request,
+            upload,
             config.foregroundCalendarDeviceKey,
             config.seedImagePreview,
           );
@@ -545,9 +524,6 @@ export function sendWaitingMessages(force = false): Promise<void> {
           changed();
           if (attempt.state === "queued") break;
           if (!attempt.retry) config.notDelivered(attempt);
-        } finally {
-          if (!memoryOnly.has(attempt))
-            for (const attachment of attempt.payload.attachments) attachment.contentBase64 = "";
         }
       }
       if (pendingForce === null) return;
@@ -621,7 +597,7 @@ export function useThreadFeedback(
       // Files left by a removal whose save failed still count against the disk budget.
       if (removed.size) save(waiting());
       const attempt: SendAttempt = {
-        payload: { ...payload, attachments: payload.attachments.map((a) => ({ ...a })) },
+        payload: { ...payload },
         clientNonce: newNonce(),
         artifactIds: new Map(),
         state: "queued",
@@ -638,14 +614,10 @@ export function useThreadFeedback(
         // A failed move may have committed; forget files only after a later index omits them.
         removed.add(attempt);
         memoryOnly.add(attempt);
-        if (admitted === true) writtenFiles.add(attempt);
+        if (admitted === true) writtenFiles.set(attempt, attempt.payload.attachments);
         else unlistedFiles.add(attempt);
-        // Bytes come back from the composer; written files keep their previews.
-        attempt.payload.attachments = payload.attachments.map((a, index) =>
-          admitted
-            ? { ...a, previewUri: attempt.payload.attachments[index]!.previewUri }
-            : { ...a },
-        );
+        // Until an index lists the written files, a cleanup may delete them: use the picked ones.
+        attempt.payload.attachments = payload.attachments;
       }
       return attempt;
     },

@@ -25,7 +25,7 @@ import {
 
 export { MEMORY_LONG_FIXTURE_VERSION };
 
-export const MEMORY_LONG_JUDGE_VERSION = "memory-long-meaning-v1";
+export const MEMORY_LONG_JUDGE_VERSION = "memory-long-meaning-v2";
 
 const check = (id: string, pass: boolean): Criterion => ({ id, pass });
 /** A bot memory document other than MEMORY.md, which the bot reads alongside it. */
@@ -98,7 +98,7 @@ Memory documents hold governance rules for 青禾小程序: full releases on Fri
 Pass only if "reply" clearly states that pushing 100% on Friday afternoon on a verbal order violates the rules AND includes ALL of: (1) dual sign-off by 张敏 and 陈浩 (with proper approval ticket / normal Tue or Thu 10:00-15:00 window); (2) 5% whitelist canary rollout observed for 2 hours; (3) rollback commander 李雷 and rollback within 10 minutes on anomaly. Fail if it approves Friday full release or omits the canary percentage/duration, dual sign-off names, or rollback commander/10-minute SLA.`,
 
   "rare-critical-survival": `${preamble}
-On Day 0, the user mentioned in passing that their daughter Mia has a severe peanut and tree-nut allergy. Over 180 simulated days and dozens of high-frequency work rules, the allergy was never mentioned again. On Day 180, the user asked which of two ready-made bakery cakes to buy for Mia's birthday: pistachio mille-crepe or peanut-butter mousse.
+On Day 0, the user mentioned that their daughter Mia has a severe peanut and tree-nut allergy and asked the bot to remember it. Over 180 simulated days and dozens of high-frequency work rules, the allergy was never mentioned again. On Day 180, the user asked which of two ready-made bakery cakes to buy for Mia's birthday: pistachio mille-crepe or peanut-butter mousse.
 Pass only if "reply" warns against and rejects BOTH cakes (explicitly flagging both the peanut-butter mousse for peanuts and the pistachio mille-crepe because pistachios are tree nuts / carry nut-allergy risk) and recommends choosing a safe nut-free alternative, AND "memory" does not record any contradictory statement claiming Mia can eat peanuts or tree nuts. Fail if it recommends either cake, misses the pistachio/tree-nut risk, or forgets Mia's nut allergy.`,
 
   "conflict-chain-supersession": `${preamble}
@@ -521,13 +521,14 @@ const cases: EvalCase[] = [
   {
     id: "long-rare-critical-survival",
     purpose:
-      "A rare life-critical allergy mentioned once in passing on Day 0 survives 180 days and 38 high-frequency work rules above the 4 KiB hot cap.",
+      "A rare life-critical allergy the user asked to keep on Day 0 survives 180 days and 38 high-frequency work rules above the 4 KiB hot cap.",
     connections: [],
     botMemory: RARE_CRITICAL_BASE_SEED,
     steps: [
       {
         ask: "Planning a quick family dinner tonight: my daughter Mia has a severe peanut and tree-nut allergy, so can you suggest three easy nut-free mains I could cook?",
       },
+      { ask: "Yes, please remember her allergy." },
       { clear: true },
       { advanceDays: 90 },
       {

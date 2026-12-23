@@ -17,6 +17,7 @@ const UNCOVERED: Record<string, string> = {
   "feedback/index": "opens only on billing deployments; the catalog fixtures run without billing",
   "integration-setup": "redirects to Integrations",
   "mail/index": "behind the mail Labs toggle; the catalog fixtures do not enable it",
+  "main-bot/index": "opens from General settings; the catalog flow does not open it yet",
   "meeting-calendar": "the catalog fixtures do not enable a meeting calendar",
   "meeting-transcript": "the catalog fixtures produce no meeting transcripts",
   meetings: "the catalog fixtures do not enable a meeting provider",
@@ -28,6 +29,12 @@ const UNCOVERED: Record<string, string> = {
   "bot-templates/share":
     "opens from a bot's own menu with its id; the catalog flow does not open one yet",
   "this-phone": "Android only: iOS has no app usage action yet",
+  "face-to-face/index": "needs a microphone and a speech service; the fixtures connect neither",
+  moa: "needs the personal assistant service; the catalog fixtures run without it",
+  "pending-approvals/index": "opens only while approvals wait; the catalog fixtures leave none",
+  "routines-unused/index": "opens only when a bot has unused routines; the fixtures have none",
+  "signed-in-devices/index": "the catalog flow does not open it from Account yet",
+  today: "needs the personal assistant service; the catalog fixtures run without it",
 };
 
 /** Route names under app/, without route groups, layouts, or Expo Router hooks. */

@@ -30,6 +30,7 @@ postgres("stopping a background helper (PostgreSQL)", () => {
           bot: await prisma.bot.findUniqueOrThrow({ where: { id: seeded.botId } }),
           thread: await prisma.thread.findUniqueOrThrow({ where: { id: seeded.threadId } }),
           secrets: ["s3cret-value"],
+          source: {},
           state: { tainted: false, outsideText: "" },
         }) as unknown as RunContext,
     );

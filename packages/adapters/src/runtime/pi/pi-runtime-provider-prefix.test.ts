@@ -317,6 +317,7 @@ describe("Pi outgoing provider prefixes", () => {
               pluginLine: undefined,
               agentSkillsLine: undefined,
               taughtSkillsLine: undefined,
+              saveMemoryOffered: false,
             })
               .filter(Boolean)
               .join("\n\n"),

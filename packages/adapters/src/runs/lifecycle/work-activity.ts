@@ -8,7 +8,7 @@ import {
   truncatePlainText,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { runAsSystem } from "@rakazo/db";
+import { isTemporaryChat, runAsSystem } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { credentialDigest } from "../../secrets/credential-digest.js";
 import { EncryptedSecretStore } from "../../secrets/secrets.js";
@@ -553,7 +553,7 @@ export class WorkActivities {
           threadId: true,
           botId: true,
           bot: { select: { name: true } },
-          thread: { select: { groupId: true } },
+          thread: { select: { groupId: true, temporaryUntil: true } },
         },
       }),
     );
@@ -583,7 +583,11 @@ export class WorkActivities {
         async (run): Promise<WorkActivityRow> => ({
           status: isRunWaitingOnUser(run.status) ? "waiting" : "working",
           title: displayName(run.bot.name, "Bot"),
-          line: isRunWaitingOnUser(run.status) ? "" : await this.latestStep(run.id),
+          // 임시 대화의 진행 글(찾은 말 등)은 잠금 화면에 보내지 않는다.
+          line:
+            isRunWaitingOnUser(run.status) || isTemporaryChat(run.thread)
+              ? ""
+              : await this.latestStep(run.id),
           spaceId: run.spaceId,
           ...(run.thread.groupId ? { groupId: run.thread.groupId } : { botId: run.botId }),
         }),

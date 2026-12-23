@@ -23,6 +23,7 @@ export function analyticsScreen(pathname: string): AnalyticsScreen | undefined {
     [
       "/voice",
       "/language",
+      "/main-bot",
       "/archived-bots",
       "/ai-data-sharing",
       "/change-password",
