@@ -1404,6 +1404,7 @@ msgid "Account"
 msgstr "Обліковий запис"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Типове для облікового запису"
 
@@ -2885,6 +2886,7 @@ msgid "Avatar"
 msgstr "Аватар"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Аватар"
 
@@ -3790,6 +3792,11 @@ msgstr "Змінити"
 msgid "Change {0}"
 msgstr "Змінити {0}"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Змінити налаштування бота «{0}»?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "Змінити {name}"
@@ -4540,6 +4547,7 @@ msgstr "Написати листа"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Комп'ютер"
 
@@ -7425,6 +7433,7 @@ msgstr "Щодня"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Щоденні перевірки незавершеної роботи"
 
@@ -7925,6 +7934,7 @@ msgid "Didn't catch that."
 msgstr "Не розібрали."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Вимкнути інструмент"
 
@@ -8700,6 +8710,7 @@ msgstr "Щогодини о :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Кожне повідомлення"
 
@@ -9274,6 +9285,7 @@ msgid "Get an email address"
 msgstr "Отримати адресу електронної пошти"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Отримувати сповіщення, коли цей бот завершить роботу або потребуватиме вас"
 
@@ -9691,6 +9703,7 @@ msgstr "Як часто"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Як це бачать інші боти"
 
@@ -10123,6 +10136,7 @@ msgid "invoice, past due"
 msgstr "рахунок, прострочено"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Ізольовано"
 
@@ -11193,6 +11207,7 @@ msgstr "Учасники можуть створювати ботів"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Пам'ять"
 
@@ -11219,6 +11234,7 @@ msgstr "Згадки"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Лише згадки"
 
@@ -12620,6 +12636,7 @@ msgstr "Не вдалося під'єднати OAuth"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12647,6 +12664,7 @@ msgstr "Давніші коментарі"
 msgid "Older events"
 msgstr "Старіші події"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Увімкнено"
@@ -13161,6 +13179,7 @@ msgstr "Вихідні дані"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Власний комп'ютер"
 
@@ -14104,6 +14123,7 @@ msgstr "Читати нагадування?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Читати відповіді вголос"
 
@@ -14124,6 +14144,10 @@ msgstr "Читайте листування ваших ботів, відпов�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Читає"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Що читає в командних чатах"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14833,6 +14857,7 @@ msgstr "Відповідь скасовано"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Відповідати короткими повідомленнями"
 
@@ -16358,6 +16383,7 @@ msgstr "Спільний доступ, переглядати може будь-
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Спільне"
@@ -17569,6 +17595,11 @@ msgstr "Триває навчання. Зупиніть навчання, пер
 msgid "Team"
 msgstr "Команда"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Правила для командних чатів"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Командний комп'ютер"
@@ -19543,6 +19574,7 @@ msgstr "Видиме ботові"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Голос"
 

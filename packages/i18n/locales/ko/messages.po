@@ -1412,6 +1412,7 @@ msgid "Account"
 msgstr "계정"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "계정 기본값"
 
@@ -2893,6 +2894,7 @@ msgid "Avatar"
 msgstr "아바타"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "아바타"
 
@@ -3804,6 +3806,11 @@ msgstr "변경"
 msgid "Change {0}"
 msgstr "{0} 변경"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "‎“{0}” 봇의 설정을 바꿀까요?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "{name} 변경"
@@ -4559,6 +4566,7 @@ msgstr "메일 쓰기"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "컴퓨터"
 
@@ -7449,6 +7457,7 @@ msgstr "매일"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "미완료 작업 매일 확인"
 
@@ -7952,6 +7961,7 @@ msgid "Didn't catch that."
 msgstr "잘 듣지 못했습니다."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "도구 비활성화"
 
@@ -8727,6 +8737,7 @@ msgstr "매시간 {minute}분"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "모든 메시지"
 
@@ -9303,6 +9314,7 @@ msgid "Get an email address"
 msgstr "이메일 주소 받기"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "이 봇이 작업을 마치거나 입력이 필요할 때 알림 받기"
 
@@ -9721,6 +9733,7 @@ msgstr "실행 주기"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "다른 봇이 이 봇을 보는 방식"
 
@@ -10153,6 +10166,7 @@ msgid "invoice, past due"
 msgstr "청구서, 연체"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "이 Bot만 사용"
 
@@ -11223,6 +11237,7 @@ msgstr "멤버가 봇을 만들 수 있음"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "기억"
 
@@ -11249,6 +11264,7 @@ msgstr "멘션"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "멘션만"
 
@@ -12659,6 +12675,7 @@ msgstr "OAuth 연결 실패"
 #: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12686,6 +12703,7 @@ msgstr "이전 댓글"
 msgid "Older events"
 msgstr "이전 이벤트"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "켜짐"
@@ -13204,6 +13222,7 @@ msgstr "출력"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "전용 컴퓨터"
 
@@ -14148,6 +14167,7 @@ msgstr "미리 알림을 읽을까요?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "답변을 자동으로 읽기"
 
@@ -14168,6 +14188,10 @@ msgstr "봇의 이메일 대화를 읽고 답장하거나 승인할 수 있습�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "읽기"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "팀 채팅에서 읽는 메시지"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14877,6 +14901,7 @@ msgstr "답장이 취소되었습니다"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "짧은 메시지로 답장"
 
@@ -16403,6 +16428,7 @@ msgstr "공유, 링크가 있는 누구나 볼 수 있음"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "함께 사용"
@@ -17622,6 +17648,11 @@ msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼�
 msgid "Team"
 msgstr "팀 공용"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "팀 채팅 규칙"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "팀 컴퓨터"
@@ -19602,6 +19633,7 @@ msgstr "봇에게 표시"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "음성"
 

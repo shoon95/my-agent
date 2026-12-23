@@ -1403,6 +1403,7 @@ msgid "Account"
 msgstr "บัญชี"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "ค่าเริ่มต้นของบัญชี"
 
@@ -2884,6 +2885,7 @@ msgid "Avatar"
 msgstr "อวตาร"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "อวตาร"
 
@@ -3789,6 +3791,11 @@ msgstr "เปลี่ยน"
 msgid "Change {0}"
 msgstr "เปลี่ยน {0}"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "เปลี่ยนการตั้งค่าของบอท “{0}” ไหม?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "เปลี่ยน {name}"
@@ -4539,6 +4546,7 @@ msgstr "เขียนอีเมล"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "คอมพิวเตอร์"
 
@@ -7424,6 +7432,7 @@ msgstr "รายวัน"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "ตรวจสอบงานที่ยังไม่เสร็จทุกวัน"
 
@@ -7924,6 +7933,7 @@ msgid "Didn't catch that."
 msgstr "ไม่ได้ยินชัด"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "ปิดใช้งานเครื่องมือ"
 
@@ -8699,6 +8709,7 @@ msgstr "ทุกชั่วโมง เวลา :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "ทุกข้อความ"
 
@@ -9273,6 +9284,7 @@ msgid "Get an email address"
 msgstr "รับที่อยู่อีเมล"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "รับการแจ้งเตือนเมื่อบอทนี้ทำงานเสร็จหรือต้องการข้อมูลเพิ่มเติม"
 
@@ -9690,6 +9702,7 @@ msgstr "ความถี่"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "บอทอื่นมองเห็นอย่างไร"
 
@@ -10122,6 +10135,7 @@ msgid "invoice, past due"
 msgstr "ใบแจ้งหนี้, เกินกำหนด"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "แยกส่วน"
 
@@ -11192,6 +11206,7 @@ msgstr "สมาชิกสามารถสร้างบอทได้"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "ความจำ"
 
@@ -11218,6 +11233,7 @@ msgstr "เมนชัน"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "เฉพาะเมนชัน"
 
@@ -12619,6 +12635,7 @@ msgstr "การเชื่อมต่อ OAuth ล้มเหลว"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12646,6 +12663,7 @@ msgstr "ความคิดเห็นก่อนหน้า"
 msgid "Older events"
 msgstr "เหตุการณ์ที่เก่ากว่า"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "เปิด"
@@ -13160,6 +13178,7 @@ msgstr "ผลลัพธ์"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "คอมพิวเตอร์ของตัวเอง"
 
@@ -14103,6 +14122,7 @@ msgstr "อ่านการแจ้งเตือนไหม"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "อ่านข้อความตอบกลับออกเสียง"
 
@@ -14123,6 +14143,10 @@ msgstr "อ่าน ตอบกลับ และอนุมัติกา�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "การอ่าน"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "ข้อความที่อ่านในแชททีม"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14832,6 +14856,7 @@ msgstr "ยกเลิกการตอบกลับแล้ว"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "ตอบเป็นข้อความสั้น ๆ"
 
@@ -16357,6 +16382,7 @@ msgstr "แชร์: ทุกคนที่มีลิงก์สามา�
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "แชร์"
@@ -17568,6 +17594,11 @@ msgstr "กำลังสอนงานอยู่ ให้หยุดก�
 msgid "Team"
 msgstr "ทีม"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "กฎสำหรับแชททีม"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "คอมพิวเตอร์ของทีม"
@@ -19542,6 +19573,7 @@ msgstr "บอทมองเห็นได้"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "เสียง"
 
