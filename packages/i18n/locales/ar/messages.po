@@ -9057,9 +9057,13 @@ msgstr "صديق، X، بحث…"
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "From"
 msgstr "من"
+
+#: apps/web/src/pages/space/mail/MailViewers.tsx
+msgctxt "sender"
+msgid "From"
+msgstr "من حساب"
 
 #. placeholder {0}: day(filters.dateRange.from)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -9432,6 +9436,7 @@ msgstr "مخفي"
 msgid "Hidden from the bot"
 msgstr "مخفي عن البوت"
 
+#: apps/web/src/components/messages/AskDetail.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 msgid "Hide"
 msgstr "إخفاء"
@@ -18129,12 +18134,12 @@ msgid "Title"
 msgstr "العنوان"
 
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "إلى"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: apps/web/src/pages/space/mail/MailViewers.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgctxt "recipient"
 msgid "To"

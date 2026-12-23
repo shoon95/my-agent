@@ -7,11 +7,11 @@ import type { CardPhrase } from "@rakazo/core";
 import { joinWords, localTimezone, row, say, separateAskAnswers } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
-import type { ComponentProps, ReactNode, Ref } from "react";
+import type { ComponentProps, FormEvent, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import type { SectionListProps } from "react-native";
+import type { Modal, SectionListProps } from "react-native";
 import { Alert, BackHandler, Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../../lib/api/api";
@@ -29,6 +29,7 @@ vi.mock("react-native", async () => {
       children,
       style,
       onLayout,
+      onChangeText,
       onPress,
       onLongPress,
       numberOfLines,
@@ -46,6 +47,7 @@ vi.mock("react-native", async () => {
       children?: ReactNode;
       style?: unknown;
       onLayout?: (event: { nativeEvent: { layout: object } }) => void;
+      onChangeText?: (text: string) => void;
       onPress?: () => void;
       onLongPress?: () => void;
       numberOfLines?: number;
@@ -76,6 +78,9 @@ vi.mock("react-native", async () => {
           role: accessibilityRole,
           "aria-label": accessibilityLabel,
           "data-pointer-events": pointerEvents,
+          onInput:
+            onChangeText &&
+            (({ currentTarget }: FormEvent<HTMLInputElement>) => onChangeText(currentTarget.value)),
           onClick: onPress,
           onTouchStart,
           onTouchEnd,
@@ -99,6 +104,8 @@ vi.mock("react-native", async () => {
     ActivityIndicator: () => createElement("span", { role: "progressbar" }),
     Alert: { alert: vi.fn() },
     BackHandler: { addEventListener: vi.fn(() => ({ remove() {} })) },
+    Modal: ({ children, visible, onRequestClose }: ComponentProps<typeof Modal>) =>
+      visible ? createElement("dialog", { onCancel: onRequestClose }, children) : null,
     Keyboard: { dismiss() {} },
     I18nManager: { isRTL: false },
     Image: ({ source, onError }: { source: { uri: string }; onError?: () => void }) =>
@@ -159,7 +166,10 @@ vi.mock("react-native-reanimated", async () => {
 
 vi.mock("../../lib/notifications/live-notifications", () => ({ resumeLiveNotifications: vi.fn() }));
 vi.mock("../../lib/api/roster-signals", () => ({ useLiveStream: () => undefined }));
-vi.mock("../../lib/layout/side-insets", () => ({ useSideInsets: () => ({ paddingRight: 48 }) }));
+vi.mock("../../lib/layout/side-insets", () => ({
+  useSheetPadding: () => ({}),
+  useSideInsets: () => ({ paddingRight: 48 }),
+}));
 vi.mock("../../lib/native/haptics", () => ({ hapticSuccess: () => undefined }));
 vi.mock("../../lib/navigation/screen-header", () => ({ useScreenHeader: vi.fn() }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -1452,8 +1462,22 @@ describe("thread cards", () => {
     expect(container.querySelector("button > span")!.getAttribute("data-number-of-lines")).toBe(
       "2",
     );
+    // The card stays as it is, and a sheet with no answers on it holds every row.
+    const sheet = () => container.querySelector("dialog");
+    const card = words();
     act(() => container.querySelector("button")!.click());
-    expect(words()).toEqual(answers);
+    expect(
+      [...sheet()!.querySelectorAll("section span")].map((text) => [text.textContent, start(text)]),
+    ).toEqual([...inside, ["Kim", 0]]);
+    expect(words()[0]).toBe(card[0]);
+    expect([...sheet()!.querySelectorAll("button")].map((node) => node.ariaLabel)).toEqual([
+      "완료",
+    ]);
+    act(() => sheet()!.querySelector("button")!.click());
+    expect([sheet(), words()]).toEqual([null, card]);
+    act(() => container.querySelector("button")!.click());
+    act(() => sheet()!.dispatchEvent(new Event("cancel")));
+    expect([sheet(), words()]).toEqual([null, card]);
 
     // An address stands without a name.
     act(() => root.render(null));
@@ -1579,6 +1603,32 @@ describe("thread cards", () => {
     expect(container.textContent).toContain("받는 사람");
     show({ ...draft, status: "answered", answer: "allow" });
     expect(container.textContent).toContain("받는 사람a@example.test");
+  });
+
+  it("names a draft's recipient above Send, as it is now", () => {
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    const show = (block: object, id = "card-1") => {
+      const message = { id, role: "bot", runId: "run-1", blocks: [block] };
+      act(() => root.render(<Bubble key={id} message={message as MobileMessage} canAnswer />));
+    };
+    const to = () => container.querySelector<HTMLInputElement>('input[aria-label="받는 사람"]')!;
+    const line = () =>
+      [...container.querySelectorAll("div")]
+        .filter((view) => (styleOf(view) as { flexWrap?: string }).flexWrap)
+        .map((view) => view.textContent)
+        .find((text) => text?.startsWith("받는 사람"));
+    show(draft);
+    expect(line()).toBe("받는 사람: a@example.test");
+    to().value = "b@example.test";
+    act(() => to().dispatchEvent(new Event("input", { bubbles: true })));
+    expect(line()).toBe("받는 사람: b@example.test");
+
+    show({ ...draft, status: "answered", answer: "allow" });
+    expect(line()).toBeUndefined();
+    const post = { kind: "post" as const, body: "Hello" };
+    show({ ...draft, outgoingDraft: { ...draft.outgoingDraft, values: post } }, "card-2");
+    expect(line()).toBeUndefined();
   });
 
   it.each([

@@ -9057,9 +9057,13 @@ msgstr "Bạn bè, X, tìm kiếm…"
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "From"
 msgstr "Từ"
+
+#: apps/web/src/pages/space/mail/MailViewers.tsx
+msgctxt "sender"
+msgid "From"
+msgstr "Người gửi"
 
 #. placeholder {0}: day(filters.dateRange.from)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -9432,6 +9436,7 @@ msgstr "Đã ẩn"
 msgid "Hidden from the bot"
 msgstr "Ẩn với trợ lý"
 
+#: apps/web/src/components/messages/AskDetail.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 msgid "Hide"
 msgstr "Ẩn"
@@ -18129,12 +18134,12 @@ msgid "Title"
 msgstr "Tiêu đề"
 
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "Đến"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: apps/web/src/pages/space/mail/MailViewers.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgctxt "recipient"
 msgid "To"

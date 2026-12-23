@@ -20,6 +20,7 @@ import { useSave } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { Notice } from "../Notice";
+import { AskRows } from "./AskDetail";
 import { ChatCard, ChatCardActions, ChatCardHeader } from "./ChatCard";
 import { ChatCardStatus } from "./ChatCardStatus";
 
@@ -162,6 +163,12 @@ export function OutgoingDraftCard({
           )}
         </div>
       </fieldset>
+      {/* A long message, a keyboard or a newer message can take the field above off the screen. */}
+      {open && values.kind !== "post" ? (
+        <div className="mt-3 break-all text-body-sm">
+          <AskRows rows={[{ name: toLabel, text: values.to }]} dir="ltr" />
+        </div>
+      ) : null}
       {open && answersHidden ? null : open ? (
         <ChatCardActions>
           <Button

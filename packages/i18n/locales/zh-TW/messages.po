@@ -9058,9 +9058,13 @@ msgstr "朋友、X、搜尋…"
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "From"
 msgstr "從"
+
+#: apps/web/src/pages/space/mail/MailViewers.tsx
+msgctxt "sender"
+msgid "From"
+msgstr "寄件人"
 
 #. placeholder {0}: day(filters.dateRange.from)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -9433,6 +9437,7 @@ msgstr "隱藏"
 msgid "Hidden from the bot"
 msgstr "對機器人隱藏"
 
+#: apps/web/src/components/messages/AskDetail.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 msgid "Hide"
 msgstr "隱藏"
@@ -18130,12 +18135,12 @@ msgid "Title"
 msgstr "標題"
 
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "到"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: apps/web/src/pages/space/mail/MailViewers.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgctxt "recipient"
 msgid "To"

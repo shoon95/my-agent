@@ -1,13 +1,19 @@
+import { useLingui } from "@lingui/react/macro";
 import type { CardRow } from "@rakazo/core";
 import type { AskRow } from "@rakazo/i18n/approval-card";
 import { showAllLabel } from "@rakazo/i18n/approval-card";
 import { Button, cn } from "@rakazo/ui-web";
 import type { ComponentProps } from "react";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useEventListener } from "../../lib/use-event-listener";
 
-/** Names at the edge and values inside it, also where a line wraps, so none passes for the other. */
-export function AskRows({ rows }: { rows: CardRow[] }) {
+/**
+ * Names at the edge and values inside it, also where a line wraps, so none passes for the other.
+ * A value keeps its own direction, or `dir`: read right to left, an address such as 1@a.example
+ * would show as another.
+ */
+export function AskRows({ rows, dir }: { rows: CardRow[]; dir?: "ltr" }) {
   return rows.map(({ name, text }, index) => (
     <span key={index} className="flex flex-wrap">
       {name === undefined ? null : (
@@ -20,7 +26,7 @@ export function AskRows({ rows }: { rows: CardRow[] }) {
           name !== undefined && text.includes("\n") && "basis-full border-s border-border ps-3",
         )}
       >
-        {text}
+        <bdi dir={dir}>{text}</bdi>
       </span>
     </span>
   ));
@@ -32,6 +38,7 @@ export function AskRows({ rows }: { rows: CardRow[] }) {
  * is held to two lines, so that the rows above it stay on the screen with the answers.
  */
 export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: AskRow[] }) {
+  const { t } = useLingui();
   const ref = useRef<HTMLPreElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState({ height: 0, from: rows.length });
@@ -49,14 +56,14 @@ export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: As
     return () => observer.disconnect();
   }, [measure]);
   useEventListener(window, "resize", measure);
-  const hidden = open ? [] : rows.slice(cut.from);
+  const hidden = rows.slice(cut.from);
   return (
     <>
       <pre
         {...props}
         ref={ref}
         className={cn("relative overflow-clip whitespace-pre-wrap", props.className)}
-        style={hidden.length ? { maxHeight: cut.height } : undefined}
+        style={hidden.length && !open ? { maxHeight: cut.height } : undefined}
       >
         <AskRows rows={rows} />
       </pre>
@@ -65,9 +72,16 @@ export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: As
           variant="ghost"
           size="sm"
           className="-ms-2 mt-1 h-auto max-w-full justify-start text-start whitespace-normal"
-          onClick={() => setOpen(true)}
+          aria-expanded={open}
+          onClick={({ currentTarget }) => {
+            flushSync(() => setOpen(!open));
+            // Closing long details would leave a reader far below the card, and focus out of sight.
+            if (open) currentTarget.scrollIntoView({ block: "center" });
+          }}
         >
-          <span className="line-clamp-2 min-w-0 break-words">{showAllLabel(hidden)}</span>
+          <span className="line-clamp-2 min-w-0 break-words">
+            {open ? t`Hide` : showAllLabel(hidden)}
+          </span>
         </Button>
       ) : null}
     </>
