@@ -15,10 +15,12 @@ import {
   unescapePromptData,
 } from "@rakazo/core";
 import {
+  assertThreadMayPersist,
   canManageBotConversationMode,
   createMemorySuggestion,
   isPrivateBot,
   isSpaceOwner,
+  isTemporaryChat,
   readHistory,
   searchHistory,
 } from "@rakazo/db";
@@ -363,8 +365,7 @@ export const memoryTools: ToolHandlers = {
             path,
             content,
             expectedRevision: existing?.revision ?? 0,
-            sourceRunId: runId,
-            sourceThreadId: thread.id,
+            source: { kind: "run", runId, threadId: thread.id },
           },
           context,
         );
@@ -375,7 +376,7 @@ export const memoryTools: ToolHandlers = {
     }
   },
   async delete_shared_memory(ctx, call) {
-    const { deps, context, run } = ctx;
+    const { deps, context, run, runId, thread } = ctx;
     const path = String(call.args.path ?? "").trim();
     if (!path) return call.finish({ error: "path is required" });
     const member = ctx.privateMemberUserId;
@@ -388,7 +389,12 @@ export const memoryTools: ToolHandlers = {
     if (!doc) return call.finish({ error: `No shared memory document named ${path}.` });
     // The id pins the document just read, so a newer one saved at the same path stays.
     const { removed } = await deps.memory.remove(
-      { id: doc.id, scope: "user", path: doc.path },
+      {
+        id: doc.id,
+        scope: "user",
+        path: doc.path,
+        source: { kind: "run", runId, threadId: thread.id },
+      },
       context,
     );
     if (!removed) return call.finish({ error: `${path} was already deleted.` });
@@ -457,7 +463,7 @@ export const memoryTools: ToolHandlers = {
           ),
           redactSecrets(query, ctx.secrets),
           (content) => redactSecrets(content, ctx.secrets),
-          context,
+          { ...context, wordsOnly: isTemporaryChat(thread) },
         )
       : [];
     if (local.length) await markReadOutsideContent(ctx, local);
@@ -512,6 +518,7 @@ export const memoryTools: ToolHandlers = {
       return call.finish({ error: "Memory cannot store hidden values." });
     const refusal = memoryRefusal(content, args.asked === true);
     if (refusal) return call.finish({ error: refusal });
+    await assertThreadMayPersist(ctx.deps.prisma, ctx.thread.id);
     return call.finish(
       await ctx.memory.semantic!.save(
         {
@@ -532,6 +539,7 @@ export const memoryTools: ToolHandlers = {
         error: "This memory provider does not support forgetting individual facts.",
       });
     }
+    await assertThreadMayPersist(ctx.deps.prisma, ctx.thread.id);
     return call.finish(
       await ctx.memory.semantic.forget(
         {

@@ -1,5 +1,6 @@
 import type { AgentToolExecutionObserver } from "@rakazo/adapter-kit";
 import { BACKGROUND_HELPER_TRIGGER, toolResultTaintsRun } from "@rakazo/core";
+import { isTemporaryChat } from "@rakazo/db";
 import {
   isInternalTermination,
   isTerminatingReplyResult,
@@ -52,8 +53,12 @@ import {
   PAGE_BROWSER_TOOL_NAMES,
   PRIVATE_CHAT_HIDDEN_TOOLS,
   SUBAGENT_HIDDEN_TOOLS,
+  TEMPORARY_CHAT_TOOLS,
 } from "./run-tool-selection.js";
-import { computerUnavailableToolReason } from "./run-tool-selection.prompt.js";
+import {
+  computerUnavailableToolReason,
+  temporaryChatToolUnavailableReason,
+} from "./run-tool-selection.prompt.js";
 import { approvalRuleTools } from "./run-tools-approval-rules.js";
 import { collectionTools } from "./run-tools-collections.js";
 import { computerTools, pageBrowserTool } from "./run-tools-computer.js";
@@ -309,6 +314,13 @@ async function dispatchTool(
     return refused;
   };
   const refuse = logRefusal;
+  // 준 도구 목록이 아니라 이름으로 막는다. 실행기는 주지 않은 이름도 부를 수 있고, 멈췄다 이어진
+  // 실행은 저장해 둔 호출을 다시 부른다.
+  if (isTemporaryChat(ctx.thread) && !TEMPORARY_CHAT_TOOLS.has(name)) {
+    return refuse(
+      refusal("temporary_chat_tool_unavailable", temporaryChatToolUnavailableReason(name)),
+    );
+  }
   if (!strategicInitiativeToolAllowed(name, ctx.run)) {
     return refuse(
       refusal(

@@ -16,6 +16,7 @@ import {
   ensureMemberThread,
   isOwnerRole,
   isPrivateBot,
+  isTemporaryChat,
   membersSnoozing,
   memorySuggestionReviewerIds,
   runAsSystem,
@@ -74,6 +75,8 @@ async function runNotice(
   enabled: boolean;
   /** The member a private chat belongs to: nobody else hears about it. */
   privateTo?: string | null;
+  /** 임시 대화: 알림에 대화 내용을 넣지 않는다. */
+  temporary?: boolean;
   groupId: string | null;
   externalConversationId?: string | null;
   bot?: {
@@ -108,12 +111,20 @@ async function runNotice(
           access: true,
         },
       },
-      thread: { select: { groupId: true, externalConversationId: true, memberUserId: true } },
+      thread: {
+        select: {
+          groupId: true,
+          externalConversationId: true,
+          memberUserId: true,
+          temporaryUntil: true,
+        },
+      },
     },
   });
   if (!source) return { enabled: false, groupId: null };
   return {
     privateTo: source.thread.memberUserId,
+    temporary: isTemporaryChat(source.thread),
     enabled: routine ? routine.notify : Boolean(source.thread.groupId || source.bot.notifyOnFinish),
     groupId: source.thread.groupId,
     externalConversationId: source.thread.externalConversationId,
@@ -177,12 +188,40 @@ export async function notifyRun(
   await deliverChatNotice(deps, {
     spaceId: run.spaceId,
     recipients,
-    message,
+    message: notice.temporary
+      ? await temporaryChatNotice(deps.prisma, run.userId, notice.bot?.name, message)
+      : message,
     groupId: notice.groupId,
     externalConversationId: notice.externalConversationId,
     bot: notice.bot,
     retryOnFailure: options.retryOnFailure,
   });
+}
+
+/**
+ * 임시 대화의 알림. 답, 질문, 실패 글 어느 것도 넣지 않고 봇 이름과 고정 문구만 보낸다. 알림은
+ * 애플·구글 서버와 잠금 화면, 알림 기록에 남기 때문이다.
+ */
+async function temporaryChatNotice(
+  prisma: PrismaClient,
+  userId: string,
+  botName: string | undefined,
+  { kind, botId, threadId, runId }: NotificationMessage,
+): Promise<NotificationMessage> {
+  const user = await bestEffort(
+    "read the language of a temporary chat's notice",
+    prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }),
+  );
+  return {
+    kind,
+    title: displayName(botName ?? "", "Bot"),
+    body: user?.locale?.startsWith("ko")
+      ? "임시 대화에 새 소식이 있어요."
+      : "There is something new in your temporary chat.",
+    botId,
+    threadId,
+    ...(runId ? { runId } : {}),
+  };
 }
 
 /**

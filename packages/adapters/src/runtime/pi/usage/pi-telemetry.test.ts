@@ -169,10 +169,13 @@ describe("Pi OpenTelemetry", () => {
     );
   });
 
-  it("keeps location-capable runs out of content capture without losing spans", async () => {
+  it.each([
+    ["location-capable runs", { tools: [{ name: "get_current_location" }] }],
+    ["temporary chats", { omitContent: true }],
+  ])("keeps %s out of content capture without losing spans", async (_name, request) => {
     const { output, provider } = setup(true);
     vi.stubEnv("OTEL_CAPTURE_CONTENT", "true");
-    await withPiTelemetry({ ...ids, tools: [{ name: "get_current_location" }] }, async () => {
+    await withPiTelemetry({ ...ids, ...request }, async () => {
       for (const key of [
         "pi.agent.tool.result",
         "pi.ai.prompt",

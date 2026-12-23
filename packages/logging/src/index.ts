@@ -29,6 +29,7 @@ export {
   wrapJobPayload,
 } from "./jobs.js";
 export { createLogger, getLogger, installLogger } from "./logger.js";
+export { OMIT_CONTENT } from "./omit-content.js";
 export {
   isMonitoringUserId,
   monitoringPseudonymSecret,

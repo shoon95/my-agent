@@ -313,8 +313,7 @@ async function applyScriptedTurns(ctx: RunContext) {
           botId: mem.scope === "bot" ? bot.id : undefined,
           path: mem.path,
           content: mem.content,
-          sourceRunId: runId,
-          sourceThreadId: thread.id,
+          source: { kind: "run", runId, threadId: thread.id },
         },
         context,
       );

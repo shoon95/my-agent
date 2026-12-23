@@ -10,6 +10,7 @@ vi.mock("../../notifications/notification-identity.js", () => ({
 const snoozing = vi.hoisted(() => new Set<string>());
 vi.mock("@rakazo/db", () => ({
   runAsSystem: (_reason: string, action: () => unknown) => action(),
+  isTemporaryChat: () => false,
   countUnreadInboxChats: async (_: unknown, { userId }: { userId: string }) =>
     userId === "user-1" ? 2 : 5,
   membersSnoozing: async (_: unknown, _threadId: string, userIds: string[]) =>

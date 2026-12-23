@@ -16,6 +16,7 @@ import {
 } from "@rakazo/core";
 import {
   hasActiveComputerControl,
+  isTemporaryChat,
   mayBeChannelMessage,
   mayCreateBots,
   PrivateChatComputerOffError,
@@ -215,6 +216,7 @@ export async function startTurnModel(
     modelLocked ||
       selected.fixedPersonalConnection ||
       selected.connectionId?.startsWith(ORGANIZATION_MODEL_CONNECTION_PREFIX),
+    isTemporaryChat(parts.records.thread),
   );
   const started = await startRunModel(
     deps,
@@ -773,6 +775,7 @@ export async function selectRunTools(
     userComputerShell,
     voiceCall,
   } = parts.capabilities;
+  const temporaryChat = isTemporaryChat(parts.records.thread);
   const myChatsAllowed = historyMyChatsAllowed(
     conversationRun,
     parts.records.origin?.sourceMessage ?? sourceMessage,
@@ -823,6 +826,7 @@ export async function selectRunTools(
       historyRetrievalEnabled: contextStrategy !== "current" && !unknownChannelSourceId,
       historyMyChats: myChatsAllowed,
       ownPromptOnly: ownerComputerRoutine,
+      temporaryChat,
       routineItemsEnabled: Boolean(parts.records.routineItems),
       meetingTranscriptsAvailable: parts.meetingTranscriptsAvailable,
       teamChatCapabilities: await teamChatRunCapabilities(deps, run, conversationThread),
@@ -959,6 +963,7 @@ export async function selectRunTools(
       trigger: run.trigger,
       disabledBuiltinTools: bot.disabledBuiltinTools,
       computerAvailable,
+      temporaryChat,
       sandboxProviderWithoutConnection:
         ownerStartedRun && !nonOwnerChatRun ? sandbox?.missingProvider : undefined,
     },

@@ -175,6 +175,8 @@ export interface AgentRunRequest {
   /** Awaited producer-side accounting, independent of event-consumer cancellation. */
   onUsage?: (event: Extract<AgentRuntimeEvent, { type: "usage" }>) => void | Promise<void>;
   contextStrategy?: AgentContextStrategy;
+  /** 임시 대화: 요청과 답을 기록 파일이나 추적에 적지 않는다. 사용량 같은 숫자는 그대로 적는다. */
+  omitContent?: boolean;
   /** Assembly already selected recent owner turns and routine results for this history. */
   recentRoutineHistory?: boolean;
   /** Input tokens each model call stays under when that is less than the model's window. */

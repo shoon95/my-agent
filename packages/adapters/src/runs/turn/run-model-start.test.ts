@@ -76,25 +76,46 @@ it("fails a removed organization selection before reading saved personal backups
   expect(findPersonalChoices).not.toHaveBeenCalled();
 });
 
-it("leaves out a backup whose provider the member declined in the Space", async () => {
-  const declined = aiRecipient({ provider: "openai", use: "model" })!;
-  const deps = {
+/** 저장한 대체 모델이 이 순서대로인 사람. 계정이나 비밀값은 없다. */
+const withBackups = (
+  choices: { provider: string; modelId: string; position: number }[],
+  declined: { recipientKey: string }[] = [],
+) =>
+  ({
     prisma: {
-      userModelRoleChoice: {
-        findMany: async () => [
-          { provider: "anthropic", modelId: "fixture-primary", position: 0 },
-          { provider: "openai", modelId: "fixture-declined", position: 1 },
-          { provider: "google", modelId: "fixture-kept", position: 2 },
-        ],
-      },
+      userModelRoleChoice: { findMany: async () => choices },
       spaceSettingOverride: { findUnique: async () => null },
-      aiDataDecline: { findMany: async () => [{ recipientKey: declined.key }] },
+      aiDataDecline: { findMany: async () => declined },
       userModelPreference: { findMany: async () => [] },
       userModelCredential: { findMany: async () => [] },
     },
     billingEnabled: false,
-  } as unknown as ExecutorDeps;
-  const run = { id: "run", userId: "user", spaceId: "space", modelPinned: false };
+  }) as unknown as ExecutorDeps;
+const run = { id: "run", userId: "user", spaceId: "space", modelPinned: false };
+
+it("leaves out a backup whose provider the member declined in the Space", async () => {
+  const declined = aiRecipient({ provider: "openai", use: "model" })!;
+  const deps = withBackups(
+    [
+      { provider: "anthropic", modelId: "fixture-primary", position: 0 },
+      { provider: "openai", modelId: "fixture-declined", position: 1 },
+      { provider: "google", modelId: "fixture-kept", position: 2 },
+    ],
+    [{ recipientKey: declined.key }],
+  );
   const backups = await runModelBackups(deps, run, {}, false, vi.fn()).load();
   expect(backups.map((choice) => choice.modelId)).toEqual(["fixture-kept"]);
+});
+
+it("임시 대화에서는 대화를 파일에 남기는 CLI 대체 모델을 뺀다", async () => {
+  const providers = "google claude-code opencode-cli antigravity-cli kimi-code-cli openrouter";
+  const deps = withBackups(
+    providers.split(" ").map((provider, position) => ({ provider, modelId: provider, position })),
+  );
+  const load = async (temporaryChat: boolean) =>
+    (await runModelBackups(deps, run, {}, false, vi.fn(), false, temporaryChat).load())
+      .map(({ provider }) => provider)
+      .join(" ");
+  expect(`google ${await load(false)}`).toBe(providers);
+  expect(await load(true)).toBe("openrouter");
 });

@@ -1595,6 +1595,10 @@ model Thread {
   bot                         Bot?       @relation("BotThread", fields: [botId], references: [id], onDelete: Cascade)
   sideChatOfMessageId         String?
   sideChatOfMessage           Message?   @relation("SideChats", fields: [sideChatOfMessageId], references: [id], onDelete: Cascade)
+  /// 임시 대화(표시가 있는 곁가지)를 지울 시각. 열 때 정하고 바꾸지 않는다. 보통 대화는 비어 있다.
+  temporaryUntil              DateTime?
+  /// 사람이 임시 대화를 닫은 시각.
+  temporaryClosedAt           DateTime?
   helperBotId                 String?
   helperBot                   Bot?       @relation("BotHelperThreads", fields: [helperBotId], references: [id], onDelete: Cascade)
   groupId                     String?    @unique
@@ -1629,6 +1633,7 @@ model Thread {
   @@index([helperBotId])
   @@unique([memberBotId, memberUserId])
   @@index([spaceId, memberUserId])
+  // Partial index threads_temporaryUntil_idx (temporary chats still to delete) is created in SQL.
   @@map("threads")
 }
 

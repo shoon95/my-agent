@@ -111,7 +111,8 @@ describe("deleting a shared memory document", () => {
       read: vi.fn(async () => ({ documents })),
       remove: vi.fn(async () => ({ removed })),
     };
-    const ctx = { context: { spaceId: "space-1" }, deps: { memory } };
+    const from = { runId: "run-1", thread: { id: "thread-1" } };
+    const ctx = { ...from, context: { spaceId: "space-1" }, deps: { memory } };
     const result = memoryTools.delete_shared_memory!(
       ctx as never,
       { args: { path }, finish: (value: unknown) => value } as never,
@@ -127,7 +128,12 @@ describe("deleting a shared memory document", () => {
       { spaceId: "space-1" },
     );
     expect(memory.remove).toHaveBeenCalledWith(
-      { id: "doc-1", scope: "user", path: "team.md" },
+      {
+        id: "doc-1",
+        scope: "user",
+        path: "team.md",
+        source: { kind: "run", runId: "run-1", threadId: "thread-1" },
+      },
       { spaceId: "space-1" },
     );
   });
@@ -277,13 +283,22 @@ describe("remembering in another private memory document", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  const save = (args: Record<string, unknown>) => {
+  const save = (
+    args: Record<string, unknown>,
+    thread: { temporaryUntil: Date | null } | null = { temporaryUntil: null },
+  ) => {
     const saveSemantic = vi.fn(async () => ({ ok: true }));
-    const result = memoryTools.save_memory!(
-      { secrets: [], bot: { id: "bot-1" }, memory: { semantic: { save: saveSemantic } } } as never,
-      { args, finish: (value: unknown) => value } as never,
-    );
-    return { saveSemantic, result };
+    const forget = vi.fn(async () => ({ ok: true }));
+    const ctx = {
+      secrets: [],
+      bot: { id: "bot-1" },
+      thread: { id: "thread-1" },
+      deps: { prisma: { thread: { findUnique: async () => thread } } },
+      memory: { semantic: { save: saveSemantic, forget } },
+    } as never;
+    const call = { args, finish: (value: unknown) => value } as never;
+    const result = memoryTools.save_memory!(ctx, call);
+    return { saveSemantic, result, forget, forgotten: () => memoryTools.forget_memory!(ctx, call) };
   };
   /** An answer the bot can act on, without the value it is about. */
   const expectRefusal = async (result: unknown, value: string) => {
@@ -291,6 +306,20 @@ describe("remembering in another private memory document", () => {
     expect(answer.error).toMatch(/^Nothing was saved\. /);
     expect(JSON.stringify(answer)).not.toContain(value);
   };
+
+  it.each([
+    ["임시 대화", { temporaryUntil: new Date() }],
+    ["이미 지운 대화", null],
+  ])("%s에서 나온 말은 바깥 기억 서비스에 보내지 않는다", async (_name, thread) => {
+    const { saveSemantic, result, forget, forgotten } = save(
+      { content: "매운 음식을 못 먹는다" },
+      thread,
+    );
+    await expect(result).rejects.toThrow("temporary chat");
+    await expect(forgotten()).rejects.toThrow("temporary chat");
+    expect(saveSemantic).not.toHaveBeenCalled();
+    expect(forget).not.toHaveBeenCalled();
+  });
 
   it.each([
     ["M12345678", "딸 여권번호는 M12345678"],
@@ -602,8 +631,7 @@ describe("remembering in another private memory document", () => {
         path: "MEMORY.md",
         content: "# Team\nInvoices go to Dana. (saved 2026-03-06)\n",
         expectedRevision: 2,
-        sourceRunId: "run-1",
-        sourceThreadId: "thread-1",
+        source: { kind: "run", runId: "run-1", threadId: "thread-1" },
       },
       {},
     );
@@ -790,6 +818,7 @@ describe("suggesting a team learning from a private chat", () => {
           $transaction: async (work: (tx: unknown) => unknown) =>
             work({
               $queryRaw: vi.fn(async () => []),
+              thread: { findUnique: async () => ({ temporaryUntil: null }) },
               memorySuggestion: { findMany: vi.fn(async () => options.pending ?? []), create },
             }),
         },

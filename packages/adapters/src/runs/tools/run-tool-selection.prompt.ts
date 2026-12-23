@@ -11,6 +11,10 @@ export function createdRunToolUnavailableReason(name: string): string {
   return `${name} is not available until the user says what this bot is for. Use ask_user.`;
 }
 
+export function temporaryChatToolUnavailableReason(name: string): string {
+  return `${name} is not available in a temporary chat, which keeps nothing outside itself. Tell the user to ask in the main chat.`;
+}
+
 export function backgroundRunToolUnavailableReason(
   name: string,
   ticketCommentOffered: boolean,

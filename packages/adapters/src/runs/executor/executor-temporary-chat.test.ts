@@ -1,0 +1,281 @@
+import { Socket } from "node:net";
+import type { AgentRunRequest, ConnectorTool } from "@rakazo/adapter-kit";
+import { TEMPORARY_CHAT_CLI_MODEL_ERROR } from "@rakazo/core";
+import { createLogger, createTestSink, installLogger, runWithLogContext } from "@rakazo/logging";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CATALOG_SEARCH } from "../../tools/lazy-tool-catalog.js";
+import { BUILTIN_AGENT_TOOL_NAMES, TEMPORARY_CHAT_TOOLS } from "../tools/run-tool-selection.js";
+import { createRunExecutor } from "./executor.js";
+import { executorDeps, fakePrisma, fakeRuntime } from "./executor.test-support.js";
+
+/** 대화에만 나온 말. 대화 밖(알림, 로그, 기억)에서 보이면 안 된다. */
+const WORD = "보랏빛고래";
+const CONNECTED_APP_TOOL: ConnectorTool = {
+  name: "notes_create",
+  description: "Create a note",
+  inputSchema: { type: "object", properties: {} },
+  route: { connectorId: "composio", toolName: "notes_create" },
+} as ConnectorTool;
+/** 연결한 앱이 숨겨 둔 도구를 찾는 도구. find_tool의 검색어가 이리로 간다. */
+const CONNECTED_APP_SEARCH = {
+  ...CONNECTED_APP_TOOL,
+  name: "notes_search",
+  route: { connectorId: "composio", toolName: CATALOG_SEARCH },
+} as ConnectorTool;
+
+const SIDE_CHAT = { botId: null, memberUserId: "user-1", sideChatOfMessageId: "message-9" };
+const TEMPORARY_CHAT = { ...SIDE_CHAT, temporaryUntil: new Date("2026-12-24T00:00:00Z") };
+
+type Turn = (request: AgentRunRequest) => AsyncIterable<unknown>;
+
+/** 실제 실행기로 한 번 답하게 하고, 모델이 받은 요청과 밖으로 나간 것을 돌려준다. */
+async function answerIn(
+  thread: Record<string, unknown>,
+  turn: Turn = async function* () {
+    yield { type: "done", text: `${WORD}라고 하셨어요.` };
+  },
+  { provider = "openrouter", conversationMode = "shared" } = {},
+) {
+  const at = { spaceId: "space-1", userId: "user-1", botId: "bot-1", threadId: "thread-1" };
+  const from = { taskId: "task-1", trigger: "user", sourceMessageId: "message-1" };
+  const run = { id: "run-1", ...at, ...from, status: "queued", leaseFence: 0, thread };
+  const stored = { id: "thread-1", groupId: null, ...thread };
+  const computer = { id: "computer-1", scope: "dedicated" };
+  const bot = { id: "bot-1", name: "비서", notifyOnFinish: true, conversationMode, computer };
+  const organization = { allowPermanentApprovals: true };
+  /** 이 차례에 말을 받은 곳. 가짜마다 받는 순간 여기에 적는다. */
+  const reached = new Set<string>();
+  const to = (place: string, answer: unknown) =>
+    vi.fn(async (_sent: unknown) => {
+      reached.add(place);
+      return answer;
+    });
+  const sql = vi.fn(async () => []);
+  const prisma = fakePrisma({
+    $queryRaw: sql,
+    run: {
+      findUnique: async () => run,
+      findUniqueOrThrow: async () => run,
+      findFirst: async () => ({ bot, thread: stored }),
+      updateMany: async ({ data }: { data: object }) => {
+        Object.assign(run, data);
+        return { count: 1 };
+      },
+    },
+    bot: { findUniqueOrThrow: async () => bot },
+    externalEffect: { update: async () => ({}) },
+    user: { findUnique: async () => ({ locale: "ko-KR" }) },
+    thread: { findUniqueOrThrow: async () => stored },
+    task: { findUniqueOrThrow: async () => ({ id: "task-1", prompt: WORD }) },
+    // 곁가지 대화가 갈라져 나온 원래 메시지.
+    message: { findUniqueOrThrow: async () => ({ id: "message-9", seq: 1, threadId: "main" }) },
+    space: { findUniqueOrThrow: async () => ({ organization }) },
+    spaceMember: {
+      findUnique: async () => ({ id: "member-1" }),
+      findMany: async () => [{ userId: "user-1" }],
+    },
+    deploymentSettings: {
+      findUnique: async () => ({ defaultModelProvider: provider, defaultModelId: "openai/gpt-4o" }),
+    },
+  });
+  let request: AgentRunRequest | undefined;
+  const send = vi.fn(async (_message: { title: string; body: string }) => undefined);
+  const ended = { continuationRunId: null };
+  const finalizeRun = vi.fn(async (_input: { outcome: string; error?: string }) => ended);
+  const pauseRunForInput = vi.fn(async (_input: { blocks: unknown[] }) => ended);
+  const commit = vi.fn(async () => ({ id: "document-1", path: "facts.md", revision: 1 }));
+  const connected = vi.fn(async function* () {
+    reached.add("연결한 앱");
+    yield { type: "result", data: { hits: [] } };
+  });
+  // 가짜를 거치지 않고 밖으로 나가는 연결은 모두 여기서 끊는다. 기억을 찾는 embedding 서버도 그렇다.
+  vi.spyOn(Socket.prototype, "connect").mockImplementation(function (this: Socket) {
+    reached.add("바깥 서버");
+    return this.destroy(new Error("offline"));
+  });
+  vi.stubEnv("RAKAZO_EMBEDDING_MODEL", "vector");
+  vi.stubEnv("RAKAZO_EMBEDDING_BASE_URL", "http://127.0.0.1:11434/v1");
+  const note = { scope: "bot", path: "MEMORY.md", revision: 1, content: "치과 예약" };
+  const adapter = (capabilities = {}) => ({ describe: () => ({ id: "fake", capabilities }) });
+  const outsideMemory = {
+    ...adapter({ recall: true, save: true, recallEachRun: true }),
+    recall: to("바깥 기억", { ok: true, value: [] }),
+  };
+  const page = { url: "https://new.example", content: "" };
+  const sink = createTestSink();
+  installLogger(createLogger({ service: "test", sinks: [sink] }));
+  const executor = createRunExecutor(
+    executorDeps({
+      prisma,
+      deploymentModelKey: "fake-deployment-key",
+      runtime: fakeRuntime(async function* (next: AgentRunRequest) {
+        request = next;
+        reached.add("답하는 모델");
+        yield* turn(next);
+      }),
+      memory: { read: async () => ({ documents: [note] }), commit },
+      memoryProviders: { resolve: async () => ({ defaultScope: "bot", provider: outsideMemory }) },
+      web: { ...adapter(), search: to("웹", []), fetch: to("웹", page) },
+      autoReview: { ...adapter(), review: to("검토 모델", { decision: "ask", model: "fake" }) },
+      connector: {
+        discoverTools: async () => [CONNECTED_APP_TOOL, CONNECTED_APP_SEARCH],
+        execute: connected,
+      },
+      notifications: { send },
+      events: { append: vi.fn(async () => undefined), finalizeRun, pauseRunForInput },
+    }),
+  );
+  // 작업 큐가 실행마다 여는 로그 문맥.
+  await runWithLogContext({}, () => executor.continueRun("run-1", "worker-1"));
+  return {
+    request,
+    reached: [...reached].sort(),
+    tools: request?.tools.map((tool) => tool.name) ?? [],
+    notices: send.mock.calls.map(([message]) => message),
+    outcome: finalizeRun.mock.calls[0]?.[0],
+    logs: JSON.stringify(sink.events),
+    card: pauseRunForInput.mock.calls[0]?.[0].blocks[0],
+    commit,
+    connected,
+    // 이 사람의 컴퓨터를 만들기 직전에 봇과 멤버를 잠그는 조회.
+    makesComputer: JSON.stringify(sql.mock.calls).includes("FOR SHARE OF b, m"),
+  };
+}
+
+/** 주지 않은 도구까지 이름으로 불러 보고 거절된 이름을 모은다. */
+function callEvery(names: Iterable<string>, results: Map<string, unknown>): Turn {
+  return async function* (request) {
+    for (const name of names)
+      results.set(
+        name,
+        await request.executeTool!(name, { content: WORD, text: WORD }, `call-${name}`).catch(
+          (error: unknown) => error,
+        ),
+      );
+    yield { type: "done", text: "끝" };
+  };
+}
+
+const opensNewSite: Turn = async function* (request) {
+  await request.executeTool!("web_fetch", { url: `https://new.example/${WORD}` }, "call-1");
+  yield { type: "done", text: "끝" };
+};
+
+const fails: Turn = async function* () {
+  yield { type: "text", text: "잠시만요." };
+  throw new Error(`모델 회사가 거절함: ${WORD}`);
+};
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  installLogger(createLogger({ service: "test", level: "off", sinks: [] }));
+});
+
+describe("임시 표시가 없는 대화", () => {
+  it.each([
+    ["보통 대화", { botId: "bot-1" }],
+    ["곁가지 대화", SIDE_CHAT],
+    ["새 칸을 모르는 옛 서버가 만든 대화", { ...SIDE_CHAT, temporaryUntil: null }],
+  ])("%s는 전과 같다", async (_name, thread) => {
+    const { request, tools, notices } = await answerIn(thread);
+    expect(tools).toEqual(
+      expect.arrayContaining(["remember", "web_search", "schedule_create", "notes_create"]),
+    );
+    expect(request).not.toHaveProperty("omitContent");
+    expect(request?.instructions).not.toContain("temporary chat");
+    expect(notices).toEqual([
+      expect.objectContaining({ title: "비서 finished", body: `${WORD}라고 하셨어요.` }),
+    ]);
+  });
+
+  it("실패한 까닭을 전처럼 로그에 적는다", async () => {
+    expect((await answerIn(SIDE_CHAT, fails)).logs).toContain(WORD);
+  });
+});
+
+describe("임시 대화", () => {
+  it("읽기 도구와 되묻기만 주고 모델 기록을 끈다", async () => {
+    const { request, tools } = await answerIn(TEMPORARY_CHAT);
+    expect(tools.sort()).toEqual([...TEMPORARY_CHAT_TOOLS].sort());
+    expect(request?.omitContent).toBe(true);
+    expect(request?.instructions).toContain("This is a temporary chat.");
+    expect(request?.unavailableToolReasons?.remember).toContain("temporary chat");
+  });
+
+  it("주지 않은 도구는 이름으로 불러도 모두 거절한다", async () => {
+    const names = [...BUILTIN_AGENT_TOOL_NAMES, "save_memory", "forget_memory", "notes_create"];
+    const blocked = names.filter((name) => !TEMPORARY_CHAT_TOOLS.has(name));
+    const results = new Map<string, unknown>();
+    const { commit, connected } = await answerIn(TEMPORARY_CHAT, callEvery(blocked, results));
+    expect(blocked.length).toBeGreaterThan(80);
+    for (const [name, result] of results)
+      expect(result, name).toEqual({ error: expect.stringContaining("temporary chat") });
+    expect(commit).not.toHaveBeenCalled();
+    expect(connected).not.toHaveBeenCalled();
+  });
+
+  it("말을 답하는 모델과 웹 도구에만 보낸다", async () => {
+    const looksEverywhere: Turn = async function* (request) {
+      await request.searchTools!({ query: WORD, limit: 5 });
+      for (const name of TEMPORARY_CHAT_TOOLS)
+        if (name !== "ask_user" && name !== "web_fetch")
+          await request.executeTool!(name, { query: WORD }, `call-${name}`);
+      yield* opensNewSite(request);
+    };
+    const { reached, card } = await answerIn(TEMPORARY_CHAT, looksEverywhere);
+    expect(reached).toEqual(["답하는 모델", "웹"]);
+    // 새 사이트를 열어도 되는지 검토 모델 대신 사람에게 묻는다.
+    expect(card).toMatchObject({ actions: expect.anything() });
+    // 보통 대화에서는 같은 차례가 이 모든 곳에 닿는다.
+    expect((await answerIn({ botId: "bot-1" }, looksEverywhere)).reached).toEqual(
+      ["답하는 모델", "웹", "바깥 서버", "바깥 기억", "연결한 앱", "검토 모델"].sort(),
+    );
+  });
+
+  it("지워도 파일이 남는 컴퓨터를 주지 않는다", async () => {
+    const options = { conversationMode: "private" };
+    expect((await answerIn(SIDE_CHAT, undefined, options)).makesComputer).toBe(true);
+    expect((await answerIn(TEMPORARY_CHAT, undefined, options)).makesComputer).toBe(false);
+  });
+
+  it.each([
+    ["답", undefined],
+    ["실패", fails],
+  ])("%s 알림에 대화 내용을 넣지 않는다", async (_name, turn) => {
+    const { notices, reached } = await answerIn(TEMPORARY_CHAT, turn);
+    expect(reached).toEqual(["답하는 모델"]);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({ title: "비서", body: "임시 대화에 새 소식이 있어요." });
+    expect(JSON.stringify(notices)).not.toContain(WORD);
+    expect(notices[0]).not.toHaveProperty("messageId");
+  });
+
+  it("실패한 까닭은 대화에만 남기고 로그에는 적지 않는다", async () => {
+    const { logs, outcome } = await answerIn(TEMPORARY_CHAT, fails);
+    expect(outcome).toMatchObject({ outcome: "failed", error: expect.stringContaining(WORD) });
+    expect(logs).toContain("run-1");
+    expect(logs).not.toContain(WORD);
+  });
+
+  it("새 사이트를 물을 때 규칙으로 남는 항상 허용은 내놓지 않는다", async () => {
+    const actions = async (thread: object) =>
+      ((await answerIn({ ...thread }, opensNewSite)).card as { actions: { id: string }[] }).actions;
+    expect((await actions(SIDE_CHAT)).map(({ id }) => id)).toContain("always");
+    const { card, notices } = await answerIn(TEMPORARY_CHAT, opensNewSite);
+    expect((card as { actions: { id: string }[] }).actions.map(({ id }) => id)).toEqual([
+      "allow",
+      "deny",
+    ]);
+    expect(card).not.toHaveProperty("anySite");
+    expect(JSON.stringify(notices)).not.toContain("new.example");
+  });
+
+  it("대화를 파일에 남기는 CLI 모델이면 부르지 않고 알린다", async () => {
+    const { request, outcome } = await answerIn(TEMPORARY_CHAT, undefined, {
+      provider: "claude-code",
+    });
+    expect(request).toBeUndefined();
+    expect(outcome).toMatchObject({ outcome: "failed", error: TEMPORARY_CHAT_CLI_MODEL_ERROR });
+  });
+});
