@@ -1303,6 +1303,11 @@ describe("approval card words", () => {
     // How often one runs stands with its number.
     const twice = detail(send(a, "1\n2"), send(a, "1\n2"), send(b, ""));
     expect(twice).toContain("Gmail send email #1 ×2\nRecipient email: a@example.test");
+    // One that says nothing has no line of its own under the names above, nor a number.
+    const approvalScope = { connectionId: "apps", connectionName: "Apps" };
+    const tools = [send(a, "1\n2"), { slug: "GMAIL_SEND_EMAIL", arguments: {} }, send(b, "")];
+    const named = drawn("apps_execute", { tools }, { batch: { ...batch, approvalScope } }).detail;
+    expect(named.match(/#\d/g)).toEqual(["#1", "#2", "#1"]);
   });
 
   it("leaves room for long text where the card has named every action before", () => {

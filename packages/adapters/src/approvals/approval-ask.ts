@@ -533,7 +533,10 @@ function approvalDetail(
     const single = entries.length === 1 && entries[0]?.runs === 1 && entries[0].name !== "…";
     // Every action and its destinations first, then each action's long text.
     const later: CardGroup[] = [];
-    const drawn = entries.map((entry) => ({ ...entry, rows: shown(entry.args) }));
+    const drawn = entries
+      .map((entry) => ({ ...entry, rows: shown(entry.args) }))
+      // Named above, it needs a line here only for its values or how often it runs.
+      .filter(({ runs, rows }) => !scope.length || runs > 1 || rows.length > 0);
     // Text moved down among actions of one name says by number which address above it goes to.
     const alike = new Map<string, { count: number; moved: boolean; at: number }>();
     for (const { name, rows } of drawn) {
@@ -545,7 +548,6 @@ function approvalDetail(
     for (const { name, runs, rows } of drawn) {
       const same = alike.get(name)!;
       const number = same.count > 1 && same.moved ? ` #${++same.at}` : "";
-      if (scope.length && runs === 1 && rows.length === 0) continue;
       if (single) {
         groups.push({ rows });
         continue;

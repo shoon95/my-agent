@@ -166,7 +166,7 @@ export function OutgoingDraftCard({
       {/* A long message, a keyboard or a newer message can take the field above off the screen. */}
       {open && values.kind !== "post" ? (
         <div className="mt-3 break-all text-body-sm">
-          <AskRows rows={[{ name: toLabel, text: values.to }]} />
+          <AskRows rows={[{ name: toLabel, text: values.to }]} dir="ltr" />
         </div>
       ) : null}
       {open && answersHidden ? null : open ? (

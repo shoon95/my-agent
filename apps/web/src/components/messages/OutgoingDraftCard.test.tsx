@@ -58,6 +58,8 @@ it("names the recipient above Send, as it is now", async () => {
   const mail = { kind: "email" as const, to: "a@example.test", subject: "Hi", body: "Hello" };
   await render(mail);
   expect(line()).toBe("To: a@example.test");
+  // In a language read right to left, 1@a.example would show as a.example@1.
+  expect(container.querySelector('bdi[dir="ltr"]')?.textContent).toBe("a@example.test");
   await act(async () => {
     const to = container.querySelector<HTMLTextAreaElement>("label + div > textarea")!;
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
