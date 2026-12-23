@@ -52,8 +52,8 @@ export async function mailAttachmentsOffered(
 }
 
 /**
- * Puts one attachment of the user's mail on the bot's computer for the rest of this attempt. The
- * file is stored nowhere else, so clearing the chat has nothing of it to delete. What the bot
+ * Puts one attachment of the user's mail on the bot's computer for the rest of this attempt, and
+ * stores the file nowhere else. What the bot reads of it stays in the chat's tool records. What it
  * writes outside the folder, as when asked to keep it, stays like any file of its own.
  */
 export async function openMailAttachment(ctx: RunContext, call: ToolCall) {
