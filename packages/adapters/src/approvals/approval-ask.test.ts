@@ -1,9 +1,17 @@
 import type { ToolBatch } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import type { CardPhrase } from "@rakazo/core";
-import { allowedTogether, CARD_PHRASES, cardRows, say, wordCard } from "@rakazo/core";
+import {
+  allowedTogether,
+  CARD_PHRASES,
+  cardRows,
+  findSensitiveArgs,
+  say,
+  wordCard,
+} from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { composioOutgoingDraft } from "../providers/integration/composio/composio-batch.js";
+import type { ApprovalCardOptions } from "./approval-ask.js";
 import {
   approvalActionName,
   approvalDetailLength,
@@ -571,6 +579,60 @@ it("shows a bot's first instructions as plain text", () => {
   expect(block).toMatchObject({ detail: "Draft only" });
 });
 
+describe("private details on an approval card", () => {
+  // Every number is made up: only its check digit is worked out.
+  const cardFor = (args: Record<string, unknown>, options: ApprovalCardOptions = {}) => {
+    const block = buildApprovalAskBlock("effect-1", "send_email", args, ["bot-secret"], {
+      ...options,
+      sensitive: findSensitiveArgs(args),
+    });
+    if (block.kind !== "ask") throw new Error(`Expected an ask card, got ${block.kind}`);
+    return block;
+  };
+
+  it.each<[string, Record<string, unknown>, string[]]>([
+    [
+      "a number, masked in its sentence, and the bot's own secret as before",
+      { body: "주민등록번호는 000101-3000008입니다, 0001013000008, bot-secret" },
+      ["주민등록번호는 000101-•••••••입니다, 000101-•••••••, [redacted]"],
+    ],
+    [
+      "a short password, without hiding part of an address",
+      { to: ["kim1234@example.test", "1234@example.test"], body: "비밀번호: 1234, 문서 A1234" },
+      ["kim1234@example.test", "1234@example.test", "비밀번호: ••••••••, 문서 A1234"],
+    ],
+    [
+      "one in arguments written as JSON",
+      { arguments: JSON.stringify({ body: "비밀번호: hunter2x\n감사합니다" }) },
+      ["비밀번호: ••••••••"],
+    ],
+  ])("shows %s", (_, args, shown) => {
+    const { detail } = cardFor(args);
+    for (const text of shown) expect(detail).toContain(text);
+    expect(detail).not.toMatch(/3000008|hunter2x|: 1234|bot-secret/);
+  });
+
+  it("shows a number typed over two fields field by field", () => {
+    const lines = ["Seoul", "000101", "3000008"];
+    const card = cardFor(
+      { actions: lines.map((text) => ({ kind: "fill", text })) },
+      { summary: { title: "Type this on example.com?", lines } },
+    );
+    expect(card).toMatchObject({
+      detail: "Seoul\n000101\n•••••••",
+      sensitive: [{ kind: "resident_number", masked: "000101-•••••••" }],
+    });
+  });
+
+  it("names ten and counts the rest", () => {
+    const keys = Array.from({ length: 12 }, (_, index) => `api_key: ${"a1b2".repeat(5)}${index}`);
+    expect(cardFor({ body: "api_key: 1" })).not.toHaveProperty("sensitive");
+    const card = cardFor({ body: keys.join("\n") });
+    expect(card.sensitive).toHaveLength(10);
+    expect(card.sensitiveMore).toBe(2);
+  });
+});
+
 describe("approval card arguments", () => {
   const detailOf = (toolName: string, args: Record<string, unknown>) => {
     const block = buildApprovalAskBlock("effect-1", toolName, args, []);
@@ -685,6 +747,9 @@ describe("approval card arguments", () => {
     ["createIssue", "Create issue"],
     ["mcp__tasklog__add_task", "Tasklog add task"],
     ["installed__srv_fastmail__read_email", "Read email"],
+    ["mcp__integration-117e1e6a__create_event", "Create event"],
+    ["mcp__integration-117e1e6a-account-a109dcd7__create_event", "Create event"],
+    ["mcp__integration-117e1e6a-my_work-a109dcd7__create_event", "Create event"],
     ["github_check_starred__7709252c948b25bf", "Github check starred"],
     [
       "account_7709252c948b25bf__github_list_repositories_for_the_authenticated_user",
@@ -692,6 +757,23 @@ describe("approval card arguments", () => {
     ],
   ])("reads the tool name %s as words", (name, words) => {
     expect(readableToolName(name)).toBe(words);
+  });
+
+  it("titles a connected server's action with the account it runs in", () => {
+    const title = (name: string) => {
+      const block = buildApprovalAskBlock(
+        "effect-1",
+        "mcp__integration-117e1e6a__create_event",
+        { title: "점심" },
+        [],
+        { route: { connectorId: "mcp", toolName: "create_event", catalogGroup: name } },
+      );
+      return block.kind === "ask" ? block.text : undefined;
+    };
+    expect(title("Google Calendar (회사)")).toBe(
+      "Allow Google Calendar (회사) create event → 점심?",
+    );
+    expect(title("team_cal")).toBe("Allow team\\_cal create event → 점심?");
   });
 
   it("names a repeated batch action once, in words, with how often it runs", () => {

@@ -10,6 +10,7 @@ vi.mock("expo-notifications", () => ({
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
 import * as Notifications from "expo-notifications";
+import { setAppLocked } from "../platform/app-foreground";
 import {
   afterChatNotifyChange,
   configureForegroundNotifications,
@@ -83,6 +84,17 @@ describe("notification thread targeting", () => {
         request: { content: { data: { kind: "help", botId: "bot-2" } } },
       } as never),
     ).resolves.toMatchObject({ shouldShowBanner: true, shouldShowList: true });
+  });
+
+  it("앱이 잠겨 있으면 끝난 일도 알린다", async () => {
+    await setOpenNotificationThread(null);
+    setAppLocked(true);
+    await expect(
+      foregroundHandler()?.handleNotification({
+        request: { content: { data: { kind: "completion", botId: "bot-1" } } },
+      } as never),
+    ).resolves.toMatchObject({ shouldShowBanner: true, shouldShowList: true });
+    setAppLocked(false);
   });
 
   it.each(["help", "takeover", "failure"])("still presents %s from another chat", async (kind) => {

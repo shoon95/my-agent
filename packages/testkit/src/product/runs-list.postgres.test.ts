@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { RunActivityRow } from "@rakazo/contracts";
+import type { RunActivityRow, RunsListOutput } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { createThreadMessage } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -82,6 +82,27 @@ describeRunsList("runs.list activity tracker", () => {
       true,
     );
     expect(recent.runs.some((run) => run.botName === "Beta")).toBe(false);
+  });
+
+  it("carries the caller's own quiet hours for a phone that notifies from it", async () => {
+    const cookie = await signup(app, `runs-quiet-${stamp}@rakazo.test`, "Quiet");
+    const save = (chatPreferences: object, timezone?: string) =>
+      rpc<object>(app, cookie, "preferences/update", { chatPreferences, timezone });
+    const listed = async () => {
+      const list = await rpc<RunsListOutput>(app, cookie, "runs/list", { filter: "active" });
+      return list.quietHours;
+    };
+    expect(await listed()).toBeNull();
+    const on = { quietHours: { start: 1380, end: 420 } };
+    expect(await save(on, "Asia/Seoul")).toMatchObject({ chatPreferences: on });
+    expect(await listed()).toEqual({ ...on.quietHours, timezone: "Asia/Seoul" });
+    await expect(save({ quietHours: { start: 60, end: 60 } })).rejects.toThrow();
+    // Another setting saved on its own leaves them as they are.
+    await save({ notificationSounds: true });
+    expect(await listed()).toEqual({ ...on.quietHours, timezone: "Asia/Seoul" });
+    const off = { quietHours: null };
+    expect(await save(off)).toMatchObject({ chatPreferences: off });
+    expect(await listed()).toBeNull();
   });
 
   it("clears a waiting card once read and only resurfaces a new request", async () => {

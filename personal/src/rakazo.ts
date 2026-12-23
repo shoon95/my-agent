@@ -10,10 +10,31 @@ import { browserRpc, openMailBrowser, naverRequest } from "./mail-browser";
 import { Problem } from "./domain";
 import type { loginSettings } from "./login-settings";
 import type { PhoneDownload } from "./phone";
+import type { naverPages } from "./naver-page";
 
 export const appHost = "127.0.0.1:18494";
 
 const mount = "/ext/moa/";
+
+/** How often a response still being sent asks whether its device is signed in. */
+const signInCheckMs = 30000;
+
+/** The account behind these credentials, or null once signed out. Throws when core cannot say. */
+async function coreAccount(headers: Record<string, string>, port: number) {
+  const r = await fetch(
+    "http://127.0.0.1:" + port + "/api/auth/get-session?disableRefresh=true",
+    {
+      headers,
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    },
+  );
+  if (!r.ok) throw Error("Account check failed");
+  return (await r.json()) as {
+    user?: { id?: string; email?: string };
+    session?: { userId?: string; id?: string };
+  } | null;
+}
 
 async function verifiedAccount(
   headers: Record<string, string>,
@@ -25,19 +46,7 @@ async function verifiedAccount(
   try {
     const owner = readFileSync(ownerPath, "utf8").trim();
     if (!owner || owner !== workspaceOwner) return false;
-    const r = await fetch(
-      "http://127.0.0.1:" + port + "/api/auth/get-session?disableRefresh=true",
-      {
-        headers,
-        redirect: "error",
-        signal: AbortSignal.timeout(5000),
-      },
-    );
-    if (!r.ok) return false;
-    const data = (await r.json()) as {
-      user?: { id?: string; email?: string };
-      session?: { userId?: string; id?: string };
-    };
+    const data = await coreAccount(headers, port);
     return (
       data?.user?.id &&
       data.session?.userId === data.user.id && {
@@ -63,6 +72,7 @@ export function bindRakazo(
   settings?: ReturnType<typeof loginSettings>,
   member?: (id: string) => typeof personal | undefined,
   workspaceOwner = readFileSync(owner, "utf8").trim(),
+  pages?: ReturnType<typeof naverPages>,
 ) {
   const upstream = { hostname: "127.0.0.1", port };
   const external = typeof socket !== "string";
@@ -135,7 +145,12 @@ export function bindRakazo(
       const credentials: Record<string, string> = mobile
         ? { authorization: req.headers.authorization! }
         : { cookie: req.headers.cookie || "" };
-      const actor = await verifiedAccount(credentials, owner, workspaceOwner, port);
+      const actor = await verifiedAccount(
+        credentials,
+        owner,
+        workspaceOwner,
+        port,
+      );
       const target =
         actor && (actor.primary ? personal : member?.(actor.owner));
       // Chrome can classify the launcher's redirect from a different loopback
@@ -202,6 +217,7 @@ export function bindRakazo(
               req.headers["x-naver-view"],
               req.headers["x-naver-nonce"],
             ),
+            pages,
           );
           res.end(JSON.stringify(data));
         } catch (e) {
@@ -259,6 +275,17 @@ export function bindRakazo(
       if (mobile || req.headers.origin)
         req.headers.origin = "http://127.0.0.1:18491";
       if (!mobile) delete req.headers["x-moa-mobile"];
+      // Its close event passed while the account was checked, so nothing would end the check below.
+      if (res.destroyed) return;
+      const signInCheck = setInterval(() => {
+        void coreAccount(credentials, port).then(
+          (data) => {
+            if (data?.user?.id !== actor.owner) res.destroy();
+          },
+          () => undefined,
+        );
+      }, signInCheckMs);
+      res.on("close", () => clearInterval(signInCheck));
       target(req, res);
       return;
     }

@@ -114,6 +114,21 @@ export const CardMark = z.object({
 });
 export type CardMark = z.infer<typeof CardMark>;
 
+/** Something private a text holds, as an approval card names it: never the value itself. */
+export const SensitiveMention = z.object({
+  kind: z.enum([
+    "resident_number",
+    "card_number",
+    "passport_number",
+    "driver_license",
+    "password",
+    "api_key",
+  ]),
+  masked: z.string().max(64),
+});
+export type SensitiveMention = z.infer<typeof SensitiveMention>;
+export type SensitiveKind = SensitiveMention["kind"];
+
 /** A payment's order as read from the page: every value is page text, none of it checked. */
 export const AskReceipt = z.object({
   /** The pay button's label. */
@@ -199,6 +214,10 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     routineUpdate: RoutineUpdateApproval.optional(),
     /** On a payment card, the order as the page shows it, drawn as a receipt in place of `detail`. */
     receipt: AskReceipt.optional(),
+    /** Personal numbers and credentials the action would send out, masked. */
+    sensitive: z.array(SensitiveMention).optional(),
+    /** How many more there are than `sensitive` names. */
+    sensitiveMore: z.number().int().positive().optional(),
     input: z.enum(["text", "secret"]).optional(),
     /** Why the secret is needed; drives field label on the masked card. */
     purpose: SecretAskPurpose.optional(),

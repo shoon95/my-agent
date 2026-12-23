@@ -488,12 +488,58 @@ describe("mentionedGroupBotIds", () => {
     expect(mentionedGroupBotIds({ text, members: roster })).toEqual(expected);
   });
 
-  it.each(["@everyone.Thanks", "`@everyone`", "x.com/@everyone"])(
-    "reads %s as everyone, as before",
-    (text) => {
-      expect(mentionedGroupBotIds({ text, members })).toEqual(["a", "b", "c"]);
-    },
-  );
+  it.each(["@everyone.Thanks", "`@everyone`"])("reads %s as everyone, as before", (text) => {
+    expect(mentionedGroupBotIds({ text, members })).toEqual(["a", "b", "c"]);
+  });
+
+  it.each([
+    "https://shop.test/@Writer",
+    "look: https://shop.test/@Writer/mug?by=@everyone#@Editor",
+    '{"url":"https://shop.test/a,@Writer"}',
+    "www.shop.test/@everyone",
+    "shop.test/@Writer",
+    "https://shop.test/문서@Writer",
+    "SHOP.TEST/@Writer",
+    "https://shop.test/mug_(red)[1]{2}/@Writer",
+    "https://shop.test/v1...v2/@Writer",
+  ])("does not read a name or @everyone in a link: %s", (text) => {
+    const roster = [...members, { id: "e", name: "Editor" }];
+    expect(mentionedGroupBotIds({ text, members: roster })).toEqual([]);
+    expect(mentionedGroupBotIds({ text: `${text} @BotA`, members: roster })).toEqual(["a"]);
+  });
+
+  it.each([
+    "@Writer https://x.test/a",
+    "https://x.test/a @Writer",
+    "https://x.test/a，@Writer",
+    "(see https://x.test/a)@Writer",
+    '"https://x.test/a"@Writer',
+    "“https://x.test/a”@Writer",
+    "‘https://x.test/a’@Writer",
+    "«https://x.test/a»@Writer",
+    "{https://x.test/a}@Writer",
+    "`https://x.test/a`@Writer",
+    "[docs](https://x.test/a)@Writer",
+    "[@Writer](https://x.test/a)",
+    "@Dr.Kim/@Writer",
+    "https://x.test/a(@Writer please)",
+    "https://x.test/a[@Writer please]",
+    "https://x.test/a{@Writer please}",
+    "https://x.test/a<@Writer>",
+    "https://x.test/a...@Writer",
+    "https://x.test/a??@Writer",
+  ])("still reads a name before, after or labelling a link: %s", (text) => {
+    expect(mentionedGroupBotIds({ text, members })).toEqual(["c"]);
+  });
+
+  it("reads a long message of names and links", () => {
+    const text = "@Writer https://x.test/@BotA ".repeat(20_000);
+    expect(mentionedGroupBotIds({ text, members })).toEqual(["c"]);
+    for (const run of ["(", "(a", "."]) {
+      const link = `https://x.test/${run.repeat(200_000)}`;
+      expect(mentionedGroupBotIds({ text: `${link}a @Writer`, members })).toEqual(["c"]);
+    }
+  });
 
   it("lets a name run straight into Chinese, Japanese or Korean text", () => {
     expect(mentionedGroupBotIds({ text: "@Writer你看下", members })).toEqual(["c"]);

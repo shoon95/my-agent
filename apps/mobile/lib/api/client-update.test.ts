@@ -29,7 +29,7 @@ const rn = vi.hoisted(() => {
       }),
     },
     Linking: { openURL: vi.fn(async () => true) },
-    Platform: { OS: "ios" },
+    Platform: { OS: "ios", constants: { Model: "Test Phone 1" } },
   };
 });
 
@@ -81,16 +81,26 @@ describe("mobile client build", () => {
     expect(clientBuildHeaders()).toEqual({
       "x-rakazo-client-build": "mobile/20261022093015",
       "x-rakazo-mobile-app": "ios",
+      "user-agent": "Rakazo/0 (iPhone; iOS)",
     });
   });
 
   it("names no build where expo-updates is off", () => {
     updates.isEnabled = false;
-    expect(clientBuildHeaders()).toEqual({ "x-rakazo-mobile-app": "ios" });
-    expect(clientBuildHeaders("1.2.3")).toEqual({ "x-rakazo-mobile-app": "ios/1.2.3" });
+    expect(clientBuildHeaders()).not.toHaveProperty("x-rakazo-client-build");
+    expect(clientBuildHeaders("1.2.3")).not.toHaveProperty("x-rakazo-client-build");
     updates.isEnabled = true;
     updates.createdAt = null;
     expect(mobileClientBuild()).toBeNull();
+  });
+});
+
+it("tells the server which phone it is, for the list of signed-in devices", () => {
+  updates.isEnabled = false;
+  rn.Platform.OS = "android";
+  expect(clientBuildHeaders("1.2.3")).toEqual({
+    "x-rakazo-mobile-app": "android/1.2.3",
+    "user-agent": "Rakazo/1.2.3 (Test Phone 1; Android)",
   });
 });
 

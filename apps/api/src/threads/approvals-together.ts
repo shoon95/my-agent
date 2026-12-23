@@ -40,6 +40,7 @@ export async function forAnsweringTogether(
   deps: ApprovalCardDeps,
   cards: PendingApproval[],
 ): Promise<WaitingApproval[]> {
+  if (!cards.length) return [];
   // Read as the answer reads the stored card, which drops what no app shows.
   const asks = cards.map(({ message }) => MessageBlock.parse(message.blocks[0]) as ApprovalAsk);
   const calls = await deps.prisma.externalEffect.findMany({
