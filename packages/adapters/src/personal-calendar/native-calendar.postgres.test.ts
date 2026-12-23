@@ -339,7 +339,7 @@ describe.skipIf(!url)("native device execution", () => {
   it("does not report a request as expired while a claim made in time is being saved", async () => {
     const expiresAt = new Date(Date.now() + 1_500);
     const { origin, target, wait } = await pendingWrite(expiresAt);
-    const claimed = deferred();
+    const claimed = deferred<number>();
     const save = deferred();
     const claim = system.$transaction(async (tx) => {
       await tx.nativeCalendarRequest.update({
@@ -350,16 +350,17 @@ describe.skipIf(!url)("native device execution", () => {
           expiresAt: new Date(Date.now() + 60_000),
         },
       });
-      claimed.resolve();
+      const [own] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
+      claimed.resolve(own.pid);
       await save.promise;
     });
-    await claimed.promise;
+    const claiming = await claimed.promise;
     const settled = vi.fn();
     const result = runAsTenant(origin, wait).finally(settled);
     await vi.waitFor(
       async () => {
         const [blocked] = await system.$queryRaw<{ count: bigint }[]>`
-          SELECT count(*) FROM pg_locks WHERE NOT granted`;
+          SELECT count(*) FROM pg_stat_activity WHERE ${claiming} = ANY(pg_blocking_pids(pid))`;
         expect(Number(blocked!.count)).toBeGreaterThan(0);
       },
       { timeout: 8_000 },
