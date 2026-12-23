@@ -8931,7 +8931,7 @@ msgstr "רגליים"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Fetch {0}?"
-msgstr "לגשת לאתר ”{0}“?"
+msgstr "לגשת לאתר ”⁦{0}⁩“?"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"
@@ -13437,13 +13437,13 @@ msgstr "מושהה עד להפעלה"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay on {0}?"
-msgstr "לשלם באתר ”{0}“?"
+msgstr "לשלם באתר ”⁦{0}⁩“?"
 
 #. placeholder {0}: v[0]
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay with {0} on {1}?"
-msgstr "לשלם באתר ”{1}“ באמצעות ”{0}“?"
+msgstr "לשלם באתר ”⁦{1}⁩“ באמצעות ”{0}“?"
 
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
@@ -16589,7 +16589,7 @@ msgstr "התחברות מחדש אל {0}"
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Sign in to {0} with {1}?"
-msgstr "להתחבר אל ”{0}“ עם ”{1}“?"
+msgstr "להתחבר אל ”⁦{0}⁩“ עם ”{1}“?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18785,7 +18785,7 @@ msgstr "הקלדת בקשה"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
-msgstr "להקליד את זה באתר ”{0}“?"
+msgstr "להקליד את זה באתר ”⁦{0}⁩“?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on the page?"

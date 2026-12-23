@@ -1962,6 +1962,7 @@ describe("answering approvals together", () => {
     expect(named({ kind: "group", name: "Our\nhome" })).toBe("Date, Our home: Go?");
     expect(named({ kind: "external", name: "Room" })).toBe("Date, Room: Go?");
     expect(named({ kind: "external", name: null })).toBe("Date: Go?");
+    expect(named({ kind: "group", name: "Home\u202e" })).toBe("Date, Home\\u{202e}: Go?");
   });
 
   it("unpicks a card that left and one that changed until it is picked again", async () => {

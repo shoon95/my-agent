@@ -19,6 +19,15 @@ const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   text: "email",
 };
 
+/** Where a phrase holds the address of a site. */
+const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
+  fetch: "{0}",
+  payOn: "{0}",
+  payWith: "{1}",
+  signIn: "{0}",
+  typeOn: "{0}",
+};
+
 const korean = () => {
   i18n.load("ko", ko);
   i18n.activate("ko");
@@ -76,6 +85,10 @@ describe("approval card phrases", () => {
             ? /\u2066\{1\}\u2069.*\{0\}/
             : /^(?=.*\{1\}.*\{0\}).*\p{L}.*\{0\}/u,
         );
+      // A site that starts with a digit, such as 163.com, would read backwards there too.
+      const site = sites[phrase];
+      if (site && (locale === "ar" || locale === "he"))
+        expect(translated).toContain(`\u2066${site}\u2069`);
       // Nor may a bot's name turn the question: a letter or a direction mark stands before it.
       if (phrase === "archiveBot") expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
     }

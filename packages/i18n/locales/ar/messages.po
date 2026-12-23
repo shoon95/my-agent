@@ -8931,7 +8931,7 @@ msgstr "قدمان"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Fetch {0}?"
-msgstr "هل تريد فتح الموقع «{0}»؟"
+msgstr "هل تريد فتح الموقع «⁦{0}⁩»؟"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"
@@ -13437,13 +13437,13 @@ msgstr "متوقف مؤقتًا حتى تشغّله"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay on {0}?"
-msgstr "هل تريد الدفع في الموقع «{0}»؟"
+msgstr "هل تريد الدفع في الموقع «⁦{0}⁩»؟"
 
 #. placeholder {0}: v[0]
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay with {0} on {1}?"
-msgstr "هل تريد الدفع في الموقع «{1}» بالبطاقة «{0}»؟"
+msgstr "هل تريد الدفع في الموقع «⁦{1}⁩» بالبطاقة «{0}»؟"
 
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
@@ -16589,7 +16589,7 @@ msgstr "تسجيل الدخول إلى {0} مرة أخرى"
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Sign in to {0} with {1}?"
-msgstr "هل تريد تسجيل الدخول إلى «{0}» ببيانات الدخول «{1}»؟"
+msgstr "هل تريد تسجيل الدخول إلى «⁦{0}⁩» ببيانات الدخول «{1}»؟"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18785,7 +18785,7 @@ msgstr "اكتب طلبًا"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
-msgstr "هل تريد كتابة هذا في الموقع «{0}»؟"
+msgstr "هل تريد كتابة هذا في الموقع «⁦{0}⁩»؟"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on the page?"

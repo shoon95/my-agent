@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/core/macro";
 import { usePickedApprovals } from "@rakazo/chat-ui/hooks";
 import type { PendingApproval, WaitingApproval } from "@rakazo/contracts";
-import { truncatePlainText } from "@rakazo/core";
+import { previewLine, truncatePlainText } from "@rakazo/core";
 import { leftOutReason, leftOutReasons } from "@rakazo/i18n/approval-action";
 import { wordAsk } from "@rakazo/i18n/approval-card";
 import { useFocusEffect } from "expo-router";
@@ -37,7 +37,9 @@ export function approvalText({ bot, chat, message }: PendingApproval): string {
   const parts = [...(card.detail ?? "").split(/\n(?!\s)/), draft.to, draft.subject, draft.body];
   const shown = parts.map((part) => oneLine(part ?? "")).filter(Boolean);
   // Only the first line has no mark, so a bot's name cannot open with one.
-  const who = chat.kind !== "bot" && chat.name ? `${bot.name}, ${chat.name}` : bot.name;
+  const names = chat.kind !== "bot" && chat.name ? `${bot.name}, ${chat.name}` : bot.name;
+  // A direction mark in a name would turn the question after it around.
+  const who = previewLine(oneLine(names));
   const asks = oneLine(`${who}: ${plainAskTitle(card.text ?? "")}`).replace(/^[•\s]+/, "");
   return [asks, ...shown.map((part) => `• ${part}`)].join("\n");
 }
