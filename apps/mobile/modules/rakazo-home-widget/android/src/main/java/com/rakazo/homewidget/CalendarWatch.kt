@@ -8,17 +8,13 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.provider.CalendarContract
-import kotlin.concurrent.thread
 
 private const val JOB = 0x686F6D65
 
 /** 폰 달력이 바뀌면 돈다. 한 번 돌면 사라져, 그린 다음 `watchCalendar`로 다시 건다. */
 class CalendarWatch : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
-    thread {
-      draw(this, calendarChanged = true)
-      jobFinished(params, false)
-    }
+    drawThen(this, calendarChanged = true) { jobFinished(params, false) }
     return true
   }
 

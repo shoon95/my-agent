@@ -40,7 +40,7 @@ it("알림 통로는 알림 설정과 상관없이 기다리는 작업을 더하
     "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications/RakazoNotificationService.kt",
   );
   expect(service).toMatch(
-    /addWaiting\(this, storage\.spaceId, waiting\.associate \{ it\.runId to if \(it\.groupId == null\) "bot:\$\{it\.botId\}" else "group:\$\{it\.groupId\}" \}\)\s+if \(settings\.needsAttention\)/,
+    /addWaiting\(this, storage\.spaceId, waiting\.associate \{ it\.runId to if \(it\.groupId == null\) listOfNotNull\("bot", it\.botId, it\.sideThreadId\)\.joinToString\(":"\) else "group:\$\{it\.groupId\}" \}\)\s+if \(settings\.needsAttention\)/,
   );
   expect(service).toContain("getOrElse { if (it is ApiException && it.status == 401) throw it");
   expect(service).toMatch(
@@ -52,6 +52,17 @@ it("앱을 열면 바뀐 것이 없어도 다시 그려, 폰 설정에서 바꾼
   expect(kotlin("RakazoHomeWidgetModule")).toMatch(
     /AsyncFunction\("show"\) \{[^}]*show\(it, titles\) \}[^}]*HomeWidget\.redraw\(context\)/,
   );
+});
+
+it("서버에 묻는 사이 위젯을 뗐는지는 파일을 고치는 잠금 안에서 본다", () => {
+  expect(kotlin("RakazoHomeWidgetModule")).toContain(
+    "HomeWidget.update(context) { setWork(it, next, HomeWidget.placed(context)) }",
+  );
+});
+
+it("달력을 읽지 못해도 나머지를 그리고, 그리다 실패해도 맡은 일이 끝났다고 폰에 알린다", () => {
+  expect(kotlin("PhoneCalendar")).toMatch(/catch \(_: RuntimeException\) \{\s+null\s/);
+  expect(kotlin("HomeWidgetView")).toMatch(/finally \{\s+done\(\)/);
 });
 
 it("위젯의 글을 앱이 쓰는 모든 언어로 넣는다", () => {

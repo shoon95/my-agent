@@ -15,10 +15,9 @@ import { subscribeAppState } from "../platform/app-foreground";
 import { queryClient, rpcQuery } from "../query/query";
 
 type Waiting = RpcOutput<"runs/approvals">["waiting"];
-type Run = Pick<
-  RpcOutput<"runs/list">["runs"][number],
-  "runId" | "botId" | "groupId" | "sideThreadId" | "status"
->;
+type RunRow = RpcOutput<"runs/list">["runs"][number];
+type Chat = Pick<RunRow, "botId" | "groupId" | "sideThreadId">;
+type Run = Chat & Pick<RunRow, "runId" | "status">;
 type Bot = Pick<
   RpcOutput<"bots/list">[number],
   "id" | "spaceId" | "pinned" | "status" | "threadStatus" | "updatedAt"
@@ -28,10 +27,10 @@ type Bot = Pick<
 registerSessionDiskCache(() => homeWidget?.clear());
 
 /** 알림 통로도 같은 주소를 만든다(WidgetState.kt). */
-const chatLink = (spaceId: string, { botId, groupId }: Pick<Run, "botId" | "groupId">) =>
+const chatLink = (spaceId: string, { botId, groupId, sideThreadId }: Chat) =>
   groupId
     ? `group-thread?${new URLSearchParams({ spaceId, groupId })}`
-    : `thread?${new URLSearchParams({ spaceId, botId, widget: "1" })}`;
+    : `thread?${new URLSearchParams({ spaceId, botId, widget: "1", ...(sideThreadId && { sideThreadId }) })}`;
 
 const isAsking = (bot: Bot) => isRunWaitingOnUser(bot.threadStatus ?? bot.status);
 
@@ -53,7 +52,7 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
   );
   const spaceId = bots[0]?.spaceId ?? "";
   const asking = bots.find(isAsking);
-  // 그룹에서만 물었으면 기다리는 봇이 없다.
+  // 그룹이나 곁가지에서만 물었으면 기다리는 봇이 없다.
   const chat = asking ? { botId: asking.id, groupId: null } : asked[0];
   return {
     spaceId,
@@ -99,8 +98,6 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
     read(rpcQuery("runs/list", { filter: "active", sideChats: true })),
     read(rpcQuery("bots/list")),
   ]);
-  // 그사이 위젯을 뗐으면 이미 지운 것을 다시 적지 않는다.
-  if (!(await widget.placed())) return;
   // 그사이 앱을 다시 오가거나 공간을 바꿨으면 그때의 것이 맞다. 늦게 쓰면 알림 통로가 더한 작업을
   // 지운다. 기다리는 일이 더 끼지 않게 쓰기 바로 앞에서 본다.
   if (turn !== latest) return;

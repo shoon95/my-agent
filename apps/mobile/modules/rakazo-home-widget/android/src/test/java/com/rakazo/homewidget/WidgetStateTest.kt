@@ -66,9 +66,9 @@ class WidgetStateTest {
   fun `알림 통로가 본 작업은 한 번만 세고, 이미 센 봇과 다른 공간의 것은 더하지 않는다`() {
     val state = WidgetState(true, work)
     val edits = Edits()
-    val runs = mapOf("run-1" to "bot:coder", "run-2" to "bot:coder", "run-3" to "bot:planner", "group-run" to "group:team")
+    val runs = mapOf("run-1" to "bot:coder", "run-2" to "bot:coder", "run-3" to "bot:planner", "group-run" to "group:team", "side-run" to "bot:planner:side")
     val seen = edits.addWaiting(state, "space-1", runs)
-    assertEquals(setOf("run-1", "bot:planner", "run-2", "group-run"), seen?.work?.waiting)
+    assertEquals(setOf("run-1", "bot:planner", "run-2", "group-run", "side-run"), seen?.work?.waiting)
     assertEquals(seen, edits.addWaiting(seen, "space-1", mapOf("run-2" to "bot:coder")))
     assertEquals(state, edits.addWaiting(state, "space-2", mapOf("run-4" to "bot:coder")))
     assertEquals(WidgetState(true), edits.addWaiting(WidgetState(true), "space-1", mapOf("run-4" to "bot:coder")))
@@ -81,6 +81,7 @@ class WidgetStateTest {
       Edits().addWaiting(WidgetState(true, work), "space-1", mapOf("group-run" to chat))?.work
     assertEquals(group, asked(quiet, "group:team"))
     assertEquals(group.talk, asked(quiet, "bot:planner")?.open)
+    assertEquals("${group.talk}&sideThreadId=side", asked(quiet, "bot:planner:side")?.open)
     assertEquals("pending-approvals", asked(work, "group:team")?.open)
   }
 
@@ -89,8 +90,13 @@ class WidgetStateTest {
     val edits = Edits()
     val asking = edits.show(null, true)
     edits.addWaiting(asking, "space-1", mapOf("run-2" to "bot:coder", "run-3" to "bot:planner"))
-    assertEquals(setOf("run-1", "bot:planner", "run-2"), edits.setWork(asking, work)?.work?.waiting)
-    assertEquals(work, edits.setWork(edits.show(asking, true), work)?.work)
-    assertNull(edits.setWork(null, work))
+    assertEquals(setOf("run-1", "bot:planner", "run-2"), edits.setWork(asking, work, placed = true)?.work?.waiting)
+    assertEquals(work, edits.setWork(edits.show(asking, true), work, placed = true)?.work)
+    assertNull(edits.setWork(null, work, placed = true))
+  }
+
+  @Test
+  fun `앱이 서버에 묻는 사이 위젯을 떼면 지운 확인할 일을 다시 적지 않는다`() {
+    assertNull(Edits().setWork(WidgetState(true), work, placed = false))
   }
 }

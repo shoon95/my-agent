@@ -44,7 +44,9 @@ internal class Edits {
     return state?.copy(titles = titles) ?: WidgetState(titles)
   }
 
-  fun setWork(state: WidgetState?, work: Work) = state?.copy(work = work)?.let(late)
+  /** 서버에 묻는 사이 위젯을 뗐으면 이미 지운 것을 다시 적지 않는다. */
+  fun setWork(state: WidgetState?, work: Work, placed: Boolean) =
+    state?.takeIf { placed }?.copy(work = work)?.let(late)
 
   fun addWaiting(state: WidgetState?, spaceId: String, runs: Map<String, String>): WidgetState? {
     late = { it.withWaiting(spaceId, runs) }
@@ -53,7 +55,7 @@ internal class Edits {
 }
 
 /**
- * `bot:<봇>`은 둘만의 대화에서 물은 것이라 그룹의 작업과 따로 센다. 앱이 센 적 없는 공간의 것은 더하지 않는다.
+ * `bot:<봇>`은 봇의 본 대화에서 물은 것이라 그룹이나 곁가지의 작업과 따로 센다. 앱이 센 적 없는 공간의 것은 더하지 않는다.
  * 앱을 나갈 때 기다리는 것이 없었으면 누를 때 열 곳도 없었으므로, 새로 물은 대화를 연다.
  */
 private fun WidgetState.withWaiting(spaceId: String, runs: Map<String, String>): WidgetState {
@@ -63,11 +65,11 @@ private fun WidgetState.withWaiting(spaceId: String, runs: Map<String, String>):
   return copy(work = work.copy(waiting = work.waiting + added.keys, open = open))
 }
 
-/** `bot:<봇>`이나 `group:<그룹>` 대화의 주소. 앱도 같은 주소를 만든다(home-widget.ts). */
+/** `bot:<봇>`, `bot:<봇>:<곁가지>`, `group:<그룹>` 대화의 주소. 앱도 같은 주소를 만든다(home-widget.ts). */
 private fun chatLink(spaceId: String, chat: String): String {
-  val id = chat.substringAfter(":")
-  return if (chat.startsWith("group:")) "group-thread?spaceId=$spaceId&groupId=$id"
-  else "thread?spaceId=$spaceId&botId=$id&widget=1"
+  val (kind, id, side) = chat.split(":") + ""
+  return if (kind == "group") "group-thread?spaceId=$spaceId&groupId=$id"
+  else "thread?spaceId=$spaceId&botId=$id&widget=1" + if (side.isEmpty()) "" else "&sideThreadId=$side"
 }
 
 internal fun parseWork(json: String): Work = workFrom(JSONObject(json))

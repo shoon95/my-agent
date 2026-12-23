@@ -14,7 +14,7 @@ import { startHomeWidget, widgetWork } from "./home-widget";
 
 /** 위젯 파일. 네이티브처럼 `show`가 만들고, 없으면 `setWork`는 아무 일도 하지 않는다. */
 const phone = vi.hoisted(() => ({
-  placed: true as boolean | Promise<boolean>,
+  placed: true,
   file: null as null | { titles: boolean; work?: ReturnType<typeof widgetWork> },
   /** 비우면 진짜 앱 잠금의 상태를 쓴다. */
   lock: "off",
@@ -113,7 +113,7 @@ describe("위젯에 보낼 것", () => {
     expect(waitingOf([card("helper", "coder")], [asked])).toEqual(["helper", "run-1"]);
   });
 
-  it("승인이 없으면 기다리는 봇을, 그룹에서만 물었으면 그룹을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
+  it("승인이 없으면 기다리는 봇을, 그룹이나 곁가지에서만 물었으면 그곳을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
     const none = { cards: [], more: 0 };
     const idle = bot("idle");
     const recent = bot("recent", { updatedAt: "2026-12-24T09:00:00.000Z" });
@@ -126,6 +126,8 @@ describe("위젯에 보낼 것", () => {
     const asked = [run("group-run", "planner", "team")];
     expect(widgetWork(none, asked, [bot("planner")], 1766534400000)).toEqual(shared("group"));
     expect(widgetWork(none, asked, [asking], 0).open).toBe(link("asking"));
+    const side = [{ ...run("side-run", "idle"), sideThreadId: "side" }];
+    expect(widgetWork(none, side, [idle], 0).open).toBe(`${link("idle")}&sideThreadId=side`);
     expect(widgetWork(none, [], [], 0)).toMatchObject({ open: null, talk: null });
   });
 });
@@ -225,46 +227,6 @@ describe("위젯 고치기", () => {
     late.resolve();
     await flush();
     expect(phone.file?.work?.waiting).toEqual(["bot:coder"]);
-    stop();
-  });
-
-  it("답을 기다리는 동안 위젯을 떼면 지운 확인할 일을 다시 적지 않는다", async () => {
-    const stop = await start();
-    const late = deferred<void>();
-    server.mockImplementation(async (procedure) => {
-      await late.promise;
-      return answers[procedure];
-    });
-    phone.leave();
-    await flush();
-    phone.placed = false;
-    phone.file = { titles: true };
-    late.resolve();
-    await flush();
-    expect(phone.file).toEqual({ titles: true });
-    stop();
-  });
-
-  it("답을 받고 위젯이 놓였는지 보는 사이 공간을 바꿔도 앞 공간의 것을 적지 않는다", async () => {
-    const stop = await start();
-    const late = deferred<void>();
-    server.mockImplementation(async (procedure) => {
-      await late.promise;
-      return answers[procedure];
-    });
-    phone.leave();
-    await flush();
-    const placed = deferred<boolean>();
-    phone.placed = placed.promise;
-    late.resolve();
-    await flush();
-    phone.placed = true;
-    server.mockRejectedValue(new Error("offline"));
-    setSelectedSpace("space-2");
-    await flush();
-    placed.resolve(true);
-    await flush();
-    expect(phone.file).toEqual({ titles: true });
     stop();
   });
 

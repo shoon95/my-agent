@@ -12,6 +12,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import java.util.TimeZone
+import kotlin.concurrent.thread
 
 /** 이 폭(dp)부터 제목 두 줄, 기준 시각, 단추 글을 보인다. */
 private const val WIDE = 250
@@ -20,8 +21,19 @@ private const val IMMUTABLE = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent
 
 private val drawing = Any()
 
+/** 그리다 실패해도 `done`으로 폰에 끝났다고 알린다. */
+internal fun drawThen(context: Context, calendarChanged: Boolean = false, done: () -> Unit) {
+  thread {
+    try {
+      draw(context, calendarChanged)
+    } finally {
+      done()
+    }
+  }
+}
+
 /** 놓인 위젯을 모두 그리고 다음에 그릴 때를 잡는다. 한 번에 하나씩 그려 마지막 것이 가장 새롭다. */
-internal fun draw(context: Context, calendarChanged: Boolean = false) = synchronized(drawing) {
+private fun draw(context: Context, calendarChanged: Boolean) = synchronized(drawing) {
   val ids = HomeWidget.ids(context)
   if (ids.isEmpty()) HomeWidget.update(context) { it?.copy(work = null) }
   val state = if (ids.isEmpty()) null else HomeWidget.state(context)
@@ -39,9 +51,9 @@ internal fun draw(context: Context, calendarChanged: Boolean = false) = synchron
     }
     manager.updateAppWidget(id, views)
   }
-  val next = state?.let { nextChange(events, it.work?.at, now, zone) }
-  setAlarm(context, next)
-  watchCalendar(context, needed = events != null, calendarChanged)
+  setAlarm(context, state?.let { nextChange(events, it.work?.at, now, zone) })
+  // 읽지 못했어도 허락이 있으면 달력이 다시 바뀔 때 또 읽는다.
+  watchCalendar(context, needed = state != null && calendarAllowed(context), calendarChanged)
 }
 
 /** 폰을 깨우지 않는다. 화면을 켤 때 늦지 않게 그리면 된다. */
@@ -90,10 +102,7 @@ private fun signedIn(
     is Schedule.Next -> calendarAt(maxOf(schedule.event.begin, now))
     else -> calendarAt(now)
   }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-  setOnClickPendingIntent(
-    R.id.schedule,
-    PendingIntent.getActivity(context, 0, calendar, IMMUTABLE),
-  )
+  setOnClickPendingIntent(R.id.schedule, PendingIntent.getActivity(context, 0, calendar, IMMUTABLE))
 
   val count = state.waitingCount(now)?.let { "%d".format(it) }
   val waiting = context.getString(R.string.home_widget_waiting)

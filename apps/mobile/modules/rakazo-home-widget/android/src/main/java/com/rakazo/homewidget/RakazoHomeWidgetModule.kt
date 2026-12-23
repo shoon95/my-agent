@@ -21,7 +21,7 @@ class RakazoHomeWidgetModule : Module() {
     // `clear`한 뒤에는 `show`할 때까지 쓰지 않는다.
     AsyncFunction("setWork") { work: String ->
       val next = parseWork(work)
-      HomeWidget.update(context) { setWork(it, next) }
+      HomeWidget.update(context) { setWork(it, next, HomeWidget.placed(context)) }
     }
 
     AsyncFunction("clear") { HomeWidget.clear(context) }
