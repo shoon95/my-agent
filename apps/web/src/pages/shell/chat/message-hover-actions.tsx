@@ -38,13 +38,14 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { MessageHoverMetadata } from "../../../components/messages/MessageHoverMetadata";
 import { isPendingSendMessage } from "../../../lib/composer/pending-send";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { useOpenPage } from "../../../lib/pages/pages";
 import { useSave } from "../../../lib/query/query";
+import { TemporaryChatContext } from "../side-chat/temporary-chat";
 import { useMessagePins } from "./message-pins";
 
 type MessageHoverActionsProps = {
@@ -134,7 +135,7 @@ function ReplyPageDialog({
 }
 
 function MessageActions({
-  pageTarget,
+  pageTarget: pageSource,
   message,
   side,
   speakerName,
@@ -143,7 +144,7 @@ function MessageActions({
   markedUnread = false,
   skipImage,
   onReact,
-  speech,
+  speech: speechSource,
 }: MessageHoverActionsProps & {
   skipImage?: {
     run: (artifactId: string) => void;
@@ -152,6 +153,9 @@ function MessageActions({
   };
 }) {
   const { t } = useLingui();
+  const temporary = useContext(TemporaryChatContext);
+  const pageTarget = temporary ? undefined : pageSource;
+  const speech = temporary ? undefined : speechSource;
   const [copiedNow, copy, copyFailed, resetCopy, copyFailedText] = useCopyText();
   // The text the last successful copy put on the clipboard: a message that changes during the
   // confirmation no longer shows as copied.

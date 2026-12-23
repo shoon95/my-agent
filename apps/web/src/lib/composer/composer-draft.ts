@@ -49,6 +49,14 @@ export function writeDraftCitations(key: string, quotes: PageCitation[]) {
   citationChanges.emit(key);
 }
 
+/** 임시 대화처럼 브라우저에 글을 남기지 않는 대화. 이 탭의 메모리에만 둔다. */
+const tabOnlyDrafts = new Set<string>();
+
+/** 이 대화의 글을 브라우저에 적지도, 거기서 읽지도 않는다. 입력칸을 그리기 전에 부른다. */
+export function keepDraftInTab(threadKey: string): void {
+  tabOnlyDrafts.add(threadKey);
+}
+
 const replacedDrafts = createKeyedListeners<string>();
 
 /** The composer showing a chat follows its saved draft when something else rewrites it. */
@@ -137,7 +145,7 @@ export function settleComposerDraftSubmission(
   if (!accepted) return;
   const { memory, appended } = submission;
   if (memory !== unsavedDrafts.get(threadKey)) return;
-  const stored = readStoredDraft(threadKey, getLocalStorage());
+  const stored = readStoredDraft(threadKey, getLocalStorage(threadKey));
   const record = readBindingRecord(threadKey);
   const saved = memory
     ? memory.superseded
@@ -336,7 +344,8 @@ export function subscribeComposerDraftAccepted(
 
 type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-function getLocalStorage(): DraftStorage | null {
+function getLocalStorage(threadKey: string): DraftStorage | null {
+  if (tabOnlyDrafts.has(threadKey)) return null;
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
   } catch {
@@ -388,7 +397,7 @@ function migrateLegacyBotDraft(threadKey: string, storage: DraftStorage): void {
  */
 export function readComposerRetryNonce(
   threadKey: string,
-  storage: DraftStorage | null = getLocalStorage(),
+  storage: DraftStorage | null = getLocalStorage(threadKey),
 ): string | null {
   const memory = unsavedDrafts.get(threadKey);
   if (memory) return memory.nonce ?? null;
@@ -405,7 +414,7 @@ export function readComposerRetryNonce(
 export function writeComposerRetryNonce(
   threadKey: string,
   nonce: string | null,
-  storage: DraftStorage | null = getLocalStorage(),
+  storage: DraftStorage | null = getLocalStorage(threadKey),
 ): void {
   const memory = unsavedDrafts.get(threadKey);
   if (memory) memory.nonce = nonce ?? undefined;
@@ -418,7 +427,7 @@ export function writeComposerRetryNonce(
   }
 }
 
-function readBindingRecord(threadKey: string, storage = getLocalStorage()): string | null {
+function readBindingRecord(threadKey: string, storage = getLocalStorage(threadKey)): string | null {
   try {
     return storage?.getItem(composerDraftBindingsKey(threadKey)) ?? null;
   } catch {
@@ -440,7 +449,7 @@ function decodeBindings(text: string, raw: string) {
 /** Bindings are optional metadata; a stale record must never replace the raw text. */
 export function readComposerDraftBindings(
   threadKey: string,
-  storage: DraftStorage | null = getLocalStorage(),
+  storage: DraftStorage | null = getLocalStorage(threadKey),
 ): ComposerMentionBinding[] {
   const unsaved = unsavedDrafts.get(threadKey);
   if (unsaved) return [...unsaved.bindings];
@@ -465,7 +474,7 @@ export function readComposerDraftBindings(
 
 export function readComposerDraft(
   threadKey: string,
-  storage: DraftStorage | null = getLocalStorage(),
+  storage: DraftStorage | null = getLocalStorage(threadKey),
 ): string {
   return unsavedDrafts.get(threadKey)?.text ?? readStoredDraft(threadKey, storage);
 }
@@ -487,7 +496,7 @@ function bindingRecordFor(text: string, bindings: readonly ComposerMentionBindin
 export function writeComposerDraft(
   threadKey: string,
   draft: string,
-  storage: DraftStorage | null = getLocalStorage(),
+  storage: DraftStorage | null = getLocalStorage(threadKey),
   bindings?: readonly ComposerMentionBinding[],
   editing?: Draft,
 ): void {

@@ -147,7 +147,7 @@ const ComposerBody = memo(function Composer({
   sending: boolean;
   stopping: boolean;
   fileInputRef: RefObject<HTMLInputElement | null>;
-  onAttachmentPick: (files: FileList | readonly File[] | null) => boolean;
+  onAttachmentPick?: (files: FileList | readonly File[] | null) => boolean;
   onRemoveAttachment: (attachment: PendingAttachment) => void;
   onSend: (
     text: string,
@@ -439,7 +439,7 @@ const ComposerBody = memo(function Composer({
   const { fileDragActive, fileDropOverlay } = useComposerFileDrop({
     docked,
     composer: fieldset,
-    disabled,
+    disabled: disabled || !onAttachmentPick,
     onDropFiles: pickAttachments,
   });
   const quoted = Boolean(replyTarget && replyQuotes?.length);
@@ -465,7 +465,7 @@ const ComposerBody = memo(function Composer({
 
   function pickAttachments(files: FileList | readonly File[] | null) {
     if (!files?.length) return;
-    if (onAttachmentPick(files)) markEdited();
+    if (onAttachmentPick?.(files)) markEdited();
   }
 
   function updateDraft(
@@ -596,14 +596,14 @@ const ComposerBody = memo(function Composer({
     const caret = start + text.length;
     updateDraft(`${before.text.slice(0, start)}${text}${before.text.slice(end)}`, caret);
     pendingCaret.current = { start: caret, end: caret };
-    if (!files) setLargePaste({ text, before, start, end });
+    if (!files && onAttachmentPick) setLargePaste({ text, before, start, end });
   }
 
   function attachLargePaste() {
     if (!largePaste || disabled) return;
     const file = new File([largePaste.text], "pasted-text.txt", { type: "text/plain" });
     // Rejection leaves the pasted text available and the normal attachment notice visible.
-    if (!onAttachmentPick([file])) return;
+    if (!onAttachmentPick?.([file])) return;
     markEdited();
     commitComposition(largePaste.before);
     updatePickers(
@@ -808,7 +808,7 @@ const ComposerBody = memo(function Composer({
           attachRef={attachButtonRef}
           secondRow={grid.secondRow}
           disabled={disabled}
-          onAttach={() => fileInputRef.current?.click()}
+          onAttach={onAttachmentPick && (() => fileInputRef.current?.click())}
           leading={leading}
         />
         <div

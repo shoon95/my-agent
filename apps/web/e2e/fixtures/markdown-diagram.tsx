@@ -1,4 +1,4 @@
-import { ChatMarkdown } from "@rakazo/chat-ui/web";
+import { ChatMarkdown, RemoteImagesContext } from "@rakazo/chat-ui/web";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "../../src/styles.css";
@@ -95,7 +95,9 @@ function Fixture() {
         className="rounded-2xl bg-muted px-4 py-3"
         style={{ maxWidth: "40rem" }}
       >
-        <ChatMarkdown streaming={message.streaming}>{message.markdown}</ChatMarkdown>
+        <RemoteImagesContext.Provider value>
+          <ChatMarkdown streaming={message.streaming}>{message.markdown}</ChatMarkdown>
+        </RemoteImagesContext.Provider>
       </div>
     </main>
   );

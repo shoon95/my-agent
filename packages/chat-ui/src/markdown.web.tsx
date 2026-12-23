@@ -227,11 +227,14 @@ function MarkdownPre({
   ...props
 }: React.ComponentPropsWithoutRef<"pre"> & { node?: MarkdownHast }) {
   const streamingSource = useContext(StreamingSourceContext);
+  const loadRemote = useContext(RemoteImagesContext);
   const diagram = mermaidFenceSource(node);
   const code = codeText(codeElement(node));
   const prose = isProseFence(fenceLanguage(node), code);
   const codeBlock = <CodeBlock {...props} copyable={/\S/.test(code)} prose={prose} />;
-  if (diagram === undefined) return codeBlock;
+  // A diagram can name web images, which Mermaid requests as it draws. The source cannot tell: an
+  // address in it may be escaped. So where images wait for a tap, the source is shown instead.
+  if (diagram === undefined || !loadRemote) return codeBlock;
   // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
   // since a display-only closing fence must never trigger a diagram render.
   if (streamingSource !== undefined) {

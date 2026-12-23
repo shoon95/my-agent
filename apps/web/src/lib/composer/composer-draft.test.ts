@@ -13,6 +13,7 @@ import {
   forwardComposerOffers,
   hasUnsentComposerDraft,
   keepComposerRetryNonce,
+  keepDraftInTab,
   offerComposerText,
   readComposerDraft,
   readComposerDraftBindings,
@@ -91,6 +92,38 @@ describe("composer drafts", () => {
       expect(readComposerDraft("designer")).toBe("Make a set");
     } finally {
       writeComposerDraft("designer", "");
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps a tab-only draft, its mentions and its retry number out of the browser's storage", () => {
+    const thread = "bot:bot-1:temporary";
+    const storage = memoryStorage({ [composerDraftStorageKey(thread)]: "older words" });
+    const write = vi.spyOn(storage, "setItem");
+    vi.stubGlobal("localStorage", storage);
+    const bindings = [
+      { start: 0, end: 4, mention: { kind: "bot" as const, id: "1", name: "Bob" } },
+    ];
+    try {
+      keepDraftInTab(thread);
+      expect(readComposerDraft(thread)).toBe("");
+      writeComposerDraft(thread, "@Bob", undefined, bindings);
+      writeComposerRetryNonce(thread, "nonce-1");
+      appendComposerDraftText(thread, "and this");
+      expect(readComposerDraft(thread)).toBe("@Bob and this");
+      expect(readComposerDraftBindings(thread)).toEqual(bindings);
+      const sent = beginComposerDraftSubmission(thread, "@Bob and this");
+      keepComposerRetryNonce(thread, sent, "nonce-2");
+      settleComposerDraftSubmission(thread, sent, false);
+      expect(readComposerRetryNonce(thread)).toBe("nonce-2");
+      const again = beginComposerDraftSubmission(thread, "@Bob and this");
+      settleComposerDraftSubmission(thread, again, true);
+      expect(readComposerDraft(thread)).toBe("");
+      expect(write).not.toHaveBeenCalled();
+      writeComposerDraft("bot:bot-1:ordinary", "words");
+      expect(write).toHaveBeenCalled();
+    } finally {
+      clearComposerDrafts();
       vi.unstubAllGlobals();
     }
   });

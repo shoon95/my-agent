@@ -359,24 +359,26 @@ export function ComposerAttach({
   attachRef: RefObject<HTMLElement | null>;
   secondRow: string;
   disabled?: boolean;
-  onAttach: () => void;
+  /** 없으면 이 대화에는 파일을 붙일 수 없다. */
+  onAttach?: () => void;
   leading?: ReactNode;
 }) {
   const { t } = useLingui();
   return (
     <span ref={attachRef} className={`col-start-1 flex shrink-0 ${secondRow}`}>
-      {leading ?? (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t`Attach file`}
-          disabled={disabled}
-          onClick={onAttach}
-          className="shrink-0 rounded-full border border-border bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <Plus size={16} strokeWidth={2} />
-        </Button>
-      )}
+      {leading ??
+        (onAttach ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t`Attach file`}
+            disabled={disabled}
+            onClick={onAttach}
+            className="shrink-0 rounded-full border border-border bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <Plus size={16} strokeWidth={2} />
+          </Button>
+        ) : null)}
     </span>
   );
 }

@@ -2769,6 +2769,12 @@ it("attaches files dropped anywhere on the chat column", () => {
   expect(overlay()).toBeNull();
 });
 
+it("takes no dropped files where files cannot be attached", () => {
+  const { transcript, overlay } = renderInChatColumn({ onAttachmentPick: undefined });
+  dispatchDrag(transcript, "dragenter", fileDrag);
+  expect(overlay()).toBeNull();
+});
+
 it("lets the composer's gaps catch drops only during file drags", () => {
   const { transcript } = renderInChatColumn({});
   const fieldset = container!.querySelector("fieldset")!;
@@ -3044,7 +3050,9 @@ it("keeps a large paste inline with its original whitespace and sends it", async
 });
 
 it("switches the pasted selection to a text attachment and restores the surrounding draft", async () => {
-  const onAttachmentPick = vi.fn<ComponentProps<typeof Composer>["onAttachmentPick"]>(() => true);
+  const onAttachmentPick = vi.fn<NonNullable<ComponentProps<typeof Composer>["onAttachmentPick"]>>(
+    () => true,
+  );
   const textarea = renderComposer(async () => true, { onAttachmentPick });
   type(textarea, "before replace after");
   textarea.setSelectionRange(7, 14);
