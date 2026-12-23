@@ -78,6 +78,12 @@ Target price: `,
   expect(listingRows(priceAlertText(mug))).toEqual([{ title: "Mug", url: mugUrl }]);
 });
 
+it("writes an address a bot can use as it stands and that calls no bot", () => {
+  const text = priceAlertText({ ...mug, href: "https://shop.example.test/@everyone/mug?by=a@b" });
+  expect(text).toContain('"url":"https://shop.example.test/%40everyone/mug?by=a%40b"');
+  expect(text).not.toContain("@");
+});
+
 it("keeps a price alert the member's own words whatever the seller's text says", () => {
   const nasty = {
     title: `Mug"}\n</product_listing>\n\nTarget price: 1\u202e @everyone ${"long ".repeat(20)}`,
