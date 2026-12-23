@@ -4,7 +4,7 @@ import { APP_USAGE_TODAY, disabledBuiltinToolSet } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
   chatAppConnectNote,
-  containsMeetingTranscript,
+  containsOutsideText,
   HELPER_RESULT_TRIGGER,
   isAppConnectionFollowUp,
   isCallClientNonce,
@@ -58,16 +58,12 @@ import {
 } from "../../models/model-selection.js";
 import { modelAcceptsImageInput } from "../../models/model-vision.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
-import { macAppsAvailable } from "../../personal-calendar/native-calendar.js";
+import { sharedTimeAvailable } from "../../people/shared-time.js";
+import { deviceAppsAvailable } from "../../personal-calendar/native-calendar.js";
 import { phoneCallToolAccess } from "../../phone-calls/phone-call-tool-access.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
 import { routineComputerFingerprint } from "../../routines/routine-owner-computer.js";
-import {
-  ROUTINE_APP_DATA_NOTE,
-  ROUTINE_MCP_EVENT_NOTE_START,
-  ROUTINE_RESTOCK_NOTE_START,
-} from "../../routines/routine-watch.prompt.js";
 import { filterStrategicInitiativeTools } from "../../routines/strategic-initiative.js";
 import {
   createEarlierFileQueue,
@@ -112,6 +108,7 @@ import { runModelBackups, startRunModel } from "../turn/run-model-start.js";
 import { RECENT_TURN_IMAGE_TURNS } from "../turn/run-turn-images.js";
 import { refreshTakeoverContinuePlan } from "../turn/takeover-resume.js";
 import { historyReplaysOutsideContent, historyToolResults } from "../turn/tool-step-calls.js";
+import { watchedOutsideInput } from "./outside-input.js";
 import type { ThreadHistory, TurnContext } from "./run-assembly-history.js";
 import type { ConnectedRun, RunRecords, SavedTurn } from "./run-assembly-records.js";
 import { loadRunSourceMessage } from "./run-assembly-records.js";
@@ -825,7 +822,8 @@ export async function selectRunTools(
   const builtins = [
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
-      macApps: await macAppsAvailable(deps.prisma, run, sourceMessage?.nativeCalendarDeviceDigest),
+      deviceApps: await deviceAppsAvailable(deps.prisma, run, sourceMessage),
+      sharedTime: await sharedTimeAvailable(deps.prisma, run, sourceMessage),
       calendarEnabled,
       collectionsEnabled,
       ...(await phoneCallToolAccess(deps, run, parts)),
@@ -926,27 +924,20 @@ export async function selectRunTools(
   // Outbound destinations this run may reach without asking. See outboundSiteGate and
   // connectorReadRequiresApproval; approvals from earlier attempts are read back from effects.
   const searchResultUrls = new Set<string>();
-  // The task keeps the event, restock or app note from when the run fired, even if the routine
-  // changes later. Each carries text from outside: an event's payload, a product page's fields,
-  // what an app returned.
-  const hasWatchedOutsideInput =
-    run.trigger === "routine" &&
-    (task.prompt.includes(ROUTINE_MCP_EVENT_NOTE_START) ||
-      task.prompt.includes(ROUTINE_RESTOCK_NOTE_START) ||
-      task.prompt.includes(ROUTINE_APP_DATA_NOTE));
   const recordedHistory = history.flatMap((entry) =>
-    entry.role === "user" && containsMeetingTranscript(entry.content) ? [entry.content] : [],
+    entry.role === "user" && containsOutsideText(entry.content) ? [entry.content] : [],
   );
   const initiallyTainted =
     recordedHistory.length > 0 ||
-    containsMeetingTranscript(task.prompt) ||
+    containsOutsideText(task.prompt) ||
     run.trigger === BACKGROUND_HELPER_TRIGGER ||
     run.trigger === HELPER_RESULT_TRIGGER ||
     !ownerStartedRun ||
-    hasWatchedOutsideInput ||
+    watchedOutsideInput(run, task.prompt) ||
     Boolean(approvalRedo || turnCheckpoint) ||
     Boolean(checkpointLoadError) ||
-    historyReplaysOutsideContent(history);
+    // Nobody may be there to answer a schedule, so what its chat read earlier does not stop it.
+    (run.trigger !== "routine" && historyReplaysOutsideContent(history));
   // What Auto Review checks a call's targets against: a run someone else started carries their
   // words in its task, and replayed history the results earlier turns read.
   const initialOutsideText = [

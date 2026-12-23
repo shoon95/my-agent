@@ -3,9 +3,13 @@ import type { Actor, TemporaryChatRefusal } from "@rakazo/contracts";
 import { ClientError, TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
+  canViewBotRecord,
   endedTemporaryChatWhere,
   IsolationError,
+  isPrivateBot,
   openTemporaryChat,
+  openTemporaryChatWhere,
+  safeIsSpaceOwner,
   storedMessageBlocks,
 } from "@rakazo/db";
 import type { RouterDeps } from "../router.js";
@@ -116,4 +120,48 @@ export async function startTemporaryChat(deps: SideChatDeps, actor: Actor, input
   if (refusal) throw new ClientError("CONFLICT", refusal.message, refusal.code);
   const { id, temporaryUntil } = await openTemporaryChat(deps.prisma, actor, messageId);
   return { id, temporaryUntil: temporaryUntil.toISOString() };
+}
+
+/** 상한이 찼을 때 끝낼 것을 고를 임시 대화. 말은 읽지 않는다. */
+export async function listTemporaryChats(prisma: PrismaClient, actor: Actor) {
+  const { userId } = actor;
+  const bot = {
+    select: {
+      id: true,
+      name: true,
+      userId: true,
+      access: true,
+      conversationMode: true,
+      archivedAt: true,
+      members: { where: { userId } },
+    },
+  };
+  const [spaceOwner, chats] = await Promise.all([
+    safeIsSpaceOwner(prisma, actor),
+    prisma.thread.findMany({
+      where: openTemporaryChatWhere(actor, new Date()),
+      select: {
+        id: true,
+        temporaryUntil: true,
+        sideChatOfMessageId: true,
+        sideChatOfMessage: { select: { thread: { select: { bot, memberBot: bot } } } },
+      },
+      orderBy: { temporaryUntil: "asc" },
+    }),
+  ]);
+  return chats.map(({ id, temporaryUntil, sideChatOfMessageId, sideChatOfMessage }) => {
+    const main = sideChatOfMessage!.thread;
+    const owner = main.bot ?? main.memberBot;
+    const shown = owner && canViewBotRecord(owner, userId, spaceOwner);
+    // 대화 방식을 바꾼 봇은 다른 본 대화를 쓰므로, 앞 대화에 매단 것은 열리지 않는다.
+    const opens = shown && isPrivateBot(owner) === Boolean(main.memberBot);
+    return {
+      id,
+      botId: opens ? owner.id : null,
+      messageId: opens ? sideChatOfMessageId : null,
+      botName: shown ? owner.name : "",
+      botArchived: opens && owner.archivedAt ? true : undefined,
+      temporaryUntil: temporaryUntil!.toISOString(),
+    };
+  });
 }

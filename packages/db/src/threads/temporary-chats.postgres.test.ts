@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { MAX_OPEN_TEMPORARY_CHATS } from "@rakazo/contracts";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
@@ -12,7 +13,6 @@ import {
   closeTemporaryChat,
   deleteEndedTemporaryChat,
   deleteEndedTemporaryChats,
-  MAX_OPEN_TEMPORARY_CHATS,
   openTemporaryChat,
 } from "./temporary-chats.js";
 

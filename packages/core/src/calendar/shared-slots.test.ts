@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CalendarBusy } from "./shared-slots.js";
-import { pickSlots, requestedDays, sharedStarts } from "./shared-slots.js";
+import {
+  canAskForDays,
+  pickSlots,
+  requestedDays,
+  roomToMeet,
+  sharedStarts,
+} from "./shared-slots.js";
 
 const HOUR = 3_600_000;
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -110,6 +116,21 @@ describe("sharedStarts", () => {
       });
     expect(iso(starts(1)[0]!.slice(-1))).toEqual(["2027-03-10T23:00:00.000Z"]);
     expect(iso(starts(2)[0]!.slice(-1))).toEqual(["2027-03-10T23:30:00.000Z"]);
+  });
+
+  it("works out a midnight once, however many all-day entries share it", () => {
+    const zoneReads = vi.spyOn(Intl, "DateTimeFormat");
+    const [none, one, two] = [0, 1, 2].map((count) => {
+      zoneReads.mockClear();
+      expect(seoulMorning(Array(count).fill(busy("2027-03-11T03:00Z", null, true)))).toHaveLength(
+        5,
+      );
+      return zoneReads.mock.calls.length;
+    }) as [number, number, number];
+    zoneReads.mockRestore();
+    // 자정은 첫 일정만 구한다. 둘째는 어느 날인지만 묻는다.
+    expect(two - one).toBeGreaterThan(0);
+    expect(two - one).toBeLessThan(one - none);
   });
 
   it("knows days of 23 and 25 hours, and midnights a clock change moves", () => {
@@ -246,6 +267,37 @@ describe("sharedStarts against a minute-by-minute count", () => {
       found += expected.length;
     }
     expect(found).toBeGreaterThan(100);
+  });
+});
+
+describe("canAskForDays", () => {
+  it("takes days from today in the zone to 30 days ahead", () => {
+    // 서울은 3월 10일이고 뉴욕은 아직 9일이다.
+    const now = new Date("2027-03-10T00:30+09:00");
+    const ask = (fromDay: string, days: number, zone = "Asia/Seoul") =>
+      canAskForDays({ fromDay, days }, zone, now);
+    expect([ask("2027-03-09", 1), ask("2027-03-09", 1, "America/New_York")]).toEqual([false, true]);
+    expect([ask("2027-03-10", 14), ask("2027-04-09", 1)]).toEqual([true, true]);
+    expect([ask("2027-04-10", 1), ask("2027-04-01", 10)]).toEqual([false, false]);
+  });
+});
+
+describe("roomToMeet", () => {
+  it("counts the starts the server would find in an empty calendar", () => {
+    const room = (days: number, minutes: 30 | 60, from: number, to: number, on = ALL_DAYS) =>
+      roomToMeet(
+        { fromDay: "2027-03-10", days, minutes },
+        hours("Asia/Seoul", from, to, on),
+        new Date("2027-03-10T12:30+09:00"),
+      );
+    // 하루에 9~18시, 한 시간이면 시작이 17개다. 오늘은 13:00부터 9개가 남았다.
+    expect([room(1, 60, 9, 18), room(2, 60, 9, 18)]).toEqual(["few", "few"]);
+    expect([room(3, 60, 9, 18), room(2, 30, 9, 18)]).toEqual(["enough", "enough"]);
+    // 날이 많아도 시간이 짧으면 드러난다.
+    expect(room(14, 60, 18, 19)).toBe("few");
+    // 보여도 되는 요일이 아니거나, 오늘 시간이 다 지났거나, 마지막 시작이 바로 지금이다.
+    expect([room(1, 60, 9, 18, [0]), room(1, 60, 9, 12)]).toEqual(["none", "none"]);
+    expect([room(1, 30, 12, 13), room(1, 30, 12, 13.5)]).toEqual(["none", "few"]);
   });
 });
 

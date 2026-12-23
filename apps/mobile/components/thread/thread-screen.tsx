@@ -512,6 +512,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
   const composerKey = sideThreadId ?? threadKey;
   const composer = useThreadSend({
     startSideChat: sideChats.start,
+    startTemporaryChat: sideChats.temporaryChat?.start,
     sideThreadId,
     botId,
     groupId,
@@ -537,7 +538,6 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
   useFocusEffect(composer.receivePageReply);
   useIncomingShareImport({
     attachments,
-    composerRef: composer.composerRef,
     focused,
     // 이 대화가 받지 않은 공유는 그대로 남아, 봇의 본 대화를 열 때 들어간다.
     readOnly: readOnly || temporary,
@@ -651,6 +651,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
         { text: t`Cancel`, style: "cancel" },
         { text: t`Create page`, onPress: () => replyPage.run(id) },
       ]),
+    startTemporaryChat: (id) => sideChats.temporaryChat?.start(id),
     skipImage: skipImage.run,
     helperToggle: scroll.helperToggle,
     reply: replyToMessage,
@@ -709,6 +710,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
 
   const { liveItems, renderMessageRow, renderItem, listExtraData } = useThreadRows({
     receipts: sideChats.receipts,
+    temporaryChatLabel: sideChats.temporaryChat?.label,
     snap,
     userId,
     transcript,
@@ -870,6 +872,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
                 }
               />
             }
+            about={temporaryChat.about}
             onHeight={setDockHeight}
             replyTarget={replyTarget}
             authorOf={(message) =>
@@ -897,6 +900,8 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
                 />
               ) : undefined
             }
+            sharedText={attachments.sharedText}
+            onRemoveSharedText={() => attachments.setSharedText("")}
             onRemoveAttachment={(id) =>
               attachments.setPendingAttachments((current) =>
                 current.filter((item) => item.id !== id),
@@ -917,9 +922,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
                 text,
                 ...(comment ? { comment } : {}),
               }))}
-              attachmentIds={attachments.activePendingAttachments.map(
-                (attachment) => attachment.id,
-              )}
+              attachmentIds={attachments.draftIds}
               botId={sideThreadId ? undefined : botId}
               sideThreadId={sideThreadId}
               temporary={temporary}
@@ -935,7 +938,8 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
               attachFrom={attachments.attachFrom}
               send={composer.send}
               startVoiceCall={startVoiceCall}
-              allowSideChat={Boolean(sideChats.start)}
+              hiddenSlashActions={sideChats.hiddenSlashActions}
+              temporaryChatLabel={sideChats.temporaryChat?.label}
               onSlashAction={composer.runSlashAction}
               onEmptied={composer.composerEmptied}
               model={composerModel}

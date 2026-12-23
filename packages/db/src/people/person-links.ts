@@ -20,7 +20,8 @@ type PersonActor = { userId: string; spaceId: string };
 type LinkRow = { id: string; userAId: string; userBId: string; inviterId: string; status: string };
 
 /** 없는 번호, 남의 연결, 끝난 연결의 답이 모두 같다. 갈라지면 셋째 계정이 연결이 있는지 안다. */
-const connectionNotFound = () => new ClientError("NOT_FOUND", "This connection was not found");
+export const connectionNotFound = () =>
+  new ClientError("NOT_FOUND", "This connection was not found");
 /** 모르는 코드, 만료, 이미 쓴 것, 내 것, 나를 차단했거나 꺼졌거나 지워진 계정의 답이 모두 같다. */
 const inviteNotFound = () => new ClientError("NOT_FOUND", "This invite is invalid or has expired");
 
@@ -36,6 +37,8 @@ function change<T>(prisma: PrismaClient, reason: string, run: (tx: Tx) => Promis
     ),
   );
 }
+
+export { change as changePeople };
 
 /**
  * `spaceIds` 가운데 이 사람이 혼자 쓰는 공간. 공용 달력은 공간 사람이 모두 고치므로, 다른 사람이
@@ -57,6 +60,12 @@ export async function soloSpaces(
   return new Set(spaces.map((space) => space.id));
 }
 
+/** 끊기거나 약속이 끝난 요청에서 비우는 것. 하루 상한을 세는 두 사람과 보낸 때는 남는다. */
+export const FORGOTTEN_MATCH = {
+  ...{ fromDay: "", days: 0, minutes: 0 },
+  ...{ slots: [], offered: [], expiresAt: new Date(0) },
+} satisfies Prisma.PersonMatchUpdateManyMutationInput;
+
 async function saveSide(tx: Tx, actor: PersonActor, linkId: string, input: PersonSettings) {
   const { userId, spaceId } = actor;
   const label = personNameLine(input.label);
@@ -73,7 +82,7 @@ async function saveSide(tx: Tx, actor: PersonActor, linkId: string, input: Perso
 }
 
 /** 끊기, 차단, 확인, 설정은 모두 이 잠금부터 잡는다. 먼저 끊으면 뒤의 것은 연결을 찾지 못한다. */
-async function lockLink(tx: Tx, id: string, userId: string): Promise<LinkRow> {
+export async function lockLink(tx: Tx, id: string, userId: string): Promise<LinkRow> {
   const [link] = await tx.$queryRaw<LinkRow[]>`
     SELECT id, "userAId", "userBId", "inviterId", status FROM person_links
     WHERE id = ${id} AND ${userId} IN ("userAId", "userBId") FOR UPDATE`;
@@ -226,6 +235,8 @@ export async function endPersonLink(
         data: { userId, blockedUserId, label: side?.label ?? sharedAccountName(other.name) },
       });
     }
+    // 맞추기는 연결이 없으면 찾을 수 없다. 남는 행에는 언제의 약속인지 두지 않는다.
+    await tx.personMatch.updateMany({ where: { linkId: id }, data: FORGOTTEN_MATCH });
     await tx.personLink.delete({ where: { id } });
     await tx.personInvite.deleteMany({ where: { createdByUserId: userId } });
   });

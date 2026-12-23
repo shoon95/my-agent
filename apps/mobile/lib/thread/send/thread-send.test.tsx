@@ -53,6 +53,7 @@ const { deliverSend } = feedbackModule;
 const { offerPageReply } = await import("../../pages/pages");
 
 type Sender = ReturnType<typeof useThreadSend>;
+const startTemporaryChat = vi.fn();
 const card = (id: string, pageId: string): { id: string; role: "bot"; blocks: MessageBlock[] } => ({
   id,
   role: "bot",
@@ -77,6 +78,7 @@ async function chat(
   let draft = "";
   const snapRef = { current: { messages, ...shown } as object };
   let attachmentKey = "bot:bot-1";
+  let sharedText = "";
   const feedback = {
     setError: () => undefined,
     sendAttempt: (payload: unknown) => {
@@ -85,9 +87,13 @@ async function chat(
     },
     send: async () => undefined,
   };
+  const openBotChat = vi.fn();
+  const startSideChat = vi.fn();
   function Harness() {
     sender = useThreadSend({
+      startSideChat,
       sideThreadId,
+      startTemporaryChat,
       botId: "bot-1",
       readOnly: false,
       threadKey: "bot-1",
@@ -104,15 +110,19 @@ async function chat(
         setPendingAttachments: () => undefined,
         setAttachmentNotice: () => undefined,
         importingShare: { current: false },
+        sharedText,
+        setSharedText: (text: string) => {
+          sharedText = text;
+        },
       },
-      mentionBotsRef: { current: [] },
+      mentionBotsRef: { current: [{ id: "bot-2", name: "Nova" }] },
       activeBotId: { current: "bot-1" },
       activeGroupId: { current: undefined },
       isCurrentTarget: () => true,
       refresh: async () => undefined,
       showLatest: () => undefined,
       markCaughtUp: () => undefined,
-      openBotChat: () => undefined,
+      openBotChat,
       shownThreadIdRef: { current: onScreen },
     } as never);
     return null;
@@ -155,6 +165,14 @@ async function chat(
     sent,
     snapRef,
     payloads,
+    openBotChat,
+    startSideChat,
+    waiting: () => sharedText,
+    share: (text: string) =>
+      act(async () => {
+        sharedText = text;
+        root.render(createElement(Harness));
+      }),
     moveChat: (key: string) =>
       act(async () => {
         attachmentKey = key;
@@ -456,6 +474,44 @@ it("stacks picked passages and sends them alone, each with its comment", async (
   await act(async () => view.root.unmount());
 });
 
+it("sends shared text with where it starts, alone or under the person's own line", async () => {
+  const view = await chat([]);
+  await view.share("An article. /clean-up");
+  expect(await view.sent()).toMatchObject({ text: "An article. /clean-up", sharedFrom: 0 });
+  expect(view.waiting()).toBe("");
+
+  view.sender().composerRef.current?.addReply(" What is this? ");
+  await view.share("An article.");
+  expect(await view.sent()).toMatchObject({
+    text: "What is this?\n\nAn article.",
+    sharedFrom: "What is this?\n\n".length,
+  });
+  expect(view.payloads.at(-1)).toMatchObject({ sharedText: "An article." });
+
+  await view.share("");
+  view.sender().composerRef.current?.addReply("Thanks");
+  const typed = await view.sent();
+  expect(typed).toMatchObject({ text: "Thanks" });
+  expect(typed?.sharedFrom).toBeUndefined();
+  await act(async () => view.root.unmount());
+});
+
+it("sends shared text as a message even when the line over it reads as a command", async () => {
+  const view = await chat([]);
+  await view.share("An article.");
+  view.sender().composerRef.current?.addReply("Switch to Nova");
+  expect(await view.sent()).toMatchObject({ text: "Switch to Nova\n\nAn article." });
+  expect(view.openBotChat).not.toHaveBeenCalled();
+
+  // A side chat's question would leave the share behind, so it stays to be sent.
+  await view.share("An article.");
+  view.sender().composerRef.current?.addReply("/btw what is this?");
+  await act(async () => view.sender().send());
+  expect(view.startSideChat).not.toHaveBeenCalled();
+  expect(view.waiting()).toBe("An article.");
+  await act(async () => view.root.unmount());
+});
+
 it("refuses text over the message limit with an alert and keeps the draft", async () => {
   const view = await chat([]);
   try {
@@ -474,9 +530,22 @@ it("refuses text over the message limit with an alert and keeps the draft", asyn
     view.sender().composerRef.current?.addReply("a".repeat(THREAD_MESSAGE_TEXT_MAX_LENGTH));
     expect(await view.sent()).toMatchObject({ text: "a".repeat(THREAD_MESSAGE_TEXT_MAX_LENGTH) });
     expect(Alert.alert).toHaveBeenCalledTimes(1);
+
+    await view.share("a".repeat(THREAD_MESSAGE_TEXT_MAX_LENGTH));
+    view.sender().composerRef.current?.addReply("Look");
+    await act(async () => view.sender().send());
+    expect(Alert.alert).toHaveBeenCalledTimes(2);
+    expect(view.waiting()).toHaveLength(THREAD_MESSAGE_TEXT_MAX_LENGTH);
   } finally {
     await act(async () => view.root.unmount());
   }
+});
+
+it("“/” 메뉴에서 고른 임시 대화를 연다", async () => {
+  const view = await chat([]);
+  view.sender().runSlashAction("temporary-chat");
+  expect(startTemporaryChat).toHaveBeenCalledOnce();
+  await act(async () => view.root.unmount());
 });
 
 it("keeps a side chat follow-up in its own outbox and thread", async () => {

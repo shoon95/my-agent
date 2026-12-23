@@ -49,7 +49,7 @@ import {
   OWN_INSTRUCTIONS_BASELINE_UNKNOWN_ERROR,
   OWN_INSTRUCTIONS_CHANGED_ERROR,
 } from "../assembly/run-context.js";
-import { publishMessage } from "../assembly/run-messages.js";
+import { publishMessage, relaysOutside } from "../assembly/run-messages.js";
 import { mayOpenModelStream } from "../lifecycle/run-lifecycle.js";
 import { fleetPrepareDeps } from "../turn/run-model.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
@@ -229,6 +229,7 @@ export const fleetTools: ToolHandlers = {
       description: args.description ? String(args.description) : undefined,
       instructions: args.instructions ? String(args.instructions) : undefined,
       prompt: args.prompt ? String(args.prompt) : undefined,
+      readOutside: relaysOutside(deps, runId),
       computerMode,
     });
     if ("error" in spawned) return call.finish(spawned);

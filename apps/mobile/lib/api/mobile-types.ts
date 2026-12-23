@@ -166,6 +166,15 @@ export function prependMobileMessagePage(
 ): MobileSnapshot | null {
   return prependThreadHistoryPage(prev, page);
 }
+/** What the person wrote in a message, and what they shared from another app with it. */
+export function splitSharedText(message: MobileMessage) {
+  const isShared = (block: MobileMessage["blocks"][number]) =>
+    block.kind === "text" && block.shared;
+  return {
+    text: blockText({ ...message, blocks: message.blocks.filter((block) => !isShared(block)) }),
+    sharedText: blockText({ ...message, blocks: message.blocks.filter(isShared) }),
+  };
+}
 export function blockText(message: MobileMessage) {
   return message.blocks
     .map((block) => {

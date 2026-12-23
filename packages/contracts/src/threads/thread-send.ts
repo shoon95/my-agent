@@ -70,6 +70,11 @@ export const mainChatTarget = threadTarget.safeExtend({ sideThreadId: z.never().
 const sendFields = chatTarget.safeExtend({
   imageHandling: z.enum(["confirm", "file"]).optional(),
   text: z.string().max(THREAD_MESSAGE_TEXT_MAX_LENGTH).optional(),
+  /**
+   * Where text shared from another app starts in `text`, which it ends. A server that predates
+   * this keeps the whole text as the person's words instead of losing the shared part.
+   */
+  sharedFrom: z.number().int().nonnegative().optional(),
   artifactIds: z.array(Id).max(ATTACHMENT_COUNT_CEILING).optional(),
   /** Bare bot ids (legacy) or typed mention chips from the composer. */
   mentions: z
@@ -83,6 +88,8 @@ const sendFields = chatTarget.safeExtend({
   /** Passages picked from messages in this chat, in order, each with an optional comment. */
   replyQuotes: z.array(ReplyQuoteInputSchema).min(1).max(MAX_REPLY_QUOTES).optional(),
   nativeCalendarDeviceKey: NativeCalendarDeviceKey.optional(),
+  /** Apps beyond the calendar this phone can answer for; names the server does not know are ignored. */
+  nativeDeviceApps: z.array(z.string().max(32)).max(16).optional(),
   /** Sent from the open page: a reply to its card that quotes nothing. */
   fromPage: z.literal(true).optional(),
   pointSources: z.array(PointSourceInputSchema).min(1).max(MAX_POINT_SOURCES).optional(),
@@ -92,6 +99,8 @@ const sendFields = chatTarget.safeExtend({
 });
 
 const threadSendFields = sendFields.superRefine((input, ctx) => {
+  if (input.sharedFrom !== undefined && !input.text?.slice(input.sharedFrom).trim())
+    ctx.addIssue({ code: "custom", path: ["sharedFrom"] });
   if (!input.pointSources) return;
   if (!input.botId || input.groupId) ctx.addIssue({ code: "custom", path: ["pointSources"] });
   const crops = new Set<string>();

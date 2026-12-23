@@ -225,7 +225,8 @@ export async function loadRunRecords(
   // A routine the owner let use their computer reads only its own prompt.
   const ownerComputerRoutine = await routineRunUsesOwnerComputer(deps.prisma, run);
   const historyReach = ownerComputerRoutine ? "none" : runHistoryReach(run);
-  // Skip fetching and decrypting toolHistory whenever the trigger or channel already rules out replay.
+  // Fetch only whether replies followed outside content when the trigger or channel already rules
+  // out replay.
   const mayReplayToolHistory = runReplaysToolHistory(run.trigger, {
     fromUser: true,
     nonOwnerChat: (isDelegatedRun(run.trigger) && !origin) || messagingChannelRun,
@@ -624,8 +625,10 @@ export async function loadRunSourceMessage({ deps, run }: RunHold) {
           select: {
             id: true,
             nativeCalendarDeviceDigest: true,
+            nativeDeviceApps: true,
             clientNonce: true,
             role: true,
+            authorUserId: true,
             blocks: true,
             threadId: true,
           },

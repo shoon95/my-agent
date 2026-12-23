@@ -13,6 +13,7 @@ import {
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
   isModelImageBlock,
+  sharedTextNote,
 } from "@rakazo/contracts";
 import { askOptionLetter, isQuestionAskBlock } from "../asks/ask-kind.js";
 import { positiveIntFromEnv } from "../deployment/env-flag.js";
@@ -271,7 +272,7 @@ export function blocksToAgentHistorySegments(blocks: MessageBlock[]): AgentHisto
 }
 
 function blockHistoryText(block: MessageBlock): string {
-  if (block.kind === "text") return block.text;
+  if (block.kind === "text") return block.shared ? sharedTextNote(block.text) : block.text;
   if (block.kind === "feedback_receipt") return JSON.stringify({ ...block, status: "submitted" });
   // The tools a reply used, and what the bot wrote before each, are kept out of its text;
   // without them a later turn cannot tell what it already did.

@@ -1,4 +1,4 @@
-import type { PersonSettings } from "@rakazo/contracts";
+import type { MatchRequest, PersonSettings } from "@rakazo/contracts";
 import { DAY_MS, instantOfWallTime, wallTime } from "../primitives/time.js";
 
 /** 달력에서 읽은 바쁜 시간. 제목, 장소, 사람은 싣지 않는다. */
@@ -16,6 +16,13 @@ const START_STEP_MS = 30 * MINUTE_MS;
 /** 끝을 적지 않은 일정의 길이로 본다. */
 const OPEN_ENDED_MS = 60 * MINUTE_MS;
 const SLOTS_PER_ROUND = 3;
+/** 오늘부터 이만큼 뒤의 날까지 부탁할 수 있다. */
+export const LAST_MATCH_DAY_AHEAD = 30;
+/**
+ * 찾는 시간이 약속 길이의 이 배보다 적으면, 받은 사람이 그때의 일정을 절반 넘게 짐작할 수 있다. 날을 늘려도
+ * 정한 시간이 짧으면 똑같이 드러나서 날의 수로 가르지 않는다. 재어서 정한 값이다.
+ */
+const TELLING_TIMES = 20;
 
 /**
  * `zone`의 벽시계가 [start, end)를 가리키는 실제 시간. start와 end는 wallTime이 돌려주는 값이다.
@@ -52,6 +59,14 @@ export function requestedDays(fromDay: string, count: number, zone: string): Spa
   });
 }
 
+type Asked = Pick<MatchRequest, "fromDay" | "days">;
+
+/** 오늘보다 앞이거나 너무 먼 날이 섞이면 서버가 부탁을 받지 않는다. */
+export function canAskForDays({ fromDay, days }: Asked, zone: string, now: Date): boolean {
+  const ahead = Date.parse(fromDay) / DAY_MS - localDay(now.getTime(), zone);
+  return ahead >= 0 && ahead + days - 1 <= LAST_MATCH_DAY_AHEAD;
+}
+
 /** 보여도 되는 요일과 시간이 [from, to]에서 가리키는 실제 시간. 맞닿은 것은 하나로 잇는다. */
 function openSpans(hours: Hours, from: number, to: number): Span[] {
   const { days, startMinute, endMinute, timeZone } = hours;
@@ -74,14 +89,27 @@ function openSpans(hours: Hours, from: number, to: number): Span[] {
   return spans;
 }
 
+/** 날의 번호로 `zone`의 자정을 준다. 종일 일정이 수백 건이면 같은 자정을 거듭 구하므로 기억한다. */
+function midnights(zone: string): (day: number) => number {
+  const known = new Map<number, number>();
+  return (day) => {
+    const instant = known.get(day) ?? instantOfWallTime(day * DAY_MS, zone);
+    known.set(day, instant);
+    return instant;
+  };
+}
+
 /** 종일 일정은 달력 화면처럼, 시작과 끝이 닿는 날 전체다. 자정에 끝나면 그 앞날까지다. */
-function busySpans({ startsAt, endsAt, allDay }: CalendarBusy, zone: string): Span[] {
+function busySpans(
+  { startsAt, endsAt, allDay }: CalendarBusy,
+  zone: string,
+  midnight: (day: number) => number,
+): Span[] {
   const start = startsAt.getTime();
   const end = endsAt && endsAt > startsAt ? endsAt.getTime() : null;
   if (!allDay) return [[start, end ?? start + OPEN_ENDED_MS]];
   const lastDay = localDay(end === null ? start : end - 1, zone);
   // 몇 달짜리는 시계가 두 번 바뀌므로 두 끝을 따로 구한다. wallSpans는 한 번만 바뀐다고 본다.
-  const midnight = (day: number) => instantOfWallTime(day * DAY_MS, zone);
   return [[midnight(localDay(start, zone)), midnight(lastDay + 1)]];
 }
 
@@ -103,9 +131,11 @@ export function sharedStarts({
   const length = minutes * MINUTE_MS;
   const rangeEnd = days.at(-1)![1];
   const open = people.map(({ hours }) => openSpans(hours, days[0]![0], rangeEnd));
-  const busy = people.flatMap((person) =>
-    person.busy.flatMap((entry) => busySpans(entry, person.hours.timeZone)),
-  );
+  const busy = people.flatMap((person) => {
+    const { timeZone } = person.hours;
+    const midnight = midnights(timeZone);
+    return person.busy.flatMap((entry) => busySpans(entry, timeZone, midnight));
+  });
   const fits = (start: number) => {
     const end = start + length;
     return (
@@ -120,6 +150,22 @@ export function sharedStarts({
     for (let start = from; start < to; start += START_STEP_MS) if (fits(start)) starts.push(start);
     return starts;
   });
+}
+
+/**
+ * 이 부탁으로 상대에게 보일 수 있는 시작 시각이 얼마나 되는지. 서버와 같은 계산이고, 내 달력은 읽지 않고
+ * 비었다고 본다. `few`면 상대가 그때의 내 일정을 절반 넘게 짐작할 수 있다.
+ */
+export function roomToMeet(
+  { fromDay, days, minutes }: Asked & { minutes: number },
+  hours: Hours,
+  now: Date,
+): "none" | "few" | "enough" {
+  const range = requestedDays(fromDay, days, hours.timeZone);
+  const people = [{ hours, busy: [] }];
+  const starts = sharedStarts({ days: range, minutes, now, people }).flat().length;
+  if (!starts) return "none";
+  return starts * START_STEP_MS < TELLING_TIMES * minutes * MINUTE_MS ? "few" : "enough";
 }
 
 /**

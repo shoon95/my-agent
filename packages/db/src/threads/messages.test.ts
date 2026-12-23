@@ -271,7 +271,7 @@ describe("loadRunSourceAttachmentMessages", () => {
 });
 
 describe("loadRunHistoryMessages", () => {
-  it("omits toolHistory selection and skips run-owner lookup when includeToolHistory is false", async () => {
+  it("hands over only the outside mark, without a run-owner lookup, when includeToolHistory is false", async () => {
     const findMany = vi
       .fn()
       .mockResolvedValueOnce([
@@ -282,6 +282,7 @@ describe("loadRunHistoryMessages", () => {
           role: "bot",
           botId: "bot-1",
           runId: "run-prev",
+          toolHistory: JSON.stringify({ steps: [{ tool: "web_search" }], readOutside: true }),
           blocks: [],
           authorUserId: null,
           createdAt: new Date(0),
@@ -300,6 +301,7 @@ describe("loadRunHistoryMessages", () => {
           role: "bot",
           botId: "bot-1",
           runId: "run-old",
+          toolHistory: JSON.stringify({ steps: [{ tool: "read_file" }] }),
           blocks: [],
           authorUserId: null,
           createdAt: new Date(0),
@@ -331,12 +333,9 @@ describe("loadRunHistoryMessages", () => {
     );
 
     expect(findMany).toHaveBeenCalledTimes(2);
-    for (const [args] of findMany.mock.calls) {
-      expect(args.select).not.toHaveProperty("toolHistory");
-    }
     expect(runFindMany).not.toHaveBeenCalled();
     expect(loaded.map((message) => [message.id, message.toolHistory])).toEqual([
-      ["m-2", null],
+      ["m-2", JSON.stringify({ steps: [], readOutside: true })],
       ["m-1", null],
     ]);
   });
@@ -376,5 +375,24 @@ describe("loadRunHistoryMessages", () => {
     expect(findMany.mock.calls[0]?.[0]?.select).toHaveProperty("toolHistory", true);
     expect(runFindMany).toHaveBeenCalledOnce();
     expect(loaded[0]?.toolHistory).toBeNull();
+  });
+
+  it("keeps only the outside mark of a reply that is not this bot's own", async () => {
+    const steps = [{ tool: "web_search", calls: [{ result: "Private" }] }];
+    const row = (id: string, runId: string | null, readOutside?: true) => ({
+      ...{ id, runId, seq: 1, botId: "bot-2", role: "bot", blocks: [] },
+      toolHistory: JSON.stringify({ steps, transcript: "Private", readOutside }),
+    });
+    const rows = [row("read", "run-1", true), row("own", "run-1"), row("posted", null, true)];
+    const prisma = {
+      message: { findMany: async () => rows },
+      run: { findMany: async () => [{ id: "run-1", userId: "user-1" }] },
+    } as unknown as PrismaClient;
+    const run = { id: "run-2", threadId: "t-1", botId: "bot-1", userId: "user-1" };
+    const loaded = await loadRunHistoryMessages(prisma, run, 10);
+    const mark = '{"steps":[],"readOutside":true}';
+    expect(Object.fromEntries(loaded.map((m) => [m.id, m.toolHistory]))).toEqual({
+      ...{ read: mark, own: null, posted: mark },
+    });
   });
 });

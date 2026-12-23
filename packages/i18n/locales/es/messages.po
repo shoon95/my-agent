@@ -766,6 +766,10 @@ msgstr "{name} está trabajando"
 msgid "{name} options"
 msgstr "Opciones de {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} sigue encargándose de revisar tu correo y tu agenda."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1095,6 +1099,7 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
@@ -1298,6 +1303,10 @@ msgstr "Un poco de todo"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "Un ajuste del bot para responder con unos pocos mensajes cortos, como por mensaje de texto, sin mostrar su razonamiento en el chat"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "A bot you can't access"
+msgstr "Bot al que no tienes acceso"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "La salida de un comando"
@@ -1409,6 +1418,7 @@ msgid "Account"
 msgstr "Cuenta"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Predeterminado de la cuenta"
 
@@ -2890,6 +2900,7 @@ msgid "Avatar"
 msgstr "Avatar"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Avatar"
 
@@ -3531,6 +3542,10 @@ msgstr "Puede usar"
 msgid "Can view without signing in"
 msgstr "Puede verla sin iniciar sesión"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "No se puede mostrar aquí"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "No se puede alcanzar el servidor."
@@ -3601,6 +3616,7 @@ msgstr "No puede leer imágenes"
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/mobile/components/thread/selection-bar.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/thread/thread-screen.tsx
@@ -3794,6 +3810,11 @@ msgstr "Cambiar"
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
 msgid "Change {0}"
 msgstr "Cambiar {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "¿Cambiar la configuración del bot «{0}»?"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
@@ -4036,6 +4057,10 @@ msgstr "Elige un bot"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "Elige una forma y color del bot, o sube una imagen"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "Elige un bot que se ocupe de tu correo y tu agenda, en un Espacio que solo uses tú."
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4198,6 +4223,11 @@ msgstr "Reservar {address}"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "{address} reservada"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "El Claude Code de este servidor no puede responder sin guardar el chat. Ejecuta `claude update` en el servidor o elige otro modelo."
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4545,6 +4575,7 @@ msgstr "Redactar"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Computadora"
 
@@ -7430,6 +7461,7 @@ msgstr "Diario"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Seguimiento diario del trabajo pendiente"
 
@@ -7930,6 +7962,7 @@ msgid "Didn't catch that."
 msgstr "No te entendí."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Desactivar una herramienta"
 
@@ -8705,6 +8738,7 @@ msgstr "Cada hora en el minuto :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Todos los mensajes"
 
@@ -9279,6 +9313,7 @@ msgid "Get an email address"
 msgstr "Obtener una dirección de correo"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Recibe un aviso cuando este bot termine o necesite una respuesta"
 
@@ -9696,6 +9731,7 @@ msgstr "Con qué frecuencia"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Cómo lo ven otros bots"
 
@@ -10128,6 +10164,7 @@ msgid "invoice, past due"
 msgstr "factura, vencida"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Aislado"
 
@@ -11198,6 +11235,7 @@ msgstr "Los miembros pueden crear bots"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Memoria"
 
@@ -11224,6 +11262,7 @@ msgstr "Menciones"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Solo menciones"
 
@@ -11514,6 +11553,7 @@ msgstr "Plan mensual"
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/message-row.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
@@ -11605,6 +11645,11 @@ msgstr "Silenciar"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "Silenciado"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "Mi asistente"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12625,6 +12670,7 @@ msgstr "Falló la conexión OAuth"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12652,6 +12698,7 @@ msgstr "Comentarios anteriores"
 msgid "Older events"
 msgstr "Eventos anteriores"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Activado"
@@ -13102,6 +13149,7 @@ msgid "Original"
 msgstr "Original"
 
 #: apps/mobile/components/thread/reply-line.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 msgid "Original message unavailable"
 msgstr "Mensaje original no disponible"
@@ -13143,6 +13191,10 @@ msgstr "Otras computadoras"
 msgid "Other model…"
 msgstr "Otro modelo…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "Es posible que otras personas de este Espacio vean estos chats, y los bots de aquí no pueden usar tu correo ni tu agenda."
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13166,6 +13218,7 @@ msgstr "Salida"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Ordenador propio"
 
@@ -14109,6 +14162,7 @@ msgstr "¿Leer recordatorios?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Leer respuestas en voz alta"
 
@@ -14129,6 +14183,10 @@ msgstr "Lee, responde y aprueba las conversaciones por correo de tus bots"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Lecturas"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Lee en los chats de equipo"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14838,6 +14896,7 @@ msgstr "Respuesta cancelada"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Responder con mensajes cortos"
 
@@ -16363,6 +16422,7 @@ msgstr "Compartir, cualquiera con el enlace puede verla"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Compartido"
@@ -16386,6 +16446,12 @@ msgstr "Memoria compartida"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "Compartidos en este servidor"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "Texto compartido"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -17574,6 +17640,11 @@ msgstr "Enseñanza en curso: detén la enseñanza antes de enviar un nuevo mensa
 msgid "Team"
 msgstr "Equipo"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Reglas para los chats de equipo"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Team Computer"
@@ -17591,8 +17662,20 @@ msgid "Template"
 msgstr "Plantilla"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
+#: apps/mobile/lib/thread/temporary-chat-label.ts
+#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 msgid "Temporary chat"
 msgstr "Chat temporal"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Los chats temporales no pueden usar un modelo que funciona a través de una aplicación con sesión iniciada. Elige otro modelo."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Los chats temporales solo funcionan con el Claude Code de este servidor mediante un setup token. Configura CLAUDE_CODE_OAUTH_TOKEN y RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 en el servidor o elige otro modelo."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17988,6 +18071,10 @@ msgstr "Este bot no puede usar este elemento. Cámbialo en la Bóveda o descarta
 msgid "This bot has no name. Review it to give it one."
 msgstr "Este bot no tiene nombre. Revísalo para ponerle uno."
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "Este bot se ocupa de tu correo y tu agenda."
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "Este bot se ejecuta en esta computadora, no en un escritorio Linux. El shell y los archivos usan tu carpeta de inicio."
@@ -18034,6 +18121,10 @@ msgstr "Esta acción no se puede deshacer."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Esto no se puede deshacer."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Este chat no se añade a la memoria. Se elimina 24 horas después de abrirlo."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
@@ -18965,6 +19056,7 @@ msgid "Unsupported file type: {0}"
 msgstr "Tipo de archivo no compatible: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
+#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "until {end}"
 msgstr "hasta {end}"
@@ -19548,6 +19640,7 @@ msgstr "Visible para el bot"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Voz"
 
@@ -20044,6 +20137,10 @@ msgstr "Puedes mantener la sesión iniciada en hasta {MAX_SIGNED_IN_ACCOUNTS} cu
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Puedes probar Rakazo con tus créditos. Cuando se agoten, conecta tu propia IA o compra más créditos."
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "You can't open more temporary chats. Delete one that's open, then try again."
+msgstr "No puedes abrir más chats temporales. Elimina uno de los abiertos e inténtalo de nuevo."
+
 #: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Después de esto no podrás ver su historial de ejecuciones."
@@ -20106,6 +20203,10 @@ msgstr "Tu Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "Tus apps"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "Tu asistente no se puede mostrar aquí. Si eliges un bot, lo reemplazará."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

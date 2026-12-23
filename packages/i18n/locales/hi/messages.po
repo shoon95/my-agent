@@ -766,6 +766,10 @@ msgstr "{name} काम कर रहा है"
 msgid "{name} options"
 msgstr "{name} विकल्प"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} अब भी आपके मेल और शेड्यूल की जाँच करता है।"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1095,6 +1099,7 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
@@ -1298,6 +1303,10 @@ msgstr "थोड़ा-थोड़ा सब कुछ"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "बॉट सेटिंग जो टेक्स्ट मैसेज की तरह कुछ छोटे संदेशों में जवाब देती है, और उसका काम चैट से बाहर रखती है"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "A bot you can't access"
+msgstr "ऐसा बॉट जिस तक आपकी पहुँच नहीं है"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "कमांड का आउटपुट"
@@ -1409,6 +1418,7 @@ msgid "Account"
 msgstr "खाता"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "खाता डिफ़ॉल्ट"
 
@@ -2890,6 +2900,7 @@ msgid "Avatar"
 msgstr "अवतार"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "अवतार"
 
@@ -3531,6 +3542,10 @@ msgstr "उपयोग कर सकते हैं"
 msgid "Can view without signing in"
 msgstr "साइन इन किए बिना देख सकते हैं"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "यहाँ नहीं दिखाया जा सकता"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "सर्वर तक नहीं पहुंचा जा सका।"
@@ -3601,6 +3616,7 @@ msgstr "तस्वीरें नहीं पढ़ सकता"
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/mobile/components/thread/selection-bar.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/thread/thread-screen.tsx
@@ -3794,6 +3810,11 @@ msgstr "बदलें"
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
 msgid "Change {0}"
 msgstr "{0} बदलें"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "बॉट “{0}” की सेटिंग्स बदलें?"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
@@ -4036,6 +4057,10 @@ msgstr "बॉट चुनें"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "बॉट का आकार और रंग चुनें, या छवि अपलोड करें"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "अपने मेल और शेड्यूल की देखभाल के लिए कोई बॉट चुनें, ऐसे कार्यस्थान में जिसे सिर्फ़ आप इस्तेमाल करते हैं।"
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4198,6 +4223,11 @@ msgstr "{address} क्लेम करें"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "{address} क्लेम किया गया"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "इस सर्वर का Claude Code चैट सेव किए बिना जवाब नहीं दे सकता। सर्वर पर `claude update` चलाएँ या कोई दूसरा मॉडल चुनें।"
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4545,6 +4575,7 @@ msgstr "ईमेल लिखें"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "कंप्यूटर"
 
@@ -7430,6 +7461,7 @@ msgstr "रोज़"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "अधूरे काम पर रोज़ पूछें"
 
@@ -7930,6 +7962,7 @@ msgid "Didn't catch that."
 msgstr "समझ नहीं आया।"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "टूल अक्षम करें"
 
@@ -8705,6 +8738,7 @@ msgstr "हर घंटे :{minute} मिनट पर"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "हर संदेश"
 
@@ -9279,6 +9313,7 @@ msgid "Get an email address"
 msgstr "ईमेल पता पाएँ"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "जब यह बॉट काम पूरा करे या उसे इनपुट चाहिए हो, तब सूचना पाएँ"
 
@@ -9696,6 +9731,7 @@ msgstr "कितनी बार"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "दूसरे बॉट इसे कैसे देखते हैं"
 
@@ -10128,6 +10164,7 @@ msgid "invoice, past due"
 msgstr "चालान, बकाया"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "पृथक"
 
@@ -11198,6 +11235,7 @@ msgstr "सदस्य बॉट बना सकते हैं"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "मेमोरी"
 
@@ -11224,6 +11262,7 @@ msgstr "मेंशन"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "केवल मेंशन"
 
@@ -11514,6 +11553,7 @@ msgstr "मासिक प्लान"
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/message-row.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
@@ -11605,6 +11645,11 @@ msgstr "म्यूट करें"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "माइक बंद है"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "मेरा असिस्टेंट"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12625,6 +12670,7 @@ msgstr "OAuth कनेक्शन विफल"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12652,6 +12698,7 @@ msgstr "पुरानी टिप्पणियाँ"
 msgid "Older events"
 msgstr "पुराने इवेंट"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "चालू"
@@ -13102,6 +13149,7 @@ msgid "Original"
 msgstr "मूल"
 
 #: apps/mobile/components/thread/reply-line.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 msgid "Original message unavailable"
 msgstr "मूल संदेश उपलब्ध नहीं है"
@@ -13143,6 +13191,10 @@ msgstr "अन्य कंप्यूटर"
 msgid "Other model…"
 msgstr "अन्य मॉडल…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "इस कार्यस्थान के दूसरे लोग ये चैट देख सकते हैं, और यहाँ के बॉट आपके मेल और शेड्यूल का इस्तेमाल नहीं कर सकते।"
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13166,6 +13218,7 @@ msgstr "आउटपुट"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "अपना कंप्यूटर"
 
@@ -14109,6 +14162,7 @@ msgstr "रिमाइंडर पढ़ें?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "उत्तर पढ़कर सुनाएं"
 
@@ -14129,6 +14183,10 @@ msgstr "अपने बॉट्स की ईमेल बातचीत प�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "पढ़ना"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "टीम चैट में क्या पढ़ता है"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14838,6 +14896,7 @@ msgstr "जवाब रद्द किया गया"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "छोटे संदेशों में जवाब दें"
 
@@ -16363,6 +16422,7 @@ msgstr "शेयर करें, लिंक वाला कोई भी �
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "साझा"
@@ -16386,6 +16446,12 @@ msgstr "साझा मेमोरी"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "इस सर्वर पर शेयर किए गए"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "शेयर किया गया टेक्स्ट"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -17574,6 +17640,11 @@ msgstr "सिखाना जारी है। नया संदेश भ�
 msgid "Team"
 msgstr "टीम"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "टीम चैट के नियम"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "टीम कंप्यूटर"
@@ -17591,8 +17662,20 @@ msgid "Template"
 msgstr "टेम्पलेट"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
+#: apps/mobile/lib/thread/temporary-chat-label.ts
+#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 msgid "Temporary chat"
 msgstr "अस्थायी चैट"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "अस्थायी चैट ऐसे मॉडल का इस्तेमाल नहीं कर सकती जो साइन इन किए हुए ऐप के ज़रिए चलता है। कोई दूसरा मॉडल चुनें।"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "इस सर्वर के Claude Code के साथ अस्थायी चैट सिर्फ़ setup token से चलती है। सर्वर पर CLAUDE_CODE_OAUTH_TOKEN और RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 सेट करें या कोई दूसरा मॉडल चुनें।"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17988,6 +18071,10 @@ msgstr "यह बॉट इस आइटम का इस्तेमाल न
 msgid "This bot has no name. Review it to give it one."
 msgstr "इस बॉट का कोई नाम नहीं है। नाम देने के लिए इसकी समीक्षा करें।"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "यह बॉट आपके मेल और शेड्यूल की देखभाल करता है।"
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "यह बॉट इसी कंप्यूटर पर चलता है, किसी Linux डेस्कटॉप पर नहीं। शेल और फ़ाइलें आपके होम फ़ोल्डर का उपयोग करती हैं।"
@@ -18034,6 +18121,10 @@ msgstr "इसे पूर्ववत नहीं किया जा सक�
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "इसे पूर्ववत नहीं किया जा सकता।"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "यह चैट मेमोरी में नहीं जोड़ी जाती। खुलने के 24 घंटे बाद यह डिलीट हो जाती है।"
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
@@ -18965,6 +19056,7 @@ msgid "Unsupported file type: {0}"
 msgstr "असमर्थित फ़ाइल प्रकार: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
+#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "until {end}"
 msgstr "{end} तक"
@@ -19548,6 +19640,7 @@ msgstr "बॉट को दिखाई देता है"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "आवाज़"
 
@@ -20044,6 +20137,10 @@ msgstr "आप अधिकतम {MAX_SIGNED_IN_ACCOUNTS} खातों म�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "आप अपने क्रेडिट के साथ Rakazo को आज़मा सकते हैं। क्रेडिट खत्म होने पर अपना AI कनेक्ट करें या और क्रेडिट खरीदें।"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "You can't open more temporary chats. Delete one that's open, then try again."
+msgstr "आप और अस्थायी चैट नहीं खोल सकते। खुली हुई किसी एक चैट को डिलीट करें, फिर दोबारा कोशिश करें।"
+
 #: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "इसके बाद आप इनका रन इतिहास नहीं देख सकेंगे।"
@@ -20106,6 +20203,10 @@ msgstr "आपका Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "आपके ऐप्स"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "आपका असिस्टेंट यहाँ नहीं दिखाया जा सकता। कोई बॉट चुनने पर वह उसकी जगह ले लेगा।"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

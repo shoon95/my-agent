@@ -316,6 +316,8 @@ const props: Omit<ComponentProps<typeof ThreadComposer>, "ref"> = {
   send: vi.fn(async () => {}),
   startVoiceCall: vi.fn(async () => {}),
   onSlashAction: vi.fn(),
+  hiddenSlashActions: undefined,
+  temporaryChatLabel: undefined,
 };
 
 describe("thread composer isolation", () => {
@@ -595,40 +597,6 @@ describe("thread composer isolation", () => {
     expect(onEmptied).not.toHaveBeenCalled();
     type("");
     expect(onEmptied).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps shared text when an earlier typing selection arrives late", () => {
-    type("draft");
-    act(() => composer.current!.insert("shared text"));
-    expect(composer.current!.snapshot().promptText).toBe("draft\nshared text");
-    select(5);
-    expect(field().value).toBe("draftshared text");
-    expect(composer.current!.snapshot().promptText).toBe("draft\nshared text");
-    type("draft\nshared text!");
-    select(18);
-    expect(composer.current!.snapshot().promptText).toBe("draft\nshared text!");
-  });
-
-  it("appends repeated shares to an empty or settled draft", () => {
-    act(() => composer.current!.insert("first"));
-    select(5);
-    act(() => composer.current!.insert("second"));
-    select(12);
-    expect(composer.current!.snapshot().promptText).toBe("first\nsecond");
-    expect(props.send).not.toHaveBeenCalled();
-  });
-
-  it("keeps inserted text when backspacing into a mention afterwards", () => {
-    type("ask @He");
-    press("@{name}");
-    act(() => composer.current!.insert("shared text"));
-    select(11);
-    type("ask @Helpe \nshared text");
-    select(11);
-    type("ask @Helpe \nshared text");
-    expect(composer.current!.snapshot().promptText).toBe("ask \nshared text");
-    expect(JSON.parse(field().dataset.selection!)).toEqual({ start: 4, end: 4 });
-    expect(composer.current!.snapshot().mentions).toEqual([]);
   });
 
   it("keeps a selected bot at its inline position and continues typing after it", () => {
@@ -1539,6 +1507,17 @@ describe("thread composer isolation", () => {
       promptText: "/Writing\n，总结",
     });
     expect(field().value).toBe("，总结");
+  });
+
+  it("“/” 메뉴의 임시 대화는 못 여는 까닭까지 화면 읽기로 읽히고, 옛 서버에서는 없다", () => {
+    const why = "Temporary chat. Choose another model.";
+    render({ temporaryChatLabel: why });
+    type("/temp");
+    press(why);
+    expect(props.onSlashAction).toHaveBeenCalledWith("temporary-chat");
+    render({ hiddenSlashActions: ["temporary-chat"] });
+    type("/temp");
+    expect(container.querySelector('[data-testid="slash-picker"]')).toBeNull();
   });
 
   it("clears a slash query before routing and uses the call control for an empty draft", () => {

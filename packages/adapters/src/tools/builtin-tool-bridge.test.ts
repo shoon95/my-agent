@@ -308,7 +308,7 @@ describe("bridge tool definitions", () => {
   });
 });
 
-it("keeps Mac tools out of other chats and defers their schemas on Mac", () => {
+it("keeps device tools out of other chats and defers their schemas", () => {
   const options = {
     trigger: "user",
     groupId: null,
@@ -316,13 +316,14 @@ it("keeps Mac tools out of other chats and defers their schemas on Mac", () => {
     semanticMemoryEnabled: false,
     messagingChannelRun: false,
   };
-  const eligible = partitionTools(selectBuiltinToolsForRun({ ...options, macApps: true }));
+  const deviceApps = ["notes", "messages", "contacts", "mail", "location", "clock"];
+  const eligible = partitionTools(selectBuiltinToolsForRun({ ...options, deviceApps }));
   for (const followUpFromUser of [true, false]) {
     const queued = selectBuiltinToolsForRun({
       ...options,
       trigger: "follow_up",
       followUpFromUser,
-      macApps: true,
+      deviceApps,
     });
     expect(queued.some((tool) => tool.name === "search_notes")).toBe(followUpFromUser);
   }
@@ -336,10 +337,39 @@ it("keeps Mac tools out of other chats and defers their schemas on Mac", () => {
       "search_contacts",
       "draft_mac_mail",
       "get_current_location",
+      "set_phone_alarm",
     ]),
   );
   for (const groupId of [null, "group"]) {
-    const tools = selectBuiltinToolsForRun({ ...options, groupId, macApps: Boolean(groupId) });
+    const apps = groupId ? deviceApps : [];
+    const tools = selectBuiltinToolsForRun({ ...options, groupId, deviceApps: apps });
     expect(tools.some((t) => names.includes(t.name))).toBe(false);
   }
+  const phone = selectBuiltinToolsForRun({ ...options, deviceApps: ["clock", "health"] });
+  expect(phone.map((t) => t.name).filter((name) => names.includes(name))).toEqual([
+    "set_phone_alarm",
+    "start_phone_timer",
+    "open_phone_clock",
+  ]);
+});
+
+it("lets a bot ask for a shared time only in a chat turn its owner wrote", () => {
+  const shown = (more: Partial<Parameters<typeof selectBuiltinToolsForRun>[0]> = {}) =>
+    selectBuiltinToolsForRun({
+      trigger: "user",
+      groupId: null,
+      graphicalToolsAllowed: false,
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      sharedTime: true,
+      ...more,
+    }).some((tool) => tool.name === "request_shared_time");
+  expect(shown()).toBe(true);
+  expect(shown({ trigger: "follow_up", followUpFromUser: true })).toBe(true);
+  expect(shown({ sharedTime: false })).toBe(false);
+  expect(shown({ groupId: "group" })).toBe(false);
+  expect(shown({ voiceCall: true })).toBe(false);
+  expect(shown({ trigger: "messaging", messagingChannelRun: true })).toBe(false);
+  for (const trigger of ["follow_up", "routine", "webhook", "helper", "bot_message"])
+    expect(shown({ trigger }), trigger).toBe(false);
 });

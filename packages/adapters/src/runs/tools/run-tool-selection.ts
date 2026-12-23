@@ -4,6 +4,7 @@ import {
   disabledBuiltinToolSet,
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
+  nativeDeviceApp,
 } from "@rakazo/contracts";
 import type { CallingCode } from "@rakazo/core";
 import {
@@ -32,13 +33,10 @@ import {
   GET_TEAM_CHAT_MESSAGE_LINK,
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js";
 import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
-import {
-  agentConnectionTools,
-  builtinAgentTools,
-  macAppTools,
-} from "../../tools/builtin.tool-definition.js";
+import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
   attachFileWithScreenshot,
   shellDescription,
@@ -163,7 +161,6 @@ const COLLECTION_TOOL_NAMES = new Set(["collections", "save_collection"]);
 /** Offered only to a user who connected a wallet. */
 const PURCHASE_TOOL_NAMES = new Set(["request_purchase", "purchase_status", "paid_request"]);
 
-const MAC_APP_NAMES = new Set(macAppTools.map((tool) => tool.name));
 export const BUILTIN_AGENT_TOOL_NAMES = new Set(builtinAgentTools.map((tool) => tool.name));
 
 const CONNECTOR_PREFIX = "connector__";
@@ -185,7 +182,7 @@ export function dispatchToolName(tool: ConnectorTool): string | undefined {
   const reserved = tool.name.startsWith(CONNECTOR_PREFIX);
   if (!reserved && !BUILTIN_AGENT_TOOL_NAMES.has(tool.name)) return tool.name;
   if (
-    (reserved || MAC_APP_NAMES.has(tool.name)) &&
+    (reserved || nativeDeviceApp({ action: tool.name })) &&
     tool.route?.toolName === tool.name &&
     tool.route.connectorId !== "installed"
   )
@@ -356,10 +353,13 @@ export function selectBuiltinToolsForRun(options: {
   userComputer?: boolean;
   /** Their connected desktop can look at and drive its apps. */
   userComputerScreen?: boolean;
+  /** Apps on the device this run answers, such as Notes on a Mac or the clock on a phone. */
+  deviceApps?: readonly string[];
   /** The action an expired approval is asked for again; otherwise the run gets a webhook's tools. */
   redoneAction?: string | undefined;
+  /** The owner has a connected person to ask, in a chat only they can read (see sharedTimeAvailable). */
+  sharedTime?: boolean;
   /** One of their paired phones lets bots read its app usage. */
-  macApps?: boolean;
   phoneAppUsage?: boolean;
   /** The owner's own chat with their main bot, with the private assistant (see mailAttachmentsOffered). */
   mailAttachments?: boolean;
@@ -396,6 +396,11 @@ export function selectBuiltinToolsForRun(options: {
   );
   // The owner's own chat, outside any group or chat app: only the owner reads what the bot writes.
   const ownChatRun = ownerStartedRun && !options.groupId && !options.messagingChannelRun;
+  // A turn the owner wrote in the app, where they can answer a card.
+  const ownWrittenTurn =
+    ownChatRun &&
+    (options.trigger === "user" || options.trigger === "follow_up") &&
+    !options.voiceCall;
   // Claiming is offered only in the owner's own chat, so once the bot claims an address there it
   // can read the mail that follows, such as a sign-up code, in the same run.
   const emailClaimOffered =
@@ -495,11 +500,10 @@ export function selectBuiltinToolsForRun(options: {
       (options.userComputer || tool.name !== "user_computer_shell") &&
       (options.userComputer || options.userComputerScreen || tool.name !== "user_computer_list") &&
       (options.userComputerScreen || !USER_COMPUTER_SCREEN_TOOLS.has(tool.name)) &&
-      ((options.macApps &&
-        ownChatRun &&
-        (options.trigger === "user" || options.trigger === "follow_up") &&
-        !options.voiceCall) ||
-        !MAC_APP_NAMES.has(tool.name)) &&
+      ((options.deviceApps?.includes(nativeDeviceApp({ action: tool.name }) ?? "") &&
+        ownWrittenTurn) ||
+        !nativeDeviceApp({ action: tool.name })) &&
+      ((options.sharedTime && ownWrittenTurn) || tool.name !== REQUEST_SHARED_TIME) &&
       (options.phoneAppUsage || tool.name !== PHONE_APP_USAGE_TOOL) &&
       (options.mailAttachments || tool.name !== OPEN_MAIL_ATTACHMENT) &&
       (options.routineItemsEnabled || tool.name !== ROUTINE_ITEMS_TOOL) &&

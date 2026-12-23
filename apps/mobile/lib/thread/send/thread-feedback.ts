@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type { AgentSkillCatalogEntry, RpcPath } from "@rakazo/contracts";
+import { withSharedText } from "@rakazo/contracts";
 import type { ComposerMention, resolveComposerSendPlan } from "@rakazo/core";
 import {
   abortableDelay,
@@ -38,6 +39,8 @@ export function settleComposer(submitted: ComposerSnapshot, current: ComposerSna
 export type SendPayload = {
   originThreadKey: string;
   displayText: string;
+  /** Text shared from another app; `displayText` and `plan` hold only what the person wrote. */
+  sharedText?: string;
   replyPreview: string | null;
   sideThreadId?: string;
   initialBotTarget?: string;
@@ -103,7 +106,7 @@ export async function deliverSend(
   attempt: SendAttempt,
   request: typeof rpc,
   upload: UploadAttachment,
-  foregroundCalendarDeviceKey?: () => string | undefined,
+  foregroundDevice?: Config["foregroundDevice"],
   seedImagePreview?: SeedUploadedImagePreview,
 ): Promise<number | undefined> {
   const { plan, groupTarget, botTarget, reroutedToGroup, attachments } = payload;
@@ -146,13 +149,14 @@ export async function deliverSend(
     }
     artifactIds.push(id);
   }
-  const deviceKey = groupTarget ? undefined : foregroundCalendarDeviceKey?.();
+  const { text, sharedFrom } = withSharedText(plan.trimmed, payload.sharedText);
   const message = {
     ...target,
     ...(payload.sideThreadId && { sideThreadId: payload.sideThreadId }),
     clientNonce: attempt.clientNonce,
     imageHandling: attempt.imageHandling ?? "confirm",
-    text: plan.trimmed || undefined,
+    text: text || undefined,
+    sharedFrom,
     mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
     artifactIds: artifactIds.length ? artifactIds : undefined,
     helperReply: reroutedToGroup ? undefined : payload.helperReply,
@@ -160,7 +164,7 @@ export async function deliverSend(
     replyQuote: reroutedToGroup ? undefined : (payload.replyQuote ?? undefined),
     replyQuotes: reroutedToGroup ? undefined : payload.replyQuotes,
     fromPage: reroutedToGroup ? undefined : payload.fromPage,
-    ...(deviceKey && { nativeCalendarDeviceKey: deviceKey }),
+    ...(groupTarget ? undefined : foregroundDevice?.()),
   } as const;
   // The routines run in the same server operation as the message: both or neither.
   const sent = plan.shouldRunRoutines
@@ -192,7 +196,7 @@ type Config = {
     ...args: [...Parameters<UploadAttachment>, spaceId: string | null]
   ): ReturnType<UploadAttachment>;
   scope(): OutboxScope | null;
-  foregroundCalendarDeviceKey?(): string | undefined;
+  foregroundDevice?(): { nativeCalendarDeviceKey: string; nativeDeviceApps?: string[] } | undefined;
   seedImagePreview?: SeedUploadedImagePreview;
   serverReachable(): boolean;
   /** True while a password change may have revoked the session before replacing it. */
@@ -507,7 +511,7 @@ export function sendWaitingMessages(force = false): Promise<void> {
             attempt,
             request,
             upload,
-            config.foregroundCalendarDeviceKey,
+            config.foregroundDevice,
             config.seedImagePreview,
           );
           // The retry under the new session gets the same seq back for the same nonce.

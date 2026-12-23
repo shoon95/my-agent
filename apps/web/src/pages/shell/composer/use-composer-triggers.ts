@@ -168,7 +168,8 @@ export function useComposerTriggers({
             agentSkills ?? [],
             (action) => slashActionLabel(action.id),
             selectedSkills,
-            hiddenSlashActions,
+            // 웹에서는 아직 임시 대화를 열 수 없다.
+            [...(hiddenSlashActions ?? []), "temporary-chat"],
           ),
     [agentSkills, selectedSkills, hiddenSlashActions, slashQuery],
   );

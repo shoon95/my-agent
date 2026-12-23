@@ -1,4 +1,5 @@
 import { AppState, Platform } from "react-native";
+import { describeDevice } from "./device-requests";
 
 let deviceKey: string | undefined;
 
@@ -15,7 +16,6 @@ export function nativeCalendarDeviceKey() {
   return deviceKey;
 }
 
-export function foregroundCalendarDeviceKey() {
-  const key = nativeCalendarDeviceKey();
-  return key && AppState.currentState === "active" ? key : undefined;
+export function foregroundDevice() {
+  return describeDevice(nativeCalendarDeviceKey(), AppState.currentState, globalThis.expo?.modules);
 }

@@ -244,6 +244,7 @@ async function runLoop(
         clientNonce: null,
         role: "user",
         blocks: [{ kind: "text", text: "Click through the form" }],
+        nativeDeviceApps: [],
         threadId: run.threadId,
       })),
       findFirst: vi.fn(async () => null),

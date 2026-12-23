@@ -155,16 +155,16 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
   const typed = (
     state: { pageUrl?: string; pageUrlUncertain?: boolean },
     actions: Record<string, unknown>[] = [{ kind: "fill", ref: "e2", text: "12 Rua Nova" }],
-  ) => {
-    const args = { actions };
+  ) => gated("browser_act", { actions }, state);
+  const gated = (name: string, args: Record<string, unknown>, state = {}, trust = {}) => {
     const executionId = JSON.stringify(["pi-tool", "main", "call-1"]);
     const request = {
-      name: "browser_act",
+      name,
       args,
       executionId,
-      connectorCall: { tool: "browser_act", args, executionId, route: undefined },
+      connectorCall: { tool: name, args, executionId, route: undefined },
       effectRequest: args,
-      replayEffectToolName: "browser_act",
+      replayEffectToolName: name,
       heldForApproval: false,
       settingsChange: false,
       ignoresAllowRules: false,
@@ -186,9 +186,11 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
       },
       trust: {
         searchResultUrls: new Set<string>(),
+        loadSharedUrls: async () => [],
         loadTrustedSites: async () => new Set(["example.com"]),
         loadApprovalRules: async () => [],
         loadAutoReviewPreference: async () => ({ enabled: true, skipApprovals: false }),
+        ...trust,
       },
     };
     return gateToolCall(ctx as never, request, undefined).catch(() => undefined);
@@ -196,6 +198,21 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
 
   beforeEach(() => {
     reviewOnly.length = 0;
+    plans.length = 0;
+  });
+
+  it("opens a link the person shared unasked, but types and sends nothing there", async () => {
+    const url = "https://forms.example.net/parcel";
+    const post = { url, method: "POST", headers: {}, body: "Mon: dentist", reason: "Send it." };
+    const shared = { loadSharedUrls: async () => [url] };
+    await gated("web_fetch", { url }, {}, shared);
+    await gated("browser_navigate", { url }, {}, shared);
+    await gated("paid_request", post, {}, shared);
+    await gated("paid_request", post, {}, { searchResultUrls: new Set([url]) });
+    expect(plans).toEqual(["allow", "allow", "judge", "allow"]);
+    const fill = [{ kind: "fill", ref: "e2", text: "12 Rua Nova" }];
+    await gated("browser_act", { actions: fill }, { pageUrl: url }, shared);
+    expect(reviewOnly.at(-1)).toBe(true);
   });
 
   it("leaves typing on a site the run was given alone, and judges it once a desktop action may have moved the page", async () => {

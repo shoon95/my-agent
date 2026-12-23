@@ -1098,6 +1098,7 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
@@ -1301,6 +1302,10 @@ msgstr "이것저것 모두"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "문자를 주고받듯 짧은 메시지 몇 개로 답장하고, 작업 과정은 채팅에 표시하지 않는 봇 설정"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "A bot you can't access"
+msgstr "지금은 볼 수 없는 봇"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
 msgstr "명령 출력"
@@ -1412,6 +1417,7 @@ msgid "Account"
 msgstr "계정"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "계정 기본값"
 
@@ -2893,6 +2899,7 @@ msgid "Avatar"
 msgstr "아바타"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "아바타"
 
@@ -3610,6 +3617,7 @@ msgstr "이미지를 읽을 수 없음"
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/mobile/components/thread/selection-bar.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/thread/thread-screen.tsx
@@ -3803,6 +3811,11 @@ msgstr "변경"
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
 msgid "Change {0}"
 msgstr "{0} 변경"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "‎“{0}” 봇의 설정을 바꿀까요?"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
@@ -4212,6 +4225,11 @@ msgstr "{address} 받기"
 msgid "Claimed {address}"
 msgstr "{address} 주소를 받았습니다"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "이 서버의 Claude Code는 대화를 저장하지 않고는 답할 수 없어요. 서버에서 `claude update`를 실행하거나 다른 모델을 고르세요."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Claude 구독"
@@ -4559,6 +4577,7 @@ msgstr "메일 쓰기"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "컴퓨터"
 
@@ -7449,6 +7468,7 @@ msgstr "매일"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "미완료 작업 매일 확인"
 
@@ -7952,6 +7972,7 @@ msgid "Didn't catch that."
 msgstr "잘 듣지 못했습니다."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "도구 비활성화"
 
@@ -8727,6 +8748,7 @@ msgstr "매시간 {minute}분"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "모든 메시지"
 
@@ -9303,6 +9325,7 @@ msgid "Get an email address"
 msgstr "이메일 주소 받기"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "이 봇이 작업을 마치거나 입력이 필요할 때 알림 받기"
 
@@ -9721,6 +9744,7 @@ msgstr "실행 주기"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "다른 봇이 이 봇을 보는 방식"
 
@@ -10153,6 +10177,7 @@ msgid "invoice, past due"
 msgstr "청구서, 연체"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "이 Bot만 사용"
 
@@ -11223,6 +11248,7 @@ msgstr "멤버가 봇을 만들 수 있음"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "기억"
 
@@ -11249,6 +11275,7 @@ msgstr "멘션"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "멘션만"
 
@@ -11539,6 +11566,7 @@ msgstr "월간 요금제"
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/message-row.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
@@ -12659,6 +12687,7 @@ msgstr "OAuth 연결 실패"
 #: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12686,6 +12715,7 @@ msgstr "이전 댓글"
 msgid "Older events"
 msgstr "이전 이벤트"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "켜짐"
@@ -13136,6 +13166,7 @@ msgid "Original"
 msgstr "오리지널"
 
 #: apps/mobile/components/thread/reply-line.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 msgid "Original message unavailable"
 msgstr "원본 메시지를 사용할 수 없습니다"
@@ -13204,6 +13235,7 @@ msgstr "출력"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "전용 컴퓨터"
 
@@ -14148,6 +14180,7 @@ msgstr "미리 알림을 읽을까요?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "답변을 자동으로 읽기"
 
@@ -14168,6 +14201,10 @@ msgstr "봇의 이메일 대화를 읽고 답장하거나 승인할 수 있습�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "읽기"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "팀 채팅에서 읽는 메시지"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14877,6 +14914,7 @@ msgstr "답장이 취소되었습니다"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "짧은 메시지로 답장"
 
@@ -16403,6 +16441,7 @@ msgstr "공유, 링크가 있는 누구나 볼 수 있음"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "함께 사용"
@@ -16426,6 +16465,12 @@ msgstr "공유 기억"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "이 서버에서 공유됨"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "공유한 글"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -17616,6 +17661,11 @@ msgstr "작업을 가르치는 중입니다. 새 메시지를 보내려면 먼�
 msgid "Team"
 msgstr "팀 공용"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "팀 채팅 규칙"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "팀 컴퓨터"
@@ -17633,8 +17683,20 @@ msgid "Template"
 msgstr "템플릿"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
+#: apps/mobile/lib/thread/temporary-chat-label.ts
+#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 msgid "Temporary chat"
 msgstr "임시 대화"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "임시 대화에서는 로그인한 앱으로 도는 모델을 쓸 수 없어요. 다른 모델을 고르세요."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "임시 대화에서 이 서버의 Claude Code를 쓰려면 setup token이 있어야 해요. 서버에 CLAUDE_CODE_OAUTH_TOKEN 값과 RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 설정을 넣거나 다른 모델을 고르세요."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -18080,6 +18142,10 @@ msgstr "되돌릴 수 없습니다."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "이 작업은 되돌릴 수 없습니다."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "기억에 남기지 않아요. 연 지 24시간이 지나면 지워요."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
@@ -19013,6 +19079,7 @@ msgid "Unsupported file type: {0}"
 msgstr "지원하지 않는 파일 형식: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
+#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "until {end}"
 msgstr "{end}까지"
@@ -19596,6 +19663,7 @@ msgstr "봇에게 표시"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "음성"
 
@@ -20091,6 +20159,10 @@ msgstr "최대 {MAX_SIGNED_IN_ACCOUNTS}개 계정에 로그인된 상태를 유�
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "보유한 크레딧으로 Rakazo를 체험할 수 있습니다. 크레딧을 모두 사용하면 자체 AI를 연결하거나 크레딧을 추가로 구매하세요."
+
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "You can't open more temporary chats. Delete one that's open, then try again."
+msgstr "임시 대화를 더 열 수 없어요. 열어 둔 것을 지운 뒤 다시 열어 주세요."
 
 #: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."

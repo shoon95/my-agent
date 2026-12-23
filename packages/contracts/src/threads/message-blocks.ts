@@ -177,6 +177,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     text: z.string(),
     /** A peer turn's reply the person needs to see in their own chat. */
     peerInline: z.literal(true).optional(),
+    /** Text the person shared from another app: they sent it, but did not write it. */
+    shared: z.literal(true).optional(),
   }),
   z.object({
     kind: z.literal("card"),

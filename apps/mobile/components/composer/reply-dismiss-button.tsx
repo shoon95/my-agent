@@ -3,12 +3,12 @@ import { Pressable } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
 
-export function ReplyDismissButton({ onPress }: { onPress: () => void }) {
+export function ReplyDismissButton({ onPress, label }: { onPress: () => void; label?: string }) {
   const tokens = useMobileTokens();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t`Cancel reply`}
+      accessibilityLabel={label ?? t`Cancel reply`}
       onPress={onPress}
       hitSlop={8}
     >

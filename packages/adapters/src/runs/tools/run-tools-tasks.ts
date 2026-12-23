@@ -52,6 +52,7 @@ import {
   skillUpdateFromTool,
 } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { ownAnswer } from "./own-work-results.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { installSkillOnComputer } from "./skill-install.js";
 
@@ -249,7 +250,7 @@ export const taskTools: ToolHandlers = {
         ? { inputSchema: await deps.mcpEvents.schema(scope, serverId, event) }
         : { events: await deps.mcpEvents.types(scope, serverId) };
     } catch (error) {
-      return { error: mcpEventToolError(error) };
+      return ownAnswer({ error: mcpEventToolError(error) });
     }
   },
   async schedule_create(ctx, call) {

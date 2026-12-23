@@ -1177,6 +1177,11 @@ test("a core run is looked up by its cuid, and nothing else reaches the query", 
     readFileSync(dir + "/query", "utf8"),
     /r\.id='cmxygldzk000f58amda8vconr'/,
   );
+  // Both a message and a run's title say when text was shared from another app.
+  assert.equal(
+    readFileSync(dir + "/query", "utf8").split("'공유한 글: '").length,
+    3,
+  );
   for (const run of ["", "short", "cmxygldzk000f58amda8v' or '1'='1"])
     assert.equal(await read(run), null);
 });
@@ -2065,9 +2070,8 @@ test("the same words mailed again list every attachment by arrival, newest first
   // 같은 초에 온 메일이 둘 다 있으면 첨부도 둘 다 남는다.
   await m.check([sent(21, "930"), sent(21, "931")]);
   assert.deepEqual(shown(), [three[0], three[1], three[1], three[2]]);
-  await m.check([sent(21, "930")]);
-  // 열 개까지만 보여 주고 더 있다고 알린다. 새 메일의 것이 먼저다.
-  await m.check([sent(23, "923", 11), sent(22, "922")]);
+  // 새 메일이 와서 930이 확인 범위 밖으로 밀렸다. 열 개까지만 보여 주고 더 있다고 알린다.
+  await m.check([sent(23, "923", 11), sent(21, "931")]);
   assert.deepEqual([shown().length, more()], [10, true]);
   assert.ok(shown().every((f) => f.endsWith(" 23")));
   // 메일함의 번호가 새로 매겨져 같은 번호가 다른 메일이 됐다.
@@ -2078,5 +2082,5 @@ test("the same words mailed again list every attachment by arrival, newest first
   m.answer({ problem: "gone" });
   await assert.rejects(m.open(moved.id), /메일함에서 찾지 못했어요/);
   const names = other.files.map((f) => f.name + " 22");
-  assert.deepEqual(shown().sort(), [...names, ...three].sort());
+  assert.deepEqual(shown().sort(), [...names, ...three, three[1]].sort());
 });

@@ -178,6 +178,8 @@ model User {
   personLinksB                PersonLink[]                 @relation("PersonLinkB")
   personBlocks                PersonBlock[]                @relation("PersonBlockOwner")
   personBlockedBy             PersonBlock[]                @relation("PersonBlocked")
+  personMatchesSent           PersonMatch[]                @relation("PersonMatchRequester")
+  personMatchesReceived       PersonMatch[]                @relation("PersonMatchRecipient")
 
   @@unique([email])
   @@index([mainBotId])
@@ -1248,6 +1250,7 @@ model PersonLink {
   /// pending(초대한 사람의 확인을 기다림) 또는 active.
   status    String
   sides     PersonLinkSide[]
+  matches   PersonMatch[]
 
   @@unique([userAId, userBId])
   @@index([userBId])
@@ -1284,6 +1287,39 @@ model PersonBlock {
   @@unique([userId, blockedUserId])
   @@index([blockedUserId])
   @@map("person_blocks")
+}
+
+/// 함께 비는 시간을 찾자는 요청. 보낸 사람은 이 행을 읽지 못한다(후보와 거절이 들어 있다).
+model PersonMatch {
+  id          String      @id @default(cuid())
+  /// 끊으면 비고, 그때부터 아무도 이 요청을 찾지 못한다. 행은 하루 상한을 세려고 남는다.
+  linkId      String?
+  link        PersonLink? @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  requesterId String
+  requester   User        @relation("PersonMatchRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User        @relation("PersonMatchRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  /// 보낸 사람 쪽 시간대의 첫날(YYYY-MM-DD).
+  fromDay     String
+  days        Int
+  minutes     Int
+  /// sent, offered, declined(고르지 않고 거절), withdrawn(골랐다가 거둠), cancelled(보낸 사람이 그만둠),
+  /// booked(보낸 사람이 하나를 눌러 두 달력에 넣음).
+  status      String      @default("sent")
+  /// 후보를 뽑은 횟수. 하나도 없던 것도 센다.
+  round       Int         @default(0)
+  /// 받은 사람에게 보인 후보.
+  slots       DateTime[]
+  /// 받은 사람이 고른 시각. 이것만 보낸 사람에게 간다. booked면 잡은 시각 하나만 남는다.
+  offered     DateTime[]
+  sentAt      DateTime
+  /// booked면 약속이 끝나는 때. 끊기거나 그때가 지나면 fromDay, days, minutes와 함께 비운다(1970년).
+  expiresAt   DateTime
+
+  @@index([linkId])
+  @@index([requesterId, sentAt])
+  @@index([recipientId])
+  @@map("person_matches")
 }
 
 model DeploymentSettings {
@@ -1762,6 +1798,8 @@ model Message {
   clientNonce      String?
   nativeCalendarSessionId String?
   nativeCalendarDeviceDigest String?
+  /// Apps beyond the calendar the sending phone said it can answer for (NativeDeviceApp).
+  nativeDeviceApps String[] @default([])
   searchTokens     Int[]
   /// A bot reply's tool calls as sent and returned (JSON, see ToolHistorySchema), encrypted like
   /// the blocks. Only the bot's runs read it: message reads leave it out unless they select it.

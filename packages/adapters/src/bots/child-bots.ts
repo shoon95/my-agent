@@ -75,22 +75,16 @@ export function confirmSpawnedBotName(confirmName: string, botName: string) {
 }
 
 export async function spawnBot(
-  deps: {
-    prisma: PrismaClient;
-    jobs: JobPublisher;
-  },
+  deps: { prisma: PrismaClient; jobs: JobPublisher },
   input: {
-    spawnedBy: {
-      id: string;
-      name: string;
-      spaceId: string;
-      userId: string;
-    };
+    spawnedBy: { id: string; name: string; spaceId: string; userId: string };
     runId: string;
     name: string;
     description?: string;
     instructions?: string;
     prompt?: string;
+    /** The run had read outside content, which the prompt may repeat. */
+    readOutside?: true;
     computerMode?: ComputerMode;
   },
 ) {
@@ -162,6 +156,7 @@ export async function spawnBot(
       sourceRunId: input.runId,
       spawnKey,
       prompt,
+      readOutside: input.readOutside,
     });
     await wakeRun(deps.jobs, run.id);
   }
@@ -185,6 +180,7 @@ async function ensureSpawnRun(
     sourceRunId: string;
     spawnKey: string;
     prompt: string;
+    readOutside?: true;
   },
 ) {
   const clientNonce = `spawn:${input.spawnKey}`;
@@ -204,6 +200,7 @@ async function ensureSpawnRun(
         role: "user",
         blocks: [{ kind: "text", text: input.prompt }],
         runId: input.sourceRunId,
+        readOutside: input.readOutside,
       });
       const task = await tx.task.create({
         data: {

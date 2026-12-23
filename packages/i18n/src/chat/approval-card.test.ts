@@ -90,7 +90,8 @@ describe("approval card phrases", () => {
       if (site && (locale === "ar" || locale === "he"))
         expect(translated).toContain(`\u2066${site}\u2069`);
       // Nor may a bot's name turn the question: a letter or a direction mark stands before it.
-      if (phrase === "archiveBot") expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
+      if (phrase === "archiveBot" || phrase === "changeSettings")
+        expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
     }
   });
 
@@ -235,6 +236,33 @@ describe("approval card phrases", () => {
         "AI 비서가 대신 전화한다고 밝혀요. 통화 내용은 글로 남아요.\n길어도 60분이 지나면 끊어요.\n통화에 쓸 전화번호를 새로 만들어요.",
       ],
     ]);
+  });
+
+  it("names each setting of another bot, and what it becomes", () => {
+    korean();
+    expect(shown("changeSettings", ["여행 봇"])).toBe("\u200e“여행 봇” 봇의 설정을 바꿀까요?");
+    const settings: [ReturnType<typeof row>, string][] = [
+      // What a person wrote stays, even where it reads like a phrase.
+      [row(say("seenByBots"), "On"), "다른 봇이 이 봇을 보는 방식: On"],
+      [row(say("notifies"), say("on")), "이 봇이 작업을 마치거나 입력이 필요할 때 알림 받기: 켜짐"],
+      [row(say("checksDaily"), say("off")), "미완료 작업 매일 확인: 꺼짐"],
+      [row(say("avatar"), "#8B5CF6"), "아바타: #8B5CF6"],
+      [row(say("readsAloud"), say("on")), "답변을 자동으로 읽기: 켜짐"],
+      [row(say("voice"), say("accountVoice")), "음성: 계정 기본값"],
+      [row(say("shortTexts"), say("off")), "짧은 메시지로 답장: 꺼짐"],
+      [row(say("teamChats"), say("everyMessage")), "팀 채팅에서 읽는 메시지: 모든 메시지"],
+      [row(say("teamChats"), say("mentionsOnly")), "팀 채팅에서 읽는 메시지: 멘션만"],
+      [row(say("memory"), say("sharedMemory")), "기억: 함께 사용"],
+      [row(say("memory"), say("ownMemory")), "기억: 이 Bot만 사용"],
+      [row(say("disablesTools"), "web_search"), "도구 비활성화: web_search"],
+      [row(say("computer"), say("ownComputer")), "컴퓨터: 전용 컴퓨터"],
+      [row(say("computer"), say("teamComputer")), "컴퓨터: 팀 컴퓨터"],
+      [row(say("teamChatRules"), "짧게"), "팀 채팅 규칙: 짧게"],
+    ];
+    for (const [{ text, marks }, korean] of settings) {
+      const [line] = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
+      expect(`${line?.name}: ${line?.text}`).toBe(korean);
+    }
   });
 
   // "ROK" is another name of Seoul's zone.

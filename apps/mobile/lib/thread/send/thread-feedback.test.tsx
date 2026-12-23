@@ -307,12 +307,12 @@ describe("scoped mobile outbox", () => {
       reply = deferred();
       return reply.promise;
     });
-    const attempt = feedback.sendAttempt(payload());
+    const attempt = feedback.sendAttempt({ ...payload(), sharedText: "An article." });
     let sending!: Promise<boolean>;
     act(() => {
       sending = feedback.send(attempt);
     });
-    expect(container.textContent).toContain("Hello");
+    expect(container.textContent).toContain("HelloShared textAn article.");
     expect(container.textContent).toContain("Sending…");
     await vi.waitFor(() => expect(reply).toBeDefined());
     const writes = disk.save.mock.calls.length;
@@ -921,7 +921,7 @@ describe("scoped mobile outbox", () => {
         attempt,
         request as unknown as typeof rpc,
         uploadThrough(request),
-        () => "phone-proof",
+        () => ({ nativeCalendarDeviceKey: "phone-proof", nativeDeviceApps: ["clock"] }),
       );
     request.mockRejectedValueOnce(new Error("Upload failed"));
     await expect(deliver()).rejects.toThrow("Upload failed");
@@ -948,6 +948,7 @@ describe("scoped mobile outbox", () => {
       artifactIds: ["artifact-a"],
       routineIds: ["routine-1", "routine-2"],
       nativeCalendarDeviceKey: "phone-proof",
+      nativeDeviceApps: ["clock"],
     });
     expect(retried).toEqual(first);
   });

@@ -41,6 +41,7 @@ export function ThreadComposerDock({
   keyboardProgress,
   columnPadding,
   notice,
+  about,
   onHeight,
   replyTarget,
   authorOf,
@@ -52,6 +53,8 @@ export function ThreadComposerDock({
   attachmentNotice,
   attachments,
   onRemoveAttachment,
+  sharedText,
+  onRemoveSharedText,
   selectionBar,
   children,
 }: {
@@ -61,6 +64,8 @@ export function ThreadComposerDock({
   columnPadding: ThreadColumnPadding;
   /** Shown above the reply, as part of the dock. */
   notice: ReactNode;
+  /** 이 대화가 무엇인지 알리는 줄. 화면이 넘기는 것을 잊지 않게 꼭 받는다. */
+  about: ReactNode;
   /** The space the list must keep clear: the dock at rest, not following the keyboard. */
   onHeight: (height: number) => void;
   replyTarget: MobileMessage | null;
@@ -74,12 +79,17 @@ export function ThreadComposerDock({
   attachmentNotice: string | null;
   attachments: readonly PendingAttachment[];
   onRemoveAttachment: (id: string) => void;
+  /** Text shared from another app, sent with the draft but not part of what is typed. */
+  sharedText: string;
+  onRemoveSharedText: () => void;
   /** Takes the composer's place while messages are being chosen; the composer stays mounted. */
   selectionBar?: ReactNode;
   children: ReactNode;
 }) {
   const tokens = mobileTokens();
   const { t } = useLingui();
+  // Named here: the app build leaves a t`…` written straight inside ph() untranslated, and it throws.
+  const sharedTextLabel = t`Shared text`;
   const [editing, setEditing] = useState<ArmedQuote | null>(null);
   const quoteList = useRef<ScrollViewInstance>(null);
   const { height } = useWindowDimensions();
@@ -135,6 +145,7 @@ export function ThreadComposerDock({
         }}
       >
         {notice}
+        {about}
       </View>
       <Animated.View
         pointerEvents="box-none"
@@ -215,6 +226,15 @@ export function ThreadComposerDock({
                   threadTarget={threadTarget}
                 />
                 <ReplyDismissButton onPress={onDismissReply} />
+              </ReplySurface>
+            ) : null}
+            {sharedText ? (
+              <ReplySurface>
+                <ComposerReplyPreview author={sharedTextLabel} text={sharedText} />
+                <ReplyDismissButton
+                  label={t`Remove ${ph({ name: sharedTextLabel })}`}
+                  onPress={onRemoveSharedText}
+                />
               </ReplySurface>
             ) : null}
             {attachmentNotice ? (
