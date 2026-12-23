@@ -336,10 +336,13 @@ export function findSensitiveArgs(args: unknown): SensitiveFinding[] {
   return found.list();
 }
 
+const JSON_TOKEN = /"(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*/g;
+
 /**
  * One text about to be shown, with each finding masked and each secret redacted. Both are looked for
- * in the text as written: hiding one first leaves the rest of another that overlaps it. The text is
- * never read as JSON, which would round a long number in it.
+ * in the text as written: hiding one first leaves the rest of another that overlaps it. A text that
+ * is JSON keeps its spelling, since writing it out again rounds a long number; a part that only
+ * shows what it holds once read, such as `\u0031`, is hidden whole.
  */
 export function hideInText(
   text: string,
@@ -352,20 +355,42 @@ export function hideInText(
       [...written].map(([form, shown]) => [form, { kind, shown }] as const),
     ),
   );
-  const secretRanges = redactedRanges(text, secrets);
-  let output = "";
-  let offset = 0;
-  for (const [start, end] of redactedRanges(text, [...forms.keys(), ...secrets])) {
-    const secret = secretRanges.some(([from, to]) => from < end && to > start);
-    const form = forms.get(text.slice(start, end));
-    // A short password such as 1234 can be part of an address or a word, which stays readable.
-    const partOfWord = /[\w@]/.test(`${text[start - 1] ?? ""}${text[end] ?? ""}`);
-    if (!secret && form?.kind === "password" && end - start < 16 && partOfWord) continue;
-    const shown = secret ? REDACTED_MARKER : (marker ?? form?.shown ?? HIDDEN);
-    output += text.slice(offset, start) + shown;
-    offset = end;
-  }
-  return output + text.slice(offset);
+  const values = [...forms.keys(), ...secrets];
+  const hide = (source: string): string => {
+    const secretRanges = redactedRanges(source, secrets);
+    const hidden: Array<[start: number, end: number, shown: string]> = [];
+    for (const [start, end] of redactedRanges(source, values)) {
+      const secret = secretRanges.some(([from, to]) => from < end && to > start);
+      const form = forms.get(source.slice(start, end));
+      // A short password such as 1234 can be part of an address or a word, which stays readable.
+      const partOfWord = /[\w@]/.test(`${source[start - 1] ?? ""}${source[end] ?? ""}`);
+      if (!secret && form?.kind === "password" && end - start < 16 && partOfWord) continue;
+      hidden.push([start, end, secret ? REDACTED_MARKER : (marker ?? form?.shown ?? HIDDEN)]);
+    }
+    if (values.length && jsonIn(source))
+      for (const { 0: token, index } of source.matchAll(JSON_TOKEN))
+        if (holdsMore(token))
+          hidden.push([index, index + token.length, JSON.stringify(marker ?? HIDDEN)]);
+    let output = "";
+    let offset = 0;
+    for (const [start, end, shown] of hidden.sort((a, b) => a[0] - b[0])) {
+      if (start >= offset) output += source.slice(offset, start) + shown;
+      offset = Math.max(offset, end);
+    }
+    return output + source.slice(offset);
+  };
+  /** Whether a JSON string or number still holds something once what its spelling shows is hidden. */
+  const holdsMore = (token: string): boolean => {
+    const plain = String(JSON.parse(token));
+    if (token === plain || token === `"${plain}"`) return false;
+    try {
+      const value = String(JSON.parse(hide(token)));
+      return hide(value) !== value;
+    } catch {
+      return true;
+    }
+  };
+  return hide(text);
 }
 
 /** `node` with each finding shown masked, or as `marker` when one is given. */
