@@ -96,11 +96,16 @@ describe("card words", () => {
             `<createSpace|${value}>\n<name>: ${value}\n<allow|${value}>`,
           );
 
-          const card = joinWords([say("spaceApart"), row(say("name"), value), row("X", "1")], "\n");
+          const chosen = say("useApp", "Kim");
+          const card = joinWords(
+            [say("spaceApart"), row(say("name"), value), row("X", "1"), row("Y", chosen)],
+            "\n",
+          );
           expect(cardRows(card.text, card.marks, other)).toEqual([
             { text: "<spaceApart>" },
             { name: "<name>", text: value },
             { name: "X", text: "1" },
+            { name: "Y", text: "<useApp|Kim>" },
           ]);
           // Whatever the marks, a card in rows leaves nothing out.
           const letters = (all: string[]) => all.join("").replace(/\s/g, "");
@@ -123,6 +128,19 @@ describe("card words", () => {
     const tampered = text.replace("  To", "To");
     expect(cardRows(tampered, marks, other)).toEqual([{ text: "<name>: Kim\nTo: Lee\nTo: Kim" }]);
     expect(cardRows(text, undefined, other)).toEqual([{ text }]);
+  });
+
+  it("words a value that the server chose, and keeps the same words from a person", () => {
+    const { text, marks } = joinWords(
+      [row(say("name"), say("list")), row(say("name"), "List")],
+      "\n",
+    );
+    expect(text).toBe("Name: List\nName: List");
+    expect(wordCard(text, marks, other)).toBe("<name>: <list>\n<name>: List");
+    expect(cardRows(text, marks, other)).toEqual([
+      { name: "<name>", text: "<list>" },
+      { name: "<name>", text: "List" },
+    ]);
   });
 
   it("keeps each action on a line of its own, under the empty line that parts it", () => {

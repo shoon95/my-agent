@@ -766,6 +766,10 @@ msgstr "{name}が作業中"
 msgid "{name} options"
 msgstr "{name} のオプション"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "メールと予定のチェックは引き続き{name}が行います。"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1409,6 +1413,7 @@ msgid "Account"
 msgstr "アカウント"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "アカウントのデフォルト"
 
@@ -2890,6 +2895,7 @@ msgid "Avatar"
 msgstr "アバター"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "アバター"
 
@@ -3531,6 +3537,10 @@ msgstr "使用可能"
 msgid "Can view without signing in"
 msgstr "サインインせずに閲覧できます"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "ここでは表示できません"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "サーバーに接続できません。"
@@ -3795,6 +3805,11 @@ msgstr "変更"
 msgid "Change {0}"
 msgstr "{0}を変更"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "ボット「{0}」の設定を変更しますか？"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "{name} を変更"
@@ -4036,6 +4051,10 @@ msgstr "ボットを選択"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "ボットの形や色を選ぶか、画像をアップロード"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "メールと予定を任せるボットを、自分だけが使うスペースから選んでください。"
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4198,6 +4217,11 @@ msgstr "{address} を取得"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "{address}を取得しました"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "このサーバーのClaude Codeは、チャットを保存せずに回答できません。サーバーで`claude update`を実行するか、別のモデルを選択してください。"
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4545,6 +4569,7 @@ msgstr "メールを作成"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "コンピューター"
 
@@ -7430,6 +7455,7 @@ msgstr "毎日"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "未完了の作業を毎日確認"
 
@@ -7930,6 +7956,7 @@ msgid "Didn't catch that."
 msgstr "聞き取れませんでした。"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "ツールを無効にする"
 
@@ -8705,6 +8732,7 @@ msgstr "毎時{minute}分"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "すべてのメッセージ"
 
@@ -9279,6 +9307,7 @@ msgid "Get an email address"
 msgstr "メールアドレスを取得"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "このボットが完了したときや入力が必要なときに通知を受け取る"
 
@@ -9696,6 +9725,7 @@ msgstr "頻度"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "他のボットからの見え方"
 
@@ -10128,6 +10158,7 @@ msgid "invoice, past due"
 msgstr "請求書, 期限切れ"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "分離"
 
@@ -11198,6 +11229,7 @@ msgstr "メンバーがボットを作成できる"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "メモリ"
 
@@ -11224,6 +11256,7 @@ msgstr "メンション"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "メンションのみ"
 
@@ -11605,6 +11638,11 @@ msgstr "ミュート"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "ミュート中"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "マイアシスタント"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12625,6 +12663,7 @@ msgstr "OAuth接続に失敗しました"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12652,6 +12691,7 @@ msgstr "以前のコメント"
 msgid "Older events"
 msgstr "古いイベント"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "オン"
@@ -13143,6 +13183,10 @@ msgstr "その他のコンピューター"
 msgid "Other model…"
 msgstr "その他のモデル…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "このスペースの他の人がこれらのチャットを見る可能性があります。また、ここのボットはあなたのメールと予定を利用できません。"
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13166,6 +13210,7 @@ msgstr "出力"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "専用コンピューター"
 
@@ -14109,6 +14154,7 @@ msgstr "リマインダーを読み取りますか？"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "返信を読み上げる"
 
@@ -14129,6 +14175,10 @@ msgstr "ボットのメールを読み、返信や承認を行えます"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "読み取り"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "チームのチャットで読むメッセージ"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14838,6 +14888,7 @@ msgstr "返信をキャンセルしました"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "短いメッセージで返信"
 
@@ -16363,6 +16414,7 @@ msgstr "共有、リンクを知っている人は誰でも閲覧可能"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "共有"
@@ -16386,6 +16438,12 @@ msgstr "共有メモリ"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "このサーバーで共有"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "共有されたテキスト"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -17574,6 +17632,11 @@ msgstr "ティーチング中です。新しいメッセージを送信する前
 msgid "Team"
 msgstr "チーム"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "チームのチャットでのルール"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "チームのコンピューター"
@@ -17593,6 +17656,16 @@ msgstr "テンプレート"
 #: apps/mobile/components/thread/temporary-chat.tsx
 msgid "Temporary chat"
 msgstr "一時チャット"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "一時チャットでは、サインイン済みのアプリ経由で動くモデルを使えません。別のモデルを選択してください。"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "このサーバーのClaude Codeで一時チャットを使うには、setup tokenが必要です。サーバーでCLAUDE_CODE_OAUTH_TOKENとRAKAZO_CLAUDE_CODE_SETUP_TOKEN=1を設定するか、別のモデルを選択してください。"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17988,6 +18061,10 @@ msgstr "このボットはこの項目を使用できません。保管庫で変
 msgid "This bot has no name. Review it to give it one."
 msgstr "このボットには名前がありません。確認して名前を付けてください。"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "このボットがあなたのメールと予定を担当します。"
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "このボットはLinuxデスクトップではなく、このコンピューター上で動作します。シェルとファイルはホームフォルダーを使用します。"
@@ -18034,6 +18111,10 @@ msgstr "この操作は元に戻せません。"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "この操作は元に戻せません。"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "このチャットはメモリに追加されません。開いてから24時間後に削除されます。"
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
@@ -19548,6 +19629,7 @@ msgstr "ボットに表示"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "音声"
 
@@ -20106,6 +20188,10 @@ msgstr "お使いのAnthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "あなたのアプリ"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "あなたのアシスタントはここでは表示できません。ボットを選ぶと置き換わります。"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

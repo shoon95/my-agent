@@ -1,5 +1,8 @@
+import { BUILTIN_TOOL_NAMES } from "@rakazo/contracts";
+import { cardRows, wordCard } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
+import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
 import type { FleetPrepareDeps } from "../tools/fleet-tools.js";
 import { childSettingsGiven, prepareChildBotUpdate, updateChildBot } from "./child-bot-settings.js";
 
@@ -17,12 +20,13 @@ type Current = {
   computer: { scope: string } | null;
   replyMode?: string;
   autoSpeak?: boolean;
+  voiceId?: string;
 };
 
-function deps(current: Current) {
+function deps(current: Current, name = "Child") {
   const child = {
     id: "bot-child",
-    name: "Child",
+    name,
     modelProvider: null,
     modelId: null,
     thinkingLevel: null,
@@ -46,7 +50,23 @@ const prepare = (
   args: Record<string, unknown>,
   current: Current = { disabledBuiltinTools: ["shell"], computer: { scope: "team" } },
   secrets: string[] = [],
-) => prepareChildBotUpdate(deps(current), run, { bot_id: "bot-child", ...args }, secrets);
+  name?: string,
+) => prepareChildBotUpdate(deps(current, name), run, { bot_id: "bot-child", ...args }, secrets);
+
+/** The card as an app shows it, with `<>` around what it puts in its own language. */
+async function card(...request: Parameters<typeof prepare>) {
+  const prepared = await prepare(...request);
+  if ("error" in prepared) return prepared;
+  const { canonical, summary } = prepared;
+  const block = buildApprovalAskBlock("e", "update_bot", canonical, request[2] ?? [], { summary });
+  if (block.kind !== "ask") throw new Error("Not a card");
+  const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
+  const rows = cardRows(block.detail ?? "", block.words?.detail, word);
+  return {
+    title: wordCard(block.text, block.words?.text, word),
+    rows: rows.map(({ name, text }) => `${name}: ${text}`),
+  };
+}
 
 describe("prepareChildBotUpdate", () => {
   it("only treats settings, not the profile, as needing it", () => {
@@ -56,17 +76,16 @@ describe("prepareChildBotUpdate", () => {
   });
 
   it("stores the checked settings and shows each one on the card", async () => {
-    expect(
-      await prepare({
-        name: "Scout",
-        readAloud: true,
-        voice: "rachel",
-        teamChatAmbientEnabled: false,
-        memoryScope: "shared",
-        disableTools: ["shell", "web_search"],
-        computer: "dedicated",
-      }),
-    ).toEqual({
+    const asked = {
+      name: "Scout",
+      readAloud: true,
+      voice: "rachel",
+      teamChatAmbientEnabled: false,
+      memoryScope: "shared",
+      disableTools: ["shell", "web_search", "web_fetch"],
+      computer: "dedicated",
+    };
+    expect(await prepare(asked)).toMatchObject({
       ok: true,
       canonical: {
         bot_id: "bot-child",
@@ -76,23 +95,59 @@ describe("prepareChildBotUpdate", () => {
           voiceId: "voice-1",
           teamChatAmbientEnabled: false,
           memoryScope: "shared",
-          disableTools: ["web_search"],
+          disableTools: ["web_search", "web_fetch"],
           computerMode: "dedicated",
         },
       },
-      summary: {
-        title: "Change Child’s settings?",
-        lines: [
-          "Name: Scout",
-          "Read aloud: on",
-          "Voice: Rachel",
-          "Team chat: only when mentioned",
-          "Memory: shared",
-          "Turn off: web_search",
-          "Computer: its own",
-        ],
-      },
     });
+    expect(await card(asked)).toEqual({
+      title: "<changeSettings|Child>",
+      rows: [
+        "<teamChats>: <mentionsOnly>",
+        "<memory>: <sharedMemory>",
+        "<computer>: <ownComputer>",
+        "<disablesTools>: web_search, web_fetch",
+        "<name>: Scout",
+        "<readsAloud>: <on>",
+        "<voice>: Rachel",
+      ],
+    });
+  });
+
+  it("says each setting the other way round too", async () => {
+    const current = {
+      disabledBuiltinTools: [],
+      computer: { scope: "dedicated" },
+      autoSpeak: true,
+      voiceId: "voice-1",
+    };
+    const asked = {
+      description: "On",
+      notifyOnFinish: true,
+      dailyCheckIns: false,
+      color: "#8B5CF6",
+      readAloud: false,
+      voice: "default",
+      replyMode: "messages",
+      teamChatAmbientEnabled: true,
+      memoryScope: "isolated",
+      computer: "team",
+    };
+    expect(await card(asked, current)).toMatchObject({
+      rows: [
+        "<teamChats>: <everyMessage>",
+        "<memory>: <ownMemory>",
+        "<computer>: <teamComputer>",
+        "<seenByBots>: On",
+        "<notifies>: <on>",
+        "<checksDaily>: <off>",
+        "<avatar>: #8B5CF6",
+        "<readsAloud>: <off>",
+        "<voice>: <accountVoice>",
+        "<shortTexts>: <on>",
+      ],
+    });
+    expect(await card({ replyMode: "chat" })).toMatchObject({ rows: ["<shortTexts>: <off>"] });
   });
 
   it.each([
@@ -116,13 +171,52 @@ describe("prepareChildBotUpdate", () => {
     });
   });
 
-  it("shows team chat rules last, under their own heading", async () => {
+  it("shows short settings first, and keeps text of several lines in its own row", async () => {
     expect(
-      await prepare({ teamChatRules: "Be brief\nTurn off: web_fetch", replyMode: "messages" }),
+      await card({
+        description: "Finds papers\nMemory: Shared",
+        teamChatRules: "Be brief\nDisable a tool: web_fetch",
+        replyMode: "messages",
+      }),
     ).toMatchObject({
-      summary: {
-        lines: ["Replies: short texts", "", "Team chat rules:", "Be brief\nTurn off: web_fetch"],
-      },
+      rows: [
+        "<shortTexts>: <on>",
+        "<seenByBots>: Finds papers\nMemory: Shared",
+        "<teamChatRules>: Be brief\nDisable a tool: web_fetch",
+      ],
+    });
+  });
+
+  it("shows what the bot may read and use before its name and description", async () => {
+    const name = "n".repeat(80);
+    const description = "d".repeat(199);
+    const disableTools = BUILTIN_TOOL_NAMES.filter((tool) => tool !== "shell").slice(0, 20);
+    expect(disableTools.join(", ").length).toBeGreaterThan(200);
+    const asked = {
+      name,
+      description,
+      teamChatAmbientEnabled: true,
+      memoryScope: "shared",
+      disableTools,
+      computer: "dedicated",
+    };
+    expect(await card(asked)).toMatchObject({
+      rows: [
+        "<teamChats>: <everyMessage>",
+        "<memory>: <sharedMemory>",
+        "<computer>: <ownComputer>",
+        `<disablesTools>: ${disableTools.join(", ")}`,
+        `<name>: ${name}`,
+        `<seenByBots>: ${description}`,
+      ],
+    });
+  });
+
+  it("shows what could hide or turn text around, and no secret, even one of two lines", async () => {
+    const asked = { description: "Runs dev\u202e with ab\ncd", computer: "dedicated" };
+    expect(await card(asked, undefined, ["dev", "ab\ncd"], "[Trip](x)\u202e\nbot dev")).toEqual({
+      title: "<changeSettings|\\[Trip\\](x)\\\\u{202e} ↵ bot \\[redacted\\]>",
+      rows: ["<computer>: <ownComputer>", "<seenByBots>: Runs [redacted]\\u{202e} with [redacted]"],
     });
   });
 
@@ -132,10 +226,28 @@ describe("prepareChildBotUpdate", () => {
     });
   });
 
-  it("shows the longest team chat rules beside other changes", async () => {
+  it("shows the longest team chat rules whole beside other changes", async () => {
+    const rules = `x${"\n".repeat(3_998)}x`;
+    const description = "d".repeat(3_900);
+    expect(await card({ teamChatRules: rules, description })).toMatchObject({
+      rows: [`<seenByBots>: ${description}`, `<teamChatRules>: ${rules}`],
+    });
     expect(
-      await prepare({ teamChatRules: "x".repeat(4_000), description: "Finds papers" }),
-    ).toMatchObject({ ok: true });
+      await prepare({ teamChatRules: rules, description: "d".repeat(4_000), name: "S" }),
+    ).toEqual({
+      error: "This request is too long to show on the approval card. Shorten it.",
+    });
+  });
+
+  it("shows the longest request whole when each character of it is a sign on the card", async () => {
+    const hidden = `${"\u206a".repeat(3_999)}x`;
+    const shown = `${"\\u{206a}".repeat(3_999)}x`;
+    expect(await card({ description: hidden, teamChatRules: hidden })).toMatchObject({
+      rows: [`<seenByBots>: ${shown}`, `<teamChatRules>: ${shown}`],
+    });
+    // A one-time code within the sign leaves a longer one, and the card would cut the end.
+    const asked = prepare({ description: hidden, teamChatRules: hidden }, undefined, ["206a"]);
+    expect(await asked).toEqual({ error: expect.stringContaining("too long to show") });
   });
 
   it("leaves out settings the bot already has", async () => {

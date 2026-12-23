@@ -1,7 +1,15 @@
 import { i18n } from "@lingui/core";
-import { MODEL_OUTPUT_CUT_ERROR, MODEL_REQUEST_LIMIT_ERROR, normalizeRunError } from "@rakazo/core";
+import {
+  MODEL_OUTPUT_CUT_ERROR,
+  MODEL_REQUEST_LIMIT_ERROR,
+  normalizeRunError,
+  TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR,
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
+} from "@rakazo/core";
 import { afterEach, expect, it } from "vitest";
 import { translateRunError } from "./run-error";
+import { errorText } from "./user-error";
 
 afterEach(() => {
   i18n.activate("en");
@@ -17,6 +25,27 @@ it("translates connection limits while keeping model recovery", () => {
     summary: translated,
     recovery: "model",
   });
+});
+
+it("translates why a model cannot answer a temporary chat, on opening it and on a message", () => {
+  const translated = {
+    [TEMPORARY_CHAT_CLI_MODEL_ERROR]: "Dieses Modell läuft über eine angemeldete App.",
+    [TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR]: "Der Server braucht ein Setup-Token.",
+    [TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR]: "Claude Code auf diesem Server ist zu alt.",
+  };
+  i18n.load("de", translated);
+  i18n.activate("de");
+  for (const [error, summary] of Object.entries(translated))
+    expect(normalizeRunError(error, translateRunError, i18n.locale)).toMatchObject({
+      summary,
+      recovery: "model",
+    });
+  // 여는 요청의 거절은 코드로 안다. 서버의 글이 바뀌어도 번역된 까닭이 나온다.
+  for (const [code, message] of [
+    ["TEMPORARY_CHAT_MODEL", TEMPORARY_CHAT_CLI_MODEL_ERROR],
+    ["TEMPORARY_CHAT_SETUP_TOKEN", TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR],
+  ] as const)
+    expect(errorText({ code, message: "Reworded by the server." })).toBe(translated[message]);
 });
 
 it("uses the active Lingui catalog for shared run errors", () => {

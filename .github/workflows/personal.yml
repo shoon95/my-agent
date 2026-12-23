@@ -69,7 +69,7 @@ jobs:
           apps/web/src/pages/auth/Auth.test.tsx apps/api/src/auth/first-account-link.test.ts
           apps/api/src/auth/actor-from-membership.test.ts apps/api/src/auth/identity-confirmation.test.ts
           apps/api/src/auth/security-audit.test.ts apps/api/src/auth/user-devices.test.ts
-          packages/i18n/src/personal/personal-name.test.ts apps/web/src/lib/locale/i18n-activate.test.ts apps/web/server/vite-config.test.ts
+          packages/i18n/src/personal/personal-name.test.ts apps/web/src/lib/locale/i18n-activate.test.ts apps/web/src/lib/locale/i18n-catalog.test.ts apps/web/server/vite-config.test.ts
           packages/adapters/src/runs/turn/personal-context.test.ts packages/adapters/src/mcp/oauth/mcp-oauth-default-clients.test.ts
           packages/adapters/src/runtime/pi/pi-runtime-transcript.test.ts
       - name: 임시 DB에서 최초 계정, 일회용 링크, 개인 비서 자료 검사

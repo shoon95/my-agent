@@ -760,6 +760,10 @@ msgstr "{name} sedang bekerja"
 msgid "{name} options"
 msgstr "Opsi {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} masih memeriksa email dan jadwal Anda."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1403,6 +1407,7 @@ msgid "Account"
 msgstr "Akun"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Bawaan akun"
 
@@ -2884,6 +2889,7 @@ msgid "Avatar"
 msgstr "Avatar"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Avatar"
 
@@ -3525,6 +3531,10 @@ msgstr "Dapat menggunakan"
 msgid "Can view without signing in"
 msgstr "Dapat melihat tanpa masuk"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "Tidak tampil di sini"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "Tidak dapat menjangkau server."
@@ -3789,6 +3799,11 @@ msgstr "Ubah"
 msgid "Change {0}"
 msgstr "Ubah {0}"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Ubah pengaturan bot “{0}”?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "Ubah {name}"
@@ -4030,6 +4045,10 @@ msgstr "Pilih bot"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "Pilih bentuk bot, warna, atau unggah gambar"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "Pilih bot untuk mengurus email dan jadwal Anda, di Ruang yang hanya Anda gunakan."
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4192,6 +4211,11 @@ msgstr "Klaim {address}"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "{address} diklaim"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code di server ini tidak dapat menjawab tanpa menyimpan obrolan. Jalankan `claude update` di server, atau pilih model lain."
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4539,6 +4563,7 @@ msgstr "Tulis email"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Komputer"
 
@@ -7424,6 +7449,7 @@ msgstr "Harian"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Check-in harian untuk pekerjaan yang belum selesai"
 
@@ -7924,6 +7950,7 @@ msgid "Didn't catch that."
 msgstr "Tidak terdengar jelas."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Nonaktifkan alat"
 
@@ -8699,6 +8726,7 @@ msgstr "Setiap jam pada :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Setiap pesan"
 
@@ -9273,6 +9301,7 @@ msgid "Get an email address"
 msgstr "Dapatkan alamat email"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Dapatkan notifikasi saat Bot ini selesai atau memerlukan masukan"
 
@@ -9690,6 +9719,7 @@ msgstr "Seberapa sering"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Bagaimana bot lain melihatnya"
 
@@ -10122,6 +10152,7 @@ msgid "invoice, past due"
 msgstr "faktur, lewat jatuh tempo"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Terisolasi"
 
@@ -11192,6 +11223,7 @@ msgstr "Anggota dapat membuat bot"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Memori"
 
@@ -11218,6 +11250,7 @@ msgstr "Sebutan"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Hanya sebutan"
 
@@ -11599,6 +11632,11 @@ msgstr "Bisukan"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "Dibisukan"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "Asisten saya"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12619,6 +12657,7 @@ msgstr "Koneksi OAuth gagal"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12646,6 +12685,7 @@ msgstr "Komentar lama"
 msgid "Older events"
 msgstr "Event lebih lama"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Aktif"
@@ -13137,6 +13177,10 @@ msgstr "Komputer lainnya"
 msgid "Other model…"
 msgstr "Model lainnya…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "Orang lain di Ruang ini mungkin dapat melihat obrolan ini, dan bot di sini tidak dapat menggunakan email dan jadwal Anda."
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13160,6 +13204,7 @@ msgstr "Output"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Komputer sendiri"
 
@@ -14103,6 +14148,7 @@ msgstr "Baca pengingat?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Bacakan balasan"
 
@@ -14123,6 +14169,10 @@ msgstr "Baca, balas, dan setujui percakapan email bot Anda"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Pembacaan"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Yang dibaca di obrolan tim"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14832,6 +14882,7 @@ msgstr "Balasan dibatalkan"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Balas dengan pesan singkat"
 
@@ -16357,6 +16408,7 @@ msgstr "Bagikan, siapa saja yang memiliki tautan dapat melihat"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Dibagikan"
@@ -16380,6 +16432,12 @@ msgstr "Memori bersama"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "Dibagikan di server ini"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "Teks yang dibagikan"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -17568,6 +17626,11 @@ msgstr "Pengajaran sedang berlangsung. Berhenti mengajari sebelum mengirim pesan
 msgid "Team"
 msgstr "Tim"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Aturan obrolan tim"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Komputer Tim"
@@ -17587,6 +17650,16 @@ msgstr "Templat"
 #: apps/mobile/components/thread/temporary-chat.tsx
 msgid "Temporary chat"
 msgstr "Obrolan sementara"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Obrolan sementara tidak dapat memakai model yang berjalan lewat aplikasi yang sudah masuk akun. Pilih model lain."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Obrolan sementara hanya bisa memakai Claude Code di server ini lewat setup token. Atur CLAUDE_CODE_OAUTH_TOKEN dan RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 di server, atau pilih model lain."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17982,6 +18055,10 @@ msgstr "Bot ini tidak dapat menggunakan item ini. Ubah di Brankas, atau abaikan 
 msgid "This bot has no name. Review it to give it one."
 msgstr "Bot ini belum memiliki nama. Tinjau untuk memberinya nama."
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "Bot ini mengurus email dan jadwal Anda."
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "Bot ini berjalan di komputer ini, bukan di desktop Linux. Shell dan file menggunakan folder beranda Anda."
@@ -18028,6 +18105,10 @@ msgstr "Tindakan ini tidak dapat dibatalkan."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Tindakan ini tidak dapat dibatalkan."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Obrolan ini tidak ditambahkan ke memori. Obrolan dihapus 24 jam setelah dibuka."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
@@ -19542,6 +19623,7 @@ msgstr "Terlihat oleh bot"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Suara"
 
@@ -20100,6 +20182,10 @@ msgstr "Anthropic Anda"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "Aplikasi Anda"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "Asisten Anda tidak dapat ditampilkan di sini. Jika Anda memilih bot, bot itu akan menggantikannya."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
