@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { createKeyedListeners } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useEffect, useSyncExternalStore } from "react";
 import { sideChatKind } from "./side-chat-kind";
@@ -7,34 +8,29 @@ import { sideChatKind } from "./side-chat-kind";
 type SideChatEnd = "here" | "elsewhere";
 
 const ends = new Map<string, SideChatEnd>();
-const watchers = new Set<() => void>();
-
-function subscribe(watcher: () => void) {
-  watchers.add(watcher);
-  return () => void watchers.delete(watcher);
-}
+const changes = createKeyedListeners<void>();
 
 /** 임시 대화가 끝난 것을 어느 길로 알든 이것을 부른다. 연 화면이 없으면(`shown`) 적지 않고, 열 때 묻는다. */
 export function endSideChat(id: string, end: SideChatEnd = "elsewhere", shown = true) {
   // 직접 지운 것은 뒤늦은 404가 와도 지운 것이다.
   if (shown && ends.get(id) !== "here") ends.set(id, end);
-  for (const watcher of watchers) watcher();
+  changes.emit(id);
   const dismissed = import("../notifications/live-notifications").then((shown) =>
     shown.dismissThreadNotifications({ threadId: id }),
   );
   void bestEffort("dismiss an ended chat's notifications", dismissed);
 }
 
-export function useSideChatEnd(id: string | undefined): SideChatEnd | undefined {
-  return useSyncExternalStore(subscribe, () => (id ? ends.get(id) : undefined));
+export function useSideChatEnd(id = "") {
+  return useSyncExternalStore(
+    (changed) => changes.subscribe(id, changed),
+    () => ends.get(id),
+  );
 }
 
 /** 끝난 화면을 떠나면 잊는다. 다시 열면 서버에 다시 묻는다. */
 export function useForgetSideChatEnd(id: string) {
-  const forget = () => {
-    if (ends.delete(id)) for (const watcher of watchers) watcher();
-  };
-  useEffect(() => forget, [id]);
+  useEffect(() => () => void (ends.delete(id) && changes.emit(id)), [id]);
 }
 
 /** 서버에 끝내 달라고 하고 끝난 것을 적는다. 실패를 던져야 대화가 남은 채 끝난 것으로 보이지 않는다. */

@@ -1,6 +1,7 @@
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { isRetryableError, isServerUnreachable } from "@rakazo/core";
-import { useMemo, useState } from "react";
+import { bestEffort } from "@rakazo/logging/best-effort";
+import { useMemo, useRef, useState } from "react";
 import { useSpaceChanges } from "../api/roster-signals";
 import { useAppForeground } from "../platform/app-foreground";
 import { endSideChat } from "./side-chat-end";
@@ -17,19 +18,23 @@ export function useSideChatWatch(
 ) {
   const [failed, setFailed] = useState(0);
   const end = until ? Date.parse(until) : Number.NaN;
-  const failure = (error: unknown) => {
+  const latest = useRef(0);
+  const check = async () => {
+    const turn = ++latest.current;
+    const reading = refresh();
+    void bestEffort("check a temporary chat", reading);
+    const [read] = await Promise.allSettled([reading]);
+    // 먼저 시작한 읽기의 늦은 답이 뒤의 실패를 지우지 않게 한다.
+    if (turn !== latest.current) return;
+    const error = read.status === "rejected" && read.reason;
     const over = Date.now() >= end && isServerUnreachable(error);
     if (id && over) endSideChat(id);
-    setFailed((count) => (!over && isRetryableError(error) ? count + 1 : 0));
+    setFailed((count) => (error && !over && isRetryableError(error) ? count + 1 : 0));
   };
-  const check = () => void refresh().then(() => setFailed(0), failure);
   useSpaceChanges("sideChats", check, Boolean(id));
-  const foreground = useAppForeground();
-  const left = useMemo(
-    () => (id && end && foreground ? Math.max(0, end - Date.now()) : null),
-    [id, end, foreground],
-  );
+  const seen = useAppForeground() && Boolean(id);
+  const left = useMemo(() => (end && seen ? Math.max(0, end - Date.now()) : null), [end, seen]);
   // 읽히면 폰의 시계가 빠른 것이다. 서버가 지우면 평소의 다시 읽기가 안다.
   useTimeout(check, left);
-  useTimeout(check, failed && foreground ? Math.min(2 ** failed, 60) * 1000 : null, failed);
+  useTimeout(check, failed && seen ? Math.min(2 ** failed, 60) * 1000 : null, failed);
 }

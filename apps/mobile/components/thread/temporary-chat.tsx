@@ -20,7 +20,6 @@ import {
   useSideChatEnd,
 } from "../../lib/thread/side-chat-end";
 import { sideChatKind } from "../../lib/thread/side-chat-kind";
-import { NativeActionButton } from "../native/native-action-button";
 import { trailingHeaderOptions } from "../native/sheet-header";
 import { EmptyState } from "../ui/empty-state";
 
@@ -86,32 +85,25 @@ export function EndedSideChat(props: { id: string; userId: string; unknownTitle:
       />
       <EmptyState
         message={endedChatText(end)}
+        // 글이 길어도 보이도록 단추를 글 위에 둔다.
+        action={copy ? { label: copy.text, onPress: copy.onPress } : undefined}
         style={{ flexGrow: 1, flexShrink: 0, flexBasis: "auto" }}
       >
-        {copy ? (
-          <>
-            <Text
-              selectable
-              style={{
-                alignSelf: "stretch",
-                marginTop: 12,
-                borderRadius: 18,
-                padding: 16,
-                backgroundColor: tokens.card,
-                color: tokens.foreground,
-                ...typeScale.body,
-              }}
-            >
-              {text}
-            </Text>
-            <NativeActionButton
-              label={copy.text}
-              prominence="secondary"
-              fill={false}
-              style={{ alignSelf: "center" }}
-              onPress={copy.onPress}
-            />
-          </>
+        {text ? (
+          <Text
+            selectable
+            style={{
+              alignSelf: "stretch",
+              marginTop: 12,
+              borderRadius: 18,
+              padding: 16,
+              backgroundColor: tokens.card,
+              color: tokens.foreground,
+              ...typeScale.body,
+            }}
+          >
+            {text}
+          </Text>
         ) : null}
       </EmptyState>
     </ScrollView>
