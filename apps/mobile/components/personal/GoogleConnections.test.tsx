@@ -112,8 +112,11 @@ beforeEach(() => {
   add = (name) => gmail("added", `Gmail (${name})`);
   vi.mocked(rpc).mockImplementation((async (path: string, input: { name?: string }) => {
     if (path === "mcp/servers/list") return servers;
+    if (path === "me") return { userId: "me", spaceId: "space", mainBotId: null };
     if (path === "bots/list") return [{ id: "bot", name: "비서" }];
+    if (path === "spaces/list") return { spaces: [{ id: "space", bots: [{ id: "bot" }] }] };
     if (path === "routines/list") return routines;
+    if (path === "routines/listForMentions") return [{ botId: "bot", routines }];
     if (path === "mcp/servers/addAccount") return add(input.name!);
     return {};
   }) as never);
@@ -148,7 +151,7 @@ async function type(label: string, text: string) {
 const writes = () =>
   vi
     .mocked(rpc)
-    .mock.calls.filter(([path]) => !path.endsWith("/list"))
+    .mock.calls.filter(([path]) => !/^me$|\/list(ForMentions)?$/.test(path))
     .map(([path, input]) => [path, input]);
 
 it("연결한 계정이 없으면 연결만 보이고 계정을 더하는 길은 없다", async () => {
