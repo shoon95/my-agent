@@ -84,6 +84,9 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
   let handles: Awaited<ReturnType<typeof createApp>>;
   let db: Awaited<ReturnType<typeof createApp>>["prisma"];
   let dataDir = "";
+  const cookies = new Map<string, string>();
+  /** Runs that asked before connecting. */
+  const approved = new Set<string>();
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   beforeAll(async () => {
@@ -167,6 +170,8 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
       // A session that ends: connecting finds it saved and says when, so the user can keep it.
       ends.set(CREDENTIAL, "2099-01-01T00:00:00.000Z");
       const second = await finishRun(me, bot.id, thread.id);
+      // The first turn's own connection brought words from outside, so this one asks.
+      expect([approved.has(first), approved.has(second)]).toEqual([false, true]);
       const found = await db.externalEffect.findMany({ where: { runId: second } });
       expect(JSON.stringify(found)).toContain("is saved and OneCLI takes it");
       expect(JSON.stringify(found)).toContain("The connection ends at 2099-01-01T00:00:00.000Z");
@@ -380,6 +385,20 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
     );
     await vi.waitFor(
       async () => {
+        const card = await db.message.findFirst({
+          where: { runId: run.id, role: "bot" },
+          orderBy: { seq: "desc" },
+        });
+        const asks = JSON.stringify(card?.blocks ?? "").includes("Allow Connect credential proxy?");
+        if (card && asks && !approved.has(run.id)) {
+          approved.add(run.id);
+          await rpc(cookies.get(me.userId)!, "threads/answer", {
+            botId,
+            runId: run.id,
+            messageId: card.id,
+            answer: "allow",
+          });
+        }
         expect(await db.run.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({
           status: "completed",
           error: null,
@@ -407,6 +426,7 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
     expect(token).toBeTruthy();
     const cookie = `better-auth.session_token=${token}`;
     const me = await rpc<{ userId: string; spaceId: string }>(cookie, "me");
+    cookies.set(me.userId, cookie);
     const bot = await rpc<{ id: string }>(cookie, "bots/create", {
       name: "Researcher",
       title: "",
