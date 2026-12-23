@@ -100,6 +100,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["sandboxes", (name) => name === DEV_SANDBOX_TOOL],
   ["purchases", (name) => name.includes("purchase") || name === "paid_request"],
   ["email", (name) => name.includes("email")],
+  ["transit", (name) => name.endsWith("_arrivals")],
   ["phone calls", (name) => name === "place_call" || name === "read_phone_call"],
 ];
 

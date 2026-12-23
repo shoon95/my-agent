@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   writeFileSync,
@@ -12,7 +13,9 @@ import {
 } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
-const room = mkdtempSync("/tmp/personal-check-");
+const base = mkdtempSync("/tmp/personal-check-");
+const room = base + "/home";
+mkdirSync(room);
 const servers = [];
 let child,
   leaves = 0,
@@ -83,6 +86,19 @@ async function until(f) {
   }
   throw Error("timeout: " + f.toString().slice(0, 96));
 }
+async function serve() {
+  rmSync(room + "/sockets/web.sock", { force: true });
+  child = spawn(process.execPath, ["dist/server.mjs"], {
+    env: {
+      AGENT_HOME: room,
+      PATH: base + "/bin:" + process.env.PATH,
+      HOME: room,
+    },
+    stdio: "inherit",
+  });
+  await until(() => existsSync(room + "/sockets/web.sock"));
+  await until(async () => (await call("/state")).data.ready);
+}
 try {
   const api = createServer(async (req, res) => {
     assert.equal(req.headers.authorization, "Token " + fakeKey);
@@ -149,12 +165,7 @@ try {
   writeFileSync(room + "/attendee.key", fakeKey);
   // 메일 확인은 소유자가 연결된 뒤에만 동작한다.
   writeFileSync(room + "/rakazo-owner", "3f0a9a52-6f0e-4d0b-9f6e-0d2f6c1b7a11");
-  child = spawn(process.execPath, ["dist/server.mjs"], {
-    env: { AGENT_HOME: room, PATH: process.env.PATH, HOME: room },
-    stdio: "inherit",
-  });
-  await until(() => existsSync(room + "/sockets/web.sock"));
-  await until(async () => (await call("/state")).data.ready);
+  await serve();
   assert.notEqual((await call("/mail-events")).status, 200);
   const db = new DatabaseSync(room + "/data/personal.sqlite");
   const noticeId = "5a9adca1-4749-492b-a08d-dfe90555f3ee";
@@ -171,6 +182,10 @@ try {
     ).run(key, at);
     db.prepare("INSERT INTO mail_notices VALUES (?,?,?)").run(key, key, at);
   }
+  const outageId = "8d0c8bd2-6f0b-4a7e-9d39-2b8a1f3f6c55";
+  db.prepare(
+    "INSERT INTO briefings VALUES (?, 'private app name', ?, 'connection', 0)",
+  ).run(outageId, Date.now());
   const mobile = { "X-Moa-Mobile": "1" };
   async function mailEvents() {
     const stream = request({
@@ -185,24 +200,29 @@ try {
   }
   const { stream, events } = await mailEvents();
   assert.equal(events.headers["content-type"], "text/event-stream");
-  const chunk = async () =>
-    (
-      await once(events, "data", { signal: AbortSignal.timeout(3000) })
-    )[0].toString();
-  assert.equal(await chunk(), "data: " + noticeId + "\n\n");
-  const cleared = chunk();
-  assert.equal(
-    (await call("/today", { action: "hide", id: noticeId })).status,
-    200,
-  );
-  assert.equal(await cleared, "data: clear\n\n");
+  let heard = "";
+  events.on("data", (c) => (heard += c));
+  const hears = async (...values) => {
+    const lines = values.map((v) => "data: " + v + "\n\n").join("");
+    await until(() => heard.length >= lines.length);
+    assert.equal(heard, lines);
+    heard = "";
+  };
+  await hears(noticeId, "connection:" + outageId);
+  for (const [id, line] of [
+    [noticeId, "clear"],
+    [outageId, "connection:clear"],
+  ]) {
+    assert.equal((await call("/today", { action: "hide", id })).status, 200);
+    await hears(line);
+  }
   stream.destroy();
   for (const key of [noticeId, older]) {
     db.prepare("DELETE FROM inputs WHERE id=?").run(key);
     db.prepare("DELETE FROM briefings WHERE id=?").run(key);
   }
   console.log(
-    "PASS mobile mail stream, content-free notice, dismiss and no stale notification replay",
+    "PASS mobile notice stream, content-free mail and connection notices, dismiss and no stale notification replay",
   );
   // 비밀번호를 답하는 부분은 check.ts에서 가짜 메일 함수로 확인한다. 여기서는 메일 서버에 접속하지 않는다.
   const password = "phoneOnlySecret";
@@ -640,6 +660,34 @@ try {
   console.log(
     "PASS exit, approved storage origin, real FFmpeg extraction, summary retention and deletion",
   );
+  // 본체 DB를 읽는 명령 대신 파일을 돌려주고, 서버가 시작할 때 읽게 한다.
+  for (const dir of ["/bin", "/rakazo-core"]) mkdirSync(base + dir);
+  writeFileSync(base + "/rakazo-core/compose.yaml", "");
+  writeFileSync(
+    base + "/bin/docker",
+    '#!/bin/sh\ncat "$HOME/core.json" && touch "$HOME/core-read"\n',
+    { mode: 0o755 },
+  );
+  const outages = async (core) => {
+    child.kill();
+    await once(child, "exit");
+    rmSync(room + "/core-read", { force: true });
+    writeFileSync(room + "/core.json", JSON.stringify(core));
+    await serve();
+    await until(() => existsSync(room + "/core-read"));
+    await sleep(300);
+    const { feed } = (await call("/today")).data;
+    return feed.filter((f) => f.kind === "connection").map((f) => f.id);
+  };
+  const quiet = { messages: [], runs: [], memory: [], broken: [] };
+  const app = { id: "calendar", name: "Calendar", signedOut: true };
+  const told = await outages({ ...quiet, broken: [app] });
+  assert.equal(told.length, 1);
+  assert.deepEqual(await outages(null), told);
+  assert.deepEqual(await outages(quiet), []);
+  console.log(
+    "PASS signed-out app is told once, kept while the workspace gives no answer and cleared after sign-in",
+  );
 } finally {
   if (child) {
     child.kill();
@@ -649,5 +697,5 @@ try {
     server.closeAllConnections();
     server.close();
   }
-  rmSync(room, { force: true, recursive: true });
+  rmSync(base, { force: true, recursive: true });
 }

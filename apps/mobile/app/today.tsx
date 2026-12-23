@@ -45,6 +45,11 @@ type Day = WorkspaceData & {
   followups: (Row & { at: number; automatic: number })[];
   feed: { id: string; text: string; at: number; kind: string }[];
 };
+const noteLabels: Record<string, string> = {
+  reminder: "다시 확인",
+  error: "확인 필요",
+  connection: "연결 끊김",
+};
 const when = (ms: number) =>
   new Date(ms).toLocaleString("ko-KR", {
     month: "long",
@@ -365,12 +370,7 @@ function Planner({ goals }: { goals: boolean }) {
               <View key={note.id} style={panel}>
                 <View style={s.row}>
                   <Text style={dim}>
-                    {note.kind === "reminder"
-                      ? "다시 확인"
-                      : note.kind === "error"
-                        ? "확인 필요"
-                        : "비서의 제안"}{" "}
-                    · {when(note.at)}
+                    {noteLabels[note.kind] ?? "비서의 제안"} · {when(note.at)}
                   </Text>
                   <NativeActionButton
                     fill={false}
@@ -383,6 +383,14 @@ function Planner({ goals }: { goals: boolean }) {
                 <Text selectable style={[fg, s.body]}>
                   {note.text}
                 </Text>
+                {note.kind === "connection" ? (
+                  <NativeActionButton
+                    label="다시 연결"
+                    onPress={() =>
+                      router.push({ pathname: "/today", params: { section: "connections" } })
+                    }
+                  />
+                ) : null}
               </View>
             ))}
           </Workspace>

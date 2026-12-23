@@ -31,6 +31,7 @@ export type ShellOverlay =
       spaceId: string | null;
       provider?: string | null;
     }
+  | { kind: "approvals" }
   | { kind: "integrations" }
   | { kind: "skills" }
   | { kind: "templates" }
@@ -42,6 +43,7 @@ const OVERLAY_KEYS = [
   "settings",
   "space",
   "provider",
+  "approvals",
   "integrations",
   "skills",
   "templates",
@@ -66,6 +68,7 @@ export function readShellOverlay(params: URLSearchParams): ShellOverlay {
       ...(provider ? { provider } : {}),
     };
   }
+  if (params.has("approvals")) return { kind: "approvals" };
   if (params.has("integrations")) return { kind: "integrations" };
   if (params.has("skills")) return { kind: "skills" };
   if (params.has("templates")) return { kind: "templates" };
@@ -113,7 +116,7 @@ export function shellOverlaySearch(params: URLSearchParams): string {
 
 /** Map an open shell overlay to its allowlisted analytics screen name. */
 export function shellOverlayAnalyticsScreen(overlay: ShellOverlay): AnalyticsScreen | undefined {
-  if (!overlay) return undefined;
+  if (!overlay || overlay.kind === "approvals") return undefined;
   if (overlay.kind === "settings") {
     return overlay.section === "computer" ? "computer" : "settings";
   }

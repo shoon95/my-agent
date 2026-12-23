@@ -44,6 +44,25 @@ TOKEN = re.compile(
 )
 
 
+class Refused(Exception):
+    """The server turned this login down, so only the user can fix it."""
+
+
+# 비밀번호와 상관없이 잠깐 받지 않을 때 서버가 붙이는 이유다(RFC 5530).
+BUSY = re.compile(r"\[(?:UNAVAILABLE|LIMIT|INUSE|SERVERBUG)\]", re.IGNORECASE)
+
+
+def sign_in(box, name, password):
+    try:
+        checked(box.login(name, password))
+    except imaplib.IMAP4.abort:
+        raise
+    except imaplib.IMAP4.error as error:
+        if BUSY.search(str(error)):
+            raise
+        raise Refused from error
+
+
 def checked(result):
     if result[0] != "OK":
         raise ValueError("mail request")
@@ -202,10 +221,9 @@ def add_files(box, mails, validity, seconds):
                 return
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
-    # 더 쓸 수 없는 연결이라 끝인사도 하지 않는다.
+    # 더 쓸 수 없는 연결이라 닫는다. 끝인사는 답을 기다리지 않고 바로 실패한다.
     with contextlib.suppress(OSError):
         box.shutdown()
-    box.state = "LOGOUT"
 
 
 def dimensions(data):
@@ -274,44 +292,52 @@ def fetch(config, client=imaplib.IMAP4_SSL):
     started = time.monotonic()
     if not re.fullmatch(r"[A-Za-z0-9._-]{2,50}@naver[.]com", config["mail"]):
         raise ValueError("mail")
-    with client(
+    box = client(
         "imap.naver.com", 993, ssl_context=ssl.create_default_context(), timeout=13
-    ) as box:
-        checked(box.login(config["mail"].split("@")[0], config["password"]))
-        checked(box.select("INBOX", readonly=True))
-        # 이 값이 바뀌면 전에 받은 메일 번호가 다른 메일을 가리킬 수 있다.
-        validity = (box.response("UIDVALIDITY")[1][0] or b"").decode()
-        if "file" in config:
-            if config["validity"] != validity:
-                return {"problem": "gone"}
-            whole = config.get("whole", False)
-            return attachment(box, config["uid"], config["file"], whole)
-        needle = config.get("query", "")
-        if needle:
-            # imaplib sends the search literal after the server continuation.
-            box.literal = needle.encode("utf8")
-            matches = checked(box.uid("SEARCH", "CHARSET", "UTF-8", "SUBJECT"))
-        else:
-            matches = checked(box.uid("SEARCH", None, "ALL"))
-        results = []
-        for uid in reversed(matches[0].split()[-8:]):
-            if not uid.isdigit():
-                continue
-            rows = checked(box.uid("FETCH", uid, "(BODY.PEEK[]<0.16384>)"))
-            for row in rows:
-                if isinstance(row, tuple) and isinstance(row[1], bytes):
-                    results.append((uid, preview(row[1][:16384])))
-                    break
-        left = LIST_UNTIL - (time.monotonic() - started)
-        add_files(box, results, validity, max(left, 0.1))
-        return [mail for _, mail in results]
+    )
+    try:
+        return read(box, config, started)
+    finally:
+        # 거절하거나 답을 준 뒤 먼저 끊는 서버도 있다. 끝인사가 실패해도 결과는 그대로다.
+        with contextlib.suppress(imaplib.IMAP4.error, OSError):
+            box.logout()
+
+
+def read(box, config, started):
+    sign_in(box, config["mail"].split("@")[0], config["password"])
+    checked(box.select("INBOX", readonly=True))
+    # 이 값이 바뀌면 전에 받은 메일 번호가 다른 메일을 가리킬 수 있다.
+    validity = (box.response("UIDVALIDITY")[1][0] or b"").decode()
+    if "file" in config:
+        if config["validity"] != validity:
+            return {"problem": "gone"}
+        whole = config.get("whole", False)
+        return attachment(box, config["uid"], config["file"], whole)
+    needle = config.get("query", "")
+    if needle:
+        # imaplib sends the search literal after the server continuation.
+        box.literal = needle.encode("utf8")
+        matches = checked(box.uid("SEARCH", "CHARSET", "UTF-8", "SUBJECT"))
+    else:
+        matches = checked(box.uid("SEARCH", None, "ALL"))
+    results = []
+    for uid in reversed(matches[0].split()[-8:]):
+        if not uid.isdigit():
+            continue
+        rows = checked(box.uid("FETCH", uid, "(BODY.PEEK[]<0.16384>)"))
+        for row in rows:
+            if isinstance(row, tuple) and isinstance(row[1], bytes):
+                results.append((uid, preview(row[1][:16384])))
+                break
+    left = LIST_UNTIL - (time.monotonic() - started)
+    add_files(box, results, validity, max(left, 0.1))
+    return [mail for _, mail in results]
 
 
 if __name__ == "__main__":
     try:
         print(json.dumps(fetch(json.load(sys.stdin)), ensure_ascii=False))
-    except imaplib.IMAP4.error as error:
-        # 받는 도중 끊긴 것(3)은 비밀번호가 틀린 것(2)과 다르다.
-        sys.exit(3 if isinstance(error, imaplib.IMAP4.abort) else 2)
-    except (OSError, ValueError, TypeError, KeyError, EOFError):
+    except Refused:
+        sys.exit(2)
+    except (imaplib.IMAP4.error, OSError, ValueError, TypeError, KeyError, EOFError):
         sys.exit(3)

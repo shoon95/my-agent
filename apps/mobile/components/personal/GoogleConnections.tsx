@@ -1,12 +1,23 @@
+import type { McpServer } from "@rakazo/contracts";
+import {
+  mcpAccountLabel,
+  mcpServerTakesAccounts,
+  remoteMcpServerEdit,
+  remoteMcpServerUpdate,
+} from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, ActivityIndicator, Alert } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { selectedSpaceId } from "../../lib/api/api";
+import {
+  mailReviewPrompt,
+  singleAccountMailReviewPrompt,
+} from "../../lib/integrations/mail-review.prompt";
+import { finishMcpSignIn, signInToMcpServer } from "../../lib/integrations/mcp-oauth";
+import { personalGoogle } from "../../lib/integrations/personal-google";
 import { useMobileTokens } from "../../lib/native/native";
 import { refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
-import { personalGoogle } from "../../lib/integrations/personal-google";
-import { mailReviewPrompt } from "../../lib/integrations/mail-review.prompt";
-import { finishMcpSignIn, signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import { PluginIcon } from "../integrations/plugin-icon";
 import { NativeActionButton } from "../native/native-action-button";
 
@@ -15,19 +26,31 @@ function MailReview({
   botId,
   name,
   connected,
+  several,
 }: {
   botId: string;
   name: string;
   connected: boolean;
+  /** 메일이나 캘린더에 연결한 계정이 둘 이상이다. */
+  several: boolean;
 }) {
   const c = useMobileTokens();
   const routines = useScreenQuery(rpcQuery("routines/list", { botId }));
   const saved = routines.data?.find(
-    (item) => item.name === reviewName && item.prompt === mailReviewPrompt,
+    (item) =>
+      item.name === reviewName &&
+      (item.prompt === mailReviewPrompt || item.prompt === singleAccountMailReviewPrompt),
   );
+  // 남이 켠 작업은 켜고 끌 수만 있다. 문구까지 보내면 서버가 통째로 거절한다.
+  const old = saved && saved.editable !== false && saved.prompt !== mailReviewPrompt;
   const toggle = useSave({
     save: async (_: void, send) => {
-      if (saved) return send("routines/update", { routineId: saved.id, active: !saved.active });
+      if (saved)
+        return send("routines/update", {
+          routineId: saved.id,
+          active: !saved.active,
+          ...(old && !saved.active ? { prompt: mailReviewPrompt } : {}),
+        });
       const latest = await send("routines/list", { botId });
       if (latest.some((item) => item.name === reviewName)) return;
       return send("routines/create", {
@@ -45,14 +68,28 @@ function MailReview({
     },
     onSaved: () => refreshRpcQueries("routines/list"),
   });
+  // 계정이 하나일 때 켜 둔 작업은 계정이 늘면 모든 계정을 보는 문구로 바꾼다.
+  const renew = useSave({
+    save: (routineId: string, send) =>
+      send("routines/update", { routineId, prompt: mailReviewPrompt }),
+    onSaved: () => refreshRpcQueries("routines/list"),
+  });
+  const outdated = several && old && saved.active ? saved.id : undefined;
+  const { run } = renew;
+  const renewed = useRef("");
+  useEffect(() => {
+    if (!outdated || renewed.current === outdated) return;
+    renewed.current = outdated;
+    run(outdated);
+  }, [outdated, run]);
   if (!saved && !connected) return null;
   const conflict = !saved && routines.data?.some((item) => item.name === reviewName);
   return (
     <View style={[styles.panel, { borderColor: c.border }]}>
       <Text style={[styles.name, { color: c.foreground }]}>{reviewName}</Text>
       <Text style={[styles.body, { color: c.mutedForeground }]}>
-        매일 한국 시간 9시 · 13시 · 17시 · 21시에 {name}가 연결된 메일과 일정을 확인해요. 결과는 이
-        봇의 대화에 남고 모델 사용량이 들어요.
+        매일 한국 시간 9시 · 13시 · 17시 · 21시에 {name}가 연결한 모든 계정의 메일과 일정을
+        확인해요. 결과는 이 봇의 대화에 남고 모델 사용량이 들어요.
       </Text>
       {conflict ? (
         <Text style={{ color: c.mutedForeground }}>
@@ -88,25 +125,116 @@ function MailReview({
     </View>
   );
 }
+/** 계정을 더하며 이름을 받는다. 서버는 로그인한 주소를 알 수 없어 이 이름만이 계정을 구분한다. */
+function AddAccount({
+  first,
+  names,
+  busy,
+  onAdd,
+  onCancel,
+}: {
+  /** 먼저 연결한 계정에 아직 이름이 없어 함께 받는다. */
+  first: boolean;
+  names: string[];
+  busy: boolean;
+  onAdd: (name: string, firstName?: string) => void;
+  onCancel: () => void;
+}) {
+  const c = useMobileTokens();
+  const [typed, setTyped] = useState({ first: "", name: "" });
+  const name = typed.name.trim();
+  const firstName = first ? typed.first.trim() : undefined;
+  const given = [name, firstName].flatMap((item) => item?.toLowerCase() || []);
+  const used = names.map((item) => item.toLowerCase());
+  const problem = given.some((item) => item.includes("@"))
+    ? "메일 주소 말고 회사, 개인처럼 짧은 이름을 적어 주세요."
+    : given.some((item) => used.includes(item)) || (given.length > 1 && given[0] === given[1])
+      ? "이미 있는 이름이에요. 다른 이름을 적어 주세요."
+      : "";
+  const field = (key: "first" | "name", label: string, placeholder: string) => (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: c.foreground, fontSize: 14 }}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        placeholder={placeholder}
+        placeholderTextColor={c.mutedForeground}
+        autoCapitalize="none"
+        maxLength={30}
+        editable={!busy}
+        value={typed[key]}
+        onChangeText={(text) => setTyped((now) => ({ ...now, [key]: text }))}
+        style={[styles.input, { color: c.foreground, borderColor: c.border }]}
+      />
+    </View>
+  );
+  return (
+    <View style={{ gap: 12 }}>
+      {first ? field("first", "지금 연결된 계정의 이름", "예: 개인") : null}
+      {field("name", "더할 계정의 이름", "예: 회사")}
+      <Text style={[styles.body, { color: problem ? c.destructive : c.mutedForeground }]}>
+        {problem ||
+          "비서의 답과 승인 카드에 이 이름이 나와요. 다음 화면에서 더할 계정을 골라 주세요."}
+      </Text>
+      <NativeActionButton
+        label="로그인하고 추가"
+        disabled={busy || !name || firstName === "" || Boolean(problem)}
+        onPress={() => onAdd(name, firstName)}
+      />
+      <NativeActionButton prominence="secondary" label="취소" disabled={busy} onPress={onCancel} />
+    </View>
+  );
+}
+
+type Connect = {
+  preset: (typeof personalGoogle)[number];
+  server?: McpServer;
+  /** `server`와 같은 서비스에 이 이름의 계정을 더한다. */
+  add?: { name: string; firstName?: string };
+};
 export function GoogleConnections() {
   const c = useMobileTokens();
   const router = useRouter();
   const list = useScreenQuery(rpcQuery("mcp/servers/list"));
   const bots = useScreenQuery(rpcQuery("bots/list")).data;
   const chief = bots?.find((b) => b.name === "Chief") ?? (bots?.length === 1 ? bots[0] : undefined);
+  const chosenSpaceId = selectedSpaceId();
+  const me = useScreenQuery(rpcQuery("me"), { enabled: !chosenSpaceId });
+  const spaceId = chosenSpaceId ?? me.data?.spaceId;
   const [notice, setNotice] = useState("");
+  const [adding, setAdding] = useState("");
   const attempt = useRef<AbortController | null>(null);
   useEffect(() => () => attempt.current?.abort(), []);
   const connect = useSave({
     sensitive: true,
-    save: async (
-      { preset, id }: { preset: (typeof personalGoogle)[number]; id?: string },
-      send,
-    ) => {
+    save: async ({ preset, server, add }: Connect, send) => {
       setNotice("");
       attempt.current?.abort();
       const ctl = new AbortController();
       attempt.current = ctl;
+      let id = server?.id;
+      let name = server?.name ?? preset.name;
+      if (server && add) {
+        name = `${preset.name} (${add.name})`;
+        const config =
+          add.firstName &&
+          remoteMcpServerUpdate(server, {
+            ...remoteMcpServerEdit(server),
+            name: `${preset.name} (${add.firstName})`,
+          });
+        if (config) await send("mcp/servers/update", { id: server.id, config });
+        const added = await send("mcp/servers/addAccount", {
+          id: server.id,
+          name: add.name,
+          expectedEndpoint: preset.url,
+        });
+        id = added.id;
+        setAdding("");
+        // 이전 서버는 "Gmail (개인) (회사)"처럼 먼저 있던 계정의 이름을 물려준다.
+        const renamed =
+          added.name !== name &&
+          remoteMcpServerUpdate(added, { ...remoteMcpServerEdit(added), name });
+        if (renamed) await send("mcp/servers/update", { id: added.id, config: renamed });
+      }
       const started = id
         ? null
         : await send("mcp/servers/connect", {
@@ -122,7 +250,7 @@ export function GoogleConnections() {
         : await signInToMcpServer(send, id!, preset.url, ctl.signal);
       if (ctl.signal.aborted) return "";
       if (result === "connected" || result === "already_connected")
-        return preset.name + " 연결을 마쳤어요.";
+        return name + " 연결을 마쳤어요.";
       if (result === "cancelled") return "연결을 취소했어요.";
       return "Google 로그인을 다시 시도해 주세요.";
     },
@@ -131,11 +259,70 @@ export function GoogleConnections() {
       void refreshRpcQueries("connections/list");
       return refreshRpcQueries("mcp/servers/list");
     },
+    // 로그인에 실패해도 더한 계정과 바꾼 이름은 남아 있다.
+    onFailed: () => refreshRpcQueries("mcp/servers/list"),
   });
-  const rows = personalGoogle.map((preset) => ({
-    preset,
-    server: list.data?.find((r) => r.endpoint === preset.url && !r.organization && !r.accountOfId),
-  }));
+  const rows = personalGoogle.map((preset) => {
+    const accounts = (list.data ?? [])
+      .filter((r) => r.endpoint === preset.url && !r.organization)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return {
+      preset,
+      accounts,
+      connected: accounts.filter((r) => r.enabled && r.oauthStatus === "connected").length,
+      parent: accounts.find((r) => r.enabled && mcpServerTakesAccounts(r, spaceId)),
+    };
+  });
+  const reviewed = rows.filter(({ preset }) => preset.id !== "google-drive");
+  const busy = connect.pending || list.isFetching;
+  const status = (server?: McpServer) => {
+    const connected = server?.oauthStatus === "connected";
+    return (
+      <Text
+        style={{
+          color: connected && server.enabled ? c.success : c.mutedForeground,
+          fontSize: 13,
+        }}
+      >
+        {server && !server.enabled
+          ? "사용 중지"
+          : connected
+            ? "연결됨"
+            : server?.oauthStatus === "reconnect"
+              ? "로그인 필요"
+              : "연결 안 됨"}
+      </Text>
+    );
+  };
+  const actions = (preset: Connect["preset"], server?: McpServer) => {
+    const label = server?.oauthStatus === "reconnect" ? "로그인" : "연결";
+    const settled =
+      server &&
+      (server.oauthStatus === "connected" || !server.enabled || server.manageable === false);
+    return (
+      <>
+        {settled ? null : (
+          <NativeActionButton
+            fill={false}
+            label={label}
+            accessibilityLabel={`${server?.name ?? preset.name} ${label}`}
+            disabled={busy}
+            onPress={() => connect.run({ preset, server })}
+          />
+        )}
+        {server ? (
+          <NativeActionButton
+            fill={false}
+            prominence="secondary"
+            label="관리"
+            accessibilityLabel={`${server.name} 관리`}
+            disabled={busy}
+            onPress={() => router.push({ pathname: "/mcp-server", params: { id: server.id } })}
+          />
+        ) : null}
+      </>
+    );
+  };
   return (
     <>
       <Text style={[styles.body, { color: c.mutedForeground }]}>
@@ -146,9 +333,9 @@ export function GoogleConnections() {
       ) : list.isError ? (
         <NativeActionButton label="연결 상태 다시 확인" onPress={() => void list.refetch()} />
       ) : (
-        rows.map(({ preset, server }) => {
-          const connected = server?.oauthStatus === "connected";
-          const manage = server && (connected || !server.enabled || server.manageable === false);
+        rows.map(({ preset, accounts, connected, parent }) => {
+          const names = accounts.flatMap((server) => mcpAccountLabel(server) ?? []);
+          const listed = accounts.length > 1 || names.length > 0;
           return (
             <View key={preset.id} style={[styles.panel, { borderColor: c.border }]}>
               <View style={styles.row}>
@@ -157,34 +344,43 @@ export function GoogleConnections() {
                   <Text style={[styles.name, { color: c.foreground }]}>
                     {preset.name.replace("Calendar", "캘린더").replace("Drive", "드라이브")}
                   </Text>
-                  <Text
-                    style={{
-                      color: connected && server.enabled ? c.success : c.mutedForeground,
-                      fontSize: 13,
-                    }}
-                  >
-                    {server && !server.enabled
-                      ? "사용 중지"
-                      : connected
-                        ? "연결됨"
-                        : server?.oauthStatus === "reconnect"
-                          ? "로그인 필요"
-                          : "연결 안 됨"}
-                  </Text>
+                  {listed ? null : status(accounts[0])}
                 </View>
-                <NativeActionButton
-                  fill={false}
-                  prominence={manage ? "secondary" : "primary"}
-                  label={manage ? "관리" : server?.oauthStatus === "reconnect" ? "재연결" : "연결"}
-                  disabled={connect.pending || list.isFetching}
-                  onPress={() => {
-                    if (manage)
-                      return router.push({ pathname: "/mcp-server", params: { id: server.id } });
-                    connect.run({ preset, id: server?.id });
-                  }}
-                />
+                {listed ? null : actions(preset, accounts[0])}
               </View>
+              {listed
+                ? accounts.map((server) => (
+                    <View key={server.id} style={styles.row}>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text numberOfLines={2} style={{ color: c.foreground, fontSize: 15 }}>
+                          {mcpAccountLabel(server) ?? "이름 없는 계정"}
+                        </Text>
+                        {status(server)}
+                      </View>
+                      {actions(preset, server)}
+                    </View>
+                  ))
+                : null}
               <Text style={[styles.body, { color: c.mutedForeground }]}>{preset.detail}</Text>
+              {!parent || !connected ? null : adding === preset.id ? (
+                <AddAccount
+                  first={mcpAccountLabel(parent) === null}
+                  names={names}
+                  busy={busy}
+                  onAdd={(name, firstName) =>
+                    connect.run({ preset, server: parent, add: { name, firstName } })
+                  }
+                  onCancel={() => setAdding("")}
+                />
+              ) : (
+                <NativeActionButton
+                  prominence="secondary"
+                  label="다른 계정 추가"
+                  accessibilityLabel={`${preset.name} 다른 계정 추가`}
+                  disabled={busy}
+                  onPress={() => setAdding(preset.id)}
+                />
+              )}
             </View>
           );
         })
@@ -196,23 +392,23 @@ export function GoogleConnections() {
           style={{ color: connect.error ? c.destructive : c.foreground }}
         >
           {connect.error
-            ? "연결하지 못했어요. 테스트에 등록한 Google 계정으로 다시 시도해 주세요."
+            ? /name already exists/.test(connect.error.message)
+              ? "그 이름으로는 계정을 더할 수 없어요. 다른 이름을 적어 주세요."
+              : "연결하지 못했어요. 테스트에 등록한 Google 계정으로 다시 시도해 주세요."
             : notice}
         </Text>
       ) : null}
       <Text style={[styles.body, { color: c.mutedForeground }]}>
-        연결한 자료는 요청을 처리하는 봇과 AI 모델이 사용할 수 있어요. 연결 해제는 관리에서 할 수
-        있어요.
+        연결한 자료는 요청을 처리하는 봇과 AI 모델이 사용할 수 있어요. 이름 바꾸기와 연결 해제는
+        관리에서 해요. 한 계정을 해제해도 다른 계정은 그대로 남아요.
       </Text>
       {chief ? (
         <MailReview
           key={chief.id}
           botId={chief.id}
           name={chief.name}
-          connected={rows.some(
-            ({ preset, server }) =>
-              preset.id !== "google-drive" && server?.enabled && server.oauthStatus === "connected",
-          )}
+          connected={reviewed.some((row) => row.connected > 0)}
+          several={reviewed.some((row) => row.connected > 1)}
         />
       ) : null}
       <NativeActionButton
@@ -228,4 +424,5 @@ const styles = StyleSheet.create({
   panel: { padding: 16, gap: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 20 },
   name: { fontSize: 16, fontWeight: "600" },
   body: { fontSize: 14, lineHeight: 21 },
+  input: { minHeight: 48, borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 16 },
 });

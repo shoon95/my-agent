@@ -1,11 +1,18 @@
 import { CARD_TITLE_ESCAPED_CHARACTERS, isApprovalAskBlock } from "../action-approval.js";
 
+/** What answering a card that no longer waits says, such as one answered on another device. */
+export const CARD_NOT_WAITING_ERROR = "This prompt is no longer awaiting an answer";
+
 const CARD_TITLE_ESCAPE_RE = new RegExp(`\\\\(${CARD_TITLE_ESCAPED_CHARACTERS})`, "g");
+
+/** A card title as plain text, without the Markdown escapes of the names in it. */
+export function plainCardTitle(text: string): string {
+  return text.replace(CARD_TITLE_ESCAPE_RE, "$1");
+}
 
 /** Plain-text title for a settled approval row: decodes Markdown escapes and drops prompt framing. */
 export function settledApprovalTitle(text: string): string {
-  return text
-    .replace(CARD_TITLE_ESCAPE_RE, "$1")
+  return plainCardTitle(text)
     .trim()
     .replace(/^Allow\s+/i, "")
     .replace(/\?$/, "");
@@ -35,6 +42,16 @@ export function isSettledApprovalBlock(
     !block.instructionUpdate &&
     !block.settingsUpdate
   );
+}
+
+/** What an expired card shows this viewer: a way to ask for its action again, or that someone did. */
+export function approvalRedoState(
+  block: { expired?: boolean; expiredFor?: string; redone?: boolean; approvalEffectId?: string },
+  viewerId: string | undefined,
+): "offered" | "done" | undefined {
+  if (!block.expired || !block.approvalEffectId || !viewerId) return undefined;
+  if (block.redone) return "done";
+  return block.expiredFor === viewerId ? "offered" : undefined;
 }
 
 /** Whether a settled approval ended in an accepted (non-denied, non-cancelled, non-expired) outcome. */

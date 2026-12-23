@@ -222,6 +222,7 @@ function createDeps(
       ),
       findFirst: vi.fn(async () => null),
     },
+    spaceMember: { findUnique: vi.fn(async () => null) },
     routine: {
       findMany: vi.fn(async () =>
         (overrides.routines ?? []).map((routine) => ({ eventFilters: {}, ...routine })),

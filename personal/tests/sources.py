@@ -16,7 +16,7 @@ import unicodedata
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
-from unittest import mock
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops"))
 import inbox
@@ -48,11 +48,8 @@ class Preview(unittest.TestCase):
                 test.assertEqual((host, port), ("imap.naver.com", 993))
                 test.assertTrue(ssl_context.check_hostname)
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *args):
-                pass
+            def logout(self):
+                raise imaplib.IMAP4.abort("already closed")
 
             def login(self, name, password):
                 test.assertEqual(name, "test")
@@ -96,6 +93,36 @@ class Preview(unittest.TestCase):
         )
         self.assertEqual(row["excerpt"], "")
 
+    def test_only_a_refused_login_exits_as_refused(self):
+        profile = json.dumps({"mail": "test@naver.com", "password": "example"})
+        error, abort = imaplib.IMAP4.error, imaplib.IMAP4.abort
+
+        def code(greeting=None, login=None, search=None, logout=None):
+            box = MagicMock()
+            box.logout.side_effect = logout
+            box.login.side_effect = login
+            box.login.return_value = box.select.return_value = ("OK", [])
+            box.uid.side_effect = search
+            with (
+                patch("imaplib.IMAP4_SSL", side_effect=greeting, return_value=box),
+                patch("sys.stdin", io.StringIO(profile)),
+                self.assertRaises(SystemExit) as end,
+            ):
+                runpy.run_path(inbox.__file__, run_name="__main__")
+            return end.exception.code
+
+        self.assertEqual(code(login=error(b"[AUTHENTICATIONFAILED] no")), 2)
+        self.assertEqual(code(login=error(b"LOGIN failed")), 2)
+        # 거절하고 바로 연결을 닫아도 거절이다.
+        for closed in (abort("closed"), OSError("closed")):
+            self.assertEqual(code(login=error(b"no"), logout=closed), 2)
+        # 비밀번호가 틀린 것이 아니다.
+        self.assertEqual(code(greeting=error("* BYE Server busy")), 3)
+        for busy in (b"[UNAVAILABLE] later", b"[LIMIT] too many", b"[inuse] wait"):
+            self.assertEqual(code(login=error(busy)), 3)
+        self.assertEqual(code(login=abort("closed")), 3)
+        self.assertEqual(code(search=error("SEARCH command error: BAD")), 3)
+
 
 def base64_lines(data):
     return base64.encodebytes(data).replace(b"\n", b"\r\n")
@@ -133,8 +160,7 @@ class Attachments(unittest.TestCase):
         return inbox.fetch({**config, **more}, connect)
 
     def open(self, server, row, index=0, **more):
-        keys = {"uid": row["uid"], "validity": row["validity"], **more}
-        return self.fetch(server, file=row["files"][index], **keys)
+        return self.fetch(server, **{**row, "file": row["files"][index], **more})
 
     def test_names_and_numbers_inside_nested_parts(self):
         encoded = base64.b64encode("견적서.txt".encode("cp949"))
@@ -239,7 +265,7 @@ class Attachments(unittest.TestCase):
         row = self.fetch(server)[0]
         whole = [self.open(server, row, n, whole=True)["data"] for n in range(4)]
         self.assertEqual([base64.b64decode(x) for x in whole], [*files, b"x,1"])
-        with mock.patch.object(inbox, "WHOLE", 2):
+        with patch.object(inbox, "WHOLE", 2):
             self.assertEqual(self.open(server, row, whole=True), {"problem": "big"})
         self.assertEqual(self.open(server, row), {"problem": "unsupported"})
 
@@ -268,7 +294,7 @@ class Attachments(unittest.TestCase):
             "답이 없음": b"STALL",
         }
         for n, (label, structure) in enumerate(strange.items()):
-            with self.subTest(label), mock.patch.object(inbox, "LIST_UNTIL", 1):
+            with self.subTest(label), patch.object(inbox, "LIST_UNTIL", 1):
                 server = self.serve(good, good)
                 server.mails[901]["structure"] = structure
                 started = time.monotonic()
@@ -308,21 +334,15 @@ class Attachments(unittest.TestCase):
         rows = self.fetch(server)
         self.assertEqual(["files" in row for row in rows], [False, False, True])
         server.cut = True
-        with self.assertRaises(imaplib.IMAP4.abort):
+        error, abort = imaplib.IMAP4.error, imaplib.IMAP4.abort
+        # 종료 코드가 2인 것은 Refused뿐이다. 사용자가 고칠 수 있는 것은 로그인 거절뿐이다.
+        logins = {b"OK": abort, b"NO [LIMIT]": error, b"NO": inbox.Refused}
+        for server.login, reason in logins.items():
+            with self.assertRaises(reason):
+                self.open(server, rows[2])
+        server.login, server.mails[900]["structure"] = b"OK", b"BAD"
+        with self.assertRaises(error):
             self.open(server, rows[2])
-        # 끊긴 것(3)과 네이버가 거절한 것(2)은 사용자가 할 일이 다르다.
-        self.assertEqual(self.exit_code(imaplib.IMAP4.abort), 3)
-        self.assertEqual(self.exit_code(imaplib.IMAP4.error), 2)
-
-    def exit_code(self, error):
-        config = io.StringIO('{"mail": "example@naver.com"}')
-        with (
-            mock.patch.object(imaplib, "IMAP4_SSL", side_effect=error),
-            mock.patch.object(sys, "stdin", config),
-            self.assertRaises(SystemExit) as stopped,
-        ):
-            runpy.run_path(inbox.__file__, run_name="__main__")
-        return stopped.exception.code
 
 
 class ChatWithFile(unittest.TestCase):
@@ -356,8 +376,8 @@ class ChatWithFile(unittest.TestCase):
         job = {"kind": "chat", "request": "첨부 알려줘"}
         job["context"] = {"assistant": {"updates": updates}}
         with (
-            mock.patch.object(worker.meeting, "Session", Session),
-            mock.patch.object(worker, "post", post),
+            patch.object(worker.meeting, "Session", Session),
+            patch.object(worker, "post", post),
         ):
             return worker.analyze(job, {"id": "j", "lease": "l"}, [""]), turns, posts
 

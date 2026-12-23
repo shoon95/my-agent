@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, BotAvatarSet, LabFeature, Me, Space } from "@rakazo/contracts";
+import type { Bot, BotAvatarSet, LabFeature, Me, PendingApproval, Space } from "@rakazo/contracts";
 import { parseLabs, withLab } from "@rakazo/contracts";
 import type { connectedAppMarks } from "@rakazo/core";
 import { chatThreadKey } from "@rakazo/core";
@@ -37,6 +37,9 @@ const PeerMessagesOverlay = lazyOverlay(() =>
 const PluginsOverlay = lazyOverlay(() =>
   import("../plugins/PluginsOverlay").then((module) => module.PluginsOverlay),
 );
+const ApprovalsDialog = lazyOverlay(() =>
+  import("./approvals/approvals-dialog").then((module) => module.ApprovalsDialog),
+);
 const SkillsDialog = lazyOverlay(() =>
   import("../../components/integrations/skills-dialog").then((module) => module.SkillsDialog),
 );
@@ -52,7 +55,7 @@ const McpServersOverlay = lazyOverlay(() =>
   import("../integrations/McpServersOverlay").then((module) => module.McpServersOverlay),
 );
 
-/** The integrations, skills, bot templates, import and MCP overlays the URL opens. */
+/** The approvals, integrations, skills, bot templates, import and MCP overlays the URL opens. */
 export function AppOverlays({
   overlay,
   setOverlay,
@@ -64,6 +67,7 @@ export function AppOverlays({
   messagingEnabled,
   onConnectedAppsChange,
   onOpenBot,
+  onOpenApproval,
 }: {
   overlay: ShellOverlay;
   setOverlay: (next: ShellOverlay) => void;
@@ -76,6 +80,7 @@ export function AppOverlays({
   messagingEnabled: boolean;
   onConnectedAppsChange: (apps: ReturnType<typeof connectedAppMarks>) => void;
   onOpenBot: (bot: Bot) => void;
+  onOpenApproval: (item: PendingApproval) => void;
 }) {
   const { t } = useLingui();
   const openTemplates = () => setOverlay({ kind: "templates" });
@@ -86,6 +91,9 @@ export function AppOverlays({
       : null;
   return (
     <>
+      {overlay?.kind === "approvals" ? (
+        <ApprovalsDialog onClose={() => setOverlay(null)} onOpenApproval={onOpenApproval} />
+      ) : null}
       {overlay?.kind === "integrations" ? (
         <PluginsOverlay
           onConnectedAppsChange={onConnectedAppsChange}

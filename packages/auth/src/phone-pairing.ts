@@ -36,7 +36,7 @@ function formatPairedPhoneUserAgent(deviceName: unknown): string {
   return `${PAIRED_PHONE_USER_AGENT_PREFIX}${sanitizePairedDeviceName(deviceName)}`;
 }
 
-function parsePairedPhoneDeviceName(userAgent: string | null | undefined): string | null {
+export function parsePairedPhoneDeviceName(userAgent: string | null | undefined): string | null {
   if (!userAgent?.startsWith(PAIRED_PHONE_USER_AGENT_PREFIX)) return null;
   const name = userAgent.slice(PAIRED_PHONE_USER_AGENT_PREFIX.length).trim();
   return name || "Phone";

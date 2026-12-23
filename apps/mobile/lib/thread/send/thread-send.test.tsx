@@ -143,7 +143,7 @@ async function chat(
     const request = vi.fn(async () => ({ seq: 1 }));
     const payload = payloads.at(-1) as Parameters<typeof deliverSend>[0];
     const attempt = { clientNonce: "n1", artifactIds: new Map() };
-    await deliverSend(payload, attempt as never, request as never);
+    await deliverSend(payload, attempt as never, request as never, vi.fn());
     return payload
       ? ((request.mock.calls.at(-1) as unknown[] | undefined)?.[1] as never)
       : undefined;
@@ -195,6 +195,21 @@ it("keeps purchase offers out of a dictation send even when dictation starts dur
     expect(handle.snapshot().promptText).toBe("Voice draft");
     handle.dictationPending = false;
     expect(checkout()).toBeDefined();
+  } finally {
+    await act(async () => view.root.unmount());
+  }
+});
+
+it("opens the composer for an offer the person still has to finish, after what they wrote", async () => {
+  const view = await chat([], { botId: "bot-1", threadId: "chat" });
+  try {
+    const handle = view.sender().composerRef.current!;
+    handle.addReply("Hi.");
+    offerComposerText("bot-1", "Buy tea");
+    expect(view.focus).not.toHaveBeenCalled();
+    offerComposerText("bot-1", "Target price: ", { unfinished: true });
+    expect(view.focus).toHaveBeenCalledOnce();
+    expect(handle.snapshot().promptText).toBe("Hi. Buy tea Target price: ");
   } finally {
     await act(async () => view.root.unmount());
   }

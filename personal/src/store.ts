@@ -15,6 +15,7 @@ import {
   validateMaterial,
   validateBrief,
 } from "./continuity";
+import { noticeSchema } from "./notices";
 import { planSchema, saveBrief, wake } from "./planner";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID as uuid } from "node:crypto";
@@ -58,6 +59,7 @@ export class Store {
         "CREATE TABLE IF NOT EXISTS reply_sessions(room TEXT PRIMARY KEY REFERENCES rooms(id) ON DELETE CASCADE, enabled INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS reply_jobs(job TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, room TEXT REFERENCES reply_sessions(room) ON DELETE CASCADE, sender TEXT NOT NULL, at INTEGER NOT NULL)",
         ...planSchema,
+        ...noticeSchema,
         ...continuitySchema,
         "CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)",
       ].join(";") + ";",

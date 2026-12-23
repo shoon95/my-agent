@@ -3,6 +3,7 @@ import { locationSecrets } from "@rakazo/core";
 import type * as Db from "@rakazo/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../approvals/approval-effect.js";
+import { recordEffect } from "../lifecycle/run-effects.js";
 import { gateToolCall } from "./run-tool-gate.js";
 import type { ToolRequest } from "./run-tool-request.js";
 
@@ -47,8 +48,13 @@ function gate(options: {
   rule?: "always_allow" | "deny";
   asks?: boolean;
   location?: string;
+  typed?: string;
 }) {
-  const args = { actions: [{ kind: "fill_secret", ref: "e1", secret: "work", field: "Password" }] };
+  const args = {
+    actions: options.typed
+      ? [{ kind: "fill", ref: "e1", text: options.typed }]
+      : [{ kind: "fill_secret", ref: "e1", secret: "work", field: "Password" }],
+  };
   const executionId = JSON.stringify(["pi-tool", "main", "call-1"]);
   const request: ToolRequest = {
     name: "browser_act",
@@ -135,6 +141,13 @@ describe("gateToolCall: a login that asks first", () => {
     expect(await gate({ rule: "deny" })).toEqual({
       result: { error: expect.stringContaining("is blocked in this space") },
     });
+  });
+});
+
+it("refuses typing a resident number a rule blocks, rather than asking about it", async () => {
+  // Made up: only the check digit is worked out.
+  expect(await gate({ asks: false, typed: "000101-3000008", rule: "deny" })).toEqual({
+    result: { error: expect.stringContaining("is blocked in this space") },
   });
 });
 
@@ -272,6 +285,46 @@ describe("MCP resume explicit approval", () => {
       expect(plans).toEqual(["ask"]);
     },
   );
+});
+
+it("names a calendar on the card as the run's listing does", async () => {
+  const name = "create_calendar_event";
+  const none = new Map();
+  const timing = { allDay: true, start: "2026-12-24", end: "2026-12-25", timeZone: "Asia/Seoul" };
+  const calendar = { source: "device", accountId: "phone", calendarId: "7" };
+  const args = { calendar, event: { title: "Dentist", timing } };
+  const request = { name, args, executionId: "call-1", connectorCall: { tool: name, args } };
+  const pauseRunForInput = vi.fn(async (_: { blocks: { detail?: string }[] }) => {
+    throw new Error("shows the card");
+  });
+  vi.mocked(recordEffect).mockResolvedValueOnce({ effect: { id: "effect-1" } } as never);
+  const ctx = {
+    deps: {
+      prisma: {
+        run: { updateMany: async () => ({ count: 1 }) },
+        externalEffect: { findMany: async () => [] },
+        space: { findUniqueOrThrow: async () => ({ organization: {} }) },
+      },
+      events: { pauseRunForInput },
+    },
+    run: { id: "run-1", trigger: "user" },
+    attempt: {},
+    thread: {},
+    context: { signal: new AbortController().signal },
+    source: { ownerStartedRun: true },
+    tools: { connector: new Map(), connectedPlugins: [] },
+    computer: { checkpoint: { flush: async () => {} } },
+    settleRunningHelpers: async () => {},
+    secrets: [],
+    state: {
+      approval: {},
+      calendarNames: { '["device","phone","7"]': "Family" },
+      effects: { consumedIds: none, counts: none, occurrences: [], pendingTurnCheckpoints: none },
+    },
+    trust: { loadApprovalRules: async () => [], loadAutoReviewPreference: async () => ({}) },
+  };
+  await expect(gateToolCall(ctx as never, request as never, undefined)).rejects.toThrow("shows");
+  expect(pauseRunForInput.mock.lastCall![0].blocks[0]!.detail).toContain("Calendar: Family");
 });
 
 it("pauses a scoped batch when action verification is interrupted", async () => {

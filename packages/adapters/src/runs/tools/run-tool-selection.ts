@@ -5,6 +5,7 @@ import {
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
 } from "@rakazo/contracts";
+import type { CallingCode } from "@rakazo/core";
 import {
   approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
@@ -13,6 +14,7 @@ import {
   PERSON_RUN_TRIGGERS,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import { READ_USAGE } from "../../billing/read-usage.tool-definition.js";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import { isKnownSandboxKind } from "../../computers/computer-providers.js";
@@ -30,6 +32,7 @@ import {
   GET_TEAM_CHAT_MESSAGE_LINK,
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import {
   agentConnectionTools,
@@ -54,6 +57,9 @@ import {
   SCHEDULE_TOOL_NAMES,
 } from "../../tools/schedule-tools.js";
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
+import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
+import type { Transit } from "../../transit/transit-factory.js";
+import type { RunProviders } from "../assembly/run-context.js";
 import {
   backgroundRunToolUnavailableReason,
   computerUnavailableToolReason,
@@ -62,8 +68,16 @@ import {
   disabledBuiltinToolUnavailableReason,
   groupMessageBotUnavailableReason,
   routineRunToolUnavailableReason,
+  temporaryChatToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
-import { USER_COMPUTER_SCREEN_TOOLS, USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
+import { mailAttachmentsOffered } from "./run-tools-mail-attachments.js";
+import {
+  USER_COMPUTER_ACT_TOOL,
+  USER_COMPUTER_OBSERVE_TOOL,
+  USER_COMPUTER_SCREEN_TOOLS,
+  USER_COMPUTER_SHELL_TOOL,
+  USER_COMPUTER_TOOLS,
+} from "./run-tools-user-computer.js";
 
 export const READ_ONLY_AGENT_TOOLS = new Set([
   "computer_observe",
@@ -107,6 +121,8 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "list_secrets",
   "cloud_agent_status",
   "purchase_status",
+  BUS_ARRIVALS,
+  SUBWAY_ARRIVALS,
 ]);
 
 /**
@@ -121,6 +137,21 @@ const OWN_PROMPT_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "web_search",
   "web_fetch",
   "ask_user",
+]);
+
+/**
+ * 임시 대화에서 쓸 수 있는 도구 전부. 임시 대화의 말은 대화와 함께 지워져야 하므로, 읽기만 하고
+ * 대화 밖에 아무것도 적지 않는 도구만 둔다. 새 도구는 여기에 적기 전까지 저절로 막힌다.
+ */
+export const TEMPORARY_CHAT_TOOLS: ReadonlySet<string> = new Set([
+  "ask_user",
+  "web_search",
+  "web_fetch",
+  "recall_memory",
+  "search_history",
+  "read_history",
+  "skill_read",
+  "schedule_list",
 ]);
 
 /** The bot's own inbox, offered only in its owner's runs outside groups and channels. */
@@ -236,6 +267,19 @@ export const PRIVATE_CHAT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   ...FLEET_WRITE_TOOL_NAMES,
 ]);
 
+/** 이 서버에 설정해 둔 바깥 서비스에 달린 선택지. */
+export function deploymentToolOptions(
+  services: Pick<RunProviders, "paidServices" | "credentialProxy" | "transit">,
+  ...mail: Parameters<typeof mailAttachmentsOffered>
+) {
+  return {
+    paidServicesEnabled: Boolean(services.paidServices),
+    credentialProxy: services.credentialProxy?.displayName,
+    transit: services.transit,
+    mailAttachments: mailAttachmentsOffered(...mail),
+  };
+}
+
 export function selectBuiltinToolsForRun(options: {
   ticketBoardEnabled?: boolean;
   calendarEnabled?: boolean;
@@ -243,6 +287,8 @@ export function selectBuiltinToolsForRun(options: {
   phoneCallsEnabled?: boolean;
   /** place_call: the owner's own chat, with telephony and a realtime voice connection. */
   placeCallsEnabled?: boolean;
+  /** Where place_call can call. */
+  callingCodes?: readonly CallingCode[];
   /** read_phone_call: the owner's own chat, including the wake after a call ends. */
   readPhoneCallsEnabled?: boolean;
   historyRetrievalEnabled?: boolean;
@@ -250,6 +296,8 @@ export function selectBuiltinToolsForRun(options: {
   historyMyChats?: boolean;
   /** A routine with its owner's computer: only OWN_PROMPT_ONLY_TOOLS. */
   ownPromptOnly?: boolean;
+  /** 임시 대화의 실행: TEMPORARY_CHAT_TOOLS만 준다. */
+  temporaryChat?: boolean;
   meetingTranscriptsAvailable?: boolean;
   /** What the team chat conversation this run answers in supports; absent outside one. */
   teamChatCapabilities?: {
@@ -284,6 +332,8 @@ export function selectBuiltinToolsForRun(options: {
   paidServicesEnabled?: boolean;
   /** The name of the deployment's credential proxy, when it has one. */
   credentialProxy?: string;
+  /** 이 서버가 볼 수 있는 대중교통 도착 정보. */
+  transit?: Transit;
   messagingChannelRun: boolean;
   /** Hanging up is only offered to a turn the caller spoke on a live call. */
   voiceCall?: boolean;
@@ -306,6 +356,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputer?: boolean;
   /** Their connected desktop can look at and drive its apps. */
   userComputerScreen?: boolean;
+  /** The action an expired approval is asked for again; otherwise the run gets a webhook's tools. */
+  redoneAction?: string | undefined;
   /** One of their paired phones lets bots read its app usage. */
   macApps?: boolean;
   phoneAppUsage?: boolean;
@@ -317,7 +369,25 @@ export function selectBuiltinToolsForRun(options: {
   emailClaimable?: boolean;
   /** The inbox may be read and this server can send email. */
   emailSend?: boolean;
-}) {
+}): typeof builtinAgentTools {
+  const { redoneAction, ...own } = options;
+  if (redoneAction) {
+    const webhook = {
+      ...own,
+      trigger: limitsTrigger(own.trigger, redoneAction),
+      // Only a run its owner started has these, so they come with the one action that needs them:
+      // finding a computer, and looking at a screen before acting on it.
+      userComputer: own.userComputer && redoneAction === USER_COMPUTER_SHELL_TOOL,
+      userComputerScreen: own.userComputerScreen && USER_COMPUTER_SCREEN_TOOLS.has(redoneAction),
+      phoneAppUsage: false,
+      mailAttachments: false,
+      placeCallsEnabled: false,
+    };
+    const names = new Set(selectBuiltinToolsForRun(webhook).map(({ name }) => name));
+    names.add(redoneAction);
+    if (redoneAction === USER_COMPUTER_OBSERVE_TOOL) names.delete(USER_COMPUTER_ACT_TOOL);
+    return selectBuiltinToolsForRun(own).filter(({ name }) => names.has(name));
+  }
   const disabled = disabledBuiltinToolSet(options.disabledBuiltinTools);
   const ownerStartedRun = isOwnerStartedRun(
     options.trigger,
@@ -350,6 +420,9 @@ export function selectBuiltinToolsForRun(options: {
       return { ...tool, description: `${EMAIL_ADDRESS_SETUP} ${tool.description}` };
     if (tool.name === "search_history" && !options.historyMyChats) return searchHistoryThisChat;
     if (tool.name === "attach_file" && screenshotAllowed) return attachFileWithScreenshot;
+    if (tool.name === "place_call" && options.callingCodes) {
+      return placeCallTool(options.callingCodes);
+    }
     if (tool.name === CONNECT_CREDENTIAL_PROXY && options.credentialProxy) {
       return connectCredentialProxyTool(options.credentialProxy);
     }
@@ -392,6 +465,8 @@ export function selectBuiltinToolsForRun(options: {
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.paidServicesEnabled || tool.name !== "service_call") &&
+      (options.transit?.bus || tool.name !== BUS_ARRIVALS) &&
+      (options.transit?.subway || tool.name !== SUBWAY_ARRIVALS) &&
       // Whoever approves the sign-up picks where this bot's calls go, so only the owner sees its
       // code, in a chat they are in: a routine's narration is not shown while it waits.
       ((Boolean(options.credentialProxy) && ownChatRun && options.trigger !== "routine") ||
@@ -435,6 +510,7 @@ export function selectBuiltinToolsForRun(options: {
       (options.historyRetrievalEnabled ||
         !["search_history", "read_history"].includes(tool.name)) &&
       (!options.ownPromptOnly || OWN_PROMPT_ONLY_TOOLS.has(tool.name)) &&
+      (!options.temporaryChat || TEMPORARY_CHAT_TOOLS.has(tool.name)) &&
       (options.meetingTranscriptsAvailable || tool.name !== READ_MEETING_TRANSCRIPT) &&
       (options.teamChatCapabilities?.broadcastReply || tool.name !== BROADCAST_TEAM_CHAT_REPLY) &&
       (options.teamChatCapabilities?.messageLinks || tool.name !== GET_TEAM_CHAT_MESSAGE_LINK) &&
@@ -517,6 +593,7 @@ export function unavailableBuiltinToolReasons(
     disabledBuiltinTools?: readonly string[];
     computerAvailable?: boolean;
     sandboxProviderWithoutConnection?: string;
+    temporaryChat?: boolean;
   },
   offered: readonly { name: string }[],
 ): Record<string, string> {
@@ -525,7 +602,9 @@ export function unavailableBuiltinToolReasons(
   const reasons: Record<string, string> = {};
   for (const name of BUILTIN_REASON_TOOL_NAMES) {
     if (offeredNames.has(name)) continue;
-    if (options.trigger === "created" && !CREATED_RUN_TOOL_NAMES.has(name)) {
+    if (options.temporaryChat && !TEMPORARY_CHAT_TOOLS.has(name)) {
+      reasons[name] = temporaryChatToolUnavailableReason(name);
+    } else if (options.trigger === "created" && !CREATED_RUN_TOOL_NAMES.has(name)) {
       reasons[name] = createdRunToolUnavailableReason(name);
     } else if (disabled.has(name)) {
       reasons[name] = disabledBuiltinToolUnavailableReason(name);

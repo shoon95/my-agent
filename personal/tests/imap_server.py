@@ -53,6 +53,8 @@ class Handler(socketserver.StreamRequestHandler):
         server = self.server
         if command == b"CAPABILITY":
             self.send(b"* CAPABILITY IMAP4rev1\r\n")
+        elif command.startswith(b"LOGIN"):
+            return server.login
         elif command.startswith((b"EXAMINE", b"SELECT")):
             self.send(b"* %d EXISTS\r\n" % len(server.mails))
             self.send(b"* OK [UIDVALIDITY %d] valid\r\n" % server.validity)
@@ -67,7 +69,7 @@ class Handler(socketserver.StreamRequestHandler):
                 return b"OK"
             if b"BODYSTRUCTURE" in item:
                 if mail["structure"] == b"STALL":
-                    return self.rfile.read(1)
+                    return self.rfile.read()
                 if mail["structure"] in (b"OK", b"NO", b"BAD", b""):
                     return mail["structure"]
                 self.send(b'* 2 FETCH (UID %d INTERNALDATE "%s"' % (uid, mail["date"]))
@@ -92,7 +94,7 @@ class Server(socketserver.ThreadingTCPServer):
     def __init__(self, mails, validity=77):
         super().__init__(("127.0.0.1", 0), Handler)
         self.mails, self.validity = mails, validity
-        self.commands, self.cut = [], False
+        self.commands, self.cut, self.login = [], False, b"OK"
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def handle_error(self, *_):

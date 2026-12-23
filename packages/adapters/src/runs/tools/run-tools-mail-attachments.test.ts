@@ -190,7 +190,7 @@ describe("open_mail_attachment", () => {
     ])
       expect(offered(change), JSON.stringify(change)).toBe(false);
 
-    const names = (options: { mailAttachments?: boolean; computerAvailable?: boolean }) =>
+    const names = (options: Partial<Parameters<typeof selectBuiltinToolsForRun>[0]>) =>
       selectBuiltinToolsForRun({
         graphicalToolsAllowed: false,
         groupId: null,
@@ -203,6 +203,9 @@ describe("open_mail_attachment", () => {
     expect(names({ mailAttachments: true })).toContain(tool);
     expect(names({})).not.toContain(tool);
     expect(names({ mailAttachments: true, computerAvailable: false })).not.toContain(tool);
+    // A temporary chat keeps nothing, and an expired request asked again may be anyone's words.
+    expect(names({ mailAttachments: true, temporaryChat: true })).not.toContain(tool);
+    expect(names({ mailAttachments: true, redoneAction: "shell" })).not.toContain(tool);
     // It asks for no approval itself, and what it brings in is another person's words.
     expect(toolRequiresApproval(tool, false)).toBe(false);
     expect(toolResultTaintsRun(tool)).toBe(true);

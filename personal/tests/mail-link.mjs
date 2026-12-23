@@ -23,10 +23,10 @@ for (const dir of ["/personal", "/rakazo-core", "/app/ops", "/bin"])
   mkdirSync(base + dir, { recursive: true });
 writeFileSync(home + "/rakazo-owner", account);
 writeFileSync(base + "/rakazo-core/compose.yaml", "");
-// 본체는 도는 실행 둘만 안다.
+// 본체는 도는 실행 둘과 로그인이 끊긴 앱 하나를 안다.
 writeFileSync(
   base + "/bin/docker",
-  `#!/bin/sh\ncase "$*" in *"r.id='${run}'"*|*"r.id='${nextRun}'"*) echo '{"messages":[],"runs":[],"memory":[]}';; *) echo null;; esac\n`,
+  `#!/bin/sh\ncase "$*" in *"r.id='${run}'"*|*"r.id='${nextRun}'"*) echo '{"messages":[],"runs":[],"memory":[]}';; *"and TRUE"*) echo '{"broken":[{"id":"calendar","name":"Calendar","signedOut":true}]}';; *) echo null;; esac\n`,
   { mode: 0o755 },
 );
 writeFileSync(
@@ -83,16 +83,26 @@ try {
   assert.match(guidance, /open_mail_attachment/);
   const file = data.updates[0].files[0].id;
 
-  // 폰이 신호를 받을 때마다 비밀번호를 빌려준다.
+  let card;
+  for (let i = 0; !card; i++) {
+    assert.ok(i < 50, log);
+    await sleep(100);
+    const day = await today({ action: "linkChief", enabled: true });
+    card = JSON.parse(day.data).feed.find((f) => f.kind === "connection")?.id;
+  }
+
+  // 폰이 신호를 받을 때마다 비밀번호를 빌려준다. 첫 첨부를 여는 동안 끊김 카드를 숨긴다.
   let lent = 0;
+  let heard = "";
   const socketPath = home + "/sockets/web.sock";
   const phone = request({ socketPath, path: "/mail-events", headers });
   phone.on("error", () => {});
   phone.on("response", (events) => {
     events.on("error", () => {});
-    events.on("data", (chunk) => {
+    events.on("data", async (chunk) => {
+      heard += chunk;
       for (const [, id] of String(chunk).matchAll(/key:(\S+)/g)) {
-        lent++;
+        if (!lent++) await today({ action: "hide", id: card });
         void today({ action: "lendMail", request: id, password });
       }
     });
@@ -120,6 +130,9 @@ try {
   const over = await link("/file", { file });
   assert.match(JSON.parse(over.data).problem, /10개까지/);
   assert.equal(lent, 9);
+  // 여는 동안 미룬 연결 신호는 끝나면 보낸다.
+  assert.ok(heard.includes("connection:" + card), heard);
+  assert.ok(heard.includes("connection:clear"), heard);
   assert.equal((await link("/file", { file, run: nextRun })).status, 200);
   await today({ action: "linkChief", enabled: false });
   assert.equal((await link("/file", { file, run: nextRun })).status, 403);
