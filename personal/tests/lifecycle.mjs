@@ -554,8 +554,8 @@ try {
   await action({ action: "chat", room: id, text: "할 일 추출" });
   const chat = await work("next");
   assert.equal(chat.context.notes, "테스트 요약");
-  const openFile = async ({ id, lease }) =>
-    (await work("mailfile", { id, lease, file: "none" })).error;
+  const openFile = async ({ id, lease }, file = "none") =>
+    (await work("mailfile", { id, lease, file })).error;
   assert.match(await openFile(chat), /작업 오류/);
   await work("finish", {
     id: chat.id,
@@ -577,11 +577,33 @@ try {
   await action({ action: "done", room: "home", id: task.id, done: true });
   assert.equal((await phone("tasks")).tasks[0].done, 1);
   assert.deepEqual((await phone("invalid")).messages, []);
-  await action({ action: "chat", room: "home", text: "첨부 내용 알려줘" });
-  const personal = await work("next");
-  assert.match(await openFile(personal), /첨부를 찾지 못했어요/);
-  await work("finish", { ...personal, text: "없는 첨부" });
-  assert.match(await openFile(personal), /이미 종료/);
+  // pdf는 읽지 못하는 형식이라, 여는 순간 이름을 넣어 거절한다.
+  const files = new DatabaseSync(room + "/data/personal.sqlite");
+  files.exec(`INSERT INTO settings VALUES('mailPhone','example@naver.com');
+    INSERT INTO inputs VALUES('m','mail','a','b',0);
+    INSERT INTO mail_files VALUES('f1','m',0,'77','901','2','a.pdf',1,'unsupported');
+    INSERT INTO mail_files VALUES('f2','m',0,'77','901','3','b.txt',1,'text')`);
+  const ask = async () => {
+    await action({ action: "chat", room: "home", text: "첨부 내용 알려줘" });
+    return work("next");
+  };
+  const personal = await ask();
+  assert.match(await openFile(personal, "f1"), /a.pdf/);
+  const broken = { text: "실패", failed: true, recoverable: true };
+  await work("finish", { ...personal, ...broken });
+  files.exec("UPDATE job_attempts SET available=0");
+  // 다시 시도하면서 다른 첨부를 골라도 처음 고른 것만 연다.
+  const again = await work("next");
+  assert.match(await openFile(again, "f2"), /a.pdf/);
+  await work("finish", { ...again, text: "답" });
+  // 폰의 비밀번호를 기다리는 사이 중지하면, 나중에 온 것은 무엇이든 넘기지 않는다.
+  const stopped = await ask();
+  const late = openFile(stopped, "f2");
+  await until(async () => (await mailbox()).busy);
+  await call("/today", { action: "stopWork", id: stopped.id });
+  await call("/today", { action: "disconnectMail" }, false, mobile);
+  assert.match(await late, /이미 종료/);
+  files.close();
   await call("/today", { action: "prepare", text: "면접 연습지" });
   const material = await work("next");
   assert.equal(material.kind, "prepare");

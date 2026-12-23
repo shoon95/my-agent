@@ -11,6 +11,7 @@ export const continuitySchema = [
   "CREATE INDEX IF NOT EXISTS library_order ON library(kind,created)",
   "CREATE TABLE IF NOT EXISTS inputs(id TEXT PRIMARY KEY,kind TEXT NOT NULL,label TEXT NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS mail_files(id TEXT PRIMARY KEY,input TEXT NOT NULL REFERENCES inputs(id) ON DELETE CASCADE,at INTEGER NOT NULL,validity TEXT NOT NULL,uid TEXT NOT NULL,part TEXT NOT NULL,name TEXT NOT NULL,size INTEGER NOT NULL,kind TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS opened(job TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,file TEXT NOT NULL)",
 ];
 const day = 86400000;
 const internal = ["brief", "chat", "media", "prepare", "news"];
