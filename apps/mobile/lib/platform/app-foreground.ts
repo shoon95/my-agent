@@ -26,6 +26,24 @@ export function useAppActive(): boolean {
 
 const currentActive = () => AppState.currentState === "active";
 
+/** How long to wait for the app to come back from a permission prompt. */
+const RETURN_FROM_PROMPT_MS = 1_000;
+
+/** Android reports a permission prompt as background, and can answer it before the app is back. */
+export function returnedFromPrompt(): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const unsubscribe = subscribeAppState((state) => {
+      if (state === "active") done();
+    });
+    const timer = setTimeout(done, RETURN_FROM_PROMPT_MS);
+  });
+}
+
 let locked = false;
 const lockListeners = new Set<() => void>();
 

@@ -1037,6 +1037,7 @@ describe("mobile API requests", () => {
     const clear = vi.fn();
     configureUnsentSends({
       request: vi.fn(),
+      upload: vi.fn(),
       serverReachable: () => true,
       passwordChanging: () => false,
       scope: () => null,

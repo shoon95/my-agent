@@ -34,6 +34,7 @@ import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mob
 import { blockText } from "../../lib/api/mobile-types";
 import type { ImageArtifactPreviewTarget } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { canDoubleTapReact } from "../../lib/messages/double-tap";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
@@ -103,6 +104,8 @@ type MessageRowProps = {
   message: MobileMessage;
   actions: MessageRowActions;
   botId?: string;
+  /** Set in a side chat. */
+  sideThreadId: string | undefined;
   bubbleBotId: string;
   groupId?: string;
   botName?: string;
@@ -116,6 +119,7 @@ type MessageRowProps = {
   canAnswer: boolean;
   separateAnswers?: ReadonlySet<MessageBlock>;
   canDismiss: boolean;
+  viewerId?: string;
   highlighted: boolean;
   separator: boolean;
   headerAdjacent: boolean;
@@ -149,6 +153,7 @@ export const MessageRow = memo(function MessageRow({
   message,
   actions,
   botId,
+  sideThreadId,
   bubbleBotId,
   groupId,
   botName,
@@ -162,6 +167,7 @@ export const MessageRow = memo(function MessageRow({
   canAnswer,
   separateAnswers,
   canDismiss,
+  viewerId,
   highlighted,
   separator,
   headerAdjacent,
@@ -194,6 +200,10 @@ export const MessageRow = memo(function MessageRow({
   const artifactTarget = useMemo<MobileArtifactTarget | undefined>(
     () => (groupId ? { groupId } : botId ? { botId } : undefined),
     [botId, groupId],
+  );
+  const approvalTarget = useMemo<ApprovalTarget>(
+    () => (groupId ? { groupId } : { botId: bubbleBotId, sideThreadId }),
+    [bubbleBotId, groupId, sideThreadId],
   );
   const onChoiceDismissed = useCallback(
     (question: string) => actions.dismissChoice(message.id, question),
@@ -631,6 +641,7 @@ export const MessageRow = memo(function MessageRow({
                 mentions={mentions}
                 botId={bubbleBotId}
                 groupId={groupId}
+                approvalTarget={approvalTarget}
                 message={ownMessage}
                 authorName={authorName}
                 botName={botName}
@@ -641,6 +652,7 @@ export const MessageRow = memo(function MessageRow({
                 canAnswer={canAnswer}
                 separateAnswers={separateAnswers}
                 canDismiss={canDismiss}
+                viewerId={viewerId}
                 onAnswer={actions.answer}
                 onOpenBot={actions.openBot}
                 onOpenComputer={actions.openComputer}

@@ -2,18 +2,21 @@
 
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
+import { outgoingDraftAnswer } from "@rakazo/contracts";
 import { separateAskAnswers } from "@rakazo/core";
+import { deferred } from "@rakazo/core/test-async";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { Linking } from "react-native";
+import type { SectionListProps } from "react-native";
+import { Alert, BackHandler, Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../../lib/api/api";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 
 vi.mock("react-native", async () => {
-  const { createElement, useImperativeHandle } = await import("react");
+  const { createElement, Fragment, useImperativeHandle } = await import("react");
   const flatten = (style: unknown): Record<string, unknown> =>
     Array.isArray(style)
       ? Object.assign({}, ...style.map(flatten))
@@ -32,6 +35,7 @@ vi.mock("react-native", async () => {
       accessibilityState,
       accessibilityRole,
       accessibilityLabel,
+      pointerEvents,
       ref,
     }: {
       children?: ReactNode;
@@ -42,9 +46,10 @@ vi.mock("react-native", async () => {
       disabled?: boolean;
       accessibilityActions?: readonly { name: string }[];
       onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
-      accessibilityState?: { expanded?: boolean; selected?: boolean };
+      accessibilityState?: { checked?: boolean; expanded?: boolean; selected?: boolean };
       accessibilityRole?: string;
       accessibilityLabel?: string;
+      pointerEvents?: string;
       ref?: Ref<unknown>;
     }) => {
       useImperativeHandle(ref, () => ({
@@ -55,12 +60,14 @@ vi.mock("react-native", async () => {
         {
           "data-style": JSON.stringify(flatten(style)),
           "data-number-of-lines": numberOfLines,
+          "aria-checked": accessibilityState?.checked,
           "aria-expanded": accessibilityState?.expanded,
           "aria-pressed": accessibilityState?.selected || undefined,
           disabled,
           "data-actions": accessibilityActions?.map((action) => action.name).join(" "),
           role: accessibilityRole,
           "aria-label": accessibilityLabel,
+          "data-pointer-events": pointerEvents,
           onClick: onPress,
           // A View has no press handlers, so a long press on one does nothing.
           onContextMenu: tag === "div" ? undefined : onLongPress,
@@ -76,6 +83,8 @@ vi.mock("react-native", async () => {
   return {
     ActivityIndicator: () => createElement("span", { role: "progressbar" }),
     Alert: { alert: vi.fn() },
+    BackHandler: { addEventListener: vi.fn(() => ({ remove() {} })) },
+    Keyboard: { dismiss() {} },
     I18nManager: { isRTL: false },
     Image: ({ source, onError }: { source: { uri: string }; onError?: () => void }) =>
       createElement("img", { src: source.uri, onError }),
@@ -108,6 +117,12 @@ vi.mock("react-native", async () => {
     Linking: { openURL: vi.fn().mockResolvedValue(undefined) },
     Platform: { OS: "ios", select: (options: { ios?: unknown }) => options.ios },
     Pressable: element("button"),
+    SectionList: ({ sections, keyExtractor, renderItem }: SectionListProps<unknown>) =>
+      sections.flatMap(({ data }) =>
+        data.map((item: unknown, index: number) => (
+          <Fragment key={keyExtractor!(item, index)}>{renderItem!({ item } as never)}</Fragment>
+        )),
+      ),
     StyleSheet: { create: <T,>(styles: T) => styles },
     Text: element("span"),
     TextInput: element("input"),
@@ -128,6 +143,12 @@ vi.mock("react-native-reanimated", async () => {
 });
 
 vi.mock("../../lib/notifications/live-notifications", () => ({ resumeLiveNotifications: vi.fn() }));
+vi.mock("../../lib/api/roster-signals", () => ({ useLiveStream: () => undefined }));
+vi.mock("../../lib/layout/side-insets", () => ({ useSideInsets: () => ({ paddingRight: 48 }) }));
+vi.mock("../../lib/native/haptics", () => ({ hapticSuccess: () => undefined }));
+vi.mock("../../lib/navigation/screen-header", () => ({ useScreenHeader: vi.fn() }));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("../../lib/platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../../lib/api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
 vi.mock("../../lib/artifacts/artifact-open", () => ({
   openMobileArtifact: vi.fn(),
@@ -147,6 +168,7 @@ vi.mock("react-native-webview", () => ({ WebView: appWebView }));
 vi.mock("../../lib/native/native", () => ({
   native: { fill: "fill", fillPressed: "fill-pressed" },
   useMobileTokens: () => ({}),
+  useThemedStyles: (create: () => unknown) => create(),
   useResolvedAppearance: () => "light",
 }));
 
@@ -157,6 +179,7 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   MarkdownLongPressContext: createContext(undefined),
   ChatMarkdown: ({ children }: { children: string }) => <p>{children}</p>,
   withBlockMentions: <T,>(blocks: T) => blocks,
+  markdownCodeBlocks: () => [],
   useNativeLinkConfirm: () => linkConfirm,
   useLinkFavicon: () => ({ icon: null, unusable: () => undefined }),
   // Most cases read as someone who turned on loading web images.
@@ -165,6 +188,11 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   markRemoteImageLoaded: (href: string) => loadedImages.add(href),
 }));
 
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("../messages/message-action-menu", () => ({ presentMessageMenu: vi.fn() }));
+vi.mock("../messages/message-context-menu", () => ({
+  MessageContextMenu: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("../messages/message-caption", () => ({
   MessageCaption: ({ text }: { text: string }) => <span>{text}</span>,
 }));
@@ -245,9 +273,13 @@ vi.mock("../../lib/api/api", async (original) => ({
 import { RemoteImagesContext } from "@rakazo/chat-ui/native";
 import { rpc } from "../../lib/api/api";
 import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
+import { useScreenHeader } from "../../lib/navigation/screen-header";
+import { queryClient, refreshRpcQueries } from "../../lib/query/query";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
+import { PendingApprovalsScreen } from "../inbox/pending-approvals";
 import { MessageBubble } from "./message-bubble";
+import { MessageRow } from "./message-row";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
@@ -255,6 +287,7 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
   return (
     <MessageBubble
       botId="bot-1"
+      approvalTarget={props.groupId ? { groupId: props.groupId } : { botId: "bot-1" }}
       bots={[]}
       showBotSenderName={false}
       canAnswer={false}
@@ -266,6 +299,40 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
       onPreviewImage={() => undefined}
       onOpenPeerChat={() => undefined}
       actionProps={{}}
+      {...props}
+    />
+  );
+}
+
+type RowProps = ComponentProps<typeof MessageRow>;
+
+function Row(props: Partial<RowProps> & Pick<RowProps, "message">) {
+  return (
+    <MessageRow
+      actions={{} as RowProps["actions"]}
+      botId="bot-1"
+      bubbleBotId="bot-1"
+      sideThreadId={undefined}
+      showBotSenderName={false}
+      bots={[]}
+      readOnly={false}
+      onCall={false}
+      canAnswer
+      canDismiss={false}
+      viewerId="me"
+      highlighted={false}
+      separator={false}
+      headerAdjacent={false}
+      unreadDivider={false}
+      markedUnread={false}
+      replyAuthor=""
+      waitingForUser={false}
+      inGroup={false}
+      columnWidth={393}
+      enableJump={false}
+      index={0}
+      selecting={false}
+      selected={false}
       {...props}
     />
   );
@@ -317,6 +384,13 @@ describe("thread cards", () => {
     status: "finished",
   };
   const text = (value: string): MessageBlock => ({ kind: "text", text: value });
+  const actions = ["allow", "deny"].map((id) => ({ id, label: id }));
+  const approval = {
+    kind: "ask" as const,
+    text: "Send it?",
+    approvalEffectId: "effect-1",
+    actions,
+  };
 
   function renderBlocks(blocks: MessageBlock[], overrides = {}, role: "bot" | "user" = "bot") {
     act(() =>
@@ -534,6 +608,46 @@ describe("thread cards", () => {
       for (const span of row.querySelectorAll("span")) span.click();
     });
     expect(onOpenBot).not.toHaveBeenCalled();
+  });
+
+  it("offers an expired approval again to the person it waited for, once", async () => {
+    const expired: MessageBlock = {
+      kind: "ask",
+      text: "Send it?",
+      approvalEffectId: "effect-1",
+      status: "answered",
+      answer: "deny",
+      expired: true,
+      expiredFor: "me",
+      actions: [{ id: "deny", label: "Deny" }],
+    };
+    renderBlocks([expired], { viewerId: "someone-else" });
+    expect(container.textContent).not.toContain("Do it again");
+    renderBlocks([expired], { viewerId: "me", groupId: "group-1" });
+    const press = () => act(async () => [...container.querySelectorAll("button")].at(-1)!.click());
+    vi.mocked(rpc).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await press();
+    expect(Alert.alert).toHaveBeenCalledOnce();
+    await press();
+    expect(vi.mocked(rpc).mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      "threads/redoApproval",
+      { groupId: "group-1", messageId: "message-1", text: "Do it again" },
+    ]);
+    // The card's own update can come late or never, while the server already started the run.
+    expect(container.textContent).toContain("Started again");
+    expect(container.textContent).not.toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2" }], { viewerId: "me" });
+    expect(container.textContent).toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2", redone: true }], { viewerId: "me" });
+    expect(container.textContent).toContain("Started again");
+    act(() =>
+      root.render(
+        <ThreadReadOnlyContext.Provider value={true}>
+          <Bubble message={{ id: "message-1", role: "bot", blocks: [expired] }} viewerId="me" />
+        </ThreadReadOnlyContext.Provider>,
+      ),
+    );
+    expect(container.textContent).not.toContain("Do it again");
   });
 
   it("keeps child navigation and long-press actions on each card and text piece", () => {
@@ -1136,6 +1250,93 @@ describe("thread cards", () => {
     expect(stopButton()).toBeUndefined();
   });
 
+  const values = { kind: "email" as const, to: "a@example.test", subject: "Hi", body: "Hello" };
+  const draft = { ...approval, outgoingDraft: { source: "Mail", keys: { body: "body" }, values } };
+  const sent = { runId: "run-1", answer: outgoingDraftAnswer(values) };
+  const missed = {
+    ...approval,
+    status: "answered",
+    answer: "deny",
+    expired: true,
+    expiredFor: "me",
+  };
+  const side = { botId: "bot-1", sideThreadId: "side-1" };
+  it.each([
+    ["threads/redoApproval", side, missed, { text: "Do it again" }],
+    ["threads/answer", side, draft, sent],
+    ["externalConversations/answer", { externalConversationId: "room-1" }, draft, sent],
+  ])("sends a card's button with %s, to where the card is", async (path, target, block, input) => {
+    const message = { id: "card-1", role: "bot", runId: "run-1", blocks: [block] } as MobileMessage;
+    const props = { message, approvalTarget: target, canAnswer: true, viewerId: "me" };
+    act(() => root.render(<Bubble {...props} />));
+    act(() => container.querySelector("button")?.click());
+    const body = { ...target, messageId: "card-1", ...input };
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
+  });
+
+  it.each([
+    ["threads/redoApproval", missed, { text: "Do it again" }],
+    ["threads/answer", draft, sent],
+  ])(
+    "sends a card's button in a side chat with %s, to the side chat",
+    async (path, block, input) => {
+      const message = {
+        id: "card-1",
+        role: "bot",
+        runId: "run-1",
+        blocks: [block],
+      } as MobileMessage;
+      act(() => root.render(<Row message={message} sideThreadId="side-1" />));
+      act(() => container.querySelector("button")?.click());
+      const body = { ...side, messageId: "card-1", ...input };
+      await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
+    },
+  );
+
+  it("ignores a tap meant for the approval that just left, answered here or elsewhere", async () => {
+    vi.useFakeTimers();
+    let waiting = ["a", "b", "c", "d"];
+    const allowed: string[] = [];
+    vi.mocked(rpc).mockImplementation((async (path: string, input: { messageId: string }) => {
+      if (path === "threads/answer") allowed.push(input.messageId);
+      waiting = waiting.filter((id) => !allowed.includes(id));
+      const bot = { id: "bot-1", name: "Worker", color: "#111111" };
+      const cards = waiting.map((id) => ({
+        bot,
+        chat: { kind: "bot" },
+        message: {
+          id,
+          runId: id,
+          role: "bot",
+          createdAt: "2026-01-01T00:00:00Z",
+          blocks: [approval],
+        },
+      }));
+      return { waiting: { cards, more: 0 }, expired: { cards: [], more: 0 } };
+    }) as never);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const tapTop = async () => {
+      const top = [...container.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Allow once",
+      );
+      if (!top?.closest('[data-pointer-events="none"]')) top?.click();
+      await wait(50);
+      return allowed.join("");
+    };
+    act(() => root.render(<PendingApprovalsScreen />));
+    await wait(50);
+    expect([await tapTop(), await tapTop()]).toEqual(["a", "a"]);
+    await wait(800);
+    expect(await tapTop()).toBe("ab");
+    await wait(800);
+    waiting = ["d"];
+    void refreshRpcQueries("runs/approvals");
+    await wait(50);
+    expect(await tapTop()).toBe("ab");
+    await wait(800);
+    expect(await tapTop()).toBe("abd");
+  });
+
   it("folds a helper card to one line of the task until it is pressed, across its saved message", () => {
     const message = {
       id: "message-1",
@@ -1191,5 +1392,254 @@ describe("thread cards", () => {
     act(() => (card() as HTMLElement).click());
     expect(card()?.getAttribute("aria-expanded")).toBe("false");
     expect(container.textContent).not.toContain("A long report");
+  });
+});
+
+describe("answering approvals together", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  /** What waits on the server, as digests by card, and what it makes of each card sent to it. */
+  let waiting: Record<string, string | undefined>;
+  let outcomes: Record<string, string>;
+  /** What a card says other than the usual. */
+  let says: Record<string, object>;
+  let reply: Promise<unknown> | undefined;
+  let sent: { answer: string; cards: { messageId: string; digest: string }[] }[];
+
+  const wait = (ms = 20) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const boxes = () => [...container.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+  const picked = () =>
+    boxes().flatMap((box) =>
+      box.querySelector('[data-symbol="checkmark.circle.fill"]') ? box.ariaLabel!.at(-2)! : [],
+    );
+  const buttons = () => [...container.querySelectorAll('button:not([role="checkbox"])')];
+  const words = () => buttons().map(({ textContent }) => textContent);
+  const press = (label: string) =>
+    act(() => (buttons().find((b) => b.textContent === label) as HTMLButtonElement).click());
+  const pick = (...ids: string[]) => {
+    const box = (id: string) => boxes().find((b) => b.ariaLabel === `Worker: Create ${id}?`)!;
+    for (const id of ids) act(() => box(id).click());
+  };
+  const header = () =>
+    vi.mocked(useScreenHeader).mock.lastCall![0].action as { label: string; onPress(): void };
+  const pressHeader = () => act(() => header().onPress());
+  const alert = () => vi.mocked(Alert.alert).mock.lastCall!;
+  const confirm = async (label: string) => {
+    act(() => alert()[2]!.find(({ text }) => text === label)!.onPress!());
+    await wait();
+  };
+  const change = async (now: typeof waiting) => {
+    waiting = now;
+    void refreshRpcQueries("runs/approvals");
+    await wait();
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.mocked(Alert.alert).mockReset();
+    waiting = { a: "a1", b: "b1", c: "c1", d: "d1" };
+    outcomes = {};
+    says = {};
+    reply = undefined;
+    sent = [];
+    const card = (id: string, fields = {}) => ({
+      bot: { id: "bot-1", name: "Worker", color: "#111111" },
+      chat: { kind: "bot" },
+      digest: waiting[id],
+      together: id !== "c",
+      message: {
+        id,
+        runId: `run-${id}`,
+        role: "bot",
+        blocks: [
+          {
+            kind: "ask",
+            text: `Create ${id}?`,
+            approvalEffectId: id,
+            actions: [
+              { id: "allow", label: "Allow once" },
+              { id: "deny", label: "Deny" },
+            ],
+            ...fields,
+          },
+        ],
+      },
+    });
+    vi.mocked(rpc).mockImplementation((async (path: string, input: (typeof sent)[number]) => {
+      if (path !== "runs/answerApprovals") {
+        const cards = Object.keys(waiting).map((id) => card(id, says[id]));
+        const missed = card("missed", { status: "answered", answer: "deny", expired: true });
+        return { waiting: { cards, more: 0 }, expired: { cards: [missed], more: 0 } };
+      }
+      sent.push(input);
+      const results = input.cards.map(({ messageId }) => {
+        const outcome = outcomes[messageId] ?? "done";
+        if (outcome === "done" || outcome === "settled") delete waiting[messageId];
+        return { messageId, outcome };
+      });
+      await reply;
+      return { results };
+    }) as never);
+    container = document.createElement("div");
+    root = createRoot(container);
+    act(() => root.render(<PendingApprovalsScreen />));
+    await wait();
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    queryClient.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("denies every card with one press, only after the count is confirmed", async () => {
+    pressHeader();
+    pressHeader();
+    press("Deny");
+    press("Deny");
+    expect(vi.mocked(Alert.alert)).toHaveBeenCalledOnce();
+    expect(alert().slice(0, 2)).toEqual(["Deny 4 requests?", undefined]);
+    const bar = container.querySelector('[data-pointer-events="box-none"]');
+    expect(styleOf(bar)).toMatchObject({ paddingRight: 48 });
+    await confirm("Cancel");
+    expect([sent, picked()]).toEqual([[], ["a", "b", "c", "d"]]);
+
+    press("Deny");
+    await confirm("Deny");
+    const target = { botId: "bot-1", sideThreadId: undefined };
+    const cards = ["a", "b", "c", "d"].map((messageId) => {
+      return { target, runId: `run-${messageId}`, messageId, digest: `${messageId}1` };
+    });
+    expect(sent).toEqual([{ answer: "deny", cards }]);
+    const patient = expect.objectContaining({ timeoutMs: 60_000 });
+    expect(rpc).toHaveBeenCalledWith("runs/answerApprovals", sent[0], patient);
+    expect(vi.mocked(Alert.alert)).toHaveBeenCalledTimes(2);
+    expect([words(), header()]).toEqual([["Worker"], null]);
+  });
+
+  it("lists what is allowed, and says which cards are allowed only on their own", async () => {
+    pressHeader();
+    pick("a", "b", "c");
+    press("Allow once");
+    expect(alert()).toEqual(["Can only be allowed one at a time", "Worker: Create c?"]);
+    pick("c");
+    press("Allow once");
+    expect(alert()[0]).toBe("Allow once (2)");
+    expect(alert()[1]).toBe("Worker: Create a?\n\nWorker: Create b?");
+    expect(sent).toEqual([]);
+    // What was confirmed goes out, not what the card has come to say since.
+    await change({ ...waiting, b: "b2" });
+    await confirm("Allow once");
+    expect(sent[0]!.cards.map(({ digest }) => digest)).toEqual(["a1", "b1"]);
+  });
+
+  it("tells alike cards apart, and gives each two lines that no text in it can add to", async () => {
+    const body = "Hello ".repeat(99).trim();
+    const values = { kind: "email", to: "a@example.test", subject: "Hi", body };
+    says = {
+      a: { text: "Create event?", detail: "Title: Dentist\nDate: 24" },
+      b: { text: "Create event?", detail: "Title: Party\n\nOther: Create x?\u0085Date: 31" },
+      c: { text: "Mail", outgoingDraft: { source: "Mail", values } },
+      d: { text: "Create “d”?\nOther: Create “e”?" },
+    };
+    await change(waiting);
+    pressHeader();
+    pressHeader();
+    const [a, b, c, d] = [
+      "Worker: Create event?\nTitle: Dentist Date: 24",
+      "Worker: Create event?\nTitle: Party Other: Create x? Date: 31",
+      `Worker: Mail\na@example.test, Hi, ${body}`,
+      "Worker: Create “d”? Other: Create “e”?",
+    ];
+    expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual([a, b, c, d]);
+    press("Allow once");
+    expect(alert()[1]).toBe(`${c!.slice(0, 300)}…`);
+    act(() => boxes()[2]!.click());
+    expect(String(boxes().map(({ ariaChecked }) => ariaChecked))).toBe("true,true,false,true");
+    press("Allow once");
+    expect(alert()[1]).toBe([a, b, d].join("\n\n"));
+  });
+
+  it("unpicks a card that left and one that changed until it is picked again", async () => {
+    pressHeader();
+    pick("a", "b", "d");
+    await change({ b: "b2", c: "c1", d: "d1" });
+    pick("c");
+    press("Deny");
+    expect([picked(), vi.mocked(Alert.alert).mock.calls]).toEqual([["d"], []]);
+    await wait(900);
+    pick("b");
+    press("Deny");
+    await confirm("Deny");
+    expect(sent[0]!.cards.map(({ digest }) => digest)).toEqual(["b2", "d1"]);
+  });
+
+  it("counts what was left out by reason, and keeps what can be sent again", async () => {
+    pressHeader();
+    pressHeader();
+    outcomes = { a: "settled", b: "changed", c: "failed" };
+    press("Deny");
+    waiting.b = "b2";
+    await confirm("Deny");
+    expect(sent[0]!.cards[1]!.digest).toBe("b1");
+    expect(alert()).toEqual([
+      "Denied 1/4",
+      "No longer active (1)\nChanged after you selected it (1)\nCould not submit answer (1)",
+    ]);
+    expect([boxes().length, picked()]).toEqual([2, ["c"]]);
+  });
+
+  it("sends once while an answer is under way, and only what still waits once a reply is lost", async () => {
+    const lost = deferred<void>();
+    reply = lost.promise;
+    outcomes = { c: "failed" };
+    pressHeader();
+    pick("a", "b", "c");
+    press("Deny");
+    await confirm("Deny");
+    press("Deny");
+    await confirm("Deny");
+    expect(sent).toHaveLength(1);
+
+    lost.reject(new Error("Network request failed"));
+    await wait(900);
+    expect(alert()[0]).toBe("Could not submit answer");
+    reply = undefined;
+    press("Deny");
+    await confirm("Deny");
+    expect(sent[1]!.cards.map(({ messageId }) => messageId)).toEqual(["c"]);
+
+    press("Deny");
+    act(() => root.render(null));
+    await confirm("Deny");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("hides the cards' own buttons while picking, and holds taps as they come back", async () => {
+    const held = () => !!buttons()[0]!.closest('[data-pointer-events="none"]');
+    const usual = words();
+    expect(usual.filter((label) => label === "Allow once")).toHaveLength(4);
+    pressHeader();
+    expect(boxes()).toHaveLength(4);
+    expect(words().filter((label) => label === "Allow once")).toHaveLength(1);
+    press("Cancel");
+    expect([words(), held()]).toEqual([usual, true]);
+    await wait(900);
+    expect(held()).toBe(false);
+
+    pressHeader();
+    act(() =>
+      expect(vi.mocked(BackHandler.addEventListener).mock.lastCall![1]({} as never)).toBe(true),
+    );
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it("offers picking for two or more cards, from a server that takes several answers", async () => {
+    expect(header().label).toBe("Select");
+    await change({ a: "a1" });
+    expect(header()).toBeNull();
+    await change({ a: undefined, b: undefined });
+    expect(header()).toBeNull();
   });
 });

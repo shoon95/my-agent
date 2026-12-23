@@ -492,6 +492,10 @@ msgstr "{count, plural, other {#개 선택됨}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {스킬 #개}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, other {요청 #개를 거부할까요?}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, other {봇 #개를 스페이스 기본값으로 전환할까요?}}"
@@ -524,6 +528,7 @@ msgstr "{count}개월"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "{count}개 더"
@@ -1934,6 +1939,7 @@ msgstr "이번 달 AI 사용량"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -2499,6 +2505,7 @@ msgid "Approval settings…"
 msgstr "승인 설정…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -2629,6 +2636,10 @@ msgstr "봇에게 수정 요청"
 #: packages/i18n/src/vault.ts
 msgid "Ask first"
 msgstr "먼저 묻기"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Ask me one easy question about how my day went. In the same message, say that once I answer you'll sum it up in two or three lines and note anything I need to take care of tomorrow."
+msgstr "오늘 하루가 어땠는지 하나만 가볍게 물어봐 줘. 내가 답하면 두세 줄로 정리하고 내일 챙길 것도 적어 주겠다고 같이 말해 줘."
 
 #: apps/web/src/components/pages/PageAppButton.tsx
 msgid "Ask the bot questions"
@@ -3410,6 +3421,10 @@ msgstr "카메라"
 msgid "Can edit"
 msgstr "편집 가능"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "하나씩만 허용할 수 있어요"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3502,6 +3517,7 @@ msgstr "이미지를 읽을 수 없음"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3713,6 +3729,10 @@ msgstr "요금제 변경"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "서버 변경"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "고른 뒤에 내용이 바뀌었어요"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6572,6 +6592,7 @@ msgstr "중지하지 못했습니다"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "답변을 제출하지 못했습니다"
 
@@ -6718,6 +6739,7 @@ msgstr "반응을 업데이트할 수 없습니다"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "자동 실행을 업데이트하지 못했습니다"
 
@@ -7294,6 +7316,7 @@ msgstr "데이터"
 msgid "Data"
 msgstr "데이터"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -7941,6 +7964,10 @@ msgstr "표시 이름"
 msgid "DJ"
 msgstr "DJ"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "다시 하기"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "문서"
@@ -8264,6 +8291,10 @@ msgstr "이메일 인증이 필요합니다"
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Emails separated by commas"
 msgstr "쉼표로 구분한 이메일"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Emails waiting for my reply"
+msgstr "답장 못 한 메일"
 
 #: apps/mobile/lib/platform/app-version.ts
 msgid "Embedded"
@@ -8609,6 +8640,7 @@ msgstr "만료됨"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -8846,6 +8878,10 @@ msgstr "페이지 찾기"
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Find in chat"
 msgstr "채팅에서 찾기"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Find up to five emails in Gmail that arrived more than two days ago and that I haven't answered. Skip promotions and automated mail. Don't send any replies. If there are none, finish without a message."
+msgstr "Gmail에서 받은 지 이틀이 넘었는데 내가 답장하지 않은 메일을 다섯 개까지 알려 줘. 광고와 자동 메일은 빼 줘. 답장은 보내지 마. 없으면 조용히 끝내."
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
@@ -9125,6 +9161,10 @@ msgstr "봇에게 이메일 주소 부여"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "Give a friend {weeks} weeks free"
 msgstr "친구에게 {weeks}주 무료 선물하기"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Give me today's weather and air quality in three or four lines, including when it might rain or snow and what to wear. If you don't know where I live, go by the main city in my time zone for today and ask me where I am."
+msgstr "오늘 날씨와 미세먼지를 서너 줄로 알려 줘. 비나 눈이 오는 시간과 옷차림도 적어 줘. 내가 사는 동네를 모르면 오늘은 내 시간대의 대표 도시 기준으로 알려 주고, 어디에 사는지 물어봐 줘."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -9834,6 +9874,10 @@ msgstr "앱·도구 연동"
 #: apps/web/src/pages/shell/bots/meeting-speech-settings.tsx
 msgid "Internal meetings"
 msgstr "내부 회의"
+
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "마주 보고 통역"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -10590,6 +10634,14 @@ msgstr "길게 눌러 고정하거나 섹션으로 이동"
 msgid "Long press to pin, move, or silence notifications"
 msgstr "길게 눌러 고정, 이동 또는 알림 끄기"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look back on the day"
+msgstr "하루 돌아보기"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look through our chats from the past week and turn what I said I need to buy into a shopping list. Leave out anything I already bought. Don't order anything. If there's nothing to buy, finish without a message."
+msgstr "지난 한 주 대화에서 내가 사야 한다고 한 것을 모아 장보기 목록으로 정리해 줘. 이미 샀다고 한 것은 빼 줘. 주문하지는 마. 살 것이 없으면 조용히 끝내."
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: packages/i18n/src/import-need.ts
 msgid "Looks like it contains a key"
@@ -11297,6 +11349,10 @@ msgstr "다른 서비스"
 msgid "Morning briefing"
 msgstr "아침 브리핑"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Morning weather"
+msgstr "아침 날씨와 옷차림"
+
 #: apps/mobile/components/inbox/bot-reorder-list.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -11857,6 +11913,7 @@ msgstr "로컬 네트워크 IP를 찾지 못했습니다. 이 컴퓨터를 Wi-Fi
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "이미 종료된 요청입니다"
 
@@ -12269,6 +12326,7 @@ msgstr "메모"
 msgid "Notes (optional)"
 msgstr "메모 (선택 사항)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "여기에서 응답을 기다리는 항목이 없습니다."
@@ -13167,6 +13225,11 @@ msgstr "일시 정지"
 msgid "Pause {name}"
 msgstr "{name} 일시 정지"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "모든 자동 실행 멈추기"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -13800,6 +13863,10 @@ msgstr "미리 알림을 읽을까요?"
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "답변을 자동으로 읽기"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Read this week's events in Google Calendar and give me a short day-by-day overview. Point out my busiest days and the evenings I have free. Don't change any events."
+msgstr "Google 캘린더에서 이번 주 일정을 보고 요일별로 짧게 정리해 줘. 일정이 몰린 날과 비어 있는 저녁도 알려 줘. 일정은 바꾸지 마."
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Read-only files were kept."
@@ -14742,6 +14809,10 @@ msgstr "복원 중…"
 msgid "Resume notifications"
 msgstr "알림 다시 켜기"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "날짜를 정해 다시 시작하기"
+
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/profile.tsx
@@ -15523,6 +15594,7 @@ msgstr "보안 및 운영"
 msgid "Security code"
 msgstr "보안 코드"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -15985,6 +16057,10 @@ msgstr "링크 공유"
 msgid "Share Space"
 msgstr "스페이스 공유"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Share three new stories on topics I care about, each with a one-line summary and a link to the source. If you don't know my interests yet, share today's top three stories and ask what I'd like to follow."
+msgstr "내가 관심 있다고 한 주제의 새 소식을 세 개만 알려 줘. 한 줄 요약과 출처 링크를 적어 줘. 관심 주제를 모르면 오늘은 주요 소식 세 개를 알려 주고, 어떤 주제가 좋은지 물어봐 줘."
+
 #: apps/mobile/app/share.tsx
 msgid "Share to"
 msgstr "공유 대상"
@@ -16052,6 +16128,10 @@ msgstr "게스트와 공유됨"
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
 msgid "Shares its name, description, instructions, routines and skills. Chats, memory, files and connections stay private. An admin reviews it first."
 msgstr "이름, 설명, 지침, 자동 실행, 스킬을 공유합니다. 채팅, 기억, 파일, 연결은 비공개로 유지됩니다. 관리자가 먼저 검토합니다."
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Shopping list"
+msgstr "장보기 목록 정리"
 
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
@@ -16291,6 +16371,16 @@ msgstr "패스키로 로그인"
 msgid "Sign out"
 msgstr "로그아웃"
 
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}"
+msgstr "{title} 로그아웃"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}?"
+msgstr "{title}에서 로그아웃할까요?"
+
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign out anyway"
 msgstr "그래도 로그아웃"
@@ -16307,6 +16397,16 @@ msgstr "모든 계정에서 로그아웃"
 #: apps/mobile/components/lock/lock-window.tsx
 msgid "Sign out?"
 msgstr "로그아웃할까요?"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices"
+msgstr "다른 기기 모두 로그아웃"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices?"
+msgstr "다른 기기를 모두 로그아웃할까요?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -16363,6 +16463,12 @@ msgstr "서명"
 #: apps/web/src/pages/settings/AccountDataPage.tsx
 msgid "Signed in as {email}"
 msgstr "{email}(으)로 로그인됨"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/profile.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Signed-in devices"
+msgstr "로그인한 기기"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing in deletes unsent messages."
@@ -16723,6 +16829,10 @@ msgstr "{trialDays}일 무료 체험 시작"
 msgid "Start free trial"
 msgstr "무료 체험 시작"
 
+#: apps/mobile/components/routines/routine-suggestions.tsx
+msgid "Start from a suggestion"
+msgstr "추천에서 시작하기"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Start over"
@@ -16774,6 +16884,10 @@ msgstr "{count}시간 늦게 시작됨"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "{count}분 늦게 시작됨"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "다시 시작했어요"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
@@ -17439,6 +17553,10 @@ msgstr "대화 기록이 Rakazo에서 삭제됩니다."
 msgid "The unused difference is credited to your next invoice."
 msgstr "사용하지 않은 차액은 다음 청구서에 적립됩니다."
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "The week ahead"
+msgstr "이번 주 일정 미리 보기"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Their own model is cleared. You can pick one again in each bot."
 msgstr "자체 모델 설정이 해제되었습니다. 각 봇에서 다시 선택할 수 있습니다."
@@ -17969,6 +18087,10 @@ msgstr "생각 완료"
 msgid "Thread"
 msgstr "스레드"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Three stories for you"
+msgstr "관심 뉴스 세 가지"
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 msgid "Through"
@@ -18301,6 +18423,7 @@ msgstr "다시 시도"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -18414,6 +18537,11 @@ msgstr "제거"
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 msgid "Unit"
 msgstr "단위"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Unknown device"
+msgstr "알 수 없는 기기"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
@@ -18890,6 +19018,14 @@ msgstr "유휴 상태에서도 컴퓨터 사용 시간이 소모됩니다."
 #: packages/i18n/src/import-need.ts
 msgid "Uses files that are not imported"
 msgstr "가져오지 않는 파일을 사용합니다"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Gmail"
+msgstr "Gmail 사용"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Google Calendar"
+msgstr "Google 캘린더 사용"
 
 #: packages/i18n/src/import-need.ts
 msgid "Uses paths on your computer"
@@ -19749,6 +19885,10 @@ msgstr "텍스트 변환과 음성 생성을 위해 녹음과 재생하는 텍�
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "녹음은 텍스트 변환을 위해 전송되고, 재생하는 텍스트는 음성 생성을 위해 전송됩니다."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "모든 봇에서 내 자동 실행이 멈춰요. 지나간 시간과 봇이 받은 메일은 나중에도 실행하지 않아요."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

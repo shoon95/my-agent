@@ -9,6 +9,7 @@ import type { CredentialField } from "@rakazo/core";
 import {
   authErrorMessage,
   CALL_NOT_RINGING_ERROR,
+  CARD_NOT_WAITING_ERROR,
   errorCode,
   MAX_PASSWORD_LENGTH,
   MODEL_IMAGE_INPUT_ERROR,
@@ -30,6 +31,8 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
     return t`Image input is not configured for this model.`;
   if (typeof message === "string" && message.trim() === CALL_NOT_RINGING_ERROR)
     return t`This call is no longer ringing.`;
+  if (typeof message === "string" && message.trim() === CARD_NOT_WAITING_ERROR)
+    return t`No longer active`;
   if (errorCode(error) === CONNECTOR_AUTH_UNAVAILABLE)
     return t`This app needs its own sign-in setup to connect.`;
   if (errorCode(error) === MCP_OAUTH_CLIENT_REQUIRED) return t`Needs an OAuth client ID`;

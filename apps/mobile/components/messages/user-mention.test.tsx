@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UserMentionsContext, userMentionTargets } from "../../lib/messages/message-mentions";
 import { MessageCaption } from "./message-caption";
 
+vi.mock("../../lib/api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
+vi.mock("../../lib/notifications/live-notifications", () => ({ resumeLiveNotifications: vi.fn() }));
 vi.mock("react-native", () => ({
   Text: ({
     children,

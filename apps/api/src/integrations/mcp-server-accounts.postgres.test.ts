@@ -283,7 +283,8 @@ describe.skipIf(!enabled)("MCP server accounts (PostgreSQL)", () => {
       });
       expect(setupRequired).toBe(true);
       expect(replacement.oauthAuthorizationServer).toBe("https://accounts.google.com");
-      expect(replacement.name).toBe(`${parent.name} (4)`);
+      // 부모의 이름 "Inbox"는 그 계정을 가리키므로 물려받지 않는다.
+      expect(replacement.name).toBe("Gmail (3)");
       expect(replacement.accountOfId).toBe(parent.id);
       await expect(
         servers.connect({ ...request, account: { id: parent.id, editClient: true } }),
@@ -455,6 +456,38 @@ describe.skipIf(!enabled)("MCP server accounts (PostgreSQL)", () => {
       }
     }));
 
+  it("refuses a name only while an account has it, however its tools were named", () =>
+    runAsTenant(actor, async () => {
+      const rpc = client().mcp.servers;
+      const endpoint = "https://gmailmcp.googleapis.com/mcp/v1";
+      const parent = await rpc.create({
+        slug: "names",
+        name: "Gmail (개인)",
+        transport: "streamable_http",
+        endpoint,
+        headers: {},
+      });
+      const add = (name: string) => rpc.addAccount({ id: parent.id, name });
+      const work = await add("회사");
+      // 이름을 바꾸면 예전 이름은 다시 쓸 수 있고, 바꾼 계정의 도구 이름은 그대로다.
+      const old = await prisma.mcpServer.update({
+        where: { id: work.id },
+        data: { name: "예전 회사" },
+      });
+      expect(old.slug).toBe(work.slug);
+      const added = [work, await add("회사"), await add("회사2"), await add("학교2")];
+      expect(new Set(added.map((server) => server.slug)).size).toBe(4);
+      for (const name of ["회사", " 회사2 ", "예전 회사", "개인"])
+        await expect(add(name)).rejects.toThrow(/name already exists/);
+      // 같은 이름으로 동시에 두 번 눌러도 계정은 하나만 는다.
+      const twice = await Promise.allSettled([add("동호회"), add("동호회")]);
+      expect(twice.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+      expect(await prisma.mcpServer.count({ where: { accountOfId: parent.id } })).toBe(5);
+      await prisma.mcpServer.deleteMany({
+        where: { OR: [{ id: parent.id }, { accountOfId: parent.id }] },
+      });
+    }));
+
   it("adds an account with the server's address and bots but its own client and tool names", () =>
     runAsTenant(actor, async () => {
       const rpc = client();
@@ -494,7 +527,7 @@ describe.skipIf(!enabled)("MCP server accounts (PostgreSQL)", () => {
       expect(work).toMatchObject({
         accountOfId: gmail.id,
         name: "Gmail (Work)",
-        slug: "gmail-work",
+        slug: expect.stringMatching(/^gmail-work-[0-9a-f]{8}$/),
         endpoint: gmail.endpoint,
         oauthClientId: "work-client",
         allBots: false,
@@ -504,7 +537,7 @@ describe.skipIf(!enabled)("MCP server accounts (PostgreSQL)", () => {
         { botId: botIds[0], allowAllTools: false, allowedTools: ["search"] },
       ]);
       const rules = await prisma.actionApprovalRule.findMany({
-        where: { createdByUserId: actor.userId, matchValue: "mcp__gmail-work__send_email" },
+        where: { createdByUserId: actor.userId, matchValue: `mcp__${work.slug}__send_email` },
       });
       expect(rules).toMatchObject([{ effect: "require_approval", spaceId: actor.spaceId }]);
       // An account of an account would read as "Gmail (Work) (Home)"; it belongs to the server.
@@ -529,8 +562,8 @@ describe.skipIf(!enabled)("MCP server accounts (PostgreSQL)", () => {
       await prisma.capabilityInstall.delete({ where: { id: plugin.id } });
       // Removing the server leaves its accounts as servers of their own.
       await rpc.mcp.servers.remove({ id: gmail.id });
-      const [left] = await rpc.mcp.servers.list();
-      expect(left).toMatchObject({ id: work.id, accountOfId: null });
+      const left = (await rpc.mcp.servers.list()).find((server) => server.id === work.id);
+      expect(left).toMatchObject({ name: "Gmail (Work)", accountOfId: null });
     }));
 
   it("keeps an account where its server is, with its own header and a client saved with it", () =>
@@ -1113,7 +1146,7 @@ describe.skipIf(!enabled)("MCP server accounts (PostgreSQL)", () => {
       const spaceRules = await prisma.actionApprovalRule.findMany({
         where: {
           createdByUserId: actor.userId,
-          matchValue: { startsWith: "mcp__agenda-team__" },
+          matchValue: { startsWith: `mcp__${team.slug}__` },
         },
         select: { spaceId: true, effect: true, matchValue: true },
       });
@@ -1121,14 +1154,14 @@ describe.skipIf(!enabled)("MCP server accounts (PostgreSQL)", () => {
         {
           spaceId: otherSpaceId,
           effect: "require_approval",
-          matchValue: "mcp__agenda-team__create_event",
+          matchValue: `mcp__${team.slug}__create_event`,
         },
       ]);
       const accountRules = await prisma.userActionApprovalRule.findMany({
-        where: { userId: actor.userId, matchValue: { startsWith: "mcp__agenda-team__" } },
+        where: { userId: actor.userId, matchValue: { startsWith: `mcp__${team.slug}__` } },
         select: { effect: true, matchValue: true },
       });
-      expect(accountRules).toEqual([{ effect: "deny", matchValue: "mcp__agenda-team__share" }]);
+      expect(accountRules).toEqual([{ effect: "deny", matchValue: `mcp__${team.slug}__share` }]);
       // A batch action's block names the server it runs through, so it follows to the account.
       const actionRules = await prisma.userActionApprovalRule.findMany({
         where: { userId: actor.userId, matchKind: "connection_tool" },
