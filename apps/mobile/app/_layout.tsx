@@ -797,7 +797,7 @@ function LayoutContent() {
                       />
                       <Stack.Screen name="routines" options={glassHeaderOptions(t`Routines`)} />
                       <Stack.Screen
-                        name="routines-unused"
+                        name="routines-unused/index"
                         options={glassHeaderOptions(t`Clean up routines`)}
                       />
                       <Stack.Screen name="routine" options={glassHeaderOptions(t`Routine`)} />

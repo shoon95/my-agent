@@ -60,10 +60,14 @@ export async function openTemporaryChat(
   sideChatOfMessageId: string,
 ): Promise<{ id: string; temporaryUntil: Date }> {
   const { spaceId, userId } = actor;
-  return prisma.$transaction(async (tx) => {
+  const openOnce = async (tx: Prisma.TransactionClient) => {
     // 함께 온 요청이 같은 빈 대화를 보고, 상한을 넘지 않게 한다.
     await tx.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(${`temporary-chats:${spaceId}:${userId}`}, 0))::text AS "lock"`;
+    // 여는 동안 본 대화를 비우지 못하게 메시지를 붙잡는다. 비우기도 메시지, 임시 대화 차례로 잠근다.
+    const anchor = await tx.$queryRaw<unknown[]>`
+      SELECT id FROM messages WHERE id = ${sideChatOfMessageId} FOR KEY SHARE`;
+    if (!anchor.length) throw new IsolationError();
     const now = new Date();
     const temporaryUntil = new Date(now.getTime() + TEMPORARY_CHAT_LIFETIME_MS);
     const open = {
@@ -95,7 +99,8 @@ export async function openTemporaryChat(
       select: { id: true },
     });
     return { id, temporaryUntil };
-  }, THREAD_LOCK_TRANSACTION_OPTIONS);
+  };
+  return withTransactionRetry(() => prisma.$transaction(openOnce, THREAD_LOCK_TRANSACTION_OPTIONS));
 }
 
 /** 가장 오래 비어 있던 대화를 닫고 지운다. 닫는 문장이 아직 비어 있는지 다시 보므로, 그새 말한 대화는 남는다. */
@@ -115,7 +120,8 @@ async function deleteLongestUnused(
       data: { temporaryClosedAt: now },
     });
     if (!count) continue;
-    await deleteEndedTemporaryChat(tx, id, now);
+    // 잠금이 엇갈리면 여는 일을 처음부터 다시 해야 하므로, 지우기만 다시 하는 함수를 쓰지 않는다.
+    await tx.thread.deleteMany({ where: { id, ...endedTemporaryChatWhere(now) } });
     return true;
   }
   return false;
@@ -138,13 +144,9 @@ export function endedTemporaryChatWhere(now = new Date()) {
  * 0행이다. 메시지, 이벤트, 작업, 실행은 외래 키로 함께 지워지고, 답하던 실행은 행이 사라진 것을
  * 알고 멈춘다.
  */
-export async function deleteEndedTemporaryChat(
-  db: Pick<Prisma.TransactionClient, "thread">,
-  id: string,
-  now: Date,
-) {
+export async function deleteEndedTemporaryChat(prisma: PrismaClient, id: string, now: Date) {
   await withTransactionRetry(() =>
-    db.thread.deleteMany({ where: { id, ...endedTemporaryChatWhere(now) } }),
+    prisma.thread.deleteMany({ where: { id, ...endedTemporaryChatWhere(now) } }),
   );
 }
 

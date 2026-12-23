@@ -481,5 +481,9 @@ describe("splitMentionText", () => {
       { text: "@Ada", target: targets[0] },
       { text: "看下" },
     ]);
+    expect(splitMentionText("x.test/@Ada @ada", targets)).toEqual([
+      { text: "x.test/@Ada " },
+      { text: "@ada", target: targets[0] },
+    ]);
   });
 });

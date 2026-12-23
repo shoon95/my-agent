@@ -15,8 +15,8 @@ import { cancelBody } from "../http/http-body.js";
 import { crossSiteCookieGet, crossSiteCookieRequest } from "../http/rpc-route.js";
 import type { RouterDeps } from "../router.js";
 import { failedOnDatabaseOutage } from "../rpc-errors.js";
-import { assertShownThread } from "../threads/chat-moved.js";
 import { assertPointUpload } from "../threads/point-chat.js";
+import { assertUploadChat } from "./artifact-audience.js";
 import { createOwnedArtifactStream, openArtifactStream } from "./artifacts.js";
 
 const ARTIFACT_PATH = "/api/artifacts";
@@ -72,7 +72,8 @@ export function mountArtifactHttpRoutes(
       : await groupRepos.getGroupTarget(actor, target.groupId!);
     const botId = "members" in owner ? owner.members[0]?.bot.id : owner.id;
     if (!botId) throw new IsolationError();
-    assertShownThread({ threadId: owner.thread?.id ?? "" }, expectedThreadId);
+    const upload = { botId, groupId: target.groupId, expectedThreadId };
+    await assertUploadChat(deps.prisma, actor, upload, owner.thread?.id);
     return botId;
   }
 

@@ -394,7 +394,7 @@ export function ComposeMailDialog({
             {mailboxes.length > 1 ? (
               <Field>
                 <FieldLabel>
-                  <Trans>From</Trans>
+                  <Trans context="sender">From</Trans>
                 </FieldLabel>
                 <OptionSelect
                   value={mailboxId}
@@ -408,7 +408,7 @@ export function ComposeMailDialog({
             ) : null}
             <Field>
               <FieldLabel>
-                <Trans>To</Trans>
+                <Trans context="recipient">To</Trans>
               </FieldLabel>
               <Input
                 value={toRaw}

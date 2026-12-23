@@ -190,8 +190,12 @@ function staysInMemory(scope: ComposerDraftScope): boolean {
 // Only failed writes and drafts kept off the disk live here. A successful write discards the copy.
 const unsavedDrafts = new Map<string, { draft: ComposerDraft; legacy?: ComposerDraftScope }>();
 
-function draftKey({ apiBase, userId, threadKey }: ComposerDraftScope) {
-  return JSON.stringify([apiBase, userId, threadKey]);
+/**
+ * 곁가지인지도 열쇠에 넣는다. 넣지 않으면 같은 번호를 본 대화로 열었을 때 곁가지의 글이 나오고,
+ * 메모리에만 두던 임시 대화의 글이 본 대화의 초안으로 디스크에 적힌다.
+ */
+function draftKey({ apiBase, userId, threadKey, sideThreadId }: ComposerDraftScope) {
+  return JSON.stringify([apiBase, userId, threadKey, Boolean(sideThreadId)]);
 }
 
 /** Same record as the web binding record; bindings that no longer match the text are dropped. */

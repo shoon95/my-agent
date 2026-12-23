@@ -128,4 +128,6 @@ it("closes from Done", () => {
 
   act(() => container.querySelector("button")?.click());
   expect(onClose).toHaveBeenCalledOnce();
+  render(null);
+  expect(container.innerHTML).toBe("");
 });

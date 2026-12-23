@@ -1,6 +1,10 @@
-/** The composer key for a chat: one bot's chat or a group's. */
-export function composerDraftKey(target: { botId: string } | { groupId: string }): string {
-  return "botId" in target ? `bot:${target.botId}` : `group:${target.groupId}`;
+/** The composer key for a chat: one bot's chat, a side chat opened from it or a group's. */
+export function composerDraftKey(
+  target: { botId: string; sideThreadId?: string } | { groupId: string },
+): string {
+  return "botId" in target
+    ? chatThreadKey(`bot:${target.botId}`, target.sideThreadId)
+    : `group:${target.groupId}`;
 }
 
 /** Where a chat's unsent words wait: the chat key narrowed to the thread on screen. */

@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { createRouterClient } from "@orpc/server";
+import { LocalArtifactStore, readPublicTask } from "@rakazo/adapters";
+import type { MessageBlock } from "@rakazo/contracts";
 import {
+  BACKGROUND_HELPER_TRIGGER,
   ClientError,
   TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
   TEMPORARY_CHAT_CLI_MODEL_ERROR,
 } from "@rakazo/core";
+import { createSealedBoxKey } from "@rakazo/core/node/sealed-box";
 import type { PrismaClient } from "@rakazo/db";
 import {
   accountPreferencesChangesScope,
@@ -18,16 +25,22 @@ import {
   runAsTenant,
 } from "@rakazo/db";
 import { getLogContext, OMIT_CONTENT, runWithLogContext } from "@rakazo/logging";
+import { Hono } from "hono";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { mountArtifactHttpRoutes } from "../content/artifact-routes.js";
 import { createOwnedArtifact } from "../content/artifacts.js";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { listPendingApprovals } from "./pending-approvals.js";
 import { sendThreadMessage } from "./thread-dispatch.js";
 import { reactToThreadMessage } from "./thread-reactions.js";
 import { resolveThreadTarget } from "./thread-target.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const enabled = process.env.VERIFY_DATABASE === "1" && Boolean(databaseUrl);
+
+const DOT_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
   let prisma: PrismaClient;
@@ -62,6 +75,21 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     await system.user.deleteMany({ where: { id: userId } });
   });
 
+  const signIn = (artifacts?: LocalArtifactStore) => {
+    const { userId, spaceId } = identity;
+    const actor = { userId, spaceId, email: "btw@example.test", isDeploymentOwner: false };
+    const deps = {
+      prisma,
+      artifacts,
+      env: { webOrigin: "http://localhost:5173", defaultProvider: "fake", defaultModel: "fake" },
+      events: { notify: async () => {} },
+    } as unknown as RouterDeps;
+    const client = createRouterClient(createRouter(deps), { context: { actor } });
+    const app = new Hono();
+    mountArtifactHttpRoutes(app, deps, async () => actor, deps.env as never);
+    return { actor, app, threads: client.threads, artifacts: client.artifacts };
+  };
+
   it("isolates side messages and deletes them with their anchor", async () => {
     const { spaceId, userId, botId, threadId } = identity;
     await system.message.createMany({
@@ -87,12 +115,7 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     const before = await system.message.findMany({ where: { threadId }, orderBy: { seq: "asc" } });
     const eventsBefore = await system.event.count({ where: { threadId } });
 
-    const actor = { userId, spaceId, email: "btw@example.test", isDeploymentOwner: false };
-    const router = createRouter({
-      prisma,
-      env: { webOrigin: "http://localhost:5173", defaultProvider: "fake", defaultModel: "fake" },
-    } as unknown as RouterDeps);
-    const { threads } = createRouterClient(router, { context: { actor } });
+    const { actor, threads } = signIn();
     const start = { botId, messageId: before[1]!.id, clientNonce: randomUUID() };
     const side = await threads.startSideChat(start);
     expect(await threads.startSideChat(start)).toEqual(side);
@@ -210,6 +233,25 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(await system.message.count({ where: { threadId: id } })).toBe(1);
     const list = () => threads.sideChats({ botId, temporary: true });
     expect(await list()).toHaveLength(1);
+    // 작업 번호로 읽는 답도 대화와 함께 사라진다. 승인 카드는 열려 있을 때도 목록에 없다.
+    const run = await system.run.findFirstOrThrow({ where: { threadId: id } });
+    await system.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+    const effect = { spaceId, runId: run.id, kind: "open_url", request: {} };
+    await system.externalEffect.create({
+      data: { ...effect, idempotencyKey: randomUUID(), status: "intended" },
+    });
+    const actions = ["allow", "deny"].map((id) => ({ id, label: id }));
+    const card = { kind: "ask", text: "Allow?", approvalEffectId: "effect", actions };
+    await system.message.create({
+      data: { threadId: id, seq: 1, role: "bot", botId, runId: run.id, blocks: [card] },
+    });
+    const cards = { prisma, env: { approvalCardKey: "test" } } as never;
+    const shown = () =>
+      runAsTenant(actor, async () => [
+        (await listPendingApprovals(cards, actor)).waiting.cards.length,
+        Boolean(await readPublicTask(prisma, { taskId: run.taskId, userId, spaceId })),
+      ]);
+    expect(await shown()).toEqual([0, true]);
 
     for (const ended of [
       { temporaryUntil: new Date() },
@@ -218,6 +260,7 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
       await mark(ended);
       await expect(resolve()).rejects.toBeInstanceOf(IsolationError);
       expect(await list()).toEqual([]);
+      expect(await shown()).toEqual([0, false]);
     }
   });
 
@@ -382,5 +425,140 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(await sent).toBeInstanceOf(IsolationError);
     const left = { where: { spaceId }, select: { id: true } };
     expect(await system.thread.findMany(left)).toEqual([{ id: threadId }]);
+  });
+
+  it("takes files in the person's own side chat only, and none in a temporary chat", async () => {
+    const { userId, spaceId, botId, threadId } = identity;
+    const root = await mkdtemp(path.join(tmpdir(), "side-chat-files-"));
+    try {
+      const anchor = await system.message.create({
+        data: { threadId, seq: 0, role: "bot", botId, blocks: [{ kind: "text", text: "Draft." }] },
+      });
+      const { app, threads, artifacts } = signIn(new LocalArtifactStore(root));
+      const open = async () =>
+        (await threads.startSideChat({ botId, messageId: anchor.id, clientNonce: randomUUID() }))
+          .id;
+      const create = async (expectedThreadId: string) => {
+        const { id } = await artifacts.create({
+          botId,
+          expectedThreadId,
+          name: "dot.png",
+          mimeType: "image/png",
+          contentBase64: DOT_PNG,
+        });
+        return id;
+      };
+      const stream = async (expectedThreadId: string) => {
+        const query = new URLSearchParams({ botId, expectedThreadId, mimeType: "text/plain" });
+        const response = await app.request(`/api/artifacts?${query}`, {
+          method: "POST",
+          headers: { "content-type": "application/octet-stream", "x-rakazo-file-name": "a.txt" },
+          body: "notes",
+        });
+        const { id } = (await response.json()) as { id?: string };
+        return id ?? response.status;
+      };
+      const side = await open();
+      const picture = await create(side);
+      const markUp = async (expectedThreadId: string) => {
+        const { id } = await artifacts.markUp({
+          botId,
+          expectedThreadId,
+          artifactId: picture,
+          marks: [{ kind: "pin", at: [0.5, 0.5] }],
+          clientNonce: randomUUID(),
+        });
+        return id;
+      };
+      const made = [picture, await stream(side), await markUp(side)] as string[];
+      const rows = await system.artifact.findMany({ where: { id: { in: made } } });
+      expect(rows.map(({ memberUserId }) => memberUserId)).toEqual([userId, userId, userId]);
+
+      const temporary = await open();
+      await system.thread.update({
+        where: { id: temporary },
+        data: { temporaryUntil: new Date(Date.now() + 60_000) },
+      });
+      const others = await open();
+      const otherId = randomUUID();
+      await system.user.create({
+        data: { id: otherId, name: "Other", email: `${otherId}@example.test` },
+      });
+      await system.thread.update({ where: { id: others }, data: { memberUserId: otherId } });
+      const moved = { code: "CHAT_MOVED" };
+      for (const chat of [temporary, others]) {
+        await expect(create(chat)).rejects.toMatchObject(moved);
+        await expect(markUp(chat)).rejects.toMatchObject(moved);
+        expect(await stream(chat)).toBe(409);
+      }
+      // With private chats, a file for the temporary chat would pass for the person's own.
+      await system.bot.update({ where: { id: botId }, data: { conversationMode: "private" } });
+      expect(await stream(temporary)).toBe(409);
+      await expect(create(temporary)).rejects.toMatchObject(moved);
+      await system.user.delete({ where: { id: otherId } });
+      expect(await system.artifact.count({ where: { spaceId } })).toBe(made.length);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("answers a question and stops a helper from the side chat their cards are in", async () => {
+    const { spaceId, userId, botId, threadId } = identity;
+    const anchor = await system.message.create({
+      data: { threadId, seq: 0, role: "bot", botId, blocks: [{ kind: "text", text: "Draft." }] },
+    });
+    const { threads } = signIn();
+    const side = await threads.startSideChat({
+      botId,
+      messageId: anchor.id,
+      clientNonce: randomUUID(),
+    });
+    const owned = { spaceId, botId, threadId: side.id, userId, status: "running" as const };
+    const task = await system.task.create({ data: { ...owned, prompt: "Send it" } });
+    const run = await system.run.create({
+      data: { ...owned, taskId: task.id, trigger: "user", startedAt: new Date() },
+    });
+    const question: MessageBlock = {
+      kind: "tool_question",
+      question: { source: "Mail", message: "Send it?", fields: [] },
+      status: "pending",
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      publicKey: createSealedBoxKey().publicKey,
+    };
+    const card = await system.message.create({
+      data: {
+        threadId: side.id,
+        botId,
+        runId: run.id,
+        seq: 0,
+        role: "bot",
+        blocks: [question],
+      },
+    });
+    const answer = { botId, messageId: card.id, action: "decline" as const };
+    // The bot's own chat holds no such card.
+    await expect(threads.answerToolQuestion(answer)).rejects.toMatchObject({ code: "CONFLICT" });
+    await threads.answerToolQuestion({ ...answer, sideThreadId: side.id });
+    expect((await threads.get({ botId, sideThreadId: side.id })).messages[0]?.blocks).toMatchObject(
+      [{ kind: "tool_question", status: "declined" }],
+    );
+
+    // So does Stop on a helper it started.
+    const helper = await system.run.create({
+      data: {
+        ...owned,
+        threadId: (await system.thread.create({ data: { spaceId, userId, helperBotId: botId } }))
+          .id,
+        taskId: task.id,
+        trigger: BACKGROUND_HELPER_TRIGGER,
+        sourceMessageId: card.id,
+      },
+    });
+    const status = async () =>
+      (await system.run.findUniqueOrThrow({ where: { id: helper.id } })).status;
+    await threads.stopHelper({ botId, messageId: card.id });
+    expect(await status()).toBe("running");
+    await threads.stopHelper({ botId, sideThreadId: side.id, messageId: card.id });
+    expect(await status()).toBe("cancelled");
   });
 });
