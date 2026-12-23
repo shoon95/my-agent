@@ -1908,6 +1908,37 @@ describe("thread cards", () => {
     laidOut([256]);
     expect(words()).toEqual(["모두 보기: URL", ...answers]);
 
+    // What the other person gets to know stays in sight, however long it is.
+    act(() => root.render(null));
+    const told = [say("seesFreeTimes"), say("tellsDecline")];
+    const asked = joinWords(
+      [...told, row(say("date"), "Mon"), row(say("meetingLength"), "1")],
+      "\n",
+    );
+    const asks = { ...approval, detail: asked.text, words: { detail: asked.marks } };
+    show(asks);
+    const box = () => {
+      const { maxHeight, overflow } = styleOf(
+        [...container.querySelectorAll("div")].find(
+          (view) => (styleOf(view) as { flexWrap?: string }).flexWrap,
+        )!.parentElement,
+      ) as { maxHeight?: number; overflow?: string };
+      return [maxHeight, overflow];
+    };
+    laidOut([400, 20, 20]);
+    expect([words(), box()]).toEqual([
+      ["모두 보기 (2): 날짜, 약속 길이", ...answers],
+      [400, "hidden"],
+    ]);
+    laidOut([200, 50, 20]);
+    expect([words()[0], box()]).toEqual(["모두 보기: 약속 길이", [852 * 0.3, "hidden"]]);
+    show({ ...asks, status: "answered", answer: "allow" });
+    act(() => container.querySelector("button")!.click());
+    expect(container.textContent).toContain(
+      "상대에게 내 달력의 빈 시간이 몇 개 보일 수 있어요.\n이틀 안에 이 사람의 부탁을 거절했다면,",
+    );
+    act(() => root.render(null));
+
     show({ ...block, status: "answered", answer: "allow" });
     act(() => container.querySelector("button")!.click());
     expect(drawn()).toEqual(expect.arrayContaining([...inside, ["Kim", 0]]));

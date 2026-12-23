@@ -1,4 +1,4 @@
-import { canAskForDays, errorCode, personNameLine, roomToMeet } from "@rakazo/core";
+import { canAskForDays, errorCode, personNameLine, roomToMeet, say } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { connectedPeople, requestPersonMatch } from "@rakazo/db";
 import { z } from "zod";
@@ -8,7 +8,8 @@ import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
 import type { ToolRequest } from "../runs/tools/run-tool-request.js";
 import { refusal } from "../runs/turn/tool-refusal.js";
-import { cardName } from "../tools/fleet/fleet-fields.js";
+import type { CardValues } from "../tools/fleet/fleet-fields.js";
+import { fleetCard } from "../tools/fleet/fleet-fields.js";
 import type { SharedTimeRefusal } from "./shared-time.prompt.js";
 import {
   SHARED_TIME_ARGS_ERROR,
@@ -109,36 +110,45 @@ export async function prepareSharedTime(
   if (refused) return refusal("shared_time_days", SHARED_TIME_REFUSALS[refused]);
   request.args = { ...asked, connection: person.linkId, hours: hoursKey(person), told: telling };
   request.effectRequest = request.args;
-  request.fleetSummary = sharedTimeCard(asked, person, telling);
+  request.fleetSummary = sharedTimeCard(asked, person, telling, ctx.secrets);
   return undefined;
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0];
 const clock = (minute: number) =>
   [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, "0")).join(":");
 
-function sharedTimeCard(asked: Asked, side: Side, telling: boolean): FleetCardSummary {
-  const { from_day, days, minutes } = asked;
+/** 날짜와 시각은 앱이 읽어 앱 언어로 쓴다. 알리는 말은 먼저 둔다. 앱은 그 줄을 접지 않는다. */
+function sharedTimeCard(
+  asked: Asked,
+  side: Side,
+  telling: boolean,
+  secrets: string[],
+): FleetCardSummary {
+  const { person, from_day, days, minutes } = asked;
   const dayText = (after: number) => {
     const day = new Date(from_day);
     day.setUTCDate(day.getUTCDate() + after);
     return `${WEEKDAYS[day.getUTCDay()]} ${day.toISOString().slice(0, 10)}`;
   };
-  const when = days === 1 ? dayText(0) : `${dayText(0)} – ${dayText(days - 1)}`;
-  const shown = WEEKDAYS.filter((_, day) => side.days.includes(day));
-  const weekdays = shown.length === 7 ? "every day" : shown.join(", ");
-  return {
-    title: `Ask ${cardName(asked.person)} for a shared time?`,
-    lines: [
-      `${when} · ${minutes} minutes`,
-      `Within the days and hours you show them: ${weekdays} ${clock(side.startMinute)}–${clock(side.endMinute)}. Days and hours are in the ${side.timeZone} time zone.`,
-      "They may see a few times when your calendar is free.",
-      ...(telling
-        ? ["There is little time to choose from, so they could guess most of your schedule then."]
-        : []),
-      "If you declined their request in the last two days, they will be able to tell.",
-    ],
-  };
+  const { timeZone } = side;
+  const when =
+    days === 1
+      ? say("oneDay", dayText(0), timeZone)
+      : say("someDays", dayText(0), dayText(days - 1), timeZone);
+  const shown = FROM_MONDAY.filter((day) => side.days.includes(day)).map((day) => WEEKDAYS[day]);
+  const weekdays = shown.length === 7 ? "Every day" : shown.join(", ");
+  const hours = say("weekHours", weekdays, clock(side.startMinute), clock(side.endMinute));
+  const rows: CardValues = [
+    ["date", when],
+    ["meetingLength", say("minutes", String(minutes))],
+    // 어느 시간대인지 모르면 시각을 잘못 읽으므로 한 줄에 둔다.
+    ["shownHours", hours, ` (${timeZone})`],
+  ];
+  const { title, lines } = fleetCard("askForTime", ["to", person], rows, secrets).summary;
+  const warnings = [say("seesFreeTimes"), say("tellsDecline")];
+  return { title, lines: [...(telling ? [say("tellsSchedule")] : []), ...warnings, ...lines] };
 }
 
 /** 승인을 이어 갈 때 봇에게 다시 보이는 부탁. 봇이 적은 것만 남긴다. */
