@@ -124,7 +124,7 @@ export class FakeSandboxProvider implements SandboxProvider {
       yield { type: "exit", code: value === undefined ? 1 : 0 };
       return;
     }
-    if (/^(rm|find .* rm) /.test(request.argv.join(" "))) {
+    if (/^(rm|find .* -exec rm) /.test(request.argv.join(" "))) {
       const [program, folder] = request.argv;
       const named = `${folder}/${request.argv[request.argv.indexOf("-name") + 1]}`;
       const removed = normalizeWorkspacePath(program === "find" ? named : request.argv.at(-1)!);
