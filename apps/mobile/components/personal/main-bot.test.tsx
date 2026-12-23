@@ -92,6 +92,7 @@ let me: { userId: string; spaceId: string; mainBotId?: string | null };
 /** The bots whose mail and schedule check is on, for me and for another member of their Space. */
 let reviewing: Set<string>;
 let theirs: Set<string>;
+/** The accounts connected in Work. Every other Space has only the first. */
 let accounts: string[];
 let prompt: string;
 let root: Root;
@@ -134,7 +135,8 @@ beforeEach(() => {
     if (proc === "mcp/servers/list") {
       const endpoint = "https://gmailmcp.googleapis.com/mcp/v1";
       const connected = { endpoint, enabled: true, oauthStatus: "connected", createdAt: "" };
-      return accounts.map((name) => ({ id: name, slug: name, name, ...connected }));
+      const here = space === "work" ? accounts : accounts.slice(0, 1);
+      return here.map((name) => ({ id: name, slug: name, name, ...connected }));
     }
     throw new Error(proc);
   });
@@ -312,6 +314,14 @@ it("does not start a check while another Space's cannot be read", async () => {
   await open(GoogleConnections);
   expect(button("하루 네 번 확인하기")?.disabled).toBe(true);
   expect(host.textContent).toContain("루틴 상태를 확인할 수 없어요");
+});
+
+it("turns off a running check while another Space's cannot be read", async () => {
+  reviewing = new Set(["mine"]);
+  failing("routines/listForMentions");
+  await open(GoogleConnections);
+  await press("자동 확인 끄기");
+  expect(reviewing.size).toBe(0);
 });
 
 it("saves the bot tapped, and says what stays behind and what a shared Space costs", async () => {
