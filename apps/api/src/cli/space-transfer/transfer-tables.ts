@@ -328,6 +328,10 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   person_links: { skip: PERSON_LINK, count: `"userAId" = ANY($2) OR "userBId" = ANY($2)` },
   person_link_sides: { skip: PERSON_LINK, count: OWN },
   person_blocks: { skip: PERSON_LINK, count: OWN },
+  person_matches: {
+    skip: PERSON_LINK,
+    count: `"requesterId" = ANY($2) OR "recipientId" = ANY($2)`,
+  },
   // The numbers belong to the source deployment's phone account, and each call to one of them.
   phone_lines: { skip: "phone numbers belong to the source deployment", ...leftWith(IN_SPACES) },
   phone_calls: { skip: "phone numbers belong to the source deployment", ...leftWith(IN_SPACES) },

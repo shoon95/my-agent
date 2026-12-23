@@ -172,6 +172,8 @@ model User {
   personLinksB                PersonLink[]                 @relation("PersonLinkB")
   personBlocks                PersonBlock[]                @relation("PersonBlockOwner")
   personBlockedBy             PersonBlock[]                @relation("PersonBlocked")
+  personMatchesSent           PersonMatch[]                @relation("PersonMatchRequester")
+  personMatchesReceived       PersonMatch[]                @relation("PersonMatchRecipient")
 
   @@unique([email])
   @@map("user")
@@ -1237,6 +1239,7 @@ model PersonLink {
   /// pending(초대한 사람의 확인을 기다림) 또는 active.
   status    String
   sides     PersonLinkSide[]
+  matches   PersonMatch[]
 
   @@unique([userAId, userBId])
   @@index([userBId])
@@ -1273,6 +1276,37 @@ model PersonBlock {
   @@unique([userId, blockedUserId])
   @@index([blockedUserId])
   @@map("person_blocks")
+}
+
+/// 함께 비는 시간을 찾자는 요청. 보낸 사람은 이 행을 읽지 못한다(후보와 거절이 들어 있다).
+model PersonMatch {
+  id          String      @id @default(cuid())
+  /// 끊으면 비고, 그때부터 아무도 이 요청을 찾지 못한다. 행은 하루 상한을 세려고 남는다.
+  linkId      String?
+  link        PersonLink? @relation(fields: [linkId], references: [id], onDelete: SetNull)
+  requesterId String
+  requester   User        @relation("PersonMatchRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User        @relation("PersonMatchRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  /// 보낸 사람 쪽 시간대의 첫날(YYYY-MM-DD).
+  fromDay     String
+  days        Int
+  minutes     Int
+  /// sent, offered, declined(고르지 않고 거절), withdrawn(골랐다가 거둠), cancelled(보낸 사람이 그만둠).
+  status      String      @default("sent")
+  /// 후보를 뽑은 횟수. 하나도 없던 것도 센다.
+  round       Int         @default(0)
+  /// 받은 사람에게 보인 후보.
+  slots       DateTime[]
+  /// 받은 사람이 고른 시각. 이것만 보낸 사람에게 간다.
+  offered     DateTime[]
+  sentAt      DateTime
+  expiresAt   DateTime
+
+  @@index([linkId])
+  @@index([requesterId, sentAt])
+  @@index([recipientId])
+  @@map("person_matches")
 }
 
 model DeploymentSettings {

@@ -68,6 +68,7 @@ export * from "./pages/page-collaboration.js";
 export * from "./pages/page-images.js";
 export * from "./pages/page-reader-state.js";
 export * from "./people/person-links.js";
+export * from "./people/person-matches.js";
 export * from "./runs/cancel-runs.js";
 export * from "./runs/chat-holding-runs.js";
 export * from "./runs/expire-stuck-run.js";
