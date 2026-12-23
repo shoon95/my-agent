@@ -79,6 +79,7 @@ import {
   listRoutinesDto,
   manualRoutineInstructions,
   nextRoutineDate,
+  ROUTINE_LIST_ORDER,
   routineNextRunAt,
   routineRowData,
   routineRunNowTarget,
@@ -305,13 +306,16 @@ export function routinesRoutes(ctx: RouterContext) {
             spaceId: actor.spaceId,
             AND: [routineActorVisibleWhere(actor.userId)],
           },
+          orderBy: ROUTINE_LIST_ORDER,
         });
         const botOwners = new Map(bots.map((bot) => [bot.id, bot.userId]));
         const views = await routineViews(deps, actor, rows, botOwners);
-        return bots.map((bot) => ({
-          botId: bot.id,
-          routines: views.filter((routine) => routine.botId === bot.id),
-        }));
+        return [...new Set(input.botIds)]
+          .filter((botId) => botOwners.has(botId))
+          .map((botId) => ({
+            botId,
+            routines: views.filter((routine) => routine.botId === botId),
+          }));
       }),
       history: authed.routines.history.handler(async ({ context, input }) =>
         listRoutineRuns(deps.prisma, context.actor, input.routineId, input.before, input.limit),
