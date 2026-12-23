@@ -3,6 +3,7 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
+import { homeWidget } from "../native/home-widget";
 import { setAppLocked, subscribeAppState } from "../platform/app-foreground";
 import type { AppLock, AuthResult, LockChoice, LockEvent } from "./lock-state";
 import { isClosed, LOCK_DELAYS, nextLock } from "./lock-state";
@@ -133,7 +134,11 @@ export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
     if (result !== "ok" && !(result === "noScreenLock" && choice === "off")) return result;
   }
   if (choice === "off") await SecureStore.deleteItemAsync(APP_LOCK_KEY);
-  else await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
+  else {
+    // 홈 화면 위젯의 일정 제목을 먼저 지운다. 저장한 직후 앱이 꺼져도 잠금을 켠 폰에 남지 않는다.
+    await homeWidget?.clear();
+    await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
+  }
   await cover?.setEnabled(choice !== "off");
   dispatch({ type: "set", choice });
   return "ok";

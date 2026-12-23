@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
+import com.rakazo.homewidget.HomeWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -160,9 +161,10 @@ class RakazoNotificationService : Service() {
               immediate += run to attentionCopy(copyContext, run)
             }
             persistCompleted(seeded)
+            val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
+            HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to it.botId })
             if (settings.needsAttention) {
-              active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
-                .filter { it.notificationsEnabled }
+              waiting.filter { it.notificationsEnabled }
                 .filter { alertedAttention.add("${it.runId}:${it.status}") }
                 .forEach { immediate += it to attentionCopy(copyContext, it) }
             }
@@ -216,7 +218,7 @@ class RakazoNotificationService : Service() {
         cadence.success()
       } catch (error: ApiException) {
         if (error.status == 401) {
-          stopIfCurrent(generation)
+          runIfCurrent(generation) { HomeWidget.clear(this); stop() }
           return
         }
         cadence.failure()

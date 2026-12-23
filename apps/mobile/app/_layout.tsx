@@ -90,6 +90,7 @@ import { loadComposerEnterToSendPreference } from "../lib/composer/composer-ente
 import { loadComposerModelPickerPreference } from "../lib/composer/composer-model-picker-preference";
 import { useDeviceRuntime } from "../lib/devices/device-runtime";
 import { bootstrapI18n, i18n, refreshDeviceDateFormat } from "../lib/i18n/i18n";
+import { startHomeWidget } from "../lib/inbox/home-widget";
 import { clearLastBot } from "../lib/inbox/last-bot";
 import { invalidateHomeBotsForSpace, publishHomeBots } from "../lib/inbox/publish-home-bots";
 import { clearSavedChats } from "../lib/inbox/saved-chats";
@@ -423,6 +424,10 @@ function LayoutContent() {
   useEffect(() => {
     if (!ready) return;
     return startIncomingCalls();
+  }, [ready, callSession]);
+  useEffect(() => {
+    if (!ready) return;
+    return startHomeWidget();
   }, [ready, callSession]);
   const pathname = usePathname();
   const floatingCall =

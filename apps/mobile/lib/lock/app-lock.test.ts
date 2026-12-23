@@ -13,6 +13,7 @@ const phone = vi.hoisted(() => ({
   leftAt: null as number | null,
   clock: 0,
   returned: () => {},
+  widgetShown: false,
 }));
 const auth = vi.hoisted(() => ({ authenticateAsync: vi.fn(), cancelAuthenticate: vi.fn() }));
 vi.mock("expo-local-authentication", () => auth);
@@ -29,6 +30,10 @@ vi.mock("expo-modules-core", () => ({
       Object.assign(phone, { covered: false, leftAt: null });
     },
     awayMs: () => (phone.leftAt === null ? null : phone.clock - phone.leftAt),
+    // 홈 화면 위젯.
+    clear: async () => {
+      phone.widgetShown = false;
+    },
   }),
 }));
 vi.mock("../platform/app-foreground", () => ({
@@ -157,6 +162,16 @@ describe("앱 잠금", () => {
     vi.resetModules();
     await (await import("./app-lock")).loadAppLock();
     expect(phone.hidesRecents).toBe(false);
+  });
+
+  it("켤 때 홈 화면 위젯의 일정 제목부터 지우고 저장한다", async () => {
+    const app = await coldStart();
+    phone.widgetShown = true;
+    app.store.setItemAsync.mockImplementationOnce(async () => {
+      expect(phone.widgetShown).toBe(false);
+    });
+    await expect(app.setAppLock("now")).resolves.toBe("ok");
+    expect(app.store.setItemAsync).toHaveBeenCalledOnce();
   });
 
   it("화면 잠금이 없거나 저장하지 못하면 켜지지 않는다", async () => {
