@@ -21,6 +21,7 @@ import {
   flatProductText,
   inferAttachmentMimeType,
   isBackgroundRunTrigger,
+  MEDIA_JOB_KIND,
   messageBlockForArtifact,
   productPhotoUrl,
   productTextLines,
@@ -47,7 +48,6 @@ import { GENERATED_IMAGE_MIME_TYPES } from "../../media/media-generation-provide
 import {
   generateMediaFromTool,
   IMAGE_EDITS_UNAVAILABLE,
-  MEDIA_JOB_KIND,
   MEDIA_UNAVAILABLE,
   VIDEO_JOB_UNAVAILABLE,
 } from "../../media/media-generation-tools.js";

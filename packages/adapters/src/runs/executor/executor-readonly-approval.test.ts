@@ -1832,6 +1832,16 @@ describe("connector read-only metadata and approval enforcement", () => {
       expect(f.execute).not.toHaveBeenCalled();
       expect(f.pauseRunForInput).not.toHaveBeenCalled();
     });
+
+    it("does not store a review's reason once clearing the chat closed the call", async () => {
+      const f = fixture({ catalog, name: "demo_send_message", autoReview: true });
+      reviewMock.mockImplementation(async () => {
+        f.effects[0]!.status = "denied";
+        return { decision: "ask", reason: "Sends the itinerary", model: "mock" };
+      });
+      await f.run();
+      expect(f.effects[0]).not.toHaveProperty("reviewReason");
+    });
   });
 
   it("catalog-load-no-card", async () => {

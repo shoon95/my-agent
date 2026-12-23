@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
   appendEvent,
   asSystem,
+  clearThread,
   createDb,
   createPendingSteeringRun,
   provisionMessagingIdentity,
@@ -528,6 +529,49 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
       enqueued,
     }).toEqual({ retries: 0, messageRuns: 0, enqueued: [] });
     await expect(sent).rejects.toBeInstanceOf(SpaceDeletionInProgressError);
+  });
+
+  it.each([
+    ["just failed", 0],
+    ["failed long ago", 24],
+  ])("a cleared chat retries a run that %s with its text or not at all", async (_, hours) => {
+    const routine = await system.routine.create({
+      data: {
+        ...identity,
+        name: "digest",
+        prompt: "digest",
+        crons: ["0 9 * * *"],
+        active: true,
+        nextRunAt: new Date(Date.now() + 24 * 60 * 60_000),
+      },
+    });
+    // What it watches is added to its instructions, and only this run has it.
+    const prompt = "digest\n\nNew since the last check: a parcel arrived";
+    const task = await system.task.create({
+      data: { ...identity, prompt, routinePromptLength: 6, status: "failed" },
+    });
+    const failed = await system.run.create({
+      data: {
+        ...identity,
+        taskId: task.id,
+        status: "failed",
+        trigger: "routine",
+        routineId: routine.id,
+        completedAt: new Date(Date.now() - hours * 60 * 60_000),
+      },
+    });
+
+    await clearThread(system, identity);
+    await testExecutor().retryRoutineRun(failed.id);
+
+    const retry = await system.run.findUnique({
+      where: { retryOfRunId: failed.id },
+      select: { status: true, task: { select: { prompt: true, routinePromptLength: true } } },
+    });
+    // Without its text it must not run as an empty turn.
+    expect(retry).toEqual(
+      hours ? null : { status: "queued", task: { prompt, routinePromptLength: 6 } },
+    );
   });
 
   function testExecutor(enqueued: string[] = []) {

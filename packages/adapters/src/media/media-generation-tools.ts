@@ -7,7 +7,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { MediaGenerationError } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
-import { messageBlockForArtifact } from "@rakazo/core";
+import { MEDIA_JOB_KIND, messageBlockForArtifact } from "@rakazo/core";
 import type { ExternalEffect, Prisma, PrismaClient } from "@rakazo/db";
 import { isUniqueViolation, readJsonColumn } from "@rakazo/db";
 import { z } from "zod";
@@ -21,7 +21,6 @@ import type { MediaSourceRecord } from "./media-sources.js";
 import type { OwnKeyMediaSpend } from "./media-spend.js";
 import type { MediaCharge } from "./media-usage.js";
 
-export const MEDIA_JOB_KIND = "media_generation_job";
 export const MEDIA_UNAVAILABLE = "Media generation is unavailable.";
 export const VIDEO_JOB_UNAVAILABLE = "Video job is unavailable.";
 export const IMAGE_EDITS_UNAVAILABLE = "The image model can't change an attached picture.";
@@ -207,8 +206,8 @@ export async function generateMediaFromTool(options: {
                 idempotencyKey: `media:${run.id}:${video ? "" : "image:"}${slot}`,
                 status: "media_submitting",
                 request: {
+                  // Not the prompt: nothing reads it back, and the chat may be cleared by now.
                   tool: options.name,
-                  prompt: input.data.prompt,
                   ...(durationSeconds === undefined ? {} : { durationSeconds, videoMicros }),
                   executionId: options.executionId,
                   ...(priced.charge ? { charge: priced.charge } : {}),

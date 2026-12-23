@@ -531,7 +531,8 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
       routinePromptSnapshot: true,
     },
   });
-  if (!task) {
+  // Clearing the chat empties the text once a retry is long due or its routine is paused.
+  if (!task?.prompt) {
     await notifyAbandonedRetry();
     return;
   }

@@ -201,7 +201,10 @@ describe("bot media tools", () => {
     }));
     const result = await generateMediaFromTool({ ...options, price: async () => ({ charge }) });
     expect(result).toMatchObject({ status: "completed" });
-    expect(externalEffect.create.mock.calls[0]?.[0].data.request).toMatchObject({ charge });
+    const { request } = externalEffect.create.mock.calls[0]![0].data;
+    expect(request).toMatchObject({ charge });
+    // A chat cleared while the price was read must not get what it asked for back.
+    expect(JSON.stringify(request)).not.toContain(options.args.prompt);
     expect(attach.mock.calls[0]?.[2].charge).toEqual({
       organizationId: "org",
       kind: "image",

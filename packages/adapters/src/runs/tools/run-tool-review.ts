@@ -200,8 +200,9 @@ export async function reviewToolCall(
       decision: applyJudgeDecision({ decision: judge.decision, consequential: gated }),
     };
     if (applied) {
-      await deps.prisma.externalEffect.update({
-        where: { id: applied.effect.id },
+      // Clearing the chat closes the call, which then keeps no reason.
+      await deps.prisma.externalEffect.updateMany({
+        where: { id: applied.effect.id, status: "intended" },
         data: {
           reviewDecision: judge.decision,
           reviewReason: judge.reason,
@@ -224,8 +225,8 @@ export async function reviewToolCall(
       ? `${checker.provider}/${checker.model}`
       : (injectedReview?.describe().id ?? "auto-review");
     if (applied) {
-      await deps.prisma.externalEffect.update({
-        where: { id: applied.effect.id },
+      await deps.prisma.externalEffect.updateMany({
+        where: { id: applied.effect.id, status: "intended" },
         data: { reviewDecision: "error", reviewReason, reviewModel },
       });
     }

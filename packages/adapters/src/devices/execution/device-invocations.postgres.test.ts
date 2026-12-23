@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { APP_USAGE_TODAY } from "@rakazo/contracts";
 import {
   asSystem,
+  clearThread,
   createDb,
   createThreadEvents,
   LocalKeyProvider,
@@ -172,6 +173,23 @@ describe.skipIf(!url)("paired phone invocations", () => {
       await system.deviceInvocation.findUniqueOrThrow({ where: { id: recorded.id } }),
     ).toMatchObject({ phase: "succeeded", result: USAGE });
     expect(jobs.cancelIn).toHaveBeenCalled();
+  });
+
+  it("keeps no answer that comes after the chat was cleared", async () => {
+    const mine = await phone();
+    const stopped = new AbortController();
+    const { effectId, answer } = await invoke(mine.id, stopped.signal);
+    const recorded = await invocation(effectId);
+    await claimDeviceWork(db.prisma, mine);
+    await runAsTenant(identity, () => clearThread(db.prisma, identity));
+    expect(await submitDeviceResult(deps, mine, recorded.id, USAGE)).toBe(false);
+    await expire(recorded.id);
+    stopped.abort();
+    await answer.catch(() => undefined);
+    expect(await effect(effectId)).toMatchObject({ status: "uncertain", result: null });
+    expect(
+      await system.deviceInvocation.findUniqueOrThrow({ where: { id: recorded.id } }),
+    ).toMatchObject({ phase: "uncertain", input: {}, result: null });
   });
 
   it("ignores a repeated or malformed answer", async () => {

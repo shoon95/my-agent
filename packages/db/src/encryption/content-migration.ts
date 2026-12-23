@@ -614,7 +614,7 @@ export async function contentEncryptionStatus(
     UNION ALL
     SELECT 'messaging_outbound', count(*), count(*) FILTER (WHERE body !~ '^rkz1:[^:]+:') FROM messaging_outbound
     UNION ALL
-    SELECT 'tasks', count(*), count(*) FILTER (WHERE prompt NOT LIKE 'rkz1:%' OR "routineScript" NOT LIKE 'rkz1:%') FROM tasks
+    SELECT 'tasks', count(*), count(*) FILTER (WHERE (prompt <> '' AND prompt NOT LIKE 'rkz1:%') OR "routineScript" NOT LIKE 'rkz1:%') FROM tasks
     UNION ALL
     SELECT 'external_messages.content', count(*), count(*) FILTER (WHERE content !~ '^rkz1:[^:]+:'
       OR "batchContext" !~ '^rkz1:[^:]+:' OR "engagementReason" !~ '^rkz1:[^:]+:' ) FROM external_messages

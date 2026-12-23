@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { bootstrapUserSpace, createDb, runAsSystem, runAsTenant } from "@rakazo/db";
+import { bootstrapUserSpace, clearThread, createDb, runAsSystem, runAsTenant } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RunContext } from "../../runs/assembly/run-context.js";
 import { userComputerGate } from "../../runs/tools/run-tools-user-computer.js";
@@ -21,7 +21,7 @@ describe.skipIf(!databaseUrl)("host computer allow in this space", () => {
   let prisma: ReturnType<typeof createDb>["prisma"];
   let userId = "";
   let organizationId = "";
-  let run: { id: string; spaceId: string; userId: string };
+  let run: { id: string; spaceId: string; userId: string; threadId: string; botId: string };
   let snapshot: HostRow | null = null;
 
   beforeAll(async () => {
@@ -88,7 +88,7 @@ describe.skipIf(!databaseUrl)("host computer allow in this space", () => {
           status: "running",
           trigger: "user",
         },
-        select: { id: true, spaceId: true, userId: true },
+        select: { id: true, spaceId: true, userId: true, threadId: true, botId: true },
       });
     });
   });
@@ -212,6 +212,12 @@ describe.skipIf(!databaseUrl)("host computer allow in this space", () => {
     const after = await readHost();
     expect(after.updatedAt.getTime()).toBeGreaterThan(approvedAt.getTime());
     expect(after.computerHostEnabledAt).toEqual(epoch);
+    expect(await gate()).toBe("allow");
+  });
+
+  it("host-approval-survives-clearing-its-chat", async () => {
+    await allowNotepad();
+    await runAsTenant(run, () => clearThread(prisma, run));
     expect(await gate()).toBe("allow");
   });
 

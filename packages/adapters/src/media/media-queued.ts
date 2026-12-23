@@ -1,6 +1,7 @@
+import { MEDIA_JOB_KIND } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { JsonColumnMismatchError, reportJsonColumnOnce, runAsSystem } from "@rakazo/db";
-import { MEDIA_JOB_KIND, savedMediaCharge } from "./media-generation-tools.js";
+import { savedMediaCharge } from "./media-generation-tools.js";
 import { MEDIA_POLL_DEADLINE_MS } from "./media-video-poll.js";
 
 /** A submission still in flight holds its price this long, so a crashed turn frees it. */
