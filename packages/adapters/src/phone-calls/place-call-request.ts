@@ -3,10 +3,16 @@ import type { CallingCode } from "@rakazo/core";
 import {
   callableNumber,
   displayPhoneNumber,
+  findSensitiveArgs,
   isKoreanNationwideNumber,
   isKoreanNumber,
+  previewLine,
+  say,
 } from "@rakazo/core";
 import { z } from "zod";
+import type { FleetCardSummary } from "../approvals/approval-ask.js";
+import { hidePrivate, MAX_APPROVAL_DETAIL_LENGTH, nameInTitle } from "../approvals/approval-ask.js";
+import { cardText, valueRow } from "../approvals/card-rows.js";
 
 const MAX_FACTS = 12;
 
@@ -41,25 +47,33 @@ export function canonicalPlaceCall(
   return { ...parsed.data, to, ...(language && { language }) };
 }
 
-/** Lines for the approval card: who is called, what for, and what it may say. */
+/** The approval card: who is called, what for, what it may say, and how the call goes. */
 export function placeCallCardSummary(
   input: PlaceCallInput,
+  secrets: string[],
   maxCallMinutes: number,
   newLine: boolean,
-) {
+): FleetCardSummary {
+  const found = findSensitiveArgs(input);
+  const shown = (text: string) => hidePrivate(text, secrets, found);
+  const rows = [
+    valueRow(say("goal"), shown(input.goal)),
+    ...(input.language ? [valueRow(say("language"), input.language)] : []),
+    ...input.facts.map(({ label, value }) =>
+      valueRow(say("mayShare", previewLine(shown(label))), shown(value)),
+    ),
+  ];
   return {
-    title: `Call ${input.name} at ${displayPhoneNumber(input.to)}?`,
+    title: say("call", nameInTitle(shown(input.name), secrets), displayPhoneNumber(input.to)),
     lines: [
       ...(isKoreanNumber(input.to) ? ["Calls South Korea. International rates may apply."] : []),
       ...(isKoreanNationwideNumber(input.to)
         ? ["A nationwide number like this one may not connect from abroad."]
         : []),
-      `Goal: ${input.goal}`,
-      ...(input.language ? [`Speaks ${input.language}`] : []),
-      ...input.facts.map((fact) => `May share ${fact.label}: ${fact.value}`),
-      "Says it is an AI assistant calling for you. The call is transcribed.",
-      `Hangs up after ${maxCallMinutes} minutes at most.`,
-      ...(newLine ? ["Sets up a phone number for your calls."] : []),
+      cardText([], [{ rows }], MAX_APPROVAL_DETAIL_LENGTH),
+      say("saysAi"),
+      say("hangsUp", String(maxCallMinutes)),
+      ...(newLine ? [say("newNumber")] : []),
     ],
     onceOnly: true,
   };

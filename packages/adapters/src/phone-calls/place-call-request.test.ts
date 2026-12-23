@@ -1,4 +1,5 @@
 import type { CallingCode } from "@rakazo/core";
+import { joinWords, say } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { selectBuiltinToolsForRun } from "../runs/tools/run-tool-selection.js";
@@ -18,6 +19,11 @@ function canonical(args: Record<string, unknown>, codes: CallingCode[]): PlaceCa
   return input;
 }
 
+function card(to: string, codes: CallingCode[], minutes: number, newLine: boolean) {
+  const summary = placeCallCardSummary(canonical({ to }, codes), [], minutes, newLine);
+  return { ...summary, lines: joinWords(summary.lines, "\n").text.split("\n") };
+}
+
 describe("a call to South Korea", () => {
   it("speaks Korean unless the bot set a language", () => {
     const input = canonical({ to: "02-2000-0000" }, KOREA);
@@ -28,19 +34,18 @@ describe("a call to South Korea", () => {
   });
 
   it("shows the country, the number as Koreans write it and the cost on the approval card", () => {
-    const card = (to: string) => placeCallCardSummary(canonical({ to }, KOREA), 5, false);
-    expect(card("+82 2-2000-0000")).toEqual({
-      title: "Call Corner Bistro at 02-2000-0000?",
+    expect(card("+82 2-2000-0000", KOREA, 5, false)).toEqual({
+      title: say("call", "Corner Bistro", "02-2000-0000"),
       lines: [
         "Calls South Korea. International rates may apply.",
         "Goal: Book a table for two at 7pm",
-        "Speaks Korean",
+        "Language: Korean",
         "Says it is an AI assistant calling for you. The call is transcribed.",
         "Hangs up after 5 minutes at most.",
       ],
       onceOnly: true,
     });
-    expect(card("1588-0000").lines[1]).toBe(
+    expect(card("1588-0000", KOREA, 5, false).lines[1]).toBe(
       "A nationwide number like this one may not connect from abroad.",
     );
   });
@@ -65,8 +70,8 @@ describe("a call to South Korea", () => {
 
 describe("a call to the US or Canada", () => {
   it("keeps its approval card", () => {
-    expect(placeCallCardSummary(canonical({ to: "(415) 555-0100" }, ["1"]), 60, true)).toEqual({
-      title: "Call Corner Bistro at (415) 555-0100?",
+    expect(card("(415) 555-0100", ["1"], 60, true)).toEqual({
+      title: say("call", "Corner Bistro", "(415) 555-0100"),
       lines: [
         "Goal: Book a table for two at 7pm",
         "Says it is an AI assistant calling for you. The call is transcribed.",
@@ -83,6 +88,7 @@ describe("place_call", () => {
     const place = vi.fn(async () => ({ ok: true }));
     const ctx = (callingCodes: CallingCode[]) =>
       ({
+        secrets: [],
         deps: {
           phoneCalls: {
             callingCodes,

@@ -1,7 +1,5 @@
-import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { PendingApproval, RpcOutput } from "@rakazo/contracts";
 import type { Href } from "expo-router";
-import { useState } from "react";
 import { rpc } from "../api/api";
 import type { ApprovalTarget } from "../cards/answer-approval";
 import { answerApproval } from "../cards/answer-approval";
@@ -60,20 +58,4 @@ export function dropWaitingApprovals(messageIds: string[]): void {
     const cards = lists.waiting.cards.filter(({ message }) => !messageIds.includes(message.id));
     return { ...lists, waiting: { ...lists.waiting, cards } };
   });
-}
-
-/** Longer than a second tap takes to follow the first. */
-const SETTLE_MS = 800;
-
-/**
- * Whether the cards have just moved, from the very render that moves them: a tap meant for a card
- * that left must not answer the one that took its place. `order` names the cards from the top.
- */
-export function useCardsMoved(order: string): boolean {
-  const [shown, setShown] = useState({ order, moved: false });
-  // Cards added below the others move none of them.
-  if (shown.order !== order)
-    setShown({ order, moved: shown.moved || !order.startsWith(shown.order) });
-  useTimeout(() => setShown({ order, moved: false }), shown.moved ? SETTLE_MS : null, order);
-  return shown.moved;
 }

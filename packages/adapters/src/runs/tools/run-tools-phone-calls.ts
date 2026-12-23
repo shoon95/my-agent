@@ -18,6 +18,7 @@ export async function preparePlaceCall(
     args: canonical,
     summary: placeCallCardSummary(
       canonical,
+      ctx.secrets,
       phoneCalls.limits.maxCallMinutes,
       await phoneCalls.needsLine(ctx.run.userId),
     ),

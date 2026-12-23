@@ -56,6 +56,9 @@ import {
   SCHEDULE_TOOL_NAMES,
 } from "../../tools/schedule-tools.js";
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
+import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
+import type { Transit } from "../../transit/transit-factory.js";
+import type { RunProviders } from "../assembly/run-context.js";
 import {
   backgroundRunToolUnavailableReason,
   computerUnavailableToolReason,
@@ -115,6 +118,8 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "list_secrets",
   "cloud_agent_status",
   "purchase_status",
+  BUS_ARRIVALS,
+  SUBWAY_ARRIVALS,
 ]);
 
 /**
@@ -259,6 +264,17 @@ export const PRIVATE_CHAT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   ...FLEET_WRITE_TOOL_NAMES,
 ]);
 
+/** 이 서버에 설정해 둔 바깥 서비스에 달린 선택지. */
+export function deploymentToolOptions(
+  services: Pick<RunProviders, "paidServices" | "credentialProxy" | "transit">,
+) {
+  return {
+    paidServicesEnabled: Boolean(services.paidServices),
+    credentialProxy: services.credentialProxy?.displayName,
+    transit: services.transit,
+  };
+}
+
 export function selectBuiltinToolsForRun(options: {
   ticketBoardEnabled?: boolean;
   calendarEnabled?: boolean;
@@ -311,6 +327,8 @@ export function selectBuiltinToolsForRun(options: {
   paidServicesEnabled?: boolean;
   /** The name of the deployment's credential proxy, when it has one. */
   credentialProxy?: string;
+  /** 이 서버가 볼 수 있는 대중교통 도착 정보. */
+  transit?: Transit;
   messagingChannelRun: boolean;
   /** Hanging up is only offered to a turn the caller spoke on a live call. */
   voiceCall?: boolean;
@@ -439,6 +457,8 @@ export function selectBuiltinToolsForRun(options: {
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.paidServicesEnabled || tool.name !== "service_call") &&
+      (options.transit?.bus || tool.name !== BUS_ARRIVALS) &&
+      (options.transit?.subway || tool.name !== SUBWAY_ARRIVALS) &&
       // Whoever approves the sign-up picks where this bot's calls go, so only the owner sees its
       // code, in a chat they are in: a routine's narration is not shown while it waits.
       ((Boolean(options.credentialProxy) && ownChatRun && options.trigger !== "routine") ||

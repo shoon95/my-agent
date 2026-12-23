@@ -12,6 +12,7 @@ import {
   emptyRoutineDraft,
   formatRoutineEnd,
   isOneShotRoutineCrons,
+  limitInputText,
   routineCanEnd,
   routineCanToggle,
   routineCopy,
@@ -20,9 +21,18 @@ import {
   wallClock,
 } from "@rakazo/core";
 import { routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+import { priceCheckText } from "@rakazo/i18n/watch-price";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { useBotEmail } from "../components/bots/bot-email";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
@@ -42,6 +52,7 @@ import {
 import { WebhookKeyButton } from "../components/thread/routine-event-row";
 import { GrowingTextInput } from "../components/ui/growing-text-input";
 import { MenuPickerMenu } from "../components/ui/menu-picker";
+import { TextFieldDialog } from "../components/ui/name-dialog";
 import { errorText } from "../lib/api/user-error";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useDateLocale } from "../lib/i18n/i18n";
@@ -69,6 +80,8 @@ import {
   useBotRoutines,
 } from "../lib/routines/routine-store";
 import { routineSuggestions, suggestedRoutineDraft } from "../lib/routines/routine-suggestions";
+import type { WatchPriceDraft } from "../lib/routines/watch-price";
+import { saveWatchPrice } from "../lib/routines/watch-price";
 
 export default function RoutineDetail() {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
@@ -175,7 +188,7 @@ export default function RoutineDetail() {
   );
 }
 
-/** What the routine does and when, with the switch first; changing it is behind Edit. */
+/** What the routine does and when, with the switch first; only a price changes outside Edit. */
 function RoutineView({
   botId,
   botName,
@@ -206,6 +219,9 @@ function RoutineView({
     onFailed: (cause) => Alert.alert(t`Could not run routine`, errorText(cause, t`Try again.`)),
   });
   const triggers = routineTriggerRows(routine, deviceTimeZone());
+  // A price watch's trigger, always the last one, gets its own row.
+  const maxPrice = routine.watch?.maxPrice;
+  const price = useWatchPriceDialog(botId);
   const webhookLabel = routineWebTriggers(routine).find(
     (trigger) => trigger.key === "webhookEnabled",
   )?.label;
@@ -301,7 +317,7 @@ function RoutineView({
         </Text>
       </View>
       <SettingsGroup label={t`When to run`}>
-        {triggers.map((trigger) => (
+        {(maxPrice ? triggers.slice(0, -1) : triggers).map((trigger) => (
           <SettingsRow
             key={trigger}
             title={trigger}
@@ -317,6 +333,16 @@ function RoutineView({
             }
           />
         ))}
+        {maxPrice ? (
+          <SettingsRow
+            key="price"
+            title={triggers.at(-1) ?? ""}
+            detail={priceCheckText(routine, dateLocale) ?? undefined}
+            chevron={editable ? "right" : undefined}
+            dimmed={price.pending}
+            onPress={editable ? () => price.open(routine) : undefined}
+          />
+        ) : null}
         {nextRun ? <SettingsRow key="next" title={t`Next run`} value={nextRun} /> : null}
         {routine.endsAt ? (
           <SettingsRow
@@ -373,8 +399,72 @@ function RoutineView({
           />
         </SettingsGroup>
       )}
+      {price.dialog}
     </>
   );
+}
+
+/**
+ * Changes only the price of a price watch. It is not part of the price's row, which goes when the
+ * watch loses its price elsewhere, so it can still say that nothing was saved.
+ */
+function useWatchPriceDialog(botId: string) {
+  const { t } = useLingui();
+  // The Android dialog's text while it is open; iOS uses the system prompt.
+  const [draft, setDraft] = useState<WatchPriceDraft | null>(null);
+  const change = useSave({
+    save: (next: WatchPriceDraft, send) => saveWatchPrice(botId, next, send),
+    onSaved: () => setDraft(null),
+    onFailed: (cause, next) => ask(next, errorText(cause, t`Could not save routine`)),
+  });
+  const titleOf = ({ shown }: WatchPriceDraft) =>
+    routineTriggerRows(shown, deviceTimeZone()).at(-1) ?? "";
+
+  /** Opens with the price typed so far, and with why it was not saved. */
+  function ask(next: WatchPriceDraft, problem?: string) {
+    if (Platform.OS !== "ios") {
+      setDraft(next);
+      return;
+    }
+    Alert.prompt(
+      titleOf(next),
+      problem,
+      [
+        { text: t`Cancel`, style: "cancel" },
+        { text: t`Save`, onPress: (text?: string) => change.run({ ...next, text: text ?? "" }) },
+      ],
+      "plain-text",
+      next.text,
+      "decimal-pad",
+    );
+  }
+
+  return {
+    pending: change.pending,
+    open: (shown: Routine) => {
+      if (change.pending || !shown.watch?.maxPrice) return;
+      change.reset();
+      ask({ shown, text: limitInputText(shown.watch.maxPrice) });
+    },
+    dialog: draft ? (
+      <TextFieldDialog
+        title={titleOf(draft)}
+        label={`${t`Amount`} (${draft.shown.watch?.maxPrice?.currency.toUpperCase()})`}
+        submitLabel={t`Save`}
+        value={draft.text}
+        error={change.error && errorText(change.error, t`Could not save routine`)}
+        saving={change.pending}
+        input={{ keyboardType: "decimal-pad", selectTextOnFocus: true }}
+        onChange={(text) => {
+          change.reset();
+          setDraft({ ...draft, text });
+        }}
+        onSubmit={(text) => change.run({ ...draft, text })}
+        // Closing does not undo a save already sent; if that one fails, the dialog comes back.
+        onClose={() => setDraft(null)}
+      />
+    ) : null,
+  };
 }
 
 /** The form for a new routine, or for one opened with Edit. Save and Cancel live in the header. */

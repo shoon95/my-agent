@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { createRouterClient } from "@orpc/server";
 import type {
   Actor,
@@ -7,7 +7,8 @@ import type {
   WaitingApproval,
 } from "@rakazo/contracts";
 import { PENDING_APPROVALS_MAX } from "@rakazo/contracts";
-import { CARD_NOT_WAITING_ERROR } from "@rakazo/core";
+import { CARD_NOT_WAITING_ERROR, say } from "@rakazo/core";
+import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { Prisma } from "@rakazo/db";
 import {
   asSystem,
@@ -314,6 +315,26 @@ describe.skipIf(!enabled)("runs.approvals (PostgreSQL)", () => {
     // Listed again, each is what its reader now sees.
     const fresh = (await waiting(me)).map(press);
     expect(await answerAll(me, "allow", fresh)).toEqual(fresh.map(() => "done"));
+  });
+
+  it("hashes the places of a card's sentences, and lists a card whose places are broken", async () => {
+    const call = { kind: "create_space", request: { name: "Trip" } };
+    const words = { text: say("createSpace", "Trip").marks };
+    for (const card of [{}, { words }, { words: { text: "broken" } }])
+      await ask("Create space “Trip”?", {}, { call, card });
+    const list = await waiting(me);
+    const stored = list.map(({ message }) => message.blocks[0] as Record<string, unknown>);
+    expect(stored.map((card) => card.words)).toEqual([undefined, words, {}]);
+    // An older server hashed the same of a card that has no places.
+    const old = { card: stored[0], ...call, batchActions: null };
+    const digest = createHmac("sha256", "key").update(stableJsonValue(old)).digest("base64url");
+    expect(list[0]!.digest).toBe(digest);
+    expect(list.map(({ together }) => together)).toEqual([true, true, true]);
+
+    const { id, blocks } = list[1]!.message;
+    const moved = [{ ...blocks[0], words: { text: [{ ...words.text[0], say: "allow" }] } }];
+    await system.message.update({ where: { id }, data: { blocks: moved } });
+    expect(await answerAll(me, "allow", list.map(press))).toEqual(["done", "changed", "done"]);
   });
 
   it("refuses the cards that answering alone refuses, and any that asks for no yes or no", async () => {

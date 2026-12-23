@@ -5,9 +5,15 @@ import { FakeSandboxProvider } from "@rakazo/adapters";
 import type { SignedInDevice } from "@rakazo/contracts";
 import { runAsSystem } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sessionCookieHeader } from "../../../../packages/testkit/src/index.js";
 import type { AppHandles } from "../app.js";
 import { createApp } from "../app.js";
+
+/** 이 답을 받은 브라우저가 다음 요청에 보내는 쿠키. */
+const sessionCookies = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
 
 const databaseUrl = process.env.VERIFY_DATABASE === "1" ? process.env.DATABASE_URL : undefined;
 const origin = "http://127.0.0.1:5173";
@@ -51,8 +57,8 @@ describe.skipIf(!databaseUrl)("ending one signed-in device", () => {
   async function owner() {
     const email = `signed-in-devices-${stamp}-${++account}@example.test`;
     const body = { email, password: "test-password-123", name: "Owner" };
-    const browser = sessionCookieHeader(await send("/api/auth/sign-up/email", "", body));
-    const phone = sessionCookieHeader(await send("/api/auth/sign-in/email", "", body, PHONE));
+    const browser = sessionCookies(await send("/api/auth/sign-up/email", "", body));
+    const phone = sessionCookies(await send("/api/auth/sign-in/email", "", body, PHONE));
     for (const [name, cookie] of Object.entries({ browser, phone })) {
       const json = { token: `ExponentPushToken[${stamp}-${account}-${name}]` };
       expect((await send("/rpc/notifications/registerPush", cookie, { json })).status).toBe(200);

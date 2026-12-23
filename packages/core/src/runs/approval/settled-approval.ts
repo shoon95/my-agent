@@ -5,10 +5,14 @@ export const CARD_NOT_WAITING_ERROR = "This prompt is no longer awaiting an answ
 
 const CARD_TITLE_ESCAPE_RE = new RegExp(`\\\\(${CARD_TITLE_ESCAPED_CHARACTERS})`, "g");
 
+/** A card title as plain text, without the Markdown escapes of the names in it. */
+export function plainCardTitle(text: string): string {
+  return text.replace(CARD_TITLE_ESCAPE_RE, "$1");
+}
+
 /** Plain-text title for a settled approval row: decodes Markdown escapes and drops prompt framing. */
 export function settledApprovalTitle(text: string): string {
-  return text
-    .replace(CARD_TITLE_ESCAPE_RE, "$1")
+  return plainCardTitle(text)
     .trim()
     .replace(/^Allow\s+/i, "")
     .replace(/\?$/, "");
