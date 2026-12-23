@@ -6,6 +6,7 @@ import {
   canViewBotRecord,
   endedTemporaryChatWhere,
   IsolationError,
+  isPrivateBot,
   openTemporaryChat,
   openTemporaryChatWhere,
   safeIsSpaceOwner,
@@ -125,7 +126,14 @@ export async function startTemporaryChat(deps: SideChatDeps, actor: Actor, input
 export async function listTemporaryChats(prisma: PrismaClient, actor: Actor) {
   const { userId } = actor;
   const bot = {
-    select: { name: true, userId: true, access: true, members: { where: { userId } } },
+    select: {
+      id: true,
+      name: true,
+      userId: true,
+      access: true,
+      conversationMode: true,
+      members: { where: { userId } },
+    },
   };
   const [spaceOwner, chats] = await Promise.all([
     safeIsSpaceOwner(prisma, actor),
@@ -134,17 +142,22 @@ export async function listTemporaryChats(prisma: PrismaClient, actor: Actor) {
       select: {
         id: true,
         temporaryUntil: true,
+        sideChatOfMessageId: true,
         sideChatOfMessage: { select: { thread: { select: { bot, memberBot: bot } } } },
       },
       orderBy: { temporaryUntil: "asc" },
     }),
   ]);
-  return chats.map(({ id, temporaryUntil, sideChatOfMessage }) => {
+  return chats.map(({ id, temporaryUntil, sideChatOfMessageId, sideChatOfMessage }) => {
     const main = sideChatOfMessage!.thread;
     const owner = main.bot ?? main.memberBot;
     const shown = owner && canViewBotRecord(owner, userId, spaceOwner);
+    // 대화 방식을 바꾼 봇은 다른 본 대화를 쓰므로, 앞 대화에 매단 것은 열리지 않는다.
+    const opens = shown && isPrivateBot(owner) === Boolean(main.memberBot);
     return {
       id,
+      botId: opens ? owner.id : null,
+      messageId: opens ? sideChatOfMessageId : null,
       botName: shown ? owner.name : "",
       temporaryUntil: temporaryUntil!.toISOString(),
     };

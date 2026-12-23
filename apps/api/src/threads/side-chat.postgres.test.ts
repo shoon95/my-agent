@@ -286,11 +286,11 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
           ? { spaceId, userId: guest.userId, memberUserId: guest.userId, memberBotId: id }
           : { spaceId, userId, botId: id },
       });
-      return threadId;
+      return { threadId, botId: id };
     };
     const hours = (count: number) => new Date(Date.now() + count * 3_600_000);
     const open = async (
-      threadId: string,
+      { threadId, botId }: { threadId: string; botId: string },
       temporaryUntil: Date | null,
       more: { spaceId?: string; memberUserId?: string; temporaryClosedAt?: Date } = {},
     ) => {
@@ -310,23 +310,33 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
       });
       const data = { threadId: id, seq: 0, role: "user", blocks };
       await system.message.create({ data });
-      return id;
+      return { id, botId, messageId: anchor.id, temporaryUntil: temporaryUntil?.toISOString() };
     };
     const shared = await chatWith("Shared bot", {});
-    const hiddenUntil = hours(3);
-    const sharedUntil = hours(2);
-    const privateUntil = hours(1);
-    const hidden = await open(await chatWith("Hidden bot", { access: "selected" }), hiddenUntil);
-    const plain = await open(shared, sharedUntil);
+    const selected = async (name: string, memberUserId: string) => {
+      const chat = await chatWith(name, { access: "selected" });
+      await system.botMember.create({
+        data: { spaceId, botId: chat.botId, userId: memberUserId },
+      });
+      return chat;
+    };
     const own = await open(
       await chatWith("Private bot", { conversationMode: "private" }),
-      privateUntil,
+      hours(1),
     );
+    const plain = await open(shared, hours(2));
+    const hidden = await open(await selected("Hidden bot", userId), hours(3));
+    const member = await open(await selected("Member bot", guest.userId), hours(4));
+    const switched = await open(await chatWith("Switched bot", {}), hours(5));
+    await system.bot.update({
+      where: { id: switched.botId },
+      data: { conversationMode: "private" },
+    });
     await open(shared, null);
     await open(shared, hours(-1));
     await open(shared, hours(1), { temporaryClosedAt: new Date() });
     await open(shared, hours(1), { memberUserId: userId });
-    await open(guest.threadId, hours(1), { spaceId: guest.spaceId });
+    await open(guest, hours(1), { spaceId: guest.spaceId });
 
     const actor = {
       userId: guest.userId,
@@ -342,18 +352,28 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
       { context: { actor } },
     );
     // 행 단위 보안이 먼저 막지 않게 system으로도 불러, 함수 자신이 주인과 공간을 확인하는지 본다.
-    const listed = (hiddenBotName: string) => [
-      { id: own, botName: "Private bot", temporaryUntil: privateUntil.toISOString() },
-      { id: plain, botName: "Shared bot", temporaryUntil: sharedUntil.toISOString() },
-      { id: hidden, botName: hiddenBotName, temporaryUntil: hiddenUntil.toISOString() },
+    const closed = { botId: null, messageId: null };
+    const listed = (hiddenBot: object) => [
+      { ...own, botName: "Private bot" },
+      { ...plain, botName: "Shared bot" },
+      { ...hidden, ...hiddenBot },
+      { ...member, botName: "Member bot" },
+      { ...switched, ...closed, botName: "Switched bot" },
     ];
     for (const list of [threads.temporaryChats, () => listTemporaryChats(system, actor)])
-      expect(await list()).toEqual(listed(""));
+      expect(await list()).toEqual(listed({ ...closed, botName: "" }));
+    // 봇 id를 주는 대화만 실제로 열린다.
+    const reach = ({ id, botId }: { id: string; botId: string }) =>
+      resolveThreadTarget(system, actor, { botId, sideThreadId: id });
+    for (const chat of [own, plain, member])
+      expect(await reach(chat)).toMatchObject({ threadId: chat.id });
+    for (const chat of [hidden, switched])
+      await expect(reach(chat)).rejects.toBeInstanceOf(IsolationError);
     await system.spaceMember.update({
       where: { spaceId_userId: { spaceId, userId: guest.userId } },
       data: { role: "owner" },
     });
-    expect(await threads.temporaryChats()).toEqual(listed("Hidden bot"));
+    expect(await threads.temporaryChats()).toEqual(listed({ botName: "Hidden bot" }));
   });
 
   it("opens and ends a temporary chat whose words never leave it", async () => {
