@@ -1,6 +1,7 @@
-import { ph } from "@lingui/core/macro";
+import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
+import { routineCanToggle } from "@rakazo/core";
 import { ScrollView, StyleSheet } from "react-native";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -16,6 +17,8 @@ export type RoutineListProps = {
   onOpen: (routine: Routine) => void;
   onToggle: (routine: Routine, active: boolean) => void;
   onDelete: (routine: Routine) => void;
+  /** Opens the routines the server lists as unused. */
+  onCleanUp: () => void;
 };
 
 /** Settings-style rows; iOS adds the system swipe to delete. Here a long press deletes. */
@@ -26,8 +29,10 @@ export function RoutineList({
   onOpen,
   onToggle,
   onDelete,
+  onCleanUp,
 }: RoutineListProps) {
   const { t } = useLingui();
+  const unused = routines.filter((routine) => routine.unused).length;
   const styles = useThemedStyles(createStyles);
   const stacked = useStackedSettings();
   const sideInsets = useSideInsets();
@@ -41,6 +46,7 @@ export function RoutineList({
         {routines.map((routine) => {
           const deleteLabel = t`Delete ${ph({ name: routine.name })}`;
           const switchLabel = t`Active: ${ph({ name: routine.name })}`;
+          const canToggle = routineCanToggle(routine);
           return (
             <SettingsRow
               key={routine.id}
@@ -48,7 +54,7 @@ export function RoutineList({
               accessibilityLabel={routineRowLabel(routine)}
               // The row is one element for screen readers, so its switch and delete are actions.
               accessibilityActions={[
-                { name: "toggle", label: switchLabel },
+                ...(canToggle ? [{ name: "toggle", label: switchLabel }] : []),
                 ...(canDelete ? [{ name: "delete", label: deleteLabel }] : []),
               ]}
               onAccessibilityAction={({ nativeEvent }) =>
@@ -61,16 +67,27 @@ export function RoutineList({
               onPress={() => onOpen(routine)}
               onLongPress={canDelete ? () => onDelete(routine) : undefined}
               trailing={
-                <NativeSwitch
-                  accessibilityLabel={switchLabel}
-                  value={routine.active}
-                  onValueChange={(active) => onToggle(routine, active)}
-                />
+                canToggle ? (
+                  <NativeSwitch
+                    accessibilityLabel={switchLabel}
+                    value={routine.active}
+                    onValueChange={(active) => onToggle(routine, active)}
+                  />
+                ) : null
               }
             />
           );
         })}
       </SettingsGroup>
+      {unused ? (
+        <SettingsGroup>
+          <SettingsRow
+            chevron="right"
+            title={t`${plural(unused, { one: "# routine to clean up", other: "# routines to clean up" })}`}
+            onPress={onCleanUp}
+          />
+        </SettingsGroup>
+      ) : null}
     </ScrollView>
   );
 }
@@ -78,7 +95,7 @@ export function RoutineList({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 24 },
     compactContent: { paddingHorizontal: 8 },
   });
 }

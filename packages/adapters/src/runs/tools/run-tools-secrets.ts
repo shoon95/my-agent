@@ -453,6 +453,7 @@ export const secretTools: ToolHandlers = {
       ...secretAskNotification(displayName(bot.name, "Bot"), askText, ctx.secrets),
       botId: bot.id,
       threadId: thread.id,
+      messageId: paused.messageId,
     });
     return pauseForSecret(ctx);
   },

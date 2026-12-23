@@ -10,6 +10,7 @@ import {
 } from "@rakazo/core";
 import { isTemporaryChat } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import type { AutoReviewChecker } from "../../approvals/auto-review.js";
 import { ownComputerReviewArgs, redactToolArgsForReview } from "../../approvals/auto-review.js";
 import type { AutoReviewCandidate } from "../../approvals/auto-review-backups.js";
@@ -72,7 +73,9 @@ export async function reviewToolCall(
     if (delegated && !userTask.trim()) return { decision: "ask", reason: undefined };
     const botDescription = redactSecrets(`${bot.name}\n${bot.description}`, ctx.secrets);
     // A webhook or meeting can carry someone else's instructions. Only the owner's words can authorize a call.
-    const outsideRun = run.trigger === "webhook" || containsMeetingTranscript(ctx.task.prompt);
+    const outsideRun =
+      limitsTrigger(run.trigger, ctx.source.redoneAction) === "webhook" ||
+      containsMeetingTranscript(ctx.task.prompt);
     const ownerWords = outsideRun ? await ctx.trust.loadOwnerWords() : "";
     if (outsideRun && !ownerWords.trim()) return { reason: undefined, decision: "ask" };
     // A new site, a write that outlives the run (a memory or skill save, a routine, the bot's own

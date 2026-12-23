@@ -491,6 +491,154 @@ describe("readRestockPage", () => {
     });
   });
 
+  describe("for a watch on the price", () => {
+    const read = (page: string, variant?: string) =>
+      readRestockPage(page, "text/html", variant, [], "krw");
+    const inStock = "https://schema.org/InStock";
+    const won = (price: unknown, more: object = {}) => ({
+      "@type": "Offer",
+      availability: inStock,
+      price,
+      priceCurrency: "KRW",
+      ...more,
+    });
+    const priced = (offers: unknown) => read(ld({ "@type": "Product", name: "Mug", offers }));
+    const cost = (offers: unknown) => priced(offers).amount?.amount;
+    const tag = (property: string, content: string) =>
+      `<meta property="product:${property}" content="${content}">`;
+    const wonTags = tag("availability", "instock") + tag("price:currency", "KRW");
+
+    it("reads the lowest price of what is in stock, and names its option", () => {
+      const seen = priced([
+        won("48,900", { name: "Mug" }),
+        won("39900.00", { name: "Blue" }),
+        won(9_900, { name: "Red", availability: "https://schema.org/OutOfStock" }),
+        won(0, { name: "Gift wrap" }),
+        won("35.00", { name: "Imported", priceCurrency: "USD" }),
+      ]);
+      expect(seen).toEqual({
+        availability: "available",
+        productName: "Mug",
+        variant: "Blue",
+        price: "KRW 39900.00",
+        amount: { amount: 39_900, currency: "krw" },
+      });
+      expect(priced(won(48_900, { name: "Mug" }))).not.toHaveProperty("variant");
+    });
+
+    it("reads only the variant asked for, never the lowest of a sum of them", () => {
+      const blue = { "@type": "Product", color: "Blue", size: "S", offers: won(39_900) };
+      const red = { "@type": "Product", color: "Red", size: "L", offers: won(48_900) };
+      const group = ld({ "@type": "ProductGroup", name: "Mug", hasVariant: [blue, red] });
+      expect(read(group, "Red / L").amount?.amount).toBe(48_900);
+      expect(read(group)).toMatchObject({ variant: "Blue / S", amount: { amount: 39_900 } });
+      const sum = { "@type": "AggregateOffer", availability: inStock, priceCurrency: "KRW" };
+      const offers = { ...sum, lowPrice: 9_900 };
+      const summed = ld({ "@type": "Product", name: "Blue Mug", offers });
+      expect(read(summed, "Blue").amount).toBeUndefined();
+      expect(read(summed).amount?.amount).toBe(9_900);
+      expect(cost({ ...offers, offers: [{ price: 48_900, priceCurrency: "KRW" }] })).toBe(48_900);
+    });
+
+    const beside = (price: unknown, more: object) =>
+      won(price, { priceSpecification: { price: 4_075, ...more } });
+    const spec = (more: object) => beside(undefined, more);
+    const apart = (...prices: number[]) =>
+      won(undefined, { priceSpecification: prices.map((price) => ({ price })) });
+    it.each([
+      ["a price of zero", won(0)],
+      ["an empty price", won("")],
+      ["a price with no currency", won(48_900, { priceCurrency: undefined })],
+      ["a delivery fee", spec({ "@type": "DeliveryChargeSpecification" })],
+      ["an installment", spec({ billingDuration: 12 })],
+      ["a price per month by its unit code", spec({ unitCode: "MON" })],
+      ["a price per month by its unit text", spec({ unitText: "MONTH" })],
+      ["a member's price", spec({ validForMemberTier: { name: "Gold" } })],
+      ["a price per 100 g", spec({ referenceQuantity: { value: 100, unitCode: "GRM" } })],
+      ["a rental", won(4_075, { businessFunction: "http://purl.org/goodrelations/v1#LeaseOut" })],
+      ["a price for ten", won(4_075, { eligibleQuantity: { minValue: "10" } })],
+      ["a price apart for ten", spec({ eligibleQuantity: { value: 10 } })],
+      ["two prices apart with nothing to tell them", apart(4_075, 48_900)],
+      ["a list price", spec({ priceType: "https://schema.org/ListPrice" })],
+      ["the price before a discount", spec({ priceType: "https://schema.org/StrikethroughPrice" })],
+      ["an offer priced by its installment", beside("4075", { billingIncrement: 1 })],
+      ["an installment written another way", beside("4,075.00", { unitCode: "MON" })],
+      ["a shipping rate", won(undefined, { shippingDetails: { shippingRate: { value: 3_000 } } })],
+    ])("never takes %s for the selling price", (_name, offer) => {
+      expect(priced(offer)).toMatchObject({ availability: "available" });
+      expect(priced(offer).amount).toBeUndefined();
+    });
+
+    it("reads a selling price given apart, and one beside its list price", () => {
+      expect(cost(spec({ "@type": "UnitPriceSpecification" }))).toBe(4_075);
+      const listed = { priceType: "https://schema.org/StrikethroughPrice", price: 59_000 };
+      expect(cost(won(45_000, { priceSpecification: listed }))).toBe(45_000);
+      const specs = [{ price: "45000", priceCurrency: "KRW", unitCode: "C62" }, listed];
+      expect(cost([{ "@type": "Offer", priceSpecification: specs }])).toBe(45_000);
+      expect(priced(spec({ priceCurrency: "USD" })).amount?.currency).toBe("usd");
+    });
+
+    it("reads the currency an aggregate gives for the offers under it", () => {
+      const sum = { "@type": "AggregateOffer", priceCurrency: "KRW", lowPrice: 45_000 };
+      const offers = [{ price: 48_900 }, { price: 35, priceCurrency: "USD" }];
+      expect(priced({ ...sum, offers }).amount).toEqual({ amount: 48_900, currency: "krw" });
+    });
+
+    it("leaves a used item, a rental and a price for several out of the lowest", () => {
+      const used = won(9_900, { itemCondition: "https://schema.org/UsedCondition" });
+      const rental = won(8_900, { businessFunction: "LeaseOut" });
+      const several = won(7_900, { eligibleQuantity: { minValue: 10 } });
+      const fresh = won(48_900, { itemCondition: "NewCondition", eligibleQuantity: { value: 1 } });
+      expect(cost([used, rental, several, fresh])).toBe(48_900);
+      const sum = { "@type": "AggregateOffer", lowPrice: 9_900, priceCurrency: "KRW" };
+      const soldOut = { ...sum, offers: [used, { ...fresh, availability: "SoldOut" }] };
+      expect(priced(soldOut).availability).toBe("available");
+      expect(cost(soldOut)).toBeUndefined();
+      // Nor is it in what an aggregate sums up, even where nothing says what is in stock.
+      expect(cost({ ...sum, offers: [{ ...rental, availability: "" }] })).toBeUndefined();
+      // A page that sells only used ones is watched for their price.
+      expect(cost({ ...sum, offers: [used, { ...used, price: 12_000 }] })).toBe(9_900);
+      const old = { "@type": "Product", itemCondition: "Refurbished", offers: won(9_900) };
+      const group = (...hasVariant: object[]) => read(ld({ "@type": "ProductGroup", hasVariant }));
+      expect(group(old).amount?.amount).toBe(9_900);
+      expect(group(old, { ...old, itemCondition: "New", offers: fresh }).amount?.amount).toBe(
+        48_900,
+      );
+    });
+
+    it("reads the option the address names beside a tracking value", () => {
+      const at = (query: string, price: number) => won(price, { url: `/item?${query}` });
+      const offers = [at("v=1", 70_000), at("v=2", 45_000), at("v=1&size=9", 60_000)];
+      const seen = (query: string, currency?: "krw") => {
+        const urls = [`https://shop.example.com/item?${query}`];
+        const page = ld({ "@type": "Product", offers });
+        return readRestockPage(page, "text/html", undefined, urls, currency).price;
+      };
+      expect(seen("v=1", "krw")).toBe("KRW 70000");
+      expect(seen("utm_source=x&v=1", "krw")).toBe("KRW 70000");
+      expect(seen("size=9&v=1&utm_source=x", "krw")).toBe("KRW 60000");
+      expect(seen("utm_source=x", "krw")).toBe("KRW 45000");
+      // A watch on the stock reads such an address as it always has.
+      expect(seen("utm_source=x&v=2")).toBe("KRW 70000");
+    });
+
+    it.each([
+      ["the sale price beside the price before it", ["59000", "45000"], 45_000],
+      ["the price when nothing is on sale", ["59000", "0"], 59_000],
+    ])("reads %s from the page's tags", (_name, [price, sale], amount) => {
+      const page = wonTags + tag("price:amount", price!) + tag("sale_price:amount", sale!);
+      expect(read(page).amount).toEqual({ amount, currency: "krw" });
+    });
+
+    it.each([
+      ["a shipping cost tag", tag("shipping_cost:amount", "3000")],
+      ["a tag with the price before a discount", tag("original_price:amount", "3000")],
+      ["a price outside any product", '<li><span itemprop="price">3,000원</span></li>'],
+    ])("never reads %s", (_name, extra) => {
+      expect(read(wonTags + extra).amount).toBeUndefined();
+    });
+  });
+
   it("reads the first availability tag that names a stock state", () => {
     const page = `<meta property="product:availability" content="ask in store">
       <meta property="og:availability" content="instock">`;
@@ -646,4 +794,35 @@ describe("readRestockPage", () => {
       ]),
     );
   });
+
+  it("reads one long field that many variants point to in linear time", () => {
+    const long = "4".repeat(1_900_000);
+    const blank = " ".repeat(1_900_000);
+    const monthly = Array.from({ length: 35_000 }, () => ({ billingDuration: 1, price: 2 }));
+    const rate = { price: long, billingDuration: 1 };
+    const apart = { priceType: long, unitText: long, eligibleQuantity: long, price: long };
+    const shapes: { offer?: object; variant?: object; groups?: number }[] = [
+      { offer: { price: 1, priceSpecification: monthly }, groups: 28 },
+      { offer: { price: long, name: blank, priceCurrency: "KRW", priceSpecification: rate } },
+      { offer: { price: 1, priceCurrency: long } },
+      { offer: { price: 1, itemCondition: blank, businessFunction: long } },
+      { offer: { price: 1, availability: long } },
+      { offer: { price: 1, "@type": ["Offer", ...long.slice(0, 400_000)] } },
+      ...Object.entries(apart).map(([key, value]) => ({
+        offer: { priceSpecification: Array.from({ length: 10 }, () => ({ [key]: value })) },
+      })),
+      { variant: { color: long, size: long } },
+      { variant: { color: blank, material: blank } },
+    ];
+    const hasVariant = Array.from({ length: 500 }, () => ({ "@id": "#v" }));
+    const group = { "@type": "ProductGroup", hasVariant };
+    for (const { offer, variant, groups = 1 } of shapes) {
+      const page =
+        ld({ "@type": "Offer", "@id": "#o", ...offer }) +
+        ld({ "@type": "Product", "@id": "#v", offers: { "@id": "#o" }, ...variant }) +
+        Array.from({ length: groups }, () => ld([group, group])).join("");
+      expectLinearTime(() => readRestockPage(page, "text/html", undefined, [], "krw"));
+      expectLinearTime(() => readRestockPage(page, "text/html"));
+    }
+  }, 60_000);
 });

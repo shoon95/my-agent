@@ -199,6 +199,7 @@ x-app-environment: &app-environment # Runtime
   TELEPHONY_API_KEY:
   TELEPHONY_API_SECRET:
   TELEPHONY_WEBHOOK_SECRET:
+  TELEPHONY_COUNTRIES:
   TELEPHONY_SPACE_IDS:
   TELEPHONY_MAX_NUMBERS:
   TELEPHONY_DAILY_CALLS:
@@ -462,7 +463,7 @@ services:
       context: ../..
       dockerfile: infra/sandboxes/supervisor/Dockerfile
     environment:
-      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-10}
+      MAX_UPLOAD_SIZE_MB:
       DATA_DIR: /data
       SUPERVISOR_HOST: "0.0.0.0"
       SUPERVISOR_PORT: "7091"
