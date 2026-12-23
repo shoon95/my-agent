@@ -79,6 +79,7 @@ it.each([64, 96, 116, 120])(
 
 it("preserves Android clearance without a floating header", () => {
   expect(threadHeaderClearance(0)).toEqual({ padding: 8, anchor: 24, minHeight: 0 });
+  expect(threadHeaderClearance(0, 52)).toEqual({ padding: 60, anchor: 76, minHeight: 52 });
 });
 
 it("pads the chat column inside the screen, including a cutout and a wide gutter", () => {

@@ -718,7 +718,7 @@ export async function prepareToolRequest(
       }
       args = { ...args, cardApproval: cardUse };
       request.cardUse = cardUse;
-      request.fleetSummary = cardUseSummary(cardUse);
+      request.fleetSummary = cardUseSummary(cardUse, ctx.secrets);
     }
     const loginUse =
       name === "browser_act"
@@ -762,7 +762,7 @@ export async function prepareToolRequest(
     if (loginUse) {
       args = { ...args, loginApproval: loginUse };
       request.loginUse = loginUse;
-      request.fleetSummary = loginUseSummary(loginUse);
+      request.fleetSummary = loginUseSummary(loginUse, ctx.secrets);
     }
     // An approval given for something else never covers a purchase: the call is made again and asks.
     if (purchase && !approved && nextApprovedTool === name)
@@ -777,7 +777,7 @@ export async function prepareToolRequest(
       if (approved || request.cardUse || !ctx.state.walletHosts.delete(purchase.site)) {
         request.purchase = purchase;
         request.fleetSummary = request.cardUse
-          ? cardUseSummary(request.cardUse, purchase)
+          ? cardUseSummary(request.cardUse, ctx.secrets, purchase)
           : purchaseCardSummary(purchase);
       }
     }

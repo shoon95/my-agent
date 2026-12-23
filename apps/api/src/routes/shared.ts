@@ -110,6 +110,7 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     computerSettingsEnabled: Boolean(deps.env.computerSettingsEnabled),
     // A shared bot waits for an admin, so a server without admins takes none.
     templateSharingEnabled: configured,
+    priceWatchEnabled: true,
     mcpStdioEnabled:
       admin &&
       mcpStdioAvailable({

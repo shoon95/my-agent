@@ -3,6 +3,7 @@ import type { Routine, RoutineEventTrigger, UnusedRoutine } from "@rakazo/contra
 import { formatCron, formatRoutineEnd, isOneShotRoutineCrons } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+import { watchLabel } from "@rakazo/i18n/watch-price";
 import { dateLocaleForUi, getActiveUiLocale } from "../i18n/i18n";
 
 /** Triggers set up on web. Mobile lists them and can remove them; of these it adds only a webhook. */
@@ -23,7 +24,9 @@ export function routineWebTriggers(
           },
         ]
       : []),
-    ...(routine.watch ? [{ key: "watch" as const, label: t`When something changes` }] : []),
+    ...(routine.watch
+      ? [{ key: "watch" as const, label: watchLabel(routine.watch.maxPrice, dateLocaleForUi()) }]
+      : []),
   ];
 }
 
