@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 import { request } from "node:http";
 import type { AdapterContext, ComputerRef } from "@rakazo/adapter-kit";
 import { deadlineSignal, redactSecrets } from "@rakazo/core";
+import { isMainBot } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
@@ -24,19 +25,18 @@ const OPEN_TIMEOUT_MS = 75_000;
 const REMOVE_TIMEOUT_MS = 10_000;
 const MAX_BYTES = 25 * 1024 * 1024;
 
-/** The owner's own chat with Chief. The service checks the run against the same conditions. */
-export function mailAttachmentsOffered(
-  deps: Pick<ExecutorDeps, "personalAssistantSocket">,
+/** The owner's own chat with their main bot. The service checks the run against the same bot. */
+export async function mailAttachmentsOffered(
+  deps: Pick<ExecutorDeps, "personalAssistantSocket" | "prisma">,
   run: { trigger: string; userId: string },
   records: Pick<
     RunRecords,
     "bot" | "thread" | "conversationThread" | "messagingChannelRun" | "nonOwnerChatRun"
   >,
-): boolean {
+): Promise<boolean> {
   const { bot, thread, conversationThread, messagingChannelRun, nonOwnerChatRun } = records;
   return (
     Boolean(deps.personalAssistantSocket) &&
-    bot.name === "Chief" &&
     bot.userId === run.userId &&
     thread.space?.memberships.length === 1 &&
     run.trigger === "user" &&
@@ -45,7 +45,8 @@ export function mailAttachmentsOffered(
     !conversationThread.groupId &&
     !thread.externalConversationId &&
     !thread.memberBotId &&
-    !thread.sideChatOfMessageId
+    !thread.sideChatOfMessageId &&
+    (await isMainBot(deps.prisma, run.userId, bot))
   );
 }
 

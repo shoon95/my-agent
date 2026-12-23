@@ -387,7 +387,7 @@ async function dispatchTool(
   ) {
     return refuse(refusal("phone_calls_unavailable", `${name} is not available in this run.`));
   }
-  // The private assistant's mail belongs to the owner's own chat with Chief.
+  // The private assistant's mail belongs to the owner's own chat with their main bot.
   if (
     name === OPEN_MAIL_ATTACHMENT &&
     !ctx.tools.offered.some((tool) => tool.name === OPEN_MAIL_ATTACHMENT)

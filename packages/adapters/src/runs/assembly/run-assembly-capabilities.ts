@@ -855,7 +855,7 @@ export async function selectRunTools(
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
       mediaImagesEnabled: Boolean(deps.artifacts && parts.media.image),
       mediaVideoEnabled: Boolean(deps.artifacts && parts.media.video),
-      ...deploymentToolOptions(services, deps, run, parts.records),
+      ...(await deploymentToolOptions(services, deps, run, parts.records)),
       cloudAgentEnabled,
       cloudAgentCleanupEnabled,
       paymentWalletEnabled,

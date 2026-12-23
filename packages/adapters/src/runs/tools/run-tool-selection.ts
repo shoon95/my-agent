@@ -268,7 +268,7 @@ export const PRIVATE_CHAT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /** 이 서버에 설정해 둔 바깥 서비스에 달린 선택지. */
-export function deploymentToolOptions(
+export async function deploymentToolOptions(
   services: Pick<RunProviders, "paidServices" | "credentialProxy" | "transit">,
   ...mail: Parameters<typeof mailAttachmentsOffered>
 ) {
@@ -276,7 +276,7 @@ export function deploymentToolOptions(
     paidServicesEnabled: Boolean(services.paidServices),
     credentialProxy: services.credentialProxy?.displayName,
     transit: services.transit,
-    mailAttachments: mailAttachmentsOffered(...mail),
+    mailAttachments: await mailAttachmentsOffered(...mail),
   };
 }
 
@@ -361,7 +361,7 @@ export function selectBuiltinToolsForRun(options: {
   /** One of their paired phones lets bots read its app usage. */
   macApps?: boolean;
   phoneAppUsage?: boolean;
-  /** The owner's own chat with Chief, with the private assistant (see mailAttachmentsOffered). */
+  /** The owner's own chat with their main bot, with the private assistant (see mailAttachmentsOffered). */
   mailAttachments?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;

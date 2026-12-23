@@ -29,6 +29,16 @@ export async function chosenMainBotId(
   return bot?.id ?? null;
 }
 
+/** Whether this is the person's main bot: the one they chose, or else the one named Chief. */
+export async function isMainBot(
+  db: Pick<PrismaClient, "bot">,
+  userId: string,
+  bot: { id: string; name: string },
+): Promise<boolean> {
+  const chosen = await chosenMainBotId(db, userId);
+  return chosen ? bot.id === chosen : bot.name === MAIN_BOT_NAME;
+}
+
 /** Refuses a bot the person cannot open in any of their Spaces. */
 export async function assertCanBeMainBot(
   db: Pick<PrismaClient, "bot" | "spaceMember">,

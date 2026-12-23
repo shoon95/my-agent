@@ -153,8 +153,10 @@ describe("open_mail_attachment", () => {
     await expect(waiting.open("a1")).rejects.toThrow(/abort/i);
   });
 
-  it("is offered only in the owner's own chat with Chief, on a bot with a computer", () => {
-    const deps = { personalAssistantSocket: "/run/assistant.sock" };
+  it("is offered only in the owner's own chat with their main bot, on a bot with a computer", async () => {
+    let chosen: { id: string } | null = null;
+    const prisma = { bot: { findFirst: async () => chosen } };
+    const deps = { personalAssistantSocket: "/run/assistant.sock", prisma };
     const chat = {
       externalConversationId: null,
       sideChatOfMessageId: null,
@@ -162,7 +164,7 @@ describe("open_mail_attachment", () => {
       space: { memberships: [{ id: "member-1" }] },
     };
     const chief = {
-      bot: { name: "Chief", userId: "user-1" },
+      bot: { id: "chief", name: "Chief", userId: "user-1" },
       thread: chat,
       conversationThread: { groupId: null },
       messagingChannelRun: false,
@@ -170,16 +172,17 @@ describe("open_mail_attachment", () => {
     };
     type Records = Parameters<typeof mailAttachmentsOffered>[2];
     const offered = (change: object = {}, trigger = "user", from: typeof deps | object = deps) =>
-      mailAttachmentsOffered(from, { trigger, userId: "user-1" }, {
-        ...chief,
-        ...change,
-      } as unknown as Records);
-    expect(offered()).toBe(true);
-    expect(offered({}, "user", {})).toBe(false);
-    expect(offered({}, "routine")).toBe(false);
+      mailAttachmentsOffered(
+        from as unknown as Parameters<typeof mailAttachmentsOffered>[0],
+        { trigger, userId: "user-1" },
+        { ...chief, ...change } as unknown as Records,
+      );
+    expect(await offered()).toBe(true);
+    expect(await offered({}, "user", { prisma })).toBe(false);
+    expect(await offered({}, "routine")).toBe(false);
     for (const change of [
-      { bot: { name: "Helper", userId: "user-1" } },
-      { bot: { name: "Chief", userId: "user-2" } },
+      { bot: { id: "helper", name: "Helper", userId: "user-1" } },
+      { bot: { id: "chief", name: "Chief", userId: "user-2" } },
       { conversationThread: { groupId: "group-1" } },
       { thread: { ...chat, externalConversationId: "slack-1" } },
       { thread: { ...chat, sideChatOfMessageId: "message-1" } },
@@ -188,7 +191,11 @@ describe("open_mail_attachment", () => {
       { messagingChannelRun: true },
       { nonOwnerChatRun: true },
     ])
-      expect(offered(change), JSON.stringify(change)).toBe(false);
+      expect(await offered(change), JSON.stringify(change)).toBe(false);
+    // The bot the person chose takes the place of the one named Chief.
+    chosen = { id: "helper" };
+    expect(await offered()).toBe(false);
+    expect(await offered({ bot: { id: "helper", name: "Helper", userId: "user-1" } })).toBe(true);
 
     const names = (options: Partial<Parameters<typeof selectBuiltinToolsForRun>[0]>) =>
       selectBuiltinToolsForRun({
