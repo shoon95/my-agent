@@ -1,3 +1,4 @@
+import { bestEffort } from "@rakazo/logging/best-effort";
 import {
   captureApiRequestContext,
   currentApiBase,
@@ -9,7 +10,7 @@ import { currentSessionGeneration } from "../api/session";
 import { refreshRpcQueries } from "../query/query";
 
 type Held = { botId: string; spaceId: string; leaseId: string };
-export type NaverReply = Partial<Held> & {
+type NaverReply = Partial<Held> & {
   taskId?: string;
   error?: string;
   state?: "done" | "issued" | "handoff";
@@ -17,7 +18,7 @@ export type NaverReply = Partial<Held> & {
   reason?: string;
 };
 
-/** 서버의 전용 네이버 브라우저에 요청한다. 로그인이 없거나 그사이 계정·공간이 바뀌면 null이다. */
+/** 서버의 전용 네이버 브라우저에 요청한다. 로그인이 없거나 그사이 계정이나 공간이 바뀌면 null이다. */
 export async function requestNaver(view: string, signal: AbortSignal, nonce?: string) {
   const ctx = await captureApiRequestContext();
   const current = () =>
@@ -54,11 +55,14 @@ export async function requestNaver(view: string, signal: AbortSignal, nonce?: st
     current,
     here: () => current() && (!space || space === data.spaceId),
     release: () =>
-      rpc(
-        "computer/release",
-        { botId: data.botId!, leaseId: data.leaseId! },
-        { requestContext: ctx },
-      ).catch(() => {}),
+      bestEffort(
+        "release the Naver browser",
+        rpc(
+          "computer/release",
+          { botId: data.botId!, leaseId: data.leaseId! },
+          { requestContext: ctx },
+        ),
+      ),
   };
 }
 type Reply = NonNullable<Awaited<ReturnType<typeof requestNaver>>>;

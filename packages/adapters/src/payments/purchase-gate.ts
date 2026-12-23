@@ -1,3 +1,4 @@
+import { say } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
 import { redactConnectorPayload } from "../integrations/connector-safety.js";
@@ -94,9 +95,7 @@ export function purchaseCardSummary(purchase: PurchaseApproval): FleetCardSummar
   const listed = items.length > CARD_ITEMS ? items.slice(0, CARD_ITEMS - 1) : items;
   return {
     onceOnly: true,
-    title: purchase.site
-      ? `Pay on ${cardName(purchase.site)}?`
-      : "Complete a payment on this page?",
+    title: purchase.site ? say("payOn", cardName(purchase.site)) : say("payHere"),
     receipt: {
       ...(purchase.label ? { button: purchase.label } : {}),
       items: listed,

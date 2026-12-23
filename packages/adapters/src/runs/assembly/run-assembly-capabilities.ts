@@ -85,10 +85,11 @@ import { helperToolAllowed } from "../../tasks/background-helpers.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
 import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
-import { APPROVED_EFFECT_REPLAY_ORDER } from "../lifecycle/run-effects.js";
+import { loadApprovedEffects } from "../lifecycle/run-effects.js";
 import { createRunWorkspaceCheckpoint, failRunBeforeTurn } from "../lifecycle/run-lifecycle.js";
 import {
   BUILTIN_AGENT_TOOL_NAMES,
+  deploymentToolOptions,
   devSandboxAvailability,
   dispatchToolName,
   offersAgentConnectionTools,
@@ -740,7 +741,7 @@ export async function selectRunTools(
     media: RunMediaSources;
   },
 ) {
-  const { contextStrategy, paidServices, credentialProxy } = services;
+  const { contextStrategy } = services;
   const { deps, run, runId } = hold;
   const { checkpointLoadError, turnCheckpoint } = parts.saved;
   const {
@@ -854,8 +855,7 @@ export async function selectRunTools(
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
       mediaImagesEnabled: Boolean(deps.artifacts && parts.media.image),
       mediaVideoEnabled: Boolean(deps.artifacts && parts.media.video),
-      paidServicesEnabled: Boolean(paidServices),
-      credentialProxy: credentialProxy?.displayName,
+      ...deploymentToolOptions(services),
       cloudAgentEnabled,
       cloudAgentCleanupEnabled,
       paymentWalletEnabled,
@@ -979,12 +979,7 @@ export async function selectRunTools(
   const taskCatalogInstruction = tools.some((tool) => tool.name === "task_catalog")
     ? TASK_CATALOG_GUIDANCE
     : undefined;
-  const approvedEffects = await deps.prisma.externalEffect.findMany({
-    where: { runId, status: "approved" },
-    orderBy: APPROVED_EFFECT_REPLAY_ORDER,
-    select: { kind: true, request: true, idempotencyKey: true },
-  });
-  const approvedEffectReplays = createApprovedEffectReplayQueue(approvedEffects);
+  const approvedEffects = await loadApprovedEffects(deps.prisma, runId);
   return {
     teammates,
     myChatsAllowed,
@@ -998,7 +993,7 @@ export async function selectRunTools(
     unavailableToolReasons,
     taskCatalogInstruction,
     approvedEffects,
-    approvedEffectReplays,
+    approvedEffectReplays: createApprovedEffectReplayQueue(approvedEffects),
   };
 }
 
