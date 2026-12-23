@@ -194,9 +194,8 @@ it("asks in the app's language what one press would allow", async () => {
   await press("Select");
   await toggle(0);
   await press("한 번 허용");
-  expect(document.querySelector('[role="alertdialog"]')!.textContent).toContain(
-    "Worker: “Trip” 스페이스를 만들까요?in full",
-  );
+  const confirmation = document.querySelector('[role="alertdialog"]')!.textContent;
+  expect(confirmation).toContain("Worker: “Trip” 스페이스를 만들까요?in full");
 });
 
 it("says why the list could not be read, and offers no picking for one card", async () => {
