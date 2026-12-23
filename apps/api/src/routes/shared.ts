@@ -24,7 +24,7 @@ import {
 } from "@rakazo/contracts";
 import { abortableDelay, HIDDEN_PRODUCT_CHANGELOG_IDS } from "@rakazo/core";
 import type { ThreadEvents } from "@rakazo/db";
-import { chatPreferencesSelect } from "@rakazo/db";
+import { chatPreferencesSelect, quietHoursSelect, readQuietHours } from "@rakazo/db";
 import { adminSelect, hasServerAdmin, isVerifiedAdmin, serverAdminSetup } from "../auth/admins.js";
 import { effectiveSandboxProvider } from "../computers/computer-provider-config.js";
 import type { RouterDeps } from "../router.js";
@@ -50,6 +50,7 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
         botAvatarSet: true,
         ...chatPreferencesSelect,
         notificationSounds: true,
+        ...quietHoursSelect,
         openLinksWithoutPrompt: true,
         unifiedInbox: true,
         labs: true,
@@ -109,6 +110,7 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     computerSettingsEnabled: Boolean(deps.env.computerSettingsEnabled),
     // A shared bot waits for an admin, so a server without admins takes none.
     templateSharingEnabled: configured,
+    priceWatchEnabled: true,
     mcpStdioEnabled:
       admin &&
       mcpStdioAvailable({
@@ -117,7 +119,10 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
       }),
     avatarStyle: "organic",
     botAvatarSet: resolveBotAvatarSet(user.botAvatarSet),
-    chatPreferences: AccountChatPreferencesSchema.parse(user),
+    chatPreferences: AccountChatPreferencesSchema.parse({
+      ...user,
+      quietHours: readQuietHours(user),
+    }),
     timezone: user.timezone ?? null,
     locale: user.locale ?? null,
     billingEnabled: Boolean(deps.billing),

@@ -55,6 +55,7 @@ const unavailableOnly = (slug = "demo") => [
 const SERVER = {
   id: "server-1",
   slug: "demo",
+  name: "demo",
   transport: "streamable_http",
   endpoint: "https://mcp.example.test/mcp",
   secretId: null,

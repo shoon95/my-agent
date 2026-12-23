@@ -202,6 +202,7 @@ describe("agent memory context", () => {
         path: "ARCHIVE.md",
         content: "Old team rule.\nNo client sends this week. (saved 2026-03-05, ends 2026-03-09)\n",
         expectedRevision: 1,
+        source: { kind: "upkeep" },
       },
       context,
     );
@@ -212,6 +213,7 @@ describe("agent memory context", () => {
         path: "MEMORY.md",
         content: "Invoices go to Dana. (saved 2026-03-01)\n",
         expectedRevision: 3,
+        source: { kind: "upkeep" },
       },
       context,
     );

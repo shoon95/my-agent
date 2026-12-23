@@ -16,6 +16,7 @@ import {
   withoutLastToolStepNotes,
 } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
 import {
   answeredSteeringMessageIds,
@@ -100,7 +101,7 @@ export async function conversationRetentionMessages(
   const { run, thread } = ctx;
   if (
     !retainsConversationTurn({
-      trigger: run.trigger,
+      trigger: limitsTrigger(run.trigger, ctx.source.redoneAction),
       sourceMessageId: run.sourceMessageId,
       runBotId: run.botId,
       threadBotId: thread.botId,
@@ -313,8 +314,7 @@ async function applyScriptedTurns(ctx: RunContext) {
           botId: mem.scope === "bot" ? bot.id : undefined,
           path: mem.path,
           content: mem.content,
-          sourceRunId: runId,
-          sourceThreadId: thread.id,
+          source: { kind: "run", runId, threadId: thread.id },
         },
         context,
       );

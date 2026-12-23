@@ -1,5 +1,6 @@
 import { createHash, createHmac, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import type { TransactionalEmail } from "@rakazo/adapter-kit";
+import { phoneAppUserAgent } from "@rakazo/contracts";
 import type * as Db from "@rakazo/db";
 import {
   bootstrapSessionSpace,
@@ -1552,6 +1553,54 @@ describe("ending sessions", () => {
     vi.mocked(f.prisma.pageApp.deleteMany).mockRejectedValue(new Error("database unavailable"));
     await f.request("/sign-out", {}, first);
     expect(ended(afterDeleteSession)).toEqual([ids[0]]);
+  });
+
+  it("lists where the person is signed in, without tokens or addresses", async () => {
+    const { f, first, second, ids } = await signedInTwice();
+    Object.assign(f.data.session![1]!, { ipAddress: "203.0.113.7", userAgent: "okhttp/4.12.0" });
+    const listed = await f.request("/signed-in-devices/list", undefined, first);
+    const text = await listed.text();
+    expect(JSON.parse(text)).toEqual({
+      devices: ids.map((sessionId, index) => ({
+        sessionId,
+        name: null,
+        lastUsedAt: expect.any(String),
+        current: index === 0,
+      })),
+    });
+    for (const secret of [first, second, "203.0.113.7"]) expect(text).not.toContain(secret);
+  });
+
+  it("ends only the chosen device, through the cleanup every ended sign-in gets", async () => {
+    const { f, first, second, ids, afterDeleteSession } = await signedInTwice();
+    const end = (sessionId: string) => f.request("/signed-in-devices/revoke", { sessionId }, first);
+    expect((await end(ids[1]!)).status).toBe(200);
+    expect(ended(afterDeleteSession)).toEqual([ids[1]]);
+    expect(await f.sessionFor(second)).toBeNull();
+    expect(await f.sessionFor(first)).not.toBeNull();
+    expect((await end(ids[1]!)).status).toBe(404);
+  });
+
+  it.each([
+    ["okhttp/4.12.0", true],
+    // A sign-in through the app's browser page.
+    ["Mozilla/5.0 (Linux; Android 15; K) Chrome/140.0.0.0 Mobile Safari/537.36", true],
+    [phoneAppUserAgent("1.0.0", "Test Phone 1", "Android"), false],
+  ])("names a phone signed in as %j when it renews, never a paired one", async (stored, named) => {
+    const { f, first, second } = await signedInTwice();
+    const paired = "Rakazo Paired Phone: Kitchen";
+    const app = phoneAppUserAgent("1.2.3", "Test Phone 1", "Android");
+    const usedTwoHoursAgo = { expiresAt: new Date(Date.now() + (7 * 24 - 2) * 60 * 60_000) };
+    Object.assign(f.data.session![0]!, usedTwoHoursAgo, { userAgent: stored });
+    Object.assign(f.data.session![1]!, usedTwoHoursAgo, { userAgent: paired });
+    for (const token of [first, second])
+      await f.auth.api.getSession({
+        headers: new Headers({ authorization: `Bearer ${token}`, "user-agent": app }),
+      });
+    expect(f.data.session!.map((session) => session.userAgent)).toEqual([
+      named ? app : stored,
+      paired,
+    ]);
   });
 
   it("reports every session that signing out everywhere ends", async () => {

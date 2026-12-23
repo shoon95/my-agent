@@ -76,7 +76,7 @@ describe("inline mention completion", () => {
     );
   });
 
-  it.each(["email@bo", "@bo done", "ordinary text"])(
+  it.each(["email@bo", "@bo done", "ordinary text", "https://x.test/문서@", "x.test/你好@bo"])(
     "ignores nonqueries at the end of %j",
     (text) => {
       expect(composerMentionQuery(text)).toBeNull();

@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   copy: vi.fn(),
   size: 3 as number | undefined,
   remove: vi.fn(),
+  cache: [] as string[],
   // The iOS app group container; null on Android and on iOS builds without the extension.
   container: null as { uri: string; files: string[] } | null,
   containerGroup: "group.com.rakazo.app",
@@ -59,7 +60,10 @@ vi.mock("expo-file-system", () => {
   return {
     File,
     Paths: {
-      cache: "file:///cache/",
+      cache: {
+        toString: () => "file:///cache",
+        list: () => state.cache.map((name) => new File(`file:///cache/${name}`)),
+      },
       get appleSharedContainers() {
         const container = state.container;
         if (!container) return {};
@@ -80,7 +84,7 @@ const {
   takeIncomingShare,
   cancelIncomingShare,
   hasIncomingShare,
-  readIncomingShareFile,
+  copyIncomingShareFile,
   releaseIncomingShareFiles,
   retryIncomingShare,
 } = await import("./incoming-share");
@@ -95,6 +99,7 @@ beforeEach(() => {
   state.payloads = [];
   vi.clearAllMocks();
   state.size = 3;
+  state.cache = [];
 });
 afterEach(() => {
   cancelIncomingShare();
@@ -186,31 +191,41 @@ describe("incoming share", () => {
     retryIncomingShare(share);
     expect(take()).not.toBe(share);
   });
-  it("deletes only its cache copy after consumption", async () => {
-    await readIncomingShareFile("content://media/1", 1024, async (file) => {
-      expect(state.remove).not.toHaveBeenCalled();
-      expect(file.uri).toContain("file:///cache/");
-    });
-    expect(state.remove).toHaveBeenCalledWith(state.copy.mock.calls[0]?.[1]);
-    expect(state.remove).not.toHaveBeenCalledWith("content://media/1");
+  it("hands its cache copy over, never the sender's file", async () => {
+    const copy = await copyIncomingShareFile("content://media/1.png", 1024);
+    expect(state.copy).toHaveBeenCalledWith("content://media/1.png", copy?.uri);
+    expect(copy?.uri).toContain("file:///cache/");
+    expect(copy).toMatchObject({ name: "1.png", mimeType: "image/png" });
+    expect(state.remove).not.toHaveBeenCalled();
   });
-  it("cleans the copy when a read fails or cancellation happens during reading", async () => {
-    await expect(
-      readIncomingShareFile("content://media/1", 1024, async () => {
-        cancelIncomingShare();
-        throw new Error("unreadable");
-      }),
-    ).rejects.toThrow("unreadable");
-    expect(state.remove).toHaveBeenCalledTimes(1);
+  it("cleans up a copy that failed partway", async () => {
+    state.copy.mockImplementationOnce(() => {
+      throw new Error("unreadable");
+    });
+    await expect(copyIncomingShareFile("content://media/1", 1024)).rejects.toThrow("unreadable");
+    expect(state.remove).toHaveBeenCalledExactlyOnceWith(state.copy.mock.calls[0]?.[1]);
+  });
+  it("sweeps an earlier run's copies on a cold start, never this run's", async () => {
+    vi.resetModules();
+    const run = await import("./incoming-share");
+    state.cache = ["incoming-share-1-0", "image.png"];
+    run.receiveIncomingShare(false, false);
+    expect(state.remove).not.toHaveBeenCalled();
+    run.receiveIncomingShare(false, true);
+    expect(state.remove).toHaveBeenCalledExactlyOnceWith("file:///cache/incoming-share-1-0");
+    // Android closed only the screen, and a draft in this run still uses its copy.
+    await run.copyIncomingShareFile("content://media/1.png", 1024);
+    run.receiveIncomingShare(false, true);
+    expect(state.remove).toHaveBeenCalledOnce();
   });
   it("rejects known oversized files without copying", async () => {
     state.size = 2048;
-    expect(await readIncomingShareFile("content://media/1", 1024, vi.fn())).toBeNull();
+    expect(await copyIncomingShareFile("content://media/1", 1024)).toBeNull();
     expect(state.copy).not.toHaveBeenCalled();
   });
   it("refuses unknown-size copies instead of copying an unbounded stream", async () => {
     state.size = undefined;
-    await expect(readIncomingShareFile("content://media/1", 1024, vi.fn())).rejects.toThrow(
+    await expect(copyIncomingShareFile("content://media/1", 1024)).rejects.toThrow(
       "Shared file size is unavailable",
     );
     expect(state.copy).not.toHaveBeenCalled();

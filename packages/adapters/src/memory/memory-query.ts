@@ -64,7 +64,10 @@ export async function searchMemoryNotes(
   documents: MemoryPromptDocument[],
   query: string,
   hide: (text: string) => string,
-  context: Pick<AdapterContext, "spaceId" | "botId" | "userId" | "signal">,
+  /** `wordsOnly`는 찾는 말을 embedding 서버에 보내지 않고 낱말로만 찾는다(임시 대화). */
+  context: Pick<AdapterContext, "spaceId" | "botId" | "userId" | "signal"> & {
+    wordsOnly?: boolean;
+  },
   transport?: typeof fetch,
 ) {
   const rows = documents.flatMap(({ scope, content, path }) =>
@@ -78,7 +81,7 @@ export async function searchMemoryNotes(
   let weakMatch: number | undefined;
   if (rows.length) {
     try {
-      const connection = resolveDeploymentEmbedding();
+      const connection = context.wordsOnly ? undefined : resolveDeploymentEmbedding();
       if (connection) {
         const { memorySimilarities } = await import(
           "../providers/model/openai-compatible/memory-embeddings.js"

@@ -1,7 +1,13 @@
 import type { Auth } from "@rakazo/auth";
 import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
-import { IsolationError, requireMembershipStatus, SpacePausedError, spacePaused } from "@rakazo/db";
+import {
+  IsolationError,
+  readQuietHours,
+  requireMembershipStatus,
+  SpacePausedError,
+  spacePaused,
+} from "@rakazo/db";
 import { enrichLogContext, warnExpectedFailure } from "@rakazo/logging";
 import type { Hono, MiddlewareHandler } from "hono";
 
@@ -73,12 +79,15 @@ export function requestSessions({ auth, prisma }: { auth: Auth; prisma: PrismaCl
     );
     const rawLabs = (session.user as { labs?: unknown }).labs;
     const userLabs = Array.isArray(rawLabs) ? (rawLabs as string[]) : undefined;
+    const user = session.user as Parameters<typeof readQuietHours>[0] & { timezone?: string };
+    const quietHours = readQuietHours(user);
     return (
       membership && {
         actor: membership.actor,
         sessionId: session.session.id,
         spacePaused: membership.spacePaused,
         userLabs,
+        quietHours: quietHours && { ...quietHours, timezone: user.timezone ?? "UTC" },
       }
     );
   };

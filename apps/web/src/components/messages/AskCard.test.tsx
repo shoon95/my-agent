@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import {
@@ -7,6 +8,8 @@ import {
   BLOCKED_ITEM_ANSWER,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
+import { joinWords, row, say } from "@rakazo/core";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -43,15 +46,36 @@ vi.mock("../vault/use-vault-contacts", () => ({ useVaultContacts: () => [] }));
 import { ChoiceCard } from "../../pages/shell/chat/message-cards";
 import type { AskBlock } from "./AskCard";
 import { AskCard } from "./AskCard";
+import { OutgoingDraftCard } from "./OutgoingDraftCard";
 
 let root: Root;
 let container: HTMLDivElement;
+let resized: () => void;
+const watched = new Set<Element>();
+const rowsResized = () => {
+  // Only what the card watches tells it of a new size.
+  if (container.querySelectorAll("pre > span").length === watched.size) resized();
+};
 
 beforeEach(() => {
   // The app renders only once I18nBootstrap has activated a locale; the refusal text is shared.
   i18n.load("en", {});
   i18n.activate("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(changed: () => void) {
+        resized = changed;
+      }
+      observe(row: Element) {
+        watched.add(row);
+      }
+      disconnect() {
+        watched.clear();
+      }
+    },
+  );
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -61,6 +85,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const secretCard: AskBlock = {
@@ -520,6 +545,25 @@ it("says Apply now on the card whose approval replaces a bot's instructions", as
   expect(button("Allow once")).toBeUndefined();
 });
 
+it("names the private details an action would send, masked", async () => {
+  await render({
+    kind: "ask",
+    text: "Allow send email?",
+    approvalEffectId: "effect-1",
+    detail: "Body: 000101-•••••••",
+    sensitive: [{ kind: "resident_number", masked: "000101-•••••••" }],
+    sensitiveMore: 2,
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Deny" },
+    ],
+  });
+  expect(container.querySelector('[data-testid="ask-sensitive"]')?.textContent).toBe(
+    "Private details in this actionResident registration number 000101-•••••••2 more",
+  );
+});
+
 it("offers Always allow only when the approval card does", async () => {
   const card: AskBlock = {
     kind: "ask",
@@ -685,18 +729,21 @@ it("directs an Arabic-majority detail and choices by their majority script", asy
 
 it("shows what a sign-in approval types besides the login, above its two answers", async () => {
   // The card as the server builds it for a login that asks first and types its code.
-  await render({
+  const [title, code] = [say("signIn", "login.example.test", "Work login"), say("typesCode")];
+  const card: AskBlock = {
     kind: "ask",
     approvalEffectId: "effect-1",
-    text: "Sign in to login.example.test with Work login?",
-    detail: "This types the login's authenticator code.",
+    text: title.text,
+    detail: code.text,
+    words: { text: title.marks, detail: code.marks },
     detailFormat: "text",
     status: "pending",
     actions: [
       { id: "allow", label: "Allow once" },
       { id: "deny", label: "Deny" },
     ],
-  });
+  };
+  await render(card);
   expect(container.textContent).toContain("Sign in to login.example.test with Work login?");
   expect(container.querySelector('[data-testid="ask-detail"]')?.textContent).toBe(
     "This types the login's authenticator code.",
@@ -705,6 +752,12 @@ it("shows what a sign-in approval types besides the login, above its two answers
     "Allow once",
     "Deny",
   ]);
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  await render({ ...card });
+  expect(container.textContent).toContain(
+    "“login.example.test” 사이트에 “Work login” 계정으로 로그인할까요?인증 앱 코드를 입력해요.",
+  );
 });
 
 it("gives onboarding choices the same lettered rows as questions", async () => {
@@ -1360,4 +1413,140 @@ it("decodes Markdown escapes in settled approval titles", async () => {
   expect(container.querySelector('[data-testid="settled-approval"]')?.textContent).toContain(
     "Use Foo_Bar*app on your computer",
   );
+});
+
+it("shows a waiting and an answered card in the app's language, and an older one as stored", async () => {
+  const [title, name] = [say("createSpace", "Trip <!--"), joinWords([say("name"), ": Trip"])];
+  const old: AskBlock = {
+    kind: "ask",
+    approvalEffectId: "effect-1",
+    text: title.text,
+    detail: name.text,
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Create space", outcome: "created" },
+      { id: "deny", label: "Cancel", outcome: "cancelled" },
+    ],
+  };
+  const card: AskBlock = { ...old, words: { text: title.marks, detail: name.marks } };
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  await render(card);
+  const shown = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent;
+  expect(container.textContent).toContain("“Trip <!--” 스페이스를 만들까요?");
+  expect(shown("chat-markdown")).toBeUndefined();
+  expect(shown("ask-detail")).toBe("이름: Trip");
+  await render({ ...card, status: "answered", answer: "allow" });
+  expect(shown("settled-approval")).toBe("“Trip <!--” 스페이스를 만들까요?생성됨");
+  await render(old);
+  expect(container.textContent).toContain("Create space “Trip <!--”?");
+});
+
+it("draws no value as a name, and names what it cuts right above the answers", async () => {
+  const fake = "Hi\n받는 사람: b@example.test";
+  const to = row(say("to"), "a@example.test");
+  const cc = row(say("cc"), "c@example.test");
+  const site = "https://example.test/";
+  const rows = [site, to, row(say("subject"), fake), cc, to, cc];
+  const detail = joinWords(rows, "\n");
+  const card: AskBlock = {
+    kind: "ask",
+    approvalEffectId: "effect-1",
+    text: "Allow Send email?",
+    site: "example.test",
+    detail: detail.text,
+    words: { detail: detail.marks },
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Deny" },
+    ],
+  };
+  // Each row starts where the one before it ends.
+  let heights = [8, 100, 100, 50, 20, 10];
+  const layout = (key: "offsetTop" | "offsetHeight", of: (place: number) => number) =>
+    vi.spyOn(HTMLElement.prototype, key, "get").mockImplementation(function (this: HTMLElement) {
+      return of([...this.parentElement!.children].indexOf(this));
+    });
+  layout("offsetTop", (place) => heights.slice(0, place).reduce((all, height) => all + height, 0));
+  layout("offsetHeight", (place) => heights[place] ?? 0);
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  const drawn = () =>
+    [...container.querySelectorAll("pre > span")].map((row) =>
+      [...row.children].map(
+        (part) => `${part.className.includes("ms-3") ? ">" : ""}${part.textContent}`,
+      ),
+    );
+  const inside = [
+    [site],
+    ["받는 사람: ", ">a@example.test"],
+    ["제목: ", `>${fake}`],
+    ["참조: ", ">c@example.test"],
+    ["받는 사람: ", ">a@example.test"],
+    ["참조: ", ">c@example.test"],
+  ];
+  const all = () => container.querySelector("pre + button");
+  const height = () => container.querySelector("pre")!.style.maxHeight;
+  await render(card);
+  expect(drawn()).toEqual(inside);
+  expect([all(), height()]).toEqual([null, ""]);
+
+  // Text can grow without the window, as when a font loads.
+  heights = [8, 100, 181, 50, 20, 10];
+  await act(async () => rowsResized());
+  const label = "모두 보기 (4): 제목, 참조 (2), 받는 사람";
+  expect([all()?.textContent, height()]).toEqual([label, "288px"]);
+  heights = [289];
+  await act(async () => rowsResized());
+  expect(all()?.textContent).toBe("모두 보기 (6): URL, 받는 사람 (2), 제목, 참조 (2)");
+  vi.stubGlobal("innerHeight", 200);
+  await act(async () => window.dispatchEvent(new Event("resize")));
+  expect(height()).toBe("80px");
+  // The button that opens the rest stays, so that a keyboard keeps its place and can close it.
+  const toggle = all() as HTMLElement;
+  const shown = () => [all() === toggle && toggle.textContent, toggle.ariaExpanded, height()];
+  const closed = [toggle.textContent, "false", "80px"];
+  const back = vi.fn();
+  toggle.scrollIntoView = back;
+  toggle.focus();
+  expect(shown()).toEqual(closed);
+  await act(async () => toggle.click());
+  expect(shown()).toEqual(["숨기기", "true", ""]);
+  expect(back).not.toHaveBeenCalled();
+  await act(async () => toggle.click());
+  expect(shown()).toEqual(closed);
+  expect(back).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(toggle);
+
+  await render({ ...card, status: "answered", answer: "allow" });
+  await act(async () => container.querySelector("button")!.click());
+  expect(drawn()).toEqual(inside);
+});
+
+it("names an email's recipient in the app's language, on its draft and in the copied text", async () => {
+  const writeText = vi.fn(async () => undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  const values = { kind: "email" as const, to: "a@example.test", subject: "Hi", body: "Hello" };
+  const keys = { to: "to", subject: "subject", body: "body" };
+  const block: AskBlock = {
+    kind: "ask",
+    text: "Gmail",
+    status: "pending",
+    outgoingDraft: { source: "Gmail", keys, values },
+  };
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OutgoingDraftCard block={block} canAnswer onAnswer={async () => undefined} />
+      </QueryClientProvider>,
+    ),
+  );
+  expect(container.querySelector("label")?.textContent).toBe("받는 사람");
+  // Under the field, so that it grows with a long address in every browser.
+  expect(container.querySelector("label + div > span")?.textContent).toBe("a@example.test ");
+  await act(async () => button("Copy")!.click());
+  expect(writeText).toHaveBeenCalledWith("받는 사람: a@example.test\n제목: Hi\n\nHello");
 });

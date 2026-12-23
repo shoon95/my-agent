@@ -29,9 +29,13 @@ export function threadColumnPadding(
 export const THREAD_HEADER_PILL_BOTTOM_INSET = 10;
 const THREAD_HEADER_CONTENT_GAP = 14;
 
-export function threadHeaderClearance(headerHeight: number) {
-  if (headerHeight <= 0) return { padding: 8, anchor: 24, minHeight: 0 };
-  const padding = headerHeight - THREAD_HEADER_PILL_BOTTOM_INSET + THREAD_HEADER_CONTENT_GAP;
+/** `barHeight` is what the find bar covers below the header, so a match settles under it. */
+export function threadHeaderClearance(headerHeight: number, barHeight = 0) {
+  if (headerHeight <= 0) {
+    return { padding: 8 + barHeight, anchor: 24 + barHeight, minHeight: barHeight };
+  }
+  const padding =
+    headerHeight - THREAD_HEADER_PILL_BOTTOM_INSET + THREAD_HEADER_CONTENT_GAP + barHeight;
   return { padding, anchor: padding + 20, minHeight: padding };
 }
 
