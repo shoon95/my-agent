@@ -297,7 +297,7 @@ describePeople("people", () => {
     expect(await list(ann)).toMatchObject([{ state: "connected", name: "Bea" }]);
   });
 
-  type Tx = Pick<PrismaClient, "personLink" | "personBlock" | "user">;
+  type Tx = Pick<PrismaClient, "personLink" | "personBlock" | "user" | "$executeRaw">;
   /** 지우는 트랜잭션을 연 채로 `act`를 부르고, 그 앞에서 `waiters`개가 기다리는 것을 본 뒤 끝낸다. */
   async function whileRemoving<T>(
     remove: (tx: Tx) => Promise<unknown>,
@@ -315,6 +315,12 @@ describePeople("people", () => {
     );
     return answer!;
   }
+  const block = (id: string) => async (tx: Tx) => {
+    await tx.personLink.delete({ where: { id } });
+    await tx.personBlock.create({
+      data: { userId: ann.userId, blockedUserId: bea.userId, label: "Bea" },
+    });
+  };
 
   it("lets nothing through that was waiting while the connection ended or was blocked", async () => {
     expect((await accept(bea, await invite(ann))).status).toBe(200);
@@ -326,14 +332,16 @@ describePeople("people", () => {
 
     const id = await connect(ann, bea);
     const code = await invite(ann);
-    const block = async (tx: Tx) => {
-      await tx.personLink.delete({ where: { id } });
-      await tx.personBlock.create({
-        data: { userId: ann.userId, blockedUserId: bea.userId, label: "Bea" },
-      });
-    };
-    expect((await whileRemoving(block, () => accept(bea, code))).status).toBe(404);
+    expect((await whileRemoving(block(id), () => accept(bea, code))).status).toBe(404);
     expect(await list(bea)).toEqual([]);
+  });
+
+  it("lists a person once when they are blocked while the list is being read", async () => {
+    const id = await connect(ann, bea);
+    // 목록은 연결을 읽은 뒤 이 잠금에 걸리고, 차단이 끝난 뒤에 차단을 읽는다.
+    const hold = (tx: Tx) => tx.$executeRaw`LOCK TABLE person_blocks`.then(() => block(id)(tx));
+    const { text } = await whileRemoving(hold, () => ask(ann, "people/list"));
+    expect(JSON.parse(text).json).toMatchObject([{ state: "blocked", name: "Bea" }]);
   });
 
   it("answers like an unknown invite when the inviter's account is deleted meanwhile", async () => {

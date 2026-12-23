@@ -134,6 +134,7 @@ export function promptVersionParts() {
             offeredFleetTools: FLEET_WRITE_TOOL_NAMES,
             followUpsOffered: true,
             backgroundHelpersAllowed: true,
+            saveMemoryOffered: true,
             userComputer,
           }),
         ),

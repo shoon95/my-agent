@@ -195,6 +195,18 @@ export function routineEventFiltersIssue(
   return undefined;
 }
 
+/** The viewer's own routine that is off and looks no longer in use. */
+export const UnusedRoutineSchema = z.object({
+  /**
+   * `missed`: its one time fell in a pause. `past`: its one time went by, or it already ran. `ended`:
+   * past its end date. `failing`: failing runs turned it off. `off`: off and not run for over 30 days.
+   */
+  reason: z.enum(["missed", "past", "ended", "failing", "off"]),
+  /** Which state of the routine this is about, for `routines/removeUnused`. */
+  updatedAt: IsoDate,
+});
+export type UnusedRoutine = z.infer<typeof UnusedRoutineSchema>;
+
 export const RoutineSchema = z.object({
   id: Id,
   botId: Id,
@@ -231,6 +243,10 @@ export const RoutineSchema = z.object({
   watchState: RoutineWatchStateSchema.nullable(),
   lastRunAt: z.string().nullable(),
   nextRunAt: z.string().nullable(),
+  /** When a one-time routine that is off was last set to run, if known. Absent on older servers. */
+  onceAt: z.string().nullish(),
+  /** Null for one in use or another member's. Absent on older servers. */
+  unused: UnusedRoutineSchema.nullish(),
   endsAt: z.string().nullable().default(null),
   /** Computed by the server; absent on older servers. Not a worker-health diagnosis. */
   scheduleDelayed: z.boolean().optional(),

@@ -7,9 +7,15 @@ import {
 } from "@rakazo/core";
 import { Directory, File, Paths } from "expo-file-system";
 import { currentApiBase } from "../api/api";
+import { sideChatKind } from "../thread/side-chat-kind";
 
 /** One unsent composer text per server, account, and conversation. */
-export type ComposerDraftScope = { apiBase: string; userId: string; threadKey: string };
+export type ComposerDraftScope = {
+  apiBase: string;
+  userId: string;
+  threadKey: string;
+  sideThreadId?: string;
+};
 
 export type ComposerDraft = { text: string; bindings: ComposerMentionBinding[] };
 
@@ -22,6 +28,7 @@ export function composerDraftScope(
   botId: string | undefined,
   groupId: string | undefined,
   botThreadId?: string,
+  sideThreadId?: string,
 ): ComposerDraftScope | undefined {
   if (!userId || (!botId && !groupId)) return undefined;
   try {
@@ -31,6 +38,7 @@ export function composerDraftScope(
       threadKey: groupId
         ? composerDraftKey({ groupId })
         : chatThreadKey(composerDraftKey({ botId: botId! }), botThreadId),
+      ...(sideThreadId ? { sideThreadId } : {}),
     };
   } catch {
     return undefined;
@@ -163,11 +171,31 @@ function readScopeDraft(drafts: Directory, scope: ComposerDraftScope): ComposerD
   return readDraftRecord(draftFile(drafts, scope)) ?? readDraftRecord(nextDraftFile(drafts, scope));
 }
 
-// Only failed writes live here. A successful retry discards the in-memory copy.
+/**
+ * 임시 대화의 글은 디스크에 적지 않는다. 종류를 아직 모르면 적지 않되, 이미 저장된 글이 있으면
+ * 보통 곁가지다.
+ */
+function staysInMemory(scope: ComposerDraftScope): boolean {
+  if (!scope.sideThreadId) return false;
+  const kind = sideChatKind(scope.sideThreadId);
+  if (kind !== "unknown") return kind === "temporary";
+  try {
+    const drafts = draftsRoot();
+    return !draftFile(drafts, scope).exists && !nextDraftFile(drafts, scope).exists;
+  } catch {
+    return true;
+  }
+}
+
+// Only failed writes and drafts kept off the disk live here. A successful write discards the copy.
 const unsavedDrafts = new Map<string, { draft: ComposerDraft; legacy?: ComposerDraftScope }>();
 
-function draftKey({ apiBase, userId, threadKey }: ComposerDraftScope) {
-  return JSON.stringify([apiBase, userId, threadKey]);
+/**
+ * 곁가지인지도 열쇠에 넣는다. 넣지 않으면 같은 번호를 본 대화로 열었을 때 곁가지의 글이 나오고,
+ * 메모리에만 두던 임시 대화의 글이 본 대화의 초안으로 디스크에 적힌다.
+ */
+function draftKey({ apiBase, userId, threadKey, sideThreadId }: ComposerDraftScope) {
+  return JSON.stringify([apiBase, userId, threadKey, Boolean(sideThreadId)]);
 }
 
 /** Same record as the web binding record; bindings that no longer match the text are dropped. */
@@ -180,7 +208,7 @@ export function readComposerDraft(scope: ComposerDraftScope | undefined): Compos
     const current = readScopeDraft(drafts, scope);
     if (current) return current;
     // Move a draft saved under the earlier `bot:<id>` key into `bot:<id>:<threadId>` once.
-    const legacyKey = legacyBotDraftKey(scope.threadKey);
+    const legacyKey = scope.sideThreadId ? null : legacyBotDraftKey(scope.threadKey);
     if (legacyKey) {
       const legacyScope = { ...scope, threadKey: legacyKey };
       const legacy = readScopeDraft(drafts, legacyScope);
@@ -205,6 +233,11 @@ export function writeComposerDraft(
 ): boolean {
   const key = draftKey(scope);
   const legacy = unsavedDrafts.get(key)?.legacy;
+  if (staysInMemory(scope)) {
+    if (text) unsavedDrafts.set(key, { draft: { text, bindings: [...bindings] } });
+    else unsavedDrafts.delete(key);
+    return true;
+  }
   try {
     const drafts = draftsRoot();
     const file = draftFile(drafts, scope);

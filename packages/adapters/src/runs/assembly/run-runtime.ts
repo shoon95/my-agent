@@ -29,6 +29,7 @@ import {
   createChatHistoryPruner,
   createRetentionPruner,
   createSecurityEventPruner,
+  deleteEndedTemporaryChats,
   prunePersonMatches,
   pruneRoutineItems,
   securityEventRetentionDays,
@@ -565,6 +566,7 @@ export function createRunReconciler(
     reconcilePersonMatchRetention: createRetentionPruner("person_matches", (now) =>
       prunePersonMatches(prisma, now),
     ),
+    reconcileTemporaryChats: () => deleteEndedTemporaryChats(prisma, deps.events),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),
     reconcileEndedRoutines: () => deleteStrandedEndedRoutines({ prisma, events: deps.events }),
   });

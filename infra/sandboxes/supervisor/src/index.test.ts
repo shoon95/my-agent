@@ -174,7 +174,7 @@ describe("sandbox supervisor HTTP boundary", () => {
   it("keeps health public while every other registered route requires the service token", async () => {
     const health = await supervisorApp.request("/health");
     expect(health.status).toBe(200);
-    await expect(health.json()).resolves.toMatchObject({ ok: true });
+    await expect(health.json()).resolves.toMatchObject({ ok: true, rawFiles: true });
     // A route joins this list only on purpose: anything else answers 401 without the token.
     expect([...SUPERVISOR_PUBLIC_PATHS]).toEqual(["/health"]);
 
@@ -248,26 +248,30 @@ describe("sandbox supervisor HTTP boundary", () => {
     expect(Buffer.byteLength(JSON.stringify(payload))).toBeLessThan(
       supervisorRequestBodyLimit("POST", "/computers/id/files", limit),
     );
-    expect(supervisorFileWriteSchema().safeParse(payload).success).toBe(false);
+    expect(supervisorFileWriteSchema(10 * 1024 * 1024).safeParse(payload).success).toBe(false);
     expect(
       supervisorFileWriteSchema(limit).safeParse({
         path: "large.txt",
         content: "A".repeat(Math.ceil(limit / 3) * 4 + 1),
       }).success,
     ).toBe(false);
+    expect(supervisorRequestBodyLimit("PUT", "/computers/id/files", limit)).toBe(limit);
     expect(supervisorRequestBodyLimit("POST", "/computers/id/actions", limit)).toBe(
       MAX_SUPERVISOR_REQUEST_BYTES,
     );
   });
 
-  it("keeps the larger file-write allowance scoped to that exact POST route", () => {
+  it("keeps the larger file-write allowance scoped to that exact route", () => {
     expect(supervisorRequestBodyLimit("POST", "/computers/id/files")).toBe(
       MAX_SUPERVISOR_FILE_REQUEST_BYTES,
     );
     expect(supervisorRequestBodyLimit("POST", "/computers/id/files/")).toBe(
       MAX_SUPERVISOR_FILE_REQUEST_BYTES,
     );
-    expect(supervisorRequestBodyLimit("PUT", "/computers/id/files")).toBe(
+    expect(supervisorRequestBodyLimit("PATCH", "/computers/id/files")).toBe(
+      MAX_SUPERVISOR_REQUEST_BYTES,
+    );
+    expect(supervisorRequestBodyLimit("PUT", "/computers/id/actions")).toBe(
       MAX_SUPERVISOR_REQUEST_BYTES,
     );
     expect(supervisorRequestBodyLimit("POST", "/computers/id/actions")).toBe(

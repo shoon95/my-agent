@@ -8,6 +8,7 @@ import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
+import { useContext } from "react";
 import type { TextProps } from "react-native";
 import { Alert, Text, View } from "react-native";
 import { selectedSpaceId } from "../../lib/api/api";
@@ -15,6 +16,7 @@ import { errorText } from "../../lib/api/user-error";
 import { plainAskTitle } from "../../lib/cards/ask-title";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { queryClient, rpcQuery } from "../../lib/query/query";
+import { AnswersHiddenContext } from "../../lib/thread/thread-read-only";
 import { NativeSymbol } from "../native/native-symbol";
 
 const APPROVAL_SETTINGS = "approval-settings";
@@ -50,8 +52,10 @@ export function AskTitle({
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const hidden = useContext(AnswersHiddenContext);
   const menu =
     onAnswer &&
+    !hidden &&
     block.status !== "answered" &&
     !block.instructionUpdate &&
     isApprovalAskBlock(block);

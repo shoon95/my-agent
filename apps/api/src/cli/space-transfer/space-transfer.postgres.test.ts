@@ -325,24 +325,10 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
       },
     });
     const [userAId, userBId] = [ids.a!, ids.b!].sort() as [string, string];
+    const hours = { days: [1], startMinute: 0, endMinute: 60, timeZone: "UTC" };
+    const side = { userId: ids.a!, spaceId: seeded.team, label: "B", ...hours };
     await old.personLink.create({
-      data: {
-        userAId,
-        userBId,
-        inviterId: ids.a!,
-        status: "active",
-        sides: {
-          create: {
-            userId: ids.a!,
-            spaceId: seeded.team,
-            label: "B",
-            days: [1],
-            startMinute: 0,
-            endMinute: 60,
-            timeZone: "UTC",
-          },
-        },
-      },
+      data: { userAId, userBId, inviterId: ids.a!, status: "active", sides: { create: side } },
     });
     await old.spaceInvite.create({
       data: {

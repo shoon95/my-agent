@@ -4,6 +4,7 @@ import { isStopMessage, nativeCalendarDeviceDigest } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { AttachmentValidationError, ClientError, MODEL_REQUIRED_SEND_ERROR } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
+import { IsolationError, isRecordNotFound, isTemporaryChat } from "@rakazo/db";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import type { RouterDeps } from "../router.js";
 import { botsRunOwnModels, modelSetup } from "../routes/shared.js";
@@ -78,6 +79,9 @@ export async function sendAsUser(
     if (error instanceof AttachmentValidationError) {
       throw new ClientError("BAD_REQUEST", error.message);
     }
+    // 말하는 사이에 지워진 임시 대화도, 이미 끝난 대화처럼 없는 대화다.
+    if (target.kind === "bot" && isTemporaryChat(target.bot.thread) && isRecordNotFound(error))
+      throw new IsolationError();
     throw error;
   });
 }

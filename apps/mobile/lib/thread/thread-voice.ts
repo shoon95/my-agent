@@ -12,7 +12,7 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { Alert, AppState } from "react-native";
+import { Alert } from "react-native";
 import type { ApiRequestContext } from "../api/api";
 import { captureApiRequestContext, rpc, selectedSpaceId } from "../api/api";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../api/mobile-types";
@@ -35,6 +35,7 @@ import {
   resolveVoiceCallPlan,
 } from "../calls/voice-call-entry";
 import { onShortcutVoiceChat, takeShortcutVoiceChat } from "../calls/voice-chat-intent";
+import { isAppVisible, subscribeAppVisible } from "../platform/app-foreground";
 import {
   loadDeviceVoiceEnabled,
   needsDeviceVoiceConfirmation,
@@ -54,12 +55,14 @@ function speakableMessageText(message: MobileMessage): string {
  */
 export function useAutoSpeakReply({
   botId,
+  sideThreadId,
   inGroup,
   currentBot,
   snap,
   showingSaved,
 }: {
   botId?: string;
+  sideThreadId?: string;
   inGroup: boolean;
   currentBot?: MobileBot;
   snap: MobileSnapshot | null;
@@ -76,7 +79,7 @@ export function useAutoSpeakReply({
       autoSpeak: currentBot.autoSpeak,
       // An active call owns the speaker; the gate only seeds while it lasts.
       callActive: getCallSnapshot() !== null,
-      focused: AppState.currentState === "active" && navigation.isFocused(),
+      focused: isAppVisible() && navigation.isFocused(),
       snapshotReady: snap?.botId === currentBot.id && !showingSaved,
       lastSpokenBotId: autoSpokenBotId.current,
       lastSpokenMessageId: autoSpoken.current,
@@ -94,6 +97,7 @@ export function useAutoSpeakReply({
     autoSpoken.current = decision.messageId;
     void speakText(decision.text, {
       botId: currentBot.id,
+      threadId: sideThreadId,
       speaker: {
         name: currentBot.name,
         color: resolvePersonaColorDef(currentBot.id, currentBot.color).hex,
@@ -118,8 +122,7 @@ export function useAutoSpeakReply({
 
   useEffect(() => {
     speakFinishedReply();
-    const appState = AppState.addEventListener("change", speakFinishedReply);
-    return () => appState.remove();
+    return subscribeAppVisible(speakFinishedReply);
   }, [speakFinishedReply]);
 
   return speakFinishedReplyRef;
@@ -129,12 +132,14 @@ export function useAutoSpeakReply({
 export function useSpeakMessages({
   visibleMessages,
   botId,
+  sideThreadId,
   members,
   displayName,
   mentionBots,
 }: {
   visibleMessages: MobileMessage[];
   botId?: string;
+  sideThreadId?: string;
   members: MobileSnapshot["members"] | undefined;
   displayName?: string;
   mentionBots: MobileBot[];
@@ -156,6 +161,7 @@ export function useSpeakMessages({
           {
             text,
             botId: speakerBotId,
+            threadId: sideThreadId,
             messageId: candidate.id,
             speaker: {
               name: memberName(members, speakerBotId) ?? displayName,

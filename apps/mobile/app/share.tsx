@@ -19,6 +19,7 @@ import { sharePreview } from "../lib/composer/share-preview";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { recordMobileShareAction, reportMobileError } from "../lib/platform/monitoring";
+import { sideChatKind } from "../lib/thread/side-chat-kind";
 import { HomeSession } from "./index";
 
 type LeaveAttempt = {
@@ -107,8 +108,12 @@ export default function ShareRoute() {
         if (!stack) return;
         const previous = stack.routes[stack.index - 1];
         const params = previous?.params;
+        // 임시 대화는 공유를 받지 않는다. 거기로 돌아가면 고른 것이 말없이 사라진다.
+        const side = params && "sideThreadId" in params ? String(params.sideThreadId) : undefined;
+        const takesShare = !side || sideChatKind(side) === "ordinary";
+        const sameBot = params && "botId" in params && params.botId === bot.id;
         const action =
-          previous?.name === "thread" && params && "botId" in params && params.botId === bot.id
+          previous?.name === "thread" && sameBot && takesShare
             ? StackActions.pop()
             : StackActions.replace("thread", { botId: bot.id, name: bot.name });
         navigation.dispatch({ ...action, target: stack.key });

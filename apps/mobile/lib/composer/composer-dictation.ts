@@ -13,6 +13,7 @@ import { currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
 import { resolveVoiceCallPlan } from "../calls/voice-call-entry";
 import { deviceLanguage, getActiveUiLocale } from "../i18n/i18n";
+import { returnedFromPrompt } from "../platform/app-foreground";
 import { loadDeviceVoiceEnabled } from "../voice/device-voice";
 import * as dictation from "../voice/dictation";
 import { ensureVoiceConsent } from "../voice/voice";
@@ -22,23 +23,6 @@ import { microphonePermission, recordClip, transcribeClip } from "../voice/voice
 const DICTATION_PAUSE_MS = 30_000;
 
 export type ComposerDictationStatus = "idle" | "listening" | "transcribing";
-
-/** How long a session hidden during setup waits for the app to come back from a prompt. */
-const RETURN_FROM_PROMPT_MS = 1_000;
-
-function untilActive(timeoutMs: number): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      subscription.remove();
-      resolve();
-    };
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") done();
-    });
-    const timer = setTimeout(done, timeoutMs);
-  });
-}
 
 type Session = {
   cancel: AbortController;
@@ -59,10 +43,12 @@ type Session = {
  */
 export function useComposerDictation({
   disabled,
+  sideThreadId,
   onWords,
 }: {
   /** Something else owns the microphone, such as a call. */
   disabled: boolean;
+  sideThreadId?: string;
   /**
    * The words heard so far: called live on-device, and once with `final` after a provider
    * transcribes, so those words are kept even if the box changed while recording.
@@ -144,7 +130,7 @@ export function useComposerDictation({
   /** Opens the mic only for a session still current and in front; a hidden one is dropped. */
   async function goLive(mine: Session) {
     // A permission answer can land just before Android reports the app in front again.
-    if (mine.hidden) await untilActive(RETURN_FROM_PROMPT_MS);
+    if (mine.hidden) await returnedFromPrompt();
     if (session.current !== mine) return false;
     if (mine.hidden) {
       cancel();
@@ -214,7 +200,9 @@ export function useComposerDictation({
       );
       let text = "";
       try {
-        text = clip ? await transcribeClip(clip, deadline.signal, requestContext) : "";
+        text = clip
+          ? await transcribeClip(clip, deadline.signal, requestContext, { threadId: sideThreadId })
+          : "";
       } catch (error) {
         // A stall surfaces as the deadline's own message; a cancel stays a cancel.
         throw deadline.signal.aborted && !mine.cancel.signal.aborted

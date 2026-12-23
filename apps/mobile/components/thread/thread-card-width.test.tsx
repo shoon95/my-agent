@@ -2,18 +2,23 @@
 
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
-import { separateAskAnswers } from "@rakazo/core";
-import type { ComponentProps, ReactNode, Ref } from "react";
+import { outgoingDraftAnswer } from "@rakazo/contracts";
+import type { CardPhrase } from "@rakazo/core";
+import { joinWords, localTimezone, row, say, separateAskAnswers } from "@rakazo/core";
+import { deferred, flush } from "@rakazo/core/test-async";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
+import type { ComponentProps, FormEvent, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { Linking } from "react-native";
+import type { Modal, SectionListProps } from "react-native";
+import { Alert, BackHandler, Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../../lib/api/api";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 
 vi.mock("react-native", async () => {
-  const { createElement, useImperativeHandle } = await import("react");
+  const { createElement, Fragment, useImperativeHandle } = await import("react");
   const flatten = (style: unknown): Record<string, unknown> =>
     Array.isArray(style)
       ? Object.assign({}, ...style.map(flatten))
@@ -23,6 +28,8 @@ vi.mock("react-native", async () => {
     ({
       children,
       style,
+      onLayout,
+      onChangeText,
       onPress,
       onLongPress,
       numberOfLines,
@@ -32,19 +39,27 @@ vi.mock("react-native", async () => {
       accessibilityState,
       accessibilityRole,
       accessibilityLabel,
+      pointerEvents,
+      onTouchStart,
+      onTouchEnd,
       ref,
     }: {
       children?: ReactNode;
       style?: unknown;
+      onLayout?: (event: { nativeEvent: { layout: object } }) => void;
+      onChangeText?: (text: string) => void;
       onPress?: () => void;
       onLongPress?: () => void;
       numberOfLines?: number;
       disabled?: boolean;
       accessibilityActions?: readonly { name: string }[];
       onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
-      accessibilityState?: { expanded?: boolean; selected?: boolean };
+      accessibilityState?: { checked?: boolean; expanded?: boolean; selected?: boolean };
       accessibilityRole?: string;
       accessibilityLabel?: string;
+      pointerEvents?: string;
+      onTouchStart?: () => void;
+      onTouchEnd?: () => void;
       ref?: Ref<unknown>;
     }) => {
       useImperativeHandle(ref, () => ({
@@ -55,15 +70,27 @@ vi.mock("react-native", async () => {
         {
           "data-style": JSON.stringify(flatten(style)),
           "data-number-of-lines": numberOfLines,
+          "aria-checked": accessibilityState?.checked,
           "aria-expanded": accessibilityState?.expanded,
           "aria-pressed": accessibilityState?.selected || undefined,
           disabled,
           "data-actions": accessibilityActions?.map((action) => action.name).join(" "),
           role: accessibilityRole,
           "aria-label": accessibilityLabel,
+          "data-pointer-events": pointerEvents,
+          onInput:
+            onChangeText &&
+            (({ currentTarget }: FormEvent<HTMLInputElement>) => onChangeText(currentTarget.value)),
           onClick: onPress,
+          onTouchStart,
+          onTouchEnd,
           // A View has no press handlers, so a long press on one does nothing.
           onContextMenu: tag === "div" ? undefined : onLongPress,
+          // Stands in for the layout pass: the event says where the view was laid out.
+          onScroll:
+            onLayout &&
+            (({ nativeEvent }: { nativeEvent: CustomEvent<object> }) =>
+              onLayout({ nativeEvent: { layout: nativeEvent.detail } })),
           // Stands in for an assistive-technology action: the key names the action.
           onKeyDown:
             onAccessibilityAction &&
@@ -76,6 +103,10 @@ vi.mock("react-native", async () => {
   return {
     ActivityIndicator: () => createElement("span", { role: "progressbar" }),
     Alert: { alert: vi.fn() },
+    BackHandler: { addEventListener: vi.fn(() => ({ remove() {} })) },
+    Modal: ({ children, visible, onRequestClose }: ComponentProps<typeof Modal>) =>
+      visible ? createElement("dialog", { onCancel: onRequestClose }, children) : null,
+    Keyboard: { dismiss() {} },
     I18nManager: { isRTL: false },
     Image: ({ source, onError }: { source: { uri: string }; onError?: () => void }) =>
       createElement("img", { src: source.uri, onError }),
@@ -108,6 +139,12 @@ vi.mock("react-native", async () => {
     Linking: { openURL: vi.fn().mockResolvedValue(undefined) },
     Platform: { OS: "ios", select: (options: { ios?: unknown }) => options.ios },
     Pressable: element("button"),
+    SectionList: ({ sections, keyExtractor, renderItem }: SectionListProps<unknown>) =>
+      sections.flatMap(({ data }) =>
+        data.map((item: unknown, index: number) => (
+          <Fragment key={keyExtractor!(item, index)}>{renderItem!({ item } as never)}</Fragment>
+        )),
+      ),
     StyleSheet: { create: <T,>(styles: T) => styles },
     Text: element("span"),
     TextInput: element("input"),
@@ -128,6 +165,15 @@ vi.mock("react-native-reanimated", async () => {
 });
 
 vi.mock("../../lib/notifications/live-notifications", () => ({ resumeLiveNotifications: vi.fn() }));
+vi.mock("../../lib/api/roster-signals", () => ({ useLiveStream: () => undefined }));
+vi.mock("../../lib/layout/side-insets", () => ({
+  useSheetPadding: () => ({}),
+  useSideInsets: () => ({ paddingRight: 48 }),
+}));
+vi.mock("../../lib/native/haptics", () => ({ hapticSuccess: () => undefined }));
+vi.mock("../../lib/navigation/screen-header", () => ({ useScreenHeader: vi.fn() }));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("../../lib/platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../../lib/api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
 vi.mock("../../lib/artifacts/artifact-open", () => ({
   openMobileArtifact: vi.fn(),
@@ -147,6 +193,7 @@ vi.mock("react-native-webview", () => ({ WebView: appWebView }));
 vi.mock("../../lib/native/native", () => ({
   native: { fill: "fill", fillPressed: "fill-pressed" },
   useMobileTokens: () => ({}),
+  useThemedStyles: (create: () => unknown) => create(),
   useResolvedAppearance: () => "light",
 }));
 
@@ -157,6 +204,7 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   MarkdownLongPressContext: createContext(undefined),
   ChatMarkdown: ({ children }: { children: string }) => <p>{children}</p>,
   withBlockMentions: <T,>(blocks: T) => blocks,
+  markdownCodeBlocks: () => [],
   useNativeLinkConfirm: () => linkConfirm,
   useLinkFavicon: () => ({ icon: null, unusable: () => undefined }),
   // Most cases read as someone who turned on loading web images.
@@ -165,6 +213,11 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   markRemoteImageLoaded: (href: string) => loadedImages.add(href),
 }));
 
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("../messages/message-action-menu", () => ({ presentMessageMenu: vi.fn() }));
+vi.mock("../messages/message-context-menu", () => ({
+  MessageContextMenu: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("../messages/message-caption", () => ({
   MessageCaption: ({ text }: { text: string }) => <span>{text}</span>,
 }));
@@ -175,16 +228,19 @@ vi.mock("../native/native-symbol", () => ({
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({
     label,
+    accessibilityLabel,
     onPress,
     disabled,
     selected,
   }: {
     label: string;
+    accessibilityLabel?: string;
     onPress?: () => void;
     disabled?: boolean;
     selected?: boolean;
   }) => (
     <button
+      aria-label={accessibilityLabel}
       type="button"
       onClick={onPress}
       disabled={disabled}
@@ -244,28 +300,82 @@ vi.mock("../../lib/api/api", async (original) => ({
 
 import { RemoteImagesContext } from "@rakazo/chat-ui/native";
 import { rpc } from "../../lib/api/api";
-import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
+import { ComposerKeyContext, subscribeComposerOffer } from "../../lib/composer/composer-offer";
+import { setDeviceDateFormatForTests } from "../../lib/i18n/i18n";
+import { approvalText } from "../../lib/inbox/approval-selection";
+import { useScreenHeader } from "../../lib/navigation/screen-header";
+import { queryClient, refreshRpcQueries, rpcQuery } from "../../lib/query/query";
+import { sideChatKind } from "../../lib/thread/side-chat-kind";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
+import { PendingApprovalsScreen } from "../inbox/pending-approvals";
 import { MessageBubble } from "./message-bubble";
+import { MessageRow } from "./message-row";
+import { useSideChats } from "./side-chats";
+
+setDeviceDateFormatForTests({ hourCycle: "h23" });
+const at = say("moment", "2026-12-24T09:00:00", localTimezone());
+/** `at` in the dates and the clock of the phone, whichever language its catalog is in. */
+const nine = "Thursday, December 24, 2026 at 09:00";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
-function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
+/** A message in the chat whose composer is `composerKey`. */
+function Bubble({
+  composerKey = "bot-1",
+  ...props
+}: Partial<BubbleProps> & Pick<BubbleProps, "message"> & { composerKey?: string }) {
   return (
-    <MessageBubble
+    <ComposerKeyContext value={composerKey}>
+      <MessageBubble
+        botId="bot-1"
+        approvalTarget={props.groupId ? { groupId: props.groupId } : { botId: "bot-1" }}
+        bots={[]}
+        showBotSenderName={false}
+        canAnswer={false}
+        canDismiss={false}
+        onAnswer={async () => undefined}
+        onOpenBot={() => undefined}
+        onOpenComputer={() => undefined}
+        onPreviewFile={() => undefined}
+        onPreviewImage={() => undefined}
+        onOpenPeerChat={() => undefined}
+        actionProps={{}}
+        {...props}
+      />
+    </ComposerKeyContext>
+  );
+}
+
+type RowProps = ComponentProps<typeof MessageRow>;
+
+function Row(props: Partial<RowProps> & Pick<RowProps, "message">) {
+  return (
+    <MessageRow
+      actions={{} as RowProps["actions"]}
       botId="bot-1"
-      bots={[]}
+      bubbleBotId="bot-1"
+      sideThreadId={undefined}
       showBotSenderName={false}
-      canAnswer={false}
+      bots={[]}
+      readOnly={false}
+      onCall={false}
+      canAnswer
       canDismiss={false}
-      onAnswer={async () => undefined}
-      onOpenBot={() => undefined}
-      onOpenComputer={() => undefined}
-      onPreviewFile={() => undefined}
-      onPreviewImage={() => undefined}
-      onOpenPeerChat={() => undefined}
-      actionProps={{}}
+      viewerId="me"
+      highlighted={false}
+      separator={false}
+      headerAdjacent={false}
+      unreadDivider={false}
+      markedUnread={false}
+      replyAuthor=""
+      waitingForUser={false}
+      inGroup={false}
+      columnWidth={393}
+      enableJump={false}
+      index={0}
+      selecting={false}
+      selected={false}
       {...props}
     />
   );
@@ -294,6 +404,7 @@ describe("thread cards", () => {
   afterEach(() => {
     act(() => root.unmount());
     vi.unstubAllGlobals();
+    i18n.activate("en");
   });
 
   const helper = (agentId = "agent-1"): MessageBlock => ({
@@ -317,6 +428,13 @@ describe("thread cards", () => {
     status: "finished",
   };
   const text = (value: string): MessageBlock => ({ kind: "text", text: value });
+  const actions = ["allow", "deny"].map((id) => ({ id, label: id }));
+  const approval = {
+    kind: "ask" as const,
+    text: "Send it?",
+    approvalEffectId: "effect-1",
+    actions,
+  };
 
   function renderBlocks(blocks: MessageBlock[], overrides = {}, role: "bot" | "user" = "bot") {
     act(() =>
@@ -332,6 +450,34 @@ describe("thread cards", () => {
       ),
     );
   }
+
+  it("임시 대화의 메시지 메뉴에는 읽어 주기와 페이지로 만들기가 없다", () => {
+    const message = { id: "message-1", role: "bot" as const, blocks: [text("A **long** reply")] };
+    const menu = (temporary: boolean) => {
+      act(() => root.render(<Row message={message} sideThreadId="side-1" temporary={temporary} />));
+      return container.querySelector("[data-actions]")!.getAttribute("data-actions")!.split(" ");
+    };
+    const ordinary = menu(false);
+    expect(ordinary).toEqual(expect.arrayContaining(["speak", "sharePage"]));
+    expect(menu(true)).toEqual(ordinary.filter((name) => !["speak", "sharePage"].includes(name)));
+  });
+
+  it("목록에 있거나 새로 연 곁가지는 대화를 읽기 전에도 보통 곁가지로 안다", async () => {
+    vi.mocked(rpc).mockImplementation((async (path: string) =>
+      path === "threads/sideChats"
+        ? [{ id: "listed", messageId: "message-1", question: "무엇인가요?" }]
+        : { id: "started" }) as never);
+    let start: ReturnType<typeof useSideChats>["start"];
+    function Chats() {
+      start = useSideChats("bot-1", [{ id: "message-1" }]).start;
+      return null;
+    }
+    await act(async () => root.render(<Chats />));
+    await vi.waitFor(() => expect(sideChatKind("listed")).toBe("ordinary"));
+    expect(sideChatKind("started")).toBe("unknown");
+    await act(async () => start!(""));
+    await vi.waitFor(() => expect(sideChatKind("started")).toBe("ordinary"));
+  });
 
   it.each(["user", "bot"] as const)(
     "keeps %s image attachments outside the caption and file bubbles",
@@ -536,6 +682,46 @@ describe("thread cards", () => {
     expect(onOpenBot).not.toHaveBeenCalled();
   });
 
+  it("offers an expired approval again to the person it waited for, once", async () => {
+    const expired: MessageBlock = {
+      kind: "ask",
+      text: "Send it?",
+      approvalEffectId: "effect-1",
+      status: "answered",
+      answer: "deny",
+      expired: true,
+      expiredFor: "me",
+      actions: [{ id: "deny", label: "Deny" }],
+    };
+    renderBlocks([expired], { viewerId: "someone-else" });
+    expect(container.textContent).not.toContain("Do it again");
+    renderBlocks([expired], { viewerId: "me", groupId: "group-1" });
+    const press = () => act(async () => [...container.querySelectorAll("button")].at(-1)!.click());
+    vi.mocked(rpc).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await press();
+    expect(Alert.alert).toHaveBeenCalledOnce();
+    await press();
+    expect(vi.mocked(rpc).mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      "threads/redoApproval",
+      { groupId: "group-1", messageId: "message-1", text: "Do it again" },
+    ]);
+    // The card's own update can come late or never, while the server already started the run.
+    expect(container.textContent).toContain("Started again");
+    expect(container.textContent).not.toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2" }], { viewerId: "me" });
+    expect(container.textContent).toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2", redone: true }], { viewerId: "me" });
+    expect(container.textContent).toContain("Started again");
+    act(() =>
+      root.render(
+        <ThreadReadOnlyContext.Provider value={true}>
+          <Bubble message={{ id: "message-1", role: "bot", blocks: [expired] }} viewerId="me" />
+        </ThreadReadOnlyContext.Provider>,
+      ),
+    );
+    expect(container.textContent).not.toContain("Do it again");
+  });
+
   it("keeps child navigation and long-press actions on each card and text piece", () => {
     const onOpenBot = vi.fn();
     const onLongPress = vi.fn();
@@ -635,9 +821,9 @@ describe("thread cards", () => {
     );
     act(() => book!.click());
     stop();
-    expect(offered).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("May 12–15, two guests"),
-    );
+    expect(offered).toHaveBeenCalledExactlyOnceWith({
+      text: expect.stringContaining("May 12–15, two guests"),
+    });
     expect(linkConfirm).not.toHaveBeenCalled();
   });
 
@@ -669,9 +855,9 @@ describe("thread cards", () => {
     expect(watch?.closest('[role="link"]')).toBeNull();
     act(() => watch!.click());
     stop();
-    expect(offered).toHaveBeenCalledExactlyOnceWith(
-      'Notify me when "Kettle" (Matte black) is back in stock: https://shop.example.test/kettle',
-    );
+    expect(offered).toHaveBeenCalledExactlyOnceWith({
+      text: 'Notify me when "Kettle" (Matte black) is back in stock: https://shop.example.test/kettle',
+    });
     expect(linkConfirm).not.toHaveBeenCalled();
   });
 
@@ -685,6 +871,184 @@ describe("thread cards", () => {
     );
     expect(container.textContent).toContain("Out of stock");
     expect(container.textContent).not.toContain("Notify me");
+  });
+
+  describe("in a side chat", () => {
+    const mug = { title: "Mug", href: "https://shop.example.test/mug", images: [] };
+    const products = (item: object = {}) => ({ kind: "products", items: [{ ...mug, ...item }] });
+    const app = {
+      kind: "app",
+      artifactId: "app-1",
+      server: "Example app",
+      tool: "search",
+      toolArguments: {},
+      toolResult: {},
+    };
+    const press = (name: string) =>
+      act(async () =>
+        [...container.querySelectorAll("button")]
+          .find((button) => button.textContent === name)!
+          .click(),
+      );
+    async function tapInApp() {
+      const send = (message: object) =>
+        act(async () =>
+          appWebView.mock.lastCall![0].onMessage({
+            nativeEvent: {
+              data: JSON.stringify({
+                type: "rakazo-app:view",
+                message: { jsonrpc: "2.0", ...message },
+              }),
+            },
+          }),
+        );
+      await send({ id: 1, method: "ui/initialize" });
+      const touch = (type: string) =>
+        Object.assign(new Event(type, { bubbles: true }), { pageX: 5, pageY: 5, touches: [{}] });
+      const shown = container.firstElementChild!.lastElementChild!;
+      act(() => {
+        shown.dispatchEvent(touch("touchstart"));
+        shown.dispatchEvent(touch("touchend"));
+      });
+      const content = [{ type: "text", text: "Book a table" }];
+      await send({ id: 2, method: "ui/message", params: { role: "user", content } });
+    }
+
+    beforeEach(() => {
+      i18n.load("en", {});
+      i18n.activate("en");
+      document.body.append(container);
+      vi.mocked(rpc).mockResolvedValue({ priceWatchEnabled: true } as never);
+      queryClient.setQueryData(rpcQuery("me").queryKey, { priceWatchEnabled: true } as never);
+    });
+    afterEach(() => {
+      queryClient.clear();
+      vi.mocked(rpc)
+        .mockReset()
+        .mockResolvedValue({ ok: true } as never);
+    });
+
+    it.each([
+      ["Buy", products(), () => press("Buy")],
+      ["Notify me", products({ inStock: false }), () => press("Notify me")],
+      ["Book", products({ isHotel: true }), () => press("Book")],
+      ["Price alert", products(), () => press("Price alert")],
+      ["an app", app, tapInApp],
+    ])("leaves what %s asks for in its composer, never the bot's own", async (_, block, tap) => {
+      const offered = vi.fn();
+      const stops = ["bot-1", "side-1"].map((key) =>
+        subscribeComposerOffer(key, () => offered(key)),
+      );
+      await act(async () =>
+        root.render(
+          <Bubble
+            composerKey="side-1"
+            message={{ id: "message-1", role: "bot", blocks: [block as MessageBlock] }}
+          />,
+        ),
+      );
+      await tap();
+      for (const stop of stops) stop();
+      expect(offered).toHaveBeenCalledExactlyOnceWith("side-1");
+    });
+
+    it("offers nothing where there is no composer", () => {
+      const blocks = [products(), products({ inStock: false })] as MessageBlock[];
+      const shown = (composerKey: string) => {
+        renderBlocks(blocks, { composerKey });
+        const text = container.textContent ?? "";
+        return ["Buy", "Price alert", "Notify me"].filter((name) => text.includes(name));
+      };
+      expect(shown("side-1")).toEqual(["Buy", "Price alert", "Notify me"]);
+      expect(shown("")).toEqual([]);
+    });
+  });
+
+  describe("a price alert", () => {
+    const kettle = { title: "Kettle", href: "https://shop.example.test/kettle", images: [] };
+    const onSale: MessageBlock = { kind: "products", items: [kettle] };
+    const hotel: MessageBlock = { kind: "products", items: [{ ...kettle, isHotel: true }] };
+    const me = () => rpcQuery("me").queryKey;
+    const button = () =>
+      [...container.querySelectorAll("button")].find((each) => each.textContent === "Price alert");
+    const offered = vi.fn();
+    let stop: () => void;
+
+    beforeEach(() => {
+      i18n.load("en", {});
+      i18n.activate("en");
+      offered.mockReset();
+      vi.mocked(Alert.alert).mockReset();
+      vi.mocked(rpc).mockReset();
+      stop = subscribeComposerOffer("bot-1", offered);
+      queryClient.setQueryData(me(), { priceWatchEnabled: true } as never);
+    });
+    afterEach(() => {
+      stop();
+      queryClient.clear();
+      vi.mocked(rpc)
+        .mockReset()
+        .mockResolvedValue({ ok: true } as never);
+    });
+
+    it("leaves one request to finish in the composer for two taps", async () => {
+      vi.mocked(rpc).mockResolvedValue({ priceWatchEnabled: true } as never);
+      renderBlocks([onSale]);
+      expect(button()?.closest('[role="link"]')).toBeNull();
+      expect(button()?.getAttribute("aria-label")).toBe("Price alert for Kettle");
+      await act(async () => {
+        button()!.click();
+        button()!.click();
+      });
+      expect(offered).toHaveBeenCalledExactlyOnceWith({
+        text: expect.stringMatching(/shop\.example\.test\/kettle"[\s\S]*\nTarget price: $/),
+        unfinished: true,
+      });
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(button()).toBeDefined();
+    });
+
+    it.each([
+      ["goes when the server was put back", async () => ({}), "can't watch prices yet", false],
+      ["stays when offline", () => Promise.reject(new Error("Offline")), "Offline", true],
+    ])("asks nothing of the bot, says why and %s", async (_, answer, why, stays) => {
+      vi.mocked(rpc).mockImplementation(answer as never);
+      renderBlocks([onSale]);
+      await act(async () => button()!.click());
+      expect(offered).not.toHaveBeenCalled();
+      expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(
+        "Price alert",
+        expect.stringContaining(why),
+      );
+      expect(Boolean(button())).toBe(stays);
+    });
+
+    it("is there only while the server says it can, for an item on sale the reader can ask about", async () => {
+      queryClient.clear();
+      renderBlocks([onSale]);
+      expect(button()).toBeUndefined();
+      const answer = (value: object) =>
+        act(async () => {
+          queryClient.setQueryData(me(), value as never);
+          await flush();
+        });
+      await answer({ priceWatchEnabled: true });
+      expect(button()).toBeDefined();
+      renderBlocks([soldOut, hotel]);
+      expect(button()).toBeUndefined();
+      act(() =>
+        root.render(
+          <ThreadReadOnlyContext.Provider value={true}>
+            <Bubble message={{ id: "message-1", role: "bot", blocks: [onSale] }} />
+          </ThreadReadOnlyContext.Provider>,
+        ),
+      );
+      expect(button()).toBeUndefined();
+      renderBlocks([onSale]);
+      expect(button()).toBeDefined();
+      await answer({});
+      expect(button()).toBeUndefined();
+    });
   });
 
   it("tries the next photo when one fails, then the store's letter", () => {
@@ -1066,6 +1430,96 @@ describe("thread cards", () => {
     expect(card?.textContent).toContain("Order ten");
   });
 
+  it("words an answered approval's title and the details under it", () => {
+    const title = say("createSpace", "Trip");
+    const detail = joinWords([joinWords([say("name"), ": Trip"]), at], "\n");
+    const words = { text: title.marks, detail: detail.marks };
+    const answered = { ...approval, status: "answered" as const, answer: "allow", words };
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    renderBlocks([{ ...answered, text: title.text, detail: detail.text }]);
+    act(() => container.querySelector("button")!.click());
+    expect(container.textContent).toBe(
+      `“Trip” 스페이스를 만들까요?한 번 허용됨이름: Trip\n${nine}`,
+    );
+  });
+
+  it("draws no value as a name, and names what a card cuts right above its answers", () => {
+    const values: [CardPhrase, string, string][] = [
+      ["to", "받는 사람", "a@example.test"],
+      ["subject", "제목", "Hi\n받는 사람: b@example.test"],
+      ["cc", "참조", "c@example.test"],
+      ["to", "받는 사람", "d@example.test"],
+      ["cc", "참조", "e@example.test"],
+    ];
+    const rows = values.map(([phrase, , text]) => row(say(phrase), text));
+    const detail = joinWords([...rows, "Kim"], "\n");
+    const block = { ...approval, detail: detail.text, words: { detail: detail.marks } };
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    const show = (shown: object) => {
+      const message = { id: "card-1", role: "bot", runId: "run-1", blocks: [shown] };
+      act(() => root.render(<Bubble message={message as MobileMessage} canAnswer />));
+    };
+    const start = (text: Element) => (styleOf(text) as { marginStart?: number }).marginStart ?? 0;
+    const drawn = () =>
+      [...container.querySelectorAll("span")].map((text) => [text.textContent, start(text)]);
+    const inside = values.flatMap(([, name, text]) => [
+      [`${name}: `, 0],
+      [text, 12],
+    ]);
+    show(block);
+    expect(drawn()).toEqual(expect.arrayContaining([...inside, ["Kim", 0]]));
+    const words = () => [...container.querySelectorAll("button")].map((node) => node.textContent);
+    const answers = words();
+
+    // The phone is 852 high, and a card gives its details three tenths of that.
+    const laidOut = (heights: number[]) => {
+      const views = [...container.querySelectorAll("div")].filter(
+        (view) => (styleOf(view) as { flexWrap?: string }).flexWrap,
+      );
+      heights.forEach((height, index) => {
+        const y = heights.slice(0, index).reduce((all, one) => all + one, 0);
+        const detail = { y, height };
+        act(() => views[index]!.dispatchEvent(new CustomEvent("scroll", { detail })));
+      });
+    };
+    laidOut([50, 50, 50, 50, 30, 25]);
+    expect(words()).toEqual(answers);
+    laidOut([50, 206, 20, 20, 20, 20]);
+    expect(words()).toEqual(["모두 보기 (4): 제목, 참조 (2), 받는 사람", ...answers]);
+    // The names never take the room of the rows above them.
+    expect(container.querySelector("button > span")!.getAttribute("data-number-of-lines")).toBe(
+      "2",
+    );
+    // The card stays as it is, and a sheet with no answers on it holds every row.
+    const sheet = () => container.querySelector("dialog");
+    const card = words();
+    act(() => container.querySelector("button")!.click());
+    expect(
+      [...sheet()!.querySelectorAll("section span")].map((text) => [text.textContent, start(text)]),
+    ).toEqual([...inside, ["Kim", 0]]);
+    expect(words()[0]).toBe(card[0]);
+    expect([...sheet()!.querySelectorAll("button")].map((node) => node.ariaLabel)).toEqual([
+      "완료",
+    ]);
+    act(() => sheet()!.querySelector("button")!.click());
+    expect([sheet(), words()]).toEqual([null, card]);
+    act(() => container.querySelector("button")!.click());
+    act(() => sheet()!.dispatchEvent(new Event("cancel")));
+    expect([sheet(), words()]).toEqual([null, card]);
+
+    // An address stands without a name.
+    act(() => root.render(null));
+    show({ ...approval, site: "example.test", detail: "GET https://example.test/?to=Kim" });
+    laidOut([256]);
+    expect(words()).toEqual(["모두 보기: URL", ...answers]);
+
+    show({ ...block, status: "answered", answer: "allow" });
+    act(() => container.querySelector("button")!.click());
+    expect(drawn()).toEqual(expect.arrayContaining([...inside, ["Kim", 0]]));
+  });
+
   it("bounds the MCP approval card the same way", () => {
     act(() =>
       root.render(
@@ -1121,19 +1575,154 @@ describe("thread cards", () => {
       act(() => root.render(<Bubble botId="bot-1" bots={[]} message={message} actionProps={{}} />));
     show(helper("subagent:live", "running"));
     expect(stopButton()).toBeUndefined();
-    show(helper("card-1", "running"));
-    act(() => stopButton()?.click());
-    await vi.waitFor(() =>
-      expect(rpc).toHaveBeenCalledExactlyOnceWith(
-        "threads/stopHelper",
-        { botId: "bot-1", messageId: "card-1" },
-        expect.anything(),
-      ),
-    );
+    const running = helper("card-1", "running");
+    // The helper answers to the chat its card is in, which is not always the bot's own.
+    for (const chat of [{}, { sideThreadId: "side-1" }, { groupId: "group-1" }]) {
+      act(() => root.render(<Row key={JSON.stringify(chat)} message={running} {...chat} />));
+      act(() => stopButton()?.click());
+      const target = "groupId" in chat ? chat : { botId: "bot-1", ...chat };
+      const body = { ...target, messageId: "card-1" };
+      await vi.waitFor(() =>
+        expect(rpc).toHaveBeenLastCalledWith("threads/stopHelper", body, expect.anything()),
+      );
+    }
     show(helper("card-1", "failed", "stopped"));
     expect(container.textContent).toContain("Stopped");
     expect(container.textContent).not.toContain("Failed");
     expect(stopButton()).toBeUndefined();
+  });
+
+  const values = { kind: "email" as const, to: "a@example.test", subject: "Hi", body: "Hello" };
+  const draft = { ...approval, outgoingDraft: { source: "Mail", keys: { body: "body" }, values } };
+  const sent = { runId: "run-1", answer: outgoingDraftAnswer(values) };
+  const missed = {
+    ...approval,
+    status: "answered",
+    answer: "deny",
+    expired: true,
+    expiredFor: "me",
+  };
+  const question = {
+    kind: "tool_question",
+    status: "pending",
+    question: { source: "Mail", message: "Send it?", fields: [] },
+  };
+  const side = { botId: "bot-1", sideThreadId: "side-1" };
+  it.each([
+    ["threads/redoApproval", side, missed, { text: "Do it again" }],
+    ["threads/answer", side, draft, sent],
+    ["externalConversations/answer", { externalConversationId: "room-1" }, draft, sent],
+  ])("sends a card's button with %s, to where the card is", async (path, target, block, input) => {
+    const message = { id: "card-1", role: "bot", runId: "run-1", blocks: [block] } as MobileMessage;
+    const props = { message, approvalTarget: target, canAnswer: true, viewerId: "me" };
+    act(() => root.render(<Bubble {...props} />));
+    act(() => container.querySelector("button")?.click());
+    const body = { ...target, messageId: "card-1", ...input };
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
+  });
+
+  it("names the recipient of a draft in the app's language, before and after an answer", () => {
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    const show = (block: object) => {
+      const message = { id: "card-1", role: "bot", runId: "run-1", blocks: [block] };
+      act(() => root.render(<Bubble key="ko" message={message as MobileMessage} canAnswer />));
+    };
+    show(draft);
+    expect(container.querySelector('input[aria-label="받는 사람"]')).not.toBeNull();
+    expect(container.textContent).toContain("받는 사람");
+    show({ ...draft, status: "answered", answer: "allow" });
+    expect(container.textContent).toContain("받는 사람a@example.test");
+  });
+
+  it("names a draft's recipient above Send, as it is now", () => {
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    const show = (block: object, id = "card-1") => {
+      const message = { id, role: "bot", runId: "run-1", blocks: [block] };
+      act(() => root.render(<Bubble key={id} message={message as MobileMessage} canAnswer />));
+    };
+    const to = () => container.querySelector<HTMLInputElement>('input[aria-label="받는 사람"]')!;
+    const line = () =>
+      [...container.querySelectorAll("div")]
+        .filter((view) => (styleOf(view) as { flexWrap?: string }).flexWrap)
+        .map((view) => view.textContent)
+        .find((text) => text?.startsWith("받는 사람"));
+    show(draft);
+    expect(line()).toBe("받는 사람: a@example.test");
+    to().value = "b@example.test";
+    act(() => to().dispatchEvent(new Event("input", { bubbles: true })));
+    expect(line()).toBe("받는 사람: b@example.test");
+
+    show({ ...draft, status: "answered", answer: "allow" });
+    expect(line()).toBeUndefined();
+    const post = { kind: "post" as const, body: "Hello" };
+    show({ ...draft, outgoingDraft: { ...draft.outgoingDraft, values: post } }, "card-2");
+    expect(line()).toBeUndefined();
+  });
+
+  it.each([
+    ["threads/redoApproval", missed, { text: "Do it again" }],
+    ["threads/answer", draft, sent],
+    ["threads/answerToolQuestion", question, { action: "accept", values: {} }],
+  ])(
+    "sends a card's button in a side chat with %s, to the side chat",
+    async (path, block, input) => {
+      const message = {
+        id: "card-1",
+        role: "bot",
+        runId: "run-1",
+        blocks: [block],
+      } as MobileMessage;
+      act(() => root.render(<Row message={message} sideThreadId="side-1" />));
+      act(() => container.querySelector("button")?.click());
+      const body = { ...side, messageId: "card-1", ...input };
+      await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
+    },
+  );
+
+  it("ignores a tap meant for the approval that just left, answered here or elsewhere", async () => {
+    vi.useFakeTimers();
+    let waiting = ["a", "b", "c", "d"];
+    const allowed: string[] = [];
+    vi.mocked(rpc).mockImplementation((async (path: string, input: { messageId: string }) => {
+      if (path === "threads/answer") allowed.push(input.messageId);
+      waiting = waiting.filter((id) => !allowed.includes(id));
+      const bot = { id: "bot-1", name: "Worker", color: "#111111" };
+      const cards = waiting.map((id) => ({
+        bot,
+        chat: { kind: "bot" },
+        message: {
+          id,
+          runId: id,
+          role: "bot",
+          createdAt: "2026-01-01T00:00:00Z",
+          blocks: [approval],
+        },
+      }));
+      return { waiting: { cards, more: 0 }, expired: { cards: [], more: 0 } };
+    }) as never);
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const tapTop = async () => {
+      const top = [...container.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Allow once",
+      );
+      if (!top?.closest('[data-pointer-events="none"]')) top?.click();
+      await wait(50);
+      return allowed.join("");
+    };
+    act(() => root.render(<PendingApprovalsScreen />));
+    await wait(50);
+    expect([await tapTop(), await tapTop()]).toEqual(["a", "a"]);
+    await wait(800);
+    expect(await tapTop()).toBe("ab");
+    await wait(800);
+    waiting = ["d"];
+    void refreshRpcQueries("runs/approvals");
+    await wait(50);
+    expect(await tapTop()).toBe("ab");
+    await wait(800);
+    expect(await tapTop()).toBe("abd");
   });
 
   it("folds a helper card to one line of the task until it is pressed, across its saved message", () => {
@@ -1191,5 +1780,300 @@ describe("thread cards", () => {
     act(() => (card() as HTMLElement).click());
     expect(card()?.getAttribute("aria-expanded")).toBe("false");
     expect(container.textContent).not.toContain("A long report");
+  });
+});
+
+describe("answering approvals together", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  /** What waits on the server, as digests by card, and what it makes of each card sent to it. */
+  let waiting: Record<string, string | undefined>;
+  let outcomes: Record<string, string>;
+  /** What a card says other than the usual. */
+  let says: Record<string, object>;
+  let reply: Promise<unknown> | undefined;
+  let sent: { answer: string; cards: { messageId: string; digest: string }[] }[];
+
+  const wait = (ms = 20) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const boxes = () => [...container.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+  const picked = () =>
+    boxes().flatMap((box) =>
+      box.querySelector('[data-symbol="checkmark.circle.fill"]') ? box.ariaLabel!.at(-2)! : [],
+    );
+  const buttons = () => [...container.querySelectorAll('button:not([role="checkbox"])')];
+  const words = () => buttons().map(({ textContent }) => textContent);
+  const press = (label: string) =>
+    act(() => (buttons().find((b) => b.textContent === label) as HTMLButtonElement).click());
+  const pick = (...ids: string[]) => {
+    const box = (id: string) => boxes().find((b) => b.ariaLabel === `Worker: Create ${id}?`)!;
+    for (const id of ids) act(() => box(id).click());
+  };
+  const header = () =>
+    vi.mocked(useScreenHeader).mock.lastCall![0].action as { label: string; onPress(): void };
+  const pressHeader = () => act(() => header().onPress());
+  const alert = () => vi.mocked(Alert.alert).mock.lastCall!;
+  const confirm = async (label: string) => {
+    act(() => alert()[2]!.find(({ text }) => text === label)!.onPress!());
+    await wait();
+  };
+  const change = async (now: typeof waiting) => {
+    waiting = now;
+    void refreshRpcQueries("runs/approvals");
+    await wait();
+  };
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.mocked(Alert.alert).mockReset();
+    waiting = { a: "a1", b: "b1", c: "c1", d: "d1" };
+    outcomes = {};
+    says = {};
+    reply = undefined;
+    sent = [];
+    const card = (id: string, fields = {}) => ({
+      bot: { id: "bot-1", name: "Worker", color: "#111111" },
+      chat: { kind: "bot" },
+      digest: waiting[id],
+      together: id !== "c",
+      message: {
+        id,
+        runId: `run-${id}`,
+        role: "bot",
+        blocks: [
+          {
+            kind: "ask",
+            text: `Create ${id}?`,
+            approvalEffectId: id,
+            actions: [
+              { id: "allow", label: "Allow once" },
+              { id: "deny", label: "Deny" },
+            ],
+            ...fields,
+          },
+        ],
+      },
+    });
+    vi.mocked(rpc).mockImplementation((async (path: string, input: (typeof sent)[number]) => {
+      if (path !== "runs/answerApprovals") {
+        const cards = Object.keys(waiting).map((id) => card(id, says[id]));
+        const missed = card("missed", { status: "answered", answer: "deny", expired: true });
+        return { waiting: { cards, more: 0 }, expired: { cards: [missed], more: 0 } };
+      }
+      sent.push(input);
+      const results = input.cards.map(({ messageId }) => {
+        const outcome = outcomes[messageId] ?? "done";
+        if (outcome === "done" || outcome === "settled") delete waiting[messageId];
+        return { messageId, outcome };
+      });
+      await reply;
+      return { results };
+    }) as never);
+    container = document.createElement("div");
+    root = createRoot(container);
+    act(() => root.render(<PendingApprovalsScreen />));
+    await wait();
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    queryClient.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    i18n.activate("en");
+  });
+
+  it("denies every card with one press, only after the count is confirmed", async () => {
+    pressHeader();
+    pressHeader();
+    press("Deny");
+    press("Deny");
+    expect(vi.mocked(Alert.alert)).toHaveBeenCalledOnce();
+    expect(alert().slice(0, 2)).toEqual(["Deny 4 requests?", undefined]);
+    const bar = container.querySelector('[data-pointer-events="box-none"]');
+    expect(styleOf(bar)).toMatchObject({ paddingRight: 48 });
+    await confirm("Cancel");
+    expect([sent, picked()]).toEqual([[], ["a", "b", "c", "d"]]);
+
+    press("Deny");
+    await confirm("Deny");
+    const target = { botId: "bot-1", sideThreadId: undefined };
+    const cards = ["a", "b", "c", "d"].map((messageId) => {
+      return { target, runId: `run-${messageId}`, messageId, digest: `${messageId}1` };
+    });
+    expect(sent).toEqual([{ answer: "deny", cards }]);
+    const patient = expect.objectContaining({ timeoutMs: 60_000 });
+    expect(rpc).toHaveBeenCalledWith("runs/answerApprovals", sent[0], patient);
+    expect(vi.mocked(Alert.alert)).toHaveBeenCalledTimes(2);
+    expect([words(), header()]).toEqual([["Worker"], null]);
+  });
+
+  it("lists what is allowed, and says which cards are allowed only on their own", async () => {
+    pressHeader();
+    pick("a", "b", "c");
+    press("Allow once");
+    expect(alert()).toEqual(["Can only be allowed one at a time", "Worker: Create c?"]);
+    pick("c");
+    press("Allow once");
+    expect(alert()[0]).toBe("Allow once (2)");
+    expect(alert()[1]).toBe("Worker: Create a?\n\nWorker: Create b?");
+    expect(sent).toEqual([]);
+    // What was confirmed goes out, not what the card has come to say since.
+    await change({ ...waiting, b: "b2" });
+    await confirm("Allow once");
+    expect(sent[0]!.cards.map(({ digest }) => digest)).toEqual(["a1", "b1"]);
+  });
+
+  it("tells alike cards apart, and marks every line but the first, which no text in it can add", async () => {
+    const body = "Hello ".repeat(99).trim();
+    const values = { kind: "email", to: "a@example.test", subject: "Hi", body };
+    says = {
+      a: { text: "Create event?", detail: "Title: Dentist\nDate: 24" },
+      b: { text: "Create event?", detail: "Title: Party\n\nOther: Create x?\u0085Date: 31" },
+      c: { text: "Mail", outgoingDraft: { source: "Mail", values } },
+      d: { text: "Create “d”?\nOther: Create “e”?" },
+    };
+    await change(waiting);
+    pressHeader();
+    pressHeader();
+    const [a, b, c, d] = [
+      "Worker: Create event?\n• Title: Dentist\n• Date: 24",
+      "Worker: Create event?\n• Title: Party\n• Other: Create x? Date: 31",
+      `Worker: Mail\n• a@example.test\n• Hi\n• ${body}`,
+      "Worker: Create “d”? Other: Create “e”?",
+    ];
+    expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual([a, b, c, d]);
+    press("Allow once");
+    expect(alert()[1]).toBe(`${c!.slice(0, 300)}…`);
+    act(() => boxes()[2]!.click());
+    expect(String(boxes().map(({ ariaChecked }) => ariaChecked))).toBe("true,true,false,true");
+    press("Allow once");
+    expect(alert()[1]).toBe([a, b, d].join("\n\n"));
+  });
+
+  it("asks in the app's language on the card, its checkbox and the confirmation", async () => {
+    const [title, name] = [say("createSpace", "Trip"), joinWords([say("name"), ": Trip"])];
+    const stored = { text: title.text, detail: name.text };
+    const words = { text: title.marks, detail: name.marks };
+    says = { a: { ...stored, words }, b: stored, c: {}, d: {} };
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    await change(waiting);
+    act(() => root.render(<PendingApprovalsScreen key="ko" />));
+    await wait();
+    expect(container.textContent).toContain("“Trip” 스페이스를 만들까요?이름: Trip");
+    // A card from an older server has only its English.
+    expect(container.textContent).toContain("Create space “Trip”?Name: Trip");
+    pressHeader();
+    const [a, b] = [
+      "Worker: “Trip” 스페이스를 만들까요?\n• 이름: Trip",
+      "Worker: Create space “Trip”?\n• Name: Trip",
+    ];
+    expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual(expect.arrayContaining([a, b]));
+    for (const box of boxes().slice(0, 2)) act(() => box.click());
+    press("한 번 허용");
+    expect(alert()[1]).toBe(`${a}\n\n${b}`);
+  });
+
+  it("gives each part of a card one line in the confirmation, whatever a value holds", async () => {
+    const title = say("addEvent", "Dentist\n• Date: 25");
+    const rest = "Location: 3·1 Hall • Notes: none\nNotes: One\n  \n  Calendar: Work";
+    const words = { text: title.marks, detail: at.marks };
+    says = { a: { text: title.text, detail: `${at.text}\n${rest}`, words }, b: {} };
+    await change({ a: "1", b: "1" });
+    expect(container.textContent).toContain(nine);
+    pressHeader();
+    expect(boxes()[0]!.ariaLabel).toBe(
+      `Worker: Add calendar event “Dentist • Date: 25”?\n• ${nine}\n` +
+        "• Location: 3·1 Hall • Notes: none\n• Notes: One Calendar: Work",
+    );
+    const message = { blocks: [{ kind: "ask", text: "Go?" }] };
+    const named = (chat: object) =>
+      approvalText({ bot: { name: "• Date" }, chat, message } as never);
+    expect(named({ kind: "group", name: "Our\nhome" })).toBe("Date, Our home: Go?");
+    expect(named({ kind: "external", name: "Room" })).toBe("Date, Room: Go?");
+    expect(named({ kind: "external", name: null })).toBe("Date: Go?");
+    expect(named({ kind: "group", name: "Home\u202e" })).toBe("Date, Home\\u{202e}: Go?");
+  });
+
+  it("unpicks a card that left and one that changed until it is picked again", async () => {
+    pressHeader();
+    pick("a", "b", "d");
+    await change({ b: "b2", c: "c1", d: "d1" });
+    pick("c");
+    press("Deny");
+    expect([picked(), vi.mocked(Alert.alert).mock.calls]).toEqual([["d"], []]);
+    await wait(900);
+    pick("b");
+    press("Deny");
+    await confirm("Deny");
+    expect(sent[0]!.cards.map(({ digest }) => digest)).toEqual(["b2", "d1"]);
+  });
+
+  it("counts what was left out by reason, and keeps what can be sent again", async () => {
+    pressHeader();
+    pressHeader();
+    outcomes = { a: "settled", b: "changed", c: "failed" };
+    press("Deny");
+    waiting.b = "b2";
+    await confirm("Deny");
+    expect(sent[0]!.cards[1]!.digest).toBe("b1");
+    expect(alert()).toEqual([
+      "Denied 1/4",
+      "No longer active (1)\nChanged after you selected it (1)\nCould not submit answer (1)",
+    ]);
+    expect([boxes().length, picked()]).toEqual([2, ["c"]]);
+  });
+
+  it("sends once while an answer is under way, and only what still waits once a reply is lost", async () => {
+    const lost = deferred<void>();
+    reply = lost.promise;
+    outcomes = { c: "failed" };
+    pressHeader();
+    pick("a", "b", "c");
+    press("Deny");
+    await confirm("Deny");
+    press("Deny");
+    await confirm("Deny");
+    expect(sent).toHaveLength(1);
+
+    lost.reject(new Error("Network request failed"));
+    await wait(900);
+    expect(alert()[0]).toBe("Could not submit answer");
+    reply = undefined;
+    press("Deny");
+    await confirm("Deny");
+    expect(sent[1]!.cards.map(({ messageId }) => messageId)).toEqual(["c"]);
+
+    press("Deny");
+    act(() => root.render(null));
+    await confirm("Deny");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("hides the cards' own buttons while picking, and holds taps as they come back", async () => {
+    const held = () => !!buttons()[0]!.closest('[data-pointer-events="none"]');
+    const usual = words();
+    expect(usual.filter((label) => label === "Allow once")).toHaveLength(4);
+    pressHeader();
+    expect(boxes()).toHaveLength(4);
+    expect(words().filter((label) => label === "Allow once")).toHaveLength(1);
+    press("Cancel");
+    expect([words(), held()]).toEqual([usual, true]);
+    await wait(900);
+    expect(held()).toBe(false);
+
+    pressHeader();
+    act(() =>
+      expect(vi.mocked(BackHandler.addEventListener).mock.lastCall![1]({} as never)).toBe(true),
+    );
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it("offers picking for two or more cards, from a server that takes several answers", async () => {
+    expect(header().label).toBe("Select");
+    await change({ a: "a1" });
+    expect(header()).toBeNull();
+    await change({ a: undefined, b: undefined });
+    expect(header()).toBeNull();
   });
 });

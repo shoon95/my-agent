@@ -57,6 +57,8 @@ type SpeechOptions = {
   scope?: SettingsScope;
   voiceId?: string;
   botId?: string;
+  /** The side chat the text comes from, so the server can refuse a temporary one. */
+  threadId?: string;
   messageId?: string;
   speaker?: PlaybackSpeaker;
   /** Tags this speech for its starter, so stopSpeaking(owner) cuts only this playback. */
@@ -377,7 +379,13 @@ async function speakPrepared(text: string, opts: SpeechOptions, epoch: number): 
     if (!isCurrentSpeech(epoch)) return false;
     const prepared = await rpc(
       "voice/prepare",
-      { text, voiceId: opts.voiceId, botId: opts.botId, scope: opts.scope },
+      {
+        text,
+        voiceId: opts.voiceId,
+        botId: opts.botId,
+        threadId: opts.threadId,
+        scope: opts.scope,
+      },
       { requestContext },
     );
     if (!isCurrentSpeech(epoch)) return false;
@@ -756,6 +764,7 @@ async function renderUtterance(
             text,
             voiceId: opts.voiceId,
             botId: opts.botId,
+            threadId: opts.threadId,
             callId: opts.callId,
             scope: opts.scope,
           }),

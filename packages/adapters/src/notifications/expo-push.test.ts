@@ -204,6 +204,9 @@ describe("expo push", () => {
   });
 
   it("puts the space and group on the payload a tap opens", () => {
+    // A question opens the end of its chat, not pinned to its card.
+    const question = { ...pushMessage, kind: "help", messageId: "card-1" } as const;
+    expect(expoPushData(question, "", "delivery-1")).not.toHaveProperty("messageId");
     expect(
       expoPushData(
         {
@@ -239,6 +242,8 @@ describe("expo push", () => {
       threadId: "thread-1",
       deliveryId: "delivery-2",
     });
+    const side = { ...pushMessage, threadId: "side-1", sideThreadId: "side-1" };
+    expect(expoPushData(side, "", "delivery-3")).toMatchObject({ sideThreadId: "side-1" });
   });
 
   it("does not deliver a token whose session row is gone, and leaves it to be retargeted", async () => {
@@ -937,7 +942,7 @@ it("requests a sound only for urgent pushes when the recipient opted in", async 
   await tokens.save("user-1", "ExponentPushToken[test]");
   const { sent } = fakeExpo([]);
   const push = new ExpoPushProvider(tokens, {
-    notificationSounds: async (userId) => userId === "user-1",
+    preferences: async (userId) => ({ sounds: userId === "user-1", quietUntil: null }),
   });
 
   await push.send({ ...pushMessage, kind: "help" }, notifyContext);
@@ -951,12 +956,57 @@ it("carries the sound choice in a data-only Android push", async () => {
   const tokens = new MemoryPushTokenStore();
   await tokens.save("user-1", "ExponentPushToken[test]", "", "android_sender");
   const { sent } = fakeExpo([]);
-  const push = new ExpoPushProvider(tokens, { notificationSounds: async () => true });
+  const push = new ExpoPushProvider(tokens, {
+    preferences: async () => ({ sounds: true, quietUntil: null }),
+  });
 
   await push.send({ ...pushMessage, kind: "takeover" }, notifyContext);
 
   expect(sent[0]).toHaveProperty("data.notificationSound", true);
   expect(sent[0]).not.toHaveProperty("sound");
+});
+
+describe("during quiet hours", () => {
+  const quietUntil = new Date("2026-12-22T22:00:00Z");
+
+  async function quietPush(options: ConstructorParameters<typeof ExpoPushProvider>[1] = {}) {
+    const tokens = new MemoryPushTokenStore();
+    await tokens.save("user-1", "ExponentPushToken[test]");
+    const { sent } = fakeExpo([]);
+    const hold = vi.fn(async () => undefined);
+    const preferences = async () => ({ sounds: true, quietUntil });
+    return { sent, hold, push: new ExpoPushProvider(tokens, { preferences, hold, ...options }) };
+  }
+
+  it.each(["completion", "help", "takeover", "failure"] as const)("holds a %s", async (kind) => {
+    const { sent, hold, push } = await quietPush();
+    const message = { ...pushMessage, kind };
+    await expect(push.deliver(message, notifyContext)).resolves.toBe("undeliverable");
+    expect(sent).toEqual([]);
+    expect(hold).toHaveBeenCalledExactlyOnceWith(message, notifyContext, quietUntil);
+  });
+
+  it("still rings for a call", async () => {
+    const { sent, hold, push } = await quietPush();
+    const expiresAt = new Date(Date.now() + 30_000).toISOString();
+    await push.incomingCall("user-1", { callId: "c", botId: "b", botName: "Planner", expiresAt });
+    expect(sent).toHaveLength(1);
+    expect(hold).not.toHaveBeenCalled();
+  });
+
+  it("reports no recipient, so a reminder waits for the morning", async () => {
+    const { push } = await quietPush();
+    await expect(push.hasPushRecipient("user-1")).resolves.toBe(false);
+  });
+
+  it.each([
+    ["the push cannot be held", { hold: () => Promise.reject(new Error("database down")) }],
+    ["the setting cannot be read", { preferences: () => Promise.reject(new Error("down")) }],
+  ])("sends when %s", async (_case, options) => {
+    const { sent, push } = await quietPush(options);
+    await expect(push.deliver(pushMessage, notifyContext)).resolves.toBe("delivered");
+    expect(sent).toHaveLength(1);
+  });
 });
 
 it("carries sender identity, marks actionable notifications high priority, and bounds UTF-8 payloads", async () => {
@@ -1137,7 +1187,7 @@ describe("desktop push", () => {
       const desktop = desktopSender();
       const push = new ExpoPushProvider(tokens, {
         desktop,
-        notificationSounds: async () => enabled,
+        preferences: async () => ({ sounds: enabled, quietUntil: null }),
       });
       const question = { ...message, kind: "help" as const };
       await push.deliver(question, notifyContext);

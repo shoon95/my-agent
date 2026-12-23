@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createConsoleSink } from "./console-sink.js";
+import { runWithLogContext } from "./context.js";
 import { createLogger } from "./logger.js";
 import { sanitizedError } from "./monitoring.js";
+import { OMIT_CONTENT } from "./omit-content.js";
 import { serializeError } from "./serialize-error.js";
 import { logSinkHealth } from "./sink-guard.js";
 import { createTestSink } from "./test-sink.js";
@@ -42,6 +44,38 @@ describe("logger", () => {
       droppedLines: before.droppedLines + 1,
     });
     error.mockRestore();
+  });
+
+  it("내용을 빼라는 표시가 켜진 작업에서는 id와 코드 위치만 남긴다", () => {
+    const sink = createTestSink();
+    const logger = createLogger({ service: "test", sinks: [sink] });
+    const cause = new Error("사이트 답: whale 은 없음");
+    const error = Object.assign(new Error("거절함: whale", { cause }), {
+      code: "E_REFUSED",
+      meta: { query: "whale" },
+    });
+    const names = {
+      "tool.name": "web_fetch",
+      "run.failureKind": "auth",
+      "error.fingerprint": ["run.failed", "auth"],
+    };
+    const details = { ...names, attempt: 2, reason: "whale", args: { q: "whale" } };
+    runWithLogContext({ "run.id": "run-1", [OMIT_CONTENT]: true }, () => {
+      logger.error("run.failed", error, details);
+      logger.warn("tool.failed", { "tool.name": "whale 찾기", tool: "whale", error: "whale" });
+    });
+    logger.error("run.failed", error, details);
+
+    const [failed, tool, ordinary] = sink.events;
+    expect(JSON.stringify([failed, tool])).not.toContain("whale");
+    expect(failed).toMatchObject({
+      "run.id": "run-1",
+      ...names,
+      attempt: 2,
+      error: { name: "Error", code: "E_REFUSED", cause: { name: "Error" } },
+    });
+    expect(failed?.error?.stack).toContain("logger.test.ts");
+    expect(ordinary).toMatchObject({ reason: "whale", error: { message: "거절함: whale" } });
   });
 
   it("keeps explicit bindings when the error is undefined", () => {

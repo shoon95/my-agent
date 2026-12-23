@@ -1,4 +1,4 @@
-import type { Routine, RoutineEmailSenders } from "@rakazo/contracts";
+import type { Routine, RoutineEmailSenders, RoutineWatchInput } from "@rakazo/contracts";
 import {
   DAY_MS,
   isEndOfZonedDay,
@@ -28,11 +28,33 @@ export type RoutineDraft = {
 export const ROUTINE_DEFAULT_NAME = "Routine";
 export const ROUTINE_DEFAULT_PROMPT = "Check in.";
 
-export function routineNeedsOneShotArm(
-  routine: Pick<Routine, "nextRunAt" | "lastRunAt">,
-  crons: string[],
+/** How far ahead of its time a routine may start, so that `lastRunAt` can fall just short of it. */
+export const ROUTINE_EARLY_START_MS = 1_000;
+
+type RoutineTime = Date | string | null | undefined;
+/** `onceAt` is the time a one-time routine was last set for, kept once that time is used or off. */
+type OneShotTimes = { nextRunAt: RoutineTime; lastRunAt: RoutineTime; onceAt?: RoutineTime };
+
+/** Whether a one-time routine ran at the time it was last set for, not only at an earlier one. */
+export function oneShotRan({ onceAt, lastRunAt }: Omit<OneShotTimes, "nextRunAt">): boolean {
+  if (!lastRunAt || !onceAt) return Boolean(lastRunAt);
+  return new Date(lastRunAt).getTime() + ROUTINE_EARLY_START_MS >= new Date(onceAt).getTime();
+}
+
+/** Whether turning on this one-time routine takes a new run time. */
+export function routineNeedsOneShotArm(routine: OneShotTimes, crons: string[]): boolean {
+  return isOneShotRoutineCrons(crons) && !routine.nextRunAt && !oneShotRan(routine);
+}
+
+/**
+ * Whether its switch does anything for this viewer. Only chat can set a one-time routine that ran
+ * again, and only its owner can give one that missed its time a new one.
+ */
+export function routineCanToggle(
+  routine: OneShotTimes & { active: boolean; crons: string[]; editable?: boolean },
 ): boolean {
-  return isOneShotRoutineCrons(crons) && !routine.nextRunAt && !routine.lastRunAt;
+  if (routine.active || routine.nextRunAt || !isOneShotRoutineCrons(routine.crons)) return true;
+  return !oneShotRan(routine) && routine.editable !== false;
 }
 
 export function emptyRoutineDraft(): RoutineDraft {
@@ -223,4 +245,31 @@ export function routineComputerUpdate(
   return on && (next.prompt !== routine.prompt || next.name !== routine.name)
     ? { useComputer: true, prompt: next.prompt }
     : {};
+}
+
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const watchedProduct = ({ kind, url, variant, maxPrice }: RoutineWatchInput) =>
+  [kind, url, variant, maxPrice?.amount, maxPrice?.currency] as const;
+
+/**
+ * What saves an edit of a watch the server may hold otherwise by now: `shown` is the watch as the
+ * edit began and `next` as edited. A save replaces the whole watch, so what the edit left alone
+ * stays as it is `now`. Nothing when the page or price is no longer the one shown, or the one
+ * being saved, which a retry finds when only the first answer was lost.
+ */
+export function mergeWatchEdit(
+  shown: RoutineWatchInput,
+  now: RoutineWatchInput | null | undefined,
+  next: RoutineWatchInput,
+): RoutineWatchInput | null {
+  if (!now) return null;
+  if (![shown, next].some((watch) => sameValue(watchedProduct(watch), watchedProduct(now))))
+    return null;
+  const edited = ([key]: [string, unknown]) =>
+    !sameValue(next[key as keyof RoutineWatchInput], shown[key as keyof RoutineWatchInput]);
+  return Object.fromEntries([
+    ...Object.entries(now).filter((field) => !edited(field)),
+    ...Object.entries(next).filter(edited),
+  ]) as RoutineWatchInput;
 }

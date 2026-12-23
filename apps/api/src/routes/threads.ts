@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import { createAdapterContext, runJobKey } from "@rakazo/adapter-kit";
 import {
@@ -10,31 +9,30 @@ import {
   stopThreadRuns,
   wakeRun,
 } from "@rakazo/adapters";
-import type { Actor, CardAnswer } from "@rakazo/contracts";
+import type { Actor } from "@rakazo/contracts";
 import { FIRST_BOT_SPAWN_KEY, MAC_DEVICE_PREFIX, sendHasContent } from "@rakazo/contracts";
 import {
   CALL_CLIENT_NONCE_PREFIX,
-  ClientError,
   callClientNonce,
   QUEUE_HOLDING_RUN_STATUSES,
-  resolveAskChoice,
 } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
-  AnswerTooLongError,
   answerToolQuestion,
   appendEventInTransaction,
   assertEditableBotInSpace,
   canViewBot,
+  closeTemporaryChat,
   createExternalConversationRepos,
   createThreadMessageInTransaction,
+  endedTemporaryChatWhere,
   IsolationError,
   isUniqueViolation,
   loadMessageAuthor,
   lockSpaceGroup,
   runAsTenant,
-  storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
+  temporaryChatsChanged,
   touchGroupUpdatedAt,
   withTransactionRetry,
 } from "@rakazo/db";
@@ -48,8 +46,17 @@ import {
   routineTestRunNonce,
   routineTestTarget,
 } from "../routines/routines.js";
+import { redoExpiredApproval } from "../threads/approval-redo.js";
+import { answerCard } from "../threads/card-answer.js";
 import { exportChat } from "../threads/chat-export.js";
+import { findInChat } from "../threads/chat-find.js";
 import { assertShownThread } from "../threads/chat-moved.js";
+import {
+  listSideChats,
+  startSideChat,
+  startTemporaryChat,
+  temporaryChatSupport,
+} from "../threads/side-chats.js";
 import {
   addThreadCartItem,
   assertCartCheckoutTarget,
@@ -175,126 +182,26 @@ export function threadsRoutes(ctx: RouterContext) {
     }
     return result;
   };
-  const answerCard = async (actor: Actor, threadId: string, input: CardAnswer) => {
-    const firstBotIntroMethod = deps.analytics
-      ? await bestEffort(
-          "classify first-bot intro card answer",
-          (async () => {
-            const introRun = await deps.prisma.run.findFirst({
-              where: {
-                id: input.runId,
-                spaceId: actor.spaceId,
-                trigger: "created",
-                bot: { spawnKey: FIRST_BOT_SPAWN_KEY },
-              },
-              select: { id: true },
-            });
-            if (!introRun) return null;
-            if (input.dismiss) return "dismissed" as const;
-            const message = await deps.prisma.message.findFirst({
-              where: { id: input.messageId, threadId },
-              select: { id: true, blocks: true },
-            });
-            const ask = message
-              ? storedMessageBlocks(message).find((block) => block.kind === "ask")
-              : undefined;
-            return ask?.kind === "ask" && resolveAskChoice(input.answer, ask.actions)
-              ? ("option" as const)
-              : ("freeform" as const);
-          })(),
-        )
-      : null;
-    const answered = await deps.events
-      .answerRunInput({
-        spaceId: actor.spaceId,
-        threadId,
-        runId: input.runId,
-        messageId: input.messageId,
-        answeredByUserId: actor.userId,
-        approvalEffectId: input.approvalEffectId,
-        answer: input.answer,
-        clientNonce: input.clientNonce,
-        fields: input.fields,
-        username: input.username,
-        remember: input.remember,
-        dismiss: input.dismiss,
-      })
-      .catch((error: unknown) => {
-        if (error instanceof AnswerTooLongError)
-          throw new ClientError("BAD_REQUEST", error.message);
-        throw error;
-      });
-    if (!answered) {
-      throw new ORPCError("CONFLICT", {
-        message: "This prompt is no longer awaiting an answer",
-      });
-    }
-    if (firstBotIntroMethod) {
-      deps.analytics?.capture(actor.userId, {
-        name: "onboarding_opener_answered",
-        opener: "intro_ask",
-        method: firstBotIntroMethod,
-      });
-    }
-    await wakeRun(deps.jobs, input.runId);
-    return { ok: true as const };
-  };
   return {
     threads: {
-      sideChats: authed.threads.sideChats.handler(async ({ context: { actor }, input }) => {
-        const { threadId } = await resolveThreadTarget(deps.prisma, actor, input);
-        const chats = await deps.prisma.thread.findMany({
-          where: { memberUserId: actor.userId, sideChatOfMessage: { threadId } },
-          select: {
-            id: true,
-            sideChatOfMessageId: true,
-            messages: {
-              where: { role: "user" },
-              orderBy: { seq: "asc" },
-              take: 1,
-              select: { id: true, blocks: true },
-            },
-          },
-          orderBy: { createdAt: "asc" },
-        });
-        return chats.flatMap(({ id, sideChatOfMessageId, messages: [first] }) =>
-          first && sideChatOfMessageId
-            ? [
-                {
-                  id,
-                  messageId: sideChatOfMessageId,
-                  question:
-                    storedMessageBlocks(first).find((block) => block.kind === "text")?.text ?? "",
-                },
-              ]
-            : [],
-        );
+      sideChats: authed.threads.sideChats.handler(({ context, input }) =>
+        listSideChats(deps.prisma, context.actor, input),
+      ),
+      startSideChat: authed.threads.startSideChat.handler(({ context, input }) =>
+        startSideChat(deps.prisma, context.actor, input),
+      ),
+      temporaryChatSupport: authed.threads.temporaryChatSupport.handler(({ context, input }) =>
+        temporaryChatSupport(deps, context.actor, input),
+      ),
+      openTemporaryChat: authed.threads.openTemporaryChat.handler(async ({ context, input }) => {
+        const chat = await startTemporaryChat(deps, context.actor, input);
+        await temporaryChatsChanged(deps.events, context.actor.userId);
+        return chat;
       }),
-      startSideChat: authed.threads.startSideChat.handler(async ({ context: { actor }, input }) => {
-        const { threadId } = await resolveThreadTarget(deps.prisma, actor, input);
-        const anchor = await deps.prisma.message.findFirst({
-          where: { id: input.messageId, threadId },
-          select: { id: true, blocks: true },
-        });
-        if (!anchor || !canReadThreadBlocks(anchor.blocks, actor.userId))
-          throw new IsolationError();
-        const data = {
-          spaceId: actor.spaceId,
-          userId: actor.userId,
-          memberUserId: actor.userId,
-          sideChatOfMessageId: anchor.id,
-        };
-        if (!input.clientNonce) return deps.prisma.thread.create({ data, select: { id: true } });
-        // A retry must reach the same thread for the send receipt to deduplicate it.
-        const id = createHash("sha256")
-          .update(JSON.stringify([threadId, actor.userId, input.clientNonce]))
-          .digest("hex");
-        return deps.prisma.thread.upsert({
-          where: { id },
-          create: { id, ...data },
-          update: {},
-          select: { id: true },
-        });
+      closeTemporaryChat: authed.threads.closeTemporaryChat.handler(async ({ context, input }) => {
+        await closeTemporaryChat(deps.prisma, context.actor, input.sideThreadId);
+        await temporaryChatsChanged(deps.events, context.actor.userId);
+        return { ok: true as const };
       }),
       head: authed.threads.head.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input, {
@@ -310,6 +217,12 @@ export function threadsRoutes(ctx: RouterContext) {
           ...(await threadSnapshot(deps, target, context.actor.userId)),
           spaceId: context.actor.spaceId,
         };
+      }),
+      find: authed.threads.find.handler(async ({ context, input }) => {
+        const { threadId } = await resolveThreadTarget(deps.prisma, context.actor, input, {
+          includeArchived: true,
+        });
+        return findInChat(deps.prisma, threadId, input.q, context.signal);
       }),
       pins: authed.threads.pins.handler(async ({ context, input }) => {
         const { threadId } = await resolveThreadTarget(deps.prisma, context.actor, input, {
@@ -375,9 +288,13 @@ export function threadsRoutes(ctx: RouterContext) {
           target.kind === "bot"
             ? async () => {
                 if (baseStillAuthorized && !(await baseStillAuthorized())) return false;
-                return runAsTenant(context.actor, () =>
-                  canViewBot(deps.prisma, context.actor, target.botId),
-                );
+                return runAsTenant(context.actor, async () => {
+                  if (!(await canViewBot(deps.prisma, context.actor, target.botId))) return false;
+                  if (!input.sideThreadId) return true;
+                  // 임시 대화가 끝나면, 아직 지우지 못했어도 그 뒤의 말을 보내지 않는다.
+                  const open = { id: target.threadId, NOT: endedTemporaryChatWhere() };
+                  return (await deps.prisma.thread.count({ where: open })) > 0;
+                });
               }
             : baseStillAuthorized;
         // Filter before the event becomes a frame. A dropped peer or background event still
@@ -553,6 +470,12 @@ export function threadsRoutes(ctx: RouterContext) {
         const { actor } = context;
         const target = await resolveThreadTarget(deps.prisma, actor, input);
         return retryThreadRun(deps, actor, target, input.runId);
+      }),
+      redoApproval: authed.threads.redoApproval.handler(async ({ context, input }) => {
+        const { actor } = context;
+        const target = await resolveThreadTarget(deps.prisma, actor, input);
+        await redoExpiredApproval(deps, actor, target, input);
+        return { ok: true as const };
       }),
       stopHelper: authed.threads.stopHelper.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
@@ -882,11 +805,9 @@ export function threadsRoutes(ctx: RouterContext) {
         await wakeRun(deps.jobs, committed.runId);
         return { ok: true as const };
       }),
-      answer: authed.threads.answer.handler(async ({ context, input }) => {
-        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        assertShownThread(target, input.expectedThreadId);
-        return answerCard(context.actor, target.threadId, input);
-      }),
+      answer: authed.threads.answer.handler(({ context, input }) =>
+        answerCard(deps, context.actor, input),
+      ),
       answerToolQuestion: authed.threads.answerToolQuestion.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);
         const committed = await answerToolQuestion(deps.prisma, {
@@ -955,13 +876,9 @@ export function threadsRoutes(ctx: RouterContext) {
         );
         return { title, messages: await loadWaitingAskMessages(deps.prisma, threadId) };
       }),
-      answer: authed.externalConversations.answer.handler(async ({ context, input }) => {
-        const { threadId } = await createExternalConversationRepos(deps.prisma).ownThread(
-          context.actor,
-          input.externalConversationId,
-        );
-        return answerCard(context.actor, threadId, input);
-      }),
+      answer: authed.externalConversations.answer.handler(({ context, input }) =>
+        answerCard(deps, context.actor, input),
+      ),
     },
   };
 }

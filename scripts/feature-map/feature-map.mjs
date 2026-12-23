@@ -218,7 +218,7 @@ export const areas = [
         id: "asks",
         name: "Questions and approvals",
         web: ["/app/:botId"],
-        mobile: ["thread"],
+        mobile: ["thread", "pending-approvals/index"],
         exact: ["route:chat"],
         status: "done",
       },
@@ -227,7 +227,8 @@ export const areas = [
         name: "Answer what a team-chat conversation's run waits on",
         web: ["/app/c/:conversationId"],
         mobile: [],
-        mobileGap: "The chat app's link opens the web page in the phone's browser.",
+        mobileGap:
+          "The chat app's link opens the web page in the phone's browser. Only approvals are answered in the app, from its approvals list.",
         exact: ["route:linkExternal"],
         status: "done",
       },

@@ -2,6 +2,7 @@ import type { PersonConnection, PersonSettings } from "@rakazo/contracts";
 import {
   errorCode,
   isServerUnreachable,
+  isUnreadableResponse,
   localizedClock,
   personNameLine,
   sharedAccountName,
@@ -115,9 +116,12 @@ const ALREADY = {
     "이 사람이 내 초대를 먼저 받아서 내가 확인할 차례예요. 목록에서 이 사람을 눌러 주세요.",
 } as const;
 
+/** 답이 오지 않았거나 본문이 깨졌다. 어느 쪽이든 서버는 이미 했을 수 있다. */
+const answerLost = (error: Error) => isServerUnreachable(error) || isUnreadableResponse(error);
+
 /** 알림 창의 제목과 글. */
 function problem(error: Error, ask: Ask | "unblock", lost = false): [string, string] {
-  if (isServerUnreachable(error))
+  if (answerLost(error))
     return [
       "서버의 답을 받지 못했어요",
       LOST[ask] ??
@@ -224,7 +228,8 @@ export function usePersonSheet({
 }) {
   const router = useRouter();
   const question = useQuestion(phone.confirm);
-  const me = useScreenQuery(accountRpcQuery("me")).data;
+  const account = useScreenQuery(accountRpcQuery("me"));
+  const me = account.data;
   const person = typeof opened === "string" ? null : opened;
   const [invite, setInvite] = useState<{ message: string; until: string } | null>(null);
   const [pasted, setPasted] = useState("");
@@ -296,7 +301,7 @@ export function usePersonSheet({
     onSaved: (done) => done(),
     onFailed: (error, ask) => {
       reload();
-      if (isServerUnreachable(error)) setLost(lost || ask === "accept" || ask === "block");
+      if (answerLost(error)) setLost(lost || ask === "accept" || ask === "block");
       const gone = errorCode(error) === "NOT_FOUND";
       // 끝난 연결은 창을 닫고, 못 쓰게 된 초대는 붙여 넣는 자리로 돌아가 다시 받게 한다. 창을 먼저
       // 닫으면 아이폰에서 알림도 함께 사라질 수 있어, 알림을 읽은 뒤에 닫는다.
@@ -314,6 +319,7 @@ export function usePersonSheet({
   const pasting = opened === "join" && !seen;
   const filling = !pasting && opened !== "invite";
   const mine = me ? sharedAccountName(me.name) : null;
+  const nameFailed = !me && account.isError;
   const fromEmail = !!mine && me?.email.split("@")[0]?.toLowerCase() === mine.toLowerCase();
   const named = personNameLine(label) !== "";
   const [title, submit, ask] = person
@@ -350,8 +356,15 @@ export function usePersonSheet({
       person?.state === "connected"
         ? undefined
         : "이름은 상대가 스스로 정한 것이에요. 초대를 주고받은 그 사람이 맞는지 직접 확인해 주세요.",
-    mine: mine === null ? "확인하는 중" : mine || "없음",
-    mineHint: fromEmail ? "메일 주소의 앞부분과 같아요." : undefined,
+    mine: nameFailed ? "불러오지 못했어요" : mine === null ? "확인하는 중" : mine || "없음",
+    mineHint: nameFailed
+      ? "내 이름을 불러와야 초대를 보내거나 받을 수 있어요."
+      : fromEmail
+        ? "메일 주소의 앞부분과 같아요."
+        : undefined,
+    /** 내 이름을 읽지 못한 적이 있고 아직 모를 때만. 다시 읽는 동안에도 남는다. */
+    reloadMine: !me && account.errorUpdateCount > 0 ? () => void account.refetch() : null,
+    readingMine: account.isFetching,
     changeMine: () => {
       onClose();
       router.push("/profile");

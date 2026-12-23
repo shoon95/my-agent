@@ -9,6 +9,7 @@ import {
   cancelRunsInTransaction,
   createPendingSteeringRun,
   databaseOutage,
+  isTemporaryChat,
   RunHistoryWriteError,
   readRunTimingFields,
   retryWhileDatabaseUnavailable,
@@ -16,7 +17,7 @@ import {
   spacePaused,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
-import { bestEffort, enrichLogContext, getLogger } from "@rakazo/logging";
+import { bestEffort, enrichLogContext, getLogger, OMIT_CONTENT } from "@rakazo/logging";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import {
   acquireComputerExecutionLease,
@@ -72,6 +73,7 @@ export async function findContinuableRun(
       routine: {
         select: { name: true, inChat: true, rememberItems: true, computerPromptHash: true },
       },
+      thread: { select: { temporaryUntil: true } },
     },
   });
   if (!run) return;
@@ -84,6 +86,7 @@ export async function findContinuableRun(
     "run.trigger": run.trigger,
     ...(run.routineId ? { "routine.id": run.routineId } : {}),
     ...(run.userId ? { "user.id": run.userId } : {}),
+    ...(isTemporaryChat(run.thread) ? { [OMIT_CONTENT]: true } : {}),
   });
   if (isTerminal(run.status as RunStatus)) {
     // Finalized elsewhere (cancelled while waiting, another worker): this
