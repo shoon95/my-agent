@@ -92,8 +92,10 @@ function setup(
     },
     task: {
       findFirst: vi.fn(async ({ where }: { where: Record<string, string> }) => {
+        // 여기 작업에는 끝난 임시 대화가 없다.
+        const { NOT: _ended, ...owned } = where;
         const task = tasks.find((row) =>
-          Object.entries(where).every(([key, value]) => row[key as keyof typeof row] === value),
+          Object.entries(owned).every(([key, value]) => row[key as keyof typeof row] === value),
         );
         return task && { ...task, createdAt: at, updatedAt: at, runs: [] };
       }),

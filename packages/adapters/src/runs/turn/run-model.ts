@@ -739,7 +739,10 @@ export async function resolveConnectedRunModel(
   };
 }
 
-/** 봇의 일이 쓸 모델을 고르기만 한다. 고른 모델의 키를 풀거나 토큰을 새로 받지 않는다. */
+/**
+ * 봇의 일이 쓸 모델을 고르기만 한다. 고른 모델을 부를 키를 풀거나 토큰을 새로 받지 않는다. 다만 OpenAI
+ * 호환 연결은 쓸 수 있는 모델의 목록이 암호문 안에 있어, 맞는 연결을 찾을 때 저장된 비밀을 풀어 읽는다.
+ */
 async function selectRunModel(
   deps: ExecutorDeps,
   scope: { userId: string; spaceId: string; botId?: string },
