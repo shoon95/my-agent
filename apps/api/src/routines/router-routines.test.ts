@@ -540,6 +540,37 @@ describe("routines.update", () => {
     expect((await saved({ variant: "Red / L" })).watchState).toBe(Prisma.DbNull);
   });
 
+  it("keeps a price an older app leaves out, and starts over when the price changes", async () => {
+    const page = { kind: "restock", url: "https://shop.example.com/boots", everyMinutes: 30 };
+    const maxPrice = { amount: 50_000, currency: "krw" };
+    const nextRunAt = new Date(Date.now() + 60_000);
+    const saved = async (stored: object, watch: object) => {
+      const { call, update } = fixture(false, false, {
+        crons: [],
+        active: true,
+        nextRunAt,
+        watch: { ...page, loud: false, ...stored },
+        watchState: { restock: { priceMet: true } },
+      });
+      const edit = { active: undefined, runAt: undefined, watch: { ...page, ...watch } };
+      expect((await call(edit)).status).toBe(200);
+      return update.mock.calls[0]![0].data;
+    };
+    const kept = await saved({ maxPrice }, { everyMinutes: 60 });
+    expect(kept.watch).toMatchObject({ maxPrice, everyMinutes: 60 });
+    expect(kept).not.toHaveProperty("watchState");
+    const lowered = { amount: 40_000, currency: "krw" };
+    const changed = await saved({ maxPrice }, { maxPrice: lowered });
+    expect(changed).toMatchObject({ watch: { maxPrice: lowered }, watchState: Prisma.DbNull });
+    const removed = await saved({ maxPrice }, { maxPrice: null });
+    expect(removed.watch).not.toHaveProperty("maxPrice");
+    expect(removed.watchState).toBe(Prisma.DbNull);
+    // Saving a restock watch as it was neither checks it early nor forgets its stock.
+    const same = await saved({}, { maxPrice: null });
+    expect(same).not.toHaveProperty("watchState");
+    expect(same).not.toHaveProperty("nextRunAt");
+  });
+
   it("binds a replacement tool before the first scheduled check", async () => {
     const { call, update } = fixture(false, false, {
       crons: [],
@@ -1007,7 +1038,7 @@ describe("creator-only inbound event triggers", () => {
     const existing = saved({ crons: ["0 9 * * *"] });
     const deps = {
       prisma: {
-        spaceMember: { findMany: vi.fn(async () => []) },
+        spaceMember: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
         bot: {
           findFirst: vi.fn(async () => ({
             id: "bot-1",
@@ -1026,7 +1057,7 @@ describe("creator-only inbound event triggers", () => {
           update,
           count: vi.fn(async () => 0),
         },
-        run: { updateManyAndReturn: vi.fn(async () => []) },
+        run: { findMany: vi.fn(async () => []), updateManyAndReturn: vi.fn(async () => []) },
       },
       env: { sandboxProvider: "fake", inboundEmailDomain: "bots.rakazo.test" },
       events: { append: vi.fn(async () => undefined) },
@@ -1041,6 +1072,20 @@ describe("creator-only inbound event triggers", () => {
     const client = createRouterClient(createRouter(deps), { context: { actor } as never });
     return { client, create, update };
   }
+
+  it("saves a restock watch made without a price as one that never had it", async () => {
+    const { client, create } = fixture("user-1", "user-1");
+    const watch = { kind: "restock" as const, url: "https://shop.example.com/boots" };
+    await client.routines.create({
+      botId: "bot-1",
+      name: "Boots",
+      prompt: "Tell me",
+      watch: { ...watch, maxPrice: null },
+    });
+    // A null left in would read as a changed watch when only the name is saved later.
+    expect(create.mock.calls[0]![0].data.watch).toMatchObject(watch);
+    expect(create.mock.calls[0]![0].data.watch).not.toHaveProperty("maxPrice");
+  });
 
   it.each([
     ["webhook", { webhookEnabled: true }],

@@ -74,9 +74,9 @@ function mentionPattern(source: string): RegExp {
 }
 
 /**
- * Where text names one of `names` with `@`. Each mention takes its longest name. A name in
- * `runsOn`, a word for everyone, may run straight into CJK text even when it ends in CJK
- * ("请@所有人看下").
+ * Where text names one of `names` with `@`, outside links: "x.com/@Writer" is an address. Each
+ * mention takes its longest name. A name in `runsOn`, a word for everyone, may run straight into
+ * CJK text even when it ends in CJK ("请@所有人看下").
  */
 export function mentionSpans(
   text: string,
@@ -92,11 +92,13 @@ export function mentionSpans(
     .map((name) => `${escapeRegExp(name)}(?!${nameEnd(name, free.has(name.toLowerCase()))})`)
     .join("|");
   const pattern = mentionPattern(`(?<!${NAME_CHAR})@(${alternatives})`);
-  return [...text.matchAll(pattern)].map((match) => ({
+  const spans = [...text.matchAll(pattern)].map((match) => ({
     start: match.index,
     end: match.index + match[0].length,
     name: match[1]!,
   }));
+  const links = spans.length > 0 ? rangesOf(text, LINK) : [];
+  return spans.filter((span) => !insideRanges(links, span.start));
 }
 
 /** Words that name every member. A member called "all" or "所有人" is named by that word instead. */
@@ -111,22 +113,49 @@ export function everyoneWords(memberNames: readonly string[]): string[] {
 // start) and when they don't begin a nested list item.
 const CODE =
   /(?<=^[ \t]{0,3}|\n[ \t]{0,3})(```|~~~)[\s\S]*?(?:\n[ \t]{0,3}\1|(?![\s\S]))|```[\s\S]*?```|(?<!`)(?<ticks>`+)[^`\n](?:[^\n]*?[^`\n])??\k<ticks>(?!`)|(?:^|\n[ \t]*\n)(?: {4}|\t)(?![ \t]*(?:[-*+]|\d+[.)])\s).*(?:\n(?: {4}|\t).*)*/g;
+const LINK_CHAR = `[^\\s\\u3000-\\u303f\\uff00-\\uff65()[\\]{}<>"'\`”’»]`;
 // A link, with or without its scheme ("x.com/path"), runs to the next space, full-width punctuation
-// ("x.com/a，@所有人"), closing bracket or quote ("[docs](https://x.com/a)@all"). Chinese text
-// can sit inside its path ("x.com/你好@all").
-const LINK =
-  /(?:\bhttps?:\/\/|\bwww\.|(?<![\w.-])(?=([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}))\1\/)[^\s\u3000-\u303f\uff00-\uff65)\]>"']*/giu;
+// ("x.com/a，@所有人"), closing quote, or bracket that does not close inside it ("x.com/a(@Writer
+// please)"), and stops before the "..." or "??" that ends a phrase, as the phone shows it. Chinese
+// text can sit inside its path ("x.com/你好@all"). A name after "@" starts none: "@Dr.Kim/@Writer".
+const LINK = new RegExp(
+  `(?:\\bhttps?://|\\bwww\\.|(?<![\\w.@-])(?=([a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}))\\1/)` +
+    `(?:(?!\\.\\.|\\?\\?)${LINK_CHAR}|\\.{2,}(?=[a-z0-9%/&])|\\(${LINK_CHAR}*\\)|\\[${LINK_CHAR}*\\]|\\{${LINK_CHAR}*\\})*`,
+  "giu",
+);
 
 // A Markdown link, `[label](target)`, including the page link a message about a page starts with.
 // Its label shows as the link, such as a page's title, not as a mention. An escaped `\[` opens
 // none, so no run of them makes the search quadratic.
 const LABELED_LINK = /(?<!\\)\[(?:\\.|[^\\[\]\n])*\]\([^\s()]+\)/g;
 
-/** The code and links in `text`, merged and in order, found once however many mentions it has. */
+const rangesOf = (text: string, pattern: RegExp) =>
+  [...text.matchAll(pattern)].map(({ 0: found, index }): [number, number] => [
+    index,
+    index + found.length,
+  ]);
+
+/** Whether the "@" at `index` is part of a link, where it names nobody. */
+export function isAtInLink(text: string, index: number): boolean {
+  return insideRanges(rangesOf(text, LINK), index);
+}
+
+/** Writes `replacement` for each "@" that could name someone: from the first outside a link on. */
+export function replaceAtOutsideLinks(text: string, replacement: string): string {
+  const links = rangesOf(text, LINK);
+  let outside = false;
+  // Replacing one can end a link after it: "www." starts none in "%40www.@everyone".
+  return text.replaceAll("@", (at, index: number) => {
+    outside ||= !insideRanges(links, index);
+    return outside ? replacement : at;
+  });
+}
+
+/** Code and labeled links in `text`, merged and in order, found once for all its mentions. */
 function quotedRanges(text: string): [number, number][] {
-  const found = [...text.matchAll(CODE), ...text.matchAll(LINK), ...text.matchAll(LABELED_LINK)]
-    .map((match): [number, number] => [match.index, match.index + match[0].length])
-    .sort((a, b) => a[0] - b[0]);
+  const found = [...rangesOf(text, CODE), ...rangesOf(text, LABELED_LINK)].sort(
+    (a, b) => a[0] - b[0],
+  );
   const merged: [number, number][] = [];
   for (const [start, end] of found) {
     const last = merged.at(-1);
@@ -151,8 +180,8 @@ function insideRanges(ranges: readonly [number, number][], position: number): bo
 
 /**
  * The names a group message mentions, as written, each read once with its longest name. "all" and
- * "所有人" turn up in ordinary text far more than "everyone", so they don't count in code or as part
- * of a link, an address or a package: "x.com/@all", "a@all.com", "@all/pkg".
+ * "所有人" turn up in ordinary text far more than "everyone", so they don't count in code, in a
+ * link's label or as part of an address or a package: "a@all.com", "@all/pkg".
  */
 export function groupMentionNames(text: string, memberNames: readonly string[]): string[] {
   const words = everyoneWords(memberNames);

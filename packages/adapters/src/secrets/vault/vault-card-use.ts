@@ -1,5 +1,7 @@
 import { BotSecretName, OneTimeCodeTarget } from "@rakazo/contracts";
+import { say } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
+import { nameInTitle } from "../../approvals/approval-ask.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
 import { purchaseCardSummary } from "../../payments/purchase-gate.js";
 
@@ -94,14 +96,12 @@ export function requestedLoginFills(actions: unknown): Map<string, string[]> {
  * It says what the call asks to type: whether the login has a key is in its value, which asking
  * never reads, so a login without one types no code once allowed.
  */
-export function loginUseSummary(use: VaultLoginUse): FleetCardSummary {
+export function loginUseSummary(use: VaultLoginUse, secrets: string[]): FleetCardSummary {
   const host = new URL(use.site).host;
   return {
     onceOnly: true,
-    title: `Sign in to ${host} with ${use.title}?`,
-    lines: use.fields.includes(LOGIN_CODE_FIELD)
-      ? ["This types the login's authenticator code."]
-      : [],
+    title: say("signIn", host, nameInTitle(use.title, secrets)),
+    lines: use.fields.includes(LOGIN_CODE_FIELD) ? [say("typesCode")] : [],
   };
 }
 
@@ -137,12 +137,16 @@ export function requestedCardUse(
 }
 
 /** The approval card for typing a saved card, with the purchase the same call presses, if any. */
-export function cardUseSummary(use: VaultCardUse, purchase?: PurchaseApproval): FleetCardSummary {
+export function cardUseSummary(
+  use: VaultCardUse,
+  secrets: string[],
+  purchase?: PurchaseApproval,
+): FleetCardSummary {
   const host = new URL(use.site).host;
   const paying = purchase ? purchaseCardSummary(purchase) : undefined;
   return {
     onceOnly: true,
-    title: `Pay with ${use.title} on ${host}?`,
+    title: say("payWith", nameInTitle(use.title, secrets), host),
     lines: paying?.lines ?? [],
     ...(paying?.receipt ? { receipt: paying.receipt } : {}),
   };

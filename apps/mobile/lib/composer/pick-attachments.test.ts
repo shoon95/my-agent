@@ -12,7 +12,7 @@ describe("filterPickedAttachments", () => {
         name: `${i}.txt`,
         mimeType: "text/plain",
         size: 1,
-        contentBase64: "YQ==",
+        uri: "file:///picked",
       }));
       const limit = attachmentMaxCount({ maxAttachmentsPerMessage });
       const result = filterPickedAttachments(1, candidates, 10, limit);
@@ -27,7 +27,7 @@ describe("filterPickedAttachments", () => {
       name: "song.mp3",
       mimeType: inferAttachmentMimeType("song.mp3", "audio/mp3"),
       size: 10 * 1024 * 1024,
-      contentBase64: "YXVkaW8=",
+      uri: "file:///picked",
     };
     const result = filterPickedAttachments(0, [
       candidate,
@@ -42,7 +42,7 @@ describe("filterPickedAttachments", () => {
       name: "large.txt",
       mimeType: "text/plain",
       size: 11 * 1024 * 1024,
-      contentBase64: "",
+      uri: "file:///picked",
     };
     expect(
       filterPickedAttachments(
@@ -68,37 +68,37 @@ describe("filterPickedAttachments", () => {
         name: "notes.txt",
         mimeType: "text/plain",
         size: 12,
-        contentBase64: "aGVsbG8=",
+        uri: "file:///picked",
       },
       {
         name: "bundle.zip",
         mimeType: inferAttachmentMimeType("bundle.zip", "application/x-zip-compressed"),
         size: 12,
-        contentBase64: "UEsDBA==",
+        uri: "file:///picked",
       },
       {
         name: "bundle.rar",
         mimeType: inferAttachmentMimeType("bundle.rar", undefined),
         size: 12,
-        contentBase64: "UmFyIQ==",
+        uri: "file:///picked",
       },
       {
         name: "bundle.7z",
         mimeType: inferAttachmentMimeType("bundle.7z", "application/octet-stream"),
         size: 12,
-        contentBase64: "N3q8rycc",
+        uri: "file:///picked",
       },
       {
         name: "payload.exe",
         mimeType: null,
         size: 12,
-        contentBase64: "aGVsbG8=",
+        uri: "file:///picked",
       },
       {
         name: "big.zip",
         mimeType: "application/zip",
         size: 10 * 1024 * 1024 + 1,
-        contentBase64: "aGVsbG8=",
+        uri: "file:///picked",
       },
     ]);
     expect(result.attachments.map((item) => item.name)).toEqual([
@@ -127,7 +127,7 @@ describe("filterPickedAttachments", () => {
       name: "notes.txt",
       mimeType: "text/plain",
       size: 12,
-      contentBase64: "aGVsbG8=",
+      uri: "file:///picked",
     };
     const ids = vi.spyOn(core, "newClientId").mockReturnValueOnce("a").mockReturnValueOnce("b");
     const result = filterPickedAttachments(0, [candidate, candidate]);
@@ -137,10 +137,10 @@ describe("filterPickedAttachments", () => {
     expect(result.skipped).toEqual([]);
   });
   it("keeps identities distinct after removing an earlier pick and selecting more files", () => {
-    const a = { name: "first.txt", mimeType: "text/plain", size: 4, contentBase64: "YWFhYQ==" };
-    const b = { name: "same.txt", mimeType: "text/plain", size: 4, contentBase64: "YmJiYg==" };
-    const c = { ...b, contentBase64: "Y2NjYw==" };
-    const d = { ...b, contentBase64: "ZGRkZA==" };
+    const a = { name: "first.txt", mimeType: "text/plain", size: 4, uri: "file:///a" };
+    const b = { name: "same.txt", mimeType: "text/plain", size: 4, uri: "file:///b" };
+    const c = { ...b, uri: "file:///c" };
+    const d = { ...b, uri: "file:///d" };
     const ids = vi.spyOn(core, "newClientId");
     ids
       .mockReturnValueOnce("a")
@@ -155,11 +155,7 @@ describe("filterPickedAttachments", () => {
 
     expect(first.skipped).toEqual([]);
     expect(next.skipped).toEqual([]);
-    expect(attachments.map(({ contentBase64 }) => contentBase64)).toEqual([
-      b.contentBase64,
-      c.contentBase64,
-      d.contentBase64,
-    ]);
+    expect(attachments.map(({ uri }) => uri)).toEqual([b.uri, c.uri, d.uri]);
     expect(new Set(attachments.map(({ id }) => id)).size).toBe(3);
     expect(new Set([...first.attachments, ...next.attachments].map(({ id }) => id)).size).toBe(4);
   });

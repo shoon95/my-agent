@@ -11,6 +11,9 @@ const base = {
     // Every component must use the same hook dispatcher as the renderer.
     react: resolve("node_modules/react"),
     "react-dom": resolve("node_modules/react-dom"),
+    "@rakazo/contracts": resolve("../packages/contracts/src/index.ts"),
+    // Only the part src/core.d.ts declares.
+    "@rakazo/core": resolve("../packages/core/src/messages/sensitive-text.ts"),
     "@rakazo/ui-web": resolve("../packages/ui-web/src"),
     "@rakazo/ui-tokens": resolve("../packages/ui-tokens/src"),
   },

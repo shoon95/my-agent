@@ -57,7 +57,14 @@ describe.skipIf(!enabled)("team learnings suggested from private chats (API, Pos
   /** What the bot's suggest_team_learning tool records, as the member's own private-chat run. */
   const suggestFrom = (userId: string, content: string) =>
     runAsTenant({ spaceId, userId }, () =>
-      createMemorySuggestion(db, { spaceId, botId, proposerUserId: userId, content }),
+      createMemorySuggestion(db, {
+        spaceId,
+        botId,
+        proposerUserId: userId,
+        content,
+        sourceRunId: "run",
+        sourceThreadId: botId,
+      }),
     ).then((result) => ("suggestion" in result ? result.suggestion.id : ""));
   const pendingFor = async (userId: string) =>
     (await as(userId).memory.suggestions({ botId })).suggestions.map((s) => s.content);
@@ -109,7 +116,7 @@ describe.skipIf(!enabled)("team learnings suggested from private chats (API, Pos
         conversationMode: "private",
       },
     });
-    await system.thread.create({ data: { spaceId, botId, userId: bob } });
+    await system.thread.create({ data: { id: botId, spaceId, botId, userId: bob } });
   });
 
   afterAll(async () => {

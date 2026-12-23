@@ -30,6 +30,10 @@ export type Activity = {
   }[];
   memory: { content: string }[];
 };
+// 본체가 마지막으로 썼을 때 실패한 앱. signedOut은 다시 로그인해야만 풀리는 상태다.
+export type BrokenApp = { id: string; name: string; signedOut: boolean };
+// 본체는 이유를 문장으로만 남긴다.
+export const signedOutMessage = "MCP authorization expired.";
 const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
 const cache = new WeakMap<Store, { snapshot: Activity; at: number }>();
 export function activity(db: Store, now = Date.now()) {
@@ -51,7 +55,7 @@ export async function readCore(
   root: string,
   account: string,
   run?: string,
-): Promise<Activity | null> {
+): Promise<(Activity & { broken: BrokenApp[] }) | null> {
   if (!uuid.test(account) || (run !== undefined && !uuid.test(run)))
     return null;
   const cwd = join(root, "..", "rakazo-core");
@@ -77,6 +81,9 @@ export async function readCore(
  select t.id,t."spaceId",t."groupId",p.uid,g.name as grp,b.name from threads t join private p on t."spaceId"=p.id
  left join bots b on b.id=t."botId" left join chat_groups g on g.id=t."groupId"
  where t."userId"=p.uid and t."externalConversationId" is null and (t."memberUserId" is null or t."memberUserId"=p.uid)
+ -- 도우미는 숨은 대화에서 따로 일한다. 시작 카드가 곁가지나 바깥 메신저 대화에 있거나, 카드가 지워져 어디서 시작했는지 모르면 읽지 않는다.
+ and (t."helperBotId" is null or exists(select 1 from runs h join messages c on c.id=h."sourceMessageId" join threads o on o.id=c."threadId"
+ where h."threadId"=t.id and h.trigger='helper' and o."helperBotId" is null and o."sideChatOfMessageId" is null and o."externalConversationId" is null))
  and b."archivedAt" is null and g."archivedAt" is null and t."sideChatOfMessageId" is null
  ), recent as (
  select left(coalesce(b.name,a.name,''),60) as bot,left(coalesce(a.grp,''),60) room, m.role,
@@ -98,9 +105,14 @@ export async function readCore(
  ), memories as (
  select left(content,900) content from memory_documents d join private p on p.id=d."spaceId"
  where d."userId"=p.uid and d.scope in ('user','bot') order by d."updatedAt" desc limit 6
+ ), broken as (
+ select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
+ from mcp_servers c join private p on p.id=c."spaceId"
+ where c."userId"=p.uid and c.enabled and c."healthStatus"='error'
  )
  select case when exists(select 1 from private) then json_build_object('messages',coalesce((select json_agg(recent) from recent),'[]'),
- 'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]')) else 'null'::json end;
+ 'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]'),
+ 'broken',coalesce((select json_agg(broken) from broken),'[]')) else 'null'::json end;
  ROLLBACK;`;
   const { stdout } = await execute(
     "docker",

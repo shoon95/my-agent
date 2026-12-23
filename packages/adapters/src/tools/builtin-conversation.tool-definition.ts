@@ -17,6 +17,7 @@ import {
   SUGGEST_TEAM_LEARNING_CONTENT_DESCRIPTION,
   SUGGEST_TEAM_LEARNING_DESCRIPTION,
 } from "../memory/memory-suggestions.prompt.js";
+import { ASKED_DESCRIPTION } from "../memory/sensitive-memory.prompt.js";
 import { messageUserMaxLength } from "../runs/lifecycle/user-progress.js";
 import { allowPrivateHttpSecretOrigins } from "../secrets/bot-secrets.js";
 
@@ -41,6 +42,7 @@ export const RememberInputSchema = z.object({
           action: z.literal("add"),
           content: z.string({ error: "add needs content." }).min(1, "add needs content."),
           until: memoryEntryUntil,
+          asked: z.boolean().optional().describe(ASKED_DESCRIPTION),
         }),
         z.object({
           action: z.literal("replace"),
@@ -50,6 +52,7 @@ export const RememberInputSchema = z.object({
             .min(1, replaceContentError)
             .describe("The entry's new text."),
           until: memoryEntryUntil,
+          asked: z.boolean().optional(),
         }),
         z.object({ action: z.literal("remove"), old_text: memoryEntryOldText("remove") }),
       ]),

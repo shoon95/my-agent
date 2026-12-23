@@ -1395,7 +1395,10 @@ describe("pauseRunForInput", () => {
           },
           fanout,
         ),
-      ).resolves.toEqual({ continuationRunId: pending ? "continuation-1" : null });
+      ).resolves.toEqual({
+        continuationRunId: pending ? "continuation-1" : null,
+        messageId: "message-1",
+      });
 
       expect(tx.computerExecutionLease.updateMany).toHaveBeenCalledWith({
         where: { runId: "run-1" },
@@ -1531,7 +1534,7 @@ describe("pauseRunForInput", () => {
         },
         fanout,
       ),
-    ).resolves.toEqual({ continuationRunId: null });
+    ).resolves.toEqual({ continuationRunId: null, messageId: "message-1" });
 
     expect(tx.run.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -5660,7 +5663,7 @@ describe("sendUserMessage", () => {
     expect(tx.run.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({
-          sourceMessage: { select: { id: true, blocks: true } },
+          sourceMessage: { select: { id: true, blocks: true, clientNonce: true } },
         }),
       }),
     );

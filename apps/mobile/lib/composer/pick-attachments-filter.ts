@@ -6,7 +6,8 @@ export type PickedAttachment = {
   id: string;
   name: string;
   mimeType: AttachmentMimeType;
-  contentBase64: string;
+  /** The app's own copy on this device. Only its path is kept: ten large files do not fit in memory. */
+  uri: string;
   previewUri?: string;
   width?: number;
   height?: number;
@@ -47,8 +48,7 @@ export function filterPickedAttachments(
     name: string;
     mimeType: string | null;
     size: number;
-    contentBase64: string;
-    previewUri?: string;
+    uri: string;
     width?: number;
     height?: number;
   }>,
@@ -81,8 +81,8 @@ export function pickedAttachment(
     id: newClientId(),
     name: candidate.name,
     mimeType: candidate.mimeType as AttachmentMimeType,
-    contentBase64: candidate.contentBase64,
-    previewUri: candidate.previewUri,
+    uri: candidate.uri,
+    previewUri: candidate.mimeType?.startsWith("image/") ? candidate.uri : undefined,
     ...(candidate.width && candidate.height
       ? { width: candidate.width, height: candidate.height }
       : {}),

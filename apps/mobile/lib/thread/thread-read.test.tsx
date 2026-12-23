@@ -34,6 +34,8 @@ vi.mock("../api/user-error", () => ({ errorText: (_: unknown, fallback: string) 
 
 import { useInboxReads } from "../inbox/inbox-reads";
 import { applyUnreadOverrides } from "../inbox/inbox-swipe";
+import { dismissThreadNotifications } from "../notifications/live-notifications";
+import { setAppLocked } from "../platform/app-foreground";
 import { useThreadRead } from "./thread-read";
 
 type ThreadRead = ReturnType<typeof useThreadRead>;
@@ -69,6 +71,7 @@ beforeEach(() => {
   state.rpc.mockReset();
   state.alert.mockReset();
   state.focused = true;
+  setAppLocked(false);
   root = createRoot(document.createElement("div"));
 });
 
@@ -163,6 +166,30 @@ it("sends the unread write through the chat's read queue and skips queued reads 
     groupId: "group-1",
     messageId: "message-1",
   });
+});
+
+it("skips a queued uncapped read when the app locks before its turn", async () => {
+  const firstRead = deferred<{ unreadAfterSeq: number }>();
+  state.rpc.mockImplementation((method: string) =>
+    method === "threads/markRead" ? firstRead.promise : Promise.resolve({}),
+  );
+  render({ groupId: "group-1", focused: true });
+  act(() => latest.markReadIfVisible());
+  await flush();
+  // A new visit queues another read behind the first, then the app locks.
+  render({ groupId: "group-1", focused: false });
+  render({ groupId: "group-1", focused: true });
+  act(() => latest.markReadIfVisible());
+  await flush();
+  setAppLocked(true);
+  firstRead.resolve({ unreadAfterSeq: 4 });
+  await flush();
+  expect(calls("threads/markRead")).toBe(1);
+
+  setAppLocked(false);
+  act(() => latest.markReadIfVisible());
+  await flush();
+  expect(calls("threads/markRead")).toBe(2);
 });
 
 it("releases the hold and alerts when marking unread fails", async () => {
@@ -331,4 +358,22 @@ it("keeps a manual unread visible while an older automatic read finishes", async
   manual.resolve({ ok: true });
   await flush();
   expect(overrides.get("bot:bot-1")).toBe(true);
+});
+
+it("잠금 화면만 보는 동안에는 읽음으로 바꾸지도 알림을 지우지도 않는다", async () => {
+  state.rpc.mockResolvedValue({ unreadAfterSeq: null });
+  vi.mocked(dismissThreadNotifications).mockClear();
+  setAppLocked(true);
+  render({ botId: "bot-1", focused: true, displayedSeq: 4 });
+  latest.activeThreadId.current = "thread-1";
+  act(() => latest.markReadIfVisible());
+  await flush();
+  expect(calls("threads/markRead")).toBe(0);
+  expect(dismissThreadNotifications).not.toHaveBeenCalled();
+
+  setAppLocked(false);
+  act(() => latest.markReadIfVisible());
+  await flush();
+  expect(calls("threads/markRead")).toBe(1);
+  expect(dismissThreadNotifications).toHaveBeenCalledWith({ threadId: "thread-1" });
 });
