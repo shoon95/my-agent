@@ -46,6 +46,7 @@ import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { useCallSession } from "../../lib/calls/call-session";
 import { composerDraftScope } from "../../lib/composer/composer-draft";
 import { useComposerModel } from "../../lib/composer/composer-model";
+import { ComposerKeyContext } from "../../lib/composer/composer-offer";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { readableGutters } from "../../lib/layout/adaptive-layout";
 import {
@@ -476,13 +477,14 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     !inGroup && !sideThreadId && !readOnly ? botId : undefined,
     visibleMessages,
   );
+  const composerKey = sideThreadId ?? threadKey;
   const composer = useThreadSend({
     startSideChat: sideChats.start,
     sideThreadId,
     botId,
     groupId,
     readOnly,
-    threadKey: sideThreadId ?? threadKey,
+    threadKey: composerKey,
     history,
     scroll,
     feedback,
@@ -776,36 +778,38 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
         {/* The keyboard's padding shrinks this, so the floating composer rides above it. */}
         <View style={{ flex: 1 }}>
           <NewestPageCards.Provider value={newestPages}>
-            <ThreadMessageList
-              scroll={scroll}
-              pinnedListHandlers={paging.pinnedListHandlers}
-              threadKey={threadKey}
-              headerClearance={headerClearance}
-              bottomInset={bottomInset}
-              columnPadding={columnPadding}
-              visibleMessages={visibleMessages}
-              liveItems={liveItems}
-              renderItem={renderItem}
-              renderMessageRow={renderMessageRow}
-              extraData={listExtraData}
-              loadEarlierControl={loadEarlierControl}
-              failedSendBubbles={failedSendBubbles}
-              errorNotice={errorNotice}
-              workingFooter={workingFooter}
-              loadingNewer={paging.loadingNewer}
-              showLatest={showLatest}
-              findBar={renderFindBar({
-                top: topInset || 8,
-                columnPadding,
-                focused,
-                target: groupId ? { groupId } : { botId, sideThreadId },
-                history,
-                loadedMessages: visibleMessages,
-                readingMessageId: scroll.readingMessageId,
-                openMessage,
-                showLatest,
-              })}
-            />
+            <ComposerKeyContext value={composerKey ?? ""}>
+              <ThreadMessageList
+                scroll={scroll}
+                pinnedListHandlers={paging.pinnedListHandlers}
+                threadKey={threadKey}
+                headerClearance={headerClearance}
+                bottomInset={bottomInset}
+                columnPadding={columnPadding}
+                visibleMessages={visibleMessages}
+                liveItems={liveItems}
+                renderItem={renderItem}
+                renderMessageRow={renderMessageRow}
+                extraData={listExtraData}
+                loadEarlierControl={loadEarlierControl}
+                failedSendBubbles={failedSendBubbles}
+                errorNotice={errorNotice}
+                workingFooter={workingFooter}
+                loadingNewer={paging.loadingNewer}
+                showLatest={showLatest}
+                findBar={renderFindBar({
+                  top: topInset || 8,
+                  columnPadding,
+                  focused,
+                  target: groupId ? { groupId } : { botId, sideThreadId },
+                  history,
+                  loadedMessages: visibleMessages,
+                  readingMessageId: scroll.readingMessageId,
+                  openMessage,
+                  showLatest,
+                })}
+              />
+            </ComposerKeyContext>
           </NewestPageCards.Provider>
           {headerHeight > 0 ? (
             // Ends halfway down the floating header's 44pt pills.

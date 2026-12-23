@@ -36,6 +36,8 @@ vi.mock("react-native", async () => {
       accessibilityRole,
       accessibilityLabel,
       pointerEvents,
+      onTouchStart,
+      onTouchEnd,
       ref,
     }: {
       children?: ReactNode;
@@ -50,6 +52,8 @@ vi.mock("react-native", async () => {
       accessibilityRole?: string;
       accessibilityLabel?: string;
       pointerEvents?: string;
+      onTouchStart?: () => void;
+      onTouchEnd?: () => void;
       ref?: Ref<unknown>;
     }) => {
       useImperativeHandle(ref, () => ({
@@ -69,6 +73,8 @@ vi.mock("react-native", async () => {
           "aria-label": accessibilityLabel,
           "data-pointer-events": pointerEvents,
           onClick: onPress,
+          onTouchStart,
+          onTouchEnd,
           // A View has no press handlers, so a long press on one does nothing.
           onContextMenu: tag === "div" ? undefined : onLongPress,
           // Stands in for an assistive-technology action: the key names the action.
@@ -275,7 +281,7 @@ vi.mock("../../lib/api/api", async (original) => ({
 
 import { RemoteImagesContext } from "@rakazo/chat-ui/native";
 import { rpc } from "../../lib/api/api";
-import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
+import { ComposerKeyContext, subscribeComposerOffer } from "../../lib/composer/composer-offer";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, refreshRpcQueries, rpcQuery } from "../../lib/query/query";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
@@ -286,24 +292,30 @@ import { MessageRow } from "./message-row";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
-function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
+/** A message in the chat whose composer is `composerKey`. */
+function Bubble({
+  composerKey = "bot-1",
+  ...props
+}: Partial<BubbleProps> & Pick<BubbleProps, "message"> & { composerKey?: string }) {
   return (
-    <MessageBubble
-      botId="bot-1"
-      approvalTarget={props.groupId ? { groupId: props.groupId } : { botId: "bot-1" }}
-      bots={[]}
-      showBotSenderName={false}
-      canAnswer={false}
-      canDismiss={false}
-      onAnswer={async () => undefined}
-      onOpenBot={() => undefined}
-      onOpenComputer={() => undefined}
-      onPreviewFile={() => undefined}
-      onPreviewImage={() => undefined}
-      onOpenPeerChat={() => undefined}
-      actionProps={{}}
-      {...props}
-    />
+    <ComposerKeyContext value={composerKey}>
+      <MessageBubble
+        botId="bot-1"
+        approvalTarget={props.groupId ? { groupId: props.groupId } : { botId: "bot-1" }}
+        bots={[]}
+        showBotSenderName={false}
+        canAnswer={false}
+        canDismiss={false}
+        onAnswer={async () => undefined}
+        onOpenBot={() => undefined}
+        onOpenComputer={() => undefined}
+        onPreviewFile={() => undefined}
+        onPreviewImage={() => undefined}
+        onOpenPeerChat={() => undefined}
+        actionProps={{}}
+        {...props}
+      />
+    </ComposerKeyContext>
   );
 }
 
@@ -802,6 +814,97 @@ describe("thread cards", () => {
     );
     expect(container.textContent).toContain("Out of stock");
     expect(container.textContent).not.toContain("Notify me");
+  });
+
+  describe("in a side chat", () => {
+    const mug = { title: "Mug", href: "https://shop.example.test/mug", images: [] };
+    const products = (item: object = {}) => ({ kind: "products", items: [{ ...mug, ...item }] });
+    const app = {
+      kind: "app",
+      artifactId: "app-1",
+      server: "Example app",
+      tool: "search",
+      toolArguments: {},
+      toolResult: {},
+    };
+    const press = (name: string) =>
+      act(async () =>
+        [...container.querySelectorAll("button")]
+          .find((button) => button.textContent === name)!
+          .click(),
+      );
+    async function tapInApp() {
+      const send = (message: object) =>
+        act(async () =>
+          appWebView.mock.lastCall![0].onMessage({
+            nativeEvent: {
+              data: JSON.stringify({
+                type: "rakazo-app:view",
+                message: { jsonrpc: "2.0", ...message },
+              }),
+            },
+          }),
+        );
+      await send({ id: 1, method: "ui/initialize" });
+      const touch = (type: string) =>
+        Object.assign(new Event(type, { bubbles: true }), { pageX: 5, pageY: 5, touches: [{}] });
+      const shown = container.firstElementChild!.lastElementChild!;
+      act(() => {
+        shown.dispatchEvent(touch("touchstart"));
+        shown.dispatchEvent(touch("touchend"));
+      });
+      const content = [{ type: "text", text: "Book a table" }];
+      await send({ id: 2, method: "ui/message", params: { role: "user", content } });
+    }
+
+    beforeEach(() => {
+      i18n.load("en", {});
+      i18n.activate("en");
+      document.body.append(container);
+      vi.mocked(rpc).mockResolvedValue({ priceWatchEnabled: true } as never);
+      queryClient.setQueryData(rpcQuery("me").queryKey, { priceWatchEnabled: true } as never);
+    });
+    afterEach(() => {
+      queryClient.clear();
+      vi.mocked(rpc)
+        .mockReset()
+        .mockResolvedValue({ ok: true } as never);
+    });
+
+    it.each([
+      ["Buy", products(), () => press("Buy")],
+      ["Notify me", products({ inStock: false }), () => press("Notify me")],
+      ["Book", products({ isHotel: true }), () => press("Book")],
+      ["Price alert", products(), () => press("Price alert")],
+      ["an app", app, tapInApp],
+    ])("leaves what %s asks for in its composer, never the bot's own", async (_, block, tap) => {
+      const offered = vi.fn();
+      const stops = ["bot-1", "side-1"].map((key) =>
+        subscribeComposerOffer(key, () => offered(key)),
+      );
+      await act(async () =>
+        root.render(
+          <Bubble
+            composerKey="side-1"
+            message={{ id: "message-1", role: "bot", blocks: [block as MessageBlock] }}
+          />,
+        ),
+      );
+      await tap();
+      for (const stop of stops) stop();
+      expect(offered).toHaveBeenCalledExactlyOnceWith("side-1");
+    });
+
+    it("offers nothing where there is no composer", () => {
+      const blocks = [products(), products({ inStock: false })] as MessageBlock[];
+      const shown = (composerKey: string) => {
+        renderBlocks(blocks, { composerKey });
+        const text = container.textContent ?? "";
+        return ["Buy", "Price alert", "Notify me"].filter((name) => text.includes(name));
+      };
+      expect(shown("side-1")).toEqual(["Buy", "Price alert", "Notify me"]);
+      expect(shown("")).toEqual([]);
+    });
   });
 
   describe("a price alert", () => {
