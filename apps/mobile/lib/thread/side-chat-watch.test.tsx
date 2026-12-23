@@ -18,37 +18,40 @@ const app = vi.hoisted(() => ({ foreground: true }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => app.foreground }));
 
 it.each([
-  ["다시 읽힘(폰의 시계가 빠름)", undefined, undefined],
-  ["서버가 다른 까닭으로 거절함", { status: 500 }, undefined],
-  ["닿지 않음", { status: 503 }, "elsewhere"],
-])("시간이 다 됐을 때 %s", async (label, failure, expected) => {
+  ["다시 읽힘(폰의 시계가 빠름)", undefined, 1, undefined],
+  ["없는 대화라고 함", { status: 404 }, 1, undefined],
+  ["서버가 다른 까닭으로 거절함", { status: 500 }, 2, undefined],
+  ["닿지 않음", { status: 503 }, 2, "elsewhere"],
+])("소식을 들었을 때와 시간이 다 됐을 때 %s", async (label, failure, reads, expected) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
   const until = new Date(Date.now() + 60_000).toISOString();
-  const refresh = vi.fn(async () => {
-    if (failure) throw Object.assign(new Error(label), failure);
-  });
+  const missed = () => Promise.reject(Object.assign(new Error(label), failure));
+  const refresh = vi.fn(async () => {});
   let end: ReturnType<typeof useSideChatEnd>;
   function Probe() {
-    useSideChatWatch({ id: label, until, refresh });
+    useSideChatWatch(label, until, refresh);
     end = useSideChatEnd(label);
     return null;
   }
   const root = createRoot(document.createElement("div"));
+  const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
   await act(async () => root.render(createElement(Probe)));
-  // 소식을 듣고 읽지 못한 것만으로는 끝난 것이 아니다.
+  // 소식을 듣고 읽지 못한 것만으로는 끝난 것이 아니다. 잠깐의 실패면 곧 다시 읽는다.
+  if (failure) refresh.mockImplementationOnce(missed);
   await act(async () => space.news());
-  await act(async () => vi.advanceTimersByTimeAsync(59_000));
+  await wait(59_000);
   // 뒤에 있는 동안에는 재지 않고, 돌아왔을 때 지났으면 바로 본다.
   app.foreground = false;
   await act(async () => root.render(createElement(Probe)));
-  await act(async () => vi.advanceTimersByTimeAsync(1_000));
-  expect(refresh).toHaveBeenCalledTimes(1);
+  await wait(1_000);
+  expect(refresh).toHaveBeenCalledTimes(reads);
   expect(end).toBeUndefined();
+  if (failure) refresh.mockImplementation(missed);
   app.foreground = true;
   await act(async () => root.render(createElement(Probe)));
-  await act(async () => vi.advanceTimersByTimeAsync(0));
-  expect(refresh).toHaveBeenCalledTimes(2);
+  await wait(0);
+  expect(refresh).toHaveBeenCalledTimes(reads + 1);
   expect(end).toBe(expected);
   act(() => root.unmount());
 });

@@ -488,7 +488,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
 
   const temporaryId = temporary ? sideThreadId : undefined;
   const temporaryChat = useTemporaryChat(temporaryId);
-  useSideChatWatch({ id: temporaryId, until: snap?.temporaryUntil, refresh });
+  useSideChatWatch(temporaryId, snap?.temporaryUntil, refresh);
 
   const paging = useThreadPaging({
     sideThreadId,
