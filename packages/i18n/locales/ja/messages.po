@@ -171,6 +171,11 @@ msgstr "{0, plural, other {#個のスキル}}"
 msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {#個のスペース}}"
 
+#. placeholder {0}: left.length
+#: apps/mobile/app/routines-unused.tsx
+msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
+msgstr "{0, plural, other {#件のルーティンを削除できませんでした}}"
+
 #. placeholder {0}: selectedShown.length
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "{0, plural, one {Delete # artifact?} other {Delete # artifacts?}}"
@@ -492,6 +497,10 @@ msgstr "{count, plural, other {#件を選択中}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {#個のスキル}}"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
+msgstr "{count, plural, other {#件のルーティンを削除しますか？}}"
+
 #: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
@@ -785,6 +794,10 @@ msgstr "{name}、オン"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{name}: account settings or add an account"
 msgstr "{name}：アカウント設定またはアカウントを追加"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "{name}: turned on or changed since"
+msgstr "{name}: その後オンになったか、変更されました"
 
 #: packages/i18n/src/computer-usage.ts
 msgid "{name}’s computer"
@@ -1090,6 +1103,11 @@ msgstr "{title}（{savedAs} として保存）"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {#個のツール} other {#個のツール}}"
+
+#: apps/mobile/components/routines/routine-list.ios.tsx
+#: apps/mobile/components/routines/routine-list.tsx
+msgid "{unused, plural, one {# routine to clean up} other {# routines to clean up}}"
+msgstr "{unused, plural, other {整理するルーティン#件}}"
 
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "{used}% of this month's usage used"
@@ -1904,6 +1922,14 @@ msgstr "詳細設定"
 msgid "Advanced..."
 msgstr "詳細設定..."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 1 minute"
+msgstr "1分後"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 15 minutes"
+msgstr "15分後"
+
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Agenda"
 msgstr "予定一覧"
@@ -2476,6 +2502,10 @@ msgstr "API URL"
 msgid "App icon"
 msgstr "アプリアイコン"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "App lock"
+msgstr "アプリのロック"
+
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "App password"
@@ -2660,6 +2690,10 @@ msgstr "ボットに修正を依頼"
 #: packages/i18n/src/vault.ts
 msgid "Ask first"
 msgstr "事前に確認"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Ask me one easy question about how my day went. In the same message, say that once I answer you'll sum it up in two or three lines and note anything I need to take care of tomorrow."
+msgstr "今日一日がどうだったか、答えやすい質問を1つだけしてください。同じメッセージで、私が答えたら2、3行にまとめ、明日やるべきことも書き留めると伝えてください。"
 
 #: apps/web/src/components/pages/PageAppButton.tsx
 msgid "Ask the bot questions"
@@ -4072,6 +4106,10 @@ msgstr "プロバイダーを選択"
 msgid "Choose Same network to pair a phone on trusted Wi-Fi over plain HTTP."
 msgstr "信頼できる Wi-Fi 上で通常の HTTP を使ってスマートフォンをペアリングするには、「同じネットワーク」を選んでください。"
 
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Choose when it runs."
+msgstr "実行する日時を選んでください。"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Choose where you installed Rakazo."
 msgstr "Rakazoをインストールした場所を選んでください。"
@@ -4133,6 +4171,10 @@ msgstr "Claudeサブスクリプション"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
 msgstr "整理する"
+
+#: apps/mobile/app/_layout.tsx
+msgid "Clean up routines"
+msgstr "ルーティンを整理"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/search.tsx
@@ -4944,6 +4986,10 @@ msgstr "ライブで音声によりアプリを操作したり、Point and Ask�
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Conversations"
 msgstr "会話"
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "What you say in chats is saved there, which may include your health or religion."
+msgstr "チャットで話した内容はそこに保存されます。健康や宗教に関する内容が含まれることもあります。"
 
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Conversations, names and searches are sent to store and recall context."
@@ -6475,6 +6521,10 @@ msgstr "カタログを検索できませんでした"
 msgid "Could not search skills.sh."
 msgstr "skills.shを検索できませんでした。"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Could not search the whole chat. Searched only the loaded messages."
+msgstr "チャット全体を検索できませんでした。読み込み済みのメッセージのみ検索しました。"
+
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/web/src/pages/shell/chat/image-markup.tsx
 msgid "Could not send"
@@ -6976,6 +7026,11 @@ msgstr "サイドチャットを開始できませんでした。"
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Couldn’t submit the draft"
 msgstr "下書きを送信できませんでした"
+
+#: apps/mobile/components/lock/lock-window.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't unlock. Try again."
+msgstr "ロックを解除できませんでした。もう一度お試しください。"
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -7537,6 +7592,10 @@ msgstr "{0}を削除"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
 msgstr "{0}を削除しますか？"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "Delete {count}"
+msgstr "{count}件を削除"
 
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/routines/routine-list.tsx
@@ -8143,6 +8202,10 @@ msgstr "画像をドラッグ＆ドロップまたは貼り付け"
 msgid "Draw"
 msgstr "描画"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Driver’s license number"
+msgstr "運転免許証番号"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -8334,6 +8397,10 @@ msgstr "メールアドレスの確認が必要です"
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Emails separated by commas"
 msgstr "メールアドレスをカンマ区切りで入力"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Emails waiting for my reply"
+msgstr "返信待ちのメール"
 
 #: apps/mobile/lib/platform/app-version.ts
 msgid "Embedded"
@@ -8924,6 +8991,10 @@ msgstr "ページを検索"
 msgid "Find in chat"
 msgstr "チャット内を検索"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Find up to five emails in Gmail that arrived more than two days ago and that I haven't answered. Skip promotions and automated mail. Don't send any replies. If there are none, finish without a message."
+msgstr "Gmailで、届いてから2日以上たっていて私がまだ返信していないメールを5件まで探してください。プロモーションや自動送信メールは除いてください。返信は送らないでください。該当するメールがなければ、メッセージを送らずに終了してください。"
+
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -9206,6 +9277,10 @@ msgstr "ボットにメールアドレスを付与"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "Give a friend {weeks} weeks free"
 msgstr "友だちに{weeks}週間無料をプレゼント"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Give me today's weather and air quality in three or four lines, including when it might rain or snow and what to wear. If you don't know where I live, go by the main city in my time zone for today and ask me where I am."
+msgstr "今日の天気と空気の質を3、4行で教えてください。雨や雪が降りそうな時間帯と服装も含めてください。私の住んでいる場所がわからない場合は、今日は私のタイムゾーンの主要都市を基準にし、どこにいるか私に聞いてください。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -10035,6 +10110,10 @@ msgstr "会話、ファイル、ルーティンは完全に削除されます。
 msgid "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
 msgstr "会話、ファイル、ルーティンは完全に削除されます。メモリはどうしますか？"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its end date has passed"
+msgstr "終了日を過ぎています"
+
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Its instructions are longer than a bot can have."
 msgstr "指示がボットに設定できる長さを超えています。"
@@ -10051,6 +10130,18 @@ msgstr "このプロバイダーのログインは自動入力されなくなり
 #: apps/web/src/components/pages/PagesList.tsx
 msgid "Its shared link stops working and its cards in chat show it as deleted. This can't be undone."
 msgstr "共有リンクは使えなくなり、チャット内のカードは削除済みと表示されます。元に戻すことはできません。"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time has passed"
+msgstr "予定時刻を過ぎています"
+
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Its time has passed. Choose a new one."
+msgstr "予定時刻を過ぎています。新しい日時を選んでください。"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time passed while routines were paused"
+msgstr "ルーティンの一時停止中に予定時刻を過ぎました"
 
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -10634,6 +10725,10 @@ msgstr "ローカルネットワーク (HTTP)"
 msgid "Location"
 msgstr "場所"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Locked"
+msgstr "ロック中"
+
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Log out"
@@ -10676,6 +10771,14 @@ msgstr "長押しでピン留め、またはセクションに移動"
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "Long press to pin, move, or silence notifications"
 msgstr "長押しでピン留め、移動、または通知をミュート"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look back on the day"
+msgstr "一日の振り返り"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look through our chats from the past week and turn what I said I need to buy into a shopping list. Leave out anything I already bought. Don't order anything. If there's nothing to buy, finish without a message."
+msgstr "この1週間のチャットを見て、私が買う必要があると言ったものを買い物リストにまとめてください。すでに買ったものは除いてください。注文はしないでください。買うものがなければ、メッセージを送らずに終了してください。"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: packages/i18n/src/import-need.ts
@@ -11384,6 +11487,10 @@ msgstr "その他のプロバイダー"
 msgid "Morning briefing"
 msgstr "朝のブリーフィング"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Morning weather"
+msgstr "朝の天気"
+
 #: apps/mobile/components/inbox/bot-reorder-list.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -12087,6 +12194,10 @@ msgstr "リセットなし"
 msgid "No results"
 msgstr "結果なし"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "No routines to clean up"
+msgstr "整理するルーティンはありません"
+
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "No routines yet"
 msgstr "ルーティンはまだありません"
@@ -12245,6 +12356,10 @@ msgstr "未接続"
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Not connected"
 msgstr "未接続"
+
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Not connected. Searched only the loaded messages."
+msgstr "接続されていません。読み込み済みのメッセージのみ検索しました。"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -12450,6 +12565,10 @@ msgstr "OAuth接続に失敗しました"
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
 msgstr "オフ"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Off for more than 30 days"
+msgstr "30日以上オフになっています"
 
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
@@ -12811,6 +12930,10 @@ msgstr "OpenAPI JSON"
 msgid "Opening recording…"
 msgstr "録音を開いています…"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "指紋、顔、または画面ロックで開きます。最近使ったアプリの画面でも内容を隠します。このスマートフォンにのみ適用されます。通知にはメッセージの内容がそのまま表示されます。"
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "ブラウザの印刷ダイアログを開きます。送信先に「PDF に保存」を選んでください。"
@@ -13149,6 +13272,10 @@ msgstr "パスキー"
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Passkeys"
 msgstr "パスキー"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Passport number"
+msgstr "パスポート番号"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
@@ -13688,6 +13815,10 @@ msgstr "非公開チャットは非公開のまま維持されます。"
 msgid "Private Computer"
 msgstr "プライベートコンピューター"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Private details in this action"
+msgstr "この操作に含まれる個人情報"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 msgid "Private per member"
@@ -13912,6 +14043,10 @@ msgstr "リマインダーを読み取りますか？"
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "返信を読み上げる"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Read this week's events in Google Calendar and give me a short day-by-day overview. Point out my busiest days and the evenings I have free. Don't change any events."
+msgstr "Google Calendarで今週の予定を確認し、日ごとに短くまとめてください。特に忙しい日と空いている夜も教えてください。予定は変更しないでください。"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Read-only files were kept."
@@ -14737,6 +14872,10 @@ msgstr "{date}にリセットされます。"
 msgid "Resets in {reset}"
 msgstr "{reset}後にリセット"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Resident registration number"
+msgstr "住民登録番号"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "ボットサイドバーのサイズを変更"
@@ -14984,6 +15123,10 @@ msgstr "取り消し済み"
 #: apps/mobile/components/computers/computer-keyboard-bar.tsx
 msgid "Right"
 msgstr "右"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Right away"
+msgstr "すぐに"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -15656,6 +15799,10 @@ msgstr "{0} を選択"
 msgid "Select a conversation to read"
 msgstr "読む会話を選択してください"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "Select all"
+msgstr "すべて選択"
+
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Select all shown"
 msgstr "表示中のものをすべて選択"
@@ -16103,6 +16250,10 @@ msgstr "リンクを共有"
 msgid "Share Space"
 msgstr "スペースを共有"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Share three new stories on topics I care about, each with a one-line summary and a link to the source. If you don't know my interests yet, share today's top three stories and ask what I'd like to follow."
+msgstr "私が関心のあるトピックの新しいニュースを3件教えてください。それぞれに1行の要約と情報源へのリンクを付けてください。私の関心がまだわからない場合は、今日の主要ニュースを3件伝え、どんなトピックを知りたいか聞いてください。"
+
 #: apps/mobile/app/share.tsx
 msgid "Share to"
 msgstr "共有先"
@@ -16170,6 +16321,10 @@ msgstr "ゲストと共有中"
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
 msgid "Shares its name, description, instructions, routines and skills. Chats, memory, files and connections stay private. An admin reviews it first."
 msgstr "名前、説明、指示、ルーティン、スキルを共有します。チャット、メモリ、ファイル、接続は非公開のままです。最初に管理者が審査します。"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Shopping list"
+msgstr "買い物リスト"
 
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
@@ -16415,6 +16570,16 @@ msgstr "パスキーでログイン"
 msgid "Sign out"
 msgstr "ログアウト"
 
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}"
+msgstr "{title}からログアウト"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}?"
+msgstr "{title}からログアウトしますか？"
+
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign out anyway"
 msgstr "それでもログアウト"
@@ -16427,6 +16592,20 @@ msgstr "{0}からログアウトしますか？"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Sign out of all accounts"
 msgstr "すべてのアカウントからログアウト"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Sign out?"
+msgstr "ログアウトしますか？"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices"
+msgstr "他のすべてのデバイスからログアウト"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices?"
+msgstr "他のすべてのデバイスからログアウトしますか？"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -16483,6 +16662,12 @@ msgstr "署名"
 #: apps/web/src/pages/settings/AccountDataPage.tsx
 msgid "Signed in as {email}"
 msgstr "{email}としてログイン中"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/profile.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Signed-in devices"
+msgstr "ログイン中のデバイス"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing in deletes unsent messages."
@@ -16842,6 +17027,10 @@ msgstr "{trialDays}日間の無料トライアルを開始"
 msgid "Start free trial"
 msgstr "無料トライアルを開始"
 
+#: apps/mobile/components/routines/routine-suggestions.tsx
+msgid "Start from a suggestion"
+msgstr "提案から始める"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Start over"
@@ -17005,6 +17194,10 @@ msgstr "先にコンピューターを停止してください。"
 #: apps/web/src/components/messages/SubagentCard.tsx
 msgid "Stopped"
 msgstr "停止済み"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Stopped after repeated failures"
+msgstr "失敗が続いたため停止しました"
 
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
@@ -17584,6 +17777,10 @@ msgstr "文字起こしは Rakazo から削除されます。"
 msgid "The unused difference is credited to your next invoice."
 msgstr "未使用分の差額は次回の請求書に充当されます。"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "The week ahead"
+msgstr "今週の予定"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Their own model is cleared. You can pick one again in each bot."
 msgstr "個別のモデル設定は解除されます。各ボットで再度選択できます。"
@@ -17677,6 +17874,10 @@ msgstr "このアカウントは無効化されています"
 #: apps/mobile/app/routine.tsx
 msgid "This also removes its message filter."
 msgstr "メッセージフィルターも削除されます。"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This also turns off app lock. Sign in again to see your conversations."
+msgstr "アプリのロックもオフになります。会話を見るには、もう一度ログインしてください。"
 
 #: packages/i18n/src/user-error.ts
 msgid "This app needs its own sign-in setup to connect."
@@ -17967,6 +18168,10 @@ msgstr "すべてのメッセージが完全に削除され、実行中の作業
 msgid "This phone"
 msgstr "このスマートフォン"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
+msgstr "このスマートフォンには画面ロックが設定されていないため、アプリを開けません。スマートフォンの設定で画面ロックをオンにするか、ログアウトしてください。"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This recording is already open. Close it there first."
@@ -18117,6 +18322,10 @@ msgstr "思考完了"
 #: apps/mobile/components/thread/thread-header.tsx
 msgid "Thread"
 msgstr "スレッド"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Three stories for you"
+msgstr "あなたへのニュース3件"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -18507,6 +18716,10 @@ msgstr "オフにする"
 msgid "Turn on"
 msgstr "オンにする"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Turn on a screen lock in this phone's settings first."
+msgstr "先にこのスマートフォンの設定で画面ロックをオンにしてください。"
+
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -18569,6 +18782,11 @@ msgstr "アンインストール"
 msgid "Unit"
 msgstr "単位"
 
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Unknown device"
+msgstr "不明なデバイス"
+
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Unlink"
@@ -18577,6 +18795,10 @@ msgstr "リンクを解除"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Unlisted model"
 msgstr "未掲載のモデル"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Unlock"
+msgstr "ロックを解除"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx
@@ -19050,6 +19272,14 @@ msgstr "アイドル中もコンピューター時間を消費します。"
 #: packages/i18n/src/import-need.ts
 msgid "Uses files that are not imported"
 msgstr "インポートされないファイルを使用しています"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Gmail"
+msgstr "Gmailを使用"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Google Calendar"
+msgstr "Google Calendarを使用"
 
 #: packages/i18n/src/import-need.ts
 msgid "Uses paths on your computer"
@@ -19715,6 +19945,10 @@ msgstr "最大{MAX_SIGNED_IN_ACCOUNTS}個のアカウントにログインした
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "クレジットでRakazoを試せます。使い切ったら、ご自身のAIを接続するか、クレジットを追加購入してください。"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "You can't see their run history after this."
+msgstr "削除すると、実行履歴も見られなくなります。"
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"
