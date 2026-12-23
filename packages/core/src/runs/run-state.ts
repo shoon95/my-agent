@@ -1,4 +1,5 @@
 import type { RunStatus, RunTrigger, ThreadMessage } from "@rakazo/contracts";
+import { APPROVAL_REDO_NONCE_PREFIX } from "@rakazo/contracts";
 
 /** Only persisted running cards identify independent background helpers. */
 export function isRunningHelperCard(
@@ -31,6 +32,11 @@ export const QUEUE_HOLDING_RUN_STATUSES = ACTIVE_RUN_STATUSES.filter(
   (status) => status !== "waiting_input",
 );
 export const APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX = "app-connected:";
+/** Runs a card press queued, which wait for their chat as the turns below do. */
+export const CHAT_WAITING_NONCE_PREFIXES = [
+  APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX,
+  APPROVAL_REDO_NONCE_PREFIX,
+] as const;
 /** Turns that wait for their chat to be free instead of joining the run working in it. */
 export const CHAT_WAITING_RUN_TRIGGERS = [
   "routine",

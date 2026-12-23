@@ -68,6 +68,7 @@ vi.mock("../cards/change-undo", () => ({
   isUndoableChange: () => false,
 }));
 vi.mock("../cards/McpApprovalCard", () => ({ McpApprovalCard: () => null }));
+vi.mock("../messages/select-text-sheet", () => ({ ReadingSheet: () => null }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../native/native-action-button", () => ({ NativeActionButton: () => null }));
 
@@ -113,6 +114,7 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
   return (
     <MessageBubble
       botId="bot-1"
+      approvalTarget={{ botId: "bot-1" }}
       bots={[]}
       showBotSenderName={false}
       canAnswer={false}

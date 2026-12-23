@@ -11,6 +11,7 @@ import {
   isAutoReviewCheckerConfigured,
   mainProviderReviewModel,
   meetingCalendarScope,
+  moveQuietHoursEnd,
   nativeCalendarScope,
   PushSessionEndedError,
   settleCallRequest,
@@ -36,6 +37,7 @@ import {
 import { urlSite } from "@rakazo/core/egress";
 import {
   accountPreferencesChangesScope,
+  assertCanBeMainBot,
   auditLogAccess,
   auditLogScope,
   commitBotUpdate,
@@ -51,6 +53,7 @@ import {
   newestVoiceCredentialOrder,
   pageChangesScope,
   personalModelIn,
+  quietHoursData,
   readEffectiveApprovalRules,
   removeApprovalRule,
   runAsSystem,
@@ -301,6 +304,7 @@ export function accountRoutes(ctx: RouterContext) {
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
         const userId = context.actor.userId;
         const botAvatarSet = input.botAvatarSet;
+        if (input.mainBotId) await assertCanBeMainBot(deps.prisma, userId, input.mainBotId);
         // A feature the deployment turns on is not the account's choice, so it is not saved with it.
         const deploymentLabs = deps.env?.deploymentLabs ?? [];
         const computeNextLabs = (currentLabs: readonly string[]) => {
@@ -316,10 +320,13 @@ export function accountRoutes(ctx: RouterContext) {
         };
         const updatingLabs = input.labToggle !== undefined;
         const dismissChangelogIds = input.dismissChangelogIds;
+        const { quietHours, ...chatPreferences } = input.chatPreferences ?? {};
         const baseData = {
           ...(input.locale === undefined ? {} : { locale: input.locale }),
           ...(botAvatarSet === undefined ? {} : { botAvatarSet }),
-          ...input.chatPreferences,
+          ...(input.mainBotId === undefined ? {} : { mainBotId: input.mainBotId }),
+          ...chatPreferences,
+          ...quietHoursData(quietHours),
         };
         const updateUserLockedArrays = (includeBaseData: boolean) =>
           deps.prisma.$transaction(async (tx) => {
@@ -404,7 +411,11 @@ export function accountRoutes(ctx: RouterContext) {
             });
           }
         }
-        return meDto(deps, context.actor);
+        const me = await meDto(deps, context.actor);
+        const hours = me.chatPreferences?.quietHours;
+        if (quietHours !== undefined || (input.timezone !== undefined && hours))
+          await moveQuietHoursEnd(deps.jobs, userId, hours, me.timezone);
+        return me;
       }),
       adoptTimezone: authed.preferences.adoptTimezone.handler(
         async ({ context, input }): Promise<Me> => {

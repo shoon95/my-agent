@@ -1,9 +1,11 @@
 import { createRouterClient } from "@orpc/server";
+import type { BackgroundJob } from "@rakazo/adapter-kit";
 import type { Actor } from "@rakazo/contracts";
 import { accountPreferencesChangesScope } from "@rakazo/db";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { meDto } from "./shared.js";
 
 vi.mock("./shared.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./shared.js")>();
@@ -44,6 +46,8 @@ const actor: Actor = {
 const unpausedSpace = { findUnique: async () => null };
 
 describe("preferences realtime signals", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("signals account preferences when updating labs or locale", async () => {
     const publishSpaceChange = vi.fn(async () => {});
     const client = createRouterClient(
@@ -73,6 +77,40 @@ describe("preferences realtime signals", () => {
     expect(publishSpaceChange).toHaveBeenCalledExactlyOnceWith(
       accountPreferencesChangesScope(actor.userId),
       "preferences",
+    );
+  });
+
+  it.each([
+    ["a new end", { chatPreferences: { quietHours: { start: 1380, end: 420 } } }, "22:00"],
+    ["a new time zone", { timezone: "Asia/Seoul" }, "22:00"],
+    ["now, once turned off", { chatPreferences: { quietHours: null } }, "14:30"],
+    ["nowhere for another setting", { chatPreferences: { notificationSounds: true } }, null],
+    ["nowhere for a time zone alone", { timezone: "Asia/Tokyo" }, null],
+  ] as const)("moves what quiet hours held to %s", async (_case, input, time) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T14:30:00Z") });
+    const enqueue = vi.fn(async (_job: BackgroundJob) => undefined);
+    const quietHours = time === "22:00" ? { start: 1380, end: 420 } : null;
+    vi.mocked(meDto).mockImplementationOnce(async (...args) => ({
+      ...(await vi.mocked(meDto)(...args)),
+      timezone: "Asia/Seoul",
+      chatPreferences: { composerModelPicker: null, streamReplies: null, quietHours },
+    }));
+    const client = createRouterClient(
+      createRouter({
+        prisma: {
+          space: unpausedSpace,
+          $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+            fn({ $queryRaw: async () => [], user: { findUnique: async () => null } }),
+          user: { update: async () => ({ id: actor.userId }) },
+        },
+        events: { publishSpaceChange: async () => undefined },
+        jobs: { enqueue },
+      } as unknown as RouterDeps),
+      { context: { actor } },
+    );
+    await client.preferences.update(input);
+    expect(enqueue.mock.calls.map(([job]) => [job.name, job.availableAt?.toISOString()])).toEqual(
+      time ? [["quiet-hours.end", `2026-12-22T${time}:00.000Z`]] : [],
     );
   });
 

@@ -20,8 +20,14 @@ type PersonalCliRoute = (
  */
 const routes: Record<string, PersonalCliRoute> = {
   [CLAUDE_CODE_PROVIDER_ID]: (modelId, accessCheck) => {
-    const models = registerClaudeCodeProvider(createRuntimeModels(), { modelId, accessCheck });
-    return (runtime) => withRuntimeModels(runtime, models);
+    const models = (persistSession: boolean) =>
+      registerClaudeCodeProvider(createRuntimeModels(), { modelId, accessCheck, persistSession });
+    const [saved, unsaved] = [models(true), models(false)];
+    return (runtime) => ({
+      ...withRuntimeModels(runtime, saved),
+      run: (request, context) =>
+        withRuntimeModels(runtime, request.omitContent ? unsaved : saved).run(request, context),
+    });
   },
 };
 

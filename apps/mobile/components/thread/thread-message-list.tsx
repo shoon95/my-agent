@@ -50,6 +50,7 @@ export function ThreadMessageList({
   workingFooter,
   loadingNewer,
   showLatest,
+  findBar,
 }: {
   scroll: ThreadListScroll;
   pinnedListHandlers: ReturnType<typeof useThreadPaging>["pinnedListHandlers"];
@@ -73,6 +74,8 @@ export function ThreadMessageList({
   workingFooter: ReactNode;
   loadingNewer: boolean;
   showLatest: () => void;
+  /** Drawn over the top of either list. */
+  findBar: ReactNode;
 }) {
   const tokens = mobileTokens();
   const { showPinnedPage, pinnedTarget, pinnedNewerCursor, behavior, state } = scroll;
@@ -209,6 +212,7 @@ export function ThreadMessageList({
           }}
         />
       ) : null}
+      {findBar}
     </View>
   );
 }

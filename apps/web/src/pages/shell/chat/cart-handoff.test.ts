@@ -82,7 +82,7 @@ it("leaves the composer and cart alone when checkout was cancelled during the re
   expect(options.rpc.clearCart).not.toHaveBeenCalled();
 });
 
-it("requires one group recipient, even after appending the listing text", async () => {
+it("requires one group recipient, whichever bots a listing names", async () => {
   const { composer, ...options } = setup();
   const members = [
     { botId: "a", name: "Ada" },
@@ -95,8 +95,6 @@ it("requires one group recipient, even after appending the listing text", async 
 
   composer.text = "@Ada";
   options.rpc.cart.mockResolvedValueOnce([entry(0, mug.entryId, "Shopping with @Bob")]);
-  await expect(handOffCart({ ...options, input })).rejects.toThrow();
-  expect(options.rpc.clearCart).not.toHaveBeenCalled();
   await handOffCart({ ...options, input });
   expect(options.rpc.cart).toHaveBeenCalledWith({ ...input, checkout: { botId: "a" } });
   expect(options.rpc.clearCart).toHaveBeenCalledOnce();

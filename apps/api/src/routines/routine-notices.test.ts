@@ -62,7 +62,9 @@ function client(saved: Record<string, unknown> = routine) {
           delete: vi.fn(async () => saved),
           count: vi.fn(async () => 0),
         },
+        run: { findMany: vi.fn(async () => []) },
         spaceMember: {
+          findUnique: vi.fn(async () => null),
           findMany: vi.fn(async () => [
             { userId: "user-1", member: { user: { name: "Riley", email: "riley@example.test" } } },
           ]),

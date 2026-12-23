@@ -1,4 +1,5 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
+import { mcpAccountLabel } from "@rakazo/core";
 import type { McpServer } from "@rakazo/db";
 import { MAX_GROUP_LENGTH } from "../tools/lazy-tool-catalog.tool-definition.js";
 
@@ -39,6 +40,22 @@ export function mcpCatalogGroups(
     groups.set(server.id, label);
   }
   return groups;
+}
+
+/**
+ * 도구 설명 앞에 붙이는 계정 이름. 도구 이름은 뜻 없는 id라서, 이름을 붙인 계정이거나 같은 주소의
+ * 계정이 여럿이면 모델은 이 줄로만 어느 계정의 도구인지 안다. 검색 결과는 긴 설명의 뒤를 자르므로
+ * 맨 앞에 둔다.
+ */
+export function mcpAccountNote(
+  server: Pick<McpServer, "id" | "name" | "endpoint">,
+  servers: readonly Pick<McpServer, "id" | "endpoint">[],
+  account: string,
+): string {
+  const shared = servers.some(
+    (other) => other.id !== server.id && server.endpoint && other.endpoint === server.endpoint,
+  );
+  return shared || mcpAccountLabel(server) ? `Account: ${JSON.stringify(account)}\n` : "";
 }
 
 /** Stand-in for an assigned server whose tools could not be listed, so the model can say

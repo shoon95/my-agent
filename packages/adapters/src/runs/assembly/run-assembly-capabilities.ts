@@ -16,6 +16,7 @@ import {
 } from "@rakazo/core";
 import {
   hasActiveComputerControl,
+  isTemporaryChat,
   mayBeChannelMessage,
   mayCreateBots,
   PrivateChatComputerOffError,
@@ -23,6 +24,7 @@ import {
 } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
+import { loadApprovalRedo } from "../../approvals/approval-redo.js";
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
 import { loadGroupContext } from "../../bots/group-handoff.js";
 import { USER_CLOUD_AGENT_KEY_PREFIX } from "../../cloud-agents/cloud-agent-factory.js";
@@ -78,10 +80,11 @@ import { helperToolAllowed } from "../../tasks/background-helpers.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
 import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
-import { APPROVED_EFFECT_REPLAY_ORDER } from "../lifecycle/run-effects.js";
+import { loadApprovedEffects } from "../lifecycle/run-effects.js";
 import { createRunWorkspaceCheckpoint, failRunBeforeTurn } from "../lifecycle/run-lifecycle.js";
 import {
   BUILTIN_AGENT_TOOL_NAMES,
+  deploymentToolOptions,
   devSandboxAvailability,
   dispatchToolName,
   offersAgentConnectionTools,
@@ -211,6 +214,7 @@ export async function startTurnModel(
     modelLocked ||
       selected.fixedPersonalConnection ||
       selected.connectionId?.startsWith(ORGANIZATION_MODEL_CONNECTION_PREFIX),
+    isTemporaryChat(parts.records.thread),
   );
   const started = await startRunModel(
     deps,
@@ -576,6 +580,7 @@ export async function resolveRunCapabilities(
   const sourceClientNonce = isAppConnectionFollowUp(run)
     ? null
     : (sourceMessage?.clientNonce ?? null);
+  const approvalRedo = await loadApprovalRedo(hold, sourceMessage?.clientNonce);
   // A follow-up can be queued by a bot (group handoffs); only the user's own counts.
   const ownerStartedRun = isOwnerStartedRun(
     conversationRun.trigger,
@@ -620,6 +625,7 @@ export async function resolveRunCapabilities(
     messagingChannelRun: nonOwnerChatRun,
     runUserId: run.userId,
     botUserId: bot.userId,
+    redoneAction: approvalRedo?.action,
     // Keep the approved run isolated from new skill text even when that match
     // turns the device switch off. The settings view checks the same fingerprint.
     ownerComputerRoutine:
@@ -689,6 +695,7 @@ export async function resolveRunCapabilities(
     mainRunModel,
     computerModel,
     sourceMessage,
+    approvalRedo,
     ownerStartedRun,
     callEndRun,
     callClientNonceForRun,
@@ -730,7 +737,7 @@ export async function selectRunTools(
     media: RunMediaSources;
   },
 ) {
-  const { contextStrategy, paidServices, credentialProxy } = services;
+  const { contextStrategy } = services;
   const { deps, run, runId } = hold;
   const { checkpointLoadError, turnCheckpoint } = parts.saved;
   const {
@@ -751,6 +758,7 @@ export async function selectRunTools(
   const { connectedPlugins, semanticMemory } = parts.connected;
   const { discovered, groupReplyOptional, history, semanticMemoryEnabled } = parts.turnContext;
   const {
+    approvalRedo,
     cloudAgentEnabled,
     cloudAgentCleanupEnabled,
     computerAvailable,
@@ -769,10 +777,11 @@ export async function selectRunTools(
     userComputerShell,
     voiceCall,
   } = parts.capabilities;
+  const temporaryChat = isTemporaryChat(parts.records.thread);
   const myChatsAllowed = historyMyChatsAllowed(
     conversationRun,
     parts.records.origin?.sourceMessage ?? sourceMessage,
-    nonOwnerChatRun ||
+    Boolean(nonOwnerChatRun || approvalRedo) ||
       Boolean(
         channelId ||
           conversationThread.externalConversationId ||
@@ -819,6 +828,7 @@ export async function selectRunTools(
       historyRetrievalEnabled: contextStrategy !== "current" && !unknownChannelSourceId,
       historyMyChats: myChatsAllowed,
       ownPromptOnly: ownerComputerRoutine,
+      temporaryChat,
       routineItemsEnabled: Boolean(parts.records.routineItems),
       meetingTranscriptsAvailable: parts.meetingTranscriptsAvailable,
       teamChatCapabilities: await teamChatRunCapabilities(deps, run, conversationThread),
@@ -835,13 +845,13 @@ export async function selectRunTools(
       pageBrowserAllowed,
       groupId: conversationThread.groupId,
       trigger: run.trigger,
+      redoneAction: approvalRedo?.action,
       semanticMemoryEnabled,
       semanticMemoryForgets: Boolean(semanticMemory?.forget),
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
       mediaImagesEnabled: Boolean(deps.artifacts && parts.media.image),
       mediaVideoEnabled: Boolean(deps.artifacts && parts.media.video),
-      paidServicesEnabled: Boolean(paidServices),
-      credentialProxy: credentialProxy?.displayName,
+      ...deploymentToolOptions(services),
       cloudAgentEnabled,
       cloudAgentCleanupEnabled,
       paymentWalletEnabled,
@@ -866,7 +876,7 @@ export async function selectRunTools(
       emailInbox,
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),
-    }).filter((tool) => helperToolAllowed(tool.name, run.trigger)),
+    }).filter((tool) => helperToolAllowed(tool.name, approvalRedo?.limits ?? run.trigger)),
     // Cross-owner agent connections only exist for chat-linked bots. The chat link is its
     // creator's, and a connected agent's messages run as them, so only their runs may
     // open, approve or use one.
@@ -922,7 +932,7 @@ export async function selectRunTools(
     run.trigger === HELPER_RESULT_TRIGGER ||
     !ownerStartedRun ||
     watchedOutsideInput(run, task.prompt) ||
-    Boolean(turnCheckpoint) ||
+    Boolean(approvalRedo || turnCheckpoint) ||
     Boolean(checkpointLoadError) ||
     historyReplaysOutsideContent(history);
   // What Auto Review checks a call's targets against: a run someone else started carries their
@@ -932,6 +942,7 @@ export async function selectRunTools(
     ...(taskPromptIsOutside(run, ownerStartedRun, task.prompt)
       ? [parts.turnContext.routinePrompt ?? task.prompt]
       : []),
+    ...(approvalRedo ? [approvalRedo.quoted] : []),
     ...historyToolResults(history),
   ].reduce<string>(appendOutsideText, "");
   // The creation intro only asks what the bot is for (see selectBuiltinToolsForRun),
@@ -947,6 +958,7 @@ export async function selectRunTools(
       trigger: run.trigger,
       disabledBuiltinTools: bot.disabledBuiltinTools,
       computerAvailable,
+      temporaryChat,
       sandboxProviderWithoutConnection:
         ownerStartedRun && !nonOwnerChatRun ? sandbox?.missingProvider : undefined,
     },
@@ -955,12 +967,7 @@ export async function selectRunTools(
   const taskCatalogInstruction = tools.some((tool) => tool.name === "task_catalog")
     ? TASK_CATALOG_GUIDANCE
     : undefined;
-  const approvedEffects = await deps.prisma.externalEffect.findMany({
-    where: { runId, status: "approved" },
-    orderBy: APPROVED_EFFECT_REPLAY_ORDER,
-    select: { kind: true, request: true, idempotencyKey: true },
-  });
-  const approvedEffectReplays = createApprovedEffectReplayQueue(approvedEffects);
+  const approvedEffects = await loadApprovedEffects(deps.prisma, runId);
   return {
     teammates,
     myChatsAllowed,
@@ -974,7 +981,7 @@ export async function selectRunTools(
     unavailableToolReasons,
     taskCatalogInstruction,
     approvedEffects,
-    approvedEffectReplays,
+    approvedEffectReplays: createApprovedEffectReplayQueue(approvedEffects),
   };
 }
 

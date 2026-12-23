@@ -570,9 +570,12 @@ describe("Pi runtime transient model retries", () => {
     expect(providerState.delay).toHaveBeenCalledOnce();
   });
 
-  it("skips the entire session log when a later answer could repeat a position", async () => {
-    const input = request();
-    input.tools[0]!.name = "get_current_location";
+  it.each([
+    ["a later answer could repeat a position", "get_current_location", false],
+    ["the chat is temporary", undefined, true],
+  ])("skips the entire session log when %s", async (_name, tool, omitContent) => {
+    const input = { ...request(), omitContent };
+    if (tool) input.tools[0]!.name = tool;
     const start = vi
       .spyOn(PiJsonlSessionRecorder.prototype, "start")
       .mockResolvedValue({ appendMessage: vi.fn() });

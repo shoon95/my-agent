@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type {
   FlatList,
   LayoutChangeEvent,
+  ListViewToken,
   NativeScrollEvent,
   NativeSyntheticEvent,
   ScrollViewInstance,
@@ -16,6 +17,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import type { MobileMessage } from "../../api/mobile-types";
 import { helperHeaderOffset, helperOpenTarget } from "../../layout/helper-header-offset";
 import type { ThreadHistory } from "../thread-history";
+import { rowNearest } from "../thread-jump";
 import { KeyboardScrollBack } from "./keyboard-scroll-back";
 import type { ThreadRowKey, ThreadScrollAction, ThreadScrollState } from "./thread-scroll";
 import { ThreadScrollBehavior } from "./thread-scroll";
@@ -75,6 +77,8 @@ export function useThreadListScroll({
   // A new object highlights for another 1.2 seconds, even when the row is the same.
   const [highlight, setHighlight] = useState<{ messageId: string } | null>(null);
   useTimeout(() => setHighlight(null), highlight ? 1200 : null, highlight);
+  const liveTopMessage = useRef<string | null>(null);
+  const pinnedRows = useRef({ jumpId: 0, offsets: new Map<string, number>() });
 
   useLayoutEffect(() => {
     behavior.current.openThread(threadKey ?? "");
@@ -213,8 +217,29 @@ export function useThreadListScroll({
     return true;
   }
 
+  /** The message at the top of the screen, to come back to later; null at the latest messages. */
+  function readingMessageId(): string | null {
+    if (!showPinnedPage) return behavior.current.state().detached ? liveTopMessage.current : null;
+    return rowNearest(pinnedRows.current.offsets, pinnedScrollMetrics.current.offset + anchor);
+  }
+
+  // FlatList refuses a new callback after it mounts.
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+      const topFirst = viewableItems.toSorted((a, b) => (b.index ?? 0) - (a.index ?? 0));
+      // The top row is usually cut off by the header, so the one below it is being read.
+      const item: ThreadItem<MobileMessage> | undefined = (topFirst[1] ?? topFirst[0])?.item;
+      const message = item?.kind === "voiceChat" ? item.messages[0] : item?.message;
+      liveTopMessage.current = message?.id ?? null;
+    },
+    [],
+  );
+
   /** Scrolls a pinned page to its jump target once that row is laid out, and highlights it. */
   function layoutJumpRow(messageId: string, y: number, index: number) {
+    const jumpId = pinnedTarget?.jumpId ?? 0;
+    if (pinnedRows.current.jumpId !== jumpId) pinnedRows.current = { jumpId, offsets: new Map() };
+    pinnedRows.current.offsets.set(messageId, y);
     const offset = jumpAnchor.current.onMessageLayout(messageId, y, index, anchor);
     if (offset == null) return;
     scrollPinnedTo(offset);
@@ -232,6 +257,7 @@ export function useThreadListScroll({
   }
 
   const liveListHandlers = {
+    onViewableItemsChanged,
     onScrollBeginDrag: (event: ScrollEvent) => {
       clearTimeout(scrollIdleTimer.current);
       nativeMomentumActive.current = false;
@@ -304,6 +330,7 @@ export function useThreadListScroll({
     helperToggle,
     correctHelperResize,
     layoutJumpRow,
+    readingMessageId,
     dismissKeyboardOnScrollBack,
     liveListHandlers,
   };

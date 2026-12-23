@@ -267,4 +267,38 @@ describe.skipIf(!enabled)("collections & calendar (PostgreSQL)", () => {
     );
     expect(range.some((entry) => entry.recordId === created.recordId)).toBe(true);
   });
+
+  it("leaves routines out of the days their owner paused them all", async () => {
+    const ownerActor = { spaceId: owner.spaceId, userId: owner.userId };
+    const daily = { crons: ["0 9 * * *"], active: true, prompt: "p", spaceId: owner.spaceId };
+    await system.routine.createMany({
+      data: [
+        { ...daily, botId: owner.botId, userId: owner.userId, name: "Mine" },
+        { ...daily, botId: owner.botId, userId: outsider.userId, name: "Theirs" },
+      ],
+    });
+    await system.spaceMember.updateMany({
+      where: ownerActor,
+      data: {
+        routinesPausedAt: new Date("2030-01-02T09:00:00Z"),
+        routinesResumeAt: new Date("2030-01-04T09:00:00Z"),
+      },
+    });
+    const days = async (title: string) =>
+      (
+        await runAsTenant(ownerActor, () =>
+          listWorkspaceCalendarRange(prisma, ownerActor, {
+            from: new Date("2030-01-01T00:00:00Z"),
+            to: new Date("2030-01-06T00:00:00Z"),
+          }),
+        )
+      )
+        .filter((entry) => entry.title === title)
+        .map((entry) => Number(entry.startsAt.slice(8, 10)));
+    expect(await days("Mine")).toEqual([1, 4, 5]);
+    expect(await days("Theirs")).toEqual([1, 2, 3, 4, 5]);
+
+    await system.spaceMember.updateMany({ where: ownerActor, data: { routinesResumeAt: null } });
+    expect(await days("Mine")).toEqual([1]);
+  });
 });

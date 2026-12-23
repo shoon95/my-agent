@@ -1,10 +1,17 @@
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { Bot, Routine, ThinkingLevel, ThreadSnapshot } from "@rakazo/contracts";
+import type {
+  Bot,
+  Routine,
+  RoutineWatchInput,
+  ThinkingLevel,
+  ThreadSnapshot,
+} from "@rakazo/contracts";
 import { isIdentityConfirmationRequired } from "@rakazo/contracts";
 import {
   cronFromPreset,
   localTimezone,
+  mergeWatchEdit,
   routineCanEnd,
   routineComputerUpdate,
   routineCopy,
@@ -15,6 +22,7 @@ import {
 } from "@rakazo/core";
 import type { BotChatConnection } from "@rakazo/core/messaging-providers";
 import { botChatApps, routineMessagingApp } from "@rakazo/core/messaging-providers";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { toast } from "@rakazo/ui-web";
 import type { ComponentProps, Dispatch, RefObject, SetStateAction } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -144,6 +152,27 @@ export function useRoutineEditor({
       ? t`Only the bot's creator can set its webhook key.`
       : errorText(error, fallback);
   const routineSaveRequest = useRef(0);
+  // The watch the last update sent, which the server may hold although its answer was lost.
+  const unansweredWatch = useRef<{ shown: Routine; watch?: RoutineWatchInput | null }>(null);
+  /**
+   * What an update sends of a product watch, which a chat or the phone may have changed since the
+   * editor opened. One this save does not edit is left out and stays as the server has it.
+   */
+  async function productWatchUpdate(shown: Routine, watch: RoutineWatchInput | null) {
+    const sent = unansweredWatch.current?.shown === shown ? unansweredWatch.current : null;
+    const opened = draftStateFromRoutine(shown).watch;
+    if (!sent && JSON.stringify(routineDraft.watch) === JSON.stringify(opened)) return {};
+    if (!shown.watch || !watch) return { watch };
+    const rows = await rpc.routines.list({ botId: shown.botId });
+    const now = rows.find((row) => row.id === shown.id)?.watch;
+    // The edit can be over either: the watch shown, or the one that save left there.
+    const merged =
+      (sent?.watch && mergeWatchEdit(sent.watch, now, watch)) ||
+      mergeWatchEdit(shown.watch, now, watch);
+    if (merged) return { watch: merged };
+    await bestEffort("refresh thread after routine change", refreshThread(shown.botId));
+    throw new Error(t`This routine changed. Close this and check it.`);
+  }
   async function changeWebhookSecret(targetBotId: string, replace: boolean) {
     const request = routineSaveRequest.current;
     try {
@@ -255,6 +284,7 @@ export function useRoutineEditor({
           bumpWebhookKeyGeneration(active.id);
           hideWebhookSecret(active.id);
         },
+        onClearError: () => setRoutineError(null),
         onSave: async () => {
           if (routineSavePending.current) return;
           const targetBotId = active.id;
@@ -296,6 +326,14 @@ export function useRoutineEditor({
                 throw new Error(webhookErrorText(error, t`Could not create the webhook key`));
               });
             }
+            const watchUpdate =
+              targetRoutine?.watch?.kind === "restock"
+                ? await productWatchUpdate(targetRoutine, watch)
+                : { watch };
+            // A server from before price watches would drop the price and watch for a restock.
+            if (watchUpdate.watch?.maxPrice && !(await rpc.me()).priceWatchEnabled) {
+              throw new Error(t`This server can't watch prices yet.`);
+            }
             const crons = routineDraft.schedules.map(cronFromPreset);
             const repeats = routineCanEnd(
               crons,
@@ -328,6 +366,8 @@ export function useRoutineEditor({
               }
               const name = routineDraft.name || routineDefaults().name;
               const prompt = routineDraft.prompt || routineDefaults().prompt;
+              if ("watch" in watchUpdate)
+                unansweredWatch.current = { shown: targetRoutine, ...watchUpdate };
               saved = await rpc.routines.update({
                 routineId: targetRoutine.id,
                 name,
@@ -344,7 +384,7 @@ export function useRoutineEditor({
                 emailSenders: routineDraft.emailSenders,
                 // Sent only when edited: the server drops a removed trigger's condition itself.
                 ...(conditions.edited ? { eventFilters: conditions.filters } : {}),
-                watch,
+                ...watchUpdate,
                 ...routinePreferenceUpdate(routineDraft, targetRoutine),
                 ...(routineDraft.inChat !== targetRoutine.inChat
                   ? { inChat: routineDraft.inChat }

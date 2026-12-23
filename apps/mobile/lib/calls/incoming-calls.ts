@@ -58,6 +58,8 @@ type NativeCalls = {
     actions: NativeAction[];
     ringing?: Array<Omit<NativeAction, "action">>;
   }>;
+  /** 안드로이드: 알림의 "받기"로 앱을 열었고 그 통화를 아직 가져가지 않았다. 예전 설치 파일에는 없다. */
+  hasPendingAnswer?(): boolean;
   finishAnswer(id: string, success: boolean): Promise<void>;
   endIncomingCall(id: string): Promise<void>;
   /** iOS: resolves when CallKit gives the app the sound, or at once for a call it does not hold. */
@@ -116,6 +118,11 @@ export function endedStreamCallCount() {
 }
 export function getIncomingCall() {
   return snapshot;
+}
+/** 알림에서 받은 통화를 찾아 잇는 중인지. 앱을 막 켜면 통화 화면보다 이것이 먼저 참이 된다. */
+let answering = 0;
+export function isAnsweringCall() {
+  return answering > 0 || (native?.hasPendingAnswer?.() ?? false);
 }
 function emit() {
   clearTimeout(expiry);
@@ -432,6 +439,19 @@ export async function respondToMobileCall(call: IncomingBotCall, action: "answer
 }
 
 async function drainNative() {
+  const answer = native?.hasPendingAnswer?.() ?? false;
+  if (answer) answering++;
+  try {
+    await takeNativeState();
+  } finally {
+    if (answer) {
+      answering--;
+      emit();
+    }
+  }
+}
+
+async function takeNativeState() {
   const generation = currentSessionGeneration();
   const state = await native?.incomingState();
   // A sign-out during the read belongs to the old session; the new one drains for itself.

@@ -22,21 +22,6 @@ import { replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { organizationSwitchEpoch } from "../../lib/spaces/organizations";
 import { confirmUnsentSendLoss } from "../../lib/thread/send/unsent-send-warning";
 
-function confirmDrop(account: ParkedAccount, t: ReturnType<typeof useLingui>["t"]) {
-  const name = accountTitle(account);
-  return new Promise<boolean>((resolve) => {
-    Alert.alert(
-      t`Sign out of ${name}?`,
-      t`This device keeps up to ${ph({ max: MAX_SIGNED_IN_ACCOUNTS })} accounts signed in. Adding another signs out of the one used longest ago.`,
-      [
-        { text: t`Cancel`, style: "cancel", onPress: () => resolve(false) },
-        { text: t`Sign out`, style: "destructive", onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  });
-}
-
 /**
  * Switching to another signed-in account or adding one.
  * `onSwitched` runs after a switch lands, for a screen that showed the previous account.
@@ -50,6 +35,22 @@ export function useAccountSwitching(
   const navigation = useNavigation();
   const [switching, setSwitching] = useState(false);
   const busy = useRef(false);
+
+  // Inside the hook: the app build only translates a `t` it sees come from `useLingui`.
+  const confirmDrop = (dropping: ParkedAccount) => {
+    const name = accountTitle(dropping);
+    return new Promise<boolean>((resolve) => {
+      Alert.alert(
+        t`Sign out of ${name}?`,
+        t`This device keeps up to ${ph({ max: MAX_SIGNED_IN_ACCOUNTS })} accounts signed in. Adding another signs out of the one used longest ago.`,
+        [
+          { text: t`Cancel`, style: "cancel", onPress: () => resolve(false) },
+          { text: t`Sign out`, style: "destructive", onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+  };
 
   /** Runs one switch at a time, while this screen still shows the session it started from. */
   async function run(work: (stillCurrent: () => boolean) => Promise<void>) {
@@ -102,7 +103,7 @@ export function useAccountSwitching(
         return;
       }
       const dropping = accountToDropForNew(otherAccounts(current, account, parkedAccounts()));
-      if (dropping && (!(await confirmDrop(dropping, t)) || !stillCurrent())) return;
+      if (dropping && (!(await confirmDrop(dropping)) || !stillCurrent())) return;
       if (!(await confirmUnsentSendLoss("account-switch")) || !stillCurrent()) return;
       const parked = await switchAccount(
         { apiBase: current, headers: serverHeaders(current) },

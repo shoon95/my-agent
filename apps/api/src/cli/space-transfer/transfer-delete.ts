@@ -6,6 +6,7 @@ import { TransferFiles } from "./transfer-files.js";
 import { leavingRows, organizationsLeaving, receiptDigest } from "./transfer-receipt.js";
 import type { Catalog, SelectorParams } from "./transfer-selection.js";
 import {
+  isClearedKey,
   quote,
   readCatalog,
   resolveScope,
@@ -15,10 +16,15 @@ import {
 import { SOFT_REFERENCES, TABLE_PLANS } from "./transfer-tables.js";
 
 const held = (table: string) => quote(`space_transfer_${table}`);
+const pointsAt = (key: { columns: string[]; referencedColumns: string[] }) =>
+  key.columns
+    .map((column, index) => `c.${quote(column)} = d.${quote(key.referencedColumns[index]!)}`)
+    .join(" AND ");
 
 /**
  * Rows outside what is being deleted that point at a row being deleted. Deleting would leave them
- * pointing at nothing, or delete them unseen by cascade, so any of them stops the deletion.
+ * pointing at nothing, or delete them unseen by cascade, so any of them stops the deletion, other
+ * than a reference that is cleared instead.
  */
 async function referencesFromOutside(client: PoolClient, catalog: Catalog, tables: Set<string>) {
   const outside: string[] = [];
@@ -28,17 +34,14 @@ async function referencesFromOutside(client: PoolClient, catalog: Catalog, table
     references: target,
     referencedColumns: ["id"],
   }));
-  for (const key of [...catalog.foreignKeys, ...soft]) {
+  for (const key of [...catalog.foreignKeys.filter((key) => !isClearedKey(key)), ...soft]) {
     if (!tables.has(key.references)) continue;
-    const match = key.columns
-      .map((column, index) => `c.${quote(column)} = d.${quote(key.referencedColumns[index]!)}`)
-      .join(" AND ");
     const child = catalog.tables.get(key.table)!;
     const same = child.primaryKey
       .map((column) => `h.${quote(column)} = c.${quote(column)}`)
       .join(" AND ");
     const { rows } = await client.query<{ count: string }>(
-      `SELECT count(*)::text AS count FROM ${quote(key.table)} c JOIN ${held(key.references)} d ON ${match}
+      `SELECT count(*)::text AS count FROM ${quote(key.table)} c JOIN ${held(key.references)} d ON ${pointsAt(key)}
         ${tables.has(key.table) ? `WHERE NOT EXISTS (SELECT 1 FROM ${held(key.table)} h WHERE ${same})` : ""}`,
     );
     if (rows[0]!.count !== "0")
@@ -124,6 +127,13 @@ export async function deleteSource(input: {
     }
     // Every row goes by its key; triggers would schedule work for rows that are leaving.
     await client.query("SET LOCAL session_replication_role = replica");
+    // That turns off the database's own clearing too.
+    for (const key of catalog.foreignKeys.filter(isClearedKey))
+      if (tables.has(key.references))
+        await client.query(
+          `UPDATE ${quote(key.table)} c SET ${key.columns.map((column) => `${quote(column)} = NULL`).join(", ")}
+             FROM ${held(key.references)} d WHERE ${pointsAt(key)}`,
+        );
     for (const table of tables) {
       const key = catalog.tables
         .get(table)!

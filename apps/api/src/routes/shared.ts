@@ -24,7 +24,12 @@ import {
 } from "@rakazo/contracts";
 import { abortableDelay, HIDDEN_PRODUCT_CHANGELOG_IDS } from "@rakazo/core";
 import type { ThreadEvents } from "@rakazo/db";
-import { chatPreferencesSelect } from "@rakazo/db";
+import {
+  chatPreferencesSelect,
+  chosenMainBotId,
+  quietHoursSelect,
+  readQuietHours,
+} from "@rakazo/db";
 import { adminSelect, hasServerAdmin, isVerifiedAdmin, serverAdminSetup } from "../auth/admins.js";
 import { effectiveSandboxProvider } from "../computers/computer-provider-config.js";
 import type { RouterDeps } from "../router.js";
@@ -50,8 +55,10 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
         botAvatarSet: true,
         ...chatPreferencesSelect,
         notificationSounds: true,
+        ...quietHoursSelect,
         openLinksWithoutPrompt: true,
         unifiedInbox: true,
+        mainBotId: true,
         labs: true,
         createdAt: true,
         dismissedChangelogIds: true,
@@ -109,6 +116,7 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
     computerSettingsEnabled: Boolean(deps.env.computerSettingsEnabled),
     // A shared bot waits for an admin, so a server without admins takes none.
     templateSharingEnabled: configured,
+    priceWatchEnabled: true,
     mcpStdioEnabled:
       admin &&
       mcpStdioAvailable({
@@ -117,9 +125,13 @@ export async function meDto(deps: RouterDeps, actor: Actor): Promise<Me> {
       }),
     avatarStyle: "organic",
     botAvatarSet: resolveBotAvatarSet(user.botAvatarSet),
-    chatPreferences: AccountChatPreferencesSchema.parse(user),
+    chatPreferences: AccountChatPreferencesSchema.parse({
+      ...user,
+      quietHours: readQuietHours(user),
+    }),
     timezone: user.timezone ?? null,
     locale: user.locale ?? null,
+    mainBotId: user.mainBotId ? await chosenMainBotId(deps.prisma, actor.userId) : null,
     billingEnabled: Boolean(deps.billing),
     // Only billing deployments ask; self-hosted installs never see the survey.
     needsSignupSurvey: Boolean(deps.billing) && !user.signupSurvey,

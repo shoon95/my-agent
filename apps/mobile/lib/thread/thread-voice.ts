@@ -12,7 +12,7 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { Alert, AppState } from "react-native";
+import { Alert } from "react-native";
 import type { ApiRequestContext } from "../api/api";
 import { captureApiRequestContext, rpc, selectedSpaceId } from "../api/api";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../api/mobile-types";
@@ -35,6 +35,7 @@ import {
   resolveVoiceCallPlan,
 } from "../calls/voice-call-entry";
 import { onShortcutVoiceChat, takeShortcutVoiceChat } from "../calls/voice-chat-intent";
+import { isAppVisible, subscribeAppVisible } from "../platform/app-foreground";
 import {
   loadDeviceVoiceEnabled,
   needsDeviceVoiceConfirmation,
@@ -76,7 +77,7 @@ export function useAutoSpeakReply({
       autoSpeak: currentBot.autoSpeak,
       // An active call owns the speaker; the gate only seeds while it lasts.
       callActive: getCallSnapshot() !== null,
-      focused: AppState.currentState === "active" && navigation.isFocused(),
+      focused: isAppVisible() && navigation.isFocused(),
       snapshotReady: snap?.botId === currentBot.id && !showingSaved,
       lastSpokenBotId: autoSpokenBotId.current,
       lastSpokenMessageId: autoSpoken.current,
@@ -118,8 +119,7 @@ export function useAutoSpeakReply({
 
   useEffect(() => {
     speakFinishedReply();
-    const appState = AppState.addEventListener("change", speakFinishedReply);
-    return () => appState.remove();
+    return subscribeAppVisible(speakFinishedReply);
   }, [speakFinishedReply]);
 
   return speakFinishedReplyRef;

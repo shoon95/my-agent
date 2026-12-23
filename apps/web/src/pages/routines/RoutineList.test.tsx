@@ -138,9 +138,18 @@ it("offers no switch to restart a one-shot that already ran", async () => {
     crons: ["@once"],
     lastRunAt: "2026-11-16T09:00:00.000Z",
   };
-  await render({ routines: [done] });
-  const toggle = container.querySelector('[aria-label="Turn Routine 1 on or off"]');
-  expect(toggle?.hasAttribute("data-disabled")).toBe(true);
+  // Set again since it ran, for a time it missed.
+  const missed = {
+    ...done,
+    id: "routine-2",
+    name: "Routine 2",
+    onceAt: "2026-11-17T09:00:00.000Z",
+  };
+  const others = { ...missed, id: "routine-3", name: "Routine 3", editable: false };
+  await render({ routines: [done, missed, others] });
+  const toggle = (name: string) =>
+    container.querySelector(`[aria-label="Turn ${name} on or off"]`)?.hasAttribute("data-disabled");
+  expect(["Routine 1", "Routine 2", "Routine 3"].map(toggle)).toEqual([true, false, true]);
 });
 
 it("names a routine's owner only when it is another member's", async () => {
@@ -157,6 +166,14 @@ it("names a routine's owner only when it is another member's", async () => {
       (node) => node.textContent,
     ),
   ).toEqual(["Dana"]);
+});
+
+it("names a price watch by its price", () => {
+  const maxPrice = { amount: 50_000, currency: "krw" as const };
+  const url = "https://shop.example.test/cup";
+  const watch = { kind: "restock" as const, url, maxPrice, everyMinutes: 15, loud: false };
+  const summary = routineTriggerSummary({ ...routine(1), crons: [], watch });
+  expect(summary).toBe("When the price is ₩50,000 or less");
 });
 
 it("says until when a routine ends", () => {

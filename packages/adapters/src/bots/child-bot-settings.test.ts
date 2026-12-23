@@ -199,6 +199,7 @@ describe("another private bot", () => {
             thread: { id: "thread-child" },
           },
         ]),
+        findUnique: vi.fn(async () => null),
         findUniqueOrThrow: vi.fn(async () => ({ disabledBuiltinTools: [], computer: null })),
         update: vi.fn(async () => ({ id: "bot-child", name: "Renamed", description: null })),
       },

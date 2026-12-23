@@ -1,5 +1,9 @@
 import type { MessageAuthor, MessageBlock, ReplyQuote, ToolHistory } from "@rakazo/contracts";
-import { CHAT_MOVED_ERROR_CODE, ReplyQuotesSchema } from "@rakazo/contracts";
+import {
+  APPROVAL_REDO_NONCE_PREFIX,
+  CHAT_MOVED_ERROR_CODE,
+  ReplyQuotesSchema,
+} from "@rakazo/contracts";
 import { ClientError, splitToolHistory } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
@@ -83,7 +87,8 @@ const OWNER_TURN_TRIGGERS = ["user", "follow_up", "routine"];
 /**
  * What a routine run may read of its chat (messages aliased `m`): its owner's own messages and this
  * bot's replies in turns the owner started. A message from a connected channel, or whose blocks
- * cannot all be read as entries with a kind, is left out.
+ * cannot all be read as entries with a kind, is left out, and so is a reply in a run that asks for
+ * an expired approval again: what first asked for it may be anyone's words.
  */
 export function routineReadableSql(ownerId: string, botId: string): Prisma.Sql {
   return Prisma.sql`(
@@ -92,7 +97,9 @@ export function routineReadableSql(ownerId: string, botId: string): Prisma.Sql {
       AND NOT jsonb_path_exists(m.blocks, '$[*] ? (@.kind == "channel_message" || !(exists(@.kind)))'))
     OR (m.role = 'bot' AND m."botId" = ${botId} AND EXISTS (
       SELECT 1 FROM runs owned WHERE owned.id = m."runId" AND owned."userId" = ${ownerId}
-        AND owned.trigger IN (${Prisma.join(OWNER_TURN_TRIGGERS)}))))`;
+        AND owned.trigger IN (${Prisma.join(OWNER_TURN_TRIGGERS)})
+        AND NOT EXISTS (SELECT 1 FROM messages source WHERE source.id = owned."sourceMessageId"
+          AND starts_with(source."clientNonce", ${APPROVAL_REDO_NONCE_PREFIX})))))`;
 }
 
 function afterCompactionCursorSql(threadId: string): Prisma.Sql {

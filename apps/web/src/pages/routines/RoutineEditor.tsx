@@ -17,7 +17,7 @@ import {
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useIdentityConfirmation } from "../../components/account/ConfirmIdentityDialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useSpaceQueries } from "../../lib/query/query";
@@ -27,6 +27,7 @@ import {
   routineDraftDirty,
   routineDraftEventTriggered,
   routineNeedsOneShotArm,
+  watchPriceFromDraft,
   withoutMessageTrigger,
 } from "../../lib/routines/routine-draft";
 import { PanelHeader } from "../shell/panel-header";
@@ -60,6 +61,7 @@ export function RoutineEditor({
   onBack,
   onClose,
   onSave,
+  onClearError,
   onSetActive,
   onCopy,
   onTestRun,
@@ -84,6 +86,7 @@ export function RoutineEditor({
   onBack: () => void;
   onClose: () => void;
   onSave: () => void;
+  onClearError: () => void;
   /** Turns another member's routine on or off at once, since nothing else in it can be saved. */
   onSetActive: (active: boolean) => void;
   /** Opens a new routine like another member's, which runs as the viewer once saved. */
@@ -119,6 +122,19 @@ export function RoutineEditor({
   });
   // Null when this server receives no email or the bot is another member's, which hides the trigger.
   const email = useQuery(queries.bots.emailAddress.queryOptions({ input: { botId: bot.id } })).data;
+  const offersPrice = useQuery(queries.me.queryOptions()).data?.priceWatchEnabled ?? false;
+  // A price that cannot be read is named beside its field once Save is pressed, not while typing.
+  const [checksPrice, setChecksPrice] = useState(false);
+  const priceField = useRef<HTMLInputElement>(null);
+  const price = draft.watch?.kind === "restock" ? watchPriceFromDraft(draft.watch) : null;
+  const priceError = price && "error" in price ? price.error : null;
+  const save = () => {
+    setChecksPrice(priceError !== null);
+    if (!priceError) return onSave();
+    // What the last save said is not about this one, which sends nothing.
+    onClearError();
+    priceField.current?.focus();
+  };
   const scheduleDelayed =
     !scheduleStatus.isError &&
     (scheduleStatus.data === undefined
@@ -332,8 +348,10 @@ export function RoutineEditor({
                 key={editing?.id ?? "draft"}
                 botId={bot.id}
                 watch={draft.watch}
-                savedMcp={editing?.watch?.kind === "mcp"}
-                state={editing?.watch ? editing.watchState : null}
+                saved={editing}
+                offersPrice={offersPrice}
+                priceError={checksPrice ? priceError : null}
+                priceRef={priceField}
                 onChange={(watch) => onChange({ ...draft, watch })}
                 onRemove={() => onChange({ ...draft, watch: null })}
               >
@@ -435,7 +453,7 @@ export function RoutineEditor({
             </Button>
           )
         ) : (
-          <Button disabled={saving || running || !hasTriggers} onClick={onSave}>
+          <Button disabled={saving || running || !hasTriggers} onClick={save}>
             {saving ? t`Saving…` : t`Save`}
           </Button>
         )}

@@ -10,6 +10,7 @@ import { calendarOccurrences, ClientError } from "@rakazo/core";
 import { safeIsSpaceOwner, visibleBotWhere } from "../bots/bot-access.js";
 import { routineActorVisibleWhere } from "../bots/member-threads.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
+import { inRoutinePause, lastRoutinePauses } from "../spaces/routine-pause.js";
 import type { ThreadEvents } from "../threads/events.js";
 import type { CollectionActor } from "./collections.js";
 import {
@@ -183,6 +184,7 @@ function createRoutinesCalendarSource(prisma: PrismaClient): CalendarSource {
         select: {
           id: true,
           botId: true,
+          userId: true,
           name: true,
           crons: true,
           timezone: true,
@@ -193,10 +195,14 @@ function createRoutinesCalendarSource(prisma: PrismaClient): CalendarSource {
         },
       });
 
+      const owners = [...new Set(routines.map((routine) => routine.userId))];
+      const pauses = await lastRoutinePauses(prisma, query.spaceId, owners);
       const entries: CalendarEntry[] = [];
       for (const routine of routines) {
         const occurrences = calendarOccurrences(routine, query.from, query.to, MAX_ROUTINE_OCCURRENCES);
         for (const occ of occurrences) {
+          // Due while its owner had or has them all paused, it never runs.
+          if (inRoutinePause(pauses.get(routine.userId), occ.startsAt)) continue;
           entries.push({
             id: `routine:${occ.routineId}:${occ.startsAt.toISOString()}`,
             source: "routine",

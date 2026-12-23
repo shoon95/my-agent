@@ -59,13 +59,18 @@ export async function readCore(
   const cwd = join(root, "..", "rakazo-core");
   if (!existsSync(join(cwd, "compose.yaml"))) return null;
   // The shell is never involved. Only checked ids are substituted into this fixed read.
+  // The run's bot is the one the person chose, or else Chief, as the core's chosenMainBotId decides.
+  // to_jsonb reads an older core, whose user table has no mainBotId, as nothing chosen.
   const guard =
     run === undefined
       ? "TRUE"
       : `exists(select 1 from runs r join bots b on b.id=r."botId"
  join threads t on t.id=r."threadId" where r.id='${run}' and r."userId"=u.id and r."spaceId"=s.id
  and r.status='running' and r.trigger='user'
- and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b.name='Chief' and b."userId"=u.id and b."archivedAt" is null
+ and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b."userId"=u.id and b."archivedAt" is null
+ and b.id=coalesce((select c.id from bots c where c.id=to_jsonb(u)->>'mainBotId' and c."archivedAt" is null
+ and exists(select 1 from space_members m where m."spaceId"=c."spaceId" and m."userId"=u.id
+ and (m.role='owner' or c.access='space' or c."userId"=u.id or exists(select 1 from bot_members v where v."botId"=c.id and v."userId"=u.id)))), case when b.name='Chief' then b.id end)
  and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
  and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
@@ -79,6 +84,9 @@ export async function readCore(
  select t.id,t."spaceId",t."groupId",p.uid,g.name as grp,b.name from threads t join private p on t."spaceId"=p.id
  left join bots b on b.id=t."botId" left join chat_groups g on g.id=t."groupId"
  where t."userId"=p.uid and t."externalConversationId" is null and (t."memberUserId" is null or t."memberUserId"=p.uid)
+ -- 도우미는 숨은 대화에서 따로 일한다. 시작 카드가 곁가지나 바깥 메신저 대화에 있거나, 카드가 지워져 어디서 시작했는지 모르면 읽지 않는다.
+ and (t."helperBotId" is null or exists(select 1 from runs h join messages c on c.id=h."sourceMessageId" join threads o on o.id=c."threadId"
+ where h."threadId"=t.id and h.trigger='helper' and o."helperBotId" is null and o."sideChatOfMessageId" is null and o."externalConversationId" is null))
  and b."archivedAt" is null and g."archivedAt" is null and t."sideChatOfMessageId" is null
  ), recent as (
  select left(coalesce(b.name,a.name,''),60) as bot,left(coalesce(a.grp,''),60) room, m.role,

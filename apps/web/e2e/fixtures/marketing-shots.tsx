@@ -203,6 +203,7 @@ function RoutineShot() {
         onBack={() => undefined}
         onClose={() => undefined}
         onSave={() => undefined}
+        onClearError={() => undefined}
         onSetActive={() => undefined}
         onCopy={() => undefined}
         onTestRun={() => undefined}

@@ -18,12 +18,14 @@ export function chatMenuLead(
     threadId,
     name,
     canInvite,
+    onFind,
     onShowPins,
   }: {
     botId: string;
     threadId?: string;
     name: string;
     canInvite: boolean;
+    onFind?: () => void;
     onShowPins?: () => void;
   },
 ): BotProfileAction[] {
@@ -51,6 +53,15 @@ export function chatMenuLead(
       onPress: () =>
         router.push({ pathname: "/meetings", params: { botId, threadId, record: "1" } }),
     },
+    {
+      id: "face-to-face",
+      text: t`Interpret face to face`,
+      icon: "person.2.wave.2",
+      onPress: () => router.push({ pathname: "/face-to-face", params: { botId, threadId } }),
+    },
+    ...(onFind
+      ? [{ id: "find", text: t`Find in chat`, icon: "magnifyingglass" as const, onPress: onFind }]
+      : []),
     ...(onShowPins
       ? [{ id: "pins", text: t`Pinned messages`, icon: "pin" as const, onPress: onShowPins }]
       : []),
@@ -66,6 +77,7 @@ export function threadHeaderRight({
   readOnly,
   color,
   onGroupSettings,
+  onFind,
   onShowPins,
   menu,
   cart,
@@ -75,6 +87,7 @@ export function threadHeaderRight({
   readOnly: boolean;
   color: string;
   onGroupSettings: () => void;
+  onFind?: () => void;
   onShowPins?: () => void;
   menu?: readonly BotProfileAction[];
   cart?: { count: number; onPress: () => void };
@@ -87,6 +100,15 @@ export function threadHeaderRight({
           ios: "gearshape",
           android: "settings-outline",
           onPress: onGroupSettings,
+        } as const)
+      : null;
+  const findAction =
+    onFind && !menu
+      ? ({
+          title: t`Find in chat`,
+          ios: "magnifyingglass",
+          android: "search",
+          onPress: onFind,
         } as const)
       : null;
   const pinsAction =
@@ -107,7 +129,9 @@ export function threadHeaderRight({
         badge: String(cart.count),
       } as const)
     : null;
-  const actions = [groupAction, pinsAction, cartAction].filter((action) => action !== null);
+  const actions = [groupAction, findAction, pinsAction, cartAction].filter(
+    (action) => action !== null,
+  );
   const restoreOptions = restore
     ? trailingHeaderOptions(t`Restore`, restore.onPress, restore.pending)
     : undefined;

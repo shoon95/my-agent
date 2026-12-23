@@ -6,7 +6,7 @@ import {
   isAppConnectionFollowUp,
   redactSecrets,
 } from "@rakazo/core";
-import { isDatabaseUnavailable, recordUsage } from "@rakazo/db";
+import { isDatabaseUnavailable, isTemporaryChat, recordUsage } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { buildAgentMemoryPrompt } from "../../memory/memory-context.prompt.js";
 import { prepareRoutineScript } from "../../routines/routine-script.js";
@@ -24,6 +24,7 @@ import {
   botEmailInstruction,
   currentTurnDataPrompt,
   runIdentityInstruction,
+  TEMPORARY_CHAT_INSTRUCTION,
   userTurnInstructions,
 } from "../assembly/run-instructions.prompt.js";
 import {
@@ -155,6 +156,7 @@ function modelTurnRequest(
   } = turn.capabilities;
   const { strategicBuiltins, taskCatalogInstruction, tools, unavailableToolReasons } = turn.tools;
   const { computerInstruction, workspaceInstruction } = turn.computerInstructions;
+  const temporaryChat = isTemporaryChat(thread);
   const {
     agentSkillsLine,
     botDirectory,
@@ -207,6 +209,7 @@ function modelTurnRequest(
     verbatimMcpServers,
     threadId: thread.id,
     runId,
+    ...(temporaryChat ? { omitContent: true } : {}),
     userTriggered: run.trigger === "user",
     usageOperationKind: run.trigger === BACKGROUND_HELPER_TRIGGER ? "subagent" : "answer",
     routineId: run.routineId,
@@ -238,6 +241,7 @@ function modelTurnRequest(
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
         personal?.guidance,
+        temporaryChat ? TEMPORARY_CHAT_INSTRUCTION : "",
         botEmail
           ? botEmailInstruction(botEmail, {
               // Only the tools this bot has: its owner may turn any of them off.
@@ -272,7 +276,7 @@ function modelTurnRequest(
       replyGuidance: runReplyGuidance(run.trigger, replyMode),
       // These runs get a narrow tool set, so guidance names only the tools they have.
       disabledBuiltinTools:
-        isStrategicInitiativeRun(run) || run.trigger === BACKGROUND_HELPER_TRIGGER
+        isStrategicInitiativeRun(run) || run.trigger === BACKGROUND_HELPER_TRIGGER || temporaryChat
           ? new Set(
               builtinAgentTools
                 .map((tool) => tool.name)
@@ -284,9 +288,10 @@ function modelTurnRequest(
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
       backgroundHelpersAllowed: backgroundHelpersAllowed({
-        trigger: run.trigger,
+        trigger: turn.capabilities.approvalRedo?.limits ?? run.trigger,
       }),
       memoryRecallOffered: tools.some((tool) => tool.name === "recall_memory"),
+      saveMemoryOffered: tools.some((tool) => tool.name === "save_memory"),
       userComputer,
     })
       .filter((instruction): instruction is string => Boolean(instruction))
