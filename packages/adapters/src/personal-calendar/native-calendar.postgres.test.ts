@@ -373,6 +373,7 @@ describe.skipIf(!url)("native device execution", () => {
           );
       }
     });
+    await system.nativeCalendarRequest.deleteMany({ where: { runId: record.id } });
   });
 
   it("keeps Mac apps off phone sessions", async () => {
