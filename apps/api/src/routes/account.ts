@@ -11,6 +11,7 @@ import {
   isAutoReviewCheckerConfigured,
   mainProviderReviewModel,
   meetingCalendarScope,
+  moveQuietHoursEnd,
   nativeCalendarScope,
   PushSessionEndedError,
   settleCallRequest,
@@ -52,6 +53,7 @@ import {
   newestVoiceCredentialOrder,
   pageChangesScope,
   personalModelIn,
+  quietHoursData,
   readEffectiveApprovalRules,
   removeApprovalRule,
   runAsSystem,
@@ -318,11 +320,13 @@ export function accountRoutes(ctx: RouterContext) {
         };
         const updatingLabs = input.labToggle !== undefined;
         const dismissChangelogIds = input.dismissChangelogIds;
+        const { quietHours, ...chatPreferences } = input.chatPreferences ?? {};
         const baseData = {
           ...(input.locale === undefined ? {} : { locale: input.locale }),
           ...(botAvatarSet === undefined ? {} : { botAvatarSet }),
           ...(input.mainBotId === undefined ? {} : { mainBotId: input.mainBotId }),
-          ...input.chatPreferences,
+          ...chatPreferences,
+          ...quietHoursData(quietHours),
         };
         const updateUserLockedArrays = (includeBaseData: boolean) =>
           deps.prisma.$transaction(async (tx) => {
@@ -407,7 +411,11 @@ export function accountRoutes(ctx: RouterContext) {
             });
           }
         }
-        return meDto(deps, context.actor);
+        const me = await meDto(deps, context.actor);
+        const hours = me.chatPreferences?.quietHours;
+        if (quietHours !== undefined || (input.timezone !== undefined && hours))
+          await moveQuietHoursEnd(deps.jobs, userId, hours, me.timezone);
+        return me;
       }),
       adoptTimezone: authed.preferences.adoptTimezone.handler(
         async ({ context, input }): Promise<Me> => {

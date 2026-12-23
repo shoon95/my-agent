@@ -95,6 +95,7 @@ vi.mock("../../components/composer/composer-keyboard", () => ({
   supportsComposerHardwareEnter: false,
 }));
 vi.mock("expo-clipboard", () => ({ setStringAsync: account.copy }));
+vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-notifications", () => ({
   getPermissionsAsync: vi.fn(async () => ({ status: "granted" })),
 }));

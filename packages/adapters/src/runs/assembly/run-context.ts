@@ -46,6 +46,7 @@ import {
   approvalPausedToolResult,
   approvedEffectOccurrence,
 } from "../../approvals/approval-effect.js";
+import { CalendarNames } from "../../approvals/calendar-card.js";
 import { appendOutsideText } from "../../approvals/review-target-sources.js";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import type { UnchangedVisualStreak } from "../../computers/screens/computer-tools.js";
@@ -60,6 +61,7 @@ import { secretPausedToolResult } from "../../secrets/run-secret.js";
 import { recordVaultItemUse } from "../../secrets/vault/vault-activity.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
+import type { Transit } from "../../transit/transit-factory.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import type { createRunWorkspaceCheckpoint } from "../lifecycle/run-lifecycle.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
@@ -212,6 +214,8 @@ export interface ScreenState {
 export interface RunState {
   routineScript?: string;
   routineItemNotes?: RoutineItemNote[];
+  /** From this run's own listings, for its approval cards. */
+  calendarNames?: CalendarNames;
   lease: RunLeaseState;
   computerUse: RunComputerUseState;
   /**
@@ -347,6 +351,12 @@ export interface RunSource {
   callEndRun: boolean;
   callClientNonce: string | null;
   peerMessage: Awaited<ReturnType<typeof loadBotMessageContext>>;
+  /**
+   * The tool whose expired approval the person asked for again (see limitsTrigger). They are asked
+   * for it and for what else needs approval in the run: the press tells a review nothing. Only
+   * their own allow rule or Never ask answers instead.
+   */
+  redoneAction?: string;
   /** Whose own computer user_computer_shell may reach (see userComputerOwner). */
   userComputerOwner: string | undefined;
   /** A routine run its owner let use their computer: it may call only the tools it was offered. */
@@ -377,6 +387,7 @@ export interface RunProviders {
   /** Adds kept keys to the HTTPS calls of shell commands, for bots whose vault holds a credential. */
   credentialProxy: CredentialProxyProvider | undefined;
   browser: BrowserProvider;
+  transit: Transit;
   cloudAgent: ExecutorDeps["cloudAgent"];
 }
 
@@ -631,6 +642,7 @@ export async function saveTurnCheckpoint(
   if (reply) saved.reply = reply;
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
+  saved.calendarNames = ctx.state.calendarNames;
   const blob = ctx.state.locationSecrets
     ? serializeTurnCheckpoint(saved, ctx.state.locationSecrets)
     : JSON.stringify(saved);
@@ -767,6 +779,7 @@ export function restoreTurnCheckpointEffects(
     if (ctx.tools.routineItems) {
       ctx.state.routineItemNotes = routineItemNotes.safeParse(saved.routineItemNotes).data;
     }
+    ctx.state.calendarNames = CalendarNames.safeParse(saved.calendarNames).data;
     return turnCheckpoint;
   } catch (error) {
     if (error instanceof PausedTurnToolsUnavailableError) throw error;

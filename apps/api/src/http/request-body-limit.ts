@@ -4,6 +4,8 @@ import { cancelBody } from "./http-body.js";
 
 export const MAX_AUTH_REQUEST_BYTES = 64 * 1024;
 export const MAX_RPC_REQUEST_BYTES = 16 * 1024 * 1024;
+/** Ten 25 MiB base64 uploads parsed at once took the API past its 1536 MiB container limit. */
+const LARGE_RPC_BODIES_AT_ONCE = 2;
 
 /** Bound JSON entry points before their framework parsers buffer the request. */
 export function requestBodyLimit(maxSize: number, tooLargeMessage?: string): MiddlewareHandler {
@@ -18,6 +20,8 @@ async function limitRequestBody(
   c: Context,
   maxSize: number,
   tooLargeMessage = "Request body is too large.",
+  /** Waited on before more than MAX_RPC_REQUEST_BYTES of the body is held in memory. */
+  admitLarge?: () => Promise<void>,
 ): Promise<Response | undefined> {
   const request = c.req.raw;
   if (!request.body) return undefined;
@@ -29,6 +33,7 @@ async function limitRequestBody(
       cancelBody(request.body);
       return c.json({ error: tooLargeMessage }, 413);
     }
+    if (declared > MAX_RPC_REQUEST_BYTES) await admitLarge?.();
     return undefined;
   }
 
@@ -44,6 +49,7 @@ async function limitRequestBody(
         cancelBody(reader);
         return c.json({ error: tooLargeMessage }, 413);
       }
+      if (size > MAX_RPC_REQUEST_BYTES) await admitLarge?.();
       chunks.push(value);
     }
   } finally {
@@ -72,15 +78,49 @@ export function mountApiRequestBodyLimits(app: Hono): void {
   app.use("/api/auth/*", requestBodyLimit(MAX_AUTH_REQUEST_BYTES));
 }
 
+/** Lets `places` callers in at a time, in order. Each pass admits once and must be released. */
+function turnstile(places: number) {
+  let free = places;
+  const waiting: Array<() => void> = [];
+  return () => {
+    let admitted = false;
+    return {
+      async admit() {
+        if (admitted) return;
+        admitted = true;
+        if (free > 0) free--;
+        else await new Promise<void>((enter) => waiting.push(enter));
+      },
+      release() {
+        if (!admitted) return;
+        const next = waiting.shift();
+        if (next) next();
+        else free++;
+      },
+    };
+  };
+}
+
 /**
+ * Runs `handle` once the body is within the limit, and answers 413 otherwise. JSON is parsed
+ * whole, so large bodies take turns; the ones waiting stay unread on their connections.
  * Signed out, only the bodiless `health` procedure is callable, so the body
  * is discarded unread and oRPC answers as it would anyway: 401, or health.
  */
 export function rpcBodyLimit(maxUploadSizeBytes = ATTACHMENT_MAX_BYTES) {
   const signedInLimit = rpcRequestMaxBytes(maxUploadSizeBytes);
   const message = `Request body is too large. Upload limit: ${attachmentSizeLabel(maxUploadSizeBytes)} per file.`;
-  return async (c: Context, signedIn: boolean) => {
-    if (signedIn) return limitRequestBody(c, signedInLimit, message);
+  const largeBodyPass = turnstile(LARGE_RPC_BODIES_AT_ONCE);
+  return async <T>(c: Context, signedIn: boolean, handle: () => Promise<T>) => {
+    if (signedIn) {
+      const pass = largeBodyPass();
+      try {
+        const tooLarge = await limitRequestBody(c, signedInLimit, message, pass.admit);
+        return tooLarge ?? (await handle());
+      } finally {
+        pass.release();
+      }
+    }
     const request = c.req.raw;
     if (request.body) {
       cancelBody(request.body);
@@ -93,6 +133,6 @@ export function rpcBodyLimit(maxUploadSizeBytes = ATTACHMENT_MAX_BYTES) {
         signal: request.signal,
       });
     }
-    return undefined;
+    return handle();
   };
 }

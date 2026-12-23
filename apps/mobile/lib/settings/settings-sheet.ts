@@ -34,6 +34,7 @@ const settingsScreens = new Set([
   "organization",
   "plugin",
   "profile",
+  "signed-in-devices",
   "signup-survey",
   "skill",
   "skills",

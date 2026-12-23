@@ -1,3 +1,4 @@
+import type { SpendingLimit } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
 import type { PurchaseApproval } from "../payments/purchase-gate.js";
@@ -6,6 +7,14 @@ import { paysWithWallet, recordPagePayment } from "./spending-gate.js";
 
 describe("recordPagePayment", () => {
   const run = { userId: "user-1", spaceId: "space-1", botId: "bot-1", threadId: "thread-1" };
+  const spendingUnder = (limit: SpendingLimit) => {
+    const spending = fakeSpendingPrisma(limit);
+    const prisma = {
+      ...spending.client,
+      $transaction: async (fn: (tx: unknown) => unknown) => fn(spending.client),
+    } as unknown as PrismaClient;
+    return { prisma, state: spending.state };
+  };
   const purchase = (amount: string): PurchaseApproval => ({
     steps: [0],
     site: "shop.test",
@@ -20,13 +29,21 @@ describe("recordPagePayment", () => {
     [".99 USD", "usd", 99],
     ["€,50", "eur", 50],
   ] as const)("counts %s as %s %d", async (amount, currency, counted) => {
-    const spending = fakeSpendingPrisma({ amount: 100, currency, period: "none" });
-    const prisma = {
-      ...spending.client,
-      $transaction: async (fn: (tx: unknown) => unknown) => fn(spending.client),
-    } as unknown as PrismaClient;
+    const { prisma, state } = spendingUnder({ amount: 100, currency, period: "none" });
     expect(await recordPagePayment(prisma, run, purchase(amount), "op-1")).toBeUndefined();
-    expect(spending.state.payments.map((row) => row.amount)).toEqual([counted]);
+    expect(state.payments.map((row) => row.amount)).toEqual([counted]);
+  });
+
+  it("counts won in whole won and refuses the payment that goes over, in won", async () => {
+    const { prisma, state } = spendingUnder({ amount: 50_000, currency: "krw", period: "month" });
+    // The button and the page write the same total differently.
+    const first = { ...purchase("29,900원"), total: "₩29,900" };
+    expect(await recordPagePayment(prisma, run, first, "op-1")).toBeUndefined();
+    expect(state.payments).toMatchObject([{ amount: 29_900, currency: "krw" }]);
+    expect(await recordPagePayment(prisma, run, purchase("KRW 29,900"), "op-2")).toContain(
+      "limit of ₩50,000 a month (₩29,900 spent)",
+    );
+    expect(state.payments).toHaveLength(1);
   });
 });
 

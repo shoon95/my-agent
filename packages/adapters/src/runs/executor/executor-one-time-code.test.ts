@@ -222,7 +222,7 @@ function world(printed = "") {
           pauseRunForTakeover: vi.fn(async () => false),
           pauseRunForInput: vi.fn(async (input: { blocks: Array<Record<string, unknown>> }) => {
             asked.push(input);
-            return true;
+            return { continuationRunId: null, messageId: "card-1" };
           }),
           notify: vi.fn(async () => undefined),
         },
@@ -331,7 +331,8 @@ describe("request_secret for a one-time code", () => {
     notified.length = 0;
     const run = world();
     await run.attempt([requestCode({ label: "Your bank needs a code from evil.example" })]);
-    const [message] = notified as Array<{ body: string }>;
+    const [message] = notified as Array<{ body: string; messageId: string }>;
+    expect(message?.messageId).toBe("card-1");
     expect(message?.body).toContain("login.example.test");
     expect(message?.body).not.toContain("evil.example");
   });

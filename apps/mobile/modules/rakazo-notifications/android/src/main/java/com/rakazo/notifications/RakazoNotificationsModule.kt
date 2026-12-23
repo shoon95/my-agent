@@ -79,6 +79,8 @@ class RakazoNotificationsModule : Module() {
     AsyncFunction("clearIncomingCalls") { IncomingCalls.clear(context()) }
     AsyncFunction("incomingState") { mapOf("token" to "", "actions" to IncomingCalls.take(context()), "ringing" to IncomingCalls.ringing(context())) }
 
+    Function("hasPendingAnswer") { IncomingCalls.hasPendingAnswer(context()) }
+
     AsyncFunction("mailAlertsEnabled") { endpoint:String,token:String ->
       val c=context()
       PersonalMail.allowed(c,endpoint,token)!=null && NotificationStorage(c).settings.liveConnection
@@ -86,6 +88,12 @@ class RakazoNotificationsModule : Module() {
     AsyncFunction("enableMailAlerts") { endpoint:String,token:String,enable:Boolean ->
       val c=context()
       PersonalMail.bind(c,endpoint,token,enable)
+      if(NotificationStorage(c).settings.liveConnection) RakazoNotificationService.start(c)
+    }
+    AsyncFunction("mailPasswordKept") { endpoint:String,token:String -> PersonalMail.keeps(context(),endpoint,token) }
+    AsyncFunction("keepMailPassword") { endpoint:String,token:String,password:String ->
+      val c=context()
+      PersonalMail.keep(c,endpoint,token,password)
       if(NotificationStorage(c).settings.liveConnection) RakazoNotificationService.start(c)
     }
     AsyncFunction("getSettings") {

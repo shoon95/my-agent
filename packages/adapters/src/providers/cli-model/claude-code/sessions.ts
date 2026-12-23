@@ -167,10 +167,16 @@ export function tokenConfigFolder(parent: string): { configDir: string; sessions
   const sessionsDir = tokenSessionsFolder();
   const projects = join(sessionsDir, "projects");
   mkdirSync(projects, { recursive: true, mode: 0o700 });
-  const configDir = join(parent, "config");
-  mkdirSync(configDir, { mode: 0o700 });
+  const configDir = unsavedConfigFolder(parent);
   symlinkSync(projects, join(configDir, "projects"), "junction");
   return { configDir, sessionsDir };
+}
+
+/** 대화를 남기지 않는 요청의 설정 폴더. 요청 폴더 안에만 있어 `projects`까지 함께 지워진다. */
+export function unsavedConfigFolder(parent: string): string {
+  const configDir = join(parent, "config");
+  mkdirSync(configDir, { mode: 0o700 });
+  return configDir;
 }
 
 /** Where the CLI keeps its sign-in and sessions unless CLAUDE_CONFIG_DIR says otherwise. */
