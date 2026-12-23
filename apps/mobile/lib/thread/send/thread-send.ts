@@ -77,7 +77,7 @@ export function useThreadSend({
   botId?: string;
   sideThreadId?: string;
   startSideChat?: (question: string, onSent?: () => void) => void;
-  startTemporaryChat?: () => void;
+  startTemporaryChat: (() => void) | undefined;
   groupId?: string;
   readOnly: boolean;
   threadKey: string | undefined;

@@ -53,6 +53,7 @@ const { deliverSend } = feedbackModule;
 const { offerPageReply } = await import("../../pages/pages");
 
 type Sender = ReturnType<typeof useThreadSend>;
+const startTemporaryChat = vi.fn();
 const card = (id: string, pageId: string): { id: string; role: "bot"; blocks: MessageBlock[] } => ({
   id,
   role: "bot",
@@ -88,6 +89,7 @@ async function chat(
   function Harness() {
     sender = useThreadSend({
       sideThreadId,
+      startTemporaryChat,
       botId: "bot-1",
       readOnly: false,
       threadKey: "bot-1",
@@ -477,6 +479,13 @@ it("refuses text over the message limit with an alert and keeps the draft", asyn
   } finally {
     await act(async () => view.root.unmount());
   }
+});
+
+it("“/” 메뉴에서 고른 임시 대화를 연다", async () => {
+  const view = await chat([]);
+  view.sender().runSlashAction("temporary-chat");
+  expect(startTemporaryChat).toHaveBeenCalledOnce();
+  await act(async () => view.root.unmount());
 });
 
 it("keeps a side chat follow-up in its own outbox and thread", async () => {

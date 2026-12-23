@@ -316,6 +316,8 @@ const props: Omit<ComponentProps<typeof ThreadComposer>, "ref"> = {
   send: vi.fn(async () => {}),
   startVoiceCall: vi.fn(async () => {}),
   onSlashAction: vi.fn(),
+  hiddenSlashActions: undefined,
+  temporaryChatLabel: undefined,
 };
 
 describe("thread composer isolation", () => {

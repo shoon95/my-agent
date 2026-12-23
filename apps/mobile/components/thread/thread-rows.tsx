@@ -132,7 +132,8 @@ export function useThreadRows({
   selectedIds,
 }: {
   receipts?: ReadonlyMap<string, React.ReactNode[]>;
-  temporaryChatLabel?: string;
+  /** 없으면 줄에 단추가 없다. 화면이 넘기는 것을 잊지 않게 꼭 받는다. */
+  temporaryChatLabel: string | undefined;
   snap: MobileSnapshot | null;
   userId: string;
   transcript: ReturnType<typeof useThreadTranscript>;

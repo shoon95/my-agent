@@ -107,9 +107,9 @@ type ThreadComposerProps = {
   attachFrom: (source: string) => void;
   send: () => Promise<void>;
   startVoiceCall: () => Promise<void>;
-  hiddenSlashActions?: readonly SlashActionId[];
+  hiddenSlashActions: readonly SlashActionId[] | undefined;
   /** 임시 대화를 여는 줄을 화면 읽기가 읽는 글. */
-  temporaryChatLabel?: string;
+  temporaryChatLabel: string | undefined;
   onSlashAction: (action: SlashActionId) => void;
   /** The composer holds no text: the last of it was deleted or sent. */
   onEmptied?: () => void;
