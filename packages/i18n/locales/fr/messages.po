@@ -863,6 +863,14 @@ msgstr "{price} / an. Annulable à tout moment."
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}, au-dessus du prix cible"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}, inférieur ou égal au prix cible"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1277,8 +1285,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "Un modèle approuve les actions courantes et vous consulte pour le reste."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "Le retour en stock d’un produit"
+msgid "A product restock or price"
+msgstr "Le retour en stock ou le prix d’un produit"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17114,6 +17122,10 @@ msgstr "Touchez pour ouvrir"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "Cible"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "Prix cible (facultatif)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

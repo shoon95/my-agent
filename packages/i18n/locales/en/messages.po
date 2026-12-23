@@ -863,6 +863,14 @@ msgstr "{price} / year. Cancel anytime."
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}, above the target price"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}, at or below the target price"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1277,8 +1285,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "A model approves routine actions and asks you about the rest."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "A product restock"
+msgid "A product restock or price"
+msgstr "A product restock or price"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17114,6 +17122,10 @@ msgstr "Tap to open"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "Target"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "Target price (optional)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

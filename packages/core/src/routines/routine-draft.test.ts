@@ -3,6 +3,7 @@ import {
   defaultRoutineEndDay,
   draftFromRoutine,
   formatRoutineEnd,
+  mergeWatchEdit,
   routineComputerUpdate,
   routineCopy,
   routineEndUpdate,
@@ -160,5 +161,41 @@ describe("routine end in an editor", () => {
     expect(formatRoutineEnd(`${year}-06-30T18:00:00.000Z`, "UTC", "en-US")).toMatch(
       /^Jun 30, 6:00\sPM$/,
     );
+  });
+});
+
+describe("mergeWatchEdit", () => {
+  const price = (amount: number) => ({ amount, currency: "krw" as const });
+  const cup = { kind: "restock" as const, url: "https://shop.example.test/cup" };
+  const shown = { ...cup, maxPrice: price(50_000), everyMinutes: 15, loud: false };
+  const next = { ...shown, maxPrice: price(45_000) };
+
+  it("saves only what the edit changed over the watch as it is now", () => {
+    const now = { ...shown, everyMinutes: 60, loud: true };
+    expect(mergeWatchEdit(shown, now, next)).toEqual({ ...now, maxPrice: price(45_000) });
+    const sooner = { ...next, everyMinutes: 30 };
+    expect(mergeWatchEdit(shown, now, sooner)).toEqual({ ...sooner, loud: true });
+    // Cleared fields go too: null says there is no price, and a page needs no variant.
+    const variant = { ...shown, variant: "Blue" };
+    const cleared = { ...shown, maxPrice: null };
+    expect(mergeWatchEdit(variant, variant, cleared)).toStrictEqual(cleared);
+    // A retry finds its own price there when only the first answer was lost.
+    expect(mergeWatchEdit(shown, next, next)).toEqual(next);
+  });
+
+  it("leaves out what another screen took out, also a field this app does not know", () => {
+    const had = { ...shown, args: { limit: 1 }, later: 1 };
+    expect(mergeWatchEdit(had, shown, { ...had, maxPrice: price(45_000) })).toStrictEqual(next);
+  });
+
+  it.each([
+    ["page", { ...shown, url: "https://shop.example.test/mug" }],
+    ["variant", { ...shown, variant: "Blue" }],
+    ["price", { ...shown, maxPrice: price(40_000) }],
+    ["price's currency", { ...shown, maxPrice: { ...price(50_000), currency: "usd" as const } }],
+    ["price, gone", { ...shown, maxPrice: undefined }],
+    ["whole watch, gone", null],
+  ])("saves nothing over another %s", (_, now) => {
+    expect(mergeWatchEdit(shown, now, next)).toBeNull();
   });
 });

@@ -858,6 +858,14 @@ msgstr "{price} на рік. Скасувати можна будь-коли."
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}, вище бажаної ціни"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}, не вище бажаної ціни"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1272,8 +1280,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "Модель схвалює звичайні дії, а про решту питає вас."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "Поповнення товару"
+msgid "A product restock or price"
+msgstr "Поповнення або ціна товару"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17109,6 +17117,10 @@ msgstr "Торкніться, щоб відкрити"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "Ціль"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "Бажана ціна (необов'язково)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

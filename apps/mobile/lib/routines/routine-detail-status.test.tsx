@@ -33,6 +33,7 @@ vi.mock("./routine-store", () => ({
   removeBotRoutine: state.removeBotRoutine,
   setRoutineActive: vi.fn(),
 }));
+vi.mock("@rakazo/i18n/watch-price", () => ({ priceCheckText: () => "Last check" }));
 vi.mock("./watch-price", () => ({ saveWatchPrice: state.saveWatchPrice }));
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
 vi.mock("../api/api", () => ({
@@ -56,7 +57,6 @@ vi.mock("./routine", () => ({
     ...(routine.webhookEnabled ? ["Webhook"] : []),
     ...(routine.watch ? ["Price"] : []),
   ],
-  priceCheckText: () => "Last check",
   routineWebTriggers: (routine: { webhookEnabled?: boolean; messageProvider?: string | null }) => [
     ...(routine.webhookEnabled ? [{ key: "webhookEnabled", label: "Webhook" }] : []),
     ...(routine.messageProvider ? [{ key: "messageProvider", label: "Chat" }] : []),

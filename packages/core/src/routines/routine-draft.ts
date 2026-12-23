@@ -1,4 +1,4 @@
-import type { Routine, RoutineEmailSenders } from "@rakazo/contracts";
+import type { Routine, RoutineEmailSenders, RoutineWatchInput } from "@rakazo/contracts";
 import {
   DAY_MS,
   isEndOfZonedDay,
@@ -223,4 +223,31 @@ export function routineComputerUpdate(
   return on && (next.prompt !== routine.prompt || next.name !== routine.name)
     ? { useComputer: true, prompt: next.prompt }
     : {};
+}
+
+const sameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const watchedProduct = ({ kind, url, variant, maxPrice }: RoutineWatchInput) =>
+  [kind, url, variant, maxPrice?.amount, maxPrice?.currency] as const;
+
+/**
+ * What saves an edit of a watch the server may hold otherwise by now: `shown` is the watch as the
+ * edit began and `next` as edited. A save replaces the whole watch, so what the edit left alone
+ * stays as it is `now`. Nothing when the page or price is no longer the one shown, or the one
+ * being saved, which a retry finds when only the first answer was lost.
+ */
+export function mergeWatchEdit(
+  shown: RoutineWatchInput,
+  now: RoutineWatchInput | null | undefined,
+  next: RoutineWatchInput,
+): RoutineWatchInput | null {
+  if (!now) return null;
+  if (![shown, next].some((watch) => sameValue(watchedProduct(watch), watchedProduct(now))))
+    return null;
+  const edited = ([key]: [string, unknown]) =>
+    !sameValue(next[key as keyof RoutineWatchInput], shown[key as keyof RoutineWatchInput]);
+  return Object.fromEntries([
+    ...Object.entries(now).filter((field) => !edited(field)),
+    ...Object.entries(next).filter(edited),
+  ]) as RoutineWatchInput;
 }

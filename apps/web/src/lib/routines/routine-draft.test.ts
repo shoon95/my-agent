@@ -1,3 +1,4 @@
+import { i18n } from "@lingui/core";
 import type { Routine } from "@rakazo/contracts";
 import { ROUTINE_DEFAULT_NAME, ROUTINE_DEFAULT_PROMPT } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
@@ -8,8 +9,11 @@ import {
   eventFiltersFromDraft,
   routineDefaults,
   watchFromDraft,
+  watchPriceFromDraft,
   withoutMessageTrigger,
 } from "./routine-draft";
+
+i18n.loadAndActivate({ locale: "en", messages: {} });
 
 describe("watchFromDraft", () => {
   it("splits paths by line and drops blanks", () => {
@@ -69,7 +73,7 @@ it("saves an HTTPS watch with its URL and tracked fields", () => {
   ).toHaveProperty("error");
 });
 
-it("carries a restock watch's price, which only the chat sets", () => {
+it("keeps a product watch's price, and says so when it has none", () => {
   const maxPrice = { amount: 50_000, currency: "krw" as const };
   const watch = { kind: "restock" as const, url: "https://shop.example.test/cup", maxPrice };
   const saved = { ...watch, everyMinutes: 15, loud: false };
@@ -83,6 +87,52 @@ it("carries a restock watch's price, which only the chat sets", () => {
   const { maxPrice: _none, ...plain } = saved;
   const stock = draftStateFromRoutine({ crons: [], watch: plain } as unknown as Routine);
   expect(watchFromDraft(stock.watch!)).toHaveProperty("watch.maxPrice", null);
+});
+
+it.each([
+  ["45000", "krw", 45_000],
+  [" 45,000 ", "krw", 45_000],
+  ["12.50", "usd", 1_250],
+  ["1.234,56", "eur", 123_456],
+  ["", "krw", null],
+  ["  ", "usd", null],
+] as const)("reads %j %s as a price", (price, currency, amount) => {
+  const read = watchPriceFromDraft({ ...emptyWatchDraft(), price, priceCurrency: currency });
+  expect(read).toEqual({ maxPrice: amount && { amount, currency } });
+});
+
+it.each([
+  ["45000.5", "krw", "₩1–₩100,000,000"],
+  ["5만", "krw", "₩1–₩100,000,000"],
+  ["\uff14\uff15\uff10\uff10\uff10", "krw", "₩1–₩100,000,000"],
+  ["99999999999999999999", "krw", "₩1–₩100,000,000"],
+  ["-5", "usd", "$0.01–$1,000,000.00"],
+  ["0", "usd", "$0.01–$1,000,000.00"],
+] as const)("refuses %j %s and says what a price takes", (price, priceCurrency, range) => {
+  const url = "https://shop.example.test/cup";
+  const draft = { ...emptyWatchDraft(), kind: "restock" as const, url, price, priceCurrency };
+  expect(watchFromDraft(draft)).toEqual({ error: `Enter an amount (${range})` });
+  // Another kind of watch has no price field to correct it in.
+  expect(watchFromDraft({ ...draft, kind: "http" })).toHaveProperty("watch.url", url);
+});
+
+it("keeps a price from chat that is over what the field takes, until it is edited", () => {
+  const maxPrice = { amount: 150_000_000, currency: "krw" };
+  const watch = { kind: "restock", url: "https://shop.example.test/home", maxPrice };
+  const draft = draftStateFromRoutine({ crons: [], watch } as never).watch!;
+  expect(watchFromDraft(draft)).toHaveProperty("watch.maxPrice", maxPrice);
+  for (const edit of [{ price: "150000001" }, { priceCurrency: "usd" as const }])
+    expect(watchFromDraft({ ...draft, ...edit })).toHaveProperty("error");
+});
+
+it("offers a first price in the currency the page was seen to sell in", () => {
+  const watch = { kind: "restock", url: "https://shop.example.test/cup" };
+  const seen = (price?: string) => ({ crons: [], watch, watchState: { restock: { price } } });
+  const opened = (price?: string) => draftStateFromRoutine(seen(price) as never).watch;
+  expect(opened("KRW 48000")).toHaveProperty("priceCurrency", "krw");
+  expect(opened("€35")).toHaveProperty("priceCurrency", "eur");
+  expect(opened("call us")).toHaveProperty("priceCurrency", "usd");
+  expect(opened()).toHaveProperty("priceCurrency", "usd");
 });
 
 it("saves a restock watch with its page and its variant when given", () => {

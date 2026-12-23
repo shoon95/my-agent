@@ -863,6 +863,14 @@ msgstr "{price} / वर्ष। कभी भी रद्द करें।"
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}, लक्ष्य कीमत से ज़्यादा"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}, लक्ष्य कीमत के बराबर या उससे कम"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1277,8 +1285,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "एक मॉडल सामान्य कार्यों को अनुमोदित करता है और बाकी के बारे में आपसे पूछता है।"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "किसी उत्पाद का फिर से स्टॉक में आना"
+msgid "A product restock or price"
+msgstr "किसी उत्पाद का फिर से स्टॉक में आना या उसकी कीमत"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17114,6 +17122,10 @@ msgstr "खोलने के लिए टैप करें"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "लक्ष्य"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "लक्ष्य कीमत (वैकल्पिक)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

@@ -857,6 +857,14 @@ msgstr "{price} / tahun. Batalkan kapan saja."
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}, di atas harga target"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}, sama dengan atau di bawah harga target"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1271,8 +1279,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "Model menyetujui tindakan rutin dan menanyakan sisanya kepada Anda."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "Produk tersedia kembali"
+msgid "A product restock or price"
+msgstr "Produk tersedia kembali atau harganya"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17108,6 +17116,10 @@ msgstr "Ketuk untuk membuka"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "Target"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "Harga target (opsional)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

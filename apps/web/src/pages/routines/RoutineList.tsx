@@ -10,6 +10,7 @@ import {
 } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+import { watchLabel } from "@rakazo/i18n/watch-price";
 import { Button, Empty, EmptyHeader, EmptyMedia, EmptyTitle, Switch } from "@rakazo/ui-web";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -38,7 +39,7 @@ export function routineTriggerSummary(
     const words = routineEventFilterText(trigger, routine.eventFilters[trigger], locale);
     parts.push(words ? t`${label} with ${words}` : label);
   };
-  if (routine.watch) event(t`When something changes`, "watch");
+  if (routine.watch) event(watchLabel(routine.watch.maxPrice, locale), "watch");
   if (routine.endsAt) {
     const end = formatRoutineEnd(routine.endsAt, routine.timezone, locale);
     parts.push(t`until ${end}`);

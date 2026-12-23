@@ -1,3 +1,4 @@
+import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import type {
   Routine,
@@ -6,6 +7,7 @@ import type {
   RoutineEventWhere,
   RoutineWatch,
   RoutineWatchInput,
+  SpendingCurrency,
   WatchPrice,
 } from "@rakazo/contracts";
 import {
@@ -19,13 +21,18 @@ import {
 } from "@rakazo/contracts";
 import type { RoutineDraft } from "@rakazo/core";
 import {
+  defaultSpendingCurrency,
   draftFromRoutine,
   emptyRoutineDraft,
+  limitInputText,
+  parseLimitInput,
+  parsePageAmount,
   routineEventTriggered,
   routineNeedsOneShotArm,
   wallClock,
 } from "@rakazo/core";
 import { buildRoutineEventFilters } from "@rakazo/core/routine-presets";
+import { watchAmountHelp } from "@rakazo/i18n/watch-price";
 import { modelOptionKey } from "../models/model-catalog";
 
 /** Core's `ROUTINE_DEFAULT_NAME` and `ROUTINE_DEFAULT_PROMPT`, translated. */
@@ -130,8 +137,11 @@ export type RoutineWatchDraft = {
   url: string;
   /** restock: the option or size to watch; empty for any. */
   variant: string;
-  /** restock: the price it runs at; set in chat, so only carried here. None is null, never left out. */
-  maxPrice: WatchPrice | null;
+  /** restock: the price it runs at, as typed; empty runs it when the item is back in stock. */
+  price: string;
+  priceCurrency: SpendingCurrency;
+  /** restock: the price `price` was filled in from. */
+  savedPrice: WatchPrice | null;
   tool: string;
   mcpServerId: string;
   mcpEventName: string;
@@ -150,7 +160,9 @@ export function emptyWatchDraft(): RoutineWatchDraft {
     command: "",
     url: "",
     variant: "",
-    maxPrice: null,
+    price: "",
+    priceCurrency: defaultSpendingCurrency(i18n.locale),
+    savedPrice: null,
     tool: "",
     mcpServerId: "",
     mcpEventName: "",
@@ -161,7 +173,7 @@ export function emptyWatchDraft(): RoutineWatchDraft {
   };
 }
 
-function watchDraftFromRoutine(watch: RoutineWatch | null): RoutineWatchDraft | null {
+function watchDraftFromRoutine({ watch, watchState }: Routine): RoutineWatchDraft | null {
   if (!watch) return null;
   return {
     kind: watch.kind,
@@ -169,7 +181,13 @@ function watchDraftFromRoutine(watch: RoutineWatch | null): RoutineWatchDraft | 
     command: watch.command ?? "",
     url: watch.url ?? "",
     variant: watch.variant ?? "",
-    maxPrice: watch.maxPrice ?? null,
+    price: watch.maxPrice ? limitInputText(watch.maxPrice) : "",
+    // A first price is most likely in the currency the page was last seen to sell in.
+    priceCurrency:
+      watch.maxPrice?.currency ??
+      parsePageAmount(watchState?.restock?.price ?? "")?.currency ??
+      defaultSpendingCurrency(i18n.locale),
+    savedPrice: watch.maxPrice ?? null,
     tool: watch.tool ?? "",
     mcpServerId: watch.mcpEvent?.serverId ?? "",
     mcpEventName: watch.mcpEvent?.name ?? "",
@@ -178,6 +196,19 @@ function watchDraftFromRoutine(watch: RoutineWatch | null): RoutineWatchDraft | 
     everyMinutes: watch.everyMinutes,
     loud: watch.loud,
   };
+}
+
+/** The price typed for a product watch, null for none, or why it cannot be saved. */
+export function watchPriceFromDraft(
+  draft: RoutineWatchDraft,
+): { maxPrice: WatchPrice | null } | { error: string } {
+  const { price, priceCurrency: currency, savedPrice: saved } = draft;
+  if (!price.trim()) return { maxPrice: null };
+  // A chat can set more than this field takes, so a price left as it was filled in stays.
+  if (saved?.currency === currency && price === limitInputText(saved)) return { maxPrice: saved };
+  const amount = parseLimitInput(price, currency);
+  if (amount === null) return { error: watchAmountHelp(currency, i18n.locale) };
+  return { maxPrice: { amount, currency } };
 }
 
 /** The draft as the api takes it, or the reason it cannot be saved. */
@@ -218,12 +249,15 @@ export function watchFromDraft(
       return parsed.error.issues.some((issue) => issue.path[0] === "variant")
         ? { error: t`Variant must be at most ${RESTOCK_VARIANT_MAX} characters` }
         : { error: t`Enter an HTTPS URL` };
+    const priced = watchPriceFromDraft(draft);
+    if ("error" in priced) return priced;
     return {
       watch: {
         ...base,
         url: parsed.data.url,
         ...(variant ? { variant: parsed.data.variant } : {}),
-        maxPrice: draft.maxPrice,
+        // No price is sent as null: a watch that leaves it out keeps the one it had.
+        maxPrice: priced.maxPrice,
       },
     };
   }
@@ -295,7 +329,7 @@ export function draftStateFromRoutine(routine: Routine): RoutineDraftState {
     thinkingLevel: routine.thinkingLevel ?? "",
     inChat: routine.inChat,
     useComputer: routine.useComputer ?? false,
-    watch: watchDraftFromRoutine(routine.watch),
+    watch: watchDraftFromRoutine(routine),
   };
 }
 

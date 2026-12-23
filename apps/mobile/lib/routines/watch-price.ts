@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { Routine } from "@rakazo/contracts";
-import { MAX_SPENDING_LIMIT } from "@rakazo/contracts";
-import { errorCode, formatMinorAmount, parseLimitInput } from "@rakazo/core";
+import { errorCode, mergeWatchEdit, parseLimitInput } from "@rakazo/core";
+import { watchAmountHelp } from "@rakazo/i18n/watch-price";
 import { dateLocaleForUi } from "../i18n/i18n";
 import type { SaveSend } from "../query/query";
 import { assertSpaceScope, rpcQuery } from "../query/query";
@@ -9,12 +9,6 @@ import { loadBotRoutines, saveBotRoutine } from "./routine-store";
 
 /** The price being typed, and the routine as it was when the user started. */
 export type WatchPriceDraft = { shown: Routine; text: string };
-
-type Watch = Routine["watch"];
-const page = (watch: Watch | undefined) =>
-  JSON.stringify([watch?.kind, watch?.url, watch?.variant ?? null]);
-const price = (watch: Watch | undefined) =>
-  watch?.maxPrice ? `${watch.maxPrice.amount} ${watch.maxPrice.currency}` : null;
 
 /**
  * Saves a price watch's new price. A save replaces the whole watch, so the price goes into the
@@ -30,12 +24,7 @@ export async function saveWatchPrice(
   if (!shown.watch?.maxPrice) return;
   const { currency } = shown.watch.maxPrice;
   const amount = parseLimitInput(text, currency);
-  if (amount === null) {
-    const [min, max] = [1, MAX_SPENDING_LIMIT].map((end) =>
-      formatMinorAmount(end, currency, dateLocaleForUi()),
-    );
-    throw new Error(`${t`Enter an amount`} (${min}–${max})`);
-  }
+  if (amount === null) throw new Error(watchAmountHelp(currency, dateLocaleForUi()));
   // Where the routine is from: after a switch, neither it nor its bot is sent to the new place.
   const { queryKey } = rpcQuery("routines/list", { botId });
   const changed = async () => {
@@ -46,11 +35,11 @@ export async function saveWatchPrice(
   const rows: Routine[] = await send("routines/list", { botId });
   assertSpaceScope(queryKey);
   const now = rows.find((row) => row.id === shown.id)?.watch;
-  if (!now || page(now) !== page(shown.watch)) throw await changed();
-  const watch = { ...now, maxPrice: { amount, currency } };
+  const priced = { ...shown.watch, maxPrice: { amount, currency } };
+  const watch = mergeWatchEdit(shown.watch, now, priced);
+  if (!watch) throw await changed();
   // Already the price typed: unchanged, or an earlier try got through and only its answer was lost.
-  if (price(now) === price(watch)) return loadBotRoutines(botId, { fresh: true });
-  if (price(now) !== price(shown.watch)) throw await changed();
+  if (now?.maxPrice?.amount === amount) return loadBotRoutines(botId, { fresh: true });
   try {
     await saveBotRoutine(botId, { update: { routineId: shown.id, watch } });
   } catch (error) {

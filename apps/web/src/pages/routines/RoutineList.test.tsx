@@ -159,6 +159,14 @@ it("names a routine's owner only when it is another member's", async () => {
   ).toEqual(["Dana"]);
 });
 
+it("names a price watch by its price", () => {
+  const maxPrice = { amount: 50_000, currency: "krw" as const };
+  const url = "https://shop.example.test/cup";
+  const watch = { kind: "restock" as const, url, maxPrice, everyMinutes: 15, loud: false };
+  const summary = routineTriggerSummary({ ...routine(1), crons: [], watch });
+  expect(summary).toBe("When the price is ₩50,000 or less");
+});
+
 it("says until when a routine ends", () => {
   const year = new Date().getUTCFullYear();
   expect(routineTriggerSummary({ ...routine(1), endsAt: `${year}-11-30T23:59:59.999Z` })).toBe(
