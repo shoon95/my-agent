@@ -87,7 +87,7 @@ export async function sendHeldPushes(
   if (!first) return;
   try {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { locale: true } });
-    const { spaceId, botId, threadId, groupId, externalConversationId, kind } = first;
+    const { spaceId, botId, threadId, groupId, externalConversationId, sideChat, kind } = first;
     await notifications.send(
       {
         kind,
@@ -96,6 +96,7 @@ export async function sendHeldPushes(
         botId,
         threadId,
         ...notificationChat(kind, groupId, externalConversationId),
+        ...(sideChat ? { sideThreadId: threadId } : {}),
         badge: await bestEffort(
           "count unread chats",
           countUnreadInboxChats(prisma, { userId, spaceId }),

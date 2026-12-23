@@ -18,7 +18,6 @@ import {
 } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
-  accountPreferencesChangesScope,
   answerToolQuestion,
   appendEventInTransaction,
   assertEditableBotInSpace,
@@ -32,6 +31,7 @@ import {
   lockSpaceGroup,
   runAsTenant,
   THREAD_LOCK_TRANSACTION_OPTIONS,
+  temporaryChatsChanged,
   touchGroupUpdatedAt,
   withTransactionRetry,
 } from "@rakazo/db";
@@ -181,9 +181,6 @@ export function threadsRoutes(ctx: RouterContext) {
     }
     return result;
   };
-  /** 임시 대화를 여닫은 것은 그 사람의 화면에만 알린다. */
-  const sideChatsChanged = (userId: string) =>
-    deps.events.publishSpaceChange?.(accountPreferencesChangesScope(userId), "sideChats");
   return {
     threads: {
       sideChats: authed.threads.sideChats.handler(({ context, input }) =>
@@ -197,12 +194,12 @@ export function threadsRoutes(ctx: RouterContext) {
       ),
       openTemporaryChat: authed.threads.openTemporaryChat.handler(async ({ context, input }) => {
         const chat = await startTemporaryChat(deps, context.actor, input);
-        await sideChatsChanged(context.actor.userId);
+        await temporaryChatsChanged(deps.events, context.actor.userId);
         return chat;
       }),
       closeTemporaryChat: authed.threads.closeTemporaryChat.handler(async ({ context, input }) => {
         await closeTemporaryChat(deps.prisma, context.actor, input.sideThreadId);
-        await sideChatsChanged(context.actor.userId);
+        await temporaryChatsChanged(deps.events, context.actor.userId);
         return { ok: true as const };
       }),
       head: authed.threads.head.handler(async ({ context, input }) => {

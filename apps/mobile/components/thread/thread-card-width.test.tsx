@@ -275,11 +275,13 @@ import { rpc } from "../../lib/api/api";
 import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, refreshRpcQueries } from "../../lib/query/query";
+import { sideChatKind } from "../../lib/thread/side-chat-kind";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
 import { PendingApprovalsScreen } from "../inbox/pending-approvals";
 import { MessageBubble } from "./message-bubble";
 import { MessageRow } from "./message-row";
+import { useSideChats } from "./side-chats";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
@@ -406,6 +408,34 @@ describe("thread cards", () => {
       ),
     );
   }
+
+  it("임시 대화의 메시지 메뉴에는 읽어 주기와 페이지로 만들기가 없다", () => {
+    const message = { id: "message-1", role: "bot" as const, blocks: [text("A **long** reply")] };
+    const menu = (temporary: boolean) => {
+      act(() => root.render(<Row message={message} sideThreadId="side-1" temporary={temporary} />));
+      return container.querySelector("[data-actions]")!.getAttribute("data-actions")!.split(" ");
+    };
+    const ordinary = menu(false);
+    expect(ordinary).toEqual(expect.arrayContaining(["speak", "sharePage"]));
+    expect(menu(true)).toEqual(ordinary.filter((name) => !["speak", "sharePage"].includes(name)));
+  });
+
+  it("목록에 있거나 새로 연 곁가지는 대화를 읽기 전에도 보통 곁가지로 안다", async () => {
+    vi.mocked(rpc).mockImplementation((async (path: string) =>
+      path === "threads/sideChats"
+        ? [{ id: "listed", messageId: "message-1", question: "무엇인가요?" }]
+        : { id: "started" }) as never);
+    let start: ReturnType<typeof useSideChats>["start"];
+    function Chats() {
+      start = useSideChats("bot-1", [{ id: "message-1" }]).start;
+      return null;
+    }
+    await act(async () => root.render(<Chats />));
+    await vi.waitFor(() => expect(sideChatKind("listed")).toBe("ordinary"));
+    expect(sideChatKind("started")).toBe("unknown");
+    await act(async () => start!(""));
+    await vi.waitFor(() => expect(sideChatKind("started")).toBe("ordinary"));
+  });
 
   it.each(["user", "bot"] as const)(
     "keeps %s image attachments outside the caption and file bubbles",

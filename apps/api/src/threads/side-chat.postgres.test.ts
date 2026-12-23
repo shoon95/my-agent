@@ -257,7 +257,11 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     const router = createRouter({
       prisma,
       env: { webOrigin: "http://localhost:5173", agentRuntime: "scripted" },
-      events: { publishSpaceChange: async (...change: string[]) => changes.push(change) },
+      events: {
+        publishSpaceChange: async (...change: string[]) => changes.push(change),
+        publishRosterChange: async ({ userIds }: { userIds: string[] }) =>
+          changes.push([...userIds, "roster"]),
+      },
       temporaryChatRefusal: async () => refusal,
     } as unknown as RouterDeps);
     const { bots, threads, voice } = createRouterClient(router, { context: { actor } });
@@ -281,6 +285,9 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     await say("user");
     const reply = await say("bot");
     const target = { botId, sideThreadId: id };
+    // 폰은 대화를 읽은 답으로 임시 대화인지 안다.
+    expect((await threads.get(target)).temporaryUntil).toBe(temporaryUntil);
+    expect((await threads.get({ botId })).temporaryUntil).toBeNull();
     // 이 칸을 모르는 앱은 임시 대화를 보통 곁가지로 보여 줄 것이다.
     expect(await threads.sideChats({ botId })).toEqual([]);
     expect(await threads.sideChats({ botId, temporary: true })).toEqual([
@@ -325,8 +332,11 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
       IsolationError,
     );
     // 임시 대화를 여닫은 것은 같은 공간의 다른 사람에게 알리지 않는다.
-    const mine = [accountPreferencesChangesScope(userId), "sideChats"];
-    expect(changes).toEqual([mine]);
+    const mine = [
+      [accountPreferencesChangesScope(userId), "sideChats"],
+      [userId, "roster"],
+    ];
+    expect(changes).toEqual(mine);
     // 답을 기다리던 대화를 끝내면 봇의 상태가 바뀌므로, 다른 화면도 목록을 다시 읽어야 한다.
     const task = await system.task.create({
       data: { spaceId, botId, threadId: id, userId, prompt: "", status: "running" },
@@ -346,7 +356,7 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(await status()).toBe("waiting_input");
     await threads.closeTemporaryChat({ sideThreadId: id });
     expect(await status()).toBe("idle");
-    expect(changes.slice(1).sort()).toEqual([mine, [spaceId, "runs"]].sort());
+    expect(changes.slice(2).sort()).toEqual([...mine, [spaceId, "runs"]].sort());
     for (const late of [
       () => threads.closeTemporaryChat({ sideThreadId: id }),
       () => threads.send({ ...target, text: "Late" }),

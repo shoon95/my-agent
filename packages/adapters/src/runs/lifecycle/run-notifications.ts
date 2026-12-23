@@ -79,6 +79,8 @@ async function runNotice(
   privateTo?: string | null;
   /** 임시 대화: 알림에 대화 내용을 넣지 않는다. */
   temporary?: boolean;
+  /** 곁가지: 알림을 누르면 이 대화를 연다. */
+  sideChat?: boolean;
   groupId: string | null;
   externalConversationId?: string | null;
   bot?: {
@@ -119,6 +121,7 @@ async function runNotice(
           externalConversationId: true,
           memberUserId: true,
           temporaryUntil: true,
+          sideChatOfMessageId: true,
         },
       },
     },
@@ -127,6 +130,7 @@ async function runNotice(
   return {
     privateTo: source.thread.memberUserId,
     temporary: isTemporaryChat(source.thread),
+    sideChat: Boolean(source.thread.sideChatOfMessageId),
     enabled: routine ? routine.notify : Boolean(source.thread.groupId || source.bot.notifyOnFinish),
     groupId: source.thread.groupId,
     externalConversationId: source.thread.externalConversationId,
@@ -189,12 +193,13 @@ export async function notifyRun(
     rawRecipients,
   );
   if (!recipients.length) return;
+  const shown = notice.temporary
+    ? await temporaryChatNotice(deps.prisma, run.userId, notice.bot?.name, message)
+    : message;
   const alerted = await deliverChatNotice(deps, {
     spaceId: run.spaceId,
     recipients,
-    message: notice.temporary
-      ? await temporaryChatNotice(deps.prisma, run.userId, notice.bot?.name, message)
-      : message,
+    message: notice.sideChat ? { ...shown, sideThreadId: shown.threadId } : shown,
     groupId: notice.groupId,
     externalConversationId: notice.externalConversationId,
     bot: notice.bot,

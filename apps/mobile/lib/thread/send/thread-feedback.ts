@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RpcOptions, rpc } from "../../api/api";
 import type { ArtifactUploadTarget } from "../../artifacts/artifact-upload";
 import type { PickedAttachment } from "../../composer/pick-attachments";
+import { sideChatKind } from "../side-chat-kind";
 
 export type ComposerSnapshot = {
   promptText: string;
@@ -213,6 +214,10 @@ const unlistedFiles = new WeakSet<SendAttempt>();
 function isListed(attempt: SendAttempt) {
   return !memoryOnly.has(attempt) || writtenFiles.has(attempt);
 }
+/** 임시 대화이거나 아직 모르는 곁가지의 글은 보낼 때까지 메모리에만 둔다. */
+function staysInMemory({ sideThreadId }: SendPayload) {
+  return sideThreadId !== undefined && sideChatKind(sideThreadId) !== "ordinary";
+}
 let running: Promise<void> | undefined;
 let rateLimitWait: { controller: AbortController; force: boolean } | undefined;
 
@@ -299,7 +304,7 @@ function save(attempts: SendAttempt[]) {
     // later save lists it rather than re-admitting over its own files. What still cannot reach
     // disk waits for a later save without blocking the others.
     for (const attempt of attempts) {
-      if (isListed(attempt)) continue;
+      if (isListed(attempt) || staysInMemory(attempt.payload)) continue;
       const answered = tryDisk(() => {
         const written = admitAgain(attempt, attempts);
         if (written) {
@@ -360,6 +365,10 @@ function remove(attempt: SendAttempt) {
   // A saved index may still list the message, so its files go only after the index drops it.
   removed.add(attempt);
   changed();
+}
+/** 보통 곁가지로 확인됐으니, 메모리에만 두었던 글을 적는다. */
+export function saveUnsentSends() {
+  if (unsentSends.some((attempt) => !isListed(attempt))) changed();
 }
 export function configureUnsentSends(next: Config) {
   config = next;
@@ -599,7 +608,7 @@ export function useThreadFeedback(
         session: sessionCount,
         ...scope,
       };
-      const canPersist = finishPendingClear() && diskReadable;
+      const canPersist = !staysInMemory(payload) && finishPendingClear() && diskReadable;
       const admitted = canPersist
         ? tryDisk(() => config!.disk.admit(attempt), undefined)
         : undefined;

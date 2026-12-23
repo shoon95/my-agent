@@ -320,9 +320,9 @@ export function useThreadSync({
   // or firing a focus cycle; jump or refresh directly so the announced message opens immediately.
   useEffect(() => {
     if (!botId && !groupId) return;
-    if (sideThreadId) return;
     return onNotificationThreadOpened((target) => {
       if (groupId ? target.groupId !== groupId : target.botId !== botId) return;
+      if (target.sideThreadId !== sideThreadId) return;
       onNotificationOpenRef.current(target);
     });
   }, [botId, groupId]);

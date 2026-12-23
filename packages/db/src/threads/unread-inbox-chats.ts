@@ -82,6 +82,7 @@ type HeldPush = {
   spaceId: string;
   groupId: string | null;
   externalConversationId: string | null;
+  sideChat: boolean;
   botId: string;
   kind: "help" | "completion";
 };
@@ -105,6 +106,7 @@ export function takeHeldPushes(prisma: PrismaClient, userId: string): Promise<He
         RETURNING r.*, held.kind
       )
       SELECT t.id AS "threadId", t."spaceId", t."groupId", t."externalConversationId", r.kind,
+        t."sideChatOfMessageId" IS NOT NULL AS "sideChat",
         COALESCE(t."botId", t."memberBotId",
           (SELECT "botId" FROM runs WHERE "threadId" = t.id ORDER BY "createdAt" DESC LIMIT 1),
           (SELECT "botId" FROM chat_group_members WHERE "groupId" = t."groupId"
