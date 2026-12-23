@@ -4271,7 +4271,7 @@ describeJourneys("required product journeys", () => {
 
     await prisma.routine.update({
       where: { id: routine.id },
-      data: { active: false, nextRunAt: null, lastRunAt: new Date() },
+      data: { active: false, nextRunAt: null, lastRunAt: new Date(runAt) },
     });
     const afterFire = await raw(app, cookie, "routines/update", {
       routineId: routine.id,

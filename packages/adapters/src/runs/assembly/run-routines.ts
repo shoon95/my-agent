@@ -12,6 +12,7 @@ import {
   displayName,
   isOneShotRoutineCrons,
   nextRoutineRunDateAcross,
+  ROUTINE_EARLY_START_MS,
 } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
@@ -58,7 +59,7 @@ export async function deferFutureRoutine(
   routineId: string,
   scheduledAt: Date,
 ): Promise<boolean> {
-  if (scheduledAt.getTime() <= Date.now() + 1_000) return false;
+  if (scheduledAt.getTime() <= Date.now() + ROUTINE_EARLY_START_MS) return false;
   await jobs.enqueue(routineWakeupJob(routineId, scheduledAt));
   return true;
 }

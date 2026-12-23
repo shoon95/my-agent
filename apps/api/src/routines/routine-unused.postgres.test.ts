@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { createRouterClient } from "@orpc/server";
 import { routineJobKey } from "@rakazo/adapter-kit";
-import { updateScheduleFromTool } from "@rakazo/adapters";
+import { createRunExecutor, updateScheduleFromTool } from "@rakazo/adapters";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
   asSystem,
@@ -83,6 +83,19 @@ describePostgres("routines no longer in use (API, PostgreSQL)", () => {
     if (!updatedAt) throw new Error("not shown as unused");
     return { routineId, updatedAt };
   };
+  const setInChat = (routineId: string, runAt: string) => {
+    const change = { ...me, routineId, active: true, schedule: { runAt } };
+    return runAsTenant(me, () => updateScheduleFromTool(deps() as never, change));
+  };
+  /** The job queued for that time comes due. */
+  const wake = (routineId: string, at: Date) =>
+    runAsSystem("routine wakeup", () =>
+      createRunExecutor({ ...deps(), prisma: system } as never).wakeRoutine(
+        routineId,
+        at.toISOString(),
+      ),
+    );
+  const runs = (routineId: string) => system.run.count({ where: { routineId } });
   const exists = async (id: string) => (await system.routine.count({ where: { id } })) === 1;
 
   beforeAll(async () => {
@@ -164,9 +177,7 @@ describePostgres("routines no longer in use (API, PostgreSQL)", () => {
   ])("keeps a %s one that chat set for a time still ahead", async (_name, data, days) => {
     const { id } = await add("moved", data);
     const runAt = ago(-days).toISOString();
-    const change = { ...me, routineId: id, active: true, schedule: { runAt } };
-    const moved = await runAsTenant(me, () => updateScheduleFromTool(deps() as never, change));
-    expect(moved).toMatchObject({ ok: true, active: true, nextRunAt: runAt });
+    expect(await setInChat(id, runAt)).toMatchObject({ ok: true, active: true, nextRunAt: runAt });
 
     const off = await as().update({ routineId: id, active: false });
     expect(off).toMatchObject({ active: false, onceAt: runAt, unused: null });
@@ -174,6 +185,43 @@ describePostgres("routines no longer in use (API, PostgreSQL)", () => {
     const asStored = { routineId: id, updatedAt: updatedAt.toISOString() };
     expect(await as().removeUnused(asStored)).toEqual({ removed: false });
     expect(await exists(id)).toBe(true);
+    const on = await as().update({ routineId: id, active: true, runAt });
+    expect(on).toMatchObject({ active: true, nextRunAt: runAt });
+  });
+
+  it("turns on one that ran, then missed the next time chat set it for, to run once", async () => {
+    const { id } = await add("moved", { crons: ["@once"], lastRunAt: ago(5) });
+    const [missedAt, runAt] = [ago(1), ago(-1).toISOString()];
+    expect(await setInChat(id, runAt)).toMatchObject({ active: true });
+    await system.routine.update({ where: { id }, data: { nextRunAt: missedAt } });
+    await pauseRoutines(system, me, null);
+    await wake(id, missedAt);
+    await resumeRoutines(system, me);
+
+    await expect(as().update({ routineId: id, active: true })).rejects.toThrow("Add a run time");
+    const again = () => as().update({ routineId: id, active: true, runAt });
+    const devices = await Promise.allSettled([again(), again()]);
+    expect(devices.map(({ status }) => status)).toContain("fulfilled");
+    await wake(id, missedAt);
+    expect(await runs(id)).toBe(0);
+
+    const due = new Date();
+    await system.routine.update({ where: { id }, data: { nextRunAt: due } });
+    await Promise.allSettled([wake(id, due), wake(id, due)]);
+    await expect(again()).rejects.toThrow("already ran");
+    expect(await runs(id)).toBe(1);
+  });
+
+  it.each([
+    ["at", 0],
+    ["a moment before", 900],
+  ])("never turns on again one that started %s its time", async (_name, early) => {
+    const at = new Date(Date.now() + early);
+    const { id } = await add("call", { crons: ["@once"], active: true, nextRunAt: at });
+    await wake(id, at);
+    expect(await runs(id)).toBe(1);
+    const again = as().update({ routineId: id, active: true, runAt: ago(-1).toISOString() });
+    await expect(again).rejects.toThrow("already ran");
   });
 
   it("keeps one that is off but was run by hand in the last 30 days", async () => {

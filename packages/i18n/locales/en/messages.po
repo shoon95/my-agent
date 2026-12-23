@@ -4045,6 +4045,10 @@ msgstr "Choose provider"
 msgid "Choose Same network to pair a phone on trusted Wi-Fi over plain HTTP."
 msgstr "Choose Same network to pair a phone on trusted Wi-Fi over plain HTTP."
 
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Choose when it runs."
+msgstr "Choose when it runs."
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Choose where you installed Rakazo."
 msgstr "Choose where you installed Rakazo."
@@ -7318,6 +7322,7 @@ msgstr "Data"
 msgid "Data"
 msgstr "Data"
 
+#: apps/mobile/components/routines/routine-new-time.tsx
 #: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
@@ -10025,6 +10030,10 @@ msgstr "Its shared link stops working and its cards in chat show it as deleted. 
 #: apps/mobile/lib/routines/routine.ts
 msgid "Its time has passed"
 msgstr "Its time has passed"
+
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Its time has passed. Choose a new one."
+msgstr "Its time has passed. Choose a new one."
 
 #: apps/mobile/lib/routines/routine.ts
 msgid "Its time passed while routines were paused"
@@ -15063,6 +15072,7 @@ msgstr "Run this in the API container and reload Settings."
 msgid "Run this routine?"
 msgstr "Run this routine?"
 
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/shell/use-routine-editor.ts
 msgid "Run time must be in the future."
 msgstr "Run time must be in the future."
@@ -18116,6 +18126,7 @@ msgstr "Tie"
 msgid "Time"
 msgstr "Time"
 
+#: apps/mobile/components/routines/routine-new-time.tsx
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
 msgid "Time of day"

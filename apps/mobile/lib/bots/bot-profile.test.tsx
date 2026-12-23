@@ -15,6 +15,7 @@ import RoutineDetail from "../../app/routine";
 import RoutineRuns from "../../app/routine-runs";
 import RoutinesScreen from "../../app/routines";
 import UnusedRoutines from "../../app/routines-unused";
+import type { SettingsDateRowProps } from "../../components/settings/settings-date-row-props";
 import type * as NativeControls from "../native/native-controls";
 import { queryClient } from "../query/query";
 import type * as RoutineHelpers from "../routines/routine";
@@ -274,7 +275,24 @@ vi.mock("../../components/native/native-segmented-control", () => ({
 }));
 vi.mock("../../components/settings/settings-date-row", () => ({
   settingsDateRowAvailable: () => true,
-  SettingsDateRow: ({ title, day }: { title: string; day: string }) => `${title}${day}`,
+  // A press picks the last day of 2026.
+  SettingsDateRow: ({ title, day, onChange }: SettingsDateRowProps) =>
+    createElement(
+      "button",
+      { type: "button", onClick: () => onChange("2026-12-31") },
+      `${title}${day}`,
+    ),
+}));
+const menus = vi.hoisted(() => new Map<string, (event: string) => void>());
+vi.mock("@expo/ui/community/menu", () => ({
+  MenuView: (props: {
+    title: string;
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    children: ReactNode;
+  }) => {
+    menus.set(props.title, (event) => props.onPressAction({ nativeEvent: { event } }));
+    return props.children;
+  },
 }));
 vi.mock("../../components/routines/routine-email-trigger", () => ({
   RoutineEmailTrigger: () => null,
@@ -589,6 +607,95 @@ describe("bot profile", () => {
     profileRpc(() => new Promise(() => undefined));
     await render(createElement(BotProfile));
     expect(routinesRow().textContent).toBe("Routines");
+  });
+});
+
+describe("one-time routines", () => {
+  const once = (partial: Partial<Routine>) =>
+    routine("r1", "Call the bank", { active: false, crons: ["@once"], ...partial });
+  const switchInput = () => container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+
+  const save = async () => {
+    const items = screen.options.unstable_headerRightItems as () => Array<{ onPress: () => void }>;
+    await act(async () => items()[0]!.onPress());
+  };
+
+  it.each([
+    ["once they ran", { lastRunAt: "2026-10-01T09:00:00.000Z" }],
+    ["for someone who cannot give them a new time", { editable: false }],
+  ])("show no switch %s", async (_name, state) => {
+    profileRpc(async () => [once(state)]);
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).toContain("Call the bank");
+    expect(switchInput()).toBeNull();
+
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    await render(createElement(RoutineDetail));
+    expect(container.textContent).toContain("Check the inbox");
+    expect(switchInput()).toBeNull();
+  });
+
+  it("leave the switch on a repeating one that ran and is off", async () => {
+    const ran = { crons: ["0 9 * * *"], lastRunAt: "2026-10-01T09:00:00.000Z" };
+    profileRpc(async () => [once(ran)]);
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    for (const screen of [RoutinesScreen, RoutineDetail]) {
+      await render(createElement(screen));
+      expect(switchInput()?.checked).toBe(false);
+    }
+  });
+
+  it.each([
+    ["never ran", null],
+    ["ran before it was set for a time it missed", "2026-10-20T09:00:00.000Z"],
+  ])("ask for a new time before turning on one that %s", async (_name, lastRunAt) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 25, 15) });
+    const updateRoutine = vi.fn(async () => once({ active: true }));
+    const unused = { reason: "missed" as const, updatedAt: "2026-10-24T00:00:00.000Z" };
+    const onceAt = new Date(2026, 9, 24, 15, 20).toISOString();
+    profileRpc(async () => [once({ onceAt, lastRunAt, unused })], { updateRoutine });
+    await render(createElement(RoutinesScreen));
+    await act(async () => switchInput()!.click());
+    expect(updateRoutine).not.toHaveBeenCalled();
+    params.current = push.mock.lastCall![0].params;
+    expect(params.current).toMatchObject({ routineId: "r1", newTime: "1" });
+
+    await render(createElement(RoutineDetail));
+    expect(container.textContent).toContain("Its time has passed. Choose a new one.");
+    expect(container.textContent).toContain("Date2026-10-26");
+    expect(container.textContent).toContain("3:20 PM");
+    await save();
+    expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({
+      routineId: "r1",
+      active: true,
+      runAt: new Date(2026, 9, 26, 15, 20).toISOString(),
+    });
+  });
+
+  it("run at the day and time picked after turning one on from its own screen", async () => {
+    const updateRoutine = vi.fn(async () => once({ active: true }));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 25, 15) });
+    profileRpc(async () => [once({})], { updateRoutine });
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    await render(createElement(RoutineDetail));
+    await act(async () => switchInput()!.click());
+    expect(updateRoutine).not.toHaveBeenCalled();
+    await act(async () => button("Date2026-10-26").click());
+    await act(async () => menus.get("Time of day")!("choice:9:00 PM"));
+    await save();
+    const runAt = new Date(2026, 11, 31, 21).toISOString();
+    expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({ routineId: "r1", active: true, runAt });
+  });
+
+  it("stay off when only something else is edited", async () => {
+    const updateRoutine = vi.fn(async () => once({ rememberItems: true }));
+    profileRpc(async () => [once({ rememberItems: false })], { updateRoutine });
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    await render(createElement(RoutineDetail));
+    await act(async () => button("Edit routine").click());
+    await act(async () => switchInput()!.click());
+    await save();
+    expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({ routineId: "r1", rememberItems: true });
   });
 });
 

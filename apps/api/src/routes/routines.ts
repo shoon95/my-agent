@@ -43,6 +43,8 @@ import {
   ClientError,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
+  oneShotRan,
+  routineNeedsOneShotArm,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
@@ -567,7 +569,7 @@ export function routinesRoutes(ctx: RouterContext) {
               message: "One-shot schedules must be created from chat.",
             });
           }
-          if (!existing.nextRunAt && existing.lastRunAt) {
+          if (!existing.nextRunAt && oneShotRan(existing)) {
             throw new ORPCError("BAD_REQUEST", {
               message: "This one-shot already ran.",
             });
@@ -596,7 +598,7 @@ export function routinesRoutes(ctx: RouterContext) {
               : nextRoutineDate(crons, timezone)
             : null;
         let armedOneShotAt: Date | null = null;
-        if (active && isOneShotRoutineCrons(crons) && !existing.nextRunAt && !existing.lastRunAt) {
+        if (active && routineNeedsOneShotArm(existing, crons)) {
           if (!input.runAt) {
             throw new ORPCError("BAD_REQUEST", {
               message: "Add a run time for this one-shot.",

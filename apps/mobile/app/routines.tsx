@@ -1,6 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
+import { routineNeedsOneShotArm } from "@rakazo/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useState } from "react";
@@ -62,6 +63,11 @@ export default function Routines() {
     );
   }
 
+  const open = (routine: Routine, params?: { newTime: string }) =>
+    router.push({
+      pathname: "/routine",
+      params: { botId, botName: name, routineId: routine.id, origin: "profile", ...params },
+    });
   const newRoutine = { botId, botName: name, origin: "profile" };
   const create = () => router.push({ pathname: "/routine", params: newRoutine });
   const header = (
@@ -97,16 +103,14 @@ export default function Routines() {
       routines={routines}
       timeZone={deviceTimeZone()}
       canDelete={!deleting}
-      onOpen={(routine) =>
-        router.push({
-          pathname: "/routine",
-          params: { botId, botName: name, routineId: routine.id, origin: "profile" },
-        })
-      }
+      onOpen={(routine) => open(routine)}
       onToggle={(routine, active) =>
-        setRoutineActive(botId, routine, active, (cause) =>
-          Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
-        )
+        // Only its editor can take the new time.
+        active && routineNeedsOneShotArm(routine, routine.crons)
+          ? open(routine, { newTime: "1" })
+          : setRoutineActive(botId, routine, active, (cause) =>
+              Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
+            )
       }
       onDelete={confirmDelete}
       onCleanUp={() => router.push({ pathname: "/routines-unused", params: { botId } })}
