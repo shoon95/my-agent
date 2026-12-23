@@ -27,8 +27,8 @@ TEXT_CHARS = 50_000
 PIXELS = 50_000_000
 # 열 개만 보여 준다. 하나 더 찾아 두면 더 있다는 것을 알 수 있다.
 MAX_FILES = 11
-# 부호화한 78바이트에 들어가는 원래 내용의 가장 작은 크기.
-PACKED = {b"base64": 57, b"quoted-printable": 24}
+# 부호화한 78바이트에 들어가는 원래 내용의 가장 작은 크기. base64는 45자마다 줄을 바꿔도 된다.
+PACKED = {b"base64": 56, b"quoted-printable": 24}
 # 적혀 있을 때 믿는 문자 집합. iso-8859-1은 한글도 깨진 글자로 통과시키고 punycode는 느리다.
 CHARSETS = ("euc-kr", "ks_c_5601-1987", "cp949", "iso-2022-kr", "gb2312", "gb18030")
 CHARSETS += ("gbk", "big5", "shift_jis", "euc-jp", "iso-2022-jp", "windows-1252")
@@ -222,13 +222,16 @@ def add_files(box, mails, validity, seconds):
 
 
 def dimensions(data):
-    """PNG와 JPEG의 머리말에서 가로와 세로를 읽는다. 둘 다 아니면 (0, 0)이다."""
-    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+    """PNG와 JPEG의 가로와 세로를 읽는다. 둘 다 아니거나 그림의 끝이 없으면 (0, 0)이다."""
+    end = data.find(b"IEND", data.find(b"IDAT"))
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR" and end > 0:
         return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
     at = 2 if data[:2] == b"\xff\xd8" else len(data)
     while at + 9 <= len(data) and data[at] == 0xFF:
         marker = data[at + 1]
         if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+            if data.find(b"\xff\xd9", data.find(b"\xff\xda", at)) < 0:
+                break
             height, width = data[at + 5 : at + 7], data[at + 7 : at + 9]
             return int.from_bytes(width, "big"), int.from_bytes(height, "big")
         at += 2 + int.from_bytes(data[at + 2 : at + 4], "big")
@@ -256,10 +259,8 @@ def attachment(box, uid, wanted):
     if len(data) == most:
         return {"problem": "big"}
     try:
-        if encoding == b"base64":
-            data = base64.b64decode(data)
-        elif encoding == b"quoted-printable":
-            data = quopri.decodestring(data)
+        ways = {b"base64": base64.b64decode, b"quoted-printable": quopri.decodestring}
+        data = ways.get(encoding, bytes)(data)
         if len(data) > LIMITS[kind]:
             return {"problem": "big"}
         if kind == "text":

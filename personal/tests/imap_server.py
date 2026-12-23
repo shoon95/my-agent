@@ -41,9 +41,6 @@ class Handler(socketserver.StreamRequestHandler):
         self.send(b"* OK ready\r\n")
         while line := self.rfile.readline():
             tag, _, command = line.rstrip(b"\r\n").partition(b" ")
-            if literal := re.search(rb"\{(\d+)\}$", command):
-                self.send(b"+ go\r\n")
-                command += self.rfile.read(int(literal[1])) + self.rfile.readline()
             self.server.commands.append(command)
             if not (status := self.answer(command)):
                 return
