@@ -226,7 +226,7 @@ export function useThreadListScroll({
   // FlatList refuses a new callback after it mounts.
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
-      const topFirst = viewableItems.toSorted((a, b) => (b.index ?? 0) - (a.index ?? 0));
+      const topFirst = [...viewableItems].sort((a, b) => (b.index ?? 0) - (a.index ?? 0));
       // The top row is usually cut off by the header, so the one below it is being read.
       const item: ThreadItem<MobileMessage> | undefined = (topFirst[1] ?? topFirst[0])?.item;
       const message = item?.kind === "voiceChat" ? item.messages[0] : item?.message;
