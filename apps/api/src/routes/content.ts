@@ -29,6 +29,7 @@ import {
 } from "../content/artifacts.js";
 import { querySpaceSearch } from "../content/search.js";
 import { assertShownThread } from "../threads/chat-moved.js";
+import { listPendingApprovals } from "../threads/pending-approvals.js";
 import { listSpaceRuns } from "../threads/runs.js";
 import type { RouterContext } from "./context.js";
 
@@ -325,6 +326,9 @@ export function contentRoutes(ctx: RouterContext) {
           input.chats,
         ),
       })),
+      approvals: authed.runs.approvals.handler(({ context }) =>
+        listPendingApprovals(deps.prisma, context.actor),
+      ),
     },
   };
 }

@@ -524,6 +524,7 @@ msgstr "{count} meses"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "{count} más"
@@ -2487,6 +2488,7 @@ msgid "Approval settings…"
 msgstr "Configuración de aprobaciones…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -8592,6 +8594,7 @@ msgstr "caducado"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -11839,6 +11842,7 @@ msgstr "No se encontró una dirección IP de la red local. Conecta esta computad
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "Ya no está activo"
 
@@ -12251,6 +12255,7 @@ msgstr "Notas"
 msgid "Notes (optional)"
 msgstr "Notas (opcional)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "No hay nada esperando tu respuesta aquí."

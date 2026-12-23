@@ -14,6 +14,7 @@ import type { Actor, CardAnswer } from "@rakazo/contracts";
 import { FIRST_BOT_SPAWN_KEY, MAC_DEVICE_PREFIX, sendHasContent } from "@rakazo/contracts";
 import {
   CALL_CLIENT_NONCE_PREFIX,
+  CARD_NOT_WAITING_ERROR,
   ClientError,
   callClientNonce,
   QUEUE_HOLDING_RUN_STATUSES,
@@ -227,7 +228,7 @@ export function threadsRoutes(ctx: RouterContext) {
       });
     if (!answered) {
       throw new ORPCError("CONFLICT", {
-        message: "This prompt is no longer awaiting an answer",
+        message: CARD_NOT_WAITING_ERROR,
       });
     }
     if (firstBotIntroMethod) {

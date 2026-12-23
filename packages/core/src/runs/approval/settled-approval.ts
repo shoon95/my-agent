@@ -1,5 +1,8 @@
 import { CARD_TITLE_ESCAPED_CHARACTERS, isApprovalAskBlock } from "../action-approval.js";
 
+/** What answering a card that no longer waits says, such as one answered on another device. */
+export const CARD_NOT_WAITING_ERROR = "This prompt is no longer awaiting an answer";
+
 const CARD_TITLE_ESCAPE_RE = new RegExp(`\\\\(${CARD_TITLE_ESCAPED_CHARACTERS})`, "g");
 
 /** Plain-text title for a settled approval row: decodes Markdown escapes and drops prompt framing. */
