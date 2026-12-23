@@ -147,6 +147,13 @@ describePostgres("temporary chats (PostgreSQL)", () => {
       await createThreadMessageInTransaction(tx, input);
       await beforeCommit?.();
     });
+  /** 다른 연결이 잡은 잠금을 기다리는 연결 수. */
+  async function waitingForLock() {
+    const { rows } = await owner.query(
+      "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    );
+    return rows.length;
+  }
   /** 자리마다 하나씩, 임시 대화를 이만큼 차례로 연다. */
   async function openEach(count: number) {
     const ids: string[] = [];
@@ -246,18 +253,33 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     // 말이 저장되기 직전이라 아직 빈 대화로 보인다. 열기가 이 대화를 기다리게 된 뒤에 저장한다.
     await say(speaking!, async () => {
       opening = open().catch((error: unknown) => error);
-      await vi.waitFor(
-        async () => {
-          const { rows } = await owner.query(
-            "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-          );
-          expect(rows).toHaveLength(1);
-        },
-        { timeout: 4_000 },
-      );
+      await vi.waitFor(async () => expect(await waitingForLock()).toBe(1), { timeout: 4_000 });
     });
     expect(await opening).toMatchObject({ code: "TEMPORARY_CHAT_LIMIT" });
     expect(await openChats()).toEqual(chats);
+  });
+
+  it("says there is no such message when the main chat is cleared while it opens", async () => {
+    const place = { threadId: me.threadId, seq: 9_000, role: "bot", botId: me.botId, blocks: [] };
+    const { id } = await system.message.create({ data: place });
+    let opening: Promise<unknown> = Promise.resolve();
+    // 본 대화의 메시지를 지웠지만 아직 저장되지 않았다. 열기가 그것을 기다린다.
+    await system.$transaction(async (tx) => {
+      await tx.message.delete({ where: { id } });
+      opening = openTemporaryChat(system, me, id).catch((error: unknown) => error);
+      await vi.waitFor(async () => expect(await waitingForLock()).toBe(1), { timeout: 4_000 });
+    });
+    expect(await opening).toBeInstanceOf(IsolationError);
+    expect(await openChats()).toEqual([]);
+  });
+
+  it("starts over when the database stops it for crossing another lock", async () => {
+    const transaction = vi
+      .spyOn(system, "$transaction")
+      .mockRejectedValueOnce(Object.assign(new Error("deadlock"), { code: "P2034" }));
+    onTestFinished(() => transaction.mockRestore());
+    const { id } = await openTemporaryChat(system, me, anchorId);
+    expect(await openChats()).toEqual([id]);
   });
 
   it("deletes an expired chat with everything in it and changes no other row", async () => {

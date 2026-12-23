@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRouterClient } from "@orpc/server";
-import { LocalArtifactStore } from "@rakazo/adapters";
+import { LocalArtifactStore, readPublicTask } from "@rakazo/adapters";
 import type { MessageBlock } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
@@ -31,6 +31,7 @@ import { mountArtifactHttpRoutes } from "../content/artifact-routes.js";
 import { createOwnedArtifact } from "../content/artifacts.js";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { listPendingApprovals } from "./pending-approvals.js";
 import { sendThreadMessage } from "./thread-dispatch.js";
 import { reactToThreadMessage } from "./thread-reactions.js";
 import { resolveThreadTarget } from "./thread-target.js";
@@ -232,6 +233,25 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(await system.message.count({ where: { threadId: id } })).toBe(1);
     const list = () => threads.sideChats({ botId, temporary: true });
     expect(await list()).toHaveLength(1);
+    // 작업 번호로 읽는 답도 대화와 함께 사라진다. 승인 카드는 열려 있을 때도 목록에 없다.
+    const run = await system.run.findFirstOrThrow({ where: { threadId: id } });
+    await system.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+    const effect = { spaceId, runId: run.id, kind: "open_url", request: {} };
+    await system.externalEffect.create({
+      data: { ...effect, idempotencyKey: randomUUID(), status: "intended" },
+    });
+    const actions = ["allow", "deny"].map((id) => ({ id, label: id }));
+    const card = { kind: "ask", text: "Allow?", approvalEffectId: "effect", actions };
+    await system.message.create({
+      data: { threadId: id, seq: 1, role: "bot", botId, runId: run.id, blocks: [card] },
+    });
+    const cards = { prisma, env: { approvalCardKey: "test" } } as never;
+    const shown = () =>
+      runAsTenant(actor, async () => [
+        (await listPendingApprovals(cards, actor)).waiting.cards.length,
+        Boolean(await readPublicTask(prisma, { taskId: run.taskId, userId, spaceId })),
+      ]);
+    expect(await shown()).toEqual([0, true]);
 
     for (const ended of [
       { temporaryUntil: new Date() },
@@ -240,6 +260,7 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
       await mark(ended);
       await expect(resolve()).rejects.toBeInstanceOf(IsolationError);
       expect(await list()).toEqual([]);
+      expect(await shown()).toEqual([0, false]);
     }
   });
 
