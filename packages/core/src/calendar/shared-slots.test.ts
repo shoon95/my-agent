@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CalendarBusy } from "./shared-slots.js";
 import { pickSlots, requestedDays, sharedStarts } from "./shared-slots.js";
 
@@ -110,6 +110,21 @@ describe("sharedStarts", () => {
       });
     expect(iso(starts(1)[0]!.slice(-1))).toEqual(["2027-03-10T23:00:00.000Z"]);
     expect(iso(starts(2)[0]!.slice(-1))).toEqual(["2027-03-10T23:30:00.000Z"]);
+  });
+
+  it("works out a midnight once, however many all-day entries share it", () => {
+    const zoneReads = vi.spyOn(Intl, "DateTimeFormat");
+    const [none, one, two] = [0, 1, 2].map((count) => {
+      zoneReads.mockClear();
+      expect(seoulMorning(Array(count).fill(busy("2027-03-11T03:00Z", null, true)))).toHaveLength(
+        5,
+      );
+      return zoneReads.mock.calls.length;
+    }) as [number, number, number];
+    zoneReads.mockRestore();
+    // 자정은 첫 일정만 구한다. 둘째는 어느 날인지만 묻는다.
+    expect(two - one).toBeGreaterThan(0);
+    expect(two - one).toBeLessThan(one - none);
   });
 
   it("knows days of 23 and 25 hours, and midnights a clock change moves", () => {

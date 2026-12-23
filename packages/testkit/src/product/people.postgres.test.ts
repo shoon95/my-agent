@@ -8,8 +8,10 @@ import {
   databaseUrls,
   listPeople,
   MAX_OPEN_PERSON_INVITES,
+  prunePersonMatches,
   runAsSystem,
   runAsTenant,
+  setSpacePaused,
 } from "@rakazo/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
@@ -445,6 +447,8 @@ describePeople("people", () => {
       call(bea, "people/matchTimes", { id: match, round });
     const offer = (match: string, times: string[]) =>
       ask(bea, "people/offerMatch", { id: match, times });
+    const confirm = (match: string, time: string, who = ann) =>
+      ask(who, "people/confirmMatch", { id: match, time });
     const stop = (who: Person, match: string) => ask(who, "people/endMatch", { id: match });
     const seenBy = (who: Person) => ask(who, "people/matches");
     const block = (who: Person, from: string, to: string) =>
@@ -454,6 +458,12 @@ describePeople("people", () => {
         endsAt: `${to}:00+09:00`,
       });
     const codeOf = ({ text }: { text: string }) => JSON.parse(text).json.code;
+    /** 앞으로 한 달 동안 그 사람의 달력 화면에 나오는 것. */
+    const calendarOf = (who: Person) =>
+      call(who, "calendar/range", {
+        from: new Date(Date.now() - DAY).toISOString(),
+        to: new Date(Date.now() + 31 * DAY).toISOString(),
+      });
     /** 하루 상한이 다음 확인을 막지 않게 한다. */
     const forget = () => db.personMatch.deleteMany({ where: { requesterId: ann.userId } });
 
@@ -691,7 +701,13 @@ describePeople("people", () => {
         2,
       );
       expect([first.status, second.status].sort()).toEqual([200, 429]);
-      expect(await db.personMatch.count({ where: { requesterId: ann.userId } })).toBe(10);
+      const kept = () => db.personMatch.count({ where: { requesterId: ann.userId } });
+      expect(await kept()).toBe(11);
+      // 만료된 시각을 비우고 오래된 것을 지워도 하루 상한은 풀리지 않는다.
+      await prunePersonMatches(plain, new Date());
+      expect(await kept()).toBe(10);
+      const refused = first.status === 200 ? other : id;
+      expect(codeOf(await request(ann, { id: refused }))).toBe("MATCH_DAILY_LIMIT");
     });
 
     it("ends with the connection, and answers strangers as if nothing were there", async () => {
@@ -701,6 +717,7 @@ describePeople("people", () => {
           ask(who, "people/matchTimes", { id: match, round: 1 }),
           ask(who, "people/offerMatch", { id: match, times: [new Date().toISOString()] }),
           stop(who, match),
+          confirm(match, new Date().toISOString(), who),
         ]);
       await calendarOn(cee);
       const missing = await tries(cee, "missing", "missing");
@@ -713,8 +730,12 @@ describePeople("people", () => {
       await stop(ann, match);
 
       const last = await send();
-      expect((await offer(last, (await open(last)).times)).status).toBe(200);
+      const { times } = await open(last);
+      expect((await offer(last, times)).status).toBe(200);
+      // 받은 사람과 셋째 계정은 고른 시각을 알아도 잡지 못한다.
+      for (const who of [bea, cee]) expect(await confirm(last, times[0]!, who)).toEqual(missing[4]);
       await call(bea, "people/end", { id, block: true });
+      expect(await confirm(last, times[0]!)).toEqual(missing[4]);
       for (const who of [ann, bea]) {
         expect(await call(who, "people/matches")).toEqual([]);
         expect(await tries(who, last, id)).toEqual(missing);
@@ -747,11 +768,136 @@ describePeople("people", () => {
       expect((await offer(late, times)).status).toBe(200);
       expect(await call(ann, "people/matches")).toMatchObject([{ state: "offered", times }]);
       await expire();
+      expect(codeOf(await confirm(late, times[0]!))).toBe("MATCH_TIME_GONE");
       expect(await call(ann, "people/matches")).toMatchObject([{ state: "closed", times: [] }]);
       expect(await call(bea, "people/matches")).toEqual([]);
       expect((await request()).status).toBe(200);
       await stop(ann, late);
       expect(await call(ann, "people/matches")).toMatchObject([{ state: "waiting" }]);
+    });
+
+    it("puts one entry in each calendar, under the name its owner chose", async () => {
+      await block(ann, `${day(2)}T09:00`, `${day(2)}T10:00`);
+      await block(bea, `${day(2)}T10:00`, `${day(2)}T11:00`);
+      const match = await send();
+      const { times } = await open(match);
+      expect((await offer(match, times)).status).toBe(200);
+      const ok = { status: 200, text: '{"json":{"ok":true}}' };
+      const time = times[1]!;
+      const endsAt = new Date(Date.parse(time) + 60 * 60_000).toISOString();
+      // 두 창에서 동시에 눌러도 한 번만 생긴다.
+      const both = await whileRemoving(
+        (tx) => tx.personLink.update({ where: { id }, data: { status: "active" } }),
+        () => Promise.all([confirm(match, time), confirm(match, time)]),
+        2,
+      );
+      expect(both).toEqual([ok, ok]);
+      expect(await confirm(match, time)).toEqual(ok);
+
+      const secrets = [ann.userId, bea.userId, ann.spaceId, bea.spaceId, ann.email, bea.email];
+      for (const [who, other, title] of [
+        [ann, bea, "Theirs"],
+        [bea, ann, "Mine"],
+      ] as const) {
+        const entries = await calendarOf(who);
+        const added = entries.filter((entry) => entry.title !== "Private title");
+        expect(added).toMatchObject([{ title, startsAt: time, endsAt, status: "planned" }]);
+        expect(entries).toHaveLength(2);
+        const text = JSON.stringify(added);
+        const name = title === "Mine" ? "Theirs" : "Mine";
+        for (const secret of [name, other.userId, other.spaceId, other.email, match, id])
+          expect(text).not.toContain(secret);
+        const { text: seen } = await seenBy(who);
+        expect(JSON.parse(seen).json).toMatchObject([
+          { id: match, mine: who === ann, state: "booked", times: [time], expiresAt: endsAt },
+        ]);
+        for (const secret of [...secrets, "title", "Mine", "Theirs"])
+          expect(seen).not.toContain(secret);
+        // 잡은 뒤에는 거두거나 취소할 것이 없다.
+        expect(await stop(who, match)).toEqual(await stop(who, "missing"));
+      }
+      expect(await db.collectionRecord.count({ where: { spaceId: cee.spaceId } })).toBe(0);
+      expect(codeOf(await confirm(match, times[0]!))).toBe("MATCH_TIME_GONE");
+
+      // 약속이 끝날 때까지는 7일이 지나도 보이고, 끝나면 두 목록에서 모두 사라진다.
+      await db.personMatch.update({
+        where: { id: match },
+        data: { sentAt: new Date(Date.now() - 20 * DAY) },
+      });
+      for (const who of [ann, bea])
+        expect(await call(who, "people/matches")).toMatchObject([{ state: "booked" }]);
+      const expiresAt = new Date();
+      await db.personMatch.update({ where: { id: match }, data: { expiresAt } });
+      for (const who of [ann, bea]) expect(await call(who, "people/matches")).toEqual([]);
+
+      // 바로 다시 부탁할 수 있고, 끊으면 남은 약속이 목록에서만 사라지고 일정은 각자의 달력에 남는다.
+      await stop(ann, await send());
+      await db.personMatch.update({ where: { id: match }, data: { expiresAt: endsAt } });
+      await call(bea, "people/end", { id, block: true });
+      for (const who of [ann, bea]) {
+        expect(await call(who, "people/matches")).toEqual([]);
+        expect(await calendarOf(who)).toHaveLength(2);
+      }
+    });
+
+    it("says a time is gone in the same words, whoever's calendar keeps it from working", async () => {
+      const match = await send();
+      const { times } = await open(match);
+      const [time, other] = times as [string, string];
+      const unanswered = await confirm(match, time);
+      expect(codeOf(unanswered)).toBe("MATCH_TIME_GONE");
+      expect((await offer(match, [time])).status).toBe(200);
+      const offered = await seenBy(ann);
+      const refused = async (as = unanswered) => {
+        expect(await confirm(match, time)).toEqual(as);
+        expect(await seenBy(ann)).toEqual(offered);
+      };
+      const bookAt = async (who: Person, from: string) => {
+        const { recordId } = await call(who, "calendar/createEntry", {
+          title: "Private title",
+          startsAt: from,
+        });
+        return () => call(who, "calendar/deleteEntry", { recordId: recordId! });
+      };
+      for (const who of [ann, bea]) {
+        const remove = await bookAt(who, time);
+        await refused();
+        await remove();
+      }
+      const hoursOf = (who: Person, data: object) =>
+        db.personLinkSide.updateMany({ where: { userId: who.userId }, data });
+      await hoursOf(bea, { days: [] });
+      await refused();
+      await hoursOf(bea, { days: [0, 1, 2, 3, 4, 5, 6] });
+      await calendarOn(bea, []);
+      await refused();
+      await calendarOn(bea);
+      await hoursOf(bea, { spaceId: cee.spaceId });
+      await refused();
+      await hoursOf(bea, { spaceId: bea.spaceId });
+      await setSpacePaused(db, bea.spaceId, true);
+      await refused();
+      await setSpacePaused(db, bea.spaceId, false);
+      const turnOff = (deactivatedAt: Date | null) =>
+        db.user.update({ where: { id: bea.userId }, data: { deactivatedAt } });
+      await turnOff(new Date());
+      await refused();
+      await turnOff(null);
+
+      // 자기 달력의 사정은 자기에게만 알린다.
+      await calendarOn(ann, []);
+      expect(codeOf(await confirm(match, time))).toBe("MATCH_CALENDAR_OFF");
+      await calendarOn(ann);
+      await hoursOf(ann, { spaceId: bea.spaceId });
+      expect(codeOf(await confirm(match, time))).toBe("MATCH_SHARED_SPACE");
+      await hoursOf(ann, { spaceId: ann.spaceId });
+
+      // 마지막에 고른 것만 된다.
+      expect((await offer(match, [other])).status).toBe(200);
+      expect(await confirm(match, time)).toEqual(unanswered);
+      for (const who of [ann, bea]) expect(await calendarOf(who)).toEqual([]);
+      expect((await confirm(match, other)).status).toBe(200);
+      for (const who of [ann, bea]) expect(await calendarOf(who)).toHaveLength(1);
     });
 
     it.runIf(restricted)("hides a request from its sender's own database scope", async () => {

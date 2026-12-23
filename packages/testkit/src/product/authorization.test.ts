@@ -891,6 +891,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["people/requestMatch"],
       ["people/matchTimes", { id: "missing-match", round: 1 }],
       ["people/offerMatch"],
+      ["people/confirmMatch", { id: "missing-match", time: "2027-03-10T00:00:00.000Z" }],
       ["people/endMatch", { id: "missing-match" }],
       ["calendar/range", { from: "2026-06-01T00:00:00.000Z", to: "2026-06-30T00:00:00.000Z" }],
       ["calendar/createEntry", { title: "Test", startsAt: "2026-06-01T10:00:00.000Z" }],

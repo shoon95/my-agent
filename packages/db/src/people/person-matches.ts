@@ -1,12 +1,16 @@
 import { randomInt } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { MatchRefusal, MatchRequest, PersonMatch } from "@rakazo/contracts";
-import type { ClientErrorKind } from "@rakazo/core";
+import type { CalendarBusy, ClientErrorKind } from "@rakazo/core";
 import { ClientError, pickSlots, requestedDays, sharedStarts, wallClock } from "@rakazo/core";
+import { ensureCalendarCollection } from "../artifacts/calendar.js";
 import { readCalendarBusy } from "../artifacts/calendar-busy.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
-import { runAsSystem } from "../database/row-security.js";
-import { changePeople, connectionNotFound, lockLink } from "./person-links.js";
+import { runAsSystem, runAsTenant } from "../database/row-security.js";
+import { loadSpaceContentKeys } from "../encryption/content-encryption.js";
+import { SpacePausedError, spaceTakesWork } from "../spaces/spaces.js";
+import type { ThreadEvents } from "../threads/events.js";
+import { changePeople, connectionNotFound, FORGOTTEN_MATCH, lockLink } from "./person-links.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN_FOR_MS = 2 * DAY_MS;
@@ -57,6 +61,8 @@ async function readOwnBusy(
       throw refusal("FORBIDDEN", "Turn on Calendar first", "MATCH_CALENDAR_OFF");
     case "shared_space":
       throw refusal("FORBIDDEN", "Only a Space you use alone works", "MATCH_SHARED_SPACE");
+    case "space_paused":
+      throw new SpacePausedError();
     case "too_many":
       throw refusal(
         "UNPROCESSABLE_CONTENT",
@@ -121,9 +127,6 @@ export async function requestPersonMatch(
     const toThem = recent.filter((match) => match.recipientId === recipientId);
     if (recent.length >= MAX_DAILY || toThem.length >= MAX_DAILY_TO_ONE_PERSON)
       throw refusal("TOO_MANY_REQUESTS", "Try again tomorrow", "MATCH_DAILY_LIMIT");
-    await tx.personMatch.deleteMany({
-      where: { requesterId: userId, sentAt: { lt: new Date(now - KEPT_FOR_MS) } },
-    });
     await tx.personMatch.create({
       data: {
         linkId: id,
@@ -243,7 +246,110 @@ export async function offerPersonMatch(
   });
 }
 
-/** 보낸 사람은 취소하고, 받은 사람은 거절하거나 고른 것을 거둔다. */
+/** 누구의 어떤 사정인지 가르지 않는다. 갈라지면 보낸 사람이 상대의 사정을 안다. */
+const timeGone = () => refusal("CONFLICT", "That time no longer works", "MATCH_TIME_GONE");
+
+/** 이제 잡아야 하면 true, 같은 시각으로 이미 잡았으면 false. 답이 없는 것과 거절도 같은 오류다. */
+function needsBooking(
+  { status, offered, expiresAt }: { status: string; offered: Date[]; expiresAt: Date },
+  startsAt: Date,
+): boolean {
+  if (offered.some((time) => time.getTime() === startsAt.getTime())) {
+    if (status === "booked") return false;
+    if (status === "offered" && upcoming([startsAt]).length && upcoming([expiresAt]).length)
+      return true;
+  }
+  throw timeGone();
+}
+
+/**
+ * 보낸 사람이 고른 시각 하나를 눌러 두 사람의 달력에 한 건씩 넣는다. 받은 사람이 그 시각을 고른 것이 자기
+ * 달력에 넣어도 된다는 동의다. 두 일정과 요청의 상태는 한 트랜잭션이라 한쪽만 생기지 않는다.
+ */
+export async function confirmPersonMatch(
+  prisma: PrismaClient,
+  userId: string,
+  { id, time }: { id: string; time: string },
+  calendarForEveryone: boolean,
+  events: Pick<ThreadEvents, "publishSpaceChange"> | undefined,
+): Promise<void> {
+  const startsAt = new Date(time);
+  const own = {
+    where: { id, requesterId: userId, link: { status: "active" }, status: { not: "cancelled" } },
+    include: { link: { include: { sides: { orderBy: { userId: "asc" } } } } },
+  } satisfies Prisma.PersonMatchFindFirstArgs;
+  const look = () =>
+    runAsSystem("read a person's own request to confirm it", () =>
+      prisma.personMatch.findFirst(own),
+    );
+  const seen = await look();
+  const mine = seen?.link?.sides.find((side) => side.userId === userId);
+  const theirs = seen?.link?.sides.find((side) => side.userId === seen.recipientId);
+  if (!seen || !mine || !theirs) throw connectionNotFound();
+  if (!needsBooking(seen, startsAt)) return;
+
+  const { minutes } = seen;
+  const range = { from: startsAt, to: new Date(startsAt.getTime() + minutes * 60_000) };
+  const days = [[range.from.getTime(), range.to.getTime()]] as const;
+  const free = (hours: typeof mine, busy: CalendarBusy[]) =>
+    sharedStarts({ days, minutes, now: new Date(), people: [{ hours, busy }] })[0]!.length > 0;
+  const canMeet = async (db: PrismaClient | Tx, side: typeof mine) => {
+    const read = await readCalendarBusy(db, side, range, calendarForEveryone);
+    return "busy" in read && free(side, read.busy);
+  };
+  // 잠그기 전에 읽는다. 내 달력이 안 되거나 그사이 연결, 요청, 설정이 바뀌었으면 상대의 달력은 읽지 않는다.
+  const works =
+    free(mine, await readOwnBusy(prisma, mine, range, calendarForEveryone)) &&
+    isDeepStrictEqual(await look(), seen) &&
+    (await canMeet(prisma, theirs));
+  /** 공간마다 일정을 넣을 달력. 두 달력이 모두 비었을 때만 채우고, 없으면 아래에서 잡지 않는다. */
+  const calendars = new Map<string, string>();
+  for (const { userId, spaceId } of works ? [mine, theirs] : []) {
+    const owner = { userId, spaceId };
+    const calendar = await runAsTenant(owner, () => ensureCalendarCollection(prisma, owner, null));
+    await loadSpaceContentKeys(prisma, spaceId);
+    calendars.set(spaceId, calendar.id);
+  }
+
+  const booked = await changePeople(prisma, "book a shared time in both calendars", async (tx) => {
+    // 두 사람 가운데 한 명이라도 겹치는 확정은 한 줄로 선다. 넣을 수 있을 때만 선다. 안 되는 시각을 눌러도
+    // 서면, 기다린 시간으로 상대가 다른 사람과 약속을 잡는 때를 안다.
+    for (const person of works ? [userId, theirs.userId].sort() : [])
+      await tx.$queryRaw`
+        SELECT pg_advisory_xact_lock(hashtextextended(${`person-booking:${person}`}, 0))::text AS "lock"`;
+    // 공간을 멈추거나 지우는 일은 여기부터 기다린다. 이미 멈췄는지는 아래에서 달력을 다시 읽을 때 본다.
+    for (const spaceId of [...calendars.keys()].sort()) await spaceTakesWork(tx, spaceId);
+    // 일정을 넣으면 사용자 행도 잠긴다. 계정 지우기는 사용자, 연결 차례로 잠그므로 같은 차례로 먼저 잠근다.
+    await tx.$queryRaw`
+      SELECT 1 FROM "user" WHERE id IN (${userId}, ${theirs.userId}) ORDER BY id FOR KEY SHARE`;
+    await lockMatch(tx, userId, id);
+    const match = await tx.personMatch.findFirst(own);
+    if (!match) throw connectionNotFound();
+    // 겹쳐 누른 앞의 것이 방금 잡았으면, 그 일정 때문에 바쁘게 읽었어도 성공이다.
+    if (!needsBooking(match, startsAt)) return [];
+    const sides = match.link!.sides;
+    for (const side of sides) {
+      const { userId, spaceId, label } = side;
+      const collectionId = calendars.get(spaceId);
+      // 잠그는 사이에 생긴 약속, 바꾼 요일과 시간, 멈춘 공간, 꺼진 계정이 모두 여기서 걸린다.
+      if (!collectionId || !(await canMeet(tx, side))) throw timeGone();
+      // 제목은 이 달력의 주인이 상대에게 붙인 이름이다. 상대가 쓴 글이나 상대의 번호는 넣지 않는다.
+      const values = { title: label, status: "planned" };
+      const when = { startsAt, endsAt: range.to };
+      await tx.collectionRecord.create({
+        data: { spaceId, collectionId, values, ...when, createdByUserId: userId },
+      });
+    }
+    await tx.personMatch.update({
+      where: { id },
+      data: { status: "booked", slots: [], offered: [startsAt], expiresAt: range.to },
+    });
+    return sides;
+  });
+  for (const { spaceId } of booked) await events?.publishSpaceChange?.(spaceId, "collections");
+}
+
+/** 보낸 사람은 취소하고, 받은 사람은 거절하거나 고른 것을 거둔다. 잡은 것은 끝낼 수 없다. */
 export async function endPersonMatch(
   prisma: PrismaClient,
   userId: string,
@@ -254,7 +360,10 @@ export async function endPersonMatch(
     const match = await tx.personMatch.findFirst({
       where: {
         id,
-        OR: [{ requesterId: userId, status: { not: "cancelled" } }, answerable(userId)],
+        OR: [
+          { requesterId: userId, status: { notIn: ["cancelled", "booked"] } },
+          answerable(userId),
+        ],
       },
     });
     if (!match) throw connectionNotFound();
@@ -287,14 +396,25 @@ export async function listPersonMatches(
     },
     orderBy: { sentAt: "desc" },
   } as const;
-  const received = await prisma.personMatch.findMany({ where: answerable(userId), ...query });
+  const linkId = { not: null };
+  /** 잡은 약속은 보낸 지 7일이 지나도 끝날 때까지 두 사람에게 보인다. */
+  const booked = { status: "booked", expiresAt: { gt: new Date() } };
+  const received = await prisma.personMatch.findMany({
+    where: { OR: [answerable(userId), { recipientId: userId, linkId, ...booked }] },
+    ...query,
+  });
   const sent = await runAsSystem("read what became of a person's own requests", () =>
     prisma.personMatch.findMany({
       where: {
         requesterId: userId,
-        linkId: { not: null },
-        status: { not: "cancelled" },
-        sentAt: { gt: new Date(Date.now() - KEPT_FOR_MS) },
+        linkId,
+        OR: [
+          booked,
+          {
+            status: { notIn: ["cancelled", "booked"] },
+            sentAt: { gt: new Date(Date.now() - KEPT_FOR_MS) },
+          },
+        ],
       },
       ...query,
     }),
@@ -302,7 +422,9 @@ export async function listPersonMatches(
   return [...received, ...sent].map((match): PersonMatch => {
     const { id, fromDay, days, minutes, status, expiresAt } = match;
     const open = expiresAt.getTime() > Date.now();
-    const times = open && status === "offered" ? upcoming(match.offered) : [];
+    const booked = status === "booked";
+    const chosen = open && status === "offered" ? upcoming(match.offered) : [];
+    const times = booked ? match.offered : chosen;
     // 거절한 것은 만료될 때까지 답이 없는 것과 같다. 고른 시각이 모두 지난 것은 다시 고를 수 있다.
     const waiting = open && ["sent", "offered", "declined"].includes(status);
     return {
@@ -313,8 +435,30 @@ export async function listPersonMatches(
       days,
       minutes,
       expiresAt: expiresAt.toISOString(),
-      state: times.length ? "offered" : waiting ? "waiting" : "closed",
+      state: booked ? "booked" : times.length ? "offered" : waiting ? "waiting" : "closed",
       times: times.map((time) => time.toISOString()),
     };
+  });
+}
+
+/**
+ * 만료된 요청의 시각을 비운다. 행은 하루 상한을 세려고 남기고, 보낸 지 7일이 지나면 지운다. 잡은 약속은
+ * 끝날 때 만료되고, 그때부터 아무 목록에도 없으므로 언제였는지까지 비운다.
+ */
+export function prunePersonMatches(prisma: PrismaClient, now: Date): Promise<number> {
+  return runAsSystem("prune requests for a shared time", async () => {
+    const expired = { expiresAt: { lte: now } };
+    await prisma.personMatch.updateMany({
+      where: { ...expired, status: "booked", offered: { isEmpty: false } },
+      data: FORGOTTEN_MATCH,
+    });
+    await prisma.personMatch.updateMany({
+      where: { ...expired, OR: [{ slots: { isEmpty: false } }, { offered: { isEmpty: false } }] },
+      data: { slots: [], offered: [] },
+    });
+    const { count } = await prisma.personMatch.deleteMany({
+      where: { ...expired, sentAt: { lt: new Date(now.getTime() - KEPT_FOR_MS) } },
+    });
+    return count;
   });
 }
