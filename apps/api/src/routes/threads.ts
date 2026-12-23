@@ -28,6 +28,7 @@ import {
   canViewBot,
   createExternalConversationRepos,
   createThreadMessageInTransaction,
+  endedTemporaryChatWhere,
   IsolationError,
   isUniqueViolation,
   loadMessageAuthor,
@@ -244,7 +245,11 @@ export function threadsRoutes(ctx: RouterContext) {
       sideChats: authed.threads.sideChats.handler(async ({ context: { actor }, input }) => {
         const { threadId } = await resolveThreadTarget(deps.prisma, actor, input);
         const chats = await deps.prisma.thread.findMany({
-          where: { memberUserId: actor.userId, sideChatOfMessage: { threadId } },
+          where: {
+            memberUserId: actor.userId,
+            sideChatOfMessage: { threadId },
+            NOT: endedTemporaryChatWhere(),
+          },
           select: {
             id: true,
             sideChatOfMessageId: true,

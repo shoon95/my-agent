@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createRouterClient } from "@orpc/server";
+import { ClientError } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   asSystem,
@@ -154,5 +155,62 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(cleared.cancelledRunIds).toHaveLength(1);
     expect(await system.thread.findUnique({ where: { id: side.id } })).toBeNull();
     expect(await system.message.count({ where: { threadId: side.id } })).toBe(0);
+  });
+
+  it("keeps files out of a temporary chat and hides it once it ends", async () => {
+    const { spaceId, userId, botId, threadId } = identity;
+    const actor = { userId, spaceId, email: "btw@example.test", isDeploymentOwner: false };
+    const anchor = await system.message.create({
+      data: { threadId, seq: 0, role: "bot", botId, blocks: [{ kind: "text", text: "Hello" }] },
+    });
+    const router = createRouter({
+      prisma,
+      env: { webOrigin: "http://localhost:5173", defaultProvider: "fake", defaultModel: "fake" },
+    } as unknown as RouterDeps);
+    const { threads } = createRouterClient(router, { context: { actor } });
+    const { id } = await threads.startSideChat({ botId, messageId: anchor.id });
+    const target = { botId, sideThreadId: id };
+    const mark = (data: { temporaryUntil?: Date; temporaryClosedAt?: Date }) =>
+      system.thread.update({ where: { id }, data });
+    const inAnHour = new Date(Date.now() + 3_600_000);
+    await mark({ temporaryUntil: inAnHour });
+
+    const file = await runAsTenant(actor, () =>
+      createOwnedArtifact(
+        { prisma, artifacts: { put: async () => ({ id: randomUUID() }) } as never },
+        actor,
+        {
+          botId,
+          name: "notes.txt",
+          mimeType: "text/plain",
+          contentBase64: Buffer.from("notes").toString("base64"),
+        },
+      ),
+    );
+    const resolve = () => runAsTenant(actor, () => resolveThreadTarget(prisma, actor, target));
+    const resolved = await resolve();
+    const jobs = { enqueue: async () => {}, enqueueIn: async () => {} } as never;
+    const send = (artifactIds?: string[]) =>
+      runAsTenant(actor, () =>
+        sendThreadMessage(
+          { prisma, jobs, sandbox: {} as never, events: { notify: async () => {} } as never },
+          actor,
+          resolved,
+          { text: "What is an SLA?", artifactIds, clientNonce: randomUUID() },
+        ),
+      );
+    await expect(send([file.id])).rejects.toBeInstanceOf(ClientError);
+    await send();
+    expect(await system.message.count({ where: { threadId: id } })).toBe(1);
+    expect(await threads.sideChats({ botId })).toHaveLength(1);
+
+    for (const ended of [
+      { temporaryUntil: new Date() },
+      { temporaryUntil: inAnHour, temporaryClosedAt: new Date() },
+    ]) {
+      await mark(ended);
+      await expect(resolve()).rejects.toBeInstanceOf(IsolationError);
+      expect(await threads.sideChats({ botId })).toEqual([]);
+    }
   });
 });

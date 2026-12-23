@@ -6,6 +6,7 @@ import {
   connectionIn,
   createGroupRepos,
   createRepos,
+  endedTemporaryChatWhere,
   IsolationError,
   lockSpaceGroup,
 } from "@rakazo/db";
@@ -163,6 +164,7 @@ export async function resolveThreadTarget(
           spaceId: actor.spaceId,
           memberUserId: actor.userId,
           sideChatOfMessage: { threadId: bot.thread.id },
+          NOT: endedTemporaryChatWhere(),
         },
       });
       if (!thread) throw new IsolationError();
