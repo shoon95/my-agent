@@ -671,6 +671,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 role={message.role}
                 received={!outgoing}
                 text={caption}
+                sentAt={message.createdAt}
                 tokens={tokens}
                 colorScheme={colorScheme}
                 streaming={message.id.startsWith("progress:")}

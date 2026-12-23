@@ -76,9 +76,9 @@ another owner's bot connection when someone else started the run or outside cont
 ## Spending limit
 
 Once a bot can pay, with a card in the Vault or a connected wallet, **Settings → Approvals** also
-shows a **Spending limit**: an amount, in US dollars, euros, pounds or shekels, that resets every
-day, week or month, or never. Days and months follow your timezone; weeks start on Monday. It
-covers every bot and space on your account, and only you can change it.
+shows a **Spending limit**: an amount, in US dollars, euros, pounds, shekels or Korean won, that
+resets every day, week or month, or never. Days and months follow your timezone; weeks start on
+Monday. It covers every bot and space on your account, and only you can change it.
 
 Every payment counts against it, in every mode: a checkout's pay button at the total the page shows,
 or the amount the button names if that is more, and a wallet purchase at its exact amount. A pay button counts when the bot's page browser recognizes
