@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
 import { asSystem, runAsSystem, runAsTenant } from "../database/row-security.js";
@@ -453,6 +453,18 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         expect(await entries()).toBe(2);
         expect(changed).toHaveLength(2);
       });
+    });
+
+    it("reads only one's own calendar when the answer runs out meanwhile", async () => {
+      const expiresAt = new Date(Date.now() + 60_000);
+      await setMatch({ expiresAt });
+      afterCalendar = async () => vi.useFakeTimers({ now: expiresAt, toFake: ["Date"] });
+      try {
+        await expect(book()).rejects.toMatchObject(gone);
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(calendars).toEqual([ann!.spaceId]);
     });
 
     it("reads the other calendar only when one's own is free, with one answer for both", async () => {

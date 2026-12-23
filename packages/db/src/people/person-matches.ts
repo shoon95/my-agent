@@ -308,10 +308,12 @@ export async function confirmPersonMatch(
     const read = await readCalendarBusy(db, side, range, calendarForEveryone);
     return "busy" in read && free(side, read.busy);
   };
-  // 잠그기 전에 읽는다. 내 달력이 안 되거나 그사이 연결, 요청, 설정이 바뀌었으면 상대의 달력은 읽지 않는다.
+  // 잠그기 전에 읽는다. 내 달력이 안 되거나 그사이 연결, 요청, 설정이 바뀌거나 기한이 지났으면 상대의
+  // 달력은 읽지 않는다.
   const works =
     free(mine, await readOwnBusy(prisma, mine, range, calendarForEveryone)) &&
     isDeepStrictEqual(await look(), seen) &&
+    needsBooking(seen, startsAt) &&
     (await canMeet(prisma, theirs));
   /** 공간마다 일정을 넣을 달력. 두 달력이 모두 비었을 때만 채우고, 없으면 아래에서 잡지 않는다. */
   const calendars = new Map<string, string>();
