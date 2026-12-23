@@ -69,12 +69,23 @@ async function readOwnBusy(
   }
 }
 
-/** 상대의 달력과 계정은 읽지 않는다. 답과 걸리는 시간이 상대에 따라 달라지지 않는다. */
+/** 이어진 사람마다 `userId`가 정한 이름과 시간. */
+export const connectedPeople = (db: Pick<Tx, "personLinkSide">, userId: string) =>
+  db.personLinkSide.findMany({
+    where: { userId, link: { status: "active" } },
+    orderBy: { linkId: "asc" },
+  });
+
+/**
+ * 상대의 달력과 계정은 읽지 않는다. 답과 걸리는 시간이 상대에 따라 달라지지 않는다. `stopped`는 봇이 보낼 때만
+ * 준다. 저장하기 바로 앞의 설정을 보고, 보내지 않을 까닭이 있으면 그 `code`를 돌려준다.
+ */
 export async function requestPersonMatch(
   prisma: PrismaClient,
   userId: string,
   { id, fromDay, days: count, minutes }: MatchRequest,
   calendarForEveryone: boolean,
+  stopped?: (people: Awaited<ReturnType<typeof connectedPeople>>) => string | undefined,
 ): Promise<void> {
   const side = await prisma.personLinkSide.findFirst({
     where: { linkId: id, userId, link: { status: "active" } },
@@ -93,6 +104,9 @@ export async function requestPersonMatch(
     // 서로 다른 사람에게 동시에 보내도 계정 전체의 상한을 넘지 않게 한 줄로 세운다.
     await tx.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(${`person-match:${userId}`}, 0))::text AS "lock"`;
+    // 설정을 바꾸는 쪽도 연결부터 잠그므로, 여기서 본 이 사람의 이름과 시간은 저장할 때까지 그대로다.
+    const why = stopped?.(await connectedPeople(tx, userId));
+    if (why) throw new ClientError("CONFLICT", "This changed after it was approved", why);
     const open = await tx.personMatch.findMany({
       where: {
         linkId: id,

@@ -1,6 +1,6 @@
 import { canAskForDays, errorCode, personNameLine, roomToMeet } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { requestPersonMatch } from "@rakazo/db";
+import { connectedPeople, requestPersonMatch } from "@rakazo/db";
 import { z } from "zod";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
 import { ownPrivateRun } from "../personal-calendar/native-calendar.js";
@@ -9,17 +9,13 @@ import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
 import type { ToolRequest } from "../runs/tools/run-tool-request.js";
 import { refusal } from "../runs/turn/tool-refusal.js";
 import { cardName } from "../tools/fleet/fleet-fields.js";
+import type { SharedTimeRefusal } from "./shared-time.prompt.js";
 import {
-  HOURS_CHANGED,
-  NO_TIME_TO_MEET,
-  NOW_TELLING,
-  notConnected,
   SHARED_TIME_ARGS_ERROR,
   SHARED_TIME_NOT_ALLOWED,
   SHARED_TIME_REFUSALS,
   SHARED_TIME_SENT,
   SHARED_TIME_UNAVAILABLE,
-  sameName,
 } from "./shared-time.prompt.js";
 import { REQUEST_SHARED_TIME, sharedTimeArgs } from "./shared-time.tool-definition.js";
 
@@ -34,13 +30,6 @@ const approvedArgs = sharedTimeArgs.extend({
   hours: z.string(),
   told: z.boolean(),
 });
-
-/** 이어진 사람. 이름은 내가 붙인 것만 쓴다. 상대가 정하는 계정 이름은 봇에게 주지 않는다. */
-const connectedPeople = (prisma: PrismaClient, userId: string) =>
-  prisma.personLinkSide.findMany({
-    where: { userId, link: { status: "active" } },
-    orderBy: { linkId: "asc" },
-  });
 
 type Side = Awaited<ReturnType<typeof connectedPeople>>[number];
 /** 요일을 고른 차례는 상관없다. */
@@ -71,14 +60,33 @@ export async function sharedTimeAvailable(
 
 const nameKey = (name: string) => personNameLine(name).normalize("NFC").toLowerCase();
 
+/** 내가 이 이름을 붙인 한 사람. 상대가 정한 계정 이름으로는 찾지 않는다. */
+function onePerson(people: Side[], name: string): Side | "NOT_FOUND" | "SAME_NAME" {
+  const [person, another] = people.filter(({ label }) => nameKey(label) === nameKey(name));
+  return another ? "SAME_NAME" : (person ?? "NOT_FOUND");
+}
+
+type Time = { refused?: SharedTimeRefusal; telling?: boolean };
 /** 본인의 날과 시간만 보고 아는 까닭. 카드를 띄우기 전과 누른 뒤에 똑같이 본다. */
-function checkTime({ from_day: fromDay, days, minutes }: Asked, side: Side) {
+function checkTime({ from_day: fromDay, days, minutes }: Asked, side: Side): Time {
   const now = new Date();
   const match = { fromDay, days, minutes };
-  if (!canAskForDays(match, side.timeZone, now))
-    return { refused: SHARED_TIME_REFUSALS.BAD_REQUEST };
+  if (!canAskForDays(match, side.timeZone, now)) return { refused: "BAD_REQUEST" };
   const room = roomToMeet(match, side, now);
-  return { refused: room === "none" ? NO_TIME_TO_MEET : undefined, telling: room === "few" };
+  return room === "none" ? { refused: "NO_TIME" } : { telling: room === "few" };
+}
+
+/** 카드에 적힌 것과 달라져 보내지 않을 까닭. */
+export function changedSinceCard(
+  approved: z.infer<typeof approvedArgs>,
+  people: Side[],
+): SharedTimeRefusal | undefined {
+  const person = onePerson(people, approved.person);
+  if (typeof person === "string") return person;
+  if (person.linkId !== approved.connection) return "NOT_FOUND";
+  if (hoursKey(person) !== approved.hours) return "HOURS_CHANGED";
+  const { refused, telling } = checkTime(approved, person);
+  return refused ?? (telling && !approved.told ? "NOW_TELLING" : undefined);
 }
 
 /** 카드를 띄우기 전에 누구에게 가는지 정한다. 서버가 거절할 까닭은 누른 뒤에만 알 수 있다. */
@@ -93,14 +101,12 @@ export async function prepareSharedTime(
   if (!(await readByOwnerOnly(ctx.deps.prisma, ctx.run)))
     return refusal("shared_time_unavailable", SHARED_TIME_UNAVAILABLE);
   const people = await connectedPeople(ctx.deps.prisma, ctx.run.userId);
-  const [person, another] = people.filter(
-    ({ label }) => nameKey(label) === nameKey(parsed.data.person),
-  );
-  if (!person) return refusal("shared_time_person", notConnected(people.map(({ label }) => label)));
-  if (another) return refusal("shared_time_same_name", sameName(person.label));
+  const person = onePerson(people, parsed.data.person);
+  if (typeof person === "string")
+    return refusal("shared_time_person", SHARED_TIME_REFUSALS[person]);
   const asked = { ...parsed.data, person: person.label };
   const { refused, telling = false } = checkTime(asked, person);
-  if (refused) return refusal("shared_time_days", refused);
+  if (refused) return refusal("shared_time_days", SHARED_TIME_REFUSALS[refused]);
   request.args = { ...asked, connection: person.linkId, hours: hoursKey(person), told: telling };
   request.effectRequest = request.args;
   request.fleetSummary = sharedTimeCard(asked, person, telling);
@@ -145,26 +151,17 @@ export const requestSharedTime: ToolHandler = async (ctx, call) => {
   if (!approved.success || !call.claimedEffect || call.bypassApproval)
     return call.finish({ error: SHARED_TIME_NOT_ALLOWED });
   const { prisma, deploymentLabs = [] } = ctx.deps;
-  const { userId } = ctx.run;
-  // 다른 사람도 보는 대화가 됐으면 이어진 사람의 이름도 적지 않는다.
   if (!(await readByOwnerOnly(prisma, ctx.run)))
     return call.finish({ error: SHARED_TIME_UNAVAILABLE });
-  const { connection, person, from_day: fromDay, days, minutes, hours, told } = approved.data;
-  const people = await connectedPeople(prisma, userId);
-  const gone = { error: notConnected(people.map(({ label }) => label)) };
-  const side = people.find(({ linkId, label }) => linkId === connection && label === person);
-  if (!side) return call.finish(gone);
-  if (hoursKey(side) !== hours) return call.finish({ error: HOURS_CHANGED });
-  const { refused, telling } = checkTime(approved.data, side);
-  if (refused) return call.finish({ error: refused });
-  if (telling && !told) return call.finish({ error: NOW_TELLING });
+  const { connection: id, from_day: fromDay, days, minutes } = approved.data;
+  const match = { id, fromDay, days, minutes };
+  const calendarOn = deploymentLabs.includes("calendar");
   try {
-    const match = { id: connection, fromDay, days, minutes };
-    await requestPersonMatch(prisma, userId, match, deploymentLabs.includes("calendar"));
+    await requestPersonMatch(prisma, ctx.run.userId, match, calendarOn, (people) =>
+      changedSinceCard(approved.data, people),
+    );
   } catch (error) {
-    const code = errorCode(error);
-    if (code === "NOT_FOUND") return call.finish(gone);
-    const why = SHARED_TIME_REFUSALS[code as keyof typeof SHARED_TIME_REFUSALS];
+    const why = SHARED_TIME_REFUSALS[errorCode(error) as SharedTimeRefusal];
     if (!why) throw error;
     return call.finish({ error: why });
   }

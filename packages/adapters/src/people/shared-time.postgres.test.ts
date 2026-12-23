@@ -290,10 +290,12 @@ describe.skipIf(!url)("asking a connected person through a bot (PostgreSQL)", ()
     ]);
     expect(seen[0]!.results).toEqual([
       { error: expect.stringContaining("no time to meet") },
-      { error: expect.stringContaining('Connected people: ["Bea"]') },
+      { error: expect.stringContaining("not someone the user is connected to") },
       { error: expect.stringContaining("30, 60, 90 or 120") },
       { error: expect.stringContaining("too far ahead") },
     ]);
+    // 부르지 않은 사람의 이름은 알려 주지 않는다.
+    expect(JSON.stringify(seen[0]!.results)).not.toContain("Bea");
     await system.personLink.update({ ...cees, data: { status: "active" } });
     await label(links.cee, "BEA");
     const second = await say([wanted]);
@@ -306,6 +308,11 @@ describe.skipIf(!url)("asking a connected person through a bot (PostgreSQL)", ()
       "the name moved to someone else",
       () => label(links.bea, "B").then(() => label(links.cee, "Bea")),
       "not someone the user is connected to",
+    ],
+    [
+      "someone else got the same name",
+      () => label(links.cee, "BEA"),
+      "More than one connected person",
     ],
     [
       "the last connection ended",
@@ -347,9 +354,43 @@ describe.skipIf(!url)("asking a connected person through a bot (PostgreSQL)", ()
     expect(seen.at(-1)!.results).toEqual(
       asks.map(() => ({ error: expect.stringContaining(told) })),
     );
+    expect(JSON.stringify(seen.at(-1)!.results)).not.toMatch(/Bea|BEA|Cee/);
     const run = await system.run.findUniqueOrThrow({ where: { id: runId } });
     expect(run.status).toBe("completed");
   });
+
+  it.each([
+    ["the hours", { startMinute: 540 }, "changed the days or hours"],
+    ["the name", { label: "B" }, "not someone the user is connected to"],
+  ])(
+    "sends to nobody if %s change while the request waits to be saved",
+    async (_, change, told) => {
+      const runId = await say([wanted]);
+      let pressed: Promise<boolean> | undefined;
+      // 설정을 저장하는 앱처럼 연결을 먼저 잠그고, 부탁이 그 잠금에서 기다릴 때 저장을 끝낸다.
+      await system.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM person_links WHERE id = ${links.bea} FOR UPDATE`;
+          const linkId_userId = { linkId: links.bea, userId: ann!.userId };
+          await tx.personLinkSide.update({ where: { linkId_userId }, data: change });
+          pressed = press(runId, "allow");
+          await vi.waitFor(
+            async () => {
+              const waiting = await system.$queryRaw<unknown[]>`
+              SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+              AND wait_event_type = 'Lock' AND query LIKE '%person_links%'`;
+              expect(waiting).toHaveLength(1);
+            },
+            { timeout: 20_000, interval: 50 },
+          );
+        },
+        { timeout: 30_000 },
+      );
+      expect(await pressed).toBe(true);
+      expect(await sent()).toEqual([]);
+      expect(seen.at(-1)!.results).toEqual([{ error: expect.stringContaining(told) }]);
+    },
+  );
 
   it("answers the same whoever has the unfinished request", async () => {
     const waiting = async (from: Person, to: Person) => {
