@@ -131,17 +131,19 @@ it("still knows which targets only the private notes in the saved prompt named",
     const to = ["sam", "ned", "ann", "lee"].map((name) => `${name}@mail.example`);
     return outsideOnlyTargets({ to }, { ownerWords: ["Ask ann@mail.example"], outsideText });
   };
-  const read = (readOutside?: true) => {
+  const read = (notesInPrompt?: true) => {
     const blob = JSON.parse(checkpoint("destination.write"));
     const earlier = { role: "user", content: "Ask lee@mail.example", rakazoHistory: true };
     blob.messages.unshift(earlier, { role: "user", content: prompt });
     const ctx = Object.assign(fixture([tool("destination.write")]), { deps: { runLease: {} } });
     ctx.state.outsideText = "";
-    restoreTurnCheckpointEffects(ctx, JSON.stringify({ ...blob, readOutside }), model);
+    const turn = JSON.stringify({ ...blob, readOutside: true, notesInPrompt });
+    restoreTurnCheckpointEffects(ctx, turn, model);
     return targets(ctx.state.outsideText);
   };
   expect(read(true)).toEqual(["sam@mail.example", "ned@mail.example"]);
   expect(read(true)).toEqual(targets(appendOutsideText("", data)));
+  // A turn that only read a page carried its own memory there.
   expect(read()).toEqual([]);
 });
 

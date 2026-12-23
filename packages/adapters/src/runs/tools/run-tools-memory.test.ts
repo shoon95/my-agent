@@ -931,6 +931,7 @@ describe("semantic memory answers", () => {
     bot: { id: "bot-1" },
     thread: { id: "thread-1", historyCompactedUpToSeq: null },
     context: {},
+    deps: {},
     state: {},
     memory: { semantic, scope: "isolated" },
   });

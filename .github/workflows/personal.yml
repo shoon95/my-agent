@@ -94,4 +94,4 @@ jobs:
           pnpm --filter @rakazo/db migrate
           pnpm exec vitest run --maxWorkers 1 apps/api/src/auth/first-account.postgres.test.ts
           pnpm exec vitest run --maxWorkers 1 apps/api/src/account/main-bot.postgres.test.ts packages/adapters/src/runs/turn/personal-context.postgres.test.ts
-          MCP_ALLOW_PRIVATE_ENDPOINT=true pnpm exec vitest run --maxWorkers 1 packages/testkit/src/runtime/personal-context.postgres.test.ts
+          MCP_ALLOW_PRIVATE_ENDPOINT=true pnpm exec vitest run --maxWorkers 1 packages/testkit/src/runtime/personal-context.postgres.test.ts packages/testkit/src/runtime/outside-words-kept.postgres.test.ts

@@ -184,8 +184,8 @@ describe.skipIf(!databaseAvailable)("private assistant context", () => {
       expect(JSON.stringify(kept)).toContain("represents");
       expect(notesIn(kept)).toEqual([]);
       const marked = kept.filter(({ toolHistory }) => JSON.parse(toolHistory!).readOutside);
-      // The resumed turn marked both its approval card and its reply.
-      expect(marked.map((row) => row.runId)).toEqual([own.run.id, runId, runId]);
+      // The resumed turn marked both its approval card and its reply; the webhook brought its own.
+      expect(marked.map((row) => row.runId)).toEqual([own.run.id, runId, runId, hook.run.id]);
       const effects = await prisma.externalEffect.findMany({ where: { runId } });
       expect(effects.map((effect) => effect.kind)).toEqual(["schedule_create"]);
       expect(notesIn(effects)).toEqual([]);

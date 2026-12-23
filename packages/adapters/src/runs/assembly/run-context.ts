@@ -254,6 +254,8 @@ export interface RunState {
    * content named (see outsideOnlyTargets).
    */
   outsideText: string;
+  /** This turn's prompt carries the private assistant's notes, which a resumed turn reads again. */
+  notesInPrompt?: true;
   /**
    * The instructions this attempt's model works from: the attempt-start snapshot its prompt
    * was built with, restored from the turn checkpoint on resume, and advanced only after a
@@ -543,13 +545,15 @@ export async function isRunTaintedBeyondOwnComputer(ctx: RunContext) {
 
 /**
  * Fresh outside input applies the existing action protections for this run, and its text is kept
- * so Auto Review can tell which targets of a later call only it named.
+ * so Auto Review can tell which targets of a later call only it named. Every message the run
+ * writes from here on says so too, however the turn ends, unless it is the bot's `ownWork`.
  */
 export async function markReadOutsideContent(
   ctx: RunContext,
   content?: unknown,
-  from?: { ownComputer: boolean },
+  from?: { ownComputer: boolean; ownWork?: boolean },
 ) {
+  if (!from?.ownWork && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
   ctx.state.tainted = true;
   if (!from?.ownComputer) ctx.state.taintedBeyondOwnComputer = true;
   if (content !== undefined)
@@ -639,6 +643,7 @@ export async function saveTurnCheckpoint(
   saved.effectOccurrences = effects.occurrences;
   saved.ownInstructionsBaseline = ctx.state.ownInstructionsBaseline;
   saved.readOutside = deps.runLease?.readOutside;
+  saved.notesInPrompt = ctx.state.notesInPrompt;
   if (reply) saved.reply = reply;
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
@@ -697,10 +702,11 @@ export function restoreTurnCheckpointEffects(
     // An opted-out run starts fresh so a saved turn cannot bring its item context back.
     if (saved.routineItemsEnabled && !ctx.tools.routineItems) return undefined;
     if (saved.readOutside && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
+    ctx.state.notesInPrompt = saved.notesInPrompt;
     for (const message of saved.messages) {
-      // The saved turn's tool results are outside content this run already read. So is what a turn
-      // marked as having read some carried in its prompt: the target check leaves the owner's words out.
-      const notes = saved.readOutside && message.role === "user" && !("rakazoHistory" in message);
+      // The saved turn's tool results are outside content this run already read. So are private
+      // notes its prompt carried: the target check leaves the owner's words out.
+      const notes = saved.notesInPrompt && message.role === "user" && !("rakazoHistory" in message);
       const read = message.role === "toolResult" && toolResultTaintsRun(message.toolName);
       const text = notes ? promptNotesText(message.content) : read && message.content;
       ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, text);
