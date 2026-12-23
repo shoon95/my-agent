@@ -1,10 +1,4 @@
-import type {
-  Actor,
-  RunActivityChatFilter,
-  RunActivityRow,
-  RunStatus,
-  RunTrigger,
-} from "@rakazo/contracts";
+import type { Actor, RpcInput, RunActivityRow, RunStatus, RunTrigger } from "@rakazo/contracts";
 import { MessageBlock } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
@@ -91,20 +85,22 @@ export function activityNotificationsEnabled(
 }
 
 /** 이 본 대화이거나, 거기서 연 곁가지. 곁가지에는 본 대화를 함께 써도 늘 주인이 있다. */
-const inMainChatOf = (memberUserId: string | null): Prisma.ThreadWhereInput => ({
-  OR: [
-    { memberUserId, sideChatOfMessageId: null },
-    { sideChatOfMessage: { thread: { memberUserId } } },
-  ],
-});
+const inMainChatOf = (memberUserId: string | null, sideChats = false): Prisma.ThreadWhereInput =>
+  sideChats
+    ? {
+        OR: [
+          { memberUserId, sideChatOfMessageId: null },
+          { sideChatOfMessage: { thread: { memberUserId } } },
+        ],
+      }
+    : { memberUserId };
 
 export async function listSpaceRuns(
   prisma: PrismaClient,
   actor: Actor,
-  filter: "active" | "recent",
-  status?: RunStatus,
-  chats?: RunActivityChatFilter,
+  query: RpcInput<"runs/list">,
 ): Promise<RunActivityRow[]> {
+  const { filter, status, chats, sideChats } = query;
   const sectionStatuses: readonly RunStatus[] =
     filter === "active" ? ACTIVE_RUN_STATUSES : TERMINAL_STATUSES;
   if (status && !sectionStatuses.includes(status)) return [];
@@ -122,15 +118,18 @@ export async function listSpaceRuns(
         {
           OR: [
             { thread: { groupId: { not: null } } },
-            { thread: inMainChatOf(null), bot: { conversationMode: { not: "private" } } },
-            { thread: inMainChatOf(actor.userId), bot: { conversationMode: "private" } },
+            {
+              thread: inMainChatOf(null, sideChats),
+              bot: { conversationMode: { not: "private" } },
+            },
+            { thread: inMainChatOf(actor.userId, sideChats), bot: { conversationMode: "private" } },
           ],
         },
       ],
       trigger: { notIn: [...ACTIVITY_HIDDEN_TRIGGERS] },
       status: { in: statuses },
       ...(filter === "recent"
-        ? { id: { in: await latestFinishedRunPerChat(prisma, actor, statuses, spaceOwner, chats) } }
+        ? { id: { in: await latestFinishedRunPerChat(prisma, actor, statuses, spaceOwner, query) } }
         : chats
           ? {
               OR: [
@@ -210,9 +209,12 @@ async function latestFinishedRunPerChat(
   actor: Actor,
   statuses: RunStatus[],
   spaceOwner: boolean,
-  chats?: RunActivityChatFilter,
+  { chats, sideChats }: RpcInput<"runs/list">,
 ): Promise<string[]> {
-  const isSide = Prisma.sql`t."sideChatOfMessageId" IS NOT NULL`;
+  // 앱이 곁가지를 모르면 늘 거짓이라, 곁가지도 본 대화처럼 묶는다.
+  const isSide = sideChats
+    ? Prisma.sql`t."sideChatOfMessageId" IS NOT NULL`
+    : Prisma.sql`t.id IS NULL`;
   const chat = Prisma.sql`${isSide}, COALESCE(t."groupId", CASE WHEN ${isSide} THEN t.id ELSE r."botId" END)`;
   const newest = Prisma.sql`"completedAt" DESC, "updatedAt" DESC, id DESC`;
   const rows = await prisma.$queryRaw<Array<{ id: string }>>`
@@ -221,7 +223,7 @@ async function latestFinishedRunPerChat(
         SELECT DISTINCT ON (${chat}) r.id, r."completedAt", r."updatedAt", ${isSide} AS side
         FROM runs r
         JOIN threads t ON t.id = r."threadId"
-        LEFT JOIN messages anchor ON anchor.id = t."sideChatOfMessageId"
+        LEFT JOIN messages anchor ON ${isSide} AND anchor.id = t."sideChatOfMessageId"
         JOIN threads main ON main.id = COALESCE(anchor."threadId", t.id)
         JOIN bots b ON b.id = r."botId"
         WHERE r."spaceId" = ${actor.spaceId}

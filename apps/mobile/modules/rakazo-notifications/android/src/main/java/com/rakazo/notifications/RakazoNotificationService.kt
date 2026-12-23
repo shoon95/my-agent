@@ -162,7 +162,7 @@ class RakazoNotificationService : Service() {
             }
             persistCompleted(seeded)
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
-            HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) it.botId else null })
+            HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null && it.sideThreadId == null) it.botId else null })
             if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
               .filter { alertedAttention.add("${it.runId}:${it.status}") }
               .forEach { immediate += it to attentionCopy(copyContext, it) }
@@ -246,7 +246,7 @@ class RakazoNotificationService : Service() {
     historyWrites.persistIfChanged(seeded, knownCompleted) { seen ->
       getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE).edit()
         .putStringSet(SEEN_RUNS, seen)
-        .putBoolean(SEEN_RUNS_SEEDED, true)
+        .putLong(SEEN_RUNS_UNTIL, completions.seenUntil)
         .apply()
     }
   }
@@ -266,12 +266,13 @@ class RakazoNotificationService : Service() {
           state.edit()
             .putString(SEEN_RUNS_SPACE_ID, spaceId)
             .remove(SEEN_RUNS)
-            .putBoolean(SEEN_RUNS_SEEDED, false)
+            .remove(SEEN_RUNS_UNTIL)
             .apply()
         }
+        completions.seenUntil = state.getLong(SEEN_RUNS_UNTIL, 0L)
         historySpaceId = spaceId
       }
-      state.getBoolean(SEEN_RUNS_SEEDED, false)
+      state.contains(SEEN_RUNS_UNTIL)
     }
 
   private fun post(run: RunRecord, copy: NotificationCopy) {
@@ -440,7 +441,7 @@ class RakazoNotificationService : Service() {
     private const val EXTRA_MUTED_BOT_ID = "com.rakazo.notifications.MUTED_BOT_ID"
     private const val STATE_PREFERENCES = "com.rakazo.notification_state"
     private const val SEEN_RUNS = "seen_runs"
-    private const val SEEN_RUNS_SEEDED = "seen_runs_seeded"
+    private const val SEEN_RUNS_UNTIL = "seen_runs_until"
     private const val SEEN_RUNS_SPACE_ID = "seen_runs_space_id"
     internal const val EXTRA_RUN_ID = "rakazo.runId"
     private const val THREAD_NOTIFICATION_IDS = "thread_notification_ids"
@@ -532,7 +533,7 @@ private fun runs(
   headers: String,
   filter: String,
 ): List<RunRecord> {
-  val root = rpc(endpoint, token, spaceId, headers, "runs/list", JSONObject().put("filter", filter))
+  val root = rpc(endpoint, token, spaceId, headers, "runs/list", JSONObject().put("filter", filter).put("sideChats", true))
   val rows = root.optJSONArray("runs") ?: throw IOException("Invalid activity response")
   return List(rows.length()) { index ->
     runRecord(rows.optJSONObject(index) ?: throw IOException("Invalid activity response"), spaceId)

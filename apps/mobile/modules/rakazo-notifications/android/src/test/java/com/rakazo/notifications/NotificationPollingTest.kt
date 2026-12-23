@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.net.URLEncoder
 
 class NotificationPollingTest {
@@ -336,6 +337,30 @@ class NotificationPollingTest {
   }
 
   @Test
+  fun `지난 작업이 뒤늦게 목록에 나타나면 알리지 않고, 그 뒤에 끝난 것과 기다리던 답은 알린다`() {
+    val seen = mutableSetOf<String>()
+    val minute = 60_000L
+    val main = run("main").copy(updatedAt = 100 * minute)
+    val before = PollCompletions(seen)
+    before.page(listOf(main), seeded = false)
+    assertEquals(100 * minute, before.seenUntil)
+
+    // 앱을 다시 켜면 저장한 것만 남는다.
+    val completions = PollCompletions(seen).apply { seenUntil = before.seenUntil }
+    val old = run("last-week").copy(updatedAt = minute, sideThreadId = "side")
+    val late = run("late").copy(updatedAt = 99 * minute)
+    val new = run("new").copy(updatedAt = 120 * minute, sideThreadId = "other")
+    assertEquals(listOf(late, new), completions.page(listOf(new, main, late, old)))
+    assertEquals(listOf(late, new), completions.page(listOf(new, main, late, old)))
+  }
+
+  @Test
+  fun `서버가 보낸 시각을 읽고, 읽을 수 없으면 받지 않는다`() {
+    assertEquals(1_798_074_123_004, listed().updatedAt)
+    assertThrows(IOException::class.java) { listed("updatedAt" to "어제") }
+  }
+
+  @Test
   fun `곁가지에서 돈 작업은 본 대화가 아니라 그 곁가지의 답을 읽고 연다`() {
     val side = listed("threadId" to "side", "sideThreadId" to "side")
     assertEquals(mapOf("botId" to "bot", "sideThreadId" to "side"), chatTarget(side))
@@ -369,6 +394,7 @@ class NotificationPollingTest {
       "threadId" to "thread",
       "status" to "completed",
       "trigger" to "user",
+      "updatedAt" to "2026-12-24T01:02:03.004Z",
     )
     return runRecord(JSONObject(row + fields), "space")
   }
@@ -383,6 +409,7 @@ class NotificationPollingTest {
     threadId = "thread-$id",
     sideThreadId = null,
     status = "completed",
+    updatedAt = 0,
     prompt = "Prompt",
     trigger = "message",
     notificationsEnabled = true,

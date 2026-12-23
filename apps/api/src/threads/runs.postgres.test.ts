@@ -63,10 +63,8 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
         };
         const eligible = await saveRun(0);
         for (let sequence = 1; sequence <= 20; sequence += 1) await saveRun(sequence);
-        const recent = await listSpaceRuns(prisma, actor, "recent", undefined, {
-          bots: [eligible.botId],
-          groups: [],
-        });
+        const chats = { bots: [eligible.botId], groups: [] };
+        const recent = await listSpaceRuns(prisma, actor, { filter: "recent", chats });
         expect(recent.map((run) => [run.runId, run.sideThreadId])).toEqual([
           [eligible.runId, undefined],
         ]);
@@ -80,10 +78,7 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           where: { id: eligible.botId },
           data: { conversationMode: "private" },
         });
-        const afterSwitch = await listSpaceRuns(prisma, actor, "recent", undefined, {
-          bots: [eligible.botId],
-          groups: [],
-        });
+        const afterSwitch = await listSpaceRuns(prisma, actor, { filter: "recent", chats });
         expect(afterSwitch).toEqual([]);
 
         const { spaceId, userId } = actor;
@@ -103,13 +98,11 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
             active: (await saveIn({ ...scope, threadId: thread.id }, sequence, "queued")).id,
           }));
         };
-        const shown = async (filter: "recent" | "active") =>
-          (
-            await listSpaceRuns(prisma, actor, filter, undefined, {
-              bots: [eligible.botId],
-              groups: [],
-            })
-          ).map((run) => [run.runId, run.sideThreadId]);
+        const shown = async (filter: "recent" | "active", sideChats = true) =>
+          (await listSpaceRuns(prisma, actor, { filter, chats, sideChats })).map((run) => [
+            run.runId,
+            run.sideThreadId,
+          ]);
         const beside = await answerBeside({}, 1);
         await answerBeside({ temporaryUntil: new Date() }, 2);
         await answerBeside({ memberUserId: other.userId }, 3);
@@ -117,11 +110,19 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
         const { id: myMessage } = await prisma.message.create({
           data: { threadId: mine, seq: 0, role: "user", blocks: [] },
         });
+        const older = await answerBeside({ anchor: myMessage }, 3);
         const besideMine = await answerBeside({ anchor: myMessage }, 4);
 
         // 곁가지의 실행은 그 본 대화가 보일 때만, 어느 곁가지인지와 함께 보인다. 임시 대화와 남의 것은 뺀다.
         for (const filter of ["recent", "active"] as const)
-          expect(await shown(filter)).toEqual([[besideMine[filter], besideMine.sideThreadId]]);
+          expect(await shown(filter)).toEqual([
+            [besideMine[filter], besideMine.sideThreadId],
+            [older[filter], older.sideThreadId],
+          ]);
+        // 곁가지를 모르는 옛 앱에는 전처럼 봇마다 마지막 하나만 준다.
+        expect(await shown("recent", false)).toEqual([
+          [besideMine.recent, besideMine.sideThreadId],
+        ]);
         await prisma.bot.update({
           where: { id: eligible.botId },
           data: { conversationMode: "shared" },
@@ -132,10 +133,13 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           [eligible.runId, undefined],
         ]);
         expect(await shown("active")).toEqual([[beside.active, beside.sideThreadId]]);
+        // 옛 앱은 이 곁가지를 열 줄 모르고, 지난 답까지 새 답으로 알린다.
+        expect(await shown("recent", false)).toEqual([[eligible.runId, undefined]]);
+        expect(await shown("active", false)).toEqual([]);
 
         // 곁가지가 많아도 다른 봇의 대화를 최근 목록에서 밀어내지 않는다.
         for (let sequence = 40; sequence < 61; sequence += 1) await answerBeside({}, sequence);
-        const everyChat = await listSpaceRuns(prisma, actor, "recent");
+        const everyChat = await listSpaceRuns(prisma, actor, { filter: "recent", sideChats: true });
         expect(everyChat.filter((run) => run.sideThreadId)).toHaveLength(20);
         expect(everyChat.filter((run) => !run.sideThreadId)).toHaveLength(20);
       });
