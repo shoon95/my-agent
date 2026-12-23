@@ -352,11 +352,11 @@ export class Mailbox {
           )
             change = true;
           const { uid = "", validity = "", at = now, files = [] } = r;
-          // 옮겼다 되돌린 메일은 번호만 새로 받는다. 이번에 보이지 않는 옛 번호를 뺀다.
+          if (!files.length) continue;
+          // 옮겼다 되돌린 메일은 번호만 새로 받는다. 처음 보는 번호면, 이번에 보이지 않는 옛 번호를 뺀다.
           this.db.write(
-            "DELETE FROM mail_files WHERE input=? AND at=? AND validity||'/'||uid NOT IN (SELECT value FROM json_each(?))",
-            id,
-            at,
+            "DELETE FROM mail_files WHERE input=? AND at=? AND ? NOT IN (SELECT validity||'/'||uid FROM mail_files) AND validity||'/'||uid NOT IN (SELECT value FROM json_each(?))",
+            ...[id, at, validity + "/" + uid],
             JSON.stringify(rows.map((row) => row.validity + "/" + row.uid)),
           );
           for (const f of files)
