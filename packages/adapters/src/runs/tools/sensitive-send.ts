@@ -5,6 +5,7 @@ import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { cardName } from "../../tools/fleet/fleet-fields.js";
+import { SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { isRunTainted } from "../assembly/run-context.js";
 import { PASSED_EFFECT_STATUSES } from "../lifecycle/run-effects.js";
@@ -32,6 +33,7 @@ const REQUESTS = new Set([
   "secret_request",
   "service_call",
   "user_computer_shell",
+  SUBWAY_ARRIVALS,
 ]);
 const CREDENTIALS = new Set<SensitiveKind>(["password", "api_key"]);
 const COMMANDS = new Set(["shell", "sandbox", "user_computer_shell"]);

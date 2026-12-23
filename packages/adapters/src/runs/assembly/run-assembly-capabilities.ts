@@ -89,6 +89,7 @@ import { loadApprovedEffects } from "../lifecycle/run-effects.js";
 import { createRunWorkspaceCheckpoint, failRunBeforeTurn } from "../lifecycle/run-lifecycle.js";
 import {
   BUILTIN_AGENT_TOOL_NAMES,
+  deploymentToolOptions,
   devSandboxAvailability,
   dispatchToolName,
   offersAgentConnectionTools,
@@ -740,7 +741,7 @@ export async function selectRunTools(
     media: RunMediaSources;
   },
 ) {
-  const { contextStrategy, paidServices, credentialProxy } = services;
+  const { contextStrategy } = services;
   const { deps, run, runId } = hold;
   const { checkpointLoadError, turnCheckpoint } = parts.saved;
   const {
@@ -854,8 +855,7 @@ export async function selectRunTools(
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
       mediaImagesEnabled: Boolean(deps.artifacts && parts.media.image),
       mediaVideoEnabled: Boolean(deps.artifacts && parts.media.video),
-      paidServicesEnabled: Boolean(paidServices),
-      credentialProxy: credentialProxy?.displayName,
+      ...deploymentToolOptions(services),
       cloudAgentEnabled,
       cloudAgentCleanupEnabled,
       paymentWalletEnabled,
