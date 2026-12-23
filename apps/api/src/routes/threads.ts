@@ -48,6 +48,7 @@ import {
   routineTestRunNonce,
   routineTestTarget,
 } from "../routines/routines.js";
+import { redoExpiredApproval } from "../threads/approval-redo.js";
 import { exportChat } from "../threads/chat-export.js";
 import { assertShownThread } from "../threads/chat-moved.js";
 import {
@@ -553,6 +554,12 @@ export function threadsRoutes(ctx: RouterContext) {
         const { actor } = context;
         const target = await resolveThreadTarget(deps.prisma, actor, input);
         return retryThreadRun(deps, actor, target, input.runId);
+      }),
+      redoApproval: authed.threads.redoApproval.handler(async ({ context, input }) => {
+        const { actor } = context;
+        const target = await resolveThreadTarget(deps.prisma, actor, input);
+        await redoExpiredApproval(deps, actor, target, input);
+        return { ok: true as const };
       }),
       stopHelper: authed.threads.stopHelper.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);

@@ -183,7 +183,8 @@ postgres("history retrieval (PostgreSQL)", () => {
   it("gives a routine only its owner's messages and its bot's replies to them", async () => {
     await pool.query(
       `ALTER TABLE messages ADD COLUMN IF NOT EXISTS "authorUserId" text,
-        ADD COLUMN IF NOT EXISTS "botId" text;
+        ADD COLUMN IF NOT EXISTS "botId" text,
+        ADD COLUMN IF NOT EXISTS "clientNonce" text;
       ALTER TABLE runs ADD COLUMN IF NOT EXISTS trigger text;
       INSERT INTO runs (id, "spaceId", "userId", "threadId", "botId", status, trigger) VALUES
         ('owner-turn', 'synthetic-space', 'synthetic-user', 'synthetic-thread', 'synthetic-bot', 'completed', 'user'),

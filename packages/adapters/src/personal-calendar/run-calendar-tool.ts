@@ -14,8 +14,11 @@ async function connectedCalendar(
   operation: ConnectedCalendarOperation,
 ): Promise<CalendarResponse> {
   const { run, thread, bot, deps } = ctx;
+  const { ownerStartedRun, redoneAction = operation.action } = ctx.source;
   const eligible =
-    ctx.source.ownerStartedRun && (run.trigger !== "routine" || Boolean(run.routineId));
+    ownerStartedRun &&
+    redoneAction === operation.action &&
+    (run.trigger !== "routine" || Boolean(run.routineId));
   if (
     !eligible ||
     run.userId !== bot.userId ||
