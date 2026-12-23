@@ -85,6 +85,8 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
   let db: Awaited<ReturnType<typeof createApp>>["prisma"];
   let dataDir = "";
   const cookies = new Map<string, string>();
+  /** Runs that asked before connecting. */
+  const approved = new Set<string>();
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   beforeAll(async () => {
@@ -168,6 +170,8 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
       // A session that ends: connecting finds it saved and says when, so the user can keep it.
       ends.set(CREDENTIAL, "2099-01-01T00:00:00.000Z");
       const second = await finishRun(me, bot.id, thread.id);
+      // The first turn's own connection brought words from outside, so this one asks.
+      expect([approved.has(first), approved.has(second)]).toEqual([false, true]);
       const found = await db.externalEffect.findMany({ where: { runId: second } });
       expect(JSON.stringify(found)).toContain("is saved and OneCLI takes it");
       expect(JSON.stringify(found)).toContain("The connection ends at 2099-01-01T00:00:00.000Z");
@@ -379,8 +383,6 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
     await runAsSystem("background job run.continue", () =>
       handles.executor.continueRun(run.id, "test-worker"),
     );
-    // The connection's own words came from outside, so connecting again in that chat asks first.
-    const answered = new Set<string>();
     await vi.waitFor(
       async () => {
         const card = await db.message.findFirst({
@@ -388,8 +390,8 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
           orderBy: { seq: "desc" },
         });
         const asks = JSON.stringify(card?.blocks ?? "").includes("Allow Connect credential proxy?");
-        if (card && asks && !answered.has(card.id)) {
-          answered.add(card.id);
+        if (card && asks && !approved.has(run.id)) {
+          approved.add(run.id);
           await rpc(cookies.get(me.userId)!, "threads/answer", {
             botId,
             runId: run.id,

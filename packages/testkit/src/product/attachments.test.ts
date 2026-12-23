@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ThreadSnapshot } from "@rakazo/contracts";
-import { DEFAULT_SERVER_ATTACHMENT_BYTES } from "@rakazo/core";
+import { uploadSizeFromEnv } from "@rakazo/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
@@ -181,7 +181,7 @@ describeAttachments("chat attachments", () => {
       botId: bot.id,
       name: "big.zip",
       mimeType: "application/zip",
-      contentBase64: Buffer.alloc(DEFAULT_SERVER_ATTACHMENT_BYTES + 1, 1).toString("base64"),
+      contentBase64: Buffer.alloc(uploadSizeFromEnv(process.env) + 1, 1).toString("base64"),
     });
     expect(oversize.status).toBeGreaterThanOrEqual(400);
   });
