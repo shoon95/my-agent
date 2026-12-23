@@ -5,7 +5,7 @@ import type { Bot, ThreadSnapshot } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
 import type { ComponentProps } from "react";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   clearComposerDrafts,
   composerBlocksRequiredReload,
@@ -53,7 +53,7 @@ function createSpace() {
         return { threadId: sideThreadId, cursor: 1 };
       },
     );
-  const temporaryChats = vi.fn(() =>
+  const temporaryChats = vi.fn((_input?: undefined, _options?: { signal?: AbortSignal }) =>
     ask<{ id: string }[]>(
       () => threads.temporaryChats(),
       () => [...space.alive].map((id) => ({ id })),
@@ -367,6 +367,25 @@ describe("끝난 임시 대화에 쓰다 만 글", () => {
     expect(await reopened("side-10")).toBe("Draft for side-10");
     close();
     expect(await reopened("side-11")).toBe("Draft for side-11");
+  });
+
+  it("답이 끝내 오지 않으면 기다리기를 그만두고 다시 묻는다", async () => {
+    await leave("side-12");
+    home.alive.delete("side-12");
+    const stopped = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(stopped.signal);
+    onTestFinished(() => timeout.mockRestore());
+    home.temporaryChats.mockImplementationOnce(
+      (_input, options) =>
+        new Promise((_, reject) => {
+          const signal = options?.signal;
+          signal?.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    await changed();
+    expect(composerBlocksRequiredReload()).toBe(true);
+    stopped.abort(new DOMException("timed out", "TimeoutError"));
+    await vi.waitFor(() => expect(composerBlocksRequiredReload()).toBe(false));
   });
 
   it("공간이나 계정을 바꾼 뒤 늦게 온 답은 새로 연 곳의 글을 지우지 않는다", async () => {

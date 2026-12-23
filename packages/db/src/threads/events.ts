@@ -55,7 +55,11 @@ import {
   followOrganizationChanges,
   publishOrganizationChange,
 } from "../spaces/organization-changes.js";
-import { followSpaceChanges, publishSpaceChange } from "../spaces/space-changes.js";
+import {
+  accountPreferencesChangesScope,
+  followSpaceChanges,
+  publishSpaceChange,
+} from "../spaces/space-changes.js";
 import { SpaceDeletionInProgressError, spaceTakesWork } from "../spaces/spaces.js";
 import type { ChatAlerts } from "./chat-alerts.js";
 import { createChatAlerts } from "./chat-alerts.js";
@@ -353,7 +357,7 @@ export async function clearThread(
       select: { nextMessageSeq: true, historyCompactionGeneration: true, userId: true },
     });
     await clearThreadReads(tx, input.threadId);
-    const { threadIds, activeRuns } = await runsForChatClear(tx, input);
+    const { threadIds, activeRuns, temporaryChatOwners } = await runsForChatClear(tx, input);
     const now = new Date();
     const runIds = (await cancelRunsInTransaction(tx, activeRuns, now)).map((run) => run.id);
     // Expire as tombstones so a still-open provider screen claim cannot reset fencing to 1.
@@ -440,6 +444,7 @@ export async function clearThread(
     return {
       event,
       userId: thread.userId,
+      temporaryChatOwners,
       cancelledRunIds: runIds,
       historyCompactionGeneration: thread.historyCompactionGeneration,
       removedStorageKeys: screenshots.map((row) => row.storageKey),
@@ -448,6 +453,8 @@ export async function clearThread(
   await notifyRealtime(realtime, committed.event.threadId, committed.event.seq);
   if (committed.cancelledRunIds.length > 0)
     await publishSpaceChange(realtime, input.spaceId, "runs");
+  for (const userId of committed.temporaryChatOwners)
+    await publishSpaceChange(realtime, accountPreferencesChangesScope(userId), "sideChats");
   if (!input.groupId && committed.userId)
     await realtime?.publish(`incoming-calls:${committed.userId}`, "").catch(() => undefined);
   return {

@@ -14,12 +14,15 @@ type OpenedChat = {
 /** 이 탭에서 연 임시 대화. 판을 닫아도 쓰다 만 글은 탭에 남으므로, 끝났는지는 판 밖에서 본다. */
 const opened = new Map<string, OpenedChat>();
 
+/** 답이 오다 멈추면 다른 공간의 대화까지 더 묻지 못하므로, 이만큼 기다리고 다시 묻는다. */
+const ANSWER_MS = 10_000;
+
 const check = createRefreshCoalescer(() => {
   const spaces = new Set([...opened.values()].map(({ rpc }) => rpc));
   return Promise.all([...spaces].map(forgetEnded));
 });
 
-// 임시 대화를 지우거나 24시간이 지나면, 그리고 끊겼다 이어지면 온다.
+// 임시 대화나 그 본 대화를 지우거나, 24시간이 지나거나, 끊겼다 이어지면 온다.
 sideChatChanges.addEventListener("change", () => void check.invalidate());
 
 /** 판이 임시 대화를 보이기 시작할 때 부른다. 돌려준 함수는 판을 닫을 때 부른다. */
@@ -44,7 +47,9 @@ async function forgetEnded(rpc: OpenedChat["rpc"]) {
   // 묻는 동안 연 대화는 살아 있어도 그 답에 없다.
   const closed = [...opened.values()].filter((chat) => chat.rpc === rpc && !chat.shown);
   if (!closed.length) return;
-  const asking = retry(() => rpc.threads.temporaryChats(), { attempts: 5 });
+  const ask = () =>
+    rpc.threads.temporaryChats(undefined, { signal: AbortSignal.timeout(ANSWER_MS) });
+  const asking = retry(ask, { attempts: 5 });
   const open = await bestEffort("read open temporary chats", asking);
   // 프록시의 로그인 화면은 200으로 와서 실패로 보이지 않지만 목록도 아니다.
   if (!Array.isArray(open)) return;

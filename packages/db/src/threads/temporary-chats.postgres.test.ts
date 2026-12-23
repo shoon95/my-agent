@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { RealtimeFanout } from "@rakazo/adapter-kit";
 import { MAX_OPEN_TEMPORARY_CHATS } from "@rakazo/contracts";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -7,7 +8,8 @@ import { createDb, createPool } from "../database/client.js";
 import { asSystem, runAsTenant } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
-import { accountPreferencesChangesScope } from "../spaces/space-changes.js";
+import { accountPreferencesChangesScope, spaceChangesTopic } from "../spaces/space-changes.js";
+import { clearThread } from "./events.js";
 import { createThreadMessageInTransaction } from "./messages.js";
 import {
   closeTemporaryChat,
@@ -271,6 +273,29 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     });
     expect(await opening).toBeInstanceOf(IsolationError);
     expect(await openChats()).toEqual([]);
+  });
+
+  it("tells its owner's screens when clearing the main chat deletes it", async () => {
+    const chat = await provisionMessagingIdentity(system, {
+      provider: "test",
+      address: randomUUID(),
+    });
+    const { spaceId, threadId, botId, userId } = chat;
+    const told: string[] = [];
+    const realtime = {
+      publish: async (topic: string, kind: string) => void told.push(`${topic} ${kind}`),
+    } as unknown as RealtimeFanout;
+    const clear = () => clearThread(system, { spaceId, threadId, botId }, realtime);
+    const ended = `${spaceChangesTopic(accountPreferencesChangesScope(userId))} sideChats`;
+    await clear();
+    expect(told).not.toContain(ended);
+
+    const answer = { threadId, seq: 9_100, role: "bot", botId, blocks: [] };
+    const { id } = await system.message.create({ data: answer });
+    const temporary = await openTemporaryChat(system, chat, id);
+    await clear();
+    expect(await exists(temporary.id)).toBe(false);
+    expect(told.filter((sent) => sent === ended)).toHaveLength(1);
   });
 
   it("starts over when the database stops it for crossing another lock", async () => {

@@ -67,8 +67,11 @@ export async function runsForChatClear(
 ) {
   const sideChats = await tx.thread.findMany({
     where: { sideChatOfMessage: { threadId: input.threadId } },
-    select: { id: true },
+    select: { id: true, temporaryUntil: true, memberUserId: true },
   });
+  // Clearing the chat ends these with it, which only their owners' screens show.
+  const temporary = sideChats.filter(({ temporaryUntil }) => temporaryUntil);
+  const temporaryChatOwners = new Set(temporary.flatMap((chat) => chat.memberUserId ?? []));
   const threadIds = [input.threadId, ...sideChats.map(({ id }) => id)];
   const activeRuns = await tx.run.findMany({
     where: {
@@ -78,7 +81,7 @@ export async function runsForChatClear(
     },
     select: { id: true, taskId: true, userId: true, spaceId: true },
   });
-  return { threadIds, activeRuns };
+  return { threadIds, activeRuns, temporaryChatOwners };
 }
 
 /**
