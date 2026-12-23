@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { MatchRefusal, MatchRequest, PersonMatch } from "@rakazo/contracts";
 import type { CalendarBusy, ClientErrorKind } from "@rakazo/core";
 import { ClientError, pickSlots, requestedDays, sharedStarts, wallClock } from "@rakazo/core";
@@ -173,8 +174,9 @@ export async function personMatchTimes(
   if (!match) throw connectionNotFound();
   if (match.status !== "sent" || match.round >= round) return answer(match);
 
+  const bothSides = { where: { linkId: match.linkId! }, orderBy: { userId: "asc" } } as const;
   const sides = await runAsSystem("read both people's hours for a shared time", () =>
-    prisma.personLinkSide.findMany({ where: { linkId: match.linkId! } }),
+    prisma.personLinkSide.findMany(bothSides),
   );
   const mine = sides.find((side) => side.userId === userId);
   const theirs = sides.find((side) => side.userId === match.requesterId);
@@ -184,6 +186,9 @@ export async function personMatchTimes(
   const range = rangeOf(days);
   // 잠그기 전에 읽는다. 잠근 채로 읽으면 보낸 사람이 기다리는 시간으로 상대가 보고 있는 것을 안다.
   const myBusy = await readOwnBusy(prisma, mine, range, calendarForEveryone);
+  // 그사이 끊기거나 취소됐으면 상대의 달력은 읽지 않는다.
+  if (!(await prisma.personMatch.count({ where: { ...answerable(userId), id } })))
+    throw connectionNotFound();
   const other = await readCalendarBusy(prisma, theirs, range, calendarForEveryone);
   // 상대의 달력을 읽을 수 없는 것은 함께 비는 시간이 없는 것과 같게 보인다.
   const starts =
@@ -200,13 +205,16 @@ export async function personMatchTimes(
       : [];
   const slots = pickSlots(starts, { minutes, shown: match.slots, random: randomInt });
 
-  return changePeople(prisma, "show a person the times both are free", async (tx) => {
+  const shown = await changePeople(prisma, "show a person the times both are free", async (tx) => {
     const latest = await lockAnswerable(tx, userId, id);
     // 그사이 다른 창에서 먼저 뽑았으면 그것을 보인다.
     if (latest.status !== "sent" || latest.round !== match.round) return answer(latest);
+    // 그사이 누가 보이는 요일, 시간, 공간을 바꿨으면 옛 설정으로 뽑은 것은 버리고 새로 뽑는다.
+    if (!isDeepStrictEqual(await tx.personLinkSide.findMany(bothSides), sides)) return null;
     const data = { round: latest.round + 1, slots: [...latest.slots, ...slots] };
     return answer(await tx.personMatch.update({ where: { id }, data }));
   });
+  return shown ?? personMatchTimes(prisma, userId, { id, round }, calendarForEveryone);
 }
 
 /** 받은 사람이 고른다. 이때부터 고른 시각만 보낸 사람에게 보인다. */
@@ -402,8 +410,8 @@ export async function listPersonMatches(
     const booked = status === "booked";
     const chosen = open && status === "offered" ? upcoming(match.offered) : [];
     const times = booked ? match.offered : chosen;
-    // 거절한 것은 만료될 때까지 답이 없는 것과 같다.
-    const waiting = open && (status === "sent" || status === "declined");
+    // 거절한 것은 만료될 때까지 답이 없는 것과 같다. 고른 시각이 모두 지난 것은 다시 고를 수 있다.
+    const waiting = open && ["sent", "offered", "declined"].includes(status);
     return {
       id,
       connectionId: match.linkId!,

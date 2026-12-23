@@ -9,6 +9,7 @@ import { endPersonLink } from "./person-links.js";
 import {
   confirmPersonMatch,
   endPersonMatch,
+  listPersonMatches,
   offerPersonMatch,
   personMatchTimes,
   prunePersonMatches,
@@ -207,7 +208,36 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
       await expect(open(bea!)).rejects.toMatchObject(notFound);
       const kept = await system.personMatch.findUnique({ where: { id } });
       expect(kept).toMatchObject({ round: 0, slots: [], offered: [] });
+      expect(calendars).toEqual([bea!.spaceId, ann!.spaceId].slice(0, nth));
     });
+
+    it("draws again when either of them changes the hours they show", async () => {
+      for (const [round, who] of [ann!, bea!].entries()) {
+        const where = { linkId_userId: { linkId, userId: who.userId } };
+        // 한 시간만 남긴다. 옛 설정으로 뽑았으면 다른 시각도 나온다.
+        const data = { startMinute: 1140, endMinute: 1200 };
+        calendars = [];
+        afterCalendar = async (read) =>
+          read === nth && system.personLinkSide.update({ where, data });
+        const { times } = await open(bea!, round + 1);
+        expect(times.every((time) => time.slice(11, 13) === "19")).toBe(true);
+        expect(calendars).toHaveLength(4);
+        await system.personLinkSide.update({
+          where,
+          data: { startMinute: 540, endMinute: 1260 },
+        });
+        await setMatch({ slots: [] });
+      }
+    });
+  });
+
+  it("asks again once every time offered has passed", async () => {
+    const state = async (who: Person) =>
+      (await runAsTenant(who, () => listPersonMatches(prisma, who.userId)))[0];
+    await setMatch({ status: "offered", offered: [new Date(Date.now() - 1)] });
+    expect(await state(ann!)).toMatchObject({ mine: true, state: "waiting", times: [] });
+    expect(await state(bea!)).toMatchObject({ mine: false, state: "waiting", times: [] });
+    expect(await open(bea!)).toMatchObject({ times: [] });
   });
 
   it("draws no second time once one is offered from another window", async () => {
