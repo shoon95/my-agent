@@ -32,9 +32,9 @@ vi.mock("../../lib/thread/side-chat-end", () => ({
   closeSideChat: (_id: string, close: () => unknown) => close(),
 }));
 vi.mock("../../lib/query/query", () => ({
-  useSave: ({ save }: { save: (id: string, send: typeof sent) => unknown }) => ({
+  useSave: ({ save }: { save: (chat: { id: string }, send: typeof sent) => unknown }) => ({
     pending: false,
-    run: (id: string) => save(id, sent),
+    run: (chat: { id: string }) => save(chat, sent),
   }),
 }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
