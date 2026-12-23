@@ -27,15 +27,24 @@ export function withRunLease(
   lease: RunLease,
   requestThreadId?: string,
 ): ExecutorDeps {
+  const runLease: NonNullable<ExecutorDeps["runLease"]> = {
+    runId,
+    ...lease,
+    ...(requestThreadId ? { requestThreadId } : {}),
+  };
+  // These write a message too, but are given the lease in parts.
+  const marked = <T extends { runId: string }>(input: T): T =>
+    input.runId === runId && runLease.readOutside ? { ...input, readOutside: true } : input;
   return {
     ...deps,
-    runLease: { runId, ...lease, ...(requestThreadId ? { requestThreadId } : {}) },
+    runLease,
     events: {
       ...deps.events,
       append: (input) => deps.events.append(input.runId === runId ? { lease, ...input } : input),
+      finalizeRun: (input) => deps.events.finalizeRun(marked(input)),
       pauseRunForInput: (input) =>
         deps.events.pauseRunForInput(
-          input.runId === runId && requestThreadId ? { ...input, requestThreadId } : input,
+          marked(input.runId === runId && requestThreadId ? { ...input, requestThreadId } : input),
         ),
     },
   };

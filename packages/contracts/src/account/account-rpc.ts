@@ -120,6 +120,8 @@ export const accountRpc = {
             timezone: TimeZoneSchema.nullable().optional(),
             /** The language the app runs in, so emails can be written in it. */
             locale: AppLocaleSchema.optional(),
+            /** The user's own assistant: a bot they can open in any of their Spaces. */
+            mainBotId: Id.optional(),
             /** Toggles one Labs feature without disturbing other stored lab keys. */
             labToggle: z.object({ feature: LabFeatureSchema, enabled: z.boolean() }).optional(),
             /** Marks one or more product changelog entries dismissed for this account. */
@@ -132,6 +134,7 @@ export const accountRpc = {
               input.chatPreferences !== undefined ||
               input.timezone !== undefined ||
               input.locale !== undefined ||
+              input.mainBotId !== undefined ||
               input.labToggle !== undefined ||
               input.dismissChangelogIds !== undefined,
             { message: "Nothing to update" },

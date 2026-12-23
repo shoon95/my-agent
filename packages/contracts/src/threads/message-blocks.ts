@@ -611,6 +611,8 @@ export const ToolHistorySchema = z.object({
    * from its prompt cache.
    */
   transcript: z.string().optional(),
+  /** The turn read outside text that is kept nowhere; what the reply says may still come from it. */
+  readOutside: z.literal(true).optional(),
 });
 export type ToolHistory = z.infer<typeof ToolHistorySchema>;
 /** A step as a run replays it: what the UI shows, with its tool and kept calls when it has them. */

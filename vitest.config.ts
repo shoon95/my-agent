@@ -75,6 +75,11 @@ export default defineConfig({
         replacement: path.join(root, "apps/desktop/src/electron-test-stub.ts"),
       },
       {
+        // The private assistant in personal/ installs on its own and has no link to this package.
+        find: /^@rakazo\/core$/,
+        replacement: path.join(root, "packages/core/src/index.ts"),
+      },
+      {
         // The published dist keeps JSX inside .js files, which vite cannot parse;
         // tests load the package's shipped TypeScript source instead.
         find: /^@ronradtke\/react-native-markdown-display$/,

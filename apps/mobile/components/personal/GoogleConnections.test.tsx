@@ -112,8 +112,11 @@ beforeEach(() => {
   add = (name) => gmail("added", `Gmail (${name})`);
   vi.mocked(rpc).mockImplementation((async (path: string, input: { name?: string }) => {
     if (path === "mcp/servers/list") return servers;
+    if (path === "me") return { userId: "me", spaceId: "space", mainBotId: null };
     if (path === "bots/list") return [{ id: "bot", name: "비서" }];
+    if (path === "spaces/list") return { spaces: [{ id: "space", bots: [{ id: "bot" }] }] };
     if (path === "routines/list") return routines;
+    if (path === "routines/listForMentions") return [{ botId: "bot", routines }];
     if (path === "mcp/servers/addAccount") return add(input.name!);
     return {};
   }) as never);
@@ -148,7 +151,7 @@ async function type(label: string, text: string) {
 const writes = () =>
   vi
     .mocked(rpc)
-    .mock.calls.filter(([path]) => !path.endsWith("/list"))
+    .mock.calls.filter(([path]) => !/^me$|\/list(ForMentions)?$/.test(path))
     .map(([path, input]) => [path, input]);
 
 it("연결한 계정이 없으면 연결만 보이고 계정을 더하는 길은 없다", async () => {
@@ -253,13 +256,14 @@ it("계정이 늘면 켜 둔 하루 네 번 확인을 모든 계정을 보는 �
   ]);
 });
 
-it("남이 켠 확인은 끄고 켜기만 하고 문구는 건드리지 않는다", async () => {
+it("남이 켠 확인은 내 것으로 세지 않고 문구도 건드리지 않는다", async () => {
   const saved = { id: "r", name: "메일과 일정 미리 챙기기", active: true, editable: false };
   routines = [{ ...saved, prompt: singleAccountMailReviewPrompt }];
   servers = [gmail("a", "Gmail"), gmail("bb", "Gmail (회사)", { accountOfId: "a" })];
   await render();
-  await tap("자동 확인 끄기");
-  expect(writes()).toEqual([["routines/update", { routineId: "r", active: false }]]);
+  expect(button("자동 확인 끄기")).toBeNull();
+  expect(button("하루 네 번 확인하기")).not.toBeNull();
+  expect(writes()).toEqual([]);
 });
 
 it("내가 끌 때는 문구를 보내지 않고, 옛 문구로 다시 켤 때만 바꾼다", async () => {

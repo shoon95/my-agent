@@ -1309,6 +1309,10 @@ msgstr "機器人傳來的連結可能會前往與顯示內容不同的地方。
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "由模型核准例行操作，其餘的再詢問你。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "從境外撥打這類全國統一號碼可能無法接通。"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "商品補貨或價格"
@@ -2089,6 +2093,11 @@ msgstr "允許存取"
 msgid "Allow all current and future tools"
 msgstr "允許目前及日後新增的所有工具"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "要封存機器人「{0}」而不刪除嗎？"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "允許點擊和輸入。"
@@ -2179,6 +2188,10 @@ msgstr "請在系統設定中允許 Rakazo 使用語音辨識和麥克風。"
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "要傳送郵件給「{0}」嗎？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "要在此聊天中分享機器人電腦的完整螢幕截圖嗎？"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3467,6 +3480,10 @@ msgstr "通話"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "通話需要語音轉文字"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "這是撥往韓國的電話，可能會產生國際通話費。"
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -18801,6 +18818,15 @@ msgstr "輸入 {name} 以確認"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "輸入要求"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "要在「{0}」輸入這些內容嗎？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "要在此頁面輸入這些內容嗎？"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

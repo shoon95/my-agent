@@ -389,6 +389,10 @@ describe("tool step outcomes", () => {
     // A call with nothing kept adds no outside text.
     expect(historyReplaysOutsideContent(reply("web_fetch", { arguments: "{}" }))).toBe(false);
     expect(historyReplaysOutsideContent([{ role: "user", content: "Hi" }])).toBe(false);
+    // Unless the turn read some that it could not keep.
+    const quoting = { role: "assistant" as const, content: "You have mail." };
+    expect(historyReplaysOutsideContent([quoting])).toBe(false);
+    expect(historyReplaysOutsideContent([{ ...quoting, readOutside: true }])).toBe(true);
   });
 
   it("saves the reply's last screenshot as a hidden artifact and points its call at it", async () => {

@@ -31,6 +31,7 @@ function previousWorkerValues(source: NodeJS.ProcessEnv) {
     mcpStdio: mcpStdioOptionsFromEnv(source),
     mcpAllowPrivateEndpoint: source.MCP_ALLOW_PRIVATE_ENDPOINT === "true",
     mcpOAuthDefaultClients: {},
+    mcpOAuthGoogleNarrowScopes: false,
     pipedreamClientId: source.PIPEDREAM_CLIENT_ID,
     pipedreamClientSecret: source.PIPEDREAM_CLIENT_SECRET,
     pipedreamProjectId: source.PIPEDREAM_PROJECT_ID,
@@ -99,6 +100,21 @@ describe("runRuntimeEnvFromProcess", () => {
       },
     });
     expect(() => env("{oops")).toThrow("MCP_OAUTH_DEFAULT_CLIENTS");
+  });
+
+  it("turns the private assistant and narrower Google scopes on only when set", () => {
+    const env = (source: NodeJS.ProcessEnv) =>
+      runRuntimeEnvFromProcess({ NODE_ENV: "test", ...source });
+    expect(env({ PERSONAL_ASSISTANT_SOCKET: " " }).personalAssistantSocket).toBeUndefined();
+    expect(
+      env({
+        PERSONAL_ASSISTANT_SOCKET: " /run/assistant.sock ",
+        MCP_OAUTH_GOOGLE_NARROW_SCOPES: "true",
+      }),
+    ).toMatchObject({
+      personalAssistantSocket: "/run/assistant.sock",
+      mcpOAuthGoogleNarrowScopes: true,
+    });
   });
 
   it("reads the computer save limit and rejects a bad one", () => {

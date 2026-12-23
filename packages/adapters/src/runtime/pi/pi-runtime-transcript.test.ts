@@ -10,6 +10,7 @@ import type { TurnDiagnostic } from "../context/turn-cache.js";
 import { turnCacheMiss } from "../context/turn-cache.js";
 import { PiAgentRuntime } from "./pi-runtime.js";
 import { toHistory } from "./pi-runtime-history.js";
+import { captureTurnTranscript } from "./pi-runtime-transcript.js";
 
 type Block = { type: string; cache_control?: unknown } & Record<string, unknown>;
 type Body = {
@@ -91,7 +92,16 @@ const marked = (blocks: Block[]) =>
 
 /** Runs each turn in one thread, giving the next turn the history the app would store. */
 async function conversation(
-  turns: Array<{ ask: string; steps: Step[]; delay?: number; instructions?: string }>,
+  turns: Array<{
+    ask: string;
+    steps: Step[];
+    delay?: number;
+    instructions?: string;
+    /** Text only this turn may read. */
+    note?: string;
+    /** What the person added before the turn began. */
+    added?: string;
+  }>,
   resultSize = 1,
   cacheCapabilities?: AgentRunRequest["model"]["cacheCapabilities"],
   toolName = "save_note",
@@ -102,7 +112,7 @@ async function conversation(
   const bodies: Body[][] = [];
   const diagnostics: TurnDiagnostic[] = [];
   const history: AgentRunRequest["history"] = [];
-  for (const [turn, { ask, steps, delay, instructions }] of turns.entries()) {
+  for (const [turn, { ask, steps, delay, instructions, note, added }] of turns.entries()) {
     if (delay) vi.advanceTimersByTime(delay);
     const sent: Body[] = [];
     const runtime = new PiAgentRuntime({
@@ -115,6 +125,8 @@ async function conversation(
       },
     });
     let transcript: string | undefined;
+    // Notes that change every turn ride on the prompt, as the app's current time does.
+    const prompt = `${ask}\n\n<current_time>\nTurn ${turn}\n</current_time>`;
     for await (const _event of runtime.run(
       {
         contextStrategy: "retrieval",
@@ -122,8 +134,12 @@ async function conversation(
         threadId: "thread",
         runId: `run-${turn}`,
         sourceMessageId: `ask-${turn}`,
-        // Notes that change every turn ride on the prompt, as the app's current time does.
-        prompt: `${ask}\n\n<current_time>\nTurn ${turn}\n</current_time>`,
+        prompt: note ? `${prompt}\n\n${note}` : prompt,
+        ...(note ? { transcriptPrompt: prompt } : {}),
+        claimSteering: async (seen) =>
+          added && !seen.length
+            ? [{ id: "added", messageId: `added-${turn}`, text: added, origin: "user" }]
+            : [],
         instructions: instructions ?? "Save notes when asked.",
         history: [...history, { id: `ask-${turn}`, role: "user", content: ask }],
         tools: [
@@ -176,6 +192,7 @@ async function conversation(
     bodies.push(sent);
     history.push(
       { id: `ask-${turn}`, role: "user", content: ask },
+      ...(added ? [{ id: `added-${turn}`, role: "user" as const, content: added }] : []),
       {
         id: `reply-${turn}`,
         role: "assistant",
@@ -232,6 +249,44 @@ describe("Pi turn transcript", () => {
         );
       expect(added).toBeLessThanOrEqual(20);
     }
+  });
+
+  it("keeps a turn without the note that only that turn may read", async () => {
+    // Longer than a stored turn may be: the note must not cost the turn its record either.
+    const note = "private ".repeat(40_000);
+    const { bodies, history } = await conversation([
+      { ask: "Save a.", steps: [[{ id: "toolu_a", file: "a" }], "Saved."], note, added: "In red." },
+      { ask: "Save b.", steps: ["Which b?"] },
+    ]);
+    expect(bodies[0]!.map((body) => content(body.messages).split(note).length)).toEqual([2, 2]);
+    expect(history[2]?.transcript).toContain("In red.");
+    expect(JSON.stringify(history)).not.toContain("private");
+    const [next] = bodies[1]!;
+    expect(content(next!.messages)).not.toContain("private");
+    // The rest of the turn replays as it was: its prompt with the time, the call and its result.
+    expect(content(next!.messages.slice(0, 1))).toContain("Turn 0");
+    expect(content(next!.messages.slice(1))).toBe(
+      content([...bodies[0]![1]!.messages.slice(1), ...next!.messages.slice(3)]),
+    );
+  });
+
+  it("keeps no turn with a note when it holds an image or does not open with its prompt", () => {
+    const text = { type: "text", text: "Look. Note." };
+    const image = { type: "image", data: "aGk=", mimeType: "image/png" };
+    const reply = { role: "assistant", content: [text], stopReason: "stop" };
+    const kept = (...sent: object[][]) =>
+      captureTurnTranscript(
+        sent.map((content) => ({ role: "user", content })) as never,
+        reply as never,
+        ["ask"],
+        "ask",
+        undefined,
+        { sent: "Look. Note.", kept: "Look." },
+      );
+    expect(kept([text])).toBeDefined();
+    expect(kept([text, image])).toBeUndefined();
+    // The list of earlier messages can lead a request whose history no longer fits.
+    expect(kept([{ type: "text", text: "Earlier messages" }], [text])).toBeUndefined();
   });
 
   it("keeps the provider prefix after use_tool runs a directly listed tool", async () => {

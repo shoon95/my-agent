@@ -28,7 +28,7 @@
 
 - [공통 길이 제한](packages/core/src/account/password-policy.ts)은 8~128자다. [설정 테스트](apps/api/src/auth/first-account.postgres.test.ts)는 7자를 거절한 뒤 같은 일회용 링크로 8자를 받아들이는지 확인한다.
 - 최초 설정 링크의 토큰 검사, 기존 계정 유무 재확인, 트랜잭션 안의 토큰 소비와 관리자 지정 로직은 원본과 같다. [개인용 로그인 도우미](packages/core/src/account/personal-login.ts)는 입력 검사와 오류 안내를 담당한다.
-- 원본의 `packages/db`와 `packages/adapters`는 그대로 유지한다. 개인 비서의 [SQLite 테이블 정의](personal/src/store.ts)는 별도다. CI는 테스트 전용 PostgreSQL을 새로 띄우고 그 안에서만 스키마를 적용한다. 운영 DB 주소나 인증정보는 사용하지 않는다.
+- 원본의 DB 구조(스키마와 migration)는 그대로 유지한다. `packages/db`의 메시지 저장 코드에는 바깥 글을 읽은 차례라는 표시를 더했다. `packages/adapters`에는 설정했을 때만 켜지는 [개인 비서 자료 받기](packages/adapters/src/runs/turn/personal-context.ts)와 [Google 권한 줄이기](packages/adapters/src/mcp/oauth/mcp-oauth-default-clients.ts)를 더했다. 개인 비서의 [SQLite 테이블 정의](personal/src/store.ts)는 별도다. CI는 테스트 전용 PostgreSQL을 새로 띄우고 그 안에서만 스키마를 적용한다. 운영 DB 주소나 인증정보는 사용하지 않는다.
 - [봇 간 연쇄 전달](packages/core/src/bots/bot-messages.ts)은 100회를 초과하면 중단한다. [회의 채팅의 선제적 질문](personal/src/meeting-offers.ts)은 회의별로 제안을 켜야 동작한다. 시도 간격은 최소 90초이고 제안 번호가 8을 넘으면 전송하지 않는다.
 
 원본을 가져온 뒤 아래 명령으로 인증 경로만 따로 대조할 수 있다.

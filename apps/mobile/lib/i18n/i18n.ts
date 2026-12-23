@@ -23,6 +23,7 @@ import { messages as uk } from "@rakazo/i18n/locales/uk/messages.po";
 import { messages as vi } from "@rakazo/i18n/locales/vi/messages.po";
 import { messages as zhCN } from "@rakazo/i18n/locales/zh-CN/messages.po";
 import { messages as zhTW } from "@rakazo/i18n/locales/zh-TW/messages.po";
+import { withPersonalNames } from "@rakazo/i18n/personal-name";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useSyncExternalStore } from "react";
 import { installPluralRules } from "./plural-rules";
@@ -83,8 +84,7 @@ function catalogFor(locale: UiLocale): Messages {
 }
 
 function branded(messages: Messages): Messages {
-  if (process.env.EXPO_PUBLIC_MOA !== "1") return messages;
-  return JSON.parse(JSON.stringify(messages).replace(/\bRakazo\b(?![.]com|\s+(?:credits?|크레딧|Cloud))/g, "모아")) as Messages;
+  return process.env.EXPO_PUBLIC_MOA === "1" ? withPersonalNames(messages) : messages;
 }
 
 function ensureCatalogLoaded(locale: UiLocale): void {

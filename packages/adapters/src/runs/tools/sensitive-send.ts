@@ -1,8 +1,15 @@
 import type { SensitiveKind } from "@rakazo/contracts";
 import type { ApprovalMode, SensitiveFinding } from "@rakazo/core";
-import { findSensitiveArgs, hideSensitive, REDACTED_MARKER, whatCouldSend } from "@rakazo/core";
+import {
+  findSensitiveArgs,
+  hideSensitive,
+  REDACTED_MARKER,
+  say,
+  whatCouldSend,
+} from "@rakazo/core";
 import { stableJsonValue } from "@rakazo/core/node/approval-effect-key";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
+import { hidePrivate } from "../../approvals/approval-ask.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { cardName } from "../../tools/fleet/fleet-fields.js";
 import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
@@ -172,18 +179,22 @@ export async function checkSensitiveSend(
     effectRequest,
     forReview,
     // It shows neither a review's reason nor a file, so the usual card asks about those.
-    summary: asks && name === "browser_act" ? typingSummary(args, site) : undefined,
+    summary:
+      asks && name === "browser_act" ? typingSummary(args, site, ctx.secrets, found) : undefined,
   };
 }
 
 function typingSummary(
   { actions }: Record<string, unknown>,
   site: string | undefined,
+  secrets: string[],
+  found: SensitiveFinding[],
 ): FleetCardSummary | undefined {
   if (!Array.isArray(actions) || !actions.every((action) => TYPES_AND_CLICKS.has(action?.kind)))
     return undefined;
+  const shown = (text: string) => hidePrivate(text, secrets, found);
   return {
-    title: site ? `Type this on ${cardName(site)}?` : "Type this on the page?",
-    lines: actions.flatMap((action) => (typeof action.text === "string" ? [action.text] : [])),
+    title: site ? say("typeOn", cardName(shown(site))) : say("typeHere"),
+    lines: actions.flatMap(({ text }) => (typeof text === "string" ? [shown(text)] : [])),
   };
 }
