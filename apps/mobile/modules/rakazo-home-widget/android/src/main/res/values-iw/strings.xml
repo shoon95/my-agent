@@ -1,0 +1,11 @@
+<resources>
+  <string name="home_widget_description">האירוע הבא, מה שדורש תשומת לב ודרך מהירה לצ׳אט</string>
+  <string name="home_widget_ask_calendar">יש לאפשר גישה ליומן כדי לראות את האירועים</string>
+  <string name="home_widget_no_events">אין פריטים מתוכננים</string>
+  <string name="home_widget_all_day">כל היום</string>
+  <string name="home_widget_left_today">אירועים שנותרו היום</string>
+  <string name="home_widget_waiting">דורש תשומת לב</string>
+  <string name="home_widget_as_of">נכון ל־%1$s</string>
+  <string name="home_widget_open_app">יש לפתוח את האפליקציה כדי לראות</string>
+  <string name="home_widget_chat">צ׳אט</string>
+</resources>

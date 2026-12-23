@@ -162,7 +162,7 @@ class RakazoNotificationService : Service() {
             }
             persistCompleted(seeded)
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
-            HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) it.botId else null })
+            HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) "bot:${it.botId}" else "group:${it.groupId}" })
             if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
               .filter { alertedAttention.add("${it.runId}:${it.status}") }
               .forEach { immediate += it to attentionCopy(copyContext, it) }

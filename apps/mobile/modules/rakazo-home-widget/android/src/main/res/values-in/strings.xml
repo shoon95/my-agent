@@ -1,0 +1,11 @@
+<resources>
+  <string name="home_widget_description">Acara berikutnya, hal yang perlu perhatian, dan cara cepat untuk mengobrol</string>
+  <string name="home_widget_ask_calendar">Izinkan akses kalender untuk melihat acara</string>
+  <string name="home_widget_no_events">Tidak ada jadwal</string>
+  <string name="home_widget_all_day">Sepanjang hari</string>
+  <string name="home_widget_left_today">Acara tersisa hari ini</string>
+  <string name="home_widget_waiting">Perlu perhatian</string>
+  <string name="home_widget_as_of">per %1$s</string>
+  <string name="home_widget_open_app">Buka aplikasi untuk melihat</string>
+  <string name="home_widget_chat">Obrolan</string>
+</resources>

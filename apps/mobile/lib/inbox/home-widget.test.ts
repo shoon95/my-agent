@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { PendingApproval, RpcOutput } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
+import { QueryObserver } from "@tanstack/react-query";
 import * as SecureStore from "expo-secure-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSelectedSpace } from "../api/api";
@@ -8,12 +9,12 @@ import { loadApiBase } from "../api/api-server";
 import { jsonResponse, rpcErrorResponse } from "../api/api-test-helpers";
 import { clearSessionToken, registerSessionDiskCache, restoreSessionToken } from "../api/session";
 import { loadAppLock, setAppLock } from "../lock/app-lock";
-import { clearQueries, queryClient } from "../query/query";
+import { clearQueries, queryClient, refreshRpcQueries, rpcQuery } from "../query/query";
 import { startHomeWidget, widgetWork } from "./home-widget";
 
 /** 위젯 파일. 네이티브처럼 `show`가 만들고, 없으면 `setWork`는 아무 일도 하지 않는다. */
 const phone = vi.hoisted(() => ({
-  placed: true,
+  placed: true as boolean | Promise<boolean>,
   file: null as null | { titles: boolean; work?: ReturnType<typeof widgetWork> },
   /** 비우면 진짜 앱 잠금의 상태를 쓴다. */
   lock: "off",
@@ -80,20 +81,22 @@ const run = (runId: string, botId: string, groupId: string | null = null) => ({
   groupId,
   status: "waiting_input" as const,
 });
+/** 네이티브 시험(WidgetStateTest.kt)도 읽는 파일. 모양과 주소가 어긋나면 한쪽 시험이 실패한다. */
+const shared = (name: string) => {
+  const path = `../../modules/rakazo-home-widget/android/src/test/resources/${name}.json`;
+  return JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+};
 const link = (botId: string) => `thread?spaceId=space-1&botId=${botId}&widget=1`;
 
 describe("위젯에 보낼 것", () => {
   it("승인과 기다리는 봇을 한 번씩만 세고, 네이티브가 읽는 모양으로 보낸다", () => {
-    const fixture = "../../modules/rakazo-home-widget/android/src/test/resources/work.json";
     const waiting = { cards: [card("run-1", "coder")], more: 2 };
     const bots = [
       bot("coder", { status: "waiting_input", updatedAt: "2026-12-24T09:00:00.000Z" }),
       bot("planner", { status: "running", threadStatus: "waiting_takeover", pinned: true }),
     ];
     const runs = [run("run-1", "coder"), { ...run("run-9", "idle"), status: "running" as const }];
-    expect(widgetWork(waiting, runs, bots, 1766534400000)).toEqual(
-      JSON.parse(readFileSync(new URL(fixture, import.meta.url), "utf8")),
-    );
+    expect(widgetWork(waiting, runs, bots, 1766534400000)).toEqual(shared("work"));
   });
 
   it("다른 대화의 승인, 그룹의 질문, 도우미와 따로 한 질문을 빼놓지 않고 센다", () => {
@@ -109,7 +112,7 @@ describe("위젯에 보낼 것", () => {
     expect(waitingOf([card("helper", "coder")], [asked])).toEqual(["helper", "run-1"]);
   });
 
-  it("승인이 없으면 기다리는 봇을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
+  it("승인이 없으면 기다리는 봇을, 그룹에서만 물었으면 그룹을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
     const none = { cards: [], more: 0 };
     const idle = bot("idle");
     const recent = bot("recent", { updatedAt: "2026-12-24T09:00:00.000Z" });
@@ -119,6 +122,9 @@ describe("위젯에 보낼 것", () => {
       talk: link("recent"),
     });
     expect(widgetWork(none, [], [idle, recent], 0)).toMatchObject({ open: null, waiting: [] });
+    const asked = [run("group-run", "planner", "team")];
+    expect(widgetWork(none, asked, [bot("planner")], 1766534400000)).toEqual(shared("group"));
+    expect(widgetWork(none, asked, [asking], 0).open).toBe(link("asking"));
     expect(widgetWork(none, [], [], 0)).toMatchObject({ open: null, talk: null });
   });
 });
@@ -182,6 +188,82 @@ describe("위젯 고치기", () => {
     });
     await setAppLock("now");
     await setAppLock("off");
+    stop();
+  });
+
+  it("화면이 확인할 일을 다시 읽으려고 끊어도 위젯은 답을 받는다", async () => {
+    const screen = new QueryObserver(queryClient, rpcQuery("runs/approvals"));
+    const close = screen.subscribe(() => {});
+    const late = deferred<void>();
+    server.mockImplementation(async (procedure) => {
+      await late.promise;
+      return answers[procedure];
+    });
+    const started = start();
+    await vi.waitFor(() => expect(server).toHaveBeenCalledWith("runs/list"));
+    const refreshed = refreshRpcQueries("runs/approvals");
+    late.resolve();
+    (await started)();
+    await refreshed;
+    close();
+  });
+
+  it("앞서 물은 답이 아직 오지 않았어도, 다시 나갈 때는 새로 묻는다", async () => {
+    const stop = await start();
+    const late = deferred<void>();
+    server.mockImplementation(async (procedure) => {
+      if (procedure !== "bots/list") return answers[procedure];
+      await late.promise;
+      return [bot("coder")];
+    });
+    phone.leave();
+    await flush();
+    server.mockImplementation(async (procedure) => answers[procedure]);
+    phone.leave();
+    await flush();
+    late.resolve();
+    await flush();
+    expect(phone.file?.work?.waiting).toEqual(["bot:coder"]);
+    stop();
+  });
+
+  it("답을 기다리는 동안 위젯을 떼면 지운 확인할 일을 다시 적지 않는다", async () => {
+    const stop = await start();
+    const late = deferred<void>();
+    server.mockImplementation(async (procedure) => {
+      await late.promise;
+      return answers[procedure];
+    });
+    phone.leave();
+    await flush();
+    phone.placed = false;
+    phone.file = { titles: true };
+    late.resolve();
+    await flush();
+    expect(phone.file).toEqual({ titles: true });
+    stop();
+  });
+
+  it("답을 받고 위젯이 놓였는지 보는 사이 공간을 바꿔도 앞 공간의 것을 적지 않는다", async () => {
+    const stop = await start();
+    const late = deferred<void>();
+    server.mockImplementation(async (procedure) => {
+      await late.promise;
+      return answers[procedure];
+    });
+    phone.leave();
+    await flush();
+    const placed = deferred<boolean>();
+    phone.placed = placed.promise;
+    late.resolve();
+    await flush();
+    phone.placed = true;
+    server.mockRejectedValue(new Error("offline"));
+    setSelectedSpace("space-2");
+    await flush();
+    placed.resolve(true);
+    await flush();
+    expect(phone.file).toEqual({ titles: true });
     stop();
   });
 

@@ -1,0 +1,11 @@
+<resources>
+  <string name="home_widget_description">Sıradaki etkinliğin, ilgi bekleyenler ve hızlı sohbet</string>
+  <string name="home_widget_ask_calendar">Etkinliklerini görmek için takvim erişimine izin ver</string>
+  <string name="home_widget_no_events">Planlanan bir şey yok</string>
+  <string name="home_widget_all_day">Tüm gün</string>
+  <string name="home_widget_left_today">Bugün kalan etkinlikler</string>
+  <string name="home_widget_waiting">İlgi gerekiyor</string>
+  <string name="home_widget_as_of">saat %1$s itibarıyla</string>
+  <string name="home_widget_open_app">Görmek için uygulamayı aç</string>
+  <string name="home_widget_chat">Sohbet</string>
+</resources>
