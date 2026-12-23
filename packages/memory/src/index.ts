@@ -9,12 +9,18 @@ import type {
   MemorySearchRequest,
   MemorySearchResult,
   MemorySnapshot,
+  MemorySource,
   MemoryStore,
   PortableFile,
 } from "@rakazo/adapter-kit";
 import { MemoryRevisionConflictError } from "@rakazo/adapter-kit";
 import type { PrismaClient } from "@rakazo/db";
-import { assertCanChangeLockedBot, Prisma, withTransactionRetry } from "@rakazo/db";
+import {
+  assertCanChangeLockedBot,
+  assertThreadMayPersist,
+  Prisma,
+  withTransactionRetry,
+} from "@rakazo/db";
 
 /**
  * Bot and user memory is the Space's: every member's runs read and write the same documents.
@@ -83,6 +89,7 @@ export class MarkdownMemoryStore implements MemoryStore {
     return withTransactionRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await assertSourceMayPersist(tx, request.source);
           if (context.manualEdit && request.scope === "bot" && request.botId)
             await assertCanChangeLockedBot(tx, context, request.botId);
           const existing = await tx.memoryDocument.findFirst({
@@ -117,8 +124,7 @@ export class MarkdownMemoryStore implements MemoryStore {
               documentId: doc.id,
               revision: doc.revision,
               content: request.content,
-              sourceRunId: request.sourceRunId,
-              sourceThreadId: request.sourceThreadId,
+              ...revisionSource(request.source),
             },
           });
           return { id: doc.id, path: doc.path, revision: doc.revision, content: doc.content };
@@ -136,6 +142,7 @@ export class MarkdownMemoryStore implements MemoryStore {
     return withTransactionRetry(() =>
       this.prisma.$transaction(
         async (tx) => {
+          await assertSourceMayPersist(tx, request.source);
           const existing = await tx.memberMemoryDocument.findFirst({
             where: { ...key, path: request.path },
           });
@@ -156,8 +163,7 @@ export class MarkdownMemoryStore implements MemoryStore {
               documentId: doc.id,
               revision: doc.revision,
               content: request.content,
-              sourceRunId: request.sourceRunId,
-              sourceThreadId: request.sourceThreadId,
+              ...revisionSource(request.source),
             },
           });
           return { id: doc.id, path: doc.path, revision: doc.revision, content: doc.content };
@@ -171,6 +177,7 @@ export class MarkdownMemoryStore implements MemoryStore {
     request: MemoryRemoveRequest,
     context: MemoryEditContext,
   ): Promise<{ removed: boolean }> {
+    await assertSourceMayPersist(this.prisma, request.source);
     if (request.scope === "member") {
       const { count } = await this.prisma.memberMemoryDocument.deleteMany({
         where: {
@@ -227,6 +234,7 @@ export class MarkdownMemoryStore implements MemoryStore {
           scope: "user",
           path: file.path,
           content: new TextDecoder().decode(file.content),
+          source: { kind: "person" },
         },
         context,
       );
@@ -234,6 +242,19 @@ export class MarkdownMemoryStore implements MemoryStore {
     if (!last) throw new Error("No memory files to import");
     return last;
   }
+}
+
+async function assertSourceMayPersist(
+  db: Pick<Prisma.TransactionClient, "thread">,
+  source: MemorySource,
+): Promise<void> {
+  if (source.kind === "run") await assertThreadMayPersist(db, source.threadId);
+}
+
+function revisionSource(source: MemorySource) {
+  return source.kind === "run"
+    ? { sourceRunId: source.runId, sourceThreadId: source.threadId }
+    : {};
 }
 
 function snapshotDocument(doc: {

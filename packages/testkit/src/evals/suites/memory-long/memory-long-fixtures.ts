@@ -1,6 +1,6 @@
 import type { HistoryFixture, HistoryMessage } from "../../history-fixtures.js";
 
-export const MEMORY_LONG_FIXTURE_VERSION = "memory-long-v1";
+export const MEMORY_LONG_FIXTURE_VERSION = "memory-long-v2";
 
 /**
  * Dense operational facts just under the 4,096 B hot-memory cap (3,900-4,040 B).

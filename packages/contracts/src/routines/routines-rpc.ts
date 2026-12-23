@@ -16,8 +16,12 @@ import {
   RoutineEmailSendersSchema,
   RoutineEventFiltersSchema,
   RoutineSchema,
+  UnusedRoutineSchema,
 } from "./routine.js";
 import { McpRoutineEventTypeSchema, RoutineWatchSchema } from "./routine-watch.js";
+
+/** The caller's pause of all their own routines in the Space. Null `until`: until they resume. */
+const RoutinePauseSchema = z.object({ paused: z.boolean(), until: IsoDate.nullable() });
 
 export const routinesRpc = {
   routines: {
@@ -31,6 +35,11 @@ export const routinesRpc = {
     list: oc
       .input(botId.extend({ includeActiveRuns: z.boolean().optional() }))
       .output(z.array(RoutineSchema)),
+    getPause: oc.output(RoutinePauseSchema),
+    /** What was due while paused is not made up for. Run now still works. */
+    setPause: oc
+      .input(z.object({ paused: z.boolean(), until: IsoDate.nullish() }))
+      .output(RoutinePauseSchema),
     stopRun: oc
       .input(botId.extend({ routineId: Id, runId: Id }))
       .output(z.object({ ok: z.literal(true) })),
@@ -106,6 +115,10 @@ export const routinesRpc = {
       )
       .output(RoutineSchema),
     remove: oc.input(z.object({ routineId: Id })).output(z.object({ ok: z.literal(true) })),
+    /** Not removed when it is no longer unused or changed since `updatedAt`. */
+    removeUnused: oc
+      .input(UnusedRoutineSchema.pick({ updatedAt: true }).extend({ routineId: Id }))
+      .output(z.object({ removed: z.boolean() })),
     testRun: oc
       .input(
         z.object({

@@ -40,11 +40,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLiveStream } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { imageChatParams } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { useCallSession } from "../../lib/calls/call-session";
 import { composerDraftScope } from "../../lib/composer/composer-draft";
 import { useComposerModel } from "../../lib/composer/composer-model";
+import { ComposerKeyContext } from "../../lib/composer/composer-offer";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { readableGutters } from "../../lib/layout/adaptive-layout";
 import {
@@ -101,6 +103,7 @@ import { liveEndRunError } from "../../lib/thread/thread-window";
 import { RunErrorSheet } from "../cards/run-error-sheet";
 import { ThreadComposer } from "../composer/thread-composer";
 import { SelectTextSheet } from "../messages/select-text-sheet";
+import { useChatFindBar } from "./chat-find-bar";
 import { FailedSendBubble } from "./failed-send-bubble";
 import { createThreadHeaderStyles } from "./header/thread-header-styles";
 import { QuoteSheet } from "./quote-sheet";
@@ -142,9 +145,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const nativeHeaderHeight = useHeaderHeight();
   const headerHeight = threadHeaderFloats() ? nativeHeaderHeight : 0;
   const call = useCallSession();
-  const headerClearance = threadHeaderClearance(
-    headerHeight + (call && Platform.OS === "ios" ? 88 : 0),
-  );
+  const topInset = headerHeight + (call && Platform.OS === "ios" ? 88 : 0);
   const insets = useSafeAreaInsets();
   // An unfolded or tablet window keeps messages and the composer in a centred reading column.
   const columnInsets = readableGutters(windowWidth, {
@@ -241,6 +242,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     snapshotReady: snap !== null,
     hasNewerMessages: pinnedNewerCursor !== null,
   });
+  const { openFindBar, findBarHeight, renderFindBar } = useChatFindBar(threadKey);
+  const headerClearance = threadHeaderClearance(topInset, findBarHeight);
   const markCaughtUp = () => setReadBoundary({ visit: readVisit.current.visit, seq: null });
   const artifactTarget: MobileArtifactTarget | undefined = groupId
     ? { groupId }
@@ -435,7 +438,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     if (!inGroup) void refreshMentionGroups();
   }, [inGroup, onMentionRequested, refreshMentionGroups]);
 
-  const { isCurrentTarget, refresh, applyMessageJump, showLatest } = useThreadSync({
+  const { isCurrentTarget, refresh, applyMessageJump, openMessage, showLatest } = useThreadSync({
     sideThreadId,
     history,
     scroll,
@@ -474,13 +477,14 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     !inGroup && !sideThreadId && !readOnly ? botId : undefined,
     visibleMessages,
   );
+  const composerKey = sideThreadId ?? threadKey;
   const composer = useThreadSend({
     startSideChat: sideChats.start,
     sideThreadId,
     botId,
     groupId,
     readOnly,
-    threadKey: sideThreadId ?? threadKey,
+    threadKey: composerKey,
     history,
     scroll,
     feedback,
@@ -546,14 +550,10 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     (id: string) => {
       void bestEffort(
         "jump to thread message",
-        applyMessageJump({
-          botId,
-          groupId,
-          messageId: reactionView.foldedInto.get(id) ?? id,
-        }),
+        applyMessageJump({ botId, groupId, messageId: id }),
       );
     },
-    [applyMessageJump, botId, groupId, reactionView.foldedInto],
+    [applyMessageJump, botId, groupId],
   );
   const pins = useThreadPins({
     target: groupId ? { groupId } : { botId, sideThreadId },
@@ -586,6 +586,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     currentBotStatus,
     canManageAccess: currentBot?.canManageAccess,
     composingBots,
+    onFind: openFindBar,
     onShowPins: pins.show,
     onShowCart: cart.show,
     cartCount: cart.count,
@@ -639,8 +640,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
           artifactId: target.artifactId,
           name: target.name,
           mimeType: target.mimeType,
-          ...(groupId ? { groupId } : { botId }),
           // Where the picture is shown, which a markup of it is sent back to.
+          ...imageChatParams({ botId, groupId, sideThreadId }),
           ...(shownThreadId ? { threadId: shownThreadId } : {}),
           ...(messageId ? { messageId } : {}),
           ...(gallery
@@ -680,6 +681,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     rowActions,
     pinnedIds: pins.ids,
     botId,
+    sideThreadId,
     groupId,
     inGroup,
     readOnly,
@@ -776,25 +778,38 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
         {/* The keyboard's padding shrinks this, so the floating composer rides above it. */}
         <View style={{ flex: 1 }}>
           <NewestPageCards.Provider value={newestPages}>
-            <ThreadMessageList
-              scroll={scroll}
-              pinnedListHandlers={paging.pinnedListHandlers}
-              threadKey={threadKey}
-              headerClearance={headerClearance}
-              bottomInset={bottomInset}
-              columnPadding={columnPadding}
-              visibleMessages={visibleMessages}
-              liveItems={liveItems}
-              renderItem={renderItem}
-              renderMessageRow={renderMessageRow}
-              extraData={listExtraData}
-              loadEarlierControl={loadEarlierControl}
-              failedSendBubbles={failedSendBubbles}
-              errorNotice={errorNotice}
-              workingFooter={workingFooter}
-              loadingNewer={paging.loadingNewer}
-              showLatest={showLatest}
-            />
+            <ComposerKeyContext value={composerKey ?? ""}>
+              <ThreadMessageList
+                scroll={scroll}
+                pinnedListHandlers={paging.pinnedListHandlers}
+                threadKey={threadKey}
+                headerClearance={headerClearance}
+                bottomInset={bottomInset}
+                columnPadding={columnPadding}
+                visibleMessages={visibleMessages}
+                liveItems={liveItems}
+                renderItem={renderItem}
+                renderMessageRow={renderMessageRow}
+                extraData={listExtraData}
+                loadEarlierControl={loadEarlierControl}
+                failedSendBubbles={failedSendBubbles}
+                errorNotice={errorNotice}
+                workingFooter={workingFooter}
+                loadingNewer={paging.loadingNewer}
+                showLatest={showLatest}
+                findBar={renderFindBar({
+                  top: topInset || 8,
+                  columnPadding,
+                  focused,
+                  target: groupId ? { groupId } : { botId, sideThreadId },
+                  history,
+                  loadedMessages: visibleMessages,
+                  readingMessageId: scroll.readingMessageId,
+                  openMessage,
+                  showLatest,
+                })}
+              />
+            </ComposerKeyContext>
           </NewestPageCards.Provider>
           {headerHeight > 0 ? (
             // Ends halfway down the floating header's 44pt pills.

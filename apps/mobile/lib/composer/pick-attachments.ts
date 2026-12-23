@@ -118,18 +118,11 @@ async function prepareImage(
   }
 }
 
-async function readUriAsBase64(
-  uri: string,
-  maxBytes: number,
-): Promise<{ contentBase64: string; size: number }> {
-  const file = new File(uri);
-  const knownSize = file.info().size;
-  if (typeof knownSize === "number" && knownSize > maxBytes) {
-    return { contentBase64: "", size: knownSize };
-  }
-  const contentBase64 = await file.base64();
-  const size = knownSize ?? Math.floor((contentBase64.replace(/={1,2}$/, "").length * 3) / 4);
-  return { contentBase64, size };
+/** Zero when the device cannot tell; the server then checks the size itself. */
+function fileSize(uri: string): number {
+  const info = new File(uri).info();
+  if (!info.exists) throw new Error("File is unavailable");
+  return info.size ?? 0;
 }
 
 export async function pickFromLibrary(
@@ -158,19 +151,7 @@ export async function pickFromLibrary(
         asset.width,
         asset.height,
       );
-      const { contentBase64, size } = await readUriAsBase64(prepared.uri, maxBytes);
-      return {
-        ok: true as const,
-        candidate: {
-          name: prepared.name,
-          mimeType: prepared.mimeType,
-          size,
-          contentBase64,
-          previewUri: prepared.uri,
-          width: prepared.width,
-          height: prepared.height,
-        },
-      };
+      return { ok: true as const, candidate: { ...prepared, size: fileSize(prepared.uri) } };
     } catch {
       return { ok: false as const, name: originalName };
     }
@@ -189,8 +170,7 @@ export async function pickFromLibrary(
               name: originalName,
               mimeType: inferAttachmentMimeType(originalName, asset.mimeType ?? undefined),
               size: 0,
-              contentBase64: "",
-              previewUri: asset.uri,
+              uri: asset.uri,
             },
           ],
           maxBytes,
@@ -247,20 +227,9 @@ export async function takePhoto(
     asset.height,
   );
   try {
-    const { contentBase64, size } = await readUriAsBase64(prepared.uri, maxBytes);
     return filterPickedAttachments(
       existingCount,
-      [
-        {
-          name: prepared.name,
-          mimeType: prepared.mimeType,
-          size,
-          contentBase64,
-          previewUri: prepared.uri,
-          width: prepared.width,
-          height: prepared.height,
-        },
-      ],
+      [{ ...prepared, size: fileSize(prepared.uri) }],
       maxBytes,
       maxCount,
     );
@@ -292,19 +261,17 @@ export async function pickDocuments(
       continue;
     }
     const mimeType = inferAttachmentMimeType(name, asset.mimeType ?? undefined);
-    let contentBase64: string;
     let size: number;
     try {
-      ({ contentBase64, size } = await readUriAsBase64(asset.uri, maxBytes));
+      size = fileSize(asset.uri);
     } catch {
       // One unreadable document must not discard the rest of the selection.
       skipped.push({ name, reason: "could not read" });
       continue;
     }
-    const previewUri = mimeType?.startsWith("image/") ? asset.uri : undefined;
     const filtered = filterPickedAttachments(
       existingCount + attachments.length,
-      [{ name, mimeType, size, contentBase64, previewUri }],
+      [{ name, mimeType, size, uri: asset.uri }],
       maxBytes,
       maxCount,
     );
@@ -329,8 +296,9 @@ export async function readDroppedFiles(
     reason: attachmentCountSkipReason(maxCount),
   }));
   const attachments: PickedAttachment[] = [];
-  // Resized copies live outside the dropped-file cache, so they are deleted here.
+  // Resized copies live outside the dropped-file cache, so an unused one is deleted here.
   const resized: string[] = [];
+  const attached = new Set<string>();
   try {
     for (const file of files) {
       let { uri, name, size } = file;
@@ -369,27 +337,24 @@ export async function readDroppedFiles(
         skipped.push({ name, reason: "permission denied" });
         continue;
       }
-      const read = await readUriAsBase64(uri, maxBytes).catch(() => null);
-      if (!read) {
+      try {
+        size = fileSize(uri);
+      } catch {
         // A copy that vanished or cannot be read costs that file only.
         skipped.push({ name, reason: "permission denied" });
         continue;
       }
-      const { contentBase64 } = read;
-      size = read.size;
       if (size > maxBytes) {
         skipped.push({ name, reason: attachmentSizeSkipReason(maxBytes) });
         continue;
       }
-      const previewUri = mimeType?.startsWith("image/")
-        ? `data:${mimeType};base64,${contentBase64}`
-        : undefined;
-      attachments.push(pickedAttachment({ name, mimeType, size, contentBase64, previewUri }));
+      attached.add(uri);
+      attachments.push(pickedAttachment({ name, mimeType, size, uri }));
     }
   } finally {
     await Promise.allSettled([
-      ...files.flatMap((file) => (file.uri ? [releaseDroppedFile(file.uri)] : [])),
-      ...resized.map(async (uri) => new File(uri).delete()),
+      ...files.flatMap(({ uri }) => (uri && !attached.has(uri) ? [releaseDroppedFile(uri)] : [])),
+      ...resized.filter((uri) => !attached.has(uri)).map(async (uri) => new File(uri).delete()),
     ]);
   }
   return { attachments, skipped };
@@ -402,7 +367,7 @@ export async function readSharedFiles(
   maxCount = ATTACHMENT_MAX_COUNT,
 ) {
   // Loaded with the first share, so ordinary pickers never pull the share module.
-  const { readIncomingShareFile } = await import("./incoming-share");
+  const { copyIncomingShareFile } = await import("./incoming-share");
   const attachments: PickedAttachment[] = [];
   const skipped: PickSkip[] = [];
   const failedFiles: typeof files = [];
@@ -414,26 +379,23 @@ export async function readSharedFiles(
       continue;
     }
     try {
-      const result = await readIncomingShareFile(file.uri, maxBytes, async (copy, name, type) => {
-        const mimeType = inferAttachmentMimeType(name, type || file.mimeType || undefined);
-        const { contentBase64, size } = await readUriAsBase64(copy.uri, maxBytes);
-        // The cache copy is removed after this read; previews must own their bytes.
-        const previewUri = mimeType?.startsWith("image/")
-          ? `data:${mimeType};base64,${contentBase64}`
-          : undefined;
-        return filterPickedAttachments(
-          existingCount + attachments.length,
-          [{ name, mimeType, size, contentBase64, previewUri }],
-          maxBytes,
-          maxCount,
-        );
-      });
-      if (!result) {
+      const copy = await copyIncomingShareFile(file.uri, maxBytes);
+      if (!copy) {
         skipped.push({ name: file.name, reason: attachmentSizeSkipReason(maxBytes) });
         continue;
       }
+      const { uri, name } = copy;
+      const mimeType = inferAttachmentMimeType(name, copy.mimeType || file.mimeType || undefined);
+      const result = filterPickedAttachments(
+        existingCount + attachments.length,
+        // Measured again: a sender can report a wrong size.
+        [{ name, mimeType, size: fileSize(uri), uri }],
+        maxBytes,
+        maxCount,
+      );
       attachments.push(...result.attachments);
       if (result.attachments.length) sources.push(file.uri);
+      else new File(uri).delete();
       skipped.push(...result.skipped);
     } catch {
       skipped.push({ name: file.name, reason: "could not read" });

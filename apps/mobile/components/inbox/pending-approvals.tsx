@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { useCardsMoved } from "@rakazo/chat-ui/hooks";
 import type { PendingApproval } from "@rakazo/contracts";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +21,6 @@ import {
   pendingApprovalCount,
   pendingApprovalHref,
   pendingApprovalTarget,
-  useCardsMoved,
   usePendingApprovals,
 } from "../../lib/inbox/pending-approvals";
 import { useSideInsets } from "../../lib/layout/side-insets";

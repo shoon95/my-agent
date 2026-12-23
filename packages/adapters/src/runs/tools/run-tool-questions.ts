@@ -80,6 +80,7 @@ async function askInRun(
       body: question.source,
       botId: run.botId,
       threadId,
+      messageId: message.id,
     }),
   );
   const ref = { spaceId: run.spaceId, threadId: message.threadId, messageId: message.id };

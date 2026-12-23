@@ -7,7 +7,7 @@ import {
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
 } from "@rakazo/contracts";
-import type { CardPhrase, WordedText } from "@rakazo/core";
+import type { CardPhrase, SensitiveFinding, WordedText } from "@rakazo/core";
 import {
   actionName,
   batchActions,
@@ -15,6 +15,7 @@ import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   cleanWords,
   connectionToolActionLabel,
+  hideSensitive,
   instructionUpdateDiff,
   joinWords,
   messagingProviderName,
@@ -52,6 +53,8 @@ export type FleetCardSummary = {
   receipt?: AskReceipt;
   /** The routine preview's values, with secrets already redacted. */
   routineUpdate?: RoutineUpdateApproval;
+  /** A page save's private details, already masked in the lines: those it adds, and all of them. */
+  pageDetails?: { added: SensitiveFinding[]; all: SensitiveFinding[] };
 };
 
 /**
@@ -86,9 +89,43 @@ export type ApprovalCardOptions = {
   outgoingDraft?: ConnectorTool["outgoingDraft"];
   allowOutgoingDraft?: boolean;
   calendarNames?: CalendarNames;
+  /** Personal numbers and credentials the call carries: named masked, hidden in the card's text. */
+  sensitive?: SensitiveFinding[];
+  /** 연결한 서버의 도구면 제목이 어느 계정에서 하는 일인지 알린다. */
+  route?: ConnectorTool["route"];
 };
 
+/** A card names this many private details, then says how many more there are. */
+const MAX_NAMED_DETAILS = 10;
+
 export function buildApprovalAskBlock(
+  effectId: string,
+  toolName: string,
+  args: Record<string, unknown>,
+  secrets: string[],
+  options?: ApprovalCardOptions,
+): MessageBlock {
+  const found = options?.sensitive ?? [];
+  if (!found.length) return approvalAskBlock(effectId, toolName, args, secrets, options);
+  // The bot's own secrets go first, since one can hold such a number within it.
+  const hide = <T>(node: T) => hideSensitive(redactLeaves(node, secrets) as T, found);
+  const block = approvalAskBlock(effectId, toolName, hide(args), secrets, {
+    ...options,
+    reviewReason: hide(options?.reviewReason),
+    summary: hide(options?.summary),
+    // Editing the draft would need the values themselves.
+    allowOutgoingDraft: false,
+  });
+  if (block.kind !== "ask") return block;
+  const more = found.length - MAX_NAMED_DETAILS;
+  return {
+    ...block,
+    sensitive: found.slice(0, MAX_NAMED_DETAILS).map(({ kind, masked }) => ({ kind, masked })),
+    ...(more > 0 ? { sensitiveMore: more } : {}),
+  };
+}
+
+function approvalAskBlock(
   effectId: string,
   toolName: string,
   args: Record<string, unknown>,
@@ -174,10 +211,7 @@ export function buildApprovalAskBlock(
     };
   }
   if (toolName === "respond_agent_connection") {
-    const name = sanitizeMessagingLabel(String(args.requester_name ?? "agent")).replace(
-      new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"),
-      "\\$&",
-    );
+    const name = escapeCardTitle(sanitizeMessagingLabel(String(args.requester_name ?? "agent")));
     return {
       kind: "ask",
       approvalEffectId: effectId,
@@ -222,10 +256,7 @@ export function buildApprovalAskBlock(
     };
   }
   if (USER_COMPUTER_SCREEN_TOOLS.has(toolName)) {
-    const app = userComputerAppName(args.app).replace(
-      new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"),
-      "\\$&",
-    );
+    const app = escapeCardTitle(userComputerAppName(args.app));
     const title = say("useApp", app || "an app");
     const steps = Array.isArray(args.actions) ? args.actions.map(screenActionLine) : [];
     return {
@@ -281,7 +312,7 @@ export function buildApprovalAskBlock(
     worded && worded.title.text.length <= MAX_APPROVAL_SUMMARY_LENGTH ? worded : undefined;
   const written = asWritten(secrets);
   const title = cardTitle(
-    calendar?.title ?? approvalQuestion(toolName, args, batch, written),
+    calendar?.title ?? approvalQuestion(toolName, args, batch, written, options?.route),
     written,
   );
   const detail = approvalDetail(
@@ -331,6 +362,11 @@ export function buildApprovalAskBlock(
               { id: "deny", label: "Deny" },
             ],
   };
+}
+
+/** 제목은 마크다운으로 그려지므로 사람이 지은 이름이 서식으로 바뀌지 않게 한다. */
+function escapeCardTitle(name: string): string {
+  return name.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
 }
 
 function webFetchSite(toolName: string, args: Record<string, unknown>): string | undefined {
@@ -384,6 +420,7 @@ function approvalQuestion(
   args: Record<string, unknown>,
   batchShape: ToolBatch | undefined,
   secrets: string[],
+  route?: ConnectorTool["route"],
 ): WordedText {
   // A character that turns text around would turn the rest of a worded question too. Redacted
   // first, since a sign put in a secret would hide it from the search.
@@ -411,7 +448,9 @@ function approvalQuestion(
   // Without a recipient, the target is something else, such as the title.
   if (toolName === "send_email" && args.to && target) return ask("sendEmail", target);
   if (toolName === "shell" && !target) return say("runShell");
-  const action = readableToolName(redactSecrets(toolName, secrets));
+  const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
+  const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
+  const action = account ? `${escapeCardTitle(account)} ${tool.toLowerCase()}` : tool;
   return ask("allow", target ? `${action} → ${target}` : action);
 }
 
@@ -575,6 +614,8 @@ export function readableToolName(name: string): string {
     .replace(/^mcp__/, "")
     // An installed app's tools carry `installed__<installId>__`, whose id is no more readable.
     .replace(/^installed__.+?__/, "")
+    // 카탈로그에서 연결한 서버와 그 계정의 slug도 읽을 수 없는 id다.
+    .replace(/^integration-[0-9a-f]{8}(?:-[a-z0-9_-]+?)?__/, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .split(/[\s_.-]+/)
     .filter(Boolean);

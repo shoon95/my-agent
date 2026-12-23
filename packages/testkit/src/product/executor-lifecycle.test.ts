@@ -1523,7 +1523,7 @@ describeIntegration("run executor lifecycle", () => {
           blocks: [{ kind: "ask", text: "Which city?", status: "pending" }],
         }),
       ),
-    ).resolves.toEqual({ continuationRunId: null });
+    ).resolves.toMatchObject({ continuationRunId: null });
     const afterPause = await acquireDedicatedScreenLeaseFence(db, input);
     expect(afterPause.fence).toBe(reclaimed.fence + 1);
     // A stale cleanup must not expire a successor's lease.

@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { expectLinearTime } from "@rakazo/contracts/test-timing";
+import { mentionedGroupBotIds, splitMentionText } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import {
   closeUnterminatedFence,
@@ -127,6 +128,20 @@ describe("plainTextLinkParts", () => {
     ]);
     const other = "[docs](https://example.com) [x](page:bad id)";
     expect(plainTextLinkParts(other).some((part) => part.type === "page")).toBe(false);
+  });
+
+  it.each([
+    ["https://x.test/a(@Ada, @Bob please)", ["Ada", "Bob"]],
+    ["https://x.test/a...@Ada", ["Ada"]],
+    ["https://x.test/a??@Ada", ["Ada"]],
+    ["https://x.test/a_(b)/@Ada", []],
+  ])("leaves outside the link in %s the names a group message calls", (text, names) => {
+    const members = ["Ada", "Bob"].map((name) => ({ id: name, name }));
+    const shown = plainTextLinkParts(text)
+      .flatMap((part) => (part.type === "text" ? splitMentionText(part.value, members) : []))
+      .flatMap((part) => part.target?.name ?? []);
+    expect(shown).toEqual(names);
+    expect(mentionedGroupBotIds({ text, members })).toEqual(names);
   });
 
   it("scans a long alphanumeric run without an at-sign quickly", () => {

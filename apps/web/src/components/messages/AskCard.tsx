@@ -23,7 +23,12 @@ import {
   resolveAskChoice,
   selectedAskActionLabel,
 } from "@rakazo/core";
-import { allowEverySiteLabel, alwaysAllowActionLabel } from "@rakazo/i18n/approval-action";
+import {
+  allowEverySiteLabel,
+  alwaysAllowActionLabel,
+  sensitiveKindLabel,
+  sensitiveNotice,
+} from "@rakazo/i18n/approval-action";
 import { askRows, settledAskTitle, wordAsk } from "@rakazo/i18n/approval-card";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import {
@@ -85,7 +90,7 @@ function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
             // Page lines can repeat, so their place is their key.
             <ReceiptRow key={index} name={item.name} amount={item.amount} />
           ))}
-          {more ? <li className="text-muted-foreground">{t`${count} more`}</li> : null}
+          {more ? <li className="text-muted-foreground">{moreLabel(count)}</li> : null}
           {total ? <ReceiptRow name={t`Total`} amount={total} /> : null}
         </ul>
       ) : null}
@@ -107,7 +112,11 @@ function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
   );
 }
 
-function formatAnsweredState(
+export const moreLabel = (count: number | string) => t`${count} more`;
+
+export const expiredLabel = () => t`Expired`;
+
+export function formatAnsweredState(
   answer: string | undefined,
   approval: boolean,
   outcome?: "created" | "cancelled",
@@ -139,7 +148,7 @@ function allowsSpace(actions: AskBlock["actions"]): boolean {
   return actions?.some((action) => ALLOW_IN_SPACE.has(action.label)) ?? false;
 }
 
-function approvalActionLabel(
+export function approvalActionLabel(
   id: string,
   fallback: string,
   outcome?: "created" | "cancelled",
@@ -160,6 +169,8 @@ function approvalActionLabel(
 export type AskCardProps = {
   block: AskBlock;
   canAnswer: boolean;
+  /** The card waits but draws no buttons, while several are being answered together. */
+  answersHidden?: boolean;
   answerIsSeparate?: boolean;
   canDismiss: boolean;
   /** A login card answers with its fields and an empty `text`; `remember` false uses it once. */
@@ -191,6 +202,7 @@ function PromptAskCard({
   rpc = selectedSpaceRpc,
   onOpenAgentImport,
   onOpenApprovalSettings,
+  answersHidden,
 }: AskCardProps) {
   const { t } = useLingui();
   const block = wordAsk(asked);
@@ -268,6 +280,7 @@ function PromptAskCard({
   const inlineActions = displayActions?.filter((action) => !menuAnswers.includes(action.id));
   const showMenu =
     canAnswer &&
+    !answersHidden &&
     !answered &&
     Boolean(inlineActions?.length) &&
     (standing.length > 0 || Boolean(openApprovalSettings));
@@ -331,7 +344,7 @@ function PromptAskCard({
   if (isSettledApprovalBlock(block, answered)) {
     const accepted = isApprovalAccepted(block, displayedAnswer);
     const statusLabel = block.expired
-      ? t`Expired`
+      ? expiredLabel()
       : formatAnsweredState(
           displayedAnswer,
           true,
@@ -471,6 +484,20 @@ function PromptAskCard({
           </DropdownMenu>
         ) : null}
       </div>
+      {block.sensitive?.length ? (
+        <div data-testid="ask-sensitive" className="mt-2 text-body-sm leading-[1.5]">
+          <div className="font-medium text-foreground">{sensitiveNotice()}</div>
+          {block.sensitive.map(({ kind, masked }, index) => (
+            // Two passwords look the same masked, so their place is their key.
+            <div key={index} className="text-muted-foreground">
+              {sensitiveKindLabel(kind)} <bdi className="tabular-nums">{masked}</bdi>
+            </div>
+          ))}
+          {block.sensitiveMore ? (
+            <div className="text-muted-foreground">{moreLabel(block.sensitiveMore)}</div>
+          ) : null}
+        </div>
+      ) : null}
       {routineUpdate ? (
         <RoutineApprovalDetail review={routineUpdate} />
       ) : block.receipt ? (
@@ -524,7 +551,7 @@ function PromptAskCard({
           />
         )
       ) : null}
-      {block.instructionUpdate && editing && canAnswer && !answered ? (
+      {answersHidden ? null : block.instructionUpdate && editing && canAnswer && !answered ? (
         <form
           className="mt-3 space-y-2"
           onSubmit={(event) => {

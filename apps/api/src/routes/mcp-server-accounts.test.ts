@@ -4,10 +4,10 @@ import { accountSlug, probeMoved } from "./mcp-server-accounts.js";
 
 describe("accountSlug", () => {
   it("never repeats the parent's slug", () => {
-    expect(accountSlug("gmail", "Work")).toBe("gmail-work");
+    expect(accountSlug("gmail", "Work", "ab12cd34")).toBe("gmail-work-ab12cd34");
     const full = "a".repeat(64);
     for (const label of ["Work", "仕事"]) {
-      const slug = accountSlug(full, label);
+      const slug = accountSlug(full, label, "ab12cd34");
       expect(slug).not.toBe(full);
       expect(slug.length).toBeLessThanOrEqual(64);
     }
@@ -15,15 +15,19 @@ describe("accountSlug", () => {
 
   it("keeps accounts of parents alike only at the start apart", () => {
     const shared = "b".repeat(60);
-    const first = accountSlug(`${shared}-one`, "Work");
-    expect(first).not.toBe(accountSlug(`${shared}-two`, "Work"));
+    const first = accountSlug(`${shared}-one`, "Work", "ab12cd34");
+    expect(first).not.toBe(accountSlug(`${shared}-two`, "Work", "ab12cd34"));
     expect(first.length).toBeLessThanOrEqual(64);
-    expect(first).toBe(accountSlug(`${shared}-one`, "Work"));
   });
 
-  it("gives the same label the same slug, so a repeated name is refused", () => {
-    expect(accountSlug("gmail", "仕事")).toBe(accountSlug("gmail", " 仕事 "));
-    expect(accountSlug("gmail", "仕事")).not.toBe(accountSlug("gmail", "個人"));
+  it("keeps labels that share their Latin part apart, and an account from an earlier one", () => {
+    expect(accountSlug("gmail", "회사2", "ab12cd34")).toBe("gmail-2-ab12cd34");
+    expect(accountSlug("gmail", "학교2", "ef56ab78")).toBe("gmail-2-ef56ab78");
+    expect(accountSlug("gmail", "仕事", "ab12cd34")).toBe("gmail-account-ab12cd34");
+  });
+
+  it("keeps an email address out of the slug, which names the account's tools", () => {
+    expect(accountSlug("gmail", "Me@Acme.test", "ab12cd34")).toBe("gmail-account-ab12cd34");
   });
 });
 

@@ -5,6 +5,7 @@ import {
   HISTORY_SEARCH_KINDS,
   HISTORY_SEARCH_MAX_RESULTS,
 } from "@rakazo/contracts";
+import { ASKED_DESCRIPTION } from "../memory/sensitive-memory.prompt.js";
 
 export const EMAIL_ADDRESS_SETUP =
   "Before sending, agree on a permanent address with your owner and use claim_email_address. Once claimed, call send_email.";
@@ -220,11 +221,12 @@ export const memoryTools: ConnectorTool[] = [
   {
     name: "save_memory",
     description:
-      "Store a durable fact in this bot's semantic memory, even one the user mentions in passing without asking.",
+      "Store a durable fact in this bot's semantic memory, even one the user mentions in passing without asking. Private topics and personal numbers need asked.",
     inputSchema: {
       type: "object",
       properties: {
         content: { type: "string" },
+        asked: { type: "boolean", description: ASKED_DESCRIPTION },
       },
       required: ["content"],
     },

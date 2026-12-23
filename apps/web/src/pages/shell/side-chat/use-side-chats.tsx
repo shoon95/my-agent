@@ -1,12 +1,16 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { Bot, PendingApproval } from "@rakazo/contracts";
 import { isDurableMessage } from "@rakazo/core";
 import { Button, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
+import type { NavigateFunction } from "react-router-dom";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
+import { approvalPath } from "../approvals/approval-target";
 import type { useTranscriptView } from "../chat/use-transcript-view";
-import type { Panel } from "../right-panel-state";
+import { rightPanelStorageKey } from "../right-panel-state";
+import type { RightPanel } from "../use-right-panel";
 
 type SideChatSelection = {
   threadId: string;
@@ -17,7 +21,10 @@ export function useSideChats(
   rpc: ReturnType<typeof createSpaceRpc>,
   userId: string | undefined,
   view: ReturnType<typeof useTranscriptView>,
-  setPanel: (panel: Panel) => void,
+  { setPanel, openPanelInChat }: RightPanel,
+  bots: Bot[],
+  spaceId: string | null,
+  navigate: NavigateFunction,
 ) {
   const { t } = useLingui();
   const { botId, threadId } = view.activeSnapshot?.groupId ? {} : (view.activeSnapshot ?? {});
@@ -59,6 +66,17 @@ export function useSideChats(
     return links;
   }, [threadId, botId, receipts, show]);
   return {
+    /** Opens the chat an approval waits in, with its side chat beside it. */
+    openApproval(item: PendingApproval) {
+      if (!userId || !spaceId) return;
+      const { bot, chat } = item;
+      const open = () => navigate(approvalPath(item, spaceId));
+      const sideThreadId = chat.kind === "bot" ? chat.sideThreadId : undefined;
+      const mainThreadId = bots.find(({ id }) => id === bot.id)?.threadId;
+      if (!sideThreadId || !mainThreadId) return open();
+      select({ threadId: mainThreadId, sideThreadId });
+      openPanelInChat(rightPanelStorageKey(userId, spaceId, "bot", bot.id), "side-chat", open);
+    },
     receipts: receiptsByMessage,
     panel: (
       options: Pick<

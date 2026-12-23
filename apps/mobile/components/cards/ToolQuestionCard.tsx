@@ -13,7 +13,7 @@ import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
-import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import type { CardChat } from "../../lib/cards/answer-approval";
 import { useMobileTokens } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
@@ -146,7 +146,7 @@ export function ToolQuestionCard({
 }: {
   block: ToolQuestionBlock;
   messageId: string;
-  target: MobileArtifactTarget;
+  target: CardChat;
   canAnswer: boolean;
 }) {
   const { t } = useLingui();

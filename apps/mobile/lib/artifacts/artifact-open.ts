@@ -13,7 +13,7 @@ import { artifactCacheSession } from "./artifact-cache-session";
 import { artifactCacheFileName, artifactShareFileName } from "./artifact-file";
 import { ARTIFACT_DOWNLOAD_TIMEOUT_MS } from "./artifacts";
 
-export type MobileArtifactTarget = { botId: string } | { groupId: string };
+export type MobileArtifactTarget = { botId: string; sideThreadId?: string } | { groupId: string };
 
 /** Where the Files detail screen keeps an artifact's bytes; its folder exists, the file may not. */
 export function artifactDetailFile(
@@ -349,8 +349,7 @@ export async function seedImageArtifactPreview(
   artifactId: string,
   mimeType: string,
   source: {
-    previewUri?: string;
-    contentBase64?: string;
+    previewUri: string;
     size?: ImageSize;
     expectedScope?: ExpectedArtifactScope;
   },
@@ -366,11 +365,7 @@ export async function seedImageArtifactPreview(
   const previewKey = currentPreviewKey(target, artifactId, mimeType);
   const knownSize =
     source.size && source.size.width > 0 && source.size.height > 0 ? source.size : undefined;
-  if (
-    source.previewUri &&
-    knownSize &&
-    (source.previewUri.startsWith("data:") || new File(source.previewUri).exists)
-  ) {
+  if (knownSize && new File(source.previewUri).exists) {
     setResolvedImagePreview(previewKey, { uri: source.previewUri, size: knownSize });
   }
   const scope = await artifactScope();
@@ -392,26 +387,10 @@ export async function seedImageArtifactPreview(
   const key = requestKey(target, artifactId, mimeType);
   if (scope.downloads.has(key)) return;
   const { file, metadata } = artifactCacheLocation(scope, target, artifactId, mimeType);
-  let seeded = false;
-  if (source.previewUri && !source.previewUri.startsWith("data:")) {
-    try {
-      const local = new File(source.previewUri);
-      if (local.exists) {
-        if (metadata.exists) metadata.delete();
-        local.copySync(file, { overwrite: true });
-        seeded = true;
-      }
-    } catch {
-      // Fall back to base64 bytes if the temporary picker file was already cleaned up.
-    }
-  }
-  if (!seeded && source.contentBase64) {
-    if (metadata.exists) metadata.delete();
-    file.create({ overwrite: true });
-    file.writeSync(source.contentBase64, { encoding: "base64" });
-    seeded = true;
-  }
-  if (!seeded) return;
+  const local = new File(source.previewUri);
+  if (!local.exists) return;
+  if (metadata.exists) metadata.delete();
+  local.copySync(file, { overwrite: true });
   assertCurrent(scope);
   metadata.create({ overwrite: true });
   metadata.writeSync(JSON.stringify({ key }));

@@ -5,6 +5,7 @@ import {
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
 } from "@rakazo/contracts";
+import type { CallingCode } from "@rakazo/core";
 import {
   approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
@@ -31,6 +32,7 @@ import {
   GET_TEAM_CHAT_MESSAGE_LINK,
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import {
   agentConnectionTools,
@@ -62,6 +64,7 @@ import {
   disabledBuiltinToolUnavailableReason,
   groupMessageBotUnavailableReason,
   routineRunToolUnavailableReason,
+  temporaryChatToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
 import {
   USER_COMPUTER_ACT_TOOL,
@@ -126,6 +129,21 @@ const OWN_PROMPT_ONLY_TOOLS: ReadonlySet<string> = new Set([
   "web_search",
   "web_fetch",
   "ask_user",
+]);
+
+/**
+ * 임시 대화에서 쓸 수 있는 도구 전부. 임시 대화의 말은 대화와 함께 지워져야 하므로, 읽기만 하고
+ * 대화 밖에 아무것도 적지 않는 도구만 둔다. 새 도구는 여기에 적기 전까지 저절로 막힌다.
+ */
+export const TEMPORARY_CHAT_TOOLS: ReadonlySet<string> = new Set([
+  "ask_user",
+  "web_search",
+  "web_fetch",
+  "recall_memory",
+  "search_history",
+  "read_history",
+  "skill_read",
+  "schedule_list",
 ]);
 
 /** The bot's own inbox, offered only in its owner's runs outside groups and channels. */
@@ -248,6 +266,8 @@ export function selectBuiltinToolsForRun(options: {
   phoneCallsEnabled?: boolean;
   /** place_call: the owner's own chat, with telephony and a realtime voice connection. */
   placeCallsEnabled?: boolean;
+  /** Where place_call can call. */
+  callingCodes?: readonly CallingCode[];
   /** read_phone_call: the owner's own chat, including the wake after a call ends. */
   readPhoneCallsEnabled?: boolean;
   historyRetrievalEnabled?: boolean;
@@ -255,6 +275,8 @@ export function selectBuiltinToolsForRun(options: {
   historyMyChats?: boolean;
   /** A routine with its owner's computer: only OWN_PROMPT_ONLY_TOOLS. */
   ownPromptOnly?: boolean;
+  /** 임시 대화의 실행: TEMPORARY_CHAT_TOOLS만 준다. */
+  temporaryChat?: boolean;
   meetingTranscriptsAvailable?: boolean;
   /** What the team chat conversation this run answers in supports; absent outside one. */
   teamChatCapabilities?: {
@@ -372,6 +394,9 @@ export function selectBuiltinToolsForRun(options: {
       return { ...tool, description: `${EMAIL_ADDRESS_SETUP} ${tool.description}` };
     if (tool.name === "search_history" && !options.historyMyChats) return searchHistoryThisChat;
     if (tool.name === "attach_file" && screenshotAllowed) return attachFileWithScreenshot;
+    if (tool.name === "place_call" && options.callingCodes) {
+      return placeCallTool(options.callingCodes);
+    }
     if (tool.name === CONNECT_CREDENTIAL_PROXY && options.credentialProxy) {
       return connectCredentialProxyTool(options.credentialProxy);
     }
@@ -456,6 +481,7 @@ export function selectBuiltinToolsForRun(options: {
       (options.historyRetrievalEnabled ||
         !["search_history", "read_history"].includes(tool.name)) &&
       (!options.ownPromptOnly || OWN_PROMPT_ONLY_TOOLS.has(tool.name)) &&
+      (!options.temporaryChat || TEMPORARY_CHAT_TOOLS.has(tool.name)) &&
       (options.meetingTranscriptsAvailable || tool.name !== READ_MEETING_TRANSCRIPT) &&
       (options.teamChatCapabilities?.broadcastReply || tool.name !== BROADCAST_TEAM_CHAT_REPLY) &&
       (options.teamChatCapabilities?.messageLinks || tool.name !== GET_TEAM_CHAT_MESSAGE_LINK) &&
@@ -538,6 +564,7 @@ export function unavailableBuiltinToolReasons(
     disabledBuiltinTools?: readonly string[];
     computerAvailable?: boolean;
     sandboxProviderWithoutConnection?: string;
+    temporaryChat?: boolean;
   },
   offered: readonly { name: string }[],
 ): Record<string, string> {
@@ -546,7 +573,9 @@ export function unavailableBuiltinToolReasons(
   const reasons: Record<string, string> = {};
   for (const name of BUILTIN_REASON_TOOL_NAMES) {
     if (offeredNames.has(name)) continue;
-    if (options.trigger === "created" && !CREATED_RUN_TOOL_NAMES.has(name)) {
+    if (options.temporaryChat && !TEMPORARY_CHAT_TOOLS.has(name)) {
+      reasons[name] = temporaryChatToolUnavailableReason(name);
+    } else if (options.trigger === "created" && !CREATED_RUN_TOOL_NAMES.has(name)) {
       reasons[name] = createdRunToolUnavailableReason(name);
     } else if (disabled.has(name)) {
       reasons[name] = disabledBuiltinToolUnavailableReason(name);
