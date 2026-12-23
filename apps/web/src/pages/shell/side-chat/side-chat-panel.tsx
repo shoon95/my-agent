@@ -12,6 +12,7 @@ import { Button, Spinner, toast } from "@rakazo/ui-web";
 import { X } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
+import { ErrorNotice } from "../../../components/ErrorNotice";
 import { prependThreadMessagePage } from "../../../lib/query/thread-events";
 import { errorText } from "../../../lib/query/user-error";
 import { Transcript } from "../chat/transcript";
@@ -50,6 +51,9 @@ export function SideChatPanel({
   const { snapshot, snapshotRef, commitSnapshot } = thread;
   const target = { botId: bot.id, sideThreadId };
   const [loadingOlder, setLoadingOlder] = useState(false);
+  /** 읽기를 몇 번째 시작했는지. 서버가 거절해 멈추면 `stopped`가 같은 수가 된다. */
+  const [attempt, setAttempt] = useState(1);
+  const [stopped, setStopped] = useState(0);
   const [jump, setJump] = useState<{ messageId: string; nonce: number } | null>(null);
   const refresh = async () => {
     const next = await rpc.threads.get(target);
@@ -84,20 +88,15 @@ export function SideChatPanel({
       .catch((error) => {
         if (!abort.signal.aborted) toast.error(errorText(error, t`Couldn’t load the side chat.`));
       })
-      // 서버가 이 대화를 더 주지 않는다.
-      .then(() => (abort.signal.aborted ? undefined : checkTemporaryChat(sideThreadId)));
+      // 서버가 이 대화를 더 주지 않는다. 끝난 임시 대화가 아니면 다시 읽을 수 있게 한다.
+      .then(async () => {
+        if (!abort.signal.aborted) await checkTemporaryChat(sideThreadId);
+        if (!abort.signal.aborted) setStopped(attempt);
+      });
     return () => abort.abort();
-  }, [sideThreadId, rpc]);
+  }, [sideThreadId, rpc, attempt]);
   const until = snapshot?.temporaryUntil ?? temporaryUntil;
   const temporary = Boolean(until);
-  const { ended, remove, notice } = useTemporaryChat({
-    rpc,
-    target,
-    temporary,
-    until,
-    onClose,
-    onDeleted: onSaved,
-  });
   const view = useTranscriptView({
     snapshot,
     inGroup: false,
@@ -116,6 +115,15 @@ export function SideChatPanel({
     refreshThreadRef,
     updateSnapshot: thread.updateSnapshot,
     clearReadBoundary: () => {},
+  });
+  const { ended, remove, notice } = useTemporaryChat({
+    rpc,
+    target,
+    temporary,
+    until,
+    quotes: composer.replyQuotes,
+    onClose,
+    onDeleted: onSaved,
   });
 
   async function older(until?: string) {
@@ -205,7 +213,13 @@ export function SideChatPanel({
             modelPicker={null}
           />
         </SideChatPrivacy>
-      ) : ended ? null : (
+      ) : ended ? null : stopped === attempt ? (
+        <ErrorNotice error={{ message: t`Couldn’t load the side chat.`, helpUrl: undefined }}>
+          <Button variant="outline" size="sm" onClick={() => setAttempt(attempt + 1)}>
+            <Trans>Retry</Trans>
+          </Button>
+        </ErrorNotice>
+      ) : (
         <Spinner />
       )}
     </div>

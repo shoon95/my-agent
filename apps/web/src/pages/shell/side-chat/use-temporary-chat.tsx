@@ -13,17 +13,21 @@ import type { ComponentProps } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { CopyButton } from "../../../components/CopyButton";
-import { readComposerDraft } from "../../../lib/composer/composer-draft";
+import {
+  readComposerDraft,
+  subscribeComposerDraftAccepted,
+} from "../../../lib/composer/composer-draft";
 import { useSave } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
+import type { ArmedQuote } from "../composer/use-composer-actions";
 import {
   checkTemporaryChat,
   deleteTemporaryChat,
   showTemporaryChat,
 } from "./ended-temporary-chats";
 
-/** `here`: 이 판에서 지웠다. `text`: 보내지 못하고 남아 돌려주는 글. */
-type TemporaryChatEnd = { here: boolean; text: string };
+/** `here`: 이 판에서 지웠다. */
+type TemporaryChatEnd = { here: boolean };
 
 /** 곁가지 판이 임시 대화일 때 보이는 것. 보통 곁가지에는 아무것도 주지 않는다. */
 export function useTemporaryChat({
@@ -31,12 +35,15 @@ export function useTemporaryChat({
   target,
   temporary,
   until,
+  quotes,
   onClose,
   onDeleted,
 }: Pick<Parameters<typeof showTemporaryChat>[0], "rpc" | "target"> & {
   temporary: boolean;
   /** 서버가 지울 시각. */
   until: string | null | undefined;
+  /** 다음에 보낼 글에 붙인 인용. 그 댓글은 입력칸의 글과 따로 있다. */
+  quotes: readonly ArmedQuote[];
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -44,10 +51,20 @@ export function useTemporaryChat({
   const { botId, sideThreadId } = target;
   const [asking, setAsking] = useState(false);
   const [end, setEnd] = useState<TemporaryChatEnd>();
-  const unsent = () => readComposerDraft(chatThreadKey(`bot:${botId}`, sideThreadId));
+  const draftKey = chatThreadKey(`bot:${botId}`, sideThreadId);
+  /** 보내지 못하고 남아 돌려주는 글. 인용한 봇의 말은 사람이 쓴 글이 아니라 뺀다. */
+  const unsent = () =>
+    [...quotes.map(({ comment }) => comment), readComposerDraft(draftKey)]
+      .filter(Boolean)
+      .join("\n\n");
+  // 보내던 글을 서버가 받았다는 답은 끝난 뒤에도 온다. 그 글은 지워졌으니 다시 읽는다.
+  useEffect(
+    () => end && subscribeComposerDraftAccepted(draftKey, () => setEnd({ ...end })),
+    [end, draftKey],
+  );
   useEffect(() => {
     if (!temporary) return;
-    const onEnded = () => setEnd((end) => end ?? { here: false, text: unsent() });
+    const onEnded = () => setEnd((end) => end ?? { here: false });
     return showTemporaryChat({ rpc, target, onEnded });
   }, [temporary, sideThreadId, rpc]);
   // 시계가 빨라 아직 끝나지 않았으면, 서버가 지울 때 소식이 온다.
@@ -63,8 +80,7 @@ export function useTemporaryChat({
     onSaved: (here) => {
       if (!here) return;
       onDeleted();
-      const text = unsent();
-      if (text) return setEnd({ here, text });
+      if (unsent()) return setEnd({ here });
       toast.success(endedChatText(here));
       onClose();
     },
@@ -74,7 +90,7 @@ export function useTemporaryChat({
   if (!temporary) return {};
   const ask = () => setAsking(true);
   return {
-    ended: ended && <EndedTemporaryChat {...ended} />,
+    ended: ended && <EndedTemporaryChat {...ended} text={unsent()} />,
     remove: !ended && (
       <>
         <Button variant="destructive-ghost" size="sm" onClick={ask}>
@@ -112,7 +128,7 @@ function TemporaryChatNotice(props: Pick<ComponentProps<"button">, "onClick">) {
 }
 
 /** 끝난 임시 대화. 나눈 말은 없고, 보내지 못한 글이 있으면 돌려준다. */
-function EndedTemporaryChat({ here, text }: TemporaryChatEnd) {
+function EndedTemporaryChat({ here, text }: TemporaryChatEnd & { text: string }) {
   const message = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     // 쓰던 입력칸이 없어져 갈 곳을 잃은 초점만 옮긴다. 화면 읽기가 이 글을 읽는다.
