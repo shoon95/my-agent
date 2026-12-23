@@ -18,8 +18,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 OPS = ROOT / "personal/ops"
 COMPOSE = ROOT / "infra/compose/docker-compose.images.yml"
-APP, COMPUTER, OTHER, FOREIGN, ARM, NEXT = (
-    f"sha256:{digit * 64}" for digit in "abcdef"
+APP, COMPUTER, OTHER, FOREIGN, ARM, NEXT, BARE_APP, BARE_COMPUTER = (
+    f"sha256:{digit * 64}" for digit in "abcdef12"
 )
 IMAGES = {
     APP: ("app", "commit-1", "amd64"),
@@ -28,6 +28,8 @@ IMAGES = {
     FOREIGN: (None, None, "amd64"),
     ARM: ("app", "commit-1", "arm64"),
     NEXT: ("app", "commit-2", "amd64"),
+    BARE_APP: ("app", None, "amd64"),
+    BARE_COMPUTER: ("computer", None, "amd64"),
 }
 UPSTREAM = [
     f"ghcr.io/elie222/rakazo/{name}@sha256:{'f' * 64}" for name in ["computer", "app"]
@@ -218,6 +220,7 @@ class CoreImages(unittest.TestCase):
             (COMPUTER, FOREIGN, digests),
             (APP, COMPUTER, digests),
             (OTHER, APP, digests),
+            (BARE_COMPUTER, BARE_APP, digests),
             (UPSTREAM[0], APP, digests),
             (COMPUTER, ARM, "the image is arm64"),
             (COMPUTER, f"sha256:{'0' * 64}", "No such image"),

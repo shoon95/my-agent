@@ -1,4 +1,5 @@
 // 옛 이미지가 답장 기록에 남긴 개인 비서 자료를 센다. 읽기만 하고 내용은 출력하지 않는다.
+// 자료를 받은 뒤 봇 이름을 바꿨을 수 있어 모든 봇의 기록을 본다.
 // 기록은 암호화되어 있어 SQL로는 볼 수 없다. 본체 설치 폴더에서 API 컨테이너의 코드로 읽는다.
 // 사용: docker compose exec -T api node --no-warnings --experimental-transform-types --input-type=module - < find-stored-notes.mjs
 import { registerHooks } from "node:module";
@@ -25,7 +26,7 @@ const found = [];
 await runAsSystem("count stored assistant notes", async () => {
   for (let cursor; ; ) {
     const page = await prisma.message.findMany({
-      where: { toolHistory: { not: null }, thread: { bot: { name: "Chief" } } },
+      where: { toolHistory: { not: null } },
       select: { id: true, createdAt: true, toolHistory: true },
       orderBy: { id: "asc" },
       take: 200,
@@ -40,7 +41,7 @@ await runAsSystem("count stored assistant notes", async () => {
         found.push(createdAt.toISOString().slice(0, 10));
   }
 });
-console.log(`Chief 답장 기록 ${read}개 중 개인 비서 자료가 남은 것: ${found.length}개`);
+console.log(`답장 기록 ${read}개 중 개인 비서 자료가 남은 것: ${found.length}개`);
 if (found.length) console.log(`날짜: ${[...new Set(found)].sort().join(", ")}`);
 await prisma.$disconnect();
 await pool.end();

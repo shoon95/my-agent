@@ -237,18 +237,19 @@ docker compose exec -T api node --no-warnings --experimental-transform-types --i
 ```
 
 - 로그인 화면의 이름이 모아인지 본다.
-- 마지막 명령은 옛 이미지가 Chief의 답장 기록에 남긴 개인 비서 자료를 센다. DB를 읽기 전용으로 열고 개수와 날짜만 보여 준다. 남아 있으면 그 답장이 최근 대화에서 밀려날 때까지 모델이 다시 읽을 수 있다. 지우는 일은 DB를 바꾸므로 따로 정한다.
+- 마지막 명령은 옛 이미지가 답장 기록에 남긴 개인 비서 자료를 센다. Chief의 이름을 바꿨을 수 있어 모든 봇의 기록을 본다. DB를 읽기 전용으로 열고 개수와 날짜만 보여 준다. 남아 있으면 그 답장이 최근 대화에서 밀려날 때까지 모델이 다시 읽을 수 있다. 지우는 일은 DB를 바꾸므로 따로 정한다.
 - 이제 `personal/`을 배포하고 Chief에게 오늘 일정을 묻는다. 답이 자료를 모르면 `docker compose logs api worker | grep personal_context_unavailable`로 이유를 본다.
 
 ### 6. 되돌리기
 
-먼저 앱의 **기억**에서 Chief 연결을 끄거나 `personal/`을 이전 것으로 되돌린다. 그다음 본체 설치 폴더에서 본체를 되돌린다.
+먼저 개인 비서를 멈추거나 `personal/`을 이전 것으로 되돌린다. 앱의 **기억**에서 Chief 연결을 끄는 것은 계정마다 따로라서, 이 서버를 쓰는 모든 계정에서 껐을 때만 대신할 수 있다. 그다음 본체 설치 폴더에서 본체를 되돌린다.
 
 ```sh
 python3 "<이 저장소를 복제한 폴더>/personal/ops/enable-computers.py" --restore before-core/<시각>
-docker compose up -d --pull never --wait
+docker compose up -d --pull never --wait --remove-orphans
 ```
 
+- `--remove-orphans`는 되돌린 설정에 없는 컨테이너를 지운다. 봇 컴퓨터를 설치하기 전으로 되돌릴 때 이것이 없으면 Docker를 다루는 supervisor가 계속 켜져 있다. `docker compose ps -a`에 supervisor가 남지 않았는지 본다.
 - 설정 파일만 설치 전으로 돌아간다. 설치한 뒤 `.env`에 넣은 키나 연결은 빠진다. 되돌리기 직전의 설정도 `Saved` 폴더에 남으므로, `Changed or removed`에 직접 넣은 이름이 있으면 거기서 찾아 옮긴다.
 - DB는 그대로다. 설치 뒤에 나눈 대화도 남는다. DB 변경 목록이 같은 동안에는 옛 이미지가 이 DB를 그대로 읽는다.
 - 앞으로 DB 변경이 든 버전을 설치했다면 옛 이미지가 그 DB에서 켜지는지 먼저 확인한다. 안 되면 아래 순서로 3번 백업을 복원한다. 백업 뒤의 대화는 보이지 않게 된다.

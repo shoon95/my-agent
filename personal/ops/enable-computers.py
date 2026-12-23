@@ -212,7 +212,7 @@ def configure(host, computer, supervisor):
         own = False
     else:
         role, commit = own_build(supervisor)
-        if role != "app" or own_build(computer) != ("computer", commit):
+        if role != "app" or not commit or own_build(computer) != ("computer", commit):
             raise ValueError("Use verified image digests, or one build-core.sh result")
         server = docker("version", "--format", "{{.Server.Arch}}")
         for image in [computer, supervisor]:
