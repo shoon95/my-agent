@@ -15,11 +15,14 @@ import { act, createElement, useMemo } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { Alert, Platform } from "react-native";
+import type { Mock } from "vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FailedSendBubble } from "../../../components/thread/failed-send-bubble";
 import { isServerReachable, noteServerReachable, rpc } from "../../api/api";
 import { jsonResponse } from "../../api/api-test-helpers";
 import type { MobileSnapshot } from "../../api/mobile-types";
+import type { ArtifactUploadTarget } from "../../artifacts/artifact-upload";
+import type { PickedAttachment } from "../../composer/pick-attachments-filter";
 import { filterPickedAttachments } from "../../composer/pick-attachments-filter";
 import { showIOSActionSheet } from "../../native/ios-action-sheet";
 import type { ThreadJumpAnchor } from "../thread-jump";
@@ -113,12 +116,26 @@ function payload(text = "Hello"): SendPayload {
     botTarget: "bot-1",
     reroutedToGroup: false,
     plan: resolveComposerSendPlan({ text, mentions: [], hasAttachments: true }),
-    attachments: [
-      { id: "attachment-1", name: "photo.png", mimeType: "image/png", contentBase64: "fake" },
-    ],
+    attachments: [{ id: "attachment-1", name: "photo.png", mimeType: "image/png", uri: "fake" }],
     replyTargetId: "reply-1",
     replyQuotes: [{ messageId: "reply-1", text: "Quoted message" }],
   };
+}
+
+/** Uploads land on `request` as "artifacts/create", so one mock sees a send's calls in order. */
+function uploadThrough(request: Mock) {
+  return (
+    target: ArtifactUploadTarget,
+    { uri, name, mimeType }: PickedAttachment,
+    clientNonce: string,
+    spaceId?: string | null,
+  ) =>
+    request(
+      "artifacts/create",
+      { ...target, uri, name, mimeType, clientNonce },
+      undefined,
+      spaceId,
+    );
 }
 
 describe("composer settlement", () => {
@@ -165,7 +182,6 @@ describe("scoped mobile outbox", () => {
   const request = vi.fn();
   const disk = {
     admit: vi.fn((_attempt: SendAttempt) => true),
-    hydrate: vi.fn(async (_attempt: SendAttempt) => undefined),
     forget: vi.fn(),
     load: vi.fn((): SendAttempt[] => []),
     save: vi.fn(),
@@ -183,6 +199,7 @@ describe("scoped mobile outbox", () => {
     );
     configureUnsentSends({
       request,
+      upload: uploadThrough(request),
       scope: () => scope,
       serverReachable: () => reachable,
       passwordChanging: () => false,
@@ -206,6 +223,7 @@ describe("scoped mobile outbox", () => {
     noteServerReachable(true);
     configureUnsentSends({
       request: request.mockImplementation(rpc),
+      upload: uploadThrough(request),
       scope: () => scope,
       serverReachable: isServerReachable,
       passwordChanging: () => false,
@@ -319,7 +337,7 @@ describe("scoped mobile outbox", () => {
         expect(await feedback.send(attempt)).toBe(true);
       });
       expect(request).toHaveBeenCalledWith("threads/send", expect.anything(), undefined, "space-a");
-      expect(attempt.payload.attachments[0]?.contentBase64).toBe("fake");
+      expect(attempt.payload.attachments[0]?.uri).toBe("fake");
       disk.save.mockImplementation(() => undefined);
       act(() => confirmEchoes("bot-1", [42]));
       expect(disk.forget).toHaveBeenCalledWith(attempt);
@@ -355,9 +373,8 @@ describe("scoped mobile outbox", () => {
     expect(disk.save).toHaveBeenLastCalledWith([attempt]);
   });
   /**
-   * Folders on a fake disk: admission writes one, points image previews at its files and clears
-   * the bytes, as the disk does. An admission for which `fails` returns true throws a storage
-   * error instead.
+   * Folders on a fake disk: admission writes one and points the attachments at its files, as the
+   * disk does. An admission for which `fails` returns true throws a storage error instead.
    */
   function diskFolders(fails?: (attempt: SendAttempt) => boolean) {
     const folders = new Map<string, string[]>();
@@ -366,33 +383,23 @@ describe("scoped mobile outbox", () => {
       if (folders.has(attempt.clientNonce)) return false;
       folders.set(
         attempt.clientNonce,
-        attempt.payload.attachments.map((attachment) => attachment.contentBase64),
+        attempt.payload.attachments.map((attachment) => attachment.uri),
       );
-      attempt.payload.attachments.forEach((attachment, index) => {
-        attachment.previewUri = attachment.mimeType.startsWith("image/")
-          ? `outbox/${attempt.clientNonce}/${index}`
-          : undefined;
-        attachment.contentBase64 = "";
+      attempt.payload.attachments = attempt.payload.attachments.map((attachment, index) => {
+        const uri = `outbox/${attempt.clientNonce}/${index}`;
+        return { ...attachment, uri, previewUri: uri };
       });
       return true;
     });
     disk.forget.mockImplementation((attempt: SendAttempt) => folders.delete(attempt.clientNonce));
-    disk.hydrate.mockImplementation(async (attempt: SendAttempt) => {
-      const files = folders.get(attempt.clientNonce);
-      if (!files) throw new Error("ATTACHMENT_UNAVAILABLE");
-      attempt.payload.attachments.forEach((attachment, index) => {
-        attachment.contentBase64 ||= files[index] ?? "";
-      });
-    });
     return folders;
   }
   function resetDisk() {
     disk.admit.mockImplementation(() => true);
     disk.forget.mockImplementation(() => undefined);
-    disk.hydrate.mockImplementation(async () => undefined);
   }
   it.each(["admission", "index save"])(
-    "drops a queued send's bytes from memory once its %s recovers, and sends it from disk",
+    "sends a queued message from its outbox files once its %s recovers",
     async (failing) => {
       reachable = false;
       const written = diskFolders();
@@ -402,24 +409,23 @@ describe("scoped mobile outbox", () => {
       if (failing === "admission") disk.admit.mockImplementationOnce(fail);
       else disk.save.mockImplementationOnce(fail);
       const attempt = feedback.sendAttempt(payload());
-      expect(attempt.payload.attachments[0]?.contentBase64).toBe("fake");
+      expect(attempt.payload.attachments[0]?.uri).toBe("fake");
       await act(async () => {
         await feedback.send(attempt);
       });
       expect(attempt.state).toBe("queued");
       expect(disk.save).toHaveBeenLastCalledWith([attempt]);
-      // The index lists the message and its files hold the bytes; memory no longer does.
+      // The index lists the message, so it no longer needs the picked file.
       expect(written.get(attempt.clientNonce)).toEqual(["fake"]);
-      expect(attempt.payload.attachments[0]?.contentBase64).toBe("");
+      expect(attempt.payload.attachments[0]?.uri).toBe(`outbox/${attempt.clientNonce}/0`);
       reachable = true;
       await act(async () => {
         await sendWaitingMessages();
       });
-      expect(disk.hydrate).toHaveBeenCalledWith(attempt);
       expect(request).toHaveBeenCalledWith(
         "artifacts/create",
-        expect.objectContaining({ contentBase64: "fake" }),
-        expect.anything(),
+        expect.objectContaining({ uri: `outbox/${attempt.clientNonce}/0` }),
+        undefined,
         "space-a",
       );
       expect(attempt.acceptedSeq).toBe(42);
@@ -435,7 +441,7 @@ describe("scoped mobile outbox", () => {
           id: "attachment-1",
           name: "photo.png",
           mimeType: "image/png",
-          contentBase64: "fake",
+          uri: "fake",
           previewUri: "picker/photo.png",
         },
       ],
@@ -455,20 +461,21 @@ describe("scoped mobile outbox", () => {
     expect(attempt.payload.attachments[0]?.previewUri).toBe(`outbox/${attempt.clientNonce}/0`);
     resetDisk();
   });
-  it("shows an image from its outbox file when only the index save failed", () => {
+  it("keeps the picked image while only the index save failed", () => {
     diskFolders();
     disk.save.mockImplementationOnce(() => {
       throw new Error("OUTBOX_STORAGE_UNAVAILABLE");
     });
     const attempt = feedback.sendAttempt(pickedImage("Hello"));
+    // A cleanup may still delete files that no index lists.
     expect(attempt.payload.attachments[0]).toMatchObject({
-      contentBase64: "fake",
-      previewUri: `outbox/${attempt.clientNonce}/0`,
+      uri: "fake",
+      previewUri: "picker/photo.png",
     });
     resetDisk();
   });
-  it("keeps a send's bytes when a recovery admission's index save fails", async () => {
-    diskFolders();
+  it("uploads the written files after a recovery admission's index save fails once", async () => {
+    const written = diskFolders();
     disk.admit.mockImplementationOnce(() => {
       throw new Error("OUTBOX_STORAGE_UNAVAILABLE");
     });
@@ -479,12 +486,13 @@ describe("scoped mobile outbox", () => {
     await act(async () => {
       await feedback.send(attempt);
     });
-    // The recovery admission wrote the files, but the index save failed again: the message
-    // still uploads from memory, and the next save lists it instead of deleting its files.
+    // The recovery admission wrote the files, but the index save failed again; the next save
+    // lists them instead of deleting them, before the upload starts.
+    expect(written.get(attempt.clientNonce)).toEqual(["fake"]);
     expect(request).toHaveBeenCalledWith(
       "artifacts/create",
-      expect.objectContaining({ contentBase64: "fake" }),
-      expect.anything(),
+      expect.objectContaining({ uri: `outbox/${attempt.clientNonce}/0` }),
+      undefined,
       "space-a",
     );
     expect(attempt.acceptedSeq).toBe(42);
@@ -492,10 +500,10 @@ describe("scoped mobile outbox", () => {
     expect(disk.save).toHaveBeenLastCalledWith([]);
     resetDisk();
   });
-  it("keeps a delivering send's bytes through a recovery admission", async () => {
+  it("keeps a delivering send's files through a recovery admission", async () => {
     const admissions = new Map<string, number>();
     // The sending attempt's own admission and the saves while it queues and turns pending
-    // all fail; the disk answers afterwards and clears the in-memory bytes, as it does.
+    // all fail; the disk answers afterwards.
     diskFolders((attempt) => {
       const seen = (admissions.get(attempt.clientNonce) ?? 0) + 1;
       admissions.set(attempt.clientNonce, seen);
@@ -523,13 +531,13 @@ describe("scoped mobile outbox", () => {
           id: "attachment-1",
           name: "photo.png",
           mimeType: "image/png" as const,
-          contentBase64: "first-bytes",
+          uri: "first",
         },
         {
           id: "attachment-2",
           name: "map.png",
           mimeType: "image/png" as const,
-          contentBase64: "second-bytes",
+          uri: "second",
         },
       ],
     };
@@ -548,14 +556,14 @@ describe("scoped mobile outbox", () => {
     });
     const uploads = request.mock.calls
       .filter(([proc]) => proc === "artifacts/create")
-      .map(([, body]) => (body as { contentBase64: string }).contentBase64);
-    expect(uploads).toEqual(["first-bytes", "second-bytes"]);
+      .map(([, body]) => (body as { uri: string }).uri);
+    expect(uploads).toEqual(["first", "second"]);
     resetDisk();
   });
   it("persists a pending send once the disk answers during its delivery", async () => {
     let admissions = 0;
     // The sending attempt's own admission and the saves while it queues and turns pending
-    // fail; the disk answers afterwards, clearing the in-memory bytes, as it does.
+    // fail; the disk answers afterwards.
     const written = diskFolders(() => ++admissions <= 3);
     const held = deferred<{ id: string }>();
     let heldOnce = false;
@@ -587,7 +595,7 @@ describe("scoped mobile outbox", () => {
     expect(attempt.acceptedSeq).toBe(42);
     resetDisk();
   });
-  it("retries attachments from memory while admission keeps failing", async () => {
+  it("retries the picked files while admission keeps failing", async () => {
     disk.admit.mockImplementation(() => {
       throw new Error("OUTBOX_STORAGE_UNAVAILABLE");
     });
@@ -597,11 +605,10 @@ describe("scoped mobile outbox", () => {
       await feedback.send(attempt);
     });
     expect(attempt.state).toBe("failed");
-    expect(attempt.payload.attachments[0]?.contentBase64).toBe("fake");
+    expect(attempt.payload.attachments[0]?.uri).toBe("fake");
     await act(async () => {
       expect(await feedback.send(attempt)).toBe(true);
     });
-    expect(disk.hydrate).not.toHaveBeenCalled();
     expect(disk.save).toHaveBeenLastCalledWith([]);
     disk.admit.mockImplementation(() => true);
   });
@@ -675,7 +682,7 @@ describe("scoped mobile outbox", () => {
     expect(disk.forget).toHaveBeenCalledWith(discarded);
     const next = feedback.sendAttempt(payload("Second"));
     expect(disk.save).toHaveBeenLastCalledWith([next]);
-    expect(first.payload.attachments[0]?.contentBase64).toBe("fake");
+    expect(first.payload.attachments[0]?.uri).toBe("fake");
     resetDisk();
   });
   it("deletes a folder a failed admission left behind before admitting the send again", async () => {
@@ -711,9 +718,7 @@ describe("scoped mobile outbox", () => {
     nonces -= 1;
     const owner = feedback.sendAttempt({
       ...payload("Second"),
-      attachments: [
-        { id: "attachment-1", name: "photo.png", mimeType: "image/png", contentBase64: "owned" },
-      ],
+      attachments: [{ id: "attachment-1", name: "photo.png", mimeType: "image/png", uri: "owned" }],
     });
     expect(owner.clientNonce).toBe(resent.clientNonce);
     await act(async () => {
@@ -727,8 +732,8 @@ describe("scoped mobile outbox", () => {
     });
     const uploads = request.mock.calls
       .filter(([proc]) => proc === "artifacts/create")
-      .map(([, body]) => (body as { contentBase64: string }).contentBase64);
-    expect(uploads[0]).toBe("owned");
+      .map(([, body]) => (body as { uri: string }).uri);
+    expect(uploads[0]).toBe(`outbox/${owner.clientNonce}/0`);
     resetDisk();
   });
   it("writes a resent message's files again after a removal deleted them", async () => {
@@ -742,10 +747,11 @@ describe("scoped mobile outbox", () => {
     await act(async () => {
       expect(await feedback.send(attempt)).toBe(true);
     });
+    expect(folders.get(attempt.clientNonce)).toEqual(["fake"]);
     expect(request).toHaveBeenCalledWith(
       "artifacts/create",
-      expect.objectContaining({ contentBase64: "fake" }),
-      expect.anything(),
+      expect.objectContaining({ uri: `outbox/${attempt.clientNonce}/0` }),
+      undefined,
       "space-a",
     );
     resetDisk();
@@ -859,9 +865,9 @@ describe("scoped mobile outbox", () => {
   });
   const fileNote = "The bot can use the file but won't see the picture.";
   it("uploads distinct files after removal and reuses their artifacts on retry", async () => {
-    const a = { name: "first.txt", mimeType: "text/plain", size: 4, contentBase64: "YWFhYQ==" };
-    const b = { name: "same.txt", mimeType: "text/plain", size: 4, contentBase64: "YmJiYg==" };
-    const c = { ...b, contentBase64: "Y2NjYw==" };
+    const a = { name: "first.txt", mimeType: "text/plain", size: 4, uri: "a" };
+    const b = { name: "same.txt", mimeType: "text/plain", size: 4, uri: "b" };
+    const c = { ...b, uri: "c" };
     const ids = vi.spyOn(core, "newClientId");
     ids.mockReturnValueOnce("a").mockReturnValueOnce("b").mockReturnValueOnce("c");
     const remaining = filterPickedAttachments(0, [a, b]).attachments.slice(1);
@@ -875,22 +881,24 @@ describe("scoped mobile outbox", () => {
     let sendsAttempted = 0;
     request.mockImplementation(async (proc, body) => {
       if (proc === "artifacts/create") {
-        return { id: body.contentBase64 === b.contentBase64 ? "artifact-b" : "artifact-c" };
+        return { id: body.uri === b.uri ? "artifact-b" : "artifact-c" };
       }
       if (++sendsAttempted === 1) throw new Error("Send interrupted");
       return { seq: 42 };
     });
 
     await expect(
-      deliverSend(sendPayload, attempt, request as unknown as typeof rpc),
+      deliverSend(sendPayload, attempt, request as unknown as typeof rpc, uploadThrough(request)),
     ).rejects.toThrow("Send interrupted");
-    await deliverSend(sendPayload, attempt, request as unknown as typeof rpc);
+    await deliverSend(
+      sendPayload,
+      attempt,
+      request as unknown as typeof rpc,
+      uploadThrough(request),
+    );
 
     const uploads = request.mock.calls.filter(([proc]) => proc === "artifacts/create");
-    expect(uploads.map(([, body]) => body.contentBase64)).toEqual([
-      b.contentBase64,
-      c.contentBase64,
-    ]);
+    expect(uploads.map(([, body]) => body.uri)).toEqual([b.uri, c.uri]);
     const sends = request.mock.calls.filter(([proc]) => proc === "threads/send");
     expect(sends).toHaveLength(2);
     expect(sends[0]?.[1].artifactIds).toEqual(["artifact-b", "artifact-c"]);
@@ -908,7 +916,13 @@ describe("scoped mobile outbox", () => {
     };
     const attempt = feedback.sendAttempt(sendPayload);
     const deliver = () =>
-      deliverSend(sendPayload, attempt, request as unknown as typeof rpc, () => "phone-proof");
+      deliverSend(
+        sendPayload,
+        attempt,
+        request as unknown as typeof rpc,
+        uploadThrough(request),
+        () => "phone-proof",
+      );
     request.mockRejectedValueOnce(new Error("Upload failed"));
     await expect(deliver()).rejects.toThrow("Upload failed");
     expect(request.mock.calls.map(([proc]) => proc)).toEqual(["artifacts/create"]);
@@ -948,7 +962,14 @@ describe("scoped mobile outbox", () => {
       .mockResolvedValueOnce({ id: "artifact-a" })
       .mockResolvedValueOnce({ routineRunIds: ["run-earlier"] })
       .mockResolvedValueOnce({ seq: 7, runId: "run-1", taskId: "task-1" });
-    expect(await deliverSend(sendPayload, attempt, request as unknown as typeof rpc)).toBe(7);
+    expect(
+      await deliverSend(
+        sendPayload,
+        attempt,
+        request as unknown as typeof rpc,
+        uploadThrough(request),
+      ),
+    ).toBe(7);
     // The thread shows the accepted run as queued before its refresh returns.
     expect(attempt.acceptedRun).toEqual({ runId: "run-1", taskId: "task-1" });
     const [, combined, sent] = request.mock.calls;
@@ -966,7 +987,12 @@ describe("scoped mobile outbox", () => {
     const attempt = feedback.sendAttempt(sendPayload);
     request.mockResolvedValueOnce({ routineRunIds: ["run-1"] });
     expect(
-      await deliverSend(sendPayload, attempt, request as unknown as typeof rpc),
+      await deliverSend(
+        sendPayload,
+        attempt,
+        request as unknown as typeof rpc,
+        uploadThrough(request),
+      ),
     ).toBeUndefined();
     expect(request.mock.calls).toEqual([
       [
@@ -1372,6 +1398,7 @@ describe("scoped mobile outbox", () => {
       passwordChanging = true;
       configureUnsentSends({
         request,
+        upload: uploadThrough(request),
         scope: () => current,
         serverReachable: () => reachable,
         passwordChanging: () => passwordChanging,
@@ -1521,7 +1548,6 @@ describe("a send and its echo", () => {
   };
   const disk = {
     admit: () => true,
-    hydrate: async () => undefined,
     forget: () => undefined,
     load: () => [],
     save: () => undefined,
@@ -1608,6 +1634,7 @@ describe("a send and its echo", () => {
     request.mockResolvedValue({ seq: 42 });
     configureUnsentSends({
       request,
+      upload: uploadThrough(request),
       scope: () => scope,
       serverReachable: () => reachable,
       passwordChanging: () => false,

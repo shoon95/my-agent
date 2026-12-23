@@ -5660,7 +5660,7 @@ describe("sendUserMessage", () => {
     expect(tx.run.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({
-          sourceMessage: { select: { id: true, blocks: true } },
+          sourceMessage: { select: { id: true, blocks: true, clientNonce: true } },
         }),
       }),
     );

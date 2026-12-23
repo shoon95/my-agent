@@ -1,11 +1,6 @@
 import type { ConnectorCall, ConnectorTool } from "@rakazo/adapter-kit";
 import { BOT_INSTRUCTIONS_MAX_LENGTH, BotSecretAuth, OneTimeCodeTarget } from "@rakazo/contracts";
-import {
-  approvalCardExpires,
-  extractForcedSkillName,
-  redactSecrets,
-  textEditsGiven,
-} from "@rakazo/core";
+import { extractForcedSkillName, redactSecrets, textEditsGiven } from "@rakazo/core";
 import { runLoginKind } from "@rakazo/db";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import type { TerminatingToolResult } from "../../approvals/approval-effect.js";
@@ -22,6 +17,7 @@ import {
   catalogApprovalMatchesLiveRoute,
   catalogApprovalRequest,
 } from "../../approvals/approval-effect.js";
+import { changesUnattended } from "../../approvals/approval-redo.js";
 import { prepareAgentConnectionResponse } from "../../bots/agent-connections.js";
 import { childSettingsGiven, prepareChildBotUpdate } from "../../bots/child-bot-settings.js";
 import { listDefaultVoices } from "../../bots/own-bot-settings.js";
@@ -568,7 +564,7 @@ export async function prepareToolRequest(
           ? "Bot management is off for this bot, so it reaches only its own routines."
           : "This tool is disabled for this bot.",
       );
-    const unattended = !ctx.source.ownerStartedRun && approvalCardExpires(run.trigger);
+    const unattended = changesUnattended(run, ctx.source);
     if (!ctx.source.ownerStartedRun && !unattended)
       return refusal("run_not_owner_started", "Bot management tools need a run you started.");
     // Text from a channel or webhook, or whatever started a run nobody is watching, may have asked
@@ -940,7 +936,7 @@ async function prepareOwnBotUpdate(
     return refusal("owner_only_settings", "Only the owner can share your memory, in Settings.");
   const unguarded = await neverAsks(ctx);
   // A run nobody is watching asks its owner on a card that expires unanswered.
-  const unattended = !ctx.source.ownerStartedRun && approvalCardExpires(run.trigger);
+  const unattended = changesUnattended(run, ctx.source);
   if (OWNER_SETTINGS.some((key) => argumentGiven(args[key]))) {
     if (
       isSubagentToolExecution(executionId) ||

@@ -46,6 +46,7 @@ import {
   uncertainEffectResult,
 } from "../../approvals/approval-effect.js";
 import { scheduleApprovalExpiry } from "../../approvals/approval-expiry.js";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
@@ -354,8 +355,11 @@ export async function gateToolCall(
   const { purchase, cardUse, loginUse } = request;
   // Saved logins that ask first require the owner on every use, like saved cards.
   const paying = Boolean(purchase) || Boolean(cardUse) || Boolean(loginUse);
+  const { redoneAction } = ctx.source;
+  const limits = limitsTrigger(run.trigger, redoneAction);
   const requiresApprovalByDefault =
     request.heldForApproval ||
+    (redoneAction === replayEffectToolName && !fetchSite) ||
     paying ||
     unattendedWatch ||
     explicitApproval ||
@@ -371,7 +375,7 @@ export async function gateToolCall(
             declaredReadOnlyFor(toolName),
             vettedReadFor(toolName),
           ) ||
-          (!viaConnector && outsideRunToolRequiresApproval(run.trigger, toolName)),
+          (!viaConnector && outsideRunToolRequiresApproval(limits, toolName)),
       ));
   // A reviewed call still fails closed when its review errors, and keeps its approval key.
   const gated = requiresApprovalByDefault || reviewOnly;
@@ -417,7 +421,8 @@ export async function gateToolCall(
       : ignoresAllowRules && resolvedRules.source === "always_allow"
         ? { ...resolvedRules, source: "default" as const }
         : resolvedRules;
-  const reviewable = mode === "auto" && !mandatoryInAnyRun;
+  const reviewable =
+    mode === "auto" && !mandatoryInAnyRun && !(redoneAction && requiresApprovalByDefault);
   const injectedReview = reviewable ? deps.autoReview : undefined;
   const reviewSettings = !reviewable || injectedReview ? null : await ctx.trust.loadApprovalModel();
   const memberChecker = reviewSettings?.primarySource === "member";
@@ -739,6 +744,7 @@ export async function gateToolCall(
     // A standing rule from this card would allow attachments without changing screen permissions.
     onceOnly: asksEveryTime || explicitApproval || attachesScreenshot,
     outgoingDraft: connectorTool?.outgoingDraft,
+    route: connectorTool?.route,
     allowOutgoingDraft:
       Boolean(connectorTool?.outgoingDraft || connectorTool?.batch?.outgoingDrafts) &&
       ctx.source.ownerStartedRun &&

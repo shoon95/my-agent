@@ -40,8 +40,19 @@ get a notification when a bot is waiting on you, if notifications are on in the 
 
 An approval card from a run nobody is watching, such as a routine, a webhook or another bot's
 message, expires after 30 minutes by default. The bot doesn't do that action and says so in its
-reply. `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window for the whole deployment (see
-[configuration](./self-host-configuration.md)); a card from a chat someone is in stays open until answered.
+reply. If the run ends without notifying you, you get one notification a few minutes later that the
+approval expired. `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes how long the card waits, for the
+whole deployment (see [configuration](./self-host-configuration.md)); a card from a chat someone is
+in stays open until answered.
+
+**Do it again** on an expired card starts that one action over in the same chat, once. The old
+request never runs: the bot checks how things stand now and asks you on a new card, which waits for
+you. Only an Always allow rule you saved or Never ask skips that card, and your own computer always
+asks. Someone else's text may have led to the action, so the rest of that run gets a webhook's
+limits: whatever else it changes needs approval too, from you rather than the approval model, unless
+an Always allow rule or Never ask covers it. Only the person the expired card waited for can press
+it. It works even if the routine is now off or deleted, and the routine stays that way. If you removed
+the bot or its access to the tool, the action isn't done.
 
 ## Allow and Block lists
 

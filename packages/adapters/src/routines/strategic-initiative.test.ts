@@ -46,6 +46,7 @@ function strategicPrisma(options: {
   uniqueOnCreate?: boolean;
   eligible?: boolean;
   member?: boolean;
+  routinesPaused?: boolean;
 }) {
   const tasks: Array<{ prompt: string }> = [];
   const runs: Array<{ id: string; clientNonce: string; trigger: string }> = [];
@@ -85,7 +86,11 @@ function strategicPrisma(options: {
       findFirst: vi.fn(async () => (options.eligible === false ? null : { id: "bot-1" })),
     },
     spaceMember: {
-      findUnique: vi.fn(async () => (options.member === false ? null : { id: "member-1" })),
+      findUnique: vi.fn(async () =>
+        options.member === false
+          ? null
+          : { id: "member-1", routinesPausedAt: options.routinesPaused ? new Date(0) : null },
+      ),
     },
     scratchpadItem: { updateMany: vi.fn(async () => ({ count: 2 })) },
     $queryRaw: vi.fn(async () => [{ id: "thread-1" }]),
@@ -396,8 +401,8 @@ it("filters disabled bots in the database", async () => {
   expect(enqueue).not.toHaveBeenCalled();
 });
 
-it.each([{ eligible: false }, { member: false }])(
-  "rechecks eligibility and owner membership: %j",
+it.each([{ eligible: false }, { member: false }, { routinesPaused: true }])(
+  "rechecks eligibility, owner membership and their pause of all routines: %j",
   async (options) => {
     const { prisma } = strategicPrisma({ bots: [candidate], ...options });
     const { jobs, enqueue } = publisher();
