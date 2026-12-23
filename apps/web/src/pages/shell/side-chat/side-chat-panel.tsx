@@ -7,6 +7,7 @@ import {
   reduceThreadSnapshot,
   runThreadSubscription,
 } from "@rakazo/core";
+import { temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import { Button, Spinner, toast } from "@rakazo/ui-web";
 import { X } from "lucide-react";
 import type { ComponentProps } from "react";
@@ -19,11 +20,14 @@ import { useTranscriptView } from "../chat/use-transcript-view";
 import { ChatComposerArea } from "../composer/chat-composer-area";
 import { useComposerActions } from "../composer/use-composer-actions";
 import { PanelHeader } from "../panel-header";
-import { showTemporaryChat } from "./ended-temporary-chats";
+import { checkTemporaryChat } from "./ended-temporary-chats";
 import { SideChatPrivacy } from "./temporary-chat";
+import { useTemporaryChat } from "./use-temporary-chat";
 
 export type SideChatProps = {
   sideThreadId: string;
+  /** 본 대화의 줄로 연 임시 대화. 대화를 읽기 전에도, 이미 끝나 읽을 수 없어도 안다. */
+  temporaryUntil?: string;
   onSaved: () => void;
   composerOptions: Parameters<typeof useComposerActions>[0];
   composerProps: ComponentProps<typeof ChatComposerArea>;
@@ -33,6 +37,7 @@ export type SideChatProps = {
 export function SideChatPanel({
   bot,
   sideThreadId,
+  temporaryUntil,
   onSaved,
   composerOptions,
   composerProps,
@@ -75,16 +80,24 @@ export function SideChatPanel({
             toast.error(errorText(error, t`Couldn’t load the side chat.`)),
           );
       },
-    }).catch((error) => {
-      if (!abort.signal.aborted) toast.error(errorText(error, t`Couldn’t load the side chat.`));
-    });
+    })
+      .catch((error) => {
+        if (!abort.signal.aborted) toast.error(errorText(error, t`Couldn’t load the side chat.`));
+      })
+      // 서버가 이 대화를 더 주지 않는다.
+      .then(() => (abort.signal.aborted ? undefined : checkTemporaryChat(sideThreadId)));
     return () => abort.abort();
   }, [sideThreadId, rpc]);
-  const temporary = Boolean(snapshot?.temporaryUntil);
-  useEffect(
-    () => (temporary ? showTemporaryChat({ rpc, target }) : undefined),
-    [temporary, sideThreadId, rpc],
-  );
+  const until = snapshot?.temporaryUntil ?? temporaryUntil;
+  const temporary = Boolean(until);
+  const { ended, remove, notice } = useTemporaryChat({
+    rpc,
+    target,
+    temporary,
+    until,
+    onClose,
+    onDeleted: onSaved,
+  });
   const view = useTranscriptView({
     snapshot,
     inGroup: false,
@@ -127,13 +140,22 @@ export function SideChatPanel({
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader>
         <span className="text-body text-muted-foreground">
-          <Trans>Side chat</Trans>
+          {temporary ? temporaryChatTitle() : <Trans>Side chat</Trans>}
         </span>
-        <Button variant="floating" size="icon-lg" aria-label={t`Close side chat`} onClick={onClose}>
-          <X className="size-4.5" />
-        </Button>
+        <div className="flex items-center gap-1">
+          {remove}
+          <Button
+            variant="floating"
+            size="icon-lg"
+            aria-label={t`Close side chat`}
+            onClick={onClose}
+          >
+            <X className="size-4.5" />
+          </Button>
+        </div>
       </PanelHeader>
-      {snapshot ? (
+      {ended}
+      {snapshot && !ended ? (
         <SideChatPrivacy temporary={temporary}>
           <Transcript
             {...transcriptProps}
@@ -166,11 +188,13 @@ export function SideChatPanel({
           <ChatComposerArea
             {...composerProps}
             startSideChat={undefined}
+            notice={notice}
             composer={{
               ...composer,
               sendMessage: async (...args) => {
                 const sent = await composer.sendMessage(...args);
                 if (sent && !snapshot.messages.length) onSaved();
+                if (!sent) void checkTemporaryChat(sideThreadId);
                 return sent;
               },
             }}
@@ -181,7 +205,7 @@ export function SideChatPanel({
             modelPicker={null}
           />
         </SideChatPrivacy>
-      ) : (
+      ) : ended ? null : (
         <Spinner />
       )}
     </div>

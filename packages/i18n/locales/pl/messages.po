@@ -6292,6 +6292,7 @@ msgstr "Nie udało się odrzucić tego bota"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Nie udało się usunąć"
@@ -7648,6 +7649,7 @@ msgstr "Domyślny zakres"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7851,10 +7853,10 @@ msgid "deleted"
 msgstr "usunięto"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "Usunięto"
 
@@ -7873,7 +7875,7 @@ msgstr "Usunięty bot"
 msgid "Deleted routine \"{name}\""
 msgstr "Usunięto rutynę \"{name}\""
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "Usunięcia tego czatu nie można cofnąć. To, co wysłano do modelu bota i do usług internetowych, może tam pozostać zgodnie z ich zasadami. Kopia zapasowa serwera zachowuje czat do czasu usunięcia tej kopii. Dane o użyciu i nazwy użytych narzędzi są zachowywane bez treści czatu."
 
@@ -9031,6 +9033,10 @@ msgstr "Pola do porównania (opcjonalnie)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "Plik"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "Do czatu tymczasowego nie można dodawać plików."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -17707,8 +17713,8 @@ msgid "Template"
 msgstr "Szablon"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Czat tymczasowy"
 
@@ -18176,11 +18182,11 @@ msgstr "Tej operacji nie można cofnąć."
 msgid "This cannot be undone."
 msgstr "Tej operacji nie można cofnąć."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "Ten czat nie trafia do pamięci. Zostanie usunięty 24 godziny po otwarciu."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Ten czat został usunięty lub nie jest już dostępny."
 
@@ -19110,8 +19116,8 @@ msgid "Unsupported file type: {0}"
 msgstr "Nieobsługiwany typ pliku: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "do {end}"
 
