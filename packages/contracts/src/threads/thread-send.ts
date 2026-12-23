@@ -61,6 +61,11 @@ export const MessageClientNonce = z
   .min(1)
   .max(200)
   .refine((nonce) => !nonce.startsWith(APPROVAL_REDO_NONCE_PREFIX), "Reserved clientNonce");
+/**
+ * 본 대화에만 하는 일. 모르는 칸은 조용히 버려지므로 곁가지에서 부르면 본 대화가 지워지거나
+ * 미뤄진다. 그래서 곁가지 id만 거절하고, 다른 모르는 칸은 옛 앱을 위해 지금처럼 버린다.
+ */
+export const mainChatTarget = threadTarget.safeExtend({ sideThreadId: z.never().optional() });
 
 const sendFields = chatTarget.safeExtend({
   imageHandling: z.enum(["confirm", "file"]).optional(),

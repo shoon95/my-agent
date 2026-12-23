@@ -217,7 +217,7 @@ async function temporaryChatNotice(
   prisma: PrismaClient,
   userId: string,
   botName: string | undefined,
-  { kind, botId, threadId, runId }: NotificationMessage,
+  { kind, botId, threadId, messageId, runId }: NotificationMessage,
 ): Promise<NotificationMessage> {
   const user = await bestEffort(
     "read the language of a temporary chat's notice",
@@ -231,6 +231,8 @@ async function temporaryChatNotice(
       : "There is something new in your temporary chat.",
     botId,
     threadId,
+    // 이미 읽은 말이면 알리지 않고, 방해 금지가 끝난 뒤에도 다시 알리지 않는다.
+    ...(messageId ? { messageId } : {}),
     ...(runId ? { runId } : {}),
   };
 }

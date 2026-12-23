@@ -203,6 +203,12 @@ export interface RouterDeps {
   botEmail?: TransactionalEmailProvider;
   onEmailError?: (error: unknown) => void;
   speechSummary?: VoiceDeps["speechSummary"];
+  /** 이 봇의 모델이 임시 대화에 답할 수 없는 까닭. 답할 수 있으면 undefined다. */
+  temporaryChatRefusal: (scope: {
+    userId: string;
+    spaceId: string;
+    botId: string;
+  }) => Promise<string | undefined>;
   env: {
     deploymentVoice?: NonNullable<VoiceDeps["env"]>["deploymentVoice"];
     /** Domain of bots' email addresses; unset when this server receives no email. */

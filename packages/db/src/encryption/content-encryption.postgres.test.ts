@@ -1328,6 +1328,20 @@ describePostgres("content encryption (PostgreSQL)", () => {
           "narwhal four, plaintext beside ciphertext",
         ]);
         expect(byThread.some((record) => record.type === "memory_document")).toBe(false);
+        const anchor = byThread.findLast((record) => record.type === "message")!;
+        const { userId } = await off.prisma.thread.findUniqueOrThrow({
+          where: { id: switchThreadId },
+        });
+        const temporary = await off.prisma.thread.create({
+          data: {
+            spaceId: switchSpaceId,
+            userId,
+            memberUserId: userId,
+            sideChatOfMessageId: anchor.id,
+            temporaryUntil: new Date(Date.now() + 3_600_000),
+          },
+        });
+        expect(await collect({ threadId: temporary.id })).toEqual([]);
         expect(JSON.stringify(byThread)).not.toContain("rkz1:");
 
         const bySpace = await collect({ spaceId: switchSpaceId });

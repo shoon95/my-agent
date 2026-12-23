@@ -1,8 +1,12 @@
+import { ClientError } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { runAsSystem } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
-import { withTransactionRetry } from "../database/transaction-retry.js";
+import {
+  THREAD_LOCK_TRANSACTION_OPTIONS,
+  withTransactionRetry,
+} from "../database/transaction-retry.js";
 
 /**
  * 임시 대화인지. 표시는 대화를 열 때 정하고 바꾸지 않는다. 임시 대화의 내용은 그 대화를 지울 때
@@ -14,17 +18,22 @@ export function isTemporaryChat(
   return Boolean(thread?.temporaryUntil);
 }
 
-/** 임시 대화에서 나온 말을 대화 밖에 저장하려 했다. */
-export class TemporaryChatError extends Error {
+/** 임시 대화는 이만큼 지나면 저절로 지워진다. */
+const TEMPORARY_CHAT_LIFETIME_MS = 24 * 60 * 60 * 1000;
+/** 한 사람이 한 공간에서 함께 열어 둘 수 있는 임시 대화의 수. 빈 대화도 센다. */
+export const MAX_OPEN_TEMPORARY_CHATS = 10;
+
+/** 임시 대화에서 나온 말을 대화 밖에 저장하거나 밖으로 보내려 했다. */
+export class TemporaryChatError extends ClientError {
   constructor() {
-    super("A temporary chat keeps nothing outside itself.");
+    super("CONFLICT", "A temporary chat keeps nothing outside itself.", "TEMPORARY_CHAT");
     this.name = "TemporaryChatError";
   }
 }
 
 /**
- * 이 대화에서 나온 말을 대화 밖에 저장해도 되는지 저장 직전에 확인한다. 이미 지운 대화는
- * 임시였는지 알 수 없으므로 막는다.
+ * 이 대화에서 나온 말을 대화 밖에 저장하거나 다른 회사로 보내도 되는지 그 직전에 확인한다. 이미
+ * 지운 대화는 임시였는지 알 수 없으므로 막는다.
  */
 export async function assertThreadMayPersist(
   db: Pick<Prisma.TransactionClient, "thread">,
@@ -35,6 +44,85 @@ export async function assertThreadMayPersist(
     select: { temporaryUntil: true },
   });
   if (!thread || isTemporaryChat(thread)) throw new TemporaryChatError();
+}
+
+/**
+ * 임시 대화를 연다. 표시를 대화를 만드는 문장에서 적으므로 표시 없는 대화가 생기는 틈이 없다.
+ * id는 늘 새로 짓는다: 앱이 보낸 번호로 지으면, 끝나서 지운 대화가 늦게 온 같은 요청에 되살아난다.
+ * 답을 받지 못해 다시 온 요청에는 같은 자리에 열어 둔 빈 대화를 준다. 상한이 차면 가장 오래 비어
+ * 있던 대화를 지우고 연다: 쓰지도 못한 대화 때문에 새로 열지 못하는 일이 없어야 한다.
+ */
+export async function openTemporaryChat(
+  prisma: PrismaClient,
+  actor: { spaceId: string; userId: string },
+  sideChatOfMessageId: string,
+): Promise<{ id: string; temporaryUntil: Date }> {
+  const { spaceId, userId } = actor;
+  const openOnce = async (tx: Prisma.TransactionClient) => {
+    // 함께 온 요청이 같은 빈 대화를 보고, 상한을 넘지 않게 한다.
+    await tx.$queryRaw`
+      SELECT pg_advisory_xact_lock(hashtextextended(${`temporary-chats:${spaceId}:${userId}`}, 0))::text AS "lock"`;
+    // 여는 동안 본 대화를 비우지 못하게 메시지를 붙잡는다. 비우기도 메시지, 임시 대화 차례로 잠근다.
+    const anchor = await tx.$queryRaw<unknown[]>`
+      SELECT id FROM messages WHERE id = ${sideChatOfMessageId} FOR KEY SHARE`;
+    if (!anchor.length) throw new IsolationError();
+    const now = new Date();
+    const temporaryUntil = new Date(now.getTime() + TEMPORARY_CHAT_LIFETIME_MS);
+    const open = {
+      spaceId,
+      memberUserId: userId,
+      temporaryUntil: { gt: now },
+      temporaryClosedAt: null,
+    } satisfies Prisma.ThreadWhereInput;
+    // 말을 적을 때마다 이 수가 늘고 줄지 않는다. 대화 자신의 칸이라, 누가 말을 적는 중이면 고치는
+    // 문장이 그것을 기다렸다가 다시 본다.
+    const unused = { ...open, nextMessageSeq: 0 };
+    const [again] = await tx.thread.updateManyAndReturn({
+      where: { ...unused, sideChatOfMessageId },
+      data: { temporaryUntil },
+      select: { id: true },
+    });
+    if (again) return { id: again.id, temporaryUntil };
+    if (
+      (await tx.thread.count({ where: open })) >= MAX_OPEN_TEMPORARY_CHATS &&
+      !(await deleteLongestUnused(tx, unused, now))
+    )
+      throw new ClientError(
+        "CONFLICT",
+        `Only ${MAX_OPEN_TEMPORARY_CHATS} temporary chats can be open at once. End one first.`,
+        "TEMPORARY_CHAT_LIMIT",
+      );
+    const { id } = await tx.thread.create({
+      data: { spaceId, userId, memberUserId: userId, sideChatOfMessageId, temporaryUntil },
+      select: { id: true },
+    });
+    return { id, temporaryUntil };
+  };
+  return withTransactionRetry(() => prisma.$transaction(openOnce, THREAD_LOCK_TRANSACTION_OPTIONS));
+}
+
+/** 가장 오래 비어 있던 대화를 닫고 지운다. 닫는 문장이 아직 비어 있는지 다시 보므로, 그새 말한 대화는 남는다. */
+async function deleteLongestUnused(
+  tx: Prisma.TransactionClient,
+  unused: Prisma.ThreadWhereInput,
+  now: Date,
+): Promise<boolean> {
+  const chats = await tx.thread.findMany({
+    where: unused,
+    orderBy: { temporaryUntil: "asc" },
+    select: { id: true },
+  });
+  for (const { id } of chats) {
+    const { count } = await tx.thread.updateMany({
+      where: { ...unused, id },
+      data: { temporaryClosedAt: now },
+    });
+    if (!count) continue;
+    // 잠금이 엇갈리면 여는 일을 처음부터 다시 해야 하므로, 지우기만 다시 하는 함수를 쓰지 않는다.
+    await tx.thread.deleteMany({ where: { id, ...endedTemporaryChatWhere(now) } });
+    return true;
+  }
+  return false;
 }
 
 /**

@@ -477,6 +477,37 @@ describe("prepareVoice", () => {
     }
   });
 
+  it("sends nothing from a temporary chat to the summary model or the voice provider", async () => {
+    const provider = { synthesize: vi.fn(), transcribe: vi.fn() };
+    vi.spyOn(adapters, "createVoiceProvider").mockReturnValue(provider as never);
+    const summarize = vi.fn();
+    const deps = depsWith(summarize);
+    const findUnique = vi.fn().mockResolvedValue({ temporaryUntil: new Date() });
+    Object.assign(deps.prisma, { thread: { findUnique } });
+    const app = new Hono();
+    mountVoiceHttpRoutes(app, deps, async () => actor, voiceOriginEnv);
+
+    const input = { text: long, botId: "bot-1", threadId: "side-1" };
+    await expect(prepareVoice(deps, actor, input)).rejects.toMatchObject({
+      code: "TEMPORARY_CHAT",
+    });
+    for (const [path, body] of [
+      ["speak", input],
+      ["transcribe", { audioBase64: "AAAA", mimeType: "audio/webm", threadId: "side-1" }],
+    ] as const) {
+      const response = await app.request(`/api/voice/${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: "TEMPORARY_CHAT" });
+    }
+    expect(findUnique).toHaveBeenCalledTimes(3);
+    for (const call of [summarize, provider.synthesize, provider.transcribe])
+      expect(call).not.toHaveBeenCalled();
+  });
+
   it("reads short replies, and replies when summarizing fails or is not enabled, in full", async () => {
     const failing = vi.fn().mockResolvedValue(null);
     const short = await prepareVoice(depsWith(failing), actor, { text: "Done.", botId: "bot-1" });
