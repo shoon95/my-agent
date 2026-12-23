@@ -62,7 +62,10 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
   };
 }
 
+let latest = 0;
+
 async function refresh(widget: NonNullable<typeof homeWidget>) {
+  const turn = ++latest;
   const generation = currentSessionGeneration();
   const session = await snapshotSessionToken();
   if (!session.ok || generation !== currentSessionGeneration()) return;
@@ -71,16 +74,20 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
   if (!(await widget.placed())) return;
   const at = Date.now();
   const spaceId = selectedSpaceId();
+  // 이 읽기는 거절당해도 로그아웃시키지 않는다. 로그인이나 공간을 잃은 위젯은 여기서 지운다.
+  const read = <T>(query: Promise<T>) =>
+    query.catch(async (error) => {
+      if (isUnauthorizedError(error) && spaceId === selectedSpaceId()) await widget.clear();
+      throw error;
+    });
   // 답을 기다리는 동안 로그인이나 공간이 바뀌면 읽기가 스스로 실패해, 늦은 답이 남지 않는다.
   const [approvals, active, bots] = await Promise.all([
-    queryClient.fetchQuery({ ...rpcQuery("runs/approvals"), staleTime: 0 }),
-    queryClient.fetchQuery({ ...rpcQuery("runs/list", { filter: "active" }), staleTime: 0 }),
-    queryClient.fetchQuery({ ...rpcQuery("bots/list"), staleTime: 0 }),
-  ]).catch(async (error) => {
-    // 이 읽기는 거절당해도 로그아웃시키지 않는다. 로그인이나 공간을 잃은 위젯은 여기서 지운다.
-    if (isUnauthorizedError(error) && spaceId === selectedSpaceId()) await widget.clear();
-    throw error;
-  });
+    read(queryClient.fetchQuery({ ...rpcQuery("runs/approvals"), staleTime: 0 })),
+    read(queryClient.fetchQuery({ ...rpcQuery("runs/list", { filter: "active" }), staleTime: 0 })),
+    read(queryClient.fetchQuery({ ...rpcQuery("bots/list"), staleTime: 0 })),
+  ]);
+  // 그사이 앱을 다시 오갔으면 그때의 것이 맞다. 늦게 쓰면 알림 통로가 더한 작업을 지운다.
+  if (turn !== latest) return;
   await widget.setWork(JSON.stringify(widgetWork(approvals.waiting, active.runs, bots, at)));
 }
 

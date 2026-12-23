@@ -60,10 +60,7 @@ vi.mock("../notifications/live-notifications", () => ({
   stopLiveNotifications: vi.fn(async () => undefined),
 }));
 vi.mock("../api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
-vi.mock("../settings/ai-consent", () => ({
-  promptAiConsent: vi.fn(),
-  promptPageRevisionConsent: vi.fn(),
-}));
+vi.mock("../settings/ai-consent", () => ({ promptAiConsent() {}, promptPageRevisionConsent() {} }));
 
 type Waiting = RpcOutput<"runs/approvals">["waiting"];
 const bot = (id: string, over: object = {}) =>
@@ -99,33 +96,17 @@ describe("위젯에 보낼 것", () => {
     );
   });
 
-  it("다른 대화의 승인은 봇의 대화에서 기다리는 것과 따로 센다", () => {
-    const cards = [
-      card("run-1", "coder", { kind: "bot", sideThreadId: "side" }),
-      card("run-2", "coder", { kind: "group", groupId: "group", name: "Team" }),
-    ];
-    const { waiting } = widgetWork(
-      { cards, more: 0 },
-      [],
-      [bot("coder", { status: "waiting_input" })],
-      0,
-    );
-    expect(waiting).toEqual(["run-1", "run-2", "bot:coder"]);
-  });
-
-  it("그룹의 질문과, 도우미가 승인을 기다리는 봇이 따로 한 질문을 빼놓지 않는다", () => {
+  it("다른 대화의 승인, 그룹의 질문, 도우미와 따로 한 질문을 빼놓지 않고 센다", () => {
     const bots = [bot("coder", { status: "waiting_input" })];
     const waitingOf = (cards: Waiting["cards"], runs: ReturnType<typeof run>[]) =>
       widgetWork({ cards, more: 0 }, runs, bots, 0).waiting;
+    const side = card("run-1", "coder", { kind: "bot", sideThreadId: "side" });
+    const group = card("run-2", "coder", { kind: "group", groupId: "group", name: "Team" });
+    const asked = run("run-1", "coder");
+    expect(waitingOf([side, group], [])).toEqual(["run-1", "run-2", "bot:coder"]);
     expect(waitingOf([], [run("run-1", "coder", "group")])).toEqual(["run-1", "bot:coder"]);
-    expect(waitingOf([], [run("run-1", "coder"), run("run-2", "coder", "group")])).toEqual([
-      "run-1",
-      "run-2",
-    ]);
-    expect(waitingOf([card("helper", "coder")], [run("run-1", "coder")])).toEqual([
-      "helper",
-      "run-1",
-    ]);
+    expect(waitingOf([], [asked, run("run-2", "coder", "group")])).toEqual(["run-1", "run-2"]);
+    expect(waitingOf([card("helper", "coder")], [asked])).toEqual(["helper", "run-1"]);
   });
 
   it("승인이 없으면 기다리는 봇을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
@@ -147,10 +128,7 @@ describe("위젯 고치기", () => {
   const answers: Record<string, unknown> = {
     "bots/list": [bot("coder", { status: "waiting_input" })],
     "runs/list": { runs: [] },
-    "runs/approvals": {
-      waiting: { cards: [], more: 0 },
-      expired: { cards: [], more: 0 },
-    },
+    "runs/approvals": { waiting: { cards: [], more: 0 } },
   };
   registerSessionDiskCache(clearQueries);
 
@@ -217,24 +195,37 @@ describe("위젯 고치기", () => {
     stop();
   });
 
-  it("로그아웃하면 바로 지우고, 앱을 다시 열어도 되살리지 않는다", async () => {
+  it("앱을 다시 오간 뒤에 온 앞의 답은, 그사이 알림 통로가 더한 것을 지우지 않게 버린다", async () => {
     const stop = await start();
-    const signedOut = clearSessionToken();
-    expect(phone.file).toBeNull();
-    await signedOut;
+    const late = deferred<void>();
+    server.mockImplementation(async (procedure) => {
+      if (procedure !== "bots/list") return answers[procedure];
+      await late.promise;
+      return [bot("coder")];
+    });
     phone.leave();
     await flush();
-    expect(phone.file).toBeNull();
+    server.mockRejectedValue(new Error("offline"));
+    phone.leave();
+    await flush();
+    late.resolve();
+    await flush();
+    expect(phone.file?.work?.waiting).toEqual(["bot:coder"]);
     stop();
   });
 
-  it("나갈 때 쓰는 일의 어느 틈에 로그아웃해도 되살리지 않는다", async () => {
+  it("나갈 때 쓰는 일의 어느 틈에 로그아웃해도 바로 지우고, 다시 열어도 되살리지 않는다", async () => {
     for (let gap = 0; gap < 8; gap += 1) {
       await restoreSessionToken("session");
       const stop = await start();
       phone.leave();
       for (let turn = 0; turn < gap; turn += 1) await Promise.resolve();
-      await clearSessionToken();
+      const signedOut = clearSessionToken();
+      expect(phone.file, `${gap}번째 틈`).toBeNull();
+      await signedOut;
+      await flush();
+      expect(phone.file, `${gap}번째 틈`).toBeNull();
+      phone.leave();
       await flush();
       expect(phone.file, `${gap}번째 틈`).toBeNull();
       stop();
@@ -244,8 +235,10 @@ describe("위젯 고치기", () => {
   it("서버가 로그인이나 공간을 거절하면 지우고, 다른 실패와 앞 공간의 늦은 거절에는 그대로 둔다", async () => {
     const stop = await start();
     const late = deferred<void>();
-    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
-      const lost = new Headers(init.headers).get("x-rakazo-space-id") === "space-1";
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const inSpace1 = new Headers(init.headers).get("x-rakazo-space-id") === "space-1";
+      // 하나는 먼저 다른 까닭으로 실패한다.
+      const lost = inSpace1 && !String(url).endsWith("runs/approvals");
       if (lost) await late.promise;
       return rpcErrorResponse(lost ? 401 : 500, "ERROR", "failed");
     });

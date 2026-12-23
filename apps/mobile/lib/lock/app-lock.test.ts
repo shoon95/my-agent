@@ -182,13 +182,13 @@ describe("앱 잠금", () => {
     await expect(app.setAppLock("now")).rejects.toThrow("keystore");
     expect(app.getAppLock()).toEqual({ state: "off" });
     expect(phone.hidesRecents).toBe(false);
-    await app.setAppLock("1m");
+    await app.setAppLock("now");
     app.store.setItemAsync.mockImplementationOnce(async () => {
-      leaveFor(60_000);
+      leaveFor(1_000);
       throw new Error("keystore");
     });
-    await expect(app.setAppLock("now")).rejects.toThrow("keystore");
-    expect(app.getAppLock()).toEqual({ state: "locked", delay: "1m" });
+    await expect(app.setAppLock("15m")).rejects.toThrow("keystore");
+    expect(app.getAppLock()).toEqual({ state: "locked", delay: "now" });
   });
 
   it("폰 시계를 뒤로 돌려도 지난 시간대로, 정한 시간이 지나야 가린 채 잠긴다", async () => {
