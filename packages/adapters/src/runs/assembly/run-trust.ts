@@ -4,6 +4,7 @@ import {
   BACKGROUND_HELPER_TRIGGER,
   connectorKindFromToolName,
   containsMeetingTranscript,
+  extractLinksFromText,
   HELPER_RESULT_TRIGGER,
   inboundRoutinePrompts,
   isQuestionAskBlock,
@@ -11,7 +12,7 @@ import {
   SITE_SENDING_TOOLS,
   siteAlwaysAllowed,
 } from "@rakazo/core";
-import { sitesInText, urlSite, urlsInText } from "@rakazo/core/egress";
+import { normalizedHttpUrl, sitesInText, urlSite } from "@rakazo/core/egress";
 import {
   findAutoReviewPreference,
   JsonColumnMismatchError,
@@ -379,7 +380,10 @@ export function createRunTrustLoaders(
     loadOwnerWords,
     loadSharedTexts,
     /** Links the person shared: theirs to open, though the rest of each site is not. */
-    loadSharedUrls: async () => (await loadSharedTexts()).flatMap(urlsInText),
+    loadSharedUrls: async () =>
+      (await loadSharedTexts())
+        .flatMap(extractLinksFromText)
+        .flatMap((url) => normalizedHttpUrl(url) ?? []),
     loadEarlierOwnerMessages,
     loadTrustedSites,
     routineNamesNewSite,

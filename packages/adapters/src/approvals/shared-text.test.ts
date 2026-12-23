@@ -51,6 +51,15 @@ describe("text shared from another app", () => {
     expect([...(await loaders.loadTrustedSites())]).toEqual([]);
   });
 
+  it.each(["https://example.test/wiki/ABC_(film)", "https://example.test/list~"])(
+    "opens %s itself, not the address without its last character",
+    async (url) => {
+      const text = `Look (${url}), then **${url}**.`;
+      const loaders = trust("user", [{ kind: "text", text, shared: true }]);
+      expect(await loaders.loadSharedUrls()).toEqual([url]);
+    },
+  );
+
   it("keeps typed text, and what an app that marks nothing sends, as their words", async () => {
     const loaders = trust("user", [{ kind: "text", text: SHARED }]);
     expect(await loaders.loadOwnerWords()).toBe(SHARED);
