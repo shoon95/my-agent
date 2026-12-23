@@ -50,9 +50,14 @@ export async function answerPendingApproval(item: PendingApproval, answer: strin
   const input = { runId, messageId, approvalEffectId, answer };
   await answerApproval(rpc, pendingApprovalTarget(item), input);
   hapticSuccess();
+  dropWaitingApprovals([messageId]);
+}
+
+/** Takes answered cards off the list, without waiting for it to be read again. */
+export function dropWaitingApprovals(messageIds: string[]): void {
   queryClient.setQueryData(rpcQuery("runs/approvals").queryKey, (lists) => {
     if (!lists) return lists;
-    const cards = lists.waiting.cards.filter(({ message }) => message.id !== messageId);
+    const cards = lists.waiting.cards.filter(({ message }) => !messageIds.includes(message.id));
     return { ...lists, waiting: { ...lists.waiting, cards } };
   });
 }

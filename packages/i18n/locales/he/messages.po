@@ -492,6 +492,10 @@ msgstr "{count, plural, one {# נבחר} two {# נבחרו} other {# נבחרו}
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {מיומנות אחת} two {# מיומנויות} other {# מיומנויות}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, one {לדחות בקשה אחת?} two {לדחות # בקשות?} other {לדחות # בקשות?}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, one {להעביר # בוט לברירת המחדל של המרחב?} two {להעביר # בוטים לברירת המחדל של המרחב?} other {להעביר # בוטים לברירת המחדל של המרחב?}}"
@@ -1927,6 +1931,7 @@ msgstr "שימוש ב-AI החודש"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -3400,6 +3405,10 @@ msgstr "מצלמה"
 msgid "Can edit"
 msgstr "יכולים לערוך"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "אפשר לאשר רק אחת בכל פעם"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3491,6 +3500,7 @@ msgstr "לא ניתן לקרוא תמונות"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3702,6 +3712,10 @@ msgstr "שינוי תוכנית"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "החלפת שרת"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "השתנה אחרי שבחרת"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6558,6 +6572,7 @@ msgstr "לא ניתן לעצור"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "לא ניתן לשלוח את התשובה"
 
@@ -15501,6 +15516,7 @@ msgstr "אבטחה ותפעול"
 msgid "Security code"
 msgstr "קוד אבטחה"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
