@@ -18,10 +18,10 @@ import {
   isQuestionAskBlock,
   isSecretAskBlock,
   isSettledApprovalBlock,
+  plainCardTitle,
   receiptItems,
   resolveAskChoice,
   selectedAskActionLabel,
-  settledApprovalTitle,
 } from "@rakazo/core";
 import {
   allowEverySiteLabel,
@@ -29,6 +29,7 @@ import {
   sensitiveKindLabel,
   sensitiveNotice,
 } from "@rakazo/i18n/approval-action";
+import { settledAskTitle, wordAsk } from "@rakazo/i18n/approval-card";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import {
   Button,
@@ -193,7 +194,7 @@ export function AskCard(props: AskCardProps) {
 }
 
 function PromptAskCard({
-  block,
+  block: asked,
   canAnswer,
   answerIsSeparate,
   onAnswer,
@@ -203,6 +204,7 @@ function PromptAskCard({
   answersHidden,
 }: AskCardProps) {
   const { t } = useLingui();
+  const block = wordAsk(asked);
   const [editing, setEditing] = useState(false);
   const [answer, setAnswer] = useState(block.instructionUpdate?.after ?? "");
   const [customOpen, setCustomOpen] = useState(false);
@@ -347,7 +349,7 @@ function PromptAskCard({
           approvalActions?.find((action) => action.id === displayedAnswer)?.outcome,
           askActions,
         );
-    const title = settledApprovalTitle(block.text);
+    const title = settledAskTitle(asked);
     const icon = accepted ? (
       <Check aria-hidden className="size-3.5 shrink-0" />
     ) : (
@@ -437,6 +439,9 @@ function PromptAskCard({
         >
           {block.instructionUpdate ? (
             <Trans>Update instructions?</Trans>
+          ) : approvalActions ? (
+            // Not Markdown, in which a name in the title could hide the question after it.
+            <span className="break-words">{plainCardTitle(block.text)}</span>
           ) : (
             <ChatMarkdown>{block.text}</ChatMarkdown>
           )}

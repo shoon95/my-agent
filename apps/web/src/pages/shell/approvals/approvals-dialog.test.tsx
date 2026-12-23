@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 
+import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
 import type { PendingApprovals, WaitingApproval } from "@rakazo/contracts";
+import { say } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { toast } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -182,6 +185,17 @@ it("allows together only what the server lets, and says in full what that is", a
   const confirmation = document.querySelector('[role="alertdialog"]')!.textContent;
   expect(confirmation).toContain("Allow once (1)");
   expect(confirmation).toContain("Worker: Do a?in full");
+});
+
+it("asks in the app's language what one press would allow", async () => {
+  i18n.loadAndActivate({ locale: "ko", messages: korean as Messages });
+  const { text, marks } = say("createSpace", "Trip");
+  wait([waiting("a", {}, { text, words: { text: marks } }), waiting("b")]);
+  await show(dialog);
+  await press("Select");
+  await toggle(0);
+  await press("한 번 허용");
+  expect(document.body.textContent).toContain("Worker: “Trip” 스페이스를 만들까요?in full");
 });
 
 it("says why the list could not be read, and offers no picking for one card", async () => {

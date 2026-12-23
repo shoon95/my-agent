@@ -2024,6 +2024,11 @@ msgstr "อนุญาต"
 msgid "Allow"
 msgstr "อนุญาต"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "อนุญาต “{0}” ไหม?"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "อนุญาตให้ {client} ดูรายการบอทของคุณ ส่งข้อความถึงบอท และอ่านงานของคุณหรือไม่"
@@ -3201,6 +3206,10 @@ msgstr "บอทที่มีคอมพิวเตอร์และเบ
 msgid "Bots with their own model"
 msgstr "บอทที่มีโมเดลของตัวเอง"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "บอท กลุ่ม แชท ไฟล์ ความจำ และการเชื่อมต่อในสเปซนี้แยกจากสเปซอื่น"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "ผูกกับบอท"
@@ -4353,6 +4362,7 @@ msgstr "สบายตา"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "คำสั่ง"
 
@@ -7118,6 +7128,11 @@ msgstr "สร้างส่วน"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "สร้างสเปซ"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "สร้างสเปซ “{0}” ไหม?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11405,6 +11420,7 @@ msgstr "ปิดเสียงแล้ว"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "ชื่อ"

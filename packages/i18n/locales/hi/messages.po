@@ -2030,6 +2030,11 @@ msgstr "अनुमति दें"
 msgid "Allow"
 msgstr "अनुमति दें"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "“{0}” की अनुमति दें?"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "{client} को आपके बॉट्स की सूची देखने, उन्हें संदेश भेजने और आपके टास्क पढ़ने की अनुमति दें?"
@@ -3207,6 +3212,10 @@ msgstr "अपने कंप्यूटर और ब्राउज़र �
 msgid "Bots with their own model"
 msgstr "अपने मॉडल वाले बॉट"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "इस स्पेस के बॉट, समूह, चैट, फ़ाइलें, मेमोरी और इंटीग्रेशन दूसरे स्पेस से अलग रहते हैं।"
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "बॉट्स से जुड़ा"
@@ -4359,6 +4368,7 @@ msgstr "आरामदायक"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "कमांड"
 
@@ -7124,6 +7134,11 @@ msgstr "सेक्शन बनाएं"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "स्पेस बनाएं"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "“{0}” स्पेस बनाएं?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11411,6 +11426,7 @@ msgstr "माइक बंद है"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "नाम"

@@ -2055,6 +2055,11 @@ msgstr "허용"
 msgid "Allow"
 msgstr "허용"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow {0}?"
+msgstr "“{0}” 실행을 허용할까요?"
+
 #: apps/web/src/pages/auth/McpConsent.tsx
 msgid "Allow {client} to list your bots, send them messages, and read your tasks?"
 msgstr "{client}이(가) 봇 목록을 보고, 봇에게 메시지를 보내고, 작업을 읽도록 허용할까요?"
@@ -3240,6 +3245,10 @@ msgstr "자체 컴퓨터와 브라우저를 가진 봇"
 msgid "Bots with their own model"
 msgstr "자체 모델을 가진 봇"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces."
+msgstr "이 스페이스의 봇, 그룹, 채팅, 파일, 기억, 연결한 앱은 다른 스페이스와 섞이지 않아요."
+
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Bound to bots"
 msgstr "봇에 연결됨"
@@ -4403,6 +4412,7 @@ msgstr "넓게"
 #: apps/web/src/pages/integrations/McpServerForm.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Command"
 msgstr "실행 명령"
 
@@ -7185,6 +7195,11 @@ msgstr "섹션 만들기"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Create space"
 msgstr "스페이스 만들기"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create space “{0}”?"
+msgstr "“{0}” 스페이스를 만들까요?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -11530,6 +11545,7 @@ msgstr "음소거됨"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Name"
 msgstr "이름"

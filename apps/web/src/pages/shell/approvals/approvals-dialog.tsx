@@ -3,6 +3,7 @@ import { useCardsMoved, usePickedApprovals } from "@rakazo/chat-ui/hooks";
 import type { AnswerApprovalsInput, PendingApproval, WaitingApproval } from "@rakazo/contracts";
 import { plainCardTitle } from "@rakazo/core";
 import { leftOutReasons } from "@rakazo/i18n/approval-action";
+import { wordAsk } from "@rakazo/i18n/approval-card";
 import { Button, Checkbox, Empty, EmptyDescription, Label, toast } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -233,8 +234,9 @@ function Requests({ cards }: { cards: WaitingApproval[] }) {
   return (
     <ul className="max-h-[min(20rem,40dvh)] space-y-3 overflow-y-auto text-body-sm">
       {cards.map(({ bot, message }) => {
-        const [card] = message.blocks;
-        if (card?.kind !== "ask") return null;
+        const [block] = message.blocks;
+        if (block?.kind !== "ask") return null;
+        const card = wordAsk(block);
         return (
           <li key={message.id} className="break-words border-s-2 border-border ps-3">
             <p className="text-foreground">
