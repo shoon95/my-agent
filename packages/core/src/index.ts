@@ -60,6 +60,7 @@ export * from "./bots/open-work-list.js";
 export * from "./bots/room-settings.js";
 export * from "./calendar/local-day.js";
 export * from "./calendar/occurrences.js";
+export * from "./calendar/shared-slots.js";
 export * from "./calls/auto-speak.js";
 export * from "./calls/barge-in.js";
 export * from "./calls/call-nonce.js";
