@@ -2,7 +2,6 @@ import {
   approvalEffectStatusSources,
   BACKGROUND_HELPER_TRIGGER,
   MEDIA_JOB_KIND,
-  ONCE_ROUTINE_CRON,
   runStatusSources,
   USER_COMPUTER_SCREEN_TOOLS,
 } from "@rakazo/core";
@@ -83,13 +82,6 @@ export async function runsForChatClear(
 }
 
 /**
- * How long a failed scheduled run may still need its text. retryRoutineRun reads it once, twelve
- * minutes after the failure or when the provider's limit resets, and isTransientModelError leaves
- * no retry to a limit that resets more than an hour later. The rest is for a queue running late.
- */
-const ROUTINE_RETRY_TEXT_MS = 2 * 60 * 60_000;
-
-/**
  * Empties what the ended runs of cleared chats kept of them: the text that started each run, and
  * what its tools were asked and answered. The rows stay with their ids, statuses and keys, which
  * retries, approvals and charges go by. The caller has locked the chat and cancelled its runs.
@@ -106,13 +98,18 @@ export async function clearRunContent(
 }
 
 async function clearEndedRuns(tx: Prisma.TransactionClient, ended: Prisma.Sql): Promise<void> {
-  // Before the effects: a phone's answer locks its invocation first, then its effect. One the
-  // phone never claimed did not start, and nobody is left to read its answer.
+  // Before the effects: a phone's answer locks its invocation first, then its effect. An open one
+  // is closed as when it expires, so an answer that comes late is not stored.
   await tx.$executeRaw`
     UPDATE device_invocations i
-    SET input = '{}', result = NULL, phase = CASE i.phase WHEN 'queued' THEN 'expired' ELSE i.phase END
+    SET input = '{}', result = NULL,
+        phase = CASE i.phase WHEN 'queued' THEN 'expired' WHEN 'claimed' THEN 'uncertain' ELSE i.phase END
     FROM runs r
-    WHERE r.id = i."runId" AND ${ended} AND (i.input <> '{}' OR i.result IS NOT NULL OR i.phase = 'queued')`;
+    WHERE r.id = i."runId" AND ${ended}
+      AND (i.input <> '{}' OR i.result IS NOT NULL OR i.phase IN ('queued', 'claimed'))`;
+  // Only a run that may go on needs these, so that it never writes to the device twice.
+  await tx.$executeRaw`
+    DELETE FROM native_calendar_requests n USING runs r WHERE r.id = n."runId" AND ${ended}`;
   // A call still running is closed, so a result that comes late is not stored: a worker only
   // settles a call it finds open. One that was never approved must not end up as approved.
   // The app stays: a later screen call goes ahead on an earlier approval for it (screenApprovalId).
@@ -138,20 +135,11 @@ async function clearEndedRuns(tx: Prisma.TransactionClient, ended: Prisma.Sql): 
       SELECT e.id FROM external_effects e JOIN runs r ON r.id = e."runId"
       WHERE ${ended} AND e.kind = ${MEDIA_JOB_KIND} AND jsonb_exists(e.request, 'prompt')
       FOR UPDATE OF e SKIP LOCKED)`;
-  // Only a scheduled run that retryRoutineRun may still start once more keeps its text.
-  const retryable = new Date(Date.now() - ROUTINE_RETRY_TEXT_MS);
+  // A schedule that is tried once more reads its text from its routine again (retryRoutineRun).
   await tx.$executeRaw`
     UPDATE tasks t SET prompt = ''
     WHERE t.prompt <> '' AND t.id IN (SELECT r."taskId" FROM runs r WHERE ${ended})
       AND NOT EXISTS (
-        SELECT 1 FROM runs r WHERE r."taskId" = t.id AND (
-          r.status NOT IN ('completed', 'failed', 'cancelled')
-          OR (r.trigger = 'routine' AND r.status = 'failed' AND r."retryOfRunId" IS NULL
-            AND r."completedAt" > ${retryable}::timestamp(3)
-            AND EXISTS (
-              SELECT 1 FROM routines s WHERE s.id = r."routineId"
-                AND (s.active OR s.crons = ARRAY[${ONCE_ROUTINE_CRON}]::text[]))
-            AND NOT EXISTS (
-              SELECT 1 FROM runs later
-              WHERE later."routineId" = r."routineId" AND later."createdAt" > r."createdAt"))))`;
+        SELECT 1 FROM runs r
+        WHERE r."taskId" = t.id AND r.status NOT IN ('completed', 'failed', 'cancelled'))`;
 }

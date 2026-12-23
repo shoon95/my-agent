@@ -183,7 +183,6 @@ describe.skipIf(!url)("paired phone invocations", () => {
     await claimDeviceWork(db.prisma, mine);
     await runAsTenant(identity, () => clearThread(db.prisma, identity));
     expect(await submitDeviceResult(deps, mine, recorded.id, USAGE)).toBe(false);
-    await expire(recorded.id);
     stopped.abort();
     await answer.catch(() => undefined);
     expect(await effect(effectId)).toMatchObject({ status: "uncertain", result: null });

@@ -7,7 +7,7 @@ import {
   approvalRuleLabel,
   decisiveActionApprovalRules,
 } from "@rakazo/core";
-import { APPROVAL_EXPIRED_RESULT } from "@rakazo/db";
+import { APPROVAL_EXPIRED_RESULT, Prisma } from "@rakazo/db";
 import { argumentGiven } from "../bots/update-bot-patch.js";
 
 export type ApprovalPausedToolResult = AgentToolExecutionResult & { terminate: true };
@@ -602,11 +602,12 @@ export async function completeExternalEffect(
   return completed.count === 1;
 }
 
+/** Clearing the chat empties the result, and one that comes after that is not stored. */
 export async function replaceCompletedExternalEffectResult(
   store: {
     externalEffect: {
       updateMany: (args: {
-        where: { id: string; status: string };
+        where: { id: string; status: string; result: { not: typeof Prisma.DbNull } };
         data: { result: never };
       }) => Promise<{ count: number }>;
     };
@@ -615,7 +616,7 @@ export async function replaceCompletedExternalEffectResult(
   result: unknown,
 ): Promise<boolean> {
   const replaced = await store.externalEffect.updateMany({
-    where: { id: effectId, status: "completed" },
+    where: { id: effectId, status: "completed", result: { not: Prisma.DbNull } },
     data: { result: result as never },
   });
   return replaced.count === 1;

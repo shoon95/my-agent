@@ -1,5 +1,5 @@
 import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
-import { APPROVAL_EXPIRED_RESULT } from "@rakazo/db";
+import { APPROVAL_EXPIRED_RESULT, Prisma } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   approvalPausedToolResult,
@@ -457,7 +457,7 @@ describe("replaceCompletedExternalEffectResult", () => {
       true,
     );
     expect(store.externalEffect.updateMany).toHaveBeenCalledWith({
-      where: { id: "effect-1", status: "completed" },
+      where: { id: "effect-1", status: "completed", result: { not: Prisma.DbNull } },
       data: { result },
     });
   });

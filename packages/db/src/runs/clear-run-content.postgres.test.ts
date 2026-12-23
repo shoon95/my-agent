@@ -251,44 +251,41 @@ describePostgres("what a cleared chat's runs kept of it (PostgreSQL)", () => {
     expect(await promptOf(started)).toBe(said);
   });
 
-  it("keeps the text of a scheduled run only while it may be tried once more", async () => {
-    const hour = 60 * 60_000;
-    const failedRun = async (
-      ago: number,
-      routine: Partial<Prisma.RoutineUncheckedCreateInput> = {},
-    ) => {
-      const { id } = await prisma.routine.create({
+  it("drops what the owner's phone or Mac apps were asked to save, and what they answered", async () => {
+    const run = await startRun();
+    const ask = (id: string, data: Partial<Prisma.NativeCalendarRequestUncheckedCreateInput>) =>
+      prisma.nativeCalendarRequest.create({
         data: {
-          ...chat,
-          name: "Daily",
-          prompt: "digest",
-          crons: ["0 9 * * *"],
-          active: true,
-          ...routine,
+          id: `${id}-${randomUUID()}`,
+          runId: run.id,
+          spaceId: chat.spaceId,
+          userId: chat.userId,
+          sessionId: "session",
+          deviceDigest: "mac",
+          status: id,
+          expiresAt: new Date(Date.now() + 60_000),
+          ...data,
         },
       });
-      const completedAt = new Date(Date.now() - ago);
-      const data = { trigger: "routine", routineId: id, status: "failed", completedAt };
-      const older = await startRun({ ...data, createdAt: new Date(Date.now() - 9 * hour) });
-      return { older, latest: await startRun(data) };
-    };
-    const due = await failedRun(hour);
-    // A one-time schedule turns itself off when it starts its run.
-    const once = await failedRun(hour, { crons: ["@once"], active: false });
-    const paused = await failedRun(hour, { active: false });
-    const longAgo = await failedRun(3 * hour);
+    await ask("pending", { operation: { action: "create_mail_draft", input: { body: said } } });
+    await ask("claimed", { operation: { action: "create_mail_draft", input: { body: said } } });
+    await ask("finished", { result: { status: "ok", data: { subject: said } } });
 
     await clear();
 
-    for (const { latest } of [due, once]) expect(await promptOf(latest)).toBe(said);
-    for (const run of [due.older, once.older, paused.latest, longAgo.latest])
-      expect(await promptOf(run)).toBe("");
+    expect(await tablesHoldingIt()).toEqual([]);
+    // Not even an empty one, which the device could still answer.
+    expect(await prisma.nativeCalendarRequest.count({ where: { runId: run.id } })).toBe(0);
   });
 
   it("drops what each member's phone was asked and answered", async () => {
     const id = randomUUID();
     await prisma.user.create({ data: { id, name: "Another", email: `${id}@example.test` } });
-    const invoke = async (phase: string, userId = chat.userId) => {
+    const invoke = async (
+      phase: string,
+      userId = chat.userId,
+      input: Prisma.InputJsonObject = { app: said },
+    ) => {
       const phone = await prisma.userDevice.create({
         data: {
           userId,
@@ -308,8 +305,8 @@ describePostgres("what a cleared chat's runs kept of it (PostgreSQL)", () => {
           runId: call.runId,
           action: "app_usage.today",
           actionVersion: 1,
-          input: { app: said },
-          result: phase === "queued" ? undefined : { apps: [said] },
+          input,
+          result: phase === "succeeded" ? { apps: [said] } : undefined,
           deadline: new Date(Date.now() + 60_000),
           phase,
         },
@@ -319,6 +316,7 @@ describePostgres("what a cleared chat's runs kept of it (PostgreSQL)", () => {
     // Row security hides this one from whoever clears the chat.
     const theirs = await invoke("succeeded", id);
     const waiting = await invoke("queued");
+    const working = await invoke("claimed", chat.userId, {});
 
     await clear();
 
@@ -327,6 +325,8 @@ describePostgres("what a cleared chat's runs kept of it (PostgreSQL)", () => {
       expect(await invocation(before.id)).toEqual({ ...before, input: {}, result: null });
     // The phone has not read it, and now never does.
     expect(await invocation(waiting.id)).toEqual({ ...waiting, input: {}, phase: "expired" });
+    // The phone may have done it, but its answer comes too late to be kept.
+    expect(await invocation(working.id)).toEqual({ ...working, phase: "uncertain" });
   });
 
   it("empties an encrypted prompt, which then reads as empty", async () => {

@@ -532,23 +532,29 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
   });
 
   it.each([
-    ["just failed", 0],
-    ["failed long ago", 24],
-  ])("a cleared chat retries a run that %s with its text or not at all", async (_, hours) => {
+    ["a schedule", undefined, "digest"],
+    ["a watch, whose news went with the chat", { everyMinutes: 30 }, null],
+  ])("tries a run again after its chat was cleared: %s", async (_, watch, prompt) => {
     const routine = await system.routine.create({
       data: {
         ...identity,
         name: "digest",
         prompt: "digest",
         crons: ["0 9 * * *"],
+        watch,
         active: true,
         nextRunAt: new Date(Date.now() + 24 * 60 * 60_000),
       },
     });
-    // What it watches is added to its instructions, and only this run has it.
-    const prompt = "digest\n\nNew since the last check: a parcel arrived";
     const task = await system.task.create({
-      data: { ...identity, prompt, routinePromptLength: 6, status: "failed" },
+      data: {
+        ...identity,
+        // What a watch found is added to its instructions, and only this run has it.
+        prompt: watch ? "digest\n\nNew since the last check: a parcel arrived" : "digest",
+        routinePromptPluginFree: true,
+        routinePromptLength: 6,
+        status: "failed",
+      },
     });
     const failed = await system.run.create({
       data: {
@@ -557,20 +563,32 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
         status: "failed",
         trigger: "routine",
         routineId: routine.id,
-        completedAt: new Date(Date.now() - hours * 60 * 60_000),
+        completedAt: new Date(),
       },
     });
 
     await clearThread(system, identity);
+    const cleared = await system.task.findUniqueOrThrow({ where: { id: task.id } });
+    expect(cleared.prompt).toBe("");
     await testExecutor().retryRoutineRun(failed.id);
 
     const retry = await system.run.findUnique({
       where: { retryOfRunId: failed.id },
-      select: { status: true, task: { select: { prompt: true, routinePromptLength: true } } },
+      select: {
+        status: true,
+        task: {
+          select: { prompt: true, routinePromptLength: true, routinePromptPluginFree: true },
+        },
+      },
     });
     // Without its text it must not run as an empty turn.
     expect(retry).toEqual(
-      hours ? null : { status: "queued", task: { prompt, routinePromptLength: 6 } },
+      prompt === null
+        ? null
+        : {
+            status: "queued",
+            task: { prompt, routinePromptLength: 6, routinePromptPluginFree: true },
+          },
     );
   });
 

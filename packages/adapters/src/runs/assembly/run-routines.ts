@@ -490,7 +490,9 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
       active: true,
       crons: true,
       nextRunAt: true,
+      prompt: true,
       userId: true,
+      watch: true,
       bot: { select: { archivedAt: true } },
       space: { select: { deletingAt: true, pausedAt: true } },
     },
@@ -522,7 +524,7 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
     await notifyAbandonedRetry();
     return;
   }
-  const task = await deps.prisma.task.findUnique({
+  const saved = await deps.prisma.task.findUnique({
     where: { id: failed.taskId },
     select: {
       prompt: true,
@@ -531,7 +533,17 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
       routinePromptSnapshot: true,
     },
   });
-  // Clearing the chat empties the text once a retry is long due or its routine is paused.
+  // Clearing the chat empties the text. A schedule's is its routine's own, read again here; what a
+  // watch had found is gone, and without it there is nothing to do.
+  const task =
+    saved && !saved.prompt && routine.watch == null
+      ? {
+          prompt: routine.prompt,
+          routinePromptLength: routine.prompt.length,
+          routinePromptPluginFree: true,
+          routinePromptSnapshot: false,
+        }
+      : saved;
   if (!task?.prompt) {
     await notifyAbandonedRetry();
     return;
