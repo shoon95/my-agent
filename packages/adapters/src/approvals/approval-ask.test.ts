@@ -924,7 +924,7 @@ describe("approval card words", () => {
   const batch: ToolBatch = { items: "tools", action: "slug", arguments: "arguments" };
   const apart = CARD_PHRASES.spaceApart;
   const x = (count: number) => "x".repeat(count);
-  const secrets = ["k3y-secret"];
+  const secrets = ["k3y-secret", "k\u202e"];
   /** Stands for an app in another language: `<phrase|its values>`. */
   const other = (phrase: CardPhrase, values: string[]) => `<${[phrase, ...values].join("|")}>`;
 
@@ -944,9 +944,9 @@ describe("approval card words", () => {
     },
     {
       tool: "create_space",
-      args: { name: "Trip”?\nName: Home" },
-      english: ["Create space “Trip”?\nName: Home”?", `${apart}\nName: Trip”?\nName: Home`],
-      worded: ["<createSpace|Trip”?\nName: Home>", "<spaceApart>\n<name>: Trip”?\nName: Home"],
+      args: { name: "Trip”?\nk\u202e" },
+      english: ["Create space “Trip”? ↵ [redacted]”?", `${apart}\nName: Trip”? ↵ [redacted]`],
+      worded: ["<createSpace|Trip”? ↵ [redacted]>", "<spaceApart>\n<name>: Trip”? ↵ [redacted]"],
     },
     {
       tool: "create_space",
@@ -1033,6 +1033,17 @@ describe("approval card words", () => {
       block.detail && wordCard(block.detail, block.words?.detail, other),
     ]).toEqual(card.worded);
   });
+
+  it.each([
+    ["mcp__notes__share\u202e", { to: "Kim\nLee" }, "Allow Notes share\\u{202e} → Kim ↵ Lee?"],
+    ["apps_execute", { tools: [{ slug: "send\u202e" }] }, "Allow Send\\u{202e}?"],
+    ["files_share", { to: "C:\\Users\\kim" }, "Allow Files share → C:\\Users\\kim?"],
+  ])(
+    "lets no name in the question of %s turn it around, and shows a path as it is",
+    (tool, args, text) => {
+      expect(buildApprovalAskBlock("id", tool, args, secrets, { batch })).toMatchObject({ text });
+    },
+  );
 
   it("marks the title of a card built from its resolved request", () => {
     const words = (name: string) => {

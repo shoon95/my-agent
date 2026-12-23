@@ -1655,6 +1655,11 @@ msgstr "{name}をさらに追加"
 msgid "Add another account"
 msgstr "別のアカウントを追加"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add calendar event “{0}”?"
+msgstr "予定「{0}」をカレンダーに追加しますか？"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "カレンダーの予定を追加しますか？"
@@ -1754,6 +1759,11 @@ msgstr "プロバイダーを追加"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Add records to the \"{0}\" CRM list: "
 msgstr "CRMリスト「{0}」にレコードを追加: "
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add reminder “{0}”?"
+msgstr "リマインダー「{0}」を追加しますか？"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add reminder?"
@@ -10587,6 +10597,10 @@ msgstr "ローカルコンピューターへのアクセスには最新のデス
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "ローカルネットワーク (HTTP)"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Location"
+msgstr "場所"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx

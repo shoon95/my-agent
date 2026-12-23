@@ -46,6 +46,7 @@ import {
   approvalPausedToolResult,
   approvedEffectOccurrence,
 } from "../../approvals/approval-effect.js";
+import { CalendarNames } from "../../approvals/calendar-card.js";
 import { appendOutsideText } from "../../approvals/review-target-sources.js";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import type { UnchangedVisualStreak } from "../../computers/screens/computer-tools.js";
@@ -212,6 +213,8 @@ export interface ScreenState {
 export interface RunState {
   routineScript?: string;
   routineItemNotes?: RoutineItemNote[];
+  /** From this run's own listings, for its approval cards. */
+  calendarNames?: CalendarNames;
   lease: RunLeaseState;
   computerUse: RunComputerUseState;
   /**
@@ -636,6 +639,7 @@ export async function saveTurnCheckpoint(
   if (reply) saved.reply = reply;
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
+  saved.calendarNames = ctx.state.calendarNames;
   const blob = ctx.state.locationSecrets
     ? serializeTurnCheckpoint(saved, ctx.state.locationSecrets)
     : JSON.stringify(saved);
@@ -771,6 +775,7 @@ export function restoreTurnCheckpointEffects(
     if (ctx.tools.routineItems) {
       ctx.state.routineItemNotes = routineItemNotes.safeParse(saved.routineItemNotes).data;
     }
+    ctx.state.calendarNames = CalendarNames.safeParse(saved.calendarNames).data;
     return turnCheckpoint;
   } catch (error) {
     if (error instanceof PausedTurnToolsUnavailableError) throw error;

@@ -18,6 +18,7 @@ import {
   instructionUpdateDiff,
   joinWords,
   messagingProviderName,
+  previewLine,
   redactSecrets,
   SITE_SENDING_TOOLS,
   sanitizeMessagingLabel,
@@ -31,6 +32,8 @@ import {
   userComputerAppName,
 } from "../computers/host/user-computer-tools.js";
 import { unscopedConnectorToolName } from "../integrations/connector-tool-name.js";
+import type { CalendarNames } from "./calendar-card.js";
+import { calendarCard } from "./calendar-card.js";
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
@@ -82,6 +85,7 @@ export type ApprovalCardOptions = {
   onceOnly?: boolean;
   outgoingDraft?: ConnectorTool["outgoingDraft"];
   allowOutgoingDraft?: boolean;
+  calendarNames?: CalendarNames;
   /** Personal numbers and credentials the call carries: named masked, hidden in the card's text. */
   sensitive?: SensitiveFinding[];
   /** 연결한 서버의 도구면 제목이 어느 계정에서 하는 일인지 알린다. */
@@ -288,8 +292,16 @@ function approvalAskBlock(
   const scope = batch?.approvalScope;
   const scopedActions = batch && scope ? batchActions(batch, args).actions : [];
   const scopePreview = scope && [scope.connectionName, ...scopedActions].join("\n");
+  // Redacted first: a line break or sign could hide a secret from the search.
+  const safe = <T>(value: T) => redactLeaves(value, secrets) as T;
+  const worded = batch
+    ? undefined
+    : calendarCard(toolName, safe(args), safe(options?.calendarNames));
+  // A title the question would cut shows whole among the raw arguments.
+  const calendar =
+    worded && worded.title.text.length <= MAX_APPROVAL_SUMMARY_LENGTH ? worded : undefined;
   const title = cardTitle(
-    approvalQuestion(toolName, args, batch, secrets, options?.route),
+    calendar?.title ?? approvalQuestion(toolName, args, batch, secrets, options?.route),
     secrets,
   );
   const fullDetail = formatApprovalDetail(
@@ -299,6 +311,7 @@ function approvalAskBlock(
     batch,
     secrets,
     scopePreview,
+    calendar,
   );
   const detail =
     fullDetail &&
@@ -403,14 +416,18 @@ function approvalQuestion(
   secrets: string[],
   route?: ConnectorTool["route"],
 ): WordedText {
+  // A character that turns text around would turn the rest of a worded question too. Redacted
+  // first, since a sign put in a secret would hide it from the search.
+  const ask = (phrase: CardPhrase, name: string) =>
+    say(phrase, previewLine(redactSecrets(name, secrets)));
   const batchName = batchActionNames(args, batchShape, secrets);
-  if (batchName) return say("allow", batchName);
+  if (batchName) return ask("allow", batchName);
   if (toolName === "archive_bot") {
     const name = args.confirm_name ?? args.confirmName;
-    return say("allow", name ? `Archive bot (${String(name)})` : "Archive bot");
+    return ask("allow", name ? `Archive bot (${String(name)})` : "Archive bot");
   }
   if (toolName === "create_space") {
-    return say("createSpace", args.name ? String(args.name) : "Untitled");
+    return ask("createSpace", args.name ? String(args.name) : "Untitled");
   }
   if (toolName === "attach_file" && args.screenshot === true) {
     return joinWords(["Allow sharing a screenshot of the bot's full display in this chat?"]);
@@ -423,7 +440,7 @@ function approvalQuestion(
   const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
   const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
   const action = account ? `${escapeCardTitle(account)} ${tool.toLowerCase()}` : tool;
-  return say("allow", target ? `${action} → ${target}` : action);
+  return ask("allow", target ? `${action} → ${target}` : action);
 }
 
 function formatApprovalDetail(
@@ -433,6 +450,7 @@ function formatApprovalDetail(
   batch: ToolBatch | undefined,
   secrets: string[],
   scopePreview?: string,
+  calendar?: ReturnType<typeof calendarCard>,
 ): WordedText | undefined {
   const lines: (string | WordedText)[] = scopePreview ? [scopePreview] : [];
   if (reviewReason?.trim()) {
@@ -440,6 +458,9 @@ function formatApprovalDetail(
   }
   if (toolName === "create_space") {
     lines.push(say("spaceApart"));
+    // One line, as in the question.
+    if (typeof args.name === "string")
+      args = { ...args, name: previewLine(redactSecrets(args.name, secrets)) };
   }
   // A fetch carries data in its path and query, so the card shows the whole URL.
   const shown = (values: Record<string, unknown>) =>
@@ -520,8 +541,8 @@ function formatApprovalDetail(
     ]);
     lines.push(...rest.first, ...rest.last);
   } else {
-    const { first, last } = shown(args);
-    lines.push(...first, ...last);
+    const { first, last } = shown(calendar?.rest ?? args);
+    lines.push(...(calendar?.lines ?? []), ...first, ...last);
   }
   if (lines.length === 0) return undefined;
   return joinWords(lines, "\n");

@@ -1655,6 +1655,11 @@ msgstr "एक और {name} जोड़ें"
 msgid "Add another account"
 msgstr "दूसरा खाता जोड़ें"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add calendar event “{0}”?"
+msgstr "कैलेंडर इवेंट “{0}” जोड़ें?"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "कैलेंडर इवेंट जोड़ें?"
@@ -1754,6 +1759,11 @@ msgstr "प्रोवाइडर जोड़ें"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Add records to the \"{0}\" CRM list: "
 msgstr "\"{0}\" CRM सूची में रिकॉर्ड जोड़ें: "
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add reminder “{0}”?"
+msgstr "रिमाइंडर “{0}” जोड़ें?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add reminder?"
@@ -10587,6 +10597,10 @@ msgstr "स्थानीय कंप्यूटर पहुँच के �
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "स्थानीय नेटवर्क (HTTP)"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Location"
+msgstr "स्थान"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx

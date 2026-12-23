@@ -6,6 +6,7 @@ import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { allowsSpace } from "../../lib/cards/ask-action-label";
+import { dateLocaleForUi } from "../../lib/i18n/i18n";
 import type { withUserBubble } from "../../lib/messages/user-bubble";
 import { NativeSymbol } from "../native/native-symbol";
 import type { MessageActionProps } from "../thread/message-bubble";
@@ -122,7 +123,7 @@ export function SettledApprovalRow({
               : { ...typeScale.caption, fontFamily: "Menlo" }),
           }}
         >
-          {wordAsk(askBlock).detail}
+          {wordAsk(askBlock, dateLocaleForUi()).detail}
         </Text>
       ) : null}
     </View>

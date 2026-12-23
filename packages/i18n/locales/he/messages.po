@@ -1655,6 +1655,11 @@ msgstr "הוספת {name} נוסף"
 msgid "Add another account"
 msgstr "הוספת חשבון נוסף"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add calendar event “{0}”?"
+msgstr "להוסיף את האירוע ”{0}“ ליומן?"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "להוסיף אירוע ליומן?"
@@ -1754,6 +1759,11 @@ msgstr "הוספת ספק"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Add records to the \"{0}\" CRM list: "
 msgstr "הוסף רשומות לרשימת ה-CRM \"{0}\": "
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add reminder “{0}”?"
+msgstr "להוסיף את התזכורת ”{0}“?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add reminder?"
@@ -10587,6 +10597,10 @@ msgstr "גישה למחשב המקומי דורשת את הגרסה העדכני
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "רשת מקומית (HTTP)"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Location"
+msgstr "מיקום"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
