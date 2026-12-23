@@ -1519,6 +1519,18 @@ it("draws no value as a name, and names what it cuts right above the answers", a
   expect(back).toHaveBeenCalledOnce();
   expect(document.activeElement).toBe(toggle);
 
+  // What the other person gets to know stays in sight, however long it is.
+  const told = [say("seesFreeTimes"), say("tellsDecline")];
+  const asked = joinWords([...told, row(say("date"), "Mon"), row(say("meetingLength"), "1")], "\n");
+  const asks = { ...card, site: undefined, detail: asked.text, words: { detail: asked.marks } };
+  await act(async () => root.render(null));
+  heights = [300, 20, 20];
+  await render(asks);
+  expect([all()?.textContent, height()]).toEqual(["모두 보기 (2): 날짜, 약속 길이", "300px"]);
+  heights = [30, 40, 20];
+  await act(async () => rowsResized());
+  expect([all()?.textContent, height()]).toEqual(["모두 보기: 약속 길이", "80px"]);
+
   await render({ ...card, status: "answered", answer: "allow" });
   await act(async () => container.querySelector("button")!.click());
   expect(drawn()).toEqual(inside);

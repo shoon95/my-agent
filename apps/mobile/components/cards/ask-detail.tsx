@@ -41,12 +41,14 @@ export function AskRow({
  * named or counted right above the answers, since any value may be who a call reaches. That line
  * is held to two lines, so that the rows above it stay on the screen with the answers. The whole
  * opens on a sheet: a chat grows upward, so a longer card would take its first rows off the screen.
+ * A notice is never cut, however long it is.
  */
 export function AskDetail({ rows, style }: { rows: Row[]; style: TextStyle }) {
   const tokens = useMobileTokens();
-  const maxHeight = useWindowDimensions().height * 0.3;
+  const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const [ends, setEnds] = useState<number[]>([]);
+  const maxHeight = Math.max(height * 0.3, ends[rows.findIndex(({ notice }) => notice)] ?? 0);
   const from = ends.findIndex((end) => end > maxHeight);
   const hidden = from < 0 ? [] : rows.slice(from);
   return (

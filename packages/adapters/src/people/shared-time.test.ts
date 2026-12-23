@@ -65,11 +65,14 @@ describe("prepareSharedTime", () => {
       title: say("askForTime", "Bea"),
       lines: [
         ...always,
-        row(say("date"), say("someDays", "Wed 2027-03-10", "Fri 2027-03-12")),
+        row(say("date"), say("someDays", "Wed 2027-03-10", "Fri 2027-03-12", "UTC")),
         row(say("meetingLength"), say("minutes", "60")),
         hoursRow("Mon, Tue, Wed, Thu, Fri", "09:00", "18:00"),
       ],
     });
+    expect(joinWords(fleetSummary!.lines, "\n").text).toContain(
+      "Date: Wed 2027-03-10 – Fri 2027-03-12 (UTC)\n",
+    );
   });
 
   it("warns first that the request tells much", async () => {
@@ -85,7 +88,8 @@ describe("prepareSharedTime", () => {
   ])("writes the days %j from Monday on, up to midnight", async (days, start, named, from) => {
     const shown = side({ days, startMinute: start, endMinute: 1440 });
     const { fleetSummary } = await cardFor({ from_day: "2027-03-13", days: 1 }, shown);
-    expect(fleetSummary!.lines).toContainEqual(row(say("date"), say("oneDay", "Sat 2027-03-13")));
+    const day = say("oneDay", "Sat 2027-03-13", "UTC");
+    expect(fleetSummary!.lines).toContainEqual(row(say("date"), day));
     expect(fleetSummary!.lines).toContainEqual(hoursRow(named, from, "24:00"));
   });
 

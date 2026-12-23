@@ -31,14 +31,15 @@ function dayRange(dates: string, ...days: string[]): string {
   return days.map((day) => format.format(instantOf(day))).join(" – ");
 }
 
-/** The days, and their zone if it is another. */
-function allDay(dates: string, zone: string, ...days: string[]): string {
-  const away = sameTimeZone(zone, localTimezone()) ? "" : ` (${zone})`;
-  return `${dayRange(dates, ...days)} · ${t`All day`}${away}`;
-}
+/** The zone after a date, if it is not the device's. */
+const away = (zone: string) => (sameTimeZone(zone, localTimezone()) ? "" : ` (${zone})`);
 
-/** `2026-12-28` of `Mon 2026-12-28`. */
-const dateOf = (day: string) => day.replace(/^[A-Z][a-z]{2} /, "");
+const allDay = (dates: string, zone: string, ...days: string[]) =>
+  `${dayRange(dates, ...days)} · ${t`All day`}${away(zone)}`;
+
+/** Days such as `Mon 2026-12-28`, without the name that the format gives them. */
+const datesOf = (dates: string, zone: string, ...days: string[]) =>
+  dayRange(dates, ...days.map((day) => day.replace(/^[A-Z][a-z]{2} /, ""))) + away(zone);
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -97,8 +98,8 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   days: (v, dates) => allDay(dates, v[2], v[0], v[1]),
   moment: (v, dates) => clock(dates, v[1], v[0]),
   span: (v, dates) => clock(dates, v[2], v[0], v[1]),
-  oneDay: (v, dates) => dayRange(dates, dateOf(v[0])),
-  someDays: (v, dates) => dayRange(dates, dateOf(v[0]), dateOf(v[1])),
+  oneDay: (v, dates) => datesOf(dates, v[1], v[0]),
+  someDays: (v, dates) => datesOf(dates, v[2], v[0], v[1]),
   weekHours: (v, dates) => weekHours(dates, ...v),
   everyDays: (v) => t`Repeats every ${v[0]} day(s)`,
   everyWeeks: (v) => t`Repeats every ${v[0]} week(s)`,
@@ -212,11 +213,14 @@ export function wordAsk(ask: Ask, dates = i18n.locale): Ask {
   };
 }
 
-/** A row, and what to call it where a card does not show it. */
-export type AskRow = CardRow & { label?: string };
+/** A row, and what to call it where a card does not show it. A `notice` always shows. */
+export type AskRow = CardRow & { label?: string; notice?: true };
 
 /** Sentences that say when something happens, which stand above the named values. */
 const TIMES = new Set(["moment", "day", "days", "span", "everyDays", "everyWeeks"]);
+
+/** What someone else gets to know, which nobody can take back. */
+const NOTICES = new Set(["tellsSchedule", "seesFreeTimes", "tellsDecline"]);
 
 /** The card's detail, worded, in rows that keep a value from passing for a name. */
 export function askRows(ask: Ask, dates = i18n.locale): AskRow[] {
@@ -230,9 +234,11 @@ export function askRows(ask: Ask, dates = i18n.locale): AskRow[] {
   // Other text up there has no name, and still counts as one.
   const first =
     ask.detailFormat === "code" ? PHRASES.command(["", "", ""], dates) : (address ?? when ?? "");
+  const tells = ask.words?.detail?.some(({ say }) => NOTICES.has(say));
   return rows.map((row, index) => {
     const alone = row.action ? t`Tools` : index ? undefined : first;
-    return { ...row, label: row.name ?? alone };
+    const notice = tells && row.name === undefined && !row.action;
+    return { ...row, label: row.name ?? alone, ...(notice ? { notice } : {}) };
   });
 }
 

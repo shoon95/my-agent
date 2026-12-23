@@ -119,7 +119,7 @@ const FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0];
 const clock = (minute: number) =>
   [Math.floor(minute / 60), minute % 60].map((part) => String(part).padStart(2, "0")).join(":");
 
-/** 날짜와 시각은 앱이 읽어 앱 언어로 쓴다. 알리는 말은 접힌 카드에서도 보이게 먼저 둔다. */
+/** 날짜와 시각은 앱이 읽어 앱 언어로 쓴다. 알리는 말은 먼저 둔다. 앱은 그 줄을 접지 않는다. */
 function sharedTimeCard(
   asked: Asked,
   side: Side,
@@ -132,8 +132,11 @@ function sharedTimeCard(
     day.setUTCDate(day.getUTCDate() + after);
     return `${WEEKDAYS[day.getUTCDay()]} ${day.toISOString().slice(0, 10)}`;
   };
+  const { timeZone } = side;
   const when =
-    days === 1 ? say("oneDay", dayText(0)) : say("someDays", dayText(0), dayText(days - 1));
+    days === 1
+      ? say("oneDay", dayText(0), timeZone)
+      : say("someDays", dayText(0), dayText(days - 1), timeZone);
   const shown = FROM_MONDAY.filter((day) => side.days.includes(day)).map((day) => WEEKDAYS[day]);
   const weekdays = shown.length === 7 ? "Every day" : shown.join(", ");
   const hours = say("weekHours", weekdays, clock(side.startMinute), clock(side.endMinute));
@@ -141,7 +144,7 @@ function sharedTimeCard(
     ["date", when],
     ["meetingLength", say("minutes", String(minutes))],
     // 어느 시간대인지 모르면 시각을 잘못 읽으므로 한 줄에 둔다.
-    ["shownHours", hours, ` (${side.timeZone})`],
+    ["shownHours", hours, ` (${timeZone})`],
   ];
   const { title, lines } = fleetCard("askForTime", ["to", person], rows, secrets).summary;
   const warnings = [say("seesFreeTimes"), say("tellsDecline")];

@@ -20,8 +20,8 @@ export const CARD_PHRASES = {
   moment: "{0} ({1})",
   span: "{0} – {1} ({2})",
   // Days with their names, such as `Mon 2026-12-28`, then `Every day` or `Mon, Wed` with hours.
-  oneDay: "{0}",
-  someDays: "{0} – {1}",
+  oneDay: "{0} ({1})",
+  someDays: "{0} – {1} ({2})",
   weekHours: "{0} {1}–{2}",
   everyDays: "Repeats every {0} day(s)",
   everyWeeks: "Repeats every {0} week(s)",
