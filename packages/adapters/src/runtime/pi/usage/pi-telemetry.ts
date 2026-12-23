@@ -5,7 +5,7 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 const current = new AsyncLocalStorage<{ span: TelemetryContext; omitContent: boolean }>();
 // A one-time position can recur in later model prompts, answers and tool arguments.
 export function omitRunContent(request: {
-  omitContent?: true;
+  omitContent?: boolean;
   tools?: readonly { name: string }[];
 }) {
   return Boolean(

@@ -1425,8 +1425,9 @@ describe("memory documents", () => {
         },
       },
     });
+    const removed = { id: "doc-1", scope: "bot", botId: "bot-1", path: "projects/retired.md" };
     expect(memory.remove).toHaveBeenCalledWith(
-      { id: "doc-1", scope: "bot", botId: "bot-1", path: "projects/retired.md" },
+      { ...removed, source: { kind: "person" } },
       expect.objectContaining({ spaceId: "space-1", userId: "user-1" }),
     );
     expect(publishSpaceChange).toHaveBeenCalledWith("space-1", "memory");

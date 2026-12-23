@@ -42,6 +42,7 @@ import { AskActions } from "../cards/AskActions";
 import { AskTitle } from "../cards/AskTitle";
 import { ApprovalRedo } from "../cards/approval-redo";
 import { AskReceiptView } from "../cards/ask-receipt";
+import { AskSensitive } from "../cards/ask-sensitive";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
@@ -154,8 +155,9 @@ export function hasSenderLabelContent(message: { blocks: MessageBlock[] }): bool
 }
 
 function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
-  const { message } = props;
+  const { message, approvalTarget } = props;
   const target = props.groupId ? { groupId: props.groupId } : { botId: props.botId };
+  const chat = "externalConversationId" in approvalTarget ? target : approvalTarget;
   const pieces = splitMessageBlocks(message.blocks, isOwnCardBlock);
   if (pieces[0] === message.blocks) return <MessageBubbleContent {...props} />;
   const firstContent = pieces.findIndex(pieceShowsSender);
@@ -173,7 +175,7 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
           key={`question-${index}`}
           block={first}
           messageId={message.id}
-          target={target}
+          target={chat}
           canAnswer={props.canAnswer}
         />
       );
@@ -203,8 +205,8 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         userBubble={props.userBubble}
         // A saved running card is a background helper's; a live one belongs to this turn.
         stopHelper={
-          first.kind === "subagent" && message.botId && !message.id.startsWith("subagent:")
-            ? { botId: message.botId, messageId: message.id }
+          first.kind === "subagent" && !message.id.startsWith("subagent:")
+            ? { ...chat, messageId: message.id }
             : undefined
         }
       />
@@ -516,6 +518,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                       canAnswer && onAnswer ? (answer) => onAnswer(message, answer) : undefined
                     }
                   />
+                ) : null}
+                {askBlock.sensitive?.length ? (
+                  <AskSensitive found={askBlock.sensitive} more={askBlock.sensitiveMore} />
                 ) : null}
                 {askBlock.routineUpdate ? (
                   <RoutineApprovalDetail review={askBlock.routineUpdate} />

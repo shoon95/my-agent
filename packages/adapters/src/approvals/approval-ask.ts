@@ -7,10 +7,12 @@ import {
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
 } from "@rakazo/contracts";
+import type { SensitiveFinding } from "@rakazo/core";
 import {
   batchActions,
   CARD_TITLE_ESCAPED_CHARACTERS,
   connectionToolActionLabel,
+  hideSensitive,
   instructionUpdateDiff,
   messagingProviderName,
   redactSecrets,
@@ -41,6 +43,8 @@ export type FleetCardSummary = {
   receipt?: AskReceipt;
   /** The routine preview's values, with secrets already redacted. */
   routineUpdate?: RoutineUpdateApproval;
+  /** A page save's private details, already masked in the lines: those it adds, and all of them. */
+  pageDetails?: { added: SensitiveFinding[]; all: SensitiveFinding[] };
 };
 
 /**
@@ -74,11 +78,43 @@ export type ApprovalCardOptions = {
   onceOnly?: boolean;
   outgoingDraft?: ConnectorTool["outgoingDraft"];
   allowOutgoingDraft?: boolean;
+  /** Personal numbers and credentials the call carries: named masked, hidden in the card's text. */
+  sensitive?: SensitiveFinding[];
   /** 연결한 서버의 도구면 제목이 어느 계정에서 하는 일인지 알린다. */
   route?: ConnectorTool["route"];
 };
 
+/** A card names this many private details, then says how many more there are. */
+const MAX_NAMED_DETAILS = 10;
+
 export function buildApprovalAskBlock(
+  effectId: string,
+  toolName: string,
+  args: Record<string, unknown>,
+  secrets: string[],
+  options?: ApprovalCardOptions,
+): MessageBlock {
+  const found = options?.sensitive ?? [];
+  if (!found.length) return approvalAskBlock(effectId, toolName, args, secrets, options);
+  // The bot's own secrets go first, since one can hold such a number within it.
+  const hide = <T>(node: T) => hideSensitive(redactLeaves(node, secrets) as T, found);
+  const block = approvalAskBlock(effectId, toolName, hide(args), secrets, {
+    ...options,
+    reviewReason: hide(options?.reviewReason),
+    summary: hide(options?.summary),
+    // Editing the draft would need the values themselves.
+    allowOutgoingDraft: false,
+  });
+  if (block.kind !== "ask") return block;
+  const more = found.length - MAX_NAMED_DETAILS;
+  return {
+    ...block,
+    sensitive: found.slice(0, MAX_NAMED_DETAILS).map(({ kind, masked }) => ({ kind, masked })),
+    ...(more > 0 ? { sensitiveMore: more } : {}),
+  };
+}
+
+function approvalAskBlock(
   effectId: string,
   toolName: string,
   args: Record<string, unknown>,

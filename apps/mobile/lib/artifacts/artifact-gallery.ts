@@ -1,6 +1,7 @@
 import type { MessageBlock } from "@rakazo/contracts";
 import { artifactPreviewKind } from "@rakazo/contracts";
 import { isInlineImageMimeType } from "../messages/inline-image";
+import type { MobileArtifactTarget } from "./artifact-open";
 
 export type ArtifactGalleryItem = {
   id: string;
@@ -64,6 +65,30 @@ export function parseImageArtifactGallery(
     .filter(({ mimeType }) => isInlineImageMimeType(mimeType))
     .map(({ id: artifactId, name, mimeType }) => ({ artifactId, name, mimeType }));
   return pictures.length > 1 ? pictures : undefined;
+}
+
+/** The route params that name the chat a picture is opened in. */
+export function imageChatParams(chat: {
+  botId?: string;
+  groupId?: string;
+  sideThreadId?: string;
+}): Record<string, string> {
+  if (chat.groupId) return { groupId: chat.groupId };
+  return {
+    botId: chat.botId ?? "",
+    ...(chat.sideThreadId ? { sideThreadId: chat.sideThreadId } : {}),
+  };
+}
+
+/** The chat read back from those params, which a markup of the picture is sent to. */
+export function imageChatTarget(
+  params: Partial<Record<"botId" | "groupId" | "sideThreadId", string | string[]>>,
+): MobileArtifactTarget {
+  const [botId, groupId, sideThreadId] = [params.botId, params.groupId, params.sideThreadId].map(
+    (value) => (Array.isArray(value) ? value[0] : value) ?? "",
+  );
+  if (groupId) return { groupId };
+  return { botId: botId!, ...(sideThreadId ? { sideThreadId } : {}) };
 }
 
 export function galleryIndex(gallery: readonly ArtifactGalleryItem[], id: string): number {

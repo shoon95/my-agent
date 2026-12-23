@@ -494,6 +494,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# 個技能}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, other {拒絕 # 個請求？}}"
 
@@ -1936,6 +1937,7 @@ msgstr "本月 AI 用量"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "全部"
 
@@ -2499,6 +2501,7 @@ msgstr "核准設定…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "核准"
 
@@ -3407,7 +3410,7 @@ msgstr "相機"
 msgid "Can edit"
 msgstr "可編輯"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "只能逐一允許"
 
@@ -3715,7 +3718,7 @@ msgstr "變更方案"
 msgid "Change server"
 msgstr "更換伺服器"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "選取後內容已變更"
 
@@ -6583,6 +6586,7 @@ msgstr "無法停止"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "無法提交回答"
 
@@ -12287,6 +12291,7 @@ msgstr "備註（選填）"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "這裡沒有等待你處理的請求。"
 
@@ -15552,6 +15557,7 @@ msgstr "安全碼"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

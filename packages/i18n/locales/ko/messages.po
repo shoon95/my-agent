@@ -501,6 +501,7 @@ msgstr "{count, plural, other {스킬 #개}}"
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {자동 실행 #개를 지울까요?}}"
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, other {요청 #개를 거부할까요?}}"
 
@@ -1902,6 +1903,14 @@ msgstr "고급 설정"
 msgid "Advanced..."
 msgstr "고급..."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 1 minute"
+msgstr "1분 뒤"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 15 minutes"
+msgstr "15분 뒤"
+
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Agenda"
 msgstr "일정 목록"
@@ -1952,6 +1961,7 @@ msgstr "이번 달 AI 사용량"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "전체"
 
@@ -2459,6 +2469,10 @@ msgstr "API URL"
 msgid "App icon"
 msgstr "앱 아이콘"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "App lock"
+msgstr "앱 잠금"
+
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "App password"
@@ -2515,6 +2529,7 @@ msgstr "승인 설정…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "승인"
 
@@ -3427,7 +3442,7 @@ msgstr "카메라"
 msgid "Can edit"
 msgstr "편집 가능"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "하나씩만 허용할 수 있어요"
 
@@ -3501,6 +3516,7 @@ msgstr "이미지를 읽을 수 없음"
 #: apps/mobile/components/inbox/pinned-pages-section.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/meetings/in-person-meeting.tsx
 #: apps/mobile/components/messages/message-action-menu.tsx
@@ -3736,7 +3752,7 @@ msgstr "요금제 변경"
 msgid "Change server"
 msgstr "서버 변경"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "고른 뒤에 내용이 바뀌었어요"
 
@@ -4199,6 +4215,7 @@ msgstr "클라이언트 시크릿(선택 사항)"
 #: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
 #: apps/mobile/components/native/sheet-close-button.ios.tsx
 #: apps/mobile/components/native/sheet-close-button.tsx
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/components/ErrorBoundary.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 #: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
@@ -4554,6 +4571,7 @@ msgid "Confirm delete"
 msgstr "삭제 확인"
 
 #: apps/mobile/components/vault/confirm-identity.tsx
+#: apps/mobile/lib/lock/app-lock.ts
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 msgid "Confirm it's you"
 msgstr "본인 확인"
@@ -4921,6 +4939,10 @@ msgstr "Live로 음성으로 앱을 제어하거나, Point and Ask로 화면의 
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Conversations"
 msgstr "대화"
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "What you say in chats is saved there, which may include your health or religion."
+msgstr "대화 내용이 저장돼요. 건강·종교 이야기도 남을 수 있어요."
 
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Conversations, names and searches are sent to store and recall context."
@@ -6276,6 +6298,7 @@ msgstr "루틴을 실행할 수 없습니다"
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/mobile/app/(settings)/this-phone.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
@@ -6453,6 +6476,10 @@ msgstr "카탈로그를 검색하지 못했습니다"
 msgid "Could not search skills.sh."
 msgstr "skills.sh를 검색하지 못했습니다."
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Could not search the whole chat. Searched only the loaded messages."
+msgstr "대화 전체를 찾지 못해 불러온 메시지에서만 찾았어요."
+
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/web/src/pages/shell/chat/image-markup.tsx
 msgid "Could not send"
@@ -6544,6 +6571,7 @@ msgstr "로그인하지 못했습니다"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/paywall.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 msgid "Could not sign out"
 msgstr "로그아웃하지 못했습니다"
 
@@ -6613,6 +6641,7 @@ msgstr "중지하지 못했습니다"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "답변을 제출하지 못했습니다"
 
@@ -6953,6 +6982,11 @@ msgstr "사이드 채팅을 시작하지 못했습니다."
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Couldn’t submit the draft"
 msgstr "초안을 제출하지 못했습니다"
+
+#: apps/mobile/components/lock/lock-window.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't unlock. Try again."
+msgstr "잠금을 풀지 못했어요. 다시 시도해 주세요."
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -8122,6 +8156,10 @@ msgstr "이미지를 끌어다 놓거나 붙여넣으세요"
 msgid "Draw"
 msgstr "그리기"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Driver’s license number"
+msgstr "운전면허 번호"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -8897,6 +8935,8 @@ msgstr "재무"
 msgid "Find a page"
 msgstr "페이지 찾기"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+#: apps/mobile/components/thread/header/thread-header-right.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Find in chat"
@@ -9299,6 +9339,7 @@ msgstr "이 기기에서 핸즈프리 Live"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Hang up"
 msgstr "통화 종료"
@@ -10627,6 +10668,10 @@ msgstr "로컬 컴퓨터에 액세스하려면 최신 데스크톱 앱이 필요
 msgid "Local network (HTTP)"
 msgstr "로컬 네트워크 (HTTP)"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Locked"
+msgstr "잠겨 있어요"
+
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Log out"
@@ -11780,6 +11825,7 @@ msgstr "다음"
 msgid "Next image"
 msgstr "다음 이미지"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 msgid "Next match"
 msgstr "다음 항목"
@@ -11955,6 +12001,7 @@ msgstr "이미 종료된 요청입니다"
 
 #: apps/mobile/app/(settings)/approval-rule-add.tsx
 #: apps/mobile/app/(settings)/organization/members.tsx
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
@@ -12254,6 +12301,10 @@ msgstr "연결되지 않음"
 msgid "Not connected"
 msgstr "연결되지 않음"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Not connected. Searched only the loaded messages."
+msgstr "연결이 끊겨 불러온 메시지에서만 찾았어요."
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not imported"
@@ -12368,6 +12419,7 @@ msgstr "메모 (선택 사항)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "여기에서 응답을 기다리는 항목이 없습니다."
 
@@ -12451,6 +12503,7 @@ msgstr "OAuth 클라이언트 시크릿(선택 사항)"
 msgid "OAuth connection failed"
 msgstr "OAuth 연결 실패"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 #: packages/i18n/src/routine-approval.ts
@@ -12822,6 +12875,10 @@ msgstr "OpenAPI JSON"
 msgid "Opening recording…"
 msgstr "녹음 여는 중…"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "지문, 얼굴이나 화면 잠금으로 열어요. 최근 앱 화면에서도 내용을 가려요. 이 폰에만 적용돼요. 알림에는 메시지 내용이 그대로 보여요."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "브라우저의 인쇄 대화상자를 엽니다. 대상으로 PDF로 저장을 선택하세요."
@@ -13160,6 +13217,10 @@ msgstr "패스키"
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Passkeys"
 msgstr "패스키"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Passport number"
+msgstr "여권 번호"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
@@ -13619,6 +13680,7 @@ msgstr "이전 이미지"
 msgid "Previous instructions"
 msgstr "이전 지침"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 msgid "Previous match"
 msgstr "이전 항목"
@@ -13687,6 +13749,10 @@ msgstr "비공개 채팅은 비공개로 유지됩니다."
 #: packages/i18n/src/computer-usage.ts
 msgid "Private Computer"
 msgstr "개인 컴퓨터"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Private details in this action"
+msgstr "이 작업에 민감한 정보가 들어 있어요"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
@@ -14741,6 +14807,10 @@ msgstr "{date}에 초기화됩니다."
 msgid "Resets in {reset}"
 msgstr "{reset} 후 초기화"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Resident registration number"
+msgstr "주민등록번호"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "봇 사이드바 크기 조정"
@@ -14988,6 +15058,10 @@ msgstr "철회됨"
 #: apps/mobile/components/computers/computer-keyboard-bar.tsx
 msgid "Right"
 msgstr "오른쪽"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Right away"
+msgstr "바로"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -15642,6 +15716,7 @@ msgstr "보안 코드"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"
@@ -16417,6 +16492,7 @@ msgstr "패스키로 로그인"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/paywall.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 msgid "Sign out"
 msgstr "로그아웃"
 
@@ -16442,6 +16518,10 @@ msgstr "{0}에서 로그아웃할까요?"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Sign out of all accounts"
 msgstr "모든 계정에서 로그아웃"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Sign out?"
+msgstr "로그아웃할까요?"
 
 #: apps/mobile/app/(settings)/signed-in-devices/index.tsx
 #: apps/web/src/components/settings/SignedInDevicesSettings.tsx
@@ -16519,6 +16599,7 @@ msgstr "로그인한 기기"
 msgid "Signing in deletes unsent messages."
 msgstr "로그인하면 보내지 않은 메시지가 삭제됩니다."
 
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing out deletes unsent messages."
 msgstr "로그아웃하면 보내지 않은 메시지가 삭제됩니다."
@@ -17711,6 +17792,10 @@ msgstr "이 계정은 비활성화되었습니다"
 msgid "This also removes its message filter."
 msgstr "메시지 필터도 함께 삭제됩니다."
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This also turns off app lock. Sign in again to see your conversations."
+msgstr "로그아웃하면 앱 잠금도 꺼져요. 다시 로그인하면 대화를 볼 수 있어요."
+
 #: packages/i18n/src/user-error.ts
 msgid "This app needs its own sign-in setup to connect."
 msgstr "이 앱을 연결하려면 자체 로그인 설정이 필요합니다."
@@ -17999,6 +18084,10 @@ msgstr "모든 메시지를 영구적으로 삭제하고 진행 중인 작업을
 #: apps/mobile/app/(settings)/this-phone.tsx
 msgid "This phone"
 msgstr "이 휴대전화"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
+msgstr "이 폰에 화면 잠금이 없어서 열 수 없어요. 폰 설정에서 화면 잠금을 켜거나 로그아웃해 주세요."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -18535,6 +18624,10 @@ msgstr "끄기"
 msgid "Turn on"
 msgstr "켜기"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Turn on a screen lock in this phone's settings first."
+msgstr "먼저 폰 설정에서 화면 잠금을 켜 주세요."
+
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -18610,6 +18703,10 @@ msgstr "연결 해제"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Unlisted model"
 msgstr "목록에 없는 모델"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Unlock"
+msgstr "잠금 풀기"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx

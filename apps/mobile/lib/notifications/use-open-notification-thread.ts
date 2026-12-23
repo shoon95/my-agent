@@ -1,11 +1,11 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect } from "react";
-import { AppState } from "react-native";
+import { isAppVisible, subscribeAppVisible } from "../platform/app-foreground";
 import { setOpenNotificationThread } from "./live-notifications";
 
 /**
  * Tells the notification poller which thread is open while it is focused and the app is in the
- * foreground, and marks it read on return from the background.
+ * foreground and unlocked, and marks it read on return from the background or the app lock.
  */
 export function useOpenNotificationThread({
   botId,
@@ -23,7 +23,7 @@ export function useOpenNotificationThread({
   // notification poller.
   useFocusEffect(
     useCallback(() => {
-      if (AppState.currentState === "active" && threadId) {
+      if (isAppVisible() && threadId) {
         void setOpenNotificationThread({ botId, threadId }).catch(() => undefined);
       }
       return () => {
@@ -33,8 +33,8 @@ export function useOpenNotificationThread({
   );
 
   useEffect(() => {
-    const appState = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
+    return subscribeAppVisible((visible) => {
+      if (visible) {
         if (!navigation.isFocused() || !threadId) return;
         void setOpenNotificationThread({ botId, threadId }).catch(() => undefined);
         markReadIfVisible();
@@ -42,6 +42,5 @@ export function useOpenNotificationThread({
       }
       void setOpenNotificationThread(null).catch(() => undefined);
     });
-    return () => appState.remove();
   }, [botId, markReadIfVisible, navigation, threadId]);
 }

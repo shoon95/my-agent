@@ -10,6 +10,15 @@ indexed in a file called `MEMORY.md`.
 
 You can also just tell it: "remember that invoices go to the finance folder".
 
+Some things stay out unless you ask for them to be remembered: your health, religion, politics,
+sexuality, union membership, criminal record and biometrics, and passport, driver's license, card
+and bank account numbers. For a health fact that matters for safety, such as an allergy, the bot
+offers once to remember it. Passwords, including door and Wi-Fi ones, API keys and resident
+registration numbers are never kept in memory, even when you ask; the bot offers your
+[Vault](./bot-secrets.md) instead. Notes saved earlier are left as they are.
+Numbers and passwords are told by their shape and the words around them, so one written in an
+unusual way, or sent without saying what it is, can get through.
+
 A bot keeps its notes short, one fact per line. When something changes, it rewrites the old note
 instead of adding a second one, and it deletes notes that no longer hold. Ended notes stay in a
 memory archive outside everyday memory, which the bot can look up when you ask about past
@@ -47,7 +56,9 @@ Find it in **Settings → Memory**, on the web, desktop and mobile apps.
 ## Memory providers
 
 Optionally, connect a memory service so bots can also recall facts by meaning, not just by reading
-their notes. In **Settings → Memory**, choose **Connect memory provider**:
+their notes. Passwords and personal numbers are hidden from what Rakazo sends there, searches
+included, unless you asked for that number to be remembered. What you say about topics such as
+health or religion is not hidden. In **Settings → Memory**, choose **Connect memory provider**:
 
 - **Supermemory**: its cloud service, or your own instance. Bots can forget a memory by id, but
   only one they can recall: their own, or the Space's shared memory with the Shared scope.

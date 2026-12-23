@@ -493,6 +493,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# compétence} other {# compétences}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, one {Refuser # demande ?} other {Refuser # demandes ?}}"
 
@@ -1935,6 +1936,7 @@ msgstr "Utilisation de l’IA ce mois-ci"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "Tout"
 
@@ -2498,6 +2500,7 @@ msgstr "Paramètres d’approbation…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "Approbations"
 
@@ -3406,7 +3409,7 @@ msgstr "Appareil photo"
 msgid "Can edit"
 msgstr "Peut modifier"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "Autorisation possible uniquement une par une"
 
@@ -3714,7 +3717,7 @@ msgstr "Changer de forfait"
 msgid "Change server"
 msgstr "Changer de serveur"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "Modifiée après votre sélection"
 
@@ -6582,6 +6585,7 @@ msgstr "Impossible d'arrêter"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "Impossible d'envoyer la réponse"
 
@@ -12286,6 +12290,7 @@ msgstr "Notes (facultatif)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Rien n'attend votre réponse ici."
 
@@ -15551,6 +15556,7 @@ msgstr "Code de sécurité"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

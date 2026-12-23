@@ -501,6 +501,7 @@ msgstr "{count, plural, one {# skill} other {# skills}}"
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 
@@ -1902,6 +1903,14 @@ msgstr "Advanced"
 msgid "Advanced..."
 msgstr "Advanced..."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 1 minute"
+msgstr "After 1 minute"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 15 minutes"
+msgstr "After 15 minutes"
+
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Agenda"
 msgstr "Agenda"
@@ -1952,6 +1961,7 @@ msgstr "AI usage this month"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "All"
 
@@ -2459,6 +2469,10 @@ msgstr "API URL"
 msgid "App icon"
 msgstr "App icon"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "App lock"
+msgstr "App lock"
+
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "App password"
@@ -2515,6 +2529,7 @@ msgstr "Approval settings…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "Approvals"
 
@@ -3427,7 +3442,7 @@ msgstr "Camera"
 msgid "Can edit"
 msgstr "Can edit"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "Can only be allowed one at a time"
 
@@ -3501,6 +3516,7 @@ msgstr "Can't read images"
 #: apps/mobile/components/inbox/pinned-pages-section.tsx
 #: apps/mobile/components/integrations/add-custom-integration.tsx
 #: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/meetings/in-person-meeting.tsx
 #: apps/mobile/components/messages/message-action-menu.tsx
@@ -3736,7 +3752,7 @@ msgstr "Change plan"
 msgid "Change server"
 msgstr "Change server"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "Changed after you selected it"
 
@@ -4199,6 +4215,7 @@ msgstr "Client secret (optional)"
 #: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
 #: apps/mobile/components/native/sheet-close-button.ios.tsx
 #: apps/mobile/components/native/sheet-close-button.tsx
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/components/ErrorBoundary.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 #: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
@@ -4554,6 +4571,7 @@ msgid "Confirm delete"
 msgstr "Confirm delete"
 
 #: apps/mobile/components/vault/confirm-identity.tsx
+#: apps/mobile/lib/lock/app-lock.ts
 #: apps/web/src/components/account/ConfirmIdentityDialog.tsx
 msgid "Confirm it's you"
 msgstr "Confirm it's you"
@@ -4921,6 +4939,10 @@ msgstr "Control apps by voice with Live, or select part of the screen with Point
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Conversations"
 msgstr "Conversations"
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "What you say in chats is saved there, which may include your health or religion."
+msgstr "What you say in chats is saved there, which may include your health or religion."
 
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Conversations, names and searches are sent to store and recall context."
@@ -6276,6 +6298,7 @@ msgstr "Could not run routine"
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/mobile/app/(settings)/this-phone.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
@@ -6453,6 +6476,10 @@ msgstr "Could not search catalog"
 msgid "Could not search skills.sh."
 msgstr "Could not search skills.sh."
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Could not search the whole chat. Searched only the loaded messages."
+msgstr "Could not search the whole chat. Searched only the loaded messages."
+
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/web/src/pages/shell/chat/image-markup.tsx
 msgid "Could not send"
@@ -6544,6 +6571,7 @@ msgstr "Could not sign in"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/paywall.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 msgid "Could not sign out"
 msgstr "Could not sign out"
 
@@ -6613,6 +6641,7 @@ msgstr "Could not stop"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "Could not submit answer"
 
@@ -6953,6 +6982,11 @@ msgstr "Couldn’t start the side chat."
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Couldn’t submit the draft"
 msgstr "Couldn’t submit the draft"
+
+#: apps/mobile/components/lock/lock-window.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't unlock. Try again."
+msgstr "Couldn't unlock. Try again."
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -8122,6 +8156,10 @@ msgstr "Drag, drop, or paste an image"
 msgid "Draw"
 msgstr "Draw"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Driver’s license number"
+msgstr "Driver’s license number"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -8897,6 +8935,8 @@ msgstr "Finance"
 msgid "Find a page"
 msgstr "Find a page"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+#: apps/mobile/components/thread/header/thread-header-right.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Find in chat"
@@ -9299,6 +9339,7 @@ msgstr "Hands-free Live on this device"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Hang up"
 msgstr "Hang up"
@@ -10627,6 +10668,10 @@ msgstr "Local computer access requires the latest desktop app."
 msgid "Local network (HTTP)"
 msgstr "Local network (HTTP)"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Locked"
+msgstr "Locked"
+
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Log out"
@@ -11780,6 +11825,7 @@ msgstr "Next"
 msgid "Next image"
 msgstr "Next image"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 msgid "Next match"
 msgstr "Next match"
@@ -11955,6 +12001,7 @@ msgstr "No longer active"
 
 #: apps/mobile/app/(settings)/approval-rule-add.tsx
 #: apps/mobile/app/(settings)/organization/members.tsx
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
@@ -12254,6 +12301,10 @@ msgstr "Not connected"
 msgid "Not connected"
 msgstr "Not connected"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Not connected. Searched only the loaded messages."
+msgstr "Not connected. Searched only the loaded messages."
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 msgid "Not imported"
@@ -12368,6 +12419,7 @@ msgstr "Notes (optional)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Nothing is waiting on you here."
 
@@ -12451,6 +12503,7 @@ msgstr "OAuth client secret (optional)"
 msgid "OAuth connection failed"
 msgstr "OAuth connection failed"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 #: packages/i18n/src/routine-approval.ts
@@ -12822,6 +12875,10 @@ msgstr "OpenAPI JSON"
 msgid "Opening recording…"
 msgstr "Opening recording…"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -13160,6 +13217,10 @@ msgstr "Passkey"
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Passkeys"
 msgstr "Passkeys"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Passport number"
+msgstr "Passport number"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
@@ -13619,6 +13680,7 @@ msgstr "Previous image"
 msgid "Previous instructions"
 msgstr "Previous instructions"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 msgid "Previous match"
 msgstr "Previous match"
@@ -13687,6 +13749,10 @@ msgstr "Private chats stay private."
 #: packages/i18n/src/computer-usage.ts
 msgid "Private Computer"
 msgstr "Private Computer"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Private details in this action"
+msgstr "Private details in this action"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
@@ -14741,6 +14807,10 @@ msgstr "Resets {date}."
 msgid "Resets in {reset}"
 msgstr "Resets in {reset}"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Resident registration number"
+msgstr "Resident registration number"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "Resize bots sidebar"
@@ -14988,6 +15058,10 @@ msgstr "Revoked"
 #: apps/mobile/components/computers/computer-keyboard-bar.tsx
 msgid "Right"
 msgstr "Right"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Right away"
+msgstr "Right away"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -15642,6 +15716,7 @@ msgstr "Security code"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"
@@ -16417,6 +16492,7 @@ msgstr "Sign in with passkey"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/app/paywall.tsx
+#: apps/mobile/components/lock/lock-window.tsx
 msgid "Sign out"
 msgstr "Sign out"
 
@@ -16442,6 +16518,10 @@ msgstr "Sign out of {0}?"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Sign out of all accounts"
 msgstr "Sign out of all accounts"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Sign out?"
+msgstr "Sign out?"
 
 #: apps/mobile/app/(settings)/signed-in-devices/index.tsx
 #: apps/web/src/components/settings/SignedInDevicesSettings.tsx
@@ -16519,6 +16599,7 @@ msgstr "Signed-in devices"
 msgid "Signing in deletes unsent messages."
 msgstr "Signing in deletes unsent messages."
 
+#: apps/mobile/components/lock/lock-window.tsx
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing out deletes unsent messages."
 msgstr "Signing out deletes unsent messages."
@@ -17711,6 +17792,10 @@ msgstr "This account is deactivated"
 msgid "This also removes its message filter."
 msgstr "This also removes its message filter."
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This also turns off app lock. Sign in again to see your conversations."
+msgstr "This also turns off app lock. Sign in again to see your conversations."
+
 #: packages/i18n/src/user-error.ts
 msgid "This app needs its own sign-in setup to connect."
 msgstr "This app needs its own sign-in setup to connect."
@@ -17999,6 +18084,10 @@ msgstr "This permanently removes every message and stops current work. The chat 
 #: apps/mobile/app/(settings)/this-phone.tsx
 msgid "This phone"
 msgstr "This phone"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
+msgstr "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
@@ -18535,6 +18624,10 @@ msgstr "Turn off"
 msgid "Turn on"
 msgstr "Turn on"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Turn on a screen lock in this phone's settings first."
+msgstr "Turn on a screen lock in this phone's settings first."
+
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -18610,6 +18703,10 @@ msgstr "Unlink"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Unlisted model"
 msgstr "Unlisted model"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Unlock"
+msgstr "Unlock"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx

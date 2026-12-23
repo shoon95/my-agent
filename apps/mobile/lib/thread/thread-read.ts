@@ -3,7 +3,7 @@ import type { ReadBoundary } from "@rakazo/core";
 import { settleReadBoundary } from "@rakazo/core";
 import { useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, AppState } from "react-native";
+import { Alert } from "react-native";
 import { rpc, selectedSpaceId } from "../api/api";
 import type { MobileMessage } from "../api/mobile-types";
 import { currentSessionGeneration } from "../api/session";
@@ -12,6 +12,7 @@ import { notifyInboxChanged } from "../inbox/inbox-changes";
 import { writeInboxRead } from "../inbox/inbox-reads";
 import { unreadOverrideKey } from "../inbox/inbox-swipe";
 import { dismissThreadNotifications } from "../notifications/live-notifications";
+import { isAppVisible } from "../platform/app-foreground";
 
 /**
  * Read state for one open chat: each open or return is a visit, the chat is marked read while it
@@ -114,7 +115,7 @@ export function useThreadRead({
     if (
       readOnly ||
       heldUnread.current === readVisit.current.visit ||
-      AppState.currentState !== "active" ||
+      !isAppVisible() ||
       !navigation.isFocused()
     )
       return;
@@ -146,9 +147,7 @@ export function useThreadRead({
         current() &&
         heldUnread.current !== visit &&
         (cap !== undefined ||
-          (readVisit.current.visit === visit &&
-            AppState.currentState === "active" &&
-            navigation.isFocused()))
+          (readVisit.current.visit === visit && isAppVisible() && navigation.isFocused()))
           ? rpc("threads/markRead", {
               ...(groupId ? { groupId } : { botId: botId!, sideThreadId }),
               ...(cap !== undefined ? { displayedSeq: cap } : {}),

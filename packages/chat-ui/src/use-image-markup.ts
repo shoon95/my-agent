@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 
 /** The picture being marked up and where it is shown. */
 export type ImageMarkupSource = {
-  target: { botId: string } | { groupId: string };
+  target: { botId: string; sideThreadId?: string } | { groupId: string };
   artifactId: string;
   /** The chat the picture is shown in. */
   threadId?: string;

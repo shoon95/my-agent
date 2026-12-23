@@ -191,6 +191,8 @@ export interface BackgroundJobPayloads {
   "media.poll": { jobId: string };
   /** Read an Expo push receipt; the token is identified by its digest, never stored. */
   "push.receipt": { userId: string; ticketId: string; tokenDigest: string };
+  /** Tell someone what their quiet hours held back; the hours are read again when it fires. */
+  "quiet-hours.end": { userId: string };
   /**
    * One lifecycle mail to an organization's owner, re-checked when it fires. The API writes the
    * message when it schedules: only it holds the templates and the key that signs the
@@ -479,6 +481,7 @@ const payloadSchemas = {
     ticketId: z.string().min(1),
     tokenDigest: z.string().min(1),
   }),
+  "quiet-hours.end": z.object({ userId: z.string().min(1) }),
   "email.lifecycle": lifecycleEmailPayload,
 } satisfies { [Name in BackgroundJobName]: z.ZodType<BackgroundJobPayloads[Name]> };
 
@@ -932,6 +935,17 @@ export function pushReceiptJob(
   availableAt: Date,
 ): BackgroundJob {
   return { name: "push.receipt", payload, availableAt, maxAttempts: 8 };
+}
+
+/** One per person: a later end replaces the earlier. Eight tries span about half an hour. */
+export function quietHoursEndJob(userId: string, availableAt: Date): BackgroundJob {
+  return {
+    name: "quiet-hours.end",
+    payload: { userId },
+    replaceKey: `quiet-hours.end:${userId}`,
+    availableAt,
+    maxAttempts: 8,
+  };
 }
 
 export function cloudAgentPollJobKey(agentId: string): string {

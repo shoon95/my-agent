@@ -1,8 +1,10 @@
 import { plural, t } from "@lingui/core/macro";
-import type { ApprovalAnswerOutcome, PendingApproval, WaitingApproval } from "@rakazo/contracts";
-import { CARD_NOT_WAITING_ERROR, truncatePlainText } from "@rakazo/core";
+import { usePickedApprovals } from "@rakazo/chat-ui/hooks";
+import type { PendingApproval, WaitingApproval } from "@rakazo/contracts";
+import { truncatePlainText } from "@rakazo/core";
+import { leftOutReason, leftOutReasons } from "@rakazo/i18n/approval-action";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { Alert, BackHandler, Keyboard } from "react-native";
 import { formatApprovalAnswer } from "../../components/cards/SettledApprovalRow";
 import { errorText } from "../api/user-error";
@@ -14,8 +16,6 @@ import { refreshRpcQueries, useSave } from "../query/query";
 import { dropWaitingApprovals, pendingApprovalTarget } from "./pending-approvals";
 
 type Answer = "allow" | "deny";
-/** What each picked card's digest was when it was picked, by message id. */
-type Picked = ReadonlyMap<string, string>;
 
 /** The server takes seconds over a full list, and up to 20 more over a chat that is busy. */
 const ANSWER_TIMEOUT_MS = 60_000;
@@ -46,32 +46,10 @@ function listed(cards: PendingApproval[], max = Number.POSITIVE_INFINITY): strin
     .join("\n\n");
 }
 
-function leftOutReason(outcome: Exclude<ApprovalAnswerOutcome, "done">): string {
-  if (outcome === "changed") return t`Changed after you selected it`;
-  if (outcome === "single") return t`Can only be allowed one at a time`;
-  if (outcome === "failed") return t`Could not submit answer`;
-  return errorText(CARD_NOT_WAITING_ERROR);
-}
-
-/** Each reason a card was left out, once, with how many it holds. */
-function leftOutReasons(outcomes: ApprovalAnswerOutcome[]): string {
-  const counts = new Map<string, number>();
-  for (const outcome of outcomes) {
-    if (outcome === "done") continue;
-    const reason = leftOutReason(outcome);
-    counts.set(reason, (counts.get(reason) ?? 0) + 1);
-  }
-  return [...counts].map(([reason, count]) => `${reason} (${count})`).join("\n");
-}
-
 /** Picking several waiting cards and answering them with one press, once it is confirmed. */
 export function useApprovalSelection(cards: WaitingApproval[]) {
-  const [picked, setPicked] = useState<Picked | null>(null);
-  if (picked && !cards.length) setPicked(null);
-  // A card that left is no longer picked, and neither is one that shows something else by now.
-  const chosen = picked
-    ? cards.filter(({ message, digest }) => picked.get(message.id) === digest)
-    : [];
+  const pick = usePickedApprovals(cards);
+  const { picking, chosen, cancel } = pick;
   const beginConfirm = useConfirmationGuard();
   const { run, pending } = useSave({
     save: async (input: { answer: Answer; cards: WaitingApproval[] }, send) => {
@@ -98,7 +76,7 @@ export function useApprovalSelection(cards: WaitingApproval[]) {
     onSaved: (outcomes, { answer }) => {
       const done = outcomes.filter((outcome) => outcome === "done").length;
       if (done === outcomes.length) {
-        setPicked(null);
+        cancel();
         return hapticSuccess();
       }
       const title = `${formatApprovalAnswer(answer, undefined, true)} ${done}/${outcomes.length}`;
@@ -107,12 +85,11 @@ export function useApprovalSelection(cards: WaitingApproval[]) {
     onFailed: (error) => Alert.alert(t`Could not submit answer`, errorText(error)),
   });
 
-  const picking = picked !== null;
   useFocusEffect(
     useCallback(() => {
       if (!picking || pending) return;
       const back = BackHandler.addEventListener("hardwareBackPress", () => {
-        setPicked(null);
+        cancel();
         return true;
       });
       return () => back.remove();
@@ -147,28 +124,11 @@ export function useApprovalSelection(cards: WaitingApproval[]) {
   }
 
   return {
-    picking,
-    /** An older server gives no digest, and takes one answer at a time. */
-    canPick: cards.length > 1 && cards.every(({ digest }) => digest),
-    chosen,
+    ...pick,
     pending,
     start() {
       Keyboard.dismiss();
-      setPicked(new Map());
-    },
-    cancel: () => setPicked(null),
-    toggle(messageId: string) {
-      const card = cards.find(({ message }) => message.id === messageId);
-      setPicked((now) => {
-        const next = new Map(now);
-        if (card && now?.get(messageId) !== card.digest) return next.set(messageId, card.digest);
-        next.delete(messageId);
-        return next;
-      });
-    },
-    toggleAll() {
-      const all = cards.map(({ message, digest }) => [message.id, digest] as const);
-      setPicked(new Map(chosen.length < cards.length ? all : []));
+      pick.start();
     },
     answer,
   };

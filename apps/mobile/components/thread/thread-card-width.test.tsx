@@ -1428,15 +1428,17 @@ describe("thread cards", () => {
       act(() => root.render(<Bubble botId="bot-1" bots={[]} message={message} actionProps={{}} />));
     show(helper("subagent:live", "running"));
     expect(stopButton()).toBeUndefined();
-    show(helper("card-1", "running"));
-    act(() => stopButton()?.click());
-    await vi.waitFor(() =>
-      expect(rpc).toHaveBeenCalledExactlyOnceWith(
-        "threads/stopHelper",
-        { botId: "bot-1", messageId: "card-1" },
-        expect.anything(),
-      ),
-    );
+    const running = helper("card-1", "running");
+    // The helper answers to the chat its card is in, which is not always the bot's own.
+    for (const chat of [{}, { sideThreadId: "side-1" }, { groupId: "group-1" }]) {
+      act(() => root.render(<Row key={JSON.stringify(chat)} message={running} {...chat} />));
+      act(() => stopButton()?.click());
+      const target = "groupId" in chat ? chat : { botId: "bot-1", ...chat };
+      const body = { ...target, messageId: "card-1" };
+      await vi.waitFor(() =>
+        expect(rpc).toHaveBeenLastCalledWith("threads/stopHelper", body, expect.anything()),
+      );
+    }
     show(helper("card-1", "failed", "stopped"));
     expect(container.textContent).toContain("Stopped");
     expect(container.textContent).not.toContain("Failed");
@@ -1452,6 +1454,11 @@ describe("thread cards", () => {
     answer: "deny",
     expired: true,
     expiredFor: "me",
+  };
+  const question = {
+    kind: "tool_question",
+    status: "pending",
+    question: { source: "Mail", message: "Send it?", fields: [] },
   };
   const side = { botId: "bot-1", sideThreadId: "side-1" };
   it.each([
@@ -1470,6 +1477,7 @@ describe("thread cards", () => {
   it.each([
     ["threads/redoApproval", missed, { text: "Do it again" }],
     ["threads/answer", draft, sent],
+    ["threads/answerToolQuestion", question, { action: "accept", values: {} }],
   ])(
     "sends a card's button in a side chat with %s, to the side chat",
     async (path, block, input) => {

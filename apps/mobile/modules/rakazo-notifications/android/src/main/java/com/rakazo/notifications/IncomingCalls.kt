@@ -121,6 +121,11 @@ internal object IncomingCalls {
     if (!fresh(call)) { end(context, entry.key); return@mapNotNull null }
     call.keys().asSequence().associateWith { call.optString(it) }
   }
+  /** 알림의 "받기"를 눌러 앱을 열었고, 앱이 아직 그 통화를 가져가지 않았다. */
+  fun hasPendingAnswer(context: Context): Boolean {
+    val value = prefs(context).getString("pending", null) ?: return false
+    return fresh(JSONObject(value))
+  }
   fun take(context: Context): List<Map<String, String>> {
     val value = prefs(context).getString("pending", null) ?: return emptyList()
     prefs(context).edit().remove("pending").apply()
