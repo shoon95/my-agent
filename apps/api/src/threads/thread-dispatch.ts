@@ -33,7 +33,6 @@ import {
   pointSourceBlocks,
   pointSourceNote,
   QUEUE_HOLDING_RUN_STATUSES,
-  runReadsThreadHistory,
   sharedTextNote,
 } from "@rakazo/core";
 import { messageReplyPreview } from "@rakazo/core/message-quote";
@@ -73,7 +72,11 @@ import {
   sendRunClientNonce,
 } from "./send-receipt.js";
 import type { ImageAdmissionRun } from "./thread-image-admission.js";
-import { assertThreadImageInput, sendAttachmentBlocks } from "./thread-image-admission.js";
+import {
+  answerSteersRun,
+  assertThreadImageInput,
+  sendAttachmentBlocks,
+} from "./thread-image-admission.js";
 
 import type { MentionTargetInput, ThreadTarget } from "./thread-target.js";
 import {
@@ -84,21 +87,6 @@ import {
 } from "./thread-target.js";
 
 const STEERABLE_RUN_STATUSES = new Set<string>(QUEUE_HOLDING_RUN_STATUSES);
-/**
- * An answer steers the waiting run it resumes when the model must see its image, or when the run
- * reads no thread history and would otherwise get only the words, not what came with them.
- */
-function answerSteersRun(
-  run: { trigger?: string | null },
-  blocks: MessageBlock[],
-  imageHandling: "confirm" | "file" | undefined,
-) {
-  const attachments = blocks.filter((block) => block.kind !== "text" || block.shared);
-  return (
-    (imageHandling === "confirm" && attachments.some((block) => block.kind === "image")) ||
-    (attachments.length > 0 && !runReadsThreadHistory(run.trigger))
-  );
-}
 
 type ChatTurn = Parameters<typeof chatTurnTrigger>[0] & { status: string };
 
