@@ -6,7 +6,10 @@ import { createRoot } from "react-dom/client";
 import type { PressableProps } from "react-native";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MainBotSettings from "../../app/(settings)/main-bot/index";
-import { mailReviewPrompt } from "../../lib/integrations/mail-review.prompt";
+import {
+  mailReviewPrompt,
+  singleAccountMailReviewPrompt,
+} from "../../lib/integrations/mail-review.prompt";
 import { mailReviewName } from "../../lib/integrations/mail-reviews";
 import { queryClient } from "../../lib/query/query";
 import { GoogleConnections } from "./GoogleConnections";
@@ -89,6 +92,8 @@ let me: { userId: string; spaceId: string; mainBotId?: string | null };
 /** The bots whose mail and schedule check is on, for me and for another member of their Space. */
 let reviewing: Set<string>;
 let theirs: Set<string>;
+let accounts: string[];
+let prompt: string;
 let root: Root;
 let host: HTMLElement;
 
@@ -98,12 +103,14 @@ beforeEach(() => {
   spaces = [{ id: "home", name: "Home", bots: [bot("helper", "Helper"), bot("mine", "Chief")] }];
   reviewing = new Set();
   theirs = new Set();
+  accounts = ["Gmail"];
+  prompt = mailReviewPrompt;
   fake.pages.mockClear();
   fake.alert.mockClear();
   fake.rpc.mockReset();
   fake.rpc.mockImplementation(async (proc: string, input, options) => {
     const space = options.requestContext.headers["x-rakazo-space-id"];
-    const check = { name: mailReviewName, prompt: mailReviewPrompt, active: true };
+    const check = { name: mailReviewName, prompt, active: true };
     const runs = (isViewer: boolean) => ({ ...check, runsAs: { name: "Member", isViewer } });
     const review = (botId: string) => [
       ...(theirs.has(botId) ? [{ id: `no-${botId}`, ...runs(false) }] : []),
@@ -126,7 +133,8 @@ beforeEach(() => {
     }
     if (proc === "mcp/servers/list") {
       const endpoint = "https://gmailmcp.googleapis.com/mcp/v1";
-      return [{ id: "gmail", endpoint, enabled: true, oauthStatus: "connected" }];
+      const connected = { endpoint, enabled: true, oauthStatus: "connected", createdAt: "" };
+      return accounts.map((name) => ({ id: name, slug: name, name, ...connected }));
     }
     throw new Error(proc);
   });
@@ -235,6 +243,17 @@ it("finds a check running in another Space, and turns it off there", async () =>
   const [, , sent] = fake.rpc.mock.calls.find(([proc]) => proc === "routines/update")!;
   expect(sent.requestContext.headers["x-rakazo-space-id"]).toBe("work");
   expect(button("하루 네 번 확인하기")?.disabled).toBe(false);
+});
+
+it("has a check in another Space read every account once there are two", async () => {
+  spaces.push({ id: "work", name: "Work", bots: [bot("old", "Chief", "work")] });
+  reviewing = new Set(["old"]);
+  accounts = ["Gmail", "Gmail (Work)"];
+  prompt = singleAccountMailReviewPrompt;
+  await open(GoogleConnections);
+  const [, input, sent] = fake.rpc.mock.calls.find(([proc]) => proc === "routines/update")!;
+  expect(input).toEqual({ routineId: "on-old", prompt: mailReviewPrompt });
+  expect(sent.requestContext.headers["x-rakazo-space-id"]).toBe("work");
 });
 
 it.each([
