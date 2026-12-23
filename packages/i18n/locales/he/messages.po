@@ -1308,6 +1308,10 @@ msgstr "קישור מבוט עשוי להוביל למקום אחר ממה שמ�
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "מודל מאשר פעולות שגרתיות ושואל אותך לגבי השאר."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "ייתכן שאי אפשר להתקשר מחו״ל למספרים ארציים כמו זה."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "חזרה של מוצר למלאי או המחיר שלו"
@@ -2088,6 +2092,11 @@ msgstr "מתן גישה"
 msgid "Allow all current and future tools"
 msgstr "לאפשר את כל הכלים הנוכחיים והעתידיים"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "להעביר את הבוט ”{0}“ לארכיון בלי למחוק אותו?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "יש לאפשר לחיצות והקלדה."
@@ -2178,6 +2187,10 @@ msgstr "יש לאפשר ל-Rakazo להשתמש בזיהוי דיבור ובמי�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "לשלוח אימייל אל ”{0}“?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "לשתף בצ׳אט הזה צילום של כל המסך במחשב של הבוט?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3466,6 +3479,10 @@ msgstr "קריאות"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "שיחות דורשות תמלול"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "השיחה היא לדרום קוריאה. ייתכן חיוב לפי תעריף של שיחה בינלאומית."
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -8914,7 +8931,7 @@ msgstr "רגליים"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Fetch {0}?"
-msgstr "לגשת לאתר ”{0}“?"
+msgstr "לגשת לאתר ”⁦{0}⁩“?"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"
@@ -13420,13 +13437,13 @@ msgstr "מושהה עד להפעלה"
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay on {0}?"
-msgstr "לשלם באתר ”{0}“?"
+msgstr "לשלם באתר ”⁦{0}⁩“?"
 
 #. placeholder {0}: v[0]
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Pay with {0} on {1}?"
-msgstr "לשלם באתר ”{1}“ באמצעות ”{0}“?"
+msgstr "לשלם באתר ”⁦{1}⁩“ באמצעות ”{0}“?"
 
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
@@ -16572,7 +16589,7 @@ msgstr "התחברות מחדש אל {0}"
 #. placeholder {1}: v[1]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Sign in to {0} with {1}?"
-msgstr "להתחבר אל ”{0}“ עם ”{1}“?"
+msgstr "להתחבר אל ”⁦{0}⁩“ עם ”{1}“?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18764,6 +18781,15 @@ msgstr "יש להקליד {name} לאישור"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "הקלדת בקשה"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "להקליד את זה באתר ”⁦{0}⁩“?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "להקליד את זה בדף הזה?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

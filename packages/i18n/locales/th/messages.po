@@ -1302,6 +1302,10 @@ msgstr "ลิงก์จากบอทอาจพาไปยังที่
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "โมเดลอนุมัติการทำงานของรูทีนและถามคุณเรื่องส่วนที่เหลือ"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "เบอร์ที่ใช้ทั่วประเทศแบบนี้อาจโทรจากต่างประเทศไม่ติด"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "สินค้ากลับมามีในสต็อกหรือราคาสินค้า"
@@ -2082,6 +2086,11 @@ msgstr "อนุญาตการเข้าถึง"
 msgid "Allow all current and future tools"
 msgstr "อนุญาตเครื่องมือทั้งหมดทั้งปัจจุบันและในอนาคต"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "เก็บถาวรบอท “{0}” โดยไม่ลบไหม?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "อนุญาตการคลิกและการพิมพ์"
@@ -2172,6 +2181,10 @@ msgstr "อนุญาตให้ Rakazo ใช้การจดจำเส�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "ส่งอีเมลถึง “{0}” ไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "แชร์สกรีนช็อตเต็มหน้าจอของคอมพิวเตอร์บอทในแชทนี้ไหม?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3460,6 +3473,10 @@ msgstr "การโทร"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "การโทรต้องมีการถอดเสียง"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "สายนี้โทรไปเกาหลีใต้ อาจมีค่าโทรระหว่างประเทศ"
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -18758,6 +18775,15 @@ msgstr "พิมพ์ {name} เพื่อยืนยัน"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "พิมพ์คำขอ"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "พิมพ์ข้อมูลนี้ที่ “{0}” ไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "พิมพ์ข้อมูลนี้ในหน้านี้ไหม?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

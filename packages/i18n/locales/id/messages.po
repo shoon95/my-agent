@@ -1302,6 +1302,10 @@ msgstr "Tautan dari bot bisa mengarah ke tempat yang berbeda dari yang ditampilk
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "Model menyetujui tindakan rutin dan menanyakan sisanya kepada Anda."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "Nomor nasional seperti ini mungkin tidak tersambung dari luar negeri."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "Produk tersedia kembali atau harganya"
@@ -2082,6 +2086,11 @@ msgstr "Izinkan akses"
 msgid "Allow all current and future tools"
 msgstr "Izinkan semua alat saat ini dan mendatang"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "Arsipkan bot “{0}” tanpa menghapusnya?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Izinkan klik dan pengetikan."
@@ -2172,6 +2181,10 @@ msgstr "Izinkan Rakazo menggunakan Pengenalan Suara dan mikrofon di Pengaturan S
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Kirim email ke “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "Bagikan tangkapan seluruh layar komputer bot di obrolan ini?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3460,6 +3473,10 @@ msgstr "Panggilan"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "Panggilan memerlukan transkripsi"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "Panggilan ini ditujukan ke Korea Selatan. Tarif internasional mungkin berlaku."
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -18758,6 +18775,15 @@ msgstr "Ketik {name} untuk mengonfirmasi"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "Ketik permintaan"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "Ketik ini di “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "Ketik ini di halaman ini?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"
