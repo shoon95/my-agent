@@ -1309,7 +1309,7 @@ model PersonMatch {
   /// 받은 사람이 고른 시각. 이것만 보낸 사람에게 간다. booked면 잡은 시각 하나만 남는다.
   offered     DateTime[]
   sentAt      DateTime
-  /// booked면 약속이 끝나는 때.
+  /// booked면 약속이 끝나는 때. 끊기거나 그때가 지나면 fromDay, days, minutes와 함께 비운다(1970년).
   expiresAt   DateTime
 
   @@index([linkId])

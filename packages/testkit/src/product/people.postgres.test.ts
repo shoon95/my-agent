@@ -11,6 +11,7 @@ import {
   prunePersonMatches,
   runAsSystem,
   runAsTenant,
+  setSpacePaused,
 } from "@rakazo/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sessionCookieHeader } from "../index.js";
@@ -874,6 +875,9 @@ describePeople("people", () => {
       await hoursOf(bea, { spaceId: cee.spaceId });
       await refused();
       await hoursOf(bea, { spaceId: bea.spaceId });
+      await setSpacePaused(db, bea.spaceId, true);
+      await refused();
+      await setSpacePaused(db, bea.spaceId, false);
       const turnOff = (deactivatedAt: Date | null) =>
         db.user.update({ where: { id: bea.userId }, data: { deactivatedAt } });
       await turnOff(new Date());

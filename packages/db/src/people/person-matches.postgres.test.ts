@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import type { PrismaClient } from "../database/client.js";
+import type { Prisma, PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
 import { asSystem, runAsSystem, runAsTenant } from "../database/row-security.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
+import { setSpacePaused } from "../spaces/space-pause.js";
 import { endPersonLink } from "./person-links.js";
 import {
   confirmPersonMatch,
@@ -22,6 +23,11 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
   const HOUR = 60 * 60 * 1000;
   const fromDay = new Date(Date.now() + 48 * HOUR).toISOString().slice(0, 10);
   const asked = { fromDay, days: 3, minutes: 60 as const };
+  /** 하루 상한에 쓰지 않는 것을 모두 비운 요청. */
+  const forgotten = {
+    ...{ fromDay: "", days: 0, minutes: 0 },
+    ...{ slots: [], offered: [], expiresAt: new Date(0) },
+  };
   const notFound = { kind: "NOT_FOUND", message: "This connection was not found" };
   let prisma: PrismaClient;
   /** 일정을 읽은 공간. 모두 켜진 계정이라, 비어 있으면 달력을 읽는 함수를 한 번도 부르지 않은 것이다. */
@@ -29,7 +35,7 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
   /** 달력을 읽은 바로 뒤, 답을 돌려주기 앞에 할 일. 인자는 몇 번째 달력인지다. */
   let afterCalendar: (nth: number) => Promise<unknown>;
   /** 일정을 넣기 바로 앞에서 할 일. 인자는 그 일정의 공간이다. */
-  let beforeEntry: (spaceId: string) => void;
+  let beforeEntry: (spaceId: string) => unknown;
   let system: PrismaClient;
   let close: () => Promise<void>;
   let [ann, bea, cee]: Person[] = [];
@@ -47,6 +53,42 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
     system.personLink.update({ where: { id: linkId }, data: { status } });
   const setMatch = (data: Parameters<PrismaClient["personMatch"]["update"]>[0]["data"]) =>
     system.personMatch.update({ where: { id }, data });
+  const setSide = (who: Person, data: object) =>
+    system.personLinkSide.updateMany({ where: { userId: who.userId }, data });
+  /** 두 사람을 잇고 `asker`가 부탁한 상태로 만든다. */
+  const connect = async (asker: Person, other: Person) => {
+    const hours = { days: [0, 1, 2, 3, 4, 5, 6], startMinute: 540, endMinute: 1260 };
+    const side = ({ userId, spaceId }: Person) => {
+      return { userId, spaceId, label: "Friend", timeZone: "UTC", ...hours };
+    };
+    const [userAId, userBId] = [asker.userId, other.userId].sort() as [string, string];
+    const link = await system.personLink.create({
+      data: {
+        ...{ userAId, userBId, inviterId: asker.userId, status: "active" },
+        sides: { create: [side(asker), side(other)] },
+      },
+    });
+    const sentAt = new Date();
+    return system.personMatch.create({
+      data: {
+        ...{ linkId: link.id, requesterId: asker.userId, recipientId: other.userId },
+        ...{ ...asked, sentAt, expiresAt: new Date(sentAt.getTime() + HOUR) },
+      },
+    });
+  };
+  const locksWaitedFor = () => system.$queryRaw<[]>`
+    SELECT 1 FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  /** 잠금을 기다리기 시작하면 true, 기다리지 않고 끝나면 false. */
+  const waits = async (work: Promise<unknown>) => {
+    let ended = false;
+    const end = () => {
+      ended = true;
+    };
+    work.then(end, end);
+    await expect.poll(async () => ended || (await locksWaitedFor()).length > 0).toBe(true);
+    return !ended;
+  };
 
   beforeAll(() => {
     const db = createDb(databaseUrl!);
@@ -60,7 +102,7 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
             return records;
           },
           async create({ args, query }) {
-            beforeEntry(args.data.spaceId!);
+            await beforeEntry(args.data.spaceId!);
             return query(args);
           },
         },
@@ -78,26 +120,8 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         provisionMessagingIdentity(prisma, { provider: "test", address: `match-${randomUUID()}` }),
       );
     [ann, bea, cee] = [await person(), await person(), await person()];
-    const hours = { days: [0, 1, 2, 3, 4, 5, 6], startMinute: 540, endMinute: 1260 };
-    const side = ({ userId, spaceId }: Person) => {
-      return { userId, spaceId, label: "Friend", timeZone: "UTC", ...hours };
-    };
-    const [userAId, userBId] = [ann!.userId, bea!.userId].sort() as [string, string];
-    const link = await system.personLink.create({
-      data: {
-        ...{ userAId, userBId, inviterId: ann!.userId, status: "active" },
-        sides: { create: [side(ann!), side(bea!)] },
-      },
-    });
-    linkId = link.id;
-    const sentAt = new Date();
-    const match = await system.personMatch.create({
-      data: {
-        ...{ linkId, requesterId: ann!.userId, recipientId: bea!.userId, ...asked, sentAt },
-        expiresAt: new Date(sentAt.getTime() + HOUR),
-      },
-    });
-    id = match.id;
+    const match = await connect(ann!, bea!);
+    [id, linkId] = [match.id, match.linkId!];
     [calendars, afterCalendar, beforeEntry] = [[], async () => undefined, () => undefined];
   });
   afterEach(async () => {
@@ -216,10 +240,11 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         changed.push(`${spaceId} ${kind}`);
       },
     };
-    const book = (who = ann!, time = ten) =>
-      runAsTenant(who, () =>
-        confirmPersonMatch(prisma, who.userId, { id, time: time.toISOString() }, true, events),
-      );
+    const book = (who = ann!, time = ten, match = id) =>
+      runAsTenant(who, () => {
+        const chosen = { id: match, time: time.toISOString() };
+        return confirmPersonMatch(prisma, who.userId, chosen, true, events);
+      });
     /** 다른 시험 파일의 자료는 세지도 지우지도 않는다. */
     const here = () => ({ spaceId: { in: [ann!.spaceId, bea!.spaceId, cee!.spaceId] } });
     const entries = () => system.collectionRecord.count({ where: here() });
@@ -240,12 +265,22 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         skipDuplicates: true,
       });
     };
+    const bookingKey = ({ userId }: Person) => `person-booking:${userId}`;
+    /** 이 사람이 다른 누구와 약속을 잡는 동안 할 일. */
+    const whileBooking = <T>(keys: string[], work: (tx: Prisma.TransactionClient) => Promise<T>) =>
+      system.$transaction(async (tx) => {
+        for (const key of keys)
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+        return work(tx);
+      });
     const turnOff = (who: Person) =>
       system.user.update({ where: { id: who.userId }, data: { deactivatedAt: new Date() } });
 
+    const chosen = { status: "offered", round: 1, slots: [ten, noon], offered: [ten, noon] };
+
     beforeEach(async () => {
       changed = [];
-      await setMatch({ status: "offered", round: 1, slots: [ten, noon], offered: [ten, noon] });
+      await setMatch(chosen);
     });
 
     it("adds one entry to each, once, and tells both Spaces", async () => {
@@ -254,7 +289,9 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         data: { label: "The one who asked" },
       });
       await book();
-      expect(calendars).toEqual([ann!.spaceId, bea!.spaceId]);
+      // 잠그기 전에 한 번, 잠근 뒤에 한 번 읽는다.
+      expect(calendars.slice(0, 2)).toEqual([ann!.spaceId, bea!.spaceId]);
+      expect(calendars.slice(2).sort()).toEqual([ann!.spaceId, bea!.spaceId].sort());
       const both = [ann!, bea!].map(({ spaceId }) => `${spaceId} collections`);
       expect(changed.sort()).toEqual(both.sort());
       const added = await system.collectionRecord.findMany({
@@ -331,11 +368,33 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         ["someone joins the Space of the one who chose", () => join(bea!, cee!), gone],
         [
           "the one who chose moves to another calendar",
-          () =>
-            system.personLinkSide.updateMany({
-              where: { userId: bea!.userId },
-              data: { spaceId: cee!.spaceId },
-            }),
+          async () => {
+            const { userId, spaceId } = cee!;
+            await join(cee!, bea!);
+            await system.spaceMember.deleteMany({ where: { userId, spaceId } });
+            await setSide(bea!, { spaceId });
+          },
+          gone,
+        ],
+        [
+          "the one who asked keeps only afternoons",
+          () => setSide(ann!, { startMinute: 720 }),
+          gone,
+        ],
+        ["the one who chose leaves out every day", () => setSide(bea!, { days: [] }), gone],
+        [
+          "it becomes night for the one who chose",
+          () => setSide(bea!, { timeZone: "America/Los_Angeles" }),
+          gone,
+        ],
+        [
+          "the Space of the one who asked is paused",
+          () => setSpacePaused(system, ann!.spaceId, true),
+          gone,
+        ],
+        [
+          "the Space of the one who chose is paused",
+          () => setSpacePaused(system, bea!.spaceId, true),
           gone,
         ],
       ])("books nothing when %s", async (_, change, answer) => {
@@ -355,7 +414,10 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
 
     it("reads the other calendar only when one's own is free, with one answer for both", async () => {
       await place(bea!, at("10:30"), at("10:40"));
-      await expect(book()).rejects.toMatchObject(gone);
+      // 안 되는 시각을 눌러서는 상대가 다른 사람과 약속을 잡는 중인지 기다린 시간으로 알 수 없다.
+      await whileBooking([ann!, bea!].map(bookingKey), () =>
+        expect(book()).rejects.toMatchObject(gone),
+      );
       expect(calendars).toEqual([ann!.spaceId, bea!.spaceId]);
       await place(ann!, at("09:30"), at("10:01"));
       calendars = [];
@@ -369,6 +431,91 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
       await book();
       expect(await entries()).toBe(4);
       expect(await system.collection.count({ where: here() })).toBe(2);
+    });
+
+    it.each<[string, () => [Person, Person]]>([
+      ["two people one person asked", () => [ann!, cee!]],
+      ["one person two people asked", () => [cee!, bea!]],
+    ])("books only the first of the same time with %s", async (_, pair) => {
+      const [asker, other] = pair();
+      const { id: match } = await connect(asker, other);
+      await system.personMatch.update({ where: { id: match }, data: chosen });
+      let later: Promise<void> | undefined;
+      beforeEntry = async () => {
+        beforeEntry = () => undefined;
+        later = book(asker, ten, match);
+        expect(await waits(later)).toBe(true);
+      };
+      await book();
+      await expect(later).rejects.toMatchObject(gone);
+      expect(await entries()).toBe(2);
+      await book(asker, noon, match);
+      expect(await entries()).toBe(4);
+    });
+
+    it("lines both people up in one order, whichever of them books", async () => {
+      const people = { linkId, requesterId: bea!.userId, recipientId: ann!.userId };
+      const sentAt = new Date();
+      const back = await system.personMatch.create({
+        data: { ...asked, ...people, ...chosen, sentAt, expiresAt: noon },
+      });
+      const keys = [ann!, bea!].map(bookingKey).sort();
+      let both: Promise<unknown> | undefined;
+      await whileBooking(keys, async (tx) => {
+        both = Promise.all([book(), book(bea!, noon, back.id)]);
+        const waitedFor = () => tx.$queryRaw`
+          SELECT key, count(*)::int AS people FROM unnest(${keys}::text[]) AS key
+          JOIN pg_locks ON locktype = 'advisory' AND NOT granted
+            AND objid::bigint = hashtextextended(key, 0) & 4294967295
+          GROUP BY key`;
+        // 서로 다른 것부터 잡으면, 하나씩 쥐고 서로 기다린다.
+        await expect.poll(waitedFor).toEqual([{ key: keys[0], people: 2 }]);
+      });
+      await both;
+      expect(await entries()).toBe(4);
+    });
+
+    it("reads and makes no calendar in a paused Space", async () => {
+      await setSpacePaused(system, bea!.spaceId, true);
+      await expect(book()).rejects.toMatchObject(gone);
+      expect(calendars).toEqual([ann!.spaceId]);
+      // 자기 공간의 사정은 자기에게만 알린다.
+      await setSpacePaused(system, ann!.spaceId, true);
+      await expect(book()).rejects.toMatchObject({ kind: "FORBIDDEN", code: "SPACE_PAUSED" });
+      expect(calendars).toEqual([ann!.spaceId]);
+      expect(await system.collection.count({ where: here() })).toBe(0);
+      for (const { spaceId } of [ann!, bea!]) await setSpacePaused(system, spaceId, false);
+      await book();
+      expect(await entries()).toBe(2);
+    });
+
+    it.each<[string, () => Person]>([
+      ["the one who asked", () => ann!],
+      ["the one who chose", () => bea!],
+    ])("lets the Space of %s be paused only after both entries are in", async (_, who) => {
+      let paused: Promise<boolean> | undefined;
+      beforeEntry = async () => {
+        beforeEntry = () => undefined;
+        paused = setSpacePaused(system, who().spaceId, true);
+        expect(await waits(paused)).toBe(true);
+      };
+      await book();
+      expect(await paused).toBe(true);
+      expect(await entries()).toBe(2);
+      // 이미 잡은 것은 공간이 멈춘 뒤에 다시 눌러도 성공이다.
+      await book();
+    });
+
+    it("keeps nothing of when it is once the connection ends, and both entries", async () => {
+      const { sentAt } = await system.personMatch.findUniqueOrThrow({ where: { id } });
+      await book();
+      await end(bea!, true);
+      const [requesterId, recipientId] = [ann!.userId, bea!.userId];
+      expect(await system.personMatch.findUnique({ where: { id } })).toEqual({
+        ...{ id, linkId: null, requesterId, recipientId, sentAt, status: "booked", round: 1 },
+        ...forgotten,
+      });
+      expect(await entries()).toBe(2);
     });
 
     it("leaves neither entry when one cannot be added, and works when tried again", async () => {
@@ -395,10 +542,7 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT 1 FROM "user" WHERE id = ${bea!.userId} FOR UPDATE`;
           answer = book();
-          const waiting = () => system.$queryRaw<[]>`
-            SELECT 1 FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-          await expect.poll(async () => (await waiting()).length).toBeGreaterThan(0);
+          expect(await waits(answer)).toBe(true);
           // 연결을 쥐고 기다리면, 사용자 다음에 연결을 지우는 계정 지우기와 서로 기다린다.
           await tx.$queryRaw`SELECT 1 FROM person_links WHERE id = ${linkId} FOR UPDATE NOWAIT`;
         }),
@@ -425,6 +569,7 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
       row(1, 1000, "offered"),
       row(20, HOUR, "booked"),
       row(20, 0, "booked"),
+      row(3, 0, "booked"),
     ];
     await system.personMatch.createMany({ data: rows });
     // 같은 DB에 다른 시험이 남긴 오래된 요청도 함께 지운다.
@@ -437,11 +582,13 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
       { slots: [], offered: [] },
       { slots, offered: slots },
     ];
+    // 잡지 않은 것의 만료된 때는 보낸 사람의 목록에 나온다. 바꾸면 상대가 후보를 봤는지가 드러난다.
     expect(left).toMatchObject([
-      { status: "booked", ...kept },
-      { status: "sent", ...emptied },
-      { status: "offered", ...emptied },
-      { status: "offered", expiresAt: rows[3]!.expiresAt, ...kept },
+      { status: "booked", ...asked, ...kept },
+      { status: "sent", expiresAt: rows[1]!.expiresAt, ...asked, ...emptied },
+      { status: "booked", sentAt: rows[6]!.sentAt, ...forgotten },
+      { status: "offered", expiresAt: rows[0]!.expiresAt, ...asked, ...emptied },
+      { status: "offered", expiresAt: rows[3]!.expiresAt, ...asked, ...kept },
     ]);
   });
 });
