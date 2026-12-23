@@ -276,11 +276,13 @@ export async function confirmPersonMatch(
   const startsAt = new Date(time);
   const own = {
     where: { id, requesterId: userId, link: { status: "active" }, status: { not: "cancelled" } },
-    include: { link: { include: { sides: true } } },
+    include: { link: { include: { sides: { orderBy: { userId: "asc" } } } } },
   } satisfies Prisma.PersonMatchFindFirstArgs;
-  const seen = await runAsSystem("read a person's own request to confirm it", () =>
-    prisma.personMatch.findFirst(own),
-  );
+  const look = () =>
+    runAsSystem("read a person's own request to confirm it", () =>
+      prisma.personMatch.findFirst(own),
+    );
+  const seen = await look();
   const mine = seen?.link?.sides.find((side) => side.userId === userId);
   const theirs = seen?.link?.sides.find((side) => side.userId === seen.recipientId);
   if (!seen || !mine || !theirs) throw connectionNotFound();
@@ -295,9 +297,10 @@ export async function confirmPersonMatch(
     const read = await readCalendarBusy(db, side, range, calendarForEveryone);
     return "busy" in read && free(side, read.busy);
   };
-  // 잠그기 전에 읽는다. 내 달력이 안 되면 상대의 달력은 읽지 않는다.
+  // 잠그기 전에 읽는다. 내 달력이 안 되거나 그사이 연결, 요청, 설정이 바뀌었으면 상대의 달력은 읽지 않는다.
   const works =
     free(mine, await readOwnBusy(prisma, mine, range, calendarForEveryone)) &&
+    isDeepStrictEqual(await look(), seen) &&
     (await canMeet(prisma, theirs));
   /** 공간마다 일정을 넣을 달력. 두 달력이 모두 비었을 때만 채우고, 없으면 아래에서 잡지 않는다. */
   const calendars = new Map<string, string>();

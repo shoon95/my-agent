@@ -440,6 +440,9 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
       ])("books nothing when %s", async (_, change, answer) => {
         afterCalendar = async (read) => read === nth && change();
         await expect(book()).rejects.toMatchObject(answer);
+        // 끝난 부탁으로는 상대의 달력을 읽지 않는다.
+        if (answer === notFound)
+          expect(calendars).toEqual([ann!.spaceId, bea!.spaceId].slice(0, nth));
         expect(await entries()).toBe(0);
         expect(changed).toEqual([]);
       });
