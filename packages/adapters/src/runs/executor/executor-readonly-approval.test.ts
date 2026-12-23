@@ -3744,7 +3744,7 @@ describe("bot management approvals", () => {
         blocks: [
           expect.objectContaining({
             text: "Change Alpha’s settings?",
-            detail: "Replies: short texts\nTurn off: web_search",
+            detail: "Disable a tool: web_search\nReply in short texts: On",
           }),
         ],
       }),

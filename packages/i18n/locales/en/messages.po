@@ -1412,6 +1412,7 @@ msgid "Account"
 msgstr "Account"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Account default"
 
@@ -2893,6 +2894,7 @@ msgid "Avatar"
 msgstr "Avatar"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Avatar"
 
@@ -3804,6 +3806,11 @@ msgstr "Change"
 msgid "Change {0}"
 msgstr "Change {0}"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Change {0}’s settings?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "Change {name}"
@@ -4564,6 +4571,7 @@ msgstr "Compose"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Computer"
 
@@ -7454,6 +7462,7 @@ msgstr "Daily"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Daily check-ins on unfinished work"
 
@@ -7957,6 +7966,7 @@ msgid "Didn't catch that."
 msgstr "Didn't catch that."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Disable a tool"
 
@@ -8732,6 +8742,7 @@ msgstr "Every hour at :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Every message"
 
@@ -9308,6 +9319,7 @@ msgid "Get an email address"
 msgstr "Get an email address"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Get notified when this Bot finishes or needs input"
 
@@ -9726,6 +9738,7 @@ msgstr "How often"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "How other bots see it"
 
@@ -10158,6 +10171,7 @@ msgid "invoice, past due"
 msgstr "invoice, past due"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Isolated"
 
@@ -11228,6 +11242,7 @@ msgstr "Members can create bots"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Memory"
 
@@ -11254,6 +11269,7 @@ msgstr "Mentions"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Mentions only"
 
@@ -12664,6 +12680,7 @@ msgstr "OAuth connection failed"
 #: apps/mobile/components/settings/app-lock-settings.tsx
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12691,6 +12708,7 @@ msgstr "Older comments"
 msgid "Older events"
 msgstr "Older events"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "On"
@@ -13209,6 +13227,7 @@ msgstr "Output"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Own computer"
 
@@ -14153,6 +14172,7 @@ msgstr "Read reminders?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Read replies aloud"
 
@@ -14173,6 +14193,10 @@ msgstr "Read, reply to, and approve your bots' email conversations"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Reads"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Reads in team chats"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14882,6 +14906,7 @@ msgstr "Reply cancelled"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Reply in short texts"
 
@@ -16408,6 +16433,7 @@ msgstr "Share, anyone with the link can view"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Shared"
@@ -17627,6 +17653,11 @@ msgstr "Teaching in progress. Stop teaching before sending a new message."
 msgid "Team"
 msgstr "Team"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Team chat rules"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Team Computer"
@@ -19621,6 +19652,7 @@ msgstr "Visible to the bot"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Voice"
 

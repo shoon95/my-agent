@@ -1413,6 +1413,7 @@ msgid "Account"
 msgstr "アカウント"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "アカウントのデフォルト"
 
@@ -2894,6 +2895,7 @@ msgid "Avatar"
 msgstr "アバター"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "アバター"
 
@@ -3803,6 +3805,11 @@ msgstr "変更"
 msgid "Change {0}"
 msgstr "{0}を変更"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "ボット「{0}」の設定を変更しますか？"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "{name} を変更"
@@ -4562,6 +4569,7 @@ msgstr "メールを作成"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "コンピューター"
 
@@ -7447,6 +7455,7 @@ msgstr "毎日"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "未完了の作業を毎日確認"
 
@@ -7947,6 +7956,7 @@ msgid "Didn't catch that."
 msgstr "聞き取れませんでした。"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "ツールを無効にする"
 
@@ -8722,6 +8732,7 @@ msgstr "毎時{minute}分"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "すべてのメッセージ"
 
@@ -9296,6 +9307,7 @@ msgid "Get an email address"
 msgstr "メールアドレスを取得"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "このボットが完了したときや入力が必要なときに通知を受け取る"
 
@@ -9713,6 +9725,7 @@ msgstr "頻度"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "他のボットからの見え方"
 
@@ -10145,6 +10158,7 @@ msgid "invoice, past due"
 msgstr "請求書, 期限切れ"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "分離"
 
@@ -11215,6 +11229,7 @@ msgstr "メンバーがボットを作成できる"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "メモリ"
 
@@ -11241,6 +11256,7 @@ msgstr "メンション"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "メンションのみ"
 
@@ -12647,6 +12663,7 @@ msgstr "OAuth接続に失敗しました"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12674,6 +12691,7 @@ msgstr "以前のコメント"
 msgid "Older events"
 msgstr "古いイベント"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "オン"
@@ -13192,6 +13210,7 @@ msgstr "出力"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "専用コンピューター"
 
@@ -14135,6 +14154,7 @@ msgstr "リマインダーを読み取りますか？"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "返信を読み上げる"
 
@@ -14155,6 +14175,10 @@ msgstr "ボットのメールを読み、返信や承認を行えます"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "読み取り"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "チームのチャットで読むメッセージ"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14864,6 +14888,7 @@ msgstr "返信をキャンセルしました"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "短いメッセージで返信"
 
@@ -16389,6 +16414,7 @@ msgstr "共有、リンクを知っている人は誰でも閲覧可能"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "共有"
@@ -17606,6 +17632,11 @@ msgstr "ティーチング中です。新しいメッセージを送信する前
 msgid "Team"
 msgstr "チーム"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "チームのチャットでのルール"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "チームのコンピューター"
@@ -19598,6 +19629,7 @@ msgstr "ボットに表示"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "音声"
 

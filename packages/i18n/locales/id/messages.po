@@ -1407,6 +1407,7 @@ msgid "Account"
 msgstr "Akun"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Bawaan akun"
 
@@ -2888,6 +2889,7 @@ msgid "Avatar"
 msgstr "Avatar"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Avatar"
 
@@ -3797,6 +3799,11 @@ msgstr "Ubah"
 msgid "Change {0}"
 msgstr "Ubah {0}"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Ubah pengaturan bot “{0}”?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "Ubah {name}"
@@ -4556,6 +4563,7 @@ msgstr "Tulis email"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Komputer"
 
@@ -7441,6 +7449,7 @@ msgstr "Harian"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Check-in harian untuk pekerjaan yang belum selesai"
 
@@ -7941,6 +7950,7 @@ msgid "Didn't catch that."
 msgstr "Tidak terdengar jelas."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Nonaktifkan alat"
 
@@ -8716,6 +8726,7 @@ msgstr "Setiap jam pada :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Setiap pesan"
 
@@ -9290,6 +9301,7 @@ msgid "Get an email address"
 msgstr "Dapatkan alamat email"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Dapatkan notifikasi saat Bot ini selesai atau memerlukan masukan"
 
@@ -9707,6 +9719,7 @@ msgstr "Seberapa sering"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Bagaimana bot lain melihatnya"
 
@@ -10139,6 +10152,7 @@ msgid "invoice, past due"
 msgstr "faktur, lewat jatuh tempo"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Terisolasi"
 
@@ -11209,6 +11223,7 @@ msgstr "Anggota dapat membuat bot"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Memori"
 
@@ -11235,6 +11250,7 @@ msgstr "Sebutan"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Hanya sebutan"
 
@@ -12641,6 +12657,7 @@ msgstr "Koneksi OAuth gagal"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12668,6 +12685,7 @@ msgstr "Komentar lama"
 msgid "Older events"
 msgstr "Event lebih lama"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Aktif"
@@ -13186,6 +13204,7 @@ msgstr "Output"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Komputer sendiri"
 
@@ -14129,6 +14148,7 @@ msgstr "Baca pengingat?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Bacakan balasan"
 
@@ -14149,6 +14169,10 @@ msgstr "Baca, balas, dan setujui percakapan email bot Anda"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Pembacaan"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Yang dibaca di obrolan tim"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14858,6 +14882,7 @@ msgstr "Balasan dibatalkan"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Balas dengan pesan singkat"
 
@@ -16383,6 +16408,7 @@ msgstr "Bagikan, siapa saja yang memiliki tautan dapat melihat"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Dibagikan"
@@ -17600,6 +17626,11 @@ msgstr "Pengajaran sedang berlangsung. Berhenti mengajari sebelum mengirim pesan
 msgid "Team"
 msgstr "Tim"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Aturan obrolan tim"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Komputer Tim"
@@ -19592,6 +19623,7 @@ msgstr "Terlihat oleh bot"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Suara"
 

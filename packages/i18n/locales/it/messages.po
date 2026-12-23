@@ -1407,6 +1407,7 @@ msgid "Account"
 msgstr "Account"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Predefinito dell'account"
 
@@ -2888,6 +2889,7 @@ msgid "Avatar"
 msgstr "Avatar"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Avatar"
 
@@ -3797,6 +3799,11 @@ msgstr "Cambia"
 msgid "Change {0}"
 msgstr "Cambia {0}"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Modificare le impostazioni del bot “{0}”?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "Cambia {name}"
@@ -4556,6 +4563,7 @@ msgstr "Scrivi"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Computer"
 
@@ -7441,6 +7449,7 @@ msgstr "Ogni giorno"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Controlli giornalieri sul lavoro non completato"
 
@@ -7941,6 +7950,7 @@ msgid "Didn't catch that."
 msgstr "Non ho capito."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Disattiva uno strumento"
 
@@ -8716,6 +8726,7 @@ msgstr "Ogni ora al minuto :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Ogni messaggio"
 
@@ -9290,6 +9301,7 @@ msgid "Get an email address"
 msgstr "Ottieni un indirizzo email"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Ricevi una notifica quando questo Bot finisce o richiede un intervento"
 
@@ -9707,6 +9719,7 @@ msgstr "Ogni quanto"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Come lo vedono gli altri bot"
 
@@ -10139,6 +10152,7 @@ msgid "invoice, past due"
 msgstr "fattura scaduta"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Isolato"
 
@@ -11209,6 +11223,7 @@ msgstr "I membri possono creare bot"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Memoria"
 
@@ -11235,6 +11250,7 @@ msgstr "Menzioni"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Solo menzioni"
 
@@ -12641,6 +12657,7 @@ msgstr "Connessione OAuth non riuscita"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12668,6 +12685,7 @@ msgstr "Commenti meno recenti"
 msgid "Older events"
 msgstr "Eventi meno recenti"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Attivato"
@@ -13186,6 +13204,7 @@ msgstr "Output"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Proprio computer"
 
@@ -14129,6 +14148,7 @@ msgstr "Leggere i promemoria?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Leggi le risposte ad alta voce"
 
@@ -14149,6 +14169,10 @@ msgstr "Leggi le conversazioni email dei tuoi bot, rispondi e approvale"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Letture"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Cosa legge nelle chat del team"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14858,6 +14882,7 @@ msgstr "Risposta annullata"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Rispondi con messaggi brevi"
 
@@ -16383,6 +16408,7 @@ msgstr "Condividi, chiunque abbia il link può visualizzare"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Condiviso"
@@ -17600,6 +17626,11 @@ msgstr "Insegnamento in corso. Interrompi l'insegnamento prima di inviare un nuo
 msgid "Team"
 msgstr "Team"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Regole per le chat del team"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Computer del team"
@@ -19592,6 +19623,7 @@ msgstr "Visibile al bot"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Voce"
 

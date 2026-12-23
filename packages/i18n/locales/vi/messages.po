@@ -1413,6 +1413,7 @@ msgid "Account"
 msgstr "Tài khoản"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Mặc định tài khoản"
 
@@ -2894,6 +2895,7 @@ msgid "Avatar"
 msgstr "Ảnh đại diện"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Ảnh đại diện"
 
@@ -3803,6 +3805,11 @@ msgstr "Đổi"
 msgid "Change {0}"
 msgstr "Đổi {0}"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Thay đổi cài đặt của trợ lý “{0}”?"
+
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
 msgstr "Đổi {name}"
@@ -4562,6 +4569,7 @@ msgstr "Soạn thư"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Máy tính"
 
@@ -7447,6 +7455,7 @@ msgstr "Hằng ngày"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Nhắc hằng ngày về việc chưa xong"
 
@@ -7947,6 +7956,7 @@ msgid "Didn't catch that."
 msgstr "Chưa nghe rõ."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Tắt một công cụ"
 
@@ -8722,6 +8732,7 @@ msgstr "Hằng giờ vào phút :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Mọi tin nhắn"
 
@@ -9296,6 +9307,7 @@ msgid "Get an email address"
 msgstr "Lấy địa chỉ email"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Nhận thông báo khi trợ lý này xong việc hoặc cần bạn nhập thêm"
 
@@ -9713,6 +9725,7 @@ msgstr "Tần suất"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Các trợ lý khác thấy nó thế nào"
 
@@ -10145,6 +10158,7 @@ msgid "invoice, past due"
 msgstr "hoá đơn, quá hạn"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Tách biệt"
 
@@ -11215,6 +11229,7 @@ msgstr "Thành viên có thể tạo trợ lý"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Bộ nhớ"
 
@@ -11241,6 +11256,7 @@ msgstr "Lượt nhắc"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Chỉ khi được nhắc"
 
@@ -12647,6 +12663,7 @@ msgstr "Kết nối OAuth thất bại"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12674,6 +12691,7 @@ msgstr "Bình luận cũ hơn"
 msgid "Older events"
 msgstr "Sự kiện cũ hơn"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Bật"
@@ -13192,6 +13210,7 @@ msgstr "Đầu ra"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Máy tính riêng"
 
@@ -14135,6 +14154,7 @@ msgstr "Đọc lời nhắc?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Đọc to câu trả lời"
 
@@ -14155,6 +14175,10 @@ msgstr "Đọc, trả lời và phê duyệt các cuộc trò chuyện qua email
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Lượt đọc"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Tin nhắn được đọc trong hội thoại nhóm"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14864,6 +14888,7 @@ msgstr "Đã huỷ trả lời"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Trả lời bằng tin nhắn ngắn"
 
@@ -16389,6 +16414,7 @@ msgstr "Chia sẻ, ai có link đều xem được"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Đã chia sẻ"
@@ -17606,6 +17632,11 @@ msgstr "Đang dạy. Hãy dừng dạy trước khi gửi tin nhắn mới."
 msgid "Team"
 msgstr "Nhóm"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Quy tắc cho hội thoại nhóm"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Máy tính nhóm"
@@ -19598,6 +19629,7 @@ msgstr "Trợ lý xem được"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Giọng nói"
 
