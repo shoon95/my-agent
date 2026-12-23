@@ -122,7 +122,7 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
         const next = await askBot(of, schedule(), quiet);
         expect(JSON.stringify(model.requests.at(-1))).toContain(QUOTE);
         await rpc("threads/stop", to);
-        await rpc("threads/clear", to);
+        if (!("sideThreadId" in to)) await rpc("threads/clear", to);
         return next.status === "waiting_input";
       };
       /** Runs the turn's one approved action. */
