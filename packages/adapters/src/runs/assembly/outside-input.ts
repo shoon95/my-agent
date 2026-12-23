@@ -1,6 +1,5 @@
 import {
   blocksToAgentHistoryText,
-  botMessageContext,
   containsOutsideText,
   HELPER_RESULT_TRIGGER,
   isDeliveryMessage,
@@ -37,15 +36,13 @@ function wakesWithOutsideText(trigger: string, text: string): boolean {
   );
 }
 
-/** Which of the messages a bot wrote came after its run read outside content. */
+/** Whether a bot wrote any of these messages after its run read outside content. */
 async function sentAfterReading(
   prisma: Pick<PrismaClient, "message">,
-  where: { runId: string } | { threadId: string } | { id: string } | { id: { in: string[] } },
-): Promise<string[]> {
-  const sent = await prisma.message.findMany({ where, select: { id: true, toolHistory: true } });
-  return sent
-    .filter(({ toolHistory }) => parsedToolHistory(toolHistory)?.readOutside)
-    .map(({ id }) => id);
+  where: { runId: string } | { threadId: string } | { id: string },
+): Promise<boolean> {
+  const sent = await prisma.message.findMany({ where, select: { toolHistory: true } });
+  return sent.some(({ toolHistory }) => parsedToolHistory(toolHistory)?.readOutside);
 }
 
 /**
@@ -61,16 +58,16 @@ export async function inputIsOutside(
 ): Promise<boolean> {
   if (wakesWithOutsideText(run.trigger, prompt)) return true;
   if (run.trigger === HELPER_RESULT_TRIGGER && run.delegatedFromRunId)
-    return (await sentAfterReading(prisma, { runId: run.delegatedFromRunId })).length > 0;
+    return sentAfterReading(prisma, { runId: run.delegatedFromRunId });
   // A new bot's chat holds only its first task, which this run takes as its prompt.
-  if (run.trigger === "spawn")
-    return (await sentAfterReading(prisma, { threadId: run.threadId })).length > 0;
+  if (run.trigger === "spawn") return sentAfterReading(prisma, { threadId: run.threadId });
   // Only an agent in another Space sends without naming the message in its own chat.
   if (peer && !peer.returnToMessageId) return true;
-  // A group handoff starts the next bot's follow-up from the message that hands over.
-  const sentAs =
-    peer?.returnToMessageId ?? (run.trigger === "follow_up" ? run.sourceMessageId : undefined);
-  return sentAs ? (await sentAfterReading(prisma, { id: sentAs })).length > 0 : false;
+  // The message received, which outlives the chat it was sent from. A group handoff starts the
+  // next bot's follow-up from the message that hands over.
+  return (peer || run.trigger === "follow_up") && run.sourceMessageId
+    ? sentAfterReading(prisma, { id: run.sourceMessageId })
+    : false;
 }
 
 /**
@@ -79,7 +76,7 @@ export async function inputIsOutside(
  * turns even when the turn they started said nothing.
  */
 export async function outsideWakeMessages(
-  prisma: Pick<PrismaClient, "message" | "run"> & Parameters<typeof teamChatMessagesFromOthers>[0],
+  prisma: Pick<PrismaClient, "run"> & Parameters<typeof teamChatMessagesFromOthers>[0],
   messages: ReadonlyArray<{ id: string; role: string; blocks: unknown }>,
   externalConversationId: string | null,
 ): Promise<Set<string>> {
@@ -87,10 +84,6 @@ export async function outsideWakeMessages(
     .filter(({ role }) => role === "user")
     .map((message) => ({ id: message.id, blocks: storedMessageBlocks(message) }));
   const delivered = received.filter(({ blocks }) => isDeliveryMessage(blocks));
-  const told = received.flatMap(({ id, blocks }) => {
-    const sentAs = botMessageContext(blocks)?.returnToMessageId;
-    return sentAs ? [{ id, sentAs }] : [];
-  });
   const elsewhere = received.filter(({ blocks }) =>
     blocks.some(
       (block) =>
@@ -111,14 +104,10 @@ export async function outsideWakeMessages(
         select: { sourceMessageId: true },
       })
     : [];
-  const read = told.length
-    ? await sentAfterReading(prisma, { id: { in: told.map(({ sentAs }) => sentAs) } })
-    : [];
   const outside = received.filter(({ id, blocks }) => {
     const scheduled = schedules.some((run) => run.sourceMessageId === id);
     const trigger = !isDeliveryMessage(blocks) ? "user" : scheduled ? "routine" : "webhook";
     return wakesWithOutsideText(trigger, blocksToAgentHistoryText(blocks));
   });
-  const relayed = told.filter(({ sentAs }) => read.includes(sentAs));
-  return new Set([...[...outside, ...relayed, ...elsewhere].map(({ id }) => id), ...guests]);
+  return new Set([...[...outside, ...elsewhere].map(({ id }) => id), ...guests]);
 }

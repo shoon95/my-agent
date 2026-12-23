@@ -48,7 +48,7 @@ describe("inputIsOutside", () => {
     await expect(read.check("spawn")).resolves.toBe(true);
     expect(read.findMany.mock.calls.map(([query]) => query.where)).toEqual([
       { runId: "helper-run" },
-      { id: "sent-1" },
+      { id: "source-1" },
       { id: "source-1" },
       { threadId: "chat-1" },
     ]);
@@ -63,6 +63,7 @@ describe("inputIsOutside", () => {
   });
 });
 
+// A bot's message in this Space carries its own mark, as a reply does.
 it("marks the messages that woke the bot by the same rule", async () => {
   const text = (value: string) => ({ kind: "text", text: value });
   const sender = { fromBotId: "bot-2", fromBotName: "Relay", hop: 1 };
@@ -73,8 +74,7 @@ it("marks the messages that woke the bot by the same rule", async () => {
     { id: "webhook", role: "user", blocks: [{ kind: "delivery" }, text("New issue")] },
     { id: "schedule", role: "user", blocks: [{ kind: "delivery" }, text("Tell me.")] },
     { id: "watch", role: "user", blocks: [{ kind: "delivery" }, text(ROUTINE_APP_DATA_NOTE)] },
-    { id: "told", role: "user", blocks: [{ ...told, returnToMessageId: "read" }] },
-    { id: "told-own", role: "user", blocks: [{ ...told, returnToMessageId: "own" }] },
+    { id: "told", role: "user", blocks: [{ ...told, returnToMessageId: "sent-1" }] },
     { id: "told-elsewhere", role: "user", blocks: [told] },
     { id: "channel", role: "user", blocks: [{ kind: "channel_message", ...channel }] },
     { id: "guest", role: "user", blocks: [text("Hi from Slack.")] },
@@ -82,11 +82,8 @@ it("marks the messages that woke the bot by the same rule", async () => {
     { id: "owner", role: "user", blocks: [text("Hello.")] },
   ];
   const schedules = [{ sourceMessageId: "schedule" }, { sourceMessageId: "watch" }];
-  const sentAs = { read: READ, own: null };
-  const rows = Object.entries(sentAs).map(([id, toolHistory]) => ({ id, toolHistory }));
   const prisma = {
     run: { findMany: async () => schedules },
-    message: { findMany: async () => rows },
     externalConversation: { findUnique: async () => ({ userId: "user-1", botId: "bot-1" }) },
     externalMessage: {
       findMany: async () => [
@@ -97,7 +94,7 @@ it("marks the messages that woke the bot by the same rule", async () => {
     messagingInstallation: { findUnique: async () => null },
     messagingIdentity: { findMany: async () => [{ address: "U1" }] },
   };
-  const always = ["webhook", "watch", "told", "told-elsewhere", "channel", "shared"];
+  const always = ["webhook", "watch", "told-elsewhere", "channel", "shared"];
   await expect(outsideWakeMessages(prisma as never, messages, null)).resolves.toEqual(
     new Set(always),
   );

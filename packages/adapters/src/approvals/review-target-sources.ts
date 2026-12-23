@@ -180,6 +180,12 @@ export function taskPromptIsOutside(
   );
 }
 
+const unquoted = (text: string) =>
+  text.replace(/\\(?:u[0-9a-f]{4}|(.))/g, (_, char = "n") => ("bfnrt".includes(char) ? " " : char));
+
+/** The text of a prompt whose notes are JSON quoted in JSON: `\\n` must not put an n before a name. */
+export const promptNotesText = (content: unknown) => unquoted(unquoted(outsideTextOf(content)));
+
 /** Adds newly read outside text to what a run keeps, dropping the oldest past the cap. */
 export function appendOutsideText(kept: string, content: unknown): string {
   const text = outsideTextOf(content);

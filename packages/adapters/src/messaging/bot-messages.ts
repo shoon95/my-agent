@@ -469,6 +469,7 @@ export async function messageBot(
           replyToMessageId,
           clientNonce: deliveryKey,
           markUnread,
+          readOutside: relaysOutside(deps, run.id),
         });
         let nextRunId: string | undefined;
         if (!stopUpdateLoop) {

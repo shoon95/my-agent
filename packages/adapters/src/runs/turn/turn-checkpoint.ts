@@ -62,6 +62,7 @@ export interface TurnCheckpoint {
   ownInstructionsBaseline?: string;
   /** The run lease's, for the messages the resumed turn writes. */
   readOutside?: true;
+  notesInPrompt?: true;
   /** Executor-assigned occurrences include canonical arguments and the paused call. */
   effectOccurrences?: Array<{ executionId: string; fingerprint: string; occurrence: number }>;
   /** Tool calls the turn made before it was saved; the resumed turn counts on from here. */

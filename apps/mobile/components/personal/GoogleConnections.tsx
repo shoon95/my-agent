@@ -27,34 +27,39 @@ import { useScreenQuery } from "../../lib/query/screen-query";
 import { PluginIcon } from "../integrations/plugin-icon";
 import { NativeActionButton } from "../native/native-action-button";
 
+const accountsOf = (servers: McpServer[] | undefined, url: string) =>
+  (servers ?? []).filter((server) => server.endpoint === url && !server.organization);
+const connectedIn = (accounts: McpServer[]) =>
+  accounts.filter((server) => server.enabled && server.oauthStatus === "connected").length;
+
 function MailReview({
   botId,
   spaceId,
   name,
-  connected,
   reviews,
   blocksMain,
-  several,
 }: {
   botId: string;
   spaceId?: string;
   name: string;
-  connected: boolean;
   reviews: { ready: boolean; failed: boolean };
   /** This bot still runs the check, so the person's main bot cannot start its own. */
   blocksMain: boolean;
-  /** 메일이나 캘린더에 연결한 계정이 둘 이상이다. */
-  several: boolean;
 }) {
   const c = useMobileTokens();
   const routines = useScreenQuery(rpcQuery("routines/list", { botId }, spaceId));
+  // 연결한 계정은 공간마다 다르다. 이 화면이 아니라 확인하는 봇이 있는 공간의 것을 센다.
+  const servers = useScreenQuery(rpcQuery("mcp/servers/list", undefined, spaceId)).data;
+  const counts = personalGoogle
+    .filter((preset) => preset.id !== "google-drive")
+    .map((preset) => connectedIn(accountsOf(servers, preset.url)));
+  const connected = counts.some((count) => count > 0);
   const saved = routines.data?.find(
     (item) =>
       isMyMailReview(item) &&
       (item.prompt === mailReviewPrompt || item.prompt === singleAccountMailReviewPrompt),
   );
-  // 남이 켠 작업은 켜고 끌 수만 있다. 문구까지 보내면 서버가 통째로 거절한다.
-  const old = saved && saved.editable !== false && saved.prompt !== mailReviewPrompt;
+  const old = saved && saved.prompt !== mailReviewPrompt;
   // The bot that runs the check may be in another Space.
   const target = spaceId ? ({ scope: "space", spaceId } as const) : undefined;
   const toggle = useSave({
@@ -94,6 +99,7 @@ function MailReview({
       send("routines/update", { routineId, prompt: mailReviewPrompt }),
     onSaved: () => refreshRpcQueries("routines/list"),
   });
+  const several = counts.some((count) => count > 1);
   const outdated = several && old && saved.active ? saved.id : undefined;
   const { run } = renew;
   const renewed = useRef("");
@@ -127,8 +133,8 @@ function MailReview({
             toggle.pending ||
             !routines.isSuccess ||
             routines.isFetching ||
-            !reviews.ready ||
-            (!saved?.active && !connected)
+            // 다른 공간을 읽지 못해도 켜 둔 것은 끌 수 있다.
+            (!saved?.active && (!reviews.ready || !connected))
           }
           onPress={() => {
             if (saved?.active) return toggle.run();
@@ -293,17 +299,16 @@ export function GoogleConnections() {
     onFailed: () => refreshRpcQueries("mcp/servers/list"),
   });
   const rows = personalGoogle.map((preset) => {
-    const accounts = (list.data ?? [])
-      .filter((r) => r.endpoint === preset.url && !r.organization)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const accounts = accountsOf(list.data, preset.url).sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
     return {
       preset,
       accounts,
-      connected: accounts.filter((r) => r.enabled && r.oauthStatus === "connected").length,
+      connected: connectedIn(accounts),
       parent: accounts.find((r) => r.enabled && mcpServerTakesAccounts(r, spaceId)),
     };
   });
-  const reviewed = rows.filter(({ preset }) => preset.id !== "google-drive");
   const busy = connect.pending || list.isFetching;
   const status = (server?: McpServer) => {
     const connected = server?.oauthStatus === "connected";
@@ -440,8 +445,6 @@ export function GoogleConnections() {
           name={bot.name}
           reviews={reviews}
           blocksMain={reviews.running.length > 0 && Boolean(mainId) && bot.id !== mainId}
-          connected={reviewed.some((row) => row.connected > 0)}
-          several={reviewed.some((row) => row.connected > 1)}
         />
       ))}
       <NativeActionButton

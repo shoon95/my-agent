@@ -60,6 +60,7 @@ export async function personalContext(
     const { data, guidance } = context;
     if (!data) return { guidance };
     await markReadOutsideContent(turn.ctx, data);
+    turn.ctx.state.notesInPrompt = true;
     return { guidance, notes: JSON.stringify(redactConnectorPayload(data, secrets)) };
   } catch (error) {
     // A parse error quotes the reply, which is private, so only the kind of failure is logged.
