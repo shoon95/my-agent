@@ -29,6 +29,7 @@ import {
   pruneExpiredNativeCalendarRequests,
   requestNativeCalendar,
 } from "./native-calendar.js";
+import { recoverNativeWrite } from "./recover-native-write.js";
 import { calendarTool } from "./run-calendar-tool.js";
 
 const url = process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL;
@@ -538,6 +539,43 @@ describe.skipIf(!url)("native device execution", () => {
       await settled;
     }
   }, 20_000);
+
+  it("finds the event a device saved when the run stopped before hearing of it", async () => {
+    const record = await run();
+    const { userId, spaceId, botId, threadId } = identity;
+    const origin = { userId, spaceId, sessionId, deviceDigest };
+    const { action: name, input: args } = operation;
+    const effectKey = toolEffectIdempotencyKey(record.id, name, args, 0);
+    const call = { name, args, effectKey, finish: async (value: unknown) => value } as never;
+    const signal = new AbortController();
+    const ctx = {
+      run: record,
+      deps: { prisma: db.prisma, events },
+      workerId: lease.owner,
+      fence: lease.fence,
+      state: {},
+      trust: { receivedOutsideMessage: async () => false },
+      context: { signal: signal.signal },
+    } as unknown as RunContext;
+    try {
+      await runAsTenant(origin, async () => {
+        const asked = calendarTool(ctx, call);
+        const id = await vi.waitFor(async () => {
+          const [row] = await pendingNativeCalendar(db.prisma, origin, botId);
+          return row!.id;
+        });
+        const target = { id, runId: record.id, threadId };
+        await claimNativeCalendar(db.prisma, origin, target);
+        const saved = { status: "ok", data: { id: "native-event", calendar } } as const;
+        await finishNativeCalendar({ prisma: db.prisma, events }, origin, target, saved);
+        const answer = await asked;
+        expect(JSON.stringify(answer)).toContain("native-event");
+        expect(await recoverNativeWrite(ctx, call)).toEqual(answer);
+      });
+    } finally {
+      signal.abort();
+    }
+  });
 
   it("saves the calendar names a device gave with the run that asked, and with no other", async () => {
     const { userId, spaceId, botId, threadId } = identity;
