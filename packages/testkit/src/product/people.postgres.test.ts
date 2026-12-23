@@ -209,10 +209,20 @@ describePeople("people", () => {
   });
 
   it("keeps an invite unused when the two are already connected", async () => {
-    await connect(ann, bea);
+    const first = await invite(ann);
     const code = await invite(ann);
-    expect((await accept(bea, code)).status).toBe(200);
-    expect(await list(bea)).toMatchObject([{ state: "connected" }]);
+    // 폰은 붙여 넣은 글에서 43자인 것을 초대로 본다.
+    expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const already = async (who: Person, sent: string) =>
+      (await call(who, "people/accept", { code: sent, ...settings("Unsaved") })).already;
+    expect(JSON.parse((await accept(bea, first)).text)).toEqual({
+      json: { ok: true, already: null },
+    });
+    expect(await already(bea, code)).toBe("waiting");
+    expect(await already(ann, await invite(bea))).toBe("needs_confirm");
+    await call(ann, "people/confirm", { id: await onlyId(ann), ...settings("Theirs") });
+    expect(await already(bea, code)).toBe("connected");
+    expect(await list(bea)).toMatchObject([{ state: "connected", settings: { label: "Mine" } }]);
     expect((await accept(cee, code)).status).toBe(200);
   });
 

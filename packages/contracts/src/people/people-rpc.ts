@@ -24,10 +24,13 @@ const PersonSettingsSchema = z.object({
 });
 export type PersonSettings = z.infer<typeof PersonSettingsSchema>;
 
+/** 이어졌거나 이어지는 중인 연결의 상태. */
+const LinkState = z.enum(["needs_confirm", "waiting", "connected"]);
+
 /** 상대에 대해 싣는 것은 계정 이름뿐이다. 메일 주소와 사용자 번호는 넣지 않는다. */
 const PersonConnectionSchema = z.object({
   id: Id,
-  state: z.enum(["needs_confirm", "waiting", "connected", "blocked"]),
+  state: z.enum([...LinkState.options, "blocked"]),
   /** 계정 이름. 보여 줄 이름이 없으면 비어 있고, 차단한 뒤에는 차단할 때 알던 이름이다. */
   name: z.string(),
   settings: PersonSettingsSchema.extend({
@@ -47,8 +50,13 @@ export const peopleRpc = {
     list: oc.output(z.array(PersonConnectionSchema)),
     invite: oc.output(z.object({ code: z.string(), expiresAt: z.string() })),
     previewInvite: oc.input(Code).output(z.object({ name: z.string() })),
-    /** 초대한 사람이 confirm을 눌러야 이어진다. */
-    accept: oc.input(PersonSettingsSchema.extend(Code.shape)).output(Ok),
+    /**
+     * 초대한 사람이 confirm을 눌러야 이어진다. 이미 목록에 있는 사람이면 초대도 설정도 쓰지 않고,
+     * `already`에 그 연결의 상태를 싣는다.
+     */
+    accept: oc
+      .input(PersonSettingsSchema.extend(Code.shape))
+      .output(Ok.extend({ already: LinkState.nullable() })),
     confirm: oc.input(PersonSettingsSchema.extend(Connection.shape)).output(Ok),
     update: oc.input(PersonSettingsSchema.extend(Connection.shape)).output(Ok),
     /** 내 열린 초대도 모두 취소된다. 상대에게는 끊긴 것과 차단된 것이 같게 보인다. */

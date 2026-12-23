@@ -26,8 +26,8 @@ export function peopleRoutes(ctx: RouterContext) {
         previewPersonInvite(prisma, context.actor.userId, input.code),
       ),
       accept: authed.people.accept.handler(async ({ context, input }) => {
-        await acceptPersonInvite(prisma, context.actor, input.code, input);
-        return ok;
+        const already = await acceptPersonInvite(prisma, context.actor, input.code, input);
+        return { ...ok, already };
       }),
       confirm: authed.people.confirm.handler(async ({ context, input }) => {
         await confirmPersonLink(prisma, context.actor, input.id, input);
