@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { createRouterClient } from "@orpc/server";
+import { LocalArtifactStore } from "@rakazo/adapters";
 import type { MessageBlock } from "@rakazo/contracts";
 import { BACKGROUND_HELPER_TRIGGER } from "@rakazo/core";
 import { createSealedBoxKey } from "@rakazo/core/node/sealed-box";
@@ -14,7 +18,9 @@ import {
   runAsSystem,
   runAsTenant,
 } from "@rakazo/db";
+import { Hono } from "hono";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { mountArtifactHttpRoutes } from "../content/artifact-routes.js";
 import { createOwnedArtifact } from "../content/artifacts.js";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
@@ -24,6 +30,9 @@ import { resolveThreadTarget } from "./thread-target.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const enabled = process.env.VERIFY_DATABASE === "1" && Boolean(databaseUrl);
+
+const DOT_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
   let prisma: PrismaClient;
@@ -58,15 +67,19 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     await system.user.deleteMany({ where: { id: userId } });
   });
 
-  const signIn = () => {
+  const signIn = (artifacts?: LocalArtifactStore) => {
     const { userId, spaceId } = identity;
     const actor = { userId, spaceId, email: "btw@example.test", isDeploymentOwner: false };
-    const router = createRouter({
+    const deps = {
       prisma,
+      artifacts,
       env: { webOrigin: "http://localhost:5173", defaultProvider: "fake", defaultModel: "fake" },
       events: { notify: async () => {} },
-    } as unknown as RouterDeps);
-    return { actor, threads: createRouterClient(router, { context: { actor } }).threads };
+    } as unknown as RouterDeps;
+    const client = createRouterClient(createRouter(deps), { context: { actor } });
+    const app = new Hono();
+    mountArtifactHttpRoutes(app, deps, async () => actor, deps.env as never);
+    return { actor, app, threads: client.threads, artifacts: client.artifacts };
   };
 
   it("isolates side messages and deletes them with their anchor", async () => {
@@ -163,6 +176,81 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(cleared.cancelledRunIds).toHaveLength(1);
     expect(await system.thread.findUnique({ where: { id: side.id } })).toBeNull();
     expect(await system.message.count({ where: { threadId: side.id } })).toBe(0);
+  });
+
+  it("takes files in the person's own side chat only, and none in a temporary chat", async () => {
+    const { userId, spaceId, botId, threadId } = identity;
+    const root = await mkdtemp(path.join(tmpdir(), "side-chat-files-"));
+    try {
+      const anchor = await system.message.create({
+        data: { threadId, seq: 0, role: "bot", botId, blocks: [{ kind: "text", text: "Draft." }] },
+      });
+      const { app, threads, artifacts } = signIn(new LocalArtifactStore(root));
+      const open = async () =>
+        (await threads.startSideChat({ botId, messageId: anchor.id, clientNonce: randomUUID() }))
+          .id;
+      const create = async (expectedThreadId: string) => {
+        const { id } = await artifacts.create({
+          botId,
+          expectedThreadId,
+          name: "dot.png",
+          mimeType: "image/png",
+          contentBase64: DOT_PNG,
+        });
+        return id;
+      };
+      const stream = async (expectedThreadId: string) => {
+        const query = new URLSearchParams({ botId, expectedThreadId, mimeType: "text/plain" });
+        const response = await app.request(`/api/artifacts?${query}`, {
+          method: "POST",
+          headers: { "content-type": "application/octet-stream", "x-rakazo-file-name": "a.txt" },
+          body: "notes",
+        });
+        const { id } = (await response.json()) as { id?: string };
+        return id ?? response.status;
+      };
+      const side = await open();
+      const picture = await create(side);
+      const markUp = async (expectedThreadId: string) => {
+        const { id } = await artifacts.markUp({
+          botId,
+          expectedThreadId,
+          artifactId: picture,
+          marks: [{ kind: "pin", at: [0.5, 0.5] }],
+          clientNonce: randomUUID(),
+        });
+        return id;
+      };
+      const made = [picture, await stream(side), await markUp(side)] as string[];
+      const rows = await system.artifact.findMany({ where: { id: { in: made } } });
+      expect(rows.map(({ memberUserId }) => memberUserId)).toEqual([userId, userId, userId]);
+
+      const temporary = await open();
+      await system.thread.update({
+        where: { id: temporary },
+        data: { temporaryUntil: new Date(Date.now() + 60_000) },
+      });
+      const others = await open();
+      const otherId = randomUUID();
+      await system.user.create({
+        data: { id: otherId, name: "Other", email: `${otherId}@example.test` },
+      });
+      await system.thread.update({ where: { id: others }, data: { memberUserId: otherId } });
+      const moved = { code: "CHAT_MOVED" };
+      for (const chat of [temporary, others]) {
+        await expect(create(chat)).rejects.toMatchObject(moved);
+        await expect(markUp(chat)).rejects.toMatchObject(moved);
+        expect(await stream(chat)).toBe(409);
+      }
+      // With private chats, a file for the temporary chat would pass for the person's own.
+      await system.bot.update({ where: { id: botId }, data: { conversationMode: "private" } });
+      expect(await stream(temporary)).toBe(409);
+      await expect(create(temporary)).rejects.toMatchObject(moved);
+      await system.user.delete({ where: { id: otherId } });
+      expect(await system.artifact.count({ where: { spaceId } })).toBe(made.length);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("answers a question and stops a helper from the side chat their cards are in", async () => {
