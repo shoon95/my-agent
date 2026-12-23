@@ -2257,6 +2257,7 @@ msgid "Always open {site}"
 msgstr "Toujours ouvrir {site}"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Amount"
@@ -5977,6 +5978,10 @@ msgstr "Impossible d'ouvrir les paramètres de sécurité. Réessayez."
 msgid "Could not open the bot"
 msgstr "Impossible d'ouvrir le bot"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not open the product page"
+msgstr "Impossible d'ouvrir la page du produit"
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not open the sign-in page. Try again."
 msgstr "Impossible d'ouvrir la page de connexion. Réessayez."
@@ -6058,6 +6063,10 @@ msgstr "Impossible d'atteindre le serveur"
 #: apps/web/src/pages/model-settings/use-model-connection-form.ts
 msgid "Could not reach this model server"
 msgstr "Impossible de joindre ce serveur de modèles"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not read a price on the page"
+msgstr "Impossible de lire un prix sur la page"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Could not read the server update status"
@@ -8388,6 +8397,7 @@ msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Saisissez un nombre entier de 1 à 1000 pour la limite d'images."
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/lib/routines/watch-price.ts
 msgid "Enter an amount"
 msgstr "Saisissez un montant"
 
@@ -10154,7 +10164,9 @@ msgstr "Collage volumineux"
 msgid "Large text pasted inline"
 msgstr "Texte volumineux collé dans le message"
 
+#. placeholder {0}: seenPrice(watchState, watch.maxPrice.currency)
 #. placeholder {0}: state.detail
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: {0}"
 msgstr "Dernière vérification {checkedAt} : {0}"
@@ -12870,6 +12882,7 @@ msgid "Other model…"
 msgstr "Autre modèle…"
 
 #: apps/mobile/components/thread/products-block.tsx
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Out of stock"
@@ -17357,6 +17370,10 @@ msgstr "Le propriétaire a peut-être désactivé son lien ou l'a supprimée."
 msgid "The page and selected comment are sent to draft a revision."
 msgstr "La page et le commentaire sélectionné sont envoyés pour rédiger une révision."
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "The page only shows a price in {currency}, so it could not be compared"
+msgstr "La page n'affiche qu'un prix en {currency}, la comparaison est donc impossible"
+
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The provider couldn't serve the model selected for this bot."
 msgstr "Le fournisseur n'a pas pu servir le modèle sélectionné pour ce bot."
@@ -17869,6 +17886,10 @@ msgstr "Cette requête est trop volumineuse pour le modèle. Envoyez moins de co
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "Ce lien de réinitialisation est invalide ou a expiré"
+
+#: apps/mobile/lib/routines/watch-price.ts
+msgid "This routine changed. Close this and check it."
+msgstr "Cette routine a changé. Fermez ceci et vérifiez-la."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "This routine checks a connected service for new events and runs when it finds a match."
@@ -19318,6 +19339,10 @@ msgstr "Quand le bot a terminé ou attend une réponse"
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "When something changes"
 msgstr "Quand quelque chose change"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "When the price is {price} or less"
+msgstr "Quand le prix est de {price} ou moins"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx

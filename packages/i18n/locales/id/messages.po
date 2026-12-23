@@ -2251,6 +2251,7 @@ msgid "Always open {site}"
 msgstr "Selalu buka {site}"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Amount"
@@ -5971,6 +5972,10 @@ msgstr "Tidak dapat membuka pengaturan keamanan. Coba lagi."
 msgid "Could not open the bot"
 msgstr "Tidak dapat membuka bot"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not open the product page"
+msgstr "Tidak dapat membuka halaman produk"
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not open the sign-in page. Try again."
 msgstr "Tidak dapat membuka halaman masuk. Coba lagi."
@@ -6052,6 +6057,10 @@ msgstr "Tidak dapat menjangkau server"
 #: apps/web/src/pages/model-settings/use-model-connection-form.ts
 msgid "Could not reach this model server"
 msgstr "Tidak dapat menjangkau server model ini"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not read a price on the page"
+msgstr "Tidak dapat membaca harga di halaman"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Could not read the server update status"
@@ -8382,6 +8391,7 @@ msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Masukkan bilangan bulat dari 1 hingga 1000 untuk batas gambar."
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/lib/routines/watch-price.ts
 msgid "Enter an amount"
 msgstr "Masukkan jumlah"
 
@@ -10148,7 +10158,9 @@ msgstr "Tempelan besar"
 msgid "Large text pasted inline"
 msgstr "Teks besar ditempel sebaris"
 
+#. placeholder {0}: seenPrice(watchState, watch.maxPrice.currency)
 #. placeholder {0}: state.detail
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: {0}"
 msgstr "Pemeriksaan terakhir {checkedAt}: {0}"
@@ -12864,6 +12876,7 @@ msgid "Other model…"
 msgstr "Model lainnya…"
 
 #: apps/mobile/components/thread/products-block.tsx
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Out of stock"
@@ -17351,6 +17364,10 @@ msgstr "Pemiliknya mungkin telah menonaktifkan tautannya atau menghapusnya."
 msgid "The page and selected comment are sent to draft a revision."
 msgstr "Halaman dan komentar yang dipilih dikirim untuk menyusun draf revisi."
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "The page only shows a price in {currency}, so it could not be compared"
+msgstr "Halaman hanya menampilkan harga dalam {currency}, jadi tidak dapat dibandingkan"
+
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The provider couldn't serve the model selected for this bot."
 msgstr "Penyedia tidak dapat melayani model yang dipilih untuk bot ini."
@@ -17863,6 +17880,10 @@ msgstr "Permintaan ini terlalu besar untuk model. Kirim lebih sedikit konten ata
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "Tautan pengaturan ulang ini tidak valid atau sudah kedaluwarsa"
+
+#: apps/mobile/lib/routines/watch-price.ts
+msgid "This routine changed. Close this and check it."
+msgstr "Rutinitas ini berubah. Tutup ini dan periksa."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "This routine checks a connected service for new events and runs when it finds a match."
@@ -19312,6 +19333,10 @@ msgstr "Saat selesai atau memerlukan masukan"
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "When something changes"
 msgstr "Saat ada perubahan"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "When the price is {price} or less"
+msgstr "Saat harganya {price} atau kurang"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx

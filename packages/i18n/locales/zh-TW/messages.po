@@ -2258,6 +2258,7 @@ msgid "Always open {site}"
 msgstr "一律開啟 {site}"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Amount"
@@ -5978,6 +5979,10 @@ msgstr "無法開啟安全性設定。請再試一次。"
 msgid "Could not open the bot"
 msgstr "無法開啟機器人"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not open the product page"
+msgstr "無法開啟商品頁面"
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not open the sign-in page. Try again."
 msgstr "無法開啟登入頁面。請再試一次。"
@@ -6059,6 +6064,10 @@ msgstr "無法連線伺服器"
 #: apps/web/src/pages/model-settings/use-model-connection-form.ts
 msgid "Could not reach this model server"
 msgstr "無法連線到此模型伺服器"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not read a price on the page"
+msgstr "無法讀取頁面上的價格"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Could not read the server update status"
@@ -8389,6 +8398,7 @@ msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "請輸入 1 到 1000 之間的整數作為影像限制。"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/lib/routines/watch-price.ts
 msgid "Enter an amount"
 msgstr "請輸入金額"
 
@@ -10155,7 +10165,9 @@ msgstr "大量貼上"
 msgid "Large text pasted inline"
 msgstr "已在內文中貼上大量文字"
 
+#. placeholder {0}: seenPrice(watchState, watch.maxPrice.currency)
 #. placeholder {0}: state.detail
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: {0}"
 msgstr "上次檢查 {checkedAt}：{0}"
@@ -12871,6 +12883,7 @@ msgid "Other model…"
 msgstr "其他模型…"
 
 #: apps/mobile/components/thread/products-block.tsx
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Out of stock"
@@ -17358,6 +17371,10 @@ msgstr "擁有者可能已關閉連結或刪除了它。"
 msgid "The page and selected comment are sent to draft a revision."
 msgstr "將傳送頁面和所選留言，用於草擬修訂。"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "The page only shows a price in {currency}, so it could not be compared"
+msgstr "頁面只顯示 {currency} 價格，因此無法比較"
+
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The provider couldn't serve the model selected for this bot."
 msgstr "供應商無法提供為此機器人選擇的模型。"
@@ -17870,6 +17887,10 @@ msgstr "此請求對模型來說過大。請減少傳送的內容，或選擇上
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "此重設連結無效或已過期"
+
+#: apps/mobile/lib/routines/watch-price.ts
+msgid "This routine changed. Close this and check it."
+msgstr "此例行任務已變更。請關閉後查看。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "This routine checks a connected service for new events and runs when it finds a match."
@@ -19319,6 +19340,10 @@ msgstr "完成任務或需要輸入時"
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "When something changes"
 msgstr "發生變化時"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "When the price is {price} or less"
+msgstr "價格不高於 {price} 時"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx

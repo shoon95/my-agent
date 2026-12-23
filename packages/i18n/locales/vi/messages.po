@@ -2257,6 +2257,7 @@ msgid "Always open {site}"
 msgstr "Luôn mở {site}"
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/app/routine.tsx
 #: apps/web/src/components/billing/PlanControls.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Amount"
@@ -5977,6 +5978,10 @@ msgstr "Không mở được cài đặt bảo mật. Thử lại."
 msgid "Could not open the bot"
 msgstr "Không mở được trợ lý"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not open the product page"
+msgstr "Không mở được trang sản phẩm"
+
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 msgid "Could not open the sign-in page. Try again."
 msgstr "Không mở được trang đăng nhập. Thử lại."
@@ -6058,6 +6063,10 @@ msgstr "Không kết nối được máy chủ"
 #: apps/web/src/pages/model-settings/use-model-connection-form.ts
 msgid "Could not reach this model server"
 msgstr "Không kết nối được máy chủ mô hình này"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Could not read a price on the page"
+msgstr "Không đọc được giá trên trang"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Could not read the server update status"
@@ -8388,6 +8397,7 @@ msgid "Enter a whole number from 1 to 1000 for the image limit."
 msgstr "Nhập số nguyên từ 1 đến 1000 cho giới hạn ảnh."
 
 #: apps/mobile/app/(settings)/spending-limit.tsx
+#: apps/mobile/lib/routines/watch-price.ts
 msgid "Enter an amount"
 msgstr "Nhập số tiền"
 
@@ -10154,7 +10164,9 @@ msgstr "Đoạn dán lớn"
 msgid "Large text pasted inline"
 msgstr "Đã dán đoạn văn bản lớn vào dòng"
 
+#. placeholder {0}: seenPrice(watchState, watch.maxPrice.currency)
 #. placeholder {0}: state.detail
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Last check {checkedAt}: {0}"
 msgstr "Lần kiểm tra cuối {checkedAt}: {0}"
@@ -12870,6 +12882,7 @@ msgid "Other model…"
 msgstr "Mô hình khác…"
 
 #: apps/mobile/components/thread/products-block.tsx
+#: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/shell/chat/products-block.tsx
 msgid "Out of stock"
@@ -17357,6 +17370,10 @@ msgstr "Chủ sở hữu có thể đã tắt link hoặc đã xoá nó."
 msgid "The page and selected comment are sent to draft a revision."
 msgstr "Trang và bình luận đã chọn được gửi đi để soạn bản sửa."
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "The page only shows a price in {currency}, so it could not be compared"
+msgstr "Trang chỉ có giá bằng {currency} nên không so sánh được"
+
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The provider couldn't serve the model selected for this bot."
 msgstr "Nhà cung cấp không phục vụ được mô hình đã chọn cho trợ lý này."
@@ -17869,6 +17886,10 @@ msgstr "Yêu cầu này quá lớn đối với mô hình. Hãy gửi ít nội 
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "This reset link is invalid or expired"
 msgstr "Link đặt lại này không hợp lệ hoặc đã hết hạn"
+
+#: apps/mobile/lib/routines/watch-price.ts
+msgid "This routine changed. Close this and check it."
+msgstr "Tác vụ định kỳ này đã thay đổi. Hãy đóng lại và kiểm tra."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "This routine checks a connected service for new events and runs when it finds a match."
@@ -19318,6 +19339,10 @@ msgstr "Khi nó xong việc hoặc cần bạn nhập thêm"
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "When something changes"
 msgstr "Khi có gì thay đổi"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "When the price is {price} or less"
+msgstr "Khi giá từ {price} trở xuống"
 
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
