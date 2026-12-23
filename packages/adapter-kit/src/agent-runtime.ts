@@ -194,6 +194,11 @@ export interface AgentRunRequest {
   userTriggered?: boolean;
   botId: string;
   threadId: string;
+  /**
+   * Goes up each time messages are removed from the chat: it was cleared, or its old ones expired.
+   * What a runtime kept from an earlier one may hold text the chat no longer has.
+   */
+  threadGeneration?: number;
   runId: string;
   routineId?: string | null;
   sourceMessageId?: string | null;

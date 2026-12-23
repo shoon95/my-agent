@@ -209,6 +209,7 @@ function modelTurnRequest(
     botId: bot.id,
     verbatimMcpServers,
     threadId: thread.id,
+    threadGeneration: thread.historyCompactionGeneration,
     runId,
     ...(temporaryChat ? { omitContent: true } : {}),
     userTriggered: run.trigger === "user",
