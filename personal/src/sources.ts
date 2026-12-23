@@ -249,13 +249,9 @@ export class Mailbox {
     await this.check({ action: "checkMail" }).catch(() => {});
     return true;
   }
-  private async credentials(link: Link, password?: unknown) {
+  private async credentials(link: Link, given?: string) {
     if (link.keeper === "server") return this.read();
-    return {
-      mail: link.mail,
-      password:
-        password === undefined ? await this.borrow() : appPassword(password),
-    };
+    return { mail: link.mail, password: given ?? (await this.borrow()) };
   }
   // 목록에 있는 첨부 하나를 그때 받는다. 내용과 비밀번호는 저장하지 않는다.
   // whole이면 풀지 않은 파일을 준다. 봇의 컴퓨터에서 읽을 때 쓴다.
@@ -274,7 +270,6 @@ export class Mailbox {
     if (problems[listed]) throw refuse(listed);
     if (this.busy)
       throw new Problem("메일을 확인 중이에요. 잠시 뒤 다시 물어봐 주세요.");
-    const version = this.version;
     this.busy = true;
     try {
       const opened: Opened = await runInbox(
@@ -289,7 +284,9 @@ export class Mailbox {
         // 25MB는 base64로 35MB다.
         whole ? 36_000_000 : 8_000_000,
       );
-      if (version !== this.version) throw new Problem(unlisted);
+      // 받는 사이에 메일을 지우거나 연결을 해제하면 목록에서도 빠진다.
+      if (!this.db.one("SELECT 1 FROM mail_files WHERE id=?", String(id)))
+        throw new Problem(unlisted);
       if ("problem" in opened) {
         if (opened.problem === "gone")
           this.db.write(
@@ -349,19 +346,19 @@ export class Mailbox {
       throw new Problem(
         attach ? "기존 메일 연결부터 해제하세요." : "먼저 메일을 연결하세요.",
       );
+    // 잘못 넣은 값은 끊김이 아니다. 메일 서버나 폰에 묻기 전에 거른다.
+    const search = b.query ? clean(b.query, 80) : "";
+    const given =
+      attach || b.password !== undefined ? appPassword(b.password) : undefined;
     const version = this.version;
     this.busy = true;
     this.lastTry = Date.now();
     try {
       const c = !link
-        ? {
-            mail: clean(b.mail, 65).toLowerCase(),
-            password: appPassword(b.password),
-          }
-        : await this.credentials(link, b.password);
+        ? { mail: clean(b.mail, 65).toLowerCase(), password: given! }
+        : await this.credentials(link, given);
       if (!/^[a-z0-9._-]{2,50}@naver[.]com$/.test(c.mail))
         throw new Problem(badCredentials);
-      const search = b.query ? clean(b.query, 80) : "";
       // 이미 알린 끊김이면 다시 확인할 것이 없다. 틀린 비밀번호를 덜 보낸다.
       const once = attach || outageTold(this.db, "mail");
       const rows = await this.fetch(c, search, once ? 1 : outageRule.refusals);
@@ -384,19 +381,20 @@ export class Mailbox {
             remember(this.db, id, "mail", r.sender || "네이버 메일", text, now)
           )
             change = true;
-          for (const f of r.files ?? [])
+          const { uid = "", validity = "", at = now, files = [] } = r;
+          // 옮겼다 되돌린 메일은 번호만 새로 받는다. 이번에 보이지 않는 옛 번호를 뺀다.
+          this.db.write(
+            "DELETE FROM mail_files WHERE input=? AND at=? AND validity||'/'||uid NOT IN (SELECT value FROM json_each(?))",
+            id,
+            at,
+            JSON.stringify(rows.map((row) => row.validity + "/" + row.uid)),
+          );
+          for (const f of files)
             this.db.write(
-              // 옮겼다 되돌린 메일은 번호만 새로 받는다. 같은 첨부면 옛 줄을 대신한다.
               "INSERT OR REPLACE INTO mail_files SELECT ?,id,?,?,?,?,?,?,? FROM inputs WHERE id=?",
               // 메일 주소까지 넣어, 다른 계정으로 다시 연결하면 옛 번호가 통하지 않는다.
-              hash([c.mail, r.validity, r.uid, f.part].join("/")).slice(0, 12),
-              r.at ?? now,
-              r.validity ?? "",
-              r.uid ?? "",
-              f.part,
-              f.name,
-              f.size,
-              f.kind,
+              hash([c.mail, validity, uid, f.part].join("/")).slice(0, 12),
+              ...[at, validity, uid, f.part, f.name, f.size, f.kind],
               id,
             );
         }

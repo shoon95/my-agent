@@ -125,7 +125,8 @@ class Preview(unittest.TestCase):
 
 
 def base64_lines(data):
-    return base64.encodebytes(data).replace(b"\n", b"\r\n")
+    """64자마다 줄을 바꾼다. 흔한 76자보다 줄이 많아 전체 글자도 많다."""
+    return re.sub(b".{64}", rb"\g<0>\r\n", base64.b64encode(data))
 
 
 def attached(name, body=b"x", encoding=b"7bit", params=b"NIL"):
@@ -137,12 +138,14 @@ def attached(name, body=b"x", encoding=b"7bit", params=b"NIL"):
 
 def png(width, height):
     size = width.to_bytes(4, "big") + height.to_bytes(4, "big")
-    return b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + size + b"\x08\2\0\0\0"
+    head = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + size + b"\x08\2\0\0\0"
+    return head + b"IDAT....IEND"
 
 
 def jpeg(width, height):
     size = height.to_bytes(2, "big") + width.to_bytes(2, "big")
-    return b"\xff\xd8\xff\xe0\0\4ab\xff\xc2\0\x0b\x08" + size + b"\1\1\x11\0"
+    head = b"\xff\xd8\xff\xe0\0\4\xff\xd9\xff\xc2\0\x0b\x08" + size + b"\1\1\x11\0"
+    return head + b"\xff\xda....\xff\xd9"
 
 
 class Attachments(unittest.TestCase):
@@ -192,9 +195,8 @@ class Attachments(unittest.TestCase):
         keys = (row["uid"], row["validity"], row["at"])
         self.assertEqual(keys, ("901", "77", 1_797_897_600_000))
         names = ["견적서.txt", "일정 표.csv", "passwd.txt", "memo (1).txt", "a-b.txt"]
-        self.assertEqual([f["name"] for f in row["files"]], names)
-        numbers = ["2", "3.1", "3.2", "4", "5"]
-        self.assertEqual([f["part"] for f in row["files"]], numbers)
+        wanted = [*zip(["2", "3.1", "3.2", "4", "5"], names)]
+        self.assertEqual([(f["part"], f["name"]) for f in row["files"]], wanted)
         self.assertEqual({f["kind"] for f in row["files"]}, {"text"})
         long = [b"name", b"a" * 3_000 + b".txt"]
         self.assertEqual(inbox.filename(long, "name"), "a" * 2_000)
@@ -220,7 +222,7 @@ class Attachments(unittest.TestCase):
             (png(60_000, 60_000), "f.png", "big"),
             (jpeg(65_000, 65_000), "g.jpg", "big"),
             (jpeg(4_000, 3_000), "h.jpg", None),
-            (b"a" * 50_001, "i.txt", None),
+            (b"a" * 1_000_000, "i.txt", None),
             (b"small", "j.txt", "big"),
         ]
         # punycode는 느리고 다른 글이 되므로, 적혀 있어도 쓰지 않는다.
@@ -238,7 +240,7 @@ class Attachments(unittest.TestCase):
         row = self.fetch(server)[0]
         self.assertEqual(len(row["files"]), 11)
         # base64로 늘어난 크기가 아니라 원래 크기를 보여 준다.
-        self.assertAlmostEqual(row["files"][8]["size"], 50_001, delta=60)
+        self.assertAlmostEqual(row["files"][8]["size"], 1_000_000, delta=20_000)
         opened = [self.open(server, row, n) for n in range(11)]
         wanted = [*[f[2] for f in files], None]
         self.assertEqual([o.get("problem") for o in opened], wanted)
@@ -278,6 +280,11 @@ class Attachments(unittest.TestCase):
         self.assertEqual((len(name), len(listed), listed[-4:]), (134, 120, ".txt"))
         self.assertEqual(self.open(server, row), {"text": "first", "cut": False})
 
+    def test_an_image_without_its_end_is_broken(self):
+        for image in (png(8, 8), jpeg(8, 8)):
+            sizes = [inbox.dimensions(image[:end]) for end in (None, -4, -8)]
+            self.assertEqual(sizes, [(8, 8), (0, 0), (0, 0)])
+
     def test_a_strange_mail_costs_only_its_own_list(self):
         good = attached('"견적서.txt"'.encode())
         tiny = part(b"text/plain", b"7bit", b"a")
@@ -286,6 +293,8 @@ class Attachments(unittest.TestCase):
         strange = {
             "NO": b"NO",
             "BAD": b"BAD",
+            "닫히지 않은 괄호": b"(" * 5_000,
+            "빠진 자리": b'("text" "plain")',
             "깊은 겹침": b"(" * 8_000 + ten + b' "mixed" NIL NIL NIL)' * 8_000,
             "느린 이름": attached(slow)[0],
             # 아래 셋은 연결을 더 쓸 수 없어 다음 메일의 목록도 받지 못한다.
@@ -303,7 +312,7 @@ class Attachments(unittest.TestCase):
                 self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
                 self.assertEqual([row["title"] for row in rows], ["메일", "메일"])
                 listed = ["files" in row for row in rows]
-                self.assertEqual(listed, [False, n < 4])
+                self.assertEqual(listed, [False, n < 6])
 
     def test_a_refused_list_is_not_given_to_the_next_mail(self):
         server = self.serve(*[attached(b'"a.txt"')] * 2)
@@ -319,30 +328,23 @@ class Attachments(unittest.TestCase):
         server.mails[900]["parts"][b"1"] = b""
         self.assertEqual(self.open(server, row), {"problem": "gone"})
         server.commands.clear()
-        server.mails[900] = message("다른 메일", attached(b'"a.txt"', b"second"))
-        self.assertEqual(self.open(server, row), {"problem": "gone"})
-        server.mails.clear()
-        self.assertEqual(self.open(server, row), {"problem": "gone"})
-        server.mails[900] = message("다른 메일", attached(b'"a.txt"', b"again"))
-        server.validity = 78
-        self.assertEqual(self.open(server, row), {"problem": "gone"})
+        other = {900: message("다른 메일", attached(b'"a.txt"', b"second"))}
+        for server.validity, server.mails in ((78, server.mails), (77, other), (77, {})):
+            self.assertEqual(self.open(server, row), {"problem": "gone"})
         self.assertEqual(self.received(server), [])
 
-    def test_broken_structure_and_cut_connection(self):
-        broken = [(b"(" * 5_000, b""), (b'("text" "plain")', b"")]
-        server = self.serve(attached(b'"a.txt"'), *broken)
-        rows = self.fetch(server)
-        self.assertEqual(["files" in row for row in rows], [False, False, True])
-        server.cut = True
+    def test_a_cut_connection_and_a_refused_login(self):
+        server = self.serve(attached(b'"a.txt"'))
+        row, server.cut = self.fetch(server)[0], True
         error, abort = imaplib.IMAP4.error, imaplib.IMAP4.abort
         # 종료 코드가 2인 것은 Refused뿐이다. 사용자가 고칠 수 있는 것은 로그인 거절뿐이다.
         logins = {b"OK": abort, b"NO [LIMIT]": error, b"NO": inbox.Refused}
         for server.login, reason in logins.items():
             with self.assertRaises(reason):
-                self.open(server, rows[2])
+                self.open(server, row)
         server.login, server.mails[900]["structure"] = b"OK", b"BAD"
         with self.assertRaises(error):
-            self.open(server, rows[2])
+            self.open(server, row)
 
 
 class ChatWithFile(unittest.TestCase):
@@ -362,7 +364,7 @@ class ChatWithFile(unittest.TestCase):
                 reply = {"answer": f"답 {len(turns)}", "suggestions": []}
                 if "file" in schema["properties"]:
                     reply["file"] = choice
-                return json.dumps(reply)
+                return json.dumps(reply) if choice else reply["answer"]
 
         def post(path, body, limit=0):
             posts.append((path, body.get("file")))
@@ -399,9 +401,9 @@ class ChatWithFile(unittest.TestCase):
         self.assertEqual(set(folders.glob("agent-chat-*")), before)
 
     def test_nothing_is_opened_without_a_listed_choice(self):
-        for choice in ("none", "f2"):
+        for choice in ("none", "f2", None):  # None이면 모델이 정해진 형식 없이 글로만 답한다.
             reply, turns, posts = self.answer(choice, {})
-            self.assertEqual((reply["answer"], len(turns), posts), ("답 1", 1, []))
+            self.assertEqual(("답 1" in str(reply), len(turns), posts), (True, 1, []))
         self.assertNotIn("file", self.answer("f1", {}, ())[1][0][1])
         reply, turns, _ = self.answer("f1", {"error": "읽지 못하는 형식이에요."})
         self.assertEqual((reply["answer"], len(turns)), ("읽지 못하는 형식이에요.", 1))

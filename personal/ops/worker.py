@@ -162,14 +162,6 @@ def cites_search_result(text, sources):
     )
 
 
-def chosen_file(raw, files):
-    try:
-        chosen = json.loads(raw)["file"]
-    except (ValueError, KeyError, TypeError):
-        return None
-    return chosen if chosen in files else None
-
-
 def answer_with_file(session, folder, user, instructions, found):
     if "error" in found:
         return json.dumps({"answer": found["error"], "suggestions": []})
@@ -425,7 +417,11 @@ def analyze(job, token, status):
             instructions + " " + CHOOSE if files else instructions,
             schema,
         )
-        if chosen := chosen_file(raw, files):
+        try:
+            chosen = json.loads(raw)["file"]
+        except (ValueError, KeyError, TypeError):
+            chosen = None
+        if chosen in files:
             status[0] = "첨부 읽는 중"
             post("progress", dict(token, progress=status[0]))
             found = post("mailfile", dict(token, file=chosen), limit=8_000_000)
