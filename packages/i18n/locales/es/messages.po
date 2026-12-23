@@ -6391,6 +6391,7 @@ msgstr "No se pudo ejecutar la rutina"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -9753,6 +9754,7 @@ msgid "Icon set"
 msgstr "Conjunto de íconos"
 
 #: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 msgid "If its instructions ask for a way of speaking, that comes first."
 msgstr "Si sus instrucciones indican una forma de hablar, esa tiene prioridad."
 
@@ -17026,6 +17028,7 @@ msgid "Speaking"
 msgstr "Hablando"
 
 #: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 msgid "Speaking style"
 msgstr "Forma de hablar"
 

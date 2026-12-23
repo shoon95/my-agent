@@ -6391,6 +6391,7 @@ msgstr "无法运行例行任务"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -9753,6 +9754,7 @@ msgid "Icon set"
 msgstr "图标集"
 
 #: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 msgid "If its instructions ask for a way of speaking, that comes first."
 msgstr "如果指令里写了说话方式，会优先按指令来。"
 
@@ -17026,6 +17028,7 @@ msgid "Speaking"
 msgstr "正在说话"
 
 #: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 msgid "Speaking style"
 msgstr "说话方式"
 
