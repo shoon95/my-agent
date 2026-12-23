@@ -765,6 +765,10 @@ msgstr "{name} 작업 중"
 msgid "{name} options"
 msgstr "{name} 옵션"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "메일·일정 챙기기는 {name}에서 계속해요."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1311,6 +1315,10 @@ msgstr "봇이 보낸 링크는 표시된 주소와 다른 곳으로 연결될 �
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "모델이 일상적인 작업은 승인하고 나머지는 사용자에게 묻습니다."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "이런 전국 대표 번호는 해외에서 걸면 연결되지 않을 수 있어요."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
@@ -2092,6 +2100,11 @@ msgstr "액세스 허용"
 msgid "Allow all current and future tools"
 msgstr "현재 및 향후 모든 도구 허용"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "‎“{0}” 봇을 지우지 않고 보관할까요?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "클릭과 입력을 허용합니다."
@@ -2182,6 +2195,10 @@ msgstr "시스템 설정에서 Rakazo가 음성 인식과 마이크를 사용하
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "“{0}”에게 메일을 보낼까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "봇 컴퓨터의 전체 화면을 찍어 이 대화에 올릴까요?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3471,6 +3488,10 @@ msgstr "호출"
 msgid "Calls need transcription"
 msgstr "통화에는 텍스트 변환이 필요합니다"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "한국으로 거는 전화예요. 국제 전화 요금이 나올 수 있어요."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "통화, 받아쓰기, 답장 소리 내어 읽기."
@@ -3509,6 +3530,10 @@ msgstr "사용 가능"
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Can view without signing in"
 msgstr "로그인 없이 볼 수 있음"
+
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "여기서 볼 수 없음"
 
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
@@ -4013,6 +4038,10 @@ msgstr "봇 선택"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "봇 모양과 색을 고르거나 이미지를 업로드하세요"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "메일·일정을 맡길 봇을 골라 주세요. 나만 쓰는 스페이스의 봇이어야 해요."
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
@@ -6364,6 +6393,7 @@ msgstr "루틴을 실행할 수 없습니다"
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/labs.tsx
+#: apps/mobile/app/(settings)/main-bot/index.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/memory-note.tsx
 #: apps/mobile/app/(settings)/team-conversation.tsx
@@ -11594,6 +11624,11 @@ msgstr "음소거"
 msgid "Muted"
 msgstr "음소거됨"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "내 비서"
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -12349,6 +12384,7 @@ msgid "None"
 msgstr "없음"
 
 #: apps/mobile/app/(settings)/billing.tsx
+#: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/spending-limit.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
 #: apps/mobile/components/models/media-model-settings.tsx
@@ -13134,6 +13170,10 @@ msgstr "기타 컴퓨터"
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Other model…"
 msgstr "다른 모델 직접 입력…"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "이 스페이스의 다른 사람도 대화를 볼 수 있고, 여기 봇은 내 메일·일정 자료를 쓰지 못해요."
 
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
@@ -17987,6 +18027,10 @@ msgstr "이 봇은 이 항목을 사용할 수 없습니다. 보관함에서 변
 msgid "This bot has no name. Review it to give it one."
 msgstr "이 봇에는 이름이 없습니다. 검토하여 이름을 지정하세요."
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "메일·일정 같은 개인 자료를 이 봇이 맡아요."
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "이 Bot은 별도 Linux 화면이 아니라 현재 컴퓨터에서 실행됩니다. 터미널과 파일 작업은 홈 폴더를 사용합니다."
@@ -18831,6 +18875,15 @@ msgstr "확인하려면 {name}을(를) 입력하세요"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "요청 입력"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "“{0}” 사이트에 이 내용을 입력할까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "이 페이지에 이 내용을 입력할까요?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"
@@ -20107,6 +20160,10 @@ msgstr "사용 중인 Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "내 앱"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "고른 봇을 여기서는 볼 수 없어요. 여기서 봇을 고르면 바뀌어요."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

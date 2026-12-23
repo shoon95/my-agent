@@ -1313,6 +1313,10 @@ msgstr "Bir bottan gelen bağlantı, göründüğünden farklı bir yere götür
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "Bir model rutin işlemleri onaylar, geri kalanını sana sorar."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "Bunun gibi ülke geneli numaralara yurt dışından ulaşılamayabilir."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "Bir ürünün yeniden stoğa girmesi veya fiyatı"
@@ -2093,6 +2097,11 @@ msgstr "Erişime izin ver"
 msgid "Allow all current and future tools"
 msgstr "Mevcut ve gelecekteki tüm araçlara izin ver"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "Bot silinmeden arşivlensin mi: “{0}”?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Tıklamalara ve yazmaya izin ver."
@@ -2183,6 +2192,10 @@ msgstr "Rakazo'nun Konuşma Tanıma ve mikrofonu kullanmasına Sistem Ayarları'
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "“{0}” adresine e-posta gönderilsin mi?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "Botun bilgisayarındaki tüm ekranın görüntüsü bu sohbette paylaşılsın mı?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3471,6 +3484,10 @@ msgstr "Çağrılar"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "Aramalar yazıya dökme gerektirir"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "Bu arama Güney Kore'ye yapılır. Uluslararası arama ücretleri uygulanabilir."
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -18810,6 +18827,15 @@ msgstr "Onaylamak için {name} yazın"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "Bir istek yaz"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "Bu bilgiler “{0}” sitesine girilsin mi?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "Bu bilgiler bu sayfaya girilsin mi?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

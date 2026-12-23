@@ -391,6 +391,8 @@ export interface CreateThreadMessageInput {
   allowCancelledRun?: boolean;
   /** The executing attempt's lease; a superseded attempt cannot write. */
   lease?: RunLease;
+  /** The lease's, from a write that takes the lease apart. */
+  readOutside?: true;
 }
 
 export async function createThreadMessage(prisma: PrismaClient, input: CreateThreadMessageInput) {
@@ -434,7 +436,9 @@ export async function createThreadMessageInTransaction(
   }
   // Kept calls never stay in the blocks clients read; they go in their own encrypted column.
   const split = splitToolHistory(input.blocks);
-  const toolHistory = input.toolHistory ?? split.toolHistory;
+  const kept = input.toolHistory ?? split.toolHistory;
+  const readOutside = input.readOutside ?? input.lease?.readOutside;
+  const toolHistory = readOutside ? { steps: [], ...kept, readOutside } : kept;
   return tx.message
     .create({
       data: {
@@ -511,6 +515,8 @@ export class RunHistoryWriteError extends Error {
 export interface RunLease {
   owner: string;
   fence: number;
+  /** Set once the attempt reads outside text it keeps nowhere: the messages it writes say so. */
+  readOutside?: true;
 }
 
 /**

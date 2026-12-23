@@ -1313,6 +1313,10 @@ msgstr "बॉट का भेजा लिंक वहाँ न ले ज�
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "एक मॉडल सामान्य कार्यों को अनुमोदित करता है और बाकी के बारे में आपसे पूछता है।"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "इस तरह के देशव्यापी नंबर पर विदेश से कॉल शायद न लगे।"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "किसी उत्पाद का फिर से स्टॉक में आना या उसकी कीमत"
@@ -2093,6 +2097,11 @@ msgstr "पहुँच की अनुमति दें"
 msgid "Allow all current and future tools"
 msgstr "सभी मौजूदा और भविष्य के टूल की अनुमति दें"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "बॉट “{0}” को डिलीट किए बिना आर्काइव करें?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "क्लिक और टाइपिंग की अनुमति दें।"
@@ -2183,6 +2192,10 @@ msgstr "सिस्टम सेटिंग्स में Rakazo को स�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "“{0}” को ईमेल भेजें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "इस चैट में बॉट के कंप्यूटर की पूरी स्क्रीन का स्क्रीनशॉट शेयर करें?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3471,6 +3484,10 @@ msgstr "कॉल"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "कॉल के लिए ट्रांसक्रिप्शन ज़रूरी है"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "यह कॉल दक्षिण कोरिया के लिए है। अंतरराष्ट्रीय कॉल दरें लागू हो सकती हैं।"
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -18810,6 +18827,15 @@ msgstr "पुष्टि के लिए {name} लिखें"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "अनुरोध लिखें"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "यह जानकारी “{0}” साइट पर दर्ज करें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "यह जानकारी इस पेज पर दर्ज करें?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

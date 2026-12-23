@@ -86,6 +86,8 @@ export const MeSchema = z.object({
    * Absent from servers that predate it.
    */
   locale: z.string().nullable().optional(),
+  /** The bot the user chose as their assistant, or null. Absent from servers that predate it. */
+  mainBotId: Id.nullable().optional(),
   billingEnabled: z.boolean(),
   /** True until a user of a billing deployment answers or skips the signup survey. Absent from older servers. */
   needsSignupSurvey: z.boolean().optional(),

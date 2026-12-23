@@ -1,5 +1,6 @@
 import type { McpServer } from "@rakazo/contracts";
 import {
+  mainBot,
   mcpAccountLabel,
   mcpServerTakesAccounts,
   remoteMcpServerEdit,
@@ -13,37 +14,56 @@ import {
   mailReviewPrompt,
   singleAccountMailReviewPrompt,
 } from "../../lib/integrations/mail-review.prompt";
+import {
+  isMyMailReview,
+  mailReviewName as reviewName,
+  useRunningMailReviews,
+} from "../../lib/integrations/mail-reviews";
 import { finishMcpSignIn, signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import { personalGoogle } from "../../lib/integrations/personal-google";
 import { useMobileTokens } from "../../lib/native/native";
-import { refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
+import { accountRpcQuery, refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { PluginIcon } from "../integrations/plugin-icon";
 import { NativeActionButton } from "../native/native-action-button";
 
-const reviewName = "메일과 일정 미리 챙기기";
+const accountsOf = (servers: McpServer[] | undefined, url: string) =>
+  (servers ?? []).filter((server) => server.endpoint === url && !server.organization);
+const connectedIn = (accounts: McpServer[]) =>
+  accounts.filter((server) => server.enabled && server.oauthStatus === "connected").length;
+
 function MailReview({
   botId,
+  spaceId,
   name,
-  connected,
-  several,
+  reviews,
+  blocksMain,
 }: {
   botId: string;
+  spaceId?: string;
   name: string;
-  connected: boolean;
-  /** 메일이나 캘린더에 연결한 계정이 둘 이상이다. */
-  several: boolean;
+  reviews: { ready: boolean; failed: boolean };
+  /** This bot still runs the check, so the person's main bot cannot start its own. */
+  blocksMain: boolean;
 }) {
   const c = useMobileTokens();
-  const routines = useScreenQuery(rpcQuery("routines/list", { botId }));
+  const routines = useScreenQuery(rpcQuery("routines/list", { botId }, spaceId));
+  // 연결한 계정은 공간마다 다르다. 이 화면이 아니라 확인하는 봇이 있는 공간의 것을 센다.
+  const servers = useScreenQuery(rpcQuery("mcp/servers/list", undefined, spaceId)).data;
+  const counts = personalGoogle
+    .filter((preset) => preset.id !== "google-drive")
+    .map((preset) => connectedIn(accountsOf(servers, preset.url)));
+  const connected = counts.some((count) => count > 0);
   const saved = routines.data?.find(
     (item) =>
-      item.name === reviewName &&
+      isMyMailReview(item) &&
       (item.prompt === mailReviewPrompt || item.prompt === singleAccountMailReviewPrompt),
   );
-  // 남이 켠 작업은 켜고 끌 수만 있다. 문구까지 보내면 서버가 통째로 거절한다.
-  const old = saved && saved.editable !== false && saved.prompt !== mailReviewPrompt;
+  const old = saved && saved.prompt !== mailReviewPrompt;
+  // The bot that runs the check may be in another Space.
+  const target = spaceId ? ({ scope: "space", spaceId } as const) : undefined;
   const toggle = useSave({
+    target,
     save: async (_: void, send) => {
       if (saved)
         return send("routines/update", {
@@ -52,7 +72,7 @@ function MailReview({
           ...(old && !saved.active ? { prompt: mailReviewPrompt } : {}),
         });
       const latest = await send("routines/list", { botId });
-      if (latest.some((item) => item.name === reviewName)) return;
+      if (latest.some(isMyMailReview)) return;
       return send("routines/create", {
         botId,
         name: reviewName,
@@ -66,14 +86,20 @@ function MailReview({
         sendToMessagingApp: false,
       });
     },
-    onSaved: () => refreshRpcQueries("routines/list"),
+    onSaved: () =>
+      Promise.all([
+        refreshRpcQueries("routines/list"),
+        refreshRpcQueries("routines/listForMentions"),
+      ]),
   });
   // 계정이 하나일 때 켜 둔 작업은 계정이 늘면 모든 계정을 보는 문구로 바꾼다.
   const renew = useSave({
+    target,
     save: (routineId: string, send) =>
       send("routines/update", { routineId, prompt: mailReviewPrompt }),
     onSaved: () => refreshRpcQueries("routines/list"),
   });
+  const several = counts.some((count) => count > 1);
   const outdated = several && old && saved.active ? saved.id : undefined;
   const { run } = renew;
   const renewed = useRef("");
@@ -83,14 +109,19 @@ function MailReview({
     run(outdated);
   }, [outdated, run]);
   if (!saved && !connected) return null;
-  const conflict = !saved && routines.data?.some((item) => item.name === reviewName);
+  const conflict = !saved && routines.data?.some(isMyMailReview);
   return (
     <View style={[styles.panel, { borderColor: c.border }]}>
       <Text style={[styles.name, { color: c.foreground }]}>{reviewName}</Text>
       <Text style={[styles.body, { color: c.mutedForeground }]}>
-        매일 한국 시간 9시 · 13시 · 17시 · 21시에 {name}가 연결한 모든 계정의 메일과 일정을
-        확인해요. 결과는 이 봇의 대화에 남고 모델 사용량이 들어요.
+        매일 한국 시간 9시 · 13시 · 17시 · 21시에 연결한 모든 계정의 메일과 일정을 확인해요. 결과는{" "}
+        {name}의 대화에 남고 모델 사용량이 들어요.
       </Text>
+      {blocksMain ? (
+        <Text style={[styles.body, { color: c.mutedForeground }]}>
+          지금은 이 봇이 맡고 있어요. 다른 비서에게 맡기려면 먼저 꺼 주세요.
+        </Text>
+      ) : null}
       {conflict ? (
         <Text style={{ color: c.mutedForeground }}>
           같은 이름의 작업이 있어요. 봇의 루틴에서 확인해 주세요.
@@ -102,7 +133,8 @@ function MailReview({
             toggle.pending ||
             !routines.isSuccess ||
             routines.isFetching ||
-            (!saved?.active && !connected)
+            // 다른 공간을 읽지 못해도 켜 둔 것은 끌 수 있다.
+            (!saved?.active && (!reviews.ready || !connected))
           }
           onPress={() => {
             if (saved?.active) return toggle.run();
@@ -117,7 +149,7 @@ function MailReview({
           }}
         />
       )}
-      {toggle.error || routines.isError ? (
+      {toggle.error || routines.isError || reviews.failed ? (
         <Text style={{ color: c.destructive }}>
           루틴 상태를 확인할 수 없어요. 다시 열어 주세요.
         </Text>
@@ -196,10 +228,14 @@ export function GoogleConnections() {
   const router = useRouter();
   const list = useScreenQuery(rpcQuery("mcp/servers/list"));
   const bots = useScreenQuery(rpcQuery("bots/list")).data;
-  const chief = bots?.find((b) => b.name === "Chief") ?? (bots?.length === 1 ? bots[0] : undefined);
-  const chosenSpaceId = selectedSpaceId();
-  const me = useScreenQuery(rpcQuery("me"), { enabled: !chosenSpaceId });
-  const spaceId = chosenSpaceId ?? me.data?.spaceId;
+  const me = useScreenQuery(accountRpcQuery("me")).data;
+  const only = !me?.mainBotId && bots?.length === 1 ? bots[0] : undefined;
+  const main = me && bots && (mainBot(bots, me.mainBotId) ?? only);
+  // The bots above are this Space's, and the one chosen may be in another.
+  const mainId = me?.mainBotId ?? main?.id;
+  const reviews = useRunningMailReviews();
+  const reviewers = reviews.running.length ? reviews.running : main ? [main] : [];
+  const spaceId = selectedSpaceId() ?? me?.spaceId;
   const [notice, setNotice] = useState("");
   const [adding, setAdding] = useState("");
   const attempt = useRef<AbortController | null>(null);
@@ -263,17 +299,16 @@ export function GoogleConnections() {
     onFailed: () => refreshRpcQueries("mcp/servers/list"),
   });
   const rows = personalGoogle.map((preset) => {
-    const accounts = (list.data ?? [])
-      .filter((r) => r.endpoint === preset.url && !r.organization)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const accounts = accountsOf(list.data, preset.url).sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
     return {
       preset,
       accounts,
-      connected: accounts.filter((r) => r.enabled && r.oauthStatus === "connected").length,
+      connected: connectedIn(accounts),
       parent: accounts.find((r) => r.enabled && mcpServerTakesAccounts(r, spaceId)),
     };
   });
-  const reviewed = rows.filter(({ preset }) => preset.id !== "google-drive");
   const busy = connect.pending || list.isFetching;
   const status = (server?: McpServer) => {
     const connected = server?.oauthStatus === "connected";
@@ -402,15 +437,16 @@ export function GoogleConnections() {
         연결한 자료는 요청을 처리하는 봇과 AI 모델이 사용할 수 있어요. 이름 바꾸기와 연결 해제는
         관리에서 해요. 한 계정을 해제해도 다른 계정은 그대로 남아요.
       </Text>
-      {chief ? (
+      {reviewers.map((bot) => (
         <MailReview
-          key={chief.id}
-          botId={chief.id}
-          name={chief.name}
-          connected={reviewed.some((row) => row.connected > 0)}
-          several={reviewed.some((row) => row.connected > 1)}
+          key={bot.id}
+          botId={bot.id}
+          spaceId={bot.spaceId}
+          name={bot.name}
+          reviews={reviews}
+          blocksMain={reviews.running.length > 0 && Boolean(mainId) && bot.id !== mainId}
         />
-      ) : null}
+      ))}
       <NativeActionButton
         prominence="secondary"
         label="다른 앱과 계정 관리"

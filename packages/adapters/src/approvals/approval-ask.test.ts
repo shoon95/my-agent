@@ -1122,10 +1122,37 @@ describe("approval card words", () => {
         "Allow sharing a screenshot of the bot's full display in this chat?",
         "Name: Screen",
       ],
-      worded: [
-        "Allow sharing a screenshot of the bot's full display in this chat?",
-        "<name>: Screen",
+      worded: ["<shareScreen>", "<name>: Screen"],
+    },
+    {
+      tool: "archive_bot",
+      args: { bot_id: "bot-1", confirm_name: "Cook)?\nk3y-secret\u202e" },
+      english: [
+        "Allow Archive bot (Cook)? ↵ [redacted]\\u{202e})?",
+        "Bot ID: bot-1\nName: Cook)?\n  [redacted]\\u{202e}",
       ],
+      worded: [
+        "<archiveBot|Cook)? ↵ [redacted]\\u{202e}>",
+        "Bot ID: bot-1\n<name>: Cook)?\n  [redacted]\\u{202e}",
+      ],
+    },
+    {
+      tool: "archive_bot",
+      args: { confirmName: "Cook 000101\n3000008, password: demo9876!k3y-secret" },
+      english: [
+        "Allow Archive bot (Cook 000101-•••••••, password: [redacted])?",
+        "Name: Cook 000101-•••••••, password: [redacted]",
+      ],
+      worded: [
+        "<archiveBot|Cook 000101-•••••••, password: [redacted]>",
+        "<name>: Cook 000101-•••••••, password: [redacted]",
+      ],
+    },
+    {
+      tool: "DELETE_REPO",
+      args: { confirm_name: "notes" },
+      english: ["Allow Delete repo?", "Confirm name: notes"],
+      worded: ["<allow|Delete repo>", "Confirm name: notes"],
     },
     {
       tool: "archive_bot",

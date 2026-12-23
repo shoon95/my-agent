@@ -62,8 +62,8 @@ export function ThreadComposerDock({
   columnPadding: ThreadColumnPadding;
   /** Shown above the reply, as part of the dock. */
   notice: ReactNode;
-  /** 이 대화가 무엇인지 알리는 줄. */
-  about?: ReactNode;
+  /** 이 대화가 무엇인지 알리는 줄. 화면이 넘기는 것을 잊지 않게 꼭 받는다. */
+  about: ReactNode;
   /** The space the list must keep clear: the dock at rest, not following the keyboard. */
   onHeight: (height: number) => void;
   replyTarget: MobileMessage | null;

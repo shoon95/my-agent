@@ -196,6 +196,7 @@ interface FinalizeRunBase {
   attemptId: string;
   leaseOwner: string;
   leaseFence: number;
+  readOutside?: true;
 }
 
 export type FinalizeRunInput = FinalizeRunBase &
@@ -930,10 +931,8 @@ async function finalizeRunOnce(
         ? completedRunBlocks(input.blocks, writableRun?.startedAt ?? null, now)
         : (input.partialReply ?? []),
     );
-    const toolHistory =
-      input.outcome === "completed" && input.transcript
-        ? { steps: steps?.steps ?? [], transcript: input.transcript }
-        : steps;
+    const transcript = input.outcome === "completed" ? input.transcript : undefined;
+    const toolHistory = transcript ? { steps: steps?.steps ?? [], transcript } : steps;
     let messageId: string | undefined;
     if (replyBlocks.length > 0) {
       const message = await createThreadMessageInTransaction(tx, {
@@ -941,6 +940,7 @@ async function finalizeRunOnce(
         role: "bot",
         blocks: replyBlocks,
         toolHistory,
+        readOutside: input.readOutside,
         botId: input.botId,
         runId: input.runId,
         ...(input.outcome === "completed"

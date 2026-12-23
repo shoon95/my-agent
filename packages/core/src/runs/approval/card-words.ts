@@ -50,6 +50,12 @@ export const CARD_PHRASES = {
   saysAi: "Says it is an AI assistant calling for you. The call is transcribed.",
   hangsUp: "Hangs up after {0} minutes at most.",
   newNumber: "Sets up a phone number for your calls.",
+  callsKorea: "Calls South Korea. International rates may apply.",
+  nationwide: "A nationwide number like this one may not connect from abroad.",
+  shareScreen: "Allow sharing a screenshot of the bot's full display in this chat?",
+  archiveBot: "Allow Archive bot ({0})?",
+  typeOn: "Type this on {0}?",
+  typeHere: "Type this on the page?",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
