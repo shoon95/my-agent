@@ -112,6 +112,8 @@ export function useThreadRows({
   rowActions,
   pinnedIds,
   botId,
+  sideThreadId,
+  temporary,
   groupId,
   inGroup,
   readOnly,
@@ -134,6 +136,8 @@ export function useThreadRows({
   rowActions: MessageRowActions;
   pinnedIds?: ReadonlySet<string>;
   botId?: string;
+  sideThreadId: string | undefined;
+  temporary: boolean;
   groupId?: string;
   inGroup: boolean;
   readOnly: boolean;
@@ -245,6 +249,8 @@ export function useThreadRows({
           separateAnswers={separateAnswers.get(message.id)}
           actions={rowActions}
           botId={botId}
+          sideThreadId={sideThreadId}
+          temporary={temporary}
           bubbleBotId={botId ?? snap?.members?.[0]?.botId ?? ""}
           groupId={groupId}
           botName={displayName}
@@ -257,6 +263,7 @@ export function useThreadRows({
           onCall={onCall}
           canAnswer={!readOnly && answerableAskIds.has(message.id)}
           canDismiss={dismissableAskIds.has(message.id)}
+          viewerId={userId}
           highlighted={highlightedMessageId === message.id}
           separator={separatorIds.has(message.id)}
           headerAdjacent={threadHeaderFloats() && message.id === visibleMessages[0]?.id}
@@ -323,6 +330,8 @@ export function useThreadRows({
       exchanges.lines,
       inGroup,
       botId,
+      sideThreadId,
+      temporary,
       groupId,
       currentBot,
       currentBotStatus,

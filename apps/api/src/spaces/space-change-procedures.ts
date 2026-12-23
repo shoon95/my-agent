@@ -13,6 +13,8 @@ const SPACE_CHANGE_PROCEDURES: Record<string, readonly SpaceChangeKind[]> = {
   "routines.create": ["routines"],
   "routines.update": ["routines"],
   "routines.remove": ["routines"],
+  "routines.removeUnused": ["routines"],
+  "routines.setPause": ["routines"],
   "routines.testRun": ["runs"],
   "routines.runFromPage": ["runs"],
   // These can queue a run.
@@ -22,6 +24,8 @@ const SPACE_CHANGE_PROCEDURES: Record<string, readonly SpaceChangeKind[]> = {
   "threads.addCartItem": ["cart"],
   "threads.clearCart": ["cart"],
   "threads.clear": ["messagePins", "cart"],
+  // 끝낸 대화가 답을 기다리고 있었으면 봇의 상태도 바뀐다.
+  "threads.closeTemporaryChat": ["runs"],
   "threads.endCall": ["runs"],
   "threads.followUp": ["runs"],
   "skills.testRun": ["runs"],

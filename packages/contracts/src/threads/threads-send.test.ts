@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { APPROVAL_REDO_NONCE_PREFIX, appContract } from "../index.js";
 import { meetingTranscriptMessage } from "../meetings/meeting-transcript.prompt.js";
 import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "./thread.js";
 import { threadSendInput, threadSendWithRoutinesInput } from "./thread-send.js";
+import { threadsRpc } from "./threads-rpc.js";
 
 describe("threads.send input bounds", () => {
   it("counts the transcript wrapper and escaped speech against the message limit", () => {
@@ -24,6 +26,18 @@ describe("threads.send input bounds", () => {
       true,
     );
   });
+});
+
+it("refuses a message nonce only the server gives, wherever a client sends one", () => {
+  const { answer, followUp, react, send, sendWithRoutines } = appContract.threads;
+  const input = { botId: "bot-1", text: "Hi", routineIds: ["routine-1"], runId: "run-1" };
+  const pressed = { messageId: "message-1", answer: "allow", reaction: "👍" };
+  for (const procedure of [answer, followUp, react, send, sendWithRoutines]) {
+    const accepts = (clientNonce: string) =>
+      procedure["~orpc"].inputSchema!.safeParse({ ...input, ...pressed, clientNonce }).success;
+    expect(accepts("nonce-1")).toBe(true);
+    expect(accepts(`${APPROVAL_REDO_NONCE_PREFIX}effect-1`)).toBe(false);
+  }
 });
 
 describe("threads.send screen sources", () => {
@@ -67,4 +81,20 @@ describe("threads.send screen sources", () => {
       }).success,
     ).toBe(true);
   });
+});
+
+it("refuses a side chat where only the main chat can be meant, and nothing else it does not know", () => {
+  const { clear, exportMarkdown, followUp, snooze } = threadsRpc.threads;
+  for (const [procedure, fields] of [
+    [clear, {}],
+    [exportMarkdown, {}],
+    [followUp, { text: "Go on" }],
+    [snooze, { until: null }],
+  ] as const) {
+    const accepts = (input: object) =>
+      procedure["~orpc"].inputSchema!.safeParse({ ...fields, ...input }).success;
+    expect(accepts({ botId: "bot-1", sideThreadId: "side-1" })).toBe(false);
+    expect(accepts({ botId: "bot-1", sideThreadId: undefined, fromAnOldApp: true })).toBe(true);
+    expect(accepts({ groupId: "group-1" })).toBe(true);
+  }
 });

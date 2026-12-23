@@ -78,7 +78,12 @@ function snapshot(ids: string[]): MobileSnapshot {
   };
 }
 
-function mountSync(initialProps: { botId?: string; messageId?: string; foreground?: boolean }) {
+function mountSync(initialProps: {
+  botId?: string;
+  sideThreadId?: string;
+  messageId?: string;
+  foreground?: boolean;
+}) {
   const probe = {
     history: null as unknown as ThreadHistory,
     errors: [] as Array<string | null>,
@@ -92,10 +97,12 @@ function mountSync(initialProps: { botId?: string; messageId?: string; foregroun
 
   function Probe({
     botId = "bot-1",
+    sideThreadId,
     messageId,
     foreground = true,
   }: {
     botId?: string;
+    sideThreadId?: string;
     messageId?: string;
     foreground?: boolean;
   }) {
@@ -112,6 +119,7 @@ function mountSync(initialProps: { botId?: string; messageId?: string; foregroun
       history,
       scroll,
       botId,
+      sideThreadId,
       messageId,
       readOnly: false,
       foreground,
@@ -203,6 +211,34 @@ describe("notification message jump coordination", () => {
       unmount();
     }
   });
+
+  it.each([
+    ["본 대화", undefined, "side-1"],
+    ["곁가지", "side-1", undefined],
+  ])(
+    "%s 화면은 같은 봇의 다른 대화를 여는 알림에 움직이지 않는다",
+    async (_, sideThreadId, other) => {
+      const snap = snapshot(["msg-1", "msg-2"]);
+      vi.mocked(rpc).mockResolvedValue({ ...snap, olderCursor: null } as never);
+      const { probe, render, unmount } = mountSync({ sideThreadId });
+      const tapped = (target: string | undefined) =>
+        act(async () =>
+          notifyNotificationThreadOpened({
+            pathname: "/thread",
+            params: { botId: "bot-1", sideThreadId: target, messageId: "msg-2" },
+          }),
+        );
+      try {
+        await render();
+        await tapped(other);
+        expect(probe.history.pinnedAroundRef.current).toBeNull();
+        await tapped(sideThreadId);
+        expect(probe.history.pinnedAroundRef.current?.messageId).toBe("msg-2");
+      } finally {
+        unmount();
+      }
+    },
+  );
 
   it("keeps an in-flight notification jump across same-chat foreground resume, but drops it on clear", async () => {
     const snap = snapshot(["msg-1", "msg-2"]);

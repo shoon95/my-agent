@@ -222,6 +222,7 @@ describe("mobile API sign-in and account", () => {
     const clear = vi.fn();
     configureUnsentSends({
       request: vi.fn(),
+      upload: vi.fn(),
       serverReachable: () => true,
       passwordChanging: () => false,
       scope: () => null,
@@ -751,6 +752,7 @@ describe("mobile API sign-in and account", () => {
     const clear = vi.fn();
     configureUnsentSends({
       request: vi.fn(),
+      upload: vi.fn(),
       serverReachable: () => true,
       passwordChanging: () => false,
       scope: () => null,
@@ -896,6 +898,7 @@ describe("mobile API sign-in and account", () => {
     const clear = vi.fn();
     configureUnsentSends({
       request: vi.fn(),
+      upload: vi.fn(),
       serverReachable: () => true,
       passwordChanging: () => false,
       scope: () => null,

@@ -7,6 +7,7 @@ import { createCredentialProxyProvider } from "../../credential-proxy/credential
 import { createMediaGenerationProvider } from "../../media/media-generation-factory.js";
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { promptTaskCallback } from "../../tasks/task-callbacks.js";
+import { createTransit } from "../../transit/transit-factory.js";
 import { createWebProvider } from "../../web/web-provider-factory.js";
 import { assembleRunTurn } from "../assembly/run-assembly.js";
 import {
@@ -23,7 +24,11 @@ import {
   releaseRunHold,
 } from "../lifecycle/run-attempt.js";
 import { retryRunSetup, runEndedForThisWorker } from "../lifecycle/run-lifecycle.js";
-import { resolveConnectedRunModel, resolveRunModel } from "../turn/run-model.js";
+import {
+  botTemporaryChatRefusal,
+  resolveConnectedRunModel,
+  resolveRunModel,
+} from "../turn/run-model.js";
 import { runModelTurn } from "../turn/run-model-turn.js";
 import type { ExecutorDeps } from "./executor-deps.js";
 
@@ -73,12 +78,14 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
     paidServices,
     credentialProxy,
     browser,
+    transit: createTransit(),
     resolveConnectedModel,
   };
   return {
     resolveConnectedModel,
     contextStrategy,
     resolveModel: resolveRunModel.bind(undefined, baseDeps),
+    temporaryChatRefusal: botTemporaryChatRefusal.bind(undefined, baseDeps),
     wakeRoutine: wakeRoutine.bind(undefined, baseDeps),
     notifyRoutineRetryAttemptsExhausted: notifyRoutineRetryAttemptsExhausted.bind(
       undefined,

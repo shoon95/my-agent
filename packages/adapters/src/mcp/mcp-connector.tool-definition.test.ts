@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { MAX_GROUP_LENGTH } from "../tools/lazy-tool-catalog.tool-definition.js";
 import {
+  mcpAccountNote,
   mcpCatalogGroup,
   mcpCatalogGroups,
   unavailableTool,
@@ -67,6 +68,21 @@ it("keeps generated labels distinct from existing names and shared slugs", () =>
     { id: "c", name: "Docs (docs)", slug: "other" },
   ]);
   expect([...groups.values()]).toEqual(["Docs (docs, 2)", "docs (docs, 3)", "Docs (docs)"]);
+});
+
+it("tells the model which account a tool uses once there is something to tell apart", () => {
+  const gmail = (id: string, name: string) => ({
+    id,
+    name,
+    endpoint: "https://gmailmcp.googleapis.com/mcp/v1",
+  });
+  const only = gmail("a", "Gmail");
+  const work = gmail("b", "Gmail (회사)");
+  expect(mcpAccountNote(only, [only], only.name)).toBe("");
+  expect(mcpAccountNote(work, [work], work.name)).toBe('Account: "Gmail (회사)"\n');
+  expect(mcpAccountNote(only, [only, work], only.name)).toBe('Account: "Gmail"\n');
+  const local = { id: "c", name: "Files", endpoint: null };
+  expect(mcpAccountNote(local, [local, { id: "d", endpoint: null }], local.name)).toBe("");
 });
 
 it("cuts a long reason", () => {

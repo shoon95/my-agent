@@ -13,6 +13,7 @@ import {
 } from "@rakazo/contracts";
 import { MISSING_MODEL_RUN_ERROR, savedThinkingLevel } from "@rakazo/core";
 import { readSpacePolicy } from "@rakazo/db";
+import { temporaryChatModelRefusal } from "../../cli-models/agent-clis.js";
 import {
   approvedModelCreditOffering,
   modelCreditOfferings,
@@ -738,14 +739,14 @@ export async function resolveConnectedRunModel(
   };
 }
 
-export async function resolveRunModel(
+/**
+ * 봇의 일이 쓸 모델을 고르기만 한다. 고른 모델을 부를 키를 풀거나 토큰을 새로 받지 않는다. 다만 OpenAI
+ * 호환 연결은 쓸 수 있는 모델의 목록이 암호문 안에 있어, 맞는 연결을 찾을 때 저장된 비밀을 풀어 읽는다.
+ */
+async function selectRunModel(
   deps: ExecutorDeps,
-  scope: {
-    userId: string;
-    spaceId: string;
-    botId?: string;
-  },
-): Promise<AgentRunRequest["model"]> {
+  scope: { userId: string; spaceId: string; botId?: string },
+) {
   // The bot's model is shared config; the credential that runs it stays the run user's.
   const saved = scope.botId
     ? await deps.prisma.bot.findFirst({
@@ -804,13 +805,29 @@ export async function resolveRunModel(
         (await memberHoldsUnspentCreditGrant(deps.prisma, scope)),
     },
   });
-  const { credential, thinkingLevel } = selected;
   let { provider, id } = selected;
   if (!provider || !id) {
     const runtimeFallback = runtimeFallbackModel(deps.runtime);
     provider ??= runtimeFallback?.provider;
     id ??= runtimeFallback?.id ?? null;
   }
+  return { selected: { ...selected, provider, id }, locked, settings };
+}
+
+/** 이 봇이 지금 고를 모델이 임시 대화에 답할 수 없는 까닭. 실행이 시작할 때도 같은 판정으로 거절한다. */
+export async function botTemporaryChatRefusal(
+  deps: ExecutorDeps,
+  scope: { userId: string; spaceId: string; botId: string },
+): Promise<string | undefined> {
+  return temporaryChatModelRefusal((await selectRunModel(deps, scope)).selected.provider);
+}
+
+export async function resolveRunModel(
+  deps: ExecutorDeps,
+  scope: { userId: string; spaceId: string; botId?: string },
+): Promise<AgentRunRequest["model"]> {
+  const { selected, locked, settings } = await selectRunModel(deps, scope);
+  const { provider, id, credential, thinkingLevel } = selected;
   if (!provider || !id) throw new Error(MISSING_MODEL_RUN_ERROR);
   // Under a lock, work the locked model can't run fails rather than reaching another provider.
   if (locked && (provider !== locked.provider || id !== locked.modelId))

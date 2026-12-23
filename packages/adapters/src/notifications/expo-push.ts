@@ -15,6 +15,7 @@ import type { IncomingCallPush, VoipPushProvider } from "../calls/apns-voip.js";
 import { combineSignals } from "../integrations/connector-safety.js";
 import { credentialDigest } from "../secrets/credential-digest.js";
 import type { PushRecord, PushTokenStore } from "./push-token-store.js";
+import type { NotificationPreferences } from "./quiet-hours.js";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
@@ -57,11 +58,14 @@ export function expoPushData(
     ...(sender ? { sender } : {}),
     botId: message.botId,
     threadId: message.threadId,
-    ...(message.messageId ? { messageId: message.messageId } : {}),
+    // Only for a reply: a chat opened at a message stays there, and one opened to answer a
+    // question has to follow what the run does next.
+    ...(message.messageId && message.kind === "completion" ? { messageId: message.messageId } : {}),
     ...(message.runId ? { runId: message.runId } : {}),
     deliveryId,
     ...(spaceId ? { spaceId } : {}),
     ...(message.groupId ? { groupId: message.groupId } : {}),
+    ...(message.sideThreadId ? { sideThreadId: message.sideThreadId } : {}),
   };
 }
 
@@ -186,7 +190,9 @@ export type ExpoPushOptions = {
   /** Reaches desktop apps while they are closed. */
   desktop?: DesktopPushProvider;
   sessionExpiresAt?: PushSessionExpiresAt;
-  notificationSounds?: (userId: string) => Promise<boolean>;
+  preferences?: (userId: string) => Promise<NotificationPreferences | null>;
+  /** Keeps a push for the end of the recipient's quiet hours. */
+  hold?: (message: NotificationMessage, context: AdapterContext, until: Date) => Promise<void>;
   /** Schedules the receipt check; without it receipts are not read. */
   jobs?: JobPublisher;
   /** Sent as a bearer token when the Expo project enforces enhanced push security. */
@@ -198,7 +204,8 @@ export class ExpoPushProvider implements NotificationProvider {
   private readonly voip?: VoipPushProvider;
   private readonly desktop?: DesktopPushProvider;
   private readonly sessionExpiresAt?: PushSessionExpiresAt;
-  private readonly notificationSounds?: ExpoPushOptions["notificationSounds"];
+  private readonly preferences?: ExpoPushOptions["preferences"];
+  private readonly hold?: ExpoPushOptions["hold"];
   private readonly jobs?: JobPublisher;
   private readonly accessToken?: string;
   private readonly retryDelaysMs: readonly number[];
@@ -210,7 +217,8 @@ export class ExpoPushProvider implements NotificationProvider {
     this.voip = options.voip;
     this.desktop = options.desktop;
     this.sessionExpiresAt = options.sessionExpiresAt;
-    this.notificationSounds = options.notificationSounds;
+    this.preferences = options.preferences;
+    this.hold = options.hold;
     this.jobs = options.jobs;
     this.accessToken = options.accessToken?.trim() || undefined;
     this.retryDelaysMs = options.retryDelaysMs ?? EXPO_PUSH_RETRY_DELAYS_MS;
@@ -225,8 +233,17 @@ export class ExpoPushProvider implements NotificationProvider {
     };
   }
 
-  /** With a Space, a desktop app already showing that Space's alerts does not count. */
+  /** False in quiet hours. With a Space, a desktop app showing its alerts does not count. */
   async hasPushRecipient(userId: string, spaceId = ""): Promise<boolean> {
+    if (!(await this.hasDevice(userId, spaceId))) return false;
+    return !(await this.readPreferences(userId))?.quietUntil;
+  }
+
+  private readPreferences(userId: string) {
+    return bestEffort("read notification preferences", this.preferences?.(userId));
+  }
+
+  private async hasDevice(userId: string, spaceId: string): Promise<boolean> {
     if (
       this.desktop &&
       (await bestEffort(
@@ -344,15 +361,17 @@ export class ExpoPushProvider implements NotificationProvider {
    * was dropped. Neither is an Expo acceptance, so callers must not record a reminder.
    * One device failing does not hold back the others; it is retried only when no
    * device took the push, so a retry never repeats it on a device that already has it.
+   * During the recipient's quiet hours it is held instead, and nothing is sent. One that cannot
+   * be held is sent: a sound at night costs less than a question nobody hears of.
    */
   async deliver(message: NotificationMessage, context: AdapterContext): Promise<ExpoPushDelivery> {
     const urgent = chatAlertNeedsAttention(message.kind);
-    const sound =
-      urgent &&
-      (await bestEffort(
-        "read notification sound preference",
-        this.notificationSounds?.(context.userId),
-      )) === true;
+    const preferences = await this.readPreferences(context.userId);
+    if (preferences?.quietUntil && this.hold && !message.afterQuietHours) {
+      const hold = this.hold(message, context, preferences.quietUntil).then(() => true);
+      if (await bestEffort("hold a push for quiet hours", hold)) return "undeliverable";
+    }
+    const sound = urgent && preferences?.sounds === true;
     return deliveryResult([
       this.deliverPhones(message, context, urgent, sound),
       this.deliverDesktop(message, context, sound),

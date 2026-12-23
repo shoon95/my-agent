@@ -1,7 +1,11 @@
+import {
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
+} from "@rakazo/core";
 import { afterEach, expect, it, vi } from "vitest";
 import { serializeModelSecret } from "../../models/model-secret.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
-import { resolveRunModel } from "./run-model.js";
+import { botTemporaryChatRefusal, resolveRunModel } from "./run-model.js";
 
 const provider = "google";
 const modelId = "gemini-4-hydrogen";
@@ -121,4 +125,23 @@ it("fails rather than reach another provider when the Space's locked model can't
     }),
   };
   await expect(resolveRunModel(deps, { ...owner, botId: "bot-a" })).rejects.toThrow();
+});
+
+it("tells whether a temporary chat can open on the bot's model without reading its key", async () => {
+  vi.stubEnv("MODEL_CREDIT_OFFERINGS", undefined);
+  vi.stubEnv("PI_DEFAULT_MODEL", "fixture-model");
+  vi.stubEnv("RAKAZO_CLAUDE_CODE_SETUP_TOKEN", undefined);
+  const { deps, read } = fixture();
+  Object.assign(deps, { deploymentModelConfigured: true });
+  // 연결이 없는 사람에게는 서버의 기본 모델이 답한다.
+  const refusal = (userId: string) =>
+    botTemporaryChatRefusal(deps, { ...owner, userId, botId: "bot-a" });
+  vi.stubEnv("PI_DEFAULT_PROVIDER", "opencode-cli");
+  await expect(refusal("fixture-unconnected")).resolves.toBe(TEMPORARY_CHAT_CLI_MODEL_ERROR);
+  await expect(refusal(owner.userId)).resolves.toBeUndefined();
+  vi.stubEnv("PI_DEFAULT_PROVIDER", "claude-code");
+  await expect(refusal("fixture-unconnected")).resolves.toBe(
+    TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  );
+  expect(read).not.toHaveBeenCalled();
 });

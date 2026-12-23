@@ -481,7 +481,7 @@ export async function ownComputerActionNeedsReview(
 }
 
 /** "page" when what leaves goes to a page's site, which may be one the run was given. */
-function whatCouldSend(
+export function whatCouldSend(
   toolName: string,
   args: Record<string, unknown>,
 ): "page" | "other" | undefined {

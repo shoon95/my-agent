@@ -18,7 +18,12 @@ const swift = vi.hoisted(() => ({
   rows: [] as Modifier[][],
   toggles: [] as Array<{ label?: string; modifiers?: Modifier[] }>,
   actions: 0,
-  buttons: [] as Array<{ label?: string; role?: string; modifiers?: Modifier[] }>,
+  buttons: [] as Array<{
+    label?: string;
+    role?: string;
+    modifiers?: Modifier[];
+    onPress?: () => void;
+  }>,
 }));
 
 vi.mock("@expo/ui/swift-ui", () => {
@@ -40,6 +45,7 @@ vi.mock("@expo/ui/swift-ui", () => {
       return <div>{children}</div>;
     },
     HStack: wrap,
+    Image: () => null,
     List: Object.assign(wrap, { ForEach: wrap }),
     Rectangle: ({ modifiers }: { modifiers?: Modifier[] }) => {
       swift.separators.push(modifiers ?? []);
@@ -196,6 +202,7 @@ function render(props: Partial<Parameters<typeof RoutineList>[0]> = {}) {
         onOpen={vi.fn()}
         onToggle={vi.fn()}
         onDelete={vi.fn()}
+        onCleanUp={vi.fn()}
         {...props}
       />,
     ),
@@ -267,4 +274,15 @@ it("keeps the switch and delete for a routine only its owner can change", () => 
   expect(swift.toggles).toHaveLength(1);
   expect(swift.toggles[0]!.label).toBe("Active: Morning digest");
   expect(colour(swift.toggles[0]!.modifiers ?? [], "disabled")).toBeUndefined();
+});
+
+it("leads to the routines to clean up, and gives a one-time routine that ran no switch", () => {
+  const onCleanUp = vi.fn();
+  const done = { active: false, crons: ["@once"], lastRunAt: "2026-10-01T09:00:00.000Z" };
+  const unused = { reason: "past" as const, updatedAt: "2026-10-01T09:00:00.000Z" };
+  render({ routines: [routine("r1", "Call the bank", { ...done, unused })], onCleanUp });
+  expect(swift.toggles).toHaveLength(0);
+  expect(container.textContent).toContain("1 routine to clean up");
+  swift.buttons.at(-1)!.onPress!();
+  expect(onCleanUp).toHaveBeenCalledOnce();
 });

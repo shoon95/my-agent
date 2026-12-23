@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
+import com.rakazo.screencover.RakazoScreenCoverModule
 import org.json.JSONObject
 
 internal enum class PushDisposition { EXPO, DROP, POST }
@@ -147,9 +148,12 @@ internal object SenderPush {
   private fun openThread(context: Context, data: JSONObject, botId: String, threadId: String): PendingIntent {
     val groupId = data.optString("groupId")
     val owner = if (groupId.isNotBlank()) "group-thread?groupId=${Uri.encode(groupId)}" else "thread?botId=${Uri.encode(botId)}"
+    // 곁가지(임시 대화 포함)의 알림은 봇의 본 대화가 아니라 그 대화를 연다.
+    val sideThreadId = data.optString("sideThreadId")
+    val sideParam = if (sideThreadId.isNotBlank()) "&sideThreadId=${Uri.encode(sideThreadId)}" else ""
     val messageId = data.optString("messageId")
     val messageParam = if (messageId.isNotBlank()) "&messageId=${Uri.encode(messageId)}" else ""
-    val link = "rakazo://$owner&spaceId=${Uri.encode(data.optString("spaceId"))}&threadId=${Uri.encode(threadId)}$messageParam"
+    val link = "rakazo://$owner&spaceId=${Uri.encode(data.optString("spaceId"))}&threadId=${Uri.encode(threadId)}$sideParam$messageParam"
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(context.packageName).apply {
       flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
@@ -161,7 +165,9 @@ internal object SenderPush {
     )
   }
 
+  /** 앱 잠금이 덮고 있으면 앱이 떠 있어도 답이 보이지 않으므로 앞에 있지 않은 것으로 본다. */
   private fun inForeground(): Boolean {
+    if (RakazoScreenCoverModule.covered) return false
     val process = ActivityManager.RunningAppProcessInfo()
     ActivityManager.getMyMemoryState(process)
     return process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND

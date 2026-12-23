@@ -1,7 +1,13 @@
 import { t } from "@lingui/core/macro";
-import type { ActionApprovalRule, ToolApprovalValue } from "@rakazo/contracts";
+import type {
+  ActionApprovalRule,
+  ApprovalAnswerOutcome,
+  SensitiveKind,
+  ToolApprovalValue,
+} from "@rakazo/contracts";
 import { ALWAYS_ALLOW_BATCH_LABEL, ANY_SITE_RULE_VALUE } from "@rakazo/contracts";
-import { approvalRuleLabel } from "@rakazo/core";
+import { approvalRuleLabel, CARD_NOT_WAITING_ERROR } from "@rakazo/core";
+import { errorText } from "./user-error.js";
 
 export function alwaysAllowActionLabel(label: string, site?: string): string {
   // The card's title names the site, and the short label keeps the buttons on one line.
@@ -13,6 +19,34 @@ export function alwaysAllowActionLabel(label: string, site?: string): string {
 /** The approval answer that saves an Always allow for every site. */
 export function allowEverySiteLabel(): string {
   return t`Allow every site`;
+}
+
+/** Asks for the action of an approval nobody answered in time again; the chat shows it as sent. */
+export function redoApprovalLabel(): string {
+  return t`Do it again`;
+}
+
+export function redoneApprovalLabel(): string {
+  return t`Started again`;
+}
+
+/** Why an answer given to several cards at once left this one out. */
+export function leftOutReason(outcome: Exclude<ApprovalAnswerOutcome, "done">): string {
+  if (outcome === "changed") return t`Changed after you selected it`;
+  if (outcome === "single") return t`Can only be allowed one at a time`;
+  if (outcome === "failed") return t`Could not submit answer`;
+  return errorText(CARD_NOT_WAITING_ERROR);
+}
+
+/** Each reason a card was left out, once, with how many it holds. */
+export function leftOutReasons(outcomes: ApprovalAnswerOutcome[]): string {
+  const counts = new Map<string, number>();
+  for (const outcome of outcomes) {
+    if (outcome === "done") continue;
+    const reason = leftOutReason(outcome);
+    counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  }
+  return [...counts].map(([reason, count]) => `${reason} (${count})`).join("\n");
 }
 
 /** A saved rule's name in the approval settings. */
@@ -42,5 +76,27 @@ export function toolApprovalLabel(value: ToolApprovalValue) {
       return t`Always allow for these owners`;
     case "ALLOW_AUDIENCE_ALWAYS":
       return t`Always allow for these recipients`;
+  }
+}
+
+/** Above the private details an action would send. */
+export function sensitiveNotice(): string {
+  return t`Private details in this action`;
+}
+
+export function sensitiveKindLabel(kind: SensitiveKind): string {
+  switch (kind) {
+    case "resident_number":
+      return t`Resident registration number`;
+    case "card_number":
+      return t`Card number`;
+    case "passport_number":
+      return t`Passport number`;
+    case "driver_license":
+      return t`Driver’s license number`;
+    case "password":
+      return t`Password`;
+    case "api_key":
+      return t`API key`;
   }
 }

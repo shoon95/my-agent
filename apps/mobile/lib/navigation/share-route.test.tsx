@@ -153,6 +153,7 @@ vi.mock("../../app/index", () => ({
 
 import ShareRoute from "../../app/share";
 import { pairedSessionStack, pairingBlockedByEditor } from "../auth/auth-routing";
+import { noteSideChat } from "../thread/side-chat-kind";
 
 const container = document.createElement("div");
 let root: ReturnType<typeof createRoot>;
@@ -305,6 +306,24 @@ describe("share route", () => {
     await act(async () => click(1));
     expect(routeNames()).toEqual(["index", "thread"]);
     expect(stack.routes[1]?.key).toBe("thread");
+  });
+  it.each([
+    ["보통 곁가지로 돌아간다", { id: "side-1", temporaryUntil: null }, ["index", "thread"]],
+    [
+      "공유를 받지 않는 임시 대화 위에 본 대화를 연다",
+      { id: "side-2", temporaryUntil: "2026-12-24T00:00:00.000Z" },
+      ["index", "thread", "thread"],
+    ],
+    ["종류를 모르는 곁가지 위에 본 대화를 연다", { id: "side-3" }, ["index", "thread", "thread"]],
+  ])("고른 봇의 곁가지가 바로 아래에 있으면 %s", async (_, side, names) => {
+    if ("temporaryUntil" in side) noteSideChat(side);
+    shareOnStack("index", "thread");
+    const params = { botId: "example", sideThreadId: side.id };
+    stack.routes[1] = { name: "thread", key: "thread", params };
+    await render();
+    await act(async () => click(1));
+    expect(routeNames()).toEqual(names);
+    expect(stack.routes[2]?.params).toEqual(names[2] && { botId: "example", name: "Bot" });
   });
   it("ignores a second selection before leaving the picker", async () => {
     await render();

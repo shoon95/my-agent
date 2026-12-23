@@ -42,6 +42,11 @@ const bea: PersonConnection = {
 const failure = (status: number, code?: string) =>
   Object.assign(new Error("English server words"), { status, code });
 const offline = () => new TypeError("Network request failed");
+/** 서버는 성공으로 답했지만 본문이 끊겨 읽지 못한 오류. 앱의 rpc가 던지는 모양이다. */
+const broken = () =>
+  new Error("Something went wrong. Try again.", {
+    cause: new SyntaxError("Unexpected end of JSON input"),
+  });
 
 /** 서버가 가진 목록과 다음 답. 시험이 바꾼다. */
 let people: PersonConnection[];
@@ -175,6 +180,23 @@ it.each([
   expect(sheet).toBeNull();
 });
 
+it("내 이름을 읽지 못하면 알리고, 다시 불러온 뒤에 초대하게 한다", async () => {
+  answers.me = () => Promise.reject(offline());
+  await open();
+  await press(() => list.show("invite"));
+  expect(sheet).toMatchObject({ mine: "불러오지 못했어요", canInvite: false });
+  expect(sheet!.mineHint).toContain("초대를 보내거나 받을 수 있어요");
+  const again = deferred<typeof account>();
+  answers.me = () => again.promise;
+  await press(sheet!.reloadMine!);
+  expect(sheet).toMatchObject({ mine: "확인하는 중", readingMine: true, canInvite: false });
+  await press(() => again.reject(offline()));
+  expect(sheet).toMatchObject({ mine: "불러오지 못했어요", readingMine: false });
+  answers.me = () => Promise.resolve(account);
+  await press(sheet!.reloadMine!);
+  expect(sheet).toMatchObject({ mine: "Ann", canInvite: true, reloadMine: null });
+});
+
 it("계정이 바뀐 뒤 도착한 초대는 공유 창을 열지 않는다", async () => {
   const made = deferred<typeof INVITE>();
   answers["people/invite"] = () => made.promise;
@@ -235,18 +257,27 @@ it("받을 때는 미리 본 그 초대를 보낸다", async () => {
   expect(calls("people/accept")).toEqual([{ code: CODE, label: "앤", hours }]);
 });
 
-it("받다가 답을 잃으면 목록을 보게 하고, 다시 눌러도 새 초대를 받으라고 하지 않는다", async () => {
-  await preview();
-  answers["people/accept"] = () => Promise.reject(offline());
-  await press(sheet!.submit);
-  expect(told()).toContain("서버의 답을 받지 못했어요 이미 받았을 수 있어요");
-  expect(sheet).toMatchObject({ pasting: false, label: "앤" });
-  answers["people/accept"] = () => Promise.reject(failure(404, "NOT_FOUND"));
-  await press(sheet!.submit);
-  expect(told()).toContain("이미 받은 초대일 수 있어요");
-  expect(told()).not.toContain("새 초대");
-  await readAndClose();
-});
+/** 했는지 알 수 없는 두 경우. */
+const LOST = [
+  ["답이 오지 않음", offline],
+  ["본문을 읽지 못함", broken],
+] as const;
+
+it.each(LOST)(
+  "받다가 답을 잃으면(%s) 목록을 보게 하고, 다시 눌러도 새 초대를 받으라고 하지 않는다",
+  async (_, lost) => {
+    await preview();
+    answers["people/accept"] = () => Promise.reject(lost());
+    await press(sheet!.submit);
+    expect(told()).toContain("서버의 답을 받지 못했어요 이미 받았을 수 있어요");
+    expect(sheet).toMatchObject({ pasting: false, label: "앤" });
+    answers["people/accept"] = () => Promise.reject(failure(404, "NOT_FOUND"));
+    await press(sheet!.submit);
+    expect(told()).toContain("이미 받은 초대일 수 있어요");
+    expect(told()).not.toContain("새 초대");
+    await readAndClose();
+  },
+);
 
 it.each([
   ["connected", "이미 이어진 사람이에요"],
@@ -385,11 +416,11 @@ it("이미 끊긴 연결이면 창을 닫고 새 목록을 보여 주며, 차단
   expect(names()).toEqual([]);
 });
 
-it("차단의 답을 잃은 뒤 다시 누르면, 이미 됐을 수 있다고 한다", async () => {
+it.each(LOST)("차단의 답을 잃은 뒤(%s) 다시 누르면, 이미 됐을 수 있다고 한다", async (_, lost) => {
   await open([bea]);
   await press(() => list.show(bea));
   for (const [error, words] of [
-    [offline(), "이미 반영됐을 수 있어요"],
+    [lost(), "이미 반영됐을 수 있어요"],
     [failure(404, "NOT_FOUND"), "이미 차단했을 수 있어요"],
   ] as const) {
     answers["people/end"] = () => Promise.reject(error);

@@ -92,6 +92,7 @@ export * from "./spaces/organization-members.js";
 export * from "./spaces/organization-policy.js";
 export * from "./spaces/organizations.js";
 export { inboxOrganizations } from "./spaces/personal-organization.js";
+export * from "./spaces/routine-pause.js";
 export * from "./spaces/space-changes.js";
 export * from "./spaces/space-enrollment.js";
 export * from "./spaces/space-invites.js";
@@ -112,6 +113,7 @@ export {
 export * from "./threads/events.js";
 export * from "./threads/message-blocks.js";
 export * from "./threads/messages.js";
+export * from "./threads/temporary-chats.js";
 export * from "./threads/thread-ask.js";
 export * from "./threads/thread-ask-batch.js";
 export { botRunStatuses, primaryActiveRun } from "./threads/thread-listing.js";

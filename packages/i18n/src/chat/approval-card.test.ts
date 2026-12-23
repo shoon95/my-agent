@@ -1,0 +1,286 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { i18n } from "@lingui/core";
+import type { MessageBlock } from "@rakazo/contracts";
+import { actionName, CARD_PHRASES, joinWords, row, say } from "@rakazo/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { messages as ko } from "../../locales/ko/messages.po";
+import { askRows, settledAskTitle, showAllLabel, wordAsk } from "./approval-card.js";
+
+type Ask = Extract<MessageBlock, { kind: "ask" }>;
+const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, string][];
+/** Dates and times are written by the engine, so the catalogs hold no words for them. */
+const worded = phrases.filter(([phrase]) => !["day", "days", "moment", "span"].includes(phrase));
+const localesDir = fileURLToPath(new URL("../../locales/", import.meta.url));
+
+/** The meaning asked for of a word that has several, such as `To`. */
+const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
+  to: "recipient",
+  text: "email",
+};
+
+/** Where a phrase holds the address of a site. */
+const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
+  fetch: "{0}",
+  payOn: "{0}",
+  payWith: "{1}",
+  signIn: "{0}",
+  typeOn: "{0}",
+};
+
+const korean = () => {
+  i18n.load("ko", ko);
+  i18n.activate("ko");
+};
+afterEach(() => {
+  i18n.activate("en");
+  vi.unstubAllEnvs();
+});
+
+const title = say("createSpace", "가족 여행");
+const detail = joinWords([say("spaceApart"), joinWords([say("name"), ": 가족 여행"])], "\n");
+const space: Ask = {
+  kind: "ask",
+  text: title.text,
+  detail: detail.text,
+  words: { text: title.marks, detail: detail.marks },
+};
+const app: Ask = {
+  kind: "ask",
+  text: "Allow Send email → Kim?",
+  words: { text: say("allow", "Send email → Kim").marks },
+};
+
+describe("approval card phrases", () => {
+  it.each(phrases)("words %s in English as the server writes it", (phrase, english) => {
+    i18n.load("en", {});
+    i18n.activate("en");
+    const { text, marks } = say(phrase, "{0}", "{1}", "{2}");
+    expect(text).toBe(english);
+    expect(wordAsk({ kind: "ask", text, words: { text: marks } }).text).toBe(english);
+  });
+
+  it.each(readdirSync(localesDir))("has every phrase with its values in %s", (locale) => {
+    const entries = readFileSync(`${localesDir}${locale}/messages.po`, "utf8").split("\n\n");
+    for (const [phrase, english] of worded) {
+      const meaning = meanings[phrase];
+      const id = `msgid ${JSON.stringify(english)}\n`;
+      const entry = entries.find((text) =>
+        meaning
+          ? text.includes(`\nmsgctxt "${meaning}"\n${id}`)
+          : text.includes(`\n${id}`) && !text.includes("\nmsgctxt "),
+      );
+      const translated = entry?.split("\nmsgstr ")[1];
+      expect(translated, `${phrase} is not in ${locale}`).toMatch(/^"\S.*"$/);
+      const values = (text = "") => text.match(/\{\w+\}/g)?.sort();
+      expect(values(translated), phrase).toEqual(values(english));
+      // English alone names a card before its site.
+      if (phrase === "payWith" && locale !== "en") expect(translated).toMatch(/\{1\}.*\{0\}/);
+      if (phrase === "signIn") expect(translated).toMatch(/\{0\}.*\{1\}/);
+      // The number comes first, and a letter before the name, or a name in Arabic would turn the
+      // question around. Questions that run right to left keep the number left to right.
+      if (phrase === "call" && locale !== "en")
+        expect(translated).toMatch(
+          locale === "ar" || locale === "he"
+            ? /\u2066\{1\}\u2069.*\{0\}/
+            : /^(?=.*\{1\}.*\{0\}).*\p{L}.*\{0\}/u,
+        );
+      // A site that starts with a digit, such as 163.com, would read backwards there too.
+      const site = sites[phrase];
+      if (site && (locale === "ar" || locale === "he"))
+        expect(translated).toContain(`\u2066${site}\u2069`);
+      // Nor may a bot's name turn the question: a letter or a direction mark stands before it.
+      if (phrase === "archiveBot") expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
+    }
+  });
+
+  it("words a card in the app's language around the values as stored", () => {
+    korean();
+    expect(wordAsk(space)).toMatchObject({
+      text: "“가족 여행” 스페이스를 만들까요?",
+      detail:
+        "이 스페이스의 봇, 그룹, 채팅, 파일, 기억, 연결한 앱은 다른 스페이스와 섞이지 않아요.\n이름: 가족 여행",
+    });
+    expect(wordAsk(app).text).toBe("“Send email → Kim” 실행을 허용할까요?");
+    const { words: _, ...old } = space;
+    expect(wordAsk(old)).toBe(old);
+  });
+
+  it("names an answered card's action, or repeats what a sentence of its own asked", () => {
+    const titles = () => [space, app].map(settledAskTitle);
+    expect(titles()).toEqual(["Create space “가족 여행”", "Send email → Kim"]);
+    korean();
+    expect(titles()).toEqual(["“가족 여행” 스페이스를 만들까요?", "Send email → Kim"]);
+    expect(settledAskTitle({ ...space, words: undefined })).toBe("Create space “가족 여행”");
+  });
+
+  it("names or counts what a card does not show, the count first", () => {
+    korean();
+    const all = (parts: Parameters<typeof joinWords>[0], ask: Partial<Ask> = {}) => {
+      const { text, marks } = joinWords(parts, "\n");
+      const card = { kind: "ask" as const, text: "", detail: text, words: { detail: marks } };
+      return showAllLabel(askRows({ ...card, ...ask }));
+    };
+    const [to, cc] = [row(say("to"), "a@example.test"), row(say("cc"), "+2 …")];
+    expect(all([to])).toBe("모두 보기: 받는 사람");
+    expect(all([to, to, cc])).toBe("모두 보기 (3): 받는 사람 (2), 참조");
+    expect(all([to, to, "+21 …"])).toBe("모두 보기 (23): 받는 사람 (2)");
+    const actions = [actionName("tools.notes.read"), actionName("tools.mail.deleteEveryMessage")];
+    expect(all(actions)).toBe("모두 보기 (2): 도구");
+    expect(all([...actions, to])).toBe("모두 보기 (3): 도구 (2), 받는 사람");
+    const site = { site: "example.test" };
+    expect(all(["It sends data.\nPOST https:example.test/?to=Kim"], site)).toBe("모두 보기: URL");
+    expect(all(["GET https://example.test/", to, "…"], site)).toBe("모두 보기 (2): URL, 받는 사람");
+    expect(all(["curl https://example.test/"], { detailFormat: "code" })).toBe(
+      "모두 보기: 실행 명령",
+    );
+    expect(all(["Kim"])).toBe("모두 보기");
+    // Text without a name counts, and a time has one.
+    expect(all(["Outside content asked for this.", to])).toBe("모두 보기 (2): 받는 사람");
+    const at = say("moment", "2027-01-05T09:00", "Asia/Seoul");
+    for (const top of [at, joinWords([say("everyWeeks", "1"), say("repeatCount", "52")], " · ")])
+      expect(all(["Outside content.", top, to])).toBe("모두 보기 (2): 시간, 받는 사람");
+    const before = joinWords(["Outside content.", at, "Calendar: Home"], "\n");
+    expect(all([before])).toBe("모두 보기");
+    // Only the card's own last line counts what it leaves out.
+    expect(all([to, actionName("+99 …")])).toBe("모두 보기 (2): 받는 사람, 도구");
+    expect(all(["x\n+500 …\ny"], { detailFormat: "code" })).toBe("모두 보기: 실행 명령");
+  });
+
+  const shown = (phrase: keyof typeof CARD_PHRASES, values: string[], locale?: string) => {
+    const { text, marks } = say(phrase, ...values);
+    return wordAsk({ kind: "ask", text, words: { text: marks } }, locale).text;
+  };
+  const seoul = "Asia/Seoul";
+  const newYork = "America/New_York";
+
+  it("says who an email goes to, not when a range of dates ends", () => {
+    korean();
+    const labels = ["to", "cc", "bcc", "subject", "text", "body"] as const;
+    expect(labels.map((label) => shown(label, []))).toEqual([
+      ...["받는 사람", "참조", "숨은 참조"],
+      ...["제목", "본문", "본문"],
+    ]);
+    expect([
+      shown("sendEmail", ["a@example.test"]),
+      shown("fetch", ["example.test"]),
+      shown("updateRoutine", ["장보기"]),
+    ]).toEqual([
+      "“a@example.test”에게 메일을 보낼까요?",
+      "“example.test” 사이트에 접속할까요?",
+      "“장보기” 자동 실행을 바꿀까요?",
+    ]);
+  });
+
+  it("asks about a payment and a command, naming the site before a card's title", () => {
+    korean();
+    expect([
+      shown("payOn", ["shop.example.test"]),
+      shown("payHere", []),
+      shown("payWith", ["Visa ·· 4242", "shop.example.test"]),
+      shown("runOnComputer", []),
+      shown("useApp", ["메모"]),
+      shown("runShell", []),
+    ]).toEqual([
+      "“shop.example.test” 사이트에서 결제할까요?",
+      "이 페이지에서 결제할까요?",
+      "“shop.example.test” 사이트에서 “Visa ·· 4242” 카드로 결제할까요?",
+      "내 컴퓨터에서 명령을 실행할까요?",
+      "내 컴퓨터에서 “메모” 앱을 사용할까요?",
+      "셸 명령을 실행할까요?",
+    ]);
+  });
+
+  it("says what a screenshot shows, that a bot is kept, and where details go", () => {
+    korean();
+    expect([
+      shown("shareScreen", []),
+      shown("archiveBot", ["요리 도우미"]),
+      shown("typeOn", ["example.test"]),
+      shown("typeHere", []),
+      shown("callsKorea", []),
+      shown("nationwide", []),
+    ]).toEqual([
+      "봇 컴퓨터의 전체 화면을 찍어 이 대화에 올릴까요?",
+      "\u200e“요리 도우미” 봇을 지우지 않고 보관할까요?",
+      "“example.test” 사이트에 이 내용을 입력할까요?",
+      "이 페이지에 이 내용을 입력할까요?",
+      "한국으로 거는 전화예요. 국제 전화 요금이 나올 수 있어요.",
+      "이런 전국 대표 번호는 해외에서 걸면 연결되지 않을 수 있어요.",
+    ]);
+  });
+
+  it("says whom a call reaches, what for, what it may share and how it goes", () => {
+    korean();
+    const { text, marks } = joinWords(
+      [
+        row(say("goal"), "예약을 금요일로 옮긴다"),
+        row(say("language"), "Korean"),
+        row(say("mayShare", "이름"), "김민지"),
+        ...[say("saysAi"), say("hangsUp", "60"), say("newNumber")],
+      ],
+      "\n",
+    );
+    const title = say("call", "김치과", "(415) 555-0100");
+    const words = { text: title.marks, detail: marks };
+    const call: Ask = { kind: "ask", text: title.text, detail: text, words };
+    const asked = "(415) 555-0100 번호로 “김치과”에 전화할까요?";
+    expect([wordAsk(call).text, settledAskTitle(call)]).toEqual([asked, asked]);
+    expect(askRows(call).map(({ name, text }) => [name, text])).toEqual([
+      ["용건", "예약을 금요일로 옮긴다"],
+      ["언어", "Korean"],
+      ["알려 줘도 되는 이름", "김민지"],
+      [
+        undefined,
+        "AI 비서가 대신 전화한다고 밝혀요. 통화 내용은 글로 남아요.\n길어도 60분이 지나면 끊어요.\n통화에 쓸 전화번호를 새로 만들어요.",
+      ],
+    ]);
+  });
+
+  // "ROK" is another name of Seoul's zone.
+  it.each<[Parameters<typeof shown>[0], string[], string]>([
+    ["day", ["2026-12-24", "ROK"], "2026년 12월 24일 목요일 · 종일"],
+    [
+      "days",
+      ["2026-12-30", "2027-01-02", seoul],
+      "2026년 12월 30일 수요일 – 2027년 1월 2일 토요일 · 종일",
+    ],
+    ["day", ["2026-12-24", newYork], "2026년 12월 24일 목요일 · 종일 (America/New_York)"],
+    [
+      "span",
+      ["2026-12-28T01:00:00Z", "2026-12-28T11:30:00+09:00", "ROK"],
+      "2026년 12월 28일 월요일 오전 10:00 – 오전 11:30",
+    ],
+    [
+      "span",
+      ["2026-12-31T13:00:00Z", "2026-12-31T15:00:00Z", seoul],
+      "2026년 12월 31일 목요일 오후 10:00 – 2027년 1월 1일 금요일 오전 12:00",
+    ],
+    [
+      "span",
+      ["2026-12-28T01:00:00Z", "2026-12-28T02:00:00Z", newYork],
+      "2026년 12월 28일 월요일 오전 10:00 – 오전 11:00 (America/New_York: 2026년 12월 27일 일요일 오후 8:00 – 오후 9:00)",
+    ],
+    // The hour a clock repeats.
+    [
+      "span",
+      ["2026-11-01T05:30:00Z", "2026-11-01T06:30:00Z", newYork],
+      "2026년 11월 1일 일요일 오후 2:30 – 오후 3:30 (America/New_York: 2026년 11월 1일 일요일 오전 1:30 GMT-4 – 오전 1:30 GMT-5)",
+    ],
+    ["moment", ["2026-12-24T00:00:05Z", seoul], "2026년 12월 24일 목요일 오전 9:00:05"],
+    ["moment", ["2026-12-24T00:00:05.5Z", seoul], "2026-12-24T00:00:05.5Z (Asia/Seoul)"],
+    ["moment", ["2026-12-24T00:00:00Z", "Mars/Base"], "2026-12-24T00:00:00Z (Mars/Base)"],
+  ])("writes %s %j in the device's time zone and the event's own", (phrase, values, text) => {
+    vi.stubEnv("TZ", seoul);
+    korean();
+    expect(shown(phrase, values)).toBe(text);
+  });
+
+  it("shows a day as stored wherever the device is, and the clock it uses", () => {
+    vi.stubEnv("TZ", "Pacific/Honolulu");
+    korean();
+    expect(shown("day", ["2026-12-24", seoul])).toBe("2026년 12월 24일 목요일 · 종일 (Asia/Seoul)");
+    const time = ["2026-12-28T01:00:00Z", "Pacific/Honolulu"];
+    expect(shown("moment", time, "ko-KR-u-hc-h23")).toBe("2026년 12월 27일 일요일 15:00");
+  });
+});

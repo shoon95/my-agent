@@ -71,6 +71,11 @@ internal class NotificationStorage(context: Context) {
     get() = readSecret(HEADERS)
     set(value) = writeSecret(HEADERS, value)
 
+  /** 이 폰에만 두는 네이버 앱 비밀번호. 서버가 메일을 확인할 때만 보낸다. */
+  var mailPassword: String
+    get() = readSecret(MAIL_PASSWORD)
+    set(value) = writeSecret(MAIL_PASSWORD, value)
+
   private fun readSecret(name: String): String {
     val encoded = preferences.getString(name, null) ?: return ""
     return runCatching {
@@ -127,6 +132,7 @@ internal class NotificationStorage(context: Context) {
     const val LOCALE = "locale"
     const val TOKEN = "token"
     const val HEADERS = "server_headers"
+    const val MAIL_PASSWORD = "mail_password"
     const val KEY_ALIAS = "rakazo.notifications.session"
     const val TRANSFORMATION = "AES/GCM/NoPadding"
     const val IV_SIZE = 12

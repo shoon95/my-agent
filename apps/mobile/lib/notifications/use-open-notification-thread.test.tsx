@@ -29,6 +29,7 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("./live-notifications", () => ({ setOpenNotificationThread: state.setOpen }));
 
+import { setAppLocked } from "../platform/app-foreground";
 import { useOpenNotificationThread } from "./use-open-notification-thread";
 
 type Props = { botId?: string; threadId?: string; markReadIfVisible: () => void };
@@ -105,4 +106,22 @@ it("does not open a thread while the app is in the background", () => {
   state.appState = "background";
   render({ botId: "bot-1", threadId: "thread-1", markReadIfVisible: vi.fn() });
   expect(state.setOpen).not.toHaveBeenCalled();
+});
+
+it("잠긴 동안에는 열린 대화로 보지 않고, 잠금을 풀면 그때 열고 읽는다", () => {
+  const markRead = vi.fn();
+  const thread = { botId: "bot-1", threadId: "thread-1" };
+  setAppLocked(true);
+  render({ ...thread, markReadIfVisible: markRead });
+  act(() => state.listener?.("active"));
+  expect(state.setOpen.mock.calls.filter(([target]) => target)).toEqual([]);
+  expect(markRead).not.toHaveBeenCalled();
+
+  act(() => setAppLocked(false));
+  expect(state.setOpen).toHaveBeenLastCalledWith(thread);
+  expect(markRead).toHaveBeenCalledTimes(1);
+
+  act(() => setAppLocked(true));
+  expect(state.setOpen).toHaveBeenLastCalledWith(null);
+  setAppLocked(false);
 });

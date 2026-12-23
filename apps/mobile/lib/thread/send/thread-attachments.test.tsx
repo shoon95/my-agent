@@ -79,10 +79,12 @@ const twoAttachments = { maxAttachmentsPerMessage: 2 };
 function ImportProbe({
   botId,
   focused = true,
+  readOnly = false,
   uploadConfig = defaultUploadConfig,
 }: {
   botId: string;
   focused?: boolean;
+  readOnly?: boolean;
   uploadConfig?: { maxAttachmentsPerMessage?: number };
 }) {
   attachments = useThreadAttachments({
@@ -95,7 +97,7 @@ function ImportProbe({
     attachments,
     composerRef: { current: null },
     focused,
-    readOnly: false,
+    readOnly,
     threadKey: botId,
     uploadConfig,
   });
@@ -107,7 +109,7 @@ function ImportProbe({
 }
 
 function attachment(id: string, threadKey: string): PickedAttachment & { threadKey: string } {
-  return { id, name: `${id}.txt`, mimeType: "text/plain", contentBase64: "aGk=", threadKey };
+  return { id, name: `${id}.txt`, mimeType: "text/plain", uri: `file:///${id}.txt`, threadKey };
 }
 
 beforeEach(() => {
@@ -122,7 +124,7 @@ afterEach(() => {
 
 it("counts a read that settles before the next render against the attachment limit", async () => {
   function picked(id: string): PickedAttachment {
-    return { id, name: `${id}.txt`, mimeType: "text/plain", contentBase64: "aGk=" };
+    return { id, name: `${id}.txt`, mimeType: "text/plain", uri: `file:///${id}.txt` };
   }
   function pending(id: string) {
     return { ...picked(id), threadKey: "bot-a" };
@@ -173,7 +175,7 @@ it("never lands a file picked in a bot's shared chat in its private chat", async
   act(() => root.render(<Probe botId="bot-mode" draftScope={scope("bot:bot-mode:private")} />));
   await act(async () => {
     picked.resolve({
-      attachments: [{ id: "p1", name: "p1.txt", mimeType: "text/plain", contentBase64: "aGk=" }],
+      attachments: [{ id: "p1", name: "p1.txt", mimeType: "text/plain", uri: "file:///p1.txt" }],
       skipped: [],
     });
   });
@@ -198,6 +200,28 @@ it("keeps a chat's unsent attachments when the chat is left and reopened", () =>
   unmount();
   mount(<Probe botId="bot-a" draftScope={{ ...scope, userId: "user-2" }} />);
   expect(attachments.activePendingAttachments).toEqual([]);
+});
+
+it("받지 않는 대화를 지나온 공유 파일은 사라지지 않고, 그 봇의 본 대화에 들어간다", async () => {
+  const share = {
+    text: "",
+    files: [{ uri: "file:///a1.txt", name: "a1.txt", mimeType: "text/plain" }],
+    arrivedAt: Date.now(),
+    generation: 1,
+  };
+  vi.mocked(takeIncomingShare).mockClear().mockReturnValueOnce(share);
+  vi.mocked(readSharedFiles).mockResolvedValueOnce({
+    attachments: [attachment("a1", "bot-temporary")],
+    skipped: [],
+    failedFiles: [],
+    sources: [share.files[0]!.uri],
+  });
+  mount(<ImportProbe botId="bot-temporary" readOnly />);
+  expect(takeIncomingShare).not.toHaveBeenCalled();
+  unmount();
+  mount(<ImportProbe botId="bot-temporary" />);
+  await act(async () => {});
+  expect(attachments.activePendingAttachments.map((item) => item.id)).toEqual(["a1"]);
 });
 
 it("keeps the iOS share copy until its attachment is sent or removed", async () => {
@@ -267,27 +291,6 @@ it("drops the skipped-file notice on a warm link to another chat", async () => {
   expect(attachments.attachmentNotice).toBeNull();
 });
 
-it("bounds retained drafts for inactive chats, dropping the oldest", () => {
-  const uploadConfig = { maxUploadSizeBytes: 3, maxAttachmentsPerMessage: 1 };
-  const scope = (threadKey: string) => ({
-    apiBase: "https://example.test",
-    userId: "user-9",
-    threadKey,
-  });
-  // "aGk=" carries 3 bytes, so two chats fill the 6-byte budget and the third drops the first.
-  for (const bot of ["bot-x", "bot-y", "bot-z"]) {
-    mount(<Probe botId={bot} draftScope={scope(bot)} uploadConfig={uploadConfig} />);
-    act(() => attachments.setPendingAttachments([attachment(`${bot}-f`, bot)]));
-    unmount();
-  }
-
-  mount(<Probe botId="bot-x" draftScope={scope("bot-x")} uploadConfig={uploadConfig} />);
-  expect(attachments.activePendingAttachments).toEqual([]);
-  unmount();
-  mount(<Probe botId="bot-z" draftScope={scope("bot-z")} uploadConfig={uploadConfig} />);
-  expect(attachments.activePendingAttachments.map((item) => item.id)).toEqual(["bot-z-f"]);
-});
-
 it("clears retained drafts and share copies on a session change", async () => {
   const files = [{ uri: "file:///group/s1.txt", name: "s1.txt", mimeType: "text/plain" }];
   vi.mocked(takeIncomingShare).mockReturnValueOnce({
@@ -323,7 +326,7 @@ type Read = {
   skipped: Array<{ name: string; reason: string }>;
 };
 function picked(id: string): PickedAttachment {
-  return { id, name: `${id}.txt`, mimeType: "text/plain", contentBase64: "aGk=" };
+  return { id, name: `${id}.txt`, mimeType: "text/plain", uri: `file:///${id}.txt` };
 }
 /** A share of two files whose read waits until the returned function settles it. */
 function slowShare() {
@@ -460,7 +463,7 @@ it("keeps a share whose read settles between a warm link's commit and its effect
       settle = () =>
         resolve({
           attachments: [
-            { id: "w1", name: "w1.txt", mimeType: "text/plain", contentBase64: "aGk=" },
+            { id: "w1", name: "w1.txt", mimeType: "text/plain", uri: "file:///w1.txt" },
           ],
           skipped: [],
           failedFiles: [],
@@ -508,7 +511,7 @@ it("keeps a share for the committed chat when a render of another chat is discar
       settle = () =>
         resolve({
           attachments: [
-            { id: "t1", name: "t1.txt", mimeType: "text/plain", contentBase64: "aGk=" },
+            { id: "t1", name: "t1.txt", mimeType: "text/plain", uri: "file:///t1.txt" },
           ],
           skipped: [],
           failedFiles: [],

@@ -96,7 +96,7 @@ describe("built-in tool bridge", () => {
     // another bot's are read with list_fleet;
     // update_preferences includes the chat model picker and reply streaming; remember takes a
     // list of operations so one call can make room and add, each with the fields its action needs
-    // and an optional end, and edits
+    // and an optional end, says whether the user asked for a private one, and edits
     // the Space's shared memory too, and says what stays out of memory and how to make room
     // without abbreviating; shell says to open the bot's screen when a graphical program
     // finds no display; schedule_create takes an end date for a repeat or watch, so a limited
@@ -104,10 +104,10 @@ describe("built-in tool bridge", () => {
     // suggestions; attach_file says to read a file the bot did not make before sending it; with
     // create_child_routine offered, schedule_create says a job in a teammate's area goes on that
     // teammate; find_tool's name index lists show_products; a watch can wait for a product page's
-    // restock; handoff_to_bot is listed for a bot that can work in a group, where it is the only
+    // restock, or for its price to come down; handoff_to_bot is listed for a bot that can work in a group, where it is the only
     // way to start a teammate's turn. Web search describes publication dates, and stop_subagent
     // sits beside run_subagent so a cancellation needs no lookup.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(40_930);
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_150);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "render_plot",

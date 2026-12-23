@@ -39,6 +39,7 @@ function fixture() {
       runId: null,
     },
   ]);
+  const queryRaw = vi.fn(async (): Promise<unknown[]> => []);
   const prisma = {
     space: { findUnique: vi.fn(async () => null) },
     bot: { findFirst: findBot },
@@ -46,7 +47,7 @@ function fixture() {
     spaceSettingOverride: { findUnique: vi.fn(async () => null) },
     userModelRoleChoice: { findMany: vi.fn(async () => []) },
     deploymentSettings: { findUnique: vi.fn(async () => null) },
-    $queryRaw: vi.fn(async () => []),
+    $queryRaw: queryRaw,
     spaceMember: { count: vi.fn(async () => 1), findUnique: vi.fn(async () => null) },
     message: { findMany: findMessages },
     event: { findFirst: vi.fn(async () => null) },
@@ -58,19 +59,19 @@ function fixture() {
     env: { webOrigin: "http://127.0.0.1", sandboxProvider: "fake", agentRuntime: "scripted" },
   } as RouterDeps;
   const handler = new RPCHandler(createRouter(deps));
-  async function call(proc: string, input: unknown, requestActor = actor) {
+  async function call(proc: string, input: unknown, requestActor = actor, signal?: AbortSignal) {
     const { response } = await handler.handle(
       new Request(`http://127.0.0.1/rpc/${proc}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ json: input }),
       }),
-      { prefix: "/rpc", context: { actor: requestActor } },
+      { prefix: "/rpc", context: { actor: requestActor, signal } },
     );
     if (!response) throw new Error("no response");
     return { status: response.status, body: await response.json() };
   }
-  return { actor, call, findBot, findMessages };
+  return { actor, call, findBot, findMessages, queryRaw };
 }
 
 // IsolationError is opaque at the RPC boundary. Access is denied before any history reads or writes.
@@ -87,6 +88,22 @@ describe("archived thread read authorization", () => {
       );
     },
   );
+  it("threads/find searches the owned archived history until its caller hangs up", async () => {
+    const { actor, call, findMessages, queryRaw } = fixture();
+    const input = { botId: "bot-1", q: "saved" };
+    queryRaw.mockResolvedValue([{ seq: 1, bytes: 40 }]);
+    const { body } = await call("threads/find", input);
+    expect(body.json).toEqual({ messageIds: ["message-1"], more: false });
+
+    findMessages.mockClear();
+    const caller = new AbortController();
+    queryRaw.mockImplementation(async () => {
+      caller.abort();
+      return [{ seq: 1, bytes: 40 }];
+    });
+    await call("threads/find", input, actor, caller.signal);
+    expect(findMessages).not.toHaveBeenCalled();
+  });
   it.each(["threads/get", "threads/messages"])("%s keeps space isolation", async (proc) => {
     const { actor, call, findMessages } = fixture();
     expect(

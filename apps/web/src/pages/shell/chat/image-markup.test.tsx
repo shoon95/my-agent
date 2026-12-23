@@ -166,6 +166,29 @@ it("sends to the chat the picture is shown in, as a reply to the picture's messa
   });
 });
 
+it("sends a side chat's picture back to that side chat", async () => {
+  markUp.mockResolvedValue({ id: "marked" });
+  send.mockResolvedValue({ taskId: "task" });
+  const image = {
+    artifactId: "photo",
+    name: "photo.jpg",
+    target: { botId: "bot", sideThreadId: "side" },
+    threadId: "side",
+  };
+  await act(async () =>
+    root.render(
+      <ImageMarkup key="side" image={image} src="blob:photo" onCancel={onCancel} onSent={onSent} />,
+    ),
+  );
+  showPicture();
+  await act(async () => button("Pin").click());
+  await pointer("pointerdown", 50, 50);
+  await type("Note 1", "remove this");
+  await act(async () => button("Send").click());
+  // Without the side chat's id the send reads as one for the main chat and is refused.
+  expect(send.mock.lastCall?.[0]).toMatchObject({ sideThreadId: "side", expectedThreadId: "side" });
+});
+
 it("replies to the message a picture was opened from when an earlier message has it too", async () => {
   markUp.mockResolvedValue({ id: "marked" });
   send.mockResolvedValue({ taskId: "task" });

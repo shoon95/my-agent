@@ -32,6 +32,9 @@ import {
   normalizeRunError,
   parseModelFallbackFailure,
   runErrorOffersRetry,
+  TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR,
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
   userRunError,
   VERBATIM_TOOL_RESULT_TOO_LARGE_ERROR,
 } from "./run-error.js";
@@ -786,6 +789,14 @@ it("normalizes the shared image rejection with model recovery", () => {
     recovery: "model",
     kind: "model",
   });
+});
+
+it.each([
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR,
+])("임시 대화를 거절한 까닭을 그대로 보이고 모델 고르기로 보낸다: %s", (error) => {
+  expect(normalizeRunError(error)).toMatchObject({ summary: error, recovery: "model" });
 });
 
 it("requires structured server metadata before offering file confirmation", () => {
