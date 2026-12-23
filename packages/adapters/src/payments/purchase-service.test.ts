@@ -621,6 +621,17 @@ describe("paid_request", () => {
     expect(restorePaidRequest({ purchase: "purchase-1" }, {})).toEqual({ purchase: "purchase-1" });
   });
 
+  it("holds a request with only headers or only a body to what was approved", () => {
+    const { headers, body, ...rest } = paidArgs;
+    for (const sent of [{ headers }, { body }]) {
+      const approved = paidRequestEffect({ ...rest, ...sent });
+      expect(approved).toEqual({ ...rest, sealed: expect.any(String) });
+      expect(restorePaidRequest(approved, { ...rest, ...sent })).toEqual({ ...rest, ...sent });
+      expect(restorePaidRequest(approved, paidArgs)).toHaveProperty("error");
+      expect(restorePaidRequest(approved, rest)).toHaveProperty("error");
+    }
+  });
+
   it("marks the purchase failed when the paid request is refused", async () => {
     const { env } = await approvedPurchase(paidApi({ status: 500 }));
     const paid = await env.paid({ purchase: "purchase-1" }, "op-2");
