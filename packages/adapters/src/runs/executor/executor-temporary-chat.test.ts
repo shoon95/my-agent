@@ -1,8 +1,17 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { AgentRunRequest, ConnectorTool } from "@rakazo/adapter-kit";
-import { TEMPORARY_CHAT_CLI_MODEL_ERROR } from "@rakazo/core";
+import {
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
+} from "@rakazo/core";
 import { createLogger, createTestSink, installLogger, runWithLogContext } from "@rakazo/logging";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cliModelRuntime } from "../../cli-models/runtime.js";
+import { PiAgentRuntime } from "../../runtime/pi/pi-runtime.js";
 import { CATALOG_SEARCH } from "../../tools/lazy-tool-catalog.js";
 import { BUILTIN_AGENT_TOOL_NAMES, TEMPORARY_CHAT_TOOLS } from "../tools/run-tool-selection.js";
 import { createRunExecutor } from "./executor.js";
@@ -26,7 +35,33 @@ const CONNECTED_APP_SEARCH = {
 const SIDE_CHAT = { botId: null, memberUserId: "user-1", sideChatOfMessageId: "message-9" };
 const TEMPORARY_CHAT = { ...SIDE_CHAT, temporaryUntil: new Date("2026-12-24T00:00:00Z") };
 
+const MODEL_ID = "claude-sonnet-5";
+
 type Turn = (request: AgentRunRequest) => AsyncIterable<unknown>;
+
+const FAKE_CLAUDE = fileURLToPath(
+  new URL("../../providers/cli-model/claude-code/fake-cli.test-support.mjs", import.meta.url),
+);
+
+/** 로그인한 CLI들을 가짜로 바꾼다. 말을 받는 순간 `called`에 이름을 적는다. */
+function fakeClis() {
+  const dir = mkdtempSync(join(tmpdir(), "rakazo-temporary-chat-"));
+  const [called, record] = [join(dir, "called"), join(dir, "record.json")];
+  for (const name of ["claude", "opencode", "agy", "kimi"]) {
+    const run = name === "claude" ? `"${process.execPath}" "${FAKE_CLAUDE}" reply "${record}"` : "";
+    const script = `[ "$1" = -p ] || [ ${name} != claude ] && echo ${name} >> "${called}"`;
+    writeFileSync(join(dir, name), `#!/bin/sh\n${script}\n${run && `exec ${run} "$@"`}\n`, {
+      mode: 0o755,
+    });
+  }
+  vi.stubEnv("PATH", `${dir}:${process.env.PATH}`);
+  return {
+    called: () => (existsSync(called) ? readFileSync(called, "utf8").trim().split("\n") : []),
+    received: () =>
+      JSON.parse(readFileSync(record, "utf8")) as { system: string; frames: object[] },
+    remove: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
 
 /** 실제 실행기로 한 번 답하게 하고, 모델이 받은 요청과 밖으로 나간 것을 돌려준다. */
 async function answerIn(
@@ -34,7 +69,12 @@ async function answerIn(
   turn: Turn = async function* () {
     yield { type: "done", text: `${WORD}라고 하셨어요.` };
   },
-  { provider = "openrouter", conversationMode = "shared" } = {},
+  {
+    provider = "openrouter",
+    conversationMode = "shared",
+    throughCli = false,
+    checkpoint = undefined as string | undefined,
+  } = {},
 ) {
   const at = { spaceId: "space-1", userId: "user-1", botId: "bot-1", threadId: "thread-1" };
   const from = { taskId: "task-1", trigger: "user", sourceMessageId: "message-1" };
@@ -63,8 +103,13 @@ async function answerIn(
       },
     },
     bot: { findUniqueOrThrow: async () => bot },
-    externalEffect: { update: async () => ({}) },
-    user: { findUnique: async () => ({ locale: "ko-KR" }) },
+    externalEffect: {
+      update: async () => ({}),
+      // 되묻거나 서버가 꺼져 멈춘 실행이 남긴 진행 상태.
+      findMany: async ({ where }: { where: { kind?: string } }) =>
+        checkpoint && where.kind === "runtime_checkpoint" ? [{ result: checkpoint }] : [],
+    },
+    user: { findUnique: async () => ({ locale: "ko-KR" }), count: async () => 1 },
     thread: { findUniqueOrThrow: async () => stored },
     task: { findUniqueOrThrow: async () => ({ id: "task-1", prompt: WORD }) },
     // 곁가지 대화가 갈라져 나온 원래 메시지.
@@ -75,7 +120,7 @@ async function answerIn(
       findMany: async () => [{ userId: "user-1" }],
     },
     deploymentSettings: {
-      findUnique: async () => ({ defaultModelProvider: provider, defaultModelId: "openai/gpt-4o" }),
+      findUnique: async () => ({ defaultModelProvider: provider, defaultModelId: MODEL_ID }),
     },
   });
   let request: AgentRunRequest | undefined;
@@ -108,11 +153,17 @@ async function answerIn(
     executorDeps({
       prisma,
       deploymentModelKey: "fake-deployment-key",
-      runtime: fakeRuntime(async function* (next: AgentRunRequest) {
-        request = next;
-        reached.add("답하는 모델");
-        yield* turn(next);
-      }),
+      runtime: throughCli
+        ? cliModelRuntime(
+            { defaultProvider: provider, defaultModel: MODEL_ID, deploymentModelConfigured: true },
+            new PiAgentRuntime(),
+            { prisma: prisma as never },
+          )
+        : fakeRuntime(async function* (next: AgentRunRequest) {
+            request = next;
+            reached.add("답하는 모델");
+            yield* turn(next);
+          }),
       memory: { read: async () => ({ documents: [note] }), commit },
       memoryProviders: { resolve: async () => ({ defaultScope: "bot", provider: outsideMemory }) },
       web: { ...adapter(), search: to("웹", []), fetch: to("웹", page) },
@@ -122,7 +173,12 @@ async function answerIn(
         execute: connected,
       },
       notifications: { send },
-      events: { append: vi.fn(async () => undefined), finalizeRun, pauseRunForInput },
+      events: {
+        append: vi.fn(async () => undefined),
+        claimSteering: async () => [],
+        finalizeRun,
+        pauseRunForInput,
+      },
     }),
   );
   // 작업 큐가 실행마다 여는 로그 문맥.
@@ -203,6 +259,20 @@ describe("임시 대화", () => {
     expect(request?.unavailableToolReasons?.remember).toContain("temporary chat");
   });
 
+  it("멈췄다가 이어 답할 때도 모델 기록을 끈다", async () => {
+    const checkpoint = JSON.stringify({
+      version: 1,
+      provider: "openrouter",
+      model: MODEL_ID,
+      systemPrompt: "fixture",
+      messages: [],
+      pendingToolCallId: "call-1",
+    });
+    const { request } = await answerIn(TEMPORARY_CHAT, undefined, { checkpoint });
+    expect(request?.turnCheckpoint).toBe(checkpoint);
+    expect(request?.omitContent).toBe(true);
+  });
+
   it("주지 않은 도구는 이름으로 불러도 모두 거절한다", async () => {
     const names = [...BUILTIN_AGENT_TOOL_NAMES, "save_memory", "forget_memory", "notes_create"];
     const blocked = names.filter((name) => !TEMPORARY_CHAT_TOOLS.has(name));
@@ -271,11 +341,46 @@ describe("임시 대화", () => {
     expect(JSON.stringify(notices)).not.toContain("new.example");
   });
 
-  it("대화를 파일에 남기는 CLI 모델이면 부르지 않고 알린다", async () => {
-    const { request, outcome } = await answerIn(TEMPORARY_CHAT, undefined, {
-      provider: "claude-code",
+  describe("로그인한 CLI가 도는 서버", () => {
+    let clis: ReturnType<typeof fakeClis>;
+    beforeEach(() => {
+      clis = fakeClis();
+      vi.stubEnv("CLAUDE_CODE_OAUTH_TOKEN", "fake-setup-token");
+      vi.stubEnv("RAKAZO_CLAUDE_CODE_SETUP_TOKEN", "1");
+      vi.stubEnv("PI_DEFAULT_MODEL", MODEL_ID);
+      vi.stubEnv("PI_DEFAULT_CREDENTIALS", "host");
     });
-    expect(request).toBeUndefined();
-    expect(outcome).toMatchObject({ outcome: "failed", error: TEMPORARY_CHAT_CLI_MODEL_ERROR });
+    afterEach(() => clis.remove());
+    const through = (provider: string, thread: object = TEMPORARY_CHAT) => {
+      vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
+      return answerIn({ ...thread }, undefined, { provider, throughCli: true });
+    };
+
+    it("setup token으로 도는 Claude Code에만 말을 보내고, 디스크에 쓰는 지시문에는 넣지 않는다", async () => {
+      const { outcome, reached } = await through("claude-code");
+      expect(outcome).toMatchObject({ outcome: "completed" });
+      expect(clis.called()).toEqual(["claude"]);
+      expect(reached).toEqual([]);
+      const { system, frames } = clis.received();
+      expect(JSON.stringify(frames)).toContain(WORD);
+      expect(system).toContain("This is a temporary chat.");
+      expect(system).not.toContain(WORD);
+    });
+
+    it.each([
+      ["claude-code", TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR],
+      ["opencode-cli", TEMPORARY_CHAT_CLI_MODEL_ERROR],
+      ["antigravity-cli", TEMPORARY_CHAT_CLI_MODEL_ERROR],
+      ["kimi-code-cli", TEMPORARY_CHAT_CLI_MODEL_ERROR],
+    ])("대화를 파일에 남기는 %s는 부르지 않고 까닭을 알린다", async (provider, error) => {
+      vi.stubEnv("RAKAZO_CLAUDE_CODE_SETUP_TOKEN", "");
+      expect((await through(provider)).outcome).toMatchObject({ outcome: "failed", error });
+      expect(clis.called()).toEqual([]);
+      // CLI의 실행기까지 가기 전에 거절한다.
+      expect((await answerIn({ ...TEMPORARY_CHAT }, undefined, { provider })).reached).toEqual([]);
+      // 같은 서버의 보통 대화는 그 CLI에 닿는다.
+      await through(provider, { botId: "bot-1" });
+      expect(clis.called()).toHaveLength(1);
+    });
   });
 });

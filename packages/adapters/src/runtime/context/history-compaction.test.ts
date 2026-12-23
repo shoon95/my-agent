@@ -1677,5 +1677,15 @@ describe("compactHistory", () => {
     const throughCli = temporary("claude-code");
     await compactHistory(throughCli.deps, "thread-1", "member-2");
     expect(throughCli.runtime.run).not.toHaveBeenCalled();
+
+    // setup token으로 도는 Claude Code에는 저장하지 말라는 표시와 함께 맡긴다.
+    vi.stubEnv("RAKAZO_CLAUDE_CODE_SETUP_TOKEN", "1");
+    vi.stubEnv("CLAUDE_CODE_OAUTH_TOKEN", "fake-setup-token");
+    await compactHistory(throughCli.deps, "thread-1", "member-2");
+    vi.unstubAllEnvs();
+    expect(throughCli.runtime.run).toHaveBeenCalledWith(
+      expect.objectContaining({ omitContent: true }),
+      expect.anything(),
+    );
   });
 });

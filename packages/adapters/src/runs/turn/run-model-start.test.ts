@@ -118,4 +118,9 @@ it("임시 대화에서는 대화를 파일에 남기는 CLI 대체 모델을 �
       .join(" ");
   expect(`google ${await load(false)}`).toBe(providers);
   expect(await load(true)).toBe("openrouter");
+  // setup token이 있으면 Claude Code는 대화를 저장하지 않고 답할 수 있다.
+  vi.stubEnv("RAKAZO_CLAUDE_CODE_SETUP_TOKEN", "1");
+  vi.stubEnv("CLAUDE_CODE_OAUTH_TOKEN", "fake-setup-token");
+  expect(await load(true)).toBe("claude-code openrouter");
+  vi.unstubAllEnvs();
 });

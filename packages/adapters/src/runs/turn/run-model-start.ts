@@ -2,14 +2,10 @@ import type { AgentRunModel, AgentRunRequest } from "@rakazo/adapter-kit";
 import { isModelCredentialRejected } from "@rakazo/adapter-kit";
 import type { ModelRoleChoice } from "@rakazo/contracts";
 import { creditOfferingFromConnectionId, modelRoleConnectionId } from "@rakazo/contracts";
-import {
-  MISSING_MODEL_RUN_ERROR,
-  MODEL_ACCESS_REQUIRED_RUN_ERROR,
-  TEMPORARY_CHAT_CLI_MODEL_ERROR,
-} from "@rakazo/core";
+import { MISSING_MODEL_RUN_ERROR, MODEL_ACCESS_REQUIRED_RUN_ERROR } from "@rakazo/core";
 import { memberHasModelAccess } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import { isCliModelProvider } from "../../cli-models/agent-clis.js";
+import { temporaryChatModelRefusal } from "../../cli-models/agent-clis.js";
 import { HostedModelCreditsRequiredError } from "../../models/credits/model-credit-observer.js";
 import type { SavedDeploymentModel } from "../../models/deployment-model.js";
 import { withoutDeclinedModels } from "../../models/model-ai-recipient.js";
@@ -47,7 +43,7 @@ export function runModelBackups(
             .then((role) => withoutDeclinedModels(deps, run, role.backups))
             .then((choices) =>
               temporaryChat
-                ? choices.filter((choice) => !isCliModelProvider(choice.provider))
+                ? choices.filter((choice) => !temporaryChatModelRefusal(choice.provider))
                 : choices,
             )
             .catch((error: unknown) => {
@@ -114,9 +110,9 @@ export async function startRunModel(
   backups: ReturnType<typeof runModelBackups>,
   registerSecrets: (values: string[]) => void,
 ) {
-  // 로그인한 CLI는 대화 기록을 자기 폴더에 남긴다. 다른 모델로 몰래 바꾸지 않고 까닭을 알린다.
-  if (backups.temporaryChat && isCliModelProvider(selected.provider))
-    return { failure: { message: TEMPORARY_CHAT_CLI_MODEL_ERROR, accountFailure: false } };
+  // 대화를 남기는 모델이면 다른 모델로 몰래 바꾸지 않고 까닭을 알린다.
+  const refusal = backups.temporaryChat && temporaryChatModelRefusal(selected.provider);
+  if (refusal) return { failure: { message: refusal, accountFailure: false } };
   const pinned = restored?.main;
   const modelAccessDenied = async () =>
     (await modelCreditBillingEnabled(deps)) && !(await memberHasModelAccess(deps.prisma, run));
