@@ -37,3 +37,13 @@ export type SearchHit = z.infer<typeof SearchHitSchema>;
 export const SearchQueryOutputSchema = z.object({
   hits: z.array(SearchHitSchema).max(25),
 });
+
+/** The most matches Find in chat steps through. */
+export const CHAT_FIND_LIMIT = 200;
+
+/** One chat's matching messages, newest first; `more` when older ones match too. */
+export const ChatFindOutputSchema = z.object({
+  messageIds: z.array(Id).max(CHAT_FIND_LIMIT),
+  more: z.boolean(),
+});
+export type ChatFindOutput = z.infer<typeof ChatFindOutputSchema>;

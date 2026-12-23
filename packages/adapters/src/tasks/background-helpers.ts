@@ -18,6 +18,7 @@ import {
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
+import { limitsTrigger } from "../approvals/approval-redo.js";
 import { withoutDeclinedModels } from "../models/model-ai-recipient.js";
 import { resolveModelChoice } from "../models/model-choice.js";
 import {
@@ -119,7 +120,7 @@ export async function startBackgroundHelper(
   },
 ) {
   const { deps, run, runId, bot, thread } = ctx;
-  if (!backgroundHelpersAllowed(run)) {
+  if (!backgroundHelpersAllowed({ trigger: limitsTrigger(run.trigger, ctx.source.redoneAction) })) {
     return {
       error: SUBAGENT_DELEGATION_UNAVAILABLE,
     };

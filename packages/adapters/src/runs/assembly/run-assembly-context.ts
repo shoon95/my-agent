@@ -244,6 +244,7 @@ export async function createRunContext(
       callEndRun,
       callClientNonce: callClientNonceForRun,
       peerMessage,
+      redoneAction: parts.capabilities.approvalRedo?.action,
       userComputerOwner: userComputerOwnerId,
       ownerComputerRoutine: parts.records.ownerComputerRoutine,
     },
@@ -519,6 +520,7 @@ export async function buildTurnPrompt(
       : undefined;
   const prompt = [
     replyContext,
+    parts.capabilities.approvalRedo?.note,
     parts.meetingContext,
     routineNote,
     run.trigger === "reaction" && replyContext

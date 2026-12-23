@@ -1,7 +1,19 @@
 import type { RoutineEventFilter, RoutineWatch } from "@rakazo/contracts";
 import { ROUTINE_WATCH_MIN_MINUTES, RoutineWatchSchema } from "@rakazo/contracts";
+import { readWatchPrice } from "../routines/routine-restock-price.js";
 import { toolWatchFilter } from "../routines/routine-triggers.js";
 import { stableStringify } from "../routines/routine-watch-reading.js";
+
+/**
+ * A watch as a tool call gives it, its `maxPrice` as text such as "50000 KRW". The approval gate and
+ * the save both read a call here, so the site one asks about is the one the other checks.
+ */
+export function parseToolWatch(raw: unknown) {
+  const given = (raw as { maxPrice?: unknown } | null)?.maxPrice;
+  if (typeof given !== "string") return RoutineWatchSchema.safeParse(raw);
+  const maxPrice = given.trim() ? (readWatchPrice(given) ?? given) : undefined;
+  return RoutineWatchSchema.safeParse({ ...(raw as object), maxPrice });
+}
 
 /** The watch of a `schedule_create` call, which takes no other timing. */
 export function scheduleWatch(schedule: Record<string, unknown>):
@@ -33,9 +45,14 @@ export function scheduleWatch(schedule: Record<string, unknown>):
       };
     }
   }
-  const parsed = RoutineWatchSchema.safeParse(raw);
+  const parsed = parseToolWatch(raw);
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues.map((issue) => issue.message).join("; ") };
+    const messages = parsed.error.issues.map(({ path, code, message }) =>
+      path[0] === "maxPrice" && code !== "custom"
+        ? 'maxPrice must be one amount with its currency (USD, EUR, GBP, ILS or KRW), such as "50000 KRW".'
+        : message,
+    );
+    return { success: false, error: messages.join("; ") };
   }
   const condition = toolWatchFilter(raw, parsed.data);
   if ("error" in condition) return { success: false, error: condition.error };

@@ -1,7 +1,9 @@
 import type { NotificationMessage } from "@rakazo/adapter-kit";
+import { approvalMissedJobKey } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import {
   abortableDelay,
+  approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
   displayName,
   isBackgroundRunTrigger,
@@ -122,8 +124,9 @@ async function runNotice(
 }
 
 export async function notifyRun(
-  deps: ExecutorDeps,
+  deps: Pick<ExecutorDeps, "prisma" | "events" | "notifications" | "jobs">,
   run: {
+    id: string;
     spaceId: string;
     userId: string;
     botId: string;
@@ -133,7 +136,8 @@ export async function notifyRun(
     sourceMessageId?: string | null;
   },
   message: NotificationMessage,
-  options: { retryOnFailure?: boolean } = {},
+  /** `pushOnly` is for a push tried again: open apps heard of it the first time. */
+  options: { retryOnFailure?: boolean; pushOnly?: boolean } = {},
 ) {
   if (
     (!deps.notifications && !deps.events.publishChatAlert) ||
@@ -174,15 +178,22 @@ export async function notifyRun(
     rawRecipients,
   );
   if (!recipients.length) return;
-  await deliverChatNotice(deps, {
+  const alerted = await deliverChatNotice(deps, {
     spaceId: run.spaceId,
     recipients,
     message,
     groupId: notice.groupId,
     externalConversationId: notice.externalConversationId,
     bot: notice.bot,
-    retryOnFailure: options.retryOnFailure,
+    ...options,
   });
+  // This alert brings them to the chat, so a card that expired before it needs none of its own.
+  if (approvalCardExpires(run.trigger) && alerted.includes(run.userId)) {
+    await bestEffort(
+      "drop the notice of an expired approval",
+      deps.jobs.cancel(approvalMissedJobKey(run.id)),
+    );
+  }
 }
 
 /**
@@ -333,7 +344,10 @@ async function spaceMemberIds(prisma: PrismaClient, spaceId: string): Promise<st
   return members.map((member) => member.userId);
 }
 
-/** Alerts open apps and pushes to each recipient's devices, with their own unread count. */
+/**
+ * Alerts open apps and pushes to each recipient's devices, with their own unread count. Returns
+ * who was alerted: a chat's snoozers and those whose push failed are left out.
+ */
 async function deliverChatNotice(
   deps: Pick<ExecutorDeps, "prisma" | "events" | "notifications">,
   input: {
@@ -344,8 +358,9 @@ async function deliverChatNotice(
     externalConversationId?: string | null;
     bot?: { id: string; name: string; color: string; avatarSet: string };
     retryOnFailure?: boolean;
+    pushOnly?: boolean;
   },
-) {
+): Promise<string[]> {
   const { spaceId, groupId, bot } = input;
   // Team-chat runs live on an external conversation thread; the mobile push route opens the bot's
   // own chat, where this message ID cannot be resolved.
@@ -368,16 +383,18 @@ async function deliverChatNotice(
     .filter((userId) => !snoozing.has(userId))
     .map((userId) => ({
       userId,
-      alertPublishedAt: publishChatAlert(
-        deps.events,
-        { spaceId, userId },
-        message,
-        groupId,
-        input.externalConversationId,
-      ),
+      alertPublishedAt: input.pushOnly
+        ? undefined
+        : publishChatAlert(
+            deps.events,
+            { spaceId, userId },
+            message,
+            groupId,
+            input.externalConversationId,
+          ),
     }));
   const notifications = deps.notifications;
-  if (!notifications || !recipients.length) return;
+  if (!notifications || !recipients.length) return recipients.map(({ userId }) => userId);
   // One deadline across recipient batches. A later reply cannot postpone this one.
   const readBy = Date.now() + 1500;
   const replyId = message.kind === "completion" && message.runId ? message.messageId : undefined;
@@ -441,6 +458,7 @@ async function deliverChatNotice(
   }
   const failed = failures.find((failure) => failure !== undefined);
   if (failed && input.retryOnFailure) throw failed.error;
+  return recipients.filter((_, index) => !failures[index]).map(({ userId }) => userId);
 }
 
 /** A team-chat page answers questions. Ordinary replies still open the bot. */

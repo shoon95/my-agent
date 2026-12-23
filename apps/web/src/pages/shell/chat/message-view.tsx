@@ -27,6 +27,7 @@ import { CollaborationMarker } from "../../../components/ai/CollaborationMarker"
 import { BuiCard } from "../../../components/ai/primitives";
 import { ComputerCard } from "../../../components/computers/ComputerCard";
 import { ErrorBoundary, SectionLoadFailed } from "../../../components/ErrorBoundary";
+import { ApprovalRedo } from "../../../components/messages/ApprovalRedo";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
@@ -854,6 +855,12 @@ export const MessageView = memo(function MessageView({
                     onOpenApprovalSettings={onOpenApprovalSettings}
                   />
                 )}
+                <ApprovalRedo
+                  block={block}
+                  viewerId={meId}
+                  target={artifactTarget}
+                  messageId={message.id}
+                />
                 {i === hoverAnchorIndex ? hoverActions : null}
               </div>
             );

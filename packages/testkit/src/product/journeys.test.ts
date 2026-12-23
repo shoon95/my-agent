@@ -2149,6 +2149,7 @@ describeJourneys("required product journeys", () => {
           deps: { prisma: appPrisma, events: createThreadEvents(appPrisma), jobs },
           run: parent,
           runId: parent.id,
+          source: {},
           bot,
           thread: chat,
         } as never,
@@ -4200,6 +4201,27 @@ describeJourneys("required product journeys", () => {
       name: "Renamed",
     });
     expect(renamed.timezone).toBe("UTC");
+  });
+
+  it("22b: pausing all routines is one person's and ends when they choose", async () => {
+    const cookie = await signup(app, `pause-all-j-${stamp}@rakazo.test`, "Pause All");
+    const other = await signup(app, `pause-other-j-${stamp}@rakazo.test`, "Pause Other");
+    const running = { paused: false, until: null };
+    expect(await rpc(app, cookie, "routines/getPause")).toEqual(running);
+
+    const past = new Date(Date.now() - 1_000).toISOString();
+    expect(
+      (await raw(app, cookie, "routines/setPause", { paused: true, until: past })).status,
+    ).toBe(400);
+    expect(await rpc(app, cookie, "routines/setPause", { paused: true })).toEqual({
+      paused: true,
+      until: null,
+    });
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    await rpc(app, cookie, "routines/setPause", { paused: true, until });
+    expect(await rpc(app, cookie, "routines/getPause")).toEqual({ paused: true, until });
+    expect(await rpc(app, other, "routines/getPause")).toEqual(running);
+    expect(await rpc(app, cookie, "routines/setPause", { paused: false })).toEqual(running);
   });
 
   it("23: never-run one-shot templates can be armed with a future runAt", async () => {

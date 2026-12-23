@@ -26,6 +26,8 @@ export interface BackgroundJobPayloads {
   /** Drop the run-only logins and codes of a run still waiting on someone after the expiry. */
   "run.forget-secrets": { runId: string };
   "approval.expire": { runId: string; effectId: string };
+  /** Tell the person about the expired card in this message; a retry only pushes again. */
+  "approval.missed": { runId: string; messageId: string; pushRetry?: number };
   /** A paired device did not answer an invocation by its deadline. */
   "device.invocation-expire": { invocationId: string };
   /** Expire a call which rang out or a pickup which was never confirmed. */
@@ -307,6 +309,11 @@ const payloadSchemas = {
   "skill.teaching-expire": z.object({ skillId: z.string().min(1) }),
   "run.forget-secrets": z.object({ runId: z.string().min(1) }),
   "approval.expire": z.object({ runId: z.string().min(1), effectId: z.string().min(1) }),
+  "approval.missed": z.object({
+    runId: z.string().min(1),
+    messageId: z.string().min(1),
+    pushRetry: z.number().int().positive().optional(),
+  }),
   "device.invocation-expire": z.object({ invocationId: z.string().min(1) }),
   "call.expire": z.object({
     threadId: z.string().min(1),
@@ -651,6 +658,9 @@ export function approvalExpireJob(
     replaceKey: `approval.expire:${effectId}`,
   };
 }
+
+/** One per run, so cards of one run that expire together are told once. */
+export const approvalMissedJobKey = (runId: string) => `approval.missed:${runId}`;
 
 /** The backup that settles a device invocation nobody settled by its deadline. */
 export const deviceInvocationExpiryJobKey = (invocationId: string) =>

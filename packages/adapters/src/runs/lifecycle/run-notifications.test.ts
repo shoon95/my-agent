@@ -17,6 +17,7 @@ vi.mock("@rakazo/db", () => ({
 }));
 
 const run = {
+  id: "run-1",
   spaceId: "space-1",
   userId: "user-1",
   botId: "bot-1",
@@ -43,6 +44,7 @@ function deps({
   const send = vi.fn(
     async (_notice: NotificationMessage, _context: { userId: string }) => undefined,
   );
+  const cancel = vi.fn(async (_key: string) => undefined);
   const value = {
     prisma: {
       spaceMember: {
@@ -67,8 +69,9 @@ function deps({
     },
     events: { publishChatAlert: publish },
     notifications: { send },
+    jobs: { cancel },
   } as unknown as ExecutorDeps;
-  return { value, publish, send };
+  return { value, publish, send, cancel };
 }
 
 describe("notifyRun chat alerts", () => {
@@ -111,6 +114,15 @@ describe("notifyRun chat alerts", () => {
       threadId: "thread-1",
     });
     await expect(send.mock.calls[0]?.[0].alertPublishedAt).resolves.toBeInstanceOf(Date);
+  });
+
+  it("leaves open apps out of a push tried again, on the desktop too", async () => {
+    const { value, publish, send } = deps();
+    await notifyRun(value, run, message, { pushOnly: true });
+    expect(publish).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledOnce();
+    // Not null, which would push to a desktop app that is showing alerts.
+    expect(send.mock.calls[0]?.[0].alertPublishedAt).toBeUndefined();
   });
 
   it("names the group a bot's alert came from", async () => {
@@ -223,6 +235,26 @@ describe("notifications in a shared Space", () => {
     } finally {
       snoozing.clear();
     }
+  });
+
+  it("drops the expired approval notice only once an alert reached the person it is for", async () => {
+    const routine = { ...run, trigger: "routine" };
+    const reached = deps({ members: shared });
+    await notifyRun(reached.value, routine, message);
+    expect(reached.cancel).toHaveBeenCalledExactlyOnceWith("approval.missed:run-1");
+
+    const failed = deps({ members: shared });
+    failed.send.mockImplementation(async (_notice, { userId }) => {
+      if (userId === "user-1") throw new Error("push down");
+      return undefined;
+    });
+    await notifyRun(failed.value, routine, message);
+    const muted = deps({ notifyOnFinish: false });
+    await notifyRun(muted.value, routine, message);
+    const snoozed = deps({ members: shared });
+    snoozing.add("user-1");
+    await notifyRun(snoozed.value, routine, message).finally(() => snoozing.clear());
+    for (const { cancel } of [failed, muted, snoozed]) expect(cancel).not.toHaveBeenCalled();
   });
 
   it("asks only the person whose run it is to answer, take over, or fix a failure", async () => {

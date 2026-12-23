@@ -6,6 +6,7 @@ import {
   TICKET_STATUSES,
   TICKET_TITLE_MAX_LENGTH,
 } from "@rakazo/contracts";
+import { placeCallTool } from "../phone-calls/place-call.tool-definition.js";
 import {
   SCRATCHPAD_NOTES_MAX_LENGTH,
   SCRATCHPAD_TITLE_MAX_LENGTH,
@@ -73,13 +74,14 @@ const scheduleTimingSpecs = {
   watch: {
     type: "object",
     description:
-      'Run on change. Quiet checks use no model. everyMinutes: 5–1440, default 15. No cron/every/startAt. files: computer paths. command: repeat a shell command in your folder without per-run approval. tool: read-only tool with args ({{today}} and {{today+2d}} work). http: public HTTPS GET without headers or redirects. mcp: use find_tool for schedule_events to discover event inputs. restock: product page url, optional variant; runs when back in stock. Watch one resource. For JSON lists, track names the identity then changed fields, e.g. ["id","modifiedTime"]. contains/where as for on, by item. Prefer tool/http for network checks.',
+      'Run on change. Quiet checks use no model. everyMinutes: 5–1440, default 15. No cron/every/startAt. files: computer paths. command: repeat a shell command in your folder without per-run approval. tool: read-only tool with args ({{today}} and {{today+2d}} work). http: public HTTPS GET without headers or redirects. mcp: use find_tool for schedule_events to discover event inputs. restock: product page url, optional variant; runs when back in stock, or with maxPrice ("50000 KRW") each time the price comes down to it. Watch one resource. For JSON lists, track names the identity then changed fields, e.g. ["id","modifiedTime"]. contains/where as for on, by item. Prefer tool/http for network checks.',
     properties: {
       kind: { type: "string", enum: ["files", "command", "tool", "http", "mcp", "restock"] },
       paths: { type: "array", items: { type: "string" } },
       command: { type: "string" },
       url: { type: "string" },
       variant: { type: "string" },
+      maxPrice: { type: "string" },
       tool: { type: "string" },
       args: { type: "object" },
       mcpEvent: mcpEventSpec,
@@ -498,44 +500,7 @@ export const workTools: ConnectorTool[] = [
       required: ["reason", "opening"],
     },
   },
-  {
-    name: "place_call",
-    description:
-      "Phone a business or service for the user, such as customer support or their bank, to get something done. An AI voice agent makes the call: it navigates menus, waits on hold and talks to the person who answers, then you are woken with the outcome. Give it only the facts it may say; it asks the user in this chat for anything else. The user approves every call. Only US and Canadian numbers. Never call a person who did not expect it, and never use it to call the user.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        to: { type: "string", description: "The number to call, e.g. +1 800 555 0123." },
-        name: {
-          type: "string",
-          description: 'Who is being called, e.g. "Acme Bank support". Max 80 chars.',
-        },
-        goal: {
-          type: "string",
-          description:
-            "What the call must achieve and what counts as done, in plain words. Max 600 chars.",
-        },
-        facts: {
-          type: "array",
-          description:
-            "Everything the call agent may tell them, such as the account holder's name or an order number. Never passwords, PINs or one-time codes. At most 12.",
-          items: {
-            type: "object",
-            properties: {
-              label: { type: "string", description: "Max 60 chars." },
-              value: { type: "string", description: "Max 200 chars." },
-            },
-            required: ["label", "value"],
-          },
-        },
-        language: {
-          type: "string",
-          description: "Language to speak when not the user's, e.g. Spanish.",
-        },
-      },
-      required: ["to", "name", "goal"],
-    },
-  },
+  placeCallTool(),
   {
     name: "read_phone_call",
     description:

@@ -71,8 +71,6 @@ export function mountRpcRoute(
     }
     const session = await requestSession(c.req.raw);
     const actor = session?.actor ?? null;
-    const tooLarge = await limitRpcBody(c, actor !== null);
-    if (tooLarge) return tooLarge;
     if (actor) {
       enrichLogContext({ "user.id": actor.userId, "space.id": actor.spaceId });
     }
@@ -81,47 +79,51 @@ export function mountRpcRoute(
       actor && session?.sessionId
         ? `${session.sessionId}:${requestedSpaceHeader}:${actor.spaceId}:${session.spacePaused}`
         : undefined;
-    const { matched, response } = await rpc.handle(c.req.raw, {
-      prefix: "/rpc",
-      context: {
-        actor,
-        spacePaused: session?.spacePaused,
-        userLabs: session?.userLabs,
-        quietHours: session?.quietHours,
-        sessionId: session?.sessionId,
-        browserSessionCookie: c.req.header("authorization") ? undefined : c.req.header("cookie"),
-        desktopDevice: desktopDeviceRequest(c.req.raw),
-        nativeSessionId: nativeDeviceRequest(c.req.raw) ? session?.sessionId : undefined,
-        signal: c.req.raw.signal,
-        // Same user in the same space, so leaving the space also ends a stream.
-        // A database failure rejects this check; only a missing membership is unauthorized.
-        stillAuthorized: async () => {
-          if (!actor) return false;
-          if (recheckKey) {
-            const inFlight = authRecheckInFlight.get(recheckKey);
-            if (inFlight) return inFlight;
-          }
-          const check = (async () => {
-            const current = await requestSession(c.req.raw, true);
-            return streamStillAuthorized(
-              { actor, spacePaused: session?.spacePaused },
-              current,
-              requestedSpaceHeader,
-            );
-          })();
-          if (recheckKey) {
-            authRecheckInFlight.set(recheckKey, check);
-            const clear = () => {
-              if (authRecheckInFlight.get(recheckKey) === check) {
-                authRecheckInFlight.delete(recheckKey);
-              }
-            };
-            check.then(clear, clear);
-          }
-          return check;
+    const handled = await limitRpcBody(c, actor !== null, () =>
+      rpc.handle(c.req.raw, {
+        prefix: "/rpc",
+        context: {
+          actor,
+          spacePaused: session?.spacePaused,
+          userLabs: session?.userLabs,
+          quietHours: session?.quietHours,
+          sessionId: session?.sessionId,
+          browserSessionCookie: c.req.header("authorization") ? undefined : c.req.header("cookie"),
+          desktopDevice: desktopDeviceRequest(c.req.raw),
+          nativeSessionId: nativeDeviceRequest(c.req.raw) ? session?.sessionId : undefined,
+          signal: c.req.raw.signal,
+          // Same user in the same space, so leaving the space also ends a stream.
+          // A database failure rejects this check; only a missing membership is unauthorized.
+          stillAuthorized: async () => {
+            if (!actor) return false;
+            if (recheckKey) {
+              const inFlight = authRecheckInFlight.get(recheckKey);
+              if (inFlight) return inFlight;
+            }
+            const check = (async () => {
+              const current = await requestSession(c.req.raw, true);
+              return streamStillAuthorized(
+                { actor, spacePaused: session?.spacePaused },
+                current,
+                requestedSpaceHeader,
+              );
+            })();
+            if (recheckKey) {
+              authRecheckInFlight.set(recheckKey, check);
+              const clear = () => {
+                if (authRecheckInFlight.get(recheckKey) === check) {
+                  authRecheckInFlight.delete(recheckKey);
+                }
+              };
+              check.then(clear, clear);
+            }
+            return check;
+          },
         },
-      },
-    });
+      }),
+    );
+    if (handled instanceof Response) return handled;
+    const { matched, response } = handled;
     if (!matched) return next();
     const reply = c.newResponse(response.body, response);
     if (requestHitDatabaseOutage())

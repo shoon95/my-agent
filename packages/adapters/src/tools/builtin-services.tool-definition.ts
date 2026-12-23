@@ -144,7 +144,7 @@ export const serviceTools: ConnectorTool[] = [
         },
         amount: {
           type: "integer",
-          description: "Total in the currency's minor unit, such as cents.",
+          description: "Total in the currency's minor unit, such as cents, or whole won for krw.",
         },
         currency: { type: "string", description: "Three-letter code, such as usd." },
         reason: {

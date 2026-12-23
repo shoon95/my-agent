@@ -49,4 +49,27 @@ class PersonalMailTest {
       assertNull(MailWire.event(line))
     }
   }
+
+  @Test fun passwordRequestsAreSeparateFromNoticesAndNeedAnExactId() {
+    val id = "600efd42-0210-4afa-b396-e6dac6b0ba97"
+    assertEquals(id, MailWire.request("data: key:$id"))
+    assertNull(MailWire.event("data: key:$id"))
+    for (line in listOf("data: $id", "data: clear", "data: key:", "data: key:$id extra", "data: key:https://example.invalid/", "key:$id")) {
+      assertNull(MailWire.request(line))
+    }
+  }
+
+  @Test fun loanCarriesOnlyTheRequestAndPassword() {
+    val sent = org.json.JSONObject(MailWire.loan("request-id", "phoneOnlySecret"))
+    assertEquals(setOf("action", "request", "password"), sent.keys().asSequence().toSet())
+    assertEquals("lendMail", sent.getString("action"))
+    assertEquals("request-id", sent.getString("request"))
+    assertEquals("phoneOnlySecret", sent.getString("password"))
+  }
+
+  @Test fun onlyADeliveredOrFinishedRequestIsSettled() {
+    assertTrue(MailWire.settled(200))
+    assertTrue(MailWire.settled(400))
+    for (status in listOf(302, 401, 403, 500, 502)) assertFalse(MailWire.settled(status))
+  }
 }

@@ -69,6 +69,22 @@ it("saves an HTTPS watch with its URL and tracked fields", () => {
   ).toHaveProperty("error");
 });
 
+it("carries a restock watch's price, which only the chat sets", () => {
+  const maxPrice = { amount: 50_000, currency: "krw" as const };
+  const watch = { kind: "restock" as const, url: "https://shop.example.test/cup", maxPrice };
+  const saved = { ...watch, everyMinutes: 15, loud: false };
+  const { watch: draft } = draftStateFromRoutine({ crons: [], watch: saved } as unknown as Routine);
+  expect(watchFromDraft({ ...draft!, everyMinutes: 60 })).toEqual({
+    watch: { ...saved, everyMinutes: 60 },
+  });
+  // A watch added in its place says it has none, or the server would keep the last one's.
+  const added = { ...emptyWatchDraft(), kind: "restock" as const, url: watch.url };
+  expect(watchFromDraft(added)).toHaveProperty("watch.maxPrice", null);
+  const { maxPrice: _none, ...plain } = saved;
+  const stock = draftStateFromRoutine({ crons: [], watch: plain } as unknown as Routine);
+  expect(watchFromDraft(stock.watch!)).toHaveProperty("watch.maxPrice", null);
+});
+
 it("saves a restock watch with its page and its variant when given", () => {
   const draft = {
     ...emptyWatchDraft(),
@@ -83,12 +99,19 @@ it("saves a restock watch with its page and its variant when given", () => {
       kind: "restock",
       url: "https://shop.example.com/item",
       variant: "Blue / M",
+      maxPrice: null,
       everyMinutes: 15,
       loud: false,
     },
   });
   expect(watchFromDraft({ ...draft, variant: " " })).toEqual({
-    watch: { kind: "restock", url: "https://shop.example.com/item", everyMinutes: 15, loud: false },
+    watch: {
+      kind: "restock",
+      url: "https://shop.example.com/item",
+      maxPrice: null,
+      everyMinutes: 15,
+      loud: false,
+    },
   });
   expect(watchFromDraft({ ...draft, url: "http://shop.example.com/item" })).toHaveProperty("error");
   expect(watchFromDraft({ ...draft, variant: "x".repeat(201) })).toEqual({

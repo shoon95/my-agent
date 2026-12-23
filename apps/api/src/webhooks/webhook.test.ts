@@ -53,6 +53,8 @@ function createDeps(
     deactivated?: boolean;
     /** The bot's Space is paused. */
     paused?: boolean;
+    /** The bot's owner paused all their routines. */
+    routinesPaused?: boolean;
     routines?: Array<{
       id: string;
       name: string;
@@ -111,6 +113,12 @@ function createDeps(
       },
       space: {
         findUnique: vi.fn(async () => ({ pausedAt: overrides.paused ? new Date() : null })),
+      },
+      spaceMember: {
+        findUnique: vi.fn(async () => ({
+          routinesPausedAt: overrides.routinesPaused ? new Date(0) : null,
+          routinesResumeAt: null,
+        })),
       },
       secret: {
         findUnique: vi.fn(async () => secret),
@@ -1231,14 +1239,19 @@ describe("deliveries to a Space that is being deleted", () => {
   );
 });
 
-describe("deliveries to a paused Space", () => {
+describe("deliveries to a paused Space or to an owner's paused routines", () => {
   const githubEmulator = new GithubWebhookEmulator();
 
-  it.each(["webhook", "github"] as const)(
-    "accepts an authenticated %s delivery and starts nothing",
-    async (route) => {
+  it.each([
+    ["webhook", "paused"],
+    ["github", "paused"],
+    ["webhook", "routinesPaused"],
+    ["github", "routinesPaused"],
+  ] as const)(
+    "accepts an authenticated %s delivery and starts nothing (%s)",
+    async (route, pause) => {
       const deps = createDeps({
-        paused: true,
+        [pause]: true,
         routines: [{ id: "routine-1", name: "Review PRs", prompt: "Inspect the change" }],
       });
       const app = mount(deps);
@@ -1262,7 +1275,7 @@ describe("deliveries to a paused Space", () => {
 
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ ok: true, ignored: true });
-      expect(deps.findRoutines).not.toHaveBeenCalled();
+      expect(deps.findRoutines).toHaveBeenCalledTimes(pause === "paused" ? 0 : 1);
       expect(deps.sendUserMessage).not.toHaveBeenCalled();
     },
   );
