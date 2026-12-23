@@ -1,14 +1,24 @@
 import { t } from "@lingui/core/macro";
 import * as SplashScreen from "expo-splash-screen";
 import type { ReactNode } from "react";
-import { Component } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { Component, useSyncExternalStore } from "react";
+import {
+  ActivityIndicator,
+  BackHandler,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import {
   applyAvailableUpdate,
   canReloadForRecovery,
   reloadAppForRecovery,
 } from "../../lib/api/client-update";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { ABOVE_LOCK } from "../../lib/lock/lock-state";
+import { isAppLocked, subscribeAppVisible } from "../../lib/platform/app-foreground";
 import { reportMobileError } from "../../lib/platform/monitoring";
 import { completeMobileStartup } from "../../lib/platform/startup";
 
@@ -62,8 +72,8 @@ export class AppErrorBoundary extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     const tokens = mobileTokens();
     const { retrying } = this.state;
-    return (
-      <View style={[styles.screen, { backgroundColor: tokens.background }]}>
+    const screen = (
+      <View nativeID={ABOVE_LOCK} style={[styles.screen, { backgroundColor: tokens.background }]}>
         <Text accessibilityRole="header" style={[styles.title, { color: tokens.foreground }]}>
           {t`Could not load`}
         </Text>
@@ -88,7 +98,19 @@ export class AppErrorBoundary extends Component<Props, State> {
         </Pressable>
       </View>
     );
+    return <ErrorWindow>{screen}</ErrorWindow>;
   }
+}
+
+/** 앱이 잠겨 앱 화면이 가려진 동안에는 따로 뜨는 창에 보여야 빈 화면에 갇히지 않는다. */
+function ErrorWindow({ children }: { children: ReactNode }) {
+  const locked = useSyncExternalStore(subscribeAppVisible, isAppLocked, isAppLocked);
+  if (!locked) return children;
+  return (
+    <Modal visible presentationStyle="fullScreen" onRequestClose={() => BackHandler.exitApp()}>
+      {children}
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({

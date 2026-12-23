@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assertMemoryProviderSettings } from "./memory-provider-factory.js";
+import { assertMemoryProviderSettings, createMemoryProvider } from "./memory-provider-factory.js";
 import type { MemoryProviderId } from "./memory-providers.js";
 import { memoryProviders } from "./memory-providers.js";
 
@@ -178,6 +178,61 @@ describe.each(ids)("%s memory conformance", (id) => {
     for (const [key, value] of Object.entries(fixture.elsewhere)) {
       expect(definition.credentialTarget({ ...settings, [key]: value }), key).not.toBe(target);
     }
+  });
+
+  it("sends no personal number or password, except in a fact the person asked to save", async () => {
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      sent.push(`${url} ${init?.body ?? ""}`);
+      if (body.jsonrpc !== "2.0") return Response.json({});
+      if (body.id === undefined) return new Response(null, { status: 202 });
+      const result =
+        body.method === "initialize"
+          ? {
+              protocolVersion: body.params.protocolVersion,
+              capabilities: { tools: {} },
+              serverInfo: { name: "memory", version: "1" },
+            }
+          : {
+              content: [
+                { type: "text", text: '{"facts":[{"fact_id":"fact-1","fact":"Likes tea"}]}' },
+              ],
+            };
+      return Response.json({ jsonrpc: "2.0", id: body.id, result });
+    });
+    // The MCP client reaches a public address through its own transport, a local one through fetch.
+    const settings = id === "serenity" ? selfHosted!(CLOSED_SERVER) : fixture.settings;
+    const provider = createMemoryProvider(id, settings, fixture.credentials, "version-1");
+    const said = "여권번호 M12345678, 계좌 신한은행 110-123-456789, 현관 비밀번호: 2580*";
+    const to = { scope: "isolated", botId: "bot-1" } as const;
+    await provider.recall({ ...to, query: said, limit: 5 }, ctx);
+    await provider.reflect?.({ ...to, query: said }, ctx);
+    await provider.forget?.({ ...to, id: "fact-1", reason: said }, ctx);
+    await provider.save({ ...to, content: said, source: { kind: "history", generation: 1 } }, ctx);
+    await provider.retainConversation?.(
+      {
+        ...to,
+        botName: "Ada",
+        userName: "Mina",
+        threadId: "thread-1",
+        conversation: "direct",
+        generation: 1,
+        runId: "run-1",
+        turns: [
+          { role: "user", content: said, timestamp: "2026-12-22T00:00:00.000Z" },
+          { role: "assistant", content: said, timestamp: "2026-12-22T00:00:01.000Z" },
+        ],
+      },
+      ctx,
+    );
+    expect(sent.filter((request) => /M12345678|110-123|2580/.test(request))).toEqual([]);
+    expect(sent.join("\n")).toContain("[redacted]");
+
+    // Checked when the bot asks to save it, so what gets here is what the person asked for.
+    const asked = { content: "여권번호 M12345678", source: { kind: "durable" } } as const;
+    await provider.save({ ...to, ...asked }, ctx);
+    expect(sent.join("\n")).toContain("M12345678");
   });
 
   it("answers with a failure, not an exception, when its server cannot be reached", async () => {

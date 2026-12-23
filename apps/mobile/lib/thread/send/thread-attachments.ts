@@ -29,16 +29,12 @@ import { reportMobileError } from "../../platform/monitoring";
 
 export type PendingAttachment = PickedAttachment & { threadKey: string };
 
-/** Retained drafts for inactive chats stay within this many full messages' worth of bytes;
- * past that the least recently saved chat's draft is dropped, releasing its share copies. */
-const RETAINED_DRAFT_BUDGET_MESSAGES = 2;
-
 function retainedScopeKey(scope: ComposerDraftScope): string {
   return `${scope.apiBase}\n${scope.userId}\n${scope.threadKey}`;
 }
 
 /** A chat's unsent attachments, kept while its screen is away so leaving without sending does
- * not lose them. The text draft persists on disk; attachment bytes do not fit that file. */
+ * not lose them. The files are the app's own copies, so only their paths are held here. */
 const retainedDraftAttachments = new Map<string, PendingAttachment[]>();
 
 /** The iOS share copy an imported attachment came from, released only when that attachment is
@@ -47,12 +43,6 @@ const retainedShareCopies = new Map<string, string>();
 
 function releaseShareCopy(uri: string) {
   releaseIncomingShareFiles([{ uri, name: "", mimeType: null }]);
-}
-
-function retainedDraftBytes(list: readonly PendingAttachment[]): number {
-  let total = 0;
-  for (const item of list) total += Math.floor((item.contentBase64.length * 3) / 4);
-  return total;
 }
 
 /** Every session change (sign-in, sign-out, server switch) deletes retained drafts and their
@@ -134,21 +124,8 @@ export function useThreadAttachments({
       return;
     }
     if (key !== null) {
-      // Re-save at the end, so the bound below drops the oldest chats' drafts first.
-      retainedDraftAttachments.delete(key);
       if (pendingAttachments.length) retainedDraftAttachments.set(key, pendingAttachments);
-      const budget =
-        RETAINED_DRAFT_BUDGET_MESSAGES *
-        attachmentMaxBytes(uploadConfig) *
-        attachmentMaxCount(uploadConfig);
-      let total = 0;
-      for (const list of retainedDraftAttachments.values()) total += retainedDraftBytes(list);
-      for (const [oldest, list] of retainedDraftAttachments) {
-        // This chat's own draft never goes; only the inactive chats' do.
-        if (total <= budget || oldest === key) break;
-        retainedDraftAttachments.delete(oldest);
-        total -= retainedDraftBytes(list);
-      }
+      else retainedDraftAttachments.delete(key);
     }
     // A share copy goes only once its attachment does: sent, removed, or dropped for another chat.
     const unsent = new Set(pendingAttachments.map((item) => item.id));
@@ -159,7 +136,7 @@ export function useThreadAttachments({
       retainedShareCopies.delete(id);
       releaseShareCopy(uri);
     }
-  }, [pendingAttachments, draftScope, uploadConfig]);
+  }, [pendingAttachments, draftScope]);
 
   const attachActions: MenuAction[] = [
     { id: "library", title: t`Photo library`, image: "photo.on.rectangle" },

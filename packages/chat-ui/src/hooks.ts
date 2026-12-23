@@ -1,7 +1,11 @@
 export { useAppConnectAccount, useOAuthClientSignIn } from "./app-connect-account.js";
 export { usePageRoutineConfirmation } from "./page-routine-action.js";
 
-import type { AnalyticsSurface, StarterCreditRecoveryInput } from "@rakazo/contracts";
+import type {
+  AnalyticsSurface,
+  StarterCreditRecoveryInput,
+  WaitingApproval,
+} from "@rakazo/contracts";
 import type { ListSearchOptions, VoiceChatGroup } from "@rakazo/core";
 import { listSearch, voiceChatDuration } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
@@ -76,4 +80,52 @@ export function useSecondsSince(key: unknown, running: boolean): number {
 export function useListSearch<T>(items: readonly T[], options: ListSearchOptions<T>) {
   const [query, setQuery] = useState("");
   return { query, setQuery, ...listSearch(items, query, options) };
+}
+
+/** Longer than a second press takes to follow the first. */
+const SETTLE_MS = 800;
+
+/**
+ * Whether the cards have just moved, from the very render that moves them: a press meant for a card
+ * that left must not answer the one that took its place. `order` names the cards from the top.
+ */
+export function useCardsMoved(order: string): boolean {
+  const [shown, setShown] = useState({ order, moved: false });
+  // Cards added below the others move none of them.
+  if (shown.order !== order)
+    setShown({ order, moved: shown.moved || !order.startsWith(shown.order) });
+  useTimeout(() => setShown({ order, moved: false }), shown.moved ? SETTLE_MS : null, order);
+  return shown.moved;
+}
+
+/** Picking several waiting approvals, to answer them with one press. */
+export function usePickedApprovals(cards: WaitingApproval[]) {
+  /** What each picked card's digest was when it was picked, by message id. */
+  const [picked, setPicked] = useState<ReadonlyMap<string, string> | null>(null);
+  if (picked && !cards.length) setPicked(null);
+  // A card that left is no longer picked, and neither is one that shows something else by now.
+  const chosen = picked
+    ? cards.filter(({ message, digest }) => picked.get(message.id) === digest)
+    : [];
+  return {
+    picking: picked !== null,
+    /** An older server gives no digest, and takes one answer at a time. */
+    canPick: cards.length > 1 && cards.every(({ digest }) => digest),
+    chosen,
+    start: () => setPicked(new Map()),
+    cancel: () => setPicked(null),
+    toggle(messageId: string) {
+      const card = cards.find(({ message }) => message.id === messageId);
+      setPicked((now) => {
+        const next = new Map(now);
+        if (card && now?.get(messageId) !== card.digest) return next.set(messageId, card.digest);
+        next.delete(messageId);
+        return next;
+      });
+    },
+    toggleAll() {
+      const all = cards.map(({ message, digest }) => [message.id, digest] as const);
+      setPicked(new Map(chosen.length < cards.length ? all : []));
+    },
+  };
 }

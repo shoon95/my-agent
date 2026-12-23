@@ -17,8 +17,11 @@ export async function reviewOwnerContext(
   withTargets: boolean,
 ) {
   // Extra context only: a failed lookup drops it and never fails the review.
-  const earlier =
-    (await bestEffort("auto_review.owner_messages", ctx.trust.loadEarlierOwnerMessages())) ?? [];
+  // Words from before an action was asked for again were not about it.
+  const earlier = ctx.source.redoneAction
+    ? []
+    : ((await bestEffort("auto_review.owner_messages", ctx.trust.loadEarlierOwnerMessages())) ??
+      []);
   const ownerMessages = reviewOwnerMessages(
     earlier.map((text) => redactSecrets(text, ctx.secrets)),
   );

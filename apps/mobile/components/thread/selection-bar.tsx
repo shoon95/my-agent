@@ -1,6 +1,8 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { Pressable, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import type { ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { GlassSurface } from "../native/glass-surface";
 
@@ -15,6 +17,29 @@ export function SelectionBar({
   onCopy: () => void;
 }) {
   const { t } = useLingui();
+  return (
+    <SelectionBarFrame count={count} onCancel={onCancel}>
+      <SelectionBarButton label={t`Copy`} strong disabled={count === 0} onPress={onCopy} />
+    </SelectionBarFrame>
+  );
+}
+
+/** Cancel, how many are chosen, and beside them the buttons that act on those. */
+export function SelectionBarFrame({
+  count,
+  busy = false,
+  onCancel,
+  style,
+  children,
+}: {
+  count: number;
+  /** An action on the chosen ones is under way. */
+  busy?: boolean;
+  onCancel: () => void;
+  style?: ViewStyle;
+  children: ReactNode;
+}) {
+  const { t } = useLingui();
   const tokens = mobileTokens();
   return (
     <GlassSurface
@@ -27,6 +52,7 @@ export function SelectionBar({
         alignItems: "center",
         justifyContent: "space-between",
         gap: 12,
+        ...style,
       }}
       fallbackStyle={{
         borderRadius: 14,
@@ -35,31 +61,51 @@ export function SelectionBar({
         backgroundColor: tokens.glassFill,
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t`Cancel`}
-        hitSlop={8}
-        onPress={onCancel}
-        style={{ minHeight: 44, justifyContent: "center" }}
-      >
-        <Text style={{ color: tokens.foreground, fontSize: 17 }}>{t`Cancel`}</Text>
-      </Pressable>
+      <SelectionBarButton label={t`Cancel`} disabled={busy} onPress={onCancel} />
       <View style={{ flexShrink: 1 }}>
-        <Text numberOfLines={1} style={{ color: tokens.mutedForeground, fontSize: 15 }}>
-          {t`${plural(count, { one: "# selected", other: "# selected" })}`}
-        </Text>
+        {busy ? (
+          <ActivityIndicator color={tokens.mutedForeground} />
+        ) : (
+          <Text numberOfLines={1} style={{ color: tokens.mutedForeground, fontSize: 15 }}>
+            {t`${plural(count, { one: "# selected", other: "# selected" })}`}
+          </Text>
+        )}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t`Copy`}
-        accessibilityState={{ disabled: count === 0 }}
-        disabled={count === 0}
-        hitSlop={8}
-        onPress={onCopy}
-        style={{ minHeight: 44, justifyContent: "center", opacity: count === 0 ? 0.4 : 1 }}
-      >
-        <Text style={{ color: tokens.foreground, fontSize: 17, fontWeight: "600" }}>{t`Copy`}</Text>
-      </Pressable>
+      {children}
     </GlassSurface>
+  );
+}
+
+export function SelectionBarButton({
+  label,
+  strong,
+  disabled = false,
+  onPress,
+}: {
+  label: string;
+  strong?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={onPress}
+      style={{ minHeight: 44, justifyContent: "center", opacity: disabled ? 0.4 : 1 }}
+    >
+      <Text
+        style={{
+          color: mobileTokens().foreground,
+          fontSize: 17,
+          fontWeight: strong ? "600" : undefined,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
   );
 }

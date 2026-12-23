@@ -1,6 +1,10 @@
+import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, get } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { VOICE_LIVE_WS_PATH } from "@rakazo/contracts/voice-live";
 import { asSystem } from "@rakazo/db";
 import { expect, it } from "vitest";
 import { createApp } from "../app.js";
@@ -24,6 +28,8 @@ it.skipIf(!databaseUrl)(
       authUrl: origin,
     });
     const system = asSystem(handles.prisma);
+    const server = createServer().on("upgrade", handles.handleUpgrade!);
+    await once(server.listen(0, "127.0.0.1"), "listening");
     try {
       const email = `session-renewal-${Date.now()}@example.test`;
       const signup = await handles.app.request("/api/auth/sign-up/email", {
@@ -45,7 +51,7 @@ it.skipIf(!databaseUrl)(
       const sessionCookies = (response: Response) =>
         response.headers.getSetCookie().filter((value) => value.includes("session_token="));
 
-      // A session used within the day is not renewed, so nothing is sent.
+      // A session used within the hour is not renewed, so nothing is sent.
       const fresh = await me({ cookie });
       expect(fresh.status).toBe(200);
       expect(sessionCookies(fresh)).toEqual([]);
@@ -99,7 +105,37 @@ it.skipIf(!databaseUrl)(
       });
       expect(unrelatedCookie.status).toBe(200);
       expect(sessionCookies(unrelatedCookie)).toEqual([]);
+
+      // A live call cannot send a cookie, so it leaves the renewal to the next app request.
+      await system.session.updateMany({
+        where: { userId: user.id },
+        data: { expiresAt: aged },
+      });
+      const { port } = server.address() as AddressInfo;
+      const opened = await new Promise<number>((resolve, reject) => {
+        get(`http://127.0.0.1:${port}${VOICE_LIVE_WS_PATH}?botId=none&callId=renewal`, {
+          headers: {
+            cookie,
+            origin,
+            connection: "Upgrade",
+            upgrade: "websocket",
+            "sec-websocket-version": "13",
+            "sec-websocket-key": Buffer.alloc(16).toString("base64"),
+          },
+        })
+          .on("upgrade", (_response, socket) => {
+            socket.destroy();
+            resolve(101);
+          })
+          .on("response", (response) => resolve(response.statusCode ?? 0))
+          .on("error", reject);
+      });
+      expect(opened).toBe(101);
+      const during = await system.session.findFirstOrThrow({ where: { userId: user.id } });
+      expect(during.expiresAt).toEqual(aged);
+      expect(sessionCookies(await me({ cookie }))).toHaveLength(1);
     } finally {
+      server.close();
       await handles.stop();
       await rm(dataDir, { recursive: true, force: true });
     }

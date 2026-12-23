@@ -10,6 +10,7 @@ import {
   subscribeIncomingCalls,
   usesNativeIncomingCallRingtone,
 } from "../../lib/calls/incoming-calls";
+import { ABOVE_LOCK } from "../../lib/lock/lock-state";
 import { useMobileTokens } from "../../lib/native/native";
 import { activateVoiceAudio } from "../../lib/voice/voice";
 import { BotAvatar } from "../bots/bot-avatar";
@@ -74,6 +75,7 @@ export function IncomingCall() {
       onRequestClose={() => {}}
     >
       <View
+        nativeID={ABOVE_LOCK}
         style={[styles.screen, { backgroundColor: tokens.background }]}
         accessibilityViewIsModal
       >
