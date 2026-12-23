@@ -1,5 +1,5 @@
 import { i18n } from "@lingui/core";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import type { MessageBlock } from "@rakazo/contracts";
 import { ThinkingLevelSchema } from "@rakazo/contracts";
 import type { CardPhrase, CardRow } from "@rakazo/core";
@@ -25,11 +25,35 @@ function instantOf(iso: string): number {
   return at;
 }
 
-/** Whole days, which are the same wherever the device is, and their zone if it is another. */
-function allDay(dates: string, zone: string, ...days: string[]): string {
+/** Whole days, which are the same wherever the device is. */
+function dayRange(dates: string, ...days: string[]): string {
   const format = new Intl.DateTimeFormat(dates, { ...DAY, timeZone: "UTC" });
-  const shown = days.map((day) => format.format(instantOf(day))).join(" – ");
-  return `${shown} · ${t`All day`}${sameTimeZone(zone, localTimezone()) ? "" : ` (${zone})`}`;
+  return days.map((day) => format.format(instantOf(day))).join(" – ");
+}
+
+/** The days, and their zone if it is another. */
+function allDay(dates: string, zone: string, ...days: string[]): string {
+  const away = sameTimeZone(zone, localTimezone()) ? "" : ` (${zone})`;
+  return `${dayRange(dates, ...days)} · ${t`All day`}${away}`;
+}
+
+/** `2026-12-28` of `Mon 2026-12-28`. */
+const dateOf = (day: string) => day.replace(/^[A-Z][a-z]{2} /, "");
+
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** Days of the week and the hours of each, on the clock of the zone that the card names. */
+function weekHours(dates: string, days: string, from: string, to: string): string {
+  // A day that is not in the week makes no date. The first of January 2024 was a Monday.
+  const write = (at: string, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(dates, { ...options, timeZone: "UTC" }).format(instantOf(at));
+  const weekday = (day: string) => write(`2024-01-0${WEEK.indexOf(day) + 1}`, { weekday: "short" });
+  // The midnight that ends a day reads like the one that starts it.
+  const time = (at: string) =>
+    write(`2024-01-01T${at === "24:00" ? "00:00" : at}Z`, { hour: "numeric", minute: "2-digit" });
+  const shown = days === "Every day" ? t`Every day` : days.split(", ").map(weekday).join(", ");
+  const whole = from === "00:00" && to === "24:00";
+  return whole ? `${shown} · ${t`All day`}` : `${shown} ${time(from)} – ${time(to)}`;
 }
 
 /** Times on the device's clock, then on the zone's own if it is another. */
@@ -73,6 +97,9 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   days: (v, dates) => allDay(dates, v[2], v[0], v[1]),
   moment: (v, dates) => clock(dates, v[1], v[0]),
   span: (v, dates) => clock(dates, v[2], v[0], v[1]),
+  oneDay: (v, dates) => dayRange(dates, dateOf(v[0])),
+  someDays: (v, dates) => dayRange(dates, dateOf(v[0]), dateOf(v[1])),
+  weekHours: (v, dates) => weekHours(dates, ...v),
   everyDays: (v) => t`Repeats every ${v[0]} day(s)`,
   everyWeeks: (v) => t`Repeats every ${v[0]} week(s)`,
   repeatCount: (v) => t`${v[0]} occurrences`,
@@ -111,6 +138,17 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   archiveBot: (v) => t`Allow Archive bot (${v[0]})?`,
   typeOn: (v) => t`Type this on ${v[0]}?`,
   typeHere: () => t`Type this on the page?`,
+  askForTime: (v) => t`Ask ${v[0]} for a shared time?`,
+  tellsSchedule: () =>
+    t`There is little time to choose from, so they could guess most of your schedule then.`,
+  seesFreeTimes: () => t`They may see a few times when your calendar is free.`,
+  tellsDecline: () =>
+    t`If you declined their request in the last two days, they will be able to tell.`,
+  date: () => t`Date`,
+  meetingLength: () => t`Meeting length`,
+  minutes: (v) =>
+    Number(v[0]) ? plural(Number(v[0]), { one: "# minute", other: "# minutes" }) : "",
+  shownHours: () => t`Days and hours you show them`,
   changeSettings: (v) => t`Change ${v[0]}’s settings?`,
   seenByBots: () => t`How other bots see it`,
   notifies: () => t`Get notified when this Bot finishes or needs input`,

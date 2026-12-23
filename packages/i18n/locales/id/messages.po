@@ -143,8 +143,10 @@ msgstr "{0, plural, other {# gambar}}"
 msgid "{0, plural, one {# memory} other {# memories}}"
 msgstr "{0, plural, other {# memori}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, other {# menit}}"
 
@@ -2700,6 +2702,11 @@ msgstr "Seniman"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Ask"
 msgstr "Tanya"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Ask {0} for a shared time?"
+msgstr "Minta waktu bertemu yang cocok kepada “{0}”?"
 
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/web/src/components/spaces/AskBotButton.tsx
@@ -7498,6 +7505,7 @@ msgstr "Data"
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Date"
 msgstr "Tanggal"
 
@@ -7526,6 +7534,10 @@ msgstr "Pekerjaan sehari-hari"
 #: packages/i18n/src/cron.ts
 msgid "days"
 msgstr "hari"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Days and hours you show them"
+msgstr "Hari dan jam yang Anda tampilkan"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/mobile/components/bots/memory-suggestions.tsx
@@ -8733,6 +8745,7 @@ msgstr "Setiap bot membaca memori ini dan terus memperbaruinya."
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/cron.ts
 msgid "Every day"
 msgstr "Setiap hari"
@@ -9821,6 +9834,10 @@ msgstr "Jika pintasan tidak berfungsi di Wayland, atur desktop Anda agar menjala
 #: apps/web/src/pages/shell/bots/browser-routing-setting.tsx
 msgid "If this computer is offline when a run starts, the bot browses from the cloud."
 msgstr "Jika komputer ini offline saat proses dimulai, bot akan menjelajah dari cloud."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "If you declined their request in the last two days, they will be able to tell."
+msgstr "Jika Anda menolak permintaan orang ini dalam dua hari terakhir, ia akan bisa mengetahuinya."
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -11183,6 +11200,10 @@ msgstr "Rapat gagal"
 #: apps/mobile/app/meetings.tsx
 msgid "Meeting joins are unavailable."
 msgstr "Fitur gabung rapat tidak tersedia."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Meeting length"
+msgstr "Durasi pertemuan"
 
 #: apps/mobile/app/meetings.tsx
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
@@ -17979,6 +18000,10 @@ msgstr "Mereka"
 msgid "Theme"
 msgstr "Tema"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "There is little time to choose from, so they could guess most of your schedule then."
+msgstr "Pilihan waktunya sedikit, jadi orang ini bisa menebak sebagian besar jadwal Anda saat itu."
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "These files are too large to import."
@@ -18009,6 +18034,10 @@ msgstr "Mereka mendapatkan {weeks} minggu gratis."
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "They lose access to all spaces in this organization. Any spaces they own pass to another member or to you."
 msgstr "Mereka kehilangan akses ke semua ruang di organisasi ini. Ruang apa pun yang mereka miliki akan dialihkan ke anggota lain atau ke Anda."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "They may see a few times when your calendar is free."
+msgstr "Orang ini mungkin melihat beberapa waktu saat kalender Anda kosong."
 
 #: apps/web/src/pages/shell/point-ask/point-ask-send.ts
 msgid "Things picked on screen can only be sent to one bot."

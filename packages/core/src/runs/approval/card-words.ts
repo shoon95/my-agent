@@ -19,6 +19,10 @@ export const CARD_PHRASES = {
   days: "{0} – {1} · All day ({2})",
   moment: "{0} ({1})",
   span: "{0} – {1} ({2})",
+  // Days with their names, such as `Mon 2026-12-28`, then `Every day` or `Mon, Wed` with hours.
+  oneDay: "{0}",
+  someDays: "{0} – {1}",
+  weekHours: "{0} {1}–{2}",
   everyDays: "Repeats every {0} day(s)",
   everyWeeks: "Repeats every {0} week(s)",
   repeatCount: "{0} occurrences",
@@ -56,6 +60,15 @@ export const CARD_PHRASES = {
   archiveBot: "Allow Archive bot ({0})?",
   typeOn: "Type this on {0}?",
   typeHere: "Type this on the page?",
+  askForTime: "Ask {0} for a shared time?",
+  tellsSchedule:
+    "There is little time to choose from, so they could guess most of your schedule then.",
+  seesFreeTimes: "They may see a few times when your calendar is free.",
+  tellsDecline: "If you declined their request in the last two days, they will be able to tell.",
+  date: "Date",
+  meetingLength: "Meeting length",
+  minutes: "{0} minutes",
+  shownHours: "Days and hours you show them",
   // The words of the bot settings screens, which show and undo the same changes.
   changeSettings: "Change {0}’s settings?",
   seenByBots: "How other bots see it",

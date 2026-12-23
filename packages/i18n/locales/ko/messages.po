@@ -149,8 +149,10 @@ msgstr "{0, plural, other {이미지 #개}}"
 msgid "{0, plural, one {# memory} other {# memories}}"
 msgstr "{0, plural, other {기억 #개}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, other {#분}}"
 
@@ -2705,6 +2707,11 @@ msgstr "예술가"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Ask"
 msgstr "묻기"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Ask {0} for a shared time?"
+msgstr "‎“{0}” 님에게 함께 만날 시간을 물어볼까요?"
 
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/web/src/components/spaces/AskBotButton.tsx
@@ -7512,6 +7519,7 @@ msgstr "데이터"
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Date"
 msgstr "날짜"
 
@@ -7540,6 +7548,10 @@ msgstr "일상 업무"
 #: packages/i18n/src/cron.ts
 msgid "days"
 msgstr "일"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Days and hours you show them"
+msgstr "보여 주는 요일과 시간"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/mobile/components/bots/memory-suggestions.tsx
@@ -8749,6 +8761,7 @@ msgstr "모든 봇이 이 기억을 읽고 최신 상태로 유지합니다."
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/cron.ts
 msgid "Every day"
 msgstr "매일"
@@ -9840,6 +9853,10 @@ msgstr "Wayland에서 단축키가 작동하지 않으면 데스크톱 환경에
 #: apps/web/src/pages/shell/bots/browser-routing-setting.tsx
 msgid "If this computer is offline when a run starts, the bot browses from the cloud."
 msgstr "실행이 시작될 때 이 컴퓨터가 오프라인이면 봇은 클라우드에서 탐색합니다."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "If you declined their request in the last two days, they will be able to tell."
+msgstr "이틀 안에 이 사람의 부탁을 거절했다면, 상대가 거절한 것을 알 수 있어요."
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -11202,6 +11219,10 @@ msgstr "회의 실패"
 #: apps/mobile/app/meetings.tsx
 msgid "Meeting joins are unavailable."
 msgstr "회의 참여를 사용할 수 없습니다."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Meeting length"
+msgstr "약속 길이"
 
 #: apps/mobile/app/meetings.tsx
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
@@ -18006,6 +18027,10 @@ msgstr "상대방"
 msgid "Theme"
 msgstr "테마"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "There is little time to choose from, so they could guess most of your schedule then."
+msgstr "찾는 시간이 적어서 상대가 그때 내 일정을 절반 넘게 짐작할 수 있어요."
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "These files are too large to import."
@@ -18036,6 +18061,10 @@ msgstr "친구는 {weeks}주 동안 무료로 사용해요."
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "They lose access to all spaces in this organization. Any spaces they own pass to another member or to you."
 msgstr "이 조직의 모든 스페이스에 대한 접근 권한을 잃습니다. 이 사용자가 소유한 스페이스는 다른 멤버나 나에게 이전됩니다."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "They may see a few times when your calendar is free."
+msgstr "상대에게 내 달력의 빈 시간이 몇 개 보일 수 있어요."
 
 #: apps/web/src/pages/shell/point-ask/point-ask-send.ts
 msgid "Things picked on screen can only be sent to one bot."

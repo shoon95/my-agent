@@ -149,8 +149,10 @@ msgstr "{0, plural, one {# afbeelding} other {# afbeeldingen}}"
 msgid "{0, plural, one {# memory} other {# memories}}"
 msgstr "{0, plural, one {# geheugen} other {# geheugens}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, one {# minuut} other {# minuten}}"
 
@@ -2706,6 +2708,11 @@ msgstr "Kunstenaar"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Ask"
 msgstr "Vragen"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Ask {0} for a shared time?"
+msgstr "Aan “{0}” een tijd vragen die jullie allebei past?"
 
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/web/src/components/spaces/AskBotButton.tsx
@@ -7504,6 +7511,7 @@ msgstr "Gegevens"
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Date"
 msgstr "Datum"
 
@@ -7532,6 +7540,10 @@ msgstr "Dagelijkse taken"
 #: packages/i18n/src/cron.ts
 msgid "days"
 msgstr "dagen"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Days and hours you show them"
+msgstr "Dagen en uren die je laat zien"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/mobile/components/bots/memory-suggestions.tsx
@@ -8739,6 +8751,7 @@ msgstr "Elke bot leest dit geheugen en houdt het bij."
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/cron.ts
 msgid "Every day"
 msgstr "Elke dag"
@@ -9827,6 +9840,10 @@ msgstr "Werkt de sneltoets niet onder Wayland, laat je desktopomgeving dan deze 
 #: apps/web/src/pages/shell/bots/browser-routing-setting.tsx
 msgid "If this computer is offline when a run starts, the bot browses from the cloud."
 msgstr "Als deze computer offline is wanneer een run start, browst de bot vanuit de cloud."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "If you declined their request in the last two days, they will be able to tell."
+msgstr "Als je in de afgelopen twee dagen een verzoek van deze persoon hebt geweigerd, kan die dat merken."
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -11189,6 +11206,10 @@ msgstr "Meeting mislukt"
 #: apps/mobile/app/meetings.tsx
 msgid "Meeting joins are unavailable."
 msgstr "Deelnemen aan meetings is niet beschikbaar."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Meeting length"
+msgstr "Duur van de afspraak"
 
 #: apps/mobile/app/meetings.tsx
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
@@ -17985,6 +18006,10 @@ msgstr "Gesprekspartner"
 msgid "Theme"
 msgstr "Thema"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "There is little time to choose from, so they could guess most of your schedule then."
+msgstr "Er zijn weinig tijden om uit te kiezen, dus deze persoon kan het grootste deel van je planning voor die dagen raden."
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "These files are too large to import."
@@ -18015,6 +18040,10 @@ msgstr "Zij krijgen {weeks} weken gratis."
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "They lose access to all spaces in this organization. Any spaces they own pass to another member or to you."
 msgstr "Ze verliezen de toegang tot alle spaces in deze organisatie. Spaces waarvan zij eigenaar zijn, gaan over naar een ander lid of naar jou."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "They may see a few times when your calendar is free."
+msgstr "Deze persoon ziet mogelijk enkele tijden waarop je agenda vrij is."
 
 #: apps/web/src/pages/shell/point-ask/point-ask-send.ts
 msgid "Things picked on screen can only be sent to one bot."
