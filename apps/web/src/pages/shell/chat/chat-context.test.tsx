@@ -48,8 +48,9 @@ it("says in the app's language where the unread messages begin", () => {
   const before = i18n.locale;
   act(() => i18n.loadAndActivate({ locale: "ko", messages: korean as Messages }));
   act(() => root.render(<UnreadDivider />));
-  expect(container.textContent).toBe("새 메시지");
+  const shown = container.textContent;
   act(() => i18n.activate(before));
+  expect(shown).toBe("새 메시지");
 });
 it("shows a compact composer quote and dismisses it", () => {
   const onDismiss = vi.fn();
