@@ -171,6 +171,11 @@ msgstr "{0, plural, one {مهارة واحدة} two {مهارتان} few {# مه
 msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {مساحة واحدة} two {مساحتان} few {# مساحات} many {# مساحة} other {# مساحة}}"
 
+#. placeholder {0}: left.length
+#: apps/mobile/app/routines-unused.tsx
+msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
+msgstr "{0, plural, one {تعذّر حذف روتين واحد} two {تعذّر حذف روتينين} few {تعذّر حذف # روتينات} many {تعذّر حذف # روتينًا} other {تعذّر حذف # روتين}}"
+
 #. placeholder {0}: selectedShown.length
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "{0, plural, one {Delete # artifact?} other {Delete # artifacts?}}"
@@ -492,6 +497,10 @@ msgstr "{count, plural, one {عنصر واحد محدد} two {عنصران مح�
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {مهارة واحدة} two {مهارتان} few {# مهارات} many {# مهارة} other {# مهارة}}"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
+msgstr "{count, plural, one {حذف روتين واحد؟} two {حذف روتينين؟} few {حذف # روتينات؟} many {حذف # روتينًا؟} other {حذف # روتين؟}}"
+
 #: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
@@ -785,6 +794,10 @@ msgstr "{name}، مُفعّل"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{name}: account settings or add an account"
 msgstr "{name}: إعدادات الحساب أو إضافة حساب"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "{name}: turned on or changed since"
+msgstr "{name}: جرى تشغيله أو تغييره منذ ذلك الحين"
 
 #: packages/i18n/src/computer-usage.ts
 msgid "{name}’s computer"
@@ -1090,6 +1103,11 @@ msgstr "{title}، محفوظ باسم {savedAs}"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {أداة واحدة} two {أداتان} few {# أدوات} many {# أداة} other {# أداة}}"
+
+#: apps/mobile/components/routines/routine-list.ios.tsx
+#: apps/mobile/components/routines/routine-list.tsx
+msgid "{unused, plural, one {# routine to clean up} other {# routines to clean up}}"
+msgstr "{unused, plural, one {روتين واحد لتنظيفه} two {روتينان لتنظيفهما} few {# روتينات لتنظيفها} many {# روتينًا لتنظيفها} other {# روتين لتنظيفها}}"
 
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "{used}% of this month's usage used"
@@ -1904,6 +1922,14 @@ msgstr "متقدم"
 msgid "Advanced..."
 msgstr "متقدم..."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 1 minute"
+msgstr "بعد دقيقة واحدة"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 15 minutes"
+msgstr "بعد 15 دقيقة"
+
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Agenda"
 msgstr "جدول الأعمال"
@@ -2476,6 +2502,10 @@ msgstr "عنوان URL لـ API"
 msgid "App icon"
 msgstr "أيقونة التطبيق"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "App lock"
+msgstr "قفل التطبيق"
+
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "App password"
@@ -2660,6 +2690,10 @@ msgstr "اطلب من البوت المراجعة"
 #: packages/i18n/src/vault.ts
 msgid "Ask first"
 msgstr "السؤال أولًا"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Ask me one easy question about how my day went. In the same message, say that once I answer you'll sum it up in two or three lines and note anything I need to take care of tomorrow."
+msgstr "اسألني سؤالًا واحدًا سهلًا عن يومي. وقل في الرسالة نفسها إنك ستلخّصه في سطرين أو ثلاثة بعد أن أجيب، وستدوّن ما يجب أن أهتم به غدًا."
 
 #: apps/web/src/components/pages/PageAppButton.tsx
 msgid "Ask the bot questions"
@@ -4072,6 +4106,10 @@ msgstr "اختر المزوّد"
 msgid "Choose Same network to pair a phone on trusted Wi-Fi over plain HTTP."
 msgstr "اختر «الشبكة نفسها» لإقران هاتف على شبكة Wi-Fi موثوقة عبر HTTP غير المشفّر."
 
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Choose when it runs."
+msgstr "اختر وقت التشغيل."
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Choose where you installed Rakazo."
 msgstr "اختر المكان الذي ثبّت فيه Rakazo."
@@ -4133,6 +4171,10 @@ msgstr "اشتراك Claude"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
 msgstr "تنظيف"
+
+#: apps/mobile/app/_layout.tsx
+msgid "Clean up routines"
+msgstr "تنظيف الروتينات"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/search.tsx
@@ -4944,6 +4986,10 @@ msgstr "تحكّم في التطبيقات بصوتك عبر Live، أو حدّ�
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Conversations"
 msgstr "المحادثات"
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "What you say in chats is saved there, which may include your health or religion."
+msgstr "ما تقوله في المحادثات يُحفظ هناك، وقد يشمل ذلك صحتك أو دينك."
 
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Conversations, names and searches are sent to store and recall context."
@@ -6475,6 +6521,10 @@ msgstr "تعذّر البحث في الكتالوج"
 msgid "Could not search skills.sh."
 msgstr "تعذّر البحث في skills.sh."
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Could not search the whole chat. Searched only the loaded messages."
+msgstr "تعذّر البحث في المحادثة كاملة. جرى البحث في الرسائل المحمّلة فقط."
+
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/web/src/pages/shell/chat/image-markup.tsx
 msgid "Could not send"
@@ -6976,6 +7026,11 @@ msgstr "تعذّر بدء الدردشة الجانبية."
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Couldn’t submit the draft"
 msgstr "تعذّر إرسال المسودة"
+
+#: apps/mobile/components/lock/lock-window.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't unlock. Try again."
+msgstr "تعذّر إلغاء القفل. حاول مرة أخرى."
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -7537,6 +7592,10 @@ msgstr "حذف {0}"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
 msgstr "حذف {0}؟"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "Delete {count}"
+msgstr "حذف {count}"
 
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/routines/routine-list.tsx
@@ -8143,6 +8202,10 @@ msgstr "اسحب صورة وأفلتها أو الصقها"
 msgid "Draw"
 msgstr "رسم"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Driver’s license number"
+msgstr "رقم رخصة القيادة"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -8334,6 +8397,10 @@ msgstr "يلزم التحقق من البريد الإلكتروني"
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Emails separated by commas"
 msgstr "عناوين البريد الإلكتروني مفصولة بفواصل"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Emails waiting for my reply"
+msgstr "رسائل بريد تنتظر ردي"
 
 #: apps/mobile/lib/platform/app-version.ts
 msgid "Embedded"
@@ -8924,6 +8991,10 @@ msgstr "البحث عن صفحة"
 msgid "Find in chat"
 msgstr "البحث في المحادثة"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Find up to five emails in Gmail that arrived more than two days ago and that I haven't answered. Skip promotions and automated mail. Don't send any replies. If there are none, finish without a message."
+msgstr "ابحث في Gmail عن خمس رسائل كحد أقصى وصلت قبل أكثر من يومين ولم أرد عليها. تجاهل العروض الترويجية والرسائل الآلية. لا ترسل أي ردود. إذا لم تجد شيئًا، فأنهِ المهمة دون رسالة."
+
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -9206,6 +9277,10 @@ msgstr "امنح بوتًا عنوان بريد إلكتروني"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "Give a friend {weeks} weeks free"
 msgstr "امنح صديقًا {weeks} أسابيع مجانًا"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Give me today's weather and air quality in three or four lines, including when it might rain or snow and what to wear. If you don't know where I live, go by the main city in my time zone for today and ask me where I am."
+msgstr "أخبرني بطقس اليوم وجودة الهواء في ثلاثة أو أربعة أسطر، مع ذكر متى قد يهطل المطر أو الثلج وماذا أرتدي. إذا كنت لا تعرف أين أعيش، فاعتمد اليوم على المدينة الرئيسية في منطقتي الزمنية واسألني أين أنا."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -10035,6 +10110,10 @@ msgstr "سيتم حذف محادثته وملفاته وروتيناته نها�
 msgid "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
 msgstr "سيتم حذف محادثته وملفاته وروتيناته نهائيًا. ماذا تريد أن تفعل بذكرياته؟"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its end date has passed"
+msgstr "انقضى تاريخ انتهائه"
+
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Its instructions are longer than a bot can have."
 msgstr "تعليماته أطول من الحد المسموح للبوت."
@@ -10051,6 +10130,18 @@ msgstr "ستتوقف تعبئة بيانات تسجيل الدخول الخاص�
 #: apps/web/src/components/pages/PagesList.tsx
 msgid "Its shared link stops working and its cards in chat show it as deleted. This can't be undone."
 msgstr "سيتوقف رابط مشاركته عن العمل وستظهر بطاقاته في المحادثة على أنه محذوف. لا يمكن التراجع عن هذا الإجراء."
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time has passed"
+msgstr "انقضى موعده"
+
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Its time has passed. Choose a new one."
+msgstr "انقضى موعده. اختر موعدًا جديدًا."
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time passed while routines were paused"
+msgstr "انقضى موعده أثناء إيقاف الروتينات مؤقتًا"
 
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -10634,6 +10725,10 @@ msgstr "الشبكة المحلية (HTTP)"
 msgid "Location"
 msgstr "الموقع"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Locked"
+msgstr "مقفل"
+
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Log out"
@@ -10676,6 +10771,14 @@ msgstr "اضغط مطولًا للتثبيت أو النقل إلى قسم"
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "Long press to pin, move, or silence notifications"
 msgstr "اضغط مطولًا للتثبيت أو النقل أو كتم الإشعارات"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look back on the day"
+msgstr "نظرة على يومي"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look through our chats from the past week and turn what I said I need to buy into a shopping list. Leave out anything I already bought. Don't order anything. If there's nothing to buy, finish without a message."
+msgstr "راجع محادثاتنا في الأسبوع الماضي وحوّل ما قلت إنني أحتاج إلى شرائه إلى قائمة تسوق. استبعد ما اشتريته بالفعل. لا تطلب أي شيء. إذا لم يكن هناك ما أشتريه، فأنهِ المهمة دون رسالة."
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: packages/i18n/src/import-need.ts
@@ -11384,6 +11487,10 @@ msgstr "مزوّدون آخرون"
 msgid "Morning briefing"
 msgstr "الموجز الصباحي"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Morning weather"
+msgstr "طقس الصباح"
+
 #: apps/mobile/components/inbox/bot-reorder-list.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -12087,6 +12194,10 @@ msgstr "بلا إعادة تعيين"
 msgid "No results"
 msgstr "لا توجد نتائج"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "No routines to clean up"
+msgstr "لا توجد روتينات لتنظيفها"
+
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "No routines yet"
 msgstr "لا توجد روتينات بعد"
@@ -12245,6 +12356,10 @@ msgstr "غير متصل"
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Not connected"
 msgstr "غير متصل"
+
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Not connected. Searched only the loaded messages."
+msgstr "لا يوجد اتصال. جرى البحث في الرسائل المحمّلة فقط."
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -12450,6 +12565,10 @@ msgstr "فشل اتصال OAuth"
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
 msgstr "متوقف"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Off for more than 30 days"
+msgstr "متوقف منذ أكثر من 30 يومًا"
 
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
@@ -12811,6 +12930,10 @@ msgstr "OpenAPI JSON"
 msgid "Opening recording…"
 msgstr "جارٍ فتح التسجيل…"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "يُفتح التطبيق ببصمة إصبعك أو وجهك أو قفل الشاشة، ويُخفى محتواه في قائمة التطبيقات الأخيرة. ينطبق هذا على هذا الهاتف فقط. تظل الإشعارات تعرض نص الرسائل."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "يفتح مربع حوار الطباعة في متصفحك. اختر «حفظ بتنسيق PDF» وجهةً للطباعة."
@@ -13149,6 +13272,10 @@ msgstr "مفتاح المرور"
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Passkeys"
 msgstr "مفاتيح المرور"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Passport number"
+msgstr "رقم جواز السفر"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
@@ -13688,6 +13815,10 @@ msgstr "تبقى المحادثات الخاصة خاصة."
 msgid "Private Computer"
 msgstr "حاسوب خاص"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Private details in this action"
+msgstr "تفاصيل خاصة في هذا الإجراء"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 msgid "Private per member"
@@ -13912,6 +14043,10 @@ msgstr "قراءة التذكيرات؟"
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "قراءة الردود بصوت عالٍ"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Read this week's events in Google Calendar and give me a short day-by-day overview. Point out my busiest days and the evenings I have free. Don't change any events."
+msgstr "اقرأ أحداث هذا الأسبوع في Google Calendar وقدّم لي نظرة عامة قصيرة يومًا بيوم. أشر إلى أكثر أيامي ازدحامًا والأمسيات الخالية لدي. لا تغيّر أي حدث."
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Read-only files were kept."
@@ -14737,6 +14872,10 @@ msgstr "يُعاد التعيين في {date}."
 msgid "Resets in {reset}"
 msgstr "يُعاد التعيين خلال {reset}"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Resident registration number"
+msgstr "رقم تسجيل المقيم"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "تغيير حجم الشريط الجانبي للبوتات"
@@ -14984,6 +15123,10 @@ msgstr "مُبطَل"
 #: apps/mobile/components/computers/computer-keyboard-bar.tsx
 msgid "Right"
 msgstr "إلى اليمين"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Right away"
+msgstr "فورًا"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -15656,6 +15799,10 @@ msgstr "تحديد {0}"
 msgid "Select a conversation to read"
 msgstr "اختر محادثة لقراءتها"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "Select all"
+msgstr "تحديد الكل"
+
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Select all shown"
 msgstr "تحديد كل المعروض"
@@ -16103,6 +16250,10 @@ msgstr "مشاركة الرابط"
 msgid "Share Space"
 msgstr "مشاركة المساحة"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Share three new stories on topics I care about, each with a one-line summary and a link to the source. If you don't know my interests yet, share today's top three stories and ask what I'd like to follow."
+msgstr "شاركني ثلاثة أخبار جديدة عن مواضيع تهمني، مع ملخص من سطر واحد ورابط إلى المصدر لكل منها. إذا كنت لا تعرف اهتماماتي بعد، فشاركني أهم ثلاثة أخبار اليوم واسألني عمّا أود متابعته."
+
 #: apps/mobile/app/share.tsx
 msgid "Share to"
 msgstr "مشاركة إلى"
@@ -16170,6 +16321,10 @@ msgstr "مشترك مع الضيوف"
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
 msgid "Shares its name, description, instructions, routines and skills. Chats, memory, files and connections stay private. An admin reviews it first."
 msgstr "يشارك اسمه ووصفه وتعليماته وروتيناته ومهاراته. تبقى المحادثات والذاكرة والملفات والاتصالات خاصة. يراجعه مسؤول أولًا."
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Shopping list"
+msgstr "قائمة التسوق"
 
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
@@ -16415,6 +16570,16 @@ msgstr "تسجيل الدخول بمفتاح المرور"
 msgid "Sign out"
 msgstr "تسجيل الخروج"
 
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}"
+msgstr "تسجيل الخروج من {title}"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}?"
+msgstr "تسجيل الخروج من {title}؟"
+
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign out anyway"
 msgstr "تسجيل الخروج على أي حال"
@@ -16427,6 +16592,20 @@ msgstr "تسجيل الخروج من {0}؟"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Sign out of all accounts"
 msgstr "تسجيل الخروج من جميع الحسابات"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Sign out?"
+msgstr "تسجيل الخروج؟"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices"
+msgstr "تسجيل الخروج من جميع الأجهزة الأخرى"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices?"
+msgstr "تسجيل الخروج من جميع الأجهزة الأخرى؟"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -16483,6 +16662,12 @@ msgstr "موقَّع"
 #: apps/web/src/pages/settings/AccountDataPage.tsx
 msgid "Signed in as {email}"
 msgstr "تم تسجيل الدخول باسم {email}"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/profile.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Signed-in devices"
+msgstr "الأجهزة المسجّل دخولها"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing in deletes unsent messages."
@@ -16842,6 +17027,10 @@ msgstr "ابدأ تجربة مجانية لمدة {trialDays} يومًا"
 msgid "Start free trial"
 msgstr "بدء التجربة المجانية"
 
+#: apps/mobile/components/routines/routine-suggestions.tsx
+msgid "Start from a suggestion"
+msgstr "البدء من اقتراح"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Start over"
@@ -17005,6 +17194,10 @@ msgstr "أوقف الحاسوب أولًا."
 #: apps/web/src/components/messages/SubagentCard.tsx
 msgid "Stopped"
 msgstr "متوقف"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Stopped after repeated failures"
+msgstr "توقف بعد إخفاقات متكررة"
 
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
@@ -17584,6 +17777,10 @@ msgstr "ستتم إزالة النص المكتوب من Rakazo."
 msgid "The unused difference is credited to your next invoice."
 msgstr "يُضاف الفرق غير المستخدم رصيدًا إلى فاتورتك التالية."
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "The week ahead"
+msgstr "جدول هذا الأسبوع"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Their own model is cleared. You can pick one again in each bot."
 msgstr "تمت إزالة نموذجها الخاص. يمكنك اختيار نموذج مرة أخرى في كل بوت."
@@ -17677,6 +17874,10 @@ msgstr "تم إلغاء تنشيط هذا الحساب"
 #: apps/mobile/app/routine.tsx
 msgid "This also removes its message filter."
 msgstr "يؤدي هذا أيضًا إلى إزالة عامل تصفية الرسائل الخاص به."
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This also turns off app lock. Sign in again to see your conversations."
+msgstr "يؤدي هذا أيضًا إلى إيقاف قفل التطبيق. سجّل الدخول مرة أخرى لرؤية محادثاتك."
 
 #: packages/i18n/src/user-error.ts
 msgid "This app needs its own sign-in setup to connect."
@@ -17967,6 +18168,10 @@ msgstr "يؤدي هذا إلى إزالة كل الرسائل نهائيًا و�
 msgid "This phone"
 msgstr "هذا الهاتف"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
+msgstr "لا يوجد قفل شاشة على هذا الهاتف، لذلك لا يمكن فتح التطبيق. فعّل قفل الشاشة من إعدادات الهاتف أو سجّل الخروج."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This recording is already open. Close it there first."
@@ -18117,6 +18322,10 @@ msgstr "فكّر"
 #: apps/mobile/components/thread/thread-header.tsx
 msgid "Thread"
 msgstr "سلسلة الرسائل"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Three stories for you"
+msgstr "ثلاثة أخبار لك"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -18507,6 +18716,10 @@ msgstr "إيقاف"
 msgid "Turn on"
 msgstr "تشغيل"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Turn on a screen lock in this phone's settings first."
+msgstr "فعّل قفل الشاشة من إعدادات هذا الهاتف أولًا."
+
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -18569,6 +18782,11 @@ msgstr "إزالة التثبيت"
 msgid "Unit"
 msgstr "الوحدة"
 
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Unknown device"
+msgstr "جهاز غير معروف"
+
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Unlink"
@@ -18577,6 +18795,10 @@ msgstr "إلغاء الربط"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Unlisted model"
 msgstr "نموذج غير مُدرج"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Unlock"
+msgstr "إلغاء القفل"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx
@@ -19050,6 +19272,14 @@ msgstr "يستهلك ساعات الحاسوب أثناء الخمول."
 #: packages/i18n/src/import-need.ts
 msgid "Uses files that are not imported"
 msgstr "يستخدم ملفات لم يتم استيرادها"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Gmail"
+msgstr "يستخدم Gmail"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Google Calendar"
+msgstr "يستخدم Google Calendar"
 
 #: packages/i18n/src/import-need.ts
 msgid "Uses paths on your computer"
@@ -19715,6 +19945,10 @@ msgstr "يمكنك البقاء مسجّل الدخول في ما يصل إلى 
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "يمكنك تجربة Rakazo برصيدك. عندما ينفد، اربط الذكاء الاصطناعي الخاص بك أو اشترِ المزيد من الرصيد."
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "You can't see their run history after this."
+msgstr "لن تتمكن من رؤية سجل تشغيلها بعد ذلك."
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"
