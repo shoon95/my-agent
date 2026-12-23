@@ -4211,6 +4211,11 @@ msgstr "שריון {address}"
 msgid "Claimed {address}"
 msgstr "{address} שוריינה"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code בשרת הזה לא יכול לענות בלי לשמור את הצ׳אט. אפשר להריץ `claude update` בשרת או לבחור מודל אחר."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "מנוי Claude"
@@ -17621,6 +17626,16 @@ msgstr "תבנית"
 msgid "Temporary chat"
 msgstr "צ׳אט זמני"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "צ׳אטים זמניים לא יכולים להשתמש במודל שפועל דרך אפליקציה מחוברת לחשבון. אפשר לבחור מודל אחר."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "צ׳אטים זמניים פועלים עם Claude Code בשרת הזה רק דרך setup token. אפשר להגדיר בשרת את CLAUDE_CODE_OAUTH_TOKEN ואת RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1, או לבחור מודל אחר."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "תנאים"
@@ -18065,6 +18080,10 @@ msgstr "לא ניתן לבטל פעולה זו."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "לא ניתן לבטל פעולה זו."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "הצ׳אט הזה לא נוסף לזיכרון. הוא נמחק 24 שעות אחרי שנפתח."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

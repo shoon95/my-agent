@@ -4212,6 +4212,11 @@ msgstr "{address} 받기"
 msgid "Claimed {address}"
 msgstr "{address} 주소를 받았습니다"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "이 서버의 Claude Code는 대화를 저장하지 않고는 답할 수 없어요. 서버에서 `claude update`를 실행하거나 다른 모델을 고르세요."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Claude 구독"
@@ -17642,6 +17647,16 @@ msgstr "템플릿"
 msgid "Temporary chat"
 msgstr "임시 대화"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "임시 대화에서는 로그인한 앱으로 도는 모델을 쓸 수 없어요. 다른 모델을 고르세요."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "임시 대화에서 이 서버의 Claude Code를 쓰려면 setup token이 있어야 해요. 서버에 CLAUDE_CODE_OAUTH_TOKEN 값과 RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 설정을 넣거나 다른 모델을 고르세요."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "약관"
@@ -18086,6 +18101,10 @@ msgstr "되돌릴 수 없습니다."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "이 작업은 되돌릴 수 없습니다."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "기억에 남기지 않아요. 연 지 24시간이 지나면 지워요."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

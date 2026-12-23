@@ -4211,6 +4211,11 @@ msgstr "{address} beanspruchen"
 msgid "Claimed {address}"
 msgstr "{address} eingerichtet"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code auf diesem Server kann nicht antworten, ohne den Chat zu speichern. Führe `claude update` auf dem Server aus oder wähle ein anderes Modell."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Claude-Abonnement"
@@ -17621,6 +17626,16 @@ msgstr "Vorlage"
 msgid "Temporary chat"
 msgstr "Temporärer Chat"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Temporäre Chats können kein Modell verwenden, das über eine angemeldete App läuft. Wähle ein anderes Modell."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Temporäre Chats funktionieren mit Claude Code auf diesem Server nur über ein Setup-Token. Setze CLAUDE_CODE_OAUTH_TOKEN und RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 auf dem Server oder wähle ein anderes Modell."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "AGB"
@@ -18065,6 +18080,10 @@ msgstr "Das kann nicht rückgängig gemacht werden."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Dies kann nicht rückgängig gemacht werden."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Dieser Chat kommt nicht in die Erinnerungen. Er wird 24 Stunden nach dem Öffnen gelöscht."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

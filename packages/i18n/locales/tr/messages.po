@@ -4211,6 +4211,11 @@ msgstr "{address} adresini al"
 msgid "Claimed {address}"
 msgstr "{address} alındı"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Bu sunucudaki Claude Code, sohbeti kaydetmeden yanıt veremez. Sunucuda `claude update` komutunu çalıştırın veya başka bir model seçin."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Claude aboneliği"
@@ -17621,6 +17626,16 @@ msgstr "Şablon"
 msgid "Temporary chat"
 msgstr "Geçici sohbet"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Geçici sohbetler, oturum açılmış bir uygulama üzerinden çalışan modeli kullanamaz. Başka bir model seçin."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Geçici sohbetler bu sunucudaki Claude Code ile yalnızca setup token üzerinden çalışır. Sunucuda CLAUDE_CODE_OAUTH_TOKEN ve RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 değerlerini ayarlayın veya başka bir model seçin."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Koşullar"
@@ -18065,6 +18080,10 @@ msgstr "Bu işlem geri alınamaz."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Bu işlem geri alınamaz."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Bu sohbet hafızaya eklenmez. Açıldıktan 24 saat sonra silinir."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

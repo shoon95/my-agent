@@ -4211,6 +4211,11 @@ msgstr "{address} क्लेम करें"
 msgid "Claimed {address}"
 msgstr "{address} क्लेम किया गया"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "इस सर्वर का Claude Code चैट सेव किए बिना जवाब नहीं दे सकता। सर्वर पर `claude update` चलाएँ या कोई दूसरा मॉडल चुनें।"
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Claude सब्सक्रिप्शन"
@@ -17621,6 +17626,16 @@ msgstr "टेम्पलेट"
 msgid "Temporary chat"
 msgstr "अस्थायी चैट"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "अस्थायी चैट ऐसे मॉडल का इस्तेमाल नहीं कर सकती जो साइन इन किए हुए ऐप के ज़रिए चलता है। कोई दूसरा मॉडल चुनें।"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "इस सर्वर के Claude Code के साथ अस्थायी चैट सिर्फ़ setup token से चलती है। सर्वर पर CLAUDE_CODE_OAUTH_TOKEN और RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 सेट करें या कोई दूसरा मॉडल चुनें।"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "शर्तें"
@@ -18065,6 +18080,10 @@ msgstr "इसे पूर्ववत नहीं किया जा सक�
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "इसे पूर्ववत नहीं किया जा सकता।"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "यह चैट मेमोरी में नहीं जोड़ी जाती। खुलने के 24 घंटे बाद यह डिलीट हो जाती है।"
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

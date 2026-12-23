@@ -4211,6 +4211,11 @@ msgstr "المطالبة بـ {address}"
 msgid "Claimed {address}"
 msgstr "تمت المطالبة بـ {address}"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "لا يستطيع Claude Code على هذا الخادم الرد دون حفظ الدردشة. شغّل `claude update` على الخادم، أو اختر نموذجًا آخر."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "اشتراك Claude"
@@ -17621,6 +17626,16 @@ msgstr "قالب"
 msgid "Temporary chat"
 msgstr "دردشة مؤقتة"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "لا يمكن للدردشات المؤقتة استخدام نموذج يعمل عبر تطبيق مسجَّل الدخول. اختر نموذجًا آخر."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "لا تعمل الدردشات المؤقتة مع Claude Code على هذا الخادم إلا عبر setup token. اضبط CLAUDE_CODE_OAUTH_TOKEN وRAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 على الخادم، أو اختر نموذجًا آخر."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "الشروط"
@@ -18065,6 +18080,10 @@ msgstr "لا يمكن التراجع عن هذا."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "لا يمكن التراجع عن هذا."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "لا تُضاف هذه الدردشة إلى الذاكرة. تُحذف بعد 24 ساعة من فتحها."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

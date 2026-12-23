@@ -4205,6 +4205,11 @@ msgstr "Rivendica {address}"
 msgid "Claimed {address}"
 msgstr "{address} rivendicato"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Il Claude Code di questo server non può rispondere senza salvare la chat. Esegui `claude update` sul server o scegli un altro modello."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Abbonamento Claude"
@@ -17615,6 +17620,16 @@ msgstr "Modello"
 msgid "Temporary chat"
 msgstr "Chat temporanea"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Le chat temporanee non possono usare un modello che funziona tramite un'app con accesso effettuato. Scegli un altro modello."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Le chat temporanee funzionano con il Claude Code di questo server solo tramite un setup token. Imposta CLAUDE_CODE_OAUTH_TOKEN e RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 sul server o scegli un altro modello."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Termini"
@@ -18059,6 +18074,10 @@ msgstr "Questa azione non può essere annullata."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Questa azione non può essere annullata."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Questa chat non viene aggiunta alla memoria. Viene eliminata 24 ore dopo l'apertura."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

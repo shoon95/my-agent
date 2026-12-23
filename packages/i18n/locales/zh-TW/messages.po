@@ -4212,6 +4212,11 @@ msgstr "認領 {address}"
 msgid "Claimed {address}"
 msgstr "已認領 {address}"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "此伺服器上的 Claude Code 無法在不儲存聊天的情況下回答。請在伺服器上執行 `claude update`，或選擇其他模型。"
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Claude 訂閱"
@@ -17622,6 +17627,16 @@ msgstr "範本"
 msgid "Temporary chat"
 msgstr "臨時聊天"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "臨時聊天無法使用透過已登入應用程式執行的模型。請選擇其他模型。"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "臨時聊天只能透過 setup token 使用此伺服器上的 Claude Code。請在伺服器上設定 CLAUDE_CODE_OAUTH_TOKEN 和 RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1，或選擇其他模型。"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "條款"
@@ -18066,6 +18081,10 @@ msgstr "此操作無法復原。"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "此操作無法復原。"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "此聊天不會加入記憶。開啟 24 小時後會被刪除。"
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

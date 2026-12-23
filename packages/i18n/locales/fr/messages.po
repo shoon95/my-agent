@@ -4211,6 +4211,11 @@ msgstr "Réserver {address}"
 msgid "Claimed {address}"
 msgstr "{address} réservée"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Le Claude Code de ce serveur ne peut pas répondre sans enregistrer la discussion. Exécutez `claude update` sur le serveur, ou choisissez un autre modèle."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Abonnement Claude"
@@ -17621,6 +17626,16 @@ msgstr "Modèle"
 msgid "Temporary chat"
 msgstr "Discussion temporaire"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Les discussions temporaires ne peuvent pas utiliser un modèle qui passe par une application connectée à un compte. Choisissez un autre modèle."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Les discussions temporaires ne fonctionnent avec le Claude Code de ce serveur que par un setup token. Définissez CLAUDE_CODE_OAUTH_TOKEN et RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 sur le serveur, ou choisissez un autre modèle."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Conditions"
@@ -18065,6 +18080,10 @@ msgstr "Cette action est irréversible."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Cette action est irréversible."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Cette discussion n’est pas ajoutée à la mémoire. Elle est supprimée 24 heures après son ouverture."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

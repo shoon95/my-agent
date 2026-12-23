@@ -4211,6 +4211,11 @@ msgstr "Nhận {address}"
 msgid "Claimed {address}"
 msgstr "Đã nhận {address}"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code trên máy chủ này không thể trả lời nếu không lưu hội thoại. Hãy chạy `claude update` trên máy chủ hoặc chọn mô hình khác."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Gói đăng ký Claude"
@@ -17621,6 +17626,16 @@ msgstr "Mẫu"
 msgid "Temporary chat"
 msgstr "Hội thoại tạm thời"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Hội thoại tạm thời không thể dùng mô hình chạy qua ứng dụng đã đăng nhập. Hãy chọn mô hình khác."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Hội thoại tạm thời chỉ dùng được Claude Code của máy chủ này qua setup token. Hãy đặt CLAUDE_CODE_OAUTH_TOKEN và RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 trên máy chủ hoặc chọn mô hình khác."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Điều khoản"
@@ -18065,6 +18080,10 @@ msgstr "Không thể hoàn tác."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Không thể hoàn tác."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Hội thoại này không được thêm vào bộ nhớ. Hội thoại bị xoá sau 24 giờ kể từ khi mở."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
