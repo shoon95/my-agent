@@ -60,6 +60,7 @@ import { secretPausedToolResult } from "../../secrets/run-secret.js";
 import { recordVaultItemUse } from "../../secrets/vault/vault-activity.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
+import type { Transit } from "../../transit/transit-factory.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import type { createRunWorkspaceCheckpoint } from "../lifecycle/run-lifecycle.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
@@ -383,6 +384,7 @@ export interface RunProviders {
   /** Adds kept keys to the HTTPS calls of shell commands, for bots whose vault holds a credential. */
   credentialProxy: CredentialProxyProvider | undefined;
   browser: BrowserProvider;
+  transit: Transit;
   cloudAgent: ExecutorDeps["cloudAgent"];
 }
 

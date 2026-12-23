@@ -537,6 +537,18 @@ above the ceiling; calls the provider does not bill are
 free. A call that may have run without an answer keeps its hold for the credit
 reconciler to flag. Every call appears in Usage under the `services` provider.
 
+## Seoul subway arrivals
+
+Bots can say when the next train comes at a Seoul station from the city's live data. It is off by
+default, and without a key the tool is not offered. Set `SEOUL_SUBWAY_API_KEY` on the worker (and API
+for inline execution) to turn on the read-only tool `subway_arrivals`. Request a real-time subway
+key, not the general one, on
+[Seoul Open Data Plaza](https://data.seoul.go.kr/dataList/OA-12764/A/1/datasetView.do).
+
+The key allows 1,000 requests a day. A process stops at 900 a day and 30 a minute, and reuses an
+answer for 30 seconds. The service answers over plain HTTP only, so the key and the station's name
+cross the network unencrypted. Other cities are not covered.
+
 ## Image and video generation
 
 Bot media tools are disabled by default. Configure the worker (and API for inline
