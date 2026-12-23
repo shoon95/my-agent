@@ -2,7 +2,7 @@ import { MAX_OPEN_TEMPORARY_CHATS } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { Prisma, PrismaClient } from "../database/client.js";
-import { runAsSystem } from "../database/row-security.js";
+import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
@@ -179,6 +179,29 @@ export async function closeTemporaryChat(
     `delete closed temporary chat ${threadId}`,
     deleteEndedTemporaryChat(prisma, threadId, now),
   );
+}
+
+/**
+ * 본 대화의 메시지를 모두 지우기 바로 앞에, 함께 지워질 임시 대화의 주인을 읽는다. 남이 연 것은
+ * 비우는 사람에게 보이지 않아 시스템으로 읽는다. 메시지를 먼저 잠가, 지금 여는 중인 것은 다 열릴
+ * 때까지 기다렸다가 함께 세고 그 뒤로는 열지 못하게 한다.
+ */
+export async function lockTemporaryChatOwners(
+  tx: Prisma.TransactionClient,
+  threadId: string,
+): Promise<string[]> {
+  return runAsSystemInTransaction(tx, "tell whose temporary chats end with a chat", async () => {
+    await tx.$queryRaw`
+      SELECT count(*)::int FROM (
+        SELECT 1 FROM messages WHERE "threadId" = ${threadId} FOR UPDATE
+      ) locked`;
+    const ending = await tx.thread.findMany({
+      where: { sideChatOfMessage: { threadId }, temporaryUntil: { not: null } },
+      select: { userId: true },
+      distinct: ["userId"],
+    });
+    return ending.map(({ userId }) => userId);
+  });
 }
 
 /**

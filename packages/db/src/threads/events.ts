@@ -82,6 +82,7 @@ import {
   RunHistoryWriteError,
 } from "./messages.js";
 import { captureRunAnalytics } from "./run-analytics.js";
+import { lockTemporaryChatOwners } from "./temporary-chats.js";
 import type { AnswerRunInput, PauseRunForInput, RunSecretWriter } from "./thread-ask.js";
 import { answerRunInput, pauseRunForInput } from "./thread-ask.js";
 import { clearThreadReads } from "./thread-reads.js";
@@ -357,7 +358,7 @@ export async function clearThread(
       select: { nextMessageSeq: true, historyCompactionGeneration: true, userId: true },
     });
     await clearThreadReads(tx, input.threadId);
-    const { threadIds, activeRuns, temporaryChatOwners } = await runsForChatClear(tx, input);
+    const { threadIds, activeRuns } = await runsForChatClear(tx, input);
     const now = new Date();
     const runIds = (await cancelRunsInTransaction(tx, activeRuns, now)).map((run) => run.id);
     // Expire as tombstones so a still-open provider screen claim cannot reset fencing to 1.
@@ -400,6 +401,7 @@ export async function clearThread(
       await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
     // The anchor cascade deletes side threads and runs before their source messages.
     const ownThreadIds = [input.threadId, ...helperThreadIds];
+    const temporaryChatOwners = await lockTemporaryChatOwners(tx, input.threadId);
     await tx.message.deleteMany({ where: { threadId: { in: ownThreadIds } } });
     await tx.event.deleteMany({ where: cleared });
     await clearRunContent(tx, ownThreadIds);
