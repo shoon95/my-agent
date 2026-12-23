@@ -307,7 +307,15 @@ postgres("live voice bridge (PostgreSQL)", () => {
             prisma.thread.findUniqueOrThrow({ where: { id: threadId } }),
           ]);
           const started = await startBackgroundHelper(
-            { deps: { prisma, events, jobs }, run, runId, bot, thread, secrets: [] } as never,
+            {
+              deps: { prisma, events, jobs },
+              run,
+              runId,
+              bot,
+              thread,
+              source: {},
+              secrets: [],
+            } as never,
             {
               name,
               task: name,

@@ -235,6 +235,15 @@ export default function Profile() {
           </SettingsGroup>
         ) : null}
 
+        <SettingsGroup>
+          <SettingsRow
+            accessibilityRole="button"
+            chevron="right"
+            onPress={() => router.push("/signed-in-devices")}
+            title={t`Signed-in devices`}
+          />
+        </SettingsGroup>
+
         {passkeys ? (
           <SettingsGroup accessibilityLabel={t`Passkeys`} label={t`Passkeys`}>
             {passkeys.map((passkey) => {

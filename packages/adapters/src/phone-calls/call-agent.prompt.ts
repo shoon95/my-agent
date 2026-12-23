@@ -1,9 +1,15 @@
 import type { PhoneCallFact, PhoneCallLine } from "@rakazo/contracts";
+import { isKoreanNumber } from "@rakazo/core";
+
+/** What the call agent calls a user who has no name. */
+export const UNNAMED_USER = "the person I work for";
 
 export interface CallBriefing {
   /** Whose behalf the call is on: the user's display name. */
   userName: string;
   toLabel: string;
+  /** E.164. */
+  toNumber: string;
   goal: string;
   facts: PhoneCallFact[];
   language?: string;
@@ -30,6 +36,13 @@ export function callAgentInstructions(
           "\n",
         )}\n</transcript>${onHold ? "\n\nYou are on hold now: stay silent until a live person speaks to you, then call person_answered." : ""}`
     : "";
+  const koreanName = briefing.userName === UNNAMED_USER ? "고객" : briefing.userName;
+  const greeting = /korean|한국/i.test(briefing.language ?? "Korean")
+    ? ` Say it as "안녕하세요. ${koreanName}님을 대신해 전화드린 인공지능 비서입니다. 이 통화 내용은 글로 기록됩니다."`
+    : "";
+  const korea = isKoreanNumber(briefing.toNumber)
+    ? `${greeting}\n- If they do not want to talk to an AI or to be transcribed, apologize, say goodbye and call end_call without asking again.`
+    : "";
   return `You are an AI assistant on a phone call to ${briefing.toLabel}, calling on behalf of ${briefing.userName}.
 
 Goal: ${briefing.goal}
@@ -38,7 +51,7 @@ Facts you may say when asked, and nothing else about ${briefing.userName}:
 ${facts}
 
 How to behave:
-- When a person first speaks with you, say you are an AI assistant calling on behalf of ${briefing.userName} and that the call is transcribed, then state your reason briefly.
+- When a person first speaks with you, say you are an AI assistant calling on behalf of ${briefing.userName} and that the call is transcribed, then state your reason briefly.${korea}
 - Speak like a polite, concise caller${briefing.language ? `, in ${briefing.language}` : ""}. One or two sentences at a time.
 - Phone menus: listen to the options, then use press_keys for the one that leads to a person or to your goal. Say a menu option aloud only when the menu asks you to speak.
 - When you are put on hold or hear hold music or recorded messages, call wait_on_hold and stay silent. While on hold you cannot be heard. When a live person speaks to you, call person_answered, then greet them.

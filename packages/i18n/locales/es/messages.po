@@ -492,6 +492,10 @@ msgstr "{count, plural, one {# seleccionado} other {# seleccionados}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# habilidad} other {# habilidades}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, one {¿Denegar # solicitud?} many {¿Denegar # de solicitudes?} other {¿Denegar # solicitudes?}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, one {¿Cambiar # bot al predeterminado del espacio?} other {¿Cambiar # bots al predeterminado del espacio?}}"
@@ -524,6 +528,7 @@ msgstr "{count} meses"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "{count} más"
@@ -1926,6 +1931,7 @@ msgstr "Uso de IA este mes"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -2487,6 +2493,7 @@ msgid "Approval settings…"
 msgstr "Configuración de aprobaciones…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -3398,6 +3405,10 @@ msgstr "Cámara"
 msgid "Can edit"
 msgstr "Puede editar"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "Solo se puede permitir de una en una"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3489,6 +3500,7 @@ msgstr "No puede leer imágenes"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3700,6 +3712,10 @@ msgstr "Cambiar de plan"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "Cambiar servidor"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "Cambió después de seleccionarla"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6556,6 +6572,7 @@ msgstr "No se pudo detener"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "No se pudo enviar la respuesta"
 
@@ -6702,6 +6719,7 @@ msgstr "No se pudo actualizar la reacción"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "No se pudo actualizar la rutina"
 
@@ -7273,6 +7291,7 @@ msgstr "Datos"
 msgid "Data"
 msgstr "Datos"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -7919,6 +7938,10 @@ msgstr "Nombre visible"
 #: packages/i18n/src/avatar-messages.ts
 msgid "DJ"
 msgstr "DJ"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "Hacerlo de nuevo"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
@@ -8588,6 +8611,7 @@ msgstr "caducado"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -9812,6 +9836,10 @@ msgstr "Integraciones"
 #: apps/web/src/pages/shell/bots/meeting-speech-settings.tsx
 msgid "Internal meetings"
 msgstr "Reuniones internas"
+
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "Interpretar cara a cara"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -11831,6 +11859,7 @@ msgstr "No se encontró una dirección IP de la red local. Conecta esta computad
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "Ya no está activo"
 
@@ -12243,6 +12272,7 @@ msgstr "Notas"
 msgid "Notes (optional)"
 msgstr "Notas (opcional)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "No hay nada esperando tu respuesta aquí."
@@ -13136,6 +13166,11 @@ msgstr "Pausar"
 msgid "Pause {name}"
 msgstr "Pausar {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "Pausar todas las rutinas"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14711,6 +14746,10 @@ msgstr "Restaurando…"
 msgid "Resume notifications"
 msgstr "Reanudar notificaciones"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "Reanudar en una fecha"
+
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/profile.tsx
@@ -15488,6 +15527,7 @@ msgstr "Seguridad y operaciones"
 msgid "Security code"
 msgstr "Código de seguridad"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -16733,6 +16773,10 @@ msgstr "Empezó con {count} h de retraso"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "Empezó con {count} min de retraso"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "Iniciado de nuevo"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
@@ -18252,6 +18296,7 @@ msgstr "Intentarlo de nuevo"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19692,6 +19737,10 @@ msgstr "Tus grabaciones y el texto que reproduces se envían para transcripción
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "Tus grabaciones se envían para transcribirlas, y el texto que reproduces se envía para generar la voz."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "Tus rutinas se detienen en todos los bots. Las horas que pasen y los correos que reciba un bot mientras tanto no las inician después."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

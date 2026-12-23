@@ -284,7 +284,7 @@ async function failRun(scenario: Scenario) {
           return { continuationRunId: null };
         }),
       },
-      jobs: { enqueue },
+      jobs: { enqueue, cancel: async () => undefined },
       notifications: { send },
     }),
   );
@@ -808,7 +808,7 @@ function retryHarness(scenario: RetryScenario = {}) {
   const send = vi.fn(async (_message: NotificationMessage, _context: unknown) => undefined);
   const executor = createRunExecutor({
     prisma,
-    jobs: { enqueue },
+    jobs: { enqueue, cancel: async () => undefined },
     notifications: { send },
   } as unknown as Parameters<typeof createRunExecutor>[0]);
   return { executor, prisma, tx, enqueue, send };

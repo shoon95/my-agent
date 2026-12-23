@@ -48,6 +48,7 @@ import {
 } from "./mcp-oauth-network.js";
 import type { ProviderOptions } from "./mcp-oauth-provider.js";
 import {
+  besideOtherAccounts,
   isCredentialRefusal,
   McpCredentialRefusedError,
   requestRefresh,
@@ -317,7 +318,9 @@ export class McpOAuthBroker {
       defaultClients,
       redirectUri: input.redirectUri,
       state: sessionId,
-      additionalAccount: Boolean(server.accountOfId && !loaded.material.oauth?.tokens),
+      additionalAccount: loaded.material.oauth?.tokens
+        ? undefined
+        : () => besideOtherAccounts(this.prisma, server, target, input),
       deferPersist: incompatibleDcrClient ? "all" : undefined,
       onAuthorization: (url) => {
         authorizationUrl = url;

@@ -10,6 +10,7 @@ import { browserRpc, openMailBrowser, naverRequest } from "./mail-browser";
 import { Problem } from "./domain";
 import type { loginSettings } from "./login-settings";
 import type { PhoneDownload } from "./phone";
+import type { naverPages } from "./naver-page";
 
 export const appHost = "127.0.0.1:18494";
 
@@ -71,6 +72,7 @@ export function bindRakazo(
   settings?: ReturnType<typeof loginSettings>,
   member?: (id: string) => typeof personal | undefined,
   workspaceOwner = readFileSync(owner, "utf8").trim(),
+  pages?: ReturnType<typeof naverPages>,
 ) {
   const upstream = { hostname: "127.0.0.1", port };
   const external = typeof socket !== "string";
@@ -143,7 +145,12 @@ export function bindRakazo(
       const credentials: Record<string, string> = mobile
         ? { authorization: req.headers.authorization! }
         : { cookie: req.headers.cookie || "" };
-      const actor = await verifiedAccount(credentials, owner, workspaceOwner, port);
+      const actor = await verifiedAccount(
+        credentials,
+        owner,
+        workspaceOwner,
+        port,
+      );
       const target =
         actor && (actor.primary ? personal : member?.(actor.owner));
       // Chrome can classify the launcher's redirect from a different loopback
@@ -210,6 +217,7 @@ export function bindRakazo(
               req.headers["x-naver-view"],
               req.headers["x-naver-nonce"],
             ),
+            pages,
           );
           res.end(JSON.stringify(data));
         } catch (e) {

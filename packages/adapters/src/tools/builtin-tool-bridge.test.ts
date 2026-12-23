@@ -104,10 +104,10 @@ describe("built-in tool bridge", () => {
     // suggestions; attach_file says to read a file the bot did not make before sending it; with
     // create_child_routine offered, schedule_create says a job in a teammate's area goes on that
     // teammate; find_tool's name index lists show_products; a watch can wait for a product page's
-    // restock; handoff_to_bot is listed for a bot that can work in a group, where it is the only
+    // restock, or for its price to come down; handoff_to_bot is listed for a bot that can work in a group, where it is the only
     // way to start a teammate's turn. Web search describes publication dates, and stop_subagent
     // sits beside run_subagent so a cancellation needs no lookup.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(40_930);
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_030);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "render_plot",

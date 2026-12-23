@@ -100,6 +100,19 @@ describe("restock watches", () => {
     expect(RoutineWatchSchema.safeParse(watch).error?.issues[0]?.path).toEqual(["variant"]);
   });
 
+  it("takes a price above zero only for a product page, and null to remove one", () => {
+    const watch = { kind: "restock", url: "https://shop.example.com/item" };
+    const maxPrice = { amount: 50_000, currency: "krw" };
+    expect(RoutineWatchSchema.parse({ ...watch, maxPrice })).toMatchObject({ maxPrice });
+    expect(RoutineWatchSchema.safeParse({ ...watch, maxPrice: null }).success).toBe(true);
+    for (const wrong of [
+      { ...watch, maxPrice: { ...maxPrice, amount: 0 } },
+      { ...watch, maxPrice: { ...maxPrice, currency: "jpy" } },
+      { ...watch, kind: "http", maxPrice },
+    ])
+      expect(RoutineWatchSchema.safeParse(wrong).error?.issues[0]?.path[0]).toBe("maxPrice");
+  });
+
   it("keeps the last observed stock in the watch state", () => {
     const restock = { availability: "unknown", lastKnownAvailability: "unavailable" };
     const state = {

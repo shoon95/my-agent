@@ -2683,6 +2683,8 @@ describe("MCP OAuth", () => {
         transport?: string;
         endpoint?: string | null;
         secretId?: string | null;
+        /** 같은 주소로 연결한 다른 계정의 수. */
+        others?: number;
       } = {},
       defaultClients?: McpOAuthDefaultClients,
     ) {
@@ -2694,6 +2696,7 @@ describe("MCP OAuth", () => {
             secretId: "secret-1",
             ...server,
           }),
+          count: vi.fn().mockResolvedValue(server.others ?? 0),
           update: vi.fn().mockResolvedValue({}),
         },
         secret: {
@@ -3623,13 +3626,19 @@ describe("MCP OAuth", () => {
         "adds another account",
         undefined,
         { access_type: "offline", prompt: "consent select_account" },
-        "parent",
+        { accountOfId: "parent" },
+      ],
+      [
+        "signs its first account in again beside another",
+        undefined,
+        { access_type: "offline", prompt: "consent select_account" },
+        { others: 1 },
       ],
       ["sets none", undefined, { access_type: "offline", prompt: "consent" }],
       ["sets its own", "prompt=select_account", { access_type: null, prompt: "select_account" }],
     ])(
       "uses a known issuer's default parameters only when a client %s",
-      async (_, params, expected, accountOfId = undefined) => {
+      async (_, params, expected, server?) => {
         nonRegisteringAuthServer(() => undefined, {
           challenge: false,
           issuer: "https://accounts.google.com",
@@ -3642,7 +3651,7 @@ describe("MCP OAuth", () => {
               ...(params ? { authorization_params: params } : {}),
             },
           },
-          { accountOfId },
+          server,
         );
 
         const started = await broker.begin({

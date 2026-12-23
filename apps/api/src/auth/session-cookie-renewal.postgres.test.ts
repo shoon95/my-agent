@@ -51,7 +51,7 @@ it.skipIf(!databaseUrl)(
       const sessionCookies = (response: Response) =>
         response.headers.getSetCookie().filter((value) => value.includes("session_token="));
 
-      // A session used within the day is not renewed, so nothing is sent.
+      // A session used within the hour is not renewed, so nothing is sent.
       const fresh = await me({ cookie });
       expect(fresh.status).toBe(200);
       expect(sessionCookies(fresh)).toEqual([]);

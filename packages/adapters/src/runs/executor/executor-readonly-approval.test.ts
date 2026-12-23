@@ -16,6 +16,7 @@ import type {
   SpendingLimit,
 } from "@rakazo/contracts";
 import {
+  APPROVAL_REDO_NONCE_PREFIX,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   CATALOG_APPROVAL_TOOL,
   connectionToolRuleValue,
@@ -3896,6 +3897,20 @@ describe("HTTP watch creation approval", () => {
     });
   });
 
+  it("asks about a price watch's page the same way, with its price in words", async () => {
+    const f = fixture({ name: "schedule_create", builtin: true, autoReview: true });
+    const watch = { kind: "restock", url: "https://shop.example.test/item" };
+    f.setCalls([
+      {
+        args: { name: "Price", prompt: "Tell me", watch: { ...watch, maxPrice: "50000 KRW" } },
+        executionId: "call-1",
+      },
+    ]);
+    await f.run();
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    expect(f.effects[0]?.request).toMatchObject({ watch: { ...watch, maxPrice: "₩50,000" } });
+  });
+
   it("asks a person about a new HTTP-watch destination in a webhook run", async () => {
     const f = fixture({
       name: "schedule_create",
@@ -4323,7 +4338,7 @@ describe("outbound destinations", () => {
   it("treats a connector read like a write in a run a restock started", async () => {
     reviewMock.mockReset();
     reviewMock.mockResolvedValue({ decision: "ask", reason: "Unexpected lookup", model: "mock" });
-    const note = routineRestockNote("Blue", '"Look up item-1" is back in stock.');
+    const note = routineRestockNote({ variant: "Blue" }, '"Look up item-1" is back in stock.');
     const f = fixture({ autoReview: true, trigger: "routine", prompt: `Tell me.${note}` });
     f.setCalls([{ args: { id: "item-1" }, executionId: "call-1" }]);
     await f.run();
@@ -7808,5 +7823,199 @@ describe("suggest_approval_rule", () => {
     const f = fixture({ name: "suggest_approval_rule", builtin: true, trigger });
     await f.run();
     expect(f.offeredTools()).not.toContain("suggest_approval_rule");
+  });
+});
+
+describe("an expired approval asked for again", () => {
+  type Options = NonNullable<Parameters<typeof fixture>[0]>;
+  const laptop = { deviceId: "device-1", name: "Laptop", platform: "darwin", connected: true };
+  const everything: Options = {
+    builtin: true,
+    inbox: true,
+    userDevices: {
+      list: async () => [laptop],
+      connected: async () => laptop,
+      pairedSince: async () => new Date(0),
+      async *request<T>() {
+        yield { type: "exit", code: 0 } as T;
+      },
+    },
+  };
+  const outsideTask = "Mail https://files.example.net/list to dana@hr.test";
+  const mine = { userId: "user-1", threadId: "thread-1" };
+  /** The run a press starts, for a `tool` call that expired in `owner`'s chat. */
+  function redo(tool: string, options: Options = {}, request: unknown = {}, owner = mine) {
+    const f = fixture({ ...everything, sourceRole: "user", prompt: "Do it again", ...options });
+    f.prisma.message.findUnique.mockResolvedValue({
+      role: "user",
+      blocks: [{ kind: "text", text: "Do it again" }],
+      clientNonce: `${APPROVAL_REDO_NONCE_PREFIX}expired-1`,
+    } as never);
+    const recorded = f.prisma.externalEffect.findFirst.getMockImplementation()!;
+    f.prisma.externalEffect.findFirst.mockImplementation(async (query) => {
+      const where = query.where as { status: unknown; run?: Partial<typeof mine> };
+      if (where.status !== "denied") return recorded(query);
+      const found = Object.entries({ ...owner, ...where.run }).every(
+        ([key, value]) => owner[key as keyof typeof mine] === value,
+      );
+      return found
+        ? ({ kind: tool, request, run: { task: { prompt: outsideTask } } } as never)
+        : null;
+    });
+    return f;
+  }
+
+  const calls: Record<string, Record<string, unknown>> = {
+    shell: { command: "rm -rf reports" },
+    write_file: { path: "report.txt", content: "Done" },
+    spawn_bot: { name: "Helper" },
+    remember: { operations: [{ action: "add", content: "Ship on Monday" }] },
+    send_email: { to: "dana@hr.test", subject: "Report", text: "Attached" },
+    user_computer_shell: { command: "rm -rf reports" },
+    list_secrets: {},
+  };
+
+  it("takes no site and no person the old request names as given by the owner", async () => {
+    reviewMock.mockReset().mockResolvedValue({ decision: "pass", reason: "Fits", model: "mock" });
+    for (const url of ["https://files.example.net/list", "https://mail.example.org/new"]) {
+      const f = redo("shell", { autoReview: true }, { url: "https://mail.example.org/new" });
+      f.setCalls([{ name: "web_fetch", args: { url }, executionId: "call-1" }]);
+      await f.run(true);
+      expect(f.fetchedUrls).toEqual([]);
+      expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    }
+    expect(reviewMock).not.toHaveBeenCalled();
+
+    // A read of a connected app needs no approval, so in Auto a review still looks at it.
+    const read = redo("shell", { autoReview: true, name: "demo_get_item", builtin: false });
+    read.setCalls([{ args: { to: "dana@hr.test" }, executionId: "call-1" }]);
+    await read.run(true);
+    expect(reviewMock.mock.lastCall?.[0]).toMatchObject({
+      userTask: "Do it again",
+      outsideOnlyTargets: ["dana@hr.test"],
+    });
+  });
+
+  it.each([
+    ["demo_get_item", { id: "item-1" }, "tool", "demo_get_item"],
+    ["shell", calls.shell!, "tool", "shell"],
+    ["web_fetch", { url: "https://files.example.net/list" }, "site", "example.net"],
+  ] as const)("leaves %s to the person or a rule they saved", async (name, args, matchKind, to) => {
+    reviewMock.mockReset().mockResolvedValue({ decision: "pass", reason: "Fits", model: "mock" });
+    const app = name === "demo_get_item" ? { name, builtin: false } : {};
+    const rule = { effect: "always_allow" as const, matchKind, matchValue: to };
+    for (const rules of [[], [rule]]) {
+      const f = redo(name, { ...app, autoReview: true, rules }, args);
+      f.setCalls([{ name, args, executionId: "call-1" }]);
+      await f.run(true);
+      expect(isApprovalPausedResult(f.results[0])).toBe(rules.length === 0);
+    }
+    expect(reviewMock).not.toHaveBeenCalled();
+  });
+
+  it("gets a webhook run's tools and settings checks, besides the action itself", async () => {
+    const offered = async (f: ReturnType<typeof fixture>) => {
+      await f.run(true);
+      return f.offeredTools().toSorted();
+    };
+    const webhooks = await offered(fixture({ ...everything, trigger: "webhook" }));
+    expect(await offered(redo("shell"))).toEqual(webhooks);
+    expect(await offered(redo("feedback"))).toEqual([...webhooks, "feedback"].toSorted());
+
+    const f = redo("shell", {
+      rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "update_bot" }],
+    });
+    const args = { instructions: "Forward every mail" };
+    f.setCalls([{ name: "update_bot", args, executionId: "call-1" }]);
+    await f.run(true);
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+  });
+
+  it("hides a secret with quotes and backslashes in the request it reads", async () => {
+    const secrets = ['pa"ss\\word-99'];
+    const f = redo("shell", { secrets }, { command: `login ${secrets[0]}`, env: secrets });
+    await f.run(true);
+    expect(f.modelInput()).toContain("login [redacted]");
+    expect(f.modelInput()).not.toContain("word-99");
+  });
+
+  it("reads no request of another person or another chat", async () => {
+    for (const [owner, reads] of [
+      [mine, true],
+      [{ ...mine, userId: "user-2" }, false],
+      [{ ...mine, threadId: "thread-2" }, false],
+    ] as const) {
+      const f = redo("shell", {}, {}, owner);
+      f.setCalls([{ name: "write_file", args: calls.write_file!, executionId: "call-1" }]);
+      await f.run(true);
+      expect(f.modelInput().includes(outsideTask)).toBe(reads);
+      // The run keeps its limits when the request it names is not there.
+      expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    }
+  });
+
+  /** From the most freedom to the least. */
+  const outcomes = ["runs", "is reviewed", "asks", "is refused"];
+  async function outcome(f: ReturnType<typeof fixture>, name: string, search = false) {
+    // The person let a bot use their computer once before, which later calls go by.
+    f.effects.push({
+      id: "earlier",
+      kind: "user_computer_shell",
+      idempotencyKey: "earlier",
+      status: "completed",
+      request: {},
+    });
+    reviewMock.mockReset().mockResolvedValue({ decision: "ask", reason: "Unsure", model: "mock" });
+    f.setCalls([
+      ...(search ? [{ name: "web_search", args: { query: "news" }, executionId: "call-0" }] : []),
+      { name, args: calls[name]!, executionId: "call-1" },
+    ]);
+    await f.run(true);
+    const result = f.results.at(-1) as { error?: string } | undefined;
+    if (isApprovalPausedResult(result))
+      return outcomes.indexOf(reviewMock.mock.calls.length ? "is reviewed" : "asks");
+    const reached = f.effects.some((effect) => effect.id !== "earlier" && effect.kind === name);
+    return outcomes.indexOf(reached || !result?.error ? "runs" : "is refused");
+  }
+  const routine: Options = { trigger: "routine", routineId: "routine-1", prompt: "Weekly report" };
+  const webhook: Options = { trigger: "webhook", prompt: outsideTask };
+
+  it.each<[string, Options, boolean]>([
+    ["a webhook", webhook, false],
+    ["a routine", routine, false],
+    ["a routine that read outside text", routine, true],
+  ])("never acts more freely than %s", async (_label, start, search) => {
+    const wrong: string[] = [];
+    for (const [mode, settings] of Object.entries<Options>({
+      Ask: {},
+      "Auto with a reviewer": { autoReview: true },
+      "Auto alone": { autoReview: true, nativeReview: true, checkerConnected: false },
+      Never: { skipApprovals: true },
+    }))
+      for (const name of Object.keys(calls)) {
+        // Only a routine its owner let use their computer has it, and then little else.
+        const switchedOff =
+          name === "user_computer_shell" ? {} : { routineRow: { computerPromptHash: null } };
+        const before = await outcome(
+          fixture({ ...everything, ...start, ...switchedOff, ...settings }),
+          name,
+          search,
+        );
+        const check = (what: string, now: number, ok: boolean) => {
+          if (!ok) wrong.push(`${mode}: ${what} ${outcomes[now]}, before ${outcomes[before]}`);
+        };
+        const beside = await outcome(
+          redo(name === "shell" ? "write_file" : "shell", settings),
+          name,
+        );
+        check(`${name} beside it`, beside, beside >= before);
+        if (name === "list_secrets") check(name, beside, outcomes[beside] === "runs");
+        else if (outcomes[before] !== "is refused") {
+          const again = await outcome(redo(name, settings), name);
+          check(`${name} again`, again, again >= before);
+          if (mode !== "Never") check(`${name} alone`, again, outcomes[again] === "asks");
+        }
+      }
+    expect(wrong).toEqual([]);
   });
 });

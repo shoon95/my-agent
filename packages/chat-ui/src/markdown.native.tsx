@@ -8,7 +8,7 @@ import { LinkFaviconsPausedContext } from "./markdown";
 import { DiagramSurfaceContext } from "./native/code";
 import { contraryDirection } from "./native/direction";
 import { useNativeLinkConfirm } from "./native/links";
-import type { MentionLink } from "./native/native-markdown";
+import type { MentionLink, TextLinks } from "./native/native-markdown";
 import { NativeMarkdown } from "./native/native-markdown";
 import { layout, markdownStyles } from "./native/styles";
 
@@ -83,12 +83,15 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   children,
   streaming = false,
   mentionLink,
+  textLinks,
   onOpenPage,
   palette = darkTokens,
   colorScheme = "dark",
 }: Omit<ChatMarkdownProps, "renderMention"> & {
   /** How a mention link draws and opens; without it a mention reads as its plain name. */
   mentionLink?: (id: string) => MentionLink | undefined;
+  /** Text to make tappable once the message has arrived; keep the map stable between renders. */
+  textLinks?: TextLinks;
   palette?: ColorTokens;
   colorScheme?: ResolvedAppearance;
 }) {
@@ -110,6 +113,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
             colorScheme={colorScheme}
             fenceStyles={fenceStyles}
             mentionLink={mentionLink}
+            textLinks={textLinks}
             onOpenPage={onOpenPage}
             onOpenLink={openLink}
           />
@@ -135,5 +139,5 @@ export type { MermaidDiagramProps } from "./native/code";
 export { CodeCopyButtonContext, MermaidDiagramContext } from "./native/code";
 export { LinkifiedText } from "./native/linkified-text";
 export { useNativeLinkConfirm } from "./native/links";
-export type { MentionLink } from "./native/native-markdown";
+export type { MentionLink, TextLinks } from "./native/native-markdown";
 export { MarkdownLongPressContext } from "./native/sideways-scroll";

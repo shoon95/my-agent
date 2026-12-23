@@ -14,6 +14,7 @@ export type IncomingShare = {
 
 const MAX_AGE_MS = 5 * 60 * 1000;
 let generation = 0;
+const COPY_PREFIX = "incoming-share-";
 let copyId = 0;
 let pending: IncomingShare | null = null;
 // The chat the picker opened for a share. A newer share or a cancel changes the generation.
@@ -79,6 +80,19 @@ function sweepIosShareContainer(keep: IncomingShare["files"]) {
   }
 }
 
+/**
+ * Draft attachments do not outlive the app, so the copies an earlier run left are not needed. Android
+ * can close the screen and open it again in the same run, whose drafts still use their copies.
+ */
+function sweepShareCopies() {
+  if (copyId > 0) return;
+  try {
+    for (const entry of Paths.cache.list()) if (entry.name.startsWith(COPY_PREFIX)) entry.delete();
+  } catch {
+    // Leftovers are retried on the next cold start.
+  }
+}
+
 function publish(share: IncomingShare | null) {
   clearTimeout(expiry);
   pending = share;
@@ -117,6 +131,7 @@ export function cancelIncomingShare() {
 /** Called only by native-intent, so reopening without a share cannot revive old native data. */
 export function receiveIncomingShare(isShare: boolean, initial: boolean) {
   if (!supported()) return;
+  if (initial) sweepShareCopies();
   if (!isShare) {
     if (initial) {
       cancelIncomingShare();
@@ -185,12 +200,11 @@ export function retryIncomingShare(share: IncomingShare) {
   else if (!pending) publish(share);
 }
 
-/** Only this newly allocated cache copy is ever deleted; never the sender's URI. */
-export async function readIncomingShareFile<T>(
-  uri: string,
-  maxBytes: number,
-  read: (file: File, name: string, mimeType: string) => Promise<T>,
-): Promise<T | null> {
+/**
+ * Copies a shared file into the cache for its attachment; null when it is over `maxBytes`.
+ * Only this copy is ever deleted, never the sender's URI.
+ */
+export async function copyIncomingShareFile(uri: string, maxBytes: number) {
   const source = new File(uri);
   const name = source.name || "file";
   const mimeType = source.type;
@@ -200,11 +214,12 @@ export async function readIncomingShareFile<T>(
   if (typeof size !== "number" || !Number.isFinite(size) || size < 0)
     throw new Error("Shared file size is unavailable");
   if (size > maxBytes) return null;
-  const copy = new File(Paths.cache, `incoming-share-${Date.now()}-${copyId++}`);
+  const copy = new File(Paths.cache, `${COPY_PREFIX}${Date.now()}-${copyId++}`);
   try {
     await source.copy(copy);
-    return await read(copy, name, mimeType);
-  } finally {
+  } catch (error) {
     if (copy.exists) copy.delete();
+    throw error;
   }
+  return { uri: copy.uri, name, mimeType };
 }
