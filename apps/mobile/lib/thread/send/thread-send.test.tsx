@@ -143,7 +143,7 @@ async function chat(
     const request = vi.fn(async () => ({ seq: 1 }));
     const payload = payloads.at(-1) as Parameters<typeof deliverSend>[0];
     const attempt = { clientNonce: "n1", artifactIds: new Map() };
-    await deliverSend(payload, attempt as never, request as never);
+    await deliverSend(payload, attempt as never, request as never, vi.fn());
     return payload
       ? ((request.mock.calls.at(-1) as unknown[] | undefined)?.[1] as never)
       : undefined;

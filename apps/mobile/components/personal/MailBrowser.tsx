@@ -1,23 +1,15 @@
+import { newClientId } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { newClientId } from "@rakazo/core";
 import { Alert, Text, View } from "react-native";
-import {
-  captureApiRequestContext,
-  currentApiBase,
-  currentSpaceSelectionGeneration,
-  rpc,
-} from "../../lib/api/api";
-import { fetchServer } from "../../lib/api/server-headers";
-import { currentSessionGeneration } from "../../lib/api/session";
+import { openNaver, requestNaver } from "../../lib/meetings/naver";
 import { useMobileTokens } from "../../lib/native/native";
-import { NativeActionButton } from "../native/native-action-button";
 import { refreshRpcQueries } from "../../lib/query/query";
+import { NativeActionButton } from "../native/native-action-button";
 
 type Action = "setup" | "agenda" | "booking";
 const sites = { mail: "네이버 메일", calendar: "네이버 캘린더", map: "네이버 지도" };
 type ViewId = keyof typeof sites | Action;
-type Started = { botId: string; spaceId: string; leaseId: string };
 export function MailBrowser() {
   const router = useRouter();
   const color = useMobileTokens();
@@ -50,74 +42,28 @@ export function MailBrowser() {
     fail("");
     const timeout = setTimeout(() => task.abort(), 90000);
     try {
-      const ctx = await captureApiRequestContext();
-      const stillHere = () =>
-        active.current === task &&
-        !task.signal.aborted &&
-        ctx.sessionGeneration === currentSessionGeneration() &&
-        ctx.apiBase === currentApiBase() &&
-        ctx.selectionGeneration === currentSpaceSelectionGeneration();
-      if (!stillHere() || !ctx.headers.authorization) return;
       const send = view === "setup" || view === "agenda" || view === "booking";
-      const response = await fetchServer(
-        ctx.apiBase + "/ext/moa/naver",
-        {
-          method: "POST",
-          redirect: "error",
-          signal: task.signal,
-          headers: {
-            ...ctx.headers,
-            "X-Personal": "1",
-            "X-Naver-View": view,
-            ...(send ? { "X-Naver-Nonce": (retry.current[view] ??= newClientId()) } : {}),
-            "X-Moa-Mobile": "1",
-            "Content-Type": "application/json",
-          },
-          body: "{}",
-        },
-        ctx.apiBase,
+      const reply = await requestNaver(
+        view,
+        task.signal,
+        send ? (retry.current[view] ??= newClientId()) : undefined,
       );
-      const d: Started & { taskId?: string; error?: string } = await response.json();
-      if (send && response.ok && d.taskId && d.botId && d.spaceId) {
+      if (!reply) return;
+      const d = reply.data;
+      if (send && reply.ok && d.taskId && d.botId && d.spaceId) {
         delete retry.current[view];
-        if (
-          stillHere() &&
-          (!ctx.headers["x-rakazo-space-id"] || ctx.headers["x-rakazo-space-id"] === d.spaceId)
-        ) {
+        if (reply.here()) {
           void refreshRpcQueries("bots/list");
           router.push({ pathname: "/thread", params: { botId: d.botId } });
         }
         return;
       }
-      if (!response.ok || !d.botId || !d.spaceId || !d.leaseId) {
-        if (stillHere())
-          fail(
-            response.status === 400 && d.error ? d.error : "계정 연결을 확인하고 다시 열어 주세요.",
-          );
+      if (!reply.ok || !d.botId || !d.spaceId || !d.leaseId) {
+        if (reply.current()) fail(reply.problem || "계정 연결을 확인하고 다시 열어 주세요.");
         return;
       }
-      let opened = false;
-      try {
-        if (
-          send ||
-          !stillHere() ||
-          (ctx.headers["x-rakazo-space-id"] && ctx.headers["x-rakazo-space-id"] !== d.spaceId)
-        )
-          return;
-        void refreshRpcQueries("bots/list");
-        router.push({
-          pathname: "/computer",
-          params: { botId: d.botId, name: sites[view], fromMail: "1" },
-        });
-        opened = true;
-      } finally {
-        if (!opened)
-          await rpc(
-            "computer/release",
-            { botId: d.botId, leaseId: d.leaseId },
-            { requestContext: ctx },
-          ).catch(() => {});
-      }
+      if (send) await reply.release();
+      else await openNaver(reply, sites[view], router.push);
     } catch {
       if (active.current === task) fail("브라우저를 열지 못했어요. 잠시 후 다시 시도해 주세요.");
     } finally {

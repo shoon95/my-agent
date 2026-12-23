@@ -486,6 +486,10 @@ msgstr "{count, plural, other {# dipilih}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# keahlian}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, other {Tolak # permintaan?}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, other {Alihkan # bot ke default ruang?}}"
@@ -518,6 +522,7 @@ msgstr "{count} bulan"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "{count} lainnya"
@@ -1920,6 +1925,7 @@ msgstr "Penggunaan AI bulan ini"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -2482,6 +2488,7 @@ msgid "Approval settings…"
 msgstr "Pengaturan persetujuan…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -3393,6 +3400,10 @@ msgstr "Kamera"
 msgid "Can edit"
 msgstr "Dapat mengedit"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "Hanya dapat diizinkan satu per satu"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3484,6 +3495,7 @@ msgstr "Tidak dapat membaca gambar"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3695,6 +3707,10 @@ msgstr "Ubah paket"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "Ubah server"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "Berubah setelah Anda memilihnya"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6559,6 +6575,7 @@ msgstr "Tidak dapat menghentikan"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "Tidak dapat mengirim jawaban"
 
@@ -6705,6 +6722,7 @@ msgstr "Tidak dapat memperbarui reaksi"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "Tidak dapat memperbarui rutinitas"
 
@@ -7276,6 +7294,7 @@ msgstr "Data"
 msgid "Data"
 msgstr "Data"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -7922,6 +7941,10 @@ msgstr "Nama tampilan"
 #: packages/i18n/src/avatar-messages.ts
 msgid "DJ"
 msgstr "DJ"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "Lakukan lagi"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
@@ -8592,6 +8615,7 @@ msgstr "kedaluwarsa"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -9816,6 +9840,10 @@ msgstr "Integrasi"
 #: apps/web/src/pages/shell/bots/meeting-speech-settings.tsx
 msgid "Internal meetings"
 msgstr "Rapat internal"
+
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "Terjemahkan percakapan tatap muka"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -11837,6 +11865,7 @@ msgstr "Alamat IP jaringan lokal tidak ditemukan. Hubungkan komputer ini ke Wi-F
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "Tidak lagi aktif"
 
@@ -12249,6 +12278,7 @@ msgstr "Catatan"
 msgid "Notes (optional)"
 msgstr "Catatan (opsional)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Tidak ada yang menunggu Anda di sini."
@@ -13143,6 +13173,11 @@ msgstr "Jeda"
 msgid "Pause {name}"
 msgstr "Jeda {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "Jeda semua rutinitas"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14727,6 +14762,10 @@ msgstr "Memulihkan…"
 msgid "Resume notifications"
 msgstr "Lanjutkan notifikasi"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "Lanjutkan pada tanggal tertentu"
+
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/profile.tsx
@@ -15504,6 +15543,7 @@ msgstr "Keamanan & Operasi"
 msgid "Security code"
 msgstr "Kode keamanan"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -16749,6 +16789,10 @@ msgstr "Dimulai terlambat {count} jam"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "Dimulai terlambat {count} mnt"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "Dimulai lagi"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
@@ -18288,6 +18332,7 @@ msgstr "Coba lagi"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19733,6 +19778,10 @@ msgstr "Rekaman Anda dan teks yang Anda putar dikirim untuk transkripsi dan suar
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "Rekaman Anda dikirim untuk transkripsi, dan teks yang Anda putar dikirim untuk menghasilkan suara."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "Rutinitas Anda di semua Bot berhenti. Jadwal yang terlewat dan email yang diterima Bot selama itu tidak akan menjalankannya nanti."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

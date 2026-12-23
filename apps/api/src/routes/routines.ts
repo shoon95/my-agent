@@ -43,6 +43,8 @@ import {
   ClientError,
   hasMixedOneShotSchedule,
   isOneShotRoutineCrons,
+  oneShotRan,
+  routineNeedsOneShotArm,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
@@ -52,7 +54,10 @@ import {
   isRecordNotFound,
   memberVisibleWhere,
   Prisma,
+  pauseRoutines,
+  resumeRoutines,
   routineActorVisibleWhere,
+  routinePause,
   safeIsSpaceOwner,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   visibleBotWhere,
@@ -66,6 +71,7 @@ import {
 } from "../content/page-routine-action.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";
+import { removeUnusedRoutine } from "../routines/routine-unused.js";
 import {
   assertRoutineSchedule,
   createRoutineTestRun,
@@ -246,6 +252,24 @@ export function routinesRoutes(ctx: RouterContext) {
     }
     await wakeRun(deps.jobs, run.id);
     return runResult(run);
+  }
+
+  async function afterRemove(
+    actor: Actor,
+    routine: Parameters<typeof routineNoticeTarget>[0] & { id: string; name: string },
+  ) {
+    deps.analytics?.capture(actor.userId, { name: "routine_deleted" });
+    await deps.jobs.cancel(routineJobKey(routine.id));
+    await postRoutineNotice(deps, {
+      ...routineNoticeTarget(routine),
+      change: "deleted",
+      name: routine.name,
+    });
+  }
+
+  async function pauseView(actor: Actor) {
+    const pause = await routinePause(deps.prisma, actor);
+    return { paused: pause !== null, until: pause?.until?.toISOString() ?? null };
   }
 
   return {
@@ -545,7 +569,7 @@ export function routinesRoutes(ctx: RouterContext) {
               message: "One-shot schedules must be created from chat.",
             });
           }
-          if (!existing.nextRunAt && existing.lastRunAt) {
+          if (!existing.nextRunAt && oneShotRan(existing)) {
             throw new ORPCError("BAD_REQUEST", {
               message: "This one-shot already ran.",
             });
@@ -574,7 +598,7 @@ export function routinesRoutes(ctx: RouterContext) {
               : nextRoutineDate(crons, timezone)
             : null;
         let armedOneShotAt: Date | null = null;
-        if (active && isOneShotRoutineCrons(crons) && !existing.nextRunAt && !existing.lastRunAt) {
+        if (active && routineNeedsOneShotArm(existing, crons)) {
           if (!input.runAt) {
             throw new ORPCError("BAD_REQUEST", {
               message: "Add a run time for this one-shot.",
@@ -790,14 +814,22 @@ export function routinesRoutes(ctx: RouterContext) {
           await assertCanChangeBot(deps.prisma, context.actor, bot, { ignorePrivateMode: true });
         }
         await deps.prisma.routine.delete({ where: { id: existing.id } });
-        deps.analytics?.capture(context.actor.userId, { name: "routine_deleted" });
-        await deps.jobs.cancel(routineJobKey(existing.id));
-        await postRoutineNotice(deps, {
-          ...routineNoticeTarget(existing),
-          change: "deleted",
-          name: existing.name,
-        });
+        await afterRemove(context.actor, existing);
         return { ok: true as const };
+      }),
+      removeUnused: authed.routines.removeUnused.handler(async ({ context, input }) => {
+        const routine = await removeUnusedRoutine(deps.prisma, context.actor, input);
+        if (routine) await afterRemove(context.actor, routine);
+        return { removed: routine !== null };
+      }),
+      getPause: authed.routines.getPause.handler(({ context }) => pauseView(context.actor)),
+      setPause: authed.routines.setPause.handler(async ({ context, input }) => {
+        const until = input.until ? new Date(input.until) : null;
+        if (!input.paused) await resumeRoutines(deps.prisma, context.actor);
+        else if (until && until.getTime() <= Date.now())
+          throw new ORPCError("BAD_REQUEST", { message: "The date must be in the future." });
+        else await pauseRoutines(deps.prisma, context.actor, until);
+        return pauseView(context.actor);
       }),
       testRun: authed.routines.testRun.handler(({ context, input }) =>
         runNow(context.actor, input.routineId, input.clientNonce),

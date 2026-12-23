@@ -15,7 +15,7 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withTransactionRetry,
 } from "../database/transaction-retry.js";
-import { HOLDS_CHAT } from "../runs/chat-holding-runs.js";
+import { chatTurnTrigger, HOLDS_CHAT } from "../runs/chat-holding-runs.js";
 import { spacePaused } from "../spaces/space-pause.js";
 import { appendEventInTransaction } from "./events.js";
 import { mayBeChannelMessage, readMessageBlocks, storedMessageBlocks } from "./message-blocks.js";
@@ -71,7 +71,7 @@ async function claimSteeringOnce(
         userId: true,
         trigger: true,
         delegatedFromRunId: true,
-        sourceMessage: { select: { id: true, blocks: true, threadId: true } },
+        sourceMessage: { select: { id: true, blocks: true, threadId: true, clientNonce: true } },
       },
     });
     if (!run || run.trigger === "created") return [];
@@ -135,7 +135,7 @@ async function claimSteeringOnce(
         // A routine or webhook turn only takes steering addressed to it; pending user messages
         // wait for the conversational continuation that starts once it finishes.
         OR:
-          isConversationalRun(run.trigger) && !unknownChat
+          isConversationalRun(chatTurnTrigger(run)) && !unknownChat
             ? [pendingWhere, { runId: input.runId }]
             : [{ runId: input.runId }],
         message: {
@@ -546,12 +546,14 @@ export async function handQueuedRunToWorkingRun(
         select: {
           id: true,
           trigger: true,
-          sourceMessage: { select: { id: true, blocks: true } },
+          sourceMessage: { select: { id: true, blocks: true, clientNonce: true } },
         },
       });
       // A group chat's run reads only that channel's messages; a source that lost entries may
       // have lost its channel marker, so it is taken as one.
-      const working = candidates.find(({ trigger, sourceMessage }) => {
+      const working = candidates.find((run) => {
+        const trigger = chatTurnTrigger(run);
+        const { sourceMessage } = run;
         if (!isConversationalRun(trigger) || NO_HANDOVER_TRIGGERS.has(trigger)) return false;
         if (!sourceMessage) return true;
         const source = readMessageBlocks(sourceMessage);

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
 import type { ThreadMessage } from "@rakazo/contracts";
+import { toast } from "@rakazo/ui-web";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -16,8 +18,14 @@ const skills = vi.hoisted(() => ({
   save: vi.fn(async () => ({})),
   testRun: vi.fn(async () => ({ runId: "run" })),
 }));
-vi.mock("../../../lib/query/rpc", () => ({ rpc: { skills, artifacts: { get: vi.fn() } } }));
+const redoApproval = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })));
+vi.mock("../../../lib/query/rpc", () => ({
+  rpc: { skills, artifacts: { get: vi.fn() } },
+  createSpaceRpc: () => ({ threads: { redoApproval } }),
+  selectedSpaceId: () => null,
+}));
 
+const queryClient = new QueryClient();
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
@@ -101,13 +109,15 @@ function renderView(
   );
   act(() =>
     root.render(
-      panel ? (
-        <PointPanelContext value={{ icons: new Map(), since: null, ...pointPanelParts }}>
-          {view}
-        </PointPanelContext>
-      ) : (
-        view
-      ),
+      <QueryClientProvider client={queryClient}>
+        {panel ? (
+          <PointPanelContext value={{ icons: new Map(), since: null, ...pointPanelParts }}>
+            {view}
+          </PointPanelContext>
+        ) : (
+          view
+        )}
+      </QueryClientProvider>,
     ),
   );
 }
@@ -503,4 +513,56 @@ it("shows a point capture only as the app icon in the point panel, without hover
   expect(container.textContent).toContain("mine.png");
   expect(container.querySelector('[aria-label="Files"]')).not.toBeNull();
   expect(actions()).toBeNull();
+});
+
+const expiredCard: ThreadMessage["blocks"][number] = {
+  kind: "ask",
+  text: "Send the report?",
+  approvalEffectId: "effect",
+  status: "answered",
+  answer: "deny",
+  expired: true,
+  expiredFor: "me",
+  actions: [
+    { id: "allow", label: "Allow once" },
+    { id: "deny", label: "Deny" },
+  ],
+};
+const redoButton = () =>
+  [...container.querySelectorAll("button")].find((item) => item.textContent === "Do it again");
+
+it("asks for an approval nobody answered in time to be done again", async () => {
+  renderView("bot", [expiredCard], { meId: "me" });
+  expect(container.textContent).toContain("Expired");
+  await act(async () => redoButton()!.click());
+  expect(redoApproval).toHaveBeenCalledExactlyOnceWith({
+    botId: "parent",
+    messageId: "message",
+    text: "Do it again",
+  });
+  // The card's own update can come late or never, while the server already started the run.
+  expect(redoButton()).toBeUndefined();
+  expect(container.textContent).toContain("Started again");
+});
+
+it("shows a card already done again, and offers it only to who could approve it", () => {
+  renderView("bot", [{ ...expiredCard, redone: true }], { meId: "me" });
+  expect(redoButton()).toBeUndefined();
+  expect(container.textContent).toContain("Started again");
+  renderView("bot", [expiredCard], { meId: "someone-else" });
+  expect(redoButton()).toBeUndefined();
+  // One from before the server kept who it waited for cannot be done again.
+  for (const missing of [{ expired: undefined }, { expiredFor: undefined }]) {
+    renderView("bot", [{ ...expiredCard, ...missing }], { meId: "me" });
+    expect(redoButton()).toBeUndefined();
+  }
+});
+
+it("says when doing an expired approval again failed, and lets it be pressed again", async () => {
+  const toastError = vi.spyOn(toast, "error").mockReturnValue("");
+  redoApproval.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  renderView("bot", [expiredCard], { meId: "me" });
+  await act(async () => redoButton()!.click());
+  expect(toastError).toHaveBeenCalledOnce();
+  expect(redoButton()!.disabled).toBe(false);
 });

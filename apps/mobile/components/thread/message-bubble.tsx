@@ -21,6 +21,7 @@ import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { openMobileArtifact } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
 import { attachmentGroups } from "../../lib/messages/attachment-groups";
 import { isInlineImageBlock } from "../../lib/messages/inline-image";
 import { UserMentionsContext, userMentionTargets } from "../../lib/messages/message-mentions";
@@ -39,6 +40,7 @@ import { botDisplayName, speakerColorFor } from "../../lib/thread/thread-message
 import { AppConnectCard } from "../cards/AppConnectCard";
 import { AskActions } from "../cards/AskActions";
 import { AskTitle } from "../cards/AskTitle";
+import { ApprovalRedo } from "../cards/approval-redo";
 import { AskReceiptView } from "../cards/ask-receipt";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
@@ -238,11 +240,13 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName,
   bots,
   groupId,
+  approvalTarget,
   message,
   members,
   canAnswer,
   separateAnswers,
   canDismiss,
+  viewerId,
   onAnswer,
   onOpenComputer,
   onChoiceDismissed,
@@ -266,11 +270,15 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName: boolean;
   bots: MobileBot[];
   groupId?: string;
+  /** The chat an approval here is answered in: a side chat is not the bot's own. */
+  approvalTarget: ApprovalTarget;
   message: MobileMessage;
   members?: MobileSnapshot["members"];
   canAnswer: boolean;
   separateAnswers?: ReadonlySet<MessageBlock>;
   canDismiss: boolean;
+  /** The signed-in person, who may do an expired approval again when it waited for them. */
+  viewerId?: string;
   onAnswer: (
     message: MobileMessage,
     answer: string,
@@ -492,7 +500,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 block={askBlock}
                 messageId={message.id}
                 runId={message.runId}
-                target={artifactTarget}
+                target={approvalTarget}
                 canAnswer={canAnswer}
               />
             ) : isUndoableChange(askBlock) ? (
@@ -599,6 +607,12 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
             )}
           </View>
         )}
+        <ApprovalRedo
+          block={askBlock}
+          viewerId={viewerId}
+          target={approvalTarget}
+          messageId={message.id}
+        />
         {appConnectBlocks.map((block, index) => (
           <AppConnectCard
             key={`${block.provider}-${index}`}
@@ -670,6 +684,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 role={message.role}
                 received={!outgoing}
                 text={caption}
+                sentAt={message.createdAt}
                 tokens={tokens}
                 colorScheme={colorScheme}
                 streaming={message.id.startsWith("progress:")}

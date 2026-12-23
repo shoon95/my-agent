@@ -1159,6 +1159,10 @@ model SpaceMember {
   organizationModelConnectionId String?
   organizationModelProvider String?
   organizationModelId String?
+  /// The member's pause of all their own routines here, from routinesPausedAt until
+  /// routinesResumeAt (null: until they resume). Kept after it ends; see routine-pause.ts.
+  routinesPausedAt DateTime?
+  routinesResumeAt DateTime?
   modelPreferences SpaceModelPreference[]
   voicePreferences SpaceVoicePreference[]
   aiDataConsents AiDataConsent[]
@@ -2140,6 +2144,8 @@ model Routine {
   watchState     Json?
   lastRunAt      DateTime?
   nextRunAt      DateTime?
+  /// When a one-time routine was last set to run. A database trigger keeps it as nextRunAt clears.
+  onceAt         DateTime?
   endsAt         DateTime?
   /// Runs in a row the model provider refused for the account; each one spaces out the schedule.
   accountFailures Int      @default(0)

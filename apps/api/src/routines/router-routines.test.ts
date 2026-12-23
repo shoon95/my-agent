@@ -1038,7 +1038,7 @@ describe("creator-only inbound event triggers", () => {
     const existing = saved({ crons: ["0 9 * * *"] });
     const deps = {
       prisma: {
-        spaceMember: { findMany: vi.fn(async () => []) },
+        spaceMember: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
         bot: {
           findFirst: vi.fn(async () => ({
             id: "bot-1",
@@ -1057,7 +1057,7 @@ describe("creator-only inbound event triggers", () => {
           update,
           count: vi.fn(async () => 0),
         },
-        run: { updateManyAndReturn: vi.fn(async () => []) },
+        run: { findMany: vi.fn(async () => []), updateManyAndReturn: vi.fn(async () => []) },
       },
       env: { sandboxProvider: "fake", inboundEmailDomain: "bots.rakazo.test" },
       events: { append: vi.fn(async () => undefined) },
