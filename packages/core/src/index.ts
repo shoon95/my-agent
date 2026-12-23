@@ -159,6 +159,7 @@ export * from "./pages/review.js";
 export * from "./peers/peer-exchanges.js";
 export * from "./peers/peer-history.js";
 export * from "./peers/peer-messages.js";
+export { isKoreanNationwideNumber, isKoreanNumber } from "./phone-calls/korean-number.js";
 export * from "./phone-calls/phone-number.js";
 export * from "./primitives/async.js";
 export * from "./primitives/client-error.js";

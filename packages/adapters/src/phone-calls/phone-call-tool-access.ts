@@ -1,3 +1,4 @@
+import type { CallingCode } from "@rakazo/core";
 import { isBackgroundRunTrigger } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { findDefaultVoiceCredential } from "@rakazo/db";
@@ -27,6 +28,7 @@ export async function phoneCallToolAccess(
   phoneCallsEnabled: boolean;
   readPhoneCallsEnabled: boolean;
   placeCallsEnabled: boolean;
+  callingCodes?: readonly CallingCode[];
 }> {
   const { bot, conversationThread: thread, nonOwnerChatRun, privateMemberUserId } = parts.records;
   const readPhoneCallsEnabled =
@@ -53,6 +55,7 @@ export async function phoneCallToolAccess(
       parts.capabilities.ownerStartedRun &&
       !parts.capabilities.voiceCall &&
       (await realtimeVoiceReady(deps.prisma, run)),
+    callingCodes: deps.phoneCalls?.callingCodes,
   };
 }
 
