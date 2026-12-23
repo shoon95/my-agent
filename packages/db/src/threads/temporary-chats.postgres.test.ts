@@ -306,9 +306,13 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     // 보통 곁가지도 함께 지워지지만, 끝났다고 알릴 임시 대화는 아니다.
     const plain = { spaceId, userId: chat.userId, memberUserId: chat.userId };
     await system.thread.create({ data: { ...plain, sideChatOfMessageId: answerId } });
-    const ending = [await open(other), await open(other)];
+    // 빈 대화는 다시 쓰이므로, 말을 남겨야 다음에 여는 것이 다른 대화가 된다.
+    const first = await open(other);
+    await say(first.id);
+    const second = await open(other);
+    expect(second.id).not.toBe(first.id);
     await clear();
-    for (const { id } of ending) expect(await exists(id)).toBe(false);
+    for (const { id } of [first, second]) expect(await exists(id)).toBe(false);
     expect(told).toEqual(["other sideChats"]);
   });
 
