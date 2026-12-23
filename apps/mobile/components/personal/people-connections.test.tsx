@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { queryClient } from "../../lib/query/query";
 import type { PhoneDialogs } from "./people-connections";
 import { refreshPeople, usePeople, usePersonSheet } from "./people-connections";
-import { useMatches, useMatchSheet } from "./person-matches";
+import { useMatches, useMatchRequest, useMatchSheet, useTodayMatches } from "./person-matches";
 
 const api = vi.hoisted(() => ({ generation: 1, rpc: vi.fn() }));
 vi.mock("../../lib/api/api", () => ({
@@ -483,6 +483,8 @@ const cut = () => Promise.reject(offline());
 let shared: PersonMatch[];
 let matches: ReturnType<typeof useMatches>;
 let match: ReturnType<typeof useMatchSheet> | null;
+let request: ReturnType<typeof useMatchRequest>;
+const [closed, reload] = [vi.fn(), vi.fn()];
 const yes = () => confirm.mock.lastCall![0].onAction;
 
 function MatchSheet(props: Parameters<typeof useMatchSheet>[0]) {
@@ -495,8 +497,14 @@ function Matches() {
   match = null;
   return null;
 }
+function Request({ person = bea }) {
+  request = useMatchRequest({ person, unsaved: false, phone, onClose: closed, reload });
+  return null;
+}
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T12:00:00Z") });
+  closed.mockReset();
+  reload.mockReset();
   people = [bea];
   answers["people/matches"] = () => shared;
   answers["people/matchTimes"] = () => ({ round: 1, times: [SECOND, FIRST] });
@@ -511,6 +519,10 @@ async function openMatch(...next: PersonMatch[]) {
 }
 /** 그 시각의 줄을 누른다. */
 const tap = (time: string) => press(match!.times.find(({ key }) => key === time)!.onPress!);
+async function startRequest(person = bea, ...next: PersonMatch[]) {
+  shared = next;
+  await press(() => root.render(<Request person={person} />));
+}
 
 it("내 차례를 위에 두고, 서버가 받는 때까지만 말하고, 누구의 것인지 모르면 보이지 않는다", async () => {
   const rest = [
@@ -530,7 +542,7 @@ it("내 차례를 위에 두고, 서버가 받는 때까지만 말하고, 누구
     ["비 님과 약속 잡기", "잡음", "두 달력에 넣었어요\n12월 24일(목) 14:30~16:00"],
     ["비 님과 약속 잡기", "끝남", "시각을 잡지 못했어요"],
   ]);
-  expect(matches.hint).toBe("");
+  expect(matches.hint).toMatch(/^연결된 사람을 누르면/);
 });
 
 it.each([asked, offered])(
@@ -542,9 +554,60 @@ it.each([asked, offered])(
     expect(matches.hint).toContain("누구의 것인지 아직 모르는 약속 부탁이 있어요");
     people = [bea, { ...bea, id: "new" }];
     await openMatch(fresh);
-    expect(matches).toMatchObject({ hint: "", rows: [{ value: "내 차례" }] });
+    expect(matches.hint).not.toContain("누구의 것인지");
+    expect(matches.rows).toMatchObject([{ value: "내 차례" }]);
   },
 );
+
+it("오늘 화면에는 내 차례만 보이고, 그때만 사람을 읽고, 답한 뒤에도 창이 남는다", async () => {
+  let today = {} as ReturnType<typeof useTodayMatches>;
+  function Shown({ all }: { all: PersonConnection[] }) {
+    matches = useMatches(all, true);
+    if (matches.sheet)
+      return <MatchSheet {...matches.sheet} phone={phone} onClose={matches.close} />;
+    match = null;
+    return null;
+  }
+  function Today() {
+    today = useTodayMatches();
+    return today.people ? <Shown all={today.people} /> : null;
+  }
+  shared = [{ ...asked, mine: true }];
+  answers["people/list"] = cut;
+  answers["people/matches"] = refuse(404);
+  await press(() => root.render(<Today />));
+  expect(today.trouble).toBe("");
+  answers["people/matches"] = refuse(500);
+  await press(refreshPeople);
+  expect(today.trouble).toContain("새로 온 약속 부탁이 있는지 확인하지 못했어요");
+  answers["people/matches"] = () => shared;
+  await press(refreshPeople);
+  expect([calls("people/list"), today.trouble]).toEqual([[], ""]);
+  shared = [asked, { ...asked, id: "m2", mine: true }];
+  // 부탁을 읽은 뒤에야 사람을 읽으므로 한 번 더 기다린다.
+  await press(refreshPeople);
+  await act(flush);
+  expect(calls("people/list")).toHaveLength(1);
+  expect(today.trouble).toContain("누구의 것인지 불러오지 못했어요");
+  answers["people/list"] = () => people;
+  await press(refreshPeople);
+  expect(today.trouble).toBe("");
+  expect(matches).toMatchObject({ hint: "", rows: [{ value: "내 차례", name: "비" }] });
+  await press(() => matches.open(matches.rows[0]!.match, "비"));
+  await tap(FIRST);
+  shared = [{ ...asked, state: "offered", times: [FIRST] }];
+  await press(match!.offer);
+  expect(matches.rows).toEqual([]);
+  expect(match).toMatchObject({ title: "상대가 고를 차례예요", sent: true });
+  // 한 번 읽은 뒤에 실패해도 알린다.
+  answers["people/matches"] = cut;
+  await press(refreshPeople);
+  expect(today.trouble).toContain("확인하지 못했어요");
+  answers["people/matches"] = () => shared;
+  shared = [{ ...asked, connectionId: "new" }];
+  await press(refreshPeople);
+  expect(matches.hint).toContain("누구의 것인지 아직 모르는 약속 부탁이 있어요");
+});
 
 it("연결을 끊으면 그 사람과 주고받은 부탁도 목록에서 사라진다", async () => {
   shared = [offered];
@@ -584,14 +647,36 @@ it("사람 목록을 처음부터 못 읽으면 되풀이해 부르지 않고 �
   expect(list.trouble).toBe("다른 사람과의 연결을 불러오지 못했어요.");
 });
 
+it("고친 설정을 저장하지 않았으면 그대로 부탁하지 못하게 한다", async () => {
+  const Both = () => {
+    sheet = usePersonSheet({ opened: bea, phone, onClose: closed, reload });
+    const { person, unsaved } = sheet;
+    request = useMatchRequest({ person, unsaved, phone, onClose: closed, reload });
+    return null;
+  };
+  shared = [];
+  await press(() => root.render(<Both />));
+  for (const change of [() => sheet!.toggleDay(1), () => sheet!.setEnd("600")]) {
+    expect(request.blocked).toBe("");
+    await press(change);
+    expect(request.blocked).toContain("먼저 저장해 주세요");
+    await press(() => sheet!.setEnd("1260"));
+    if (!sheet!.hours.days.includes(1)) await press(() => sheet!.toggleDay(1));
+  }
+  await press(() => sheet!.setLabel("비비"));
+  expect(request.blocked).toContain("먼저 저장해 주세요");
+});
+
 it.each([
   ["옛 서버", refuse(404), /^$/],
   ["끊긴 인터넷", cut, /약속 부탁을 불러오지 못했어요/],
-])("%s에서 부탁을 못 읽으면 알릴 것만 알린다", async (_, answer, hint) => {
+])("%s에서는 약속을 잡을 수 있다고 하지 않는다", async (_, answer, hint) => {
   answers["people/matches"] = answer;
   await openMatch();
   expect(matches.rows).toEqual([]);
   expect(matches.hint).toMatch(hint);
+  await startRequest();
+  expect(request.canAsk).toBe(false);
 });
 
 it("보낸 사람에게 거절이나 상대의 사정을 짐작하게 하는 말을 하지 않는다", async () => {
@@ -676,7 +761,7 @@ it("목록을 다시 못 읽으면 마지막 것이라고 알리고, 보던 부�
   expect(match).toMatchObject({ choosing: true, canOffer: true });
   answers["people/matches"] = () => [];
   await press(refreshPeople);
-  expect(matches.hint).toBe("");
+  expect(matches.hint).not.toContain("마지막으로");
   expect(match).toMatchObject({ title: "이제 볼 수 없는 부탁이에요", choosing: false, times: [] });
   expect(match).toMatchObject({ canMore: false, canOffer: false, consent: "", limits: "" });
   expect(match!.leave).toBeUndefined();
@@ -785,4 +870,175 @@ it("계정이 바뀐 뒤 온 확정의 답은 버린다", async () => {
   api.generation = 2;
   await press(() => answer.resolve({ ok: true }));
   expect(match!.booked).toBe(false);
+});
+
+it("내일부터 7일을 권하고, 서버가 받는 30일 안에서만 고르게 한다", async () => {
+  await startRequest();
+  expect(request).toMatchObject({ canAsk: true, blocked: "", telling: "" });
+  expect(request.shows).toMatch(/빈 시간이 몇 개 보여요.*거의 차 있으면 언제 바쁜지/);
+  expect(request.notes).toMatch(/거절한 것을 알 수 있어요.\n.*다른 달력에는 넣지 않고/);
+  const [first] = request.fields;
+  expect(first!.choices[0]!.label).toBe("오늘 12월 23일(수)");
+  expect(first!.choices.at(-1)!.label).toBe("1월 22일(금)");
+  expect(request.range).toContain("12월 24일(목)부터 12월 30일(수)까지");
+  await press(() => request.fields[2]!.onChange("90"));
+  const reads = calls("people/matches").length;
+  await press(request.submit, request.submit);
+  expect(calls("people/matches").length).toBeGreaterThan(reads);
+  const sent = { id: "p1", fromDay: "2026-12-24", days: 7, minutes: 90 };
+  expect(calls("people/requestMatch")).toEqual([sent]);
+  expect(closed.mock.lastCall![0]).toContain("알림은 오지 않으니");
+  await press(() => first!.onChange("2027-01-20"));
+  const { value, choices } = request.fields[1]!;
+  expect([value, ...choices.map(({ label }) => label)]).toEqual(["3", "하루만", "2일", "3일"]);
+  await press(() => first!.onChange("2026-12-23"));
+  vi.setSystemTime("2026-12-23T15:30:00Z");
+  await startRequest();
+  expect(request.fields[0]!.value).toBe("2026-12-24");
+});
+
+/** 잰 값(`절반 넘게`의 기준은 달력이 40% 찬 때)에서 알려야 하는 것과 아닌 것. 2026-12-24는 목요일이다. */
+it.each([
+  ["09~21시 하루(54%)", {}, "2026-12-24", 1, 60, true],
+  ["09~21시 이틀(13%)", {}, "2026-12-24", 2, 60, false],
+  ["2시간 약속은 이틀도(59%)", {}, "2026-12-24", 2, 120, true],
+  ["19~21시는 7일도(84%)", { startMinute: 1140 }, "2026-12-24", 7, 60, true],
+  ["목요일만 정했으면 7일도 하루", { days: [4] }, "2026-12-24", 7, 60, true],
+  ["오늘은 남은 시간만", { endMinute: 1380 }, "2026-12-23", 2, 60, true],
+  ["맞는 요일이 없음", { days: [1] }, "2026-12-24", 1, 60, false],
+] as const)("%s: 많이 드러나면 알린다", async (_, change, from, days, minutes, tells) => {
+  const mine = { ...hours, ...change, days: [...("days" in change ? change.days : hours.days)] };
+  await startRequest({ ...bea, settings: { ...bea.settings!, hours: mine } });
+  await press(() => request.fields[0]!.onChange(from));
+  await press(() => request.fields[1]!.onChange(String(days)));
+  await press(() => request.fields[2]!.onChange(String(minutes)));
+  expect(request.telling !== "").toBe(tells);
+});
+
+it("많이 드러나는 부탁은 알리고 물은 뒤 보낸다", async () => {
+  await startRequest();
+  await press(() => request.fields[1]!.onChange("1"));
+  expect(request.telling).toContain("절반 넘게 짐작할 수 있어요");
+  await press(request.submit);
+  expect(confirm.mock.lastCall![0].body).toBe(request.telling);
+  expect(calls("people/requestMatch")).toEqual([]);
+  await press(yes());
+  expect(calls("people/requestMatch")).toMatchObject([{ days: 1 }]);
+});
+
+it("지금과 같은 시각은 세지 않고, 창을 열어 둔 사이 줄어든 시간은 보낼 때 다시 센다", async () => {
+  vi.setSystemTime("2026-12-23T01:59:30Z");
+  await startRequest();
+  await press(() => request.fields[0]!.onChange("2026-12-23"));
+  await press(() => request.fields[1]!.onChange("1"));
+  await press(() => request.fields[2]!.onChange("30"));
+  // 11:00부터 20:30까지 20개.
+  expect(request.telling).toBe("");
+  vi.setSystemTime("2026-12-23T02:00:00Z");
+  await press(request.submit);
+  expect(confirm.mock.lastCall![0].body).toContain("절반 넘게 짐작할 수 있어요");
+  expect(calls("people/requestMatch")).toEqual([]);
+  // 묻는 창에서 기다리는 사이 마지막 시각이 지나도 보내지 않는다.
+  vi.setSystemTime("2026-12-23T11:30:00Z");
+  await press(yes());
+  expect(told()).toMatch(/부탁하지 않았어요.*만날 수 있는 시각이 없어요/);
+  expect(calls("people/requestMatch")).toEqual([]);
+});
+
+it("보여 주는 시간을 다시 읽는 사이 알릴 것이 생기면 보내지 않는다", async () => {
+  vi.setSystemTime("2026-12-23T01:59:30Z");
+  await startRequest();
+  await press(() => request.fields[0]!.onChange("2026-12-23"));
+  await press(() => request.fields[1]!.onChange("1"));
+  await press(() => request.fields[2]!.onChange("30"));
+  const reading = deferred<PersonConnection[]>();
+  answers["people/list"] = () => reading.promise;
+  await press(request.submit);
+  expect(confirm).not.toHaveBeenCalled();
+  vi.setSystemTime("2026-12-23T02:00:00Z");
+  await press(() => reading.resolve(people));
+  expect(told()).toMatch(/아직 부탁하지 않았어요.*안내를 읽고 다시 눌러 주세요/);
+  expect(request.telling).toContain("절반 넘게 짐작할 수 있어요");
+  answers["people/list"] = () => people;
+  await press(request.submit);
+  await press(yes());
+  expect(calls("people/requestMatch")).toHaveLength(1);
+});
+
+it("보여 주는 시간을 다시 읽지 못하면 부탁했을 수도 있다고 하지 않는다", async () => {
+  await startRequest();
+  answers["people/list"] = cut;
+  await press(request.submit);
+  expect(told()).toMatch(/부탁하지 않았어요.*인터넷 연결을 확인하고 다시 눌러 주세요/);
+  expect(tell.mock.lastCall![2]).toBeUndefined();
+  expect(calls("people/requestMatch")).toEqual([]);
+});
+
+it("정한 요일과 시간에 맞는 시각이 없으면 부탁하지 못하게 한다", async () => {
+  await startRequest({ ...bea, settings: { ...bea.settings!, hours: { ...hours, days: [1] } } });
+  expect([request.nothing, request.telling === ""]).toEqual(["", false]);
+  await press(() => request.fields[1]!.onChange("1"));
+  expect(request.nothing).toContain("날을 늘리거나 약속 길이를 줄여 주세요");
+  await press(request.submit);
+  expect(calls("people/requestMatch")).toEqual([]);
+});
+
+it("창을 연 뒤 다른 기기에서 보여 주는 시간을 바꿨으면 보내지 않고 다시 보게 한다", async () => {
+  await startRequest();
+  const change = (next: object) => {
+    people = [{ ...bea, settings: { ...bea.settings!, ...next } }];
+  };
+  change({ hours: { ...hours, startMinute: 1140 } });
+  await press(request.submit);
+  expect(calls("people/requestMatch")).toEqual([]);
+  expect(told()).toMatch(/보여 주는 시간이 바뀌었어요.*아직 부탁하지 않았어요/);
+  expect(closed).not.toHaveBeenCalled();
+  await press(tell.mock.lastCall![2]!);
+  expect(closed).toHaveBeenCalled();
+  // 부르는 이름이나 요일을 누른 차례는 상관없다.
+  change({ label: "비비", hours: { ...hours, days: [...hours.days].reverse() } });
+  await press(request.submit);
+  expect(calls("people/requestMatch")).toHaveLength(1);
+});
+
+it("날은 연결의 시간대로 세어 폰과 다르면 알리고, 이어지기 전에는 부탁할 수 없다", async () => {
+  const away = { ...hours, timeZone: "Pacific/Kiritimati" };
+  await startRequest({ ...bea, settings: { ...bea.settings!, hours: away } });
+  expect(request.fields[0]!.value).toBe("2026-12-25");
+  expect(request.range).toContain("시각은 이 폰의 Asia/Seoul 시간대로 보여요");
+  await startRequest({ ...bea, state: "waiting" });
+  expect(request.canAsk).toBe(false);
+});
+
+it.each([
+  ["waiting", 25, true],
+  ["offered", 25, true],
+  ["closed", 25, true],
+  ["closed", 23, false],
+  ["booked", 25, false],
+] as const)("%s이고 %i일에 끝나는 부탁이 새 부탁을 막는지: %s", async (state, day, blocks) => {
+  await startRequest(bea, { ...asked, state, expiresAt: time(day, 1), times: [FIRST] });
+  expect(request.blocked.includes("약속 부탁이 있어요")).toBe(blocks);
+  await startRequest({ ...bea, id: "p2" });
+  expect(request.blocked).toBe("");
+});
+
+it.each([
+  [cut, "이미 부탁했을 수 있어요", true],
+  [refuse(404, "NOT_FOUND"), "이미 끝난 연결이에요", true],
+  [refuse(409, "MATCH_ALREADY_SENT"), "취소하거나 치운 뒤", true],
+  [refuse(409, "MATCH_ALREADY_RECEIVED"), "먼저 답해 주세요", true],
+  [refuse(429, "MATCH_DAILY_LIMIT"), "같은 사람에게 2번", false],
+  [refuse(403, "MATCH_CALENDAR_OFF"), "캘린더를 켠 뒤", false],
+  [refuse(422, "MATCH_TOO_MANY_ENTRIES"), "날을 줄이거나", false],
+  [refuse(400, "BAD_REQUEST"), "30일 안의 날로", false],
+])("부탁하지 못하면 까닭과 할 일을 알린다: %s", async (answer, words, closes) => {
+  await startRequest();
+  answers["people/requestMatch"] = answer;
+  await press(request.submit);
+  expect(told()).toContain(words);
+  expect(told()).not.toMatch(/English|MATCH_/);
+  expect(closed).not.toHaveBeenCalled();
+  expect(reload).toHaveBeenCalled();
+  expect(tell.mock.lastCall![2] !== undefined).toBe(closes);
 });

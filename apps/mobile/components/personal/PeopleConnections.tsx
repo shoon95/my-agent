@@ -6,11 +6,13 @@ import { FormModalSheet } from "../native/form-modal-sheet";
 import { NativeActionButton as Button } from "../native/native-action-button";
 import { SettingsGroup, SettingsInputRow, SettingsRow } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
-import { PersonMatches } from "./PersonMatches";
+import { MatchRequestForm, PersonMatches } from "./PersonMatches";
 import type { PhoneDialogs } from "./people-connections";
 import { DAYS, usePeople, usePersonSheet } from "./people-connections";
+import { useMatchRequest } from "./person-matches";
 
-const phone: PhoneDialogs = {
+/** 기기의 창. 오늘 화면도 함께 쓴다. */
+export const phone: PhoneDialogs = {
   tell: (title, body, then) =>
     Alert.alert(title, body, [{ text: "확인", onPress: () => then?.() }]),
   confirm: ({ title, body, action, destructive, onAction, onClose }) =>
@@ -44,8 +46,8 @@ export function PeopleConnections() {
         다른 사람과 연결
       </Text>
       <Text style={muted}>
-        같은 서버를 쓰는 사람과 서로 동의해 이어 둬요. 함께 비는 시간을 찾는 기능은 아직 없어서,
-        지금은 이어 두는 것까지만 돼요. 새 소식은 알림으로 오지 않으니 여기서 확인해 주세요.
+        같은 서버를 쓰는 사람과 서로 동의해 이어 둬요. 새 소식은 알림으로 오지 않으니 여기서 확인해
+        주세요.
       </Text>
       {people.all ? <PersonMatches people={people.all} phone={phone} /> : null}
       <SettingsGroup accessibilityLabel="다른 사람과 연결">
@@ -92,7 +94,14 @@ function PersonSheet(props: Parameters<typeof usePersonSheet>[0]) {
   const c = useMobileTokens();
   const sheet = usePersonSheet(props);
   const { person, busy, hours } = sheet;
+  const request = useMatchRequest({ ...props, person, unsaved: sheet.unsaved });
   const muted = [typeScale.caption, { color: c.mutedForeground }];
+  if (request.asking)
+    return (
+      <FormModalSheet title="약속 잡기" busy={request.busy} onClose={() => props.onClose()}>
+        <MatchRequestForm request={request} />
+      </FormModalSheet>
+    );
   return (
     <FormModalSheet
       title={sheet.title}
@@ -103,6 +112,16 @@ function PersonSheet(props: Parameters<typeof usePersonSheet>[0]) {
       onConfirm={sheet.submit}
       automaticallyAdjustKeyboardInsets
     >
+      {request.canAsk ? (
+        <>
+          <Button
+            label="약속 잡기"
+            onPress={request.start}
+            disabled={busy || request.blocked !== ""}
+          />
+          {request.blocked ? <Text style={muted}>{request.blocked}</Text> : null}
+        </>
+      ) : null}
       {sheet.pasting ? (
         <SettingsGroup footer={sheet.pastedHint}>
           <SettingsInputRow
@@ -127,7 +146,7 @@ function PersonSheet(props: Parameters<typeof usePersonSheet>[0]) {
       {person ? null : (
         <SettingsGroup
           label="상대에게 보이는 것"
-          footer="내 이름만 보여요. 메일 주소, 달력, 내가 상대에게 붙인 이름, 내가 정한 요일과 시간은 보이지 않아요."
+          footer="내 이름만 보여요. 메일 주소, 달력, 내가 상대에게 붙인 이름, 내가 정한 요일과 시간은 보이지 않아요. 달력의 빈 시간은 내가 약속을 부탁하거나 되는 시각을 보낼 때만 몇 개 보여요."
         >
           <SettingsRow title={sheet.mine} detail={sheet.mineHint} />
           {sheet.reloadMine ? (
@@ -178,7 +197,7 @@ function PersonSheet(props: Parameters<typeof usePersonSheet>[0]) {
             ))}
           </View>
           <SettingsGroup
-            footer={`함께 비는 시간을 찾는 기능이 생기면 이 요일과 시간만 써요. 그때도 이 앱의 달력에 있는 일정만 봐요. ${hours.timeZone} 기준이에요.`}
+            footer={`함께 비는 시간은 두 사람이 정한 요일과 시간 안에서만 찾아요. 이 앱의 달력에 있는 일정만 봐요. ${hours.timeZone} 기준이에요.`}
           >
             <MenuPicker
               key="start"
