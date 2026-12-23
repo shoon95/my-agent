@@ -1063,6 +1063,7 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
@@ -1260,6 +1261,10 @@ msgstr "Un po' di tutto"
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "Un'impostazione del bot per rispondere con pochi messaggi brevi, come negli SMS, senza mostrare in chat il lavoro svolto"
+
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "A bot you can't access"
+msgstr "Bot a cui non hai accesso"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
@@ -3482,6 +3487,7 @@ msgstr "Non può leggere le immagini"
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/mobile/components/thread/selection-bar.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/thread/thread-screen.tsx
@@ -11268,6 +11274,7 @@ msgstr "Piano mensile"
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/message-row.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
@@ -17192,6 +17199,8 @@ msgid "Template"
 msgstr "Modello"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
+#: apps/mobile/lib/thread/temporary-chat-label.ts
+#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 msgid "Temporary chat"
 msgstr "Chat temporanea"
 
@@ -18513,6 +18522,7 @@ msgid "Unsupported file type: {0}"
 msgstr "Tipo di file non supportato: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
+#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "until {end}"
 msgstr "fino a {end}"
@@ -19569,6 +19579,10 @@ msgstr "Puoi restare connesso a un massimo di {MAX_SIGNED_IN_ACCOUNTS} account. 
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Puoi provare Rakazo con i tuoi crediti. Quando finiscono, collega la tua AI o acquista altri crediti."
+
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "You can't open more temporary chats. Delete one that's open, then try again."
+msgstr "Non puoi aprire altre chat temporanee. Eliminane una aperta, poi riprova."
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"

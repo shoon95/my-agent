@@ -1070,6 +1070,7 @@ msgstr "{title}（{variant}）"
 msgid "{title}, {label}"
 msgstr "{title}，{label}"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "{title}, {status}"
 msgstr "{title}，{status}"
@@ -1267,6 +1268,10 @@ msgstr "什麼都做一點"
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "機器人設定：像傳簡訊一樣用幾則簡短訊息回覆，處理過程不顯示在聊天中"
+
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "A bot you can't access"
+msgstr "你無法存取的機器人"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
@@ -3489,6 +3494,7 @@ msgstr "無法讀取影像"
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/mobile/components/thread/selection-bar.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/thread/thread-screen.tsx
@@ -11275,6 +11281,7 @@ msgstr "月繳方案"
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/message-row.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
@@ -17199,6 +17206,8 @@ msgid "Template"
 msgstr "範本"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
+#: apps/mobile/lib/thread/temporary-chat-label.ts
+#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 msgid "Temporary chat"
 msgstr "臨時聊天"
 
@@ -18520,6 +18529,7 @@ msgid "Unsupported file type: {0}"
 msgstr "不支援的檔案類型：{0}"
 
 #: apps/mobile/lib/routines/routine.ts
+#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "until {end}"
 msgstr "直到 {end}"
@@ -19576,6 +19586,10 @@ msgstr "你最多可同時登入 {MAX_SIGNED_IN_ACCOUNTS} 個帳號。新增其�
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "你可以使用額度試用 Rakazo。額度用完後，請連接你自己的 AI 或購買更多額度。"
+
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "You can't open more temporary chats. Delete one that's open, then try again."
+msgstr "無法再開啟更多臨時聊天。請刪除一個已開啟的臨時聊天，然後再試一次。"
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"

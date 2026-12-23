@@ -71,3 +71,6 @@ export const ThreadSnapshotSchema = z.object({
   temporaryUntil: z.iso.datetime().nullable().optional(),
 });
 export type ThreadSnapshot = z.infer<typeof ThreadSnapshotSchema>;
+
+/** 한 사람이 한 공간에서 함께 열어 둘 수 있는 임시 대화의 수. 빈 대화도 센다. */
+export const MAX_OPEN_TEMPORARY_CHATS = 10;

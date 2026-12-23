@@ -48,6 +48,7 @@ import { useComposerHardwareEnterPreference } from "../../lib/composer/composer-
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { ComposerSnapshot, ReplyQuoteInput } from "../../lib/thread/send/thread-feedback";
+import { temporaryChatTitle } from "../../lib/thread/temporary-chat-label";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { AttachMenu } from "./attach-menu";
@@ -106,7 +107,9 @@ type ThreadComposerProps = {
   attachFrom: (source: string) => void;
   send: () => Promise<void>;
   startVoiceCall: () => Promise<void>;
-  allowSideChat?: boolean;
+  hiddenSlashActions?: readonly SlashActionId[];
+  /** 임시 대화를 여는 줄을 화면 읽기가 읽는 글. */
+  temporaryChatLabel?: string;
   onSlashAction: (action: SlashActionId) => void;
   /** The composer holds no text: the last of it was deleted or sent. */
   onEmptied?: () => void;
@@ -135,7 +138,8 @@ export function ThreadComposer({
   send,
   startVoiceCall,
   onSlashAction,
-  allowSideChat,
+  hiddenSlashActions,
+  temporaryChatLabel,
   onEmptied,
   model,
 }: ThreadComposerProps) {
@@ -329,6 +333,8 @@ export function ThreadComposer({
         return t`Settings: Usage`;
       case "side-chat":
         return t`Side chat`;
+      case "temporary-chat":
+        return temporaryChatTitle();
     }
   }
   const { skills: slashSkillOptions, actions: slashActionOptions } =
@@ -338,7 +344,7 @@ export function ThreadComposer({
           agentSkills,
           (action) => slashActionLabel(action.id),
           selectedSkills,
-          allowSideChat ? [] : ["side-chat"],
+          hiddenSlashActions,
         )
       : { skills: [], actions: [] };
   const pickerScroll = useRef<ScrollViewInstance>(null);
@@ -642,7 +648,10 @@ export function ThreadComposer({
             <Pressable
               accessibilityRole="button"
               key={action.id}
-              accessibilityLabel={slashActionLabel(action.id)}
+              accessibilityLabel={
+                (action.id === "temporary-chat" && temporaryChatLabel) ||
+                slashActionLabel(action.id)
+              }
               onPress={() => runSlashAction(action.id)}
               accessibilityState={{
                 selected: slashSkillOptions.length + index === activePickerIndex,

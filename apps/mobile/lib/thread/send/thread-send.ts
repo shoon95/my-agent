@@ -56,6 +56,7 @@ export function useThreadSend({
   botId,
   sideThreadId,
   startSideChat,
+  startTemporaryChat,
   groupId,
   readOnly,
   threadKey,
@@ -76,6 +77,7 @@ export function useThreadSend({
   botId?: string;
   sideThreadId?: string;
   startSideChat?: (question: string, onSent?: () => void) => void;
+  startTemporaryChat?: () => void;
   groupId?: string;
   readOnly: boolean;
   threadKey: string | undefined;
@@ -193,6 +195,10 @@ export function useThreadSend({
   function runSlashAction(action: SlashActionId) {
     if (action === "side-chat") {
       void startSideChat?.("");
+      return;
+    }
+    if (action === "temporary-chat") {
+      startTemporaryChat?.();
       return;
     }
     if (action === "chat-settings") {

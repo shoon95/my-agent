@@ -1081,6 +1081,7 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
@@ -1283,6 +1284,10 @@ msgstr "이것저것 모두"
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "문자를 주고받듯 짧은 메시지 몇 개로 답장하고, 작업 과정은 채팅에 표시하지 않는 봇 설정"
+
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "A bot you can't access"
+msgstr "지금은 볼 수 없는 봇"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A command's output"
@@ -3523,6 +3528,7 @@ msgstr "이미지를 읽을 수 없음"
 #: apps/mobile/components/thread/failed-send-bubble.tsx
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/mobile/components/thread/selection-bar.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/thread/thread-screen.tsx
@@ -11382,6 +11388,7 @@ msgstr "월간 요금제"
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/mobile/components/thread/message-row.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
@@ -17396,6 +17403,8 @@ msgid "Template"
 msgstr "템플릿"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
+#: apps/mobile/lib/thread/temporary-chat-label.ts
+#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 msgid "Temporary chat"
 msgstr "임시 대화"
 
@@ -18748,6 +18757,7 @@ msgid "Unsupported file type: {0}"
 msgstr "지원하지 않는 파일 형식: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
+#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "until {end}"
 msgstr "{end}까지"
@@ -19812,6 +19822,10 @@ msgstr "최대 {MAX_SIGNED_IN_ACCOUNTS}개 계정에 로그인된 상태를 유�
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "보유한 크레딧으로 Rakazo를 체험할 수 있습니다. 크레딧을 모두 사용하면 자체 AI를 연결하거나 크레딧을 추가로 구매하세요."
+
+#: apps/mobile/components/thread/temporary-chat-start.ts
+msgid "You can't open more temporary chats. Delete one that's open, then try again."
+msgstr "임시 대화를 더 열 수 없어요. 열어 둔 것을 지운 뒤 다시 열어 주세요."
 
 #: apps/mobile/app/routines-unused.tsx
 msgid "You can't see their run history after this."

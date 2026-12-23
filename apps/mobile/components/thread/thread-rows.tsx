@@ -86,6 +86,7 @@ export function useLatestRowActions(current: MessageRowActions): MessageRowActio
       markUnread: (message) => rowActionsRef.current.markUnread(message),
       setPin: (pin) => rowActionsRef.current.setPin(pin),
       sharePage: (id, hasChart) => rowActionsRef.current.sharePage(id, hasChart),
+      startTemporaryChat: (id) => rowActionsRef.current.startTemporaryChat(id),
       skipImage: (input) => rowActionsRef.current.skipImage(input),
       answer: (message, answer, fields, dismiss, remember) =>
         rowActionsRef.current.answer(message, answer, fields, dismiss, remember),
@@ -106,6 +107,7 @@ export function useLatestRowActions(current: MessageRowActions): MessageRowActio
 /** Renders the chat's message rows and voice call cards for the live list and pinned pages. */
 export function useThreadRows({
   receipts,
+  temporaryChatLabel,
   snap,
   userId,
   transcript,
@@ -130,6 +132,7 @@ export function useThreadRows({
   selectedIds,
 }: {
   receipts?: ReadonlyMap<string, React.ReactNode[]>;
+  temporaryChatLabel?: string;
   snap: MobileSnapshot | null;
   userId: string;
   transcript: ReturnType<typeof useThreadTranscript>;
@@ -251,6 +254,7 @@ export function useThreadRows({
           botId={botId}
           sideThreadId={sideThreadId}
           temporary={temporary}
+          temporaryChatLabel={temporaryChatLabel}
           bubbleBotId={botId ?? snap?.members?.[0]?.botId ?? ""}
           groupId={groupId}
           botName={displayName}
@@ -316,6 +320,7 @@ export function useThreadRows({
     },
     [
       receipts,
+      temporaryChatLabel,
       messagesById,
       separateAnswers,
       continuedSenderIds,
@@ -425,6 +430,7 @@ export function useThreadRows({
   const listExtraData = useMemo(
     () => ({
       receipts,
+      temporaryChatLabel,
       continuedSenderIds,
       showBotSenderName,
       members: snap?.members,
@@ -459,6 +465,7 @@ export function useThreadRows({
     }),
     [
       receipts,
+      temporaryChatLabel,
       continuedSenderIds,
       showBotSenderName,
       snap?.members,

@@ -1541,6 +1541,17 @@ describe("thread composer isolation", () => {
     expect(field().value).toBe("，总结");
   });
 
+  it("“/” 메뉴의 임시 대화는 못 여는 까닭까지 화면 읽기로 읽히고, 옛 서버에서는 없다", () => {
+    const why = "Temporary chat. Choose another model.";
+    render({ temporaryChatLabel: why });
+    type("/temp");
+    press(why);
+    expect(props.onSlashAction).toHaveBeenCalledWith("temporary-chat");
+    render({ hiddenSlashActions: ["temporary-chat"] });
+    type("/temp");
+    expect(container.querySelector('[data-testid="slash-picker"]')).toBeNull();
+  });
+
   it("clears a slash query before routing and uses the call control for an empty draft", () => {
     type("/settings");
     press("Chat Settings");
