@@ -39,7 +39,7 @@ function storeSetting(db: Store, key: string, value: string) {
 export function setting(db: Store, key: string) {
   return db.one("SELECT v FROM settings WHERE k=?", key)?.v ?? "";
 }
-function addNote(
+export function addNote(
   db: Store,
   id: string,
   text: string,

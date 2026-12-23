@@ -92,6 +92,7 @@ internal class PersonalMail(private val context: Context) {
           c.inputStream.bufferedReader().use { lines ->
             while(isActive && owner==bound) {
               val line=lines.readLine()?:break
+              if(deliverNotice(bound,line)){retry=2000L;continue}
               if(line.length>256)throw java.io.IOException()
               val request=MailWire.request(line)
               val id=request?:MailWire.event(line)?:continue
@@ -157,6 +158,17 @@ internal class PersonalMail(private val context: Context) {
       prefs(context).edit().putString("seen",id).commit()
     }
   }
+
+  /** 종류가 붙은 알림이면 true. 중요 메일과 같은 계정에서 켜 둔 동안만 띄운다. */
+  private fun deliverNotice(bound:String,line:String):Boolean {
+    val signal=NoticeSignal.parse(line)?:return false
+    synchronized(lock) {
+      val live=NotificationStorage(context)
+      if(owner==bound && live.settings.liveConnection && allowed(context,live.endpoint.trimEnd('/'),live.token)==bound)
+        PersonalNotices.deliver(context,signal)
+    }
+    return true
+  }
   companion object {
     private const val TAG="personal.mail"
     private const val ALERTS="active"
@@ -187,6 +199,8 @@ internal class PersonalMail(private val context: Context) {
         if(enable){prefs(c).edit().putString(ALERTS,key).commit();return}
         prefs(c).edit().remove(ALERTS).remove("seen").commit()
         c.getSystemService(NotificationManager::class.java)?.cancel(TAG,1)
+        // 끈 뒤에는 복구 신호도 오지 않는다.
+        PersonalNotices.clear(c)
       }
     }
     /** 앱 비밀번호를 이 폰에 둔다. 빈 값이면 지운다. */
@@ -207,6 +221,7 @@ internal class PersonalMail(private val context: Context) {
         forget(c)
         prefs(c).edit().clear().commit()
         c.getSystemService(NotificationManager::class.java)?.cancel(TAG,1)
+        PersonalNotices.clear(c)
       }
     }
   }
