@@ -142,7 +142,6 @@ export const RunActivityChatFilterSchema = z.object({
   bots: z.array(Id),
   groups: z.array(Id),
 });
-export type RunActivityChatFilter = z.infer<typeof RunActivityChatFilterSchema>;
 
 const RunActivityRowSchema = z.object({
   waitingMessageId: Id.optional(),
