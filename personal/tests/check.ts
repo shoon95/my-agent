@@ -1,3 +1,4 @@
+import "./core-helpers.test";
 import "./mail-browser.test";
 import "./naver-connect.test";
 import test from "node:test";
