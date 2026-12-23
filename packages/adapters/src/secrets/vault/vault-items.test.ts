@@ -7,8 +7,10 @@ import {
   encodeLoginSecret,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
+import { findSensitiveArgs, say } from "@rakazo/core";
 import { runAsTenant } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
+import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { secretTools } from "../../runs/tools/run-tools-secrets.js";
 import type { BotSecretScope, VaultItemBots } from "../bot-secrets.js";
 import {
@@ -365,9 +367,9 @@ describe("approving a saved card", () => {
       title: "Visa ·· 4242",
       savedAt: "2026-09-01T00:00:01.000Z",
     };
-    expect(cardUseSummary(use)).toEqual({
+    expect(cardUseSummary(use, [])).toEqual({
       onceOnly: true,
-      title: "Pay with Visa ·· 4242 on shop.example.test?",
+      title: say("payWith", "Visa ·· 4242", "shop.example.test"),
       lines: [],
     });
     // Typed together with the click that pays: the card names what the page lists for the order.
@@ -379,7 +381,7 @@ describe("approving a saved card", () => {
       amountSource: "page" as const,
       items: [{ name: "Bananas × 6", amount: "$3.00" }],
     };
-    expect(cardUseSummary(use, purchase).lines).toEqual([
+    expect(cardUseSummary(use, [], purchase).lines).toEqual([
       'Button: "Place order"',
       "Bananas × 6: $3.00",
       "Total on the page: $9.00",
@@ -392,6 +394,42 @@ describe("approving a saved card", () => {
 });
 
 describe("approving a saved login", () => {
+  it.each([
+    ["a key\u202e b", "a [redacted] b"],
+    ["\u202e".repeat(80), `${"\\u{202e}".repeat(15)}…`],
+  ])("lets no title, such as %j, hide or turn around the site it is used on", (title, shown) => {
+    const use = { site: "https://shop.example.test:8443", title, savedAt: "" };
+    const login = { ...use, kind: "login" as const, login: "site", fields: [] };
+    const cards = [cardUseSummary({ ...use, card: "visa" }, ["key\u202e"])];
+    cards.push(loginUseSummary(login, ["key\u202e"]));
+    expect(cards.map((summary) => summary.title)).toEqual([
+      say("payWith", shown, "shop.example.test:8443"),
+      say("signIn", "shop.example.test:8443", shown),
+    ]);
+  });
+
+  it("hides a personal number that a title breaks over two lines, as the call's card does", () => {
+    const site = "https://login.example.test";
+    const use = { site, title: "Kim 000101\n3000008", savedAt: "", fields: [], login: "site" };
+    const summary = loginUseSummary({ ...use, kind: "login" }, []);
+    expect(summary.title).toEqual(say("signIn", "login.example.test", "Kim 000101-•••••••"));
+    const sensitive = findSensitiveArgs({ loginApproval: use });
+    expect(sensitive).toMatchObject([{ kind: "resident_number" }]);
+    const card = buildApprovalAskBlock("id", "browser_act", {}, [], { summary, sensitive });
+    expect(card).toMatchObject({ text: expect.stringContaining("with Kim 000101-•••••••?") });
+  });
+
+  it("leaves no rest of a password in a title that also holds a secret", () => {
+    const title = "Password: demo9876!123456";
+    const use = { site: "https://login.example.test", title, savedAt: "" };
+    const login = { ...use, kind: "login" as const, login: "site", fields: [] };
+    const titles = [
+      loginUseSummary(login, ["123456"]),
+      cardUseSummary({ ...use, card: "visa" }, ["123456"]),
+    ];
+    for (const { title: shown } of titles) expect(JSON.stringify(shown)).not.toContain("demo");
+  });
+
   it("reads every field one call fills, asks once naming the login's title, and keeps only a well-formed approval", () => {
     const step = { kind: "fill_secret", ref: "e1", secret: "site" };
     expect(
@@ -419,15 +457,22 @@ describe("approving a saved login", () => {
       fields: ["Email", "Password"],
       savedAt: "2026-09-01T00:00:01.000Z",
     };
-    expect(loginUseSummary(use)).toEqual({
+    expect(loginUseSummary(use, [])).toEqual({
       onceOnly: true,
-      title: "Sign in to login.example.test with Work login?",
+      title: say("signIn", "login.example.test", "Work login"),
       lines: [],
     });
     // The card says when the approval it is built from also covers the login's code.
-    expect(loginUseSummary({ ...use, fields: [...use.fields, LOGIN_CODE_FIELD] }).lines).toEqual([
-      "This types the login's authenticator code.",
-    ]);
+    const summary = loginUseSummary({ ...use, fields: [...use.fields, LOGIN_CODE_FIELD] }, []);
+    const [title, code] = [summary.title, say("typesCode")] as ReturnType<typeof say>[];
+    expect(buildApprovalAskBlock("id", "browser_act", {}, [], { summary })).toMatchObject({
+      text: "Sign in to login.example.test with Work login?",
+      words: { text: title!.marks, detail: code!.marks },
+      detail: "This types the login's authenticator code.",
+    });
+    // Each part keeps its own words when only the other hides something.
+    const hidden = buildApprovalAskBlock("id", "browser_act", {}, ["Work login"], { summary });
+    expect(hidden).toMatchObject({ words: { detail: code!.marks } });
     expect(vaultLoginUseOf(use)).toEqual(use);
     expect(vaultLoginUseOf({ ...use, account: "alice" })).toEqual(use);
     expect(vaultLoginUseOf({ ...use, site: "http://login.example.test" })).toBeUndefined();

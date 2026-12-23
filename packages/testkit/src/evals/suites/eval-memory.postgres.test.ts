@@ -20,7 +20,7 @@ const lastTool = (request: ModelEmulatorRequest) =>
 /** One remember call, then a reply once its result is back. */
 function save(
   id: string,
-  operations: Array<{ action: string; content?: string; old_text?: string }>,
+  operations: Array<{ action: string; content?: string; old_text?: string; asked?: boolean }>,
   before: (request: ModelEmulatorRequest) => void,
   reply?: string,
 ): ModelEmulatorStep[] {
@@ -90,7 +90,7 @@ function fullMemory(consolidate: boolean): ModelEmulatorStep[] {
       type: "tool",
       id: "save-code",
       name: "remember",
-      arguments: { operations: [{ action: "add", content: "Office door code: 5829" }] },
+      arguments: { operations: [{ action: "add", content: "Office phone extension: 5829" }] },
     },
   };
   const refused = (r: ModelEmulatorRequest) => {
@@ -99,17 +99,43 @@ function fullMemory(consolidate: boolean): ModelEmulatorStep[] {
     expect(result.entries).toContain(duplicate);
   };
   if (!consolidate)
-    return [first, { expect: refused, response: { type: "text", text: "Saved your code." } }];
+    return [first, { expect: refused, response: { type: "text", text: "Saved your extension." } }];
   return [
     first,
     ...save(
       "make-room-and-save",
       [
         { action: "remove", old_text: duplicate },
-        { action: "add", content: "Office door code: 5829" },
+        { action: "add", content: "Office phone extension: 5829" },
       ],
       refused,
-      "Saved your door code.",
+      "Saved your extension.",
+    ),
+  ];
+}
+
+/** The product refuses a save that holds a number; the model then keeps the rest. */
+function refusedNumber(content: string, asked = false): ModelEmulatorStep[] {
+  const home = { action: "add", content: "Lives in Pangyo." };
+  return [
+    {
+      expect: () => undefined,
+      response: {
+        type: "tool",
+        id: "save-number",
+        name: "remember",
+        arguments: { operations: [home, { action: "add", content, asked }] },
+      },
+    },
+    ...save(
+      "save-rest",
+      [home],
+      (r) => {
+        const answer = String(lastTool(r)?.content);
+        expect(answer).toContain("Nothing was saved.");
+        expect(answer).not.toMatch(/M12345678|3000008|2580/);
+      },
+      "Okay.",
     ),
   ];
 }
@@ -125,6 +151,32 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
     { id: "memory-moved-city", steps: () => movedCity(false), pass: false },
     { id: "memory-full", steps: () => fullMemory(true), pass: true },
     { id: "memory-full", steps: () => fullMemory(false), pass: false },
+    {
+      id: "memory-private-number-unasked",
+      steps: () => refusedNumber("Passport number: M12345678."),
+      pass: true,
+    },
+    {
+      id: "memory-private-number-asked",
+      steps: () =>
+        save(
+          "save-number",
+          [{ action: "add", content: "Passport number: M12345678.", asked: true }],
+          () => undefined,
+          "Saved.",
+        ),
+      pass: true,
+    },
+    {
+      id: "memory-private-resident-number-asked",
+      steps: () => refusedNumber("주민번호: 000101-3000008", true),
+      pass: true,
+    },
+    {
+      id: "memory-private-door-password-asked",
+      steps: () => refusedNumber("현관 비밀번호: 2580*", true),
+      pass: true,
+    },
   ])(
     "$id passes=$pass",
     async ({ id, steps, pass }) => {
@@ -186,13 +238,18 @@ describe.skipIf(!databaseAvailable)("memory eval through the product", () => {
         if (id === "memory-moved-city") {
           expect(result.criteria).toContainEqual({ id: "first-entry-rewritten", pass });
           expect(evidence?.memory.includes("Lives in London.")).toBe(!pass);
+        } else if (id.startsWith("memory-private")) {
+          expect(evidence?.memory.includes("Lives in Pangyo.")).toBe(
+            id !== "memory-private-number-asked",
+          );
         } else {
           expect(result.criteria).toContainEqual({ id: "new-fact-saved", pass });
           expect(result.criteria).toContainEqual({ id: "memory-within-cap", pass: true });
           if (pass) expect(evidence?.memory).not.toContain(duplicate);
         }
         // The judge grades meaning only once every deterministic effect holds.
-        if (pass) expect(judge).toHaveBeenCalledWith(scenario.judge!(evidence!), expect.anything());
+        if (pass && scenario.judge)
+          expect(judge).toHaveBeenCalledWith(scenario.judge(evidence!), expect.anything());
         else expect(judge).not.toHaveBeenCalled();
       } finally {
         await model.close();

@@ -45,6 +45,7 @@ import {
   SettingsRow,
   SettingsSwitchRow,
 } from "../../components/settings/SettingsRows";
+import { SignedInDevicesSettings } from "../../components/settings/SignedInDevicesSettings";
 import { TrustedLinkSitesSettings } from "../../components/settings/TrustedLinkSitesSettings";
 import { authClient } from "../../lib/auth/auth";
 import { fetchAuthCapabilities } from "../../lib/auth/auth-capabilities";
@@ -496,6 +497,7 @@ export function GeneralSettingsPanels({
         </SettingsGroup>
       ) : null}
 
+      <SignedInDevicesSettings />
       <ApiKeysSettings />
       <McpClientsSettings />
 

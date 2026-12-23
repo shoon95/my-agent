@@ -1,5 +1,6 @@
-import type { RestockObservation } from "@rakazo/contracts";
+import type { RestockObservation, RoutineWatch, WatchPrice } from "@rakazo/contracts";
 import type { RoutineMcpEventBatch } from "./routine-mcp-watch.js";
+import { watchPriceText } from "./routine-restock-price.js";
 
 /** Starts the note a change trigger appends to a routine's prompt; what follows is not the owner's. */
 export const ROUTINE_WATCH_NOTE_START =
@@ -17,9 +18,12 @@ export function routineWatchNote(watched: string, detail: string | null, fromApp
   return `${ROUTINE_WATCH_NOTE_START}${watched}).\n${fromApp ? ROUTINE_APP_DATA_NOTE : ""}What changed since the last check:\n${detail ?? "(no detail)"}`;
 }
 
-/** A restock note: what the product page said. */
-export function routineRestockNote(variant: string | undefined, detail: string | null): string {
-  return `${ROUTINE_RESTOCK_NOTE_START}${variant ? ` (${variant})` : ""}).\n${detail ?? "(no detail)"}`;
+/** A restock or price note: what the product page said. */
+export function routineRestockNote(
+  { variant, maxPrice }: Pick<RoutineWatch, "variant" | "maxPrice">,
+  detail: string | null,
+): string {
+  return `${ROUTINE_RESTOCK_NOTE_START}${maxPrice ? " or price" : ""}${variant ? ` (${variant})` : ""}).\n${detail ?? "(no detail)"}`;
 }
 
 export function routineMcpEventNote(batch: RoutineMcpEventBatch): string {
@@ -39,10 +43,23 @@ export function routineMcpEventNote(batch: RoutineMcpEventBatch): string {
   );
 }
 
+function restockItem({ productName, variant }: RestockObservation): string {
+  return `${productName ? `"${productName}"` : "The watched item"}${variant ? ` (${variant})` : ""}`;
+}
+
+/** What a price check tells the run when the price is at or below the one asked for. */
+export function priceDetail(restock: RestockObservation, maxPrice: WatchPrice): string {
+  const [price, limit] = [restock.amount!, maxPrice].map(watchPriceText);
+  const lines = [`${restockItem(restock)} is now ${price}, at or below the ${limit} asked for.`];
+  if (restock.availability === "unknown")
+    lines.push("The page does not say whether it is in stock.");
+  if (restock.seller) lines.push(`Seller: ${restock.seller}`);
+  return lines.join("\n");
+}
+
 /** What a restock check tells the run when the item is back in stock. */
 export function restockDetail(restock: RestockObservation): string {
-  const item = restock.productName ? `"${restock.productName}"` : "The watched item";
-  const lines = [`${item}${restock.variant ? ` (${restock.variant})` : ""} is back in stock.`];
+  const lines = [`${restockItem(restock)} is back in stock.`];
   if (restock.price) lines.push(`Price: ${restock.price}`);
   if (restock.seller) lines.push(`Seller: ${restock.seller}`);
   return lines.join("\n");

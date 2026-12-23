@@ -12,6 +12,7 @@ import {
   displayName,
   isOneShotRoutineCrons,
   nextRoutineRunDateAcross,
+  ROUTINE_EARLY_START_MS,
 } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
@@ -21,6 +22,7 @@ import {
   expireStuckRun,
   isPrivateBot,
   isUniqueViolation,
+  routinePause,
   SpaceDeletionInProgressError,
   spaceTakesWork,
   THREAD_LOCK_TRANSACTION_OPTIONS,
@@ -57,7 +59,7 @@ export async function deferFutureRoutine(
   routineId: string,
   scheduledAt: Date,
 ): Promise<boolean> {
-  if (scheduledAt.getTime() <= Date.now() + 1_000) return false;
+  if (scheduledAt.getTime() <= Date.now() + ROUTINE_EARLY_START_MS) return false;
   await jobs.enqueue(routineWakeupJob(routineId, scheduledAt));
   return true;
 }
@@ -143,10 +145,11 @@ async function notifyFailedRoutineRun(
 function nextScheduledRunAt(
   routine: { crons: string[]; timezone: string },
   scheduledAt: Date,
+  now = Date.now(),
 ): Date | null {
   return isOneShotRoutineCrons(routine.crons)
     ? null
-    : nextRoutineRunDateAcross(routine.crons, scheduledAt, new Date(Date.now()), routine.timezone);
+    : nextRoutineRunDateAcross(routine.crons, scheduledAt, new Date(now), routine.timezone);
 }
 
 async function isMemberChat(deps: ExecutorDeps, threadId: string): Promise<boolean> {
@@ -178,10 +181,10 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     await endRoutinePastItsEnd(deps, routine, scheduledAt);
     return;
   }
-  const skipOccurrence = async () => {
+  const skipOccurrence = async (scheduleFrom = Date.now()) => {
     const nextRunAt =
       routine.watch == null
-        ? nextScheduledRunAt(routine, scheduledAt)
+        ? nextScheduledRunAt(routine, scheduledAt, scheduleFrom)
         : nextRoutineWatchAt(
             parseRoutineWatch(routine.watch) ?? { everyMinutes: ROUTINE_WATCH_DEFAULT_MINUTES },
             new Date(Math.max(Date.now(), scheduledAt.getTime())),
@@ -194,6 +197,14 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
       await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
   };
   if (await accountDeactivated(deps.prisma, routine.userId)) return skipOccurrence();
+  const pause = await routinePause(deps.prisma, routine, scheduledAt);
+  if (pause) {
+    // Woken after the pause ended (the server was off), the schedule goes on from that end, so a
+    // time due since then still runs. A watch keeps what it last read for its next check.
+    return skipOccurrence(
+      Math.min(Date.now(), pause.until ? pause.until.getTime() - 1 : Number.POSITIVE_INFINITY),
+    );
+  }
   const bot = await deps.prisma.bot.findUnique({
     where: { id: routine.botId },
     include: { thread: true },
@@ -248,6 +259,8 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
   const timerNonce = timerTick ? routineTimerNonce(routine.id, scheduledFor) : undefined;
   const claim = async (tx: Prisma.TransactionClient) => {
     if (!(await spaceTakesWork(tx, routine.spaceId))) return null;
+    // Paused while a watch was checking: still due, so the next wakeup skips it.
+    if (await routinePause(tx, routine, scheduledAt)) return null;
     // The owner is part of the claim: a routine taken over mid-check runs as no one stale.
     const updated = await tx.routine.updateMany({
       where: {
@@ -503,7 +516,8 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
     !routine ||
     routine.userId !== failed.userId ||
     (!routine.active && !isOneShotRoutineCrons(routine.crons)) ||
-    routine.bot.archivedAt
+    routine.bot.archivedAt ||
+    (await routinePause(deps.prisma, failed))
   ) {
     await notifyAbandonedRetry();
     return;

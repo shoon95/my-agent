@@ -260,15 +260,16 @@ import { darkTokens, lightTokens, MAX_FONT_SCALE } from "@rakazo/ui-tokens";
 import { themes } from "prism-react-renderer";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import type { TextProps } from "react-native";
+import type { GestureResponderEvent, TextProps } from "react-native";
 import { Pressable } from "react-native";
-import type { LinkFavicons, MentionLink, MermaidDiagramProps } from "./markdown.native";
+import type { LinkFavicons, MentionLink, MermaidDiagramProps, TextLinks } from "./markdown.native";
 import {
   ChatMarkdown,
   CodeCopyButtonContext,
   LinkFaviconsContext,
   LinkifiedText,
   MarkdownLinkPromptProvider,
+  MarkdownLongPressContext,
   MermaidDiagramContext,
   markdownCodeBlocks,
   RemoteImagesContext,
@@ -1046,6 +1047,82 @@ describe("native markdown page links", () => {
     expect(openPage).toHaveBeenCalledTimes(1);
     expect(alert).not.toHaveBeenCalled();
     expect(linking.openURL).not.toHaveBeenCalled();
+    await view.cleanup();
+  });
+});
+
+describe("native text links", () => {
+  const call = vi.fn();
+  const textLinks: TextLinks = new Map<string, (openLink: (url: string) => void) => void>([
+    ["02-2345-6789", call],
+    ["1234-5678-9012", (openLink) => openLink("https://carrier.example/1234")],
+    ["+82 (2)", call],
+  ]);
+  const matches = (text: string) => {
+    const pattern = nativeProps().linkRecognition?.text;
+    return pattern ? [...text.matchAll(new RegExp(pattern, "g"))].map(([match]) => match) : [];
+  };
+
+  it("makes only the given text tappable, drawn as a link, without touching the source", async () => {
+    alert.mockClear();
+    linking.openURL.mockClear();
+    const markdown = "Call **02-2345-6789** or +82 (2), parcel 1234-5678-9012, order 1234-5678";
+    const view = await mount(<ChatMarkdown textLinks={textLinks}>{markdown}</ChatMarkdown>);
+    expect(nativeProps().markdown).toBe(markdown);
+    expect(matches(markdown)).toEqual(["02-2345-6789", "+82 (2)", "1234-5678-9012"]);
+    expect(nativeProps().linkRecognition?.inlineCode).toBeUndefined();
+    // No variant claims it, so it takes the link color and underline.
+    expect(variantFor("02-2345-6789")).toBeUndefined();
+    expect(variantFor("02-2345-67890")).toMatchObject({ underline: false });
+
+    await pressLink("02-2345-6789");
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(alert).not.toHaveBeenCalled();
+    // An address goes through the same prompt as a link the bot wrote.
+    await pressLink("1234-5678-9012");
+    expect(alert.mock.calls[0]?.[1]).toContain("https://carrier.example/1234");
+    expect(linking.openURL).not.toHaveBeenCalled();
+    await view.cleanup();
+  });
+
+  it("recognizes nothing while streaming or without text links", async () => {
+    const view = await mount(
+      <ChatMarkdown streaming textLinks={textLinks}>
+        02-2345-6789
+      </ChatMarkdown>,
+    );
+    expect(nativeProps().linkRecognition).toBeUndefined();
+    await view.render(<ChatMarkdown>02-2345-6789</ChatMarkdown>);
+    expect(nativeProps().linkRecognition).toBeUndefined();
+    expect(variantFor("02-2345-6789")).toMatchObject({ underline: false });
+    await view.cleanup();
+  });
+
+  it("does not act for a link the bot wrote to the same text under other words", async () => {
+    call.mockClear();
+    const markdown = "[your bank](02-2345-6789) 02-2345-6789 1234-5678-9012";
+    const view = await mount(<ChatMarkdown textLinks={textLinks}>{markdown}</ChatMarkdown>);
+    await reportLinks([link("02-2345-6789", "your bank")]);
+    expect(matches(markdown)).toEqual(["1234-5678-9012"]);
+    await pressLink("02-2345-6789");
+    expect(call).not.toHaveBeenCalled();
+    await view.cleanup();
+  });
+
+  it("opens the message menu where recognized text is held", async () => {
+    const openMenu = vi.fn();
+    const view = await mount(
+      <MarkdownLongPressContext.Provider value={openMenu}>
+        <ChatMarkdown textLinks={textLinks}>02-2345-6789 https://example.test</ChatMarkdown>
+      </MarkdownLongPressContext.Provider>,
+    );
+    const touch = { persist: vi.fn(), nativeEvent: { pageX: 40, pageY: 90 } };
+    const props = nativeProps();
+    props.onTouchStart?.(touch as unknown as GestureResponderEvent);
+    props.onLinkLongPress?.({ url: "https://example.test" });
+    expect(openMenu).not.toHaveBeenCalled();
+    props.onLinkLongPress?.({ url: "02-2345-6789" });
+    expect(openMenu).toHaveBeenCalledExactlyOnceWith(touch);
     await view.cleanup();
   });
 });

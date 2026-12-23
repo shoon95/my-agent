@@ -35,6 +35,7 @@ import {
 import type { PrismaClient } from "@rakazo/db";
 import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@rakazo/db";
 import { persistPreparedSecret } from "../secrets/secret-persistence.js";
+import { watchToolView } from "./routine-restock-price.js";
 
 type RoutineCreated = Extract<AnalyticsEvent, { name: "routine_created" }>;
 
@@ -266,7 +267,7 @@ export function routineEventsView(
 }
 
 export function routineTriggerListView(row: StoredRoutineEvents & { watch: unknown }) {
-  const watch = row.watch ? { watch: row.watch } : {};
+  const watch = row.watch ? { watch: watchToolView(row.watch) } : {};
   if (!row.watch && !hasRoutineEvents(row)) return {};
   try {
     const filters = readJsonColumn(

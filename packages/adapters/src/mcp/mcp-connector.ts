@@ -38,6 +38,7 @@ import type { McpToolOutcome } from "./mcp-action-approval.js";
 import { lookupMcpApprovalActions, McpApprovalConnectionChanged } from "./mcp-action-approval.js";
 import { mcpToolAppResourceUri, readMcpApp } from "./mcp-app.js";
 import {
+  mcpAccountNote,
   mcpCatalogGroups,
   UNAVAILABLE_TOOL,
   unavailableTool,
@@ -286,7 +287,8 @@ export class McpConnector implements ConnectorProvider {
       (item) =>
         context.pinnedWatch || !item.server.organizationId || !ownSlugs.has(item.server.slug),
     );
-    const catalogGroups = mcpCatalogGroups(assignments.map(({ server }) => server));
+    const servers = assignments.map(({ server }) => server);
+    const catalogGroups = mcpCatalogGroups(servers);
     const groups = await Promise.all(
       assignments.map(async (assignment): Promise<ConnectorTool[]> => {
         const startedAt = Date.now();
@@ -361,14 +363,16 @@ export class McpConnector implements ConnectorProvider {
               { revision: server.revision },
             );
           reportAllowlistDrift(assignment, listed.tools, context);
+          const account = catalogGroup ?? server.name;
+          const accountNote = mcpAccountNote(server, servers, account);
           return listed.tools
             .filter((tool) => mcpToolAllowed(assignment, tool.name))
             .map((tool) => ({
               name: mcpToolName(server.slug, tool.name),
-              description: tool.description ?? tool.name,
+              description: accountNote + (tool.description ?? tool.name),
               ...mcpToolFields(tool, server.transport === "stdio" ? undefined : server.endpoint, {
                 peer,
-                serverName: server.name,
+                serverName: account,
                 approval: {
                   connection: {
                     id: server.id,

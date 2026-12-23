@@ -2,6 +2,7 @@ import type { ConnectedCalendarOperation } from "@rakazo/adapter-kit";
 import type { CalendarResponse } from "@rakazo/contracts";
 import { CalendarOperation, CalendarResults, calendarOperationSource } from "@rakazo/contracts";
 import { connectionIn } from "@rakazo/db";
+import { listedCalendarNames } from "../approvals/calendar-card.js";
 import { connectedContext } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
@@ -14,8 +15,11 @@ async function connectedCalendar(
   operation: ConnectedCalendarOperation,
 ): Promise<CalendarResponse> {
   const { run, thread, bot, deps } = ctx;
+  const { ownerStartedRun, redoneAction = operation.action } = ctx.source;
   const eligible =
-    ctx.source.ownerStartedRun && (run.trigger !== "routine" || Boolean(run.routineId));
+    ownerStartedRun &&
+    redoneAction === operation.action &&
+    (run.trigger !== "routine" || Boolean(run.routineId));
   if (
     !eligible ||
     run.userId !== bot.userId ||
@@ -93,18 +97,23 @@ export const calendarTool: ToolHandler = async (ctx, call) => {
   if (!parsed.success)
     return call.finish({ error: parsed.error.issues[0]?.message ?? "Invalid calendar request." });
   const operation = parsed.data;
+  const finish = (response: CalendarResponse) => {
+    if (response.status === "ok") {
+      const listed = listedCalendarNames(operation, response.data);
+      ctx.state.calendarNames = { ...ctx.state.calendarNames, ...listed };
+    }
+    return call.finish(calendarOutcome(response));
+  };
   if (calendarOperationSource(operation) === "device") {
-    if (await ctx.trust.receivedOutsideMessage()) return call.finish(calendarOutcome(unavailable));
-    return call.finish(
-      calendarOutcome(
-        await requestNativeCalendar(
-          ctx.deps,
-          ctx.run,
-          { owner: ctx.workerId, fence: ctx.fence },
-          operation,
-          ctx.context.signal,
-          call.effectKey,
-        ),
+    if (await ctx.trust.receivedOutsideMessage()) return finish(unavailable);
+    return finish(
+      await requestNativeCalendar(
+        ctx.deps,
+        ctx.run,
+        { owner: ctx.workerId, fence: ctx.fence },
+        operation,
+        ctx.context.signal,
+        call.effectKey,
       ),
     );
   }
@@ -113,6 +122,6 @@ export const calendarTool: ToolHandler = async (ctx, call) => {
     operation.action === "list_calendar_events" ||
     operation.action === "create_calendar_event"
   )
-    return call.finish(calendarOutcome(await connectedCalendar(ctx, operation)));
-  return call.finish(calendarOutcome(unavailable));
+    return finish(await connectedCalendar(ctx, operation));
+  return finish(unavailable);
 };

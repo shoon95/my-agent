@@ -2,6 +2,7 @@ import type { Actor } from "@rakazo/contracts";
 import { isOwnerRole } from "../billing/billing.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { IsolationError } from "../database/scope.js";
+import { assertThreadMayPersist } from "../threads/temporary-chats.js";
 import { canManageBotConversationMode } from "./member-threads.js";
 
 type SuggestionClient = Pick<PrismaClient, "memorySuggestion" | "bot" | "spaceMember">;
@@ -39,13 +40,14 @@ export async function createMemorySuggestion(
     botId: string;
     proposerUserId: string;
     content: string;
-    sourceRunId?: string;
-    sourceThreadId?: string;
+    sourceRunId: string;
+    sourceThreadId: string;
   },
 ): Promise<
   { status: "created" | "duplicate"; suggestion: MemorySuggestionRow } | { status: "full" }
 > {
   return prisma.$transaction(async (tx) => {
+    await assertThreadMayPersist(tx, input.sourceThreadId);
     await tx.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(${`memory-suggestion:${input.botId}:${input.proposerUserId}`}, 0))::text AS "lock"`;
     const pending = await tx.memorySuggestion.findMany({

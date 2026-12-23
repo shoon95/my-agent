@@ -58,6 +58,8 @@ import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
+import type { createInterpreter } from "./calls/interpreter.js";
+import { interpreterRoutes } from "./calls/interpreter.js";
 import type { VoiceDeps } from "./calls/voice.js";
 import type { AppEnv } from "./env.js";
 import { meetingCalendarRoutes } from "./meetings/calendar/calendar-routes.js";
@@ -108,6 +110,7 @@ export interface RouterDeps {
   phoneCalls?: PhoneCallService;
   meetingCalendar?: MeetingCalendarService;
   meetingAnswers?: ReturnType<typeof createMeetingAnswers>;
+  interpreter?: ReturnType<typeof createInterpreter>;
   pushTokens: PushTokenStore;
   /** Absent when the deployment cannot update a phone's live status card. */
   workActivities?: Pick<WorkActivities, "register" | "registerStarts" | "endSession">;
@@ -246,6 +249,8 @@ export interface RouterDeps {
     deviceFlowKey?: string;
     /** Signs computer sign-in state, so only the person who started one can finish it. */
     computerSignInKey?: string;
+    /** Keys the digest that names an approval card's content. */
+    approvalCardKey: string;
     mcpStdioEnabled?: boolean;
     mcpStdioAllowedCommands?: string[];
   };
@@ -261,6 +266,7 @@ export function createRouter(deps: RouterDeps) {
     ...meetingRoutes(ctx),
     ...phoneCallRoutes(ctx),
     ...meetingCalendarRoutes(ctx),
+    ...interpreterRoutes(ctx),
     ...spacesRoutes(ctx),
     ...organizationsRoutes(ctx),
     ...modelsRoutes(ctx),
@@ -339,6 +345,7 @@ export function routerEnv(env: AppEnv): RouterDeps["env"] {
       .update("computer-sign-in-state")
       .digest("hex"),
     deviceFlowKey: createHmac("sha256", env.authSecret).update("mcp-device-flow").digest("hex"),
+    approvalCardKey: createHmac("sha256", env.authSecret).update("approval-card").digest("hex"),
     mcpStdioEnabled: env.mcpStdioEnabled,
     mcpStdioAllowedCommands: env.mcpStdioAllowedCommands,
   };

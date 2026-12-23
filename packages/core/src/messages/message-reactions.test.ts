@@ -25,6 +25,8 @@ describe("reaction conversation presentation", () => {
       ["❤️", 2],
       ["👍", 1],
     ]);
+    expect([...result.foldedInto.keys()]).toEqual(["one", "two", "three"]);
+    expect(result.foldedInto.get("two")).toBe(parent.id);
     expect(messages).toHaveLength(4);
   });
   it("keeps a quoting reply whose saved text is one emoji as a message", () => {

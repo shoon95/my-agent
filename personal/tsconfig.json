@@ -13,6 +13,7 @@
       "@rakazo/ui-web/*": ["../packages/ui-web/src/*"],
       "@rakazo/ui-tokens/*": ["../packages/ui-tokens/src/*"],
       "@rakazo/contracts": ["./src/contracts.ts"],
+      "@rakazo/core": ["./src/core.d.ts"],
       "*": ["./node_modules/*", "./node_modules/@types/*"],
       "@orpc/contract": ["./node_modules/@orpc/contract/dist/index.d.mts"],
       "react": ["./node_modules/@types/react/index.d.ts"],

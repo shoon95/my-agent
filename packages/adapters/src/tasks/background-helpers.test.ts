@@ -121,6 +121,7 @@ function harness(
     },
     run: { id: "run-1", spaceId: "space", userId: "user", trigger: overrides.trigger ?? "user" },
     runId: "run-1",
+    source: {},
     bot: { id: "bot" },
     secrets: [],
     thread: {
