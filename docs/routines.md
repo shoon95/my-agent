@@ -144,7 +144,9 @@ waiting for your input, answer in the chat where the question appeared to contin
 
 ## On mobile
 
-The mobile app lists a bot's routines from its profile. Tap **+** to create one. Tapping a routine
+The mobile app lists a bot's routines from its profile. Tap **+** to create one. A new routine can
+start from a suggestion, such as a morning weather report, which only fills in the form for you to
+change and save; a bot with no routines shows the suggestions on its list too. Tapping a routine
 shows its instruction, schedule, next run and run history, with a switch to pause it and a button to
 test it; **Edit routine** changes its name, instruction and schedules, or deletes it. Webhook, Git event, Slack
 message and change triggers, and a routine's own model, are set up in chat or the web or desktop
