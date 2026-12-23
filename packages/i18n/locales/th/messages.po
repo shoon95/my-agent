@@ -3349,6 +3349,12 @@ msgstr "ไม่สามารถลงชื่อเข้าใช้ปฏ
 msgid "Call"
 msgstr "โทร"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Call {0} at {1}?"
+msgstr "โทรไปที่ {1} (“{0}”) ไหม?"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Call back"
 msgstr "โทรกลับ"
@@ -9190,6 +9196,10 @@ msgstr "กลับหน้าแรก"
 msgid "Go to bot"
 msgstr "ไปที่บอท"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Goal"
+msgstr "จุดประสงค์"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Google Play"
 msgstr "Google Play"
@@ -9299,6 +9309,11 @@ msgstr "วางสายก่อน แล้วจึงกรอกรห�
 #: apps/web/src/lib/calls/call-session.ts
 msgid "Hang up, then enter the code on screen."
 msgstr "วางสาย แล้วจึงกรอกรหัสที่แสดงบนหน้าจอ"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Hangs up after {0} minutes at most."
+msgstr "การโทรจะสิ้นสุดภายใน {0} นาทีเป็นอย่างช้า"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
@@ -10175,6 +10190,7 @@ msgstr "ห้องทดลอง"
 #: apps/mobile/app/(settings)/language.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Language"
 msgstr "ภาษา"
 
@@ -10860,6 +10876,11 @@ msgstr "โทเคนเอาต์พุตสูงสุด"
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Maximum output tokens must be below the context limit."
 msgstr "โทเคนเอาต์พุตสูงสุดต้องน้อยกว่าขีดจำกัดบริบท"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "May share {0}"
+msgstr "บอทแจ้ง “{0}” ได้"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 msgid "MCP client"
@@ -15354,6 +15375,10 @@ msgstr "กำลังบันทึก…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "ตอบใช่หรือไม่ หรือตอบเป็นประโยคก็ได้"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Says it is an AI assistant calling for you. The call is transcribed."
+msgstr "บอทจะบอกว่าเป็นผู้ช่วย AI ที่โทรแทนคุณ และการโทรจะถูกถอดเสียงเป็นข้อความ"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "สแกนโค้ดหรือเปิด {app} เพื่อส่ง <0>{code}</0> ไปยัง <1>{address}</1> ภายใน 10 นาที"
@@ -15905,6 +15930,10 @@ msgstr "ตั้งค่า Rakazo"
 #: apps/mobile/app/(settings)/messaging.tsx
 msgid "Set up server chat apps in the web or desktop app."
 msgstr "ตั้งค่าแอปแชทของเซิร์ฟเวอร์ในเว็บแอปหรือแอปเดสก์ท็อป"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sets up a phone number for your calls."
+msgstr "จะสร้างหมายเลขโทรศัพท์ใหม่สำหรับการโทรของคุณ"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx

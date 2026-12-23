@@ -57,12 +57,14 @@ export type FleetCardSummary = {
 /**
  * The child instruction card shows the whole new text, so its detail holds the longest
  * instructions plus the two length lines above them. A child settings card holds the longest
- * team chat rules beside its other lines.
+ * team chat rules beside its other lines, and a phone call's how the call goes under its values.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
     return BOT_INSTRUCTIONS_MAX_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "update_bot") return TEAM_CHAT_RULES_MAX_LENGTH + MAX_APPROVAL_DETAIL_LENGTH;
+  if (toolName === "place_call")
+    return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
   return MAX_APPROVAL_DETAIL_LENGTH;
 }
 
@@ -692,6 +694,14 @@ function questionTarget(
 export function truncate(value: string, maxLength: number): string {
   return value.length > maxLength ? `${sliceWellFormed(value, maxLength)}…` : value;
 }
+
+/**
+ * The name of a saved item or of whoever is called, in a question. It can bring characters that
+ * turn the site or number beside it around, or push it off the card. Redacted first, since writing
+ * one out would hide a secret.
+ */
+export const nameInTitle = (name: string, secrets: string[]) =>
+  truncate(previewLine(redactSecrets(name, secrets)), 120);
 
 function screenActionLine(value: unknown): string {
   const action = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;

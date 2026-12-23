@@ -1,7 +1,7 @@
 import { BotSecretName, OneTimeCodeTarget } from "@rakazo/contracts";
-import { previewLine, redactSecrets, say } from "@rakazo/core";
+import { say } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
-import { truncate } from "../../approvals/approval-ask.js";
+import { nameInTitle } from "../../approvals/approval-ask.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
 import { purchaseCardSummary } from "../../payments/purchase-gate.js";
 
@@ -90,13 +90,6 @@ export function requestedLoginFills(actions: unknown): Map<string, string[]> {
 }
 
 /**
- * A saved item's title in a question. An import can bring characters that turn the site after it
- * around or push it off the card. Redacted first, since writing one out would hide a secret.
- */
-const itemTitle = (title: string, secrets: string[]) =>
-  truncate(previewLine(redactSecrets(title, secrets)), 120);
-
-/**
  * The approval card for signing in with a saved login, named from what is saved. It is built from
  * the approval a replay is held to, so allowing it lets the call type nothing the card left out:
  * the one site it names, the login's fields, and its authenticator code only when it says so.
@@ -107,7 +100,7 @@ export function loginUseSummary(use: VaultLoginUse, secrets: string[]): FleetCar
   const host = new URL(use.site).host;
   return {
     onceOnly: true,
-    title: say("signIn", host, itemTitle(use.title, secrets)),
+    title: say("signIn", host, nameInTitle(use.title, secrets)),
     lines: use.fields.includes(LOGIN_CODE_FIELD) ? [say("typesCode")] : [],
   };
 }
@@ -153,7 +146,7 @@ export function cardUseSummary(
   const paying = purchase ? purchaseCardSummary(purchase) : undefined;
   return {
     onceOnly: true,
-    title: say("payWith", itemTitle(use.title, secrets), host),
+    title: say("payWith", nameInTitle(use.title, secrets), host),
     lines: paying?.lines ?? [],
     ...(paying?.receipt ? { receipt: paying.receipt } : {}),
   };

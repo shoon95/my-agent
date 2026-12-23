@@ -1,6 +1,7 @@
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import type { PlaceCallInput } from "../../phone-calls/phone-call-service.js";
-import { canonicalPlaceCall, placeCallCardSummary } from "../../phone-calls/phone-call-service.js";
+import { canonicalPlaceCall } from "../../phone-calls/phone-call-service.js";
+import { placeCallCardSummary } from "../../phone-calls/place-call-request.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { refusal } from "../turn/tool-refusal.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
@@ -18,6 +19,7 @@ export async function preparePlaceCall(
     args: canonical,
     summary: placeCallCardSummary(
       canonical,
+      ctx.secrets,
       phoneCalls.limits.maxCallMinutes,
       await phoneCalls.needsLine(ctx.run.userId),
     ),

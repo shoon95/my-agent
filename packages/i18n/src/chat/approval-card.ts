@@ -96,6 +96,13 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   runOnComputer: () => t`Run on your computer?`,
   useApp: (v) => t`Use ${v[0]} on your computer?`,
   runShell: () => t`Allow Shell?`,
+  call: (v) => t`Call ${v[0]} at ${v[1]}?`,
+  goal: () => t`Goal`,
+  language: () => t`Language`,
+  mayShare: (v) => t`May share ${v[0]}`,
+  saysAi: () => t`Says it is an AI assistant calling for you. The call is transcribed.`,
+  hangsUp: (v) => t`Hangs up after ${v[0]} minutes at most.`,
+  newNumber: () => t`Sets up a phone number for your calls.`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

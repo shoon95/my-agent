@@ -3355,6 +3355,12 @@ msgstr "O login na agenda está temporariamente indisponível."
 msgid "Call"
 msgstr "Ligar"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Call {0} at {1}?"
+msgstr "Ligar para {1} (“{0}”)?"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Call back"
 msgstr "Retornar ligação"
@@ -9196,6 +9202,10 @@ msgstr "Ir para o início"
 msgid "Go to bot"
 msgstr "Ir para um bot"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Goal"
+msgstr "Objetivo"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Google Play"
 msgstr "Google Play"
@@ -9305,6 +9315,11 @@ msgstr "Desligue primeiro e depois digite o código na tela."
 #: apps/web/src/lib/calls/call-session.ts
 msgid "Hang up, then enter the code on screen."
 msgstr "Desligue e depois digite o código na tela."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Hangs up after {0} minutes at most."
+msgstr "A ligação é encerrada após {0} minutos, no máximo."
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
@@ -10181,6 +10196,7 @@ msgstr "Labs"
 #: apps/mobile/app/(settings)/language.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Language"
 msgstr "Idioma"
 
@@ -10866,6 +10882,11 @@ msgstr "Máximo de tokens de saída"
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Maximum output tokens must be below the context limit."
 msgstr "O máximo de tokens de saída deve ser menor que o limite de contexto."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "May share {0}"
+msgstr "O bot pode informar “{0}”"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 msgid "MCP client"
@@ -15360,6 +15381,10 @@ msgstr "Salvando..."
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Diga sim ou não, ou responda em uma frase."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Says it is an AI assistant calling for you. The call is transcribed."
+msgstr "O bot diz que é um assistente de IA ligando em seu nome. A ligação é transcrita."
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "Escaneie o código ou abra {app} para enviar <0>{code}</0> a <1>{address}</1> em até 10 minutos."
@@ -15911,6 +15936,10 @@ msgstr "Configurar o Rakazo"
 #: apps/mobile/app/(settings)/messaging.tsx
 msgid "Set up server chat apps in the web or desktop app."
 msgstr "Configure os apps de chat do servidor no app web ou de computador."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sets up a phone number for your calls."
+msgstr "Um número de telefone será criado para suas ligações."
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx

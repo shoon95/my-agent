@@ -3355,6 +3355,12 @@ msgstr "कैलेंडर साइन-इन अभी उपलब्ध �
 msgid "Call"
 msgstr "कॉल करें"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Call {0} at {1}?"
+msgstr "{1} पर “{0}” को कॉल करें?"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Call back"
 msgstr "वापस कॉल करें"
@@ -9196,6 +9202,10 @@ msgstr "होम पर जाएँ"
 msgid "Go to bot"
 msgstr "बॉट पर जाएं"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Goal"
+msgstr "उद्देश्य"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Google Play"
 msgstr "Google Play"
@@ -9305,6 +9315,11 @@ msgstr "पहले कॉल समाप्त करें, फिर स्
 #: apps/web/src/lib/calls/call-session.ts
 msgid "Hang up, then enter the code on screen."
 msgstr "कॉल समाप्त करें, फिर स्क्रीन पर कोड डालें।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Hangs up after {0} minutes at most."
+msgstr "कॉल ज़्यादा से ज़्यादा {0} मिनट बाद कट जाती है।"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
@@ -10181,6 +10196,7 @@ msgstr "Labs"
 #: apps/mobile/app/(settings)/language.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Language"
 msgstr "भाषा"
 
@@ -10866,6 +10882,11 @@ msgstr "अधिकतम आउटपुट टोकन"
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Maximum output tokens must be below the context limit."
 msgstr "अधिकतम आउटपुट टोकन कॉन्टेक्स्ट सीमा से कम होने चाहिए।"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "May share {0}"
+msgstr "बॉट “{0}” बता सकता है"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 msgid "MCP client"
@@ -15360,6 +15381,10 @@ msgstr "सहेजा जा रहा है…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "हां या ना कहें, या एक वाक्य में उत्तर दें।"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Says it is an AI assistant calling for you. The call is transcribed."
+msgstr "बॉट बताता है कि वह आपकी ओर से कॉल करने वाला AI असिस्टेंट है। कॉल का ट्रांसक्रिप्ट बनता है।"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "10 मिनट के अंदर <0>{code}</0> को <1>{address}</1> पर भेजने के लिए QR कोड स्कैन करें या {app} खोलें।"
@@ -15911,6 +15936,10 @@ msgstr "Rakazo सेट अप करें"
 #: apps/mobile/app/(settings)/messaging.tsx
 msgid "Set up server chat apps in the web or desktop app."
 msgstr "वेब या डेस्कटॉप ऐप में सर्वर चैट ऐप सेट अप करें।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sets up a phone number for your calls."
+msgstr "आपकी कॉल के लिए एक फ़ोन नंबर बनाया जाएगा।"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx

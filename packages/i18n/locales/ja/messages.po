@@ -3355,6 +3355,12 @@ msgstr "カレンダーへのサインインは一時的に利用できません
 msgid "Call"
 msgstr "通話"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Call {0} at {1}?"
+msgstr "番号 {1} の「{0}」に電話しますか？"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Call back"
 msgstr "折り返し通話"
@@ -9196,6 +9202,10 @@ msgstr "ホームへ"
 msgid "Go to bot"
 msgstr "ボットに移動"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Goal"
+msgstr "用件"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Google Play"
 msgstr "Google Play"
@@ -9305,6 +9315,11 @@ msgstr "先に通話を終了してから、画面に表示されたコードを
 #: apps/web/src/lib/calls/call-session.ts
 msgid "Hang up, then enter the code on screen."
 msgstr "通話を終了してから、画面に表示されたコードを入力してください。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Hangs up after {0} minutes at most."
+msgstr "最長{0}分で電話を切ります。"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
@@ -10181,6 +10196,7 @@ msgstr "ラボ"
 #: apps/mobile/app/(settings)/language.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Language"
 msgstr "言語"
 
@@ -10866,6 +10882,11 @@ msgstr "最大出力トークン数"
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Maximum output tokens must be below the context limit."
 msgstr "最大出力トークン数はコンテキスト上限より小さくしてください。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "May share {0}"
+msgstr "伝えてよい情報（{0}）"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 msgid "MCP client"
@@ -15360,6 +15381,10 @@ msgstr "保存中…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "「はい」か「いいえ」、または文章で答えてください。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Says it is an AI assistant calling for you. The call is transcribed."
+msgstr "AIアシスタントが代わりに電話していると伝えます。通話は文字起こしされます。"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "QR コードを読み取るか{app}を開き、10分以内に<0>{code}</0>を<1>{address}</1>に送信してください。"
@@ -15911,6 +15936,10 @@ msgstr "Rakazoをセットアップ"
 #: apps/mobile/app/(settings)/messaging.tsx
 msgid "Set up server chat apps in the web or desktop app."
 msgstr "サーバーのチャットアプリは、ウェブアプリまたはデスクトップアプリで設定してください。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sets up a phone number for your calls."
+msgstr "通話用の電話番号を新しく作成します。"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx

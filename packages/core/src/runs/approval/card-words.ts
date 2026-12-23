@@ -43,6 +43,13 @@ export const CARD_PHRASES = {
   runOnComputer: "Run on your computer?",
   useApp: "Use {0} on your computer?",
   runShell: "Allow Shell?",
+  call: "Call {0} at {1}?",
+  goal: "Goal",
+  language: "Language",
+  mayShare: "May share {0}",
+  saysAi: "Says it is an AI assistant calling for you. The call is transcribed.",
+  hangsUp: "Hangs up after {0} minutes at most.",
+  newNumber: "Sets up a phone number for your calls.",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

@@ -27,7 +27,6 @@ import {
   ClientError,
   callableNumber,
   deadlineSignal,
-  displayPhoneNumber,
   sliceWellFormed,
 } from "@rakazo/core";
 import type { HeldLease, PrismaClient, ThreadEvents } from "@rakazo/db";
@@ -143,26 +142,6 @@ export function canonicalPlaceCall(args: unknown): PlaceCallInput | { error: str
   const number = callableNumber(parsed.data.to);
   if ("error" in number) return number;
   return { ...parsed.data, to: number.number };
-}
-
-/** Lines for the approval card: who is called, what for, and what it may say. */
-export function placeCallCardSummary(
-  input: PlaceCallInput,
-  maxCallMinutes: number,
-  newLine: boolean,
-) {
-  return {
-    title: `Call ${input.name} at ${displayPhoneNumber(input.to)}?`,
-    lines: [
-      `Goal: ${input.goal}`,
-      ...(input.language ? [`Speaks ${input.language}`] : []),
-      ...input.facts.map((fact) => `May share ${fact.label}: ${fact.value}`),
-      "Says it is an AI assistant calling for you. The call is transcribed.",
-      `Hangs up after ${maxCallMinutes} minutes at most.`,
-      ...(newLine ? ["Sets up a phone number for your calls."] : []),
-    ],
-    onceOnly: true,
-  };
 }
 
 /**
