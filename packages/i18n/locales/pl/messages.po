@@ -3613,6 +3613,7 @@ msgstr "Nie odczytuje obrazów"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -5062,6 +5063,7 @@ msgstr "Skopiowano, otwórz ponownie"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6225,6 +6227,7 @@ msgid "Could not reject this bot"
 msgstr "Nie udało się odrzucić tego bota"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -7553,6 +7556,7 @@ msgstr "Domyślny zakres"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7772,6 +7776,7 @@ msgid "deleted"
 msgstr "usunięto"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7792,6 +7797,10 @@ msgstr "Usunięty bot"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Usunięto rutynę \"{name}\""
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Usunięcia tego czatu nie można cofnąć. To, co wysłano do modelu bota i do usług internetowych, może tam pozostać zgodnie z ich zasadami. Kopia zapasowa serwera zachowuje czat do czasu usunięcia tej kopii. Dane o użyciu i nazwy użytych narzędzi są zachowywane bez treści czatu."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -17553,6 +17562,10 @@ msgstr "Daj mi znać, gdy cena wymienionego produktu będzie równa mojej cenie 
 msgid "Template"
 msgstr "Szablon"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Czat tymczasowy"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Regulamin"
@@ -17993,6 +18006,10 @@ msgstr "Tej operacji nie można cofnąć."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Tej operacji nie można cofnąć."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Ten czat został usunięty lub nie jest już dostępny."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts

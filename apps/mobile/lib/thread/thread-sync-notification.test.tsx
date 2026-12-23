@@ -11,6 +11,8 @@ import type { MobileSnapshot } from "../api/mobile-types";
 import { notifyNotificationThreadOpened } from "../notifications/notification-open";
 import type { ThreadListScroll } from "./scroll/thread-list-scroll";
 import { ThreadScrollBehavior } from "./scroll/thread-scroll";
+import { useSideChatEnd } from "./side-chat-end";
+import { noteSideChat } from "./side-chat-kind";
 import type { ThreadHistory } from "./thread-history";
 import { useThreadSnapshot } from "./thread-history";
 import { useThreadSync } from "./thread-sync";
@@ -30,8 +32,9 @@ vi.mock("../api/user-error", () => ({
   errorText: (err: unknown, fallback?: string) =>
     err instanceof Error ? err.message : (fallback ?? "error"),
 }));
+const space = vi.hoisted(() => ({ current: true }));
 vi.mock("../api/verified-scope", () => ({
-  isVerifiedScopeCurrent: () => true,
+  isVerifiedScopeCurrent: () => space.current,
 }));
 vi.mock("../inbox/saved-chats", () => ({
   currentSavedChatsScope: () => null,
@@ -87,6 +90,8 @@ function mountSync(initialProps: {
   const probe = {
     history: null as unknown as ThreadHistory,
     errors: [] as Array<string | null>,
+    end: undefined as ReturnType<typeof useSideChatEnd>,
+    refresh: async (): Promise<unknown> => undefined,
     deliverLiveEvent: null as null | ((event: { type: string; seq: number }) => void),
   };
 
@@ -115,7 +120,7 @@ function mountSync(initialProps: {
     const readVisibleTarget = useRef<string | null>(null);
     const [, setExpandedPeerMarkers] = useState<ReadonlySet<string>>(() => new Set());
     const scroll = { behavior, setState: setScrollState } as unknown as ThreadListScroll;
-    useThreadSync({
+    probe.refresh = useThreadSync({
       history,
       scroll,
       botId,
@@ -134,8 +139,9 @@ function mountSync(initialProps: {
       onRefreshed: vi.fn(),
       refreshMentionBots: async () => undefined,
       markReadIfVisible: vi.fn(),
-    });
+    }).refresh;
     probe.history = history;
+    probe.end = useSideChatEnd(sideThreadId);
     return null;
   }
 
@@ -239,6 +245,35 @@ describe("notification message jump coordination", () => {
       }
     },
   );
+
+  it.each([
+    ["임시 대화", "2026-12-24T00:00:00.000Z", undefined, "elsewhere"],
+    ["종류를 모르는 대화를 메시지 알림으로 엶", undefined, "msg-1", "elsewhere"],
+    ["보통 곁가지를 메시지 알림으로 엶", null, "msg-1", undefined],
+    ["다른 공간을 고른 사이", "2026-12-24T00:00:00.000Z", undefined, undefined],
+    ["지난 메시지를 펼쳐 둔 사이", "2026-12-24T00:00:00.000Z", undefined, "elsewhere"],
+  ])("없는 대화라는 답을 끝난 것으로 본다: %s", async (label, temporaryUntil, messageId, end) => {
+    const sideThreadId = `side:${label}`;
+    if (temporaryUntil !== undefined) noteSideChat({ id: sideThreadId, temporaryUntil });
+    const { probe, render, unmount } = mountSync({ sideThreadId, messageId });
+    const missing = Object.assign(new Error("gone"), { status: 404, code: "NOT_FOUND" });
+    try {
+      if (label.endsWith("사이")) {
+        vi.mocked(rpc).mockResolvedValue(snapshot(["msg-1"]) as never);
+        await render();
+        space.current = Boolean(end);
+        probe.history.expandedHistoryThread.current = end ? sideThreadId : null;
+        vi.mocked(rpc).mockRejectedValue(missing);
+        await act(() => probe.refresh().catch(() => undefined));
+      }
+      vi.mocked(rpc).mockRejectedValue(missing);
+      await render();
+      expect(probe.end).toBe(end);
+    } finally {
+      space.current = true;
+      unmount();
+    }
+  });
 
   it("keeps an in-flight notification jump across same-chat foreground resume, but drops it on clear", async () => {
     const snap = snapshot(["msg-1", "msg-2"]);
