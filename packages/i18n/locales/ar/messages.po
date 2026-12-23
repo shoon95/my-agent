@@ -492,6 +492,10 @@ msgstr "{count, plural, one {عنصر واحد محدد} two {عنصران مح�
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {مهارة واحدة} two {مهارتان} few {# مهارات} many {# مهارة} other {# مهارة}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, one {رفض طلب واحد؟} two {رفض طلبين؟} few {رفض # طلبات؟} many {رفض # طلبًا؟} other {رفض # طلب؟}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, one {تبديل بوت واحد إلى الإعداد الافتراضي للمساحة؟} two {تبديل بوتين إلى الإعداد الافتراضي للمساحة؟} few {تبديل # بوتات إلى الإعداد الافتراضي للمساحة؟} many {تبديل # بوتًا إلى الإعداد الافتراضي للمساحة؟} other {تبديل # بوت إلى الإعداد الافتراضي للمساحة؟}}"
@@ -524,6 +528,7 @@ msgstr "عدد الأشهر: {count}"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "{count} أخرى"
@@ -1926,6 +1931,7 @@ msgstr "استخدام الذكاء الاصطناعي هذا الشهر"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -2488,6 +2494,7 @@ msgid "Approval settings…"
 msgstr "إعدادات الموافقة…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -3399,6 +3406,10 @@ msgstr "الكاميرا"
 msgid "Can edit"
 msgstr "يمكنه التعديل"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "يمكن السماح بها واحدًا تلو الآخر فقط"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3490,6 +3501,7 @@ msgstr "لا يمكن قراءة الصور"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3701,6 +3713,10 @@ msgstr "تغيير الخطة"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "تغيير الخادم"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "تغيّر بعد أن حددته"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6565,6 +6581,7 @@ msgstr "تعذّر الإيقاف"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "تعذّر إرسال الإجابة"
 
@@ -6711,6 +6728,7 @@ msgstr "تعذّر تحديث التفاعل"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "تعذّر تحديث الروتين"
 
@@ -7282,6 +7300,7 @@ msgstr "البيانات"
 msgid "Data"
 msgstr "البيانات"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -7928,6 +7947,10 @@ msgstr "الاسم المعروض"
 #: packages/i18n/src/avatar-messages.ts
 msgid "DJ"
 msgstr "DJ"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "تنفيذ مرة أخرى"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
@@ -8598,6 +8621,7 @@ msgstr "منتهي الصلاحية"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -9822,6 +9846,10 @@ msgstr "التكاملات"
 #: apps/web/src/pages/shell/bots/meeting-speech-settings.tsx
 msgid "Internal meetings"
 msgstr "الاجتماعات الداخلية"
+
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "ترجمة محادثة وجهًا لوجه"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -11843,6 +11871,7 @@ msgstr "لم يُعثر على عنوان IP للشبكة المحلية. صِل
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "لم يعد نشطًا"
 
@@ -12255,6 +12284,7 @@ msgstr "ملاحظات"
 msgid "Notes (optional)"
 msgstr "ملاحظات (اختياري)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "لا شيء بانتظارك هنا."
@@ -13149,6 +13179,11 @@ msgstr "إيقاف مؤقت"
 msgid "Pause {name}"
 msgstr "إيقاف {name} مؤقتًا"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "إيقاف كل الروتينات مؤقتًا"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14724,6 +14759,10 @@ msgstr "جارٍ الاستعادة…"
 msgid "Resume notifications"
 msgstr "استئناف الإشعارات"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "الاستئناف في تاريخ محدد"
+
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/profile.tsx
@@ -15501,6 +15540,7 @@ msgstr "الأمان والعمليات"
 msgid "Security code"
 msgstr "رمز الأمان"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -16746,6 +16786,10 @@ msgstr "بدأ متأخرًا {count} س"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "بدأ متأخرًا {count} د"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "بدأ مرة أخرى"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
@@ -18273,6 +18317,7 @@ msgstr "حاول مرة أخرى"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19717,6 +19762,10 @@ msgstr "تُرسل تسجيلاتك والنص الذي تشغّله للتفر�
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "تُرسل تسجيلاتك للتفريغ النصي، ويُرسل النص الذي تشغّله لتوليد الكلام."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "تتوقف روتيناتك في كل البوتات. المواعيد التي تمر والبريد الذي يصل إلى البوت أثناء ذلك لا يشغّلانها لاحقًا."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

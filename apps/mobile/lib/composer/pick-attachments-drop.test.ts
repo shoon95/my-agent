@@ -5,7 +5,6 @@ import type { readDroppedFiles as ReadDroppedFiles } from "./pick-attachments";
 const state = vi.hoisted(() => ({
   file: vi.fn(),
   info: vi.fn(),
-  base64: vi.fn(),
   deleted: [] as string[],
 }));
 
@@ -18,9 +17,6 @@ vi.mock("expo-file-system", () => ({
     }
     info() {
       return state.info();
-    }
-    base64() {
-      return state.base64();
     }
   },
 }));
@@ -37,8 +33,7 @@ let readDroppedFiles: typeof ReadDroppedFiles;
 
 beforeEach(async () => {
   vi.resetModules();
-  state.info.mockReset().mockReturnValue({ size: 1024 });
-  state.base64.mockReset().mockResolvedValue("aGVsbG8=");
+  state.info.mockReset().mockReturnValue({ exists: true, size: 1024 });
   state.deleted.length = 0;
   ({ readDroppedFiles } = await import("./pick-attachments"));
 });
@@ -57,7 +52,6 @@ describe("dropped file attachments", () => {
     expect(result.attachments).toHaveLength(1);
     expect(result.attachments[0]).toMatchObject({ name: "note.png", mimeType: "image/png" });
     expect(result.skipped).toEqual([]);
-    expect(state.base64).toHaveBeenCalledOnce();
   });
 
   it("rejects an oversized file without reading it", async () => {
@@ -65,16 +59,13 @@ describe("dropped file attachments", () => {
 
     expect(result.attachments).toEqual([]);
     expect(result.skipped).toEqual([{ name: "film.mp4", reason: "over 10 MiB" }]);
-    expect(state.base64).not.toHaveBeenCalled();
+    expect(state.info).not.toHaveBeenCalled();
   });
 
   it("deletes the cached copy of a file it will not attach", async () => {
     await readDroppedFiles([dropped("film.mp4", 20 * 1024 * 1024), dropped("note.png", 1024)]);
 
-    expect(state.deleted).toEqual([
-      "file:///cache/dropped/film.mp4",
-      "file:///cache/dropped/note.png",
-    ]);
+    expect(state.deleted).toEqual(["file:///cache/dropped/film.mp4"]);
   });
 
   it("rejects an unsupported file without reading it", async () => {
@@ -82,7 +73,7 @@ describe("dropped file attachments", () => {
 
     expect(result.attachments).toEqual([]);
     expect(result.skipped).toEqual([{ name: "notes.xyz", reason: "unsupported type" }]);
-    expect(state.base64).not.toHaveBeenCalled();
+    expect(state.info).not.toHaveBeenCalled();
   });
 
   it("reports uncopied oversized files with the normal size reason without reading", async () => {
@@ -93,12 +84,12 @@ describe("dropped file attachments", () => {
     );
     expect(result.attachments).toEqual([]);
     expect(result.skipped).toEqual([{ name: "huge.mov", reason: "over 1 MiB" }]);
-    expect(state.base64).not.toHaveBeenCalled();
+    expect(state.info).not.toHaveBeenCalled();
     expect(state.deleted).toEqual([]);
   });
 
   it("keeps the rest of a drop when one copy cannot be read", async () => {
-    state.base64.mockRejectedValueOnce(new Error("gone"));
+    state.info.mockReturnValueOnce({ exists: false });
 
     const result = await readDroppedFiles([dropped("gone.png", 1024), dropped("kept.png", 1024)]);
 
@@ -107,26 +98,25 @@ describe("dropped file attachments", () => {
     expect(state.deleted).toContain("file:///cache/dropped/gone.png");
   });
 
-  it("uses a data preview and reads only remaining slots", async () => {
+  it("previews the kept copy and opens only remaining slots", async () => {
     const result = await readDroppedFiles(
       [dropped("one.png", 10), dropped("two.png", 10)],
       ATTACHMENT_MAX_COUNT - 1,
     );
-    expect(result.attachments[0]?.previewUri).toBe("data:image/png;base64,aGVsbG8=");
-    expect(state.base64).toHaveBeenCalledOnce();
+    expect(result.attachments[0]?.previewUri).toBe("file:///cache/dropped/one.png");
+    expect(state.info).toHaveBeenCalledOnce();
     expect(result.skipped[0]?.reason).toBe(`max ${ATTACHMENT_MAX_COUNT} attachments`);
-    expect(state.deleted).toHaveLength(2);
+    expect(state.deleted).toEqual(["file:///cache/dropped/two.png"]);
   });
 
-  it("checks the copied file's actual size before reading", async () => {
-    state.info.mockReturnValue({ size: 20 * 1024 * 1024 });
+  it("checks the copied file's actual size", async () => {
+    state.info.mockReturnValue({ exists: true, size: 20 * 1024 * 1024 });
     const result = await readDroppedFiles([dropped("one.png", 10), dropped("two.png", 10)]);
     expect(result.attachments).toEqual([]);
     expect(result.skipped).toEqual([
       { name: "one.png", reason: "over 10 MiB" },
       { name: "two.png", reason: "over 10 MiB" },
     ]);
-    expect(state.base64).not.toHaveBeenCalled();
     expect(state.deleted).toHaveLength(2);
   });
 
@@ -137,7 +127,7 @@ describe("dropped file attachments", () => {
       { name: "extra.png", reason: `max ${ATTACHMENT_MAX_COUNT} attachments` },
       { name: "another.pdf", reason: `max ${ATTACHMENT_MAX_COUNT} attachments` },
     ]);
-    expect(state.base64).not.toHaveBeenCalled();
+    expect(state.info).not.toHaveBeenCalled();
   });
 });
 
@@ -146,13 +136,13 @@ it("uses the configured drop count and releases excess cached files", async () =
   const result = await readDroppedFiles(files, 0, 10 * 1024 * 1024, [], 8);
   expect(result.attachments).toHaveLength(8);
   expect(result.skipped).toEqual([{ name: "8.png", reason: "max 8 attachments" }]);
-  expect(state.base64).toHaveBeenCalledTimes(8);
-  expect(state.deleted).toHaveLength(9);
+  expect(state.info).toHaveBeenCalledTimes(8);
+  expect(state.deleted).toEqual(["file:///cache/dropped/8.png"]);
 });
 
 it("reports a file the native side could not copy", async () => {
   const result = await readDroppedFiles([{ name: "image", mimeType: "image/jpeg", size: 0 }]);
   expect(result.attachments).toEqual([]);
   expect(result.skipped).toEqual([{ name: "image", reason: "permission denied" }]);
-  expect(state.base64).not.toHaveBeenCalled();
+  expect(state.info).not.toHaveBeenCalled();
 });

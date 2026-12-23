@@ -240,6 +240,8 @@ export const StoredRoutineWatchStateSchema = RoutineWatchStateBase.extend({
       revision: z.number().int(),
       cursor: z.string().max(8192).nullable(),
       seen: z.array(z.string()).max(256),
+      /** When events were last read; a failed check keeps it. Absent from older servers. */
+      readAt: z.string().optional(),
     })
     .optional(),
 });

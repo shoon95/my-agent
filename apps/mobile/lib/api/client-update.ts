@@ -7,12 +7,14 @@ import {
   formatClientBuild,
   IOS_APP_STORE_URL,
   MOBILE_APP_HEADER,
+  phoneAppUserAgent,
 } from "@rakazo/contracts";
 import { requestDeadline, withAbort } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import * as Updates from "expo-updates";
 import type { AppStateStatus } from "react-native";
 import { Alert, AppState, Linking, Platform } from "react-native";
+import { phoneName } from "../devices/phone-name";
 import { androidInstallSource } from "../platform/install-source";
 import { configureClientBuild } from "./api";
 
@@ -46,6 +48,11 @@ export function clientBuildHeaders(appVersion?: string): Record<string, string> 
   return {
     ...(build && { [CLIENT_BUILD_HEADER]: formatClientBuild("mobile", build) }),
     [MOBILE_APP_HEADER]: appVersion ? `${Platform.OS}/${appVersion}` : Platform.OS,
+    "user-agent": phoneAppUserAgent(
+      appVersion,
+      phoneName(),
+      Platform.OS === "ios" ? "iOS" : "Android",
+    ),
   };
 }
 

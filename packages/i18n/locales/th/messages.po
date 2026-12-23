@@ -486,6 +486,10 @@ msgstr "{count, plural, one {เลือกแล้ว # รายการ} o
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# สกิล}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, other {ปฏิเสธ # คำขอไหม}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, other {สลับบอท # ตัวไปใช้ค่าเริ่มต้นของสเปซไหม}}"
@@ -518,6 +522,7 @@ msgstr "{count} เดือน"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "อีก {count}"
@@ -1920,6 +1925,7 @@ msgstr "การใช้งาน AI เดือนนี้"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -2482,6 +2488,7 @@ msgid "Approval settings…"
 msgstr "การตั้งค่าการอนุมัติ…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -3393,6 +3400,10 @@ msgstr "กล้อง"
 msgid "Can edit"
 msgstr "แก้ไขได้"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "อนุญาตได้ทีละรายการเท่านั้น"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3484,6 +3495,7 @@ msgstr "อ่านรูปภาพไม่ได้"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3695,6 +3707,10 @@ msgstr "เปลี่ยนแพ็กเกจ"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "เปลี่ยนเซิร์ฟเวอร์"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "มีการเปลี่ยนแปลงหลังจากที่คุณเลือก"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6559,6 +6575,7 @@ msgstr "หยุดไม่สำเร็จ"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "ส่งคำตอบไม่สำเร็จ"
 
@@ -6705,6 +6722,7 @@ msgstr "อัปเดตรีแอคชันไม่สำเร็จ"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "อัปเดตรูทีนไม่สำเร็จ"
 
@@ -7276,6 +7294,7 @@ msgstr "ข้อมูล"
 msgid "Data"
 msgstr "ข้อมูล"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -7922,6 +7941,10 @@ msgstr "ชื่อที่แสดง"
 #: packages/i18n/src/avatar-messages.ts
 msgid "DJ"
 msgstr "ดีเจ"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "ทำอีกครั้ง"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
@@ -8592,6 +8615,7 @@ msgstr "หมดอายุ"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -9816,6 +9840,10 @@ msgstr "การเชื่อมต่อ"
 #: apps/web/src/pages/shell/bots/meeting-speech-settings.tsx
 msgid "Internal meetings"
 msgstr "การประชุมภายใน"
+
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "แปลบทสนทนาแบบพบหน้า"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -11837,6 +11865,7 @@ msgstr "ไม่พบที่อยู่ IP ของเครือข่�
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "ไม่มีผลแล้ว"
 
@@ -12249,6 +12278,7 @@ msgstr "หมายเหตุ"
 msgid "Notes (optional)"
 msgstr "หมายเหตุ (ไม่บังคับ)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "ไม่มีรายการที่รอคุณอยู่ตรงนี้"
@@ -13143,6 +13173,11 @@ msgstr "หยุดชั่วคราว"
 msgid "Pause {name}"
 msgstr "หยุด {name} ชั่วคราว"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "หยุดรูทีนทั้งหมดชั่วคราว"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14718,6 +14753,10 @@ msgstr "กำลังคืนค่า…"
 msgid "Resume notifications"
 msgstr "เปิดการแจ้งเตือนอีกครั้ง"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "เริ่มต่อในวันที่กำหนด"
+
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/profile.tsx
@@ -15495,6 +15534,7 @@ msgstr "ความปลอดภัยและการปฏิบัติ
 msgid "Security code"
 msgstr "รหัสความปลอดภัย"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -16740,6 +16780,10 @@ msgstr "เริ่มล่าช้า {count} ชั่วโมง"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "เริ่มล่าช้า {count} นาที"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "เริ่มใหม่แล้ว"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
@@ -18267,6 +18311,7 @@ msgstr "ลองอีกครั้ง"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19711,6 +19756,10 @@ msgstr "เสียงที่คุณบันทึกและข้อค
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "การบันทึกเสียงจะถูกส่งเพื่อถอดเป็นข้อความ และข้อความที่เล่นจะถูกส่งเพื่อสร้างเสียงพูด"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "รูทีนของคุณในทุกบอทจะหยุด เวลาที่ผ่านไปและอีเมลที่บอทได้รับระหว่างนั้นจะไม่เริ่มรูทีนในภายหลัง"
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

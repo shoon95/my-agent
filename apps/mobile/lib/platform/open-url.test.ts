@@ -1,9 +1,16 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { openExternalUrl, openProviderPage } from "./open-url";
+import {
+  openDialer,
+  openExternalUrl,
+  openMapApp,
+  openNewCalendarEvent,
+  openProviderPage,
+} from "./open-url";
 
 const mocks = vi.hoisted(() => ({
   openURL: vi.fn(),
   openBrowserAsync: vi.fn(),
+  createEventInCalendarAsync: vi.fn(),
   platform: { OS: "ios" },
   sheet: null as null | {
     open: ReturnType<typeof vi.fn>;
@@ -12,6 +19,9 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("react-native", () => ({ Linking: { openURL: mocks.openURL }, Platform: mocks.platform }));
 vi.mock("expo-web-browser", () => ({ openBrowserAsync: mocks.openBrowserAsync }));
+vi.mock("expo-calendar/legacy", () => ({
+  createEventInCalendarAsync: mocks.createEventInCalendarAsync,
+}));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => mocks.sheet }));
 
 beforeEach(() => {
@@ -90,4 +100,36 @@ it("keeps Rakazo visible above an Android sheet and reports when it closes", asy
   mocks.sheet.open.mockResolvedValue(false);
   await expect(openProviderPage("https://auth.openai.com/codex/device")).resolves.toBe(false);
   expect(mocks.openBrowserAsync).toHaveBeenCalledWith("https://auth.openai.com/codex/device");
+});
+
+it("fills in the dialer with a phone number and nothing else", async () => {
+  await expect(openDialer("+821012345678")).resolves.toBe(true);
+  expect(mocks.openURL).toHaveBeenCalledExactlyOnceWith("tel:+821012345678");
+  for (const other of ["*21*01012345678#", "010-1234-5678", "https://example.test", "12", ""])
+    await expect(openDialer(other)).resolves.toBe(false);
+  expect(mocks.openURL).toHaveBeenCalledTimes(1);
+  mocks.openURL.mockRejectedValue(new Error("No Activity found to handle Intent"));
+  await expect(openDialer("119")).resolves.toBe(false);
+});
+
+it("shows an address in Android's map app, and says when there is none, as on iPhone", async () => {
+  mocks.platform.OS = "android";
+  await expect(openMapApp("서울 중구 A&B길 1#2")).resolves.toBe(true);
+  expect(mocks.openURL).toHaveBeenCalledExactlyOnceWith(
+    "geo:0,0?q=%EC%84%9C%EC%9A%B8%20%EC%A4%91%EA%B5%AC%20A%26B%EA%B8%B8%201%232",
+  );
+  mocks.openURL.mockRejectedValue(new Error("No Activity found to handle Intent"));
+  await expect(openMapApp("서울 중구 세종대로 110")).resolves.toBe(false);
+  mocks.platform.OS = "ios";
+  await expect(openMapApp("서울 중구 세종대로 110")).resolves.toBe(false);
+  expect(mocks.openURL).toHaveBeenCalledTimes(2);
+});
+
+it("reports whether the phone's new-event form opened", async () => {
+  const event = { title: "치과", startDate: new Date(0), endDate: new Date(1) };
+  mocks.createEventInCalendarAsync.mockResolvedValue({ action: "done" });
+  await expect(openNewCalendarEvent(event)).resolves.toBe(true);
+  expect(mocks.createEventInCalendarAsync).toHaveBeenCalledWith(event);
+  mocks.createEventInCalendarAsync.mockRejectedValue(new Error("No Activity found"));
+  await expect(openNewCalendarEvent(event)).resolves.toBe(false);
 });

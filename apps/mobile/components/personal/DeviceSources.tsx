@@ -1,19 +1,9 @@
 import { requireOptionalNativeModule } from "expo-modules-core";
-import { useEffect, useState } from "react";
-import {
-  Alert,
-  AppState,
-  Linking,
-  Platform,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { captureApiRequestContext, selectedSpaceId } from "../../lib/api/api";
+import { useEffect, useRef, useState } from "react";
+import { Alert, AppState, Platform, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { captureApiRequestContext, currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import { currentSessionGeneration } from "../../lib/api/session";
-import { ActionError, requestPersonal } from "../../lib/meetings/personal-api";
+import { ActionError, mailTimeout, requestPersonal } from "../../lib/meetings/personal-api";
 import { useMobileTokens } from "../../lib/native/native";
 import {
   getLiveNotificationSettings,
@@ -21,11 +11,16 @@ import {
 } from "../../lib/notifications/live-notifications";
 import { NativeActionButton as Button } from "../native/native-action-button";
 import { MailBrowser } from "./MailBrowser";
+import type { MailKeeper } from "./MailConnect";
+import { MailConnect } from "./MailConnect";
 
 type Source = { granted: boolean; selected: string[]; apps: { id: string; label: string }[] };
 type Native = {
   mailAlertsEnabled: (base: string, token: string) => Promise<boolean>;
   enableMailAlerts: (base: string, token: string, enable: boolean) => Promise<void>;
+  /** 이 기능이 없는 앱 빌드에서는 비밀번호를 서버에 맡기는 기존 연결을 쓴다. */
+  mailPasswordKept?: (base: string, token: string) => Promise<boolean>;
+  keepMailPassword?: (base: string, token: string, password: string) => Promise<void>;
   assistantApps: (base: string, token: string) => Promise<Source>;
   assistantSelect: (base: string, token: string, packages: string[]) => Promise<void>;
   assistantAccess: () => Promise<void>;
@@ -33,7 +28,14 @@ type Native = {
 };
 const device =
   Platform.OS === "android" ? requireOptionalNativeModule<Native>("RakazoNotifications") : null;
-type Status = { connected: boolean; last: number; busy: boolean; error: string };
+type Status = {
+  connected: boolean;
+  /** 비밀번호를 맡은 곳. 이전 서버는 보내지 않는다. */
+  keeper?: "server" | "phone" | null;
+  last: number;
+  busy: boolean;
+  error: string;
+};
 type Result = { mailbox: Status; enabled?: boolean };
 export function DeviceSources() {
   const c = useMobileTokens(),
@@ -42,10 +44,11 @@ export function DeviceSources() {
   const [push, setPush] = useState(false);
   const [automatic, setAutomatic] = useState(false);
   const [mailbox, status] = useState<Status>();
+  const [kept, setKept] = useState<boolean>();
+  // 메일 연결을 시작하고 끝낼 때마다 1씩 는다. 홀수면 연결하는 중이다.
+  const linking = useRef(0);
   const [filter, filterApps] = useState(""),
     [active, open] = useState("");
-  const [mail, address] = useState(""),
-    [password, secret] = useState("");
   const [busy, lock] = useState(false),
     [message, show] = useState("");
   const [body, write] = useState(""),
@@ -61,11 +64,17 @@ export function DeviceSources() {
   useEffect(() => {
     let mounted = true;
     const read = async () => {
+      const at = linking.current;
+      let here = false;
       // 오프라인에서도 알림을 끌 수 있도록 이 기기의 상태를 먼저 읽는다.
       try {
         if (device?.mailAlertsEnabled) {
           const enabled = await device.mailAlertsEnabled(...(await access()));
           if (mounted && current()) setPush(enabled);
+        }
+        if (device?.mailPasswordKept) {
+          here = await device.mailPasswordKept(...(await access()));
+          if (mounted && current()) setKept(here);
         }
       } catch {
         if (mounted && current()) show("이 기기의 알림 설정을 확인해 주세요.");
@@ -76,10 +85,12 @@ export function DeviceSources() {
           if (mounted && current()) set(state);
         }
         const day = await requestPersonal<Result>(generation, "today");
-        if (mounted && current()) {
-          status(day.mailbox);
-          setAutomatic(!!day.enabled);
-        }
+        // 연결하는 동안 읽은 상태는 곧 달라지므로 쓰지 않는다.
+        if (!mounted || !current() || at % 2 || at !== linking.current) return;
+        status(day.mailbox);
+        setAutomatic(!!day.enabled);
+        // 연결에 실패했거나 다른 곳에서 해제했다. 지울 버튼이 없으니 남은 비밀번호를 지운다.
+        if (here && !day.mailbox.connected && !day.mailbox.busy) await keeper?.keep("");
       } catch {
         if (mounted && current()) show("계정 연결을 다시 확인해 주세요.");
       }
@@ -106,39 +117,75 @@ export function DeviceSources() {
       lock(false);
     }
   }
-  function togglePush(enabled: boolean) {
-    if (!device?.enableMailAlerts) return;
-    void run(async () => {
-      const [base, token] = await access();
-      if (enabled) {
-        const settings = await getLiveNotificationSettings();
-        if (!current()) return;
-        await setLiveNotificationSettings(
-          { ...settings, liveConnection: true },
-          base,
-          token,
-          selectedSpaceId() ?? "",
-        );
-      }
-      if (!current()) return;
-      await device.enableMailAlerts(base, token, enabled);
-      const actual = await device.mailAlertsEnabled(base, token);
-      if (current()) setPush(actual);
-    });
+  /** 앱을 닫아도 서버 신호를 받도록 실시간 연결을 켠다. */
+  async function goLive() {
+    const [base, token] = await access();
+    const settings = await getLiveNotificationSettings();
+    if (!current()) throw Error();
+    await setLiveNotificationSettings(
+      { ...settings, liveConnection: true },
+      base,
+      token,
+      selectedSpaceId() ?? "",
+    );
   }
-  function send(data: object) {
+  async function setAlerts(enabled: boolean) {
+    if (!device?.enableMailAlerts) return;
+    if (enabled) await goLive();
+    if (!current()) return;
+    const [base, token] = await access();
+    await device.enableMailAlerts(base, token, enabled);
+    const actual = await device.mailAlertsEnabled(base, token);
+    if (current()) setPush(actual);
+  }
+  const togglePush = (enabled: boolean) => void run(() => setAlerts(enabled));
+  // 서버의 비밀번호 요청은 https 연결로만 받는다.
+  const save = currentApiBase().startsWith("https://") ? device?.keepMailPassword : undefined;
+  const keeper: MailKeeper | undefined = save && {
+    prepare: goLive,
+    keep: async (password) => {
+      await save(...(await access()), password);
+      if (current()) setKept(!!password);
+    },
+  };
+  async function connected(result: Result) {
+    if (!current()) return;
+    status(result.mailbox);
+    // 중요한 메일을 먼저 알려 주는 것이 기본이다. 켜지 못해도 메일 연결은 끝난 것이다.
+    const proactive = result.enabled ?? automatic;
+    let next = "메일 읽기를 연결했어요. 중요 메일 알림을 켤 수 있어요.";
+    if (!proactive)
+      next = "메일을 연결했어요. 오늘에서 자동 제안을 켜면 중요한 메일을 알려드릴 수 있어요.";
+    else if (keeper)
+      await setAlerts(true).then(
+        () => {
+          next = "메일을 연결했어요. 중요한 메일이 오면 알려드릴게요.";
+        },
+        () => {},
+      );
+    if (current()) show(next);
+  }
+  function send(data: { action: string; [key: string]: unknown }) {
+    const { action } = data;
     void run(async () => {
-      const result = await requestPersonal<Result>(generation, "today", data);
+      // 폰에 둔 비밀번호를 서버가 요청할 수 있어야 확인할 수 있다.
+      if (action === "checkMail" && mailbox?.keeper === "phone") await goLive();
+      const result = await requestPersonal<Result>(
+        generation,
+        "today",
+        data,
+        action === "checkMail" ? mailTimeout : undefined,
+      );
+      if (action === "disconnectMail") await keeper?.keep("");
       if (!current()) return;
       if (result.mailbox) status(result.mailbox);
       write("");
-      secret("");
       display([]);
       show(
-        (data as { action?: string }).action === "disconnectMail"
+        action === "disconnectMail"
           ? "네이버 메일 연결을 해제했어요."
-          : (data as { action?: string }).action === "attachMail"
-            ? "메일 읽기를 연결했어요. 중요 메일 알림을 켤 수 있어요."
+          : action === "checkMail"
+            ? "메일을 확인했어요."
             : "저장했어요. 오늘 → 기억에서 확인할 수 있어요.",
       );
     });
@@ -147,7 +194,6 @@ export function DeviceSources() {
     muted = [s.note, { color: c.mutedForeground }],
     field = [s.input, { color: c.foreground, borderColor: c.border }];
   function toggle(name: string) {
-    secret("");
     write("");
     show("");
     select("sms");
@@ -198,7 +244,9 @@ export function DeviceSources() {
         mailbox.connected ? (
           <View style={s.box}>
             <Text style={muted}>
-              {mailbox.error ||
+              {(mailbox.keeper === "phone" && kept === false
+                ? "앱 비밀번호가 이 폰에 없어 메일을 확인할 수 없어요. 연결한 폰을 쓰거나, 연결을 해제한 뒤 이 폰에서 다시 연결해 주세요."
+                : mailbox.error) ||
                 (mailbox.last
                   ? "최근 확인 · " + new Date(mailbox.last).toLocaleString("ko-KR")
                   : "연결됨")}
@@ -233,50 +281,15 @@ export function DeviceSources() {
             />
           </View>
         ) : (
-          <View style={s.box}>
-            <Text style={muted}>
-              IMAP 설정이 끝나면 네이버 보안설정 → 2단계 인증 → 관리에서 앱 비밀번호를 발급해 아래에
-              한 번만 입력하세요. 서버가 암호화해 저장하고 비서는 최근 메일 8건의 제목과 미리보기를
-              참고해요.
-            </Text>
-            <Button
-              label="내 폰에서 네이버 보안설정 열기"
-              fill={false}
-              prominence="secondary"
-              onPress={() =>
-                void run(() =>
-                  Linking.openURL("https://nid.naver.com/user2/help/myInfoV2?lang=ko_KR"),
-                )
-              }
-            />
-            <TextInput
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="off"
-              value={mail}
-              onChangeText={address}
-              style={field}
-              placeholder="이메일 주소"
-              placeholderTextColor={c.mutedForeground}
-            />
-            <TextInput
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="off"
-              value={password}
-              onChangeText={secret}
-              style={field}
-              placeholder="앱 비밀번호만 입력"
-              placeholderTextColor={c.mutedForeground}
-            />
-            <Button
-              label="메일 읽기 연결"
-              disabled={busy || !mail || !password}
-              onPress={() => send({ action: "attachMail", mail, password })}
-            />
-          </View>
+          <MailConnect<Result>
+            generation={generation}
+            keeper={mailbox.keeper === undefined ? undefined : keeper}
+            onBusy={(value) => {
+              linking.current += 1;
+              lock(value);
+            }}
+            onConnected={connected}
+          />
         )
       ) : null}
       {device?.assistantApps ? (

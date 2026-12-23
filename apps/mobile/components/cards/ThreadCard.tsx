@@ -1,9 +1,11 @@
 import { mobileRadius } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
+import { useContext } from "react";
 import type { StyleProp, ViewProps, ViewStyle } from "react-native";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { threadCardWidth } from "../../lib/messages/message-presentation";
 import { native, useMobileTokens } from "../../lib/native/native";
+import { AnswersHiddenContext } from "../../lib/thread/thread-read-only";
 
 type ThreadCardSizing = "thread" | "constrained" | "fill";
 type ThreadCardSurface = "fill" | "card";
@@ -57,6 +59,7 @@ export function ThreadCardActions({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
+  if (useContext(AnswersHiddenContext)) return null;
   return <View style={[styles.actions, style]}>{children}</View>;
 }
 

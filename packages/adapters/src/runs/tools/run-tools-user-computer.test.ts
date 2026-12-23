@@ -74,6 +74,7 @@ describe("userComputerGate", () => {
         prisma: { externalEffect: { findMany } },
       },
       run: { spaceId: "space-1", userId: "user-1" },
+      source: {},
     } as unknown as RunContext;
     await expect(
       userComputerGate(ctx, false, "user_computer_observe", { app: "mail" }, "ask"),

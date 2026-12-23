@@ -369,7 +369,7 @@ type MessageRow = {
   createdAt: Date;
 };
 
-async function toThreadMessages(
+export async function toThreadMessages(
   prisma: MessageDb,
   rows: MessageRow[],
   signal?: AbortSignal,

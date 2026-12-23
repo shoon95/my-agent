@@ -1,7 +1,14 @@
 import type { Routine } from "@rakazo/contracts";
-import { defaultCronPreset, draftFromRoutine, emptyRoutineDraft, routineCopy } from "@rakazo/core";
+import {
+  addDaysLocal,
+  defaultCronPreset,
+  draftFromRoutine,
+  emptyRoutineDraft,
+  localDateKey,
+  routineCopy,
+} from "@rakazo/core";
 import { describe, expect, it } from "vitest";
-import { routineDraftChanged, routineSaveRequest } from "./routine-draft";
+import { defaultRunAt, routineDraftChanged, routineSaveRequest } from "./routine-draft";
 
 const routine: Routine = {
   id: "routine-1",
@@ -354,6 +361,23 @@ describe("routineSaveRequest", () => {
     expect(routineSaveRequest({ ...opened, watch: null }, watched, "bot-1", "UTC")).toEqual({
       error: "trigger",
     });
+  });
+
+  it("turns a one-shot on for the time chosen, which must be ahead", () => {
+    const oneShot = { ...routine, active: false, crons: ["@once"] };
+    const day = localDateKey(addDaysLocal(new Date(), 1));
+    const at = new Date(2031, 0, 5, 21, 5).toISOString();
+    expect(defaultRunAt(undefined)).toEqual({ day, time: "9:00 AM" });
+    const passed = new Date(2025, 0, 5, 21, 5).toISOString();
+    expect(defaultRunAt(passed)).toEqual({ day, time: "9:05 PM" });
+    expect(defaultRunAt(at)).toEqual({ day: "2031-01-05", time: "9:05 PM" });
+    const draft = { ...draftFromRoutine(oneShot), active: true };
+    const save = (day: string) =>
+      routineSaveRequest({ ...draft, runAt: { day, time: "9:05 PM" } }, oneShot, "bot-1", "UTC");
+    expect(save("2031-01-05")).toEqual({
+      update: { routineId: oneShot.id, active: true, runAt: at },
+    });
+    expect(save("2025-01-05")).toEqual({ error: "runAt" });
   });
 
   it("never rewrites a one-shot's schedule", () => {
