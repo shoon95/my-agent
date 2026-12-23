@@ -1,8 +1,11 @@
+import { SPENDING_CURRENCIES } from "@rakazo/contracts";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { localTime, nearClockChange, zonedInstant } from "../primitives/time-zones.test-support.js";
 import {
+  defaultSpendingCurrency,
   formatMinorAmount,
+  limitInputText,
   parseLimitInput,
   parsePageAmount,
   spendingPeriodStart,
@@ -35,6 +38,18 @@ describe("parsePageAmount", () => {
     ["$0.99", 99, "usd"],
     ["€0,50", 50, "eur"],
     ["$00.99", 99, "usd"],
+    // The won has no smaller unit.
+    ["29,900원", 29_900, "krw"],
+    ["29,900 원", 29_900, "krw"],
+    ["₩29,900", 29_900, "krw"],
+    ["￦29,900", 29_900, "krw"],
+    ["KRW 29,900", 29_900, "krw"],
+    ["29900 KRW", 29_900, "krw"],
+    ["29,900KRW", 29_900, "krw"],
+    ["₩29,900원", 29_900, "krw"],
+    ["29.900원", 29_900, "krw"],
+    ["1,234,567원", 1_234_567, "krw"],
+    ["₩2,147,483,647", 2_147_483_647, "krw"],
   ])("reads %s", (text, amount, currency) => {
     expect(parsePageAmount(text)).toEqual({ amount, currency });
   });
@@ -57,6 +72,22 @@ describe("parsePageAmount", () => {
     "$.999",
     "€,500",
     "$.1,234",
+    "₩29,900.00",
+    "29.9원",
+    "₩.99",
+    "₩2,147,483,648",
+    "$20 (29,900원)",
+    // A word that contains 원, not won.
+    "회원 3",
+    "1원피스",
+    // A number word scales the number.
+    "3만원",
+    "2만 9천원",
+    "₩3만",
+    "₩3 만",
+    "KRW 3 만",
+    "₩5백만",
+    "₩3조",
   ])("refuses %j", (text) => {
     expect(parsePageAmount(text)).toBeNull();
   });
@@ -156,7 +187,21 @@ describe("parseLimitInput", () => {
     [" 75 ", 7_500],
     ["1000000", 100_000_000],
   ])("reads %j", (text, amount) => {
-    expect(parseLimitInput(text)).toBe(amount);
+    expect(parseLimitInput(text, "usd")).toBe(amount);
+  });
+
+  it.each([
+    ["50000", 50_000],
+    ["50,000", 50_000],
+    ["50.000", 50_000],
+    ["1", 1],
+    ["100,000,000", 100_000_000],
+    ["12.50", null],
+    [".5", null],
+    ["0", null],
+    ["100,000,001", null],
+  ])("reads %j in won as %s", (text, amount) => {
+    expect(parseLimitInput(text, "krw")).toBe(amount);
   });
 
   it.each([
@@ -184,14 +229,32 @@ describe("parseLimitInput", () => {
     ",50.",
     ".1,234",
   ])("refuses %j", (text) => {
-    expect(parseLimitInput(text)).toBeNull();
+    expect(parseLimitInput(text, "usd")).toBeNull();
+  });
+});
+
+describe("changing a limit", () => {
+  it.each([
+    [50_000, "krw", "50000"],
+    [20_000, "usd", "200"],
+    [1_250, "eur", "12.5"],
+  ] as const)("fills the field for %s %s with %s", (amount, currency, text) => {
+    expect(limitInputText({ amount, currency })).toBe(text);
+    expect(parseLimitInput(text, currency)).toBe(amount);
+  });
+
+  it("starts a first limit in won for a user who reads Korean", () => {
+    expect(defaultSpendingCurrency("ko")).toBe("krw");
+    expect(defaultSpendingCurrency("en")).toBe("usd");
+    expect(defaultSpendingCurrency("ja")).toBe("usd");
   });
 });
 
 describe("formatted amount properties", () => {
   const amount = fc.oneof(fc.nat(200_000), fc.nat(2_147_483_647), fc.nat(2 ** 40));
-  const currency = fc.constantFrom("usd" as const, "eur" as const, "gbp" as const, "ils" as const);
+  const currency = fc.constantFrom(...SPENDING_CURRENCIES);
   const locale = fc.constantFrom(
+    "ko-KR",
     ...["en-US", "en-GB", "en-IN", "en-AU", "en-ZA", "de-DE", "de-CH", "de-AT", "fr-FR", "fr-CA"],
     ...["es-ES", "es-MX", "it-IT", "nl-NL", "pt-BR", "sv-SE", "nb-NO", "pl-PL", "ru-RU", "tr-TR"],
     ...["he-IL", "ar-EG", "fa-IR", "hi-IN", "bn-BD", "ja-JP", "zh-CN", "vi-VN", "bg-BG", "hu-HU"],
