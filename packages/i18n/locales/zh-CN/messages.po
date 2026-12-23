@@ -11589,13 +11589,11 @@ msgstr "从不询问"
 msgid "Never used"
 msgstr "从未使用"
 
-#: apps/mobile/components/thread/unread-divider.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
-#: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "New"
-msgstr "新消息"
+msgstr "新建"
 
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "New API key"

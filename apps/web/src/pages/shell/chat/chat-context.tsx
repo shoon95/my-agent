@@ -69,8 +69,7 @@ export function UnreadDivider({ afterSeparator = false }: { afterSeparator?: boo
     >
       <span aria-hidden="true" className="h-px flex-1 bg-unread opacity-50" />
       <span className="text-label font-semibold uppercase tracking-[0.5px] text-unread">
-        <span aria-hidden="true">{t`New`}</span>
-        <span className="sr-only">{t`New messages`}</span>
+        {t`New messages`}
       </span>
       <span aria-hidden="true" className="h-px flex-1 bg-unread opacity-50" />
     </div>
