@@ -28,6 +28,7 @@ import {
   CALL_AGENT_TOOL_REPLIES,
   callAgentInstructions,
   callAgentUserMessage,
+  UNNAMED_USER,
 } from "./call-agent.prompt.js";
 import { CALL_AGENT_TOOLS } from "./call-agent.tool-definition.js";
 import { phoneCallTokenMatches } from "./phone-call-identity.js";
@@ -88,6 +89,7 @@ type LoadedCall = {
   wakePending: boolean;
   handoverUntil: Date | null;
   externalId: string | null;
+  toNumber: string;
   toLabel: string;
   goal: string;
   facts: unknown;
@@ -317,6 +319,7 @@ export class PhoneCallBridge {
           wakePending: true,
           handoverUntil: true,
           externalId: true,
+          toNumber: true,
           toLabel: true,
           goal: true,
           facts: true,
@@ -398,7 +401,7 @@ export class PhoneCallBridge {
     const owner = await runAsSystem("name the call's owner", () =>
       this.deps.prisma.user.findUnique({ where: { id: call.userId }, select: { name: true } }),
     );
-    const userName = owner?.name?.trim() || "the person I work for";
+    const userName = owner?.name?.trim() || UNNAMED_USER;
     const transcript = readPhoneCallLines(call);
     // Only a call someone has spoken on is resuming; messages sent while it rang are delivered.
     const earlier = transcript.some((line) => line.speaker !== "user") ? transcript : [];
@@ -690,6 +693,7 @@ export class PhoneCallBridge {
             {
               userName,
               toLabel: call.toLabel,
+              toNumber: call.toNumber,
               goal: call.goal,
               facts: readPhoneCallFacts(call),
               language: call.language ?? undefined,

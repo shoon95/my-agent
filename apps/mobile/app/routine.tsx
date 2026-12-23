@@ -12,21 +12,35 @@ import {
   emptyRoutineDraft,
   formatRoutineEnd,
   isOneShotRoutineCrons,
+  limitInputText,
   routineCanEnd,
+  routineCanToggle,
   routineCopy,
   routineMessagingApp,
+  routineNeedsOneShotArm,
   wallClock,
 } from "@rakazo/core";
 import { routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  BackHandler,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { useBotEmail } from "../components/bots/bot-email";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { RoutineEmailTrigger } from "../components/routines/routine-email-trigger";
 import { RoutineEndDate } from "../components/routines/routine-end-date";
+import { RoutineNewTime } from "../components/routines/routine-new-time";
 import { RoutineScheduleEditor } from "../components/routines/routine-schedule-editor";
+import { RoutineSuggestions } from "../components/routines/routine-suggestions";
+import { RoutinesPause, useRoutinePause } from "../components/routines/routines-pause";
 import {
   SettingsGroup,
   SettingsInputRow,
@@ -37,6 +51,7 @@ import {
 import { WebhookKeyButton } from "../components/thread/routine-event-row";
 import { GrowingTextInput } from "../components/ui/growing-text-input";
 import { MenuPickerMenu } from "../components/ui/menu-picker";
+import { TextFieldDialog } from "../components/ui/name-dialog";
 import { errorText } from "../lib/api/user-error";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useDateLocale } from "../lib/i18n/i18n";
@@ -46,9 +61,15 @@ import { iosAtLeast } from "../lib/native/native-controls";
 import { rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import type { RoutineWebTrigger } from "../lib/routines/routine";
-import { deviceTimeZone, routineTriggerRows, routineWebTriggers } from "../lib/routines/routine";
+import {
+  deviceTimeZone,
+  priceCheckText,
+  routineTriggerRows,
+  routineWebTriggers,
+} from "../lib/routines/routine";
 import type { MobileRoutineDraft } from "../lib/routines/routine-draft";
 import {
+  defaultRunAt,
   draftWebTriggers,
   routineDraftChanged,
   routineDraftEventTriggered,
@@ -62,19 +83,26 @@ import {
   setRoutineActive,
   useBotRoutines,
 } from "../lib/routines/routine-store";
+import { routineSuggestions, suggestedRoutineDraft } from "../lib/routines/routine-suggestions";
+import type { WatchPriceDraft } from "../lib/routines/watch-price";
+import { saveWatchPrice } from "../lib/routines/watch-price";
 
 export default function RoutineDetail() {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const sideInsets = useSideInsets();
   const tokens = useMobileTokens();
   const { t } = useLingui();
-  const { botId, botName, routineId, origin, copyOf } = useLocalSearchParams<{
+  const { botId, botName, routineId, origin, copyOf, suggestion, newTime } = useLocalSearchParams<{
     botId?: string;
     botName?: string;
     routineId?: string;
     origin?: string;
     /** A new routine that starts as a copy of this one, usually another member's. */
     copyOf?: string;
+    /** A new routine whose form starts filled in from this suggestion. */
+    suggestion?: string;
+    /** Set when its switch was turned on and it first needs a new time. */
+    newTime?: string;
   }>();
   const router = useRouter();
   const deletionContext = useMemo(() => ({ active: false }), [botId, routineId]);
@@ -94,7 +122,7 @@ export default function RoutineDetail() {
     readSinceShown,
     failedSinceShown,
   } = useBotRoutines(botId ?? "");
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<false | "edit" | "newTime">(newTime ? "newTime" : false);
   const routine = routines?.find((item) => item.id === routineId) ?? null;
   const copySource = (copyOf && routines?.find((item) => item.id === copyOf)) || null;
   const template = copySource
@@ -132,6 +160,8 @@ export default function RoutineDetail() {
           botName={botName ?? ""}
           routine={routine}
           template={template}
+          suggestion={suggestion}
+          turningOn={editing === "newTime"}
           onCancel={() => setEditing(false)}
           onSaved={(saved) => {
             if (creating) router.setParams({ routineId: saved.id });
@@ -148,7 +178,8 @@ export default function RoutineDetail() {
           routine={routine}
           editable={editable}
           showConversation={origin !== "profile"}
-          onEdit={() => setEditing(true)}
+          onEdit={() => setEditing("edit")}
+          onNewTime={() => setEditing("newTime")}
           onCopy={() =>
             router.push({
               pathname: "/routine",
@@ -161,7 +192,7 @@ export default function RoutineDetail() {
   );
 }
 
-/** What the routine does and when, with the switch first; changing it is behind Edit. */
+/** What the routine does and when, with the switch first; only a price changes outside Edit. */
 function RoutineView({
   botId,
   botName,
@@ -169,6 +200,7 @@ function RoutineView({
   editable,
   showConversation,
   onEdit,
+  onNewTime,
   onCopy,
 }: {
   botId: string;
@@ -178,6 +210,8 @@ function RoutineView({
   editable: boolean;
   showConversation: boolean;
   onEdit: () => void;
+  /** Turns on a one-time routine that needs a new time first. */
+  onNewTime: () => void;
   onCopy: () => void;
 }) {
   const tokens = useMobileTokens();
@@ -189,11 +223,17 @@ function RoutineView({
     onFailed: (cause) => Alert.alert(t`Could not run routine`, errorText(cause, t`Try again.`)),
   });
   const triggers = routineTriggerRows(routine, deviceTimeZone());
+  // A price watch's trigger, always the last one, gets its own row.
+  const maxPrice = routine.watch?.maxPrice;
+  const price = useWatchPriceDialog(botId);
   const webhookLabel = routineWebTriggers(routine).find(
     (trigger) => trigger.key === "webhookEnabled",
   )?.label;
+  const pause = useRoutinePause();
+  // The person's pause of all their routines stops only their own.
+  const pausedAll = pause?.paused && routine.runsAs?.isViewer !== false ? pause : null;
   const nextRun =
-    !routine.active || !routine.nextRunAt
+    !routine.active || pausedAll || !routine.nextRunAt
       ? null
       : routine.scheduleDelayed
         ? t`Schedule delayed`
@@ -242,17 +282,22 @@ function RoutineView({
               }),
         }}
       />
+      {pausedAll ? <RoutinesPause pause={pausedAll} /> : null}
       <SettingsGroup>
-        <SettingsSwitch
-          key="active"
-          label={t`Active`}
-          value={routine.active}
-          onChange={(active) =>
-            setRoutineActive(botId, routine, active, (cause) =>
-              Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
-            )
-          }
-        />
+        {routineCanToggle(routine) ? (
+          <SettingsSwitch
+            key="active"
+            label={t`Active`}
+            value={routine.active}
+            onChange={(active) =>
+              active && routineNeedsOneShotArm(routine, routine.crons)
+                ? onNewTime()
+                : setRoutineActive(botId, routine, active, (cause) =>
+                    Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
+                  )
+            }
+          />
+        ) : null}
         {routine.runsAs && !routine.runsAs.isViewer ? (
           <SettingsRow key="owner" title={t`Owner`} value={routine.runsAs.name} />
         ) : null}
@@ -276,7 +321,7 @@ function RoutineView({
         </Text>
       </View>
       <SettingsGroup label={t`When to run`}>
-        {triggers.map((trigger) => (
+        {(maxPrice ? triggers.slice(0, -1) : triggers).map((trigger) => (
           <SettingsRow
             key={trigger}
             title={trigger}
@@ -292,6 +337,16 @@ function RoutineView({
             }
           />
         ))}
+        {maxPrice ? (
+          <SettingsRow
+            key="price"
+            title={triggers.at(-1) ?? ""}
+            detail={priceCheckText(routine) ?? undefined}
+            chevron={editable ? "right" : undefined}
+            dimmed={price.pending}
+            onPress={editable ? () => price.open(routine) : undefined}
+          />
+        ) : null}
         {nextRun ? <SettingsRow key="next" title={t`Next run`} value={nextRun} /> : null}
         {routine.endsAt ? (
           <SettingsRow
@@ -348,8 +403,72 @@ function RoutineView({
           />
         </SettingsGroup>
       )}
+      {price.dialog}
     </>
   );
+}
+
+/**
+ * Changes only the price of a price watch. It is not part of the price's row, which goes when the
+ * watch loses its price elsewhere, so it can still say that nothing was saved.
+ */
+function useWatchPriceDialog(botId: string) {
+  const { t } = useLingui();
+  // The Android dialog's text while it is open; iOS uses the system prompt.
+  const [draft, setDraft] = useState<WatchPriceDraft | null>(null);
+  const change = useSave({
+    save: (next: WatchPriceDraft, send) => saveWatchPrice(botId, next, send),
+    onSaved: () => setDraft(null),
+    onFailed: (cause, next) => ask(next, errorText(cause, t`Could not save routine`)),
+  });
+  const titleOf = ({ shown }: WatchPriceDraft) =>
+    routineTriggerRows(shown, deviceTimeZone()).at(-1) ?? "";
+
+  /** Opens with the price typed so far, and with why it was not saved. */
+  function ask(next: WatchPriceDraft, problem?: string) {
+    if (Platform.OS !== "ios") {
+      setDraft(next);
+      return;
+    }
+    Alert.prompt(
+      titleOf(next),
+      problem,
+      [
+        { text: t`Cancel`, style: "cancel" },
+        { text: t`Save`, onPress: (text?: string) => change.run({ ...next, text: text ?? "" }) },
+      ],
+      "plain-text",
+      next.text,
+      "decimal-pad",
+    );
+  }
+
+  return {
+    pending: change.pending,
+    open: (shown: Routine) => {
+      if (change.pending || !shown.watch?.maxPrice) return;
+      change.reset();
+      ask({ shown, text: limitInputText(shown.watch.maxPrice) });
+    },
+    dialog: draft ? (
+      <TextFieldDialog
+        title={titleOf(draft)}
+        label={`${t`Amount`} (${draft.shown.watch?.maxPrice?.currency.toUpperCase()})`}
+        submitLabel={t`Save`}
+        value={draft.text}
+        error={change.error && errorText(change.error, t`Could not save routine`)}
+        saving={change.pending}
+        input={{ keyboardType: "decimal-pad", selectTextOnFocus: true }}
+        onChange={(text) => {
+          change.reset();
+          setDraft({ ...draft, text });
+        }}
+        onSubmit={(text) => change.run({ ...draft, text })}
+        // Closing does not undo a save already sent; if that one fails, the dialog comes back.
+        onClose={() => setDraft(null)}
+      />
+    ) : null,
+  };
 }
 
 /** The form for a new routine, or for one opened with Edit. Save and Cancel live in the header. */
@@ -358,6 +477,8 @@ function RoutineEditor({
   botName,
   routine,
   template,
+  suggestion,
+  turningOn,
   onCancel,
   onSaved,
   onDeleted,
@@ -367,6 +488,10 @@ function RoutineEditor({
   routine: Routine | null;
   /** For a new routine: the one it starts as a copy of. */
   template: Routine | null;
+  /** For a new routine: the ID of the suggestion that fills it in. */
+  suggestion: string | undefined;
+  /** Saving also turns the routine on, at a new time. */
+  turningOn: boolean;
   onCancel: () => void;
   onSaved: (routine: Routine) => void;
   onDeleted: () => void;
@@ -375,9 +500,15 @@ function RoutineEditor({
   const { t } = useLingui();
   // The routine as it was when Edit opened; a save sends only what changed since.
   const [base] = useState(routine);
-  const [draft, setDraft] = useState<MobileRoutineDraft>(() =>
-    base ? draftFromRoutine(base) : template ? draftFromRoutine(template) : emptyRoutineDraft(),
-  );
+  const [draft, setDraft] = useState<MobileRoutineDraft>(() => {
+    if (base && turningOn && routineNeedsOneShotArm(base, base.crons)) {
+      return { ...draftFromRoutine(base), active: true, runAt: defaultRunAt(base.onceAt) };
+    }
+    const source = base ?? template;
+    if (source) return draftFromRoutine(source);
+    const picked = routineSuggestions().find(({ id }) => id === suggestion);
+    return { ...emptyRoutineDraft(), ...(picked && suggestedRoutineDraft(picked)) };
+  });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const busy = useRef(false);
@@ -428,7 +559,9 @@ function RoutineEditor({
           ? t`Name this routine.`
           : request.error === "prompt"
             ? t`Write what this routine should do.`
-            : t`Add a trigger to run this routine.`,
+            : request.error === "runAt"
+              ? t`Run time must be in the future.`
+              : t`Add a trigger to run this routine.`,
       );
       return;
     }
@@ -585,6 +718,17 @@ function RoutineEditor({
       {saveError ? (
         <Text style={{ color: tokens.destructive, fontSize: 15 }}>{saveError}</Text>
       ) : null}
+      {draft.runAt ? (
+        <RoutineNewTime
+          value={draft.runAt}
+          passed={base?.unused?.reason === "missed" || base?.unused?.reason === "past"}
+          onChange={(runAt) => update({ runAt })}
+        />
+      ) : null}
+      {/* Gone once anything is filled in, so picking one never replaces what the person wrote. */}
+      {source || dirty ? null : (
+        <RoutineSuggestions collapsed onPick={(picked) => update(suggestedRoutineDraft(picked))} />
+      )}
       <SettingsGroup>
         <SettingsInputRow
           key="name"

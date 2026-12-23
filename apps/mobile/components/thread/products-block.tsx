@@ -10,6 +10,7 @@ import {
 import { productIllustration } from "@rakazo/chat-ui/product-art";
 import type { ProductItem } from "@rakazo/contracts";
 import {
+  priceAlertTarget,
   productLinkHref,
   productListingTarget,
   productPhotos,
@@ -34,6 +35,7 @@ import {
   View,
 } from "react-native";
 import { offerComposerText } from "../../lib/composer/composer-offer";
+import { usePriceAlert } from "../../lib/composer/price-alert";
 import { useMobileTokens } from "../../lib/native/native";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
@@ -52,7 +54,7 @@ export function ProductsBlockView({
 }: {
   items: readonly ProductItem[];
   actionProps: MessageActionProps;
-  /** The chat whose composer an item's purchase or a sold-out item's restock watch is offered to. */
+  /** The chat whose composer an item's purchase or its restock or price watch is offered to. */
   target: { botId: string } | { groupId: string };
   cart: { messageId: string; offset: number };
 }) {
@@ -71,6 +73,7 @@ export function ProductsBlockView({
         const text = restockNotifyText(item);
         if (text) offerComposerText("botId" in target ? target.botId : target.groupId, text);
       };
+  const priceAlert = usePriceAlert("botId" in target ? target.botId : target.groupId);
   const tokens = useMobileTokens();
   const { width: screenWidth } = useWindowDimensions();
   // The bot writes the photo URL, which can carry chat text to its host, so photos follow the
@@ -116,6 +119,7 @@ export function ProductsBlockView({
               width={cardWidth}
               actionProps={actionProps}
               onNotifyRestock={onNotifyRestock}
+              priceAlert={priceAlert}
               tokens={tokens}
               loads={loads}
               onFail={(src) => setFailed((current) => new Set(current).add(src))}
@@ -152,6 +156,7 @@ function ProductCard({
   width,
   actionProps,
   onNotifyRestock,
+  priceAlert,
   tokens,
   loads,
   onFail,
@@ -165,6 +170,7 @@ function ProductCard({
   width: number;
   actionProps: MessageActionProps;
   onNotifyRestock?: (item: ProductItem) => void;
+  priceAlert: ReturnType<typeof usePriceAlert>;
   tokens: ColorTokens;
   loads: (src: string) => boolean;
   onFail: (src: string) => void;
@@ -300,6 +306,16 @@ function ProductCard({
                 size="compact"
                 disabled={!onCart}
                 onPress={() => onCart?.(!inCart)}
+              />
+            )}
+            {priceAlert && priceAlertTarget(item) && (
+              <NativeActionButton
+                label={t`Price alert`}
+                accessibilityLabel={t`Price alert for ${ph({ title: item.title })}`}
+                prominence="secondary"
+                size="compact"
+                disabled={priceAlert.pending}
+                onPress={() => priceAlert.run(item)}
               />
             )}
           </View>

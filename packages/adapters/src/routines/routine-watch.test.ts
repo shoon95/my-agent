@@ -240,6 +240,7 @@ describe("tickRoutineWatch", () => {
     };
     const deps = {
       prisma: {
+        spaceMember: { findUnique: vi.fn(async () => null) },
         routine: { updateMany },
         space: {
           findFirst: vi.fn(async () => null),

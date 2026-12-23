@@ -146,6 +146,9 @@ it("connects the provider picked from the ones the server describes", async () =
   await click(button("Connect"));
   const select = host.querySelector<HTMLElement>('[role="combobox"]')!;
   expect(select.textContent).toBe("Notes");
+  expect(host.textContent).toContain(
+    "What you say in chats is saved there, which may include your health or religion.",
+  );
   expect(input("API key")).toBeDefined();
 
   await act(async () => select.click());

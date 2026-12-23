@@ -1,7 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import type { SpendingCurrency, SpendingLimit, SpendingPeriod } from "@rakazo/contracts";
 import { SPENDING_CURRENCIES } from "@rakazo/contracts";
-import { formatMinorAmount, parseLimitInput } from "@rakazo/core";
+import {
+  defaultSpendingCurrency,
+  formatMinorAmount,
+  limitInputText,
+  parseLimitInput,
+  spendingLimitSave,
+} from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -64,14 +70,15 @@ export default function SpendingLimitSettings() {
       void queryClient.resetQueries({ queryKey, exact: true });
   };
   // The Android field's text while it is open; iOS uses the system prompt.
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ text: string; currency: SpendingCurrency } | null>(null);
 
   const limit = status?.limit ?? null;
+  const currency = limit?.currency ?? defaultSpendingCurrency(locale);
 
   const change = useSave({
     target: ACCOUNT_SETTINGS,
     save: async (next: SpendingLimit | null, send) => {
-      const saved = await send("spendingLimit/set", { limit: next });
+      const saved = await send("spendingLimit/set", spendingLimitSave(next));
       // A read that started before the change never puts back what it replaced.
       await writeSaved(queryClient, statusRead.queryKey, () => saved);
     },
@@ -81,27 +88,28 @@ export default function SpendingLimitSettings() {
   const pending = change.pending;
   const save = change.run;
 
-  function saveAmount(text: string) {
-    const amount = parseLimitInput(text);
+  function saveAmount(text: string, currency: SpendingCurrency) {
+    const amount = parseLimitInput(text, currency);
     if (amount === null) {
       Alert.alert(t`Enter an amount`);
       return;
     }
-    save({ amount, currency: limit?.currency ?? "usd", period: limit?.period ?? "month" });
+    save({ amount, currency, period: limit?.period ?? "month" });
   }
 
-  function askAmount() {
-    const current = limit ? String(limit.amount / 100) : "";
+  // Another currency asks for its own amount: 50,000 won kept as 50,000 dollars would lift the limit.
+  function askAmount(currency: SpendingCurrency) {
+    const current = limit?.currency === currency ? limitInputText(limit) : "";
     if (Platform.OS !== "ios") {
-      setDraft(current);
+      setDraft({ text: current, currency });
       return;
     }
     Alert.prompt(
-      t`Spending limit`,
+      amountTitle(currency),
       undefined,
       [
         { text: t`Cancel`, style: "cancel" },
-        { text: t`Save`, onPress: (entered?: string) => saveAmount(entered ?? "") },
+        { text: t`Save`, onPress: (entered?: string) => saveAmount(entered ?? "", currency) },
       ],
       "plain-text",
       current,
@@ -109,6 +117,8 @@ export default function SpendingLimitSettings() {
     );
   }
 
+  const amountTitle = (currency: SpendingCurrency) =>
+    `${t`Spending limit`} (${currency.toUpperCase()})`;
   const periods: Array<{ key: SpendingPeriod; label: string }> = [
     { key: "day", label: t`Daily` },
     { key: "week", label: t`Weekly` },
@@ -169,7 +179,7 @@ export default function SpendingLimitSettings() {
               accessibilityRole="button"
               detail={limit ? spendingSpentSummary(locale, status.spent, limit) : undefined}
               dimmed={pending}
-              onPress={askAmount}
+              onPress={() => askAmount(currency)}
               title={t`Amount`}
               value={
                 limit
@@ -177,11 +187,9 @@ export default function SpendingLimitSettings() {
                   : t`None`
               }
             />
-            {limit
-              ? chooser(t`Currency`, limit.currency, currencies, (key) =>
-                  save({ ...limit, currency: key as SpendingCurrency }),
-                )
-              : null}
+            {chooser(t`Currency`, currency, currencies, (key) => {
+              if (key !== limit?.currency) askAmount(key as SpendingCurrency);
+            })}
             {limit
               ? chooser(t`Resets`, limit.period, periods, (key) =>
                   save({ ...limit, period: key as SpendingPeriod }),
@@ -217,15 +225,15 @@ export default function SpendingLimitSettings() {
       </ScrollView>
       {draft !== null ? (
         <TextFieldDialog
-          title={t`Spending limit`}
+          title={amountTitle(draft.currency)}
           label={t`Amount`}
           submitLabel={t`Save`}
-          value={draft}
+          value={draft.text}
           error={null}
           saving={pending}
           input={{ keyboardType: "decimal-pad", autoFocus: true }}
-          onChange={setDraft}
-          onSubmit={saveAmount}
+          onChange={(text) => setDraft({ ...draft, text })}
+          onSubmit={(text) => saveAmount(text, draft.currency)}
           onClose={() => setDraft(null)}
         />
       ) : null}

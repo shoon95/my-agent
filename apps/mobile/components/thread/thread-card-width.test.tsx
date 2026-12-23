@@ -4,7 +4,7 @@ import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
 import { joinWords, say, separateAskAnswers } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
+import { deferred, flush } from "@rakazo/core/test-async";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
@@ -180,6 +180,7 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   MarkdownLongPressContext: createContext(undefined),
   ChatMarkdown: ({ children }: { children: string }) => <p>{children}</p>,
   withBlockMentions: <T,>(blocks: T) => blocks,
+  markdownCodeBlocks: () => [],
   useNativeLinkConfirm: () => linkConfirm,
   useLinkFavicon: () => ({ icon: null, unusable: () => undefined }),
   // Most cases read as someone who turned on loading web images.
@@ -188,6 +189,11 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   markRemoteImageLoaded: (href: string) => loadedImages.add(href),
 }));
 
+vi.mock("expo-clipboard", () => ({}));
+vi.mock("../messages/message-action-menu", () => ({ presentMessageMenu: vi.fn() }));
+vi.mock("../messages/message-context-menu", () => ({
+  MessageContextMenu: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("../messages/message-caption", () => ({
   MessageCaption: ({ text }: { text: string }) => <span>{text}</span>,
 }));
@@ -198,16 +204,19 @@ vi.mock("../native/native-symbol", () => ({
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({
     label,
+    accessibilityLabel,
     onPress,
     disabled,
     selected,
   }: {
     label: string;
+    accessibilityLabel?: string;
     onPress?: () => void;
     disabled?: boolean;
     selected?: boolean;
   }) => (
     <button
+      aria-label={accessibilityLabel}
       type="button"
       onClick={onPress}
       disabled={disabled}
@@ -269,11 +278,12 @@ import { RemoteImagesContext } from "@rakazo/chat-ui/native";
 import { rpc } from "../../lib/api/api";
 import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
-import { queryClient, refreshRpcQueries } from "../../lib/query/query";
+import { queryClient, refreshRpcQueries, rpcQuery } from "../../lib/query/query";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
 import { PendingApprovalsScreen } from "../inbox/pending-approvals";
 import { MessageBubble } from "./message-bubble";
+import { MessageRow } from "./message-row";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
@@ -281,6 +291,7 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
   return (
     <MessageBubble
       botId="bot-1"
+      approvalTarget={props.groupId ? { groupId: props.groupId } : { botId: "bot-1" }}
       bots={[]}
       showBotSenderName={false}
       canAnswer={false}
@@ -292,6 +303,40 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
       onPreviewImage={() => undefined}
       onOpenPeerChat={() => undefined}
       actionProps={{}}
+      {...props}
+    />
+  );
+}
+
+type RowProps = ComponentProps<typeof MessageRow>;
+
+function Row(props: Partial<RowProps> & Pick<RowProps, "message">) {
+  return (
+    <MessageRow
+      actions={{} as RowProps["actions"]}
+      botId="bot-1"
+      bubbleBotId="bot-1"
+      sideThreadId={undefined}
+      showBotSenderName={false}
+      bots={[]}
+      readOnly={false}
+      onCall={false}
+      canAnswer
+      canDismiss={false}
+      viewerId="me"
+      highlighted={false}
+      separator={false}
+      headerAdjacent={false}
+      unreadDivider={false}
+      markedUnread={false}
+      replyAuthor=""
+      waitingForUser={false}
+      inGroup={false}
+      columnWidth={393}
+      enableJump={false}
+      index={0}
+      selecting={false}
+      selected={false}
       {...props}
     />
   );
@@ -709,9 +754,9 @@ describe("thread cards", () => {
     );
     act(() => book!.click());
     stop();
-    expect(offered).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("May 12–15, two guests"),
-    );
+    expect(offered).toHaveBeenCalledExactlyOnceWith({
+      text: expect.stringContaining("May 12–15, two guests"),
+    });
     expect(linkConfirm).not.toHaveBeenCalled();
   });
 
@@ -743,9 +788,9 @@ describe("thread cards", () => {
     expect(watch?.closest('[role="link"]')).toBeNull();
     act(() => watch!.click());
     stop();
-    expect(offered).toHaveBeenCalledExactlyOnceWith(
-      'Notify me when "Kettle" (Matte black) is back in stock: https://shop.example.test/kettle',
-    );
+    expect(offered).toHaveBeenCalledExactlyOnceWith({
+      text: 'Notify me when "Kettle" (Matte black) is back in stock: https://shop.example.test/kettle',
+    });
     expect(linkConfirm).not.toHaveBeenCalled();
   });
 
@@ -759,6 +804,93 @@ describe("thread cards", () => {
     );
     expect(container.textContent).toContain("Out of stock");
     expect(container.textContent).not.toContain("Notify me");
+  });
+
+  describe("a price alert", () => {
+    const kettle = { title: "Kettle", href: "https://shop.example.test/kettle", images: [] };
+    const onSale: MessageBlock = { kind: "products", items: [kettle] };
+    const hotel: MessageBlock = { kind: "products", items: [{ ...kettle, isHotel: true }] };
+    const me = () => rpcQuery("me").queryKey;
+    const button = () =>
+      [...container.querySelectorAll("button")].find((each) => each.textContent === "Price alert");
+    const offered = vi.fn();
+    let stop: () => void;
+
+    beforeEach(() => {
+      i18n.load("en", {});
+      i18n.activate("en");
+      offered.mockReset();
+      vi.mocked(Alert.alert).mockReset();
+      vi.mocked(rpc).mockReset();
+      stop = subscribeComposerOffer("bot-1", offered);
+      queryClient.setQueryData(me(), { priceWatchEnabled: true } as never);
+    });
+    afterEach(() => {
+      stop();
+      queryClient.clear();
+      vi.mocked(rpc)
+        .mockReset()
+        .mockResolvedValue({ ok: true } as never);
+    });
+
+    it("leaves one request to finish in the composer for two taps", async () => {
+      vi.mocked(rpc).mockResolvedValue({ priceWatchEnabled: true } as never);
+      renderBlocks([onSale]);
+      expect(button()?.closest('[role="link"]')).toBeNull();
+      expect(button()?.getAttribute("aria-label")).toBe("Price alert for Kettle");
+      await act(async () => {
+        button()!.click();
+        button()!.click();
+      });
+      expect(offered).toHaveBeenCalledExactlyOnceWith({
+        text: expect.stringMatching(/shop\.example\.test\/kettle"[\s\S]*\nTarget price: $/),
+        unfinished: true,
+      });
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(button()).toBeDefined();
+    });
+
+    it.each([
+      ["goes when the server was put back", async () => ({}), "can't watch prices yet", false],
+      ["stays when offline", () => Promise.reject(new Error("Offline")), "Offline", true],
+    ])("asks nothing of the bot, says why and %s", async (_, answer, why, stays) => {
+      vi.mocked(rpc).mockImplementation(answer as never);
+      renderBlocks([onSale]);
+      await act(async () => button()!.click());
+      expect(offered).not.toHaveBeenCalled();
+      expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(
+        "Price alert",
+        expect.stringContaining(why),
+      );
+      expect(Boolean(button())).toBe(stays);
+    });
+
+    it("is there only while the server says it can, for an item on sale the reader can ask about", async () => {
+      queryClient.clear();
+      renderBlocks([onSale]);
+      expect(button()).toBeUndefined();
+      const answer = (value: object) =>
+        act(async () => {
+          queryClient.setQueryData(me(), value as never);
+          await flush();
+        });
+      await answer({ priceWatchEnabled: true });
+      expect(button()).toBeDefined();
+      renderBlocks([soldOut, hotel]);
+      expect(button()).toBeUndefined();
+      act(() =>
+        root.render(
+          <ThreadReadOnlyContext.Provider value={true}>
+            <Bubble message={{ id: "message-1", role: "bot", blocks: [onSale] }} />
+          </ThreadReadOnlyContext.Provider>,
+        ),
+      );
+      expect(button()).toBeUndefined();
+      renderBlocks([onSale]);
+      expect(button()).toBeDefined();
+      await answer({});
+      expect(button()).toBeUndefined();
+    });
   });
 
   it("tries the next photo when one fails, then the store's letter", () => {
@@ -1206,15 +1338,17 @@ describe("thread cards", () => {
       act(() => root.render(<Bubble botId="bot-1" bots={[]} message={message} actionProps={{}} />));
     show(helper("subagent:live", "running"));
     expect(stopButton()).toBeUndefined();
-    show(helper("card-1", "running"));
-    act(() => stopButton()?.click());
-    await vi.waitFor(() =>
-      expect(rpc).toHaveBeenCalledExactlyOnceWith(
-        "threads/stopHelper",
-        { botId: "bot-1", messageId: "card-1" },
-        expect.anything(),
-      ),
-    );
+    const running = helper("card-1", "running");
+    // The helper answers to the chat its card is in, which is not always the bot's own.
+    for (const chat of [{}, { sideThreadId: "side-1" }, { groupId: "group-1" }]) {
+      act(() => root.render(<Row key={JSON.stringify(chat)} message={running} {...chat} />));
+      act(() => stopButton()?.click());
+      const target = "groupId" in chat ? chat : { botId: "bot-1", ...chat };
+      const body = { ...target, messageId: "card-1" };
+      await vi.waitFor(() =>
+        expect(rpc).toHaveBeenLastCalledWith("threads/stopHelper", body, expect.anything()),
+      );
+    }
     show(helper("card-1", "failed", "stopped"));
     expect(container.textContent).toContain("Stopped");
     expect(container.textContent).not.toContain("Failed");
@@ -1231,6 +1365,11 @@ describe("thread cards", () => {
     expired: true,
     expiredFor: "me",
   };
+  const question = {
+    kind: "tool_question",
+    status: "pending",
+    question: { source: "Mail", message: "Send it?", fields: [] },
+  };
   const side = { botId: "bot-1", sideThreadId: "side-1" };
   it.each([
     ["threads/redoApproval", side, missed, { text: "Do it again" }],
@@ -1244,6 +1383,26 @@ describe("thread cards", () => {
     const body = { ...target, messageId: "card-1", ...input };
     await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
   });
+
+  it.each([
+    ["threads/redoApproval", missed, { text: "Do it again" }],
+    ["threads/answer", draft, sent],
+    ["threads/answerToolQuestion", question, { action: "accept", values: {} }],
+  ])(
+    "sends a card's button in a side chat with %s, to the side chat",
+    async (path, block, input) => {
+      const message = {
+        id: "card-1",
+        role: "bot",
+        runId: "run-1",
+        blocks: [block],
+      } as MobileMessage;
+      act(() => root.render(<Row message={message} sideThreadId="side-1" />));
+      act(() => container.querySelector("button")?.click());
+      const body = { ...side, messageId: "card-1", ...input };
+      await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
+    },
+  );
 
   it("ignores a tap meant for the approval that just left, answered here or elsewhere", async () => {
     vi.useFakeTimers();

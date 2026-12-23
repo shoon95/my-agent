@@ -1,4 +1,4 @@
-import type { AdapterContext } from "@rakazo/adapter-kit";
+import type { AdapterContext, MemorySource } from "@rakazo/adapter-kit";
 import { MemoryRevisionConflictError } from "@rakazo/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
 import { MarkdownMemoryStore } from "./index.js";
@@ -10,6 +10,8 @@ const context: AdapterContext = {
   userId: "user-1",
   signal: new AbortController().signal,
 };
+
+const source: MemorySource = { kind: "person" };
 
 describe("memory store contract shape", () => {
   it("reads the most recently updated documents first", async () => {
@@ -47,7 +49,7 @@ describe("memory store contract shape", () => {
     const store = new MarkdownMemoryStore({ memoryDocument: { deleteMany } } as never);
     await expect(
       store.remove(
-        { id: "memory-9", scope: "bot", botId: "bot-1", path: "projects/retired.md" },
+        { id: "memory-9", scope: "bot", botId: "bot-1", path: "projects/retired.md", source },
         context,
       ),
     ).resolves.toEqual({ removed: true });
@@ -66,7 +68,7 @@ describe("memory store contract shape", () => {
     const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
     const store = new MarkdownMemoryStore({ memoryDocument: { deleteMany } } as never);
     await expect(
-      store.remove({ id: "missing", scope: "user", path: "projects/retired.md" }, context),
+      store.remove({ id: "missing", scope: "user", path: "projects/retired.md", source }, context),
     ).resolves.toEqual({ removed: false });
     expect(deleteMany).toHaveBeenCalledWith({
       where: {
@@ -91,7 +93,7 @@ describe("saving over a newer revision", () => {
   it("refuses with a revision conflict the caller can recognise", async () => {
     await expect(
       store(3).commit(
-        { scope: "user", path: "facts.md", content: "new", expectedRevision: 2 },
+        { scope: "user", path: "facts.md", content: "new", expectedRevision: 2, source },
         context,
       ),
     ).rejects.toBeInstanceOf(MemoryRevisionConflictError);

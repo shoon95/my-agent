@@ -86,6 +86,7 @@ async function addToBotMemory(
           path: MEMORY_INDEX_PATH,
           content: edit.content,
           expectedRevision: existing?.revision ?? 0,
+          source: { kind: "person" },
         },
         context,
       );

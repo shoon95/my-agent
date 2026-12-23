@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lockMcpOAuthMaterial, mcpToolName, persistPreparedSecret } from "@rakazo/adapters";
 import type { Actor, McpServer, McpServerAccountInput, RpcInput } from "@rakazo/contracts";
 import {
@@ -11,6 +11,8 @@ import {
   customMcpServerInput,
   deriveMcpSlug,
   MCP_PRESET_CONNECTOR_ID,
+  mcpAccountLabel,
+  mcpAccountName,
   mcpPresetForBlock,
   normalizeMcpEndpoint,
 } from "@rakazo/core";
@@ -21,11 +23,9 @@ import {
   appendEventInTransaction,
   assertMcpConnectionAllowed,
   assertMcpOrganizationPolicy,
-  assertNameFreeWhereAvailable,
   assertThreadVisible,
   changeMessageBlocks,
   IsolationError,
-  isUniqueViolation,
   lockOwner,
   lockSpacePolicy,
   mcpServerIn,
@@ -118,13 +118,13 @@ const shortHash = (value: string, length: number) =>
   createHash("sha256").update(value).digest("hex").slice(0, length);
 
 /** The parent's slug shortened to make room for the label's, so the two never collide; once
- * shortened it keeps a hash of the whole, so parents alike only at the start stay apart. A label
- * with no Latin letters or digits gets a hash of itself, so the same label always gives the same
- * slug and a second account of that name is refused. */
-export function accountSlug(parentSlug: string, label: string): string {
-  const own = /[a-z0-9]/i.test(label)
-    ? deriveMcpSlug(label).slice(0, 40)
-    : `account-${shortHash(label.trim().normalize("NFKC").toLowerCase(), 10)}`;
+ * shortened it keeps a hash of the whole, so parents alike only at the start stay apart.
+ * `unique`는 계정마다 새로 만든다. 승인 규칙은 도구 이름으로 저장되어 계정을 해제해도 남으므로,
+ * 같은 이름으로 다시 더한 계정이 예전 계정의 "항상 허용"을 이어받지 않게 한다. */
+export function accountSlug(parentSlug: string, label: string, unique: string): string {
+  // 도구 이름은 로그와 알림에 나가므로 메일 주소는 글자로 남기지 않는다.
+  const readable = /[a-z0-9]/i.test(label) && !label.includes("@");
+  const own = `${readable ? deriveMcpSlug(label).slice(0, 31) : "account"}-${unique}`;
   const room = 63 - own.length;
   const parent =
     parentSlug.length > room
@@ -132,6 +132,10 @@ export function accountSlug(parentSlug: string, label: string): string {
       : parentSlug;
   return `${parent}-${own}`;
 }
+
+/** 사람이 계정을 구분하는 이름. 같은 서비스의 두 계정이 이 이름까지 같으면 구분할 수 없다. */
+const accountKey = (server: { name: string; endpoint: string | null }) =>
+  (mcpAccountLabel(server) ?? server.name).normalize("NFKC").trim().toLowerCase();
 
 /** The member's approval rules for the parent's tools, in every Space and account-wide, also
  * cover the account's tools of the same name, so a confirmation they asked for still applies.
@@ -212,10 +216,11 @@ export function mcpServerAccountRoutes(ctx: RouterContext) {
       (!input.expectedEndpoint ||
         normalizeMcpEndpoint(server.endpoint) === normalizeMcpEndpoint(input.expectedEndpoint));
     if (!matchesExpected(parent)) throw new ClientError("CONFLICT", ACCOUNT_ADDRESS_CHANGED);
+    const unique = randomUUID().slice(0, 8);
     const accountConfig = (server: typeof parent, label: string) =>
       McpServerConfigInput.parse({
-        slug: accountSlug(server.slug, label),
-        name: `${server.name.slice(0, 117 - label.length).trim()} (${label})`,
+        slug: accountSlug(server.slug, label, unique),
+        name: mcpAccountName(server, label),
         description: server.description,
         transport: server.transport,
         endpoint: server.endpoint,
@@ -259,32 +264,26 @@ export function mcpServerAccountRoutes(ctx: RouterContext) {
                   ? ACCOUNT_ADDRESS_CHANGED
                   : "This MCP server changed. Try again.",
               );
+            const { endpoint } = current;
+            const visible = await tx.mcpServer.findMany({
+              where: personalOrOrganizationItemIn(actor),
+              select: { name: true, endpoint: true },
+            });
+            const names = new Set(
+              visible
+                .filter(
+                  (row) => normalizeMcpEndpoint(row.endpoint) === normalizeMcpEndpoint(endpoint),
+                )
+                .map(accountKey),
+            );
+            const taken = (label: string) =>
+              names.has(accountKey({ name: mcpAccountName(current, label), endpoint }));
             let label = input.name;
             if (label === null) {
-              const visible = await tx.mcpServer.findMany({
-                where: personalOrOrganizationItemIn(actor),
-                select: { slug: true },
-              });
-              const taken = new Set(visible.map((row) => row.slug));
-              for (let number = 2; ; number++) {
-                const slug = accountSlug(current.slug, String(number));
-                if (taken.has(slug)) continue;
-                // A server in another Space can also overlap this account's availability.
-                try {
-                  await assertNameFreeWhereAvailable(
-                    tx,
-                    "mcpServer",
-                    actor,
-                    slug,
-                    spaceAvailability(current),
-                  );
-                  label = String(number);
-                  break;
-                } catch (error) {
-                  if (!(error instanceof NameTakenError)) throw error;
-                }
-              }
-            }
+              let number = 2;
+              while (taken(String(number))) number++;
+              label = String(number);
+            } else if (taken(label)) throw new NameTakenError("mcpServer");
             const row = await insertMcpServer(tx, actor, accountConfig(current, label), stored, {
               // The account is where its parent is and keeps the parent's bots and tool limits.
               availability: spaceAvailability(current),
@@ -320,12 +319,7 @@ export function mcpServerAccountRoutes(ctx: RouterContext) {
           },
           input.card ? THREAD_LOCK_TRANSACTION_OPTIONS : undefined,
         ),
-    ).catch((error: unknown) => {
-      // The slug comes from the name, so this account's name is already taken.
-      if (isUniqueViolation(error))
-        throw new ClientError("CONFLICT", "An MCP server with that name already exists.");
-      throw error;
-    });
+    );
     signalCapabilitiesChange(deps.prisma, deps.events, actor.spaceId);
     if (event && input.card)
       await bestEffort("notify account card", deps.events.notify(input.card.threadId, event.seq));

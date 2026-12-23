@@ -186,6 +186,7 @@ describePostgres("shared space content (PostgreSQL)", () => {
           botId: chef.id,
           path: "pantry.md",
           content: "Out of basil",
+          source: { kind: "person" },
         },
         {
           operationId: "fixture",

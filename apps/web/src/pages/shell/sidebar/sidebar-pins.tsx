@@ -16,6 +16,12 @@ import type { SpaceQueries } from "../../../lib/query/query";
 import { queryClient } from "../../../lib/query/query";
 import type { RpcClient } from "../../../lib/query/rpc";
 
+/** A row above the chats, or its icon in the narrow sidebar. */
+export const sidebarRowClass = (mini: boolean) =>
+  mini
+    ? "mx-auto flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+    : "flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-body text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
+
 function pinLabel(pin: SidebarPin): string {
   if (pin.page) return pin.page.title;
   if (pin.collection) return pin.collection.name;
@@ -178,11 +184,7 @@ export function SidebarPins({
                   }}
                   onClick={() => onOpen(pin)}
                   aria-label={mini ? label : undefined}
-                  className={
-                    mini
-                      ? "mx-auto flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
-                      : `flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-start text-body text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring ${isDropTarget ? "bg-sidebar-accent" : ""}`
-                  }
+                  className={`${sidebarRowClass(mini)} ${isDropTarget && !mini ? "bg-sidebar-accent" : ""}`}
                 />
               }
             >

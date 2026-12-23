@@ -1,4 +1,7 @@
+import "./core-helpers.test";
 import "./mail-browser.test";
+import "./naver-connect.test";
+import "./signed-out.test";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -1112,6 +1115,20 @@ test("private signals are bounded, deduplicated and distinct from permanent pref
   planAction(b, { action: "memory", text: "다른 선호" });
   assert.equal(chiefContext(a).saved[0].body, "회의 전 30분 준비");
   assert.equal(chiefContext(b).saved[0].body, "다른 선호");
+  for (const text of [
+    "현관 비밀번호: 2580*",
+    "주민번호 000101-3000008",
+    "API key: 9f8e7d6c5b4a39281706",
+  ])
+    assert.throws(
+      () => planAction(a, { action: "memory", text }),
+      (error: Error) =>
+        /보관함/.test(error.message) &&
+        !/2580|3000008|9f8e/.test(error.message),
+    );
+  planAction(b, { action: "memory", text: "여권번호 M12345678" });
+  assert.equal(chiefContext(a).saved.length, 1);
+  assert.equal(chiefContext(b).saved.length, 2);
   planAction(a, { action: "linkChief", enabled: false });
   assert.equal(dashboard(a).linkChief, false);
   assert.equal(dashboard(b).linkChief, true);
@@ -1260,7 +1277,11 @@ test("mail preview has no password in SQLite and disconnect fences in-flight imp
     assert.fail("소유자 등록 전에는 메일을 읽으면 안 됩니다."),
   );
   await assert.rejects(
-    unboundMailbox.check({ action: "attachMail", mail: "example@naver.com", password: "mockPassword" }),
+    unboundMailbox.check({
+      action: "attachMail",
+      mail: "example@naver.com",
+      password: "mockPassword",
+    }),
     /소유자 연결/,
   );
   assert.equal(unboundMailbox.status().connected, false);
@@ -1330,6 +1351,11 @@ test("prepared materials, suggestions and follow-up ideas are saved together wit
 });
 
 test("scheduled assessment includes fresh mail on the first pass even with an overlapping tick", async (t) => {
+  // 9, 13, 17, 21시 직전에는 맨 아래 확인이 다음 정기 확인을 실제로 돌린다.
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-22T10:00:00+09:00"),
+  });
   const db = new Store(":memory:"),
     dir = mkdtempSync("/tmp/mail-review-");
   t.after(() => {
