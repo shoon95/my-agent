@@ -308,15 +308,13 @@ export function accountRoutes(ctx: RouterContext) {
         // A feature the deployment turns on is not the account's choice, so it is not saved with it.
         const deploymentLabs = deps.env?.deploymentLabs ?? [];
         const computeNextLabs = (currentLabs: readonly string[]) => {
-          if (input.labToggle !== undefined) {
-            const { feature, enabled } = input.labToggle;
-            return toggleStoredLab(
-              currentLabs,
-              feature,
-              enabled && !deploymentLabs.includes(feature),
-            );
-          }
-          return undefined;
+          if (!input.labToggle) return undefined;
+          const { feature, enabled } = input.labToggle;
+          return toggleStoredLab(
+            currentLabs,
+            feature,
+            enabled && !deploymentLabs.includes(feature),
+          );
         };
         const updatingLabs = input.labToggle !== undefined;
         const dismissChangelogIds = input.dismissChangelogIds;

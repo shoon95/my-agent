@@ -1,3 +1,4 @@
+import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { describe, expect, it } from "vitest";
 import { McpEventRequestError } from "../../mcp/events/event-protocol.js";
 import { calendarAnswer } from "../../personal-calendar/run-calendar-tool.js";
@@ -85,8 +86,6 @@ describe("resultIsOwnWork", () => {
     ["redirects", `echo ${"> ".repeat(50_000)}`],
     ["quotes", `echo ${"'a' ".repeat(50_000)}`],
   ])("reads a command made of many %s without stalling the server", (_, command) => {
-    const started = performance.now();
-    resultIsOwnWork("shell", { command });
-    expect(performance.now() - started).toBeLessThan(1000);
+    expectLinearTime(() => resultIsOwnWork("shell", { command }));
   });
 });

@@ -75,17 +75,9 @@ export function confirmSpawnedBotName(confirmName: string, botName: string) {
 }
 
 export async function spawnBot(
-  deps: {
-    prisma: PrismaClient;
-    jobs: JobPublisher;
-  },
+  deps: { prisma: PrismaClient; jobs: JobPublisher },
   input: {
-    spawnedBy: {
-      id: string;
-      name: string;
-      spaceId: string;
-      userId: string;
-    };
+    spawnedBy: { id: string; name: string; spaceId: string; userId: string };
     runId: string;
     name: string;
     description?: string;
