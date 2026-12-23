@@ -6,7 +6,7 @@ import {
   GROUP_MEMBER_MIN,
   UpdateGroupInput,
 } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import { ClientError, redactSecrets } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   assertCanChangeBot,
@@ -20,10 +20,10 @@ import { getLogger } from "@rakazo/logging";
 import { stopCancelledGroupRuns } from "../../computers/computer-idle.js";
 import type { FleetDeps, FleetPrepareDeps, FleetPrepared, FleetRun } from "../fleet-tools.js";
 import { actorOf, NOT_FOUND, resolveBot, visibleActiveBotsWhere } from "./fleet-access.js";
-import type { Refusal } from "./fleet-fields.js";
+import type { CardValues, Refusal } from "./fleet-fields.js";
 import {
-  cardName,
   credentialField,
+  fleetCard,
   issueMessage,
   refuse,
   singleLine,
@@ -62,13 +62,12 @@ export async function prepareCreateGroup(
     botIds: members.map((member) => member.id),
   });
   if (!parsed.success) return refuse(issueMessage(parsed.error));
+  const { name, botIds } = parsed.data;
+  const rows: CardValues = [["members", memberNames(members, secrets)]];
   return {
     ok: true,
-    canonical: { name: parsed.data.name, botIds: parsed.data.botIds, members },
-    summary: {
-      title: `Create group “${cardName(parsed.data.name)}”?`,
-      lines: [`Members: ${memberNames(members)}`],
-    },
+    canonical: { name, botIds, members },
+    ...fleetCard("createGroup", ["name", name], rows, secrets),
   };
 }
 
@@ -120,10 +119,11 @@ export async function prepareUpdateGroup(
   });
   if (!parsed.success) return refuse(issueMessage(parsed.error));
 
-  const lines: string[] = [];
-  if (parsed.data.name !== undefined) lines.push(`Rename to “${singleLine(parsed.data.name)}”`);
-  if (added.length) lines.push(`Add: ${memberNames(added)}`);
-  if (removed.length) lines.push(`Remove: ${memberNames(removed)}`);
+  // A phone folds the last lines. Leaving stops a bot's work there, and a new member reads the chat.
+  const rows: CardValues = [];
+  if (removed.length) rows.push(["removesBots", memberNames(removed, secrets)]);
+  if (added.length) rows.push(["addsBots", memberNames(added, secrets)]);
+  if (parsed.data.name !== undefined) rows.push(["name", parsed.data.name]);
   return {
     ok: true,
     canonical: {
@@ -135,7 +135,7 @@ export async function prepareUpdateGroup(
       added,
       removed,
     },
-    summary: { title: `Update group “${cardName(group.name)}”?`, lines },
+    ...fleetCard("updateGroup", ["group", group.name], rows, secrets),
   };
 }
 
@@ -430,6 +430,7 @@ function stringList(value: unknown, field: string): string[] | Refusal {
   return items as string[];
 }
 
-function memberNames(members: Member[]): string {
-  return members.map((member) => singleLine(member.name)).join(", ");
+function memberNames(members: Member[], secrets: readonly string[]): string {
+  // Redacted before the lines join, or a secret of two lines would stay.
+  return members.map(({ name }) => singleLine(redactSecrets(name, secrets))).join(", ");
 }

@@ -65,13 +65,15 @@ export type FleetCardSummary = {
 /**
  * The child instruction card shows the whole new text, so its detail holds the longest
  * instructions plus the two length lines above them. A child settings card has room beside the
- * request for the settings' names, and for eight characters that stand for a hidden one. A phone
- * call's holds how the call goes under its values.
+ * request for the settings' names, and for eight characters that stand for a hidden one, as do
+ * those of a bot's model and of groups. A phone call's holds how the call goes under its values.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
     return BOT_INSTRUCTIONS_MAX_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "update_bot") return 8 * MAX_CHILD_SETTINGS_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
+  if (["set_child_bot_model", "create_group", "update_group"].includes(toolName))
+    return 8 * MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "place_call")
     return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
   return MAX_APPROVAL_DETAIL_LENGTH;

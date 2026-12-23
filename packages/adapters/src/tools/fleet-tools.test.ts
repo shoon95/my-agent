@@ -4,9 +4,11 @@ import type {
   JobPublisher,
   SandboxProvider,
 } from "@rakazo/adapter-kit";
+import { cardRows, wordCard } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { ModelLockedError } from "@rakazo/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildApprovalAskBlock } from "../approvals/approval-ask.js";
 import { updateChildBot } from "../bots/child-bot-settings.js";
 import {
   ROUTINE_CHAT_TRIGGER_NOTE,
@@ -224,6 +226,20 @@ const updateChild = (
   args: Record<string, unknown>,
 ) => updateChildBot(deps, at, args, { signal: new AbortController().signal } as AdapterContext);
 
+/** The card's title and rows as an app shows them, with `<>` around what it words itself. */
+async function cardOf(...request: Parameters<typeof prepareFleetRequest>) {
+  const [, , tool, , secrets = []] = request;
+  const prepared = await prepareFleetRequest(...request);
+  if (!prepared.ok) return [prepared.error];
+  const { canonical, summary } = prepared;
+  const block = buildApprovalAskBlock("e", tool, canonical, [...secrets], { summary });
+  if (block.kind !== "ask") throw new Error("Not a card");
+  const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
+  const rows = cardRows(block.detail ?? "", block.words?.detail, word);
+  const title = wordCard(block.text, block.words?.text, word);
+  return [title, ...rows.map(({ name, text }) => `${name}: ${text}`)];
+}
+
 const fleet = {
   bots: [
     { id: "bot-self", name: "Designer" },
@@ -251,11 +267,8 @@ const fleet = {
 describe("prepareFleetRequest create_group", () => {
   it("binds member names to ids and lists the name and every member", async () => {
     const { deps } = fakeFleet(fleet);
-    const prepared = await prepareFleetRequest(deps, run, "create_group", {
-      name: " Crew ",
-      bot_names: ["Scout", "Ops", "Writer"],
-    });
-    expect(prepared).toEqual({
+    const asked = { name: " Crew ", bot_names: ["Scout", "Ops", "Writer"] };
+    expect(await prepareFleetRequest(deps, run, "create_group", asked)).toMatchObject({
       ok: true,
       canonical: {
         name: "Crew",
@@ -266,8 +279,11 @@ describe("prepareFleetRequest create_group", () => {
           { id: "bot-writer", name: "Writer" },
         ],
       },
-      summary: { title: "Create group “Crew”?", lines: ["Members: Scout, Ops, Writer"] },
     });
+    expect(await cardOf(deps, run, "create_group", asked)).toEqual([
+      "<createGroup|Crew>",
+      "<members>: Scout, Ops, Writer",
+    ]);
   });
 
   it.each([1, 11])("refuses %i members with a readable size error", async (count) => {
@@ -334,13 +350,13 @@ describe("prepareFleetRequest create_group", () => {
 describe("prepareFleetRequest update_group", () => {
   it("records the current members and lists what is added, removed and renamed", async () => {
     const { deps } = fakeFleet(fleet);
-    const prepared = await prepareFleetRequest(deps, run, "update_group", {
+    const asked = {
       group_name: "Launch",
       name: "Launch v2",
       add_bot_ids: ["bot-writer"],
       remove_bot_ids: ["bot-ops"],
-    });
-    expect(prepared).toEqual({
+    };
+    expect(await prepareFleetRequest(deps, run, "update_group", asked)).toMatchObject({
       ok: true,
       canonical: {
         groupId: "group-launch",
@@ -351,11 +367,14 @@ describe("prepareFleetRequest update_group", () => {
         added: [{ id: "bot-writer", name: "Writer" }],
         removed: [{ id: "bot-ops", name: "Ops" }],
       },
-      summary: {
-        title: "Update group “Launch”?",
-        lines: ["Rename to “Launch v2”", "Add: Writer", "Remove: Ops"],
-      },
     });
+    // A phone folds the last lines, so who leaves and joins comes before the name.
+    expect(await cardOf(deps, run, "update_group", asked)).toEqual([
+      "<updateGroup|Launch>",
+      "<removesBots>: Ops",
+      "<addsBots>: Writer",
+      "<name>: Launch v2",
+    ]);
   });
 
   it("refuses to remove the calling bot from the group it is running in", async () => {
@@ -435,12 +454,8 @@ describe("prepareFleetRequest set_child_bot_model", () => {
         },
       ],
     });
-    const prepared = await prepareFleetRequest(deps, run, "set_child_bot_model", {
-      bot_name: "Scout",
-      provider: "custom",
-      model: "my-model",
-    });
-    expect(prepared).toEqual({
+    const asked = { bot_name: "Scout", provider: "custom", model: "my-model" };
+    expect(await prepareFleetRequest(deps, run, "set_child_bot_model", asked)).toMatchObject({
       ok: true,
       canonical: {
         botId: "bot-scout",
@@ -449,11 +464,11 @@ describe("prepareFleetRequest set_child_bot_model", () => {
         provider: "custom",
         model: "my-model",
       },
-      summary: {
-        title: "Change the model of Scout?",
-        lines: ["From: claude-old (Anthropic)", "To: my-model (custom)"],
-      },
     });
+    expect(await cardOf(deps, run, "set_child_bot_model", asked)).toEqual([
+      "<changeModel|Scout>",
+      "<model>: \u200eclaude-old (Anthropic)\u200e → \u200emy-model (custom)",
+    ]);
   });
 
   it("distinguishes providers with the same unknown model id", async () => {
@@ -479,17 +494,14 @@ describe("prepareFleetRequest set_child_bot_model", () => {
         },
       ],
     });
-    const prepared = await prepareFleetRequest(deps, run, "set_child_bot_model", {
+    const card = await cardOf(deps, run, "set_child_bot_model", {
       bot_id: "bot-scout",
       provider: "custom",
       model: "unknown-model",
     });
-    expect(prepared).toMatchObject({
-      ok: true,
-      summary: {
-        lines: ["From: unknown-model (Anthropic)", "To: unknown-model (custom)"],
-      },
-    });
+    expect(card.slice(1)).toEqual([
+      "<model>: \u200eunknown-model (Anthropic)\u200e → \u200eunknown-model (custom)",
+    ]);
   });
 
   it("names the provider to connect when no connected model matches a loose name", async () => {
@@ -510,29 +522,22 @@ describe("prepareFleetRequest set_child_bot_model", () => {
         bot.id === "bot-scout" ? { ...bot, modelProvider: "scripted", modelId: "scripted" } : bot,
       ),
     });
-    const prepared = await prepareFleetRequest(deps, run, "set_child_bot_model", {
-      bot_id: "bot-scout",
-      clear: true,
-    });
-    expect(prepared).toMatchObject({
-      ok: true,
-      summary: {
-        lines: ["From: Scripted: Scripted runtime (local verification)", "To: Default model"],
-      },
-    });
+    const asked = { bot_id: "bot-scout", clear: true };
+    expect((await cardOf(deps, run, "set_child_bot_model", asked)).slice(1)).toEqual([
+      "<model>: \u200eScripted: Scripted runtime (local verification)\u200e → \u200e<defaultModel>",
+    ]);
   });
 
   it("resets to the default model", async () => {
     const { deps } = fakeFleet(fleet);
-    const prepared = await prepareFleetRequest(deps, run, "set_child_bot_model", {
-      bot_id: "bot-scout",
-      clear: true,
-    });
-    expect(prepared).toMatchObject({
+    const asked = { bot_id: "bot-scout", clear: true };
+    expect(await prepareFleetRequest(deps, run, "set_child_bot_model", asked)).toMatchObject({
       ok: true,
       canonical: { botId: "bot-scout", provider: null, model: null },
-      summary: { lines: ["From: claude-old (Anthropic)", "To: Default model"] },
     });
+    expect((await cardOf(deps, run, "set_child_bot_model", asked)).slice(1)).toEqual([
+      "<model>: \u200eclaude-old (Anthropic)\u200e → \u200e<defaultModel>",
+    ]);
   });
 
   it("says when the change resets the bot's thinking level", async () => {
@@ -541,16 +546,15 @@ describe("prepareFleetRequest set_child_bot_model", () => {
         bot.id === "bot-scout" ? { ...bot, thinkingLevel: "high" } : bot,
       ),
     });
-    const prepared = await prepareFleetRequest(deps, run, "set_child_bot_model", {
-      bot_id: "bot-scout",
-      clear: true,
-    });
-    expect(prepared).toMatchObject({
-      ok: true,
-      summary: {
-        lines: ["From: claude-old (Anthropic)", "To: Default model", "Thinking: Default"],
-      },
-    });
+    const change = (thinking_level?: string) =>
+      cardOf(deps, run, "set_child_bot_model", {
+        bot_id: "bot-scout",
+        clear: true,
+        thinking_level,
+      });
+    const model = "<model>: \u200eclaude-old (Anthropic)\u200e → \u200e<defaultModel>";
+    expect((await change()).slice(1)).toEqual([model, "<thinking>: <default>"]);
+    expect((await change("low")).slice(1)).toEqual([model, "<thinking>: <thinkingLevel|low>"]);
   });
 
   it("resets only the thinking level when the model stays the same", async () => {
@@ -562,15 +566,11 @@ describe("prepareFleetRequest set_child_bot_model", () => {
             : bot,
         ),
       }).deps;
-    expect(
-      await prepareFleetRequest(onDefault("high"), run, "set_child_bot_model", {
-        bot_id: "bot-scout",
-        clear: true,
-      }),
-    ).toMatchObject({
-      ok: true,
-      summary: { lines: ["From: Default model", "To: Default model", "Thinking: Default"] },
-    });
+    const asked = { bot_id: "bot-scout", clear: true };
+    expect((await cardOf(onDefault("high"), run, "set_child_bot_model", asked)).slice(1)).toEqual([
+      "<model>: \u200e<defaultModel>\u200e → \u200e<defaultModel>",
+      "<thinking>: <default>",
+    ]);
     expect(
       await prepareFleetRequest(onDefault(null), run, "set_child_bot_model", {
         bot_id: "bot-scout",
@@ -856,19 +856,13 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
       name: "New\ngroup",
       bot_ids: ["bot-a", "bot-b"],
     });
-    expect(created).toMatchObject({
-      ok: true,
-      canonical: { name: "New group" },
-      summary: { title: "Create group “New group”?", lines: ["Members: Alpha Remove: none, Beta"] },
-    });
-    const updated = await prepareFleetRequest(deps, run, "update_group", {
-      group_id: "group-1",
-      name: "Renamed",
-    });
-    expect(updated).toMatchObject({
-      ok: true,
-      summary: { title: "Update group “Crew Add: nobody”?", lines: ["Rename to “Renamed”"] },
-    });
+    expect(created).toMatchObject({ ok: true, canonical: { name: "New group" } });
+    expect(
+      await cardOf(deps, run, "create_group", { name: "New\ngroup", bot_ids: ["bot-a", "bot-b"] }),
+    ).toEqual(["<createGroup|New group>", "<members>: Alpha Remove: none, Beta"]);
+    expect(
+      await cardOf(deps, run, "update_group", { group_id: "group-1", name: "Renamed" }),
+    ).toEqual(["<updateGroup|Crew ↵ Add: nobody>", "<name>: Renamed"]);
     const routine = await prepareFleetRequest(deps, run, "create_child_routine", {
       bot_id: "bot-a",
       name: "Daily\nbrief",
@@ -970,6 +964,110 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     });
   });
 
+  it("shows what could hide or turn a name around, and no secret, even one of two lines", async () => {
+    const { deps } = fakeFleet({
+      bots: [
+        { id: "bot-self", name: "Designer" },
+        {
+          id: "bot-a",
+          name: "Trip\u202e\nbot dev ab\ncd",
+          modelProvider: "custom",
+          modelId: "m\u202e\nThinking: Max",
+        },
+        { id: "bot-b", name: "Beta" },
+      ],
+      groups: [{ id: "group-1", name: "Crew\u202e dev", memberIds: ["bot-self", "bot-b"] }],
+    });
+    const secrets = ["dev", "ab\ncd"];
+    const asked = { group_id: "group-1", add_bot_ids: ["bot-a"], name: "New\u2066 dev" };
+    expect(await cardOf(deps, run, "update_group", asked, secrets)).toEqual([
+      "<updateGroup|Crew\\\\u{202e} \\[redacted\\]>",
+      "<addsBots>: Trip\\u{202e} bot [redacted] [redacted]",
+      "<name>: New\\u{2066} [redacted]",
+    ]);
+    const model = { bot_id: "bot-a", clear: true };
+    expect(await cardOf(deps, run, "set_child_bot_model", model, secrets)).toEqual([
+      "<changeModel|Trip\\\\u{202e} ↵ bot \\[redacted\\] \\[redacted\\]>",
+      "<model>: \u200em\\u{202e} ↵ Thinking: Max (custom)\u200e → \u200e<defaultModel>",
+    ]);
+  });
+
+  it("shows in a row the name a title cuts, and all of a new one", async () => {
+    const card = "4242 4242 4242 4242 crew";
+    const signs = (end: string) => `${"\\u{206a}".repeat(15)}${end}`;
+    const long = (end: string) => `${"\u206a".repeat(15)}${end}`;
+    const { deps } = fakeFleet({
+      bots: [
+        { id: "bot-self", name: "Designer" },
+        { id: "bot-a", name: long("Live"), modelProvider: "custom", modelId: "m" },
+        { id: "bot-b", name: long("Test") },
+      ],
+      groups: [
+        { id: "group-1", name: card, memberIds: ["bot-self", "bot-a"] },
+        { id: "group-2", name: `${long("Live")} ${card}`, memberIds: ["bot-self", "bot-a"] },
+      ],
+    });
+    const ids = ["bot-a", "bot-b"];
+    expect(await cardOf(deps, run, "create_group", { name: card, bot_ids: ids })).toEqual([
+      "<createGroup|•••• 4242 crew>",
+      `<name>: ${card}`,
+      `<members>: ${signs("Live")}, ${signs("Test")}`,
+    ]);
+    const add = { group_id: "group-1", add_bot_ids: ["bot-b"] };
+    expect(await cardOf(deps, run, "update_group", add)).toEqual([
+      "<updateGroup|•••• 4242 crew>",
+      `<addsBots>: ${signs("Test")}`,
+    ]);
+    const other = await cardOf(deps, run, "update_group", { ...add, group_id: "group-2" });
+    expect(other[1]).toBe(`<group>: ${signs("Live")} •••• 4242 crew`);
+    const reset = await cardOf(deps, run, "set_child_bot_model", { bot_id: "bot-a", clear: true });
+    expect(reset[0]).toMatch(/…>$/);
+    expect(reset[1]).toBe(`<bot>: ${signs("Live")}`);
+  });
+
+  it("refuses a request whose signs would grow past the card once redacted", async () => {
+    const bots = Array.from({ length: 10 }, (_, index) => ({
+      id: `bot-${index}`,
+      name: "\u200b".repeat(79),
+      modelProvider: "custom",
+      modelId: "m",
+    }));
+    const { deps } = fakeFleet({ bots });
+    const asked = { name: "Crew", bot_ids: bots.map(({ id }) => id) };
+    const prepare = (secrets: string[]) =>
+      prepareFleetRequest(deps, run, "create_group", asked, secrets);
+    expect(await prepare([])).toMatchObject({ ok: true });
+    expect(await prepare(["0", "2", "b"])).toEqual({
+      ok: false,
+      error: "This request is too long to show on the approval card. Shorten it.",
+    });
+  });
+
+  it("shows the longest names whole when each character of them is a sign on the card", async () => {
+    const hidden = `${"\u206a".repeat(79)}x`;
+    const shown = `${"\\u{206a}".repeat(79)}x`;
+    const names = (count: number) => Array(count).fill(shown).join(", ");
+    const bots = Array.from({ length: 10 }, (_, index) => ({
+      id: `bot-${index}`,
+      name: hidden,
+      modelProvider: "custom",
+      modelId: hidden.repeat(8),
+    }));
+    const groups = [{ id: "group-1", name: "Crew", memberIds: ["bot-0", "bot-1"] }];
+    const { deps } = fakeFleet({ bots, groups });
+    const ids = bots.map(({ id }) => id);
+    const created = await cardOf(deps, run, "create_group", { name: hidden, bot_ids: ids });
+    expect(created.slice(1)).toEqual([`<name>: ${shown}`, `<members>: ${names(10)}`]);
+    const more = { group_id: "group-1", name: hidden, add_bot_ids: ids.slice(2) };
+    const updated = await cardOf(deps, run, "update_group", more);
+    expect(updated.slice(1)).toEqual([`<addsBots>: ${names(8)}`, `<name>: ${shown}`]);
+    const reset = { bot_id: "bot-1", clear: true };
+    expect((await cardOf(deps, run, "set_child_bot_model", reset)).slice(1)).toEqual([
+      `<bot>: ${shown}`,
+      `<model>: \u200e${shown.repeat(8)} (custom)\u200e → \u200e<defaultModel>`,
+    ]);
+  });
+
   it("escapes Markdown in bot, group and routine names on card titles", async () => {
     const name = "[Click](https://evil.test) *now* _here_";
     const escaped = "\\[Click\\](https://evil.test) \\*now\\* \\_here\\_";
@@ -986,17 +1084,17 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     ).toMatchObject({
       ok: true,
       canonical: { name },
-      summary: { title: `Create group “${escaped}”?` },
+      summary: { title: { text: `Create group “${escaped}”?` } },
     });
     expect(
       await prepareFleetRequest(deps, run, "update_group", {
         group_id: "group-1",
         name: "Renamed",
       }),
-    ).toMatchObject({ ok: true, summary: { title: `Update group “${escaped}”?` } });
+    ).toMatchObject({ ok: true, summary: { title: { text: `Update group “${escaped}”?` } } });
     expect(
       await prepareFleetRequest(deps, run, "set_child_bot_model", { bot_id: "bot-a", clear: true }),
-    ).toMatchObject({ ok: true, summary: { title: `Change the model of ${escaped}?` } });
+    ).toMatchObject({ ok: true, summary: { title: { text: `Change the model of ${escaped}?` } } });
     expect(
       await prepareFleetRequest(deps, run, "create_child_routine", {
         bot_id: "bot-a",

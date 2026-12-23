@@ -1846,6 +1846,10 @@ msgstr "कार्ट में जोड़ें"
 msgid "Add to draft"
 msgstr "ड्राफ़्ट में जोड़ें"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add to group"
+msgstr "समूह में जोड़ें"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
 msgstr "रूटीन में जोड़ें"
@@ -3158,6 +3162,7 @@ msgstr "बॉट"
 #: apps/web/src/pages/shell/composer/chat-composer-area.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/space/Mail.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/identity-display.ts
 #: packages/i18n/src/search.ts
 msgid "Bot"
@@ -3852,6 +3857,11 @@ msgstr "प्लान बदलें"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "सर्वर बदलें"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change the model of {0}?"
+msgstr "बॉट “{0}” का मॉडल बदलें?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
@@ -7257,6 +7267,11 @@ msgstr "बॉट बनाएं"
 msgid "Create group"
 msgstr "समूह बनाएं"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create group “{0}”?"
+msgstr "समूह “{0}” बनाएं?"
+
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Create in chat"
 msgstr "चैट में बनाएँ"
@@ -7546,6 +7561,7 @@ msgstr "अस्वीकार किया गया"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
@@ -7573,6 +7589,7 @@ msgid "Default from OpenClaw"
 msgstr "OpenClaw का डिफ़ॉल्ट"
 
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Default model"
 msgstr "डिफ़ॉल्ट मॉडल"
 
@@ -9418,6 +9435,7 @@ msgstr "Grok Bot"
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/shell/side-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/identity-display.ts
 #: packages/i18n/src/search.ts
 msgid "Group"
@@ -11209,6 +11227,7 @@ msgstr "सदस्य"
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Members"
 msgstr "सदस्य"
 
@@ -11442,6 +11461,7 @@ msgstr "मोड"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Model"
 msgstr "मॉडल"
 
@@ -14677,6 +14697,10 @@ msgstr "समाप्ति तिथि हटाएँ"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Remove from every space?"
 msgstr "हर स्पेस से हटाएँ?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove from group"
+msgstr "समूह से हटाएँ"
 
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Remove from group chats to limit access."
@@ -18011,6 +18035,7 @@ msgstr "स्क्रीन पर चुनी गई चीज़ें क�
 #: apps/web/src/pages/routines/routine-editor/model-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Thinking"
 msgstr "सोच रहा है"
 
@@ -19134,6 +19159,11 @@ msgstr "{name} से अपडेट"
 #: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}: {text}"
 msgstr "{name} से अपडेट: {text}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update group “{0}”?"
+msgstr "समूह “{0}” अपडेट करें?"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx

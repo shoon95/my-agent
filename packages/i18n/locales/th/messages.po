@@ -1840,6 +1840,10 @@ msgstr "เพิ่มลงตะกร้า"
 msgid "Add to draft"
 msgstr "เพิ่มลงในฉบับร่าง"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add to group"
+msgstr "เพิ่มในกลุ่ม"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
 msgstr "เพิ่มในรูทีน"
@@ -3152,6 +3156,7 @@ msgstr "บอท"
 #: apps/web/src/pages/shell/composer/chat-composer-area.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/space/Mail.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/identity-display.ts
 #: packages/i18n/src/search.ts
 msgid "Bot"
@@ -3846,6 +3851,11 @@ msgstr "เปลี่ยนแพ็กเกจ"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "เปลี่ยนเซิร์ฟเวอร์"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change the model of {0}?"
+msgstr "เปลี่ยนโมเดลของบอท “{0}” ไหม?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
@@ -7251,6 +7261,11 @@ msgstr "สร้างบอท"
 msgid "Create group"
 msgstr "สร้างกลุ่ม"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create group “{0}”?"
+msgstr "สร้างกลุ่ม “{0}” ไหม?"
+
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Create in chat"
 msgstr "สร้างในแชท"
@@ -7540,6 +7555,7 @@ msgstr "ปฏิเสธแล้ว"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
@@ -7567,6 +7583,7 @@ msgid "Default from OpenClaw"
 msgstr "ค่าเริ่มต้นจาก OpenClaw"
 
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Default model"
 msgstr "โมเดลเริ่มต้น"
 
@@ -9412,6 +9429,7 @@ msgstr "Grok Bot"
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/shell/side-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/identity-display.ts
 #: packages/i18n/src/search.ts
 msgid "Group"
@@ -11203,6 +11221,7 @@ msgstr "สมาชิก"
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Members"
 msgstr "สมาชิก"
 
@@ -11436,6 +11455,7 @@ msgstr "โหมด"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Model"
 msgstr "โมเดล"
 
@@ -14671,6 +14691,10 @@ msgstr "ลบวันที่สิ้นสุด"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Remove from every space?"
 msgstr "นำออกจากทุกสเปซไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove from group"
+msgstr "นำออกจากกลุ่ม"
 
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Remove from group chats to limit access."
@@ -18005,6 +18029,7 @@ msgstr "สิ่งที่เลือกบนหน้าจอส่งไ
 #: apps/web/src/pages/routines/routine-editor/model-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Thinking"
 msgstr "การคิด"
 
@@ -19128,6 +19153,11 @@ msgstr "อัปเดตจาก {name}"
 #: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}: {text}"
 msgstr "อัปเดตจาก {name}: {text}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update group “{0}”?"
+msgstr "อัปเดตกลุ่ม “{0}” ไหม?"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx
