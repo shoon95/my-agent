@@ -245,6 +245,9 @@ describe("prepareChildBotUpdate", () => {
     expect(await card({ description: hidden, teamChatRules: hidden })).toMatchObject({
       rows: [`<seenByBots>: ${shown}`, `<teamChatRules>: ${shown}`],
     });
+    // A one-time code within the sign leaves a longer one, and the card would cut the end.
+    const asked = prepare({ description: hidden, teamChatRules: hidden }, undefined, ["206a"]);
+    expect(await asked).toEqual({ error: expect.stringContaining("too long to show") });
   });
 
   it("leaves out settings the bot already has", async () => {

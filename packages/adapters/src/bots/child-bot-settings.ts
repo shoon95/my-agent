@@ -2,11 +2,15 @@ import type { AdapterContext } from "@rakazo/adapter-kit";
 import type { VoiceInfo } from "@rakazo/contracts";
 import { ComputerModeSchema } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { ClientError, redactSecrets, row, say } from "@rakazo/core";
+import { ClientError, joinWords, redactSecrets, row, say } from "@rakazo/core";
 import type { ThreadEvents } from "@rakazo/db";
 import { commitBotUpdate, createRepos } from "@rakazo/db";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
-import { MAX_CHILD_SETTINGS_LENGTH, nameInTitle } from "../approvals/approval-ask.js";
+import {
+  approvalDetailLength,
+  MAX_CHILD_SETTINGS_LENGTH,
+  nameInTitle,
+} from "../approvals/approval-ask.js";
 import type { ValueRow } from "../approvals/card-rows.js";
 import { byRank, valueRow } from "../approvals/card-rows.js";
 import type { BotComputerSwitchDeps } from "../computers/bot-computer-switch.js";
@@ -191,7 +195,11 @@ export async function prepareChildBotUpdate(
   }
   if (settings.replyMode) choose("shortTexts", onOff(settings.replyMode === "messages"));
   if (settings.teamChatRules !== undefined) write("teamChatRules", settings.teamChatRules);
-  if (length > MAX_CHILD_SETTINGS_LENGTH)
+  // Long text last: where a card has no room for all, its short lines stay in sight.
+  const lines = byRank(rows).map(({ line }) => line);
+  // The card is searched for secrets again, and one found in a sign makes the sign longer.
+  const shown = redactSecrets(joinWords(lines, "\n").text, [...secrets]);
+  if (length > MAX_CHILD_SETTINGS_LENGTH || shown.length > approvalDetailLength("update_bot"))
     return { error: "This request is too long to show on the approval card. Shorten it." };
   return {
     ok: true,
@@ -206,8 +214,7 @@ export async function prepareChildBotUpdate(
     },
     summary: {
       title: say("changeSettings", cardName(nameInTitle(child.name, [...secrets]))),
-      // Long text last: where a card has no room for all, its short lines stay in sight.
-      lines: byRank(rows).map(({ line }) => line),
+      lines,
     },
   };
 }
