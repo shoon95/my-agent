@@ -29,6 +29,21 @@ export const MODEL_OUTPUT_CUT_ERROR = "The model hit its output limit before fin
 export const TEMPORARY_CHAT_CLI_MODEL_ERROR =
   "Temporary chats cannot use a model that runs through a signed-in app. Choose another model.";
 
+/** Claude Code는 setup token으로 로그인한 서버에서만 대화를 저장하지 않고 답할 수 있다. */
+export const TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR =
+  "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model.";
+
+/** 설치된 Claude Code가 대화를 저장하지 않는 옵션을 모른다. */
+export const TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR =
+  "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model.";
+
+/** 다른 모델을 고르면 풀리는 실패. 까닭을 요약에 그대로 보인다. */
+const CHOOSE_MODEL_RUN_ERRORS = new Set([
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR,
+]);
+
 /** The bot's instructions and tools alone do not fit the selected model's context window. */
 export const MODEL_CONTEXT_TOO_SMALL_ERROR =
   "This model's context window is too small. Choose another model.";
@@ -372,7 +387,10 @@ export function normalizeRunError(
   providerMessage?: string;
 } {
   const trimmed = details.trim();
-  if ([MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN].includes(trimmed)) {
+  if (
+    [MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN].includes(trimmed) ||
+    CHOOSE_MODEL_RUN_ERRORS.has(trimmed)
+  ) {
     return {
       summary: translate(trimmed),
       details,

@@ -4,7 +4,7 @@ import { blocksToAgentHistoryText, botMessageContext, sliceWellFormed } from "@r
 import type { PrismaClient } from "@rakazo/db";
 import { isTemporaryChat, recordUsage, runAsTenant, storedMessageBlocks } from "@rakazo/db";
 import { enrichLogContext, getLogger, OMIT_CONTENT, unwrapJobPayload } from "@rakazo/logging";
-import { isCliModelProvider } from "../../cli-models/agent-clis.js";
+import { temporaryChatModelRefusal } from "../../cli-models/agent-clis.js";
 import type {
   ConfiguredMemoryProvider,
   MemoryProviderResolver,
@@ -443,8 +443,8 @@ export async function compactHistory(
     getLogger().info(`history.compact skipped for thread ${threadId}: no usable summarizer model`);
     return;
   }
-  // 임시 대화는 CLI 모델로 답하지 않으므로 요약도 맡기지 않는다.
-  if (temporaryChat && isCliModelProvider(model.provider)) return;
+  // 임시 대화에 답할 수 없는 모델에는 요약도 맡기지 않는다.
+  if (temporaryChat && temporaryChatModelRefusal(model.provider)) return;
 
   let summary = "";
   let runtimeReportedFailure = false;
