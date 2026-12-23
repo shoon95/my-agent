@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, PendingApproval } from "@rakazo/contracts";
 import { isDurableMessage } from "@rakazo/core";
+import { temporaryChatEnds, temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import { Button, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
@@ -16,6 +17,7 @@ import type { RightPanel } from "../use-right-panel";
 type SideChatSelection = {
   threadId: string;
   sideThreadId: string;
+  temporaryUntil?: string;
 };
 
 export function useSideChats(
@@ -27,7 +29,7 @@ export function useSideChats(
   spaceId: string | null,
   navigate: NavigateFunction,
 ) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { botId, threadId } = view.activeSnapshot?.groupId ? {} : (view.activeSnapshot ?? {});
   const messageId = view.transcript.messages.findLast(isDurableMessage)?.id;
   const [selection, select] = useState<SideChatSelection>();
@@ -35,12 +37,12 @@ export function useSideChats(
     // `sideChats` 소식이 갱신하는 이름. 같은 봇이라도 본 대화가 바뀌면 다른 목록이다.
     queryKey: [
       ...spaceQueries(userId ?? null, spaceId).threads.sideChats.queryKey({
-        input: { botId: botId! },
+        input: { botId: botId!, temporary: true },
       }),
       threadId,
     ],
     enabled: Boolean(botId && threadId),
-    queryFn: () => rpc.threads.sideChats({ botId: botId! }),
+    queryFn: () => rpc.threads.sideChats({ botId: botId!, temporary: true }),
   });
   const show = useCallback(
     (next: SideChatSelection) => {
@@ -52,6 +54,7 @@ export function useSideChats(
   const receiptsByMessage = useMemo(() => {
     const links = new Map<string, React.ReactNode[]>();
     if (threadId && botId) {
+      const ends = temporaryChatEnds(receipts ?? [], i18n.locale);
       for (const chat of receipts ?? []) {
         const rows = links.get(chat.messageId) ?? [];
         rows.push(
@@ -60,10 +63,13 @@ export function useSideChats(
             variant="ghost"
             size="sm"
             className="max-w-full text-muted-foreground"
-            onClick={() => show({ threadId, sideThreadId: chat.id })}
+            onClick={() =>
+              show({ threadId, sideThreadId: chat.id, temporaryUntil: chat.temporaryUntil })
+            }
           >
-            <Trans>Side chat</Trans>
-            <span className="truncate">{chat.question}</span>
+            {chat.temporaryUntil ? temporaryChatTitle() : <Trans>Side chat</Trans>}
+            {/* 임시 대화는 나눈 말 대신 언제까지인지 보인다. */}
+            <span className="truncate">{ends.get(chat.id) ?? chat.question}</span>
             <span aria-hidden>›</span>
           </Button>,
         );
@@ -71,7 +77,7 @@ export function useSideChats(
       }
     }
     return links;
-  }, [threadId, botId, receipts, show]);
+  }, [threadId, botId, receipts, show, i18n.locale]);
   return {
     /** Opens the chat an approval waits in, with its side chat beside it. */
     openApproval(item: PendingApproval) {
@@ -92,7 +98,12 @@ export function useSideChats(
       >,
     ) =>
       botId && selection && selection.threadId === threadId
-        ? { ...options, sideThreadId: selection.sideThreadId, onSaved: refetch }
+        ? {
+            ...options,
+            sideThreadId: selection.sideThreadId,
+            temporaryUntil: selection.temporaryUntil,
+            onSaved: refetch,
+          }
         : undefined,
     start:
       botId && threadId && messageId

@@ -6292,6 +6292,7 @@ msgstr "इस बॉट को अस्वीकार नहीं किय�
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "हटाया नहीं जा सका"
@@ -7648,6 +7649,7 @@ msgstr "डिफ़ॉल्ट स्कोप"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7851,10 +7853,10 @@ msgid "deleted"
 msgstr "डिलीट किया गया"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "डिलीट किया गया"
 
@@ -7873,7 +7875,7 @@ msgstr "डिलीट किया गया बॉट"
 msgid "Deleted routine \"{name}\""
 msgstr "रूटीन \"{name}\" डिलीट किया गया"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "इस चैट को डिलीट करने के बाद इसे वापस नहीं लाया जा सकता। बॉट के मॉडल और वेब सेवाओं को जो भेजा गया, वह उनके अपने नियमों के अनुसार वहाँ रह सकता है। सर्वर का बैकअप चैट को तब तक रखता है जब तक वह बैकअप डिलीट न हो। उपयोग और इस्तेमाल किए गए टूल के नाम चैट की सामग्री के बिना रखे जाते हैं।"
 
@@ -9031,6 +9033,10 @@ msgstr "तुलना के लिए फ़ील्ड (वैकल्प�
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "फ़ाइल"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "अस्थायी चैट में फ़ाइलें नहीं जोड़ी जा सकतीं।"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -17707,8 +17713,8 @@ msgid "Template"
 msgstr "टेम्पलेट"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "अस्थायी चैट"
 
@@ -18176,11 +18182,11 @@ msgstr "इसे पूर्ववत नहीं किया जा सक�
 msgid "This cannot be undone."
 msgstr "इसे पूर्ववत नहीं किया जा सकता।"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "यह चैट मेमोरी में नहीं जोड़ी जाती। खुलने के 24 घंटे बाद यह डिलीट हो जाती है।"
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "यह चैट डिलीट कर दी गई है या अब उपलब्ध नहीं है।"
 
@@ -19110,8 +19116,8 @@ msgid "Unsupported file type: {0}"
 msgstr "असमर्थित फ़ाइल प्रकार: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "{end} तक"
 

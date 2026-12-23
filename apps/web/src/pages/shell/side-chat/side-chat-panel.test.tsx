@@ -3,6 +3,7 @@
 import { LinkFaviconsContext, RemoteImagesContext } from "@rakazo/chat-ui/web";
 import type { Bot, ThreadSnapshot } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
+import { toast } from "@rakazo/ui-web";
 import type { ComponentProps } from "react";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -22,6 +23,8 @@ vi.mock("../../../components/billing/SubscriptionGate", () => ({
 
 const bot = { id: "bot-1", name: "Ada", color: "orange", threadId: "main" } as Bot;
 const send = vi.fn();
+const onSaved = vi.fn();
+const onClose = vi.fn();
 const gone = Object.assign(new Error("Resource not found"), { code: "NOT_FOUND", status: 404 });
 
 /** 공간 하나의 서버. */
@@ -59,19 +62,31 @@ function createSpace() {
       () => [...space.alive].map((id) => ({ id })),
     ),
   );
-  const get = async ({ sideThreadId }: { sideThreadId: string }) =>
-    space.snapshots.get(sideThreadId);
+  const closeTemporaryChat = vi.fn(
+    ({ sideThreadId }: { sideThreadId: string }, _options?: { signal?: AbortSignal }) =>
+      ask<{ ok: true }>(
+        () => threads.closeTemporaryChat({ sideThreadId }),
+        () => {
+          if (!space.alive.delete(sideThreadId)) throw gone;
+          return { ok: true };
+        },
+      ),
+  );
+  const get = async (target: { botId: string; sideThreadId: string }) => {
+    await head(target);
+    return space.snapshots.get(target.sideThreadId);
+  };
   const subscribe = () => new Promise(() => {});
   return Object.assign(space, {
     temporaryChats,
-    rpc: { threads: { get, head, subscribe, send, temporaryChats } },
+    closeTemporaryChat,
+    rpc: { threads: { get, head, subscribe, send, temporaryChats, closeTemporaryChat } },
   });
 }
 let home: ReturnType<typeof createSpace>;
 const icons = { load: vi.fn(async () => ({ icon: null })) };
 
 function open(sideThreadId: string, temporaryUntil: string | null, text = "Hello.", at = home) {
-  const { rpc } = at;
   at.alive.add(sideThreadId);
   at.snapshots.set(sideThreadId, {
     threadId: sideThreadId,
@@ -91,12 +106,19 @@ function open(sideThreadId: string, temporaryUntil: string | null, text = "Hello
       },
     ],
   } as unknown as ThreadSnapshot);
+  return show(sideThreadId, undefined, at);
+}
+
+/** 판을 연다. `temporaryUntil`은 본 대화의 줄이 알려 준 것이다. */
+function show(sideThreadId: string, temporaryUntil?: string, at = home) {
+  const { rpc } = at;
   const none = () => {};
   const props = {
     bot,
     sideThreadId,
-    onSaved: none,
-    onClose: none,
+    temporaryUntil,
+    onSaved,
+    onClose,
     composerOptions: {
       rpc,
       activeId: bot.id,
@@ -244,13 +266,29 @@ describe("쓰던 글", () => {
   });
 });
 
+/** 임시 대화를 열거나 지우거나 24시간이 지나면, 그리고 끊겼다 이어지면 서버가 보내는 소식. */
+const changed = () =>
+  act(async () => {
+    await spaceChanged("sideChats");
+    await flush();
+  });
+const page = (status: number, body: string) => () =>
+  new Response(body, { status, headers: { "content-type": "text/html" } });
+
+/** 기다릴 시간이 다 된 때를 시험이 정한다. */
+function stopAnswers() {
+  const stopped = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(stopped.signal);
+  onTestFinished(() => timeout.mockRestore());
+  return stopped;
+}
+const noAnswer = (options?: { signal?: AbortSignal }) =>
+  new Promise<never>((_, reject) => {
+    const signal = options?.signal;
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
+
 describe("끝난 임시 대화에 쓰다 만 글", () => {
-  /** 임시 대화를 열거나 지우거나 24시간이 지나면, 그리고 끊겼다 이어지면 서버가 보내는 소식. */
-  const changed = () =>
-    act(async () => {
-      await spaceChanged("sideChats");
-      await flush();
-    });
   /** 글을 쓰다 판을 닫는다. */
   const leave = async (id: string, at = home) => {
     await temporary(id, undefined, at);
@@ -322,8 +360,8 @@ describe("끝난 임시 대화에 쓰다 만 글", () => {
     await vi.waitFor(() => expect(heard).toHaveBeenCalled());
     otherTab.close();
     listener.close();
-    // 두 소식을 다 받고도 글은 그대로이고, 자동 새로 고침도 이 글을 지우지 않는다.
-    expect(field().value).toBe("Which doctor?");
+    // 두 소식을 다 받고도 글은 돌려받을 수 있고, 자동 새로 고침도 이 글을 지우지 않는다.
+    expect(container.textContent).toContain("Which doctor?");
     expect(composerBlocksRequiredReload()).toBe(true);
     await act(async () => {
       root.render(null);
@@ -333,11 +371,10 @@ describe("끝난 임시 대화에 쓰다 만 글", () => {
   });
 
   it("묻는 사이 판을 다시 열면 그 글은 두고, 다시 닫을 때 치운다", async () => {
-    home.trouble = new Error("offline");
+    home.temporaryChats.mockRejectedValueOnce(new Error("offline"));
     await leave("side-8");
     expect(await reopened("side-8")).toBe("Draft for side-8");
     home.alive.delete("side-8");
-    home.trouble = undefined;
     await act(() => new Promise((done) => setTimeout(done, 400)));
     expect(composerBlocksRequiredReload()).toBe(true);
     close();
@@ -372,16 +409,8 @@ describe("끝난 임시 대화에 쓰다 만 글", () => {
   it("답이 끝내 오지 않으면 기다리기를 그만두고 다시 묻는다", async () => {
     await leave("side-12");
     home.alive.delete("side-12");
-    const stopped = new AbortController();
-    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(stopped.signal);
-    onTestFinished(() => timeout.mockRestore());
-    home.temporaryChats.mockImplementationOnce(
-      (_input, options) =>
-        new Promise((_, reject) => {
-          const signal = options?.signal;
-          signal?.addEventListener("abort", () => reject(signal.reason));
-        }),
-    );
+    const stopped = stopAnswers();
+    home.temporaryChats.mockImplementationOnce((_input, options) => noAnswer(options));
     await changed();
     expect(composerBlocksRequiredReload()).toBe(true);
     stopped.abort(new DOMException("timed out", "TimeoutError"));
@@ -441,6 +470,8 @@ describe("끝난 임시 대화에 쓰다 만 글", () => {
   });
 });
 
+const NO_FILES = "Files can't be added to a temporary chat.";
+
 describe("말이 다른 곳으로 나가는 단추", () => {
   const menu = async () => {
     await act(async () => button("More")!.click());
@@ -465,6 +496,7 @@ describe("말이 다른 곳으로 나가는 단추", () => {
     expect(button("Attach file")).not.toBeNull();
     paste({ files: [file] });
     expect(container.textContent).toContain("note.txt");
+    expect(container.textContent).not.toContain(NO_FILES);
     paste({ text: long });
     expect(container.textContent).toContain("Attach as file");
     close();
@@ -472,6 +504,11 @@ describe("말이 다른 곳으로 나가는 단추", () => {
     expect(button("Attach file")).toBeNull();
     paste({ files: [file] });
     expect(container.textContent).not.toContain("note.txt");
+    // 말없이 무시하지 않고 까닭을 보인다. 이어서 글을 쓰면 사라진다.
+    expect(container.textContent).toContain(NO_FILES);
+    type("Which doctor?");
+    expect(container.textContent).not.toContain(NO_FILES);
+    type("");
     paste({ text: long });
     expect(field().value).toBe(long);
     expect(container.textContent).not.toContain("Attach as file");
@@ -482,6 +519,291 @@ describe("말이 다른 곳으로 나가는 단추", () => {
     expect(button("Hold to talk")).toBeNull();
     expect(container.querySelector('[data-testid="call-button"]')).toBeNull();
     expect(button("Send")).not.toBeNull();
+  });
+});
+
+const GONE = "This chat was deleted or is no longer available.";
+const NOTICE = "This chat isn't added to memory. It is deleted 24 hours after it was opened.";
+const UNTIL = "2026-12-25T01:00:00.000Z";
+const named = (name: string) =>
+  [...document.querySelectorAll("button")].filter((item) => item.textContent === name);
+const dialog = () => document.querySelector('[role="alertdialog"]');
+/** 머리글의 단추로 확인 창을 연다. */
+const askToDelete = () => act(async () => named("Delete")[0]!.click());
+/** 확인 창에서 지운다. 답이 오기 전에 두 번 누른다. */
+const confirmDelete = () =>
+  act(async () => {
+    const confirm = [...dialog()!.querySelectorAll("button")].at(-1)!;
+    expect(confirm.textContent).toBe("Delete");
+    confirm.click();
+    confirm.click();
+    await flush();
+  });
+
+describe("임시 대화를 보고 지우기", () => {
+  let failed: ReturnType<typeof vi.spyOn>;
+  let done: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    failed = vi.spyOn(toast, "error").mockReturnValue(0);
+    done = vi.spyOn(toast, "success").mockReturnValue(0);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("임시 대화의 판에만 이름, 삭제, 안내 한 줄이 있고, 안내를 눌러도 같은 창이 열린다", async () => {
+    await ordinary("side-1");
+    expect(container.textContent).toContain("Side chat");
+    expect([...named("Delete"), ...named(NOTICE)]).toEqual([]);
+    close();
+    await temporary("side-20");
+    expect(container.textContent).toContain("Temporary chat");
+    expect(container.textContent).not.toContain("Side chat");
+    await act(async () => named(NOTICE)[0]!.click());
+    expect(dialog()!.textContent).toMatch(
+      /^Temporary chatDeleting this chat can't be undone\. What was sent to .* without what was said\./,
+    );
+    await act(async () => named("Cancel")[0]!.click());
+    expect(dialog()).toBeNull();
+    expect(home.closeTemporaryChat).not.toHaveBeenCalled();
+  });
+
+  it("두 번 눌러도 한 번만 지우고, 쓰던 글이 없으면 알리고 판을 닫는다", async () => {
+    await temporary("side-21");
+    await askToDelete();
+    await confirmDelete();
+    expect(home.closeTemporaryChat).toHaveBeenCalledTimes(1);
+    expect(home.closeTemporaryChat.mock.calls[0]![0]).toEqual({ sideThreadId: "side-21" });
+    expect(done).toHaveBeenCalledWith("Deleted");
+    // 본 대화의 줄도 소식을 기다리지 않고 다시 읽는다.
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("쓰던 글이 있으면 판을 닫지 않고 돌려주고, 나눈 말과 입력칸은 없앤다", async () => {
+    await temporary("side-22");
+    type("Which doctor?\nOr nurse?");
+    await askToDelete();
+    await confirmDelete();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+    expect(field()).toBeNull();
+    expect(container.textContent).not.toContain("Hello.");
+    expect(container.textContent).toMatch(/Deleted.*Which doctor\?\nOr nurse\?/s);
+    expect(named("Delete")).toEqual([]);
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    await act(async () => named("Copy")[0]!.click());
+    expect(writeText).toHaveBeenCalledWith("Which doctor?\nOr nurse?");
+    close();
+    await vi.waitFor(() => expect(composerBlocksRequiredReload()).toBe(false));
+  });
+
+  it("지우는 동안 온 소식은 직접 지운 것을 다르게 말하지 않는다", async () => {
+    await temporary("side-23");
+    type("Which doctor?");
+    const answer = deferred<{ ok: true }>();
+    home.closeTemporaryChat.mockReturnValueOnce(answer.promise);
+    await askToDelete();
+    await confirmDelete();
+    home.alive.delete("side-23");
+    await changed();
+    // 답을 기다리는 동안 창은 닫히지 않는다.
+    expect(named("Cancel")[0]!.disabled).toBe(true);
+    expect(document.body.textContent).not.toContain(GONE);
+    await act(async () => {
+      answer.resolve({ ok: true });
+      await flush();
+    });
+    expect(container.textContent).toContain("Deleted");
+    expect(container.textContent).not.toContain(GONE);
+    expect(container.textContent).toContain("Which doctor?");
+  });
+
+  it.each([
+    ["연결이 끊겼으면", new TypeError("Failed to fetch"), undefined, "Could not reach the server"],
+    ["프록시가 404로 답하면", undefined, page(404, "<html></html>"), expect.any(String)],
+    [
+      "프록시의 로그인 화면이 200으로 오면",
+      undefined,
+      page(200, "<html></html>"),
+      expect.any(String),
+    ],
+  ])(
+    "%s 지우지 못했다고 알리고 대화와 글을 그대로 둔다",
+    async (_name, trouble, proxy, description) => {
+      await temporary("side-24");
+      type("Which doctor?");
+      await askToDelete();
+      Object.assign(home, { trouble, proxy });
+      await confirmDelete();
+      await vi.waitFor(() =>
+        expect(failed.mock.calls).toEqual([["Could not remove", { description }]]),
+      );
+      Object.assign(home, { trouble: undefined, proxy: undefined });
+      expect(container.textContent).toContain("Hello.");
+      expect(field().value).toBe("Which doctor?");
+      // 창이 열려 있어 바로 다시 할 수 있다.
+      await confirmDelete();
+      expect(home.alive.has("side-24")).toBe(false);
+      expect(container.textContent).toContain("Deleted");
+    },
+  );
+
+  it("답이 끝내 오지 않으면 기다리기를 그만두고 알려, 창에 갇히지 않는다", async () => {
+    await temporary("side-28");
+    const waited = stopAnswers();
+    await askToDelete();
+    home.closeTemporaryChat.mockImplementationOnce((_input, options) => noAnswer(options));
+    await confirmDelete();
+    expect(named("Cancel")[0]!.disabled).toBe(true);
+    await act(async () => {
+      waited.abort(new DOMException("timed out", "TimeoutError"));
+      await flush();
+    });
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(named("Cancel")[0]!.disabled).toBe(false);
+  });
+
+  it("없는 대화라는 답 뒤에 확인하는 답이 오지 않아도 창에 갇히지 않는다", async () => {
+    await temporary("side-29");
+    stopAnswers();
+    await askToDelete();
+    home.alive.delete("side-29");
+    const answer = deferred<void>();
+    const list = home.temporaryChats.getMockImplementation()!;
+    home.temporaryChats.mockImplementationOnce(() => answer.promise.then(() => list()));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pressed = confirmDelete();
+      await vi.advanceTimersByTimeAsync(100);
+      await pressed;
+      expect(named("Cancel")[0]!.disabled).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(named("Cancel")[0]!.disabled).toBe(false);
+    // 늦게 온 답으로도 끝난 것을 안다.
+    await act(async () => {
+      answer.resolve();
+      await flush();
+    });
+    expect(container.textContent).toContain(GONE);
+  });
+
+  it("답을 못 받았지만 지워졌으면, 다음 소식에 끝난 것을 안다", async () => {
+    await temporary("side-25");
+    await askToDelete();
+    home.closeTemporaryChat.mockImplementationOnce(async () => {
+      home.alive.delete("side-25");
+      throw new TypeError("Failed to fetch");
+    });
+    await confirmDelete();
+    expect(failed).toHaveBeenCalledTimes(1);
+    await changed();
+    expect(dialog()).toBeNull();
+    expect(container.textContent).toContain(GONE);
+  });
+
+  it("다른 탭에서 먼저 지웠으면 실패로 말하지 않고 끝난 것을 보이며 글을 돌려준다", async () => {
+    await temporary("side-26");
+    type("Which doctor?");
+    await askToDelete();
+    home.alive.delete("side-26");
+    await confirmDelete();
+    expect(failed).not.toHaveBeenCalled();
+    expect(done).not.toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+    expect(container.textContent).toContain(GONE);
+    expect(container.textContent).toContain("Which doctor?");
+  });
+
+  it("지우는 동안 판을 떠나도 실패는 알린다", async () => {
+    await temporary("side-27");
+    const answer = deferred<{ ok: true }>();
+    home.closeTemporaryChat.mockReturnValueOnce(answer.promise);
+    await askToDelete();
+    await confirmDelete();
+    close();
+    await act(async () => {
+      answer.reject(new TypeError("Failed to fetch"));
+      await flush();
+    });
+    expect(failed).toHaveBeenCalledWith("Could not remove", {
+      description: "Could not reach the server",
+    });
+  });
+});
+
+describe("열어 둔 임시 대화가 끝나면", () => {
+  it("소식을 받고 끝난 것을 보인다. 아직 있거나 확인하지 못하면 그대로 둔다", async () => {
+    await temporary("side-30");
+    await changed();
+    home.hidden.add("side-30");
+    await changed();
+    home.proxy = page(200, "<html></html>");
+    await changed();
+    home.proxy = undefined;
+    expect(container.textContent).toContain("Hello.");
+    home.alive.delete("side-30");
+    const elsewhere = document.body.appendChild(document.createElement("input"));
+    onTestFinished(() => elsewhere.remove());
+    elsewhere.focus();
+    await changed();
+    // 다른 곳에 쓰던 사람의 초점은 옮기지 않는다.
+    expect(document.activeElement).toBe(elsewhere);
+    expect(container.textContent).toContain(GONE);
+    expect(container.textContent).not.toContain("Hello.");
+    // 돌려줄 글이 없으면 복사 단추도 없다. 판은 저절로 닫히지 않는다.
+    expect(named("Copy")).toEqual([]);
+    expect(onClose).not.toHaveBeenCalled();
+    // 끝난 것을 안 대화는 더 묻지 않는다.
+    home.temporaryChats.mockClear();
+    await changed();
+    expect(home.temporaryChats).not.toHaveBeenCalled();
+  });
+
+  it("이미 끝난 대화의 줄을 눌러 열면, 읽는 중으로 멈추지 않고 끝난 것을 보인다", async () => {
+    await show("side-31", UNTIL);
+    await vi.waitFor(() => expect(container.textContent).toContain(GONE));
+    expect(container.textContent).toContain("Temporary chat");
+    expect(named("Delete")).toEqual([]);
+  });
+
+  it("보내다 없는 대화라는 답을 받으면 끝난 것을 보이고 글을 돌려준다", async () => {
+    await temporary("side-32");
+    type("Which doctor?");
+    home.alive.delete("side-32");
+    send.mockRejectedValueOnce(gone);
+    field().focus();
+    await enter();
+    // 입력칸이 없어져도 초점은 길을 잃지 않고, 화면 읽기가 끝난 것을 읽는다.
+    expect(document.activeElement!.textContent).toBe(GONE);
+    expect(container.textContent).toContain(GONE);
+    expect(container.textContent).toContain("Which doctor?");
+  });
+
+  it.each([
+    ["끝난 것을 보인다", true, GONE],
+    ["아직 있다는 서버를 따른다. 이 컴퓨터의 시계가 빠른 것이다", false, "Hello."],
+  ])("시간이 다 되면 소식을 기다리지 않고 확인해 %s", async (_name, over, shown) => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setTimeout", "clearTimeout"],
+      shouldAdvanceTime: true,
+      now: Date.parse(UNTIL) - 60_000,
+    });
+    try {
+      await temporary("side-33");
+      if (over) home.alive.delete("side-33");
+      home.temporaryChats.mockClear();
+      await act(() => vi.advanceTimersByTimeAsync(59_000));
+      expect(home.temporaryChats).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(home.temporaryChats).toHaveBeenCalledTimes(1);
+      expect(container.textContent).toContain(shown);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
