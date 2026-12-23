@@ -1053,6 +1053,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Approvazione richiesta da {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Domani alle 15:00 ha un appuntamento dal dentista. Desidera che glielo ricordi un'ora prima?} casual {Domani alle 15:00 hai il dentista. Te lo ricordo un'ora prima?} brief {Dentista domani, 15:00. Promemoria un'ora prima?} other {Si adatta alle istruzioni e alla chat. Per esempio: Domani alle 15:00 c'è un appuntamento dal dentista. Serve un promemoria un'ora prima?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3305,6 +3309,10 @@ msgstr "Etichetta del cervello"
 msgid "branch"
 msgstr "ramo"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Breve"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Usa il tuo account Linq"
@@ -3754,6 +3762,10 @@ msgstr "Carrello ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Carrello ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Informale (tu)"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7495,6 +7507,7 @@ msgstr "Rifiutato"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Predefinito"
@@ -9732,6 +9745,10 @@ msgstr "Ho finito"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Set di icone"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Se le istruzioni indicano un modo di parlare, quello ha la precedenza."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13704,6 +13721,10 @@ msgstr "Indirizza il webhook di {0} a questo indirizzo."
 msgid "Policies"
 msgstr "Criteri"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Formale (Lei)"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16997,6 +17018,10 @@ msgstr "Leggi messaggio"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Lettura in corso"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Modo di parlare"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

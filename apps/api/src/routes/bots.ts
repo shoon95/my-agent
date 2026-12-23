@@ -380,6 +380,7 @@ export function botsRoutes(ctx: RouterContext) {
           ...carriedBotModelPin(source),
           disabledBuiltinTools: source.disabledBuiltinTools,
           replyMode: source.replyMode,
+          speakingStyle: source.speakingStyle,
           conversationMode: conversationModeOf(source),
         });
         const assignments = await deps.prisma.botMcpServer.findMany({
@@ -478,6 +479,7 @@ export function botsRoutes(ctx: RouterContext) {
             input.speakInInternalMeetings !== undefined ||
             input.speakInExternalMeetings !== undefined ||
             input.replyMode !== undefined ||
+            input.speakingStyle !== undefined ||
             modeChange,
           expectedInstructions: input.expectedInstructions,
           expectedModel,
@@ -503,6 +505,7 @@ export function botsRoutes(ctx: RouterContext) {
             sectionId: input.sectionId,
             voiceId: input.voiceId,
             autoSpeak: input.autoSpeak,
+            speakingStyle: input.speakingStyle,
             speakInInternalMeetings: input.speakInInternalMeetings,
             speakInExternalMeetings: input.speakInExternalMeetings,
             ...modelPatch,

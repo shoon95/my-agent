@@ -1059,6 +1059,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · {provider} yêu cầu phê duyệt"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Dạ, 15 giờ ngày mai bạn có lịch hẹn với nha sĩ. Bạn có muốn tôi nhắc trước một tiếng không ạ?} casual {Mai 15 giờ bạn có hẹn nha sĩ đó. Mình nhắc trước một tiếng nhé?} brief {Mai 15 giờ: nha sĩ. Nhắc trước một tiếng không?} other {Nói theo chỉ dẫn và cuộc trò chuyện. Ví dụ: 15 giờ ngày mai có lịch hẹn với nha sĩ. Có cần nhắc trước một tiếng không?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3311,6 +3315,10 @@ msgstr "Nhãn bộ não"
 msgid "branch"
 msgstr "nhánh"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Ngắn gọn"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Dùng tài khoản Linq của riêng bạn"
@@ -3760,6 +3768,10 @@ msgstr "Giỏ hàng ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Giỏ hàng ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Thân mật"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7501,6 +7513,7 @@ msgstr "Đã từ chối"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Mặc định"
@@ -9738,6 +9751,10 @@ msgstr "Tôi xong rồi"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Bộ biểu tượng"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Nếu chỉ dẫn có ghi cách nói chuyện thì cách đó được ưu tiên."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13710,6 +13727,10 @@ msgstr "Trỏ webhook {0} của bạn tới địa chỉ này."
 msgid "Policies"
 msgstr "Chính sách"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Lịch sự"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -17003,6 +17024,10 @@ msgstr "Đọc tin nhắn"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Đang nói"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Cách nói chuyện"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

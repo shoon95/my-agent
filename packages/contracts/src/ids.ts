@@ -60,6 +60,11 @@ export function parseThinkingLevels(values: readonly unknown[]): ThinkingLevel[]
 export const ReplyModeSchema = z.enum(["chat", "messages"]);
 export type ReplyMode = z.infer<typeof ReplyModeSchema>;
 
+/** How a bot words what it says to its user. "default" leaves the wording to the bot. */
+export const SpeakingStyleSchema = z.enum(["default", "polite", "casual", "brief"]);
+/** A style as stored: absent, or one this version does not know, reads as the default. */
+export const StoredSpeakingStyleSchema = SpeakingStyleSchema.catch("default");
+
 /** One chat every member shares, or a private chat and memory for each member. */
 export const ConversationModeSchema = z.enum(["shared", "private"]);
 export type ConversationMode = z.infer<typeof ConversationModeSchema>;

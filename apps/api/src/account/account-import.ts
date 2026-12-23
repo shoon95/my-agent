@@ -789,6 +789,7 @@ class AccountImporter implements ArchiveSink {
             crossSpaceCommunication: record.crossSpaceCommunication,
             dailyCheckIns: record.dailyCheckIns,
             replyMode: record.replyMode,
+            speakingStyle: record.speakingStyle,
             createdAt: new Date(record.createdAt),
           },
         });

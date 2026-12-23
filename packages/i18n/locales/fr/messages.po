@@ -1059,6 +1059,10 @@ msgstr "{size} o"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Approbation requise par {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Vous avez rendez-vous chez le dentiste demain à 15 h. Souhaitez-vous que je vous le rappelle une heure avant ?} casual {Tu as rendez-vous chez le dentiste demain à 15 h. Je te le rappelle une heure avant ?} brief {Dentiste demain, 15 h. Rappel une heure avant ?} other {S'adapte à ses instructions et à la conversation. Par exemple : Il y a un rendez-vous chez le dentiste demain à 15 h. Faut-il un rappel une heure avant ?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3311,6 +3315,10 @@ msgstr "Libellé du cerveau"
 msgid "branch"
 msgstr "branche"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Bref"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Utiliser votre propre compte Linq"
@@ -3760,6 +3768,10 @@ msgstr "Panier ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Panier ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Familier (tu)"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7501,6 +7513,7 @@ msgstr "Refusé"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Par défaut"
@@ -9738,6 +9751,10 @@ msgstr "J'ai terminé"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Jeu d'icônes"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Si ses instructions précisent une façon de parler, elle est prioritaire."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13710,6 +13727,10 @@ msgstr "Faites pointer votre webhook {0} vers cette adresse."
 msgid "Policies"
 msgstr "Règles"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Poli (vous)"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -17003,6 +17024,10 @@ msgstr "Lire le message à voix haute"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Parle"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Façon de parler"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

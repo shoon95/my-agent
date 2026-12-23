@@ -1054,6 +1054,10 @@ msgstr "{size} Б"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Потрібне схвалення від {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Завтра о 15:00 у вас візит до стоматолога. Нагадати вам за годину?} casual {Завтра о 15:00 у тебе стоматолог. Нагадати тобі за годину?} brief {Стоматолог завтра, 15:00. Нагадати за годину?} other {Підлаштовується під інструкції та розмову. Наприклад: Завтра о 15:00 візит до стоматолога. Чи потрібне нагадування за годину?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3306,6 +3310,10 @@ msgstr "Назва мозку"
 msgid "branch"
 msgstr "гілка"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Коротко"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Власний обліковий запис Linq"
@@ -3755,6 +3763,10 @@ msgstr "Кошик ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Кошик ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Неформально (на «ти»)"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7496,6 +7508,7 @@ msgstr "Відхилено"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Типове"
@@ -9733,6 +9746,10 @@ msgstr "Я закінчив"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Набір значків"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Якщо манеру спілкування вказано в інструкціях, вона важливіша."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13705,6 +13722,10 @@ msgstr "Спрямуйте свій вебхук {0} на цю адресу."
 msgid "Policies"
 msgstr "Політики"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Ввічливо (на «ви»)"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16998,6 +17019,10 @@ msgstr "Озвучити повідомлення"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Говорю"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Манера спілкування"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

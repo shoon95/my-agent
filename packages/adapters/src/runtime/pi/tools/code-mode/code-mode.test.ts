@@ -90,6 +90,9 @@ describe.runIf(Boolean(codeModeRuntime("bot")))("isolated code mode", () => {
     ctx.thread.historyCompactionGeneration++;
     expect((await prepareRoutineScript(ctx, today.request, ctx.task.prompt))?.code).toBeUndefined();
     ctx.thread.historyCompactionGeneration--;
+    ctx.bot.speakingStyle = "casual";
+    expect((await prepareRoutineScript(ctx, today.request, ctx.task.prompt))?.code).toBeUndefined();
+    ctx.bot.speakingStyle = "default";
     today.request.routineScript = await prepareRoutineScript(ctx, today.request, ctx.task.prompt);
     delete state.routineScript;
     const tool = script(today)!;

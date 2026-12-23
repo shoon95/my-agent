@@ -1053,6 +1053,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · ต้องได้รับการอนุมัติจาก {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {พรุ่งนี้เวลา 15:00 น. คุณมีนัดกับทันตแพทย์ค่ะ ต้องการให้เตือนล่วงหน้าหนึ่งชั่วโมงไหมคะ} casual {พรุ่งนี้บ่าย 3 มีนัดหมอฟันนะ ให้เตือนก่อนสักชั่วโมงไหม} brief {พรุ่งนี้ 15:00 น. หมอฟัน เตือนก่อน 1 ชั่วโมงไหม} other {พูดตามคำสั่งและบทสนทนา เช่น พรุ่งนี้เวลา 15:00 น. มีนัดกับทันตแพทย์ ต้องการให้เตือนล่วงหน้าหนึ่งชั่วโมงไหม}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3305,6 +3309,10 @@ msgstr "ป้ายกำกับ Brain"
 msgid "branch"
 msgstr "branch"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "กระชับ"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "ใช้บัญชี Linq ของคุณเอง"
@@ -3754,6 +3762,10 @@ msgstr "ตะกร้า ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "ตะกร้า ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "เป็นกันเอง"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7495,6 +7507,7 @@ msgstr "ปฏิเสธแล้ว"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "ค่าเริ่มต้น"
@@ -9732,6 +9745,10 @@ msgstr "เสร็จแล้ว"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "ชุดไอคอน"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "หากคำสั่งระบุวิธีพูดไว้ จะใช้วิธีนั้นก่อน"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13704,6 +13721,10 @@ msgstr "ตั้งค่า Webhook ของ {0} ให้ชี้มาท�
 msgid "Policies"
 msgstr "นโยบาย"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "สุภาพ"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16997,6 +17018,10 @@ msgstr "อ่านข้อความออกเสียง"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "กำลังพูด"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "สไตล์การพูด"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

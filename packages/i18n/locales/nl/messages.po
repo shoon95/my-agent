@@ -1059,6 +1059,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Goedkeuring vereist door {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {U hebt morgen om 15.00 uur een afspraak bij de tandarts. Wilt u een uur van tevoren een herinnering?} casual {Je hebt morgen om 15.00 uur een afspraak bij de tandarts. Zal ik je een uur van tevoren een seintje geven?} brief {Tandarts morgen, 15.00 uur. Een uur van tevoren herinneren?} other {Volgt de instructies en de chat. Bijvoorbeeld: Morgen om 15.00 uur is er een afspraak bij de tandarts. Is een herinnering een uur van tevoren handig?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3311,6 +3315,10 @@ msgstr "Breinlabel"
 msgid "branch"
 msgstr "branch"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Kort"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Gebruik je eigen Linq-account"
@@ -3760,6 +3768,10 @@ msgstr "Winkelwagen ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Winkelwagen ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Informeel (je)"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7501,6 +7513,7 @@ msgstr "Geweigerd"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Standaard"
@@ -9738,6 +9751,10 @@ msgstr "Ik ben klaar"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Iconenset"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Staat er in de instructies een manier van praten, dan gaat die voor."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13710,6 +13727,10 @@ msgstr "Laat je {0}-webhook naar dit adres verwijzen."
 msgid "Policies"
 msgstr "Beleid"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Beleefd (u)"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -17003,6 +17024,10 @@ msgstr "Bericht voorlezen"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Spreekt"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Manier van praten"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

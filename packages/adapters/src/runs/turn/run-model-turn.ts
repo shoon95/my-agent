@@ -31,6 +31,7 @@ import {
   GROUP_UNADDRESSED_REPLY_GUIDANCE,
   runReplyGuidance,
 } from "../assembly/run-replies.prompt.js";
+import { runSpeaksToUser, speakingStyleInstruction } from "../assembly/speaking-style.prompt.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { completeRun } from "../lifecycle/run-complete.js";
 import { failRun, handoffEndedTurn, requeueRunAfterDatabaseOutage } from "../lifecycle/run-fail.js";
@@ -240,6 +241,7 @@ function modelTurnRequest(
     instructions: userTurnInstructions({
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
+        runSpeaksToUser(run.trigger, turn.records) && speakingStyleInstruction(bot.speakingStyle),
         personal?.guidance,
         temporaryChat ? TEMPORARY_CHAT_INSTRUCTION : "",
         botEmail

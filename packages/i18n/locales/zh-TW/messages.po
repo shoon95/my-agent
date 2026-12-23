@@ -1060,6 +1060,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source}・需要 {provider} 核准"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {您明天下午 3 點有牙醫預約。需要我提前一小時提醒您嗎？} casual {你明天下午 3 點要看牙醫喔，要不要提前一小時叫你？} brief {明天下午 3 點看牙醫。提前一小時提醒？} other {依照指令和對話來說話。例如：明天下午 3 點有牙醫預約。需要提前一小時提醒嗎？}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3312,6 +3316,10 @@ msgstr "大腦標籤"
 msgid "branch"
 msgstr "分支"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "簡短"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "使用你自己的 Linq 帳號"
@@ -3761,6 +3769,10 @@ msgstr "購物車（{0}）"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "購物車（{count}）"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "隨性"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7502,6 +7514,7 @@ msgstr "已拒絕"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "預設"
@@ -9739,6 +9752,10 @@ msgstr "我做完了"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "圖示集"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "如果指令中寫了說話方式，會優先依照指令。"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13711,6 +13728,10 @@ msgstr "將你的 {0} Webhook 指向此位址。"
 msgid "Policies"
 msgstr "政策"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "禮貌"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -17004,6 +17025,10 @@ msgstr "朗讀訊息"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "說話中"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "說話方式"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
