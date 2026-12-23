@@ -68,6 +68,14 @@ describe("approval card phrases", () => {
       // English alone names a card before its site.
       if (phrase === "payWith" && locale !== "en") expect(translated).toMatch(/\{1\}.*\{0\}/);
       if (phrase === "signIn") expect(translated).toMatch(/\{0\}.*\{1\}/);
+      // The number comes first, and a letter before the name, or a name in Arabic would turn the
+      // question around. Questions that run right to left keep the number left to right.
+      if (phrase === "call" && locale !== "en")
+        expect(translated).toMatch(
+          locale === "ar" || locale === "he"
+            ? /\u2066\{1\}\u2069.*\{0\}/
+            : /^(?=.*\{1\}.*\{0\}).*\p{L}.*\{0\}/u,
+        );
     }
   });
 
@@ -165,6 +173,33 @@ describe("approval card phrases", () => {
       "내 컴퓨터에서 명령을 실행할까요?",
       "내 컴퓨터에서 “메모” 앱을 사용할까요?",
       "셸 명령을 실행할까요?",
+    ]);
+  });
+
+  it("says whom a call reaches, what for, what it may share and how it goes", () => {
+    korean();
+    const { text, marks } = joinWords(
+      [
+        row(say("goal"), "예약을 금요일로 옮긴다"),
+        row(say("language"), "Korean"),
+        row(say("mayShare", "이름"), "김민지"),
+        ...[say("saysAi"), say("hangsUp", "60"), say("newNumber")],
+      ],
+      "\n",
+    );
+    const title = say("call", "김치과", "(415) 555-0100");
+    const words = { text: title.marks, detail: marks };
+    const call: Ask = { kind: "ask", text: title.text, detail: text, words };
+    const asked = "(415) 555-0100 번호로 “김치과”에 전화할까요?";
+    expect([wordAsk(call).text, settledAskTitle(call)]).toEqual([asked, asked]);
+    expect(askRows(call).map(({ name, text }) => [name, text])).toEqual([
+      ["용건", "예약을 금요일로 옮긴다"],
+      ["언어", "Korean"],
+      ["알려 줘도 되는 이름", "김민지"],
+      [
+        undefined,
+        "AI 비서가 대신 전화한다고 밝혀요. 통화 내용은 글로 남아요.\n길어도 60분이 지나면 끊어요.\n통화에 쓸 전화번호를 새로 만들어요.",
+      ],
     ]);
   });
 

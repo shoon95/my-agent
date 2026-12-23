@@ -15,6 +15,8 @@ import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   cleanWords,
   connectionToolActionLabel,
+  findSensitiveArgs,
+  hideInText,
   hideSensitive,
   instructionUpdateDiff,
   joinWords,
@@ -61,12 +63,14 @@ export type FleetCardSummary = {
 /**
  * The child instruction card shows the whole new text, so its detail holds the longest
  * instructions plus the two length lines above them. A child settings card holds the longest
- * team chat rules beside its other lines.
+ * team chat rules beside its other lines, and a phone call's how the call goes under its values.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
     return BOT_INSTRUCTIONS_MAX_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "update_bot") return TEAM_CHAT_RULES_MAX_LENGTH + MAX_APPROVAL_DETAIL_LENGTH;
+  if (toolName === "place_call")
+    return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
   return MAX_APPROVAL_DETAIL_LENGTH;
 }
 
@@ -749,6 +753,27 @@ function questionTarget(args: Record<string, unknown>, secrets: string[]): strin
 export function truncate(value: string, maxLength: number): string {
   return value.length > maxLength ? `${sliceWellFormed(value, maxLength)}…` : value;
 }
+
+/**
+ * Hides secrets and personal numbers in text that a card is about to write out or cut: after that,
+ * the card no longer finds them as they were written. `found` holds those of the whole call.
+ */
+export function hidePrivate(
+  text: string,
+  secrets: string[],
+  found: SensitiveFinding[] = findSensitiveArgs({ text }),
+): string {
+  const hidden = hideInText(text, found, secrets);
+  // What is left around a secret can read as a password that the whole text did not.
+  return hidden === text ? text : hideInText(hidden, findSensitiveArgs({ text: hidden }));
+}
+
+/**
+ * The name of a saved item or of whoever is called, in a question. It can bring characters that
+ * turn the site or number beside it around, or push it off the card.
+ */
+export const nameInTitle = (name: string, secrets: string[]) =>
+  truncate(previewLine(hidePrivate(name, secrets)), 120);
 
 function screenActionLine(value: unknown): string {
   const action = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;

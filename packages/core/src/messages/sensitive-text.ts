@@ -1,7 +1,7 @@
 import type { SensitiveKind } from "@rakazo/contracts";
 import { cardBrand, luhnValid } from "@rakazo/contracts";
 import { credentialsIn } from "../agent-import/credentials.js";
-import { redactedRanges } from "./events.js";
+import { REDACTED_MARKER, redactedRanges } from "./events.js";
 
 export interface SensitiveFinding {
   kind: SensitiveKind;
@@ -336,28 +336,66 @@ export function findSensitiveArgs(args: unknown): SensitiveFinding[] {
   return found.list();
 }
 
-/** `node` with each finding shown masked, or as `marker` when one is given. */
-export function hideSensitive<T>(node: T, found: readonly SensitiveFinding[], marker?: string): T {
-  if (!found.length) return node;
+const JSON_TOKEN = /"(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*/g;
+
+/**
+ * One text about to be shown, with each finding masked and each secret redacted. Both are looked for
+ * in the text as written: hiding one first leaves the rest of another that overlaps it. A text that
+ * is JSON keeps its spelling, since writing it out again rounds a long number; a part that only
+ * shows what it holds once read, such as `\u0031`, is hidden whole.
+ */
+export function hideInText(
+  text: string,
+  found: readonly SensitiveFinding[],
+  secrets: readonly string[] = [],
+  marker?: string,
+): string {
   const forms = new Map(
     found.flatMap(({ kind, written }) =>
       [...written].map(([form, shown]) => [form, { kind, shown }] as const),
     ),
   );
-  const values = [...forms.keys()];
-  const hide = (text: string) => {
+  const values = [...forms.keys(), ...secrets];
+  const hide = (source: string): string => {
+    const secretRanges = redactedRanges(source, secrets);
+    const hidden: Array<[start: number, end: number, shown: string]> = [];
+    for (const [start, end] of redactedRanges(source, values)) {
+      const secret = secretRanges.some(([from, to]) => from < end && to > start);
+      const form = forms.get(source.slice(start, end));
+      // A short password such as 1234 can be part of an address or a word, which stays readable.
+      const partOfWord = /[\w@]/.test(`${source[start - 1] ?? ""}${source[end] ?? ""}`);
+      if (!secret && form?.kind === "password" && end - start < 16 && partOfWord) continue;
+      hidden.push([start, end, secret ? REDACTED_MARKER : (marker ?? form?.shown ?? HIDDEN)]);
+    }
+    if (values.length && jsonIn(source))
+      for (const { 0: token, index } of source.matchAll(JSON_TOKEN))
+        if (holdsMore(token))
+          hidden.push([index, index + token.length, JSON.stringify(marker ?? HIDDEN)]);
     let output = "";
     let offset = 0;
-    for (const [start, end] of redactedRanges(text, values)) {
-      const form = forms.get(text.slice(start, end));
-      // A short password such as 1234 can be part of an address or a word, which stays readable.
-      const partOfWord = /[\w@]/.test(`${text[start - 1] ?? ""}${text[end] ?? ""}`);
-      if (form?.kind === "password" && end - start < 16 && partOfWord) continue;
-      output += text.slice(offset, start) + (marker ?? form?.shown ?? HIDDEN);
-      offset = end;
+    for (const [start, end, shown] of hidden.sort((a, b) => a[0] - b[0])) {
+      if (start >= offset) output += source.slice(offset, start) + shown;
+      offset = Math.max(offset, end);
     }
-    return output + text.slice(offset);
+    return output + source.slice(offset);
   };
+  /** Whether hiding what a JSON string or number holds takes more than hiding what its spelling shows. */
+  const holdsMore = (token: string): boolean => {
+    const plain = String(JSON.parse(token));
+    if (token === plain || token === `"${plain}"`) return false;
+    try {
+      return String(JSON.parse(hide(token))) !== hide(plain);
+    } catch {
+      return true;
+    }
+  };
+  return hide(text);
+}
+
+/** `node` with each finding shown masked, or as `marker` when one is given. */
+export function hideSensitive<T>(node: T, found: readonly SensitiveFinding[], marker?: string): T {
+  if (!found.length) return node;
+  const hide = (text: string) => hideInText(text, found, [], marker);
   const walk = (value: unknown): unknown => {
     if (typeof value === "string") {
       const json = jsonIn(value);

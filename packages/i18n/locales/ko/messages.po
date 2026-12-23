@@ -3400,6 +3400,12 @@ msgstr "캘린더 로그인을 일시적으로 사용할 수 없습니다."
 msgid "Call"
 msgstr "통화"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Call {0} at {1}?"
+msgstr "{1} 번호로 “{0}”에 전화할까요?"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Call back"
 msgstr "다시 전화하기"
@@ -9306,6 +9312,10 @@ msgstr "홈으로"
 msgid "Go to bot"
 msgstr "Bot으로 이동"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Goal"
+msgstr "용건"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Google Play"
 msgstr "Google Play"
@@ -9416,6 +9426,11 @@ msgstr "먼저 전화를 끊은 다음 화면에 표시된 코드를 입력하�
 #: apps/web/src/lib/calls/call-session.ts
 msgid "Hang up, then enter the code on screen."
 msgstr "전화를 끊은 다음 화면에 표시된 코드를 입력하세요."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Hangs up after {0} minutes at most."
+msgstr "길어도 {0}분이 지나면 끊어요."
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
@@ -10312,6 +10327,7 @@ msgstr "실험실"
 #: apps/mobile/app/(settings)/language.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Language"
 msgstr "언어"
 
@@ -11011,6 +11027,11 @@ msgstr "최대 출력 토큰 수"
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Maximum output tokens must be below the context limit."
 msgstr "최대 출력 토큰 수는 컨텍스트 한도보다 작아야 합니다."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "May share {0}"
+msgstr "알려 줘도 되는 {0}"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 msgid "MCP client"
@@ -15568,6 +15589,10 @@ msgstr "저장 중…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "예 또는 아니요로 답하거나 문장으로 답해 주세요."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Says it is an AI assistant calling for you. The call is transcribed."
+msgstr "AI 비서가 대신 전화한다고 밝혀요. 통화 내용은 글로 남아요."
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "QR 코드를 스캔하거나 {app} 앱을 열어 10분 이내에 <0>{code}</0> 코드를 <1>{address}</1> 주소로 보내세요."
@@ -16124,6 +16149,10 @@ msgstr "Rakazo 설정"
 #: apps/mobile/app/(settings)/messaging.tsx
 msgid "Set up server chat apps in the web or desktop app."
 msgstr "서버 채팅 앱은 웹 또는 데스크톱 앱에서 설정하세요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sets up a phone number for your calls."
+msgstr "통화에 쓸 전화번호를 새로 만들어요."
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx

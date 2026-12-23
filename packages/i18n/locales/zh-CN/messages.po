@@ -3401,6 +3401,12 @@ msgstr "日历登录暂时不可用。"
 msgid "Call"
 msgstr "通话"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Call {0} at {1}?"
+msgstr "拨打 {1} 联系“{0}”？"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Call back"
 msgstr "回拨"
@@ -9295,6 +9301,10 @@ msgstr "返回首页"
 msgid "Go to bot"
 msgstr "前往 Bot"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Goal"
+msgstr "目的"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Google Play"
 msgstr "Google Play"
@@ -9404,6 +9414,11 @@ msgstr "请先挂断，再在屏幕上输入所需内容。"
 #: apps/web/src/lib/calls/call-session.ts
 msgid "Hang up, then enter the code on screen."
 msgstr "请挂断，再在屏幕上输入所需内容。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Hangs up after {0} minutes at most."
+msgstr "通话最长 {0} 分钟，到时自动挂断。"
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
@@ -10300,6 +10315,7 @@ msgstr "实验室"
 #: apps/mobile/app/(settings)/language.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Language"
 msgstr "语言"
 
@@ -10999,6 +11015,11 @@ msgstr "最大输出 token 数"
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Maximum output tokens must be below the context limit."
 msgstr "最大输出 token 数必须小于上下文限制。"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "May share {0}"
+msgstr "可以告知的信息（{0}）"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 msgid "MCP client"
@@ -15551,6 +15572,10 @@ msgstr "正在保存…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "回答是或否，或一句话说明。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Says it is an AI assistant calling for you. The call is transcribed."
+msgstr "Bot 会说明自己是代你致电的 AI 助手。通话会转写为文字。"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "扫描二维码或打开 {app}，在 10 分钟内将 <0>{code}</0> 发送到 <1>{address}</1>。"
@@ -16107,6 +16132,10 @@ msgstr "设置 Rakazo"
 #: apps/mobile/app/(settings)/messaging.tsx
 msgid "Set up server chat apps in the web or desktop app."
 msgstr "请在网页版或桌面应用中设置服务器聊天应用。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sets up a phone number for your calls."
+msgstr "会为你的通话新建一个电话号码。"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx

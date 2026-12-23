@@ -3395,6 +3395,12 @@ msgstr "Proses masuk kalender sementara tidak tersedia."
 msgid "Call"
 msgstr "Panggil"
 
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Call {0} at {1}?"
+msgstr "Telepon {1} (“{0}”)?"
+
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "Call back"
 msgstr "Panggil balik"
@@ -9289,6 +9295,10 @@ msgstr "Ke beranda"
 msgid "Go to bot"
 msgstr "Buka bot"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Goal"
+msgstr "Tujuan"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Google Play"
 msgstr "Google Play"
@@ -9398,6 +9408,11 @@ msgstr "Tutup panggilan terlebih dahulu, lalu masukkan kode di layar."
 #: apps/web/src/lib/calls/call-session.ts
 msgid "Hang up, then enter the code on screen."
 msgstr "Tutup panggilan, lalu masukkan kode di layar."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Hangs up after {0} minutes at most."
+msgstr "Panggilan ditutup setelah paling lama {0} menit."
 
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Haptics"
@@ -10294,6 +10309,7 @@ msgstr "Labs"
 #: apps/mobile/app/(settings)/language.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Language"
 msgstr "Bahasa"
 
@@ -10993,6 +11009,11 @@ msgstr "Maksimum token output"
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
 msgid "Maximum output tokens must be below the context limit."
 msgstr "Maksimum token output harus di bawah batas konteks."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "May share {0}"
+msgstr "Bot boleh membagikan “{0}”"
 
 #: apps/web/src/components/settings/McpClientsSettings.tsx
 msgid "MCP client"
@@ -15545,6 +15566,10 @@ msgstr "Menyimpan…"
 msgid "Say yes or no, or answer in a sentence."
 msgstr "Jawab ya atau tidak, atau jawab dalam satu kalimat."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Says it is an AI assistant calling for you. The call is transcribed."
+msgstr "Bot memberi tahu bahwa ia asisten AI yang menelepon atas nama Anda. Panggilan ditranskripsikan."
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "Pindai kode QR atau buka {app} untuk mengirim <0>{code}</0> ke <1>{address}</1> dalam waktu 10 menit."
@@ -16101,6 +16126,10 @@ msgstr "Siapkan Rakazo"
 #: apps/mobile/app/(settings)/messaging.tsx
 msgid "Set up server chat apps in the web or desktop app."
 msgstr "Siapkan aplikasi obrolan server di aplikasi web atau desktop."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sets up a phone number for your calls."
+msgstr "Nomor telepon akan dibuat untuk panggilan Anda."
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/components/calls/CallCard.tsx
