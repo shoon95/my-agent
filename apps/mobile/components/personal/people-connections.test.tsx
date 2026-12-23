@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PersonConnection } from "@rakazo/contracts";
+import type { PersonConnection, PersonMatch } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { router } from "expo-router";
 import { act } from "react";
@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { queryClient } from "../../lib/query/query";
 import type { PhoneDialogs } from "./people-connections";
 import { usePeople, usePersonSheet } from "./people-connections";
+import { useMatches, useMatchSheet } from "./person-matches";
 
 const api = vi.hoisted(() => ({ generation: 1, rpc: vi.fn() }));
 vi.mock("../../lib/api/api", () => ({
@@ -355,7 +356,9 @@ it.each([
   expect(confirm).toHaveBeenCalledTimes(1);
   expect(confirm.mock.lastCall![0]).toMatchObject({
     action,
-    body: expect.stringContaining("아직 쓰지 않은 내 초대도 모두 취소돼요"),
+    body: expect.stringContaining(
+      "아직 쓰지 않은 내 초대도 모두 취소돼요. 잡은 약속은 각자 달력에 남아요.",
+    ),
   });
   await press(confirm.mock.lastCall![0].onClose);
   expect(calls("people/end")).toEqual([]);
@@ -425,4 +428,282 @@ it("차단은 물어본 뒤 풀고, 못 풀면 알린다", async () => {
   expect(calls("people/unblock")).toEqual([{ id: "b1" }, { id: "b1" }]);
   expect(list.notice).toContain("차단을 풀었어요");
   expect(names()).toEqual([]);
+});
+
+/** 여기부터는 이어진 사람과 약속 잡기(`person-matches.ts`). 이 컴퓨터의 시간대로 12월의 어느 날 몇 시. */
+const time = (day: number, hour: number, minute = 0) =>
+  new Date(2026, 11, day, hour, minute).toISOString();
+const [FIRST, SECOND, THIRD] = [time(24, 14, 30), time(26, 9), time(27, 0, 5)];
+const asked: PersonMatch = {
+  id: "m1",
+  connectionId: "p1",
+  mine: false,
+  fromDay: "2026-12-24",
+  days: 7,
+  minutes: 60,
+  expiresAt: time(25, 21),
+  state: "waiting",
+  times: [],
+};
+const offered: PersonMatch = { ...asked, mine: true, state: "offered", times: [SECOND, FIRST] };
+const refuse = (status: number, code?: string) => () => Promise.reject(failure(status, code));
+const cut = () => Promise.reject(offline());
+
+let shared: PersonMatch[];
+let matches: ReturnType<typeof useMatches>;
+let match: ReturnType<typeof useMatchSheet> | null;
+const yes = () => confirm.mock.lastCall![0].onAction;
+
+function MatchSheet(props: Parameters<typeof useMatchSheet>[0]) {
+  match = useMatchSheet(props);
+  return null;
+}
+function Matches() {
+  matches = useMatches(people);
+  if (matches.sheet) return <MatchSheet {...matches.sheet} phone={phone} onClose={matches.close} />;
+  match = null;
+  return null;
+}
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T12:00:00Z") });
+  people = [bea];
+  answers["people/matches"] = () => shared;
+  answers["people/matchTimes"] = () => ({ round: 1, times: [SECOND, FIRST] });
+});
+afterEach(() => void vi.useRealTimers());
+/** 목록을 그리고 첫 부탁을 연다. */
+async function openMatch(...next: PersonMatch[]) {
+  shared = next;
+  await press(() => root.render(<Matches />));
+  const first = matches.rows[0];
+  if (first) await press(() => matches.open(first.match, first.name));
+}
+/** 그 시각의 줄을 누른다. */
+const tap = (time: string) => press(match!.times.find(({ key }) => key === time)!.onPress!);
+
+it("내 차례를 위에 두고, 서버가 받는 때까지만 말하고, 누구의 것인지 모르면 보이지 않는다", async () => {
+  const rest = [
+    { ...asked, id: "a", mine: true, expiresAt: time(26, 0) },
+    { ...asked, id: "b", state: "offered", times: [FIRST] },
+    { ...asked, id: "c", state: "booked", times: [FIRST], minutes: 90 },
+    { ...asked, id: "d", state: "closed" },
+    { ...asked, id: "e", mine: true, connectionId: "gone", state: "closed" },
+  ] as PersonMatch[];
+  await openMatch(...rest, offered, { ...asked, id: "f" });
+  const rows = matches.rows.map(({ title, value, detail }) => [title, value, detail]);
+  expect(rows).toEqual([
+    ["비 님과 약속 잡기", "내 차례", "시각을 하나 눌러 주세요\n12월 25일(금) 21:00 전까지"],
+    ["비 님과 약속 잡기", "내 차례", "되는 시각을 골라 주세요\n12월 25일(금) 21:00 전까지"],
+    ["비 님과 약속 잡기", "기다림", "답을 기다리고 있어요\n12월 25일(금) 23:59까지"],
+    ["비 님과 약속 잡기", "기다림", "상대가 고를 차례예요\n12월 24일(목) 14:30 전까지"],
+    ["비 님과 약속 잡기", "잡음", "두 달력에 넣었어요\n12월 24일(목) 14:30~16:00"],
+    ["비 님과 약속 잡기", "끝남", "시각을 잡지 못했어요"],
+  ]);
+  expect(matches.hint).toBe("");
+});
+
+it.each([asked, offered])(
+  "방금 이어진 사람의 부탁은 이름을 몰라도 있다고 알린다: $state",
+  async (next) => {
+    const fresh = { ...next, connectionId: "new" };
+    await openMatch(fresh);
+    expect(matches.rows).toEqual([]);
+    expect(matches.hint).toContain("누구의 것인지 아직 모르는 약속 부탁이 있어요");
+    people = [bea, { ...bea, id: "new" }];
+    await openMatch(fresh);
+    expect(matches).toMatchObject({ hint: "", rows: [{ value: "내 차례" }] });
+  },
+);
+
+it("연결을 끊으면 그 사람과 주고받은 부탁도 목록에서 사라진다", async () => {
+  shared = [offered];
+  await press(() =>
+    root.render(
+      <>
+        <Matches />
+        <Screen />
+      </>,
+    ),
+  );
+  await press(() => list.show(bea));
+  await press(() => sheet!.end(false));
+  shared = [];
+  await press(yes());
+  expect(matches.rows).toEqual([]);
+  shared = [offered];
+  await press(list.refresh);
+  expect(matches.rows).toHaveLength(1);
+});
+
+it("사람 목록을 처음부터 못 읽으면 되풀이해 부르지 않고 다시 불러오게 한다", async () => {
+  let reads = 0;
+  // 40번을 넘으면 답하지 않아 시험이 멈추지 않게 한다.
+  answers["people/list"] = () => (++reads > 40 ? new Promise(() => {}) : cut());
+  shared = [offered];
+  // 화면보다 느슨하게, 목록이 없어도 보일 때면 약속을 그린다.
+  function Tab() {
+    list = usePeople(phone);
+    return list.shown === "list" ? <Matches /> : null;
+  }
+  await press(() => root.render(<Tab />));
+  await press(list.refresh);
+  await new Promise((done) => setTimeout(done, 100));
+  expect(reads).toBe(2);
+  expect(list).toMatchObject({ shown: "list", known: false, fetching: false });
+  expect(list.trouble).toBe("다른 사람과의 연결을 불러오지 못했어요.");
+});
+
+it.each([
+  ["옛 서버", refuse(404), /^$/],
+  ["끊긴 인터넷", cut, /약속 부탁을 불러오지 못했어요/],
+])("%s에서 부탁을 못 읽으면 알릴 것만 알린다", async (_, answer, hint) => {
+  answers["people/matches"] = answer;
+  await openMatch();
+  expect(matches.rows).toEqual([]);
+  expect(matches.hint).toMatch(hint);
+});
+
+it("보낸 사람에게 거절이나 상대의 사정을 짐작하게 하는 말을 하지 않는다", async () => {
+  await openMatch({ ...asked, mine: true });
+  expect(match).toMatchObject({ times: [], consent: "", limits: "" });
+  expect(match!.text).toContain("답이 없으면 끝나요");
+  await press(match!.end);
+  expect(confirm.mock.lastCall![0].title).toBe("부탁을 취소할까요?");
+  expect(calls("people/endMatch")).toEqual([]);
+  confirm.mock.lastCall![0].onClose();
+  confirm.mockClear();
+  shared = [{ ...asked, mine: true, state: "closed" }];
+  await press(() => void queryClient.invalidateQueries());
+  expect(match).toMatchObject({ title: "시각을 잡지 못했어요", text: "", times: [] });
+  expect(match!.leave!.hint).toContain("하루에 2번까지");
+  await press(match!.end);
+  expect(confirm).not.toHaveBeenCalled();
+  expect(calls("people/endMatch")).toEqual([{ id: "m1" }]);
+  expect(matches).toMatchObject({ sheet: null, notice: "치웠어요." });
+  await openMatch({ ...asked, state: "closed" });
+  expect(matches.notice).toBe("");
+  expect(match).toMatchObject({ times: [], choosing: false, canMore: false });
+  expect(calls("people/matchTimes")).toEqual([]);
+});
+
+it("받은 사람은 후보를 한 번 더 찾고, 고른 시각만 한 번 보낸다", async () => {
+  await openMatch(asked);
+  expect(match!.times.map(({ title }) => title)).toEqual([
+    "12월 24일(목) 14:30~15:30",
+    "12월 26일(토) 09:00~10:00",
+  ]);
+  expect(match).toMatchObject({ canMore: true, canOffer: false });
+  expect(match!.consent).toContain("하나를 누르면 내 달력에 바로 들어가요. 다시 묻지 않아요");
+  expect(match!.limits).toContain("구글 같은 다른 달력에는 넣지 않고");
+  answers["people/matchTimes"] = () => ({ round: 2, times: [SECOND, FIRST, THIRD] });
+  await press(match!.more, match!.more);
+  expect(calls("people/matchTimes").filter((input) => input.round === 2)).toHaveLength(1);
+  expect(match).toMatchObject({ canMore: false, all: true });
+  for (const one of [THIRD, FIRST, SECOND, SECOND]) await tap(one);
+  expect(match!.times.map(({ checked }) => checked)).toEqual([true, false, true]);
+  expect(match!.offerLabel).toBe("고른 시각 2개 보내기");
+  shared = [{ ...asked, state: "offered", times: [FIRST, THIRD] }];
+  await press(match!.offer, match!.offer);
+  expect(calls("people/offerMatch")).toEqual([{ id: "m1", times: [FIRST, THIRD] }]);
+  expect(match).toMatchObject({ title: "상대가 고를 차례예요", sent: true, canOffer: false });
+  await press(match!.end);
+  expect(confirm.mock.lastCall![0].body).toContain("상대에게 시각을 잡지 못했다고 바로 보여요");
+  await tap(SECOND);
+  expect(match).toMatchObject({ sent: false, offerLabel: "고른 시각 3개 보내기" });
+});
+
+it("고른 뒤 다시 열면 고른 것이 그대로 있고 더 찾지 않는다", async () => {
+  await openMatch({ ...asked, state: "offered", times: [SECOND] });
+  expect(match!.times.map(({ checked }) => checked)).toEqual([false, true]);
+  expect(match).toMatchObject({ canMore: false, canOffer: false });
+});
+
+it("고르는 사이 지난 시각은 다시 읽어 고른 것에서 빼고, 끝난 부탁이면 읽은 뒤 닫는다", async () => {
+  await openMatch(asked);
+  await tap(FIRST);
+  await tap(SECOND);
+  Object.assign(answers, {
+    "people/offerMatch": refuse(400, "BAD_REQUEST"),
+    "people/matchTimes": () => ({ round: 1, times: [SECOND] }),
+  });
+  await press(match!.offer);
+  expect(told()).toContain("그사이 지난 시각이 있어요");
+  expect(match!.offerLabel).toBe("고른 시각 1개 보내기");
+  answers["people/offerMatch"] = refuse(404, "NOT_FOUND");
+  await press(match!.offer);
+  expect(told()).toContain("이제 바꿀 수 없는 부탁이에요");
+  expect(match).not.toBeNull();
+  await press(tell.mock.lastCall![2]!);
+  expect(match).toBeNull();
+});
+
+it("후보를 못 읽으면 까닭과 할 일을, 후보가 없으면 상대 사정을 짐작하지 않는 말을 보인다", async () => {
+  answers["people/matchTimes"] = refuse(403, "MATCH_CALENDAR_OFF");
+  await openMatch(asked);
+  expect(match!.trouble).toContain("실험실");
+  answers["people/matchTimes"] = () => ({ round: 2, times: [] });
+  await press(match!.retry);
+  expect(match).toMatchObject({ trouble: "", canMore: false, all: false });
+  expect(match!.none).toBe(
+    "두 달력에서 함께 비는 시간을 찾지 못했어요. 다른 날로 다시 부탁해 달라고 상대에게 이야기해 주세요.",
+  );
+  await press(match!.end);
+  const { body } = confirm.mock.lastCall![0];
+  expect(body).toContain("12월 25일(금) 21:00 전까지 답을 기다리는 것으로 보여요");
+  expect(body).toContain("새로 부탁하면 거절한 것을 알 수 있어요");
+  answers["people/endMatch"] = cut;
+  await press(yes());
+  expect(told()).toContain("이미 끝났을 수 있어요");
+  expect(tell.mock.lastCall![2]).toBeDefined();
+});
+
+it("확정은 물어본 뒤 한 번만 하고, 목록을 다시 못 읽어도 잡았다고 보인다", async () => {
+  await openMatch(offered);
+  expect(match!.consent).toBe("누르면 두 사람의 이 앱 달력에 들어가요.");
+  expect(match!.limits).toContain("구글 같은 다른 달력에는 넣지 않고");
+  await tap(SECOND);
+  expect(confirm.mock.lastCall![0]).toMatchObject({
+    title: "12월 26일(토) 09:00~10:00에 잡을까요?",
+    body: expect.stringContaining("두 사람의 이 앱 달력에 바로 들어가요"),
+  });
+  expect(calls("people/confirmMatch")).toEqual([]);
+  answers["people/matches"] = cut;
+  await press(yes(), yes());
+  expect(calls("people/confirmMatch")).toEqual([{ id: "m1", time: SECOND }]);
+  expect(match).toMatchObject({ title: "두 달력에 넣었어요", booked: true });
+  expect(match!.leave).toBeUndefined();
+  expect(match!.times).toEqual([{ key: SECOND, title: "12월 26일(토) 09:00~10:00" }]);
+  await press(match!.openCalendar);
+  expect(router.push).toHaveBeenCalledWith("/calendar");
+});
+
+it.each([
+  ["답을 잃음", cut, "됐는지 확인하지 못했어요 이미 넣었을 수 있어요"],
+  ["못 읽은 답", () => Promise.reject(new SyntaxError("English")), "이미 넣었을 수 있어요"],
+  ["500", refuse(500, "INTERNAL_SERVER_ERROR"), "됐는지 확인하지 못했어요 이미 넣었을 수 있어요"],
+  ["겹침", refuse(409, "MATCH_TIME_GONE"), "이 시간은 이제 안 돼요 목록을 다시 읽었어요"],
+  ["내 사정", refuse(403, "MATCH_SHARED_SPACE"), "약속을 잡지 못했어요 이 연결을 저장한 공간을"],
+  ["모르는 까닭", refuse(400), "약속을 잡지 못했어요 잠시 뒤"],
+])("확정하지 못하면(%s) 목록을 다시 읽고 할 일을 알린다", async (_, answer, words) => {
+  await openMatch(offered);
+  answers["people/confirmMatch"] = answer;
+  const reads = calls("people/matches").length;
+  await tap(FIRST);
+  await press(yes());
+  expect(told()).toContain(words);
+  expect(told()).not.toMatch(/바빠|바쁘|English|MATCH_/);
+  expect(calls("people/matches").length).toBeGreaterThan(reads);
+  expect(match!.consent).toContain("누르면 두 사람의");
+  expect(tell.mock.lastCall![2]).toBeUndefined();
+});
+
+it("계정이 바뀐 뒤 온 확정의 답은 버린다", async () => {
+  const answer = deferred<unknown>();
+  answers["people/confirmMatch"] = () => answer.promise;
+  await openMatch(offered);
+  await tap(FIRST);
+  await press(yes());
+  api.generation = 2;
+  await press(() => answer.resolve({ ok: true }));
+  expect(match!.booked).toBe(false);
 });
