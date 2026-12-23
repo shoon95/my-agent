@@ -8,9 +8,13 @@ import { useScreenQuery } from "../query/screen-query";
 
 export const mailReviewName = "메일과 일정 미리 챙기기";
 
-/** The person's own check, which another member's may run beside. An older server names nobody. */
-export const isMyMailReview = ({ name, runsAs }: Pick<Routine, "name" | "runsAs">) =>
-  name === mailReviewName && (runsAs === undefined || runsAs?.isViewer === true);
+/** The person's own check, beside which another member's may run. An older server names nobody. */
+export const isMyMailReview = ({
+  name,
+  runsAs,
+  editable,
+}: Pick<Routine, "name" | "runsAs" | "editable">) =>
+  name === mailReviewName && (runsAs === undefined ? editable !== false : !!runsAs?.isViewer);
 
 /** The bots in any Space that run the person's check now. `ready` once every Space answered. */
 export function useRunningMailReviews() {
