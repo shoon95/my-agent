@@ -42,7 +42,7 @@ export const PASSED_EFFECT_STATUSES: ApprovalEffectStatus[] = [
 
 export const APPROVED_EFFECT_REPLAY_ORDER = [{ createdAt: "asc" as const }, { id: "asc" as const }];
 
-/** The approved actions a continued run repeats, in the order they were asked for. */
+/** 이어서 도는 실행이 다시 할, 승인받은 동작. 물어본 차례대로 준다. */
 export const loadApprovedEffects = (prisma: PrismaClient, runId: string) =>
   prisma.externalEffect.findMany({
     where: { runId, status: "approved" },

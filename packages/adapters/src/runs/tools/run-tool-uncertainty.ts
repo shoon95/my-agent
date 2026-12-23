@@ -9,7 +9,7 @@ import type { ToolCall } from "./run-tool-gate.js";
 import { callMediaTool } from "./run-tools-files.js";
 import { callPaidService } from "./run-tools-integrations.js";
 
-/** Ends an action that may or may not have happened: its known result if one can be found. */
+/** 했는지 알 수 없는 동작을 끝맺는다. 결과를 알아낼 수 있으면 그 결과를 준다. */
 export async function settleToolUncertainty(
   ctx: RunContext,
   call: ToolCall,

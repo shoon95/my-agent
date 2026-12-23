@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppHandles } from "../app.js";
 import { createApp } from "../app.js";
 
-/** What a browser sends back after this answer. */
+/** 이 답을 받은 브라우저가 다음 요청에 보내는 쿠키. */
 const sessionCookies = (response: Response) =>
   response.headers
     .getSetCookie()
