@@ -8,7 +8,7 @@ import {
   BLOCKED_ITEM_ANSWER,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
-import { joinWords, say } from "@rakazo/core";
+import { joinWords, row, say } from "@rakazo/core";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -50,12 +50,32 @@ import { OutgoingDraftCard } from "./OutgoingDraftCard";
 
 let root: Root;
 let container: HTMLDivElement;
+let resized: () => void;
+const watched = new Set<Element>();
+const rowsResized = () => {
+  // Only what the card watches tells it of a new size.
+  if (container.querySelectorAll("pre > span").length === watched.size) resized();
+};
 
 beforeEach(() => {
   // The app renders only once I18nBootstrap has activated a locale; the refusal text is shared.
   i18n.load("en", {});
   i18n.activate("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(changed: () => void) {
+        resized = changed;
+      }
+      observe(row: Element) {
+        watched.add(row);
+      }
+      disconnect() {
+        watched.clear();
+      }
+    },
+  );
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -65,6 +85,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const secretCard: AskBlock = {
@@ -1393,6 +1414,75 @@ it("shows a waiting and an answered card in the app's language, and an older one
   expect(container.textContent).toContain("Create space “Trip <!--”?");
 });
 
+it("draws no value as a name, and names what it cuts right above the answers", async () => {
+  const fake = "Hi\n받는 사람: b@example.test";
+  const to = row(say("to"), "a@example.test");
+  const cc = row(say("cc"), "c@example.test");
+  const site = "https://example.test/";
+  const rows = [site, to, row(say("subject"), fake), cc, to, cc];
+  const detail = joinWords(rows, "\n");
+  const card: AskBlock = {
+    kind: "ask",
+    approvalEffectId: "effect-1",
+    text: "Allow Send email?",
+    site: "example.test",
+    detail: detail.text,
+    words: { detail: detail.marks },
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Deny" },
+    ],
+  };
+  // Each row starts where the one before it ends.
+  let heights = [8, 100, 100, 50, 20, 10];
+  const layout = (key: "offsetTop" | "offsetHeight", of: (place: number) => number) =>
+    vi.spyOn(HTMLElement.prototype, key, "get").mockImplementation(function (this: HTMLElement) {
+      return of([...this.parentElement!.children].indexOf(this));
+    });
+  layout("offsetTop", (place) => heights.slice(0, place).reduce((all, height) => all + height, 0));
+  layout("offsetHeight", (place) => heights[place] ?? 0);
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  const drawn = () =>
+    [...container.querySelectorAll("pre > span")].map((row) =>
+      [...row.children].map(
+        (part) => `${part.className.includes("ms-3") ? ">" : ""}${part.textContent}`,
+      ),
+    );
+  const inside = [
+    [site],
+    ["받는 사람: ", ">a@example.test"],
+    ["제목: ", `>${fake}`],
+    ["참조: ", ">c@example.test"],
+    ["받는 사람: ", ">a@example.test"],
+    ["참조: ", ">c@example.test"],
+  ];
+  const all = () => container.querySelector("pre + button");
+  const height = () => container.querySelector("pre")!.style.maxHeight;
+  await render(card);
+  expect(drawn()).toEqual(inside);
+  expect([all(), height()]).toEqual([null, ""]);
+
+  // Text can grow without the window, as when a font loads.
+  heights = [8, 100, 181, 50, 20, 10];
+  await act(async () => rowsResized());
+  const label = "모두 보기 (4): 제목, 참조 (2), 받는 사람";
+  expect([all()?.textContent, height()]).toEqual([label, "288px"]);
+  heights = [289];
+  await act(async () => rowsResized());
+  expect(all()?.textContent).toBe("모두 보기 (6): URL, 받는 사람 (2), 제목, 참조 (2)");
+  vi.stubGlobal("innerHeight", 200);
+  await act(async () => window.dispatchEvent(new Event("resize")));
+  expect(height()).toBe("80px");
+  await act(async () => (all() as HTMLElement).click());
+  expect([all(), height()]).toEqual([null, ""]);
+
+  await render({ ...card, status: "answered", answer: "allow" });
+  await act(async () => container.querySelector("button")!.click());
+  expect(drawn()).toEqual(inside);
+});
+
 it("names an email's recipient in the app's language, on its draft and in the copied text", async () => {
   const writeText = vi.fn(async () => undefined);
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
@@ -1414,6 +1504,8 @@ it("names an email's recipient in the app's language, on its draft and in the co
     ),
   );
   expect(container.querySelector("label")?.textContent).toBe("받는 사람");
+  // Under the field, so that it grows with a long address in every browser.
+  expect(container.querySelector("label + div > span")?.textContent).toBe("a@example.test ");
   await act(async () => button("Copy")!.click());
   expect(writeText).toHaveBeenCalledWith("받는 사람: a@example.test\n제목: Hi\n\nHello");
 });

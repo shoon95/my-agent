@@ -1,8 +1,9 @@
 import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import type { MessageBlock } from "@rakazo/contracts";
-import type { CardPhrase } from "@rakazo/core";
+import type { CardPhrase, CardRow } from "@rakazo/core";
 import {
+  cardRows,
   localTimezone,
   plainCardTitle,
   sameTimeZone,
@@ -89,26 +90,71 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   updateRoutine: (v) => t`Update “${v[0]}”?`,
 };
 
+/** The phrases with dates as the device writes them. The card holds every value a phrase takes. */
+const words = (dates: string) => (phrase: CardPhrase, values: string[]) => {
+  try {
+    return PHRASES[phrase](values as [string, string, string], dates);
+  } catch {
+    // A date or zone this device cannot read stays as the server wrote it.
+    return "";
+  }
+};
+
 /**
  * The card with its known sentences in the app's language, and the rest as the server wrote it.
  * `dates` is the locale whose dates and clock the device uses.
  */
 export function wordAsk(ask: Ask, dates = i18n.locale): Ask {
   if (!ask.words) return ask;
-  // The card holds the whole English sentence by now, so every value it takes is there.
-  const word = (phrase: CardPhrase, values: string[]) => {
-    try {
-      return PHRASES[phrase](values as [string, string, string], dates);
-    } catch {
-      // A date or zone this device cannot read stays as the server wrote it.
-      return "";
-    }
-  };
   return {
     ...ask,
-    text: wordCard(ask.text, ask.words.text, word),
-    detail: ask.detail && wordCard(ask.detail, ask.words.detail, word),
+    text: wordCard(ask.text, ask.words.text, words(dates)),
+    detail: ask.detail && wordCard(ask.detail, ask.words.detail, words(dates)),
   };
+}
+
+/** A row, and what to call it where a card does not show it. */
+export type AskRow = CardRow & { label?: string };
+
+/** Sentences that say when something happens, which stand above the named values. */
+const TIMES = new Set(["moment", "day", "days", "span", "everyDays", "everyWeeks"]);
+
+/** The card's detail, worded, in rows that keep a value from passing for a name. */
+export function askRows(ask: Ask, dates = i18n.locale): AskRow[] {
+  const rows: AskRow[] = cardRows(ask.detail ?? "", ask.words?.detail, words(dates));
+  // A command or web address stands first, without a name. A card has the site of any address that
+  // can be reached, and calls an argument `url` the same.
+  const address = ask.site ? "URL" : undefined;
+  // A card from before rows is one text, which its time alone would not name.
+  const timed = rows.length > 1 && ask.words?.detail?.some(({ say }) => TIMES.has(say));
+  const when = timed ? t`Time` : undefined;
+  // Other text up there has no name, and still counts as one.
+  const first =
+    ask.detailFormat === "code" ? PHRASES.command(["", "", ""], dates) : (address ?? when ?? "");
+  return rows.map((row, index) => {
+    const alone = row.action ? t`Tools` : index ? undefined : first;
+    return { ...row, label: row.name ?? alone };
+  });
+}
+
+/**
+ * The line right above the answers of a card that does not show all its rows. How many are out of
+ * sight comes before their names, so it stays where the line itself is cut.
+ */
+export function showAllLabel(unseen: AskRow[]): string {
+  const labels = new Map<string, number>();
+  for (const { label } of unseen)
+    if (label !== undefined) labels.set(label, (labels.get(label) ?? 0) + 1);
+  const last = unseen.at(-1);
+  // The card's own last line counts the values that it had no room for.
+  const ending = last?.name || last?.action ? "" : (last?.text ?? "");
+  const left = Number(/(?:^|\n)\+(\d+) …$/.exec(ending)?.[1] ?? 0);
+  const count = [...labels.values()].reduce((all, times) => all + times, left);
+  const all = count > 1 ? `${t`Show all`} (${count})` : t`Show all`;
+  const names = [...labels].flatMap(([label, times]) =>
+    label ? (times > 1 && times < count ? `${label} (${times})` : label) : [],
+  );
+  return names.length ? `${all}: ${names.join(", ")}` : all;
 }
 
 /** What an answered card says beside its answer: the action it named, or what it asked. */

@@ -2,6 +2,8 @@ import { CalendarOperation, CalendarResults } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
 import { joinWords, previewLine, say } from "@rakazo/core";
 import * as z from "zod";
+import type { ValueRow } from "./card-rows.js";
+import { valueRow } from "./card-rows.js";
 
 /**
  * What the owner's device and connected accounts call the calendars and reminder lists a run has
@@ -33,24 +35,14 @@ export function listedCalendarNames(operation: CalendarOperation, data: unknown)
   return names;
 }
 
+const singleBlanks = (text: string) => text.replace(/[^\S\r\n\u2028\u2029]+/g, " ");
+
 /** One line, with a sign for each line break and hidden character, and no run of blanks. */
-const oneLine = (text: string) => previewLine(text.replace(/[^\S\r\n\u2028\u2029]+/g, " "));
+const oneLine = (text: string) => previewLine(singleBlanks(text));
 
-const field = (label: CardPhrase, text: string) => joinWords([say(label), `: ${text}`]);
+const field = (label: CardPhrase, text: string) => valueRow(say(label), singleBlanks(text));
 
-/** Lines after the first are indented, so none reads as another field. */
-const notesField = (text = "") =>
-  text.trim()
-    ? [
-        field(
-          "notes",
-          text
-            .split(/\r\n|[\r\n\u2028\u2029]/)
-            .map(oneLine)
-            .join("\n  "),
-        ),
-      ]
-    : [];
+const textField = (label: CardPhrase, text = "") => (text.trim() ? [field(label, text)] : []);
 
 /** What the eye sees of a name: no invisible characters, and one form for letters stored in several. */
 const look = (name: string) =>
@@ -67,7 +59,7 @@ function namedField(label: "calendar" | "list", key: string, names: CalendarName
   const alike = Object.entries(names).filter(
     ([k, other]) => isList(k) === isList(key) && look(other) === look(name),
   );
-  return field(label, name && alike.length === 1 ? oneLine(name) : JSON.stringify(ids));
+  return field(label, name && alike.length === 1 ? name : JSON.stringify(ids));
 }
 
 const EVERY: Record<"daily" | "weekly", CardPhrase> = { daily: "everyDays", weekly: "everyWeeks" };
@@ -80,35 +72,39 @@ export function calendarCard(
   action: string,
   input: Record<string, unknown>,
   names: CalendarNames = {},
-): { title: WordedText; lines: WordedText[]; rest: Record<string, unknown> } | undefined {
+):
+  | { title: WordedText; top: WordedText[]; rows: ValueRow[]; rest: Record<string, unknown> }
+  | undefined {
   const operation = CalendarOperation.safeParse({ action, input }).data;
   if (operation?.action === "create_calendar_event") {
     const { calendar, event, ...rest } = operation.input;
     const { title, timing, recurrence, location, notes, ...more } = event;
     const { source, accountId, calendarId } = calendar;
-    const lines = [timingLine(timing)];
+    const top = [timingLine(timing)];
     if (recurrence) {
       const { frequency, interval, count } = recurrence;
       const every = say(EVERY[frequency], String(interval));
-      lines.push(joinWords(count ? [every, say("repeatCount", String(count))] : [every], " · "));
+      top.push(joinWords(count ? [every, say("repeatCount", String(count))] : [every], " · "));
     }
-    // Before the bot's own text, which can fill what a card holds.
-    lines.push(namedField("calendar", nameKey(source, accountId, calendarId), names, calendar));
-    if (location?.trim()) lines.push(field("location", oneLine(location)));
-    lines.push(...notesField(notes));
-    return { title: say("addEvent", oneLine(title)), lines, rest: { ...rest, ...more } };
+    const rows = [
+      // Before the bot's own text, which can fill what a card holds.
+      namedField("calendar", nameKey(source, accountId, calendarId), names, calendar),
+      ...textField("location", location),
+      ...textField("notes", notes),
+    ];
+    return { title: say("addEvent", oneLine(title)), top, rows, rest: { ...rest, ...more } };
   }
   if (operation?.action === "create_reminder" || operation?.action === "complete_reminder") {
     const { list } = operation.input;
     const listed = namedField("list", nameKey("list", list.accountId, list.listId), names, list);
     if (operation.action === "complete_reminder") {
       const { list: _, ...rest } = operation.input;
-      return { title: say("completeReminder"), lines: [listed], rest };
+      return { title: say("completeReminder"), top: [], rows: [listed], rest };
     }
     const { list: _, title, due, notes, ...rest } = operation.input;
-    const when = due ? [say("moment", due.at, due.timeZone)] : [];
-    const lines = [...when, listed, ...notesField(notes)];
-    return { title: say("addReminder", oneLine(title)), lines, rest };
+    const top = due ? [say("moment", due.at, due.timeZone)] : [];
+    const rows = [listed, ...textField("notes", notes)];
+    return { title: say("addReminder", oneLine(title)), top, rows, rest };
   }
   return undefined;
 }

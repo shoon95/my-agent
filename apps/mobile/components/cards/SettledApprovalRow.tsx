@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import type { MessageBlock } from "@rakazo/contracts";
 import { isApprovalAccepted, isSettledApprovalBlock, selectedAskActionLabel } from "@rakazo/core";
-import { settledAskTitle, wordAsk } from "@rakazo/i18n/approval-card";
+import { askRows, settledAskTitle } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -10,6 +10,7 @@ import { dateLocaleForUi } from "../../lib/i18n/i18n";
 import type { withUserBubble } from "../../lib/messages/user-bubble";
 import { NativeSymbol } from "../native/native-symbol";
 import type { MessageActionProps } from "../thread/message-bubble";
+import { AskRow } from "./ask-detail";
 
 type AskMessageBlock = Extract<MessageBlock, { kind: "ask" }>;
 type AskAction = NonNullable<AskMessageBlock["actions"]>[number];
@@ -110,21 +111,28 @@ export function SettledApprovalRow({
         row
       )}
       {expanded && askBlock.detail ? (
-        <Text
+        <View
           style={{
             marginLeft: 18,
             marginTop: 4,
             borderLeftWidth: 1,
             borderLeftColor: tokens.border,
             paddingLeft: 10,
-            color: tokens.mutedForeground,
-            ...(askBlock.detailFormat === "text"
-              ? typeScale.secondary
-              : { ...typeScale.caption, fontFamily: "Menlo" }),
           }}
         >
-          {wordAsk(askBlock, dateLocaleForUi()).detail}
-        </Text>
+          {askRows(askBlock, dateLocaleForUi()).map((row, index) => (
+            <AskRow
+              key={index}
+              row={row}
+              style={{
+                color: tokens.mutedForeground,
+                ...(askBlock.detailFormat === "text"
+                  ? typeScale.secondary
+                  : { ...typeScale.caption, fontFamily: "Menlo" }),
+              }}
+            />
+          ))}
+        </View>
       ) : null}
     </View>
   );

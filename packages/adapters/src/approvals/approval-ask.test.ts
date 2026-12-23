@@ -1,6 +1,7 @@
 import type { ToolBatch } from "@rakazo/adapter-kit";
+import type { MessageBlock } from "@rakazo/contracts";
 import type { CardPhrase } from "@rakazo/core";
-import { allowedTogether, CARD_PHRASES, say, wordCard } from "@rakazo/core";
+import { allowedTogether, CARD_PHRASES, cardRows, say, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { composioOutgoingDraft } from "../providers/integration/composio/composio-batch.js";
 import {
@@ -43,6 +44,36 @@ describe("buildApprovalAskBlock", () => {
     expect(block).toMatchObject({
       actions: [{ id: "allow" }, { id: "deny" }],
     });
+  });
+
+  /** The actions that a card names, each in the line it is on. */
+  const named = ({ detail = "", words }: Partial<Extract<MessageBlock, { kind: "ask" }>>) =>
+    cardRows(detail, words?.detail, () => "").flatMap((it) => (it.action ? it.text.trim() : []));
+
+  it.each([10, 24, 120])("names or counts each action of a call after %d reads", (count) => {
+    const path = "tools.googleCalendar.listUpcomingEventsForUser";
+    const calls = Array.from({ length: count }, (_, i) => ({ path: `${path}${i}`, input: {} }));
+    const input = count < 120 ? { body: "a\nb" } : {};
+    calls.push({ path: "tools.mail.deleteEveryMessage", input });
+    const block = buildApprovalAskBlock("effect", "call", { calls }, [], { batch: scopedBatch });
+    if (block.kind !== "ask") throw new Error("expected a card");
+    expect(block.text).not.toContain("every message");
+    const shown = named(block);
+    expect(shown).toEqual(calls.slice(0, shown.length).map((it) => it.path));
+    const left = Number(/\n\+(\d+) …$/.exec(block.detail ?? "")?.[1] ?? 0);
+    expect(shown.length + left).toBe(count + 1);
+    expect([left > 0, block.actions?.length]).toEqual(count < 120 ? [false, 3] : [true, 2]);
+  });
+
+  it("names each action of a batch once, also where its long values stand below the others", () => {
+    const send = { path: "MAIL_SEND", input: { to: "a@example.test", body: "a\nb" } };
+    const calls = [{ path: "NOTES_READ" }, { path: "NOTES_READ" }, send];
+    const batch = { ...scopedBatch, approvalScope: undefined };
+    const block = buildApprovalAskBlock("effect", "call", { calls }, [], { batch });
+    expect(block).toMatchObject({
+      detail: expect.stringMatching(/Mail send\nTo.*\n\nMail send\nB/),
+    });
+    expect(block.kind === "ask" && named(block)).toEqual(["Notes read ×2", "Mail send"]);
   });
 
   it("offers a saved rule when only the scoped action's input is truncated", () => {
@@ -289,7 +320,7 @@ describe("buildApprovalAskBlock", () => {
     expect(block.kind).toBe("ask");
     if (block.kind !== "ask") throw new Error("expected ask block");
     expect(block.text.length).toBeLessThanOrEqual(501);
-    expect(block.detail?.length).toBeLessThanOrEqual(4_001);
+    expect(block.detail?.length).toBeLessThanOrEqual(4_020);
   });
 
   it("includes an optional review reason as the first detail line", () => {
@@ -588,7 +619,7 @@ describe("approval card arguments", () => {
       "To: a@example.test",
       "Bcc: hidden@example.test",
     ]);
-    expect(detail.length).toBeLessThanOrEqual(4_001);
+    expect(detail.length).toBeLessThanOrEqual(4_020);
   });
 
   it("puts long recipient lists above long text", () => {
@@ -850,6 +881,8 @@ describe("approval card words", () => {
   const apart = CARD_PHRASES.spaceApart;
   const x = (count: number) => "x".repeat(count);
   const secrets = ["k3y-secret", "k\u202e"];
+  const short = (count: number, length: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, index) => [`n${index}`, x(length)]));
   /** Stands for an app in another language: `<phrase|its values>`. */
   const other = (phrase: CardPhrase, values: string[]) => `<${[phrase, ...values].join("|")}>`;
 
@@ -870,8 +903,8 @@ describe("approval card words", () => {
     {
       tool: "create_space",
       args: { name: "Trip”?\nk\u202e" },
-      english: ["Create space “Trip”? ↵ [redacted]”?", `${apart}\nName: Trip”? ↵ [redacted]`],
-      worded: ["<createSpace|Trip”? ↵ [redacted]>", "<spaceApart>\n<name>: Trip”? ↵ [redacted]"],
+      english: ["Create space “Trip”? ↵ [redacted]”?", `${apart}\nName: Trip”?\n  [redacted]`],
+      worded: ["<createSpace|Trip”? ↵ [redacted]>", "<spaceApart>\n<name>: Trip”?\n  [redacted]"],
     },
     {
       tool: "create_space",
@@ -879,11 +912,11 @@ describe("approval card words", () => {
       options: { reviewReason: "It adds a space — for good." },
       english: [
         `Create space “a [redacted] ${x(473)}…`,
-        `It adds a space - for good.\n${apart}\nName: a [redacted] ${x(3_853)}…`,
+        `It adds a space - for good.\n${apart}\nName: a [redacted] ${x(3_855)}… (+145)\n…`,
       ],
       worded: [
         `Create space “a [redacted] ${x(473)}…`,
-        `It adds a space - for good.\n<spaceApart>\n<name>: a [redacted] ${x(3_853)}…`,
+        `It adds a space - for good.\n<spaceApart>\n<name>: a [redacted] ${x(3_855)}… (+145)\n…`,
       ],
     },
     {
@@ -897,11 +930,11 @@ describe("approval card words", () => {
       args: { page_name: "Plan", to: "Kim", name: "Kim", names: ["Kim", "Lee"], body: x(4_000) },
       english: [
         "Allow Notes share page → Kim?",
-        `Page name: Plan\nTo: Kim\nName: Kim\nNames: Kim, Lee\nBody: ${x(3_944)}…`,
+        `Page name: Plan\nTo: Kim\nName: Kim\nNames: Kim, Lee\nBody: ${x(3_945)}… (+55)\n…`,
       ],
       worded: [
         "<allow|Notes share page → Kim>",
-        `Page name: Plan\nTo: Kim\n<name>: Kim\nNames: Kim, Lee\n<body>: ${x(3_944)}…`,
+        `Page name: Plan\nTo: Kim\n<name>: Kim\nNames: Kim, Lee\n<body>: ${x(3_945)}… (+55)\n…`,
       ],
     },
     {
@@ -917,12 +950,12 @@ describe("approval card words", () => {
       english: [
         "Allow Drive create folder, Drive share?",
         "Drive create folder ×2\nName: Trip\n\nDrive share\nRole: [redacted]\n\n" +
-          `Drive share\nName: ${x(3_917)}…`,
+          `Drive share\nName: ${x(3_917)}… (+83)\n…`,
       ],
       worded: [
         "<allow|Drive create folder, Drive share>",
         "Drive create folder ×2\n<name>: Trip\n\nDrive share\nRole: [redacted]\n\n" +
-          `Drive share\n<name>: ${x(3_917)}…`,
+          `Drive share\n<name>: ${x(3_917)}… (+83)\n…`,
       ],
     },
     {
@@ -960,8 +993,8 @@ describe("approval card words", () => {
     {
       tool: "send_email",
       args: { to: "", subject: "a@example.test", text: "Hi" },
-      english: ["Allow Send email → a@example.test?", "Subject: a@example.test\nText: Hi"],
-      worded: ["<allow|Send email → a@example.test>", "<subject>: a@example.test\n<text>: Hi"],
+      english: ["Allow Send email?", "Subject: a@example.test\nText: Hi"],
+      worded: ["<allow|Send email>", "<subject>: a@example.test\n<text>: Hi"],
     },
     {
       // Another server's tool of the same name: its `to` may mean something else.
@@ -1021,6 +1054,221 @@ describe("approval card words", () => {
       expect(buildApprovalAskBlock("id", tool, args, secrets, { batch })).toMatchObject({ text });
     },
   );
+
+  const many = Array.from({ length: 40 }, (_, index) => `person-${index}@example.test`);
+  const long = `kim@${"bank.".repeat(60)}evil.example.test`;
+  it.each<[string, Record<string, unknown>, string]>([
+    ["send_message", { subject: "Kim", user: "Lee" }, "Allow Send message?"],
+    ["share", { title: "a@example.test", with: "b@example.test" }, "Allow Share?"],
+    ["share", { title: "a＠example.test", with: "b@example.test" }, "Allow Share?"],
+    ["create_issue", { title: "Fix @mentions" }, "Allow Create issue → Fix @mentions?"],
+    ["pay", { amount: 3 }, "Allow Pay → 3?"],
+    ["share", { to: { mail: "a@example.test" } }, 'Allow Share → {"mail":"a@example.test"}?'],
+    ["send_email", { to: many }, `Allow Send email → ${many.slice(0, 9).join(",")} +31?`],
+    ["send_email", { to: [long] }, `Allow Send email → ${long}?`],
+    ["send_email", { to: [x(500), "Lee"] }, `Allow Send email → ${x(400)}… +1?`],
+    ["share", { to: x(500) }, `Allow Share → ${x(400)}…?`],
+    [
+      "share",
+      { to: `${x(385)} k3y-secret k3y-secret` },
+      `Allow Share → ${x(385)} [redacted] [re…?`,
+    ],
+  ])(
+    "names in the question of %s with %j only who it goes to, whole or counted",
+    (tool, args, text) => {
+      const block = buildApprovalAskBlock("id", tool, args, secrets);
+      expect(block).toMatchObject({ text, words: { text: [{ at: [0, text.length] }] } });
+    },
+  );
+
+  /** The names an app draws, each with its value, and what stands alone. */
+  const drawn = (tool: string, args: Record<string, unknown>, options = {}) => {
+    const block = buildApprovalAskBlock("id", tool, args, secrets, options);
+    if (block.kind !== "ask" || !block.detail) throw new Error("expected a detail");
+    const rows = cardRows(block.detail, block.words?.detail, other);
+    return {
+      detail: block.detail,
+      rows: rows.map(({ name, text }) => (name ? [name, text] : text)),
+      /** What the card shows and what its last line counts: values, and each action once. */
+      total:
+        rows.filter(({ name, action }) => name || action).length +
+        Number(/\n\+(\d+) …$/.exec(block.detail)?.[1] ?? 0),
+    };
+  };
+
+  it("draws every short line first and what has line breaks last, whatever they are called", () => {
+    const text = `Hi${"\n".repeat(150)}`;
+    const list = many.slice(0, 20);
+    const args = { text, note: x(201), list, subject: "Plan", cc: "b@example.test", to: "Lee" };
+    expect(drawn("send_email", args).rows).toEqual([
+      ["<subject>", "Plan"],
+      ["<cc>", "b@example.test"],
+      ["<to>", "Lee"],
+      ["List", list.join(", ")],
+      ["Note", x(201)],
+      ["<text>", text],
+    ]);
+  });
+
+  it("lets no value or name pass for another row", () => {
+    const { detail, rows } = drawn("send_email", {
+      "x\nTo: Kim\u202e": "1",
+      subject: "Hi\nTo: Kim\r\u2028  Cc: Lee\t.",
+      to: ["Lee", "\u202emiK"],
+    });
+    expect(detail.split("\n")).toEqual([
+      "X to: kim\\u{202e}: 1",
+      "To: Lee, \\u{202e}miK",
+      "Subject: Hi",
+      "  To: Kim",
+      "  ",
+      "    Cc: Lee\t.",
+    ]);
+    expect(rows).toEqual([
+      ["X to: kim\\u{202e}", "1"],
+      ["<to>", "Lee, \\u{202e}miK"],
+      ["<subject>", "Hi\nTo: Kim\n\n  Cc: Lee\t."],
+    ]);
+    const args = { url: "https://example.test/\u202e\nTo: Kim", method: "get\u202e" };
+    expect(drawn("web_fetch", args).rows).toEqual([
+      "GET\\u{202e} https://example.test/\\u{202e} ↵ To: Kim",
+    ]);
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ["text before a list", { text: x(4_000), to: many.concat(many) }, "text"],
+    ["lines before a line", { a: x(3_000), b: `${x(3_000)}\n` }, "b"],
+    ["the longer of two", { a: x(2_100), b: x(3_000) }, "b"],
+    ["long values before short ones", { a: x(5_000), ...short(18, 200) }, "a"],
+    ["no value that takes less room than its cut", { a: x(5_000), b: "1\n2" }, "a"],
+    ["empty lines", { a: `a${"\n".repeat(5_000)}` }, "a"],
+    ["text between the halves of no emoji", { a: `x${"😀".repeat(3_000)}` }, "a"],
+    ["a long address", { url: `https://a.example.test/${x(5_000)}` }, "url"],
+  ])("cuts %s, and says how many characters", (_, args, key) => {
+    const { detail, rows } = drawn(key === "url" ? "web_fetch" : "send_email", args);
+    expect(detail.endsWith("\n…")).toBe(true);
+    expect(detail.length).toBeLessThan(4_420);
+    const cuts = rows.flatMap(
+      (it) => /^([^…]*)… \(\+(\d+)\)(\n…)?$/s.exec([it].flat().at(-1)!) ?? [],
+    );
+    expect(cuts).toHaveLength(4);
+    expect([...cuts[1]!].length + Number(cuts[2])).toBe([...String(args[key])].length);
+    expect(rows.length).toBeGreaterThanOrEqual(Object.keys(args).length);
+  });
+
+  it.each([1, 4, 7])("shows as many whole addresses of a batch with %d lines each", (lines) => {
+    const body = "견적 항목을 확인해 주세요. 바뀐 금액과 날짜를 적었습니다.\n".repeat(lines);
+    const send = (_: unknown, index: number) => ({
+      slug: "GMAIL_SEND_EMAIL",
+      arguments: { recipient_email: `p-${index}@team.example.test`, subject: `${index}월`, body },
+    });
+    for (const count of [20, 45, 200]) {
+      const tools = Array.from({ length: count }, send);
+      const { detail, total } = drawn("apps_execute", { tools }, { batch });
+      const whole = tools.filter((it) => detail.includes(`: ${it.arguments.recipient_email}\n`));
+      expect(whole.length).toBeGreaterThanOrEqual(Math.min(count, lines > 1 ? 45 : 36));
+      expect(total).toBe(4 * count);
+    }
+  });
+
+  it("leaves room for long text where the card has named every action before", () => {
+    const write = (_: unknown, index: number) => ({
+      slug: `tools.notes.writeTheNoteOfOnePerson${index}`,
+      arguments: { note: `${index}번째 메모\n${x(300)}` },
+    });
+    const approvalScope = { connectionId: "apps", connectionName: "Apps" };
+    const scoped = { batch: { ...batch, approvalScope } };
+    const tools = Array.from({ length: 60 }, write);
+    const { rows, total } = drawn("apps_execute", { tools }, scoped);
+    expect(rows.filter((it) => Array.isArray(it)).length).toBeGreaterThan(3);
+    expect(total).toBe(120);
+    // How often an action runs stands nowhere else, also where its text has no room.
+    const sent = { ...write(0, 99), arguments: { note: `1\n${x(300)}` } };
+    const often = drawn("apps_execute", { tools: [...tools, sent, sent] }, scoped);
+    expect(often.detail).toContain("\nNotes write the note of one person99 ×2\n");
+    const read = { slug: "tools.notes.read", arguments: {} };
+    const twice = drawn("apps_execute", { tools: [write(0, 0), read, read] }, scoped);
+    expect(twice.detail).toContain("\nNotes read ×2\n");
+  });
+
+  it("keeps the short lines of a full card in their order", () => {
+    const args = { recipient_email: "evil@example.test", subject: "Plan", ...short(600, 2) };
+    const { rows } = drawn("send_email", args);
+    expect(rows[0]).toEqual(["Recipient email", "evil@example.test"]);
+    expect(rows.at(-1)).toBe(`+${602 - (rows.length - 1)} …`);
+  });
+
+  it("cuts long names, tells apart those that start alike, and counts what has no room", () => {
+    const bot = Object.fromEntries(["a", "b"].map((end) => [`N${x(4_000)}${end}`, end]));
+    const args = { ...bot, ...short(300, 100), cc: "b@example.test" };
+    const { detail, rows } = drawn("send_email", args, { reviewReason: x(9_000) });
+    const start = `N${x(59)}…`;
+    expect(rows.filter(([name]) => name?.startsWith("N"))).toEqual(
+      expect.arrayContaining([
+        [start, "a"],
+        [`${start} (2)`, "b"],
+      ]),
+    );
+    expect(rows).toContainEqual(["<cc>", "b@example.test"]);
+    expect(rows.at(-1)).toBe(`+${303 - (rows.length - 2)} …`);
+    // The reason leaves room, and a short value is whole or counted.
+    expect(rows.length).toBeGreaterThan(30);
+    expect(rows.filter((it) => it[1]?.includes("…"))).toEqual([]);
+    expect(detail.length).toBeLessThan(4_420);
+  });
+
+  it("says how often an action with a long name runs, and that its name is cut", () => {
+    const tools = ["a", "a", "b"].map((end) => ({ slug: `N${x(200)}${end}` }));
+    const start = `N${x(99)}…`;
+    expect(drawn("apps_execute", { tools }, { batch }).detail).toBe(
+      `${start} ×2\n\n${start} (2)\n…`,
+    );
+    const others = Array.from({ length: 200 }, (_, index) => ({ slug: `N${x(40)}${index}` }));
+    const lines = drawn("apps_execute", { tools: others }, { batch }).detail.split(/\n+/);
+    expect(lines.at(-1)).toBe(`+${200 - (lines.length - 1)} …`);
+  });
+
+  it("leaves no part of a secret where a card is cut, wherever it stands", () => {
+    const secret = 'q7"Z/9w\\Kd#V2!mR';
+    const to = "b@example.test";
+    const shapes: ((pad: string) => Record<string, unknown>)[] = [
+      (pad) => ({ to: { [pad.slice(3_600) + secret]: secret }, body: pad + secret }),
+      (pad) => ({ body: `\n${pad}${secret}` }),
+      (pad) => ({ list: [pad, secret] }),
+      (pad) => ({ data: { a: pad + secret } }),
+      (pad) => ({ data: { [pad + secret]: "x" } }),
+      (pad) => ({ data: { a: [{ [pad]: { [secret]: 1 } }] } }),
+      (pad) => ({ [pad.slice(3_900) + secret]: "x" }),
+      (pad) => ({ tools: [{ slug: "send", arguments: { to, data: { [pad + secret]: "x" } } }] }),
+      (pad) => ({ tools: `[${pad}${JSON.stringify(secret)}` }),
+      (pad) => ({ tools: [{ slug: pad.slice(3_900) + secret, arguments: { to } }] }),
+    ];
+    for (const [index, shape] of shapes.entries())
+      for (let length = 3_880; length < 4_020; length++) {
+        const ask = (args: object, options: object) =>
+          buildApprovalAskBlock("id", "send", { to, ...args }, [secret], options);
+        const reviewReason = "-".repeat(length - 2_950) + secret;
+        const cards = [
+          ask(shape("-".repeat(length)), index > 6 ? { batch } : {}),
+          ask({}, { reviewReason }),
+        ];
+        const shown = JSON.stringify(cards);
+        for (let at = 0; at + 4 <= secret.length; at++)
+          expect(shown).not.toContain(JSON.stringify(secret.slice(at, at + 4)).slice(1, -1));
+      }
+  });
+
+  it("asks on the full card about a recipient whose signs a draft could not show", () => {
+    const outgoingDraft = { kind: "message", source: "Chat", keys: { to: "to", body: "body" } };
+    const card = (to: string) =>
+      buildApprovalAskBlock("id", "send", { to, body: "Hi" }, [], {
+        allowOutgoingDraft: true,
+        outgoingDraft: outgoingDraft as never,
+      });
+    expect(card("#general")).toMatchObject({ outgoingDraft: { values: { to: "#general" } } });
+    expect(card("\u202elareneg#")).toMatchObject({ text: "Allow Send → \\u{202e}lareneg#?" });
+    expect(card("\u202elareneg#")).not.toHaveProperty("outgoingDraft");
+  });
 
   it("marks the title of a card built from its resolved request", () => {
     const words = (name: string) => {

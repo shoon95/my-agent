@@ -117,16 +117,26 @@ export function OutgoingDraftCard({
               <span className="shrink-0 text-body-sm text-muted-foreground">{toLabel}</span>
             )}
             {open ? (
-              <Textarea
-                id={`${id}-to`}
-                rows={1}
-                inputMode={isEmail ? "email" : "text"}
-                spellCheck={false}
-                autoCapitalize="none"
-                className={`${inlineField} min-h-0 resize-none break-all`}
-                value={values.to}
-                onChange={(event) => setValues({ ...values, to: event.target.value })}
-              />
+              // The same text under the field makes it as tall in browsers without `field-sizing`.
+              <div className="grid min-w-0 flex-1 *:col-start-1 *:row-start-1">
+                <span
+                  aria-hidden="true"
+                  // off-scale: must match the field's own size, or the two wrap differently
+                  className="invisible whitespace-pre-wrap break-all border text-[16px]/6 md:text-body"
+                >
+                  {`${values.to} `}
+                </span>
+                <Textarea
+                  id={`${id}-to`}
+                  rows={1}
+                  inputMode={isEmail ? "email" : "text"}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  className={`${inlineField} min-h-0 resize-none overflow-hidden break-all`}
+                  value={values.to}
+                  onChange={(event) => setValues({ ...values, to: event.target.value })}
+                />
+              </div>
             ) : (
               <p className="min-w-0 break-all text-body">{shown.to}</p>
             )}

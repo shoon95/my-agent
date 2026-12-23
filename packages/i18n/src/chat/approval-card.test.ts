@@ -2,10 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
-import { CARD_PHRASES, joinWords, say } from "@rakazo/core";
+import { actionName, CARD_PHRASES, joinWords, row, say } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages as ko } from "../../locales/ko/messages.po";
-import { settledAskTitle, wordAsk } from "./approval-card.js";
+import { askRows, settledAskTitle, showAllLabel, wordAsk } from "./approval-card.js";
 
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, string][];
@@ -85,6 +85,39 @@ describe("approval card phrases", () => {
     korean();
     expect(titles()).toEqual(["“가족 여행” 스페이스를 만들까요?", "Send email → Kim"]);
     expect(settledAskTitle({ ...space, words: undefined })).toBe("Create space “가족 여행”");
+  });
+
+  it("names or counts what a card does not show, the count first", () => {
+    korean();
+    const all = (parts: Parameters<typeof joinWords>[0], ask: Partial<Ask> = {}) => {
+      const { text, marks } = joinWords(parts, "\n");
+      const card = { kind: "ask" as const, text: "", detail: text, words: { detail: marks } };
+      return showAllLabel(askRows({ ...card, ...ask }));
+    };
+    const [to, cc] = [row(say("to"), "a@example.test"), row(say("cc"), "+2 …")];
+    expect(all([to])).toBe("모두 보기: 받는 사람");
+    expect(all([to, to, cc])).toBe("모두 보기 (3): 받는 사람 (2), 참조");
+    expect(all([to, to, "+21 …"])).toBe("모두 보기 (23): 받는 사람 (2)");
+    const actions = [actionName("tools.notes.read"), actionName("tools.mail.deleteEveryMessage")];
+    expect(all(actions)).toBe("모두 보기 (2): 도구");
+    expect(all([...actions, to])).toBe("모두 보기 (3): 도구 (2), 받는 사람");
+    const site = { site: "example.test" };
+    expect(all(["It sends data.\nPOST https:example.test/?to=Kim"], site)).toBe("모두 보기: URL");
+    expect(all(["GET https://example.test/", to, "…"], site)).toBe("모두 보기 (2): URL, 받는 사람");
+    expect(all(["curl https://example.test/"], { detailFormat: "code" })).toBe(
+      "모두 보기: 실행 명령",
+    );
+    expect(all(["Kim"])).toBe("모두 보기");
+    // Text without a name counts, and a time has one.
+    expect(all(["Outside content asked for this.", to])).toBe("모두 보기 (2): 받는 사람");
+    const at = say("moment", "2027-01-05T09:00", "Asia/Seoul");
+    for (const top of [at, joinWords([say("everyWeeks", "1"), say("repeatCount", "52")], " · ")])
+      expect(all(["Outside content.", top, to])).toBe("모두 보기 (2): 시간, 받는 사람");
+    const before = joinWords(["Outside content.", at, "Calendar: Home"], "\n");
+    expect(all([before])).toBe("모두 보기");
+    // Only the card's own last line counts what it leaves out.
+    expect(all([to, actionName("+99 …")])).toBe("모두 보기 (2): 받는 사람, 도구");
+    expect(all(["x\n+500 …\ny"], { detailFormat: "code" })).toBe("모두 보기: 실행 명령");
   });
 
   const shown = (phrase: keyof typeof CARD_PHRASES, values: string[], locale?: string) => {

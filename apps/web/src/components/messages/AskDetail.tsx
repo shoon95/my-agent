@@ -1,0 +1,75 @@
+import type { CardRow } from "@rakazo/core";
+import type { AskRow } from "@rakazo/i18n/approval-card";
+import { showAllLabel } from "@rakazo/i18n/approval-card";
+import { Button, cn } from "@rakazo/ui-web";
+import type { ComponentProps } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useEventListener } from "../../lib/use-event-listener";
+
+/** Names at the edge and values inside it, also where a line wraps, so none passes for the other. */
+export function AskRows({ rows }: { rows: CardRow[] }) {
+  return rows.map(({ name, text }, index) => (
+    <span key={index} className="flex flex-wrap">
+      {name === undefined ? null : (
+        <span className="max-w-full font-sans font-medium text-muted-foreground">{`${name}: `}</span>
+      )}
+      <span
+        className={cn(
+          "min-w-0",
+          name !== undefined && "ms-3 text-foreground",
+          name !== undefined && text.includes("\n") && "basis-full border-s border-border ps-3",
+        )}
+      >
+        {text}
+      </span>
+    </span>
+  ));
+}
+
+/**
+ * A card's detail, cut where it would push the answers away. What it does not show to its end is
+ * named or counted right above the answers, since any value may be who a call reaches. That line
+ * is held to two lines, so that the rows above it stay on the screen with the answers.
+ */
+export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: AskRow[] }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState({ height: 0, from: rows.length });
+  const measure = useCallback(() => {
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const height = Math.min(18 * rem, window.innerHeight * 0.4);
+    const drawn = [...(ref.current?.children ?? [])] as HTMLElement[];
+    const from = drawn.findIndex((row) => row.offsetTop + row.offsetHeight > height);
+    setCut({ height, from: from < 0 ? drawn.length : from });
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const row of ref.current?.children ?? []) observer.observe(row);
+    return () => observer.disconnect();
+  }, [measure]);
+  useEventListener(window, "resize", measure);
+  const hidden = open ? [] : rows.slice(cut.from);
+  return (
+    <>
+      <pre
+        {...props}
+        ref={ref}
+        className={cn("relative overflow-clip whitespace-pre-wrap", props.className)}
+        style={hidden.length ? { maxHeight: cut.height } : undefined}
+      >
+        <AskRows rows={rows} />
+      </pre>
+      {hidden.length ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ms-2 mt-1 h-auto max-w-full justify-start text-start whitespace-normal"
+          onClick={() => setOpen(true)}
+        >
+          <span className="line-clamp-2 min-w-0 break-words">{showAllLabel(hidden)}</span>
+        </Button>
+      ) : null}
+    </>
+  );
+}
