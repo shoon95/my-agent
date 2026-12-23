@@ -47,6 +47,7 @@ vi.mock("./MiniApps", () => ({ MiniApps: () => null }));
 vi.mock("./DeviceSources", () => ({ DeviceSources: () => null }));
 vi.mock("./GoogleConnections", () => ({ GoogleConnections: () => null }));
 vi.mock("./ConnectionVault", () => ({ ConnectionVault: () => null }));
+vi.mock("./PeopleConnections", () => ({ PeopleConnections: () => null }));
 vi.mock("./Workspace", () => ({ Workspace: box("section") }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../native/native-action-button", () => ({
