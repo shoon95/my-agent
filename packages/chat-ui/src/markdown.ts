@@ -433,7 +433,10 @@ export function remoteMarkdownImage(url: string): { href: string; host: string }
   }
 }
 
-/** Whether remote markdown images load without a tap. Apps provide the reader's device setting. */
+/**
+ * Whether remote markdown images load without a tap. Apps provide the reader's device setting.
+ * On the web, diagrams are drawn only where this is on.
+ */
 export const RemoteImagesContext = createContext(false);
 
 // Images the reader chose to load stay loaded for the session, even after a bubble remounts.

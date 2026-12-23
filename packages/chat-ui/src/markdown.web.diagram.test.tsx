@@ -5,7 +5,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ChatMarkdown } from "./markdown.web";
+import { ChatMarkdown, RemoteImagesContext } from "./markdown.web";
 
 // jsdom cannot lay out SVG, so Mermaid itself is replaced. The browser spec draws real diagrams.
 const mermaid = vi.hoisted(() => ({
@@ -27,9 +27,13 @@ function freshDiagram() {
   return `graph LR\n  A${sourceCount} --> B${sourceCount}`;
 }
 
-async function render(markdown: string, streaming = false) {
+async function render(markdown: string, streaming = false, loadImages = true) {
   await act(async () => {
-    root.render(<ChatMarkdown streaming={streaming}>{markdown}</ChatMarkdown>);
+    root.render(
+      <RemoteImagesContext.Provider value={loadImages}>
+        <ChatMarkdown streaming={streaming}>{markdown}</ChatMarkdown>
+      </RemoteImagesContext.Provider>,
+    );
   });
   // Mermaid loads and draws asynchronously.
   await act(async () => {
@@ -139,6 +143,24 @@ describe("web markdown diagrams", () => {
     await render("```ts\nconst a = 1;\n```\n\n```mermaid\n\n```");
     expect(container.querySelectorAll("pre")).toHaveLength(2);
     expect(mermaid.parse).not.toHaveBeenCalled();
+  });
+
+  it("shows a diagram as code where web images wait for a tap, since it can name one", async () => {
+    // Escaped as Mermaid accepts it, so the address cannot be found by reading the source.
+    const source = `${freshDiagram()}\n  P@{ img: "\\x68ttps:\\x2f\\x2fpictures.example.test/words.png" }`;
+    const fence = `\`\`\`mermaid\n${source}\n\`\`\``;
+    await render(fence, false, false);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("pre")?.textContent).toContain(source);
+    expect(mermaid.parse).not.toHaveBeenCalled();
+
+    await render(fence);
+    expect(container.querySelector('[data-testid="chat-diagram"] img')).not.toBeNull();
+
+    // A diagram drawn elsewhere is remembered, and still must not appear here.
+    await render(fence, false, false);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("pre")?.textContent).toContain(source);
   });
 
   it("redraws in the new palette when the theme changes", async () => {
