@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {# không gian}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, other {Không xoá được # tác vụ định kỳ}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, other {# đã chọn}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# kỹ năng}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {Xoá # tác vụ định kỳ?}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}, Bật"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: cài đặt tài khoản hoặc thêm tài khoản"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: đã được bật hoặc thay đổi trong lúc đó"
 
@@ -7593,7 +7593,7 @@ msgstr "Xoá {0}"
 msgid "Delete {0}?"
 msgstr "Xoá {0}?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "Xoá {count}"
 
@@ -12192,7 +12192,7 @@ msgstr "Không đặt lại"
 msgid "No results"
 msgstr "Không có kết quả"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "Không có tác vụ định kỳ nào cần dọn dẹp"
 
@@ -15797,7 +15797,7 @@ msgstr "Chọn {0}"
 msgid "Select a conversation to read"
 msgstr "Chọn cuộc trò chuyện để đọc"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Chọn tất cả"
 
@@ -19944,7 +19944,7 @@ msgstr "Bạn có thể đăng nhập cùng lúc tối đa {MAX_SIGNED_IN_ACCOUN
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Bạn có thể dùng thử Rakazo với số tín dụng của mình. Khi hết, hãy kết nối AI của riêng bạn hoặc mua thêm tín dụng."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Sau thao tác này, bạn không thể xem lịch sử chạy của chúng."
 

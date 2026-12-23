@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {#個のスペース}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, other {#件のルーティンを削除できませんでした}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, other {#件を選択中}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {#個のスキル}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {#件のルーティンを削除しますか？}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}、オン"
 msgid "{name}: account settings or add an account"
 msgstr "{name}：アカウント設定またはアカウントを追加"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: その後オンになったか、変更されました"
 
@@ -7593,7 +7593,7 @@ msgstr "{0}を削除"
 msgid "Delete {0}?"
 msgstr "{0}を削除しますか？"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "{count}件を削除"
 
@@ -12192,7 +12192,7 @@ msgstr "リセットなし"
 msgid "No results"
 msgstr "結果なし"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "整理するルーティンはありません"
 
@@ -15797,7 +15797,7 @@ msgstr "{0} を選択"
 msgid "Select a conversation to read"
 msgstr "読む会話を選択してください"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "すべて選択"
 
@@ -19944,7 +19944,7 @@ msgstr "最大{MAX_SIGNED_IN_ACCOUNTS}個のアカウントにログインした
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "クレジットでRakazoを試せます。使い切ったら、ご自身のAIを接続するか、クレジットを追加購入してください。"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "削除すると、実行履歴も見られなくなります。"
 

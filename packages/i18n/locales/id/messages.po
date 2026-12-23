@@ -166,7 +166,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {# ruang}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, other {Tidak dapat menghapus # rutinitas}}"
 
@@ -491,7 +491,7 @@ msgstr "{count, plural, other {# dipilih}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# keahlian}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {Hapus # rutinitas?}}"
 
@@ -789,7 +789,7 @@ msgstr "{name}, Aktif"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: pengaturan akun atau tambahkan akun"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: telah diaktifkan atau diubah sejak itu"
 
@@ -7587,7 +7587,7 @@ msgstr "Hapus {0}"
 msgid "Delete {0}?"
 msgstr "Hapus {0}?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "Hapus {count}"
 
@@ -12186,7 +12186,7 @@ msgstr "Tanpa reset"
 msgid "No results"
 msgstr "Tidak ada hasil"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "Tidak ada rutinitas untuk dibersihkan"
 
@@ -15791,7 +15791,7 @@ msgstr "Pilih {0}"
 msgid "Select a conversation to read"
 msgstr "Pilih percakapan untuk dibaca"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Pilih semua"
 
@@ -19938,7 +19938,7 @@ msgstr "Anda dapat tetap masuk ke hingga {MAX_SIGNED_IN_ACCOUNTS} akun. Menambah
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Anda bisa mencoba Rakazo dengan kredit Anda. Setelah habis, hubungkan AI Anda sendiri atau beli kredit tambahan."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Setelah ini, Anda tidak dapat melihat riwayat eksekusinya."
 

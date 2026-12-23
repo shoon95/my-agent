@@ -167,7 +167,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# простір} few {# простори} many {# просторів} other {# простору}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {Не вдалося видалити # рутину} few {Не вдалося видалити # рутини} many {Не вдалося видалити # рутин} other {Не вдалося видалити # рутини}}"
 
@@ -492,7 +492,7 @@ msgstr "{count, plural, one {# вибрано} few {# вибрано} many {# в
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# навичка} few {# навички} many {# навичок} other {# навички}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {Видалити # рутину?} few {Видалити # рутини?} many {Видалити # рутин?} other {Видалити # рутини?}}"
 
@@ -790,7 +790,7 @@ msgstr "{name}, увімкнено"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: налаштування облікового запису або додавання облікового запису"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: відтоді ввімкнено або змінено"
 
@@ -7588,7 +7588,7 @@ msgstr "Видалити {0}"
 msgid "Delete {0}?"
 msgstr "Видалити {0}?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "Видалити {count}"
 
@@ -12187,7 +12187,7 @@ msgstr "Без скидання"
 msgid "No results"
 msgstr "Немає результатів"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "Зайвих рутин немає"
 
@@ -15792,7 +15792,7 @@ msgstr "Вибрати {0}"
 msgid "Select a conversation to read"
 msgstr "Виберіть листування для читання"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Вибрати все"
 
@@ -19939,7 +19939,7 @@ msgstr "Ви можете залишатися в системі щонайбі�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Ви можете спробувати Rakazo за свої кредити. Коли вони закінчаться, під'єднайте власний AI або придбайте більше кредитів."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Після цього ви не зможете переглянути історію їхніх запусків."
 

@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# space} other {# spaces}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {# routine verwijderen mislukt} other {# routines verwijderen mislukt}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, one {# geselecteerd} other {# geselecteerd}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# skill} other {# skills}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {# routine verwijderen?} other {# routines verwijderen?}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}, aan"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: accountinstellingen of een account toevoegen"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: intussen aangezet of gewijzigd"
 
@@ -7593,7 +7593,7 @@ msgstr "{0} verwijderen"
 msgid "Delete {0}?"
 msgstr "{0} verwijderen?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "{count} verwijderen"
 
@@ -12192,7 +12192,7 @@ msgstr "Niet resetten"
 msgid "No results"
 msgstr "Geen resultaten"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "Geen routines om op te ruimen"
 
@@ -15797,7 +15797,7 @@ msgstr "{0} selecteren"
 msgid "Select a conversation to read"
 msgstr "Selecteer een gesprek om het te lezen"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Alles selecteren"
 
@@ -19944,7 +19944,7 @@ msgstr "Je kunt bij maximaal {MAX_SIGNED_IN_ACCOUNTS} accounts aangemeld blijven
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Je kunt Rakazo proberen met je tegoed. Als dat op is, verbind je je eigen AI of koop je meer tegoed."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Je kunt hun rungeschiedenis hierna niet meer zien."
 

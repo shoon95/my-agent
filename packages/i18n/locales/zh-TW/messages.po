@@ -173,7 +173,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {# 個空間}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, other {無法刪除 # 個例行任務}}"
 
@@ -498,7 +498,7 @@ msgstr "{count, plural, other {已選取 # 項}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# 個技能}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {要刪除 # 個例行任務嗎？}}"
 
@@ -796,7 +796,7 @@ msgstr "{name}，開啟"
 msgid "{name}: account settings or add an account"
 msgstr "{name}：帳號設定或新增帳號"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}：在此期間已開啟或變更"
 
@@ -7594,7 +7594,7 @@ msgstr "刪除 {0}"
 msgid "Delete {0}?"
 msgstr "刪除 {0}？"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "刪除 {count} 個"
 
@@ -12193,7 +12193,7 @@ msgstr "不重設"
 msgid "No results"
 msgstr "無結果"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "沒有需要清理的例行任務"
 
@@ -15798,7 +15798,7 @@ msgstr "選取 {0}"
 msgid "Select a conversation to read"
 msgstr "選取要閱讀的對話"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "全選"
 
@@ -19945,7 +19945,7 @@ msgstr "你最多可同時登入 {MAX_SIGNED_IN_ACCOUNTS} 個帳號。新增其�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "你可以使用額度試用 Rakazo。額度用完後，請連接你自己的 AI 或購買更多額度。"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "此後你將無法查看它們的執行紀錄。"
 

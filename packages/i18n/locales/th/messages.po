@@ -166,7 +166,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, other {# สเปซ}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, other {ลบ # รูทีนไม่สำเร็จ}}"
 
@@ -491,7 +491,7 @@ msgstr "{count, plural, one {เลือกแล้ว # รายการ} o
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# สกิล}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {ลบ # รูทีนไหม?}}"
 
@@ -789,7 +789,7 @@ msgstr "{name}, เปิด"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: การตั้งค่าบัญชีหรือเพิ่มบัญชี"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: ถูกเปิดหรือเปลี่ยนแปลงหลังจากนั้น"
 
@@ -7587,7 +7587,7 @@ msgstr "ลบ {0}"
 msgid "Delete {0}?"
 msgstr "ลบ {0} ไหม?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "ลบ {count} รายการ"
 
@@ -12186,7 +12186,7 @@ msgstr "ไม่รีเซ็ต"
 msgid "No results"
 msgstr "ไม่มีผลลัพธ์"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "ไม่มีรูทีนที่ต้องจัดระเบียบ"
 
@@ -15791,7 +15791,7 @@ msgstr "เลือก {0}"
 msgid "Select a conversation to read"
 msgstr "เลือกการสนทนาที่จะอ่าน"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "เลือกทั้งหมด"
 
@@ -19938,7 +19938,7 @@ msgstr "คุณเข้าสู่ระบบค้างไว้ได้
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "คุณลองใช้ Rakazo ด้วยเครดิตของคุณได้ เมื่อเครดิตหมด ให้เชื่อมต่อ AI ของคุณเองหรือซื้อเครดิตเพิ่ม"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "หลังจากนี้คุณจะดูประวัติการรันของรูทีนเหล่านี้ไม่ได้"
 

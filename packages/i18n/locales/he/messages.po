@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {מרחב אחד} two {# מרחבים} other {# מרחבים}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {לא ניתן למחוק רוטינה אחת} two {לא ניתן למחוק # רוטינות} other {לא ניתן למחוק # רוטינות}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, one {# נבחר} two {# נבחרו} other {# נבחרו}
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {מיומנות אחת} two {# מיומנויות} other {# מיומנויות}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {למחוק רוטינה אחת?} two {למחוק # רוטינות?} other {למחוק # רוטינות?}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}, פעילה"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: הגדרות חשבון או הוספת חשבון"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: הופעלה או שונתה בינתיים"
 
@@ -7593,7 +7593,7 @@ msgstr "מחיקת {0}"
 msgid "Delete {0}?"
 msgstr "למחוק את {0}?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "מחיקת {count}"
 
@@ -12192,7 +12192,7 @@ msgstr "ללא איפוס"
 msgid "No results"
 msgstr "אין תוצאות"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "אין רוטינות לניקוי"
 
@@ -15797,7 +15797,7 @@ msgstr "בחירת {0}"
 msgid "Select a conversation to read"
 msgstr "יש לבחור שיחה לקריאה"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "בחירת הכול"
 
@@ -19944,7 +19944,7 @@ msgstr "אפשר להישאר מחובר לעד {MAX_SIGNED_IN_ACCOUNTS} חשב�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "אפשר לנסות את Rakazo עם הקרדיטים שלכם. כשהם נגמרים, חברו את ה-AI שלכם או קנו עוד קרדיטים."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "אחרי זה לא תהיה אפשרות לראות את היסטוריית ההרצות שלהן."
 
