@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
+import type { PickedAttachment } from "../../composer/pick-attachments";
 import type { SendAttempt, UnsentDisk } from "./thread-feedback";
 import { OUTBOX_MAX_ENTRIES } from "./thread-feedback";
 
@@ -19,6 +20,12 @@ function folder(nonce: string) {
 }
 function attachmentFile(nonce: string, index: number) {
   return new File(folder(nonce), `${index}`);
+}
+/** The attachment read from the outbox's own copy of its file. */
+function storedAttachment(nonce: string, attachment: PickedAttachment, index: number) {
+  const { uri } = attachmentFile(nonce, index);
+  const previewUri = attachment.mimeType?.startsWith("image/") ? uri : undefined;
+  return { ...attachment, uri, previewUri };
 }
 function file() {
   return new File(root(), "sends-v4.json");
@@ -74,7 +81,8 @@ function moveLegacyOutbox() {
   }
   removeLegacy();
 }
-export const OUTBOX_MAX_BYTES = 50 * 1024 * 1024;
+/** Two full messages at the server's default limits, ten files of 25 MiB each, with room to spare. */
+export const OUTBOX_MAX_BYTES = 512 * 1024 * 1024;
 // Copies of the index left by an interrupted save do not count; load removes them.
 function diskBytes(directory: Directory): number {
   const scratch = [replacement().uri, backup().uri];
@@ -125,7 +133,7 @@ function storedEntry({ retry: _retry, ...attempt }: SendAttempt) {
     payload: {
       ...attempt.payload,
       attachments: attempt.payload.attachments.map(
-        ({ contentBase64: _bytes, previewUri: _preview, ...attachment }) => attachment,
+        ({ uri: _uri, previewUri: _preview, ...attachment }) => attachment,
       ),
     },
   };
@@ -134,10 +142,8 @@ export const outboxDisk: UnsentDisk = {
   admit(attempt) {
     try {
       if (folder(attempt.clientNonce).exists) return false;
-      const bytes = attempt.payload.attachments.reduce(
-        (sum, a) => sum + Math.floor((a.contentBase64.length * 3) / 4),
-        0,
-      );
+      const sources = attempt.payload.attachments.map(({ uri }) => new File(uri));
+      const bytes = sources.reduce((sum, source) => sum + (source.size ?? 0), 0);
       if (
         diskBytes(root()) +
           bytes +
@@ -147,13 +153,12 @@ export const outboxDisk: UnsentDisk = {
       )
         return false;
       folder(attempt.clientNonce).create({ intermediates: true, idempotent: true });
-      attempt.payload.attachments.forEach((attachment, index) => {
-        const target = attachmentFile(attempt.clientNonce, index);
-        target.create();
-        target.writeSync(attachment.contentBase64, { encoding: "base64" });
-        attachment.previewUri = attachment.mimeType.startsWith("image/") ? target.uri : undefined;
+      sources.forEach((source, index) => {
+        source.copySync(attachmentFile(attempt.clientNonce, index));
       });
-      for (const attachment of attempt.payload.attachments) attachment.contentBase64 = "";
+      attempt.payload.attachments = attempt.payload.attachments.map((attachment, index) =>
+        storedAttachment(attempt.clientNonce, attachment, index),
+      );
       return true;
     } catch {
       outboxDisk.forget(attempt);
@@ -227,13 +232,8 @@ export const outboxDisk: UnsentDisk = {
         )
           return [];
         const attachments = entry.payload.attachments.map(
-          (attachment: SendAttempt["payload"]["attachments"][number], index: number) => ({
-            ...attachment,
-            contentBase64: "",
-            previewUri: attachment.mimeType?.startsWith("image/")
-              ? attachmentFile(entry.clientNonce, index).uri
-              : undefined,
-          }),
+          (attachment: PickedAttachment, index: number) =>
+            storedAttachment(entry.clientNonce, attachment, index),
         );
         return [
           {
@@ -251,14 +251,6 @@ export const outboxDisk: UnsentDisk = {
     const keep = new Set([target.uri, ...loaded.map((a) => folder(a.clientNonce).uri)]);
     for (const entry of root().list()) if (!keep.has(entry.uri)) deleteLeftover(entry);
     return loaded;
-  },
-  async hydrate(attempt) {
-    for (const [index, attachment] of attempt.payload.attachments.entries()) {
-      if (attachment.contentBase64 || attempt.artifactIds.has(attachment.id)) continue;
-      const target = attachmentFile(attempt.clientNonce, index);
-      if (!target.exists) throw new Error("ATTACHMENT_UNAVAILABLE");
-      attachment.contentBase64 = await target.base64();
-    }
   },
   forget(attempt) {
     try {

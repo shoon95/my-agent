@@ -46,7 +46,6 @@ vi.mock("./outbox-disk", () => ({
   hasSavedUnsentSends: () => outbox.entries.length > 0,
   outboxDisk: {
     admit: () => true,
-    hydrate: async () => {},
     forget: () => {},
     save: (attempts: unknown[]) => {
       outbox.entries = [...attempts];
