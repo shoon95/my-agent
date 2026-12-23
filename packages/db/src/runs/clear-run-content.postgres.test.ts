@@ -242,7 +242,7 @@ describePostgres("what a cleared chat's runs kept of it (PostgreSQL)", () => {
           .poll(async () => {
             const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
               SELECT count(*)::int AS waiting FROM pg_stat_activity
-              WHERE wait_event_type = 'Lock' AND query LIKE '%DELETE FROM%messages%'`;
+              WHERE wait_event_type = 'Lock' AND query LIKE '%FROM messages%FOR UPDATE%'`;
             return row?.waiting;
           })
           .toBe(1);

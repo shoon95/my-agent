@@ -735,3 +735,26 @@ it("centers a linked call message when the lazy transcript first mounts", async 
   expect(vi.mocked(HTMLElement.prototype.scrollIntoView).mock.contexts).toEqual([row]);
   expect(props.onScrollRequestHandled).toHaveBeenCalledTimes(1);
 });
+
+it("shows a call message's side chats under its call card", async () => {
+  const [first, second, ...rest] = history();
+  const messages = [first!, second!].map((message) => ({ ...message, callId: "call-1" }));
+  const row = (id: string) => [<button key={id} type="button" data-side-chat={id} />];
+  const sideChats = new Map([
+    ["m1", row("side-1")],
+    ["m2", row("side-2")],
+    ["m3", row("side-3")],
+  ]);
+  await import("../../../components/call/VoiceChatCard");
+  await act(async () =>
+    root.render(<Transcript {...baseProps([...messages, ...rest])} sideChats={sideChats} />),
+  );
+  const rows = [...container.querySelectorAll<HTMLElement>("[data-side-chat]")];
+  expect(rows.map((element) => element.dataset.sideChat)).toEqual(["side-1", "side-2", "side-3"]);
+  const card = container.querySelector('[data-testid="voice-chat-card"]')!;
+  const next = container.querySelector('[data-message-id="m3"]')!;
+  for (const callRow of rows.slice(0, 2)) {
+    expect(card.compareDocumentPosition(callRow)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(next.compareDocumentPosition(callRow)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+  }
+});

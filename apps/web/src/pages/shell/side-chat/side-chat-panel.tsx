@@ -19,6 +19,7 @@ import { useTranscriptView } from "../chat/use-transcript-view";
 import { ChatComposerArea } from "../composer/chat-composer-area";
 import { useComposerActions } from "../composer/use-composer-actions";
 import { PanelHeader } from "../panel-header";
+import { showTemporaryChat } from "./ended-temporary-chats";
 import { SideChatPrivacy } from "./temporary-chat";
 
 export type SideChatProps = {
@@ -79,6 +80,11 @@ export function SideChatPanel({
     });
     return () => abort.abort();
   }, [sideThreadId, rpc]);
+  const temporary = Boolean(snapshot?.temporaryUntil);
+  useEffect(
+    () => (temporary ? showTemporaryChat({ rpc, target }) : undefined),
+    [temporary, sideThreadId, rpc],
+  );
   const view = useTranscriptView({
     snapshot,
     inGroup: false,
@@ -128,7 +134,7 @@ export function SideChatPanel({
         </Button>
       </PanelHeader>
       {snapshot ? (
-        <SideChatPrivacy temporary={Boolean(snapshot.temporaryUntil)}>
+        <SideChatPrivacy temporary={temporary}>
           <Transcript
             {...transcriptProps}
             {...view.transcriptProps}

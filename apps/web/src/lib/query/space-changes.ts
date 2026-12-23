@@ -114,6 +114,8 @@ export const isReadChangeKind = (kind: string): kind is ReadChangeKind =>
   Object.hasOwn(READS, kind);
 
 export const preferencesChanges = new EventTarget();
+/** 임시 대화를 열거나 지우거나 시간이 다 됐다. */
+export const sideChatChanges = new EventTarget();
 
 export function isOnboardingChecklistIncomplete(data: unknown): boolean {
   if (!data || typeof data !== "object" || !("eligible" in data) || !("steps" in data)) {
@@ -161,6 +163,7 @@ export function refreshSpaceMembers() {
 
 /** Reads again what the server says may have changed; only screens showing it refetch. */
 export async function spaceChanged(kind: ReadChangeKind, client = queryClient): Promise<void> {
+  if (kind === "sideChats") sideChatChanges.dispatchEvent(new Event("change"));
   const procedures = READS[kind].map((procedure) => procedure.join("."));
   const filters: QueryFilters = {
     predicate: ({ queryKey: [path, options, segment] }) => {

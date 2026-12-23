@@ -5,7 +5,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import type { LinkFavicons } from "./markdown";
-import { LinkFaviconsContext, LinkFaviconsPausedContext, useLinkFavicons } from "./markdown";
+import {
+  LinkFaviconsContext,
+  LinkFaviconsPausedContext,
+  useLinkFavicon,
+  useLinkFavicons,
+} from "./markdown";
 
 const ICON = "data:image/png;base64,iVBORw0KGgo=";
 const OTHER_ICON = "data:image/png;base64,R0lGODlh";
@@ -21,10 +26,15 @@ function Probe({
   return null;
 }
 
+function OneProbe({ hrefs }: { hrefs: readonly string[] }) {
+  useLinkFavicon(hrefs[0]!);
+  return null;
+}
+
 async function mountFavicons(
   hrefs: readonly string[],
-  favicons: LinkFavicons,
-  { paused = false }: { paused?: boolean } = {},
+  favicons: LinkFavicons | null,
+  { paused = false, Links = Probe }: { paused?: boolean; Links?: typeof Probe } = {},
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
@@ -33,7 +43,7 @@ async function mountFavicons(
   const tree = (nextPaused: boolean): ReactNode => (
     <LinkFaviconsContext.Provider value={favicons}>
       <LinkFaviconsPausedContext.Provider value={nextPaused}>
-        <Probe hrefs={hrefs} seen={seen} />
+        <Links hrefs={hrefs} seen={seen} />
       </LinkFaviconsPausedContext.Provider>
     </LinkFaviconsContext.Provider>
   );
@@ -162,6 +172,30 @@ describe("useLinkFavicons", () => {
       vi.useRealTimers();
     }
   });
+
+  it.each([
+    ["one link", OneProbe],
+    ["a message's links", Probe],
+  ])(
+    "stops asking a busy server for %s even while a screen without icons shows it",
+    async (name, Links) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const hrefs = [`https://busy-${name.length}.example.test/a`];
+        const load = vi.fn<LinkFavicons["load"]>(async () => ({ icon: null, retry: true }));
+        const plain = await mountFavicons(hrefs, null, { Links });
+        const chat = await mountFavicons(hrefs, { load }, { Links });
+        await chat.cleanup();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(60_000);
+        });
+        expect(load).toHaveBeenCalledTimes(1);
+        await plain.cleanup();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("remembers an answer for links drawn later", async () => {
     const load = vi.fn<LinkFavicons["load"]>(async () => ({ icon: ICON }));
