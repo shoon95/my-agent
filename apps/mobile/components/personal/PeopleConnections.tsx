@@ -6,6 +6,7 @@ import { FormModalSheet } from "../native/form-modal-sheet";
 import { NativeActionButton as Button } from "../native/native-action-button";
 import { SettingsGroup, SettingsInputRow, SettingsRow } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
+import { PersonMatches } from "./PersonMatches";
 import type { PhoneDialogs } from "./people-connections";
 import { DAYS, usePeople, usePersonSheet } from "./people-connections";
 
@@ -46,6 +47,7 @@ export function PeopleConnections() {
         같은 서버를 쓰는 사람과 서로 동의해 이어 둬요. 함께 비는 시간을 찾는 기능은 아직 없어서,
         지금은 이어 두는 것까지만 돼요. 새 소식은 알림으로 오지 않으니 여기서 확인해 주세요.
       </Text>
+      {people.all ? <PersonMatches people={people.all} phone={phone} /> : null}
       <SettingsGroup accessibilityLabel="다른 사람과 연결">
         {people.rows.map(({ person, ...row }) => (
           <SettingsRow

@@ -10,7 +10,7 @@ import {
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { useConfirmationGuard } from "../../lib/native/use-confirmation-guard";
-import { accountRpcQuery, useSave } from "../../lib/query/query";
+import { accountRpcQuery, refreshRpcQueries, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { deviceTimeZone } from "../../lib/routines/routine";
 
@@ -44,7 +44,13 @@ const STATES = {
 } as const;
 
 const peopleRead = () => accountRpcQuery("people/list");
-const shownName = (person: PersonConnection) =>
+export const matchesRead = () => accountRpcQuery("people/matches");
+/** 함께 다시 읽는다. 부탁만 새것이면 누구의 것인지 모를 수 있다. */
+export function refreshPeople() {
+  void refreshRpcQueries("people/list");
+  void refreshRpcQueries("people/matches");
+}
+export const shownName = (person: PersonConnection) =>
   person.settings?.label || person.name || "이름 없는 사람";
 /** 통째로 붙여 넣은 글 속의 서로 다른 초대 코드. 서버의 코드는 언제나 43자라 긴 주소나 구분선과 갈린다. */
 const inviteCodes = (text: string) => [
@@ -133,7 +139,7 @@ function problem(error: Error, ask: Ask | "unblock", lost = false): [string, str
 }
 
 /** 확인 창은 한 번에 하나만 띄우고, 묻는 사이 화면을 떠났으면 하지 않는다. */
-function useQuestion(confirm: PhoneDialogs["confirm"]) {
+export function useQuestion(confirm: PhoneDialogs["confirm"]) {
   const begin = useConfirmationGuard();
   return (question: Question, run: () => void) => {
     const request = begin();
@@ -159,7 +165,7 @@ export function usePeople(phone: PhoneDialogs) {
   const [retried, setRetried] = useState(false);
   const refresh = () => {
     setRetried(true);
-    void list.refetch();
+    refreshPeople();
   };
   const unblock = useSave({
     save: (id: string, send) => send("people/unblock", { id }),
@@ -176,6 +182,8 @@ export function usePeople(phone: PhoneDialogs) {
     shown:
       missing || (list.isPending && !retried) ? "nothing" : list.isPending ? "loading" : "list",
     known: list.data !== undefined,
+    /** 한 번이라도 읽은 목록. 주고받은 부탁은 이것이 있어야 보인다. */
+    all: list.data,
     rows: (list.data ?? []).map((person) => {
       const [state, detail] = STATES[person.state];
       return {
@@ -249,7 +257,8 @@ export function usePersonSheet({
   const codes = inviteCodes(pasted);
   const act = useSave({
     sensitive: true,
-    stale: [peopleRead().queryKey],
+    // 연결이 끝나면 그 사람과 주고받은 부탁도 목록에서 사라진다.
+    stale: [peopleRead().queryKey, matchesRead().queryKey],
     /** 저장이 끝난 뒤 화면에서 할 일을 돌려준다. 그사이 계정이 바뀌면 하지 않는다. */
     save: async (ask: Ask, send): Promise<() => void> => {
       const settings = { label, hours };
@@ -400,7 +409,7 @@ export function usePersonSheet({
       question(
         {
           title: block ? `${name} 님을 차단할까요?` : `${name} 님과 연결을 끊을까요?`,
-          body: `${block ? "연결이 끊기고, 차단을 풀 때까지 서로의 초대가 통하지 않아요. 상대에게는 끊긴 것으로만 보여요." : "두 사람의 설정이 바로 지워지고, 다시 이으려면 새 초대가 필요해요."} 아직 쓰지 않은 내 초대도 모두 취소돼요.`,
+          body: `${block ? "연결이 끊기고, 차단을 풀 때까지 서로의 초대가 통하지 않아요. 상대에게는 끊긴 것으로만 보여요." : "두 사람의 설정이 바로 지워지고, 다시 이으려면 새 초대가 필요해요."} 아직 쓰지 않은 내 초대도 모두 취소돼요. 잡은 약속은 각자 달력에 남아요.`,
           action: block ? "차단" : "끊기",
           destructive: true,
         },
