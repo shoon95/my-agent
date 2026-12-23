@@ -1,5 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import { request } from "node:http";
+import { posix } from "node:path";
 import type { AdapterContext, ComputerRef } from "@rakazo/adapter-kit";
 import { deadlineSignal, redactSecrets } from "@rakazo/core";
 import { isMainBot } from "@rakazo/db";
@@ -69,19 +70,18 @@ export async function openMailAttachment(ctx: RunContext, call: ToolCall) {
   const { computerUse } = ctx.state;
   const inWorkspace = (path: string) =>
     resolveBotWorkspacePath(ctx.computer.mode, ctx.bot.id, path);
-  if (!computerUse.mailAttachments) {
-    computerUse.mailAttachments = inWorkspace(MAIL_ATTACHMENTS_FOLDER);
-    // What an attempt opened stays behind when its worker stops before removing it.
-    await removeFolder(deps, computer, computerUse.mailAttachments, context);
-  }
+  const folder = `${MAIL_ATTACHMENTS_FOLDER}/${ctx.attempt.id}`;
+  const first = !computerUse.mailAttachments;
+  computerUse.mailAttachments = inWorkspace(folder);
   // The name comes from the sender, so only its extension reaches the path.
   const extension = /\.[a-z]{2,4}$/i.exec(file.name)?.[0].toLowerCase() ?? "";
-  const path = `${MAIL_ATTACHMENTS_FOLDER}/${input.data.id.replace(/\W/g, "")}${extension}`;
+  const path = `${folder}/${input.data.id.replace(/\W/g, "")}${extension}`;
   await deps.sandbox.writeFile(
     computer,
     { path: inWorkspace(path), content: file.content },
     context,
   );
+  if (first) await removeLeftFolders(ctx, computer, inWorkspace(MAIL_ATTACHMENTS_FOLDER));
   return call.finish({
     name: redactSecrets(file.name, ctx.secrets),
     receivedKST: file.receivedKST,
@@ -89,6 +89,24 @@ export async function openMailAttachment(ctx: RunContext, call: ToolCall) {
     path,
     howToRead: MAIL_ATTACHMENT_READERS[extension] ?? MAIL_ATTACHMENT_READ_FILE,
   });
+}
+
+/**
+ * What an attempt opened stays behind when its worker stops before removing it. The attempt that
+ * holds a run now keeps its files, even from a worker that lost the run and opens one late.
+ */
+async function removeLeftFolders(ctx: RunContext, computer: ComputerRef, parent: string) {
+  const { deps, context } = ctx;
+  const listed = await deps.sandbox.listFiles(computer, parent, context);
+  const names = listed.map(({ path }) => posix.basename(path));
+  const attempts = await deps.prisma.attempt.findMany({
+    where: { id: { in: names }, run: { status: "running" } },
+    select: { id: true, fence: true, run: { select: { leaseFence: true } } },
+  });
+  const kept = new Set([ctx.attempt.id]);
+  for (const { id, fence, run } of attempts) if (fence === run.leaseFence) kept.add(id);
+  for (const name of names)
+    if (!kept.has(name)) await removeFolder(deps, computer, `${parent}/${name}`, context);
 }
 
 /** Removes what an attempt opened, however the attempt ended. */

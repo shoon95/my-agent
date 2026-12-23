@@ -43,33 +43,35 @@ async function mailRun(answer: RequestListener) {
   const run = new AbortController();
   const context = { signal: run.signal } as AdapterContext;
   const computer = await sandbox.provision({ botId: "bot-1", homePath: "/" }, context);
-  const computerUse: RunComputerUseState = {
-    reason: "none",
-    tool: undefined,
-    screenRelease: undefined,
-  };
-  const ctx = {
-    deps: { sandbox, personalAssistantSocket: socket },
-    run: { userId: "user-1" },
-    runId: "run-1",
-    bot: { id: "bot-1" },
-    secrets: ["hunter2-secret"],
-    context,
-    state: { computerUse },
-    computer: {
-      mode: "team",
-      get: async () => {
-        computerUse.screenRelease = { computer, context, keepWarm: false };
-        return computer;
+  // The second attempt holds the run; the first lost it and may not know yet.
+  const attempts = [1, 2].map((fence) => ({ id: `try-${fence}`, fence, run: { leaseFence: 2 } }));
+  const prisma = { attempt: { findMany: async () => attempts } };
+  const attempt = (attemptId: string) => {
+    const computerUse = { reason: "none" } as RunComputerUseState;
+    const ids = { attempt: { id: attemptId }, bot: { id: "bot-1" }, run: { userId: "user-1" } };
+    const ctx = {
+      ...ids,
+      runId: "run-1",
+      deps: { prisma, sandbox, personalAssistantSocket: socket },
+      secrets: ["hunter2-secret"],
+      context,
+      state: { computerUse },
+      computer: {
+        mode: "team",
+        get: async () => {
+          computerUse.screenRelease = { computer, context, keepWarm: false };
+          return computer;
+        },
       },
-    },
-  } as unknown as RunContext;
-  const open = (id: string) =>
-    openMailAttachment(ctx, {
-      name: "open_mail_attachment",
-      args: { id },
-      finish: async (result: unknown) => result,
-    } as unknown as ToolCall) as Promise<Record<string, unknown>>;
+    } as unknown as RunContext;
+    const open = (id: string) =>
+      openMailAttachment(ctx, {
+        name: "open_mail_attachment",
+        args: { id },
+        finish: async (result: unknown) => result,
+      } as unknown as ToolCall) as Promise<Record<string, unknown>>;
+    return { computerUse, end: () => removeMailAttachments({ sandbox }, computerUse), open };
+  };
   const files = async () => {
     const found: Record<string, string> = {};
     const signal = AbortSignal.timeout(1_000);
@@ -77,7 +79,7 @@ async function mailRun(answer: RequestListener) {
       found[file.path] = Buffer.from(file.content).toString();
     return found;
   };
-  return { asked, computer, computerUse, context, files, open, run, sandbox };
+  return { ...attempt("try-2"), asked, attempt, computer, context, files, run, sandbox };
 }
 
 const fileAnswer =
@@ -96,15 +98,15 @@ describe("open_mail_attachment", () => {
     const folder = "bots/bot-1/.cache/mail-attachments";
     const keep = { path: "bots/bot-1/notes.txt", content: Buffer.from("mine") };
     await t.sandbox.writeFile(t.computer, keep, t.context);
-    const left = { path: `${folder}/old.txt`, content: Buffer.from("left by a stopped worker") };
-    await t.sandbox.writeFile(t.computer, left, t.context);
+    for (const path of [`${folder}/try-0/old.txt`, `${folder}/stray.txt`])
+      await t.sandbox.writeFile(t.computer, { path, content: Buffer.from("left") }, t.context);
 
     const opened = await t.open("fc25e039d673");
     expect(t.asked).toEqual([["/file", { account: "user-1", run: "run-1", file: "fc25e039d673" }]]);
     expect(opened).toMatchObject({
       receivedKST: "2026-12-22 09:00:00",
       bytes: 7,
-      path: ".cache/mail-attachments/fc25e039d673.pdf",
+      path: ".cache/mail-attachments/try-2/fc25e039d673.pdf",
       howToRead: expect.stringContaining("pdftotext"),
     });
     expect(opened.name).toMatch(/계약서\.PDF$/);
@@ -113,23 +115,33 @@ describe("open_mail_attachment", () => {
     // What the bot makes from it to read it goes where the tool says, and goes with it.
     const page = { path: `bots/bot-1/${opened.path}-1.png`, content: Buffer.from("page 1") };
     await t.sandbox.writeFile(t.computer, page, t.context);
-    expect(openMailAttachmentTool.description).toContain(".cache/mail-attachments");
+    expect(openMailAttachmentTool.description).toContain("the folder in the returned path");
     expect(opened.howToRead).toContain("with this path as its output prefix too");
     const mine = { "bots/bot-1/notes.txt": "mine" };
     expect(await t.files()).toEqual({
       ...mine,
-      [`${folder}/fc25e039d673.pdf`]: "content",
-      [`${folder}/fc25e039d673.pdf-1.png`]: "page 1",
-      [`${folder}/b2.pdf`]: "content",
+      [`${folder}/try-2/fc25e039d673.pdf`]: "content",
+      [`${folder}/try-2/fc25e039d673.pdf-1.png`]: "page 1",
+      [`${folder}/try-2/b2.pdf`]: "content",
     });
     t.run.abort();
-    await removeMailAttachments({ sandbox: t.sandbox }, t.computerUse);
+    await t.end();
     expect(await t.files()).toEqual(mine);
+  });
+
+  it("leaves the files of the attempt that took the run over from a slower one", async () => {
+    const t = await mailRun(fileAnswer("a.txt"));
+    // The late one was still waiting for the phone and opens its first file after the other.
+    const [slow, late] = [t.attempt("try-1"), t.attempt("try-1")];
+    for (const { open } of [slow, t, late]) await open("a1");
+    expect(Object.keys(await t.files())).toHaveLength(2);
+    for (const { end } of [slow, late]) await end();
+    expect(Object.keys(await t.files())).toEqual([expect.stringContaining("/try-2/a1.txt")]);
   });
 
   it("keeps the sender's name and the model's id out of the path", async () => {
     const t = await mailRun(fileAnswer("../../.bashrc/x.sh;rm"));
-    expect(await t.open("../../a b")).toMatchObject({ path: ".cache/mail-attachments/ab" });
+    expect(await t.open("../../a b")).toMatchObject({ path: ".cache/mail-attachments/try-2/ab" });
   });
 
   it("says why nothing was opened, and starts no computer for it", async () => {
@@ -146,7 +158,7 @@ describe("open_mail_attachment", () => {
       const t = await mailRun(answer);
       expect(await t.open("a1")).toEqual({ error: expect.stringMatching(error) });
       expect(t.computerUse.screenRelease).toBeUndefined();
-      await removeMailAttachments({ sandbox: t.sandbox }, t.computerUse);
+      await t.end();
     }
     // Stopping the run ends the wait for the phone.
     const waiting = await mailRun(() => waiting.run.abort());
