@@ -171,6 +171,11 @@ msgstr "{0, plural, one {# skill} other {# skills}}"
 msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# space} other {# spaces}}"
 
+#. placeholder {0}: left.length
+#: apps/mobile/app/routines-unused.tsx
+msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
+msgstr "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
+
 #. placeholder {0}: selectedShown.length
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "{0, plural, one {Delete # artifact?} other {Delete # artifacts?}}"
@@ -492,6 +497,9 @@ msgstr "{count, plural, one {# selected} other {# selected}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# skill} other {# skills}}"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
+msgstr "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 #: apps/mobile/lib/inbox/approval-selection.ts
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, one {Deny # request?} other {Deny # requests?}}"
@@ -784,6 +792,10 @@ msgstr "{name}, On"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{name}: account settings or add an account"
 msgstr "{name}: account settings or add an account"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "{name}: turned on or changed since"
+msgstr "{name}: turned on or changed since"
 
 #: packages/i18n/src/computer-usage.ts
 msgid "{name}’s computer"
@@ -1081,6 +1093,11 @@ msgstr "{title}, saved as {savedAs}"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {# tool} other {# tools}}"
+
+#: apps/mobile/components/routines/routine-list.ios.tsx
+#: apps/mobile/components/routines/routine-list.tsx
+msgid "{unused, plural, one {# routine to clean up} other {# routines to clean up}}"
+msgstr "{unused, plural, one {# routine to clean up} other {# routines to clean up}}"
 
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "{used}% of this month's usage used"
@@ -3466,6 +3483,7 @@ msgstr "Can't read images"
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/app/pair.tsx
 #: apps/mobile/app/routine.tsx
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/app/server.tsx
 #: apps/mobile/app/space-members.tsx
@@ -4088,6 +4106,10 @@ msgstr "Claude subscription"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
 msgstr "Clean up"
+
+#: apps/mobile/app/_layout.tsx
+msgid "Clean up routines"
+msgstr "Clean up routines"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/search.tsx
@@ -5847,6 +5869,7 @@ msgstr "Could not load records."
 msgid "Could not load routine"
 msgstr "Could not load routine"
 
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 msgid "Could not load routines"
 msgstr "Could not load routines"
@@ -7403,6 +7426,7 @@ msgstr "Default scope"
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/mobile/app/pages.tsx
 #: apps/mobile/app/routine.tsx
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/mobile/components/inbox/archived-bot-list.ios.tsx
@@ -7473,6 +7497,10 @@ msgstr "Delete {0}"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
 msgstr "Delete {0}?"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "Delete {count}"
+msgstr "Delete {count}"
 
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/routines/routine-list.tsx
@@ -7684,6 +7712,7 @@ msgstr "Description"
 msgid "Description (optional)"
 msgstr "Description (optional)"
 
+#: apps/mobile/app/routines-unused.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Deselect all"
 msgstr "Deselect all"
@@ -9972,6 +10001,10 @@ msgstr "Its conversation, files, and routines will be permanently deleted. Bots 
 msgid "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
 msgstr "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its end date has passed"
+msgstr "Its end date has passed"
+
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Its instructions are longer than a bot can have."
 msgstr "Its instructions are longer than a bot can have."
@@ -9988,6 +10021,14 @@ msgstr "Its logins stop filling. Also run your provider's unpair command."
 #: apps/web/src/components/pages/PagesList.tsx
 msgid "Its shared link stops working and its cards in chat show it as deleted. This can't be undone."
 msgstr "Its shared link stops working and its cards in chat show it as deleted. This can't be undone."
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time has passed"
+msgstr "Its time has passed"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time passed while routines were paused"
+msgstr "Its time passed while routines were paused"
 
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -12029,6 +12070,10 @@ msgstr "No reset"
 msgid "No results"
 msgstr "No results"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "No routines to clean up"
+msgstr "No routines to clean up"
+
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "No routines yet"
 msgstr "No routines yet"
@@ -12391,6 +12436,10 @@ msgstr "OAuth connection failed"
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
 msgstr "Off"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Off for more than 30 days"
+msgstr "Off for more than 30 days"
 
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
@@ -15575,6 +15624,10 @@ msgstr "Select {0}"
 msgid "Select a conversation to read"
 msgstr "Select a conversation to read"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "Select all"
+msgstr "Select all"
+
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Select all shown"
 msgstr "Select all shown"
@@ -16956,6 +17009,10 @@ msgstr "Stop the computer first."
 msgid "Stopped"
 msgstr "Stopped"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Stopped after repeated failures"
+msgstr "Stopped after repeated failures"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "Stopped."
@@ -18320,6 +18377,7 @@ msgstr "Trusted sites"
 #: apps/mobile/app/meetings.tsx
 #: apps/mobile/app/paywall.tsx
 #: apps/mobile/app/peer-chat.tsx
+#: apps/mobile/app/routines-unused.tsx
 #: apps/mobile/app/routines.tsx
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/cards/run-error-actions.tsx
@@ -19630,6 +19688,10 @@ msgstr "You can stay signed in to up to {MAX_SIGNED_IN_ACCOUNTS} accounts. Addin
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "You can't see their run history after this."
+msgstr "You can't see their run history after this."
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"

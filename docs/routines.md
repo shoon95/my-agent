@@ -142,6 +142,10 @@ runs only on items or events it can confirm match.
   own switch. Times that pass and events that arrive meanwhile never start a routine later. If a web
   page or anything else you watch changed meanwhile, its routine runs once after. Daily check-ins
   stop too. Mail you send a bot yourself still gets an answer, and **Run now** still works.
+- In the mobile app, a row below a bot's list counts your own routines to clean up: one-time ones
+  whose time went by, ones past their end date, ones that repeated failures stopped, and ones off
+  and not run for more than 30 days. Choose several to delete at once. One turned on or changed
+  meanwhile stays.
 - **Run history** shows each past run and its result.
 - A running routine shows **Running** in the list, with **Stop**.
 

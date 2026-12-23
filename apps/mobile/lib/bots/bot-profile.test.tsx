@@ -14,6 +14,7 @@ import BotProfile from "../../app/bot-profile";
 import RoutineDetail from "../../app/routine";
 import RoutineRuns from "../../app/routine-runs";
 import RoutinesScreen from "../../app/routines";
+import UnusedRoutines from "../../app/routines-unused";
 import type * as NativeControls from "../native/native-controls";
 import { queryClient } from "../query/query";
 import type * as RoutineHelpers from "../routines/routine";
@@ -206,7 +207,10 @@ vi.mock("react-native", () => {
     },
   };
 });
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: ({ children }: { children?: ReactNode }) => children,
+  useSafeAreaInsets: () => ({ bottom: 0 }),
+}));
 vi.mock("../native/native", () => ({
   native: color,
   useMobileTokens: () => color,
@@ -585,6 +589,90 @@ describe("bot profile", () => {
     profileRpc(() => new Promise(() => undefined));
     await render(createElement(BotProfile));
     expect(routinesRow().textContent).toBe("Routines");
+  });
+});
+
+describe("routines to clean up", () => {
+  const unused = (id: string, name: string, partial: Partial<Routine> = {}) =>
+    routine(id, name, {
+      active: false,
+      crons: ["0 9 * * *"],
+      unused: { reason: "off", updatedAt: `2026-09-0${id}T00:00:00.000Z` },
+      ...partial,
+    });
+  const confirm = async () => {
+    const [, , buttons] = alert.mock.lastCall as [string, string, { onPress?: () => void }[]];
+    await act(async () => {
+      buttons[1]!.onPress!();
+      await flush();
+    });
+  };
+
+  it("are counted below the list, which leads to them", async () => {
+    let rows = [unused("1", "Old digest"), routine("3", "Weekly report")];
+    profileRpc(async () => rows);
+    await render(createElement(RoutinesScreen));
+    await act(async () => button("1 routine to clean up").click());
+    expect(push).toHaveBeenCalledWith({
+      pathname: "/routines-unused",
+      params: { botId: "bot-fixture" },
+    });
+    rows = [routine("3", "Weekly report")];
+    await routinesChanged();
+    expect(container.textContent).not.toContain("to clean up");
+  });
+
+  it("are deleted as chosen, keeping the ones that changed or failed", async () => {
+    let rows = [
+      unused("1", "Old digest"),
+      unused("2", "Back on"),
+      unused("3", "Offline"),
+      unused("6", "Answer lost"),
+      unused("4", "Not chosen", { unused: { reason: "failing", updatedAt: "x" } }),
+      routine("5", "In use"),
+    ];
+    profileRpc(async () => rows);
+    const others = rpc.getMockImplementation()!;
+    const removed: unknown[] = [];
+    rpc.mockImplementation(async (procedure: string, input: never) => {
+      if (procedure !== "routines/removeUnused") return others(procedure, input);
+      removed.push(input);
+      const { routineId } = input as { routineId: string };
+      if (routineId === "3") throw new Error("offline");
+      if (routineId === "2") return { removed: false };
+      rows = rows.filter(({ id }) => id !== routineId);
+      if (routineId === "6") throw new Error("offline");
+      return { removed: true };
+    });
+    await render(createElement(UnusedRoutines));
+    expect(container.textContent).toContain(
+      "Not chosenEvery day at 9:00 AM\nStopped after repeated failures",
+    );
+    expect(container.textContent).not.toContain("In use");
+
+    await act(async () => button("Select all").click());
+    await act(async () => button("Not chosen").click());
+    await act(async () => button("Delete 4").click());
+    expect(alert).toHaveBeenLastCalledWith(
+      "Delete 4 routines?",
+      "Old digest\nBack on\nOffline\nAnswer lost\n\nYou can't see their run history after this.",
+      expect.anything(),
+    );
+    expect(removed).toEqual([]);
+    await confirm();
+    expect(removed).toEqual([
+      { routineId: "1", updatedAt: "2026-09-01T00:00:00.000Z" },
+      { routineId: "2", updatedAt: "2026-09-02T00:00:00.000Z" },
+      { routineId: "3", updatedAt: "2026-09-03T00:00:00.000Z" },
+      { routineId: "6", updatedAt: "2026-09-06T00:00:00.000Z" },
+    ]);
+    expect(alert).toHaveBeenLastCalledWith(
+      "Could not delete 2 routines",
+      "Back on: turned on or changed since\nOffline",
+    );
+    expect(container.textContent).not.toContain("Old digest");
+    expect(container.textContent).not.toContain("Answer lost");
+    expect(button("Delete 2")).toBeTruthy();
   });
 });
 
