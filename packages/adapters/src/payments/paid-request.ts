@@ -276,8 +276,13 @@ export function restorePaidRequest(
   };
 }
 
+/** A request may come with only one of the two, and the missing one has no JSON form. */
 function requestDigest(headers: unknown, body: unknown): string {
-  return createHash("sha256").update(stableJsonValue({ headers, body })).digest("hex");
+  const sent = {
+    ...(headers !== undefined ? { headers } : {}),
+    ...(body !== undefined ? { body } : {}),
+  };
+  return createHash("sha256").update(stableJsonValue(sent)).digest("hex");
 }
 
 function responseView(response: SafeHttpResponse, secrets: string[] = []) {
