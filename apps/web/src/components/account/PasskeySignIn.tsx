@@ -20,8 +20,10 @@ export function usePasskeySignIn({ onSignedIn, onError, autoFill = false }: Pass
   const { t } = useLingui();
   const supported = usePasskeysSupported();
   const [pending, setPending] = useState(false);
-  const callbacks = useRef({ onSignedIn, onError, t });
-  callbacks.current = { onSignedIn, onError, t };
+  // The text rather than `t`: the build only translates a `t` it sees come from `useLingui`.
+  const failed = t`Could not continue`;
+  const callbacks = useRef({ onSignedIn, onError, failed });
+  callbacks.current = { onSignedIn, onError, failed };
   const mounted = useRef(true);
 
   async function signIn(conditional: boolean) {
@@ -29,9 +31,9 @@ export function usePasskeySignIn({ onSignedIn, onError, autoFill = false }: Pass
       .passkey({ autoFill: conditional })
       .catch((error: unknown) => ({ data: null, error }));
     if (!mounted.current) return;
-    const { onSignedIn, onError, t } = callbacks.current;
+    const { onSignedIn, onError, failed } = callbacks.current;
     if (result.error) {
-      const message = passkeyErrorText(result.error, t`Could not continue`);
+      const message = passkeyErrorText(result.error, failed);
       if (message) onError(message);
       return;
     }

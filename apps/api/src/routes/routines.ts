@@ -52,7 +52,10 @@ import {
   isRecordNotFound,
   memberVisibleWhere,
   Prisma,
+  pauseRoutines,
+  resumeRoutines,
   routineActorVisibleWhere,
+  routinePause,
   safeIsSpaceOwner,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   visibleBotWhere,
@@ -248,6 +251,11 @@ export function routinesRoutes(ctx: RouterContext) {
     return runResult(run);
   }
 
+  async function pauseView(actor: Actor) {
+    const pause = await routinePause(deps.prisma, actor);
+    return { paused: pause !== null, until: pause?.until?.toISOString() ?? null };
+  }
+
   return {
     routines: {
       mcpEventServers: authed.routines.mcpEventServers.handler(async ({ context, input }) => {
@@ -355,6 +363,8 @@ export function routinesRoutes(ctx: RouterContext) {
             "Only the bot's creator can add a webhook, GitHub, or email trigger to its routines.",
           );
         }
+        // Null asks for no price; left in, a later save of the same watch would read as a change.
+        if (input.watch?.maxPrice === null) delete input.watch.maxPrice;
         const binding = input.watch && (await validateWatch(input.watch, context.actor, bot));
         if (input.emailSenders) {
           await assertEmailTrigger(deps.prisma, deps.env.inboundEmailDomain, bot.id);
@@ -434,6 +444,11 @@ export function routinesRoutes(ctx: RouterContext) {
           await assertEmailTrigger(deps.prisma, deps.env.inboundEmailDomain, bot.id);
         }
         const previousWatch = parseRoutineWatch(existing.watch);
+        if (input.watch?.kind === "restock") {
+          // An app from before price watches leaves the price out; only null removes it.
+          const { maxPrice = previousWatch?.maxPrice, ...rest } = input.watch;
+          input.watch = maxPrice ? { ...rest, maxPrice } : rest;
+        }
         const watch = input.watch === undefined ? previousWatch : input.watch;
         const triggers = {
           webhookEnabled,
@@ -502,12 +517,13 @@ export function routinesRoutes(ctx: RouterContext) {
           watch?.kind === "mcp" &&
           previousWatch?.kind === "mcp" &&
           stableStringify(watch.mcpEvent) === stableStringify(previousWatch.mcpEvent);
-        // A restock watch of the same page and variant keeps the stock it last saw.
+        // A restock watch of the same page, variant and price keeps what it last saw.
         const sameRestockTarget =
           watch?.kind === "restock" &&
           previousWatch?.kind === "restock" &&
           watch.url === previousWatch.url &&
-          watch.variant === previousWatch.variant;
+          watch.variant === previousWatch.variant &&
+          stableStringify(watch.maxPrice) === stableStringify(previousWatch.maxPrice);
         if (input.watch && !sameMcpEvent && !binding?.routeKey && !binding?.installId)
           binding = await validateWatch(input.watch, context.actor, bot);
         if (
@@ -790,6 +806,15 @@ export function routinesRoutes(ctx: RouterContext) {
           name: existing.name,
         });
         return { ok: true as const };
+      }),
+      getPause: authed.routines.getPause.handler(({ context }) => pauseView(context.actor)),
+      setPause: authed.routines.setPause.handler(async ({ context, input }) => {
+        const until = input.until ? new Date(input.until) : null;
+        if (!input.paused) await resumeRoutines(deps.prisma, context.actor);
+        else if (until && until.getTime() <= Date.now())
+          throw new ORPCError("BAD_REQUEST", { message: "The date must be in the future." });
+        else await pauseRoutines(deps.prisma, context.actor, until);
+        return pauseView(context.actor);
       }),
       testRun: authed.routines.testRun.handler(({ context, input }) =>
         runNow(context.actor, input.routineId, input.clientNonce),

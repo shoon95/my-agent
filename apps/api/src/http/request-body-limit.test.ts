@@ -14,7 +14,7 @@ function rpcApp(signedIn: boolean, maxUploadSizeBytes?: number) {
   const parse = vi.fn(async (request: Request) => request.json());
   const app = new Hono();
   const limit = rpcBodyLimit(maxUploadSizeBytes);
-  app.post("/rpc/*", async (c) => (await limit(c, signedIn)) ?? c.json(await parse(c.req.raw)));
+  app.post("/rpc/*", (c) => limit(c, signedIn, async () => c.json(await parse(c.req.raw))));
   return { app, parse };
 }
 
@@ -43,12 +43,53 @@ describe("API request body limits", () => {
     });
   });
 
+  it.each(["declared", "chunked"])(
+    "parses two large %s bodies at a time and gives a failed one's place on",
+    async (kind) => {
+      const limit = 25 * 1024 * 1024;
+      const { app, parse } = rpcApp(true, limit);
+      app.onError((_error, c) => c.text("failed", 500));
+      const finish: Array<(ok: boolean) => void> = [];
+      parse.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            finish.push((ok) => (ok ? resolve({}) : reject(new Error("failed"))));
+          }),
+      );
+      const large = MAX_RPC_REQUEST_BYTES + 1;
+      const post = (length: number) =>
+        app.request("/rpc/artifacts/create", {
+          method: "POST",
+          headers:
+            kind === "chunked"
+              ? { "transfer-encoding": "chunked" }
+              : { "content-length": String(length) },
+          body: kind === "chunked" ? new Uint8Array(length) : "{}",
+        });
+      const uploads = [large, large, large, large].map(post);
+      await vi.waitFor(() => expect(parse).toHaveBeenCalledTimes(2));
+      // Ordinary calls never wait behind uploads, and a refused one takes no place.
+      const small = post(10);
+      await vi.waitFor(() => expect(parse).toHaveBeenCalledTimes(3));
+      expect((await post(rpcRequestMaxBytes(limit) + 1)).status).toBe(413);
+      expect(parse).toHaveBeenCalledTimes(3);
+      finish[0]!(false);
+      await vi.waitFor(() => expect(parse).toHaveBeenCalledTimes(4));
+      finish[1]!(true);
+      await vi.waitFor(() => expect(parse).toHaveBeenCalledTimes(5));
+      for (const end of finish.slice(2)) end(true);
+      expect((await Promise.all([...uploads, small])).map(({ status }) => status)).toEqual([
+        500, 200, 200, 200, 200,
+      ]);
+    },
+  );
+
   it("discards a signed-out RPC body unread", async () => {
     const cancel = vi.fn();
     const pull = vi.fn();
     const app = new Hono();
     const limit = rpcBodyLimit();
-    app.post("/rpc/*", async (c) => (await limit(c, false)) ?? c.text(await c.req.raw.text()));
+    app.post("/rpc/*", (c) => limit(c, false, async () => c.text(await c.req.raw.text())));
     const response = await app.request(
       new Request("http://localhost/rpc/me", {
         method: "POST",

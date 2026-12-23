@@ -41,8 +41,19 @@ get a notification when a bot is waiting on you, if notifications are on in the 
 
 An approval card from a run nobody is watching, such as a routine, a webhook or another bot's
 message, expires after 30 minutes by default. The bot doesn't do that action and says so in its
-reply. `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window for the whole deployment (see
-[configuration](./self-host-configuration.md)); a card from a chat someone is in stays open until answered.
+reply. If the run ends without notifying you, you get one notification a few minutes later that the
+approval expired. `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes how long the card waits, for the
+whole deployment (see [configuration](./self-host-configuration.md)); a card from a chat someone is
+in stays open until answered.
+
+**Do it again** on an expired card starts that one action over in the same chat, once. The old
+request never runs: the bot checks how things stand now and asks you on a new card, which waits for
+you. Only an Always allow rule you saved or Never ask skips that card, and your own computer always
+asks. Someone else's text may have led to the action, so the rest of that run gets a webhook's
+limits: whatever else it changes needs approval too, from you rather than the approval model, unless
+an Always allow rule or Never ask covers it. Only the person the expired card waited for can press
+it. It works even if the routine is now off or deleted, and the routine stays that way. If you removed
+the bot or its access to the tool, the action isn't done.
 
 ## Allow and Block lists
 
@@ -84,9 +95,9 @@ another owner's bot connection when someone else started the run or outside cont
 ## Spending limit
 
 Once a bot can pay, with a card in the Vault or a connected wallet, **Settings → Approvals** also
-shows a **Spending limit**: an amount, in US dollars, euros, pounds or shekels, that resets every
-day, week or month, or never. Days and months follow your timezone; weeks start on Monday. It
-covers every bot and space on your account, and only you can change it.
+shows a **Spending limit**: an amount, in US dollars, euros, pounds, shekels or Korean won, that
+resets every day, week or month, or never. Days and months follow your timezone; weeks start on
+Monday. It covers every bot and space on your account, and only you can change it.
 
 Every payment counts against it, in every mode: a checkout's pay button at the total the page shows,
 or the amount the button names if that is more, and a wallet purchase at its exact amount. A pay button counts when the bot's page browser recognizes

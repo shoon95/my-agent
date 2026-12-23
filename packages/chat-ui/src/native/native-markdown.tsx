@@ -2,7 +2,8 @@ import { linkLabel } from "@rakazo/contracts";
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
 import { fontWeight, MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import type { ReactElement } from "react";
-import { useCallback, useContext, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useRef, useState } from "react";
+import type { GestureResponderEvent } from "react-native";
 import { I18nManager, Platform } from "react-native";
 import type {
   LinkPillContent,
@@ -29,6 +30,7 @@ import { isMermaidFence } from "../mermaid";
 import { CodeFence, MermaidDiagramContext, MermaidFence, ProseFence } from "./code";
 import { RemoteMarkdownImage } from "./images";
 import { reorderRtlTables } from "./rtl-tables";
+import { MarkdownLongPressContext } from "./sideways-scroll";
 import type { FenceStyles } from "./styles";
 
 const MONO_FONT = Platform.select({ ios: "Menlo", default: "monospace" });
@@ -37,11 +39,17 @@ const WEBSITE_LINK = "^[Hh][Tt][Tt][Pp][Ss]?://";
 const MENTION_LINK = "^rakazo-mention:";
 const PAGE_LINK = "^page:";
 // Addresses the app will not open (any scheme but these) read as plain text, as they do on web.
-const UNOPENABLE_LINK =
-  "^(?![Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|rakazo-mention:|page:)";
+const OPENABLE_LINK =
+  "[Hh][Tt][Tt][Pp][Ss]?:|[Mm][Aa][Ii][Ll][Tt][Oo]:|[Tt][Ee][Ll]:|rakazo-mention:|page:";
 
 /** How a mention link draws and opens: its bot's color, or nothing for a bot that is gone. */
 export type MentionLink = { color: string; open: () => void };
+
+/**
+ * What tapping plain text does, by the exact text shown. `openLink` opens an address the way a
+ * link in the message opens. Code and authored links never match.
+ */
+export type TextLinks = ReadonlyMap<string, (openLink: (url: string) => void) => void>;
 
 function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -51,6 +59,7 @@ function nativeMarkdownStyle(
   palette: ColorTokens,
   mentionColors: ReadonlyMap<string, string>,
   pagesOpen: boolean,
+  textLinkPattern: string,
 ): MarkdownStyle {
   const block = { marginTop: 0, marginBottom: BLOCK_GAP };
   const text = { ...block, color: palette.foreground, fontSize: typeScale.body.fontSize };
@@ -67,7 +76,10 @@ function nativeMarkdownStyle(
     linkVariants[`^${escapeRegExp(href)}$`] = { color, underline: false };
   }
   Object.assign(linkVariants, {
-    [UNOPENABLE_LINK]: { color: palette.foreground, underline: false },
+    [`^(?!${OPENABLE_LINK}${textLinkPattern && `|(?:${textLinkPattern})$`})`]: {
+      color: palette.foreground,
+      underline: false,
+    },
     [WEBSITE_LINK]: {
       color: palette.foreground,
       underline: true,
@@ -155,6 +167,7 @@ export function NativeMarkdown({
   colorScheme,
   fenceStyles,
   mentionLink,
+  textLinks,
   onOpenPage,
   onOpenLink,
 }: {
@@ -164,6 +177,7 @@ export function NativeMarkdown({
   colorScheme: ResolvedAppearance;
   fenceStyles: FenceStyles;
   mentionLink?: (id: string) => MentionLink | undefined;
+  textLinks?: TextLinks;
   onOpenPage?: (pageId: string) => void;
   onOpenLink: (url: string) => void;
 }) {
@@ -186,9 +200,20 @@ export function NativeMarkdown({
     () => new Map<string, string>(JSON.parse(mentionColorList)),
     [mentionColorList],
   );
+  // An authored link to the same address could sit under other words, so its text stays plain.
+  const activeTextLinks = useMemo(() => {
+    const active = new Map(streaming ? [] : textLinks);
+    for (const link of links) active.delete(link.url);
+    return active;
+  }, [streaming, textLinks, links]);
+  const textLinkPattern = [...activeTextLinks.keys()].map(escapeRegExp).join("|");
+  const linkRecognition = useMemo(
+    () => (textLinkPattern ? { text: new RegExp(textLinkPattern) } : undefined),
+    [textLinkPattern],
+  );
   const style = useMemo(
-    () => nativeMarkdownStyle(palette, mentionColors, Boolean(onOpenPage)),
-    [palette, mentionColors, onOpenPage],
+    () => nativeMarkdownStyle(palette, mentionColors, Boolean(onOpenPage), textLinkPattern),
+    [palette, mentionColors, onOpenPage, textLinkPattern],
   );
   const pillContent = useMemo(() => {
     const content: Record<string, LinkPillContent> = {};
@@ -264,6 +289,11 @@ export function NativeMarkdown({
 
   const onLinkPress = useCallback(
     ({ url }: { url: string }) => {
+      const textLink = activeTextLinks.get(url);
+      if (textLink) {
+        textLink(onOpenLink);
+        return;
+      }
       const mentionId = markdownMentionId(url);
       if (mentionId) {
         mentionLink?.(mentionId)?.open();
@@ -276,8 +306,25 @@ export function NativeMarkdown({
       }
       if (sanitizeMarkdownUrl(url)) onOpenLink(url);
     },
-    [mentionLink, onOpenPage, onOpenLink],
+    [activeTextLinks, mentionLink, onOpenPage, onOpenLink],
   );
+
+  // On Android a link takes the touch from the bubble, so holding recognized text has to open the
+  // message menu from here. The native event has no position; the touch that began it does.
+  const openMessageMenu = useContext(MarkdownLongPressContext);
+  const touch = useRef<GestureResponderEvent | undefined>(undefined);
+  const textLinkHold =
+    linkRecognition && openMessageMenu
+      ? {
+          onTouchStart: (event: GestureResponderEvent) => {
+            event.persist();
+            touch.current = event;
+          },
+          onLinkLongPress: ({ url }: { url: string }) => {
+            if (touch.current && activeTextLinks.has(url)) openMessageMenu(touch.current);
+          },
+        }
+      : undefined;
 
   // iOS lays table columns out left-to-right regardless of app direction; Android follows isRTL.
   const nativeLayoutRtl = Platform.OS !== "ios" && I18nManager.isRTL;
@@ -296,6 +343,8 @@ export function NativeMarkdown({
       linkPillContent={pillContent}
       onLinksChange={setLinks}
       onLinkPress={onLinkPress}
+      linkRecognition={linkRecognition}
+      {...textLinkHold}
       renderers={renderers}
       resolveImageSource={resolveImageSource}
       streamingAnimation={streaming}

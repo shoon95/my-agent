@@ -80,6 +80,8 @@ export type ApprovalCardOptions = {
   allowOutgoingDraft?: boolean;
   /** Personal numbers and credentials the call carries: named masked, hidden in the card's text. */
   sensitive?: SensitiveFinding[];
+  /** 연결한 서버의 도구면 제목이 어느 계정에서 하는 일인지 알린다. */
+  route?: ConnectorTool["route"];
 };
 
 /** A card names this many private details, then says how many more there are. */
@@ -193,10 +195,7 @@ function approvalAskBlock(
     };
   }
   if (toolName === "respond_agent_connection") {
-    const name = sanitizeMessagingLabel(String(args.requester_name ?? "agent")).replace(
-      new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"),
-      "\\$&",
-    );
+    const name = escapeCardTitle(sanitizeMessagingLabel(String(args.requester_name ?? "agent")));
     return {
       kind: "ask",
       approvalEffectId: effectId,
@@ -241,10 +240,7 @@ function approvalAskBlock(
     };
   }
   if (USER_COMPUTER_SCREEN_TOOLS.has(toolName)) {
-    const app = userComputerAppName(args.app).replace(
-      new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"),
-      "\\$&",
-    );
+    const app = escapeCardTitle(userComputerAppName(args.app));
     const steps = Array.isArray(args.actions) ? args.actions.map(screenActionLine) : [];
     return {
       kind: "ask",
@@ -286,7 +282,7 @@ function approvalAskBlock(
   const scope = batch?.approvalScope;
   const scopedActions = batch && scope ? batchActions(batch, args).actions : [];
   const scopePreview = scope && [scope.connectionName, ...scopedActions].join("\n");
-  const summary = describeApprovalAction(toolName, args, batch, secrets);
+  const summary = describeApprovalAction(toolName, args, batch, secrets, options?.route);
   const detail = formatApprovalDetail(
     toolName,
     args,
@@ -345,6 +341,11 @@ function approvalAskBlock(
   };
 }
 
+/** 제목은 마크다운으로 그려지므로 사람이 지은 이름이 서식으로 바뀌지 않게 한다. */
+function escapeCardTitle(name: string): string {
+  return name.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
+}
+
 function webFetchSite(toolName: string, args: Record<string, unknown>): string | undefined {
   return SITE_SENDING_TOOLS.has(toolName) && typeof args.url === "string"
     ? urlSite(args.url)
@@ -389,6 +390,7 @@ function describeApprovalAction(
   args: Record<string, unknown>,
   batchShape: ToolBatch | undefined,
   secrets: string[],
+  route?: ConnectorTool["route"],
 ): string {
   const batchName = batchActionNames(args, batchShape, secrets);
   if (batchName) return batchName;
@@ -408,7 +410,9 @@ function describeApprovalAction(
     return toolName === "web_fetch" ? `Fetch ${fetchSite}` : `Request ${fetchSite}`;
   }
   const target = pickScopeLabel(args);
-  const action = readableToolName(redactSecrets(toolName, secrets));
+  const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
+  const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
+  const action = account ? `${escapeCardTitle(account)} ${tool.toLowerCase()}` : tool;
   return target ? `${action} → ${target}` : action;
 }
 
@@ -563,6 +567,8 @@ export function readableToolName(name: string): string {
     .replace(/^mcp__/, "")
     // An installed app's tools carry `installed__<installId>__`, whose id is no more readable.
     .replace(/^installed__.+?__/, "")
+    // 카탈로그에서 연결한 서버와 그 계정의 slug도 읽을 수 없는 id다.
+    .replace(/^integration-[0-9a-f]{8}(?:-[a-z0-9_-]+?)?__/, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .split(/[\s_.-]+/)
     .filter(Boolean);

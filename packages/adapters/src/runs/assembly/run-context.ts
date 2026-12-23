@@ -347,6 +347,12 @@ export interface RunSource {
   callEndRun: boolean;
   callClientNonce: string | null;
   peerMessage: Awaited<ReturnType<typeof loadBotMessageContext>>;
+  /**
+   * The tool whose expired approval the person asked for again (see limitsTrigger). They are asked
+   * for it and for what else needs approval in the run: the press tells a review nothing. Only
+   * their own allow rule or Never ask answers instead.
+   */
+  redoneAction?: string;
   /** Whose own computer user_computer_shell may reach (see userComputerOwner). */
   userComputerOwner: string | undefined;
   /** A routine run its owner let use their computer: it may call only the tools it was offered. */

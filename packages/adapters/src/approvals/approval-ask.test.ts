@@ -1,4 +1,4 @@
-import { findSensitiveArgs } from "@rakazo/core";
+import { allowedTogether, findSensitiveArgs } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { composioOutgoingDraft } from "../providers/integration/composio/composio-batch.js";
 import type { ApprovalCardOptions } from "./approval-ask.js";
@@ -53,6 +53,19 @@ describe("buildApprovalAskBlock", () => {
       detail: expect.stringMatching(/^Personal notes\ntools\.notes\.writeNote\n/),
       actions: [{ id: "allow" }, { id: "always" }, { id: "deny" }],
     });
+  });
+
+  it("builds a cut or redacted card so that it is allowed only on its own", () => {
+    const together = (args: Record<string, unknown>, secrets: string[] = []) => {
+      const block = buildApprovalAskBlock("effect", "create_reminder", args, secrets);
+      return (
+        block.kind === "ask" && allowedTogether({ kind: "create_reminder", request: args }, block)
+      );
+    };
+    expect(together({ title: "Milk", notes: "Two bottles" })).toBe(true);
+    expect(together({ title: "Milk", notes: "x".repeat(4_000) })).toBe(false);
+    expect(together({ title: "x".repeat(600) })).toBe(false);
+    expect(together({ title: "Milk", notes: "token-secret" }, ["token-secret"])).toBe(false);
   });
 
   it("binds the approval to its effect and redacts secrets", () => {
@@ -694,6 +707,9 @@ describe("approval card arguments", () => {
     ["createIssue", "Create issue"],
     ["mcp__tasklog__add_task", "Tasklog add task"],
     ["installed__srv_fastmail__read_email", "Read email"],
+    ["mcp__integration-117e1e6a__create_event", "Create event"],
+    ["mcp__integration-117e1e6a-account-a109dcd7__create_event", "Create event"],
+    ["mcp__integration-117e1e6a-my_work-a109dcd7__create_event", "Create event"],
     ["github_check_starred__7709252c948b25bf", "Github check starred"],
     [
       "account_7709252c948b25bf__github_list_repositories_for_the_authenticated_user",
@@ -701,6 +717,23 @@ describe("approval card arguments", () => {
     ],
   ])("reads the tool name %s as words", (name, words) => {
     expect(readableToolName(name)).toBe(words);
+  });
+
+  it("titles a connected server's action with the account it runs in", () => {
+    const title = (name: string) => {
+      const block = buildApprovalAskBlock(
+        "effect-1",
+        "mcp__integration-117e1e6a__create_event",
+        { title: "점심" },
+        [],
+        { route: { connectorId: "mcp", toolName: "create_event", catalogGroup: name } },
+      );
+      return block.kind === "ask" ? block.text : undefined;
+    };
+    expect(title("Google Calendar (회사)")).toBe(
+      "Allow Google Calendar (회사) create event → 점심?",
+    );
+    expect(title("team_cal")).toBe("Allow team\\_cal create event → 점심?");
   });
 
   it("names a repeated batch action once, in words, with how often it runs", () => {
