@@ -16,6 +16,7 @@ import { thinkingLevelLabel } from "../thinking-level.js";
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 
 const DAY = { weekday: "long", year: "numeric", month: "long", day: "numeric" } as const;
+const TIME = { hour: "numeric", minute: "2-digit" } as const;
 const DAY_MS = 86_400_000;
 
 /** Engines differ in what they make of no date at all, and one can write 1970. */
@@ -43,19 +44,39 @@ const datesOf = (dates: string, zone: string, ...days: string[]) =>
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+/** The same wherever the device is. */
+const written = (dates: string, at: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat(dates, { ...options, timeZone: "UTC" }).format(instantOf(at));
+
+/** `Every day`, or names such as `Mon, Wed`. */
+function weekdays(dates: string, days: string): string {
+  if (days === "Every day") return t`Every day`;
+  // A day that is not in the week makes no date. The first of January 2024 was a Monday.
+  const weekday = (day: string) =>
+    written(dates, `2024-01-0${WEEK.indexOf(day) + 1}`, { weekday: "short" });
+  return days.split(", ").map(weekday).join(", ");
+}
+
+/** A time such as `18:30`. The midnight that ends a day reads like the one that starts it. */
+const wallTime = (dates: string, at: string) =>
+  written(dates, `2024-01-01T${at === "24:00" ? "00:00" : at}Z`, TIME);
+
 /** Days of the week and the hours of each, on the clock of the zone that the card names. */
 function weekHours(dates: string, days: string, from: string, to: string): string {
-  // A day that is not in the week makes no date. The first of January 2024 was a Monday.
-  const write = (at: string, options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(dates, { ...options, timeZone: "UTC" }).format(instantOf(at));
-  const weekday = (day: string) => write(`2024-01-0${WEEK.indexOf(day) + 1}`, { weekday: "short" });
-  // The midnight that ends a day reads like the one that starts it.
-  const time = (at: string) =>
-    write(`2024-01-01T${at === "24:00" ? "00:00" : at}Z`, { hour: "numeric", minute: "2-digit" });
-  const shown = days === "Every day" ? t`Every day` : days.split(", ").map(weekday).join(", ");
-  const whole = from === "00:00" && to === "24:00";
-  return whole ? `${shown} · ${t`All day`}` : `${shown} ${time(from)} – ${time(to)}`;
+  const shown = weekdays(dates, days);
+  if (from === "00:00" && to === "24:00") return `${shown} · ${t`All day`}`;
+  return `${shown} ${wallTime(dates, from)} – ${wallTime(dates, to)}`;
 }
+
+const COUNTED: Record<string, (v: string[]) => string> = {
+  hour: (v) => plural(Number(v[0]), { one: "# hour", other: "# hours" }),
+  minute: (v) => plural(Number(v[0]), { one: "# minute", other: "# minutes" }),
+  second: (v) => plural(Number(v[0]), { one: "# second", other: "# seconds" }),
+};
+
+/** Each part of a length such as `1 hour 30 minutes`, as the language counts it. */
+const lengthOf = (text: string) =>
+  text.replace(/(\d+) (hour|minute|second)s?/g, (_, count, unit) => COUNTED[unit]!([count]));
 
 /** Times on the device's clock, then on the zone's own if it is another. */
 function clock(dates: string, zone: string, ...times: string[]): string {
@@ -69,8 +90,7 @@ function clock(dates: string, zone: string, ...times: string[]): string {
     // Near a clock change the same time can come twice, so each says which one it is.
     const changes = offset(instants[0]! - DAY_MS) !== offset(instants.at(-1)! + DAY_MS);
     const time: Intl.DateTimeFormatOptions = {
-      hour: "numeric",
-      minute: "2-digit",
+      ...TIME,
       ...(instants.some((at) => at % 60_000) ? { second: "2-digit" } : {}),
       ...(changes ? { timeZoneName: "shortOffset" } : {}),
     };
@@ -147,9 +167,18 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
     t`If you declined their request in the last two days, they will be able to tell.`,
   date: () => t`Date`,
   meetingLength: () => t`Meeting length`,
-  minutes: (v) =>
-    Number(v[0]) ? plural(Number(v[0]), { one: "# minute", other: "# minutes" }) : "",
+  minutes: (v) => (Number(v[0]) ? COUNTED.minute!(v) : ""),
   shownHours: () => t`Days and hours you show them`,
+  setAlarm: (v, dates) => t`Set an alarm for ${wallTime(dates, v[0])} on your phone?`,
+  startTimer: (v) => t`Start a timer for ${lengthOf(v[0])} on your phone?`,
+  openAlarms: () => t`Open the alarm list on your phone?`,
+  openTimers: () => t`Open the timer list on your phone?`,
+  phoneDay: (v, dates) => datesOf(dates, localTimezone(), v[0]),
+  repeats: () => t`Repeats`,
+  weekdays: (v, dates) => weekdays(dates, v[0]),
+  label: () => t`Label`,
+  clockApp: () =>
+    t`The bot can't change or delete alarms and timers. You can do that in the clock app.`,
   changeSettings: (v) => t`Change ${v[0]}’s settings?`,
   seenByBots: () => t`How other bots see it`,
   notifies: () => t`Get notified when this Bot finishes or needs input`,
@@ -263,8 +292,8 @@ export function showAllLabel(unseen: AskRow[]): string {
 }
 
 /** What an answered card says beside its answer: the action it named, or what it asked. */
-export function settledAskTitle(ask: Ask): string {
-  const asked = wordAsk(ask).text;
+export function settledAskTitle(ask: Ask, dates = i18n.locale): string {
+  const asked = wordAsk(ask, dates).text;
   if (asked === ask.text || ask.words?.text?.[0]?.say === "allow")
     return settledApprovalTitle(ask.text);
   return plainCardTitle(asked);

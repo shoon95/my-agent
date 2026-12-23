@@ -134,8 +134,10 @@ msgstr "{0, plural, one {# free month earned} other {# free months earned}}"
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {# free month} other {# free months}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# hour} other {# hours}}"
 
@@ -160,6 +162,11 @@ msgstr "{0, plural, one {# minute} other {# minutes}}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {# more} other {# more}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, one {# second} other {# seconds}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -10421,6 +10428,7 @@ msgstr "Kind"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "Label"
 
@@ -13057,6 +13065,10 @@ msgstr "Open System Settings"
 msgid "Open tasks"
 msgstr "Open tasks"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "Open the alarm list on your phone?"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "Open the chat composer before checking out."
@@ -13069,6 +13081,10 @@ msgstr "Open the main chat to send to a group or run a routine."
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "Open the setup link from your server."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "Open the timer list on your phone?"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14878,6 +14894,10 @@ msgstr "Reorder"
 msgid "Repeated in the file"
 msgstr "Repeated in the file"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "Repeats"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -16260,6 +16280,11 @@ msgstr "Session saved"
 msgid "Set"
 msgstr "Set"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "Set an alarm for {0} on your phone?"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "Set by this Space"
@@ -17236,6 +17261,11 @@ msgstr "Start"
 msgid "Start {trialDays}-day free trial"
 msgstr "Start {trialDays}-day free trial"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "Start a timer for {0} on your phone?"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "Start free trial"
@@ -17819,6 +17849,10 @@ msgstr "That voice isn't offered by this server, so it used {served} instead."
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "The bot can use the file but won't see the picture."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "The bot can't change or delete alarms and timers. You can do that in the clock app."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."

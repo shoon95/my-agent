@@ -135,8 +135,10 @@ msgstr "{0, plural, one {已獲得 # 個月免費} other {已獲得 # 個月免�
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, other {# 個月免費使用期}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, other {# 小時}}"
 
@@ -161,6 +163,11 @@ msgstr "{0, plural, other {# 分鐘}}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, other {另有 # 項}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, other {# 秒}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -10409,6 +10416,7 @@ msgstr "類型"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "標籤"
 
@@ -13041,6 +13049,10 @@ msgstr "開啟系統設定"
 msgid "Open tasks"
 msgstr "未完成任務"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "要開啟你手機上的鬧鐘列表嗎？"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "結帳前，請先開啟聊天輸入框。"
@@ -13053,6 +13065,10 @@ msgstr "請開啟主聊天，再傳送到群組或執行例行任務。"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "請開啟伺服器提供的設定連結。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "要開啟你手機上的計時器列表嗎？"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14861,6 +14877,10 @@ msgstr "重新排序"
 msgid "Repeated in the file"
 msgstr "檔案中重複"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "重複"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -16242,6 +16262,11 @@ msgstr "工作階段已儲存"
 msgid "Set"
 msgstr "設定"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "要在你的手機上設定 {0} 的鬧鐘嗎？"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "由此空間設定"
@@ -17216,6 +17241,11 @@ msgstr "啟動"
 msgid "Start {trialDays}-day free trial"
 msgstr "開始 {trialDays} 天免費試用"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "要在你的手機上開始 {0} 的計時器嗎？"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "開始免費試用"
@@ -17799,6 +17829,10 @@ msgstr "此伺服器不提供該語音，因此改用了 {served}。"
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "機器人可以使用這個檔案，但看不到圖片內容。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "機器人無法變更或刪除鬧鐘和計時器。你可以在時鐘 App 中操作。"
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."

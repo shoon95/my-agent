@@ -134,8 +134,10 @@ msgstr "{0, plural, one {# Gratismonat verdient} other {# Gratismonate verdient}
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {# Gratismonat} other {# Gratismonate}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# Stunde} other {# Stunden}}"
 
@@ -160,6 +162,11 @@ msgstr "{0, plural, one {# Minute} other {# Minuten}}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {# weiterer} other {# weitere}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, one {# Sekunde} other {# Sekunden}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -10408,6 +10415,7 @@ msgstr "Art"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "Bezeichnung"
 
@@ -13040,6 +13048,10 @@ msgstr "Systemeinstellungen öffnen"
 msgid "Open tasks"
 msgstr "Offene Aufgaben"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "Die Weckerliste auf deinem Telefon öffnen?"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "Öffne das Chat-Eingabefeld, bevor du zur Kasse gehst."
@@ -13052,6 +13064,10 @@ msgstr "Öffne den Hauptchat, um an eine Gruppe zu senden oder eine Routine ausz
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "Öffne den Einrichtungslink von deinem Server."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "Die Timerliste auf deinem Telefon öffnen?"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14860,6 +14876,10 @@ msgstr "Neu anordnen"
 msgid "Repeated in the file"
 msgstr "Doppelt in der Datei"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "Wiederholung"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -16241,6 +16261,11 @@ msgstr "Sitzung gespeichert"
 msgid "Set"
 msgstr "Festlegen"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "Auf deinem Telefon einen Wecker für {0} stellen?"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "Von diesem Space festgelegt"
@@ -17215,6 +17240,11 @@ msgstr "Starten"
 msgid "Start {trialDays}-day free trial"
 msgstr "Kostenlose {trialDays}-Tage-Testphase starten"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "Auf deinem Telefon einen Timer für {0} starten?"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "Kostenlos testen"
@@ -17798,6 +17828,10 @@ msgstr "Diese Stimme wird von diesem Server nicht angeboten, daher wurde stattde
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "Der Bot kann die Datei nutzen, sieht das Bild aber nicht."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "Der Bot kann Wecker und Timer weder ändern noch löschen. Das kannst du in der Uhr-App tun."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."
