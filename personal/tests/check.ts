@@ -1,6 +1,7 @@
 import "./core-helpers.test";
 import "./mail-browser.test";
 import "./naver-connect.test";
+import "./signed-out.test";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {

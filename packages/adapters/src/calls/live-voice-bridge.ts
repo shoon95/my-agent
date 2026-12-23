@@ -46,6 +46,8 @@ import { LiveVoiceRuns } from "./live-voice-run.js";
 
 const MAX_CLIENT_MESSAGE_BYTES = 512 * 1024;
 const AUTH_TIMEOUT_MS = 10_000;
+/** How often an open call asks whether its device is still signed in. */
+const SIGN_IN_CHECK_MS = 30_000;
 const MAX_PENDING_UPGRADES = 32;
 const MAX_SESSIONS_PER_USER = 2;
 /** A device that takes a call back says so at once. */
@@ -240,6 +242,7 @@ export class LiveVoiceBridge {
             language,
             resume,
             screen,
+            authenticate: () => this.deps.authenticate(fetchReq),
           });
         });
       })
@@ -301,6 +304,7 @@ export class LiveVoiceBridge {
       language?: string;
       resume?: LiveVoiceResume;
       screen: boolean;
+      authenticate: () => Promise<Actor | null>;
     },
   ): Promise<void> {
     const log = getLogger();
@@ -377,6 +381,13 @@ export class LiveVoiceBridge {
       hungUp: () => void cleanup(),
     });
     const key = callKey(actor, params.callId);
+    // A check that fails says nothing about the sign-in, so the call goes on.
+    const signInCheck = setInterval(() => {
+      void params.authenticate().then(
+        (current) => (current ? undefined : cleanup("This device was signed out.")),
+        () => undefined,
+      );
+    }, SIGN_IN_CHECK_MS);
 
     const cleanup = async (error?: string, farewell?: string) => {
       if (closed) return;
@@ -386,6 +397,7 @@ export class LiveVoiceBridge {
       closed = true;
       delegations?.end();
       floor.end();
+      clearInterval(signInCheck);
       if (durationTimer) {
         clearTimeout(durationTimer);
         durationTimer = null;
