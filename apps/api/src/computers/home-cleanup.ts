@@ -12,6 +12,22 @@ import { startPeriodicSweep } from "../http/periodic-sweep.js";
 import type { HomeRetentionDeps } from "./home-retention.js";
 import { homeRetentionSweep } from "./home-retention.js";
 
+const CLI_SESSION_SWEEP_INTERVAL_MS = 30_000;
+
+/**
+ * Chats run in the API that receives them, and only that process knows whose CLI session is whose,
+ * so every API sweeps its own. The worker does so in its reconciler.
+ */
+export function startCliSessionCleanup(sweep: (() => Promise<void>) | undefined) {
+  if (!sweep) return undefined;
+  const stopSweep = startPeriodicSweep(
+    sweep,
+    (error) => getLogger().error("CLI session cleanup", error),
+    CLI_SESSION_SWEEP_INTERVAL_MS,
+  );
+  return () => settleWithTimeout(stopSweep(), 5000);
+}
+
 export function startHomeCleanup(
   home: LocalAgentHomeStore,
   options: HomeCacheOptions,
