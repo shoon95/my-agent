@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { APPROVAL_REDO_NONCE_PREFIX, appContract } from "../index.js";
 import { meetingTranscriptMessage } from "../meetings/meeting-transcript.prompt.js";
 import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "./thread.js";
 import { threadSendInput, threadSendWithRoutinesInput } from "./thread-send.js";
@@ -24,6 +25,18 @@ describe("threads.send input bounds", () => {
       true,
     );
   });
+});
+
+it("refuses a message nonce only the server gives, wherever a client sends one", () => {
+  const { answer, followUp, react, send, sendWithRoutines } = appContract.threads;
+  const input = { botId: "bot-1", text: "Hi", routineIds: ["routine-1"], runId: "run-1" };
+  const pressed = { messageId: "message-1", answer: "allow", reaction: "👍" };
+  for (const procedure of [answer, followUp, react, send, sendWithRoutines]) {
+    const accepts = (clientNonce: string) =>
+      procedure["~orpc"].inputSchema!.safeParse({ ...input, ...pressed, clientNonce }).success;
+    expect(accepts("nonce-1")).toBe(true);
+    expect(accepts(`${APPROVAL_REDO_NONCE_PREFIX}effect-1`)).toBe(false);
+  }
 });
 
 describe("threads.send screen sources", () => {

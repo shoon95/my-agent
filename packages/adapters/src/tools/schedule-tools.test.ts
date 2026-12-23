@@ -22,6 +22,7 @@ import {
   scheduleCreateError,
   scheduleCreateFields,
   updateScheduleFromTool,
+  watchFromTool,
 } from "./schedule-tools.js";
 
 // Cleanup of an unheld key is covered against PostgreSQL in webhook-key.postgres.test.ts.
@@ -1274,6 +1275,42 @@ describe("schedule_create with a watch", () => {
     );
     expect(create).not.toHaveBeenCalled();
   });
+
+  it("takes a price as text, saves it as an amount and answers with it as text", async () => {
+    const watch = { kind: "restock", url: "https://shop.example.com/item", maxPrice: "$20.50" };
+    for (const sent of [watch, JSON.stringify(watch)]) {
+      const { deps: d, create } = deps();
+      const result = await createScheduleFromTool(d, { ...base, schedule: { watch: sent } });
+      const saved = create.mock.calls[0]![0].data.watch;
+      expect(saved).toMatchObject({ maxPrice: { amount: 2_050, currency: "usd" } });
+      expect(result).toMatchObject({
+        watch: { maxPrice: "$20.50" },
+        note: expect.stringContaining("each time the price comes down to $20.50"),
+      });
+      expect(watchFromTool(sent)).toEqual(saved);
+      const findMany = vi.fn(async () => [
+        { id: "routine-w", name: "Mug", crons: [], watch: saved },
+      ]);
+      const listing = { prisma: { routine: { findMany } } } as unknown as Parameters<
+        typeof listSchedulesFromTool
+      >[0];
+      const { routines } = await listSchedulesFromTool(listing, { spaceId: "s", botId: "b" });
+      expect(routines[0]).toMatchObject({ watch: { maxPrice: "$20.50" } });
+    }
+  });
+
+  it.each(["50000", "5만원", "CA$20", "0원", 50_000])(
+    "refuses the price %j, which names no clear amount",
+    async (maxPrice) => {
+      const { deps: d, create } = deps();
+      const watch = { kind: "restock", url: "https://shop.example.com/item", maxPrice };
+      expect(await createScheduleFromTool(d, { ...base, schedule: { watch } })).toEqual({
+        error: expect.stringMatching(/^maxPrice must be one amount with its currency/),
+      });
+      expect(create).not.toHaveBeenCalled();
+      expect(watchFromTool(watch)).toBeUndefined();
+    },
+  );
 
   it("accepts the watch sent as JSON text", async () => {
     const { deps: d, create } = deps();

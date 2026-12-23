@@ -1,3 +1,4 @@
+import { APPROVAL_REDO_NONCE_PREFIX } from "@rakazo/contracts";
 import type { Prisma } from "../database/client.js";
 
 /**
@@ -14,4 +15,18 @@ export function runHoldsChat(run: {
   routine?: { inChat: boolean } | null;
 }): boolean {
   return !(run.trigger === "routine" && run.routine && !run.routine.inChat);
+}
+
+/**
+ * The trigger a new message goes by when it looks for a turn to join. A run that asks for an
+ * expired approval again works within a webhook's limits, so like a webhook's own turn it takes
+ * nobody's next message or scheduled task. Its source message says so, for a retry of it too.
+ */
+export function chatTurnTrigger(run: {
+  trigger: string;
+  sourceMessage: { clientNonce: string | null } | null;
+}): string {
+  return run.sourceMessage?.clientNonce?.startsWith(APPROVAL_REDO_NONCE_PREFIX)
+    ? "webhook"
+    : run.trigger;
 }

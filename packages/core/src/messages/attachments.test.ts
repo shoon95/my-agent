@@ -512,6 +512,11 @@ describe("ask history", () => {
     ).toBe("Which city?\nAnswer: Lisbon");
     expect(
       blocksToAgentHistoryText([
+        { kind: "ask", text: "Send it?", status: "answered", answer: "deny", expired: true },
+      ]),
+    ).toBe("Send it?\n[nobody answered in time, so this was not done]");
+    expect(
+      blocksToAgentHistoryText([
         { kind: "ask", text: "API key", input: "secret", status: "answered", answer: "" },
       ]),
     ).toBe("API key");

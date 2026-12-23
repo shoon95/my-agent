@@ -50,6 +50,7 @@ import {
   uncertainEffectResult,
 } from "../../approvals/approval-effect.js";
 import { scheduleApprovalExpiry } from "../../approvals/approval-expiry.js";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
@@ -63,6 +64,7 @@ import { paidRequestEffect } from "../../payments/paid-request.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
 import { PURCHASE_CHECKED_TOOLS, purchaseApprovalOf } from "../../payments/purchase-gate.js";
 import { recoverNativeWrite } from "../../personal-calendar/recover-native-write.js";
+import { watchToolView } from "../../routines/routine-restock-price.js";
 import { asksRoutineEvents } from "../../routines/routine-triggers.js";
 import { resolveCompletedSecretLeftover } from "../../secrets/run-secret.js";
 import { scheduleRunSecretsExpiry } from "../../secrets/run-secrets-expiry.js";
@@ -227,7 +229,9 @@ export async function gateToolCall(
     };
   // The card, the stored effect and the request all use the URL the gate checked.
   if (fetchUrl) {
-    args = urlWatch ? { ...args, watch: { ...watch, url: fetchUrl } } : { ...args, url: fetchUrl };
+    args = urlWatch
+      ? { ...args, watch: watchToolView({ ...watch, url: fetchUrl }) }
+      : { ...args, url: fetchUrl };
     effectRequest = name === "paid_request" ? paidRequestEffect(args) : args;
   }
   const connectorTrusts = connectorTrustKeys(
@@ -364,8 +368,11 @@ export async function gateToolCall(
   const { purchase, cardUse, loginUse } = request;
   // Saved logins that ask first require the owner on every use, like saved cards.
   const paying = Boolean(purchase) || Boolean(cardUse) || Boolean(loginUse);
+  const { redoneAction } = ctx.source;
+  const limits = limitsTrigger(run.trigger, redoneAction);
   const requiresApprovalByDefault =
     request.heldForApproval ||
+    (redoneAction === replayEffectToolName && !fetchSite) ||
     paying ||
     unattendedWatch ||
     explicitApproval ||
@@ -381,7 +388,7 @@ export async function gateToolCall(
             declaredReadOnlyFor(toolName),
             vettedReadFor(toolName),
           ) ||
-          (!viaConnector && outsideRunToolRequiresApproval(run.trigger, toolName)),
+          (!viaConnector && outsideRunToolRequiresApproval(limits, toolName)),
       ));
   // A reviewed call still fails closed when its review errors, and keeps its approval key.
   const gated = requiresApprovalByDefault || reviewOnly;
@@ -427,7 +434,8 @@ export async function gateToolCall(
       : ignoresAllowRules && resolvedRules.source === "always_allow"
         ? { ...resolvedRules, source: "default" as const }
         : resolvedRules;
-  const reviewable = mode === "auto" && !mandatoryInAnyRun;
+  const reviewable =
+    mode === "auto" && !mandatoryInAnyRun && !(redoneAction && requiresApprovalByDefault);
   const injectedReview = reviewable ? deps.autoReview : undefined;
   const reviewSettings = !reviewable || injectedReview ? null : await ctx.trust.loadApprovalModel();
   const memberChecker = reviewSettings?.primarySource === "member";
@@ -751,6 +759,7 @@ export async function gateToolCall(
     // A standing rule from this card would allow attachments without changing screen permissions.
     onceOnly: asksEveryTime || explicitApproval || attachesScreenshot || sensitive.asks,
     outgoingDraft: connectorTool?.outgoingDraft,
+    route: connectorTool?.route,
     allowOutgoingDraft:
       Boolean(connectorTool?.outgoingDraft || connectorTool?.batch?.outgoingDrafts) &&
       ctx.source.ownerStartedRun &&

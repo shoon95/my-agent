@@ -4,8 +4,9 @@ import { createDb, createThreadEvents, runAsSystem, storedMessageBlocks } from "
 import { vi } from "vitest";
 import { TelephonyEmulator } from "../providers/telephony/emulator/telephony-emulator.js";
 import { phoneCallBlock, phoneCallCardNonce } from "./phone-call-cards.js";
-import type { PlaceCallInput, PlaceCallRun, TelephonyLimits } from "./phone-call-service.js";
+import type { PlaceCallRun, TelephonyLimits } from "./phone-call-service.js";
 import { PhoneCallService } from "./phone-call-service.js";
+import type { PlaceCallInput } from "./place-call-request.js";
 
 export const postgresOnly = Boolean(
   process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL,
@@ -105,16 +106,21 @@ export function phoneCallFixture() {
       providerId,
       publicOrigin: "http://127.0.0.1:3110",
       limits: { maxNumbers: 100, dailyCalls: 10, maxCallMinutes: 5, ...options.limits },
+      callingCodes: ["1", "82"],
     });
     return { calls, telephony, jobs };
   }
 
   // Agent run tools run in the executor's system context.
-  const place = (calls: PhoneCallService, run: PlaceCallRun, effectKey: string = randomUUID()) =>
-    runAsSystem("agent run tool call", () => calls.place(run, PHONE_CALL_INPUT, effectKey, {}));
+  const place = (
+    calls: PhoneCallService,
+    run: PlaceCallRun,
+    effectKey: string = randomUUID(),
+    input = PHONE_CALL_INPUT,
+  ) => runAsSystem("agent run tool call", () => calls.place(run, input, effectKey, {}));
 
-  async function placed(calls: PhoneCallService, run: PlaceCallRun) {
-    const result = await place(calls, run);
+  async function placed(calls: PhoneCallService, run: PlaceCallRun, input = PHONE_CALL_INPUT) {
+    const result = await place(calls, run, undefined, input);
     if (!("ok" in result)) throw new Error(result.error);
     return result.callId;
   }

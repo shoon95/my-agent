@@ -276,7 +276,7 @@ function modelTurnRequest(
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
       backgroundHelpersAllowed: backgroundHelpersAllowed({
-        trigger: run.trigger,
+        trigger: turn.capabilities.approvalRedo?.limits ?? run.trigger,
       }),
       memoryRecallOffered: tools.some((tool) => tool.name === "recall_memory"),
       saveMemoryOffered: tools.some((tool) => tool.name === "save_memory"),
