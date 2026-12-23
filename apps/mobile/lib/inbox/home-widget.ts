@@ -14,6 +14,7 @@ import { subscribeAppState } from "../platform/app-foreground";
 import { queryClient, rpcQuery } from "../query/query";
 
 type Waiting = RpcOutput<"runs/approvals">["waiting"];
+type Run = Pick<RpcOutput<"runs/list">["runs"][number], "runId" | "botId" | "groupId" | "status">;
 type Bot = Pick<
   RpcOutput<"bots/list">[number],
   "id" | "spaceId" | "pinned" | "status" | "threadStatus" | "updatedAt"
@@ -27,27 +28,36 @@ const chatLink = (bot: Bot | undefined) =>
     ? `thread?${new URLSearchParams({ spaceId: bot.spaceId, botId: bot.id, widget: "1" })}`
     : null;
 
-/** 위젯의 "확인할 일"과 "말 걸기". `at`은 서버에 물은 시각이다. */
-export function widgetWork({ cards, more }: Waiting, bots: Bot[], at: number) {
-  // 봇과의 대화에 승인이 뜨면 그 봇도 기다리는 중이다. 두 번 세지 않는다.
-  const asked = new Set(
-    cards.flatMap(({ bot, chat }) => (chat.kind === "bot" && !chat.sideThreadId ? [bot.id] : [])),
-  );
-  const asking = bots.filter(
-    (bot) => isRunWaitingOnUser(bot.threadStatus ?? bot.status) && !asked.has(bot.id),
-  );
+const isAsking = (bot: Bot) => isRunWaitingOnUser(bot.threadStatus ?? bot.status);
+
+/**
+ * 위젯의 "확인할 일"과 "말 걸기". `at`은 서버에 물은 시각이다. `runs`는 앱을 닫은 동안 알림 통로가
+ * 보는 목록과 같다. 함께 세지 않으면 그룹의 질문이 앱을 열 때 빠지고 닫으면 다시 나온다.
+ */
+export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], at: number) {
+  const asked = runs.filter((run) => isRunWaitingOnUser(run.status));
+  // 목록에는 읽지 않은 질문만 있다. 읽고 답하지 않은 것은 봇의 상태로 세고, 이미 센 봇은 뺀다.
+  const counted = new Set([
+    ...cards.flatMap(({ bot, chat }) =>
+      chat.kind === "bot" && !chat.sideThreadId ? [bot.id] : [],
+    ),
+    ...asked.flatMap((run) => (run.groupId ? [] : [run.botId])),
+  ]);
   const [favorite] = [...bots].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt),
   );
   return {
     spaceId: bots[0]?.spaceId ?? "",
     waiting: [
-      ...cards.map(({ message }) => message.runId ?? message.id),
-      ...asking.map((bot) => `bot:${bot.id}`),
+      ...new Set([
+        ...cards.map(({ message }) => message.runId ?? message.id),
+        ...asked.map((run) => run.runId),
+      ]),
+      ...bots.filter((bot) => isAsking(bot) && !counted.has(bot.id)).map((bot) => `bot:${bot.id}`),
     ],
     more,
     at,
-    open: cards.length + more ? "pending-approvals" : chatLink(asking[0]),
+    open: cards.length + more ? "pending-approvals" : chatLink(bots.find(isAsking)),
     talk: chatLink(favorite),
   };
 }
@@ -61,11 +71,12 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
   if (!(await widget.placed())) return;
   const at = Date.now();
   // 답을 기다리는 동안 로그인이나 공간이 바뀌면 읽기가 스스로 실패해, 늦은 답이 남지 않는다.
-  const [approvals, bots] = await Promise.all([
+  const [approvals, active, bots] = await Promise.all([
     queryClient.fetchQuery({ ...rpcQuery("runs/approvals"), staleTime: 0 }),
+    queryClient.fetchQuery({ ...rpcQuery("runs/list", { filter: "active" }), staleTime: 0 }),
     queryClient.fetchQuery({ ...rpcQuery("bots/list"), staleTime: 0 }),
   ]);
-  await widget.setWork(JSON.stringify(widgetWork(approvals.waiting, bots, at)));
+  await widget.setWork(JSON.stringify(widgetWork(approvals.waiting, active.runs, bots, at)));
 }
 
 /** 앱을 열 때와 나갈 때 위젯을 고친다. 앱을 쓰는 동안 바뀐 것과 앱 잠금은 나갈 때 맞춘다. */

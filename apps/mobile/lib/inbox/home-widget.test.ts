@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import type { PendingApproval, RpcOutput } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
+import * as SecureStore from "expo-secure-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSelectedSpace } from "../api/api";
 import { loadApiBase } from "../api/api-server";
 import { jsonResponse } from "../api/api-test-helpers";
 import { clearSessionToken, registerSessionDiskCache, restoreSessionToken } from "../api/session";
+import { loadAppLock, setAppLock } from "../lock/app-lock";
 import { clearQueries, queryClient } from "../query/query";
 import { startHomeWidget, widgetWork } from "./home-widget";
 
@@ -13,8 +15,14 @@ import { startHomeWidget, widgetWork } from "./home-widget";
 const phone = vi.hoisted(() => ({
   placed: true,
   file: null as null | { titles: boolean; work?: ReturnType<typeof widgetWork> },
+  /** 비우면 진짜 앱 잠금의 상태를 쓴다. */
   lock: "off",
   leave: () => {},
+  cleared: () => {},
+}));
+vi.mock("expo-local-authentication", () => ({
+  cancelAuthenticate: async () => undefined,
+  authenticateAsync: async () => ({ success: true }),
 }));
 vi.mock("expo-modules-core", () => ({
   requireOptionalNativeModule: (name: string) =>
@@ -29,12 +37,17 @@ vi.mock("expo-modules-core", () => ({
           },
           clear: async () => {
             phone.file = null;
+            phone.cleared();
           },
         }
       : null,
 }));
-vi.mock("../lock/app-lock", () => ({ getAppLock: () => ({ state: phone.lock }) }));
+vi.mock("../lock/app-lock", async (original) => {
+  const real = await original<typeof import("../lock/app-lock")>();
+  return { ...real, getAppLock: () => (phone.lock ? { state: phone.lock } : real.getAppLock()) };
+});
 vi.mock("../platform/app-foreground", () => ({
+  setAppLocked: () => {},
   subscribeAppState: (listener: () => void) => {
     phone.leave = listener;
     return () => {
@@ -64,17 +77,24 @@ const bot = (id: string, over: object = {}) =>
   }) as RpcOutput<"bots/list">[number];
 const card = (runId: string, botId: string, chat: PendingApproval["chat"] = { kind: "bot" }) =>
   ({ bot: { id: botId }, chat, message: { id: `message-${runId}`, runId } }) as Waiting["cards"][0];
+const run = (runId: string, botId: string, groupId: string | null = null) => ({
+  runId,
+  botId,
+  groupId,
+  status: "waiting_input" as const,
+});
 const link = (botId: string) => `thread?spaceId=space-1&botId=${botId}&widget=1`;
 
 describe("위젯에 보낼 것", () => {
-  it("승인과 기다리는 봇을 한 번씩만 세고, 폰이 읽는 모양으로 보낸다", () => {
+  it("승인과 기다리는 봇을 한 번씩만 세고, 네이티브가 읽는 모양으로 보낸다", () => {
     const fixture = "../../modules/rakazo-home-widget/android/src/test/resources/work.json";
     const waiting = { cards: [card("run-1", "coder")], more: 2 };
     const bots = [
       bot("coder", { status: "waiting_input", updatedAt: "2026-12-24T09:00:00.000Z" }),
       bot("planner", { status: "running", threadStatus: "waiting_takeover", pinned: true }),
     ];
-    expect(widgetWork(waiting, bots, 1766534400000)).toEqual(
+    const runs = [run("run-1", "coder"), { ...run("run-9", "idle"), status: "running" as const }];
+    expect(widgetWork(waiting, runs, bots, 1766534400000)).toEqual(
       JSON.parse(readFileSync(new URL(fixture, import.meta.url), "utf8")),
     );
   });
@@ -86,10 +106,26 @@ describe("위젯에 보낼 것", () => {
     ];
     const { waiting } = widgetWork(
       { cards, more: 0 },
+      [],
       [bot("coder", { status: "waiting_input" })],
       0,
     );
     expect(waiting).toEqual(["run-1", "run-2", "bot:coder"]);
+  });
+
+  it("그룹의 질문과, 도우미가 승인을 기다리는 봇이 따로 한 질문을 빼놓지 않는다", () => {
+    const bots = [bot("coder", { status: "waiting_input" })];
+    const waitingOf = (cards: Waiting["cards"], runs: ReturnType<typeof run>[]) =>
+      widgetWork({ cards, more: 0 }, runs, bots, 0).waiting;
+    expect(waitingOf([], [run("run-1", "coder", "group")])).toEqual(["run-1", "bot:coder"]);
+    expect(waitingOf([], [run("run-1", "coder"), run("run-2", "coder", "group")])).toEqual([
+      "run-1",
+      "run-2",
+    ]);
+    expect(waitingOf([card("helper", "coder")], [run("run-1", "coder")])).toEqual([
+      "helper",
+      "run-1",
+    ]);
   });
 
   it("승인이 없으면 기다리는 봇을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
@@ -97,12 +133,12 @@ describe("위젯에 보낼 것", () => {
     const idle = bot("idle");
     const recent = bot("recent", { updatedAt: "2026-12-24T09:00:00.000Z" });
     const asking = bot("asking", { status: "waiting_input" });
-    expect(widgetWork(none, [idle, asking, recent], 0)).toMatchObject({
+    expect(widgetWork(none, [], [idle, asking, recent], 0)).toMatchObject({
       open: link("asking"),
       talk: link("recent"),
     });
-    expect(widgetWork(none, [idle, recent], 0)).toMatchObject({ open: null, waiting: [] });
-    expect(widgetWork(none, [], 0)).toMatchObject({ open: null, talk: null });
+    expect(widgetWork(none, [], [idle, recent], 0)).toMatchObject({ open: null, waiting: [] });
+    expect(widgetWork(none, [], [], 0)).toMatchObject({ open: null, talk: null });
   });
 });
 
@@ -110,6 +146,7 @@ describe("위젯 고치기", () => {
   const server = vi.fn<(procedure: string) => Promise<unknown>>();
   const answers: Record<string, unknown> = {
     "bots/list": [bot("coder", { status: "waiting_input" })],
+    "runs/list": { runs: [] },
     "runs/approvals": {
       waiting: { cards: [], more: 0 },
       expired: { cards: [], more: 0 },
@@ -118,7 +155,7 @@ describe("위젯 고치기", () => {
   registerSessionDiskCache(clearQueries);
 
   beforeEach(async () => {
-    Object.assign(phone, { placed: true, file: null, lock: "off" });
+    Object.assign(phone, { placed: true, file: null, lock: "off", cleared: () => {} });
     server.mockReset().mockImplementation(async (procedure) => answers[procedure]);
     vi.stubGlobal("fetch", async (url: string) =>
       jsonResponse({ json: await server(String(url).split("/rpc/")[1]!) }),
@@ -153,6 +190,31 @@ describe("위젯 고치기", () => {
     },
   );
 
+  it.each(["제목을 지운 직후", "저장하는 사이"])(
+    "잠금을 켜며 %s에 앱을 나갔다 와도 제목이 되살아나지 않는다",
+    async (moment) => {
+      phone.lock = "";
+      await loadAppLock();
+      const stop = await start();
+      expect(phone.file?.titles).toBe(true);
+      const leave = () => {
+        phone.cleared = () => {};
+        phone.leave();
+      };
+      if (moment === "제목을 지운 직후") phone.cleared = leave;
+      vi.mocked(SecureStore.setItemAsync).mockImplementationOnce(async () => {
+        if (moment === "저장하는 사이") leave();
+        await flush();
+        expect(phone.file?.titles).toBe(true);
+      });
+      await setAppLock("now");
+      await flush();
+      expect(phone.file?.titles).not.toBe(true);
+      await setAppLock("off");
+      stop();
+    },
+  );
+
   it("앱을 나갈 때 그사이 끝난 일을 뺀다", async () => {
     const stop = await start();
     server.mockImplementation(async (procedure) =>
@@ -174,6 +236,19 @@ describe("위젯 고치기", () => {
     stop();
   });
 
+  it("나갈 때 쓰는 일의 어느 틈에 로그아웃해도 되살리지 않는다", async () => {
+    for (let gap = 0; gap < 8; gap += 1) {
+      await restoreSessionToken("session");
+      const stop = await start();
+      phone.leave();
+      for (let turn = 0; turn < gap; turn += 1) await Promise.resolve();
+      await clearSessionToken();
+      await flush();
+      expect(phone.file, `${gap}번째 틈`).toBeNull();
+      stop();
+    }
+  });
+
   it("다른 계정으로 바꾸면 바로 지우고, 늦게 온 앞 계정의 답은 버린다", async () => {
     const stop = await start();
     const late = deferred<void>();
@@ -182,7 +257,7 @@ describe("위젯 고치기", () => {
       return answers[procedure];
     });
     phone.leave();
-    await vi.waitFor(() => expect(server).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(server).toHaveBeenCalledTimes(6));
     stop();
     const signedIn = restoreSessionToken("other");
     expect(phone.file).toBeNull();

@@ -141,6 +141,8 @@ export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
   }
   await cover?.setEnabled(choice !== "off");
   dispatch({ type: "set", choice });
+  // 저장하는 사이 앱을 나갔다 오면 위젯은 잠금이 아직 꺼진 줄 알고 제목을 다시 보인다.
+  if (choice !== "off") await homeWidget?.clear();
   return "ok";
 }
 

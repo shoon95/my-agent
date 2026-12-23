@@ -24,3 +24,15 @@ it("제목을 가릴 때는 달력에 제목을 묻지도 않고, 어디에도 �
     expect(kotlin(file)).not.toMatch(/\bLog\b|println/);
   }
 });
+
+it("알림 통로는 알림 설정과 상관없이 기다리는 작업을 더하고, 로그인이 끊기면 지운다", () => {
+  const service = read(
+    "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications/RakazoNotificationService.kt",
+  );
+  expect(service).toMatch(
+    /HomeWidget\.addWaiting\(this, storage\.spaceId, waiting\.associate \{ it\.runId to it\.botId \}\)\s+if \(settings\.needsAttention\)/,
+  );
+  expect(service).toMatch(
+    /status == 401\) \{\s+runIfCurrent\(generation\) \{ HomeWidget\.clear\(this\); stop\(\) \}/,
+  );
+});
