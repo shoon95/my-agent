@@ -33,8 +33,6 @@ export interface SavedSession {
 /** Kept a little past the prompt cache's longest lifetime, after which a resume saves nothing. */
 const SESSION_IDLE_MS = 70 * 60_000;
 const MAX_SESSIONS = 100;
-/** How long a file from before this process started is left for another one to be using it. */
-const OTHER_PROCESS_MS = 5 * 60_000;
 
 /** Keyed by a hash of the transcript each session holds. */
 const sessions = new Map<string, SavedSession>();
@@ -134,15 +132,21 @@ export async function entryBefore(session: SessionPlace, entry: string) {
   return undefined;
 }
 
+/** Sessions whose files are not removed yet. The sweep tries those that failed again. */
+const forgotten = new Set<SessionPlace>();
+
 /** Removes a session Rakazo no longer continues, so the CLI's sessions do not pile up. */
 export function forgetSessionFiles(session: SessionPlace): void {
+  forgotten.add(session);
   void bestEffort(
     "Remove a finished Claude Code session",
     (async () => {
       const folder = await sessionFolder(session);
-      if (!folder) return;
-      await rm(join(folder, `${session.id}.jsonl`), { force: true });
-      await rm(join(folder, session.id), { recursive: true, force: true });
+      if (folder) {
+        await rm(join(folder, `${session.id}.jsonl`), { force: true });
+        await rm(join(folder, session.id), { recursive: true, force: true });
+      }
+      forgotten.delete(session);
     })(),
   );
 }
@@ -188,36 +192,45 @@ export function cliConfigDir(childEnv: Record<string, string>, cwd: string): str
 
 /**
  * The project folders that hold only Rakazo's sessions. In the operator's own config dir that is
- * the one the CLI names for Rakazo's working folder; their other projects are never looked into.
+ * the one the CLI names for Rakazo's working folder; their other projects are never looked into,
+ * and neither is a folder a link leads to.
  */
 async function rakazoProjectFolders(): Promise<string[]> {
-  if (claudeCodeSetupToken()) {
-    const projects = join(tokenSessionsFolder(), "projects");
-    return (await unlessMissing(readdir(projects)))?.map((name) => join(projects, name)) ?? [];
-  }
   const cwd = workingFolder();
-  const name = (await realpath(cwd)).replace(/[^a-zA-Z0-9]/g, "-");
-  return [join(cliConfigDir(claudeCodeEnv(), cwd), "projects", name)];
+  const own = claudeCodeSetupToken()
+    ? undefined
+    : (await realpath(cwd)).replace(/[^a-zA-Z0-9]/g, "-");
+  const configDir = own ? cliConfigDir(claudeCodeEnv(), cwd) : tokenSessionsFolder();
+  const projects = join(configDir, "projects");
+  const entries = (await unlessMissing(readdir(projects, { withFileTypes: true }))) ?? [];
+  return entries
+    .filter((entry) => entry.isDirectory() && (!own || entry.name === own))
+    .map((entry) => join(projects, entry.name));
+}
+
+/** A file does not say which chat or process it is of, so only its age decides. */
+async function removeOldFiles(folder: string, now: number): Promise<void> {
+  for (const file of (await unlessMissing(readdir(folder))) ?? []) {
+    const path = join(folder, file);
+    const written = (await unlessMissing(stat(path)))?.mtimeMs;
+    if (written !== undefined && now - written > SESSION_IDLE_MS)
+      await rm(path, { recursive: true, force: true });
+  }
 }
 
 /**
  * Removes the sessions no step will continue: those of a chat that was deleted or had messages
- * removed since, those kept too long, and those an earlier process left. `generationsOf` reads the
+ * removed since, and those kept too long, whoever left them. `generationsOf` reads the
  * current generation of the chats that still exist.
  */
 export async function sweepSessions(
   generationsOf: (threadIds: string[]) => Promise<Map<string, number>>,
 ): Promise<void> {
   const now = Date.now();
-  for (const folder of await rakazoProjectFolders()) {
-    for (const file of (await unlessMissing(readdir(folder))) ?? []) {
-      const path = join(folder, file);
-      const written = (await unlessMissing(stat(path)))?.mtimeMs;
-      if (written === undefined) continue;
-      const keepFor = written < performance.timeOrigin ? OTHER_PROCESS_MS : SESSION_IDLE_MS;
-      if (now - written > keepFor) await rm(path, { recursive: true, force: true });
-    }
-  }
+  for (const session of forgotten) forgetSessionFiles(session);
+  const folders = await bestEffort("Find Claude Code sessions", rakazoProjectFolders());
+  for (const folder of folders ?? [])
+    await bestEffort("Remove old Claude Code sessions", removeOldFiles(folder, now));
   const held = [...sessions];
   if (!held.length) return;
   const generations = await generationsOf([...new Set(held.map(([, { chat }]) => chat.threadId))]);

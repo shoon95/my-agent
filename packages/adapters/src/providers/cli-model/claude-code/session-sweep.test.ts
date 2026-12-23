@@ -1,10 +1,20 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AssistantMessage, Context } from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { PrismaClient } from "@rakazo/db";
+import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cliSessionSweeper } from "../../../cli-models/runtime.js";
 import { inChatTurn } from "./chat-turn.test-support.js";
@@ -114,27 +124,40 @@ it("removes a session no one continued for a while, without waiting for another 
   await expectLeft([]);
 });
 
-/** A session file last written this long before this process started. */
-function leaveFile(place: string, name: string, before: number) {
+/** A session file last written this long ago. */
+function leaveFile(place: string, name: string, ago: number) {
   mkdirSync(place, { recursive: true });
-  const file = join(place, name);
-  writeFileSync(file, "{}");
-  const written = new Date(performance.timeOrigin - before);
-  utimesSync(file, written, written);
+  const written = new Date(Date.now() - ago);
+  writeFileSync(join(place, name), "{}");
+  for (const path of [join(place, name), place]) utimesSync(path, written, written);
 }
 
 it("removes what an earlier process left, but not what another one may be using", async () => {
   await turn("kept");
   const kept = sessionsLeft();
-  leaveFile(rakazoFolder(), "left.jsonl", 6 * MINUTE);
-  leaveFile(join(rakazoFolder(), "left"), "tool-results.txt", 6 * MINUTE);
-  const written = new Date(performance.timeOrigin - 6 * MINUTE);
-  utimesSync(join(rakazoFolder(), "left"), written, written);
-  leaveFile(rakazoFolder(), "in-use.jsonl", MINUTE);
-  // This process may have run other tests for a while, so the clock is set to just after its start.
-  vi.useFakeTimers({ toFake: ["Date"], now: performance.timeOrigin + MINUTE });
+  leaveFile(join(rakazoFolder(), "left"), "tool-results.txt", 71 * MINUTE);
+  leaveFile(rakazoFolder(), "left.jsonl", 71 * MINUTE);
+  leaveFile(rakazoFolder(), "in-use.jsonl", 69 * MINUTE);
   await sweep();
   await expectLeft([...kept, "in-use.jsonl"]);
+});
+
+it("tries again to remove a cleared chat's files when it could not", async () => {
+  await turn("cleared");
+  generations.set("cleared", 1);
+  const log = createTestSink();
+  installLogger(createLogger({ service: "test", sinks: [log] }));
+  chmodSync(rakazoFolder(), 0o500);
+  try {
+    await sweep();
+    // The removal goes on after the sweep, so it has failed only once this is in the log.
+    await vi.waitFor(() => expect(log.events).toHaveLength(1));
+  } finally {
+    chmodSync(rakazoFolder(), 0o700);
+  }
+  expect(sessionsLeft()).toHaveLength(1);
+  await sweep();
+  await expectLeft([]);
 });
 
 it("never looks into the operator's own projects", async () => {
@@ -160,12 +183,22 @@ it("sweeps only the folder the setup token's sessions are kept apart in", async 
     );
   expect(saved()).toHaveLength(1);
   // An earlier process may have worked in a folder of another name.
-  const place = dirname(join(folder, saved()[0]!));
-  leaveFile(join(dirname(place), "-an-earlier-folder"), "left.jsonl", 6 * MINUTE);
+  const place = dirname(dirname(join(folder, saved()[0]!)));
+  leaveFile(join(place, "-an-earlier-folder"), "left.jsonl", 71 * MINUTE);
   expect(saved()).toHaveLength(2);
+  // It passes over a file and a link beside the folders, and goes on after one it cannot read.
+  leaveFile(place, ".DS_Store", 71 * MINUTE);
+  symlinkSync(own, join(place, "elsewhere"));
+  const unreadable = join(place, "+unreadable");
+  mkdirSync(unreadable, { mode: 0o000 });
+  const log = createTestSink();
+  installLogger(createLogger({ service: "test", sinks: [log] }));
   generations.set("cleared", 1);
   await sweep();
-  await vi.waitFor(() => expect(saved()).toEqual([]));
+  chmodSync(unreadable, 0o700);
+  expect(log.events).toHaveLength(1);
+  // What is left is seen through the link.
+  await vi.waitFor(() => expect(saved().map((file) => basename(file))).toEqual(["mine.jsonl"]));
   expect(readdirSync(own)).toEqual(["mine.jsonl"]);
 });
 
