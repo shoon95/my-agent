@@ -7,7 +7,7 @@ import {
   encodeLoginSecret,
   UNCHOSEN_ITEM_ANSWER,
 } from "@rakazo/contracts";
-import { say } from "@rakazo/core";
+import { findSensitiveArgs, say } from "@rakazo/core";
 import { runAsTenant } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
@@ -408,6 +408,17 @@ describe("approving a saved login", () => {
     ]);
   });
 
+  it("hides a personal number that a title breaks over two lines, as the call's card does", () => {
+    const site = "https://login.example.test";
+    const use = { site, title: "Kim 000101\n3000008", savedAt: "", fields: [], login: "site" };
+    const summary = loginUseSummary({ ...use, kind: "login" }, []);
+    expect(summary.title).toEqual(say("signIn", "login.example.test", "Kim 000101-•••••••"));
+    const sensitive = findSensitiveArgs({ loginApproval: use });
+    expect(sensitive).toMatchObject([{ kind: "resident_number" }]);
+    const card = buildApprovalAskBlock("id", "browser_act", {}, [], { summary, sensitive });
+    expect(card).toMatchObject({ text: expect.stringContaining("with Kim 000101-•••••••?") });
+  });
+
   it("reads every field one call fills, asks once naming the login's title, and keeps only a well-formed approval", () => {
     const step = { kind: "fill_secret", ref: "e1", secret: "site" };
     expect(
@@ -448,6 +459,9 @@ describe("approving a saved login", () => {
       words: { text: title!.marks, detail: code!.marks },
       detail: "This types the login's authenticator code.",
     });
+    // Each part keeps its own words when only the other hides something.
+    const hidden = buildApprovalAskBlock("id", "browser_act", {}, ["Work login"], { summary });
+    expect(hidden).toMatchObject({ words: { detail: code!.marks } });
     expect(vaultLoginUseOf(use)).toEqual(use);
     expect(vaultLoginUseOf({ ...use, account: "alice" })).toEqual(use);
     expect(vaultLoginUseOf({ ...use, site: "http://login.example.test" })).toBeUndefined();

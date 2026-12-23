@@ -180,7 +180,9 @@ function approvalAskBlock(
       kind: "ask",
       approvalEffectId: effectId,
       text: title.text,
-      ...(title.marks.length ? { words: { text: title.marks, detail: detail.marks } } : {}),
+      ...(title.marks.length || detail.marks.length
+        ? { words: { text: title.marks, detail: detail.marks } }
+        : {}),
       detail: detail.text,
       detailFormat: toolName === "set_child_instructions" ? "code" : "text",
       ...(routineUpdate

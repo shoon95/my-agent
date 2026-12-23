@@ -1,5 +1,5 @@
 import { BotSecretName, OneTimeCodeTarget } from "@rakazo/contracts";
-import { previewLine, redactSecrets, say } from "@rakazo/core";
+import { findSensitiveArgs, hideSensitive, previewLine, redactSecrets, say } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { truncate } from "../../approvals/approval-ask.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
@@ -91,10 +91,16 @@ export function requestedLoginFills(actions: unknown): Map<string, string[]> {
 
 /**
  * A saved item's title in a question. An import can bring characters that turn the site after it
- * around or push it off the card. Redacted first, since writing one out would hide a secret.
+ * around or push it off the card. Secrets and personal numbers are hidden first, since writing one
+ * out would keep the card from finding them.
  */
-const itemTitle = (title: string, secrets: string[]) =>
-  truncate(previewLine(redactSecrets(title, secrets)), 120);
+const itemTitle = (title: string, secrets: string[]) => {
+  const redacted = redactSecrets(title, secrets);
+  return truncate(
+    previewLine(hideSensitive(redacted, findSensitiveArgs({ title: redacted }))),
+    120,
+  );
+};
 
 /**
  * The approval card for signing in with a saved login, named from what is saved. It is built from
