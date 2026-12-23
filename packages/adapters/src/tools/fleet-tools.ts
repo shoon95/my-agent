@@ -12,6 +12,7 @@ import {
   messagingProviderNamed,
   ONCE_ROUTINE_CRON,
   redactSecrets,
+  say,
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
@@ -26,7 +27,11 @@ import {
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
-import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../approvals/approval-ask.js";
+import {
+  approvalDetailLength,
+  MAX_APPROVAL_DETAIL_LENGTH,
+  MAX_APPROVAL_SUMMARY_LENGTH,
+} from "../approvals/approval-ask.js";
 import {
   attachedImageArtifactIds,
   resolveUpdateBotAvatar,
@@ -48,9 +53,11 @@ import {
 } from "../routines/routine-triggers.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { actorOf, NOT_FOUND, resolveBot, unmanagedBotRefusal } from "./fleet/fleet-access.js";
+import type { CardValues } from "./fleet/fleet-fields.js";
 import {
   cardName,
   credentialField,
+  fleetCard,
   invisibleField,
   issueMessage,
   refuse,
@@ -118,7 +125,13 @@ export type FleetPrepareDeps = {
 };
 
 export type FleetPrepared =
-  | { ok: true; canonical: Record<string, unknown>; summary: FleetCardSummary }
+  | {
+      ok: true;
+      canonical: Record<string, unknown>;
+      summary: FleetCardSummary;
+      /** How long the card's values are, where that is not the length of its lines. */
+      length?: number;
+    }
   | { ok: false; error: string };
 
 /**
@@ -134,14 +147,17 @@ export async function prepareFleetRequest(
   secrets: readonly string[] = [],
 ): Promise<FleetPrepared> {
   const prepared = await prepareByTool(deps, run, name, args, secrets);
+  if (!prepared.ok) return prepared;
   // The card must show the whole request as rendered, after redaction; one that would be cut off
   // is refused instead.
+  const { summary, length } = prepared;
+  const shown = (parts: FleetCardSummary["lines"]) =>
+    redactSecrets(joinWords(parts, "\n").text, secrets).length;
   if (
-    prepared.ok &&
-    (redactSecrets(joinWords([prepared.summary.title]).text, [...secrets]).length >
-      MAX_APPROVAL_SUMMARY_LENGTH ||
-      redactSecrets(joinWords(prepared.summary.lines, "\n").text, [...secrets]).length >
-        approvalDetailLength(name))
+    shown([summary.title]) > MAX_APPROVAL_SUMMARY_LENGTH ||
+    (length === undefined
+      ? shown(summary.lines) > approvalDetailLength(name)
+      : length > MAX_APPROVAL_DETAIL_LENGTH)
   ) {
     return refuse("This request is too long to show on the approval card. Shorten it.");
   }
@@ -163,7 +179,7 @@ function prepareByTool(
     case "set_child_instructions":
       return prepareChildInstructions(deps, run, args, secrets);
     case "set_child_bot_model":
-      return prepareChildModel(deps, run, args);
+      return prepareChildModel(deps, run, args, secrets);
     case "create_child_routine":
       return prepareChildRoutine(deps, run, args, secrets);
   }
@@ -173,6 +189,7 @@ async function prepareChildModel(
   deps: FleetPrepareDeps,
   run: FleetRun,
   args: Record<string, unknown>,
+  secrets: readonly string[],
 ): Promise<FleetPrepared> {
   const provider = text(args.provider);
   const model = text(args.model);
@@ -226,13 +243,16 @@ async function prepareChildModel(
   ) {
     return refuse("That bot already uses this model.");
   }
-  const lines = [
-    `From: ${modelLabel(previous.provider, previous.model)}`,
-    `To: ${modelLabel(next.provider, next.model)}`,
+  const label = ({ provider, model }: { provider: string | null; model: string | null }) =>
+    provider && model ? modelLabel(provider, model) : say("defaultModel");
+  // In one row, or a phone could fold the one and show the other. The direction marks keep the
+  // arrow on the way to the new model where a name reads from right to left.
+  const rows: CardValues = [
+    ["model", joinWords(["\u200e"]), label(previous), joinWords(["\u200e → \u200e"]), label(next)],
   ];
-  if (thinkingLevel) lines.push(`Thinking: ${thinkingLevel}`);
+  if (thinkingLevel) rows.push(["thinking", say("thinkingLevel", thinkingLevel)]);
   // The change resets a level the owner set; the card says so.
-  else if (child.thinkingLevel) lines.push("Thinking: Default");
+  else if (child.thinkingLevel) rows.push(["thinking", say("default")]);
   return {
     ok: true,
     canonical: {
@@ -243,7 +263,7 @@ async function prepareChildModel(
       model: next.model,
       ...(thinkingLevel ? { thinkingLevel } : {}),
     },
-    summary: { title: `Change the model of ${cardName(child.name)}?`, lines },
+    ...fleetCard("changeModel", child.name, rows, secrets),
   };
 }
 

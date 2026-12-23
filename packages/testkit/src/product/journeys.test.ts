@@ -4600,7 +4600,7 @@ describeJourneys("required product journeys", () => {
         );
         const card = JSON.stringify(removal.waiting.messages);
         expect(card).toContain("Update group “Crew”?");
-        expect(card).toContain("Remove: Gamma");
+        expect(card).toContain("Remove from group: Gamma");
         await answerAndSettle(cookie, chief.id, removal, "allow");
 
         const members = await prisma.chatGroupMember.findMany({
@@ -4641,7 +4641,7 @@ describeJourneys("required product journeys", () => {
         chief.id,
         `add bots ${delta.id} to the group named Crew`,
       );
-      expect(JSON.stringify(addition.waiting.messages)).toContain("Add: Delta");
+      expect(JSON.stringify(addition.waiting.messages)).toContain("Add to group: Delta");
       await rpc(app, cookie, "groups/update", {
         groupId: crew.id,
         botIds: [alpha.id, beta.id, epsilon.id],
@@ -5007,7 +5007,7 @@ describeJourneys("required product journeys", () => {
       );
       const card = JSON.stringify(pending.waiting.messages);
       expect(card).toContain("Change the model of Scout?");
-      expect(card).toContain("To: scripted");
+      expect(card).toContain("→ \u200escripted");
       expect(card).toContain("Always allow this tool");
       expect(await childState(scout.id)).toMatchObject({ modelProvider: null, modelId: null });
       const updates = () =>
@@ -5031,7 +5031,7 @@ describeJourneys("required product journeys", () => {
       ]);
 
       const reset = await sendForApproval(cookie, chief.id, `reset the model of bot ${scout.id}`);
-      expect(JSON.stringify(reset.waiting.messages)).toContain("To: Default model");
+      expect(JSON.stringify(reset.waiting.messages)).toContain("→ \u200eDefault model");
       await answerAndSettle(cookie, chief.id, reset, "allow");
       expect(await childState(scout.id)).toMatchObject({ modelProvider: null, modelId: null });
 

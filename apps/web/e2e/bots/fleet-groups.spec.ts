@@ -36,7 +36,7 @@ test("a group a bot creates after approval appears in the sidebar without a relo
   ).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText("Members: Alpha, Beta", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("ask-detail")).toHaveText("Members: Alpha, Beta");
   await expect(page.getByRole("button", { name: "Always allow this tool" })).toBeVisible();
   await expect(sidebar.getByRole("button", { name: /^Crew/ })).toHaveCount(0);
   await captureScreenshot(page, testInfo, "fleet-create-group-approval");
@@ -103,10 +103,10 @@ test(
       .locator("[data-message-id]")
       .filter({ has: page.getByText("Change the model of Scout?", { exact: true }) })
       .last();
-    await expect(card.getByText("From: OpenAI: GPT-6 Sol", { exact: false })).toBeVisible({
-      timeout: 30_000,
-    });
-    await expect(card.getByText("To: OpenAI: GPT-6 Luna", { exact: false })).toBeVisible();
+    await expect(card.getByTestId("ask-detail")).toHaveText(
+      /^Model: .*OpenAI: GPT-6 Sol.* → .*OpenAI: GPT-6 Luna$/,
+      { timeout: 30_000 },
+    );
     const allow = card.getByRole("button", { name: "Allow once", exact: true });
     const deny = card.getByRole("button", { name: "Deny", exact: true });
     const a = await allow.boundingBox();

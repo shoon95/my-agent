@@ -1846,6 +1846,10 @@ msgstr "カートに追加"
 msgid "Add to draft"
 msgstr "下書きに追加"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add to group"
+msgstr "グループに追加"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
 msgstr "ルーティンに追加"
@@ -3852,6 +3856,11 @@ msgstr "プランを変更"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "サーバを変更"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change the model of {0}?"
+msgstr "ボット「{0}」のモデルを変更しますか？"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
@@ -7257,6 +7266,11 @@ msgstr "ボットを作成"
 msgid "Create group"
 msgstr "グループを作成"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create group “{0}”?"
+msgstr "グループ「{0}」を作成しますか？"
+
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Create in chat"
 msgstr "チャットで作成"
@@ -7546,6 +7560,7 @@ msgstr "拒否済み"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
@@ -7573,6 +7588,7 @@ msgid "Default from OpenClaw"
 msgstr "OpenClawの初期設定"
 
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Default model"
 msgstr "デフォルトのモデル"
 
@@ -11209,6 +11225,7 @@ msgstr "メンバー"
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Members"
 msgstr "メンバー"
 
@@ -11442,6 +11459,7 @@ msgstr "モード"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Model"
 msgstr "モデル"
 
@@ -14677,6 +14695,10 @@ msgstr "終了日を削除"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Remove from every space?"
 msgstr "すべてのスペースから削除しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove from group"
+msgstr "グループから外す"
 
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Remove from group chats to limit access."
@@ -18011,6 +18033,7 @@ msgstr "画面で選んだものは、ボットとの自分のチャットにし
 #: apps/web/src/pages/routines/routine-editor/model-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Thinking"
 msgstr "思考"
 
@@ -19134,6 +19157,11 @@ msgstr "{name}からの更新"
 #: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}: {text}"
 msgstr "{name}からの更新: {text}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update group “{0}”?"
+msgstr "グループ「{0}」を更新しますか？"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx

@@ -1846,6 +1846,10 @@ msgstr "Añadir al carrito"
 msgid "Add to draft"
 msgstr "Añadir al borrador"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add to group"
+msgstr "Agregar al grupo"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
 msgstr "Agregar a la rutina"
@@ -3852,6 +3856,11 @@ msgstr "Cambiar de plan"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "Cambiar servidor"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change the model of {0}?"
+msgstr "¿Cambiar el modelo del bot «{0}»?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
@@ -7257,6 +7266,11 @@ msgstr "Crear bot"
 msgid "Create group"
 msgstr "Crear grupo"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create group “{0}”?"
+msgstr "¿Crear el grupo «{0}»?"
+
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Create in chat"
 msgstr "Crear en el chat"
@@ -7546,6 +7560,7 @@ msgstr "Rechazado"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
@@ -7573,6 +7588,7 @@ msgid "Default from OpenClaw"
 msgstr "Predeterminado de OpenClaw"
 
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Default model"
 msgstr "Modelo predeterminado"
 
@@ -11209,6 +11225,7 @@ msgstr "Miembro"
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Members"
 msgstr "Miembros"
 
@@ -11442,6 +11459,7 @@ msgstr "Modo"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Model"
 msgstr "Modelo"
 
@@ -14677,6 +14695,10 @@ msgstr "Quitar fecha de finalización"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Remove from every space?"
 msgstr "¿Quitar de todos los espacios?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove from group"
+msgstr "Quitar del grupo"
 
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Remove from group chats to limit access."
@@ -18011,6 +18033,7 @@ msgstr "Lo que eliges en pantalla solo se puede enviar a tu propio chat con un b
 #: apps/web/src/pages/routines/routine-editor/model-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Thinking"
 msgstr "Pensando"
 
@@ -19134,6 +19157,11 @@ msgstr "Actualización de {name}"
 #: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}: {text}"
 msgstr "Actualización de {name}: {text}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update group “{0}”?"
+msgstr "¿Actualizar el grupo «{0}»?"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx

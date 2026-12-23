@@ -1,4 +1,14 @@
-import { CARD_TITLE_ESCAPED_CHARACTERS, redactSecrets } from "@rakazo/core";
+import type { CardPhrase, WordedText } from "@rakazo/core";
+import {
+  CARD_TITLE_ESCAPED_CHARACTERS,
+  joinWords,
+  previewLine,
+  redactSecrets,
+  row,
+  say,
+} from "@rakazo/core";
+import type { FleetCardSummary } from "../../approvals/approval-ask.js";
+import { nameInTitle } from "../../approvals/approval-ask.js";
 import { MIN_REDACTED_HIDDEN_VALUE_EVERY_RUN } from "../../secrets/vault/vault-redaction.js";
 
 export type Refusal = { ok: false; error: string };
@@ -24,6 +34,35 @@ const CARD_TITLE_ESCAPED = new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g");
 /** A name in a card title, which renders as Markdown: one line, and no links or emphasis. */
 export function cardName(value: string): string {
   return singleLine(value).replace(CARD_TITLE_ESCAPED, "\\$&");
+}
+
+/** Each value on a card after its name, in parts: text as given, or words of the card's own. */
+export type CardValues = [CardPhrase, ...(string | WordedText)[]][];
+
+/**
+ * A card that asks about the bot or group `name`, with a row for each thing that will run. Its
+ * `length` counts the text as given: on the card a sign stands for each hidden character, and
+ * takes more room than it.
+ */
+export function fleetCard(
+  question: CardPhrase,
+  name: string,
+  rows: CardValues,
+  secrets: readonly string[],
+): { summary: FleetCardSummary; length: number } {
+  let length = 0;
+  const title = say(question, cardName(nameInTitle(name, [...secrets])));
+  const lines = rows.map(([label, ...parts]) => {
+    const shown = parts.map((part) => {
+      if (typeof part !== "string") return part;
+      // First, since a sign within a secret would hide it from the search.
+      const given = redactSecrets(part, secrets);
+      length += given.length;
+      return previewLine(given);
+    });
+    return row(say(label), joinWords(shown));
+  });
+  return { summary: { title, lines }, length };
 }
 
 /** The first given text field a credential of this run would be redacted from, as a refusal. */

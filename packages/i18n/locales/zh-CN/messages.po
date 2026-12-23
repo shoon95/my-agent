@@ -1846,6 +1846,10 @@ msgstr "加入购物车"
 msgid "Add to draft"
 msgstr "加入草稿"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add to group"
+msgstr "加入群组"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
 msgstr "加入例行任务"
@@ -3852,6 +3856,11 @@ msgstr "更改方案"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "更换服务器"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change the model of {0}?"
+msgstr "更换 Bot“{0}”的模型？"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
@@ -7257,6 +7266,11 @@ msgstr "创建 Bot"
 msgid "Create group"
 msgstr "创建群组"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create group “{0}”?"
+msgstr "创建群组“{0}”？"
+
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Create in chat"
 msgstr "在聊天中创建"
@@ -7546,6 +7560,7 @@ msgstr "已拒绝"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
@@ -7573,6 +7588,7 @@ msgid "Default from OpenClaw"
 msgstr "OpenClaw 默认内容"
 
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Default model"
 msgstr "默认模型"
 
@@ -11209,6 +11225,7 @@ msgstr "成员"
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Members"
 msgstr "成员"
 
@@ -11442,6 +11459,7 @@ msgstr "模式"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Model"
 msgstr "模型"
 
@@ -14677,6 +14695,10 @@ msgstr "移除结束日期"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Remove from every space?"
 msgstr "从所有空间移除？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove from group"
+msgstr "移出群组"
 
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Remove from group chats to limit access."
@@ -18011,6 +18033,7 @@ msgstr "屏幕上选取的内容只能发送到你自己与 Bot 的聊天中。"
 #: apps/web/src/pages/routines/routine-editor/model-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Thinking"
 msgstr "思考"
 
@@ -19134,6 +19157,11 @@ msgstr "来自 {name} 的更新"
 #: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}: {text}"
 msgstr "来自 {name} 的更新：{text}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update group “{0}”?"
+msgstr "更新群组“{0}”？"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx

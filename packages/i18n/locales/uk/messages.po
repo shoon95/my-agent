@@ -1841,6 +1841,10 @@ msgstr "Додати до кошика"
 msgid "Add to draft"
 msgstr "Додати до чернетки"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add to group"
+msgstr "Додати до групи"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "Add to routine"
 msgstr "Додати до рутини"
@@ -3847,6 +3851,11 @@ msgstr "Змінити тариф"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "Змінити сервер"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change the model of {0}?"
+msgstr "Змінити модель бота «{0}»?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
@@ -7252,6 +7261,11 @@ msgstr "Створити бота"
 msgid "Create group"
 msgstr "Створити групу"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Create group “{0}”?"
+msgstr "Створити групу «{0}»?"
+
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Create in chat"
 msgstr "Створити в чаті"
@@ -7541,6 +7555,7 @@ msgstr "Відхилено"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
@@ -7568,6 +7583,7 @@ msgid "Default from OpenClaw"
 msgstr "Типове від OpenClaw"
 
 #: apps/web/src/pages/model-settings/deployment-model-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Default model"
 msgstr "Типова модель"
 
@@ -11204,6 +11220,7 @@ msgstr "Учасник"
 #: apps/web/src/components/spaces/SpaceMembersSettings.tsx
 #: apps/web/src/pages/settings/OrganizationSettingsPanel.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Members"
 msgstr "Учасники"
 
@@ -11437,6 +11454,7 @@ msgstr "Режим"
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/chat/chat-model-picker.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Model"
 msgstr "Модель"
 
@@ -14672,6 +14690,10 @@ msgstr "Вилучити дату завершення"
 #: apps/web/src/pages/space/KnowledgeSection.tsx
 msgid "Remove from every space?"
 msgstr "Вилучити з усіх просторів?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove from group"
+msgstr "Вилучити з групи"
 
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Remove from group chats to limit access."
@@ -18006,6 +18028,7 @@ msgstr "Вибране на екрані можна надіслати лише 
 #: apps/web/src/pages/routines/routine-editor/model-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 #: apps/web/src/pages/shell/composer/composer-model-picker.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Thinking"
 msgstr "Обдумування"
 
@@ -19129,6 +19152,11 @@ msgstr "Оновлення від {name}"
 #: packages/i18n/src/activity-preview.ts
 msgid "Update from {name}: {text}"
 msgstr "Оновлення від {name}: {text}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update group “{0}”?"
+msgstr "Оновити групу «{0}»?"
 
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/web/src/components/messages/AskCard.tsx

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
+import { ThinkingLevelSchema } from "@rakazo/contracts";
 import { actionName, CARD_PHRASES, joinWords, row, say } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages as ko } from "../../locales/ko/messages.po";
@@ -9,8 +10,9 @@ import { askRows, settledAskTitle, showAllLabel, wordAsk } from "./approval-card
 
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, string][];
-/** Dates and times are written by the engine, so the catalogs hold no words for them. */
-const worded = phrases.filter(([phrase]) => !["day", "days", "moment", "span"].includes(phrase));
+/** The engine writes dates and times, and a level has the words of its menu. */
+const unlisted = ["day", "days", "moment", "span", "thinkingLevel"];
+const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
 const localesDir = fileURLToPath(new URL("../../locales/", import.meta.url));
 
 /** The meaning asked for of a word that has several, such as `To`. */
@@ -18,6 +20,9 @@ const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   to: "recipient",
   text: "email",
 };
+
+/** Questions that name a bot or a group. */
+const named = ["archiveBot", "changeSettings", "changeModel", "createGroup", "updateGroup"];
 
 /** Where a phrase holds the address of a site. */
 const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
@@ -89,9 +94,8 @@ describe("approval card phrases", () => {
       const site = sites[phrase];
       if (site && (locale === "ar" || locale === "he"))
         expect(translated).toContain(`\u2066${site}\u2069`);
-      // Nor may a bot's name turn the question: a letter or a direction mark stands before it.
-      if (phrase === "archiveBot" || phrase === "changeSettings")
-        expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
+      // Nor may such a name turn the question: a letter or a direction mark stands before it.
+      if (named.includes(phrase)) expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
     }
   });
 
@@ -263,6 +267,45 @@ describe("approval card phrases", () => {
       const [line] = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
       expect(`${line?.name}: ${line?.text}`).toBe(korean);
     }
+  });
+
+  it("says which model a bot gets, and who joins and leaves a group", () => {
+    korean();
+    expect([
+      shown("changeModel", ["여행 봇"]),
+      shown("createGroup", ["가족"]),
+      shown("updateGroup", ["가족"]),
+    ]).toEqual([
+      "\u200e“여행 봇” 봇의 모델을 바꿀까요?",
+      "\u200e“가족” 그룹을 만들까요?",
+      "\u200e“가족” 그룹을 바꿀까요?",
+    ]);
+    const { text, marks } = joinWords(
+      [
+        row(say("model"), joinWords([say("defaultModel"), " → ", "Default model"])),
+        row(say("thinking"), say("default")),
+        ...ThinkingLevelSchema.options.map((level) =>
+          row(say("thinking"), say("thinkingLevel", level)),
+        ),
+        row(say("thinking"), say("thinkingLevel", "ultra")),
+        row(say("members"), "Kim, Lee"),
+        row(say("addsBots"), "Kim"),
+        row(say("removesBots"), "Lee"),
+      ],
+      "\n",
+    );
+    const rows = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
+    expect(rows.map(({ name, text }) => `${name}: ${text}`)).toEqual([
+      "모델: 기본 모델 → Default model",
+      "생각 깊이: 기본값",
+      // The words of the settings screens. A level that this app does not know stays as stored.
+      ...["꺼짐", "최소", "낮음", "보통", "높음", "매우 높음", "최대", "ultra"].map(
+        (level) => `생각 깊이: ${level}`,
+      ),
+      "멤버: Kim, Lee",
+      "그룹에 추가: Kim",
+      "그룹에서 제거: Lee",
+    ]);
   });
 
   // "ROK" is another name of Seoul's zone.

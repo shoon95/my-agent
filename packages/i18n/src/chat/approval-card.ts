@@ -1,6 +1,7 @@
 import { i18n } from "@lingui/core";
 import { t } from "@lingui/core/macro";
 import type { MessageBlock } from "@rakazo/contracts";
+import { ThinkingLevelSchema } from "@rakazo/contracts";
 import type { CardPhrase, CardRow } from "@rakazo/core";
 import {
   cardRows,
@@ -10,6 +11,7 @@ import {
   settledApprovalTitle,
   wordCard,
 } from "@rakazo/core";
+import { thinkingLevelLabel } from "../thinking-level.js";
 
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 
@@ -131,6 +133,20 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   teamChatRules: () => t`Team chat rules`,
   on: () => t`On`,
   off: () => t`Off`,
+  changeModel: (v) => t`Change the model of ${v[0]}?`,
+  model: () => t`Model`,
+  defaultModel: () => t`Default model`,
+  thinking: () => t`Thinking`,
+  thinkingLevel: (v) => {
+    const { data } = ThinkingLevelSchema.safeParse(v[0]);
+    return data ? thinkingLevelLabel(data) : "";
+  },
+  default: () => t`Default`,
+  createGroup: (v) => t`Create group “${v[0]}”?`,
+  updateGroup: (v) => t`Update group “${v[0]}”?`,
+  members: () => t`Members`,
+  addsBots: () => t`Add to group`,
+  removesBots: () => t`Remove from group`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

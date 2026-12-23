@@ -79,6 +79,18 @@ export const CARD_PHRASES = {
   teamChatRules: "Team chat rules",
   on: "On",
   off: "Off",
+  changeModel: "Change the model of {0}?",
+  model: "Model",
+  defaultModel: "Default model",
+  thinking: "Thinking",
+  // The level's stored name, for which apps have a word of their own.
+  thinkingLevel: "{0}",
+  default: "Default",
+  createGroup: "Create group “{0}”?",
+  updateGroup: "Update group “{0}”?",
+  members: "Members",
+  addsBots: "Add to group",
+  removesBots: "Remove from group",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
