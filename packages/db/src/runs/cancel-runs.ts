@@ -135,7 +135,7 @@ async function clearEndedRuns(tx: Prisma.TransactionClient, ended: Prisma.Sql): 
       SELECT e.id FROM external_effects e JOIN runs r ON r.id = e."runId"
       WHERE ${ended} AND e.kind = ${MEDIA_JOB_KIND} AND jsonb_exists(e.request, 'prompt')
       FOR UPDATE OF e SKIP LOCKED)`;
-  // A schedule that is tried once more reads its text from its routine again (retryRoutineRun).
+  // A failed schedule without its text is not tried again (retryRoutineRun).
   await tx.$executeRaw`
     UPDATE tasks t SET prompt = ''
     WHERE t.prompt <> '' AND t.id IN (SELECT r."taskId" FROM runs r WHERE ${ended})

@@ -702,7 +702,7 @@ interface RetryScenario {
   routineNotify?: boolean;
   missingRoutine?: boolean;
   routineOwner?: string;
-  missingTask?: boolean;
+  taskText?: string;
   pausedBeforeCreate?: boolean;
   archivedBeforeCreate?: boolean;
   invalidDestination?: boolean;
@@ -742,6 +742,7 @@ function retryHarness(scenario: RetryScenario = {}) {
       findFirst: vi.fn(async () => (scenario.invalidDestination ? null : { id: "thread-1" })),
     },
     task: {
+      findUnique: vi.fn(async () => ({ prompt: scenario.taskText ?? "Sweep the inbox" })),
       create: vi.fn(async () => ({ id: "task-2" })),
       deleteMany: vi.fn(async () => ({ count: 1 })),
     },
@@ -796,9 +797,6 @@ function retryHarness(scenario: RetryScenario = {}) {
             },
       ),
     },
-    task: {
-      findUnique: vi.fn(async () => (scenario.missingTask ? null : { prompt: "Sweep the inbox" })),
-    },
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
     bot: { findUniqueOrThrow: vi.fn(async () => ({ name: "Assistant" })) },
   };
@@ -847,7 +845,6 @@ describe("running a routine retry", () => {
     ["archived", { archived: true }],
     ["missing its routine", { missingRoutine: true }],
     ["now someone else's", { routineOwner: "user-2" }],
-    ["missing its task", { missingTask: true }],
   ] satisfies Array<[string, RetryScenario]>)(
     "notifies when the retry is abandoned because it is %s",
     async (_label, scenario) => {
@@ -948,6 +945,16 @@ describe("running a routine retry", () => {
       select: { id: true },
     });
     expect(tx.task.create).not.toHaveBeenCalled();
+    expect(tx.run.create).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("abandons a retry whose text went with its cleared chat, and says that it failed", async () => {
+    const { executor, tx, enqueue, send } = retryHarness({ taskText: "" });
+
+    await executor.retryRoutineRun("run-1");
+
     expect(tx.run.create).not.toHaveBeenCalled();
     expect(enqueue).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledOnce();

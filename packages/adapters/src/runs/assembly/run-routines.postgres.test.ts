@@ -531,66 +531,63 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
     await expect(sent).rejects.toBeInstanceOf(SpaceDeletionInProgressError);
   });
 
-  it.each([
-    ["a schedule", undefined, "digest"],
-    ["a watch, whose news went with the chat", { everyMinutes: 30 }, null],
-  ])("tries a run again after its chat was cleared: %s", async (_, watch, prompt) => {
-    const routine = await system.routine.create({
-      data: {
-        ...identity,
-        name: "digest",
-        prompt: "digest",
-        crons: ["0 9 * * *"],
-        watch,
-        active: true,
-        nextRunAt: new Date(Date.now() + 24 * 60 * 60_000),
-      },
-    });
-    const task = await system.task.create({
-      data: {
-        ...identity,
-        // What a watch found is added to its instructions, and only this run has it.
-        prompt: watch ? "digest\n\nNew since the last check: a parcel arrived" : "digest",
-        routinePromptPluginFree: true,
-        routinePromptLength: 6,
-        status: "failed",
-      },
-    });
-    const failed = await system.run.create({
-      data: {
-        ...identity,
-        taskId: task.id,
-        status: "failed",
-        trigger: "routine",
-        routineId: routine.id,
-        completedAt: new Date(),
-      },
-    });
-
-    await clearThread(system, identity);
-    const cleared = await system.task.findUniqueOrThrow({ where: { id: task.id } });
-    expect(cleared.prompt).toBe("");
-    await testExecutor().retryRoutineRun(failed.id);
-
-    const retry = await system.run.findUnique({
-      where: { retryOfRunId: failed.id },
-      select: {
-        status: true,
-        task: {
-          select: { prompt: true, routinePromptLength: true, routinePromptPluginFree: true },
+  it.each(["before", "during"])(
+    "does not run a failed routine again when its chat is cleared %s the retry",
+    async (when) => {
+      await settle();
+      const routine = await system.routine.create({
+        data: {
+          ...identity,
+          name: "digest",
+          prompt: "digest",
+          crons: ["0 9 * * *"],
+          active: true,
+          nextRunAt: new Date(Date.now() + 24 * 60 * 60_000),
         },
-      },
-    });
-    // Without its text it must not run as an empty turn.
-    expect(retry).toEqual(
-      prompt === null
-        ? null
-        : {
-            status: "queued",
-            task: { prompt, routinePromptLength: 6, routinePromptPluginFree: true },
-          },
-    );
-  });
+      });
+      const task = await system.task.create({
+        data: { ...identity, prompt: "digest\n\nNew mail: a parcel arrived", status: "failed" },
+      });
+      const failed = await system.run.create({
+        data: {
+          ...identity,
+          taskId: task.id,
+          status: "failed",
+          trigger: "routine",
+          routineId: routine.id,
+          completedAt: new Date(),
+        },
+      });
+      const emptied = deferred();
+      const commit = deferred();
+      const holding = new Proxy(system, {
+        get: (target, key) =>
+          key === "$transaction"
+            ? (work: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+                target.$transaction(
+                  async (tx) => {
+                    const result = await work(tx);
+                    emptied.resolve();
+                    if (when === "during") await commit.promise;
+                    return result;
+                  },
+                  { timeout: 30_000 },
+                )
+            : Reflect.get(target, key),
+      });
+      const cleared = clearThread(holding, identity);
+      await emptied.promise;
+      if (when === "before") await cleared;
+      const retried = testExecutor().retryRoutineRun(failed.id);
+      if (when === "during") await pause();
+      commit.resolve();
+      await Promise.all([cleared, retried]);
+
+      expect(await system.run.count({ where: { retryOfRunId: failed.id } })).toBe(0);
+      const kept = await system.task.findMany({ where: { threadId: identity.threadId } });
+      expect(JSON.stringify(kept)).not.toContain("parcel");
+    },
+  );
 
   function testExecutor(enqueued: string[] = []) {
     return createRunExecutor({
