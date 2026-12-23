@@ -85,6 +85,8 @@ export function ThreadComposerDock({
 }) {
   const tokens = mobileTokens();
   const { t } = useLingui();
+  // Named here: the app build leaves a t`…` written straight inside ph() untranslated, and it throws.
+  const sharedTextLabel = t`Shared text`;
   const [editing, setEditing] = useState<ArmedQuote | null>(null);
   const quoteList = useRef<ScrollViewInstance>(null);
   const { height } = useWindowDimensions();
@@ -224,9 +226,9 @@ export function ThreadComposerDock({
             ) : null}
             {sharedText ? (
               <ReplySurface>
-                <ComposerReplyPreview author={t`Shared text`} text={sharedText} />
+                <ComposerReplyPreview author={sharedTextLabel} text={sharedText} />
                 <ReplyDismissButton
-                  label={t`Remove ${ph({ name: t`Shared text` })}`}
+                  label={t`Remove ${ph({ name: sharedTextLabel })}`}
                   onPress={onRemoveSharedText}
                 />
               </ReplySurface>
