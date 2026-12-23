@@ -1,7 +1,22 @@
-import type { RestockObservation } from "@rakazo/contracts";
+import type { RestockObservation, WatchPrice } from "@rakazo/contracts";
 import { decodeHtmlEntities, RESTOCK_VARIANT_MAX } from "@rakazo/contracts";
 import { flatProductText } from "@rakazo/core";
-import { urlSite } from "@rakazo/core/egress";
+import { pageKey, queryKey, queryWithin, watchedQueries } from "./routine-restock-address.js";
+import type { Json } from "./routine-restock-offer.js";
+import {
+  asArray,
+  isObject,
+  isSellingPrice,
+  isUsed,
+  localName,
+  nameOf,
+  price,
+  sellingPrice,
+  short,
+  text,
+  types,
+} from "./routine-restock-offer.js";
+import { readWatchPrice } from "./routine-restock-price.js";
 
 /**
  * Reads whether a product, or one of its variants, can be bought from a page's structured data:
@@ -13,10 +28,14 @@ type Availability = "available" | "unavailable";
 /** `aggregate` marks an offer that sums up the offers listed under it. */
 type Offer = {
   labels: string[];
+  /** What the offer calls the option it sells. */
+  name?: string;
   availability?: Availability;
   price?: string;
   seller?: string;
   aggregate?: boolean;
+  /** Left out of the lowest price: a used item, unless all are, or a price with other terms. */
+  special?: "used" | "terms";
   /** The address of this offer, such as a variant's own query. */
   url?: string;
 };
@@ -55,6 +74,8 @@ const PRODUCT_TAGS = new Set([
   "og:availability",
   "product:price:amount",
   "product:price:currency",
+  "product:sale_price:amount",
+  "product:sale_price:currency",
   "og:price:amount",
   "og:price:currency",
   "og:title",
@@ -71,6 +92,7 @@ const ITEM_PROPS = new Set([
   "name",
   "sku",
   "url",
+  "itemcondition",
 ]);
 const RELATED_PROPS = new Set(["isrelatedto", "issimilarto"]);
 const VOID_TAGS = new Set([
@@ -93,12 +115,14 @@ const VOID_TAGS = new Set([
 /**
  * What a product page says about the item, or the variant asked for, right now. `pageUrls` are the
  * watched address and the one the page was served from, to pick the product the page is about.
+ * With `currency`, for a watch on the price, it also reads the lowest price on offer in it.
  */
 export function readRestockPage(
   text: string,
   contentType: string | null,
   variant?: string,
   pageUrls: readonly string[] = [],
+  currency?: WatchPrice["currency"],
 ): RestockObservation {
   // Each source in turn: JSON-LD or a JSON product, then microdata.
   let sources: ProductFacts[][];
@@ -124,13 +148,13 @@ export function readRestockPage(
   for (const products of sources) {
     const chosen = primaryProduct(products, variant, urls, tags.meta.get("og:title"), base);
     if (!chosen) continue;
-    const seen = observe(chosen, variant, queries, base);
+    const seen = observe(chosen, variant, currency, queries, base);
     if (seen.availability !== "unknown") return clean(seen);
     structured ??= seen;
     if (variant && chosen.offers.some((offer) => offer.availability)) variantUnlisted = true;
   }
   if (structured && variantUnlisted) return clean(structured);
-  const fallback = observe(tagFacts(tags), variant);
+  const fallback = observe(tagFacts(tags, currency), variant, currency);
   if (!structured || fallback.availability !== "unknown")
     return clean({
       ...fallback,
@@ -138,55 +162,6 @@ export function readRestockPage(
       seller: structured?.seller ?? fallback.seller,
     });
   return clean(structured);
-}
-
-/**
- * A page address as its site and path, so a host's www form or a query does not matter but
- * another site's page at the same path never matches.
- */
-function pageKey(url: string, base: string | undefined): string {
-  try {
-    const parsed = new URL(url, base);
-    const site = urlSite(parsed.href);
-    if (!site) return "";
-    const path = parsed.pathname.toLowerCase();
-    return `${site}${path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path}`;
-  } catch {
-    return "";
-  }
-}
-
-const MAX_QUERY_URL = 4096;
-const MAX_QUERY_PARAMS = 64;
-
-const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-/**
- * A page address with its query, sorted, for products that differ only by it; "" without one, or
- * for an address too long or with too many parameters to compare cheaply.
- */
-function queryKey(url: string, base: string | undefined): string {
-  if (url.length > MAX_QUERY_URL) return "";
-  try {
-    const parsed = new URL(url, base);
-    const entries = [...parsed.searchParams];
-    if (entries.length > MAX_QUERY_PARAMS) return "";
-    entries.sort(([a, x], [b, y]) => (a === b ? byCodeUnit(x, y) : byCodeUnit(a, b)));
-    const key = pageKey(url, base);
-    return entries.length && key ? `${key}?${new URLSearchParams(entries)}` : "";
-  } catch {
-    return "";
-  }
-}
-
-/**
- * The query that names the watched variant: the watched address's own, so a redirect or canonical
- * link to another variant never counts as it. Only an address with no query, such as a short
- * link, takes the others'.
- */
-function watchedQueries(urls: readonly string[], base: string | undefined): Set<string> {
-  const own = urls[0] ? queryKey(urls[0], base) : "";
-  return new Set(own ? [own] : urls.map((url) => queryKey(url, base)).filter(Boolean));
 }
 
 /** The one product that `matches`, or none when no product or several do. */
@@ -259,63 +234,27 @@ function parseBounded(text: string): unknown {
   return data;
 }
 
-type Json = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Json =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
-
-const asArray = (value: unknown): unknown[] =>
-  Array.isArray(value) ? value : value === undefined ? [] : [value];
-
-const text = (value: unknown): string | undefined =>
-  typeof value === "string" && value.trim() ? value : undefined;
-
-/** A name given as text or as an object with a name, as schema.org allows for brands and sellers. */
-const nameOf = (value: unknown): string | undefined =>
-  text(value) ?? (isObject(value) ? text(value.name) : undefined);
-
-/** A type's local name: "https://schema.org/Product" and "schema:Product" are both "product". */
-function localName(value: string): string {
-  const cut = Math.max(value.lastIndexOf("/"), value.lastIndexOf(":"), value.lastIndexOf("#"));
-  return value.slice(cut + 1).toLowerCase();
-}
-
-function types(node: Json): Set<string> {
-  return new Set(
-    asArray(node["@type"]).flatMap((type) => (typeof type === "string" ? [localName(type)] : [])),
-  );
-}
-
 function availability(value: unknown): Availability | undefined {
   if (typeof value === "boolean") return value ? "available" : "unavailable";
-  const given = text(value);
-  if (!given) return undefined;
   let key = "";
-  for (const char of localName(given.trim())) if (/[a-z]/.test(char)) key += char;
+  for (const char of localName(short(value))) if (/[a-z]/.test(char)) key += char;
   return Object.hasOwn(AVAILABILITY, key) ? AVAILABILITY[key] : undefined;
 }
 
-function price(amount: unknown, currency: unknown): string | undefined {
-  const value =
-    typeof amount === "number" && Number.isFinite(amount) ? String(amount) : text(amount);
-  if (!value) return undefined;
-  const code = text(currency);
-  return code ? `${code} ${value}` : value;
-}
-
-const stringsOf = (node: Json, keys: readonly string[]) =>
+const stringsOf = (node: Json, keys: readonly string[], max = Infinity) =>
   keys.flatMap((key) => {
     const value = node[key];
-    return typeof value === "string" && value.trim() ? [value] : [];
+    const given = typeof value === "string" ? value.slice(0, max) : "";
+    return given.trim() ? [given] : [];
   });
 
 /** Labels to match a variant against, each cut to a bound so matching stays cheap. */
-const labelsOf = (node: Json, keys: readonly string[]) =>
-  stringsOf(node, keys).map((label) => label.slice(0, MAX_ITEM_TEXT));
+const labelsOf = (node: Json, keys: readonly string[]) => stringsOf(node, keys, MAX_ITEM_TEXT);
 
 const VARIANT_KEYS = ["name", "sku", "color", "size", "material", "pattern"] as const;
 const OFFER_KEYS = ["name", "sku"] as const;
 const PRODUCT_OPTION_KEYS = VARIANT_KEYS.filter((key) => key !== "name");
+const OPTION_NAME_KEYS = PRODUCT_OPTION_KEYS.filter((key) => key !== "sku");
 
 /**
  * A node another one points to by `@id` alone, as an offer or a group's variant listed apart in a
@@ -447,6 +386,7 @@ function productGroup(node: Json, resolve: Resolve, budget: Budget): ProductFact
     if (!isObject(listed)) continue;
     const variant = resolve(listed, "product");
     const labels = labelsOf(variant, VARIANT_KEYS);
+    const name = labelsOf(variant, ["name"])[0] ?? labelsOf(variant, OPTION_NAME_KEYS).join(" / ");
     const found = offers(
       variant.offers,
       labels,
@@ -455,6 +395,10 @@ function productGroup(node: Json, resolve: Resolve, budget: Budget): ProductFact
       [],
       MAX_OFFERS - facts.offers.length,
     );
+    for (const offer of found) {
+      offer.name ??= name;
+      if (isUsed(variant)) offer.special ??= "used";
+    }
     facts.offers.push(...(found.length ? found : [{ labels }]));
     facts.urls.push(...urlsOf(variant, resolve));
   }
@@ -477,18 +421,18 @@ function offers(
   limit = MAX_OFFERS,
 ): Offer[] {
   const found: Offer[] = [];
-  const pending: { item: unknown; depth: number }[] = [];
-  const queue = (items: unknown, depth: number) => {
+  const pending: { item: unknown; depth: number; currency?: unknown }[] = [];
+  const queue = (items: unknown, depth: number, currency?: unknown) => {
     if (budget.steps <= 0) return;
     for (const item of asArray(items).slice(0, Math.min(MAX_OFFERS, budget.steps))) {
       budget.steps -= 1;
-      pending.push({ item, depth });
+      pending.push({ item, depth, currency });
     }
   };
   queue(value, 0);
   const seen = new Set<string>();
   for (let head = 0; head < pending.length && found.length < limit; head += 1) {
-    const { item: given, depth } = pending[head]!;
+    const { item: given, depth, currency } = pending[head]!;
     if (!isObject(given) || depth > 4) continue;
     const item = resolve(given);
     const id = text(item["@id"]);
@@ -497,16 +441,14 @@ function offers(
       seen.add(id);
     }
     const aggregate = item.offers !== undefined || types(item).has("aggregateoffer");
-    if (item.offers !== undefined) queue(item.offers, depth + 1);
-    const spec = isObject(item.priceSpecification) ? item.priceSpecification : {};
+    if (item.offers !== undefined) queue(item.offers, depth + 1, item.priceCurrency ?? currency);
     const own = labelsOf(item, OFFER_KEYS);
     found.push({
       labels: [...labels, ...(own.length ? own : fallback)],
+      name: labelsOf(item, ["name"])[0],
       availability: availability(item.availability),
-      price: price(
-        item.price ?? item.lowPrice ?? spec.price,
-        item.priceCurrency ?? spec.priceCurrency,
-      ),
+      price: sellingPrice(item, currency),
+      special: isUsed(item) ? "used" : isSellingPrice(item) ? undefined : "terms",
       seller: nameOf(item.seller),
       url: text(item.url),
       ...(aggregate ? { aggregate } : {}),
@@ -578,8 +520,11 @@ type PageTags = {
   canonical: string | undefined;
 };
 
-/** Open Graph and microdata tags read as one product with one offer, labelled by its name and sku. */
-function tagFacts({ meta, props }: PageTags): ProductFacts {
+/**
+ * Open Graph and microdata tags read as one product with one offer, labelled by its name and sku.
+ * A watch on the price (`currency`) skips a price outside any product: it may be another item's.
+ */
+function tagFacts({ meta, props }: PageTags, currency?: WatchPrice["currency"]): ProductFacts {
   // The first tag that names a stock state, so an empty or unknown one never hides the next.
   const state = [
     meta.get("product:availability"),
@@ -589,17 +534,26 @@ function tagFacts({ meta, props }: PageTags): ProductFacts {
     .map(availability)
     .find(Boolean);
   const amount =
-    meta.get("product:price:amount") ?? meta.get("og:price:amount") ?? props.get("price");
-  const currency =
+    meta.get("product:price:amount") ??
+    meta.get("og:price:amount") ??
+    (currency ? undefined : props.get("price"));
+  const code =
     meta.get("product:price:currency") ??
     meta.get("og:price:currency") ??
     props.get("pricecurrency");
+  // Beside a sale price, the plain price is what the item cost before.
+  const sale = price(
+    meta.get("product:sale_price:amount"),
+    meta.get("product:sale_price:currency") ?? code,
+  );
   const name = meta.get("og:title") ?? props.get("name");
   const labels = [name, props.get("sku")].flatMap((label) => (label?.trim() ? [label] : []));
   return {
     name,
     seller: meta.get("og:site_name"),
-    offers: [{ labels, availability: state, price: price(amount, currency) }],
+    offers: [
+      { labels, availability: state, price: readWatchPrice(sale) ? sale : price(amount, code) },
+    ],
     urls: [],
   };
 }
@@ -777,9 +731,11 @@ function microdataProduct({ props, offers }: ItemScope): ProductFacts {
   const sku = labelsOf(Object.fromEntries(props), ["sku"]);
   const offerOf = (fields: Map<string, string>, labels: string[], aggregate: boolean): Offer => ({
     labels,
+    name: fields.get("name"),
     availability: availability(fields.get("availability")),
     price: price(fields.get("price") ?? fields.get("lowprice"), fields.get("pricecurrency")),
     url: fields.get("url"),
+    special: isUsed({ itemCondition: fields.get("itemcondition") }) ? "used" : undefined,
     ...(aggregate ? { aggregate } : {}),
   });
   const listed = offers.map((offer) => {
@@ -917,13 +873,17 @@ function matchingOffers(offers: Offer[], variant: string): Offer[] {
 function observe(
   facts: ProductFacts,
   variant: string | undefined,
+  currency: WatchPrice["currency"] | undefined,
   queries: ReadonlySet<string> = new Set(),
   base?: string,
 ): RestockObservation {
-  const matched = variant ? matchingOffers(facts.offers, variant) : offersAt(facts, queries, base);
+  const matched = variant
+    ? matchingOffers(facts.offers, variant)
+    : offersAt(facts, queries, base, currency !== undefined);
   // An aggregate's own stock counts only when none of the offers under it says.
   const concrete = matched.filter((offer) => !offer.aggregate);
-  const pool = concrete.some((offer) => offer.availability) ? concrete : matched;
+  const told = concrete.some((offer) => offer.availability);
+  const pool = told ? concrete : matched;
   const state: RestockObservation["availability"] = pool.some(
     (offer) => offer.availability === "available",
   )
@@ -931,22 +891,68 @@ function observe(
     : pool.some((offer) => offer.availability === "unavailable")
       ? "unavailable"
       : "unknown";
-  const offer = pool.find((item) => item.availability === state) ?? pool[0];
+  const inState = pool.filter((item) => item.availability === state);
+  const single = concrete.length ? concrete : matched;
+  const mixed =
+    single.some((item) => item.special) && !single.every((item) => item.special === "used");
+  const lowest = currency
+    ? lowestOffer(
+        // Another option's price never counts: a sold-out one's, or an aggregate's for this variant.
+        // Nor does one set aside, which an aggregate may sum up too.
+        (told ? inState : pool).filter(
+          (item) => !(mixed && (item.special || item.aggregate)) && !(variant && item.aggregate),
+        ),
+        currency,
+      )
+    : undefined;
+  const offer = currency ? lowest : (inState[0] ?? pool[0]);
   const exact = variant ? pool.map((item) => exactLabel(item, variant)).find(Boolean) : undefined;
+  const option = lowest?.name === facts.name ? undefined : lowest?.name;
   return {
     availability: state,
     productName: facts.name,
-    variant: variant ? (exact ?? variant) : undefined,
+    variant: variant ? (exact ?? variant) : option,
     price: offer?.price,
+    amount: currency ? readWatchPrice(offer?.price) : undefined,
     seller: offer?.seller ?? facts.seller,
   };
 }
 
-/** The offers at the watched address's query, such as `?variant=blue`, else all of them. */
-function offersAt(facts: ProductFacts, queries: ReadonlySet<string>, base: string | undefined) {
+/**
+ * The offer with the lowest price in `currency`, one that names a single item before an aggregate of
+ * them. With none, one that says why: a price in another currency, or one that does not read.
+ */
+function lowestOffer(offers: Offer[], currency: WatchPrice["currency"]): Offer | undefined {
+  const priced = offers.flatMap((offer) => {
+    const amount = readWatchPrice(offer.price);
+    return amount ? [{ offer, amount }] : [];
+  });
+  const [lowest] = priced
+    .filter(({ amount }) => amount.currency === currency)
+    .sort(
+      (a, b) =>
+        Number(a.offer.aggregate ?? false) - Number(b.offer.aggregate ?? false) ||
+        a.amount.amount - b.amount.amount,
+    );
+  return (lowest ?? priced[0])?.offer ?? offers.find((offer) => offer.price) ?? offers[0];
+}
+
+/**
+ * The offers at the watched address's query, such as `?variant=blue`, else all of them. With `loose`,
+ * for a price, the address may hold more, such as a tracking value: the offers naming most of it win.
+ */
+function offersAt(
+  facts: ProductFacts,
+  queries: ReadonlySet<string>,
+  base: string | undefined,
+  loose: boolean,
+) {
   if (!queries.size) return facts.offers;
   const at = facts.offers.filter((offer) => offer.url && queries.has(queryKey(offer.url, base)));
-  return at.length ? at : facts.offers;
+  if (at.length || !loose || !base) return at.length ? at : facts.offers;
+  const named = facts.offers.map((offer) => (offer.url ? queryWithin(offer.url, base) : 0));
+  const most = Math.max(...named);
+  return facts.offers.filter((_, index) => named[index] === most);
 }
 
 const LIMITS = { productName: 200, variant: RESTOCK_VARIANT_MAX, price: 80, seller: 120 } as const;
@@ -958,5 +964,6 @@ function clean(observation: RestockObservation): RestockObservation {
     const value = flatProductText(observation[key]);
     if (value) result[key] = value.slice(0, LIMITS[key]).trim();
   }
+  if (observation.amount) result.amount = observation.amount;
   return result;
 }

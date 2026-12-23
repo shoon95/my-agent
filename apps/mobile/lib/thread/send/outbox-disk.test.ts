@@ -1,10 +1,12 @@
-import { resolveComposerSendPlan } from "@rakazo/core";
+import { DEFAULT_SERVER_ATTACHMENT_BYTES, resolveComposerSendPlan } from "@rakazo/core";
 import { beforeEach, expect, it, vi } from "vitest";
 import { hasSavedUnsentSends, OUTBOX_MAX_BYTES, outboxDisk } from "./outbox-disk";
 import type { SendAttempt } from "./thread-feedback";
 import { OUTBOX_MAX_ENTRIES } from "./thread-feedback";
 
 const files = vi.hoisted(() => new Map<string, string>());
+/** Stands in for a file too large to hold here. */
+const sizes = vi.hoisted(() => new Map<string, number>());
 const disk = vi.hoisted(() => ({
   /** Every write throws, like a full device. */
   full: false,
@@ -78,10 +80,13 @@ vi.mock("expo-file-system", () => {
       return files.has(this.uri);
     }
     get size() {
-      return Buffer.byteLength(files.get(this.uri) ?? "");
+      return sizes.get(this.uri) ?? Buffer.byteLength(files.get(this.uri) ?? "");
     }
-    async base64() {
-      return files.get(this.uri) ?? "";
+    override copySync(destination: File) {
+      if (!this.exists) throw new Error("File does not exist");
+      if (fails("write", destination.uri)) throw new Error("No space left on device");
+      files.set(destination.uri, files.get(this.uri)!);
+      if (sizes.has(this.uri)) sizes.set(destination.uri, this.size);
     }
     textSync() {
       if (fails("read", this.uri)) throw new Error("Read failed");
@@ -127,6 +132,7 @@ const scope = {
   cacheSession: "namespace-a",
   spaceId: "space-a",
 };
+const PICKED = "picker/photo.png";
 function attempt(nonce = "nonce-a"): SendAttempt {
   return {
     ...scope,
@@ -147,8 +153,8 @@ function attempt(nonce = "nonce-a"): SendAttempt {
           id: "attachment-a",
           name: "photo.png",
           mimeType: "image/png",
-          contentBase64: "aGVsbG8=",
-          previewUri: "file:///fake-preview",
+          uri: PICKED,
+          previewUri: PICKED,
         },
       ],
     },
@@ -156,10 +162,12 @@ function attempt(nonce = "nonce-a"): SendAttempt {
 }
 beforeEach(() => {
   files.clear();
+  sizes.clear();
+  files.set(PICKED, "hello");
   disk.full = false;
   disk.failAt = [];
 });
-it("restores payload, uploaded ids and nonce for an idempotent retry", async () => {
+it("restores payload, uploaded ids and nonce for an idempotent retry", () => {
   const original = attempt();
   expect(outboxDisk.admit(original)).toBe(true);
   outboxDisk.save([original]);
@@ -172,13 +180,13 @@ it("restores payload, uploaded ids and nonce for an idempotent retry", async () 
   });
   expect(files.has("document/outbox/delivered/0")).toBe(false);
   expect(restored?.artifactIds).toEqual(original.artifactIds);
-  expect(restored?.payload.attachments[0]?.contentBase64).toBe("");
-  restored!.artifactIds.clear();
-  await outboxDisk.hydrate(restored!);
-  expect(restored?.payload.attachments[0]?.contentBase64).toBe("aGVsbG8=");
+  const copy = "document/outbox/nonce-a/0";
+  expect(restored?.payload.attachments[0]).toMatchObject({ uri: copy, previewUri: copy });
+  expect(files.get(copy)).toBe("hello");
   const metadata = files.get("document/outbox/sends-v4.json");
-  expect(metadata).not.toContain("aGVsbG8=");
-  expect(metadata).not.toContain("file:");
+  // The app's folders move between installs, so no path is saved.
+  expect(metadata).not.toContain("picker/");
+  expect(metadata).not.toContain("document/");
 });
 it.each([
   { userId: "user-b" },
@@ -192,7 +200,7 @@ it("caps the persisted count and wipes every entry", () => {
   outboxDisk.save(Array.from({ length: OUTBOX_MAX_ENTRIES + 5 }, (_, i) => attempt(`nonce-${i}`)));
   expect(outboxDisk.load(2, scope)).toHaveLength(OUTBOX_MAX_ENTRIES);
   outboxDisk.clear();
-  expect(files.size).toBe(0);
+  expect(stored()).toEqual([]);
 });
 it("reports a saved queue whoever owns it, and none once cleared", () => {
   expect(hasSavedUnsentSends()).toBe(false);
@@ -210,17 +218,39 @@ it("treats corrupt storage as an empty outbox", () => {
 
 it("rejects a full attachment budget without rewriting existing bytes", () => {
   files.set("document/outbox/old/0", "x");
-  const large = attempt();
-  large.payload.attachments[0]!.contentBase64 = "x".repeat(Math.ceil((OUTBOX_MAX_BYTES * 4) / 3));
-  expect(outboxDisk.admit(large)).toBe(false);
+  sizes.set(PICKED, OUTBOX_MAX_BYTES);
+  expect(outboxDisk.admit(attempt())).toBe(false);
   expect(files.get("document/outbox/old/0")).toBe("x");
+});
+
+it("holds two messages of ten files at the server's default limits, but not three", () => {
+  sizes.set(PICKED, DEFAULT_SERVER_ATTACHMENT_BYTES);
+  const full = (nonce: string) => {
+    const message = attempt(nonce);
+    const [file] = message.payload.attachments;
+    message.payload.attachments = Array.from({ length: 10 }, (_, i) => ({ ...file!, id: `${i}` }));
+    return message;
+  };
+  expect(["nonce-a", "nonce-b", "nonce-c"].map((nonce) => outboxDisk.admit(full(nonce)))).toEqual([
+    true,
+    true,
+    false,
+  ]);
+});
+
+it("leaves a message on its picked files when one cannot be copied", () => {
+  const message = attempt();
+  message.payload.attachments.push({ ...message.payload.attachments[0]!, uri: "picker/gone.png" });
+  expect(() => outboxDisk.admit(message)).toThrow("OUTBOX_STORAGE_UNAVAILABLE");
+  expect(message.payload.attachments[0]?.uri).toBe(PICKED);
+  expect(stored()).toEqual([]);
 });
 
 it("does not reuse leftover bytes for a repeated nonce in another session", () => {
   files.set("document/outbox/nonce-a/0", "old-private-placeholder");
   const next = { ...attempt(), userId: "user-b", cacheSession: "namespace-b" };
   expect(outboxDisk.admit(next)).toBe(false);
-  expect(next.payload.attachments[0]?.contentBase64).toBe("aGVsbG8=");
+  expect(next.payload.attachments[0]?.uri).toBe(PICKED);
 });
 
 function saved(...nonces: string[]) {
@@ -230,7 +260,7 @@ function saved(...nonces: string[]) {
   return attempts;
 }
 function stored() {
-  return [...files.keys()].sort();
+  return [...files.keys()].filter((path) => path !== PICKED).sort();
 }
 
 it("keeps the earlier queue when a later index write fails", () => {
@@ -272,7 +302,7 @@ it("keeps the restored queue when the first save after an interrupted swap fails
   expect(files.has("document/outbox/nonce-a/0")).toBe(true);
 });
 
-it("counts a save as committed when the new index is in place but its replacement stays", async () => {
+it("counts a save as committed when the new index is in place but its replacement stays", () => {
   const [first] = saved("nonce-a");
   const second = attempt("nonce-b");
   outboxDisk.admit(second);
@@ -286,10 +316,7 @@ it("counts a save as committed when the new index is in place but its replacemen
   expect(files.has("document/outbox/sends-v4.json.tmp")).toBe(false);
   const restored = outboxDisk.load(2, scope);
   expect(restored.map((a) => a.clientNonce)).toEqual(["nonce-a", "nonce-b"]);
-  for (const a of restored) {
-    a.artifactIds.clear();
-    await outboxDisk.hydrate(a);
-  }
+  for (const a of restored) expect(files.get(a.payload.attachments[0]!.uri)).toBe("hello");
   expect(stored()).toEqual([
     "document/outbox/nonce-a/0",
     "document/outbox/nonce-b/0",
@@ -379,13 +406,11 @@ it("reports the earlier cache outbox's backup index too", () => {
   files.set("cache/outbox/sends-v4.json", "[]");
   expect(hasSavedUnsentSends()).toBe(false);
 });
-it("moves an earlier cache outbox to documents", async () => {
+it("moves an earlier cache outbox to documents", () => {
   legacy("nonce-a");
   const [restored] = outboxDisk.load(2, scope);
   expect(restored?.clientNonce).toBe("nonce-a");
-  restored!.artifactIds.clear();
-  await outboxDisk.hydrate(restored!);
-  expect(restored?.payload.attachments[0]?.contentBase64).toBe("aGVsbG8=");
+  expect(files.get(restored!.payload.attachments[0]!.uri)).toBe("hello");
   expect(stored()).toEqual(["document/outbox/nonce-a/0", "document/outbox/sends-v4.json"]);
 });
 
@@ -423,17 +448,14 @@ it("keeps the cache outbox and blocks the restore when the copy cannot be marked
   expect(files.has("document/outbox/nonce-c/0")).toBe(true);
 });
 
-it("copies again when the copy silently skipped an attachment folder", async () => {
+it("copies again when the copy silently skipped an attachment folder", () => {
   legacy("nonce-a", "nonce-b");
   disk.failAt = ["skip:cache/outbox/nonce-b"];
   expect(() => outboxDisk.load(2, scope)).toThrow();
   expect(files.has("cache/outbox/nonce-b/0")).toBe(true);
   const restored = outboxDisk.load(2, scope);
   expect(restored.map((a) => a.clientNonce)).toEqual(["nonce-a", "nonce-b"]);
-  for (const a of restored) {
-    a.artifactIds.clear();
-    await outboxDisk.hydrate(a);
-  }
+  for (const a of restored) expect(files.get(a.payload.attachments[0]!.uri)).toBe("hello");
   expect(files.has("cache/outbox/sends-v4.json")).toBe(false);
 });
 

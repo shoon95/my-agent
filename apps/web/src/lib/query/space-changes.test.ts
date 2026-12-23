@@ -34,6 +34,7 @@ it("marks only the reads a change kind covers as stale", async () => {
   const client = new QueryClient();
   const keys = {
     runs: key("runs", "list"),
+    approvals: key("runs", "approvals"),
     history: key("routines", "history"),
     usage: key("usage", "breakdown"),
     generation: key("botAvatars", "generation"),
@@ -48,12 +49,20 @@ it("marks only the reads a change kind covers as stale", async () => {
       .map(([name]) => name);
 
   await spaceChanged("runs", client);
-  expect(invalidated()).toEqual(["runs", "history", "usage"]);
+  expect(invalidated()).toEqual(["runs", "approvals", "history", "usage"]);
   await spaceChanged("routines", client);
-  expect(invalidated()).toEqual(["runs", "history", "usage", "routines", "routineMentions"]);
+  expect(invalidated()).toEqual([
+    "runs",
+    "approvals",
+    "history",
+    "usage",
+    "routines",
+    "routineMentions",
+  ]);
   await spaceChanged("capabilities", client);
   expect(invalidated()).toEqual([
     "runs",
+    "approvals",
     "history",
     "usage",
     "generation",

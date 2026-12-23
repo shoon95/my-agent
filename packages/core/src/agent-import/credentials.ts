@@ -22,13 +22,18 @@ const SHAPES: { pattern: RegExp; random?: boolean }[] = [
   { pattern: /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
   { pattern: /(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{20,}/g },
   { pattern: /(?<![A-Za-z0-9])hf_[A-Za-z0-9]{30,}/g },
+  { pattern: /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36,}/g },
   // Stripe live secret and restricted keys.
   { pattern: /(?<![A-Za-z0-9])[rs]k_live_[A-Za-z0-9]{20,}/g },
   // Webhook signing secrets, including the ones this server gives task callbacks.
   { pattern: /(?<![A-Za-z0-9])whsec_[A-Za-z0-9+/]{24,}/g },
   // Rakazo server API keys and page-app tokens.
   { pattern: /(?<![A-Za-z0-9])rk(?:z|pa)_[A-Za-z0-9_-]{20,}/g },
-  { pattern: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/g },
+  // To its END line, or without one to the next dash.
+  {
+    pattern:
+      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[^-]*(?:-(?!----)[^-]*)*-----END [A-Z0-9 ]*PRIVATE KEY-----|[^-]*)/g,
+  },
   { pattern: /\bbearer\s+([A-Za-z0-9._~+/-]{24,}=*)/gi, random: true },
 ];
 
@@ -42,14 +47,18 @@ function random(value: string): boolean {
   return /[A-Za-z]/.test(value) && /\d/.test(value) && new Set(value).size > 4;
 }
 
+/** The credentials themselves, for hiding them: never log or show one. */
+export function credentialsIn(text: string): string[] {
+  return SHAPES.flatMap(({ pattern, random: needsRandom }) =>
+    [...text.matchAll(pattern)]
+      .filter((match) => !needsRandom || random(match[1] ?? match[0]))
+      .map(([shown]) => shown.replace(/^bearer\s+/i, "")),
+  );
+}
+
 /** Never returns the value. */
 export function looksLikeCredential(text: string): boolean {
-  for (const { pattern, random: needsRandom } of SHAPES) {
-    pattern.lastIndex = 0;
-    for (const match of text.matchAll(pattern)) {
-      if (!needsRandom || random(match[1] ?? match[0])) return true;
-    }
-  }
+  if (credentialsIn(text).length > 0) return true;
   for (const [, token] of text.matchAll(API_KEY_HEADER)) {
     const value = token?.match(API_KEY_VALUE)?.[1];
     if (value && random(value)) return true;

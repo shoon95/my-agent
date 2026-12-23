@@ -2,7 +2,7 @@ import type { BotAvatarSet, Connection, ConnectionCatalogItem } from "@rakazo/co
 import { displayName } from "../bots/display-name.js";
 import type { CronLabels } from "../routines/schedule.js";
 import { ENGLISH_CRON_LABELS, formatCron } from "../routines/schedule.js";
-import { CJK_CHAR, everyoneWords, mentionSpans } from "./group-mentions.js";
+import { CJK_CHAR, everyoneWords, isAtInLink, mentionSpans } from "./group-mentions.js";
 
 export const COMPOSER_MENTION_KINDS = ["bot", "group", "routine", "connector", "everyone"] as const;
 
@@ -159,6 +159,7 @@ export function composerMentionQuery(
   if (!match) return null;
   const query = match[1] ?? "";
   const start = selectionStart - query.length - 1;
+  if (isAtInLink(text, start)) return null;
   const rest =
     /^(?:[\p{L}\p{M}\p{N}_\u200c\u30fb-]|\u200d)*/u.exec(text.slice(selectionStart))?.[0] ?? "";
   // CJK prose need not have spaces. Extend into it only as far as a known name matches.

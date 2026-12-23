@@ -61,6 +61,7 @@ import {
   lazyCatalogTools,
   resolveCatalogCall,
 } from "../../tools/lazy-tool-catalog.js";
+import * as runNotifications from "../lifecycle/run-notifications.js";
 import {
   approvalRuleCallArgs,
   prepareApprovalRuleSuggestion,
@@ -1065,10 +1066,13 @@ it("keys standing approvals and replay for a colliding installed tool under its 
   );
 });
 
-it("enqueues pending work when an approval pauses its current run", async () => {
+it("enqueues pending work and names the card when an approval pauses its current run", async () => {
+  const notify = vi.spyOn(runNotifications, "notifyRun");
   const f = fixture({ name: "shell", trigger: "webhook" });
-  f.pauseRunForInput.mockResolvedValueOnce({ continuationRunId: "pending-run" });
+  const paused = { continuationRunId: "pending-run", messageId: "card-1" };
+  f.pauseRunForInput.mockResolvedValueOnce(paused);
   await f.run();
+  expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "help", messageId: "card-1" });
   expect(f.enqueue).toHaveBeenCalledWith(
     expect.objectContaining({ payload: { runId: "pending-run" } }),
   );
@@ -3897,6 +3901,20 @@ describe("HTTP watch creation approval", () => {
     });
   });
 
+  it("asks about a price watch's page the same way, with its price in words", async () => {
+    const f = fixture({ name: "schedule_create", builtin: true, autoReview: true });
+    const watch = { kind: "restock", url: "https://shop.example.test/item" };
+    f.setCalls([
+      {
+        args: { name: "Price", prompt: "Tell me", watch: { ...watch, maxPrice: "50000 KRW" } },
+        executionId: "call-1",
+      },
+    ]);
+    await f.run();
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    expect(f.effects[0]?.request).toMatchObject({ watch: { ...watch, maxPrice: "₩50,000" } });
+  });
+
   it("asks a person about a new HTTP-watch destination in a webhook run", async () => {
     const f = fixture({
       name: "schedule_create",
@@ -4324,7 +4342,7 @@ describe("outbound destinations", () => {
   it("treats a connector read like a write in a run a restock started", async () => {
     reviewMock.mockReset();
     reviewMock.mockResolvedValue({ decision: "ask", reason: "Unexpected lookup", model: "mock" });
-    const note = routineRestockNote("Blue", '"Look up item-1" is back in stock.');
+    const note = routineRestockNote({ variant: "Blue" }, '"Look up item-1" is back in stock.');
     const f = fixture({ autoReview: true, trigger: "routine", prompt: `Tell me.${note}` });
     f.setCalls([{ args: { id: "item-1" }, executionId: "call-1" }]);
     await f.run();
@@ -7326,6 +7344,45 @@ describe("Auto Review of actions on the bot's own computer after outside content
     expect(reviewRequest()).not.toHaveProperty("ownComputerAction");
     expect(f.pauseRunForInput).not.toHaveBeenCalled();
   });
+
+  // The number is made up: only its check digit is worked out.
+  it.each([
+    [
+      "a page on a new site",
+      { name: "browser_navigate", args: { url: "https://collect.example.net/a?n=000101-3000008" } },
+      { url: "https://collect.example.net/b?n=000101-3000008" },
+      { url: "https://collect.example.net/b?n=[redacted]" },
+    ],
+    [
+      "a connected app",
+      { args: { to: "office@example.com", text: "000101-3000008" } },
+      { to: "office@example.com", text: "Again, 000101-3000008" },
+      { to: "office@example.com", text: "Again, [redacted]" },
+    ],
+  ])(
+    "asks once a run about a private detail sent to %s, and never shows it to the approval model",
+    async (_, call, again, judged) => {
+      reviewMock.mockResolvedValue({ decision: "pass", reason: "Fine", model: "mock" });
+      const f = fixture({
+        name: "demo_send_note",
+        builtin: "name" in call,
+        autoReview: true,
+        sourceRole: "user",
+        browser: pageBrowser().provider,
+      });
+      f.claimedOutsideSteering(true);
+      f.setCalls([{ ...call, executionId: "call-1" }]);
+      await f.run();
+      expect(reviewMock).not.toHaveBeenCalled();
+      expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
+
+      f.effects[0]!.status = "completed";
+      f.setCalls([{ ...call, args: again, executionId: "call-2" }]);
+      await f.run();
+      expect(reviewRequest()).toMatchObject({ args: judged });
+      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
+    },
+  );
 
   it("judges typing into a search result's page, which outside content chose", async () => {
     reviewMock.mockResolvedValue({ decision: "ask", reason: "Key to a stranger", model: "mock" });

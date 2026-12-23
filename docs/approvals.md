@@ -16,8 +16,9 @@ Open **Settings → Approvals** and pick a **Mode**:
   data out: commands, typing into a page or app, and opening a site you didn't name. It never
   treats that text as your request, and asks when an action would send your data somewhere you
   didn't point to.
-- **Never ask**: every action runs without waiting, except sending a text as you (see
-  [What always asks](#what-always-asks)). Only Block rules and your spending limit stop one.
+- **Never ask**: every action runs without waiting, except sending a text as you and, at times, a
+  private detail (see [What always asks](#what-always-asks)). Only Block rules and your spending
+  limit stop one.
 
 The mode works the same in a routine and in a chat app you linked as in the app itself.
 
@@ -40,8 +41,10 @@ get a notification when a bot is waiting on you, if notifications are on in the 
 
 An approval card from a run nobody is watching, such as a routine, a webhook or another bot's
 message, expires after 30 minutes by default. The bot doesn't do that action and says so in its
-reply. `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window for the whole deployment (see
-[configuration](./self-host-configuration.md)); a card from a chat someone is in stays open until answered.
+reply. If the run ends without notifying you, you get one notification a few minutes later that the
+approval expired. `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes how long the card waits, for the
+whole deployment (see [configuration](./self-host-configuration.md)); a card from a chat someone is
+in stays open until answered.
 
 **Do it again** on an expired card starts that one action over in the same chat, once. The old
 request never runs: the bot checks how things stand now and asks you on a new card, which waits for
@@ -78,16 +81,23 @@ In **Auto** and **Ask**, these always show a card, and **Always allow** doesn't 
 - A payment, and a saved login or card the bot fills in.
 - The first use of your own computer in a space, and of each app on it.
 - Sending a text as you from Messages on your Mac.
+- Sending out a private detail: a Korean resident registration, passport or driver's license number,
+  a card number, a password or an API key, in a message, a form, a shared page or an app. The card
+  names each one, masked. Sending the same one to the same place again in that run doesn't ask, nor
+  does editing a shared page that already has it.
+  Only the action's own text is read: a detail in an attached file or a picture, encoded in a link,
+  or split over several actions is missed.
 
-**Never ask** still shows a card for a suggested rule or a text sent as you. It refuses
+**Never ask** still shows a card for a suggested rule or a text sent as you, and for a private detail
+when someone else started the run or outside content entered it. It refuses
 another owner's bot connection when someone else started the run or outside content entered it.
 
 ## Spending limit
 
 Once a bot can pay, with a card in the Vault or a connected wallet, **Settings → Approvals** also
-shows a **Spending limit**: an amount, in US dollars, euros, pounds or shekels, that resets every
-day, week or month, or never. Days and months follow your timezone; weeks start on Monday. It
-covers every bot and space on your account, and only you can change it.
+shows a **Spending limit**: an amount, in US dollars, euros, pounds, shekels or Korean won, that
+resets every day, week or month, or never. Days and months follow your timezone; weeks start on
+Monday. It covers every bot and space on your account, and only you can change it.
 
 Every payment counts against it, in every mode: a checkout's pay button at the total the page shows,
 or the amount the button names if that is more, and a wallet purchase at its exact amount. A pay button counts when the bot's page browser recognizes

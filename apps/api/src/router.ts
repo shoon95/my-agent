@@ -58,6 +58,8 @@ import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
+import type { createInterpreter } from "./calls/interpreter.js";
+import { interpreterRoutes } from "./calls/interpreter.js";
 import type { VoiceDeps } from "./calls/voice.js";
 import type { AppEnv } from "./env.js";
 import { meetingCalendarRoutes } from "./meetings/calendar/calendar-routes.js";
@@ -107,6 +109,7 @@ export interface RouterDeps {
   phoneCalls?: PhoneCallService;
   meetingCalendar?: MeetingCalendarService;
   meetingAnswers?: ReturnType<typeof createMeetingAnswers>;
+  interpreter?: ReturnType<typeof createInterpreter>;
   pushTokens: PushTokenStore;
   /** Absent when the deployment cannot update a phone's live status card. */
   workActivities?: Pick<WorkActivities, "register" | "registerStarts" | "endSession">;
@@ -262,6 +265,7 @@ export function createRouter(deps: RouterDeps) {
     ...meetingRoutes(ctx),
     ...phoneCallRoutes(ctx),
     ...meetingCalendarRoutes(ctx),
+    ...interpreterRoutes(ctx),
     ...spacesRoutes(ctx),
     ...organizationsRoutes(ctx),
     ...modelsRoutes(ctx),

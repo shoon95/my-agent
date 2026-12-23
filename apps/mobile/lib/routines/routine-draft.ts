@@ -2,9 +2,14 @@ import type { Routine, RpcInput } from "@rakazo/contracts";
 import { filtersForActiveTriggers, routineEventTriggers } from "@rakazo/contracts";
 import type { RoutineDraft } from "@rakazo/core";
 import {
+  addDaysLocal,
   cronFromPreset,
+  defaultCronPreset,
   draftFromRoutine,
   isOneShotRoutineCrons,
+  localDateKey,
+  localDateOfDay,
+  presetFromCron,
   routineCanEnd,
   routineComputerUpdate,
   routineDraftEndsAt,
@@ -31,7 +36,26 @@ export type MobileRoutineDraft = RoutineDraft &
   Partial<Pick<Routine, RoutineWebTrigger>> & {
     /** Set once the owner flips "Use my computer"; see Routine.useComputer. */
     useComputer?: boolean;
+    /** When a one-time routine being turned on runs, on this device's clock. */
+    runAt?: { day: string; time: string };
   };
+
+/** When the one-time routine was last set for or, once that went by, tomorrow at that time of day. */
+export function defaultRunAt(onceAt: string | null | undefined) {
+  const last = onceAt ? new Date(onceAt) : null;
+  const { time } = last
+    ? presetFromCron(`${last.getMinutes()} ${last.getHours()} * * *`)
+    : defaultCronPreset();
+  const now = new Date();
+  return { day: localDateKey(last && last > now ? last : addDaysLocal(now, 1)), time };
+}
+
+function runAtDate({ day, time }: { day: string; time: string }): Date {
+  const [minute, hour] = cronFromPreset({ freq: "Every day", time }).split(" ").map(Number);
+  const at = localDateOfDay(day);
+  at.setHours(hour!, minute!);
+  return at;
+}
 
 /** The routine as this draft would leave it, for the triggers mobile can't edit. */
 export function routineWithDraftTriggers<R extends Pick<Routine, RoutineWebTrigger>>(
@@ -98,6 +122,7 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
     ...(!routineScheduleLocked(routine) && !sameCrons(crons, savedCrons) ? { crons } : {}),
     ...(draft.emailSenders !== routine.emailSenders ? { emailSenders: draft.emailSenders } : {}),
     ...(draft.active !== routine.active ? { active: draft.active } : {}),
+    ...(draft.runAt ? { runAt: runAtDate(draft.runAt).toISOString() } : {}),
     ...routinePreferenceUpdate(draft, routine),
     ...(draft.webhookEnabled !== undefined && draft.webhookEnabled !== routine.webhookEnabled
       ? { webhookEnabled: draft.webhookEnabled }
@@ -141,7 +166,7 @@ export function routineDraftChanged(draft: MobileRoutineDraft, routine: Routine 
 }
 
 export type RoutineSaveRequest =
-  | { error: "name" | "prompt" | "trigger" }
+  | { error: "name" | "prompt" | "trigger" | "runAt" }
   | { create: RpcInput<"routines/create"> }
   | { update: RpcInput<"routines/update"> }
   | { unchanged: true };
@@ -166,6 +191,7 @@ export function routineSaveRequest(
   const prompt = draft.prompt.trim();
   if (!name) return { error: "name" };
   if (!prompt) return { error: "prompt" };
+  if (draft.runAt && runAtDate(draft.runAt) <= new Date()) return { error: "runAt" };
   const crons = draft.schedules.map(cronFromPreset);
   // Triggers this editor doesn't show still count; the email one counts as the draft has it.
   const source = routine ?? copyOf;

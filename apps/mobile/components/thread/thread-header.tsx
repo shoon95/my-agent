@@ -36,6 +36,7 @@ export function useThreadHeader({
   canManageAccess,
   composingBots,
   onCleared,
+  onFind,
   onShowPins,
   onShowCart,
   cartCount,
@@ -56,6 +57,7 @@ export function useThreadHeader({
   composingBots: string;
   /** Runs once the server has cleared the conversation, from the bot's profile. */
   onCleared: () => void;
+  onFind: () => void;
   onShowPins?: () => void;
   onShowCart?: () => void;
   cartCount?: number;
@@ -90,6 +92,8 @@ export function useThreadHeader({
     [actionLabels],
   );
 
+  const find = useRef(onFind);
+  find.current = onFind;
   const showPins = useRef(onShowPins);
   showPins.current = onShowPins;
   const hasPins = Boolean(onShowPins);
@@ -157,6 +161,7 @@ export function useThreadHeader({
         color: foreground,
         onGroupSettings: () =>
           router.push({ pathname: "/group-settings", params: { groupId: groupId ?? "" } }),
+        onFind: () => find.current(),
         onShowPins: hasPins ? () => showPins.current?.() : undefined,
         cart: hasCart ? { count: cartCount ?? 0, onPress: () => showCart.current?.() } : undefined,
         menu:
@@ -167,6 +172,7 @@ export function useThreadHeader({
                   threadId,
                   botId,
                   name: titleName ?? "",
+                  onFind: () => find.current(),
                   onShowPins: hasPins ? () => showPins.current?.() : undefined,
                 }),
                 ...profileActions,

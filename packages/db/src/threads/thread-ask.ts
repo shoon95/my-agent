@@ -982,6 +982,7 @@ export async function pauseRunForInput(
       threadId: waitingEvent.threadId,
       seq: waitingEvent.seq,
       continuationRunId,
+      messageId: message.id,
       firstResponseRunId: response.firstResponse ? input.runId : undefined,
     };
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
@@ -995,5 +996,5 @@ export async function pauseRunForInput(
     committed.firstResponseRunId,
   );
   await publishSpaceChange(realtime, input.spaceId, "runs");
-  return { continuationRunId: committed.continuationRunId };
+  return { continuationRunId: committed.continuationRunId, messageId: committed.messageId };
 }

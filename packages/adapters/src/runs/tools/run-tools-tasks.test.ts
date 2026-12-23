@@ -84,9 +84,14 @@ function groupRun() {
           (where.name === undefined || where.name === row.name),
       ),
   );
+  const member = {
+    routinesPausedAt: null as Date | null,
+    routinesResumeAt: new Date("2100-01-01T00:00:00Z"),
+  };
   const ctx = {
     deps: {
       prisma: {
+        spaceMember: { findUnique: vi.fn(async () => member) },
         routine: { count, findMany, findFirst, deleteMany, updateMany },
         bot: {
           findMany: findBots,
@@ -111,7 +116,7 @@ function groupRun() {
   } as unknown as RunContext;
   const call = (name: string, args: Record<string, unknown> = {}) =>
     ({ name, args, finish: async (result: unknown) => result }) as unknown as ToolCall;
-  return { ctx, call, deleteMany, updateMany };
+  return { ctx, call, deleteMany, updateMany, member };
 }
 
 describe("routine tools in a group run", () => {
@@ -179,6 +184,14 @@ describe("routine tools in a group run", () => {
     };
     expect(catalog.routines.map((row) => [row.routineId, row.inThisChat])).toEqual(marks);
     expect(catalog.routinesNote).toBe(note);
+  });
+
+  it("says none runs yet while the user has all of theirs paused", async () => {
+    const { ctx, call, member } = groupRun();
+    member.routinesPausedAt = new Date(0);
+    await expect(taskTools.schedule_list!(ctx, call("schedule_list"))).resolves.toMatchObject({
+      note: expect.stringContaining("paused all of their own routines until 2100-01-01"),
+    });
   });
 
   it("reads one of the bot's routines by id, and not another bot's", async () => {

@@ -29,7 +29,6 @@ const state = vi.hoisted(() => ({
   resize: vi.fn(),
   render: vi.fn(),
   save: vi.fn(),
-  base64: vi.fn(),
   optionalNativeModule: vi.fn(),
   loadManipulator: vi.fn(),
   deleted: [] as string[],
@@ -45,10 +44,7 @@ vi.mock("expo-file-system", () => ({
       return { readBytes: state.readBytes, close: state.close };
     }
     info() {
-      return state.info();
-    }
-    base64() {
-      return state.base64(this.uri);
+      return { exists: true, ...state.info(this.uri) };
     }
     delete() {
       state.deleted.push(this.uri);
@@ -111,11 +107,9 @@ beforeEach(async () => {
   state.resize.mockReset();
   state.render.mockReset();
   state.save.mockReset();
-  state.base64.mockReset();
   state.manipulate.mockImplementation(() => ({ resize: state.resize, renderAsync: state.render }));
   state.render.mockResolvedValue({ saveAsync: state.save });
   state.save.mockResolvedValue({ uri: "file:///fake/photo-resized.jpg" });
-  state.base64.mockResolvedValue("aGVsbG8=");
   state.deleted.length = 0;
 });
 
@@ -159,12 +153,12 @@ describe("image attachment preparation", () => {
     expect(state.loadManipulator).not.toHaveBeenCalled();
     expect(state.manipulate).not.toHaveBeenCalled();
     expect(state.file).toHaveBeenCalledWith(state.asset.uri);
-    expect(state.base64).toHaveBeenCalledWith(state.asset.uri);
+    expect(state.info).toHaveBeenCalledWith(state.asset.uri);
     expect(result.attachments[0]).toMatchObject({
       name: "photo.jpg",
       mimeType: "image/jpeg",
       previewUri: "file:///fake/photo.jpg",
-      contentBase64: "aGVsbG8=",
+      uri: "file:///fake/photo.jpg",
     });
   });
 
@@ -179,12 +173,12 @@ describe("image attachment preparation", () => {
     expect(state.loadManipulator).toHaveBeenCalledExactlyOnceWith("expo-image-manipulator");
     expect(state.manipulate).not.toHaveBeenCalled();
     expect(state.file).toHaveBeenCalledWith(state.asset.uri);
-    expect(state.base64).toHaveBeenCalledWith(state.asset.uri);
+    expect(state.info).toHaveBeenCalledWith(state.asset.uri);
     expect(result.attachments[0]).toMatchObject({
       name: "photo.jpg",
       mimeType: "image/jpeg",
       previewUri: "file:///fake/photo.jpg",
-      contentBase64: "aGVsbG8=",
+      uri: "file:///fake/photo.jpg",
     });
   });
 
@@ -202,7 +196,7 @@ describe("image attachment preparation", () => {
 
     expect(state.manipulate).not.toHaveBeenCalled();
     expect(state.file).toHaveBeenCalledWith(state.asset.uri);
-    expect(state.base64).toHaveBeenCalledWith(state.asset.uri);
+    expect(state.info).toHaveBeenCalledWith(state.asset.uri);
     expect(result.attachments[0]).toMatchObject({
       name: `photo.${extension}`,
       previewUri: state.asset.uri,
@@ -273,7 +267,7 @@ describe("image attachment preparation", () => {
     const result = await pickFromLibrary();
 
     expect(state.file).toHaveBeenCalledExactlyOnceWith("file:///fake/photo-resized.jpg");
-    expect(state.base64).toHaveBeenCalledExactlyOnceWith("file:///fake/photo-resized.jpg");
+    expect(state.info).toHaveBeenCalledExactlyOnceWith("file:///fake/photo-resized.jpg");
     expect(state.resize).toHaveBeenCalledWith({ width: 1_600 });
     expect(state.save).toHaveBeenCalledWith({ compress: 0.7, format: "jpeg" });
     expect(result.attachments[0]?.previewUri).toBe("file:///fake/photo-resized.jpg");
@@ -285,7 +279,7 @@ describe("image attachment preparation", () => {
     await pickFromLibrary();
 
     expect(state.file).toHaveBeenCalledExactlyOnceWith("file:///fake/photo-resized.jpg");
-    expect(state.base64).toHaveBeenCalledExactlyOnceWith("file:///fake/photo-resized.jpg");
+    expect(state.info).toHaveBeenCalledExactlyOnceWith("file:///fake/photo-resized.jpg");
     expect(state.resize).toHaveBeenCalledWith({ height: 1_600 });
   });
 
@@ -296,7 +290,7 @@ describe("image attachment preparation", () => {
 
     expect(state.manipulate).not.toHaveBeenCalled();
     expect(state.file).toHaveBeenCalledWith(state.asset.uri);
-    expect(state.base64).toHaveBeenCalledWith(state.asset.uri);
+    expect(state.info).toHaveBeenCalledWith(state.asset.uri);
     expect(result.attachments[0]?.previewUri).toBe("file:///fake/photo.jpg");
   });
 
@@ -307,7 +301,7 @@ describe("image attachment preparation", () => {
 
     expect(state.manipulate).not.toHaveBeenCalled();
     expect(state.file).toHaveBeenCalledWith(state.asset.uri);
-    expect(state.base64).toHaveBeenCalledWith(state.asset.uri);
+    expect(state.info).toHaveBeenCalledWith(state.asset.uri);
     expect(result.attachments[0]).toMatchObject({
       name: "photo.gif",
       mimeType: "image/gif",
@@ -322,7 +316,7 @@ describe("image attachment preparation", () => {
     expect(state.optionalNativeModule).not.toHaveBeenCalled();
     expect(state.manipulate).not.toHaveBeenCalled();
     expect(state.file).toHaveBeenCalledExactlyOnceWith(state.asset.uri);
-    expect(state.base64).toHaveBeenCalledExactlyOnceWith(state.asset.uri);
+    expect(state.info).toHaveBeenCalledExactlyOnceWith(state.asset.uri);
     expect(result.attachments[0]).toMatchObject({
       name: "photo.webp",
       mimeType: "image/webp",
@@ -339,7 +333,7 @@ describe("image attachment preparation", () => {
 
       expect(state.manipulate).toHaveBeenCalledTimes(remaining);
       expect(state.file).toHaveBeenCalledTimes(remaining);
-      expect(state.base64).toHaveBeenCalledTimes(remaining);
+      expect(state.info).toHaveBeenCalledTimes(remaining);
       expect(result.attachments).toHaveLength(remaining);
       expect(result.skipped).toEqual(
         state.assets.slice(remaining).map((item) => ({
@@ -376,7 +370,7 @@ describe("image attachment preparation", () => {
     const result = await pickFromLibrary();
 
     expect(state.file).toHaveBeenCalledExactlyOnceWith(state.asset.uri);
-    expect(state.base64).toHaveBeenCalledExactlyOnceWith(state.asset.uri);
+    expect(state.info).toHaveBeenCalledExactlyOnceWith(state.asset.uri);
     expect(result.attachments[0]).toMatchObject({
       name: "photo.jpg",
       mimeType: "image/jpeg",
@@ -394,7 +388,7 @@ it("uses the configured photo count before reading or preparing extra photos", a
   const result = await pickFromLibrary(0, 50 * 1024 * 1024, 8);
   expect(result.attachments).toHaveLength(8);
   expect(result.skipped).toEqual([{ name: "8.jpg", reason: "max 8 attachments" }]);
-  expect(state.base64).toHaveBeenCalledTimes(8);
+  expect(state.info).toHaveBeenCalledTimes(8);
 });
 
 it("shrinks a large pasted photo before checking its size", async () => {
@@ -410,10 +404,12 @@ it("shrinks a large pasted photo before checking its size", async () => {
     },
   ]);
   expect(state.resize).toHaveBeenCalledWith({ width: 1600 });
-  expect(state.base64).toHaveBeenCalledExactlyOnceWith("file:///fake/photo-resized.jpg");
+  expect(state.info).not.toHaveBeenCalledWith("file:///cache/dropped/paste");
   expect(result.skipped).toEqual([]);
   expect(result.attachments[0]).toMatchObject({ name: "image.jpg", mimeType: "image/jpeg" });
-  expect(state.deleted).toEqual(["file:///fake/photo-resized.jpg"]);
+  // The attachment now owns the resized copy.
+  expect(result.attachments[0]?.uri).toBe("file:///fake/photo-resized.jpg");
+  expect(state.deleted).toEqual([]);
 });
 
 it("does not resize a pasted photo once the draft is full", async () => {
@@ -449,11 +445,7 @@ describe("unreadable picks", () => {
         height: 100,
       },
     ];
-    state.base64.mockImplementation((uri: string) =>
-      uri === "file:///fake/broken.jpg"
-        ? Promise.reject(new Error("read failed"))
-        : Promise.resolve("aGVsbG8="),
-    );
+    state.info.mockImplementation((uri: string) => ({ exists: !uri.includes("broken"), size: 2 }));
 
     const result = await pickFromLibrary();
 
@@ -462,7 +454,7 @@ describe("unreadable picks", () => {
   });
 
   it("reports a photo the camera could not deliver", async () => {
-    state.base64.mockRejectedValue(new Error("read failed"));
+    state.info.mockReturnValue({ exists: false });
 
     const result = await takePhoto();
 

@@ -134,6 +134,7 @@ async function archiveEndedEntries(
       path: MEMORY_ARCHIVE_PATH,
       content: moves.flatMap((move) => move.ended).reduce(appendMemoryFact, archive?.content ?? ""),
       expectedRevision: archive?.revision ?? 0,
+      source: { kind: "upkeep" },
     },
     context,
   );
@@ -144,6 +145,7 @@ async function archiveEndedEntries(
         path: document.path,
         content: current,
         expectedRevision: document.revision,
+        source: { kind: "upkeep" },
       },
       context,
     );
