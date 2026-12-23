@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createRouterClient } from "@orpc/server";
+import type { MessageBlock } from "@rakazo/contracts";
+import { BACKGROUND_HELPER_TRIGGER } from "@rakazo/core";
+import { createSealedBoxKey } from "@rakazo/core/node/sealed-box";
 import type { PrismaClient } from "@rakazo/db";
 import {
   asSystem,
@@ -55,6 +58,17 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     await system.user.deleteMany({ where: { id: userId } });
   });
 
+  const signIn = () => {
+    const { userId, spaceId } = identity;
+    const actor = { userId, spaceId, email: "btw@example.test", isDeploymentOwner: false };
+    const router = createRouter({
+      prisma,
+      env: { webOrigin: "http://localhost:5173", defaultProvider: "fake", defaultModel: "fake" },
+      events: { notify: async () => {} },
+    } as unknown as RouterDeps);
+    return { actor, threads: createRouterClient(router, { context: { actor } }).threads };
+  };
+
   it("isolates side messages and deletes them with their anchor", async () => {
     const { spaceId, userId, botId, threadId } = identity;
     await system.message.createMany({
@@ -80,12 +94,7 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     const before = await system.message.findMany({ where: { threadId }, orderBy: { seq: "asc" } });
     const eventsBefore = await system.event.count({ where: { threadId } });
 
-    const actor = { userId, spaceId, email: "btw@example.test", isDeploymentOwner: false };
-    const router = createRouter({
-      prisma,
-      env: { webOrigin: "http://localhost:5173", defaultProvider: "fake", defaultModel: "fake" },
-    } as unknown as RouterDeps);
-    const { threads } = createRouterClient(router, { context: { actor } });
+    const { actor, threads } = signIn();
     const start = { botId, messageId: before[1]!.id, clientNonce: randomUUID() };
     const side = await threads.startSideChat(start);
     expect(await threads.startSideChat(start)).toEqual(side);
@@ -154,5 +163,65 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(cleared.cancelledRunIds).toHaveLength(1);
     expect(await system.thread.findUnique({ where: { id: side.id } })).toBeNull();
     expect(await system.message.count({ where: { threadId: side.id } })).toBe(0);
+  });
+
+  it("answers a question and stops a helper from the side chat their cards are in", async () => {
+    const { spaceId, userId, botId, threadId } = identity;
+    const anchor = await system.message.create({
+      data: { threadId, seq: 0, role: "bot", botId, blocks: [{ kind: "text", text: "Draft." }] },
+    });
+    const { threads } = signIn();
+    const side = await threads.startSideChat({
+      botId,
+      messageId: anchor.id,
+      clientNonce: randomUUID(),
+    });
+    const owned = { spaceId, botId, threadId: side.id, userId, status: "running" as const };
+    const task = await system.task.create({ data: { ...owned, prompt: "Send it" } });
+    const run = await system.run.create({
+      data: { ...owned, taskId: task.id, trigger: "user", startedAt: new Date() },
+    });
+    const question: MessageBlock = {
+      kind: "tool_question",
+      question: { source: "Mail", message: "Send it?", fields: [] },
+      status: "pending",
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      publicKey: createSealedBoxKey().publicKey,
+    };
+    const card = await system.message.create({
+      data: {
+        threadId: side.id,
+        botId,
+        runId: run.id,
+        seq: 0,
+        role: "bot",
+        blocks: [question],
+      },
+    });
+    const answer = { botId, messageId: card.id, action: "decline" as const };
+    // The bot's own chat holds no such card.
+    await expect(threads.answerToolQuestion(answer)).rejects.toMatchObject({ code: "CONFLICT" });
+    await threads.answerToolQuestion({ ...answer, sideThreadId: side.id });
+    expect((await threads.get({ botId, sideThreadId: side.id })).messages[0]?.blocks).toMatchObject(
+      [{ kind: "tool_question", status: "declined" }],
+    );
+
+    // So does Stop on a helper it started.
+    const helper = await system.run.create({
+      data: {
+        ...owned,
+        threadId: (await system.thread.create({ data: { spaceId, userId, helperBotId: botId } }))
+          .id,
+        taskId: task.id,
+        trigger: BACKGROUND_HELPER_TRIGGER,
+        sourceMessageId: card.id,
+      },
+    });
+    const status = async () =>
+      (await system.run.findUniqueOrThrow({ where: { id: helper.id } })).status;
+    await threads.stopHelper({ botId, messageId: card.id });
+    expect(await status()).toBe("running");
+    await threads.stopHelper({ botId, sideThreadId: side.id, messageId: card.id });
+    expect(await status()).toBe("cancelled");
   });
 });
