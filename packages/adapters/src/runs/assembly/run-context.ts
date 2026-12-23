@@ -254,6 +254,8 @@ export interface RunState {
    * content named (see outsideOnlyTargets).
    */
   outsideText: string;
+  /** This turn's prompt carries the private assistant's notes, which a resumed turn reads again. */
+  notesInPrompt?: true;
   /**
    * The instructions this attempt's model works from: the attempt-start snapshot its prompt
    * was built with, restored from the turn checkpoint on resume, and advanced only after a
@@ -641,6 +643,7 @@ export async function saveTurnCheckpoint(
   saved.effectOccurrences = effects.occurrences;
   saved.ownInstructionsBaseline = ctx.state.ownInstructionsBaseline;
   saved.readOutside = deps.runLease?.readOutside;
+  saved.notesInPrompt = ctx.state.notesInPrompt;
   if (reply) saved.reply = reply;
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
@@ -699,13 +702,14 @@ export function restoreTurnCheckpointEffects(
     // An opted-out run starts fresh so a saved turn cannot bring its item context back.
     if (saved.routineItemsEnabled && !ctx.tools.routineItems) return undefined;
     if (saved.readOutside && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
+    ctx.state.notesInPrompt = saved.notesInPrompt;
     for (const message of saved.messages) {
-      // The saved turn's tool results are outside content this run already read. So is what a turn
-      // marked as having read some carried in its prompt: the target check leaves the owner's words out.
+      // The saved turn's tool results are outside content this run already read. So are private
+      // notes its prompt carried: the target check leaves the owner's words out.
       const outside =
         message.role === "toolResult"
           ? toolResultTaintsRun(message.toolName)
-          : saved.readOutside && message.role === "user" && !("rakazoHistory" in message);
+          : saved.notesInPrompt && message.role === "user" && !("rakazoHistory" in message);
       if (outside)
         ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, message.content);
     }

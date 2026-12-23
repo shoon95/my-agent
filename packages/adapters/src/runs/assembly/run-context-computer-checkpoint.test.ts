@@ -123,7 +123,7 @@ it.each(["enter_computer_mode", "leave_computer_mode", "leave.computer.mode"])(
   },
 );
 it("still knows which targets only the private notes in the saved prompt named", () => {
-  const read = (readOutside?: true) => {
+  const read = (notesInPrompt?: true) => {
     const blob = JSON.parse(checkpoint("destination.write"));
     const earlier = { role: "user", content: "Ask lee@old.example", rakazoHistory: true };
     const notes = { role: "user", content: "Reply. Notes: write to sam@mail.example" };
@@ -131,11 +131,16 @@ it("still knows which targets only the private notes in the saved prompt named",
     const ctx = fixture([tool("destination.write")]);
     Object.assign(ctx, { deps: { runLease: {} } });
     ctx.state.outsideText = "";
-    restoreTurnCheckpointEffects(ctx, JSON.stringify({ ...blob, readOutside }), model);
+    restoreTurnCheckpointEffects(
+      ctx,
+      JSON.stringify({ ...blob, readOutside: true, notesInPrompt }),
+      model,
+    );
     return ctx.state.outsideText;
   };
   expect(read(true)).toContain("sam@mail.example");
   expect(read(true)).not.toContain("lee@old.example");
+  // A turn that only read a page carried its own memory there.
   expect(read()).toBe("");
 });
 

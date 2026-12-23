@@ -934,7 +934,8 @@ export async function selectRunTools(
     watchedOutsideInput(run, task.prompt) ||
     Boolean(approvalRedo || turnCheckpoint) ||
     Boolean(checkpointLoadError) ||
-    historyReplaysOutsideContent(history);
+    // Nobody may be there to answer a schedule, so what its chat read earlier does not stop it.
+    (run.trigger !== "routine" && historyReplaysOutsideContent(history));
   // What Auto Review checks a call's targets against: a run someone else started carries their
   // words in its task, and replayed history the results earlier turns read.
   const initialOutsideText = [

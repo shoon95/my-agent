@@ -106,6 +106,7 @@ describe("personalContext", () => {
     });
     expect(requests).toEqual([["POST", "/turn", { account: "user-1", run: "run-1" }]]);
     expect(state).toMatchObject({ tainted: true, taintedBeyondOwnComputer: true });
+    expect(state).toHaveProperty("notesInPrompt", true);
     expect(runLease).toEqual({ readOutside: true });
     expect(state.outsideText).toContain(PRIVATE.toLowerCase());
     expect(sink.events).toEqual([]);

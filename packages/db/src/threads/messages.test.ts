@@ -271,7 +271,7 @@ describe("loadRunSourceAttachmentMessages", () => {
 });
 
 describe("loadRunHistoryMessages", () => {
-  it("omits toolHistory selection and skips run-owner lookup when includeToolHistory is false", async () => {
+  it("hands over only the outside mark, without a run-owner lookup, when includeToolHistory is false", async () => {
     const findMany = vi
       .fn()
       .mockResolvedValueOnce([
@@ -282,6 +282,7 @@ describe("loadRunHistoryMessages", () => {
           role: "bot",
           botId: "bot-1",
           runId: "run-prev",
+          toolHistory: JSON.stringify({ steps: [{ tool: "web_search" }], readOutside: true }),
           blocks: [],
           authorUserId: null,
           createdAt: new Date(0),
@@ -300,6 +301,7 @@ describe("loadRunHistoryMessages", () => {
           role: "bot",
           botId: "bot-1",
           runId: "run-old",
+          toolHistory: JSON.stringify({ steps: [{ tool: "read_file" }] }),
           blocks: [],
           authorUserId: null,
           createdAt: new Date(0),
@@ -331,12 +333,9 @@ describe("loadRunHistoryMessages", () => {
     );
 
     expect(findMany).toHaveBeenCalledTimes(2);
-    for (const [args] of findMany.mock.calls) {
-      expect(args.select).not.toHaveProperty("toolHistory");
-    }
     expect(runFindMany).not.toHaveBeenCalled();
     expect(loaded.map((message) => [message.id, message.toolHistory])).toEqual([
-      ["m-2", null],
+      ["m-2", JSON.stringify({ steps: [], readOutside: true })],
       ["m-1", null],
     ]);
   });
