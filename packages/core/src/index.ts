@@ -107,6 +107,7 @@ export * from "./integrations/featured-connectors.js";
 export * from "./integrations/integration-catalog.js";
 export * from "./integrations/integration-catalog-search.js";
 export * from "./integrations/mcp.js";
+export * from "./integrations/mcp-account-name.js";
 export * from "./integrations/mcp-app.js";
 export { mcpAppLogo } from "./integrations/mcp-app-logos.js";
 export * from "./integrations/mcp-oauth-issuers.js";
