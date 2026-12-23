@@ -4071,6 +4071,11 @@ msgstr "อ้างสิทธิ์ {address}"
 msgid "Claimed {address}"
 msgstr "รับ {address} แล้ว"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code ของเซิร์ฟเวอร์นี้ตอบโดยไม่บันทึกแชทไม่ได้ รัน `claude update` บนเซิร์ฟเวอร์ หรือเลือกโมเดลอื่น"
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "การสมัครใช้งาน Claude"
@@ -17190,6 +17195,16 @@ msgstr "เทมเพลต"
 msgid "Temporary chat"
 msgstr "แชทชั่วคราว"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "แชทชั่วคราวใช้โมเดลที่ทำงานผ่านแอปที่ลงชื่อเข้าใช้ไว้ไม่ได้ เลือกโมเดลอื่น"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "แชทชั่วคราวใช้ Claude Code ของเซิร์ฟเวอร์นี้ได้ผ่าน setup token เท่านั้น ตั้งค่า CLAUDE_CODE_OAUTH_TOKEN และ RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 บนเซิร์ฟเวอร์ หรือเลือกโมเดลอื่น"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "ข้อกำหนด"
@@ -17613,6 +17628,10 @@ msgstr "การดำเนินการนี้ย้อนกลับไ
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "การดำเนินการนี้ย้อนกลับไม่ได้"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "แชทนี้จะไม่ถูกเพิ่มลงในความจำ และจะถูกลบหลังเปิดไปแล้ว 24 ชั่วโมง"
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

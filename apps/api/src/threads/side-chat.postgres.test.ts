@@ -18,10 +18,21 @@ import {
   runAsTenant,
 } from "@rakazo/db";
 import { getLogContext, OMIT_CONTENT, runWithLogContext } from "@rakazo/logging";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { createOwnedArtifact } from "../content/artifacts.js";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { listTemporaryChats } from "./side-chats.js";
 import { sendThreadMessage } from "./thread-dispatch.js";
 import { reactToThreadMessage } from "./thread-reactions.js";
 import { resolveThreadTarget } from "./thread-target.js";
@@ -244,6 +255,105 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
       for (const open of [threads.startSideChat, threads.openTemporaryChat])
         await expect(open({ botId, messageId })).rejects.toBeInstanceOf(IsolationError);
     expect(await system.thread.count({ where: { spaceId } })).toBe(2);
+  });
+
+  it("lists only a member's own open temporary chats in this Space, without their words", async () => {
+    const { spaceId, userId } = identity;
+    const guest = await runAsSystem("test fixture", () =>
+      provisionMessagingIdentity(prisma, { provider: "test", address: `btw-${randomUUID()}` }),
+    );
+    onTestFinished(async () => {
+      await system.messagingIdentity.deleteMany({ where: { userId: guest.userId } });
+      await system.organization.deleteMany({ where: { id: guest.spaceId } });
+      await system.user.deleteMany({ where: { id: guest.userId } });
+    });
+    // 트리거가 공간의 구성원으로도 넣는다.
+    await system.member.create({
+      data: {
+        id: randomUUID(),
+        organizationId: spaceId,
+        userId: guest.userId,
+        role: "member",
+        createdAt: new Date(),
+      },
+    });
+    const chatWith = async (name: string, bot: { access?: string; conversationMode?: string }) => {
+      const { id } = await system.bot.create({
+        data: { spaceId, userId, name, color: "blue", ...bot },
+      });
+      const { id: threadId } = await system.thread.create({
+        data: bot.conversationMode
+          ? { spaceId, userId: guest.userId, memberUserId: guest.userId, memberBotId: id }
+          : { spaceId, userId, botId: id },
+      });
+      return threadId;
+    };
+    const hours = (count: number) => new Date(Date.now() + count * 3_600_000);
+    const open = async (
+      threadId: string,
+      temporaryUntil: Date | null,
+      more: { spaceId?: string; memberUserId?: string; temporaryClosedAt?: Date } = {},
+    ) => {
+      const blocks = [{ kind: "text", text: "Yellow giraffe." }];
+      const seq = await system.message.count({ where: { threadId } });
+      const anchor = await system.message.create({ data: { threadId, seq, role: "bot", blocks } });
+      const member = more.memberUserId ?? guest.userId;
+      const { id } = await system.thread.create({
+        data: {
+          spaceId,
+          userId: member,
+          memberUserId: member,
+          sideChatOfMessageId: anchor.id,
+          temporaryUntil,
+          ...more,
+        },
+      });
+      const data = { threadId: id, seq: 0, role: "user", blocks };
+      await system.message.create({ data });
+      return id;
+    };
+    const shared = await chatWith("Shared bot", {});
+    const hiddenUntil = hours(3);
+    const sharedUntil = hours(2);
+    const privateUntil = hours(1);
+    const hidden = await open(await chatWith("Hidden bot", { access: "selected" }), hiddenUntil);
+    const plain = await open(shared, sharedUntil);
+    const own = await open(
+      await chatWith("Private bot", { conversationMode: "private" }),
+      privateUntil,
+    );
+    await open(shared, null);
+    await open(shared, hours(-1));
+    await open(shared, hours(1), { temporaryClosedAt: new Date() });
+    await open(shared, hours(1), { memberUserId: userId });
+    await open(guest.threadId, hours(1), { spaceId: guest.spaceId });
+
+    const actor = {
+      userId: guest.userId,
+      spaceId,
+      email: "btw@example.test",
+      isDeploymentOwner: false,
+    };
+    const { threads } = createRouterClient(
+      createRouter({
+        prisma,
+        env: { webOrigin: "http://localhost:5173" },
+      } as unknown as RouterDeps),
+      { context: { actor } },
+    );
+    // 행 단위 보안이 먼저 막지 않게 system으로도 불러, 함수 자신이 주인과 공간을 확인하는지 본다.
+    const listed = (hiddenBotName: string) => [
+      { id: own, botName: "Private bot", temporaryUntil: privateUntil.toISOString() },
+      { id: plain, botName: "Shared bot", temporaryUntil: sharedUntil.toISOString() },
+      { id: hidden, botName: hiddenBotName, temporaryUntil: hiddenUntil.toISOString() },
+    ];
+    for (const list of [threads.temporaryChats, () => listTemporaryChats(system, actor)])
+      expect(await list()).toEqual(listed(""));
+    await system.spaceMember.update({
+      where: { spaceId_userId: { spaceId, userId: guest.userId } },
+      data: { role: "owner" },
+    });
+    expect(await threads.temporaryChats()).toEqual(listed("Hidden bot"));
   });
 
   it("opens and ends a temporary chat whose words never leave it", async () => {

@@ -3,9 +3,12 @@ import type { Actor, TemporaryChatRefusal } from "@rakazo/contracts";
 import { ClientError, TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
+  canViewBotRecord,
   endedTemporaryChatWhere,
   IsolationError,
   openTemporaryChat,
+  openTemporaryChatWhere,
+  safeIsSpaceOwner,
   storedMessageBlocks,
 } from "@rakazo/db";
 import type { RouterDeps } from "../router.js";
@@ -116,4 +119,34 @@ export async function startTemporaryChat(deps: SideChatDeps, actor: Actor, input
   if (refusal) throw new ClientError("CONFLICT", refusal.message, refusal.code);
   const { id, temporaryUntil } = await openTemporaryChat(deps.prisma, actor, messageId);
   return { id, temporaryUntil: temporaryUntil.toISOString() };
+}
+
+/** 상한이 찼을 때 끝낼 것을 고를 임시 대화. 말은 읽지 않는다. */
+export async function listTemporaryChats(prisma: PrismaClient, actor: Actor) {
+  const { userId } = actor;
+  const bot = {
+    select: { name: true, userId: true, access: true, members: { where: { userId } } },
+  };
+  const [spaceOwner, chats] = await Promise.all([
+    safeIsSpaceOwner(prisma, actor),
+    prisma.thread.findMany({
+      where: openTemporaryChatWhere(actor, new Date()),
+      select: {
+        id: true,
+        temporaryUntil: true,
+        sideChatOfMessage: { select: { thread: { select: { bot, memberBot: bot } } } },
+      },
+      orderBy: { temporaryUntil: "asc" },
+    }),
+  ]);
+  return chats.map(({ id, temporaryUntil, sideChatOfMessage }) => {
+    const main = sideChatOfMessage!.thread;
+    const owner = main.bot ?? main.memberBot;
+    const shown = owner && canViewBotRecord(owner, userId, spaceOwner);
+    return {
+      id,
+      botName: shown ? owner.name : "",
+      temporaryUntil: temporaryUntil!.toISOString(),
+    };
+  });
 }

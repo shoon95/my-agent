@@ -856,6 +856,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
                 }
               />
             }
+            about={temporaryChat.about}
             onHeight={setDockHeight}
             replyTarget={replyTarget}
             authorOf={(message) =>

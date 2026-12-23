@@ -4077,6 +4077,11 @@ msgstr "Reservar {address}"
 msgid "Claimed {address}"
 msgstr "{address} reservada"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "El Claude Code de este servidor no puede responder sin guardar el chat. Ejecuta `claude update` en el servidor o elige otro modelo."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Suscripción de Claude"
@@ -17196,6 +17201,16 @@ msgstr "Plantilla"
 msgid "Temporary chat"
 msgstr "Chat temporal"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Los chats temporales no pueden usar un modelo que funciona a través de una aplicación con sesión iniciada. Elige otro modelo."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Los chats temporales solo funcionan con el Claude Code de este servidor mediante un setup token. Configura CLAUDE_CODE_OAUTH_TOKEN y RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 en el servidor o elige otro modelo."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Términos"
@@ -17619,6 +17634,10 @@ msgstr "Esta acción no se puede deshacer."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Esto no se puede deshacer."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Este chat no se añade a la memoria. Se elimina 24 horas después de abrirlo."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

@@ -4071,6 +4071,11 @@ msgstr "Klaim {address}"
 msgid "Claimed {address}"
 msgstr "{address} diklaim"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code di server ini tidak dapat menjawab tanpa menyimpan obrolan. Jalankan `claude update` di server, atau pilih model lain."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Langganan Claude"
@@ -17190,6 +17195,16 @@ msgstr "Templat"
 msgid "Temporary chat"
 msgstr "Obrolan sementara"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Obrolan sementara tidak dapat memakai model yang berjalan lewat aplikasi yang sudah masuk akun. Pilih model lain."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Obrolan sementara hanya bisa memakai Claude Code di server ini lewat setup token. Atur CLAUDE_CODE_OAUTH_TOKEN dan RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 di server, atau pilih model lain."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Ketentuan"
@@ -17613,6 +17628,10 @@ msgstr "Tindakan ini tidak dapat dibatalkan."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Tindakan ini tidak dapat dibatalkan."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Obrolan ini tidak ditambahkan ke memori. Obrolan dihapus 24 jam setelah dibuka."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

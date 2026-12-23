@@ -4116,6 +4116,11 @@ msgstr "Claim {address}"
 msgid "Claimed {address}"
 msgstr "Claimed {address}"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
 msgstr "Claude subscription"
@@ -17394,6 +17399,16 @@ msgstr "Template"
 msgid "Temporary chat"
 msgstr "Temporary chat"
 
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Terms"
@@ -17825,6 +17840,10 @@ msgstr "This can't be undone."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "This cannot be undone."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."

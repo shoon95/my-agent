@@ -48,6 +48,16 @@ export async function assertThreadMayPersist(
   if (!thread || isTemporaryChat(thread)) throw new TemporaryChatError();
 }
 
+/** 이 사람이 이 공간에 열어 둔 임시 대화. 상한은 이것을 세므로, 끝낼 대화도 이것에서 고르게 한다. */
+export function openTemporaryChatWhere(actor: { spaceId: string; userId: string }, now: Date) {
+  return {
+    spaceId: actor.spaceId,
+    memberUserId: actor.userId,
+    temporaryUntil: { gt: now },
+    temporaryClosedAt: null,
+  } satisfies Prisma.ThreadWhereInput;
+}
+
 /**
  * 임시 대화를 연다. 표시를 대화를 만드는 문장에서 적으므로 표시 없는 대화가 생기는 틈이 없다.
  * id는 늘 새로 짓는다: 앱이 보낸 번호로 지으면, 끝나서 지운 대화가 늦게 온 같은 요청에 되살아난다.
@@ -66,12 +76,7 @@ export async function openTemporaryChat(
       SELECT pg_advisory_xact_lock(hashtextextended(${`temporary-chats:${spaceId}:${userId}`}, 0))::text AS "lock"`;
     const now = new Date();
     const temporaryUntil = new Date(now.getTime() + TEMPORARY_CHAT_LIFETIME_MS);
-    const open = {
-      spaceId,
-      memberUserId: userId,
-      temporaryUntil: { gt: now },
-      temporaryClosedAt: null,
-    } satisfies Prisma.ThreadWhereInput;
+    const open = openTemporaryChatWhere(actor, now);
     // 말을 적을 때마다 이 수가 늘고 줄지 않는다. 대화 자신의 칸이라, 누가 말을 적는 중이면 고치는
     // 문장이 그것을 기다렸다가 다시 본다.
     const unused = { ...open, nextMessageSeq: 0 };

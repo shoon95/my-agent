@@ -52,6 +52,7 @@ import { findInChat } from "../threads/chat-find.js";
 import { assertShownThread } from "../threads/chat-moved.js";
 import {
   listSideChats,
+  listTemporaryChats,
   startSideChat,
   startTemporaryChat,
   temporaryChatSupport,
@@ -197,6 +198,9 @@ export function threadsRoutes(ctx: RouterContext) {
         await temporaryChatsChanged(deps.events, context.actor.userId);
         return chat;
       }),
+      temporaryChats: authed.threads.temporaryChats.handler(({ context }) =>
+        listTemporaryChats(deps.prisma, context.actor),
+      ),
       closeTemporaryChat: authed.threads.closeTemporaryChat.handler(async ({ context, input }) => {
         await closeTemporaryChat(deps.prisma, context.actor, input.sideThreadId);
         await temporaryChatsChanged(deps.events, context.actor.userId);
