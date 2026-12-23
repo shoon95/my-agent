@@ -91,6 +91,7 @@ import { onboardingRoutes } from "./routes/onboarding.js";
 import { organizationsRoutes } from "./routes/organizations.js";
 import { pagesRoutes } from "./routes/pages.js";
 import { paymentWalletRoutes } from "./routes/payment-wallet.js";
+import { peopleRoutes } from "./routes/people.js";
 import { pinsRoutes } from "./routes/pins.js";
 import { routinesRoutes } from "./routes/routines.js";
 import { spacesRoutes } from "./routes/spaces.js";
@@ -287,6 +288,7 @@ export function createRouter(deps: RouterDeps) {
     ...messagingRoutes(ctx),
     ...contentRoutes(ctx),
     ...pagesRoutes(ctx),
+    ...peopleRoutes(ctx),
     ...pinsRoutes(ctx),
     ...collectionsRoutes(ctx),
     ...calendarRoutes(ctx),
