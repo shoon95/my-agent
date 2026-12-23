@@ -698,9 +698,13 @@ export function restoreTurnCheckpointEffects(
     if (saved.routineItemsEnabled && !ctx.tools.routineItems) return undefined;
     if (saved.readOutside && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
     for (const message of saved.messages) {
-      if (message.role !== "toolResult") continue;
-      // The saved turn's tool results are outside content this run already read.
-      if (toolResultTaintsRun(message.toolName))
+      // The saved turn's tool results are outside content this run already read. So is what a turn
+      // marked as having read some carried in its prompt: the target check leaves the owner's words out.
+      const outside =
+        message.role === "toolResult"
+          ? toolResultTaintsRun(message.toolName)
+          : saved.readOutside && message.role === "user" && !("rakazoHistory" in message);
+      if (outside)
         ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, message.content);
     }
     const unresolved = new Set(unresolvedTurnCheckpointCalls(saved.messages));
