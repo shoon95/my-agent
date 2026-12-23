@@ -715,6 +715,8 @@ it("보내거나 거절한 뒤 목록을 다시 못 읽어도, 창과 목록이 
   expect(match).toMatchObject({ title: "상대가 고를 차례예요", busy: true });
   await press(() => reading.reject(offline()));
   expect([match, matches.rows, matches.notice]).toEqual([null, [], "고른 시각을 거뒀어요."]);
+  // 그 뒤에 온 부탁은 모른다고 계속 알린다.
+  expect(matches.hint).toContain("마지막으로 확인한 약속 목록이에요");
 });
 
 it("목록을 다시 못 읽으면 마지막 것이라고 알리고, 보던 부탁이 끝났으면 더 고르지 못하게 한다", async () => {

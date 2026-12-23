@@ -293,7 +293,10 @@ const GONE: View = {
   title: "이제 볼 수 없는 부탁이에요",
   text: "그사이 끝났을 수 있어요. 창을 닫아 주세요.",
 };
-type Act = { ask: "more" | "offer" | "end" } | { ask: "confirm"; time: string };
+type Act =
+  | { ask: "more" | "offer" }
+  | { ask: "confirm"; time: string }
+  | { ask: "end"; shown: PersonMatch };
 
 /** 부탁 하나를 다루는 창. 상태가 바뀌면 창을 닫지 않고 다음 상태를 보인다. */
 export function useMatchSheet({
@@ -328,14 +331,13 @@ export function useMatchSheet({
         await send("people/confirmMatch", { id, time: input.time });
         note({ state: "booked", times: [input.time] });
       }
-      if (input.ask === "end") await send("people/endMatch", { id });
+      if (input.ask === "end") {
+        await send("people/endMatch", { id });
+        note();
+      }
     },
     onSaved: (_, input) => {
-      if (input.ask === "end") {
-        // 다시 읽기가 끝난 뒤에 뺀다. 먼저 빼면 창이 닫히기 전에 처음 상태로 돌아가 보인다.
-        note();
-        onClose(view.leave?.done);
-      }
+      if (input.ask === "end") onClose(view.leave?.done);
       setSent(input.ask === "offer");
     },
     onFailed: (error, input) => {
@@ -344,7 +346,9 @@ export function useMatchSheet({
       report({ phone, onClose }, error, input.ask);
     },
   });
-  const latest = list.data?.find(({ id }) => id === opened.id);
+  // 끝낸 것은 목록에서 먼저 빠지지만, 창이 닫힐 때까지는 보던 그대로 둔다.
+  const ending = act.pending && act.input?.ask === "end" ? act.input.shown : undefined;
+  const latest = ending ?? list.data?.find(({ id }) => id === opened.id);
   // 새로 읽은 목록에 없으면 끝난 것이다. 읽지 못했으면 앞의 목록이 남아 있어 여기에 오지 않는다.
   const match: PersonMatch = latest ?? { ...opened, state: "closed", times: [] };
   const view = latest ? describe(latest, name) : GONE;
@@ -413,7 +417,7 @@ export function useMatchSheet({
     offer: () => act.run({ ask: "offer" }),
     end: () => {
       const { ask: title, hint: body, label: action } = view.leave!;
-      const run = () => act.run({ ask: "end" });
+      const run = () => act.run({ ask: "end", shown: match });
       if (title) question({ title, body, action, destructive: true }, run);
       else run();
     },
