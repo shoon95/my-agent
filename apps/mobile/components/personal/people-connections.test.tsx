@@ -905,11 +905,39 @@ it("지금과 같은 시각은 세지 않고, 창을 열어 둔 사이 줄어든
   await press(request.submit);
   expect(confirm.mock.lastCall![0].body).toContain("절반 넘게 짐작할 수 있어요");
   expect(calls("people/requestMatch")).toEqual([]);
-  await startRequest();
-  expect(request.telling).toBe(confirm.mock.lastCall![0].body);
+  // 묻는 창에서 기다리는 사이 마지막 시각이 지나도 보내지 않는다.
   vi.setSystemTime("2026-12-23T11:30:00Z");
-  await press(request.submit);
+  await press(yes());
   expect(told()).toMatch(/부탁하지 않았어요.*만날 수 있는 시각이 없어요/);
+  expect(calls("people/requestMatch")).toEqual([]);
+});
+
+it("보여 주는 시간을 다시 읽는 사이 알릴 것이 생기면 보내지 않는다", async () => {
+  vi.setSystemTime("2026-12-23T01:59:30Z");
+  await startRequest();
+  await press(() => request.fields[0]!.onChange("2026-12-23"));
+  await press(() => request.fields[1]!.onChange("1"));
+  await press(() => request.fields[2]!.onChange("30"));
+  const reading = deferred<PersonConnection[]>();
+  answers["people/list"] = () => reading.promise;
+  await press(request.submit);
+  expect(confirm).not.toHaveBeenCalled();
+  vi.setSystemTime("2026-12-23T02:00:00Z");
+  await press(() => reading.resolve(people));
+  expect(told()).toMatch(/아직 부탁하지 않았어요.*안내를 읽고 다시 눌러 주세요/);
+  expect(request.telling).toContain("절반 넘게 짐작할 수 있어요");
+  answers["people/list"] = () => people;
+  await press(request.submit);
+  await press(yes());
+  expect(calls("people/requestMatch")).toHaveLength(1);
+});
+
+it("보여 주는 시간을 다시 읽지 못하면 부탁했을 수도 있다고 하지 않는다", async () => {
+  await startRequest();
+  answers["people/list"] = cut;
+  await press(request.submit);
+  expect(told()).toMatch(/부탁하지 않았어요.*인터넷 연결을 확인하고 다시 눌러 주세요/);
+  expect(tell.mock.lastCall![2]).toBeUndefined();
   expect(calls("people/requestMatch")).toEqual([]);
 });
 

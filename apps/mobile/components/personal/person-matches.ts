@@ -170,10 +170,21 @@ const REFUSED: Record<string, string> = {
   MATCH_DAILY_LIMIT:
     "하루에 같은 사람에게 2번, 모두 5번까지 부탁할 수 있어요. 취소한 것도 세요. 하루가 지난 뒤 다시 해 주세요.",
 };
+const NOTHING =
+  "고른 날에는 내가 이 사람에게 정한 요일과 시간 안에서 만날 수 있는 시각이 없어요. 날을 늘리거나 약속 길이를 줄여 주세요.";
 /** 제목까지 따로 말하는 것. */
 const SPECIAL: Record<string, [title: string, body: string]> = {
   "request NOT_FOUND": ["이미 끝난 연결이에요", "목록을 다시 읽었어요."],
   "request BAD_REQUEST": [FAILED.request[0], "오늘부터 30일 안의 날로 다시 골라 주세요."],
+  "request UNREAD": [
+    "부탁하지 않았어요",
+    "보여 주는 시간이 그대로인지 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.",
+  ],
+  "request NOTHING": ["부탁하지 않았어요", NOTHING],
+  "request TELLING": [
+    "아직 부탁하지 않았어요",
+    "그사이 남은 시각이 줄어서, 상대가 내 일정을 짐작하기 쉬워졌어요. 안내를 읽고 다시 눌러 주세요.",
+  ],
   "request HOURS_CHANGED": [
     "보여 주는 시간이 바뀌었어요",
     "다른 기기에서 이 사람에게 보여 주는 요일이나 시간을 바꿔서 아직 부탁하지 않았어요. 창을 닫고 이 사람을 다시 눌러 확인해 주세요.",
@@ -413,8 +424,8 @@ export function useMatchSheet({
   };
 }
 
-const NOTHING =
-  "고른 날에는 내가 이 사람에게 정한 요일과 시간 안에서 만날 수 있는 시각이 없어요. 날을 늘리거나 약속 길이를 줄여 주세요.";
+/** 보내기 직전에 폰이 멈춘 부탁. 서버가 거절한 것처럼 알리되, 됐을 수도 있다고 하지 않는다. */
+const stopped = (code: string) => Object.assign(new Error(code), { status: 409, code });
 /** 이어진 사람에게 함께 비는 시간을 찾아 달라고 부탁한다. 사람을 누른 창 안에서 연다. */
 export function useMatchRequest({
   person,
@@ -440,12 +451,18 @@ export function useMatchRequest({
   const zone = deviceTimeZone();
   const act = useSave({
     stale: [matchesRead().queryKey],
-    save: async (input: MatchRequest, send) => {
+    save: async ({ told, ...input }: MatchRequest & { told: boolean }, send) => {
       // 서버는 저장된 시간으로 찾는다. 창을 연 뒤 다른 기기에서 바꿨으면 알린 것과 달라진다.
-      const saved = (await send("people/list", undefined)).find(({ id }) => id === input.id);
-      const now = saved?.settings?.hours;
-      if (now && hours && draftKey("", now) !== draftKey("", hours))
-        throw Object.assign(new Error("hours changed"), { status: 409, code: "HOURS_CHANGED" });
+      const people = await send("people/list", undefined).catch(() =>
+        Promise.reject(stopped("UNREAD")),
+      );
+      const saved = people.find(({ id }) => id === input.id)?.settings?.hours;
+      if (saved && hours && draftKey("", saved) !== draftKey("", hours))
+        throw stopped("HOURS_CHANGED");
+      // 묻고 읽는 사이에도 오늘의 남은 시각은 줄어든다.
+      const left = startsAfter(new Date());
+      if (!left) throw stopped("NOTHING");
+      if (tellingOf(left) && !told) throw stopped("TELLING");
       return send("people/requestMatch", input);
     },
     onSaved: () =>
@@ -531,11 +548,8 @@ export function useMatchRequest({
     notes: `이틀 안에 이 사람의 부탁을 거절했다면, 지금 부탁할 때 상대가 거절한 것을 알 수 있어요.\n${LIMITS}`,
     submit: () => {
       const input = { id: person!.id, fromDay, days, minutes: draft.minutes } as MatchRequest;
-      const run = () => act.run(input);
-      // 창을 열어 둔 사이 오늘의 남은 시간이 줄었을 수 있다.
-      const left = startsAfter(new Date());
-      if (!left) return phone.tell("부탁하지 않았어요", NOTHING);
-      const telling = tellingOf(left);
+      const telling = tellingOf(startsAfter(new Date()));
+      const run = () => act.run({ ...input, told: telling !== "" });
       if (!telling) return run();
       question({ title: "이대로 부탁할까요?", body: telling, action: "부탁하기" }, run);
     },
