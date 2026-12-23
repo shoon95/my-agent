@@ -493,6 +493,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {#個のスキル}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, other {#件のリクエストを拒否しますか？}}"
 
@@ -1935,6 +1936,7 @@ msgstr "今月のAI使用量"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "すべて"
 
@@ -2497,6 +2499,7 @@ msgstr "承認設定…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "承認"
 
@@ -3405,7 +3408,7 @@ msgstr "カメラ"
 msgid "Can edit"
 msgstr "編集可能"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "1件ずつしか許可できません"
 
@@ -3713,7 +3716,7 @@ msgstr "プランを変更"
 msgid "Change server"
 msgstr "サーバを変更"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "選択した後に内容が変わりました"
 
@@ -6573,6 +6576,7 @@ msgstr "停止できませんでした"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "回答を送信できませんでした"
 
@@ -12274,6 +12278,7 @@ msgstr "メモ（任意）"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "ここであなたの対応を待っているものはありません。"
 
@@ -15529,6 +15534,7 @@ msgstr "セキュリティコード"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

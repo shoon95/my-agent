@@ -501,6 +501,7 @@ msgstr "{count, plural, other {스킬 #개}}"
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {자동 실행 #개를 지울까요?}}"
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, other {요청 #개를 거부할까요?}}"
 
@@ -1960,6 +1961,7 @@ msgstr "이번 달 AI 사용량"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "전체"
 
@@ -2526,6 +2528,7 @@ msgstr "승인 설정…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "승인"
 
@@ -3438,7 +3441,7 @@ msgstr "카메라"
 msgid "Can edit"
 msgstr "편집 가능"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "하나씩만 허용할 수 있어요"
 
@@ -3748,7 +3751,7 @@ msgstr "요금제 변경"
 msgid "Change server"
 msgstr "서버 변경"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "고른 뒤에 내용이 바뀌었어요"
 
@@ -6624,6 +6627,7 @@ msgstr "중지하지 못했습니다"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "답변을 제출하지 못했습니다"
 
@@ -12390,6 +12394,7 @@ msgstr "메모 (선택 사항)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "여기에서 응답을 기다리는 항목이 없습니다."
 
@@ -15675,6 +15680,7 @@ msgstr "보안 코드"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

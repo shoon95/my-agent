@@ -487,6 +487,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# keahlian}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, other {Tolak # permintaan?}}"
 
@@ -1929,6 +1930,7 @@ msgstr "Penggunaan AI bulan ini"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "Semua"
 
@@ -2491,6 +2493,7 @@ msgstr "Pengaturan persetujuan…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "Persetujuan"
 
@@ -3399,7 +3402,7 @@ msgstr "Kamera"
 msgid "Can edit"
 msgstr "Dapat mengedit"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "Hanya dapat diizinkan satu per satu"
 
@@ -3707,7 +3710,7 @@ msgstr "Ubah paket"
 msgid "Change server"
 msgstr "Ubah server"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "Berubah setelah Anda memilihnya"
 
@@ -6567,6 +6570,7 @@ msgstr "Tidak dapat menghentikan"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "Tidak dapat mengirim jawaban"
 
@@ -12268,6 +12272,7 @@ msgstr "Catatan (opsional)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Tidak ada yang menunggu Anda di sini."
 
@@ -15523,6 +15528,7 @@ msgstr "Kode keamanan"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

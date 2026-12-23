@@ -487,6 +487,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# สกิล}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, other {ปฏิเสธ # คำขอไหม}}"
 
@@ -1929,6 +1930,7 @@ msgstr "การใช้งาน AI เดือนนี้"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "ทั้งหมด"
 
@@ -2491,6 +2493,7 @@ msgstr "การตั้งค่าการอนุมัติ…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "การอนุมัติ"
 
@@ -3399,7 +3402,7 @@ msgstr "กล้อง"
 msgid "Can edit"
 msgstr "แก้ไขได้"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "อนุญาตได้ทีละรายการเท่านั้น"
 
@@ -3707,7 +3710,7 @@ msgstr "เปลี่ยนแพ็กเกจ"
 msgid "Change server"
 msgstr "เปลี่ยนเซิร์ฟเวอร์"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "มีการเปลี่ยนแปลงหลังจากที่คุณเลือก"
 
@@ -6567,6 +6570,7 @@ msgstr "หยุดไม่สำเร็จ"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "ส่งคำตอบไม่สำเร็จ"
 
@@ -12268,6 +12272,7 @@ msgstr "หมายเหตุ (ไม่บังคับ)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "ไม่มีรายการที่รอคุณอยู่ตรงนี้"
 
@@ -15523,6 +15528,7 @@ msgstr "รหัสความปลอดภัย"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

@@ -493,6 +493,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# kỹ năng}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, other {Từ chối # yêu cầu?}}"
 
@@ -1935,6 +1936,7 @@ msgstr "Mức dùng AI tháng này"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "Tất cả"
 
@@ -2497,6 +2499,7 @@ msgstr "Cài đặt phê duyệt…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "Phê duyệt"
 
@@ -3405,7 +3408,7 @@ msgstr "Máy ảnh"
 msgid "Can edit"
 msgstr "Được chỉnh sửa"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "Chỉ có thể cho phép từng yêu cầu một"
 
@@ -3713,7 +3716,7 @@ msgstr "Đổi gói"
 msgid "Change server"
 msgstr "Đổi máy chủ"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "Đã thay đổi sau khi bạn chọn"
 
@@ -6573,6 +6576,7 @@ msgstr "Không dừng được"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "Không gửi được câu trả lời"
 
@@ -12274,6 +12278,7 @@ msgstr "Ghi chú (không bắt buộc)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Không có gì đang chờ bạn ở đây."
 
@@ -15529,6 +15534,7 @@ msgstr "Mã bảo mật"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

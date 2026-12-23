@@ -493,6 +493,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {مهارة واحدة} two {مهارتان} few {# مهارات} many {# مهارة} other {# مهارة}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, one {رفض طلب واحد؟} two {رفض طلبين؟} few {رفض # طلبات؟} many {رفض # طلبًا؟} other {رفض # طلب؟}}"
 
@@ -1935,6 +1936,7 @@ msgstr "استخدام الذكاء الاصطناعي هذا الشهر"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "الكل"
 
@@ -2497,6 +2499,7 @@ msgstr "إعدادات الموافقة…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "الموافقات"
 
@@ -3405,7 +3408,7 @@ msgstr "الكاميرا"
 msgid "Can edit"
 msgstr "يمكنه التعديل"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "يمكن السماح بها واحدًا تلو الآخر فقط"
 
@@ -3713,7 +3716,7 @@ msgstr "تغيير الخطة"
 msgid "Change server"
 msgstr "تغيير الخادم"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "تغيّر بعد أن حددته"
 
@@ -6573,6 +6576,7 @@ msgstr "تعذّر الإيقاف"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "تعذّر إرسال الإجابة"
 
@@ -12274,6 +12278,7 @@ msgstr "ملاحظات (اختياري)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "لا شيء بانتظارك هنا."
 
@@ -15529,6 +15534,7 @@ msgstr "رمز الأمان"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"
