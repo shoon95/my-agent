@@ -25,6 +25,7 @@ import { currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
 import { getHapticsEnabled, hapticSuccess } from "../native/haptics";
 import { noteRunCompleted } from "../platform/store-review";
+import { noteMissingSideChat } from "./side-chat-end";
 import type { ThreadJumpAnchor } from "./thread-jump";
 import type { PinnedThreadWindow } from "./thread-window";
 
@@ -247,6 +248,7 @@ export function useThreadLiveSubscription({
             : await refresh();
           break;
         } catch (error) {
+          if (messageId) noteMissingSideChat(sideThreadId, error);
           const resume = waitForSpaceChange(error, seen, abort.signal);
           if (!resume) {
             setError(errorText(error));

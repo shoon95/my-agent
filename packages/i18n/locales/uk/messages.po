@@ -1054,6 +1054,10 @@ msgstr "{size} Б"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Потрібне схвалення від {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Завтра о 15:00 у вас візит до стоматолога. Нагадати вам за годину?} casual {Завтра о 15:00 у тебе стоматолог. Нагадати тобі за годину?} brief {Стоматолог завтра, 15:00. Нагадати за годину?} other {Підлаштовується під інструкції та розмову. Наприклад: Завтра о 15:00 візит до стоматолога. Чи потрібне нагадування за годину?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -1302,6 +1306,10 @@ msgstr "Посилання від бота може вести не туди, к
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "Модель схвалює звичайні дії, а про решту питає вас."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "На загальнонаціональний номер на кшталт цього з-за кордону можна не додзвонитися."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
@@ -2083,6 +2091,11 @@ msgstr "Дозволити доступ"
 msgid "Allow all current and future tools"
 msgstr "Дозволити всі поточні й майбутні інструменти"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "Архівувати бота «{0}», не видаляючи його?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Дозволити кліки та введення тексту."
@@ -2173,6 +2186,10 @@ msgstr "Дозвольте Rakazo використовувати розпізн�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Надіслати лист на «{0}»?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "Надіслати в цей чат знімок усього екрана комп'ютера бота?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3293,6 +3310,10 @@ msgstr "Назва мозку"
 msgid "branch"
 msgstr "гілка"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Коротко"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Власний обліковий запис Linq"
@@ -3462,6 +3483,10 @@ msgstr "Виклики"
 msgid "Calls need transcription"
 msgstr "Викликам потрібна транскрипція"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "Це виклик до Південної Кореї. Можуть діяти міжнародні тарифи."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Виклики, диктування й читання відповідей уголос."
@@ -3591,6 +3616,7 @@ msgstr "Не читає зображення"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -3737,6 +3763,10 @@ msgstr "Кошик ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Кошик ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Неформально (на «ти»)"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -5040,6 +5070,7 @@ msgstr "Скопійовано, відкрити ще раз"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6203,6 +6234,7 @@ msgid "Could not reject this bot"
 msgstr "Не вдалося відхилити цього бота"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -6354,6 +6386,7 @@ msgstr "Не вдалося запустити рутину"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7476,6 +7509,7 @@ msgstr "Відхилено"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Типове"
@@ -7531,6 +7565,7 @@ msgstr "Типовий обсяг"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7750,6 +7785,7 @@ msgid "deleted"
 msgstr "видалено"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7770,6 +7806,10 @@ msgstr "Видалено бота"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Видалено рутину «{name}»"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Видалення цього чату неможливо скасувати. Те, що було надіслано моделі бота та вебсервісам, може залишитися там за їхніми власними правилами. Резервна копія сервера зберігає чат, доки цю копію не буде видалено. Дані про використання та назви використаних інструментів зберігаються без вмісту чату."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -9707,6 +9747,11 @@ msgstr "Я закінчив"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Набір значків"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Якщо манеру спілкування вказано в інструкціях, вона важливіша."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13679,6 +13724,10 @@ msgstr "Спрямуйте свій вебхук {0} на цю адресу."
 msgid "Policies"
 msgstr "Політики"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Ввічливо (на «ви»)"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16973,6 +17022,11 @@ msgstr "Озвучити повідомлення"
 msgid "Speaking"
 msgstr "Говорю"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Манера спілкування"
+
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: packages/i18n/src/page-review.ts
@@ -17531,6 +17585,10 @@ msgstr "Повідом мене, коли ціна зазначеного тов
 msgid "Template"
 msgstr "Шаблон"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Тимчасовий чат"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Умови"
@@ -17971,6 +18029,10 @@ msgstr "Це неможливо скасувати."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Це неможливо скасувати."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Цей чат видалено або він більше недоступний."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -18759,6 +18821,15 @@ msgstr "Введіть {name} для підтвердження"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "Введіть запит"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "Ввести це на «{0}»?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "Ввести це на цій сторінці?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

@@ -1,10 +1,11 @@
+import { mainBot } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
 import { usePagedPages } from "../../lib/pages/use-paged-pages";
-import { rpcQuery } from "../../lib/query/query";
+import { accountRpcQuery, rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { NativeActionButton as Button } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
@@ -15,14 +16,14 @@ export function MiniApps() {
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
   const [selection, select] = useState("");
+  const me = useScreenQuery(accountRpcQuery("me"));
   const query = useScreenQuery(rpcQuery("bots/list"));
   const bots = (query.data ?? []).filter(
     (b) => !b.archivedAt && !b.spawnKey?.startsWith("personal:naver:"),
   );
-  const bot =
-    bots.find((b) => b.id === selection) ?? bots.find((b) => b.name === "Chief") ?? bots[0];
+  const bot = bots.find((b) => b.id === selection) ?? mainBot(bots, me.data?.mainBotId) ?? bots[0];
+  if (query.isPending || me.isPending) return <ActivityIndicator />;
   if (!bot) {
-    if (query.isPending) return <ActivityIndicator />;
     return query.isError ? (
       <Button label="봇 다시 불러오기" onPress={() => void query.refetch()} />
     ) : (

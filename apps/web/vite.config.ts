@@ -6,6 +6,7 @@ import {
   COMPUTER_SCREEN_RUNTIME_PATH,
   contentSecurityPolicyFor,
 } from "@rakazo/contracts/content-security-policy";
+import { withPersonalName } from "@rakazo/i18n/personal-name";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -30,6 +31,8 @@ export default defineConfig(({ command, mode }) => {
   const buildId = command === "build" ? buildIdAt(new Date()) : "";
   const rootEnv = loadEnv(mode, path.resolve(import.meta.dirname, "../.."), "");
   const webPort = Number(process.env.WEB_PORT ?? rootEnv.WEB_PORT ?? 5173);
+  // The personal phone app is built with the same flag, so both show one name.
+  const personal = (process.env.EXPO_PUBLIC_MOA ?? rootEnv.EXPO_PUBLIC_MOA) === "1";
   const settings = webServerSettings(
     (name) => process.env[name] ?? rootEnv[name],
     createServiceLogger({ service: "rakazo-web" }),
@@ -59,7 +62,10 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
-    define: { "import.meta.env.RAKAZO_BUILD": JSON.stringify(buildId) },
+    define: {
+      "import.meta.env.RAKAZO_BUILD": JSON.stringify(buildId),
+      "import.meta.env.EXPO_PUBLIC_MOA": JSON.stringify(personal ? "1" : ""),
+    },
     plugins: [
       // Rolldown pastes tldts's suffix trie into every charCodeAt call.
       dedupeTldtsTrie(),
@@ -76,7 +82,11 @@ export default defineConfig(({ command, mode }) => {
       babel({ plugins: ["@lingui/babel-plugin-lingui-macro"] }),
       lingui(),
       tailwindcss(),
-      rakazoPwa(buildId),
+      rakazoPwa(buildId, personal),
+      {
+        name: "rakazo-personal-name",
+        transformIndexHtml: (html) => (personal ? withPersonalName(html) : html),
+      },
       {
         // Dev keeps React Refresh unrestricted in app pages; screen documents always use CSP.
         name: "rakazo-content-security-policy",

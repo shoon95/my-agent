@@ -25,6 +25,7 @@ const settingsScreens = new Set([
   "labs",
   "messaging",
   "language",
+  "main-bot",
   "mcp-server",
   "memory",
   "memory-note",

@@ -4,6 +4,7 @@ import { routineWakeupJob } from "@rakazo/adapter-kit";
 import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
 import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
+import { createRunReconciler } from "../assembly/run-runtime.js";
 import { createJobReconciler, createPostgresReconciliationLeadership } from "./job-reconciler.js";
 import { GraphileJobPublisher } from "./wakeup.js";
 
@@ -102,6 +103,45 @@ describePostgres("bounded routine reconciliation (PostgreSQL contract)", () => {
         await system.organization.deleteMany({ where: { id: identity.spaceId } });
         await system.user.deleteMany({ where: { id: identity.userId } });
       }
+      await db.prisma.$disconnect();
+      await db.pool.end();
+    }
+  });
+});
+
+describePostgres("temporary chats in the periodic pass (PostgreSQL contract)", () => {
+  it("deletes a temporary chat once its day has passed", async () => {
+    const db = createDb(databaseUrl!);
+    const system = asSystem(db.prisma);
+    const jobs = new GraphileJobPublisher(db.pool);
+    try {
+      const { spaceId, userId, threadId, botId } = await provisionMessagingIdentity(system, {
+        provider: "test",
+        address: randomUUID(),
+      });
+      const anchor = await system.message.create({
+        data: { threadId, seq: 0, role: "bot", botId, blocks: [] },
+      });
+      const owner = { spaceId, userId, memberUserId: userId, sideChatOfMessageId: anchor.id };
+      const expired = await system.thread.create({
+        data: { ...owner, temporaryUntil: new Date() },
+      });
+      const plain = await system.thread.create({ data: owner });
+
+      const reconciler = createRunReconciler({
+        prisma: db.prisma,
+        jobs,
+        events: { notify: async () => undefined } as never,
+        cloudAgent: null,
+        paymentWallet: null,
+      } as never);
+      await runAsSystem("reconcile jobs", () => reconciler.reconcileOnce());
+      await reconciler.stop();
+
+      const left = await system.thread.findMany({ where: { id: { in: [expired.id, plain.id] } } });
+      expect(left.map(({ id }) => id)).toEqual([plain.id]);
+    } finally {
+      await jobs.close();
       await db.prisma.$disconnect();
       await db.pool.end();
     }

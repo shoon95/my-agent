@@ -94,6 +94,8 @@ export interface ExecutorDeps {
   phoneCalls?: PhoneCallService;
   /** The domain bot email addresses are on; absent when this server receives no email. */
   inboundEmailDomain?: string;
+  /** The private assistant service's Unix socket; absent on installs without one. */
+  personalAssistantSocket?: string;
   /** Sends a bot's email from its own address; absent when this server sends no email. */
   email?: TransactionalEmailProvider;
   phoneCallCooldownMinutes?: number;

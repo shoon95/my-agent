@@ -69,6 +69,7 @@ const botRecord = (id: string): Extract<AccountExportRecord, { type: "bot" }> =>
   dailyCheckIns: false,
   fleetManagement: true,
   replyMode: "chat",
+  speakingStyle: "default",
   createdAt,
 });
 

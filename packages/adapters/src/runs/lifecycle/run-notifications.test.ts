@@ -39,6 +39,7 @@ function deps({
   notifyOnFinish = true,
   groupId = null as string | null,
   externalConversationId = null as string | null,
+  chat = {},
   publish = vi.fn(async () => undefined),
   members = ["user-1"],
 } = {}) {
@@ -64,7 +65,7 @@ function deps({
       run: {
         findFirst: async () => ({
           bot: { id: "bot-1", name: "Scout", color: "#000000", avatarSet: "", notifyOnFinish },
-          thread: { groupId, externalConversationId },
+          thread: { groupId, externalConversationId, ...chat },
         }),
       },
     },
@@ -130,6 +131,16 @@ describe("notifyRun chat alerts", () => {
     const { value, publish } = deps({ notifyOnFinish: false, groupId: "group-1" });
     await notifyRun(value, run, message);
     expect(publish).toHaveBeenCalledWith("user-1", expect.objectContaining({ groupId: "group-1" }));
+  });
+
+  it.each([
+    ["보통 곁가지", { sideChatOfMessageId: "message-1" }, "thread-1"],
+    ["임시 대화", { sideChatOfMessageId: "message-1", temporaryUntil: new Date() }, "thread-1"],
+    ["본 대화", {}, undefined],
+  ])("%s의 알림에 누르면 열 대화를 싣는다", async (_, chat, sideThreadId) => {
+    const { value, send } = deps({ chat });
+    await notifyRun(value, run, message);
+    expect(send.mock.calls[0]?.[0].sideThreadId).toBe(sideThreadId);
   });
 
   it("publishes nothing for a muted chat", async () => {

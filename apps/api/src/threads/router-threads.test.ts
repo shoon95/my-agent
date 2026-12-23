@@ -367,6 +367,10 @@ describe("thread stream authorization", () => {
           computer: null,
         }),
       },
+      thread: {
+        findFirst: vi.fn().mockResolvedValue({ id: "thread-1" }),
+        count: vi.fn().mockResolvedValue(1),
+      },
       run: {
         findUnique: vi.fn().mockResolvedValue({ trigger }),
       },
@@ -387,7 +391,7 @@ describe("thread stream authorization", () => {
     const client = createRouterClient(createRouter(deps), {
       context: { actor, stillAuthorized },
     });
-    return { client, emit, follow, stillAuthorized };
+    return { client, emit, follow, prisma, stillAuthorized };
   }
 
   it("only streams personal card creation and updates to the requester", async () => {
@@ -421,6 +425,23 @@ describe("thread stream authorization", () => {
     emit(3, "after revocation");
     await expect(stream.next()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     expect(follow.return).toHaveBeenCalled();
+  });
+
+  it("stops delivering a temporary chat once it ends", async () => {
+    const { client, emit, prisma } = threadStream();
+    const target = { botId: "bot-1", sideThreadId: "thread-1" };
+    const stream = await client.threads.subscribe({ ...target, cursor: -1 });
+
+    vi.setSystemTime(Date.now() + SESSION_RECHECK_MS);
+    emit(1, "still open");
+    await expect(stream.next()).resolves.toMatchObject({ value: { seq: 1 } });
+
+    vi.mocked(prisma.thread.count).mockResolvedValue(0);
+    vi.setSystemTime(Date.now() + SESSION_RECHECK_MS);
+    emit(2, "after it ended");
+    await expect(stream.next()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    const { where } = vi.mocked(prisma.thread.count).mock.lastCall![0]!;
+    expect(where).toMatchObject({ id: "thread-1", NOT: { temporaryUntil: { not: null } } });
   });
 
   it("ends an idle stream at its next heartbeat once the session is revoked", async () => {

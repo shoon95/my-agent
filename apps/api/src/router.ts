@@ -91,6 +91,7 @@ import { onboardingRoutes } from "./routes/onboarding.js";
 import { organizationsRoutes } from "./routes/organizations.js";
 import { pagesRoutes } from "./routes/pages.js";
 import { paymentWalletRoutes } from "./routes/payment-wallet.js";
+import { peopleRoutes } from "./routes/people.js";
 import { pinsRoutes } from "./routes/pins.js";
 import { routinesRoutes } from "./routes/routines.js";
 import { spacesRoutes } from "./routes/spaces.js";
@@ -202,6 +203,12 @@ export interface RouterDeps {
   botEmail?: TransactionalEmailProvider;
   onEmailError?: (error: unknown) => void;
   speechSummary?: VoiceDeps["speechSummary"];
+  /** 이 봇의 모델이 임시 대화에 답할 수 없는 까닭. 답할 수 있으면 undefined다. */
+  temporaryChatRefusal: (scope: {
+    userId: string;
+    spaceId: string;
+    botId: string;
+  }) => Promise<string | undefined>;
   env: {
     deploymentVoice?: NonNullable<VoiceDeps["env"]>["deploymentVoice"];
     /** Domain of bots' email addresses; unset when this server receives no email. */
@@ -287,6 +294,7 @@ export function createRouter(deps: RouterDeps) {
     ...messagingRoutes(ctx),
     ...contentRoutes(ctx),
     ...pagesRoutes(ctx),
+    ...peopleRoutes(ctx),
     ...pinsRoutes(ctx),
     ...collectionsRoutes(ctx),
     ...calendarRoutes(ctx),

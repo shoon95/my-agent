@@ -103,6 +103,12 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   saysAi: () => t`Says it is an AI assistant calling for you. The call is transcribed.`,
   hangsUp: (v) => t`Hangs up after ${v[0]} minutes at most.`,
   newNumber: () => t`Sets up a phone number for your calls.`,
+  callsKorea: () => t`Calls South Korea. International rates may apply.`,
+  nationwide: () => t`A nationwide number like this one may not connect from abroad.`,
+  shareScreen: () => t`Allow sharing a screenshot of the bot's full display in this chat?`,
+  archiveBot: (v) => t`Allow Archive bot (${v[0]})?`,
+  typeOn: (v) => t`Type this on ${v[0]}?`,
+  typeHere: () => t`Type this on the page?`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

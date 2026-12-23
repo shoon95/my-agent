@@ -437,13 +437,15 @@ function approvalQuestion(
   if (batchName) return ask("allow", batchName);
   if (toolName === "archive_bot") {
     const name = args.confirm_name ?? args.confirmName;
-    return ask("allow", name ? `Archive bot (${String(name)})` : "Archive bot");
+    return name
+      ? say("archiveBot", nameInTitle(String(name), secrets))
+      : ask("allow", "Archive bot");
   }
   if (toolName === "create_space") {
     return ask("createSpace", args.name ? String(args.name) : "Untitled");
   }
   if (toolName === "attach_file" && args.screenshot === true) {
-    return joinWords(["Allow sharing a screenshot of the bot's full display in this chat?"]);
+    return say("shareScreen");
   }
   const fetchSite = webFetchSite(toolName, args);
   if (fetchSite) {
@@ -578,6 +580,16 @@ function approvalDetail(
         : undefined;
     top.push(method ? `${method} ${redactedUrl}` : redactedUrl);
     groups.push({ rows: argumentRows(args, secrets, ["headers", "body"]) });
+  } else if (toolName === "archive_bot") {
+    // The tool takes the bot's name to be sure of the bot. Hidden here as in the question.
+    const given = Object.entries(args).map(([key, value]) => [
+      key,
+      typeof value === "string" ? hidePrivate(value, secrets) : value,
+    ]);
+    const rows = shown(Object.fromEntries(given)).map((row) =>
+      row.name === "Confirm name" ? { ...row, name: say("name") } : row,
+    );
+    groups.push({ rows: byRank(rows) });
   } else {
     top.push(...(calendar?.top ?? []));
     groups.push({ rows: byRank([...(calendar?.rows ?? []), ...shown(calendar?.rest ?? args)]) });
