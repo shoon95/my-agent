@@ -3,20 +3,20 @@ import { useLingui } from "@lingui/react/macro";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
-import { NativeActionButton } from "../components/native/native-action-button";
-import { NativeSymbol } from "../components/native/native-symbol";
-import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
-import { SettingsScreen } from "../components/settings/settings-screen";
-import { EmptyState } from "../components/ui/empty-state";
-import { LoadFailure } from "../components/ui/load-failure";
-import { LoadingIndicator } from "../components/ui/loading-indicator";
-import { useSideInsets } from "../lib/layout/side-insets";
-import { deviceTimeZone, unusedRoutineDetail } from "../lib/routines/routine";
+import { NativeActionButton } from "../../components/native/native-action-button";
+import { NativeSymbol } from "../../components/native/native-symbol";
+import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { SettingsScreen } from "../../components/settings/settings-screen";
+import { EmptyState } from "../../components/ui/empty-state";
+import { LoadFailure } from "../../components/ui/load-failure";
+import { LoadingIndicator } from "../../components/ui/loading-indicator";
+import { useSideInsets } from "../../lib/layout/side-insets";
+import { deviceTimeZone, unusedRoutineDetail } from "../../lib/routines/routine";
 import {
   loadBotRoutines,
   removeUnusedRoutines,
   useBotRoutines,
-} from "../lib/routines/routine-store";
+} from "../../lib/routines/routine-store";
 
 /** The bot's routines the server lists as unused, to delete several at once. */
 export default function UnusedRoutines() {

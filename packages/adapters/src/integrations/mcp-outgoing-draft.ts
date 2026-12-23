@@ -6,7 +6,7 @@ const CHAT_TOOL_PATTERN = /(?:^|_)(?:slack|discord|teams)_(?:send|post)_message$
 const MAIL_SERVER_PATTERN = /\b(gmail|outlook|mail|email|resend|fastmail|postmark)\b/;
 const CHAT_SERVER_PATTERN = /\b(slack|discord|teams)\b/;
 
-const EMAIL_TO_KEYS = [
+export const EMAIL_TO_KEYS = [
   "to",
   "to_email",
   "toEmail",

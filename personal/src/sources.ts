@@ -3,6 +3,7 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
+  randomUUID,
 } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -10,9 +11,18 @@ import { execFile } from "node:child_process";
 import type { Store } from "./store";
 import { clean, Problem } from "./domain";
 import { remember, invalidateContext } from "./continuity";
-import { wake } from "./planner";
+import { setting, wake } from "./planner";
 
 type Credentials = { mail: string; password: string };
+// 앱 비밀번호를 누가 갖고 있는지. 폰 보관이면 서버에는 주소만 있다.
+type Link = { keeper: "server" } | { keeper: "phone"; mail: string };
+// 폰에 비밀번호를 요청하고 답을 기다리는 한 건. 답이든 중단이든 한 번만 끝난다.
+type Loan = {
+  id: string;
+  lend: (password: string) => void;
+  end: (reason: Problem) => void;
+};
+class PhoneAway extends Problem {}
 type Preview = { sender: string; title: string; excerpt: string };
 export const restricted =
   /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
@@ -71,9 +81,16 @@ function queryMailbox(file: string, c: Credentials, query: string) {
     process.stdin?.on("error", () => {}).end(JSON.stringify({ ...c, query }));
   });
 }
+const badCredentials = "네이버 메일 주소와 앱 비밀번호를 입력하세요.";
+function appPassword(value: unknown) {
+  const password = clean(value, 100).replace(/ /g, "");
+  if (!/^[a-zA-Z0-9]{8,64}$/.test(password)) throw new Problem(badCredentials);
+  return password;
+}
 export class Mailbox {
   private version = 0;
   private busy = false;
+  private loan: Loan | null = null;
   private lastTry = 0;
   private readonly path: string;
   private readonly keyFile: string;
@@ -83,13 +100,22 @@ export class Mailbox {
     private account: string,
     private script: string,
     private query = queryMailbox,
+    private askPhone: (request: string) => void = () => {},
+    private wait = 20000,
   ) {
     this.path = join(folder, "mail.private");
     this.keyFile = join(folder, "mail.key");
   }
+  private link(): Link | null {
+    if (existsSync(this.path)) return { keeper: "server" };
+    const mail = setting(this.db, "mailPhone");
+    return mail ? { keeper: "phone", mail } : null;
+  }
   status() {
+    const keeper = this.link()?.keeper ?? null;
     return {
-      connected: existsSync(this.path),
+      connected: keeper !== null,
+      keeper,
       busy: this.busy,
       last:
         Number(
@@ -132,14 +158,61 @@ export class Mailbox {
       flag: "wx",
     });
   }
+  private resting() {
+    return this.lastTry > Date.now() - 3000;
+  }
+  private borrow() {
+    return new Promise<string>((resolve, reject) => {
+      const close = () => {
+        clearTimeout(timer);
+        this.loan = null;
+      };
+      const loan: Loan = {
+        id: randomUUID(),
+        lend: (password) => {
+          close();
+          resolve(password);
+        },
+        end: (reason) => {
+          close();
+          reject(reason);
+        },
+      };
+      const timer = setTimeout(
+        () => loan.end(new PhoneAway("폰이 연결되면 메일을 확인할게요.")),
+        this.wait,
+      );
+      this.loan = loan;
+      this.askPhone(loan.id);
+    });
+  }
+  // 확인이 진행 중일 때 오는 답이라 busy와 3초 제한을 보지 않는다.
+  // 형식이 틀린 답은 거절하고 남은 시간 동안 계속 기다린다.
+  lend(b: Record<string, unknown>) {
+    if (!this.loan || b.request !== this.loan.id)
+      throw new Problem("이미 끝난 요청이에요.");
+    this.loan.lend(appPassword(b.password));
+  }
+  // 폰이 신호 통로에 연결될 때마다 부른다. 진행 중인 요청은 그 폰에 다시 알린다.
+  // 놓친 정기 확인은 표시를 먼저 지워 한 번만 다시 하고, 다시 했으면 true를 준다.
+  async phoneConnected(tell: (request: string) => void) {
+    if (this.loan) tell(this.loan.id);
+    if (this.busy || this.resting() || !setting(this.db, "mailMissed"))
+      return false;
+    this.db.write("delete from settings where k='mailMissed'");
+    if (setting(this.db, "proactive") === "off") return false;
+    await this.check({ action: "checkMail" }).catch(() => {});
+    return true;
+  }
   disconnect() {
     this.version++;
+    this.loan?.end(new Problem("메일 연결을 해제했어요."));
     rmSync(this.path, { force: true });
     rmSync(this.keyFile, { force: true });
     this.db.write("delete from mail_notices");
     this.db.write("delete from inputs where kind='mail'");
     this.db.write(
-      "delete from settings where k in ('mailChecked','mailError') or k like 'mailOmit/%'",
+      "delete from settings where k in ('mailChecked','mailError','mailPhone','mailMissed') or k like 'mailOmit/%'",
     );
     invalidateContext(this.db);
   }
@@ -147,10 +220,12 @@ export class Mailbox {
     if (!this.account.trim())
       throw new Problem("소유자 연결이 끝난 뒤 메일을 연결해 주세요.");
     if (this.busy) throw new Problem("메일을 확인 중이에요.");
-    if (this.lastTry > Date.now() - 3000)
-      throw new Problem("잠시 후 다시 확인해 주세요.");
+    if (this.resting()) throw new Problem("잠시 후 다시 확인해 주세요.");
     const attach = b.action === "attachMail";
-    if (attach === this.status().connected)
+    if (attach && b.keep !== undefined && b.keep !== "phone")
+      throw new Problem("비밀번호를 보관할 곳을 확인해 주세요.");
+    const link = this.link();
+    if (attach === !!link)
       throw new Problem(
         attach ? "기존 메일 연결부터 해제하세요." : "먼저 메일을 연결하세요.",
       );
@@ -158,21 +233,28 @@ export class Mailbox {
     this.busy = true;
     this.lastTry = Date.now();
     try {
-      const c = attach
+      const c = !link
         ? {
             mail: clean(b.mail, 65).toLowerCase(),
-            password: clean(b.password, 100).replace(/ /g, ""),
+            password: appPassword(b.password),
           }
-        : this.read();
-      if (
-        !/^[a-z0-9._-]{2,50}@naver[.]com$/.test(c.mail) ||
-        !/^[a-zA-Z0-9]{8,64}$/.test(c.password)
-      )
-        throw new Problem("네이버 메일 주소와 앱 비밀번호를 입력하세요.");
+        : link.keeper === "server"
+          ? this.read()
+          : {
+              mail: link.mail,
+              password:
+                b.password === undefined
+                  ? await this.borrow()
+                  : appPassword(b.password),
+            };
+      if (!/^[a-z0-9._-]{2,50}@naver[.]com$/.test(c.mail))
+        throw new Problem(badCredentials);
       const search = b.query ? clean(b.query, 80) : "";
       const rows = await this.query(this.script, c, search);
       if (version !== this.version) return;
-      if (attach) this.save(c);
+      if (attach && b.keep === "phone")
+        this.db.write("insert into settings values('mailPhone',?)", c.mail);
+      else if (attach) this.save(c);
       const now = Date.now();
       this.db.atomic(() => {
         let change = false;
@@ -191,7 +273,9 @@ export class Mailbox {
           "insert or replace into settings values('mailChecked',?)",
           String(now),
         );
-        this.db.write("delete from settings where k='mailError'");
+        this.db.write(
+          "delete from settings where k in ('mailError','mailMissed')",
+        );
         if (change) wake(this.db);
       });
     } catch (e) {
@@ -199,11 +283,17 @@ export class Mailbox {
         e instanceof Problem
           ? e
           : new Problem("메일을 확인하지 못했어요. 연결 상태를 확인하세요.");
-      if (version === this.version && this.status().connected)
+      if (version === this.version && this.status().connected) {
         this.db.write(
           "insert or replace into settings values('mailError',?)",
           error.message,
         );
+        // 정기 확인만 action 없이 부른다. 직접 누른 확인은 다시 하지 않는다.
+        if (error instanceof PhoneAway && b.action === undefined)
+          this.db.write(
+            "insert or replace into settings values('mailMissed','1')",
+          );
+      }
       throw error;
     } finally {
       this.busy = false;

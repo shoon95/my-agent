@@ -52,7 +52,8 @@ import { isWideAppRail, SIDEBAR_TOOLTIP_DELAY_MS, useAppRail } from "../app-rail
 import type { ChatMenuState } from "../chat/chat-context-menu";
 import { CreateOrganizationDialog, InviteDialog } from "../organization-dialogs";
 import type { Panel } from "../right-panel-state";
-import type { SettingsSection } from "../shell-overlay-url";
+import type { SettingsSection, ShellOverlay } from "../shell-overlay-url";
+import { SidebarApprovals } from "./sidebar-approvals";
 import { SidebarFooter } from "./sidebar-footer";
 import { SidebarHeader } from "./sidebar-header";
 import { SidebarPins } from "./sidebar-pins";
@@ -114,7 +115,6 @@ export function ShellSidebar({
   navigate,
   openNewSection,
   setNewSpaceOpen,
-  openAgentImport,
   setCreateBotOpen,
   chatMenu,
   pins,
@@ -126,9 +126,7 @@ export function ShellSidebar({
   billingEnabled,
   navLinks,
   openSettings,
-  openIntegrations,
-  openSkills,
-  openTemplates,
+  setOverlay,
   openSpaceChat,
 }: {
   scrollRef: Ref<HTMLDivElement>;
@@ -150,7 +148,6 @@ export function ShellSidebar({
   navigate: (path: string) => void;
   openNewSection: () => void;
   setNewSpaceOpen: (open: boolean) => void;
-  openAgentImport: () => void;
   setCreateBotOpen: (open: boolean) => void;
   chatMenu: ChatMenuState;
   pins?: {
@@ -167,12 +164,14 @@ export function ShellSidebar({
   billingEnabled?: boolean;
   navLinks: NavLink[];
   openSettings: (section: SettingsSection) => void;
-  openIntegrations: () => void;
-  openSkills: () => void;
-  openTemplates: () => void;
+  setOverlay: (next: ShellOverlay) => void;
   openSpaceChat: (spaceId: string, path: string) => void;
 }) {
   const { t } = useLingui();
+  const openIntegrations = () => setOverlay({ kind: "integrations" });
+  const openSkills = () => setOverlay({ kind: "skills" });
+  const openTemplates = () => setOverlay({ kind: "templates" });
+  const openAgentImport = () => setOverlay({ kind: "import" });
   const rail = useAppRail();
   const wideRail = isWideAppRail();
   const [onboardingVisible, setOnboardingVisible] = useState(true);
@@ -373,6 +372,13 @@ export function ShellSidebar({
               </Suspense>
             ) : (
               <>
+                <SidebarApprovals
+                  mini={mini}
+                  onOpen={() => {
+                    setMobileOpen(false);
+                    setOverlay({ kind: "approvals" });
+                  }}
+                />
                 {pins ? (
                   <SidebarPins
                     rpc={pins.rpc}

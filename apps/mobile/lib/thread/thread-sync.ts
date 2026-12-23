@@ -27,7 +27,7 @@ import { noteMissingSideChat } from "./side-chat-end";
 import type { ThreadHistory } from "./thread-history";
 import { useThreadLiveSubscription } from "./thread-live";
 import type { ThreadJump } from "./thread-window";
-import { applyThreadMessageJump, showLatestThread } from "./thread-window";
+import { applyThreadMessageJump, openLoadedMessage, showLatestThread } from "./thread-window";
 
 /**
  * Keeps the chat's snapshot current: the saved copy until live data arrives, refreshes, the live
@@ -265,6 +265,16 @@ export function useThreadSync({
     });
   }
 
+  /** Moves to a message at once when this chat already holds it, and loads its page otherwise. */
+  function openMessage(targetMessageId: string) {
+    pendingJump.current?.abort();
+    const target = {
+      ...(groupId ? { groupId } : { botId, sideThreadId }),
+      messageId: targetMessageId,
+    };
+    if (!openLoadedMessage(threadJump, target)) startMessageJump(targetMessageId);
+  }
+
   function showLatest() {
     pendingJump.current?.abort();
     showLatestThread(threadJump);
@@ -441,5 +451,5 @@ export function useThreadSync({
     startMessageJump(messageId);
   }, [botId, groupId, messageId, sessionEpoch]);
 
-  return { isCurrentTarget, refresh, applyMessageJump, showLatest };
+  return { isCurrentTarget, refresh, applyMessageJump, openMessage, showLatest };
 }

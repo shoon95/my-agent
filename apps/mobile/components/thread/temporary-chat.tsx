@@ -67,6 +67,8 @@ export function useTemporaryChat(id: string | undefined) {
     about: (
       <Pressable
         accessibilityRole="button"
+        // 글은 안내라서, 누르면 지우는 창이 열리는 것을 화면 읽기에 따로 알린다.
+        accessibilityHint={t`Delete`}
         disabled={deletion.pending}
         onPress={explain}
         // 말 위에 떠 있으므로 바탕을 깔되, 봇의 말풍선처럼 보이지 않게 화면과 같은 색을 쓴다.

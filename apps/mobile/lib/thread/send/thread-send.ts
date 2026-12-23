@@ -179,13 +179,14 @@ export function useThreadSend({
   // An app card in this chat offers its text straight into the open composer.
   useEffect(() => {
     if (!threadKey) return;
-    return subscribeComposerOffer(threadKey, (text) => {
+    return subscribeComposerOffer(threadKey, ({ text, unfinished }) => {
       const handle = composerRef.current;
       if (handle?.dictationPending) {
         Alert.alert(t`Finish dictation before adding to the draft.`);
         return;
       }
       handle?.addReply(text);
+      if (unfinished) handle?.focus();
     });
   }, [threadKey, t]);
   const composerEmptied = useCallback(() => {

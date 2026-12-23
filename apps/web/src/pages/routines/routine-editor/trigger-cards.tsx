@@ -6,9 +6,14 @@ import type {
   RoutineEventTrigger,
   RoutineEventWhere,
 } from "@rakazo/contracts";
-import { RESTOCK_VARIANT_MAX, ROUTINE_WATCH_MIN_MINUTES } from "@rakazo/contracts";
+import {
+  RESTOCK_VARIANT_MAX,
+  ROUTINE_WATCH_MIN_MINUTES,
+  SPENDING_CURRENCIES,
+} from "@rakazo/contracts";
 import { mcpEventLabel } from "@rakazo/core/routine-presets";
 import { routineEventFieldText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+import { priceCheckText, watchLabel } from "@rakazo/i18n/watch-price";
 import {
   Button,
   DropdownMenu,
@@ -16,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Field,
+  FieldError,
   FieldLabel,
   Input,
   OptionSelect,
@@ -33,28 +39,38 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useId, useState } from "react";
 import { BotEmailAddressField } from "../../../components/BotEmailAddressField";
 import { InfoTooltip } from "../../../components/InfoTooltip";
 import { authClient } from "../../../lib/auth/auth";
 import type { RoutineWatchDraft } from "../../../lib/routines/routine-draft";
+import { watchPriceFromDraft } from "../../../lib/routines/routine-draft";
 import { InboundKeyRows } from "./inbound-key-rows";
 import { McpEventFields, mcpFilterSummary, useMcpEventCatalog } from "./mcp-event-fields";
+
+const CURRENCIES = SPENDING_CURRENCIES.map((value) => ({ value, label: value.toUpperCase() }));
 
 export function WatchTriggerCard({
   botId,
   watch,
-  savedMcp,
-  state,
+  saved,
+  offersPrice,
+  priceError,
+  priceRef,
   onChange,
   onRemove,
   children,
 }: {
   botId: string;
   watch: RoutineWatchDraft;
-  savedMcp: boolean;
-  state: Routine["watchState"];
+  /** The watch as it is saved, with what its last check saw. */
+  saved: Pick<Routine, "watch" | "watchState"> | null;
+  /** Whether this server can watch a product's price. */
+  offersPrice: boolean;
+  /** Why the price typed was not saved. */
+  priceError: string | null;
+  priceRef: Ref<HTMLInputElement>;
   onChange: (watch: RoutineWatchDraft) => void;
   onRemove: () => void;
   /** What narrows which changes start it. */
@@ -67,8 +83,11 @@ export function WatchTriggerCard({
   const { event, server } = catalog;
   const [editingTrigger, setEditingTrigger] = useState<boolean>();
   const configured = mcp && event && server;
-  const collapsed = configured && !(editingTrigger ?? !savedMcp);
+  const collapsed = configured && !(editingTrigger ?? saved?.watch?.kind !== "mcp");
   const filters = collapsed ? mcpFilterSummary(watch, event.argumentFields) : null;
+  const typed = watch.kind === "restock" ? watchPriceFromDraft(watch) : null;
+  const maxPrice = typed && "maxPrice" in typed ? typed.maxPrice : null;
+  const state = saved?.watch ? saved.watchState : null;
   const checkedAt = state ? new Date(state.checkedAt).toLocaleString(i18n.locale || "en") : "";
   const restock = state?.restock;
   const stock = !restock
@@ -91,12 +110,17 @@ export function WatchTriggerCard({
           : state.outcome === "unchanged" && state.detail
             ? t`Last check ${checkedAt}: ${state.detail}`
             : t`Last check ${checkedAt}: no changes`;
+  // The check was against the saved price, so it is not set beside another one being typed.
+  const compared =
+    maxPrice?.amount === saved?.watch?.maxPrice?.amount &&
+    maxPrice?.currency === saved?.watch?.maxPrice?.currency;
+  const priceStatus = saved && priceCheckText(saved, i18n.locale || "en", { compared });
   return (
     <div className="rounded-xl border border-border p-3" data-testid="routine-watch-card">
       <div className="flex items-center gap-2.5 px-0.5">
         <Eye size={16} strokeWidth={1.6} className="text-muted-foreground" aria-hidden />
         <div className="min-w-0 flex-1 break-words text-body-lg text-foreground">
-          {collapsed ? mcpEventLabel(event) : t`When something changes`}
+          {collapsed ? mcpEventLabel(event) : watchLabel(maxPrice, i18n.locale || "en")}
         </div>
         {mcp ? (
           <InfoTooltip label={t`MCP events`}>
@@ -152,7 +176,7 @@ export function WatchTriggerCard({
             options={[
               { value: "files", label: t`Files or folders on the computer` },
               { value: "http", label: t`An HTTPS endpoint` },
-              { value: "restock", label: t`A product restock` },
+              { value: "restock", label: t`A product restock or price` },
               { value: "command", label: t`A command's output` },
               { value: "tool", label: t`An integration tool` },
               { value: "mcp", label: t`An MCP event` },
@@ -202,6 +226,34 @@ export function WatchTriggerCard({
                 value={watch.variant}
                 onChange={(e) => onChange({ ...watch, variant: e.target.value })}
               />
+            </Field>
+          ) : null}
+          {watch.kind === "restock" && (offersPrice || watch.price) ? (
+            <Field>
+              <FieldLabel htmlFor={`${id}-price`} className="font-normal text-muted-foreground">
+                <Trans>Target price (optional)</Trans>
+              </FieldLabel>
+              <div className="flex flex-wrap gap-2">
+                <Input
+                  ref={priceRef}
+                  id={`${id}-price`}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-invalid={priceError ? true : undefined}
+                  aria-describedby={priceError ? `${id}-price-error` : undefined}
+                  value={watch.price}
+                  onChange={(e) => onChange({ ...watch, price: e.target.value })}
+                  className="min-w-0 grow basis-32"
+                />
+                <OptionSelect
+                  aria-label={t`Currency`}
+                  value={watch.priceCurrency}
+                  onValueChange={(priceCurrency) => onChange({ ...watch, priceCurrency })}
+                  options={CURRENCIES}
+                  className="w-24"
+                />
+              </div>
+              {priceError ? <FieldError id={`${id}-price-error`}>{priceError}</FieldError> : null}
             </Field>
           ) : null}
           {watch.kind === "tool" ? (
@@ -292,12 +344,12 @@ export function WatchTriggerCard({
           ) : null}
         </div>
       ) : null}
-      {status ? (
+      {(priceStatus ?? status) ? (
         <p
           data-testid="routine-watch-status"
           className={`mt-2 text-body-sm ${state?.outcome === "failed" ? "text-destructive" : "text-muted-foreground/80"}`}
         >
-          {status}
+          {priceStatus ?? status}
         </p>
       ) : null}
       {children}

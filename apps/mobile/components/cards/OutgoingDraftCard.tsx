@@ -17,6 +17,7 @@ import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { AskRow } from "./ask-detail";
 import { ThreadCard, ThreadCardActions } from "./ThreadCard";
 
 export function OutgoingDraftCard({
@@ -49,7 +50,7 @@ export function OutgoingDraftCard({
     !answer.pending && !answer.error ? answer.input?.answer : undefined,
   );
   const open = status === "pending";
-  const toLabel = t`To`;
+  const toLabel = t({ message: "To", context: "recipient" });
   const caption = [typeScale.caption, { color: tokens.mutedForeground }];
   const body = [typeScale.body, { color: tokens.foreground }];
   const subjectStyle = [typeScale.headline, { color: tokens.foreground }];
@@ -141,6 +142,10 @@ export function OutgoingDraftCard({
       ) : (
         <Text style={body}>{shown.body}</Text>
       )}
+      {/* A long message, a keyboard or a newer message can take the field above off the screen. */}
+      {open && values.kind !== "post" ? (
+        <AskRow row={{ name: toLabel, text: values.to }} style={typeScale.secondary} />
+      ) : null}
       {open && runId ? (
         <ThreadCardActions>
           <NativeActionButton
