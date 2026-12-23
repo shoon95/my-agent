@@ -231,11 +231,8 @@ export class Mailbox {
   }
   private async credentials(link: Link, password?: unknown) {
     if (link.keeper === "server") return this.read();
-    return {
-      mail: link.mail,
-      password:
-        password === undefined ? await this.borrow() : appPassword(password),
-    };
+    const lent = password === undefined ? this.borrow() : appPassword(password);
+    return { mail: link.mail, password: await lent };
   }
   // 목록에 있는 첨부 하나를 그때 받는다. 내용과 비밀번호는 저장하지 않는다.
   async open(id: unknown) {
@@ -251,7 +248,6 @@ export class Mailbox {
     if (fileProblems[file.kind]) throw refuse(file.kind);
     if (this.busy)
       throw new Problem("메일을 확인 중이에요. 잠시 뒤 다시 물어봐 주세요.");
-    const version = this.version;
     this.busy = true;
     try {
       const opened: Opened = await runInbox(
@@ -259,7 +255,9 @@ export class Mailbox {
         { ...(await this.credentials(link)), uid, validity, file: wanted },
         8_000_000,
       );
-      if (version !== this.version) throw new Problem(unlisted);
+      // 받는 사이에 메일을 지우거나 연결을 해제하면 목록에서도 빠진다.
+      if (!this.db.one("SELECT 1 FROM mail_files WHERE id=?", String(id)))
+        throw new Problem(unlisted);
       if ("problem" in opened) {
         if (opened.problem === "gone")
           this.db.write(
@@ -354,19 +352,20 @@ export class Mailbox {
             remember(this.db, id, "mail", r.sender || "네이버 메일", text, now)
           )
             change = true;
-          for (const f of r.files ?? [])
+          const { uid = "", validity = "", at = now, files = [] } = r;
+          // 옮겼다 되돌린 메일은 번호만 새로 받는다. 이번에 보이지 않는 옛 번호를 뺀다.
+          this.db.write(
+            "DELETE FROM mail_files WHERE input=? AND at=? AND validity||'/'||uid NOT IN (SELECT value FROM json_each(?))",
+            id,
+            at,
+            JSON.stringify(rows.map((row) => row.validity + "/" + row.uid)),
+          );
+          for (const f of files)
             this.db.write(
-              // 옮겼다 되돌린 메일은 번호만 새로 받는다. 같은 첨부면 옛 줄을 대신한다.
               "INSERT OR REPLACE INTO mail_files SELECT ?,id,?,?,?,?,?,?,? FROM inputs WHERE id=?",
               // 메일 주소까지 넣어, 다른 계정으로 다시 연결하면 옛 번호가 통하지 않는다.
-              hash([c.mail, r.validity, r.uid, f.part].join("/")).slice(0, 12),
-              r.at ?? now,
-              r.validity ?? "",
-              r.uid ?? "",
-              f.part,
-              f.name,
-              f.size,
-              f.kind,
+              hash([c.mail, validity, uid, f.part].join("/")).slice(0, 12),
+              ...[at, validity, uid, f.part, f.name, f.size, f.kind],
               id,
             );
         }
