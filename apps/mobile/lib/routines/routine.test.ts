@@ -1,6 +1,7 @@
 import type { Routine } from "@rakazo/contracts";
+import { priceCheckText } from "@rakazo/i18n/watch-price";
 import { describe, expect, it } from "vitest";
-import { priceCheckText, routineRowDetail, routineTriggerRows } from "./routine.js";
+import { routineRowDetail, routineTriggerRows } from "./routine.js";
 
 function routine(partial: Partial<Routine>): Routine {
   return {
@@ -174,7 +175,7 @@ describe("a price watch", () => {
     ["no answer", failed("Could not check the product page."), closed],
     ["another failure", failed("The settings are not valid."), "The settings are not valid."],
   ])("says when it last checked and what it saw: %s", (_, watchState, text) => {
-    expect(priceCheckText(routine({ watch, watchState }))).toBe(
+    expect(priceCheckText(routine({ watch, watchState }), "en-US")).toBe(
       `Last check Dec 23, 7:00 AM: ${text}`,
     );
   });
@@ -184,13 +185,13 @@ describe("a price watch", () => {
     const words = { productName: said, variant: said, seller: said, price: said };
     for (const restock of [words, { ...words, amount: krw(45_000) }]) {
       const watchState = seen(restock, { outcome: "changed", detail: said });
-      expect(priceCheckText(routine({ watch, watchState }))).not.toContain(said);
+      expect(priceCheckText(routine({ watch, watchState }), "en-US")).not.toContain(said);
     }
   });
 
   it("says nothing before a first check, as after its price changed, or for another watch", () => {
-    expect(priceCheckText(routine({ watch, watchState: null }))).toBeNull();
+    expect(priceCheckText(routine({ watch, watchState: null }), "en-US")).toBeNull();
     const restock = { ...watch, maxPrice: undefined };
-    expect(priceCheckText(routine({ watch: restock, watchState: seen({}) }))).toBeNull();
+    expect(priceCheckText(routine({ watch: restock, watchState: seen({}) }), "en-US")).toBeNull();
   });
 });

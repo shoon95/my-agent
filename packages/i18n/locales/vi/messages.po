@@ -869,6 +869,14 @@ msgstr "{price} / năm. Huỷ bất cứ lúc nào."
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}, cao hơn giá mục tiêu"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}, bằng hoặc thấp hơn giá mục tiêu"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1283,8 +1291,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "Một mô hình tự duyệt các hành động thường lệ và hỏi bạn phần còn lại."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "Sản phẩm có hàng lại"
+msgid "A product restock or price"
+msgstr "Sản phẩm có hàng lại hoặc giá"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17164,6 +17172,10 @@ msgstr "Chạm để mở"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "Đích"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "Giá mục tiêu (không bắt buộc)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

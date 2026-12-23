@@ -869,6 +869,14 @@ msgstr "{price} / שנה. אפשר לבטל בכל עת."
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}, מעל מחיר היעד"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}, במחיר היעד או מתחתיו"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1283,8 +1291,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "מודל מאשר פעולות שגרתיות ושואל אותך לגבי השאר."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "חזרה של מוצר למלאי"
+msgid "A product restock or price"
+msgstr "חזרה של מוצר למלאי או המחיר שלו"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17164,6 +17172,10 @@ msgstr "הקשה לפתיחה"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "יעד"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "מחיר יעד (אופציונלי)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

@@ -869,6 +869,14 @@ msgstr "年額 {price}。いつでも解約できます。"
 msgid "{price}, {usage}"
 msgstr "{price}、{usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price}、希望価格より高い"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price}、希望価格以下"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1283,8 +1291,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "モデルが日常的な操作を承認し、それ以外はあなたに確認します。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "商品の再入荷"
+msgid "A product restock or price"
+msgstr "商品の再入荷または価格"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17164,6 +17172,10 @@ msgstr "タップして開く"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "ターゲット"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "希望価格（任意）"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

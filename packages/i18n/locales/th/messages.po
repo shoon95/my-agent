@@ -863,6 +863,14 @@ msgstr "{price} / ปี ยกเลิกได้ทุกเมื่อ"
 msgid "{price}, {usage}"
 msgstr "{price}, {usage}"
 
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, above the target price"
+msgstr "{price} สูงกว่าราคาเป้าหมาย"
+
+#: packages/i18n/src/products/watch-price.ts
+msgid "{price}, at or below the target price"
+msgstr "{price} เท่ากับหรือต่ำกว่าราคาเป้าหมาย"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{provider} can't run this model."
@@ -1277,8 +1285,8 @@ msgid "A model approves routine actions and asks you about the rest."
 msgstr "โมเดลอนุมัติการทำงานของรูทีนและถามคุณเรื่องส่วนที่เหลือ"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
-msgid "A product restock"
-msgstr "สินค้ากลับมามีในสต็อก"
+msgid "A product restock or price"
+msgstr "สินค้ากลับมามีในสต็อกหรือราคาสินค้า"
 
 #: apps/mobile/app/page.tsx
 #: apps/mobile/lib/thread/send/thread-send.ts
@@ -17158,6 +17166,10 @@ msgstr "แตะเพื่อเปิด"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Target"
 msgstr "เป้าหมาย"
+
+#: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+msgid "Target price (optional)"
+msgstr "ราคาเป้าหมาย (ไม่บังคับ)"
 
 #: packages/i18n/src/products/product-buy.prompt.ts
 msgid "Target price:"

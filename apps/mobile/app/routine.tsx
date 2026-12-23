@@ -21,6 +21,7 @@ import {
   wallClock,
 } from "@rakazo/core";
 import { routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+import { priceCheckText } from "@rakazo/i18n/watch-price";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -61,12 +62,7 @@ import { iosAtLeast } from "../lib/native/native-controls";
 import { rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import type { RoutineWebTrigger } from "../lib/routines/routine";
-import {
-  deviceTimeZone,
-  priceCheckText,
-  routineTriggerRows,
-  routineWebTriggers,
-} from "../lib/routines/routine";
+import { deviceTimeZone, routineTriggerRows, routineWebTriggers } from "../lib/routines/routine";
 import type { MobileRoutineDraft } from "../lib/routines/routine-draft";
 import {
   defaultRunAt,
@@ -341,7 +337,7 @@ function RoutineView({
           <SettingsRow
             key="price"
             title={triggers.at(-1) ?? ""}
-            detail={priceCheckText(routine) ?? undefined}
+            detail={priceCheckText(routine, dateLocale) ?? undefined}
             chevron={editable ? "right" : undefined}
             dimmed={price.pending}
             onPress={editable ? () => price.open(routine) : undefined}
