@@ -124,6 +124,7 @@ export * from "./meetings/meeting-display.js";
 export * from "./messages/attachments.js";
 export * from "./messages/events.js";
 export * from "./messages/markdown-plain.js";
+export * from "./messages/message-details.js";
 export * from "./messages/message-pages.js";
 export * from "./messages/message-reactions.js";
 export * from "./messages/message-replies.js";

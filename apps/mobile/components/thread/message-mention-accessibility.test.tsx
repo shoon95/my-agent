@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 
+import type { TextLinks } from "@rakazo/chat-ui/native";
 import type { ComponentProps } from "react";
 import { act, createContext } from "react";
 import { createRoot } from "react-dom/client";
+import { Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MobileSnapshot } from "../../lib/api/mobile-types";
 
@@ -44,7 +46,11 @@ vi.mock("../../lib/native/native", () => ({ native: {}, useResolvedAppearance: (
 
 vi.mock("@rakazo/chat-ui/native", () => ({
   MarkdownLongPressContext: createContext(undefined),
-  ChatMarkdown: () => null,
+  ChatMarkdown: ({ textLinks }: { textLinks?: TextLinks }) =>
+    [...(textLinks ?? [])].map(([text, open]) => (
+      <button key={text} type="button" title={text} onClick={() => open(vi.fn())} />
+    )),
+  LinkifiedText: ({ children }: { children: string }) => <span>{children}</span>,
   plainTextLinkParts: (text: string) =>
     text
       .split(/(\[[^\]]*\]\(page:[^)]+\))/)
@@ -58,9 +64,6 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   withBlockMentions: <T,>(blocks: T) => blocks,
 }));
 
-vi.mock("../messages/message-caption", () => ({
-  MessageCaption: ({ text }: { text: string }) => <span>{text}</span>,
-}));
 vi.mock("../cards/ComputerCard", () => ({
   ComputerCard: ({ onOpen }: { onOpen: () => void }) => {
     onOpen();
@@ -181,6 +184,21 @@ describe("bots named in a sent message", () => {
       button.onAccessibilityAction?.(action("reply"));
     }
     expect(forwarded).toHaveBeenCalledTimes(2);
+    act(() => root.unmount());
+  });
+
+  const text = { kind: "text" as const, text: "Call 02-2345-6789" };
+  const file = { kind: "file" as const, name: "a.txt", artifactId: "a", mimeType: "", size: 5 };
+  it.each([
+    ["message", [text]],
+    ["attachment's caption", [text, file]],
+  ])("dials a number written in the bot's %s", (_place, blocks) => {
+    vi.mocked(Linking.openURL).mockClear();
+    const root = createRoot(container);
+    const createdAt = "2026-12-22T05:00:00.000Z";
+    act(() => root.render(<Bubble message={{ id: "message", role: "bot", createdAt, blocks }} />));
+    container.querySelector<HTMLElement>("[title]")?.click();
+    expect(Linking.openURL).toHaveBeenCalledWith("tel:0223456789");
     act(() => root.unmount());
   });
 
