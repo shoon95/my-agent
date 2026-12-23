@@ -9807,6 +9807,10 @@ msgstr "Integrasi"
 msgid "Internal meetings"
 msgstr "Rapat internal"
 
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "Terjemahkan percakapan tatap muka"
+
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
 msgid "Interval"

@@ -797,6 +797,10 @@ function LayoutContent() {
                         name="routine-runs"
                         options={glassHeaderOptions(t`Run history`)}
                       />
+                      <Stack.Screen
+                        name="face-to-face/index"
+                        options={{ orientation: "portrait" }}
+                      />
                       <Stack.Screen name="mail/index" options={glassHeaderOptions(t`Mail`)} />
                       <Stack.Screen
                         name="calendar/index"
