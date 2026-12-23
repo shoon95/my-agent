@@ -28,7 +28,9 @@ import { requestPersonal, ActionError, onPersonalChange } from "../lib/meetings/
 import { accountQuery, queryClient } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { ConnectionVault } from "../components/personal/ConnectionVault";
-import { PeopleConnections } from "../components/personal/PeopleConnections";
+import { PeopleConnections, phone } from "../components/personal/PeopleConnections";
+import { TodayMatches } from "../components/personal/PersonMatches";
+import { refreshPeople } from "../components/personal/people-connections";
 import { personalServer } from "../lib/settings/personal-server";
 import { useAppForeground } from "../lib/platform/app-foreground";
 
@@ -168,6 +170,7 @@ function Planner({ goals }: { goals: boolean }) {
           refreshing={refreshing}
           onRefresh={() => {
             showRefresh(true);
+            refreshPeople();
             void refetch().finally(() => showRefresh(false));
           }}
         />
@@ -341,6 +344,7 @@ function Planner({ goals }: { goals: boolean }) {
               </Pressable>
             ))}
           </View>
+          <TodayMatches phone={phone} />
           <Workspace
             data={Object.assign(
               { linkChief: false, newsTopic: "", items: [], attention: [], inputs: [], work: [] },

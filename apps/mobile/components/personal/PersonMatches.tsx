@@ -6,8 +6,10 @@ import { FormModalSheet } from "../native/form-modal-sheet";
 import { NativeActionButton as Button } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { MenuPicker } from "../ui/menu-picker";
 import type { PhoneDialogs } from "./people-connections";
-import { useMatches, useMatchSheet } from "./person-matches";
+import type { useMatchRequest } from "./person-matches";
+import { useMatches, useMatchSheet, useTodayMatches } from "./person-matches";
 
 function useTexts() {
   const c = useMobileTokens();
@@ -18,11 +20,11 @@ function useTexts() {
   };
 }
 
-type ListProps = { people: PersonConnection[]; phone: PhoneDialogs };
+type ListProps = { people: PersonConnection[]; phone: PhoneDialogs; todo?: boolean };
 /** 주고받은 약속 부탁. 하나도 없으면 목록의 자리를 만들지 않는다. */
-export function PersonMatches({ people, phone }: ListProps) {
+export function PersonMatches({ people, phone, todo }: ListProps) {
   const { muted } = useTexts();
-  const matches = useMatches(people);
+  const matches = useMatches(people, todo);
   return (
     <>
       {matches.hint ? <Text style={muted}>{matches.hint}</Text> : null}
@@ -47,6 +49,14 @@ export function PersonMatches({ people, phone }: ListProps) {
       ) : null}
     </>
   );
+}
+
+/** 오늘 화면에는 내가 할 일이 있는 부탁만 보이고, 없으면 자리를 만들지 않는다. */
+export function TodayMatches({ phone }: Pick<ListProps, "phone">) {
+  const { muted } = useTexts();
+  const { people, trouble } = useTodayMatches();
+  if (people) return <PersonMatches people={people} phone={phone} todo />;
+  return trouble ? <Text style={muted}>{trouble}</Text> : null;
 }
 
 function MatchSheet(props: Parameters<typeof useMatchSheet>[0]) {
@@ -134,5 +144,24 @@ function MatchSheet(props: Parameters<typeof useMatchSheet>[0]) {
         </>
       ) : null}
     </FormModalSheet>
+  );
+}
+
+/** 사람을 누른 창 안에서 바뀌는 내용. 창을 새로 열면 아이폰에서 뜨지 않을 수 있다. */
+export function MatchRequestForm({ request }: { request: ReturnType<typeof useMatchRequest> }) {
+  const { muted, plain, strong } = useTexts();
+  const { busy } = request;
+  return (
+    <>
+      <SettingsGroup footer={request.range}>
+        {request.fields.map(({ key, ...field }) => (
+          <MenuPicker key={key} {...field} disabled={busy} />
+        ))}
+      </SettingsGroup>
+      <Text style={plain}>{request.shows}</Text>
+      {request.telling ? <Text style={strong}>{request.telling}</Text> : null}
+      <Button label="부탁하기" busy={busy} onPress={request.submit} />
+      <Text style={muted}>{request.notes}</Text>
+    </>
   );
 }

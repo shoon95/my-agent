@@ -42,10 +42,10 @@ const STATES = {
   blocked: ["차단함", "눌러서 차단을 풀 수 있어요."],
 } as const;
 
-const peopleRead = () => accountRpcQuery("people/list");
+export const peopleRead = () => accountRpcQuery("people/list");
 export const matchesRead = () => accountRpcQuery("people/matches");
 /** 함께 다시 읽는다. 부탁만 새것이면 누구의 것인지 모를 수 있다. */
-function refreshPeople() {
+export function refreshPeople() {
   void refreshRpcQueries("people/list");
   void refreshRpcQueries("people/matches");
 }
@@ -61,10 +61,13 @@ function clock(minute: number): string {
   const [hour, rest] = [Math.floor(minute / 60), minute % 60];
   return localizedClock(`${hour}:${String(rest).padStart(2, "0")}`, "ko-KR");
 }
-function hoursText({ days, startMinute, endMinute }: Hours): string {
+export function hoursText({ days, startMinute, endMinute }: Hours): string {
   const chosen = DAYS.filter(([day]) => days.includes(day)).map(([, name]) => name);
   return `${chosen.length === 7 ? "매일" : chosen.join(", ")} ${clock(startMinute)}~${clock(endMinute)}`;
 }
+/** 고친 것이 있는지 견준다. 요일은 누른 차례와 상관없다. */
+const draftKey = (label: string, hours: Hours) =>
+  JSON.stringify([label, { ...hours, days: [...hours.days].sort() }]);
 /** 30분마다. 지금 값이 그 사이에 있으면 함께 넣는다. */
 const times = (from: number, to: number, now: number) =>
   [...new Set([...Array.from({ length: 49 }, (_, index) => index * 30), now])]
@@ -240,9 +243,10 @@ export function usePersonSheet({
   const [seen, setSeen] = useState<{ name: string; code: string } | null>(null);
   /** 받기나 차단의 답을 잃은 적이 있다. */
   const [lost, setLost] = useState(false);
-  const [label, setLabel] = useState(person?.settings?.label ?? "");
+  const saved = person?.settings;
+  const [label, setLabel] = useState(saved?.label ?? "");
   const [hours, setHours] = useState<Hours>(
-    person?.settings?.hours ?? {
+    saved?.hours ?? {
       days: DAYS.map(([day]) => day),
       startMinute: 540,
       endMinute: 1260,
@@ -343,6 +347,7 @@ export function usePersonSheet({
     submit: () => act.run(ask),
     busy: act.pending,
     person,
+    unsaved: !!saved && draftKey(label, hours) !== draftKey(saved.label, saved.hours),
     pasting,
     filling,
     pasted,
