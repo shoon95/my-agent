@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, symlinkSync } from "node:fs";
-import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { bestEffort } from "@rakazo/logging";
 import { privateFolder } from "../../../cli-models/cli-process.js";
+import type { TurnChat } from "../../../runtime/pi/pi-runtime-scope.js";
+import { claudeCodeEnv, claudeCodeSetupToken } from "./cli.js";
 
 /**
  * The CLI adds its own reminders (the date, its token budget) to the newest message of each
@@ -19,6 +21,7 @@ import { privateFolder } from "../../../cli-models/cli-process.js";
  */
 export interface SavedSession {
   id: string;
+  chat: TurnChat;
   /** The CLI's id for its last entry before the reply; the reply and the rest are sent again. */
   resumeAt: string;
   /** The CLI's config dir and working folder, which decide where its session files live. */
@@ -30,8 +33,6 @@ export interface SavedSession {
 /** Kept a little past the prompt cache's longest lifetime, after which a resume saves nothing. */
 const SESSION_IDLE_MS = 70 * 60_000;
 const MAX_SESSIONS = 100;
-/** Session files older than this in Rakazo's project folder were left by an earlier process. */
-const STALE_FILE_MS = 24 * 60 * 60_000;
 
 /** Keyed by a hash of the transcript each session holds. */
 const sessions = new Map<string, SavedSession>();
@@ -82,36 +83,28 @@ export function saveSession(hash: string, session: SavedSession): void {
   }
 }
 
+/** Undefined when the file or folder does not exist, or another cleanup removed it first. */
+function unlessMissing<T>(reading: Promise<T>): Promise<T | undefined> {
+  return reading.catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  });
+}
+
 /** The CLI keeps a session's transcript in `<config dir>/projects/<folder named for its cwd>/`. */
 const projectFolders = new Map<string, string>();
 
 async function findProjectFolder(session: { id: string; configDir: string }) {
   const projects = join(session.configDir, "projects");
-  const entries = await readdir(projects, { withFileTypes: true }).catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  });
-  for (const entry of entries) {
+  const entries = await unlessMissing(readdir(projects, { withFileTypes: true }));
+  for (const entry of entries ?? []) {
     if (!entry.isDirectory()) continue;
     const folder = join(projects, entry.name);
     const found = await stat(join(folder, `${session.id}.jsonl`)).then(
       () => true,
       () => false,
     );
-    if (!found) continue;
-    // The folder belongs to Rakazo's own working folder, so anything old in it is a leftover.
-    for (const file of await readdir(folder)) {
-      const path = join(folder, file);
-      // Another cleanup may have removed it since the listing.
-      const info = await stat(path).catch((error: unknown) => {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-        throw error;
-      });
-      if (info && Date.now() - info.mtimeMs > STALE_FILE_MS) {
-        await rm(path, { recursive: true, force: true });
-      }
-    }
-    return folder;
+    if (found) return folder;
   }
   return undefined;
 }
@@ -139,15 +132,21 @@ export async function entryBefore(session: SessionPlace, entry: string) {
   return undefined;
 }
 
+/** Sessions whose files are not removed yet. The sweep tries those that failed again. */
+const forgotten = new Set<SessionPlace>();
+
 /** Removes a session Rakazo no longer continues, so the CLI's sessions do not pile up. */
 export function forgetSessionFiles(session: SessionPlace): void {
+  forgotten.add(session);
   void bestEffort(
     "Remove a finished Claude Code session",
     (async () => {
       const folder = await sessionFolder(session);
-      if (!folder) return;
-      await rm(join(folder, `${session.id}.jsonl`), { force: true });
-      await rm(join(folder, session.id), { recursive: true, force: true });
+      if (folder) {
+        await rm(join(folder, `${session.id}.jsonl`), { force: true });
+        await rm(join(folder, session.id), { recursive: true, force: true });
+      }
+      forgotten.delete(session);
     })(),
   );
 }
@@ -189,4 +188,59 @@ const CLI_HOME_FOLDER = ".claude";
 export function cliConfigDir(childEnv: Record<string, string>, cwd: string): string {
   const home = childEnv.HOME ?? childEnv.USERPROFILE ?? "";
   return resolve(cwd, childEnv.CLAUDE_CONFIG_DIR ?? join(home, CLI_HOME_FOLDER));
+}
+
+/**
+ * The project folders that hold only Rakazo's sessions. In the operator's own config dir that is
+ * the one the CLI names for Rakazo's working folder; their other projects are never looked into,
+ * and neither is a folder a link leads to.
+ */
+async function rakazoProjectFolders(): Promise<string[]> {
+  const cwd = workingFolder();
+  const own = claudeCodeSetupToken()
+    ? undefined
+    : (await realpath(cwd)).replace(/[^a-zA-Z0-9]/g, "-");
+  const configDir = own ? cliConfigDir(claudeCodeEnv(), cwd) : tokenSessionsFolder();
+  const projects = join(configDir, "projects");
+  const entries = (await unlessMissing(readdir(projects, { withFileTypes: true }))) ?? [];
+  return entries
+    .filter((entry) => entry.isDirectory() && (!own || entry.name === own))
+    .map((entry) => join(projects, entry.name));
+}
+
+/** A file does not say which chat or process it is of, so only its age decides. */
+async function removeOldFiles(folder: string, now: number): Promise<void> {
+  for (const file of (await unlessMissing(readdir(folder))) ?? []) {
+    const path = join(folder, file);
+    const written = (await unlessMissing(stat(path)))?.mtimeMs;
+    if (written !== undefined && now - written > SESSION_IDLE_MS)
+      await rm(path, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Removes the sessions no step will continue: those of a chat that was deleted or had messages
+ * removed since, and those kept too long, whoever left them. `generationsOf` reads the
+ * current generation of the chats that still exist.
+ */
+export async function sweepSessions(
+  generationsOf: (threadIds: string[]) => Promise<Map<string, number>>,
+): Promise<void> {
+  const now = Date.now();
+  for (const session of forgotten) forgetSessionFiles(session);
+  const folders = await bestEffort("Find Claude Code sessions", rakazoProjectFolders());
+  for (const folder of folders ?? [])
+    await bestEffort("Remove old Claude Code sessions", removeOldFiles(folder, now));
+  const held = [...sessions];
+  if (!held.length) return;
+  const generations = await generationsOf([...new Set(held.map(([, { chat }]) => chat.threadId))]);
+  for (const [key, session] of held) {
+    const { threadId, generation } = session.chat;
+    const current = generations.get(threadId) === generation;
+    if (current && now - session.savedAt <= SESSION_IDLE_MS) continue;
+    // A step may have taken it while the chats were read; it is looked at again once put back.
+    if (sessions.get(key) !== session) continue;
+    sessions.delete(key);
+    forgetSessionFiles(session);
+  }
 }
