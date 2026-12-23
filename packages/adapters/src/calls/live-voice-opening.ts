@@ -96,11 +96,14 @@ export async function loadRecentVoiceChat(
   const lines = messages.flatMap(({ role, blocks, authorUserId }) => {
     // Unattributed peer receipts establish visibility but never become caller text.
     if (role === "user" && authorUserId !== userId) return [];
-    const text = blocks
-      .flatMap((b) => (b.kind === "text" ? [b.text] : []))
-      .join("\n")
-      .trim();
-    return text ? [{ role, text: text.slice(0, 800) }] : [];
+    const words = (shared: boolean) =>
+      blocks
+        .flatMap((b) => (b.kind === "text" && Boolean(b.shared) === shared ? [b.text] : []))
+        .join("\n")
+        .trim()
+        .slice(0, 800);
+    const [text, shared] = [words(false), words(true)];
+    return text || shared ? [{ role, text, shared }] : [];
   });
   return recentChatContext(lines.slice(-RECENT_CHAT_MESSAGES));
 }
