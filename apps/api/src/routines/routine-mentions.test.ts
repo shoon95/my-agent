@@ -5,6 +5,7 @@ import { routineActorVisibleWhere, visibleBotWhere } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { ROUTINE_LIST_ORDER } from "./routines.js";
 
 const actor = {
   spaceId: "space-a",
@@ -102,6 +103,7 @@ describe("routine mention batch endpoint", () => {
         spaceId: actor.spaceId,
         AND: [routineActorVisibleWhere(actor.userId)],
       },
+      orderBy: ROUTINE_LIST_ORDER,
     });
     expect(h.findOwners).toHaveBeenCalledOnce();
     expect(body[0].routines[0].runsAs).toEqual({ name: "Riley", isViewer: true });

@@ -332,6 +332,12 @@ export async function routineView(
 }
 
 /** Only a routine's owner changes it; other members may turn it on or off (see routines.update). */
+/** Without an order, a routine moves in the list each time its row is written, as each run does. */
+export const ROUTINE_LIST_ORDER = [
+  { createdAt: "asc" },
+  { id: "asc" },
+] satisfies Prisma.RoutineOrderByWithRelationInput[];
+
 export async function listRoutinesDto(
   deps: RouterDeps,
   actor: Actor,
@@ -340,6 +346,7 @@ export async function listRoutinesDto(
 ) {
   const rows = await deps.prisma.routine.findMany({
     where: { botId, spaceId: actor.spaceId, AND: [routineActorVisibleWhere(actor.userId)] },
+    orderBy: ROUTINE_LIST_ORDER,
   });
   return routineViews(deps, actor, rows, knownBotOwners);
 }
