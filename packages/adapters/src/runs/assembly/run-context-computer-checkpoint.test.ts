@@ -5,6 +5,7 @@ import type * as DbModule from "@rakazo/db";
 import type { PrismaClient } from "@rakazo/db";
 import { loadRunTurnState, retireIntroTurnCheckpoint } from "@rakazo/db";
 import { expect, it, vi } from "vitest";
+import { appendOutsideText, outsideOnlyTargets } from "../../approvals/review-target-sources.js";
 import { namedAgentTools } from "../../runtime/pi/tools/pi-runtime-tools.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
 import { resumingTurnCheckpointCalls } from "../turn/turn-checkpoint.js";
@@ -15,6 +16,7 @@ import {
   saveTurnCheckpoint,
   seedIntroEffectOccurrences,
 } from "./run-context.js";
+import { currentTurnDataPrompt } from "./run-instructions.prompt.js";
 
 const saved = vi.hoisted(() => ({ blob: "" }));
 vi.mock("@rakazo/db", async (importOriginal) => ({
@@ -123,25 +125,26 @@ it.each(["enter_computer_mode", "leave_computer_mode", "leave.computer.mode"])(
   },
 );
 it("still knows which targets only the private notes in the saved prompt named", () => {
+  const data = { mail: ["Hi\nsam@mail.example, or C:\\ned@mail.example"] };
+  const prompt = `Ask ann@mail.example\n\n${currentTurnDataPrompt(JSON.stringify(data))}`;
+  const targets = (outsideText: string) => {
+    const to = ["sam", "ned", "ann", "lee"].map((name) => `${name}@mail.example`);
+    return outsideOnlyTargets({ to }, { ownerWords: ["Ask ann@mail.example"], outsideText });
+  };
   const read = (notesInPrompt?: true) => {
     const blob = JSON.parse(checkpoint("destination.write"));
-    const earlier = { role: "user", content: "Ask lee@old.example", rakazoHistory: true };
-    const notes = { role: "user", content: "Reply. Notes: write to sam@mail.example" };
-    blob.messages.unshift(earlier, notes);
-    const ctx = fixture([tool("destination.write")]);
-    Object.assign(ctx, { deps: { runLease: {} } });
+    const earlier = { role: "user", content: "Ask lee@mail.example", rakazoHistory: true };
+    blob.messages.unshift(earlier, { role: "user", content: prompt });
+    const ctx = Object.assign(fixture([tool("destination.write")]), { deps: { runLease: {} } });
     ctx.state.outsideText = "";
-    restoreTurnCheckpointEffects(
-      ctx,
-      JSON.stringify({ ...blob, readOutside: true, notesInPrompt }),
-      model,
-    );
-    return ctx.state.outsideText;
+    const turn = JSON.stringify({ ...blob, readOutside: true, notesInPrompt });
+    restoreTurnCheckpointEffects(ctx, turn, model);
+    return targets(ctx.state.outsideText);
   };
-  expect(read(true)).toContain("sam@mail.example");
-  expect(read(true)).not.toContain("lee@old.example");
+  expect(read(true)).toEqual(["sam@mail.example", "ned@mail.example"]);
+  expect(read(true)).toEqual(targets(appendOutsideText("", data)));
   // A turn that only read a page carried its own memory there.
-  expect(read()).toBe("");
+  expect(read()).toEqual([]);
 });
 
 it("keeps canonical wire names and saved effect occurrences unchanged", () => {
