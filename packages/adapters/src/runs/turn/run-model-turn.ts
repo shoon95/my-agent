@@ -275,6 +275,7 @@ function modelTurnRequest(
         trigger: turn.capabilities.approvalRedo?.limits ?? run.trigger,
       }),
       memoryRecallOffered: tools.some((tool) => tool.name === "recall_memory"),
+      saveMemoryOffered: tools.some((tool) => tool.name === "save_memory"),
       userComputer,
     })
       .filter((instruction): instruction is string => Boolean(instruction))

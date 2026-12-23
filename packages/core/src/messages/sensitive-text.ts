@@ -48,7 +48,7 @@ const MARKS =
 const CELLS_AND_TAGS = /\||<\/?[a-z][^<>]{0,500}>/gi;
 
 /** Fullwidth digits, the many dashes and markup, one character for one, so positions keep. */
-const plain = (text: string) =>
+export const plainNumbers = (text: string) =>
   text
     .replace(/[０-９：＝]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
     .replace(/[‐-―−－]/g, "-")
@@ -101,10 +101,11 @@ function isCardNumber(digits: string, text: string, before: string): boolean {
   return brand !== "Card" && (grouped || !STARTS_WITH_TIME.test(digits));
 }
 
-/** Dates, lengths, links, placeholders, code and password managers. */
+/** Dates, times, lengths, links, placeholders, code and password managers. */
 const NOT_A_PASSWORD = [
   // The "(" is what is read of "12/22(화)".
   /^(?:\d{1,2}[-~./]\d{1,2}|(?:\d{2}|\d{4})[-./]\d{1,2}[-./]\d{1,2})\(?$/,
+  /^\d{1,2}:\d{2}(?:[-~]\d{1,2}:\d{2})?$/,
   /^(?:https?:|[<[]|\{\{|\$[{(A-Z]|[*•x_.?-]+$)/,
   /^(?:[a-z_$][\w$.]*\(|(?:process|import|os)\.|1password|bitwarden|lastpass|keepass)/i,
 ];
@@ -236,7 +237,7 @@ class Findings {
 export function findSensitiveText(text: string): SensitiveFinding[] {
   const found = new Findings();
   const named = new Map<string, SensitiveKind>();
-  const source = plain(text);
+  const source = plainNumbers(text);
   // Labels are read past table cells and tags, which join like a colon; a link inside a tag is not.
   const labeled = source.replace(CELLS_AND_TAGS, (mark) => "\v".repeat(mark.length));
   for (const { kind, pattern, accept, mask, digits } of RULES) {

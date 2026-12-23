@@ -4921,6 +4921,10 @@ msgstr "Live로 음성으로 앱을 제어하거나, Point and Ask로 화면의 
 msgid "Conversations"
 msgstr "대화"
 
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "What you say in chats is saved there, which may include your health or religion."
+msgstr "대화 내용이 저장돼요. 건강·종교 이야기도 남을 수 있어요."
+
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Conversations, names and searches are sent to store and recall context."
 msgstr "컨텍스트를 저장하고 불러오기 위해 대화, 이름, 검색 내용이 전송됩니다."
