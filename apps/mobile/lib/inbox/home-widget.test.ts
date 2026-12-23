@@ -5,7 +5,7 @@ import * as SecureStore from "expo-secure-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setSelectedSpace } from "../api/api";
 import { loadApiBase } from "../api/api-server";
-import { jsonResponse } from "../api/api-test-helpers";
+import { jsonResponse, rpcErrorResponse } from "../api/api-test-helpers";
 import { clearSessionToken, registerSessionDiskCache, restoreSessionToken } from "../api/session";
 import { loadAppLock, setAppLock } from "../lock/app-lock";
 import { clearQueries, queryClient } from "../query/query";
@@ -160,9 +160,9 @@ describe("위젯 고치기", () => {
     vi.stubGlobal("fetch", async (url: string) =>
       jsonResponse({ json: await server(String(url).split("/rpc/")[1]!) }),
     );
-    setSelectedSpace("space-1");
     await restoreSessionToken("session");
     await loadApiBase();
+    setSelectedSpace("space-1");
     queryClient.clear();
   });
 
@@ -190,30 +190,22 @@ describe("위젯 고치기", () => {
     },
   );
 
-  it.each(["제목을 지운 직후", "저장하는 사이"])(
-    "잠금을 켜며 %s에 앱을 나갔다 와도 제목이 되살아나지 않는다",
-    async (moment) => {
-      phone.lock = "";
-      await loadAppLock();
-      const stop = await start();
-      expect(phone.file?.titles).toBe(true);
-      const leave = () => {
-        phone.cleared = () => {};
-        phone.leave();
-      };
-      if (moment === "제목을 지운 직후") phone.cleared = leave;
-      vi.mocked(SecureStore.setItemAsync).mockImplementationOnce(async () => {
-        if (moment === "저장하는 사이") leave();
-        await flush();
-        expect(phone.file?.titles).toBe(true);
-      });
-      await setAppLock("now");
+  it("잠금을 켜는 사이에 앱을 나갔다 와도 제목이 되살아나지 않는다", async () => {
+    phone.lock = "";
+    await loadAppLock();
+    const stop = await start();
+    expect(phone.file?.titles).toBe(true);
+    phone.cleared = () => phone.leave();
+    vi.mocked(SecureStore.setItemAsync).mockImplementationOnce(async () => {
+      phone.leave();
       await flush();
-      expect(phone.file?.titles).not.toBe(true);
-      await setAppLock("off");
-      stop();
-    },
-  );
+      // 저장한 직후 앱이 꺼지면 이 파일이 그대로 남는다.
+      expect(phone.file?.titles).toBe(false);
+    });
+    await setAppLock("now");
+    await setAppLock("off");
+    stop();
+  });
 
   it("앱을 나갈 때 그사이 끝난 일을 뺀다", async () => {
     const stop = await start();
@@ -247,6 +239,27 @@ describe("위젯 고치기", () => {
       expect(phone.file, `${gap}번째 틈`).toBeNull();
       stop();
     }
+  });
+
+  it("서버가 로그인이나 공간을 거절하면 지우고, 다른 실패와 앞 공간의 늦은 거절에는 그대로 둔다", async () => {
+    const stop = await start();
+    const late = deferred<void>();
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const lost = new Headers(init.headers).get("x-rakazo-space-id") === "space-1";
+      if (lost) await late.promise;
+      return rpcErrorResponse(lost ? 401 : 500, "ERROR", "failed");
+    });
+    phone.leave();
+    await flush();
+    setSelectedSpace("space-2");
+    await flush();
+    late.resolve();
+    await flush();
+    expect(phone.file).toEqual({ titles: true });
+    setSelectedSpace("space-1");
+    await flush();
+    expect(phone.file).toBeNull();
+    stop();
   });
 
   it("다른 계정으로 바꾸면 바로 지우고, 늦게 온 앞 계정의 답은 버린다", async () => {

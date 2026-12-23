@@ -60,10 +60,22 @@ class WidgetStateTest {
   @Test
   fun `알림 통로가 본 작업은 한 번만 세고, 이미 센 봇과 다른 공간의 것은 더하지 않는다`() {
     val state = WidgetState(true, work)
-    val seen = state.withWaiting("space-1", mapOf("run-1" to "coder", "run-2" to "coder", "run-3" to "planner"))
-    assertEquals(setOf("run-1", "bot:planner", "run-2"), seen.work?.waiting)
-    assertEquals(seen, seen.withWaiting("space-1", mapOf("run-2" to "coder")))
-    assertEquals(state, state.withWaiting("space-2", mapOf("run-4" to "coder")))
-    assertEquals(WidgetState(true), WidgetState(true).withWaiting("space-1", mapOf("run-4" to "coder")))
+    val edits = Edits()
+    val runs = mapOf("run-1" to "coder", "run-2" to "coder", "run-3" to "planner", "group-run" to null)
+    val seen = edits.addWaiting(state, "space-1", runs)
+    assertEquals(setOf("run-1", "bot:planner", "run-2", "group-run"), seen?.work?.waiting)
+    assertEquals(seen, edits.addWaiting(seen, "space-1", mapOf("run-2" to "coder")))
+    assertEquals(state, edits.addWaiting(state, "space-2", mapOf("run-4" to "coder")))
+    assertEquals(WidgetState(true), edits.addWaiting(WidgetState(true), "space-1", mapOf("run-4" to "coder")))
+  }
+
+  @Test
+  fun `앱이 서버에 묻는 사이 알림 통로가 본 작업을 앱의 늦은 목록이 지우지 않는다`() {
+    val edits = Edits()
+    val asking = edits.show(null, true)
+    edits.addWaiting(asking, "space-1", mapOf("run-2" to "coder", "run-3" to "planner"))
+    assertEquals(setOf("run-1", "bot:planner", "run-2"), edits.setWork(asking, work)?.work?.waiting)
+    assertEquals(work, edits.setWork(edits.show(asking, true), work)?.work)
+    assertNull(edits.setWork(null, work))
   }
 }

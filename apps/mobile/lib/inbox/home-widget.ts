@@ -1,7 +1,7 @@
 import type { RpcOutput } from "@rakazo/contracts";
-import { isRunWaitingOnUser } from "@rakazo/core";
+import { isRunWaitingOnUser, isUnauthorizedError } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
-import { subscribeSpaceSelection } from "../api/api";
+import { selectedSpaceId, subscribeSpaceSelection } from "../api/api";
 import {
   currentSessionGeneration,
   registerSessionDiskCache,
@@ -70,12 +70,17 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
   await widget.show(getAppLock().state === "off");
   if (!(await widget.placed())) return;
   const at = Date.now();
+  const spaceId = selectedSpaceId();
   // 답을 기다리는 동안 로그인이나 공간이 바뀌면 읽기가 스스로 실패해, 늦은 답이 남지 않는다.
   const [approvals, active, bots] = await Promise.all([
     queryClient.fetchQuery({ ...rpcQuery("runs/approvals"), staleTime: 0 }),
     queryClient.fetchQuery({ ...rpcQuery("runs/list", { filter: "active" }), staleTime: 0 }),
     queryClient.fetchQuery({ ...rpcQuery("bots/list"), staleTime: 0 }),
-  ]);
+  ]).catch(async (error) => {
+    // 이 읽기는 거절당해도 로그아웃시키지 않는다. 로그인이나 공간을 잃은 위젯은 여기서 지운다.
+    if (isUnauthorizedError(error) && spaceId === selectedSpaceId()) await widget.clear();
+    throw error;
+  });
   await widget.setWork(JSON.stringify(widgetWork(approvals.waiting, active.runs, bots, at)));
 }
 

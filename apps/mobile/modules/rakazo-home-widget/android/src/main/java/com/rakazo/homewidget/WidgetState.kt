@@ -33,10 +33,29 @@ internal data class Work(
 internal fun WidgetState.waitingCount(now: Long): Int? =
   work?.takeIf { now - it.at in 0 until DAY }?.let { it.waiting.size + it.more }
 
-/** 알림 통로가 새로 본 작업(작업 번호 → 봇)을 더한다. 앱이 센 적 없는 공간의 것은 더하지 않는다. */
-internal fun WidgetState.withWaiting(spaceId: String, runs: Map<String, String>): WidgetState {
+/** 앱과 알림 통로가 파일을 고치는 방법. */
+internal class Edits {
+  /** 앱이 서버에 묻는 사이 알림 통로가 본 것. 앱의 늦은 목록이 지우지 않게 `setWork`가 다시 더한다. */
+  private var late: (WidgetState) -> WidgetState = { it }
+
+  /** 앱은 이것을 부른 뒤에 서버에 묻는다. */
+  fun show(state: WidgetState?, titles: Boolean): WidgetState {
+    late = { it }
+    return state?.copy(titles = titles) ?: WidgetState(titles)
+  }
+
+  fun setWork(state: WidgetState?, work: Work) = state?.copy(work = work)?.let(late)
+
+  fun addWaiting(state: WidgetState?, spaceId: String, runs: Map<String, String?>): WidgetState? {
+    late = { it.withWaiting(spaceId, runs) }
+    return state?.let(late)
+  }
+}
+
+/** `bot:<봇>`은 둘만의 대화에서 물은 것이라 그룹의 작업과 따로 센다. 앱이 센 적 없는 공간의 것은 더하지 않는다. */
+private fun WidgetState.withWaiting(spaceId: String, runs: Map<String, String?>): WidgetState {
   val work = work?.takeIf { it.spaceId == spaceId } ?: return this
-  val added = runs.filterValues { "bot:$it" !in work.waiting }.keys
+  val added = runs.filterValues { it == null || "bot:$it" !in work.waiting }.keys
   return copy(work = work.copy(waiting = work.waiting + added))
 }
 

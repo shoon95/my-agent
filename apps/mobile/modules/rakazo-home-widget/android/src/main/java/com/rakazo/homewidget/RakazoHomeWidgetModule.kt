@@ -13,13 +13,13 @@ class RakazoHomeWidgetModule : Module() {
     AsyncFunction("placed") { HomeWidget.placed(context) }
 
     AsyncFunction("show") { titles: Boolean ->
-      HomeWidget.update(context) { it?.copy(titles = titles) ?: WidgetState(titles) }
+      HomeWidget.update(context) { show(it, titles) }
     }
 
     // `clear`한 뒤에는 `show`할 때까지 쓰지 않는다.
     AsyncFunction("setWork") { work: String ->
       val next = parseWork(work)
-      HomeWidget.update(context) { it?.copy(work = next) }
+      HomeWidget.update(context) { setWork(it, next) }
     }
 
     AsyncFunction("clear") { HomeWidget.clear(context) }

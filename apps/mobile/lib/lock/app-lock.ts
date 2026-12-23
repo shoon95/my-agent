@@ -135,14 +135,20 @@ export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
   }
   if (choice === "off") await SecureStore.deleteItemAsync(APP_LOCK_KEY);
   else {
-    // 홈 화면 위젯의 일정 제목을 먼저 지운다. 저장한 직후 앱이 꺼져도 잠금을 켠 폰에 남지 않는다.
-    await homeWidget?.clear();
-    await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
+    const before = lock.state === "off" ? "off" : lock.delay;
+    // 잠금부터 켠 것으로 보고 홈 화면 위젯을 지운다. 저장하는 사이 앱을 나가도 위젯이 일정 제목을
+    // 다시 보이지 않아, 저장한 직후 앱이 꺼져도 잠금을 켠 폰에 남지 않는다.
+    dispatch({ type: "set", choice });
+    try {
+      await homeWidget?.clear();
+      await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
+    } catch (error) {
+      dispatch({ type: "set", choice: before });
+      throw error;
+    }
   }
   await cover?.setEnabled(choice !== "off");
   dispatch({ type: "set", choice });
-  // 저장하는 사이 앱을 나갔다 오면 위젯은 잠금이 아직 꺼진 줄 알고 제목을 다시 보인다.
-  if (choice !== "off") await homeWidget?.clear();
   return "ok";
 }
 

@@ -9,13 +9,14 @@ import java.io.File
 /** 앱과 알림 통로가 위젯 파일을 고치는 곳. 고치면 위젯을 바로 다시 그린다. */
 object HomeWidget {
   private const val PROVIDER = "com.rakazo.homewidget.HomeWidgetProvider"
+  private val edits = Edits()
 
   /** 위젯이 홈 화면에 놓여 있는지. */
   fun placed(context: Context): Boolean = ids(context).isNotEmpty()
 
-  /** 앱이 꺼진 동안 새로 나를 기다리는 작업(작업 번호 → 봇)을 더한다. */
-  fun addWaiting(context: Context, spaceId: String, runs: Map<String, String>) =
-    update(context) { it?.withWaiting(spaceId, runs) }
+  /** 앱이 꺼진 동안 새로 나를 기다리는 작업(작업 번호 → 봇, 그룹에서 물었으면 null)을 더한다. */
+  fun addWaiting(context: Context, spaceId: String, runs: Map<String, String?>) =
+    update(context) { addWaiting(it, spaceId, runs) }
 
   /** 로그아웃한 것과 같아진다. 깨진 파일도 지운다. */
   @Synchronized
@@ -25,9 +26,9 @@ object HomeWidget {
   }
 
   @Synchronized
-  internal fun update(context: Context, change: (WidgetState?) -> WidgetState?) {
+  internal fun update(context: Context, change: Edits.(WidgetState?) -> WidgetState?) {
     val before = readState(file(context))
-    val after = change(before)
+    val after = edits.change(before)
     if (after == null || after == before) return
     writeState(file(context), after)
     redraw(context)
