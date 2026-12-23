@@ -1,6 +1,6 @@
 import {
   blocksToAgentHistoryText,
-  containsMeetingTranscript,
+  containsOutsideText,
   HELPER_RESULT_TRIGGER,
   isDeliveryMessage,
 } from "@rakazo/core";
@@ -29,12 +29,10 @@ export function watchedOutsideInput(run: { trigger: string }, prompt: string): b
   );
 }
 
-/** Whether text that wakes a bot is outside content: a webhook's, a watch's, or a transcript. */
+/** Whether text that wakes a bot is outside content: a webhook's, a watch's, a transcript or a share. */
 function wakesWithOutsideText(trigger: string, text: string): boolean {
   return (
-    trigger === "webhook" ||
-    watchedOutsideInput({ trigger }, text) ||
-    containsMeetingTranscript(text)
+    trigger === "webhook" || watchedOutsideInput({ trigger }, text) || containsOutsideText(text)
   );
 }
 
@@ -106,8 +104,9 @@ export async function outsideWakeMessages(
         select: { sourceMessageId: true },
       })
     : [];
-  const outside = delivered.filter(({ id, blocks }) => {
-    const trigger = schedules.some((run) => run.sourceMessageId === id) ? "routine" : "webhook";
+  const outside = received.filter(({ id, blocks }) => {
+    const scheduled = schedules.some((run) => run.sourceMessageId === id);
+    const trigger = !isDeliveryMessage(blocks) ? "user" : scheduled ? "routine" : "webhook";
     return wakesWithOutsideText(trigger, blocksToAgentHistoryText(blocks));
   });
   return new Set([...[...outside, ...elsewhere].map(({ id }) => id), ...guests]);

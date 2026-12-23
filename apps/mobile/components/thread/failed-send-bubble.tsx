@@ -20,6 +20,7 @@ import { showIOSActionSheet } from "../../lib/native/ios-action-sheet";
 import { useMobileTokens } from "../../lib/native/native";
 import type { SendAttempt } from "../../lib/thread/send/thread-feedback";
 import { isMemoryOnlySend } from "../../lib/thread/send/thread-feedback";
+import { SharedText } from "../messages/shared-text";
 import { NativeSymbol } from "../native/native-symbol";
 
 export function FailedSendBubble({
@@ -70,7 +71,11 @@ export function FailedSendBubble({
     if (Platform.OS === "ios" && announceFailure)
       AccessibilityInfo.announceForAccessibility(caption);
   }, [announceFailure, caption]);
-  const messageLabel = [payload.displayText, ...payload.attachments.map(({ name }) => name)]
+  const messageLabel = [
+    payload.displayText,
+    payload.sharedText,
+    ...payload.attachments.map(({ name }) => name),
+  ]
     .filter(Boolean)
     .join(", ");
   const color = failed ? tokens.destructive : tokens.mutedForeground;
@@ -173,6 +178,13 @@ export function FailedSendBubble({
             <Text style={{ color: tokens.chatUserForeground, ...typeScale.body }}>
               {payload.displayText}
             </Text>
+          ) : null}
+          {payload.sharedText ? (
+            <SharedText color={tokens.chatUserForeground}>
+              <Text style={{ color: tokens.chatUserForeground, ...typeScale.body }}>
+                {payload.sharedText}
+              </Text>
+            </SharedText>
           ) : null}
           {payload.attachments.map((attachment) => (
             <FailedAttachmentPreview

@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type { AgentSkillCatalogEntry, RpcPath } from "@rakazo/contracts";
+import { withSharedText } from "@rakazo/contracts";
 import type { ComposerMention, resolveComposerSendPlan } from "@rakazo/core";
 import {
   abortableDelay,
@@ -38,6 +39,8 @@ export function settleComposer(submitted: ComposerSnapshot, current: ComposerSna
 export type SendPayload = {
   originThreadKey: string;
   displayText: string;
+  /** Text shared from another app; `displayText` and `plan` hold only what the person wrote. */
+  sharedText?: string;
   replyPreview: string | null;
   sideThreadId?: string;
   initialBotTarget?: string;
@@ -146,13 +149,15 @@ export async function deliverSend(
     }
     artifactIds.push(id);
   }
+  const { text, sharedFrom } = withSharedText(plan.trimmed, payload.sharedText);
   const deviceKey = groupTarget ? undefined : foregroundCalendarDeviceKey?.();
   const message = {
     ...target,
     ...(payload.sideThreadId && { sideThreadId: payload.sideThreadId }),
     clientNonce: attempt.clientNonce,
     imageHandling: attempt.imageHandling ?? "confirm",
-    text: plan.trimmed || undefined,
+    text: text || undefined,
+    sharedFrom,
     mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
     artifactIds: artifactIds.length ? artifactIds : undefined,
     helperReply: reroutedToGroup ? undefined : payload.helperReply,

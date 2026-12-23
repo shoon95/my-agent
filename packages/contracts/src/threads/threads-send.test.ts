@@ -28,6 +28,24 @@ describe("threads.send input bounds", () => {
   });
 });
 
+describe("threads.send shared text", () => {
+  it("takes where the shared part starts only when the text has one", () => {
+    const routines = { clientNonce: "n", routineIds: ["r"] };
+    for (const [schema, rest] of [
+      [threadSendInput, {}],
+      [threadSendWithRoutinesInput, routines],
+    ] as const) {
+      const valid = (send: object) => schema.safeParse({ botId: "b", ...rest, ...send }).success;
+      expect(valid({ text: "An article.", sharedFrom: 0 })).toBe(true);
+      expect(valid({ text: "Look\n\nAn article.", sharedFrom: 6 })).toBe(true);
+      expect(valid({ text: "Look  ", sharedFrom: 4 })).toBe(false);
+      expect(valid({ text: "Look", sharedFrom: 40 })).toBe(false);
+      expect(valid({ artifactIds: ["a"], sharedFrom: 0 })).toBe(false);
+      expect(valid({ text: "Look", sharedFrom: -1 })).toBe(false);
+    }
+  });
+});
+
 it("refuses a message nonce only the server gives, wherever a client sends one", () => {
   const { answer, followUp, react, send, sendWithRoutines } = appContract.threads;
   const input = { botId: "bot-1", text: "Hi", routineIds: ["routine-1"], runId: "run-1" };

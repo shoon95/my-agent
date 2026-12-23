@@ -537,7 +537,6 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
   useFocusEffect(composer.receivePageReply);
   useIncomingShareImport({
     attachments,
-    composerRef: composer.composerRef,
     focused,
     // 이 대화가 받지 않은 공유는 그대로 남아, 봇의 본 대화를 열 때 들어간다.
     readOnly: readOnly || temporary,
@@ -897,6 +896,8 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
                 />
               ) : undefined
             }
+            sharedText={attachments.sharedText}
+            onRemoveSharedText={() => attachments.setSharedText("")}
             onRemoveAttachment={(id) =>
               attachments.setPendingAttachments((current) =>
                 current.filter((item) => item.id !== id),
@@ -917,9 +918,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
                 text,
                 ...(comment ? { comment } : {}),
               }))}
-              attachmentIds={attachments.activePendingAttachments.map(
-                (attachment) => attachment.id,
-              )}
+              attachmentIds={attachments.draftIds}
               botId={sideThreadId ? undefined : botId}
               sideThreadId={sideThreadId}
               temporary={temporary}

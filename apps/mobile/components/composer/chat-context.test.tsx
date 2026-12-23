@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { imageArtifactUri } from "../../lib/artifacts/artifact-open";
 import { ReplyLine } from "../thread/reply-line";
+import { ThreadComposerDock } from "../thread/thread-composer-dock";
 import { TimeSeparator } from "../thread/time-separator";
 import { ComposerReplyPreview } from "./composer-reply-preview";
 
@@ -17,7 +18,16 @@ vi.mock("../native/native-symbol", () => ({
   NativeSymbol: ({ ios, color, size }: { ios: string; color: string; size: number }) =>
     createElement("i", { "data-symbol": ios, "data-color": color, "data-size": size }),
 }));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: ({ children }: { children?: ReactNode }) => children },
+  useAnimatedStyle: () => ({}),
+}));
+vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({}) }));
+vi.mock("../thread/quote-sheet", () => ({ QuoteSheet: () => null }));
+vi.mock("../thread/thread-edge-fade", () => ({ ThreadEdgeFade: () => null }));
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+  useWindowDimensions: () => ({ height: 852 }),
   View: ({ children }: { children?: ReactNode }) => createElement("div", {}, children),
   Image: ({ source, resizeMode }: { source: { uri: string }; resizeMode: string }) =>
     createElement("img", { src: source.uri, "data-resize": resizeMode }),
@@ -201,4 +211,17 @@ it("shows no quote on a message sent from an open page, but keeps one picked in 
     root.render(<ReplyLine targetId="card" quote="Q3 plan" preview={card} author="Helper" />),
   );
   expect(container.textContent).toBe("Helper: Q3 plan");
+});
+
+it("shows text shared from another app over the composer, with a way to leave it out", () => {
+  const onRemoveSharedText = vi.fn();
+  const props = { replyQuotes: [], attachments: [], onHeight: vi.fn(), onRemoveSharedText };
+  const show = (sharedText: string) =>
+    act(() => root.render(createElement(ThreadComposerDock as never, { ...props, sharedText })));
+  show("An article.");
+  expect(container.textContent).toBe("Shared textAn article.");
+  act(() => container.querySelector("button")?.click());
+  expect(onRemoveSharedText).toHaveBeenCalledOnce();
+  show("");
+  expect(container.textContent).toBe("");
 });

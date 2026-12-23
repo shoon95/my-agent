@@ -33,7 +33,7 @@ import {
   pointSourceBlocks,
   pointSourceNote,
   QUEUE_HOLDING_RUN_STATUSES,
-  runReadsThreadHistory,
+  sharedTextNote,
 } from "@rakazo/core";
 import { messageReplyPreview } from "@rakazo/core/message-quote";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
@@ -73,7 +73,11 @@ import {
   sendRunClientNonce,
 } from "./send-receipt.js";
 import type { ImageAdmissionRun } from "./thread-image-admission.js";
-import { assertThreadImageInput, sendAttachmentBlocks } from "./thread-image-admission.js";
+import {
+  answerSteersRun,
+  assertThreadImageInput,
+  sendAttachmentBlocks,
+} from "./thread-image-admission.js";
 
 import type { MentionTargetInput, ThreadTarget } from "./thread-target.js";
 import {
@@ -84,20 +88,6 @@ import {
 } from "./thread-target.js";
 
 const STEERABLE_RUN_STATUSES = new Set<string>(QUEUE_HOLDING_RUN_STATUSES);
-/**
- * An answer steers the waiting run it resumes when the model must see its image, or when the run
- * reads no thread history and would otherwise never get the attachment.
- */
-function answerSteersRun(
-  run: { trigger?: string | null },
-  attachments: MessageBlock[],
-  imageHandling: "confirm" | "file" | undefined,
-) {
-  return (
-    (imageHandling === "confirm" && attachments.some((block) => block.kind === "image")) ||
-    (attachments.length > 0 && !runReadsThreadHistory(run.trigger))
-  );
-}
 
 type ChatTurn = Parameters<typeof chatTurnTrigger>[0] & { status: string };
 
@@ -244,7 +234,9 @@ export async function sendThreadMessage(
   actor: Actor,
   target: ThreadTarget,
   input: {
+    /** What the person wrote themselves; what they shared from another app is `sharedText`. */
     text?: string;
+    sharedText?: string;
     meetingTranscript?: string;
     artifactIds?: string[];
     imageHandling?: "confirm" | "file";
@@ -293,6 +285,7 @@ export async function sendThreadMessage(
   if (target.kind === "bot" && input.artifactIds?.length && isTemporaryChat(target.bot.thread))
     throw new ClientError("BAD_REQUEST", "Temporary chats don't take files.");
 
+  const shared = input.sharedText && sharedTextNote(input.sharedText);
   // The person's words as saved: with picked quotes, their comments lead the text.
   let text = input.text;
   const commit = () =>
@@ -307,7 +300,7 @@ export async function sendThreadMessage(
             target.threadId,
             input.replyQuotes,
             input.text,
-            Boolean(input.artifactIds?.length || sourceBlocks.length),
+            Boolean(input.artifactIds?.length || sourceBlocks.length || input.sharedText),
           )
         : undefined;
       const replyToMessageIdInput = picked
@@ -470,6 +463,7 @@ export async function sendThreadMessage(
           ...buildUserMessageBlocks(
             text,
             sendAttachmentBlocks(attachmentBlocks, artifacts, input.imageHandling),
+            input.sharedText,
           ),
         ];
         const message = await createThreadMessageInTransaction(tx, {
@@ -523,7 +517,7 @@ export async function sendThreadMessage(
           if (!primary) throw new IsolationError();
           await tx.message.update({ where: { id: message.id }, data: { runId: primary.id } });
           const steered = answered.filter((run) =>
-            answerSteersRun(run, [...sourceBlocks, ...attachmentBlocks], input.imageHandling),
+            answerSteersRun(run, blocks, input.imageHandling),
           );
           for (const run of steered) {
             await tx.steeringMessage.create({
@@ -616,7 +610,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             userId: actor.userId,
             prompt: buildSendPrompt(
-              [...sourceBlocks.map(pointSourceNote), picked ? picked.ownText : input.text]
+              [...sourceBlocks.map(pointSourceNote), picked ? picked.ownText : input.text, shared]
                 .filter(Boolean)
                 .join("\n\n"),
               artifacts,
@@ -738,6 +732,7 @@ export async function sendThreadMessage(
       const blocks = buildUserMessageBlocks(
         text,
         sendAttachmentBlocks(attachmentBlocks, artifacts, input.imageHandling),
+        input.sharedText,
       );
       const message = await createThreadMessageInTransaction(tx, {
         threadId: target.threadId,
@@ -847,7 +842,7 @@ export async function sendThreadMessage(
         const answered = answeredByBotId.get(botId);
         if (answered) {
           const steered = answered.filter((run) =>
-            answerSteersRun(run, attachmentBlocks, input.imageHandling),
+            answerSteersRun(run, blocks, input.imageHandling),
           );
           for (const run of steered) {
             await tx.steeringMessage.create({
@@ -886,7 +881,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             userId: actor.userId,
             prompt: buildSendPrompt(
-              picked ? picked.ownText : input.text,
+              [picked ? picked.ownText : input.text, shared].filter(Boolean).join("\n\n"),
               artifacts,
               connectorNames,
             ),
@@ -985,7 +980,7 @@ export async function sendThreadMessage(
       threadId: target.threadId,
       authorUserId: actor.userId,
       messageId: committed.message.id,
-      text: text?.trim() ?? "",
+      text: text?.trim() || input.sharedText || "",
     }).catch((error) => getLogger().error("member message notification", error));
   }
   if (releaseTakeover && !input.meetingTranscript && !input.helperReply) {

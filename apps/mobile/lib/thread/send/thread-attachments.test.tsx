@@ -36,6 +36,11 @@ vi.mock("../../composer/use-file-drop", () => ({
     fileDrop.onDrop = onDrop;
   },
 }));
+const drafts = vi.hoisted(() => new Map<string, string>());
+vi.mock("../../composer/composer-draft", () => ({
+  readComposerDraft: (scope?: object) => ({ text: drafts.get(JSON.stringify(scope)) ?? "" }),
+  writeComposerDraft: (scope: object, text: string) => drafts.set(JSON.stringify(scope), text),
+}));
 vi.mock("../../composer/incoming-share", () => ({
   isIncomingShareCurrent: vi.fn(() => true),
   releaseIncomingShareFiles: vi.fn(),
@@ -95,7 +100,6 @@ function ImportProbe({
   });
   useIncomingShareImport({
     attachments,
-    composerRef: { current: null },
     focused,
     readOnly,
     threadKey: botId,
@@ -361,6 +365,35 @@ it("checks for a share when the already mounted chat regains focus", () => {
   expect(takeIncomingShare).not.toHaveBeenCalled();
   act(() => root.render(<ImportProbe botId="bot-share-focus" />));
   expect(takeIncomingShare).toHaveBeenCalledExactlyOnceWith("bot-share-focus");
+});
+
+it("keeps shared text apart from the typed draft, for its chat, until it is removed", async () => {
+  const shareText = (text: string) => {
+    const share = { text, files: [], arrivedAt: Date.now(), generation: 1 };
+    vi.mocked(takeIncomingShare).mockReturnValueOnce(share);
+    const read = { attachments: [], skipped: [], failedFiles: [], sources: [] };
+    vi.mocked(readSharedFiles).mockResolvedValueOnce(read);
+  };
+  shareText("An article.");
+  await act(async () => mount(<ImportProbe botId="bot-words" />));
+  expect(attachments.sharedText).toBe("An article.");
+  // It counts as part of the draft, and what the person typed is left alone.
+  expect(attachments.draftIds).toEqual(["An article."]);
+  const typed = { apiBase: "https://example.test", userId: "user-1", threadKey: "bot-words" };
+  expect(drafts.has(JSON.stringify(typed))).toBe(false);
+  await act(async () => root.render(<ImportProbe botId="bot-other" />));
+  expect(attachments.sharedText).toBe("");
+  unmount();
+
+  // Shared again after the app was closed: both are waiting, and removing leaves nothing.
+  shareText("Another.");
+  await act(async () => mount(<ImportProbe botId="bot-words" />));
+  expect(attachments.sharedText).toBe("An article.\n\nAnother.");
+  act(() => attachments.setSharedText(""));
+  expect(attachments.sharedText).toBe("");
+  unmount();
+  await act(async () => mount(<ImportProbe botId="bot-words" />));
+  expect(attachments.sharedText).toBe("");
 });
 
 it("holds a share import to the attachment limit when a picker opened before it settles first", async () => {

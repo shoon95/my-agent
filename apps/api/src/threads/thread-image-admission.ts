@@ -22,7 +22,11 @@ import {
 } from "@rakazo/adapters";
 import type { Actor, MessageBlock } from "@rakazo/contracts";
 import { OPENAI_COMPATIBLE_PROVIDER_ID } from "@rakazo/contracts";
-import { MODEL_IMAGE_INPUT_ERROR, MODEL_IMAGE_INPUT_UNKNOWN } from "@rakazo/core";
+import {
+  MODEL_IMAGE_INPUT_ERROR,
+  MODEL_IMAGE_INPUT_UNKNOWN,
+  runReadsThreadHistory,
+} from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { appliedModelRole, findModelCredential, findModelCredentialById } from "@rakazo/db";
 
@@ -228,4 +232,20 @@ export function sendAttachmentBlocks(
       };
     return handling === "confirm" ? { ...block, imageHandling: "confirm" } : block;
   });
+}
+
+/**
+ * An answer steers the waiting run it resumes when the model must see its image, or when the run
+ * reads no thread history and would otherwise get only the words, not what came with them.
+ */
+export function answerSteersRun(
+  run: { trigger?: string | null },
+  blocks: MessageBlock[],
+  imageHandling: "confirm" | "file" | undefined,
+) {
+  const attachments = blocks.filter((block) => block.kind !== "text" || block.shared);
+  return (
+    (imageHandling === "confirm" && attachments.some((block) => block.kind === "image")) ||
+    (attachments.length > 0 && !runReadsThreadHistory(run.trigger))
+  );
 }

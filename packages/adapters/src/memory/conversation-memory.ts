@@ -6,6 +6,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { memoryRetainTurnJob } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
+import { sharedTextNote } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import {
   effectiveMemoryScope,
@@ -138,7 +139,7 @@ function receivedBotMessage(blocks: MessageBlock[]): ReceivedBotMessage | undefi
 
 /**
  * Step and page ids, approval drafts and secret cards are not conversation. A message another bot
- * sent this bot is that bot's words.
+ * sent this bot is that bot's words, and text the person shared is marked as someone else's.
  */
 function conversationText(message: { id: string; blocks: unknown }): {
   content: string;
@@ -154,8 +155,12 @@ function conversationText(message: { id: string; blocks: unknown }): {
   const sent = list.flatMap((block) =>
     block.kind === "bot_message_sent" ? [`[to ${block.toBotName}] ${block.text.trim()}`] : [],
   );
+  const said = list.filter((block) => block.kind !== "text" || !block.shared);
+  const shared = list.flatMap((block) =>
+    block.kind === "text" && block.shared ? [sharedTextNote(block.text)] : [],
+  );
   return {
-    content: [(foldedReply ?? messageBlocksText(list)).trim(), ...sent]
+    content: [(foldedReply ?? messageBlocksText(said)).trim(), ...shared, ...sent]
       .filter(Boolean)
       .join("\n\n"),
   };
