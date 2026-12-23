@@ -1311,6 +1311,10 @@ msgstr "A link from a bot can lead somewhere other than it shows."
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "A model approves routine actions and asks you about the rest."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "A nationwide number like this one may not connect from abroad."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "A product restock or price"
@@ -2091,6 +2095,11 @@ msgstr "Allow access"
 msgid "Allow all current and future tools"
 msgstr "Allow all current and future tools"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "Allow Archive bot ({0})?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Allow clicks and typing."
@@ -2181,6 +2190,10 @@ msgstr "Allow Rakazo to use Speech Recognition and the microphone in System Sett
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Allow Send email → {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "Allow sharing a screenshot of the bot's full display in this chat?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3470,6 +3483,10 @@ msgstr "Calls"
 msgid "Calls need transcription"
 msgstr "Calls need transcription"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "Calls South Korea. International rates may apply."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Calls, dictation, and replies read aloud."
@@ -3605,6 +3622,7 @@ msgstr "Can't read images"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -5060,6 +5078,7 @@ msgstr "Copied, open again"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6224,6 +6243,7 @@ msgid "Could not reject this bot"
 msgstr "Could not reject this bot"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -7557,6 +7577,7 @@ msgstr "Default scope"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7776,6 +7797,7 @@ msgid "deleted"
 msgstr "deleted"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7796,6 +7818,10 @@ msgstr "Deleted bot"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Deleted routine \"{name}\""
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -17578,6 +17604,10 @@ msgstr "Tell me when the listed product's price is at or below my target price. 
 msgid "Template"
 msgstr "Template"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Temporary chat"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Terms"
@@ -18022,6 +18052,10 @@ msgstr "This can't be undone."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "This cannot be undone."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "This chat was deleted or is no longer available."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -18812,6 +18846,15 @@ msgstr "Type {name} to confirm"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "Type a request"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "Type this on {0}?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "Type this on the page?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

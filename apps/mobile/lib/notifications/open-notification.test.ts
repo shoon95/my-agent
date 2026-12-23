@@ -21,7 +21,7 @@ vi.mock("../api/session", () => ({
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { currentSessionGeneration, snapshotSessionToken } from "../api/session";
-import { threadRouteId } from "./notification-open";
+import { onNotificationThreadOpened, threadRouteId } from "./notification-open";
 import { openNotificationResponse as openResponse } from "./open-notification";
 
 type SessionSnapshot = Awaited<ReturnType<typeof snapshotSessionToken>>;
@@ -121,6 +121,28 @@ describe("opening a notification tap", () => {
           routes: [inbox, { name: "thread", params: { botId: "bot-1", threadId: "thread-1" } }],
         }),
       }),
+    );
+  });
+
+  it("본 대화를 보던 중 곁가지의 알림을 누르면 본 대화를 다시 쓰지 않고 곁가지를 연다", async () => {
+    vi.mocked(snapshotSessionToken).mockResolvedValue(signedIn);
+    const inbox = { name: "index", key: "inbox" };
+    navigation.getRootState.mockReturnValue(
+      rootWithChatStack([inbox, { name: "thread", key: "main-chat", params: { botId: "bot-1" } }]),
+    );
+    const opened = vi.fn();
+    const stop = onNotificationThreadOpened(opened);
+    const params = { botId: "bot-1", sideThreadId: "side-1", threadId: "side-1" };
+
+    await expect(openNotificationResponse(tap("tap-side-chat", params))).resolves.toBe(true);
+    stop();
+
+    expect(navigation.dispatch.mock.calls[0]?.[0].payload.routes).toEqual([
+      inbox,
+      { name: "thread", params },
+    ]);
+    expect(opened).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ botId: "bot-1", sideThreadId: "side-1" }),
     );
   });
 

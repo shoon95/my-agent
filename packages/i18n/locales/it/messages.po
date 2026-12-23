@@ -1302,6 +1302,10 @@ msgstr "Un link inviato da un bot può portare altrove rispetto a quanto mostra.
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "Un modello approva le azioni di routine e ti chiede conferma per il resto."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "I numeri nazionali come questo potrebbero non essere raggiungibili dall’estero."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "Il riassortimento o il prezzo di un prodotto"
@@ -2082,6 +2086,11 @@ msgstr "Consenti l'accesso"
 msgid "Allow all current and future tools"
 msgstr "Consenti tutti gli strumenti attuali e futuri"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "Archiviare il bot “{0}” senza eliminarlo?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Consenti clic e digitazione."
@@ -2172,6 +2181,10 @@ msgstr "Consenti a Rakazo di utilizzare il riconoscimento vocale e il microfono 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Inviare un'email a “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "Condividere in questa chat uno screenshot dell’intero schermo del computer del bot?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3461,6 +3474,10 @@ msgstr "Chiamate"
 msgid "Calls need transcription"
 msgstr "Le chiamate richiedono la trascrizione"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "La chiamata è diretta in Corea del Sud. Potrebbero applicarsi tariffe internazionali."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Chiamate, dettatura e risposte lette ad alta voce."
@@ -3590,6 +3607,7 @@ msgstr "Non può leggere le immagini"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -5039,6 +5057,7 @@ msgstr "Copiato, apri di nuovo"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6202,6 +6221,7 @@ msgid "Could not reject this bot"
 msgstr "Impossibile rifiutare questo bot"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -7530,6 +7550,7 @@ msgstr "Ambito predefinito"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7749,6 +7770,7 @@ msgid "deleted"
 msgstr "eliminato"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7769,6 +7791,10 @@ msgstr "Bot eliminato"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Routine \"{name}\" eliminata"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "L'eliminazione di questa chat non può essere annullata. Ciò che è stato inviato al modello del bot e ai servizi web può restare lì secondo le loro regole. Un backup del server conserva la chat finché quel backup non viene eliminato. L'utilizzo e i nomi degli strumenti usati vengono conservati senza il contenuto della chat."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -17530,6 +17556,10 @@ msgstr "Avvisami quando il prezzo del prodotto elencato è pari o inferiore al m
 msgid "Template"
 msgstr "Modello"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Chat temporanea"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Termini"
@@ -17970,6 +18000,10 @@ msgstr "Questa azione non può essere annullata."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Questa azione non può essere annullata."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Questa chat è stata eliminata o non è più disponibile."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -18758,6 +18792,15 @@ msgstr "Digita {name} per confermare"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "Scrivi una richiesta"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "Inserire questi dati su “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "Inserire questi dati in questa pagina?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

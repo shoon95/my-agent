@@ -1311,6 +1311,10 @@ msgstr "봇이 보낸 링크는 표시된 주소와 다른 곳으로 연결될 �
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "모델이 일상적인 작업은 승인하고 나머지는 사용자에게 묻습니다."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "이런 전국 대표 번호는 해외에서 걸면 연결되지 않을 수 있어요."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "상품 재입고 또는 가격"
@@ -2091,6 +2095,11 @@ msgstr "액세스 허용"
 msgid "Allow all current and future tools"
 msgstr "현재 및 향후 모든 도구 허용"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "‎“{0}” 봇을 지우지 않고 보관할까요?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "클릭과 입력을 허용합니다."
@@ -2181,6 +2190,10 @@ msgstr "시스템 설정에서 Rakazo가 음성 인식과 마이크를 사용하
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "“{0}”에게 메일을 보낼까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "봇 컴퓨터의 전체 화면을 찍어 이 대화에 올릴까요?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3470,6 +3483,10 @@ msgstr "호출"
 msgid "Calls need transcription"
 msgstr "통화에는 텍스트 변환이 필요합니다"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "한국으로 거는 전화예요. 국제 전화 요금이 나올 수 있어요."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "통화, 받아쓰기, 답장 소리 내어 읽기."
@@ -3605,6 +3622,7 @@ msgstr "이미지를 읽을 수 없음"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -5060,6 +5078,7 @@ msgstr "복사됨, 다시 열기"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6224,6 +6243,7 @@ msgid "Could not reject this bot"
 msgstr "이 봇을 거부할 수 없습니다"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -7557,6 +7577,7 @@ msgstr "기본 기억 범위"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7776,6 +7797,7 @@ msgid "deleted"
 msgstr "삭제됨"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7796,6 +7818,10 @@ msgstr "삭제된 봇"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "\"{name}\" 자동 실행을 삭제했습니다"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "지우면 되돌릴 수 없어요. 봇이 쓴 모델과 웹 서비스로 보낸 글은 그 회사 규칙에 따라 남을 수 있어요. 서버를 백업했다면 그 백업이 지워질 때까지 남아요. 사용량과 쓴 도구의 이름은 대화 내용 없이 남아요."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -17578,6 +17604,10 @@ msgstr "위 상품의 가격이 기준 가격 이하가 되면 알려 주세요.
 msgid "Template"
 msgstr "템플릿"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "임시 대화"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "약관"
@@ -18022,6 +18052,10 @@ msgstr "되돌릴 수 없습니다."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "이 작업은 되돌릴 수 없습니다."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "지웠거나 더는 볼 수 없는 대화예요."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -18812,6 +18846,15 @@ msgstr "확인하려면 {name}을(를) 입력하세요"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "요청 입력"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "“{0}” 사이트에 이 내용을 입력할까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "이 페이지에 이 내용을 입력할까요?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

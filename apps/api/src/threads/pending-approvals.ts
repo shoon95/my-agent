@@ -42,7 +42,10 @@ function cardChat(run: CardRun) {
   return run.trigger === BACKGROUND_HELPER_TRIGGER ? run.sourceMessage?.thread : run.thread;
 }
 
-/** The one-to-one chats this member can open: `resolveThreadTarget` finds the same ones. */
+/**
+ * The one-to-one chats this member can open: `resolveThreadTarget` finds the same ones.
+ * 임시 대화는 뺀다. 그 카드는 그 대화 안에서만 보이고 답한다.
+ */
 function openBotChatWhere(userId: string): Prisma.ThreadWhereInput {
   const main: Prisma.ThreadWhereInput = {
     OR: [
@@ -50,7 +53,8 @@ function openBotChatWhere(userId: string): Prisma.ThreadWhereInput {
       { memberUserId: userId, memberBot: { conversationMode: "private" } },
     ],
   };
-  return { OR: [main, { memberUserId: userId, sideChatOfMessage: { thread: main } }] };
+  const side = { memberUserId: userId, temporaryUntil: null, sideChatOfMessage: { thread: main } };
+  return { OR: [main, side] };
 }
 
 /**

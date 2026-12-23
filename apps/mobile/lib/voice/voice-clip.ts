@@ -176,11 +176,19 @@ export async function transcribeClip(
   requestContext: ApiRequestContext,
   {
     callId,
+    threadId,
     autoLanguage = false,
     spoken,
     prompt = true,
     // `spoken` is the clip's language when it is not the app's.
-  }: { callId?: string; autoLanguage?: boolean; spoken?: string; prompt?: boolean } = {},
+  }: {
+    callId?: string;
+    /** The side chat being dictated into, so the server can refuse a temporary one. */
+    threadId?: string;
+    autoLanguage?: boolean;
+    spoken?: string;
+    prompt?: boolean;
+  } = {},
 ): Promise<string> {
   await ensureVoiceConsent(requestContext, undefined, signal, prompt);
   const { apiBase, headers } = requestContext;
@@ -196,6 +204,7 @@ export async function transcribeClip(
         audioBase64: clip.base64,
         mimeType: clip.mimeType,
         language,
+        threadId,
         callId,
       }),
       signal,
