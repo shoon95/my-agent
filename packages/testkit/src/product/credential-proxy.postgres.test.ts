@@ -84,6 +84,7 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
   let handles: Awaited<ReturnType<typeof createApp>>;
   let db: Awaited<ReturnType<typeof createApp>>["prisma"];
   let dataDir = "";
+  const cookies = new Map<string, string>();
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
   beforeAll(async () => {
@@ -378,8 +379,24 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
     await runAsSystem("background job run.continue", () =>
       handles.executor.continueRun(run.id, "test-worker"),
     );
+    // The connection's own words came from outside, so connecting again in that chat asks first.
+    const answered = new Set<string>();
     await vi.waitFor(
       async () => {
+        const card = await db.message.findFirst({
+          where: { runId: run.id, role: "bot" },
+          orderBy: { seq: "desc" },
+        });
+        const asks = JSON.stringify(card?.blocks ?? "").includes("Allow Connect credential proxy?");
+        if (card && asks && !answered.has(card.id)) {
+          answered.add(card.id);
+          await rpc(cookies.get(me.userId)!, "threads/answer", {
+            botId,
+            runId: run.id,
+            messageId: card.id,
+            answer: "allow",
+          });
+        }
         expect(await db.run.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({
           status: "completed",
           error: null,
@@ -407,6 +424,7 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
     expect(token).toBeTruthy();
     const cookie = `better-auth.session_token=${token}`;
     const me = await rpc<{ userId: string; spaceId: string }>(cookie, "me");
+    cookies.set(me.userId, cookie);
     const bot = await rpc<{ id: string }>(cookie, "bots/create", {
       name: "Researcher",
       title: "",
