@@ -1,3 +1,4 @@
+import { allowedTogether } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { composioOutgoingDraft } from "../providers/integration/composio/composio-batch.js";
 import {
@@ -51,6 +52,19 @@ describe("buildApprovalAskBlock", () => {
       detail: expect.stringMatching(/^Personal notes\ntools\.notes\.writeNote\n/),
       actions: [{ id: "allow" }, { id: "always" }, { id: "deny" }],
     });
+  });
+
+  it("builds a cut or redacted card so that it is allowed only on its own", () => {
+    const together = (args: Record<string, unknown>, secrets: string[] = []) => {
+      const block = buildApprovalAskBlock("effect", "create_reminder", args, secrets);
+      return (
+        block.kind === "ask" && allowedTogether({ kind: "create_reminder", request: args }, block)
+      );
+    };
+    expect(together({ title: "Milk", notes: "Two bottles" })).toBe(true);
+    expect(together({ title: "Milk", notes: "x".repeat(4_000) })).toBe(false);
+    expect(together({ title: "x".repeat(600) })).toBe(false);
+    expect(together({ title: "Milk", notes: "token-secret" }, ["token-secret"])).toBe(false);
   });
 
   it("binds the approval to its effect and redacts secrets", () => {

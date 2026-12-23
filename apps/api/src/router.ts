@@ -248,6 +248,8 @@ export interface RouterDeps {
     deviceFlowKey?: string;
     /** Signs computer sign-in state, so only the person who started one can finish it. */
     computerSignInKey?: string;
+    /** Keys the digest that names an approval card's content. */
+    approvalCardKey: string;
     mcpStdioEnabled?: boolean;
     mcpStdioAllowedCommands?: string[];
   };
@@ -341,6 +343,7 @@ export function routerEnv(env: AppEnv): RouterDeps["env"] {
       .update("computer-sign-in-state")
       .digest("hex"),
     deviceFlowKey: createHmac("sha256", env.authSecret).update("mcp-device-flow").digest("hex"),
+    approvalCardKey: createHmac("sha256", env.authSecret).update("approval-card").digest("hex"),
     mcpStdioEnabled: env.mcpStdioEnabled,
     mcpStdioAllowedCommands: env.mcpStdioAllowedCommands,
   };

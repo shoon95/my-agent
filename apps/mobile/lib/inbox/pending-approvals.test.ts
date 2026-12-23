@@ -1,4 +1,4 @@
-import type { PendingApproval } from "@rakazo/contracts";
+import type { WaitingApproval } from "@rakazo/contracts";
 import { CARD_NOT_WAITING_ERROR } from "@rakazo/core";
 import { errorText } from "@rakazo/i18n/user-error";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ import {
   pendingApprovalHref,
 } from "./pending-approvals";
 
-const card = (id: string, chat: PendingApproval["chat"] = { kind: "bot" }) =>
+const card = (id: string, chat: WaitingApproval["chat"] = { kind: "bot" }) =>
   ({
     bot: { id: "bot-1", name: "Worker", color: "#111111" },
     chat,
@@ -30,8 +30,8 @@ const card = (id: string, chat: PendingApproval["chat"] = { kind: "bot" }) =>
       runId: `run-${id}`,
       blocks: [{ kind: "ask", text: "Send it?", approvalEffectId: `effect-${id}` }],
     },
-  }) as PendingApproval;
-const lists = (waiting: PendingApproval[], expired: PendingApproval[] = [], more = 0) => ({
+  }) as WaitingApproval;
+const lists = (waiting: WaitingApproval[], expired: WaitingApproval[] = [], more = 0) => ({
   waiting: { cards: waiting, more },
   expired: { cards: expired, more: 0 },
 });
@@ -55,7 +55,7 @@ it("counts only what waits, and says when only missed ones are left", () => {
 
 const side = { sideThreadId: "side-1" };
 const room = { externalConversationId: "room-1" };
-it.each<[PendingApproval["chat"], object, string?]>([
+it.each<[WaitingApproval["chat"], object, string?]>([
   [{ kind: "bot" }, { botId: "bot-1" }, "/thread"],
   [{ kind: "bot", ...side }, { botId: "bot-1", ...side }, "/thread"],
   [{ kind: "group", groupId: "group-1", name: "Ops" }, { groupId: "group-1" }, "/group-thread"],

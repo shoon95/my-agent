@@ -1,16 +1,17 @@
-import type { Actor, PendingApproval, PendingApprovalList } from "@rakazo/contracts";
+import type { Actor, PendingApproval, PendingApprovals } from "@rakazo/contracts";
 import {
   APPROVAL_REDO_NONCE_PREFIX,
   GROUP_MEMBER_MIN,
+  PENDING_APPROVALS_MAX,
   resolveBotAvatarSet,
 } from "@rakazo/contracts";
 import { approvalRedoState, BACKGROUND_HELPER_TRIGGER, isApprovalAskBlock } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import { safeIsSpaceOwner, visibleBotWhere } from "@rakazo/db";
+import type { ApprovalCardDeps } from "./approvals-together.js";
+import { forAnsweringTogether } from "./approvals-together.js";
 import { toThreadMessages } from "./thread-message-pages.js";
 
-/** Cards each list holds; the rest are only counted. */
-const LIST_LIMIT = 50;
 /** How long an approval nobody answered in time stays listed. */
 const EXPIRED_LISTED_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -58,9 +59,10 @@ function openBotChatWhere(userId: string): Prisma.ThreadWhereInput {
  * are listed, nor any in a chat the member cannot open.
  */
 export async function listPendingApprovals(
-  prisma: PrismaClient,
+  deps: ApprovalCardDeps,
   actor: Actor,
-): Promise<{ waiting: PendingApprovalList; expired: PendingApprovalList }> {
+): Promise<PendingApprovals> {
+  const { prisma } = deps;
   const { spaceId, userId } = actor;
   const since = new Date(Date.now() - EXPIRED_LISTED_MS);
   const bot = {
@@ -101,7 +103,7 @@ export async function listPendingApprovals(
     // A linked team chat has no "Do it again".
     run: { userId, bot, thread: chat },
   };
-  const take = LIST_LIMIT + 1;
+  const take = PENDING_APPROVALS_MAX + 1;
   const [waiting, expired] = await Promise.all([
     prisma.run.findMany({
       where: waits,
@@ -118,18 +120,24 @@ export async function listPendingApprovals(
   ]);
   return {
     waiting: {
-      cards: await loadCards(
-        prisma,
-        waiting.slice(0, LIST_LIMIT).map((run) => ({ run })),
+      cards: await forAnsweringTogether(
+        deps,
+        await loadCards(
+          prisma,
+          waiting.slice(0, PENDING_APPROVALS_MAX).map((run) => ({ run })),
+        ),
       ),
-      more: waiting.length < take ? 0 : (await prisma.run.count({ where: waits })) - LIST_LIMIT,
+      more:
+        waiting.length < take
+          ? 0
+          : (await prisma.run.count({ where: waits })) - PENDING_APPROVALS_MAX,
     },
     expired: {
-      cards: await loadCards(prisma, expired.slice(0, LIST_LIMIT), userId),
+      cards: await loadCards(prisma, expired.slice(0, PENDING_APPROVALS_MAX), userId),
       more:
         expired.length < take
           ? 0
-          : (await prisma.externalEffect.count({ where: missed })) - LIST_LIMIT,
+          : (await prisma.externalEffect.count({ where: missed })) - PENDING_APPROVALS_MAX,
     },
   };
 }

@@ -140,6 +140,14 @@ function resumePrompt(
     .join("\n\n");
 }
 
+/** The stored call an approval card asks about; allowing the card runs it as stored. */
+export interface ApprovalCall {
+  id: string;
+  kind: string;
+  request: Prisma.JsonValue;
+  batchActions: Prisma.JsonValue;
+}
+
 export interface AnswerRunInput {
   approvalEffectId?: string;
   /** A composer message already accepted in this transaction, never client-supplied. */
@@ -162,6 +170,8 @@ export interface AnswerRunInput {
   dismiss?: boolean;
   /** Ends an approval card nobody answered in time, as a deny the run is told expired. */
   expired?: boolean;
+  /** Sees the waiting card, with an approval's call, under the lock that settles it; may throw. */
+  inspect?: (card: Extract<MessageBlock, { kind: "ask" }>, call?: ApprovalCall) => void;
 }
 
 /** What a call whose approval card expired unanswered returns to the bot. */
@@ -276,6 +286,7 @@ async function commitAnswerRunInput(
   const { entry: pendingAskEntry, ask: pendingAsk } = found;
   const approvalAsk = isApprovalAskBlock(pendingAsk);
   const secretAsk = isSecretAskBlock(pendingAsk);
+  if (!approvalAsk) input.inspect?.(pendingAsk);
   const callId = callIdFromClientNonce(input.clientNonce);
   // Another client may have answered the previous question while this answer was in flight.
   if (callId && (approvalAsk || secretAsk)) return null;
@@ -316,12 +327,7 @@ async function commitAnswerRunInput(
   if (input.remember !== undefined && !loginAsk) return null;
   if (secretAsk && input.answer.length > BOT_SECRET_VALUE_MAX_LENGTH)
     throw new AnswerTooLongError();
-  let approvalEffect: {
-    id: string;
-    kind: string;
-    request: Prisma.JsonValue;
-    batchActions: Prisma.JsonValue;
-  } | null = null;
+  let approvalEffect: ApprovalCall | null = null;
   let editedInstructions: string | undefined;
   let editedDraft: ReturnType<typeof editOutgoingDraft>;
   let approvalAnswer = input.answer;
@@ -358,6 +364,7 @@ async function commitAnswerRunInput(
       },
     });
     if (!approvalEffect) return null;
+    input.inspect?.(pendingAsk, approvalEffect);
     if (pendingAsk.outgoingDraft && approvalAnswer === "allow") {
       editedDraft = editOutgoingDraft(approvalEffect, pendingAsk.outgoingDraft, input.answer);
       if (!editedDraft) return null;
