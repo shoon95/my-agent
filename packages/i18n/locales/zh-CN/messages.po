@@ -171,6 +171,11 @@ msgstr "{0, plural, one {# 个技能} other {# 个技能}}"
 msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# 个空间} other {# 个空间}}"
 
+#. placeholder {0}: left.length
+#: apps/mobile/app/routines-unused.tsx
+msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
+msgstr "{0, plural, other {无法删除 # 个例行任务}}"
+
 #. placeholder {0}: selectedShown.length
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "{0, plural, one {Delete # artifact?} other {Delete # artifacts?}}"
@@ -492,6 +497,10 @@ msgstr "{count, plural, other {已选择 # 项}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# 个技能}}"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
+msgstr "{count, plural, other {要删除 # 个例行任务吗？}}"
+
 #: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
@@ -785,6 +794,10 @@ msgstr "{name}，开启"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "{name}: account settings or add an account"
 msgstr "{name}：账户设置或添加账户"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "{name}: turned on or changed since"
+msgstr "{name}：在此期间已开启或更改"
 
 #: packages/i18n/src/computer-usage.ts
 msgid "{name}’s computer"
@@ -1090,6 +1103,11 @@ msgstr "{title}，保存为 {savedAs}"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "{toolCount, plural, one {# tool} other {# tools}}"
 msgstr "{toolCount, plural, one {# 个工具} other {# 个工具}}"
+
+#: apps/mobile/components/routines/routine-list.ios.tsx
+#: apps/mobile/components/routines/routine-list.tsx
+msgid "{unused, plural, one {# routine to clean up} other {# routines to clean up}}"
+msgstr "{unused, plural, other {# 个例行任务可清理}}"
 
 #: apps/web/src/components/billing/PlanUsage.tsx
 msgid "{used}% of this month's usage used"
@@ -1904,6 +1922,14 @@ msgstr "高级"
 msgid "Advanced..."
 msgstr "高级…"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 1 minute"
+msgstr "1 分钟后"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "After 15 minutes"
+msgstr "15 分钟后"
+
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "Agenda"
 msgstr "日程"
@@ -2476,6 +2502,10 @@ msgstr "API URL"
 msgid "App icon"
 msgstr "应用图标"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "App lock"
+msgstr "应用锁"
+
 #: apps/mobile/app/meeting-calendar.tsx
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
 msgid "App password"
@@ -2660,6 +2690,10 @@ msgstr "让 Bot 修改"
 #: packages/i18n/src/vault.ts
 msgid "Ask first"
 msgstr "先询问"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Ask me one easy question about how my day went. In the same message, say that once I answer you'll sum it up in two or three lines and note anything I need to take care of tomorrow."
+msgstr "问我一个关于今天过得怎么样的简单问题。在同一条消息中告诉我，等我回答后，你会用两三行总结，并记下我明天需要处理的事情。"
 
 #: apps/web/src/components/pages/PageAppButton.tsx
 msgid "Ask the bot questions"
@@ -4072,6 +4106,10 @@ msgstr "选择提供商"
 msgid "Choose Same network to pair a phone on trusted Wi-Fi over plain HTTP."
 msgstr "选择“同一网络”，即可在可信的 Wi-Fi 上通过普通 HTTP 配对手机。"
 
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Choose when it runs."
+msgstr "选择运行时间。"
+
 #: apps/mobile/lib/api/client-update.ts
 msgid "Choose where you installed Rakazo."
 msgstr "请选择你安装 Rakazo 的来源。"
@@ -4133,6 +4171,10 @@ msgstr "Claude 订阅"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Clean up"
 msgstr "清理"
+
+#: apps/mobile/app/_layout.tsx
+msgid "Clean up routines"
+msgstr "清理例行任务"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/search.tsx
@@ -4944,6 +4986,10 @@ msgstr "通过 Live 用语音控制应用,或使用 Point and Ask 选择屏幕�
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Conversations"
 msgstr "对话"
+
+#: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+msgid "What you say in chats is saved there, which may include your health or religion."
+msgstr "你在聊天中说的内容会保存在那里，其中可能包括你的健康或宗教信息。"
 
 #: apps/mobile/lib/settings/ai-consent.ts
 msgid "Conversations, names and searches are sent to store and recall context."
@@ -6475,6 +6521,10 @@ msgstr "无法搜索目录"
 msgid "Could not search skills.sh."
 msgstr "无法搜索 skills.sh。"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Could not search the whole chat. Searched only the loaded messages."
+msgstr "无法搜索整个聊天。仅搜索了已加载的消息。"
+
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/web/src/pages/shell/chat/image-markup.tsx
 msgid "Could not send"
@@ -6976,6 +7026,11 @@ msgstr "无法开启侧边聊天。"
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Couldn’t submit the draft"
 msgstr "无法提交草稿"
+
+#: apps/mobile/components/lock/lock-window.tsx
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Couldn't unlock. Try again."
+msgstr "无法解锁。请重试。"
 
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
@@ -7537,6 +7592,10 @@ msgstr "删除 {0}"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Delete {0}?"
 msgstr "删除 {0}？"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "Delete {count}"
+msgstr "删除 {count} 个"
 
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/routines/routine-list.tsx
@@ -8143,6 +8202,10 @@ msgstr "拖放或粘贴图片"
 msgid "Draw"
 msgstr "画笔"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Driver’s license number"
+msgstr "驾驶证号码"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -8334,6 +8397,10 @@ msgstr "需要验证邮箱"
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "Emails separated by commas"
 msgstr "多个邮箱用逗号分隔"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Emails waiting for my reply"
+msgstr "等我回复的邮件"
 
 #: apps/mobile/lib/platform/app-version.ts
 msgid "Embedded"
@@ -8924,6 +8991,10 @@ msgstr "查找页面"
 msgid "Find in chat"
 msgstr "在聊天中查找"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Find up to five emails in Gmail that arrived more than two days ago and that I haven't answered. Skip promotions and automated mail. Don't send any replies. If there are none, finish without a message."
+msgstr "在 Gmail 中找出最多五封收到超过两天、我还没有回复的邮件。跳过推广邮件和自动邮件。不要发送任何回复。如果没有，就直接结束，不要发消息。"
+
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 #: apps/web/src/pages/onboarding/model-step.tsx
@@ -9206,6 +9277,10 @@ msgstr "为 Bot 分配邮箱地址"
 #: apps/web/src/components/spaces/InviteDialog.tsx
 msgid "Give a friend {weeks} weeks free"
 msgstr "送朋友 {weeks} 周免费"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Give me today's weather and air quality in three or four lines, including when it might rain or snow and what to wear. If you don't know where I live, go by the main city in my time zone for today and ask me where I am."
+msgstr "用三四行告诉我今天的天气和空气质量，包括什么时候可能下雨或下雪，以及该穿什么。如果你不知道我住在哪里，今天就以我所在时区的主要城市为准，并问我在哪里。"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -10035,6 +10110,10 @@ msgstr "它的对话、文件和例行任务将被永久删除。它创建的 Bo
 msgid "Its conversation, files, and routines will be permanently deleted. What should happen to its memories?"
 msgstr "它的对话、文件和例行任务将被永久删除。记忆要如何处理？"
 
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its end date has passed"
+msgstr "已过结束日期"
+
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Its instructions are longer than a bot can have."
 msgstr "它的指令超出了 Bot 允许的长度。"
@@ -10051,6 +10130,18 @@ msgstr "其登录信息将停止自动填充。另请运行提供商的取消配
 #: apps/web/src/components/pages/PagesList.tsx
 msgid "Its shared link stops working and its cards in chat show it as deleted. This can't be undone."
 msgstr "其共享链接将失效，聊天中的卡片会显示为已删除。此操作无法撤销。"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time has passed"
+msgstr "已过设定时间"
+
+#: apps/mobile/components/routines/routine-new-time.tsx
+msgid "Its time has passed. Choose a new one."
+msgstr "已过设定时间。请选择新的时间。"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Its time passed while routines were paused"
+msgstr "例行任务暂停期间已过设定时间"
 
 #: apps/web/src/pages/auth/Invite.tsx
 #: apps/web/src/pages/auth/JoinOrganization.tsx
@@ -10634,6 +10725,10 @@ msgstr "本地网络 (HTTP)"
 msgid "Location"
 msgstr "地点"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Locked"
+msgstr "已锁定"
+
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Log out"
@@ -10676,6 +10771,14 @@ msgstr "长按可置顶或移动到分组"
 #: apps/mobile/components/inbox/inbox-rows.tsx
 msgid "Long press to pin, move, or silence notifications"
 msgstr "长按可置顶、移动或静音通知"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look back on the day"
+msgstr "回顾这一天"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Look through our chats from the past week and turn what I said I need to buy into a shopping list. Leave out anything I already bought. Don't order anything. If there's nothing to buy, finish without a message."
+msgstr "查看我们过去一周的聊天，把我说过需要买的东西整理成购物清单。不要列入我已经买了的东西。不要下单。如果没有要买的东西，就直接结束，不要发消息。"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: packages/i18n/src/import-need.ts
@@ -11384,6 +11487,10 @@ msgstr "更多提供商"
 msgid "Morning briefing"
 msgstr "晨间简报"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Morning weather"
+msgstr "早晨天气"
+
 #: apps/mobile/components/inbox/bot-reorder-list.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
@@ -12085,6 +12192,10 @@ msgstr "不重置"
 msgid "No results"
 msgstr "无结果"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "No routines to clean up"
+msgstr "没有需要清理的例行任务"
+
 #: apps/web/src/pages/routines/RoutineList.tsx
 msgid "No routines yet"
 msgstr "还没有例行任务"
@@ -12243,6 +12354,10 @@ msgstr "未连接"
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Not connected"
 msgstr "未连接"
+
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Not connected. Searched only the loaded messages."
+msgstr "未连接。仅搜索了已加载的消息。"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -12448,6 +12563,10 @@ msgstr "OAuth 连接失败"
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
 msgstr "关闭"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Off for more than 30 days"
+msgstr "关闭超过 30 天"
 
 #: apps/mobile/app/(settings)/computers.tsx
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
@@ -12809,6 +12928,10 @@ msgstr "OpenAPI JSON"
 msgid "Opening recording…"
 msgstr "正在打开录音…"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "使用指纹、面容或屏幕锁打开应用，并在最近使用的应用中隐藏内容。仅适用于此手机。通知仍会显示消息内容。"
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "打开浏览器的打印对话框。目标请选择“另存为 PDF”。"
@@ -13147,6 +13270,10 @@ msgstr "通行密钥"
 #: apps/web/src/pages/settings/settings-search.ts
 msgid "Passkeys"
 msgstr "通行密钥"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Passport number"
+msgstr "护照号码"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/mobile/components/cards/secret-ask-sheet.tsx
@@ -13686,6 +13813,10 @@ msgstr "私有聊天保持私有。"
 msgid "Private Computer"
 msgstr "私有电脑"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Private details in this action"
+msgstr "此操作包含私人信息"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
 msgid "Private per member"
@@ -13910,6 +14041,10 @@ msgstr "读取提醒事项？"
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Read replies aloud"
 msgstr "朗读回复"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Read this week's events in Google Calendar and give me a short day-by-day overview. Point out my busiest days and the evenings I have free. Don't change any events."
+msgstr "查看 Google Calendar 中本周的日程，按天给我一个简短的概览。指出我最忙的日子和有空的晚上。不要更改任何日程。"
 
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Read-only files were kept."
@@ -14735,6 +14870,10 @@ msgstr "将于 {date} 重置。"
 msgid "Resets in {reset}"
 msgstr "{reset}后重置"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Resident registration number"
+msgstr "居民登记号码"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-layout.tsx
 msgid "Resize bots sidebar"
 msgstr "调整 Bot 侧边栏大小"
@@ -14982,6 +15121,10 @@ msgstr "已撤销"
 #: apps/mobile/components/computers/computer-keyboard-bar.tsx
 msgid "Right"
 msgstr "向右"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Right away"
+msgstr "立即"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -15654,6 +15797,10 @@ msgstr "选择 {0}"
 msgid "Select a conversation to read"
 msgstr "选择要阅读的会话"
 
+#: apps/mobile/app/routines-unused.tsx
+msgid "Select all"
+msgstr "全选"
+
 #: apps/web/src/pages/space/Artifacts.tsx
 msgid "Select all shown"
 msgstr "全选已显示项"
@@ -16101,6 +16248,10 @@ msgstr "分享链接"
 msgid "Share Space"
 msgstr "共享空间"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Share three new stories on topics I care about, each with a one-line summary and a link to the source. If you don't know my interests yet, share today's top three stories and ask what I'd like to follow."
+msgstr "分享三条我关心的话题的新消息，每条附上一行摘要和来源链接。如果你还不知道我的兴趣，就分享今天最重要的三条新闻，并问我想关注什么。"
+
 #: apps/mobile/app/share.tsx
 msgid "Share to"
 msgstr "分享到"
@@ -16168,6 +16319,10 @@ msgstr "已与访客共享"
 #: apps/web/src/components/bot-templates/share-bot-template-dialog.tsx
 msgid "Shares its name, description, instructions, routines and skills. Chats, memory, files and connections stay private. An admin reviews it first."
 msgstr "将共享其名称、描述、指令、例行任务和技能。聊天、记忆、文件和连接仍保持私密。需先由管理员审核。"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Shopping list"
+msgstr "购物清单"
 
 #: apps/mobile/app/(settings)/labs.tsx
 #: apps/web/src/pages/settings/LabsSettingsPanel.tsx
@@ -16413,6 +16568,16 @@ msgstr "使用通行密钥登录"
 msgid "Sign out"
 msgstr "退出登录"
 
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}"
+msgstr "在 {title} 上退出登录"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out {title}?"
+msgstr "要在 {title} 上退出登录吗？"
+
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Sign out anyway"
 msgstr "仍要退出"
@@ -16425,6 +16590,20 @@ msgstr "退出 {0}？"
 #: apps/mobile/app/(settings)/account.tsx
 msgid "Sign out of all accounts"
 msgstr "退出所有账户"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Sign out?"
+msgstr "要退出登录吗？"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices"
+msgstr "在所有其他设备上退出登录"
+
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Sign out of all other devices?"
+msgstr "要在所有其他设备上退出登录吗？"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -16481,6 +16660,12 @@ msgstr "已签名"
 #: apps/web/src/pages/settings/AccountDataPage.tsx
 msgid "Signed in as {email}"
 msgstr "已登录为 {email}"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/profile.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Signed-in devices"
+msgstr "已登录的设备"
 
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
 msgid "Signing in deletes unsent messages."
@@ -16840,6 +17025,10 @@ msgstr "开始 {trialDays} 天免费试用"
 msgid "Start free trial"
 msgstr "开始免费试用"
 
+#: apps/mobile/components/routines/routine-suggestions.tsx
+msgid "Start from a suggestion"
+msgstr "从建议开始"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Start over"
@@ -17003,6 +17192,10 @@ msgstr "请先停止电脑。"
 #: apps/web/src/components/messages/SubagentCard.tsx
 msgid "Stopped"
 msgstr "已停止"
+
+#: apps/mobile/lib/routines/routine.ts
+msgid "Stopped after repeated failures"
+msgstr "多次失败后已停止"
 
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
@@ -17582,6 +17775,10 @@ msgstr "文字记录将从 Rakazo 中移除。"
 msgid "The unused difference is credited to your next invoice."
 msgstr "未使用的差额将抵扣到你的下一张账单。"
 
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "The week ahead"
+msgstr "本周日程"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Their own model is cleared. You can pick one again in each bot."
 msgstr "将清除它们各自的模型。你可以在每个 Bot 里重新选择。"
@@ -17675,6 +17872,10 @@ msgstr "此账户已停用"
 #: apps/mobile/app/routine.tsx
 msgid "This also removes its message filter."
 msgstr "这也会移除它的消息筛选器。"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This also turns off app lock. Sign in again to see your conversations."
+msgstr "这也会关闭应用锁。重新登录后即可查看你的对话。"
 
 #: packages/i18n/src/user-error.ts
 msgid "This app needs its own sign-in setup to connect."
@@ -17965,6 +18166,10 @@ msgstr "将永久删除全部消息并停止当前工作。聊天仍可使用。
 msgid "This phone"
 msgstr "此手机"
 
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "This phone has no screen lock, so the app can't open. Turn one on in the phone's settings, or sign out."
+msgstr "此手机没有设置屏幕锁，因此无法打开应用。请在手机设置中开启屏幕锁，或退出登录。"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This recording is already open. Close it there first."
@@ -18115,6 +18320,10 @@ msgstr "已思考"
 #: apps/mobile/components/thread/thread-header.tsx
 msgid "Thread"
 msgstr "对话"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "Three stories for you"
+msgstr "为你准备的三条新闻"
 
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -18505,6 +18714,10 @@ msgstr "关闭"
 msgid "Turn on"
 msgstr "开启"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Turn on a screen lock in this phone's settings first."
+msgstr "请先在此手机的设置中开启屏幕锁。"
+
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
@@ -18567,6 +18780,11 @@ msgstr "卸载"
 msgid "Unit"
 msgstr "单位"
 
+#: apps/mobile/app/(settings)/signed-in-devices/index.tsx
+#: apps/web/src/components/settings/SignedInDevicesSettings.tsx
+msgid "Unknown device"
+msgstr "未知设备"
+
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Unlink"
@@ -18575,6 +18793,10 @@ msgstr "取消关联"
 #: apps/web/src/pages/settings/UsageSettingsPanel.tsx
 msgid "Unlisted model"
 msgstr "未列出的模型"
+
+#: apps/mobile/components/lock/lock-window.tsx
+msgid "Unlock"
+msgstr "解锁"
 
 #: apps/mobile/components/calls/CallCard.tsx
 #: apps/mobile/components/calls/floating-call.ios.tsx
@@ -19048,6 +19270,14 @@ msgstr "空闲时也会消耗电脑时长。"
 #: packages/i18n/src/import-need.ts
 msgid "Uses files that are not imported"
 msgstr "使用未导入的文件"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Gmail"
+msgstr "使用 Gmail"
+
+#: apps/mobile/lib/routines/routine-suggestions.ts
+msgid "uses Google Calendar"
+msgstr "使用 Google Calendar"
 
 #: packages/i18n/src/import-need.ts
 msgid "Uses paths on your computer"
@@ -19713,6 +19943,10 @@ msgstr "你最多可以同时登录 {MAX_SIGNED_IN_ACCOUNTS} 个账户。再添�
 #: apps/mobile/app/paywall.tsx
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "你可以用现有额度试用 Rakazo。额度用完后，请连接你自己的 AI 或购买更多额度。"
+
+#: apps/mobile/app/routines-unused.tsx
+msgid "You can't see their run history after this."
+msgstr "此后你将无法查看它们的运行记录。"
 
 #: apps/web/src/components/call/VoiceChatCard.tsx
 msgid "You declined"
