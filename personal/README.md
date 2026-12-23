@@ -150,3 +150,11 @@ python3 -B tests/media.py
 코어의 공개 가입은 닫아 둔다. 신뢰할 수 있는 초대 계정에 개인 공간을 만든 뒤 관리자가 검증한 계정 UUID들을 서버의 `AGENT_HOME/assistant-members.json`에 JSON 배열로 기록하고 개인 비서 서비스를 재시작한다. 소유자는 목록에서 제외한다. 소유자 저장소는 `data/personal.sqlite`로 유지한다. 추가 계정은 `data/members/<UUID>/` 아래에 각각 DB와 자료를 만든다. 목록에서 제외하고 재시작하면 접근을 차단하고 자료는 보존한다. 추가 계정은 소유자 전용 Mac 키체인과 설치 링크 발급을 사용할 수 없다. 서버의 모델 구독과 녹화 인프라를 함께 사용하므로 공개 서비스로 열기 전에는 개별 사용량과 자격 증명 정책을 따로 검토한다.
 
 코어와 개인 비서 디렉터리는 각각 `rakazo-core`, `rakazo-personal` 이름으로 같은 부모 아래 둔다. 개인 비서의 `dist`와 `ops/{meeting,worker,inbox}.py`, 네이버 화면을 다루는 고정 코드 `ops/naver-page.mjs`를 함께 배포한다. `ops/Core.Dockerfile`로 빌드한 워커에만 `../rakazo-personal/assistant-link:/run/private-assistant:ro`를 마운트한다. 해당 소켓은 개인 비서 서비스의 사용자와 워커 UID가 일치해야 한다. 개인 비서 프로세스는 코어의 읽기 전용 조회에 Docker Compose를 사용한다. 업스트림 버전이 달라지면 빌드 검사와 개인·그룹·공유 공간 격리 테스트를 다시 실행한다.
+
+`ops/Core.Dockerfile`이 완성된 원본 이미지에 바꿔 넣는 것은 이 저장소의 본체 소스에도 있다. 이 소스로 만든 이미지에는 `Core.Dockerfile`을 쓰지 않고 아래 값으로 켠다. 값이 없으면 원본과 같이 동작한다.
+
+| 값 | 쓰는 곳 | 하는 일 |
+| --- | --- | --- |
+| `PERSONAL_ASSISTANT_SOCKET=/run/private-assistant/context.sock` | API와 워커 | 본인이 Chief와 나누는 개인 대화를 시작할 때 이 소켓에서 참고 자료를 받는다. 자료는 그 차례에만 쓰고, 그 차례가 대화에 남긴 글의 기록에는 바깥 글을 읽었다는 사실만 남긴다. 승인이나 모델 한도를 기다리거나 배포로 멈추면 이어서 끝낼 때까지 보관하고, 끝나면 지운다. 대화는 요청을 받은 API에서 바로 실행되므로 `assistant-link` 마운트도 API와 워커에 모두 넣는다. 개인 비서가 꺼졌거나 4.5초 안에 답하지 않으면 자료 없이 대화한다. |
+| `MCP_OAUTH_GOOGLE_NARROW_SCOPES=true` | API와 워커 | Gmail, Calendar, Drive마다 위에 적은 권한만 요청한다. |
+| `EXPO_PUBLIC_MOA=1` | 웹을 빌드할 때 | 화면과 설치한 웹 앱의 이름을 모아로 보여 준다. 주소, 크레딧과 Cloud 이름은 그대로다. |

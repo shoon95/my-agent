@@ -29,17 +29,18 @@ type Part = Exclude<Message["content"], string>[number];
 
 type Tagged = Message & { rakazoHistory?: true; rakazoMessageId?: string };
 
+function firstText({ content }: Message): string {
+  return typeof content === "string"
+    ? content
+    : (content.find((part) => part.type === "text")?.text ?? "");
+}
+
 function isRecall(message: Tagged): boolean {
-  const content = message.content;
-  const text =
-    typeof content === "string"
-      ? content
-      : (content.find((part) => part.type === "text")?.text ?? "");
   return (
     message.role === "user" &&
     Boolean(message.rakazoHistory) &&
     !message.rakazoMessageId &&
-    text.startsWith(`${RECALLED_MEMORY_LEAD} `)
+    firstText(message).startsWith(`${RECALLED_MEMORY_LEAD} `)
   );
 }
 
@@ -61,14 +62,17 @@ function sentForm(message: Message): Message {
 /**
  * The turn from its first message after the stored history (recalled memory, then the prompt) to
  * the reply. None when the turn did not end in a plain reply, or holds images, which are stored
- * apart from messages and replayed from there.
+ * apart from messages and replayed from there. `prompt` is set when the prompt also carried text for
+ * this turn only: `kept` then replaces `sent`, and there is no record when that is not what the turn
+ * opened with. The cache hint goes too, since it describes the prompt as sent.
  */
 export function captureTurnTranscript(
   sent: readonly Message[] | undefined,
   reply: Message | undefined,
   represents: readonly string[],
   promptId?: string,
-  cache?: TurnCache,
+  sentCache?: TurnCache,
+  prompt?: { sent: string; kept: string },
 ): string | undefined {
   if (!sent || reply?.role !== "assistant" || reply.stopReason !== "stop") return undefined;
   if (reply.content.some((part) => part.type === "toolCall")) return undefined;
@@ -89,6 +93,15 @@ export function captureTurnTranscript(
       typeof message.content !== "string" && message.content.some((part) => part.type === "image"),
   );
   if (hasImage) return undefined;
+  const cache = prompt ? undefined : sentCache;
+  if (prompt) {
+    const opening = messages[promptAt - start]!;
+    if (firstText(opening) !== prompt.sent) return undefined;
+    messages[promptAt - start] = {
+      ...opening,
+      content: [{ type: "text", text: prompt.kept }],
+    } as Message;
+  }
   const transcript: TurnTranscript = {
     version: 1,
     cache,

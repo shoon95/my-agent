@@ -41,6 +41,7 @@ import {
   offeredFleetTools,
 } from "../tools/run-tool-selection.js";
 import { applyTool } from "../tools/run-tools.js";
+import { personalContext } from "./personal-context.js";
 import { consumeRunEvents } from "./run-turn.js";
 import { claimRunSteering } from "./run-turn-images.js";
 import { appendToolCompletionAudit, toolCompletionOutcome } from "./tool-completion-audit.js";
@@ -80,7 +81,8 @@ export async function runModelTurn(
         }),
       )
       .catch((error: unknown) => getLogger().warn("run.prompt_version_failed", { error }));
-    const request = modelTurnRequest(services, hold, turn);
+    const personal = await personalContext(hold, turn);
+    const request = modelTurnRequest(services, hold, turn, personal);
     request.routineScript = await prepareRoutineScript(ctx, request, turn.prompt.basePrompt);
     const runtimeEvents = deps.runtime.run(request, {
       ...context,
@@ -115,6 +117,7 @@ function modelTurnRequest(
   services: RunExecutorServices,
   hold: RunHold,
   turn: AssembledTurn,
+  personal: Awaited<ReturnType<typeof personalContext>>,
 ): AgentRunRequest {
   const { contextStrategy, resolveConnectedModel } = services;
   const { deps, run, runId, workerId, fence, secrets: runSecrets } = hold;
@@ -181,20 +184,26 @@ function modelTurnRequest(
   // The scripted runtime interprets the prompt as fixture commands.
   const currentTurnDataInPrompt = !scripted;
   // Each document is hidden whole before it is cut to fit; the rest covers headings.
-  const memoryText = buildAgentMemoryPrompt(
+  const memory = buildAgentMemoryPrompt(
     memoryDocuments,
     undefined,
     (content) => redactSecrets(content, runSecrets),
     taskPrompt,
   ).text;
-  const redactedMemoryContext = memoryText ? redactSecrets(memoryText, runSecrets) : undefined;
   const redactedScratchpadContext = scratchpadContext
     ? redactSecrets(scratchpadContext, runSecrets)
     : undefined;
   // Keep these snapshots on the live turn. Replayed history comes from stored chat messages.
-  const turnData = currentTurnDataInPrompt
-    ? currentTurnDataPrompt(redactedMemoryContext, redactedScratchpadContext)
-    : undefined;
+  const promptWith = (notes?: string) => {
+    const memoryText = [memory, notes].filter(Boolean).join("\n");
+    const turnData = currentTurnDataInPrompt
+      ? currentTurnDataPrompt(
+          memoryText ? redactSecrets(memoryText, runSecrets) : undefined,
+          redactedScratchpadContext,
+        )
+      : undefined;
+    return turnData ? `${prompt}\n\n${turnData}` : prompt;
+  };
   return {
     botId: bot.id,
     verbatimMcpServers,
@@ -216,7 +225,9 @@ function modelTurnRequest(
         operationId: runId,
       });
     },
-    prompt: turnData ? `${prompt}\n\n${turnData}` : prompt,
+    prompt: promptWith(personal?.notes),
+    // The private assistant's notes are for this turn only: later turns ask for their own.
+    ...(personal?.notes ? { transcriptPrompt: promptWith() } : {}),
     ...(speakers &&
     (run.trigger === "user" || (run.trigger === "follow_up" && sourceMessage?.role === "user"))
       ? { promptSpeaker: personSpeaker(people, run.userId) }
@@ -229,6 +240,7 @@ function modelTurnRequest(
     instructions: userTurnInstructions({
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
+        personal?.guidance,
         temporaryChat ? TEMPORARY_CHAT_INSTRUCTION : "",
         botEmail
           ? botEmailInstruction(botEmail, {
