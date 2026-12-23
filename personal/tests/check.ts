@@ -1929,8 +1929,8 @@ async function mailWithFiles(t: TestContext) {
   // 봇이 보는 첨부 목록.
   const seen = () => chiefContext(db).updates.flatMap((u) => u.files ?? []);
   // 첨부 하나를 열고, 폰이 비밀번호를 빌려준다.
-  const open = (id: string) => {
-    const opening = mailbox.open(id);
+  const open = (id: string, whole = false) => {
+    const opening = mailbox.open(id, whole);
     mailbox.lend({ request: asked.at(-1), password });
     return opening;
   };
@@ -1977,6 +1977,44 @@ test("the bot sees attachment names and the chosen one is read with a password l
   // 열지 못한 것은 대화에서만 답한다. 끊김으로 세지 않고, 놓친 정기 확인도 아니다.
   const failed = "k IN ('mailError','mailMissed') OR (SELECT 1 FROM outages)";
   assert.equal(m.db.one("SELECT 1 FROM settings WHERE " + failed), undefined);
+});
+
+test("the main bot gets PDF and Office files whole, and what its computer cannot read is refused before the phone is asked", async (t) => {
+  const m = await mailWithFiles(t);
+  const limit = 25 * 1024 * 1024;
+  const files = [
+    { name: "계획.HWP", size: 10 },
+    { name: "양식.hwpx", size: 10 },
+    { name: "설치.exe", size: 10 },
+    { name: "사진첩.pdf", size: limit + 1 },
+    { name: "보고서.PDF", size: limit },
+    { name: "기록.log", size: 9_000_000, kind: "big" },
+  ].map((file, i) => ({ part: `${i + 2}`, kind: "unsupported", ...file }));
+  m.db.write("DELETE FROM mail_files");
+  const mail = { ...m.listed, files };
+  await m.check([mail]);
+  const id = (name: string) => m.seen().find((f) => f.name === name)!.id;
+  for (const [name, reason] of [
+    ["계획.HWP", /한글 파일을 읽는 도구가 없어요/],
+    ["양식.hwpx", /한글 파일을 읽는 도구가 없어요/],
+    ["설치.exe", /읽지 못하는 형식.*docx/],
+    ["사진첩.pdf", /25MB까지/],
+  ] as const)
+    await assert.rejects(m.mailbox.open(id(name), true), reason);
+  assert.deepEqual([m.asked, m.requests()], [[], []]);
+
+  // 25MB는 base64로 34,952,536자다.
+  for (const [name, length] of [
+    ["보고서.PDF", 34_952_536],
+    ["기록.log", 4],
+  ] as const) {
+    m.answer({ data: "A".repeat(length) });
+    const opened = Object(await m.open(id(name), true));
+    assert.deepEqual([opened.name, opened.data.length], [name, length]);
+    assert.equal(m.requests().at(-1).whole, true);
+  }
+  // 개인 대화에서 여는 형식은 그대로다.
+  await assert.rejects(m.mailbox.open(id("보고서.PDF")), /읽지 못하는 형식/);
 });
 
 test("attachments of another account, another connection or a forgotten mail cannot be read", async (t) => {

@@ -43,6 +43,7 @@ import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-defi
 import { strategicInitiativeToolAllowed } from "../../routines/strategic-initiative.js";
 import { macAppTools } from "../../tools/builtin.tool-definition.js";
 import { EMAIL_ADDRESS_SETUP } from "../../tools/builtin-memory.tool-definition.js";
+import { OPEN_MAIL_ATTACHMENT } from "../../tools/open-mail-attachment.tool-definition.js";
 import { transitToolHandlers } from "../../transit/transit-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
@@ -75,6 +76,7 @@ import { feedbackTools } from "./run-tools-feedback.js";
 import { fileTools } from "./run-tools-files.js";
 import { fleetTools } from "./run-tools-fleet.js";
 import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
+import { openMailAttachment } from "./run-tools-mail-attachments.js";
 import { memoryTools } from "./run-tools-memory.js";
 import { messagingTools } from "./run-tools-messaging.js";
 import { pageTools } from "./run-tools-pages.js";
@@ -138,6 +140,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(feedbackTools),
   ...Object.entries(approvalRuleTools),
   ...Object.entries(emailTools),
+  [OPEN_MAIL_ATTACHMENT, openMailAttachment],
   ...personalCalendarTools.map(({ name }) => [name, calendarTool] as const),
   [PHONE_APP_USAGE_TOOL, phoneAppUsage],
   [
@@ -391,6 +394,13 @@ async function dispatchTool(
     !ctx.tools.offered.some((tool) => tool.name === name)
   ) {
     return refuse(refusal("phone_calls_unavailable", `${name} is not available in this run.`));
+  }
+  // The private assistant's mail belongs to the owner's own chat with their main bot.
+  if (
+    name === OPEN_MAIL_ATTACHMENT &&
+    !ctx.tools.offered.some((tool) => tool.name === OPEN_MAIL_ATTACHMENT)
+  ) {
+    return refuse(refusal("mail_attachments_unavailable", `${name} is not available in this run.`));
   }
   // The same for asking a person: an approved request stops too once others can read the chat.
   if (name === REQUEST_SHARED_TIME && !ctx.tools.offered.some((tool) => tool.name === name)) {

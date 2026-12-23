@@ -1,0 +1,138 @@
+// 본체가 첨부를 받아 가는 소켓을 진짜 서버로 확인한다. 본체 DB와 메일 서버의 답만 정해 둔다.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import * as fs from "node:fs";
+import { request } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const base = fs.mkdtempSync("/tmp/mail-link-");
+const home = base + "/personal";
+const account = "3f0a9a52-6f0e-4d0b-9f6e-0d2f6c1b7a11";
+const run = "cmxygldzk000f58amda8vconr";
+const nextRun = "cmxygldzk000g58amda8vconr";
+const password = "phoneOnlySecret";
+for (const dir of ["/personal", "/rakazo-core", "/app/ops", "/bin"])
+  fs.mkdirSync(base + dir, { recursive: true });
+fs.writeFileSync(home + "/rakazo-owner", account);
+fs.writeFileSync(base + "/rakazo-core/compose.yaml", "");
+// 본체는 도는 실행 둘과 로그인이 끊긴 앱 하나를 안다.
+fs.writeFileSync(
+  base + "/bin/docker",
+  `#!/bin/sh\ncase "$*" in *"r.id='${run}'"*|*"r.id='${nextRun}'"*) echo '{"messages":[],"runs":[],"memory":[]}';; *"and TRUE"*) echo '{"broken":[{"id":"calendar","name":"Calendar","signedOut":true}]}';; *) echo null;; esac\n`,
+  { mode: 0o755 },
+);
+fs.writeFileSync(
+  base + "/app/ops/inbox.py",
+  `import json, sys
+asked = json.load(sys.stdin)
+files = [{"part": "2", "name": "계약서.pdf", "size": 9, "kind": "unsupported"}]
+mail = {"sender": "a@example.com", "title": "자료", "excerpt": "확인"}
+print(json.dumps({"data": "JVBERgD/"} if asked.get("whole") else [{**mail, "uid": "9", "validity": "7", "files": files}]))
+`,
+);
+let log = "";
+const env = { AGENT_HOME: home, AGENT_APP: base + "/app", HOME: home };
+env.PATH = base + "/bin:" + process.env.PATH;
+const child = spawn(process.execPath, ["dist/server.mjs"], { env });
+for (const out of [child.stdout, child.stderr])
+  out.on("data", (d) => (log += d));
+const headers = {
+  Host: "127.0.0.1:18491",
+  Origin: "http://127.0.0.1:18491",
+  "X-Personal": "1",
+  "X-Moa-Mobile": "1",
+  "Content-Type": "application/json",
+};
+const send = (socket, path, body) =>
+  new Promise((resolve, reject) => {
+    const socketPath = home + socket;
+    request({ socketPath, path, method: "POST", headers }, async (res) => {
+      const parts = [];
+      for await (const part of res) parts.push(part);
+      const data = Buffer.concat(parts);
+      resolve({ status: res.statusCode, headers: res.headers, data });
+    })
+      .on("error", reject)
+      .end(JSON.stringify(body));
+  });
+const today = (body) => send("/sockets/web.sock", "/today", body);
+const link = (path, body) =>
+  send("/assistant-link/context.sock", path, { account, run, ...body });
+try {
+  for (let i = 0; !fs.existsSync(home + "/assistant-link/context.sock"); i++) {
+    assert.ok(i < 100, log);
+    await sleep(100);
+  }
+  const mail = "example@naver.com";
+  const attach = { action: "attachMail", mail, password, keep: "phone" };
+  assert.equal((await today(attach)).status, 200);
+  const { guidance, data } = JSON.parse((await link("/turn")).data);
+  assert.match(guidance, /open_mail_attachment/);
+  const file = data.updates[0].files[0].id;
+
+  let card;
+  for (let i = 0; !card; i++) {
+    assert.ok(i < 50, log);
+    await sleep(100);
+    const day = await today({ action: "linkChief", enabled: true });
+    card = JSON.parse(day.data).feed.find((f) => f.kind === "connection")?.id;
+  }
+
+  // 폰이 신호를 받을 때마다 비밀번호를 빌려준다. 첫 첨부를 여는 동안 끊김 카드를 숨긴다.
+  let lent = 0;
+  let heard = "";
+  const socketPath = home + "/sockets/web.sock";
+  const phone = request({ socketPath, path: "/mail-events", headers });
+  phone.on("error", () => {});
+  phone.on("response", (events) => {
+    events.on("error", () => {});
+    events.on("data", async (chunk) => {
+      heard += chunk;
+      for (const [, id] of String(chunk).matchAll(/key:(\S+)/g)) {
+        if (!lent++) await today({ action: "hide", id: card });
+        void today({ action: "lendMail", request: id, password });
+      }
+    });
+  });
+  phone.end();
+  const refused = [
+    [{ run: "cmxygldzk000h58amda8vconr" }, 403],
+    [{ account: "3f0a9a52-6f0e-4d0b-9f6e-0d2f6c1b7a12" }, 403],
+    [{ file: "none" }, 422],
+  ];
+  for (const [change, status] of refused)
+    assert.equal((await link("/file", { file, ...change })).status, status);
+  assert.equal(lent, 0);
+
+  // 찾지 못한 번호도 한 번으로 센다. 번갈아 불러도 실행마다 열 번째까지 열린다.
+  for (let i = 0; i < 19; i++) {
+    const opened = await link("/file", { file, run: i % 2 ? run : nextRun });
+    assert.equal(opened.status, 200, String(opened.data));
+    assert.deepEqual(opened.data, Buffer.from("%PDF\0\xff", "latin1"));
+    const name = opened.headers["x-file-name"];
+    assert.equal(decodeURIComponent(name), "계약서.pdf");
+  }
+  for (const id of [run, nextRun]) {
+    const over = await link("/file", { file, run: id });
+    assert.match(JSON.parse(over.data).problem, /10개까지/);
+  }
+  assert.equal(lent, 19);
+  // 여는 동안 미룬 연결 신호는 끝나면 보낸다.
+  assert.ok(heard.includes("connection:" + card), heard);
+  assert.ok(heard.includes("connection:clear"), heard);
+  await today({ action: "linkChief", enabled: false });
+  assert.equal((await link("/file", { file, run: nextRun })).status, 403);
+  phone.destroy();
+
+  assert.ok(!log.includes(password), "비밀번호가 로그에 남음");
+  const all = { recursive: true, withFileTypes: true };
+  for (const entry of fs.readdirSync(home, all)) {
+    if (!entry.isFile()) continue;
+    const stored = fs.readFileSync(entry.parentPath + "/" + entry.name);
+    assert.ok(!stored.includes(password) && !stored.includes("%PDF"));
+  }
+  console.log("PASS attachments reach a running main-bot turn, none kept here");
+} finally {
+  child.kill();
+  fs.rmSync(base, { recursive: true, force: true });
+}

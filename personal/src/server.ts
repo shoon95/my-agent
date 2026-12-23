@@ -1097,7 +1097,7 @@ function workspace(data: string, account: string, primary: boolean) {
     for (const r of mailListeners.keys()) r.write(": heartbeat\n\n");
   }, 20000);
 
-  return { db, web, internal, notifyWorker, live, emit, data, account };
+  return { db, web, internal, notifyWorker, live, emit, account, mailbox };
 }
 function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
   const socket = join(runtime, name + ".sock");
@@ -1243,6 +1243,43 @@ async function dispatch(req: IncomingMessage, res: ServerResponse) {
 }
 bind("web", main.web);
 bind("worker", dispatch);
+// 실행 하나가 폰과 메일 서버를 끝없이 부르지 못하게 한다.
+const filesPerRun = 10;
+const runsCounted = 500;
+const filesByRun = new Map<string, number>();
+async function handMailFile(
+  res: ServerResponse,
+  space: (typeof spaces)[number],
+  request: { run: string; file?: unknown },
+) {
+  const { account, db, emit, mailbox } = space;
+  const key = `${account} ${request.run}`;
+  const files = (filesByRun.get(key) ?? 0) + 1;
+  filesByRun.set(key, files);
+  // 넘치면 가장 먼저 센 실행부터 잊는다.
+  if (filesByRun.size > runsCounted)
+    filesByRun.delete(filesByRun.keys().next().value!);
+  try {
+    if (files > filesPerRun)
+      throw new Problem(
+        "첨부는 한 번에 10개까지 열 수 있어요. 나머지는 다시 물어봐 주세요.",
+      );
+    const file = await mailbox.open(request.file, true);
+    if (!("data" in file) || !inbox(db).linkChief) return respond(res, {}, 403);
+    res.writeHead(200, {
+      "Content-Type": "application/octet-stream",
+      "X-File-Name": encodeURIComponent(file.name),
+      "X-Received-KST": file.receivedKST,
+    });
+    res.end(Buffer.from(file.data, "base64"));
+  } catch (e) {
+    if (!(e instanceof Problem)) throw e;
+    respond(res, { problem: e.message }, 422);
+  } finally {
+    // 메일함이 바쁜 동안에는 폰에 연결 신호를 보내지 않는다.
+    emit();
+  }
+}
 if (accountId.test(owner)) {
   const folder = join(root, "assistant-link");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -1250,7 +1287,7 @@ if (accountId.test(owner)) {
   rmSync(socket, { force: true });
   createServer(async (req, res) => {
     try {
-      if (req.method !== "POST" || req.url !== "/turn")
+      if (req.method !== "POST" || !["/turn", "/file"].includes(req.url!))
         return respond(res, {}, 404);
       const request = await body(req);
       if (
@@ -1262,6 +1299,7 @@ if (accountId.test(owner)) {
       if (!space || !inbox(space.db).linkChief) return respond(res, {}, 403);
       const allowed = await readCore(root, space.account, request.run);
       if (!allowed || !inbox(space.db).linkChief) return respond(res, {}, 403);
+      if (req.url === "/file") return await handMailFile(res, space, request);
       const ctx = chiefContext(space.db);
       const combined = {
         ...ctx,

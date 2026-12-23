@@ -124,6 +124,15 @@ export class FakeSandboxProvider implements SandboxProvider {
       yield { type: "exit", code: value === undefined ? 1 : 0 };
       return;
     }
+    if (/^(rm|find .* -exec rm) /.test(request.argv.join(" "))) {
+      const [program, folder] = request.argv;
+      const named = `${folder}/${request.argv[request.argv.indexOf("-name") + 1]}`;
+      const removed = normalizeWorkspacePath(program === "find" ? named : request.argv.at(-1)!);
+      for (const file of box.files.keys())
+        if (file === removed || file.startsWith(`${removed}/`)) box.files.delete(file);
+      yield { type: "exit", code: 0 };
+      return;
+    }
     // The shell tool wraps the model's command in a background-work launcher; answer the command.
     const wrapped =
       request.argv[3] === "rakazo-background-launch" ? request.argv.at(-1) : undefined;

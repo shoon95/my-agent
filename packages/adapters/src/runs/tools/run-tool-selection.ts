@@ -47,6 +47,7 @@ import {
 } from "../../tools/builtin-memory.tool-definition.js";
 import { scheduleCreateWithTeammates } from "../../tools/builtin-work.tool-definition.js";
 import { uniquifyInstalledToolName } from "../../tools/lazy-tool-catalog.js";
+import { OPEN_MAIL_ATTACHMENT } from "../../tools/open-mail-attachment.tool-definition.js";
 import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
@@ -67,6 +68,7 @@ import {
   routineRunToolUnavailableReason,
   temporaryChatToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
+import { mailAttachmentsOffered } from "./run-tools-mail-attachments.js";
 import {
   USER_COMPUTER_ACT_TOOL,
   USER_COMPUTER_OBSERVE_TOOL,
@@ -85,6 +87,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   GET_TEAM_CHAT_MESSAGE_LINK,
   READ_USAGE,
   ROUTINE_ITEMS_TOOL,
+  OPEN_MAIL_ATTACHMENT,
   "read_email",
   "list_calendars",
   "list_calendar_events",
@@ -262,13 +265,15 @@ export const PRIVATE_CHAT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /** 이 서버에 설정해 둔 바깥 서비스에 달린 선택지. */
-export function deploymentToolOptions(
+export async function deploymentToolOptions(
   services: Pick<RunProviders, "paidServices" | "credentialProxy" | "transit">,
+  ...mail: Parameters<typeof mailAttachmentsOffered>
 ) {
   return {
     paidServicesEnabled: Boolean(services.paidServices),
     credentialProxy: services.credentialProxy?.displayName,
     transit: services.transit,
+    mailAttachments: await mailAttachmentsOffered(...mail),
   };
 }
 
@@ -356,6 +361,8 @@ export function selectBuiltinToolsForRun(options: {
   sharedTime?: boolean;
   /** One of their paired phones lets bots read its app usage. */
   phoneAppUsage?: boolean;
+  /** The owner's own chat with their main bot, with the private assistant (see mailAttachmentsOffered). */
+  mailAttachments?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -373,6 +380,7 @@ export function selectBuiltinToolsForRun(options: {
       userComputer: own.userComputer && redoneAction === USER_COMPUTER_SHELL_TOOL,
       userComputerScreen: own.userComputerScreen && USER_COMPUTER_SCREEN_TOOLS.has(redoneAction),
       phoneAppUsage: false,
+      mailAttachments: false,
       placeCallsEnabled: false,
     };
     const names = new Set(selectBuiltinToolsForRun(webhook).map(({ name }) => name));
@@ -497,6 +505,7 @@ export function selectBuiltinToolsForRun(options: {
         !nativeDeviceApp({ action: tool.name })) &&
       ((options.sharedTime && ownWrittenTurn) || tool.name !== REQUEST_SHARED_TIME) &&
       (options.phoneAppUsage || tool.name !== PHONE_APP_USAGE_TOOL) &&
+      (options.mailAttachments || tool.name !== OPEN_MAIL_ATTACHMENT) &&
       (options.routineItemsEnabled || tool.name !== ROUTINE_ITEMS_TOOL) &&
       ((options.phoneCallsEnabled && ownChatRun && !options.voiceCall) ||
         tool.name !== "call_user") &&
@@ -639,6 +648,7 @@ export const COMPUTER_TOOL_NAMES: ReadonlySet<string> = new Set([
   "attach_file",
   "render_plot",
   "request_takeover",
+  OPEN_MAIL_ATTACHMENT,
 ]);
 
 export function filterPageBrowserTools<T extends { name: string }>(

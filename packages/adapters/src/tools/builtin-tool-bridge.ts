@@ -18,6 +18,7 @@ import {
   isLazyCatalogControlRoute,
   rankCatalogEntries,
 } from "./lazy-tool-catalog.js";
+import { OPEN_MAIL_ATTACHMENT } from "./open-mail-attachment.tool-definition.js";
 import {
   FIND_TOOL_LIMIT,
   rankToolSearchHits,
@@ -68,6 +69,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "read_history",
   "routine_items",
   READ_MEETING_TRANSCRIPT,
+  OPEN_MAIL_ATTACHMENT,
   "read_email",
   "send_email",
   "end_call",

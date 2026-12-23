@@ -12,6 +12,7 @@ import signal
 import sys
 import tempfile
 import time
+import unicodedata
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
@@ -161,8 +162,8 @@ class Attachments(unittest.TestCase):
         config = {"mail": "example@naver.com", "password": "example"}
         return inbox.fetch({**config, **more}, connect)
 
-    def open(self, server, row, index=0):
-        return self.fetch(server, **{**row, "file": row["files"][index]})
+    def open(self, server, row, index=0, **more):
+        return self.fetch(server, **{**row, "file": row["files"][index], **more})
 
     def test_names_and_numbers_inside_nested_parts(self):
         encoded = base64.b64encode("견적서.txt".encode("cp949"))
@@ -254,6 +255,30 @@ class Attachments(unittest.TestCase):
         # 구조의 크기가 틀려도 5MB 사진이 base64로 늘어난 만큼까지만 받는다.
         asked = re.findall(rb"\d\]<0\.(\d+)>", b"\n".join(server.commands))
         self.assertLess(max(map(int, asked)), 7_000_000)
+
+    def test_a_whole_file_is_handed_over_undecoded_up_to_its_own_limit(self):
+        # cp949 글과 5,000만 화소가 넘는 사진도 풀거나 거르지 않는다.
+        files = [b"%PDF-1.7\0\xff", "합계".encode("cp949"), png(60_000, 60_000)]
+        parts = [
+            attached(b'"%d.%s"' % (n, kind), base64_lines(data), b"base64")
+            for n, (kind, data) in enumerate(zip([b"pdf", b"txt", b"png"], files))
+        ]
+        server = self.serve(multipart(b"mixed", *parts, attached(b'"3.csv"', b"x,1")))
+        row = self.fetch(server)[0]
+        whole = [self.open(server, row, n, whole=True)["data"] for n in range(4)]
+        self.assertEqual([base64.b64decode(x) for x in whole], [*files, b"x,1"])
+        with patch.object(inbox, "WHOLE", 2):
+            self.assertEqual(self.open(server, row, whole=True), {"problem": "big"})
+        self.assertEqual(self.open(server, row), {"problem": "unsupported"})
+
+    def test_a_long_name_keeps_its_ending(self):
+        # Mac은 한글 이름을 자모로 나눠 보내 쉰 글자 남짓도 길어진다.
+        name = unicodedata.normalize("NFD", "가나다라마" * 13) + ".txt"
+        server = self.serve(attached(f'"{name}"'.encode(), b"first"))
+        row = self.fetch(server)[0]
+        listed = row["files"][0]["name"]
+        self.assertEqual((len(name), len(listed), listed[-4:]), (134, 120, ".txt"))
+        self.assertEqual(self.open(server, row), {"text": "first", "cut": False})
 
     def test_an_image_without_its_end_is_broken(self):
         for image in (png(8, 8), jpeg(8, 8)):

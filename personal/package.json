@@ -7,7 +7,7 @@
     "build": "node build.mjs",
     "test": "node build.mjs && node --test dist/check.mjs",
     "check": "tsc -p tsconfig.json",
-    "test:flow": "node build.mjs && node tests/lifecycle.mjs"
+    "test:flow": "node build.mjs && node tests/lifecycle.mjs && node tests/mail-link.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.10.0",

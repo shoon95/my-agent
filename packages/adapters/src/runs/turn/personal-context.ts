@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { request } from "node:http";
-import { deadlineSignal, MAIN_BOT_NAME } from "@rakazo/core";
-import { chosenMainBotId } from "@rakazo/db";
+import { deadlineSignal } from "@rakazo/core";
+import { isMainBot } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
@@ -31,9 +31,7 @@ async function isMainBotTurn({ deps, run }: RunHold, turn: AssembledTurn): Promi
     !conversationThread.groupId &&
     !thread.externalConversationId &&
     !turn.prompt.turnCheckpoint;
-  if (!own) return false;
-  const chosen = await chosenMainBotId(deps.prisma, run.userId);
-  return chosen ? bot.id === chosen : bot.name === MAIN_BOT_NAME;
+  return own && (await isMainBot(deps.prisma, run.userId, bot));
 }
 
 /**
