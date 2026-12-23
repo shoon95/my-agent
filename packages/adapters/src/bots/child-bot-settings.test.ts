@@ -1,3 +1,4 @@
+import { BUILTIN_TOOL_NAMES } from "@rakazo/contracts";
 import { cardRows, wordCard } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
@@ -189,12 +190,14 @@ describe("prepareChildBotUpdate", () => {
   it("shows what the bot may read and use before its name and description", async () => {
     const name = "n".repeat(80);
     const description = "d".repeat(199);
+    const disableTools = BUILTIN_TOOL_NAMES.filter((tool) => tool !== "shell").slice(0, 20);
+    expect(disableTools.join(", ").length).toBeGreaterThan(200);
     const asked = {
       name,
       description,
       teamChatAmbientEnabled: true,
       memoryScope: "shared",
-      disableTools: ["web_search", "browser_act"],
+      disableTools,
       computer: "dedicated",
     };
     expect(await card(asked)).toMatchObject({
@@ -202,7 +205,7 @@ describe("prepareChildBotUpdate", () => {
         "<teamChats>: <everyMessage>",
         "<memory>: <sharedMemory>",
         "<computer>: <ownComputer>",
-        "<disablesTools>: web_search, browser_act",
+        `<disablesTools>: ${disableTools.join(", ")}`,
         `<name>: ${name}`,
         `<seenByBots>: ${description}`,
       ],

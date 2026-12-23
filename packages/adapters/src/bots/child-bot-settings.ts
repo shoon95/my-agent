@@ -162,11 +162,11 @@ export async function prepareChildBotUpdate(
   const choose = (name: CardPhrase, value: CardPhrase) =>
     rows.push({ rank: 0, line: row(say(name), say(value)) });
   let length = 0;
-  const write = (name: CardPhrase, value: string) => {
+  const write = (name: CardPhrase, value: string, rank?: ValueRow["rank"]) => {
     // Before a row signs and indents its lines, which would hide a secret from the search.
     const text = redactSecrets(value, [...secrets]);
     const shown = valueRow(say(name), text);
-    rows.push({ rank: shown.rank, line: row(shown.name, shown.text) });
+    rows.push({ rank: rank ?? shown.rank, line: row(shown.name, shown.text) });
     length += text.length;
   };
   // A phone folds the last lines, so what the bot may read and use comes first.
@@ -176,7 +176,7 @@ export async function prepareChildBotUpdate(
     choose("memory", settings.memoryScope === "shared" ? "sharedMemory" : "ownMemory");
   if (settings.computerMode)
     choose("computer", settings.computerMode === "dedicated" ? "ownComputer" : "teamComputer");
-  if (settings.disableTools) write("disablesTools", settings.disableTools.join(", "));
+  if (settings.disableTools) write("disablesTools", settings.disableTools.join(", "), 0);
   const { patch } = profile;
   if (patch.name !== undefined) write("name", patch.name);
   if (patch.description !== undefined) write("seenByBots", patch.description);
