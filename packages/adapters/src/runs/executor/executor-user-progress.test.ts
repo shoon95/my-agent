@@ -321,6 +321,7 @@ async function runTurn(
                 clientNonce: options.sourceClientNonce,
                 role: "user",
                 blocks: [{ kind: "text", text: "Okay, say something long." }],
+                nativeDeviceApps: [],
                 threadId: run.threadId,
               }
             : null,

@@ -8,6 +8,7 @@ import { macMessagesTools } from "../mac-messages/mac-messages.tool-definition.j
 import { meetingTranscriptTool } from "../meetings/meeting-chat.tool-definition.js";
 import { teamChatTools } from "../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { personalCalendarTools } from "../personal-calendar/personal-calendar.tool-definition.js";
+import { personalClockTools } from "../personal-clock/personal-clock.tool-definition.js";
 import { personalContactsTools } from "../personal-contacts/personal-contacts.tool-definition.js";
 import { personalLocationTools } from "../personal-location/personal-location.tool-definition.js";
 import { personalMailTools } from "../personal-mail/personal-mail.tool-definition.js";
@@ -58,6 +59,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   readUsageTool,
   ...transitTools,
   ...macAppTools,
+  ...personalClockTools,
   ...fleetTools,
 ];
 
