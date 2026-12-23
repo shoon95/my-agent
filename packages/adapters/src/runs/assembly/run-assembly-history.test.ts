@@ -156,7 +156,9 @@ async function conversationHistory(
     {
       deps: {
         prisma: {
+          externalConversation: { findUnique: async () => null },
           externalMessage: {
+            findMany: async () => [],
             findUnique: async () =>
               options.transcriptSeq === undefined
                 ? null

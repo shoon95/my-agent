@@ -1062,6 +1062,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Approval required by {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3319,6 +3323,10 @@ msgstr "Brain label"
 msgid "branch"
 msgstr "branch"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Brief"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Bring your own Linq account"
@@ -3775,6 +3783,10 @@ msgstr "Cart ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Cart ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Casual"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -6408,6 +6420,7 @@ msgstr "Could not run routine"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7532,6 +7545,7 @@ msgstr "Declined"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Default"
@@ -9774,6 +9788,11 @@ msgstr "I’m done"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Icon set"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "If its instructions ask for a way of speaking, that comes first."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13761,6 +13780,10 @@ msgstr "Point your {0} webhook to this address."
 msgid "Policies"
 msgstr "Policies"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Polite"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16417,6 +16440,12 @@ msgstr "Shared memory"
 msgid "Shared on this server"
 msgstr "Shared on this server"
 
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "Shared text"
+
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-space.tsx
@@ -17058,6 +17087,11 @@ msgstr "Speak message"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Speaking"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Speaking style"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

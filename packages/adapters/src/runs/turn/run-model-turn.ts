@@ -2,7 +2,7 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { isModelImageBlock, modelRoleConnectionId } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
-  containsMeetingTranscript,
+  containsOutsideText,
   isAppConnectionFollowUp,
   redactSecrets,
 } from "@rakazo/core";
@@ -31,6 +31,7 @@ import {
   GROUP_UNADDRESSED_REPLY_GUIDANCE,
   runReplyGuidance,
 } from "../assembly/run-replies.prompt.js";
+import { runSpeaksToUser, speakingStyleInstruction } from "../assembly/speaking-style.prompt.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { completeRun } from "../lifecycle/run-complete.js";
 import { failRun, handoffEndedTurn, requeueRunAfterDatabaseOutage } from "../lifecycle/run-fail.js";
@@ -240,6 +241,7 @@ function modelTurnRequest(
     instructions: userTurnInstructions({
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
+        runSpeaksToUser(run.trigger, turn.records) && speakingStyleInstruction(bot.speakingStyle),
         personal?.guidance,
         temporaryChat ? TEMPORARY_CHAT_INSTRUCTION : "",
         botEmail
@@ -451,8 +453,7 @@ function modelTurnRequest(
         },
       );
       for (const message of messages) {
-        if (containsMeetingTranscript(message.text))
-          await markReadOutsideContent(ctx, message.text);
+        if (containsOutsideText(message.text)) await markReadOutsideContent(ctx, message.text);
       }
       return messages;
     },

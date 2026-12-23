@@ -15,6 +15,7 @@ import {
   HELPER_RESULT_TRIGGER,
   isRunWaitingOnUser,
   plainTextFromMarkdown,
+  promptForPeople,
   truncatePlainText,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
@@ -43,7 +44,7 @@ const SYSTEM_PROMPT_TRIGGERS: readonly string[] = [
 const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 
 function promptSnippet(prompt: string, max = 120): string {
-  const oneLine = prompt.replace(/\s+/g, " ").trim();
+  const oneLine = promptForPeople(prompt).replace(/\s+/g, " ").trim();
   if (oneLine.length <= max) return oneLine;
   return `${truncatePlainText(oneLine, max - 1)}…`;
 }

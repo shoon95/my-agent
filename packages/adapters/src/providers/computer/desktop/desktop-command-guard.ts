@@ -114,7 +114,7 @@ type ShellWord = {
 };
 
 /** Shell words with their unquoted value, or undefined when a quote is left open. */
-function shellWords(command: string): ShellWord[] | undefined {
+export function shellWords(command: string): ShellWord[] | undefined {
   const words: ShellWord[] = [];
   let commandStart = true;
   let index = 0;

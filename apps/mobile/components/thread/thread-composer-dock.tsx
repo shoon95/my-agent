@@ -53,6 +53,8 @@ export function ThreadComposerDock({
   attachmentNotice,
   attachments,
   onRemoveAttachment,
+  sharedText,
+  onRemoveSharedText,
   selectionBar,
   children,
 }: {
@@ -77,12 +79,17 @@ export function ThreadComposerDock({
   attachmentNotice: string | null;
   attachments: readonly PendingAttachment[];
   onRemoveAttachment: (id: string) => void;
+  /** Text shared from another app, sent with the draft but not part of what is typed. */
+  sharedText: string;
+  onRemoveSharedText: () => void;
   /** Takes the composer's place while messages are being chosen; the composer stays mounted. */
   selectionBar?: ReactNode;
   children: ReactNode;
 }) {
   const tokens = mobileTokens();
   const { t } = useLingui();
+  // Named here: the app build leaves a t`…` written straight inside ph() untranslated, and it throws.
+  const sharedTextLabel = t`Shared text`;
   const [editing, setEditing] = useState<ArmedQuote | null>(null);
   const quoteList = useRef<ScrollViewInstance>(null);
   const { height } = useWindowDimensions();
@@ -219,6 +226,15 @@ export function ThreadComposerDock({
                   threadTarget={threadTarget}
                 />
                 <ReplyDismissButton onPress={onDismissReply} />
+              </ReplySurface>
+            ) : null}
+            {sharedText ? (
+              <ReplySurface>
+                <ComposerReplyPreview author={sharedTextLabel} text={sharedText} />
+                <ReplyDismissButton
+                  label={t`Remove ${ph({ name: sharedTextLabel })}`}
+                  onPress={onRemoveSharedText}
+                />
               </ReplySurface>
             ) : null}
             {attachmentNotice ? (

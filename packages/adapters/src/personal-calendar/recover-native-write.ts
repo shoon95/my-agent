@@ -6,9 +6,9 @@ import {
 } from "@rakazo/contracts";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolCall } from "../runs/tools/run-tool-gate.js";
-import { calendarOutcome } from "./calendar.prompt.js";
 import { calendarWriteKey } from "./calendar-write-key.js";
 import { nativeWriteReceipt } from "./native-calendar.js";
+import { calendarAnswer } from "./run-calendar-tool.js";
 import { macAppOutcome } from "./run-mac-app-tool.js";
 
 export async function recoverNativeWrite(ctx: RunContext, call: ToolCall) {
@@ -19,5 +19,5 @@ export async function recoverNativeWrite(ctx: RunContext, call: ToolCall) {
   if (calendar && calendarOperationSource(operation) !== "device") return;
   const key = calendar ? calendarWriteKey(ctx.run.id, operation) : call.effectKey;
   const receipt = await nativeWriteReceipt(ctx.deps, ctx.run, key, ctx.context.signal);
-  if (receipt) return calendar ? calendarOutcome(receipt) : macAppOutcome(ctx, operation, receipt);
+  if (receipt) return calendar ? calendarAnswer(receipt) : macAppOutcome(ctx, operation, receipt);
 }

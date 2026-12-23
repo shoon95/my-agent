@@ -766,6 +766,10 @@ msgstr "{name} काम कर रहा है"
 msgid "{name} options"
 msgstr "{name} विकल्प"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} अब भी आपके मेल और शेड्यूल की जाँच करता है।"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1058,6 +1062,10 @@ msgstr "{size} B"
 #: packages/i18n/src/approval-action.ts
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · {provider} द्वारा अनुमोदन ज़रूरी"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {कल दोपहर 3 बजे डेंटिस्ट के साथ आपका अपॉइंटमेंट है। क्या मैं आपको एक घंटा पहले याद दिला दूँ?} casual {कल दोपहर 3 बजे तुम्हें डेंटिस्ट के पास जाना है। एक घंटा पहले याद दिला दूँ?} brief {कल दोपहर 3 बजे डेंटिस्ट। एक घंटा पहले याद दिलाऊँ?} other {निर्देशों और बातचीत के हिसाब से बोलता है। जैसे: कल दोपहर 3 बजे डेंटिस्ट का अपॉइंटमेंट है। क्या एक घंटा पहले याद दिलाना ठीक रहेगा?}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -3316,6 +3324,10 @@ msgstr "ब्रेन लेबल"
 msgid "branch"
 msgstr "ब्रांच"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "संक्षेप में"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "अपना Linq खाता इस्तेमाल करें"
@@ -3527,6 +3539,10 @@ msgstr "उपयोग कर सकते हैं"
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Can view without signing in"
 msgstr "साइन इन किए बिना देख सकते हैं"
+
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "यहाँ नहीं दिखाया जा सकता"
 
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
@@ -3766,6 +3782,10 @@ msgstr "कार्ट ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "कार्ट ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "दोस्ताना (तुम)"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -4029,6 +4049,10 @@ msgstr "बॉट चुनें"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "बॉट का आकार और रंग चुनें, या छवि अपलोड करें"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "अपने मेल और शेड्यूल की देखभाल के लिए कोई बॉट चुनें, ऐसे कार्यस्थान में जिसे सिर्फ़ आप इस्तेमाल करते हैं।"
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
@@ -6390,6 +6414,7 @@ msgstr "रूटीन चलाया नहीं जा सका"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7512,6 +7537,7 @@ msgstr "अस्वीकार किया गया"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "डिफ़ॉल्ट"
@@ -9750,6 +9776,11 @@ msgstr "मेरा काम हो गया"
 msgid "Icon set"
 msgstr "आइकन सेट"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "अगर निर्देशों में बोलने का अंदाज़ लिखा है, तो पहले वही माना जाएगा।"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
 msgstr "अगर कुछ गलत हो जाए"
@@ -11599,6 +11630,11 @@ msgstr "म्यूट करें"
 msgid "Muted"
 msgstr "माइक बंद है"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "मेरा असिस्टेंट"
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -13137,6 +13173,10 @@ msgstr "अन्य कंप्यूटर"
 msgid "Other model…"
 msgstr "अन्य मॉडल…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "इस कार्यस्थान के दूसरे लोग ये चैट देख सकते हैं, और यहाँ के बॉट आपके मेल और शेड्यूल का इस्तेमाल नहीं कर सकते।"
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13722,6 +13762,10 @@ msgstr "अपने {0} वेबहुक को इस पते पर प�
 #: apps/web/src/pages/settings/SpacePolicySettings.tsx
 msgid "Policies"
 msgstr "नीतियाँ"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "आदरपूर्वक (आप)"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -16377,6 +16421,12 @@ msgstr "साझा मेमोरी"
 msgid "Shared on this server"
 msgstr "इस सर्वर पर शेयर किए गए"
 
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "शेयर किया गया टेक्स्ट"
+
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-space.tsx
@@ -17016,6 +17066,11 @@ msgstr "संदेश बोलें"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "बोल रहा है"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "बोलने का अंदाज़"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
@@ -17984,6 +18039,10 @@ msgstr "यह बॉट इस आइटम का इस्तेमाल न
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This bot has no name. Review it to give it one."
 msgstr "इस बॉट का कोई नाम नहीं है। नाम देने के लिए इसकी समीक्षा करें।"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "यह बॉट आपके मेल और शेड्यूल की देखभाल करता है।"
 
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
@@ -20112,6 +20171,10 @@ msgstr "आपका Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "आपके ऐप्स"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "आपका असिस्टेंट यहाँ नहीं दिखाया जा सकता। कोई बॉट चुनने पर वह उसकी जगह ले लेगा।"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

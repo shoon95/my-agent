@@ -17,7 +17,7 @@ import { memo, useMemo, useState } from "react";
 import type { PressableProps, TextProps } from "react-native";
 import { Alert, Pressable, Text, View } from "react-native";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
-import { blockText } from "../../lib/api/mobile-types";
+import { blockText, splitSharedText } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
@@ -659,7 +659,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   }
   const attachments = attachmentGroups(message.blocks);
   if (attachments.length > 0) {
-    const caption = blockText({
+    const { text: caption, sharedText } = splitSharedText({
       ...message,
       blocks: message.blocks.filter(
         (block) => block.kind === "text" || block.kind === "point_source",
@@ -688,7 +688,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
         onMoveShouldSetResponderCapture={attachmentSwipe?.onMoveShouldSetResponderCapture}
         style={hasInlineImages ? { maxWidth: "100%", gap: 8 } : bubbleStyle}
       >
-        {(showSpeaker && speaker) || caption || quoteLines ? (
+        {(showSpeaker && speaker) || caption || sharedText || quoteLines ? (
           <View style={hasInlineImages ? bubbleStyle : undefined}>
             {showSpeaker && speaker ? (
               <Text
@@ -698,11 +698,12 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
               </Text>
             ) : null}
             {quoteLines}
-            {caption ? (
+            {caption || sharedText ? (
               <MessageCaption
                 role={message.role}
                 received={!outgoing}
                 text={caption}
+                sharedText={sharedText}
                 sentAt={message.createdAt}
                 tokens={tokens}
                 colorScheme={colorScheme}

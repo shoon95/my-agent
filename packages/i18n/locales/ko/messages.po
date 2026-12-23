@@ -1062,6 +1062,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · {provider}의 승인 필요"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {내일 오후 3시에 치과 예약이 있어요. 한 시간 전에 알려 드릴까요?} casual {내일 오후 3시에 치과 예약 있어. 한 시간 전에 알려 줄까?} brief {내일 오후 3시 치과. 한 시간 전에 알릴까요?} other {지침과 대화에 맞춰 말해요. 예: 내일 오후 3시에 치과 예약이 있습니다. 한 시간 전에 알려 드릴까요?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3319,6 +3323,10 @@ msgstr "브레인 레이블"
 msgid "branch"
 msgstr "브랜치"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "짧게"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "내 Linq 계정 사용"
@@ -3775,6 +3783,10 @@ msgstr "장바구니 ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "장바구니 ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "반말"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -6408,6 +6420,7 @@ msgstr "루틴을 실행할 수 없습니다"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7532,6 +7545,7 @@ msgstr "거절됨"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "기본값"
@@ -9774,6 +9788,11 @@ msgstr "조작 끝내기"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "아이콘 세트"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "지침에 말투를 적어 두었다면 그 말투가 먼저예요."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13761,6 +13780,10 @@ msgstr "{0} 웹훅이 이 주소를 가리키도록 설정하세요."
 msgid "Policies"
 msgstr "정책"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "존댓말"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16417,6 +16440,12 @@ msgstr "공유 기억"
 msgid "Shared on this server"
 msgstr "이 서버에서 공유됨"
 
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "공유한 글"
+
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-space.tsx
@@ -17058,6 +17087,11 @@ msgstr "메시지 읽어 주기"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "말하는 중"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "말투"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

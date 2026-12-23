@@ -766,6 +766,10 @@ msgstr "{name} pracuje"
 msgid "{name} options"
 msgstr "Opcje {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} nadal sprawdza Twoją pocztę i kalendarz."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1058,6 +1062,10 @@ msgstr "{size} B"
 #: packages/i18n/src/approval-action.ts
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Wymagane zatwierdzenie przez {provider}"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Jutro o 15:00 ma Pan/Pani wizytę u dentysty. Czy przypomnieć o niej godzinę wcześniej?} casual {Jutro o 15:00 masz dentystę. Przypomnieć ci godzinę wcześniej?} brief {Dentysta jutro, 15:00. Przypomnieć godzinę wcześniej?} other {Dopasowuje się do instrukcji i rozmowy. Na przykład: Jutro o 15:00 jest wizyta u dentysty. Czy potrzebne jest przypomnienie godzinę wcześniej?}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -3316,6 +3324,10 @@ msgstr "Etykieta mózgu"
 msgid "branch"
 msgstr "gałąź"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Krótko"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Użyj własnego konta Linq"
@@ -3527,6 +3539,10 @@ msgstr "Może używać"
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Can view without signing in"
 msgstr "Można przeglądać bez logowania"
+
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "Nie można tu pokazać"
 
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
@@ -3766,6 +3782,10 @@ msgstr "Koszyk ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Koszyk ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Na luzie"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -4029,6 +4049,10 @@ msgstr "Wybierz bota"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "Wybierz kształt i kolor bota lub prześlij obraz"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "Wybierz bota, który zajmie się Twoją pocztą i kalendarzem, w przestrzeni, z której korzystasz tylko Ty."
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
@@ -6390,6 +6414,7 @@ msgstr "Nie udało się uruchomić rutyny"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7512,6 +7537,7 @@ msgstr "Odrzucono"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Domyślne"
@@ -9750,6 +9776,11 @@ msgstr "Gotowe"
 msgid "Icon set"
 msgstr "Zestaw ikon"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Jeśli instrukcje określają sposób mówienia, to on ma pierwszeństwo."
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
 msgstr "Jeśli coś pójdzie nie tak"
@@ -11599,6 +11630,11 @@ msgstr "Wycisz"
 msgid "Muted"
 msgstr "Wyciszono"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "Mój asystent"
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -13137,6 +13173,10 @@ msgstr "Inne komputery"
 msgid "Other model…"
 msgstr "Inny model…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "Inne osoby w tej przestrzeni mogą widzieć te czaty, a boty tutaj nie mogą korzystać z Twojej poczty i kalendarza."
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13722,6 +13762,10 @@ msgstr "Skieruj webhook {0} na ten adres."
 #: apps/web/src/pages/settings/SpacePolicySettings.tsx
 msgid "Policies"
 msgstr "Zasady"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Oficjalnie"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -16377,6 +16421,12 @@ msgstr "Pamięć współdzielona"
 msgid "Shared on this server"
 msgstr "Udostępnione na tym serwerze"
 
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "Udostępniony tekst"
+
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-space.tsx
@@ -17016,6 +17066,11 @@ msgstr "Odczytaj wiadomość na głos"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Mówienie"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Sposób mówienia"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
@@ -17984,6 +18039,10 @@ msgstr "Ten bot nie może używać tego elementu. Zmień to w sejfie lub odrzuć
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This bot has no name. Review it to give it one."
 msgstr "Ten bot nie ma nazwy. Przejrzyj go, aby ją nadać."
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "Ten bot zajmuje się Twoją pocztą i kalendarzem."
 
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
@@ -20112,6 +20171,10 @@ msgstr "Twój Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "Twoje aplikacje"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "Nie można tu pokazać Twojego asystenta. Wybranie bota go zastąpi."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

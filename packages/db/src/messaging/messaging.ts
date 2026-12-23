@@ -497,7 +497,42 @@ export async function teamChatRunFromOwner(
     : [];
   if (batch.length !== batchIds.length) return false;
   const senders = [waking, ...batch];
-  if (senders.some((sender) => sender.senderIsBot)) return false;
+  const fromOwner = await teamChatOwnerCheck(prisma, conversation, senders);
+  return senders.every(fromOwner);
+}
+
+/** The messages copied into a team chat's thread that someone other than the bot's owner sent. */
+export async function teamChatMessagesFromOthers(
+  prisma: TeamChatOwnerReads & Pick<PrismaClient, "externalConversation" | "externalMessage">,
+  input: { externalConversationId: string; messageIds: string[] },
+): Promise<string[]> {
+  const { externalConversationId, messageIds } = input;
+  const [conversation, sent] = await Promise.all([
+    prisma.externalConversation.findUnique({
+      where: { id: externalConversationId },
+      select: { provider: true, workspaceId: true, userId: true, botId: true },
+    }),
+    prisma.externalMessage.findMany({
+      where: { externalConversationId, threadMessageId: { in: messageIds } },
+      select: { threadMessageId: true, senderId: true, senderIsBot: true },
+    }),
+  ]);
+  if (!conversation || !sent.length) return [];
+  const fromOwner = await teamChatOwnerCheck(prisma, conversation, sent);
+  return sent.flatMap((message) =>
+    message.threadMessageId && !fromOwner(message) ? [message.threadMessageId] : [],
+  );
+}
+
+type TeamChatOwnerReads = Pick<PrismaClient, "messagingInstallation" | "messagingIdentity">;
+type TeamChatSender = { senderId: string; senderIsBot: boolean };
+
+/** Tells the owner's messages in a team chat from everyone else's. */
+async function teamChatOwnerCheck(
+  prisma: TeamChatOwnerReads,
+  conversation: { provider: string; workspaceId: string; userId: string; botId: string },
+  senders: TeamChatSender[],
+): Promise<(sender: TeamChatSender) => boolean> {
   const addresses = [...new Set(senders.map((sender) => sender.senderId))];
   const [installation, identities] = await Promise.all([
     prisma.messagingInstallation.findUnique({
@@ -525,5 +560,5 @@ export async function teamChatRunFromOwner(
     installation.botId === conversation.botId
   )
     owner.add(installation.ownerAddress);
-  return addresses.every((address) => owner.has(address));
+  return (sender) => !sender.senderIsBot && owner.has(sender.senderId);
 }

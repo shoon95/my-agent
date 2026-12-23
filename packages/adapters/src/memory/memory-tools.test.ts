@@ -71,6 +71,7 @@ describe("reflect_memory", () => {
       bot: { id: "bot-1" },
       context,
       runId: "run-1",
+      deps: { runLease: {} },
       state: { tainted: false },
       memory: { semantic: { reflect }, scope: "shared" },
     } as unknown as RunContext;
@@ -84,6 +85,7 @@ describe("reflect_memory", () => {
     await expect(result).resolves.toEqual({ ok: true, value: "They prefer dark mode." });
 
     expect(ctx.state.tainted).toBe(true);
+    expect(ctx.deps.runLease).toEqual({ readOutside: true });
     expect(reflect).toHaveBeenCalledWith(
       { query: "What does the user prefer?", botId: "bot-1", scope: "shared" },
       context,
@@ -117,6 +119,7 @@ describe("recall_memory", () => {
       thread: { historyCompactedUpToSeq: null, historyCompactionGeneration: 0 },
       context: { operationId: "op-1" },
       memory: { semantic: { recall: async () => ({ ok: true, value }) }, scope: "isolated" },
+      deps: { runLease: {} },
       state: { tainted: false },
     } as unknown as RunContext;
     const call = { name: "recall_memory", args: { query: "pets" } };
@@ -124,6 +127,7 @@ describe("recall_memory", () => {
     return {
       result,
       tainted: ctx.state.tainted,
+      marksLaterTurns: ctx.deps.runLease?.readOutside,
     };
   }
 
@@ -132,8 +136,9 @@ describe("recall_memory", () => {
       { memory: "Prefers dark mode.", score: 0.9 },
       { memory: "The dog is named Pixel.", score: 0.8, external: true as const },
     ];
-    const { result, tainted } = await recallWith(value);
+    const { result, tainted, marksLaterTurns } = await recallWith(value);
     expect(result).toEqual({ ok: true, value });
+    expect(marksLaterTurns).toBe(true);
     expect(tainted).toBe(true);
   });
 

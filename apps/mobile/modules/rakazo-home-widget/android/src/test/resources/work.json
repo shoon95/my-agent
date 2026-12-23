@@ -1,0 +1,8 @@
+{
+  "spaceId": "space-1",
+  "waiting": ["run-1", "bot:planner"],
+  "more": 2,
+  "at": 1766534400000,
+  "open": "pending-approvals",
+  "talk": "thread?spaceId=space-1&botId=planner&widget=1"
+}

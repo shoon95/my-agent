@@ -12,9 +12,9 @@ import {
   canonicalPiProviderId,
   DEFAULT_NEW_BOT_AVATAR_SET,
   disabledBuiltinToolSet,
-  InstructionVersionSchema,
   initialBotMemory,
   resolveBotAvatarSet,
+  StoredSpeakingStyleSchema,
 } from "@rakazo/contracts";
 import { ClientError, displayName, phoneCallSettings, ringingCall } from "@rakazo/core";
 import { isOwnerRole } from "../billing/billing.js";
@@ -56,6 +56,7 @@ import {
   visibleBotWhere,
 } from "./bot-access.js";
 import { chooseBotAvatar } from "./bot-avatar-choice.js";
+import { botHistory } from "./bot-instructions.js";
 import { botThreadPreviews } from "./bot-previews.js";
 import {
   assertCanChangeBot,
@@ -131,6 +132,7 @@ function mapBot(
     dailyCheckIns?: boolean;
     fleetManagement?: boolean;
     replyMode?: string;
+    speakingStyle?: string;
     disabledBuiltinTools?: string[];
     webhookSecretId?: string | null;
     spawnKey?: string | null;
@@ -183,6 +185,7 @@ function mapBot(
     dailyCheckIns: bot.dailyCheckIns ?? true,
     fleetManagement: bot.fleetManagement ?? true,
     replyMode: bot.replyMode === "messages" ? "messages" : "chat",
+    speakingStyle: StoredSpeakingStyleSchema.parse(bot.speakingStyle),
     // Stored lists may name a tool that no longer exists; settings resend what they read.
     disabledBuiltinTools: [...disabledBuiltinToolSet(bot.disabledBuiltinTools)],
     webhookConfigured: Boolean(bot.webhookSecretId),
@@ -255,12 +258,6 @@ async function readWithViewerThreads<
   if (!rows.some((row) => isPrivateBot(row) && row.memberThreads.length === 0)) return rows;
   await ensureViewerMemberThreads(prisma, where, userId);
   return read();
-}
-
-function botHistory(bot: { instructionHistory?: unknown }) {
-  return {
-    instructionHistory: InstructionVersionSchema.array().parse(bot.instructionHistory ?? []),
-  };
 }
 
 export function createRepos(
@@ -674,6 +671,7 @@ export function createRepos(
         dailyCheckIns?: boolean;
         fleetManagement?: boolean;
         replyMode?: string;
+        speakingStyle?: string;
         conversationMode?: ConversationMode;
         color?: string;
         avatarSet?: BotAvatarSet;
@@ -800,6 +798,7 @@ export function createRepos(
               dailyCheckIns: input.dailyCheckIns,
               fleetManagement: input.fleetManagement,
               replyMode: input.replyMode,
+              speakingStyle: input.speakingStyle,
               conversationMode: input.conversationMode,
               color: avatar.color,
               avatarSet,

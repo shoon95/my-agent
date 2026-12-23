@@ -767,6 +767,10 @@ msgstr "{name} 正在工作"
 msgid "{name} options"
 msgstr "{name} 選項"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} 仍在查看你的郵件和行程。"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1059,6 +1063,10 @@ msgstr "{size} B"
 #: packages/i18n/src/approval-action.ts
 msgid "{source} · Approval required by {provider}"
 msgstr "{source}・需要 {provider} 核准"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {您明天下午 3 點有牙醫預約。需要我提前一小時提醒您嗎？} casual {你明天下午 3 點要看牙醫喔，要不要提前一小時叫你？} brief {明天下午 3 點看牙醫。提前一小時提醒？} other {依照指令和對話來說話。例如：明天下午 3 點有牙醫預約。需要提前一小時提醒嗎？}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -3317,6 +3325,10 @@ msgstr "大腦標籤"
 msgid "branch"
 msgstr "分支"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "簡短"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "使用你自己的 Linq 帳號"
@@ -3528,6 +3540,10 @@ msgstr "可使用"
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Can view without signing in"
 msgstr "無需登入即可檢視"
+
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "無法在此顯示"
 
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
@@ -3767,6 +3783,10 @@ msgstr "購物車（{0}）"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "購物車（{count}）"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "隨性"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -4030,6 +4050,10 @@ msgstr "選擇機器人"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "選擇機器人形狀和顏色，或上傳圖片"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "選擇一個機器人來打理你的郵件和行程，它必須在只有你使用的空間中。"
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
@@ -6391,6 +6415,7 @@ msgstr "無法執行例行任務"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7513,6 +7538,7 @@ msgstr "已拒絕"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "預設"
@@ -9751,6 +9777,11 @@ msgstr "我做完了"
 msgid "Icon set"
 msgstr "圖示集"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "如果指令中寫了說話方式，會優先依照指令。"
+
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
 msgstr "如果出了問題"
@@ -11600,6 +11631,11 @@ msgstr "靜音"
 msgid "Muted"
 msgstr "已靜音"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "我的助理"
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -13138,6 +13174,10 @@ msgstr "其他電腦"
 msgid "Other model…"
 msgstr "其他模型…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "此空間中的其他人可能會看到這些聊天，而且這裡的機器人無法使用你的郵件和行程。"
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13723,6 +13763,10 @@ msgstr "將你的 {0} Webhook 指向此位址。"
 #: apps/web/src/pages/settings/SpacePolicySettings.tsx
 msgid "Policies"
 msgstr "政策"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "禮貌"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -16378,6 +16422,12 @@ msgstr "共用記憶"
 msgid "Shared on this server"
 msgstr "在此伺服器上共享"
 
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "分享的文字"
+
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-space.tsx
@@ -17017,6 +17067,11 @@ msgstr "朗讀訊息"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "說話中"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "說話方式"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
@@ -17985,6 +18040,10 @@ msgstr "此機器人無法使用此項目。請在保管庫中變更，或忽略
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This bot has no name. Review it to give it one."
 msgstr "此機器人沒有名稱。請檢查並為它命名。"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "此機器人負責打理你的郵件和行程。"
 
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
@@ -20113,6 +20172,10 @@ msgstr "你的 Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "你的應用程式"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "無法在此顯示你的助理。選擇機器人後會取代它。"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

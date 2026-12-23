@@ -4,6 +4,7 @@ import {
   MAX_REPLY_QUOTES,
   messageTextFits,
   THREAD_MESSAGE_TEXT_MAX_LENGTH,
+  withSharedText,
 } from "@rakazo/contracts";
 import type { SlashActionId } from "@rakazo/core";
 import {
@@ -106,6 +107,8 @@ export function useThreadSend({
     setPendingAttachments,
     setAttachmentNotice,
     importingShare,
+    sharedText,
+    setSharedText,
   } = attachments;
   const { setError } = feedback;
   const composerRef = useRef<ThreadComposerHandle>(null);
@@ -246,7 +249,7 @@ export function useThreadSend({
         setError(t`Send a message before starting a side chat.`);
         return;
       }
-      if (attachments.length || replyTarget || replyQuotes.length) {
+      if (attachments.length || sharedText || replyTarget || replyQuotes.length) {
         setError(t`Open Side chat first to attach files or reply.`);
         return;
       }
@@ -259,8 +262,8 @@ export function useThreadSend({
     const plan = resolveComposerSendPlan({
       text: submitted.promptText,
       mentions: submitted.mentions,
-      // Quotes are a message of their own.
-      hasAttachments: attachments.length > 0 || replyQuotes.length > 0,
+      // Quotes and shared text are a message of their own.
+      hasAttachments: attachments.length > 0 || replyQuotes.length > 0 || Boolean(sharedText),
     });
     if (plan.isNoOp) return;
     if (sideThreadId && (plan.rerouteGroupId || plan.shouldRunRoutines)) {
@@ -268,7 +271,7 @@ export function useThreadSend({
       return;
     }
     const typedSwitch =
-      initialBotTarget && attachments.length === 0 && replyQuotes.length === 0
+      initialBotTarget && attachments.length === 0 && replyQuotes.length === 0 && !sharedText
         ? findSwitchTarget(plan.trimmed, mentionBotsRef.current)
         : undefined;
     if (typedSwitch && typedSwitch.id !== initialBotTarget) {
@@ -315,7 +318,7 @@ export function useThreadSend({
       !messageTextFits(
         replyTextWithComments(
           sentQuotes.map((quote) => quote.comment),
-          fromPage.text,
+          withSharedText(fromPage.text, sharedText).text,
         ),
       )
     ) {
@@ -335,6 +338,7 @@ export function useThreadSend({
               typedText,
             )
           : typedText,
+        ...(sharedText ? { sharedText } : {}),
         replyPreview: pageCard
           ? previewMessageText(pageCard)
           : (sentQuotes[0]?.text ?? (replyTarget ? previewMessageText(replyTarget) : null)),
@@ -359,6 +363,7 @@ export function useThreadSend({
     setPendingAttachments((current) =>
       current.filter((attachment) => !submitted.attachmentIds.includes(attachment.id)),
     );
+    setSharedText("");
     setReplyTarget(null);
     setReplyQuotes(NO_QUOTES);
     replyPage.current = null;
