@@ -5,6 +5,7 @@ import { uncertainEffectResult } from "../approvals/approval-effect.js";
 import { redactConnectorPayload } from "../integrations/connector-safety.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { addRunSecrets } from "../runs/assembly/run-context.js";
+import { ownAnswer } from "../runs/tools/own-work-results.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
 import { macAppFailure } from "./mac-app.prompt.js";
 import { requestNativeCalendar } from "./native-calendar.js";
@@ -50,6 +51,6 @@ export function macAppOutcome(
   result: CalendarResponse,
 ) {
   if (result.status !== "ok")
-    return { status: result.status, error: macAppFailure(operation, result.status) };
+    return ownAnswer({ status: result.status, error: macAppFailure(operation, result.status) });
   return { untrusted: true, status: "ok", data: redactConnectorPayload(result.data, ctx.secrets) };
 }

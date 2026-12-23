@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { CalendarOperation, LocationOperation, NotesOperation } from "@rakazo/contracts";
 import { NATIVE_CALENDAR_WINDOW_MS } from "@rakazo/contracts";
 import { toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
+import { deferred } from "@rakazo/core/test-async";
 import {
   asSystem,
   contentEncryptionStatus,
@@ -312,6 +313,108 @@ describe.skipIf(!url)("native device execution", () => {
           target.id,
         ),
       ).toEqual({ status: "unavailable" });
+    });
+  });
+
+  /** A write the device may claim until `expiresAt`, and the origin that may claim it. */
+  async function pendingWrite(expiresAt: Date) {
+    const record = await run();
+    const { userId, spaceId, threadId } = identity;
+    const origin = { userId, spaceId, sessionId, deviceDigest };
+    const target = { id: randomUUID(), runId: record.id, threadId, attemptId: randomUUID() };
+    const row = { ...origin, id: target.id, runId: record.id, status: "pending", operation };
+    await system.nativeCalendarRequest.create({ data: { ...row, expiresAt } });
+    const wait = () =>
+      requestNativeCalendar(
+        { prisma: db.prisma, events },
+        record,
+        lease,
+        operation,
+        new AbortController().signal,
+        target.id,
+      );
+    return { origin, target, row, wait };
+  }
+
+  it("does not report a request as expired while a claim made in time is being saved", async () => {
+    const expiresAt = new Date(Date.now() + 1_500);
+    const { origin, target, wait } = await pendingWrite(expiresAt);
+    const claimed = deferred<number>();
+    const save = deferred();
+    const claim = system.$transaction(async (tx) => {
+      await tx.nativeCalendarRequest.update({
+        where: { id: target.id },
+        data: {
+          status: "claimed",
+          result: { attemptId: target.attemptId },
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const [own] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
+      claimed.resolve(own.pid);
+      await save.promise;
+    });
+    const claiming = await claimed.promise;
+    const settled = vi.fn();
+    const result = runAsTenant(origin, wait).finally(settled);
+    await vi.waitFor(
+      async () => {
+        const [blocked] = await system.$queryRaw<{ count: bigint }[]>`
+          SELECT count(*) FROM pg_stat_activity WHERE ${claiming} = ANY(pg_blocking_pids(pid))`;
+        expect(Number(blocked!.count)).toBeGreaterThan(0);
+      },
+      { timeout: 8_000 },
+    );
+    expect(Date.now()).toBeGreaterThanOrEqual(expiresAt.getTime());
+    expect(settled).not.toHaveBeenCalled();
+    save.resolve();
+    await claim;
+    const saved = { status: "ok", data: { id: "native-event", calendar } } as const;
+    const deps = { prisma: db.prisma, events };
+    expect(await runAsTenant(origin, () => finishNativeCalendar(deps, origin, target, saved))).toBe(
+      true,
+    );
+    await expect(result).resolves.toEqual(saved);
+  }, 20_000);
+
+  it("closes a request nobody claimed, so that a late device cannot start it", async () => {
+    const { origin, target, wait } = await pendingWrite(new Date(Date.now() + 200));
+    await runAsTenant(origin, async () => {
+      expect(await wait()).toEqual({ status: "expired" });
+      expect(await claimNativeCalendar(db.prisma, origin, target)).toBeNull();
+      expect(await wait()).toEqual({ status: "expired" });
+    });
+    const row = await system.nativeCalendarRequest.findUniqueOrThrow({ where: { id: target.id } });
+    expect(row).toMatchObject({ status: "finished", operation: null });
+  });
+
+  it("does not settle a newer attempt with the answer of an older one", async () => {
+    const { origin, target, row } = await pendingWrite(new Date(Date.now() + 30_000));
+    const newer = { ...target, attemptId: randomUUID() };
+    await runAsTenant(origin, async () => {
+      expect(await claimNativeCalendar(db.prisma, origin, target)).toBeTruthy();
+      const { nativeCalendarRequest: requests } = db.prisma;
+      const replaced = {
+        run: db.prisma.run,
+        nativeCalendarRequest: {
+          updateMany: requests.updateMany.bind(requests),
+          async findFirst(query: Parameters<typeof requests.findFirst>[0]) {
+            const found = await requests.findFirst(query);
+            await system.nativeCalendarRequest.delete({ where: { id: target.id } });
+            await system.nativeCalendarRequest.create({
+              data: { ...row, expiresAt: new Date(Date.now() + 30_000) },
+            });
+            expect(await claimNativeCalendar(db.prisma, origin, newer)).toBeTruthy();
+            return found;
+          },
+        },
+      } as unknown as typeof db.prisma;
+      const failed = { status: "unavailable" } as const;
+      const late = finishNativeCalendar({ prisma: replaced, events }, origin, target, failed);
+      expect(await late).toBe(false);
+      const deps = { prisma: db.prisma, events };
+      const saved = { status: "ok", data: { id: "native-event", calendar } } as const;
+      expect(await finishNativeCalendar(deps, origin, newer, saved)).toBe(true);
     });
   });
 

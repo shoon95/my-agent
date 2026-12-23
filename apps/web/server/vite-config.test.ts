@@ -96,6 +96,28 @@ describe("vite.config", () => {
     }
   });
 
+  it.each([
+    [undefined, "Rakazo"],
+    ["1", "모아"],
+  ])("names the page and the installed app, with EXPO_PUBLIC_MOA %s", async (flag, name) => {
+    vi.stubEnv("EXPO_PUBLIC_MOA", flag);
+    await useStandInApi();
+    const server = await createServer({
+      configFile,
+      root: path.dirname(configFile),
+      mode: "development",
+      logLevel: "silent",
+      server: { host: "127.0.0.1", port: 0, hmr: false },
+    });
+    cleanup.push(() => server.close());
+    await server.listen();
+    const { port } = server.httpServer!.address() as AddressInfo;
+    const read = async (file: string) => (await fetch(`http://127.0.0.1:${port}/${file}`)).text();
+
+    expect(await read("")).toContain(`<title>${name}</title>`);
+    expect(JSON.parse(await read("site.webmanifest"))).toMatchObject({ name, short_name: name });
+  });
+
   it("lets the device socket through for the hosts the preview server serves", async () => {
     await useStandInApi();
     const outDir = await mkdtemp(path.join(tmpdir(), "rakazo-vite-config-"));

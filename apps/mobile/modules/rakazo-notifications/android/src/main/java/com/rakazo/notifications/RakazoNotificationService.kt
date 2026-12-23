@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
+import com.rakazo.homewidget.HomeWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -160,12 +161,11 @@ class RakazoNotificationService : Service() {
               immediate += run to attentionCopy(copyContext, run)
             }
             persistCompleted(seeded)
-            if (settings.needsAttention) {
-              active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
-                .filter { it.notificationsEnabled }
-                .filter { alertedAttention.add("${it.runId}:${it.status}") }
-                .forEach { immediate += it to attentionCopy(copyContext, it) }
-            }
+            val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
+            HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) it.botId else null })
+            if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
+              .filter { alertedAttention.add("${it.runId}:${it.status}") }
+              .forEach { immediate += it to attentionCopy(copyContext, it) }
             alertedAttention.retainAll(active.map { "${it.runId}:${it.status}" }.toSet())
             immediate.forEach { (run, copy) -> post(run, copy) }
           }
@@ -176,7 +176,7 @@ class RakazoNotificationService : Service() {
           if (generation != sessionGeneration.get()) return
           val reply = runCatching {
             latestReply(storage.endpoint, token, storage.spaceId, storage.headers, run)
-          }.getOrDefault("")
+          }.getOrElse { if (it is ApiException && it.status == 401) throw it else "" }
           if (!runIfCurrent(generation) {
               completions.complete(run, alreadyPosted = {
                 manager.activeNotifications.any {
@@ -216,7 +216,7 @@ class RakazoNotificationService : Service() {
         cadence.success()
       } catch (error: ApiException) {
         if (error.status == 401) {
-          stopIfCurrent(generation)
+          runIfCurrent(generation) { HomeWidget.clear(this); stop() }
           return
         }
         cadence.failure()

@@ -31,7 +31,8 @@ export function valueRow(name: Words, value: string, list = false): ValueRow {
   return { name, text, rank: text.includes("\n") ? 3 : text.length > SHORT_LENGTH ? long : 0 };
 }
 
-export const byRank = (rows: ValueRow[]) => rows.toSorted((a, b) => a.rank - b.rank);
+export const byRank = <T extends Pick<ValueRow, "rank">>(rows: T[]) =>
+  rows.toSorted((a, b) => a.rank - b.rank);
 
 /** Cuts a long name, and numbers those that a cut makes alike. `cuts` holds the card's own. */
 function cutName(name: string, limit: number, cuts: Map<string, Map<string, number>>): string {

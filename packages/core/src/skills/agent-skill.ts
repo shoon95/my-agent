@@ -1,4 +1,4 @@
-import { containsMeetingTranscript } from "@rakazo/contracts";
+import { containsMeetingTranscript, splitSharedPrompt } from "@rakazo/contracts";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { ClientError } from "../primitives/client-error.js";
 import { formatForcedSkillPrompt } from "./agent-skill.prompt.js";
@@ -422,6 +422,12 @@ export function expandSkillReferencesInPrompt(
   source: "routine" | "chat" = "routine",
 ): string {
   if (containsMeetingTranscript(prompt)) return prompt;
+  // Only the person's own words name a skill, never the text they shared.
+  const { own, shared } = splitSharedPrompt(prompt);
+  if (shared)
+    return [own && expandSkillReferencesInPrompt(own, skills, source), shared]
+      .filter(Boolean)
+      .join("\n\n");
   const forced = extractForcedSkillName(prompt);
   if (forced) {
     const skill = findSkillByName(skills, forced.name);

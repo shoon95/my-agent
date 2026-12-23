@@ -43,6 +43,8 @@ import { byRank, cardText, cutText, fittingLines, valueRow } from "./card-rows.j
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
+/** What a request for another bot's settings may say: the longest team chat rules, and more. */
+export const MAX_CHILD_SETTINGS_LENGTH = TEAM_CHAT_RULES_MAX_LENGTH + MAX_APPROVAL_DETAIL_LENGTH;
 /** Longer fetch URLs are refused, so an approval card always shows the whole URL it sends. */
 export const MAX_FETCH_URL_LENGTH = 2_048;
 
@@ -62,13 +64,14 @@ export type FleetCardSummary = {
 
 /**
  * The child instruction card shows the whole new text, so its detail holds the longest
- * instructions plus the two length lines above them. A child settings card holds the longest
- * team chat rules beside its other lines, and a phone call's how the call goes under its values.
+ * instructions plus the two length lines above them. A child settings card has room beside the
+ * request for the settings' names, and for eight characters that stand for a hidden one. A phone
+ * call's holds how the call goes under its values.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
     return BOT_INSTRUCTIONS_MAX_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
-  if (toolName === "update_bot") return TEAM_CHAT_RULES_MAX_LENGTH + MAX_APPROVAL_DETAIL_LENGTH;
+  if (toolName === "update_bot") return 8 * MAX_CHILD_SETTINGS_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "place_call")
     return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
   return MAX_APPROVAL_DETAIL_LENGTH;

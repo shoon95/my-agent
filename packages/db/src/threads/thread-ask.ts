@@ -86,6 +86,7 @@ export interface PauseRunForInput {
   attemptId: string;
   leaseOwner: string;
   leaseFence: number;
+  readOutside?: true;
   blocks: MessageBlock[];
   /**
    * Choice actions for resume, with one-time location removed. Persisted only on the run checkpoint
@@ -947,6 +948,7 @@ export async function pauseRunForInput(
       blocks: input.blocks,
       botId: input.botId,
       runId: input.runId,
+      readOutside: input.readOutside,
     });
     const response = await appendEventInTransaction(tx, {
       spaceId: input.spaceId,
@@ -956,10 +958,7 @@ export async function pauseRunForInput(
       runId: input.runId,
       payload: { messageId: message.id, role: "bot", blocks: input.blocks },
     });
-    const run = await tx.run.findUnique({
-      where: { id: input.runId },
-      select: { userId: true },
-    });
+    const run = await tx.run.findUnique({ where: { id: input.runId }, select: { userId: true } });
     const waitingEvent = await appendEventInTransaction(tx, {
       spaceId: input.spaceId,
       threadId: requestThreadId,

@@ -271,6 +271,27 @@ export const translateRunError: RunErrorTranslator = (message, values) => {
         message: "{summary} Backup models failed or were unavailable for this request.",
         values,
       });
+    case "Temporary chats cannot use a model that runs through a signed-in app. Choose another model.":
+      return i18n._({
+        id: "Temporary chats cannot use a model that runs through a signed-in app. Choose another model.",
+        message:
+          "Temporary chats cannot use a model that runs through a signed-in app. Choose another model.",
+        values,
+      });
+    case "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model.":
+      return i18n._({
+        id: "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model.",
+        message:
+          "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model.",
+        values,
+      });
+    case "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model.":
+      return i18n._({
+        id: "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model.",
+        message:
+          "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model.",
+        values,
+      });
     case "Something went wrong. Try again.":
       return i18n._({
         id: "Something went wrong. Try again.",

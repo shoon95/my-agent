@@ -1,3 +1,4 @@
+import { sharedTextNote } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { activityNotificationsEnabled, activityPreview } from "./runs.js";
 
@@ -127,6 +128,14 @@ describe("run activity copy", () => {
         text: "Done: shipped v1. Checked the build Tagged the release",
       },
     });
+  });
+
+  it("shows a share as the person's own line or, without one, what they shared", () => {
+    const preview = (prompt: string) => activityPreview({ trigger: "user", prompt }).promptSnippet;
+    const note = sharedTextNote("An article.");
+    expect(preview(note)).toBe("An article.");
+    expect(preview(`${note}\n\nAttached files: a.txt`)).toBe("An article.");
+    expect(preview(`What is this?\n\n${note}`)).toBe("What is this?");
   });
 
   it("keeps a person's own prompt as they wrote it", () => {

@@ -5,6 +5,7 @@ import { connectionIn } from "@rakazo/db";
 import { listedCalendarNames } from "../approvals/calendar-card.js";
 import { connectedContext } from "../integrations/connection-context.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
+import { ownAnswer } from "../runs/tools/own-work-results.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
 import { calendarOutcome } from "./calendar.prompt.js";
 import { calendarWriteKey } from "./calendar-write-key.js";
@@ -92,6 +93,12 @@ async function connectedCalendar(
 
 const unavailable: CalendarResponse = { status: "unavailable" };
 
+/** A failure's detail quotes the calendar service, so only one without it is this server's own. */
+export function calendarAnswer(response: CalendarResponse) {
+  const outcome = calendarOutcome(response);
+  return response.status === "ok" ? outcome : ownAnswer(outcome, !response.detail);
+}
+
 export const calendarTool: ToolHandler = async (ctx, call) => {
   const parsed = CalendarOperation.safeParse({ action: call.name, input: call.args });
   if (!parsed.success)
@@ -102,7 +109,7 @@ export const calendarTool: ToolHandler = async (ctx, call) => {
       const listed = listedCalendarNames(operation, response.data);
       ctx.state.calendarNames = { ...ctx.state.calendarNames, ...listed };
     }
-    return call.finish(calendarOutcome(response));
+    return call.finish(calendarAnswer(response));
   };
   if (calendarOperationSource(operation) === "device") {
     if (await ctx.trust.receivedOutsideMessage()) return finish(unavailable);

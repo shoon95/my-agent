@@ -1,9 +1,12 @@
 // My Agent v19에서 수정한 Rakazo 파일입니다. 변경 내역은 저장소의 MIGRATION.md에 있습니다.
 export {
   containsMeetingTranscript,
+  containsOutsideText,
   escapePromptData,
   meetingTranscriptMessage,
+  promptForPeople,
   recordedSpeech,
+  sharedTextNote,
   unescapePromptData,
   visibleTranscriptBlock,
 } from "@rakazo/contracts";
@@ -56,6 +59,7 @@ export * from "./bots/home-bots.js";
 export * from "./bots/identity-display.js";
 export { identitySource } from "./bots/identity-source.js";
 export * from "./bots/instruction-diff.js";
+export * from "./bots/main-bot.js";
 export * from "./bots/open-work-list.js";
 export * from "./bots/room-settings.js";
 export * from "./calendar/local-day.js";

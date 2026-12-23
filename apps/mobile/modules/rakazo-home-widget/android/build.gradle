@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.rakazo.homewidget'
+version = '0.1.0'
+
+android {
+  namespace 'com.rakazo.homewidget'
+  defaultConfig {
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  // 안드로이드의 org.json은 단위 시험에서 빈 껍데기라 진짜 구현을 쓴다.
+  testImplementation 'org.json:json:20240303'
+}

@@ -3,9 +3,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { attachmentMaxBytes, attachmentMaxCount } from "@rakazo/contracts";
 import { attachmentsForThread } from "@rakazo/core";
-import type { RefObject } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ThreadComposerHandle } from "../../../components/composer/thread-composer";
 import { registerSessionDiskCache } from "../../api/session";
 import { errorText } from "../../api/user-error";
 import type { ComposerDraftScope } from "../../composer/composer-draft";
@@ -26,6 +24,7 @@ import {
 import { attachmentCountSkipReason } from "../../composer/pick-attachments-filter";
 import { useFileDrop } from "../../composer/use-file-drop";
 import { reportMobileError } from "../../platform/monitoring";
+import { useSharedDraft } from "./shared-draft";
 
 export type PendingAttachment = PickedAttachment & { threadKey: string };
 
@@ -220,7 +219,11 @@ export function useThreadAttachments({
     },
   );
 
+  const shared = useSharedDraft(draftScope);
   return {
+    ...shared,
+    // Shared text is its own id, so a share that lands while a send is prepared stops that send.
+    draftIds: [...activePendingAttachments.map(({ id }) => id), shared.sharedText].filter(Boolean),
     attachmentKey,
     attachmentKeyRef,
     pendingAttachments,
@@ -240,14 +243,12 @@ export function useThreadAttachments({
 /** Takes an incoming share when the chosen chat is visible and its upload limits are known. */
 export function useIncomingShareImport({
   attachments,
-  composerRef,
   focused,
   readOnly,
   threadKey,
   uploadConfig,
 }: {
   attachments: ReturnType<typeof useThreadAttachments>;
-  composerRef: RefObject<ThreadComposerHandle | null>;
   focused: boolean;
   readOnly: boolean;
   threadKey: string | undefined;
@@ -260,6 +261,7 @@ export function useIncomingShareImport({
     setShareImporting,
     setPendingAttachments,
     setAttachmentNotice,
+    addSharedText,
   } = attachments;
   const [retryTick, setRetryTick] = useState(0);
   // A warm link to another chat commits before this effect's cleanup runs; a read that settles
@@ -326,7 +328,7 @@ export function useIncomingShareImport({
             ? t`Skipped ${ph({ items: skipped.map((item) => formatAttachmentSkip(item)).join(", ") })}`
             : null,
         );
-        if (share.text) composerRef.current?.insert(share.text);
+        if (share.text) addSharedText(share.text);
         // A file that became an attachment keeps its share copy until that attachment is sent
         // or removed; the rest are done (a retried one stays with its share).
         const sources = result.sources.slice(0, accepted.length);

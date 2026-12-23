@@ -22,13 +22,15 @@ type StopTarget =
   | { kind: "bot"; botId: string; threadId: string }
   | { kind: "group"; memberBotIds: string[]; threadId: string };
 
-/** A bare "stop" or "stop now" with nothing attached: the owner's Stop, sent as text. */
+/** A bare "stop" or "stop now" with nothing attached or shared: the owner's Stop, sent as text. */
 export function isStopMessage(input: {
   text?: string;
+  sharedText?: string;
   artifactIds?: string[];
   pointSources?: readonly unknown[];
 }) {
   return (
+    !input.sharedText &&
     !input.artifactIds?.length &&
     !input.pointSources?.length &&
     parseMessagingCommand(input.text ?? "") === "stop"

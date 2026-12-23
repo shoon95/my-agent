@@ -4,6 +4,7 @@ import {
   BACKGROUND_HELPER_TRIGGER,
   connectorKindFromToolName,
   containsMeetingTranscript,
+  extractLinksFromText,
   HELPER_RESULT_TRIGGER,
   inboundRoutinePrompts,
   isQuestionAskBlock,
@@ -11,7 +12,7 @@ import {
   SITE_SENDING_TOOLS,
   siteAlwaysAllowed,
 } from "@rakazo/core";
-import { sitesInText, urlSite } from "@rakazo/core/egress";
+import { normalizedHttpUrl, sitesInText, urlSite } from "@rakazo/core/egress";
 import {
   findAutoReviewPreference,
   JsonColumnMismatchError,
@@ -145,17 +146,53 @@ export function createRunTrustLoaders(
     });
     return autoReviewPreferencePromise;
   };
-  const startingOwnerWords = async () => {
-    // The executor passes chat-app blocks only for the owner's own message.
-    const ownerBlocks =
-      ownerStartedRun && !messagingChannelRun && sourceMessage?.role === "user"
+  const delegated =
+    run.trigger === BACKGROUND_HELPER_TRIGGER || run.trigger === HELPER_RESULT_TRIGGER;
+  // The message its owner sent to start this run or, for a helper, the chat run that delegated it.
+  let sentBlocksPromise: Promise<readonly MessageBlock[] | undefined> | undefined;
+  const loadSentBlocks = () => {
+    sentBlocksPromise ??= (async () => {
+      if (delegated) {
+        // Delegation inherits privacy; outside speakers cannot authorize owner actions.
+        if (messagingChannelRun) return [];
+        const origin = await loadRunOrigin(deps.prisma, {
+          ...run,
+          id: runId,
+          botId,
+          delegatedFromRunId: run.delegatedFromRunId ?? null,
+        });
+        const message = origin?.sourceMessage;
+        if (
+          message?.role !== "user" ||
+          message.authorUserId !== run.userId ||
+          message.threadId !== origin?.threadId
+        )
+          return [];
+        return storedMessageBlocks(message);
+      }
+      // The executor passes chat-app blocks only for the owner's own message.
+      return ownerStartedRun && !messagingChannelRun && sourceMessage?.role === "user"
         ? storedMessageBlocks(sourceMessage)
         : run.trigger === "messaging"
           ? ownerChatMessageBlocks
           : undefined;
-    if (ownerBlocks) {
-      return ownerText(ownerBlocks);
-    }
+    })();
+    return sentBlocksPromise;
+  };
+  // What they shared with this run: in its message, and in any that waited for it or joined it.
+  const loadSharedTexts = async () => {
+    const joined = await deps.prisma.steeringMessage.findMany({
+      where: { runId, claimedAt: { not: null }, message: { authorUserId: run.userId } },
+      select: { message: { select: { id: true, blocks: true } } },
+    });
+    const blocks = joined.flatMap(({ message }) => storedMessageBlocks(message));
+    return [...((await loadSentBlocks()) ?? []), ...blocks].flatMap((block) =>
+      block.kind === "text" && block.shared ? [block.text] : [],
+    );
+  };
+  const startingOwnerWords = async () => {
+    const sentBlocks = await loadSentBlocks();
+    if (sentBlocks) return ownerText(sentBlocks);
     // Saved when the routine fired, so a later edit cannot change what this run judges.
     if (run.trigger === "routine") return routineTaskInstructions(taskPrompt);
     if (run.trigger === "webhook") {
@@ -192,31 +229,13 @@ export function createRunTrustLoaders(
   };
   // The owner's own words for this run: the message they sent (in Rakazo or their own chat app),
   // or the instructions of the routine that started it, then what they typed into its cards. Never a bot, channel or webhook message,
-  // or a tool result. These name the sites a run is given, and are all Auto Review sees of a new
+  // text they shared from another app, or a tool result. These name the sites a run is given, and are all Auto Review sees of a new
   // site's run and of a memory save after outside content.
   let ownerWordsPromise: Promise<string> | undefined;
   const loadOwnerWords = () => {
     ownerWordsPromise ??= (async () => {
-      if (run.trigger === BACKGROUND_HELPER_TRIGGER || run.trigger === HELPER_RESULT_TRIGGER) {
-        // Delegation inherits privacy; outside speakers cannot authorize owner actions.
-        if (messagingChannelRun) return "";
-        const origin = await loadRunOrigin(deps.prisma, {
-          ...run,
-          id: runId,
-          botId,
-          delegatedFromRunId: run.delegatedFromRunId ?? null,
-        });
-        const message = origin?.sourceMessage;
-        if (
-          message?.role !== "user" ||
-          message.authorUserId !== run.userId ||
-          message.threadId !== origin?.threadId
-        )
-          return "";
-        return ownerText(storedMessageBlocks(message));
-      }
       const started = await startingOwnerWords();
-      if (!ownerStartedRun || messagingChannelRun) return started;
+      if (delegated || !ownerStartedRun || messagingChannelRun) return started;
       return [started, ...(await ownerTypedAnswers())].filter((text) => text.trim()).join("\n\n");
     })();
     return ownerWordsPromise;
@@ -229,14 +248,7 @@ export function createRunTrustLoaders(
       // A chat-app run's message is not loaded with the run, so it is read here by the same checks.
       const sourceId =
         sourceMessage?.id ?? (run.trigger === "messaging" ? run.sourceMessageId : undefined);
-      if (
-        !run.threadId ||
-        !ownerStartedRun ||
-        messagingChannelRun ||
-        !sourceId ||
-        run.trigger === BACKGROUND_HELPER_TRIGGER ||
-        run.trigger === HELPER_RESULT_TRIGGER
-      )
+      if (!run.threadId || !ownerStartedRun || messagingChannelRun || !sourceId || delegated)
         return [];
       const source = await deps.prisma.message.findUnique({
         where: { id: sourceId },
@@ -366,6 +378,12 @@ export function createRunTrustLoaders(
     loadApprovalModel,
     loadAutoReviewPreference,
     loadOwnerWords,
+    loadSharedTexts,
+    /** Links the person shared: theirs to open, though the rest of each site is not. */
+    loadSharedUrls: async () =>
+      (await loadSharedTexts())
+        .flatMap(extractLinksFromText)
+        .flatMap((url) => normalizedHttpUrl(url) ?? []),
     loadEarlierOwnerMessages,
     loadTrustedSites,
     routineNamesNewSite,
@@ -377,7 +395,9 @@ export function createRunTrustLoaders(
 function ownerText(blocks: readonly MessageBlock[]) {
   return blocks
     .flatMap((block) =>
-      block.kind === "text" && !containsMeetingTranscript(block.text) ? [block.text] : [],
+      block.kind === "text" && !block.shared && !containsMeetingTranscript(block.text)
+        ? [block.text]
+        : [],
     )
     .join("\n");
 }

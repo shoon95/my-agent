@@ -430,7 +430,13 @@ export class LiveVoiceBridge {
             }
             const bot = await this.deps.prisma.bot.findFirst({
               where: { id: target.botId, spaceId: actor.spaceId },
-              select: { id: true, name: true, instructions: true, voiceId: true },
+              select: {
+                id: true,
+                name: true,
+                instructions: true,
+                speakingStyle: true,
+                voiceId: true,
+              },
             });
             if (!bot) throw new Error("Bot not found.");
             const [user, opening, recent] = await Promise.all([
@@ -459,6 +465,7 @@ export class LiveVoiceBridge {
               screen: params.screen,
               botName: bot.name,
               botInstructions: bot.instructions,
+              speakingStyle: bot.speakingStyle,
             };
 
             const caller = { timeZone: user?.timezone, language: params.language };

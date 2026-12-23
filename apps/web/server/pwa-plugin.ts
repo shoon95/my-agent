@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { isBuildId } from "@rakazo/contracts/client-build";
+import { withPersonalName } from "@rakazo/i18n/personal-name";
 import { webDarkTokens } from "@rakazo/ui-tokens";
 import type { Plugin, Rolldown } from "vite";
 import { CACHE_PREFIX } from "../src/pwa/service-worker.js";
@@ -74,8 +75,11 @@ export function injectShell(code: string, precache: readonly string[], buildId: 
 }
 
 /** Installable PWA shell: the web manifest and the service worker. */
-export function rakazoPwa(buildId: string): Plugin[] {
-  const manifest = () => JSON.stringify(webManifest(), null, 2);
+export function rakazoPwa(buildId: string, personal: boolean): Plugin[] {
+  const manifest = () => {
+    const json = JSON.stringify(webManifest(), null, 2);
+    return personal ? withPersonalName(json) : json;
+  };
   return [
     {
       name: "rakazo-pwa-manifest",

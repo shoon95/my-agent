@@ -766,6 +766,10 @@ msgstr "{name} работает"
 msgid "{name} options"
 msgstr "Параметры {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} по-прежнему проверяет вашу почту и расписание."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1058,6 +1062,10 @@ msgstr "{size} Б"
 #: packages/i18n/src/approval-action.ts
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Требуется одобрение от {provider}"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Завтра в 15:00 у вас приём у стоматолога. Напомнить вам за час?} casual {Завтра в 15:00 у тебя стоматолог. Напомнить тебе за час?} brief {Стоматолог завтра, 15:00. Напомнить за час?} other {Подстраивается под инструкции и разговор. Например: Завтра в 15:00 приём у стоматолога. Нужно ли напоминание за час?}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -1405,6 +1413,7 @@ msgid "Account"
 msgstr "Аккаунт"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Учетная запись по умолчанию"
 
@@ -2886,6 +2895,7 @@ msgid "Avatar"
 msgstr "Аватар"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Аватар"
 
@@ -3311,6 +3321,10 @@ msgstr "Метка мозга"
 msgid "branch"
 msgstr "ветка"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Кратко"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Использовать свой аккаунт Linq"
@@ -3523,6 +3537,10 @@ msgstr "Может использовать"
 msgid "Can view without signing in"
 msgstr "Можно смотреть без входа"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "Здесь показать нельзя"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "Не удаётся связаться с сервером."
@@ -3613,6 +3631,7 @@ msgstr "Не может читать изображения"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -3760,6 +3779,10 @@ msgstr "Корзина ({0})"
 msgid "Cart ({count})"
 msgstr "Корзина ({count})"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Неформально (на «ты»)"
+
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
 msgstr "Категория"
@@ -3781,6 +3804,11 @@ msgstr "Изменить"
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
 msgid "Change {0}"
 msgstr "Изменить: {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Изменить настройки бота «{0}»?"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
@@ -4023,6 +4051,10 @@ msgstr "Выберите бота"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "Выберите форму и цвет бота или загрузите изображение"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "Выберите бота, который будет следить за вашей почтой и расписанием, в пространстве, которым пользуетесь только вы."
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4185,6 +4217,11 @@ msgstr "Занять {address}"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "Адрес {address} закреплён"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code на этом сервере не может ответить, не сохраняя чат. Выполните `claude update` на сервере или выберите другую модель."
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4532,6 +4569,7 @@ msgstr "Написать письмо"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Компьютер"
 
@@ -5062,6 +5100,7 @@ msgstr "Скопировано, открыть снова"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6225,6 +6264,7 @@ msgid "Could not reject this bot"
 msgstr "Не удалось отклонить этого бота"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -6376,6 +6416,7 @@ msgstr "Не удалось запустить задачу"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7414,6 +7455,7 @@ msgstr "Ежедневно"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Ежедневные напоминания о незавершённой работе"
 
@@ -7498,6 +7540,7 @@ msgstr "Отклонено"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "По умолчанию"
@@ -7553,6 +7596,7 @@ msgstr "Область действия по умолчанию"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7772,6 +7816,7 @@ msgid "deleted"
 msgstr "удалено"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7792,6 +7837,10 @@ msgstr "Удалённый бот"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Удалена задача «{name}»"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Удаление этого чата нельзя отменить. То, что было отправлено модели бота и веб-сервисам, может остаться у них по их собственным правилам. Резервная копия сервера хранит чат, пока эта копия не будет удалена. Данные об использовании и названия использованных инструментов сохраняются без содержания чата."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -7907,6 +7956,7 @@ msgid "Didn't catch that."
 msgstr "Не удалось разобрать."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Отключить инструмент"
 
@@ -8682,6 +8732,7 @@ msgstr "Каждый час на {minute}-й минуте"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Все сообщения"
 
@@ -9256,6 +9307,7 @@ msgid "Get an email address"
 msgstr "Получить адрес почты"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Получать уведомления, когда этот бот завершает работу или ждёт ввода"
 
@@ -9673,6 +9725,7 @@ msgstr "Как часто"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Как его видят другие боты"
 
@@ -9729,6 +9782,11 @@ msgstr "Готово"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Набор иконок"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Если манера общения указана в инструкциях, она важнее."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -10100,6 +10158,7 @@ msgid "invoice, past due"
 msgstr "счёт, просрочено"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "изолированный"
 
@@ -11170,6 +11229,7 @@ msgstr "Участники могут создавать ботов"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Память"
 
@@ -11196,6 +11256,7 @@ msgstr "Упоминания"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Только упоминания"
 
@@ -11577,6 +11638,11 @@ msgstr "Выключить микрофон"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "микрофон выключен"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "Мой ассистент"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12597,6 +12663,7 @@ msgstr "Соединение OAuth не удалось"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12624,6 +12691,7 @@ msgstr "Более ранние комментарии"
 msgid "Older events"
 msgstr "Более старые события"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Вкл."
@@ -13115,6 +13183,10 @@ msgstr "Другие компьютеры"
 msgid "Other model…"
 msgstr "Другая модель…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "Другие участники этого пространства могут видеть эти чаты, а боты здесь не могут использовать вашу почту и расписание."
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13138,6 +13210,7 @@ msgstr "Вывод"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Свой компьютер"
 
@@ -13701,6 +13774,10 @@ msgstr "Направьте вебхук {0} на этот адрес."
 msgid "Policies"
 msgstr "Политики"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Вежливо (на «вы»)"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -14077,6 +14154,7 @@ msgstr "Прочитать напоминания?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Читать ответы вслух"
 
@@ -14097,6 +14175,10 @@ msgstr "Читайте почтовую переписку ботов, отве�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Чтение"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Что читает в командных чатах"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14806,6 +14888,7 @@ msgstr "Ответ отменён"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Отвечать короткими сообщениями"
 
@@ -16331,6 +16414,7 @@ msgstr "Поделиться, по ссылке может смотреть лю
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Общий"
@@ -16354,6 +16438,12 @@ msgstr "Общая память"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "Доступны на этом сервере"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "Пересланный текст"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -16995,6 +17085,11 @@ msgstr "Озвучить сообщение"
 msgid "Speaking"
 msgstr "говорит"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Манера общения"
+
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: packages/i18n/src/page-review.ts
@@ -17537,6 +17632,11 @@ msgstr "Обучение в процессе. Прекратите обучен�
 msgid "Team"
 msgstr "Команда"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Правила для командных чатов"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Командный компьютер"
@@ -17552,6 +17652,20 @@ msgstr "Сообщи мне, когда цена указанного товар
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Template"
 msgstr "Шаблон"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Временный чат"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Временные чаты не могут использовать модель, которая работает через приложение с выполненным входом. Выберите другую модель."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Временные чаты работают с Claude Code на этом сервере только через setup token. Задайте на сервере CLAUDE_CODE_OAUTH_TOKEN и RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 или выберите другую модель."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17947,6 +18061,10 @@ msgstr "Этот бот не может использовать этот эле
 msgid "This bot has no name. Review it to give it one."
 msgstr "У этого бота нет имени. Проверьте его, чтобы задать имя."
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "Этот бот следит за вашей почтой и расписанием."
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "Этот бот работает на этом компьютере, а не на рабочем столе Linux. Оболочка и файлы используют вашу домашнюю папку."
@@ -17993,6 +18111,14 @@ msgstr "Это действие нельзя отменить."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Это невозможно отменить."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Этот чат не добавляется в память. Он удаляется через 24 часа после открытия."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Этот чат удалён или больше недоступен."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -19503,6 +19629,7 @@ msgstr "Видно боту"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Голос"
 
@@ -20061,6 +20188,10 @@ msgstr "Ваш Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "Ваши приложения"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "Вашего ассистента нельзя показать здесь. Если выбрать бота, он его заменит."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

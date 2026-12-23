@@ -767,6 +767,10 @@ msgstr "{name} 正在工作"
 msgid "{name} options"
 msgstr "{name} 選項"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} 仍在查看你的郵件和行程。"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1059,6 +1063,10 @@ msgstr "{size} B"
 #: packages/i18n/src/approval-action.ts
 msgid "{source} · Approval required by {provider}"
 msgstr "{source}・需要 {provider} 核准"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {您明天下午 3 點有牙醫預約。需要我提前一小時提醒您嗎？} casual {你明天下午 3 點要看牙醫喔，要不要提前一小時叫你？} brief {明天下午 3 點看牙醫。提前一小時提醒？} other {依照指令和對話來說話。例如：明天下午 3 點有牙醫預約。需要提前一小時提醒嗎？}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -1406,6 +1414,7 @@ msgid "Account"
 msgstr "帳號"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "帳號預設"
 
@@ -2887,6 +2896,7 @@ msgid "Avatar"
 msgstr "頭像"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "頭像"
 
@@ -3312,6 +3322,10 @@ msgstr "大腦標籤"
 msgid "branch"
 msgstr "分支"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "簡短"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "使用你自己的 Linq 帳號"
@@ -3524,6 +3538,10 @@ msgstr "可使用"
 msgid "Can view without signing in"
 msgstr "無需登入即可檢視"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "無法在此顯示"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "無法連線伺服器。"
@@ -3614,6 +3632,7 @@ msgstr "無法讀取影像"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -3761,6 +3780,10 @@ msgstr "購物車（{0}）"
 msgid "Cart ({count})"
 msgstr "購物車（{count}）"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "隨性"
+
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
 msgstr "類別"
@@ -3782,6 +3805,11 @@ msgstr "變更"
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
 msgid "Change {0}"
 msgstr "更改 {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "要變更機器人「{0}」的設定嗎？"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
@@ -4024,6 +4052,10 @@ msgstr "選擇機器人"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "選擇機器人形狀和顏色，或上傳圖片"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "選擇一個機器人來打理你的郵件和行程，它必須在只有你使用的空間中。"
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4186,6 +4218,11 @@ msgstr "認領 {address}"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "已認領 {address}"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "此伺服器上的 Claude Code 無法在不儲存聊天的情況下回答。請在伺服器上執行 `claude update`，或選擇其他模型。"
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4533,6 +4570,7 @@ msgstr "撰寫郵件"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "電腦"
 
@@ -5063,6 +5101,7 @@ msgstr "已複製，再次開啟"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6226,6 +6265,7 @@ msgid "Could not reject this bot"
 msgstr "無法拒絕此機器人"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -6377,6 +6417,7 @@ msgstr "無法執行例行任務"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7415,6 +7456,7 @@ msgstr "每天"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "每天追蹤未完成的工作"
 
@@ -7499,6 +7541,7 @@ msgstr "已拒絕"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "預設"
@@ -7554,6 +7597,7 @@ msgstr "預設範圍"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7773,6 +7817,7 @@ msgid "deleted"
 msgstr "已刪除"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7793,6 +7838,10 @@ msgstr "已刪除的機器人"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "已刪除例行任務「{name}」"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "刪除此聊天後無法復原。傳送給機器人所用模型和網路服務的內容，可能會依其自身規則繼續保留。伺服器備份會保留此聊天，直到該備份被刪除。用量和所用工具的名稱會保留，但不含聊天內容。"
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -7908,6 +7957,7 @@ msgid "Didn't catch that."
 msgstr "沒聽清楚。"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "停用工具"
 
@@ -8683,6 +8733,7 @@ msgstr "每小時 {minute} 分"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "所有訊息"
 
@@ -9257,6 +9308,7 @@ msgid "Get an email address"
 msgstr "取得電子郵件地址"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "在此機器人完成或需要輸入時收到通知"
 
@@ -9674,6 +9726,7 @@ msgstr "頻率"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "其他機器人如何瞭解它"
 
@@ -9730,6 +9783,11 @@ msgstr "我做完了"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "圖示集"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "如果指令中寫了說話方式，會優先依照指令。"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -10101,6 +10159,7 @@ msgid "invoice, past due"
 msgstr "發票, 逾期"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "隔離"
 
@@ -11171,6 +11230,7 @@ msgstr "成員可建立機器人"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "記憶"
 
@@ -11197,6 +11257,7 @@ msgstr "提及"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "僅限提及時"
 
@@ -11578,6 +11639,11 @@ msgstr "靜音"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "已靜音"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "我的助理"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12598,6 +12664,7 @@ msgstr "OAuth 連線失敗"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12625,6 +12692,7 @@ msgstr "較早留言"
 msgid "Older events"
 msgstr "較舊的事件"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "開啟"
@@ -13116,6 +13184,10 @@ msgstr "其他電腦"
 msgid "Other model…"
 msgstr "其他模型…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "此空間中的其他人可能會看到這些聊天，而且這裡的機器人無法使用你的郵件和行程。"
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13139,6 +13211,7 @@ msgstr "輸出"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "專屬電腦"
 
@@ -13702,6 +13775,10 @@ msgstr "將你的 {0} Webhook 指向此位址。"
 msgid "Policies"
 msgstr "政策"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "禮貌"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -14078,6 +14155,7 @@ msgstr "要讀取提醒事項嗎？"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "朗讀回覆"
 
@@ -14098,6 +14176,10 @@ msgstr "閱讀、回覆並核准機器人的郵件往來"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "讀取"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "在團隊聊天中讀取"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14807,6 +14889,7 @@ msgstr "已取消回覆"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "以簡短訊息回覆"
 
@@ -16332,6 +16415,7 @@ msgstr "共用，任何擁有連結的人都能檢視"
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "共享"
@@ -16355,6 +16439,12 @@ msgstr "共用記憶"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "在此伺服器上共享"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "分享的文字"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -16996,6 +17086,11 @@ msgstr "朗讀訊息"
 msgid "Speaking"
 msgstr "說話中"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "說話方式"
+
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: packages/i18n/src/page-review.ts
@@ -17538,6 +17633,11 @@ msgstr "正在示範，傳送新訊息前請先停止示範。"
 msgid "Team"
 msgstr "團隊"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "團隊聊天規則"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "團隊電腦"
@@ -17553,6 +17653,20 @@ msgstr "當列出的商品價格達到或低於我的目標價格時告訴我。
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Template"
 msgstr "範本"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "臨時聊天"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "臨時聊天無法使用透過已登入應用程式執行的模型。請選擇其他模型。"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "臨時聊天只能透過 setup token 使用此伺服器上的 Claude Code。請在伺服器上設定 CLAUDE_CODE_OAUTH_TOKEN 和 RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1，或選擇其他模型。"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17948,6 +18062,10 @@ msgstr "此機器人無法使用此項目。請在保管庫中變更，或忽略
 msgid "This bot has no name. Review it to give it one."
 msgstr "此機器人沒有名稱。請檢查並為它命名。"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "此機器人負責打理你的郵件和行程。"
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "此機器人執行在這臺電腦上，而不是 Linux 桌面。Shell 和檔案使用你的主目錄。"
@@ -17994,6 +18112,14 @@ msgstr "此操作無法復原。"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "此操作無法復原。"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "此聊天不會加入記憶。開啟 24 小時後會被刪除。"
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "此聊天已刪除或無法再使用。"
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -19504,6 +19630,7 @@ msgstr "對機器人可見"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "語音"
 
@@ -20062,6 +20189,10 @@ msgstr "你的 Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "你的應用程式"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "無法在此顯示你的助理。選擇機器人後會取代它。"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

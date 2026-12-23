@@ -760,6 +760,10 @@ msgstr "{name} กำลังทำงาน"
 msgid "{name} options"
 msgstr "ตัวเลือกของ {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} ยังคงตรวจดูอีเมลและตารางนัดหมายของคุณ"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1052,6 +1056,10 @@ msgstr "{size} B"
 #: packages/i18n/src/approval-action.ts
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · ต้องได้รับการอนุมัติจาก {provider}"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {พรุ่งนี้เวลา 15:00 น. คุณมีนัดกับทันตแพทย์ค่ะ ต้องการให้เตือนล่วงหน้าหนึ่งชั่วโมงไหมคะ} casual {พรุ่งนี้บ่าย 3 มีนัดหมอฟันนะ ให้เตือนก่อนสักชั่วโมงไหม} brief {พรุ่งนี้ 15:00 น. หมอฟัน เตือนก่อน 1 ชั่วโมงไหม} other {พูดตามคำสั่งและบทสนทนา เช่น พรุ่งนี้เวลา 15:00 น. มีนัดกับทันตแพทย์ ต้องการให้เตือนล่วงหน้าหนึ่งชั่วโมงไหม}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -1399,6 +1407,7 @@ msgid "Account"
 msgstr "บัญชี"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "ค่าเริ่มต้นของบัญชี"
 
@@ -2880,6 +2889,7 @@ msgid "Avatar"
 msgstr "อวตาร"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "อวตาร"
 
@@ -3305,6 +3315,10 @@ msgstr "ป้ายกำกับ Brain"
 msgid "branch"
 msgstr "branch"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "กระชับ"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "ใช้บัญชี Linq ของคุณเอง"
@@ -3517,6 +3531,10 @@ msgstr "ใช้งานได้"
 msgid "Can view without signing in"
 msgstr "ดูได้โดยไม่ต้องเข้าสู่ระบบ"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "แสดงที่นี่ไม่ได้"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"
@@ -3607,6 +3625,7 @@ msgstr "อ่านรูปภาพไม่ได้"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -3754,6 +3773,10 @@ msgstr "ตะกร้า ({0})"
 msgid "Cart ({count})"
 msgstr "ตะกร้า ({count})"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "เป็นกันเอง"
+
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
 msgstr "หมวดหมู่"
@@ -3775,6 +3798,11 @@ msgstr "เปลี่ยน"
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
 msgid "Change {0}"
 msgstr "เปลี่ยน {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "เปลี่ยนการตั้งค่าของบอท “{0}” ไหม?"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
@@ -4017,6 +4045,10 @@ msgstr "เลือกบอท"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "เลือกรูปทรงหรือสีของบอท หรืออัปโหลดรูปภาพ"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "เลือกบอทมาดูแลอีเมลและตารางนัดหมายของคุณ ในสเปซที่คุณใช้คนเดียว"
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4179,6 +4211,11 @@ msgstr "อ้างสิทธิ์ {address}"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "รับ {address} แล้ว"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code ของเซิร์ฟเวอร์นี้ตอบโดยไม่บันทึกแชทไม่ได้ รัน `claude update` บนเซิร์ฟเวอร์ หรือเลือกโมเดลอื่น"
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4526,6 +4563,7 @@ msgstr "เขียนอีเมล"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "คอมพิวเตอร์"
 
@@ -5056,6 +5094,7 @@ msgstr "คัดลอกแล้ว เปิดอีกครั้ง"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6219,6 +6258,7 @@ msgid "Could not reject this bot"
 msgstr "ปฏิเสธบอทนี้ไม่สำเร็จ"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -6370,6 +6410,7 @@ msgstr "รันรูทีนไม่สำเร็จ"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7408,6 +7449,7 @@ msgstr "รายวัน"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "ตรวจสอบงานที่ยังไม่เสร็จทุกวัน"
 
@@ -7492,6 +7534,7 @@ msgstr "ปฏิเสธแล้ว"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "ค่าเริ่มต้น"
@@ -7547,6 +7590,7 @@ msgstr "ขอบเขตเริ่มต้น"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7766,6 +7810,7 @@ msgid "deleted"
 msgstr "ถูกลบ"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7786,6 +7831,10 @@ msgstr "บอทที่ถูกลบ"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "ลบรูทีน “{name}” แล้ว"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "การลบแชทนี้ย้อนกลับไม่ได้ สิ่งที่ส่งไปยังโมเดลของบอทและบริการเว็บอาจยังอยู่ที่นั่นตามกฎของผู้ให้บริการ ข้อมูลสำรองของเซิร์ฟเวอร์จะเก็บแชทไว้จนกว่าข้อมูลสำรองนั้นจะถูกลบ การใช้งานและชื่อเครื่องมือที่ใช้จะถูกเก็บไว้โดยไม่มีเนื้อหาแชท"
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -7901,6 +7950,7 @@ msgid "Didn't catch that."
 msgstr "ไม่ได้ยินชัด"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "ปิดใช้งานเครื่องมือ"
 
@@ -8676,6 +8726,7 @@ msgstr "ทุกชั่วโมง เวลา :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "ทุกข้อความ"
 
@@ -9250,6 +9301,7 @@ msgid "Get an email address"
 msgstr "รับที่อยู่อีเมล"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "รับการแจ้งเตือนเมื่อบอทนี้ทำงานเสร็จหรือต้องการข้อมูลเพิ่มเติม"
 
@@ -9667,6 +9719,7 @@ msgstr "ความถี่"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "บอทอื่นมองเห็นอย่างไร"
 
@@ -9723,6 +9776,11 @@ msgstr "เสร็จแล้ว"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "ชุดไอคอน"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "หากคำสั่งระบุวิธีพูดไว้ จะใช้วิธีนั้นก่อน"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -10094,6 +10152,7 @@ msgid "invoice, past due"
 msgstr "ใบแจ้งหนี้, เกินกำหนด"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "แยกส่วน"
 
@@ -11164,6 +11223,7 @@ msgstr "สมาชิกสามารถสร้างบอทได้"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "ความจำ"
 
@@ -11190,6 +11250,7 @@ msgstr "เมนชัน"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "เฉพาะเมนชัน"
 
@@ -11571,6 +11632,11 @@ msgstr "ปิดเสียง"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "ปิดเสียงแล้ว"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "ผู้ช่วยของฉัน"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12591,6 +12657,7 @@ msgstr "การเชื่อมต่อ OAuth ล้มเหลว"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12618,6 +12685,7 @@ msgstr "ความคิดเห็นก่อนหน้า"
 msgid "Older events"
 msgstr "เหตุการณ์ที่เก่ากว่า"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "เปิด"
@@ -13109,6 +13177,10 @@ msgstr "คอมพิวเตอร์อื่น ๆ"
 msgid "Other model…"
 msgstr "โมเดลอื่น…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "คนอื่นในสเปซนี้อาจเห็นแชทเหล่านี้ และบอทที่นี่ใช้อีเมลและตารางนัดหมายของคุณไม่ได้"
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13132,6 +13204,7 @@ msgstr "ผลลัพธ์"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "คอมพิวเตอร์ของตัวเอง"
 
@@ -13695,6 +13768,10 @@ msgstr "ตั้งค่า Webhook ของ {0} ให้ชี้มาท�
 msgid "Policies"
 msgstr "นโยบาย"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "สุภาพ"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -14071,6 +14148,7 @@ msgstr "อ่านการแจ้งเตือนไหม"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "อ่านข้อความตอบกลับออกเสียง"
 
@@ -14091,6 +14169,10 @@ msgstr "อ่าน ตอบกลับ และอนุมัติกา�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "การอ่าน"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "ข้อความที่อ่านในแชททีม"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14800,6 +14882,7 @@ msgstr "ยกเลิกการตอบกลับแล้ว"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "ตอบเป็นข้อความสั้น ๆ"
 
@@ -16325,6 +16408,7 @@ msgstr "แชร์: ทุกคนที่มีลิงก์สามา�
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "แชร์"
@@ -16348,6 +16432,12 @@ msgstr "ความจำที่แชร์"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "แชร์บนเซิร์ฟเวอร์นี้"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "ข้อความที่แชร์"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -16989,6 +17079,11 @@ msgstr "อ่านข้อความออกเสียง"
 msgid "Speaking"
 msgstr "กำลังพูด"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "สไตล์การพูด"
+
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: packages/i18n/src/page-review.ts
@@ -17531,6 +17626,11 @@ msgstr "กำลังสอนงานอยู่ ให้หยุดก�
 msgid "Team"
 msgstr "ทีม"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "กฎสำหรับแชททีม"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "คอมพิวเตอร์ของทีม"
@@ -17546,6 +17646,20 @@ msgstr "แจ้งฉันเมื่อราคาของสินค้
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Template"
 msgstr "เทมเพลต"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "แชทชั่วคราว"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "แชทชั่วคราวใช้โมเดลที่ทำงานผ่านแอปที่ลงชื่อเข้าใช้ไว้ไม่ได้ เลือกโมเดลอื่น"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "แชทชั่วคราวใช้ Claude Code ของเซิร์ฟเวอร์นี้ได้ผ่าน setup token เท่านั้น ตั้งค่า CLAUDE_CODE_OAUTH_TOKEN และ RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 บนเซิร์ฟเวอร์ หรือเลือกโมเดลอื่น"
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17941,6 +18055,10 @@ msgstr "บอทนี้ใช้รายการนี้ไม่ได้
 msgid "This bot has no name. Review it to give it one."
 msgstr "บอทนี้ยังไม่มีชื่อ ตรวจสอบเพื่อตั้งชื่อให้"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "บอทนี้ดูแลอีเมลและตารางนัดหมายของคุณ"
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "บอทนี้รันบนคอมพิวเตอร์นี้ ไม่ใช่เดสก์ท็อป Linux โดย Shell และไฟล์จะใช้โฟลเดอร์ home ของคุณ"
@@ -17987,6 +18105,14 @@ msgstr "การดำเนินการนี้ย้อนกลับไ
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "การดำเนินการนี้ย้อนกลับไม่ได้"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "แชทนี้จะไม่ถูกเพิ่มลงในความจำ และจะถูกลบหลังเปิดไปแล้ว 24 ชั่วโมง"
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "แชทนี้ถูกลบแล้วหรือไม่พร้อมใช้งานอีกต่อไป"
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -19497,6 +19623,7 @@ msgstr "บอทมองเห็นได้"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "เสียง"
 
@@ -20055,6 +20182,10 @@ msgstr "Anthropic ของคุณ"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "แอปของคุณ"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "แสดงผู้ช่วยของคุณที่นี่ไม่ได้ หากเลือกบอท บอทนั้นจะมาแทนที่"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

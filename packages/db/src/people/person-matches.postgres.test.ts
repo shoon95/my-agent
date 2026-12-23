@@ -221,7 +221,8 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
           read === nth && system.personLinkSide.update({ where, data });
         const { times } = await open(bea!, round + 1);
         expect(times.every((time) => time.slice(11, 13) === "19")).toBe(true);
-        expect(calendars).toHaveLength(4);
+        // 바뀐 것을 알고도 옛 공간의 달력을 읽지 않는다.
+        expect(calendars).toHaveLength(nth + 2);
         await system.personLinkSide.update({
           where,
           data: { startMinute: 540, endMinute: 1260 },
@@ -229,6 +230,15 @@ describe.skipIf(!enabled)("who may have a calendar read (PostgreSQL)", () => {
         await setMatch({ slots: [] });
       }
     });
+  });
+
+  it("gives up when the hours keep changing", async () => {
+    let endMinute = 1260;
+    afterCalendar = () =>
+      system.personLinkSide.updateMany({ where: { linkId }, data: { endMinute: --endMinute } });
+    await expect(open(bea!)).rejects.toMatchObject({ kind: "CONFLICT" });
+    expect(calendars).toEqual([bea!.spaceId, bea!.spaceId]);
+    expect(await system.personMatch.findUnique({ where: { id } })).toMatchObject({ round: 0 });
   });
 
   it("asks again once every time offered has passed", async () => {

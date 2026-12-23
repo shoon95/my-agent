@@ -761,6 +761,10 @@ msgstr "{name} працює"
 msgid "{name} options"
 msgstr "параметри {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} і далі перевіряє вашу пошту й розклад."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -1053,6 +1057,10 @@ msgstr "{size} Б"
 #: packages/i18n/src/approval-action.ts
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Потрібне схвалення від {provider}"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Завтра о 15:00 у вас візит до стоматолога. Нагадати вам за годину?} casual {Завтра о 15:00 у тебе стоматолог. Нагадати тобі за годину?} brief {Стоматолог завтра, 15:00. Нагадати за годину?} other {Підлаштовується під інструкції та розмову. Наприклад: Завтра о 15:00 візит до стоматолога. Чи потрібне нагадування за годину?}}"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
@@ -1400,6 +1408,7 @@ msgid "Account"
 msgstr "Обліковий запис"
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Account default"
 msgstr "Типове для облікового запису"
 
@@ -2881,6 +2890,7 @@ msgid "Avatar"
 msgstr "Аватар"
 
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Avatar"
 msgstr "Аватар"
 
@@ -3306,6 +3316,10 @@ msgstr "Назва мозку"
 msgid "branch"
 msgstr "гілка"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Коротко"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Власний обліковий запис Linq"
@@ -3518,6 +3532,10 @@ msgstr "Може використовувати"
 msgid "Can view without signing in"
 msgstr "Можна переглядати без входу"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "Тут показати не можна"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "Не вдається зв'язатися із сервером."
@@ -3608,6 +3626,7 @@ msgstr "Не читає зображення"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -3755,6 +3774,10 @@ msgstr "Кошик ({0})"
 msgid "Cart ({count})"
 msgstr "Кошик ({count})"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Неформально (на «ти»)"
+
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
 msgstr "Категорія"
@@ -3776,6 +3799,11 @@ msgstr "Змінити"
 #: apps/web/src/pages/model-settings/media-model-settings.tsx
 msgid "Change {0}"
 msgstr "Змінити {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Change {0}’s settings?"
+msgstr "Змінити налаштування бота «{0}»?"
 
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 msgid "Change {name}"
@@ -4018,6 +4046,10 @@ msgstr "Виберіть бота"
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "Виберіть форму й колір бота або завантажте зображення"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "Виберіть бота, який дбатиме про вашу пошту й розклад, у просторі, яким користуєтеся лише ви."
+
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 #: apps/mobile/lib/composer/composer-model.ts
@@ -4180,6 +4212,11 @@ msgstr "Заявити {address}"
 #: apps/web/src/pages/space/Mail.tsx
 msgid "Claimed {address}"
 msgstr "Адресу {address} закріплено"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Claude Code on this server cannot answer without saving the chat. Run `claude update` on the server, or choose another model."
+msgstr "Claude Code на цьому сервері не може відповісти, не зберігаючи чат. Виконайте `claude update` на сервері або виберіть іншу модель."
 
 #: packages/adapters/src/models/model-provider-registry.ts
 msgid "Claude subscription"
@@ -4527,6 +4564,7 @@ msgstr "Написати листа"
 #: apps/mobile/components/computers/computer-mode-picker.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Computer"
 msgstr "Комп'ютер"
 
@@ -5057,6 +5095,7 @@ msgstr "Скопійовано, відкрити ще раз"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6220,6 +6259,7 @@ msgid "Could not reject this bot"
 msgstr "Не вдалося відхилити цього бота"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -6371,6 +6411,7 @@ msgstr "Не вдалося запустити рутину"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7409,6 +7450,7 @@ msgstr "Щодня"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Daily check-ins on unfinished work"
 msgstr "Щоденні перевірки незавершеної роботи"
 
@@ -7493,6 +7535,7 @@ msgstr "Відхилено"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Типове"
@@ -7548,6 +7591,7 @@ msgstr "Типовий обсяг"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7767,6 +7811,7 @@ msgid "deleted"
 msgstr "видалено"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7787,6 +7832,10 @@ msgstr "Видалено бота"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Видалено рутину «{name}»"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Видалення цього чату неможливо скасувати. Те, що було надіслано моделі бота та вебсервісам, може залишитися там за їхніми власними правилами. Резервна копія сервера зберігає чат, доки цю копію не буде видалено. Дані про використання та назви використаних інструментів зберігаються без вмісту чату."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -7902,6 +7951,7 @@ msgid "Didn't catch that."
 msgstr "Не розібрали."
 
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Disable a tool"
 msgstr "Вимкнути інструмент"
 
@@ -8677,6 +8727,7 @@ msgstr "Щогодини о :{minute}"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Every message"
 msgstr "Кожне повідомлення"
 
@@ -9251,6 +9302,7 @@ msgid "Get an email address"
 msgstr "Отримати адресу електронної пошти"
 
 #: apps/mobile/app/bot-profile.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Get notified when this Bot finishes or needs input"
 msgstr "Отримувати сповіщення, коли цей бот завершить роботу або потребуватиме вас"
 
@@ -9668,6 +9720,7 @@ msgstr "Як часто"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "How other bots see it"
 msgstr "Як це бачать інші боти"
 
@@ -9724,6 +9777,11 @@ msgstr "Я закінчив"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Набір значків"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Якщо манеру спілкування вказано в інструкціях, вона важливіша."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -10095,6 +10153,7 @@ msgid "invoice, past due"
 msgstr "рахунок, прострочено"
 
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Isolated"
 msgstr "Ізольовано"
 
@@ -11165,6 +11224,7 @@ msgstr "Учасники можуть створювати ботів"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Memory"
 msgstr "Пам'ять"
 
@@ -11191,6 +11251,7 @@ msgstr "Згадки"
 
 #: apps/mobile/app/(settings)/team-conversation.tsx
 #: apps/web/src/pages/settings/ExternalConversationSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Mentions only"
 msgstr "Лише згадки"
 
@@ -11572,6 +11633,11 @@ msgstr "Вимкнути звук"
 #: apps/web/src/components/call/CallCard.tsx
 msgid "Muted"
 msgstr "Без звуку"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "Мій помічник"
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
@@ -12592,6 +12658,7 @@ msgstr "Не вдалося під'єднати OAuth"
 
 #: apps/web/src/components/computers/PhonePairingSettings.tsx
 #: apps/web/src/pages/settings/PointAskSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 #: packages/i18n/src/thinking-level.ts
 msgid "Off"
@@ -12619,6 +12686,7 @@ msgstr "Давніші коментарі"
 msgid "Older events"
 msgstr "Старіші події"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "On"
 msgstr "Увімкнено"
@@ -13110,6 +13178,10 @@ msgstr "Інші комп'ютери"
 msgid "Other model…"
 msgstr "Інша модель…"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "Інші люди в цьому просторі можуть бачити ці чати, а боти тут не можуть використовувати вашу пошту й розклад."
+
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
@@ -13133,6 +13205,7 @@ msgstr "Вихідні дані"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Own computer"
 msgstr "Власний комп'ютер"
 
@@ -13696,6 +13769,10 @@ msgstr "Спрямуйте свій вебхук {0} на цю адресу."
 msgid "Policies"
 msgstr "Політики"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Ввічливо (на «ви»)"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -14072,6 +14149,7 @@ msgstr "Читати нагадування?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Read replies aloud"
 msgstr "Читати відповіді вголос"
 
@@ -14092,6 +14170,10 @@ msgstr "Читайте листування ваших ботів, відпов�
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Reads"
 msgstr "Читає"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Reads in team chats"
+msgstr "Що читає в командних чатах"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
 msgid "Ready"
@@ -14801,6 +14883,7 @@ msgstr "Відповідь скасовано"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply in short texts"
 msgstr "Відповідати короткими повідомленнями"
 
@@ -16326,6 +16409,7 @@ msgstr "Спільний доступ, переглядати може будь-
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/settings/MemorySettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Shared"
 msgstr "Спільне"
@@ -16349,6 +16433,12 @@ msgstr "Спільна пам'ять"
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
 msgid "Shared on this server"
 msgstr "Доступні на цьому сервері"
+
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "Пересланий текст"
 
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
@@ -16990,6 +17080,11 @@ msgstr "Озвучити повідомлення"
 msgid "Speaking"
 msgstr "Говорю"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Манера спілкування"
+
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: packages/i18n/src/page-review.ts
@@ -17532,6 +17627,11 @@ msgstr "Триває навчання. Зупиніть навчання, пер
 msgid "Team"
 msgstr "Команда"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Team chat rules"
+msgstr "Правила для командних чатів"
+
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Team Computer"
 msgstr "Командний комп'ютер"
@@ -17547,6 +17647,20 @@ msgstr "Повідом мене, коли ціна зазначеного тов
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Template"
 msgstr "Шаблон"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Тимчасовий чат"
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats cannot use a model that runs through a signed-in app. Choose another model."
+msgstr "Тимчасові чати не можуть використовувати модель, яка працює через застосунок із виконаним входом. Виберіть іншу модель."
+
+#. js-lingui-explicit-id
+#: packages/i18n/src/run-error.ts
+msgid "Temporary chats work with this server's Claude Code only through a setup token. Set CLAUDE_CODE_OAUTH_TOKEN and RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 on the server, or choose another model."
+msgstr "Тимчасові чати працюють із Claude Code на цьому сервері лише через setup token. Задайте на сервері CLAUDE_CODE_OAUTH_TOKEN і RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 або виберіть іншу модель."
 
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
@@ -17942,6 +18056,10 @@ msgstr "Цей бот не може використати цей елемент
 msgid "This bot has no name. Review it to give it one."
 msgstr "У цього бота немає назви. Перегляньте його, щоб дати назву."
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "Цей бот дбає про вашу пошту й розклад."
+
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
 msgstr "Цей бот працює на цьому комп'ютері, а не на робочому столі Linux. Оболонка й файли використовують вашу домашню теку."
@@ -17988,6 +18106,14 @@ msgstr "Це неможливо скасувати."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Це неможливо скасувати."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Цей чат не додається до пам'яті. Його буде видалено через 24 години після відкриття."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Цей чат видалено або він більше недоступний."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -19498,6 +19624,7 @@ msgstr "Видиме ботові"
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Voice"
 msgstr "Голос"
 
@@ -20056,6 +20183,10 @@ msgstr "Ваш Anthropic"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "Ваші застосунки"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "Вашого помічника не можна показати тут. Якщо вибрати бота, він його замінить."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

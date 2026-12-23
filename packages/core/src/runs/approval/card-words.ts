@@ -56,6 +56,29 @@ export const CARD_PHRASES = {
   archiveBot: "Allow Archive bot ({0})?",
   typeOn: "Type this on {0}?",
   typeHere: "Type this on the page?",
+  // The words of the bot settings screens, which show and undo the same changes.
+  changeSettings: "Change {0}’s settings?",
+  seenByBots: "How other bots see it",
+  notifies: "Get notified when this Bot finishes or needs input",
+  checksDaily: "Daily check-ins on unfinished work",
+  avatar: "Avatar",
+  readsAloud: "Read replies aloud",
+  voice: "Voice",
+  accountVoice: "Account default",
+  shortTexts: "Reply in short texts",
+  teamChats: "Reads in team chats",
+  everyMessage: "Every message",
+  mentionsOnly: "Mentions only",
+  memory: "Memory",
+  sharedMemory: "Shared",
+  ownMemory: "Isolated",
+  disablesTools: "Disable a tool",
+  computer: "Computer",
+  ownComputer: "Own computer",
+  teamComputer: "Team Computer",
+  teamChatRules: "Team chat rules",
+  on: "On",
+  off: "Off",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
@@ -110,16 +133,21 @@ export const actionName = (name: string): WordedText => ({
   marks: [{ at: [0, name.length], say: ACTION }],
 });
 
-/** Lines of the value after the first are indented, so none reads as another name. */
-export function row(name: string | WordedText, value: string): WordedText {
+/**
+ * Lines of the value after the first are indented, so none reads as another name. A value the
+ * server chose, such as `On`, is a phrase of its own.
+ */
+export function row(name: string | WordedText, value: string | WordedText): WordedText {
   const label = joinWords([name]);
+  const chosen = joinWords([value]);
   const from = label.text.length + 2;
-  const text = `${label.text}: ${value.replaceAll("\n", "\n  ")}`;
+  const text = `${label.text}: ${chosen.text.replaceAll("\n", "\n  ")}`;
   const values: Span[] = [
     [0, label.text.length],
     [from, text.length],
   ];
-  return { text, marks: [{ at: [0, text.length], say: ROW, values }, ...label.marks] };
+  const inside = [...label.marks, ...chosen.marks.map((mark) => moved(mark, from))];
+  return { text, marks: [{ at: [0, text.length], say: ROW, values }, ...inside] };
 }
 
 /** Redacts or cuts the text. Marks from the first change on no longer fit, so they are dropped. */
@@ -190,11 +218,11 @@ export function cardRows(
       continue;
     }
     if (say !== ROW || !name || !value) continue;
-    const shown = text.slice(...value).replaceAll("\n  ", "\n");
+    const lines = (indented: string) => indented.replaceAll("\n  ", "\n");
     // Like a sentence, a row counts only where the text is that row to the letter.
-    if (row(text.slice(...name), shown).text !== line) continue;
+    if (row(text.slice(...name), lines(text.slice(...value))).text !== line) continue;
     alone(at[0]);
-    rows.push({ name: part(name), text: shown });
+    rows.push({ name: part(name), text: lines(part(value)) });
     from = at[1];
   }
   alone(text.length);

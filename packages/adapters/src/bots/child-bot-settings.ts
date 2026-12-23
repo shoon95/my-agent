@@ -1,11 +1,18 @@
 import type { AdapterContext } from "@rakazo/adapter-kit";
 import type { VoiceInfo } from "@rakazo/contracts";
 import { ComputerModeSchema } from "@rakazo/contracts";
-import { ClientError, redactSecrets } from "@rakazo/core";
+import type { CardPhrase, WordedText } from "@rakazo/core";
+import { ClientError, joinWords, redactSecrets, row, say } from "@rakazo/core";
 import type { ThreadEvents } from "@rakazo/db";
 import { commitBotUpdate, createRepos } from "@rakazo/db";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
-import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../approvals/approval-ask.js";
+import {
+  approvalDetailLength,
+  MAX_CHILD_SETTINGS_LENGTH,
+  nameInTitle,
+} from "../approvals/approval-ask.js";
+import type { ValueRow } from "../approvals/card-rows.js";
+import { byRank, valueRow } from "../approvals/card-rows.js";
 import type { BotComputerSwitchDeps } from "../computers/bot-computer-switch.js";
 import { switchBotComputer } from "../computers/bot-computer-switch.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
@@ -38,7 +45,7 @@ export function childSettingsGiven(args: Record<string, unknown>): boolean {
   return CHILD_SETTING_ARGS.some((key) => argumentGiven(args[key]));
 }
 
-const onOff = (value: boolean) => (value ? "on" : "off");
+const onOff = (value: boolean): CardPhrase => (value ? "on" : "off");
 
 /** Fields `update_bot` takes only for the calling bot itself. */
 function ownOnlyFieldRefusal(args: Record<string, unknown>): { error: string } | undefined {
@@ -155,43 +162,44 @@ export async function prepareChildBotUpdate(
   if (!changesSettings && !profileGiven && color === undefined)
     return { error: "That bot already has these settings." };
 
-  const lines: string[] = [];
+  const rows: { rank: ValueRow["rank"]; line: WordedText }[] = [];
+  const choose = (name: CardPhrase, value: CardPhrase) =>
+    rows.push({ rank: 0, line: row(say(name), say(value)) });
+  let length = 0;
+  const write = (name: CardPhrase, value: string, rank?: ValueRow["rank"]) => {
+    // Before a row signs and indents its lines, which would hide a secret from the search.
+    const text = redactSecrets(value, [...secrets]);
+    const shown = valueRow(say(name), text);
+    rows.push({ rank: rank ?? shown.rank, line: row(shown.name, shown.text) });
+    length += text.length;
+  };
+  // A phone folds the last lines, so what the bot may read and use comes first.
+  if (settings.teamChatAmbientEnabled !== undefined)
+    choose("teamChats", settings.teamChatAmbientEnabled ? "everyMessage" : "mentionsOnly");
+  if (settings.memoryScope)
+    choose("memory", settings.memoryScope === "shared" ? "sharedMemory" : "ownMemory");
+  if (settings.computerMode)
+    choose("computer", settings.computerMode === "dedicated" ? "ownComputer" : "teamComputer");
+  if (settings.disableTools) write("disablesTools", settings.disableTools.join(", "), 0);
   const { patch } = profile;
-  if (patch.name !== undefined) lines.push(`Name: ${patch.name}`);
-  if (patch.description !== undefined) lines.push(`Description: ${patch.description}`);
-  if (patch.notifyOnFinish !== undefined)
-    lines.push(`Notify when done: ${onOff(patch.notifyOnFinish)}`);
-  if (patch.dailyCheckIns !== undefined)
-    lines.push(`Daily check-ins: ${onOff(patch.dailyCheckIns)}`);
-  if (color !== undefined) lines.push(`Avatar: ${color}`);
-  if (settings.autoSpeak !== undefined) lines.push(`Read aloud: ${onOff(settings.autoSpeak)}`);
+  if (patch.name !== undefined) write("name", patch.name);
+  if (patch.description !== undefined) write("seenByBots", patch.description);
+  if (patch.notifyOnFinish !== undefined) choose("notifies", onOff(patch.notifyOnFinish));
+  if (patch.dailyCheckIns !== undefined) choose("checksDaily", onOff(patch.dailyCheckIns));
+  if (color !== undefined) write("avatar", color);
+  if (settings.autoSpeak !== undefined) choose("readsAloud", onOff(settings.autoSpeak));
   if (settings.voiceId !== undefined) {
     const chosen = (voices as VoiceInfo[] | null)?.find((entry) => entry.id === settings.voiceId);
-    lines.push(`Voice: ${chosen?.label ?? "Default"}`);
+    if (chosen) write("voice", chosen.label);
+    else choose("voice", "accountVoice");
   }
-  if (settings.replyMode)
-    lines.push(settings.replyMode === "messages" ? "Replies: short texts" : "Replies: in chat");
-  if (settings.teamChatAmbientEnabled !== undefined)
-    lines.push(
-      settings.teamChatAmbientEnabled
-        ? "Team chat: reads every message"
-        : "Team chat: only when mentioned",
-    );
-  if (settings.memoryScope)
-    lines.push(settings.memoryScope === "shared" ? "Memory: shared" : "Memory: its own");
-  if (settings.disableTools) lines.push(`Turn off: ${settings.disableTools.join(", ")}`);
-  if (settings.computerMode)
-    lines.push(
-      settings.computerMode === "dedicated" ? "Computer: its own" : "Computer: the team computer",
-    );
-  // Last and under their own heading, so a line inside the rules can't pass for another change.
-  if (settings.teamChatRules !== undefined)
-    lines.push("", "Team chat rules:", settings.teamChatRules);
-  const summary = { title: `Change ${cardName(child.name)}’s settings?`, lines };
-  if (
-    redactSecrets(summary.title, [...secrets]).length > MAX_APPROVAL_SUMMARY_LENGTH ||
-    redactSecrets(lines.join("\n"), [...secrets]).length > approvalDetailLength("update_bot")
-  )
+  if (settings.replyMode) choose("shortTexts", onOff(settings.replyMode === "messages"));
+  if (settings.teamChatRules !== undefined) write("teamChatRules", settings.teamChatRules);
+  // Long text last: where a card has no room for all, its short lines stay in sight.
+  const lines = byRank(rows).map(({ line }) => line);
+  // The card is searched for secrets again, and one found in a sign makes the sign longer.
+  const shown = redactSecrets(joinWords(lines, "\n").text, [...secrets]);
+  if (length > MAX_CHILD_SETTINGS_LENGTH || shown.length > approvalDetailLength("update_bot"))
     return { error: "This request is too long to show on the approval card. Shorten it." };
   return {
     ok: true,
@@ -204,7 +212,10 @@ export async function prepareChildBotUpdate(
       ...(color !== undefined ? { color } : {}),
       ...(changesSettings ? { settings } : {}),
     },
-    summary,
+    summary: {
+      title: say("changeSettings", cardName(nameInTitle(child.name, [...secrets]))),
+      lines,
+    },
   };
 }
 

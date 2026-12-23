@@ -199,6 +199,11 @@ export interface AgentRunRequest {
   sourceMessageId?: string | null;
   prompt: string;
   /**
+   * The prompt without what only this turn may read, set when `prompt` carries such text. The
+   * turn's transcript keeps this one, so no later turn replays the rest.
+   */
+  transcriptPrompt?: string;
+  /**
    * Group threads and shared spaces: the label the model sees on the prompt, the same as on
    * history ("User", or the person's name in a space several people share).
    */
@@ -228,6 +233,8 @@ export interface AgentRunRequest {
      * wrote it replays the turn from it, so the request starts as the earlier one did.
      */
     transcript?: string;
+    /** On this bot's own reply: its turn read outside text that this entry does not hold. */
+    readOutside?: true;
   }>;
   currentTurnImages?: AgentInputImage[];
   loadTurnMedia?: (

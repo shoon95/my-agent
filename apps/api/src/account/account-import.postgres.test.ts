@@ -60,6 +60,7 @@ function sourceRecords(): AccountExportRecord[] {
       dailyCheckIns: false,
       fleetManagement: false,
       replyMode: "messages",
+      speakingStyle: "casual",
       createdAt: at,
     },
     {
@@ -89,6 +90,7 @@ function sourceRecords(): AccountExportRecord[] {
       dailyCheckIns: false,
       fleetManagement: true,
       replyMode: "chat",
+      speakingStyle: "default",
       createdAt: at,
     },
     {
@@ -465,6 +467,7 @@ describePostgres("account import (PostgreSQL)", () => {
     expect(child.pinned).toBe(true);
     expect(child.fleetManagement).toBe(false);
     expect(child.replyMode).toBe("messages");
+    expect([child.speakingStyle, parent.speakingStyle]).toEqual(["casual", "default"]);
     expect(child.dailyCheckIns).toBe(false);
     expect(parent.dailyCheckIns).toBe(false);
     expect(child.disabledBuiltinTools).toEqual(["browser"]);

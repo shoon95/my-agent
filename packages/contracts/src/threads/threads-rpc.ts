@@ -115,6 +115,23 @@ export const threadsRpc = {
       .input(botId.extend({ messageId: Id }))
       .output(z.object({ id: Id, temporaryUntil: z.iso.datetime() })),
     /**
+     * 내가 이 공간의 모든 봇에 열어 둔 임시 대화, 먼저 끝나는 것부터. 상한이 찼을 때 끝낼 것을 고르게
+     * 한다. 무엇을 말했는지는 주지 않고, 더는 볼 수 없는 봇이면 `botName`이 비어 있다. `botId`와
+     * `messageId`는 그 대화를 여는 데 쓴다. 볼 수 없는 봇이거나, 봇의 대화 방식이 바뀌어 매단 본
+     * 대화를 이제 쓰지 않으면 null이다. 그런 대화는 끝낼 수만 있다.
+     */
+    temporaryChats: oc.output(
+      z.array(
+        z.object({
+          id: Id,
+          botId: Id.nullable(),
+          messageId: Id.nullable(),
+          botName: z.string(),
+          temporaryUntil: z.iso.datetime(),
+        }),
+      ),
+    ),
+    /**
      * 이미 끝난 대화는 남의 대화처럼 NOT_FOUND다: 지운 대화는 흔적이 없어 서버가 가를 수 없다.
      * 화면은 NOT_FOUND를 끝난 것으로 본다.
      */

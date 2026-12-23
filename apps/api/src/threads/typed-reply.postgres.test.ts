@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Actor, MessageBlock, OutgoingDraft } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
+import { sharedTextNote } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   answerRunInput,
@@ -107,13 +108,18 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
 
   const privateTarget = () =>
     ({ kind: "bot", botId, threadId, bot: { computer: null } }) as ThreadTarget;
-  function send(target: ThreadTarget, text = "Paris", clientNonce: string = randomUUID()) {
+  function send(
+    target: ThreadTarget,
+    text = "Paris",
+    clientNonce: string = randomUUID(),
+    sharedText?: string,
+  ) {
     return runAsTenant(actor, () =>
       sendThreadMessage(
         { prisma, sandbox: {} as never, events: { notify } as never, jobs: { enqueue } as never },
         actor,
         target,
-        { text, mentions: target.kind === "group" ? [botId] : [], clientNonce },
+        { text, sharedText, mentions: target.kind === "group" ? [botId] : [], clientNonce },
       ),
     );
   }
@@ -175,7 +181,7 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
           leaseFence: 1,
         },
       });
-      const reply = (clientNonce: string) =>
+      const reply = (clientNonce: string, sharedText?: string, text = "stop") =>
         runAsTenant(actor, () =>
           sendThreadMessage(
             {
@@ -186,7 +192,13 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
             },
             actor,
             target,
-            { text: "stop", clientNonce, replyToMessageId: card.id, helperReply: true },
+            {
+              text,
+              sharedText,
+              clientNonce,
+              replyToMessageId: card.id,
+              helperReply: true,
+            },
           ),
         );
       await system.run.update({ where: { id: helper.id }, data: { userId: randomUUID() } });
@@ -197,6 +209,9 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
       await system.run.update({ where: { id: parent.runId }, data: { trigger } });
       expect((await reply("first")).runIds).toEqual([helper.id]);
       expect((await reply("first")).runIds).toEqual([helper.id]);
+      // A share reaches the helper marked as one, with or without a line of their own.
+      expect((await reply("shared", "An article")).runIds).toEqual([helper.id]);
+      expect((await reply("alone", "A page", "")).runIds).toEqual([helper.id]);
       const claimed = await runAsSystem("claim helper reply", () =>
         claimSteering(system, {
           threadId: thread.id,
@@ -207,10 +222,14 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
           seenIds: [],
         }),
       );
-      expect(claimed.map((item) => item.text)).toEqual(["stop"]);
+      expect(claimed.map((item) => item.text)).toEqual([
+        "stop",
+        `stop\n${sharedTextNote("An article")}`,
+        sharedTextNote("A page"),
+      ]);
       await system.run.update({ where: { id: helper.id }, data: { status: "waiting_input" } });
       await expect(reply("paused")).rejects.toMatchObject({ code: "CONFLICT" });
-      expect(await system.message.count({ where: { replyToMessageId: card.id } })).toBe(1);
+      expect(await system.message.count({ where: { replyToMessageId: card.id } })).toBe(3);
       expect((await system.run.findUniqueOrThrow({ where: { id: parent.runId } })).status).toBe(
         "queued",
       );
@@ -965,6 +984,20 @@ describe.skipIf(!enabled)("typed replies to waiting cards (PostgreSQL)", () => {
     const message = await system.message.findFirstOrThrow({ where: { threadId, seq: result.seq } });
     expect(await system.steeringMessage.count({ where: { messageId: message.id } })).toBe(0);
   });
+
+  it.each(["bot", "group"] as const)(
+    "steers a waiting routine with the text shared alongside its answer in a %s thread",
+    async (kind) => {
+      const target = kind === "bot" ? privateTarget() : groupTarget;
+      const waiting = await waitingCard(question, target.threadId, botId, "routine");
+      const result = await send(target, "Paris", undefined, "An article");
+      expect(result.runId).toBe(waiting.run.id);
+      const message = await system.message.findFirstOrThrow({
+        where: { threadId: target.threadId, seq: result.seq },
+      });
+      expect(await system.steeringMessage.count({ where: { messageId: message.id } })).toBe(1);
+    },
+  );
 
   it("leaves a confirmed image sent during a background routine to its continuation", async () => {
     const task = await system.task.create({

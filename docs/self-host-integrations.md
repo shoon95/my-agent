@@ -110,6 +110,17 @@ malformed value stops the API and worker from starting.
 MCP_OAUTH_DEFAULT_CLIENTS='{"https://issuer.example.com":{"client_id":"your-client-id","client_secret":"your-client-secret","servers":["https://mcp.example.com"],"scope":"read write","authorization_params":"access_type=offline"}}'
 ```
 
+With no scopes set, sign-in asks for every scope the MCP server advertises, and scopes set on the
+client apply to all of its servers. For a Google client without scopes, set
+`MCP_OAUTH_GOOGLE_NARROW_SCOPES=true` on the API and worker to ask each of these servers only for
+its own:
+
+| Server                               | Scopes under `https://www.googleapis.com/auth/`     |
+| ------------------------------------ | --------------------------------------------------- |
+| `https://gmailmcp.googleapis.com`    | `gmail.readonly`, `gmail.compose`                   |
+| `https://calendarmcp.googleapis.com` | `calendar.calendarlist.readonly`, `calendar.events` |
+| `https://drivemcp.googleapis.com`    | `drive.readonly`, `drive.file`                      |
+
 A server that may use a default client discovers its authorization server directly: Rakazo does
 not fall back to metadata served by the MCP server itself, so the issuer's metadata must be
 reachable from the API and worker. That is what keeps the client secret at the issuer the entry is

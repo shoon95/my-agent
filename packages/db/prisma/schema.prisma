@@ -84,6 +84,9 @@ model User {
   quietHoursEnd                Int?
   /// Chat links leave the app without the external-link prompt.
   openLinksWithoutPrompt       Boolean                       @default(true)
+  /// The bot this person chose as their own assistant. Null falls back to the one named Chief.
+  mainBotId                    String?
+  mainBot                      Bot?                         @relation("MainBot", fields: [mainBotId], references: [id], onDelete: SetNull)
   /// IANA timezone such as "Pacific/Auckland". Null until set; bots then get UTC only.
   timezone                    String?
   /// The app language last chosen, such as "es" or "pt-BR". Null until an app reports it;
@@ -179,6 +182,7 @@ model User {
   personMatchesReceived       PersonMatch[]                @relation("PersonMatchRecipient")
 
   @@unique([email])
+  @@index([mainBotId])
   @@map("user")
   messagingInstallations MessagingInstallation[]
   messagingInstallSessions MessagingInstallSession[]
@@ -1509,6 +1513,7 @@ model SpaceVoicePreference {
 }
 
 model Bot {
+  mainForUsers User[] @relation("MainBot")
   organizationLoginGrants OrganizationLoginGrant[]
   meetingSessions MeetingSession[]
   screenGeneration Int @default(0)
@@ -1560,6 +1565,8 @@ model Bot {
   dailyCheckIns Boolean @default(true)
   fleetManagement        Boolean @default(true)
   replyMode              String  @default("chat")
+  /// How the bot words what it says to its user: "default", "polite", "casual" or "brief".
+  speakingStyle          String  @default("default")
   /// "shared": one chat every member sees. "private": each member gets their own chat and memory.
   conversationMode       String  @default("shared")
   /// "space": every Space member can reach the bot. "selected": bot owner, Space owners, and `bot_members`.

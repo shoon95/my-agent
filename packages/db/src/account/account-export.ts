@@ -3,6 +3,7 @@ import {
   PageIconColorSchema,
   ReplyQuotesSchema,
   RoutineEventFiltersSchema,
+  StoredSpeakingStyleSchema,
 } from "@rakazo/contracts";
 import { conversationModeOf } from "../bots/member-threads.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
@@ -192,6 +193,7 @@ async function* spaceRecords(
       dailyCheckIns: bot.dailyCheckIns,
       fleetManagement: bot.fleetManagement,
       replyMode: bot.replyMode === "messages" ? "messages" : "chat",
+      speakingStyle: StoredSpeakingStyleSchema.parse(bot.speakingStyle),
       conversationMode: conversationModeOf(bot),
       createdAt: iso(bot.createdAt),
     };

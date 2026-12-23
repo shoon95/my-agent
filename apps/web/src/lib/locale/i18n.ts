@@ -1,4 +1,5 @@
 import { i18n } from "@lingui/core";
+import { withPersonalNames } from "@rakazo/i18n/personal-name";
 import { desktopBridge } from "../platform/desktop";
 import { importChunk } from "../platform/preload-recovery";
 import { applyUiDirection } from "./apply-ui-direction";
@@ -52,7 +53,7 @@ export function getActiveUiLocale(): UiLocale {
 
 async function loadCatalog(locale: UiLocale): Promise<CatalogMessages> {
   const { messages } = await importChunk(catalogLoaders[locale]);
-  return messages;
+  return import.meta.env.EXPO_PUBLIC_MOA === "1" ? withPersonalNames(messages) : messages;
 }
 
 function activateLoaded(locale: UiLocale, messages: CatalogMessages): UiLocale {

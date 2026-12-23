@@ -23,6 +23,7 @@ import { onNotificationThreadOpened } from "../notifications/notification-open";
 import { onConversationCleared } from "./conversation-cleared";
 import { threadRefreshDelayMs } from "./refresh";
 import type { ThreadListScroll } from "./scroll/thread-list-scroll";
+import { noteMissingSideChat } from "./side-chat-end";
 import type { ThreadHistory } from "./thread-history";
 import { useThreadLiveSubscription } from "./thread-live";
 import type { ThreadJump } from "./thread-window";
@@ -168,11 +169,17 @@ export function useThreadSync({
       selectionId: selectedSpaceId(),
     };
     const generation = ++refreshGeneration.current;
+    const shown = snapshotOrigin.current;
+    // 다른 공간을 고른 사이에는 그 공간에 묻게 되어, 있는 대화도 없다고 한다.
+    const elsewhere = shown && !isVerifiedScopeCurrent(shown);
     const next = await rpc(
       "threads/get",
       targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId!, sideThreadId },
       { requestContext: await threadContext() },
-    );
+    ).catch((error) => {
+      if (!elsewhere) noteMissingSideChat(sideThreadId, error);
+      throw error;
+    });
     if (
       origin.sessionGeneration !== currentSessionGeneration() ||
       origin.selectionId !== selectedSpaceId()
