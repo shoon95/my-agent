@@ -4211,6 +4211,7 @@ msgstr "클라이언트 시크릿(선택 사항)"
 #: apps/mobile/components/integrations/mcp-oauth-client-setup.tsx
 #: apps/mobile/components/native/sheet-close-button.ios.tsx
 #: apps/mobile/components/native/sheet-close-button.tsx
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/components/ErrorBoundary.tsx
 #: apps/web/src/components/I18nBootstrap.tsx
 #: apps/web/src/components/integrations/McpOAuthClientSetup.tsx
@@ -6462,6 +6463,10 @@ msgstr "카탈로그를 검색하지 못했습니다"
 #: apps/web/src/components/integrations/skills-dialog.tsx
 msgid "Could not search skills.sh."
 msgstr "skills.sh를 검색하지 못했습니다."
+
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Could not search the whole chat. Searched only the loaded messages."
+msgstr "대화 전체를 찾지 못해 불러온 메시지에서만 찾았어요."
 
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/web/src/pages/shell/chat/image-markup.tsx
@@ -8916,6 +8921,8 @@ msgstr "재무"
 msgid "Find a page"
 msgstr "페이지 찾기"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
+#: apps/mobile/components/thread/header/thread-header-right.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 msgid "Find in chat"
@@ -11802,6 +11809,7 @@ msgstr "다음"
 msgid "Next image"
 msgstr "다음 이미지"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 msgid "Next match"
 msgstr "다음 항목"
@@ -11977,6 +11985,7 @@ msgstr "이미 종료된 요청입니다"
 
 #: apps/mobile/app/(settings)/approval-rule-add.tsx
 #: apps/mobile/app/(settings)/organization/members.tsx
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
@@ -12275,6 +12284,10 @@ msgstr "연결되지 않음"
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 msgid "Not connected"
 msgstr "연결되지 않음"
+
+#: apps/mobile/components/thread/chat-find-bar.tsx
+msgid "Not connected. Searched only the loaded messages."
+msgstr "연결이 끊겨 불러온 메시지에서만 찾았어요."
 
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
@@ -13649,6 +13662,7 @@ msgstr "이전 이미지"
 msgid "Previous instructions"
 msgstr "이전 지침"
 
+#: apps/mobile/components/thread/chat-find-bar.tsx
 #: apps/web/src/pages/shell/chat/chat-find-bar.tsx
 msgid "Previous match"
 msgstr "이전 항목"
