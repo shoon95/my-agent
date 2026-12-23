@@ -117,39 +117,34 @@ try {
     assert.equal((await link("/file", { file, ...change })).status, status);
   assert.equal(lent, 0);
 
-  // 찾지 못한 번호도 한 번으로 센다. 열 번째까지 열린다.
-  for (let i = 0; i < 9; i++) {
-    const opened = await link("/file", { file });
+  // 찾지 못한 번호도 한 번으로 센다. 번갈아 불러도 실행마다 열 번째까지 열린다.
+  for (let i = 0; i < 19; i++) {
+    const opened = await link("/file", { file, run: i % 2 ? run : nextRun });
     assert.equal(opened.status, 200, String(opened.data));
     assert.deepEqual(opened.data, Buffer.from("%PDF\0\xff", "latin1"));
-    assert.equal(
-      decodeURIComponent(opened.headers["x-file-name"]),
-      "계약서.pdf",
-    );
+    const name = opened.headers["x-file-name"];
+    assert.equal(decodeURIComponent(name), "계약서.pdf");
   }
-  const over = await link("/file", { file });
-  assert.match(JSON.parse(over.data).problem, /10개까지/);
-  assert.equal(lent, 9);
+  for (const id of [run, nextRun]) {
+    const over = await link("/file", { file, run: id });
+    assert.match(JSON.parse(over.data).problem, /10개까지/);
+  }
+  assert.equal(lent, 19);
   // 여는 동안 미룬 연결 신호는 끝나면 보낸다.
   assert.ok(heard.includes("connection:" + card), heard);
   assert.ok(heard.includes("connection:clear"), heard);
-  assert.equal((await link("/file", { file, run: nextRun })).status, 200);
   await today({ action: "linkChief", enabled: false });
   assert.equal((await link("/file", { file, run: nextRun })).status, 403);
   phone.destroy();
 
   assert.ok(!log.includes(password), "비밀번호가 로그에 남음");
-  for (const entry of readdirSync(home, {
-    recursive: true,
-    withFileTypes: true,
-  })) {
+  const all = { recursive: true, withFileTypes: true };
+  for (const entry of readdirSync(home, all)) {
     if (!entry.isFile()) continue;
     const stored = readFileSync(entry.parentPath + "/" + entry.name);
     assert.ok(!stored.includes(password) && !stored.includes("%PDF"));
   }
-  console.log(
-    "PASS attachments reach only a running main-bot turn, a few at a time, and neither they nor the password are kept",
-  );
+  console.log("PASS attachments reach a running main-bot turn, none kept here");
 } finally {
   child.kill();
   rmSync(base, { recursive: true, force: true });

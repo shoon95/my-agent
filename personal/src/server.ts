@@ -1093,17 +1093,7 @@ function workspace(data: string, account: string, primary: boolean) {
     for (const r of mailListeners.keys()) r.write(": heartbeat\n\n");
   }, 20000);
 
-  return {
-    db,
-    web,
-    internal,
-    notifyWorker,
-    live,
-    emit,
-    data,
-    account,
-    mailbox,
-  };
+  return { db, web, internal, notifyWorker, live, emit, account, mailbox };
 }
 function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
   const socket = join(runtime, name + ".sock");
@@ -1251,16 +1241,20 @@ bind("web", main.web);
 bind("worker", dispatch);
 // 실행 하나가 폰과 메일 서버를 끝없이 부르지 못하게 한다.
 const filesPerRun = 10;
-const lastRun = new Map<string, { run: string; files: number }>();
+const runsCounted = 500;
+const filesByRun = new Map<string, number>();
 async function handMailFile(
   res: ServerResponse,
   space: (typeof spaces)[number],
   request: { run: string; file?: unknown },
 ) {
   const { account, db, emit, mailbox } = space;
-  const last = lastRun.get(account);
-  const files = last?.run === request.run ? last.files + 1 : 1;
-  lastRun.set(account, { run: request.run, files });
+  const key = `${account} ${request.run}`;
+  const files = (filesByRun.get(key) ?? 0) + 1;
+  filesByRun.set(key, files);
+  // 넘치면 가장 먼저 센 실행부터 잊는다.
+  if (filesByRun.size > runsCounted)
+    filesByRun.delete(filesByRun.keys().next().value!);
   try {
     if (files > filesPerRun)
       throw new Problem(
