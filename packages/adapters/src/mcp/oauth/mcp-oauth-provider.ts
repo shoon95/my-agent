@@ -14,6 +14,8 @@ import type {
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { parseMcpOAuthAuthorizationParams } from "@rakazo/contracts";
 import { ClientError, isAbortError, mcpOAuthIssuerHint } from "@rakazo/core";
+import type { PrismaClient } from "@rakazo/db";
+import { mcpServerIn } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { REFRESH_REQUEST_TIMEOUT_MS } from "../../locks/refresh-lock.js";
 import { MCP_DYNAMIC_REGISTRATION_UNSUPPORTED } from "../mcp-server-health.js";
@@ -98,8 +100,21 @@ type PersistMaterial = (
   storedGrantKey?: string | null,
 ) => Promise<TokenGrant | undefined>;
 
+/** 같은 주소에 다른 계정이 있는가. 있으면 먼저 연결한 계정도 다시 로그인할 때 계정을 고르게 한다. */
+export async function besideOtherAccounts(
+  prisma: Pick<PrismaClient, "mcpServer">,
+  server: { id: string; accountOfId: string | null },
+  endpoint: string,
+  context: { spaceId: string; userId: string },
+): Promise<boolean> {
+  if (server.accountOfId) return true;
+  const where = { ...mcpServerIn(context), endpoint, id: { not: server.id } };
+  return (await prisma.mcpServer.count({ where })) > 0;
+}
+
 export type ProviderOptions = {
-  additionalAccount?: boolean;
+  /** 같은 서비스의 다른 계정이 있어 로그인할 때 계정을 고르게 해야 하는가. */
+  additionalAccount?: () => Promise<boolean>;
   redirectUri?: string;
   state?: string;
   onAuthorization?: (url: URL) => void;
@@ -477,8 +492,9 @@ export class StoredMcpOAuthProvider implements OAuthClientProvider {
         if (!authorizationUrl.searchParams.has(key)) authorizationUrl.searchParams.set(key, value);
     }
     if (
-      this.options.additionalAccount &&
-      mcpOAuthIssuerHint(this.material.oauth?.discoveryState?.authorizationServerUrl)?.accountPicker
+      mcpOAuthIssuerHint(this.material.oauth?.discoveryState?.authorizationServerUrl)
+        ?.accountPicker &&
+      (await this.options.additionalAccount?.())
     ) {
       const params = authorizationUrl.searchParams;
       const prompts = new Set((params.get("prompt") ?? "").split(/\s+/).filter(Boolean));

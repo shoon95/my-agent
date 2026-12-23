@@ -139,11 +139,11 @@ describe("loadEnv", () => {
     }
   });
 
-  it("defaults uploads to 10 MiB and parses a configured limit", () => {
-    expect(loadEnv(base).maxUploadSizeBytes).toBe(10 * 1024 * 1024);
-    expect(loadEnv({ ...base, MAX_UPLOAD_SIZE_MB: "" }).maxUploadSizeBytes).toBe(10 * 1024 * 1024);
-    expect(loadEnv({ ...base, MAX_UPLOAD_SIZE_MB: " 25 " }).maxUploadSizeBytes).toBe(
-      25 * 1024 * 1024,
+  it("defaults uploads to 25 MiB and parses a configured limit", () => {
+    expect(loadEnv(base).maxUploadSizeBytes).toBe(25 * 1024 * 1024);
+    expect(loadEnv({ ...base, MAX_UPLOAD_SIZE_MB: "" }).maxUploadSizeBytes).toBe(25 * 1024 * 1024);
+    expect(loadEnv({ ...base, MAX_UPLOAD_SIZE_MB: " 12 " }).maxUploadSizeBytes).toBe(
+      12 * 1024 * 1024,
     );
   });
 

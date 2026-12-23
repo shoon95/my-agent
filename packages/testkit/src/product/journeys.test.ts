@@ -2149,6 +2149,7 @@ describeJourneys("required product journeys", () => {
           deps: { prisma: appPrisma, events: createThreadEvents(appPrisma), jobs },
           run: parent,
           runId: parent.id,
+          source: {},
           bot,
           thread: chat,
         } as never,

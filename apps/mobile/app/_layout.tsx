@@ -712,6 +712,7 @@ function LayoutContent() {
                       <Stack.Screen name="artifact" options={{ title: t`Artifact` }} />
                       <Stack.Screen name="pages" options={glassHeaderOptions(t`Pages`)} />
                       <Stack.Screen name="shared-pages" />
+                      <Stack.Screen name="pending-approvals/index" />
                       <Stack.Screen name="page-review" options={glassHeaderOptions(t`Page`)} />
                       <Stack.Screen
                         name="page"
@@ -800,6 +801,10 @@ function LayoutContent() {
                       <Stack.Screen
                         name="routine-runs"
                         options={glassHeaderOptions(t`Run history`)}
+                      />
+                      <Stack.Screen
+                        name="face-to-face/index"
+                        options={{ orientation: "portrait" }}
                       />
                       <Stack.Screen name="mail/index" options={glassHeaderOptions(t`Mail`)} />
                       <Stack.Screen

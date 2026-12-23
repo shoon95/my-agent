@@ -5,6 +5,7 @@ import {
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
 } from "@rakazo/contracts";
+import type { CallingCode } from "@rakazo/core";
 import {
   approvalCardExpires,
   BACKGROUND_HELPER_TRIGGER,
@@ -13,6 +14,7 @@ import {
   PERSON_RUN_TRIGGERS,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import { READ_USAGE } from "../../billing/read-usage.tool-definition.js";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import { isKnownSandboxKind } from "../../computers/computer-providers.js";
@@ -30,6 +32,7 @@ import {
   GET_TEAM_CHAT_MESSAGE_LINK,
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import {
   agentConnectionTools,
@@ -62,7 +65,13 @@ import {
   groupMessageBotUnavailableReason,
   routineRunToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
-import { USER_COMPUTER_SCREEN_TOOLS, USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
+import {
+  USER_COMPUTER_ACT_TOOL,
+  USER_COMPUTER_OBSERVE_TOOL,
+  USER_COMPUTER_SCREEN_TOOLS,
+  USER_COMPUTER_SHELL_TOOL,
+  USER_COMPUTER_TOOLS,
+} from "./run-tools-user-computer.js";
 
 export const READ_ONLY_AGENT_TOOLS = new Set([
   "computer_observe",
@@ -241,6 +250,8 @@ export function selectBuiltinToolsForRun(options: {
   phoneCallsEnabled?: boolean;
   /** place_call: the owner's own chat, with telephony and a realtime voice connection. */
   placeCallsEnabled?: boolean;
+  /** Where place_call can call. */
+  callingCodes?: readonly CallingCode[];
   /** read_phone_call: the owner's own chat, including the wake after a call ends. */
   readPhoneCallsEnabled?: boolean;
   historyRetrievalEnabled?: boolean;
@@ -304,6 +315,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputer?: boolean;
   /** Their connected desktop can look at and drive its apps. */
   userComputerScreen?: boolean;
+  /** The action an expired approval is asked for again; otherwise the run gets a webhook's tools. */
+  redoneAction?: string | undefined;
   /** One of their paired phones lets bots read its app usage. */
   macApps?: boolean;
   phoneAppUsage?: boolean;
@@ -313,7 +326,24 @@ export function selectBuiltinToolsForRun(options: {
   emailClaimable?: boolean;
   /** The inbox may be read and this server can send email. */
   emailSend?: boolean;
-}) {
+}): typeof builtinAgentTools {
+  const { redoneAction, ...own } = options;
+  if (redoneAction) {
+    const webhook = {
+      ...own,
+      trigger: limitsTrigger(own.trigger, redoneAction),
+      // Only a run its owner started has these, so they come with the one action that needs them:
+      // finding a computer, and looking at a screen before acting on it.
+      userComputer: own.userComputer && redoneAction === USER_COMPUTER_SHELL_TOOL,
+      userComputerScreen: own.userComputerScreen && USER_COMPUTER_SCREEN_TOOLS.has(redoneAction),
+      phoneAppUsage: false,
+      placeCallsEnabled: false,
+    };
+    const names = new Set(selectBuiltinToolsForRun(webhook).map(({ name }) => name));
+    names.add(redoneAction);
+    if (redoneAction === USER_COMPUTER_OBSERVE_TOOL) names.delete(USER_COMPUTER_ACT_TOOL);
+    return selectBuiltinToolsForRun(own).filter(({ name }) => names.has(name));
+  }
   const disabled = disabledBuiltinToolSet(options.disabledBuiltinTools);
   const ownerStartedRun = isOwnerStartedRun(
     options.trigger,
@@ -346,6 +376,9 @@ export function selectBuiltinToolsForRun(options: {
       return { ...tool, description: `${EMAIL_ADDRESS_SETUP} ${tool.description}` };
     if (tool.name === "search_history" && !options.historyMyChats) return searchHistoryThisChat;
     if (tool.name === "attach_file" && screenshotAllowed) return attachFileWithScreenshot;
+    if (tool.name === "place_call" && options.callingCodes) {
+      return placeCallTool(options.callingCodes);
+    }
     if (tool.name === CONNECT_CREDENTIAL_PROXY && options.credentialProxy) {
       return connectCredentialProxyTool(options.credentialProxy);
     }

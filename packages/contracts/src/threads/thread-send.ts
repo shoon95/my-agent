@@ -53,6 +53,15 @@ export const chatTarget = threadTarget
       ctx.addIssue({ code: "custom", path: ["sideThreadId"] });
   });
 
+/** Leads the nonce the server gives a request to do an expired approval again. */
+export const APPROVAL_REDO_NONCE_PREFIX = "approval-redo:";
+/** A client's own id for a message it sends, never one the server reads as its own. */
+export const MessageClientNonce = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((nonce) => !nonce.startsWith(APPROVAL_REDO_NONCE_PREFIX), "Reserved clientNonce");
+
 const sendFields = chatTarget.safeExtend({
   imageHandling: z.enum(["confirm", "file"]).optional(),
   text: z.string().max(THREAD_MESSAGE_TEXT_MAX_LENGTH).optional(),
@@ -72,7 +81,7 @@ const sendFields = chatTarget.safeExtend({
   /** Sent from the open page: a reply to its card that quotes nothing. */
   fromPage: z.literal(true).optional(),
   pointSources: z.array(PointSourceInputSchema).min(1).max(MAX_POINT_SOURCES).optional(),
-  clientNonce: z.string().min(1).max(200).optional(),
+  clientNonce: MessageClientNonce.optional(),
   /** The chat the client shows; the send is refused when the bot's chat for this person moved. */
   expectedThreadId: Id.optional(),
 });
@@ -181,6 +190,6 @@ export const threadSendOutput = z.object({
 
 /** Without text or attachments, only the routines run and no message is saved. */
 export const threadSendWithRoutinesInput = threadSendFields.safeExtend({
-  clientNonce: z.string().min(1).max(200),
+  clientNonce: MessageClientNonce,
   routineIds: z.array(Id).min(1).max(64),
 });

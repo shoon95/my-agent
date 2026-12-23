@@ -1,4 +1,5 @@
 import type { TelephonyProvider } from "@rakazo/adapter-kit";
+import { callingCodesFor } from "@rakazo/core";
 import { inboundOrigin } from "../ingress/ingress-factory.js";
 import type { PhoneCallServiceDeps } from "./phone-call-service.js";
 import { PhoneCallService } from "./phone-call-service.js";
@@ -10,7 +11,7 @@ import { PhoneCallService } from "./phone-call-service.js";
 export async function configuredPhoneCalls(
   deps: Omit<
     PhoneCallServiceDeps,
-    "telephony" | "providerId" | "limits" | "spaceIds" | "publicOrigin"
+    "telephony" | "providerId" | "limits" | "callingCodes" | "spaceIds" | "publicOrigin"
   > & { publicOrigin?: string },
   source = process.env,
 ): Promise<PhoneCallService | undefined> {
@@ -27,6 +28,7 @@ export async function configuredPhoneCalls(
     providerId: id,
     publicOrigin,
     limits: telephonyLimits(source),
+    callingCodes: callingCodesFor(source.TELEPHONY_COUNTRIES),
     spaceIds: configuredTelephonySpaces(telephony, source),
   });
 }

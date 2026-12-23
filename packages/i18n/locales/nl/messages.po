@@ -492,6 +492,10 @@ msgstr "{count, plural, one {# geselecteerd} other {# geselecteerd}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# skill} other {# skills}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, one {# verzoek weigeren?} other {# verzoeken weigeren?}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, one {# bot overzetten naar de spacestandaard?} other {# bots overzetten naar de spacestandaard?}}"
@@ -524,6 +528,7 @@ msgstr "{count} maanden"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "nog {count}"
@@ -1926,6 +1931,7 @@ msgstr "AI-gebruik deze maand"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -2487,6 +2493,7 @@ msgid "Approval settings…"
 msgstr "Goedkeuringsinstellingen…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -3398,6 +3405,10 @@ msgstr "Camera"
 msgid "Can edit"
 msgstr "Kan bewerken"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "Kan alleen één voor één worden toegestaan"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3489,6 +3500,7 @@ msgstr "Kan afbeeldingen niet lezen"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3700,6 +3712,10 @@ msgstr "Abonnement wijzigen"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "Server wijzigen"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "Gewijzigd nadat je het selecteerde"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6556,6 +6572,7 @@ msgstr "Stoppen mislukt"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "Antwoord insturen mislukt"
 
@@ -7922,6 +7939,10 @@ msgstr "Weergavenaam"
 msgid "DJ"
 msgstr "DJ"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "Opnieuw doen"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "Documentatie"
@@ -8590,6 +8611,7 @@ msgstr "verlopen"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -9814,6 +9836,10 @@ msgstr "Integraties"
 #: apps/web/src/pages/shell/bots/meeting-speech-settings.tsx
 msgid "Internal meetings"
 msgstr "Interne vergaderingen"
+
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "Persoonlijk gesprek tolken"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -11833,6 +11859,7 @@ msgstr "Geen lokaal IP-adres gevonden. Verbind deze computer via wifi of etherne
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "Niet langer actief"
 
@@ -12245,6 +12272,7 @@ msgstr "Notities"
 msgid "Notes (optional)"
 msgstr "Notities (optioneel)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Er wacht hier niets op je."
@@ -15499,6 +15527,7 @@ msgstr "Beveiliging & operations"
 msgid "Security code"
 msgstr "Beveiligingscode"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -16744,6 +16773,10 @@ msgstr "{count}u te laat gestart"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "{count}m te laat gestart"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "Opnieuw gestart"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts

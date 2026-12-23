@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   focused: true,
   foreground: true,
   selectedSpace: "space-1",
+  locale: "en",
   get: vi.fn(),
   set: vi.fn(),
   payments: vi.fn(),
@@ -23,7 +24,10 @@ const mocks = vi.hoisted(() => ({
   t: (text: string, values?: Record<string, unknown>) =>
     text.replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key] ?? "")),
 }));
-vi.mock("../i18n/i18n", () => ({ useUiLocale: () => "en", dateLocaleForUi: () => "en-US" }));
+vi.mock("../i18n/i18n", () => ({
+  useUiLocale: () => mocks.locale,
+  dateLocaleForUi: () => "en-US",
+}));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../native/native", () => ({ native: {} }));
 vi.mock("expo-router", () => ({
@@ -59,7 +63,18 @@ vi.mock("../../components/ui/load-failure", () => ({
   ),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
-vi.mock("../../components/ui/name-dialog", () => ({ TextFieldDialog: () => null }));
+// Android's own field, with a button that submits a typed amount.
+vi.mock("../../components/ui/name-dialog", () => ({
+  TextFieldDialog: ({
+    title,
+    value,
+    onSubmit,
+  }: {
+    title: string;
+    value: string;
+    onSubmit: (text: string) => void;
+  }) => <button type="button" onClick={() => onSubmit("30")}>{`Dialog ${title}: ${value}`}</button>,
+}));
 // The native menu as one button per choice, named by the menu and the choice.
 vi.mock("../../components/ui/menu-picker", () => ({
   MenuPickerMenu: ({
@@ -121,6 +136,8 @@ beforeEach(() => {
   mocks.focused = true;
   mocks.foreground = true;
   mocks.selectedSpace = "space-1";
+  mocks.locale = "en";
+  mocks.platform.OS = "ios";
   mocks.get.mockReset();
   mocks.set.mockReset();
   mocks.payments.mockReset();
@@ -164,7 +181,7 @@ it("sets a limit from the amount, then changes how often it resets, and removes 
 
   await act(async () => button("Amount").click());
   expect(mocks.prompt).toHaveBeenCalledWith(
-    "Spending limit",
+    "Spending limit (USD)",
     undefined,
     expect.any(Array),
     "plain-text",
@@ -185,6 +202,56 @@ it("sets a limit from the amount, then changes how often it resets, and removes 
   await act(async () => button("Remove").click());
   expect(mocks.set).toHaveBeenLastCalledWith({ limit: null });
   expect(button("Amount").textContent).toBe("Amount | None");
+});
+
+it("starts a Korean reader's first limit in won", async () => {
+  mocks.locale = "ko";
+  mocks.get.mockResolvedValue({ limit: null, spent: 0, shown: true });
+  const won = { amount: 50_000, currency: "krw", period: "month" };
+  mocks.set.mockResolvedValueOnce({ limit: won, spent: 29_900, shown: true });
+  await render();
+  await act(async () => button("Amount").click());
+  await act(async () => enter("500.50"));
+  expect(mocks.alert).toHaveBeenCalledWith("Enter an amount");
+  expect(mocks.set).not.toHaveBeenCalled();
+  await act(async () => enter("50,000"));
+  expect(mocks.set).toHaveBeenLastCalledWith({ limit: won, minorDigits: 0 });
+  expect(button("Amount").textContent).toBe("Amount | ₩50,000 | ₩29,900 spent this month");
+  await act(async () => button("Amount").click());
+  expect(mocks.prompt.mock.calls.at(-1)![4]).toBe("50000");
+});
+
+it("offers another currency for a first limit", async () => {
+  mocks.locale = "ko";
+  mocks.get.mockResolvedValue({ limit: null, spent: 0, shown: true });
+  await render();
+  await act(async () => button("Currency: USD").click());
+  expect(mocks.prompt.mock.calls.at(-1)![0]).toBe("Spending limit (USD)");
+  const limit = { amount: 3_000, currency: "usd", period: "month" };
+  mocks.set.mockResolvedValueOnce({ limit, spent: 0, shown: true });
+  await act(async () => enter("30"));
+  expect(mocks.set).toHaveBeenLastCalledWith({ limit });
+});
+
+it.each(["ios", "android"])("asks for the amount again in another currency on %s", async (os) => {
+  mocks.platform.OS = os;
+  const won = { amount: 50_000, currency: "krw", period: "week" };
+  mocks.get.mockResolvedValue({ limit: won, spent: 0, shown: true });
+  await render();
+  await act(async () => button("Currency: KRW").click());
+  expect(mocks.prompt).not.toHaveBeenCalled();
+  await act(async () => button("Currency: USD").click());
+  // 50,000 won never turns into 50,000 dollars on its own.
+  expect(mocks.set).not.toHaveBeenCalled();
+  const dollars = { amount: 3_000, currency: "usd", period: "week" };
+  mocks.set.mockResolvedValueOnce({ limit: dollars, spent: 0, shown: true });
+  if (os === "ios") {
+    const [title, , , , current] = mocks.prompt.mock.calls.at(-1)!;
+    expect([title, current]).toEqual(["Spending limit (USD)", ""]);
+    await act(async () => enter("30"));
+  } else await act(async () => button("Dialog Spending limit (USD): ").click());
+  expect(mocks.set).toHaveBeenLastCalledWith({ limit: dollars });
+  expect(button("Amount").textContent).toContain("$30.00");
 });
 
 it("refuses an amount that isn't one, without saving", async () => {

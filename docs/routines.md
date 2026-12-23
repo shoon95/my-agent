@@ -53,6 +53,12 @@ tool from a connected app. A tool's arguments can hold a date that moves with th
 bot to watch, say, what is due before `{{today+2d}}`. Turn on **Post "No changes" in chat** if you want a note every time. A
 watch can't be combined with a schedule.
 
+It can also be a product page. **A product restock** runs the routine when a sold-out item, or the
+variant you name, is back in stock. To hear about a price instead, ask the bot: "Tell me when this
+drops to 50,000 won." It runs once each time the price comes down to that amount, or right away if
+it is already there, and only tells you: it doesn't buy. The page must be public and state its price
+and currency in its product data. If the bot can't read the price three times in a row, it says why.
+
 For a connected MCP app that offers events, tell the bot which app and change to watch. The bot can
 look up which events and filters the app offers, then create or update the watch in chat. Rakazo
 checks for new events at the selected interval.
@@ -123,7 +129,8 @@ runs only on items or events it can confirm match.
 > [approval](./approvals.md) mode and Always allow list. Since outside text could steer it, tools
 > that change something are checked even if they never ask in your own chats. Nobody may be
 > watching, so an approval card it posts expires after 30 minutes by default and the action isn't done.
-> `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window. Always allow on a
+> `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window. **Do it again** on the expired card
+> [asks you again](./approvals.md). Always allow on a
 > tool such as shell or the browser lets outside text use it freely.
 
 ## Test, pause and review
