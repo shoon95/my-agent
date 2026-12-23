@@ -3503,6 +3503,7 @@ msgstr "Не читає зображення"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -4934,6 +4935,7 @@ msgstr "Скопійовано, відкрити ще раз"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6089,6 +6091,7 @@ msgid "Could not reject this bot"
 msgstr "Не вдалося відхилити цього бота"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -7402,6 +7405,7 @@ msgstr "Типовий обсяг"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7617,6 +7621,7 @@ msgid "deleted"
 msgstr "видалено"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7637,6 +7642,10 @@ msgstr "Видалено бота"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Видалено рутину «{name}»"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Видалення цього чату неможливо скасувати. Те, що було надіслано моделі бота та вебсервісам, може залишитися там за їхніми власними правилами. Резервна копія сервера зберігає чат, доки цю копію не буде видалено. Дані про використання та назви використаних інструментів зберігаються без вмісту чату."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -17178,6 +17187,10 @@ msgstr "Технічні подробиці"
 msgid "Template"
 msgstr "Шаблон"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Тимчасовий чат"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Умови"
@@ -17601,6 +17614,14 @@ msgstr "Це неможливо скасувати."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Це неможливо скасувати."
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
+msgstr "Цей чат не додається до пам'яті. Його буде видалено через 24 години після відкриття."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Цей чат видалено або він більше недоступний."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts

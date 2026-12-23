@@ -11,6 +11,8 @@ import type { MobileSnapshot } from "../api/mobile-types";
 import { notifyNotificationThreadOpened } from "../notifications/notification-open";
 import type { ThreadListScroll } from "./scroll/thread-list-scroll";
 import { ThreadScrollBehavior } from "./scroll/thread-scroll";
+import { useSideChatEnd } from "./side-chat-end";
+import { noteSideChat } from "./side-chat-kind";
 import type { ThreadHistory } from "./thread-history";
 import { useThreadSnapshot } from "./thread-history";
 import { useThreadSync } from "./thread-sync";
@@ -30,8 +32,9 @@ vi.mock("../api/user-error", () => ({
   errorText: (err: unknown, fallback?: string) =>
     err instanceof Error ? err.message : (fallback ?? "error"),
 }));
+const space = vi.hoisted(() => ({ current: true }));
 vi.mock("../api/verified-scope", () => ({
-  isVerifiedScopeCurrent: () => true,
+  isVerifiedScopeCurrent: () => space.current,
 }));
 vi.mock("../inbox/saved-chats", () => ({
   currentSavedChatsScope: () => null,
@@ -87,6 +90,7 @@ function mountSync(initialProps: {
   const probe = {
     history: null as unknown as ThreadHistory,
     errors: [] as Array<string | null>,
+    end: undefined as ReturnType<typeof useSideChatEnd>,
     deliverLiveEvent: null as null | ((event: { type: string; seq: number }) => void),
   };
 
@@ -136,6 +140,7 @@ function mountSync(initialProps: {
       markReadIfVisible: vi.fn(),
     });
     probe.history = history;
+    probe.end = useSideChatEnd(sideThreadId);
     return null;
   }
 
@@ -239,6 +244,34 @@ describe("notification message jump coordination", () => {
       }
     },
   );
+
+  it.each([
+    ["임시 대화", "2026-12-24T00:00:00.000Z", undefined, "elsewhere"],
+    ["종류를 모르는 대화를 메시지 알림으로 엶", undefined, "msg-1", "elsewhere"],
+    ["보통 곁가지를 메시지 알림으로 엶", null, "msg-1", undefined],
+    ["다른 공간을 고른 사이", "2026-12-24T00:00:00.000Z", undefined, undefined],
+  ])("없는 대화라는 답을 끝난 것으로 본다: %s", async (label, temporaryUntil, messageId, end) => {
+    const sideThreadId = `side:${label}`;
+    if (temporaryUntil !== undefined) noteSideChat({ id: sideThreadId, temporaryUntil });
+    const { probe, render, unmount } = mountSync({ sideThreadId, messageId });
+    const missing = Object.assign(new Error("gone"), { status: 404, code: "NOT_FOUND" });
+    try {
+      if (label === "다른 공간을 고른 사이") {
+        vi.mocked(rpc).mockResolvedValue(snapshot(["msg-1"]) as never);
+        await render();
+        space.current = false;
+        vi.mocked(rpc).mockRejectedValue(missing);
+        const params = { botId: "bot-1", sideThreadId };
+        await act(async () => notifyNotificationThreadOpened({ pathname: "/thread", params }));
+      }
+      vi.mocked(rpc).mockRejectedValue(missing);
+      await render();
+      expect(probe.end).toBe(end);
+    } finally {
+      space.current = true;
+      unmount();
+    }
+  });
 
   it("keeps an in-flight notification jump across same-chat foreground resume, but drops it on clear", async () => {
     const snap = snapshot(["msg-1", "msg-2"]);

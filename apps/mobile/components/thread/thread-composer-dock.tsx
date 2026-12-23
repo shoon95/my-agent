@@ -40,6 +40,7 @@ export function ThreadComposerDock({
   hidden,
   keyboardProgress,
   columnPadding,
+  about,
   notice,
   onHeight,
   replyTarget,
@@ -59,6 +60,8 @@ export function ThreadComposerDock({
   /** Frame by frame, including a swipe that drags the keyboard down. */
   keyboardProgress: SharedValue<number>;
   columnPadding: ThreadColumnPadding;
+  /** 이 대화가 무엇인지 알리는 줄. */
+  about?: ReactNode;
   /** Shown above the reply, as part of the dock. */
   notice: ReactNode;
   /** The space the list must keep clear: the dock at rest, not following the keyboard. */
@@ -134,6 +137,7 @@ export function ThreadComposerDock({
           report();
         }}
       >
+        {about}
         {notice}
       </View>
       <Animated.View

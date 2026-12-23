@@ -24,6 +24,7 @@ import { verifiedScope } from "../../api/verified-scope";
 import { artifactCacheSession } from "../../artifacts/artifact-cache-session";
 import { askToAddModel } from "../../models/model-settings";
 import { foregroundCalendarDeviceKey } from "../../personal-calendar/device-calendar-key";
+import { cancelOr, copyReturnedText } from "../side-chat-end";
 import { hasSavedUnsentSends, outboxDisk } from "./outbox-disk";
 import type { OutboxScope } from "./thread-feedback";
 import {
@@ -150,8 +151,11 @@ configureUnsentSends({
   scope,
   disk: outboxDisk,
   errorText: (error) => errorText(error, t`Failed to send message`),
-  notDelivered: (attempt) => {
-    if (isModelRequiredSendError(attempt.error)) {
+  notDelivered: (attempt, lostText) => {
+    if (lostText) {
+      const body = `${attempt.error}\n\n${lostText}`;
+      Alert.alert(t`Failed to send message`, body, cancelOr(copyReturnedText(lostText)));
+    } else if (isModelRequiredSendError(attempt.error)) {
       askToAddModel();
     } else if (!attempt.imageConfirmation) {
       Alert.alert(t`Failed to send message`, attempt.error);
