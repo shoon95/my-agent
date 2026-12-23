@@ -4,7 +4,16 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { stableJsonValue } from "../../node/approval-effect-key.js";
 import type { CardPhrase } from "./card-words.js";
-import { CARD_PHRASES, cleanWords, joinWords, say, wordCard } from "./card-words.js";
+import {
+  actionName,
+  CARD_PHRASES,
+  cardRows,
+  cleanWords,
+  joinWords,
+  row,
+  say,
+  wordCard,
+} from "./card-words.js";
 
 /** Stands for an app in another language, and shows what it was given. */
 const other = (phrase: CardPhrase, values: string[]) => `<${[phrase, ...values].join("|")}>`;
@@ -68,7 +77,7 @@ describe("card words", () => {
     const phrases = Object.keys(CARD_PHRASES) as CardPhrase[];
     const broken = fc.record({
       at: place,
-      say: fc.constantFrom(...phrases),
+      say: fc.constantFrom<string[]>("row", "action", ...phrases),
       values: fc.option(fc.array(place, { maxLength: 2 }), { nil: undefined }),
     });
     const english = (phrase: CardPhrase, values: string[]) =>
@@ -86,9 +95,50 @@ describe("card words", () => {
           expect(wordCard(text, own, other)).toBe(
             `<createSpace|${value}>\n<name>: ${value}\n<allow|${value}>`,
           );
+
+          const card = joinWords([say("spaceApart"), row(say("name"), value), row("X", "1")], "\n");
+          expect(cardRows(card.text, card.marks, other)).toEqual([
+            { text: "<spaceApart>" },
+            { name: "<name>", text: value },
+            { name: "X", text: "1" },
+          ]);
+          // Whatever the marks, a card in rows leaves nothing out.
+          const letters = (all: string[]) => all.join("").replace(/\s/g, "");
+          const rows = cardRows(text, marks, english);
+          expect(letters(rows.map(({ name, text }) => (name ? `${name}:${text}` : text)))).toBe(
+            letters([text]),
+          );
         },
       ),
     );
+  });
+
+  it("draws a row only where the text is that row, so an app from before rows sees text", () => {
+    const { text, marks } = joinWords([row(say("name"), "Kim\nTo: Lee"), "To: Kim"], "\n");
+    expect(text).toBe("Name: Kim\n  To: Lee\nTo: Kim");
+    expect(wordCard(text, marks, other)).toBe("<name>: Kim\n  To: Lee\nTo: Kim");
+    const rows = [{ name: "<name>", text: "Kim\nTo: Lee" }, { text: "To: Kim" }];
+    expect(cardRows(text, marks, other)).toEqual(rows);
+    expect(cardRows(text, [...marks, ...marks], other)).toEqual(rows);
+    const tampered = text.replace("  To", "To");
+    expect(cardRows(tampered, marks, other)).toEqual([{ text: "<name>: Kim\nTo: Lee\nTo: Kim" }]);
+    expect(cardRows(text, undefined, other)).toEqual([{ text }]);
+  });
+
+  it("keeps each action on a line of its own, under the empty line that parts it", () => {
+    const [read, send] = [
+      actionName("Read"),
+      joinWords([actionName("Send"), row("To", "1")], "\n"),
+    ];
+    const { text, marks } = joinWords(["Kim", joinWords([read, send], "\n\n")], "\n");
+    expect(text).toBe("Kim\nRead\n\nSend\nTo: 1");
+    expect(wordCard(text, marks, other)).toBe(text);
+    expect(cardRows(text, marks, other)).toEqual([
+      { text: "Kim" },
+      { text: "Read", action: true },
+      { text: "\nSend", action: true },
+      { name: "To", text: "1" },
+    ]);
   });
 
   it("reads a card with broken places as one without them", () => {

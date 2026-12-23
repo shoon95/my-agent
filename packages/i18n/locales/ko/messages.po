@@ -16354,6 +16354,7 @@ msgstr "{label} 보기"
 #: apps/mobile/components/bots/bot-member-picker.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Show all"
 msgstr "모두 보기"
 
@@ -18321,6 +18322,7 @@ msgid "Tie"
 msgstr "넥타이"
 
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Time"
 msgstr "시간"
 
@@ -18465,6 +18467,7 @@ msgstr "도구 권한"
 
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Tools"
 msgstr "도구"
 

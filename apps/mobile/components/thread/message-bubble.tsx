@@ -10,7 +10,7 @@ import {
   messagingProviderLabel,
   productOffset,
 } from "@rakazo/core";
-import { wordAsk } from "@rakazo/i18n/approval-card";
+import { askRows, wordAsk } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
 import { memo, useMemo, useState } from "react";
@@ -43,6 +43,7 @@ import { AppConnectCard } from "../cards/AppConnectCard";
 import { AskActions } from "../cards/AskActions";
 import { AskTitle } from "../cards/AskTitle";
 import { ApprovalRedo } from "../cards/approval-redo";
+import { AskDetail } from "../cards/ask-detail";
 import { AskReceiptView } from "../cards/ask-receipt";
 import { AskSensitive } from "../cards/ask-sensitive";
 import { ChoiceCard } from "../cards/ChoiceCard";
@@ -475,6 +476,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   );
   if (askBlock?.kind === "ask" && askBlock.actions?.length) {
     const worded = wordAsk(askBlock, dateLocaleForUi());
+    const rows = askRows(askBlock, dateLocaleForUi());
     const question = isQuestionAskBlock(askBlock);
     const answered = askBlock.status === "answered";
     const answeredQuestion = question && answered;
@@ -535,6 +537,15 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                       {askBlock.detail}
                     </ChatMarkdown>
                   </View>
+                ) : rows.some(({ label }) => label) ? (
+                  <AskDetail
+                    rows={rows}
+                    style={{
+                      color: tokens.mutedForeground,
+                      ...typeScale.caption,
+                      fontFamily: "Menlo",
+                    }}
+                  />
                 ) : askBlock.detail ? (
                   <Text
                     {...(askBlock.text ? {} : actionProps)}

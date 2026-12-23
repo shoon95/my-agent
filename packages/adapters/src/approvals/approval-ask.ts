@@ -9,6 +9,7 @@ import {
 } from "@rakazo/contracts";
 import type { CardPhrase, SensitiveFinding, WordedText } from "@rakazo/core";
 import {
+  actionName,
   batchActions,
   CARD_PHRASES,
   CARD_TITLE_ESCAPED_CHARACTERS,
@@ -32,8 +33,11 @@ import {
   userComputerAppName,
 } from "../computers/host/user-computer-tools.js";
 import { unscopedConnectorToolName } from "../integrations/connector-tool-name.js";
+import { EMAIL_TO_KEYS } from "../integrations/mcp-outgoing-draft.js";
 import type { CalendarNames } from "./calendar-card.js";
 import { calendarCard } from "./calendar-card.js";
+import type { CardGroup, ValueRow } from "./card-rows.js";
+import { byRank, cardText, cutText, fittingLines, valueRow } from "./card-rows.js";
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
@@ -291,7 +295,7 @@ function approvalAskBlock(
   const batch = options?.batch;
   const scope = batch?.approvalScope;
   const scopedActions = batch && scope ? batchActions(batch, args).actions : [];
-  const scopePreview = scope && [scope.connectionName, ...scopedActions].join("\n");
+  const scopeLines = scope ? [scope.connectionName, ...scopedActions] : [];
   // Redacted first: a line break or sign could hide a secret from the search.
   const safe = <T>(value: T) => redactLeaves(value, secrets) as T;
   const worded = batch
@@ -300,31 +304,27 @@ function approvalAskBlock(
   // A title the question would cut shows whole among the raw arguments.
   const calendar =
     worded && worded.title.text.length <= MAX_APPROVAL_SUMMARY_LENGTH ? worded : undefined;
+  const written = asWritten(secrets);
   const title = cardTitle(
-    calendar?.title ?? approvalQuestion(toolName, args, batch, secrets, options?.route),
-    secrets,
+    calendar?.title ?? approvalQuestion(toolName, args, batch, written, options?.route),
+    written,
   );
-  const fullDetail = formatApprovalDetail(
+  const detail = approvalDetail(
     toolName,
     args,
     options?.reviewReason,
     batch,
-    secrets,
-    scopePreview,
+    written,
+    scopeLines,
     calendar,
   );
-  const detail =
-    fullDetail &&
-    cleanWords(fullDetail, (text) =>
-      truncate(redactSecrets(text, secrets), MAX_APPROVAL_DETAIL_LENGTH),
-    );
-  const fullScopeShown = !scopePreview || detail?.text.startsWith(scopePreview);
+  const fullScopeShown = detail.text.startsWith(scopeLines.join("\n"));
   return {
     kind: "ask",
     approvalEffectId: effectId,
     text: title.text,
-    detail: detail?.text,
-    words: { text: title.marks, detail: detail?.marks ?? [] },
+    detail: detail.text || undefined,
+    words: { text: title.marks, detail: detail.marks },
     ...(fetchSite ? { site: fetchSite } : {}),
     // Fetches can ask about many sites, so the owner can stop being asked about any of them. A
     // flag rather than an action, so apps that predate it keep showing the usual card.
@@ -438,8 +438,8 @@ function approvalQuestion(
       ? ask("fetch", fetchSite)
       : joinWords([`Request ${fetchSite}?`]);
   }
-  const target = pickScopeLabel(args);
-  // Without a recipient, the target is something else, such as the subject.
+  const target = questionTarget(args, secrets);
+  // Without a recipient, the target is something else, such as the title.
   if (toolName === "send_email" && args.to && target) return ask("sendEmail", target);
   const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
   const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
@@ -447,29 +447,31 @@ function approvalQuestion(
   return ask("allow", target ? `${action} → ${target}` : action);
 }
 
-function formatApprovalDetail(
+function approvalDetail(
   toolName: string,
   args: Record<string, unknown>,
   reviewReason: string | undefined,
   batch: ToolBatch | undefined,
   secrets: string[],
-  scopePreview?: string,
+  scopeLines: string[],
   calendar?: ReturnType<typeof calendarCard>,
-): WordedText | undefined {
-  const lines: (string | WordedText)[] = scopePreview ? [scopePreview] : [];
+): WordedText {
+  // The question can cut its actions short, so each is whole or counted here.
+  const scope = fittingLines(scopeLines, MAX_APPROVAL_DETAIL_LENGTH);
+  const top = scope.map((line, index): string | WordedText => (index ? actionName(line) : line));
   if (reviewReason?.trim()) {
-    lines.push(reviewReason.trim().replace(/\u2014|\u2013/g, "-"));
+    // Each part is redacted before the card cuts it. A long reason leaves room for the rest.
+    const reason = redactSecrets(reviewReason.trim(), secrets).replace(/\u2014|\u2013/g, "-");
+    top.push(cutText(reason, 1_000));
   }
   if (toolName === "create_space") {
-    lines.push(say("spaceApart"));
-    // One line, as in the question.
-    if (typeof args.name === "string")
-      args = { ...args, name: previewLine(redactSecrets(args.name, secrets)) };
+    top.push(say("spaceApart"));
   }
+  const groups: CardGroup[] = [];
   // A fetch carries data in its path and query, so the card shows the whole URL.
   const shown = (values: Record<string, unknown>) =>
-    argumentLines(
-      redactLeaves(values, secrets) as Record<string, unknown>,
+    argumentRows(
+      values,
       secrets,
       toolName === "attach_file" && args.screenshot === true
         ? ["name", "description"]
@@ -498,7 +500,10 @@ function formatApprovalDetail(
       const entryArgs =
         unparsed === undefined
           ? objectArguments(entry[batch.arguments])
-          : { "arguments (unreadable)": redactWritten(unparsed, secrets) };
+          : {
+              "arguments (unreadable)":
+                typeof unparsed === "string" ? unparsed : JSON.stringify(unparsed),
+            };
       // The raw entry, as sent: arguments that cannot be shown all read as none.
       const key = JSON.stringify(item) ?? "";
       const previous = entries.at(-1);
@@ -519,73 +524,77 @@ function formatApprovalDetail(
     // An unnamed entry keeps its "…" heading, so the card shows the action is unknown.
     const single = entries.length === 1 && entries[0]?.runs === 1 && entries[0].name !== "…";
     // Every action and its destinations first, then each action's long text.
-    const groups: WordedText[] = [];
-    const later: WordedText[] = [];
-    for (const { name, args: entryArgs, runs } of entries) {
-      const { first, last } = shown(entryArgs);
-      if (scopePreview && runs === 1 && first.length === 0 && last.length === 0) continue;
+    const later: CardGroup[] = [];
+    const drawn = entries.map((entry) => ({ ...entry, rows: shown(entry.args) }));
+    // Text moved down among actions of one name says by number which address above it goes to.
+    const alike = new Map<string, { count: number; moved: boolean; at: number }>();
+    for (const { name, rows } of drawn) {
+      const same = alike.get(name) ?? { count: 0, moved: false, at: 0 };
+      same.count++;
+      same.moved ||= rows.some(({ rank }) => rank > 1);
+      alike.set(name, same);
+    }
+    for (const { name, runs, rows } of drawn) {
+      const same = alike.get(name)!;
+      const number = same.count > 1 && same.moved ? ` #${++same.at}` : "";
+      if (scope.length && runs === 1 && rows.length === 0) continue;
       if (single) {
-        lines.push(...first, ...last);
+        groups.push({ rows });
         continue;
       }
-      const heading = runs > 1 ? `${name} ×${runs}` : name;
-      groups.push(joinWords([heading, ...first], "\n"));
-      if (last.length) later.push(joinWords([heading, ...last], "\n"));
+      const heading = {
+        heading: name,
+        times: number + (runs > 1 ? ` ×${runs}` : ""),
+        again: scope.length > 0,
+      };
+      const last = rows.filter(({ rank }) => rank > 1);
+      const first = rows.filter(({ rank }) => rank <= 1);
+      // Named above and again over its long text, it needs a line here only to say how often it runs.
+      if (!scope.length || first.length || runs > 1) groups.push({ ...heading, rows: first });
+      if (last.length) later.push({ ...heading, again: true, rows: last });
     }
-    if (groups.length) lines.push(joinWords([...groups, ...later], "\n\n"));
+    groups.push(...later);
   } else if (SITE_SENDING_TOOLS.has(toolName) && typeof args.url === "string" && args.url.trim()) {
-    const redactedUrl = redactSecrets(args.url, secrets);
+    const redactedUrl = previewLine(redactSecrets(args.url, secrets));
     const method =
       typeof args.method === "string" && args.method.trim()
-        ? redactSecrets(args.method.trim().toUpperCase(), secrets)
+        ? previewLine(redactSecrets(args.method.trim().toUpperCase(), secrets))
         : undefined;
-    lines.push(method ? `${method} ${redactedUrl}` : redactedUrl);
-    const rest = argumentLines(redactLeaves(args, secrets) as Record<string, unknown>, secrets, [
-      "headers",
-      "body",
-    ]);
-    lines.push(...rest.first, ...rest.last);
+    top.push(method ? `${method} ${redactedUrl}` : redactedUrl);
+    groups.push({ rows: argumentRows(args, secrets, ["headers", "body"]) });
   } else {
-    const { first, last } = shown(calendar?.rest ?? args);
-    lines.push(...(calendar?.lines ?? []), ...first, ...last);
+    top.push(...(calendar?.top ?? []));
+    groups.push({ rows: byRank([...(calendar?.rows ?? []), ...shown(calendar?.rest ?? args)]) });
   }
-  if (lines.length === 0) return undefined;
-  return joinWords(lines, "\n");
+  const left = scopeLines.length - scope.length;
+  return cleanWords(cardText(top, groups, MAX_APPROVAL_DETAIL_LENGTH, left), (text) =>
+    redactSecrets(text, secrets),
+  );
 }
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
 const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
 const EMAIL_PHRASES: CardPhrase[] = [...ARGUMENT_PHRASES, "to", "text"];
 
-/** Longer text goes below the short values, so recipients and places always come first. */
-const SHORT_ARGUMENT_LENGTH = 200;
-
-/**
- * Every argument as a `key: value` line, since any one may name who or where a call reaches.
- * `first` holds short values in their order, then long lists and objects; `last` holds long text
- * such as a message body, which the card's length limit cuts first.
- */
-function argumentLines(
+/** Every argument under its name, since any one may name who or where a call reaches. */
+function argumentRows(
   values: Record<string, unknown>,
   secrets: string[],
   keys = Object.keys(values),
   phrases = ARGUMENT_PHRASES,
-): { first: WordedText[]; last: WordedText[] } {
-  const short: WordedText[] = [];
-  const structured: WordedText[] = [];
-  const last: WordedText[] = [];
-  for (const key of keys) {
-    const value = values[key];
-    const text = argumentText(value);
-    if (!text) continue;
-    // A key is redacted only as shown, so values are still read by their real keys.
-    const name = readableArgumentName(redactSecrets(key, secrets));
-    const phrase = phrases.find((phrase) => CARD_PHRASES[phrase] === name);
-    const line = joinWords([phrase ? say(phrase) : name, `: ${text}`]);
-    if (text.length <= SHORT_ARGUMENT_LENGTH) short.push(line);
-    else (typeof value === "string" ? last : structured).push(line);
-  }
-  return { first: [...short, ...structured], last };
+): ValueRow[] {
+  return byRank(
+    keys.flatMap((key) => {
+      const value = values[key];
+      // Again as text, since a name inside an object can be a secret too.
+      const text = redactSecrets(argumentText(redactLeaves(value, secrets)), secrets);
+      if (!text) return [];
+      // A key is redacted only as shown, so values are still read by their real keys.
+      const name = previewLine(readableArgumentName(redactSecrets(key, secrets)));
+      const phrase = phrases.find((phrase) => CARD_PHRASES[phrase] === name);
+      return [valueRow(phrase ? say(phrase) : name, text, typeof value !== "string")];
+    }),
+  );
 }
 
 function argumentText(value: unknown): string {
@@ -685,22 +694,44 @@ function unparsedArguments(item: unknown, batch: ToolBatch): unknown {
   return value;
 }
 
-/** Unparsed text can hold a secret as written or escaped the way JSON writes it. */
-function redactWritten(value: unknown, secrets: string[]): string {
+/** The secrets as written and escaped the way JSON writes them, since a card can show both. */
+function asWritten(secrets: string[]): string[] {
   const forms = secrets.flatMap((secret) => {
     const escaped = JSON.stringify(secret).slice(1, -1);
     return [secret, escaped, escaped.replaceAll("/", "\\/")];
   });
-  const text = typeof value === "string" ? value : (JSON.stringify(value) ?? "");
-  return redactSecrets(text, [...new Set(forms)]);
+  return [...new Set(forms)];
 }
 
-function pickScopeLabel(args: Record<string, unknown>): string | undefined {
-  for (const key of ["to", "title", "collection", "subject", "amount"]) {
-    const value = args[key];
-    if (value != null && value !== "") return String(value);
+/** Leaves the question room for the action's name. */
+const MAX_RECIPIENT_LENGTH = 400;
+
+/**
+ * What the question names after its arrow. Only a `to` says where a call goes: a subject there
+ * would read as the recipient, as would an address in any other value. The rows below show those.
+ * A tool may take the recipient under another name too, and which of the two it sends to is its
+ * own choice, so the question names both.
+ */
+function questionTarget(args: Record<string, unknown>, secrets: string[]): string | undefined {
+  const { to, title, collection, amount } = args;
+  const shownAs = (value: unknown) =>
+    typeof value === "object" && !Array.isArray(value) ? argumentText(value) : String(value);
+  if (to != null && to !== "") {
+    const named = EMAIL_TO_KEYS.flatMap((key) => args[key] ?? []).filter((it) => it !== "");
+    const names = [...new Set(named.map(shownAs))];
+    let shown = 0;
+    for (let length = 0; shown < names.length; shown++) {
+      length += names[shown]!.length + 1;
+      if (shown && length > 201) break;
+    }
+    const more = shown < names.length ? ` +${names.length - shown}` : "";
+    // Redacted before a cut can leave half a secret.
+    const text = redactSecrets(names.slice(0, shown).join(","), secrets);
+    return truncate(text, MAX_RECIPIENT_LENGTH) + more;
   }
-  return undefined;
+  const other = shownAs([title, collection, amount].find((it) => it != null && it !== "") ?? "");
+  // Also with the wide `＠` of East Asian keyboards.
+  return /\S@\S/.test(other.normalize("NFKC")) ? undefined : other;
 }
 
 export function truncate(value: string, maxLength: number): string {
@@ -811,6 +842,8 @@ function previewOutgoingDraft(
     ...(keys.subject ? { subject: args[keys.subject] } : {}),
     ...(keys.replyTo ? { replyTo: args[keys.replyTo] } : {}),
   };
+  // The full card shows the signs that turn text around, which a field to edit cannot.
+  if (typeof to === "string" && to !== previewLine(to)) return undefined;
   // A redacted preview must never stand in for the exact message the person reviews.
   if (
     Object.values(values).some(

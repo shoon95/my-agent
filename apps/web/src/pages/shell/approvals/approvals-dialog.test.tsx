@@ -87,6 +87,14 @@ const denied = [{ answer: "deny", cards }];
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // 카드의 상세가 접힐 만큼 긴지 잰다.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: true }));
   i18n.loadAndActivate({ locale: "en", messages: {} });
   vi.clearAllMocks();

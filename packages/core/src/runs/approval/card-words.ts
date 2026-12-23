@@ -57,6 +57,11 @@ export function say(phrase: CardPhrase, ...values: string[]): WordedText {
   return { text, marks: [spans.length ? { ...mark, values: spans } : mark] };
 }
 
+function moved({ at, say, values }: CardMark, by: number): CardMark {
+  const move = ([from, to]: Span): Span => [from + by, to + by];
+  return { at: move(at), say, ...(values ? { values: values.map(move) } : {}) };
+}
+
 export function joinWords(parts: (string | WordedText)[], separator = ""): WordedText {
   let text = "";
   const marks: CardMark[] = [];
@@ -67,12 +72,33 @@ export function joinWords(parts: (string | WordedText)[], separator = ""): Worde
       text += part;
       return;
     }
-    const move = ([from, to]: Span): Span => [from + start, to + start];
-    for (const { at, say, values } of part.marks)
-      marks.push({ at: move(at), say, ...(values ? { values: values.map(move) } : {}) });
+    marks.push(...part.marks.map((mark) => moved(mark, start)));
     text += part.text;
   });
   return { text, marks };
+}
+
+/** Marks a name with its value, which apps draw apart. Not a sentence, so older apps skip it. */
+const ROW = "row";
+
+/** Marks a line that names an action, so that apps can count those they do not show. */
+const ACTION = "action";
+
+export const actionName = (name: string): WordedText => ({
+  text: name,
+  marks: [{ at: [0, name.length], say: ACTION }],
+});
+
+/** Lines of the value after the first are indented, so none reads as another name. */
+export function row(name: string | WordedText, value: string): WordedText {
+  const label = joinWords([name]);
+  const from = label.text.length + 2;
+  const text = `${label.text}: ${value.replaceAll("\n", "\n  ")}`;
+  const values: Span[] = [
+    [0, label.text.length],
+    [from, text.length],
+  ];
+  return { text, marks: [{ at: [0, text.length], say: ROW, values }, ...label.marks] };
 }
 
 /** Redacts or cuts the text. Marks from the first change on no longer fit, so they are dropped. */
@@ -108,6 +134,50 @@ export function wordCard(
     from = end;
   }
   return shown + text.slice(from);
+}
+
+/** One name with its value, or text that stands alone, such as the name of an action. */
+export type CardRow = { name?: string; text: string; action?: true };
+
+/** The card's text in the rows its marks name, each as `wordCard` shows it. */
+export function cardRows(
+  text: string,
+  marks: CardMark[] = [],
+  word: (phrase: CardPhrase, values: string[]) => string,
+): CardRow[] {
+  const rows: CardRow[] = [];
+  const part = ([start, end]: Span) => {
+    const inside = marks.filter(({ at }) => at[0] >= start && at[1] <= end);
+    const moves = inside.map((mark) => moved(mark, -start));
+    return wordCard(text.slice(start, end), moves, word);
+  };
+  let from = 0;
+  const alone = (end: number) => {
+    // Without the line breaks that part it from the rows around it.
+    const between = part([from, end]).replace(/^\n|\n$/g, "");
+    if (between) rows.push({ text: between });
+  };
+  for (const { at, say, values: [name, value] = [] } of marks) {
+    if (at[0] < from) continue;
+    const line = text.slice(...at);
+    if (say === ACTION && line) {
+      // The empty line above an action stays with it.
+      const apart = text.slice(from, at[0]).endsWith("\n\n") ? "\n" : "";
+      alone(at[0]);
+      rows.push({ text: apart + line, action: true });
+      from = at[1];
+      continue;
+    }
+    if (say !== ROW || !name || !value) continue;
+    const shown = text.slice(...value).replaceAll("\n  ", "\n");
+    // Like a sentence, a row counts only where the text is that row to the letter.
+    if (row(text.slice(...name), shown).text !== line) continue;
+    alone(at[0]);
+    rows.push({ name: part(name), text: shown });
+    from = at[1];
+  }
+  alone(text.length);
+  return rows;
 }
 
 /** A newer server can name a sentence that this app does not know. */

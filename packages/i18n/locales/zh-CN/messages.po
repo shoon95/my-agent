@@ -16182,6 +16182,7 @@ msgstr "显示 {label}"
 #: apps/mobile/components/bots/bot-member-picker.tsx
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 #: apps/web/src/pages/space/GroupPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Show all"
 msgstr "显示全部"
 
@@ -18093,6 +18094,7 @@ msgid "Tie"
 msgstr "领带"
 
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Time"
 msgstr "时间"
 
@@ -18236,6 +18238,7 @@ msgstr "工具权限"
 
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-settings-sections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Tools"
 msgstr "工具"
 

@@ -122,16 +122,22 @@ describe("calendar and reminder approval cards", () => {
       "Add calendar event “C:\\new ↵ 2027-01-05 · All day”?",
       "2026-12-24 · All day (Asia/Seoul)",
       "Calendar: [redacted] \\u{202e} (Phone)",
-      "Location: Here  ↵ Calendar: Work \\u{202e}",
+      "Location: Here ",
+      "  Calendar: Work \\u{202e}",
       "Notes: One",
       "  ",
       "  Calendar: Work",
       "  Two",
     ]);
+    expect(event({ location: "Here\nThere", notes: "One" }).english.slice(-3)).toEqual([
+      "Notes: One",
+      "Location: Here",
+      "  There",
+    ]);
     // Shown as eight characters each, these fill the card.
     const [, when, where, rest] = event({ location: "\u202e".repeat(500) }, phone, turned).english;
     expect([when, where]).toEqual(english.slice(1, 3));
-    expect(rest).toMatch(/^Location: .+…$/);
+    expect(rest).toMatch(/^Location: .+… \(\+\d+\)$/);
   });
 
   it("keeps the raw arguments of a request it cannot read whole", () => {

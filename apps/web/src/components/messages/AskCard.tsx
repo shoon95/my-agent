@@ -29,7 +29,7 @@ import {
   sensitiveKindLabel,
   sensitiveNotice,
 } from "@rakazo/i18n/approval-action";
-import { settledAskTitle, wordAsk } from "@rakazo/i18n/approval-card";
+import { askRows, settledAskTitle, wordAsk } from "@rakazo/i18n/approval-card";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import {
   Button,
@@ -50,6 +50,7 @@ import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { BuiCard } from "../ai/primitives";
+import { AskDetail, AskRows } from "./AskDetail";
 import { ChatCard } from "./ChatCard";
 import { ChatCardStatus } from "./ChatCardStatus";
 import { OptionRow } from "./OptionRow";
@@ -337,6 +338,7 @@ function PromptAskCard({
       </BuiCard>
     );
 
+  const rows = askRows(asked);
   const detailDirection =
     block.detailFormat === "code" ? "ltr" : majorityDirection(block.detail ?? "");
   if (isSettledApprovalBlock(block, answered)) {
@@ -392,15 +394,16 @@ function PromptAskCard({
                 : "ms-5 mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-all border-s border-border py-1 ps-3 font-mono text-body-sm leading-[1.5] text-muted-foreground"
             }
           >
-            {block.detail}
+            <AskRows rows={rows} />
           </pre>
         </CollapsibleContent>
       </Collapsible>
     );
   }
 
+  // A card from before rows. One with rows names what it does not show.
   const detailLines =
-    block.detail && block.site && !block.detailFormat && !block.instructionUpdate
+    rows.length < 2 && block.detail && block.site && !block.detailFormat && !block.instructionUpdate
       ? block.detail.split("\n")
       : undefined;
   const collapsibleDetail =
@@ -534,19 +537,18 @@ function PromptAskCard({
             <ChatMarkdown>{block.detail}</ChatMarkdown>
           </div>
         ) : (
-          <pre
+          <AskDetail
             data-testid="ask-detail"
             dir={detailDirection}
+            rows={rows}
             className={
               block.detailFormat === "text"
-                ? "mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words font-sans text-body-lg leading-[1.5] text-foreground"
+                ? "mt-3 break-words font-sans text-body-lg leading-[1.5] text-foreground"
                 : compactDetail
-                  ? "mt-1.5 max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-body-sm leading-[1.5] text-muted-foreground"
-                  : "mt-2.5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-background/50 px-3 py-2 font-mono text-body-sm leading-[1.55] text-foreground/90"
+                  ? "mt-1.5 break-all font-mono text-body-sm leading-[1.5] text-muted-foreground"
+                  : "mt-2.5 break-words rounded-lg border border-border/60 bg-background/50 px-3 py-2 font-mono text-body-sm leading-[1.55] text-foreground/90"
             }
-          >
-            {block.detail}
-          </pre>
+          />
         )
       ) : null}
       {answersHidden ? null : block.instructionUpdate && editing && canAnswer && !answered ? (

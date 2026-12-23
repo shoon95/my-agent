@@ -3,7 +3,8 @@
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
-import { joinWords, localTimezone, say, separateAskAnswers } from "@rakazo/core";
+import type { CardPhrase } from "@rakazo/core";
+import { joinWords, localTimezone, row, say, separateAskAnswers } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import type { ComponentProps, ReactNode, Ref } from "react";
@@ -27,6 +28,7 @@ vi.mock("react-native", async () => {
     ({
       children,
       style,
+      onLayout,
       onPress,
       onLongPress,
       numberOfLines,
@@ -43,6 +45,7 @@ vi.mock("react-native", async () => {
     }: {
       children?: ReactNode;
       style?: unknown;
+      onLayout?: (event: { nativeEvent: { layout: object } }) => void;
       onPress?: () => void;
       onLongPress?: () => void;
       numberOfLines?: number;
@@ -78,6 +81,11 @@ vi.mock("react-native", async () => {
           onTouchEnd,
           // A View has no press handlers, so a long press on one does nothing.
           onContextMenu: tag === "div" ? undefined : onLongPress,
+          // Stands in for the layout pass: the event says where the view was laid out.
+          onScroll:
+            onLayout &&
+            (({ nativeEvent }: { nativeEvent: CustomEvent<object> }) =>
+              onLayout({ nativeEvent: { layout: nativeEvent.detail } })),
           // Stands in for an assistive-technology action: the key names the action.
           onKeyDown:
             onAccessibilityAction &&
@@ -1394,6 +1402,68 @@ describe("thread cards", () => {
     expect(container.textContent).toBe(
       `“Trip” 스페이스를 만들까요?한 번 허용됨이름: Trip\n${nine}`,
     );
+  });
+
+  it("draws no value as a name, and names what a card cuts right above its answers", () => {
+    const values: [CardPhrase, string, string][] = [
+      ["to", "받는 사람", "a@example.test"],
+      ["subject", "제목", "Hi\n받는 사람: b@example.test"],
+      ["cc", "참조", "c@example.test"],
+      ["to", "받는 사람", "d@example.test"],
+      ["cc", "참조", "e@example.test"],
+    ];
+    const rows = values.map(([phrase, , text]) => row(say(phrase), text));
+    const detail = joinWords([...rows, "Kim"], "\n");
+    const block = { ...approval, detail: detail.text, words: { detail: detail.marks } };
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    const show = (shown: object) => {
+      const message = { id: "card-1", role: "bot", runId: "run-1", blocks: [shown] };
+      act(() => root.render(<Bubble message={message as MobileMessage} canAnswer />));
+    };
+    const start = (text: Element) => (styleOf(text) as { marginStart?: number }).marginStart ?? 0;
+    const drawn = () =>
+      [...container.querySelectorAll("span")].map((text) => [text.textContent, start(text)]);
+    const inside = values.flatMap(([, name, text]) => [
+      [`${name}: `, 0],
+      [text, 12],
+    ]);
+    show(block);
+    expect(drawn()).toEqual(expect.arrayContaining([...inside, ["Kim", 0]]));
+    const words = () => [...container.querySelectorAll("button")].map((node) => node.textContent);
+    const answers = words();
+
+    // The phone is 852 high, and a card gives its details three tenths of that.
+    const laidOut = (heights: number[]) => {
+      const views = [...container.querySelectorAll("div")].filter(
+        (view) => (styleOf(view) as { flexWrap?: string }).flexWrap,
+      );
+      heights.forEach((height, index) => {
+        const y = heights.slice(0, index).reduce((all, one) => all + one, 0);
+        const detail = { y, height };
+        act(() => views[index]!.dispatchEvent(new CustomEvent("scroll", { detail })));
+      });
+    };
+    laidOut([50, 50, 50, 50, 30, 25]);
+    expect(words()).toEqual(answers);
+    laidOut([50, 206, 20, 20, 20, 20]);
+    expect(words()).toEqual(["모두 보기 (4): 제목, 참조 (2), 받는 사람", ...answers]);
+    // The names never take the room of the rows above them.
+    expect(container.querySelector("button > span")!.getAttribute("data-number-of-lines")).toBe(
+      "2",
+    );
+    act(() => container.querySelector("button")!.click());
+    expect(words()).toEqual(answers);
+
+    // An address stands without a name.
+    act(() => root.render(null));
+    show({ ...approval, site: "example.test", detail: "GET https://example.test/?to=Kim" });
+    laidOut([256]);
+    expect(words()).toEqual(["모두 보기: URL", ...answers]);
+
+    show({ ...block, status: "answered", answer: "allow" });
+    act(() => container.querySelector("button")!.click());
+    expect(drawn()).toEqual(expect.arrayContaining([...inside, ["Kim", 0]]));
   });
 
   it("bounds the MCP approval card the same way", () => {
