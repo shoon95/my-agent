@@ -754,14 +754,21 @@ export function truncate(value: string, maxLength: number): string {
 }
 
 /**
- * The name of a saved item or of whoever is called, in a question. It can bring characters that
- * turn the site or number beside it around, or push it off the card. Secrets and personal numbers
- * are hidden first, since writing one out would keep the card from finding them.
+ * Hides secrets and personal numbers in text that a card is about to write out or cut: after that,
+ * the card no longer finds them as they were written. `found` holds those of the whole call.
  */
-export const nameInTitle = (name: string, secrets: string[]) => {
-  const redacted = redactSecrets(name, secrets);
-  return truncate(previewLine(hideSensitive(redacted, findSensitiveArgs({ name: redacted }))), 120);
-};
+export const hidePrivate = (
+  text: string,
+  secrets: string[],
+  found: SensitiveFinding[] = findSensitiveArgs({ text }),
+) => hideSensitive(redactSecrets(text, secrets), found);
+
+/**
+ * The name of a saved item or of whoever is called, in a question. It can bring characters that
+ * turn the site or number beside it around, or push it off the card.
+ */
+export const nameInTitle = (name: string, secrets: string[]) =>
+  truncate(previewLine(hidePrivate(name, secrets)), 120);
 
 function screenActionLine(value: unknown): string {
   const action = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;

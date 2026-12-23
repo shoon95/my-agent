@@ -3,15 +3,15 @@ import type { CallingCode } from "@rakazo/core";
 import {
   callableNumber,
   displayPhoneNumber,
+  findSensitiveArgs,
   isKoreanNationwideNumber,
   isKoreanNumber,
   previewLine,
-  redactSecrets,
   say,
 } from "@rakazo/core";
 import { z } from "zod";
 import type { FleetCardSummary } from "../approvals/approval-ask.js";
-import { MAX_APPROVAL_DETAIL_LENGTH, nameInTitle } from "../approvals/approval-ask.js";
+import { hidePrivate, MAX_APPROVAL_DETAIL_LENGTH, nameInTitle } from "../approvals/approval-ask.js";
 import { cardText, valueRow } from "../approvals/card-rows.js";
 
 const MAX_FACTS = 12;
@@ -54,7 +54,8 @@ export function placeCallCardSummary(
   maxCallMinutes: number,
   newLine: boolean,
 ): FleetCardSummary {
-  const shown = (text: string) => redactSecrets(text, secrets);
+  const found = findSensitiveArgs(input);
+  const shown = (text: string) => hidePrivate(text, secrets, found);
   const rows = [
     valueRow(say("goal"), shown(input.goal)),
     ...(input.language ? [valueRow(say("language"), input.language)] : []),
@@ -63,7 +64,7 @@ export function placeCallCardSummary(
     ),
   ];
   return {
-    title: say("call", nameInTitle(input.name, secrets), displayPhoneNumber(input.to)),
+    title: say("call", nameInTitle(shown(input.name), secrets), displayPhoneNumber(input.to)),
     lines: [
       ...(isKoreanNumber(input.to) ? ["Calls South Korea. International rates may apply."] : []),
       ...(isKoreanNationwideNumber(input.to)

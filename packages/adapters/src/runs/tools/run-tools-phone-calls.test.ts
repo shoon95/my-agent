@@ -1,4 +1,4 @@
-import { toolRequiresExplicitApproval, wordCard } from "@rakazo/core";
+import { findSensitiveArgs, toolRequiresExplicitApproval, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -24,7 +24,8 @@ async function card(args: object, { secrets = [] as string[], newLine = false } 
   const prepared = await preparePlaceCall(ctx, { ...request, ...args });
   if ("error" in prepared) throw new Error(prepared.error);
   const { summary } = prepared;
-  const block = buildApprovalAskBlock("id", "place_call", prepared.args, secrets, { summary });
+  const options = { summary, sensitive: findSensitiveArgs(prepared.args) };
+  const block = buildApprovalAskBlock("id", "place_call", prepared.args, secrets, options);
   if (block.kind !== "ask") throw new Error("expected an ask");
   const { text, detail = "", words, actions = [] } = block;
   const other = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
@@ -78,12 +79,34 @@ describe("the approval card of a phone call", () => {
     ["Kim at (212) 555-0100?\nGoal: rest", "Kim at (212) 555-0100? ↵ Goal: rest"],
     ["\u202e".repeat(80), `${"\\u{202e}".repeat(15)}…`],
     ["key\u202e Kim", "[redacted] Kim"],
+    // A cut would leave a part, which the card no longer finds.
+    [`${"\u202e".repeat(13)} 000101-3000008`, `${"\\u{202e}".repeat(13)} 000101-•••••••`],
+    [`${"\u202e".repeat(13)} hunter2hunter2hunter2`, `${"\\u{202e}".repeat(13)} ••••••••`],
   ])("lets no name, such as %j, hide or turn around the number", async (name, shown) => {
-    const { args, title, worded } = await card({ name }, { secrets: ["key\u202e"] });
+    const asked = { name, goal: "Password: hunter2hunter2hunter2" };
+    const { args, title, worded } = await card(asked, { secrets: ["key\u202e"] });
     expect(title).toBe(`Call ${shown} at (415) 555-0100?`);
     expect(worded[0]).toBe(`<call|${shown}|(415) 555-0100>`);
     // What the card writes out, the call still gets as it was given.
     expect(args.name).toBe(name);
+  });
+
+  // Once a line break is written out, neither is found as it was written.
+  it.each([
+    ["personal number", "000101\n3000008", "000101-•••••••"],
+    ["secret", "hush\nvalue", "[redacted]"],
+  ])("hides a %s that breaks over two lines, and keeps its words", async (_, broken, hidden) => {
+    const facts = [{ label: `Name ${broken}`, value: `Sam ${broken}` }];
+    const asked = { name: `Kim ${broken}`, goal: `Say ${broken}`, facts };
+    const { args, worded } = await card(asked, { secrets: ["hush\nvalue"] });
+    expect(worded).toEqual([
+      `<call|Kim ${hidden}|(415) 555-0100>`,
+      `<goal>: Say ${hidden}`,
+      `<mayShare|Name ${hidden}>: Sam ${hidden}`,
+      "<saysAi>",
+      "<hangsUp|5>",
+    ]);
+    expect(args).toMatchObject(asked);
   });
 
   it("lets no value pass for another line or leave the card unseen", async () => {
