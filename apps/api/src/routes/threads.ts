@@ -25,6 +25,7 @@ import {
   canViewBot,
   createExternalConversationRepos,
   createThreadMessageInTransaction,
+  endedTemporaryChatWhere,
   IsolationError,
   isUniqueViolation,
   loadMessageAuthor,
@@ -180,7 +181,11 @@ export function threadsRoutes(ctx: RouterContext) {
       sideChats: authed.threads.sideChats.handler(async ({ context: { actor }, input }) => {
         const { threadId } = await resolveThreadTarget(deps.prisma, actor, input);
         const chats = await deps.prisma.thread.findMany({
-          where: { memberUserId: actor.userId, sideChatOfMessage: { threadId } },
+          where: {
+            memberUserId: actor.userId,
+            sideChatOfMessage: { threadId },
+            NOT: endedTemporaryChatWhere(),
+          },
           select: {
             id: true,
             sideChatOfMessageId: true,
@@ -317,9 +322,13 @@ export function threadsRoutes(ctx: RouterContext) {
           target.kind === "bot"
             ? async () => {
                 if (baseStillAuthorized && !(await baseStillAuthorized())) return false;
-                return runAsTenant(context.actor, () =>
-                  canViewBot(deps.prisma, context.actor, target.botId),
-                );
+                return runAsTenant(context.actor, async () => {
+                  if (!(await canViewBot(deps.prisma, context.actor, target.botId))) return false;
+                  if (!input.sideThreadId) return true;
+                  // 임시 대화가 끝나면, 아직 지우지 못했어도 그 뒤의 말을 보내지 않는다.
+                  const open = { id: target.threadId, NOT: endedTemporaryChatWhere() };
+                  return (await deps.prisma.thread.count({ where: open })) > 0;
+                });
               }
             : baseStillAuthorized;
         // Filter before the event becomes a frame. A dropped peer or background event still

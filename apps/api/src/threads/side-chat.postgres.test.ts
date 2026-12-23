@@ -3,9 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRouterClient } from "@orpc/server";
-import { LocalArtifactStore } from "@rakazo/adapters";
+import { LocalArtifactStore, readPublicTask } from "@rakazo/adapters";
 import type { MessageBlock } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER } from "@rakazo/core";
+import { BACKGROUND_HELPER_TRIGGER, ClientError } from "@rakazo/core";
 import { createSealedBoxKey } from "@rakazo/core/node/sealed-box";
 import type { PrismaClient } from "@rakazo/db";
 import {
@@ -24,6 +24,7 @@ import { mountArtifactHttpRoutes } from "../content/artifact-routes.js";
 import { createOwnedArtifact } from "../content/artifacts.js";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { listPendingApprovals } from "./pending-approvals.js";
 import { sendThreadMessage } from "./thread-dispatch.js";
 import { reactToThreadMessage } from "./thread-reactions.js";
 import { resolveThreadTarget } from "./thread-target.js";
@@ -176,6 +177,83 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(cleared.cancelledRunIds).toHaveLength(1);
     expect(await system.thread.findUnique({ where: { id: side.id } })).toBeNull();
     expect(await system.message.count({ where: { threadId: side.id } })).toBe(0);
+  });
+
+  it("keeps files out of a temporary chat and hides it once it ends", async () => {
+    const { spaceId, userId, botId, threadId } = identity;
+    const actor = { userId, spaceId, email: "btw@example.test", isDeploymentOwner: false };
+    const anchor = await system.message.create({
+      data: { threadId, seq: 0, role: "bot", botId, blocks: [{ kind: "text", text: "Hello" }] },
+    });
+    const router = createRouter({
+      prisma,
+      env: { webOrigin: "http://localhost:5173", defaultProvider: "fake", defaultModel: "fake" },
+    } as unknown as RouterDeps);
+    const { threads } = createRouterClient(router, { context: { actor } });
+    const { id } = await threads.startSideChat({ botId, messageId: anchor.id });
+    const target = { botId, sideThreadId: id };
+    const mark = (data: { temporaryUntil?: Date; temporaryClosedAt?: Date }) =>
+      system.thread.update({ where: { id }, data });
+    const inAnHour = new Date(Date.now() + 3_600_000);
+    await mark({ temporaryUntil: inAnHour });
+
+    const file = await runAsTenant(actor, () =>
+      createOwnedArtifact(
+        { prisma, artifacts: { put: async () => ({ id: randomUUID() }) } as never },
+        actor,
+        {
+          botId,
+          name: "notes.txt",
+          mimeType: "text/plain",
+          contentBase64: Buffer.from("notes").toString("base64"),
+        },
+      ),
+    );
+    const resolve = () => runAsTenant(actor, () => resolveThreadTarget(prisma, actor, target));
+    const resolved = await resolve();
+    const jobs = { enqueue: async () => {}, enqueueIn: async () => {} } as never;
+    const send = (artifactIds?: string[]) =>
+      runAsTenant(actor, () =>
+        sendThreadMessage(
+          { prisma, jobs, sandbox: {} as never, events: { notify: async () => {} } as never },
+          actor,
+          resolved,
+          { text: "What is an SLA?", artifactIds, clientNonce: randomUUID() },
+        ),
+      );
+    await expect(send([file.id])).rejects.toBeInstanceOf(ClientError);
+    await send();
+    expect(await system.message.count({ where: { threadId: id } })).toBe(1);
+    expect(await threads.sideChats({ botId })).toHaveLength(1);
+    // 답을 기다리는 승인 카드와, 작업 번호로 읽는 답도 대화와 함께 사라진다.
+    const run = await system.run.findFirstOrThrow({ where: { threadId: id } });
+    await system.run.update({ where: { id: run.id }, data: { status: "waiting_input" } });
+    const effect = { spaceId, runId: run.id, kind: "open_url", request: {} };
+    await system.externalEffect.create({
+      data: { ...effect, idempotencyKey: randomUUID(), status: "intended" },
+    });
+    const actions = ["allow", "deny"].map((id) => ({ id, label: id }));
+    const card = { kind: "ask", text: "Allow?", approvalEffectId: "effect", actions };
+    await system.message.create({
+      data: { threadId: id, seq: 1, role: "bot", botId, runId: run.id, blocks: [card] },
+    });
+    const cards = { prisma, env: { approvalCardKey: "test" } } as never;
+    const shown = () =>
+      runAsTenant(actor, async () => [
+        (await listPendingApprovals(cards, actor)).waiting.cards.length,
+        Boolean(await readPublicTask(prisma, { taskId: run.taskId, userId, spaceId })),
+      ]);
+    expect(await shown()).toEqual([1, true]);
+
+    for (const ended of [
+      { temporaryUntil: new Date() },
+      { temporaryUntil: inAnHour, temporaryClosedAt: new Date() },
+    ]) {
+      await mark(ended);
+      await expect(resolve()).rejects.toBeInstanceOf(IsolationError);
+      expect(await threads.sideChats({ botId })).toEqual([]);
+      expect(await shown()).toEqual([0, false]);
+    }
   });
 
   it("takes files in the person's own side chat only, and none in a temporary chat", async () => {

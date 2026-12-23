@@ -7,7 +7,7 @@ import {
 } from "@rakazo/contracts";
 import { approvalRedoState, BACKGROUND_HELPER_TRIGGER, isApprovalAskBlock } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
-import { safeIsSpaceOwner, visibleBotWhere } from "@rakazo/db";
+import { endedTemporaryChatWhere, safeIsSpaceOwner, visibleBotWhere } from "@rakazo/db";
 import type { ApprovalCardDeps } from "./approvals-together.js";
 import { forAnsweringTogether } from "./approvals-together.js";
 import { toThreadMessages } from "./thread-message-pages.js";
@@ -50,7 +50,8 @@ function openBotChatWhere(userId: string): Prisma.ThreadWhereInput {
       { memberUserId: userId, memberBot: { conversationMode: "private" } },
     ],
   };
-  return { OR: [main, { memberUserId: userId, sideChatOfMessage: { thread: main } }] };
+  const side = { memberUserId: userId, sideChatOfMessage: { thread: main } };
+  return { OR: [main, { ...side, NOT: endedTemporaryChatWhere() }] };
 }
 
 /**
