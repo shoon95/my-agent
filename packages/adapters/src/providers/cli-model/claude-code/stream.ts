@@ -30,6 +30,7 @@ import {
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { sanitizeSensitiveText } from "../../../runtime/pi/pi-runtime-errors.js";
 import { modelStreamIdleTimeoutMs } from "../../../runtime/pi/pi-runtime-limits.js";
+import type { TurnChat } from "../../../runtime/pi/pi-runtime-scope.js";
 import type { ClaudeCodeProcess } from "./cli.js";
 import {
   CLAUDE_CODE_NOT_INSTALLED_ERROR,
@@ -365,6 +366,8 @@ export function streamClaudeCode(
   options: SimpleStreamOptions & {
     assertAllowed?: () => Promise<void>;
     persistSession?: boolean;
+    /** The chat this step is part of. Without one, nothing continues the CLI's session. */
+    chat?: TurnChat;
   } = {},
 ): AssistantMessageEventStream {
   const stream = createAssistantMessageEventStream();
@@ -379,6 +382,7 @@ export function streamClaudeCode(
     timestamp: Date.now(),
   };
   const unsaved = options.persistSession === false;
+  const { chat } = options;
   void (async () => {
     let child: ClaudeCodeProcess | undefined;
     let files: string | undefined;
@@ -406,12 +410,13 @@ export function streamClaudeCode(
       // A session only continues the same prompt: a new system prompt, tool list or model starts over.
       const seed = [model.id, system, manifest];
       const messages = frames.map((frame) => frame.message);
-      const resumable = unsaved
-        ? undefined
-        : takeSession(
-            transcriptHashes(seed, messages),
-            (index) => frames[index]?.type === "assistant",
-          );
+      const resumable =
+        unsaved || !chat
+          ? undefined
+          : takeSession(
+              transcriptHashes(seed, messages),
+              (index) => frames[index]?.type === "assistant",
+            );
       taken = resumable;
       files = await mkdtemp(join(tmpdir(), "rakazo-claude-code-request-"));
       const cwd = workingFolder();
@@ -555,11 +560,12 @@ export function streamClaudeCode(
               stream.push({ type: "error", reason: "error", error: output });
             } else {
               const content = assistantBlocks(output);
-              if (resumeAt && content.length) {
+              if (resumeAt && content.length && chat) {
                 const reply = { role: "assistant", content };
                 saved = sessionId;
                 saveSession(transcriptHashes(seed, [...messages, reply]).at(-1)!, {
                   id: sessionId,
+                  chat,
                   resumeAt,
                   configDir,
                   cwd,
@@ -606,7 +612,7 @@ export function streamClaudeCode(
                 throw apiError(undefined, detail, event.api_error_status);
               }
               if (!messageComplete) throw new Error("Claude Code finished without a reply.");
-              if (unsaved) {
+              if (unsaved || !chat) {
                 finish();
                 return;
               }
@@ -820,14 +826,15 @@ export function streamClaudeCode(
       options.signal?.removeEventListener("abort", stop);
       // One turn is all Rakazo asks for: the CLI is done once the reply is complete.
       child?.stop();
-      // 아직 쓰는 중이면 지운 폴더에 파일이 다시 생길 수 있다.
-      if (unsaved) await child?.exitCode();
+      // A session this step did not use stays for the next try.
+      if (taken && !saved && !refused) saveSession(taken.key, taken.session);
+      // 아직 쓰는 중이면 지운 자리에 파일이 다시 생길 수 있다.
+      await child?.exitCode();
       if (place) {
         for (const id of launched) if (id !== saved) forgetSessionFiles({ id, ...place });
       }
-      // A fork replaces the session it continued; one that was not used stays for the next try.
+      // A fork replaces the session it continued.
       if (taken && (saved || refused)) forgetSessionFiles(taken.session);
-      else if (taken) saveSession(taken.key, taken.session);
       if (files)
         await bestEffort(
           "Remove Claude Code request files",

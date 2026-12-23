@@ -6292,6 +6292,7 @@ msgstr "Не удалось отклонить этого бота"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Не удалось удалить"
@@ -7648,6 +7649,7 @@ msgstr "Область действия по умолчанию"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7851,10 +7853,10 @@ msgid "deleted"
 msgstr "удалено"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "Удалена"
 
@@ -7873,7 +7875,7 @@ msgstr "Удалённый бот"
 msgid "Deleted routine \"{name}\""
 msgstr "Удалена задача «{name}»"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "Удаление этого чата нельзя отменить. То, что было отправлено модели бота и веб-сервисам, может остаться у них по их собственным правилам. Резервная копия сервера хранит чат, пока эта копия не будет удалена. Данные об использовании и названия использованных инструментов сохраняются без содержания чата."
 
@@ -9031,6 +9033,10 @@ msgstr "Поля для сравнения (необязательно)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "Файл"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "Во временный чат нельзя добавлять файлы."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -15205,6 +15211,7 @@ msgstr "Возобновить в выбранный день"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "Повторить"
 
@@ -17707,8 +17714,8 @@ msgid "Template"
 msgstr "Шаблон"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Временный чат"
 
@@ -18176,11 +18183,11 @@ msgstr "Это действие нельзя отменить."
 msgid "This cannot be undone."
 msgstr "Это невозможно отменить."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "Этот чат не добавляется в память. Он удаляется через 24 часа после открытия."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Этот чат удалён или больше недоступен."
 
@@ -19110,8 +19117,8 @@ msgid "Unsupported file type: {0}"
 msgstr "Неподдерживаемый тип файла: {0}."
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "до {end}"
 

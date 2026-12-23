@@ -6292,6 +6292,7 @@ msgstr "无法拒绝此 Bot"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "无法移除"
@@ -7648,6 +7649,7 @@ msgstr "默认范围"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7851,10 +7853,10 @@ msgid "deleted"
 msgstr "已删除"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "已删除"
 
@@ -7873,7 +7875,7 @@ msgstr "已删除的 Bot"
 msgid "Deleted routine \"{name}\""
 msgstr "已删除例行任务“{name}”"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "删除此聊天后无法撤销。发送给机器人所用模型和网络服务的内容，可能会按其自身规则继续保留。服务器备份会保留此聊天，直到该备份被删除。用量和所用工具的名称会保留，但不含聊天内容。"
 
@@ -9031,6 +9033,10 @@ msgstr "要比较的字段（可选）"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "文件"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "临时聊天无法添加文件。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -15205,6 +15211,7 @@ msgstr "在指定日期恢复"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "重试"
 
@@ -17707,8 +17714,8 @@ msgid "Template"
 msgstr "模板"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "临时聊天"
 
@@ -18176,11 +18183,11 @@ msgstr "此操作无法撤销。"
 msgid "This cannot be undone."
 msgstr "此操作无法撤销。"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "此聊天不会加入记忆。打开 24 小时后会被删除。"
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "此聊天已删除或不再可用。"
 
@@ -19110,8 +19117,8 @@ msgid "Unsupported file type: {0}"
 msgstr "不支持的文件类型：{0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "直到 {end}"
 

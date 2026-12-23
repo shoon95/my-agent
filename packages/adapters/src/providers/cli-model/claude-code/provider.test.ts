@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import type * as FsPromises from "node:fs/promises";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,6 +29,7 @@ import { listPiCatalog } from "../../../runtime/pi/models/pi-models.js";
 import { resolveRuntimeModel } from "../../../runtime/pi/pi-runtime-models.js";
 import { scopedRuntimeModels } from "../../../runtime/pi/pi-runtime-scope.js";
 import { normalizePiUsage } from "../../../runtime/pi/usage/pi-usage.js";
+import { inChatTurn } from "./chat-turn.test-support.js";
 import {
   CLAUDE_CODE_NOT_INSTALLED_ERROR,
   CLAUDE_CODE_SIGNED_OUT_ERROR,
@@ -121,13 +122,16 @@ async function run(
   context: Context,
   options: { signal?: AbortSignal; onEvent?: (event: AssistantMessageEvent) => void } = {},
 ): Promise<{ events: AssistantMessageEvent[]; message: AssistantMessage }> {
-  const stream = models.streamSimple(model, context, { signal: options.signal, reasoning: "high" });
-  const events: AssistantMessageEvent[] = [];
-  for await (const event of stream) {
-    events.push(event);
-    options.onEvent?.(event);
-  }
-  return { events, message: await stream.result() };
+  return inChatTurn(models, async () => {
+    const { signal } = options;
+    const stream = models.streamSimple(model, context, { signal, reasoning: "high" });
+    const events: AssistantMessageEvent[] = [];
+    for await (const event of stream) {
+      events.push(event);
+      options.onEvent?.(event);
+    }
+    return { events, message: await stream.result() };
+  });
 }
 
 describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => {
@@ -340,7 +344,8 @@ describe.skipIf(process.platform === "win32")("Claude Code CLI provider", () => 
           },
         },
       ]);
-      const sessions = join(config, "projects", "-rakazo");
+      const projects = join(config, "projects");
+      const sessions = join(projects, readdirSync(projects)[0]!);
       await vi.waitFor(() =>
         expect(existsSync(join(sessions, `${firstSession}.jsonl`))).toBe(false),
       );

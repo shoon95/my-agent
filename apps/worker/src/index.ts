@@ -11,6 +11,7 @@ await unwrapEnvFromKeyManager();
 import {
   apnsVoipConfig,
   CodexCatalogCache,
+  cliSessionSweeper,
   closeServerFoundation,
   configuredBotEmailProvider,
   configuredEmailProvider,
@@ -300,6 +301,7 @@ async function main() {
         : createRoutineRetryNoticeReconciler(pool, (runId) =>
             executor.notifyRoutineRetryAttemptsExhausted(runId),
           ),
+      reconcileCliSessions: cliSessionSweeper(env, prisma),
       reconcileHomeCache: homeCacheSweeper(home, { pool, sandbox, signal: shutdown.signal }),
       reconcileHomeStorage: homeStorageSweeper(home, shutdown.signal),
       reconcileDeadJobs: inMemoryJobs ? undefined : createDeadJobPruner(pool),

@@ -58,7 +58,7 @@ async function chat() {
   writeFileSync(`${recordPath}.spawned`, "");
   // Like the CLI, keeps each session in its config dir, when the test gives it a temporary one.
   const sessionId = args[args.indexOf("--session-id") + 1];
-  const folder = join(process.env.CLAUDE_CONFIG_DIR ?? "", "projects", "-rakazo");
+  const folder = join(process.env.CLAUDE_CONFIG_DIR ?? "", "projects", process.cwd().replace(/[^a-zA-Z0-9]/g, "-"));
   const unsaved = args.includes("--no-session-persistence");
   if (process.env.CLAUDE_CONFIG_DIR?.startsWith(tmpdir()) && !unsaved) {
     mkdirSync(folder, { recursive: true });
