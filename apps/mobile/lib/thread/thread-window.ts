@@ -1,12 +1,10 @@
 import type { ThreadScrollState } from "@rakazo/core";
 import {
-  foldPeerReplies,
   isRetryableError,
-  jumpTargetId,
   leaveThreadWindow,
   openThreadWindow,
-  peerExchangeLines,
   spaceAvailabilityGeneration,
+  threadWindowMessages,
   waitForSpaceChange,
 } from "@rakazo/core";
 import type { Dispatch, RefObject, SetStateAction } from "react";
@@ -17,6 +15,7 @@ import type { SavedChatsScope } from "../inbox/saved-chats";
 import { liveSavedChatsScope } from "../inbox/saved-chats";
 import type { ThreadScrollBehavior } from "./scroll/thread-scroll";
 import type { ThreadJumpAnchor } from "./thread-jump";
+import { transcriptRow } from "./thread-transcript";
 
 /** The page a search jump pinned the chat to, until it rejoins the live thread. */
 export type PinnedThreadWindow = {
@@ -74,10 +73,30 @@ export function showLatestThread(thread: ThreadWindow) {
   thread.commitSnap(snap && pinned ? leaveThreadWindow(snap, pinned.newerCursor) : snap);
 }
 
+type JumpTarget = { sideThreadId?: string; botId?: string; groupId?: string; messageId: string };
+
+/** Pins the chat to a message it already holds, without asking the server; false when it is not. */
+export function openLoadedMessage(jump: ThreadJump, target: JumpTarget): boolean {
+  const snap = jump.snapRef.current;
+  const holds = (messages: readonly { id: string }[]) =>
+    messages.some((message) => message.id === target.messageId);
+  if (!snap || !holds(snap.messages)) return false;
+  // Past the open window's end the message is among the latest ones, which follow a gap.
+  const newerCursor = jump.pinnedAroundRef.current?.newerCursor ?? null;
+  const inWindow = holds(threadWindowMessages(snap.messages, newerCursor));
+  jump.jumpGeneration.current += 1;
+  pinToMessage(jump, target, snap, snap, () =>
+    inWindow
+      ? { snapshot: snap, newerCursor }
+      : { snapshot: leaveThreadWindow(snap, newerCursor), newerCursor: null },
+  );
+  return true;
+}
+
 /** Opens the page around a message and pins the chat to it. */
 export async function applyThreadMessageJump(
   jump: ThreadJump,
-  target: { sideThreadId?: string; botId?: string; groupId?: string; messageId: string },
+  target: JumpTarget,
   signal: AbortSignal,
 ) {
   const threadTarget = target.groupId
@@ -166,42 +185,50 @@ export async function applyThreadMessageJump(
   }
   const snap = snapResult.value;
   const page = pageResult.value;
-  // A relay's dropped marker (e.g. a search hit) lands on its "Messaged X" receipt.
-  const transcript = foldPeerReplies(page.messages, { includePeerReceipts: true });
-  const receiptId = jumpTargetId(transcript, target.messageId);
-  const messageId = peerExchangeLines(transcript).lineOf.get(receiptId) ?? receiptId;
-  const targetInPage = page.messages.some((message) => message.id === messageId);
-  const opened = targetInPage ? openThreadWindow(snap, page) : null;
-  jump.expandedHistoryThread.current = targetInPage ? page.threadId : null;
-  jump.pinnedAroundRef.current = opened
+  jump.snapshotOrigin.current = scope;
+  pinToMessage(jump, target, snap, page, () => openThreadWindow(snap, page));
+  jump.setShowingSaved(false);
+}
+
+/**
+ * Commits the window `open` gives, pinned to the row that draws the message, or just `snap` when
+ * `page` lacks it.
+ */
+function pinToMessage(
+  jump: ThreadJump,
+  target: JumpTarget,
+  snap: MobileSnapshot,
+  page: Pick<MobileSnapshot, "threadId" | "messages">,
+  open: () => { snapshot: MobileSnapshot; newerCursor: number | null },
+) {
+  const opened = page.messages.some((message) => message.id === target.messageId) ? open() : null;
+  const next = opened?.snapshot ?? snap;
+  const row = opened && transcriptRow(next.messages, target.messageId);
+  jump.expandedHistoryThread.current = opened ? page.threadId : null;
+  jump.pinnedAroundRef.current = row
     ? {
-        ...threadTarget,
-        messageId,
+        ...(target.groupId ? { groupId: target.groupId } : { botId: target.botId }),
+        messageId: row.messageId,
         threadId: page.threadId,
         newerCursor: opened.newerCursor,
-        jumpId,
+        jumpId: jump.jumpGeneration.current,
       }
     : null;
-  jump.jumpAnchor.current.begin(targetInPage ? messageId : null);
-  jump.jumpScrollTarget.current = targetInPage ? messageId : null;
+  jump.jumpAnchor.current.begin(row?.messageId ?? null);
+  jump.jumpScrollTarget.current = row?.messageId ?? null;
   jump.newerLoadFailed.current = false;
   jump.joinPinnedAfterLayout.current = null;
   jump.pinnedScrollMetrics.current = { offset: 0, viewport: 0, content: 0 };
   // Publish the jump refs even when the opened snapshot is already visible.
   jump.setThreadScrollState(jump.scrollBehavior.current.state());
-  jump.snapshotOrigin.current = scope;
-  const next = opened?.snapshot ?? snap;
   // A reply folded under its peer marker is only drawn once the marker is expanded.
-  const markerId = targetInPage
-    ? foldPeerReplies(next.messages, { includePeerReceipts: true }).markerOf.get(messageId)
-    : undefined;
+  const markerId = row?.markerId;
   if (markerId) {
     jump.setExpandedPeerMarkers((expanded) =>
       expanded.has(markerId) ? expanded : new Set(expanded).add(markerId),
     );
   }
   jump.commitSnap(next);
-  jump.setShowingSaved(false);
 }
 
 /** Provider recovery belongs to the live end; a page with newer messages still to load hides it. */

@@ -1,7 +1,7 @@
 import type { SensitiveKind } from "@rakazo/contracts";
 import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { describe, expect, it } from "vitest";
-import { findSensitiveArgs, findSensitiveText } from "./sensitive-text.js";
+import { findSensitiveArgs, findSensitiveText, hideInText } from "./sensitive-text.js";
 
 // Every number here is made up: serials are zeros or runs, and cards are the networks' test numbers.
 const TOKEN = `Aa1${"b2C3".repeat(8)}`;
@@ -210,5 +210,53 @@ describe("findSensitiveArgs", () => {
     ],
   ])("reads %s", (_, args, found) => {
     expect(findSensitiveArgs(args).map(({ kind, value }) => `${kind} ${value}`)).toEqual(found);
+  });
+});
+
+describe("hideInText", () => {
+  it.each([
+    ["a secret within a password", "Password: demo9876!123456", "123456", "Password: [redacted]"],
+    ["a secret within a number", "Kim 000101-3000008", "3000008", "Kim [redacted]"],
+    [
+      "a number within a secret",
+      "Kim tok-000101-3000008-x",
+      "tok-000101-3000008-x",
+      "Kim [redacted]",
+    ],
+    ["a secret across the end of one", "000101-3000008 mo", "0008 m", "[redacted]o"],
+    ["the two apart", "000101-3000008, k3y", "k3y", "000101-•••••••, [redacted]"],
+    ["neither", "Order [9007199254740993]", "k3y", "Order [9007199254740993]"],
+  ])("leaves no rest of %s", (_, text, secret, shown) => {
+    expect(hideInText(text, findSensitiveText(text), [secret])).toBe(shown);
+  });
+
+  it.each([
+    ["written plainly", '["000101-3000008"]', '["000101-•••••••"]'],
+    ["with an escape", '["000101-300000\\u0038", "\\u0061"]', '["••••••••", "\\u0061"]'],
+    ["as a power", "[4.242424242424242e15]", '["••••••••"]'],
+    ["beside an escape", '["\\"000101-3000008\\""]', '["\\"000101-•••••••\\""]'],
+    ["before a backslash", '{"password": "hunter2x\\\\"}', '{"password": "••••••••"}'],
+    ["with an escaped quote", '{"password": "hunt\\"er2x"}', '{"password": "••••••••"}'],
+    ["in JSON within it", String.raw`["{\"a\":\"000101-300000\\u0038\"}"]`, '["••••••••"]'],
+    ["beside a secret", '["000101-300000\\u0038", "k3y"]', '["••••••••", "[redacted]"]'],
+    [
+      "over a shorter value",
+      '{"pwd": "000101", "note": "000101\\n3000008"}',
+      '{"pwd": "••••••••", "note": "••••••••"}',
+    ],
+    ["on two lines", '{"note": "000101\\n3000008"}', '{"note": "••••••••"}'],
+  ])("hides what a JSON text holds %s, and keeps the rest as it was written", (_, held, shown) => {
+    const [text, expected] = [held, shown].map((part) => `[9007199254740993,  ${part}]`);
+    expect(hideInText(text!, findSensitiveArgs({ text }), ["k3y"])).toBe(expected);
+  });
+
+  it("uses the marker it is given in a JSON text too", () => {
+    const text = '["000101-3000008", "000101-300000\\u0038"]';
+    expect(hideInText(text, findSensitiveArgs({ text }), [], "[x]")).toBe('["[x]", "[x]"]');
+  });
+
+  it("hides a secret that is itself JSON", () => {
+    const secret = '{"id": 7, "key": "000101-300000\\u0038"}';
+    expect(hideInText(secret, findSensitiveArgs({ secret }), [secret])).toBe("[redacted]");
   });
 });

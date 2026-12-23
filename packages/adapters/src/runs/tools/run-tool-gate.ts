@@ -46,7 +46,6 @@ import {
   boundDirectApprovalDetails,
   DENIED_ACTION_ERROR,
   resolveDuplicateEffectGate,
-  settleUncertainEffect,
   uncertainEffectResult,
 } from "../../approvals/approval-effect.js";
 import { scheduleApprovalExpiry } from "../../approvals/approval-expiry.js";
@@ -56,14 +55,11 @@ import {
   resolveAutoReviewChecker,
 } from "../../approvals/auto-review.js";
 import { pagePaymentPrecheck, paysWithWallet } from "../../billing/spending-gate.js";
-import { resumeDeviceInvocation } from "../../devices/execution/device-invocations.js";
-import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
 import { reportBotMessageWait } from "../../messaging/bot-messages.js";
 import { findConnectedModelCredential } from "../../models/model-selection.js";
 import { paidRequestEffect } from "../../payments/paid-request.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
 import { PURCHASE_CHECKED_TOOLS, purchaseApprovalOf } from "../../payments/purchase-gate.js";
-import { recoverNativeWrite } from "../../personal-calendar/recover-native-write.js";
 import { watchToolView } from "../../routines/routine-restock-price.js";
 import { asksRoutineEvents } from "../../routines/routine-triggers.js";
 import { resolveCompletedSecretLeftover } from "../../secrets/run-secret.js";
@@ -96,9 +92,8 @@ import type { ToolRequest } from "./run-tool-request.js";
 import { prepareScheduleUpdateApproval } from "./run-tool-request.js";
 import { reviewToolCall } from "./run-tool-review.js";
 import { BUILTIN_AGENT_TOOL_NAMES, READ_ONLY_AGENT_TOOLS } from "./run-tool-selection.js";
+import { settleToolUncertainty } from "./run-tool-uncertainty.js";
 import { SUGGEST_APPROVAL_RULE } from "./run-tools-approval-rules.js";
-import { callMediaTool } from "./run-tools-files.js";
-import { callPaidService } from "./run-tools-integrations.js";
 import {
   USER_COMPUTER_TOOLS,
   userComputerCallRefusal,
@@ -894,49 +889,14 @@ function createToolCall(
   return call;
 }
 
-async function settleToolUncertainty(
-  ctx: RunContext,
-  call: ToolCall,
-  effectId: string,
-  toolName: string,
-) {
-  const native = await recoverNativeWrite(ctx, call);
-  if (native && (await completeEffect(ctx.deps.prisma, effectId, "executing", native)))
-    return native;
-  if (call.name === "generate_image" || call.name === "generate_video") {
-    const recovered = await callMediaTool(ctx, call, true);
-    if (
-      recovered !== undefined &&
-      (await completeEffect(ctx.deps.prisma, effectId, "executing", recovered))
-    )
-      return recovered;
-  }
-  if (call.name === PHONE_APP_USAGE_TOOL) {
-    // The phone's answer or the expiry settles the effect; a restarted run waits for it.
-    const recovered = await resumeDeviceInvocation(ctx.deps, effectId, ctx.context.signal);
-    if (recovered !== undefined) return recovered;
-  }
-  if (call.name === "service_call") {
-    const recovered = await callPaidService(ctx, call).catch(() => undefined);
-    // Only an answer the provider settled carries a cost; anything else stays uncertain.
-    if (
-      recovered &&
-      "cost_usd" in recovered &&
-      (await completeEffect(ctx.deps.prisma, effectId, "executing", recovered))
-    )
-      return recovered;
-  }
-  return settleUncertainEffect(ctx.deps.prisma, effectId, toolName, call.args);
-}
-
 /** Ask the owner through an approval card. Parallel calls share the first call's pause. */
 function requestApproval(ctx: RunContext, call: ToolCall, card: ApprovalCardOptions) {
-  const { approval } = ctx.state;
+  const { approval, calendarNames } = ctx.state;
   // Parallel calls can need approval at once. Only the first saves the turn and shows
   // its card; the others wait for that pause. Otherwise a later call's save could make
   // the turn resume a call other than the one the user approved.
   if (approval.request) return approval.request.then(() => pauseForApproval(ctx));
-  approval.request = showApprovalCard(ctx, call, card);
+  approval.request = showApprovalCard(ctx, call, { ...card, calendarNames });
   return approval.request;
 }
 
