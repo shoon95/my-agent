@@ -408,7 +408,9 @@ describe.skipIf(!enabled)("threads.retry (PostgreSQL)", () => {
     const started = () => system.run.findMany({ where: { threadId, trigger: "user" } });
 
     expect((await redo(await expiredCard())).status).toBe(409);
-    const messageId = await expiredCard({ expired: true });
+    // One from before the card kept who it waited for has no button in the apps either.
+    expect((await redo(await expiredCard({ expired: true }))).status).toBe(409);
+    const messageId = await expiredCard({ expired: true, expiredFor: actor.userId });
     const other = await system.user.create({
       data: { id: randomUUID(), name: "Member", email: `${randomUUID()}@rakazo.test` },
     });

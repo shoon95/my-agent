@@ -7920,6 +7920,10 @@ msgstr "Tên hiển thị"
 msgid "DJ"
 msgstr "DJ"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "Làm lại"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "Tài liệu"
@@ -16737,6 +16741,10 @@ msgstr "Bắt đầu trễ {count} giờ"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "Bắt đầu trễ {count} phút"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "Đã bắt đầu lại"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts

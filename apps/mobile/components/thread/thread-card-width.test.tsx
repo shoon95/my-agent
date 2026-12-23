@@ -7,7 +7,7 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { Linking } from "react-native";
+import { Alert, Linking } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../../lib/api/api";
 import type { MobileMessage } from "../../lib/api/mobile-types";
@@ -534,6 +534,46 @@ describe("thread cards", () => {
       for (const span of row.querySelectorAll("span")) span.click();
     });
     expect(onOpenBot).not.toHaveBeenCalled();
+  });
+
+  it("offers an expired approval again to the person it waited for, once", async () => {
+    const expired: MessageBlock = {
+      kind: "ask",
+      text: "Send it?",
+      approvalEffectId: "effect-1",
+      status: "answered",
+      answer: "deny",
+      expired: true,
+      expiredFor: "me",
+      actions: [{ id: "deny", label: "Deny" }],
+    };
+    renderBlocks([expired], { viewerId: "someone-else" });
+    expect(container.textContent).not.toContain("Do it again");
+    renderBlocks([expired], { viewerId: "me", groupId: "group-1" });
+    const press = () => act(async () => [...container.querySelectorAll("button")].at(-1)!.click());
+    vi.mocked(rpc).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await press();
+    expect(Alert.alert).toHaveBeenCalledOnce();
+    await press();
+    expect(vi.mocked(rpc).mock.calls.at(-1)?.slice(0, 2)).toEqual([
+      "threads/redoApproval",
+      { groupId: "group-1", messageId: "message-1", text: "Do it again" },
+    ]);
+    // The card's own update can come late or never, while the server already started the run.
+    expect(container.textContent).toContain("Started again");
+    expect(container.textContent).not.toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2" }], { viewerId: "me" });
+    expect(container.textContent).toContain("Do it again");
+    renderBlocks([{ ...expired, approvalEffectId: "effect-2", redone: true }], { viewerId: "me" });
+    expect(container.textContent).toContain("Started again");
+    act(() =>
+      root.render(
+        <ThreadReadOnlyContext.Provider value={true}>
+          <Bubble message={{ id: "message-1", role: "bot", blocks: [expired] }} viewerId="me" />
+        </ThreadReadOnlyContext.Provider>,
+      ),
+    );
+    expect(container.textContent).not.toContain("Do it again");
   });
 
   it("keeps child navigation and long-press actions on each card and text piece", () => {

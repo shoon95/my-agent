@@ -44,8 +44,7 @@ export function approvalRedoState(
 ): "offered" | "done" | undefined {
   if (!block.expired || !block.approvalEffectId || !viewerId) return undefined;
   if (block.redone) return "done";
-  // A card that expired before it kept this leaves the check to the server.
-  return !block.expiredFor || block.expiredFor === viewerId ? "offered" : undefined;
+  return block.expiredFor === viewerId ? "offered" : undefined;
 }
 
 /** Whether a settled approval ended in an accepted (non-denied, non-cancelled, non-expired) outcome. */

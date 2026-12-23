@@ -7914,6 +7914,10 @@ msgstr "ชื่อที่แสดง"
 msgid "DJ"
 msgstr "ดีเจ"
 
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "ทำอีกครั้ง"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
 msgstr "เอกสาร"
@@ -16731,6 +16735,10 @@ msgstr "เริ่มล่าช้า {count} ชั่วโมง"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "เริ่มล่าช้า {count} นาที"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "เริ่มใหม่แล้ว"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts

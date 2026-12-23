@@ -116,6 +116,7 @@ type MessageRowProps = {
   canAnswer: boolean;
   separateAnswers?: ReadonlySet<MessageBlock>;
   canDismiss: boolean;
+  viewerId?: string;
   highlighted: boolean;
   separator: boolean;
   headerAdjacent: boolean;
@@ -162,6 +163,7 @@ export const MessageRow = memo(function MessageRow({
   canAnswer,
   separateAnswers,
   canDismiss,
+  viewerId,
   highlighted,
   separator,
   headerAdjacent,
@@ -641,6 +643,7 @@ export const MessageRow = memo(function MessageRow({
                 canAnswer={canAnswer}
                 separateAnswers={separateAnswers}
                 canDismiss={canDismiss}
+                viewerId={viewerId}
                 onAnswer={actions.answer}
                 onOpenBot={actions.openBot}
                 onOpenComputer={actions.openComputer}

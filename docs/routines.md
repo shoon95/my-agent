@@ -123,7 +123,8 @@ runs only on items or events it can confirm match.
 > [approval](./approvals.md) mode and Always allow list. Since outside text could steer it, tools
 > that change something are checked even if they never ask in your own chats. Nobody may be
 > watching, so an approval card it posts expires after 30 minutes by default and the action isn't done.
-> `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window. Always allow on a
+> `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window. **Do it again** on the expired card
+> [asks you again](./approvals.md). Always allow on a
 > tool such as shell or the browser lets outside text use it freely.
 
 ## Test, pause and review
