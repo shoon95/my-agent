@@ -397,9 +397,13 @@ function approvalQuestion(
   }
   const fetchSite = webFetchSite(toolName, args);
   if (fetchSite) {
-    return joinWords([`${toolName === "web_fetch" ? "Fetch" : "Request"} ${fetchSite}?`]);
+    return toolName === "web_fetch"
+      ? ask("fetch", fetchSite)
+      : joinWords([`Request ${fetchSite}?`]);
   }
   const target = pickScopeLabel(args);
+  // Without a recipient, the target is something else, such as the subject.
+  if (toolName === "send_email" && args.to && target) return ask("sendEmail", target);
   const action = readableToolName(redactSecrets(toolName, secrets));
   return ask("allow", target ? `${action} → ${target}` : action);
 }
@@ -433,6 +437,7 @@ function formatApprovalDetail(
         : SITE_SENDING_TOOLS.has(toolName)
           ? ["url", "method", "headers", "body"]
           : undefined,
+      toolName === "send_email" ? EMAIL_PHRASES : undefined,
     );
   const value = batch ? args[batch.items] : undefined;
   const items = Array.isArray(value) ? value : batch?.acceptsSingle ? [value] : undefined;
@@ -510,7 +515,8 @@ function formatApprovalDetail(
 }
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
-const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name"];
+const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
+const EMAIL_PHRASES: CardPhrase[] = [...ARGUMENT_PHRASES, "to", "text"];
 
 /** Longer text goes below the short values, so recipients and places always come first. */
 const SHORT_ARGUMENT_LENGTH = 200;
@@ -524,6 +530,7 @@ function argumentLines(
   values: Record<string, unknown>,
   secrets: string[],
   keys = Object.keys(values),
+  phrases = ARGUMENT_PHRASES,
 ): { first: WordedText[]; last: WordedText[] } {
   const short: WordedText[] = [];
   const structured: WordedText[] = [];
@@ -534,7 +541,7 @@ function argumentLines(
     if (!text) continue;
     // A key is redacted only as shown, so values are still read by their real keys.
     const name = readableArgumentName(redactSecrets(key, secrets));
-    const phrase = ARGUMENT_PHRASES.find((phrase) => CARD_PHRASES[phrase] === name);
+    const phrase = phrases.find((phrase) => CARD_PHRASES[phrase] === name);
     const line = joinWords([phrase ? say(phrase) : name, `: ${text}`]);
     if (text.length <= SHORT_ARGUMENT_LENGTH) short.push(line);
     else (typeof value === "string" ? last : structured).push(line);

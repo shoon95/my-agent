@@ -1255,6 +1255,20 @@ describe("thread cards", () => {
     await vi.waitFor(() => expect(rpc).toHaveBeenCalledWith(path, body, expect.anything()));
   });
 
+  it("names the recipient of a draft in the app's language, before and after an answer", () => {
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    const show = (block: object) => {
+      const message = { id: "card-1", role: "bot", runId: "run-1", blocks: [block] };
+      act(() => root.render(<Bubble key="ko" message={message as MobileMessage} canAnswer />));
+    };
+    show(draft);
+    expect(container.querySelector('input[aria-label="받는 사람"]')).not.toBeNull();
+    expect(container.textContent).toContain("받는 사람");
+    show({ ...draft, status: "answered", answer: "allow" });
+    expect(container.textContent).toContain("받는 사람a@example.test");
+  });
+
   it("ignores a tap meant for the approval that just left, answered here or elsewhere", async () => {
     vi.useFakeTimers();
     let waiting = ["a", "b", "c", "d"];

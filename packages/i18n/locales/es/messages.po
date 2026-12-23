@@ -2138,6 +2138,11 @@ msgstr "Permite que Rakazo identifique el texto y los controles que señales en 
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
 msgstr "Permite que Rakazo use el reconocimiento de voz y el micrófono en Ajustes del Sistema."
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send email → {0}?"
+msgstr "¿Enviar un correo a «{0}»?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -2934,6 +2939,10 @@ msgstr "Autenticación básica"
 msgid "Basic auth ({username})"
 msgstr "Autenticación básica ({username})"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bcc"
+msgstr "Cco"
+
 #: packages/i18n/src/app-icon.ts
 msgid "Beanie"
 msgstr "Gorro"
@@ -3017,6 +3026,10 @@ msgstr "Bloqueado por tu organización"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Board"
 msgstr "Tablero"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Body"
+msgstr "Cuerpo"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -3679,6 +3692,7 @@ msgid "Category"
 msgstr "Categoría"
 
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Cc"
 msgstr "Cc"
 
@@ -8791,6 +8805,11 @@ msgstr "Opinión enviada"
 #: packages/i18n/src/app-icon.ts
 msgid "Feet"
 msgstr "Pies"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Fetch {0}?"
+msgstr "¿Acceder al sitio «{0}»?"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"
@@ -16935,6 +16954,7 @@ msgstr "asunto"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Subject"
 msgstr "Asunto"
 
@@ -17206,6 +17226,11 @@ msgstr "Términos"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Test connection"
 msgstr "Probar conexión"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "email"
+msgid "Text"
+msgstr "Texto"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
@@ -18026,12 +18051,17 @@ msgstr "El horario puede variar"
 msgid "Title"
 msgstr "Título"
 
-#: apps/mobile/components/cards/OutgoingDraftCard.tsx
-#: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "Hasta"
+
+#: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "recipient"
+msgid "To"
+msgstr "Para"
 
 #. placeholder {0}: day(filters.dateRange.to)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -18552,6 +18582,11 @@ msgstr "Próximas reuniones"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "Actualizar"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update “{0}”?"
+msgstr "¿Actualizar la rutina «{0}»?"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update available"

@@ -26,6 +26,15 @@ export const CARD_PHRASES = {
   calendar: "Calendar",
   list: "List",
   notes: "Notes",
+  sendEmail: "Allow Send email → {0}?",
+  to: "To",
+  text: "Text",
+  cc: "Cc",
+  bcc: "Bcc",
+  subject: "Subject",
+  body: "Body",
+  fetch: "Fetch {0}?",
+  updateRoutine: "Update “{0}”?",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

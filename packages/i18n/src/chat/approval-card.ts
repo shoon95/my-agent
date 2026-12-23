@@ -77,6 +77,16 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   calendar: () => t`Calendar`,
   list: () => t`List`,
   notes: () => t`Notes`,
+  sendEmail: (v) => t`Allow Send email → ${v[0]}?`,
+  // Not the end of a range of dates, which is a `To` as well.
+  to: () => t({ message: "To", context: "recipient" }),
+  text: () => t({ message: "Text", context: "email" }),
+  cc: () => t`Cc`,
+  bcc: () => t`Bcc`,
+  subject: () => t`Subject`,
+  body: () => t`Body`,
+  fetch: (v) => t`Fetch ${v[0]}?`,
+  updateRoutine: (v) => t`Update “${v[0]}”?`,
 };
 
 /**

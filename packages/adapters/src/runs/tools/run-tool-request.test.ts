@@ -1,5 +1,5 @@
 import { ROUTINE_NAME_MAX_LENGTH } from "@rakazo/contracts";
-import { REDACTED_MARKER } from "@rakazo/core";
+import { REDACTED_MARKER, say } from "@rakazo/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { relabelVaultItem, resolveLoginFill, storeBotSecret } from "../../secrets/bot-secrets.js";
@@ -990,7 +990,7 @@ describe("a schedule_update that needs an approval preview", () => {
     const { ctx, request } = updateCall({ routineId: "routine-1", prompt: "Order less" });
     await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
     expect(request.fleetSummary).toEqual({
-      title: "Update “Groceries”?",
+      title: say("updateRoutine", "Groceries"),
       lines: ["Instructions: Order less", "Previously: Order the usual groceries"],
       routineUpdate: {
         changes: [{ field: "prompt", before: "Order the usual groceries", after: "Order less" }],
@@ -1296,15 +1296,16 @@ describe("a schedule_update that needs an approval preview", () => {
   });
 
   it("redacts a secret in the routine's name before the title escapes it", async () => {
-    // A card title escapes asterisks, which would break the secret apart before redaction.
+    // A card title escapes asterisks and a sign that turns the question around, which would break
+    // the secret apart before redaction.
     const { ctx, request } = updateCall(
       { routineId: "routine-1", prompt: "Order less" },
-      { ...weekly, name: "Weekly *token* check" },
-      ["*token*"],
+      { ...weekly, name: "Weekly *token\u202e *check*\u202e" },
+      ["*token\u202e"],
     );
     await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
-    expect(request.fleetSummary?.title).toContain("redacted");
-    expect(request.fleetSummary?.title).not.toContain("*token*");
+    const name = "Weekly \\[redacted\\] \\*check\\*\\u{202e}";
+    expect(request.fleetSummary?.title).toEqual(say("updateRoutine", name));
   });
 
   it("drops a model-supplied baseline and pins the row's value instead", async () => {

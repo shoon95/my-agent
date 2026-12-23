@@ -46,6 +46,7 @@ vi.mock("../vault/use-vault-contacts", () => ({ useVaultContacts: () => [] }));
 import { ChoiceCard } from "../../pages/shell/chat/message-cards";
 import type { AskBlock } from "./AskCard";
 import { AskCard } from "./AskCard";
+import { OutgoingDraftCard } from "./OutgoingDraftCard";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -1390,4 +1391,29 @@ it("shows a waiting and an answered card in the app's language, and an older one
   expect(shown("settled-approval")).toBe("“Trip <!--” 스페이스를 만들까요?생성됨");
   await render(old);
   expect(container.textContent).toContain("Create space “Trip <!--”?");
+});
+
+it("names an email's recipient in the app's language, on its draft and in the copied text", async () => {
+  const writeText = vi.fn(async () => undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  const values = { kind: "email" as const, to: "a@example.test", subject: "Hi", body: "Hello" };
+  const keys = { to: "to", subject: "subject", body: "body" };
+  const block: AskBlock = {
+    kind: "ask",
+    text: "Gmail",
+    status: "pending",
+    outgoingDraft: { source: "Gmail", keys, values },
+  };
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OutgoingDraftCard block={block} canAnswer onAnswer={async () => undefined} />
+      </QueryClientProvider>,
+    ),
+  );
+  expect(container.querySelector("label")?.textContent).toBe("받는 사람");
+  await act(async () => button("Copy")!.click());
+  expect(writeText).toHaveBeenCalledWith("받는 사람: a@example.test\n제목: Hi\n\nHello");
 });

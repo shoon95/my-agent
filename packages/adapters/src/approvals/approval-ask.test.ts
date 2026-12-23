@@ -901,7 +901,7 @@ describe("approval card words", () => {
       ],
       worded: [
         "<allow|Notes share page → Kim>",
-        `Page name: Plan\nTo: Kim\n<name>: Kim\nNames: Kim, Lee\nBody: ${x(3_944)}…`,
+        `Page name: Plan\nTo: Kim\n<name>: Kim\nNames: Kim, Lee\n<body>: ${x(3_944)}…`,
       ],
     },
     {
@@ -929,7 +929,58 @@ describe("approval card words", () => {
       tool: "web_fetch",
       args: { url: "https://example.test/?name=Kim", method: "post", body: "Name: Kim" },
       english: ["Fetch example.test?", "POST https://example.test/?name=Kim\nBody: Name: Kim"],
-      worded: ["Fetch example.test?", "POST https://example.test/?name=Kim\nBody: Name: Kim"],
+      worded: ["<fetch|example.test>", "POST https://example.test/?name=Kim\n<body>: Name: Kim"],
+    },
+    {
+      tool: "paid_request",
+      args: { url: "https://example.test/pay" },
+      english: ["Request example.test?", "https://example.test/pay"],
+      worded: ["Request example.test?", "https://example.test/pay"],
+    },
+    {
+      tool: "send_email",
+      args: {
+        to: ["a@example.test", "Kim <b@example.test>"],
+        cc: ["k3y-secret@example.test"],
+        subject: "To: c@example.test",
+        text: "Hi",
+        markdown: true,
+      },
+      english: [
+        "Allow Send email → a@example.test,Kim <b@example.test>?",
+        "To: a@example.test, Kim <b@example.test>\nCc: [redacted]@example.test\n" +
+          "Subject: To: c@example.test\nText: Hi\nMarkdown: Yes",
+      ],
+      worded: [
+        "<sendEmail|a@example.test,Kim <b@example.test>>",
+        "<to>: a@example.test, Kim <b@example.test>\n<cc>: [redacted]@example.test\n" +
+          "<subject>: To: c@example.test\n<text>: Hi\nMarkdown: Yes",
+      ],
+    },
+    {
+      tool: "send_email",
+      args: { to: "", subject: "a@example.test", text: "Hi" },
+      english: ["Allow Send email → a@example.test?", "Subject: a@example.test\nText: Hi"],
+      worded: ["<allow|Send email → a@example.test>", "<subject>: a@example.test\n<text>: Hi"],
+    },
+    {
+      // Another server's tool of the same name: its `to` may mean something else.
+      tool: "mcp__desk__send_email",
+      args: { to: "a@example.test", text: "Hi" },
+      english: ["Allow Desk send email → a@example.test?", "To: a@example.test\nText: Hi"],
+      worded: ["<allow|Desk send email → a@example.test>", "To: a@example.test\nText: Hi"],
+    },
+    {
+      tool: "GMAIL_SEND_EMAIL",
+      args: { recipient_email: "a@example.test", bcc: ["b@example.test"], text: "Hi" },
+      english: [
+        "Allow Gmail send email?",
+        "Recipient email: a@example.test\nBcc: b@example.test\nText: Hi",
+      ],
+      worded: [
+        "<allow|Gmail send email>",
+        "Recipient email: a@example.test\n<bcc>: b@example.test\nText: Hi",
+      ],
     },
     {
       tool: "attach_file",
@@ -963,6 +1014,7 @@ describe("approval card words", () => {
     ["mcp__notes__share\u202e", { to: "Kim\nLee" }, "Allow Notes share\\u{202e} → Kim ↵ Lee?"],
     ["apps_execute", { tools: [{ slug: "send\u202e" }] }, "Allow Send\\u{202e}?"],
     ["files_share", { to: "C:\\Users\\kim" }, "Allow Files share → C:\\Users\\kim?"],
+    ["send_email", { to: "a\u202e\nb k\u202e" }, "Allow Send email → a\\u{202e} ↵ b [redacted]?"],
   ])(
     "lets no name in the question of %s turn it around, and shows a path as it is",
     (tool, args, text) => {
