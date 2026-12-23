@@ -200,6 +200,21 @@ it("keeps purchase offers out of a dictation send even when dictation starts dur
   }
 });
 
+it("opens the composer for an offer the person still has to finish, after what they wrote", async () => {
+  const view = await chat([], { botId: "bot-1", threadId: "chat" });
+  try {
+    const handle = view.sender().composerRef.current!;
+    handle.addReply("Hi.");
+    offerComposerText("bot-1", "Buy tea");
+    expect(view.focus).not.toHaveBeenCalled();
+    offerComposerText("bot-1", "Target price: ", { unfinished: true });
+    expect(view.focus).toHaveBeenCalledOnce();
+    expect(handle.snapshot().promptText).toBe("Hi. Buy tea Target price: ");
+  } finally {
+    await act(async () => view.root.unmount());
+  }
+});
+
 it("taps only valid sends and confirms delivery only for the visible chat", async () => {
   let delivered!: Parameters<typeof feedbackModule.subscribeDelivered>[0];
   const subscription = vi

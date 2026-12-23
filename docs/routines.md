@@ -58,7 +58,8 @@ variant you name, is back in stock. To hear about a price instead, ask the bot: 
 drops to 50,000 won." It runs once each time the price comes down to that amount, or right away if
 it is already there, and only tells you: it doesn't buy. The page must be public and state its price
 and currency in its product data. If the bot can't read the price three times in a row, it says why.
-In the phone app, open the routine to see the price it last read, or tap the price to change it.
+In the phone app, **Price alert** on a product card writes the request for you: add your price and
+send it. Open the routine to see the price it last read, or tap the price to change it.
 
 For a connected MCP app that offers events, tell the bot which app and change to watch. The bot can
 look up which events and filters the app offers, then create or update the watch in chat. Rakazo

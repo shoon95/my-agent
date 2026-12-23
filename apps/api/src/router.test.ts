@@ -772,6 +772,10 @@ describe("billing", () => {
     await expect(client.me()).resolves.toMatchObject({ billingEnabled: false });
   });
 
+  it("says on me that routines here can watch a price", async () => {
+    await expect(billingDeps(false).me()).resolves.toMatchObject({ priceWatchEnabled: true });
+  });
+
   it("enables billing on me for admins too", async () => {
     const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
     await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
