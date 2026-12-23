@@ -11,6 +11,7 @@ import { LocalRehearsal } from "./transfer-local.js";
 import { leavingRows, organizationsLeaving, receiptDigest } from "./transfer-receipt.js";
 import type { Row, TransferScope } from "./transfer-selection.js";
 import {
+  isClearedKey,
   readCatalog,
   resolveScope,
   schemaFingerprint,
@@ -31,12 +32,17 @@ export async function assertNoWorkInFlight(client: PoolClient, scope: TransferSc
     );
 }
 
-async function translate(row: Row, plan: CopiedTable, seals: SealTranslator) {
+async function translate(
+  row: Row,
+  plan: CopiedTable,
+  seals: SealTranslator,
+  kept: (column: string) => boolean,
+) {
   for (const { column, recordId } of plan.secrets ?? []) {
     const value = row[column];
     if (typeof value === "string" && value) row[column] = await seals.secret(value, recordId(row));
   }
-  for (const column of plan.cleared ?? []) row[column] = null;
+  for (const column of plan.cleared ?? []) if (!kept(column)) row[column] = null;
   if (plan.rewrap) Object.assign(row, await seals.spaceKey(row));
 }
 
@@ -87,6 +93,9 @@ export async function exportSpaces(input: {
       ...(input.rehearsal ? { rehearsal: true as const } : {}),
     });
     const followUps = new FollowUpCollector(scope);
+    // People are read after the rows they name, so a reference to one that moves is kept.
+    const clearedKeys = catalog.foreignKeys.filter(isClearedKey);
+    const moved = new Set<string>();
     for await (const { table, plan, texts, rows } of selectRows(client, catalog, scope)) {
       // A table's last batch is written before the next table's clock starts.
       if (clock.table !== table.name) await writer.flush();
@@ -95,7 +104,16 @@ export async function exportSpaces(input: {
       for (const [index, row] of rows.entries()) {
         input.signal.throwIfAborted();
         followUps.add(table.name, row);
-        if (changes) await translate(row, plan, input.seals);
+        if (clearedKeys.some((key) => key.references === table.name))
+          moved.add(`${table.name} ${row.id}`);
+        const kept = (column: string) =>
+          clearedKeys.some(
+            (key) =>
+              key.table === table.name &&
+              key.columns[0] === column &&
+              moved.has(`${key.references} ${row[column]}`),
+          );
+        if (changes) await translate(row, plan, input.seals, kept);
         const converted = await local?.translate(table.name, row);
         await writer.row(table.name, changes || converted ? JSON.stringify(row) : texts[index]!);
       }

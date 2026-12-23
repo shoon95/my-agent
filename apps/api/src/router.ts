@@ -58,6 +58,8 @@ import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
+import type { createInterpreter } from "./calls/interpreter.js";
+import { interpreterRoutes } from "./calls/interpreter.js";
 import type { VoiceDeps } from "./calls/voice.js";
 import type { AppEnv } from "./env.js";
 import { meetingCalendarRoutes } from "./meetings/calendar/calendar-routes.js";
@@ -89,6 +91,7 @@ import { onboardingRoutes } from "./routes/onboarding.js";
 import { organizationsRoutes } from "./routes/organizations.js";
 import { pagesRoutes } from "./routes/pages.js";
 import { paymentWalletRoutes } from "./routes/payment-wallet.js";
+import { peopleRoutes } from "./routes/people.js";
 import { pinsRoutes } from "./routes/pins.js";
 import { routinesRoutes } from "./routes/routines.js";
 import { spacesRoutes } from "./routes/spaces.js";
@@ -107,6 +110,7 @@ export interface RouterDeps {
   phoneCalls?: PhoneCallService;
   meetingCalendar?: MeetingCalendarService;
   meetingAnswers?: ReturnType<typeof createMeetingAnswers>;
+  interpreter?: ReturnType<typeof createInterpreter>;
   pushTokens: PushTokenStore;
   /** Absent when the deployment cannot update a phone's live status card. */
   workActivities?: Pick<WorkActivities, "register" | "registerStarts" | "endSession">;
@@ -199,6 +203,12 @@ export interface RouterDeps {
   botEmail?: TransactionalEmailProvider;
   onEmailError?: (error: unknown) => void;
   speechSummary?: VoiceDeps["speechSummary"];
+  /** 이 봇의 모델이 임시 대화에 답할 수 없는 까닭. 답할 수 있으면 undefined다. */
+  temporaryChatRefusal: (scope: {
+    userId: string;
+    spaceId: string;
+    botId: string;
+  }) => Promise<string | undefined>;
   env: {
     deploymentVoice?: NonNullable<VoiceDeps["env"]>["deploymentVoice"];
     /** Domain of bots' email addresses; unset when this server receives no email. */
@@ -245,6 +255,8 @@ export interface RouterDeps {
     deviceFlowKey?: string;
     /** Signs computer sign-in state, so only the person who started one can finish it. */
     computerSignInKey?: string;
+    /** Keys the digest that names an approval card's content. */
+    approvalCardKey: string;
     mcpStdioEnabled?: boolean;
     mcpStdioAllowedCommands?: string[];
   };
@@ -260,6 +272,7 @@ export function createRouter(deps: RouterDeps) {
     ...meetingRoutes(ctx),
     ...phoneCallRoutes(ctx),
     ...meetingCalendarRoutes(ctx),
+    ...interpreterRoutes(ctx),
     ...spacesRoutes(ctx),
     ...organizationsRoutes(ctx),
     ...modelsRoutes(ctx),
@@ -281,6 +294,7 @@ export function createRouter(deps: RouterDeps) {
     ...messagingRoutes(ctx),
     ...contentRoutes(ctx),
     ...pagesRoutes(ctx),
+    ...peopleRoutes(ctx),
     ...pinsRoutes(ctx),
     ...collectionsRoutes(ctx),
     ...calendarRoutes(ctx),
@@ -337,6 +351,7 @@ export function routerEnv(env: AppEnv): RouterDeps["env"] {
       .update("computer-sign-in-state")
       .digest("hex"),
     deviceFlowKey: createHmac("sha256", env.authSecret).update("mcp-device-flow").digest("hex"),
+    approvalCardKey: createHmac("sha256", env.authSecret).update("approval-card").digest("hex"),
     mcpStdioEnabled: env.mcpStdioEnabled,
     mcpStdioAllowedCommands: env.mcpStdioAllowedCommands,
   };

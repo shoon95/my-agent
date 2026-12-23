@@ -33,10 +33,11 @@ import { mapTurnTranscript } from "../../runtime/pi/pi-runtime-transcript.js";
 import { loadAgentTicketContext } from "../../tasks/ticket-context.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import { loadCurrentTurnImages } from "../turn/run-turn-images.js";
+import { outsideWakeMessages } from "./outside-input.js";
 import {
   messageToAgentHistorySegments,
   messageToAgentHistoryText,
-  messageTranscript,
+  parsedToolHistory,
 } from "./reply-context.js";
 import type { ConnectedRun, RunRecords } from "./run-assembly-records.js";
 import { threadContextForRun } from "./run-instructions.prompt.js";
@@ -128,6 +129,11 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
     readable,
     people,
   );
+  const wokeWithOutside = await outsideWakeMessages(
+    deps.prisma,
+    readable,
+    thread.externalConversationId,
+  );
   const threadContext = threadContextForRun(
     run.trigger,
     {
@@ -161,10 +167,8 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
               );
         // The turn exactly as this bot's model was sent it, so the next request extends it. In a
         // group, what tools returned and the bot wrote may not pose as a speaker either.
-        const stored =
-          m.role === "bot" && !speaker && replaysToolHistory && !partial
-            ? messageTranscript(m)
-            : undefined;
+        const kept = parsedToolHistory(m.toolHistory);
+        const stored = partial || speaker || !replaysToolHistory ? undefined : kept?.transcript;
         const transcript =
           stored && speakers
             ? mapTurnTranscript(stored, (value, kind) =>
@@ -186,6 +190,7 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
             ? { segments: partial ? [...segments, { text: PARTIAL_REPLY_NOTE }] : segments }
             : {}),
           ...(transcript ? { transcript } : {}),
+          ...(kept?.readOutside || wokeWithOutside.has(m.id) ? { readOutside: true as const } : {}),
         };
       }),
       summary: summaryReadable ? thread.historyCompactionSummary : null,
@@ -293,7 +298,7 @@ export async function loadTurnContext(
   const { context, discoveredPromise, memoryScope, semanticMemory } = parts.connected;
   const { compactedHistory, threadContext } = parts.thread;
   let history = compactedHistory.history.map(
-    ({ id, role, content, createdAt, speaker, segments, transcript }) => ({
+    ({ id, role, content, createdAt, speaker, segments, transcript, readOutside }) => ({
       id,
       createdAt,
       role,
@@ -301,6 +306,7 @@ export async function loadTurnContext(
       ...(speaker ? { speaker } : {}),
       ...(segments ? { segments } : {}),
       ...(transcript ? { transcript } : {}),
+      ...(readOutside ? { readOutside } : {}),
     }),
   );
   const historyMessages = messages

@@ -95,6 +95,7 @@ vi.mock("../../components/composer/composer-keyboard", () => ({
   supportsComposerHardwareEnter: false,
 }));
 vi.mock("expo-clipboard", () => ({ setStringAsync: account.copy }));
+vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-notifications", () => ({
   getPermissionsAsync: vi.fn(async () => ({ status: "granted" })),
 }));
@@ -529,6 +530,35 @@ it("keeps bot style visible when the account has no saved style", async () => {
   expect(container.textContent).not.toContain("Avatars");
   expect(container.textContent).not.toContain("Robot");
   expect(container.textContent).not.toContain("Organic");
+});
+
+it("offers the choice of assistant only on a server that keeps one", async () => {
+  const before = await renderAccount(General);
+  expect(before.button("My assistant")).toBeUndefined();
+  expect(rpc).not.toHaveBeenCalledWith("spaces/list", expect.anything(), expect.anything());
+  act(() => root?.unmount());
+
+  queryClient.clear();
+  account.me = { ...account.me, mainBotId: null };
+  const spaces = [{ id: "space-2", bots: [{ id: "bot-2", name: "비서" }] }];
+  const fallback = vi.mocked(rpc).getMockImplementation()!;
+  vi.mocked(rpc).mockImplementation(async (...args) =>
+    args[0] === "spaces/list" ? ({ spaces } as never) : fallback(...args),
+  );
+  const { button, press } = await renderAccount(General);
+  await act(flush);
+  expect(button("My assistant")?.dataset.value).toBe("None");
+  account.me = { ...account.me, mainBotId: "bot-far" };
+  await act(() => queryClient.refetchQueries());
+  await act(flush);
+  expect(button("My assistant")?.dataset.value).toBe("Can't be shown here");
+  account.me = { ...account.me, mainBotId: "bot-2" };
+  await act(() => queryClient.refetchQueries());
+  await act(flush);
+  vi.mocked(rpc).mockImplementation(fallback);
+  expect(button("My assistant")?.dataset.value).toBe("비서");
+  await press("My assistant");
+  expect(account.push).toHaveBeenLastCalledWith("/main-bot");
 });
 
 it("reads and saves the account's model picker preference", async () => {

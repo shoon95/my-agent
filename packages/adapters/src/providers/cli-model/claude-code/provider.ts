@@ -20,6 +20,8 @@ const DEFAULT_MAX_TOKENS = 32_000;
 interface ClaudeCodeProviderOptions {
   modelId: string;
   accessCheck?: PersonalCliAccessCheck;
+  /** false면 CLI가 대화를 저장하지 않고, 매번 대화 전체를 다시 보낸다(임시 대화). */
+  persistSession?: boolean;
 }
 
 /** The CLI takes Anthropic's model ids, so Pi's card for the same id supplies the limits. */
@@ -56,7 +58,11 @@ export function claudeCodeProvider(models: Models, options: ClaudeCodeProviderOp
   ) =>
     lazyStream(model, async () => {
       const { streamClaudeCode } = await import("./stream.js");
-      return streamClaudeCode(model, context, { ...streamOptions, assertAllowed });
+      return streamClaudeCode(model, context, {
+        ...streamOptions,
+        assertAllowed,
+        persistSession: options.persistSession,
+      });
     });
   return createProvider({
     id: CLAUDE_CODE_PROVIDER_ID,

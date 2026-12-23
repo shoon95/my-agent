@@ -37,6 +37,10 @@ jobs:
       - run: npm run test:flow
       - run: python3 -B tests/media.py
       - run: python3 -B tests/sources.py
+      - name: 본체 이미지 설치 스크립트 검사
+        run: |
+          python3 -c "import yaml" || { sudo apt-get update; sudo apt-get install -y --no-install-recommends python3-yaml; }
+          python3 -B tests/core_images.py
 
   mobile-auth:
     runs-on: ubuntu-24.04
@@ -61,11 +65,14 @@ jobs:
           pnpm exec vitest run --maxWorkers 3
           apps/mobile/lib/platform/build-config/app-config.test.ts
           apps/mobile/components/personal/ apps/mobile/lib/api/ apps/mobile/lib/computers/
-          apps/mobile/lib/meetings/ apps/mobile/lib/integrations/ packages/core/src/account/ packages/core/src/bots/bot-messages.test.ts
+          apps/mobile/lib/meetings/ apps/mobile/lib/integrations/ packages/core/src/account/ packages/core/src/bots/bot-messages.test.ts packages/core/src/bots/main-bot.test.ts
           apps/web/src/pages/auth/Auth.test.tsx apps/api/src/auth/first-account-link.test.ts
           apps/api/src/auth/actor-from-membership.test.ts apps/api/src/auth/identity-confirmation.test.ts
           apps/api/src/auth/security-audit.test.ts apps/api/src/auth/user-devices.test.ts
-      - name: 임시 DB에서 최초 계정과 일회용 링크 검사
+          packages/i18n/src/personal/personal-name.test.ts apps/web/src/lib/locale/i18n-activate.test.ts apps/web/server/vite-config.test.ts
+          packages/adapters/src/runs/turn/personal-context.test.ts packages/adapters/src/mcp/oauth/mcp-oauth-default-clients.test.ts
+          packages/adapters/src/runtime/pi/pi-runtime-transcript.test.ts
+      - name: 임시 DB에서 최초 계정, 일회용 링크, 개인 비서 자료 검사
         shell: bash
         run: |
           set -euo pipefail
@@ -86,3 +93,5 @@ jobs:
           export DATABASE_MIGRATION_URL="$DATABASE_URL" VERIFY_DATABASE=1
           pnpm --filter @rakazo/db migrate
           pnpm exec vitest run --maxWorkers 1 apps/api/src/auth/first-account.postgres.test.ts
+          pnpm exec vitest run --maxWorkers 1 apps/api/src/account/main-bot.postgres.test.ts packages/adapters/src/runs/turn/personal-context.postgres.test.ts
+          MCP_ALLOW_PRIVATE_ENDPOINT=true pnpm exec vitest run --maxWorkers 1 packages/testkit/src/runtime/personal-context.postgres.test.ts packages/testkit/src/runtime/outside-words-kept.postgres.test.ts

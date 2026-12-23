@@ -1,6 +1,6 @@
 import {
   BACKGROUND_HELPER_TRIGGER,
-  containsMeetingTranscript,
+  containsOutsideText,
   HELPER_RESULT_TRIGGER,
 } from "@rakazo/core";
 import { sitesInText, urlSite } from "@rakazo/core/egress";
@@ -172,13 +172,19 @@ export function taskPromptIsOutside(
   prompt: string,
 ): boolean {
   return (
-    containsMeetingTranscript(prompt) ||
+    containsOutsideText(prompt) ||
     !ownerStartedRun ||
     run.trigger === "routine" ||
     run.trigger === BACKGROUND_HELPER_TRIGGER ||
     run.trigger === HELPER_RESULT_TRIGGER
   );
 }
+
+const unquoted = (text: string) =>
+  text.replace(/\\(?:u[0-9a-f]{4}|(.))/g, (_, char = "n") => ("bfnrt".includes(char) ? " " : char));
+
+/** The text of a prompt whose notes are JSON quoted in JSON: `\\n` must not put an n before a name. */
+export const promptNotesText = (content: unknown) => unquoted(unquoted(outsideTextOf(content)));
 
 /** Adds newly read outside text to what a run keeps, dropping the oldest past the cap. */
 export function appendOutsideText(kept: string, content: unknown): string {

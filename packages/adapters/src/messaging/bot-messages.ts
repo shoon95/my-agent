@@ -32,7 +32,7 @@ import {
   withTransactionRetry,
 } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
-import { runLeaseFor } from "../runs/assembly/run-messages.js";
+import { relaysOutside, runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { findOpenRequestTo, requestBehindInitialFyi } from "./peer-request-history.js";
@@ -383,6 +383,7 @@ export async function messageBot(
           markUnread: options?.forceUnread === true,
           allowCancelledRun: returnFrom === "ended",
           lease: runLeaseFor(deps, run.id),
+          readOutside: relaysOutside(deps, run.id),
         });
         // The peer may have cleared its chat since sending the update that woke this run.
         const peerReply = proposedReplyTo
@@ -468,6 +469,7 @@ export async function messageBot(
           replyToMessageId,
           clientNonce: deliveryKey,
           markUnread,
+          readOutside: relaysOutside(deps, run.id),
         });
         let nextRunId: string | undefined;
         if (!stopUpdateLoop) {

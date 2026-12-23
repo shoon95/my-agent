@@ -278,7 +278,9 @@ describe("explicit group destinations", () => {
 
   it("posts only the supplied task in the selected group and queues its next stage there", async () => {
     const h = privateTurn();
-    const result = await handoffToGroupBot(h.deps as never, run, "group-1", {
+    // The next bot's turn learns from the message itself that this run had read outside content.
+    const runLease = { runId: run.id, readOutside: true };
+    const result = await handoffToGroupBot({ ...h.deps, runLease } as never, run, "group-1", {
       bot_id: "bot-b",
       message: "  Review the public plan  ",
     });
@@ -289,6 +291,7 @@ describe("explicit group destinations", () => {
         data: expect.objectContaining({
           threadId: "group-thread",
           runId: undefined,
+          toolHistory: JSON.stringify({ steps: [], readOutside: true }),
           blocks: [
             {
               kind: "handoff",

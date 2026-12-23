@@ -21,6 +21,7 @@
   "packages/adapters/src/providers/computer/boat/boat-workspace-archive.test.ts",
   "packages/adapters/src/providers/computer/createos/createos-sandbox.test.ts",
   "packages/adapters/src/providers/computer/local-vm/apple-container-sandbox.test.ts",
+  "packages/adapters/src/providers/cli-model/claude-code/unsaved-session.test.ts",
   "packages/adapters/src/runs/assembly/prompt-version.test.ts",
   "packages/adapters/src/runtime/acp/acp-runtime.test.ts",
   "packages/adapters/src/runtime/pi/tools/code-mode/code-mode.test.ts",

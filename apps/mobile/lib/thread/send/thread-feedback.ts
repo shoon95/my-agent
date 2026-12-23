@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type { AgentSkillCatalogEntry, RpcPath } from "@rakazo/contracts";
+import { withSharedText } from "@rakazo/contracts";
 import type { ComposerMention, resolveComposerSendPlan } from "@rakazo/core";
 import {
   abortableDelay,
@@ -12,7 +13,10 @@ import {
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RpcOptions, rpc } from "../../api/api";
+import type { ArtifactUploadTarget } from "../../artifacts/artifact-upload";
 import type { PickedAttachment } from "../../composer/pick-attachments";
+import { endedChatText, endSideChat, isMissingSideChat } from "../side-chat-end";
+import { noteSideChat, sideChatKind } from "../side-chat-kind";
 
 export type ComposerSnapshot = {
   promptText: string;
@@ -35,6 +39,8 @@ export function settleComposer(submitted: ComposerSnapshot, current: ComposerSna
 export type SendPayload = {
   originThreadKey: string;
   displayText: string;
+  /** Text shared from another app; `displayText` and `plan` hold only what the person wrote. */
+  sharedText?: string;
   replyPreview: string | null;
   sideThreadId?: string;
   initialBotTarget?: string;
@@ -74,15 +80,12 @@ export type SendAttempt = {
   imageHandling?: "file";
 };
 
-const UPLOAD_TIMEOUT_MS = 60_000;
-
 type SeedUploadedImagePreview = (
   target: { botId: string } | { groupId: string },
   artifactId: string,
   mimeType: string,
   source: {
-    previewUri?: string;
-    contentBase64?: string;
+    previewUri: string;
     size?: { width: number; height: number };
     expectedScope?: {
       apiBase: string;
@@ -92,10 +95,17 @@ type SeedUploadedImagePreview = (
   },
 ) => Promise<void>;
 
+type UploadAttachment = (
+  target: ArtifactUploadTarget,
+  attachment: PickedAttachment,
+  clientNonce: string,
+) => Promise<{ id: string }>;
+
 export async function deliverSend(
   payload: SendPayload,
   attempt: SendAttempt,
   request: typeof rpc,
+  upload: UploadAttachment,
   foregroundDevice?: Config["foregroundDevice"],
   seedImagePreview?: SeedUploadedImagePreview,
 ): Promise<number | undefined> {
@@ -117,30 +127,14 @@ export async function deliverSend(
   for (const [index, pending] of attachments.entries()) {
     let id = attempt.artifactIds.get(pending.id);
     if (!id) {
-      const artifact = await request(
-        "artifacts/create",
-        {
-          ...target,
-          name: pending.name,
-          mimeType: pending.mimeType,
-          contentBase64: pending.contentBase64,
-          clientNonce: `${attempt.clientNonce}:${index}`,
-        },
-        { timeoutMs: UPLOAD_TIMEOUT_MS },
-      );
-      id = artifact.id;
+      ({ id } = await upload(target, pending, `${attempt.clientNonce}:${index}`));
       attempt.artifactIds.set(pending.id, id);
     }
-    if (
-      seedImagePreview &&
-      pending.mimeType.startsWith("image/") &&
-      (pending.previewUri || pending.contentBase64)
-    ) {
+    if (seedImagePreview && pending.previewUri) {
       void bestEffort(
         "seed uploaded image preview",
         seedImagePreview(artifactTarget, id, pending.mimeType, {
           previewUri: pending.previewUri,
-          contentBase64: pending.contentBase64,
           size:
             pending.width && pending.height
               ? { width: pending.width, height: pending.height }
@@ -155,12 +149,14 @@ export async function deliverSend(
     }
     artifactIds.push(id);
   }
+  const { text, sharedFrom } = withSharedText(plan.trimmed, payload.sharedText);
   const message = {
     ...target,
     ...(payload.sideThreadId && { sideThreadId: payload.sideThreadId }),
     clientNonce: attempt.clientNonce,
     imageHandling: attempt.imageHandling ?? "confirm",
-    text: plan.trimmed || undefined,
+    text: text || undefined,
+    sharedFrom,
     mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
     artifactIds: artifactIds.length ? artifactIds : undefined,
     helperReply: reroutedToGroup ? undefined : payload.helperReply,
@@ -182,8 +178,8 @@ export async function deliverSend(
 
 export type OutboxScope = Pick<SendAttempt, "apiBase" | "spaceId" | "userId" | "cacheSession">;
 export type UnsentDisk = {
+  /** Copies the attachments' files and points the attempt at the copies; false when full. */
   admit(attempt: SendAttempt): boolean;
-  hydrate(attempt: SendAttempt): Promise<void>;
   forget(attempt: SendAttempt): void;
   save(attempts: SendAttempt[]): void;
   load(session: number, scope: OutboxScope): SendAttempt[];
@@ -196,6 +192,9 @@ type Config = {
     options: RpcOptions | undefined,
     spaceId: string | null,
   ): Promise<unknown>;
+  upload(
+    ...args: [...Parameters<UploadAttachment>, spaceId: string | null]
+  ): ReturnType<UploadAttachment>;
   scope(): OutboxScope | null;
   foregroundDevice?(): { nativeCalendarDeviceKey: string; nativeDeviceApps?: string[] } | undefined;
   seedImagePreview?: SeedUploadedImagePreview;
@@ -204,7 +203,8 @@ type Config = {
   passwordChanging(): boolean;
   disk: UnsentDisk;
   errorText(error: unknown): string;
-  notDelivered(attempt: SendAttempt): void;
+  /** `lostText`: 대화가 끝났고 그 화면도 없어, 이 글을 돌려줄 다른 자리가 없다. */
+  notDelivered(attempt: SendAttempt, lostText?: string): void;
 };
 let config: Config | undefined;
 let unsentSends: SendAttempt[] = [];
@@ -212,13 +212,42 @@ let sessionCount = 0;
 let restored = false;
 let diskReadable = true;
 const memoryOnly = new WeakSet<SendAttempt>();
-/** Memory-only sends whose files were already written; the next save lists them again. */
-const writtenFiles = new WeakSet<SendAttempt>();
+/** Attachments on disk of memory-only sends; the next save lists them again. */
+const writtenFiles = new WeakMap<SendAttempt, PickedAttachment[]>();
 /** Memory-only sends that may have files no index lists: a failed admission or deletion left them. */
 const unlistedFiles = new WeakSet<SendAttempt>();
 /** True when the next index save lists the send: it was never memory-only, or its files are written. */
 function isListed(attempt: SendAttempt) {
   return !memoryOnly.has(attempt) || writtenFiles.has(attempt);
+}
+/** 임시 대화이거나 아직 모르는 곁가지의 글은 보낼 때까지 메모리에만 둔다. */
+function staysInMemory({ sideThreadId }: SendPayload) {
+  return sideThreadId !== undefined && sideChatKind(sideThreadId) !== "ordinary";
+}
+/**
+ * 이 글을 받을 곁가지가 끝났으면 그 id. 보내기의 404는 연결이 끊긴 커넥터를 부른 글에도 오므로,
+ * 대화가 정말 없는지 따로 묻는다.
+ */
+async function endedSideChat({ payload, spaceId }: SendAttempt, error: unknown) {
+  const { botTarget: botId, sideThreadId } = payload;
+  if (!isMissingSideChat(sideThreadId, error)) return undefined;
+  return config!.request("threads/head", { botId, sideThreadId }, undefined, spaceId).then(
+    () => undefined,
+    (reason) => (isMissingSideChat(sideThreadId, reason) ? sideThreadId : undefined),
+  );
+}
+/**
+ * 끝난 대화의 글을 화면이 없으면 창으로 돌려준다. 화면이 있으면 끝난 화면이 돌려준다. 안드로이드는
+ * 새 창이 앞 창을 닫으므로, 보내기가 멈춘 뒤 한 번에 모은다.
+ */
+function returnLostSends(ended: Set<string>) {
+  const lost = waiting().filter(
+    ({ payload }) => ended.has(payload.sideThreadId ?? "") && !screens.has(payload.originThreadKey),
+  );
+  if (!lost[0]) return;
+  for (const attempt of lost) remove(attempt);
+  const texts = lost.map((attempt) => attempt.payload.displayText);
+  config!.notDelivered(lost[0], texts.join("\n\n"));
 }
 let running: Promise<void> | undefined;
 let rateLimitWait: { controller: AbortController; force: boolean } | undefined;
@@ -278,40 +307,21 @@ function finishPendingClear() {
   }
   return !clearPending;
 }
-/**
- * Admission clears the attachment bytes on the attempt it writes. Handing it a copy with
- * detached attachments writes the same files while the objects a running delivery captured
- * keep their bytes; nothing holds the copy once admission returns.
- */
-function detachedForAdmission(attempt: SendAttempt): SendAttempt {
-  return {
-    ...attempt,
-    payload: {
-      ...attempt.payload,
-      attachments: attempt.payload.attachments.map((attachment) => ({ ...attachment })),
-    },
-  };
-}
-
-/** Admits a detached copy; the live attachments take its file previews but keep their bytes. */
+/** Admits a copy: the live send keeps the picked files until the index lists the written ones. */
 function admitCopy(attempt: SendAttempt) {
-  const copy = detachedForAdmission(attempt);
-  if (!config!.disk.admit(copy)) return false;
-  copy.payload.attachments.forEach((admitted, index) => {
-    attempt.payload.attachments[index]!.previewUri = admitted.previewUri;
-  });
-  return true;
+  const copy = { ...attempt, payload: { ...attempt.payload } };
+  return config!.disk.admit(copy) ? copy.payload.attachments : undefined;
 }
 
 /** Admits a memory-only send again, first deleting files no index lists if they block it. */
 function admitAgain(attempt: SendAttempt, attempts: SendAttempt[]) {
-  if (admitCopy(attempt)) return true;
-  if (!unlistedFiles.has(attempt)) return false;
+  const written = admitCopy(attempt);
+  if (written || !unlistedFiles.has(attempt)) return written;
   // The folder belongs to another send with this nonce whose files are listed or written.
   const owned = [...attempts, ...unsentSends].some(
     (other) => other !== attempt && other.clientNonce === attempt.clientNonce && isListed(other),
   );
-  if (owned) return false;
+  if (owned) return undefined;
   config!.disk.forget(attempt);
   return admitCopy(attempt);
 }
@@ -321,34 +331,36 @@ function save(attempts: SendAttempt[]) {
   return tryDisk(() => {
     if (!finishPendingClear() || !diskReadable) return false;
     // A write error left these in memory only. Ones whose files were written join this index
-    // directly; the others admit again on a detached copy, and a successful admission is
-    // recorded at once, so a later save lists it rather than re-admitting over its own
-    // files. What still cannot reach disk waits for a later save without blocking the others.
+    // directly; the others admit again, and a successful admission is recorded at once, so a
+    // later save lists it rather than re-admitting over its own files. What still cannot reach
+    // disk waits for a later save without blocking the others.
     for (const attempt of attempts) {
-      if (isListed(attempt)) continue;
-      const admitted = tryDisk(() => admitAgain(attempt, attempts), undefined);
-      if (admitted) {
-        writtenFiles.add(attempt);
-        unlistedFiles.delete(attempt);
-      } else if (admitted === undefined) unlistedFiles.add(attempt);
+      if (isListed(attempt) || staysInMemory(attempt.payload)) continue;
+      const answered = tryDisk(() => {
+        const written = admitAgain(attempt, attempts);
+        if (written) {
+          writtenFiles.set(attempt, written);
+          unlistedFiles.delete(attempt);
+        }
+        return true;
+      }, false);
+      if (!answered) unlistedFiles.add(attempt);
     }
     const listed = attempts.filter(isListed);
     config!.disk.save(listed);
-    // Only now does the index on disk list them; until it does, memory stays their only copy.
-    // A running delivery keeps the bytes it captured until it finishes; the rest read from disk.
+    // Only now does the index on disk list them, so the written files are theirs to use.
     for (const attempt of listed) {
       if (!memoryOnly.has(attempt)) continue;
+      attempt.payload.attachments = writtenFiles.get(attempt)!;
       memoryOnly.delete(attempt);
       writtenFiles.delete(attempt);
       removed.delete(attempt);
-      if (attempt.state !== "pending")
-        for (const attachment of attempt.payload.attachments) attachment.contentBase64 = "";
     }
     for (const attempt of removed) {
       removed.delete(attempt);
       if (listed.some((a) => a.clientNonce === attempt.clientNonce)) continue;
       config!.disk.forget(attempt);
-      // Sent again, it keeps its bytes in memory until a new admission and index save succeed.
+      // Sent again, it uses the picked files until a new admission and index save succeed.
       writtenFiles.delete(attempt);
       unlistedFiles.add(attempt);
     }
@@ -385,6 +397,10 @@ function remove(attempt: SendAttempt) {
   removed.add(attempt);
   changed();
 }
+/** 보통 곁가지로 확인됐으니, 메모리에만 두었던 글을 적는다. */
+export function saveUnsentSends() {
+  if (unsentSends.some((attempt) => !isListed(attempt))) changed();
+}
 export function configureUnsentSends(next: Config) {
   config = next;
 }
@@ -401,6 +417,8 @@ export function restoreUnsentSends() {
       return loaded;
     }, undefined) ?? [];
   for (const attempt of unsentSends) {
+    // 임시 대화의 글은 폰에 적지 않으므로, 적혀 있던 것은 보통 곁가지의 글이다.
+    if (attempt.payload.sideThreadId) noteSideChat({ id: attempt.payload.sideThreadId });
     if (attempt.state === "refused" && isModelRequiredSendError(attempt.error))
       attempt.state = "failed";
   }
@@ -467,6 +485,7 @@ export function sendWaitingMessages(force = false): Promise<void> {
   }
   const task = (async () => {
     let nextForce = force;
+    const ended = new Set<string>();
     for (;;) {
       let allowUnreachable = nextForce;
       while (config && (allowUnreachable || config.serverReachable())) {
@@ -483,11 +502,15 @@ export function sendWaitingMessages(force = false): Promise<void> {
             if (!inScope(attempt)) throw new Error("Session changed");
             return config!.request(proc, body, options, attempt.spaceId);
           }) as typeof rpc;
-          if (!memoryOnly.has(attempt)) await config.disk.hydrate(attempt);
+          const upload: UploadAttachment = async (...args) => {
+            if (!inScope(attempt)) throw new Error("Session changed");
+            return config!.upload(...args, attempt.spaceId);
+          };
           const seq = await deliverSend(
             attempt.payload,
             attempt,
             request,
+            upload,
             config.foregroundDevice,
             config.seedImagePreview,
           );
@@ -507,6 +530,7 @@ export function sendWaitingMessages(force = false): Promise<void> {
             remove(attempt);
           else changed();
         } catch (error) {
+          const endedChat = stale() ? undefined : await endedSideChat(attempt, error);
           if (stale()) {
             requeue(attempt);
             continue;
@@ -536,15 +560,20 @@ export function sendWaitingMessages(force = false): Promise<void> {
                 : "failed";
           attempt.imageConfirmation = isImageInputConfirmation(error);
           attempt.error = config.errorText(error);
+          // 줄을 선 글도 함께 거절해야 보낸 차례대로 한 번에 돌려준다.
+          for (const each of endedChat ? waiting() : []) {
+            if (each.payload.sideThreadId === endedChat)
+              Object.assign(each, { state: "refused", error: endedChatText() });
+          }
           changed();
           if (attempt.state === "queued") break;
-          if (!attempt.retry) config.notDelivered(attempt);
-        } finally {
-          if (!memoryOnly.has(attempt))
-            for (const attachment of attempt.payload.attachments) attachment.contentBase64 = "";
+          if (endedChat) {
+            ended.add(endedChat);
+            endSideChat(endedChat, "elsewhere", screens.has(attempt.payload.originThreadKey));
+          } else if (!attempt.retry) config.notDelivered(attempt);
         }
       }
-      if (pendingForce === null) return;
+      if (pendingForce === null) return returnLostSends(ended);
       nextForce = pendingForce;
       pendingForce = null;
     }
@@ -615,14 +644,14 @@ export function useThreadFeedback(
       // Files left by a removal whose save failed still count against the disk budget.
       if (removed.size) save(waiting());
       const attempt: SendAttempt = {
-        payload: { ...payload, attachments: payload.attachments.map((a) => ({ ...a })) },
+        payload: { ...payload },
         clientNonce: newNonce(),
         artifactIds: new Map(),
         state: "queued",
         session: sessionCount,
         ...scope,
       };
-      const canPersist = finishPendingClear() && diskReadable;
+      const canPersist = !staysInMemory(payload) && finishPendingClear() && diskReadable;
       const admitted = canPersist
         ? tryDisk(() => config!.disk.admit(attempt), undefined)
         : undefined;
@@ -632,14 +661,10 @@ export function useThreadFeedback(
         // A failed move may have committed; forget files only after a later index omits them.
         removed.add(attempt);
         memoryOnly.add(attempt);
-        if (admitted === true) writtenFiles.add(attempt);
+        if (admitted === true) writtenFiles.set(attempt, attempt.payload.attachments);
         else unlistedFiles.add(attempt);
-        // Bytes come back from the composer; written files keep their previews.
-        attempt.payload.attachments = payload.attachments.map((a, index) =>
-          admitted
-            ? { ...a, previewUri: attempt.payload.attachments[index]!.previewUri }
-            : { ...a },
-        );
+        // Until an index lists the written files, a cleanup may delete them: use the picked ones.
+        attempt.payload.attachments = payload.attachments;
       }
       return attempt;
     },
@@ -655,8 +680,11 @@ export function useThreadFeedback(
       await sendWaitingMessages(force);
       return inScope(attempt) && attempt.acceptedSeq !== undefined;
     },
+    /** 이미 빠진 글이면 `false`다. */
     discard(attempt: SendAttempt) {
+      const listed = unsentSends.includes(attempt);
       if (attempt.state !== "pending") remove(attempt);
+      return listed;
     },
   };
 }

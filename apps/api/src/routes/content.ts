@@ -17,6 +17,7 @@ import {
 } from "@rakazo/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import { exportBotManifest } from "../bots/bot-export.js";
+import { assertUploadChat } from "../content/artifact-audience.js";
 import { markUpArtifact } from "../content/artifact-markup.js";
 import {
   createOwnedArtifact,
@@ -28,7 +29,8 @@ import {
   listSpaceArtifacts,
 } from "../content/artifacts.js";
 import { querySpaceSearch } from "../content/search.js";
-import { assertShownThread } from "../threads/chat-moved.js";
+import { answerApprovals } from "../threads/approvals-together.js";
+import { listPendingApprovals } from "../threads/pending-approvals.js";
 import { listSpaceRuns } from "../threads/runs.js";
 import type { RouterContext } from "./context.js";
 
@@ -73,7 +75,7 @@ export function contentRoutes(ctx: RouterContext) {
           : await groupRepos.getGroupTarget(context.actor, input.groupId!);
         const botId = "members" in target ? target.members[0]?.bot.id : target.id;
         if (!botId) throw new IsolationError();
-        assertShownThread({ threadId: target.thread?.id ?? "" }, input.expectedThreadId);
+        await assertUploadChat(deps.prisma, context.actor, { ...input, botId }, target.thread?.id);
         try {
           return await createOwnedArtifact(
             { ...deps, maxUploadSizeBytes: attachmentMaxBytes(deps.env) },
@@ -115,7 +117,7 @@ export function contentRoutes(ctx: RouterContext) {
           : await groupRepos.getGroupTarget(context.actor, input.groupId!);
         const botId = "members" in target ? target.members[0]?.bot.id : target.id;
         if (!botId) throw new IsolationError();
-        assertShownThread({ threadId: target.thread?.id ?? "" }, input.expectedThreadId);
+        await assertUploadChat(deps.prisma, context.actor, { ...input, botId }, target.thread?.id);
         return markUpArtifact(
           {
             ...deps,
@@ -324,6 +326,13 @@ export function contentRoutes(ctx: RouterContext) {
           input.status,
           input.chats,
         ),
+        quietHours: context.quietHours ?? null,
+      })),
+      approvals: authed.runs.approvals.handler(({ context }) =>
+        listPendingApprovals(deps, context.actor),
+      ),
+      answerApprovals: authed.runs.answerApprovals.handler(async ({ context, input }) => ({
+        results: await answerApprovals(deps, context.actor, input),
       })),
     },
   };

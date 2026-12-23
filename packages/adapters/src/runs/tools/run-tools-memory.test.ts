@@ -111,7 +111,8 @@ describe("deleting a shared memory document", () => {
       read: vi.fn(async () => ({ documents })),
       remove: vi.fn(async () => ({ removed })),
     };
-    const ctx = { context: { spaceId: "space-1" }, deps: { memory } };
+    const from = { runId: "run-1", thread: { id: "thread-1" } };
+    const ctx = { ...from, context: { spaceId: "space-1" }, deps: { memory } };
     const result = memoryTools.delete_shared_memory!(
       ctx as never,
       { args: { path }, finish: (value: unknown) => value } as never,
@@ -127,7 +128,12 @@ describe("deleting a shared memory document", () => {
       { spaceId: "space-1" },
     );
     expect(memory.remove).toHaveBeenCalledWith(
-      { id: "doc-1", scope: "user", path: "team.md" },
+      {
+        id: "doc-1",
+        scope: "user",
+        path: "team.md",
+        source: { kind: "run", runId: "run-1", threadId: "thread-1" },
+      },
       { spaceId: "space-1" },
     );
   });
@@ -275,6 +281,108 @@ describe("remembering in another private memory document", () => {
       { args: { content: "Near 73" }, finish: (v: unknown) => v } as never,
     );
     expect(save).not.toHaveBeenCalled();
+  });
+
+  const save = (
+    args: Record<string, unknown>,
+    thread: { temporaryUntil: Date | null } | null = { temporaryUntil: null },
+  ) => {
+    const saveSemantic = vi.fn(async () => ({ ok: true }));
+    const forget = vi.fn(async () => ({ ok: true }));
+    const ctx = {
+      secrets: [],
+      bot: { id: "bot-1" },
+      thread: { id: "thread-1" },
+      deps: { prisma: { thread: { findUnique: async () => thread } } },
+      memory: { semantic: { save: saveSemantic, forget } },
+    } as never;
+    const call = { args, finish: (value: unknown) => value } as never;
+    const result = memoryTools.save_memory!(ctx, call);
+    return { saveSemantic, result, forget, forgotten: () => memoryTools.forget_memory!(ctx, call) };
+  };
+  /** An answer the bot can act on, without the value it is about. */
+  const expectRefusal = async (result: unknown, value: string) => {
+    const answer = (await result) as { error?: string };
+    expect(answer.error).toMatch(/^Nothing was saved\. /);
+    expect(JSON.stringify(answer)).not.toContain(value);
+  };
+
+  it.each([
+    ["임시 대화", { temporaryUntil: new Date() }],
+    ["이미 지운 대화", null],
+  ])("%s에서 나온 말은 바깥 기억 서비스에 보내지 않는다", async (_name, thread) => {
+    const { saveSemantic, result, forget, forgotten } = save(
+      { content: "매운 음식을 못 먹는다" },
+      thread,
+    );
+    await expect(result).rejects.toThrow("temporary chat");
+    await expect(forgotten()).rejects.toThrow("temporary chat");
+    expect(saveSemantic).not.toHaveBeenCalled();
+    expect(forget).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["M12345678", "딸 여권번호는 M12345678"],
+    ["M123A4567", "Passport M123A4567, expires 2031"],
+    ["4111 1111 1111 1111", "Pays with card 4111 1111 1111 1111"],
+    ["11-22-333333-44", "운전면허 11-22-333333-44"],
+    ["110-123-456789", "월급 계좌: 신한은행 110-123-456789"],
+  ])("keeps %s only when the user asked for it", async (value, content) => {
+    const unasked = remember({ operations: [{ action: "add", content }] }, []);
+    await expectRefusal(unasked.result, value);
+    expect(unasked.memory.commit).not.toHaveBeenCalled();
+    const unaskedSave = save({ content });
+    await expectRefusal(unaskedSave.result, value);
+    expect(unaskedSave.saveSemantic).not.toHaveBeenCalled();
+
+    const asked = remember({ operations: [{ action: "add", content, asked: true }] }, []);
+    await expect(asked.result).resolves.toEqual({ ok: true });
+    expect(asked.memory.commit).toHaveBeenCalledWith(
+      expect.objectContaining({ content: expect.stringContaining(value) }),
+      {},
+    );
+    const askedSave = save({ content, asked: true });
+    await expect(askedSave.result).resolves.toEqual({ ok: true });
+    expect(askedSave.saveSemantic).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["2580*", "현관 비밀번호: 2580*"],
+    ["Lantern-2290", "Home Wi-Fi password is Lantern-2290"],
+    ["000101-3000008", "주민번호 000101-3000008"],
+    ["9f8e7d6c5b4a39281706", "API key: 9f8e7d6c5b4a39281706"],
+  ])("never keeps %s, and points to the Vault", async (value, content) => {
+    const { memory, result } = remember(
+      {
+        operations: [
+          { action: "add", content: "Moved to Pangyo" },
+          { action: "add", content, asked: true },
+        ],
+      },
+      [],
+    );
+    await expectRefusal(result, value);
+    expect(((await result) as { error: string }).error).toContain("request_secret");
+    expect(memory.commit).not.toHaveBeenCalled();
+    const { saveSemantic, result: saved } = save({ content, asked: true });
+    await expectRefusal(saved, value);
+    expect(saveSemantic).not.toHaveBeenCalled();
+  });
+
+  it("still edits an entry whose number was saved before", async () => {
+    const saved = "여권번호 M12345678, 만료 2027\n현관 비밀번호: ab&<12>cd\n";
+    const { memory, result } = remember(
+      {
+        operations: [
+          { action: "replace", old_text: "만료 2027", content: "여권번호 M12345678, 만료 2031" },
+          // As the bot reads it: what it is shown is escaped.
+          { action: "replace", old_text: "현관", content: "집 현관 비밀번호: ab&amp;&lt;12&gt;cd" },
+        ],
+      },
+      [{ path: "MEMORY.md", content: saved, revision: 1 }],
+    );
+    await expect(result).resolves.toEqual({ ok: true });
+    expect(memory.commit).toHaveBeenCalledOnce();
   });
 
   it("edits one entry and leaves the rest of the document", async () => {
@@ -523,8 +631,7 @@ describe("remembering in another private memory document", () => {
         path: "MEMORY.md",
         content: "# Team\nInvoices go to Dana. (saved 2026-03-06)\n",
         expectedRevision: 2,
-        sourceRunId: "run-1",
-        sourceThreadId: "thread-1",
+        source: { kind: "run", runId: "run-1", threadId: "thread-1" },
       },
       {},
     );
@@ -711,6 +818,7 @@ describe("suggesting a team learning from a private chat", () => {
           $transaction: async (work: (tx: unknown) => unknown) =>
             work({
               $queryRaw: vi.fn(async () => []),
+              thread: { findUnique: async () => ({ temporaryUntil: null }) },
               memorySuggestion: { findMany: vi.fn(async () => options.pending ?? []), create },
             }),
         },
@@ -823,6 +931,7 @@ describe("semantic memory answers", () => {
     bot: { id: "bot-1" },
     thread: { id: "thread-1", historyCompactedUpToSeq: null },
     context: {},
+    deps: {},
     state: {},
     memory: { semantic, scope: "isolated" },
   });

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useContext } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { MobileMessage } from "../../lib/api/mobile-types";
-import { blockText } from "../../lib/api/mobile-types";
+import { splitSharedText } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import {
   mentionedBots,
@@ -41,10 +41,10 @@ export function MessageTextCard({
 }) {
   const colorScheme = useResolvedAppearance();
   const tokens = withUserBubble(mobileTokens(), userBubble);
-  const contentText = blockText(message);
+  const { text: contentText, sharedText } = splitSharedText(message);
   const { t } = useLingui();
   const userMentions = useContext(UserMentionsContext);
-  if (!contentText && !quoteLines) return null;
+  if (!contentText && !sharedText && !quoteLines) return null;
   // Offer mentioned bots alongside message actions on the element that reads the caption.
   const bots =
     message.role === "user" && userMentions
@@ -68,16 +68,19 @@ export function MessageTextCard({
       else actionProps.onAccessibilityAction?.(event);
     },
   };
-  const caption = contentText ? (
-    <MessageCaption
-      role={message.role}
-      received={!outgoing}
-      text={contentText}
-      tokens={tokens}
-      colorScheme={colorScheme}
-      streaming={message.id.startsWith("progress:")}
-    />
-  ) : null;
+  const caption =
+    contentText || sharedText ? (
+      <MessageCaption
+        role={message.role}
+        received={!outgoing}
+        text={contentText}
+        sharedText={sharedText}
+        sentAt={message.createdAt}
+        tokens={tokens}
+        colorScheme={colorScheme}
+        streaming={message.id.startsWith("progress:")}
+      />
+    ) : null;
   // Keep the quote buttons independently focusable. Each also carries the message actions.
   const Surface = surfaceGestures ? View : Pressable;
   return (

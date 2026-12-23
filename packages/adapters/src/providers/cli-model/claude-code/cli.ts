@@ -1,5 +1,9 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import {
+  TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR,
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+} from "@rakazo/core";
 import { cliEnv, stopProcessTree } from "../../../cli-models/cli-process.js";
 
 /**
@@ -18,6 +22,11 @@ export const CLAUDE_CODE_MIN_VERSION = "2.1.280";
  * RAKAZO_CLAUDE_CODE_SETUP_TOKEN=1 for a server whose CLI cannot sign in interactively.
  */
 const OPT_IN_TOKEN_NAME = "CLAUDE_CODE_OAUTH_TOKEN";
+
+/** 서버 주인이 켠 setup token. 있으면 CLI는 요청마다 새로 만든 빈 설정 폴더로 돈다. */
+export function claudeCodeSetupToken(source: NodeJS.ProcessEnv = process.env): string | undefined {
+  return source.RAKAZO_CLAUDE_CODE_SETUP_TOKEN === "1" ? source[OPT_IN_TOKEN_NAME] : undefined;
+}
 
 /**
  * Documented CLI settings. Rakazo owns the conversation, its compaction, memory and instructions,
@@ -44,8 +53,7 @@ export function claudeCodeEnv(
 ): Record<string, string> {
   // Set only by an operator who keeps the CLI's sign-in somewhere other than its default.
   const env = cliEnv(source, ["CLAUDE_CONFIG_DIR"]);
-  const token =
-    source.RAKAZO_CLAUDE_CODE_SETUP_TOKEN === "1" ? source[OPT_IN_TOKEN_NAME] : undefined;
+  const token = claudeCodeSetupToken(source);
   if (!token) return { ...env, ...BRIDGE_ENV, ...extra };
   // The token needs no stored profile, and the CLI tells the model the profile's email, so each
   // turn gets a new config dir with none.
@@ -53,6 +61,24 @@ export function claudeCodeEnv(
     ? { CLAUDE_CONFIG_DIR: emptyConfigDir() }
     : {};
   return { ...env, [OPT_IN_TOKEN_NAME]: token, ...config, ...BRIDGE_ENV, ...extra };
+}
+
+/** CLI가 대화를 세션 파일에 저장하지 않게 하는 옵션. */
+export const UNSAVED_SESSION_FLAG = "--no-session-persistence";
+
+/**
+ * 대화를 남기지 않는 요청에만 더하는 설정. 입력 기록, 통계, 오류 보고를 끄고, 캐시와 임시 파일은
+ * 요청이 끝나면 통째로 지우는 `folder`에 두게 한다.
+ */
+export function unsavedSessionEnv(folder: string): Record<string, string> {
+  return {
+    CLAUDE_CODE_SKIP_PROMPT_HISTORY: "1",
+    DISABLE_TELEMETRY: "1",
+    DISABLE_ERROR_REPORTING: "1",
+    CLAUDE_CODE_TMPDIR: folder,
+    TMPDIR: folder,
+    XDG_CACHE_HOME: folder,
+  };
 }
 
 export interface ClaudeCodeProcess {
@@ -242,4 +268,19 @@ export async function checkClaudeCode(cwd: string, signal?: AbortSignal): Promis
   }
   if (loggedIn === false) throw new Error(CLAUDE_CODE_SIGNED_OUT_ERROR);
   if (loggedIn === true && installed) ready.set(key, Date.now());
+}
+
+/**
+ * 이 CLI로 대화를 남기지 않고 답할 수 있는지 본다. 옵션을 모르는 옛 CLI이거나 확인하지 못하면
+ * 대화를 보내기 전에 거절한다.
+ */
+export async function checkUnsavedSessions(cwd: string, signal?: AbortSignal): Promise<void> {
+  if (!claudeCodeSetupToken()) throw new Error(TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR);
+  const key = `${UNSAVED_SESSION_FLAG} ${JSON.stringify(claudeCodeEnv())}`;
+  const checkedAt = ready.get(key);
+  if (checkedAt !== undefined && Date.now() - checkedAt < READY_CACHE_MS) return;
+  const help = await capture(["--help"], cwd, signal);
+  if (!help.stdout.includes(UNSAVED_SESSION_FLAG))
+    throw new Error(TEMPORARY_CHAT_CLAUDE_CODE_OLD_ERROR);
+  ready.set(key, Date.now());
 }

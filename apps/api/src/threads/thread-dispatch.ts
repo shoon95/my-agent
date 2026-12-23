@@ -33,18 +33,20 @@ import {
   pointSourceBlocks,
   pointSourceNote,
   QUEUE_HOLDING_RUN_STATUSES,
-  runReadsThreadHistory,
+  sharedTextNote,
 } from "@rakazo/core";
 import { messageReplyPreview } from "@rakazo/core/message-quote";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   answerWaitingRunWithTextInTransaction,
   appendEventInTransaction,
+  chatTurnTrigger,
   clearEndedRunState,
   createThreadMessageInTransaction,
   eligibleWaitingTextAnswer,
   findTextAnswerableAsks,
   IsolationError,
+  isTemporaryChat,
   loadMessageAuthor,
   retireWaitingQuestionInTransaction,
   runHoldsChat,
@@ -71,7 +73,11 @@ import {
   sendRunClientNonce,
 } from "./send-receipt.js";
 import type { ImageAdmissionRun } from "./thread-image-admission.js";
-import { assertThreadImageInput, sendAttachmentBlocks } from "./thread-image-admission.js";
+import {
+  answerSteersRun,
+  assertThreadImageInput,
+  sendAttachmentBlocks,
+} from "./thread-image-admission.js";
 
 import type { MentionTargetInput, ThreadTarget } from "./thread-target.js";
 import {
@@ -82,31 +88,20 @@ import {
 } from "./thread-target.js";
 
 const STEERABLE_RUN_STATUSES = new Set<string>(QUEUE_HOLDING_RUN_STATUSES);
-/**
- * An answer steers the waiting run it resumes when the model must see its image, or when the run
- * reads no thread history and would otherwise never get the attachment.
- */
-function answerSteersRun(
-  run: { trigger?: string | null },
-  attachments: MessageBlock[],
-  imageHandling: "confirm" | "file" | undefined,
-) {
-  return (
-    (imageHandling === "confirm" && attachments.some((block) => block.kind === "image")) ||
-    (attachments.length > 0 && !runReadsThreadHistory(run.trigger))
-  );
-}
+
+type ChatTurn = Parameters<typeof chatTurnTrigger>[0] & { status: string };
 
 /** Background work holds pending steering; paused cards never hold the queue. */
-function steersUserMessage(run: { status: string; trigger?: string | null }) {
-  return STEERABLE_RUN_STATUSES.has(run.status) && isConversationalRun(run.trigger);
+function steersUserMessage(run: ChatTurn) {
+  return STEERABLE_RUN_STATUSES.has(run.status) && isConversationalRun(chatTurnTrigger(run));
+}
+
+function bypassesTakeoverWait(run: ChatTurn, steerable?: boolean) {
+  return messageBypassesTakeoverWait({ ...run, trigger: chatTurnTrigger(run) }, steerable);
 }
 
 /** A run acts with its sender's accounts, so only that person's messages may steer it. */
-function steersMessageFrom(
-  run: { status: string; trigger?: string | null; userId: string },
-  actor: Actor,
-) {
+function steersMessageFrom(run: ChatTurn & { userId: string }, actor: Actor) {
   return steersUserMessage(run) && run.userId === actor.userId;
 }
 
@@ -186,7 +181,7 @@ async function assertImageRecipients(
   attachmentBlocks: MessageBlock[],
   recipient: {
     botId: string;
-    runs: Array<ImageAdmissionRun & { id: string; userId: string }>;
+    runs: Array<ImageAdmissionRun & ChatTurn & { id: string; userId: string }>;
     imageAdmission: Parameters<typeof assertThreadImageInput>[5];
     /** The quote the send resolved, so image admission picks the run the text itself answers. */
     replyToMessageId?: string;
@@ -219,7 +214,7 @@ async function assertImageRecipients(
       actor,
       botId,
       attachmentBlocks,
-      run && (isConversationalRun(run.trigger) || run.status === "waiting_input") ? run : undefined,
+      run && (steersUserMessage(run) || run.status === "waiting_input") ? run : undefined,
       recipient.imageAdmission,
     );
   }
@@ -239,7 +234,9 @@ export async function sendThreadMessage(
   actor: Actor,
   target: ThreadTarget,
   input: {
+    /** What the person wrote themselves; what they shared from another app is `sharedText`. */
     text?: string;
+    sharedText?: string;
     meetingTranscript?: string;
     artifactIds?: string[];
     imageHandling?: "confirm" | "file";
@@ -285,7 +282,11 @@ export async function sendThreadMessage(
 
   const sourceBlocks = input.pointSources?.length ? pointSourceBlocks(input.pointSources) : [];
   if (sourceBlocks.length && target.kind !== "bot") throw new PointSourcesNeedPrivateChatError();
+  // 파일에는 어느 대화의 것인지 적는 칸이 없어, 임시 대화와 함께 지울 수 없다.
+  if (target.kind === "bot" && input.artifactIds?.length && isTemporaryChat(target.bot.thread))
+    throw new ClientError("BAD_REQUEST", "Temporary chats don't take files.");
 
+  const shared = input.sharedText && sharedTextNote(input.sharedText);
   // The person's words as saved: with picked quotes, their comments lead the text.
   let text = input.text;
   const commit = () =>
@@ -300,7 +301,7 @@ export async function sendThreadMessage(
             target.threadId,
             input.replyQuotes,
             input.text,
-            Boolean(input.artifactIds?.length || sourceBlocks.length),
+            Boolean(input.artifactIds?.length || sourceBlocks.length || input.sharedText),
           )
         : undefined;
       const replyToMessageIdInput = picked
@@ -447,6 +448,7 @@ export async function sendThreadMessage(
             modelPinned: true,
             thinkingLevel: true,
             routine: { select: { inChat: true } },
+            sourceMessage: { select: { clientNonce: true } },
           },
         });
         if (input.imageHandling === "confirm") {
@@ -462,6 +464,7 @@ export async function sendThreadMessage(
           ...buildUserMessageBlocks(
             text,
             sendAttachmentBlocks(attachmentBlocks, artifacts, input.imageHandling),
+            input.sharedText,
           ),
         ];
         const message = await createThreadMessageInTransaction(tx, {
@@ -516,7 +519,7 @@ export async function sendThreadMessage(
           if (!primary) throw new IsolationError();
           await tx.message.update({ where: { id: message.id }, data: { runId: primary.id } });
           const steered = answered.filter((run) =>
-            answerSteersRun(run, [...sourceBlocks, ...attachmentBlocks], input.imageHandling),
+            answerSteersRun(run, blocks, input.imageHandling),
           );
           for (const run of steered) {
             await tx.steeringMessage.create({
@@ -555,7 +558,7 @@ export async function sendThreadMessage(
           : activeRuns.filter(
               (run) =>
                 QUEUE_HOLDING_RUN_STATUSES.some((status) => status === run.status) &&
-                !messageBypassesTakeoverWait(run, !input.meetingTranscript) &&
+                !bypassesTakeoverWait(run, !input.meetingTranscript) &&
                 runHoldsChat(run),
             );
         const active =
@@ -609,7 +612,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             userId: actor.userId,
             prompt: buildSendPrompt(
-              [...sourceBlocks.map(pointSourceNote), picked ? picked.ownText : input.text]
+              [...sourceBlocks.map(pointSourceNote), picked ? picked.ownText : input.text, shared]
                 .filter(Boolean)
                 .join("\n\n"),
               artifacts,
@@ -696,6 +699,7 @@ export async function sendThreadMessage(
           modelId: true,
           modelPinned: true,
           routine: { select: { inChat: true } },
+          sourceMessage: { select: { clientNonce: true } },
           thinkingLevel: true,
           updatedAt: true,
         },
@@ -730,6 +734,7 @@ export async function sendThreadMessage(
       const blocks = buildUserMessageBlocks(
         text,
         sendAttachmentBlocks(attachmentBlocks, artifacts, input.imageHandling),
+        input.sharedText,
       );
       const message = await createThreadMessageInTransaction(tx, {
         threadId: target.threadId,
@@ -820,7 +825,7 @@ export async function sendThreadMessage(
         }
         if (
           !STEERABLE_RUN_STATUSES.has(run.status) ||
-          messageBypassesTakeoverWait(run) ||
+          bypassesTakeoverWait(run) ||
           !runHoldsChat(run)
         )
           continue;
@@ -833,13 +838,13 @@ export async function sendThreadMessage(
         botId: string;
         status: string;
         userId: string;
-        trigger?: string | null;
+        trigger: string;
       }> = [];
       for (const botId of targetBotIds) {
         const answered = answeredByBotId.get(botId);
         if (answered) {
           const steered = answered.filter((run) =>
-            answerSteersRun(run, attachmentBlocks, input.imageHandling),
+            answerSteersRun(run, blocks, input.imageHandling),
           );
           for (const run of steered) {
             await tx.steeringMessage.create({
@@ -878,7 +883,7 @@ export async function sendThreadMessage(
             threadId: target.threadId,
             userId: actor.userId,
             prompt: buildSendPrompt(
-              picked ? picked.ownText : input.text,
+              [picked ? picked.ownText : input.text, shared].filter(Boolean).join("\n\n"),
               artifacts,
               connectorNames,
             ),
@@ -977,12 +982,13 @@ export async function sendThreadMessage(
       threadId: target.threadId,
       authorUserId: actor.userId,
       messageId: committed.message.id,
-      text: text?.trim() ?? "",
+      text: text?.trim() || input.sharedText || "",
     }).catch((error) => getLogger().error("member message notification", error));
   }
   if (releaseTakeover && !input.meetingTranscript && !input.helperReply) {
     for (const run of committed.runs) {
-      if (steersMessageFrom(run, actor)) await releaseTakeover(run.id);
+      // A run made for this message carries no source here, and it is the person's own.
+      if (steersMessageFrom({ sourceMessage: null, ...run }, actor)) await releaseTakeover(run.id);
     }
   }
   await enqueueRunsNeedingContinue(deps.jobs, [...committed.routineRuns, ...committed.runs]);

@@ -175,6 +175,8 @@ export interface AgentRunRequest {
   /** Awaited producer-side accounting, independent of event-consumer cancellation. */
   onUsage?: (event: Extract<AgentRuntimeEvent, { type: "usage" }>) => void | Promise<void>;
   contextStrategy?: AgentContextStrategy;
+  /** 임시 대화와 마주 보고 통역: 요청과 답을 기록 파일이나 추적에 적지 않는다. 숫자는 그대로 적는다. */
+  omitContent?: boolean;
   /** Assembly already selected recent owner turns and routine results for this history. */
   recentRoutineHistory?: boolean;
   /** Input tokens each model call stays under when that is less than the model's window. */
@@ -196,6 +198,11 @@ export interface AgentRunRequest {
   routineId?: string | null;
   sourceMessageId?: string | null;
   prompt: string;
+  /**
+   * The prompt without what only this turn may read, set when `prompt` carries such text. The
+   * turn's transcript keeps this one, so no later turn replays the rest.
+   */
+  transcriptPrompt?: string;
   /**
    * Group threads and shared spaces: the label the model sees on the prompt, the same as on
    * history ("User", or the person's name in a space several people share).
@@ -226,6 +233,8 @@ export interface AgentRunRequest {
      * wrote it replays the turn from it, so the request starts as the earlier one did.
      */
     transcript?: string;
+    /** On this bot's own reply: its turn read outside text that this entry does not hold. */
+    readOutside?: true;
   }>;
   currentTurnImages?: AgentInputImage[];
   loadTurnMedia?: (

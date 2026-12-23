@@ -42,6 +42,7 @@ async function addressGiven(ctx: RunContext, url: string, site: string): Promise
   if (resolveActionApprovalDetail({ toolName: "web_fetch", site, rules }).decision !== "allow")
     return false;
   if (ctx.trust.searchResultUrls.has(url)) return true;
+  if ((await ctx.trust.loadSharedUrls()).includes(url)) return true;
   if ((await ctx.trust.loadTrustedSites()).has(site)) return true;
   if (siteAlwaysAllowed(rules, site, "web_fetch")) return true;
   const fetched = await ctx.deps.prisma.externalEffect.findFirst({

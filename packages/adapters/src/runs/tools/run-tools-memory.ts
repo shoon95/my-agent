@@ -7,13 +7,20 @@ import {
   MEMORY_INDEX_PATH,
   MEMORY_SUGGESTION_MAX_LENGTH,
 } from "@rakazo/contracts";
-import { escapePromptData, REDACTED_MARKER, redactedRanges, redactSecrets } from "@rakazo/core";
-import { looksLikeCredential } from "@rakazo/core/credentials";
 import {
+  escapePromptData,
+  REDACTED_MARKER,
+  redactedRanges,
+  redactSecrets,
+  unescapePromptData,
+} from "@rakazo/core";
+import {
+  assertThreadMayPersist,
   canManageBotConversationMode,
   createMemorySuggestion,
   isPrivateBot,
   isSpaceOwner,
+  isTemporaryChat,
   readHistory,
   searchHistory,
 } from "@rakazo/db";
@@ -35,6 +42,7 @@ import {
 } from "../../memory/memory-suggestions.prompt.js";
 import { droppedQuotes, editMemory, readMemoryArchiveEntries } from "../../memory/memory-tools.js";
 import { shownRecalledMemory } from "../../memory/recalled-memory.js";
+import { memoryRefusal } from "../../memory/sensitive-memory.js";
 import { MAX_RECALLED_MEMORIES } from "../../runtime/context/history-compaction.prompt.js";
 import { RememberInputSchema } from "../../tools/builtin-conversation.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -288,8 +296,7 @@ export const memoryTools: ToolHandlers = {
         (operation) =>
           operation.action !== "remove" &&
           [operation.content, operation.until].some(
-            (value) =>
-              value && (looksLikeCredential(value) || redactSecrets(value, ctx.secrets) !== value),
+            (value) => value && redactSecrets(value, ctx.secrets) !== value,
           ),
       )
     )
@@ -312,6 +319,15 @@ export const memoryTools: ToolHandlers = {
         snapshot = await read(MEMORY_INDEX_PATH);
       const existing = snapshot.documents[0];
       const path = existing?.path ?? MEMORY_INDEX_PATH;
+      for (const operation of parsed.data.operations) {
+        if (operation.action === "remove") continue;
+        // As it is saved: the bot can send back an entry the way it was shown, with "&" escaped.
+        const text = unescapePromptData(
+          [operation.content, operation.until].filter(Boolean).join("\n"),
+        );
+        const refusal = memoryRefusal(text, operation.asked === true, existing?.content);
+        if (refusal) return call.finish({ error: refusal });
+      }
       const edit = editMemory(
         existing?.content ?? "",
         operations,
@@ -349,8 +365,7 @@ export const memoryTools: ToolHandlers = {
             path,
             content,
             expectedRevision: existing?.revision ?? 0,
-            sourceRunId: runId,
-            sourceThreadId: thread.id,
+            source: { kind: "run", runId, threadId: thread.id },
           },
           context,
         );
@@ -361,7 +376,7 @@ export const memoryTools: ToolHandlers = {
     }
   },
   async delete_shared_memory(ctx, call) {
-    const { deps, context, run } = ctx;
+    const { deps, context, run, runId, thread } = ctx;
     const path = String(call.args.path ?? "").trim();
     if (!path) return call.finish({ error: "path is required" });
     const member = ctx.privateMemberUserId;
@@ -374,7 +389,12 @@ export const memoryTools: ToolHandlers = {
     if (!doc) return call.finish({ error: `No shared memory document named ${path}.` });
     // The id pins the document just read, so a newer one saved at the same path stays.
     const { removed } = await deps.memory.remove(
-      { id: doc.id, scope: "user", path: doc.path },
+      {
+        id: doc.id,
+        scope: "user",
+        path: doc.path,
+        source: { kind: "run", runId, threadId: thread.id },
+      },
       context,
     );
     if (!removed) return call.finish({ error: `${path} was already deleted.` });
@@ -393,7 +413,7 @@ export const memoryTools: ToolHandlers = {
     if (content.length > MEMORY_SUGGESTION_MAX_LENGTH)
       return call.finish({ error: teamLearningTooLong(MEMORY_SUGGESTION_MAX_LENGTH) });
     // Reviewers read the draft before anyone approves it, so a protected value never goes in.
-    if (looksLikeCredential(content) || redactSecrets(content, ctx.secrets) !== content)
+    if (memoryRefusal(content, false) || redactSecrets(content, ctx.secrets) !== content)
       return call.finish({ error: TEAM_LEARNING_CONTAINS_CREDENTIALS });
     const { status } = await createMemorySuggestion(deps.prisma, {
       spaceId: run.spaceId,
@@ -443,10 +463,12 @@ export const memoryTools: ToolHandlers = {
           ),
           redactSecrets(query, ctx.secrets),
           (content) => redactSecrets(content, ctx.secrets),
-          context,
+          { ...context, wordsOnly: isTemporaryChat(thread) },
         )
       : [];
-    if (local.length) await markReadOutsideContent(ctx, local);
+    // The prompt holds these notes on every turn, so later turns need no mark for them.
+    if (local.length)
+      await markReadOutsideContent(ctx, local, { ownComputer: false, ownWork: true });
     if (!ctx.memory.semantic) return { ok: true, value: local };
     const response = await ctx.memory.semantic.recall(
       {
@@ -494,8 +516,11 @@ export const memoryTools: ToolHandlers = {
     const { bot, context } = ctx;
     const { args } = call;
     const content = String(args.content ?? "");
-    if (looksLikeCredential(content) || redactSecrets(content, ctx.secrets) !== content)
+    if (redactSecrets(content, ctx.secrets) !== content)
       return call.finish({ error: "Memory cannot store hidden values." });
+    const refusal = memoryRefusal(content, args.asked === true);
+    if (refusal) return call.finish({ error: refusal });
+    await assertThreadMayPersist(ctx.deps.prisma, ctx.thread.id);
     return call.finish(
       await ctx.memory.semantic!.save(
         {
@@ -516,6 +541,7 @@ export const memoryTools: ToolHandlers = {
         error: "This memory provider does not support forgetting individual facts.",
       });
     }
+    await assertThreadMayPersist(ctx.deps.prisma, ctx.thread.id);
     return call.finish(
       await ctx.memory.semantic.forget(
         {

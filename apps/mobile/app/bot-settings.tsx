@@ -36,6 +36,7 @@ import { BotSharing } from "../components/bots/bot-sharing";
 import { useMeetingSpeechSettings } from "../components/bots/meeting-speech-settings";
 import { MemorySuggestions } from "../components/bots/memory-suggestions";
 import { ProfileEditDialog } from "../components/bots/profile-edit-dialog";
+import { useSpeakingStyleSetting } from "../components/bots/speaking-style-setting";
 import { useComputerHomeVersionRows } from "../components/computers/computer-home-versions";
 import { useComputerMaintenanceRows } from "../components/computers/computer-maintenance-actions";
 import { glassHeaderOptions } from "../components/native/glass-title";
@@ -149,6 +150,7 @@ function BotSettings() {
     setError(errorText(failure)),
   );
   const speech = useMeetingSpeechSettings(botId, bot, saveFailed);
+  const speakingStyle = useSpeakingStyleSetting(botId, bot, saveFailed);
   const dailyCheckIns = useBotSetting(botId, "dailyCheckIns", bot?.dailyCheckIns ?? true, {
     onFailed: saveFailed,
   });
@@ -175,6 +177,7 @@ function BotSettings() {
     nameSetting.pending ||
     notify.pending ||
     speech.pending ||
+    speakingStyle.pending ||
     dailyCheckIns.pending ||
     crossSpace.pending ||
     fleet.pending ||
@@ -596,7 +599,7 @@ function BotSettings() {
             </Text>
           )}
         </View>
-        <View style={{ marginTop: 24 }}>
+        <View style={{ marginTop: 24, gap: 24 }}>
           <SettingsGroup label={t`Notifications`}>
             <SettingsSwitch
               label={t`When it finishes or needs input`}
@@ -605,6 +608,7 @@ function BotSettings() {
               onChange={notify.set}
             />
           </SettingsGroup>
+          {speakingStyle.rows}
         </View>
         {botId ? (
           <BotContextCards

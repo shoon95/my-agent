@@ -1,5 +1,8 @@
+import "./core-helpers.test";
 import "./mail-browser.test";
-import test from "node:test";
+import "./naver-connect.test";
+import "./signed-out.test";
+import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import {
   setPublicOffers,
@@ -1077,7 +1080,13 @@ test("no context stays silent and malformed model responses never become a displ
   db.db.close();
 });
 
-import { readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import { Mailbox, deviceInput } from "../src/sources";
 import { acceptActivity, activity, readCore } from "../src/activity";
 import { chiefContext, pruneTransient, recoverFailed } from "../src/continuity";
@@ -1112,6 +1121,20 @@ test("private signals are bounded, deduplicated and distinct from permanent pref
   planAction(b, { action: "memory", text: "다른 선호" });
   assert.equal(chiefContext(a).saved[0].body, "회의 전 30분 준비");
   assert.equal(chiefContext(b).saved[0].body, "다른 선호");
+  for (const text of [
+    "현관 비밀번호: 2580*",
+    "주민번호 000101-3000008",
+    "API key: 9f8e7d6c5b4a39281706",
+  ])
+    assert.throws(
+      () => planAction(a, { action: "memory", text }),
+      (error: Error) =>
+        /보관함/.test(error.message) &&
+        !/2580|3000008|9f8e/.test(error.message),
+    );
+  planAction(b, { action: "memory", text: "여권번호 M12345678" });
+  assert.equal(chiefContext(a).saved.length, 1);
+  assert.equal(chiefContext(b).saved.length, 2);
   planAction(a, { action: "linkChief", enabled: false });
   assert.equal(dashboard(a).linkChief, false);
   assert.equal(dashboard(b).linkChief, true);
@@ -1123,6 +1146,37 @@ test("private signals are bounded, deduplicated and distinct from permanent pref
   planAction(a, { action: "forget", id: dashboard(a).inputs[0].id });
   assert.deepEqual(chiefContext(a).saved, []);
   assert.equal(await readCore(".", "invalid"), null);
+});
+
+test("a core run is looked up by its cuid, and nothing else reaches the query", async (t) => {
+  const dir = mkdtempSync("/tmp/assistant-core-");
+  const { PATH } = process.env;
+  t.after(() => {
+    process.env.PATH = PATH;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  mkdirSync(dir + "/rakazo-core");
+  writeFileSync(dir + "/rakazo-core/compose.yaml", "");
+  writeFileSync(
+    dir + "/docker",
+    `#!/bin/sh\nprintf '%s' "$*" > ${dir}/query\necho '{"messages":[],"runs":[],"memory":[]}'\n`,
+    { mode: 0o755 },
+  );
+  process.env.PATH = dir + ":" + PATH;
+  const account = "00000000-0000-4000-8000-000000000001";
+  const read = (run: string) => readCore(dir + "/personal", account, run);
+  assert.ok(await read("cmxygldzk000f58amda8vconr"));
+  assert.match(
+    readFileSync(dir + "/query", "utf8"),
+    /r\.id='cmxygldzk000f58amda8vconr'/,
+  );
+  // Both a message and a run's title say when text was shared from another app.
+  assert.equal(
+    readFileSync(dir + "/query", "utf8").split("'공유한 글: '").length,
+    3,
+  );
+  for (const run of ["", "short", "cmxygldzk000f58amda8v' or '1'='1"])
+    assert.equal(await read(run), null);
 });
 
 test("interrupted work survives reopening, invalid output is retried, late delivery cannot duplicate it", (t) => {
@@ -1260,16 +1314,26 @@ test("mail preview has no password in SQLite and disconnect fences in-flight imp
     assert.fail("소유자 등록 전에는 메일을 읽으면 안 됩니다."),
   );
   await assert.rejects(
-    unboundMailbox.check({ action: "attachMail", mail: "example@naver.com", password: "mockPassword" }),
+    unboundMailbox.check({
+      action: "attachMail",
+      mail: "example@naver.com",
+      password: "mockPassword",
+    }),
     /소유자 연결/,
   );
   assert.equal(unboundMailbox.status().connected, false);
-  const m = new Mailbox(db, dir, "member-1", "fake", async () =>
-    previews.slice(),
+  const m = new Mailbox(
+    db,
+    dir,
+    "member-1",
+    "fake",
+    async () => previews.slice(),
+    () => assert.fail("서버 보관 연결은 폰에 묻지 않습니다."),
   );
   const password = "notARealSecret";
   await m.check({ action: "attachMail", mail: "example@naver.com", password });
   assert.equal(m.status().connected, true);
+  assert.equal(m.status().keeper, "server");
   assert.equal(statSync(dir + "/mail.key").mode & 0o777, 0o600);
   assert.equal(readFileSync(dir + "/mail.private").includes(password), false);
   assert.equal(dashboard(db).inputs.length, 1);
@@ -1330,6 +1394,11 @@ test("prepared materials, suggestions and follow-up ideas are saved together wit
 });
 
 test("scheduled assessment includes fresh mail on the first pass even with an overlapping tick", async (t) => {
+  // 9, 13, 17, 21시 직전에는 맨 아래 확인이 다음 정기 확인을 실제로 돌린다.
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-22T10:00:00+09:00"),
+  });
   const db = new Store(":memory:"),
     dir = mkdtempSync("/tmp/mail-review-");
   t.after(() => {
@@ -1431,7 +1500,13 @@ test("disabled reviews never touch mail, and a mail outage cannot suppress a due
   t.after(() => db.db.close());
   let checks = 0;
   const mailbox = {
-    status: () => ({ busy: false, connected: true, last: 0, error: "" }),
+    status: () => ({
+      busy: false,
+      connected: true,
+      keeper: "server" as const,
+      last: 0,
+      error: "",
+    }),
     check: async () => {
       checks++;
       throw Error("unavailable");
@@ -1451,4 +1526,200 @@ test("disabled reviews never touch mail, and a mail outage cannot suppress a due
   await reviewWithMail(db, mailbox, now + 100);
   assert.equal(checks, 1);
   assert.equal(db.claim("server")?.kind, "brief");
+});
+
+// 폰 보관 연결을 실제 파일 DB로 만든다. asked에는 폰에 보낸 신호가 순서대로 쌓인다.
+async function phoneMailbox(t: TestContext, wait?: number) {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const dir = mkdtempSync("/tmp/agent-phone-mail-"),
+    db = new Store(dir + "/personal.sqlite");
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const asked: string[] = [],
+    used: string[] = [];
+  const mailbox = new Mailbox(
+    db,
+    dir,
+    "member",
+    "fake",
+    async (_, c) => {
+      used.push(c.mail + " " + c.password);
+      return [
+        {
+          sender: "sender@example.test",
+          title: "회의 시간 변경 " + used.length,
+          excerpt: "내일 오후 3시까지 회신 부탁드립니다.",
+        },
+      ];
+    },
+    (request) => asked.push(request),
+    wait,
+  );
+  await mailbox.check({
+    action: "attachMail",
+    mail: "example@naver.com",
+    password: phonePassword,
+    keep: "phone",
+  });
+  const rest = () => t.mock.timers.tick(3000);
+  rest();
+  // 정기 확인 시각이 되게 한다.
+  const due = () => {
+    rest();
+    db.write("UPDATE settings SET v='0' WHERE k='review'");
+    return reviewWithMail(db, mailbox);
+  };
+  return { db, dir, mailbox, asked, used, rest, due };
+}
+const phonePassword = "phoneOnlySecret";
+
+test("phone-kept mail stores only the address and never the password", async (t) => {
+  const { db, dir, mailbox, asked, used, rest, due } = await phoneMailbox(t);
+  assert.equal(mailbox.status().connected, true);
+  assert.equal(mailbox.status().keeper, "phone");
+  await mailbox.check({ action: "checkMail", password: phonePassword });
+  assert.deepEqual(asked, []);
+  const review = due();
+  mailbox.lend({ request: asked[0], password: phonePassword });
+  await review;
+  assert.deepEqual(used, Array(3).fill("example@naver.com " + phonePassword));
+  // 네이버가 거절한 경우에도 오류 기록에 남지 않아야 한다.
+  rest();
+  const refused = new Mailbox(db, dir, "member", "fake", async (_, c) => {
+    throw Error("login " + c.password);
+  });
+  await assert.rejects(
+    refused.check({ action: "checkMail", password: phonePassword }),
+    (e: Error) => !e.message.includes(phonePassword),
+  );
+  assert.ok(refused.status().error);
+  assert.equal(existsSync(dir + "/mail.private"), false);
+  assert.equal(existsSync(dir + "/mail.key"), false);
+  const files = readdirSync(dir).map((name) => readFileSync(dir + "/" + name));
+  assert.ok(files.some((f) => f.includes("example@naver.com")));
+  assert.ok(files.every((f) => !f.includes(phonePassword)));
+});
+
+test("an unknown keeper is refused instead of saving the password on the server", async (t) => {
+  const db = new Store(":memory:"),
+    dir = mkdtempSync("/tmp/agent-mail-keeper-");
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const mailbox = new Mailbox(db, dir, "member", "fake", async () => []);
+  await assert.rejects(
+    mailbox.check({
+      action: "attachMail",
+      mail: "example@naver.com",
+      password: phonePassword,
+      keep: "Phone",
+    }),
+    /보관할 곳/,
+  );
+  assert.equal(mailbox.status().keeper, null);
+  assert.deepEqual(readdirSync(dir), []);
+});
+
+test("a scheduled check borrows the password from the phone exactly once", async (t) => {
+  const { db, mailbox, asked, used, due } = await phoneMailbox(t);
+  const review = due();
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  const password = phonePassword;
+  assert.throws(
+    () => mailbox.lend({ request: crypto.randomUUID(), password }),
+    /끝난 요청/,
+  );
+  assert.throws(() => mailbox.lend({ request: asked[0], password: "short" }));
+  assert.equal(mailbox.status().busy, true);
+  assert.equal(used.length, 1);
+  mailbox.lend({ request: asked[0], password });
+  assert.throws(
+    () => mailbox.lend({ request: asked[0], password }),
+    /끝난 요청/,
+  );
+  assert.equal(await review, true);
+  assert.equal(used.length, 2);
+  assert.equal(mailbox.status().busy, false);
+  const input = JSON.parse(db.claim("server")!.request);
+  assert.ok(input.updates.some((u: { body: string }) => /변경 2/.test(u.body)));
+});
+
+test("an absent phone only delays the review and gets one catch-up per missed check", async (t) => {
+  const { db, mailbox, asked, used, rest, due } = await phoneMailbox(t, 20);
+  const told: string[] = [];
+  const reconnect = () => mailbox.phoneConnected((id) => told.push(id));
+  // 놓친 확인이 없으면 연결만으로 폰에 묻지 않는다.
+  assert.equal(await reconnect(), false);
+  const missed = due();
+  // 기다리는 동안 다시 연결된 폰은 같은 번호를 받는다.
+  assert.equal(await reconnect(), false);
+  assert.deepEqual(told, asked);
+  assert.equal(await missed, true);
+  assert.equal(db.claim("server")?.kind, "brief");
+  assert.match(mailbox.status().error, /폰이 연결되면/);
+  assert.throws(
+    () => mailbox.lend({ request: asked[0], password: phonePassword }),
+    /끝난 요청/,
+  );
+  rest();
+  const again = reconnect();
+  assert.equal(asked.length, 2);
+  mailbox.lend({ request: asked[1], password: phonePassword });
+  assert.equal(await again, true);
+  assert.equal(used.length, 2);
+  assert.equal(mailbox.status().error, "");
+  // 다시 확인도 놓치면 다음 정기 확인까지 더 묻지 않는다.
+  await due();
+  rest();
+  assert.equal(await reconnect(), true);
+  rest();
+  assert.equal(await reconnect(), false);
+  assert.equal(asked.length, 4);
+  // 직접 누른 확인은 놓쳐도 다시 하지 않는다.
+  await assert.rejects(mailbox.check({ action: "checkMail" }), /폰이 연결되면/);
+  rest();
+  assert.equal(await reconnect(), false);
+  assert.equal(asked.length, 5);
+  // 놓친 뒤 자동 제안을 끄면 메일을 확인하지 않는다.
+  await due();
+  planAction(db, { action: "preferences", enabled: false, text: "" });
+  rest();
+  assert.equal(await reconnect(), false);
+  assert.equal(asked.length, 6);
+  assert.equal(used.length, 2);
+});
+
+test("disconnecting ends the pending phone request and rejects a late answer", async (t) => {
+  const { db, mailbox, asked, used, rest } = await phoneMailbox(t);
+  const pending = assert.rejects(
+    mailbox.check({ action: "checkMail" }),
+    /연결을 해제/,
+  );
+  mailbox.disconnect();
+  assert.throws(
+    () => mailbox.lend({ request: asked[0], password: phonePassword }),
+    /끝난 요청/,
+  );
+  await pending;
+  assert.equal(used.length, 1);
+  assert.deepEqual(mailbox.status(), {
+    connected: false,
+    keeper: null,
+    busy: false,
+    last: 0,
+    error: "",
+  });
+  assert.equal(
+    db.one("SELECT count(*) n FROM settings WHERE k LIKE 'mail%'").n,
+    0,
+  );
+  rest();
+  assert.equal(
+    await mailbox.phoneConnected(() => assert.fail("끝난 요청을 알림")),
+    false,
+  );
 });

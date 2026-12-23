@@ -223,6 +223,7 @@ export class McpEventClient {
         revision: server.revision,
         cursor: result.cursor ?? null,
         truncated: cursor !== null && result.truncated === true,
+        hasMore: result.hasMore,
         nextPollMs: result.hasMore ? 0 : Math.min(result.nextPollMs ?? 0, DAY_MS),
         events: result.events.map(({ eventId, timestamp, data }) => ({
           eventId,

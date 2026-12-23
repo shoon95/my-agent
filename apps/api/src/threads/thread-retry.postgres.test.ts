@@ -381,4 +381,55 @@ describe.skipIf(!enabled)("threads.retry (PostgreSQL)", () => {
       expect(enqueue).not.toHaveBeenCalled();
     },
   );
+
+  it("asks for an expired approval again once, for its own person, while the bot is in the group", async () => {
+    const groupId = await useGroupThread();
+    const work = { spaceId: actor.spaceId, botId, threadId, userId: actor.userId };
+    const expiredCard = async (block = {}) => {
+      const task = await system.task.create({
+        data: { ...work, prompt: "Weekly report.", status: "completed" },
+      });
+      const run = await system.run.create({
+        data: { ...work, taskId: task.id, status: "completed", trigger: "routine" },
+      });
+      const card = {
+        kind: "ask" as const,
+        text: "Send it?",
+        status: "answered" as const,
+        answer: "deny",
+        approvalEffectId: `effect-${run.id}`,
+        ...block,
+      };
+      const input = { threadId, role: "bot" as const, botId, runId: run.id, blocks: [card] };
+      return (await createThreadMessage(system, input)).id;
+    };
+    const redo = (messageId: string) =>
+      call("redoApproval", { groupId, messageId, text: "Do it again" });
+    const started = () => system.run.findMany({ where: { threadId, trigger: "user" } });
+
+    expect((await redo(await expiredCard())).status).toBe(409);
+    // One from before the card kept who it waited for has no button in the apps either.
+    expect((await redo(await expiredCard({ expired: true }))).status).toBe(409);
+    const messageId = await expiredCard({ expired: true, expiredFor: actor.userId });
+    const other = await system.user.create({
+      data: { id: randomUUID(), name: "Member", email: `${randomUUID()}@rakazo.test` },
+    });
+    await system.run.updateMany({ where: { threadId }, data: { userId: other.id } });
+    expect((await redo(messageId)).status).toBe(403);
+    await system.run.updateMany({ where: { threadId }, data: { userId: actor.userId } });
+    await system.user.delete({ where: { id: other.id } });
+    await system.chatGroupMember.deleteMany({ where: { groupId, botId } });
+    expect((await redo(messageId)).ok).toBe(false);
+    expect(await started()).toEqual([]);
+
+    await system.chatGroupMember.create({ data: { groupId, botId } });
+    const presses = await Promise.all([redo(messageId), redo(messageId)]);
+    expect(presses.map(({ status }) => status)).toEqual([200, 200]);
+    const [run, ...repeats] = await started();
+    expect(repeats).toEqual([]);
+    expect(run).toMatchObject({ botId, userId: actor.userId, status: "queued" });
+    expect(await system.message.findMany({ where: { threadId, role: "user" } })).toMatchObject([
+      { id: run!.sourceMessageId, replyToMessageId: messageId },
+    ]);
+  });
 });

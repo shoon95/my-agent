@@ -8,6 +8,7 @@ import {
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
+  teamChatMessagesFromOthers,
   teamChatRunClientNonce,
   teamChatRunFromOwner,
 } from "@rakazo/db";
@@ -157,6 +158,27 @@ describePostgres("messaging workspace installation (PostgreSQL)", () => {
     expect(await fromOwner("E-APP")).toBe(false);
     expect(await fromOwner("E-MIXED")).toBe(false);
     expect(await fromOwner("E-MISSING")).toBe(false);
+
+    // The same rule tells whose words stay in the chat the messages are copied into.
+    const db = asSystem(prisma);
+    const thread = await db.thread.findUniqueOrThrow({ where: { botId: bots[0]! } });
+    const copied = async (providerEventId: string, seq: number) => {
+      const { id } = await db.message.create({
+        data: { threadId: thread.id, seq, role: "user", blocks: [] },
+      });
+      const where = { externalConversationId: conversation.id, providerEventId };
+      await db.externalMessage.updateMany({ where, data: { threadMessageId: id } });
+      return id;
+    };
+    const mine = await copied("E-OWNER", 9001);
+    const others = [await copied("E-COWORKER", 9002), await copied("E-APP", 9003)];
+    const found = await runAsSystem("check team chat senders", () =>
+      teamChatMessagesFromOthers(prisma, {
+        externalConversationId: conversation.id,
+        messageIds: [mine, ...others],
+      }),
+    );
+    expect(found.sort()).toEqual(others.sort());
   });
 
   it("forgets the previous installer when a reconnect names nobody", async () => {

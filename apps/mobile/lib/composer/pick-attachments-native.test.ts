@@ -6,18 +6,15 @@ const file = vi.hoisted(() => ({
   size: (11 * 1024 * 1024) as number | undefined,
   sizes: {} as Record<string, number>,
   info: vi.fn(),
-  base64: vi.fn().mockResolvedValue("aGVsbG8="),
+  missing: new Set<string>(),
 }));
-vi.mock("./incoming-share", () => ({ readIncomingShareFile: vi.fn() }));
+vi.mock("./incoming-share", () => ({ copyIncomingShareFile: vi.fn() }));
 vi.mock("expo-file-system", () => ({
   File: class {
     constructor(private uri: string) {}
     info() {
       file.info(this.uri);
-      return { size: file.sizes[this.uri] ?? file.size };
-    }
-    base64() {
-      return file.base64(this.uri);
+      return { exists: !file.missing.has(this.uri), size: file.sizes[this.uri] ?? file.size };
     }
   },
 }));
@@ -40,7 +37,7 @@ beforeEach(() => {
   file.size = 11 * 1024 * 1024;
   file.sizes = {};
   file.info.mockClear();
-  file.base64.mockReset().mockResolvedValue("aGVsbG8=");
+  file.missing.clear();
   vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({
     canceled: false,
     assets: [
@@ -53,14 +50,14 @@ function document(name: string, mimeType = "text/plain") {
   return { name, mimeType, uri: `file:///fake/${name}`, lastModified: 0 };
 }
 
-describe("native attachment reads", () => {
+describe("native attachment picks", () => {
   it("accepts a file at the byte limit when metadata omits its size", async () => {
     file.size = undefined;
     const result = await pickDocuments(0, 5);
     expect(result.attachments).toHaveLength(1);
   });
 
-  it.each([1, 8])("reads only the configured number of documents (%s)", async (limit) => {
+  it.each([1, 8])("opens only the configured number of documents (%s)", async (limit) => {
     file.size = 1;
     vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({
       canceled: false,
@@ -69,19 +66,25 @@ describe("native attachment reads", () => {
     const result = await pickDocuments(0, 10, limit);
     expect(result.attachments).toHaveLength(limit);
     expect(result.skipped[0]?.reason).toBe(`max ${limit} attachments`);
-    expect(file.base64).toHaveBeenCalledTimes(limit);
+    expect(file.info).toHaveBeenCalledTimes(limit);
   });
 
-  it("reads a file above 10 MiB when the server allows it", async () => {
+  it("keeps only the path of a file above 10 MiB when the server allows it", async () => {
     const result = await pickDocuments(
       0,
       attachmentMaxBytes({ maxUploadSizeBytes: 12 * 1024 * 1024 }),
     );
-    expect(result.attachments).toHaveLength(1);
-    expect(file.base64).toHaveBeenCalledOnce();
+    expect(result.attachments).toEqual([
+      {
+        id: expect.any(String),
+        name: "large.txt",
+        mimeType: "text/plain",
+        uri: "file:///fake/large.txt",
+      },
+    ]);
   });
 
-  it("skips the read when the file exceeds the server limit or older-server default", async () => {
+  it("skips a file that exceeds the server limit or older-server default", async () => {
     for (const config of [{ maxUploadSizeBytes: 2 * 1024 * 1024 }, {}]) {
       const result = await pickDocuments(0, attachmentMaxBytes(config));
       expect(result.attachments).toHaveLength(0);
@@ -89,19 +92,15 @@ describe("native attachment reads", () => {
         config.maxUploadSizeBytes ? "over 2 MiB" : "over 10 MiB",
       );
     }
-    expect(file.base64).not.toHaveBeenCalled();
   });
 
-  it("reads only documents that can fill the remaining slots", async () => {
+  it("opens only documents that can fill the remaining slots", async () => {
     const assets = Array.from({ length: 6 }, (_, index) => document(`${index}.txt`));
     file.size = 1;
     vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets });
 
     const result = await pickDocuments();
 
-    expect(file.base64.mock.calls.map(([uri]) => uri)).toEqual(
-      assets.slice(0, 4).map((a) => a.uri),
-    );
     expect(file.info.mock.calls.map(([uri]) => uri)).toEqual(assets.slice(0, 4).map((a) => a.uri));
     expect(result.attachments.map((item) => item.name)).toEqual(
       assets.slice(0, 4).map((a) => a.name),
@@ -126,11 +125,7 @@ describe("native attachment reads", () => {
 
     const result = await pickDocuments(2, 2 * 1024 * 1024);
 
-    expect(file.base64.mock.calls.map(([uri]) => uri)).toEqual([
-      assets[0]!.uri,
-      assets[2]!.uri,
-      assets[3]!.uri,
-    ]);
+    expect(file.info).not.toHaveBeenCalledWith(assets[4]!.uri);
     expect(result.attachments.map((item) => item.name)).toEqual(["first.txt", "second.txt"]);
     expect(result.attachments[0]!.id).not.toBe(result.attachments[1]!.id);
     expect(result.skipped).toEqual([
@@ -140,13 +135,12 @@ describe("native attachment reads", () => {
     ]);
   });
 
-  it("does not read documents when there are no remaining slots", async () => {
+  it("opens no documents when there are no remaining slots", async () => {
     const assets = [document("one.txt"), document("two.txt")];
     vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets });
 
     const result = await pickDocuments(4);
 
-    expect(file.base64).not.toHaveBeenCalled();
     expect(file.info).not.toHaveBeenCalled();
     expect(result.attachments).toEqual([]);
     expect(result.skipped).toEqual(
@@ -157,34 +151,26 @@ describe("native attachment reads", () => {
   it("does not fail on an unreadable document after the slots are filled", async () => {
     const assets = [document("accepted.txt"), document("unreadable.txt")];
     file.size = 1;
-    file.base64.mockImplementation((uri: string) =>
-      uri === assets[1]!.uri
-        ? Promise.reject(new Error("read failed"))
-        : Promise.resolve("aGVsbG8="),
-    );
+    file.missing.add(assets[1]!.uri);
     vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets });
 
     const result = await pickDocuments(3);
 
     expect(result.attachments.map((item) => item.name)).toEqual(["accepted.txt"]);
     expect(result.skipped).toEqual([{ name: "unreadable.txt", reason: "max 4 attachments" }]);
-    expect(file.base64).toHaveBeenCalledOnce();
+    expect(file.info).toHaveBeenCalledOnce();
   });
 
   it("returns no results when the picker is canceled", async () => {
     vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: true, assets: null });
     await expect(pickDocuments()).resolves.toEqual({ attachments: [], skipped: [] });
-    expect(file.base64).not.toHaveBeenCalled();
+    expect(file.info).not.toHaveBeenCalled();
   });
 
   it("keeps readable documents when one cannot be read", async () => {
     const assets = [document("first.txt"), document("broken.txt")];
     file.size = 1;
-    file.base64.mockImplementation((uri: string) =>
-      uri === assets[1]!.uri
-        ? Promise.reject(new Error("read failed"))
-        : Promise.resolve("aGVsbG8="),
-    );
+    file.missing.add(assets[1]!.uri);
     vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValue({ canceled: false, assets });
 
     const result = await pickDocuments();
@@ -195,7 +181,7 @@ describe("native attachment reads", () => {
 
   it("skips a document whose read fails within the remaining slots", async () => {
     file.size = 1;
-    file.base64.mockRejectedValue(new Error("read failed"));
+    file.missing.add("file:///fake/large.txt");
 
     const result = await pickDocuments();
 
@@ -226,6 +212,6 @@ it.each([
   expect(result.attachments[0]).toMatchObject({
     name: `statement.${extension}`,
     mimeType,
-    contentBase64: "aGVsbG8=",
+    uri: "file:///fake/statement",
   });
 });

@@ -8,6 +8,7 @@ import {
 } from "@rakazo/contracts";
 import {
   ClientError,
+  joinWords,
   messagingProviderNamed,
   ONCE_ROUTINE_CRON,
   redactSecrets,
@@ -19,6 +20,7 @@ import {
   InstructionConflictError,
   isRecordNotFound,
   ModelLockedError,
+  mainBotBeforeRename,
   readSpacePolicy,
   storedMessageBlocks,
 } from "@rakazo/db";
@@ -136,8 +138,9 @@ export async function prepareFleetRequest(
   // is refused instead.
   if (
     prepared.ok &&
-    (redactSecrets(prepared.summary.title, [...secrets]).length > MAX_APPROVAL_SUMMARY_LENGTH ||
-      redactSecrets(prepared.summary.lines.join("\n"), [...secrets]).length >
+    (redactSecrets(joinWords([prepared.summary.title]).text, [...secrets]).length >
+      MAX_APPROVAL_SUMMARY_LENGTH ||
+      redactSecrets(joinWords(prepared.summary.lines, "\n").text, [...secrets]).length >
         approvalDetailLength(name))
   ) {
     return refuse("This request is too long to show on the approval card. Shorten it.");
@@ -698,8 +701,9 @@ export async function updateOwnBotFromTool(
   }
   const updated = await deps.prisma
     .$transaction(async (tx) => {
+      const keepMainBot = await mainBotBeforeRename(tx, bot.id, patch.name);
       await assertCanChangeLockedBot(tx, run, bot.id);
-      return tx.bot.update({
+      const saved = await tx.bot.update({
         where: { id: bot.id },
         data: patch,
         select: {
@@ -711,6 +715,8 @@ export async function updateOwnBotFromTool(
           dailyCheckIns: true,
         },
       });
+      await keepMainBot?.();
+      return saved;
     })
     .catch(repoRefusal);
   if ("error" in updated) return updated;

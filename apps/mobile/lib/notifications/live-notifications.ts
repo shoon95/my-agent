@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 import { apiBaseWarning, normalizeApiBase } from "../api/endpoint";
 import { serverHeaders } from "../api/server-headers";
 import { getActiveUiLocale } from "../i18n/i18n";
+import { isAppLocked } from "../platform/app-foreground";
 
 export interface LiveNotificationSettings {
   liveConnection: boolean;
@@ -91,9 +92,10 @@ export function configureForegroundNotifications(): void {
   foregroundHandlerConfigured = true;
   Notifications.setNotificationHandler({
     handleNotification: async ({ request }) => {
-      // Finished work is already on screen while the app is open; only questions and failures alert.
+      // Finished work is already on screen while the app is open and unlocked; only questions and
+      // failures alert.
       const show =
-        request.content.data?.kind !== "completion" &&
+        (request.content.data?.kind !== "completion" || isAppLocked()) &&
         !notificationTargetsThread(request.content.data, openThread);
       return {
         shouldShowBanner: show,

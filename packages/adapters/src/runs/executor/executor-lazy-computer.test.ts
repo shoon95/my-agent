@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NoneSandboxProvider } from "../../providers/computer/none/none-sandbox.js";
 import { VaultKeyUnavailableError } from "../../secrets/bot-secrets.js";
 import * as runMessages from "../assembly/run-messages.js";
+import * as runNotifications from "../lifecycle/run-notifications.js";
 import { COMPUTER_TOOL_NAMES } from "../tools/run-tool-selection.js";
 import { createRunExecutor } from "./executor.js";
 import { executorDeps, fakePrisma, fakeRuntime } from "./executor.test-support.js";
@@ -662,7 +663,9 @@ describe("run computer provisioning", () => {
   it.each(["dedicated", "team"] as const)(
     "leaves a %s computer untouched through a takeover and saves it after the resumed turn",
     async (scope) => {
-      const publish = vi.spyOn(runMessages, "publishMessage").mockResolvedValue(null);
+      const posted = { id: "card-1" } as never;
+      const publish = vi.spyOn(runMessages, "publishMessage").mockResolvedValue(posted);
+      const notify = vi.spyOn(runNotifications, "notifyRun");
       try {
         const { computerLease, events, finalizeRun, prisma, resumeOnNextWorker, run, sandbox } =
           await runRoutine(
@@ -690,6 +693,7 @@ describe("run computer provisioning", () => {
         expect(minutesUntil(computerLease.expiresAt)).toBe(HELD_FOR_TAKEOVER_MINUTES);
         expect(leaseWrites.invocationCallOrder[0]).toBeLessThan(cardOrder);
         expect(cardOrder).toBeLessThan(events.pauseRunForTakeover.mock.invocationCallOrder[0]!);
+        expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "takeover", messageId: "card-1" });
 
         Object.assign(run, { status: "queued", checkpoint: "takeover" });
         // Reading the computer marks nothing changed, so only the takeover calls for a save.

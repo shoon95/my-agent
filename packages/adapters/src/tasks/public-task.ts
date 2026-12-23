@@ -1,6 +1,6 @@
 import type { MessageBlock, PublicTask, TaskStatus } from "@rakazo/contracts";
 import type { Prisma, PrismaClient } from "@rakazo/db";
-import { safeIsSpaceOwner, storedMessageBlocks } from "@rakazo/db";
+import { endedTemporaryChatWhere, safeIsSpaceOwner, storedMessageBlocks } from "@rakazo/db";
 
 const RUN_TASK_STATUS: Record<string, TaskStatus> = {
   queued: "working",
@@ -98,7 +98,13 @@ export async function readPublicTaskWithLatestRun(
   beforeSeq?: number,
 ): Promise<{ task: PublicTask; latestRun: { id: string; createdAt: Date } | null } | null> {
   const task = await prisma.task.findFirst({
-    where: { id: owner.taskId, userId: owner.userId, spaceId: owner.spaceId },
+    where: {
+      id: owner.taskId,
+      userId: owner.userId,
+      spaceId: owner.spaceId,
+      // 끝난 임시 대화는 아직 지우지 못했어도 없는 대화다.
+      NOT: { thread: endedTemporaryChatWhere() },
+    },
     select: {
       id: true,
       botId: true,

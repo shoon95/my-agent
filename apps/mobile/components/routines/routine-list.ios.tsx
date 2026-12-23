@@ -1,6 +1,7 @@
 import {
   Button,
   HStack,
+  Image,
   List,
   Rectangle,
   Section,
@@ -28,8 +29,9 @@ import {
   tint,
   toggleStyle,
 } from "@expo/ui/swift-ui/modifiers";
-import { ph } from "@lingui/core/macro";
+import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { routineCanToggle } from "@rakazo/core";
 import { PlatformColor, StyleSheet } from "react-native";
 import { native, useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { routineRowDetail, routineRowLabel } from "../../lib/routines/routine";
@@ -44,8 +46,10 @@ export function RoutineList({
   onOpen,
   onToggle,
   onDelete,
+  onCleanUp,
 }: RoutineListProps) {
   const { t } = useLingui();
+  const unused = routines.filter((routine) => routine.unused).length;
   const edges = useInsetListEdges();
   const tokens = useMobileTokens();
   // Re-rendered with the appearance, so the rows read the new theme's `native` colours.
@@ -56,7 +60,11 @@ export function RoutineList({
       background={native.groupedPage}
       modifiers={[scrollContentBackground("hidden")]}
     >
-      <Section modifiers={edges.modifiers} header={edges.header} footer={edges.footer}>
+      <Section
+        modifiers={edges.modifiers}
+        header={edges.header}
+        footer={unused ? undefined : edges.footer}
+      >
         <List.ForEach>
           {routines.map((routine, index) => {
             const detail = routineRowDetail(routine, timeZone);
@@ -119,16 +127,18 @@ export function RoutineList({
                         ) : null}
                       </VStack>
                     </Button>
-                    <Toggle
-                      isOn={routine.active}
-                      label={switchLabel}
-                      onIsOnChange={(active) => onToggle(routine, active)}
-                      modifiers={[
-                        toggleStyle("switch"),
-                        labelsHidden(),
-                        accessibilityLabel(switchLabel),
-                      ]}
-                    />
+                    {routineCanToggle(routine) ? (
+                      <Toggle
+                        isOn={routine.active}
+                        label={switchLabel}
+                        onIsOnChange={(active) => onToggle(routine, active)}
+                        modifiers={[
+                          toggleStyle("switch"),
+                          labelsHidden(),
+                          accessibilityLabel(switchLabel),
+                        ]}
+                      />
+                    ) : null}
                   </HStack>
                 </VStack>
                 {canDelete ? (
@@ -152,6 +162,29 @@ export function RoutineList({
           })}
         </List.ForEach>
       </Section>
+      {unused ? (
+        <Section footer={edges.footer}>
+          <Button
+            onPress={onCleanUp}
+            modifiers={[buttonStyle("plain"), listRowBackground(native.groupedCell)]}
+          >
+            <HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+              <Text
+                modifiers={[
+                  frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
+                  foregroundStyle(tokens.foreground),
+                ]}
+              >
+                {t`${plural(unused, { one: "# routine to clean up", other: "# routines to clean up" })}`}
+              </Text>
+              <Image
+                systemName="chevron.right"
+                modifiers={[foregroundStyle({ type: "hierarchical", style: "tertiary" })]}
+              />
+            </HStack>
+          </Button>
+        </Section>
+      ) : null}
     </NativeInsetList>
   );
 }

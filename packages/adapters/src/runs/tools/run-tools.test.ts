@@ -167,6 +167,20 @@ describe("dispatchTool audit outcomes", () => {
     expect(ctx.state.tainted).toBe(true);
   });
 
+  it("marks later turns for a replayed result only when it is outside content", async () => {
+    const base = dispatchContext(false);
+    const ctx = { ...base, deps: { ...base.deps, runLease: {} } };
+    for (const [name, result, lease] of [
+      ["generate_image", { text: "Done" }, {}],
+      ["web_search", { results: [] }, {}],
+      ["web_search", { text: "Done" }, { readOutside: true }],
+    ] as const) {
+      vi.mocked(gateToolCall).mockResolvedValueOnce({ result, replayed: true } as never);
+      await applyTool(ctx as never, name, {}, "call-1");
+      expect(ctx.deps.runLease).toEqual(lease);
+    }
+  });
+
   it.each([
     [{ ok: true, message_id: "out-1" }, true],
     [{ error: "The chat app rejected sharing that reply." }, undefined],

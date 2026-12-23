@@ -10,17 +10,20 @@ import {
   messagingProviderLabel,
   productOffset,
 } from "@rakazo/core";
+import { askRows, wordAsk } from "@rakazo/i18n/approval-card";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ComponentProps, ReactNode } from "react";
 import { memo, useMemo, useState } from "react";
 import type { PressableProps, TextProps } from "react-native";
 import { Alert, Pressable, Text, View } from "react-native";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
-import { blockText } from "../../lib/api/mobile-types";
+import { blockText, splitSharedText } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { openMobileArtifact } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
+import { dateLocaleForUi } from "../../lib/i18n/i18n";
 import { attachmentGroups } from "../../lib/messages/attachment-groups";
 import { isInlineImageBlock } from "../../lib/messages/inline-image";
 import { UserMentionsContext, userMentionTargets } from "../../lib/messages/message-mentions";
@@ -39,7 +42,10 @@ import { botDisplayName, speakerColorFor } from "../../lib/thread/thread-message
 import { AppConnectCard } from "../cards/AppConnectCard";
 import { AskActions } from "../cards/AskActions";
 import { AskTitle } from "../cards/AskTitle";
+import { ApprovalRedo } from "../cards/approval-redo";
+import { AskDetail } from "../cards/ask-detail";
 import { AskReceiptView } from "../cards/ask-receipt";
+import { AskSensitive } from "../cards/ask-sensitive";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
@@ -152,8 +158,9 @@ export function hasSenderLabelContent(message: { blocks: MessageBlock[] }): bool
 }
 
 function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
-  const { message } = props;
+  const { message, approvalTarget } = props;
   const target = props.groupId ? { groupId: props.groupId } : { botId: props.botId };
+  const chat = "externalConversationId" in approvalTarget ? target : approvalTarget;
   const pieces = splitMessageBlocks(message.blocks, isOwnCardBlock);
   if (pieces[0] === message.blocks) return <MessageBubbleContent {...props} />;
   const firstContent = pieces.findIndex(pieceShowsSender);
@@ -171,7 +178,7 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
           key={`question-${index}`}
           block={first}
           messageId={message.id}
-          target={target}
+          target={chat}
           canAnswer={props.canAnswer}
         />
       );
@@ -181,7 +188,6 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
           key={`products-${index}`}
           items={first.items}
           actionProps={props.actionProps}
-          target={target}
           cart={{
             messageId: message.id,
             offset: productOffset(message.blocks, message.blocks.indexOf(first)),
@@ -202,8 +208,8 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         userBubble={props.userBubble}
         // A saved running card is a background helper's; a live one belongs to this turn.
         stopHelper={
-          first.kind === "subagent" && message.botId && !message.id.startsWith("subagent:")
-            ? { botId: message.botId, messageId: message.id }
+          first.kind === "subagent" && !message.id.startsWith("subagent:")
+            ? { ...chat, messageId: message.id }
             : undefined
         }
       />
@@ -239,11 +245,13 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName,
   bots,
   groupId,
+  approvalTarget,
   message,
   members,
   canAnswer,
   separateAnswers,
   canDismiss,
+  viewerId,
   onAnswer,
   onOpenComputer,
   onChoiceDismissed,
@@ -267,11 +275,15 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName: boolean;
   bots: MobileBot[];
   groupId?: string;
+  /** The chat an approval here is answered in: a side chat is not the bot's own. */
+  approvalTarget: ApprovalTarget;
   message: MobileMessage;
   members?: MobileSnapshot["members"];
   canAnswer: boolean;
   separateAnswers?: ReadonlySet<MessageBlock>;
   canDismiss: boolean;
+  /** The signed-in person, who may do an expired approval again when it waited for them. */
+  viewerId?: string;
   onAnswer: (
     message: MobileMessage,
     answer: string,
@@ -463,6 +475,8 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     (block) => block.kind === "ask" && Boolean(block.actions?.length),
   );
   if (askBlock?.kind === "ask" && askBlock.actions?.length) {
+    const worded = wordAsk(askBlock, dateLocaleForUi());
+    const rows = askRows(askBlock, dateLocaleForUi());
     const question = isQuestionAskBlock(askBlock);
     const answered = askBlock.status === "answered";
     const answeredQuestion = question && answered;
@@ -493,7 +507,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 block={askBlock}
                 messageId={message.id}
                 runId={message.runId}
-                target={artifactTarget}
+                target={approvalTarget}
                 canAnswer={canAnswer}
               />
             ) : isUndoableChange(askBlock) ? (
@@ -502,13 +516,16 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
               <>
                 {askBlock.text ? (
                   <AskTitle
-                    block={askBlock}
+                    block={worded}
                     muted={answeredQuestion}
                     textProps={actionProps}
                     onAnswer={
                       canAnswer && onAnswer ? (answer) => onAnswer(message, answer) : undefined
                     }
                   />
+                ) : null}
+                {askBlock.sensitive?.length ? (
+                  <AskSensitive found={askBlock.sensitive} more={askBlock.sensitiveMore} />
                 ) : null}
                 {askBlock.routineUpdate ? (
                   <RoutineApprovalDetail review={askBlock.routineUpdate} />
@@ -520,6 +537,15 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                       {askBlock.detail}
                     </ChatMarkdown>
                   </View>
+                ) : rows.some(({ label }) => label) ? (
+                  <AskDetail
+                    rows={rows}
+                    style={{
+                      color: tokens.mutedForeground,
+                      ...typeScale.caption,
+                      fontFamily: "Menlo",
+                    }}
+                  />
                 ) : askBlock.detail ? (
                   <Text
                     {...(askBlock.text ? {} : actionProps)}
@@ -537,7 +563,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                         : typeScale.body),
                     }}
                   >
-                    {askBlock.detail}
+                    {worded.detail}
                   </Text>
                 ) : null}
                 {question && (answered || canAnswer) ? (
@@ -600,6 +626,12 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
             )}
           </View>
         )}
+        <ApprovalRedo
+          block={askBlock}
+          viewerId={viewerId}
+          target={approvalTarget}
+          messageId={message.id}
+        />
         {appConnectBlocks.map((block, index) => (
           <AppConnectCard
             key={`${block.provider}-${index}`}
@@ -627,7 +659,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   }
   const attachments = attachmentGroups(message.blocks);
   if (attachments.length > 0) {
-    const caption = blockText({
+    const { text: caption, sharedText } = splitSharedText({
       ...message,
       blocks: message.blocks.filter(
         (block) => block.kind === "text" || block.kind === "point_source",
@@ -656,7 +688,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
         onMoveShouldSetResponderCapture={attachmentSwipe?.onMoveShouldSetResponderCapture}
         style={hasInlineImages ? { maxWidth: "100%", gap: 8 } : bubbleStyle}
       >
-        {(showSpeaker && speaker) || caption || quoteLines ? (
+        {(showSpeaker && speaker) || caption || sharedText || quoteLines ? (
           <View style={hasInlineImages ? bubbleStyle : undefined}>
             {showSpeaker && speaker ? (
               <Text
@@ -666,11 +698,13 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
               </Text>
             ) : null}
             {quoteLines}
-            {caption ? (
+            {caption || sharedText ? (
               <MessageCaption
                 role={message.role}
                 received={!outgoing}
                 text={caption}
+                sharedText={sharedText}
+                sentAt={message.createdAt}
                 tokens={tokens}
                 colorScheme={colorScheme}
                 streaming={message.id.startsWith("progress:")}

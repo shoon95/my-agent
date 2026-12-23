@@ -55,6 +55,7 @@ function setup(
     storeAttachment?: EmailInboundDeps["storeAttachment"];
     /** Messages the bot saved in the last day. */
     savedToday?: number;
+    routinesPaused?: boolean;
   } = {},
 ) {
   const bot =
@@ -117,6 +118,12 @@ function setup(
       ),
     },
     space: { findUnique: vi.fn(async () => bot?.space ?? null) },
+    spaceMember: {
+      findUnique: vi.fn(async () => ({
+        routinesPausedAt: options.routinesPaused ? new Date(0) : null,
+        routinesResumeAt: null,
+      })),
+    },
     message: { findFirst: vi.fn(async () => null) },
   };
   prisma.$transaction = (run: (tx: unknown) => unknown) => run(prisma);
@@ -673,6 +680,21 @@ describe("inbound email route", () => {
       saved: true,
       skipped: "no routine words",
     });
+  });
+
+  it("answers the owner's own mail while their routines are paused, as with the routine off", async () => {
+    const owner = setup({ routinesPaused: true });
+    await owner.post();
+    const started = owner.sendUserMessage.mock.calls[0]?.[0] as unknown as { prompt: string };
+    expect(started.prompt).not.toContain("Run routine");
+
+    const colleague = setup({
+      routinesPaused: true,
+      routines: [DOMAIN_ROUTINE],
+      message: email({ from: { address: "colleague@example.test", name: "" } }),
+    });
+    expect(await (await colleague.post()).json()).toMatchObject({ ok: true, saved: true });
+    expect(colleague.sendUserMessage).not.toHaveBeenCalled();
   });
 
   it("starts a matching routine however many routines the sender cannot start", async () => {

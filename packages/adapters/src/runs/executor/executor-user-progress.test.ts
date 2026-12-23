@@ -365,6 +365,7 @@ async function runTurn(
       findUnique: vi.fn(async () => null),
     },
     externalMessage: {
+      findMany: vi.fn(async () => []),
       findFirst: vi.fn(async () =>
         teamChatConversation
           ? {

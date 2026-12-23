@@ -56,7 +56,7 @@ export async function checkpointAnswerHistory(
     const blocks = storedMessageBlocks(source);
     const answer = answers.get(source.id);
     const text = blocks
-      .flatMap((block) => (block.kind === "text" ? [block.text] : []))
+      .flatMap((block) => (block.kind === "text" && !block.shared ? [block.text] : []))
       .join("\n")
       .trim();
     const removeAnswer =
@@ -69,7 +69,9 @@ export async function checkpointAnswerHistory(
     if (!removeAnswer && !removeQuotedCard) continue;
     const residual = {
       ...source,
-      blocks: removeAnswer ? blocks.filter((block) => block.kind !== "text") : blocks,
+      blocks: removeAnswer
+        ? blocks.filter((block) => block.kind !== "text" || block.shared)
+        : blocks,
       // Keep selected excerpts. Whole-card quotes (including reactions) must not repeat its answer.
       ...(removeQuotedCard && target
         ? {

@@ -1,5 +1,12 @@
-import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
-import { beforeEach, describe, expect, it } from "vitest";
+import { installSecurityEventStore } from "@rakazo/db";
+import {
+  createLogger,
+  createTestSink,
+  installLogger,
+  OMIT_CONTENT,
+  runWithLogContext,
+} from "@rakazo/logging";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assertSafeRemoteUrl, createSafeLookup } from "../mcp/remote-mcp.js";
 import { egressRefused, isEgressRefused } from "../network/network-address.js";
 import { assertSafeWebUrl } from "./web-ssrf.js";
@@ -24,6 +31,21 @@ describe("egress refusals", () => {
     );
     expect(refusals()).toEqual([
       { host: "intranet.example.test", reason: "URL resolves to a private address" },
+    ]);
+  });
+
+  it("임시 대화에서는 막힌 주소를 빼고 까닭만 저장한다", async () => {
+    const create = vi.fn();
+    installSecurityEventStore({ securityEvent: { create } } as never);
+    const open = () => assertSafeWebUrl("http://plan.internal/").catch(() => undefined);
+    await runWithLogContext({ [OMIT_CONTENT]: true }, open);
+    await open();
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    installSecurityEventStore(undefined);
+    const reason = "URL targets a private or internal host";
+    expect(create.mock.calls.map(([row]) => row.data.metadata)).toEqual([
+      { reason },
+      { host: "plan.internal", reason },
     ]);
   });
 

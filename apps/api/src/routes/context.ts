@@ -53,6 +53,7 @@ import type {
   ModelRole,
   ModelRoleChoice,
   ModelRoleView,
+  RunsListOutput,
   SettingsScope,
 } from "@rakazo/contracts";
 import {
@@ -123,6 +124,8 @@ export function createRouterContext(deps: RouterDeps) {
     spacePaused?: boolean;
     /** The signed-in user's labs flags from session auth, avoiding a second user read. */
     userLabs?: string[];
+    /** The signed-in user's quiet hours from session auth, for a list a phone polls. */
+    quietHours?: RunsListOutput["quietHours"];
     /** The signed-in session, so a push token ends with the session that registered it. */
     sessionId?: string;
     browserSessionCookie?: string;

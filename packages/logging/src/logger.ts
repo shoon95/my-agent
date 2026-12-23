@@ -1,4 +1,5 @@
 import { enrichLogContext, getLogContext, runWithLogContext } from "./context.js";
+import { OMIT_CONTENT, omitContent } from "./omit-content.js";
 import { redactBindings, redactSensitiveText } from "./redaction.js";
 import { markReportedError } from "./reported-errors.js";
 import { serializeError } from "./serialize-error.js";
@@ -108,8 +109,9 @@ class LoggerImpl implements Logger {
       markReportedError(failure);
       enrichLogContext({ "error.reported": true });
     }
+    const written = getLogContext()[OMIT_CONTENT] === true ? omitContent(event) : event;
     for (const sink of this.sinks) {
-      guardedWrite(() => sink.write(event));
+      guardedWrite(() => sink.write(written));
     }
   }
 }

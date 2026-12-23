@@ -94,6 +94,8 @@ export interface ExecutorDeps {
   phoneCalls?: PhoneCallService;
   /** The domain bot email addresses are on; absent when this server receives no email. */
   inboundEmailDomain?: string;
+  /** The private assistant service's Unix socket; absent on installs without one. */
+  personalAssistantSocket?: string;
   /** Sends a bot's email from its own address; absent when this server sends no email. */
   email?: TransactionalEmailProvider;
   phoneCallCooldownMinutes?: number;
@@ -154,5 +156,10 @@ export interface ExecutorDeps {
   /** Tells running attempts their run or computer lease changed; without it they poll as before. */
   realtime?: RealtimeFanout;
   /** Set by withRunLease for one attempt; that run's history writes carry its lease. */
-  runLease?: RunLease & { runId: string; requestThreadId?: string };
+  runLease?: RunLease & {
+    runId: string;
+    requestThreadId?: string;
+    /** Its chat still shows a turn that read outside content; see `relaysOutside`. */
+    recallsOutside?: true;
+  };
 }

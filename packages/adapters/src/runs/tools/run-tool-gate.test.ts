@@ -3,6 +3,7 @@ import { locationSecrets } from "@rakazo/core";
 import type * as Db from "@rakazo/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalPausedToolResult } from "../../approvals/approval-effect.js";
+import { recordEffect } from "../lifecycle/run-effects.js";
 import { gateToolCall } from "./run-tool-gate.js";
 import type { ToolRequest } from "./run-tool-request.js";
 
@@ -47,8 +48,13 @@ function gate(options: {
   rule?: "always_allow" | "deny";
   asks?: boolean;
   location?: string;
+  typed?: string;
 }) {
-  const args = { actions: [{ kind: "fill_secret", ref: "e1", secret: "work", field: "Password" }] };
+  const args = {
+    actions: options.typed
+      ? [{ kind: "fill", ref: "e1", text: options.typed }]
+      : [{ kind: "fill_secret", ref: "e1", secret: "work", field: "Password" }],
+  };
   const executionId = JSON.stringify(["pi-tool", "main", "call-1"]);
   const request: ToolRequest = {
     name: "browser_act",
@@ -138,20 +144,27 @@ describe("gateToolCall: a login that asks first", () => {
   });
 });
 
+it("refuses typing a resident number a rule blocks, rather than asking about it", async () => {
+  // Made up: only the check digit is worked out.
+  expect(await gate({ asks: false, typed: "000101-3000008", rule: "deny" })).toEqual({
+    result: { error: expect.stringContaining("is blocked in this space") },
+  });
+});
+
 describe("gateToolCall: typing into a page after outside content, in Auto", () => {
   const typed = (
     state: { pageUrl?: string; pageUrlUncertain?: boolean },
     actions: Record<string, unknown>[] = [{ kind: "fill", ref: "e2", text: "12 Rua Nova" }],
-  ) => {
-    const args = { actions };
+  ) => gated("browser_act", { actions }, state);
+  const gated = (name: string, args: Record<string, unknown>, state = {}, trust = {}) => {
     const executionId = JSON.stringify(["pi-tool", "main", "call-1"]);
     const request = {
-      name: "browser_act",
+      name,
       args,
       executionId,
-      connectorCall: { tool: "browser_act", args, executionId, route: undefined },
+      connectorCall: { tool: name, args, executionId, route: undefined },
       effectRequest: args,
-      replayEffectToolName: "browser_act",
+      replayEffectToolName: name,
       heldForApproval: false,
       settingsChange: false,
       ignoresAllowRules: false,
@@ -173,9 +186,11 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
       },
       trust: {
         searchResultUrls: new Set<string>(),
+        loadSharedUrls: async () => [],
         loadTrustedSites: async () => new Set(["example.com"]),
         loadApprovalRules: async () => [],
         loadAutoReviewPreference: async () => ({ enabled: true, skipApprovals: false }),
+        ...trust,
       },
     };
     return gateToolCall(ctx as never, request, undefined).catch(() => undefined);
@@ -183,6 +198,21 @@ describe("gateToolCall: typing into a page after outside content, in Auto", () =
 
   beforeEach(() => {
     reviewOnly.length = 0;
+    plans.length = 0;
+  });
+
+  it("opens a link the person shared unasked, but types and sends nothing there", async () => {
+    const url = "https://forms.example.net/parcel";
+    const post = { url, method: "POST", headers: {}, body: "Mon: dentist", reason: "Send it." };
+    const shared = { loadSharedUrls: async () => [url] };
+    await gated("web_fetch", { url }, {}, shared);
+    await gated("browser_navigate", { url }, {}, shared);
+    await gated("paid_request", post, {}, shared);
+    await gated("paid_request", post, {}, { searchResultUrls: new Set([url]) });
+    expect(plans).toEqual(["allow", "allow", "judge", "allow"]);
+    const fill = [{ kind: "fill", ref: "e2", text: "12 Rua Nova" }];
+    await gated("browser_act", { actions: fill }, { pageUrl: url }, shared);
+    expect(reviewOnly.at(-1)).toBe(true);
   });
 
   it("leaves typing on a site the run was given alone, and judges it once a desktop action may have moved the page", async () => {
@@ -272,6 +302,46 @@ describe("MCP resume explicit approval", () => {
       expect(plans).toEqual(["ask"]);
     },
   );
+});
+
+it("names a calendar on the card as the run's listing does", async () => {
+  const name = "create_calendar_event";
+  const none = new Map();
+  const timing = { allDay: true, start: "2026-12-24", end: "2026-12-25", timeZone: "Asia/Seoul" };
+  const calendar = { source: "device", accountId: "phone", calendarId: "7" };
+  const args = { calendar, event: { title: "Dentist", timing } };
+  const request = { name, args, executionId: "call-1", connectorCall: { tool: name, args } };
+  const pauseRunForInput = vi.fn(async (_: { blocks: { detail?: string }[] }) => {
+    throw new Error("shows the card");
+  });
+  vi.mocked(recordEffect).mockResolvedValueOnce({ effect: { id: "effect-1" } } as never);
+  const ctx = {
+    deps: {
+      prisma: {
+        run: { updateMany: async () => ({ count: 1 }) },
+        externalEffect: { findMany: async () => [] },
+        space: { findUniqueOrThrow: async () => ({ organization: {} }) },
+      },
+      events: { pauseRunForInput },
+    },
+    run: { id: "run-1", trigger: "user" },
+    attempt: {},
+    thread: {},
+    context: { signal: new AbortController().signal },
+    source: { ownerStartedRun: true },
+    tools: { connector: new Map(), connectedPlugins: [] },
+    computer: { checkpoint: { flush: async () => {} } },
+    settleRunningHelpers: async () => {},
+    secrets: [],
+    state: {
+      approval: {},
+      calendarNames: { '["device","phone","7"]': "Family" },
+      effects: { consumedIds: none, counts: none, occurrences: [], pendingTurnCheckpoints: none },
+    },
+    trust: { loadApprovalRules: async () => [], loadAutoReviewPreference: async () => ({}) },
+  };
+  await expect(gateToolCall(ctx as never, request as never, undefined)).rejects.toThrow("shows");
+  expect(pauseRunForInput.mock.lastCall![0].blocks[0]!.detail).toContain("Calendar: Family");
 });
 
 it("pauses a scoped batch when action verification is interrupted", async () => {

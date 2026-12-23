@@ -3,9 +3,7 @@ import { ph, t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { attachmentMaxBytes, attachmentMaxCount } from "@rakazo/contracts";
 import { attachmentsForThread } from "@rakazo/core";
-import type { RefObject } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ThreadComposerHandle } from "../../../components/composer/thread-composer";
 import { registerSessionDiskCache } from "../../api/session";
 import { errorText } from "../../api/user-error";
 import type { ComposerDraftScope } from "../../composer/composer-draft";
@@ -26,19 +24,16 @@ import {
 import { attachmentCountSkipReason } from "../../composer/pick-attachments-filter";
 import { useFileDrop } from "../../composer/use-file-drop";
 import { reportMobileError } from "../../platform/monitoring";
+import { useSharedDraft } from "./shared-draft";
 
 export type PendingAttachment = PickedAttachment & { threadKey: string };
-
-/** Retained drafts for inactive chats stay within this many full messages' worth of bytes;
- * past that the least recently saved chat's draft is dropped, releasing its share copies. */
-const RETAINED_DRAFT_BUDGET_MESSAGES = 2;
 
 function retainedScopeKey(scope: ComposerDraftScope): string {
   return `${scope.apiBase}\n${scope.userId}\n${scope.threadKey}`;
 }
 
 /** A chat's unsent attachments, kept while its screen is away so leaving without sending does
- * not lose them. The text draft persists on disk; attachment bytes do not fit that file. */
+ * not lose them. The files are the app's own copies, so only their paths are held here. */
 const retainedDraftAttachments = new Map<string, PendingAttachment[]>();
 
 /** The iOS share copy an imported attachment came from, released only when that attachment is
@@ -47,12 +42,6 @@ const retainedShareCopies = new Map<string, string>();
 
 function releaseShareCopy(uri: string) {
   releaseIncomingShareFiles([{ uri, name: "", mimeType: null }]);
-}
-
-function retainedDraftBytes(list: readonly PendingAttachment[]): number {
-  let total = 0;
-  for (const item of list) total += Math.floor((item.contentBase64.length * 3) / 4);
-  return total;
 }
 
 /** Every session change (sign-in, sign-out, server switch) deletes retained drafts and their
@@ -134,21 +123,8 @@ export function useThreadAttachments({
       return;
     }
     if (key !== null) {
-      // Re-save at the end, so the bound below drops the oldest chats' drafts first.
-      retainedDraftAttachments.delete(key);
       if (pendingAttachments.length) retainedDraftAttachments.set(key, pendingAttachments);
-      const budget =
-        RETAINED_DRAFT_BUDGET_MESSAGES *
-        attachmentMaxBytes(uploadConfig) *
-        attachmentMaxCount(uploadConfig);
-      let total = 0;
-      for (const list of retainedDraftAttachments.values()) total += retainedDraftBytes(list);
-      for (const [oldest, list] of retainedDraftAttachments) {
-        // This chat's own draft never goes; only the inactive chats' do.
-        if (total <= budget || oldest === key) break;
-        retainedDraftAttachments.delete(oldest);
-        total -= retainedDraftBytes(list);
-      }
+      else retainedDraftAttachments.delete(key);
     }
     // A share copy goes only once its attachment does: sent, removed, or dropped for another chat.
     const unsent = new Set(pendingAttachments.map((item) => item.id));
@@ -159,7 +135,7 @@ export function useThreadAttachments({
       retainedShareCopies.delete(id);
       releaseShareCopy(uri);
     }
-  }, [pendingAttachments, draftScope, uploadConfig]);
+  }, [pendingAttachments, draftScope]);
 
   const attachActions: MenuAction[] = [
     { id: "library", title: t`Photo library`, image: "photo.on.rectangle" },
@@ -243,7 +219,11 @@ export function useThreadAttachments({
     },
   );
 
+  const shared = useSharedDraft(draftScope);
   return {
+    ...shared,
+    // Shared text is its own id, so a share that lands while a send is prepared stops that send.
+    draftIds: [...activePendingAttachments.map(({ id }) => id), shared.sharedText].filter(Boolean),
     attachmentKey,
     attachmentKeyRef,
     pendingAttachments,
@@ -263,14 +243,12 @@ export function useThreadAttachments({
 /** Takes an incoming share when the chosen chat is visible and its upload limits are known. */
 export function useIncomingShareImport({
   attachments,
-  composerRef,
   focused,
   readOnly,
   threadKey,
   uploadConfig,
 }: {
   attachments: ReturnType<typeof useThreadAttachments>;
-  composerRef: RefObject<ThreadComposerHandle | null>;
   focused: boolean;
   readOnly: boolean;
   threadKey: string | undefined;
@@ -283,6 +261,7 @@ export function useIncomingShareImport({
     setShareImporting,
     setPendingAttachments,
     setAttachmentNotice,
+    addSharedText,
   } = attachments;
   const [retryTick, setRetryTick] = useState(0);
   // A warm link to another chat commits before this effect's cleanup runs; a read that settles
@@ -349,7 +328,7 @@ export function useIncomingShareImport({
             ? t`Skipped ${ph({ items: skipped.map((item) => formatAttachmentSkip(item)).join(", ") })}`
             : null,
         );
-        if (share.text) composerRef.current?.insert(share.text);
+        if (share.text) addSharedText(share.text);
         // A file that became an attachment keeps its share copy until that attachment is sent
         // or removed; the rest are done (a retried one stays with its share).
         const sources = result.sources.slice(0, accepted.length);

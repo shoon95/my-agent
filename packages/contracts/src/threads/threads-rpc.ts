@@ -19,11 +19,17 @@ import {
   UpdateExternalConversationPolicyInput,
 } from "./external-conversations.js";
 import { MessageReactionSchema } from "./reactions.js";
-import { SEARCH_QUERY_MAX_LENGTH, SearchQueryOutputSchema } from "./search.js";
+import {
+  ChatFindOutputSchema,
+  SEARCH_QUERY_MAX_LENGTH,
+  SearchQueryOutputSchema,
+} from "./search.js";
 import { ChatAlertSchema, ThreadMessagePageSchema, ThreadSnapshotSchema } from "./thread.js";
 import { CartItemSchema, PinnedMessageSchema } from "./thread-message.js";
 import {
   chatTarget,
+  MessageClientNonce,
+  mainChatTarget,
   threadSendInput,
   threadSendOutput,
   threadSendWithRoutinesInput,
@@ -38,7 +44,7 @@ const answerFields = {
   messageId: Id,
   answer: z.string(),
   /** Carries the call id for an answer spoken during a call. */
-  clientNonce: z.string().min(1).max(200).optional(),
+  clientNonce: MessageClientNonce.optional(),
   /** A login card's answer, one per requested field; `answer` is then empty. */
   fields: z.array(LoginFieldInput).min(1).max(LOGIN_FIELD_LIMIT).optional(),
   /** A login card's answer from apps that predate `fields`; `answer` carries its password. */
@@ -68,14 +74,53 @@ const ANSWERS_OR_DISMISSES = "Send either an answer or a dismissal";
 const externalConversationTarget = z.object({ externalConversationId: Id });
 const cartTarget = chatTarget.safeExtend({ expectedThreadId: Id });
 
+/** 이 봇의 모델로 임시 대화를 열 수 없는 까닭. 여는 요청도 같은 코드로 거절된다. */
+const TemporaryChatRefusal = z.enum([
+  /** 로그인한 CLI로 도는 모델이라 대화가 CLI의 파일에 남는다. */
+  "TEMPORARY_CHAT_MODEL",
+  /** 이 서버의 Claude Code에 setup token이 없다. */
+  "TEMPORARY_CHAT_SETUP_TOKEN",
+]);
+export type TemporaryChatRefusal = z.infer<typeof TemporaryChatRefusal>;
+
 export const threadsRpc = {
   threads: {
-    sideChats: oc
-      .input(botId)
-      .output(z.array(z.object({ id: Id, messageId: Id, question: z.string() }))),
+    /**
+     * 열려 있는 임시 대화는 `temporary`를 보낸 앱에만 준다. 모르는 앱은 그것을 보통 곁가지로 보여
+     * 줄 것이기 때문이다. 임시 대화에는 `temporaryUntil`이 있고 `question`은 비어 있다.
+     */
+    sideChats: oc.input(botId.extend({ temporary: z.literal(true).optional() })).output(
+      z.array(
+        z.object({
+          id: Id,
+          messageId: Id,
+          question: z.string(),
+          temporaryUntil: z.iso.datetime().optional(),
+        }),
+      ),
+    ),
     startSideChat: oc
       .input(botId.extend({ messageId: Id, clientNonce: Id.max(200).optional() }))
       .output(z.object({ id: Id })),
+    temporaryChatSupport: oc
+      .input(botId)
+      .output(z.object({ refusal: TemporaryChatRefusal.nullable() })),
+    /**
+     * `startSideChat`과 이름이 다르므로 이것을 모르는 서버는 거절한다. 보통 대화를 여는 일은 없다.
+     * 같은 자리에 아직 아무 말도 없는 임시 대화가 있으면 그것을 준다. 상한이 차면 가장 오래 비어 있던
+     * 임시 대화를 지우고 연다. 모두 말을 나눈 대화면 `TEMPORARY_CHAT_LIMIT`로, 모델 때문에 못 열면
+     * `TemporaryChatRefusal`로 거절한다.
+     */
+    openTemporaryChat: oc
+      .input(botId.extend({ messageId: Id }))
+      .output(z.object({ id: Id, temporaryUntil: z.iso.datetime() })),
+    /**
+     * 이미 끝난 대화는 남의 대화처럼 NOT_FOUND다: 지운 대화는 흔적이 없어 서버가 가를 수 없다.
+     * 화면은 NOT_FOUND를 끝난 것으로 본다.
+     */
+    closeTemporaryChat: oc
+      .input(z.object({ sideThreadId: Id }))
+      .output(z.object({ ok: z.literal(true) })),
     head: oc.input(chatTarget).output(
       z.object({
         threadId: Id,
@@ -100,7 +145,7 @@ export const threadsRpc = {
       .output(ThreadMessagePageSchema),
     /** The whole chat as a Markdown file, for anyone who can read it. */
     exportMarkdown: oc
-      .input(threadTarget)
+      .input(mainChatTarget)
       .output(z.object({ fileName: z.string(), markdown: z.string() })),
     subscribe: oc
       .input(chatTarget.safeExtend({ cursor: z.number().int().min(-1) }))
@@ -134,6 +179,10 @@ export const threadsRpc = {
         }),
       )
       .output(z.object({ accepted: z.boolean() })),
+    /** Its own procedure: a server without it refuses, where `search.query` would drop the chat. */
+    find: oc
+      .input(chatTarget.safeExtend({ q: z.string().max(SEARCH_QUERY_MAX_LENGTH) }))
+      .output(ChatFindOutputSchema),
     pins: oc.input(chatTarget).output(z.array(PinnedMessageSchema)),
     createReplyPage: oc
       .input(chatTarget.safeExtend({ messageId: Id }))
@@ -164,7 +213,7 @@ export const threadsRpc = {
         chatTarget.safeExtend({
           messageId: Id,
           reaction: MessageReactionSchema,
-          clientNonce: z.string().min(1).max(200),
+          clientNonce: MessageClientNonce,
         }),
       )
       .output(z.object({ ok: z.literal(true), runIds: z.array(Id).optional() })),
@@ -174,16 +223,26 @@ export const threadsRpc = {
     stop: oc.input(chatTarget).output(z.object({ ok: z.literal(true) })),
     /** Runs a failed reply again from the message that started it. */
     retry: oc.input(chatTarget.safeExtend({ runId: Id })).output(z.object({ runId: Id })),
+    /** Asks once for the action of an expired approval card again, in a new run; a repeat does nothing. */
+    redoApproval: oc
+      .input(
+        chatTarget.safeExtend({
+          messageId: Id,
+          /** The request the chat shows, in the person's language. */
+          text: z.string().trim().min(1).max(200),
+        }),
+      )
+      .output(z.object({ ok: z.literal(true) })),
     // Its own route, so a server without it refuses rather than stopping the whole chat.
     stopHelper: oc
       .input(chatTarget.safeExtend({ messageId: Id }))
       .output(z.object({ ok: z.literal(true) })),
     followUp: oc
       .input(
-        threadTarget.safeExtend({
+        mainChatTarget.safeExtend({
           text: z.string().min(1),
           /** Carries the call id, so a turn taken mid-run stays in the call's card. */
-          clientNonce: z.string().min(1).max(200).optional(),
+          clientNonce: MessageClientNonce.optional(),
           /** The chat the call is in; refused when the bot's chat for this person moved. */
           expectedThreadId: Id.optional(),
         }),
@@ -245,7 +304,7 @@ export const threadsRpc = {
         }),
       )
       .output(z.object({ ok: z.literal(true) })),
-    clear: oc.input(threadTarget).output(z.object({ ok: z.literal(true) })),
+    clear: oc.input(mainChatTarget).output(z.object({ ok: z.literal(true) })),
     answer: oc
       .input(
         chatTarget
@@ -261,7 +320,7 @@ export const threadsRpc = {
     /** Answers a tool's question card while its call waits; only the run's own user may. */
     answerToolQuestion: oc
       .input(
-        threadTarget.safeExtend({
+        chatTarget.safeExtend({
           messageId: Id,
           action: z.enum(["accept", "decline"]),
           values: z
@@ -293,7 +352,7 @@ export const threadsRpc = {
       .output(z.object({ ok: z.literal(true) })),
     /** Hides the chat from the caller's list until `until`; null wakes it now. */
     snooze: oc
-      .input(threadTarget.and(z.object({ until: z.iso.datetime({ offset: true }).nullable() })))
+      .input(mainChatTarget.and(z.object({ until: z.iso.datetime({ offset: true }).nullable() })))
       .output(z.object({ ok: z.literal(true) })),
   },
   notifications: {

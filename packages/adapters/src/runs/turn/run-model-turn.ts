@@ -2,11 +2,11 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { isModelImageBlock, modelRoleConnectionId } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
-  containsMeetingTranscript,
+  containsOutsideText,
   isAppConnectionFollowUp,
   redactSecrets,
 } from "@rakazo/core";
-import { isDatabaseUnavailable, recordUsage } from "@rakazo/db";
+import { isDatabaseUnavailable, isTemporaryChat, recordUsage } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { buildAgentMemoryPrompt } from "../../memory/memory-context.prompt.js";
 import { prepareRoutineScript } from "../../routines/routine-script.js";
@@ -24,12 +24,14 @@ import {
   botEmailInstruction,
   currentTurnDataPrompt,
   runIdentityInstruction,
+  TEMPORARY_CHAT_INSTRUCTION,
   userTurnInstructions,
 } from "../assembly/run-instructions.prompt.js";
 import {
   GROUP_UNADDRESSED_REPLY_GUIDANCE,
   runReplyGuidance,
 } from "../assembly/run-replies.prompt.js";
+import { runSpeaksToUser, speakingStyleInstruction } from "../assembly/speaking-style.prompt.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { completeRun } from "../lifecycle/run-complete.js";
 import { failRun, handoffEndedTurn, requeueRunAfterDatabaseOutage } from "../lifecycle/run-fail.js";
@@ -40,6 +42,7 @@ import {
   offeredFleetTools,
 } from "../tools/run-tool-selection.js";
 import { applyTool } from "../tools/run-tools.js";
+import { personalContext } from "./personal-context.js";
 import { consumeRunEvents } from "./run-turn.js";
 import { claimRunSteering } from "./run-turn-images.js";
 import { appendToolCompletionAudit, toolCompletionOutcome } from "./tool-completion-audit.js";
@@ -79,7 +82,8 @@ export async function runModelTurn(
         }),
       )
       .catch((error: unknown) => getLogger().warn("run.prompt_version_failed", { error }));
-    const request = modelTurnRequest(services, hold, turn);
+    const personal = await personalContext(hold, turn);
+    const request = modelTurnRequest(services, hold, turn, personal);
     request.routineScript = await prepareRoutineScript(ctx, request, turn.prompt.basePrompt);
     const runtimeEvents = deps.runtime.run(request, {
       ...context,
@@ -114,6 +118,7 @@ function modelTurnRequest(
   services: RunExecutorServices,
   hold: RunHold,
   turn: AssembledTurn,
+  personal: Awaited<ReturnType<typeof personalContext>>,
 ): AgentRunRequest {
   const { contextStrategy, resolveConnectedModel } = services;
   const { deps, run, runId, workerId, fence, secrets: runSecrets } = hold;
@@ -152,6 +157,7 @@ function modelTurnRequest(
   } = turn.capabilities;
   const { strategicBuiltins, taskCatalogInstruction, tools, unavailableToolReasons } = turn.tools;
   const { computerInstruction, workspaceInstruction } = turn.computerInstructions;
+  const temporaryChat = isTemporaryChat(thread);
   const {
     agentSkillsLine,
     botDirectory,
@@ -179,25 +185,32 @@ function modelTurnRequest(
   // The scripted runtime interprets the prompt as fixture commands.
   const currentTurnDataInPrompt = !scripted;
   // Each document is hidden whole before it is cut to fit; the rest covers headings.
-  const memoryText = buildAgentMemoryPrompt(
+  const memory = buildAgentMemoryPrompt(
     memoryDocuments,
     undefined,
     (content) => redactSecrets(content, runSecrets),
     taskPrompt,
   ).text;
-  const redactedMemoryContext = memoryText ? redactSecrets(memoryText, runSecrets) : undefined;
   const redactedScratchpadContext = scratchpadContext
     ? redactSecrets(scratchpadContext, runSecrets)
     : undefined;
   // Keep these snapshots on the live turn. Replayed history comes from stored chat messages.
-  const turnData = currentTurnDataInPrompt
-    ? currentTurnDataPrompt(redactedMemoryContext, redactedScratchpadContext)
-    : undefined;
+  const promptWith = (notes?: string) => {
+    const memoryText = [memory, notes].filter(Boolean).join("\n");
+    const turnData = currentTurnDataInPrompt
+      ? currentTurnDataPrompt(
+          memoryText ? redactSecrets(memoryText, runSecrets) : undefined,
+          redactedScratchpadContext,
+        )
+      : undefined;
+    return turnData ? `${prompt}\n\n${turnData}` : prompt;
+  };
   return {
     botId: bot.id,
     verbatimMcpServers,
     threadId: thread.id,
     runId,
+    ...(temporaryChat ? { omitContent: true } : {}),
     userTriggered: run.trigger === "user",
     usageOperationKind: run.trigger === BACKGROUND_HELPER_TRIGGER ? "subagent" : "answer",
     routineId: run.routineId,
@@ -213,7 +226,9 @@ function modelTurnRequest(
         operationId: runId,
       });
     },
-    prompt: turnData ? `${prompt}\n\n${turnData}` : prompt,
+    prompt: promptWith(personal?.notes),
+    // The private assistant's notes are for this turn only: later turns ask for their own.
+    ...(personal?.notes ? { transcriptPrompt: promptWith() } : {}),
     ...(speakers &&
     (run.trigger === "user" || (run.trigger === "follow_up" && sourceMessage?.role === "user"))
       ? { promptSpeaker: personSpeaker(people, run.userId) }
@@ -226,6 +241,9 @@ function modelTurnRequest(
     instructions: userTurnInstructions({
       botInstructions: [
         runIdentityInstruction(bot, run.trigger),
+        runSpeaksToUser(run.trigger, turn.records) && speakingStyleInstruction(bot.speakingStyle),
+        personal?.guidance,
+        temporaryChat ? TEMPORARY_CHAT_INSTRUCTION : "",
         botEmail
           ? botEmailInstruction(botEmail, {
               // Only the tools this bot has: its owner may turn any of them off.
@@ -260,7 +278,7 @@ function modelTurnRequest(
       replyGuidance: runReplyGuidance(run.trigger, replyMode),
       // These runs get a narrow tool set, so guidance names only the tools they have.
       disabledBuiltinTools:
-        isStrategicInitiativeRun(run) || run.trigger === BACKGROUND_HELPER_TRIGGER
+        isStrategicInitiativeRun(run) || run.trigger === BACKGROUND_HELPER_TRIGGER || temporaryChat
           ? new Set(
               builtinAgentTools
                 .map((tool) => tool.name)
@@ -272,9 +290,10 @@ function modelTurnRequest(
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
       backgroundHelpersAllowed: backgroundHelpersAllowed({
-        trigger: run.trigger,
+        trigger: turn.capabilities.approvalRedo?.limits ?? run.trigger,
       }),
       memoryRecallOffered: tools.some((tool) => tool.name === "recall_memory"),
+      saveMemoryOffered: tools.some((tool) => tool.name === "save_memory"),
       userComputer,
     })
       .filter((instruction): instruction is string => Boolean(instruction))
@@ -434,8 +453,7 @@ function modelTurnRequest(
         },
       );
       for (const message of messages) {
-        if (containsMeetingTranscript(message.text))
-          await markReadOutsideContent(ctx, message.text);
+        if (containsOutsideText(message.text)) await markReadOutsideContent(ctx, message.text);
       }
       return messages;
     },

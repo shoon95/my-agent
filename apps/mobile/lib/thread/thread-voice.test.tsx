@@ -19,6 +19,7 @@ import {
 import { loadCallGreetingEnabled } from "../calls/call-sounds";
 import type { CallState } from "../calls/call-state";
 import { takeShortcutVoiceChat } from "../calls/voice-chat-intent";
+import { setAppLocked } from "../platform/app-foreground";
 import {
   DEVICE_VOICE_KEY,
   needsDeviceVoiceConfirmation,
@@ -83,11 +84,11 @@ describe("useThreadVoiceCall hand-over", () => {
   let startVoiceCall: (() => Promise<void>) | undefined;
   const activeBotIdRef = { current: "" as string | undefined };
 
-  function render(botId: string, shownThreadId?: string) {
+  function render(botId: string, shownThreadId?: string, temporary = false) {
     activeBotIdRef.current = botId;
     function Thread() {
       const voiceCall = useThreadVoiceCall({
-        botId,
+        botId: temporary ? undefined : botId,
         readOnly: false,
         displayName: bots.find((bot) => bot.id === botId)?.name,
         mentionBots: bots,
@@ -99,7 +100,7 @@ describe("useThreadVoiceCall hand-over", () => {
       startVoiceCall = voiceCall.startVoiceCall;
       return null;
     }
-    act(() => root.render(createElement(Thread, { key: botId })));
+    act(() => root.render(createElement(Thread, { key: `${botId} ${temporary}` })));
   }
 
   async function flush() {
@@ -401,6 +402,18 @@ describe("useThreadVoiceCall hand-over", () => {
     );
   });
 
+  it("임시 대화는 바로가기 통화를 받지 않고 남겨 두어, 봇의 본 대화가 받는다", async () => {
+    vi.mocked(takeShortcutVoiceChat).mockReturnValue(true);
+    render("riley", "side-1", true);
+    await flush();
+    expect(takeShortcutVoiceChat).not.toHaveBeenCalled();
+    render("riley", "main-1");
+    await flush();
+    expect(startCall).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ botId: "riley", threadId: "main-1" }),
+    );
+  });
+
   it("drops a hand-over queued before a sign-out", async () => {
     render("riley");
     openBotChat?.(max, true);
@@ -437,6 +450,7 @@ describe("read-aloud while a call is active", () => {
   function AutoSpeakHarness({ snap }: { snap: MobileSnapshot }) {
     useAutoSpeakReply({
       botId: speakingBot.id,
+      sideThreadId: "side-1",
       inGroup: false,
       currentBot: speakingBot,
       snap,
@@ -449,6 +463,7 @@ describe("read-aloud while a call is active", () => {
     latestSpeakFrom = useSpeakMessages({
       visibleMessages: messages,
       botId: speakingBot.id,
+      sideThreadId: "side-1",
       members: undefined,
       displayName: speakingBot.name,
       mentionBots: [],
@@ -559,8 +574,20 @@ describe("read-aloud while a call is active", () => {
     expect(speakText).toHaveBeenCalledOnce();
     expect(speakText).toHaveBeenCalledWith(
       "second reply",
-      expect.objectContaining({ botId: "bot-b" }),
+      expect.objectContaining({ botId: "bot-b", threadId: "side-1" }),
     );
+  });
+
+  it("잠긴 동안 끝난 답은 읽지 않고 잠금을 풀면 읽는다", () => {
+    const first = message("m1", "first reply");
+    const show = (messages: MobileMessage[]) =>
+      act(() => root.render(createElement(AutoSpeakHarness, { snap: snapshot(messages) })));
+    show([first]);
+    act(() => setAppLocked(true));
+    show([first, message("m2", "second reply")]);
+    expect(speakText).not.toHaveBeenCalled();
+    act(() => setAppLocked(false));
+    expect(speakText).toHaveBeenCalledExactlyOnceWith("second reply", expect.anything());
   });
 
   it("does not start a manual read while a call is active", () => {
@@ -581,6 +608,7 @@ describe("read-aloud while a call is active", () => {
     expect(vi.mocked(speakQueue).mock.calls[0]?.[0]?.[0]).toMatchObject({
       text: "second reply",
       botId: "bot-b",
+      threadId: "side-1",
       messageId: "m2",
     });
   });
