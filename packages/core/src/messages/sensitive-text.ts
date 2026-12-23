@@ -379,13 +379,12 @@ export function hideInText(
     }
     return output + source.slice(offset);
   };
-  /** Whether a JSON string or number still holds something once what its spelling shows is hidden. */
+  /** Whether hiding what a JSON string or number holds takes more than hiding what its spelling shows. */
   const holdsMore = (token: string): boolean => {
     const plain = String(JSON.parse(token));
     if (token === plain || token === `"${plain}"`) return false;
     try {
-      const value = String(JSON.parse(hide(token)));
-      return hide(value) !== value;
+      return String(JSON.parse(hide(token))) !== hide(plain);
     } catch {
       return true;
     }

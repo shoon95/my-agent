@@ -239,6 +239,11 @@ describe("hideInText", () => {
     ["with an escaped quote", '{"password": "hunt\\"er2x"}', '{"password": "••••••••"}'],
     ["in JSON within it", String.raw`["{\"a\":\"000101-300000\\u0038\"}"]`, '["••••••••"]'],
     ["beside a secret", '["000101-300000\\u0038", "k3y"]', '["••••••••", "[redacted]"]'],
+    [
+      "over a shorter value",
+      '{"pwd": "000101", "note": "000101\\n3000008"}',
+      '{"pwd": "••••••••", "note": "••••••••"}',
+    ],
     ["on two lines", '{"note": "000101\\n3000008"}', '{"note": "••••••••"}'],
   ])("hides what a JSON text holds %s, and keeps the rest as it was written", (_, held, shown) => {
     const [text, expected] = [held, shown].map((part) => `[9007199254740993,  ${part}]`);
