@@ -41,7 +41,7 @@ function change<T>(prisma: PrismaClient, reason: string, run: (tx: Tx) => Promis
  * `spaceIds` 가운데 이 사람이 혼자 쓰는 공간. 공용 달력은 공간 사람이 모두 고치므로, 다른 사람이
  * 들어오거나 본인이 나가거나 공간이 없어지면 그 달력은 곧바로 연결에 쓰이지 않는다.
  */
-async function soloSpaces(
+export async function soloSpaces(
   db: Pick<PrismaClient, "space">,
   userId: string,
   spaceIds: string[],
