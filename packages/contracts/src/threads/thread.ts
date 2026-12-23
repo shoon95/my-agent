@@ -67,5 +67,7 @@ export const ThreadSnapshotSchema = z.object({
   /** Group event delivery can lag the run's end, including after a success cleared the banner. */
   latestTerminal: RunSchema.pick({ id: true, createdAt: true, completedAt: true }).optional(),
   computer: ComputerStatusSchema.optional(),
+  /** 임시 대화가 저절로 지워지는 시각. 다른 대화에서는 null이고, 옛 서버는 보내지 않는다. */
+  temporaryUntil: z.iso.datetime().nullable().optional(),
 });
 export type ThreadSnapshot = z.infer<typeof ThreadSnapshotSchema>;

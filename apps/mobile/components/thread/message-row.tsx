@@ -106,6 +106,8 @@ type MessageRowProps = {
   botId?: string;
   /** Set in a side chat. */
   sideThreadId: string | undefined;
+  /** 임시 대화: 말이 밖으로 나가는 읽어 주기와 페이지로 만들기가 없다. */
+  temporary?: boolean;
   bubbleBotId: string;
   groupId?: string;
   botName?: string;
@@ -154,6 +156,7 @@ export const MessageRow = memo(function MessageRow({
   actions,
   botId,
   sideThreadId,
+  temporary,
   bubbleBotId,
   groupId,
   botName,
@@ -244,7 +247,7 @@ export const MessageRow = memo(function MessageRow({
     const includeReact = !readOnly && canReactToThreadMessage(message);
     // The call already reads replies aloud; a second voice would talk over it.
     const includeSpeak =
-      message.role === "bot" && !onCall && Boolean(speechFromBlocks(message.blocks));
+      message.role === "bot" && !onCall && !temporary && Boolean(speechFromBlocks(message.blocks));
     const includeSelect = messageText.trim().length > 0;
     const includeSelectMessages = canSelectMessage(message);
     const includeCopyId = canMarkMessageUnread(message);
@@ -293,7 +296,7 @@ export const MessageRow = memo(function MessageRow({
       }),
     );
     const sharePage =
-      !readOnly && replyPageBlocks(message).length
+      !readOnly && !temporary && replyPageBlocks(message).length
         ? {
             name: "sharePage",
             text: t`Share as page`,
@@ -506,6 +509,7 @@ export const MessageRow = memo(function MessageRow({
     markedUnread,
     pinned,
     readOnly,
+    temporary,
     canSkipImage,
     onCall,
     colorScheme,

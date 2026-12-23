@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setComposerEnterToSendPreference } from "../../lib/composer/composer-enter-to-send-preference";
 import { settleComposer } from "../../lib/thread/send/thread-feedback";
+import { noteSideChat } from "../../lib/thread/side-chat-kind";
 import { useThreadMentionCatalog } from "../../lib/thread/thread-mention-catalog";
 import type { ThreadComposerHandle } from "./thread-composer";
 import { ThreadComposer } from "./thread-composer";
@@ -95,13 +96,23 @@ vi.mock("react-native", () => {
   const Surface = ({
     children,
     testID,
+    accessibilityLabel,
     style,
   }: {
     children?: ReactNode;
     testID?: string;
+    accessibilityLabel?: string;
     style?: object;
   }) =>
-    createElement("div", { "data-testid": testID, "data-style": JSON.stringify(style) }, children);
+    createElement(
+      "div",
+      {
+        "data-testid": testID,
+        "aria-label": accessibilityLabel,
+        "data-style": JSON.stringify(style),
+      },
+      children,
+    );
   return {
     AppState: {
       addEventListener: (_type: string, listener: (state: string) => void) => {
@@ -1324,6 +1335,39 @@ describe("thread composer isolation", () => {
       root = createRoot(container);
       render();
       expect(field().value).toBe("Backgrounded");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("임시 대화에서는 첨부와 받아쓰기가 없고, 보통 곁가지로 확인되면 쓰던 글을 적는다", () => {
+    vi.useFakeTimers();
+    try {
+      const side = () => ({
+        draftScope: {
+          apiBase: "https://api.test",
+          userId: "user-a",
+          threadKey: "bot:bot-1:side-1",
+          sideThreadId: "side-1",
+        },
+      });
+      const labels = () =>
+        ["Attach file", "Dictate"].filter((label) =>
+          container.querySelector(`[aria-label="${label}"]`),
+        );
+      expect(labels()).toEqual(["Attach file", "Dictate"]);
+      const unknown = { ...side(), temporary: true };
+      render(unknown);
+      expect(labels()).toEqual([]);
+      type("더 고치지 않는 글");
+      act(() => vi.advanceTimersByTime(1000));
+      expect(disk.writes).toBe(0);
+      noteSideChat({ id: "side-1" });
+      render({ ...side(), temporary: false });
+      act(() => vi.advanceTimersByTime(1000));
+      expect(labels()).toEqual(["Attach file", "Dictate"]);
+      expect(disk.writes).toBe(1);
+      expect(field().value).toBe("더 고치지 않는 글");
     } finally {
       vi.useRealTimers();
     }

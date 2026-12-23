@@ -1655,6 +1655,7 @@ describe("run notification preference", () => {
             groupId: true,
             externalConversationId: true,
             memberUserId: true,
+            sideChatOfMessageId: true,
             temporaryUntil: true,
           },
         },

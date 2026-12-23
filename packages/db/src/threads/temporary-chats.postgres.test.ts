@@ -6,6 +6,7 @@ import { createDb, createPool } from "../database/client.js";
 import { asSystem, runAsTenant } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
+import { accountPreferencesChangesScope } from "../spaces/space-changes.js";
 import { createThreadMessageInTransaction } from "./messages.js";
 import {
   closeTemporaryChat,
@@ -300,7 +301,7 @@ describePostgres("temporary chats (PostgreSQL)", () => {
       "threads",
     ]);
 
-    await deleteEndedTemporaryChats(prisma, NOW);
+    await deleteEndedTemporaryChats(prisma, undefined, NOW);
 
     expect(await everyTable(word)).toEqual({ withWord: {}, others: before.others });
   });
@@ -317,7 +318,7 @@ describePostgres("temporary chats (PostgreSQL)", () => {
       await deleteEndedTemporaryChat(system, id, NOW);
       expect(await exists(id)).toBe(true);
     }
-    await deleteEndedTemporaryChats(prisma, NOW);
+    await deleteEndedTemporaryChats(prisma, undefined, NOW);
     expect(await system.thread.count({ where: { id: { in: [open, plain, me.threadId] } } })).toBe(
       3,
     );
@@ -357,13 +358,28 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     await owner.query(`CREATE TRIGGER refuse_delete BEFORE DELETE ON threads
       FOR EACH ROW WHEN (OLD.id = '${closed}') EXECUTE FUNCTION refuse_delete()`);
 
+    // 지운 대화만 알린다: 그 사람에게, 그리고 봇의 상태가 바뀌는 그 공간에.
+    const told: unknown[] = [];
+    const events = {
+      publishSpaceChange: async (...change: unknown[]) => void told.push(change),
+      publishRosterChange: async (audience: unknown) => void told.push(audience),
+    };
+    const once = [
+      [me.spaceId, "runs"],
+      [accountPreferencesChangesScope(me.userId), "sideChats"],
+      { userIds: [me.userId] },
+    ];
     await closeTemporaryChat(system, me, closed);
-    await deleteEndedTemporaryChats(prisma, NOW);
+    await deleteEndedTemporaryChats(prisma, events, NOW);
     expect(await Promise.all([closed, expired].map(exists))).toEqual([true, false]);
+    expect(told).toEqual(once);
 
     await owner.query("DROP TRIGGER refuse_delete ON threads");
-    await deleteEndedTemporaryChats(prisma, NOW);
+    await deleteEndedTemporaryChats(prisma, events, NOW);
     expect(await exists(closed)).toBe(false);
+    expect(told).toEqual([...once, ...once]);
+    await deleteEndedTemporaryChats(prisma, events, NOW);
+    expect(told).toHaveLength(6);
     expect(sink.events).toHaveLength(2);
   });
 

@@ -169,6 +169,7 @@ export async function threadSnapshot(
       run: core.run,
       activeRuns: core.activeRuns.map(mapRun),
       computer: toComputerStatus(target.botId, core.computer, core.work, core.shared, viewerId),
+      temporaryUntil: target.bot.thread?.temporaryUntil?.toISOString() ?? null,
     };
   }
 

@@ -562,7 +562,7 @@ export function createRunReconciler(
       (now) => pruneRoutineItems(prisma, now),
       { intervalMs: 60_000 },
     ),
-    reconcileTemporaryChats: () => deleteEndedTemporaryChats(prisma),
+    reconcileTemporaryChats: () => deleteEndedTemporaryChats(prisma, deps.events),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),
     reconcileEndedRoutines: () => deleteStrandedEndedRoutines({ prisma, events: deps.events }),
   });

@@ -7,6 +7,8 @@ import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withTransactionRetry,
 } from "../database/transaction-retry.js";
+import { accountPreferencesChangesScope } from "../spaces/space-changes.js";
+import type { ThreadEvents } from "./events.js";
 
 /**
  * 임시 대화인지. 표시는 대화를 열 때 정하고 바꾸지 않는다. 임시 대화의 내용은 그 대화를 지울 때
@@ -175,20 +177,39 @@ export async function closeTemporaryChat(
   );
 }
 
-/** 끝난 임시 대화를 모두 지운다. 하나가 실패해도 나머지를 지우고, 실패한 것은 다음 차례에 다시 한다. */
+/**
+ * 임시 대화를 여닫거나 지운 것을 알린다. 그 사람의 화면만 목록과 봇 상태를 다시 읽는다: 답을
+ * 기다리던 대화가 없어지면 봇이 더는 기다리지 않는다.
+ */
+export async function temporaryChatsChanged(
+  events: Pick<ThreadEvents, "publishSpaceChange" | "publishRosterChange"> | undefined,
+  userId: string,
+): Promise<void> {
+  await events?.publishSpaceChange?.(accountPreferencesChangesScope(userId), "sideChats");
+  await events?.publishRosterChange?.({ userIds: [userId] });
+}
+
+/**
+ * 끝난 임시 대화를 모두 지운다. 하나가 실패해도 나머지를 지우고, 실패한 것은 다음 차례에 다시 한다.
+ * 지운 것은 사람이 끝낸 때와 똑같이 알린다.
+ */
 export async function deleteEndedTemporaryChats(
   prisma: PrismaClient,
+  events: Pick<ThreadEvents, "publishSpaceChange" | "publishRosterChange"> | undefined,
   now = new Date(),
 ): Promise<void> {
   await runAsSystem("delete ended temporary chats", async () => {
     const ended = await prisma.thread.findMany({
       where: endedTemporaryChatWhere(now),
-      select: { id: true },
+      select: { id: true, spaceId: true, userId: true },
     });
-    for (const { id } of ended) {
+    for (const { id, spaceId, userId } of ended) {
       await bestEffort(
         `delete ended temporary chat ${id}`,
-        deleteEndedTemporaryChat(prisma, id, now),
+        deleteEndedTemporaryChat(prisma, id, now).then(async () => {
+          await events?.publishSpaceChange?.(spaceId, "runs");
+          await temporaryChatsChanged(events, userId);
+        }),
       );
     }
   });

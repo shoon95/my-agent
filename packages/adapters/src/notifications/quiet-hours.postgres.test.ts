@@ -421,6 +421,16 @@ describePostgres("quiet hours (PostgreSQL)", () => {
       include: { thread: true },
     });
     await notify(await startRun(botId, side.id), "completion");
+    // 모아 보낸 알림도 봇의 본 대화가 아니라 곁가지를 연다.
+    const sideOnly = vi.fn(async (_notice: object) => undefined);
+    at(morning);
+    await sendHeldPushes(
+      { prisma, jobs: publisher, notifications: { send: sideOnly } } as never,
+      ada,
+    );
+    expect(sideOnly.mock.calls[0]?.[0]).toMatchObject({ threadId: side.id, sideThreadId: side.id });
+    at(night);
+    await notify(await startRun(botId, side.id), "completion");
     await notify(await startRun(botId, team.thread!.id), "help");
     const desktop = { send: vi.fn(async () => "sent" as const) };
     await push.pushTokens.saveDesktop(ada, "a1", ada);

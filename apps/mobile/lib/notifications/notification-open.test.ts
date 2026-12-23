@@ -27,6 +27,13 @@ describe("thread route identity", () => {
     expect(bot).not.toBe(threadRouteId("group-thread", { botId: "bot-1", groupId: "group-1" }));
   });
 
+  it("곁가지는 봇의 본 대화와 다른 화면이다", () => {
+    const main = threadRouteId("thread", { botId: "bot-1", threadId: "side-1" });
+    const side = threadRouteId("thread", { botId: "bot-1", sideThreadId: "side-1" });
+    expect(side).not.toBe(main);
+    expect(side).not.toBe(threadRouteId("thread", { botId: "bot-1", sideThreadId: "side-2" }));
+  });
+
   it("does not assign an identity without a bot or group", () => {
     expect(threadRouteId("thread", {})).toBeUndefined();
     expect(threadRouteId("thread", { botId: "" })).toBeUndefined();
@@ -111,6 +118,18 @@ describe("notification tap routing", () => {
     ).toEqual({
       pathname: "/group-thread",
       params: { groupId: "group-1", name: "Squad", spaceId: "space-2", threadId: "thread-9" },
+    });
+  });
+
+  it("곁가지의 알림은 그 대화를 열고, 옛 서버의 알림은 봇의 본 대화를 연다", () => {
+    const params = { botId: "bot-1", threadId: "side-1", spaceId: "space-2", messageId: "m-1" };
+    const side = { ...params, sideThreadId: "side-1" };
+    expect(notificationOpenTarget(side)).toEqual({ pathname: "/thread", params: side });
+    expect(notificationOpenTarget(params)).toEqual({ pathname: "/thread", params });
+    const link = "rakazo://thread?botId=bot-1&spaceId=space-2&threadId=side-1";
+    expect(notificationOpenTargetFromLink(`${link}&sideThreadId=side-1&messageId=m-1`)).toEqual({
+      pathname: "/thread",
+      params: side,
     });
   });
 
