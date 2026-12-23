@@ -127,6 +127,7 @@ postgres("live voice bridge (PostgreSQL)", () => {
       await prisma.spaceMember.create({
         data: { id: `${userId}-space-member`, spaceId, ...owner },
       });
+      await prisma.bot.update({ where: { id: botId }, data: { speakingStyle: "casual" } });
     });
     if (recent)
       await fixture(() =>
@@ -445,6 +446,7 @@ postgres("live voice bridge (PostgreSQL)", () => {
     expect(context).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(UTC\+0[12]:00\), in Europe\/Warsaw/);
     expect(context).toContain("pl-PL");
     expect(instructions).not.toContain("Warsaw");
+    expect(instructions).toContain("speak casually");
   });
 
   const terrace: BotCall = {

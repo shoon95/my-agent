@@ -1026,6 +1026,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Persetujuan diperlukan oleh {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Anda memiliki janji dengan dokter gigi besok pukul 15.00. Apakah Anda ingin diingatkan satu jam sebelumnya?} casual {Besok jam 15.00 kamu ada janji sama dokter gigi. Mau aku ingatkan sejam sebelumnya?} brief {Dokter gigi besok, 15.00. Ingatkan sejam sebelumnya?} other {Menyesuaikan dengan instruksi dan obrolan. Contohnya: Besok pukul 15.00 ada janji dengan dokter gigi. Perlu pengingat satu jam sebelumnya?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3203,6 +3207,10 @@ msgstr "Label otak"
 msgid "branch"
 msgstr "cabang"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Singkat"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Gunakan akun Linq Anda sendiri"
@@ -3636,6 +3644,10 @@ msgstr "Keranjang ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Keranjang ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Santai"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7327,6 +7339,7 @@ msgstr "Ditolak"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Default"
@@ -9513,6 +9526,10 @@ msgstr "Saya selesai"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Set ikon"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Jika instruksinya menyebutkan gaya bicara, gaya itu yang didahulukan."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13398,6 +13415,10 @@ msgstr "Arahkan webhook {0} Anda ke alamat ini."
 msgid "Policies"
 msgstr "Kebijakan"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Sopan"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16599,6 +16620,10 @@ msgstr "Bacakan pesan"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "Sedang membacakan"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Gaya bicara"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx

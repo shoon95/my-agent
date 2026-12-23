@@ -1,5 +1,11 @@
 import * as z from "zod";
-import { ConversationModeSchema, Id, ReplyModeSchema, ThinkingLevelSchema } from "../ids.js";
+import {
+  ConversationModeSchema,
+  Id,
+  ReplyModeSchema,
+  SpeakingStyleSchema,
+  ThinkingLevelSchema,
+} from "../ids.js";
 import { TEAM_CHAT_RULES_MAX_LENGTH } from "../threads/external-conversations.js";
 import { BotSettingsValuesSchema } from "../threads/message-blocks.js";
 import {
@@ -49,6 +55,7 @@ export const UpdateBotInput = z
     dailyCheckIns: z.boolean().optional(),
     fleetManagement: z.boolean().optional(),
     replyMode: ReplyModeSchema.optional(),
+    speakingStyle: SpeakingStyleSchema.optional(),
     conversationMode: ConversationModeSchema.optional(),
     disabledBuiltinTools: DisabledBuiltinToolsSchema.optional(),
     /** Replace the disabled tools only while this set still holds. */

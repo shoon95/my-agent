@@ -137,3 +137,12 @@ export function plural(count: number, forms: Record<string, string>): string {
   const form = forms[`=${count}`] ?? (count === 1 ? forms.one : undefined) ?? forms.other ?? "";
   return form.replace(/#/g, String(count));
 }
+
+export function select(value: string, forms: Record<string, string>): string {
+  const cases = Object.entries(forms).map(([name, form]) => `${name} {${form}}`);
+  const rest = `, select, ${cases.join(" ")}}`;
+  const message = catalogIds().find((id) => id.endsWith(rest));
+  const english = forms[value] ?? forms.other ?? "";
+  if (!message) return english;
+  return translate(message, { [message.slice(1, -rest.length)]: value }, english);
+}

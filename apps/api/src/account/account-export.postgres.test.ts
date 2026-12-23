@@ -40,6 +40,7 @@ describePostgres("account export (PostgreSQL)", () => {
   const sharedOrg = `export-shared-${suffix}`;
   const ownedSpace = `export-owned-${suffix}`;
   const sharedSpace = `export-shared-space-${suffix}`;
+  const speakingStyle = "brief";
   let db: ReturnType<typeof createDb>;
   let prisma: PrismaClient;
 
@@ -106,7 +107,7 @@ describePostgres("account export (PostgreSQL)", () => {
 
       const bot = (id: string, spaceId: string, userId: string, conversationMode = "shared") =>
         prisma.bot.create({
-          data: { id, spaceId, userId, name: id, color: "blue", conversationMode },
+          data: { id, spaceId, userId, name: id, color: "blue", conversationMode, speakingStyle },
         });
       await bot(`mine-${suffix}`, ownedSpace, exporter, "private");
       await bot(`mine-shared-${suffix}`, sharedSpace, exporter);
@@ -473,7 +474,9 @@ describePostgres("account export (PostgreSQL)", () => {
     expect(rawBlocks.rows.map((row) => row.blocks).join()).not.toContain("MARIGOLD");
 
     const shared = records(sharedSpace);
-    expect(shared).toEqual([expect.objectContaining({ type: "bot", id: `mine-shared-${suffix}` })]);
+    expect(shared).toEqual([
+      expect.objectContaining({ type: "bot", id: `mine-shared-${suffix}`, speakingStyle }),
+    ]);
     expect(decode(accountExportPaths.records(sharedSpace))).not.toContain(other);
   });
 

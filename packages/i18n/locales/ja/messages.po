@@ -1032,6 +1032,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · {provider}による承認が必要です"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {明日の午後3時に歯医者の予約が入っています。1時間前にお知らせしましょうか？} casual {明日の午後3時、歯医者の予約あるよ。1時間前に知らせようか？} brief {明日の午後3時、歯医者。1時間前に通知しますか？} other {指示と会話に合わせて話します。例：明日の午後3時に歯医者の予約があります。1時間前にお知らせしましょうか？}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -3209,6 +3213,10 @@ msgstr "Brainラベル"
 msgid "branch"
 msgstr "ブランチ"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "短く"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "自分のLinqアカウントを使用"
@@ -3642,6 +3650,10 @@ msgstr "カート（{0}）"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "カート（{count}）"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "タメ口"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -7333,6 +7345,7 @@ msgstr "拒否済み"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "デフォルト"
@@ -9519,6 +9532,10 @@ msgstr "完了しました"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "アイコンセット"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "指示に話し方が書かれている場合は、そちらが優先されます。"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13404,6 +13421,10 @@ msgstr "{0}のWebhookをこのアドレスに向けてください。"
 msgid "Policies"
 msgstr "ポリシー"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "丁寧語"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16605,6 +16626,10 @@ msgstr "メッセージを読み上げ"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Speaking"
 msgstr "話しています"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "話し方"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
