@@ -14,16 +14,17 @@ type Alarm = Extract<ClockOperation, { action: "set_phone_alarm" }>["input"];
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const dateText = (at: Date) => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+const timeText = (at: Date) => `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 
-/** The next time the phone's own clock reaches the alarm, which is when it first rings. */
-function firstRing({ time, repeat }: Alarm, now: Date, hour: number, minutes: number) {
+/** When the alarm first rings. A time that daylight saving skips that day rings an hour later. */
+function firstRing({ repeat }: Alarm, now: Date, hour: number, minutes: number) {
   for (let ahead = 0; ; ahead += 1) {
     const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, hour, minutes);
     const weekday = CLOCK_WEEKDAYS[at.getDay()]!;
     if (at <= now || (repeat && !repeat.includes(weekday))) continue;
     const date = dateText(at);
     const day = ahead === 0 ? "today" : ahead === 1 ? "tomorrow" : weekday;
-    return { date, ringsAt: `${date}T${time}`, day };
+    return { date, ringsAt: `${date}T${timeText(at)}`, day };
   }
 }
 
@@ -39,10 +40,8 @@ export async function runDeviceClock(operation: ClockOperation): Promise<Calenda
     const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
     const { date: ringDate, ...ring } = firstRing(operation.input, now, hour, minutes);
     // The clock takes no date, so on any other day it would ring wrong.
-    if (date && date !== ringDate) {
-      const clockTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      return { status: "unsupported", detail: `${dateText(now)}T${clockTime} ${timeZone}` };
-    }
+    if (date && date !== ringDate)
+      return { status: "unsupported", detail: `${dateText(now)}T${timeText(now)} ${timeZone}` };
     data = { ...ring, timeZone };
     const days = repeat.map((day) => CLOCK_WEEKDAYS.indexOf(day) + 1);
     started = await clock.setAlarm(hour, minutes, days, label);

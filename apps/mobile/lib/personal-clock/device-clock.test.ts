@@ -16,6 +16,7 @@ const clock = native.clock!;
 afterEach(() => {
   vi.resetAllMocks();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   native.clock = clock;
 });
 
@@ -42,6 +43,14 @@ it("says which day the alarm first rings on the phone's clock", async () => {
     if (result.status === "ok") NativeDeviceResults.set_phone_alarm.parse(result.data);
     expect(clock.setAlarm).toHaveBeenLastCalledWith(7, 0, days, "Up");
   }
+});
+
+it("says when the alarm really rings on a day daylight saving skips its time", async () => {
+  vi.stubEnv("TZ", "America/New_York");
+  clock.setAlarm.mockResolvedValue("sent");
+  vi.useFakeTimers({ now: new Date(2027, 2, 14, 0, 0) });
+  const data = { ringsAt: "2027-03-14T03:30", day: "today", timeZone: "America/New_York" };
+  expect(await alarm({ time: "02:30" })).toEqual({ status: "ok", data });
 });
 
 it("sets nothing for a day the clock app cannot ring on, and says when it is on the phone", async () => {

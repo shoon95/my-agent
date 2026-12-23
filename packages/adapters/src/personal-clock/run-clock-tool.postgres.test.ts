@@ -94,20 +94,12 @@ describe.skipIf(!url)("phone clock", () => {
       },
     });
     const trust = { receivedOutsideMessage: async () => false };
-    const ctx = {
-      deps: { prisma: db.prisma, events },
-      run,
-      workerId: "worker",
-      trust,
-      context: { signal: new AbortController().signal },
-    } as unknown as RunContext;
+    const deps = { prisma: db.prisma, events };
+    const context = { signal: new AbortController().signal };
+    const ctx = { deps, run, workerId: "worker", trust, context } as unknown as RunContext;
+    const finish = async (value: unknown) => value;
     const call = ({ action, input }: ClockOperation) =>
-      ({
-        name: action,
-        args: input,
-        effectKey: randomUUID(),
-        finish: async (value: unknown) => value,
-      }) as unknown as ToolCall;
+      ({ name: action, args: input, effectKey: randomUUID(), finish }) as unknown as ToolCall;
     return {
       run,
       hearOutsider: () => {
