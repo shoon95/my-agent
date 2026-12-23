@@ -28,6 +28,7 @@ import { ChatAlertSchema, ThreadMessagePageSchema, ThreadSnapshotSchema } from "
 import { CartItemSchema, PinnedMessageSchema } from "./thread-message.js";
 import {
   chatTarget,
+  MessageClientNonce,
   threadSendInput,
   threadSendOutput,
   threadSendWithRoutinesInput,
@@ -42,7 +43,7 @@ const answerFields = {
   messageId: Id,
   answer: z.string(),
   /** Carries the call id for an answer spoken during a call. */
-  clientNonce: z.string().min(1).max(200).optional(),
+  clientNonce: MessageClientNonce.optional(),
   /** A login card's answer, one per requested field; `answer` is then empty. */
   fields: z.array(LoginFieldInput).min(1).max(LOGIN_FIELD_LIMIT).optional(),
   /** A login card's answer from apps that predate `fields`; `answer` carries its password. */
@@ -172,7 +173,7 @@ export const threadsRpc = {
         chatTarget.safeExtend({
           messageId: Id,
           reaction: MessageReactionSchema,
-          clientNonce: z.string().min(1).max(200),
+          clientNonce: MessageClientNonce,
         }),
       )
       .output(z.object({ ok: z.literal(true), runIds: z.array(Id).optional() })),
@@ -182,6 +183,16 @@ export const threadsRpc = {
     stop: oc.input(chatTarget).output(z.object({ ok: z.literal(true) })),
     /** Runs a failed reply again from the message that started it. */
     retry: oc.input(chatTarget.safeExtend({ runId: Id })).output(z.object({ runId: Id })),
+    /** Asks once for the action of an expired approval card again, in a new run; a repeat does nothing. */
+    redoApproval: oc
+      .input(
+        chatTarget.safeExtend({
+          messageId: Id,
+          /** The request the chat shows, in the person's language. */
+          text: z.string().trim().min(1).max(200),
+        }),
+      )
+      .output(z.object({ ok: z.literal(true) })),
     // Its own route, so a server without it refuses rather than stopping the whole chat.
     stopHelper: oc
       .input(chatTarget.safeExtend({ messageId: Id }))
@@ -191,7 +202,7 @@ export const threadsRpc = {
         threadTarget.safeExtend({
           text: z.string().min(1),
           /** Carries the call id, so a turn taken mid-run stays in the call's card. */
-          clientNonce: z.string().min(1).max(200).optional(),
+          clientNonce: MessageClientNonce.optional(),
           /** The chat the call is in; refused when the bot's chat for this person moved. */
           expectedThreadId: Id.optional(),
         }),

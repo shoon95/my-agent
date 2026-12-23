@@ -15,7 +15,12 @@ import {
   approvalRuleLabel,
   approvalRulePath,
 } from "@rakazo/core/action-approval";
-import { formatMinorAmount, parseLimitInput } from "@rakazo/core/spending";
+import {
+  formatMinorAmount,
+  limitInputText,
+  parseLimitInput,
+  spendingLimitSave,
+} from "@rakazo/core/spending";
 import type { Result, Sources } from "../../app.contract.d.ts";
 import { Refusal, reply, rethrowBake, rpc } from "../api/client.ts";
 
@@ -44,7 +49,7 @@ const EFFECT_LABELS: Record<Effect, string> = {
 
 const MODES: ReadonlyArray<ApprovalMode> = ["never", "auto", "ask"];
 const PERIODS: ReadonlyArray<SpendingPeriod> = ["day", "week", "month", "none"];
-const CURRENCIES: ReadonlyArray<SpendingCurrency> = ["usd", "eur", "gbp", "ils"];
+const CURRENCIES: ReadonlyArray<SpendingCurrency> = ["usd", "eur", "gbp", "ils", "krw"];
 
 const NO_SPENDING: Result<"spendingLimit"> = {
   shown: false,
@@ -222,7 +227,7 @@ export const approvalSources: Pick<
       hasLimit: limit !== null,
       summary: limit ? limitSummary(limit) : "None",
       spent: limit ? spentSummary(status.spent, limit) : "",
-      amount: limit ? String(limit.amount / 100) : "",
+      amount: limit ? limitInputText(limit) : "",
       currency: limit?.currency ?? "usd",
       period: limit?.period ?? "month",
       payments: payments.map(payment),
@@ -231,13 +236,15 @@ export const approvalSources: Pick<
 
   saveSpendingLimit: ([amountText, currency, period], store) =>
     reply(async () => {
-      const amount = parseLimitInput(amountText);
       const nextCurrency = CURRENCIES.find((candidate) => candidate === currency);
+      const amount = nextCurrency ? parseLimitInput(amountText, nextCurrency) : null;
       const nextPeriod = PERIODS.find((candidate) => candidate === period);
       if (amount === null || !nextCurrency || !nextPeriod) throw new Refusal("Enter an amount.");
-      await rpc(store, "spendingLimit/set", {
-        limit: { amount, currency: nextCurrency, period: nextPeriod },
-      });
+      await rpc(
+        store,
+        "spendingLimit/set",
+        spendingLimitSave({ amount, currency: nextCurrency, period: nextPeriod }),
+      );
     }),
 
   removeSpendingLimit: (_args, store) =>

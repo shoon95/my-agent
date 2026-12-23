@@ -13,6 +13,7 @@ const SPACE_CHANGE_PROCEDURES: Record<string, readonly SpaceChangeKind[]> = {
   "routines.create": ["routines"],
   "routines.update": ["routines"],
   "routines.remove": ["routines"],
+  "routines.setPause": ["routines"],
   "routines.testRun": ["runs"],
   "routines.runFromPage": ["runs"],
   // These can queue a run.

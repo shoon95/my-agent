@@ -118,10 +118,17 @@ describe("spendingLimit routes", () => {
     );
   });
 
-  it("sets, reads and removes the user's own limit", async () => {
+  it.each([
+    ["usd", {}],
+    ["krw", { minorDigits: 0 }],
+  ])("sets, reads and removes the user's own %s limit", async (currency, digits) => {
     const { call, prisma } = spendingDeps();
-    const limit = { amount: 20_000, currency: "usd", period: "month" };
-    expect((await call("set", { limit })).body.json).toEqual({ limit, spent: 1_250, shown: true });
+    const limit = { amount: 20_000, currency, period: "month" };
+    expect((await call("set", { limit, ...digits })).body.json).toEqual({
+      limit,
+      spent: 1_250,
+      shown: true,
+    });
     expect(prisma.spendingLimit.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: "user-1" } }),
     );
@@ -140,6 +147,19 @@ describe("spendingLimit routes", () => {
   ])("refuses %j", async (limit) => {
     const { call, prisma } = spendingDeps();
     expect((await call("set", { limit })).status).toBe(400);
+    expect(prisma.spendingLimit.upsert).not.toHaveBeenCalled();
+  });
+
+  it("refuses a limit whose amount was worked out with another currency's decimals", async () => {
+    const { call, prisma } = spendingDeps();
+    // An app from before the won sends 100,000 won as 10,000,000, and names no digits.
+    const won = { amount: 10_000_000, currency: "krw", period: "month" };
+    expect(await call("set", { limit: won })).toMatchObject({
+      status: 400,
+      body: { json: { message: "Update the app to set a limit in this currency." } },
+    });
+    const dollars = { amount: 200, currency: "usd", period: "month" };
+    expect((await call("set", { limit: dollars, minorDigits: 0 })).status).toBe(400);
     expect(prisma.spendingLimit.upsert).not.toHaveBeenCalled();
   });
 });

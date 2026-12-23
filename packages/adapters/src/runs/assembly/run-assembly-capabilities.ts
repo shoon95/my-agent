@@ -23,6 +23,7 @@ import {
 } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { createApprovedEffectReplayQueue } from "../../approvals/approval-effect.js";
+import { loadApprovalRedo } from "../../approvals/approval-redo.js";
 import { appendOutsideText, taskPromptIsOutside } from "../../approvals/review-target-sources.js";
 import { loadGroupContext } from "../../bots/group-handoff.js";
 import { USER_CLOUD_AGENT_KEY_PREFIX } from "../../cloud-agents/cloud-agent-factory.js";
@@ -580,6 +581,7 @@ export async function resolveRunCapabilities(
   const sourceClientNonce = isAppConnectionFollowUp(run)
     ? null
     : (sourceMessage?.clientNonce ?? null);
+  const approvalRedo = await loadApprovalRedo(hold, sourceMessage?.clientNonce);
   // A follow-up can be queued by a bot (group handoffs); only the user's own counts.
   const ownerStartedRun = isOwnerStartedRun(
     conversationRun.trigger,
@@ -624,6 +626,7 @@ export async function resolveRunCapabilities(
     messagingChannelRun: nonOwnerChatRun,
     runUserId: run.userId,
     botUserId: bot.userId,
+    redoneAction: approvalRedo?.action,
     // Keep the approved run isolated from new skill text even when that match
     // turns the device switch off. The settings view checks the same fingerprint.
     ownerComputerRoutine:
@@ -693,6 +696,7 @@ export async function resolveRunCapabilities(
     mainRunModel,
     computerModel,
     sourceMessage,
+    approvalRedo,
     ownerStartedRun,
     callEndRun,
     callClientNonceForRun,
@@ -755,6 +759,7 @@ export async function selectRunTools(
   const { connectedPlugins, semanticMemory } = parts.connected;
   const { discovered, groupReplyOptional, history, semanticMemoryEnabled } = parts.turnContext;
   const {
+    approvalRedo,
     cloudAgentEnabled,
     cloudAgentCleanupEnabled,
     computerAvailable,
@@ -776,7 +781,7 @@ export async function selectRunTools(
   const myChatsAllowed = historyMyChatsAllowed(
     conversationRun,
     parts.records.origin?.sourceMessage ?? sourceMessage,
-    nonOwnerChatRun ||
+    Boolean(nonOwnerChatRun || approvalRedo) ||
       Boolean(
         channelId ||
           conversationThread.externalConversationId ||
@@ -839,6 +844,7 @@ export async function selectRunTools(
       pageBrowserAllowed,
       groupId: conversationThread.groupId,
       trigger: run.trigger,
+      redoneAction: approvalRedo?.action,
       semanticMemoryEnabled,
       semanticMemoryForgets: Boolean(semanticMemory?.forget),
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
@@ -870,7 +876,7 @@ export async function selectRunTools(
       emailInbox,
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),
-    }).filter((tool) => helperToolAllowed(tool.name, run.trigger)),
+    }).filter((tool) => helperToolAllowed(tool.name, approvalRedo?.limits ?? run.trigger)),
     // Cross-owner agent connections only exist for chat-linked bots. The chat link is its
     // creator's, and a connected agent's messages run as them, so only their runs may
     // open, approve or use one.
@@ -934,7 +940,7 @@ export async function selectRunTools(
     run.trigger === HELPER_RESULT_TRIGGER ||
     !ownerStartedRun ||
     hasWatchedOutsideInput ||
-    Boolean(turnCheckpoint) ||
+    Boolean(approvalRedo || turnCheckpoint) ||
     Boolean(checkpointLoadError) ||
     historyReplaysOutsideContent(history);
   // What Auto Review checks a call's targets against: a run someone else started carries their
@@ -944,6 +950,7 @@ export async function selectRunTools(
     ...(taskPromptIsOutside(run, ownerStartedRun, task.prompt)
       ? [parts.turnContext.routinePrompt ?? task.prompt]
       : []),
+    ...(approvalRedo ? [approvalRedo.quoted] : []),
     ...historyToolResults(history),
   ].reduce<string>(appendOutsideText, "");
   // The creation intro only asks what the bot is for (see selectBuiltinToolsForRun),

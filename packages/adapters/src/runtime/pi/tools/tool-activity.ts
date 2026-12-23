@@ -99,7 +99,7 @@ export function describeToolActivity(
   if (toolName === "skill_delete")
     return `Deleting skill: ${detail(record.name ?? record.skillId)}`;
   const mcp = toolName.match(/^mcp__(.+?)__(.+)$/);
-  if (mcp) return `Using ${mcp[1]}: ${mcp[2]}`;
+  if (mcp) return `Using ${detail(tool?.route?.catalogGroup ?? mcp[1])}: ${mcp[2]}`;
   return `Using ${toolName}`;
 }
 

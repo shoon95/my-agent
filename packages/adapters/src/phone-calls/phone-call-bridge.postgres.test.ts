@@ -11,6 +11,7 @@ import { InMemoryRealtimeFanout } from "../notifications/realtime.js";
 import {
   CALLER_NAME,
   fakeJobs,
+  PHONE_CALL_INPUT,
   phoneCallFixture,
   postgresOnly,
 } from "./phone-call.test-support.js";
@@ -84,11 +85,11 @@ postgres("phone call bridge (PostgreSQL)", () => {
   const db = phoneCallFixture();
   afterAll(() => db.close());
 
-  async function connect(beforeOpen?: () => Promise<void>) {
+  async function connect(beforeOpen?: () => Promise<void>, input = PHONE_CALL_INPUT) {
     const realtime = new InMemoryRealtimeFanout();
     const { calls, telephony } = db.service({ realtime });
     const run = await db.seed();
-    const callId = await db.placed(calls, run);
+    const callId = await db.placed(calls, run, input);
     const { externalId } = await db.row(callId);
     const dialed = telephony.calls.get(externalId!)!;
     const sessions: FakeSession[] = [];
@@ -234,6 +235,19 @@ postgres("phone call bridge (PostgreSQL)", () => {
     socket.receive({ event: "stop" });
     await vi.waitFor(() => expect(socket.closedWith).toBe(1000));
     expect(session.closed).toBe(true);
+    await bridge.drain();
+  });
+
+  it("has the call agent introduce itself in Korean on a call to South Korea", async () => {
+    const { bridge, socket, started } = await connect(undefined, {
+      ...PHONE_CALL_INPUT,
+      to: "+82220000000",
+      language: "Korean",
+    });
+    const { instructions } = (await started()).request;
+    expect(instructions).toContain(`${CALLER_NAME}님을 대신해 전화드린 인공지능 비서입니다.`);
+    expect(instructions).toContain("polite, concise caller, in Korean");
+    socket.receive({ event: "stop" });
     await bridge.drain();
   });
 

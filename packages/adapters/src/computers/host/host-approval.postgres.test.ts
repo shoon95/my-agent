@@ -157,6 +157,7 @@ describe.skipIf(!databaseUrl)("host computer allow in this space", () => {
     const ctx = {
       deps: { prisma, userDevices: devices },
       run: { spaceId: run.spaceId, userId: run.userId, trigger: "user" },
+      source: {},
     } as unknown as RunContext;
     return runAsTenant({ spaceId: run.spaceId, userId: run.userId }, () =>
       userComputerGate(ctx, false, "user_computer_observe", { app: "Notepad" }, "ask"),

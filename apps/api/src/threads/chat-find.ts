@@ -17,16 +17,18 @@ export async function findInChat(
   signal?: AbortSignal,
 ): Promise<ChatFindOutput> {
   const messageIds: string[] = [];
+  const found = new Set<string>();
   const matches = chatFindMatcher(query);
   if (!matches) return { messageIds, more: false };
   const pages = exportMessagePages(prisma, threadId, 500, { format: "markdown", signal });
   for await (const messages of pages) {
-    // The chat draws a new bot's notice inside the reply after it, so the two are one match.
+    // The chat draws new bots' notices inside the reply after them, so all of these are one match.
     const { foldedInto } = projectBotMentions(messages);
     for (const message of messages.toReversed()) {
-      if (!matches(shownMessageText(message))) continue;
-      if (messageIds.includes(foldedInto.get(message.id) ?? "")) continue;
+      const shownIn = foldedInto.get(message.id) ?? message.id;
+      if (found.has(shownIn) || !matches(shownMessageText(message))) continue;
       if (messageIds.length === CHAT_FIND_LIMIT) return { messageIds, more: true };
+      found.add(shownIn);
       messageIds.push(message.id);
     }
   }

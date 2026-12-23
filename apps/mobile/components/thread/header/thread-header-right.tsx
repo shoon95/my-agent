@@ -53,6 +53,12 @@ export function chatMenuLead(
       onPress: () =>
         router.push({ pathname: "/meetings", params: { botId, threadId, record: "1" } }),
     },
+    {
+      id: "face-to-face",
+      text: t`Interpret face to face`,
+      icon: "person.2.wave.2",
+      onPress: () => router.push({ pathname: "/face-to-face", params: { botId, threadId } }),
+    },
     ...(onFind
       ? [{ id: "find", text: t`Find in chat`, icon: "magnifyingglass" as const, onPress: onFind }]
       : []),

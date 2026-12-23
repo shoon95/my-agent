@@ -4,6 +4,7 @@ import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
   isUniqueViolation,
   memberHasModelAccess,
+  routinePause,
   STRATEGIC_INITIATIVE_NONCE_PREFIX,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
@@ -299,7 +300,8 @@ async function queueStrategicInitiativeRun(
         },
         select: { id: true },
       });
-      if (!eligible) return null;
+      // Nobody asked for this run either, so it waits while its person has all routines paused.
+      if (!eligible || (await routinePause(tx, bot, now))) return null;
       const existing = await tx.run.findUnique({
         where: { spaceId_clientNonce: { spaceId: bot.spaceId, clientNonce: nonce } },
         select: { id: true },
