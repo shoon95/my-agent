@@ -8,7 +8,7 @@ import {
   say,
 } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
-import { nameInTitle } from "../../approvals/approval-ask.js";
+import { hidePrivate, nameInTitle } from "../../approvals/approval-ask.js";
 import { MIN_REDACTED_HIDDEN_VALUE_EVERY_RUN } from "../../secrets/vault/vault-redaction.js";
 
 export type Refusal = { ok: false; error: string };
@@ -52,10 +52,11 @@ export function fleetCard(
 ): { summary: FleetCardSummary; length: number } {
   let length = 0;
   const inTitle = nameInTitle(name, [...secrets]);
-  // Two names can look the same once the title cuts them or hides a part, so a row tells which.
-  const whole: CardValues =
-    inTitle === previewLine(redactSecrets(name, secrets)) ? [] : [[label, name]];
-  const lines = [...whole, ...rows].map(([label, ...parts]) => {
+  // A row holds what the title cuts. A name to be given is shown as it will be, private or not.
+  const whole = label === "name" ? name : hidePrivate(name, [...secrets]);
+  const cut: CardValues =
+    inTitle === previewLine(redactSecrets(whole, secrets)) ? [] : [[label, whole]];
+  const lines = [...cut, ...rows].map(([label, ...parts]) => {
     const shown = parts.map((part) => {
       if (typeof part !== "string") return part;
       // First, since a sign within a secret would hide it from the search.

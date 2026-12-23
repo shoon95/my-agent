@@ -992,7 +992,7 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     ]);
   });
 
-  it("shows the whole name in a row when the title cuts it or hides part of it", async () => {
+  it("shows in a row the name a title cuts, and all of a new one", async () => {
     const card = "4242 4242 4242 4242 crew";
     const signs = (end: string) => `${"\\u{206a}".repeat(15)}${end}`;
     const long = (end: string) => `${"\u206a".repeat(15)}${end}`;
@@ -1002,7 +1002,10 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
         { id: "bot-a", name: long("Live"), modelProvider: "custom", modelId: "m" },
         { id: "bot-b", name: long("Test") },
       ],
-      groups: [{ id: "group-1", name: card, memberIds: ["bot-self", "bot-a"] }],
+      groups: [
+        { id: "group-1", name: card, memberIds: ["bot-self", "bot-a"] },
+        { id: "group-2", name: `${long("Live")} ${card}`, memberIds: ["bot-self", "bot-a"] },
+      ],
     });
     const ids = ["bot-a", "bot-b"];
     expect(await cardOf(deps, run, "create_group", { name: card, bot_ids: ids })).toEqual([
@@ -1013,9 +1016,10 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     const add = { group_id: "group-1", add_bot_ids: ["bot-b"] };
     expect(await cardOf(deps, run, "update_group", add)).toEqual([
       "<updateGroup|•••• 4242 crew>",
-      `<group>: ${card}`,
       `<addsBots>: ${signs("Test")}`,
     ]);
+    const other = await cardOf(deps, run, "update_group", { ...add, group_id: "group-2" });
+    expect(other[1]).toBe(`<group>: ${signs("Live")} •••• 4242 crew`);
     const reset = await cardOf(deps, run, "set_child_bot_model", { bot_id: "bot-a", clear: true });
     expect(reset[0]).toMatch(/…>$/);
     expect(reset[1]).toBe(`<bot>: ${signs("Live")}`);
