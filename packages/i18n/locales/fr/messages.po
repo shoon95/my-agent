@@ -2143,6 +2143,10 @@ msgstr "Autorisez Rakazo à utiliser la reconnaissance vocale et le micro dans l
 msgid "Allow Send email → {0}?"
 msgstr "Envoyer un e-mail à « {0} » ?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "Autoriser une commande shell ?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4427,6 +4431,10 @@ msgstr "Compact"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "Terminé"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "Effectuer un paiement sur cette page ?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13226,6 +13234,17 @@ msgstr "En pause"
 msgid "Paused until you turn it on"
 msgstr "En pause jusqu’à l’activation"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "Payer sur « {0} » ?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "Payer sur « {1} » avec « {0} » ?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15012,6 +15031,10 @@ msgstr "Exécuter dans le chat"
 msgid "Run now"
 msgstr "Exécuter maintenant"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "Exécuter sur votre ordinateur ?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "Exécutez ceci dans le conteneur de l’API, puis rechargez les Paramètres."
@@ -16311,6 +16334,12 @@ msgstr "Se connecter à {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "Se reconnecter à {0}"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "Se connecter à « {0} » avec « {1} » ?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -17991,6 +18020,10 @@ msgstr "Ce modèle n'est plus disponible."
 msgid "This template was just updated. Check it again."
 msgstr "Ce modèle vient d'être mis à jour. Vérifiez-le à nouveau."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "Saisit le code d’authentification de cet identifiant."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18736,6 +18769,11 @@ msgstr "USD (vide = aucune limite)"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "Utiliser {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "Utiliser « {0} » sur votre ordinateur ?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

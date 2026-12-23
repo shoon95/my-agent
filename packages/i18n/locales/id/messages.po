@@ -2137,6 +2137,10 @@ msgstr "Izinkan Rakazo menggunakan Pengenalan Suara dan mikrofon di Pengaturan S
 msgid "Allow Send email → {0}?"
 msgstr "Kirim email ke “{0}”?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "Izinkan perintah shell?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4421,6 +4425,10 @@ msgstr "Ringkas"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "Selesaikan"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "Selesaikan pembayaran di halaman ini?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13220,6 +13228,17 @@ msgstr "Dijeda"
 msgid "Paused until you turn it on"
 msgstr "Dijeda sampai Anda mengaktifkannya"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "Bayar di “{0}”?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "Bayar di “{1}” dengan “{0}”?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15006,6 +15025,10 @@ msgstr "Jalankan di obrolan"
 msgid "Run now"
 msgstr "Jalankan sekarang"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "Jalankan di komputer Anda?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "Jalankan ini di kontainer API dan muat ulang Pengaturan."
@@ -16305,6 +16328,12 @@ msgstr "Masuk ke {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "Masuk ke {0} lagi"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "Masuk ke “{0}” dengan “{1}”?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -17985,6 +18014,10 @@ msgstr "Templat ini sudah tidak tersedia."
 msgid "This template was just updated. Check it again."
 msgstr "Templat ini baru saja diperbarui. Periksa lagi."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "Ini mengetikkan kode autentikator untuk info masuk ini."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18730,6 +18763,11 @@ msgstr "USD (kosongkan untuk tanpa batas)"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "Gunakan {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "Gunakan “{0}” di komputer Anda?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

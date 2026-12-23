@@ -2138,6 +2138,10 @@ msgstr "Дозвольте Rakazo використовувати розпізн�
 msgid "Allow Send email → {0}?"
 msgstr "Надіслати лист на «{0}»?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "Дозволити команду оболонки?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4422,6 +4426,10 @@ msgstr "Компактно"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "Завершити"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "Завершити оплату на цій сторінці?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13221,6 +13229,17 @@ msgstr "Призупинено"
 msgid "Paused until you turn it on"
 msgstr "Призупинено, доки ви не ввімкнете"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "Оплатити на «{0}»?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "Оплатити на «{1}» за допомогою «{0}»?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15007,6 +15026,10 @@ msgstr "Запустити в чаті"
 msgid "Run now"
 msgstr "Запустити зараз"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "Запустити на вашому комп'ютері?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "Виконайте це в контейнері API та перезавантажте налаштування."
@@ -16306,6 +16329,12 @@ msgstr "Увійти в {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "Увійти в {0} знову"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "Увійти в «{0}» за допомогою «{1}»?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -17986,6 +18015,10 @@ msgstr "Цей шаблон більше недоступний."
 msgid "This template was just updated. Check it again."
 msgstr "Цей шаблон щойно оновлено. Перевірте його знову."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "Вводить код автентифікатора цього логіна."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18731,6 +18764,11 @@ msgstr "USD (порожньо — без ліміту)"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "Використати {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "Використати «{0}» на вашому комп'ютері?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

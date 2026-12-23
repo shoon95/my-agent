@@ -2143,6 +2143,10 @@ msgstr "Rakazo'nun Konuşma Tanıma ve mikrofonu kullanmasına Sistem Ayarları'
 msgid "Allow Send email → {0}?"
 msgstr "“{0}” adresine e-posta gönderilsin mi?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "Kabuk komutuna izin verilsin mi?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4427,6 +4431,10 @@ msgstr "Sıkı"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "Tamamlandı"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "Bu sayfada ödeme tamamlansın mı?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13226,6 +13234,17 @@ msgstr "Duraklatıldı"
 msgid "Paused until you turn it on"
 msgstr "Siz açana kadar duraklatıldı"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "“{0}” sitesinde ödeme yapılsın mı?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "“{1}” sitesinde “{0}” ile ödeme yapılsın mı?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15012,6 +15031,10 @@ msgstr "Sohbette çalıştır"
 msgid "Run now"
 msgstr "Şimdi çalıştır"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "Bilgisayarında çalıştırılsın mı?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "Bunu API kapsayıcısında çalıştır ve Ayarlar'ı yeniden yükle."
@@ -16311,6 +16334,12 @@ msgstr "{0} hesabında oturum aç"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "{0} hesabında yeniden oturum aç"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "“{0}” sitesinde “{1}” ile oturum açılsın mı?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -17991,6 +18020,10 @@ msgstr "Bu şablon artık kullanılamıyor."
 msgid "This template was just updated. Check it again."
 msgstr "Bu şablon az önce güncellendi. Tekrar göz at."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "Bu girişin kimlik doğrulayıcı kodunu yazar."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18736,6 +18769,11 @@ msgstr "USD (sınırsız için boş bırakın)"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "{0} kullan"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "Bilgisayarında “{0}” kullanılsın mı?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

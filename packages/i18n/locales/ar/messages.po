@@ -2143,6 +2143,10 @@ msgstr "اسمح لـ Rakazo باستخدام التعرّف على الكلام
 msgid "Allow Send email → {0}?"
 msgstr "هل تريد إرسال بريد إلى «{0}»؟"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "هل تسمح بتشغيل أمر صدفة؟"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4427,6 +4431,10 @@ msgstr "مضغوط"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "إكمال"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "هل تريد إتمام الدفع في هذه الصفحة؟"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13226,6 +13234,17 @@ msgstr "متوقف مؤقتًا"
 msgid "Paused until you turn it on"
 msgstr "متوقف مؤقتًا حتى تشغّله"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "هل تريد الدفع في الموقع «{0}»؟"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "هل تريد الدفع في الموقع «{1}» بالبطاقة «{0}»؟"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15012,6 +15031,10 @@ msgstr "التشغيل في المحادثة"
 msgid "Run now"
 msgstr "التشغيل الآن"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "هل تريد تشغيل هذا على حاسوبك؟"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "شغّل هذا في حاوية API ثم أعد تحميل الإعدادات."
@@ -16311,6 +16334,12 @@ msgstr "تسجيل الدخول إلى {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "تسجيل الدخول إلى {0} مرة أخرى"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "هل تريد تسجيل الدخول إلى «{0}» ببيانات الدخول «{1}»؟"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -17991,6 +18020,10 @@ msgstr "لم يعد هذا القالب متاحًا."
 msgid "This template was just updated. Check it again."
 msgstr "حُدّث هذا القالب للتو. تحقق منه مرة أخرى."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "يُدخل هذا رمز المصادقة الخاص ببيانات الدخول هذه."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18736,6 +18769,11 @@ msgstr "بالدولار الأمريكي (اتركه فارغًا لعدم وج
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "استخدام {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "هل تريد استخدام «{0}» على حاسوبك؟"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

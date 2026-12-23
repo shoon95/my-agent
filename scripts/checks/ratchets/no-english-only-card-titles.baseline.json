@@ -1,11 +1,9 @@
 {
-  "packages/adapters/src/approvals/approval-ask.ts": 6,
+  "packages/adapters/src/approvals/approval-ask.ts": 4,
   "packages/adapters/src/bots/child-bot-settings.ts": 1,
-  "packages/adapters/src/payments/purchase-gate.ts": 2,
   "packages/adapters/src/phone-calls/phone-call-service.ts": 1,
   "packages/adapters/src/runs/tools/run-tools-approval-rules.ts": 4,
   "packages/adapters/src/runs/tools/run-tools-pages.ts": 1,
-  "packages/adapters/src/secrets/vault/vault-card-use.ts": 2,
   "packages/adapters/src/tools/fleet-tools.ts": 3,
   "packages/adapters/src/tools/fleet/fleet-groups.ts": 2
 }

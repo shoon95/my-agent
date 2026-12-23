@@ -433,7 +433,7 @@ describe("prepareToolRequest: a saved login that asks first", () => {
       fields: ["Password", LOGIN_CODE_FIELD],
       savedAt,
     });
-    expect(both.fleetSummary).toMatchObject({ title: expect.stringContaining(" www.login.") });
+    expect(both.fleetSummary?.title).toHaveProperty("text", expect.stringMatching(/ www\.login\./));
     // A code alone asks too; a page on no site of the login names its own site.
     const alone = request({ actions: [code] });
     expect(
@@ -457,7 +457,7 @@ describe("prepareToolRequest: a saved login that asks first", () => {
       expect(prepared.fleetSummary).toEqual({
         onceOnly: true,
         // Its title, never a username others in a shared chat could read.
-        title: "Sign in to login.example.test with login.example.test?",
+        title: say("signIn", "login.example.test", "login.example.test"),
         lines: [],
       });
     }
@@ -803,7 +803,7 @@ describe("prepareToolRequest: a saved login that asks first", () => {
       expect(await prepareToolRequest(ctx() as never, paying)).toBeUndefined();
       expect(paying.fleetSummary).toEqual({
         onceOnly: true,
-        title: "Pay with Visa ·· 4242 on shop.example.test?",
+        title: say("payWith", "Visa ·· 4242", "shop.example.test"),
         lines: [],
       });
     });
