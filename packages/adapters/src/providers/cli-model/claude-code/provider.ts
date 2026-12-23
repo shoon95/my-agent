@@ -9,6 +9,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { createProvider, lazyStream } from "@earendil-works/pi-ai";
 import type { PersonalCliAccessCheck } from "../../../cli-models/personal-access.js";
+import { scopedTurnChat } from "../../../runtime/pi/pi-runtime-scope.js";
 import { CLAUDE_CODE_PROVIDER_ID } from "./provider-id.js";
 
 export { CLAUDE_CODE_PROVIDER_ID };
@@ -55,15 +56,18 @@ export function claudeCodeProvider(models: Models, options: ClaudeCodeProviderOp
     model: Model<Api>,
     context: TranscriptContext,
     streamOptions?: SimpleStreamOptions,
-  ) =>
-    lazyStream(model, async () => {
+  ) => {
+    const chat = scopedTurnChat();
+    return lazyStream(model, async () => {
       const { streamClaudeCode } = await import("./stream.js");
       return streamClaudeCode(model, context, {
         ...streamOptions,
         assertAllowed,
         persistSession: options.persistSession,
+        chat,
       });
     });
+  };
   return createProvider({
     id: CLAUDE_CODE_PROVIDER_ID,
     name: "Claude Code",

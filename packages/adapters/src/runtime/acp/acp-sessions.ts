@@ -8,6 +8,8 @@ export interface AgentSession {
   id: string;
   /** The working folder the session belongs to; the CLI finds its sessions by it. */
   cwd: string;
+  /** The chat's generation when the session began; it holds text a later one no longer has. */
+  threadGeneration?: number;
   /** Chat history ids the session has seen. */
   seen: Set<string>;
   /** For each history message, how many images of each hash the session has been sent. */

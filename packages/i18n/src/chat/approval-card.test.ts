@@ -11,8 +11,14 @@ import { askRows, settledAskTitle, showAllLabel, wordAsk } from "./approval-card
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, string][];
 /** The engine writes dates and times, and a level has the words of its menu. */
-const unlisted = ["day", "days", "moment", "span", "thinkingLevel"];
+const dated = ["day", "days", "moment", "span", "oneDay", "someDays", "weekHours"];
+const unlisted = [...dated, "thinkingLevel"];
 const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
+
+/** How the catalogs name a phrase that counts. */
+const counted: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
+  minutes: "{0, plural, one {# minute} other {# minutes}}",
+};
 const localesDir = fileURLToPath(new URL("../../locales/", import.meta.url));
 
 /** The meaning asked for of a word that has several, such as `To`. */
@@ -22,7 +28,14 @@ const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
 };
 
 /** Questions that name a bot or a group. */
-const named = ["archiveBot", "changeSettings", "changeModel", "createGroup", "updateGroup"];
+const named = [
+  "archiveBot",
+  "changeSettings",
+  "changeModel",
+  "createGroup",
+  "updateGroup",
+  "askForTime",
+];
 
 /** Where a phrase holds the address of a site. */
 const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
@@ -69,7 +82,7 @@ describe("approval card phrases", () => {
     const entries = readFileSync(`${localesDir}${locale}/messages.po`, "utf8").split("\n\n");
     for (const [phrase, english] of worded) {
       const meaning = meanings[phrase];
-      const id = `msgid ${JSON.stringify(english)}\n`;
+      const id = `msgid ${JSON.stringify(counted[phrase] ?? english)}\n`;
       const entry = entries.find((text) =>
         meaning
           ? text.includes(`\nmsgctxt "${meaning}"\n${id}`)
@@ -78,7 +91,8 @@ describe("approval card phrases", () => {
       const translated = entry?.split("\nmsgstr ")[1];
       expect(translated, `${phrase} is not in ${locale}`).toMatch(/^"\S.*"$/);
       const values = (text = "") => text.match(/\{\w+\}/g)?.sort();
-      expect(values(translated), phrase).toEqual(values(english));
+      if (counted[phrase]) expect(translated, phrase).toMatch(/^"\{0, plural, .*#/);
+      else expect(values(translated), phrase).toEqual(values(english));
       // English alone names a card before its site.
       if (phrase === "payWith" && locale !== "en") expect(translated).toMatch(/\{1\}.*\{0\}/);
       if (phrase === "signIn") expect(translated).toMatch(/\{0\}.*\{1\}/);
@@ -306,6 +320,68 @@ describe("approval card phrases", () => {
       "그룹에 추가: Kim",
       "그룹에서 제거: Lee",
     ]);
+  });
+
+  it("asks a person for a time in the words of that screen, warnings first", () => {
+    vi.stubEnv("TZ", seoul);
+    korean();
+    expect(shown("askForTime", ["비"])).toBe("\u200e“비” 님에게 함께 만날 시간을 물어볼까요?");
+    const { text, marks } = joinWords(
+      [
+        ...[say("tellsSchedule"), say("seesFreeTimes"), say("tellsDecline")],
+        row(say("date"), say("oneDay", "Mon 2026-12-28", newYork)),
+        row(say("meetingLength"), "1"),
+        row(
+          say("shownHours"),
+          joinWords([say("weekHours", "Mon, Wed", "09:00", "18:30"), " (America/New_York)"]),
+        ),
+      ],
+      "\n",
+    );
+    const rows = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
+    expect(rows.map(({ name, text }) => (name ? `${name}: ${text}` : text))).toEqual([
+      "찾는 시간이 적어서 상대가 그때 내 일정을 절반 넘게 짐작할 수 있어요.\n상대에게 내 달력의 빈 시간이 몇 개 보일 수 있어요.\n이틀 안에 이 사람의 부탁을 거절했다면, 상대가 거절한 것을 알 수 있어요.",
+      "날짜: 2026년 12월 28일 월요일 (America/New_York)",
+      "약속 길이: 1",
+      "보여 주는 요일과 시간: 월, 수 오전 9:00 – 오후 6:30 (America/New_York)",
+    ]);
+    // What the other person gets to know is what a card never folds away.
+    expect(rows.map(({ notice }) => notice)).toEqual([true, undefined, undefined, undefined]);
+    const [calendar] = askRows({ ...space, detail: `${detail.text}\nMore` });
+    expect(calendar).toEqual({ text: expect.any(String), label: "" });
+  });
+
+  it.each<[Parameters<typeof shown>[0], string[], string, string?]>([
+    ["oneDay", ["Mon 2026-12-28", seoul], "2026년 12월 28일 월요일 (Asia/Seoul)"],
+    // Another name of the device's own zone.
+    ["oneDay", ["Mon 2026-12-28", "US/Hawaii"], "2026년 12월 28일 월요일"],
+    [
+      "someDays",
+      ["Mon 2026-12-28", "Sun 2027-01-03", newYork],
+      "2026년 12월 28일 월요일 – 2027년 1월 3일 일요일 (America/New_York)",
+    ],
+    [
+      "someDays",
+      ["Mon 2026-12-28", "Sun 2027-01-03", "Pacific/Honolulu"],
+      "2026년 12월 28일 월요일 – 2027년 1월 3일 일요일",
+    ],
+    ["weekHours", ["Tue, Thu, Fri", "00:00", "12:30"], "화, 목, 금 오전 12:00 – 오후 12:30"],
+    ["weekHours", ["Sat, Sun", "18:00", "24:00"], "토, 일 오후 6:00 – 오전 12:00"],
+    ["weekHours", ["Tue", "00:30", "24:00"], "화 오전 12:30 – 오전 12:00"],
+    ["weekHours", ["Tue, Thu", "10:00", "18:30"], "Tue, Thu 10:00 – 18:30", "en-GB"],
+    ["weekHours", ["Every day", "09:00", "24:00"], "매일 09:00 – 00:00", "ko-KR-u-hc-h23"],
+    ["weekHours", ["Every day", "00:00", "24:00"], "매일 · 종일"],
+    // What this app does not know stays as stored.
+    ["oneDay", ["Mon 2026-13-40", seoul], "Mon 2026-13-40 (Asia/Seoul)"],
+    ["weekHours", ["Mon, Noday", "09:00", "18:00"], "Mon, Noday 09:00–18:00"],
+    ["weekHours", ["Mon", "9am", "18:00"], "Mon 9am–18:00"],
+    // The macro's stand-in in tests counts in English alone.
+    ["minutes", ["1"], "1 minute"],
+    ["minutes", ["many"], "many minutes"],
+  ])("writes %s %j wherever the device is", (phrase, values, text, dates) => {
+    vi.stubEnv("TZ", "Pacific/Honolulu");
+    korean();
+    expect(shown(phrase, values, dates)).toBe(text);
   });
 
   // "ROK" is another name of Seoul's zone.

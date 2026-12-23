@@ -55,7 +55,11 @@ import {
   followOrganizationChanges,
   publishOrganizationChange,
 } from "../spaces/organization-changes.js";
-import { followSpaceChanges, publishSpaceChange } from "../spaces/space-changes.js";
+import {
+  accountPreferencesChangesScope,
+  followSpaceChanges,
+  publishSpaceChange,
+} from "../spaces/space-changes.js";
 import { SpaceDeletionInProgressError, spaceTakesWork } from "../spaces/spaces.js";
 import type { ChatAlerts } from "./chat-alerts.js";
 import { createChatAlerts } from "./chat-alerts.js";
@@ -78,6 +82,7 @@ import {
   RunHistoryWriteError,
 } from "./messages.js";
 import { captureRunAnalytics } from "./run-analytics.js";
+import { lockTemporaryChatOwners } from "./temporary-chats.js";
 import type { AnswerRunInput, PauseRunForInput, RunSecretWriter } from "./thread-ask.js";
 import { answerRunInput, pauseRunForInput } from "./thread-ask.js";
 import { clearThreadReads } from "./thread-reads.js";
@@ -396,34 +401,26 @@ export async function clearThread(
       await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
     // The anchor cascade deletes side threads and runs before their source messages.
     const ownThreadIds = [input.threadId, ...helperThreadIds];
+    const temporaryChatOwners = await lockTemporaryChatOwners(tx, input.threadId);
     await tx.message.deleteMany({ where: { threadId: { in: ownThreadIds } } });
     await tx.event.deleteMany({ where: cleared });
     await clearRunContent(tx, ownThreadIds);
     await tx.thread.updateMany({
-      where: { id: { in: helperThreadIds }, historyCompactionSummary: { not: null } },
+      where: { id: { in: helperThreadIds } },
       data: { historyCompactionSummary: null, historyCompactionGeneration: { increment: 1 } },
     });
-    if (thread.nextMessageSeq > 0) {
-      // nextMessageSeq is not reset, so mark every deleted message as already compacted.
-      // Leaving the cursor behind would let compaction re-summarize deleted history (or, reset
-      // to null, immediately re-fire on the fresh conversation).
-      await tx.thread.update({
-        where: { id: input.threadId },
-        data: {
-          historyCompactedUpToSeq: thread.nextMessageSeq - 1,
-          historyCompactionSummary: null,
-          historyCompactionGeneration: { increment: 1 },
-        },
-      });
-    } else {
-      await tx.thread.update({
-        where: { id: input.threadId },
-        data: {
-          historyCompactionSummary: null,
-          historyCompactionGeneration: { increment: 1 },
-        },
-      });
-    }
+    // nextMessageSeq is not reset, so mark every deleted message as already compacted.
+    // Leaving the cursor behind would let compaction re-summarize deleted history (or, reset
+    // to null, immediately re-fire on the fresh conversation).
+    const seq = thread.nextMessageSeq;
+    await tx.thread.update({
+      where: { id: input.threadId },
+      data: {
+        ...(seq > 0 ? { historyCompactedUpToSeq: seq - 1 } : {}),
+        historyCompactionSummary: null,
+        historyCompactionGeneration: { increment: 1 },
+      },
+    });
     if (input.groupId) {
       await tx.chatGroup.update({ where: { id: input.groupId }, data: { updatedAt: now } });
     } else {
@@ -440,6 +437,7 @@ export async function clearThread(
     return {
       event,
       userId: thread.userId,
+      temporaryChatOwners,
       cancelledRunIds: runIds,
       historyCompactionGeneration: thread.historyCompactionGeneration,
       removedStorageKeys: screenshots.map((row) => row.storageKey),
@@ -448,6 +446,8 @@ export async function clearThread(
   await notifyRealtime(realtime, committed.event.threadId, committed.event.seq);
   if (committed.cancelledRunIds.length > 0)
     await publishSpaceChange(realtime, input.spaceId, "runs");
+  for (const userId of committed.temporaryChatOwners)
+    await publishSpaceChange(realtime, accountPreferencesChangesScope(userId), "sideChats");
   if (!input.groupId && committed.userId)
     await realtime?.publish(`incoming-calls:${committed.userId}`, "").catch(() => undefined);
   return {

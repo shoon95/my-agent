@@ -318,6 +318,41 @@ describe("acpAgentRuntime", () => {
     expect(second.endsWith("next")).toBe(true);
   });
 
+  it("starts over once the chat is cleared, and deletes the session that remembers it", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+    const chat = { threadId: `thread-${randomUUID()}`, threadGeneration: 0 };
+    await collect(runtime, request({ ...chat, prompt: "My PIN is 4821", sourceMessageId: "m1" }));
+    const remembering = requests("session/set_config_option")[0]?.params as { sessionId: string };
+
+    chat.threadGeneration = 1;
+    await collect(runtime, request({ ...chat, prompt: "Hello again", sourceMessageId: "m3" }));
+
+    expect(requests("session/resume")).toHaveLength(0);
+    expect(requests("session/new")).toHaveLength(2);
+    expect(requests("session/delete").map((event) => event.params)).toEqual([
+      { sessionId: remembering.sessionId },
+    ]);
+
+    // The new session is the chat's from here on.
+    await collect(runtime, request({ ...chat, prompt: "And now?", sourceMessageId: "m5" }));
+    expect(requests("session/resume")).toHaveLength(1);
+    expect(requests("session/new")).toHaveLength(2);
+    expect(requests("session/delete")).toHaveLength(1);
+  });
+
+  it("deletes a cleared chat's session even when the next turn fails", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+    const threadId = `thread-${randomUUID()}`;
+    await collect(runtime, request({ threadId, threadGeneration: 0 }));
+    const missing = { provider: "fake-agent", id: "fake/missing" };
+    await collect(runtime, request({ threadId, threadGeneration: 1, model: missing }));
+    expect(requests("session/delete")).toHaveLength(2);
+
+    await collect(runtime, request({ threadId, threadGeneration: 1 }));
+    expect(requests("session/resume")).toHaveLength(0);
+    expect(requests("session/new")).toHaveLength(3);
+  });
+
   it("claims the message a continuation was started for and sends it as the new message", async () => {
     const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
     const claimSteering = vi.fn(async () => [

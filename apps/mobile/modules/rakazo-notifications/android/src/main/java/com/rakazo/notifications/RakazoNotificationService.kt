@@ -246,7 +246,7 @@ class RakazoNotificationService : Service() {
     historyWrites.persistIfChanged(seeded, knownCompleted) { seen ->
       getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE).edit()
         .putStringSet(SEEN_RUNS, seen)
-        .putBoolean(SEEN_RUNS_SEEDED, true)
+        .putLong(SEEN_RUNS_UNTIL, completions.seenUntil)
         .apply()
     }
   }
@@ -266,12 +266,13 @@ class RakazoNotificationService : Service() {
           state.edit()
             .putString(SEEN_RUNS_SPACE_ID, spaceId)
             .remove(SEEN_RUNS)
-            .putBoolean(SEEN_RUNS_SEEDED, false)
+            .remove(SEEN_RUNS_UNTIL)
             .apply()
         }
+        completions.seenUntil = state.getLong(SEEN_RUNS_UNTIL, 0L)
         historySpaceId = spaceId
       }
-      state.getBoolean(SEEN_RUNS_SEEDED, false)
+      state.contains(SEEN_RUNS_UNTIL)
     }
 
   private fun post(run: RunRecord, copy: NotificationCopy) {
@@ -408,14 +409,9 @@ class RakazoNotificationService : Service() {
     val intent = if (run == null) {
       packageManager.getLaunchIntentForPackage(packageName) ?: Intent(Intent.ACTION_VIEW, Uri.parse("rakazo://"))
     } else {
-      val destination = if (run.groupId != null) {
-        "rakazo://group-thread?groupId=${Uri.encode(run.groupId)}&name=${Uri.encode(run.groupName.orEmpty())}&spaceId=${Uri.encode(run.spaceId)}&threadId=${Uri.encode(run.threadId)}"
-      } else {
-        "rakazo://thread?botId=${Uri.encode(run.botId)}&name=${Uri.encode(run.botName)}&spaceId=${Uri.encode(run.spaceId)}&threadId=${Uri.encode(run.threadId)}"
-      }
       Intent(
         Intent.ACTION_VIEW,
-        Uri.parse(destination),
+        Uri.parse(chatLink(run) { Uri.encode(it) }),
       ).setPackage(packageName)
     }.apply { flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP }
     return PendingIntent.getActivity(
@@ -445,7 +441,7 @@ class RakazoNotificationService : Service() {
     private const val EXTRA_MUTED_BOT_ID = "com.rakazo.notifications.MUTED_BOT_ID"
     private const val STATE_PREFERENCES = "com.rakazo.notification_state"
     private const val SEEN_RUNS = "seen_runs"
-    private const val SEEN_RUNS_SEEDED = "seen_runs_seeded"
+    private const val SEEN_RUNS_UNTIL = "seen_runs_until"
     private const val SEEN_RUNS_SPACE_ID = "seen_runs_space_id"
     internal const val EXTRA_RUN_ID = "rakazo.runId"
     private const val THREAD_NOTIFICATION_IDS = "thread_notification_ids"
@@ -537,23 +533,10 @@ private fun runs(
   headers: String,
   filter: String,
 ): List<RunRecord> {
-  val root = rpc(endpoint, token, spaceId, headers, "runs/list", JSONObject().put("filter", filter))
+  val root = rpc(endpoint, token, spaceId, headers, "runs/list", JSONObject().put("filter", filter).put("sideChats", true))
   val rows = root.optJSONArray("runs") ?: throw IOException("Invalid activity response")
   return List(rows.length()) { index ->
-    val row = rows.optJSONObject(index) ?: throw IOException("Invalid activity response")
-    RunRecord(
-      runId = row.requiredString("runId"),
-      spaceId = spaceId,
-      botId = row.requiredString("botId"),
-      botName = row.requiredString("botName"),
-      groupId = row.optionalString("groupId"),
-      groupName = row.optionalString("groupName"),
-      threadId = row.requiredString("threadId"),
-      status = row.requiredString("status"),
-      prompt = row.optString("promptSnippet"),
-      trigger = row.requiredString("trigger"),
-      notificationsEnabled = row.optBoolean("notificationsEnabled", true),
-    )
+    runRecord(rows.optJSONObject(index) ?: throw IOException("Invalid activity response"), spaceId)
   }
 }
 
@@ -570,10 +553,7 @@ private fun latestReply(
   headers: String,
   run: RunRecord,
 ): String? {
-  val target = JSONObject().apply {
-    if (run.groupId != null) put("groupId", run.groupId) else put("botId", run.botId)
-  }
-  val root = rpc(endpoint, token, spaceId, headers, "threads/get", target)
+  val root = rpc(endpoint, token, spaceId, headers, "threads/get", JSONObject(chatTarget(run)))
   val messages = root.optJSONArray("messages") ?: return ""
   for (messageIndex in messages.length() - 1 downTo 0) {
     val message = messages.optJSONObject(messageIndex) ?: continue
@@ -1112,10 +1092,10 @@ private fun serverHeaders(headers: String): Map<String, String> {
   }.toMap()
 }
 
-private fun JSONObject.requiredString(name: String): String =
+internal fun JSONObject.requiredString(name: String): String =
   optString(name).takeIf(String::isNotBlank) ?: throw IOException("Invalid server response")
 
-private fun JSONObject.optionalString(name: String): String? =
+internal fun JSONObject.optionalString(name: String): String? =
   if (isNull(name)) null else optString(name).takeIf(String::isNotBlank)
 
 internal fun localizedContext(base: Context, tag: String): Context {

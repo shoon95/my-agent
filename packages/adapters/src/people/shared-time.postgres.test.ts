@@ -232,8 +232,8 @@ describe.skipIf(!url)("asking a connected person through a bot (PostgreSQL)", ()
       const { block } = (await card(runId))!;
       expect(block).toMatchObject({ text: "Ask Bea for a shared time?", status: "pending" });
       expect(block.detail).toContain(`${wanted.from_day} – `);
-      expect(block.detail).toContain(`${inDays(4)} · 60 minutes`);
-      expect(block.detail).toContain("every day 00:00–24:00");
+      expect(block.detail).toContain(`${inDays(4)} (UTC)\nMeeting length: 60 minutes`);
+      expect(block.detail).toContain("Days and hours you show them: Every day 00:00–24:00");
       expect(block.detail).not.toContain("guess most of your schedule");
       expect(block.actions!.map(({ id }) => id)).toEqual(["allow", "deny"]);
       expect(await press(runId, "always")).toBe(false);
@@ -265,11 +265,12 @@ describe.skipIf(!url)("asking a connected person through a bot (PostgreSQL)", ()
     const { block } = (await card(runId))!;
     expect(block.text).toBe("Ask 비 아 for a shared time?");
     expect(block.detail!.split("\n")).toEqual([
-      `Mon ${monday} · 120 minutes`,
-      "Within the days and hours you show them: Mon, Wed 09:00–18:30. Days and hours are in the America/Los_Angeles time zone.",
-      "They may see a few times when your calendar is free.",
       "There is little time to choose from, so they could guess most of your schedule then.",
+      "They may see a few times when your calendar is free.",
       "If you declined their request in the last two days, they will be able to tell.",
+      `Date: Mon ${monday} (America/Los_Angeles)`,
+      "Meeting length: 120 minutes",
+      "Days and hours you show them: Mon, Wed 09:00–18:30 (America/Los_Angeles)",
     ]);
     expect(await press(runId, "deny")).toBe(true);
     expect(await sent()).toEqual([]);

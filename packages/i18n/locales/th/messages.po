@@ -143,8 +143,10 @@ msgstr "{0, plural, other {# รูปภาพ}}"
 msgid "{0, plural, one {# memory} other {# memories}}"
 msgstr "{0, plural, other {ความจำ # รายการ}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, other {# นาที}}"
 
@@ -2700,6 +2702,11 @@ msgstr "ศิลปิน"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Ask"
 msgstr "ถามก่อน"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Ask {0} for a shared time?"
+msgstr "ถามหาเวลาว่างตรงกันกับ “{0}” ไหม?"
 
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/web/src/components/spaces/AskBotButton.tsx
@@ -6279,6 +6286,7 @@ msgstr "ปฏิเสธบอทนี้ไม่สำเร็จ"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "นำออกไม่สำเร็จ"
@@ -7498,6 +7506,7 @@ msgstr "ข้อมูล"
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Date"
 msgstr "วันที่"
 
@@ -7526,6 +7535,10 @@ msgstr "งานประจำวัน"
 #: packages/i18n/src/cron.ts
 msgid "days"
 msgstr "วัน"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Days and hours you show them"
+msgstr "วันและเวลาที่คุณให้เห็น"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/mobile/components/bots/memory-suggestions.tsx
@@ -7630,6 +7643,7 @@ msgstr "ขอบเขตเริ่มต้น"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7833,10 +7847,10 @@ msgid "deleted"
 msgstr "ถูกลบ"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "ลบแล้ว"
 
@@ -7855,7 +7869,7 @@ msgstr "บอทที่ถูกลบ"
 msgid "Deleted routine \"{name}\""
 msgstr "ลบรูทีน “{name}” แล้ว"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "การลบแชทนี้ย้อนกลับไม่ได้ สิ่งที่ส่งไปยังโมเดลของบอทและบริการเว็บอาจยังอยู่ที่นั่นตามกฎของผู้ให้บริการ ข้อมูลสำรองของเซิร์ฟเวอร์จะเก็บแชทไว้จนกว่าข้อมูลสำรองนั้นจะถูกลบ การใช้งานและชื่อเครื่องมือที่ใช้จะถูกเก็บไว้โดยไม่มีเนื้อหาแชท"
 
@@ -8733,6 +8747,7 @@ msgstr "บอททุกตัวจะอ่านความจำนี้
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/cron.ts
 msgid "Every day"
 msgstr "ทุกวัน"
@@ -9012,6 +9027,10 @@ msgstr "ฟิลด์ที่จะเปรียบเทียบ (ไม�
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "ไฟล์"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "เพิ่มไฟล์ในแชทชั่วคราวไม่ได้"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -9821,6 +9840,10 @@ msgstr "หากแป้นพิมพ์ลัดใช้งานบน Wa
 #: apps/web/src/pages/shell/bots/browser-routing-setting.tsx
 msgid "If this computer is offline when a run starts, the bot browses from the cloud."
 msgstr "หากคอมพิวเตอร์เครื่องนี้ออฟไลน์ตอนที่เริ่มรัน บอทจะท่องเว็บจากคลาวด์"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "If you declined their request in the last two days, they will be able to tell."
+msgstr "หากคุณปฏิเสธคำขอของคนนี้ภายในสองวันที่ผ่านมา คนนี้จะรู้ได้"
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -11183,6 +11206,10 @@ msgstr "การประชุมล้มเหลว"
 #: apps/mobile/app/meetings.tsx
 msgid "Meeting joins are unavailable."
 msgstr "ไม่สามารถเข้าร่วมการประชุมได้"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Meeting length"
+msgstr "ระยะเวลานัด"
 
 #: apps/mobile/app/meetings.tsx
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
@@ -15178,6 +15205,7 @@ msgstr "เริ่มต่อในวันที่กำหนด"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "ลองอีกครั้ง"
 
@@ -17680,8 +17708,8 @@ msgid "Template"
 msgstr "เทมเพลต"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "แชทชั่วคราว"
 
@@ -17979,6 +18007,10 @@ msgstr "อีกฝ่าย"
 msgid "Theme"
 msgstr "ธีม"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "There is little time to choose from, so they could guess most of your schedule then."
+msgstr "มีเวลาให้เลือกน้อย คนนี้จึงอาจเดากำหนดการส่วนใหญ่ของคุณในช่วงนั้นได้"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "These files are too large to import."
@@ -18009,6 +18041,10 @@ msgstr "พวกเขาจะได้ใช้ฟรี {weeks} สัปด
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "They lose access to all spaces in this organization. Any spaces they own pass to another member or to you."
 msgstr "พวกเขาจะเสียสิทธิ์เข้าถึงทุกสเปซในองค์กรนี้ สเปซที่พวกเขาเป็นเจ้าของจะโอนให้สมาชิกคนอื่นหรือคุณ"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "They may see a few times when your calendar is free."
+msgstr "คนนี้อาจเห็นบางช่วงเวลาที่ปฏิทินของคุณว่าง"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-send.ts
 msgid "Things picked on screen can only be sent to one bot."
@@ -18141,11 +18177,11 @@ msgstr "การดำเนินการนี้ย้อนกลับไ
 msgid "This cannot be undone."
 msgstr "การดำเนินการนี้ย้อนกลับไม่ได้"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "แชทนี้จะไม่ถูกเพิ่มลงในความจำ และจะถูกลบหลังเปิดไปแล้ว 24 ชั่วโมง"
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "แชทนี้ถูกลบแล้วหรือไม่พร้อมใช้งานอีกต่อไป"
 
@@ -19075,8 +19111,8 @@ msgid "Unsupported file type: {0}"
 msgstr "ประเภทไฟล์ที่ไม่รองรับ: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "จนถึง {end}"
 

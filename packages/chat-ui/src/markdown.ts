@@ -539,7 +539,10 @@ function faviconKey(source: LinkFavicons | null, origin: string) {
   return JSON.stringify([source?.endpoint ?? "", origin]);
 }
 
-/** Counts a link to this origin as on screen until the returned release runs. */
+/**
+ * Counts a link to this origin as on screen until the returned release runs. Only for a link whose
+ * screen loads icons: one that never asks must not keep another screen's busy retries going.
+ */
 function showFaviconLink(key: string) {
   mountedFaviconLinks.set(key, (mountedFaviconLinks.get(key) ?? 0) + 1);
   return () => {
@@ -571,7 +574,7 @@ export function useLinkFavicon(href: string): { icon: string | null; unusable: (
   const key = faviconKey(source, origin ?? "");
   const snapshot = () => (origin ? (linkFavicons.get(key) ?? null) : null);
   const icon = useSyncExternalStore(subscribeLinkFavicons, snapshot, snapshot);
-  useEffect(() => (origin ? showFaviconLink(key) : undefined), [key, origin]);
+  useEffect(() => (source && origin ? showFaviconLink(key) : undefined), [source, key, origin]);
   useEffect(() => {
     if (source && !paused && origin) askForFavicon(source, origin, key);
   }, [source, paused, origin, key]);
@@ -594,6 +597,7 @@ export function useLinkFavicons(hrefs: readonly string[]): ReadonlyMap<string, s
     JSON.stringify(origins.map((origin) => linkFavicons.get(faviconKey(source, origin)) ?? null));
   const icons = useSyncExternalStore(subscribeLinkFavicons, snapshot, snapshot);
   useEffect(() => {
+    if (!source) return;
     const shown: string[] = JSON.parse(originList);
     const releases = shown.map((origin) => showFaviconLink(faviconKey(source, origin)));
     return () => {

@@ -26,6 +26,7 @@ import type {
 } from "@rakazo/adapters";
 import {
   CodexCatalogCache,
+  cliSessionSweeper,
   closeServerFoundation,
   configuredMessaging,
   contentKeyProviderFromEnv,
@@ -119,7 +120,7 @@ import { mountBotAvatarFiles } from "./bots/bot-avatar-file.js";
 import { createInterpreter } from "./calls/interpreter.js";
 import { createSpeechSummarizer } from "./calls/speech-summary.js";
 import { mountVoiceHttpRoutes } from "./calls/voice.js";
-import { startHomeCleanup } from "./computers/home-cleanup.js";
+import { startCliSessionCleanup, startHomeCleanup } from "./computers/home-cleanup.js";
 import { localSignupAdmitter, mountLocalComputerHost } from "./computers/local-settings.js";
 import { mountScreenTarget } from "./computers/screen-proxy.js";
 import { mountArtifactHttpRoutes } from "./content/artifact-routes.js";
@@ -632,6 +633,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         )
       : undefined;
 
+  const stopCliSessionCleanup = startCliSessionCleanup(cliSessionSweeper(runtimeEnv, prisma));
   const stopHomeCleanup = startHomeCleanup(
     home,
     { pool: created.pool, sandbox },
@@ -968,6 +970,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         await userDeviceHub?.close();
         await oauthLogins.abortAll();
         await stopReferralEmails?.();
+        await stopCliSessionCleanup?.();
         const cacheCleanup = await stoppingHomeCleanup;
         await stopOrganizationDeletions();
         await reconciler?.stop();

@@ -149,8 +149,10 @@ msgstr "{0, plural, one {# image} other {# images}}"
 msgid "{0, plural, one {# memory} other {# memories}}"
 msgstr "{0, plural, one {# mémoire} other {# mémoires}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, one {# minute} other {# minutes}}"
 
@@ -2706,6 +2708,11 @@ msgstr "Artiste"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Ask"
 msgstr "Demander"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Ask {0} for a shared time?"
+msgstr "Demander à « {0} » un moment qui vous convienne à tous les deux ?"
 
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/web/src/components/spaces/AskBotButton.tsx
@@ -6285,6 +6292,7 @@ msgstr "Impossible de refuser ce bot"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Impossible de retirer"
@@ -7504,6 +7512,7 @@ msgstr "Données"
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Date"
 msgstr "Date"
 
@@ -7532,6 +7541,10 @@ msgstr "Travail quotidien"
 #: packages/i18n/src/cron.ts
 msgid "days"
 msgstr "jours"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Days and hours you show them"
+msgstr "Jours et heures que vous lui montrez"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/mobile/components/bots/memory-suggestions.tsx
@@ -7636,6 +7649,7 @@ msgstr "Portée par défaut"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7839,10 +7853,10 @@ msgid "deleted"
 msgstr "supprimé"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "Supprimée"
 
@@ -7861,7 +7875,7 @@ msgstr "Bot supprimé"
 msgid "Deleted routine \"{name}\""
 msgstr "Routine « {name} » supprimée"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "La suppression de cette discussion est irréversible. Ce qui a été envoyé au modèle du bot et à des services web peut y être conservé selon leurs propres règles. Une sauvegarde du serveur conserve la discussion jusqu’à la suppression de cette sauvegarde. L’utilisation et les noms des outils utilisés sont conservés sans le contenu de la discussion."
 
@@ -8739,6 +8753,7 @@ msgstr "Chaque bot lit cette mémoire et la tient à jour."
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/cron.ts
 msgid "Every day"
 msgstr "Tous les jours"
@@ -9018,6 +9033,10 @@ msgstr "Champs à comparer (optionnel)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "Fichier"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "Impossible d’ajouter des fichiers à une discussion temporaire."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -9827,6 +9846,10 @@ msgstr "Si le raccourci ne fonctionne pas sous Wayland, faites exécuter cette c
 #: apps/web/src/pages/shell/bots/browser-routing-setting.tsx
 msgid "If this computer is offline when a run starts, the bot browses from the cloud."
 msgstr "Si cet ordinateur est hors ligne au démarrage d’une exécution, le bot navigue depuis le cloud."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "If you declined their request in the last two days, they will be able to tell."
+msgstr "Si vous avez refusé une demande de cette personne au cours des deux derniers jours, elle pourra s’en rendre compte."
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -11189,6 +11212,10 @@ msgstr "Échec de la réunion"
 #: apps/mobile/app/meetings.tsx
 msgid "Meeting joins are unavailable."
 msgstr "La participation aux réunions n’est pas disponible."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Meeting length"
+msgstr "Durée du rendez-vous"
 
 #: apps/mobile/app/meetings.tsx
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
@@ -15184,6 +15211,7 @@ msgstr "Reprendre à une date"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "Réessayer"
 
@@ -17686,8 +17714,8 @@ msgid "Template"
 msgstr "Modèle"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Discussion temporaire"
 
@@ -17985,6 +18013,10 @@ msgstr "Interlocuteur"
 msgid "Theme"
 msgstr "Thème"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "There is little time to choose from, so they could guess most of your schedule then."
+msgstr "Il y a peu de créneaux possibles : cette personne pourrait deviner la majeure partie de votre emploi du temps à ce moment-là."
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "These files are too large to import."
@@ -18015,6 +18047,10 @@ msgstr "Il profite de {weeks} semaines gratuites."
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "They lose access to all spaces in this organization. Any spaces they own pass to another member or to you."
 msgstr "Cette personne perd l’accès à tous les espaces de cette organisation. Les espaces dont elle est propriétaire sont transférés à un autre membre ou à vous."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "They may see a few times when your calendar is free."
+msgstr "Cette personne verra peut-être quelques créneaux où votre calendrier est libre."
 
 #: apps/web/src/pages/shell/point-ask/point-ask-send.ts
 msgid "Things picked on screen can only be sent to one bot."
@@ -18147,11 +18183,11 @@ msgstr "Cette action est irréversible."
 msgid "This cannot be undone."
 msgstr "Cette action est irréversible."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "Cette discussion n’est pas ajoutée à la mémoire. Elle est supprimée 24 heures après son ouverture."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Cette discussion a été supprimée ou n’est plus disponible."
 
@@ -19081,8 +19117,8 @@ msgid "Unsupported file type: {0}"
 msgstr "Type de fichier non pris en charge : {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "jusqu'au {end}"
 

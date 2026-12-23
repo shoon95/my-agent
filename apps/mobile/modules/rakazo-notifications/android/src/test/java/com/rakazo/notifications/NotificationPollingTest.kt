@@ -1,11 +1,14 @@
 package com.rakazo.notifications
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.net.URLEncoder
 
 class NotificationPollingTest {
   @Test
@@ -333,6 +336,69 @@ class NotificationPollingTest {
     assertEquals(8_000L, cadence.delayMs(90_000, true, 0))
   }
 
+  @Test
+  fun `지난 작업이 뒤늦게 목록에 나타나면 알리지 않고, 그 뒤에 끝난 것과 기다리던 답은 알린다`() {
+    val seen = mutableSetOf<String>()
+    val minute = 60_000L
+    val main = run("main").copy(updatedAt = 100 * minute)
+    val before = PollCompletions(seen)
+    before.page(listOf(main), seeded = false)
+    assertEquals(100 * minute, before.seenUntil)
+
+    // 앱을 다시 켜면 저장한 것만 남는다.
+    val completions = PollCompletions(seen).apply { seenUntil = before.seenUntil }
+    val old = run("last-week").copy(updatedAt = minute, sideThreadId = "side")
+    val late = run("late").copy(updatedAt = 99 * minute)
+    val new = run("new").copy(updatedAt = 120 * minute, sideThreadId = "other")
+    assertEquals(listOf(late, new), completions.page(listOf(new, main, late, old)))
+    assertEquals(listOf(late, new), completions.page(listOf(new, main, late, old)))
+  }
+
+  @Test
+  fun `서버가 보낸 시각을 읽고, 읽을 수 없으면 받지 않는다`() {
+    assertEquals(1_798_074_123_004, listed().updatedAt)
+    assertThrows(IOException::class.java) { listed("updatedAt" to "어제") }
+  }
+
+  @Test
+  fun `곁가지에서 돈 작업은 본 대화가 아니라 그 곁가지의 답을 읽고 연다`() {
+    val side = listed("threadId" to "side", "sideThreadId" to "side")
+    assertEquals(mapOf("botId" to "bot", "sideThreadId" to "side"), chatTarget(side))
+    assertEquals(
+      "rakazo://thread?botId=bot&sideThreadId=side&name=A%26B&spaceId=space&threadId=side",
+      link(side),
+    )
+  }
+
+  @Test
+  fun `본 대화와 그룹의 작업은 옛 서버의 답으로도 그 대화의 답을 읽고 연다`() {
+    val direct = listed("groupId" to null)
+    assertEquals(mapOf("botId" to "bot"), chatTarget(direct))
+    assertEquals("rakazo://thread?botId=bot&name=A%26B&spaceId=space&threadId=thread", link(direct))
+    val group = listed("groupId" to "group", "groupName" to "Team")
+    assertEquals(mapOf("groupId" to "group"), chatTarget(group))
+    assertEquals(
+      "rakazo://group-thread?groupId=group&name=Team&spaceId=space&threadId=thread",
+      link(group),
+    )
+  }
+
+  private fun link(run: RunRecord) = chatLink(run) { URLEncoder.encode(it, "UTF-8") }
+
+  /** 서버의 작업 목록 한 줄을 읽은 것. */
+  private fun listed(vararg fields: Pair<String, String?>): RunRecord {
+    val row = mapOf(
+      "runId" to "run",
+      "botId" to "bot",
+      "botName" to "A&B",
+      "threadId" to "thread",
+      "status" to "completed",
+      "trigger" to "user",
+      "updatedAt" to "2026-12-24T01:02:03.004Z",
+    )
+    return runRecord(JSONObject(row + fields), "space")
+  }
+
   private fun run(id: String) = RunRecord(
     runId = id,
     spaceId = "space",
@@ -341,7 +407,9 @@ class NotificationPollingTest {
     groupId = null,
     groupName = null,
     threadId = "thread-$id",
+    sideThreadId = null,
     status = "completed",
+    updatedAt = 0,
     prompt = "Prompt",
     trigger = "message",
     notificationsEnabled = true,

@@ -149,8 +149,10 @@ msgstr "{0, plural, other {# 张图片}}"
 msgid "{0, plural, one {# memory} other {# memories}}"
 msgstr "{0, plural, other {# 条记忆}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, other {# 分钟}}"
 
@@ -2706,6 +2708,11 @@ msgstr "艺术家"
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 msgid "Ask"
 msgstr "询问"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Ask {0} for a shared time?"
+msgstr "向“{0}”询问双方都有空的时间？"
 
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/web/src/components/spaces/AskBotButton.tsx
@@ -6285,6 +6292,7 @@ msgstr "无法拒绝此 Bot"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "无法移除"
@@ -7504,6 +7512,7 @@ msgstr "数据"
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Date"
 msgstr "日期"
 
@@ -7532,6 +7541,10 @@ msgstr "日常工作"
 #: packages/i18n/src/cron.ts
 msgid "days"
 msgstr "天"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Days and hours you show them"
+msgstr "向对方显示的星期和时段"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/mobile/components/bots/memory-suggestions.tsx
@@ -7636,6 +7649,7 @@ msgstr "默认范围"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7839,10 +7853,10 @@ msgid "deleted"
 msgstr "已删除"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "已删除"
 
@@ -7861,7 +7875,7 @@ msgstr "已删除的 Bot"
 msgid "Deleted routine \"{name}\""
 msgstr "已删除例行任务“{name}”"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "删除此聊天后无法撤销。发送给机器人所用模型和网络服务的内容，可能会按其自身规则继续保留。服务器备份会保留此聊天，直到该备份被删除。用量和所用工具的名称会保留，但不含聊天内容。"
 
@@ -8739,6 +8753,7 @@ msgstr "每个 Bot 都会读取此记忆并保持更新。"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/cron.ts
 msgid "Every day"
 msgstr "每天"
@@ -9018,6 +9033,10 @@ msgstr "要比较的字段（可选）"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "文件"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "临时聊天无法添加文件。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -9827,6 +9846,10 @@ msgstr "如果快捷键在 Wayland 上不起作用，请让桌面环境运行此
 #: apps/web/src/pages/shell/bots/browser-routing-setting.tsx
 msgid "If this computer is offline when a run starts, the bot browses from the cloud."
 msgstr "如果运行开始时此电脑处于离线状态，Bot 将通过云端浏览。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "If you declined their request in the last two days, they will be able to tell."
+msgstr "如果你在过去两天内拒绝过对方的请求，对方将能够得知。"
 
 #: apps/web/src/pages/settings/VoiceSettingsOverlay.tsx
 msgid "If you heard that, voice is ready."
@@ -11189,6 +11212,10 @@ msgstr "会议失败"
 #: apps/mobile/app/meetings.tsx
 msgid "Meeting joins are unavailable."
 msgstr "无法加入会议。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Meeting length"
+msgstr "会面时长"
 
 #: apps/mobile/app/meetings.tsx
 #: apps/web/src/pages/shell/meetings/meetings-dialog.tsx
@@ -15184,6 +15211,7 @@ msgstr "在指定日期恢复"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "重试"
 
@@ -17686,8 +17714,8 @@ msgid "Template"
 msgstr "模板"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "临时聊天"
 
@@ -17985,6 +18013,10 @@ msgstr "对方"
 msgid "Theme"
 msgstr "主题"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "There is little time to choose from, so they could guess most of your schedule then."
+msgstr "可选的时间很少，对方可能会猜出你当时的大部分日程。"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/pages/shell/bots/use-agent-import-source.ts
 msgid "These files are too large to import."
@@ -18015,6 +18047,10 @@ msgstr "对方可免费使用 {weeks} 周。"
 #: apps/web/src/components/spaces/OrganizationMembersSettings.tsx
 msgid "They lose access to all spaces in this organization. Any spaces they own pass to another member or to you."
 msgstr "他们将无法访问此组织中的所有空间。他们拥有的空间将转交给其他成员或你。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "They may see a few times when your calendar is free."
+msgstr "对方可能会看到你日历中的几个空闲时间。"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-send.ts
 msgid "Things picked on screen can only be sent to one bot."
@@ -18147,11 +18183,11 @@ msgstr "此操作无法撤销。"
 msgid "This cannot be undone."
 msgstr "此操作无法撤销。"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "此聊天不会加入记忆。打开 24 小时后会被删除。"
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "此聊天已删除或不再可用。"
 
@@ -19081,8 +19117,8 @@ msgid "Unsupported file type: {0}"
 msgstr "不支持的文件类型：{0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "直到 {end}"
 

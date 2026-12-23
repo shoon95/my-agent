@@ -35,20 +35,23 @@ export function AskRows({ rows, dir }: { rows: CardRow[]; dir?: "ltr" }) {
 /**
  * A card's detail, cut where it would push the answers away. What it does not show to its end is
  * named or counted right above the answers, since any value may be who a call reaches. That line
- * is held to two lines, so that the rows above it stay on the screen with the answers.
+ * is held to two lines, so that the rows above it stay on the screen with the answers. A notice is
+ * never cut, however long it is.
  */
 export function AskDetail({ rows, ...props }: ComponentProps<"pre"> & { rows: AskRow[] }) {
   const { t } = useLingui();
   const ref = useRef<HTMLPreElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState({ height: 0, from: rows.length });
+  const notice = rows.findIndex((row) => row.notice);
   const measure = useCallback(() => {
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const height = Math.min(18 * rem, window.innerHeight * 0.4);
     const drawn = [...(ref.current?.children ?? [])] as HTMLElement[];
-    const from = drawn.findIndex((row) => row.offsetTop + row.offsetHeight > height);
+    const ends = drawn.map((row) => row.offsetTop + row.offsetHeight);
+    const height = Math.max(Math.min(18 * rem, window.innerHeight * 0.4), ends[notice] ?? 0);
+    const from = ends.findIndex((end) => end > height);
     setCut({ height, from: from < 0 ? drawn.length : from });
-  }, []);
+  }, [notice]);
   useLayoutEffect(() => {
     measure();
     const observer = new ResizeObserver(measure);

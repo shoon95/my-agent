@@ -71,12 +71,13 @@ export function ActivityList({
   const { t } = useLingui();
   const queries = useSpaceQueries();
   const live = { refetchOnWindowFocus: "always" } as const;
-  const statusFilter = filters.status === "all" ? {} : { status: filters.status };
+  const status = filters.status === "all" ? undefined : filters.status;
+  const shown = { status, sideChats: true };
   const active = useQuery(
-    queries.runs.list.queryOptions({ input: { filter: "active", ...statusFilter }, ...live }),
+    queries.runs.list.queryOptions({ input: { filter: "active", ...shown }, ...live }),
   );
   const recent = useQuery(
-    queries.runs.list.queryOptions({ input: { filter: "recent", ...statusFilter }, ...live }),
+    queries.runs.list.queryOptions({ input: { filter: "recent", ...shown }, ...live }),
   );
   const activeRuns = active.data?.runs ?? NO_RUNS;
   const recentRuns = recent.data?.runs ?? NO_RUNS;

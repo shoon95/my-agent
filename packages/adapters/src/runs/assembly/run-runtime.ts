@@ -511,6 +511,7 @@ export function createRunReconciler(
     | "leadership"
     | "reconcileRoutineRetryNotices"
     | "reconcileHomeCache"
+    | "reconcileCliSessions"
     | "reconcileHomeStorage"
     | "reconcileDeadJobs"
   > = {},

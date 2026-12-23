@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { RealtimeFanout } from "@rakazo/adapter-kit";
 import { MAX_OPEN_TEMPORARY_CHATS } from "@rakazo/contracts";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -7,7 +8,8 @@ import { createDb, createPool } from "../database/client.js";
 import { asSystem, runAsTenant } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
-import { accountPreferencesChangesScope } from "../spaces/space-changes.js";
+import { accountPreferencesChangesScope, spaceChangesTopic } from "../spaces/space-changes.js";
+import { clearThread } from "./events.js";
 import { createThreadMessageInTransaction } from "./messages.js";
 import {
   closeTemporaryChat,
@@ -271,6 +273,67 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     });
     expect(await opening).toBeInstanceOf(IsolationError);
     expect(await openChats()).toEqual([]);
+  });
+
+  /** 비울 본 대화 하나와, 비울 때 누구의 화면이 임시 대화가 끝났다고 듣는지. */
+  async function mainChat() {
+    const identity = () =>
+      provisionMessagingIdentity(system, { provider: "test", address: randomUUID() });
+    const [chat, other] = [await identity(), await identity()];
+    const { spaceId, threadId, botId } = chat;
+    const answer = { threadId, seq: 9_100, role: "bot", botId, blocks: [] };
+    const { id: answerId } = await system.message.create({ data: answer });
+    const told: string[] = [];
+    const realtime = {
+      publish: async (topic: string, kind: string) => {
+        for (const { userId } of [chat, other])
+          if (topic === spaceChangesTopic(accountPreferencesChangesScope(userId)))
+            told.push(`${userId === chat.userId ? "me" : "other"} ${kind}`);
+      },
+    } as unknown as RealtimeFanout;
+    /** 이 공간에서 이 사람의 권한으로 한다. 남의 임시 대화는 보이지 않는다. */
+    const as = <T>({ userId }: { userId: string }, act: () => Promise<T>) =>
+      runAsTenant({ spaceId, userId }, act);
+    const open = ({ userId }: { userId: string }) =>
+      as({ userId }, () => openTemporaryChat(prisma, { spaceId, userId }, answerId));
+    const clear = () => as(chat, () => clearThread(prisma, { spaceId, threadId, botId }, realtime));
+    return { chat, other, answerId, told, open, clear };
+  }
+
+  it("tells the screens of everyone whose chat ends when the main chat is cleared", async () => {
+    const { chat, other, answerId, told, open, clear } = await mainChat();
+    const { spaceId } = chat;
+    // 보통 곁가지도 함께 지워지지만, 끝났다고 알릴 임시 대화는 아니다.
+    const plain = { spaceId, userId: chat.userId, memberUserId: chat.userId };
+    await system.thread.create({ data: { ...plain, sideChatOfMessageId: answerId } });
+    // 빈 대화는 다시 쓰이므로, 말을 남겨야 다음에 여는 것이 다른 대화가 된다.
+    const first = await open(other);
+    await say(first.id);
+    const second = await open(other);
+    expect(second.id).not.toBe(first.id);
+    await clear();
+    for (const { id } of [first, second]) expect(await exists(id)).toBe(false);
+    expect(told).toEqual(["other sideChats"]);
+  });
+
+  it("tells whoever was opening one while the main chat is cleared", async () => {
+    const { chat, other, answerId, told, clear } = await mainChat();
+    const { userId } = other;
+    let clearing: Promise<unknown> = Promise.resolve();
+    // 임시 대화를 만들었지만 아직 저장되지 않았다. 비우기가 그것을 기다린다.
+    await system.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM messages WHERE id = ${answerId} FOR KEY SHARE`;
+      const opened = { spaceId: chat.spaceId, userId, memberUserId: userId };
+      const temporaryUntil = new Date(Date.now() + 60_000);
+      await tx.thread.create({
+        data: { ...opened, sideChatOfMessageId: answerId, temporaryUntil },
+      });
+      clearing = clear();
+      await vi.waitFor(async () => expect(await waitingForLock()).toBe(1), { timeout: 4_000 });
+    });
+    await clearing;
+    expect(await system.thread.count({ where: { userId, temporaryUntil: { not: null } } })).toBe(0);
+    expect(told).toEqual(["other sideChats"]);
   });
 
   it("starts over when the database stops it for crossing another lock", async () => {
