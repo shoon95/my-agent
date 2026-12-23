@@ -1,7 +1,7 @@
 import type { SensitiveKind } from "@rakazo/contracts";
 import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { describe, expect, it } from "vitest";
-import { findSensitiveArgs, findSensitiveText } from "./sensitive-text.js";
+import { findSensitiveArgs, findSensitiveText, hideInText } from "./sensitive-text.js";
 
 // Every number here is made up: serials are zeros or runs, and cards are the networks' test numbers.
 const TOKEN = `Aa1${"b2C3".repeat(8)}`;
@@ -210,5 +210,28 @@ describe("findSensitiveArgs", () => {
     ],
   ])("reads %s", (_, args, found) => {
     expect(findSensitiveArgs(args).map(({ kind, value }) => `${kind} ${value}`)).toEqual(found);
+  });
+});
+
+describe("hideInText", () => {
+  it.each([
+    ["a secret within a password", "Password: demo9876!123456", "123456", "Password: [redacted]"],
+    ["a secret within a number", "Kim 000101-3000008", "3000008", "Kim [redacted]"],
+    [
+      "a number within a secret",
+      "Kim tok-000101-3000008-x",
+      "tok-000101-3000008-x",
+      "Kim [redacted]",
+    ],
+    ["a secret across the end of one", "000101-3000008 mo", "0008 m", "[redacted]o"],
+    ["the two apart", "000101-3000008, k3y", "k3y", "000101-•••••••, [redacted]"],
+    ["neither", "Order [9007199254740993]", "k3y", "Order [9007199254740993]"],
+  ])("leaves no rest of %s", (_, text, secret, shown) => {
+    expect(hideInText(text, findSensitiveText(text), [secret])).toBe(shown);
+  });
+
+  it("shows the rest of a text that is JSON as it was written", () => {
+    const text = '[9007199254740993,  "000101-3000008"]';
+    expect(hideInText(text, findSensitiveText(text))).toBe('[9007199254740993,  "000101-•••••••"]');
   });
 });

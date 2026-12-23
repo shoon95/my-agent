@@ -419,6 +419,17 @@ describe("approving a saved login", () => {
     expect(card).toMatchObject({ text: expect.stringContaining("with Kim 000101-•••••••?") });
   });
 
+  it("leaves no rest of a password in a title that also holds a secret", () => {
+    const title = "Password: demo9876!123456";
+    const use = { site: "https://login.example.test", title, savedAt: "" };
+    const login = { ...use, kind: "login" as const, login: "site", fields: [] };
+    const titles = [
+      loginUseSummary(login, ["123456"]),
+      cardUseSummary({ ...use, card: "visa" }, ["123456"]),
+    ];
+    for (const { title: shown } of titles) expect(JSON.stringify(shown)).not.toContain("demo");
+  });
+
   it("reads every field one call fills, asks once naming the login's title, and keeps only a well-formed approval", () => {
     const step = { kind: "fill_secret", ref: "e1", secret: "site" };
     expect(

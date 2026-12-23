@@ -16,6 +16,7 @@ import {
   cleanWords,
   connectionToolActionLabel,
   findSensitiveArgs,
+  hideInText,
   hideSensitive,
   instructionUpdateDiff,
   joinWords,
@@ -757,11 +758,15 @@ export function truncate(value: string, maxLength: number): string {
  * Hides secrets and personal numbers in text that a card is about to write out or cut: after that,
  * the card no longer finds them as they were written. `found` holds those of the whole call.
  */
-export const hidePrivate = (
+export function hidePrivate(
   text: string,
   secrets: string[],
   found: SensitiveFinding[] = findSensitiveArgs({ text }),
-) => hideSensitive(redactSecrets(text, secrets), found);
+): string {
+  const hidden = hideInText(text, found, secrets);
+  // What is left around a secret can read as a password that the whole text did not.
+  return hidden === text ? text : hideInText(hidden, findSensitiveArgs({ text: hidden }));
+}
 
 /**
  * The name of a saved item or of whoever is called, in a question. It can bring characters that

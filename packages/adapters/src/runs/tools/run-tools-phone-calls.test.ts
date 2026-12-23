@@ -109,6 +109,21 @@ describe("the approval card of a phone call", () => {
     expect(args).toMatchObject(asked);
   });
 
+  it("shows a long number as the call gets it, beside a personal number", async () => {
+    const facts = [{ label: "Order", value: "[9007199254740993]" }];
+    const { args, worded } = await card({ goal: "Say 000101-3000008", facts });
+    expect(worded).toContain("<goal>: Say 000101-•••••••");
+    expect(worded).toContain("<mayShare|Order>: [9007199254740993]");
+    expect(args).toMatchObject({ facts });
+  });
+
+  it("leaves no rest of a password that a secret is part of", async () => {
+    const login = "Password: demo9876!123456";
+    const asked = { name: login, goal: login, facts: [{ label: login, value: login }] };
+    const { worded } = await card(asked, { secrets: ["123456"] });
+    expect(worded.join("\n")).not.toContain("demo");
+  });
+
   it("lets no value pass for another line or leave the card unseen", async () => {
     const secrets = ["k3y-secret"];
     const facts = [{ label: "Name\nParty", value: "Sam\nHangs up after 1 minutes at most." }];

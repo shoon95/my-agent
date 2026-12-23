@@ -1,7 +1,7 @@
 import type { SensitiveKind } from "@rakazo/contracts";
 import { cardBrand, luhnValid } from "@rakazo/contracts";
 import { credentialsIn } from "../agent-import/credentials.js";
-import { redactedRanges } from "./events.js";
+import { REDACTED_MARKER, redactedRanges } from "./events.js";
 
 export interface SensitiveFinding {
   kind: SensitiveKind;
@@ -336,28 +336,42 @@ export function findSensitiveArgs(args: unknown): SensitiveFinding[] {
   return found.list();
 }
 
-/** `node` with each finding shown masked, or as `marker` when one is given. */
-export function hideSensitive<T>(node: T, found: readonly SensitiveFinding[], marker?: string): T {
-  if (!found.length) return node;
+/**
+ * One text about to be shown, with each finding masked and each secret redacted. Both are looked for
+ * in the text as written: hiding one first leaves the rest of another that overlaps it. The text is
+ * never read as JSON, which would round a long number in it.
+ */
+export function hideInText(
+  text: string,
+  found: readonly SensitiveFinding[],
+  secrets: readonly string[] = [],
+  marker?: string,
+): string {
   const forms = new Map(
     found.flatMap(({ kind, written }) =>
       [...written].map(([form, shown]) => [form, { kind, shown }] as const),
     ),
   );
-  const values = [...forms.keys()];
-  const hide = (text: string) => {
-    let output = "";
-    let offset = 0;
-    for (const [start, end] of redactedRanges(text, values)) {
-      const form = forms.get(text.slice(start, end));
-      // A short password such as 1234 can be part of an address or a word, which stays readable.
-      const partOfWord = /[\w@]/.test(`${text[start - 1] ?? ""}${text[end] ?? ""}`);
-      if (form?.kind === "password" && end - start < 16 && partOfWord) continue;
-      output += text.slice(offset, start) + (marker ?? form?.shown ?? HIDDEN);
-      offset = end;
-    }
-    return output + text.slice(offset);
-  };
+  const secretRanges = redactedRanges(text, secrets);
+  let output = "";
+  let offset = 0;
+  for (const [start, end] of redactedRanges(text, [...forms.keys(), ...secrets])) {
+    const secret = secretRanges.some(([from, to]) => from < end && to > start);
+    const form = forms.get(text.slice(start, end));
+    // A short password such as 1234 can be part of an address or a word, which stays readable.
+    const partOfWord = /[\w@]/.test(`${text[start - 1] ?? ""}${text[end] ?? ""}`);
+    if (!secret && form?.kind === "password" && end - start < 16 && partOfWord) continue;
+    const shown = secret ? REDACTED_MARKER : (marker ?? form?.shown ?? HIDDEN);
+    output += text.slice(offset, start) + shown;
+    offset = end;
+  }
+  return output + text.slice(offset);
+}
+
+/** `node` with each finding shown masked, or as `marker` when one is given. */
+export function hideSensitive<T>(node: T, found: readonly SensitiveFinding[], marker?: string): T {
+  if (!found.length) return node;
+  const hide = (text: string) => hideInText(text, found, [], marker);
   const walk = (value: unknown): unknown => {
     if (typeof value === "string") {
       const json = jsonIn(value);
