@@ -152,6 +152,8 @@ const RunActivityRowSchema = z.object({
   groupId: Id.nullable(),
   groupName: z.string().nullable(),
   threadId: Id,
+  /** 봇의 본 대화가 아니라 곁가지에서 돈 작업이면 그 곁가지. 옛 서버는 보내지 않는다. */
+  sideThreadId: Id.optional(),
   status: RunStatus,
   trigger: RunTriggerSchema,
   browserEgressRoute: z.enum(["desktop", "cloud"]).optional(),

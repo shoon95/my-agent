@@ -1,5 +1,7 @@
 package com.rakazo.notifications
 
+import org.json.JSONObject
+
 internal data class RunRecord(
   val runId: String,
   val spaceId: String,
@@ -8,11 +10,42 @@ internal data class RunRecord(
   val groupId: String?,
   val groupName: String?,
   val threadId: String,
+  /** 봇의 본 대화가 아니라 곁가지에서 돈 작업이면 그 곁가지. */
+  val sideThreadId: String?,
   val status: String,
   val prompt: String,
   val trigger: String,
   val notificationsEnabled: Boolean,
 )
+
+internal fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
+  runId = row.requiredString("runId"),
+  spaceId = spaceId,
+  botId = row.requiredString("botId"),
+  botName = row.requiredString("botName"),
+  groupId = row.optionalString("groupId"),
+  groupName = row.optionalString("groupName"),
+  threadId = row.requiredString("threadId"),
+  sideThreadId = row.optionalString("sideThreadId"),
+  status = row.requiredString("status"),
+  prompt = row.optString("promptSnippet"),
+  trigger = row.requiredString("trigger"),
+  notificationsEnabled = row.optBoolean("notificationsEnabled", true),
+)
+
+/** 작업이 돈 대화. 답을 읽을 때와 알림을 눌러 열 때 같은 곳을 가리킨다. */
+internal fun chatTarget(run: RunRecord): Map<String, String> = when {
+  run.groupId != null -> mapOf("groupId" to run.groupId)
+  run.sideThreadId != null -> mapOf("botId" to run.botId, "sideThreadId" to run.sideThreadId)
+  else -> mapOf("botId" to run.botId)
+}
+
+internal fun chatLink(run: RunRecord, encode: (String) -> String): String {
+  val screen = if (run.groupId != null) "group-thread" else "thread"
+  val name = if (run.groupId != null) run.groupName.orEmpty() else run.botName
+  val query = chatTarget(run) + mapOf("name" to name, "spaceId" to run.spaceId, "threadId" to run.threadId)
+  return "rakazo://$screen?" + query.entries.joinToString("&") { "${it.key}=${encode(it.value)}" }
+}
 
 internal class PollCompletions(private val seen: MutableSet<String>) {
   private data class Session(val endpoint: String, val spaceId: String, val token: String, val epoch: Long)

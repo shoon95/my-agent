@@ -4,6 +4,7 @@ import type {
   Group,
   Me,
   NavLink,
+  RunActivityRow,
   SwitchableAccount,
   WorkspaceAppDescriptor,
 } from "@rakazo/contracts";
@@ -113,6 +114,7 @@ export function ShellSidebar({
   toggleSidebarSection,
   setPanel,
   navigate,
+  openRun,
   openNewSection,
   setNewSpaceOpen,
   setCreateBotOpen,
@@ -146,6 +148,7 @@ export function ShellSidebar({
   toggleSidebarSection: (key: string) => void;
   setPanel: (panel: Panel) => void;
   navigate: (path: string) => void;
+  openRun: (run: RunActivityRow) => void;
   openNewSection: () => void;
   setNewSpaceOpen: (open: boolean) => void;
   setCreateBotOpen: (open: boolean) => void;
@@ -361,12 +364,7 @@ export function ShellSidebar({
                   filtersId={activityFiltersId}
                   onOpenRun={(run) => {
                     setMobileOpen(false);
-                    const path = run.groupId ? `/app/g/${run.groupId}` : `/app/${run.botId}`;
-                    navigate(
-                      run.waitingMessageId
-                        ? `${path}?m=${encodeURIComponent(run.waitingMessageId)}`
-                        : path,
-                    );
+                    openRun(run);
                   }}
                 />
               </Suspense>
