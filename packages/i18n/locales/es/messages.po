@@ -6719,6 +6719,7 @@ msgstr "No se pudo actualizar la reacción"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "No se pudo actualizar la rutina"
 
@@ -7290,6 +7291,7 @@ msgstr "Datos"
 msgid "Data"
 msgstr "Datos"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13164,6 +13166,11 @@ msgstr "Pausar"
 msgid "Pause {name}"
 msgstr "Pausar {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "Pausar todas las rutinas"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14738,6 +14745,10 @@ msgstr "Restaurando…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "Reanudar notificaciones"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "Reanudar en una fecha"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18285,6 +18296,7 @@ msgstr "Intentarlo de nuevo"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19725,6 +19737,10 @@ msgstr "Tus grabaciones y el texto que reproduces se envían para transcripción
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "Tus grabaciones se envían para transcribirlas, y el texto que reproduces se envía para generar la voz."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "Tus rutinas se detienen en todos los bots. Las horas que pasen y los correos que reciba un bot mientras tanto no las inician después."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

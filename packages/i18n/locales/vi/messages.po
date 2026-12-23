@@ -6719,6 +6719,7 @@ msgstr "Không cập nhật được biểu cảm"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "Không cập nhật được tác vụ định kỳ"
 
@@ -7290,6 +7291,7 @@ msgstr "Dữ liệu"
 msgid "Data"
 msgstr "Dữ liệu"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13164,6 +13166,11 @@ msgstr "Tạm dừng"
 msgid "Pause {name}"
 msgstr "Tạm dừng {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "Tạm dừng mọi tác vụ định kỳ"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14738,6 +14745,10 @@ msgstr "Đang khôi phục…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "Bật lại thông báo"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "Tiếp tục vào một ngày"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18285,6 +18296,7 @@ msgstr "Thử lại"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19725,6 +19737,10 @@ msgstr "Bản ghi âm và văn bản bạn phát được gửi đi để chuy�
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "Bản ghi âm được gửi đi để chuyển thành chữ, và văn bản bạn phát được gửi đi để tạo giọng nói."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "Tác vụ định kỳ của bạn ở mọi Trợ lý sẽ dừng. Những giờ đã qua và thư mà Trợ lý nhận trong thời gian đó sẽ không khởi chạy chúng về sau."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

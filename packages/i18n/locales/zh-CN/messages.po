@@ -6719,6 +6719,7 @@ msgstr "无法更新表情回应"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "无法更新例行任务"
 
@@ -7290,6 +7291,7 @@ msgstr "数据"
 msgid "Data"
 msgstr "数据"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13164,6 +13166,11 @@ msgstr "暂停"
 msgid "Pause {name}"
 msgstr "暂停 {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "暂停所有例行任务"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14738,6 +14745,10 @@ msgstr "正在恢复…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "恢复通知"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "在指定日期恢复"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18285,6 +18296,7 @@ msgstr "重试"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19725,6 +19737,10 @@ msgstr "你的录音和播放的文本会被发送，用于语音转文字和语
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "你的录音会被发送用于转写，你播放的文本会被发送用于生成语音。"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "你在所有 Bot 中的例行任务都会停止。期间错过的时间和 Bot 收到的邮件，之后也不会触发它们。"
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

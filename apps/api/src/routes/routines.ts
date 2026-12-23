@@ -52,7 +52,10 @@ import {
   isRecordNotFound,
   memberVisibleWhere,
   Prisma,
+  pauseRoutines,
+  resumeRoutines,
   routineActorVisibleWhere,
+  routinePause,
   safeIsSpaceOwner,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   visibleBotWhere,
@@ -246,6 +249,11 @@ export function routinesRoutes(ctx: RouterContext) {
     }
     await wakeRun(deps.jobs, run.id);
     return runResult(run);
+  }
+
+  async function pauseView(actor: Actor) {
+    const pause = await routinePause(deps.prisma, actor);
+    return { paused: pause !== null, until: pause?.until?.toISOString() ?? null };
   }
 
   return {
@@ -790,6 +798,15 @@ export function routinesRoutes(ctx: RouterContext) {
           name: existing.name,
         });
         return { ok: true as const };
+      }),
+      getPause: authed.routines.getPause.handler(({ context }) => pauseView(context.actor)),
+      setPause: authed.routines.setPause.handler(async ({ context, input }) => {
+        const until = input.until ? new Date(input.until) : null;
+        if (!input.paused) await resumeRoutines(deps.prisma, context.actor);
+        else if (until && until.getTime() <= Date.now())
+          throw new ORPCError("BAD_REQUEST", { message: "The date must be in the future." });
+        else await pauseRoutines(deps.prisma, context.actor, until);
+        return pauseView(context.actor);
       }),
       testRun: authed.routines.testRun.handler(({ context, input }) =>
         runNow(context.actor, input.routineId, input.clientNonce),

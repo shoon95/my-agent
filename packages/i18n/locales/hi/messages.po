@@ -6719,6 +6719,7 @@ msgstr "प्रतिक्रिया अपडेट नहीं हो �
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "रूटीन अपडेट नहीं हो सका"
 
@@ -7290,6 +7291,7 @@ msgstr "डेटा"
 msgid "Data"
 msgstr "डेटा"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13164,6 +13166,11 @@ msgstr "रोकें"
 msgid "Pause {name}"
 msgstr "{name} रोकें"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "सभी रूटीन रोकें"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14738,6 +14745,10 @@ msgstr "बहाल हो रहा है…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "सूचनाएँ फिर शुरू करें"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "किसी तारीख को फिर शुरू करें"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18285,6 +18296,7 @@ msgstr "फिर से कोशिश करें"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19725,6 +19737,10 @@ msgstr "ट्रांसक्रिप्शन और स्पीच के
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "आपकी रिकॉर्डिंग ट्रांसक्रिप्शन के लिए भेजी जाती हैं, और आप जो टेक्स्ट चलाते हैं वह आवाज़ बनाने के लिए भेजा जाता है।"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "सभी बॉट्स में आपके रूटीन रुक जाते हैं। इस दौरान बीता समय और बॉट को मिली मेल उन्हें बाद में भी शुरू नहीं करते।"
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

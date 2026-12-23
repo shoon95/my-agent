@@ -6713,6 +6713,7 @@ msgstr "อัปเดตรีแอคชันไม่สำเร็จ"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "อัปเดตรูทีนไม่สำเร็จ"
 
@@ -7284,6 +7285,7 @@ msgstr "ข้อมูล"
 msgid "Data"
 msgstr "ข้อมูล"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13158,6 +13160,11 @@ msgstr "หยุดชั่วคราว"
 msgid "Pause {name}"
 msgstr "หยุด {name} ชั่วคราว"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "หยุดรูทีนทั้งหมดชั่วคราว"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14732,6 +14739,10 @@ msgstr "กำลังคืนค่า…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "เปิดการแจ้งเตือนอีกครั้ง"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "เริ่มต่อในวันที่กำหนด"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18279,6 +18290,7 @@ msgstr "ลองอีกครั้ง"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19719,6 +19731,10 @@ msgstr "เสียงที่คุณบันทึกและข้อค
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "การบันทึกเสียงจะถูกส่งเพื่อถอดเป็นข้อความ และข้อความที่เล่นจะถูกส่งเพื่อสร้างเสียงพูด"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "รูทีนของคุณในทุกบอทจะหยุด เวลาที่ผ่านไปและอีเมลที่บอทได้รับระหว่างนั้นจะไม่เริ่มรูทีนในภายหลัง"
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

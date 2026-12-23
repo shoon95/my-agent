@@ -125,6 +125,9 @@ vi.mock("expo-router", () => ({
     }, [effect]);
   },
 }));
+vi.mock("expo-router/react-navigation", async () => ({
+  HeaderHeightContext: (await import("react")).createContext(undefined),
+}));
 // iOS 26, where the profile's menu is a native header item.
 vi.mock("../native/native-controls", async (importOriginal) => ({
   ...(await importOriginal<typeof NativeControls>()),
@@ -264,6 +267,10 @@ vi.mock("../../components/native/native-segmented-control", () => ({
         ),
       ),
     ),
+}));
+vi.mock("../../components/settings/settings-date-row", () => ({
+  settingsDateRowAvailable: () => true,
+  SettingsDateRow: ({ title, day }: { title: string; day: string }) => `${title}${day}`,
 }));
 vi.mock("../../components/routines/routine-email-trigger", () => ({
   RoutineEmailTrigger: () => null,
@@ -814,6 +821,48 @@ describe("routines screen", () => {
       pathname: "/routine",
       params: { botId: "bot-fixture", botName: "Fixture", routineId: "r1", origin: "profile" },
     });
+  });
+
+  it("pauses every routine at once, until a day the person picks or they resume", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 25, 15) });
+    const saved: unknown[] = [{ paused: false, until: null }];
+    profileRpc(async () => [digest()]);
+    const others = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (procedure: string, input: never) => {
+      if (procedure === "routines/setPause") saved.push(input);
+      return procedure.endsWith("Pause") ? saved.at(-1) : others(procedure, input);
+    });
+    const press = async (label: string) => {
+      const control = container.querySelector<HTMLElement>(`input[aria-label="${label}"]`)!;
+      await act(async () => control.click());
+      await flush();
+    };
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).not.toMatch(/Paused|Resume on a date/);
+
+    await press("Pause all routines");
+    expect(container.textContent).toContain("Paused");
+    expect(switchFor("Morning digest")?.checked).toBe(true);
+    await press("Resume on a date");
+    expect(container.textContent).toContain("Date2026-10-26");
+    await press("Pause all routines");
+    expect(saved.slice(1)).toEqual([
+      { paused: true, until: null },
+      { paused: true, until: new Date(2026, 9, 26).toISOString() },
+      { paused: false, until: null },
+    ]);
+    expect(container.textContent).not.toMatch(/Paused|Resume on a date/);
+  });
+
+  it("shows a pause in effect on a bot without routines too", async () => {
+    profileRpc(async () => []);
+    const others = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (procedure: string, input: never) =>
+      procedure === "routines/getPause" ? { paused: true, until: null } : others(procedure, input),
+    );
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).toContain("PausedPause all routines");
+    expect(container.textContent).toContain("New routine");
   });
 
   it("shows a spinner, then the empty text and a way to create one", async () => {

@@ -6713,6 +6713,7 @@ msgstr "Tidak dapat memperbarui reaksi"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "Tidak dapat memperbarui rutinitas"
 
@@ -7284,6 +7285,7 @@ msgstr "Data"
 msgid "Data"
 msgstr "Data"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -13158,6 +13160,11 @@ msgstr "Jeda"
 msgid "Pause {name}"
 msgstr "Jeda {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "Jeda semua rutinitas"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14732,6 +14739,10 @@ msgstr "Memulihkan…"
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
 msgid "Resume notifications"
 msgstr "Lanjutkan notifikasi"
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "Lanjutkan pada tanggal tertentu"
 
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
@@ -18279,6 +18290,7 @@ msgstr "Coba lagi"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19719,6 +19731,10 @@ msgstr "Rekaman Anda dan teks yang Anda putar dikirim untuk transkripsi dan suar
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "Rekaman Anda dikirim untuk transkripsi, dan teks yang Anda putar dikirim untuk menghasilkan suara."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "Rutinitas Anda di semua Bot berhenti. Jadwal yang terlewat dan email yang diterima Bot selama itu tidak akan menjalankannya nanti."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

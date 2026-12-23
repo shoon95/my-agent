@@ -1159,6 +1159,10 @@ model SpaceMember {
   organizationModelConnectionId String?
   organizationModelProvider String?
   organizationModelId String?
+  /// The member's pause of all their own routines here, from routinesPausedAt until
+  /// routinesResumeAt (null: until they resume). Kept after it ends; see routine-pause.ts.
+  routinesPausedAt DateTime?
+  routinesResumeAt DateTime?
   modelPreferences SpaceModelPreference[]
   voicePreferences SpaceVoicePreference[]
   aiDataConsents AiDataConsent[]
