@@ -211,6 +211,10 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     dismissed: z.literal(true).optional(),
     /** An approval nobody answered before an unattended run's card expired; it was not done. */
     expired: z.literal(true).optional(),
+    /** Whose answer an expired card waited for: only they may ask for the action again. */
+    expiredFor: Id.optional(),
+    /** The action of an expired card was asked for again, in a run of its own. */
+    redone: z.literal(true).optional(),
     /** A login the user used for this run only instead of saving it. */
     remembered: z.literal(false).optional(),
     actions: z

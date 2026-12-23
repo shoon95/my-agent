@@ -3,7 +3,7 @@ import { ClientError } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
 import { clearThread, LeaseLostError, withLease } from "@rakazo/db";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { phoneCallFixture, postgresOnly } from "./phone-call.test-support.js";
+import { PHONE_CALL_INPUT, phoneCallFixture, postgresOnly } from "./phone-call.test-support.js";
 import {
   PHONE_CALL_LEASE_MS,
   phoneCallLeaseKey,
@@ -598,6 +598,29 @@ postgres("phone calls (PostgreSQL)", () => {
     await calls.wakeAfterMedia(callId, run.threadId);
     expect((await row(callId)).wakePending).toBe(false);
     expect(await wakes(run)).toHaveLength(0);
+  });
+
+  it("suggests an area code number when a Korean nationwide number does not connect", async () => {
+    const run = await seed();
+    const { calls, telephony } = service();
+    const nationwide = { ...PHONE_CALL_INPUT, to: "+8215880000", language: "Korean" };
+    vi.spyOn(telephony, "placeCall").mockRejectedValueOnce(new Error("no route"));
+    expect(await place(calls, run, undefined, nationwide)).toEqual({
+      error: expect.stringMatching(/^The call could not be placed\. .* area code/),
+    });
+    const outcome = async (to: string, status: "no_answer" | "completed", answered = false) => {
+      const callId = await placed(calls, run, { ...nationwide, to });
+      const externalId = (await row(callId)).externalId!;
+      if (answered) await calls.observe({ externalId, status: "answered" });
+      await calls.observe({ externalId, status });
+      return calls.readForBot(run, callId);
+    };
+    expect(await outcome("+8215880000", "no_answer")).toMatchObject({
+      endReason: "no_answer",
+      advice: expect.stringContaining("may not connect from abroad"),
+    });
+    expect(await outcome("+8215880000", "completed", true)).toMatchObject({ advice: undefined });
+    expect(await outcome("+82220000000", "no_answer")).toMatchObject({ advice: undefined });
   });
 
   it("settles a call the provider never accepted as failed", async () => {

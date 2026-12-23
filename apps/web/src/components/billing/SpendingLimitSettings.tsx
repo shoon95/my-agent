@@ -7,7 +7,13 @@ import type {
   SpendingStatus,
 } from "@rakazo/contracts";
 import { SPENDING_CURRENCIES } from "@rakazo/contracts";
-import { formatMinorAmount, parseLimitInput } from "@rakazo/core";
+import {
+  defaultSpendingCurrency,
+  formatMinorAmount,
+  limitInputText,
+  parseLimitInput,
+  spendingLimitSave,
+} from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import {
   Button,
@@ -39,7 +45,7 @@ export function SpendingLimitSettings() {
   const save = useSave({
     failed: t`Could not save spending limit`,
     save: async (next: SpendingLimit | null, rpc) => {
-      const saved: SpendingStatus = await rpc.spendingLimit.set({ limit: next });
+      const saved: SpendingStatus = await rpc.spendingLimit.set(spendingLimitSave(next));
       await writeSaved(queryClient, queries.spendingLimit.get.queryKey(), () => saved);
     },
     onSaved: () => setEditing(null),
@@ -77,13 +83,14 @@ export function SpendingLimitSettings() {
   }
 
   function edit() {
-    const start = limit ?? { amount: 0, currency: "usd" as const, period: "month" as const };
-    setEditing(start);
-    setAmountText(limit ? String(limit.amount / 100) : "");
+    setEditing(
+      limit ?? { amount: 0, currency: defaultSpendingCurrency(i18n.locale), period: "month" },
+    );
+    setAmountText(limit ? limitInputText(limit) : "");
     save.reset();
   }
 
-  const amount = parseLimitInput(amountText);
+  const amount = editing && parseLimitInput(amountText, editing.currency);
   return (
     <SettingsGroup data-testid="spending-limit">
       <SettingsRow
@@ -124,9 +131,12 @@ export function SpendingLimitSettings() {
               />
               <Select
                 value={editing.currency}
-                onValueChange={(value) =>
-                  setEditing({ ...editing, currency: value as SpendingCurrency })
-                }
+                onValueChange={(value) => {
+                  if (value === editing.currency) return;
+                  // 50,000 won kept as 50,000 dollars would lift the limit, so it is typed again.
+                  if (limit && amountText === limitInputText(limit)) setAmountText("");
+                  setEditing({ ...editing, currency: value as SpendingCurrency });
+                }}
                 items={SPENDING_CURRENCIES.map((currency) => ({
                   value: currency,
                   label: currency.toUpperCase(),

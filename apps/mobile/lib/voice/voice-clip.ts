@@ -131,18 +131,14 @@ export async function recordClip(
     const uri = recorder.uri;
     // A dictated clip is kept even when it stayed under the speech level: soft speech is
     // still speech, and the provider returns nothing for silence.
-    if (!uri || (!heardSpeech && !until) || signal.aborted) {
-      deleteQuietly(uri);
-      return null;
-    }
-    const file = new File(uri);
-    const base64 = await file.base64();
-    deleteQuietly(uri);
+    if (!uri || (!heardSpeech && !until) || signal.aborted) return null;
     return {
-      base64,
+      base64: await new File(uri).base64(),
       mimeType: Platform.OS === "web" ? (preset.web.mimeType ?? "audio/webm") : "audio/m4a",
     };
   } finally {
+    // Also a recording that was dropped or failed: none stays on the phone.
+    deleteQuietly(recorder?.uri ?? null);
     recorder?.release();
     if (recordingTurn === signal) {
       recordingTurn = undefined;
@@ -181,14 +177,16 @@ export async function transcribeClip(
   {
     callId,
     autoLanguage = false,
+    spoken,
     prompt = true,
-  }: { callId?: string; autoLanguage?: boolean; prompt?: boolean } = {},
+    // `spoken` is the clip's language when it is not the app's.
+  }: { callId?: string; autoLanguage?: boolean; spoken?: string; prompt?: boolean } = {},
 ): Promise<string> {
   await ensureVoiceConsent(requestContext, undefined, signal, prompt);
   const { apiBase, headers } = requestContext;
   const language = autoLanguage
     ? undefined
-    : recognitionLocaleTag(getActiveUiLocale(), await deviceLanguage());
+    : (spoken ?? recognitionLocaleTag(getActiveUiLocale(), await deviceLanguage()));
   const res = await fetchServer(
     `${apiBase}/api/voice/transcribe`,
     {

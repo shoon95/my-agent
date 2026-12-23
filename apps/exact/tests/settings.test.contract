@@ -717,6 +717,8 @@ test "the spending limit is set, refused when the amount is not one, and removed
   expect tree has "payment-p1"
   answer fetch "https://rakazo.test/rpc/spendingLimit/get" with 200 {"json": {"limit": null, "spent": 0, "shown": true}}
   tap "spending-edit"
+  type "spending-currency" "krw"
+  expect disabled "spending-save"
   tap "spending-remove"
   clock data
   expect text "spending-summary" == "None"
