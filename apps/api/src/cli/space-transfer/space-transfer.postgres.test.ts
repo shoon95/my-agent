@@ -12,6 +12,7 @@ import {
   createSpaceForMember,
   encryptText,
   LocalKeyProvider,
+  listPeople,
   masterKeysFromEnv,
   OUTBOUND_KEY_SCOPE,
   runAsSystem,
@@ -321,6 +322,26 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
         role: "user",
         authorUserId: ids.e,
         blocks: [{ type: "text", text: "an earlier note" }],
+      },
+    });
+    const [userAId, userBId] = [ids.a!, ids.b!].sort() as [string, string];
+    await old.personLink.create({
+      data: {
+        userAId,
+        userBId,
+        inviterId: ids.a!,
+        status: "active",
+        sides: {
+          create: {
+            userId: ids.a!,
+            spaceId: seeded.team,
+            label: "B",
+            days: [1],
+            startMinute: 0,
+            endMinute: 60,
+            timeZone: "UTC",
+          },
+        },
       },
     });
     await old.spaceInvite.create({
@@ -902,6 +923,11 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
       await source.space.count({ where: { id: { in: [seeded.team, seeded.defaultSpace] } } }),
     ).toBe(0);
     expect(await source.spaceInvite.count({ where: { spaceId: seeded.team } })).toBe(0);
+    // 연결은 옮기지 않는다. 원래 서버에 남지만, 떠난 공간의 달력은 더 쓰지 않는다.
+    expect(await runAsSystem("test read", () => listPeople(legacy.prisma, ids.a!))).toMatchObject([
+      { state: "connected", settings: { calendarReady: false } },
+    ]);
+    expect(await asSystem(destination.prisma).personLink.count()).toBe(0);
     expect(
       await source.mcpServer.findUniqueOrThrow({
         where: { id: serverId },

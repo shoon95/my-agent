@@ -99,6 +99,7 @@ export * from "./models/voice-errors.js";
 export * from "./native-device/device-key.js";
 export * from "./native-device/native-device.js";
 export * from "./native-device/native-device-writes.js";
+export * from "./people/people-rpc.js";
 export * from "./personal-calendar/personal-calendar.js";
 export * from "./personal-contacts/personal-contacts.js";
 export * from "./personal-location/personal-location.js";

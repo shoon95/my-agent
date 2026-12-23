@@ -167,6 +167,11 @@ model User {
   devices                     UserDevice[]
   phoneLines                  PhoneLine[]
   phoneCalls                  PhoneCall[]
+  personInvites               PersonInvite[]
+  personLinksA                PersonLink[]                 @relation("PersonLinkA")
+  personLinksB                PersonLink[]                 @relation("PersonLinkB")
+  personBlocks                PersonBlock[]                @relation("PersonBlockOwner")
+  personBlockedBy             PersonBlock[]                @relation("PersonBlocked")
 
   @@unique([email])
   @@map("user")
@@ -1207,6 +1212,67 @@ model SpaceInvite {
 
   @@index([spaceId, createdAt])
   @@map("space_invites")
+}
+
+/// 다른 계정과 이으려고 만든 한 번짜리 초대. 코드의 SHA-256만 두고, 쓰면 행을 지운다.
+model PersonInvite {
+  tokenHash       String   @id
+  createdByUserId String
+  createdBy       User     @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  expiresAt       DateTime
+
+  @@index([createdByUserId])
+  @@map("person_invites")
+}
+
+/// 이어진 두 계정. 쌍마다 하나이고, 끊으면 행을 지운다.
+model PersonLink {
+  id        String           @id @default(cuid())
+  userAId   String
+  userA     User             @relation("PersonLinkA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId   String
+  userB     User             @relation("PersonLinkB", fields: [userBId], references: [id], onDelete: Cascade)
+  /// 받아들인 사람을 보고 확인해야 하는 쪽.
+  inviterId String
+  /// pending(초대한 사람의 확인을 기다림) 또는 active.
+  status    String
+  sides     PersonLinkSide[]
+
+  @@unique([userAId, userBId])
+  @@index([userBId])
+  @@map("person_links")
+}
+
+/// 한 사람 쪽의 설정. 상대에게는 행 수준 권한으로도 보이지 않는다.
+model PersonLinkSide {
+  linkId      String
+  link        PersonLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  userId      String
+  /// 이 사람의 달력이 있는 공간. 외래 키가 없으니 쓸 때마다 혼자 쓰는 공간인지 확인한다.
+  spaceId     String
+  /// 상대에게 붙인 이름. 본인이 직접 쓴 글이다.
+  label       String
+  days        Int[]
+  startMinute Int
+  endMinute   Int
+  timeZone    String
+
+  @@id([linkId, userId])
+  @@map("person_link_sides")
+}
+
+model PersonBlock {
+  id            String @id @default(cuid())
+  userId        String
+  user          User   @relation("PersonBlockOwner", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUserId String
+  blockedUser   User   @relation("PersonBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  /// 차단할 때 알던 이름. 그 뒤로는 상대 계정에서 아무것도 읽지 않는다.
+  label         String
+
+  @@unique([userId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("person_blocks")
 }
 
 model DeploymentSettings {
