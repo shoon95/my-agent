@@ -53,6 +53,8 @@ vi.mock("../../../lib/query/rpc", () => {
 });
 vi.mock("@rakazo/ui-web", async (importOriginal) => ({
   OptionSelect: (await importOriginal<typeof UiWeb>()).OptionSelect,
+  RadioGroup: (await importOriginal<typeof UiWeb>()).RadioGroup,
+  RadioGroupItem: (await importOriginal<typeof UiWeb>()).RadioGroupItem,
   SectionHeading: ({ variant, ...props }: ComponentProps<"h3"> & { variant?: string }) => (
     <h3 data-variant={variant} {...props} />
   ),
@@ -174,6 +176,7 @@ type SavePatch = {
   name?: string;
   title?: string;
   fleetManagement?: boolean;
+  speakingStyle?: Bot["speakingStyle"];
 };
 
 function setField(input: HTMLInputElement, value: string) {
@@ -226,6 +229,17 @@ it("changes meeting speech independently without overwriting the other audience"
   expect(external?.getAttribute("aria-checked")).toBe("false");
   await act(async () => external?.click());
   expect(updateSpeech).toHaveBeenCalledWith({ botId: bot.id, speakInExternalMeetings: true });
+});
+
+it("saves a speaking style on its own, from the same place as the other settings", async () => {
+  const onSave = vi.fn<(patch: SavePatch) => Promise<void>>(async () => undefined);
+  await renderSettings(onSave, { ...bot, speakingStyle: "default" });
+  const styles = container.querySelectorAll<HTMLElement>(
+    '[data-testid="bot-settings-advanced"] [role="radio"]',
+  );
+  expect(styles).toHaveLength(4);
+  await act(async () => styles[1]!.click());
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ speakingStyle: "polite" });
 });
 
 describe("BotSettings rarely changed settings", () => {
