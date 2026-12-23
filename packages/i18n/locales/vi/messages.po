@@ -13078,6 +13078,7 @@ msgid "Original"
 msgstr "Nguyên bản"
 
 #: apps/mobile/components/thread/reply-line.tsx
+#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 msgid "Original message unavailable"
 msgstr "Không có tin nhắn gốc"

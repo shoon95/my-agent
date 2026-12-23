@@ -76,7 +76,10 @@ export function useTemporaryChatStart(botId: string | undefined, messageId: stri
       });
     },
     onFailed: (error, anchor) => {
-      if (shown.current === anchor.botId) Alert.alert(temporaryChatTitle(), errorText(error));
+      if (shown.current !== anchor.botId) return;
+      // 단추를 보인 서버는 이 요청을 안다. 그러니 "없음"은 여는 사이 그 답이 지워졌다는 뜻이다.
+      const gone = errorCode(error) === "NOT_FOUND";
+      Alert.alert(temporaryChatTitle(), gone ? t`Original message unavailable` : errorText(error));
     },
   });
   // 옛 서버(404)이거나 아직 답을 모르면 단추를 보이지 않는다.

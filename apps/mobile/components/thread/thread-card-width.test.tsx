@@ -583,6 +583,15 @@ describe("thread cards", () => {
       expect(router.push).not.toHaveBeenCalled();
     });
 
+    it("여는 사이 그 답이 지워졌으면 그렇게 알리고, 단추는 그대로 둔다", async () => {
+      answers["threads/openTemporaryChat"] = () => refuse("NOT_FOUND");
+      await press(chats.temporaryChat!.start);
+      expect(alert().slice(0, 2)).toEqual(["Temporary chat", "Original message unavailable"]);
+      expect(asked()).toEqual(["threads/openTemporaryChat"]);
+      expect(router.push).not.toHaveBeenCalled();
+      expect(chats.hiddenSlashActions).toEqual([]);
+    });
+
     it("이것을 모르는 옛 서버와, 그룹과 곁가지에는 여는 단추가 없다", async () => {
       queryClient.clear();
       answers["threads/temporaryChatSupport"] = () => refuse("NOT_FOUND");
