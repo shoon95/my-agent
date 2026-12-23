@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from "hono";
+import type { HonoRequest, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { maxUploadSizeBytes } from "./context.js";
@@ -12,13 +12,15 @@ function supervisorFileContentLimit(maxBytes: number): number {
 export const MAX_SUPERVISOR_FILE_REQUEST_BYTES =
   supervisorFileContentLimit(maxUploadSizeBytes) + 64 * 1024;
 
-/** Keep normal control requests small; file writes also need a base64 JSON envelope. */
+/** Keep normal control requests small; a file arrives raw by PUT, or as base64 JSON by POST. */
 export function supervisorRequestBodyLimit(
   method: string,
   pathname: string,
   maxBytes = maxUploadSizeBytes,
 ): number {
-  return method === "POST" && /^\/computers\/[^/]+\/files\/?$/.test(pathname)
+  if (!/^\/computers\/[^/]+\/files\/?$/.test(pathname)) return MAX_SUPERVISOR_REQUEST_BYTES;
+  if (method === "PUT") return Math.max(16 * 1024 * 1024, maxBytes);
+  return method === "POST"
     ? supervisorFileContentLimit(maxBytes) + 64 * 1024
     : MAX_SUPERVISOR_REQUEST_BYTES;
 }
@@ -29,6 +31,22 @@ export function supervisorFileWriteSchema(maxBytes = maxUploadSizeBytes) {
     content: z.string().max(supervisorFileContentLimit(maxBytes)),
     executable: z.boolean().optional(),
   });
+}
+
+/**
+ * PUT carries the file's raw bytes. A worker that predates it POSTs base64 JSON, which holds
+ * several copies of the file at once in this small process.
+ */
+export async function supervisorFileWrite(request: HonoRequest) {
+  if (request.method === "PUT") {
+    return {
+      path: request.query("path") ?? "",
+      content: Buffer.from(await request.arrayBuffer()),
+      executable: request.query("executable") === "1",
+    };
+  }
+  const body = supervisorFileWriteSchema().parse(await request.json());
+  return { ...body, content: Buffer.from(body.content, "base64") };
 }
 
 export const limitSupervisorRequestBody: MiddlewareHandler = async (c, next) => {

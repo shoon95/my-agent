@@ -1,6 +1,7 @@
 import type { Actor } from "@rakazo/contracts";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import { isPrivateBot } from "@rakazo/db";
+import { assertShownThread } from "../threads/chat-moved.js";
 
 type ArtifactOwner = Pick<Actor, "spaceId" | "userId">;
 
@@ -16,6 +17,8 @@ export async function sideUpload(
         id: input.expectedThreadId,
         spaceId: actor.spaceId,
         memberUserId: actor.userId,
+        // A temporary chat takes no file: it would stay in Files after the chat is gone.
+        temporaryUntil: null,
         sideChatOfMessage: {
           thread: {
             OR: [{ botId: input.botId }, { memberBotId: input.botId, memberUserId: actor.userId }],
@@ -25,6 +28,17 @@ export async function sideUpload(
       select: { id: true },
     }),
   );
+}
+
+/** Refuses a file for a chat that is neither the owner's own nor the person's side chat off it. */
+export async function assertUploadChat(
+  db: Pick<PrismaClient, "thread">,
+  actor: ArtifactOwner,
+  input: { botId: string; expectedThreadId?: string; groupId?: string },
+  threadId = "",
+) {
+  if (input.expectedThreadId !== threadId && (await sideUpload(db, actor, input))) return;
+  assertShownThread({ threadId }, input.expectedThreadId);
 }
 
 export async function uploadMember(

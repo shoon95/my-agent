@@ -13,7 +13,9 @@ import type { Store } from "./store";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
+import { findSensitiveText } from "@rakazo/core";
 
+const NEVER_KEPT = new Set(["password", "api_key", "resident_number"]);
 const minute = 60_000,
   day = 1440 * minute;
 const dateInSeoul = new Intl.DateTimeFormat("sv-SE", {
@@ -34,7 +36,7 @@ function storeSetting(db: Store, key: string, value: string) {
     value,
   );
 }
-function setting(db: Store, key: string) {
+export function setting(db: Store, key: string) {
   return db.one("SELECT v FROM settings WHERE k=?", key)?.v ?? "";
 }
 function addNote(
@@ -119,12 +121,17 @@ export function planAction(
       case "memory": {
         if (db.one("select count(*) n from inputs where kind='memory'").n >= 16)
           throw new Problem("기억 16개를 먼저 정리해 주세요.");
+        const text = clean(b.text, 500);
+        if (findSensitiveText(text).some(({ kind }) => NEVER_KEPT.has(kind)))
+          throw new Problem(
+            "비밀번호, API 키, 주민번호는 기억에 저장하지 않아요. 앱의 보관함에 넣어 주세요.",
+          );
         remember(
           db,
           randomUUID(),
           "memory",
           "내가 남긴 기억",
-          clean(b.text, 500),
+          text,
           now,
         );
         wake(db, now);

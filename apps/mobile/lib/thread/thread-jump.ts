@@ -54,3 +54,15 @@ export class ThreadJumpAnchor {
     return Math.max(0, this.layoutY - this.clearance);
   }
 }
+
+/** The row that starts closest to `y`. */
+export function rowNearest(offsets: ReadonlyMap<string, number>, y: number): string | null {
+  let nearest: string | null = null;
+  let distance = Number.POSITIVE_INFINITY;
+  for (const [id, offset] of offsets) {
+    if (Math.abs(offset - y) >= distance) continue;
+    nearest = id;
+    distance = Math.abs(offset - y);
+  }
+  return nearest;
+}

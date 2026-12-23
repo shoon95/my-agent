@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ChatSplit } from "./chat-route-header";
 import { chatRouteHeader } from "./chat-route-header";
-import { threadHeaderRight } from "./thread-header-right";
+import { chatMenuLead, threadHeaderRight } from "./thread-header-right";
 
 const push = vi.hoisted(() => vi.fn());
 const setInboxHidden = vi.hoisted(() => vi.fn());
@@ -67,7 +67,13 @@ it("declares a bot chat's … menu, which leads with the bot's profile", () => {
   expect(menu?.menu.items.map((item) => item.label)).toEqual([
     "View profile",
     "Record in-person meeting",
+    "Interpret face to face",
   ]);
+  menu?.menu.items[2]?.onPress();
+  expect(push).toHaveBeenCalledWith({
+    pathname: "/face-to-face",
+    params: { botId: "bot-1", threadId: "displayed" },
+  });
   menu?.menu.items[1]?.onPress();
   expect(push).toHaveBeenCalledWith({
     pathname: "/meetings",
@@ -133,4 +139,31 @@ it("keeps the archived chat's Restore action beside its pins", () => {
   expect(actions).toMatchObject([{ label: "Restore" }, { label: "Pinned messages" }]);
   (actions[1] as { onPress: () => void }).onPress();
   expect(showPins).toHaveBeenCalledOnce();
+});
+
+it("offers Find in chat in a bot chat's menu, and as a button in a group or an archived chat", () => {
+  const onFind = vi.fn();
+  const lead = chatMenuLead({ push } as never, {
+    botId: "bot-1",
+    name: "Helper",
+    canInvite: false,
+    onFind,
+  });
+  lead.find((action) => action.text === "Find in chat")?.onPress();
+  expect(onFind).toHaveBeenCalledTimes(1);
+
+  const base = { color: "foreground", onGroupSettings: vi.fn(), onFind };
+  const inMenu = rightItems(
+    threadHeaderRight({ ...base, inGroup: false, readOnly: false, menu: lead }),
+  );
+  expect(inMenu).toMatchObject([{ type: "menu" }]);
+  for (const chat of [
+    { inGroup: true, readOnly: false },
+    { inGroup: false, readOnly: true },
+  ]) {
+    const button = rightItems(threadHeaderRight({ ...base, ...chat })).at(-1);
+    expect(button).toMatchObject({ type: "button", label: "Find in chat" });
+    (button as { onPress: () => void }).onPress();
+  }
+  expect(onFind).toHaveBeenCalledTimes(3);
 });

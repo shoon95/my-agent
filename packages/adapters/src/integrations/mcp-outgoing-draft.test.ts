@@ -42,6 +42,20 @@ describe("mcpOutgoingDraft via mcpToolFields", () => {
     });
   });
 
+  it("names the account a Gmail or Slack message leaves from", () => {
+    const text = { type: "string" };
+    const mail = tool("send_message", { to: text, subject: text, body: text });
+    const chat = tool("slack_send_message", { channel_id: text, message: text });
+    const source = (...args: Parameters<typeof mcpToolFields>) =>
+      mcpToolFields(...args).outgoingDraft?.source;
+    const gmail = "https://gmailmcp.googleapis.com/mcp/v1";
+    expect(source(mail, gmail, { serverName: "Gmail (회사)" })).toBe("Gmail (회사)");
+    expect(source(mail, gmail)).toBe("Gmail");
+    expect(source(chat, "https://mcp.slack.com/mcp", { serverName: "Slack (Work)" })).toBe(
+      "Slack (Work)",
+    );
+  });
+
   it("recognizes self-hosted / stdio email MCP tools and Resend MCP", () => {
     const stdioGmail = mcpToolFields(
       tool("send_email", {

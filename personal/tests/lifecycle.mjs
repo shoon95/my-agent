@@ -147,6 +147,8 @@ try {
     servers.push(srv);
   }
   writeFileSync(room + "/attendee.key", fakeKey);
+  // 메일 확인은 소유자가 연결된 뒤에만 동작한다.
+  writeFileSync(room + "/rakazo-owner", "3f0a9a52-6f0e-4d0b-9f6e-0d2f6c1b7a11");
   child = spawn(process.execPath, ["dist/server.mjs"], {
     env: { AGENT_HOME: room, PATH: process.env.PATH, HOME: room },
     stdio: "inherit",
@@ -169,14 +171,19 @@ try {
     ).run(key, at);
     db.prepare("INSERT INTO mail_notices VALUES (?,?,?)").run(key, key, at);
   }
-  const stream = request({
-    socketPath: room + "/sockets/web.sock",
-    path: "/mail-events",
-    headers: { Host: "127.0.0.1:18491", Origin: origin, "X-Moa-Mobile": "1" },
-  });
-  const connected = once(stream, "response");
-  stream.end();
-  const [events] = await connected;
+  const mobile = { "X-Moa-Mobile": "1" };
+  async function mailEvents() {
+    const stream = request({
+      socketPath: room + "/sockets/web.sock",
+      path: "/mail-events",
+      headers: { Host: "127.0.0.1:18491", Origin: origin, ...mobile },
+    });
+    const connected = once(stream, "response");
+    stream.end();
+    const [events] = await connected;
+    return { stream, events };
+  }
+  const { stream, events } = await mailEvents();
   assert.equal(events.headers["content-type"], "text/event-stream");
   const chunk = async () =>
     (
@@ -194,9 +201,64 @@ try {
     db.prepare("DELETE FROM inputs WHERE id=?").run(key);
     db.prepare("DELETE FROM briefings WHERE id=?").run(key);
   }
-  db.close();
   console.log(
     "PASS mobile mail stream, content-free notice, dismiss and no stale notification replay",
+  );
+  // 비밀번호를 답하는 부분은 check.ts에서 가짜 메일 함수로 확인한다. 여기서는 메일 서버에 접속하지 않는다.
+  const password = "phoneOnlySecret";
+  for (const body of [
+    {
+      action: "attachMail",
+      mail: "example@naver.com",
+      password,
+      keep: "phone",
+    },
+    { action: "checkMail", password },
+    { action: "lendMail", request: noticeId, password },
+  ]) {
+    const refused = await call("/today", body);
+    assert.equal(refused.status, 400);
+    assert.match(refused.data.error, /휴대폰 앱에서만/);
+  }
+  const lend = (request, value) =>
+    call(
+      "/today",
+      { action: "lendMail", request, password: value },
+      false,
+      mobile,
+    );
+  assert.match((await lend(noticeId, password)).data.error, /끝난 요청/);
+  const mailbox = async () => (await call("/today")).data.mailbox;
+  for (const [key, value] of [
+    ["mailPhone", "example@naver.com"],
+    ["mailMissed", "1"],
+  ])
+    db.prepare("INSERT INTO settings VALUES (?,?)").run(key, value);
+  // 놓친 확인이 있는 채로 폰이 연결되면 번호를 받고, 다시 연결해도 같은 번호를 받는다.
+  const signals = [];
+  for (let i = 0; i < 2; i++) {
+    const phone = await mailEvents();
+    let text = "";
+    phone.events.on("data", (c) => (text += c));
+    await until(() => text.includes("data: key:"));
+    signals.push(text);
+    phone.stream.destroy();
+  }
+  const key = signals[0].match(
+    /^data: clear\n\ndata: key:([0-9a-f-]{36})\n\n$/,
+  );
+  assert.ok(key, signals[0]);
+  assert.equal(signals[1], signals[0]);
+  assert.match((await lend(key[1], "short")).data.error, /앱 비밀번호/);
+  const waiting = await mailbox();
+  assert.deepEqual([waiting.keeper, waiting.busy], ["phone", true]);
+  await call("/today", { action: "disconnectMail" }, false, mobile);
+  assert.match((await lend(key[1], password)).data.error, /끝난 요청/);
+  const ended = await mailbox();
+  assert.deepEqual([ended.keeper, ended.busy], [null, false]);
+  db.close();
+  console.log(
+    "PASS phone-only mail routes, number-only signal, repeated signal on reconnect and late answer refused",
   );
   assert.equal(
     (

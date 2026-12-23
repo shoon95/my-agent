@@ -199,6 +199,15 @@ function blockMarkdown(stored: MessageBlock): string {
   );
 }
 
+/** What a message shows in the chat, then its files' names; empty when the chat hides it. */
+export function shownMessageText({ blocks }: Pick<ThreadMessage, "blocks">): string {
+  if (isDeliveryMessage(blocks) || isPeerReceiptBlocks(blocks)) return "";
+  const files = blocks.flatMap((block) =>
+    block.kind === "file" || block.kind === "image" ? [`- ${block.name}`] : [],
+  );
+  return [...blocks.map(blockMarkdown), files.join("\n")].filter(Boolean).join("\n\n");
+}
+
 /**
  * The chat as Markdown, oldest first: each message's sender, time and what its blocks show, then
  * its files. Tool activity and bot-to-bot receipts are left out.
@@ -217,17 +226,11 @@ function chatSections(
   spend?: (section: string) => void,
 ) {
   return messages.flatMap((message) => {
-    if (isDeliveryMessage(message.blocks) || isPeerReceiptBlocks(message.blocks)) return [];
-    const text = message.blocks.map(blockMarkdown).filter(Boolean).join("\n\n");
-    const files = message.blocks.flatMap((block) =>
-      block.kind === "file" || block.kind === "image" ? [`- ${block.name}`] : [],
-    );
-    if (!text && files.length === 0) return [];
+    const text = shownMessageText(message);
+    if (!text) return [];
     const sender = (message.role === "user" ? message.author?.name : botName(message.botId)) ?? "—";
     const time = `${message.createdAt.slice(0, 16).replace("T", " ")} UTC`;
-    const section = [`**${oneLine(sender)}** · ${time}`, text, files.join("\n")]
-      .filter(Boolean)
-      .join("\n\n");
+    const section = `**${oneLine(sender)}** · ${time}\n\n${text}`;
     spend?.(section);
     return [section];
   });

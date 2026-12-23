@@ -14,6 +14,8 @@ import BotProfile from "../../app/bot-profile";
 import RoutineDetail from "../../app/routine";
 import RoutineRuns from "../../app/routine-runs";
 import RoutinesScreen from "../../app/routines";
+import UnusedRoutines from "../../app/routines-unused";
+import type { SettingsDateRowProps } from "../../components/settings/settings-date-row-props";
 import type * as NativeControls from "../native/native-controls";
 import { queryClient } from "../query/query";
 import type * as RoutineHelpers from "../routines/routine";
@@ -125,6 +127,9 @@ vi.mock("expo-router", () => ({
     }, [effect]);
   },
 }));
+vi.mock("expo-router/react-navigation", async () => ({
+  HeaderHeightContext: (await import("react")).createContext(undefined),
+}));
 // iOS 26, where the profile's menu is a native header item.
 vi.mock("../native/native-controls", async (importOriginal) => ({
   ...(await importOriginal<typeof NativeControls>()),
@@ -203,7 +208,10 @@ vi.mock("react-native", () => {
     },
   };
 });
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: ({ children }: { children?: ReactNode }) => children,
+  useSafeAreaInsets: () => ({ bottom: 0 }),
+}));
 vi.mock("../native/native", () => ({
   native: color,
   useMobileTokens: () => color,
@@ -264,6 +272,27 @@ vi.mock("../../components/native/native-segmented-control", () => ({
         ),
       ),
     ),
+}));
+vi.mock("../../components/settings/settings-date-row", () => ({
+  settingsDateRowAvailable: () => true,
+  // A press picks the last day of 2026.
+  SettingsDateRow: ({ title, day, onChange }: SettingsDateRowProps) =>
+    createElement(
+      "button",
+      { type: "button", onClick: () => onChange("2026-12-31") },
+      `${title}${day}`,
+    ),
+}));
+const menus = vi.hoisted(() => new Map<string, (event: string) => void>());
+vi.mock("@expo/ui/community/menu", () => ({
+  MenuView: (props: {
+    title: string;
+    onPressAction: (event: { nativeEvent: { event: string } }) => void;
+    children: ReactNode;
+  }) => {
+    menus.set(props.title, (event) => props.onPressAction({ nativeEvent: { event } }));
+    return props.children;
+  },
 }));
 vi.mock("../../components/routines/routine-email-trigger", () => ({
   RoutineEmailTrigger: () => null,
@@ -581,6 +610,179 @@ describe("bot profile", () => {
   });
 });
 
+describe("one-time routines", () => {
+  const once = (partial: Partial<Routine>) =>
+    routine("r1", "Call the bank", { active: false, crons: ["@once"], ...partial });
+  const switchInput = () => container.querySelector<HTMLInputElement>('input[type="checkbox"]');
+
+  const save = async () => {
+    const items = screen.options.unstable_headerRightItems as () => Array<{ onPress: () => void }>;
+    await act(async () => items()[0]!.onPress());
+  };
+
+  it.each([
+    ["once they ran", { lastRunAt: "2026-10-01T09:00:00.000Z" }],
+    ["for someone who cannot give them a new time", { editable: false }],
+  ])("show no switch %s", async (_name, state) => {
+    profileRpc(async () => [once(state)]);
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).toContain("Call the bank");
+    expect(switchInput()).toBeNull();
+
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    await render(createElement(RoutineDetail));
+    expect(container.textContent).toContain("Check the inbox");
+    expect(switchInput()).toBeNull();
+  });
+
+  it("leave the switch on a repeating one that ran and is off", async () => {
+    const ran = { crons: ["0 9 * * *"], lastRunAt: "2026-10-01T09:00:00.000Z" };
+    profileRpc(async () => [once(ran)]);
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    for (const screen of [RoutinesScreen, RoutineDetail]) {
+      await render(createElement(screen));
+      expect(switchInput()?.checked).toBe(false);
+    }
+  });
+
+  it.each([
+    ["never ran", null],
+    ["ran before it was set for a time it missed", "2026-10-20T09:00:00.000Z"],
+  ])("ask for a new time before turning on one that %s", async (_name, lastRunAt) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 25, 15) });
+    const updateRoutine = vi.fn(async () => once({ active: true }));
+    const unused = { reason: "missed" as const, updatedAt: "2026-10-24T00:00:00.000Z" };
+    const onceAt = new Date(2026, 9, 24, 15, 20).toISOString();
+    profileRpc(async () => [once({ onceAt, lastRunAt, unused })], { updateRoutine });
+    await render(createElement(RoutinesScreen));
+    await act(async () => switchInput()!.click());
+    expect(updateRoutine).not.toHaveBeenCalled();
+    params.current = push.mock.lastCall![0].params;
+    expect(params.current).toMatchObject({ routineId: "r1", newTime: "1" });
+
+    await render(createElement(RoutineDetail));
+    expect(container.textContent).toContain("Its time has passed. Choose a new one.");
+    expect(container.textContent).toContain("Date2026-10-26");
+    expect(container.textContent).toContain("3:20 PM");
+    await save();
+    expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({
+      routineId: "r1",
+      active: true,
+      runAt: new Date(2026, 9, 26, 15, 20).toISOString(),
+    });
+  });
+
+  it("run at the day and time picked after turning one on from its own screen", async () => {
+    const updateRoutine = vi.fn(async () => once({ active: true }));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 25, 15) });
+    profileRpc(async () => [once({})], { updateRoutine });
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    await render(createElement(RoutineDetail));
+    await act(async () => switchInput()!.click());
+    expect(updateRoutine).not.toHaveBeenCalled();
+    await act(async () => button("Date2026-10-26").click());
+    await act(async () => menus.get("Time of day")!("choice:9:00 PM"));
+    await save();
+    const runAt = new Date(2026, 11, 31, 21).toISOString();
+    expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({ routineId: "r1", active: true, runAt });
+  });
+
+  it("stay off when only something else is edited", async () => {
+    const updateRoutine = vi.fn(async () => once({ rememberItems: true }));
+    profileRpc(async () => [once({ rememberItems: false })], { updateRoutine });
+    params.current = { botId: "bot-fixture", routineId: "r1" };
+    await render(createElement(RoutineDetail));
+    await act(async () => button("Edit routine").click());
+    await act(async () => switchInput()!.click());
+    await save();
+    expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({ routineId: "r1", rememberItems: true });
+  });
+});
+
+describe("routines to clean up", () => {
+  const unused = (id: string, name: string, partial: Partial<Routine> = {}) =>
+    routine(id, name, {
+      active: false,
+      crons: ["0 9 * * *"],
+      unused: { reason: "off", updatedAt: `2026-09-0${id}T00:00:00.000Z` },
+      ...partial,
+    });
+  const confirm = async () => {
+    const [, , buttons] = alert.mock.lastCall as [string, string, { onPress?: () => void }[]];
+    await act(async () => {
+      buttons[1]!.onPress!();
+      await flush();
+    });
+  };
+
+  it("are counted below the list, which leads to them", async () => {
+    let rows = [unused("1", "Old digest"), routine("3", "Weekly report")];
+    profileRpc(async () => rows);
+    await render(createElement(RoutinesScreen));
+    await act(async () => button("1 routine to clean up").click());
+    expect(push).toHaveBeenCalledWith({
+      pathname: "/routines-unused",
+      params: { botId: "bot-fixture" },
+    });
+    rows = [routine("3", "Weekly report")];
+    await routinesChanged();
+    expect(container.textContent).not.toContain("to clean up");
+  });
+
+  it("are deleted as chosen, keeping the ones that changed or failed", async () => {
+    let rows = [
+      unused("1", "Old digest"),
+      unused("2", "Back on"),
+      unused("3", "Offline"),
+      unused("6", "Answer lost"),
+      unused("4", "Not chosen", { unused: { reason: "failing", updatedAt: "x" } }),
+      routine("5", "In use"),
+    ];
+    profileRpc(async () => rows);
+    const others = rpc.getMockImplementation()!;
+    const removed: unknown[] = [];
+    rpc.mockImplementation(async (procedure: string, input: never) => {
+      if (procedure !== "routines/removeUnused") return others(procedure, input);
+      removed.push(input);
+      const { routineId } = input as { routineId: string };
+      if (routineId === "3") throw new Error("offline");
+      if (routineId === "2") return { removed: false };
+      rows = rows.filter(({ id }) => id !== routineId);
+      if (routineId === "6") throw new Error("offline");
+      return { removed: true };
+    });
+    await render(createElement(UnusedRoutines));
+    expect(container.textContent).toContain(
+      "Not chosenEvery day at 9:00 AM\nStopped after repeated failures",
+    );
+    expect(container.textContent).not.toContain("In use");
+
+    await act(async () => button("Select all").click());
+    await act(async () => button("Not chosen").click());
+    await act(async () => button("Delete 4").click());
+    expect(alert).toHaveBeenLastCalledWith(
+      "Delete 4 routines?",
+      "Old digest\nBack on\nOffline\nAnswer lost\n\nYou can't see their run history after this.",
+      expect.anything(),
+    );
+    expect(removed).toEqual([]);
+    await confirm();
+    expect(removed).toEqual([
+      { routineId: "1", updatedAt: "2026-09-01T00:00:00.000Z" },
+      { routineId: "2", updatedAt: "2026-09-02T00:00:00.000Z" },
+      { routineId: "3", updatedAt: "2026-09-03T00:00:00.000Z" },
+      { routineId: "6", updatedAt: "2026-09-06T00:00:00.000Z" },
+    ]);
+    expect(alert).toHaveBeenLastCalledWith(
+      "Could not delete 2 routines",
+      "Back on: turned on or changed since\nOffline",
+    );
+    expect(container.textContent).not.toContain("Old digest");
+    expect(container.textContent).not.toContain("Answer lost");
+    expect(button("Delete 2")).toBeTruthy();
+  });
+});
+
 describe("bot profile notifications", () => {
   const footer = "Get notified when this Bot finishes or needs input";
   const notificationsSwitch = () =>
@@ -816,7 +1018,49 @@ describe("routines screen", () => {
     });
   });
 
-  it("shows a spinner, then the empty text and a way to create one", async () => {
+  it("pauses every routine at once, until a day the person picks or they resume", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 25, 15) });
+    const saved: unknown[] = [{ paused: false, until: null }];
+    profileRpc(async () => [digest()]);
+    const others = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (procedure: string, input: never) => {
+      if (procedure === "routines/setPause") saved.push(input);
+      return procedure.endsWith("Pause") ? saved.at(-1) : others(procedure, input);
+    });
+    const press = async (label: string) => {
+      const control = container.querySelector<HTMLElement>(`input[aria-label="${label}"]`)!;
+      await act(async () => control.click());
+      await flush();
+    };
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).not.toMatch(/Paused|Resume on a date/);
+
+    await press("Pause all routines");
+    expect(container.textContent).toContain("Paused");
+    expect(switchFor("Morning digest")?.checked).toBe(true);
+    await press("Resume on a date");
+    expect(container.textContent).toContain("Date2026-10-26");
+    await press("Pause all routines");
+    expect(saved.slice(1)).toEqual([
+      { paused: true, until: null },
+      { paused: true, until: new Date(2026, 9, 26).toISOString() },
+      { paused: false, until: null },
+    ]);
+    expect(container.textContent).not.toMatch(/Paused|Resume on a date/);
+  });
+
+  it("shows a pause in effect on a bot without routines too", async () => {
+    profileRpc(async () => []);
+    const others = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (procedure: string, input: never) =>
+      procedure === "routines/getPause" ? { paused: true, until: null } : others(procedure, input),
+    );
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).toContain("PausedPause all routines");
+    expect(container.textContent).toContain("New routine");
+  });
+
+  it("shows a spinner, then the empty text, a way to create one and suggestions", async () => {
     let load!: Deferred<unknown>;
     profileRpc(() => {
       load = deferred<unknown>();
@@ -828,12 +1072,23 @@ describe("routines screen", () => {
 
     await act(async () => load.resolve([]));
     expect(container.querySelector("progress")).toBeNull();
-    expect(container.textContent).toBe("Ask this Bot in chat to set up a routine.New routine");
+    expect(container.textContent).toContain("Ask this Bot in chat to set up a routine.New routine");
+    const params = { botId: "bot-fixture", botName: "Fixture", origin: "profile" };
     rowFor("New routine")!.click();
-    expect(push).toHaveBeenCalledWith({
+    expect(push).toHaveBeenLastCalledWith({ pathname: "/routine", params });
+    const buttons = [...container.querySelectorAll("button")];
+    buttons.find((button) => button.textContent?.startsWith("Morning weather"))!.click();
+    expect(push).toHaveBeenLastCalledWith({
       pathname: "/routine",
-      params: { botId: "bot-fixture", botName: "Fixture", origin: "profile" },
+      params: { ...params, suggestion: "weather" },
     });
+  });
+
+  it("offers no suggestions on a bot that has a routine", async () => {
+    profileRpc(async () => [digest()]);
+    await render(createElement(RoutinesScreen));
+    expect(container.textContent).toContain("Morning digest");
+    expect(container.textContent).not.toContain("Start from a suggestion");
   });
 
   it("offers Try again after a failed read and its retry, and reloads", async () => {

@@ -252,6 +252,13 @@ PI_DEFAULT_CREDENTIALS=host
 PI_DEFAULT_MODEL=claude-sonnet-5
 ```
 
+Temporary chats work with Claude Code only when it signs in with the token. Rakazo then tells the
+CLI not to save the chat (`--no-session-persistence`), points its config and temporary files at a
+new folder for each request, and deletes that folder when the reply ends. Without a saved session,
+every model turn sends the whole chat again and reads only the instructions from the prompt cache,
+so a long temporary chat with many tool calls can use several times more of your plan's limits than
+an ordinary one. With `claude auth login`, or a CLI without that option, temporary chats are refused.
+
 Use a full model id the CLI accepts with `claude --model`, so Rakazo knows the model's context
 and output limits. Usage counts against your own Claude plan and its limits, which assume
 ordinary individual use; Rakazo shows no cost for these runs, and once the plan's limit is reached

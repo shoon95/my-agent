@@ -73,6 +73,7 @@ export function MessageTextCard({
       role={message.role}
       received={!outgoing}
       text={contentText}
+      sentAt={message.createdAt}
       tokens={tokens}
       colorScheme={colorScheme}
       streaming={message.id.startsWith("progress:")}

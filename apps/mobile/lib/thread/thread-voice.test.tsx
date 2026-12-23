@@ -19,6 +19,7 @@ import {
 import { loadCallGreetingEnabled } from "../calls/call-sounds";
 import type { CallState } from "../calls/call-state";
 import { takeShortcutVoiceChat } from "../calls/voice-chat-intent";
+import { setAppLocked } from "../platform/app-foreground";
 import {
   DEVICE_VOICE_KEY,
   needsDeviceVoiceConfirmation,
@@ -561,6 +562,18 @@ describe("read-aloud while a call is active", () => {
       "second reply",
       expect.objectContaining({ botId: "bot-b" }),
     );
+  });
+
+  it("잠긴 동안 끝난 답은 읽지 않고 잠금을 풀면 읽는다", () => {
+    const first = message("m1", "first reply");
+    const show = (messages: MobileMessage[]) =>
+      act(() => root.render(createElement(AutoSpeakHarness, { snap: snapshot(messages) })));
+    show([first]);
+    act(() => setAppLocked(true));
+    show([first, message("m2", "second reply")]);
+    expect(speakText).not.toHaveBeenCalled();
+    act(() => setAppLocked(false));
+    expect(speakText).toHaveBeenCalledExactlyOnceWith("second reply", expect.anything());
   });
 
   it("does not start a manual read while a call is active", () => {

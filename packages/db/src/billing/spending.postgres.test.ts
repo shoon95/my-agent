@@ -95,6 +95,31 @@ describePostgres("spending limit (PostgreSQL)", () => {
     });
   });
 
+  it("counts won in whole won, and starts again from zero the next month", async () => {
+    const actor = await seedUser("Asia/Seoul");
+    const prisma = db!.prisma;
+    const as = <T>(fn: () => Promise<T>) => runAsTenant(actor, fn);
+    const limit = { amount: 50_000, currency: "krw", period: "month" } as const;
+    await as(() => saveSpendingLimit(prisma, actor.userId, limit));
+    const won = () => payment(actor, 29_000, { currency: "krw" });
+    // 23:59 on Nov 30 in Seoul, then midnight on Dec 1 there.
+    const november = new Date("2026-11-30T14:59:00Z");
+    const december = new Date("2026-11-30T15:00:00Z");
+    expect(await as(() => recordPayment(prisma, won(), november))).toBeNull();
+    expect(await as(() => recordPayment(prisma, won(), november))).toEqual({
+      refused: "over_limit",
+      limit,
+      spent: 29_000,
+    });
+    expect((await as(() => spendingStatus(prisma, actor.userId, december))).spent).toBe(0);
+    expect(await as(() => recordPayment(prisma, won(), december))).toBeNull();
+    expect(await as(() => spendingStatus(prisma, actor.userId, december))).toEqual({
+      limit,
+      spent: 29_000,
+      shown: true,
+    });
+  });
+
   it("counts an operation once and stops counting a released one", async () => {
     const actor = await seedUser();
     const prisma = db!.prisma;
