@@ -760,6 +760,10 @@ msgstr "{name} sedang bekerja"
 msgid "{name} options"
 msgstr "Opsi {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} masih memeriksa email dan jadwal Anda."
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -3525,6 +3529,10 @@ msgstr "Dapat menggunakan"
 msgid "Can view without signing in"
 msgstr "Dapat melihat tanpa masuk"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "Tidak tampil di sini"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "Tidak dapat menjangkau server."
@@ -4029,6 +4037,10 @@ msgstr "Pilih bot"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "Pilih bentuk bot, warna, atau unggah gambar"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "Pilih bot untuk mengurus email dan jadwal Anda, di Ruang yang hanya Anda gunakan."
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
@@ -11600,6 +11612,11 @@ msgstr "Bisukan"
 msgid "Muted"
 msgstr "Dibisukan"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "Asisten saya"
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -13136,6 +13153,10 @@ msgstr "Komputer lainnya"
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Other model…"
 msgstr "Model lainnya…"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "Orang lain di Ruang ini mungkin dapat melihat obrolan ini, dan bot di sini tidak dapat menggunakan email dan jadwal Anda."
 
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
@@ -16381,6 +16402,12 @@ msgstr "Memori bersama"
 msgid "Shared on this server"
 msgstr "Dibagikan di server ini"
 
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "Teks yang dibagikan"
+
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-space.tsx
@@ -17981,6 +18008,10 @@ msgstr "Bot ini tidak dapat menggunakan item ini. Ubah di Brankas, atau abaikan 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This bot has no name. Review it to give it one."
 msgstr "Bot ini belum memiliki nama. Tinjau untuk memberinya nama."
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "Bot ini mengurus email dan jadwal Anda."
 
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
@@ -20100,6 +20131,10 @@ msgstr "Anthropic Anda"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "Aplikasi Anda"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "Asisten Anda tidak dapat ditampilkan di sini. Jika Anda memilih bot, bot itu akan menggantikannya."
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx

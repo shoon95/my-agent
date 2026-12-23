@@ -346,8 +346,8 @@ it("renders Polish plural categories and interpolated values in every counted me
   }
 });
 
-it.each(["zh-CN", "zh-TW", "pl"])(
-  "keeps source placeholders and JSX markers in %s translations",
+it.each(UI_LOCALES.filter((locale) => locale !== "en"))(
+  "has every message in %s, with its placeholders and JSX markers",
   async (locale) => {
     const readCatalog = async (locale: string) => {
       const filename = fileURLToPath(
