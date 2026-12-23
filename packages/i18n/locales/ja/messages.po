@@ -8400,7 +8400,7 @@ msgstr "メールアドレスをカンマ区切りで入力"
 
 #: apps/mobile/lib/routines/routine-suggestions.ts
 msgid "Emails waiting for my reply"
-msgstr "返信待ちのメール"
+msgstr "まだ返信していないメール"
 
 #: apps/mobile/lib/platform/app-version.ts
 msgid "Embedded"
