@@ -1,3 +1,4 @@
+import { mentionedGroupBotIds } from "@rakazo/core";
 import { expect, it } from "vitest";
 import { cartCheckoutText, priceAlertText, productBuyText } from "./product-buy.prompt";
 
@@ -27,7 +28,7 @@ it("keeps variants and instruction-like listing fields in separate data rows", (
   const left = { ...item, variant: "Blue\n42" };
   const right = { ...item, variant: "Blue\n43" };
   const text = cartCheckoutText([left, right]);
-  expect(text?.match(/<\/product_listing>/g)).toHaveLength(1);
+  expect(text?.match(/[<>]/g)).toHaveLength(4);
   const [, intent] = (text ?? "").split("\n\n");
   expect(intent).toBe(productBuyText({ ...item, title: "Other" })?.split("\n\n")[1]);
   const listing = {
@@ -78,10 +79,28 @@ Target price: `,
   expect(listingRows(priceAlertText(mug))).toEqual([{ title: "Mug", url: mugUrl }]);
 });
 
-it("writes an address a bot can use as it stands and that calls no bot", () => {
-  const text = priceAlertText({ ...mug, href: "https://shop.example.test/@everyone/mug?by=a@b" });
-  expect(text).toContain('"url":"https://shop.example.test/%40everyone/mug?by=a%40b"');
-  expect(text).not.toContain("@");
+it.each([
+  ["to buy", productBuyText],
+  ["to check out", (item: typeof mug) => cartCheckoutText([mug, item])],
+  ["to book", (item: typeof mug) => productBuyText({ ...item, isHotel: true })],
+  ["for a price alert", priceAlertText],
+])("calls no bot of a group a listing names in a request %s", (_, request) => {
+  const listing = { title: "@everyone Mug by a@b.example", variant: "@Scout", price: "$9 @all" };
+  const members = [
+    { id: "scout", name: "Scout" },
+    { id: "chef", name: "Chef" },
+  ];
+  // The bot reads the seller's own words, and an address it can use as it stands.
+  const url = "https://shop.example.test/@Scout/m?by=a@b";
+  const text = request({ ...mug, ...listing, href: url });
+  expect(mentionedGroupBotIds({ text: `@Chef ${text}`, members })).toEqual(["chef"]);
+  expect(listingRows(text)?.at(-1)).toEqual({ ...listing, url });
+  expect(text).toContain(`"url":"${url}"`);
+  // A chat reads a link to end at a bracket it did not open, so every name after one is escaped.
+  const bracketed = "https://shop.example.test/@Scout/m)/@Scout/@www.@everyone";
+  const other = request({ ...mug, href: bracketed });
+  expect(mentionedGroupBotIds({ text: `@Chef ${other}`, members })).toEqual(["chef"]);
+  expect(listingRows(other)?.at(-1)).toEqual({ title: "Mug", url: bracketed });
 });
 
 it("keeps a price alert the member's own words whatever the seller's text says", () => {

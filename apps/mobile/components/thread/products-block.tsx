@@ -34,7 +34,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { offerComposerText } from "../../lib/composer/composer-offer";
+import { ComposerKeyContext, offerComposerText } from "../../lib/composer/composer-offer";
 import { usePriceAlert } from "../../lib/composer/price-alert";
 import { useMobileTokens } from "../../lib/native/native";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
@@ -49,31 +49,29 @@ const CARD_MAX_WIDTH = 280;
 export function ProductsBlockView({
   items,
   actionProps,
-  target,
   cart: { messageId, offset },
 }: {
   items: readonly ProductItem[];
   actionProps: MessageActionProps;
-  /** The chat whose composer an item's purchase or its restock or price watch is offered to. */
-  target: { botId: string } | { groupId: string };
   cart: { messageId: string; offset: number };
 }) {
   const { t } = useLingui();
-  const readOnly = useThreadReadOnly();
+  const composerKey = useContext(ComposerKeyContext);
+  const readOnly = useThreadReadOnly() || !composerKey;
   const cartItems = useContext(ThreadCartContext);
   const onBuy = readOnly
     ? undefined
     : (item: ProductItem) => {
         const text = productBuyText(item);
-        if (text) offerComposerText("botId" in target ? target.botId : target.groupId, text);
+        if (text) offerComposerText(composerKey, text);
       };
   const onNotifyRestock = readOnly
     ? undefined
     : (item: ProductItem) => {
         const text = restockNotifyText(item);
-        if (text) offerComposerText("botId" in target ? target.botId : target.groupId, text);
+        if (text) offerComposerText(composerKey, text);
       };
-  const priceAlert = usePriceAlert("botId" in target ? target.botId : target.groupId);
+  const priceAlert = usePriceAlert(composerKey);
   const tokens = useMobileTokens();
   const { width: screenWidth } = useWindowDimensions();
   // The bot writes the photo URL, which can carry chat text to its host, so photos follow the
