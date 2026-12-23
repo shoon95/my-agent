@@ -362,7 +362,7 @@ export function useThreadRows({
   );
 
   const firstVisibleMessageId = visibleMessages[0]?.id;
-  const renderItemImplRef = useRef(({ item }: ListRenderItemInfo<ThreadItem<MobileMessage>>) =>
+  const renderItemImpl = ({ item }: ListRenderItemInfo<ThreadItem<MobileMessage>>) =>
     item.kind === "voiceChat" ? (
       <View
         style={[
@@ -387,40 +387,13 @@ export function useThreadRows({
           onToggleSelection={rowActions.toggleSelection}
           onStartSelection={rowActions.startSelection}
         />
-      </View>
-    ) : (
-      renderMessageRow(item.message)
-    ),
-  );
-  renderItemImplRef.current = ({ item }: ListRenderItemInfo<ThreadItem<MobileMessage>>) =>
-    item.kind === "voiceChat" ? (
-      <View
-        style={[
-          rowStyles.row,
-          threadHeaderFloats() && item.messages[0]?.id === firstVisibleMessageId
-            ? { marginTop: 0 }
-            : undefined,
-        ]}
-      >
-        {item.messages[0] && separatorIds.has(item.messages[0].id) ? (
-          <TimeSeparator createdAt={item.messages[0].createdAt} />
-        ) : null}
-        {voiceChatHoldsMessage(item, unreadDividerId) ? (
-          <UnreadDivider
-            afterSeparator={Boolean(item.messages[0] && separatorIds.has(item.messages[0].id))}
-          />
-        ) : null}
-        <VoiceChatCard
-          callClock={callClock}
-          group={item}
-          selectedIds={selectedIds}
-          onToggleSelection={rowActions.toggleSelection}
-          onStartSelection={rowActions.startSelection}
-        />
+        {item.messages.map((message) => receipts?.get(message.id))}
       </View>
     ) : (
       renderMessageRow(item.message)
     );
+  const renderItemImplRef = useRef(renderItemImpl);
+  renderItemImplRef.current = renderItemImpl;
 
   const renderItem = useCallback(
     (info: ListRenderItemInfo<ThreadItem<MobileMessage>>) => renderItemImplRef.current(info),

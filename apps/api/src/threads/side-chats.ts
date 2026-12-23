@@ -132,6 +132,7 @@ export async function listTemporaryChats(prisma: PrismaClient, actor: Actor) {
       userId: true,
       access: true,
       conversationMode: true,
+      archivedAt: true,
       members: { where: { userId } },
     },
   };
@@ -159,6 +160,7 @@ export async function listTemporaryChats(prisma: PrismaClient, actor: Actor) {
       botId: opens ? owner.id : null,
       messageId: opens ? sideChatOfMessageId : null,
       botName: shown ? owner.name : "",
+      botArchived: opens && owner.archivedAt ? true : undefined,
       temporaryUntil: temporaryUntil!.toISOString(),
     };
   });

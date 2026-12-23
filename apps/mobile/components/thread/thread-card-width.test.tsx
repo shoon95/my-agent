@@ -227,7 +227,9 @@ vi.mock("@rakazo/chat-ui/native", () => ({
 }));
 
 vi.mock("expo-clipboard", () => ({}));
-vi.mock("../../lib/calls/call-session", () => ({ callClock: {} }));
+vi.mock("../../lib/calls/call-session", () => ({
+  callClock: { subscribe: () => () => {}, startedAt: () => null },
+}));
 vi.mock("../messages/message-action-menu", () => ({ presentMessageMenu: vi.fn() }));
 vi.mock("../messages/message-context-menu", () => ({
   MessageContextMenu: vi.fn(({ children }: { children: ReactNode }) => children),
@@ -523,12 +525,14 @@ describe("thread cards", () => {
     expect(startTemporaryChat).toHaveBeenCalledTimes(3);
   });
 
+  const rowsOf = (visibleMessages: unknown[]) => ({
+    transcript: { visibleMessages, reactionView: {}, exchanges: {} },
+    snap: null,
+    mentionBots: [],
+    rowActions: {},
+  });
   it("임시 대화 단추가 늦게 생기면 이미 그린 줄도 다시 그린다", () => {
-    const rows = {
-      transcript: { visibleMessages: [], reactionView: {}, exchanges: {} },
-      snap: null,
-      mentionBots: [],
-    };
+    const rows = rowsOf([]);
     const drawn: unknown[] = [];
     function Rows({ temporaryChatLabel }: { temporaryChatLabel?: string }) {
       drawn.push(useThreadRows({ ...rows, temporaryChatLabel } as never).listExtraData);
@@ -559,6 +563,8 @@ describe("thread cards", () => {
     }
     const draw = () => act(async () => root.render(<Chats />));
     const press = (run: (() => unknown) | undefined) => act(async () => void run!());
+    const expectSent = (path: string, input: object) =>
+      expect(rpc).toHaveBeenCalledWith(path, input, expect.anything());
     const sheet = () => vi.mocked(presentMessageActionSheet).mock.lastCall![0];
     const alert = () => vi.mocked(Alert.alert).mock.lastCall!;
     const button = (name: string) =>
@@ -598,11 +604,7 @@ describe("thread cards", () => {
         start("message-1");
         start("message-1");
       });
-      expect(rpc).toHaveBeenCalledWith(
-        "threads/openTemporaryChat",
-        { botId: "bot-1", messageId: "message-1" },
-        expect.anything(),
-      );
+      expectSent("threads/openTemporaryChat", { botId: "bot-1", messageId: "message-1" });
       expect(asked()).toHaveLength(1);
       expect(router.push).toHaveBeenCalledExactlyOnceWith({
         pathname: "/thread",
@@ -651,6 +653,7 @@ describe("thread cards", () => {
           ...chat(`open-${i}`, i),
           botId: "bot-9",
           messageId: "message-9",
+          botArchived: i === 3 || undefined,
         }));
       const none = "You can't open more temporary chats. Delete one that's open, then try again.";
       beforeEach(() => {
@@ -674,6 +677,10 @@ describe("thread cards", () => {
           pathname: "/thread",
           params: { botId: "bot-9", sideThreadId: "open-2" },
         });
+        // 보관한 봇에게는 말을 보낼 수 없으므로 읽기만 되게 연다.
+        await press(sheet().actions[3]!.onPress);
+        const params = { botId: "bot-9", sideThreadId: "open-3", readOnly: "1" };
+        expect(router.push).toHaveBeenLastCalledWith({ pathname: "/thread", params });
         expect(Alert.alert).not.toHaveBeenCalled();
         expect(asked()).not.toContain("threads/closeTemporaryChat");
       });
@@ -693,11 +700,7 @@ describe("thread cards", () => {
         answers["threads/openTemporaryChat"] = () => chat("new", 24);
         await press(button("Delete"));
         await act(() => vi.waitFor(() => expect(router.push).toHaveBeenCalledOnce()));
-        expect(rpc).toHaveBeenCalledWith(
-          "threads/closeTemporaryChat",
-          { sideThreadId: "hidden" },
-          expect.anything(),
-        );
+        expectSent("threads/closeTemporaryChat", { sideThreadId: "hidden" });
         expect(asked().slice(-2)).toEqual([
           "threads/closeTemporaryChat",
           "threads/openTemporaryChat",
@@ -788,11 +791,7 @@ describe("thread cards", () => {
       await act(() =>
         vi.waitFor(() => expect(row()).toMatch(/^Temporary chat until Dec 25, .*Side chatWhy\?/)),
       );
-      expect(rpc).toHaveBeenCalledWith(
-        "threads/sideChats",
-        { botId: "bot-1", temporary: true },
-        expect.anything(),
-      );
+      expectSent("threads/sideChats", { botId: "bot-1", temporary: true });
       expect(sideChatKind("open")).toBe("temporary");
       act(() => container.querySelector("button")!.click());
       expect(router.push).toHaveBeenCalledExactlyOnceWith({
@@ -802,6 +801,23 @@ describe("thread cards", () => {
       answers["threads/sideChats"] = () => [];
       await press(space.news);
       await act(() => vi.waitFor(() => expect(row()).toBe("")));
+    });
+
+    it("통화 직후에 연 대화도 통화 카드 아래에서 다시 연다", async () => {
+      const said = (id: string) => ({ id, role: "bot", callId: "call-1", blocks: [] });
+      const visibleMessages = [said("message-1"), said("message-2")];
+      function Call() {
+        chats = useSideChats(bot, visibleMessages);
+        const rows = useThreadRows({ ...rowsOf(visibleMessages), ...chats } as never);
+        return rows.renderItem({ item: rows.liveItems[0] } as never);
+      }
+      await act(async () => root.render(<Call />));
+      await press(chats.temporaryChat!.start);
+      expectSent("threads/openTemporaryChat", { botId: "bot-1", messageId: "message-2" });
+      answers["threads/sideChats"] = () => [{ ...chat("new", 0), messageId: "message-2" }];
+      await press(space.news);
+      const seen = /^Voice chat.*Temporary chat until Dec 25, /;
+      await act(() => vi.waitFor(() => expect(container.textContent).toMatch(seen)));
     });
 
     it("한 봇에 같은 분에 연 것끼리만 초까지 보여 가른다", () => {

@@ -32,10 +32,14 @@ export function useTemporaryChatStart(botId: string | undefined, messageId: stri
     { enabled: Boolean(botId) },
   );
   const deletion = useDeleteTemporaryChat();
-  const show = (chat: { id: string; botId: string; temporaryUntil: string }) => {
+  type Shown = { id: string; botId: string; temporaryUntil: string; botArchived?: boolean };
+  const show = ({ botArchived, ...chat }: Shown) => {
     // 화면이 뜨기 전에 알아야 첫 글부터 폰에 적지 않는다.
     noteSideChat(chat);
-    router.push({ pathname: "/thread", params: { botId: chat.botId, sideThreadId: chat.id } });
+    // 보관한 봇에게 보낸 말은 서버가 "없는 대화"로 거절해, 멀쩡한 대화가 끝난 것처럼 보인다.
+    const readOnly = botArchived && { readOnly: "1" };
+    const params = { botId: chat.botId, sideThreadId: chat.id, ...readOnly };
+    router.push({ pathname: "/thread", params });
   };
   const open = useSave({
     save: async (anchor: { botId: string; messageId: string }, send) => {
@@ -60,14 +64,13 @@ export function useTemporaryChatStart(botId: string | undefined, messageId: stri
       const again = () => shown.current === anchor.botId && open.run(anchor);
       presentMessageActionSheet({
         title: none,
-        actions: full.map(({ id, botId, botName, temporaryUntil }) => {
+        actions: full.map(({ id, botId, botName, ...chat }) => {
           const title = botName || t`A bot you can't access`;
           const status = ends.get(id);
           const text = t`${title}, ${status}`;
           return {
             text,
-            onPress: () =>
-              botId ? show({ id, botId, temporaryUntil }) : deletion.ask(text, id, again),
+            onPress: () => (botId ? show({ ...chat, id, botId }) : deletion.ask(text, id, again)),
           };
         }),
         cancel: t`Cancel`,

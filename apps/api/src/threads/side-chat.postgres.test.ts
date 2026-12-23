@@ -417,6 +417,14 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
       data: { role: "owner" },
     });
     expect(await threads.temporaryChats()).toEqual(listed({ botName: "Hidden bot" }));
+    // 보관한 봇의 대화는 읽고 지울 수만 있다.
+    const target = { botId: member.botId, sideThreadId: member.id };
+    await system.bot.update({ where: { id: member.botId }, data: { archivedAt: new Date() } });
+    expect((await threads.get(target)).messages).toHaveLength(1);
+    await expect(threads.send({ ...target, text: "Hi" })).rejects.toBeInstanceOf(IsolationError);
+    const archived = (await threads.temporaryChats()).filter((chat) => chat.botArchived);
+    expect(archived).toEqual([{ ...member, botName: "Member bot", botArchived: true }]);
+    await threads.closeTemporaryChat({ sideThreadId: member.id });
   });
 
   it("opens and ends a temporary chat whose words never leave it", async () => {
