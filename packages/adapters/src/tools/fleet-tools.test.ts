@@ -992,14 +992,51 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     ]);
   });
 
-  it("shows the whole name of a new group when the title hides part of it", async () => {
-    const { deps } = fakeFleet(fleet);
-    const asked = { name: "4242 4242 4242 4242 crew", bot_names: ["Scout", "Ops"] };
-    expect(await cardOf(deps, run, "create_group", asked)).toEqual([
+  it("shows the whole name in a row when the title cuts it or hides part of it", async () => {
+    const card = "4242 4242 4242 4242 crew";
+    const signs = (end: string) => `${"\\u{206a}".repeat(15)}${end}`;
+    const long = (end: string) => `${"\u206a".repeat(15)}${end}`;
+    const { deps } = fakeFleet({
+      bots: [
+        { id: "bot-self", name: "Designer" },
+        { id: "bot-a", name: long("Live"), modelProvider: "custom", modelId: "m" },
+        { id: "bot-b", name: long("Test") },
+      ],
+      groups: [{ id: "group-1", name: card, memberIds: ["bot-self", "bot-a"] }],
+    });
+    const ids = ["bot-a", "bot-b"];
+    expect(await cardOf(deps, run, "create_group", { name: card, bot_ids: ids })).toEqual([
       "<createGroup|•••• 4242 crew>",
-      "<members>: Scout, Ops",
-      "<name>: 4242 4242 4242 4242 crew",
+      `<name>: ${card}`,
+      `<members>: ${signs("Live")}, ${signs("Test")}`,
     ]);
+    const add = { group_id: "group-1", add_bot_ids: ["bot-b"] };
+    expect(await cardOf(deps, run, "update_group", add)).toEqual([
+      "<updateGroup|•••• 4242 crew>",
+      `<group>: ${card}`,
+      `<addsBots>: ${signs("Test")}`,
+    ]);
+    const reset = await cardOf(deps, run, "set_child_bot_model", { bot_id: "bot-a", clear: true });
+    expect(reset[0]).toMatch(/…>$/);
+    expect(reset[1]).toBe(`<bot>: ${signs("Live")}`);
+  });
+
+  it("refuses a request whose signs would grow past the card once redacted", async () => {
+    const bots = Array.from({ length: 10 }, (_, index) => ({
+      id: `bot-${index}`,
+      name: "\u200b".repeat(79),
+      modelProvider: "custom",
+      modelId: "m",
+    }));
+    const { deps } = fakeFleet({ bots });
+    const asked = { name: "Crew", bot_ids: bots.map(({ id }) => id) };
+    const prepare = (secrets: string[]) =>
+      prepareFleetRequest(deps, run, "create_group", asked, secrets);
+    expect(await prepare([])).toMatchObject({ ok: true });
+    expect(await prepare(["0", "2", "b"])).toEqual({
+      ok: false,
+      error: "This request is too long to show on the approval card. Shorten it.",
+    });
   });
 
   it("shows the longest names whole when each character of them is a sign on the card", async () => {
@@ -1016,13 +1053,13 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     const { deps } = fakeFleet({ bots, groups });
     const ids = bots.map(({ id }) => id);
     const created = await cardOf(deps, run, "create_group", { name: hidden, bot_ids: ids });
-    // The title has no room for all of the name, so a row holds it.
-    expect(created.slice(1)).toEqual([`<members>: ${names(10)}`, `<name>: ${shown}`]);
+    expect(created.slice(1)).toEqual([`<name>: ${shown}`, `<members>: ${names(10)}`]);
     const more = { group_id: "group-1", name: hidden, add_bot_ids: ids.slice(2) };
     const updated = await cardOf(deps, run, "update_group", more);
     expect(updated.slice(1)).toEqual([`<addsBots>: ${names(8)}`, `<name>: ${shown}`]);
     const reset = { bot_id: "bot-1", clear: true };
     expect((await cardOf(deps, run, "set_child_bot_model", reset)).slice(1)).toEqual([
+      `<bot>: ${shown}`,
       `<model>: \u200e${shown.repeat(8)} (custom)\u200e → \u200e<defaultModel>`,
     ]);
   });

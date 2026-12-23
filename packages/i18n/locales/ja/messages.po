@@ -3162,6 +3162,7 @@ msgstr "ボット"
 #: apps/web/src/pages/shell/composer/chat-composer-area.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/space/Mail.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/identity-display.ts
 #: packages/i18n/src/search.ts
 msgid "Bot"
@@ -9434,6 +9435,7 @@ msgstr "Grok Bot"
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 #: apps/web/src/pages/shell/composer/composer-parts.tsx
 #: apps/web/src/pages/shell/side-panel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/identity-display.ts
 #: packages/i18n/src/search.ts
 msgid "Group"

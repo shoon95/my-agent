@@ -89,6 +89,8 @@ export const CARD_PHRASES = {
   createGroup: "Create group “{0}”?",
   updateGroup: "Update group “{0}”?",
   members: "Members",
+  bot: "Bot",
+  group: "Group",
   addsBots: "Add to group",
   removesBots: "Remove from group",
 } as const;

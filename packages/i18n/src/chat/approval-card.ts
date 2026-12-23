@@ -145,6 +145,8 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   createGroup: (v) => t`Create group “${v[0]}”?`,
   updateGroup: (v) => t`Update group “${v[0]}”?`,
   members: () => t`Members`,
+  bot: () => t`Bot`,
+  group: () => t`Group`,
   addsBots: () => t`Add to group`,
   removesBots: () => t`Remove from group`,
 };

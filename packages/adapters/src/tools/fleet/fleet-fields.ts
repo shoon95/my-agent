@@ -46,13 +46,16 @@ export type CardValues = [CardPhrase, ...(string | WordedText)[]][];
  */
 export function fleetCard(
   question: CardPhrase,
-  name: string,
+  [label, name]: [CardPhrase, string],
   rows: CardValues,
   secrets: readonly string[],
 ): { summary: FleetCardSummary; length: number } {
   let length = 0;
-  const title = say(question, cardName(nameInTitle(name, [...secrets])));
-  const lines = rows.map(([label, ...parts]) => {
+  const inTitle = nameInTitle(name, [...secrets]);
+  // Two names can look the same once the title cuts them or hides a part, so a row tells which.
+  const whole: CardValues =
+    inTitle === previewLine(redactSecrets(name, secrets)) ? [] : [[label, name]];
+  const lines = [...whole, ...rows].map(([label, ...parts]) => {
     const shown = parts.map((part) => {
       if (typeof part !== "string") return part;
       // First, since a sign within a secret would hide it from the search.
@@ -62,7 +65,7 @@ export function fleetCard(
     });
     return row(say(label), joinWords(shown));
   });
-  return { summary: { title, lines }, length };
+  return { summary: { title: say(question, cardName(inTitle)), lines }, length };
 }
 
 /** The first given text field a credential of this run would be redacted from, as a refusal. */

@@ -155,9 +155,8 @@ export async function prepareFleetRequest(
     redactSecrets(joinWords(parts, "\n").text, secrets).length;
   if (
     shown([summary.title]) > MAX_APPROVAL_SUMMARY_LENGTH ||
-    (length === undefined
-      ? shown(summary.lines) > approvalDetailLength(name)
-      : length > MAX_APPROVAL_DETAIL_LENGTH)
+    shown(summary.lines) > approvalDetailLength(name) ||
+    (length !== undefined && length > MAX_APPROVAL_DETAIL_LENGTH)
   ) {
     return refuse("This request is too long to show on the approval card. Shorten it.");
   }
@@ -263,7 +262,7 @@ async function prepareChildModel(
       model: next.model,
       ...(thinkingLevel ? { thinkingLevel } : {}),
     },
-    ...fleetCard("changeModel", child.name, rows, secrets),
+    ...fleetCard("changeModel", ["bot", child.name], rows, secrets),
   };
 }
 

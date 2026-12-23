@@ -6,7 +6,7 @@ import {
   GROUP_MEMBER_MIN,
   UpdateGroupInput,
 } from "@rakazo/contracts";
-import { ClientError, previewLine, redactSecrets } from "@rakazo/core";
+import { ClientError, redactSecrets } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   assertCanChangeBot,
@@ -17,7 +17,6 @@ import {
   SpaceDeletionInProgressError,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import { nameInTitle } from "../../approvals/approval-ask.js";
 import { stopCancelledGroupRuns } from "../../computers/computer-idle.js";
 import type { FleetDeps, FleetPrepareDeps, FleetPrepared, FleetRun } from "../fleet-tools.js";
 import { actorOf, NOT_FOUND, resolveBot, visibleActiveBotsWhere } from "./fleet-access.js";
@@ -65,13 +64,10 @@ export async function prepareCreateGroup(
   if (!parsed.success) return refuse(issueMessage(parsed.error));
   const { name, botIds } = parsed.data;
   const rows: CardValues = [["members", memberNames(members, secrets)]];
-  // The title cuts the name or hides part of it, and the group gets the whole name.
-  if (nameInTitle(name, [...secrets]) !== previewLine(redactSecrets(name, secrets)))
-    rows.push(["name", name]);
   return {
     ok: true,
     canonical: { name, botIds, members },
-    ...fleetCard("createGroup", name, rows, secrets),
+    ...fleetCard("createGroup", ["name", name], rows, secrets),
   };
 }
 
@@ -139,7 +135,7 @@ export async function prepareUpdateGroup(
       added,
       removed,
     },
-    ...fleetCard("updateGroup", group.name, rows, secrets),
+    ...fleetCard("updateGroup", ["group", group.name], rows, secrets),
   };
 }
 
