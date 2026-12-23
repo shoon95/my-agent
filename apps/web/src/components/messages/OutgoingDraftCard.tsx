@@ -48,7 +48,7 @@ export function OutgoingDraftCard({
     !answer.pending && !answer.error ? answer.input : undefined,
   );
   const open = status === "pending";
-  const toLabel = t`To`;
+  const toLabel = t({ message: "To", context: "recipient" });
   const Icon = isEmail ? Mail : isPost ? Globe : MessageSquare;
   const [copying, setCopying] = useState(false);
   async function copyDraft() {
@@ -56,7 +56,7 @@ export function OutgoingDraftCard({
     setCopying(true);
     try {
       const text = [
-        `${t`To`}: ${values.to}`,
+        `${toLabel}: ${values.to}`,
         `${t`Subject`}: ${values.subject}`,
         "",
         values.body,

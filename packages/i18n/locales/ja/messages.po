@@ -2148,6 +2148,11 @@ msgstr "他のアプリで指し示したテキストやコントロールをRak
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
 msgstr "システム設定で、Rakazoに音声認識とマイクの使用を許可してください。"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send email → {0}?"
+msgstr "「{0}」にメールを送信しますか？"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -2946,6 +2951,10 @@ msgstr "Basic認証"
 msgid "Basic auth ({username})"
 msgstr "Basic認証（{username}）"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bcc"
+msgstr "Bcc"
+
 #: packages/i18n/src/app-icon.ts
 msgid "Beanie"
 msgstr "ニット帽"
@@ -3029,6 +3038,10 @@ msgstr "組織によりブロックされています"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Board"
 msgstr "ボード"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Body"
+msgstr "本文"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -3691,6 +3704,7 @@ msgid "Category"
 msgstr "カテゴリ"
 
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Cc"
 msgstr "Cc"
 
@@ -8815,6 +8829,11 @@ msgstr "フィードバックを送信しました"
 #: packages/i18n/src/app-icon.ts
 msgid "Feet"
 msgstr "足"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Fetch {0}?"
+msgstr "サイト「{0}」にアクセスしますか？"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"
@@ -16986,6 +17005,7 @@ msgstr "件名"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Subject"
 msgstr "件名"
 
@@ -17269,6 +17289,11 @@ msgstr "利用規約"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Test connection"
 msgstr "接続をテスト"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "email"
+msgid "Text"
+msgstr "本文"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
@@ -18101,12 +18126,17 @@ msgstr "実行タイミングが異なる場合があります"
 msgid "Title"
 msgstr "タイトル"
 
-#: apps/mobile/components/cards/OutgoingDraftCard.tsx
-#: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "終了日"
+
+#: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "recipient"
+msgid "To"
+msgstr "宛先"
 
 #. placeholder {0}: day(filters.dateRange.to)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -18629,6 +18659,11 @@ msgstr "今後の会議"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "更新"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update “{0}”?"
+msgstr "ルーティン「{0}」を更新しますか？"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update available"

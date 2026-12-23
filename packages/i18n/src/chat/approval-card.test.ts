@@ -13,6 +13,12 @@ const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, stri
 const worded = phrases.filter(([phrase]) => !["day", "days", "moment", "span"].includes(phrase));
 const localesDir = fileURLToPath(new URL("../../locales/", import.meta.url));
 
+/** The meaning asked for of a word that has several, such as `To`. */
+const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
+  to: "recipient",
+  text: "email",
+};
+
 const korean = () => {
   i18n.load("ko", ko);
   i18n.activate("ko");
@@ -48,7 +54,13 @@ describe("approval card phrases", () => {
   it.each(readdirSync(localesDir))("has every phrase with its values in %s", (locale) => {
     const entries = readFileSync(`${localesDir}${locale}/messages.po`, "utf8").split("\n\n");
     for (const [phrase, english] of worded) {
-      const entry = entries.find((text) => text.includes(`\nmsgid ${JSON.stringify(english)}\n`));
+      const meaning = meanings[phrase];
+      const id = `msgid ${JSON.stringify(english)}\n`;
+      const entry = entries.find((text) =>
+        meaning
+          ? text.includes(`\nmsgctxt "${meaning}"\n${id}`)
+          : text.includes(`\n${id}`) && !text.includes("\nmsgctxt "),
+      );
       const translated = entry?.split("\nmsgstr ")[1];
       expect(translated, `${phrase} is not in ${locale}`).toMatch(/^"\S.*"$/);
       expect(translated?.match(/\{\w+\}/g), phrase).toEqual(english.match(/\{\w+\}/g));
@@ -81,6 +93,24 @@ describe("approval card phrases", () => {
   };
   const seoul = "Asia/Seoul";
   const newYork = "America/New_York";
+
+  it("says who an email goes to, not when a range of dates ends", () => {
+    korean();
+    const labels = ["to", "cc", "bcc", "subject", "text", "body"] as const;
+    expect(labels.map((label) => shown(label, []))).toEqual([
+      ...["받는 사람", "참조", "숨은 참조"],
+      ...["제목", "본문", "본문"],
+    ]);
+    expect([
+      shown("sendEmail", ["a@example.test"]),
+      shown("fetch", ["example.test"]),
+      shown("updateRoutine", ["장보기"]),
+    ]).toEqual([
+      "“a@example.test”에게 메일을 보낼까요?",
+      "“example.test” 사이트에 접속할까요?",
+      "“장보기” 자동 실행을 바꿀까요?",
+    ]);
+  });
 
   // "ROK" is another name of Seoul's zone.
   it.each<[Parameters<typeof shown>[0], string[], string]>([

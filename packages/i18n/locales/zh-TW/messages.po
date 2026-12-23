@@ -2149,6 +2149,11 @@ msgstr "允許 Rakazo 辨識你在其他 App 中指向的文字和控制項。"
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
 msgstr "請在系統設定中允許 Rakazo 使用語音辨識和麥克風。"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send email → {0}?"
+msgstr "要傳送郵件給「{0}」嗎？"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -2947,6 +2952,10 @@ msgstr "基本驗證"
 msgid "Basic auth ({username})"
 msgstr "基本驗證（{username}）"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bcc"
+msgstr "密件副本"
+
 #: packages/i18n/src/app-icon.ts
 msgid "Beanie"
 msgstr "毛帽"
@@ -3030,6 +3039,10 @@ msgstr "已被你的組織封鎖"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Board"
 msgstr "看板"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Body"
+msgstr "內文"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -3692,6 +3705,7 @@ msgid "Category"
 msgstr "類別"
 
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Cc"
 msgstr "副本"
 
@@ -8816,6 +8830,11 @@ msgstr "意見回饋已送出"
 #: packages/i18n/src/app-icon.ts
 msgid "Feet"
 msgstr "腳丫"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Fetch {0}?"
+msgstr "要存取網站「{0}」嗎？"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"
@@ -16987,6 +17006,7 @@ msgstr "主旨"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Subject"
 msgstr "主旨"
 
@@ -17270,6 +17290,11 @@ msgstr "條款"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Test connection"
 msgstr "測試連線"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "email"
+msgid "Text"
+msgstr "內文"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
@@ -18102,12 +18127,17 @@ msgstr "執行時間可能不同"
 msgid "Title"
 msgstr "標題"
 
-#: apps/mobile/components/cards/OutgoingDraftCard.tsx
-#: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "到"
+
+#: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "recipient"
+msgid "To"
+msgstr "收件人"
 
 #. placeholder {0}: day(filters.dateRange.to)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -18630,6 +18660,11 @@ msgstr "即將舉行的會議"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "更新"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update “{0}”?"
+msgstr "要更新例行任務「{0}」嗎？"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update available"

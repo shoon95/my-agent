@@ -5,7 +5,6 @@
   "packages/adapters/src/phone-calls/place-call-request.ts": 1,
   "packages/adapters/src/runs/tools/run-tools-approval-rules.ts": 4,
   "packages/adapters/src/runs/tools/run-tools-pages.ts": 1,
-  "packages/adapters/src/runs/tools/run-tools-tasks.ts": 1,
   "packages/adapters/src/runs/tools/sensitive-send.ts": 1,
   "packages/adapters/src/secrets/vault/vault-card-use.ts": 2,
   "packages/adapters/src/tools/fleet-tools.ts": 3,

@@ -2148,6 +2148,11 @@ msgstr "Rakazo को दूसरे ऐप्स में आपके बत
 msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
 msgstr "सिस्टम सेटिंग्स में Rakazo को स्पीच रिकग्निशन और माइक्रोफ़ोन उपयोग करने की अनुमति दें।"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send email → {0}?"
+msgstr "“{0}” को ईमेल भेजें?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -2946,6 +2951,10 @@ msgstr "बेसिक ऑथ"
 msgid "Basic auth ({username})"
 msgstr "बेसिक ऑथ ({username})"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Bcc"
+msgstr "गुप्त प्रतिलिपि"
+
 #: packages/i18n/src/app-icon.ts
 msgid "Beanie"
 msgstr "बीनी टोपी"
@@ -3029,6 +3038,10 @@ msgstr "आपके संगठन द्वारा ब्लॉक कि�
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Board"
 msgstr "बोर्ड"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Body"
+msgstr "मुख्य भाग"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/avatar-messages.ts
@@ -3691,6 +3704,7 @@ msgid "Category"
 msgstr "श्रेणी"
 
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Cc"
 msgstr "प्रतिलिपि"
 
@@ -8815,6 +8829,11 @@ msgstr "फ़ीडबैक भेजा गया"
 #: packages/i18n/src/app-icon.ts
 msgid "Feet"
 msgstr "पैर"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Fetch {0}?"
+msgstr "“{0}” साइट खोलें?"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Fields to compare (optional)"
@@ -16986,6 +17005,7 @@ msgstr "विषय"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Subject"
 msgstr "विषय"
 
@@ -17269,6 +17289,11 @@ msgstr "शर्तें"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Test connection"
 msgstr "कनेक्शन का परीक्षण करें"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "email"
+msgid "Text"
+msgstr "टेक्स्ट"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
@@ -18101,12 +18126,17 @@ msgstr "समय अलग हो सकता है"
 msgid "Title"
 msgstr "शीर्षक"
 
-#: apps/mobile/components/cards/OutgoingDraftCard.tsx
-#: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
 #: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "तक"
+
+#: apps/mobile/components/cards/OutgoingDraftCard.tsx
+#: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: packages/i18n/src/chat/approval-card.ts
+msgctxt "recipient"
+msgid "To"
+msgstr "प्राप्तकर्ता"
 
 #. placeholder {0}: day(filters.dateRange.to)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -18629,6 +18659,11 @@ msgstr "आगामी मीटिंग"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Update"
 msgstr "अपडेट करें"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update “{0}”?"
+msgstr "रूटीन “{0}” अपडेट करें?"
 
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update available"

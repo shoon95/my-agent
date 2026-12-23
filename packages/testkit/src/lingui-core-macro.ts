@@ -10,7 +10,12 @@ import { generateMessageId } from "@lingui/message-utils/generateMessageId";
  * at runtime. A plain `${value}` takes its name from the source variable, which a test cannot see,
  * so its message is found among the English catalog's ids by the text around it.
  */
-type Descriptor = { id?: string; message?: string; values?: Record<string, unknown> };
+type Descriptor = {
+  id?: string;
+  message?: string;
+  context?: string;
+  values?: Record<string, unknown>;
+};
 
 const PLACEHOLDER = Symbol("placeholder");
 type Placeholder = { [PLACEHOLDER]: true; name: string; value: unknown };
@@ -83,16 +88,21 @@ function sourceMessage(raw: readonly string[], args: unknown[]) {
   return { message: matches[0]!, values };
 }
 
-function translate(message: string, values: Record<string, unknown>, fallback: string): string {
+function translate(
+  message: string,
+  values: Record<string, unknown>,
+  fallback: string,
+  context?: string,
+): string {
   if (!i18n.locale) return fallback;
-  return i18n._({ id: generateMessageId(message), message, values });
+  return i18n._({ id: generateMessageId(message, context), message, values });
 }
 
 function render(strings: TemplateStringsArray | Descriptor, args: unknown[]): string {
   if (!Array.isArray(strings)) {
     const descriptor = strings as Descriptor;
     const message = descriptor.message ?? descriptor.id ?? "";
-    return translate(message, descriptor.values ?? {}, message);
+    return translate(message, descriptor.values ?? {}, message, descriptor.context);
   }
   const raw = strings as readonly string[];
   const english = String.raw(
