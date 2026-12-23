@@ -33,6 +33,7 @@ import {
   userComputerAppName,
 } from "../computers/host/user-computer-tools.js";
 import { unscopedConnectorToolName } from "../integrations/connector-tool-name.js";
+import { EMAIL_TO_KEYS } from "../integrations/mcp-outgoing-draft.js";
 import type { CalendarNames } from "./calendar-card.js";
 import { calendarCard } from "./calendar-card.js";
 import type { CardGroup, ValueRow } from "./card-rows.js";
@@ -532,8 +533,18 @@ function approvalDetail(
     const single = entries.length === 1 && entries[0]?.runs === 1 && entries[0].name !== "…";
     // Every action and its destinations first, then each action's long text.
     const later: CardGroup[] = [];
-    for (const { name, args: entryArgs, runs } of entries) {
-      const rows = shown(entryArgs);
+    const drawn = entries.map((entry) => ({ ...entry, rows: shown(entry.args) }));
+    // Text moved down among actions of one name says by number which address above it goes to.
+    const alike = new Map<string, { count: number; moved: boolean; at: number }>();
+    for (const { name, rows } of drawn) {
+      const same = alike.get(name) ?? { count: 0, moved: false, at: 0 };
+      same.count++;
+      same.moved ||= rows.some(({ rank }) => rank > 1);
+      alike.set(name, same);
+    }
+    for (const { name, runs, rows } of drawn) {
+      const same = alike.get(name)!;
+      const number = same.count > 1 && same.moved ? ` #${++same.at}` : "";
       if (scope.length && runs === 1 && rows.length === 0) continue;
       if (single) {
         groups.push({ rows });
@@ -541,7 +552,7 @@ function approvalDetail(
       }
       const heading = {
         heading: name,
-        times: runs > 1 ? ` ×${runs}` : "",
+        times: number + (runs > 1 ? ` ×${runs}` : ""),
         again: scope.length > 0,
       };
       const last = rows.filter(({ rank }) => rank > 1);
@@ -706,15 +717,16 @@ const MAX_RECIPIENT_LENGTH = 400;
 /**
  * What the question names after its arrow. Only a `to` says where a call goes: a subject there
  * would read as the recipient, as would an address in any other value. The rows below show those.
+ * A tool may take the recipient under another name too, and which of the two it sends to is its
+ * own choice, so the question names both.
  */
-function questionTarget(
-  { to, title, collection, amount }: Record<string, unknown>,
-  secrets: string[],
-): string | undefined {
+function questionTarget(args: Record<string, unknown>, secrets: string[]): string | undefined {
+  const { to, title, collection, amount } = args;
   const shownAs = (value: unknown) =>
     typeof value === "object" && !Array.isArray(value) ? argumentText(value) : String(value);
   if (to != null && to !== "") {
-    const names = (Array.isArray(to) ? to : [to]).map(shownAs);
+    const named = EMAIL_TO_KEYS.flatMap((key) => args[key] ?? []).filter((it) => it !== "");
+    const names = [...new Set(named.map(shownAs))];
     let shown = 0;
     for (let length = 0; shown < names.length; shown++) {
       length += names[shown]!.length + 1;
@@ -722,8 +734,8 @@ function questionTarget(
     }
     const more = shown < names.length ? ` +${names.length - shown}` : "";
     // Redacted before a cut can leave half a secret.
-    const named = redactSecrets(names.slice(0, shown).join(","), secrets);
-    return truncate(named, MAX_RECIPIENT_LENGTH) + more;
+    const text = redactSecrets(names.slice(0, shown).join(","), secrets);
+    return truncate(text, MAX_RECIPIENT_LENGTH) + more;
   }
   const other = shownAs([title, collection, amount].find((it) => it != null && it !== "") ?? "");
   // Also with the wide `＠` of East Asian keyboards.

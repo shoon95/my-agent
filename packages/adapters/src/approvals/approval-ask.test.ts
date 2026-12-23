@@ -1168,6 +1168,17 @@ describe("approval card words", () => {
     ["send_email", { to: [long] }, `Allow Send email → ${long}?`],
     ["send_email", { to: [x(500), "Lee"] }, `Allow Send email → ${x(400)}… +1?`],
     ["share", { to: x(500) }, `Allow Share → ${x(400)}…?`],
+    // A tool that reads one of two names for the recipient may send to either.
+    [
+      "GMAIL_SEND_EMAIL",
+      { to: "a@example.test", recipient_email: "b@example.test" },
+      "Allow Gmail send email → a@example.test,b@example.test?",
+    ],
+    [
+      "GMAIL_SEND_EMAIL",
+      { to: ["a@example.test"], recipient_email: "a@example.test", recipients: "" },
+      "Allow Gmail send email → a@example.test?",
+    ],
     [
       "share",
       { to: `${x(385)} k3y-secret k3y-secret` },
@@ -1269,6 +1280,29 @@ describe("approval card words", () => {
       expect(whole.length).toBeGreaterThanOrEqual(Math.min(count, lines > 1 ? 45 : 36));
       expect(total).toBe(4 * count);
     }
+  });
+
+  it("numbers actions alike, so that text moved down says which address it goes to", () => {
+    const send = (to: string, body: string) => ({
+      slug: "GMAIL_SEND_EMAIL",
+      arguments: { recipient_email: to, subject: "Plan", body },
+    });
+    const detail = (...tools: object[]) => drawn("apps_execute", { tools }, { batch }).detail;
+    const [a, b] = ["a@example.test", "b@example.test"];
+    const first = "Gmail send email #1\nRecipient email: a@example.test\nSubject: Plan";
+    const second = "Gmail send email #2\nRecipient email: b@example.test\nSubject: Plan";
+    const one = detail(send(a, "1\n2"), send(b, ""));
+    const other = detail(send(a, ""), send(b, "1\n2"));
+    expect(one).toBe(`${first}\n\n${second}\n\nGmail send email #1\nBody: 1\n  2`);
+    expect(other).toBe(`${first}\n\n${second}\n\nGmail send email #2\nBody: 1\n  2`);
+    // Nothing is moved down, or no other action has the name.
+    expect(detail(send(a, "1"), send(b, "2"))).not.toContain("#");
+    expect(detail(send(a, "1\n2"), { slug: "NOTES_READ", arguments: { id: 1 } })).not.toContain(
+      "#",
+    );
+    // How often one runs stands with its number.
+    const twice = detail(send(a, "1\n2"), send(a, "1\n2"), send(b, ""));
+    expect(twice).toContain("Gmail send email #1 ×2\nRecipient email: a@example.test");
   });
 
   it("leaves room for long text where the card has named every action before", () => {
