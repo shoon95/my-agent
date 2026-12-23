@@ -1292,15 +1292,17 @@ model PersonMatch {
   fromDay     String
   days        Int
   minutes     Int
-  /// sent, offered, declined(고르지 않고 거절), withdrawn(골랐다가 거둠), cancelled(보낸 사람이 그만둠).
+  /// sent, offered, declined(고르지 않고 거절), withdrawn(골랐다가 거둠), cancelled(보낸 사람이 그만둠),
+  /// booked(보낸 사람이 하나를 눌러 두 달력에 넣음).
   status      String      @default("sent")
   /// 후보를 뽑은 횟수. 하나도 없던 것도 센다.
   round       Int         @default(0)
   /// 받은 사람에게 보인 후보.
   slots       DateTime[]
-  /// 받은 사람이 고른 시각. 이것만 보낸 사람에게 간다.
+  /// 받은 사람이 고른 시각. 이것만 보낸 사람에게 간다. booked면 잡은 시각 하나만 남는다.
   offered     DateTime[]
   sentAt      DateTime
+  /// booked면 약속이 끝나는 때.
   expiresAt   DateTime
 
   @@index([linkId])

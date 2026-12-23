@@ -53,9 +53,11 @@ const PersonMatchSchema = z.object({
   fromDay: z.iso.date(),
   days: z.int(),
   minutes: z.int(),
+  /** `booked`면 약속이 끝나는 때다. 그때까지 두 사람의 목록에 남는다. */
   expiresAt: IsoDate,
-  state: z.enum(["waiting", "offered", "closed"]),
-  /** 받은 사람이 고른 시각. `offered`가 아니면 비어 있다. */
+  /** `booked`는 두 달력에 넣었다는 뜻이다. 그 뒤 각자 지우거나 옮긴 것은 알리지 않는다. */
+  state: z.enum(["waiting", "offered", "booked", "closed"]),
+  /** `offered`면 받은 사람이 고른 시각, `booked`면 잡은 시각 하나다. 나머지는 비어 있다. */
   times: z.array(IsoDate),
 });
 export type PersonMatch = z.infer<typeof PersonMatchSchema>;
@@ -69,14 +71,18 @@ const MatchRequest = z.object({
 });
 export type MatchRequest = z.infer<typeof MatchRequest>;
 
-/** 맞추기를 거절하는 오류의 `code`. 모두 누른 사람 자신의 사정이고, 상대의 사정은 알리지 않는다. */
+/**
+ * 맞추기를 거절하는 오류의 `code`. 누른 사람 자신의 사정만 알린다. `MATCH_TIME_GONE`은 누구의 사정인지
+ * 가르지 않는다. 어느 한쪽과 겹치거나, 상대가 다시 골랐거나, 상대의 달력을 쓸 수 없을 때 모두 이것이다.
+ */
 export type MatchRefusal =
   | "MATCH_CALENDAR_OFF"
   | "MATCH_SHARED_SPACE"
   | "MATCH_TOO_MANY_ENTRIES"
   | "MATCH_ALREADY_SENT"
   | "MATCH_ALREADY_RECEIVED"
-  | "MATCH_DAILY_LIMIT";
+  | "MATCH_DAILY_LIMIT"
+  | "MATCH_TIME_GONE";
 
 const Code = z.object({ code: z.string().trim().min(1).max(200) });
 const Connection = z.object({ id: Id });
@@ -110,7 +116,15 @@ export const peopleRpc = {
       .input(z.object({ id: Id, round: z.literal([1, 2]) }))
       .output(z.object({ round: z.int(), times: z.array(IsoDate) })),
     offerMatch: oc.input(z.object({ id: Id, times: z.array(IsoDate).min(1).max(6) })).output(Ok),
-    /** 보낸 사람이면 취소, 받은 사람이면 거절이다. 거절한 것은 보낸 사람에게 알리지 않는다. */
+    /**
+     * 보낸 사람이 고른 시각 하나를 누르면 두 사람의 이 앱 달력에 한 건씩, 둘 다 되거나 둘 다 안 된다.
+     * 제목은 각자 상대에게 붙인 이름이다. 이미 잡은 시각을 다시 누르면 더 만들지 않고 성공으로 답한다.
+     */
+    confirmMatch: oc.input(z.object({ id: Id, time: IsoDate })).output(Ok),
+    /**
+     * 보낸 사람이면 취소, 받은 사람이면 거절이다. 거절한 것은 보낸 사람에게 알리지 않는다. 잡은 뒤에는 없는
+     * 요청과 같다.
+     */
     endMatch: oc.input(z.object({ id: Id })).output(Ok),
   },
 };
