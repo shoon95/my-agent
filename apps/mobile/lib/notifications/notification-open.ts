@@ -3,6 +3,7 @@ export type NotificationRoute =
       pathname: "/thread";
       params: {
         botId: string;
+        sideThreadId?: string;
         threadId?: string;
         spaceId?: string;
         name?: string;
@@ -27,7 +28,11 @@ export type ThreadSpaceRequest =
 
 export function threadRouteId(name: string, params: Record<string, unknown>): string | undefined {
   const ownerId = params.groupId ?? params.botId;
-  return typeof ownerId === "string" && ownerId ? JSON.stringify([name, ownerId]) : undefined;
+  // 곁가지는 봇의 본 대화와 다른 화면이다.
+  const side = typeof params.sideThreadId === "string" ? [params.sideThreadId] : [];
+  return typeof ownerId === "string" && ownerId
+    ? JSON.stringify([name, ownerId, ...side])
+    : undefined;
 }
 
 function singleRouteParam(value: string | string[] | undefined): string | undefined {
@@ -47,8 +52,8 @@ function notificationField(data: Record<string, unknown>, key: string): string |
 }
 
 /**
- * A bot and a group each have one thread. groupId wins when both are present
- * so a group run does not open that bot's direct chat.
+ * A bot and a group each have one thread, besides a bot's side chats. groupId wins when both are
+ * present so a group run does not open that bot's direct chat.
  */
 export function notificationOpenTarget(data: unknown): NotificationRoute | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
@@ -66,7 +71,9 @@ export function notificationOpenTarget(data: unknown): NotificationRoute | null 
   const groupId = notificationField(record, "groupId");
   if (groupId) return { pathname: "/group-thread", params: { groupId, ...shared } };
   const botId = notificationField(record, "botId");
-  if (botId) return { pathname: "/thread", params: { botId, ...shared } };
+  const sideThreadId = notificationField(record, "sideThreadId");
+  const side = sideThreadId ? { sideThreadId } : {};
+  if (botId) return { pathname: "/thread", params: { botId, ...side, ...shared } };
   return null;
 }
 
@@ -144,6 +151,7 @@ export function threadRouteSpaceOnFocus(input: ThreadRouteFocus): ThreadRouteFoc
 
 export type OpenedNotificationThread = {
   botId?: string;
+  sideThreadId?: string;
   groupId?: string;
   messageId?: string;
   spaceId?: string;
@@ -170,6 +178,7 @@ export function notifyNotificationThreadOpened(target: NotificationRoute): void 
         }
       : {
           botId: target.params.botId,
+          sideThreadId: target.params.sideThreadId,
           ...(target.params.messageId ? { messageId: target.params.messageId } : {}),
         };
   if (target.params.spaceId) opened.spaceId = target.params.spaceId;

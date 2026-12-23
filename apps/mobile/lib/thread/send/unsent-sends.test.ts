@@ -1,5 +1,6 @@
 import { MODEL_REQUIRED_SEND_ERROR } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
+import { setStringAsync } from "expo-clipboard";
 import { router } from "expo-router";
 import { Alert } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,6 +32,7 @@ vi.mock("../../artifacts/artifact-cache-session", () => ({
   artifactCacheSession: async () => "ns-a",
 }));
 vi.mock("../../api/verified-scope", () => ({}));
+vi.mock("expo-clipboard", () => ({ setStringAsync: vi.fn() }));
 vi.mock("./outbox-disk", () => ({ outboxDisk: {}, hasSavedUnsentSends: vi.fn(() => false) }));
 vi.mock("../../api/session", () => ({
   currentReadySessionGeneration: () => session.ready,
@@ -81,6 +83,15 @@ describe("notDelivered", () => {
     expect(router.push).not.toHaveBeenCalled();
     buttons![1]!.onPress!();
     expect(router.push).toHaveBeenCalledWith("/(settings)/models");
+  });
+  it("shows the text of a chat that ended while its screen was gone, with a way to copy it", async () => {
+    notDelivered(attempt("This chat is gone."), "first\n\nsecond");
+    const [title, message, buttons] = vi.mocked(Alert.alert).mock.calls[0]!;
+    expect(title).toBe("Failed to send message");
+    expect(message).toBe("This chat is gone.\n\nfirst\n\nsecond");
+    expect(buttons!.map((button) => button.text)).toEqual(["Cancel", "Copy"]);
+    await buttons![1]!.onPress!();
+    expect(setStringAsync).toHaveBeenCalledWith("first\n\nsecond");
   });
   it("keeps the existing alert for unrelated errors", () => {
     notDelivered(attempt("Rejected"));

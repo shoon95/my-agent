@@ -113,6 +113,21 @@ describe("Android mobile platform contract", () => {
     expect(service).toContain("run?.threadId?.hashCode() ?: 0");
   });
 
+  it("곁가지의 알림 링크에는 그 대화의 id가 있고, 옛 서버의 알림이면 넣지 않는다", () => {
+    const push = readFileSync(
+      resolve(
+        mobileRoot,
+        "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications/SenderPush.kt",
+      ),
+      "utf8",
+    );
+    expect(push).toContain('val sideThreadId = data.optString("sideThreadId")');
+    expect(push).toMatch(
+      /if \(sideThreadId\.isNotBlank\(\)\) "&sideThreadId=\$\{Uri\.encode\(sideThreadId\)\}" else ""/,
+    );
+    expect(push).toMatch(/&threadId=\$\{Uri\.encode\(threadId\)\}\$sideParam\$messageParam/);
+  });
+
   it("shows live updates only for working runs and ties the pill to a real bot", () => {
     const service = readFileSync(
       resolve(

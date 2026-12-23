@@ -81,8 +81,11 @@ import {
   useIncomingShareImport,
   useThreadAttachments,
 } from "../../lib/thread/send/thread-attachments";
-import { useThreadFeedback } from "../../lib/thread/send/thread-feedback";
+import { saveUnsentSends, useThreadFeedback } from "../../lib/thread/send/thread-feedback";
 import { useThreadSend } from "../../lib/thread/send/thread-send";
+import { useSideChatEnd } from "../../lib/thread/side-chat-end";
+import { shownSideChatKind } from "../../lib/thread/side-chat-kind";
+import { useSideChatWatch } from "../../lib/thread/side-chat-watch";
 import { useThreadBots } from "../../lib/thread/thread-bots";
 import { useThreadFocus } from "../../lib/thread/thread-focus";
 import { useThreadSnapshot } from "../../lib/thread/thread-history";
@@ -109,6 +112,7 @@ import { createThreadHeaderStyles } from "./header/thread-header-styles";
 import { QuoteSheet } from "./quote-sheet";
 import { SelectionBar } from "./selection-bar";
 import { useSideChats } from "./side-chats";
+import { EndedSideChat, useTemporaryChat } from "./temporary-chat";
 import { useThreadCart } from "./thread-cart";
 import { ThreadCartContext } from "./thread-cart-context";
 import { ThreadComposerDock } from "./thread-composer-dock";
@@ -120,6 +124,7 @@ import { ThreadMessageList } from "./thread-message-list";
 import { useThreadPins } from "./thread-pins";
 import { useLatestRowActions, useThreadRows } from "./thread-rows";
 import { useThreadRunError } from "./thread-run-error";
+import { ThreadWebRequests } from "./thread-web-requests";
 
 function isActiveStatus(status: string | undefined): boolean {
   return isRunWorking(status) || isRunWaitingOnUser(status);
@@ -127,11 +132,20 @@ function isActiveStatus(status: string | undefined): boolean {
 
 const noAgentSkills: AgentSkillCatalogEntry[] = [];
 
+/** 끝난 임시 대화는 대화 화면을 통째로 내린다. 나눈 말과 그 말을 든 상태가 함께 사라진다. */
+export function Thread(props: { sessionEpoch: number; userId: string }) {
+  const { t } = useLingui();
+  const { sideThreadId } = useLocalSearchParams<{ sideThreadId?: string }>();
+  const end = useSideChatEnd(sideThreadId);
+  if (!sideThreadId || !end) return <OpenThread {...props} />;
+  return <EndedSideChat id={sideThreadId} userId={props.userId} unknownTitle={t`Side chat`} />;
+}
+
 /**
  * The chat screen. Hook order is effect order: the snapshot, scroll, sync and send hooks run their
  * effects at the positions the screen ran them before they were split out.
  */
-export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId: string }) {
+function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: string }) {
   useChatOnScreen();
   const tokens = mobileTokens();
   const styles = useThemedStyles(createThreadHeaderStyles);
@@ -206,6 +220,12 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const uploadConfig = useScreenQuery(rpcQuery("me")).data;
   const history = useThreadSnapshot(uploadConfig?.chatPreferences?.streamReplies);
   const { snap, composingBots, showingSaved } = history;
+  const sideKind = sideThreadId ? shownSideChatKind(sideThreadId, snap) : "ordinary";
+  // 종류를 아직 모르는 곁가지도 임시 대화로 다룬다: 폰에 적지 않고 말을 밖으로 보내지 않는다.
+  const temporary = sideKind !== "ordinary";
+  useEffect(() => {
+    if (sideThreadId && !temporary) saveUnsentSends();
+  }, [sideThreadId, temporary]);
   // Highest sequence actually rendered. The read ack is capped here so a cached snapshot cannot
   // acknowledge messages the user has not seen (#8449). While a search/pinned window is open the
   // backing snapshot still retains the live tail, which the list hides behind newerCursor; use the
@@ -291,10 +311,17 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const shownThreadIdRef = useRef(shownThreadId);
   shownThreadIdRef.current = shownThreadId;
   const draftScope = useMemo(
-    () => composerDraftScope(userId, botId, groupId, shownThreadId),
-    [userId, botId, groupId, shownThreadId],
+    () => composerDraftScope(userId, botId, groupId, shownThreadId, sideThreadId),
+    // 보통 곁가지로 확인되면 새 값이 되어, 메모리에만 두었던 글을 적는다.
+    [userId, botId, groupId, shownThreadId, sideThreadId, sideKind],
   );
-  const attachments = useThreadAttachments({ botId, groupId, readOnly, uploadConfig, draftScope });
+  const attachments = useThreadAttachments({
+    botId,
+    groupId,
+    readOnly: readOnly || temporary,
+    uploadConfig,
+    draftScope,
+  });
   const echoed = useMemo(
     () =>
       snap && (snap.groupId ?? snap.botId) === threadKey
@@ -399,7 +426,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const workingGroupBots = activeGroupBots.filter((bot) => isRunWorking(bot.status));
 
   const speakFinishedReplyRef = useAutoSpeakReply({
-    botId,
+    botId: temporary ? undefined : botId,
+    sideThreadId,
     inGroup,
     currentBot,
     snap,
@@ -461,6 +489,10 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     markReadIfVisible,
   });
 
+  const temporaryId = temporary ? sideThreadId : undefined;
+  const temporaryChat = useTemporaryChat(temporaryId);
+  useSideChatWatch(temporaryId, snap?.temporaryUntil, refresh);
+
   const paging = useThreadPaging({
     sideThreadId,
     history,
@@ -506,7 +538,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   useIncomingShareImport({
     attachments,
     focused,
-    readOnly,
+    // 이 대화가 받지 않은 공유는 그대로 남아, 봇의 본 대화를 열 때 들어간다.
+    readOnly: readOnly || temporary,
     threadKey,
     uploadConfig,
   });
@@ -526,13 +559,14 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const speak = useSpeakMessages({
     visibleMessages,
     botId,
+    sideThreadId,
     members: snap?.members,
     displayName,
     mentionBots,
   });
 
   const { startVoiceCall, openBotChat } = useThreadVoiceCall({
-    botId,
+    botId: temporary ? undefined : botId,
     readOnly,
     displayName,
     mentionBots,
@@ -681,6 +715,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     pinnedIds: pins.ids,
     botId,
     sideThreadId,
+    temporary,
     groupId,
     inGroup,
     readOnly,
@@ -764,14 +799,15 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     />
   );
 
-  return (
+  const screen = (
     <ThreadCartContext value={cart.context}>
       <Animated.View style={[{ flex: 1, backgroundColor: tokens.background }, keyboardPadding]}>
         <Stack.Screen
           options={
-            sideThreadId
+            temporaryChat.headerOptions ??
+            (sideThreadId
               ? { title: t`Side chat`, headerRight: () => null, headerBackVisible: true }
-              : headerOptions
+              : headerOptions)
           }
         />
         {/* The keyboard's padding shrinks this, so the floating composer rides above it. */}
@@ -884,9 +920,15 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
               }))}
               attachmentIds={attachments.draftIds}
               botId={sideThreadId ? undefined : botId}
+              sideThreadId={sideThreadId}
+              temporary={temporary}
               onCall={call !== null}
               // Until the bot's chat is known, a send could land in a chat a mode switch replaced.
-              sending={attachments.shareImporting || Boolean(botId && !shownThreadId)}
+              sending={
+                attachments.shareImporting ||
+                Boolean(botId && !shownThreadId) ||
+                temporaryChat.closing
+              }
               styles={styles}
               attachActions={attachments.attachActions}
               attachFrom={attachments.attachFrom}
@@ -923,4 +965,5 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
       </Animated.View>
     </ThreadCartContext>
   );
+  return <ThreadWebRequests blocked={temporary}>{screen}</ThreadWebRequests>;
 }

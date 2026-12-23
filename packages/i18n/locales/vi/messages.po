@@ -1308,6 +1308,10 @@ msgstr "Liên kết từ trợ lý có thể dẫn đến nơi khác với nhữ
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "Một mô hình tự duyệt các hành động thường lệ và hỏi bạn phần còn lại."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "Số dùng chung toàn quốc như số này có thể không kết nối được từ nước ngoài."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "Sản phẩm có hàng lại hoặc giá"
@@ -2088,6 +2092,11 @@ msgstr "Cho phép truy cập"
 msgid "Allow all current and future tools"
 msgstr "Cho phép mọi công cụ hiện tại và sau này"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "Lưu trữ trợ lý “{0}” mà không xoá?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Cho phép nhấp chuột và nhập phím."
@@ -2178,6 +2187,10 @@ msgstr "Cho phép Rakazo dùng Nhận dạng giọng nói và micro trong Cài �
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Gửi thư đến “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "Chia sẻ ảnh chụp toàn bộ màn hình máy tính của trợ lý trong hội thoại này?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3467,6 +3480,10 @@ msgstr "Cuộc gọi"
 msgid "Calls need transcription"
 msgstr "Cuộc gọi cần phiên âm"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "Đây là cuộc gọi đến Hàn Quốc. Có thể áp dụng cước quốc tế."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Cuộc gọi, đọc chính tả và đọc to câu trả lời."
@@ -3596,6 +3613,7 @@ msgstr "Không đọc được ảnh"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -5045,6 +5063,7 @@ msgstr "Đã sao chép, mở lại"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6208,6 +6227,7 @@ msgid "Could not reject this bot"
 msgstr "Không từ chối được trợ lý này"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -7536,6 +7556,7 @@ msgstr "Phạm vi mặc định"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7755,6 +7776,7 @@ msgid "deleted"
 msgstr "đã xoá"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7775,6 +7797,10 @@ msgstr "Trợ lý đã xoá"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Đã xoá tác vụ định kỳ \"{name}\""
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Không thể hoàn tác việc xoá hội thoại này. Nội dung đã gửi tới mô hình của bot và các dịch vụ web có thể vẫn được lưu ở đó theo quy định riêng của họ. Bản sao lưu máy chủ giữ hội thoại cho đến khi bản sao lưu đó bị xoá. Mức sử dụng và tên các công cụ đã dùng được giữ lại mà không có nội dung hội thoại."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -17536,6 +17562,10 @@ msgstr "Hãy báo cho tôi khi giá của sản phẩm trong danh sách bằng h
 msgid "Template"
 msgstr "Mẫu"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Hội thoại tạm thời"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Điều khoản"
@@ -17976,6 +18006,10 @@ msgstr "Không thể hoàn tác."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Không thể hoàn tác."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Hội thoại này đã bị xoá hoặc không còn khả dụng."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -18764,6 +18798,15 @@ msgstr "Gõ {name} để xác nhận"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "Nhập yêu cầu"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "Nhập nội dung này tại “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "Nhập nội dung này trên trang này?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

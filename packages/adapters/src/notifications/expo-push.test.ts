@@ -242,6 +242,8 @@ describe("expo push", () => {
       threadId: "thread-1",
       deliveryId: "delivery-2",
     });
+    const side = { ...pushMessage, threadId: "side-1", sideThreadId: "side-1" };
+    expect(expoPushData(side, "", "delivery-3")).toMatchObject({ sideThreadId: "side-1" });
   });
 
   it("does not deliver a token whose session row is gone, and leaves it to be retargeted", async () => {

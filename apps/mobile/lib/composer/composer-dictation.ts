@@ -43,10 +43,12 @@ type Session = {
  */
 export function useComposerDictation({
   disabled,
+  sideThreadId,
   onWords,
 }: {
   /** Something else owns the microphone, such as a call. */
   disabled: boolean;
+  sideThreadId?: string;
   /**
    * The words heard so far: called live on-device, and once with `final` after a provider
    * transcribes, so those words are kept even if the box changed while recording.
@@ -198,7 +200,9 @@ export function useComposerDictation({
       );
       let text = "";
       try {
-        text = clip ? await transcribeClip(clip, deadline.signal, requestContext) : "";
+        text = clip
+          ? await transcribeClip(clip, deadline.signal, requestContext, { threadId: sideThreadId })
+          : "";
       } catch (error) {
         // A stall surfaces as the deadline's own message; a cancel stays a cancel.
         throw deadline.signal.aborted && !mine.cancel.signal.aborted

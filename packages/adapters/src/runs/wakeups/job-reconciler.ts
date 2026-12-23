@@ -135,6 +135,7 @@ export function createJobReconciler(
     reconcileChatHistoryRetention?: () => Promise<void>;
     reconcileNativeCalendarRetention?: () => Promise<void>;
     reconcileRoutineItemRetention?: () => Promise<void>;
+    reconcileTemporaryChats?: () => Promise<void>;
     reconcileHomeCache?: () => Promise<void>;
     reconcileHomeStorage?: () => Promise<void>;
     reconcileIdleComputers?: () => Promise<void>;
@@ -186,6 +187,7 @@ export function createJobReconciler(
     deps.reconcileChatHistoryRetention,
     deps.reconcileNativeCalendarRetention,
     deps.reconcileRoutineItemRetention,
+    deps.reconcileTemporaryChats,
     deps.reconcileHomeStorage,
     deps.reconcileIdleComputers,
     deps.reconcilePhoneCallWakes,

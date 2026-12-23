@@ -84,10 +84,12 @@ const twoAttachments = { maxAttachmentsPerMessage: 2 };
 function ImportProbe({
   botId,
   focused = true,
+  readOnly = false,
   uploadConfig = defaultUploadConfig,
 }: {
   botId: string;
   focused?: boolean;
+  readOnly?: boolean;
   uploadConfig?: { maxAttachmentsPerMessage?: number };
 }) {
   attachments = useThreadAttachments({
@@ -99,7 +101,7 @@ function ImportProbe({
   useIncomingShareImport({
     attachments,
     focused,
-    readOnly: false,
+    readOnly,
     threadKey: botId,
     uploadConfig,
   });
@@ -202,6 +204,28 @@ it("keeps a chat's unsent attachments when the chat is left and reopened", () =>
   unmount();
   mount(<Probe botId="bot-a" draftScope={{ ...scope, userId: "user-2" }} />);
   expect(attachments.activePendingAttachments).toEqual([]);
+});
+
+it("받지 않는 대화를 지나온 공유 파일은 사라지지 않고, 그 봇의 본 대화에 들어간다", async () => {
+  const share = {
+    text: "",
+    files: [{ uri: "file:///a1.txt", name: "a1.txt", mimeType: "text/plain" }],
+    arrivedAt: Date.now(),
+    generation: 1,
+  };
+  vi.mocked(takeIncomingShare).mockClear().mockReturnValueOnce(share);
+  vi.mocked(readSharedFiles).mockResolvedValueOnce({
+    attachments: [attachment("a1", "bot-temporary")],
+    skipped: [],
+    failedFiles: [],
+    sources: [share.files[0]!.uri],
+  });
+  mount(<ImportProbe botId="bot-temporary" readOnly />);
+  expect(takeIncomingShare).not.toHaveBeenCalled();
+  unmount();
+  mount(<ImportProbe botId="bot-temporary" />);
+  await act(async () => {});
+  expect(attachments.activePendingAttachments.map((item) => item.id)).toEqual(["a1"]);
 });
 
 it("keeps the iOS share copy until its attachment is sent or removed", async () => {

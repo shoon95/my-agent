@@ -24,6 +24,8 @@ export interface NotificationMessage {
   runId?: string;
   /** Group chat that owns threadId, so a tap does not open the bot's direct thread. */
   groupId?: string;
+  /** threadId가 곁가지(임시 대화 포함)일 때 그 id. 누르면 봇의 본 대화가 아니라 그 대화를 연다. */
+  sideThreadId?: string;
   /** The team-chat page where the recipient can answer a question. */
   externalConversationId?: string;
   /** Unread chats to show on the app icon, when the sender knows them. */

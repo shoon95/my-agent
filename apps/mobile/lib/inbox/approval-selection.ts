@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/core/macro";
 import { usePickedApprovals } from "@rakazo/chat-ui/hooks";
 import type { PendingApproval, WaitingApproval } from "@rakazo/contracts";
-import { truncatePlainText } from "@rakazo/core";
+import { previewLine, truncatePlainText } from "@rakazo/core";
 import { leftOutReason, leftOutReasons } from "@rakazo/i18n/approval-action";
 import { wordAsk } from "@rakazo/i18n/approval-card";
 import { useFocusEffect } from "expo-router";
@@ -27,8 +27,8 @@ export function answerLabel(answer: Answer): string {
   return askActionLabel({ id: answer, label: "" }, { approval: true });
 }
 
-/** Which bot asks to do what, then each part of what its card shows on a marked line of its own. */
-export function approvalText({ bot, message }: PendingApproval): string {
+/** Which bot asks where to do what, then each part of what its card shows on a marked line of its own. */
+export function approvalText({ bot, chat, message }: PendingApproval): string {
   const [ask] = message.blocks;
   if (ask?.kind !== "ask") return bot.name;
   const card = wordAsk(ask, dateLocaleForUi());
@@ -37,7 +37,10 @@ export function approvalText({ bot, message }: PendingApproval): string {
   const parts = [...(card.detail ?? "").split(/\n(?!\s)/), draft.to, draft.subject, draft.body];
   const shown = parts.map((part) => oneLine(part ?? "")).filter(Boolean);
   // Only the first line has no mark, so a bot's name cannot open with one.
-  const asks = oneLine(`${bot.name}: ${plainAskTitle(card.text ?? "")}`).replace(/^[•\s]+/, "");
+  const names = chat.kind !== "bot" && chat.name ? `${bot.name}, ${chat.name}` : bot.name;
+  // A direction mark in a name would turn the question after it around.
+  const who = previewLine(oneLine(names));
+  const asks = oneLine(`${who}: ${plainAskTitle(card.text ?? "")}`).replace(/^[•\s]+/, "");
   return [asks, ...shown.map((part) => `• ${part}`)].join("\n");
 }
 

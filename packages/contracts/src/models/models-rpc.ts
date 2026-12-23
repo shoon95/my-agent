@@ -326,6 +326,8 @@ export const modelsRpc = {
           text: z.string().max(20000),
           voiceId: z.string().max(120).optional(),
           botId: Id.optional(),
+          /** 이 글이 나온 대화. 임시 대화의 글은 요약 모델과 음성 회사에 보내지 않고 거절한다. */
+          threadId: Id.optional(),
           scope: SettingsScopeSchema.optional(),
         }),
       )

@@ -66,10 +66,8 @@ export function placeCallCardSummary(
   return {
     title: say("call", nameInTitle(shown(input.name), secrets), displayPhoneNumber(input.to)),
     lines: [
-      ...(isKoreanNumber(input.to) ? ["Calls South Korea. International rates may apply."] : []),
-      ...(isKoreanNationwideNumber(input.to)
-        ? ["A nationwide number like this one may not connect from abroad."]
-        : []),
+      ...(isKoreanNumber(input.to) ? [say("callsKorea")] : []),
+      ...(isKoreanNationwideNumber(input.to) ? [say("nationwide")] : []),
       cardText([], [{ rows }], MAX_APPROVAL_DETAIL_LENGTH),
       say("saysAi"),
       say("hangsUp", String(maxCallMinutes)),

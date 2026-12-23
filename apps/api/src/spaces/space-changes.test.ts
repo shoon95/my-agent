@@ -135,6 +135,32 @@ describe("notifications.subscribe space change signals", () => {
     },
   );
 
+  it.each([
+    [actor.spaceId, "runs"],
+    [accountPreferencesChangesScope(actor.userId), "sideChats"],
+  ] as const)(
+    "passes on a temporary chat signal only from the account's own topic: %s",
+    async (topic, first) => {
+      const controller = new AbortController();
+      const followSpaceChanges = vi.fn(async function* (scope: string) {
+        if (scope === topic) yield* ["sideChats", "runs"] as const;
+      });
+      const client = createRouterClient(
+        createRouter({
+          prisma: { space: unpausedSpace },
+          events: { followChatAlerts, followSpaceChanges },
+        } as unknown as RouterDeps),
+        { context: { actor, signal: controller.signal } },
+      );
+      try {
+        const iterator = (await client.notifications.subscribe())[Symbol.asyncIterator]();
+        expect((await iterator.next()).value).toEqual({ type: first });
+      } finally {
+        controller.abort();
+      }
+    },
+  );
+
   it("ends the stream half a minute after space change signals fail", async () => {
     vi.useFakeTimers();
     const controller = new AbortController();

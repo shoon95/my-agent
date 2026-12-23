@@ -70,7 +70,7 @@ Mac의 **[서버 회의 분석 연결.command](서버%20회의%20분석%20연결
 ## 배포와 격리
 
 - 초기 계정 설정이 끝나면 일반 가입과 최초 계정 설정을 끈다. 기본값에서는 최초 소유자만 개인 비서를 연다. 코어에서 검증한 세션의 계정으로만 개인 비서를 선택한다. 서버 관리자가 초대한 계정은 아래 절차로 각자 개인 비서를 쓸 수 있다. 공개 HTTPS 주소는 로그인한 본체로만 연결한다. 개인 웹과 워커 소켓은 공개하지 않는다.
-- `ops/prepare-core.py`는 초기 설치용이다. 기존 설정이나 비밀번호를 덮어쓰지 않는다. 앱과 같은 릴리스의 컴퓨터 이미지를 사용하고 [원본에서 제공하는 사설망 접근 차단](../docs/self-host-docker-computers.md)을 적용한 다음 본체의 설치 디렉터리에서 `python3 enable-computers.py <호스트명> <컴퓨터 이미지@sha256> <본체 이미지@sha256>`를 실행한다. 관리자 서비스인 supervisor만 Docker 소켓을 사용한다. 이 서비스는 호스트 Docker를 관리할 권한이 있으므로 검증한 이미지만 실행한다. 봇 컨테이너에 호스트 디렉터리를 추가하지 않는다.
+- `ops/prepare-core.py`는 초기 설치용이다. 기존 설정이나 비밀번호를 덮어쓰지 않는다. [원본에서 제공하는 사설망 접근 차단](../docs/self-host-docker-computers.md)을 적용한 다음 [우리 코드로 만든 이미지](#본체를-우리-코드로-설치하기)를 설치한다. `ops/enable-computers.py`는 이 저장소의 `ops/build-core.sh`가 만든 이미지 ID와 원본 프로젝트의 다이제스트만 받는다. 관리자 서비스인 supervisor만 Docker 소켓을 사용한다. 이 서비스는 호스트 Docker를 관리할 권한이 있으므로 검증한 이미지만 실행한다. 봇 컨테이너에 호스트 디렉터리를 추가하지 않는다.
 - 개인 비서 서비스가 `AGENT_PUBLIC_HOST`를 설정하면 인증된 본체 전용으로 루프백 18498을 사용한다. HTTPS 프록시는 호스트를 보존하고 서버와 암호화된 전용 연결을 사용한다. 서버의 `release/Agent.apk`에 서명한 파일을 두고 최종 해시를 대조한다. 원격 화면의 격리 정책과 WebSocket 업그레이드를 유지한다.
 - Android 개인 빌드는 `MOA_PERSONAL=1`, `EXPO_PUBLIC_MOA=1`, `EXPO_PUBLIC_API_URL`의 공개 HTTPS 주소와 `RAKAZO_IOS_BUNDLE_ID`의 고유 앱 ID를 사용한다. 배포 키와 비밀번호는 저장소 밖에 보관하고 업데이트에 같은 키를 사용한다. 이 빌드에서 Expo 원격 업데이트는 비활성화된다.
 
@@ -128,7 +128,7 @@ python3 -B tests/media.py
 
 1. 서비스 전용 Google Cloud 프로젝트에 Gmail, Calendar, Drive의 API와 각 MCP API를 활성화한다. 외부 테스트로 설정하고 사용할 계정만 목록에 추가한다. 웹 애플리케이션의 리디렉션 URI는 HTTPS 서비스 주소 뒤에 `/mcp/oauth/callback`을 붙인 하나만 사용한다.
 2. 동의 화면에 서비스별로 `gmail.readonly`, `gmail.compose`, `calendar.calendarlist.readonly`, `calendar.events`, `drive.readonly`, `drive.file`을 선언한다. Gmail은 읽기·초안 작성·전송, 캘린더는 목록 확인·일정 변경, Drive는 읽기·앱에서 사용하는 파일 관리가 가능하다. Google 테스트 상태에서 갱신 토큰은 [7일 후 만료된다](https://developers.google.com/identity/protocols/oauth2#expiration).
-3. 전용 클라이언트 JSON은 비공개 파일로 보관한다. 최초 설치 시 코어 Compose 디렉터리에서 `python3 /path/to/configure-workspace.py < /private/path/client.json`을 실행한다. 기존 기본 클라이언트가 있으면 이 도구는 중단한다. 환경 파일과 기존 이미지 정보를 백업하고, `ops/Core.Dockerfile`로 빌드한 동일한 이미지를 API와 워커에 적용한다. 고정된 원본의 구조가 달라지면 빌드가 실패하므로 업그레이드 전에 권한 목록과 모바일 복귀 경로를 다시 검증한다.
+3. 전용 클라이언트 JSON은 비공개 파일로 보관한다. 최초 설치 시 코어 Compose 디렉터리에서 `python3 /path/to/configure-workspace.py < /private/path/client.json`을 실행한다. 기존 기본 클라이언트가 있으면 이 도구는 중단한다. 설정을 적용하려면 API와 워커를 다시 만든다. 권한은 [본체 설치 스크립트](#본체를-우리-코드로-설치하기)가 켜는 `MCP_OAUTH_GOOGLE_NARROW_SCOPES`로 줄인다.
 4. 앱에서 **연결**을 열고 사용할 서비스를 선택해 Google 화면에서 동의한다. 기존 대화의 연결 카드를 사용하면 해당 대화에서 작업을 이어갈 수 있다. 동의 전에는 실제 데이터를 조회할 수 없다. 공개 서비스 전환에는 [Google의 인증 요건](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification)을 확인한다.
 
 ## 개인 비서 17
@@ -149,12 +149,120 @@ python3 -B tests/media.py
 
 코어의 공개 가입은 닫아 둔다. 신뢰할 수 있는 초대 계정에 개인 공간을 만든 뒤 관리자가 검증한 계정 UUID들을 서버의 `AGENT_HOME/assistant-members.json`에 JSON 배열로 기록하고 개인 비서 서비스를 재시작한다. 소유자는 목록에서 제외한다. 소유자 저장소는 `data/personal.sqlite`로 유지한다. 추가 계정은 `data/members/<UUID>/` 아래에 각각 DB와 자료를 만든다. 목록에서 제외하고 재시작하면 접근을 차단하고 자료는 보존한다. 추가 계정은 소유자 전용 Mac 키체인과 설치 링크 발급을 사용할 수 없다. 서버의 모델 구독과 녹화 인프라를 함께 사용하므로 공개 서비스로 열기 전에는 개별 사용량과 자격 증명 정책을 따로 검토한다.
 
-코어와 개인 비서 디렉터리는 각각 `rakazo-core`, `rakazo-personal` 이름으로 같은 부모 아래 둔다. 개인 비서의 `dist`와 `ops/{meeting,worker,inbox}.py`, 네이버 화면을 다루는 고정 코드 `ops/naver-page.mjs`를 함께 배포한다. `ops/Core.Dockerfile`로 빌드한 워커에만 `../rakazo-personal/assistant-link:/run/private-assistant:ro`를 마운트한다. 해당 소켓은 개인 비서 서비스의 사용자와 워커 UID가 일치해야 한다. 개인 비서 프로세스는 코어의 읽기 전용 조회에 Docker Compose를 사용한다. 업스트림 버전이 달라지면 빌드 검사와 개인·그룹·공유 공간 격리 테스트를 다시 실행한다.
+코어와 개인 비서 디렉터리는 각각 `rakazo-core`, `rakazo-personal` 이름으로 같은 부모 아래 둔다. 개인 비서의 `dist`와 `ops/{meeting,worker,inbox}.py`, 네이버 화면을 다루는 고정 코드 `ops/naver-page.mjs`를 함께 배포한다. **본체를 새 이미지로 바꾼 다음에 배포한다**([순서와 이유](#본체를-우리-코드로-설치하기)). 본체 설치 스크립트가 API와 워커에 `../rakazo-personal/assistant-link:/run/private-assistant:ro`를 마운트한다. 소켓은 만든 사용자만 열 수 있어 개인 비서 서비스의 사용자 번호가 본체와 같은 1000이어야 한다. 다르면 설치 스크립트가 바꾸기 전에 멈춘다. 개인 비서 프로세스는 코어의 읽기 전용 조회에 Docker Compose를 사용한다. 업스트림 버전이 달라지면 빌드 검사와 개인·그룹·공유 공간 격리 테스트를 다시 실행한다.
 
-`ops/Core.Dockerfile`이 완성된 원본 이미지에 바꿔 넣는 것은 이 저장소의 본체 소스에도 있다. 이 소스로 만든 이미지에는 `Core.Dockerfile`을 쓰지 않고 아래 값으로 켠다. 값이 없으면 원본과 같이 동작한다.
+`ops/Core.Dockerfile`이 완성된 원본 이미지에 바꿔 넣는 것은 이 저장소의 본체 소스에도 있다. 이 소스로 만든 이미지에는 `Core.Dockerfile`을 쓰지 않고 아래 값으로 켠다. 앞의 둘은 `enable-computers.py`가, 마지막은 `build-core.sh`가 넣는다. 값이 없으면 원본과 같이 동작한다.
 
 | 값 | 쓰는 곳 | 하는 일 |
 | --- | --- | --- |
 | `PERSONAL_ASSISTANT_SOCKET=/run/private-assistant/context.sock` | API와 워커 | 본인이 내 비서와 나누는 개인 대화를 시작할 때 이 소켓에서 참고 자료를 받는다. 자료는 그 차례에만 쓰고, 그 차례가 대화에 남긴 글의 기록에는 바깥 글을 읽었다는 사실만 남긴다. 승인이나 모델 한도를 기다리거나 배포로 멈추면 이어서 끝낼 때까지 보관하고, 끝나면 지운다. 대화는 요청을 받은 API에서 바로 실행되므로 `assistant-link` 마운트도 API와 워커에 모두 넣는다. 개인 비서가 꺼졌거나 4.5초 안에 답하지 않으면 자료 없이 대화한다. |
 | `MCP_OAUTH_GOOGLE_NARROW_SCOPES=true` | API와 워커 | Gmail, Calendar, Drive마다 위에 적은 권한만 요청한다. |
 | `EXPO_PUBLIC_MOA=1` | 웹을 빌드할 때 | 화면과 설치한 웹 앱의 이름을 모아로 보여 준다. 주소, 크레딧과 Cloud 이름은 그대로다. |
+
+## 본체를 우리 코드로 설치하기
+
+`apps/`, `packages/`, `infra/sandboxes/`의 변경은 merge만으로 집 서버에 들어가지 않는다. 집 서버에서 이미지를 만들어 아래 순서로 설치한다. 서버에서 만들면 CPU 종류가 맞고, 이미지를 옮기거나 보관함에 올릴 일이 없다.
+
+**본체를 먼저 바꾸고 `personal/`을 나중에 배포한다.** 옛 본체 이미지는 실행 번호 모양이 달라 새 개인 비서에게서만 자료를 받는다. `personal/`만 먼저 바꾸면 메일 같은 자료가 "바깥에서 온 글"이라는 표시 없이 대화에 들어가고, 그 뒤의 동작이 심사를 건너뛸 수 있다. 되돌릴 때는 순서가 반대다.
+
+### 1. 만들기
+
+디스크 20GB와 메모리 4GB가 비어 있어야 한다. 그중 3GB는 `/tmp`에 필요하다. `df -h /tmp`로 보고 모자라면 마지막 줄 앞에 `TMPDIR=<넓은 폴더>`를 붙인다. 메모리를 더 쓰게 하려면 `BUILD_MEMORY=6g`를 붙인다.
+
+```sh
+cd <이 저장소를 복제한 폴더>
+git fetch origin main
+git switch --detach origin/main
+personal/ops/build-core.sh
+```
+
+- 이미지, 만드는 스크립트, 설치 스크립트는 모두 같은 커밋이어야 한다. 폴더의 스크립트가 다르면 만들기 전에 멈추고 할 일을 알려 준다. 설치가 끝날 때까지 이 폴더를 다른 커밋으로 옮기지 않는다.
+- 커밋된 파일만 재료로 쓰고, 실행 중인 서비스는 바꾸지 않는다.
+- 끝에 나오는 `python3 …` 줄이 설치 명령이다. 적어 둔다.
+
+### 2. 확인
+
+본체 설치 폴더에서 DB에 적용된 변경과 이미지에 든 변경을 비교한다. DB는 읽기만 한다.
+
+```sh
+cd ~/.local/share/rakazo-core
+app=<본체 이미지 sha256:…, 설치 명령의 맨 끝>
+docker compose exec -T postgres psql -X -U rakazo -d rakazo -Atc "SELECT checksum || '  ' || migration_name || '/migration.sql' FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name COLLATE \"C\"" > db.txt &&
+  docker run --rm --network none --workdir /app/packages/db/prisma/migrations --entrypoint sh "$app" -c 'LC_ALL=C; sha256sum */migration.sql' > image.txt &&
+  diff db.txt image.txt && echo 같음
+```
+
+- `같음`: DB는 바뀌지 않는다. 고정한 원본 v0.38.0과 이 저장소의 목록 481개는 이름, 순서, 내용이 같다.
+- `>`로 시작하는 줄만 나온다: 새로 적용될 변경이다. 설치할 때 자동으로 적용된다.
+- `<`로 시작하는 줄이 있다: 이미지가 모르는 변경이 DB에 있거나 내용이 다르다. 설치하지 않고 원인을 찾는다.
+- 오류만 나온다: 비교하지 못했다. 오류를 고치고 다시 한다.
+
+### 3. 백업
+
+```sh
+umask 077
+backup="core-$(date +%Y%m%d-%H%M%S).dump"
+docker compose exec -T postgres pg_dump -U rakazo -Fc rakazo > "$backup" &&
+  docker compose exec -T postgres pg_restore -f /dev/null < "$backup" && echo "백업 확인"
+```
+
+`백업 확인`이 나와야 끝까지 읽히는 백업이다. 나오지 않으면 설치하지 않는다. 첨부와 봇 컴퓨터의 파일은 설치가 바꾸지 않는다.
+
+### 4. 설치
+
+같은 폴더에서 1번에 적어 둔 명령을 실행한다. `<호스트명>`은 폰 앱이 접속하는 주소에서 `https://`를 뺀 것이다. `grep '^RAKAZO_ALLOWED_HOSTS=' .env`에 지금 값이 나온다. 다른 이름을 넣으면 주소가 바뀌므로 그대로 옮겨 적는다.
+
+```sh
+python3 "<이 저장소를 복제한 폴더>/personal/ops/enable-computers.py" <호스트명> <컴퓨터 이미지 sha256:…> <본체 이미지 sha256:…>
+```
+
+- 우리가 만든 이미지인지, 두 이미지의 커밋이 같은지, CPU 종류가 맞는지, 본체가 개인 비서 소켓을 열 수 있는지 먼저 본다. 하나라도 아니면 아무것도 바꾸지 않는다.
+- 바꾸기 직전의 `.env`와 `compose.yaml`은 `Saved` 뒤에 나온 폴더에 남는다. 되돌릴 때 쓰므로 적어 둔다.
+- `Changed or removed` 뒤에는 값이 바뀌거나 지워진 설정의 이름이 나온다. 첫 설치의 `api.volumes`는 정상이다. 직접 고쳐 둔 설정이 있으면 `Saved` 폴더에서 값을 찾아 다시 넣는다.
+
+그다음 다시 켠다.
+
+```sh
+docker compose up -d --pull never --wait
+```
+
+잠시 접속이 끊긴다. 진행 중인 예약 작업이 있으면 워커가 끝날 때까지 최대 50분 기다린다. 봇 컴퓨터는 다음에 깨울 때 새 이미지로 바뀌고 파일은 남는다.
+
+### 5. 설치한 뒤 확인
+
+```sh
+docker compose ps
+curl -fsS http://127.0.0.1:18495/health
+docker compose exec -T api node --no-warnings --experimental-transform-types --input-type=module - < "<이 저장소를 복제한 폴더>/personal/ops/find-stored-notes.mjs"
+```
+
+- 로그인 화면의 이름이 모아인지 본다.
+- 마지막 명령은 옛 이미지가 답장 기록에 남긴 개인 비서 자료를 센다. Chief의 이름을 바꿨을 수 있어 모든 봇의 기록을 본다. DB를 읽기 전용으로 열고 개수와 날짜만 보여 준다. 남아 있으면 그 답장이 최근 대화에서 밀려날 때까지 모델이 다시 읽을 수 있다. 지우는 일은 DB를 바꾸므로 따로 정한다.
+- 이제 `personal/`을 배포하고 Chief에게 오늘 일정을 묻는다. 답이 자료를 모르면 `docker compose logs api worker | grep personal_context_unavailable`로 이유를 본다.
+
+### 6. 되돌리기
+
+먼저 개인 비서를 멈추거나 `personal/`을 이전 것으로 되돌린다. 앱의 **기억**에서 Chief 연결을 끄는 것은 계정마다 따로라서, 이 서버를 쓰는 모든 계정에서 껐을 때만 대신할 수 있다. 그다음 본체 설치 폴더에서 본체를 되돌린다.
+
+```sh
+python3 "<이 저장소를 복제한 폴더>/personal/ops/enable-computers.py" --restore before-core/<시각>
+docker compose up -d --pull never --wait --remove-orphans
+```
+
+- `--remove-orphans`는 되돌린 설정에 없는 컨테이너를 지운다. 봇 컴퓨터를 설치하기 전으로 되돌릴 때 이것이 없으면 Docker를 다루는 supervisor가 계속 켜져 있다. `docker compose ps -a`에 supervisor가 남지 않았는지 본다.
+- 설정 파일만 설치 전으로 돌아간다. 설치한 뒤 `.env`에 넣은 키나 연결은 빠진다. 되돌리기 직전의 설정도 `Saved` 폴더에 남으므로, `Changed or removed`에 직접 넣은 이름이 있으면 거기서 찾아 옮긴다.
+- DB는 그대로다. 설치 뒤에 나눈 대화도 남는다. DB 변경 목록이 같은 동안에는 옛 이미지가 이 DB를 그대로 읽는다.
+- 앞으로 DB 변경이 든 버전을 설치했다면 옛 이미지가 그 DB에서 켜지는지 먼저 확인한다. 안 되면 아래 순서로 3번 백업을 복원한다. 백업 뒤의 대화는 보이지 않게 된다.
+- 되돌릴 이미지를 남겨 두려면 바로 앞 버전은 지우지 않는다. 더 오래된 이미지는 `docker image ls 'my-agent-*'`로 보고 이름을 지정해 지운다.
+
+DB까지 되돌릴 때만 `--restore` 다음, `docker compose up` 전에 실행한다. 지금 DB는 지우지 않고 `rakazo_before_restore`라는 이름으로 남긴다.
+
+```sh
+backup=<3번의 백업 파일>
+docker compose stop web api worker
+docker compose exec -T postgres createdb -U rakazo rakazo_restored &&
+  docker compose exec -T postgres pg_restore -U rakazo -d rakazo_restored --exit-on-error < "$backup" &&
+  docker compose exec -T postgres psql -1 -v ON_ERROR_STOP=1 -U rakazo -d postgres -c 'ALTER DATABASE rakazo RENAME TO rakazo_before_restore' -c 'ALTER DATABASE rakazo_restored RENAME TO rakazo' && echo "복원 끝"
+```
+
+`복원 끝`이 나오지 않으면 다시 켜지 않고 오류를 먼저 본다.

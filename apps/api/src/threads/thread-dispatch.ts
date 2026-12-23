@@ -46,6 +46,7 @@ import {
   eligibleWaitingTextAnswer,
   findTextAnswerableAsks,
   IsolationError,
+  isTemporaryChat,
   loadMessageAuthor,
   retireWaitingQuestionInTransaction,
   runHoldsChat,
@@ -280,6 +281,9 @@ export async function sendThreadMessage(
 
   const sourceBlocks = input.pointSources?.length ? pointSourceBlocks(input.pointSources) : [];
   if (sourceBlocks.length && target.kind !== "bot") throw new PointSourcesNeedPrivateChatError();
+  // 파일에는 어느 대화의 것인지 적는 칸이 없어, 임시 대화와 함께 지울 수 없다.
+  if (target.kind === "bot" && input.artifactIds?.length && isTemporaryChat(target.bot.thread))
+    throw new ClientError("BAD_REQUEST", "Temporary chats don't take files.");
 
   const shared = input.sharedText && sharedTextNote(input.sharedText);
   // The person's words as saved: with picked quotes, their comments lead the text.
