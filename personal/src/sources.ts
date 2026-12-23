@@ -250,27 +250,21 @@ export class Mailbox {
       throw new Problem(
         attach ? "기존 메일 연결부터 해제하세요." : "먼저 메일을 연결하세요.",
       );
+    // 잘못 넣은 값은 끊김이 아니다. 메일 서버나 폰에 묻기 전에 거른다.
+    const search = b.query ? clean(b.query, 80) : "";
+    const given =
+      attach || b.password !== undefined ? appPassword(b.password) : undefined;
     const version = this.version;
     this.busy = true;
     this.lastTry = Date.now();
     try {
       const c = !link
-        ? {
-            mail: clean(b.mail, 65).toLowerCase(),
-            password: appPassword(b.password),
-          }
+        ? { mail: clean(b.mail, 65).toLowerCase(), password: given! }
         : link.keeper === "server"
           ? this.read()
-          : {
-              mail: link.mail,
-              password:
-                b.password === undefined
-                  ? await this.borrow()
-                  : appPassword(b.password),
-            };
+          : { mail: link.mail, password: given ?? (await this.borrow()) };
       if (!/^[a-z0-9._-]{2,50}@naver[.]com$/.test(c.mail))
         throw new Problem(badCredentials);
-      const search = b.query ? clean(b.query, 80) : "";
       // 이미 알린 끊김이면 다시 확인할 것이 없다. 틀린 비밀번호를 덜 보낸다.
       const once = attach || outageTold(this.db, "mail");
       const rows = await this.fetch(c, search, once ? 1 : outageRule.refusals);

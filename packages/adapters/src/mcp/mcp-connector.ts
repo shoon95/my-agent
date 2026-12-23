@@ -678,7 +678,15 @@ export class McpConnector implements ConnectorProvider {
       const replaced = used !== undefined && this.sessions.get(key)?.session !== used;
       if (!replaced && !keepsMcpSession(used, error, context.signal))
         await this.sessions.evictOnFailure(key, error, context.signal);
-      return { error: sanitizeConnectorError(error, secrets()) };
+      const message = sanitizeConnectorError(error, secrets());
+      // Only the user can renew this sign-in, so show it now rather than at the next listing.
+      if (!replaced && needsMcpReauthorization(error))
+        void this.sessions.recordHealth(
+          server.id,
+          { status: "error", message },
+          { revision: server.revision },
+        );
+      return { error: message };
     }
   }
 

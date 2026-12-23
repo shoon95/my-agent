@@ -1796,6 +1796,14 @@ test("a refused login is announced once per outage, across retries and restarts"
   await check(true, true);
   assert.notEqual(outageSignal(db), card.id);
   assert.equal(outageCards(db).length, 1);
+  // 잘못 넣은 검색어나 비밀번호는 메일 서버에 닿기 전의 일이라 끊김이 아니다.
+  await check(false);
+  t.mock.timers.tick(3000);
+  for (const wrong of [{ query: " " }, { password: "짧음" }])
+    await assert.rejects(mailbox.check(wrong), { message: /^(?!잠시 후)/ });
+  assert.equal(db.one("SELECT 1 FROM outages"), undefined);
+  assert.equal(mailbox.status().error, "");
+  await check(true, true);
   mailbox.disconnect();
   assert.deepEqual(outageCards(db), []);
   assert.equal(db.one("SELECT 1 FROM outages"), undefined);

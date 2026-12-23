@@ -2759,9 +2759,10 @@ describe("MCP connector session cache", () => {
         },
         async () => undefined,
       );
+      const health = vi.fn().mockResolvedValue({ count: 1 });
       const connector = new McpConnector(
         {
-          mcpServer: { ...NO_SHARED_SERVERS, updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+          mcpServer: { ...NO_SHARED_SERVERS, updateMany: health },
           spacePolicy: { findUnique: async () => null },
           botMcpServer: {
             findMany: vi.fn().mockResolvedValue([ASSIGNMENT]),
@@ -2796,6 +2797,14 @@ describe("MCP connector session cache", () => {
           },
         ]);
         expect(debug).toHaveBeenCalledWith("mcp.oauth.challenge", { status, oauthError });
+        // The settings page and the assistant's notice read this without another listing.
+        expect(health).toHaveBeenLastCalledWith({
+          where: expect.anything(),
+          data: expect.objectContaining({
+            healthStatus: "error",
+            healthMessage: "MCP authorization expired. Reconnect this server in MCP settings.",
+          }),
+        });
       } finally {
         debug.mockRestore();
         await connector.close();
