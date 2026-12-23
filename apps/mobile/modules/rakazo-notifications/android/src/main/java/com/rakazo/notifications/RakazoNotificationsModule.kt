@@ -88,6 +88,12 @@ class RakazoNotificationsModule : Module() {
       PersonalMail.bind(c,endpoint,token,enable)
       if(NotificationStorage(c).settings.liveConnection) RakazoNotificationService.start(c)
     }
+    AsyncFunction("mailPasswordKept") { endpoint:String,token:String -> PersonalMail.keeps(context(),endpoint,token) }
+    AsyncFunction("keepMailPassword") { endpoint:String,token:String,password:String ->
+      val c=context()
+      PersonalMail.keep(c,endpoint,token,password)
+      if(NotificationStorage(c).settings.liveConnection) RakazoNotificationService.start(c)
+    }
     AsyncFunction("getSettings") {
       NotificationStorage(context()).settings.toMap()
     }
