@@ -3897,6 +3897,20 @@ describe("HTTP watch creation approval", () => {
     });
   });
 
+  it("asks about a price watch's page the same way, with its price in words", async () => {
+    const f = fixture({ name: "schedule_create", builtin: true, autoReview: true });
+    const watch = { kind: "restock", url: "https://shop.example.test/item" };
+    f.setCalls([
+      {
+        args: { name: "Price", prompt: "Tell me", watch: { ...watch, maxPrice: "50000 KRW" } },
+        executionId: "call-1",
+      },
+    ]);
+    await f.run();
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    expect(f.effects[0]?.request).toMatchObject({ watch: { ...watch, maxPrice: "₩50,000" } });
+  });
+
   it("asks a person about a new HTTP-watch destination in a webhook run", async () => {
     const f = fixture({
       name: "schedule_create",
@@ -4324,7 +4338,7 @@ describe("outbound destinations", () => {
   it("treats a connector read like a write in a run a restock started", async () => {
     reviewMock.mockReset();
     reviewMock.mockResolvedValue({ decision: "ask", reason: "Unexpected lookup", model: "mock" });
-    const note = routineRestockNote("Blue", '"Look up item-1" is back in stock.');
+    const note = routineRestockNote({ variant: "Blue" }, '"Look up item-1" is back in stock.');
     const f = fixture({ autoReview: true, trigger: "routine", prompt: `Tell me.${note}` });
     f.setCalls([{ args: { id: "item-1" }, executionId: "call-1" }]);
     await f.run();

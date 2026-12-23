@@ -6,6 +6,7 @@ import type {
   RoutineEventWhere,
   RoutineWatch,
   RoutineWatchInput,
+  WatchPrice,
 } from "@rakazo/contracts";
 import {
   McpRoutineEventSchema,
@@ -129,6 +130,8 @@ export type RoutineWatchDraft = {
   url: string;
   /** restock: the option or size to watch; empty for any. */
   variant: string;
+  /** restock: the price it runs at; set in chat, so only carried here. None is null, never left out. */
+  maxPrice: WatchPrice | null;
   tool: string;
   mcpServerId: string;
   mcpEventName: string;
@@ -147,6 +150,7 @@ export function emptyWatchDraft(): RoutineWatchDraft {
     command: "",
     url: "",
     variant: "",
+    maxPrice: null,
     tool: "",
     mcpServerId: "",
     mcpEventName: "",
@@ -165,6 +169,7 @@ function watchDraftFromRoutine(watch: RoutineWatch | null): RoutineWatchDraft | 
     command: watch.command ?? "",
     url: watch.url ?? "",
     variant: watch.variant ?? "",
+    maxPrice: watch.maxPrice ?? null,
     tool: watch.tool ?? "",
     mcpServerId: watch.mcpEvent?.serverId ?? "",
     mcpEventName: watch.mcpEvent?.name ?? "",
@@ -218,6 +223,7 @@ export function watchFromDraft(
         ...base,
         url: parsed.data.url,
         ...(variant ? { variant: parsed.data.variant } : {}),
+        maxPrice: draft.maxPrice,
       },
     };
   }
