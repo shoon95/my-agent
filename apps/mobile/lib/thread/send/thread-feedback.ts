@@ -14,6 +14,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RpcOptions, rpc } from "../../api/api";
 import type { ArtifactUploadTarget } from "../../artifacts/artifact-upload";
 import type { PickedAttachment } from "../../composer/pick-attachments";
+import { endedChatText, endSideChat, isMissingSideChat } from "../side-chat-end";
+import { noteSideChat, sideChatKind } from "../side-chat-kind";
 
 export type ComposerSnapshot = {
   promptText: string;
@@ -197,7 +199,8 @@ type Config = {
   passwordChanging(): boolean;
   disk: UnsentDisk;
   errorText(error: unknown): string;
-  notDelivered(attempt: SendAttempt): void;
+  /** `lostText`: 대화가 끝났고 그 화면도 없어, 이 글을 돌려줄 다른 자리가 없다. */
+  notDelivered(attempt: SendAttempt, lostText?: string): void;
 };
 let config: Config | undefined;
 let unsentSends: SendAttempt[] = [];
@@ -212,6 +215,35 @@ const unlistedFiles = new WeakSet<SendAttempt>();
 /** True when the next index save lists the send: it was never memory-only, or its files are written. */
 function isListed(attempt: SendAttempt) {
   return !memoryOnly.has(attempt) || writtenFiles.has(attempt);
+}
+/** 임시 대화이거나 아직 모르는 곁가지의 글은 보낼 때까지 메모리에만 둔다. */
+function staysInMemory({ sideThreadId }: SendPayload) {
+  return sideThreadId !== undefined && sideChatKind(sideThreadId) !== "ordinary";
+}
+/**
+ * 이 글을 받을 곁가지가 끝났으면 그 id. 보내기의 404는 연결이 끊긴 커넥터를 부른 글에도 오므로,
+ * 대화가 정말 없는지 따로 묻는다.
+ */
+async function endedSideChat({ payload, spaceId }: SendAttempt, error: unknown) {
+  const { botTarget: botId, sideThreadId } = payload;
+  if (!isMissingSideChat(sideThreadId, error)) return undefined;
+  return config!.request("threads/head", { botId, sideThreadId }, undefined, spaceId).then(
+    () => undefined,
+    (reason) => (isMissingSideChat(sideThreadId, reason) ? sideThreadId : undefined),
+  );
+}
+/**
+ * 끝난 대화의 글을 화면이 없으면 창으로 돌려준다. 화면이 있으면 끝난 화면이 돌려준다. 안드로이드는
+ * 새 창이 앞 창을 닫으므로, 보내기가 멈춘 뒤 한 번에 모은다.
+ */
+function returnLostSends(ended: Set<string>) {
+  const lost = waiting().filter(
+    ({ payload }) => ended.has(payload.sideThreadId ?? "") && !screens.has(payload.originThreadKey),
+  );
+  if (!lost[0]) return;
+  for (const attempt of lost) remove(attempt);
+  const texts = lost.map((attempt) => attempt.payload.displayText);
+  config!.notDelivered(lost[0], texts.join("\n\n"));
 }
 let running: Promise<void> | undefined;
 let rateLimitWait: { controller: AbortController; force: boolean } | undefined;
@@ -299,7 +331,7 @@ function save(attempts: SendAttempt[]) {
     // later save lists it rather than re-admitting over its own files. What still cannot reach
     // disk waits for a later save without blocking the others.
     for (const attempt of attempts) {
-      if (isListed(attempt)) continue;
+      if (isListed(attempt) || staysInMemory(attempt.payload)) continue;
       const answered = tryDisk(() => {
         const written = admitAgain(attempt, attempts);
         if (written) {
@@ -361,6 +393,10 @@ function remove(attempt: SendAttempt) {
   removed.add(attempt);
   changed();
 }
+/** 보통 곁가지로 확인됐으니, 메모리에만 두었던 글을 적는다. */
+export function saveUnsentSends() {
+  if (unsentSends.some((attempt) => !isListed(attempt))) changed();
+}
 export function configureUnsentSends(next: Config) {
   config = next;
 }
@@ -377,6 +413,8 @@ export function restoreUnsentSends() {
       return loaded;
     }, undefined) ?? [];
   for (const attempt of unsentSends) {
+    // 임시 대화의 글은 폰에 적지 않으므로, 적혀 있던 것은 보통 곁가지의 글이다.
+    if (attempt.payload.sideThreadId) noteSideChat({ id: attempt.payload.sideThreadId });
     if (attempt.state === "refused" && isModelRequiredSendError(attempt.error))
       attempt.state = "failed";
   }
@@ -443,6 +481,7 @@ export function sendWaitingMessages(force = false): Promise<void> {
   }
   const task = (async () => {
     let nextForce = force;
+    const ended = new Set<string>();
     for (;;) {
       let allowUnreachable = nextForce;
       while (config && (allowUnreachable || config.serverReachable())) {
@@ -487,6 +526,7 @@ export function sendWaitingMessages(force = false): Promise<void> {
             remove(attempt);
           else changed();
         } catch (error) {
+          const endedChat = stale() ? undefined : await endedSideChat(attempt, error);
           if (stale()) {
             requeue(attempt);
             continue;
@@ -516,12 +556,20 @@ export function sendWaitingMessages(force = false): Promise<void> {
                 : "failed";
           attempt.imageConfirmation = isImageInputConfirmation(error);
           attempt.error = config.errorText(error);
+          // 줄을 선 글도 함께 거절해야 보낸 차례대로 한 번에 돌려준다.
+          for (const each of endedChat ? waiting() : []) {
+            if (each.payload.sideThreadId === endedChat)
+              Object.assign(each, { state: "refused", error: endedChatText() });
+          }
           changed();
           if (attempt.state === "queued") break;
-          if (!attempt.retry) config.notDelivered(attempt);
+          if (endedChat) {
+            ended.add(endedChat);
+            endSideChat(endedChat, "elsewhere", screens.has(attempt.payload.originThreadKey));
+          } else if (!attempt.retry) config.notDelivered(attempt);
         }
       }
-      if (pendingForce === null) return;
+      if (pendingForce === null) return returnLostSends(ended);
       nextForce = pendingForce;
       pendingForce = null;
     }
@@ -599,7 +647,7 @@ export function useThreadFeedback(
         session: sessionCount,
         ...scope,
       };
-      const canPersist = finishPendingClear() && diskReadable;
+      const canPersist = !staysInMemory(payload) && finishPendingClear() && diskReadable;
       const admitted = canPersist
         ? tryDisk(() => config!.disk.admit(attempt), undefined)
         : undefined;
@@ -628,8 +676,11 @@ export function useThreadFeedback(
       await sendWaitingMessages(force);
       return inScope(attempt) && attempt.acceptedSeq !== undefined;
     },
+    /** 이미 빠진 글이면 `false`다. */
     discard(attempt: SendAttempt) {
+      const listed = unsentSends.includes(attempt);
       if (attempt.state !== "pending") remove(attempt);
+      return listed;
     },
   };
 }

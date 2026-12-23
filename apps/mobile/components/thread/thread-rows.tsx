@@ -113,6 +113,7 @@ export function useThreadRows({
   pinnedIds,
   botId,
   sideThreadId,
+  temporary,
   groupId,
   inGroup,
   readOnly,
@@ -136,6 +137,7 @@ export function useThreadRows({
   pinnedIds?: ReadonlySet<string>;
   botId?: string;
   sideThreadId: string | undefined;
+  temporary: boolean;
   groupId?: string;
   inGroup: boolean;
   readOnly: boolean;
@@ -248,6 +250,7 @@ export function useThreadRows({
           actions={rowActions}
           botId={botId}
           sideThreadId={sideThreadId}
+          temporary={temporary}
           bubbleBotId={botId ?? snap?.members?.[0]?.botId ?? ""}
           groupId={groupId}
           botName={displayName}
@@ -328,6 +331,7 @@ export function useThreadRows({
       inGroup,
       botId,
       sideThreadId,
+      temporary,
       groupId,
       currentBot,
       currentBotStatus,

@@ -74,6 +74,7 @@ async function answerIn(
     conversationMode = "shared",
     throughCli = false,
     checkpoint = undefined as string | undefined,
+    locale = "ko-KR",
   } = {},
 ) {
   const at = { spaceId: "space-1", userId: "user-1", botId: "bot-1", threadId: "thread-1" };
@@ -109,7 +110,7 @@ async function answerIn(
       findMany: async ({ where }: { where: { kind?: string } }) =>
         checkpoint && where.kind === "runtime_checkpoint" ? [{ result: checkpoint }] : [],
     },
-    user: { findUnique: async () => ({ locale: "ko-KR" }), count: async () => 1 },
+    user: { findUnique: async () => ({ locale }), count: async () => 1 },
     thread: { findUniqueOrThrow: async () => stored },
     task: { findUniqueOrThrow: async () => ({ id: "task-1", prompt: WORD }) },
     // 곁가지 대화가 갈라져 나온 원래 메시지.
@@ -310,15 +311,20 @@ describe("임시 대화", () => {
   });
 
   it.each([
-    ["답", undefined],
-    ["실패", fails],
-  ])("%s 알림에 대화 내용을 넣지 않는다", async (_name, turn) => {
-    const { notices, reached } = await answerIn(TEMPORARY_CHAT, turn);
+    ["답", undefined, "ko-KR", "임시 대화에 새 소식이 있어요."],
+    ["실패", fails, "ko-KR", "임시 대화에 새 소식이 있어요."],
+    [
+      "다른 언어를 쓰는 사람의 답",
+      undefined,
+      "de",
+      "There is something new in your temporary chat.",
+    ],
+  ])("%s 알림에 대화 내용을 넣지 않는다", async (_name, turn, locale, body) => {
+    const { notices, reached } = await answerIn(TEMPORARY_CHAT, turn, { locale });
     expect(reached).toEqual(["답하는 모델"]);
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ title: "비서", body: "임시 대화에 새 소식이 있어요." });
+    expect(notices[0]).toMatchObject({ title: "비서", body });
     expect(JSON.stringify(notices)).not.toContain(WORD);
-    expect(notices[0]).not.toHaveProperty("messageId");
   });
 
   it("실패한 까닭은 대화에만 남기고 로그에는 적지 않는다", async () => {

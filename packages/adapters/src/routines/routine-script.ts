@@ -3,6 +3,7 @@ import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { containsSecret } from "@rakazo/core";
 import { z } from "zod";
 import type { RunContext } from "../runs/assembly/run-context.js";
+import { speakingStyleInstruction } from "../runs/assembly/speaking-style.prompt.js";
 import { codeModeRuntime } from "../runtime/pi/tools/code-mode/code-mode.js";
 import { routineTimerNonce, routineTimerScheduledFor } from "./routine-coalescing.js";
 
@@ -44,6 +45,8 @@ export async function prepareRoutineScript(
         request.model.id,
         request.model.connectionId,
         request.tools,
+        // A script may hold the words of its reply. The default adds nothing, so saved keys still match.
+        ...(speakingStyleInstruction(ctx.bot.speakingStyle) ? [ctx.bot.speakingStyle] : []),
       ]),
     )
     .digest("hex");

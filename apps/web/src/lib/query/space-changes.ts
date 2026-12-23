@@ -77,6 +77,7 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
   artifacts: [["artifacts", "listSpace"]],
   messagePins: [["threads", "pins"]],
   cart: [["threads", "cart"]],
+  sideChats: [["threads", "sideChats"]],
   board: [
     ["tickets", "list"],
     ["tickets", "comments"],

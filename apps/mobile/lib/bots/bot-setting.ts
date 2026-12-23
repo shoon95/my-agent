@@ -15,6 +15,7 @@ type BotSettingKey =
   | "crossSpaceCommunication"
   | "fleetManagement"
   | "replyMode"
+  | "speakingStyle"
   | "conversationMode";
 
 /**

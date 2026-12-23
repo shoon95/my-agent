@@ -10,6 +10,12 @@ export class InstructionConflictError extends ClientError {
   }
 }
 
+export function botHistory(bot: { instructionHistory?: unknown }) {
+  return {
+    instructionHistory: InstructionVersionSchema.array().parse(bot.instructionHistory ?? []),
+  };
+}
+
 /** All instruction writers use the same row lock and bounded history. */
 export async function writeBotInstructions(
   tx: Prisma.TransactionClient,

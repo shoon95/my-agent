@@ -1053,6 +1053,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · ต้องได้รับการอนุมัติจาก {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {พรุ่งนี้เวลา 15:00 น. คุณมีนัดกับทันตแพทย์ค่ะ ต้องการให้เตือนล่วงหน้าหนึ่งชั่วโมงไหมคะ} casual {พรุ่งนี้บ่าย 3 มีนัดหมอฟันนะ ให้เตือนก่อนสักชั่วโมงไหม} brief {พรุ่งนี้ 15:00 น. หมอฟัน เตือนก่อน 1 ชั่วโมงไหม} other {พูดตามคำสั่งและบทสนทนา เช่น พรุ่งนี้เวลา 15:00 น. มีนัดกับทันตแพทย์ ต้องการให้เตือนล่วงหน้าหนึ่งชั่วโมงไหม}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -1301,6 +1305,10 @@ msgstr "ลิงก์จากบอทอาจพาไปยังที่
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "โมเดลอนุมัติการทำงานของรูทีนและถามคุณเรื่องส่วนที่เหลือ"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "เบอร์ที่ใช้ทั่วประเทศแบบนี้อาจโทรจากต่างประเทศไม่ติด"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
@@ -2082,6 +2090,11 @@ msgstr "อนุญาตการเข้าถึง"
 msgid "Allow all current and future tools"
 msgstr "อนุญาตเครื่องมือทั้งหมดทั้งปัจจุบันและในอนาคต"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "เก็บถาวรบอท “{0}” โดยไม่ลบไหม?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "อนุญาตการคลิกและการพิมพ์"
@@ -2172,6 +2185,10 @@ msgstr "อนุญาตให้ Rakazo ใช้การจดจำเส�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "ส่งอีเมลถึง “{0}” ไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "แชร์สกรีนช็อตเต็มหน้าจอของคอมพิวเตอร์บอทในแชทนี้ไหม?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3292,6 +3309,10 @@ msgstr "ป้ายกำกับ Brain"
 msgid "branch"
 msgstr "branch"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "กระชับ"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "ใช้บัญชี Linq ของคุณเอง"
@@ -3461,6 +3482,10 @@ msgstr "การโทร"
 msgid "Calls need transcription"
 msgstr "การโทรต้องมีการถอดเสียง"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "สายนี้โทรไปเกาหลีใต้ อาจมีค่าโทรระหว่างประเทศ"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "การโทร การพิมพ์ด้วยเสียง และการอ่านข้อความตอบออกเสียง"
@@ -3590,6 +3615,7 @@ msgstr "อ่านรูปภาพไม่ได้"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -3736,6 +3762,10 @@ msgstr "ตะกร้า ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "ตะกร้า ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "เป็นกันเอง"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -5039,6 +5069,7 @@ msgstr "คัดลอกแล้ว เปิดอีกครั้ง"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6202,6 +6233,7 @@ msgid "Could not reject this bot"
 msgstr "ปฏิเสธบอทนี้ไม่สำเร็จ"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -6353,6 +6385,7 @@ msgstr "รันรูทีนไม่สำเร็จ"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7475,6 +7508,7 @@ msgstr "ปฏิเสธแล้ว"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "ค่าเริ่มต้น"
@@ -7530,6 +7564,7 @@ msgstr "ขอบเขตเริ่มต้น"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7749,6 +7784,7 @@ msgid "deleted"
 msgstr "ถูกลบ"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7769,6 +7805,10 @@ msgstr "บอทที่ถูกลบ"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "ลบรูทีน “{name}” แล้ว"
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "การลบแชทนี้ย้อนกลับไม่ได้ สิ่งที่ส่งไปยังโมเดลของบอทและบริการเว็บอาจยังอยู่ที่นั่นตามกฎของผู้ให้บริการ ข้อมูลสำรองของเซิร์ฟเวอร์จะเก็บแชทไว้จนกว่าข้อมูลสำรองนั้นจะถูกลบ การใช้งานและชื่อเครื่องมือที่ใช้จะถูกเก็บไว้โดยไม่มีเนื้อหาแชท"
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -9706,6 +9746,11 @@ msgstr "เสร็จแล้ว"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "ชุดไอคอน"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "หากคำสั่งระบุวิธีพูดไว้ จะใช้วิธีนั้นก่อน"
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13678,6 +13723,10 @@ msgstr "ตั้งค่า Webhook ของ {0} ให้ชี้มาท�
 msgid "Policies"
 msgstr "นโยบาย"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "สุภาพ"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16972,6 +17021,11 @@ msgstr "อ่านข้อความออกเสียง"
 msgid "Speaking"
 msgstr "กำลังพูด"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "สไตล์การพูด"
+
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: packages/i18n/src/page-review.ts
@@ -17530,6 +17584,10 @@ msgstr "แจ้งฉันเมื่อราคาของสินค้
 msgid "Template"
 msgstr "เทมเพลต"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "แชทชั่วคราว"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "ข้อกำหนด"
@@ -17970,6 +18028,10 @@ msgstr "การดำเนินการนี้ย้อนกลับไ
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "การดำเนินการนี้ย้อนกลับไม่ได้"
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "แชทนี้ถูกลบแล้วหรือไม่พร้อมใช้งานอีกต่อไป"
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -18758,6 +18820,15 @@ msgstr "พิมพ์ {name} เพื่อยืนยัน"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "พิมพ์คำขอ"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "พิมพ์ข้อมูลนี้ที่ “{0}” ไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "พิมพ์ข้อมูลนี้ในหน้านี้ไหม?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

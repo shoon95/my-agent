@@ -182,6 +182,15 @@ export async function preparePiTurn(
     return messages;
   }
 
+  // Only the person's messages go under their label; anyone else's is framed by origin.
+  const openingPrompt = (prompt: string) =>
+    promptWithSteering(
+      (item) =>
+        item.origin === "user"
+          ? steeringText(item)
+          : midTaskMessageFromPrompt(steeringText(item), item.origin),
+      request.promptSpeaker ? speakerText(request.promptSpeaker, prompt) : prompt,
+    );
   let currentPrompt: string | undefined;
   async function start(agent: Agent, output: TurnOutput, getTools: () => AgentTool[]) {
     // No "working…" progress push here: the shell already renders its own
@@ -191,14 +200,7 @@ export async function preparePiTurn(
       ...initialSteering.flatMap((item) => item.images ?? []),
     ]);
     if (!restored) {
-      // Only the person's messages go under their label; anyone else's is framed by origin.
-      const prompt = promptWithSteering(
-        (item) =>
-          item.origin === "user"
-            ? steeringText(item)
-            : midTaskMessageFromPrompt(steeringText(item), item.origin),
-        request.promptSpeaker ? speakerText(request.promptSpeaker, request.prompt) : request.prompt,
-      );
+      const prompt = openingPrompt(request.prompt);
       if (initialSteering.length || images?.length) request.routineScript = undefined;
       const script = request.routineScript;
       const tool = script?.code && getTools().find((t) => t.name === "code_mode");
@@ -448,6 +450,11 @@ export async function preparePiTurn(
       return hasCurrentImages;
     },
     turnMessageIds,
+    /** The opening message as sent and as the transcript keeps it, when those differ. */
+    transcriptPrompt:
+      request.transcriptPrompt === undefined
+        ? undefined
+        : { sent: openingPrompt(request.prompt), kept: openingPrompt(request.transcriptPrompt) },
     restored,
     history,
     representedHistoryIds,

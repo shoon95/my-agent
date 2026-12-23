@@ -1059,6 +1059,10 @@ msgstr "{size} B"
 msgid "{source} · Approval required by {provider}"
 msgstr "{source} · Wymagane zatwierdzenie przez {provider}"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "{style, select, polite {You have a dentist appointment tomorrow at 3 PM. Would you like me to remind you an hour before?} casual {You've got the dentist tomorrow at 3 PM. Want a nudge an hour before?} brief {Dentist tomorrow, 3 PM. Remind you an hour before?} other {Suits its instructions and the chat. For example: You have a dentist appointment tomorrow at 3 PM. Should I remind you an hour before?}}"
+msgstr "{style, select, polite {Jutro o 15:00 ma Pan/Pani wizytę u dentysty. Czy przypomnieć o niej godzinę wcześniej?} casual {Jutro o 15:00 masz dentystę. Przypomnieć ci godzinę wcześniej?} brief {Dentysta jutro, 15:00. Przypomnieć godzinę wcześniej?} other {Dopasowuje się do instrukcji i rozmowy. Na przykład: Jutro o 15:00 jest wizyta u dentysty. Czy potrzebne jest przypomnienie godzinę wcześniej?}}"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
 msgid "{summary} Backup models failed or were unavailable for this request."
@@ -1307,6 +1311,10 @@ msgstr "Link od bota może prowadzić gdzie indziej, niż się wydaje."
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "Model zatwierdza rutynowe działania, a o resztę pyta ciebie."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "Z numerami ogólnokrajowymi, takimi jak ten, może nie być połączenia z zagranicy."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
@@ -2088,6 +2096,11 @@ msgstr "Zezwól na dostęp"
 msgid "Allow all current and future tools"
 msgstr "Zezwól na wszystkie obecne i przyszłe narzędzia"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "Zarchiwizować bota „{0}” bez usuwania?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Zezwalaj na klikanie i pisanie."
@@ -2178,6 +2191,10 @@ msgstr "Zezwól Rakazo na rozpoznawanie mowy i dostęp do mikrofonu w Ustawienia
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Wysłać e-mail do „{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "Udostępnić w tym czacie zrzut całego ekranu komputera bota?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3298,6 +3315,10 @@ msgstr "Etykieta mózgu"
 msgid "branch"
 msgstr "gałąź"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Brief"
+msgstr "Krótko"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Bring your own Linq account"
 msgstr "Użyj własnego konta Linq"
@@ -3467,6 +3488,10 @@ msgstr "Połączenia"
 msgid "Calls need transcription"
 msgstr "Rozmowy wymagają transkrypcji"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "To połączenie z Koreą Południową. Mogą obowiązywać stawki międzynarodowe."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Rozmowy, dyktowanie i odpowiedzi czytane na głos."
@@ -3596,6 +3621,7 @@ msgstr "Nie odczytuje obrazów"
 #: apps/mobile/lib/pages/page-widget.tsx
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/mobile/lib/thread/send/unsent-send-warning.ts
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/mobile/lib/thread/thread-voice.ts
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -3742,6 +3768,10 @@ msgstr "Koszyk ({0})"
 #: apps/web/src/pages/shell/chat/chat-cart.tsx
 msgid "Cart ({count})"
 msgstr "Koszyk ({count})"
+
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Casual"
+msgstr "Na luzie"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 msgid "Category"
@@ -5045,6 +5075,7 @@ msgstr "Skopiowano, otwórz ponownie"
 #: apps/mobile/components/thread/selection-bar.tsx
 #: apps/mobile/components/vault/credential-provider-sheets.tsx
 #: apps/mobile/components/vault/vault-item-sheet.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/components/CopyButton.tsx
 #: apps/web/src/components/credential-providers/CredentialProvidersSection.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -6208,6 +6239,7 @@ msgid "Could not reject this bot"
 msgstr "Nie udało się odrzucić tego bota"
 
 #: apps/mobile/app/(settings)/computers.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/account/user-devices.ts
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
@@ -6359,6 +6391,7 @@ msgstr "Nie udało się uruchomić rutyny"
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 #: apps/web/src/pages/shell/bots/memory-suggestions-section.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/sidebar/use-chat-snooze.ts
@@ -7481,6 +7514,7 @@ msgstr "Odrzucono"
 #: apps/web/src/pages/model-settings/role-model-picker.tsx
 #: apps/web/src/pages/plugins/tool-permissions.tsx
 #: apps/web/src/pages/settings/VoiceSpeechModelRow.tsx
+#: packages/i18n/src/chat/speaking-style.ts
 #: packages/i18n/src/computer-usage.ts
 msgid "Default"
 msgstr "Domyślne"
@@ -7536,6 +7570,7 @@ msgstr "Domyślny zakres"
 #: apps/mobile/components/routines/routine-list.ios.tsx
 #: apps/mobile/components/settings/account-deletion.tsx
 #: apps/mobile/components/thread/failed-send-bubble.tsx
+#: apps/mobile/components/thread/temporary-chat.tsx
 #: apps/mobile/lib/bots/bot-lifecycle.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/inbox/inbox-swipe.ts
@@ -7755,6 +7790,7 @@ msgid "deleted"
 msgstr "usunięto"
 
 #: apps/mobile/lib/pages/page-card.tsx
+#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
@@ -7775,6 +7811,10 @@ msgstr "Usunięty bot"
 #: apps/web/src/pages/shell/chat/routine-event-row.tsx
 msgid "Deleted routine \"{name}\""
 msgstr "Usunięto rutynę \"{name}\""
+
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
+msgstr "Usunięcia tego czatu nie można cofnąć. To, co wysłano do modelu bota i do usług internetowych, może tam pozostać zgodnie z ich zasadami. Kopia zapasowa serwera zachowuje czat do czasu usunięcia tej kopii. Dane o użyciu i nazwy użytych narzędzi są zachowywane bez treści czatu."
 
 #: apps/mobile/components/bots/bot-deletion-progress.tsx
 #: apps/web/src/components/account/PasskeySettings.tsx
@@ -9712,6 +9752,11 @@ msgstr "Gotowe"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Icon set"
 msgstr "Zestaw ikon"
+
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "If its instructions ask for a way of speaking, that comes first."
+msgstr "Jeśli instrukcje określają sposób mówienia, to on ma pierwszeństwo."
 
 #: apps/web/src/components/teach/SkillDraftCard.tsx
 msgid "If something goes wrong"
@@ -13684,6 +13729,10 @@ msgstr "Skieruj webhook {0} na ten adres."
 msgid "Policies"
 msgstr "Zasady"
 
+#: packages/i18n/src/chat/speaking-style.ts
+msgid "Polite"
+msgstr "Oficjalnie"
+
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 msgid "Post"
@@ -16978,6 +17027,11 @@ msgstr "Odczytaj wiadomość na głos"
 msgid "Speaking"
 msgstr "Mówienie"
 
+#: apps/mobile/components/bots/speaking-style-setting.tsx
+#: apps/web/src/pages/shell/bots/speaking-style-setting.tsx
+msgid "Speaking style"
+msgstr "Sposób mówienia"
+
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 #: packages/i18n/src/page-review.ts
@@ -17536,6 +17590,10 @@ msgstr "Daj mi znać, gdy cena wymienionego produktu będzie równa mojej cenie 
 msgid "Template"
 msgstr "Szablon"
 
+#: apps/mobile/components/thread/temporary-chat.tsx
+msgid "Temporary chat"
+msgstr "Czat tymczasowy"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Terms"
 msgstr "Regulamin"
@@ -17976,6 +18034,10 @@ msgstr "Tej operacji nie można cofnąć."
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "This cannot be undone."
 msgstr "Tej operacji nie można cofnąć."
+
+#: apps/mobile/lib/thread/side-chat-end.ts
+msgid "This chat was deleted or is no longer available."
+msgstr "Ten czat został usunięty lub nie jest już dostępny."
 
 #: apps/mobile/lib/auth/use-subscription-sign-in.ts
 #: apps/web/src/lib/models/use-model-oauth-signin.ts
@@ -18764,6 +18826,15 @@ msgstr "Wpisz {name}, aby potwierdzić"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "Wpisz polecenie"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "Wpisać to na „{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "Wpisać to na tej stronie?"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

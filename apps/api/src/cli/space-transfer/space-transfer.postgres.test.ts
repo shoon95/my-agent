@@ -12,6 +12,7 @@ import {
   createSpaceForMember,
   encryptText,
   LocalKeyProvider,
+  listPeople,
   masterKeysFromEnv,
   OUTBOUND_KEY_SCOPE,
   runAsSystem,
@@ -118,6 +119,8 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
     homeKeys: string[];
     modelConnection: string;
     installation: string;
+    /** A's bot moves with its Space, B's stays behind. */
+    mainBots: Array<{ id: string; mainBotId: string | null }>;
   };
   let legacy: ReturnType<typeof createDb>;
   let managed: ReturnType<typeof createDb>;
@@ -323,6 +326,12 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
         blocks: [{ type: "text", text: "an earlier note" }],
       },
     });
+    const [userAId, userBId] = [ids.a!, ids.b!].sort() as [string, string];
+    const hours = { days: [1], startMinute: 0, endMinute: 60, timeZone: "UTC" };
+    const side = { userId: ids.a!, spaceId: seeded.team, label: "B", ...hours };
+    await old.personLink.create({
+      data: { userAId, userBId, inviterId: ids.a!, status: "active", sides: { create: side } },
+    });
     await old.spaceInvite.create({
       data: {
         spaceId: seeded.team,
@@ -360,6 +369,12 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
     const other = await current.bot.create({
       data: { spaceId: seeded.elsewhere, userId: ids.b, name: "Other", color: "red" },
     });
+    seeded.mainBots = [
+      { id: ids.a, mainBotId: bot.id },
+      { id: ids.b, mainBotId: other.id },
+    ];
+    for (const { id, mainBotId } of seeded.mainBots)
+      await current.user.update({ where: { id }, data: { mainBotId } });
     const elsewhere = await current.thread.create({
       data: { spaceId: seeded.elsewhere, userId: ids.b, botId: other.id },
     });
@@ -585,6 +600,16 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
     for (const [index, key] of seeded.homeKeys.entries())
       await sourceStorage.put(key, Readable.from([randomBytes(1_500_000 + index)]));
   }
+
+  const mainBots = (prisma: PrismaClient) =>
+    Promise.all(
+      [ids.a, ids.b].map((id) =>
+        asSystem(prisma).user.findUniqueOrThrow({
+          where: { id },
+          select: { id: true, mainBotId: true },
+        }),
+      ),
+    );
 
   it("seals nothing in the bundle that the source's keys or plaintext could open", () => {
     const text = bundle.toString("utf8");
@@ -854,6 +879,11 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
     });
   });
 
+  it("keeps a main bot that moves, and clears one that stays behind", async () => {
+    const [moved, stayed] = seeded.mainBots;
+    expect(await mainBots(destination.prisma)).toEqual([moved, { ...stayed, mainBotId: null }]);
+  });
+
   it("refuses to import the same Spaces twice", async () => {
     await expect(runImport(destinationKeys)).rejects.toThrow("already has a row this bundle adds");
   });
@@ -890,18 +920,47 @@ dbTests("moving Spaces between installs", { timeout: 180_000 }, () => {
         secretId: seeded.secretId,
       },
     });
-    await expect(remove(end.receipt!, false)).rejects.toThrow("connections (secretId)");
+    // The database would clear this one, but the page's Space did not choose to lose its bot.
+    const page = await source.page.create({
+      data: {
+        spaceId: seeded.elsewhere,
+        userId: ids.b,
+        title: "Kept",
+        botId: seeded.mainBots[0]!.mainBotId,
+      },
+    });
+    await expect(remove(end.receipt!, false)).rejects.toThrow(
+      /deleted:\n {2}pages \(botId\): 1\n {2}connections \(secretId\): 1$/,
+    );
+    await source.page.delete({ where: { id: page.id } });
     await source.connection.delete({ where: { id: kept.id } });
     const preview = await remove(end.receipt!, false);
     expect(preview.deleted).toBe(false);
     expect(preview.counts).toMatchObject({ space_invites: 1 });
     expect(await source.space.count({ where: { id: seeded.team } })).toBe(1);
 
+    expect(await mainBots(source)).toEqual(seeded.mainBots);
+
+    const people = () =>
+      source.user.findMany({
+        where: { id: { in: Object.values(ids) } },
+        omit: { mainBotId: true },
+        orderBy: { id: "asc" },
+      });
+    const before = await people();
     await remove(end.receipt!, true);
+    expect(await people()).toEqual(before);
+    const [chose, stayed] = seeded.mainBots;
+    expect(await mainBots(source)).toEqual([{ ...chose, mainBotId: null }, stayed]);
     expect(
       await source.space.count({ where: { id: { in: [seeded.team, seeded.defaultSpace] } } }),
     ).toBe(0);
     expect(await source.spaceInvite.count({ where: { spaceId: seeded.team } })).toBe(0);
+    // 연결은 옮기지 않는다. 원래 서버에 남지만, 떠난 공간의 달력은 더 쓰지 않는다.
+    expect(await runAsSystem("test read", () => listPeople(legacy.prisma, ids.a!))).toMatchObject([
+      { state: "connected", settings: { calendarReady: false } },
+    ]);
+    expect(await asSystem(destination.prisma).personLink.count()).toBe(0);
     expect(
       await source.mcpServer.findUniqueOrThrow({
         where: { id: serverId },

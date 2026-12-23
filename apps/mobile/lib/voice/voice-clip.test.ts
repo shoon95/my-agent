@@ -95,11 +95,11 @@ describe("transcribeClip", () => {
       { base64: "AAAA", mimeType: "audio/m4a" },
       new AbortController().signal,
       { apiBase: "https://api.test", headers: {}, sessionGeneration: 1 } as never,
-      { spoken },
+      { spoken, threadId: "side-1" },
     );
     expect(text).toBe("Hallo");
     const [, init] = fetchServer.mock.lastCall as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({ language });
+    expect(JSON.parse(String(init.body))).toMatchObject({ language, threadId: "side-1" });
   });
 });
 

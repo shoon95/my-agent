@@ -6,6 +6,7 @@ import { currentDbContext, runAsSystemInTransaction } from "../database/row-secu
 import { refuseLockedModelChange } from "../spaces/space-policy.js";
 import { appendEventInTransaction, THREAD_LOCK_TRANSACTION_OPTIONS } from "../threads/events.js";
 import { writeBotInstructions } from "./bot-instructions.js";
+import { mainBotBeforeRename } from "./main-bot.js";
 import { assertBotIdleForModeSwitch, assertCanChangeLockedBot } from "./member-threads.js";
 
 type AppendEvent = typeof appendEventInTransaction;
@@ -114,6 +115,7 @@ export async function commitBotUpdate(
 
   const { instructions, ...data } = options.data;
   const committed = await options.prisma.$transaction(async (tx) => {
+    const keepMainBot = await mainBotBeforeRename(tx, options.botId, data.name);
     // The owner's share lock comes first: a timezone save holds the user row while it
     // moves routines, and a routine wake inserts a task whose foreign key waits for the
     // thread, so thread → user closes a cycle user → routines → thread around this write.
@@ -169,6 +171,7 @@ export async function commitBotUpdate(
       data,
       select: { id: true, name: true, description: true, userId: true },
     });
+    await keepMainBot?.();
     // A shared bot's chat reaches only its owner's chat app, so members' links end with their
     // private chats.
     if (data.conversationMode === "shared") {

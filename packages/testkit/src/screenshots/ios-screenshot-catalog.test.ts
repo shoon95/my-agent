@@ -17,6 +17,7 @@ const UNCOVERED: Record<string, string> = {
   "feedback/index": "opens only on billing deployments; the catalog fixtures run without billing",
   "integration-setup": "redirects to Integrations",
   "mail/index": "behind the mail Labs toggle; the catalog fixtures do not enable it",
+  "main-bot/index": "opens from General settings; the catalog flow does not open it yet",
   "meeting-calendar": "the catalog fixtures do not enable a meeting calendar",
   "meeting-transcript": "the catalog fixtures produce no meeting transcripts",
   meetings: "the catalog fixtures do not enable a meeting provider",

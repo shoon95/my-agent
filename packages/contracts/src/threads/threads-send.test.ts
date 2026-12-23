@@ -3,6 +3,7 @@ import { APPROVAL_REDO_NONCE_PREFIX, appContract } from "../index.js";
 import { meetingTranscriptMessage } from "../meetings/meeting-transcript.prompt.js";
 import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "./thread.js";
 import { threadSendInput, threadSendWithRoutinesInput } from "./thread-send.js";
+import { threadsRpc } from "./threads-rpc.js";
 
 describe("threads.send input bounds", () => {
   it("counts the transcript wrapper and escaped speech against the message limit", () => {
@@ -80,4 +81,20 @@ describe("threads.send screen sources", () => {
       }).success,
     ).toBe(true);
   });
+});
+
+it("refuses a side chat where only the main chat can be meant, and nothing else it does not know", () => {
+  const { clear, exportMarkdown, followUp, snooze } = threadsRpc.threads;
+  for (const [procedure, fields] of [
+    [clear, {}],
+    [exportMarkdown, {}],
+    [followUp, { text: "Go on" }],
+    [snooze, { until: null }],
+  ] as const) {
+    const accepts = (input: object) =>
+      procedure["~orpc"].inputSchema!.safeParse({ ...fields, ...input }).success;
+    expect(accepts({ botId: "bot-1", sideThreadId: "side-1" })).toBe(false);
+    expect(accepts({ botId: "bot-1", sideThreadId: undefined, fromAnOldApp: true })).toBe(true);
+    expect(accepts({ groupId: "group-1" })).toBe(true);
+  }
 });

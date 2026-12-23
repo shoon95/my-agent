@@ -37,6 +37,7 @@ import {
 import { urlSite } from "@rakazo/core/egress";
 import {
   accountPreferencesChangesScope,
+  assertCanBeMainBot,
   auditLogAccess,
   auditLogScope,
   commitBotUpdate,
@@ -303,18 +304,17 @@ export function accountRoutes(ctx: RouterContext) {
       update: authed.preferences.update.handler(async ({ context, input }): Promise<Me> => {
         const userId = context.actor.userId;
         const botAvatarSet = input.botAvatarSet;
+        if (input.mainBotId) await assertCanBeMainBot(deps.prisma, userId, input.mainBotId);
         // A feature the deployment turns on is not the account's choice, so it is not saved with it.
         const deploymentLabs = deps.env?.deploymentLabs ?? [];
         const computeNextLabs = (currentLabs: readonly string[]) => {
-          if (input.labToggle !== undefined) {
-            const { feature, enabled } = input.labToggle;
-            return toggleStoredLab(
-              currentLabs,
-              feature,
-              enabled && !deploymentLabs.includes(feature),
-            );
-          }
-          return undefined;
+          if (!input.labToggle) return undefined;
+          const { feature, enabled } = input.labToggle;
+          return toggleStoredLab(
+            currentLabs,
+            feature,
+            enabled && !deploymentLabs.includes(feature),
+          );
         };
         const updatingLabs = input.labToggle !== undefined;
         const dismissChangelogIds = input.dismissChangelogIds;
@@ -322,6 +322,7 @@ export function accountRoutes(ctx: RouterContext) {
         const baseData = {
           ...(input.locale === undefined ? {} : { locale: input.locale }),
           ...(botAvatarSet === undefined ? {} : { botAvatarSet }),
+          ...(input.mainBotId === undefined ? {} : { mainBotId: input.mainBotId }),
           ...chatPreferences,
           ...quietHoursData(quietHours),
         };
@@ -581,7 +582,8 @@ export function accountRoutes(ctx: RouterContext) {
               if (
                 special
                   ? spaceChange === special ||
-                    (special === "preferences" && spaceChange === "memory") ||
+                    (special === "preferences" &&
+                      (spaceChange === "memory" || spaceChange === "sideChats")) ||
                     (special === "deploymentModel" && spaceChange === "botTemplates")
                   : spaceChange !== "meetingCalendar" &&
                     spaceChange !== "nativeCalendar" &&
@@ -590,6 +592,7 @@ export function accountRoutes(ctx: RouterContext) {
                     spaceChange !== "deploymentModel" &&
                     spaceChange !== "botTemplates" &&
                     spaceChange !== "preferences" &&
+                    spaceChange !== "sideChats" &&
                     spaceChange !== "integrationInventory" &&
                     spaceChange !== "vault"
               )
