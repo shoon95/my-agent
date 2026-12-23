@@ -47,7 +47,7 @@ import {
   approvedEffectOccurrence,
 } from "../../approvals/approval-effect.js";
 import { CalendarNames } from "../../approvals/calendar-card.js";
-import { appendOutsideText } from "../../approvals/review-target-sources.js";
+import { appendOutsideText, promptNotesText } from "../../approvals/review-target-sources.js";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import type { UnchangedVisualStreak } from "../../computers/screens/computer-tools.js";
 import type { selectRunConnections } from "../../integrations/connection-context.js";
@@ -700,12 +700,10 @@ export function restoreTurnCheckpointEffects(
     for (const message of saved.messages) {
       // The saved turn's tool results are outside content this run already read. So is what a turn
       // marked as having read some carried in its prompt: the target check leaves the owner's words out.
-      const outside =
-        message.role === "toolResult"
-          ? toolResultTaintsRun(message.toolName)
-          : saved.readOutside && message.role === "user" && !("rakazoHistory" in message);
-      if (outside)
-        ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, message.content);
+      const notes = saved.readOutside && message.role === "user" && !("rakazoHistory" in message);
+      const read = message.role === "toolResult" && toolResultTaintsRun(message.toolName);
+      const text = notes ? promptNotesText(message.content) : read && message.content;
+      ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, text);
     }
     const unresolved = new Set(unresolvedTurnCheckpointCalls(saved.messages));
     const { listed, deferred } = partitionTools(ctx.tools.offered);
