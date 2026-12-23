@@ -825,6 +825,18 @@ function workspace(data: string, account: string, primary: boolean) {
       /^(piece\d{3}\.mp3|frame\d{5}\.jpg)$/.test(b.name)
     )
       return file(res, join(media(j.room), b.name));
+    if (path === "/mailfile" && j.kind === "chat" && j.room === "home") {
+      // 다시 시도하면서 다른 첨부를 골라도 처음 고른 것만 연다.
+      db.write("INSERT OR IGNORE INTO opened VALUES(?,?)", j.id, clean(b.file));
+      const first = db.one("SELECT file FROM opened WHERE job=?", j.id);
+      const found = await mailbox.open(first.file).catch((e) => {
+        if (!(e instanceof Problem)) throw e;
+        return { error: e.message };
+      });
+      // 받는 사이에 중지했으면 내용을 넘기지 않는다.
+      db.lease(j.id, j.lease);
+      return respond(res, found);
+    }
     if (path === "/checkpoint" && j.kind === "media" && j.worker === "server") {
       if (
         !Number.isInteger(b.part) ||

@@ -10,6 +10,8 @@ export const continuitySchema = [
   "CREATE TABLE IF NOT EXISTS library(id TEXT PRIMARY KEY,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL,origin TEXT UNIQUE)",
   "CREATE INDEX IF NOT EXISTS library_order ON library(kind,created)",
   "CREATE TABLE IF NOT EXISTS inputs(id TEXT PRIMARY KEY,kind TEXT NOT NULL,label TEXT NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS mail_files(id TEXT PRIMARY KEY,input TEXT NOT NULL REFERENCES inputs(id) ON DELETE CASCADE,at INTEGER NOT NULL,validity TEXT NOT NULL,uid TEXT NOT NULL,part TEXT NOT NULL,name TEXT NOT NULL,size INTEGER NOT NULL,kind TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS opened(job TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,file TEXT NOT NULL)",
 ];
 const day = 86400000;
 const internal = ["brief", "chat", "media", "prepare", "news"];
@@ -94,10 +96,20 @@ export function privateInput(db: Store) {
     saved: db.all(
       "SELECT kind,label,body FROM inputs WHERE kind='memory' ORDER BY at DESC LIMIT 16",
     ),
-    updates: db.all(
-      "SELECT kind,label,datetime(at/1000,'unixepoch','+9 hours') receivedKST,substr(body,1,700) body FROM inputs WHERE kind!='memory' AND at>? ORDER BY at DESC LIMIT 18",
-      Date.now() - day * 3,
-    ),
+    updates: db
+      .all(
+        "SELECT id,kind,label,datetime(at/1000,'unixepoch','+9 hours') receivedKST,substr(body,1,700) body FROM inputs WHERE kind!='memory' AND at>? ORDER BY at DESC LIMIT 18",
+        Date.now() - day * 3,
+      )
+      .map(({ id, ...row }) => {
+        const files = db.all(
+          "SELECT id,name,((size+1023)/1024)||'KB' size,datetime(at/1000,'unixepoch','+9 hours') receivedKST FROM mail_files WHERE input=? ORDER BY at DESC,rowid LIMIT 11",
+          id,
+        );
+        if (!files.length) return row;
+        const moreFiles = files.length > 10 || undefined;
+        return { ...row, files: files.slice(0, 10), moreFiles };
+      }),
     prepared: db.all(
       "SELECT kind,title,substr(body,1,450) excerpt FROM library WHERE kind IN ('draft','news') ORDER BY created DESC LIMIT 4",
     ),

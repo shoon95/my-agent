@@ -1080,6 +1080,7 @@ test("no context stays silent and malformed model responses never become a displ
   db.db.close();
 });
 
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -1869,4 +1870,179 @@ test("signed-out apps are announced once each and the phone hears only an id", (
       "utf8",
     ).includes('super("' + signedOutMessage),
   );
+});
+
+// 첨부가 있는 메일 한 통을 연결해 둔다. 여는 요청에는 답을 정해 둔 진짜 python 프로세스가 답한다.
+async function mailWithFiles(t: TestContext) {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const dir = mkdtempSync("/tmp/agent-mail-files-"),
+    db = new Store(dir + "/personal.sqlite");
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const script = dir + "/inbox.py";
+  const answer = (value: unknown) =>
+    writeFileSync(
+      script,
+      `import sys\nopen(sys.argv[0] + '.asked', 'a').write(sys.stdin.read() + '\\n')\nprint(${JSON.stringify(JSON.stringify(value))})`,
+    );
+  writeFileSync(script + ".asked", "");
+  const requests = () => {
+    const lines = readFileSync(script + ".asked", "utf8").split("\n");
+    return lines.filter(Boolean).map((line) => JSON.parse(line));
+  };
+  const mail = { sender: "a@example.com", title: "자료", excerpt: "확인" };
+  const files = [
+    { part: "2", name: "견적서.txt", size: 2049, kind: "text" },
+    { part: "3", name: "제안서.pdf", size: 10, kind: "unsupported" },
+    { part: "4", name: "기록.log", size: 9_000_000, kind: "big" },
+  ];
+  const at = Date.UTC(2026, 11, 22);
+  const listed = { ...mail, uid: "901", validity: "77", at, files };
+  let rows: (typeof mail)[] = [listed];
+  const asked: string[] = [];
+  const mailbox = new Mailbox(
+    db,
+    dir,
+    "member",
+    script,
+    async () => rows.slice(),
+    (request) => asked.push(request),
+    50,
+  );
+  const password = phonePassword;
+  const attach = async (mail: string) => {
+    t.mock.timers.tick(3000);
+    await mailbox.check({
+      action: "attachMail",
+      mail,
+      password,
+      keep: "phone",
+    });
+  };
+  const check = async (next: (typeof mail)[]) => {
+    rows = next;
+    t.mock.timers.tick(3000);
+    await mailbox.check({ action: "checkMail", password });
+  };
+  // 봇이 보는 첨부 목록.
+  const seen = () => chiefContext(db).updates.flatMap((u) => u.files ?? []);
+  // 첨부 하나를 열고, 폰이 비밀번호를 빌려준다.
+  const open = (id: string) => {
+    const opening = mailbox.open(id);
+    mailbox.lend({ request: asked.at(-1), password });
+    return opening;
+  };
+  await attach("example@naver.com");
+  const tools = { answer, requests, asked, attach, check, seen, open };
+  return { db, dir, mailbox, mail, listed, ...tools };
+}
+
+test("the bot sees attachment names and the chosen one is read with a password lent for that request", async (t) => {
+  const m = await mailWithFiles(t);
+  const [quote, pdf, log] = m.seen();
+  const receivedKST = "2026-12-22 09:00:00";
+  const name = "견적서.txt";
+  const { id } = quote;
+  assert.deepEqual({ ...quote }, { id, name, size: "3KB", receivedKST });
+  assert.deepEqual([pdf.size, log.size], ["1KB", "8790KB"]);
+  await assert.rejects(m.mailbox.open(pdf.id), /제안서.*읽지 못하는 형식/);
+  await assert.rejects(m.mailbox.open(log.id), /기록.*너무 커서/);
+  for (const id of ["none", undefined, "' OR 1=1 --"])
+    await assert.rejects(m.mailbox.open(id), /찾지 못했어요/);
+  assert.deepEqual([m.asked, m.requests()], [[], []]);
+
+  m.answer({ text: "합계 책상 3개", cut: false });
+  const opening = m.open(quote.id);
+  await assert.rejects(m.mailbox.open(quote.id), /확인 중/);
+  const opened = { name, receivedKST, text: "합계 책상 3개", cut: false };
+  assert.deepEqual(await opening, opened);
+  const account = { mail: "example@naver.com", password: phonePassword };
+  const mail = { uid: "901", validity: "77", file: m.listed.files[0] };
+  assert.deepEqual(m.requests(), [{ ...account, ...mail }]);
+  // 5MB 사진은 base64로 6.7MB다.
+  m.answer({ image: "A".repeat(6_700_000) });
+  assert.equal(Object(await m.open(quote.id)).image.length, 6_700_000);
+  for (const name of readdirSync(m.dir)) {
+    if (name.startsWith("inbox.py")) continue;
+    const stored = readFileSync(m.dir + "/" + name);
+    assert.ok(!stored.includes(phonePassword) && !stored.includes("책상"));
+  }
+  // 폰이 답하지 않으면 메일 서버에 가지 않는다.
+  await assert.rejects(m.mailbox.open(quote.id), /앱을 연 뒤 다시/);
+  assert.equal(m.mailbox.status().busy, false);
+  writeFileSync(m.dir + "/inbox.py", "import sys; sys.exit(2)");
+  await assert.rejects(m.open(quote.id), LoginRefused);
+  // 열지 못한 것은 대화에서만 답한다. 끊김으로 세지 않고, 놓친 정기 확인도 아니다.
+  const failed = "k IN ('mailError','mailMissed') OR (SELECT 1 FROM outages)";
+  assert.equal(m.db.one("SELECT 1 FROM settings WHERE " + failed), undefined);
+});
+
+test("attachments of another account, another connection or a forgotten mail cannot be read", async (t) => {
+  const m = await mailWithFiles(t);
+  const [{ id }] = m.seen();
+  const other = new Store(":memory:");
+  t.after(() => other.db.close());
+  other.write("INSERT INTO settings VALUES('mailPhone','other@naver.com')");
+  const theirs = new Mailbox(other, m.dir, "other", "fake");
+  await assert.rejects(theirs.open(id), /찾지 못했어요/);
+  // 읽는 사이에 연결을 바꾸면 받은 내용을 넘기지 않는다.
+  m.answer({ text: "늦게 온 내용", cut: false });
+  const late = assert.rejects(m.open(id), /찾지 못했어요/);
+  m.mailbox.disconnect();
+  await late;
+  assert.equal(m.db.one("SELECT count(*) n FROM mail_files").n, 0);
+  await m.attach("second@naver.com");
+  assert.equal(m.seen()[0].name, "견적서.txt");
+  await assert.rejects(m.mailbox.open(id), /찾지 못했어요/);
+  const [mail] = dashboard(m.db).inputs;
+  // 읽는 사이에 메일을 지워도 마찬가지다.
+  const forgotten = assert.rejects(m.open(m.seen()[0].id), /찾지 못했어요/);
+  planAction(m.db, { action: "forget", id: mail.id });
+  await forgotten;
+  await m.check([m.listed]);
+  assert.deepEqual([dashboard(m.db).inputs, m.seen()], [[], []]);
+});
+
+test("the same words mailed again list every attachment by arrival, newest first", async (t) => {
+  const m = await mailWithFiles(t);
+  m.db.write("DELETE FROM mail_files");
+  // 전 버전은 첨부 없이 보낸 사람, 제목, 미리보기로만 번호를 정했다. 그대로여야 겹치지 않는다.
+  const id = createHash("sha256").update(JSON.stringify(m.mail)).digest("hex");
+  const sent = (day: number, uid: string, count = 1) => {
+    const files = Array.from({ length: count }, (_, i) => {
+      return { ...m.listed.files[0], part: `${i + 2}`, name: `매출${i}.csv` };
+    });
+    return { ...m.listed, uid, at: Date.UTC(2026, 11, day), files };
+  };
+  const shown = () =>
+    m.seen().map((f) => f.name + " " + f.receivedKST.slice(8, 10));
+  const more = () => chiefContext(m.db).updates[0].moreFiles;
+  const three = ["매출0.csv 22", "매출0.csv 21", "매출0.csv 20"];
+  await m.check([sent(22, "922"), sent(21, "921"), sent(20, "920")]);
+  assert.deepEqual([shown(), more()], [three, undefined]);
+  assert.equal(m.db.one("SELECT group_concat(id) id FROM inputs").id, id);
+  // 옮겼다 되돌린 메일은 번호만 바뀐다. 열 수 없는 옛 번호는 남지 않는다.
+  await m.check([sent(21, "930"), sent(22, "922")]);
+  assert.deepEqual(shown(), three);
+  m.answer({ text: "", cut: false });
+  await m.open(m.seen()[1].id);
+  assert.equal(m.requests()[0].uid, "930");
+  // 같은 초에 온 메일이 둘 다 있으면 첨부도 둘 다 남는다.
+  await m.check([sent(21, "930"), sent(21, "931")]);
+  assert.deepEqual(shown(), [three[0], three[1], three[1], three[2]]);
+  // 새 메일이 와서 930이 확인 범위 밖으로 밀렸다. 열 개까지만 보여 주고 더 있다고 알린다.
+  await m.check([sent(23, "923", 11), sent(21, "931")]);
+  assert.deepEqual([shown().length, more()], [10, true]);
+  assert.ok(shown().every((f) => f.endsWith(" 23")));
+  // 메일함의 번호가 새로 매겨져 같은 번호가 다른 메일이 됐다.
+  const [moved] = m.seen();
+  const other = { ...m.listed, title: "계약", uid: "923", validity: "78" };
+  await m.check([other]);
+  // 메일함에서 사라진 것을 알면 그 메일의 첨부만 모두 뺀다.
+  m.answer({ problem: "gone" });
+  await assert.rejects(m.open(moved.id), /메일함에서 찾지 못했어요/);
+  const names = other.files.map((f) => f.name + " 22");
+  assert.deepEqual(shown().sort(), [...names, ...three, three[1]].sort());
 });

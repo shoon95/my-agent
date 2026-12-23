@@ -27,7 +27,12 @@ type Loan = {
 class PhoneAway extends Problem {}
 // 메일 서버가 로그인을 받아 주지 않았다. 사용자가 고쳐야 다시 된다.
 export class LoginRefused extends Problem {}
+type MailFile = { part: string; name: string; size: number; kind: string };
+// 첨부가 있는 메일에만 있다. 메일함의 validity와 uid가 함께 메일 하나를 가리킨다.
+type Listed = { uid: string; validity: string; at: number; files: MailFile[] };
 type Preview = { sender: string; title: string; excerpt: string };
+type Opened =
+  { problem: string } | { text: string; cut: boolean } | { image: string };
 export const restricted =
   /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -58,12 +63,12 @@ export function deviceInput(db: Store, b: Record<string, unknown>) {
   )
     wake(db);
 }
-function queryMailbox(file: string, c: Credentials, query: string) {
-  return new Promise<Preview[]>((resolve, reject) => {
+function runInbox(file: string, request: object, maxBuffer: number) {
+  return new Promise<any>((resolve, reject) => {
     const process = execFile(
       "python3",
       ["-B", file],
-      { timeout: 38000, maxBuffer: 150000 },
+      { timeout: 38000, maxBuffer },
       (err, stdout) => {
         if (err)
           return reject(
@@ -76,17 +81,30 @@ function queryMailbox(file: string, c: Credentials, query: string) {
                 ),
           );
         try {
-          const rows = JSON.parse(stdout);
-          if (!Array.isArray(rows)) throw Error();
-          resolve(rows.slice(0, 8));
+          resolve(JSON.parse(stdout));
         } catch {
-          reject(new Problem("메일 목록을 읽지 못했어요."));
+          reject(new Problem("메일을 읽지 못했어요."));
         }
       },
     );
-    process.stdin?.on("error", () => {}).end(JSON.stringify({ ...c, query }));
+    process.stdin?.on("error", () => {}).end(JSON.stringify(request));
   });
 }
+async function queryMailbox(file: string, c: Credentials, query: string) {
+  const rows = await runInbox(file, { ...c, query }, 150000);
+  if (!Array.isArray(rows)) throw new Problem("메일 목록을 읽지 못했어요.");
+  return rows.slice(0, 8) as (Preview & Partial<Listed>)[];
+}
+// 열 수 없는 까닭. 글과 사진의 상한은 ops/inbox.py의 LIMITS와 같다.
+const fileProblems: Record<string, string> = {
+  unsupported:
+    "아직 읽지 못하는 형식이에요. 글(txt, csv, md, json, ics)과 사진(jpg, png)만 읽을 수 있어요. PDF, Word, Excel 파일은 내려받아 봇 대화에 붙여 주세요.",
+  big: "너무 커서 열지 않았어요. 글은 1MB, 사진은 5MB와 5,000만 화소까지 읽을 수 있어요.",
+  broken: "읽지 못했어요. 파일이 깨졌거나 이름과 다른 형식이에요.",
+  gone: "메일함에서 찾지 못했어요. 메일이 지워졌거나 옮겨졌는지 확인해 주세요.",
+};
+const unlisted =
+  "그 첨부를 찾지 못했어요. 메일을 다시 확인한 뒤 물어봐 주세요.";
 const badCredentials = "네이버 메일 주소와 앱 비밀번호를 입력하세요.";
 function appPassword(value: unknown) {
   const password = clean(value, 100).replace(/ /g, "");
@@ -211,6 +229,54 @@ export class Mailbox {
     await this.check({ action: "checkMail" }).catch(() => {});
     return true;
   }
+  private async credentials(link: Link, given?: string) {
+    if (link.keeper === "server") return this.read();
+    return { mail: link.mail, password: given ?? (await this.borrow()) };
+  }
+  // 목록에 있는 첨부 하나를 그때 받는다. 내용과 비밀번호는 저장하지 않는다.
+  async open(id: unknown) {
+    const file = this.db.one(
+      "SELECT uid,validity,part,name,size,kind,datetime(at/1000,'unixepoch','+9 hours') receivedKST FROM mail_files WHERE id=?",
+      String(id),
+    );
+    const link = this.link();
+    if (!file || !link) throw new Problem(unlisted);
+    const { uid, validity, receivedKST, ...wanted } = file;
+    const refuse = (problem: string) =>
+      new Problem("‘" + file.name + "’ 첨부는 " + fileProblems[problem]);
+    if (fileProblems[file.kind]) throw refuse(file.kind);
+    if (this.busy)
+      throw new Problem("메일을 확인 중이에요. 잠시 뒤 다시 물어봐 주세요.");
+    this.busy = true;
+    try {
+      const opened: Opened = await runInbox(
+        this.script,
+        { ...(await this.credentials(link)), uid, validity, file: wanted },
+        8_000_000,
+      );
+      // 받는 사이에 메일을 지우거나 연결을 해제하면 목록에서도 빠진다.
+      if (!this.db.one("SELECT 1 FROM mail_files WHERE id=?", String(id)))
+        throw new Problem(unlisted);
+      if ("problem" in opened) {
+        if (opened.problem === "gone")
+          this.db.write(
+            "DELETE FROM mail_files WHERE uid=? AND validity=?",
+            uid,
+            validity,
+          );
+        throw refuse(opened.problem);
+      }
+      return { name: file.name as string, receivedKST, ...opened };
+    } catch (e) {
+      if (e instanceof PhoneAway)
+        throw new Problem(
+          "휴대폰에 연결하지 못해 첨부를 열지 못했어요. 앱을 연 뒤 다시 물어봐 주세요.",
+        );
+      throw e;
+    } finally {
+      this.busy = false;
+    }
+  }
   disconnect() {
     this.version++;
     this.loan?.end(new Problem("메일 연결을 해제했어요."));
@@ -260,9 +326,7 @@ export class Mailbox {
     try {
       const c = !link
         ? { mail: clean(b.mail, 65).toLowerCase(), password: given! }
-        : link.keeper === "server"
-          ? this.read()
-          : { mail: link.mail, password: given ?? (await this.borrow()) };
+        : await this.credentials(link, given);
       if (!/^[a-z0-9._-]{2,50}@naver[.]com$/.test(c.mail))
         throw new Problem(badCredentials);
       // 이미 알린 끊김이면 다시 확인할 것이 없다. 틀린 비밀번호를 덜 보낸다.
@@ -278,13 +342,31 @@ export class Mailbox {
         for (const r of rows.reverse()) {
           const text = (r.title + "\n" + r.excerpt).trim();
           if (!text || restricted.test(r.sender + " " + text)) continue;
-          const id = hash(JSON.stringify(r));
+          // 첨부 정보는 빼고 계산해야 전에 저장하거나 지운 메일과 같은 번호가 나온다.
+          const { sender, title, excerpt } = r;
+          const id = hash(JSON.stringify({ sender, title, excerpt }));
           if (this.db.one("SELECT 1 FROM settings WHERE k=?", "mailOmit/" + id))
             continue;
           if (
             remember(this.db, id, "mail", r.sender || "네이버 메일", text, now)
           )
             change = true;
+          const { uid = "", validity = "", at = now, files = [] } = r;
+          if (!files.length) continue;
+          // 옮겼다 되돌린 메일은 번호만 새로 받는다. 처음 보는 번호면, 이번에 보이지 않는 옛 번호를 뺀다.
+          this.db.write(
+            "DELETE FROM mail_files WHERE input=? AND at=? AND ? NOT IN (SELECT validity||'/'||uid FROM mail_files) AND validity||'/'||uid NOT IN (SELECT value FROM json_each(?))",
+            ...[id, at, validity + "/" + uid],
+            JSON.stringify(rows.map((row) => row.validity + "/" + row.uid)),
+          );
+          for (const f of files)
+            this.db.write(
+              "INSERT OR REPLACE INTO mail_files SELECT ?,id,?,?,?,?,?,?,? FROM inputs WHERE id=?",
+              // 메일 주소까지 넣어, 다른 계정으로 다시 연결하면 옛 번호가 통하지 않는다.
+              hash([c.mail, validity, uid, f.part].join("/")).slice(0, 12),
+              ...[at, validity, uid, f.part, f.name, f.size, f.kind],
+              id,
+            );
         }
         this.db.write(
           "insert or replace into settings values('mailChecked',?)",
