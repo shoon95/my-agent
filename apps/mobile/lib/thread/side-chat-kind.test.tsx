@@ -60,6 +60,14 @@ describe("쓰다 만 글", () => {
     expect(readComposerDraft(scope()).text).toBe("");
   });
 
+  it("임시 대화의 번호를 본 대화로 잘못 열어도 쓰던 글을 보이거나 적지 않는다", () => {
+    noteSideChat({ id, temporaryUntil: UNTIL });
+    writeComposerDraft(scope(), "비밀 이야기", []);
+    const main = composerDraftScope("user-a", "bot-1", undefined, id)!;
+    expect(readComposerDraft(main).text).toBe("");
+    expect(readComposerDraft(scope()).text).toBe("비밀 이야기");
+  });
+
   it("종류를 모르는 동안 쓴 글은 화면을 나갔다 와도 남고, 보통 곁가지로 확인되면 적는다", () => {
     writeComposerDraft(scope(), "느린 네트워크", []);
     expect(filesWith("느린 네트워크")).toBe(0);
