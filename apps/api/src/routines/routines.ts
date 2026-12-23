@@ -331,13 +331,13 @@ export async function routineView(
   return view;
 }
 
-/** Only a routine's owner changes it; other members may turn it on or off (see routines.update). */
 /** Without an order, a routine moves in the list each time its row is written, as each run does. */
 export const ROUTINE_LIST_ORDER = [
   { createdAt: "asc" },
   { id: "asc" },
 ] satisfies Prisma.RoutineOrderByWithRelationInput[];
 
+/** Only a routine's owner changes it; other members may turn it on or off (see routines.update). */
 export async function listRoutinesDto(
   deps: RouterDeps,
   actor: Actor,
