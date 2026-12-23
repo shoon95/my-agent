@@ -2717,16 +2717,24 @@ describe("MCP connector session cache", () => {
   });
 
   it.each([
-    { status: 401, oauthError: "invalid_token" },
-    { status: 403, oauthError: "insufficient_scope" },
+    { status: 401, oauthError: "invalid_token", meanwhile: "nothing else happens" },
+    { status: 403, oauthError: "insufficient_scope", meanwhile: "nothing else happens" },
+    { status: 401, oauthError: "invalid_token", meanwhile: "the session is lost first" },
+    { status: 401, oauthError: "invalid_token", meanwhile: "a later check succeeds" },
   ])(
-    "logs a tool's HTTP $status OAuth rejection after a successful list",
-    async ({ status, oauthError }) => {
+    "logs and records a tool's HTTP $status OAuth rejection after a list when $meanwhile",
+    async ({ status, oauthError, meanwhile }) => {
+      const loses = meanwhile === "the session is lost first";
+      const recovers = meanwhile === "a later check succeeds";
+      let calls = 0;
       const fetch = mcpFetch({ failNext: false, initializations: 0 });
       const bearers: (string | null)[] = [];
       vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
         const request = new Request(input, init);
-        if (request.method === "POST" && (await request.json()).method === "tools/call") {
+        const called = request.method === "POST" && (await request.json()).method === "tools/call";
+        if (called && loses && !calls++) return new Response("Session not found", { status: 404 });
+        // Once the session is lost, the reconnect is refused rather than the call.
+        if (called || calls) {
           bearers.push(request.headers.get("authorization"));
           return new Response("private response", {
             status,
@@ -2776,6 +2784,15 @@ describe("MCP connector session cache", () => {
       const scope = { spaceId: "w1", userId: "u1" };
       const context = { ...scope, botId: "bot-1", signal: new AbortController().signal } as never;
       const debug = vi.spyOn(getLogger(), "debug");
+      const evict = McpSessions.prototype.evictOnFailure;
+      const eviction = vi
+        .spyOn(McpSessions.prototype, "evictOnFailure")
+        .mockImplementation(async function (this: McpSessions, ...args) {
+          await evict.apply(this, args);
+          if (!recovers) return;
+          vi.setSystemTime(Date.now() + 1);
+          expect(await connector.probe(SERVER as never, scope)).toMatchObject({ status: "ok" });
+        });
       try {
         expect(await connector.probe(SERVER as never, scope)).toMatchObject({
           status: "ok",
@@ -2801,11 +2818,15 @@ describe("MCP connector session cache", () => {
         expect(health).toHaveBeenLastCalledWith({
           where: expect.anything(),
           data: expect.objectContaining({
-            healthStatus: "error",
-            healthMessage: "MCP authorization expired. Reconnect this server in MCP settings.",
+            healthStatus: recovers ? "ok" : "error",
+            healthMessage: recovers
+              ? null
+              : "MCP authorization expired. Reconnect this server in MCP settings.",
           }),
         });
       } finally {
+        vi.useRealTimers();
+        eviction.mockRestore();
         debug.mockRestore();
         await connector.close();
       }
