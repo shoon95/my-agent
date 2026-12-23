@@ -90,7 +90,7 @@ describe.skipIf(!databaseAvailable)("a turn that read outside words", () => {
       const newest = { orderBy: { createdAt: "desc" } } as const;
       const settled = (where: object) => {
         const status = async () => (await prisma.run.findFirst({ where, ...newest }))?.status;
-        return expect.poll(status, patience).not.toMatch(/queued|running|undefined/);
+        return expect.poll(status, patience).not.toMatch(/queued|leased|running|undefined/);
       };
       const finished = async (id: string) => {
         await settled({ id });
