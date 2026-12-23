@@ -123,14 +123,26 @@ export type PaidRequestInput = z.infer<typeof PaidRequestInput>;
  * Currencies a spending limit can be set in. Checkout pages name these unambiguously; a symbol
  * another currency shares ($, £) is read as these, which only over-counts the cheaper currency.
  */
-export const SPENDING_CURRENCIES = ["usd", "eur", "gbp", "ils"] as const;
+export const SPENDING_CURRENCIES = ["usd", "eur", "gbp", "ils", "krw"] as const;
 export type SpendingCurrency = (typeof SPENDING_CURRENCIES)[number];
+
+/**
+ * The decimal places each currency is written with: a dollar has 100 cents, the won no smaller unit.
+ * Listed rather than read from `Intl`, so an amount typed on any device is stored the same.
+ */
+export const SPENDING_MINOR_DIGITS: Record<SpendingCurrency, number> = {
+  usd: 2,
+  eur: 2,
+  gbp: 2,
+  ils: 2,
+  krw: 0,
+};
 
 /** When spending starts again from zero. `none` counts from when the limit was set. */
 export const SpendingPeriodSchema = z.enum(["day", "week", "month", "none"]);
 export type SpendingPeriod = z.infer<typeof SpendingPeriodSchema>;
 
-/** The most a spending limit can be set to, in minor units. */
+/** The most a spending limit can be set to, in minor units: 1,000,000 dollars or 100,000,000 won. */
 export const MAX_SPENDING_LIMIT = 100_000_000;
 
 /** The most the user's bots may spend in a period, across every bot and Space. Minor units. */
@@ -142,6 +154,16 @@ export const SpendingLimitSchema = z
   })
   .strict();
 export type SpendingLimit = z.infer<typeof SpendingLimitSchema>;
+
+/**
+ * A limit to save, or `null` to remove it. `minorDigits` is the decimal places its amount was worked
+ * out with, 2 when unsaid: an app from before the won takes every amount for cents, so its won limit
+ * is refused instead of stored 100 times too large.
+ */
+export const SpendingLimitSaveSchema = z
+  .object({ limit: SpendingLimitSchema.nullable(), minorDigits: z.number().int().optional() })
+  .strict();
+export type SpendingLimitSave = z.infer<typeof SpendingLimitSaveSchema>;
 
 export const SpendingStatusSchema = z.object({
   limit: SpendingLimitSchema.nullable(),

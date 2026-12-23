@@ -28,6 +28,17 @@ describe("connector tool labels", () => {
     );
   });
 
+  it("shows a connected server by its account's name, not by its opaque id", () => {
+    const name = "mcp__integration-117e1e6a__search_threads";
+    const mail: ConnectorTool = {
+      name,
+      description: "",
+      inputSchema: {},
+      route: { connectorId: "mcp", toolName: "search_threads", catalogGroup: "Gmail (회사)" },
+    };
+    expect(describeToolActivity(name, {}, () => mail)).toBe("Using Gmail (회사): search_threads");
+  });
+
   it("shows a label or the actions a batch runs instead of the model's tool name", () => {
     expect(describeToolActivity(search.name, { queries: [] }, (name) => tools.get(name))).toBe(
       "Finding tools",

@@ -9,7 +9,8 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
-import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
+import { answerApproval } from "../../lib/cards/answer-approval";
 import { useMobileTokens } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { useSave } from "../../lib/query/query";
@@ -28,7 +29,7 @@ export function OutgoingDraftCard({
   block: Extract<MessageBlock, { kind: "ask" }>;
   messageId: string;
   runId?: string | null;
-  target: MobileArtifactTarget;
+  target: ApprovalTarget;
   canAnswer: boolean;
 }) {
   const draft = block.outgoingDraft!;
@@ -38,7 +39,7 @@ export function OutgoingDraftCard({
   const [values, setValues] = useState(draft.values);
   const answer = useSave({
     save: (input: { runId: string; answer: string }, send) =>
-      send("threads/answer", { ...target, messageId, ...input }),
+      answerApproval(send, target, { messageId, ...input }),
   });
   const { status, shown, isEmail, isPost, isReply } = outgoingDraftPresentation(
     block,

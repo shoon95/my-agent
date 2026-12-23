@@ -37,11 +37,12 @@ const byCost = (a: Costed, b: Costed) =>
  * message taken in since, may.
  */
 export function readUsageRefusal(
-  source: Pick<RunSource, "ownerStartedRun" | "messagingChannelRun">,
+  source: Pick<RunSource, "ownerStartedRun" | "messagingChannelRun" | "redoneAction">,
   ownChat: boolean,
   receivedOutsideMessage: boolean,
 ) {
-  if (!source.ownerStartedRun || source.messagingChannelRun || !ownChat || receivedOutsideMessage) {
+  const owners = source.ownerStartedRun && !source.redoneAction && !source.messagingChannelRun;
+  if (!owners || !ownChat || receivedOutsideMessage) {
     return READ_USAGE_OUTSIDE_ERROR;
   }
 }

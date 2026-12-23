@@ -5,6 +5,7 @@ import { redactSecrets } from "@rakazo/core";
 import { sandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { internalAgentToolResult } from "../../approvals/approval-effect.js";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import type { HostComputerEnvironment } from "../../computers/host/host-computer-protocol.js";
 import { nativeShellCommandArgv } from "../../computers/host/native-shell.js";
 import {
@@ -65,12 +66,17 @@ export function userComputerOwner(input: {
   runUserId: string;
   botUserId: string;
   ownerComputerRoutine: boolean;
+  /** Asked for again, one of these tools came from such a routine; any other action needs none. */
+  redoneAction?: string | undefined;
 }): string | undefined {
   if (input.messagingChannelRun || input.runUserId !== input.botUserId) return undefined;
+  const trigger = USER_COMPUTER_TOOLS.has(input.redoneAction ?? "")
+    ? input.trigger
+    : limitsTrigger(input.trigger, input.redoneAction);
   const allowed =
-    input.trigger === "routine"
+    trigger === "routine"
       ? input.ownerComputerRoutine
-      : (input.trigger === "user" || input.trigger === "follow_up") && input.sourceRole === "user";
+      : (trigger === "user" || trigger === "follow_up") && input.sourceRole === "user";
   return allowed ? input.runUserId : undefined;
 }
 
@@ -82,6 +88,7 @@ export function userComputerOwner(input: {
  * asks again. Screen control is approved per app. A routine runs unattended, so once it has read
  * outside content, such as a fetched page, every call asks again whatever the mode or earlier
  * approvals. The owner's own computer output does not count, so a routine can take several steps.
+ * So does every call of a run that does such a routine's expired action again.
  */
 export async function userComputerGate(
   ctx: RunContext,
@@ -91,6 +98,7 @@ export async function userComputerGate(
   mode: ApprovalMode,
 ): Promise<"deny" | "allow" | "ask"> {
   if (blocked) return "deny";
+  if (ctx.source.redoneAction) return "ask";
   if (ctx.run.trigger === "routine" && (await isRunTaintedBeyondOwnComputer(ctx))) return "ask";
   // Pairing the desktop was the owner's consent; Never ask does not ask again.
   if (mode === "never") return "allow";
