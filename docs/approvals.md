@@ -16,8 +16,9 @@ Open **Settings → Approvals** and pick a **Mode**:
   data out: commands, typing into a page or app, and opening a site you didn't name. It never
   treats that text as your request, and asks when an action would send your data somewhere you
   didn't point to.
-- **Never ask**: every action runs without waiting, except sending a text as you (see
-  [What always asks](#what-always-asks)). Only Block rules and your spending limit stop one.
+- **Never ask**: every action runs without waiting, except sending a text as you and, at times, a
+  private detail (see [What always asks](#what-always-asks)). Only Block rules and your spending
+  limit stop one.
 
 The mode works the same in a routine and in a chat app you linked as in the app itself.
 
@@ -80,8 +81,15 @@ In **Auto** and **Ask**, these always show a card, and **Always allow** doesn't 
 - A payment, and a saved login or card the bot fills in.
 - The first use of your own computer in a space, and of each app on it.
 - Sending a text as you from Messages on your Mac.
+- Sending out a private detail: a Korean resident registration, passport or driver's license number,
+  a card number, a password or an API key, in a message, a form, a shared page or an app. The card
+  names each one, masked. Sending the same one to the same place again in that run doesn't ask, nor
+  does editing a shared page that already has it.
+  Only the action's own text is read: a detail in an attached file or a picture, encoded in a link,
+  or split over several actions is missed.
 
-**Never ask** still shows a card for a suggested rule or a text sent as you. It refuses
+**Never ask** still shows a card for a suggested rule or a text sent as you, and for a private detail
+when someone else started the run or outside content entered it. It refuses
 another owner's bot connection when someone else started the run or outside content entered it.
 
 ## Spending limit

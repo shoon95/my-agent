@@ -520,6 +520,25 @@ it("says Apply now on the card whose approval replaces a bot's instructions", as
   expect(button("Allow once")).toBeUndefined();
 });
 
+it("names the private details an action would send, masked", async () => {
+  await render({
+    kind: "ask",
+    text: "Allow send email?",
+    approvalEffectId: "effect-1",
+    detail: "Body: 000101-•••••••",
+    sensitive: [{ kind: "resident_number", masked: "000101-•••••••" }],
+    sensitiveMore: 2,
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Deny" },
+    ],
+  });
+  expect(container.querySelector('[data-testid="ask-sensitive"]')?.textContent).toBe(
+    "Private details in this actionResident registration number 000101-•••••••2 more",
+  );
+});
+
 it("offers Always allow only when the approval card does", async () => {
   const card: AskBlock = {
     kind: "ask",

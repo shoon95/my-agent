@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { ph, t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { majorityDirection } from "@rakazo/chat-ui/text-direction";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
@@ -23,7 +23,12 @@ import {
   selectedAskActionLabel,
   settledApprovalTitle,
 } from "@rakazo/core";
-import { allowEverySiteLabel, alwaysAllowActionLabel } from "@rakazo/i18n/approval-action";
+import {
+  allowEverySiteLabel,
+  alwaysAllowActionLabel,
+  sensitiveKindLabel,
+  sensitiveNotice,
+} from "@rakazo/i18n/approval-action";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import {
   Button,
@@ -463,6 +468,22 @@ function PromptAskCard({
           </DropdownMenu>
         ) : null}
       </div>
+      {block.sensitive?.length ? (
+        <div data-testid="ask-sensitive" className="mt-2 text-body-sm leading-[1.5]">
+          <div className="font-medium text-foreground">{sensitiveNotice()}</div>
+          {block.sensitive.map(({ kind, masked }, index) => (
+            // Two passwords look the same masked, so their place is their key.
+            <div key={index} className="text-muted-foreground">
+              {sensitiveKindLabel(kind)} <bdi className="tabular-nums">{masked}</bdi>
+            </div>
+          ))}
+          {block.sensitiveMore ? (
+            <div className="text-muted-foreground">
+              {t`${ph({ count: block.sensitiveMore })} more`}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {routineUpdate ? (
         <RoutineApprovalDetail review={routineUpdate} />
       ) : block.receipt ? (

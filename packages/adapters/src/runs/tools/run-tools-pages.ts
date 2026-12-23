@@ -11,10 +11,13 @@ import {
   PageIconColorSchema,
   PageTitleSchema,
 } from "@rakazo/contracts";
+import type { SensitiveFinding } from "@rakazo/core";
 import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   containsSecret,
   escapeSearchWildcards,
+  findSensitiveArgs,
+  hideSensitive,
   redactSecrets,
   textEditsGiven,
   watchToolRefusal,
@@ -59,6 +62,7 @@ import {
   stagePageImages,
   storePageImages,
 } from "./run-tools-page-images.js";
+import { ownersOwnRun, sameDetail } from "./sensitive-send.js";
 
 /**
  * A bot reaches its own pages and its group's pages, from any of its chats or routines; another
@@ -158,9 +162,15 @@ const CHANGE_CONTEXT = 40;
 
 /**
  * What changes, without what both versions share: whole lines at the start and end, then
- * characters inside the changed lines, keeping a little context around the change.
+ * characters inside the changed lines, keeping a little context around the change. `hide` masks
+ * the private `details` in what is left, so a cut never leaves a part of one.
  */
-function changedLines(before: string, after: string): string[] {
+function changedLines(
+  before: string,
+  after: string,
+  details: readonly SensitiveFinding[],
+  hide: (text: string) => string,
+): string[] {
   const old = before.split("\n");
   const next = after.split("\n");
   let start = 0;
@@ -183,13 +193,24 @@ function changedLines(before: string, after: string): string[] {
     removed[removed.length - 1 - tail] === added[added.length - 1 - tail]
   )
     tail++;
-  const cut = Math.max(0, head - CHANGE_CONTEXT);
-  const keep = Math.max(0, tail - CHANGE_CONTEXT);
-  const shorten = (text: string) =>
-    `${cut ? "…" : ""}${text.slice(cut, text.length - keep)}${keep ? "…" : ""}`;
+  const forms = details.flatMap(({ written }) => [...written.keys()]);
+  /** The detail a cut at `at` would split, as where it starts and ends. */
+  const around = (text: string, at: number): [start: number, end: number] => {
+    for (const form of forms) {
+      const from = Math.max(0, at - form.length + 1);
+      const start = text.slice(from, at + form.length - 1).indexOf(form);
+      if (start !== -1) return [from + start, from + start + form.length];
+    }
+    return [at, at];
+  };
+  const shorten = (text: string) => {
+    const [cut] = around(text, Math.max(0, head - CHANGE_CONTEXT));
+    const [, end] = around(text, text.length - Math.max(0, tail - CHANGE_CONTEXT));
+    return `${cut ? "…" : ""}${text.slice(cut, end)}${end < text.length ? "…" : ""}`;
+  };
   const block = (lineCount: number, text: string, sign: string) =>
     lineCount
-      ? shorten(text)
+      ? hide(shorten(text))
           .split("\n")
           .map((line) => `${sign} ${line}`)
       : [];
@@ -201,8 +222,10 @@ function changedLines(before: string, after: string): string[] {
 
 /**
  * Anyone with a shared page's link sees each save at once, so a save to one is held for approval,
- * except under Never ask. The card shows every line that changes, and the approval holds the
- * version it was shown against. A save that would fail anyway is not held: it fails as it would.
+ * except under Never ask, which holds only one with a private detail that someone else could have
+ * asked for (see checkSensitiveSend). The card shows every line that changes, with private details
+ * masked, whether the save brings them or the page had them; the approval holds the version it was
+ * shown against. A save that would fail anyway is not held: it fails as it would.
  * An approved replay stays held so it claims the approval it was given.
  */
 export async function holdSharedPageSave(
@@ -222,7 +245,8 @@ export async function holdSharedPageSave(
   if (!argumentGiven(args.source) && !editsGiven(args) && !hasTitle && !imagesGiven(args))
     return undefined;
   if (argumentGiven(args.source) && editsGiven(args)) return undefined;
-  if (await neverAsks(ctx)) return undefined;
+  const never = await neverAsks(ctx);
+  if (never && (await ownersOwnRun(ctx))) return undefined;
   const page = await ctx.deps.prisma.page.findFirst({
     where: reachablePage(ctx, String(args.pageId)),
     select: {
@@ -246,26 +270,35 @@ export async function holdSharedPageSave(
     containsSecret([proposed.source, check.code, ...Object.values(sources)], ctx.secrets)
   )
     return undefined;
+  // Read in the whole page, where a value can have a label the save itself does not repeat.
+  const had = findSensitiveArgs({ title: page.title, source: current });
+  const known = new Set(had.map(sameDetail));
+  const saved = findSensitiveArgs({ ...args, saved: proposed.source });
+  const added = saved.filter((detail) => !known.has(sameDetail(detail)));
+  if (never && !added.length) return undefined;
+  const images = Object.entries(
+    await pageImageSourceLabels(ctx, pageImagesNamedIn(sources, proposed.source)),
+  );
+  const details = [...had, ...saved, ...findSensitiveArgs(images)];
+  const hide = (text: string) => hideSensitive(redactSecrets(text, ctx.secrets), details);
   const lines = [
     // The title as it would be stored.
-    ...(parsedTitle
-      ? [`Title: ${redactSecrets(parsedTitle.data, ctx.secrets).slice(0, PAGE_TITLE_MAX_LENGTH)}`]
-      : []),
+    ...(parsedTitle ? [`Title: ${hide(parsedTitle.data).slice(0, PAGE_TITLE_MAX_LENGTH)}`] : []),
     ...(typeof args.pin === "boolean"
       ? [args.pin ? "Sidebar: pin page" : "Sidebar: unpin page"]
       : []),
-    ...changedLines(current, proposed.source),
-    ...Object.entries(
-      await pageImageSourceLabels(ctx, pageImagesNamedIn(sources, proposed.source)),
-    ).map(([name, source]) => `+ Image ${name}: ${source.replace(/[\p{Cc}\u2028\u2029]+/gu, " ")}`),
+    ...changedLines(current, proposed.source, details, hide),
+    ...images.map(([name, source]) =>
+      hide(`+ Image ${name}: ${source.replace(/[\p{Cc}\u2028\u2029]+/gu, " ")}`),
+    ),
   ];
   // Measured as the card shows it, redacted, so nothing an approval covers is cut off.
-  if (redactSecrets(lines.join("\n"), ctx.secrets).length > MAX_APPROVAL_DETAIL_LENGTH)
+  if (lines.join("\n").length > MAX_APPROVAL_DETAIL_LENGTH)
     return {
       error:
         "This page is shared, and this change is too long to show the user for approval. Save it as several smaller edits.",
     };
-  const title = page.title.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
+  const title = hide(page.title).replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
   request.args = {
     ...args,
     approvedVersion: page.currentVersion,
@@ -273,7 +306,11 @@ export async function holdSharedPageSave(
   };
   request.effectRequest = request.args;
   request.heldForApproval = true;
-  request.fleetSummary = { title: `Update shared page “${title}”?`, lines };
+  request.fleetSummary = {
+    title: `Update shared page “${title}”?`,
+    lines,
+    ...(details.length ? { pageDetails: { added, all: details } } : {}),
+  };
   return undefined;
 }
 
