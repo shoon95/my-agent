@@ -1335,6 +1335,11 @@ test("prepared materials, suggestions and follow-up ideas are saved together wit
 });
 
 test("scheduled assessment includes fresh mail on the first pass even with an overlapping tick", async (t) => {
+  // 9, 13, 17, 21시 직전에는 맨 아래 확인이 다음 정기 확인을 실제로 돌린다.
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-22T10:00:00+09:00"),
+  });
   const db = new Store(":memory:"),
     dir = mkdtempSync("/tmp/mail-review-");
   t.after(() => {
