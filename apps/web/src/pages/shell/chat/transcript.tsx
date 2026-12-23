@@ -818,6 +818,7 @@ export const Transcript = memo(function Transcript({
                     onReveal={scrollToRequestedMessage}
                     onCallBack={onCallBack}
                   />
+                  {item.messages.map((message) => sideChats?.get(message.id))}
                 </div>
               );
             }

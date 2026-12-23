@@ -5,6 +5,7 @@ import { Button, toast } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
+import { spaceQueries } from "../../../lib/query/query";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { errorText } from "../../../lib/query/user-error";
 import { approvalPath } from "../approvals/approval-target";
@@ -31,7 +32,13 @@ export function useSideChats(
   const messageId = view.transcript.messages.findLast(isDurableMessage)?.id;
   const [selection, select] = useState<SideChatSelection>();
   const { data: receipts, refetch } = useQuery({
-    queryKey: ["side-chats", userId, botId, threadId],
+    // `sideChats` 소식이 갱신하는 이름. 같은 봇이라도 본 대화가 바뀌면 다른 목록이다.
+    queryKey: [
+      ...spaceQueries(userId ?? null, spaceId).threads.sideChats.queryKey({
+        input: { botId: botId! },
+      }),
+      threadId,
+    ],
     enabled: Boolean(botId && threadId),
     queryFn: () => rpc.threads.sideChats({ botId: botId! }),
   });
