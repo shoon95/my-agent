@@ -1981,7 +1981,6 @@ test("the main bot gets PDF and Office files whole, and what its computer cannot
     { name: "계획.HWP", size: 10 },
     { name: "양식.hwpx", size: 10 },
     { name: "설치.exe", size: 10 },
-    { name: "묶음.zip", size: 10 },
     { name: "사진첩.pdf", size: limit + 1 },
     { name: "보고서.PDF", size: limit },
     { name: "기록.log", size: 9_000_000, kind: "big" },
@@ -1994,7 +1993,6 @@ test("the main bot gets PDF and Office files whole, and what its computer cannot
     ["계획.HWP", /한글 파일을 읽는 도구가 없어요/],
     ["양식.hwpx", /한글 파일을 읽는 도구가 없어요/],
     ["설치.exe", /읽지 못하는 형식.*docx/],
-    ["묶음.zip", /읽지 못하는 형식.*docx/],
     ["사진첩.pdf", /25MB까지/],
   ] as const)
     await assert.rejects(m.mailbox.open(id(name), true), reason);

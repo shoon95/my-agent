@@ -89,21 +89,13 @@ describe.skipIf(!databaseAvailable)("mail attachments in the main bot's chat", (
         expect(response.status, procedure).toBeLessThan(400);
         return ((await response.json()) as { json: T }).json;
       };
-      const signup = await post("/api/auth/sign-up/email", {
-        email: `mail-${randomUUID()}@rakazo.test`,
-        password: "password12",
-        name: "Offline fixture",
-      });
+      const person = { email: `mail-${randomUUID()}@rakazo.test`, name: "Offline fixture" };
+      const signup = await post("/api/auth/sign-up/email", { ...person, password: "password12" });
       cookie = sessionCookieHeader(signup);
       const { provider, id: modelId } = model.model;
-      await rpc("models/connect", {
-        provider,
-        modelId,
-        baseUrl: model.baseUrl,
-        apiKey: "fixture",
-        contextWindow: 160_000,
-        maxTokens: 4096,
-      });
+      const limits = { contextWindow: 160_000, maxTokens: 4096 };
+      const connection = { provider, modelId, baseUrl: model.baseUrl, apiKey: "fixture" };
+      await rpc("models/connect", { ...connection, ...limits });
       const bots: string[] = [];
       for (const name of ["Chief", "Helper"]) {
         const input = { name, title: "", description: "", instructions: "", notifyOnFinish: false };

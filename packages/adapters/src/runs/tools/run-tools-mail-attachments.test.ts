@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readdir, rm, symlink } from "node:fs/promises";
 import type { RequestListener } from "node:http";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -12,6 +13,7 @@ import type { RunComputerUseState, RunContext } from "../assembly/run-context.js
 import type { ToolCall } from "./run-tool-gate.js";
 import { selectBuiltinToolsForRun } from "./run-tool-selection.js";
 import {
+  leftFolderRemoval,
   mailAttachmentsOffered,
   openMailAttachment,
   removeMailAttachments,
@@ -21,6 +23,8 @@ const cleanups: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
+
+const tryId = (n: number) => `c${`${n}`.repeat(24)}`;
 
 /** A run whose private assistant answers with `answer`, on a computer that keeps files in memory. */
 async function mailRun(answer: RequestListener) {
@@ -43,12 +47,10 @@ async function mailRun(answer: RequestListener) {
   const run = new AbortController();
   const context = { signal: run.signal } as AdapterContext;
   const computer = await sandbox.provision({ botId: "bot-1", homePath: "/" }, context);
-  // The second attempt holds the run; the first lost it and may not know yet. Another run ended.
-  const run2 = { status: "running", leaseFence: 2 };
-  const attempts = [1, 2].map((fence) => ({ id: `try-${fence}`, fence, run: run2 }));
-  attempts.push({ id: "try-0", fence: 2, run: { ...run2, status: "completed" } });
-  const findMany = async ({ where }: { where: { id: { in: string[]; not: string } } }) =>
-    attempts.filter(({ id }) => where.id.in.includes(id) && id !== where.id.not);
+  // The second attempt holds the run; the first lost it and may not know yet. No other runs.
+  const attempts = [1, 2].map((fence) => ({ id: tryId(fence), fence, run: { leaseFence: 2 } }));
+  const findMany = async ({ where }: { where: { id: { in: string[] }; run: object } }) =>
+    where.run && attempts.filter(({ id }) => where.id.in.includes(id));
   const prisma = { attempt: { findMany } };
   const attempt = (attemptId: string) => {
     const computerUse = { reason: "none" } as RunComputerUseState;
@@ -83,7 +85,7 @@ async function mailRun(answer: RequestListener) {
       found[file.path] = Buffer.from(file.content).toString();
     return found;
   };
-  return { ...attempt("try-2"), asked, attempt, computer, context, files, run, sandbox };
+  return { ...attempt(tryId(2)), asked, attempt, computer, context, files, run, sandbox };
 }
 
 const fileAnswer =
@@ -100,9 +102,12 @@ describe("open_mail_attachment", () => {
   it("puts the file on the bot's computer until the attempt ends, even a stopped one", async () => {
     const t = await mailRun(fileAnswer("hunter2-secret 계약서.PDF"));
     const folder = "bots/bot-1/.cache/mail-attachments";
-    // The folder may be a link to one of the user's own, whose files are not the bot's to remove.
+    // Only what an attempt named is removed. That one's chat may be gone, and its record with it.
     const mine = { "bots/bot-1/notes.txt": "mine", [`${folder}/letters/a.txt`]: "mine" };
-    for (const [path, text] of Object.entries({ ...mine, [`${folder}/try-0/old.txt`]: "left" }))
+    for (const [path, text] of Object.entries({
+      ...mine,
+      [`${folder}/${tryId(0)}/old.txt`]: "left",
+    }))
       await t.sandbox.writeFile(t.computer, { path, content: Buffer.from(text) }, t.context);
 
     const opened = await t.open("fc25e039d673");
@@ -110,7 +115,7 @@ describe("open_mail_attachment", () => {
     expect(opened).toMatchObject({
       receivedKST: "2026-12-22 09:00:00",
       bytes: 7,
-      path: ".cache/mail-attachments/try-2/fc25e039d673.pdf",
+      path: `.cache/mail-attachments/${tryId(2)}/fc25e039d673.pdf`,
       howToRead: expect.stringContaining("pdftotext"),
     });
     expect(opened.name).toMatch(/계약서\.PDF$/);
@@ -123,9 +128,9 @@ describe("open_mail_attachment", () => {
     expect(opened.howToRead).toContain("with this path as its output prefix too");
     expect(await t.files()).toEqual({
       ...mine,
-      [`${folder}/try-2/fc25e039d673.pdf`]: "content",
-      [`${folder}/try-2/fc25e039d673.pdf-1.png`]: "page 1",
-      [`${folder}/try-2/b2.pdf`]: "content",
+      [`${folder}/${tryId(2)}/fc25e039d673.pdf`]: "content",
+      [`${folder}/${tryId(2)}/fc25e039d673.pdf-1.png`]: "page 1",
+      [`${folder}/${tryId(2)}/b2.pdf`]: "content",
     });
     t.run.abort();
     await t.end();
@@ -135,16 +140,30 @@ describe("open_mail_attachment", () => {
   it("leaves the files of the attempt that took the run over from a slower one", async () => {
     const t = await mailRun(fileAnswer("a.txt"));
     // The late one was still waiting for the phone and opens its first file after the other.
-    const [slow, late] = [t.attempt("try-1"), t.attempt("try-1")];
+    const [slow, late] = [t.attempt(tryId(1)), t.attempt(tryId(1))];
     for (const { open } of [slow, t, late]) await open("a1");
     expect(Object.keys(await t.files())).toHaveLength(2);
     for (const { end } of [slow, late]) await end();
-    expect(Object.keys(await t.files())).toEqual([expect.stringContaining("/try-2/a1.txt")]);
+    expect(Object.keys(await t.files())).toEqual([expect.stringContaining(`${tryId(2)}/a1.txt`)]);
+  });
+
+  it("removes a left folder, but not what a link in place of its parent shows", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "left-"));
+    cleanups.push(() => rm(dir, { recursive: true }));
+    await mkdir(`${dir}/mine/${tryId(0)}/old`, { recursive: true });
+    await symlink(`${dir}/mine`, `${dir}/link`);
+    const removeIn = async (parent: string) => {
+      const [program, ...args] = leftFolderRemoval(`${dir}/${parent}`, tryId(0));
+      execFileSync(program!, args);
+      return readdir(`${dir}/mine`);
+    };
+    expect(await removeIn("link")).toEqual([tryId(0)]);
+    expect(await removeIn("mine")).toEqual([]);
   });
 
   it("keeps the sender's name and the model's id out of the path", async () => {
     const t = await mailRun(fileAnswer("../../.bashrc/x.sh;rm"));
-    expect(await t.open("../../a b")).toMatchObject({ path: ".cache/mail-attachments/try-2/ab" });
+    expect(await t.open("../../a b")).toMatchObject({ path: expect.stringMatching(/\w{25}\/ab$/) });
   });
 
   it("says why nothing was opened, and starts no computer for it", async () => {

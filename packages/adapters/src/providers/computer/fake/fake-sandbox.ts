@@ -124,8 +124,10 @@ export class FakeSandboxProvider implements SandboxProvider {
       yield { type: "exit", code: value === undefined ? 1 : 0 };
       return;
     }
-    if (request.argv[0] === "rm") {
-      const removed = normalizeWorkspacePath(request.argv.at(-1) ?? "");
+    if (request.argv.includes("rm")) {
+      const [program, folder] = request.argv;
+      const named = `${folder}/${request.argv[request.argv.indexOf("-name") + 1]}`;
+      const removed = normalizeWorkspacePath(program === "find" ? named : request.argv.at(-1)!);
       for (const file of box.files.keys())
         if (file === removed || file.startsWith(`${removed}/`)) box.files.delete(file);
       yield { type: "exit", code: 0 };

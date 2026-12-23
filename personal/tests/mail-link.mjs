@@ -1,35 +1,27 @@
 // 본체가 첨부를 받아 가는 소켓을 진짜 서버로 확인한다. 본체 DB와 메일 서버의 답만 정해 둔다.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import * as fs from "node:fs";
 import { request } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const base = mkdtempSync("/tmp/mail-link-");
+const base = fs.mkdtempSync("/tmp/mail-link-");
 const home = base + "/personal";
 const account = "3f0a9a52-6f0e-4d0b-9f6e-0d2f6c1b7a11";
 const run = "cmxygldzk000f58amda8vconr";
 const nextRun = "cmxygldzk000g58amda8vconr";
 const password = "phoneOnlySecret";
 for (const dir of ["/personal", "/rakazo-core", "/app/ops", "/bin"])
-  mkdirSync(base + dir, { recursive: true });
-writeFileSync(home + "/rakazo-owner", account);
-writeFileSync(base + "/rakazo-core/compose.yaml", "");
+  fs.mkdirSync(base + dir, { recursive: true });
+fs.writeFileSync(home + "/rakazo-owner", account);
+fs.writeFileSync(base + "/rakazo-core/compose.yaml", "");
 // 본체는 도는 실행 둘과 로그인이 끊긴 앱 하나를 안다.
-writeFileSync(
+fs.writeFileSync(
   base + "/bin/docker",
   `#!/bin/sh\ncase "$*" in *"r.id='${run}'"*|*"r.id='${nextRun}'"*) echo '{"messages":[],"runs":[],"memory":[]}';; *"and TRUE"*) echo '{"broken":[{"id":"calendar","name":"Calendar","signedOut":true}]}';; *) echo null;; esac\n`,
   { mode: 0o755 },
 );
-writeFileSync(
+fs.writeFileSync(
   base + "/app/ops/inbox.py",
   `import json, sys
 asked = json.load(sys.stdin)
@@ -39,14 +31,9 @@ print(json.dumps({"data": "JVBERgD/"} if asked.get("whole") else [{**mail, "uid"
 `,
 );
 let log = "";
-const child = spawn(process.execPath, ["dist/server.mjs"], {
-  env: {
-    AGENT_HOME: home,
-    AGENT_APP: base + "/app",
-    PATH: base + "/bin:" + process.env.PATH,
-    HOME: home,
-  },
-});
+const env = { AGENT_HOME: home, AGENT_APP: base + "/app", HOME: home };
+env.PATH = base + "/bin:" + process.env.PATH;
+const child = spawn(process.execPath, ["dist/server.mjs"], { env });
 for (const out of [child.stdout, child.stderr])
   out.on("data", (d) => (log += d));
 const headers = {
@@ -72,7 +59,7 @@ const today = (body) => send("/sockets/web.sock", "/today", body);
 const link = (path, body) =>
   send("/assistant-link/context.sock", path, { account, run, ...body });
 try {
-  for (let i = 0; !existsSync(home + "/assistant-link/context.sock"); i++) {
+  for (let i = 0; !fs.existsSync(home + "/assistant-link/context.sock"); i++) {
     assert.ok(i < 100, log);
     await sleep(100);
   }
@@ -139,13 +126,13 @@ try {
 
   assert.ok(!log.includes(password), "비밀번호가 로그에 남음");
   const all = { recursive: true, withFileTypes: true };
-  for (const entry of readdirSync(home, all)) {
+  for (const entry of fs.readdirSync(home, all)) {
     if (!entry.isFile()) continue;
-    const stored = readFileSync(entry.parentPath + "/" + entry.name);
+    const stored = fs.readFileSync(entry.parentPath + "/" + entry.name);
     assert.ok(!stored.includes(password) && !stored.includes("%PDF"));
   }
   console.log("PASS attachments reach a running main-bot turn, none kept here");
 } finally {
   child.kill();
-  rmSync(base, { recursive: true, force: true });
+  fs.rmSync(base, { recursive: true, force: true });
 }

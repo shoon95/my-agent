@@ -92,21 +92,29 @@ export async function openMailAttachment(ctx: RunContext, call: ToolCall) {
 }
 
 /**
- * What an attempt opened stays behind when its worker stops before removing it. The attempt that
- * holds a run now keeps its files, even from a worker that lost the run and opens one late.
+ * What an attempt opened stays behind when its worker stops before removing it, and outlives a
+ * deleted chat. The attempt that holds a run now keeps its files, even from a worker that lost the
+ * run and opens one late.
  */
 async function removeLeftFolders(ctx: RunContext, computer: ComputerRef, parent: string) {
   const { deps, context } = ctx;
   const listed = await deps.sandbox.listFiles(computer, parent, context);
-  // Only folders named by an attempt: a link in place of the parent may show files of the user.
-  const attempts = await deps.prisma.attempt.findMany({
-    where: { id: { in: listed.map(({ path }) => posix.basename(path)), not: ctx.attempt.id } },
-    select: { id: true, fence: true, run: { select: { status: true, leaseFence: true } } },
+  const names = listed.map(({ path }) => posix.basename(path));
+  const left = new Set(names.filter((name) => /^c[a-z0-9]{24}$/.test(name)));
+  left.delete(ctx.attempt.id);
+  const running = await deps.prisma.attempt.findMany({
+    where: { id: { in: [...left] }, run: { status: "running" } },
+    select: { id: true, fence: true, run: { select: { leaseFence: true } } },
   });
-  for (const { id, fence, run } of attempts)
-    if (run.status !== "running" || fence !== run.leaseFence)
-      await removeFolder(deps, computer, `${parent}/${id}`, context);
+  for (const { id, fence, run } of running) if (fence === run.leaseFence) left.delete(id);
+  for (const id of left) await remove(deps, computer, leftFolderRemoval(parent, id), context);
 }
+
+/** Never through a link in place of the parent, which may show folders of the user or another bot. */
+export const leftFolderRemoval = (parent: string, id: string) => [
+  ...["find", parent],
+  ...`-mindepth 1 -maxdepth 1 -type d -name ${id} -exec rm -rf -- {} +`.split(" "),
+];
 
 /** Removes what an attempt opened, however the attempt ended. */
 export async function removeMailAttachments(
@@ -119,17 +127,17 @@ export async function removeMailAttachments(
   const signal = deadlineSignal(REMOVE_TIMEOUT_MS);
   await bestEffort(
     "remove opened mail attachments",
-    removeFolder(deps, computer, mailAttachments, { ...context, signal }),
+    remove(deps, computer, ["rm", "-rf", "--", mailAttachments], { ...context, signal }),
   );
 }
 
-async function removeFolder(
+async function remove(
   { sandbox }: Pick<ExecutorDeps, "sandbox">,
   computer: ComputerRef,
-  folder: string,
+  argv: string[],
   context: AdapterContext,
 ) {
-  const command = { argv: ["rm", "-rf", "--", folder], timeoutMs: REMOVE_TIMEOUT_MS };
+  const command = { argv, timeoutMs: REMOVE_TIMEOUT_MS };
   for await (const event of sandbox.execute(computer, command, context)) {
     if (event.type === "exit" && event.code !== 0)
       throw new Error("Mail attachments were not removed");

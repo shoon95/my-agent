@@ -271,16 +271,11 @@ export class Mailbox {
     if (this.busy)
       throw new Problem("메일을 확인 중이에요. 잠시 뒤 다시 물어봐 주세요.");
     this.busy = true;
+    const request = { uid, validity, file: wanted, ...(whole && { whole }) };
     try {
       const opened: Opened = await runInbox(
         this.script,
-        {
-          ...(await this.credentials(link)),
-          uid,
-          validity,
-          file: wanted,
-          ...(whole && { whole }),
-        },
+        { ...(await this.credentials(link)), ...request },
         // 25MB는 base64로 35MB다.
         whole ? 36_000_000 : 8_000_000,
       );
