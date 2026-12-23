@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# espacio} other {# espacios}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {No se pudo eliminar # rutina} other {No se pudieron eliminar # rutinas}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, one {# seleccionado} other {# seleccionados}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# habilidad} other {# habilidades}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {¿Eliminar # rutina?} other {¿Eliminar # rutinas?}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}, activada"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: configuración de la cuenta o añadir una cuenta"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: se activó o cambió desde entonces"
 
@@ -7599,7 +7599,7 @@ msgstr "Eliminar {0}"
 msgid "Delete {0}?"
 msgstr "¿Eliminar {0}?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "Eliminar {count}"
 
@@ -12213,7 +12213,7 @@ msgstr "Sin reinicio"
 msgid "No results"
 msgstr "Sin resultados"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "No hay rutinas que limpiar"
 
@@ -15822,7 +15822,7 @@ msgstr "Seleccionar {0}"
 msgid "Select a conversation to read"
 msgstr "Selecciona una conversación para leerla"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Seleccionar todo"
 
@@ -19973,7 +19973,7 @@ msgstr "Puedes mantener la sesión iniciada en hasta {MAX_SIGNED_IN_ACCOUNTS} cu
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Puedes probar Rakazo con tus créditos. Cuando se agoten, conecta tu propia IA o compra más créditos."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Después de esto no podrás ver su historial de ejecuciones."
 

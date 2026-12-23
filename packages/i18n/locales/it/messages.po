@@ -166,7 +166,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# spazio} other {# spazi}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {Impossibile eliminare # routine} other {Impossibile eliminare # routine}}"
 
@@ -491,7 +491,7 @@ msgstr "{count, plural, one {# selezionato} other {# selezionati}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# skill} other {# skill}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {Eliminare # routine?} other {Eliminare # routine?}}"
 
@@ -789,7 +789,7 @@ msgstr "{name}, Attivo"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: impostazioni dell'account o aggiungi un account"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: nel frattempo attivata o modificata"
 
@@ -7593,7 +7593,7 @@ msgstr "Elimina {0}"
 msgid "Delete {0}?"
 msgstr "Eliminare {0}?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "Elimina {count}"
 
@@ -12207,7 +12207,7 @@ msgstr "Nessun ripristino"
 msgid "No results"
 msgstr "Nessun risultato"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "Nessuna routine da pulire"
 
@@ -15816,7 +15816,7 @@ msgstr "Seleziona {0}"
 msgid "Select a conversation to read"
 msgstr "Seleziona una conversazione da leggere"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Seleziona tutto"
 
@@ -19967,7 +19967,7 @@ msgstr "Puoi restare connesso a un massimo di {MAX_SIGNED_IN_ACCOUNTS} account. 
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Puoi provare Rakazo con i tuoi crediti. Quando finiscono, collega la tua AI o acquista altri crediti."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Dopo non potrai più vedere la loro cronologia esecuzioni."
 

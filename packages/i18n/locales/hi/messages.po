@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# स्पेस} other {# स्पेस}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {# रूटीन डिलीट नहीं किया जा सका} other {# रूटीन डिलीट नहीं किए जा सके}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, one {# चुना गया} other {# चुने ग
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# स्किल} other {# स्किल्स}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {# रूटीन डिलीट करें?} other {# रूटीन डिलीट करें?}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}, चालू"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: खाता सेटिंग्स या खाता जोड़ें"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: इस बीच चालू किया गया या बदला गया"
 
@@ -7599,7 +7599,7 @@ msgstr "{0} डिलीट करें"
 msgid "Delete {0}?"
 msgstr "{0} डिलीट करें?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "{count} डिलीट करें"
 
@@ -12213,7 +12213,7 @@ msgstr "रीसेट नहीं"
 msgid "No results"
 msgstr "कोई परिणाम नहीं"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "साफ़ करने के लिए कोई रूटीन नहीं"
 
@@ -15822,7 +15822,7 @@ msgstr "{0} चुनें"
 msgid "Select a conversation to read"
 msgstr "पढ़ने के लिए कोई बातचीत चुनें"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "सभी चुनें"
 
@@ -19973,7 +19973,7 @@ msgstr "आप अधिकतम {MAX_SIGNED_IN_ACCOUNTS} खातों म�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "आप अपने क्रेडिट के साथ Rakazo को आज़मा सकते हैं। क्रेडिट खत्म होने पर अपना AI कनेक्ट करें या और क्रेडिट खरीदें।"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "इसके बाद आप इनका रन इतिहास नहीं देख सकेंगे।"
 

@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# przestrzeń} few {# przestrzenie} many {# przestrzeni} other {# przestrzeni}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {Nie udało się usunąć # rutyny} few {Nie udało się usunąć # rutyn} many {Nie udało się usunąć # rutyn} other {Nie udało się usunąć # rutyny}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, one {Wybrano #} few {Wybrano #} many {Wybrano #} other {
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# umiejętność} few {# umiejętności} many {# umiejętności} other {# umiejętności}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {Usunąć # rutynę?} few {Usunąć # rutyny?} many {Usunąć # rutyn?} other {Usunąć # rutyny?}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}, włączone"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: ustawienia konta lub dodaj konto"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: w międzyczasie włączono lub zmieniono"
 
@@ -7599,7 +7599,7 @@ msgstr "Usuń {0}"
 msgid "Delete {0}?"
 msgstr "Usunąć {0}?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "Usuń {count}"
 
@@ -12213,7 +12213,7 @@ msgstr "Bez resetu"
 msgid "No results"
 msgstr "Brak wyników"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "Brak rutyn do uporządkowania"
 
@@ -15822,7 +15822,7 @@ msgstr "Wybierz {0}"
 msgid "Select a conversation to read"
 msgstr "Wybierz rozmowę, aby ją przeczytać"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Zaznacz wszystko"
 
@@ -19973,7 +19973,7 @@ msgstr "Możesz pozostać zalogowany na maksymalnie {MAX_SIGNED_IN_ACCOUNTS} kon
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Możesz wypróbować Rakazo za swoje środki. Gdy się skończą, połącz własne AI lub dokup więcej środków."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Po tym nie zobaczysz już historii ich uruchomień."
 

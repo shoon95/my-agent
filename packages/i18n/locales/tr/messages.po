@@ -172,7 +172,7 @@ msgid "{0, plural, one {# space} other {# spaces}}"
 msgstr "{0, plural, one {# alan} other {# alan}}"
 
 #. placeholder {0}: left.length
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{0, plural, one {Could not delete # routine} other {Could not delete # routines}}"
 msgstr "{0, plural, one {# rutin silinemedi} other {# rutin silinemedi}}"
 
@@ -497,7 +497,7 @@ msgstr "{count, plural, one {# seçili} other {# seçili}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# beceri} other {# beceri}}"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, one {# rutin silinsin mi?} other {# rutin silinsin mi?}}"
 
@@ -795,7 +795,7 @@ msgstr "{name}, Açık"
 msgid "{name}: account settings or add an account"
 msgstr "{name}: hesap ayarları veya hesap ekle"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "{name}: turned on or changed since"
 msgstr "{name}: bu arada açıldı veya değiştirildi"
 
@@ -7599,7 +7599,7 @@ msgstr "{0} sil"
 msgid "Delete {0}?"
 msgstr "{0} silinsin mi?"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Delete {count}"
 msgstr "{count} tanesini sil"
 
@@ -12213,7 +12213,7 @@ msgstr "Sıfırlama yok"
 msgid "No results"
 msgstr "Sonuç yok"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "No routines to clean up"
 msgstr "Temizlenecek rutin yok"
 
@@ -15822,7 +15822,7 @@ msgstr "{0} seç"
 msgid "Select a conversation to read"
 msgstr "Okumak için bir konuşma seçin"
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "Select all"
 msgstr "Tümünü seç"
 
@@ -19973,7 +19973,7 @@ msgstr "En fazla {MAX_SIGNED_IN_ACCOUNTS} hesapta oturum açık kalabilir. Başk
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Rakazo'yu kredilerinizle deneyebilirsiniz. Krediler bittiğinde kendi yapay zekânızı bağlayın veya daha fazla kredi satın alın."
 
-#: apps/mobile/app/routines-unused.tsx
+#: apps/mobile/app/routines-unused/index.tsx
 msgid "You can't see their run history after this."
 msgstr "Bundan sonra çalıştırma geçmişlerini göremezsin."
 
