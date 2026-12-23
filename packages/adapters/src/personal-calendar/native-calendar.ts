@@ -280,8 +280,10 @@ export async function finishNativeCalendar(
         sealed = sealTo(row.id, JSON.stringify(response));
     }
   }
+  const claimed = write ? where : { ...requestWhere(session, request), status: "claimed" };
   const updated = await deps.prisma.nativeCalendarRequest.updateMany({
-    where: write ? where : { ...requestWhere(session, request), status: "claimed" },
+    // Each claim sets its own deadline, so a late answer never settles a newer attempt.
+    where: { ...claimed, expiresAt: { gt: new Date(), equals: row.expiresAt } },
     data: {
       status: "finished",
       operation: Prisma.DbNull,
@@ -501,6 +503,12 @@ async function waitForDevice(
       }
     }
     parent.throwIfAborted();
+    // A device's claim may still be on its way to the row. Closing the request waits for it, so that
+    // one of the two wins and a request reported as expired can no longer start.
+    await prisma.nativeCalendarRequest.updateMany({
+      where: { id, status: "pending", expiresAt: { lte: new Date(until) } },
+      data: { status: "finished", operation: Prisma.DbNull, result: { status: "expired" } },
+    });
     const final = await prisma.nativeCalendarRequest.findUnique({ where: { id } });
     if (!final) return { status: "unavailable" };
     if (final.status !== "claimed" || final.expiresAt.getTime() <= until)
