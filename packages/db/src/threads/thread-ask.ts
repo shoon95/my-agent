@@ -958,10 +958,7 @@ export async function pauseRunForInput(
       runId: input.runId,
       payload: { messageId: message.id, role: "bot", blocks: input.blocks },
     });
-    const run = await tx.run.findUnique({
-      where: { id: input.runId },
-      select: { userId: true },
-    });
+    const run = await tx.run.findUnique({ where: { id: input.runId }, select: { userId: true } });
     const waitingEvent = await appendEventInTransaction(tx, {
       spaceId: input.spaceId,
       threadId: requestThreadId,
