@@ -139,7 +139,7 @@ export async function prepareFleetRequest(
     prepared.ok &&
     (redactSecrets(joinWords([prepared.summary.title]).text, [...secrets]).length >
       MAX_APPROVAL_SUMMARY_LENGTH ||
-      redactSecrets(prepared.summary.lines.join("\n"), [...secrets]).length >
+      redactSecrets(joinWords(prepared.summary.lines, "\n").text, [...secrets]).length >
         approvalDetailLength(name))
   ) {
     return refuse("This request is too long to show on the approval card. Shorten it.");

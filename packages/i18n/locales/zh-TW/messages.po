@@ -2154,6 +2154,10 @@ msgstr "請在系統設定中允許 Rakazo 使用語音辨識和麥克風。"
 msgid "Allow Send email → {0}?"
 msgstr "要傳送郵件給「{0}」嗎？"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "要允許 Shell 命令嗎？"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4440,6 +4444,10 @@ msgstr "緊湊"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "完成"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "要在此頁面完成付款嗎？"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13264,6 +13272,17 @@ msgstr "已暫停"
 msgid "Paused until you turn it on"
 msgstr "已暫停，等你啟用後才會繼續"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "要在「{0}」付款嗎？"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "要在「{1}」使用「{0}」付款嗎？"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15063,6 +15082,10 @@ msgstr "在聊天中執行"
 msgid "Run now"
 msgstr "立即執行"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "要在你的電腦上執行嗎？"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "在 API 容器中執行此指令，然後重新載入設定。"
@@ -16363,6 +16386,12 @@ msgstr "登入 {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "重新登入 {0}"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "要在「{0}」使用「{1}」登入嗎？"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18067,6 +18096,10 @@ msgstr "此範本已無法使用。"
 msgid "This template was just updated. Check it again."
 msgstr "此範本剛剛更新，請重新查看。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "這會輸入此登入資訊的驗證器代碼。"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18814,6 +18847,11 @@ msgstr "美元（留空表示無上限）"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "使用 {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "要在你的電腦上使用「{0}」嗎？"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

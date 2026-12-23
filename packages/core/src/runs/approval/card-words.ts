@@ -35,6 +35,14 @@ export const CARD_PHRASES = {
   body: "Body",
   fetch: "Fetch {0}?",
   updateRoutine: "Update “{0}”?",
+  payOn: "Pay on {0}?",
+  payHere: "Complete a payment on this page?",
+  payWith: "Pay with {0} on {1}?",
+  signIn: "Sign in to {0} with {1}?",
+  typesCode: "This types the login's authenticator code.",
+  runOnComputer: "Run on your computer?",
+  useApp: "Use {0} on your computer?",
+  runShell: "Allow Shell?",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

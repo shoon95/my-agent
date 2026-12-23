@@ -2153,6 +2153,10 @@ msgstr "Sta Rakazo toe om Spraakherkenning en de microfoon te gebruiken in Syste
 msgid "Allow Send email → {0}?"
 msgstr "E-mail sturen naar “{0}”?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "Shellcommando toestaan?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4439,6 +4443,10 @@ msgstr "Compact"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "Voltooid"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "Een betaling op deze pagina afronden?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13263,6 +13271,17 @@ msgstr "Gepauzeerd"
 msgid "Paused until you turn it on"
 msgstr "Gepauzeerd tot je het inschakelt"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "Betalen op “{0}”?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "Betalen op “{1}” met “{0}”?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15062,6 +15081,10 @@ msgstr "Uitvoeren in de chat"
 msgid "Run now"
 msgstr "Nu uitvoeren"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "Uitvoeren op je computer?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "Voer dit uit in de API-container en laad Instellingen opnieuw."
@@ -16362,6 +16385,12 @@ msgstr "Aanmelden bij {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "Opnieuw aanmelden bij {0}"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "Aanmelden bij “{0}” met “{1}”?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18066,6 +18095,10 @@ msgstr "Dit sjabloon is niet meer beschikbaar."
 msgid "This template was just updated. Check it again."
 msgstr "Dit sjabloon is net bijgewerkt. Bekijk het opnieuw."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "Dit typt de authenticatorcode van deze login."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18813,6 +18846,11 @@ msgstr "USD (leeg laten voor geen limiet)"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "{0} gebruiken"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "“{0}” gebruiken op je computer?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

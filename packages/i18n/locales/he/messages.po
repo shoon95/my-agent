@@ -2153,6 +2153,10 @@ msgstr "יש לאפשר ל-Rakazo להשתמש בזיהוי דיבור ובמי�
 msgid "Allow Send email → {0}?"
 msgstr "לשלוח אימייל אל ”{0}“?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "לאפשר פקודת shell?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4439,6 +4443,10 @@ msgstr "צפוף"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "הושלם"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "להשלים תשלום בדף הזה?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13263,6 +13271,17 @@ msgstr "מושהה"
 msgid "Paused until you turn it on"
 msgstr "מושהה עד להפעלה"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "לשלם באתר ”{0}“?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "לשלם באתר ”{1}“ באמצעות ”{0}“?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15062,6 +15081,10 @@ msgstr "הרצה בצ׳אט"
 msgid "Run now"
 msgstr "הרצה עכשיו"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "להריץ במחשב שלך?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "הריצו את זה בקונטיינר ה-API וטענו מחדש את ההגדרות."
@@ -16362,6 +16385,12 @@ msgstr "התחברות אל {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "התחברות מחדש אל {0}"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "להתחבר אל ”{0}“ עם ”{1}“?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18066,6 +18095,10 @@ msgstr "התבנית הזו כבר לא זמינה."
 msgid "This template was just updated. Check it again."
 msgstr "התבנית הזו עודכנה עכשיו. כדאי לבדוק אותה שוב."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "פעולה זו מקלידה את קוד המאמת של פרטי ההתחברות האלה."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18813,6 +18846,11 @@ msgstr "USD (ריק לללא הגבלה)"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "שימוש ב-{0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "להשתמש ב-”{0}“ במחשב שלך?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

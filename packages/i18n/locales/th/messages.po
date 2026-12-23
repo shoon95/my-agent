@@ -2147,6 +2147,10 @@ msgstr "อนุญาตให้ Rakazo ใช้การจดจำเส�
 msgid "Allow Send email → {0}?"
 msgstr "ส่งอีเมลถึง “{0}” ไหม?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "อนุญาตคำสั่งเชลล์ไหม?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4433,6 +4437,10 @@ msgstr "กระชับ"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "เสร็จสิ้น"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "ชำระเงินในหน้านี้ไหม?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13257,6 +13265,17 @@ msgstr "หยุดชั่วคราว"
 msgid "Paused until you turn it on"
 msgstr "หยุดชั่วคราวจนกว่าคุณจะเปิดใช้งาน"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "ชำระเงินที่ “{0}” ไหม?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "ชำระเงินที่ “{1}” ด้วย “{0}” ไหม?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15056,6 +15075,10 @@ msgstr "รันในแชท"
 msgid "Run now"
 msgstr "รันทันที"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "เรียกใช้บนคอมพิวเตอร์ของคุณไหม?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "เรียกใช้คำสั่งนี้ใน API container แล้วโหลดการตั้งค่าใหม่"
@@ -16356,6 +16379,12 @@ msgstr "เข้าสู่ระบบ {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "เข้าสู่ระบบ {0} อีกครั้ง"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "เข้าสู่ระบบ “{0}” ด้วย “{1}” ไหม?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18060,6 +18089,10 @@ msgstr "เทมเพลตนี้ไม่พร้อมใช้งาน
 msgid "This template was just updated. Check it again."
 msgstr "เทมเพลตนี้เพิ่งอัปเดต ให้ตรวจสอบอีกครั้ง"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "จะพิมพ์รหัสของแอปยืนยันตัวตนสำหรับล็อกอินนี้"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18807,6 +18840,11 @@ msgstr "USD (เว้นว่างไว้หากไม่จำกัด)
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "ใช้ {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "ใช้ “{0}” บนคอมพิวเตอร์ของคุณไหม?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

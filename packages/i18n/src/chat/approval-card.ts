@@ -88,6 +88,14 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   body: () => t`Body`,
   fetch: (v) => t`Fetch ${v[0]}?`,
   updateRoutine: (v) => t`Update “${v[0]}”?`,
+  payOn: (v) => t`Pay on ${v[0]}?`,
+  payHere: () => t`Complete a payment on this page?`,
+  payWith: (v) => t`Pay with ${v[0]} on ${v[1]}?`,
+  signIn: (v) => t`Sign in to ${v[0]} with ${v[1]}?`,
+  typesCode: () => t`This types the login's authenticator code.`,
+  runOnComputer: () => t`Run on your computer?`,
+  useApp: (v) => t`Use ${v[0]} on your computer?`,
+  runShell: () => t`Allow Shell?`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

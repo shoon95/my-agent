@@ -2153,6 +2153,10 @@ msgstr "Cho phép Rakazo dùng Nhận dạng giọng nói và micro trong Cài �
 msgid "Allow Send email → {0}?"
 msgstr "Gửi thư đến “{0}”?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Shell?"
+msgstr "Cho phép lệnh shell?"
+
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -4439,6 +4443,10 @@ msgstr "Gọn"
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Complete"
 msgstr "Hoàn tất"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Complete a payment on this page?"
+msgstr "Hoàn tất thanh toán trên trang này?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Complete reminder?"
@@ -13263,6 +13271,17 @@ msgstr "Đã tạm dừng"
 msgid "Paused until you turn it on"
 msgstr "Tạm dừng cho đến khi bạn bật lại"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay on {0}?"
+msgstr "Thanh toán tại “{0}”?"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Pay with {0} on {1}?"
+msgstr "Thanh toán tại “{1}” bằng “{0}”?"
+
 #: apps/mobile/app/paywall.tsx
 #: apps/web/src/pages/auth/Paywall.tsx
 msgid "Payment failed"
@@ -15062,6 +15081,10 @@ msgstr "Chạy trong hội thoại"
 msgid "Run now"
 msgstr "Chạy ngay"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Run on your computer?"
+msgstr "Chạy trên máy tính của bạn?"
+
 #: packages/i18n/src/account/server-admin.ts
 msgid "Run this in the API container and reload Settings."
 msgstr "Chạy lệnh này trong container API rồi tải lại Cài đặt."
@@ -16362,6 +16385,12 @@ msgstr "Đăng nhập {0}"
 #: apps/web/src/components/computers/ComputerProviderSettings.tsx
 msgid "Sign in to {0} again"
 msgstr "Đăng nhập lại {0}"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Sign in to {0} with {1}?"
+msgstr "Đăng nhập “{0}” bằng “{1}”?"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
@@ -18066,6 +18095,10 @@ msgstr "Mẫu này không còn khả dụng."
 msgid "This template was just updated. Check it again."
 msgstr "Mẫu này vừa được cập nhật. Hãy xem lại."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "This types the login's authenticator code."
+msgstr "Thao tác này nhập mã xác thực của thông tin đăng nhập này."
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting.ts
 msgid "This transcript will be sent in multiple messages."
@@ -18813,6 +18846,11 @@ msgstr "USD (để trống nếu không giới hạn)"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Use {0}"
 msgstr "Dùng {0}"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use {0} on your computer?"
+msgstr "Dùng “{0}” trên máy tính của bạn?"
 
 #: apps/web/src/pages/shell/host-computer-prompt.tsx
 msgid "Use {hostLabel}"

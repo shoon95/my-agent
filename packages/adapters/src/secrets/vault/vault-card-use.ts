@@ -1,5 +1,7 @@
 import { BotSecretName, OneTimeCodeTarget } from "@rakazo/contracts";
+import { findSensitiveArgs, hideSensitive, previewLine, redactSecrets, say } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
+import { truncate } from "../../approvals/approval-ask.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
 import { purchaseCardSummary } from "../../payments/purchase-gate.js";
 
@@ -88,20 +90,31 @@ export function requestedLoginFills(actions: unknown): Map<string, string[]> {
 }
 
 /**
+ * A saved item's title in a question. An import can bring characters that turn the site after it
+ * around or push it off the card. Secrets and personal numbers are hidden first, since writing one
+ * out would keep the card from finding them.
+ */
+const itemTitle = (title: string, secrets: string[]) => {
+  const redacted = redactSecrets(title, secrets);
+  return truncate(
+    previewLine(hideSensitive(redacted, findSensitiveArgs({ title: redacted }))),
+    120,
+  );
+};
+
+/**
  * The approval card for signing in with a saved login, named from what is saved. It is built from
  * the approval a replay is held to, so allowing it lets the call type nothing the card left out:
  * the one site it names, the login's fields, and its authenticator code only when it says so.
  * It says what the call asks to type: whether the login has a key is in its value, which asking
  * never reads, so a login without one types no code once allowed.
  */
-export function loginUseSummary(use: VaultLoginUse): FleetCardSummary {
+export function loginUseSummary(use: VaultLoginUse, secrets: string[]): FleetCardSummary {
   const host = new URL(use.site).host;
   return {
     onceOnly: true,
-    title: `Sign in to ${host} with ${use.title}?`,
-    lines: use.fields.includes(LOGIN_CODE_FIELD)
-      ? ["This types the login's authenticator code."]
-      : [],
+    title: say("signIn", host, itemTitle(use.title, secrets)),
+    lines: use.fields.includes(LOGIN_CODE_FIELD) ? [say("typesCode")] : [],
   };
 }
 
@@ -137,12 +150,16 @@ export function requestedCardUse(
 }
 
 /** The approval card for typing a saved card, with the purchase the same call presses, if any. */
-export function cardUseSummary(use: VaultCardUse, purchase?: PurchaseApproval): FleetCardSummary {
+export function cardUseSummary(
+  use: VaultCardUse,
+  secrets: string[],
+  purchase?: PurchaseApproval,
+): FleetCardSummary {
   const host = new URL(use.site).host;
   const paying = purchase ? purchaseCardSummary(purchase) : undefined;
   return {
     onceOnly: true,
-    title: `Pay with ${use.title} on ${host}?`,
+    title: say("payWith", itemTitle(use.title, secrets), host),
     lines: paying?.lines ?? [],
     ...(paying?.receipt ? { receipt: paying.receipt } : {}),
   };

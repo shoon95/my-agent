@@ -1005,7 +1005,25 @@ describe("approval card words", () => {
       tool: "shell",
       args: { command: "rm -rf build", cwd: "/home/bot" },
       english: ["Allow Shell?", "Command: rm -rf build\nCwd: /home/bot"],
-      worded: ["<allow|Shell>", "<command>: rm -rf build\nCwd: /home/bot"],
+      worded: ["<runShell>", "<command>: rm -rf build\nCwd: /home/bot"],
+    },
+    {
+      tool: "shell",
+      args: { command: "ls", title: "Trip" },
+      english: ["Allow Shell → Trip?", "Command: ls\nTitle: Trip"],
+      worded: ["<allow|Shell → Trip>", "<command>: ls\nTitle: Trip"],
+    },
+    {
+      tool: "user_computer_shell",
+      args: { command: "ls k3y-secret", cwd: "~/trip" },
+      english: ["Run on your computer?", "cd ~/trip\nls [redacted]"],
+      worded: ["<runOnComputer>", "cd ~/trip\nls [redacted]"],
+    },
+    {
+      tool: "user_computer_act",
+      args: { app: "No\u202ete*s", actions: [{ kind: "scroll" }] },
+      english: ["Use Notes on your computer?", "scroll "],
+      worded: ["<useApp|Notes>", "scroll "],
     },
     {
       tool: "mcp__notes__share_page",
@@ -1397,7 +1415,7 @@ describe("approval card words", () => {
       const block = buildApprovalAskBlock("effect", "tool", {}, secrets, { summary });
       return block.kind === "ask" && block.words;
     };
-    expect(words("Trip")).toEqual({ text: say("createSpace", "Trip").marks });
+    expect(words("Trip")).toEqual({ text: say("createSpace", "Trip").marks, detail: [] });
     expect(words("k3y-secret")).toBeUndefined();
   });
 });

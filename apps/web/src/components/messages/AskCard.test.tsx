@@ -729,18 +729,21 @@ it("directs an Arabic-majority detail and choices by their majority script", asy
 
 it("shows what a sign-in approval types besides the login, above its two answers", async () => {
   // The card as the server builds it for a login that asks first and types its code.
-  await render({
+  const [title, code] = [say("signIn", "login.example.test", "Work login"), say("typesCode")];
+  const card: AskBlock = {
     kind: "ask",
     approvalEffectId: "effect-1",
-    text: "Sign in to login.example.test with Work login?",
-    detail: "This types the login's authenticator code.",
+    text: title.text,
+    detail: code.text,
+    words: { text: title.marks, detail: code.marks },
     detailFormat: "text",
     status: "pending",
     actions: [
       { id: "allow", label: "Allow once" },
       { id: "deny", label: "Deny" },
     ],
-  });
+  };
+  await render(card);
   expect(container.textContent).toContain("Sign in to login.example.test with Work login?");
   expect(container.querySelector('[data-testid="ask-detail"]')?.textContent).toBe(
     "This types the login's authenticator code.",
@@ -749,6 +752,12 @@ it("shows what a sign-in approval types besides the login, above its two answers
     "Allow once",
     "Deny",
   ]);
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  await render({ ...card });
+  expect(container.textContent).toContain(
+    "“login.example.test” 사이트에 “Work login” 계정으로 로그인할까요?인증 앱 코드를 입력해요.",
+  );
 });
 
 it("gives onboarding choices the same lettered rows as questions", async () => {

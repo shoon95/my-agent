@@ -49,7 +49,7 @@ export const MAX_FETCH_URL_LENGTH = 2_048;
 /** `receipt`: a payment's order, which apps draw in place of the lines. */
 export type FleetCardSummary = {
   title: string | WordedText;
-  lines: string[];
+  lines: (string | WordedText)[];
   onceOnly?: boolean;
   receipt?: AskReceipt;
   /** The routine preview's values, with secrets already redacted. */
@@ -166,19 +166,24 @@ function approvalAskBlock(
       routineUpdate && options.reviewReason?.trim()
         ? truncate(redactSecrets(options.reviewReason.trim(), secrets), MAX_APPROVAL_SUMMARY_LENGTH)
         : undefined;
-    const lines = truncate(
-      redactSecrets(options.summary.lines.join("\n"), secrets),
-      reason
-        ? Math.max(0, approvalDetailLength(toolName) - reason.length - 2)
-        : approvalDetailLength(toolName),
+    const lines = cleanWords(joinWords(options.summary.lines, "\n"), (text) =>
+      truncate(
+        redactSecrets(text, secrets),
+        reason
+          ? Math.max(0, approvalDetailLength(toolName) - reason.length - 2)
+          : approvalDetailLength(toolName),
+      ),
     );
     const title = cardTitle(options.summary.title, secrets);
+    const detail = reason ? joinWords([reason, lines], "\n") : lines;
     return {
       kind: "ask",
       approvalEffectId: effectId,
       text: title.text,
-      ...(title.marks.length ? { words: { text: title.marks } } : {}),
-      detail: reason ? `${reason}\n${lines}` : lines,
+      ...(title.marks.length || detail.marks.length
+        ? { words: { text: title.marks, detail: detail.marks } }
+        : {}),
+      detail: detail.text,
       detailFormat: toolName === "set_child_instructions" ? "code" : "text",
       ...(routineUpdate
         ? { routineUpdate: { changes: routineUpdate.changes, ...(reason ? { reason } : {}) } }
@@ -255,11 +260,13 @@ function approvalAskBlock(
   }
   if (USER_COMPUTER_SCREEN_TOOLS.has(toolName)) {
     const app = escapeCardTitle(userComputerAppName(args.app));
+    const title = say("useApp", app || "an app");
     const steps = Array.isArray(args.actions) ? args.actions.map(screenActionLine) : [];
     return {
       kind: "ask",
       approvalEffectId: effectId,
-      text: `Use ${app || "an app"} on your computer?`,
+      text: title.text,
+      words: { text: title.marks },
       ...(steps.length
         ? {
             detail: truncate(redactSecrets(steps.join("\n"), secrets), MAX_APPROVAL_DETAIL_LENGTH),
@@ -275,10 +282,12 @@ function approvalAskBlock(
   }
   if (toolName === "user_computer_shell") {
     const cwd = typeof args.cwd === "string" && args.cwd.trim() ? `cd ${args.cwd.trim()}\n` : "";
+    const title = say("runOnComputer");
     return {
       kind: "ask",
       approvalEffectId: effectId,
-      text: "Run on your computer?",
+      text: title.text,
+      words: { text: title.marks },
       detail: truncate(
         redactSecrets(`${cwd}${String(args.command ?? "")}`, secrets),
         MAX_APPROVAL_DETAIL_LENGTH,
@@ -441,6 +450,7 @@ function approvalQuestion(
   const target = questionTarget(args, secrets);
   // Without a recipient, the target is something else, such as the title.
   if (toolName === "send_email" && args.to && target) return ask("sendEmail", target);
+  if (toolName === "shell" && !target) return say("runShell");
   const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
   const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
   const action = account ? `${escapeCardTitle(account)} ${tool.toLowerCase()}` : tool;

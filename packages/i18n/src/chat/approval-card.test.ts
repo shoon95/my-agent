@@ -63,7 +63,11 @@ describe("approval card phrases", () => {
       );
       const translated = entry?.split("\nmsgstr ")[1];
       expect(translated, `${phrase} is not in ${locale}`).toMatch(/^"\S.*"$/);
-      expect(translated?.match(/\{\w+\}/g), phrase).toEqual(english.match(/\{\w+\}/g));
+      const values = (text = "") => text.match(/\{\w+\}/g)?.sort();
+      expect(values(translated), phrase).toEqual(values(english));
+      // English alone names a card before its site.
+      if (phrase === "payWith" && locale !== "en") expect(translated).toMatch(/\{1\}.*\{0\}/);
+      if (phrase === "signIn") expect(translated).toMatch(/\{0\}.*\{1\}/);
     }
   });
 
@@ -142,6 +146,25 @@ describe("approval card phrases", () => {
       "“a@example.test”에게 메일을 보낼까요?",
       "“example.test” 사이트에 접속할까요?",
       "“장보기” 자동 실행을 바꿀까요?",
+    ]);
+  });
+
+  it("asks about a payment and a command, naming the site before a card's title", () => {
+    korean();
+    expect([
+      shown("payOn", ["shop.example.test"]),
+      shown("payHere", []),
+      shown("payWith", ["Visa ·· 4242", "shop.example.test"]),
+      shown("runOnComputer", []),
+      shown("useApp", ["메모"]),
+      shown("runShell", []),
+    ]).toEqual([
+      "“shop.example.test” 사이트에서 결제할까요?",
+      "이 페이지에서 결제할까요?",
+      "“shop.example.test” 사이트에서 “Visa ·· 4242” 카드로 결제할까요?",
+      "내 컴퓨터에서 명령을 실행할까요?",
+      "내 컴퓨터에서 “메모” 앱을 사용할까요?",
+      "셸 명령을 실행할까요?",
     ]);
   });
 
