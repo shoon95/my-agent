@@ -19,6 +19,7 @@ import { useTranscriptView } from "../chat/use-transcript-view";
 import { ChatComposerArea } from "../composer/chat-composer-area";
 import { useComposerActions } from "../composer/use-composer-actions";
 import { PanelHeader } from "../panel-header";
+import { SideChatPrivacy } from "./temporary-chat";
 
 export type SideChatProps = {
   sideThreadId: string;
@@ -127,7 +128,7 @@ export function SideChatPanel({
         </Button>
       </PanelHeader>
       {snapshot ? (
-        <>
+        <SideChatPrivacy temporary={Boolean(snapshot.temporaryUntil)}>
           <Transcript
             {...transcriptProps}
             {...view.transcriptProps}
@@ -173,7 +174,7 @@ export function SideChatPanel({
             voiceCall={undefined}
             modelPicker={null}
           />
-        </>
+        </SideChatPrivacy>
       ) : (
         <Spinner />
       )}

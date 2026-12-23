@@ -11,7 +11,7 @@ import { chatThreadKey, messageAuthorName, shownBotThreadId, sideChatQuestion } 
 import { toast } from "@rakazo/ui-web";
 import type { ComponentProps } from "react";
 import { useEffect } from "react";
-import { forwardComposerOffers } from "../../../lib/composer/composer-draft";
+import { forwardComposerOffers, keepDraftInTab } from "../../../lib/composer/composer-draft";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
@@ -95,6 +95,9 @@ export function ChatComposerArea({
   const draftKey = inGroup
     ? chatKey
     : chatThreadKey(chatKey, shownBotThreadId(active?.id, activeSnapshot, active?.threadId));
+  // 임시 대화의 글은 브라우저에 적지 않고, 자료실에 남는 첨부도 받지 않는다.
+  const temporary = Boolean(activeSnapshot?.temporaryUntil);
+  if (temporary) keepDraftInTab(draftKey);
   const acceptsOffers = !point && !composer.sideThreadId;
   useEffect(
     () => (acceptsOffers ? forwardComposerOffers(chatKey, draftKey) : undefined),
@@ -179,7 +182,7 @@ export function ChatComposerArea({
         sending={composer.sending || composer.stopping}
         stopping={composer.stopping}
         fileInputRef={composer.fileInputRef}
-        onAttachmentPick={composer.onAttachmentPick}
+        onAttachmentPick={temporary ? undefined : composer.onAttachmentPick}
         onRemoveAttachment={composer.removeAttachment}
         onSend={sendMessage}
         onStop={composer.stopRun}
