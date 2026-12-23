@@ -239,12 +239,17 @@ export async function listPeople(
   userId: string,
 ): Promise<PersonConnection[]> {
   const name = { select: { name: true } };
-  const links = await prisma.personLink.findMany({
+  const found = await prisma.personLink.findMany({
     where: { OR: [{ userAId: userId }, { userBId: userId }] },
     include: { sides: { where: { userId } }, userA: name, userB: name },
     orderBy: { id: "asc" },
   });
   const blocks = await prisma.personBlock.findMany({ where: { userId }, orderBy: { id: "asc" } });
+  // 두 읽기 사이에 차단하면 앞서 읽은 연결은 이미 지워진 것이다.
+  const blocked = new Set(blocks.map((block) => block.blockedUserId));
+  const links = found.filter(
+    ({ userAId, userBId }) => !blocked.has(userAId) && !blocked.has(userBId),
+  );
   const solo = await soloSpaces(
     prisma,
     userId,
