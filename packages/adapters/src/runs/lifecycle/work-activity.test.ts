@@ -11,6 +11,7 @@ type Run = {
   status: string;
   trigger: string;
   groupId?: string;
+  temporaryUntil?: Date;
   createdAt: Date;
 };
 type Card = {
@@ -71,7 +72,7 @@ function fakeDatabase() {
             ...run,
             spaceId: "space-1",
             bot: { name: run.botId === "bot-1" ? "Planner" : `Bot ${run.botId}` },
-            thread: { groupId: run.groupId ?? null },
+            thread: { groupId: run.groupId ?? null, temporaryUntil: run.temporaryUntil ?? null },
           })),
     },
     event: {
@@ -290,6 +291,20 @@ describe("live status card of the user's bots at work", () => {
     });
     await activities.sync("user-1");
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("임시 대화의 진행 글은 잠금 화면에 보내지 않는다", async () => {
+    const { activities, runs, events, send } = setup();
+    runs[0]!.temporaryUntil = new Date();
+    events.push({
+      runId: "1",
+      type: "thread.progress",
+      seq: 1,
+      payload: { text: "웹에서 보랏빛고래 찾는 중", activity: true },
+    });
+    await activities.register("user-1", "session-1", TOKEN);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]![1].state.rows).toEqual([expect.objectContaining({ line: "" })]);
   });
 
   it("finds the latest step behind a long stream of text", async () => {

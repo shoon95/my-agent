@@ -52,6 +52,8 @@ const routine = {
 
 const onBack = vi.fn();
 const onClose = vi.fn();
+const onSave = vi.fn();
+const onClearError = vi.fn();
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let latestDraft: RoutineDraftState;
@@ -77,7 +79,8 @@ function Harness({ editing }: { editing: Routine | null }) {
       error={null}
       onBack={onBack}
       onClose={onClose}
-      onSave={noop}
+      onSave={onSave}
+      onClearError={onClearError}
       onSetActive={noop}
       onCopy={noop}
       onTestRun={noop}
@@ -123,7 +126,10 @@ const button = (label: string) =>
   ) as HTMLButtonElement;
 
 async function typeName(value: string) {
-  const input = host.querySelector("input[type=text], input:not([type])") as HTMLInputElement;
+  await typeInto(host.querySelector("input[type=text], input:not([type])")!, value);
+}
+
+async function typeInto(input: HTMLInputElement, value: string) {
   await act(async () => {
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
     setter?.call(input, value);
@@ -318,4 +324,91 @@ it("edits a restock watch's page and variant and shows what its last check saw",
   expect(host.textContent).toContain("Variant (optional)");
   expect(host.textContent).not.toContain("Fields to compare");
   expect(watchFromDraft(latestDraft.watch!)).toHaveProperty("watch.variant", "Blue / M");
+});
+
+const krw = (amount: number) => ({ amount, currency: "krw" as const });
+const cup = { kind: "restock" as const, url: "https://shop.example.test/cup" };
+const priceWatch = { ...cup, maxPrice: krw(50_000), everyMinutes: 15, loud: false };
+const seen = (amount: number, more: object = {}) => ({
+  checkedAt: new Date(2026, 11, 23, 7, 0).toISOString(),
+  outcome: "unchanged" as const,
+  fingerprint: null,
+  detail: null,
+  restock: { availability: "available" as const, price: "Sale!", amount: krw(amount) },
+  ...more,
+});
+const failed = seen(9, { outcome: "failed", detail: "Could not check the product page." });
+const large = { watch: { ...priceWatch, maxPrice: krw(150_000_000) } };
+const watched = (amount = 48_000, more: object = {}) =>
+  ({ ...routine, crons: [], watch: priceWatch, watchState: seen(amount), ...more }) as Routine;
+const priceField = () =>
+  [...host.querySelectorAll("label")].find(
+    (label) => label.textContent === "Target price (optional)",
+  )?.control as HTMLInputElement | undefined;
+const card = () => host.querySelector('[data-testid="routine-watch-card"]')!.textContent;
+const status = () => host.querySelector('[data-testid="routine-watch-status"]')?.textContent;
+function answerMe(me: object) {
+  root.queryClient.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } });
+  root.queryClient.setQueryData(spaceQueries(null, null).me.queryKey(), me as never);
+}
+
+it.each([
+  ["at the price", watched(50_000), "₩50,000, at or below the target price"],
+  ["above it", watched(50_001), "₩50,001, above the target price"],
+  ["over the field's most", watched(150_000_001, large), "₩150,000,001, above the target price"],
+  ["not seen again", watched(48_000, { watchState: null }), undefined],
+  ["a failed check", watched(0, { watchState: failed }), "Could not open the product page"],
+])("says a watch's price and last check, and saves beside it: %s", async (_, editing, text) => {
+  answerMe({ priceWatchEnabled: true });
+  await render(editing);
+  const { amount } = editing.watch!.maxPrice!;
+  expect(card()).toContain(`When the price is ₩${amount.toLocaleString("en")} or less`);
+  expect(priceField()?.value).toBe(String(amount));
+  expect(status()).toBe(text && `Last check Dec 23, 7:00 AM: ${text}`);
+  await act(async () => button("Save").click());
+  expect(onSave).toHaveBeenCalledOnce();
+});
+
+it("compares what was seen with the saved price only while that one is shown", async () => {
+  answerMe({ priceWatchEnabled: true });
+  await render(watched());
+  await typeInto(priceField()!, "40,000");
+  expect(card()).toContain("When the price is ₩40,000 or less");
+  expect(status()).toBe("Last check Dec 23, 7:00 AM: ₩48,000");
+  await typeInto(priceField()!, "");
+  expect(card()).toContain("When something changes");
+  expect(watchFromDraft(latestDraft.watch!)).toHaveProperty("watch.maxPrice", null);
+  await act(async () => button("Close").click());
+  expect(document.body.textContent).toContain("Discard unsaved changes?");
+});
+
+it("says beside the price why it is not saved, once Save is pressed", async () => {
+  answerMe({ priceWatchEnabled: true });
+  await render(watched());
+  await typeInto(priceField()!, "5만");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  await act(async () => button("Save").click());
+  expect(onSave).not.toHaveBeenCalled();
+  expect(onClearError).toHaveBeenCalledOnce();
+  const field = priceField()!;
+  expect(document.activeElement).toBe(field);
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  const reason = document.getElementById(field.getAttribute("aria-describedby")!);
+  expect(reason?.getAttribute("role")).toBe("alert");
+  expect(reason?.textContent).toBe("Enter an amount (₩1–₩100,000,000)");
+
+  await typeInto(field, "45000");
+  expect(field.getAttribute("aria-invalid")).toBeNull();
+  await act(async () => button("Save").click());
+  expect(onSave).toHaveBeenCalledOnce();
+  await typeInto(field, "0");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("offers a price only on a server that can watch one", async () => {
+  answerMe({});
+  await render({ ...watched(), watch: { ...priceWatch, maxPrice: undefined } });
+  expect(priceField()).toBeUndefined();
+  answerMe({ priceWatchEnabled: true });
+  await act(() => vi.waitFor(() => expect(priceField()?.value).toBe("")));
 });

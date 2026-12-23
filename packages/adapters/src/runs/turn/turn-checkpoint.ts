@@ -69,6 +69,7 @@ export interface TurnCheckpoint {
   quotaContinuation?: { text: string };
   routineItemsEnabled?: true;
   routineItemNotes?: unknown;
+  calendarNames?: unknown;
   /** Only explicit sequential checkpoints guarantee an unstarted tail. */
   executionMode?: "parallel" | "sequential";
 }

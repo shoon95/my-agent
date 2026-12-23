@@ -772,6 +772,10 @@ describe("billing", () => {
     await expect(client.me()).resolves.toMatchObject({ billingEnabled: false });
   });
 
+  it("says on me that routines here can watch a price", async () => {
+    await expect(billingDeps(false).me()).resolves.toMatchObject({ priceWatchEnabled: true });
+  });
+
   it("enables billing on me for admins too", async () => {
     const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
     await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
@@ -1421,8 +1425,9 @@ describe("memory documents", () => {
         },
       },
     });
+    const removed = { id: "doc-1", scope: "bot", botId: "bot-1", path: "projects/retired.md" };
     expect(memory.remove).toHaveBeenCalledWith(
-      { id: "doc-1", scope: "bot", botId: "bot-1", path: "projects/retired.md" },
+      { ...removed, source: { kind: "person" } },
       expect.objectContaining({ spaceId: "space-1", userId: "user-1" }),
     );
     expect(publishSpaceChange).toHaveBeenCalledWith("space-1", "memory");

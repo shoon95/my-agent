@@ -1,7 +1,7 @@
-import type { RestockObservation, RoutineWatchState } from "@rakazo/contracts";
+import type { RestockObservation, RoutineWatch, RoutineWatchState } from "@rakazo/contracts";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { compareRestockObservation } from "./routine-restock-watch.js";
+import { compareRestockObservation, modelSafeWatchState } from "./routine-restock-watch.js";
 import type {
   RoutineWatchDeps,
   RoutineWatchTarget,
@@ -248,6 +248,96 @@ describe("restock watches", () => {
   });
 });
 
+describe("price watches", () => {
+  const watch = {
+    kind: "restock",
+    url: URL_WITH_TOKEN,
+    maxPrice: { amount: 50_000, currency: "krw" },
+  };
+  const won = (price: unknown, availability = "InStock", priceCurrency = "KRW") =>
+    `<script type="application/ld+json">${JSON.stringify({
+      "@type": "Product",
+      name: "Trail Shoe",
+      offers: { availability: `https://schema.org/${availability}`, price, priceCurrency },
+    })}</script>`;
+
+  /** Checks one page after another, each from the state the last one left. */
+  async function checks(...pages: string[]) {
+    const { deps, routine, fetch } = setup();
+    const outcomes: ReturnType<typeof compareRestockObservation>[] = [];
+    for (const body of pages) {
+      fetch.mockImplementationOnce(async () => new Response(body));
+      const watchState = outcomes.at(-1)?.state ?? null;
+      outcomes.push(await checkRoutineWatch(deps, { ...routine, watch, watchState }, now));
+    }
+    return outcomes;
+  }
+
+  const nothing = "<html><body>Trail Shoe</body></html>";
+  const soldOut = (price: number) => won(price, "OutOfStock");
+  const dollars = won("35.00", "InStock", "USD");
+
+  it.each([
+    [
+      "each time the price comes down",
+      [won(60_000), won(45_000), won(60_000), won(50_000)],
+      "0101",
+    ],
+    ["once while it stays there", [won(50_001), won(50_000), won(49_000), won(45_000)], "0100"],
+    ["at once when it is there at first", [won(45_000), won(45_000)], "10"],
+    ["when stock is unknown", [won(60_000, "Ask"), won(45_000, "Ask")], "01"],
+    ["when it is back in stock at the price", [won(60_000), soldOut(45_000), won(45_000)], "001"],
+    ["once across selling out", [won(45_000), soldOut(60_000), won(45_000)], "100"],
+    ["once across unread prices", [won(45_000), nothing, dollars, won(45_000)], "1000"],
+    ["after unread prices", [won(60_000), dollars, nothing, won(45_000)], "0001"],
+    ["never for a sold-out item", [soldOut(45_000), soldOut(60_000), soldOut(45_000)], "000"],
+    ["never for a restock above it", [soldOut(60_000), won(60_000)], "00"],
+  ])("runs %s", async (_name, pages, runs) => {
+    const outcomes = await checks(...pages);
+    expect(outcomes.map((outcome) => Number(outcome.changed)).join("")).toBe(runs);
+  });
+
+  it("runs at most every other check, however the price swings", async () => {
+    const pages = Array.from({ length: 40 }, (_, index) => won(index % 2 ? 60_000 : 45_000));
+    const runs = (await checks(...pages)).filter((outcome) => outcome.changed);
+    expect(runs).toHaveLength(20);
+    const still = (await checks(...Array(40).fill(won(45_000)))).filter(({ changed }) => changed);
+    expect(still).toHaveLength(1);
+  });
+
+  it.each([
+    ["the page names no selling price", nothing],
+    ["it is in USD, not KRW", dollars],
+    ["the page does not give it as one amount with its currency", won("월 4,075원")],
+  ])("pauses on the third check in a row that cannot compare: %s", async (reason, body) => {
+    const [first, second] = await checks(body, body);
+    expect(second?.state).toMatchObject({ outcome: "unchanged", restock: { unknownChecks: 2 } });
+    expect(first?.state.restock).not.toHaveProperty("priceMet");
+    const failure = checks(body, body, body);
+    await expect(failure).rejects.toBeInstanceOf(RoutineWatchError);
+    await expect(failure).rejects.toThrow(`Could not compare the price on this page: ${reason}.`);
+    // A price it has compared before may come back, so it keeps checking.
+    await expect(checks(won(60_000), body, body, body)).rejects.toBeInstanceOf(RoutineWatchRetry);
+    // A sold-out item needs no price, so it starts the count over.
+    expect(await checks(body, body, soldOut(0), body, body)).toHaveLength(5);
+  });
+
+  it("says what the item sells for now, and lists it without the page's text", async () => {
+    const [seen] = await checks(won("45000.00"));
+    expect(seen?.state.detail).toBe(
+      '"Trail Shoe" is now ₩45,000, at or below the ₩50,000 asked for.',
+    );
+    expect(modelSafeWatchState(seen!.state)?.restock).toEqual({
+      availability: "available",
+      lastKnownAvailability: "available",
+      price: "₩45,000",
+      priceMet: true,
+    });
+    const [unsure] = await checks(won(45_000, "Ask"));
+    expect(unsure?.state.detail).toMatch(/\nThe page does not say whether it is in stock\.$/);
+  });
+});
+
 describe("restock watch ticks", () => {
   const scheduledAt = new Date(Date.now() - 1_000);
   const target = { threadId: "thread-1", botId: "bot-1" };
@@ -259,7 +349,12 @@ describe("restock watch ticks", () => {
     restock: { availability: "unavailable", lastKnownAvailability: "unavailable" },
   };
 
-  function tick(status: number, body = "", watchState: RoutineWatchState = lastSeen) {
+  function tick(
+    status: number,
+    body = "",
+    watchState: RoutineWatchState = lastSeen,
+    more: Partial<RoutineWatch> = {},
+  ) {
     const updateMany = vi.fn(async (_args: { data: Record<string, unknown> }) => ({ count: 1 }));
     const tx = {
       $queryRaw: vi.fn(async () => []),
@@ -286,7 +381,7 @@ describe("restock watch ticks", () => {
       userId: "user-1",
       botId: "bot-1",
       name: "Shoe restock",
-      watch: { kind: "restock", url: URL_WITH_TOKEN, everyMinutes: 15 },
+      watch: { kind: "restock", url: URL_WITH_TOKEN, everyMinutes: 15, ...more },
       watchState,
     };
     return { run: () => tickRoutineWatch(deps, routine, target, scheduledAt), updateMany, tx };
@@ -332,5 +427,27 @@ describe("restock watch ticks", () => {
     expect(result.note.startsWith(ROUTINE_WATCH_NOTE_START)).toBe(true);
     expect(result.note).toContain('"Trail Shoe" is back in stock.');
     expect(result.note).not.toContain("fake-secret");
+  });
+
+  it("starts a price run tainted too, and says once why a price stays unread", async () => {
+    const maxPrice = { amount: 20_000, currency: "usd" as const };
+    const result = await tick(200, page("InStock"), lastSeen, { maxPrice }).run();
+    if (!result.run) throw new Error("expected a run");
+    expect(result.note.startsWith(`${ROUTINE_RESTOCK_NOTE_START} or price).\n`)).toBe(true);
+    expect(result.note).toContain("is now $199.00, at or below the $200.00 asked for.");
+
+    const restock = { availability: "available" as const, priceMet: false, unknownChecks: 2 };
+    const unread = { ...lastSeen, restock };
+    const first = tick(200, page("InStock", ""), unread, { maxPrice });
+    expect(await first.run()).toEqual({ run: false });
+    const { data } = first.updateMany.mock.calls[0]![0];
+    expect(data).toMatchObject({ watchState: { outcome: "failed", retrying: true, restock } });
+    expect(data).not.toHaveProperty("active");
+    expect(JSON.stringify(first.tx.message.create.mock.calls)).toContain(
+      "price check failed: Could not compare the price on this page: the page names no selling price. I'll keep checking.",
+    );
+    const next = tick(200, page("InStock", ""), data.watchState as RoutineWatchState, { maxPrice });
+    expect(await next.run()).toEqual({ run: false });
+    expect(next.tx.message.create).not.toHaveBeenCalled();
   });
 });

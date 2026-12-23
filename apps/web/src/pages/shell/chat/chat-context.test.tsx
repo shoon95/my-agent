@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
+import type { Messages } from "@lingui/core";
+import { i18n } from "@lingui/core";
 import type { ThreadMessage } from "@rakazo/contracts";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { fetchArtifactBlob } from "../../../lib/pages/artifact-open";
-import { ComposerReplyPreview, ReplyLine, TimeSeparator } from "./chat-context";
+import { ComposerReplyPreview, ReplyLine, TimeSeparator, UnreadDivider } from "./chat-context";
 
 vi.mock("../../../lib/pages/artifact-open", () => ({ fetchArtifactBlob: vi.fn() }));
 
@@ -39,6 +42,15 @@ it("renders an unselectable semantic separator", () => {
     ),
   );
   expect(container.querySelector("h3")?.textContent).toContain("4:05 PM");
+});
+it("says in the app's language where the unread messages begin", () => {
+  // "New" is also the label of buttons that create something, and those read differently in Korean.
+  const before = i18n.locale;
+  act(() => i18n.loadAndActivate({ locale: "ko", messages: korean as Messages }));
+  act(() => root.render(<UnreadDivider />));
+  const shown = container.textContent;
+  act(() => i18n.activate(before));
+  expect(shown).toBe("새 메시지");
 });
 it("shows a compact composer quote and dismisses it", () => {
   const onDismiss = vi.fn();

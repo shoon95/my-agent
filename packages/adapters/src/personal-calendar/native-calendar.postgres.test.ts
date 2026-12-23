@@ -9,11 +9,15 @@ import {
   createThreadEvents,
   createThreadMessage,
   LocalKeyProvider,
+  loadRunTurnState,
   provisionMessagingIdentity,
   runAsTenant,
 } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../notifications/realtime.js";
+import type { RunContext } from "../runs/assembly/run-context.js";
+import { saveTurnCheckpoint } from "../runs/assembly/run-context.js";
+import type { ToolCall } from "../runs/tools/run-tool-gate.js";
 import {
   claimNativeCalendar,
   finishNativeCalendar,
@@ -24,6 +28,7 @@ import {
   pruneExpiredNativeCalendarRequests,
   requestNativeCalendar,
 } from "./native-calendar.js";
+import { calendarTool } from "./run-calendar-tool.js";
 
 const url = process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL;
 
@@ -378,6 +383,54 @@ describe.skipIf(!url)("native device execution", () => {
     } finally {
       signal.abort();
       await settled;
+    }
+  }, 20_000);
+
+  it("saves the calendar names a device gave with the run that asked, and with no other", async () => {
+    const { userId, spaceId, botId, threadId } = identity;
+    const signal = new AbortController();
+    const list = async (digest: string, name: string) => {
+      const record = await run("user", sessionId, digest);
+      const origin = { userId, spaceId, sessionId, deviceDigest: digest };
+      const ctx = {
+        run: record,
+        deps: { prisma: db.prisma, events },
+        workerId: lease.owner,
+        fence: lease.fence,
+        state: { effects: { occurrences: [] }, calendarNames: { listed: "Before" } },
+        tools: {},
+        trust: { receivedOutsideMessage: async () => false },
+        context: { signal: signal.signal },
+      } as unknown as RunContext;
+      const call = { name: "list_calendars", args: { source: "device" }, finish: async () => "" };
+      return runAsTenant(origin, async () => {
+        const listed = calendarTool(ctx, call as unknown as ToolCall);
+        const [{ id }] = await vi.waitFor(async () => {
+          const rows = await pendingNativeCalendar(db.prisma, origin, botId);
+          expect(rows).toHaveLength(1);
+          return rows as [(typeof rows)[number]];
+        });
+        const target = { id, runId: record.id, threadId };
+        await claimNativeCalendar(db.prisma, origin, target);
+        const info = { ...calendar, name, accountName: "Phone", writable: true };
+        await finishNativeCalendar({ prisma: db.prisma, events }, origin, target, {
+          status: "ok",
+          data: { calendars: [info] },
+        });
+        await listed;
+        await saveTurnCheckpoint(ctx, "{}");
+        return record;
+      });
+    };
+    try {
+      const records = [await list(deviceDigest, "Family"), await list(macDigest, "Work")];
+      const saved = await Promise.all(records.map((record) => loadRunTurnState(system, record)));
+      expect(saved.map(({ turnCheckpoint }) => JSON.parse(turnCheckpoint!).calendarNames)).toEqual([
+        { listed: "Before", '["device","account","calendar"]': "Family (Phone)" },
+        { listed: "Before", '["device","account","calendar"]': "Work (Phone)" },
+      ]);
+    } finally {
+      signal.abort();
     }
   }, 20_000);
 

@@ -408,7 +408,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
     meId: userId,
   });
   const { activeSnapshot, transcript, composerRunning } = view;
-  const sideChats = useSideChats(rpc, userId, view, setPanel);
+  const sideChats = useSideChats(rpc, userId, view, rightPanel, bots, openSpaceId, navigate);
   const { composerMentionTargets, footerLogos, setFooterLogos } = useComposerMentions({
     rpc,
     queries,
@@ -813,10 +813,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
         billingEnabled={bootstrapMe?.billingEnabled}
         navLinks={desktopBridge() ? [] : (bootstrapMe?.navLinks ?? [])}
         openSettings={openSettings}
-        openIntegrations={() => setOverlay({ kind: "integrations" })}
-        openSkills={() => setOverlay({ kind: "skills" })}
-        openTemplates={() => setOverlay({ kind: "templates" })}
-        openAgentImport={() => setOverlay({ kind: "import" })}
+        setOverlay={setOverlay}
         openSpaceChat={openSpaceChat}
       />
       <ChatColumn
@@ -929,6 +926,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
           messagingEnabled={messagingSurfaceEnabled}
           onConnectedAppsChange={setFooterLogos}
           onOpenBot={openAndRefreshBot}
+          onOpenApproval={sideChats.openApproval}
         />
       </Suspense>
 

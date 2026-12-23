@@ -7,6 +7,7 @@ export * from "./account/me.js";
 export * from "./account/onboarding-checklist.js";
 export * from "./account/preferences.js";
 export * from "./account/security-events.js";
+export * from "./account/signed-in-devices.js";
 export * from "./account/signup-attribution.js";
 export * from "./account/space-availability.js";
 export * from "./artifacts/artifacts.js";
@@ -82,6 +83,7 @@ export * from "./integrations/vault-items.js";
 export * from "./labs.js";
 export * from "./mac-messages/mac-messages.js";
 export * from "./meetings/calendar.js";
+export * from "./meetings/interpreter.js";
 export * from "./meetings/meeting-transcript.prompt.js";
 export * from "./meetings/meetings.js";
 export * from "./models/deployment-model.js";
@@ -109,6 +111,7 @@ export * from "./phone-calls/phone-calls.js";
 export * from "./routines/routine.js";
 export * from "./routines/routine-watch.js";
 export * from "./rpc/app-contract.js";
+export * from "./runs/pending-approvals.js";
 export * from "./runs/runs.js";
 export * from "./settings-scope.js";
 export * from "./skills/agent-skills.js";
@@ -133,5 +136,10 @@ export * from "./threads/search.js";
 export * from "./threads/thread.js";
 export * from "./threads/thread-message.js";
 export type { ReplyQuoteInput } from "./threads/thread-send.js";
-export { CHAT_MOVED_ERROR_CODE, sendHasContent, threadSendInput } from "./threads/thread-send.js";
+export {
+  APPROVAL_REDO_NONCE_PREFIX,
+  CHAT_MOVED_ERROR_CODE,
+  sendHasContent,
+  threadSendInput,
+} from "./threads/thread-send.js";
 export type { CardAnswer } from "./threads/threads-rpc.js";

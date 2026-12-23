@@ -1,4 +1,5 @@
 import type { JobPublisher, NotificationMessage, NotificationProvider } from "@rakazo/adapter-kit";
+import { approvalMissedJobKey } from "@rakazo/adapter-kit";
 import type { ExpirableWaitStatus, StuckWorkStatus } from "@rakazo/core";
 import {
   isStuckWorkStatus,
@@ -475,7 +476,10 @@ async function expireOne(
     run.thread.groupId,
     run.thread.externalConversationId,
   );
-  if (deps.notifications) await sendStuckNotice(deps.notifications, run, message);
+  if (deps.notifications && (await sendStuckNotice(deps.notifications, run, message)) === "failed")
+    return;
+  // As in notifyRun: this alert stands for a card that expired before it.
+  await deps.jobs.cancel(approvalMissedJobKey(run.id));
 }
 
 type StuckNoticeDelivery = "delivered" | "undeliverable" | "failed";

@@ -20,6 +20,7 @@ import {
   accountDeactivated,
   ChatMovedError,
   isPrivateBot,
+  routinePause,
   SpaceDeletionInProgressError,
 } from "@rakazo/db";
 import type { Context } from "hono";
@@ -305,9 +306,12 @@ export async function webhookDeliveryResponse(
   }
 }
 
-/** A delivery acts as the target user, so only their routines may run with it. */
-export function findInboundRoutines(
-  prisma: Pick<PrismaClient, "routine">,
+/**
+ * A delivery acts as the target user, so only their routines may run with it. While that user has
+ * all their routines paused it finds none, as if each were off, and the event is not kept for them.
+ */
+export async function findInboundRoutines(
+  prisma: Pick<PrismaClient, "routine" | "spaceMember">,
   { bot, threadId }: InboundTarget,
   source:
     | { webhookEnabled: true }
@@ -315,7 +319,7 @@ export function findInboundRoutines(
     | { emailSenders: { in: RoutineEmailSenders[] } }
     | { messageProvider: string },
 ) {
-  return prisma.routine.findMany({
+  const routines = await prisma.routine.findMany({
     where: {
       ...source,
       botId: bot.id,
@@ -335,6 +339,7 @@ export function findInboundRoutines(
     },
     orderBy: { updatedAt: "desc" },
   });
+  return routines.length > 0 && (await routinePause(prisma, bot)) ? [] : routines;
 }
 
 export function inboundRoutineOwnerWhere(

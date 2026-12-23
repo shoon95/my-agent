@@ -330,7 +330,6 @@ describe("artifact preview caches", () => {
     );
     const seeding = api.seedImageArtifactPreview(target, "art-local", "image/jpeg", {
       previewUri: "file:///picker/photo.jpg",
-      contentBase64: "bG9jYWw=",
       size: { width: 800, height: 600 },
     });
     // Available synchronously before the disk copy settles.
@@ -358,7 +357,6 @@ describe("artifact preview caches", () => {
     state.files.set("file:///picker/old-account.jpg", "secret-bytes");
     await api.seedImageArtifactPreview(target, "art-old", "image/jpeg", {
       previewUri: "file:///picker/old-account.jpg",
-      contentBase64: "c2VjcmV0",
       size: { width: 400, height: 300 },
       expectedScope: {
         apiBase: state.apiBase,

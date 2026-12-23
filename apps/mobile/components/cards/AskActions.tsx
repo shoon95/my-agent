@@ -8,13 +8,14 @@ import {
 } from "@rakazo/core";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import { typeScale } from "@rakazo/ui-tokens";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { ViewProps } from "react-native";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import type { AskAction } from "../../lib/cards/ask-action-label";
 import { askActionLabel } from "../../lib/cards/ask-action-label";
 import { native, useMobileTokens } from "../../lib/native/native";
+import { AnswersHiddenContext } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { AskOptionRow } from "./AskOptionRow";
@@ -55,6 +56,7 @@ export function AskActions({
   const [draft, setDraft] = useState(instructions ?? "");
   const [customOpen, setCustomOpen] = useState(false);
   const [customDraft, setCustomDraft] = useState("");
+  const hidden = useContext(AnswersHiddenContext);
   const submitting = pendingAction !== null;
   const optionQuestion = !approval && instructions === undefined && actions.length > 0;
   const chosenOption =
@@ -93,6 +95,7 @@ export function AskActions({
     }
   }
 
+  if (hidden) return null;
   return (
     <View style={{ marginTop: 12, gap: 6 }}>
       {editing ? (

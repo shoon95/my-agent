@@ -18,7 +18,7 @@ import {
 } from "./billing.js";
 import {
   PaymentWalletStatusSchema,
-  SpendingLimitSchema,
+  SpendingLimitSaveSchema,
   SpendingPaymentSchema,
   SpendingStatusSchema,
 } from "./payments.js";
@@ -152,9 +152,7 @@ export const billingRpc = {
   spendingLimit: {
     get: oc.output(SpendingStatusSchema),
     /** `null` removes the limit. */
-    set: oc
-      .input(z.object({ limit: SpendingLimitSchema.nullable() }).strict())
-      .output(SpendingStatusSchema),
+    set: oc.input(SpendingLimitSaveSchema).output(SpendingStatusSchema),
     /** The latest payments that count, newest first. */
     payments: oc.output(z.array(SpendingPaymentSchema)),
   },
