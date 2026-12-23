@@ -40,6 +40,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLiveStream } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { imageChatParams } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { useCallSession } from "../../lib/calls/call-session";
@@ -639,8 +640,8 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
           artifactId: target.artifactId,
           name: target.name,
           mimeType: target.mimeType,
-          ...(groupId ? { groupId } : { botId }),
           // Where the picture is shown, which a markup of it is sent back to.
+          ...imageChatParams({ botId, groupId, sideThreadId }),
           ...(shownThreadId ? { threadId: shownThreadId } : {}),
           ...(messageId ? { messageId } : {}),
           ...(gallery

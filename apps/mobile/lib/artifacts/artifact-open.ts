@@ -13,7 +13,7 @@ import { artifactCacheSession } from "./artifact-cache-session";
 import { artifactCacheFileName, artifactShareFileName } from "./artifact-file";
 import { ARTIFACT_DOWNLOAD_TIMEOUT_MS } from "./artifacts";
 
-export type MobileArtifactTarget = { botId: string } | { groupId: string };
+export type MobileArtifactTarget = { botId: string; sideThreadId?: string } | { groupId: string };
 
 /** Where the Files detail screen keeps an artifact's bytes; its folder exists, the file may not. */
 export function artifactDetailFile(
