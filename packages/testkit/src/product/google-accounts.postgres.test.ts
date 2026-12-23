@@ -1,0 +1,355 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import type { IncomingMessage } from "node:http";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { AgentRunRequest, AgentRuntime, ConnectorTool } from "@rakazo/adapter-kit";
+import type { createApp } from "@rakazo/api/app";
+import type { McpServer, RpcOutput, ThreadSnapshot } from "@rakazo/contracts";
+import { outgoingDraftAnswer } from "@rakazo/contracts";
+import { remoteMcpServerEdit, remoteMcpServerUpdate } from "@rakazo/core";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { sessionCookieHeader } from "../index.js";
+import { asSystem } from "../system-db.js";
+
+process.env.WAKEUP_DRIVER = "memory";
+process.env.SANDBOX_PROVIDER = "fake";
+
+const databaseUrl = process.env.VERIFY_DATABASE === "1" ? process.env.DATABASE_URL : undefined;
+const origin = "http://127.0.0.1:5173";
+const ISSUER = "https://accounts.google.com";
+const GMAIL = "https://gmailmcp.googleapis.com/mcp/v1";
+const CALENDAR = "https://calendarmcp.googleapis.com/mcp/v1";
+
+const text = { type: "string" };
+const TOOLS: Record<string, object[]> = {
+  [new URL(GMAIL).host]: [
+    {
+      name: "search_threads",
+      annotations: { readOnlyHint: true },
+      inputSchema: { type: "object" },
+    },
+    {
+      name: "send_message",
+      inputSchema: {
+        type: "object",
+        properties: { to: { type: "array", items: text }, subject: text, body: text },
+      },
+    },
+  ],
+  [new URL(CALENDAR).host]: [
+    { name: "create_event", inputSchema: { type: "object", properties: { title: text } } },
+  ],
+};
+
+const body = async (request: IncomingMessage) => {
+  let sent = "";
+  for await (const chunk of request) sent += chunk;
+  return sent;
+};
+
+/** 로그인 화면과 메일·일정 도구를 가진 가짜 Google. 로그인할 때 고른 계정이 토큰 이름에 남는다. */
+function fakeGoogle() {
+  const calls: string[] = [];
+  /** Google에서 접근을 끊은 계정. 다시 로그인하기 전까지 토큰이 통하지 않는다. */
+  const revoked = new Set<string>();
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url!, "http://google.test");
+    const host = String(request.headers["x-real-host"]);
+    const json = (value: unknown, status = 200, headers = {}) =>
+      response
+        .writeHead(status, { "content-type": "application/json", ...headers })
+        .end(JSON.stringify(value));
+    if (url.pathname.startsWith("/.well-known/oauth-protected-resource"))
+      return json({ resource: `https://${host}/mcp/v1`, authorization_servers: [ISSUER] });
+    if (url.pathname.startsWith("/.well-known/"))
+      return json({
+        issuer: ISSUER,
+        authorization_endpoint: `${ISSUER}/authorize`,
+        token_endpoint: `${ISSUER}/token`,
+        response_types_supported: ["code"],
+        code_challenge_methods_supported: ["S256"],
+      });
+    if (url.pathname === "/token") {
+      const account = new URLSearchParams(await body(request)).get("code");
+      if (!account) return json({ error: "invalid_grant" }, 400);
+      revoked.delete(account);
+      return json({
+        access_token: `token-${account}`,
+        refresh_token: `refresh-${account}`,
+        token_type: "Bearer",
+        expires_in: 3600,
+      });
+    }
+    const account = /^Bearer token-(.+)$/.exec(request.headers.authorization ?? "")?.[1];
+    if (!account || revoked.has(account)) return json({}, 401, { "www-authenticate": "Bearer" });
+    if (request.method !== "POST") return response.writeHead(405).end();
+    const { id, method, params } = JSON.parse(await body(request));
+    if (id === undefined) return response.writeHead(202).end();
+    if (method === "tools/call") calls.push(`${account}:${params.name}`);
+    json({
+      jsonrpc: "2.0",
+      id,
+      result:
+        method === "initialize"
+          ? {
+              protocolVersion: params.protocolVersion,
+              capabilities: { tools: {} },
+              serverInfo: { name: "fake-google", version: "1" },
+            }
+          : method === "tools/list"
+            ? { tools: TOOLS[host] }
+            : { content: [{ type: "text", text: "ok" }] },
+    });
+  });
+  return { server, calls, revoked };
+}
+
+/** 모델 대신, 보낸 말에 적힌 도구를 연결된 계정마다 한 번씩 부른다. */
+const seen: ConnectorTool[] = [];
+const runtime: AgentRuntime = {
+  describe: () => ({
+    id: "scripted",
+    contractVersion: "1",
+    adapterVersion: "0.1.0",
+    capabilities: { streaming: true, compaction: false, tools: true, scripted: true },
+  }),
+  abort: async () => {},
+  async *run(request: AgentRunRequest) {
+    const wanted = request.tools.filter((tool) =>
+      request.prompt.includes(`call ${tool.route?.toolName}`),
+    );
+    seen.splice(0, seen.length, ...wanted);
+    for (const [index, tool] of wanted.entries()) {
+      const { properties = {} } = tool.inputSchema as { properties?: object };
+      const values = { to: ["friend@example.test"], subject: "점심", body: "먹자", title: "점심" };
+      yield {
+        type: "tool",
+        name: tool.name,
+        args: Object.fromEntries(Object.entries(values).filter(([key]) => key in properties)),
+        executionId: `${request.runId}:${index}`,
+      };
+    }
+    yield { type: "done", text: "done" };
+  },
+};
+
+describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval card", () => {
+  const google = fakeGoogle();
+  let dataDir: string;
+  let handles: Awaited<ReturnType<typeof createApp>>;
+  let cookie: string;
+  let botId: string;
+
+  const post = (url: string, value: unknown) =>
+    handles.app.request(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin, ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify(value),
+    });
+  async function rpc<T>(procedure: string, json: unknown = {}): Promise<T> {
+    const response = await post(`/rpc/${procedure}`, { json });
+    const answer = await response.text();
+    if (!response.ok) throw new Error(`${procedure}: ${answer}`);
+    return JSON.parse(answer).json;
+  }
+  const servers = () => rpc<McpServer[]>("mcp/servers/list");
+  const connection = async () =>
+    (await servers()).map(({ name, oauthStatus }) => `${name}: ${oauthStatus}`);
+
+  /** 로그인 화면에서 `account`를 고른 것과 같다. 로그인 주소에 붙은 prompt를 돌려준다. */
+  async function signIn(started: RpcOutput<"mcp/oauth/begin">, account: string) {
+    if (started.status !== "authorization_required") throw new Error(started.status);
+    const { searchParams } = new URL(started.authorizationUrl);
+    await rpc("mcp/oauth/complete", {
+      sessionId: started.sessionId,
+      state: searchParams.get("state"),
+      code: account,
+    });
+    return searchParams.get("prompt");
+  }
+  const connect = (name: string, endpoint: string) =>
+    rpc<{ server: McpServer; signIn: RpcOutput<"mcp/oauth/begin"> }>("mcp/servers/connect", {
+      name,
+      endpoint,
+      client: "mobile",
+      offerSetup: true,
+    });
+  const rename = (server: McpServer, name: string) =>
+    rpc("mcp/servers/update", {
+      id: server.id,
+      config: remoteMcpServerUpdate(server, { ...remoteMcpServerEdit(server), name }),
+    });
+  const signInAgain = async (serverId: string, account: string) =>
+    signIn(await rpc("mcp/oauth/begin", { serverId, client: "mobile" }), account);
+  async function addAccount(server: McpServer, name: string, account: string) {
+    const added = await rpc<McpServer>("mcp/servers/addAccount", { id: server.id, name });
+    return { added, prompt: await signInAgain(added.id, account) };
+  }
+
+  /** 봇에게 말하고, 승인 카드가 뜰 때마다 제목을 적고 허용한다. */
+  async function ask(prompt: string, allow: "allow" | "always" = "allow") {
+    google.calls.length = 0;
+    const cards: string[] = [];
+    const { runId } = await rpc<{ runId: string }>("threads/send", { botId, text: prompt });
+    await vi.waitFor(
+      async () => {
+        const chat = await rpc<ThreadSnapshot>("threads/get", { botId });
+        for (const message of chat.messages)
+          for (const block of message.blocks)
+            if (block.kind === "ask" && block.status === "pending") {
+              const draft = block.outgoingDraft;
+              cards.push(draft ? `${draft.source} draft` : block.text);
+              const answer = draft ? outgoingDraftAnswer(draft.values) : allow;
+              await rpc("threads/answer", { botId, runId, messageId: message.id, answer });
+            }
+        const run = await asSystem(handles.prisma).run.findUniqueOrThrow({ where: { id: runId } });
+        expect(run.status, run.error ?? "").toBe("completed");
+      },
+      { timeout: 20_000, interval: 50 },
+    );
+    return { cards: cards.sort(), calls: google.calls.toSorted() };
+  }
+
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => google.server.listen(0, "127.0.0.1", resolve));
+    const { port } = google.server.address() as AddressInfo;
+    dataDir = await mkdtemp(path.join(tmpdir(), "google-accounts-"));
+    const { createApp } = await import("@rakazo/api/app");
+    handles = await createApp({
+      databaseUrl: databaseUrl!,
+      dataDir,
+      sandboxProvider: "fake",
+      agentRuntime: "scripted",
+      signupsEnabled: "true",
+      runtime,
+      mcpOAuthDefaultClients: {
+        [`${ISSUER}/`]: {
+          client_id: "fixture",
+          client_secret: "fixture-secret",
+          servers: [new URL(GMAIL).origin, new URL(CALENDAR).origin],
+        },
+      },
+      remoteConnectors: {
+        resolveHostname: async () => [{ address: "203.0.113.10", family: 4 }],
+        fetch: (input, init) => {
+          const request = new Request(input, init);
+          const url = new URL(request.url);
+          const headers = new Headers(request.headers);
+          headers.set("x-real-host", url.host);
+          return fetch(`http://127.0.0.1:${port}${url.pathname}${url.search}`, {
+            method: request.method,
+            headers,
+            body: init?.body,
+            signal: request.signal,
+          });
+        },
+      },
+    });
+    cookie = sessionCookieHeader(
+      await post("/api/auth/sign-up/email", {
+        email: `accounts-${Date.now()}@example.test`,
+        password: "test-password-123",
+        name: "Owner",
+      }),
+    );
+    botId = (await rpc<{ id: string }>("bots/create", { name: "비서", instructions: "" })).id;
+    await discardBotIntroRun(handles, cookie, botId);
+  }, 60_000);
+  afterAll(async () => {
+    await handles?.stop();
+    google.server.closeAllConnections();
+    await new Promise((resolve) => google.server.close(resolve));
+    if (dataDir) await rm(dataDir, { recursive: true, force: true });
+  });
+
+  it("keeps each account's sign-in, name and card apart, and leaves the rest when one goes", async () => {
+    const first = await connect("Gmail", GMAIL);
+    await signIn(first.signIn, "home");
+    await rename(first.server, "Gmail (개인)");
+    const second = await addAccount(first.server, "회사", "work");
+    expect(second.prompt).toContain("select_account");
+    const calendar = await connect("Google Calendar", CALENDAR);
+    await signIn(calendar.signIn, "home-calendar");
+    await rename(calendar.server, "Google Calendar (개인)");
+    await addAccount(calendar.server, "회사", "work-calendar");
+    expect(await connection()).toEqual([
+      "Gmail (개인): connected",
+      "Gmail (회사): connected",
+      "Google Calendar (개인): connected",
+      "Google Calendar (회사): connected",
+    ]);
+
+    // 읽기는 카드 없이, 계정마다 자기 로그인으로 나간다. 모델이 보는 설명에도 계정 이름이 있다.
+    expect(await ask("call search_threads")).toEqual({
+      cards: [],
+      calls: ["home:search_threads", "work:search_threads"],
+    });
+    expect(seen.map((tool) => tool.description.split("\n")[0]).sort()).toEqual([
+      'Account: "Gmail (개인)"',
+      'Account: "Gmail (회사)"',
+    ]);
+    expect(await ask("call send_message")).toEqual({
+      cards: ["Gmail (개인) draft", "Gmail (회사) draft"],
+      calls: ["home:send_message", "work:send_message"],
+    });
+    expect(await ask("call create_event")).toEqual({
+      cards: [
+        "Allow Google Calendar (개인) create event → 점심?",
+        "Allow Google Calendar (회사) create event → 점심?",
+      ],
+      calls: ["home-calendar:create_event", "work-calendar:create_event"],
+    });
+
+    // 한 계정의 로그인이 끊겨도 다른 계정은 그대로이고, 다시 로그인할 때도 계정을 고르게 한다.
+    google.revoked.add("home");
+    expect((await ask("call search_threads")).calls).toEqual(["work:search_threads"]);
+    expect(await connection()).toContain("Gmail (개인): reconnect");
+    expect(await connection()).toContain("Gmail (회사): connected");
+    expect(await signInAgain(first.server.id, "home")).toContain("select_account");
+    expect((await ask("call search_threads")).calls).toContain("home:search_threads");
+
+    // 첫 계정을 해제해도 남은 계정은 로그인과 이름을 지키고, 새 계정을 더할 수 있다.
+    await rpc("mcp/servers/remove", { id: first.server.id });
+    const [left] = await servers();
+    expect(left).toMatchObject({ id: second.added.id, name: "Gmail (회사)", accountOfId: null });
+    expect(await ask("call send_message")).toEqual({
+      cards: ["Gmail (회사) draft"],
+      calls: ["work:send_message"],
+    });
+    const third = await addAccount(left!, "동호회", "club");
+    expect(third.added.name).toBe("Gmail (동호회)");
+    expect((await ask("call search_threads")).calls).toEqual([
+      "club:search_threads",
+      "work:search_threads",
+    ]);
+  }, 90_000);
+
+  it("asks again for an account that takes the name of one that was removed", async () => {
+    for (const server of await servers()) await rpc("mcp/servers/remove", { id: server.id });
+    const first = await connect("Google Calendar", CALENDAR);
+    await signIn(first.signIn, "home-calendar");
+    await rename(first.server, "Google Calendar (개인)");
+    const work = await addAccount(first.server, "회사", "work-calendar");
+    expect((await ask("call create_event", "always")).cards).toHaveLength(2);
+    expect((await ask("call create_event")).cards).toEqual([]);
+
+    // "항상 허용"은 해제한 계정의 것이다. 같은 이름으로 다른 구글 계정을 더하면 다시 묻는다.
+    await rpc("mcp/servers/remove", { id: work.added.id });
+    await addAccount(first.server, "회사", "club-calendar");
+    expect(await ask("call create_event")).toEqual({
+      cards: ["Allow Google Calendar (회사) create event → 점심?"],
+      calls: ["club-calendar:create_event", "home-calendar:create_event"],
+    });
+
+    // 첫 계정을 해제하고 처음부터 다시 연결해도 다시 묻는다.
+    for (const server of await servers()) await rpc("mcp/servers/remove", { id: server.id });
+    const again = await connect("Google Calendar", CALENDAR);
+    await signIn(again.signIn, "club-calendar");
+    expect((await ask("call create_event")).cards).toEqual([
+      "Allow Google Calendar create event → 점심?",
+    ]);
+  }, 90_000);
+});

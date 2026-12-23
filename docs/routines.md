@@ -53,6 +53,15 @@ tool from a connected app. A tool's arguments can hold a date that moves with th
 bot to watch, say, what is due before `{{today+2d}}`. Turn on **Post "No changes" in chat** if you want a note every time. A
 watch can't be combined with a schedule.
 
+It can also be a product page. **A product restock or price** runs the routine when a sold-out item,
+or the variant you name, is back in stock. To hear about a price instead, fill in **Target price**
+or ask the bot: "Tell me when this drops to 50,000 won." It runs once each time the price comes down
+to that amount, or right away if it is already there, and only tells you: it doesn't buy. The page
+must be public and state its price and currency in its product data. If the bot can't read the price
+three times in a row, it says why. **Price alert** on a product card writes the request for you: add
+your price and send it. Open the routine to see the price it last read or change yours. On the web,
+an empty price goes back to waiting for a restock.
+
 For a connected MCP app that offers events, tell the bot which app and change to watch. The bot can
 look up which events and filters the app offers, then create or update the watch in chat. Rakazo
 checks for new events at the selected interval.
@@ -131,6 +140,15 @@ runs only on items or events it can confirm match.
 
 - **Test run** runs a saved routine now.
 - Turn off **Active** to pause a routine without deleting it.
+- In the mobile app, **Pause all routines** above a bot's list stops all of your own routines in
+  every bot, however they start, until you turn it off or on a date you pick. Each routine keeps its
+  own switch. Times that pass and events that arrive meanwhile never start a routine later. If a web
+  page or anything else you watch changed meanwhile, its routine runs once after. Daily check-ins
+  stop too. Mail you send a bot yourself still gets an answer, and **Run now** still works.
+- In the mobile app, a row below a bot's list counts your own routines to clean up: one-time ones
+  whose time went by, ones past their end date, ones that repeated failures stopped, and ones off
+  and not run for more than 30 days. Choose several to delete at once. One turned on or changed
+  meanwhile stays.
 - **Run history** shows each past run and its result.
 - A running routine shows **Running** in the list, with **Stop**.
 
@@ -139,8 +157,11 @@ waiting for your input, answer in the chat where the question appeared to contin
 
 ## On mobile
 
-The mobile app lists a bot's routines from its profile. Tap **+** to create one. Tapping a routine
+The mobile app lists a bot's routines from its profile. Tap **+** to create one. A new routine can
+start from a suggestion, such as a morning weather report, which only fills in the form for you to
+change and save; a bot with no routines shows the suggestions on its list too. Tapping a routine
 shows its instruction, schedule, next run and run history, with a switch to pause it and a button to
-test it; **Edit routine** changes its name, instruction and schedules, or deletes it. Webhook, Git event, Slack
+test it. Turning on a one-time routine that never ran asks when to run it; one that ran has no
+switch until chat sets it again. **Edit routine** changes its name, instruction and schedules, or deletes it. Webhook, Git event, Slack
 message and change triggers, and a routine's own model, are set up in chat or the web or desktop
 app; mobile shows them and keeps them as they are.

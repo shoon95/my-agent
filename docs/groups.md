@@ -22,7 +22,8 @@ Each bot keeps its own memory, computer and instructions; the group only shares 
   replying to a member and one or more members are waiting for your answer, the message goes only
   to the member who asked most recently.
 - **@Name** sends the message to that bot. Mention several bots to send it to those bots. Mentions
-  take precedence over a direct reply or a pending question.
+  take precedence over a direct reply or a pending question. An **@** inside a link, such as
+  `shop.example/@Name`, mentions no one.
 - **@everyone** sends the message to every member. **@all** and **@所有人** also work, unless a
   member has that name. In that case, the alias addresses just that member.
 

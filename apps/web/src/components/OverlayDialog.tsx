@@ -31,6 +31,7 @@ export function OverlayDialog({
   closeLabel,
   closeDisabled = false,
   bodyClassName,
+  footer,
   testId,
   children,
 }: {
@@ -46,6 +47,8 @@ export function OverlayDialog({
   closeLabel?: string;
   closeDisabled?: boolean;
   bodyClassName?: string;
+  /** Stays under the scrolling body. */
+  footer?: ReactNode;
   testId?: string;
   children: ReactNode;
 }) {
@@ -115,6 +118,9 @@ export function OverlayDialog({
         >
           {children}
         </div>
+        {footer ? (
+          <div className={cn("shrink-0 border-t border-border/50 py-3", insetX)}>{footer}</div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

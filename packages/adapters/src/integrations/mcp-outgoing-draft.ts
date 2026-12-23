@@ -6,7 +6,7 @@ const CHAT_TOOL_PATTERN = /(?:^|_)(?:slack|discord|teams)_(?:send|post)_message$
 const MAIL_SERVER_PATTERN = /\b(gmail|outlook|mail|email|resend|fastmail|postmark)\b/;
 const CHAT_SERVER_PATTERN = /\b(slack|discord|teams)\b/;
 
-const EMAIL_TO_KEYS = [
+export const EMAIL_TO_KEYS = [
   "to",
   "to_email",
   "toEmail",
@@ -90,10 +90,11 @@ function sourceLabel(
   normalizedName: string,
   options?: { peer?: string; serverName?: string },
 ): string {
-  if (host === "gmailmcp.googleapis.com") return "Gmail";
-  if (host === "mcp.slack.com") return "Slack";
+  // 계정이 여럿이면 연결 이름만이 어느 계정에서 나가는지 알려 준다.
   const serverName = options?.serverName?.trim();
   if (serverName) return serverName.slice(0, 80);
+  if (host === "gmailmcp.googleapis.com") return "Gmail";
+  if (host === "mcp.slack.com") return "Slack";
   const hints = `${normalizedName} ${options?.peer ?? ""} ${host ?? ""}`.toLowerCase();
   if (hints.includes("gmail")) return "Gmail";
   if (hints.includes("outlook")) return "Outlook";

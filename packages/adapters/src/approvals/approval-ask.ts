@@ -7,7 +7,7 @@ import {
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
 } from "@rakazo/contracts";
-import type { CardPhrase, WordedText } from "@rakazo/core";
+import type { CardPhrase, SensitiveFinding, WordedText } from "@rakazo/core";
 import {
   actionName,
   batchActions,
@@ -15,6 +15,8 @@ import {
   CARD_TITLE_ESCAPED_CHARACTERS,
   cleanWords,
   connectionToolActionLabel,
+  findSensitiveArgs,
+  hideSensitive,
   instructionUpdateDiff,
   joinWords,
   messagingProviderName,
@@ -32,6 +34,7 @@ import {
   userComputerAppName,
 } from "../computers/host/user-computer-tools.js";
 import { unscopedConnectorToolName } from "../integrations/connector-tool-name.js";
+import { EMAIL_TO_KEYS } from "../integrations/mcp-outgoing-draft.js";
 import type { CalendarNames } from "./calendar-card.js";
 import { calendarCard } from "./calendar-card.js";
 import type { CardGroup, ValueRow } from "./card-rows.js";
@@ -52,6 +55,8 @@ export type FleetCardSummary = {
   receipt?: AskReceipt;
   /** The routine preview's values, with secrets already redacted. */
   routineUpdate?: RoutineUpdateApproval;
+  /** A page save's private details, already masked in the lines: those it adds, and all of them. */
+  pageDetails?: { added: SensitiveFinding[]; all: SensitiveFinding[] };
 };
 
 /**
@@ -88,9 +93,43 @@ export type ApprovalCardOptions = {
   outgoingDraft?: ConnectorTool["outgoingDraft"];
   allowOutgoingDraft?: boolean;
   calendarNames?: CalendarNames;
+  /** Personal numbers and credentials the call carries: named masked, hidden in the card's text. */
+  sensitive?: SensitiveFinding[];
+  /** 연결한 서버의 도구면 제목이 어느 계정에서 하는 일인지 알린다. */
+  route?: ConnectorTool["route"];
 };
 
+/** A card names this many private details, then says how many more there are. */
+const MAX_NAMED_DETAILS = 10;
+
 export function buildApprovalAskBlock(
+  effectId: string,
+  toolName: string,
+  args: Record<string, unknown>,
+  secrets: string[],
+  options?: ApprovalCardOptions,
+): MessageBlock {
+  const found = options?.sensitive ?? [];
+  if (!found.length) return approvalAskBlock(effectId, toolName, args, secrets, options);
+  // The bot's own secrets go first, since one can hold such a number within it.
+  const hide = <T>(node: T) => hideSensitive(redactLeaves(node, secrets) as T, found);
+  const block = approvalAskBlock(effectId, toolName, hide(args), secrets, {
+    ...options,
+    reviewReason: hide(options?.reviewReason),
+    summary: hide(options?.summary),
+    // Editing the draft would need the values themselves.
+    allowOutgoingDraft: false,
+  });
+  if (block.kind !== "ask") return block;
+  const more = found.length - MAX_NAMED_DETAILS;
+  return {
+    ...block,
+    sensitive: found.slice(0, MAX_NAMED_DETAILS).map(({ kind, masked }) => ({ kind, masked })),
+    ...(more > 0 ? { sensitiveMore: more } : {}),
+  };
+}
+
+function approvalAskBlock(
   effectId: string,
   toolName: string,
   args: Record<string, unknown>,
@@ -144,7 +183,9 @@ export function buildApprovalAskBlock(
       kind: "ask",
       approvalEffectId: effectId,
       text: title.text,
-      ...(title.marks.length ? { words: { text: title.marks, detail: detail.marks } } : {}),
+      ...(title.marks.length || detail.marks.length
+        ? { words: { text: title.marks, detail: detail.marks } }
+        : {}),
       detail: detail.text,
       detailFormat: toolName === "set_child_instructions" ? "code" : "text",
       ...(routineUpdate
@@ -176,10 +217,7 @@ export function buildApprovalAskBlock(
     };
   }
   if (toolName === "respond_agent_connection") {
-    const name = sanitizeMessagingLabel(String(args.requester_name ?? "agent")).replace(
-      new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"),
-      "\\$&",
-    );
+    const name = escapeCardTitle(sanitizeMessagingLabel(String(args.requester_name ?? "agent")));
     return {
       kind: "ask",
       approvalEffectId: effectId,
@@ -224,10 +262,7 @@ export function buildApprovalAskBlock(
     };
   }
   if (USER_COMPUTER_SCREEN_TOOLS.has(toolName)) {
-    const app = userComputerAppName(args.app).replace(
-      new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"),
-      "\\$&",
-    );
+    const app = escapeCardTitle(userComputerAppName(args.app));
     const title = say("useApp", app || "an app");
     const steps = Array.isArray(args.actions) ? args.actions.map(screenActionLine) : [];
     return {
@@ -283,7 +318,7 @@ export function buildApprovalAskBlock(
     worded && worded.title.text.length <= MAX_APPROVAL_SUMMARY_LENGTH ? worded : undefined;
   const written = asWritten(secrets);
   const title = cardTitle(
-    calendar?.title ?? approvalQuestion(toolName, args, batch, written),
+    calendar?.title ?? approvalQuestion(toolName, args, batch, written, options?.route),
     written,
   );
   const detail = approvalDetail(
@@ -333,6 +368,11 @@ export function buildApprovalAskBlock(
               { id: "deny", label: "Deny" },
             ],
   };
+}
+
+/** 제목은 마크다운으로 그려지므로 사람이 지은 이름이 서식으로 바뀌지 않게 한다. */
+function escapeCardTitle(name: string): string {
+  return name.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
 }
 
 function webFetchSite(toolName: string, args: Record<string, unknown>): string | undefined {
@@ -386,6 +426,7 @@ function approvalQuestion(
   args: Record<string, unknown>,
   batchShape: ToolBatch | undefined,
   secrets: string[],
+  route?: ConnectorTool["route"],
 ): WordedText {
   // A character that turns text around would turn the rest of a worded question too. Redacted
   // first, since a sign put in a secret would hide it from the search.
@@ -413,7 +454,9 @@ function approvalQuestion(
   // Without a recipient, the target is something else, such as the title.
   if (toolName === "send_email" && args.to && target) return ask("sendEmail", target);
   if (toolName === "shell" && !target) return say("runShell");
-  const action = readableToolName(redactSecrets(toolName, secrets));
+  const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
+  const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
+  const action = account ? `${escapeCardTitle(account)} ${tool.toLowerCase()}` : tool;
   return ask("allow", target ? `${action} → ${target}` : action);
 }
 
@@ -495,16 +538,28 @@ function approvalDetail(
     const single = entries.length === 1 && entries[0]?.runs === 1 && entries[0].name !== "…";
     // Every action and its destinations first, then each action's long text.
     const later: CardGroup[] = [];
-    for (const { name, args: entryArgs, runs } of entries) {
-      const rows = shown(entryArgs);
-      if (scope.length && runs === 1 && rows.length === 0) continue;
+    const drawn = entries
+      .map((entry) => ({ ...entry, rows: shown(entry.args) }))
+      // Named above, it needs a line here only for its values or how often it runs.
+      .filter(({ runs, rows }) => !scope.length || runs > 1 || rows.length > 0);
+    // Text moved down among actions of one name says by number which address above it goes to.
+    const alike = new Map<string, { count: number; moved: boolean; at: number }>();
+    for (const { name, rows } of drawn) {
+      const same = alike.get(name) ?? { count: 0, moved: false, at: 0 };
+      same.count++;
+      same.moved ||= rows.some(({ rank }) => rank > 1);
+      alike.set(name, same);
+    }
+    for (const { name, runs, rows } of drawn) {
+      const same = alike.get(name)!;
+      const number = same.count > 1 && same.moved ? ` #${++same.at}` : "";
       if (single) {
         groups.push({ rows });
         continue;
       }
       const heading = {
         heading: name,
-        times: runs > 1 ? ` ×${runs}` : "",
+        times: number + (runs > 1 ? ` ×${runs}` : ""),
         again: scope.length > 0,
       };
       const last = rows.filter(({ rank }) => rank > 1);
@@ -577,6 +632,8 @@ export function readableToolName(name: string): string {
     .replace(/^mcp__/, "")
     // An installed app's tools carry `installed__<installId>__`, whose id is no more readable.
     .replace(/^installed__.+?__/, "")
+    // 카탈로그에서 연결한 서버와 그 계정의 slug도 읽을 수 없는 id다.
+    .replace(/^integration-[0-9a-f]{8}(?:-[a-z0-9_-]+?)?__/, "")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .split(/[\s_.-]+/)
     .filter(Boolean);
@@ -667,15 +724,16 @@ const MAX_RECIPIENT_LENGTH = 400;
 /**
  * What the question names after its arrow. Only a `to` says where a call goes: a subject there
  * would read as the recipient, as would an address in any other value. The rows below show those.
+ * A tool may take the recipient under another name too, and which of the two it sends to is its
+ * own choice, so the question names both.
  */
-function questionTarget(
-  { to, title, collection, amount }: Record<string, unknown>,
-  secrets: string[],
-): string | undefined {
+function questionTarget(args: Record<string, unknown>, secrets: string[]): string | undefined {
+  const { to, title, collection, amount } = args;
   const shownAs = (value: unknown) =>
     typeof value === "object" && !Array.isArray(value) ? argumentText(value) : String(value);
   if (to != null && to !== "") {
-    const names = (Array.isArray(to) ? to : [to]).map(shownAs);
+    const named = EMAIL_TO_KEYS.flatMap((key) => args[key] ?? []).filter((it) => it !== "");
+    const names = [...new Set(named.map(shownAs))];
     let shown = 0;
     for (let length = 0; shown < names.length; shown++) {
       length += names[shown]!.length + 1;
@@ -683,8 +741,8 @@ function questionTarget(
     }
     const more = shown < names.length ? ` +${names.length - shown}` : "";
     // Redacted before a cut can leave half a secret.
-    const named = redactSecrets(names.slice(0, shown).join(","), secrets);
-    return truncate(named, MAX_RECIPIENT_LENGTH) + more;
+    const text = redactSecrets(names.slice(0, shown).join(","), secrets);
+    return truncate(text, MAX_RECIPIENT_LENGTH) + more;
   }
   const other = shownAs([title, collection, amount].find((it) => it != null && it !== "") ?? "");
   // Also with the wide `＠` of East Asian keyboards.
@@ -697,11 +755,13 @@ export function truncate(value: string, maxLength: number): string {
 
 /**
  * The name of a saved item or of whoever is called, in a question. It can bring characters that
- * turn the site or number beside it around, or push it off the card. Redacted first, since writing
- * one out would hide a secret.
+ * turn the site or number beside it around, or push it off the card. Secrets and personal numbers
+ * are hidden first, since writing one out would keep the card from finding them.
  */
-export const nameInTitle = (name: string, secrets: string[]) =>
-  truncate(previewLine(redactSecrets(name, secrets)), 120);
+export const nameInTitle = (name: string, secrets: string[]) => {
+  const redacted = redactSecrets(name, secrets);
+  return truncate(previewLine(hideSensitive(redacted, findSensitiveArgs({ name: redacted }))), 120);
+};
 
 function screenActionLine(value: unknown): string {
   const action = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;

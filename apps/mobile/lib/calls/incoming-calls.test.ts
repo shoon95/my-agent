@@ -13,8 +13,10 @@ const fake = vi.hoisted(() => ({
   onEvent: undefined as undefined | ((event: unknown) => void),
   lastResponse: null as unknown,
   actions: [] as Record<string, string>[],
+  pendingAnswer: false,
   native: {
     incomingState: vi.fn(),
+    hasPendingAnswer: () => fake.pendingAnswer,
     addListener: (_name: string, callback: () => void) => {
       fake.onNative = callback;
       return { remove() {} };
@@ -113,10 +115,12 @@ import { endCall, hangUp, setMuted } from "./call-session";
 import {
   endedStreamCallCount,
   getIncomingCall,
+  isAnsweringCall,
   respondInApp,
   respondToMobileCall,
   startIncomingCalls,
   stopIncomingCalls,
+  subscribeIncomingCalls,
 } from "./incoming-calls";
 
 const bot = { id: "bot-1", spaceId: "space-1", name: "Caller", color: "", avatarSet: undefined };
@@ -218,6 +222,28 @@ describe("mobile incoming calls", () => {
       }),
     );
     expect(getIncomingCall()).toBeNull();
+  });
+
+  it("알림에서 받은 통화가 시작될 때까지 찾는 중이라고 알린다", async () => {
+    fake.pendingAnswer = true;
+    const seen: boolean[] = [];
+    const unsubscribe = subscribeIncomingCalls(() => seen.push(isAnsweringCall()));
+    fake.native.incomingState.mockImplementationOnce(async () => {
+      fake.pendingAnswer = false;
+      return {
+        token: "",
+        actions: [
+          { action: "answer", callId: "call-1", botId: bot.id, expiresAt: block().expiresAt },
+        ],
+      };
+    });
+    fake.startCall.mockImplementationOnce(() => seen.push(isAnsweringCall()));
+    expect(isAnsweringCall()).toBe(true);
+    stop = startIncomingCalls();
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(false));
+    unsubscribe();
+    expect(fake.startCall).toHaveBeenCalledOnce();
+    expect(seen.slice(0, -1)).not.toContain(false);
   });
 
   it("does not answer in automatic mode until a transcriber is configured", async () => {

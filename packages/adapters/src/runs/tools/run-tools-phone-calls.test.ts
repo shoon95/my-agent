@@ -18,7 +18,8 @@ endings.push("Hangs up after 5 minutes at most.");
 
 /** The approved request and its card, in English and with what an app can word in brackets. */
 async function card(args: object, { secrets = [] as string[], newLine = false } = {}) {
-  const phoneCalls = { limits: { maxCallMinutes: 5 }, needsLine: async () => newLine };
+  const limits = { maxCallMinutes: 5 };
+  const phoneCalls = { callingCodes: ["1"], limits, needsLine: async () => newLine };
   const ctx = { secrets, deps: { phoneCalls }, run: { userId: "user" } } as unknown as RunContext;
   const prepared = await preparePlaceCall(ctx, { ...request, ...args });
   if ("error" in prepared) throw new Error(prepared.error);

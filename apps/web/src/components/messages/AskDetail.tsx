@@ -8,8 +8,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useEventListener } from "../../lib/use-event-listener";
 
-/** Names at the edge and values inside it, also where a line wraps, so none passes for the other. */
-export function AskRows({ rows }: { rows: CardRow[] }) {
+/**
+ * Names at the edge and values inside it, also where a line wraps, so none passes for the other.
+ * A value keeps its own direction, or `dir`: read right to left, an address such as 1@a.example
+ * would show as another.
+ */
+export function AskRows({ rows, dir }: { rows: CardRow[]; dir?: "ltr" }) {
   return rows.map(({ name, text }, index) => (
     <span key={index} className="flex flex-wrap">
       {name === undefined ? null : (
@@ -22,7 +26,7 @@ export function AskRows({ rows }: { rows: CardRow[] }) {
           name !== undefined && text.includes("\n") && "basis-full border-s border-border ps-3",
         )}
       >
-        {text}
+        <bdi dir={dir}>{text}</bdi>
       </span>
     </span>
   ));

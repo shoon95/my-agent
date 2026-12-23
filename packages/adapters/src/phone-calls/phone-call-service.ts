@@ -21,14 +21,8 @@ import type {
   PhoneCallStatus,
   PhoneCallTranscript,
 } from "@rakazo/contracts";
-import { PhoneCallFact as PhoneCallFactSchema } from "@rakazo/contracts";
-import {
-  abortableDelay,
-  ClientError,
-  callableNumber,
-  deadlineSignal,
-  sliceWellFormed,
-} from "@rakazo/core";
+import type { CallingCode } from "@rakazo/core";
+import { abortableDelay, ClientError, deadlineSignal, sliceWellFormed } from "@rakazo/core";
 import type { HeldLease, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   appendEventInTransaction,
@@ -65,6 +59,8 @@ import {
   settleLateHangup,
 } from "./phone-call-recovery.js";
 import { createCallWake } from "./phone-call-wakes.js";
+import type { PlaceCallInput } from "./place-call-request.js";
+import { notConnectedAdvice } from "./place-call-request.js";
 
 const NO_PENDING_HANGUP = { endReason: null, userHangupPending: false } as const;
 
@@ -81,7 +77,6 @@ export const PHONE_LINE_INBOUND_MESSAGE =
 type MediaHolder = { stopped?: AbortSignal; lease: HeldLease };
 
 const RING_SECONDS = 45;
-const MAX_FACTS = 12;
 
 /** Topic a call's holder listens on for new user lines and hang-ups; the payload names nothing. */
 export const phoneCallTopic = phoneCallLeaseKey;
@@ -104,23 +99,11 @@ export interface PhoneCallServiceDeps {
   /** HTTPS origin the provider reaches this deployment at. */
   publicOrigin: string;
   limits: TelephonyLimits;
+  /** Calling codes of the countries the deployment allows calls to. */
+  callingCodes: readonly CallingCode[];
   /** Spaces the deployment offers calls in; undefined means all. */
   spaceIds?: ReadonlySet<string>;
 }
-
-export const PlaceCallInput = z.object({
-  to: z.string().trim().min(1).max(40),
-  name: z.string().trim().min(1).max(80),
-  goal: z.string().trim().min(1).max(600),
-  facts: z.array(PhoneCallFactSchema).max(MAX_FACTS).default([]),
-  /** A language name, such as "Spanish": it goes into the call agent's instructions. */
-  language: z
-    .string()
-    .trim()
-    .regex(/^[\p{L} -]{2,35}$/u)
-    .optional(),
-});
-export type PlaceCallInput = z.infer<typeof PlaceCallInput>;
 
 /** Who acts on a call from its card: its owner, in the Space it belongs to. */
 export type PhoneCallActor = { userId: string; spaceId: string };
@@ -132,17 +115,6 @@ export type PlaceCallRun = {
   botId: string;
   threadId: string;
 };
-
-/** The approved request, normalized: what the approval card shows is exactly what is called. */
-export function canonicalPlaceCall(args: unknown): PlaceCallInput | { error: string } {
-  const parsed = PlaceCallInput.safeParse(args);
-  if (!parsed.success) {
-    return { error: "place_call needs to, name, goal, and at most 12 facts as {label, value}." };
-  }
-  const number = callableNumber(parsed.data.to);
-  if ("error" in number) return number;
-  return { ...parsed.data, to: number.number };
-}
 
 /**
  * Phone calls a bot places for its user: placing them, following their status, ending them and
@@ -158,6 +130,10 @@ export class PhoneCallService {
 
   get limits(): TelephonyLimits {
     return this.deps.limits;
+  }
+
+  get callingCodes(): readonly CallingCode[] {
+    return this.deps.callingCodes;
   }
 
   get telephony(): TelephonyProvider {
@@ -314,7 +290,9 @@ export class PhoneCallService {
       getLogger().warn("phone_call.place_failed", { callId, error });
       // The tool result tells the bot; a wake would tell it twice.
       await this.finish(callId, { reason: "failed", wake: false });
-      return { error: "The call could not be placed. Try again later." };
+      return {
+        error: `The call could not be placed. ${notConnectedAdvice(input.to) ?? "Try again later."}`,
+      };
     }
     await this.started(callId, placed.externalId).catch(async (error: unknown) => {
       // Without its id on the row nothing could settle the call, so it must not go on.
@@ -845,6 +823,10 @@ export class PhoneCallService {
       status: call.status,
       endReason: call.status === "ended" ? (call.endReason ?? undefined) : undefined,
       outcome: call.outcome ?? undefined,
+      advice:
+        !call.connectedAt && ["no_answer", "busy", "failed"].includes(call.endReason ?? "")
+          ? notConnectedAdvice(call.toNumber)
+          : undefined,
       durationSeconds:
         call.connectedAt && call.endedAt
           ? Math.max(0, Math.round((call.endedAt.getTime() - call.connectedAt.getTime()) / 1000))

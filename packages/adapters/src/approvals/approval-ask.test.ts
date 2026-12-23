@@ -1,9 +1,17 @@
 import type { ToolBatch } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import type { CardPhrase } from "@rakazo/core";
-import { allowedTogether, CARD_PHRASES, cardRows, say, wordCard } from "@rakazo/core";
+import {
+  allowedTogether,
+  CARD_PHRASES,
+  cardRows,
+  findSensitiveArgs,
+  say,
+  wordCard,
+} from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { composioOutgoingDraft } from "../providers/integration/composio/composio-batch.js";
+import type { ApprovalCardOptions } from "./approval-ask.js";
 import {
   approvalActionName,
   approvalDetailLength,
@@ -571,6 +579,60 @@ it("shows a bot's first instructions as plain text", () => {
   expect(block).toMatchObject({ detail: "Draft only" });
 });
 
+describe("private details on an approval card", () => {
+  // Every number is made up: only its check digit is worked out.
+  const cardFor = (args: Record<string, unknown>, options: ApprovalCardOptions = {}) => {
+    const block = buildApprovalAskBlock("effect-1", "send_email", args, ["bot-secret"], {
+      ...options,
+      sensitive: findSensitiveArgs(args),
+    });
+    if (block.kind !== "ask") throw new Error(`Expected an ask card, got ${block.kind}`);
+    return block;
+  };
+
+  it.each<[string, Record<string, unknown>, string[]]>([
+    [
+      "a number, masked in its sentence, and the bot's own secret as before",
+      { body: "주민등록번호는 000101-3000008입니다, 0001013000008, bot-secret" },
+      ["주민등록번호는 000101-•••••••입니다, 000101-•••••••, [redacted]"],
+    ],
+    [
+      "a short password, without hiding part of an address",
+      { to: ["kim1234@example.test", "1234@example.test"], body: "비밀번호: 1234, 문서 A1234" },
+      ["kim1234@example.test", "1234@example.test", "비밀번호: ••••••••, 문서 A1234"],
+    ],
+    [
+      "one in arguments written as JSON",
+      { arguments: JSON.stringify({ body: "비밀번호: hunter2x\n감사합니다" }) },
+      ["비밀번호: ••••••••"],
+    ],
+  ])("shows %s", (_, args, shown) => {
+    const { detail } = cardFor(args);
+    for (const text of shown) expect(detail).toContain(text);
+    expect(detail).not.toMatch(/3000008|hunter2x|: 1234|bot-secret/);
+  });
+
+  it("shows a number typed over two fields field by field", () => {
+    const lines = ["Seoul", "000101", "3000008"];
+    const card = cardFor(
+      { actions: lines.map((text) => ({ kind: "fill", text })) },
+      { summary: { title: "Type this on example.com?", lines } },
+    );
+    expect(card).toMatchObject({
+      detail: "Seoul\n000101\n•••••••",
+      sensitive: [{ kind: "resident_number", masked: "000101-•••••••" }],
+    });
+  });
+
+  it("names ten and counts the rest", () => {
+    const keys = Array.from({ length: 12 }, (_, index) => `api_key: ${"a1b2".repeat(5)}${index}`);
+    expect(cardFor({ body: "api_key: 1" })).not.toHaveProperty("sensitive");
+    const card = cardFor({ body: keys.join("\n") });
+    expect(card.sensitive).toHaveLength(10);
+    expect(card.sensitiveMore).toBe(2);
+  });
+});
+
 describe("approval card arguments", () => {
   const detailOf = (toolName: string, args: Record<string, unknown>) => {
     const block = buildApprovalAskBlock("effect-1", toolName, args, []);
@@ -685,6 +747,9 @@ describe("approval card arguments", () => {
     ["createIssue", "Create issue"],
     ["mcp__tasklog__add_task", "Tasklog add task"],
     ["installed__srv_fastmail__read_email", "Read email"],
+    ["mcp__integration-117e1e6a__create_event", "Create event"],
+    ["mcp__integration-117e1e6a-account-a109dcd7__create_event", "Create event"],
+    ["mcp__integration-117e1e6a-my_work-a109dcd7__create_event", "Create event"],
     ["github_check_starred__7709252c948b25bf", "Github check starred"],
     [
       "account_7709252c948b25bf__github_list_repositories_for_the_authenticated_user",
@@ -692,6 +757,23 @@ describe("approval card arguments", () => {
     ],
   ])("reads the tool name %s as words", (name, words) => {
     expect(readableToolName(name)).toBe(words);
+  });
+
+  it("titles a connected server's action with the account it runs in", () => {
+    const title = (name: string) => {
+      const block = buildApprovalAskBlock(
+        "effect-1",
+        "mcp__integration-117e1e6a__create_event",
+        { title: "점심" },
+        [],
+        { route: { connectorId: "mcp", toolName: "create_event", catalogGroup: name } },
+      );
+      return block.kind === "ask" ? block.text : undefined;
+    };
+    expect(title("Google Calendar (회사)")).toBe(
+      "Allow Google Calendar (회사) create event → 점심?",
+    );
+    expect(title("team_cal")).toBe("Allow team\\_cal create event → 점심?");
   });
 
   it("names a repeated batch action once, in words, with how often it runs", () => {
@@ -1086,6 +1168,17 @@ describe("approval card words", () => {
     ["send_email", { to: [long] }, `Allow Send email → ${long}?`],
     ["send_email", { to: [x(500), "Lee"] }, `Allow Send email → ${x(400)}… +1?`],
     ["share", { to: x(500) }, `Allow Share → ${x(400)}…?`],
+    // A tool that reads one of two names for the recipient may send to either.
+    [
+      "GMAIL_SEND_EMAIL",
+      { to: "a@example.test", recipient_email: "b@example.test" },
+      "Allow Gmail send email → a@example.test,b@example.test?",
+    ],
+    [
+      "GMAIL_SEND_EMAIL",
+      { to: ["a@example.test"], recipient_email: "a@example.test", recipients: "" },
+      "Allow Gmail send email → a@example.test?",
+    ],
     [
       "share",
       { to: `${x(385)} k3y-secret k3y-secret` },
@@ -1187,6 +1280,34 @@ describe("approval card words", () => {
       expect(whole.length).toBeGreaterThanOrEqual(Math.min(count, lines > 1 ? 45 : 36));
       expect(total).toBe(4 * count);
     }
+  });
+
+  it("numbers actions alike, so that text moved down says which address it goes to", () => {
+    const send = (to: string, body: string) => ({
+      slug: "GMAIL_SEND_EMAIL",
+      arguments: { recipient_email: to, subject: "Plan", body },
+    });
+    const detail = (...tools: object[]) => drawn("apps_execute", { tools }, { batch }).detail;
+    const [a, b] = ["a@example.test", "b@example.test"];
+    const first = "Gmail send email #1\nRecipient email: a@example.test\nSubject: Plan";
+    const second = "Gmail send email #2\nRecipient email: b@example.test\nSubject: Plan";
+    const one = detail(send(a, "1\n2"), send(b, ""));
+    const other = detail(send(a, ""), send(b, "1\n2"));
+    expect(one).toBe(`${first}\n\n${second}\n\nGmail send email #1\nBody: 1\n  2`);
+    expect(other).toBe(`${first}\n\n${second}\n\nGmail send email #2\nBody: 1\n  2`);
+    // Nothing is moved down, or no other action has the name.
+    expect(detail(send(a, "1"), send(b, "2"))).not.toContain("#");
+    expect(detail(send(a, "1\n2"), { slug: "NOTES_READ", arguments: { id: 1 } })).not.toContain(
+      "#",
+    );
+    // How often one runs stands with its number.
+    const twice = detail(send(a, "1\n2"), send(a, "1\n2"), send(b, ""));
+    expect(twice).toContain("Gmail send email #1 ×2\nRecipient email: a@example.test");
+    // One that says nothing has no line of its own under the names above, nor a number.
+    const approvalScope = { connectionId: "apps", connectionName: "Apps" };
+    const tools = [send(a, "1\n2"), { slug: "GMAIL_SEND_EMAIL", arguments: {} }, send(b, "")];
+    const named = drawn("apps_execute", { tools }, { batch: { ...batch, approvalScope } }).detail;
+    expect(named.match(/#\d/g)).toEqual(["#1", "#2", "#1"]);
   });
 
   it("leaves room for long text where the card has named every action before", () => {

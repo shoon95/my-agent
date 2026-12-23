@@ -9,6 +9,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { createSpaceRpc } from "../../lib/query/rpc";
+import { emptyWatchDraft } from "../../lib/routines/routine-draft";
 import { useRoutineEditor } from "./use-routine-editor";
 
 const routine: Routine = {
@@ -41,6 +42,8 @@ let root: Root;
 let editor: ReturnType<typeof useRoutineEditor>;
 let finishUpdate: Deferred<Routine>;
 const update = vi.fn();
+const list = vi.fn();
+const me = vi.fn();
 const create = vi.fn();
 const ensureWebhookSecret = vi.fn();
 const rotateWebhookSecret = vi.fn();
@@ -53,7 +56,8 @@ const activeBotId = { current: "" };
 function Harness() {
   editor = useRoutineEditor({
     rpc: {
-      routines: { update, create, testRun },
+      me,
+      routines: { update, create, list, testRun },
       bots: { ensureWebhookSecret, rotateWebhookSecret },
     } as unknown as ReturnType<typeof createSpaceRpc>,
     active: activeBot,
@@ -429,4 +433,104 @@ it("keeps whole the words set in chat when another field is saved or the routine
     await editor.editorProps!.onSave();
   });
   expect(create).toHaveBeenCalledWith(expect.objectContaining({ eventFilters }));
+});
+
+const krw = (amount: number) => ({ amount, currency: "krw" as const });
+const url = "https://shop.example.test/cup";
+const restock = { kind: "restock" as const, url, everyMinutes: 15, loud: false };
+const holding = (watch: object) => ({ ...routine, crons: [], watch: { ...restock, ...watch } });
+const watched = holding({ maxPrice: krw(50_000) });
+const CHANGED = "This routine changed. Close this and check it.";
+const OFFLINE = "Could not reach the server";
+
+/** Edits the watch that is open and presses Save, all at once when `presses` is more than one. */
+async function saveWatch(edit: object, presses = 1) {
+  const { draft, onChange } = editor.editorProps!;
+  act(() => onChange({ ...draft, watch: { ...emptyWatchDraft(), ...draft.watch, ...edit } }));
+  const { onSave } = editor.editorProps!;
+  await act(async () => void (await Promise.all(Array.from({ length: presses }, () => onSave()))));
+}
+
+/** Opens `saved` and saves an edit of its watch, while the server holds `now`. */
+async function savePrice(edit: object, saved = watched, now?: Routine | null, presses?: number) {
+  me.mockResolvedValue({ priceWatchEnabled: true });
+  list.mockResolvedValue(now === null ? [] : [now ?? saved]);
+  update.mockImplementation(async (input) => ({ ...saved, watch: input.watch ?? now?.watch }));
+  act(() => editor.editRoutine(saved));
+  await saveWatch(edit, presses);
+}
+
+it.each([
+  ["changes", { price: "45,000" }, watched, krw(45_000)],
+  ["removes", { price: "" }, watched, null],
+  ["adds", { price: "9.5", priceCurrency: "usd" }, holding({}), { ...krw(950), currency: "usd" }],
+])("%s a price and keeps what another screen changed besides", async (_, edit, saved, maxPrice) => {
+  const now = { ...saved, watch: { ...saved.watch!, everyMinutes: 60 } };
+  await savePrice(edit, saved, now);
+  expect(update.mock.calls[0]![0].watch).toEqual({ ...now.watch, maxPrice });
+  expect(editor.editorProps!.error).toBeNull();
+});
+
+it.each([
+  ["no price", holding({})],
+  ["a price over what the field takes", holding({ maxPrice: krw(150_000_000) })],
+])("leaves a watch opened with %s as the server has it when it is not edited", async (_, saved) => {
+  await savePrice({}, saved, watched);
+  expect(update.mock.calls[0]![0]).not.toHaveProperty("watch");
+  expect(editor.editorProps!.draft.watch?.price).toBe("50000");
+});
+
+it.each([
+  ["another price", holding({ maxPrice: krw(40_000) })],
+  ["another page", holding({ maxPrice: krw(50_000), url: "https://shop.example.test/mug" })],
+  ["no such routine", null],
+])("saves no price over %s, and reads the chat again to show it", async (_, now) => {
+  refreshThread.mockRejectedValueOnce(new Error("Offline"));
+  await savePrice({ price: "45000" }, watched, now);
+  expect(update).not.toHaveBeenCalled();
+  expect(editor.editorProps!.error).toBe(CHANGED);
+  expect(editor.editorProps!.draft.watch?.price).toBe("45000");
+  expect(refreshThread).toHaveBeenCalledWith("bot-1");
+});
+
+it("sends no price to a server that would drop it", async () => {
+  me.mockResolvedValue({});
+  act(() => editor.startRoutine());
+  await saveWatch({ ...restock, price: "45000" });
+  expect(create).not.toHaveBeenCalled();
+  expect(editor.editorProps!.error).toBe("This server can't watch prices yet.");
+
+  // Without a price it is the restock watch such a server knows.
+  await saveWatch({ price: "" });
+  expect(create).toHaveBeenCalledOnce();
+});
+
+it("sends a price once however often Save is pressed, and keeps it when that fails", async () => {
+  update.mockRejectedValueOnce(new Error(OFFLINE));
+  await savePrice({ price: "45000" }, watched, watched, 2);
+  expect(update).toHaveBeenCalledOnce();
+  expect(editor.editorProps!.error).toBe(OFFLINE);
+  expect(editor.editorProps!.draft.watch?.price).toBe("45000");
+  act(() => editor.editorProps!.onClearError());
+  expect(editor.editorProps!.error).toBeNull();
+});
+
+it.each([
+  ["the first price", "50000", 45_000, null],
+  ["the first price, still there", "50000", 50_000, null],
+  ["a third price", "47000", 45_000, null],
+  ["the first price over another screen's", "50000", 40_000, CHANGED],
+])("saves %s after a save whose answer was lost", async (_, price, held, error) => {
+  update.mockRejectedValueOnce(new Error(OFFLINE));
+  await savePrice({ price: "45000" });
+  list.mockResolvedValue([holding({ maxPrice: krw(held) })]);
+  await saveWatch({ price });
+  expect(editor.editorProps!.error).toBe(error);
+  expect(update).toHaveBeenCalledTimes(error ? 1 : 2);
+  expect(editor.editorProps!.draft.watch?.price).toBe(price);
+  if (error) return;
+  expect(update.mock.lastCall![0].watch.maxPrice).toEqual(krw(Number(price)));
+  // This one was answered, so the next save leaves the watch alone again.
+  await saveWatch({});
+  expect(update.mock.lastCall![0]).not.toHaveProperty("watch");
 });

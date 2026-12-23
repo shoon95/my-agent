@@ -48,8 +48,13 @@ function gate(options: {
   rule?: "always_allow" | "deny";
   asks?: boolean;
   location?: string;
+  typed?: string;
 }) {
-  const args = { actions: [{ kind: "fill_secret", ref: "e1", secret: "work", field: "Password" }] };
+  const args = {
+    actions: options.typed
+      ? [{ kind: "fill", ref: "e1", text: options.typed }]
+      : [{ kind: "fill_secret", ref: "e1", secret: "work", field: "Password" }],
+  };
   const executionId = JSON.stringify(["pi-tool", "main", "call-1"]);
   const request: ToolRequest = {
     name: "browser_act",
@@ -136,6 +141,13 @@ describe("gateToolCall: a login that asks first", () => {
     expect(await gate({ rule: "deny" })).toEqual({
       result: { error: expect.stringContaining("is blocked in this space") },
     });
+  });
+});
+
+it("refuses typing a resident number a rule blocks, rather than asking about it", async () => {
+  // Made up: only the check digit is worked out.
+  expect(await gate({ asks: false, typed: "000101-3000008", rule: "deny" })).toEqual({
+    result: { error: expect.stringContaining("is blocked in this space") },
   });
 });
 

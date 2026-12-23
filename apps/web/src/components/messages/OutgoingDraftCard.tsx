@@ -28,10 +28,13 @@ export function OutgoingDraftCard({
   block,
   onAnswer,
   canAnswer,
+  answersHidden,
 }: {
   block: Extract<MessageBlock, { kind: "ask" }>;
   onAnswer: (answer: string, rpc: RpcClient) => Promise<unknown>;
   canAnswer: boolean;
+  /** The card waits but draws no buttons, while several are being answered together. */
+  answersHidden?: boolean;
 }) {
   const draft = block.outgoingDraft!;
   const { t } = useLingui();
@@ -163,10 +166,10 @@ export function OutgoingDraftCard({
       {/* A long message, a keyboard or a newer message can take the field above off the screen. */}
       {open && values.kind !== "post" ? (
         <div className="mt-3 break-all text-body-sm">
-          <AskRows rows={[{ name: toLabel, text: values.to }]} />
+          <AskRows rows={[{ name: toLabel, text: values.to }]} dir="ltr" />
         </div>
       ) : null}
-      {open ? (
+      {open && answersHidden ? null : open ? (
         <ChatCardActions>
           <Button
             type="button"

@@ -19,7 +19,11 @@ import {
   UpdateExternalConversationPolicyInput,
 } from "./external-conversations.js";
 import { MessageReactionSchema } from "./reactions.js";
-import { SEARCH_QUERY_MAX_LENGTH, SearchQueryOutputSchema } from "./search.js";
+import {
+  ChatFindOutputSchema,
+  SEARCH_QUERY_MAX_LENGTH,
+  SearchQueryOutputSchema,
+} from "./search.js";
 import { ChatAlertSchema, ThreadMessagePageSchema, ThreadSnapshotSchema } from "./thread.js";
 import { CartItemSchema, PinnedMessageSchema } from "./thread-message.js";
 import {
@@ -135,6 +139,10 @@ export const threadsRpc = {
         }),
       )
       .output(z.object({ accepted: z.boolean() })),
+    /** Its own procedure: a server without it refuses, where `search.query` would drop the chat. */
+    find: oc
+      .input(chatTarget.safeExtend({ q: z.string().max(SEARCH_QUERY_MAX_LENGTH) }))
+      .output(ChatFindOutputSchema),
     pins: oc.input(chatTarget).output(z.array(PinnedMessageSchema)),
     createReplyPage: oc
       .input(chatTarget.safeExtend({ messageId: Id }))
@@ -272,7 +280,7 @@ export const threadsRpc = {
     /** Answers a tool's question card while its call waits; only the run's own user may. */
     answerToolQuestion: oc
       .input(
-        threadTarget.safeExtend({
+        chatTarget.safeExtend({
           messageId: Id,
           action: z.enum(["accept", "decline"]),
           values: z

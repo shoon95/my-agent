@@ -15,6 +15,7 @@ import Animated, {
 import type { MobileBot, MobileSnapshot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import type { CardChat } from "../../lib/cards/answer-approval";
 import type { UserBubble } from "../../lib/messages/user-bubble";
 import { withUserBubble } from "../../lib/messages/user-bubble";
 import { useResolvedAppearance } from "../../lib/native/native";
@@ -52,8 +53,8 @@ type SpecialMessageCardProps = {
   onOpenBot: (botId: string, name: string) => void;
   onHelperToggle?: MessageRowActions["helperToggle"];
   userBubble?: UserBubble;
-  /** A background helper's card: the bot chat and card message that Stop names. */
-  stopHelper?: { botId: string; messageId: string };
+  /** A background helper's card: the chat and card message that Stop names. */
+  stopHelper?: CardChat & { messageId: string };
 };
 
 function HelperMessageCard({
