@@ -7897,6 +7897,7 @@ describe("an expired approval asked for again", () => {
     f.prisma.message.findUnique.mockResolvedValue({
       role: "user",
       blocks: [{ kind: "text", text: "Do it again" }],
+      nativeDeviceApps: [],
       clientNonce: `${APPROVAL_REDO_NONCE_PREFIX}expired-1`,
     } as never);
     const recorded = f.prisma.externalEffect.findFirst.getMockImplementation()!;
