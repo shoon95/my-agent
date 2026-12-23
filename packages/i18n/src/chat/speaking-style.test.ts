@@ -1,7 +1,10 @@
 import { readdirSync } from "node:fs";
 import { i18n } from "@lingui/core";
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { speakingStyleChoices } from "./speaking-style.js";
+
+// Test files share one `i18n`, so the next one starts in English again.
+afterEach(() => i18n.activate("en"));
 
 it("gives the same answer four ways in every language", async () => {
   const locales = readdirSync(new URL("../../locales", import.meta.url));
