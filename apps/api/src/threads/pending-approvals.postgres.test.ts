@@ -292,6 +292,43 @@ describe.skipIf(!enabled)("runs.approvals (PostgreSQL)", () => {
     expect([await effects("approved"), await effects("denied")]).toEqual([3, 6]);
   });
 
+  it("keeps a temporary chat's card out of the list, and answers it only in that chat", async () => {
+    await ask("chat");
+    const { id: sourceMessageId } = await createThreadMessage(system, {
+      threadId,
+      role: "bot",
+      botId,
+      blocks: [{ kind: "text", text: "Hello" }],
+    });
+    const temporary = await system.thread.create({
+      data: {
+        spaceId: me.spaceId,
+        userId: me.userId,
+        memberUserId: me.userId,
+        sideChatOfMessageId: sourceMessageId,
+        temporaryUntil: new Date(Date.now() + DAY),
+      },
+    });
+    const inChat = { threadId: temporary.id };
+    const messageId = await ask("yellow giraffe", inChat);
+    await ask("expired giraffe", inChat, { expiredAgo: 1000 });
+
+    const listed = await as(me).runs.approvals();
+    expect(titles(listed.waiting)).toEqual(["chat"]);
+    expect(listed.expired.cards).toEqual([]);
+    // 목록이 주는 요약값이 없으므로, id를 알아도 여럿을 함께 답할 때 끼워 넣지 못한다.
+    const { runId } = await system.message.findUniqueOrThrow({ where: { id: messageId } });
+    const target = { botId, sideThreadId: temporary.id };
+    const [{ digest }] = listed.waiting.cards as [WaitingApproval];
+    const card = { target, runId: runId!, messageId, digest };
+    for (const answer of ["allow", "deny"] as const)
+      expect(await answerAll(me, answer, [card])).toEqual(["changed"]);
+    expect(await system.run.count({ where: { ...inChat, status: "waiting_input" } })).toBe(1);
+
+    await as(me).threads.answer({ ...target, runId: runId!, messageId, answer: "deny" });
+    expect(await system.run.count({ where: { ...inChat, status: "waiting_input" } })).toBe(0);
+  });
+
   it("skips a card whose content or call changed after it was listed", async () => {
     const call = { kind: "create_reminder", request: { title: "Milk" } };
     for (const name of ["request", "tool", "actions", "card", "same"])

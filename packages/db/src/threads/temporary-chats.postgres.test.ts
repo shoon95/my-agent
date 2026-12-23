@@ -1,15 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb, createPool } from "../database/client.js";
 import { asSystem, runAsTenant } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
+import { createThreadMessageInTransaction } from "./messages.js";
 import {
   closeTemporaryChat,
   deleteEndedTemporaryChat,
   deleteEndedTemporaryChats,
+  MAX_OPEN_TEMPORARY_CHATS,
+  openTemporaryChat,
 } from "./temporary-chats.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -20,7 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date();
 const later = new Date(NOW.getTime() + DAY_MS);
 
-describePostgres("deleting temporary chats (PostgreSQL)", () => {
+describePostgres("temporary chats (PostgreSQL)", () => {
   let prisma: PrismaClient;
   let system: PrismaClient;
   /** 표를 모두 읽고 트리거를 만들 수 있는 주인 계정. 앱 계정은 둘 다 못 한다. */
@@ -126,6 +129,135 @@ describePostgres("deleting temporary chats (PostgreSQL)", () => {
   }
 
   const exists = async (id: string) => Boolean(await system.thread.findUnique({ where: { id } }));
+
+  /** 본 대화의 답 하나를 더 적고, 거기에 임시 대화를 연다. 연 요청을 다시 보낼 수 있게 함수로 준다. */
+  async function newPlace() {
+    const seq = await system.message.count({ where: { threadId: me.threadId } });
+    const { id } = await system.message.create({
+      data: { threadId: me.threadId, seq, role: "bot", botId: me.botId, blocks: [] },
+    });
+    const actor = { spaceId: me.spaceId, userId: me.userId };
+    return () => runAsTenant(actor, () => openTemporaryChat(prisma, actor, id));
+  }
+  /** 말한다. `beforeCommit`을 주면 그것이 끝날 때까지 말이 저장되기 직전에 멈춰 있는다. */
+  const say = (threadId: string, beforeCommit?: () => Promise<void>) =>
+    system.$transaction(async (tx) => {
+      const input = { threadId, role: "user" as const, authorUserId: me.userId, blocks: [] };
+      await createThreadMessageInTransaction(tx, input);
+      await beforeCommit?.();
+    });
+  /** 자리마다 하나씩, 임시 대화를 이만큼 차례로 연다. */
+  async function openEach(count: number) {
+    const ids: string[] = [];
+    for (let i = 0; i < count; i++) ids.push((await (await newPlace())()).id);
+    return ids;
+  }
+  /** 열려 있는 임시 대화를 먼저 연 것부터. 빈 대화도 들어 있다. */
+  async function openChats() {
+    const chats = await system.thread.findMany({
+      where: { temporaryUntil: { gt: new Date() }, temporaryClosedAt: null },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    return chats.map(({ id }) => id);
+  }
+
+  it("gives requests sent again the same unused chat, and never one that ended", async () => {
+    const open = await newPlace();
+    const [first, ...again] = await Promise.all([open(), open(), open()]);
+    expect(new Set([first!.id, ...again.map(({ id }) => id)]).size).toBe(1);
+    // 다시 받은 대화도 하루를 다 쓴다.
+    const soon = new Date(Date.now() + 60_000);
+    await system.thread.update({ where: { id: first!.id }, data: { temporaryUntil: soon } });
+    expect((await open()).id).toBe(first!.id);
+    const row = await system.thread.findUniqueOrThrow({ where: { id: first!.id } });
+    expect(row.memberUserId).toBe(me.userId);
+    expect(row.temporaryUntil!.getTime()).toBeGreaterThan(Date.now() + DAY_MS - 60_000);
+
+    await say(first!.id);
+    const second = await open();
+    expect(second.id).not.toBe(first!.id);
+    // 닫은 시각만 적히고 아직 지워지지 않은 대화도 끝난 대화다.
+    await system.thread.update({ where: { id: second.id }, data: { temporaryClosedAt: NOW } });
+    const third = await open();
+    await system.thread.update({ where: { id: third.id }, data: { temporaryUntil: NOW } });
+    const fourth = await open();
+    expect(new Set([first, second, third, fourth].map((chat) => chat!.id)).size).toBe(4);
+  });
+
+  it("never gives an ordinary chat or another member's", async () => {
+    const you = await provisionMessagingIdentity(system, {
+      provider: "test",
+      address: randomUUID(),
+    });
+    const data = { spaceId: me.spaceId, sideChatOfMessageId: anchorId };
+    const mine = { ...data, userId: me.userId, memberUserId: me.userId };
+    const yours = { ...data, userId: you.userId, memberUserId: you.userId, temporaryUntil: later };
+    await system.thread.createMany({ data: [mine, yours] });
+    const before = await system.thread.findMany({ select: { id: true } });
+    // 행 단위 보안이 먼저 막지 않게 system으로 불러, 함수 자신이 주인을 확인하는지 본다.
+    const { id } = await openTemporaryChat(system, me, anchorId);
+    expect(before.map((thread) => thread.id)).not.toContain(id);
+  });
+
+  it("keeps at most ten open by deleting the one unused the longest, never a used one", async () => {
+    const opened = await openEach(MAX_OPEN_TEMPORARY_CHATS + 3);
+    const chats = opened.slice(3);
+    expect(await openChats()).toEqual(chats);
+    // 먼저 연 대화라도 말이 오갔으면 두고, 방금 다시 연 빈 대화보다 오래 비어 있던 것을 지운다.
+    const [longest, reopened, ...used] = [
+      chats[4]!,
+      chats[2]!,
+      ...chats.toSpliced(4, 1).toSpliced(2, 1),
+    ];
+    for (const id of used) await say(id);
+    const until = new Date(Date.now() + DAY_MS);
+    await system.thread.update({ where: { id: reopened }, data: { temporaryUntil: until } });
+    const [next] = await openEach(1);
+    expect(await openChats()).toEqual([...chats.filter((id) => id !== longest), next]);
+
+    await say(reopened);
+    await say(next!);
+    const open = await newPlace();
+    await expect(open()).rejects.toMatchObject({ code: "TEMPORARY_CHAT_LIMIT" });
+    expect(await openChats()).toEqual([...chats.filter((id) => id !== longest), next]);
+    // 끝난 대화는 세지 않는다.
+    await system.thread.update({ where: { id: used[0] }, data: { temporaryUntil: NOW } });
+    expect(await openChats()).not.toContain((await open()).id);
+  });
+
+  it("stays at ten when several open at once", async () => {
+    const [used] = await openEach(MAX_OPEN_TEMPORARY_CHATS - 1);
+    await say(used!);
+    const places = [await newPlace(), await newPlace(), await newPlace(), await newPlace()];
+    const opened = await Promise.all(places.map((open) => open()));
+    const chats = await openChats();
+    expect(chats).toHaveLength(MAX_OPEN_TEMPORARY_CHATS);
+    expect(chats).toEqual(expect.arrayContaining([used, ...opened.map(({ id }) => id)]));
+  });
+
+  it("keeps the chat someone is speaking in while another one opens", async () => {
+    const chats = await openEach(MAX_OPEN_TEMPORARY_CHATS);
+    const [speaking, ...used] = chats;
+    for (const id of used) await say(id);
+    const open = await newPlace();
+    let opening: Promise<unknown> = Promise.resolve();
+    // 말이 저장되기 직전이라 아직 빈 대화로 보인다. 열기가 이 대화를 기다리게 된 뒤에 저장한다.
+    await say(speaking!, async () => {
+      opening = open().catch((error: unknown) => error);
+      await vi.waitFor(
+        async () => {
+          const { rows } = await owner.query(
+            "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+          );
+          expect(rows).toHaveLength(1);
+        },
+        { timeout: 4_000 },
+      );
+    });
+    expect(await opening).toMatchObject({ code: "TEMPORARY_CHAT_LIMIT" });
+    expect(await openChats()).toEqual(chats);
+  });
 
   it("deletes an expired chat with everything in it and changes no other row", async () => {
     const word = `yellow-${randomUUID()}`;

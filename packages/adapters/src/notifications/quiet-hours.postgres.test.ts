@@ -5,6 +5,7 @@ import type { PrismaClient } from "@rakazo/db";
 import {
   asSystem,
   clearThreadReads,
+  closeTemporaryChat,
   createDb,
   createThreadEvents,
   createThreadMessage,
@@ -431,6 +432,29 @@ describePostgres("quiet hours (PostgreSQL)", () => {
     // Its question is answered on the team chat's own page.
     const summary = expect.objectContaining({ body: news(2), externalConversationId: team.id });
     expect(desktop.send).toHaveBeenCalledExactlyOnceWith("a1", summary, spaceId, false);
+  });
+
+  it("holds nothing about a temporary chat they have read, and tells nothing once it ended", async () => {
+    const temporaryUntil = new Date("2099-01-01");
+    const { id } = await prisma.thread.create({
+      data: {
+        ...owned,
+        memberUserId: ada,
+        sideChatOfMessageId: await say(planner),
+        temporaryUntil,
+      },
+    });
+    const chat = await startRun(planner.botId, id);
+    const messageId = await say(chat);
+    await Promise.all([planner, chat].map(read));
+    await notify(chat, "completion", messageId);
+    expect(await unread()).toBe(0);
+
+    await reply(chat);
+    const held = await prisma.threadRead.findFirstOrThrow({ where: { threadId: id } });
+    expect(held).toMatchObject({ unread: true, heldPush: "completion" });
+    await closeTemporaryChat(prisma, owned, id);
+    expect(await toldBy()).toEqual([]);
   });
 
   it("leaves out chats that were archived or snoozed since, but not a snoozed question", async () => {

@@ -8,8 +8,10 @@ import {
   createRepos,
   endedTemporaryChatWhere,
   IsolationError,
+  isTemporaryChat,
   lockSpaceGroup,
 } from "@rakazo/db";
+import { enrichLogContext, OMIT_CONTENT } from "@rakazo/logging";
 
 export type ThreadTarget =
   | {
@@ -168,6 +170,8 @@ export async function resolveThreadTarget(
         },
       });
       if (!thread) throw new IsolationError();
+      // 이 요청이 나중에 남기는 오류 로그에 대화의 말이 섞이지 않게 한다.
+      if (isTemporaryChat(thread)) enrichLogContext({ [OMIT_CONTENT]: true });
       return { kind: "bot", botId: bot.id, threadId: thread.id, bot: { ...bot, thread } };
     }
     return {

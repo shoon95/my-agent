@@ -687,6 +687,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       billingEnabled: modelCreditsEnabled,
     }),
     interpreter: createInterpreter({ prisma, secrets, executor, modelCreditsEnabled }),
+    temporaryChatRefusal: executor.temporaryChatRefusal,
     speechSummary:
       env.voiceSummaryMinChars === undefined
         ? undefined
@@ -789,13 +790,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   app.route("/", cspReportRoutes(requestClientIp)).route("/", desktopSsoRoutes(analytics));
   app.route(
     "/",
-    pluginSubmissionRoutes({
-      prisma,
-      email,
-      env,
-      clientIp: requestClientIp,
-      onEmailError,
-    }),
+    pluginSubmissionRoutes({ prisma, email, env, clientIp: requestClientIp, onEmailError }),
   );
   app.route("/", marketingEmailRoutes(prisma, env.authSecret));
   mountApiRequestBodyLimits(app);

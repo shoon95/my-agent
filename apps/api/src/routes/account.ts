@@ -581,7 +581,8 @@ export function accountRoutes(ctx: RouterContext) {
               if (
                 special
                   ? spaceChange === special ||
-                    (special === "preferences" && spaceChange === "memory") ||
+                    (special === "preferences" &&
+                      (spaceChange === "memory" || spaceChange === "sideChats")) ||
                     (special === "deploymentModel" && spaceChange === "botTemplates")
                   : spaceChange !== "meetingCalendar" &&
                     spaceChange !== "nativeCalendar" &&
@@ -590,6 +591,7 @@ export function accountRoutes(ctx: RouterContext) {
                     spaceChange !== "deploymentModel" &&
                     spaceChange !== "botTemplates" &&
                     spaceChange !== "preferences" &&
+                    spaceChange !== "sideChats" &&
                     spaceChange !== "integrationInventory" &&
                     spaceChange !== "vault"
               )

@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import { createAdapterContext, runJobKey } from "@rakazo/adapter-kit";
 import {
@@ -19,19 +18,19 @@ import {
 } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
+  accountPreferencesChangesScope,
   answerToolQuestion,
   appendEventInTransaction,
   assertEditableBotInSpace,
   canViewBot,
+  closeTemporaryChat,
   createExternalConversationRepos,
   createThreadMessageInTransaction,
-  endedTemporaryChatWhere,
   IsolationError,
   isUniqueViolation,
   loadMessageAuthor,
   lockSpaceGroup,
   runAsTenant,
-  storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
@@ -51,6 +50,12 @@ import { answerCard } from "../threads/card-answer.js";
 import { exportChat } from "../threads/chat-export.js";
 import { findInChat } from "../threads/chat-find.js";
 import { assertShownThread } from "../threads/chat-moved.js";
+import {
+  listSideChats,
+  startSideChat,
+  startTemporaryChat,
+  temporaryChatSupport,
+} from "../threads/side-chats.js";
 import {
   addThreadCartItem,
   assertCartCheckoutTarget,
@@ -176,66 +181,29 @@ export function threadsRoutes(ctx: RouterContext) {
     }
     return result;
   };
+  /** 임시 대화를 여닫은 것은 그 사람의 화면에만 알린다. */
+  const sideChatsChanged = (userId: string) =>
+    deps.events.publishSpaceChange?.(accountPreferencesChangesScope(userId), "sideChats");
   return {
     threads: {
-      sideChats: authed.threads.sideChats.handler(async ({ context: { actor }, input }) => {
-        const { threadId } = await resolveThreadTarget(deps.prisma, actor, input);
-        const chats = await deps.prisma.thread.findMany({
-          where: {
-            memberUserId: actor.userId,
-            sideChatOfMessage: { threadId },
-            NOT: endedTemporaryChatWhere(),
-          },
-          select: {
-            id: true,
-            sideChatOfMessageId: true,
-            messages: {
-              where: { role: "user" },
-              orderBy: { seq: "asc" },
-              take: 1,
-              select: { id: true, blocks: true },
-            },
-          },
-          orderBy: { createdAt: "asc" },
-        });
-        return chats.flatMap(({ id, sideChatOfMessageId, messages: [first] }) =>
-          first && sideChatOfMessageId
-            ? [
-                {
-                  id,
-                  messageId: sideChatOfMessageId,
-                  question:
-                    storedMessageBlocks(first).find((block) => block.kind === "text")?.text ?? "",
-                },
-              ]
-            : [],
-        );
+      sideChats: authed.threads.sideChats.handler(({ context, input }) =>
+        listSideChats(deps.prisma, context.actor, input),
+      ),
+      startSideChat: authed.threads.startSideChat.handler(({ context, input }) =>
+        startSideChat(deps.prisma, context.actor, input),
+      ),
+      temporaryChatSupport: authed.threads.temporaryChatSupport.handler(({ context, input }) =>
+        temporaryChatSupport(deps, context.actor, input),
+      ),
+      openTemporaryChat: authed.threads.openTemporaryChat.handler(async ({ context, input }) => {
+        const chat = await startTemporaryChat(deps, context.actor, input);
+        await sideChatsChanged(context.actor.userId);
+        return chat;
       }),
-      startSideChat: authed.threads.startSideChat.handler(async ({ context: { actor }, input }) => {
-        const { threadId } = await resolveThreadTarget(deps.prisma, actor, input);
-        const anchor = await deps.prisma.message.findFirst({
-          where: { id: input.messageId, threadId },
-          select: { id: true, blocks: true },
-        });
-        if (!anchor || !canReadThreadBlocks(anchor.blocks, actor.userId))
-          throw new IsolationError();
-        const data = {
-          spaceId: actor.spaceId,
-          userId: actor.userId,
-          memberUserId: actor.userId,
-          sideChatOfMessageId: anchor.id,
-        };
-        if (!input.clientNonce) return deps.prisma.thread.create({ data, select: { id: true } });
-        // A retry must reach the same thread for the send receipt to deduplicate it.
-        const id = createHash("sha256")
-          .update(JSON.stringify([threadId, actor.userId, input.clientNonce]))
-          .digest("hex");
-        return deps.prisma.thread.upsert({
-          where: { id },
-          create: { id, ...data },
-          update: {},
-          select: { id: true },
-        });
+      closeTemporaryChat: authed.threads.closeTemporaryChat.handler(async ({ context, input }) => {
+        await closeTemporaryChat(deps.prisma, context.actor, input.sideThreadId);
+        await sideChatsChanged(context.actor.userId);
+        return { ok: true as const };
       }),
       head: authed.threads.head.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input, {

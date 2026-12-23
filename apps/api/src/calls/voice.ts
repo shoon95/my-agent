@@ -28,6 +28,7 @@ import {
 import { ClientError, isTimeoutError, speakable, toUtterances } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
+  assertThreadMayPersist,
   deleteUnreferencedCredentialSecret,
   findDefaultVoiceCredential,
   findVoiceCredential,
@@ -645,6 +646,14 @@ export async function disconnectVoiceCredential(
   return { ok: true as const };
 }
 
+/**
+ * 임시 대화의 말은 답하는 모델에만 간다. 읽어 줄 글도 받아쓸 소리도 음성 회사에 보내지 않는다.
+ * 글만 보고는 어느 대화의 말인지 알 수 없어 앱이 대화 id를 함께 보낸다.
+ */
+async function assertThreadMayBeVoiced(deps: VoiceDeps, threadId: string | undefined) {
+  if (threadId) await assertThreadMayPersist(deps.prisma, threadId);
+}
+
 export async function prepareVoice(
   deps: VoiceDeps,
   actor: Actor,
@@ -652,10 +661,12 @@ export async function prepareVoice(
     text: string;
     voiceId?: string;
     botId?: string;
+    threadId?: string;
     scope?: SettingsScope;
     signal?: AbortSignal;
   },
 ) {
+  await assertThreadMayBeVoiced(deps, input.threadId);
   try {
     await resolveVoiceTarget(deps, actor, input);
   } catch (error) {
@@ -688,12 +699,14 @@ export async function synthesizeVoice(
     text: string;
     voiceId?: string;
     botId?: string;
+    threadId?: string;
     scope?: SettingsScope;
     callId?: string;
     signal?: AbortSignal;
   },
 ) {
   input.signal?.throwIfAborted();
+  await assertThreadMayBeVoiced(deps, input.threadId);
   const target = await resolveVoiceTarget(deps, actor, input);
   const text = input.text.trim();
   if (!text) throw new ORPCError("BAD_REQUEST", { message: "Nothing to speak." });
@@ -737,11 +750,13 @@ export async function transcribeVoice(
     audio: Uint8Array;
     mimeType: string;
     language?: string;
+    threadId?: string;
     callId?: string;
     signal?: AbortSignal;
   },
 ) {
   input.signal?.throwIfAborted();
+  await assertThreadMayBeVoiced(deps, input.threadId);
   const loaded = await loadDefaultVoiceCredential(
     deps,
     actor,
@@ -856,6 +871,7 @@ export function mountVoiceHttpRoutes(
           callId: optionalString(body.callId)?.slice(0, 200),
           voiceId: optionalString((body as { voiceId?: unknown }).voiceId),
           botId: optionalString((body as { botId?: unknown }).botId),
+          threadId: optionalString(body.threadId),
           scope: SettingsScopeSchema.safeParse((body as { scope?: unknown }).scope).data,
           signal: AbortSignal.any(
             [c.req.raw.signal, AbortSignal.timeout(SPEAK_TIMEOUT_MS)].filter(
@@ -894,6 +910,7 @@ export function mountVoiceHttpRoutes(
           audio,
           mimeType: String((body as { mimeType?: unknown }).mimeType ?? "audio/webm"),
           language,
+          threadId: optionalString(body.threadId),
           callId: optionalString(body.callId)?.slice(0, 200),
           signal: c.req.raw.signal,
         }),
