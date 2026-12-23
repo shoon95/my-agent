@@ -199,6 +199,8 @@ internal class PersonalMail(private val context: Context) {
         if(enable){prefs(c).edit().putString(ALERTS,key).commit();return}
         prefs(c).edit().remove(ALERTS).remove("seen").commit()
         c.getSystemService(NotificationManager::class.java)?.cancel(TAG,1)
+        // 끈 뒤에는 복구 신호도 오지 않는다.
+        PersonalNotices.clear(c)
       }
     }
     /** 앱 비밀번호를 이 폰에 둔다. 빈 값이면 지운다. */

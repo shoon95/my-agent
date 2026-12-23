@@ -417,7 +417,10 @@ def analyze(job, token, status):
             instructions + " " + CHOOSE if files else instructions,
             schema,
         )
-        chosen = json.loads(raw)["file"] if files else None
+        try:
+            chosen = json.loads(raw)["file"]
+        except (ValueError, KeyError, TypeError):
+            chosen = None
         if chosen in files:
             status[0] = "첨부 읽는 중"
             post("progress", dict(token, progress=status[0]))

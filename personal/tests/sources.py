@@ -339,7 +339,7 @@ class ChatWithFile(unittest.TestCase):
                 reply = {"answer": f"답 {len(turns)}", "suggestions": []}
                 if "file" in schema["properties"]:
                     reply["file"] = choice
-                return json.dumps(reply)
+                return json.dumps(reply) if choice else reply["answer"]
 
         def post(path, body, limit=0):
             posts.append((path, body.get("file")))
@@ -376,9 +376,9 @@ class ChatWithFile(unittest.TestCase):
         self.assertEqual(set(folders.glob("agent-chat-*")), before)
 
     def test_nothing_is_opened_without_a_listed_choice(self):
-        for choice in ("none", "f2"):
+        for choice in ("none", "f2", None):  # None이면 모델이 정해진 형식 없이 글로만 답한다.
             reply, turns, posts = self.answer(choice, {})
-            self.assertEqual((reply["answer"], len(turns), posts), ("답 1", 1, []))
+            self.assertEqual(("답 1" in str(reply), len(turns), posts), (True, 1, []))
         self.assertNotIn("file", self.answer("f1", {}, ())[1][0][1])
         reply, turns, _ = self.answer("f1", {"error": "읽지 못하는 형식이에요."})
         self.assertEqual((reply["answer"], len(turns)), ("읽지 못하는 형식이에요.", 1))
