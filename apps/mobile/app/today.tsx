@@ -28,6 +28,7 @@ import { requestPersonal, ActionError, onPersonalChange } from "../lib/meetings/
 import { accountQuery, queryClient } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { ConnectionVault } from "../components/personal/ConnectionVault";
+import { PeopleConnections } from "../components/personal/PeopleConnections";
 import { personalServer } from "../lib/settings/personal-server";
 import { useAppForeground } from "../lib/platform/app-foreground";
 
@@ -83,6 +84,7 @@ export default function TodayScreen() {
             contentContainerStyle={s.content}
           >
             <GoogleConnections />
+            <PeopleConnections />
             <ConnectionVault />
             <DeviceSources />
           </ScrollView>

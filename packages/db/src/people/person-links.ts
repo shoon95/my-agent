@@ -1,7 +1,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { PersonConnection, PersonSettings } from "@rakazo/contracts";
-import { BOT_NAME_MAX_LENGTH } from "@rakazo/contracts";
-import { ClientError, displayName, flatProductText, sliceWellFormed } from "@rakazo/core";
+import {
+  ClientError,
+  PERSON_LABEL_MAX_LENGTH,
+  personNameLine,
+  sharedAccountName,
+} from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { isForeignKeyViolation } from "../database/prisma-errors.js";
@@ -20,16 +24,10 @@ const connectionNotFound = () => new ClientError("NOT_FOUND", "This connection w
 /** 모르는 코드, 만료, 이미 쓴 것, 내 것, 나를 차단했거나 꺼졌거나 지워진 계정의 답이 모두 같다. */
 const inviteNotFound = () => new ClientError("NOT_FOUND", "This invite is invalid or has expired");
 
+const linkState = (link: Pick<LinkRow, "status" | "inviterId">, userId: string) =>
+  link.status === "active" ? "connected" : link.inviterId === userId ? "needs_confirm" : "waiting";
+
 const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
-
-/** 방향 글자와 줄바꿈을 뺀 한 줄. 글자도 숫자도 없으면 공간 이름처럼 비었다고 본다. */
-const nameLine = (name: string) => displayName(flatProductText(name), "");
-
-/** 이름 칸에 메일 주소를 넣은 계정도 있다. 주소는 상대에게 보내지 않는다. */
-function accountName(name: string): string {
-  const shown = nameLine(name);
-  return /\S@\S/.test(shown) ? "" : sliceWellFormed(shown, BOT_NAME_MAX_LENGTH);
-}
 
 function change<T>(prisma: PrismaClient, reason: string, run: (tx: Tx) => Promise<T>): Promise<T> {
   return runAsSystem(reason, () =>
@@ -61,8 +59,8 @@ async function soloSpaces(
 
 async function saveSide(tx: Tx, actor: PersonActor, linkId: string, input: PersonSettings) {
   const { userId, spaceId } = actor;
-  const label = nameLine(input.label);
-  if (!label || label.length > 40)
+  const label = personNameLine(input.label);
+  if (!label || label.length > PERSON_LABEL_MAX_LENGTH)
     throw new ClientError("BAD_REQUEST", "Use 1 to 40 characters with a letter or number");
   if (!(await soloSpaces(tx, userId, [spaceId])).has(spaceId))
     throw new ClientError("FORBIDDEN", "Only a Space you use alone can be connected");
@@ -137,18 +135,21 @@ export async function createPersonInvite(prisma: PrismaClient, userId: string) {
 
 export function previewPersonInvite(prisma: PrismaClient, userId: string, code: string) {
   return change(prisma, "show who sent a person invite", async (tx) => ({
-    name: accountName((await openInvite(tx, userId, code)).createdBy.name),
+    name: sharedAccountName((await openInvite(tx, userId, code)).createdBy.name),
   }));
 }
 
-/** 받아들이면 초대한 사람의 확인을 기다린다. 이미 이어져 있으면 초대를 쓰지 않고 그대로 둔다. */
+/**
+ * 받아들이면 초대한 사람의 확인을 기다리고 null을 돌려준다. 이미 목록에 있는 사람이면 초대도 설정도
+ * 쓰지 않고 그 연결의 상태를 돌려준다.
+ */
 export async function acceptPersonInvite(
   prisma: PrismaClient,
   actor: PersonActor,
   code: string,
   settings: PersonSettings,
-): Promise<void> {
-  await change(prisma, "accept a person invite", async (tx) => {
+): Promise<ReturnType<typeof linkState> | null> {
+  return change(prisma, "accept a person invite", async (tx) => {
     const invite = await openInvite(tx, actor.userId, code);
     const inviterId = invite.createdByUserId;
     const [userAId, userBId] = [actor.userId, inviterId].sort() as [string, string];
@@ -159,7 +160,14 @@ export async function acceptPersonInvite(
         // 그사이 초대한 계정이 지워졌다.
         throw isForeignKeyViolation(error) ? inviteNotFound() : error;
       });
-    if (!link) return;
+    if (!link) {
+      const kept = await tx.personLink.findUnique({
+        where: { userAId_userBId: { userAId, userBId } },
+      });
+      // 그사이에 끊겼다.
+      if (!kept) throw inviteNotFound();
+      return linkState(kept, actor.userId);
+    }
     // 같은 쌍의 차단이 진행 중이었다면 위에서 기다렸으므로, 이제 그 차단이 보인다.
     await requireNoBlock(tx, actor.userId, inviterId);
     const used = await tx.personInvite.deleteMany({
@@ -167,6 +175,7 @@ export async function acceptPersonInvite(
     });
     if (used.count !== 1) throw inviteNotFound();
     await saveSide(tx, actor, link.id, settings);
+    return null;
   });
 }
 
@@ -214,7 +223,7 @@ export async function endPersonLink(
         tx.user.findUniqueOrThrow({ where: { id: blockedUserId }, select: { name: true } }),
       ]);
       await tx.personBlock.create({
-        data: { userId, blockedUserId, label: side?.label ?? accountName(other.name) },
+        data: { userId, blockedUserId, label: side?.label ?? sharedAccountName(other.name) },
       });
     }
     await tx.personLink.delete({ where: { id } });
@@ -260,13 +269,8 @@ export async function listPeople(
       const [side] = link.sides;
       return {
         id: link.id,
-        state:
-          link.status === "active"
-            ? "connected"
-            : link.inviterId === userId
-              ? "needs_confirm"
-              : "waiting",
-        name: accountName((link.userAId === userId ? link.userB : link.userA).name),
+        state: linkState(link, userId),
+        name: sharedAccountName((link.userAId === userId ? link.userB : link.userA).name),
         settings: side
           ? {
               label: side.label,
