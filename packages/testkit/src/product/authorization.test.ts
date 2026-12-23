@@ -554,6 +554,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["meetings/shareTranscript", { id: "missing-meeting" }],
       ["meetings/deleteTranscript", { id: "missing-meeting" }],
       ["meetings/ask", { id: "missing-meeting", question: "What was decided?" }],
+      ["interpreter/translate", { from: "ko", to: "en", text: "안녕하세요" }],
       ["bots/get", { botId: "missing-bot" }],
       ["bots/browserEgress", { botId: "missing-bot" }],
       ["bots/clearBrowserEgress", { botId: "missing-bot" }],
