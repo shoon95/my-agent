@@ -118,8 +118,8 @@ function PersonSheet(props: Parameters<typeof usePersonSheet>[0]) {
         </SettingsGroup>
       ) : null}
       {sheet.theirs !== null ? (
-        <SettingsGroup footer={sheet.theirsHint}>
-          <SettingsRow title="상대의 이름" value={sheet.theirs} />
+        <SettingsGroup label="상대의 이름" footer={sheet.theirsHint}>
+          <SettingsRow title={sheet.theirs} />
         </SettingsGroup>
       ) : null}
       {person ? null : (
@@ -127,14 +127,26 @@ function PersonSheet(props: Parameters<typeof usePersonSheet>[0]) {
           label="상대에게 보이는 것"
           footer="내 이름만 보여요. 메일 주소, 달력, 내가 상대에게 붙인 이름, 내가 정한 요일과 시간은 보이지 않아요."
         >
-          <SettingsRow title="내 이름" value={sheet.mine} detail={sheet.mineHint} />
-          <SettingsRow
-            title="이름 바꾸기"
-            tinted
-            chevron="right"
-            disabled={busy}
-            onPress={sheet.changeMine}
-          />
+          <SettingsRow title={sheet.mine} detail={sheet.mineHint} />
+          {sheet.reloadMine ? (
+            <SettingsRow
+              key="reload"
+              title="다시 불러오기"
+              tinted
+              disabled={sheet.readingMine}
+              dimmed={sheet.readingMine}
+              onPress={sheet.reloadMine}
+            />
+          ) : (
+            <SettingsRow
+              key="rename"
+              title="이름 바꾸기"
+              tinted
+              chevron="right"
+              disabled={busy}
+              onPress={sheet.changeMine}
+            />
+          )}
         </SettingsGroup>
       )}
       {sheet.filling ? (
