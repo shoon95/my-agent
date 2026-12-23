@@ -10,6 +10,8 @@ export const SLASH_ACTIONS = [
   { id: "settings-usage" as const, label: "Settings: Usage" },
   /** `/btw`: a private side chat beside a bot's chat. */
   { id: "side-chat" as const, label: "btw: Side chat" },
+  /** 기억에 남지 않고 24시간 뒤 지워지는 대화. */
+  { id: "temporary-chat" as const, label: "Temporary chat" },
 ] as const;
 
 export type SlashActionId = (typeof SLASH_ACTIONS)[number]["id"];

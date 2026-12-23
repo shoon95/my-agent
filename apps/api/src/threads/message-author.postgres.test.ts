@@ -9,8 +9,10 @@ import {
   runAsTenant,
 } from "@rakazo/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RouterDeps } from "../router.js";
 import { sendThreadMessage } from "./thread-dispatch.js";
 import { loadMessagePage } from "./thread-message-pages.js";
+import { sendAsUser } from "./thread-send.js";
 import type { ThreadTarget } from "./thread-target.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -108,5 +110,22 @@ describe.skipIf(!enabled)("message authors (PostgreSQL)", () => {
     const users = page.messages.filter((message) => message.role === "user");
     expect(users.map((message) => message.author)).toEqual([ana, ana]);
     expect(users[1]?.replyPreview?.author).toEqual(ana);
+  });
+
+  it("stores the apps the sending phone can answer for, and none without its device key", async () => {
+    const env = { agentRuntime: "scripted" };
+    const deps = { prisma, events: { notify }, jobs: { enqueue }, env } as unknown as RouterDeps;
+    const { botId } = target as Extract<ThreadTarget, { kind: "bot" }>;
+    const phone = { nativeCalendarDeviceKey: "phone" };
+    const nativeDeviceApps = ["clock"];
+    for (const sent of [{ ...phone, nativeDeviceApps }, phone, { nativeDeviceApps }]) {
+      const input = { ...sent, botId, text: "20 minute timer", clientNonce: randomUUID() };
+      await runAsTenant(actor, () => sendAsUser(deps, actor, input, undefined, "session"));
+    }
+    const rows = await system.message.findMany({
+      where: { threadId: target.threadId, role: "user" },
+      orderBy: { seq: "asc" },
+    });
+    expect(rows.map((row) => row.nativeDeviceApps)).toEqual([["clock"], [], []]);
   });
 });

@@ -921,7 +921,7 @@ describe("scoped mobile outbox", () => {
         attempt,
         request as unknown as typeof rpc,
         uploadThrough(request),
-        () => "phone-proof",
+        () => ({ nativeCalendarDeviceKey: "phone-proof", nativeDeviceApps: ["clock"] }),
       );
     request.mockRejectedValueOnce(new Error("Upload failed"));
     await expect(deliver()).rejects.toThrow("Upload failed");
@@ -948,6 +948,7 @@ describe("scoped mobile outbox", () => {
       artifactIds: ["artifact-a"],
       routineIds: ["routine-1", "routine-2"],
       nativeCalendarDeviceKey: "phone-proof",
+      nativeDeviceApps: ["clock"],
     });
     expect(retried).toEqual(first);
   });

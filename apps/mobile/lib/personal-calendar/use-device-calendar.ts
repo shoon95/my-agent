@@ -1,4 +1,3 @@
-import { isCalendarOperation } from "@rakazo/contracts";
 import { serveNativeRequests } from "@rakazo/core";
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
@@ -8,6 +7,7 @@ import { currentSessionGeneration } from "../api/session";
 import { useAppActive } from "../platform/app-foreground";
 import { reportMobileError } from "../platform/monitoring";
 import { nativeCalendarDeviceKey } from "./device-calendar-key";
+import { prepareDeviceRequest } from "./device-requests";
 
 let presenting = false;
 let queuedRead: (() => void) | undefined;
@@ -67,18 +67,7 @@ async function serve(botId: string, signal: AbortSignal) {
     current,
     pending: () =>
       rpc("threads/nativeCalendarPending", { botId, deviceKey }, { ...options, signal }),
-    prepare: async ({ operation }, active) => {
-      if (!isCalendarOperation(operation)) return;
-      const { prepareDeviceCalendar, validateDeviceCalendarResult } = await import(
-        "./device-calendar"
-      );
-      if (!active()) return;
-      const prepared = await prepareDeviceCalendar(operation, active);
-      if ("status" in prepared) return prepared;
-      return {
-        perform: async () => validateDeviceCalendarResult(operation, await prepared.perform()),
-      };
-    },
+    prepare: ({ operation }, active) => prepareDeviceRequest(operation, active),
     claim: (ids) => rpc("threads/nativeCalendarClaim", ids, { ...options, signal }),
     report: async (input) => {
       if (sameSession()) await rpc("threads/nativeCalendarResult", input, options);

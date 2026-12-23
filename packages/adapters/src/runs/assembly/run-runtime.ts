@@ -30,6 +30,7 @@ import {
   createRetentionPruner,
   createSecurityEventPruner,
   deleteEndedTemporaryChats,
+  prunePersonMatches,
   pruneRoutineItems,
   securityEventRetentionDays,
 } from "@rakazo/db";
@@ -570,6 +571,9 @@ export function createRunReconciler(
       "routine_items",
       (now) => pruneRoutineItems(prisma, now),
       { intervalMs: 60_000 },
+    ),
+    reconcilePersonMatchRetention: createRetentionPruner("person_matches", (now) =>
+      prunePersonMatches(prisma, now),
     ),
     reconcileTemporaryChats: () => deleteEndedTemporaryChats(prisma, deps.events),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),

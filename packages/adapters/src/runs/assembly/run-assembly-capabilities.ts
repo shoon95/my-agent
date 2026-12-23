@@ -58,7 +58,7 @@ import {
 } from "../../models/model-selection.js";
 import { modelAcceptsImageInput } from "../../models/model-vision.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
-import { macAppsAvailable } from "../../personal-calendar/native-calendar.js";
+import { deviceAppsAvailable } from "../../personal-calendar/native-calendar.js";
 import { phoneCallToolAccess } from "../../phone-calls/phone-call-tool-access.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
@@ -821,7 +821,7 @@ export async function selectRunTools(
   const builtins = [
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
-      macApps: await macAppsAvailable(deps.prisma, run, sourceMessage?.nativeCalendarDeviceDigest),
+      deviceApps: await deviceAppsAvailable(deps.prisma, run, sourceMessage),
       calendarEnabled,
       collectionsEnabled,
       ...(await phoneCallToolAccess(deps, run, parts)),

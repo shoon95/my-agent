@@ -30,6 +30,8 @@ import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { personalCalendarTools } from "../../personal-calendar/personal-calendar.tool-definition.js";
 import { calendarTool } from "../../personal-calendar/run-calendar-tool.js";
 import { macAppTool } from "../../personal-calendar/run-mac-app-tool.js";
+import { personalClockTools } from "../../personal-clock/personal-clock.tool-definition.js";
+import { clockTool } from "../../personal-clock/run-clock-tool.js";
 import {
   replayRoutineItemResult,
   runRoutineItemsTool,
@@ -150,6 +152,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
     },
   ],
   ...macAppTools.map(({ name }) => [name, macAppTool] as const),
+  ...personalClockTools.map(({ name }) => [name, clockTool] as const),
   ...[...PAGE_BROWSER_TOOL_NAMES].map((name) => [name, pageBrowserTool] as const),
 ]);
 

@@ -517,7 +517,9 @@ function fixture({
         async (_query?: { where?: { OR?: unknown } }): Promise<{ id: string } | null> => null,
       ),
       findUnique: vi.fn(async () =>
-        sourceRole ? { role: sourceRole, blocks: [{ kind: "text", text: prompt }] } : null,
+        sourceRole
+          ? { role: sourceRole, blocks: [{ kind: "text", text: prompt }], nativeDeviceApps: [] }
+          : null,
       ),
       findMany: vi.fn(async () => []),
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
@@ -4658,6 +4660,7 @@ describe("Auto Review of new sites", () => {
       prompt: "yes, fetch it",
     });
     f.prisma.message.findUnique.mockResolvedValue({
+      nativeDeviceApps: [],
       id: "message-7",
       role: "user",
       blocks: [{ kind: "text", text: "yes, fetch it" }],
@@ -4691,6 +4694,7 @@ describe("Auto Review of new sites", () => {
       prompt: "Continue with the messages that arrived while you were working.",
     });
     f.prisma.message.findUnique.mockResolvedValue({
+      nativeDeviceApps: [],
       id: "message-7",
       role: "user",
       blocks: [{ kind: "text", text: "Also fetch the widget changelog" }],
@@ -4713,6 +4717,7 @@ describe("Auto Review of new sites", () => {
       prompt: "yes, fetch it",
     });
     f.prisma.message.findUnique.mockResolvedValue({
+      nativeDeviceApps: [],
       id: "message-7",
       role: "user",
       blocks: [{ kind: "text", text: "yes, fetch it" }],
@@ -7892,6 +7897,7 @@ describe("an expired approval asked for again", () => {
     f.prisma.message.findUnique.mockResolvedValue({
       role: "user",
       blocks: [{ kind: "text", text: "Do it again" }],
+      nativeDeviceApps: [],
       clientNonce: `${APPROVAL_REDO_NONCE_PREFIX}expired-1`,
     } as never);
     const recorded = f.prisma.externalEffect.findFirst.getMockImplementation()!;

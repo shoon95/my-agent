@@ -1,3 +1,4 @@
+import { MAX_OPEN_TEMPORARY_CHATS } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { Prisma, PrismaClient } from "../database/client.js";
@@ -22,8 +23,6 @@ export function isTemporaryChat(
 
 /** 임시 대화는 이만큼 지나면 저절로 지워진다. */
 const TEMPORARY_CHAT_LIFETIME_MS = 24 * 60 * 60 * 1000;
-/** 한 사람이 한 공간에서 함께 열어 둘 수 있는 임시 대화의 수. 빈 대화도 센다. */
-export const MAX_OPEN_TEMPORARY_CHATS = 10;
 
 /** 임시 대화에서 나온 말을 대화 밖에 저장하거나 밖으로 보내려 했다. */
 export class TemporaryChatError extends ClientError {

@@ -512,6 +512,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
   const composerKey = sideThreadId ?? threadKey;
   const composer = useThreadSend({
     startSideChat: sideChats.start,
+    startTemporaryChat: sideChats.temporaryChat?.start,
     sideThreadId,
     botId,
     groupId,
@@ -650,6 +651,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
         { text: t`Cancel`, style: "cancel" },
         { text: t`Create page`, onPress: () => replyPage.run(id) },
       ]),
+    startTemporaryChat: (id) => sideChats.temporaryChat?.start(id),
     skipImage: skipImage.run,
     helperToggle: scroll.helperToggle,
     reply: replyToMessage,
@@ -708,6 +710,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
 
   const { liveItems, renderMessageRow, renderItem, listExtraData } = useThreadRows({
     receipts: sideChats.receipts,
+    temporaryChatLabel: sideChats.temporaryChat?.label,
     snap,
     userId,
     transcript,
@@ -935,7 +938,8 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
               attachFrom={attachments.attachFrom}
               send={composer.send}
               startVoiceCall={startVoiceCall}
-              allowSideChat={Boolean(sideChats.start)}
+              hiddenSlashActions={sideChats.hiddenSlashActions}
+              temporaryChatLabel={sideChats.temporaryChat?.label}
               onSlashAction={composer.runSlashAction}
               onEmptied={composer.composerEmptied}
               model={composerModel}

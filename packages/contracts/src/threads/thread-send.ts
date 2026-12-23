@@ -88,6 +88,8 @@ const sendFields = chatTarget.safeExtend({
   /** Passages picked from messages in this chat, in order, each with an optional comment. */
   replyQuotes: z.array(ReplyQuoteInputSchema).min(1).max(MAX_REPLY_QUOTES).optional(),
   nativeCalendarDeviceKey: NativeCalendarDeviceKey.optional(),
+  /** Apps beyond the calendar this phone can answer for; names the server does not know are ignored. */
+  nativeDeviceApps: z.array(z.string().max(32)).max(16).optional(),
   /** Sent from the open page: a reply to its card that quotes nothing. */
   fromPage: z.literal(true).optional(),
   pointSources: z.array(PointSourceInputSchema).min(1).max(MAX_POINT_SOURCES).optional(),

@@ -112,6 +112,14 @@ describe("toolRequiresApproval", () => {
     }
   });
 
+  it("checks a phone alarm or timer like a calendar event, but not opening the clock", () => {
+    for (const name of ["create_calendar_event", "set_phone_alarm", "start_phone_timer"]) {
+      expect(toolRequiresApproval(name, false)).toBe(true);
+      expect(toolResultTaintsRun(name)).toBe(toolResultTaintsRun("create_calendar_event"));
+    }
+    expect(toolRequiresApproval("open_phone_clock", false)).toBe(false);
+  });
+
   it("always asks a person before rewriting another bot's instructions", () => {
     expect(toolRequiresApproval("set_child_instructions", false)).toBe(true);
     expect(toolRequiresExplicitApproval("set_child_instructions")).toBe(true);

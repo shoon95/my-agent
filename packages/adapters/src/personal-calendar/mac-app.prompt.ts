@@ -60,7 +60,7 @@ export function macAppFailure(
   status: Exclude<CalendarResponse["status"], "ok">,
 ) {
   const app = nativeDeviceApp(operation);
-  return app ? errors[app][status] : "Unavailable";
+  return app && app !== "clock" ? errors[app][status] : "Unavailable";
 }
 
 export const LOCATION_INPUT_UNAVAILABLE =

@@ -625,6 +625,7 @@ export async function loadRunSourceMessage({ deps, run }: RunHold) {
           select: {
             id: true,
             nativeCalendarDeviceDigest: true,
+            nativeDeviceApps: true,
             clientNonce: true,
             role: true,
             blocks: true,

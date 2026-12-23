@@ -1087,8 +1087,14 @@ import {
   readFileSync,
   statSync,
 } from "node:fs";
-import { Mailbox, deviceInput } from "../src/sources";
-import { acceptActivity, activity, readCore } from "../src/activity";
+import { LoginRefused, Mailbox, deviceInput } from "../src/sources";
+import { outageRule, phoneSignals, settleApps } from "../src/notices";
+import {
+  acceptActivity,
+  activity,
+  readCore,
+  signedOutMessage,
+} from "../src/activity";
 import { chiefContext, pruneTransient, recoverFailed } from "../src/continuity";
 
 test("private signals are bounded, deduplicated and distinct from permanent preferences", async (t) => {
@@ -1721,5 +1727,146 @@ test("disconnecting ends the pending phone request and rejects a late answer", a
   assert.equal(
     await mailbox.phoneConnected(() => assert.fail("끝난 요청을 알림")),
     false,
+  );
+});
+
+const outageCards = (db: Store) =>
+  dashboard(db).feed.filter((f) => f.kind === "connection");
+const outageSignal = (db: Store) => phoneSignals(db, true)[1][1];
+
+test("a refused login is announced once per outage, across retries and restarts", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const dir = mkdtempSync("/tmp/agent-mail-outage-");
+  let db = new Store(dir + "/personal.sqlite");
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  // 앞에서부터 하나씩 꺼내 쓴다. true면 로그인을 거절한다.
+  const refusals: boolean[] = [];
+  const open = () =>
+    new Mailbox(
+      db,
+      dir,
+      "member",
+      "fake",
+      async () => {
+        if (refusals.shift()) throw new LoginRefused("거절");
+        return [];
+      },
+      undefined,
+      undefined,
+      0,
+    );
+  let mailbox = open();
+  const check = async (...next: boolean[]) => {
+    t.mock.timers.tick(3000);
+    refusals.push(...next);
+    await mailbox.check().catch(() => {});
+    assert.equal(refusals.length, 0);
+  };
+  const attach = {
+    action: "attachMail",
+    mail: "example@naver.com",
+    password: "notARealSecret",
+  };
+  refusals.push(true);
+  await assert.rejects(mailbox.check(attach), /거절/);
+  assert.deepEqual(outageCards(db), []);
+  t.mock.timers.tick(3000);
+  await mailbox.check(attach);
+  await check(true, false);
+  assert.deepEqual(outageCards(db), []);
+  assert.equal(outageSignal(db), null);
+  await check(true, true);
+  const [card] = outageCards(db);
+  assert.equal(outageSignal(db), card.id);
+  assert.match(card.id, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  // 알린 뒤에는 한 번만 시도한다.
+  await check(true);
+  db.db.close();
+  db = new Store(dir + "/personal.sqlite");
+  mailbox = open();
+  await check(true);
+  assert.deepEqual(outageCards(db), [card]);
+  // 카드를 숨겨도 같은 끊김은 다시 알리지 않는다.
+  planAction(db, { action: "hide", id: card.id });
+  await check(true);
+  assert.equal(outageSignal(db), null);
+  await check(false);
+  assert.equal(
+    db.one("SELECT 1 FROM briefings WHERE kind='connection'"),
+    undefined,
+  );
+  await check(true, true);
+  assert.notEqual(outageSignal(db), card.id);
+  assert.equal(outageCards(db).length, 1);
+  // 잘못 넣은 검색어나 비밀번호는 메일 서버에 닿기 전의 일이라 끊김이 아니다.
+  await check(false);
+  t.mock.timers.tick(3000);
+  for (const wrong of [{ query: " " }, { password: "짧음" }])
+    await assert.rejects(mailbox.check(wrong), { message: /^(?!잠시 후)/ });
+  assert.equal(db.one("SELECT 1 FROM outages"), undefined);
+  assert.equal(mailbox.status().error, "");
+  await check(true, true);
+  mailbox.disconnect();
+  assert.deepEqual(outageCards(db), []);
+  assert.equal(db.one("SELECT 1 FROM outages"), undefined);
+});
+
+test("an absent phone is announced only after a day and clears when it returns", async (t) => {
+  const { db, mailbox, asked, rest, due } = await phoneMailbox(t, 20);
+  await due();
+  t.mock.timers.tick(outageRule.patience - 3001);
+  await due();
+  assert.deepEqual(outageCards(db), []);
+  await due();
+  assert.equal(outageCards(db).length, 1);
+  rest();
+  const back = mailbox.phoneConnected(() => {});
+  assert.equal(mailbox.status().busy, true);
+  mailbox.lend({ request: asked.at(-1), password: phonePassword });
+  await back;
+  assert.deepEqual(outageCards(db), []);
+});
+
+test("signed-out apps are announced once each and the phone hears only an id", (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  const app = (id: string, signedOut = true) => ({
+    id,
+    name: "앱 " + id,
+    signedOut,
+  });
+  const now = Date.now();
+  assert.equal(settleApps(db, [app("a", false)], now), false);
+  assert.equal(settleApps(db, [app("a")], now), true);
+  const first = outageSignal(db);
+  assert.equal(settleApps(db, [app("a")], now + 1), false);
+  assert.equal(settleApps(db, [app("a", false)], now + 2), false);
+  assert.equal(settleApps(db, [app("a"), app("b")], now + 3), true);
+  assert.deepEqual(
+    outageCards(db).map((f) => f.text.slice(0, 3)),
+    ["앱 b", "앱 a"],
+  );
+  assert.notEqual(outageSignal(db), first);
+  assert.equal(settleApps(db, [app("a")], now + 4), true);
+  assert.equal(outageSignal(db), first);
+  assert.deepEqual(phoneSignals(db, true), [
+    ["", null],
+    ["connection:", first],
+  ]);
+  assert.deepEqual(phoneSignals(db, false), [["", null]]);
+  // 본체가 답하지 않은 것은 다시 연결된 것이 아니다.
+  assert.equal(settleApps(db, undefined, now + 5), false);
+  assert.equal(outageSignal(db), first);
+  assert.equal(settleApps(db, [], now + 5), true);
+  assert.equal(outageSignal(db), null);
+  // 본체가 이 문장을 바꾸면 끊긴 앱을 찾지 못한다. signedOutMessage도 함께 고친다.
+  assert.ok(
+    readFileSync(
+      "../packages/adapters/src/mcp/oauth/mcp-oauth-errors.ts",
+      "utf8",
+    ).includes('super("' + signedOutMessage),
   );
 });

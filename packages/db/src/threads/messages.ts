@@ -373,6 +373,7 @@ export interface CreateThreadMessageInput {
   clientNonce?: string;
   nativeCalendarSessionId?: string;
   nativeCalendarDeviceDigest?: string;
+  nativeDeviceApps?: string[];
   markUnread?: boolean;
   /** Terminal echo after the run is already cancelled. Every other write stays rejected. */
   allowCancelledRun?: boolean;
@@ -443,6 +444,7 @@ export async function createThreadMessageInTransaction(
         clientNonce: input.clientNonce,
         nativeCalendarSessionId: input.nativeCalendarSessionId,
         nativeCalendarDeviceDigest: input.nativeCalendarDeviceDigest,
+        nativeDeviceApps: input.nativeDeviceApps,
       },
     })
     .catch((error: unknown) => {

@@ -8,9 +8,11 @@ import {
 import { readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
+import { setTimeout as pause } from "node:timers/promises";
 import type { Store } from "./store";
 import { clean, Problem } from "./domain";
 import { remember, invalidateContext } from "./continuity";
+import { endOutage, outageRule, outageTold, reportOutage } from "./notices";
 import { setting, wake } from "./planner";
 
 type Credentials = { mail: string; password: string };
@@ -23,6 +25,8 @@ type Loan = {
   end: (reason: Problem) => void;
 };
 class PhoneAway extends Problem {}
+// 메일 서버가 로그인을 받아 주지 않았다. 사용자가 고쳐야 다시 된다.
+export class LoginRefused extends Problem {}
 type Preview = { sender: string; title: string; excerpt: string };
 export const restricted =
   /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
@@ -63,11 +67,13 @@ function queryMailbox(file: string, c: Credentials, query: string) {
       (err, stdout) => {
         if (err)
           return reject(
-            new Problem(
-              err.code === 2
-                ? "네이버의 IMAP 설정과 앱 비밀번호를 확인해 주세요."
-                : "메일 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
-            ),
+            err.code === 2
+              ? new LoginRefused(
+                  "네이버의 IMAP 설정과 앱 비밀번호를 확인해 주세요.",
+                )
+              : new Problem(
+                  "메일 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+                ),
           );
         try {
           const rows = JSON.parse(stdout);
@@ -102,6 +108,7 @@ export class Mailbox {
     private query = queryMailbox,
     private askPhone: (request: string) => void = () => {},
     private wait = 20000,
+    private refusalPause = outageRule.refusalPause,
   ) {
     this.path = join(folder, "mail.private");
     this.keyFile = join(folder, "mail.key");
@@ -214,7 +221,21 @@ export class Mailbox {
     this.db.write(
       "delete from settings where k in ('mailChecked','mailError','mailPhone','mailMissed') or k like 'mailOmit/%'",
     );
+    endOutage(this.db, "mail");
     invalidateContext(this.db);
+  }
+  private async fetch(c: Credentials, search: string, tries: number) {
+    const version = this.version;
+    for (let left = tries; ;) {
+      try {
+        return await this.query(this.script, c, search);
+      } catch (e) {
+        if (!(e instanceof LoginRefused) || --left < 1) throw e;
+        await pause(this.refusalPause);
+        // 기다리는 사이 연결을 해제했으면 그 비밀번호를 다시 쓰지 않는다.
+        if (version !== this.version) throw e;
+      }
+    }
   }
   async check(b: Record<string, unknown> = {}) {
     if (!this.account.trim())
@@ -229,28 +250,24 @@ export class Mailbox {
       throw new Problem(
         attach ? "기존 메일 연결부터 해제하세요." : "먼저 메일을 연결하세요.",
       );
+    // 잘못 넣은 값은 끊김이 아니다. 메일 서버나 폰에 묻기 전에 거른다.
+    const search = b.query ? clean(b.query, 80) : "";
+    const given =
+      attach || b.password !== undefined ? appPassword(b.password) : undefined;
     const version = this.version;
     this.busy = true;
     this.lastTry = Date.now();
     try {
       const c = !link
-        ? {
-            mail: clean(b.mail, 65).toLowerCase(),
-            password: appPassword(b.password),
-          }
+        ? { mail: clean(b.mail, 65).toLowerCase(), password: given! }
         : link.keeper === "server"
           ? this.read()
-          : {
-              mail: link.mail,
-              password:
-                b.password === undefined
-                  ? await this.borrow()
-                  : appPassword(b.password),
-            };
+          : { mail: link.mail, password: given ?? (await this.borrow()) };
       if (!/^[a-z0-9._-]{2,50}@naver[.]com$/.test(c.mail))
         throw new Problem(badCredentials);
-      const search = b.query ? clean(b.query, 80) : "";
-      const rows = await this.query(this.script, c, search);
+      // 이미 알린 끊김이면 다시 확인할 것이 없다. 틀린 비밀번호를 덜 보낸다.
+      const once = attach || outageTold(this.db, "mail");
+      const rows = await this.fetch(c, search, once ? 1 : outageRule.refusals);
       if (version !== this.version) return;
       if (attach && b.keep === "phone")
         this.db.write("insert into settings values('mailPhone',?)", c.mail);
@@ -276,6 +293,7 @@ export class Mailbox {
         this.db.write(
           "delete from settings where k in ('mailError','mailMissed')",
         );
+        endOutage(this.db, "mail");
         if (change) wake(this.db);
       });
     } catch (e) {
@@ -283,17 +301,24 @@ export class Mailbox {
         e instanceof Problem
           ? e
           : new Problem("메일을 확인하지 못했어요. 연결 상태를 확인하세요.");
-      if (version === this.version && this.status().connected) {
-        this.db.write(
-          "insert or replace into settings values('mailError',?)",
-          error.message,
-        );
-        // 정기 확인만 action 없이 부른다. 직접 누른 확인은 다시 하지 않는다.
-        if (error instanceof PhoneAway && b.action === undefined)
+      if (version === this.version && this.status().connected)
+        this.db.atomic(() => {
           this.db.write(
-            "insert or replace into settings values('mailMissed','1')",
+            "insert or replace into settings values('mailError',?)",
+            error.message,
           );
-      }
+          // 정기 확인만 action 없이 부른다. 직접 누른 확인은 다시 하지 않는다.
+          if (error instanceof PhoneAway && b.action === undefined)
+            this.db.write(
+              "insert or replace into settings values('mailMissed','1')",
+            );
+          reportOutage(
+            this.db,
+            "mail",
+            "네이버 메일을 확인하지 못하고 있어요. 연결 상태를 보고 다시 연결해 주세요.",
+            error instanceof LoginRefused ? 0 : outageRule.patience,
+          );
+        });
       throw error;
     } finally {
       this.busy = false;

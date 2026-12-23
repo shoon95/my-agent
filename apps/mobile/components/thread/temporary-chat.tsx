@@ -24,39 +24,52 @@ import { NativeSymbol } from "../native/native-symbol";
 import { trailingHeaderOptions } from "../native/sheet-header";
 import { EmptyState } from "../ui/empty-state";
 
-/** 임시 대화의 머리글과 입력칸 위 한 줄. 보통 곁가지로 알려진 대화에는 `id`를 넘기지 않는다. */
-export function useTemporaryChat(id: string | undefined) {
+/** 폰에서 임시 대화를 지우는 하나뿐인 길. 늘 무엇이 남는지 먼저 알리고, "삭제"를 눌러야 지운다. */
+export function useDeleteTemporaryChat() {
   const { t } = useLingui();
-  const tokens = useMobileTokens();
   const close = useSave({
     // 화면을 나간 뒤에도 끝난 것을 적어 알림을 지우고, 실패도 알린다. 모르면 지워진 줄 안다.
-    save: (sideThreadId: string, send) =>
+    save: ({ id: sideThreadId }: { id: string; deleted?: () => unknown }, send) =>
       closeSideChat(
         sideThreadId,
         () => send("threads/closeTemporaryChat", { sideThreadId }),
         (error) => Alert.alert(t`Could not remove`, errorText(error)),
       ),
+    onSaved: (_, { deleted }) => deleted?.(),
   });
-  if (!id || sideChatKind(id) !== "temporary") return { closing: false };
-  const explain = () =>
+  const ask = (title: string, id: string, deleted?: () => unknown) =>
     Alert.alert(
-      t`Temporary chat`,
+      title,
       t`Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said.`,
-      cancelOr({ text: t`Delete`, style: "destructive", onPress: () => close.run(id) }),
+      cancelOr({
+        text: t`Delete`,
+        style: "destructive",
+        onPress: () => close.run({ id, deleted }),
+      }),
     );
+  return { ask, pending: close.pending };
+}
+
+/** 임시 대화의 머리글과 입력칸 위 한 줄. 보통 곁가지로 알려진 대화에는 `id`를 넘기지 않는다. */
+export function useTemporaryChat(id: string | undefined) {
+  const { t } = useLingui();
+  const tokens = useMobileTokens();
+  const deletion = useDeleteTemporaryChat();
+  if (!id || sideChatKind(id) !== "temporary") return { closing: false };
+  const explain = () => deletion.ask(t`Temporary chat`, id);
   return {
-    closing: close.pending,
+    closing: deletion.pending,
     headerOptions: {
       title: t`Temporary chat`,
       headerBackVisible: true,
-      ...trailingHeaderOptions(t`Delete`, explain, close.pending),
+      ...trailingHeaderOptions(t`Delete`, explain, deletion.pending),
     },
     about: (
       <Pressable
         accessibilityRole="button"
         // 글은 안내라서, 누르면 지우는 창이 열리는 것을 화면 읽기에 따로 알린다.
         accessibilityHint={t`Delete`}
-        disabled={close.pending}
+        disabled={deletion.pending}
         onPress={explain}
         // 말 위에 떠 있으므로 바탕을 깔되, 봇의 말풍선처럼 보이지 않게 화면과 같은 색을 쓴다.
         style={{

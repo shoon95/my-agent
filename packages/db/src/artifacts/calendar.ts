@@ -6,7 +6,7 @@ import type {
   UpdateCalendarEntryInput,
 } from "@rakazo/contracts";
 import { CalendarEntryStatusSchema } from "@rakazo/contracts";
-import { calendarOccurrences, ClientError } from "@rakazo/core";
+import { ClientError, calendarOccurrences } from "@rakazo/core";
 import { safeIsSpaceOwner, visibleBotWhere } from "../bots/bot-access.js";
 import { routineActorVisibleWhere } from "../bots/member-threads.js";
 import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
@@ -119,10 +119,7 @@ function createCollectionRecordsCalendarSource(prisma: PrismaClient): CalendarSo
             spaceId: query.spaceId,
             archivedAt: null,
             startsAt: { not: null, lt: query.to },
-            OR: [
-              { endsAt: { gt: query.from } },
-              { endsAt: null, startsAt: { gte: query.from } },
-            ],
+            OR: [{ endsAt: { gt: query.from } }, { endsAt: null, startsAt: { gte: query.from } }],
             collection: {
               archivedAt: null,
               ...memberVisibilityFilter(query),
@@ -199,7 +196,12 @@ function createRoutinesCalendarSource(prisma: PrismaClient): CalendarSource {
       const pauses = await lastRoutinePauses(prisma, query.spaceId, owners);
       const entries: CalendarEntry[] = [];
       for (const routine of routines) {
-        const occurrences = calendarOccurrences(routine, query.from, query.to, MAX_ROUTINE_OCCURRENCES);
+        const occurrences = calendarOccurrences(
+          routine,
+          query.from,
+          query.to,
+          MAX_ROUTINE_OCCURRENCES,
+        );
         for (const occ of occurrences) {
           // Due while its owner had or has them all paused, it never runs.
           if (inRoutinePause(pauses.get(routine.userId), occ.startsAt)) continue;
@@ -365,6 +367,21 @@ export async function listWorkspaceCalendarRange(
   });
 }
 
+/** 달력 모음을 찾거나 만든다. 겹쳐 만들 때의 복구가 트랜잭션 안에서는 되지 않으니 밖에서 부른다. */
+export const ensureCalendarCollection = (
+  prisma: PrismaClient,
+  actor: CollectionActor,
+  memberUserId: string | null,
+) =>
+  ensureSystemCollection(prisma, actor, {
+    kind: CALENDAR_COLLECTION_KIND,
+    name: "Calendar",
+    icon: "calendar",
+    memberUserId,
+    fields: DEFAULT_CALENDAR_FIELDS,
+    views: DEFAULT_CALENDAR_VIEWS,
+  });
+
 export async function createWorkspaceCalendarEntry(
   prisma: PrismaClient,
   actor: CollectionActor,
@@ -377,14 +394,8 @@ export async function createWorkspaceCalendarEntry(
     throw new ClientError("BAD_REQUEST", "End time must be after start time");
   }
 
-  const calendarCollection = await ensureSystemCollection(prisma, actor, {
-    kind: CALENDAR_COLLECTION_KIND,
-    name: "Calendar",
-    icon: "calendar",
-    memberUserId: options?.memberUserId ?? (actor.privateWritesOnly ? actor.userId : null),
-    fields: DEFAULT_CALENDAR_FIELDS,
-    views: DEFAULT_CALENDAR_VIEWS,
-  });
+  const memberUserId = options?.memberUserId ?? (actor.privateWritesOnly ? actor.userId : null);
+  const calendarCollection = await ensureCalendarCollection(prisma, actor, memberUserId);
 
   const values: Record<string, unknown> = {
     title: input.title,

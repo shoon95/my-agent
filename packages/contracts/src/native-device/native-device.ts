@@ -10,6 +10,7 @@ import {
   CalendarResults,
   NATIVE_CALENDAR_WINDOW_MS,
 } from "../personal-calendar/personal-calendar.js";
+import { ClockActions, ClockOperation, ClockResults } from "../personal-clock/personal-clock.js";
 import {
   ContactsActions,
   ContactsOperation,
@@ -23,7 +24,7 @@ import {
 import { MailActions, MailOperation, MailResults } from "../personal-mail/personal-mail.js";
 import { NotesActions, NotesOperation, NotesResults } from "../personal-notes/personal-notes.js";
 
-type NativeDeviceApp = "notes" | "messages" | "contacts" | "mail" | "location";
+export type NativeDeviceApp = "notes" | "messages" | "contacts" | "mail" | "location" | "clock";
 
 /** One request a bot sends to the owner's own device, whichever app answers it. */
 export const NativeDeviceOperation = z.discriminatedUnion("action", [
@@ -33,6 +34,7 @@ export const NativeDeviceOperation = z.discriminatedUnion("action", [
   ...ContactsOperation.options,
   ...MailOperation.options,
   ...LocationOperation.options,
+  ...ClockOperation.options,
 ]);
 export type NativeDeviceOperation = z.infer<typeof NativeDeviceOperation>;
 
@@ -43,6 +45,7 @@ export const NativeDeviceResults = {
   ...ContactsResults,
   ...MailResults,
   ...LocationResults,
+  ...ClockResults,
 };
 
 export function isCalendarOperation(
@@ -51,13 +54,18 @@ export function isCalendarOperation(
   return Object.hasOwn(CalendarActions, operation.action);
 }
 
+export function isClockOperation(operation: NativeDeviceOperation): operation is ClockOperation {
+  return Object.hasOwn(ClockActions, operation.action);
+}
+
 /** The app beyond the calendar that must answer this operation, if any. */
-export function nativeDeviceApp(operation: NativeDeviceOperation): NativeDeviceApp | undefined {
+export function nativeDeviceApp(operation: { action: string }): NativeDeviceApp | undefined {
   if (Object.hasOwn(NotesActions, operation.action)) return "notes";
   if (Object.hasOwn(MacMessagesActions, operation.action)) return "messages";
   if (Object.hasOwn(ContactsActions, operation.action)) return "contacts";
   if (Object.hasOwn(MailActions, operation.action)) return "mail";
   if (Object.hasOwn(LocationActions, operation.action)) return "location";
+  if (Object.hasOwn(ClockActions, operation.action)) return "clock";
   return undefined;
 }
 

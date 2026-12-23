@@ -127,6 +127,8 @@ export const threadsRpc = {
           botId: Id.nullable(),
           messageId: Id.nullable(),
           botName: z.string(),
+          /** 보관한 봇이다. 대화를 읽고 지울 수만 있다. */
+          botArchived: z.boolean().optional(),
           temporaryUntil: z.iso.datetime(),
         }),
       ),
