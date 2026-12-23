@@ -1,5 +1,5 @@
 import type { MatchRequest, PersonConnection, PersonMatch } from "@rakazo/contracts";
-import { errorCode, localDateKey, requestedDays, sharedStarts, wallClock } from "@rakazo/core";
+import { errorCode, LAST_MATCH_DAY_AHEAD, localDateKey, roomToMeet, wallClock } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { accountRpcQuery, queryClient, useSave } from "../../lib/query/query";
@@ -17,13 +17,8 @@ import {
 
 /** 한 번에 부탁하는 가장 적은 날. 2로 올리면 하루는 고를 수 없다. */
 const FEWEST_DAYS: number = 1;
-/**
- * 찾는 시간이 약속 길이의 이 배보다 적으면, 받은 사람이 그때의 일정을 절반 넘게 짐작할 수 있어 먼저 알리고
- * 묻는다. 날을 늘려도 정한 시간이 짧으면 똑같이 드러나서 날의 수로 가르지 않는다. 재어서 정한 값이다.
- */
-const TELLING_TIMES = 20;
-/** 서버는 오늘부터 30일 뒤까지, 한 번에 14일까지 받는다. */
-const [MOST_DAYS, LAST_DAY_AHEAD] = [14, 30];
+/** 서버는 한 번에 14일까지 받는다. */
+const MOST_DAYS = 14;
 const LENGTHS = [30, 60, 90, 120];
 /** "1시간 30분" */
 const lengthText = (minutes: number) =>
@@ -449,7 +444,7 @@ export function useMatchRequest({
   // 자정이 지나 첫날이 어제가 됐으면 오늘로 옮긴다.
   const fromDay = [draft.fromDay, today].sort()[1]!;
   const ahead = (Date.parse(fromDay) - Date.parse(today)) / DAY_MS;
-  const most = Math.min(MOST_DAYS, LAST_DAY_AHEAD + 1 - ahead);
+  const most = Math.min(MOST_DAYS, LAST_MATCH_DAY_AHEAD + 1 - ahead);
   const days = Math.min(draft.days, most);
   const name = person ? shownName(person) : "";
   const zone = deviceTimeZone();
@@ -464,8 +459,8 @@ export function useMatchRequest({
       if (saved && hours && draftKey("", saved) !== draftKey("", hours))
         throw stopped("HOURS_CHANGED");
       // 묻고 읽는 사이에도 오늘의 남은 시각은 줄어든다.
-      const left = startsAfter(new Date());
-      if (!left) throw stopped("NOTHING");
+      const left = roomAfter(new Date());
+      if (left === "none") throw stopped("NOTHING");
       if (tellingOf(left) && !told) throw stopped("TELLING");
       return send("people/requestMatch", input);
     },
@@ -476,20 +471,13 @@ export function useMatchRequest({
       report({ phone, onClose }, error, "request");
     },
   });
-  /** 이 부탁으로 보일 수 있는 시작 시각의 수. 서버와 같은 계산이고, 내 달력만 비었다고 본다. */
-  const startsAfter = (now: Date) => {
-    if (!hours) return 0;
-    const zoneDays = requestedDays(fromDay, days, hours.timeZone);
-    const people = [{ hours, busy: [] }];
-    return sharedStarts({ days: zoneDays, minutes: draft.minutes, now, people }).flat().length;
-  };
+  const roomAfter = (now: Date) =>
+    hours ? roomToMeet({ fromDay, days, minutes: draft.minutes }, hours, now) : "none";
   const minute = now.slice(0, 16);
-  const starts = useMemo(
-    () => startsAfter(new Date()),
-    [hours, fromDay, days, draft.minutes, minute],
-  );
-  const tellingOf = (starts: number) =>
-    starts > 0 && starts * 30 < TELLING_TIMES * draft.minutes
+  const room = useMemo(() => roomAfter(new Date()), [hours, fromDay, days, draft.minutes, minute]);
+  /** 받은 사람이 그때의 일정을 짐작할 수 있으면 먼저 알리고 묻는다. */
+  const tellingOf = (left: typeof room) =>
+    left === "few"
       ? `찾는 시간이 적어서 ${name} 님이 그때 내 일정을 절반 넘게 짐작할 수 있어요. 날을 넉넉히 늘리면 대개 덜 드러나요.`
       : "";
   // 끝나지 않은 부탁이 있으면 서버가 새 부탁을 받지 않는다.
@@ -516,7 +504,7 @@ export function useMatchRequest({
         key: "from",
         label: "첫날",
         value: fromDay,
-        choices: Array.from({ length: LAST_DAY_AHEAD + 2 - FEWEST_DAYS }, (_, after) => {
+        choices: Array.from({ length: LAST_MATCH_DAY_AHEAD + 2 - FEWEST_DAYS }, (_, after) => {
           const key = daysAfter(today, after);
           return { key, label: `${["오늘 ", "내일 "][after] ?? ""}${dayText(key)}` };
         }),
@@ -546,13 +534,13 @@ export function useMatchRequest({
         : ""
     }`,
     shows: `부탁하면 ${name} 님에게 내 달력의 빈 시간이 몇 개 보여요. 일정의 제목과 내용은 보이지 않지만, 달력이 거의 차 있으면 언제 바쁜지 대부분 짐작할 수 있어요.`,
-    telling: tellingOf(starts),
+    telling: tellingOf(room),
     /** 찾을 시각이 하나도 없는 까닭. 부탁하면 하루 횟수만 줄어서 단추를 끈다. */
-    nothing: starts ? "" : NOTHING,
+    nothing: room === "none" ? NOTHING : "",
     notes: `이틀 안에 이 사람의 부탁을 거절했다면, 지금 부탁할 때 상대가 거절한 것을 알 수 있어요.\n${LIMITS}`,
     submit: () => {
       const input = { id: person!.id, fromDay, days, minutes: draft.minutes } as MatchRequest;
-      const telling = tellingOf(startsAfter(new Date()));
+      const telling = tellingOf(roomAfter(new Date()));
       const run = () => act.run({ ...input, told: telling !== "" });
       if (!telling) return run();
       question({ title: "이대로 부탁할까요?", body: telling, action: "부탁하기" }, run);

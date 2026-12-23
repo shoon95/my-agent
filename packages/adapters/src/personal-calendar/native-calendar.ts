@@ -69,13 +69,9 @@ export function nativeCalendarScope({ spaceId, userId, sessionId }: Session) {
     .digest("hex")}`;
 }
 
-/** One-to-one chats in a shared Space are readable by other members. */
 function privateDeviceRun(userId: string): Prisma.RunWhereInput {
   return {
-    userId,
-    status: "running",
-    leaseOwner: { not: null },
-    leaseExpiresAt: { gt: new Date() },
+    ...ownPrivateRun(userId),
     OR: [
       { trigger: "user", thread: { botId: { not: null } } },
       {
@@ -87,6 +83,16 @@ function privateDeviceRun(userId: string): Prisma.RunWhereInput {
         },
       },
     ],
+  };
+}
+
+/** One-to-one chats in a shared Space are readable by other members. */
+export function ownPrivateRun(userId: string): Prisma.RunWhereInput {
+  return {
+    userId,
+    status: "running",
+    leaseOwner: { not: null },
+    leaseExpiresAt: { gt: new Date() },
     routineId: null,
     delegatedFromRunId: null,
     thread: {

@@ -30,6 +30,7 @@ import {
   GET_TEAM_CHAT_MESSAGE_LINK,
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import {
   agentConnectionTools,
@@ -306,6 +307,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputerScreen?: boolean;
   /** One of their paired phones lets bots read its app usage. */
   macApps?: boolean;
+  /** The owner has a connected person to ask, in a chat only they can read (see sharedTimeAvailable). */
+  sharedTime?: boolean;
   phoneAppUsage?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
@@ -322,6 +325,11 @@ export function selectBuiltinToolsForRun(options: {
   );
   // The owner's own chat, outside any group or chat app: only the owner reads what the bot writes.
   const ownChatRun = ownerStartedRun && !options.groupId && !options.messagingChannelRun;
+  // A turn the owner wrote in the app, where they can answer a card.
+  const ownWrittenTurn =
+    ownChatRun &&
+    (options.trigger === "user" || options.trigger === "follow_up") &&
+    !options.voiceCall;
   // Claiming is offered only in the owner's own chat, so once the bot claims an address there it
   // can read the mail that follows, such as a sign-up code, in the same run.
   const emailClaimOffered =
@@ -416,11 +424,8 @@ export function selectBuiltinToolsForRun(options: {
       (options.userComputer || tool.name !== "user_computer_shell") &&
       (options.userComputer || options.userComputerScreen || tool.name !== "user_computer_list") &&
       (options.userComputerScreen || !USER_COMPUTER_SCREEN_TOOLS.has(tool.name)) &&
-      ((options.macApps &&
-        ownChatRun &&
-        (options.trigger === "user" || options.trigger === "follow_up") &&
-        !options.voiceCall) ||
-        !MAC_APP_NAMES.has(tool.name)) &&
+      ((options.macApps && ownWrittenTurn) || !MAC_APP_NAMES.has(tool.name)) &&
+      ((options.sharedTime && ownWrittenTurn) || tool.name !== REQUEST_SHARED_TIME) &&
       (options.phoneAppUsage || tool.name !== PHONE_APP_USAGE_TOOL) &&
       (options.routineItemsEnabled || tool.name !== ROUTINE_ITEMS_TOOL) &&
       ((options.phoneCallsEnabled && ownChatRun && !options.voiceCall) ||

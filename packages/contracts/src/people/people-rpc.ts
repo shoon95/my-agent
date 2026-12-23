@@ -62,7 +62,7 @@ const PersonMatchSchema = z.object({
 });
 export type PersonMatch = z.infer<typeof PersonMatchSchema>;
 
-const MatchRequest = z.object({
+export const MatchRequest = z.object({
   /** 연결의 번호. */
   id: Id,
   fromDay: z.iso.date(),

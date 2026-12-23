@@ -16,6 +16,8 @@ import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
 import { shownRecalledMemory } from "../../memory/recalled-memory.js";
+import { sharedTimeCallArgs } from "../../people/shared-time.js";
+import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js";
 import { firstRoutineOfferOpen } from "../../routines/first-routine-offer.js";
 import { FIRST_ROUTINE_OFFER_NOTE } from "../../routines/first-routine-offer.prompt.js";
 import { routineItemsPrompt } from "../../routines/items/routine-items.prompt.js";
@@ -431,7 +433,9 @@ export async function buildTurnPrompt(
         approvedEffects.map((effect) =>
           effect.kind === SUGGEST_APPROVAL_RULE
             ? { ...effect, request: approvalRuleCallArgs(effect.request) }
-            : effect,
+            : effect.kind === REQUEST_SHARED_TIME
+              ? { ...effect, request: sharedTimeCallArgs(effect.request) }
+              : effect,
         ),
         (request) => redactSecrets(JSON.stringify(request), runSecrets),
         {

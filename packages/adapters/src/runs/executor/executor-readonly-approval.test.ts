@@ -596,6 +596,7 @@ function fixture({
       updateMany: vi.fn(async () => ({ count: 0 })),
     },
     chatGroup: { findMany: vi.fn(async () => []) },
+    personLinkSide: { findMany: vi.fn(async () => []) },
     botEmailAddress: {
       findUnique: vi.fn(async () => (inbox === true ? { name: "assistant" } : null)),
     },

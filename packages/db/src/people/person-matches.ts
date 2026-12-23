@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import type { MatchRefusal, MatchRequest, PersonMatch } from "@rakazo/contracts";
 import type { CalendarBusy, ClientErrorKind } from "@rakazo/core";
-import { ClientError, pickSlots, requestedDays, sharedStarts, wallClock } from "@rakazo/core";
+import { ClientError, canAskForDays, pickSlots, requestedDays, sharedStarts } from "@rakazo/core";
 import { ensureCalendarCollection } from "../artifacts/calendar.js";
 import { readCalendarBusy } from "../artifacts/calendar-busy.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
@@ -13,7 +13,6 @@ import { changePeople, connectionNotFound, lockLink, soloSpaces } from "./person
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN_FOR_MS = 2 * DAY_MS;
 const KEPT_FOR_MS = 7 * DAY_MS;
-const LAST_DAY_AHEAD = 30;
 /** 최근 24시간. 취소한 것도 센다. */
 const MAX_DAILY_TO_ONE_PERSON = 2;
 const MAX_DAILY = 5;
@@ -82,9 +81,7 @@ export async function requestPersonMatch(
   });
   if (!side) throw connectionNotFound();
   const now = Date.now();
-  const today = Date.parse(wallClock(new Date(now), side.timeZone).slice(0, 10));
-  const daysAhead = (Date.parse(fromDay) - today) / DAY_MS;
-  if (daysAhead < 0 || daysAhead + count - 1 > LAST_DAY_AHEAD)
+  if (!canAskForDays({ fromDay, days: count }, side.timeZone, new Date(now)))
     throw new ClientError("BAD_REQUEST", "Pick days from today through the next 30 days");
   const range = rangeOf(requestedDays(fromDay, count, side.timeZone));
   await readOwnBusy(prisma, side, range, calendarForEveryone);
