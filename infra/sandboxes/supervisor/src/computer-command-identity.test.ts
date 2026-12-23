@@ -7,6 +7,8 @@ import { computerCommandEnv } from "./supervisor-logic.js";
 type ExecOptions = { Cmd: string[]; Env?: string[]; User?: string };
 
 const mock = vi.hoisted(() => ({
+  /** Bytes the last exec read from stdin. */
+  stdin: [] as Buffer[],
   exec: vi.fn(),
   inspect: vi.fn(),
   failWhen: (_options: { Cmd: string[] }): boolean => false,
@@ -23,6 +25,7 @@ import { supervisorApp } from "./index.js";
 
 beforeEach(() => {
   mock.exec.mockReset();
+  mock.stdin = [];
   mock.inspect.mockReset();
   mock.failWhen = () => false;
   mock.inspect.mockResolvedValue({
@@ -37,7 +40,8 @@ beforeEach(() => {
       Duplex.from({
         readable: Readable.from([]),
         writable: new Writable({
-          write(_chunk, _encoding, callback) {
+          write(chunk, _encoding, callback) {
+            mock.stdin.push(chunk);
             callback();
           },
         }),
@@ -237,5 +241,32 @@ describe("computer command identity", () => {
     expect(response.status).toBe(200);
     expect(execs().at(-1)?.Cmd[0]).toBe("python3");
     expectContainerUser();
+  });
+
+  it("writes a raw upload unchanged, and refuses a path outside the workspace", async () => {
+    // Not valid UTF-8, so any text decoding on the way would change it.
+    const bytes = Buffer.from([0, 255, 254, 128, 10]);
+    const put = (path: string) =>
+      supervisorApp.request(
+        `/computers/computer-raw/files?${new URLSearchParams({ path, executable: "1" })}`,
+        {
+          method: "PUT",
+          headers: {
+            authorization: `Bearer ${resolveSupervisorToken(process.env)}`,
+            "content-type": "application/octet-stream",
+            "x-rakazo-bot-id": "bot",
+            "x-rakazo-space-id": "space",
+          },
+          body: bytes,
+        },
+      );
+    expect((await put("보고서 1.pdf")).status).toBe(200);
+    expect(Buffer.concat(mock.stdin)).toEqual(bytes);
+    expect(execs().at(-1)?.Cmd.at(-1)).toMatch(/\/보고서 1\.pdf$/);
+    expect(execs().at(-1)?.Cmd[2]).toContain("0o700");
+    expectContainerUser();
+    const writes = execs().length;
+    expect((await put("../outside")).status).toBe(400);
+    expect(execs()).toHaveLength(writes);
   });
 });

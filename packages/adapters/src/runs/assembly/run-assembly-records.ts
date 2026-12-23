@@ -17,6 +17,7 @@ import {
   effectiveMemoryScope,
   expireRunToolQuestions,
   isPrivateBot,
+  isTemporaryChat,
   loadRunHistoryMessages,
   loadRunTurnState,
   ModelLockedError,
@@ -454,9 +455,11 @@ export async function loadRunRecords(
       : Promise.resolve(null),
     privateMemberOfRun(deps.prisma, run, thread),
   ]);
-  const memberComputer = privateMemberUserId
-    ? await privateChatComputer(deps.prisma, bot, privateMemberUserId)
-    : undefined;
+  // 컴퓨터에 남은 파일은 대화를 지워도 남으므로 임시 대화에는 컴퓨터를 주지 않는다.
+  const memberComputer =
+    privateMemberUserId && !isTemporaryChat(thread)
+      ? await privateChatComputer(deps.prisma, bot, privateMemberUserId)
+      : undefined;
   return {
     privateMemberUserId,
     // A private bot's shared computer is off for every chat; a private chat's run gets its member's own.
@@ -587,9 +590,11 @@ export async function connectRun(
     ),
   );
 
-  const discoveredPromise = deps.connector
-    ? deps.connector.discoverTools(context)
-    : Promise.resolve([]);
+  // 임시 대화의 말은 연결한 앱에 남으므로 그 도구를 찾지도 않는다.
+  const discoveredPromise =
+    deps.connector && !isTemporaryChat(thread)
+      ? deps.connector.discoverTools(context)
+      : Promise.resolve([]);
   // Awaited steps later: if one before it throws, a rejection here would stop the process.
   void bestEffort("tool discovery", discoveredPromise);
   // A connection that cannot be read now leaves the cloud-agent tools out of this turn only.

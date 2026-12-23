@@ -81,7 +81,7 @@ import {
 } from "./networks.js";
 import { publishedScreenUrl } from "./readiness.js";
 import { logRequestFailure } from "./request-failures.js";
-import { limitSupervisorRequestBody, supervisorFileWriteSchema } from "./request-limits.js";
+import { limitSupervisorRequestBody, supervisorFileWrite } from "./request-limits.js";
 import {
   computerScreenBoots,
   computerScreens,
@@ -148,7 +148,8 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-app.get("/health", (c) => c.json({ ok: true, image: COMPUTER_IMAGE }));
+// `rawFiles` tells a worker it can PUT a file's bytes instead of sending base64 JSON.
+app.get("/health", (c) => c.json({ ok: true, image: COMPUTER_IMAGE, rawFiles: true }));
 app.get("/diagnostics/egress", (c) => c.text(computerEgressReport()));
 
 app.use("/computers", limitSupervisorRequestBody);
@@ -873,18 +874,13 @@ app.get("/computers/:id/files", async (c) => {
   }
 });
 
-app.post("/computers/:id/files", async (c) => {
+app.on(["PUT", "POST"], "/computers/:id/files", async (c) => {
   const headers = identityHeaders(c);
-  const body = supervisorFileWriteSchema().parse(await c.req.json());
+  const { path, content, executable } = await supervisorFileWrite(c.req);
   try {
     const { container } = await managedContainer(c.req.param("id"), headers.botId, headers.spaceId);
-    const target = workspaceTarget(normalizeWorkspaceRelative(body.path));
-    await writeContainerFile(
-      container,
-      target,
-      Buffer.from(body.content, "base64"),
-      body.executable,
-    );
+    const target = workspaceTarget(normalizeWorkspaceRelative(path));
+    await writeContainerFile(container, target, content, executable);
     return c.json({ ok: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

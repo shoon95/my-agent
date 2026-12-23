@@ -35,8 +35,11 @@ import {
   CLAUDE_CODE_NOT_INSTALLED_ERROR,
   CLAUDE_CODE_SIGNED_OUT_ERROR,
   checkClaudeCode,
+  checkUnsavedSessions,
   claudeCodeEnv,
   startClaudeCode,
+  UNSAVED_SESSION_FLAG,
+  unsavedSessionEnv,
 } from "./cli.js";
 import type { SavedSession } from "./sessions.js";
 import {
@@ -47,6 +50,7 @@ import {
   takeSession,
   tokenConfigFolder,
   transcriptHashes,
+  unsavedConfigFolder,
   workingFolder,
 } from "./sessions.js";
 
@@ -358,7 +362,10 @@ interface OpenBlock {
 export function streamClaudeCode(
   model: Model<Api>,
   context: TranscriptContext,
-  options: SimpleStreamOptions & { assertAllowed?: () => Promise<void> } = {},
+  options: SimpleStreamOptions & {
+    assertAllowed?: () => Promise<void>;
+    persistSession?: boolean;
+  } = {},
 ): AssistantMessageEventStream {
   const stream = createAssistantMessageEventStream();
   const output: AssistantMessage = {
@@ -371,6 +378,7 @@ export function streamClaudeCode(
     stopReason: "stop",
     timestamp: Date.now(),
   };
+  const unsaved = options.persistSession === false;
   void (async () => {
     let child: ClaudeCodeProcess | undefined;
     let files: string | undefined;
@@ -398,14 +406,17 @@ export function streamClaudeCode(
       // A session only continues the same prompt: a new system prompt, tool list or model starts over.
       const seed = [model.id, system, manifest];
       const messages = frames.map((frame) => frame.message);
-      const resumable = takeSession(
-        transcriptHashes(seed, messages),
-        (index) => frames[index]?.type === "assistant",
-      );
+      const resumable = unsaved
+        ? undefined
+        : takeSession(
+            transcriptHashes(seed, messages),
+            (index) => frames[index]?.type === "assistant",
+          );
       taken = resumable;
       files = await mkdtemp(join(tmpdir(), "rakazo-claude-code-request-"));
       const cwd = workingFolder();
       await checkClaudeCode(cwd, options.signal);
+      if (unsaved) await checkUnsavedSessions(cwd, options.signal);
       const systemFile = join(files, "system.md");
       await writeFile(systemFile, system, { mode: 0o600 });
       const args = [
@@ -430,6 +441,7 @@ export function streamClaudeCode(
         "--max-turns",
         "1",
         "--disable-slash-commands",
+        ...(unsaved ? [UNSAVED_SESSION_FLAG] : []),
       ];
       if (tools.length) {
         const manifestFile = join(files, "tools.json");
@@ -458,8 +470,12 @@ export function streamClaudeCode(
       let tokenConfig: ReturnType<typeof tokenConfigFolder> | undefined;
       const env = claudeCodeEnv(
         process.env,
-        maxTokens ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxTokens) } : {},
+        {
+          ...(maxTokens ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(maxTokens) } : {}),
+          ...(unsaved ? unsavedSessionEnv(requestFiles) : {}),
+        },
         () => {
+          if (unsaved) return unsavedConfigFolder(requestFiles);
           tokenConfig = tokenConfigFolder(requestFiles);
           return tokenConfig.configDir;
         },
@@ -590,6 +606,10 @@ export function streamClaudeCode(
                 throw apiError(undefined, detail, event.api_error_status);
               }
               if (!messageComplete) throw new Error("Claude Code finished without a reply.");
+              if (unsaved) {
+                finish();
+                return;
+              }
               const saving = { id: sessionId, configDir, cwd };
               const resumeAt =
                 replyId &&
@@ -800,6 +820,8 @@ export function streamClaudeCode(
       options.signal?.removeEventListener("abort", stop);
       // One turn is all Rakazo asks for: the CLI is done once the reply is complete.
       child?.stop();
+      // 아직 쓰는 중이면 지운 폴더에 파일이 다시 생길 수 있다.
+      if (unsaved) await child?.exitCode();
       if (place) {
         for (const id of launched) if (id !== saved) forgetSessionFiles({ id, ...place });
       }

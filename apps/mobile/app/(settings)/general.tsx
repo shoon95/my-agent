@@ -15,6 +15,7 @@ import { Alert, AppState, Platform, Text, View } from "react-native";
 import { AvatarPackPicker } from "../../components/bots/avatar-pack-picker";
 import { supportsComposerHardwareEnter } from "../../components/composer/composer-keyboard";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
+import { AppLockSettings } from "../../components/settings/app-lock-settings";
 import {
   SettingsGroup,
   SettingsLabel,
@@ -373,6 +374,8 @@ export default function General() {
         ) : null}
         <SettingsSwitch label={t`Haptics`} value={hapticsEnabled} onChange={updateHaptics} />
       </SettingsGroup>
+
+      <AppLockSettings />
 
       {Platform.OS === "android" ? (
         <SettingsGroup accessibilityLabel={t`Notifications`} label={t`Notifications`}>

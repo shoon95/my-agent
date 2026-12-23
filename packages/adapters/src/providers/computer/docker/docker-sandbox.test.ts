@@ -391,6 +391,62 @@ describe("Docker sandbox", () => {
     });
   });
 
+  describe("writing a file", () => {
+    const computer = { id: "computer", botId: "bot", kind: "docker", providerRef: "r" } as const;
+    const file = { path: "보고서 1.pdf", content: new Uint8Array([0, 255, 254]), executable: true };
+    const write = (fetchMock: ReturnType<typeof vi.fn>) => {
+      vi.stubGlobal("fetch", fetchMock);
+      return new DockerSandboxProvider("http://supervisor.test", "test-token").writeFile(
+        computer,
+        file,
+        context,
+      );
+    };
+
+    /** A supervisor that says whether it takes raw files, and answers a write with `status`. */
+    const supervisor = (health: object, status = 200) =>
+      vi.fn(async (url: string, _init: RequestInit) =>
+        url.endsWith("/health") ? Response.json(health) : new Response("{}", { status }),
+      );
+
+    it("sends the bytes raw, without a base64 copy", async () => {
+      const fetchMock = supervisor({ ok: true, rawFiles: true });
+      await write(fetchMock);
+      const [url, init] = fetchMock.mock.lastCall!;
+      expect(Object.fromEntries(new URL(url).searchParams)).toEqual({
+        path: file.path,
+        executable: "1",
+      });
+      expect(init.method).toBe("PUT");
+      expect(init.body).toBe(file.content);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    // A PUT it cannot read makes it drop the connection, and with it the next file of the message.
+    it("sends an older supervisor only base64 JSON", async () => {
+      const fetchMock = supervisor({ ok: true });
+      await write(fetchMock);
+      expect(fetchMock.mock.calls.map(([, init]) => init.method ?? "GET")).toEqual(["GET", "POST"]);
+      expect(JSON.parse(String(fetchMock.mock.lastCall![1].body))).toEqual({
+        path: file.path,
+        content: "AP/+",
+        executable: true,
+      });
+    });
+
+    it("does not take a failing supervisor for an older one", async () => {
+      const fetchMock = vi.fn(async () => Response.json({ error: "starting" }, { status: 503 }));
+      await expect(write(fetchMock)).rejects.toThrow("sandbox file write failed: 503");
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("reports a refused file without trying it another way", async () => {
+      const fetchMock = supervisor({ ok: true, rawFiles: true }, 413);
+      await expect(write(fetchMock)).rejects.toThrow("sandbox file write failed: 413");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe("while the supervisor cannot be reached", () => {
     const computer = {
       id: "computer",

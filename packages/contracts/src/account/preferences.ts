@@ -13,18 +13,35 @@ export const ChatPreferencesPatchSchema = z.strictObject({
 });
 export type ChatPreferencesPatch = z.infer<typeof ChatPreferencesPatchSchema>;
 
+const MinuteOfDaySchema = z.number().int().min(0).max(1439);
+
+/**
+ * When pushes wait, in minutes after midnight in the account's time zone. An end before the start
+ * is the next day.
+ */
+const QuietHoursSchema = z
+  .strictObject({ start: MinuteOfDaySchema, end: MinuteOfDaySchema })
+  .refine(({ start, end }) => start !== end, { message: "Quiet hours need a different end" });
+export type QuietHours = z.infer<typeof QuietHoursSchema>;
+
+/** Quiet hours with the zone to read them in, for a phone that decides on its own. */
+export const ZonedQuietHoursSchema = QuietHoursSchema.safeExtend({ timezone: z.string() });
+
 export const AccountChatPreferencesSchema = ChatPreferencesSchema.extend({
   unifiedInbox: z.boolean().optional(),
   // Older servers omit this field, so clients can hide the unsupported switch.
   notificationSounds: z.boolean().optional(),
   // Account-only, like the sound switch: a bot never turns off the link prompt for its owner.
   openLinksWithoutPrompt: z.boolean().optional(),
+  // Null when off. Older servers omit it, as they do the sound switch.
+  quietHours: QuietHoursSchema.nullable().optional(),
 });
 
 export const AccountChatPreferencesPatchSchema = ChatPreferencesPatchSchema.extend({
   unifiedInbox: z.boolean().optional(),
   notificationSounds: z.boolean().optional(),
   openLinksWithoutPrompt: z.boolean().optional(),
+  quietHours: QuietHoursSchema.nullable().optional(),
 });
 export type AccountChatPreferencesPatch = z.infer<typeof AccountChatPreferencesPatchSchema>;
 

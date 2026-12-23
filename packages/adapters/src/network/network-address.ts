@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import dns from "node:dns";
 import type { LookupFunction } from "node:net";
 import { recordSecurityEvent } from "@rakazo/db";
+import { getLogContext, OMIT_CONTENT } from "@rakazo/logging";
 
 export type ResolvedAddress = { address: string; family: number };
 export type ResolveHostname = (hostname: string) => Promise<ResolvedAddress[]>;
@@ -120,7 +121,11 @@ export function egressRefused(hostname: string, error: unknown): Error {
   const refusal = error instanceof Error ? error : new Error(String(error));
   void recordSecurityEvent({
     type: "egress.refused",
-    metadata: { host: hostname.slice(0, 253), reason: refusal.message },
+    metadata: {
+      // 임시 대화에 나온 주소는 대화와 함께 지워져야 하는데 이 기록은 남으므로 까닭만 적는다.
+      ...(getLogContext()[OMIT_CONTENT] ? {} : { host: hostname.slice(0, 253) }),
+      reason: refusal.message,
+    },
   });
   refusedEgress.add(refusal);
   return refusal;

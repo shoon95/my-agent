@@ -4,7 +4,6 @@ import { APP_USAGE_TODAY, USER_DEVICE_PAIR_PATH } from "@rakazo/contracts";
 import { newClientId } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
 import * as z from "zod";
 import {
   clearStoredValue,
@@ -18,6 +17,7 @@ import {
 import { registerSessionDiskCache } from "../api/session";
 import type { SaveSend } from "../query/query";
 import { hasUsageAccess } from "./app-usage";
+import { phoneName } from "./phone-name";
 
 const STORAGE_KEY = "rakazo.paired_phone";
 
@@ -117,11 +117,6 @@ async function forget(old: PhoneCredential) {
 
 function newPairingKey() {
   return `${newClientId()}${newClientId()}`.replaceAll("-", "");
-}
-
-function phoneName() {
-  const model = (Platform.constants as { Model?: unknown }).Model;
-  return (typeof model === "string" && model.trim() ? model.trim() : "Phone").slice(0, 128);
 }
 
 async function pairThisPhone(retried = false): Promise<PhoneCredential> {

@@ -49,6 +49,7 @@
     "./space-sharing": "./src/space-sharing.ts",
     "./user-error": "./src/user-error.ts",
     "./vault": "./src/vault.ts",
+    "./watch-price": "./src/products/watch-price.ts",
     "./workspace-apps": "./src/workspace-apps.ts",
     "./locales/*": "./locales/*"
   },
