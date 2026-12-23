@@ -45,6 +45,7 @@ import { CallKeyboardFrame } from "../components/calls/call-keyboard-frame";
 import { IncomingCall } from "../components/calls/IncomingCall";
 import { VoicePlayerBar } from "../components/calls/voice-player-bar";
 import { ComputerUpdateProgress } from "../components/computers/computer-update-progress";
+import { AppLockGate } from "../components/lock/app-lock-gate";
 import { CodeCopyButton } from "../components/messages/code-copy-button";
 import { MermaidDiagram } from "../components/messages/mermaid-diagram";
 import { MessageMenuHost } from "../components/messages/message-action-menu";
@@ -101,6 +102,7 @@ import {
   loadInboxWidth,
   useSplitView,
 } from "../lib/layout/split-view";
+import { loadAppLock } from "../lib/lock/app-lock";
 import { loadLinkFavicon } from "../lib/messages/link-favicons";
 import { OpenPageContext } from "../lib/messages/message-mentions";
 import { loadHapticsPreference } from "../lib/native/haptics";
@@ -528,6 +530,7 @@ function LayoutContent() {
             trackMobileStartup("inbox", loadInboxWidth()),
           ]).catch(() => undefined),
           trackMobileStartup("language", bootstrapI18n()).catch(() => undefined),
+          loadAppLock(),
         ]),
       )
       .then(() => {
@@ -712,6 +715,7 @@ function LayoutContent() {
                       <Stack.Screen name="artifact" options={{ title: t`Artifact` }} />
                       <Stack.Screen name="pages" options={glassHeaderOptions(t`Pages`)} />
                       <Stack.Screen name="shared-pages" />
+                      <Stack.Screen name="pending-approvals/index" />
                       <Stack.Screen name="page-review" options={glassHeaderOptions(t`Page`)} />
                       <Stack.Screen
                         name="page"
@@ -792,10 +796,18 @@ function LayoutContent() {
                         })}
                       />
                       <Stack.Screen name="routines" options={glassHeaderOptions(t`Routines`)} />
+                      <Stack.Screen
+                        name="routines-unused"
+                        options={glassHeaderOptions(t`Clean up routines`)}
+                      />
                       <Stack.Screen name="routine" options={glassHeaderOptions(t`Routine`)} />
                       <Stack.Screen
                         name="routine-runs"
                         options={glassHeaderOptions(t`Run history`)}
+                      />
+                      <Stack.Screen
+                        name="face-to-face/index"
+                        options={{ orientation: "portrait" }}
                       />
                       <Stack.Screen name="mail/index" options={glassHeaderOptions(t`Mail`)} />
                       <Stack.Screen
@@ -837,7 +849,9 @@ function LayoutContent() {
               <ComputerUpdateProgress />
               <MessageMenuHost />
               <MessageActionSheetHost />
-              <IncomingCall />
+              <AppLockGate>
+                <IncomingCall />
+              </AppLockGate>
             </ThemeProvider>
           </ChatContentProviders>
         ) : (

@@ -116,6 +116,7 @@ import { billingProviders } from "./billing/provider.js";
 import { migratedSeatPool, startSeatWorker } from "./billing/seat-count.js";
 import { mountBotAccess, prepareMcpAuthorization } from "./bot-access/public-api-routes.js";
 import { mountBotAvatarFiles } from "./bots/bot-avatar-file.js";
+import { createInterpreter } from "./calls/interpreter.js";
 import { createSpeechSummarizer } from "./calls/speech-summary.js";
 import { mountVoiceHttpRoutes } from "./calls/voice.js";
 import { startHomeCleanup } from "./computers/home-cleanup.js";
@@ -685,6 +686,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       offline: meetingProvider?.describe().capabilities.offline === true,
       billingEnabled: modelCreditsEnabled,
     }),
+    interpreter: createInterpreter({ prisma, secrets, executor, modelCreditsEnabled }),
     speechSummary:
       env.voiceSummaryMinChars === undefined
         ? undefined

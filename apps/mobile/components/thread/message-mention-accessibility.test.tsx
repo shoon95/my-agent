@@ -96,6 +96,7 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
   return (
     <MessageBubble
       botId="bot-1"
+      approvalTarget={{ botId: "bot-1" }}
       bots={[]}
       showBotSenderName={false}
       canAnswer={false}

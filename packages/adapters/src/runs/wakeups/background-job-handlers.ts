@@ -24,7 +24,7 @@ import {
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { runAsSystem, runAsTenant, SpacePausedError, spacePaused } from "@rakazo/db";
 import { enrichLogContext, getLogger } from "@rakazo/logging";
-import { expireApprovalCard } from "../../approvals/approval-expiry.js";
+import { expireApprovalCard, notifyMissedApproval } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
 import { settleCallRequest } from "../../calls/call-request.js";
 import type {
@@ -67,6 +67,7 @@ import { settleInboundMessage } from "../../messaging/intake/settle-inbound.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { TeamChat } from "../../messaging/team-chat/team-chat.js";
 import type { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { sendHeldPushes } from "../../notifications/quiet-hours.js";
 import { pollPurchase } from "../../payments/purchase-poll.js";
 import type { PhoneCallService } from "../../phone-calls/phone-call-service.js";
 import { compactHistory } from "../../runtime/context/history-compaction.js";
@@ -441,6 +442,9 @@ export function createBackgroundJobHandlers(deps: {
     "approval.expire": spaceWork(run, async (payload) => {
       await expireApprovalCard(deps, payload);
     }),
+    "approval.missed": spaceWork(run, async (payload) => {
+      await notifyMissedApproval(deps, payload);
+    }),
     // A settlement, never new work, so a paused Space does not hold it.
     "device.invocation-expire": asOwner(
       ({ invocationId }: { invocationId: string }) =>
@@ -520,6 +524,10 @@ export function createBackgroundJobHandlers(deps: {
     // A receipt belongs to a device's push token, not to a Space.
     "push.receipt": async (payload) => {
       await runAsSystem("check a push receipt", () => deps.notifications?.checkReceipt(payload));
+    },
+    // So do one person's quiet hours, across all their Spaces.
+    "quiet-hours.end": async ({ userId }) => {
+      await runAsSystem("end a person's quiet hours", () => sendHeldPushes(deps, userId));
     },
     // The mail belongs to an account, not to a Space.
     "email.lifecycle": async (payload) => {

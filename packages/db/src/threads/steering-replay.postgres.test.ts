@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { APPROVAL_REDO_NONCE_PREFIX } from "@rakazo/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb } from "../database/client.js";
@@ -621,6 +622,26 @@ describePostgres("steering after a run ends without completing (PostgreSQL)", ()
       sourceMessageId: partnerSend.messageId,
     });
     expect(continuation.task.userId).toBe(partnerId);
+  });
+
+  it("leaves a message sent while an expired approval is asked for again for a run of its own", async () => {
+    await system.steeringMessage.deleteMany({ where: { botId, runId: null } });
+    const { run } = await runSteeredByMessage("running");
+    await system.steeringMessage.deleteMany({ where: { runId: run.id } });
+    const source = await createThreadMessage(system, {
+      threadId,
+      role: "user",
+      blocks: [{ kind: "text", text: "Do it again" }],
+      clientNonce: `${APPROVAL_REDO_NONCE_PREFIX}${randomUUID()}`,
+    });
+    // A retry's run has no nonce of its own: only its source message says what it is.
+    await system.run.update({ where: { id: run.id }, data: { sourceMessageId: source.id } });
+
+    const { messageId } = await sendAs(userId, `What is on today? ${randomUUID()}`);
+    const waiting = await system.steeringMessage.findFirstOrThrow({ where: { messageId } });
+    expect(waiting.runId).toBeNull();
+    const lease = { threadId, botId, runId: run.id, leaseOwner: "worker-1", leaseFence: 1 };
+    expect(await asOwner(() => claimSteering(prisma, { ...lease, seenIds: [] }))).toEqual([]);
   });
 
   it("continues each sender's pending messages in a run of their own", async () => {

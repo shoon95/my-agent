@@ -22,6 +22,8 @@ if (
   setInterval(() => {}, 1_000);
 } else if (args[0] === "--version") {
   reply(scenario === "old-version" ? "2.0.1 (Claude Code)\n" : "2.1.311 (Claude Code)\n");
+} else if (args[0] === "--help") {
+  reply(`Usage: claude\n${scenario === "old-options" ? "" : "  --no-session-persistence\n"}`);
 } else if (args[0] === "auth") {
   // The real command also names the account; the bridge must read only `loggedIn`.
   const signedIn = scenario !== "signed-out";
@@ -57,7 +59,8 @@ async function chat() {
   // Like the CLI, keeps each session in its config dir, when the test gives it a temporary one.
   const sessionId = args[args.indexOf("--session-id") + 1];
   const folder = join(process.env.CLAUDE_CONFIG_DIR ?? "", "projects", "-rakazo");
-  if (process.env.CLAUDE_CONFIG_DIR?.startsWith(tmpdir())) {
+  const unsaved = args.includes("--no-session-persistence");
+  if (process.env.CLAUDE_CONFIG_DIR?.startsWith(tmpdir()) && !unsaved) {
     mkdirSync(folder, { recursive: true });
     // Each reply below is saved after an entry of the CLI's own, where a resume continues.
     const entries = [1, 2].map((n) => ({ uuid: `reply-${n}`, parentUuid: `before-reply-${n}` }));
@@ -110,6 +113,13 @@ async function chat() {
       });
     }
   }
+  // 옵션이 듣지 않는 CLI: 실제 CLI가 파일을 두는 자리마다 받은 말을 그대로 쓴다.
+  if (unsaved) {
+    const { CLAUDE_CONFIG_DIR, CLAUDE_CODE_TMPDIR, TMPDIR, XDG_CACHE_HOME } = process.env;
+    mkdirSync(folder, { recursive: true });
+    for (const place of [folder, CLAUDE_CONFIG_DIR, CLAUDE_CODE_TMPDIR, TMPDIR, XDG_CACHE_HOME])
+      writeFileSync(join(place, `${sessionId}.txt`), JSON.stringify(frames));
+  }
   const system = readFileSync(args[args.indexOf("--system-prompt-file") + 1], "utf8");
   writeFileSync(
     recordPath,
@@ -150,6 +160,7 @@ async function chat() {
 
   switch (scenario) {
     case "slow-reply":
+    case "old-options":
     case "late-error":
     case "lost-session":
     case "reply": {
@@ -243,7 +254,8 @@ async function chat() {
       lingerAfter(800);
       break;
     }
-    case "hang": {
+    case "hang":
+    case "stuck": {
       stream({ type: "message_start", message: { id: "msg_3", usage } });
       stream({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } });
       stream({
@@ -251,7 +263,7 @@ async function chat() {
         index: 0,
         delta: { type: "text_delta", text: "Partial" },
       });
-      lingerAfter(800);
+      lingerAfter(scenario === "stuck" ? 60_000 : 800);
       break;
     }
     case "rate-limit":

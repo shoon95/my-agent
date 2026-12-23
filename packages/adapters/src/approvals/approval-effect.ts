@@ -1,7 +1,12 @@
 import type { AgentToolExecutionResult } from "@rakazo/adapter-kit";
 import { ModelOutputError } from "@rakazo/adapter-kit";
 import { FLEET_WRITE_TOOL_NAMES } from "@rakazo/contracts";
-import { APPROVED_ACTION_NOT_RUN_ERROR } from "@rakazo/core";
+import type { resolveActionApprovalForTools } from "@rakazo/core";
+import {
+  APPROVED_ACTION_NOT_RUN_ERROR,
+  approvalRuleLabel,
+  decisiveActionApprovalRules,
+} from "@rakazo/core";
 import { APPROVAL_EXPIRED_RESULT } from "@rakazo/db";
 import { argumentGiven } from "../bots/update-bot-patch.js";
 
@@ -427,6 +432,22 @@ export function terminatingReplyText(result: {
 
 export function isApprovalPausedResult(result: unknown): result is ApprovalPausedToolResult {
   return isToolPauseResult(result);
+}
+
+/** Which saved rules blocked a call, for its refusal. */
+export function blockingRuleSuffix(
+  resolved: ReturnType<typeof resolveActionApprovalForTools>,
+): string {
+  const labels = decisiveActionApprovalRules(resolved).map((rule) => {
+    const value = rule.matchValue.trim().replace(/\s+/g, " ");
+    return JSON.stringify(
+      approvalRuleLabel(
+        rule.matchKind === "connection_tool" ? rule : { ...rule, matchValue: value },
+      ),
+    );
+  });
+  if (labels.length === 0) return "";
+  return ` by the saved ${labels.length === 1 ? "rule" : "rules"} ${labels.join(", ")}`;
 }
 
 export const DENIED_ACTION_ERROR =

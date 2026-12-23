@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
+import com.rakazo.screencover.RakazoScreenCoverModule
 import org.json.JSONObject
 
 internal enum class PushDisposition { EXPO, DROP, POST }
@@ -161,7 +162,9 @@ internal object SenderPush {
     )
   }
 
+  /** 앱 잠금이 덮고 있으면 앱이 떠 있어도 답이 보이지 않으므로 앞에 있지 않은 것으로 본다. */
   private fun inForeground(): Boolean {
+    if (RakazoScreenCoverModule.covered) return false
     val process = ActivityManager.RunningAppProcessInfo()
     ActivityManager.getMyMemoryState(process)
     return process.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND

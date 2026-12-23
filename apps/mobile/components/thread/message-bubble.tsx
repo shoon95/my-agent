@@ -21,6 +21,7 @@ import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { openMobileArtifact } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
 import { attachmentGroups } from "../../lib/messages/attachment-groups";
 import { isInlineImageBlock } from "../../lib/messages/inline-image";
 import { UserMentionsContext, userMentionTargets } from "../../lib/messages/message-mentions";
@@ -39,7 +40,9 @@ import { botDisplayName, speakerColorFor } from "../../lib/thread/thread-message
 import { AppConnectCard } from "../cards/AppConnectCard";
 import { AskActions } from "../cards/AskActions";
 import { AskTitle } from "../cards/AskTitle";
+import { ApprovalRedo } from "../cards/approval-redo";
 import { AskReceiptView } from "../cards/ask-receipt";
+import { AskSensitive } from "../cards/ask-sensitive";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
@@ -152,8 +155,9 @@ export function hasSenderLabelContent(message: { blocks: MessageBlock[] }): bool
 }
 
 function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
-  const { message } = props;
+  const { message, approvalTarget } = props;
   const target = props.groupId ? { groupId: props.groupId } : { botId: props.botId };
+  const chat = "externalConversationId" in approvalTarget ? target : approvalTarget;
   const pieces = splitMessageBlocks(message.blocks, isOwnCardBlock);
   if (pieces[0] === message.blocks) return <MessageBubbleContent {...props} />;
   const firstContent = pieces.findIndex(pieceShowsSender);
@@ -171,7 +175,7 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
           key={`question-${index}`}
           block={first}
           messageId={message.id}
-          target={target}
+          target={chat}
           canAnswer={props.canAnswer}
         />
       );
@@ -181,7 +185,6 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
           key={`products-${index}`}
           items={first.items}
           actionProps={props.actionProps}
-          target={target}
           cart={{
             messageId: message.id,
             offset: productOffset(message.blocks, message.blocks.indexOf(first)),
@@ -202,8 +205,8 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         userBubble={props.userBubble}
         // A saved running card is a background helper's; a live one belongs to this turn.
         stopHelper={
-          first.kind === "subagent" && message.botId && !message.id.startsWith("subagent:")
-            ? { botId: message.botId, messageId: message.id }
+          first.kind === "subagent" && !message.id.startsWith("subagent:")
+            ? { ...chat, messageId: message.id }
             : undefined
         }
       />
@@ -239,11 +242,13 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName,
   bots,
   groupId,
+  approvalTarget,
   message,
   members,
   canAnswer,
   separateAnswers,
   canDismiss,
+  viewerId,
   onAnswer,
   onOpenComputer,
   onChoiceDismissed,
@@ -267,11 +272,15 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   showBotSenderName: boolean;
   bots: MobileBot[];
   groupId?: string;
+  /** The chat an approval here is answered in: a side chat is not the bot's own. */
+  approvalTarget: ApprovalTarget;
   message: MobileMessage;
   members?: MobileSnapshot["members"];
   canAnswer: boolean;
   separateAnswers?: ReadonlySet<MessageBlock>;
   canDismiss: boolean;
+  /** The signed-in person, who may do an expired approval again when it waited for them. */
+  viewerId?: string;
   onAnswer: (
     message: MobileMessage,
     answer: string,
@@ -493,7 +502,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 block={askBlock}
                 messageId={message.id}
                 runId={message.runId}
-                target={artifactTarget}
+                target={approvalTarget}
                 canAnswer={canAnswer}
               />
             ) : isUndoableChange(askBlock) ? (
@@ -509,6 +518,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                       canAnswer && onAnswer ? (answer) => onAnswer(message, answer) : undefined
                     }
                   />
+                ) : null}
+                {askBlock.sensitive?.length ? (
+                  <AskSensitive found={askBlock.sensitive} more={askBlock.sensitiveMore} />
                 ) : null}
                 {askBlock.routineUpdate ? (
                   <RoutineApprovalDetail review={askBlock.routineUpdate} />
@@ -600,6 +612,12 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
             )}
           </View>
         )}
+        <ApprovalRedo
+          block={askBlock}
+          viewerId={viewerId}
+          target={approvalTarget}
+          messageId={message.id}
+        />
         {appConnectBlocks.map((block, index) => (
           <AppConnectCard
             key={`${block.provider}-${index}`}

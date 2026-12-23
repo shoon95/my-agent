@@ -147,9 +147,10 @@ On iPhone, you may need to unlock the phone before a call can connect.
 ## Have a bot phone a business
 
 When phone calls are enabled on your server, a bot can phone US and Canadian businesses on your
-behalf: navigating menus, waiting on hold and speaking through your voice connection. Every call
-asks for your approval first and shows a live transcript card in the chat where you can message
-the bot while it's on the line. See [Phone calls](./self-host-phone-calls.md) for server setup.
+behalf, and South Korean ones if the server allows it: navigating menus, waiting on hold and
+speaking through your voice connection. Every call asks for your approval first and shows a live
+transcript card in the chat where you can message the bot while it's on the line. See
+[Phone calls](./self-host-phone-calls.md) for server setup.
 
 ## On mobile
 

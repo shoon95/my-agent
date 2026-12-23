@@ -31,7 +31,6 @@ vi.mock("../../api/verified-scope", () => ({}));
 vi.mock("./outbox-disk", () => ({
   outboxDisk: {
     admit: () => true,
-    hydrate: async () => undefined,
     forget: () => undefined,
     load: () => state.saved,
     save: () => undefined,

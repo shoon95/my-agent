@@ -2,14 +2,12 @@ import type { AgentToolExecutionObserver, ConnectorCall } from "@rakazo/adapter-
 import {
   approvalEffectStatusSources,
   approvalModeFromPreference,
-  approvalRuleLabel,
   batchActions,
   clicksBeforeTyping,
   connectorKindFromToolName,
   connectorReadRequiresApproval,
   connectorToolApprovalIdentity,
   connectorToolRequiresApproval,
-  decisiveActionApprovalRules,
   displayName,
   outboundSiteGate,
   outsideRunToolRequiresApproval,
@@ -28,7 +26,12 @@ import {
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import type { Prisma } from "@rakazo/db";
-import { organizationPolicyForSpace, readJsonColumn, runSecretKind } from "@rakazo/db";
+import {
+  isTemporaryChat,
+  organizationPolicyForSpace,
+  readJsonColumn,
+  runSecretKind,
+} from "@rakazo/db";
 import { z } from "zod";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
 import {
@@ -39,6 +42,7 @@ import {
 import {
   approvalRequestRoute,
   approvalRoutesMatch,
+  blockingRuleSuffix,
   boundDirectApprovalDetails,
   DENIED_ACTION_ERROR,
   resolveDuplicateEffectGate,
@@ -46,6 +50,7 @@ import {
   uncertainEffectResult,
 } from "../../approvals/approval-effect.js";
 import { scheduleApprovalExpiry } from "../../approvals/approval-expiry.js";
+import { limitsTrigger } from "../../approvals/approval-redo.js";
 import {
   isAutoReviewCheckerConfigured,
   resolveAutoReviewChecker,
@@ -59,6 +64,7 @@ import { paidRequestEffect } from "../../payments/paid-request.js";
 import type { PurchaseApproval } from "../../payments/purchase-gate.js";
 import { PURCHASE_CHECKED_TOOLS, purchaseApprovalOf } from "../../payments/purchase-gate.js";
 import { recoverNativeWrite } from "../../personal-calendar/recover-native-write.js";
+import { watchToolView } from "../../routines/routine-restock-price.js";
 import { asksRoutineEvents } from "../../routines/routine-triggers.js";
 import { resolveCompletedSecretLeftover } from "../../secrets/run-secret.js";
 import { scheduleRunSecretsExpiry } from "../../secrets/run-secrets-expiry.js";
@@ -98,6 +104,7 @@ import {
   userComputerCallRefusal,
   userComputerGate,
 } from "./run-tools-user-computer.js";
+import { checkSensitiveSend } from "./sensitive-send.js";
 
 export type AppliedEffect = Awaited<ReturnType<typeof recordEffect>>;
 
@@ -222,7 +229,9 @@ export async function gateToolCall(
     };
   // The card, the stored effect and the request all use the URL the gate checked.
   if (fetchUrl) {
-    args = urlWatch ? { ...args, watch: { ...watch, url: fetchUrl } } : { ...args, url: fetchUrl };
+    args = urlWatch
+      ? { ...args, watch: watchToolView({ ...watch, url: fetchUrl }) }
+      : { ...args, url: fetchUrl };
     effectRequest = name === "paid_request" ? paidRequestEffect(args) : args;
   }
   const connectorTrusts = connectorTrustKeys(
@@ -319,6 +328,14 @@ export async function gateToolCall(
   const pageUrl = typeof pageTarget === "string" ? normalizedHttpUrl(pageTarget) : undefined;
   const pageSite = pageUrl ? urlSite(pageUrl) : undefined;
   const mode = approvalModeFromPreference(await ctx.trust.loadAutoReviewPreference());
+  const sensitive = await checkSensitiveSend(ctx, request, {
+    args,
+    effectRequest,
+    mode,
+    site: pageSite,
+    connectorWrite: viaConnector && !toolDiscoveryRead && readTrusts === undefined,
+  });
+  effectRequest = sensitive.effectRequest;
   // Only the approval model reads this, so only Auto looks for outside content here.
   const ownComputerActionReviewed = await ownComputerActionNeedsReview(name, args, {
     tainted: async () => mode === "auto" && (await isRunTainted(ctx)),
@@ -351,8 +368,11 @@ export async function gateToolCall(
   const { purchase, cardUse, loginUse } = request;
   // Saved logins that ask first require the owner on every use, like saved cards.
   const paying = Boolean(purchase) || Boolean(cardUse) || Boolean(loginUse);
+  const { redoneAction } = ctx.source;
+  const limits = limitsTrigger(run.trigger, redoneAction);
   const requiresApprovalByDefault =
     request.heldForApproval ||
+    (redoneAction === replayEffectToolName && !fetchSite) ||
     paying ||
     unattendedWatch ||
     explicitApproval ||
@@ -368,7 +388,7 @@ export async function gateToolCall(
             declaredReadOnlyFor(toolName),
             vettedReadFor(toolName),
           ) ||
-          (!viaConnector && outsideRunToolRequiresApproval(run.trigger, toolName)),
+          (!viaConnector && outsideRunToolRequiresApproval(limits, toolName)),
       ));
   // A reviewed call still fails closed when its review errors, and keeps its approval key.
   const gated = requiresApprovalByDefault || reviewOnly;
@@ -414,7 +434,8 @@ export async function gateToolCall(
       : ignoresAllowRules && resolvedRules.source === "always_allow"
         ? { ...resolvedRules, source: "default" as const }
         : resolvedRules;
-  const reviewable = mode === "auto" && !mandatoryInAnyRun;
+  const reviewable =
+    mode === "auto" && !mandatoryInAnyRun && !(redoneAction && requiresApprovalByDefault);
   const injectedReview = reviewable ? deps.autoReview : undefined;
   const reviewSettings = !reviewable || injectedReview ? null : await ctx.trust.loadApprovalModel();
   const memberChecker = reviewSettings?.primarySource === "member";
@@ -447,7 +468,7 @@ export async function gateToolCall(
             ),
           )
         : false));
-  const plan = USER_COMPUTER_TOOLS.has(name)
+  const planned = USER_COMPUTER_TOOLS.has(name)
     ? await userComputerGate(ctx, approvalResolved.decision === "deny", name, args, mode)
     : planActionGate({
         resolved: approvalResolved,
@@ -468,6 +489,7 @@ export async function gateToolCall(
         newDestination: siteGate === "new",
         purchase: paying,
       });
+  const plan = sensitive.asks && planned !== "deny" ? "ask" : planned;
   if (plan === "deny") {
     await auditToolCall(ctx, name, "denied", {
       reason: approvalResolved.decision === "deny" ? "rule" : "never_asks",
@@ -668,10 +690,10 @@ export async function gateToolCall(
   const runAutoReview = async () => {
     const judged = await reviewToolCall(ctx, {
       name,
-      args,
+      args: sensitive.forReview(args),
       routinePrompt: routineBaseline?.prompt,
       connectorKind,
-      newSiteUrl: siteGate === "new" ? fetchUrl : newPageUrl,
+      newSiteUrl: sensitive.forReview(siteGate === "new" ? fetchUrl : newPageUrl),
       savedContextWrite: savedContextWriteReviewed,
       ownComputerAction: ownComputerActionReviewed && !newPageUrl,
       // Only a page the gate knows this call types into; one that may have changed shows none.
@@ -731,11 +753,13 @@ export async function gateToolCall(
   });
   const card = {
     reviewReason,
-    summary: request.fleetSummary,
+    summary: request.fleetSummary ?? sensitive.summary,
+    sensitive: sensitive.found,
     batch: connectorTool?.batch,
     // A standing rule from this card would allow attachments without changing screen permissions.
-    onceOnly: asksEveryTime || explicitApproval || attachesScreenshot,
+    onceOnly: asksEveryTime || explicitApproval || attachesScreenshot || sensitive.asks,
     outgoingDraft: connectorTool?.outgoingDraft,
+    route: connectorTool?.route,
     allowOutgoingDraft:
       Boolean(connectorTool?.outgoingDraft || connectorTool?.batch?.outgoingDrafts) &&
       ctx.source.ownerStartedRun &&
@@ -827,19 +851,6 @@ export async function gateToolCall(
     for (const trust of connectorTrusts) trusted.add(trust);
   }
   return { call };
-}
-
-function blockingRuleSuffix(resolved: ReturnType<typeof resolveActionApprovalForTools>): string {
-  const labels = decisiveActionApprovalRules(resolved).map((rule) => {
-    const value = rule.matchValue.trim().replace(/\s+/g, " ");
-    return JSON.stringify(
-      approvalRuleLabel(
-        rule.matchKind === "connection_tool" ? rule : { ...rule, matchValue: value },
-      ),
-    );
-  });
-  if (labels.length === 0) return "";
-  return ` by the saved ${labels.length === 1 ? "rule" : "rules"} ${labels.join(", ")}`;
 }
 
 function createToolCall(
@@ -967,8 +978,10 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
         ctx.secrets,
         {
           ...card,
+          // 임시 대화의 "항상 허용"은 사이트 이름을 규칙으로 대화보다 오래 남긴다.
           onceOnly:
             card.onceOnly ||
+            isTemporaryChat(thread) ||
             !(await organizationPolicyForSpace(deps.prisma, run.spaceId)).allowPermanentApprovals,
         },
       ),
@@ -990,6 +1003,7 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
     body: approvalActionName(name, args, card.batch, ctx.secrets),
     botId: bot.id,
     threadId: thread.id,
+    messageId: paused.messageId,
   });
   return pauseForApproval(ctx);
 }

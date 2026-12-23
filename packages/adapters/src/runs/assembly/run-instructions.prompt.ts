@@ -496,6 +496,10 @@ export function currentTurnDataPrompt(durableMemory?: string, openScratchpad?: s
   })}`;
 }
 
+/** What a bot leaves out of memory, whichever tool it saves with. */
+const PRIVATE_MEMORY_RULE =
+  "Health, religion, politics, sexuality, union membership, criminal records, biometrics, and ID, card or bank account numbers are the exception: save a new one of these only when the user asks, with asked true, and otherwise leave it out of what you save. A diet such as vegetarian and other everyday preferences are not among them. If an unsaved health fact matters for safety, like an allergy, end your answer by offering once per chat to remember it; never offer for the others. Never store passwords, door and Wi-Fi ones included, credentials or resident registration numbers, even when asked.";
+
 // Ordering matters: stable blocks first, volatile ones last, so the prefix stays cacheable.
 export function userTurnInstructions(parts: {
   botInstructions: string;
@@ -525,6 +529,7 @@ export function userTurnInstructions(parts: {
   /** Whether this turn may start a background helper (only in the bot's own app chat). */
   backgroundHelpersAllowed?: boolean;
   memoryRecallOffered?: boolean;
+  saveMemoryOffered: boolean;
   userComputer?: UserComputerState;
 }): (string | undefined)[] {
   return [
@@ -537,8 +542,10 @@ export function userTurnInstructions(parts: {
       : undefined,
     toolUsageLine(parts),
     builtinOffered(parts.disabledBuiltinTools, "remember")
-      ? `Before you answer, save with remember every new or changed fact about the user, people they know, their work or decisions that will still hold next time, even a small personal detail mentioned only in passing or as part of the request. Then do the task. Keep each recurring requirement with its subject and exact reference. For a temporary instruction or state (a pause until they're back, someone away until the 18th, nothing booked before the 20th), set until: the last date it holds, or the event that ends it.${builtinOffered(parts.disabledBuiltinTools, "update_bot") ? ' A rule for how you work with no end ("from now on", "always") goes in your instructions instead.' : ""} Skip pending work and one-time details unless asked. Never store passwords or credentials. Each entry shows the date it was saved; work out relative dates from that. Remove a temporary entry as soon as the user lifts it or its event happens; dated ones drop out by themselves.`
-      : undefined,
+      ? `Before you answer, save with remember every new or changed fact about the user, people they know, their work or decisions that will still hold next time, even a small personal detail mentioned only in passing or as part of the request. ${PRIVATE_MEMORY_RULE} Then do the task. Keep each recurring requirement with its subject and exact reference. For a temporary instruction or state (a pause until they're back, someone away until the 18th, nothing booked before the 20th), set until: the last date it holds, or the event that ends it.${builtinOffered(parts.disabledBuiltinTools, "update_bot") ? ' A rule for how you work with no end ("from now on", "always") goes in your instructions instead.' : ""} Skip pending work and one-time details unless asked. Each entry shows the date it was saved; work out relative dates from that. Remove a temporary entry as soon as the user lifts it or its event happens; dated ones drop out by themselves.`
+      : parts.saveMemoryOffered
+        ? `save_memory keeps a fact for later conversations. ${PRIVATE_MEMORY_RULE}`
+        : undefined,
     parts.memoryRecallOffered
       ? "Before saying a personal detail is unknown, use recall_memory with alternative terms. Skip search for general questions and deleted facts. For past arrangements use past=true. Use search_history for original messages."
       : undefined,
@@ -684,6 +691,10 @@ export function botEmailInstruction(
     .filter(Boolean)
     .join(" ");
 }
+
+/** 임시 대화에서 "기억해 둘게요"처럼 지킬 수 없는 말을 하지 않게 한다. */
+export const TEMPORARY_CHAT_INSTRUCTION =
+  "This is a temporary chat. It is deleted when it ends, and nothing said here can be saved, remembered, scheduled or sent. When asked to do any of those, say so and suggest asking in the main chat.";
 
 /** Profile fields the creation intro is asked to explain. Other runs keep the prior identity line. */
 export function runIdentityInstruction(

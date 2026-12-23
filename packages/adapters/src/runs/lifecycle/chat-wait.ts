@@ -1,7 +1,6 @@
 import {
-  APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX,
+  CHAT_WAITING_NONCE_PREFIXES,
   CHAT_WAITING_RUN_TRIGGERS,
-  isAppConnectionFollowUp,
   PERSON_RUN_TRIGGERS,
   QUEUE_HOLDING_RUN_STATUSES,
 } from "@rakazo/core";
@@ -17,6 +16,9 @@ import { routineHandoverInstructions } from "./routine-skills.js";
 export const CHAT_WAIT_MS = 5 * 60_000;
 
 const CHAT_WAITING_TRIGGERS: readonly string[] = CHAT_WAITING_RUN_TRIGGERS;
+const QUEUED_BY_CARD: Prisma.RunWhereInput = {
+  OR: CHAT_WAITING_NONCE_PREFIXES.map((prefix) => ({ clientNonce: { startsWith: prefix } })),
+};
 
 interface ChatWaitingRun {
   id: string;
@@ -33,7 +35,10 @@ interface ChatWaitingRun {
 }
 
 function waitsForChat(run: Pick<ChatWaitingRun, "trigger" | "clientNonce">) {
-  return CHAT_WAITING_TRIGGERS.includes(run.trigger) || isAppConnectionFollowUp(run);
+  return (
+    CHAT_WAITING_TRIGGERS.includes(run.trigger) ||
+    CHAT_WAITING_NONCE_PREFIXES.some((prefix) => run.clientNonce?.startsWith(prefix))
+  );
 }
 
 export function isWaitingForFirstChatTurn(
@@ -43,7 +48,7 @@ export function isWaitingForFirstChatTurn(
 }
 
 /**
- * A scheduled task, a message from another bot or an app connection follow-up waits for its chat, so
+ * A scheduled task, a message from another bot or a run a card press queued waits for its chat, so
  * their messages never mix and it reads what that run did instead of doing the same work at the
  * same time: its claim waits for that run to end. Holds until then; after a while a scheduled task
  * hands itself to that run instead, so a run that goes on for hours does not hold it back. A
@@ -62,11 +67,7 @@ export function claimWaitsForChat(
 /** A person's turn that never waits for its chat, so a chat-waiting run must not start first. */
 const PERSON_TURN: Prisma.RunWhereInput = {
   trigger: { in: [...PERSON_RUN_TRIGGERS] },
-  OR: [
-    { trigger: { not: "follow_up" } },
-    { clientNonce: null },
-    { NOT: { clientNonce: { startsWith: APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } } },
-  ],
+  OR: [{ clientNonce: null }, { NOT: QUEUED_BY_CARD }],
 };
 
 /**
@@ -179,11 +180,8 @@ export async function startRunsWaitingOnChat(
           OR: [{ routineId: null }, { routine: { is: { inChat: true } } }],
           wakeAt: { gt: new Date() },
         },
-        {
-          // The active turn can finish before the follow-up has recorded its wait.
-          trigger: "follow_up",
-          clientNonce: { startsWith: APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX },
-        },
+        // The active turn can finish before one of these has recorded its wait.
+        QUEUED_BY_CARD,
       ],
       // A retry, or a run backing off after a failed attempt, keeps its own delay.
       retryOfRunId: null,

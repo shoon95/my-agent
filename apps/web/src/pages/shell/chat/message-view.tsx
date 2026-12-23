@@ -27,6 +27,7 @@ import { CollaborationMarker } from "../../../components/ai/CollaborationMarker"
 import { BuiCard } from "../../../components/ai/primitives";
 import { ComputerCard } from "../../../components/computers/ComputerCard";
 import { ErrorBoundary, SectionLoadFailed } from "../../../components/ErrorBoundary";
+import { ApprovalRedo } from "../../../components/messages/ApprovalRedo";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
@@ -546,12 +547,10 @@ export const MessageView = memo(function MessageView({
             );
           }
           if (block.kind === "subagent") {
-            const { botId } = message;
             // A saved running card is a background helper's; a live one belongs to this turn.
-            const onStop =
-              botId && !message.id.startsWith("subagent:")
-                ? () => rpc.threads.stopHelper({ botId, messageId: message.id })
-                : undefined;
+            const onStop = message.id.startsWith("subagent:")
+              ? undefined
+              : () => rpc.threads.stopHelper({ ...artifactTarget, messageId: message.id });
             return <SubagentCard key={i} block={block} onStop={onStop} />;
           }
           if (block.kind === "child_bot") {
@@ -854,6 +853,12 @@ export const MessageView = memo(function MessageView({
                     onOpenApprovalSettings={onOpenApprovalSettings}
                   />
                 )}
+                <ApprovalRedo
+                  block={block}
+                  viewerId={meId}
+                  target={artifactTarget}
+                  messageId={message.id}
+                />
                 {i === hoverAnchorIndex ? hoverActions : null}
               </div>
             );

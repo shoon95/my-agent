@@ -10,6 +10,7 @@ import {
 } from "@rakazo/chat-ui/web";
 import type { ProductItem } from "@rakazo/contracts";
 import {
+  priceAlertTarget,
   productLinkHref,
   productListingTarget,
   productPhotos,
@@ -37,6 +38,7 @@ export function ProductsBlockView({
   onBuy,
   onBuyFromCart,
   onNotifyRestock,
+  onPriceAlert,
   inCart,
   onCart,
 }: {
@@ -46,6 +48,8 @@ export function ProductsBlockView({
   onBuyFromCart?: (index: number) => void;
   /** Offers to watch a sold-out item; absent where the reader cannot write in the chat. */
   onNotifyRestock?: (item: ProductItem) => void;
+  /** Offers a price alert; absent where the server or the reader cannot set one. */
+  onPriceAlert?: (item: ProductItem) => void;
   /** Whether the item at this position is in the chat's cart. */
   inCart?: (index: number) => boolean;
   /** Adds or removes the item at this position; absent where the cart cannot change now. */
@@ -119,6 +123,7 @@ export function ProductsBlockView({
               onBuy={onBuy}
               onBuyFromCart={onBuyFromCart && (() => onBuyFromCart(index))}
               onNotifyRestock={onNotifyRestock}
+              onPriceAlert={onPriceAlert}
               inCart={inCart?.(index) ?? false}
               onCart={onCart && ((next) => onCart(index, next))}
               showsCart={Boolean(inCart)}
@@ -198,6 +203,7 @@ function ProductCard({
   onBuy,
   onBuyFromCart,
   onNotifyRestock,
+  onPriceAlert,
   inCart,
   onCart,
   showsCart,
@@ -208,6 +214,7 @@ function ProductCard({
   onBuy?: (item: ProductItem) => void;
   onBuyFromCart?: () => void;
   onNotifyRestock?: (item: ProductItem) => void;
+  onPriceAlert?: (item: ProductItem) => void;
   inCart: boolean;
   onCart?: (inCart: boolean) => void;
   showsCart: boolean;
@@ -375,6 +382,18 @@ function ProductCard({
                   <ShoppingCart data-icon="inline-start" aria-hidden="true" />
                 )}
                 {inCart ? t`In cart` : t`Add to cart`}
+              </Button>
+            )}
+            {onPriceAlert && priceAlertTarget(item) && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label={t`Price alert for ${title}`}
+                onClick={() => onPriceAlert(item)}
+              >
+                <BellIcon data-icon="inline-start" aria-hidden="true" />
+                {t`Price alert`}
               </Button>
             )}
           </div>
