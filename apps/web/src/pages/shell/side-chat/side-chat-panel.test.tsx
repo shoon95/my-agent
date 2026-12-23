@@ -143,6 +143,7 @@ function show(sideThreadId: string, temporaryUntil?: string, at = home) {
       artifactTarget: { botId: bot.id },
       mentionTargets: [],
       agentSkills: [],
+      memberName: none,
     },
     transcriptProps: { rpc, voiceReady: true, onSpeak: none, peerBot: () => undefined },
   } as unknown as ComponentProps<typeof SideChatPanel>;
@@ -165,11 +166,11 @@ const button = (label: string) =>
   document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 const close = () => act(() => root.render(null));
 
-function type(text: string) {
+function type(text: string, into = field()) {
   const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
   act(() => {
-    setValue.call(field(), text);
-    field().dispatchEvent(new Event("input", { bubbles: true }));
+    setValue.call(into, text);
+    into.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
@@ -782,6 +783,76 @@ describe("열어 둔 임시 대화가 끝나면", () => {
     expect(container.textContent).toContain(GONE);
     expect(container.textContent).toContain("Which doctor?");
   });
+
+  it.each([
+    ["받았다고 답하면 그 글을 내린다", true],
+    ["거절하면 그 글을 그대로 돌려준다", false],
+  ])("보내는 중에 끝나고 서버가 %s", async (_name, accepted) => {
+    const sent = deferred<object>();
+    send.mockReturnValueOnce(sent.promise);
+    await temporary("side-34");
+    type("Which doctor?");
+    await enter();
+    home.alive.delete("side-34");
+    await changed();
+    expect(container.textContent).toContain("Which doctor?");
+    await act(async () => {
+      if (accepted) sent.resolve({ seq: 2 });
+      else sent.reject(gone);
+      await flush();
+    });
+    expect(container.textContent).toContain(GONE);
+    expect(container.textContent!.includes("Which doctor?")).toBe(!accepted);
+    expect(named("Copy")).toHaveLength(accepted ? 0 : 1);
+  });
+
+  it.each([
+    ["다른 곳에서 끝나면", false],
+    ["여기서 지우면", true],
+  ])("%s 인용에 쓴 댓글도 돌려주고, 인용한 봇의 말은 돌려주지 않는다", async (_name, here) => {
+    await temporary("side-35");
+    Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()?.textContent !== "Hello.");
+    getSelection()!.selectAllChildren(walker.currentNode.parentElement!);
+    act(() => void document.dispatchEvent(new Event("selectionchange")));
+    const cite = document.querySelector<HTMLButtonElement>('[data-testid="quote-selection"]')!;
+    await act(async () => cite.click());
+    type(
+      "Is this right?",
+      document.querySelector<HTMLTextAreaElement>("[data-testid=quote-comment]")!,
+    );
+    if (here) {
+      await askToDelete();
+      await confirmDelete();
+    } else {
+      home.alive.delete("side-35");
+      await changed();
+    }
+    expect(container.textContent).toContain(here ? "Deleted" : GONE);
+    expect(container.textContent).toContain("Is this right?");
+    expect(container.textContent).not.toContain("Hello.");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["임시 대화", UNTIL],
+    ["보통 곁가지", null],
+  ])(
+    "%s를 처음 읽다 거절당했는데 끝난 것이 아니면, 알리고 다시 읽을 수 있다",
+    async (_name, until) => {
+      home.hidden.add("side-36");
+      await open("side-36", until);
+      expect(container.textContent).toContain("Couldn’t load the side chat.");
+      expect(container.textContent).not.toContain(GONE);
+      await act(async () => named("Retry")[0]!.click());
+      expect(container.textContent).toContain("Couldn’t load the side chat.");
+      home.hidden.delete("side-36");
+      await act(async () => named("Retry")[0]!.click());
+      expect(container.textContent).toContain("Hello.");
+      expect(named("Retry")).toEqual([]);
+    },
+  );
 
   it.each([
     ["끝난 것을 보인다", true, GONE],
