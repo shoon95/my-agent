@@ -1,12 +1,19 @@
 import type { MatchRequest, PersonConnection, PersonMatch } from "@rakazo/contracts";
-import { errorCode, localDateKey, wallClock } from "@rakazo/core";
+import { errorCode, localDateKey, requestedDays, sharedStarts, wallClock } from "@rakazo/core";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { accountRpcQuery, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { deviceTimeZone } from "../../lib/routines/routine";
 import type { PhoneDialogs } from "./people-connections";
-import { hoursText, matchesRead, peopleRead, shownName, useQuestion } from "./people-connections";
+import {
+  draftKey,
+  hoursText,
+  matchesRead,
+  peopleRead,
+  shownName,
+  useQuestion,
+} from "./people-connections";
 
 /** 한 번에 부탁하는 가장 적은 날. 2로 올리면 하루는 고를 수 없다. */
 const FEWEST_DAYS: number = 1;
@@ -167,6 +174,10 @@ const REFUSED: Record<string, string> = {
 const SPECIAL: Record<string, [title: string, body: string]> = {
   "request NOT_FOUND": ["이미 끝난 연결이에요", "목록을 다시 읽었어요."],
   "request BAD_REQUEST": [FAILED.request[0], "오늘부터 30일 안의 날로 다시 골라 주세요."],
+  "request HOURS_CHANGED": [
+    "보여 주는 시간이 바뀌었어요",
+    "다른 기기에서 이 사람에게 보여 주는 요일이나 시간을 바꿔서 아직 부탁하지 않았어요. 창을 닫고 이 사람을 다시 눌러 확인해 주세요.",
+  ],
   "offer BAD_REQUEST": ["그사이 지난 시각이 있어요", "다시 읽었어요. 남은 시각에서 골라 주세요."],
   NOT_FOUND: [
     "이제 바꿀 수 없는 부탁이에요",
@@ -189,9 +200,13 @@ function report({ phone, onClose }: SheetProps, error: Error, ask: Ask) {
     ? ["됐는지 확인하지 못했어요", maybeDone]
     : (SPECIAL[`${ask} ${code}`] ??
       SPECIAL[code] ?? [failed, REFUSED[code] ?? "잠시 뒤 다시 시도해 주세요."]);
-  const over = unsure ? ask === "request" || ask === "end" : /NOT_FOUND|ALREADY/.test(code);
+  const over = unsure ? ask === "request" || ask === "end" : /NOT_FOUND|ALREADY|CHANGED/.test(code);
   phone.tell(title, body, over ? () => onClose() : undefined);
 }
+
+/** 부탁의 목록을 읽지 못했다. 옛 서버는 모르는 주소에 404로 답하는데, 그때는 약속 얘기를 하지 않는다. */
+const failed = (list: { isError: boolean; error: unknown }) =>
+  list.isError && (list.error as { status?: number }).status !== 404;
 
 /**
  * 주고받은 부탁의 목록. 사람 목록은 읽지 않고 받는다. 여기서 또 읽으면, 그 읽기에 따라 그려지고 사라지는
@@ -222,14 +237,12 @@ export function useMatches(people: readonly PersonConnection[], todo = false) {
     })
     .filter(({ turn }) => turn || !todo)
     .sort((a, b) => Number(b.turn) - Number(a.turn));
-  // 옛 서버는 모르는 주소에 404로 답한다. 그때는 약속을 잡을 수 있다고 하지 않는다.
-  const missing = (list.error as { status?: number } | null)?.status === 404;
   return {
     hint: unnamed
       ? "누구의 것인지 아직 모르는 약속 부탁이 있어요. 새로 고쳐 주세요."
       : todo
         ? ""
-        : list.isError && !missing
+        : failed(list)
           ? `${list.data ? "마지막으로 확인한 약속 목록이에요. 그 뒤에 온 부탁은 보이지 않아요." : "주고받은 약속 부탁을 불러오지 못했어요."} 인터넷 연결을 확인하고 목록을 새로 고쳐 주세요.`
           : list.data
             ? "연결된 사람을 누르면 함께 비는 시간을 찾아 약속을 잡을 수 있어요."
@@ -250,14 +263,15 @@ export function useMatches(people: readonly PersonConnection[], todo = false) {
 
 /** 오늘 화면. 내 차례인 부탁이 있을 때만 사람 목록을 읽는다. */
 export function useTodayMatches() {
-  const matches = useScreenQuery(matchesRead()).data ?? [];
-  const mine = matches.some(isMyTurn);
+  const matches = useScreenQuery(matchesRead());
+  const mine = (matches.data ?? []).some(isMyTurn);
   const people = useScreenQuery(peopleRead(), { enabled: mine });
   return {
     /** 답해서 내 차례가 아니게 되어도 그대로 준다. 거두면 열린 창이 결과를 보이기 전에 사라진다. */
     people: people.data,
-    trouble:
-      mine && people.isError && !people.data
+    trouble: failed(matches)
+      ? "새로 온 약속 부탁이 있는지 확인하지 못했어요. 화면을 당겨 새로 고쳐 주세요."
+      : mine && people.isError && !people.data
         ? "약속 부탁이 누구의 것인지 불러오지 못했어요. 화면을 당겨 새로 고쳐 주세요."
         : "",
   };
@@ -399,6 +413,8 @@ export function useMatchSheet({
   };
 }
 
+const NOTHING =
+  "고른 날에는 내가 이 사람에게 정한 요일과 시간 안에서 만날 수 있는 시각이 없어요. 날을 늘리거나 약속 길이를 줄여 주세요.";
 /** 이어진 사람에게 함께 비는 시간을 찾아 달라고 부탁한다. 사람을 누른 창 안에서 연다. */
 export function useMatchRequest({
   person,
@@ -424,7 +440,14 @@ export function useMatchRequest({
   const zone = deviceTimeZone();
   const act = useSave({
     stale: [matchesRead().queryKey],
-    save: (input: MatchRequest, send) => send("people/requestMatch", input),
+    save: async (input: MatchRequest, send) => {
+      // 서버는 저장된 시간으로 찾는다. 창을 연 뒤 다른 기기에서 바꿨으면 알린 것과 달라진다.
+      const saved = (await send("people/list", undefined)).find(({ id }) => id === input.id);
+      const now = saved?.settings?.hours;
+      if (now && hours && draftKey("", now) !== draftKey("", hours))
+        throw Object.assign(new Error("hours changed"), { status: 409, code: "HOURS_CHANGED" });
+      return send("people/requestMatch", input);
+    },
     onSaved: () =>
       onClose("부탁했어요. 답이 와도 알림은 오지 않으니 ‘약속’ 목록에서 확인해 주세요."),
     onFailed: (error) => {
@@ -432,15 +455,19 @@ export function useMatchRequest({
       report({ phone, onClose }, error, "request");
     },
   });
-  /** 이 부탁으로 보일 수 있는 시작 시각의 수. 서버처럼 30분마다 하나다. 오늘은 남은 시간만 센다. */
-  const starts = Array.from({ length: days }, (_, after) => daysAfter(fromDay, after))
-    .filter((day) => hours?.days.includes(new Date(day).getUTCDay()))
-    .reduce((sum, day) => {
-      const passed = day === today ? Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16)) : 0;
-      const open = hours!.endMinute - Math.max(hours!.startMinute, passed);
-      return sum + Math.max(0, Math.floor((open - draft.minutes) / 30) + 1);
-    }, 0);
-  const telling =
+  /** 이 부탁으로 보일 수 있는 시작 시각의 수. 서버와 같은 계산이고, 내 달력만 비었다고 본다. */
+  const startsAfter = (now: Date) => {
+    if (!hours) return 0;
+    const zoneDays = requestedDays(fromDay, days, hours.timeZone);
+    const people = [{ hours, busy: [] }];
+    return sharedStarts({ days: zoneDays, minutes: draft.minutes, now, people }).flat().length;
+  };
+  const minute = now.slice(0, 16);
+  const starts = useMemo(
+    () => startsAfter(new Date()),
+    [hours, fromDay, days, draft.minutes, minute],
+  );
+  const tellingOf = (starts: number) =>
     starts > 0 && starts * 30 < TELLING_TIMES * draft.minutes
       ? `찾는 시간이 적어서 ${name} 님이 그때 내 일정을 절반 넘게 짐작할 수 있어요. 날을 넉넉히 늘리면 대개 덜 드러나요.`
       : "";
@@ -498,11 +525,17 @@ export function useMatchRequest({
         : ""
     }`,
     shows: `부탁하면 ${name} 님에게 내 달력의 빈 시간이 몇 개 보여요. 일정의 제목과 내용은 보이지 않지만, 달력이 거의 차 있으면 언제 바쁜지 대부분 짐작할 수 있어요.`,
-    telling,
+    telling: tellingOf(starts),
+    /** 찾을 시각이 하나도 없는 까닭. 부탁하면 하루 횟수만 줄어서 단추를 끈다. */
+    nothing: starts ? "" : NOTHING,
     notes: `이틀 안에 이 사람의 부탁을 거절했다면, 지금 부탁할 때 상대가 거절한 것을 알 수 있어요.\n${LIMITS}`,
     submit: () => {
       const input = { id: person!.id, fromDay, days, minutes: draft.minutes } as MatchRequest;
       const run = () => act.run(input);
+      // 창을 열어 둔 사이 오늘의 남은 시간이 줄었을 수 있다.
+      const left = startsAfter(new Date());
+      if (!left) return phone.tell("부탁하지 않았어요", NOTHING);
+      const telling = tellingOf(left);
       if (!telling) return run();
       question({ title: "이대로 부탁할까요?", body: telling, action: "부탁하기" }, run);
     },

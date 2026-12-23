@@ -543,7 +543,14 @@ it("오늘 화면에는 내 차례만 보이고, 그때만 사람을 읽고, 답
   }
   shared = [{ ...asked, mine: true }];
   answers["people/list"] = cut;
+  answers["people/matches"] = refuse(404);
   await press(() => root.render(<Today />));
+  expect(today.trouble).toBe("");
+  answers["people/matches"] = refuse(500);
+  await press(refreshPeople);
+  expect(today.trouble).toContain("새로 온 약속 부탁이 있는지 확인하지 못했어요");
+  answers["people/matches"] = () => shared;
+  await press(refreshPeople);
   expect([calls("people/list"), today.trouble]).toEqual([[], ""]);
   shared = [asked, { ...asked, id: "m2", mine: true }];
   // 부탁을 읽은 뒤에야 사람을 읽으므로 한 번 더 기다린다.
@@ -561,6 +568,11 @@ it("오늘 화면에는 내 차례만 보이고, 그때만 사람을 읽고, 답
   await press(match!.offer);
   expect(matches.rows).toEqual([]);
   expect(match).toMatchObject({ title: "상대가 고를 차례예요", sent: true });
+  // 한 번 읽은 뒤에 실패해도 알린다.
+  answers["people/matches"] = cut;
+  await press(refreshPeople);
+  expect(today.trouble).toContain("확인하지 못했어요");
+  answers["people/matches"] = () => shared;
   shared = [{ ...asked, connectionId: "new" }];
   await press(refreshPeople);
   expect(matches.hint).toContain("누구의 것인지 아직 모르는 약속 부탁이 있어요");
@@ -879,6 +891,53 @@ it("많이 드러나는 부탁은 알리고 물은 뒤 보낸다", async () => {
   expect(calls("people/requestMatch")).toEqual([]);
   await press(yes());
   expect(calls("people/requestMatch")).toMatchObject([{ days: 1 }]);
+});
+
+it("지금과 같은 시각은 세지 않고, 창을 열어 둔 사이 줄어든 시간은 보낼 때 다시 센다", async () => {
+  vi.setSystemTime("2026-12-23T01:59:30Z");
+  await startRequest();
+  await press(() => request.fields[0]!.onChange("2026-12-23"));
+  await press(() => request.fields[1]!.onChange("1"));
+  await press(() => request.fields[2]!.onChange("30"));
+  // 11:00부터 20:30까지 20개.
+  expect(request.telling).toBe("");
+  vi.setSystemTime("2026-12-23T02:00:00Z");
+  await press(request.submit);
+  expect(confirm.mock.lastCall![0].body).toContain("절반 넘게 짐작할 수 있어요");
+  expect(calls("people/requestMatch")).toEqual([]);
+  await startRequest();
+  expect(request.telling).toBe(confirm.mock.lastCall![0].body);
+  vi.setSystemTime("2026-12-23T11:30:00Z");
+  await press(request.submit);
+  expect(told()).toMatch(/부탁하지 않았어요.*만날 수 있는 시각이 없어요/);
+  expect(calls("people/requestMatch")).toEqual([]);
+});
+
+it("정한 요일과 시간에 맞는 시각이 없으면 부탁하지 못하게 한다", async () => {
+  await startRequest({ ...bea, settings: { ...bea.settings!, hours: { ...hours, days: [1] } } });
+  expect([request.nothing, request.telling === ""]).toEqual(["", false]);
+  await press(() => request.fields[1]!.onChange("1"));
+  expect(request.nothing).toContain("날을 늘리거나 약속 길이를 줄여 주세요");
+  await press(request.submit);
+  expect(calls("people/requestMatch")).toEqual([]);
+});
+
+it("창을 연 뒤 다른 기기에서 보여 주는 시간을 바꿨으면 보내지 않고 다시 보게 한다", async () => {
+  await startRequest();
+  const change = (next: object) => {
+    people = [{ ...bea, settings: { ...bea.settings!, ...next } }];
+  };
+  change({ hours: { ...hours, startMinute: 1140 } });
+  await press(request.submit);
+  expect(calls("people/requestMatch")).toEqual([]);
+  expect(told()).toMatch(/보여 주는 시간이 바뀌었어요.*아직 부탁하지 않았어요/);
+  expect(closed).not.toHaveBeenCalled();
+  await press(tell.mock.lastCall![2]!);
+  expect(closed).toHaveBeenCalled();
+  // 부르는 이름이나 요일을 누른 차례는 상관없다.
+  change({ label: "비비", hours: { ...hours, days: [...hours.days].reverse() } });
+  await press(request.submit);
+  expect(calls("people/requestMatch")).toHaveLength(1);
 });
 
 it("날은 연결의 시간대로 세어 폰과 다르면 알리고, 이어지기 전에는 부탁할 수 없다", async () => {

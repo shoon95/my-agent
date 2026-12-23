@@ -66,7 +66,7 @@ export function hoursText({ days, startMinute, endMinute }: Hours): string {
   return `${chosen.length === 7 ? "매일" : chosen.join(", ")} ${clock(startMinute)}~${clock(endMinute)}`;
 }
 /** 고친 것이 있는지 견준다. 요일은 누른 차례와 상관없다. */
-const draftKey = (label: string, hours: Hours) =>
+export const draftKey = (label: string, hours: Hours) =>
   JSON.stringify([label, { ...hours, days: [...hours.days].sort() }]);
 /** 30분마다. 지금 값이 그 사이에 있으면 함께 넣는다. */
 const times = (from: number, to: number, now: number) =>

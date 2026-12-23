@@ -55,8 +55,12 @@ export function PersonMatches({ people, phone, todo }: ListProps) {
 export function TodayMatches({ phone }: Pick<ListProps, "phone">) {
   const { muted } = useTexts();
   const { people, trouble } = useTodayMatches();
-  if (people) return <PersonMatches people={people} phone={phone} todo />;
-  return trouble ? <Text style={muted}>{trouble}</Text> : null;
+  return (
+    <>
+      {trouble ? <Text style={muted}>{trouble}</Text> : null}
+      {people ? <PersonMatches people={people} phone={phone} todo /> : null}
+    </>
+  );
 }
 
 function MatchSheet(props: Parameters<typeof useMatchSheet>[0]) {
@@ -159,8 +163,15 @@ export function MatchRequestForm({ request }: { request: ReturnType<typeof useMa
         ))}
       </SettingsGroup>
       <Text style={plain}>{request.shows}</Text>
-      {request.telling ? <Text style={strong}>{request.telling}</Text> : null}
-      <Button label="부탁하기" busy={busy} onPress={request.submit} />
+      {request.telling || request.nothing ? (
+        <Text style={strong}>{request.telling || request.nothing}</Text>
+      ) : null}
+      <Button
+        label="부탁하기"
+        busy={busy}
+        disabled={request.nothing !== ""}
+        onPress={request.submit}
+      />
       <Text style={muted}>{request.notes}</Text>
     </>
   );
