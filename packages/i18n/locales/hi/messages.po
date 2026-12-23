@@ -11696,9 +11696,7 @@ msgstr "कभी न पूछें"
 msgid "Never used"
 msgstr "कभी उपयोग नहीं हुई"
 
-#: apps/mobile/components/thread/unread-divider.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
-#: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/keyboard-shortcuts-dialog.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 msgid "New"
