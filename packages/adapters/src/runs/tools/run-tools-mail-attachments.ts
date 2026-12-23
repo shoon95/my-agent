@@ -98,15 +98,14 @@ export async function openMailAttachment(ctx: RunContext, call: ToolCall) {
 async function removeLeftFolders(ctx: RunContext, computer: ComputerRef, parent: string) {
   const { deps, context } = ctx;
   const listed = await deps.sandbox.listFiles(computer, parent, context);
-  const names = listed.map(({ path }) => posix.basename(path));
+  // Only folders named by an attempt: a link in place of the parent may show files of the user.
   const attempts = await deps.prisma.attempt.findMany({
-    where: { id: { in: names }, run: { status: "running" } },
-    select: { id: true, fence: true, run: { select: { leaseFence: true } } },
+    where: { id: { in: listed.map(({ path }) => posix.basename(path)), not: ctx.attempt.id } },
+    select: { id: true, fence: true, run: { select: { status: true, leaseFence: true } } },
   });
-  const kept = new Set([ctx.attempt.id]);
-  for (const { id, fence, run } of attempts) if (fence === run.leaseFence) kept.add(id);
-  for (const name of names)
-    if (!kept.has(name)) await removeFolder(deps, computer, `${parent}/${name}`, context);
+  for (const { id, fence, run } of attempts)
+    if (run.status !== "running" || fence !== run.leaseFence)
+      await removeFolder(deps, computer, `${parent}/${id}`, context);
 }
 
 /** Removes what an attempt opened, however the attempt ended. */

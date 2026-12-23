@@ -43,9 +43,13 @@ async function mailRun(answer: RequestListener) {
   const run = new AbortController();
   const context = { signal: run.signal } as AdapterContext;
   const computer = await sandbox.provision({ botId: "bot-1", homePath: "/" }, context);
-  // The second attempt holds the run; the first lost it and may not know yet.
-  const attempts = [1, 2].map((fence) => ({ id: `try-${fence}`, fence, run: { leaseFence: 2 } }));
-  const prisma = { attempt: { findMany: async () => attempts } };
+  // The second attempt holds the run; the first lost it and may not know yet. Another run ended.
+  const run2 = { status: "running", leaseFence: 2 };
+  const attempts = [1, 2].map((fence) => ({ id: `try-${fence}`, fence, run: run2 }));
+  attempts.push({ id: "try-0", fence: 2, run: { ...run2, status: "completed" } });
+  const findMany = async ({ where }: { where: { id: { in: string[]; not: string } } }) =>
+    attempts.filter(({ id }) => where.id.in.includes(id) && id !== where.id.not);
+  const prisma = { attempt: { findMany } };
   const attempt = (attemptId: string) => {
     const computerUse = { reason: "none" } as RunComputerUseState;
     const ids = { attempt: { id: attemptId }, bot: { id: "bot-1" }, run: { userId: "user-1" } };
@@ -96,10 +100,10 @@ describe("open_mail_attachment", () => {
   it("puts the file on the bot's computer until the attempt ends, even a stopped one", async () => {
     const t = await mailRun(fileAnswer("hunter2-secret 계약서.PDF"));
     const folder = "bots/bot-1/.cache/mail-attachments";
-    const keep = { path: "bots/bot-1/notes.txt", content: Buffer.from("mine") };
-    await t.sandbox.writeFile(t.computer, keep, t.context);
-    for (const path of [`${folder}/try-0/old.txt`, `${folder}/stray.txt`])
-      await t.sandbox.writeFile(t.computer, { path, content: Buffer.from("left") }, t.context);
+    // The folder may be a link to one of the user's own, whose files are not the bot's to remove.
+    const mine = { "bots/bot-1/notes.txt": "mine", [`${folder}/letters/a.txt`]: "mine" };
+    for (const [path, text] of Object.entries({ ...mine, [`${folder}/try-0/old.txt`]: "left" }))
+      await t.sandbox.writeFile(t.computer, { path, content: Buffer.from(text) }, t.context);
 
     const opened = await t.open("fc25e039d673");
     expect(t.asked).toEqual([["/file", { account: "user-1", run: "run-1", file: "fc25e039d673" }]]);
@@ -117,7 +121,6 @@ describe("open_mail_attachment", () => {
     await t.sandbox.writeFile(t.computer, page, t.context);
     expect(openMailAttachmentTool.description).toContain("the folder in the returned path");
     expect(opened.howToRead).toContain("with this path as its output prefix too");
-    const mine = { "bots/bot-1/notes.txt": "mine" };
     expect(await t.files()).toEqual({
       ...mine,
       [`${folder}/try-2/fc25e039d673.pdf`]: "content",
