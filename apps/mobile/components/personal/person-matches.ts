@@ -2,7 +2,7 @@ import type { PersonConnection, PersonMatch } from "@rakazo/contracts";
 import { errorCode, localDateKey } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { accountRpcQuery, useSave } from "../../lib/query/query";
+import { accountRpcQuery, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import type { PhoneDialogs } from "./people-connections";
 import { matchesRead, shownName, useQuestion } from "./people-connections";
@@ -204,8 +204,8 @@ export function useMatches(people: readonly PersonConnection[]) {
   return {
     hint: unnamed
       ? "누구의 것인지 아직 모르는 약속 부탁이 있어요. 새로 고쳐 주세요."
-      : list.isError && !list.data && !missing
-        ? "주고받은 약속 부탁을 불러오지 못했어요. 인터넷 연결을 확인하고 목록을 새로 고쳐 주세요."
+      : list.isError && !missing
+        ? `${list.data ? "마지막으로 확인한 약속 목록이에요. 그 뒤에 온 부탁은 보이지 않아요." : "주고받은 약속 부탁을 불러오지 못했어요."} 인터넷 연결을 확인하고 목록을 새로 고쳐 주세요.`
         : "",
     rows,
     notice,
@@ -221,6 +221,11 @@ export function useMatches(people: readonly PersonConnection[]) {
   };
 }
 
+const GONE: View = {
+  mark: "끝남",
+  title: "이제 볼 수 없는 부탁이에요",
+  text: "그사이 끝났을 수 있어요. 창을 닫아 주세요.",
+};
 type Act = { ask: "more" | "offer" | "end" } | { ask: "confirm"; time: string };
 
 /** 부탁 하나를 다루는 창. 상태가 바뀌면 창을 닫지 않고 다음 상태를 보인다. */
@@ -232,34 +237,38 @@ export function useMatchSheet({
 }: SheetProps & { opened: PersonMatch; name: string }) {
   const router = useRouter();
   const question = useQuestion(phone.confirm);
-  const list = useScreenQuery(matchesRead());
+  const all = matchesRead();
+  const list = useScreenQuery(all);
   const [picked, setPicked] = useState(opened.mine ? [] : opened.times);
   const [sent, setSent] = useState(false);
-  /** 방금 잡은 시각. 목록을 다시 읽지 못해도 잡았다고 보인다. */
-  const [booked, setBooked] = useState("");
-  const latest = list.data?.find(({ id }) => id === opened.id) ?? opened;
-  const match: PersonMatch = booked ? { ...latest, state: "booked", times: [booked] } : latest;
-  const view = describe(match, name);
-  const choosing = !match.mine && (match.state === "waiting" || match.state === "offered");
-  /** 보낸 사람이 하나를 누를 차례다. */
-  const confirming = match.mine && match.state === "offered";
   // 언제나 첫 회차를 묻는다. 서버는 더 뽑은 것이 있으면 그것까지 준다. 더 뽑는 것은 단추만 한다.
   const read = accountRpcQuery("people/matchTimes", { id: opened.id, round: 1 });
-  const found = useScreenQuery(read, { enabled: choosing });
-  const times = [...(choosing ? (found.data?.times ?? []) : match.times)].sort();
-  const picks = times.filter((time) => picked.includes(time));
+  /** 됐다는 답을 들은 것을 목록에 적는다. 다시 읽지 못해도 창의 말과 단추가 서버와 같다. */
+  const note = (next?: Pick<PersonMatch, "state" | "times">) =>
+    queryClient.setQueryData<PersonMatch[]>(all.queryKey, (known) =>
+      known?.flatMap((one) => (one.id !== opened.id ? one : next ? { ...one, ...next } : [])),
+    );
   const act = useSave({
-    stale: [matchesRead().queryKey, read.queryKey],
+    stale: [all.queryKey, read.queryKey],
     save: async (input: Act, send) => {
       const { id } = opened;
       if (input.ask === "more") await send("people/matchTimes", { id, round: 2 });
-      if (input.ask === "offer") await send("people/offerMatch", { id, times: picks });
-      if (input.ask === "confirm") await send("people/confirmMatch", { id, time: input.time });
+      if (input.ask === "offer") {
+        await send("people/offerMatch", { id, times: picks });
+        note({ state: "offered", times: picks });
+      }
+      if (input.ask === "confirm") {
+        await send("people/confirmMatch", { id, time: input.time });
+        note({ state: "booked", times: [input.time] });
+      }
       if (input.ask === "end") await send("people/endMatch", { id });
     },
     onSaved: (_, input) => {
-      if (input.ask === "confirm") setBooked(input.time);
-      if (input.ask === "end") onClose(view.leave?.done);
+      if (input.ask === "end") {
+        // 다시 읽기가 끝난 뒤에 뺀다. 먼저 빼면 창이 닫히기 전에 처음 상태로 돌아가 보인다.
+        note();
+        onClose(view.leave?.done);
+      }
       setSent(input.ask === "offer");
     },
     onFailed: (error, input) => {
@@ -268,6 +277,16 @@ export function useMatchSheet({
       report({ phone, onClose }, error, input.ask);
     },
   });
+  const latest = list.data?.find(({ id }) => id === opened.id);
+  // 새로 읽은 목록에 없으면 끝난 것이다. 읽지 못했으면 앞의 목록이 남아 있어 여기에 오지 않는다.
+  const match: PersonMatch = latest ?? { ...opened, state: "closed", times: [] };
+  const view = latest ? describe(latest, name) : GONE;
+  const choosing = !match.mine && (match.state === "waiting" || match.state === "offered");
+  /** 보낸 사람이 하나를 누를 차례다. */
+  const confirming = match.mine && match.state === "offered";
+  const found = useScreenQuery(read, { enabled: choosing });
+  const times = [...(choosing ? (found.data?.times ?? []) : match.times)].sort();
+  const picks = times.filter((time) => picked.includes(time));
   const code = String(errorCode(found.error));
   const toggle = (time: string) => {
     setSent(false);

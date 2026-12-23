@@ -45,7 +45,7 @@ const STATES = {
 const peopleRead = () => accountRpcQuery("people/list");
 export const matchesRead = () => accountRpcQuery("people/matches");
 /** 함께 다시 읽는다. 부탁만 새것이면 누구의 것인지 모를 수 있다. */
-function refreshPeople() {
+export function refreshPeople() {
   void refreshRpcQueries("people/list");
   void refreshRpcQueries("people/matches");
 }
