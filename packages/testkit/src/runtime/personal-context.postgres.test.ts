@@ -26,7 +26,7 @@ function textOf(request: ModelEmulatorRequest | undefined, ...roles: string[]) {
 }
 
 describe.skipIf(!databaseAvailable)("private assistant context", () => {
-  it("reaches only Chief's own turn as data, is never kept, and never blocks a reply", async () => {
+  it("reaches only the main bot's own turn as data, is never kept, and never blocks a reply", async () => {
     const answers = (...responses: ModelEmulatorResponse[]) =>
       responses.map((response) => ({ expect: () => undefined, response }));
     const call = (name: string, args: Record<string, unknown>) =>
@@ -101,7 +101,7 @@ describe.skipIf(!databaseAvailable)("private assistant context", () => {
         await rpc("bots/update", { botId: id, modelProvider: provider, modelId });
         bots.push(id);
       }
-      const [chief] = bots;
+      const [chief, helper] = bots;
       const prisma = asSystem(handles.prisma);
       const settled = async (where: object, as = "completed") => {
         const find = () => prisma.run.findFirst({ where });
@@ -218,6 +218,19 @@ describe.skipIf(!databaseAvailable)("private assistant context", () => {
         const next = await ask({ botId: chief }, "waiting_input");
         expect(textOf(next.request, "assistant")).toContain(quote);
       }
+
+      // The bot the person chooses takes over from Chief, still only in its own chat.
+      await rpc("threads/clear", { botId: chief });
+      await rpc("preferences/update", { mainBotId: helper });
+      steps.push(...answers(reply, reply, reply));
+      status = 200;
+      const before = asked.length;
+      const moved = await ask({ botId: helper });
+      expect(asked.slice(before)).toEqual([{ account: moved.run.userId, run: moved.run.id }]);
+      expect(notesIn(moved.request)).toHaveLength(1);
+      await ask({ botId: chief });
+      await ask({ groupId: group.id, mentions: [{ kind: "bot", id: helper }] });
+      expect(asked).toHaveLength(before + 1);
       model.assertComplete();
     } finally {
       await stop?.();

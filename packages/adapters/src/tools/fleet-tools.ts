@@ -20,6 +20,7 @@ import {
   InstructionConflictError,
   isRecordNotFound,
   ModelLockedError,
+  mainBotBeforeRename,
   readSpacePolicy,
   storedMessageBlocks,
 } from "@rakazo/db";
@@ -700,8 +701,9 @@ export async function updateOwnBotFromTool(
   }
   const updated = await deps.prisma
     .$transaction(async (tx) => {
+      const keepMainBot = await mainBotBeforeRename(tx, bot.id, patch.name);
       await assertCanChangeLockedBot(tx, run, bot.id);
-      return tx.bot.update({
+      const saved = await tx.bot.update({
         where: { id: bot.id },
         data: patch,
         select: {
@@ -713,6 +715,8 @@ export async function updateOwnBotFromTool(
           dailyCheckIns: true,
         },
       });
+      await keepMainBot?.();
+      return saved;
     })
     .catch(repoRefusal);
   if ("error" in updated) return updated;

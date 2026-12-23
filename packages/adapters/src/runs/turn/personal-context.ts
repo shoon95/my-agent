@@ -1,6 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { request } from "node:http";
-import { deadlineSignal } from "@rakazo/core";
+import { deadlineSignal, MAIN_BOT_NAME } from "@rakazo/core";
+import { chosenMainBotId } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
@@ -8,8 +9,6 @@ import type { AssembledTurn } from "../assembly/run-assembly.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 
-/** The person's first bot, by name: the service checks the run against the same one. */
-const CHIEF = "Chief";
 export const PERSONAL_CONTEXT_TIMEOUT_MS = 4_500;
 export const PERSONAL_CONTEXT_MAX_CHARS = 200_000;
 
@@ -18,19 +17,23 @@ const PersonalContextResponse = z.object({
   data: z.unknown().optional(),
 });
 
-/** Only a new turn the person started themselves, in their own chat with Chief. */
-function isPersonalChiefTurn({ run }: RunHold, turn: AssembledTurn): boolean {
+/**
+ * Only a new turn the person started themselves, in their own chat with their main bot: the one
+ * they chose, or else the one named Chief. The service checks the run against the same bot.
+ */
+async function isMainBotTurn({ deps, run }: RunHold, turn: AssembledTurn): Promise<boolean> {
   const { bot, conversationThread, messagingChannelRun, nonOwnerChatRun, thread } = turn.records;
-  return (
-    bot.name === CHIEF &&
+  const own =
     run.trigger === "user" &&
     turn.capabilities.ownerStartedRun &&
     !nonOwnerChatRun &&
     !messagingChannelRun &&
     !conversationThread.groupId &&
     !thread.externalConversationId &&
-    !turn.prompt.turnCheckpoint
-  );
+    !turn.prompt.turnCheckpoint;
+  if (!own) return false;
+  const chosen = await chosenMainBotId(deps.prisma, run.userId);
+  return chosen ? bot.id === chosen : bot.name === MAIN_BOT_NAME;
 }
 
 /**
@@ -45,8 +48,9 @@ export async function personalContext(
 ): Promise<{ guidance?: string; notes?: string } | undefined> {
   const { deps, run, runId, secrets } = hold;
   const socketPath = deps.personalAssistantSocket;
-  if (!socketPath || !isPersonalChiefTurn(hold, turn)) return undefined;
+  if (!socketPath) return undefined;
   try {
+    if (!(await isMainBotTurn(hold, turn))) return undefined;
     const context = await readPersonalContext(
       socketPath,
       { account: run.userId, run: runId },
