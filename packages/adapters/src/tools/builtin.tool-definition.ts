@@ -7,6 +7,7 @@ import { phoneAppUsageTool } from "../devices/tools/phone-app-usage.tool-definit
 import { macMessagesTools } from "../mac-messages/mac-messages.tool-definition.js";
 import { meetingTranscriptTool } from "../meetings/meeting-chat.tool-definition.js";
 import { teamChatTools } from "../messaging/team-chat/team-chat-tools.tool-definition.js";
+import { requestSharedTimeTool } from "../people/shared-time.tool-definition.js";
 import { personalCalendarTools } from "../personal-calendar/personal-calendar.tool-definition.js";
 import { personalClockTools } from "../personal-clock/personal-clock.tool-definition.js";
 import { personalContactsTools } from "../personal-contacts/personal-contacts.tool-definition.js";
@@ -55,6 +56,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   ...workTools,
   ...collectionToolDefinitions,
   ...personalCalendarTools,
+  requestSharedTimeTool,
   phoneAppUsageTool,
   readUsageTool,
   ...transitTools,

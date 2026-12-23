@@ -58,6 +58,7 @@ import {
 } from "../../models/model-selection.js";
 import { modelAcceptsImageInput } from "../../models/model-vision.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
+import { sharedTimeAvailable } from "../../people/shared-time.js";
 import { deviceAppsAvailable } from "../../personal-calendar/native-calendar.js";
 import { phoneCallToolAccess } from "../../phone-calls/phone-call-tool-access.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
@@ -822,6 +823,7 @@ export async function selectRunTools(
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
       deviceApps: await deviceAppsAvailable(deps.prisma, run, sourceMessage),
+      sharedTime: await sharedTimeAvailable(deps.prisma, run, sourceMessage),
       calendarEnabled,
       collectionsEnabled,
       ...(await phoneCallToolAccess(deps, run, parts)),

@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { MatchRefusal, MatchRequest, PersonMatch } from "@rakazo/contracts";
 import type { CalendarBusy, ClientErrorKind } from "@rakazo/core";
-import { ClientError, pickSlots, requestedDays, sharedStarts, wallClock } from "@rakazo/core";
+import { ClientError, canAskForDays, pickSlots, requestedDays, sharedStarts } from "@rakazo/core";
 import { ensureCalendarCollection } from "../artifacts/calendar.js";
 import { readCalendarBusy } from "../artifacts/calendar-busy.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
@@ -15,7 +15,6 @@ import { changePeople, connectionNotFound, FORGOTTEN_MATCH, lockLink } from "./p
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN_FOR_MS = 2 * DAY_MS;
 const KEPT_FOR_MS = 7 * DAY_MS;
-const LAST_DAY_AHEAD = 30;
 /** 최근 24시간. 취소한 것도 센다. */
 const MAX_DAILY_TO_ONE_PERSON = 2;
 const MAX_DAILY = 5;
@@ -74,21 +73,30 @@ async function readOwnBusy(
   }
 }
 
-/** 상대의 달력과 계정은 읽지 않는다. 답과 걸리는 시간이 상대에 따라 달라지지 않는다. */
+/** 이어진 사람마다 `userId`가 정한 이름과 시간. */
+export const connectedPeople = (db: Pick<Tx, "personLinkSide">, userId: string) =>
+  db.personLinkSide.findMany({
+    where: { userId, link: { status: "active" } },
+    orderBy: { linkId: "asc" },
+  });
+
+/**
+ * 상대의 달력과 계정은 읽지 않는다. 답과 걸리는 시간이 상대에 따라 달라지지 않는다. `stopped`는 봇이 보낼 때만
+ * 준다. 저장하기 바로 앞의 설정을 보고, 보내지 않을 까닭이 있으면 그 `code`를 돌려준다.
+ */
 export async function requestPersonMatch(
   prisma: PrismaClient,
   userId: string,
   { id, fromDay, days: count, minutes }: MatchRequest,
   calendarForEveryone: boolean,
+  stopped?: (people: Awaited<ReturnType<typeof connectedPeople>>) => string | undefined,
 ): Promise<void> {
   const side = await prisma.personLinkSide.findFirst({
     where: { linkId: id, userId, link: { status: "active" } },
   });
   if (!side) throw connectionNotFound();
   const now = Date.now();
-  const today = Date.parse(wallClock(new Date(now), side.timeZone).slice(0, 10));
-  const daysAhead = (Date.parse(fromDay) - today) / DAY_MS;
-  if (daysAhead < 0 || daysAhead + count - 1 > LAST_DAY_AHEAD)
+  if (!canAskForDays({ fromDay, days: count }, side.timeZone, new Date(now)))
     throw new ClientError("BAD_REQUEST", "Pick days from today through the next 30 days");
   const range = rangeOf(requestedDays(fromDay, count, side.timeZone));
   await readOwnBusy(prisma, side, range, calendarForEveryone);
@@ -100,6 +108,9 @@ export async function requestPersonMatch(
     // 서로 다른 사람에게 동시에 보내도 계정 전체의 상한을 넘지 않게 한 줄로 세운다.
     await tx.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(${`person-match:${userId}`}, 0))::text AS "lock"`;
+    // 설정을 바꾸는 쪽도 연결부터 잠그므로, 여기서 본 이 사람의 이름과 시간은 저장할 때까지 그대로다.
+    const why = stopped?.(await connectedPeople(tx, userId));
+    if (why) throw new ClientError("CONFLICT", "This changed after it was approved", why);
     const open = await tx.personMatch.findMany({
       where: {
         linkId: id,
@@ -297,10 +308,12 @@ export async function confirmPersonMatch(
     const read = await readCalendarBusy(db, side, range, calendarForEveryone);
     return "busy" in read && free(side, read.busy);
   };
-  // 잠그기 전에 읽는다. 내 달력이 안 되거나 그사이 연결, 요청, 설정이 바뀌었으면 상대의 달력은 읽지 않는다.
+  // 잠그기 전에 읽는다. 내 달력이 안 되거나 그사이 연결, 요청, 설정이 바뀌거나 기한이 지났으면 상대의
+  // 달력은 읽지 않는다.
   const works =
     free(mine, await readOwnBusy(prisma, mine, range, calendarForEveryone)) &&
     isDeepStrictEqual(await look(), seen) &&
+    needsBooking(seen, startsAt) &&
     (await canMeet(prisma, theirs));
   /** 공간마다 일정을 넣을 달력. 두 달력이 모두 비었을 때만 채우고, 없으면 아래에서 잡지 않는다. */
   const calendars = new Map<string, string>();

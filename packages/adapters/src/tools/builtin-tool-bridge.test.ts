@@ -352,3 +352,24 @@ it("keeps device tools out of other chats and defers their schemas", () => {
     "open_phone_clock",
   ]);
 });
+
+it("lets a bot ask for a shared time only in a chat turn its owner wrote", () => {
+  const shown = (more: Partial<Parameters<typeof selectBuiltinToolsForRun>[0]> = {}) =>
+    selectBuiltinToolsForRun({
+      trigger: "user",
+      groupId: null,
+      graphicalToolsAllowed: false,
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      sharedTime: true,
+      ...more,
+    }).some((tool) => tool.name === "request_shared_time");
+  expect(shown()).toBe(true);
+  expect(shown({ trigger: "follow_up", followUpFromUser: true })).toBe(true);
+  expect(shown({ sharedTime: false })).toBe(false);
+  expect(shown({ groupId: "group" })).toBe(false);
+  expect(shown({ voiceCall: true })).toBe(false);
+  expect(shown({ trigger: "messaging", messagingChannelRun: true })).toBe(false);
+  for (const trigger of ["follow_up", "routine", "webhook", "helper", "bot_message"])
+    expect(shown({ trigger }), trigger).toBe(false);
+});

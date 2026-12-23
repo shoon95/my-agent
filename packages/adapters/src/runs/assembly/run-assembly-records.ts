@@ -628,6 +628,7 @@ export async function loadRunSourceMessage({ deps, run }: RunHold) {
             nativeDeviceApps: true,
             clientNonce: true,
             role: true,
+            authorUserId: true,
             blocks: true,
             threadId: true,
           },

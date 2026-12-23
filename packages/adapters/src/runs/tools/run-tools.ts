@@ -27,6 +27,9 @@ import { teamChatTools } from "../../messaging/team-chat/team-chat-tools.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../../models/model-vision.js";
 import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
+import { prepareSharedTime, requestSharedTime } from "../../people/shared-time.js";
+import { SHARED_TIME_UNAVAILABLE } from "../../people/shared-time.prompt.js";
+import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js";
 import { personalCalendarTools } from "../../personal-calendar/personal-calendar.tool-definition.js";
 import { calendarTool } from "../../personal-calendar/run-calendar-tool.js";
 import { macAppTool } from "../../personal-calendar/run-mac-app-tool.js";
@@ -153,6 +156,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ],
   ...macAppTools.map(({ name }) => [name, macAppTool] as const),
   ...personalClockTools.map(({ name }) => [name, clockTool] as const),
+  [REQUEST_SHARED_TIME, requestSharedTime],
   ...[...PAGE_BROWSER_TOOL_NAMES].map((name) => [name, pageBrowserTool] as const),
 ]);
 
@@ -388,6 +392,10 @@ async function dispatchTool(
   ) {
     return refuse(refusal("phone_calls_unavailable", `${name} is not available in this run.`));
   }
+  // The same for asking a person: an approved request stops too once others can read the chat.
+  if (name === REQUEST_SHARED_TIME && !ctx.tools.offered.some((tool) => tool.name === name)) {
+    return refuse(refusal("shared_time_unavailable", SHARED_TIME_UNAVAILABLE));
+  }
   if (COMPUTER_TOOL_NAMES.has(name) && ctx.computer?.available === false) {
     return refuse(refusal("computer_unavailable", computerUnavailableToolReason(name)));
   }
@@ -423,7 +431,8 @@ async function dispatchTool(
   ) {
     return { sent: false, next: EMAIL_ADDRESS_SETUP };
   }
-  const refused = await prepareToolRequest(ctx, request);
+  const refused =
+    (await prepareToolRequest(ctx, request)) ?? (await prepareSharedTime(ctx, request));
   if (refused) return refuse(refused, request.name);
   if (await credentialProxySignUpHeld(ctx, request)) {
     request.heldForApproval = true;

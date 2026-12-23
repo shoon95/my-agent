@@ -109,7 +109,7 @@ const APPROVAL_REQUIRED_BUILTIN_TOOLS = new Set<string>([
   "set_child_bot_model",
 ]);
 // Speaks as the owner to someone else, so no mode or rule sends it without them.
-const ASKS_IN_EVERY_MODE_BUILTIN_TOOLS = new Set(["send_mac_message"]);
+const ASKS_IN_EVERY_MODE_BUILTIN_TOOLS = new Set(["send_mac_message", "request_shared_time"]);
 const EXPLICIT_APPROVAL_BUILTIN_TOOLS = new Set([
   // Permanent: the owner sees the exact address before it is theirs for good.
   "claim_email_address",
@@ -347,6 +347,8 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "generate_secret",
   // Only confirms the call was placed; what the other side said comes from read_phone_call.
   "place_call",
+  // Only the name the user gave a person, and whether the request was sent.
+  "request_shared_time",
   "list_fleet",
   "list_secrets",
   "message_user",

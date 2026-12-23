@@ -1375,6 +1375,7 @@ describe("toolResultTaintsRun", () => {
       "skill_delete",
       "write_file",
       "show_products",
+      "request_shared_time",
     ]) {
       expect(toolResultTaintsRun(tool)).toBe(false);
     }
