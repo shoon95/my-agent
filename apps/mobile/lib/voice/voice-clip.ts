@@ -126,6 +126,7 @@ export async function recordClip(
         if (quietMs >= SILENCE_HANG_MS) break;
       }
     }
+    letGoOfRecorder(recorder);
     await recorder.stop();
     const uri = recorder.uri;
     // A dictated clip is kept even when it stayed under the speech level: soft speech is
@@ -143,6 +144,20 @@ export async function recordClip(
       recordingTurn = undefined;
       await setDictationAudio(false);
     }
+  }
+}
+
+/**
+ * Android pauses a recorder when the app leaves and resumes it on return. A return that lands
+ * while `stop()` is still ending the recorder would resume a dead one, and that native error
+ * blanks the whole app. A pause of our own tells the module to leave the recorder alone.
+ */
+function letGoOfRecorder(recorder: AudioRecorder): void {
+  if (Platform.OS !== "android") return;
+  try {
+    recorder.pause();
+  } catch {
+    // `stop()` reports a recorder that broke; the module has let go either way.
   }
 }
 

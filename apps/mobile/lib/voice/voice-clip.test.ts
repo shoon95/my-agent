@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fetchServer = vi.hoisted(() =>
   vi.fn(async () => new Response(JSON.stringify({ text: "Hallo" }), { status: 200 })),
@@ -11,20 +11,55 @@ const permissions = vi.hoisted(() => ({
 
 const disk = vi.hoisted(() => ({ files: new Set<string>(), stop: vi.fn(async () => undefined) }));
 
-vi.mock("expo-audio", () => ({
-  RecordingPresets: { HIGH_QUALITY: { ios: {}, android: {}, web: {} } },
-  AudioModule: {
-    AudioRecorder: class {
-      uri = "file:///cache/said.m4a";
-      stop = disk.stop;
-      record() {}
-      release() {}
-      getStatus = () => ({ metering: -20 });
-      prepareToRecordAsync = async () => disk.files.add(this.uri);
+// The recorder as expo-audio's Android module keeps it: paused when the app leaves, resumed when it
+// comes back, and native code throws when either reaches one that is already ending.
+const phone = vi.hoisted(() => {
+  const state = { recording: false, pausedBySystem: false, ended: false, pauses: 0 };
+  const live = () => {
+    if (state.ended) throw new Error("resume failed.");
+  };
+  return {
+    state,
+    whileStopping: () => undefined as void,
+    leaveApp() {
+      if (!state.recording) return;
+      live();
+      state.recording = false;
+      state.pausedBySystem = true;
     },
+    returnToApp() {
+      if (!state.pausedBySystem) return;
+      live();
+      state.recording = true;
+      state.pausedBySystem = false;
+    },
+  };
+});
+
+vi.mock("expo-audio", () => ({
+  AudioModule: {
     getRecordingPermissionsAsync: permissions.get,
     requestRecordingPermissionsAsync: permissions.request,
+    AudioRecorder: class {
+      uri = "file:///cache/said.m4a";
+      prepareToRecordAsync = async () => disk.files.add(this.uri);
+      record = () => {
+        phone.state.recording = true;
+      };
+      pause = () => {
+        phone.state.pauses += 1;
+        Object.assign(phone.state, { recording: false, pausedBySystem: false });
+      };
+      stop = async () => {
+        phone.state.ended = true;
+        phone.whileStopping();
+        await disk.stop();
+      };
+      release = () => undefined;
+      getStatus = () => ({ metering: phone.state.recording ? -10 : undefined });
+    },
   },
+  RecordingPresets: { HIGH_QUALITY: { ios: {}, android: {}, web: {} } },
 }));
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("expo-file-system", () => ({
@@ -48,6 +83,7 @@ vi.mock("../i18n/i18n", () => ({
   getActiveUiLocale: () => "de",
 }));
 
+import { Platform } from "react-native";
 import { microphonePermission, recordClip, transcribeClip } from "./voice-clip";
 
 describe("transcribeClip", () => {
@@ -94,5 +130,55 @@ describe("microphonePermission", () => {
     });
     expect(await microphonePermission(ended.signal)).toEqual({ granted: false });
     expect(permissions.request).not.toHaveBeenCalled();
+  });
+});
+
+describe("recordClip", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    Object.assign(phone.state, {
+      recording: false,
+      pausedBySystem: false,
+      ended: false,
+      pauses: 0,
+    });
+    phone.whileStopping = () => undefined;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.assign(Platform, { OS: "android" });
+  });
+
+  // A native error on return is not a rejected promise: it blanks the whole app.
+  it("lets the app come back while a cancelled recording is still stopping", async () => {
+    phone.whileStopping = phone.returnToApp;
+    const cancel = new AbortController();
+    const clip = recordClip(cancel.signal, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(400);
+    phone.leaveApp();
+    cancel.abort();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await clip).toBeNull();
+  });
+
+  it("lets the app leave while a finished dictation is still stopping, and keeps its words", async () => {
+    phone.whileStopping = phone.leaveApp;
+    const stopped = new AbortController();
+    const clip = recordClip(new AbortController().signal, stopped.signal);
+    await vi.advanceTimersByTimeAsync(400);
+    stopped.abort();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await clip).toEqual({ base64: "AAAA", mimeType: "audio/m4a" });
+  });
+
+  it("ends an iPhone recording without a pause first", async () => {
+    Object.assign(Platform, { OS: "ios" });
+    const stopped = new AbortController();
+    const clip = recordClip(new AbortController().signal, stopped.signal);
+    await vi.advanceTimersByTimeAsync(400);
+    stopped.abort();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await clip).not.toBeNull();
+    expect(phone.state.pauses).toBe(0);
   });
 });
