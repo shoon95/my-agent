@@ -24,7 +24,7 @@ export type CopiedTable = {
   user?: string;
   /** Sealed with the source's `ENCRYPTION_KEY`: opened and sealed again for the destination. */
   secrets?: readonly SecretColumn[];
-  /** Columns written as null, for values only the source can use. */
+  /** Columns written as null, for values only the source can use; a reference stays if its row moves. */
   cleared?: readonly string[];
   /** Space keys: unwrapped with the source's master keys and wrapped with the destination's. */
   rewrap?: true;
@@ -74,13 +74,14 @@ const INSTALL = "install-level setting";
 const TRANSIENT = "short-lived state of a flow in progress";
 const SIGN_IN = "sign-in state bound to the source's domain and secrets; members sign in again";
 const DEVICE = "a device registers again with the destination";
+const PERSON_LINK = "people connect again: the other account is on this install";
 const QUEUED = "queued delivery; the destination does not carry over work in flight";
 
 export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   // Organizations and members
   organization: { organization: `id = ANY($3)` },
   member: { organization: `"organizationId" = ANY($3) AND ${OWN}` },
-  user: { user: `id = ANY($2) OR id = ANY($4)` },
+  user: { user: `id = ANY($2) OR id = ANY($4)`, cleared: ["mainBotId"] },
   account: { user: OWN, cleared: ["accessToken", "refreshToken", "idToken"] },
   signup_surveys: byUser,
   email_sends: byUser,
@@ -323,6 +324,10 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
     ...leftWith(`"organizationId" = ANY($3)`),
   },
   space_invites: { skip: "invite links are sent again", ...leftWith(IN_SPACES) },
+  person_invites: { skip: PERSON_LINK, count: `"createdByUserId" = ANY($2)` },
+  person_links: { skip: PERSON_LINK, count: `"userAId" = ANY($2) OR "userBId" = ANY($2)` },
+  person_link_sides: { skip: PERSON_LINK, count: OWN },
+  person_blocks: { skip: PERSON_LINK, count: OWN },
   // The numbers belong to the source deployment's phone account, and each call to one of them.
   phone_lines: { skip: "phone numbers belong to the source deployment", ...leftWith(IN_SPACES) },
   phone_calls: { skip: "phone numbers belong to the source deployment", ...leftWith(IN_SPACES) },

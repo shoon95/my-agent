@@ -75,7 +75,8 @@ again without `--dry-run` to import. A source checkout uses
 Every Space of an organization that should move must be named together with its default
 Space. Members of the moved Spaces and their organizations come with their accounts; a member who owns no organization
 among them gets a new personal one on the destination. People who only appear as authors (a
-comment by someone who has since left) are copied as an account without a sign-in.
+comment by someone who has since left) are copied as an account without a sign-in. A member's
+chosen assistant stays chosen when its bot moves; a choice of a bot that stays behind is cleared.
 
 `import` prints row counts, the sample it opened, and a follow-up list. To check again later:
 
@@ -125,7 +126,8 @@ named but its storage no longer held.
 Once the destination is checked, the `Receipt for delete-source` that `import` printed removes
 the moved Spaces' rows and files from the source, along with their pending invites and queued
 deliveries. It refuses if any of those rows changed since the export (keep the Spaces paused
-until then), or if a row that stays would point at one it removes. It never calls a provider:
+until then), or if a row that stays would point at one it removes; a member's choice of an
+assistant that moved is cleared instead. It never calls a provider:
 connections are not revoked and computers are not deleted, because the destination now uses
 them. Export refuses when the source can see the destination's object storage, since deleting
 the source's files would then delete the destination's.

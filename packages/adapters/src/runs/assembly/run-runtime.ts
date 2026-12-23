@@ -29,6 +29,7 @@ import {
   createChatHistoryPruner,
   createRetentionPruner,
   createSecurityEventPruner,
+  deleteEndedTemporaryChats,
   pruneRoutineItems,
   securityEventRetentionDays,
 } from "@rakazo/db";
@@ -122,6 +123,8 @@ export interface RunRuntimeEnv extends PipedreamEnvironmentValues, DigitalOceanE
   mcpAllowPrivateEndpoint: boolean;
   /** Clients registered for every user, keyed by authorization server (MCP_OAUTH_DEFAULT_CLIENTS). */
   mcpOAuthDefaultClients: McpOAuthDefaultClients;
+  /** Ask Google only for what each Workspace MCP server needs (MCP_OAUTH_GOOGLE_NARROW_SCOPES). */
+  mcpOAuthGoogleNarrowScopes: boolean;
   deploymentLabs: LabFeature[];
   phoneCallsEnabled: boolean;
   phoneCallRingSeconds: number;
@@ -163,6 +166,7 @@ export function runRuntimeEnvFromProcess(source: NodeJS.ProcessEnv): RunRuntimeE
     mcpStdio: mcpStdioOptionsFromEnv(source),
     mcpAllowPrivateEndpoint: source.MCP_ALLOW_PRIVATE_ENDPOINT === "true",
     mcpOAuthDefaultClients: parseMcpOAuthDefaultClients(source.MCP_OAUTH_DEFAULT_CLIENTS),
+    mcpOAuthGoogleNarrowScopes: source.MCP_OAUTH_GOOGLE_NARROW_SCOPES === "true",
     pipedreamClientId: source.PIPEDREAM_CLIENT_ID,
     pipedreamClientSecret: source.PIPEDREAM_CLIENT_SECRET,
     pipedreamProjectId: source.PIPEDREAM_PROJECT_ID,
@@ -206,6 +210,7 @@ export function createConnectorRuntime(
     prisma,
     secrets,
     env.mcpOAuthDefaultClients,
+    env.mcpOAuthGoogleNarrowScopes,
   );
   const mcpOAuth = new McpOAuthBroker(
     prisma,
@@ -566,6 +571,7 @@ export function createRunReconciler(
       (now) => pruneRoutineItems(prisma, now),
       { intervalMs: 60_000 },
     ),
+    reconcileTemporaryChats: () => deleteEndedTemporaryChats(prisma, deps.events),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),
     reconcileEndedRoutines: () => deleteStrandedEndedRoutines({ prisma, events: deps.events }),
   });

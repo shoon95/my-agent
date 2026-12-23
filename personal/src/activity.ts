@@ -63,13 +63,18 @@ export async function readCore(
   const cwd = join(root, "..", "rakazo-core");
   if (!existsSync(join(cwd, "compose.yaml"))) return null;
   // The shell is never involved. Only checked ids are substituted into this fixed read.
+  // The run's bot is the one the person chose, or else Chief, as the core's chosenMainBotId decides.
+  // to_jsonb reads an older core, whose user table has no mainBotId, as nothing chosen.
   const guard =
     run === undefined
       ? "TRUE"
       : `exists(select 1 from runs r join bots b on b.id=r."botId"
  join threads t on t.id=r."threadId" where r.id='${run}' and r."userId"=u.id and r."spaceId"=s.id
  and r.status='running' and r.trigger='user'
- and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b.name='Chief' and b."userId"=u.id and b."archivedAt" is null
+ and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b."userId"=u.id and b."archivedAt" is null
+ and b.id=coalesce((select c.id from bots c where c.id=to_jsonb(u)->>'mainBotId' and c."archivedAt" is null
+ and exists(select 1 from space_members m where m."spaceId"=c."spaceId" and m."userId"=u.id
+ and (m.role='owner' or c.access='space' or c."userId"=u.id or exists(select 1 from bot_members v where v."botId"=c.id and v."userId"=u.id)))), case when b.name='Chief' then b.id end)
  and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
  and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';

@@ -12,6 +12,7 @@
         "BETTER_AUTH_SECRET",
         "DATABASE_URL",
         "ENCRYPTION_KEY",
+        "EXPO_PUBLIC_MOA",
         "GIT_SHA",
         "PUBLIC_CRISP_WEBSITE_ID",
         "PUBLIC_POSTHOG_HOST",

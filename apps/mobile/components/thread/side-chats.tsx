@@ -1,13 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
 import { isDurableMessage, newClientId } from "@rakazo/core";
 import { useRouter } from "expo-router";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Alert, Pressable, Text } from "react-native";
 
 import { errorText } from "../../lib/api/user-error";
 import { useMobileTokens } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { noteSideChat } from "../../lib/thread/side-chat-kind";
 
 export function useSideChats(botId: string | undefined, messages: readonly { id: string }[]) {
   const { t } = useLingui();
@@ -17,6 +18,7 @@ export function useSideChats(botId: string | undefined, messages: readonly { id:
   const { data } = useScreenQuery(rpcQuery("threads/sideChats", { botId: botId ?? "" }), {
     enabled: Boolean(botId),
   });
+  useEffect(() => data?.forEach(noteSideChat), [data]);
   const receipts = useMemo(() => {
     const rows = new Map<string, React.ReactNode[]>();
     if (botId)
@@ -73,6 +75,7 @@ export function useSideChats(botId: string | undefined, messages: readonly { id:
       return id;
     },
     onSaved: (id, input) => {
+      noteSideChat({ id });
       retry.current = null;
       input.onSent?.();
       router.push({ pathname: "/thread", params: { botId, sideThreadId: id } });

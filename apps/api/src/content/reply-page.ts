@@ -8,7 +8,7 @@ import {
   visibleTranscriptBlock,
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { readMessageBlocks, signalPageUsers } from "@rakazo/db";
+import { assertThreadMayPersist, readMessageBlocks, signalPageUsers } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { checkPageSource } from "@rakazo/page-kit/validate";
 import { canReadThreadBlocks, withoutPeerRunMessages } from "../threads/thread-message-pages.js";
@@ -56,6 +56,7 @@ export async function createReplyPage(
   messageId: string,
 ) {
   const { prisma } = deps;
+  await assertThreadMayPersist(prisma, threadId);
   const row = await prisma.message.findFirst({
     where: { threadId, id: messageId, role: "bot" },
     select: { id: true, runId: true, role: true, blocks: true },

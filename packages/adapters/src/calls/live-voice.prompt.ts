@@ -1,11 +1,13 @@
 import { escapePromptData } from "@rakazo/core";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
+import { speakingStyleInstruction } from "../runs/assembly/speaking-style.prompt.js";
 
 interface LiveVoicePromptInput {
   botName: string;
   screen?: boolean;
   standalone?: boolean;
   botInstructions?: string | null;
+  speakingStyle?: string | null;
 }
 
 /** Model-facing tool responses returned by `LiveVoiceBridge`. */
@@ -57,6 +59,7 @@ const voiceGrounding =
 export function liveVoiceInstructions({
   botName,
   botInstructions,
+  speakingStyle,
   screen,
   standalone,
 }: LiveVoicePromptInput): string {
@@ -74,13 +77,18 @@ export function liveVoiceInstructions({
       : "When the user asks you to take an action, check their calendar, search the web, read or edit files, or use any tool or integration, call the `ask_bot` tool with their request and speak the result back naturally.",
     "When the user clearly says goodbye or asks to hang up, say a brief farewell and call `end_call`.",
   ];
-  return withPersona(parts, { botName, botInstructions });
+  return withPersona(parts, { botName, botInstructions, speakingStyle });
 }
 
-function withPersona(parts: string[], { botName, botInstructions }: LiveVoicePromptInput): string {
+function withPersona(
+  parts: string[],
+  { botName, botInstructions, speakingStyle }: LiveVoicePromptInput,
+): string {
   const custom = botInstructions?.trim();
+  const style = speakingStyleInstruction(speakingStyle);
   return [
     ...parts,
+    ...(style ? [style] : []),
     ...(custom ? [`Persona and instructions for ${botName}:\n${custom}`] : []),
   ].join("\n\n");
 }

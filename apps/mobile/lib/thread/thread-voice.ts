@@ -55,12 +55,14 @@ function speakableMessageText(message: MobileMessage): string {
  */
 export function useAutoSpeakReply({
   botId,
+  sideThreadId,
   inGroup,
   currentBot,
   snap,
   showingSaved,
 }: {
   botId?: string;
+  sideThreadId?: string;
   inGroup: boolean;
   currentBot?: MobileBot;
   snap: MobileSnapshot | null;
@@ -95,6 +97,7 @@ export function useAutoSpeakReply({
     autoSpoken.current = decision.messageId;
     void speakText(decision.text, {
       botId: currentBot.id,
+      threadId: sideThreadId,
       speaker: {
         name: currentBot.name,
         color: resolvePersonaColorDef(currentBot.id, currentBot.color).hex,
@@ -129,12 +132,14 @@ export function useAutoSpeakReply({
 export function useSpeakMessages({
   visibleMessages,
   botId,
+  sideThreadId,
   members,
   displayName,
   mentionBots,
 }: {
   visibleMessages: MobileMessage[];
   botId?: string;
+  sideThreadId?: string;
   members: MobileSnapshot["members"] | undefined;
   displayName?: string;
   mentionBots: MobileBot[];
@@ -156,6 +161,7 @@ export function useSpeakMessages({
           {
             text,
             botId: speakerBotId,
+            threadId: sideThreadId,
             messageId: candidate.id,
             speaker: {
               name: memberName(members, speakerBotId) ?? displayName,

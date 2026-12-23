@@ -33,6 +33,7 @@ import {
   getCachedAppearancePreference,
   setAppearancePreference,
 } from "../../lib/appearance/appearance";
+import { useMainBot } from "../../lib/bots/main-bot";
 import { readComposerDraft, writeComposerDraft } from "../../lib/composer/composer-draft";
 import {
   setComposerEnterToSendPreference,
@@ -81,6 +82,25 @@ import { openFromSettingsSheet } from "../../lib/settings/settings-sheet";
 import { useOrganizations } from "../../lib/spaces/organizations";
 
 let hapticsSaveVersion = 0;
+
+function MainBotRow() {
+  const { t } = useLingui();
+  const router = useRouter();
+  const { me, main, spaces } = useMainBot();
+  const missing = me?.mainBotId ? t`Can't be shown here` : t`None`;
+  const value = spaces.data && (main?.name ?? missing);
+  return (
+    <SettingsRow
+      accessibilityRole="button"
+      accessibilityLabel={t`My assistant`}
+      accessibilityValue={{ text: value }}
+      chevron="right"
+      onPress={() => router.push("/main-bot")}
+      title={t`My assistant`}
+      value={value}
+    />
+  );
+}
 
 export default function General() {
   const { t } = useLingui();
@@ -361,6 +381,7 @@ export default function General() {
           title={t`Language`}
           value={APP_LOCALE_LABELS[locale]}
         />
+        {me?.mainBotId === undefined ? null : <MainBotRow />}
         {appIcon?.supported ? (
           <SettingsRow
             accessibilityRole="button"

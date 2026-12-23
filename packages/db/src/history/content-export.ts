@@ -70,6 +70,8 @@ export async function* exportContent(
 ): AsyncGenerator<ContentExportRecord> {
   const { spaceId, threadId, botId } = filter;
   const threadWhere: Prisma.ThreadWhereInput = {
+    // 임시 대화는 곧 지워지므로 남는 파일에 옮기지 않는다.
+    temporaryUntil: null,
     ...(spaceId ? { spaceId } : {}),
     ...(threadId ? { id: threadId } : {}),
     ...(botId ? { OR: [{ botId }, { messages: { some: { botId } } }] } : {}),
