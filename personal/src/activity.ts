@@ -7,6 +7,8 @@ import { wake } from "./planner";
 
 const execute = promisify(execFile);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+// The core names its runs with cuids, not UUIDs.
+const runId = /^[0-9a-z-]{20,40}$/i;
 export type Activity = {
   messages: {
     bot: string;
@@ -30,6 +32,10 @@ export type Activity = {
   }[];
   memory: { content: string }[];
 };
+// 본체가 마지막으로 썼을 때 실패한 앱. signedOut은 다시 로그인해야만 풀리는 상태다.
+export type BrokenApp = { id: string; name: string; signedOut: boolean };
+// 본체는 이유를 문장으로만 남긴다.
+export const signedOutMessage = "MCP authorization expired.";
 const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
 const cache = new WeakMap<Store, { snapshot: Activity; at: number }>();
 export function activity(db: Store, now = Date.now()) {
@@ -51,21 +57,30 @@ export async function readCore(
   root: string,
   account: string,
   run?: string,
-): Promise<Activity | null> {
-  if (!uuid.test(account) || (run !== undefined && !uuid.test(run)))
+): Promise<(Activity & { broken: BrokenApp[] }) | null> {
+  if (!uuid.test(account) || (run !== undefined && !runId.test(run)))
     return null;
   const cwd = join(root, "..", "rakazo-core");
   if (!existsSync(join(cwd, "compose.yaml"))) return null;
-  // The shell is never involved. Only checked UUIDs are substituted into this fixed read.
+  // The shell is never involved. Only checked ids are substituted into this fixed read.
+  // The run's bot is the one the person chose, or else Chief, as the core's chosenMainBotId decides.
+  // to_jsonb reads an older core, whose user table has no mainBotId, as nothing chosen.
   const guard =
     run === undefined
       ? "TRUE"
       : `exists(select 1 from runs r join bots b on b.id=r."botId"
  join threads t on t.id=r."threadId" where r.id='${run}' and r."userId"=u.id and r."spaceId"=s.id
  and r.status='running' and r.trigger='user'
- and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b.name='Chief' and b."userId"=u.id and b."archivedAt" is null
+ and exists(select 1 from messages src where src.id=r."sourceMessageId" and src."threadId"=t.id and src."authorUserId"=u.id and src.role='user') and b."userId"=u.id and b."archivedAt" is null
+ and b.id=coalesce((select c.id from bots c where c.id=to_jsonb(u)->>'mainBotId' and c."archivedAt" is null
+ and exists(select 1 from space_members m where m."spaceId"=c."spaceId" and m."userId"=u.id
+ and (m.role='owner' or c.access='space' or c."userId"=u.id or exists(select 1 from bot_members v where v."botId"=c.id and v."userId"=u.id)))), case when b.name='Chief' then b.id end)
  and t."groupId" is null and t."externalConversationId" is null and t."memberBotId" is null and t."sideChatOfMessageId" is null
  and t."userId"=u.id and (t."memberUserId" is null or t."memberUserId"=u.id) and r."delegatedFromRunId" is null)`;
+  // Text shared from another app is someone else's: say so to the person and the planner. A run's
+  // prompt holds it under the core's note (packages/contracts/src/threads/shared-text.prompt.ts).
+  const own = `case when strpos(k.prompt,E'\\n<shared_text>\\n')>0 then split_part(k.prompt,'The user shared the text below from another app.',1) else k.prompt end`;
+  const shared = `split_part(split_part(k.prompt,E'<shared_text>\\n',2),E'\\n</shared_text>',1)`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
  WITH private AS (
  select s.id, u.id uid from spaces s join "user" u on u.id=s."createdByUserId" where u.id='${account}' and u."deactivatedAt" is null
@@ -77,10 +92,13 @@ export async function readCore(
  select t.id,t."spaceId",t."groupId",p.uid,g.name as grp,b.name from threads t join private p on t."spaceId"=p.id
  left join bots b on b.id=t."botId" left join chat_groups g on g.id=t."groupId"
  where t."userId"=p.uid and t."externalConversationId" is null and (t."memberUserId" is null or t."memberUserId"=p.uid)
+ -- 도우미는 숨은 대화에서 따로 일한다. 시작 카드가 곁가지나 바깥 메신저 대화에 있거나, 카드가 지워져 어디서 시작했는지 모르면 읽지 않는다.
+ and (t."helperBotId" is null or exists(select 1 from runs h join messages c on c.id=h."sourceMessageId" join threads o on o.id=c."threadId"
+ where h."threadId"=t.id and h.trigger='helper' and o."helperBotId" is null and o."sideChatOfMessageId" is null and o."externalConversationId" is null))
  and b."archivedAt" is null and g."archivedAt" is null and t."sideChatOfMessageId" is null
  ), recent as (
  select left(coalesce(b.name,a.name,''),60) as bot,left(coalesce(a.grp,''),60) room, m.role,
- left(block->>'text',800) as text, floor(extract(epoch from m."createdAt")*1000) as at,
+ left(case when block->>'shared'='true' then '공유한 글: ' else '' end||(block->>'text'),800) as text, floor(extract(epoch from m."createdAt")*1000) as at,
  coalesce(r.trigger='routine',false) routine
  from allowed a join messages m on m."threadId"=a.id left join bots b on b.id=m."botId" left join runs r on r.id=m."runId"
  cross join lateral jsonb_array_elements(m.blocks::jsonb) block
@@ -90,7 +108,7 @@ export async function readCore(
  order by m."createdAt" desc,m.seq desc limit 32
  ), work as (
  select r.id,r."botId",a."groupId",r."spaceId",r."threadId" thread,left(coalesce(b.name,a.name,''),60) bot,r.status, r.trigger kind,
- floor(extract(epoch from r."updatedAt")*1000) as at, left(coalesce(k.prompt,''),300) title
+ floor(extract(epoch from r."updatedAt")*1000) as at, left(coalesce(nullif(btrim(${own},E' \\n'),''),'공유한 글: '||nullif(${shared},''),''),300) title
  from runs r join allowed a on r."threadId"=a.id join bots b on b.id=r."botId" left join tasks k on k.id=r."taskId"
  where r."userId"=a.uid and r.status not in ('cancelled','queued','leased','running')
  and (r."updatedAt">now()-interval '7 days' or r.status in ('waiting_input','waiting_takeover'))
@@ -98,9 +116,14 @@ export async function readCore(
  ), memories as (
  select left(content,900) content from memory_documents d join private p on p.id=d."spaceId"
  where d."userId"=p.uid and d.scope in ('user','bot') order by d."updatedAt" desc limit 6
+ ), broken as (
+ select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
+ from mcp_servers c join private p on p.id=c."spaceId"
+ where c."userId"=p.uid and c.enabled and c."healthStatus"='error'
  )
  select case when exists(select 1 from private) then json_build_object('messages',coalesce((select json_agg(recent) from recent),'[]'),
- 'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]')) else 'null'::json end;
+ 'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]'),
+ 'broken',coalesce((select json_agg(broken) from broken),'[]')) else 'null'::json end;
  ROLLBACK;`;
   const { stdout } = await execute(
     "docker",

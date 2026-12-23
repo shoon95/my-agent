@@ -15,7 +15,7 @@ export function UnreadDivider({ afterSeparator = false }: { afterSeparator?: boo
       style={[styles.row, afterSeparator && { paddingTop: 0 }]}
     >
       <View style={line} />
-      <Text style={[styles.label, { color: tokens.unread }]}>{t`New`}</Text>
+      <Text style={[styles.label, { color: tokens.unread }]}>{t`New messages`}</Text>
       <View style={line} />
     </View>
   );

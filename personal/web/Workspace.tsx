@@ -107,10 +107,10 @@ export function Workspace({
                 save({ action: "linkChief", enabled: e.target.checked })
               }
             />{" "}
-            Chief와 개인 기록 연결
+            내 비서와 개인 기록 연결
           </label>
           <small>
-            나 혼자 쓰는 공간의 Chief 개인 대화에서 회의와 목표, 봇 대화와 최근
+            나 혼자 쓰는 공간의 내 비서 개인 대화에서 회의와 목표, 봇 대화와 최근
             자료를 참고해요. 기기와 메일에서 가져온 자료는 3일간 참고해요.
           </small>
           <div className="row">

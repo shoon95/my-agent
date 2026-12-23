@@ -52,6 +52,7 @@ function pendingTimerFixture(reuse = true, patch: Record<string, unknown> = {}) 
   const tx = {
     $queryRaw: vi.fn(async () => []),
     space: { findUnique: vi.fn(async () => null), findFirst: vi.fn(async () => null) },
+    spaceMember: { findUnique: vi.fn(async () => null) },
     computerExecutionLease: { findMany: vi.fn(async () => []) },
     computer: { findMany: vi.fn(async () => []) },
     routine: {
@@ -78,6 +79,7 @@ function pendingTimerFixture(reuse = true, patch: Record<string, unknown> = {}) 
   };
   const prisma = {
     user: { findUnique: vi.fn(async () => null) },
+    spaceMember: tx.spaceMember,
     routine: {
       findUnique: vi.fn(async () => routine),
       updateMany: vi.fn(async () => ({ count: 1 })),

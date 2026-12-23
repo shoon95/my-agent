@@ -54,10 +54,48 @@ type PartialTabModule = {
 
 /** Opens the system mail composer for a fixed support address. Returns false if unavailable. */
 export async function openMailto(address: string): Promise<boolean> {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) && openInApp(`mailto:${address}`);
+}
+
+/** Hands an address to the app that opens it. Returns false when none does. */
+async function openInApp(url: string): Promise<boolean> {
+  const open = new Promise((resolve) => resolve(Linking.openURL(url)));
+  return (
+    (await bestEffort(
+      "open app",
+      open.then(() => true),
+    )) === true
+  );
+}
+
+/** Opens the dialer with a number filled in; the user places the call. Returns false if unavailable. */
+export async function openDialer(number: string): Promise<boolean> {
+  return /^\+?\d{3,15}$/.test(number) && openInApp(`tel:${number}`);
+}
+
+/**
+ * Shows an address in the map app the user chose, on Android. Returns false when none opens (only
+ * trying tells: canOpenURL says no without a manifest query), and on iPhone, where the caller opens
+ * a web map instead.
+ */
+export async function openMapApp(address: string): Promise<boolean> {
+  return Platform.OS === "android" && openInApp(`geo:0,0?q=${encodeURIComponent(address)}`);
+}
+
+/**
+ * Opens the phone's own new-event form, where the user can change the event before saving it.
+ * The form needs no calendar permission. Returns false if unavailable.
+ */
+export async function openNewCalendarEvent(event: {
+  title: string;
+  startDate: Date;
+  endDate: Date;
+}): Promise<boolean> {
   const opened = await bestEffort(
-    "open mail composer",
-    new Promise((resolve) => resolve(Linking.openURL(`mailto:${address}`))).then(() => true),
+    "open calendar form",
+    import("expo-calendar/legacy")
+      .then((calendar) => calendar.createEventInCalendarAsync(event))
+      .then(() => true),
   );
   return opened === true;
 }

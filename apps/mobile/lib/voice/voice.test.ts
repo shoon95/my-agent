@@ -266,7 +266,9 @@ describe("mobile speech", () => {
   );
 
   it("keeps every request on the server and space captured before preparation", async () => {
-    await expect(speakText("Read this", { botId: "bot-1", callId: "call-1" })).resolves.toBe(true);
+    await expect(
+      speakText("Read this", { botId: "bot-1", threadId: "side-1", callId: "call-1" }),
+    ).resolves.toBe(true);
 
     const requestContext = {
       apiBase: "https://support.example",
@@ -277,7 +279,7 @@ describe("mobile speech", () => {
     };
     expect(rpc).toHaveBeenCalledWith(
       "voice/prepare",
-      { text: "Read this", voiceId: undefined, botId: "bot-1" },
+      { text: "Read this", voiceId: undefined, botId: "bot-1", threadId: "side-1" },
       { requestContext },
     );
     expect(captureApiRequestContext).toHaveBeenCalledTimes(1);
@@ -286,7 +288,10 @@ describe("mobile speech", () => {
     for (const [url, init] of fetchMock.mock.calls) {
       expect(url).toBe("https://support.example/api/voice/speak");
       expect(init?.headers).toMatchObject(requestContext.headers);
-      expect(JSON.parse(init?.body as string)).toMatchObject({ callId: "call-1" });
+      expect(JSON.parse(init?.body as string)).toMatchObject({
+        callId: "call-1",
+        threadId: "side-1",
+      });
     }
   });
 

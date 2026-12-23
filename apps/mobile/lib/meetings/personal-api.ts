@@ -1,10 +1,17 @@
-import { fetchServer } from "../api/server-headers";
-import { meetingSignals } from "./meeting-signals";
 import { captureApiRequestContext, currentApiBase, fetchMobileJson } from "../api/api";
+import { fetchServer } from "../api/server-headers";
 import { currentSessionGeneration } from "../api/session";
+import { meetingSignals } from "./meeting-signals";
 
 export class ActionError extends Error {}
-export async function requestPersonal<T>(generation: number, path: string, action?: object) {
+/** 폰에서 비밀번호를 받는 20초와 네이버 접속 38초를 더한 것보다 길게 기다린다. */
+export const mailTimeout = 70_000;
+export async function requestPersonal<T>(
+  generation: number,
+  path: string,
+  action?: object,
+  timeoutMs?: number,
+) {
   const context = await captureApiRequestContext(null);
   const active = () =>
     context.sessionGeneration === generation &&
@@ -28,6 +35,7 @@ export async function requestPersonal<T>(generation: number, path: string, actio
     null,
     context.apiBase,
     "rpc",
+    timeoutMs,
   );
   if (!active() || response.status === 403) throw Error("login");
   if (

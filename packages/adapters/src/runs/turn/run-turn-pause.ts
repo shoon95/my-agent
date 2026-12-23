@@ -77,6 +77,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
     body: safeText,
     botId: bot.id,
     threadId: thread.id,
+    messageId: paused.messageId,
   });
 }
 
@@ -129,7 +130,7 @@ export async function pauseForTakeover(ctx: RunContext, event: RuntimeEvent<"tak
     throw new Error("Computer lease expired before takeover");
   }
   // The card lets the user take over at once, so the hold comes first; an answer before the pause finds it.
-  await publishMessage(
+  const card = await publishMessage(
     deps,
     run,
     "bot",
@@ -161,6 +162,7 @@ export async function pauseForTakeover(ctx: RunContext, event: RuntimeEvent<"tak
     body: safeReason,
     botId: bot.id,
     threadId: thread.id,
+    messageId: card?.id,
   });
   if (typeof paused === "object") {
     await wakeRun(deps.jobs, paused.continuationRunId);

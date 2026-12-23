@@ -85,6 +85,17 @@ describe("posting into a group", () => {
     expect(deps.events.notify).toHaveBeenCalledWith("thread-group", expect.any(Number));
   });
 
+  it("says when the run read outside content before it posted", async () => {
+    const { deps, messageCreate } = harness();
+    const runLease = { runId: run.id, attemptId: "a", readOutside: true };
+    await postToGroup({ ...deps, runLease } as never, run, group, {
+      message: "The parcel is here.",
+    });
+    expect(messageCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ toolHistory: '{"steps":[],"readOutside":true}' }),
+    });
+  });
+
   it("starts no other member", async () => {
     const { deps, tx } = harness();
 

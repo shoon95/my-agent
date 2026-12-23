@@ -502,7 +502,7 @@ it("refuses a profile edit when access changed after the run started", async () 
         $transaction: (write: (tx: unknown) => Promise<unknown>) =>
           write({
             $queryRaw: async () => [{ userId: "owner", access: "space", spaceRole: "user" }],
-            bot: { update },
+            bot: { findUnique: async () => null, update },
           }),
       },
     } as never,

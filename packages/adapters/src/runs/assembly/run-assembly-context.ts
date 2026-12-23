@@ -88,7 +88,7 @@ export async function createRunContext(
     media: RunMediaSources;
   },
 ) {
-  const { web, mediaGeneration, paidServices, credentialProxy, browser } = services;
+  const { web, mediaGeneration, paidServices, credentialProxy, browser, transit } = services;
   const {
     deps,
     run,
@@ -213,6 +213,7 @@ export async function createRunContext(
       paidServices,
       credentialProxy,
       browser,
+      transit,
       cloudAgent,
     },
     run,
@@ -246,6 +247,7 @@ export async function createRunContext(
       callEndRun,
       callClientNonce: callClientNonceForRun,
       peerMessage,
+      redoneAction: parts.capabilities.approvalRedo?.action,
       userComputerOwner: userComputerOwnerId,
       ownerComputerRoutine: parts.records.ownerComputerRoutine,
     },
@@ -523,6 +525,7 @@ export async function buildTurnPrompt(
       : undefined;
   const prompt = [
     replyContext,
+    parts.capabilities.approvalRedo?.note,
     parts.meetingContext,
     routineNote,
     run.trigger === "reaction" && replyContext

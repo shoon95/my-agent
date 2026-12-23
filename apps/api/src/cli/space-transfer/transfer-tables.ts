@@ -24,7 +24,7 @@ export type CopiedTable = {
   user?: string;
   /** Sealed with the source's `ENCRYPTION_KEY`: opened and sealed again for the destination. */
   secrets?: readonly SecretColumn[];
-  /** Columns written as null, for values only the source can use. */
+  /** Columns written as null, for values only the source can use; a reference stays if its row moves. */
   cleared?: readonly string[];
   /** Space keys: unwrapped with the source's master keys and wrapped with the destination's. */
   rewrap?: true;
@@ -81,7 +81,7 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
   // Organizations and members
   organization: { organization: `id = ANY($3)` },
   member: { organization: `"organizationId" = ANY($3) AND ${OWN}` },
-  user: { user: `id = ANY($2) OR id = ANY($4)` },
+  user: { user: `id = ANY($2) OR id = ANY($4)`, cleared: ["mainBotId"] },
   account: { user: OWN, cleared: ["accessToken", "refreshToken", "idToken"] },
   signup_surveys: byUser,
   email_sends: byUser,

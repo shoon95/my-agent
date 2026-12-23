@@ -19,6 +19,8 @@ import { useMobileTokens } from "../../lib/native/native";
 export type MessageMenuItem = {
   name: string;
   text: string;
+  /** 화면 읽기가 읽을 글. 보이는 글과 다를 때만 준다. */
+  label?: string;
   icon: ComponentProps<typeof Ionicons>["name"];
   onPress: () => void;
 };
@@ -141,6 +143,7 @@ export function MessageMenuHost() {
                   <Pressable
                     key={item.name}
                     accessibilityRole="menuitem"
+                    accessibilityLabel={item.label}
                     onPress={() => run(item.onPress)}
                     style={({ pressed }) => ({
                       flexDirection: "row",

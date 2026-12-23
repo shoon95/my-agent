@@ -79,8 +79,14 @@ model User {
   streamReplies                Boolean?
   unifiedInbox                 Boolean                       @default(true)
   notificationSounds           Boolean                       @default(false)
+  /// Minutes after midnight in `timezone` between which pushes wait. Null, both, when off.
+  quietHoursStart              Int?
+  quietHoursEnd                Int?
   /// Chat links leave the app without the external-link prompt.
   openLinksWithoutPrompt       Boolean                       @default(true)
+  /// The bot this person chose as their own assistant. Null falls back to the one named Chief.
+  mainBotId                    String?
+  mainBot                      Bot?                         @relation("MainBot", fields: [mainBotId], references: [id], onDelete: SetNull)
   /// IANA timezone such as "Pacific/Auckland". Null until set; bots then get UTC only.
   timezone                    String?
   /// The app language last chosen, such as "es" or "pt-BR". Null until an app reports it;
@@ -176,6 +182,7 @@ model User {
   personMatchesReceived       PersonMatch[]                @relation("PersonMatchRecipient")
 
   @@unique([email])
+  @@index([mainBotId])
   @@map("user")
   messagingInstallations MessagingInstallation[]
   messagingInstallSessions MessagingInstallSession[]
@@ -1166,6 +1173,10 @@ model SpaceMember {
   organizationModelConnectionId String?
   organizationModelProvider String?
   organizationModelId String?
+  /// The member's pause of all their own routines here, from routinesPausedAt until
+  /// routinesResumeAt (null: until they resume). Kept after it ends; see routine-pause.ts.
+  routinesPausedAt DateTime?
+  routinesResumeAt DateTime?
   modelPreferences SpaceModelPreference[]
   voicePreferences SpaceVoicePreference[]
   aiDataConsents AiDataConsent[]
@@ -1302,7 +1313,7 @@ model PersonMatch {
   /// 받은 사람이 고른 시각. 이것만 보낸 사람에게 간다. booked면 잡은 시각 하나만 남는다.
   offered     DateTime[]
   sentAt      DateTime
-  /// booked면 약속이 끝나는 때.
+  /// booked면 약속이 끝나는 때. 끊기거나 그때가 지나면 fromDay, days, minutes와 함께 비운다(1970년).
   expiresAt   DateTime
 
   @@index([linkId])
@@ -1502,6 +1513,7 @@ model SpaceVoicePreference {
 }
 
 model Bot {
+  mainForUsers User[] @relation("MainBot")
   organizationLoginGrants OrganizationLoginGrant[]
   meetingSessions MeetingSession[]
   screenGeneration Int @default(0)
@@ -1553,6 +1565,8 @@ model Bot {
   dailyCheckIns Boolean @default(true)
   fleetManagement        Boolean @default(true)
   replyMode              String  @default("chat")
+  /// How the bot words what it says to its user: "default", "polite", "casual" or "brief".
+  speakingStyle          String  @default("default")
   /// "shared": one chat every member sees. "private": each member gets their own chat and memory.
   conversationMode       String  @default("shared")
   /// "space": every Space member can reach the bot. "selected": bot owner, Space owners, and `bot_members`.
@@ -1697,6 +1711,10 @@ model Thread {
   bot                         Bot?       @relation("BotThread", fields: [botId], references: [id], onDelete: Cascade)
   sideChatOfMessageId         String?
   sideChatOfMessage           Message?   @relation("SideChats", fields: [sideChatOfMessageId], references: [id], onDelete: Cascade)
+  /// 임시 대화(표시가 있는 곁가지)를 지울 시각. 열 때 정하고 바꾸지 않는다. 보통 대화는 비어 있다.
+  temporaryUntil              DateTime?
+  /// 사람이 임시 대화를 닫은 시각.
+  temporaryClosedAt           DateTime?
   helperBotId                 String?
   helperBot                   Bot?       @relation("BotHelperThreads", fields: [helperBotId], references: [id], onDelete: Cascade)
   groupId                     String?    @unique
@@ -1731,6 +1749,7 @@ model Thread {
   @@index([helperBotId])
   @@unique([memberBotId, memberUserId])
   @@index([spaceId, memberUserId])
+  // Partial index threads_temporaryUntil_idx (temporary chats still to delete) is created in SQL.
   @@map("threads")
 }
 
@@ -1748,6 +1767,9 @@ model ThreadRead {
   lastReadSeq Int         @default(-1)
   /// Hidden from this member's chat list until then; once past, the chat shows as woken until opened.
   snoozedUntil DateTime?
+  /// A push about this chat that quiet hours held back: "help" when it needed the member,
+  /// otherwise "completion". Counts while the chat is unread; cleared when the hours end.
+  heldPush    String?
 
   @@id([threadId, userId])
   @@index([spaceId, userId])
@@ -1776,6 +1798,8 @@ model Message {
   clientNonce      String?
   nativeCalendarSessionId String?
   nativeCalendarDeviceDigest String?
+  /// Apps beyond the calendar the sending phone said it can answer for (NativeDeviceApp).
+  nativeDeviceApps String[] @default([])
   searchTokens     Int[]
   /// A bot reply's tool calls as sent and returned (JSON, see ToolHistorySchema), encrypted like
   /// the blocks. Only the bot's runs read it: message reads leave it out unless they select it.
@@ -2242,6 +2266,8 @@ model Routine {
   watchState     Json?
   lastRunAt      DateTime?
   nextRunAt      DateTime?
+  /// When a one-time routine was last set to run. A database trigger keeps it as nextRunAt clears.
+  onceAt         DateTime?
   endsAt         DateTime?
   /// Runs in a row the model provider refused for the account; each one spaces out the schedule.
   accountFailures Int      @default(0)

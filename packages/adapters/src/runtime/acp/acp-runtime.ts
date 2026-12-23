@@ -13,7 +13,12 @@ import type {
   AgentRuntimeEvent,
 } from "@rakazo/adapter-kit";
 import { DEFAULT_THINKING_LEVEL } from "@rakazo/contracts";
-import { abortableDelay, clampCatalogThinkingLevel, pollUntil } from "@rakazo/core";
+import {
+  abortableDelay,
+  clampCatalogThinkingLevel,
+  pollUntil,
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
+} from "@rakazo/core";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { isTerminatingReplyResult, terminatingReplyText } from "../../approvals/approval-effect.js";
 import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
@@ -182,6 +187,8 @@ async function runAcpTurn(
   push: (event: AgentRuntimeEvent) => void,
   options: AcpAgentRuntimeOptions,
 ): Promise<void> {
+  // 이 CLI들은 대화를 직접 진행하며 자기 저장소에 남긴다.
+  if (request.omitContent) throw new Error(TEMPORARY_CHAT_CLI_MODEL_ERROR);
   const refusal = options.accessCheck
     ? await options.accessCheck()
     : `${descriptor.label} runs only inside the Rakazo API and worker.`;

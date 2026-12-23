@@ -54,6 +54,7 @@ import { BrowserRoutingSetting } from "./browser-routing-setting";
 import { InstructionSettings } from "./instruction-settings";
 import { MeetingSpeechSettings } from "./meeting-speech-settings";
 import { MemorySuggestionsSection } from "./memory-suggestions-section";
+import { SpeakingStyleSetting } from "./speaking-style-setting";
 
 const ScratchpadSection = lazyComponent(() =>
   import("../../space/ScratchpadSection").then((module) => module.ScratchpadSection),
@@ -119,6 +120,7 @@ export function BotSettings({
     crossSpaceCommunication?: boolean;
     dailyCheckIns?: boolean;
     replyMode?: ReplyMode;
+    speakingStyle?: Bot["speakingStyle"];
     conversationMode?: ConversationMode;
     voiceId?: string | null;
     modelProvider?: string | null;
@@ -858,6 +860,7 @@ export function BotSettings({
                 />
               ) : null}
             </SettingsCard>
+            <SpeakingStyleSetting bot={bot} canEdit={canEdit} onSave={onSave} />
             {settingsOpen ? <MeetingSpeechSettings botId={bot.id} canEdit={canEdit} /> : null}
             {canManageAccess && settingsOpen ? (
               <BotAccessSection

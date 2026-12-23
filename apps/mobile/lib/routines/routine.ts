@@ -1,8 +1,9 @@
 import { ph, t } from "@lingui/core/macro";
-import type { Routine, RoutineEventTrigger } from "@rakazo/contracts";
-import { formatCron, formatRoutineEnd } from "@rakazo/core";
+import type { Routine, RoutineEventTrigger, UnusedRoutine } from "@rakazo/contracts";
+import { formatCron, formatRoutineEnd, isOneShotRoutineCrons } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+import { watchLabel } from "@rakazo/i18n/watch-price";
 import { dateLocaleForUi, getActiveUiLocale } from "../i18n/i18n";
 
 /** Triggers set up on web. Mobile lists them and can remove them; of these it adds only a webhook. */
@@ -23,7 +24,9 @@ export function routineWebTriggers(
           },
         ]
       : []),
-    ...(routine.watch ? [{ key: "watch" as const, label: t`When something changes` }] : []),
+    ...(routine.watch
+      ? [{ key: "watch" as const, label: watchLabel(routine.watch.maxPrice, dateLocaleForUi()) }]
+      : []),
   ];
 }
 
@@ -95,6 +98,26 @@ export function routineRowDetail(routine: Routine, deviceTimeZone: string | unde
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+/** Why the server lists a routine as unused, under when it was to run. */
+export function unusedRoutineDetail(
+  routine: Routine,
+  { reason }: UnusedRoutine,
+  deviceTimeZone: string | undefined,
+): string {
+  const reasons: Record<UnusedRoutine["reason"], string> = {
+    missed: t`Its time passed while routines were paused`,
+    past: t`Its time has passed`,
+    ended: t`Its end date has passed`,
+    failing: t`Stopped after repeated failures`,
+    off: t`Off for more than 30 days`,
+  };
+  const at = isOneShotRoutineCrons(routine.crons) ? (routine.onceAt ?? routine.lastRunAt) : null;
+  const when = at
+    ? new Date(at).toLocaleString(dateLocaleForUi(), { dateStyle: "medium", timeStyle: "short" })
+    : routineSchedule(routine, routine.timezone === deviceTimeZone ? undefined : routine.timezone);
+  return [when, reasons[reason]].filter(Boolean).join("\n");
 }
 
 /** A list row's name for screen readers, with whether its switch is on. */

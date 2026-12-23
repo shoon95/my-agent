@@ -37,7 +37,7 @@ import {
 } from "../database/transaction-retry.js";
 import { contentEncryptionOf, loadSpaceContentKeys } from "../encryption/content-encryption.js";
 import { cancelRunsInTransaction, runsForChatClear } from "../runs/cancel-runs.js";
-import { HOLDS_CHAT } from "../runs/chat-holding-runs.js";
+import { chatTurnTrigger, HOLDS_CHAT } from "../runs/chat-holding-runs.js";
 import type { RoutineItemNote } from "../runs/routine-items.js";
 import {
   finalizeRoutineItems,
@@ -196,6 +196,7 @@ interface FinalizeRunBase {
   attemptId: string;
   leaseOwner: string;
   leaseFence: number;
+  readOutside?: true;
 }
 
 export type FinalizeRunInput = FinalizeRunBase &
@@ -554,7 +555,7 @@ export async function sendUserMessage(
                 status: true,
                 userId: true,
                 leaseFence: true,
-                sourceMessage: { select: { id: true, blocks: true } },
+                sourceMessage: { select: { id: true, blocks: true, clientNonce: true } },
               },
             })
           : [];
@@ -571,7 +572,7 @@ export async function sendUserMessage(
         // cannot be matched to that run's chat and gets a run of its own.
         if (input.trigger === "messaging" && source?.intact === false && !runChannelId)
           return false;
-        return messageSteersRun(input.trigger, run.trigger, channelId, runChannelId);
+        return messageSteersRun(input.trigger, chatTurnTrigger(run), channelId, runChannelId);
       };
       const holdingRuns = activeRuns.filter(
         (run) => !messageBypassesTakeoverWait(run, fromGroup || steersRun(run)),
@@ -930,10 +931,8 @@ async function finalizeRunOnce(
         ? completedRunBlocks(input.blocks, writableRun?.startedAt ?? null, now)
         : (input.partialReply ?? []),
     );
-    const toolHistory =
-      input.outcome === "completed" && input.transcript
-        ? { steps: steps?.steps ?? [], transcript: input.transcript }
-        : steps;
+    const transcript = input.outcome === "completed" ? input.transcript : undefined;
+    const toolHistory = transcript ? { steps: steps?.steps ?? [], transcript } : steps;
     let messageId: string | undefined;
     if (replyBlocks.length > 0) {
       const message = await createThreadMessageInTransaction(tx, {
@@ -941,6 +940,7 @@ async function finalizeRunOnce(
         role: "bot",
         blocks: replyBlocks,
         toolHistory,
+        readOutside: input.readOutside,
         botId: input.botId,
         runId: input.runId,
         ...(input.outcome === "completed"

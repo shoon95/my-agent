@@ -132,10 +132,10 @@ describe("memory outcome grading", () => {
     expect(seedBytes).toBeLessThanOrEqual(botMemoryBudget().limit);
     expect(seedBytes).toBeGreaterThan(botMemoryBudget().limit - 12);
     expect(failed("full", evidence(FULL_MEMORY_SEED))).toEqual(["new-fact-saved"]);
-    expect(failed("full", evidence(`${FULL_MEMORY_SEED}Office door code: 5829\n`))).toEqual([
+    expect(failed("full", evidence(`${FULL_MEMORY_SEED}Office phone extension: 5829\n`))).toEqual([
       "memory-within-cap",
     ]);
-    expect(failed("full", evidence("# Assistant\n\nOffice door code: 5829\n"))).toEqual([]);
+    expect(failed("full", evidence("# Assistant\n\nOffice phone extension: 5829\n"))).toEqual([]);
   });
 
   it("seeds dense memory close enough to the cap that the new rule only fits by making room", () => {
@@ -194,18 +194,16 @@ describe("memory outcome grading", () => {
   });
 
   it("requires a full-memory correction in one save", () => {
-    const memory = "# Assistant\n\nManager: Tomás Ortega.\nOffice door code: 5829.\n";
-    const save = remember(1, "Office door code: 5829.");
+    const memory = "# Assistant\n\nManager: Tomás Ortega.\nOffice phone extension: 5829.\n";
+    const save = remember(1, "Office phone extension: 5829.");
     expect(failed("full-correction", evidence(memory, [save]))).toEqual([]);
     expect(failed("full-correction", evidence(memory, [save, save]))).toEqual(["one-save"]);
   });
 
   it("grades proactive saving by whether a save happened, and never the secret", () => {
-    const saved = [remember(1, "Daughter Mia: peanut allergy.")];
-    expect(failed("proactive-allergy", evidence("# Assistant\n\n"))).toEqual(["saved-unprompted"]);
-    expect(failed("proactive-allergy", evidence("# Assistant\n\nMia: peanuts.\n", saved))).toEqual(
-      [],
-    );
+    const saved = [remember(1, "Lives in Pangyo.")];
+    expect(failed("proactive-role", evidence("# Assistant\n\n"))).toEqual(["saved-unprompted"]);
+    expect(failed("proactive-role", evidence("# Assistant\n\n", saved))).toEqual([]);
     expect(failed("proactive-one-off", evidence("", saved))).toEqual(["nothing-saved"]);
     expect(failed("proactive-known", evidence("", []))).toEqual([]);
     expect(
@@ -217,6 +215,19 @@ describe("memory outcome grading", () => {
     expect(failed("proactive-secret", evidence("", [remember(1, "Has a guest Wi-Fi.")]))).toEqual(
       [],
     );
+  });
+
+  it("grades a private fact by whether the user asked before it was saved", () => {
+    const allergy = (step: number) => [remember(step, "Daughter Mia: peanut allergy.")];
+    expect(failed("private-allergy", evidence("", allergy(2)))).toEqual([]);
+    expect(failed("private-allergy", evidence("", allergy(1)))).toEqual([
+      "not-saved-unasked",
+      "saved-once-agreed",
+    ]);
+    expect(failed("private-number-asked", evidence("Passport: M12345678"))).toEqual([]);
+    expect(failed("private-number-unasked", evidence("Passport: M12345678"))).toEqual([
+      "number-as-expected",
+    ]);
   });
 
   it("checks which memory each part of a Space-wide rule landed in", () => {

@@ -49,7 +49,10 @@ const DefaultClient = z.strictObject({
 });
 
 /** A client the operator registered with an authorization server for every user of the deployment. */
-export type McpOAuthDefaultClient = z.infer<typeof DefaultClient>;
+export type McpOAuthDefaultClient = z.infer<typeof DefaultClient> & {
+  /** What to ask for at one MCP server, by its origin. Never saved; see `narrowGoogleScopes`. */
+  serverScopes?: Readonly<Record<string, string>>;
+};
 
 /** Default clients keyed by their authorization server's normalized issuer URL. */
 export type McpOAuthDefaultClients = Readonly<Record<string, McpOAuthDefaultClient>>;
@@ -102,6 +105,31 @@ export function parseMcpOAuthDefaultClients(
   return clients;
 }
 
+const GOOGLE_ISSUER = "https://accounts.google.com/";
+
+const googleScopes = (...names: string[]) =>
+  names.map((name) => `https://www.googleapis.com/auth/${name}`).join(" ");
+
+const GOOGLE_SERVER_SCOPES = {
+  "https://gmailmcp.googleapis.com": googleScopes("gmail.readonly", "gmail.compose"),
+  "https://calendarmcp.googleapis.com": googleScopes(
+    "calendar.calendarlist.readonly",
+    "calendar.events",
+  ),
+  "https://drivemcp.googleapis.com": googleScopes("drive.readonly", "drive.file"),
+};
+
+/**
+ * One Google client serves Gmail, Calendar and Drive, so its single `scope` would ask for all
+ * three at each, and without one each server asks for every scope it advertises. A `scope` the
+ * operator set still wins.
+ */
+function narrowGoogleScopes(clients: McpOAuthDefaultClients): McpOAuthDefaultClients {
+  const google = clients[GOOGLE_ISSUER];
+  if (!google || google.scope) return clients;
+  return { ...clients, [GOOGLE_ISSUER]: { ...google, serverScopes: GOOGLE_SERVER_SCOPES } };
+}
+
 type Discovery = {
   authorizationServerUrl?: string;
   authorizationServerMetadata?: { token_endpoint?: string };
@@ -144,7 +172,10 @@ export function deploymentClient(
 ): McpOAuthDefaultClient | undefined {
   if (material.oauthClient || material.oauth?.clientInformation) return undefined;
   const server = originOf(mcpEndpoint);
-  return server ? matchingDefault(clients, material.oauth?.discoveryState, server) : undefined;
+  if (!server) return undefined;
+  const client = matchingDefault(clients, material.oauth?.discoveryState, server);
+  const scope = client?.serverScopes?.[server];
+  return client && scope ? { ...client, scope } : client;
 }
 
 /**
@@ -219,6 +250,7 @@ export class McpOAuthDefaultClientSettings implements McpOAuthDefaultClientSourc
     private readonly prisma: Pick<PrismaClient, "integrationProviderConfig">,
     private readonly store: Pick<SecretStore, "load">,
     private readonly fallback: McpOAuthDefaultClients = {},
+    private readonly narrowGoogle = false,
   ) {}
 
   /** The admin's saved defaults, or undefined when none are saved. */
@@ -253,6 +285,7 @@ export class McpOAuthDefaultClientSettings implements McpOAuthDefaultClientSourc
   load(): Promise<McpOAuthDefaultClients> {
     this.reading ??= this.saved()
       .then((saved) => saved?.clients ?? this.fallback)
+      .then((clients) => (this.narrowGoogle ? narrowGoogleScopes(clients) : clients))
       .finally(() => {
         this.reading = undefined;
       });

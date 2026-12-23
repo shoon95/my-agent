@@ -24,6 +24,8 @@ export type ForeignKey = {
   columns: string[];
   references: string;
   referencedColumns: string[];
+  /** Deleting the row it names sets it to null. */
+  setsNull: boolean;
 };
 
 export type Catalog = { tables: Map<string, TableInfo>; foreignKeys: ForeignKey[] };
@@ -81,6 +83,7 @@ export async function readCatalog(client: PoolClient): Promise<Catalog> {
   );
   const { rows: foreignKeys } = await client.query<ForeignKey>(
     `SELECT con.conname AS name, child.relname AS table, parent.relname AS references,
+            con.confdeltype = 'n' AS "setsNull",
             array(SELECT a.attname::text FROM unnest(con.conkey) WITH ORDINALITY k(n, o)
                     JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.n
                    ORDER BY k.o) AS columns,
@@ -117,6 +120,12 @@ export async function readCatalog(client: PoolClient): Promise<Catalog> {
     if (!isSkipped(TABLE_PLANS[name]!) && !table.primaryKey.length)
       throw new TransferError(`${name} has no primary key to page through`);
   return { tables, foreignKeys };
+}
+
+/** A reference its row can lose: the plan clears it, and so does deleting the row it names. */
+export function isClearedKey({ table, columns, setsNull }: ForeignKey): boolean {
+  const plan = TABLE_PLANS[table]!;
+  return setsNull && !isSkipped(plan) && columns.every((name) => plan.cleared?.includes(name));
 }
 
 /** A hash of the applied migrations: both installs must run the same schema. */

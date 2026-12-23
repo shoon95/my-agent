@@ -86,6 +86,7 @@ export function useLatestRowActions(current: MessageRowActions): MessageRowActio
       markUnread: (message) => rowActionsRef.current.markUnread(message),
       setPin: (pin) => rowActionsRef.current.setPin(pin),
       sharePage: (id, hasChart) => rowActionsRef.current.sharePage(id, hasChart),
+      startTemporaryChat: (id) => rowActionsRef.current.startTemporaryChat(id),
       skipImage: (input) => rowActionsRef.current.skipImage(input),
       answer: (message, answer, fields, dismiss, remember) =>
         rowActionsRef.current.answer(message, answer, fields, dismiss, remember),
@@ -106,12 +107,15 @@ export function useLatestRowActions(current: MessageRowActions): MessageRowActio
 /** Renders the chat's message rows and voice call cards for the live list and pinned pages. */
 export function useThreadRows({
   receipts,
+  temporaryChatLabel,
   snap,
   userId,
   transcript,
   rowActions,
   pinnedIds,
   botId,
+  sideThreadId,
+  temporary,
   groupId,
   inGroup,
   readOnly,
@@ -128,12 +132,16 @@ export function useThreadRows({
   selectedIds,
 }: {
   receipts?: ReadonlyMap<string, React.ReactNode[]>;
+  /** 없으면 줄에 단추가 없다. 화면이 넘기는 것을 잊지 않게 꼭 받는다. */
+  temporaryChatLabel: string | undefined;
   snap: MobileSnapshot | null;
   userId: string;
   transcript: ReturnType<typeof useThreadTranscript>;
   rowActions: MessageRowActions;
   pinnedIds?: ReadonlySet<string>;
   botId?: string;
+  sideThreadId: string | undefined;
+  temporary: boolean;
   groupId?: string;
   inGroup: boolean;
   readOnly: boolean;
@@ -245,6 +253,9 @@ export function useThreadRows({
           separateAnswers={separateAnswers.get(message.id)}
           actions={rowActions}
           botId={botId}
+          sideThreadId={sideThreadId}
+          temporary={temporary}
+          temporaryChatLabel={temporaryChatLabel}
           bubbleBotId={botId ?? snap?.members?.[0]?.botId ?? ""}
           groupId={groupId}
           botName={displayName}
@@ -257,6 +268,7 @@ export function useThreadRows({
           onCall={onCall}
           canAnswer={!readOnly && answerableAskIds.has(message.id)}
           canDismiss={dismissableAskIds.has(message.id)}
+          viewerId={userId}
           highlighted={highlightedMessageId === message.id}
           separator={separatorIds.has(message.id)}
           headerAdjacent={threadHeaderFloats() && message.id === visibleMessages[0]?.id}
@@ -309,6 +321,7 @@ export function useThreadRows({
     },
     [
       receipts,
+      temporaryChatLabel,
       messagesById,
       separateAnswers,
       continuedSenderIds,
@@ -323,6 +336,8 @@ export function useThreadRows({
       exchanges.lines,
       inGroup,
       botId,
+      sideThreadId,
+      temporary,
       groupId,
       currentBot,
       currentBotStatus,
@@ -347,7 +362,7 @@ export function useThreadRows({
   );
 
   const firstVisibleMessageId = visibleMessages[0]?.id;
-  const renderItemImplRef = useRef(({ item }: ListRenderItemInfo<ThreadItem<MobileMessage>>) =>
+  const renderItemImpl = ({ item }: ListRenderItemInfo<ThreadItem<MobileMessage>>) =>
     item.kind === "voiceChat" ? (
       <View
         style={[
@@ -372,40 +387,13 @@ export function useThreadRows({
           onToggleSelection={rowActions.toggleSelection}
           onStartSelection={rowActions.startSelection}
         />
-      </View>
-    ) : (
-      renderMessageRow(item.message)
-    ),
-  );
-  renderItemImplRef.current = ({ item }: ListRenderItemInfo<ThreadItem<MobileMessage>>) =>
-    item.kind === "voiceChat" ? (
-      <View
-        style={[
-          rowStyles.row,
-          threadHeaderFloats() && item.messages[0]?.id === firstVisibleMessageId
-            ? { marginTop: 0 }
-            : undefined,
-        ]}
-      >
-        {item.messages[0] && separatorIds.has(item.messages[0].id) ? (
-          <TimeSeparator createdAt={item.messages[0].createdAt} />
-        ) : null}
-        {voiceChatHoldsMessage(item, unreadDividerId) ? (
-          <UnreadDivider
-            afterSeparator={Boolean(item.messages[0] && separatorIds.has(item.messages[0].id))}
-          />
-        ) : null}
-        <VoiceChatCard
-          callClock={callClock}
-          group={item}
-          selectedIds={selectedIds}
-          onToggleSelection={rowActions.toggleSelection}
-          onStartSelection={rowActions.startSelection}
-        />
+        {item.messages.map((message) => receipts?.get(message.id))}
       </View>
     ) : (
       renderMessageRow(item.message)
     );
+  const renderItemImplRef = useRef(renderItemImpl);
+  renderItemImplRef.current = renderItemImpl;
 
   const renderItem = useCallback(
     (info: ListRenderItemInfo<ThreadItem<MobileMessage>>) => renderItemImplRef.current(info),
@@ -416,6 +404,7 @@ export function useThreadRows({
   const listExtraData = useMemo(
     () => ({
       receipts,
+      temporaryChatLabel,
       continuedSenderIds,
       showBotSenderName,
       members: snap?.members,
@@ -450,6 +439,7 @@ export function useThreadRows({
     }),
     [
       receipts,
+      temporaryChatLabel,
       continuedSenderIds,
       showBotSenderName,
       snap?.members,

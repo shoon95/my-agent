@@ -22,13 +22,9 @@ import { randomUUID } from "node:crypto";
 import { loginSettings } from "./login-settings";
 import { PhoneDownload } from "./phone";
 import { bindRakazo } from "./rakazo";
-import {
-  dashboard,
-  mailNotice,
-  planAction,
-  reviewWithMail,
-  wake,
-} from "./planner";
+import { naverPages } from "./naver-page";
+import { dashboard, planAction, reviewWithMail, wake } from "./planner";
+import { phoneSignals, settleApps } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { acceptActivity, readCore } from "./activity";
 import {
@@ -105,14 +101,25 @@ const accountId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 function workspace(data: string, account: string, primary: boolean) {
   const workers = new Map<string, number>();
   const db = new Store(join(data, "personal.sqlite"));
-  const mailbox = new Mailbox(db, data, account, join(code, "ops/inbox.py"));
+  // 알림을 받는 폰마다 종류별로 마지막에 보낸 신호를 기억한다.
+  const mailListeners = new Map<ServerResponse, Record<string, string>>();
+  // 폰에는 요청 번호만 알린다. 메일 주소와 제목은 신호에 넣지 않는다.
+  const mailKeyLine = (request: string) => "data: key:" + request + "\n\n";
+  const mailbox = new Mailbox(
+    db,
+    data,
+    account,
+    join(code, "ops/inbox.py"),
+    undefined,
+    (request) => {
+      for (const c of mailListeners.keys()) c.write(mailKeyLine(request));
+    },
+  );
   function day() {
     return { ...dashboard(db), mailbox: mailbox.status() };
   }
   const recorder = new Attendee(join(root, "attendee.key"));
   const listeners = new Set<ServerResponse>();
-  const mailListeners = new Set<ServerResponse>();
-  let announced: string | null = null;
 
   const active = new Set<string>();
   const capturing = new Set<string>();
@@ -129,15 +136,17 @@ function workspace(data: string, account: string, primary: boolean) {
   };
   let ready = false,
     uploading = false;
-  function emit() {
-    if (mailListeners.size) {
-      const next = mailNotice(db);
-      if (next !== announced) {
-        announced = next;
-        for (const c of mailListeners)
-          c.write("data: " + (next ?? "clear") + "\n\n");
-      }
+  function signal(phone: ServerResponse, settled = !mailbox.status().busy) {
+    const sent = mailListeners.get(phone)!;
+    for (const [kind, id] of phoneSignals(db, settled)) {
+      const next = id ?? "clear";
+      if (sent[kind] === next) continue;
+      sent[kind] = next;
+      phone.write("data: " + kind + next + "\n\n");
     }
+  }
+  function emit() {
+    for (const c of mailListeners.keys()) signal(c);
     for (const client of listeners) client.write("data: change\n\n");
   }
   function live(name: string) {
@@ -609,16 +618,25 @@ function workspace(data: string, account: string, primary: boolean) {
           "Cache-Control": "private, no-store",
           "X-Accel-Buffering": "no",
         });
-        const current = mailNotice(db);
-        if (!mailListeners.size) announced = current;
-        mailListeners.add(res);
-        res.write("data: " + (current ?? "clear") + "\n\n");
+        mailListeners.set(res, {});
+        signal(res, false);
         // Bound even idle streams and recheck the session on each reconnect.
-        const end = setTimeout(() => res.end(), 240000);
+        // 끝낸 응답에 신호를 쓰면 서버가 멈추므로 목록에서 먼저 뺀다.
+        const end = setTimeout(() => {
+          mailListeners.delete(res);
+          res.end();
+        }, 240000);
         res.on("close", () => {
           clearTimeout(end);
           mailListeners.delete(res);
         });
+        void mailbox
+          .phoneConnected((request) => res.write(mailKeyLine(request)))
+          .then((checked) => {
+            if (checked) emit();
+          })
+          .catch(() => console.warn("mail recheck"));
+        signal(res);
         return;
       }
       if (path === "/events") {
@@ -708,8 +726,24 @@ function workspace(data: string, account: string, primary: boolean) {
           emit();
           return respond(res, { ok: true });
         }
+        // 폰에 둔 비밀번호를 다루는 요청은 앱에서만 받는다.
+        if (
+          req.headers["x-moa-mobile"] !== "1" &&
+          (payload.action === "lendMail" ||
+            (payload.action === "attachMail" && payload.keep !== undefined) ||
+            (payload.action === "checkMail" && payload.password !== undefined))
+        )
+          throw new Problem("휴대폰 앱에서만 할 수 있어요.");
+        if (payload.action === "lendMail") {
+          mailbox.lend(payload);
+          return respond(res, { ok: true });
+        }
         if (payload.action === "attachMail" || payload.action === "checkMail")
-          await mailbox.check(payload);
+          await mailbox.check(payload).catch((e) => {
+            // 실패한 확인도 연결이 끊긴 것을 새로 알게 할 수 있다.
+            emit();
+            throw e;
+          });
         else if (payload.action === "disconnectMail") mailbox.disconnect();
         else planAction(db, payload);
         emit();
@@ -962,9 +996,15 @@ function workspace(data: string, account: string, primary: boolean) {
       return;
     refreshing = true;
     try {
-      const snapshot = await readCore(root, account);
+      const core = await readCore(root, account);
+      const settled = settleApps(db, core?.broken);
       if (
-        acceptActivity(db, snapshot ?? { messages: [], runs: [], memory: [] })
+        acceptActivity(db, {
+          messages: core?.messages ?? [],
+          runs: core?.runs ?? [],
+          memory: core?.memory ?? [],
+        }) ||
+        settled
       )
         emit();
     } catch {
@@ -1042,7 +1082,7 @@ function workspace(data: string, account: string, primary: boolean) {
   }, 4200);
   setInterval(() => {
     for (const r of listeners) r.write(": heartbeat\n\n");
-    for (const r of mailListeners) r.write(": heartbeat\n\n");
+    for (const r of mailListeners.keys()) r.write(": heartbeat\n\n");
   }, 20000);
 
   return { db, web, internal, notifyWorker, live, emit, data, account };
@@ -1091,6 +1131,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
         join(root, "installer-id"),
       )
     : undefined;
+  const pages = naverPages(root, code);
   if (name === "web")
     bindRakazo(
       join(runtime, "core.sock"),
@@ -1106,6 +1147,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
           : undefined;
       },
       owner,
+      pages,
     );
   if (name === "web" && publicHost)
     bindRakazo(
@@ -1122,6 +1164,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
           : undefined;
       },
       owner,
+      pages,
     );
   const server = createServer((req, res) => void serve(req, res));
   server.requestTimeout = 3600000;
@@ -1200,8 +1243,7 @@ if (accountId.test(owner)) {
       const request = await body(req);
       if (
         typeof request.account !== "string" ||
-        typeof request.run !== "string" ||
-        !accountId.test(request.run)
+        typeof request.run !== "string"
       )
         return respond(res, {}, 403);
       const space = spaces.find((s) => s.account === request.account);

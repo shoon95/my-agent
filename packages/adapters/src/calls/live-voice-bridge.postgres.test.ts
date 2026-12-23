@@ -127,6 +127,7 @@ postgres("live voice bridge (PostgreSQL)", () => {
       await prisma.spaceMember.create({
         data: { id: `${userId}-space-member`, spaceId, ...owner },
       });
+      await prisma.bot.update({ where: { id: botId }, data: { speakingStyle: "casual" } });
     });
     if (recent)
       await fixture(() =>
@@ -197,7 +198,7 @@ postgres("live voice bridge (PostgreSQL)", () => {
       });
     }
     let session: FakeSession | undefined;
-    let caller = { userId, spaceId } as Actor;
+    let caller: Actor | null = { userId, spaceId } as Actor;
     let allowed = !standalone;
     const bridge = new LiveVoiceBridge({
       prisma,
@@ -247,6 +248,9 @@ postgres("live voice bridge (PostgreSQL)", () => {
       newestSession: () => session!,
       revoke: () => {
         allowed = false;
+      },
+      signOut: () => {
+        caller = null;
       },
       client,
       toClient,
@@ -304,7 +308,15 @@ postgres("live voice bridge (PostgreSQL)", () => {
             prisma.thread.findUniqueOrThrow({ where: { id: threadId } }),
           ]);
           const started = await startBackgroundHelper(
-            { deps: { prisma, events, jobs }, run, runId, bot, thread, secrets: [] } as never,
+            {
+              deps: { prisma, events, jobs },
+              run,
+              runId,
+              bot,
+              thread,
+              source: {},
+              secrets: [],
+            } as never,
             {
               name,
               task: name,
@@ -445,6 +457,7 @@ postgres("live voice bridge (PostgreSQL)", () => {
     expect(context).toMatch(/\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(UTC\+0[12]:00\), in Europe\/Warsaw/);
     expect(context).toContain("pl-PL");
     expect(instructions).not.toContain("Warsaw");
+    expect(instructions).toContain("speak casually");
   });
 
   const terrace: BotCall = {
@@ -867,6 +880,17 @@ postgres("live voice bridge (PostgreSQL)", () => {
     expect((await comeBack({ as: stranger })).toClient).toEqual(over);
     expect((await comeBack({ token: "AAAA" })).toClient).toEqual(over);
     expect((await comeBack()).toClient[0]).toMatchObject({ type: "returned" });
+  });
+
+  it("ends the call of a device that was signed out", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const { client, toClient, signOut } = await connect({ delegates: true });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(client.readyState).toBe(client.OPEN);
+    signOut();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.waitFor(() => expect(client.readyState).toBe(client.CLOSED));
+    expect(toClient.at(-1)).toMatchObject({ type: "closed" });
   });
 
   it("withholds a finished reply when access was revoked during work", async () => {

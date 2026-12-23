@@ -14,6 +14,7 @@ import {
   canMarkMessageUnread,
   canPinMessage,
   copyableMessageText,
+  isDurableMessage,
   isMidTurnCardMessage,
   isPeerReceiptBlocks,
   liveMessageComposing,
@@ -34,6 +35,7 @@ import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mob
 import { blockText } from "../../lib/api/mobile-types";
 import type { ImageArtifactPreviewTarget } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import type { ApprovalTarget } from "../../lib/cards/answer-approval";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { canDoubleTapReact } from "../../lib/messages/double-tap";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
@@ -47,6 +49,7 @@ import { canSelectMessage } from "../../lib/messages/message-selection";
 import { selectableTextFromMarkdown } from "../../lib/messages/selectable-text";
 import type { UserBubble } from "../../lib/messages/user-bubble";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
+import { temporaryChatTitle } from "../../lib/thread/temporary-chat-label";
 import { previewMessageText } from "../../lib/thread/thread-message-text";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { BotAvatar } from "../bots/bot-avatar";
@@ -75,6 +78,7 @@ export type MessageRowActions = {
   react: (message: MobileMessage, reaction: MessageReaction) => Promise<boolean>;
   markUnread: (message: MobileMessage) => void;
   sharePage: (messageId: string, hasChart: boolean) => void;
+  startTemporaryChat: (messageId: string) => void;
   skipImage: (input: { messageId: string; artifactId: string }) => void;
   setPin: (input: { messageId: string; pinned: boolean }) => void;
   answer: (
@@ -103,6 +107,12 @@ type MessageRowProps = {
   message: MobileMessage;
   actions: MessageRowActions;
   botId?: string;
+  /** Set in a side chat. */
+  sideThreadId: string | undefined;
+  /** 임시 대화: 말이 밖으로 나가는 읽어 주기와 페이지로 만들기가 없다. */
+  temporary?: boolean;
+  /** 봇의 답에서 임시 대화를 여는 단추를 화면 읽기가 읽는 글. 없으면 단추도 없다. */
+  temporaryChatLabel?: string;
   bubbleBotId: string;
   groupId?: string;
   botName?: string;
@@ -116,6 +126,7 @@ type MessageRowProps = {
   canAnswer: boolean;
   separateAnswers?: ReadonlySet<MessageBlock>;
   canDismiss: boolean;
+  viewerId?: string;
   highlighted: boolean;
   separator: boolean;
   headerAdjacent: boolean;
@@ -149,6 +160,9 @@ export const MessageRow = memo(function MessageRow({
   message,
   actions,
   botId,
+  sideThreadId,
+  temporary,
+  temporaryChatLabel,
   bubbleBotId,
   groupId,
   botName,
@@ -162,6 +176,7 @@ export const MessageRow = memo(function MessageRow({
   canAnswer,
   separateAnswers,
   canDismiss,
+  viewerId,
   highlighted,
   separator,
   headerAdjacent,
@@ -194,6 +209,10 @@ export const MessageRow = memo(function MessageRow({
   const artifactTarget = useMemo<MobileArtifactTarget | undefined>(
     () => (groupId ? { groupId } : botId ? { botId } : undefined),
     [botId, groupId],
+  );
+  const approvalTarget = useMemo<ApprovalTarget>(
+    () => (groupId ? { groupId } : { botId: bubbleBotId, sideThreadId }),
+    [bubbleBotId, groupId, sideThreadId],
   );
   const onChoiceDismissed = useCallback(
     (question: string) => actions.dismissChoice(message.id, question),
@@ -234,7 +253,7 @@ export const MessageRow = memo(function MessageRow({
     const includeReact = !readOnly && canReactToThreadMessage(message);
     // The call already reads replies aloud; a second voice would talk over it.
     const includeSpeak =
-      message.role === "bot" && !onCall && Boolean(speechFromBlocks(message.blocks));
+      message.role === "bot" && !onCall && !temporary && Boolean(speechFromBlocks(message.blocks));
     const includeSelect = messageText.trim().length > 0;
     const includeSelectMessages = canSelectMessage(message);
     const includeCopyId = canMarkMessageUnread(message);
@@ -283,7 +302,7 @@ export const MessageRow = memo(function MessageRow({
       }),
     );
     const sharePage =
-      !readOnly && replyPageBlocks(message).length
+      !readOnly && !temporary && replyPageBlocks(message).length
         ? {
             name: "sharePage",
             text: t`Share as page`,
@@ -295,11 +314,22 @@ export const MessageRow = memo(function MessageRow({
               ),
           }
         : undefined;
+    const temporaryChat =
+      temporaryChatLabel && message.role === "bot" && isDurableMessage(message)
+        ? {
+            name: "temporaryChat",
+            text: temporaryChatTitle(),
+            label: temporaryChatLabel,
+            icon: "timer-outline" as const,
+            onPress: () => actions.startTemporaryChat(message.id),
+          }
+        : undefined;
     const menuActions = [
       ...(!readOnly ? [{ name: "reply", text: t`Reply`, onPress: reply }] : []),
       ...(includeUnread ? [{ name: "unread", text: t`Mark as unread`, onPress: markUnread }] : []),
       ...(pinAction ? [pinAction] : []),
       ...(includeQuote ? [{ name: "quote", text: t`Cite`, onPress: quote }] : []),
+      ...(temporaryChat ? [{ ...temporaryChat, text: temporaryChat.label }] : []),
       ...(includeReact
         ? [
             {
@@ -356,6 +386,7 @@ export const MessageRow = memo(function MessageRow({
         copyId: includeCopyId,
       },
     });
+    if (temporaryChat) menu.push({ id: temporaryChat.name, title: temporaryChat.text });
     if (sharePage) menu.push({ id: sharePage.name, title: sharePage.text });
     menu.push(...imageActions.map(({ name, text }) => ({ id: name, title: text })));
     const openSheet = (event: GestureResponderEvent) =>
@@ -397,6 +428,7 @@ export const MessageRow = memo(function MessageRow({
                   },
                 ]
               : []),
+            ...(temporaryChat ? [temporaryChat] : []),
           ],
           [
             ...(sharePage ? [sharePage] : []),
@@ -470,6 +502,7 @@ export const MessageRow = memo(function MessageRow({
         }
         if (id === "reply") reply();
         if (id === sharePage?.name) sharePage.onPress();
+        if (id === temporaryChat?.name) temporaryChat.onPress();
         if (id === "copy") copy();
         if (id === "copyId") copyId();
         if (id === "quote") quote();
@@ -496,6 +529,8 @@ export const MessageRow = memo(function MessageRow({
     markedUnread,
     pinned,
     readOnly,
+    temporary,
+    temporaryChatLabel,
     canSkipImage,
     onCall,
     colorScheme,
@@ -631,6 +666,7 @@ export const MessageRow = memo(function MessageRow({
                 mentions={mentions}
                 botId={bubbleBotId}
                 groupId={groupId}
+                approvalTarget={approvalTarget}
                 message={ownMessage}
                 authorName={authorName}
                 botName={botName}
@@ -641,6 +677,7 @@ export const MessageRow = memo(function MessageRow({
                 canAnswer={canAnswer}
                 separateAnswers={separateAnswers}
                 canDismiss={canDismiss}
+                viewerId={viewerId}
                 onAnswer={actions.answer}
                 onOpenBot={actions.openBot}
                 onOpenComputer={actions.openComputer}

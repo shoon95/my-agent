@@ -1,5 +1,4 @@
 import type { MenuAction } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
@@ -49,8 +48,10 @@ import { useComposerHardwareEnterPreference } from "../../lib/composer/composer-
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { ComposerSnapshot, ReplyQuoteInput } from "../../lib/thread/send/thread-feedback";
+import { temporaryChatTitle } from "../../lib/thread/temporary-chat-label";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
+import { AttachMenu } from "./attach-menu";
 import { ComposerKeyboard } from "./composer-keyboard";
 import { ComposerMentionPicker } from "./composer-mention-picker";
 import { ModelChip, TrailingControls } from "./composer-model-chip";
@@ -70,7 +71,6 @@ export type ThreadComposerHandle = {
   focus: () => void;
   snapshot: (appendReply?: string) => ComposerSnapshot;
   reset: () => void;
-  insert: (text: string) => void;
   /** A page's reply, added on the same line as the web composer does. */
   addReply: (text: string) => void;
 };
@@ -95,6 +95,10 @@ type ThreadComposerProps = {
   replyQuotes: ReplyQuoteInput[];
   attachmentIds: string[];
   botId?: string;
+  /** Set in a side chat. */
+  sideThreadId?: string;
+  /** 임시 대화: 말이 밖으로 나가는 받아쓰기와 자료실에 남는 첨부가 없다. */
+  temporary?: boolean;
   onCall: boolean;
   sending: boolean;
   styles: { composerFill: ViewStyle };
@@ -102,7 +106,9 @@ type ThreadComposerProps = {
   attachFrom: (source: string) => void;
   send: () => Promise<void>;
   startVoiceCall: () => Promise<void>;
-  allowSideChat?: boolean;
+  hiddenSlashActions: readonly SlashActionId[] | undefined;
+  /** 임시 대화를 여는 줄을 화면 읽기가 읽는 글. */
+  temporaryChatLabel: string | undefined;
   onSlashAction: (action: SlashActionId) => void;
   /** The composer holds no text: the last of it was deleted or sent. */
   onEmptied?: () => void;
@@ -121,6 +127,8 @@ export function ThreadComposer({
   replyQuotes,
   attachmentIds,
   botId,
+  sideThreadId,
+  temporary = false,
   onCall,
   sending,
   styles,
@@ -129,7 +137,8 @@ export function ThreadComposer({
   send,
   startVoiceCall,
   onSlashAction,
-  allowSideChat,
+  hiddenSlashActions,
+  temporaryChatLabel,
   onEmptied,
   model,
 }: ThreadComposerProps) {
@@ -198,7 +207,11 @@ export function ThreadComposer({
     setMentionQuery(null);
     setSlashQuery(null);
   }
-  const dictation = useComposerDictation({ disabled: onCall, onWords: showDictation });
+  const dictation = useComposerDictation({
+    disabled: onCall || temporary,
+    sideThreadId,
+    onWords: showDictation,
+  });
   const recording = dictation.status !== "idle";
   function toggleDictation() {
     if (dictation.status === "idle") {
@@ -282,15 +295,6 @@ export function ThreadComposer({
       selectionHistory.current = [];
       pendingNativeEdit.current = null;
     },
-    insert: (text) => {
-      setSlashQuery(null);
-      setMentionQuery(null);
-      // A delayed selection must not replay the edit from before the share.
-      pendingNativeEdit.current = null;
-      const current = draftRef.current;
-      draftRef.current = current ? `${current}\n${text}` : text;
-      setDraft(draftRef.current);
-    },
     addReply: (text) => {
       setSlashQuery(null);
       setMentionQuery(null);
@@ -319,6 +323,8 @@ export function ThreadComposer({
         return t`Settings: Usage`;
       case "side-chat":
         return t`Side chat`;
+      case "temporary-chat":
+        return temporaryChatTitle();
     }
   }
   const { skills: slashSkillOptions, actions: slashActionOptions } =
@@ -328,7 +334,7 @@ export function ThreadComposer({
           agentSkills,
           (action) => slashActionLabel(action.id),
           selectedSkills,
-          allowSideChat ? [] : ["side-chat"],
+          hiddenSlashActions,
         )
       : { skills: [], actions: [] };
   const pickerScroll = useRef<ScrollViewInstance>(null);
@@ -632,7 +638,10 @@ export function ThreadComposer({
             <Pressable
               accessibilityRole="button"
               key={action.id}
-              accessibilityLabel={slashActionLabel(action.id)}
+              accessibilityLabel={
+                (action.id === "temporary-chat" && temporaryChatLabel) ||
+                slashActionLabel(action.id)
+              }
               onPress={() => runSlashAction(action.id)}
               accessibilityState={{
                 selected: slashSkillOptions.length + index === activePickerIndex,
@@ -674,31 +683,19 @@ export function ThreadComposer({
           alignItems: "flex-end",
           gap: 8,
           // Inset the round buttons as far from the edge as from the top and bottom.
-          paddingStart: 6,
+          paddingStart: temporary ? 16 : 6,
           paddingEnd: 6,
         }}
         fallbackStyle={styles.composerFill}
       >
-        <MenuView
-          actions={attachActions}
-          colorScheme={colorScheme}
-          onPressAction={(event) => attachFrom(event.nativeEvent.event)}
-          // The native menu host sizes to its child and drops the child's margin. The menu takes
-          // no hit slop, so its child is the full 44-point target, overlapping the space around it.
-          style={{
-            marginBottom: (stacked ? 8 : pillInset) - pillHitSlop,
-            marginHorizontal: -pillHitSlop,
-          }}
-        >
-          <View
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={t`Attach file`}
-            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-          >
-            <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
-          </View>
-        </MenuView>
+        {temporary ? null : (
+          <AttachMenu
+            actions={attachActions}
+            onPick={attachFrom}
+            hitSlop={pillHitSlop}
+            bottomInset={stacked ? 8 : pillInset}
+          />
+        )}
         <View
           style={{
             flex: 1,
@@ -938,7 +935,7 @@ export function ThreadComposer({
                   style={{ marginBottom: pillInset }}
                 />
               ) : null}
-              {onCall ? null : (
+              {onCall || temporary ? null : (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t`Dictate`}

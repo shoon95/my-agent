@@ -1,9 +1,12 @@
 // My Agent v19에서 수정한 Rakazo 파일입니다. 변경 내역은 저장소의 MIGRATION.md에 있습니다.
 export {
   containsMeetingTranscript,
+  containsOutsideText,
   escapePromptData,
   meetingTranscriptMessage,
+  promptForPeople,
   recordedSpeech,
+  sharedTextNote,
   unescapePromptData,
   visibleTranscriptBlock,
 } from "@rakazo/contracts";
@@ -56,6 +59,7 @@ export * from "./bots/home-bots.js";
 export * from "./bots/identity-display.js";
 export { identitySource } from "./bots/identity-source.js";
 export * from "./bots/instruction-diff.js";
+export * from "./bots/main-bot.js";
 export * from "./bots/open-work-list.js";
 export * from "./bots/room-settings.js";
 export * from "./calendar/local-day.js";
@@ -99,6 +103,7 @@ export * from "./deployment/compose-update.js";
 export * from "./deployment/env-flag.js";
 export * from "./deployment/self-update.js";
 export * from "./devices/serve-native-requests.js";
+export * from "./devices/signed-in-device-client.js";
 export * from "./devices/user-device-client.js";
 export * from "./integrations/app-connect.js";
 export * from "./integrations/cloud-agent.js";
@@ -108,6 +113,7 @@ export * from "./integrations/featured-connectors.js";
 export * from "./integrations/integration-catalog.js";
 export * from "./integrations/integration-catalog-search.js";
 export * from "./integrations/mcp.js";
+export * from "./integrations/mcp-account-name.js";
 export * from "./integrations/mcp-app.js";
 export { mcpAppLogo } from "./integrations/mcp-app-logos.js";
 export * from "./integrations/mcp-oauth-issuers.js";
@@ -123,8 +129,10 @@ export * from "./meetings/calendar-availability.js";
 export * from "./meetings/local-recording.js";
 export * from "./meetings/meeting-display.js";
 export * from "./messages/attachments.js";
+export * from "./messages/chat-find.js";
 export * from "./messages/events.js";
 export * from "./messages/markdown-plain.js";
+export * from "./messages/message-details.js";
 export * from "./messages/message-pages.js";
 export * from "./messages/message-reactions.js";
 export * from "./messages/message-replies.js";
@@ -136,6 +144,7 @@ export * from "./messages/product-card.js";
 export * from "./messages/product-text.js";
 export * from "./messages/remote-images.js";
 export * from "./messages/restock-notify.js";
+export * from "./messages/sensitive-text.js";
 export * from "./messages/text-safety.js";
 export * from "./messages/time-separators.js";
 export * from "./messages/unread-divider.js";
@@ -158,6 +167,7 @@ export * from "./peers/peer-exchanges.js";
 export * from "./peers/peer-history.js";
 export * from "./peers/peer-messages.js";
 export * from "./people/person-name.js";
+export { isKoreanNationwideNumber, isKoreanNumber } from "./phone-calls/korean-number.js";
 export * from "./phone-calls/phone-number.js";
 export * from "./primitives/async.js";
 export * from "./primitives/client-error.js";
@@ -169,7 +179,9 @@ export * from "./primitives/format-time-until.js";
 export * from "./primitives/http-response.js";
 export * from "./primitives/keyed-listeners.js";
 export * from "./primitives/list-search.js";
+export * from "./primitives/preview-field.js";
 export * from "./primitives/query-refresh.js";
+export * from "./primitives/quiet-hours.js";
 export * from "./primitives/records.js";
 export * from "./primitives/refresh-coalescer.js";
 export * from "./primitives/response-bytes.js";
@@ -199,6 +211,8 @@ export * from "./routines/routine-runs.js";
 export * from "./routines/schedule.js";
 export * from "./runs/activity-sections.js";
 export * from "./runs/approval/action-approval.js";
+export * from "./runs/approval/allowed-together.js";
+export * from "./runs/approval/card-words.js";
 export * from "./runs/approval/settled-approval.js";
 export * from "./runs/external-effect-status.js";
 export * from "./runs/given-arguments.js";

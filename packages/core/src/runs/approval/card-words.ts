@@ -1,0 +1,235 @@
+import type { CardMark } from "@rakazo/contracts";
+
+/**
+ * The sentences and labels the server writes on approval cards, which apps show in their own
+ * language (`packages/i18n/src/chat/approval-card.ts`). `{0}` stands for a value.
+ */
+export const CARD_PHRASES = {
+  allow: "Allow {0}?",
+  createSpace: "Create space “{0}”?",
+  spaceApart:
+    "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces.",
+  command: "Command",
+  name: "Name",
+  addEvent: "Add calendar event “{0}”?",
+  addReminder: "Add reminder “{0}”?",
+  completeReminder: "Complete reminder?",
+  // Dates and times are ISO text and the last value an IANA zone. Apps write them out.
+  day: "{0} · All day ({1})",
+  days: "{0} – {1} · All day ({2})",
+  moment: "{0} ({1})",
+  span: "{0} – {1} ({2})",
+  everyDays: "Repeats every {0} day(s)",
+  everyWeeks: "Repeats every {0} week(s)",
+  repeatCount: "{0} occurrences",
+  location: "Location",
+  calendar: "Calendar",
+  list: "List",
+  notes: "Notes",
+  sendEmail: "Allow Send email → {0}?",
+  to: "To",
+  text: "Text",
+  cc: "Cc",
+  bcc: "Bcc",
+  subject: "Subject",
+  body: "Body",
+  fetch: "Fetch {0}?",
+  updateRoutine: "Update “{0}”?",
+  payOn: "Pay on {0}?",
+  payHere: "Complete a payment on this page?",
+  payWith: "Pay with {0} on {1}?",
+  signIn: "Sign in to {0} with {1}?",
+  typesCode: "This types the login's authenticator code.",
+  runOnComputer: "Run on your computer?",
+  useApp: "Use {0} on your computer?",
+  runShell: "Allow Shell?",
+  call: "Call {0} at {1}?",
+  goal: "Goal",
+  language: "Language",
+  mayShare: "May share {0}",
+  saysAi: "Says it is an AI assistant calling for you. The call is transcribed.",
+  hangsUp: "Hangs up after {0} minutes at most.",
+  newNumber: "Sets up a phone number for your calls.",
+  callsKorea: "Calls South Korea. International rates may apply.",
+  nationwide: "A nationwide number like this one may not connect from abroad.",
+  shareScreen: "Allow sharing a screenshot of the bot's full display in this chat?",
+  archiveBot: "Allow Archive bot ({0})?",
+  typeOn: "Type this on {0}?",
+  typeHere: "Type this on the page?",
+  // The words of the bot settings screens, which show and undo the same changes.
+  changeSettings: "Change {0}’s settings?",
+  seenByBots: "How other bots see it",
+  notifies: "Get notified when this Bot finishes or needs input",
+  checksDaily: "Daily check-ins on unfinished work",
+  avatar: "Avatar",
+  readsAloud: "Read replies aloud",
+  voice: "Voice",
+  accountVoice: "Account default",
+  shortTexts: "Reply in short texts",
+  teamChats: "Reads in team chats",
+  everyMessage: "Every message",
+  mentionsOnly: "Mentions only",
+  memory: "Memory",
+  sharedMemory: "Shared",
+  ownMemory: "Isolated",
+  disablesTools: "Disable a tool",
+  computer: "Computer",
+  ownComputer: "Own computer",
+  teamComputer: "Team Computer",
+  teamChatRules: "Team chat rules",
+  on: "On",
+  off: "Off",
+} as const;
+export type CardPhrase = keyof typeof CARD_PHRASES;
+
+/** A card's English text, and where the sentences above and their values stand in it. */
+export type WordedText = { text: string; marks: CardMark[] };
+type Span = CardMark["at"];
+
+/** The sentence in English, marked. */
+export function say(phrase: CardPhrase, ...values: string[]): WordedText {
+  let text = "";
+  const spans: Span[] = [];
+  // Split at `{0}`, every second piece is the number of a value.
+  CARD_PHRASES[phrase].split(/\{(\d)\}/).forEach((piece, index) => {
+    const start = text.length;
+    // No card text holds a NUL, so a mark without its value matches nothing.
+    text += index % 2 ? (values[Number(piece)] ?? "\0") : piece;
+    if (index % 2) spans[Number(piece)] = [start, text.length];
+  });
+  const mark = { at: [0, text.length] as Span, say: phrase };
+  return { text, marks: [spans.length ? { ...mark, values: spans } : mark] };
+}
+
+function moved({ at, say, values }: CardMark, by: number): CardMark {
+  const move = ([from, to]: Span): Span => [from + by, to + by];
+  return { at: move(at), say, ...(values ? { values: values.map(move) } : {}) };
+}
+
+export function joinWords(parts: (string | WordedText)[], separator = ""): WordedText {
+  let text = "";
+  const marks: CardMark[] = [];
+  parts.forEach((part, index) => {
+    if (index) text += separator;
+    const start = text.length;
+    if (typeof part === "string") {
+      text += part;
+      return;
+    }
+    marks.push(...part.marks.map((mark) => moved(mark, start)));
+    text += part.text;
+  });
+  return { text, marks };
+}
+
+/** Marks a name with its value, which apps draw apart. Not a sentence, so older apps skip it. */
+const ROW = "row";
+
+/** Marks a line that names an action, so that apps can count those they do not show. */
+const ACTION = "action";
+
+export const actionName = (name: string): WordedText => ({
+  text: name,
+  marks: [{ at: [0, name.length], say: ACTION }],
+});
+
+/**
+ * Lines of the value after the first are indented, so none reads as another name. A value the
+ * server chose, such as `On`, is a phrase of its own.
+ */
+export function row(name: string | WordedText, value: string | WordedText): WordedText {
+  const label = joinWords([name]);
+  const chosen = joinWords([value]);
+  const from = label.text.length + 2;
+  const text = `${label.text}: ${chosen.text.replaceAll("\n", "\n  ")}`;
+  const values: Span[] = [
+    [0, label.text.length],
+    [from, text.length],
+  ];
+  const inside = [...label.marks, ...chosen.marks.map((mark) => moved(mark, from))];
+  return { text, marks: [{ at: [0, text.length], say: ROW, values }, ...inside] };
+}
+
+/** Redacts or cuts the text. Marks from the first change on no longer fit, so they are dropped. */
+export function cleanWords(
+  { text, marks }: WordedText,
+  clean: (text: string) => string,
+): WordedText {
+  const cleaned = clean(text);
+  let same = 0;
+  while (same < cleaned.length && cleaned[same] === text[same]) same++;
+  return { text: cleaned, marks: marks.filter(({ at }) => at[1] <= same) };
+}
+
+/**
+ * The text with each marked sentence as `word` puts it, and everything else as stored. A mark
+ * counts only where the text is that English sentence to the letter, so a card never shows
+ * anything that its stored text does not say.
+ */
+export function wordCard(
+  text: string,
+  marks: CardMark[] | undefined,
+  word: (phrase: CardPhrase, values: string[]) => string,
+): string {
+  let shown = "";
+  let from = 0;
+  for (const { at, say: phrase, values = [] } of marks ?? []) {
+    const [start, end] = at;
+    if (start < from || end < start || !isCardPhrase(phrase)) continue;
+    const stored = text.slice(start, end);
+    const parts = values.map(([first, last]) => text.slice(first, last));
+    if (say(phrase, ...parts).text !== stored) continue;
+    shown += text.slice(from, start) + (word(phrase, parts) || stored);
+    from = end;
+  }
+  return shown + text.slice(from);
+}
+
+/** One name with its value, or text that stands alone, such as the name of an action. */
+export type CardRow = { name?: string; text: string; action?: true };
+
+/** The card's text in the rows its marks name, each as `wordCard` shows it. */
+export function cardRows(
+  text: string,
+  marks: CardMark[] = [],
+  word: (phrase: CardPhrase, values: string[]) => string,
+): CardRow[] {
+  const rows: CardRow[] = [];
+  const part = ([start, end]: Span) => {
+    const inside = marks.filter(({ at }) => at[0] >= start && at[1] <= end);
+    const moves = inside.map((mark) => moved(mark, -start));
+    return wordCard(text.slice(start, end), moves, word);
+  };
+  let from = 0;
+  const alone = (end: number) => {
+    // Without the line breaks that part it from the rows around it.
+    const between = part([from, end]).replace(/^\n|\n$/g, "");
+    if (between) rows.push({ text: between });
+  };
+  for (const { at, say, values: [name, value] = [] } of marks) {
+    if (at[0] < from) continue;
+    const line = text.slice(...at);
+    if (say === ACTION && line) {
+      // The empty line above an action stays with it.
+      const apart = text.slice(from, at[0]).endsWith("\n\n") ? "\n" : "";
+      alone(at[0]);
+      rows.push({ text: apart + line, action: true });
+      from = at[1];
+      continue;
+    }
+    if (say !== ROW || !name || !value) continue;
+    const lines = (indented: string) => indented.replaceAll("\n  ", "\n");
+    // Like a sentence, a row counts only where the text is that row to the letter.
+    if (row(text.slice(...name), lines(text.slice(...value))).text !== line) continue;
+    alone(at[0]);
+    rows.push({ name: part(name), text: lines(part(value)) });
+    from = at[1];
+  }
+  alone(text.length);
+  return rows;
+}
+
+/** A newer server can name a sentence that this app does not know. */
+function isCardPhrase(name: string): name is CardPhrase {
+  return Object.hasOwn(CARD_PHRASES, name);
+}

@@ -29,6 +29,7 @@ import {
   createChatHistoryPruner,
   createRetentionPruner,
   createSecurityEventPruner,
+  deleteEndedTemporaryChats,
   prunePersonMatches,
   pruneRoutineItems,
   securityEventRetentionDays,
@@ -123,6 +124,8 @@ export interface RunRuntimeEnv extends PipedreamEnvironmentValues, DigitalOceanE
   mcpAllowPrivateEndpoint: boolean;
   /** Clients registered for every user, keyed by authorization server (MCP_OAUTH_DEFAULT_CLIENTS). */
   mcpOAuthDefaultClients: McpOAuthDefaultClients;
+  /** Ask Google only for what each Workspace MCP server needs (MCP_OAUTH_GOOGLE_NARROW_SCOPES). */
+  mcpOAuthGoogleNarrowScopes: boolean;
   deploymentLabs: LabFeature[];
   phoneCallsEnabled: boolean;
   phoneCallRingSeconds: number;
@@ -135,6 +138,8 @@ export interface RunRuntimeEnv extends PipedreamEnvironmentValues, DigitalOceanE
   inboundEmailDomain: string | undefined;
   /** The web app's origin; an ask sent to a chat app links to the bot's chat there. */
   webOrigin: string;
+  /** The private assistant service's Unix socket (PERSONAL_ASSISTANT_SOCKET); see personalContext. */
+  personalAssistantSocket: string | undefined;
   /** Optional integrations.sh-compatible catalog base URL. */
   integrationsCatalogUrl?: string;
 }
@@ -162,6 +167,7 @@ export function runRuntimeEnvFromProcess(source: NodeJS.ProcessEnv): RunRuntimeE
     mcpStdio: mcpStdioOptionsFromEnv(source),
     mcpAllowPrivateEndpoint: source.MCP_ALLOW_PRIVATE_ENDPOINT === "true",
     mcpOAuthDefaultClients: parseMcpOAuthDefaultClients(source.MCP_OAUTH_DEFAULT_CLIENTS),
+    mcpOAuthGoogleNarrowScopes: source.MCP_OAUTH_GOOGLE_NARROW_SCOPES === "true",
     pipedreamClientId: source.PIPEDREAM_CLIENT_ID,
     pipedreamClientSecret: source.PIPEDREAM_CLIENT_SECRET,
     pipedreamProjectId: source.PIPEDREAM_PROJECT_ID,
@@ -174,6 +180,7 @@ export function runRuntimeEnvFromProcess(source: NodeJS.ProcessEnv): RunRuntimeE
     workspaceSaveLimits: workspaceSaveLimits(source),
     inboundEmailDomain: source.INBOUND_EMAIL_DOMAIN?.trim().toLowerCase() || undefined,
     webOrigin: webOriginFromEnv(source),
+    personalAssistantSocket: source.PERSONAL_ASSISTANT_SOCKET?.trim() || undefined,
     integrationsCatalogUrl: source.INTEGRATIONS_CATALOG_URL?.trim() || undefined,
   };
 }
@@ -204,6 +211,7 @@ export function createConnectorRuntime(
     prisma,
     secrets,
     env.mcpOAuthDefaultClients,
+    env.mcpOAuthGoogleNarrowScopes,
   );
   const mcpOAuth = new McpOAuthBroker(
     prisma,
@@ -303,6 +311,7 @@ type SetByRunRuntime =
   | "phoneCallRingSeconds"
   | "phoneCallCooldownMinutes"
   | "inboundEmailDomain"
+  | "personalAssistantSocket"
   | "maxUploadSizeBytes"
   | "maxAttachmentsPerMessage"
   | "messaging"
@@ -419,6 +428,7 @@ export function createRunRuntime(
     phoneCallRingSeconds: env.phoneCallRingSeconds,
     phoneCallCooldownMinutes: env.phoneCallCooldownMinutes,
     inboundEmailDomain: env.inboundEmailDomain,
+    personalAssistantSocket: env.personalAssistantSocket,
     messaging: messaging
       ? {
           ...createMessagingContextLoader(deps.prisma),
@@ -565,6 +575,7 @@ export function createRunReconciler(
     reconcilePersonMatchRetention: createRetentionPruner("person_matches", (now) =>
       prunePersonMatches(prisma, now),
     ),
+    reconcileTemporaryChats: () => deleteEndedTemporaryChats(prisma, deps.events),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),
     reconcileEndedRoutines: () => deleteStrandedEndedRoutines({ prisma, events: deps.events }),
   });

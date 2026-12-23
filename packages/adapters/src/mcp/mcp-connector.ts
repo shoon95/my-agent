@@ -38,6 +38,7 @@ import type { McpToolOutcome } from "./mcp-action-approval.js";
 import { lookupMcpApprovalActions, McpApprovalConnectionChanged } from "./mcp-action-approval.js";
 import { mcpToolAppResourceUri, readMcpApp } from "./mcp-app.js";
 import {
+  mcpAccountNote,
   mcpCatalogGroups,
   UNAVAILABLE_TOOL,
   unavailableTool,
@@ -286,7 +287,8 @@ export class McpConnector implements ConnectorProvider {
       (item) =>
         context.pinnedWatch || !item.server.organizationId || !ownSlugs.has(item.server.slug),
     );
-    const catalogGroups = mcpCatalogGroups(assignments.map(({ server }) => server));
+    const servers = assignments.map(({ server }) => server);
+    const catalogGroups = mcpCatalogGroups(servers);
     const groups = await Promise.all(
       assignments.map(async (assignment): Promise<ConnectorTool[]> => {
         const startedAt = Date.now();
@@ -361,14 +363,16 @@ export class McpConnector implements ConnectorProvider {
               { revision: server.revision },
             );
           reportAllowlistDrift(assignment, listed.tools, context);
+          const account = catalogGroup ?? server.name;
+          const accountNote = mcpAccountNote(server, servers, account);
           return listed.tools
             .filter((tool) => mcpToolAllowed(assignment, tool.name))
             .map((tool) => ({
               name: mcpToolName(server.slug, tool.name),
-              description: tool.description ?? tool.name,
+              description: accountNote + (tool.description ?? tool.name),
               ...mcpToolFields(tool, server.transport === "stdio" ? undefined : server.endpoint, {
                 peer,
-                serverName: server.name,
+                serverName: account,
                 approval: {
                   connection: {
                     id: server.id,
@@ -669,12 +673,22 @@ export class McpConnector implements ConnectorProvider {
       });
     } catch (error) {
       if (error instanceof McpApprovalConnectionChanged) return { error: error.message };
+      const observedAt = new Date();
       // Drop broken connections. Leave a replacement session or an open session with a
       // cancellation or protocol error alone.
-      const replaced = used !== undefined && this.sessions.get(key)?.session !== used;
+      const current = this.sessions.get(key)?.session;
+      const replaced = used !== undefined && current !== used;
       if (!replaced && !keepsMcpSession(used, error, context.signal))
         await this.sessions.evictOnFailure(key, error, context.signal);
-      return { error: sanitizeConnectorError(error, secrets()) };
+      const message = sanitizeConnectorError(error, secrets());
+      // Only the user can renew this sign-in, so show it now rather than at the next listing.
+      if ((!replaced || !current) && needsMcpReauthorization(error))
+        void this.sessions.recordHealth(
+          server.id,
+          { status: "error", message, observedAt },
+          { revision: server.revision },
+        );
+      return { error: message };
     }
   }
 

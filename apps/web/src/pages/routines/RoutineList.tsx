@@ -2,14 +2,10 @@ import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Routine, RoutineEventTrigger } from "@rakazo/contracts";
 import type { CronLabels } from "@rakazo/core";
-import {
-  ENGLISH_CRON_LABELS,
-  formatCron,
-  formatRoutineEnd,
-  isOneShotRoutineCrons,
-} from "@rakazo/core";
+import { ENGLISH_CRON_LABELS, formatCron, formatRoutineEnd, routineCanToggle } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
+import { watchLabel } from "@rakazo/i18n/watch-price";
 import { Button, Empty, EmptyHeader, EmptyMedia, EmptyTitle, Switch } from "@rakazo/ui-web";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -38,7 +34,7 @@ export function routineTriggerSummary(
     const words = routineEventFilterText(trigger, routine.eventFilters[trigger], locale);
     parts.push(words ? t`${label} with ${words}` : label);
   };
-  if (routine.watch) event(t`When something changes`, "watch");
+  if (routine.watch) event(watchLabel(routine.watch.maxPrice, locale), "watch");
   if (routine.endsAt) {
     const end = formatRoutineEnd(routine.endsAt, routine.timezone, locale);
     parts.push(t`until ${end}`);
@@ -69,16 +65,6 @@ function upcomingRoutines(routines: Routine[]): Routine[] {
   const next = (routine: Routine) =>
     routine.active && routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.POSITIVE_INFINITY;
   return [...routines].sort((a, b) => next(a) - next(b));
-}
-
-/** A one-shot that already ran cannot run again, so it has no switch to turn back on. */
-function finishedOneShot(routine: Routine): boolean {
-  return (
-    !routine.active &&
-    isOneShotRoutineCrons(routine.crons) &&
-    !routine.nextRunAt &&
-    Boolean(routine.lastRunAt)
-  );
 }
 
 export function RoutineList({
@@ -258,7 +244,7 @@ function RoutineListRow({
       )}
       <Switch
         checked={routine.active}
-        disabled={finishedOneShot(routine)}
+        disabled={!routineCanToggle(routine)}
         aria-label={t`Turn ${routine.name} on or off`}
         onCheckedChange={onToggle}
       />

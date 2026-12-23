@@ -9,12 +9,16 @@ import type { CredentialField } from "@rakazo/core";
 import {
   authErrorMessage,
   CALL_NOT_RINGING_ERROR,
+  CARD_NOT_WAITING_ERROR,
   errorCode,
   MAX_PASSWORD_LENGTH,
   MODEL_IMAGE_INPUT_ERROR,
   MODEL_IMAGE_INPUT_UNKNOWN,
+  TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR,
+  TEMPORARY_CHAT_CLI_MODEL_ERROR,
   userErrorMessage,
 } from "@rakazo/core";
+import { translateRunError } from "./run-error.js";
 
 /** Text for a failure: human messages pass through; network and implementation detail become copy. */
 export function errorText(error: unknown, fallback = t`Something went wrong. Try again.`): string {
@@ -30,10 +34,16 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
     return t`Image input is not configured for this model.`;
   if (typeof message === "string" && message.trim() === CALL_NOT_RINGING_ERROR)
     return t`This call is no longer ringing.`;
+  if (typeof message === "string" && message.trim() === CARD_NOT_WAITING_ERROR)
+    return t`No longer active`;
   if (errorCode(error) === CONNECTOR_AUTH_UNAVAILABLE)
     return t`This app needs its own sign-in setup to connect.`;
   if (errorCode(error) === MCP_OAUTH_CLIENT_REQUIRED) return t`Needs an OAuth client ID`;
   if (errorCode(error) === COMPUTER_RUNNING_ERROR) return t`Stop the computer first.`;
+  if (errorCode(error) === "TEMPORARY_CHAT_MODEL")
+    return translateRunError(TEMPORARY_CHAT_CLI_MODEL_ERROR);
+  if (errorCode(error) === "TEMPORARY_CHAT_SETUP_TOKEN")
+    return translateRunError(TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR);
   return (
     voiceAccountErrorText(error) ??
     userErrorMessage(error, { fallback, offline: t`Could not reach the server` })

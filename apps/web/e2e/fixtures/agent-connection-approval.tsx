@@ -5,11 +5,12 @@ import { AskCard } from "../../src/components/messages/AskCard";
 import { bootstrapI18n, i18n } from "../../src/lib/locale/i18n";
 import "../../src/styles.css";
 
-const block = buildApprovalAskBlock(
+const query = new URLSearchParams(location.search);
+const connection = buildApprovalAskBlock(
   "fixture-effect",
   "respond_agent_connection",
   {
-    accept: new URLSearchParams(location.search).get("decision") !== "decline",
+    accept: query.get("decision") !== "decline",
     connection_id: "fixture-request",
     connection_version: 1,
     requester_name: "Helper",
@@ -18,6 +19,20 @@ const block = buildApprovalAskBlock(
   },
   [],
 );
+
+const events = Array.from({ length: 10 }, (_, day) => `tools.calendar.listUpcomingEvents${day}`);
+const send = {
+  recipient_address: "sam@example.test",
+  reply_address: "team@example.test",
+  attached_file_name: "Workshop notes.txt",
+  body: "The workshop starts at ten on Friday.\nPlease bring a sketch.",
+};
+const calls = [...events.map((path) => ({ path })), { path: "tools.mail.sendEmail", input: send }];
+const approvalScope = { connectionId: "1", connectionName: "Tools", resolve: async () => ({}) };
+const batch = { items: "calls", action: "path", arguments: "input", approvalScope };
+const block = query.has("batch")
+  ? buildApprovalAskBlock("fixture-effect", "call", { calls }, [], { batch })
+  : connection;
 
 if (block.kind !== "ask") throw new Error("Expected approval card");
 void bootstrapI18n("en").then(() => {

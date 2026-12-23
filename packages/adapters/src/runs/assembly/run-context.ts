@@ -46,7 +46,8 @@ import {
   approvalPausedToolResult,
   approvedEffectOccurrence,
 } from "../../approvals/approval-effect.js";
-import { appendOutsideText } from "../../approvals/review-target-sources.js";
+import { CalendarNames } from "../../approvals/calendar-card.js";
+import { appendOutsideText, promptNotesText } from "../../approvals/review-target-sources.js";
 import type { ComputerExecutionLease } from "../../computers/computer-lifecycle.js";
 import type { UnchangedVisualStreak } from "../../computers/screens/computer-tools.js";
 import type { selectRunConnections } from "../../integrations/connection-context.js";
@@ -60,6 +61,7 @@ import { secretPausedToolResult } from "../../secrets/run-secret.js";
 import { recordVaultItemUse } from "../../secrets/vault/vault-activity.js";
 import { partitionTools } from "../../tools/builtin-tool-bridge.js";
 import type { FleetRun } from "../../tools/fleet-tools.js";
+import type { Transit } from "../../transit/transit-factory.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import type { createRunWorkspaceCheckpoint } from "../lifecycle/run-lifecycle.js";
 import { PausedTurnToolsUnavailableError } from "../lifecycle/run-lifecycle.js";
@@ -212,6 +214,8 @@ export interface ScreenState {
 export interface RunState {
   routineScript?: string;
   routineItemNotes?: RoutineItemNote[];
+  /** From this run's own listings, for its approval cards. */
+  calendarNames?: CalendarNames;
   lease: RunLeaseState;
   computerUse: RunComputerUseState;
   /**
@@ -250,6 +254,8 @@ export interface RunState {
    * content named (see outsideOnlyTargets).
    */
   outsideText: string;
+  /** This turn's prompt carries the private assistant's notes, which a resumed turn reads again. */
+  notesInPrompt?: true;
   /**
    * The instructions this attempt's model works from: the attempt-start snapshot its prompt
    * was built with, restored from the turn checkpoint on resume, and advanced only after a
@@ -347,6 +353,12 @@ export interface RunSource {
   callEndRun: boolean;
   callClientNonce: string | null;
   peerMessage: Awaited<ReturnType<typeof loadBotMessageContext>>;
+  /**
+   * The tool whose expired approval the person asked for again (see limitsTrigger). They are asked
+   * for it and for what else needs approval in the run: the press tells a review nothing. Only
+   * their own allow rule or Never ask answers instead.
+   */
+  redoneAction?: string;
   /** Whose own computer user_computer_shell may reach (see userComputerOwner). */
   userComputerOwner: string | undefined;
   /** A routine run its owner let use their computer: it may call only the tools it was offered. */
@@ -377,6 +389,7 @@ export interface RunProviders {
   /** Adds kept keys to the HTTPS calls of shell commands, for bots whose vault holds a credential. */
   credentialProxy: CredentialProxyProvider | undefined;
   browser: BrowserProvider;
+  transit: Transit;
   cloudAgent: ExecutorDeps["cloudAgent"];
 }
 
@@ -532,13 +545,15 @@ export async function isRunTaintedBeyondOwnComputer(ctx: RunContext) {
 
 /**
  * Fresh outside input applies the existing action protections for this run, and its text is kept
- * so Auto Review can tell which targets of a later call only it named.
+ * so Auto Review can tell which targets of a later call only it named. Every message the run
+ * writes from here on says so too, however the turn ends, unless it is the bot's `ownWork`.
  */
 export async function markReadOutsideContent(
   ctx: RunContext,
   content?: unknown,
-  from?: { ownComputer: boolean },
+  from?: { ownComputer: boolean; ownWork?: boolean },
 ) {
+  if (!from?.ownWork && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
   ctx.state.tainted = true;
   if (!from?.ownComputer) ctx.state.taintedBeyondOwnComputer = true;
   if (content !== undefined)
@@ -627,9 +642,12 @@ export async function saveTurnCheckpoint(
   const saved = JSON.parse(checkpoint);
   saved.effectOccurrences = effects.occurrences;
   saved.ownInstructionsBaseline = ctx.state.ownInstructionsBaseline;
+  saved.readOutside = deps.runLease?.readOutside;
+  saved.notesInPrompt = ctx.state.notesInPrompt;
   if (reply) saved.reply = reply;
   if (ctx.tools.routineItems) saved.routineItemsEnabled = true;
   if (ctx.state.routineItemNotes) saved.routineItemNotes = ctx.state.routineItemNotes;
+  saved.calendarNames = ctx.state.calendarNames;
   const blob = ctx.state.locationSecrets
     ? serializeTurnCheckpoint(saved, ctx.state.locationSecrets)
     : JSON.stringify(saved);
@@ -683,11 +701,15 @@ export function restoreTurnCheckpointEffects(
     const saved = restoreTurnCheckpoint(turnCheckpoint, model);
     // An opted-out run starts fresh so a saved turn cannot bring its item context back.
     if (saved.routineItemsEnabled && !ctx.tools.routineItems) return undefined;
+    if (saved.readOutside && ctx.deps.runLease) ctx.deps.runLease.readOutside = true;
+    ctx.state.notesInPrompt = saved.notesInPrompt;
     for (const message of saved.messages) {
-      if (message.role !== "toolResult") continue;
-      // The saved turn's tool results are outside content this run already read.
-      if (toolResultTaintsRun(message.toolName))
-        ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, message.content);
+      // The saved turn's tool results are outside content this run already read. So are private
+      // notes its prompt carried: the target check leaves the owner's words out.
+      const notes = saved.notesInPrompt && message.role === "user" && !("rakazoHistory" in message);
+      const read = message.role === "toolResult" && toolResultTaintsRun(message.toolName);
+      const text = notes ? promptNotesText(message.content) : read && message.content;
+      ctx.state.outsideText = appendOutsideText(ctx.state.outsideText, text);
     }
     const unresolved = new Set(unresolvedTurnCheckpointCalls(saved.messages));
     const { listed, deferred } = partitionTools(ctx.tools.offered);
@@ -765,6 +787,7 @@ export function restoreTurnCheckpointEffects(
     if (ctx.tools.routineItems) {
       ctx.state.routineItemNotes = routineItemNotes.safeParse(saved.routineItemNotes).data;
     }
+    ctx.state.calendarNames = CalendarNames.safeParse(saved.calendarNames).data;
     return turnCheckpoint;
   } catch (error) {
     if (error instanceof PausedTurnToolsUnavailableError) throw error;

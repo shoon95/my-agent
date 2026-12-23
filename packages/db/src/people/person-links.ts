@@ -60,6 +60,12 @@ export async function soloSpaces(
   return new Set(spaces.map((space) => space.id));
 }
 
+/** 끊기거나 약속이 끝난 요청에서 비우는 것. 하루 상한을 세는 두 사람과 보낸 때는 남는다. */
+export const FORGOTTEN_MATCH = {
+  ...{ fromDay: "", days: 0, minutes: 0 },
+  ...{ slots: [], offered: [], expiresAt: new Date(0) },
+} satisfies Prisma.PersonMatchUpdateManyMutationInput;
+
 async function saveSide(tx: Tx, actor: PersonActor, linkId: string, input: PersonSettings) {
   const { userId, spaceId } = actor;
   const label = personNameLine(input.label);
@@ -229,8 +235,8 @@ export async function endPersonLink(
         data: { userId, blockedUserId, label: side?.label ?? sharedAccountName(other.name) },
       });
     }
-    // 진행 중인 맞추기는 연결이 없으면 찾을 수 없다. 남는 행에는 시각을 두지 않는다.
-    await tx.personMatch.updateMany({ where: { linkId: id }, data: { slots: [], offered: [] } });
+    // 맞추기는 연결이 없으면 찾을 수 없다. 남는 행에는 언제의 약속인지 두지 않는다.
+    await tx.personMatch.updateMany({ where: { linkId: id }, data: FORGOTTEN_MATCH });
     await tx.personLink.delete({ where: { id } });
     await tx.personInvite.deleteMany({ where: { createdByUserId: userId } });
   });
@@ -253,12 +259,17 @@ export async function listPeople(
   userId: string,
 ): Promise<PersonConnection[]> {
   const name = { select: { name: true } };
-  const links = await prisma.personLink.findMany({
+  const found = await prisma.personLink.findMany({
     where: { OR: [{ userAId: userId }, { userBId: userId }] },
     include: { sides: { where: { userId } }, userA: name, userB: name },
     orderBy: { id: "asc" },
   });
   const blocks = await prisma.personBlock.findMany({ where: { userId }, orderBy: { id: "asc" } });
+  // 두 읽기 사이에 차단하면 앞서 읽은 연결은 이미 지워진 것이다.
+  const blocked = new Set(blocks.map((block) => block.blockedUserId));
+  const links = found.filter(
+    ({ userAId, userBId }) => !blocked.has(userAId) && !blocked.has(userBId),
+  );
   const solo = await soloSpaces(
     prisma,
     userId,

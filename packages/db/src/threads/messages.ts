@@ -1,5 +1,9 @@
 import type { MessageAuthor, MessageBlock, ReplyQuote, ToolHistory } from "@rakazo/contracts";
-import { CHAT_MOVED_ERROR_CODE, ReplyQuotesSchema } from "@rakazo/contracts";
+import {
+  APPROVAL_REDO_NONCE_PREFIX,
+  CHAT_MOVED_ERROR_CODE,
+  ReplyQuotesSchema,
+} from "@rakazo/contracts";
 import { ClientError, splitToolHistory } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
@@ -47,7 +51,7 @@ export function storedReplyQuotes(message: { id: string; replyQuotes?: unknown }
  */
 export type GroupTurnHistory = { channelId: string } | { sourceMessageId: string };
 
-const HISTORY_MESSAGE_SELECT_BASE = (botId: string) =>
+const HISTORY_MESSAGE_SELECT = (botId: string) =>
   ({
     id: true,
     threadId: true,
@@ -64,11 +68,6 @@ const HISTORY_MESSAGE_SELECT_BASE = (botId: string) =>
     replyTo: { select: { id: true, threadId: true, role: true, botId: true, blocks: true } },
     clientNonce: true,
     steeringMessages: { where: { botId, runId: null }, select: { id: true } },
-  }) satisfies Prisma.MessageSelect;
-
-const HISTORY_MESSAGE_SELECT = (botId: string) =>
-  ({
-    ...HISTORY_MESSAGE_SELECT_BASE(botId),
     // Only the bot's own runs read this: it is what its earlier tool calls were sent and returned.
     toolHistory: true,
   }) satisfies Prisma.MessageSelect;
@@ -83,7 +82,8 @@ const OWNER_TURN_TRIGGERS = ["user", "follow_up", "routine"];
 /**
  * What a routine run may read of its chat (messages aliased `m`): its owner's own messages and this
  * bot's replies in turns the owner started. A message from a connected channel, or whose blocks
- * cannot all be read as entries with a kind, is left out.
+ * cannot all be read as entries with a kind, is left out, and so is a reply in a run that asks for
+ * an expired approval again: what first asked for it may be anyone's words.
  */
 export function routineReadableSql(ownerId: string, botId: string): Prisma.Sql {
   return Prisma.sql`(
@@ -92,7 +92,9 @@ export function routineReadableSql(ownerId: string, botId: string): Prisma.Sql {
       AND NOT jsonb_path_exists(m.blocks, '$[*] ? (@.kind == "channel_message" || !(exists(@.kind)))'))
     OR (m.role = 'bot' AND m."botId" = ${botId} AND EXISTS (
       SELECT 1 FROM runs owned WHERE owned.id = m."runId" AND owned."userId" = ${ownerId}
-        AND owned.trigger IN (${Prisma.join(OWNER_TURN_TRIGGERS)}))))`;
+        AND owned.trigger IN (${Prisma.join(OWNER_TURN_TRIGGERS)})
+        AND NOT EXISTS (SELECT 1 FROM messages source WHERE source.id = owned."sourceMessageId"
+          AND starts_with(source."clientNonce", ${APPROVAL_REDO_NONCE_PREFIX})))))`;
 }
 
 function afterCompactionCursorSql(threadId: string): Prisma.Sql {
@@ -119,11 +121,11 @@ export async function loadRunHistoryMessages(
    */
   routine?: { routineId: string; earlierResults: number; ownerMessages?: number },
   options?: {
-    /**
-     * Skip selecting and decrypting `toolHistory` (and its run-owner lookup) when the caller
-     * already knows this run will not replay earlier tool calls. Defaults to `true`.
-     */
     throughSeq?: number;
+    /**
+     * False for a run that may not replay earlier tool calls: `toolHistory` then says only that
+     * a reply followed outside content. Defaults to `true`.
+     */
     includeToolHistory?: boolean;
   },
 ) {
@@ -167,26 +169,16 @@ export async function loadRunHistoryMessages(
         }
       : {}),
   };
-  const recent = includeToolHistory
-    ? await prisma.message.findMany({
-        where: recentWhere,
-        orderBy: { seq: "desc" },
-        take: recentLimit,
-        select: HISTORY_MESSAGE_SELECT(run.botId),
-      })
-    : (
-        await prisma.message.findMany({
-          where: recentWhere,
-          orderBy: { seq: "desc" },
-          take: recentLimit,
-          select: HISTORY_MESSAGE_SELECT_BASE(run.botId),
-        })
-      ).map((message) => ({ ...message, toolHistory: null as string | null }));
+  const recent = await prisma.message.findMany({
+    where: recentWhere,
+    orderBy: { seq: "desc" },
+    take: recentLimit,
+    select: HISTORY_MESSAGE_SELECT(run.botId),
+  });
   const earlier = routine?.earlierResults
     ? await earlierRoutineResults(prisma, run, {
         routineId: routine.routineId,
         limit: routine.earlierResults,
-        includeToolHistory,
       })
     : [];
   const recentIds = new Set(recent.map((message) => message.id));
@@ -201,7 +193,9 @@ export async function loadRunHistoryMessages(
       // A result already in the recent window uses that window's replay budget.
       earlierRoutineResult: !recentIds.has(message.id),
     }));
-  return includeToolHistory ? withOwnToolHistory(prisma, run, messages) : messages;
+  return includeToolHistory
+    ? withOwnToolHistory(prisma, run, messages)
+    : messages.map((m) => ({ ...m, toolHistory: outsideMarkOnly(m.toolHistory) }));
 }
 
 /**
@@ -211,7 +205,7 @@ export async function loadRunHistoryMessages(
 async function earlierRoutineResults(
   prisma: PrismaClient,
   run: { id: string; threadId: string; botId: string; userId: string },
-  earlier: { routineId: string; limit: number; includeToolHistory: boolean },
+  earlier: { routineId: string; limit: number },
 ) {
   const latest = await prisma.$queryRaw<Array<{ id: string }>>`
     SELECT last_reply.id FROM runs r
@@ -227,33 +221,23 @@ async function earlierRoutineResults(
     ORDER BY r."createdAt" DESC
     LIMIT ${earlier.limit}`;
   if (!latest.length) return [];
-  const ids = latest.map(({ id }) => id);
-  if (earlier.includeToolHistory) {
-    return prisma.message.findMany({
-      where: { id: { in: ids } },
-      orderBy: { seq: "desc" },
-      select: HISTORY_MESSAGE_SELECT(run.botId),
-    });
-  }
-  return (
-    await prisma.message.findMany({
-      where: { id: { in: ids } },
-      orderBy: { seq: "desc" },
-      select: HISTORY_MESSAGE_SELECT_BASE(run.botId),
-    })
-  ).map((message) => ({ ...message, toolHistory: null as string | null }));
+  return prisma.message.findMany({
+    where: { id: { in: latest.map(({ id }) => id) } },
+    orderBy: { seq: "desc" },
+    select: HISTORY_MESSAGE_SELECT(run.botId),
+  });
 }
 
 /**
  * Keeps a reply's tool history only for runs of the same bot started by the same person: in a
  * shared space another member's run of the bot sees the reply as everyone does, never what its
- * tools read (an owner's inbox, say).
+ * tools read (an owner's inbox, say). That the reply followed outside content stays known.
  */
 async function withOwnToolHistory<
   M extends { runId: string | null; botId: string | null; toolHistory: string | null },
 >(prisma: PrismaClient, run: { botId: string; userId: string }, messages: M[]): Promise<M[]> {
+  if (!messages.some((m) => m.toolHistory)) return messages;
   const runIds = [...new Set(messages.flatMap((m) => (m.toolHistory && m.runId ? [m.runId] : [])))];
-  if (!runIds.length) return messages;
   const owners = new Map(
     (
       await prisma.run.findMany({
@@ -264,9 +248,19 @@ async function withOwnToolHistory<
   );
   return messages.map((m) =>
     m.toolHistory && !(m.botId === run.botId && m.runId && owners.get(m.runId) === run.userId)
-      ? { ...m, toolHistory: null }
+      ? { ...m, toolHistory: outsideMarkOnly(m.toolHistory) }
       : m,
   );
+}
+
+function outsideMarkOnly(toolHistory: string | null): string | null {
+  if (!toolHistory) return null;
+  try {
+    const kept = JSON.parse(toolHistory) as { readOutside?: unknown } | null;
+    return kept?.readOutside === true ? JSON.stringify({ steps: [], readOutside: true }) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -379,11 +373,14 @@ export interface CreateThreadMessageInput {
   clientNonce?: string;
   nativeCalendarSessionId?: string;
   nativeCalendarDeviceDigest?: string;
+  nativeDeviceApps?: string[];
   markUnread?: boolean;
   /** Terminal echo after the run is already cancelled. Every other write stays rejected. */
   allowCancelledRun?: boolean;
   /** The executing attempt's lease; a superseded attempt cannot write. */
   lease?: RunLease;
+  /** The lease's, from a write that takes the lease apart. */
+  readOutside?: true;
 }
 
 export async function createThreadMessage(prisma: PrismaClient, input: CreateThreadMessageInput) {
@@ -427,7 +424,9 @@ export async function createThreadMessageInTransaction(
   }
   // Kept calls never stay in the blocks clients read; they go in their own encrypted column.
   const split = splitToolHistory(input.blocks);
-  const toolHistory = input.toolHistory ?? split.toolHistory;
+  const kept = input.toolHistory ?? split.toolHistory;
+  const readOutside = input.readOutside ?? input.lease?.readOutside;
+  const toolHistory = readOutside ? { steps: [], ...kept, readOutside } : kept;
   return tx.message
     .create({
       data: {
@@ -445,6 +444,7 @@ export async function createThreadMessageInTransaction(
         clientNonce: input.clientNonce,
         nativeCalendarSessionId: input.nativeCalendarSessionId,
         nativeCalendarDeviceDigest: input.nativeCalendarDeviceDigest,
+        nativeDeviceApps: input.nativeDeviceApps,
       },
     })
     .catch((error: unknown) => {
@@ -504,6 +504,8 @@ export class RunHistoryWriteError extends Error {
 export interface RunLease {
   owner: string;
   fence: number;
+  /** Set once the attempt reads outside text it keeps nowhere: the messages it writes say so. */
+  readOutside?: true;
 }
 
 /**

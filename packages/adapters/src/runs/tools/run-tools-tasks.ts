@@ -1,5 +1,5 @@
-import { redactSecrets, textEditsGiven } from "@rakazo/core";
-import { isPrivateBot, routineVisibleWhere } from "@rakazo/db";
+import { previewLine, redactSecrets, say, textEditsGiven } from "@rakazo/core";
+import { isPrivateBot, routinePause, routineVisibleWhere } from "@rakazo/db";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
 import { DEV_SANDBOX_TOOL } from "../../computers/dev-sandboxes/dev-sandbox.tool-definition.js";
@@ -52,6 +52,7 @@ import {
   skillUpdateFromTool,
 } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
+import { ownAnswer } from "./own-work-results.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { installSkillOnComputer } from "./skill-install.js";
 
@@ -94,6 +95,14 @@ async function routineVisibilityFor(ctx: RunContext, botId: string) {
           select: { conversationMode: true },
         });
   return routineVisibleWhere(ctx.privateMemberUserId, bot ? isPrivateBot(bot) : false);
+}
+
+/** Said with a routine made or listed while the user has all of theirs paused: none runs yet. */
+async function allPausedNote({ deps, run }: RunContext) {
+  const pause = await routinePause(deps.prisma, run);
+  if (!pause) return null;
+  const end = pause.until ? `until ${pause.until.toISOString()}` : "until they resume in the app";
+  return `The user paused all of their own routines ${end}. None runs before then, so tell them.`;
 }
 
 /** The task catalog, scratchpad, ticket board, schedules and skills. */
@@ -241,7 +250,7 @@ export const taskTools: ToolHandlers = {
         ? { inputSchema: await deps.mcpEvents.schema(scope, serverId, event) }
         : { events: await deps.mcpEvents.types(scope, serverId) };
     } catch (error) {
-      return { error: mcpEventToolError(error) };
+      return ownAnswer({ error: mcpEventToolError(error) });
     }
   },
   async schedule_create(ctx, call) {
@@ -263,7 +272,8 @@ export const taskTools: ToolHandlers = {
         ownerStartedRun: ctx.source.ownerStartedRun,
       }),
     });
-    return call.finish(created);
+    const paused = "error" in created ? null : await allPausedNote(ctx);
+    return call.finish(paused ? { ...created, paused } : created);
   },
   async schedule_update(ctx, call) {
     const saved = await onScheduleUpdateCall(ctx, call.args, (deps, input) =>
@@ -295,6 +305,8 @@ export const taskTools: ToolHandlers = {
       ...(target.groupThreadId ? { groupThreadId: target.groupThreadId } : {}),
       ...(routineId ? { routineId } : {}),
     });
+    const paused = await allPausedNote(ctx);
+    if (paused) listed.note = listed.note ? `${listed.note} ${paused}` : paused;
     if (routineId) return readRoutine(listed, offset);
     if (offset > 0 && offset >= listed.routines.length)
       return { error: "offset is past the end of the list." };
@@ -532,7 +544,7 @@ export async function scheduleUpdatePreview(
   return {
     ...plain,
     summary: {
-      title: `Update “${cardName(redactSecrets(storedName, secrets))}”?`,
+      title: say("updateRoutine", previewLine(cardName(redactSecrets(storedName, secrets)))),
       lines,
       routineUpdate: { changes: review },
     },

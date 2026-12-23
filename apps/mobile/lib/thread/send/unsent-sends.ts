@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { isModelRequiredSendError } from "@rakazo/core";
 import { Alert, AppState } from "react-native";
-import type { RpcArgs } from "../../api/api";
+import type { ApiRequestContext, RpcArgs } from "../../api/api";
 import {
   captureApiRequestContext,
   currentApiBase,
@@ -23,7 +23,8 @@ import { errorText } from "../../api/user-error";
 import { verifiedScope } from "../../api/verified-scope";
 import { artifactCacheSession } from "../../artifacts/artifact-cache-session";
 import { askToAddModel } from "../../models/model-settings";
-import { foregroundCalendarDeviceKey } from "../../personal-calendar/device-calendar-key";
+import { foregroundDevice } from "../../personal-calendar/device-calendar-key";
+import { cancelOr, copyReturnedText } from "../side-chat-end";
 import { hasSavedUnsentSends, outboxDisk } from "./outbox-disk";
 import type { OutboxScope } from "./thread-feedback";
 import {
@@ -113,9 +114,19 @@ export function prepareUnsentSends(): Promise<void> {
   );
   return attempt;
 }
+/** The current session in the Space the message was written in. */
+async function sendContext(spaceId: string | null): Promise<ApiRequestContext> {
+  const generation = currentSessionGeneration();
+  const context = await captureApiRequestContext();
+  if (generation !== currentSessionGeneration()) throw new Error("Session changed");
+  const headers = { ...context.headers };
+  if (spaceId) headers["x-rakazo-space-id"] = spaceId;
+  else delete headers["x-rakazo-space-id"];
+  return { ...context, headers };
+}
 // Configure the wipe before bootstrap can replace credentials or the saved server.
 configureUnsentSends({
-  foregroundCalendarDeviceKey,
+  foregroundDevice,
   seedImagePreview: async (target, artifactId, mimeType, source) => {
     const generation = currentSessionGeneration();
     const selectionId = selectedSpaceId();
@@ -128,24 +139,23 @@ configureUnsentSends({
     });
   },
   request: async (proc, body, options, spaceId) => {
-    const generation = currentSessionGeneration();
-    const context = await captureApiRequestContext();
-    if (generation !== currentSessionGeneration()) throw new Error("Session changed");
-    const headers = { ...context.headers };
-    if (spaceId) headers["x-rakazo-space-id"] = spaceId;
-    else delete headers["x-rakazo-space-id"];
-    return rpc(
-      proc,
-      ...([body, { ...options, requestContext: { ...context, headers } }] as RpcArgs<typeof proc>),
-    );
+    const requestContext = await sendContext(spaceId);
+    return rpc(proc, ...([body, { ...options, requestContext }] as RpcArgs<typeof proc>));
+  },
+  upload: async (target, attachment, clientNonce, spaceId) => {
+    const { uploadArtifactFile } = await import("../../artifacts/artifact-upload");
+    return uploadArtifactFile(target, attachment, clientNonce, await sendContext(spaceId));
   },
   serverReachable: isServerReachable,
   passwordChanging: passwordChangeInFlight,
   scope,
   disk: outboxDisk,
   errorText: (error) => errorText(error, t`Failed to send message`),
-  notDelivered: (attempt) => {
-    if (isModelRequiredSendError(attempt.error)) {
+  notDelivered: (attempt, lostText) => {
+    if (lostText) {
+      const body = `${attempt.error}\n\n${lostText}`;
+      Alert.alert(t`Failed to send message`, body, cancelOr(copyReturnedText(lostText)));
+    } else if (isModelRequiredSendError(attempt.error)) {
       askToAddModel();
     } else if (!attempt.imageConfirmation) {
       Alert.alert(t`Failed to send message`, attempt.error);

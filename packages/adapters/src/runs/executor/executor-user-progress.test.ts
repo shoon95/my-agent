@@ -321,6 +321,7 @@ async function runTurn(
                 clientNonce: options.sourceClientNonce,
                 role: "user",
                 blocks: [{ kind: "text", text: "Okay, say something long." }],
+                nativeDeviceApps: [],
                 threadId: run.threadId,
               }
             : null,
@@ -364,6 +365,7 @@ async function runTurn(
       findUnique: vi.fn(async () => null),
     },
     externalMessage: {
+      findMany: vi.fn(async () => []),
       findFirst: vi.fn(async () =>
         teamChatConversation
           ? {

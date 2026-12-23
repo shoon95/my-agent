@@ -3,6 +3,7 @@ import { PAGE_LIST_MAX_LIMIT, PAGE_TITLE_MAX_LENGTH } from "@rakazo/contracts";
 import sharp from "sharp";
 import type { Mock } from "vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import { TOOL_RESULT_TEXT_LIMIT } from "../../runtime/pi/pi-runtime-limits.js";
 import type { RunContext } from "../assembly/run-context.js";
 
@@ -14,6 +15,7 @@ vi.mock("../assembly/run-messages.js", async (importActual) => ({
 
 const { holdSharedPageSave, pageTools } = await import("./run-tools-pages.js");
 const { redactBlocks } = await import("../assembly/run-messages.js");
+const { checkSensitiveSend } = await import("./sensitive-send.js");
 
 const source = (heading: string) =>
   `const App = () => (\n  <Page title="${heading}">\n    <Text>Hi</Text>\n  </Page>\n);\nexport default App;\n`;
@@ -47,8 +49,12 @@ function context(
     bot: { id: "bot-1" },
     thread: { groupId: null },
     secrets,
-    state: { tainted: false },
-    trust: { loadAutoReviewPreference: async () => ({ skipApprovals }) },
+    source: { ownerStartedRun: true },
+    state: { tainted: false, earlierAttempt: Promise.resolve(false) },
+    trust: {
+      loadAutoReviewPreference: async () => ({ skipApprovals }),
+      receivedOutsideMessage: async () => false,
+    },
   } as never;
 }
 
@@ -56,7 +62,14 @@ const call = (args: Record<string, unknown>, approval: Record<string, unknown> =
   ({ args, bypassApproval: false, ...approval, finish: (result: unknown) => result }) as never;
 
 const request = (args: Record<string, unknown>, nextApprovedTool?: string) =>
-  ({ args, nextApprovedTool, heldForApproval: false, fleetSummary: undefined }) as {
+  ({
+    name: "save_page",
+    replayEffectToolName: "save_page",
+    args,
+    nextApprovedTool,
+    heldForApproval: false,
+    fleetSummary: undefined,
+  }) as {
     args: Record<string, unknown>;
     effectRequest?: unknown;
     nextApprovedTool: string | undefined;
@@ -474,6 +487,126 @@ describe("saving a shared page", () => {
     }
   });
 
+  /** A save as the gate runs it: held, checked for private details, then shown on its card. */
+  async function savedOver(
+    text: string,
+    args: Record<string, unknown>,
+    options: { never?: boolean; ownerStartedRun?: boolean; outside?: boolean } = {},
+  ) {
+    const never = Boolean(options.never);
+    const ctx = context({}, { currentVersion: 1, visibility: "link" }, [], never) as RunContext;
+    Object.assign(ctx.deps.prisma, {
+      externalEffect: { findMany: async () => [] },
+      page: {
+        findFirst: async () => ({
+          title: "Plan",
+          visibility: "link",
+          currentVersion: 1,
+          versions: [{ source: source("Plan").replace("Hi", text) }],
+        }),
+      },
+    });
+    ctx.source.ownerStartedRun = options.ownerStartedRun ?? true;
+    ctx.state.taintedBeyondOwnComputer = Boolean(options.outside);
+    const held = request({ pageId: "page-1", ...args });
+    expect(await holdSharedPageSave(ctx, held as never)).toBeUndefined();
+    const { asks, found, forReview } = await checkSensitiveSend(ctx, held as never, {
+      args: held.args,
+      effectRequest: held.effectRequest,
+      mode: never ? "never" : "auto",
+      site: undefined,
+      connectorWrite: false,
+    });
+    if (!held.heldForApproval) return { asks };
+    const card = buildApprovalAskBlock("effect-1", "save_page", held.args, [], {
+      summary: held.fleetSummary,
+      sensitive: found,
+    });
+    return { asks, card, reviewed: forReview(held.args) };
+  }
+  // Made up: only the resident number's check digit is worked out.
+  const change = (find: string, replace: string) => ({ edits: [{ find, replace }] });
+  const far = "x".repeat(30);
+
+  it.each<[string, string, Record<string, unknown>, boolean, string[]]>([
+    [
+      "a new number",
+      "Hi",
+      change("Hi", "000101-3000008"),
+      true,
+      ["- <Text>Hi</Text>", "+ <Text>000101-•••••••</Text>"],
+    ],
+    [
+      "one over two lines",
+      "Hi",
+      change("Hi", "000101\n3000008"),
+      true,
+      ["- <Text>Hi</Text>", "+ <Text>000101-•••••••</Text>"],
+    ],
+    [
+      "a password put after a label the page has",
+      "비밀번호: TBD",
+      change("TBD", "hunter2x"),
+      true,
+      ["- <Text>비밀번호: TBD</Text>", "+ <Text>비밀번호: ••••••••</Text>"],
+    ],
+    [
+      "a passport number put after a label the page has",
+      "여권번호: TBD",
+      change("TBD", "M12345678"),
+      true,
+      ["- <Text>여권번호: TBD</Text>", "+ <Text>여권번호: M••••••78</Text>"],
+    ],
+    [
+      "a change beside a number the page has",
+      "주민번호 000101-3000008 담당 홍길동",
+      change("홍길동", "김철수"),
+      false,
+      [
+        "- <Text>주민번호 000101-••••••• 담당 홍길동</Text>",
+        "+ <Text>주민번호 000101-••••••• 담당 김철수</Text>",
+      ],
+    ],
+    [
+      "one far enough that the card's line starts at the number",
+      `주민번호 000101-3000008 ${far}A`,
+      change(`${far}A`, `${far}B`),
+      false,
+      [`- …000101-••••••• ${far}A</Text>`, `+ …000101-••••••• ${far}B</Text>`],
+    ],
+    [
+      "a number taken off the page with a whole new source",
+      "주민번호 000101-3000008",
+      { source: source("Plan").replace("Hi", "Bye") },
+      false,
+      ["- <Text>주민번호 000101-•••••••</Text>", "+ <Text>Bye</Text>"],
+    ],
+  ])("names only a new number and shows %s masked", async (_, text, args, asks, lines) => {
+    const saved = await savedOver(text, args);
+    expect(saved.asks).toBe(asks);
+    const { detail, sensitive } = saved.card as { detail: string; sensitive?: unknown[] };
+    expect(detail.split("\n").map((line) => line.replace(/^([-+]) +/, "$1 "))).toEqual(lines);
+    // Only what the save adds is named as going out.
+    expect(sensitive?.length ?? 0).toBe(asks ? 1 : 0);
+    expect(JSON.stringify(saved)).not.toMatch(/3000008|hunter2x|M12345678/);
+  });
+
+  const password = ["비밀번호: TBD", change("TBD", "hunter2x")] as const;
+  const numbered = "주민번호 000101-3000008 담당 홍길동";
+  const beside = [
+    numbered,
+    { source: source("Plan").replace("Hi", numbered.replace("홍길동", "김철수")) },
+  ] as const;
+  it.each([
+    ["a new one in the owner's own run", password, {}, false],
+    ["a new one after outside content", password, { outside: true }, true],
+    ["a new one in a run someone else started", password, { ownerStartedRun: false }, true],
+    ["one the page had, saved again after outside content", beside, { outside: true }, false],
+  ] as const)("under Never ask, %s", async (_, [text, args], options, asks) => {
+    const saved = await savedOver(text, args, { ...options, never: true });
+    expect({ asks: saved.asks, held: Boolean(saved.card) }).toEqual({ asks, held: asks });
+  });
+
   it("keeps an approved replay held so it claims its approval", async () => {
     const held = request({ pageId: "page-1", edits: [edit] }, "save_page");
     await holdSharedPageSave(context({}, { currentVersion: 1 }), held as never);
@@ -559,6 +692,7 @@ describe("saving a page's pictures", () => {
     });
     Object.assign(run.trust, {
       searchResultUrls: new Set<string>(),
+      loadSharedUrls: async () => [],
       loadTrustedSites: async () => new Set(trustedSites),
       loadApprovalRules: async () => rules,
     });
@@ -659,6 +793,18 @@ describe("saving a page's pictures", () => {
       "Image hotel: example.com needs approval first; open the address with web_fetch, then save again.",
     ]);
     expect(tx.page.create).not.toHaveBeenCalled();
+  });
+
+  it("fetches a web picture whose address the person shared", async () => {
+    const hotel = "https://127.0.0.1/lobby.jpg";
+    const ctx = withFiles(context({}), null);
+    Object.assign((ctx as { trust: object }).trust, { loadSharedUrls: async () => [hotel] });
+    const saved = await pageTools.save_page!(
+      ctx,
+      call({ title: "Trip", source: pictured("hotel"), images: { hotel } }),
+    );
+    // It got as far as the fetch, which opens public addresses only.
+    expect(saved).toMatchObject({ problems: [expect.stringMatching(/public|private/i)] });
   });
 
   it("starts no computer for a picture path when the bot cannot read computer files", async () => {

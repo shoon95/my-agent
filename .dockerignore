@@ -49,6 +49,9 @@ verify-report
 .deploy.lock
 .last-deployed-revision
 
+# 개인 비서는 본체 이미지에서 실행하지 않는다. 설치 폴더의 설정과 자료가 섞이지 않게 통째로 뺀다.
+personal
+
 .agents/local
 **/*.private
 **/*.jks
@@ -63,3 +66,6 @@ verify-report
 **/rakazo-owner
 **/rakazo-owner.????????
 **/assistant-members.json
+**/owner-session*
+**/service-account*.json
+**/client_secret*.json

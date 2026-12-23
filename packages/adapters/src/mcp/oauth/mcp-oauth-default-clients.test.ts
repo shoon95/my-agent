@@ -273,4 +273,43 @@ describe("McpOAuthDefaultClientSettings", () => {
     await Promise.all([defaults.load(), defaults.load()]);
     expect(store.load).toHaveBeenCalledTimes(1);
   });
+
+  describe("asking Google for less", () => {
+    const origins = ["gmail", "calendar", "drive"].map((app) => `https://${app}mcp.googleapis.com`);
+    const other = "https://searchconsole.googleapis.com";
+    const auth = "https://www.googleapis.com/auth/";
+
+    async function scopes(narrow: boolean | undefined, scope?: string) {
+      const clients = parseMcpOAuthDefaultClients(
+        JSON.stringify({
+          "https://accounts.google.com": { client_id: "g", servers: [...origins, other], scope },
+        }),
+      );
+      const prisma = { integrationProviderConfig: { findUnique: async () => null } };
+      const defaults = await new McpOAuthDefaultClientSettings(
+        prisma as never,
+        { load: vi.fn() },
+        clients,
+        narrow,
+      ).load();
+      const material = {
+        oauth: { discoveryState: { authorizationServerUrl: "https://accounts.google.com" } },
+      };
+      return [...origins, other].map((at) => deploymentClient(material, defaults, at)?.scope);
+    }
+
+    it("asks each Workspace server only for its own scopes once the operator narrows them", async () => {
+      expect(await scopes(true)).toEqual([
+        `${auth}gmail.readonly ${auth}gmail.compose`,
+        `${auth}calendar.calendarlist.readonly ${auth}calendar.events`,
+        `${auth}drive.readonly ${auth}drive.file`,
+        undefined,
+      ]);
+    });
+
+    it("leaves the scopes alone by default, or when the operator set some", async () => {
+      expect(await scopes(undefined)).toEqual(Array(4).fill(undefined));
+      expect(await scopes(true, "openid")).toEqual(Array(4).fill("openid"));
+    });
+  });
 });

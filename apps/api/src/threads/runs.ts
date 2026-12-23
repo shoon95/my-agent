@@ -15,6 +15,7 @@ import {
   HELPER_RESULT_TRIGGER,
   isRunWaitingOnUser,
   plainTextFromMarkdown,
+  promptForPeople,
   truncatePlainText,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
@@ -43,7 +44,7 @@ const SYSTEM_PROMPT_TRIGGERS: readonly string[] = [
 const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 
 function promptSnippet(prompt: string, max = 120): string {
-  const oneLine = prompt.replace(/\s+/g, " ").trim();
+  const oneLine = promptForPeople(prompt).replace(/\s+/g, " ").trim();
   if (oneLine.length <= max) return oneLine;
   return `${truncatePlainText(oneLine, max - 1)}…`;
 }
@@ -107,7 +108,8 @@ export async function listSpaceRuns(
       bot: { archivedAt: null, AND: [visibleBotWhere(actor.userId, spaceOwner)] },
       // Another member's private chat never shows up in anyone else's activity, nor a direct
       // chat the bot's current mode hides.
-      thread: memberVisibleWhere(actor.userId),
+      // 임시 대화는 물어본 말이 다른 화면에 보이지 않도록 활동 목록에서 뺀다.
+      thread: { AND: [memberVisibleWhere(actor.userId), { temporaryUntil: null }] },
       AND: [
         {
           OR: [
@@ -210,6 +212,7 @@ async function latestFinishedRunPerChat(
           OR (t."memberUserId" IS NULL AND b."conversationMode" <> 'private')
           OR (t."memberUserId" = ${actor.userId} AND b."conversationMode" = 'private')
         )
+        AND t."temporaryUntil" IS NULL
         AND r.trigger NOT IN (${Prisma.join([...ACTIVITY_HIDDEN_TRIGGERS])})
         AND r.status IN (${Prisma.join(statuses)})
         ${chats ? Prisma.sql`AND ((t."groupId" IS NULL AND r."botId" = ANY(${chats.bots}::text[])) OR t."groupId" = ANY(${chats.groups}::text[]))` : Prisma.empty}

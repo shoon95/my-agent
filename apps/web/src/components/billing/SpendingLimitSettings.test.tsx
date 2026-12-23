@@ -132,6 +132,42 @@ it("sets a limit with an amount, currency and reset", async () => {
   expect(container.textContent).toContain("€10.00 spent this week");
 });
 
+it("starts a Korean reader's first limit in won, which has no decimals", async () => {
+  i18n.loadAndActivate({ locale: "ko", messages: {} });
+  rpcMock.spendingLimit.get.mockResolvedValue({ limit: null, spent: 0, shown: true });
+  const limit = { amount: 50_000, currency: "krw", period: "month" };
+  rpcMock.spendingLimit.set.mockResolvedValue({ limit, spent: 29_900, shown: true });
+  const container = await render();
+  await vi.waitFor(() => expect(container.textContent).toContain("Spending limitNone"));
+  await act(async () => button(container, "Set").click());
+  const amount = () => container.querySelector<HTMLInputElement>('input[aria-label="Amount"]')!;
+  const currency = container.querySelector<HTMLSelectElement>('select[aria-label="Currency"]')!;
+  expect(currency.value).toBe("krw");
+  await act(async () => type(amount(), "500.50"));
+  expect(button(container, "Save").disabled).toBe(true);
+  await act(async () => type(amount(), "50,000"));
+  await act(async () => button(container, "Save").click());
+  expect(rpcMock.spendingLimit.set).toHaveBeenCalledWith({ limit, minorDigits: 0 });
+  expect(container.textContent).toContain("₩50,000 a month");
+  expect(container.textContent).toContain("₩29,900 spent this month");
+  await act(async () => button(container, "Edit").click());
+  expect(amount().value).toBe("50000");
+
+  // 50,000 won never turns into 50,000 dollars on its own, but an amount just typed stays.
+  const pick = (value: string) =>
+    act(async () =>
+      type(container.querySelector<HTMLSelectElement>('select[aria-label="Currency"]')!, value),
+    );
+  await pick("krw");
+  expect(amount().value).toBe("50000");
+  await pick("usd");
+  expect(amount().value).toBe("");
+  expect(button(container, "Save").disabled).toBe(true);
+  await act(async () => type(amount(), "30"));
+  await pick("eur");
+  expect(amount().value).toBe("30");
+});
+
 it("removes a limit, and keeps the form when a save fails", async () => {
   const limit = { amount: 20_000, currency: "usd", period: "month" };
   rpcMock.spendingLimit.get.mockResolvedValue({ limit, spent: 2_340, shown: true });

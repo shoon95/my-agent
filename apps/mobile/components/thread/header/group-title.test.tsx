@@ -129,6 +129,7 @@ it("publishes the members the chat loads to its title", () => {
       groupMembers: members,
       composingBots: "",
       onCleared: vi.fn(),
+      onFind: vi.fn(),
     });
     return null;
   }

@@ -96,7 +96,7 @@ describe("built-in tool bridge", () => {
     // another bot's are read with list_fleet;
     // update_preferences includes the chat model picker and reply streaming; remember takes a
     // list of operations so one call can make room and add, each with the fields its action needs
-    // and an optional end, and edits
+    // and an optional end, says whether the user asked for a private one, and edits
     // the Space's shared memory too, and says what stays out of memory and how to make room
     // without abbreviating; shell says to open the bot's screen when a graphical program
     // finds no display; schedule_create takes an end date for a repeat or watch, so a limited
@@ -104,10 +104,10 @@ describe("built-in tool bridge", () => {
     // suggestions; attach_file says to read a file the bot did not make before sending it; with
     // create_child_routine offered, schedule_create says a job in a teammate's area goes on that
     // teammate; find_tool's name index lists show_products; a watch can wait for a product page's
-    // restock; handoff_to_bot is listed for a bot that can work in a group, where it is the only
+    // restock, or for its price to come down; handoff_to_bot is listed for a bot that can work in a group, where it is the only
     // way to start a teammate's turn. Web search describes publication dates, and stop_subagent
     // sits beside run_subagent so a cancellation needs no lookup.
-    expect(definitionBytes(listed)).toBeLessThanOrEqual(40_930);
+    expect(definitionBytes(listed)).toBeLessThanOrEqual(41_150);
     expect(deferred.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
         "render_plot",
@@ -308,7 +308,7 @@ describe("bridge tool definitions", () => {
   });
 });
 
-it("keeps Mac tools out of other chats and defers their schemas on Mac", () => {
+it("keeps device tools out of other chats and defers their schemas", () => {
   const options = {
     trigger: "user",
     groupId: null,
@@ -316,13 +316,14 @@ it("keeps Mac tools out of other chats and defers their schemas on Mac", () => {
     semanticMemoryEnabled: false,
     messagingChannelRun: false,
   };
-  const eligible = partitionTools(selectBuiltinToolsForRun({ ...options, macApps: true }));
+  const deviceApps = ["notes", "messages", "contacts", "mail", "location", "clock"];
+  const eligible = partitionTools(selectBuiltinToolsForRun({ ...options, deviceApps }));
   for (const followUpFromUser of [true, false]) {
     const queued = selectBuiltinToolsForRun({
       ...options,
       trigger: "follow_up",
       followUpFromUser,
-      macApps: true,
+      deviceApps,
     });
     expect(queued.some((tool) => tool.name === "search_notes")).toBe(followUpFromUser);
   }
@@ -336,12 +337,20 @@ it("keeps Mac tools out of other chats and defers their schemas on Mac", () => {
       "search_contacts",
       "draft_mac_mail",
       "get_current_location",
+      "set_phone_alarm",
     ]),
   );
   for (const groupId of [null, "group"]) {
-    const tools = selectBuiltinToolsForRun({ ...options, groupId, macApps: Boolean(groupId) });
+    const apps = groupId ? deviceApps : [];
+    const tools = selectBuiltinToolsForRun({ ...options, groupId, deviceApps: apps });
     expect(tools.some((t) => names.includes(t.name))).toBe(false);
   }
+  const phone = selectBuiltinToolsForRun({ ...options, deviceApps: ["clock", "health"] });
+  expect(phone.map((t) => t.name).filter((name) => names.includes(name))).toEqual([
+    "set_phone_alarm",
+    "start_phone_timer",
+    "open_phone_clock",
+  ]);
 });
 
 it("lets a bot ask for a shared time only in a chat turn its owner wrote", () => {

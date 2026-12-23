@@ -493,6 +493,24 @@ describe("reconcileStuckWork", () => {
     expect(client.$transaction.mock.calls.map(([, options]) => options)).toEqual([budget]);
   });
 
+  it("drops the expired approval notice once a stop was told, not when its push failed", async () => {
+    for (const told of [true, false]) {
+      const { provider, send } = notifications();
+      if (!told) send.mockRejectedValue(new Error("push down"));
+      const { jobs } = publisher();
+      const cancel = vi.spyOn(jobs, "cancel");
+      await reconcileStuckWork({
+        prisma: expireClient(candidate("queued", 25)) as unknown as PrismaClient,
+        jobs,
+        events: { notify: vi.fn(async () => undefined) } as unknown as ThreadEvents,
+        notifications: provider,
+        now,
+        batchSize: 100,
+      });
+      expect(cancel.mock.calls).toEqual(told ? [["approval.missed:run-queued"]] : []);
+    }
+  });
+
   it("alerts open apps when work is cancelled, even without a push provider", async () => {
     const run = { ...candidate("queued", 25), thread: { groupId: "group-1" } };
     const publishChatAlert = vi.fn(async () => undefined);

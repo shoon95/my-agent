@@ -104,6 +104,7 @@ export default function SettingsLayout() {
         }}
       />
       <Stack.Screen name="signup-survey" options={{ headerShown: false }} />
+      <Stack.Screen name="main-bot/index" options={glassHeaderOptions(t`My assistant`)} />
       <Stack.Screen name="language" options={glassHeaderOptions(t`Language`)} />
       <Stack.Screen name="app-icon" options={glassHeaderOptions(t`App icon`)} />
       <Stack.Screen name="model-picker" options={glassHeaderOptions(t`Model`)} />
@@ -114,6 +115,13 @@ export default function SettingsLayout() {
         name="computers"
         options={{
           ...glassHeaderOptions(t`Computers`),
+          contentStyle: { backgroundColor: native.groupedPage },
+        }}
+      />
+      <Stack.Screen
+        name="signed-in-devices/index"
+        options={{
+          ...glassHeaderOptions(t`Signed-in devices`),
           contentStyle: { backgroundColor: native.groupedPage },
         }}
       />
