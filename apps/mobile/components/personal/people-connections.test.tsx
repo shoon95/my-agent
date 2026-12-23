@@ -653,6 +653,7 @@ it("보낸 사람에게 거절이나 상대의 사정을 짐작하게 하는 말
   expect(confirm).not.toHaveBeenCalled();
   expect(calls("people/endMatch")).toEqual([{ id: "m1" }]);
   expect(matches).toMatchObject({ sheet: null, notice: "치웠어요." });
+  await press(refreshPeople);
   await openMatch({ ...asked, state: "closed" });
   expect(matches.notice).toBe("");
   expect(match).toMatchObject({ times: [], choosing: false, canMore: false });
@@ -683,6 +684,51 @@ it("받은 사람은 후보를 한 번 더 찾고, 고른 시각만 한 번 보�
   expect(confirm.mock.lastCall![0].body).toContain("상대에게 시각을 잡지 못했다고 바로 보여요");
   await tap(SECOND);
   expect(match).toMatchObject({ sent: false, offerLabel: "고른 시각 3개 보내기" });
+});
+
+it("보내거나 거절한 뒤 목록을 다시 못 읽어도, 창과 목록이 한 것과 같다", async () => {
+  await openMatch(asked);
+  await tap(FIRST);
+  answers["people/matches"] = cut;
+  await press(match!.offer);
+  expect(match).toMatchObject({ title: "상대가 고를 차례예요", sent: true, canOffer: false });
+  // "거절"로 남으면 상대에게 알리지 않는다는 틀린 말을 한다.
+  expect(match!.leave!.label).toBe("거두기");
+  expect(matches.rows[0]!.value).toBe("기다림");
+  // 거둔 답은 왔고 목록을 다시 읽는 동안에는 보던 것이 그대로 있다.
+  const reading = deferred<PersonMatch[]>();
+  answers["people/matches"] = () => reading.promise;
+  await press(match!.end);
+  await press(yes());
+  expect(match).toMatchObject({ title: "상대가 고를 차례예요", busy: true });
+  await press(() => reading.reject(offline()));
+  expect([match, matches.rows, matches.notice]).toEqual([null, [], "고른 시각을 거뒀어요."]);
+});
+
+it("목록을 다시 못 읽으면 마지막 것이라고 알리고, 보던 부탁이 끝났으면 더 고르지 못하게 한다", async () => {
+  await openMatch(asked);
+  await tap(FIRST);
+  answers["people/matches"] = cut;
+  await press(refreshPeople);
+  expect(matches.hint).toMatch(
+    /마지막으로 확인한 약속 목록이에요. 그 뒤에 온 부탁은 보이지 않아요/,
+  );
+  expect(match).toMatchObject({ choosing: true, canOffer: true });
+  answers["people/matches"] = () => [];
+  await press(refreshPeople);
+  expect(matches.hint).not.toContain("마지막으로");
+  expect(match).toMatchObject({ title: "이제 볼 수 없는 부탁이에요", choosing: false, times: [] });
+  expect(match).toMatchObject({ canMore: false, canOffer: false, consent: "", limits: "" });
+  expect(match!.leave).toBeUndefined();
+  // 상대가 보낸 시각도 거둔다.
+  await press(() => matches.close());
+  answers["people/matches"] = () => [offered];
+  await press(refreshPeople);
+  await press(() => matches.open(matches.rows[0]!.match, "비"));
+  expect(match!.times).toHaveLength(2);
+  answers["people/matches"] = () => [];
+  await press(refreshPeople);
+  expect(match).toMatchObject({ title: "이제 볼 수 없는 부탁이에요", times: [], consent: "" });
 });
 
 it("고른 뒤 다시 열면 고른 것이 그대로 있고 더 찾지 않는다", async () => {
