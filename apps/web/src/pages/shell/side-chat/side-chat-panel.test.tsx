@@ -785,14 +785,19 @@ describe("열어 둔 임시 대화가 끝나면", () => {
   });
 
   it.each([
-    ["받았다고 답하면 그 글을 내린다", true],
-    ["거절하면 그 글을 그대로 돌려준다", false],
-  ])("보내는 중에 끝나고 서버가 %s", async (_name, accepted) => {
+    ["받았다고 답하면 그 글을 내린다", true, false],
+    ["받았다고 답하면, 그사이 판을 다시 열었어도 그 글을 내린다", true, true],
+    ["거절하면 그 글을 그대로 돌려준다", false, false],
+  ])("보내는 중에 끝나고 서버가 %s", async (_name, accepted, reopened) => {
     const sent = deferred<object>();
     send.mockReturnValueOnce(sent.promise);
     await temporary("side-34");
     type("Which doctor?");
     await enter();
+    if (reopened) {
+      close();
+      await temporary("side-34");
+    }
     home.alive.delete("side-34");
     await changed();
     expect(container.textContent).toContain("Which doctor?");
@@ -812,9 +817,8 @@ describe("열어 둔 임시 대화가 끝나면", () => {
   ])("%s 인용에 쓴 댓글도 돌려주고, 인용한 봇의 말은 돌려주지 않는다", async (_name, here) => {
     await temporary("side-35");
     Range.prototype.getBoundingClientRect ??= () => new DOMRect();
-    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()?.textContent !== "Hello.");
-    getSelection()!.selectAllChildren(walker.currentNode.parentElement!);
+    const said = [...container.querySelectorAll("*")].findLast((at) => at.textContent === "Hello.");
+    getSelection()!.selectAllChildren(said!);
     act(() => void document.dispatchEvent(new Event("selectionchange")));
     const cite = document.querySelector<HTMLButtonElement>('[data-testid="quote-selection"]')!;
     await act(async () => cite.click());
@@ -843,8 +847,13 @@ describe("열어 둔 임시 대화가 끝나면", () => {
     async (_name, until) => {
       home.hidden.add("side-36");
       await open("side-36", until);
+      close();
+      home.temporaryChats.mockClear();
+      await show("side-36", until ?? undefined);
       expect(container.textContent).toContain("Couldn’t load the side chat.");
       expect(container.textContent).not.toContain(GONE);
+      // 본 대화의 줄이 임시 대화라고 알려 주므로, 끝난 것인지 묻고서 정한다.
+      expect(home.temporaryChats).toHaveBeenCalledTimes(until ? 1 : 0);
       await act(async () => named("Retry")[0]!.click());
       expect(container.textContent).toContain("Couldn’t load the side chat.");
       home.hidden.delete("side-36");

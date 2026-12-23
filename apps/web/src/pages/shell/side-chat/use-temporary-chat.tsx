@@ -13,7 +13,10 @@ import type { ComponentProps } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { CopyButton } from "../../../components/CopyButton";
-import { readComposerDraft } from "../../../lib/composer/composer-draft";
+import {
+  readComposerDraft,
+  subscribeComposerDraftAccepted,
+} from "../../../lib/composer/composer-draft";
 import { useSave } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
 import type { ArmedQuote } from "../composer/use-composer-actions";
@@ -48,14 +51,17 @@ export function useTemporaryChat({
   const { botId, sideThreadId } = target;
   const [asking, setAsking] = useState(false);
   const [end, setEnd] = useState<TemporaryChatEnd>();
-  /**
-   * 보내지 못하고 남아 돌려주는 글. 인용한 봇의 말은 사람이 쓴 글이 아니라 뺀다. 보내던 글을 서버가
-   * 받았다는 답은 끝난 뒤에도 올 수 있으므로, 적어 두지 않고 그릴 때마다 읽는다.
-   */
-  const unsent = () => {
-    const draft = readComposerDraft(chatThreadKey(`bot:${botId}`, sideThreadId));
-    return [...quotes.map(({ comment }) => comment), draft].filter(Boolean).join("\n\n");
-  };
+  const draftKey = chatThreadKey(`bot:${botId}`, sideThreadId);
+  /** 보내지 못하고 남아 돌려주는 글. 인용한 봇의 말은 사람이 쓴 글이 아니라 뺀다. */
+  const unsent = () =>
+    [...quotes.map(({ comment }) => comment), readComposerDraft(draftKey)]
+      .filter(Boolean)
+      .join("\n\n");
+  // 보내던 글을 서버가 받았다는 답은 끝난 뒤에도 온다. 그 글은 지워졌으니 다시 읽는다.
+  useEffect(
+    () => end && subscribeComposerDraftAccepted(draftKey, () => setEnd({ ...end })),
+    [end, draftKey],
+  );
   useEffect(() => {
     if (!temporary) return;
     const onEnded = () => setEnd((end) => end ?? { here: false });
