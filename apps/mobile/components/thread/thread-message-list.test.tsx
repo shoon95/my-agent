@@ -5,7 +5,7 @@ import { deferred } from "@rakazo/core/test-async";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, createElement, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { rpc } from "../../lib/api/api";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 import { threadColumnPadding } from "../../lib/thread/scroll/thread-edges";
@@ -455,6 +455,17 @@ describe("find in chat", () => {
     await press("Close");
     expect(shown()).toEqual({ at: "latest", ids: between(461, 500).map(({ id }) => id) });
     expect(bar()).toBeNull();
+  });
+
+  // The phone's engine has no `toSorted`, and an error thrown here takes the whole chat off screen.
+  it("keeps the message being read on an engine without toSorted", async () => {
+    const toSorted = Object.getOwnPropertyDescriptor(Array.prototype, "toSorted");
+    Reflect.deleteProperty(Array.prototype, "toSorted");
+    onTestFinished(() => void Object.defineProperty(Array.prototype, "toSorted", toSorted ?? {}));
+    readBack("m470");
+    await find("회의");
+    await press("Close");
+    expect(shown().at).toBe("m471");
   });
 
   it.each(["Close", "Back"])("returns to the message being read with %s", async (way) => {
