@@ -106,13 +106,24 @@ const accountId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 function workspace(data: string, account: string, primary: boolean) {
   const workers = new Map<string, number>();
   const db = new Store(join(data, "personal.sqlite"));
-  const mailbox = new Mailbox(db, data, account, join(code, "ops/inbox.py"));
+  const mailListeners = new Set<ServerResponse>();
+  // 폰에는 요청 번호만 알린다. 메일 주소와 제목은 신호에 넣지 않는다.
+  const mailKeyLine = (request: string) => "data: key:" + request + "\n\n";
+  const mailbox = new Mailbox(
+    db,
+    data,
+    account,
+    join(code, "ops/inbox.py"),
+    undefined,
+    (request) => {
+      for (const c of mailListeners) c.write(mailKeyLine(request));
+    },
+  );
   function day() {
     return { ...dashboard(db), mailbox: mailbox.status() };
   }
   const recorder = new Attendee(join(root, "attendee.key"));
   const listeners = new Set<ServerResponse>();
-  const mailListeners = new Set<ServerResponse>();
   let announced: string | null = null;
 
   const active = new Set<string>();
@@ -615,11 +626,21 @@ function workspace(data: string, account: string, primary: boolean) {
         mailListeners.add(res);
         res.write("data: " + (current ?? "clear") + "\n\n");
         // Bound even idle streams and recheck the session on each reconnect.
-        const end = setTimeout(() => res.end(), 240000);
+        // 끝낸 응답에 신호를 쓰면 서버가 멈추므로 목록에서 먼저 뺀다.
+        const end = setTimeout(() => {
+          mailListeners.delete(res);
+          res.end();
+        }, 240000);
         res.on("close", () => {
           clearTimeout(end);
           mailListeners.delete(res);
         });
+        void mailbox
+          .phoneConnected((request) => res.write(mailKeyLine(request)))
+          .then((checked) => {
+            if (checked) emit();
+          })
+          .catch(() => console.warn("mail recheck"));
         return;
       }
       if (path === "/events") {
@@ -707,6 +728,18 @@ function workspace(data: string, account: string, primary: boolean) {
         if (payload.action === "device") {
           deviceInput(db, payload);
           emit();
+          return respond(res, { ok: true });
+        }
+        // 폰에 둔 비밀번호를 다루는 요청은 앱에서만 받는다.
+        if (
+          req.headers["x-moa-mobile"] !== "1" &&
+          (payload.action === "lendMail" ||
+            (payload.action === "attachMail" && payload.keep !== undefined) ||
+            (payload.action === "checkMail" && payload.password !== undefined))
+        )
+          throw new Problem("휴대폰 앱에서만 할 수 있어요.");
+        if (payload.action === "lendMail") {
+          mailbox.lend(payload);
           return respond(res, { ok: true });
         }
         if (payload.action === "attachMail" || payload.action === "checkMail")
