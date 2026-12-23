@@ -492,6 +492,10 @@ msgstr "{count, plural, other {# đã chọn}}"
 msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, other {# kỹ năng}}"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
+msgstr "{count, plural, other {Từ chối # yêu cầu?}}"
+
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "{count, plural, one {Switch # bot to the space default?} other {Switch # bots to the space default?}}"
 msgstr "{count, plural, other {Chuyển # trợ lý về mặc định của không gian?}}"
@@ -524,6 +528,7 @@ msgstr "{count} tháng"
 
 #: apps/mobile/app/(settings)/plugin.tsx
 #: apps/mobile/components/cards/ask-receipt.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 msgid "{count} more"
 msgstr "thêm {count}"
@@ -1934,6 +1939,7 @@ msgstr "Mức dùng AI tháng này"
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/app/(settings)/vault.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
@@ -2496,6 +2502,7 @@ msgid "Approval settings…"
 msgstr "Cài đặt phê duyệt…"
 
 #: apps/mobile/app/(settings)/space.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
@@ -3407,6 +3414,10 @@ msgstr "Máy ảnh"
 msgid "Can edit"
 msgstr "Được chỉnh sửa"
 
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Can only be allowed one at a time"
+msgstr "Chỉ có thể cho phép từng yêu cầu một"
+
 #: apps/mobile/components/bots/bot-sharing.tsx
 #: apps/web/src/pages/shell/bots/bot-access-section.tsx
 msgid "Can use"
@@ -3498,6 +3509,7 @@ msgstr "Không đọc được ảnh"
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/mobile/lib/dialogs/text-prompt.ts
+#: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/mobile/lib/inbox/sections/confirm-delete-section.ts
 #: apps/mobile/lib/inbox/use-inbox-chat-actions.ts
 #: apps/mobile/lib/models/model-disconnect.ts
@@ -3709,6 +3721,10 @@ msgstr "Đổi gói"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Change server"
 msgstr "Đổi máy chủ"
+
+#: apps/mobile/lib/inbox/approval-selection.ts
+msgid "Changed after you selected it"
+msgstr "Đã thay đổi sau khi bạn chọn"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/DesktopUpdates.tsx
@@ -6573,6 +6589,7 @@ msgstr "Không dừng được"
 
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
+#: apps/mobile/lib/inbox/approval-selection.ts
 msgid "Could not submit answer"
 msgstr "Không gửi được câu trả lời"
 
@@ -6719,6 +6736,7 @@ msgstr "Không cập nhật được biểu cảm"
 
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/app/routines.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 msgid "Could not update routine"
 msgstr "Không cập nhật được tác vụ định kỳ"
 
@@ -7290,6 +7308,7 @@ msgstr "Dữ liệu"
 msgid "Data"
 msgstr "Dữ liệu"
 
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/calendar/new-event-sheet.tsx
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -7936,6 +7955,10 @@ msgstr "Tên hiển thị"
 #: packages/i18n/src/avatar-messages.ts
 msgid "DJ"
 msgstr "DJ"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Do it again"
+msgstr "Làm lại"
 
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Docs"
@@ -8606,6 +8629,7 @@ msgstr "đã hết hạn"
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/mobile/components/cards/SettledApprovalRow.tsx
 #: apps/mobile/components/cards/ToolQuestionCard.tsx
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -9830,6 +9854,10 @@ msgstr "Tích hợp"
 #: apps/web/src/pages/shell/bots/meeting-speech-settings.tsx
 msgid "Internal meetings"
 msgstr "Cuộc họp nội bộ"
+
+#: apps/mobile/components/thread/header/thread-header-right.tsx
+msgid "Interpret face to face"
+msgstr "Phiên dịch trực tiếp"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/lib/routines/cron.ts
@@ -11851,6 +11879,7 @@ msgstr "Không tìm thấy địa chỉ IP mạng cục bộ. Hãy kết nối m
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/SecretAskCard.tsx
+#: packages/i18n/src/user-error.ts
 msgid "No longer active"
 msgstr "Không còn hoạt động"
 
@@ -12263,6 +12292,7 @@ msgstr "Ghi chú"
 msgid "Notes (optional)"
 msgstr "Ghi chú (không bắt buộc)"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Không có gì đang chờ bạn ở đây."
@@ -13157,6 +13187,11 @@ msgstr "Tạm dừng"
 msgid "Pause {name}"
 msgstr "Tạm dừng {name}"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Pause all routines"
+msgstr "Tạm dừng mọi tác vụ định kỳ"
+
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
@@ -14741,6 +14776,10 @@ msgstr "Đang khôi phục…"
 msgid "Resume notifications"
 msgstr "Bật lại thông báo"
 
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Resume on a date"
+msgstr "Tiếp tục vào một ngày"
+
 #: apps/mobile/app/(settings)/ai-data-sharing.tsx
 #: apps/mobile/app/(settings)/general.tsx
 #: apps/mobile/app/(settings)/profile.tsx
@@ -15518,6 +15557,7 @@ msgstr "Bảo mật & Vận hành"
 msgid "Security code"
 msgstr "Mã bảo mật"
 
+#: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
@@ -16763,6 +16803,10 @@ msgstr "Bắt đầu trễ {count} giờ"
 #: packages/i18n/src/activity.ts
 msgid "Started {count}m late"
 msgstr "Bắt đầu trễ {count} phút"
+
+#: packages/i18n/src/approval-action.ts
+msgid "Started again"
+msgstr "Đã bắt đầu lại"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-status.ts
@@ -18306,6 +18350,7 @@ msgstr "Thử lại"
 #: apps/mobile/components/media/image-artifact-viewer.tsx
 #: apps/mobile/components/media/image-markup.tsx
 #: apps/mobile/components/media/video-attachment.tsx
+#: apps/mobile/components/routines/routines-pause.tsx
 #: apps/mobile/components/thread/message-bubble.tsx
 #: apps/mobile/components/thread/thread-cart.ts
 #: apps/mobile/components/thread/thread-header.tsx
@@ -19751,6 +19796,10 @@ msgstr "Bản ghi âm và văn bản bạn phát được gửi đi để chuy�
 #: apps/web/src/components/call/AiDataConsentDialog.tsx
 msgid "Your recordings are sent for transcription, and text you play is sent to generate speech."
 msgstr "Bản ghi âm được gửi đi để chuyển thành chữ, và văn bản bạn phát được gửi đi để tạo giọng nói."
+
+#: apps/mobile/components/routines/routines-pause.tsx
+msgid "Your routines in every bot stop. Times that pass and mail a bot gets meanwhile never start them."
+msgstr "Tác vụ định kỳ của bạn ở mọi Trợ lý sẽ dừng. Những giờ đã qua và thư mà Trợ lý nhận trong thời gian đó sẽ không khởi chạy chúng về sau."
 
 #: apps/mobile/components/inbox/inbox-error-state.tsx
 msgid "Your session expired"

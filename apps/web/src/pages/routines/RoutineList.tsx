@@ -2,12 +2,7 @@ import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Routine, RoutineEventTrigger } from "@rakazo/contracts";
 import type { CronLabels } from "@rakazo/core";
-import {
-  ENGLISH_CRON_LABELS,
-  formatCron,
-  formatRoutineEnd,
-  isOneShotRoutineCrons,
-} from "@rakazo/core";
+import { ENGLISH_CRON_LABELS, formatCron, formatRoutineEnd, routineCanToggle } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { routineEventFilterText, routineMessageTriggerLabel } from "@rakazo/i18n/routine-event";
 import { watchLabel } from "@rakazo/i18n/watch-price";
@@ -70,16 +65,6 @@ function upcomingRoutines(routines: Routine[]): Routine[] {
   const next = (routine: Routine) =>
     routine.active && routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.POSITIVE_INFINITY;
   return [...routines].sort((a, b) => next(a) - next(b));
-}
-
-/** A one-shot that already ran cannot run again, so it has no switch to turn back on. */
-function finishedOneShot(routine: Routine): boolean {
-  return (
-    !routine.active &&
-    isOneShotRoutineCrons(routine.crons) &&
-    !routine.nextRunAt &&
-    Boolean(routine.lastRunAt)
-  );
 }
 
 export function RoutineList({
@@ -259,7 +244,7 @@ function RoutineListRow({
       )}
       <Switch
         checked={routine.active}
-        disabled={finishedOneShot(routine)}
+        disabled={!routineCanToggle(routine)}
         aria-label={t`Turn ${routine.name} on or off`}
         onCheckedChange={onToggle}
       />

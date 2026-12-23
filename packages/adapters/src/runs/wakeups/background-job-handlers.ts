@@ -24,7 +24,7 @@ import {
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { runAsSystem, runAsTenant, SpacePausedError, spacePaused } from "@rakazo/db";
 import { enrichLogContext, getLogger } from "@rakazo/logging";
-import { expireApprovalCard } from "../../approvals/approval-expiry.js";
+import { expireApprovalCard, notifyMissedApproval } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
 import { settleCallRequest } from "../../calls/call-request.js";
 import type {
@@ -440,6 +440,9 @@ export function createBackgroundJobHandlers(deps: {
     }),
     "approval.expire": spaceWork(run, async (payload) => {
       await expireApprovalCard(deps, payload);
+    }),
+    "approval.missed": spaceWork(run, async (payload) => {
+      await notifyMissedApproval(deps, payload);
     }),
     // A settlement, never new work, so a paused Space does not hold it.
     "device.invocation-expire": asOwner(

@@ -67,6 +67,7 @@ async function follow(signal: AbortSignal) {
           if (kind === "runs") {
             invalidateWatchChat();
             void refreshRpcQueries("mail/threads");
+            void refreshRpcQueries("runs/approvals");
           }
           if (kind === "memory") {
             void refreshRpcQueries("memory/list");

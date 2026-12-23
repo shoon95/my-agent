@@ -263,9 +263,14 @@ export async function fetchMobileJson<T>(
   invalidJsonFallback?: T,
   apiBase = currentApiBase(),
   size: "auth" | "rpc" = "auth",
+  timeoutMs = RPC_TIMEOUT_MS,
 ): Promise<{ response: Response; body: T; invalidJson?: boolean }> {
-  return withMobileResponse(input, init, apiBase, (response, signal) =>
-    readMobileJson(response, signal, invalidJsonFallback, size),
+  return withMobileResponse(
+    input,
+    init,
+    apiBase,
+    (response, signal) => readMobileJson(response, signal, invalidJsonFallback, size),
+    timeoutMs,
   );
 }
 
@@ -295,9 +300,10 @@ async function withMobileResponse<T>(
   init: RequestInit,
   apiBase: string,
   read: (response: Response, signal: AbortSignal) => Promise<T>,
+  timeoutMs = RPC_TIMEOUT_MS,
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error("Request timed out")), RPC_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(new Error("Request timed out")), timeoutMs);
   try {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const originalHeaders =

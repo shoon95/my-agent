@@ -15,6 +15,15 @@ export function allowEverySiteLabel(): string {
   return t`Allow every site`;
 }
 
+/** Asks for the action of an approval nobody answered in time again; the chat shows it as sent. */
+export function redoApprovalLabel(): string {
+  return t`Do it again`;
+}
+
+export function redoneApprovalLabel(): string {
+  return t`Started again`;
+}
+
 /** A saved rule's name in the approval settings. */
 export function approvalRuleTitle(rule: ActionApprovalRule): string {
   if (rule.matchKind === "site" && rule.matchValue === ANY_SITE_RULE_VALUE) return t`Every site`;

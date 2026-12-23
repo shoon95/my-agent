@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RoutineDetail from "../../app/routine";
 import type { TextFieldDialog } from "../../components/ui/name-dialog";
 import { WebhookKeyForbiddenError } from "./routine-draft";
@@ -20,7 +20,8 @@ const state = vi.hoisted(() => ({
   platform: { OS: "android" },
   blur: undefined as (() => void) | undefined,
   hardwareBack: undefined as (() => boolean) | undefined,
-  params: { botId: "bot-1", routineId: "routine-1", origin: "profile" },
+  params: { botId: "bot-1", routineId: "routine-1", origin: "profile" } as Record<string, string>,
+  pause: null as { paused: boolean } | null,
 }));
 const element =
   (tag: string) =>
@@ -66,7 +67,20 @@ vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ children, footer }: { children?: ReactNode; footer?: string }) =>
     createElement("div", null, children, footer),
   SettingsLabel: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
-  SettingsInputRow: () => null,
+  SettingsInputRow: ({
+    value,
+    onChangeText,
+    accessibilityLabel,
+  }: {
+    value: string;
+    onChangeText: (text: string) => void;
+    accessibilityLabel: string;
+  }) =>
+    createElement("input", {
+      value,
+      "aria-label": accessibilityLabel,
+      onChange: (event: { target: HTMLInputElement }) => onChangeText(event.target.value),
+    }),
   SettingsRow: ({
     title,
     detail,
@@ -118,6 +132,10 @@ vi.mock("../../components/thread/routine-event-row", () => ({
 }));
 vi.mock("../../components/ui/growing-text-input", () => ({ GrowingTextInput: () => null }));
 vi.mock("../../components/routines/routine-end-date", () => ({ RoutineEndDate: () => null }));
+vi.mock("../../components/routines/routines-pause", () => ({
+  useRoutinePause: () => state.pause,
+  RoutinesPause: () => "All paused",
+}));
 vi.mock("../../components/routines/routine-email-trigger", () => ({
   RoutineEmailTrigger: () => null,
 }));
@@ -192,6 +210,7 @@ beforeEach(async () => {
   state.removeBotRoutine.mockReset();
   state.saveBotRoutine.mockReset().mockImplementation(async () => routine);
   state.params = { botId: "bot-1", routineId: "routine-1", origin: "profile" };
+  state.pause = null;
   state.platform.OS = "android";
   state.useBotRoutines
     .mockReset()
@@ -227,6 +246,19 @@ it("shows another member's routine with its owner and a copy in place of the edi
   expect(container.textContent).toContain("OwnerDana");
   expect(container.textContent).toContain("Make a copy");
   expect(container.textContent).not.toContain("Edit routine");
+});
+
+it("says the person's routines are paused in place of a next run, on their own only", async () => {
+  state.pause = { paused: true };
+  await act(async () => root.render(createElement(RoutineDetail)));
+  expect(container.textContent).toContain("All paused");
+  expect(container.textContent).not.toContain("Next run");
+  state.useBotRoutines.mockReturnValue({
+    routines: [{ ...routine, runsAs: { name: "Dana", isViewer: false } }],
+  });
+  await act(async () => root.render(createElement(RoutineDetail)));
+  expect(container.textContent).not.toContain("All paused");
+  expect(container.textContent).toContain("Next run");
 });
 
 it("names no owner on the viewer's own routine", async () => {
@@ -434,4 +466,58 @@ it("still leaves the detail when the store removes the editor before completion"
   await act(async () => root.render(createElement(RoutineDetail)));
   await act(async () => resolve());
   expect(state.back).toHaveBeenCalledTimes(1);
+});
+
+describe("suggestions for a new routine", () => {
+  const starter = "Start from a suggestion";
+  const nameField = () => container.querySelector<HTMLInputElement>('input[aria-label="Name"]')!;
+  async function open(params: Record<string, string>) {
+    state.params = { botId: "bot-1", origin: "profile", ...params };
+    await act(async () => root.render(createElement(RoutineDetail, { key: "new" })));
+  }
+  async function typeName(name: string) {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setValue.call(nameField(), name);
+      nameField().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  it("fills in the form with the picked one and creates nothing until Save", async () => {
+    await open({});
+    await press(starter);
+    await press("Shopping list");
+    expect(nameField().value).toBe("Shopping list");
+    expect(container.textContent).not.toContain(starter);
+    expect(state.saveBotRoutine).not.toHaveBeenCalled();
+    await press("Save");
+    expect(state.saveBotRoutine).toHaveBeenCalledWith(
+      "bot-1",
+      { create: expect.objectContaining({ name: "Shopping list", crons: ["0 18 * * 1"] }) },
+      { addsWebhook: false },
+    );
+  });
+
+  it("opens already filled in with the one picked on the list", async () => {
+    await open({ suggestion: "week" });
+    expect(nameField().value).toBe("The week ahead");
+    expect(container.textContent).not.toContain(starter);
+  });
+
+  it("offers none once something is written, and again when the form is empty", async () => {
+    await open({});
+    await typeName("Mine");
+    expect(container.textContent).not.toContain(starter);
+    await typeName("");
+    expect(container.textContent).toContain(starter);
+  });
+
+  it("offers none on a copy or on a routine that exists", async () => {
+    await open({ copyOf: "routine-1" });
+    expect(nameField().value).toBe("Report (copy)");
+    expect(container.textContent).not.toContain(starter);
+    await open({ routineId: "routine-1" });
+    await press("Edit routine");
+    expect(container.textContent).not.toContain(starter);
+  });
 });
