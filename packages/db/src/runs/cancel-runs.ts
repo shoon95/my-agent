@@ -1,5 +1,12 @@
-import { BACKGROUND_HELPER_TRIGGER, runStatusSources } from "@rakazo/core";
-import type { Prisma } from "../database/client.js";
+import {
+  approvalEffectStatusSources,
+  BACKGROUND_HELPER_TRIGGER,
+  MEDIA_JOB_KIND,
+  runStatusSources,
+  USER_COMPUTER_SCREEN_TOOLS,
+} from "@rakazo/core";
+import { Prisma } from "../database/client.js";
+import { runAsSystemInTransaction } from "../database/row-security.js";
 import { clearEndedRunState } from "./run-secrets.js";
 
 /**
@@ -72,4 +79,67 @@ export async function runsForChatClear(
     select: { id: true, taskId: true, userId: true, spaceId: true },
   });
   return { threadIds, activeRuns };
+}
+
+/**
+ * Empties what the ended runs of cleared chats kept of them: the text that started each run, and
+ * what its tools were asked and answered. The rows stay with their ids, statuses and keys, which
+ * retries, approvals and charges go by. The caller has locked the chat and cancelled its runs.
+ */
+export async function clearRunContent(
+  tx: Prisma.TransactionClient,
+  threadIds: readonly string[],
+): Promise<void> {
+  const ended = Prisma.sql`r."threadId" = ANY(${threadIds}::text[])
+    AND r.status IN ('completed', 'failed', 'cancelled')`;
+  await runAsSystemInTransaction(tx, "empty what every member's runs kept of a cleared chat", () =>
+    clearEndedRuns(tx, ended),
+  );
+}
+
+async function clearEndedRuns(tx: Prisma.TransactionClient, ended: Prisma.Sql): Promise<void> {
+  // Before the effects: a phone's answer locks its invocation first, then its effect. An open one
+  // is closed as when it expires, so an answer that comes late is not stored.
+  await tx.$executeRaw`
+    UPDATE device_invocations i
+    SET input = '{}', result = NULL,
+        phase = CASE i.phase WHEN 'queued' THEN 'expired' WHEN 'claimed' THEN 'uncertain' ELSE i.phase END
+    FROM runs r
+    WHERE r.id = i."runId" AND ${ended}
+      AND (i.input <> '{}' OR i.result IS NOT NULL OR i.phase IN ('queued', 'claimed'))`;
+  // Only a run that may go on needs these, so that it never writes to the device twice.
+  await tx.$executeRaw`
+    DELETE FROM native_calendar_requests n USING runs r WHERE r.id = n."runId" AND ${ended}`;
+  // A call still running is closed, so a result that comes late is not stored: a worker only
+  // settles a call it finds open. One that was never approved must not end up as approved.
+  // The app stays: a later screen call goes ahead on an earlier approval for it (screenApprovalId).
+  await tx.$executeRaw`
+    UPDATE external_effects e
+    SET status = CASE
+          WHEN e.status = ANY(${approvalEffectStatusSources("uncertain").in}::text[]) THEN 'uncertain'
+          WHEN e.status = ANY(${approvalEffectStatusSources("denied").in}::text[]) THEN 'denied'
+          ELSE e.status END,
+        request = CASE WHEN e.kind = ANY(${[...USER_COMPUTER_SCREEN_TOOLS]}::text[])
+          THEN jsonb_strip_nulls(jsonb_build_object('app', e.request->'app')) ELSE '{}' END,
+        "batchActions" = NULL, result = NULL, "reviewReason" = NULL
+    FROM runs r
+    WHERE r.id = e."runId" AND ${ended} AND e.kind <> ${MEDIA_JOB_KIND}
+      AND (e.request <> '{}' OR e.result IS NOT NULL OR e."batchActions" IS NOT NULL
+        OR e."reviewReason" IS NOT NULL OR e.status IN ('intended', 'executing'))`;
+  // Media jobs saved by an earlier version hold their prompt; the rest is what they are checked and
+  // charged by, also after the clear. Posting one locks it before the chat, so a job being posted
+  // now is passed over rather than waited for.
+  await tx.$executeRaw`
+    UPDATE external_effects SET request = request - 'prompt'
+    WHERE id IN (
+      SELECT e.id FROM external_effects e JOIN runs r ON r.id = e."runId"
+      WHERE ${ended} AND e.kind = ${MEDIA_JOB_KIND} AND jsonb_exists(e.request, 'prompt')
+      FOR UPDATE OF e SKIP LOCKED)`;
+  // A failed schedule without its text is not tried again (retryRoutineRun).
+  await tx.$executeRaw`
+    UPDATE tasks t SET prompt = ''
+    WHERE t.prompt <> '' AND t.id IN (SELECT r."taskId" FROM runs r WHERE ${ended})
+      AND NOT EXISTS (
+        SELECT 1 FROM runs r
+        WHERE r."taskId" = t.id AND r.status NOT IN ('completed', 'failed', 'cancelled'))`;
 }

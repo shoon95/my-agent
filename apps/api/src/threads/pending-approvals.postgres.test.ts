@@ -450,6 +450,18 @@ describe.skipIf(!enabled)("runs.approvals (PostgreSQL)", () => {
     expect(await expired(me)).toEqual(["today"]);
   });
 
+  it("forgets a cleared chat's expired approvals, and still redoes another chat's", async () => {
+    const elsewhere = await newBot(me, "Elsewhere");
+    for (let index = 0; index < 51; index += 1) await ask("cleared", {}, { expiredAgo: index });
+    const messageId = await ask("kept", elsewhere, { expiredAgo: DAY });
+    await runAsTenant(me, () => events.clearThread({ spaceId: me.spaceId, threadId, botId }));
+
+    const { expired } = await as(me).runs.approvals();
+    expect([titles(expired), expired.more]).toEqual([["kept"], 0]);
+    await as(me).threads.redoApproval({ botId: elsewhere.botId, messageId, text: "Do it again" });
+    expect((await as(me).runs.approvals()).expired.cards).toEqual([]);
+  });
+
   it("shows the longest waits first and counts the ones it leaves out", async () => {
     for (let index = 0; index < 52; index += 1) await ask(`card ${index}`);
     const { waiting } = await as(me).runs.approvals();

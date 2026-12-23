@@ -36,7 +36,7 @@ import {
   withTransactionRetry,
 } from "../database/transaction-retry.js";
 import { contentEncryptionOf, loadSpaceContentKeys } from "../encryption/content-encryption.js";
-import { cancelRunsInTransaction, runsForChatClear } from "../runs/cancel-runs.js";
+import { cancelRunsInTransaction, clearRunContent, runsForChatClear } from "../runs/cancel-runs.js";
 import { chatTurnTrigger, HOLDS_CHAT } from "../runs/chat-holding-runs.js";
 import type { RoutineItemNote } from "../runs/routine-items.js";
 import {
@@ -395,10 +395,10 @@ export async function clearThread(
     if (screenshots.length > 0)
       await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
     // The anchor cascade deletes side threads and runs before their source messages.
-    await tx.message.deleteMany({
-      where: { threadId: { in: [input.threadId, ...helperThreadIds] } },
-    });
+    const ownThreadIds = [input.threadId, ...helperThreadIds];
+    await tx.message.deleteMany({ where: { threadId: { in: ownThreadIds } } });
     await tx.event.deleteMany({ where: cleared });
+    await clearRunContent(tx, ownThreadIds);
     await tx.thread.updateMany({
       where: { id: { in: helperThreadIds }, historyCompactionSummary: { not: null } },
       data: { historyCompactionSummary: null, historyCompactionGeneration: { increment: 1 } },

@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
   appendEvent,
   asSystem,
+  clearThread,
   createDb,
   createPendingSteeringRun,
   provisionMessagingIdentity,
@@ -529,6 +530,64 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
     }).toEqual({ retries: 0, messageRuns: 0, enqueued: [] });
     await expect(sent).rejects.toBeInstanceOf(SpaceDeletionInProgressError);
   });
+
+  it.each(["before", "during"])(
+    "does not run a failed routine again when its chat is cleared %s the retry",
+    async (when) => {
+      await settle();
+      const routine = await system.routine.create({
+        data: {
+          ...identity,
+          name: "digest",
+          prompt: "digest",
+          crons: ["0 9 * * *"],
+          active: true,
+          nextRunAt: new Date(Date.now() + 24 * 60 * 60_000),
+        },
+      });
+      const task = await system.task.create({
+        data: { ...identity, prompt: "digest\n\nNew mail: a parcel arrived", status: "failed" },
+      });
+      const failed = await system.run.create({
+        data: {
+          ...identity,
+          taskId: task.id,
+          status: "failed",
+          trigger: "routine",
+          routineId: routine.id,
+          completedAt: new Date(),
+        },
+      });
+      const emptied = deferred();
+      const commit = deferred();
+      const holding = new Proxy(system, {
+        get: (target, key) =>
+          key === "$transaction"
+            ? (work: (tx: Prisma.TransactionClient) => Promise<unknown>) =>
+                target.$transaction(
+                  async (tx) => {
+                    const result = await work(tx);
+                    emptied.resolve();
+                    if (when === "during") await commit.promise;
+                    return result;
+                  },
+                  { timeout: 30_000 },
+                )
+            : Reflect.get(target, key),
+      });
+      const cleared = clearThread(holding, identity);
+      await emptied.promise;
+      if (when === "before") await cleared;
+      const retried = testExecutor().retryRoutineRun(failed.id);
+      if (when === "during") await pause();
+      commit.resolve();
+      await Promise.all([cleared, retried]);
+
+      expect(await system.run.count({ where: { retryOfRunId: failed.id } })).toBe(0);
+      const kept = await system.task.findMany({ where: { threadId: identity.threadId } });
+      expect(JSON.stringify(kept)).not.toContain("parcel");
+    },
+  );
 
   function testExecutor(enqueued: string[] = []) {
     return createRunExecutor({

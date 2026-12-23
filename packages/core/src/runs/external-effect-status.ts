@@ -3,6 +3,17 @@
  * call's approval, or a media generation job. Each table lists where a status may move next.
  */
 
+/** The kind of a media generation job. Every other kind is the name of the tool a call was for. */
+export const MEDIA_JOB_KIND = "media_generation_job";
+
+export const USER_COMPUTER_OBSERVE_TOOL = "user_computer_observe";
+export const USER_COMPUTER_ACT_TOOL = "user_computer_act";
+/** Both look at or drive one app, so one approval covers that app for the chat. */
+export const USER_COMPUTER_SCREEN_TOOLS: ReadonlySet<string> = new Set([
+  USER_COMPUTER_OBSERVE_TOOL,
+  USER_COMPUTER_ACT_TOOL,
+]);
+
 export type ApprovalEffectStatus =
   | "intended"
   | "approved"

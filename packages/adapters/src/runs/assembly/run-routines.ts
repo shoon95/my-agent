@@ -522,19 +522,6 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
     await notifyAbandonedRetry();
     return;
   }
-  const task = await deps.prisma.task.findUnique({
-    where: { id: failed.taskId },
-    select: {
-      prompt: true,
-      routinePromptLength: true,
-      routinePromptPluginFree: true,
-      routinePromptSnapshot: true,
-    },
-  });
-  if (!task) {
-    await notifyAbandonedRetry();
-    return;
-  }
   let retry: { id: string; taskId: string } | null;
   try {
     retry = await deps.prisma.$transaction(async (tx) => {
@@ -557,6 +544,8 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
         select: { id: true },
       });
       if (laterRun) return null;
+      // Clearing the chat holds this lock while it empties the task's text.
+      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${failed.threadId} FOR UPDATE`;
       const targetThread = await tx.thread.findFirst({
         where: {
           id: failed.threadId,
@@ -574,6 +563,17 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
         select: { id: true },
       });
       if (!targetThread) return null;
+      const task = await tx.task.findUnique({
+        where: { id: failed.taskId },
+        select: {
+          prompt: true,
+          routinePromptLength: true,
+          routinePromptPluginFree: true,
+          routinePromptSnapshot: true,
+        },
+      });
+      // Its chat was cleared: the user hears that it failed instead.
+      if (!task?.prompt) return null;
       const retryTask = await tx.task.create({
         data: {
           spaceId: failed.spaceId,
