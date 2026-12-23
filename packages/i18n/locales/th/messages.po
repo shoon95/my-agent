@@ -760,6 +760,10 @@ msgstr "{name} กำลังทำงาน"
 msgid "{name} options"
 msgstr "ตัวเลือกของ {name}"
 
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "{name} still runs your mail and schedule check."
+msgstr "{name} ยังคงตรวจดูอีเมลและตารางนัดหมายของคุณ"
+
 #. js-lingui-explicit-id
 #: apps/web/src/lib/platform/browser-notifications.ts
 msgid "{name} stopped"
@@ -3525,6 +3529,10 @@ msgstr "ใช้งานได้"
 msgid "Can view without signing in"
 msgstr "ดูได้โดยไม่ต้องเข้าสู่ระบบ"
 
+#: apps/mobile/app/(settings)/general.tsx
+msgid "Can't be shown here"
+msgstr "แสดงที่นี่ไม่ได้"
+
 #: apps/web/src/App.tsx
 msgid "Can't reach the server."
 msgstr "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้"
@@ -4029,6 +4037,10 @@ msgstr "เลือกบอท"
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
 msgid "Choose a bot shape, color, or upload an image"
 msgstr "เลือกรูปทรงหรือสีของบอท หรืออัปโหลดรูปภาพ"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Choose a bot to look after your mail and schedule, in a Space only you use."
+msgstr "เลือกบอทมาดูแลอีเมลและตารางนัดหมายของคุณ ในสเปซที่คุณใช้คนเดียว"
 
 #: apps/mobile/app/(settings)/models.tsx
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
@@ -11600,6 +11612,11 @@ msgstr "ปิดเสียง"
 msgid "Muted"
 msgstr "ปิดเสียงแล้ว"
 
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/general.tsx
+msgid "My assistant"
+msgstr "ผู้ช่วยของฉัน"
+
 #: apps/mobile/app/(settings)/agent-import.tsx
 #: apps/mobile/app/(settings)/mcp-server.tsx
 #: apps/mobile/app/(settings)/organization/index.tsx
@@ -13136,6 +13153,10 @@ msgstr "คอมพิวเตอร์อื่น ๆ"
 #: apps/web/src/pages/model-settings/compatible-model-fields.tsx
 msgid "Other model…"
 msgstr "โมเดลอื่น…"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Other people in this Space may see these chats, and bots here can't use your mail and schedule."
+msgstr "คนอื่นในสเปซนี้อาจเห็นแชทเหล่านี้ และบอทที่นี่ใช้อีเมลและตารางนัดหมายของคุณไม่ได้"
 
 #: apps/mobile/components/thread/products-block.tsx
 #: apps/mobile/lib/routines/routine.ts
@@ -16381,6 +16402,12 @@ msgstr "ความจำที่แชร์"
 msgid "Shared on this server"
 msgstr "แชร์บนเซิร์ฟเวอร์นี้"
 
+#: apps/mobile/components/messages/shared-text.tsx
+#: apps/mobile/components/thread/thread-composer-dock.tsx
+#: apps/web/src/pages/shell/chat/message-view.tsx
+msgid "Shared text"
+msgstr "ข้อความที่แชร์"
+
 #: apps/mobile/components/inbox/inbox-render-item.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-roster.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-space.tsx
@@ -17981,6 +18008,10 @@ msgstr "บอทนี้ใช้รายการนี้ไม่ได้
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This bot has no name. Review it to give it one."
 msgstr "บอทนี้ยังไม่มีชื่อ ตรวจสอบเพื่อตั้งชื่อให้"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "This bot looks after your mail and schedule."
+msgstr "บอทนี้ดูแลอีเมลและตารางนัดหมายของคุณ"
 
 #: apps/web/src/pages/shell/computers/computer-view.tsx
 msgid "This bot runs on this computer, not a Linux desktop. Shell and files use your home folder."
@@ -20100,6 +20131,10 @@ msgstr "Anthropic ของคุณ"
 #: apps/web/src/pages/plugins/manage-view.tsx
 msgid "Your apps"
 msgstr "แอปของคุณ"
+
+#: apps/mobile/app/(settings)/main-bot/index.tsx
+msgid "Your assistant can't be shown here. Choosing a bot replaces it."
+msgstr "แสดงผู้ช่วยของคุณที่นี่ไม่ได้ หากเลือกบอท บอทนั้นจะมาแทนที่"
 
 #: apps/mobile/app/(settings)/messaging.tsx
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
