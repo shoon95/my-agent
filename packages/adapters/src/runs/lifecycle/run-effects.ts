@@ -8,7 +8,7 @@ import {
   legacyScopedToolEffectIdempotencyKey,
   stableJsonValue,
 } from "@rakazo/core/node/approval-effect-key";
-import type { Prisma } from "@rakazo/db";
+import type { Prisma, PrismaClient } from "@rakazo/db";
 import { assertRunCanWriteHistory, RUN_TURN_CHECKPOINT_KIND } from "@rakazo/db";
 import type { BoundApprovalRoute } from "../../approvals/approval-effect.js";
 import {
@@ -41,6 +41,14 @@ export const PASSED_EFFECT_STATUSES: ApprovalEffectStatus[] = [
 ];
 
 export const APPROVED_EFFECT_REPLAY_ORDER = [{ createdAt: "asc" as const }, { id: "asc" as const }];
+
+/** The approved actions a continued run repeats, in the order they were asked for. */
+export const loadApprovedEffects = (prisma: PrismaClient, runId: string) =>
+  prisma.externalEffect.findMany({
+    where: { runId, status: "approved" },
+    orderBy: APPROVED_EFFECT_REPLAY_ORDER,
+    select: { kind: true, request: true, idempotencyKey: true },
+  });
 
 export { CATALOG_APPROVAL_TOOL } from "@rakazo/contracts";
 

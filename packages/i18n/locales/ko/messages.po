@@ -500,6 +500,7 @@ msgstr "{count, plural, other {스킬 #개}}"
 #: apps/mobile/app/routines-unused.tsx
 msgid "{count, plural, one {Delete # routine?} other {Delete # routines?}}"
 msgstr "{count, plural, other {자동 실행 #개를 지울까요?}}"
+
 #: apps/mobile/lib/inbox/approval-selection.ts
 #: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"

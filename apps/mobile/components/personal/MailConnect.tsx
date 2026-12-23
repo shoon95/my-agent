@@ -1,3 +1,4 @@
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Linking, StyleSheet, Text, TextInput, View } from "react-native";
@@ -114,7 +115,7 @@ export function MailConnect<T>({
   /** 비밀번호가 남은 네이버 화면을 메일 화면으로 바꾼다. 실패하면 이 화면을 닫을 때 다시 한다. */
   async function clear() {
     if (!exposed.current) return;
-    const reply = await naver("mail").catch(() => null);
+    const reply = await bestEffort("clear the Naver password screen", naver("mail"));
     if (!reply?.data.leaseId) return;
     exposed.current = false;
     await reply.release();
@@ -163,7 +164,8 @@ export function MailConnect<T>({
       );
     } catch (e) {
       // 서버가 거절했을 때만 지운다. 응답을 못 받았으면 이미 연결됐을 수 있다.
-      if (e instanceof ActionError) await keeper?.keep("").catch(() => {});
+      if (e instanceof ActionError)
+        await bestEffort("forget the refused mail password", keeper?.keep(""));
       setPassword(secret);
       setManual(true);
       throw e;
