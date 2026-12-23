@@ -1003,6 +1003,7 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
     body: approvalActionName(name, args, card.batch, ctx.secrets),
     botId: bot.id,
     threadId: thread.id,
+    messageId: paused.messageId,
   });
   return pauseForApproval(ctx);
 }

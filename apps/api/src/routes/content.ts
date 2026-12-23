@@ -326,6 +326,7 @@ export function contentRoutes(ctx: RouterContext) {
           input.status,
           input.chats,
         ),
+        quietHours: context.quietHours ?? null,
       })),
       approvals: authed.runs.approvals.handler(({ context }) =>
         listPendingApprovals(deps, context.actor),

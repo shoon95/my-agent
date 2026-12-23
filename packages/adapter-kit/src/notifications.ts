@@ -16,8 +16,10 @@ export interface NotificationMessage {
   body: string;
   botId: string;
   threadId: string;
-  /** Saved message whose preview this notification shows, when there is one. */
+  /** Saved message this notification is about, when there is one: a reply, or a question's card. */
   messageId?: string;
+  /** What quiet hours held back, now that they are over: never held again. */
+  afterQuietHours?: true;
   /** The finished run, so a device that also polls for finished work does not alert twice. */
   runId?: string;
   /** Group chat that owns threadId, so a tap does not open the bot's direct thread. */
