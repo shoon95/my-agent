@@ -8,7 +8,15 @@ import { historyCompactJob } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
-import { createLogger, createTestSink, installLogger, wrapJobPayload } from "@rakazo/logging";
+import {
+  createLogger,
+  createTestSink,
+  getLogContext,
+  installLogger,
+  OMIT_CONTENT,
+  runWithLogContext,
+  wrapJobPayload,
+} from "@rakazo/logging";
 import { describe, expect, it, vi } from "vitest";
 import {
   COMPACTION_BATCH_SIZE,
@@ -280,6 +288,7 @@ function compactionHarness(
     botId?: string | null;
     memberBotId?: string | null;
     memberUserId?: string | null;
+    temporaryUntil?: Date;
     withMemoryProvider?: boolean;
     memoryConfig?: {
       defaultMemoryScope: string;
@@ -298,6 +307,7 @@ function compactionHarness(
     botId: options.botId === undefined ? "bot-1" : options.botId,
     memberBotId: options.memberBotId ?? null,
     memberUserId: options.memberUserId ?? null,
+    temporaryUntil: options.temporaryUntil ?? null,
     spaceId: "workspace-1",
     userId: options.memberUserId ?? "user-1",
     nextEventSeq: 0,
@@ -1642,5 +1652,30 @@ describe("compactHistory", () => {
     expect(harness.thread.historyCompactedUpToSeq).toBe(49);
     expect(harness.thread.historyCompactionSummary).toBe("Summary of 50 messages.");
     expect(harness.saveMemory).not.toHaveBeenCalled();
+  });
+
+  it("임시 대화는 대화 안에만 요약하고 기록과 바깥 기억에 남기지 않는다", async () => {
+    const temporary = (provider: string) =>
+      compactionHarness({
+        memberUserId: "member-2",
+        temporaryUntil: new Date(),
+        resolveModel: async () => ({ provider, id: "summary-model", apiKey: "member-key" }),
+        withMemoryProvider: true,
+      });
+    const harness = temporary("openrouter");
+    await runWithLogContext({}, async () => {
+      await compactHistory(harness.deps, "thread-1", "member-2");
+      expect(getLogContext()[OMIT_CONTENT]).toBe(true);
+    });
+    expect(harness.runtime.run).toHaveBeenCalledWith(
+      expect.objectContaining({ omitContent: true }),
+      expect.anything(),
+    );
+    expect(harness.thread.historyCompactionSummary).toBe("Summary of 50 messages.");
+    expect(harness.saveMemory).not.toHaveBeenCalled();
+
+    const throughCli = temporary("claude-code");
+    await compactHistory(throughCli.deps, "thread-1", "member-2");
+    expect(throughCli.runtime.run).not.toHaveBeenCalled();
   });
 });

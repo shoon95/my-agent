@@ -26,7 +26,12 @@ import {
 import { normalizedHttpUrl, urlSite } from "@rakazo/core/egress";
 import { approvalEffectKey, toolEffectIdempotencyKey } from "@rakazo/core/node/approval-effect-key";
 import type { Prisma } from "@rakazo/db";
-import { organizationPolicyForSpace, readJsonColumn, runSecretKind } from "@rakazo/db";
+import {
+  isTemporaryChat,
+  organizationPolicyForSpace,
+  readJsonColumn,
+  runSecretKind,
+} from "@rakazo/db";
 import { z } from "zod";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
 import {
@@ -973,8 +978,10 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
         ctx.secrets,
         {
           ...card,
+          // 임시 대화의 "항상 허용"은 사이트 이름을 규칙으로 대화보다 오래 남긴다.
           onceOnly:
             card.onceOnly ||
+            isTemporaryChat(thread) ||
             !(await organizationPolicyForSpace(deps.prisma, run.spaceId)).allowPermanentApprovals,
         },
       ),

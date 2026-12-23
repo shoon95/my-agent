@@ -768,6 +768,14 @@ describe("retainRunConversation", () => {
     expect(provider.retainConversation).not.toHaveBeenCalled();
   });
 
+  it("곁가지 대화에서 배우지 않는다. 임시 대화도 곁가지다", async () => {
+    const { deps, prisma, provider } = harness();
+    const beside = { botId: null, groupId: null, spaceId: "space-1" };
+    prisma.thread.findUnique.mockResolvedValueOnce(beside as never);
+    await retainRunConversation(deps, "run-1");
+    expect(provider.retainConversation).not.toHaveBeenCalled();
+  });
+
   it("attributes source and steering messages to their own authors", async () => {
     const { deps, prisma, provider } = harness({
       messages: directMessages.map((message) =>

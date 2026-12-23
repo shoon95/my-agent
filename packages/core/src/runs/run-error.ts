@@ -25,6 +25,10 @@ export const MODEL_OUTPUT_LIMIT_ERROR = "The model hit its output limit before w
 /** The model ran out of output tokens partway through its reply, even after continuing it. */
 export const MODEL_OUTPUT_CUT_ERROR = "The model hit its output limit before finishing its reply.";
 
+/** 로그인한 CLI는 대화를 자기 파일에 남긴다. 임시 대화는 그 파일을 지울 수 없다. */
+export const TEMPORARY_CHAT_CLI_MODEL_ERROR =
+  "Temporary chats cannot use a model that runs through a signed-in app. Choose another model.";
+
 /** The bot's instructions and tools alone do not fit the selected model's context window. */
 export const MODEL_CONTEXT_TOO_SMALL_ERROR =
   "This model's context window is too small. Choose another model.";

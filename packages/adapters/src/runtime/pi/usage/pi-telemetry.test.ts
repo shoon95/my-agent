@@ -171,7 +171,7 @@ describe("Pi OpenTelemetry", () => {
 
   it.each([
     ["location-capable runs", { tools: [{ name: "get_current_location" }] }],
-    ["runs that ask for it", { omitContent: true as const, tools: [] }],
+    ["runs that ask for it, like a temporary chat", { omitContent: true, tools: [] }],
   ])("keeps %s out of content capture without losing spans", async (_case, request) => {
     const { output, provider } = setup(true);
     vi.stubEnv("OTEL_CAPTURE_CONTENT", "true");

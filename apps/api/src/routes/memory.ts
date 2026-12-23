@@ -84,7 +84,13 @@ export function memoryRoutes(ctx: RouterContext) {
     if (!documents.some((doc) => doc.path === MEMORY_INDEX_PATH)) {
       await deps.memory
         .commit(
-          { ...scope, path: MEMORY_INDEX_PATH, content: "", expectedRevision: 0 },
+          {
+            ...scope,
+            path: MEMORY_INDEX_PATH,
+            content: "",
+            expectedRevision: 0,
+            source: { kind: "upkeep" },
+          },
           memoryContext(actor, botId),
         )
         .catch((error: unknown) => {
@@ -202,6 +208,7 @@ export function memoryRoutes(ctx: RouterContext) {
               path: doc.path,
               content: input.content,
               expectedRevision: input.expectedRevision,
+              source: { kind: "person" },
             },
             {
               ...memoryContext(context.actor, undefined, context.signal),
@@ -239,6 +246,7 @@ export function memoryRoutes(ctx: RouterContext) {
             botId: doc.botId ?? undefined,
             ...(doc.scope === "member" ? { memberUserId: context.actor.userId } : {}),
             path: doc.path,
+            source: { kind: "person" },
           },
           {
             ...memoryContext(context.actor, undefined, context.signal),

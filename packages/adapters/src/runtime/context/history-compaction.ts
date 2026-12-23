@@ -2,8 +2,9 @@ import type { AgentRunRequest, AgentRuntime, JobPublisher } from "@rakazo/adapte
 import { historyCompactJob } from "@rakazo/adapter-kit";
 import { blocksToAgentHistoryText, botMessageContext, sliceWellFormed } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { recordUsage, runAsTenant, storedMessageBlocks } from "@rakazo/db";
-import { getLogger, unwrapJobPayload } from "@rakazo/logging";
+import { isTemporaryChat, recordUsage, runAsTenant, storedMessageBlocks } from "@rakazo/db";
+import { enrichLogContext, getLogger, OMIT_CONTENT, unwrapJobPayload } from "@rakazo/logging";
+import { isCliModelProvider } from "../../cli-models/agent-clis.js";
 import type {
   ConfiguredMemoryProvider,
   MemoryProviderResolver,
@@ -220,6 +221,8 @@ export async function compactHistory(
   requesterId?: string,
 ): Promise<void> {
   const thread = await deps.prisma.thread.findUniqueOrThrow({ where: { id: threadId } });
+  const temporaryChat = isTemporaryChat(thread);
+  if (temporaryChat) enrichLogContext({ [OMIT_CONTENT]: true });
   const anchor = thread.sideChatOfMessageId
     ? await deps.prisma.message.findUnique({
         where: { id: thread.sideChatOfMessageId },
@@ -440,6 +443,8 @@ export async function compactHistory(
     getLogger().info(`history.compact skipped for thread ${threadId}: no usable summarizer model`);
     return;
   }
+  // 임시 대화는 CLI 모델로 답하지 않으므로 요약도 맡기지 않는다.
+  if (temporaryChat && isCliModelProvider(model.provider)) return;
 
   let summary = "";
   let runtimeReportedFailure = false;
@@ -459,6 +464,7 @@ export async function compactHistory(
         });
       },
       prompt,
+      ...(temporaryChat ? { omitContent: true } : {}),
       instructions: historyCompactionInstructions(),
       history: [],
       tools: [],

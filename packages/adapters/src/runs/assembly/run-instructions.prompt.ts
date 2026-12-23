@@ -692,6 +692,10 @@ export function botEmailInstruction(
     .join(" ");
 }
 
+/** 임시 대화에서 "기억해 둘게요"처럼 지킬 수 없는 말을 하지 않게 한다. */
+export const TEMPORARY_CHAT_INSTRUCTION =
+  "This is a temporary chat. It is deleted when it ends, and nothing said here can be saved, remembered, scheduled or sent. When asked to do any of those, say so and suggest asking in the main chat.";
+
 /** Profile fields the creation intro is asked to explain. Other runs keep the prior identity line. */
 export function runIdentityInstruction(
   bot: {

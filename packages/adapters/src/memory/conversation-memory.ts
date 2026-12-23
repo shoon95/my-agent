@@ -222,6 +222,7 @@ export async function retainRunConversation(
     where: { id: run.threadId },
     select: { botId: true, groupId: true, spaceId: true, historyCompactionGeneration: true },
   });
+  // 곁가지 대화는 botId도 groupId도 비어 있어 여기서 끝난다. 임시 대화도 곁가지다.
   if (!thread || thread.spaceId !== run.spaceId || (thread.botId !== run.botId && !thread.groupId))
     return done;
   const inGroup = Boolean(thread.groupId);
