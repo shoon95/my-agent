@@ -1308,6 +1308,10 @@ msgstr "ボットからのリンクは、表示されている内容とは別の
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "モデルが日常的な操作を承認し、それ以外はあなたに確認します。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "このような全国共通の番号は、海外からつながらない場合があります。"
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "商品の再入荷または価格"
@@ -2088,6 +2092,11 @@ msgstr "アクセスを許可"
 msgid "Allow all current and future tools"
 msgstr "現在および今後のすべてのツールを許可"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "ボット「{0}」を削除せずにアーカイブしますか？"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "クリックと入力を許可します。"
@@ -2178,6 +2187,10 @@ msgstr "システム設定で、Rakazoに音声認識とマイクの使用を許
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "「{0}」にメールを送信しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "ボットのコンピューターの画面全体のスクリーンショットを、このチャットで共有しますか？"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3466,6 +3479,10 @@ msgstr "呼び出し"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "通話には文字起こしが必要です"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "韓国への電話です。国際通話料金がかかる場合があります。"
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -18764,6 +18781,15 @@ msgstr "確認のため{name}と入力してください"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "リクエストを入力"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "サイト「{0}」にこの内容を入力しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "このページにこの内容を入力しますか？"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

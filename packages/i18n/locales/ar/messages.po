@@ -1308,6 +1308,10 @@ msgstr "قد يقودك رابط من بوت إلى وجهة مختلفة عمّ
 msgid "A model approves routine actions and asks you about the rest."
 msgstr "يوافق نموذج على الإجراءات الروتينية ويسألك عن الباقي."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "A nationwide number like this one may not connect from abroad."
+msgstr "قد يتعذّر الاتصال من الخارج بالأرقام الوطنية الموحّدة مثل هذا الرقم."
+
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "A product restock or price"
 msgstr "عودة منتج إلى المخزون أو سعره"
@@ -2088,6 +2092,11 @@ msgstr "السماح بالوصول"
 msgid "Allow all current and future tools"
 msgstr "السماح بكل الأدوات الحالية والمستقبلية"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Archive bot ({0})?"
+msgstr "هل تريد أرشفة البوت «{0}» دون حذفه؟"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "اسمح بالنقرات والكتابة."
@@ -2178,6 +2187,10 @@ msgstr "اسمح لـ Rakazo باستخدام التعرّف على الكلام
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "هل تريد إرسال بريد إلى «{0}»؟"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow sharing a screenshot of the bot's full display in this chat?"
+msgstr "هل تريد مشاركة لقطة لكامل شاشة حاسوب البوت في هذه المحادثة؟"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Shell?"
@@ -3466,6 +3479,10 @@ msgstr "المكالمات"
 #: apps/mobile/lib/thread/thread-voice.ts
 msgid "Calls need transcription"
 msgstr "تحتاج المكالمات إلى تحويل الكلام إلى نص"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Calls South Korea. International rates may apply."
+msgstr "هذه مكالمة إلى كوريا الجنوبية. قد تُطبَّق رسوم المكالمات الدولية."
 
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
@@ -18764,6 +18781,15 @@ msgstr "اكتب {name} للتأكيد"
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
 msgid "Type a request"
 msgstr "اكتب طلبًا"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on {0}?"
+msgstr "هل تريد كتابة هذا في الموقع «{0}»؟"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type this on the page?"
+msgstr "هل تريد كتابة هذا في هذه الصفحة؟"
 
 #: apps/web/src/components/teach/TeachRecordingChrome.tsx
 msgid "Type without recording"

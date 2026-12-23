@@ -1,9 +1,12 @@
+import { say, wordCard } from "@rakazo/core";
 import { beforeEach, expect, it } from "vitest";
+import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { checkSensitiveSend } from "./sensitive-send.js";
 
 /** Made up: the serial is all zeros and only the check digit is worked out. */
 const RESIDENT = "000101-3000008";
+const HIDDEN = "000101-•••••••";
 const CARD = "4242 4242 4242 4242";
 const KEY = "a1b2".repeat(6);
 
@@ -19,11 +22,13 @@ type Options = {
   site?: string;
   connectorWrite?: boolean;
   replay?: boolean;
+  secrets?: string[];
 };
 
 async function check(name: string, args: Record<string, unknown>, options: Options = {}) {
   const ctx = {
     runId: "run-1",
+    secrets: options.secrets ?? [],
     source: { ownerStartedRun: true },
     state: { taintedBeyondOwnComputer: options.tainted, earlierAttempt: Promise.resolve(false) },
     trust: { receivedOutsideMessage: async () => false },
@@ -107,12 +112,69 @@ it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
 
 it("asks once a run per site for typing into a page, and always when the site is not known", async () => {
   const first = await check("browser_act", fill(RESIDENT), { site: "example.com" });
-  expect(first.summary).toEqual({ title: "Type this on example.com?", lines: [RESIDENT] });
+  expect(first.summary).toEqual({ title: say("typeOn", "example.com"), lines: [HIDDEN] });
   first.approve();
 
   expect((await check("browser_act", fill(RESIDENT), { site: "example.com" })).asks).toBe(false);
   expect((await check("browser_act", fill(RESIDENT), { site: "example.org" })).asks).toBe(true);
   expect((await check("browser_act", fill(RESIDENT))).asks).toBe(true);
+});
+
+it.each<[string, string[], string, string, Options?]>([
+  ["nothing private beside it", ["Kim", RESIDENT], "<typeOn|example.com>", "Kim\n000101-•••••••"],
+  [
+    "a number over two lines",
+    ["000101\n3000008\nKim"],
+    "<typeOn|example.com>",
+    "000101-•••••••\nKim",
+  ],
+  ["a number over two fields", ["000101", "3000008"], "<typeOn|example.com>", "000101\n•••••••"],
+  ["a page not known", [CARD], "<typeHere>", "•••• 4242", { site: undefined }],
+  [
+    "a secret over two fields",
+    ["bot", `secret ${CARD}`],
+    "<typeOn|example.com>",
+    "[redacted] •••• 4242",
+    { secrets: ["bot\nsecret"] },
+  ],
+  [
+    "a password that a secret is part of",
+    ["Password: demo9876!123456"],
+    "<typeOn|example.com>",
+    "Password: [redacted]",
+    { secrets: ["123456"] },
+  ],
+  [
+    "a password that the site's name holds",
+    ["비밀번호: my_shop1"],
+    "<typeOn|••••••••.test>",
+    "비밀번호: ••••••••",
+    { site: "my_shop1.test" },
+  ],
+  [
+    "a secret that the site's name holds",
+    [CARD],
+    "<typeOn|\\[redacted\\].test>",
+    "•••• 4242",
+    { site: "my_shop1.test", secrets: ["my_shop1"] },
+  ],
+  [
+    "a secret that reaches into the question",
+    [CARD],
+    "Type this [redacted]?",
+    "•••• 4242",
+    { secrets: ["on example.com"] },
+  ],
+])("asks in words an app can word, and hides, %s", async (_, texts, question, detail, options) => {
+  const args = { actions: texts.map((text) => ({ kind: "fill", ref: "e2", text })) };
+  const { summary, found } = await check("browser_act", args, { site: "example.com", ...options });
+  const secrets = options?.secrets ?? [];
+  const card = { summary, sensitive: found };
+  const block = buildApprovalAskBlock("effect", "browser_act", args, secrets, card);
+  if (block.kind !== "ask") throw new Error("expected an ask");
+  const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join("|")}>`;
+  expect(wordCard(block.text, block.words?.text, word)).toBe(question);
+  expect(block.detail).toBe(detail);
 });
 
 it("keeps the full card when the page action does more than type, or the review asks", async () => {
@@ -127,7 +189,7 @@ it("keeps the full card when the page action does more than type, or the review 
 
   const submit = { actions: [...fill(RESIDENT).actions, { kind: "click", ref: "e4" }] };
   const typed = await check("browser_act", submit, { site });
-  expect(typed.summary?.lines).toEqual([RESIDENT]);
+  expect(typed.summary?.lines).toEqual([HIDDEN]);
   typed.approve();
   // Any card this one still gets comes from the review, whose reason only the full card shows.
   expect(await check("browser_act", submit, { site })).toMatchObject({

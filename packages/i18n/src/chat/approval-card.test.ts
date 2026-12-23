@@ -76,6 +76,8 @@ describe("approval card phrases", () => {
             ? /\u2066\{1\}\u2069.*\{0\}/
             : /^(?=.*\{1\}.*\{0\}).*\p{L}.*\{0\}/u,
         );
+      // Nor may a bot's name turn the question: a letter or a direction mark stands before it.
+      if (phrase === "archiveBot") expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
     }
   });
 
@@ -173,6 +175,25 @@ describe("approval card phrases", () => {
       "내 컴퓨터에서 명령을 실행할까요?",
       "내 컴퓨터에서 “메모” 앱을 사용할까요?",
       "셸 명령을 실행할까요?",
+    ]);
+  });
+
+  it("says what a screenshot shows, that a bot is kept, and where details go", () => {
+    korean();
+    expect([
+      shown("shareScreen", []),
+      shown("archiveBot", ["요리 도우미"]),
+      shown("typeOn", ["example.test"]),
+      shown("typeHere", []),
+      shown("callsKorea", []),
+      shown("nationwide", []),
+    ]).toEqual([
+      "봇 컴퓨터의 전체 화면을 찍어 이 대화에 올릴까요?",
+      "\u200e“요리 도우미” 봇을 지우지 않고 보관할까요?",
+      "“example.test” 사이트에 이 내용을 입력할까요?",
+      "이 페이지에 이 내용을 입력할까요?",
+      "한국으로 거는 전화예요. 국제 전화 요금이 나올 수 있어요.",
+      "이런 전국 대표 번호는 해외에서 걸면 연결되지 않을 수 있어요.",
     ]);
   });
 

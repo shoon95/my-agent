@@ -1956,8 +1956,12 @@ describe("answering approvals together", () => {
       `Worker: Add calendar event “Dentist • Date: 25”?\n• ${nine}\n` +
         "• Location: 3·1 Hall • Notes: none\n• Notes: One Calendar: Work",
     );
-    const named = { bot: { name: "• Date" }, message: { blocks: [{ kind: "ask", text: "Go?" }] } };
-    expect(approvalText(named as never)).toBe("Date: Go?");
+    const message = { blocks: [{ kind: "ask", text: "Go?" }] };
+    const named = (chat: object) =>
+      approvalText({ bot: { name: "• Date" }, chat, message } as never);
+    expect(named({ kind: "group", name: "Our\nhome" })).toBe("Date, Our home: Go?");
+    expect(named({ kind: "external", name: "Room" })).toBe("Date, Room: Go?");
+    expect(named({ kind: "external", name: null })).toBe("Date: Go?");
   });
 
   it("unpicks a card that left and one that changed until it is picked again", async () => {

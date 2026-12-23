@@ -45,9 +45,8 @@ describe("a call to South Korea", () => {
       ],
       onceOnly: true,
     });
-    expect(card("1588-0000", KOREA, 5, false).lines[1]).toBe(
-      "A nationwide number like this one may not connect from abroad.",
-    );
+    const nationwide = placeCallCardSummary(canonical({ to: "1588-0000" }, KOREA), [], 5, false);
+    expect(nationwide.lines.slice(0, 2)).toEqual([say("callsKorea"), say("nationwide")]);
   });
 
   it("opens in Korean as an AI whose call is transcribed, and hangs up when that is unwelcome", () => {
