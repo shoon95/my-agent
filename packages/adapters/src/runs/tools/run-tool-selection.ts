@@ -56,7 +56,7 @@ import {
   SCHEDULE_TOOL_NAMES,
 } from "../../tools/schedule-tools.js";
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
-import { SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
+import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
 import type { Transit } from "../../transit/transit-factory.js";
 import type { RunProviders } from "../assembly/run-context.js";
 import {
@@ -118,6 +118,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "list_secrets",
   "cloud_agent_status",
   "purchase_status",
+  BUS_ARRIVALS,
   SUBWAY_ARRIVALS,
 ]);
 
@@ -456,6 +457,7 @@ export function selectBuiltinToolsForRun(options: {
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.paidServicesEnabled || tool.name !== "service_call") &&
+      (options.transit?.bus || tool.name !== BUS_ARRIVALS) &&
       (options.transit?.subway || tool.name !== SUBWAY_ARRIVALS) &&
       // Whoever approves the sign-up picks where this bot's calls go, so only the owner sees its
       // code, in a chat they are in: a routine's narration is not shown while it waits.

@@ -1,7 +1,9 @@
 import type { SeoulSubway } from "../providers/transit/seoul/seoul-subway.js";
 import type { ToolHandlers } from "../runs/tools/run-tool-gate.js";
+import { busArrivals } from "./bus-arrivals.js";
 import { reportAge, seoulClock } from "./seoul-fields.js";
 import {
+  BUS_ARGS_ERROR,
   NO_FRESH_TRAINS,
   NO_TRAINS,
   SUBWAY_ARGS_ERROR,
@@ -9,7 +11,7 @@ import {
   TRANSIT_OFF,
   TRANSIT_SOURCE,
 } from "./transit.prompt.js";
-import { subwayArrivalsArgs } from "./transit.tool-definition.js";
+import { busArrivalsArgs, subwayArrivalsArgs } from "./transit.tool-definition.js";
 import { TransitLookupError } from "./transit-requests.js";
 
 /** 서비스 문서의 보정 예시: 자료가 2분 늦으면 열차는 한 역을 더 갔다. */
@@ -44,6 +46,13 @@ const orFailure = <T>(answer: Promise<T>) =>
   });
 
 export const transitToolHandlers: ToolHandlers = {
+  async bus_arrivals(ctx, call) {
+    const { bus } = ctx.providers.transit;
+    if (!bus) return call.finish({ error: TRANSIT_OFF });
+    const input = busArrivalsArgs.safeParse(call.args);
+    if (!input.success) return call.finish({ error: BUS_ARGS_ERROR });
+    return call.finish(await orFailure(busArrivals(bus, input.data, ctx.context.signal)));
+  },
   async subway_arrivals(ctx, call) {
     const { subway } = ctx.providers.transit;
     if (!subway) return call.finish({ error: TRANSIT_OFF });

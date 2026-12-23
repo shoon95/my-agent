@@ -22,6 +22,7 @@ describeFast("pnpm test emulator pin", () => {
   it("never enables billed paid services through inherited configuration", () => {
     expect(process.env.PAID_SERVICES_PROVIDER).toBe("disabled");
     expect(process.env.PAID_SERVICES_API_KEY).toBeUndefined();
+    expect(process.env.SEOUL_BUS_API_KEY).toBeUndefined();
     expect(process.env.SEOUL_SUBWAY_API_KEY).toBeUndefined();
   });
 

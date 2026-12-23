@@ -537,17 +537,24 @@ above the ceiling; calls the provider does not bill are
 free. A call that may have run without an answer keeps its hold for the credit
 reconciler to flag. Every call appears in Usage under the `services` provider.
 
-## Seoul subway arrivals
+## Seoul bus and subway arrivals
 
-Bots can say when the next train comes at a Seoul station from the city's live data. It is off by
-default, and without a key the tool is not offered. Set `SEOUL_SUBWAY_API_KEY` on the worker (and API
-for inline execution) to turn on the read-only tool `subway_arrivals`. Request a real-time subway
-key, not the general one, on
-[Seoul Open Data Plaza](https://data.seoul.go.kr/dataList/OA-12764/A/1/datasetView.do).
+Bots can say when the next bus or train comes in Seoul from the city's live data. It is off by
+default. Each key turns on one read-only tool, on the worker (and API for inline execution):
 
-The key allows 1,000 requests a day. A process stops at 900 a day and 30 a minute, and reuses an
-answer for 30 seconds. The service answers over plain HTTP only, so the key and the station's name
-cross the network unencrypted. Other cities are not covered.
+- `SEOUL_BUS_API_KEY` turns on `bus_arrivals`. Request
+  [서울특별시_정류소정보조회 서비스](https://www.data.go.kr/data/15000303/openapi.do) on data.go.kr.
+- `SEOUL_SUBWAY_API_KEY` turns on `subway_arrivals`. Request a real-time subway key, not the general
+  one, on [Seoul Open Data Plaza](https://data.seoul.go.kr/dataList/OA-12764/A/1/datasetView.do).
+
+Each key allows 1,000 requests a day. A process stops at 900 a day and 30 a minute per service, and
+reuses an answer for 30 seconds. Other cities are not covered.
+
+Both services answer over plain HTTP only, so the key and the stop's name cross the network
+unencrypted. data.go.kr gives an account
+[one key for all of its APIs](https://www.data.go.kr/bbs/faq/selectFaqList.do): someone who sees the
+bus key can use every data.go.kr API you applied for. If that happens, reissue the key there. The old
+one stops working everywhere, so update your other uses too.
 
 ## Image and video generation
 
