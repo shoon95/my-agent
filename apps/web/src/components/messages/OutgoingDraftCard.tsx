@@ -20,6 +20,7 @@ import { useSave } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { Notice } from "../Notice";
+import { AskRows } from "./AskDetail";
 import { ChatCard, ChatCardActions, ChatCardHeader } from "./ChatCard";
 import { ChatCardStatus } from "./ChatCardStatus";
 
@@ -27,10 +28,13 @@ export function OutgoingDraftCard({
   block,
   onAnswer,
   canAnswer,
+  answersHidden,
 }: {
   block: Extract<MessageBlock, { kind: "ask" }>;
   onAnswer: (answer: string, rpc: RpcClient) => Promise<unknown>;
   canAnswer: boolean;
+  /** The card waits but draws no buttons, while several are being answered together. */
+  answersHidden?: boolean;
 }) {
   const draft = block.outgoingDraft!;
   const { t } = useLingui();
@@ -45,7 +49,7 @@ export function OutgoingDraftCard({
     !answer.pending && !answer.error ? answer.input : undefined,
   );
   const open = status === "pending";
-  const toLabel = t`To`;
+  const toLabel = t({ message: "To", context: "recipient" });
   const Icon = isEmail ? Mail : isPost ? Globe : MessageSquare;
   const [copying, setCopying] = useState(false);
   async function copyDraft() {
@@ -53,7 +57,7 @@ export function OutgoingDraftCard({
     setCopying(true);
     try {
       const text = [
-        `${t`To`}: ${values.to}`,
+        `${toLabel}: ${values.to}`,
         `${t`Subject`}: ${values.subject}`,
         "",
         values.body,
@@ -117,16 +121,26 @@ export function OutgoingDraftCard({
               <span className="shrink-0 text-body-sm text-muted-foreground">{toLabel}</span>
             )}
             {open ? (
-              <Textarea
-                id={`${id}-to`}
-                rows={1}
-                inputMode={isEmail ? "email" : "text"}
-                spellCheck={false}
-                autoCapitalize="none"
-                className={`${inlineField} min-h-0 resize-none break-all`}
-                value={values.to}
-                onChange={(event) => setValues({ ...values, to: event.target.value })}
-              />
+              // The same text under the field makes it as tall in browsers without `field-sizing`.
+              <div className="grid min-w-0 flex-1 *:col-start-1 *:row-start-1">
+                <span
+                  aria-hidden="true"
+                  // off-scale: must match the field's own size, or the two wrap differently
+                  className="invisible whitespace-pre-wrap break-all border text-[16px]/6 md:text-body"
+                >
+                  {`${values.to} `}
+                </span>
+                <Textarea
+                  id={`${id}-to`}
+                  rows={1}
+                  inputMode={isEmail ? "email" : "text"}
+                  spellCheck={false}
+                  autoCapitalize="none"
+                  className={`${inlineField} min-h-0 resize-none overflow-hidden break-all`}
+                  value={values.to}
+                  onChange={(event) => setValues({ ...values, to: event.target.value })}
+                />
+              </div>
             ) : (
               <p className="min-w-0 break-all text-body">{shown.to}</p>
             )}
@@ -149,7 +163,13 @@ export function OutgoingDraftCard({
           )}
         </div>
       </fieldset>
-      {open ? (
+      {/* A long message, a keyboard or a newer message can take the field above off the screen. */}
+      {open && values.kind !== "post" ? (
+        <div className="mt-3 break-all text-body-sm">
+          <AskRows rows={[{ name: toLabel, text: values.to }]} dir="ltr" />
+        </div>
+      ) : null}
+      {open && answersHidden ? null : open ? (
         <ChatCardActions>
           <Button
             type="button"

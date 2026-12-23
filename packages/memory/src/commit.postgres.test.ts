@@ -1,7 +1,14 @@
-import type { AdapterContext, MemoryCommitRequest } from "@rakazo/adapter-kit";
+import type { AdapterContext, MemoryCommitRequest, MemorySource } from "@rakazo/adapter-kit";
 import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
-import { asSystem, createDb, runAsSystem } from "@rakazo/db";
+import {
+  asSystem,
+  createDb,
+  createMemorySuggestion,
+  runAsSystem,
+  runAsTenant,
+  TemporaryChatError,
+} from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MarkdownMemoryStore } from "./index.js";
 
@@ -46,6 +53,13 @@ describePostgres("memory commits (PostgreSQL)", () => {
                 userId: context.userId,
                 name: "Memory Test Bot",
                 color: "ink",
+                thread: {
+                  create: {
+                    id: "memory-commit-thread",
+                    spaceId: context.spaceId,
+                    userId: context.userId,
+                  },
+                },
               },
             },
           },
@@ -68,8 +82,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
       scope: "user",
       path,
       content,
-      sourceRunId: `run-${content}`,
-      sourceThreadId: `thread-${content}`,
+      source: { kind: "run", runId: `run-${content}`, threadId: "memory-commit-thread" },
     };
   }
 
@@ -133,7 +146,7 @@ describePostgres("memory commits (PostgreSQL)", () => {
             revision: result.revision,
             content: result.content,
             sourceRunId: `run-${result.content}`,
-            sourceThreadId: `thread-${result.content}`,
+            sourceThreadId: "memory-commit-thread",
           });
         }
       }),
@@ -238,4 +251,73 @@ describePostgres("memory commits (PostgreSQL)", () => {
       expect(afterRetry.revisions).toHaveLength(5);
       expect(afterRetry.revisions.at(-1)).toMatchObject({ revision: 5, content: "rejected" });
     }));
+
+  describe("임시 대화에서 나온 기억", () => {
+    const { spaceId, userId } = context;
+    const botId = "memory-commit-bot";
+    const [sideChat, temporaryChat] = ["side-chat", "temporary-chat"];
+    const from = (threadId: string): MemorySource => ({ kind: "run", runId: "run-1", threadId });
+    const inTenant = <T>(work: () => Promise<T>) => runAsTenant({ spaceId, userId }, work);
+    const facts = (scope: MemoryCommitRequest["scope"], source: MemorySource) => ({
+      scope,
+      ...(scope === "user" ? {} : { botId }),
+      ...(scope === "member" ? { memberUserId: userId } : {}),
+      path: "facts.md",
+      content: "매운 음식을 못 먹는다",
+      source,
+    });
+
+    beforeAll(async () => {
+      const db = asSystem(prisma);
+      const { id: sideChatOfMessageId } = await db.message.create({
+        data: { threadId: "memory-commit-thread", seq: 0, role: "user", blocks: [] },
+      });
+      const beside = { spaceId, userId, memberUserId: userId, sideChatOfMessageId };
+      await db.thread.create({ data: { ...beside, id: sideChat } });
+      await db.thread.create({
+        data: { ...beside, id: temporaryChat, temporaryUntil: new Date() },
+      });
+    });
+
+    it.each(["user", "bot", "member"] as const)("%s 기억에 저장하지 않는다", async (scope) => {
+      for (const threadId of [temporaryChat, "already-deleted-chat"])
+        await expect(
+          inTenant(() => store.commit(facts(scope, from(threadId)), context)),
+        ).rejects.toThrow(TemporaryChatError);
+      const { documents } = await inTenant(() => store.read(facts(scope, from("")), context));
+      expect(documents.filter(({ path }) => path === "facts.md")).toEqual([]);
+    });
+
+    it("이미 있는 기억을 지우지 않는다", async () => {
+      const saved = await inTenant(() => store.commit(facts("user", from(sideChat)), context));
+      const remove = (source: MemorySource) =>
+        inTenant(() =>
+          store.remove({ id: saved.id, scope: "user", path: saved.path, source }, context),
+        );
+      await expect(remove(from(temporaryChat))).rejects.toThrow(TemporaryChatError);
+      await expect(remove(from(sideChat))).resolves.toEqual({ removed: true });
+    });
+
+    it("팀 기억으로 추천하지 않는다", async () => {
+      const suggest = (sourceThreadId: string) => {
+        const said = { content: `${sourceThreadId}에서 나온 말`, sourceRunId: "run-1" };
+        const suggestion = { spaceId, botId, proposerUserId: userId, sourceThreadId, ...said };
+        return inTenant(() => createMemorySuggestion(prisma, suggestion));
+      };
+      await expect(suggest(temporaryChat)).rejects.toThrow(TemporaryChatError);
+      await expect(suggest(sideChat)).resolves.toMatchObject({ status: "created" });
+    });
+
+    it("사람이 설정에서 고치는 기억은 대화와 상관없이 저장한다", async () => {
+      const saved = await inTenant(() => store.commit(facts("bot", { kind: "person" }), context));
+      expect(saved.revision).toBe(1);
+    });
+
+    it("표시는 곁가지 대화에만 넣을 수 있다", async () => {
+      const mark = { where: { botId }, data: { temporaryUntil: new Date() } };
+      await expect(inTenant(() => prisma.thread.update(mark))).rejects.toThrow(
+        "threads_temporary_chk",
+      );
+    });
+  });
 });

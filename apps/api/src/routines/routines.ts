@@ -41,6 +41,7 @@ import {
 } from "@rakazo/db";
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "../routes/context.js";
+import { unusedRoutines } from "./routine-unused.js";
 
 export function assertRoutineSchedule(input: CreateRoutineInput): void {
   if (hasMixedOneShotSchedule(input.crons)) {
@@ -138,6 +139,7 @@ export function mapRoutine(row: {
   watchState: unknown;
   lastRunAt: Date | null;
   nextRunAt: Date | null;
+  onceAt?: Date | null;
   endsAt: Date | null;
   createdAt: Date;
 }): Routine {
@@ -170,6 +172,7 @@ export function mapRoutine(row: {
     watchState: parseRoutineWatchState(row.watchState),
     lastRunAt: row.lastRunAt?.toISOString() ?? null,
     nextRunAt: row.nextRunAt?.toISOString() ?? null,
+    onceAt: row.onceAt?.toISOString() ?? null,
     endsAt: row.endsAt?.toISOString() ?? null,
     scheduleDelayed: routineScheduleDelayed({
       active: row.active,
@@ -181,6 +184,10 @@ export function mapRoutine(row: {
 
 type RoutineRow = Parameters<typeof mapRoutine>[0] & {
   userId: string;
+  onceAt: Date | null;
+  failurePaused: boolean;
+  resumeOnRestore: boolean;
+  updatedAt: Date;
   threadId: string | null;
   computerPromptHash: string | null;
 };
@@ -280,6 +287,7 @@ export async function routineViews(
     }
   }
   const computer = await computerSwitches(deps, actor, rows, botOwners);
+  const unused = await unusedRoutines(prisma, actor, rows);
   const owners = await prisma.spaceMember.findMany({
     where: { spaceId: actor.spaceId, userId: { in: [...new Set(rows.map((row) => row.userId))] } },
     select: {
@@ -299,6 +307,7 @@ export async function routineViews(
     const botOwner = botOwners.get(row.botId);
     return {
       ...mapRoutine(row),
+      unused: unused.get(row.id) ?? null,
       editable: row.userId === actor.userId,
       ...(botOwner !== undefined ? { canUseInboundTriggers: botOwner === actor.userId } : {}),
       runsAs:

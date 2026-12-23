@@ -68,6 +68,16 @@ export function restockWatchUrl(href: string | undefined): string | undefined {
 }
 
 /**
+ * The one-line details of an item a member can ask a price alert for, with the address a watch
+ * would check, or nothing. Hotels have no one price: it changes with the dates.
+ */
+export function priceAlertTarget(item: Parameters<typeof productListingTarget>[0]) {
+  const target = productBuyTarget(item);
+  const url = restockWatchUrl(item.href);
+  return target && url ? { ...target, url } : undefined;
+}
+
+/**
  * How a card shows an item's stock: sold out, whether to add an out-of-stock badge (only when the
  * bot gave none), and the address a restock watch would check.
  */

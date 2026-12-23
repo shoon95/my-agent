@@ -6,7 +6,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { routineWakeupJob } from "@rakazo/adapter-kit";
 import type { RoutineWatch } from "@rakazo/contracts";
-import { RoutineWatchSchema, TimeZoneSchema } from "@rakazo/contracts";
+import { TimeZoneSchema } from "@rakazo/contracts";
 import {
   ClientError,
   isOneShotRoutineCron,
@@ -20,6 +20,7 @@ import { mcpEventToolError, validateMcpRoutineEvent } from "../mcp/events/event-
 import { newRoutineEnd, routineEndInZone } from "../routines/routine-end.js";
 import { failurePausedRunErrors } from "../routines/routine-failure-pause.js";
 import { postRoutineNotice, routineNoticeTarget } from "../routines/routine-notice.js";
+import { watchPriceText, watchToolView } from "../routines/routine-restock-price.js";
 import { modelSafeWatchState } from "../routines/routine-restock-watch.js";
 import type { RoutineEvents } from "../routines/routine-triggers.js";
 import {
@@ -44,7 +45,7 @@ import {
   withNow,
 } from "./schedule-timing.js";
 import { describeRoutineTiming } from "./schedule-update-view.js";
-import { scheduleWatch } from "./schedule-watch.js";
+import { parseToolWatch, scheduleWatch } from "./schedule-watch.js";
 
 export { eventsResult } from "./schedule/schedule-events.js";
 export { changeUserTimezone, userTimeZone } from "./schedule/schedule-timezone.js";
@@ -559,13 +560,16 @@ async function createWatchFromTool(
     name: row.name,
     routine: { webhookEnabled: row.webhookEnabled, active: row.active },
   });
+  const { everyMinutes, maxPrice } = parsed.data;
   return {
     ok: true as const,
     routineId: row.id,
     name: row.name,
-    watch: { ...parsed.data, ...parsed.filter },
+    watch: watchToolView({ ...parsed.data, ...parsed.filter }),
     ...(row.endsAt ? { endAt: describeRoutineTiming(row).endAt } : {}),
-    note: `Takes a first reading now, then checks every ${parsed.data.everyMinutes} minutes and runs only when it changes.`,
+    note: maxPrice
+      ? `Checks now and every ${everyMinutes} minutes, and runs once each time the price comes down to ${watchPriceText(maxPrice)}, at once if it is already there.`
+      : `Takes a first reading now, then checks every ${everyMinutes} minutes and runs only when it changes.`,
     ...eventsResult(input.events),
   };
 }
@@ -632,8 +636,7 @@ export function watchFromTool(value: unknown): RoutineWatch | undefined {
       return undefined;
     }
   }
-  const parsed = RoutineWatchSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
+  return parseToolWatch(value).data;
 }
 
 /** Creating unattended shell work requires explicit approval, including JSON tool input. */

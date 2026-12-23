@@ -6,6 +6,7 @@ import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { withRunLease } from "../assembly/run-messages.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
+import * as runNotifications from "../lifecycle/run-notifications.js";
 import { toolAskFor } from "./run-tool-questions.js";
 
 const postgres =
@@ -120,6 +121,7 @@ postgres("a tool's question in a running run (PostgreSQL)", () => {
     });
 
   it("waits in the call for an answer given through another instance", async () => {
+    const notify = vi.spyOn(runNotifications, "notifyRun");
     const ask = toolAskFor(runContext({ ownerStartedRun: true, messagingChannelRun: false }))!;
     const answer = runAsSystem("agent run tool call", () =>
       ask(QUESTION, new AbortController().signal),
@@ -142,6 +144,7 @@ postgres("a tool's question in a running run (PostgreSQL)", () => {
     );
     await otherInstance.notify(committed!.threadId, committed!.seq);
     expect(await answer).toEqual({ action: "accept", values: { approve: true } });
+    expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "help", messageId: posted.id });
     expect(await card(posted.id)).toMatchObject({ status: "accepted" });
     expect(await card(posted.id)).not.toHaveProperty("sealedValues");
   });

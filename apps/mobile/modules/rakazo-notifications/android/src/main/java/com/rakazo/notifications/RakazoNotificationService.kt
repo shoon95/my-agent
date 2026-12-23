@@ -368,7 +368,7 @@ class RakazoNotificationService : Service() {
     foreground(
       builder(Channels.LIVE)
         .setSmallIcon(R.drawable.ic_rakazo_notification)
-        .setContentTitle("중요 메일 알림 켜짐")
+        .setContentTitle(if (mail.alerting()) "중요 메일 알림 켜짐" else "메일 확인 연결됨")
         .setContentIntent(openApp())
         .setOnlyAlertOnce(true)
         .setOngoing(true)

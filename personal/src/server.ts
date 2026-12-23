@@ -22,6 +22,7 @@ import { randomUUID } from "node:crypto";
 import { loginSettings } from "./login-settings";
 import { PhoneDownload } from "./phone";
 import { bindRakazo } from "./rakazo";
+import { naverPages } from "./naver-page";
 import { dashboard, planAction, reviewWithMail, wake } from "./planner";
 import { phoneSignals, settleApps } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
@@ -1130,6 +1131,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
         join(root, "installer-id"),
       )
     : undefined;
+  const pages = naverPages(root, code);
   if (name === "web")
     bindRakazo(
       join(runtime, "core.sock"),
@@ -1145,6 +1147,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
           : undefined;
       },
       owner,
+      pages,
     );
   if (name === "web" && publicHost)
     bindRakazo(
@@ -1161,6 +1164,7 @@ function bind(name: string, handler: ReturnType<typeof workspace>["web"]) {
           : undefined;
       },
       owner,
+      pages,
     );
   const server = createServer((req, res) => void serve(req, res));
   server.requestTimeout = 3600000;

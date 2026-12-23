@@ -81,6 +81,9 @@ export async function readCore(
  select t.id,t."spaceId",t."groupId",p.uid,g.name as grp,b.name from threads t join private p on t."spaceId"=p.id
  left join bots b on b.id=t."botId" left join chat_groups g on g.id=t."groupId"
  where t."userId"=p.uid and t."externalConversationId" is null and (t."memberUserId" is null or t."memberUserId"=p.uid)
+ -- 도우미는 숨은 대화에서 따로 일한다. 시작 카드가 곁가지나 바깥 메신저 대화에 있거나, 카드가 지워져 어디서 시작했는지 모르면 읽지 않는다.
+ and (t."helperBotId" is null or exists(select 1 from runs h join messages c on c.id=h."sourceMessageId" join threads o on o.id=c."threadId"
+ where h."threadId"=t.id and h.trigger='helper' and o."helperBotId" is null and o."sideChatOfMessageId" is null and o."externalConversationId" is null))
  and b."archivedAt" is null and g."archivedAt" is null and t."sideChatOfMessageId" is null
  ), recent as (
  select left(coalesce(b.name,a.name,''),60) as bot,left(coalesce(a.grp,''),60) room, m.role,

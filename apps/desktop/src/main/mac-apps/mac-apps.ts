@@ -10,18 +10,11 @@ import { t } from "../i18n.js";
 import type { IpcCaller } from "../ipc/ipc.js";
 import type { MacHelperAnswer } from "./mac-helper.js";
 
+export { previewField } from "@rakazo/core";
+
 /** An outside label must not add lines or reorder the native confirmation. */
 export const oneLine = (text: unknown) =>
   typeof text === "string" ? text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").trim() : "";
-
-/** A field cannot introduce a new approval row. Keep joiners for emoji and script shaping. */
-export function previewField(value = "") {
-  return value.replace(/\r\n|[\\↵\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => {
-    if (char === "\u200c" || char === "\u200d") return char;
-    if (/[\r\n\p{Zl}\p{Zp}]/u.test(char)) return " ↵ ";
-    return `\\u{${char.codePointAt(0)!.toString(16)}}`;
-  });
-}
 
 type MacAppPrompt = { title: string; detail: string; action: string };
 

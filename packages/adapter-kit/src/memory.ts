@@ -49,6 +49,15 @@ export interface MemoryEditContext extends AdapterContext {
   manualEdit?: boolean;
 }
 
+/**
+ * 누가 기억을 바꾸는지: 대화의 실행, 설정 화면의 사람, 만료 정리 같은 관리 작업. 필수로 두어
+ * 새로 부르는 곳이 빠뜨리지 못하게 한다. 임시 대화의 실행이면 저장소가 거절한다.
+ */
+export type MemorySource =
+  | { kind: "run"; runId: string; threadId: string }
+  | { kind: "person" }
+  | { kind: "upkeep" };
+
 export interface MemoryCommitRequest {
   scope: MemoryDocumentScope;
   botId?: string;
@@ -57,8 +66,7 @@ export interface MemoryCommitRequest {
   content: string;
   /** When set, commit fails if the live document revision is no longer this value. */
   expectedRevision?: number;
-  sourceRunId?: string;
-  sourceThreadId?: string;
+  source: MemorySource;
 }
 
 export interface MemoryRemoveRequest {
@@ -68,6 +76,7 @@ export interface MemoryRemoveRequest {
   botId?: string;
   memberUserId?: string;
   path: string;
+  source: MemorySource;
 }
 
 export interface MemoryRevision {

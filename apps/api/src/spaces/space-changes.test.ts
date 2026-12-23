@@ -220,6 +220,10 @@ describe("space change procedures", () => {
     expect(publishSpaceChange).toHaveBeenCalledExactlyOnceWith(actor.spaceId, "routines");
   });
 
+  it("maps an unused routine's removal to the routines signal", () => {
+    expect(spaceChangesFor(["routines", "removeUnused"])).toEqual(["routines"]);
+  });
+
   it("maps a created artifact to the artifacts signal", () => {
     expect(spaceChangesFor(["artifacts", "create"])).toEqual(["artifacts"]);
   });

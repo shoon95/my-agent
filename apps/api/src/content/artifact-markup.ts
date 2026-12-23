@@ -10,7 +10,7 @@ import {
 import { attachmentExtensionForMimeType, ClientError } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { ChatMovedError } from "@rakazo/db";
-import { privateMemberFor } from "./artifact-audience.js";
+import { uploadMember } from "./artifact-audience.js";
 import {
   createdArtifact,
   findClientArtifact,
@@ -77,9 +77,7 @@ export async function markUpArtifact(
   },
   signal?: AbortSignal,
 ) {
-  const expectedMemberUserId = input.groupId
-    ? null
-    : await privateMemberFor(deps.prisma, actor, input.botId);
+  const expectedMemberUserId = input.groupId ? null : await uploadMember(deps.prisma, actor, input);
   const replayed = await findReplayedArtifact(deps.prisma, actor, input, expectedMemberUserId);
   if (replayed) return createdArtifact(replayed);
   // The picture and its marked copy go in one message.

@@ -55,8 +55,8 @@ test("a routine can watch for a product variant to restock", async ({ page }, te
 
   const card = editor.getByTestId("routine-watch-card");
   const kind = card.getByRole("combobox", { name: "What to watch" });
-  await chooseOption(kind, "A product restock");
-  await expect(kind).toHaveText("A product restock");
+  await chooseOption(kind, "A product restock or price");
+  await expect(kind).toHaveText("A product restock or price");
   await card.getByRole("textbox", { name: "HTTPS URL" }).fill("https://trail.example.test/cup");
   const variant = card.getByRole("textbox", { name: "Variant (optional)" });
   await variant.fill("Sage / 30 oz");

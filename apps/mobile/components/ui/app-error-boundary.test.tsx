@@ -7,6 +7,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setAppLocked } from "../../lib/platform/app-foreground";
 import { reportMobileError } from "../../lib/platform/monitoring";
 import { completeMobileStartup } from "../../lib/platform/startup";
 import { AppErrorBoundary } from "./app-error-boundary";
@@ -41,6 +42,7 @@ vi.mock("react-native", () => ({
   ActivityIndicator: () => <span data-spinner="true" />,
   Alert: { alert: vi.fn() },
   AppState: { currentState: "active", addEventListener: vi.fn(() => ({ remove: vi.fn() })) },
+  Modal: ({ children }: { children?: ReactNode }) => <dialog>{children}</dialog>,
   Linking: { openURL: vi.fn(async () => true) },
   Platform: { OS: "ios" },
   Pressable: (props: { children?: ReactNode; disabled?: boolean; onPress?: () => void }) => (
@@ -117,6 +119,21 @@ describe("AppErrorBoundary", () => {
     expect(reportMobileError).toHaveBeenCalledOnce();
     expect(SplashScreen.hideAsync).toHaveBeenCalledOnce();
     expect(completeMobileStartup).toHaveBeenCalledOnce();
+  });
+
+  it("앱이 잠겨 화면이 가려진 동안에는 오류 화면을 따로 뜨는 창에 보인다", async () => {
+    await act(async () =>
+      root.render(
+        <AppErrorBoundary>
+          <Child />
+        </AppErrorBoundary>,
+      ),
+    );
+    expect(container.querySelector("dialog")).toBeNull();
+    act(() => setAppLocked(true));
+    expect(container.querySelector("dialog h1")?.textContent).toBe("Could not load");
+    act(() => setAppLocked(false));
+    expect(container.querySelector("dialog")).toBeNull();
   });
 
   it("automatically downloads and reloads when a newer OTA update is available on catch", async () => {
