@@ -9,6 +9,7 @@ import { formatApprovalAnswer } from "../../components/cards/SettledApprovalRow"
 import { errorText } from "../api/user-error";
 import { askActionLabel } from "../cards/ask-action-label";
 import { plainAskTitle } from "../cards/ask-title";
+import { dateLocaleForUi } from "../i18n/i18n";
 import { hapticSuccess } from "../native/haptics";
 import { useConfirmationGuard } from "../native/use-confirmation-guard";
 import { refreshRpcQueries, useSave } from "../query/query";
@@ -26,19 +27,22 @@ export function answerLabel(answer: Answer): string {
   return askActionLabel({ id: answer, label: "" }, { approval: true });
 }
 
-/** Which bot asks to do what, and on a second line what its card shows of it. */
+/** Which bot asks to do what, then each part of what its card shows on a marked line of its own. */
 export function approvalText({ bot, message }: PendingApproval): string {
   const [ask] = message.blocks;
   if (ask?.kind !== "ask") return bot.name;
-  const card = wordAsk(ask);
+  const card = wordAsk(ask, dateLocaleForUi());
   const draft: { to?: string; subject?: string; body?: string } = card.outgoingDraft?.values ?? {};
-  const shown = [card.detail, draft.to, draft.subject, draft.body].filter(Boolean).join(", ");
-  // A line break in a name or a value would read as one more card. JavaScript's \s lacks U+0085.
-  return [`${bot.name}: ${plainAskTitle(card.text ?? "")}`, shown]
-    .map((line) => line.replace(/[\s\u0085]+/g, " ").trim())
-    .filter(Boolean)
-    .join("\n");
+  // An indented line goes on with the part before it.
+  const parts = [...(card.detail ?? "").split(/\n(?!\s)/), draft.to, draft.subject, draft.body];
+  const shown = parts.map((part) => oneLine(part ?? "")).filter(Boolean);
+  // Only the first line has no mark, so a bot's name cannot open with one.
+  const asks = oneLine(`${bot.name}: ${plainAskTitle(card.text ?? "")}`).replace(/^[•\s]+/, "");
+  return [asks, ...shown.map((part) => `• ${part}`)].join("\n");
 }
+
+/** A line break in a name or a value would read as one more card. JavaScript's \s lacks U+0085. */
+const oneLine = (text: string) => text.replace(/[\s\u0085]+/g, " ").trim();
 
 /** The cards with an empty line between them, each cut to `max` characters. */
 function listed(cards: PendingApproval[], max = Number.POSITIVE_INFINITY): string {

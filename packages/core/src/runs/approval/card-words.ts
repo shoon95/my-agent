@@ -11,6 +11,21 @@ export const CARD_PHRASES = {
     "Bots, groups, chats, files, memory, and integrations in this space stay separate from other spaces.",
   command: "Command",
   name: "Name",
+  addEvent: "Add calendar event “{0}”?",
+  addReminder: "Add reminder “{0}”?",
+  completeReminder: "Complete reminder?",
+  // Dates and times are ISO text and the last value an IANA zone. Apps write them out.
+  day: "{0} · All day ({1})",
+  days: "{0} – {1} · All day ({2})",
+  moment: "{0} ({1})",
+  span: "{0} – {1} ({2})",
+  everyDays: "Repeats every {0} day(s)",
+  everyWeeks: "Repeats every {0} week(s)",
+  repeatCount: "{0} occurrences",
+  location: "Location",
+  calendar: "Calendar",
+  list: "List",
+  notes: "Notes",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

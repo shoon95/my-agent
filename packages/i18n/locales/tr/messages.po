@@ -1646,6 +1646,11 @@ msgstr "Başka bir {name} ekle"
 msgid "Add another account"
 msgstr "Başka bir hesap ekle"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add calendar event “{0}”?"
+msgstr "“{0}” etkinliği takvime eklensin mi?"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "Takvim etkinliği eklensin mi?"
@@ -1745,6 +1750,11 @@ msgstr "Sağlayıcı ekle"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Add records to the \"{0}\" CRM list: "
 msgstr "\"{0}\" CRM listesine kayıt ekle: "
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add reminder “{0}”?"
+msgstr "“{0}” anımsatıcısı eklensin mi?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add reminder?"
@@ -10557,6 +10567,10 @@ msgstr "Yerel bilgisayar erişimi için en son masaüstü uygulaması gerekir."
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "Yerel ağ (HTTP)"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Location"
+msgstr "Konum"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx

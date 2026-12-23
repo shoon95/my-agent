@@ -1646,6 +1646,11 @@ msgstr "Ajouter un autre {name}"
 msgid "Add another account"
 msgstr "Ajouter un autre compte"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add calendar event “{0}”?"
+msgstr "Ajouter l'événement « {0} » au calendrier ?"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "Ajouter un événement au calendrier ?"
@@ -1745,6 +1750,11 @@ msgstr "Ajouter un fournisseur"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Add records to the \"{0}\" CRM list: "
 msgstr "Ajoutez des enregistrements à la liste CRM « {0} » : "
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add reminder “{0}”?"
+msgstr "Ajouter le rappel « {0} » ?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add reminder?"
@@ -10557,6 +10567,10 @@ msgstr "L'accès à l'ordinateur local nécessite la dernière version de l'appl
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "Réseau local (HTTP)"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Location"
+msgstr "Lieu"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx

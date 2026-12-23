@@ -3,7 +3,7 @@
 import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
-import { joinWords, say, separateAskAnswers } from "@rakazo/core";
+import { joinWords, localTimezone, say, separateAskAnswers } from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import type { ComponentProps, ReactNode, Ref } from "react";
@@ -268,12 +268,19 @@ vi.mock("../../lib/api/api", async (original) => ({
 import { RemoteImagesContext } from "@rakazo/chat-ui/native";
 import { rpc } from "../../lib/api/api";
 import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
+import { setDeviceDateFormatForTests } from "../../lib/i18n/i18n";
+import { approvalText } from "../../lib/inbox/approval-selection";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, refreshRpcQueries } from "../../lib/query/query";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
 import { PendingApprovalsScreen } from "../inbox/pending-approvals";
 import { MessageBubble } from "./message-bubble";
+
+setDeviceDateFormatForTests({ hourCycle: "h23" });
+const at = say("moment", "2026-12-24T09:00:00", localTimezone());
+/** `at` in the dates and the clock of the phone, whichever language its catalog is in. */
+const nine = "Thursday, December 24, 2026 at 09:00";
 
 type BubbleProps = ComponentProps<typeof MessageBubble>;
 
@@ -1141,14 +1148,17 @@ describe("thread cards", () => {
   });
 
   it("words an answered approval's title and the details under it", () => {
-    const [title, name] = [say("createSpace", "Trip"), joinWords([say("name"), ": Trip"])];
-    const words = { text: title.marks, detail: name.marks };
+    const title = say("createSpace", "Trip");
+    const detail = joinWords([joinWords([say("name"), ": Trip"]), at], "\n");
+    const words = { text: title.marks, detail: detail.marks };
     const answered = { ...approval, status: "answered" as const, answer: "allow", words };
     i18n.load("ko", korean);
     i18n.activate("ko");
-    renderBlocks([{ ...answered, text: title.text, detail: name.text }]);
+    renderBlocks([{ ...answered, text: title.text, detail: detail.text }]);
     act(() => container.querySelector("button")!.click());
-    expect(container.textContent).toBe("“Trip” 스페이스를 만들까요?한 번 허용됨이름: Trip");
+    expect(container.textContent).toBe(
+      `“Trip” 스페이스를 만들까요?한 번 허용됨이름: Trip\n${nine}`,
+    );
   });
 
   it("bounds the MCP approval card the same way", () => {
@@ -1487,7 +1497,7 @@ describe("answering approvals together", () => {
     expect(sent[0]!.cards.map(({ digest }) => digest)).toEqual(["a1", "b1"]);
   });
 
-  it("tells alike cards apart, and gives each two lines that no text in it can add to", async () => {
+  it("tells alike cards apart, and marks every line but the first, which no text in it can add", async () => {
     const body = "Hello ".repeat(99).trim();
     const values = { kind: "email", to: "a@example.test", subject: "Hi", body };
     says = {
@@ -1500,9 +1510,9 @@ describe("answering approvals together", () => {
     pressHeader();
     pressHeader();
     const [a, b, c, d] = [
-      "Worker: Create event?\nTitle: Dentist Date: 24",
-      "Worker: Create event?\nTitle: Party Other: Create x? Date: 31",
-      `Worker: Mail\na@example.test, Hi, ${body}`,
+      "Worker: Create event?\n• Title: Dentist\n• Date: 24",
+      "Worker: Create event?\n• Title: Party\n• Other: Create x? Date: 31",
+      `Worker: Mail\n• a@example.test\n• Hi\n• ${body}`,
       "Worker: Create “d”? Other: Create “e”?",
     ];
     expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual([a, b, c, d]);
@@ -1529,13 +1539,29 @@ describe("answering approvals together", () => {
     expect(container.textContent).toContain("Create space “Trip”?Name: Trip");
     pressHeader();
     const [a, b] = [
-      "Worker: “Trip” 스페이스를 만들까요?\n이름: Trip",
-      "Worker: Create space “Trip”?\nName: Trip",
+      "Worker: “Trip” 스페이스를 만들까요?\n• 이름: Trip",
+      "Worker: Create space “Trip”?\n• Name: Trip",
     ];
     expect(boxes().map(({ ariaLabel }) => ariaLabel)).toEqual(expect.arrayContaining([a, b]));
     for (const box of boxes().slice(0, 2)) act(() => box.click());
     press("한 번 허용");
     expect(alert()[1]).toBe(`${a}\n\n${b}`);
+  });
+
+  it("gives each part of a card one line in the confirmation, whatever a value holds", async () => {
+    const title = say("addEvent", "Dentist\n• Date: 25");
+    const rest = "Location: 3·1 Hall • Notes: none\nNotes: One\n  \n  Calendar: Work";
+    const words = { text: title.marks, detail: at.marks };
+    says = { a: { text: title.text, detail: `${at.text}\n${rest}`, words }, b: {} };
+    await change({ a: "1", b: "1" });
+    expect(container.textContent).toContain(nine);
+    pressHeader();
+    expect(boxes()[0]!.ariaLabel).toBe(
+      `Worker: Add calendar event “Dentist • Date: 25”?\n• ${nine}\n` +
+        "• Location: 3·1 Hall • Notes: none\n• Notes: One Calendar: Work",
+    );
+    const named = { bot: { name: "• Date" }, message: { blocks: [{ kind: "ask", text: "Go?" }] } };
+    expect(approvalText(named as never)).toBe("Date: Go?");
   });
 
   it("unpicks a card that left and one that changed until it is picked again", async () => {

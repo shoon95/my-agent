@@ -1646,6 +1646,11 @@ msgstr "再添加一个 {name}"
 msgid "Add another account"
 msgstr "添加其他账户"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add calendar event “{0}”?"
+msgstr "添加日历事件“{0}”？"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "添加日历事件？"
@@ -1745,6 +1750,11 @@ msgstr "添加提供商"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Add records to the \"{0}\" CRM list: "
 msgstr "向 CRM 列表“{0}”添加记录："
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add reminder “{0}”?"
+msgstr "添加提醒事项“{0}”？"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add reminder?"
@@ -10557,6 +10567,10 @@ msgstr "访问本机电脑需要最新版桌面应用。"
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "本地网络 (HTTP)"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Location"
+msgstr "地点"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx

@@ -925,12 +925,12 @@ async function settleToolUncertainty(
 
 /** Ask the owner through an approval card. Parallel calls share the first call's pause. */
 function requestApproval(ctx: RunContext, call: ToolCall, card: ApprovalCardOptions) {
-  const { approval } = ctx.state;
+  const { approval, calendarNames } = ctx.state;
   // Parallel calls can need approval at once. Only the first saves the turn and shows
   // its card; the others wait for that pause. Otherwise a later call's save could make
   // the turn resume a call other than the one the user approved.
   if (approval.request) return approval.request.then(() => pauseForApproval(ctx));
-  approval.request = showApprovalCard(ctx, call, card);
+  approval.request = showApprovalCard(ctx, call, { ...card, calendarNames });
   return approval.request;
 }
 

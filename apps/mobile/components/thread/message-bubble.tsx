@@ -23,6 +23,7 @@ import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { openMobileArtifact } from "../../lib/artifacts/artifact-open";
 import type { ApprovalTarget } from "../../lib/cards/answer-approval";
+import { dateLocaleForUi } from "../../lib/i18n/i18n";
 import { attachmentGroups } from "../../lib/messages/attachment-groups";
 import { isInlineImageBlock } from "../../lib/messages/inline-image";
 import { UserMentionsContext, userMentionTargets } from "../../lib/messages/message-mentions";
@@ -472,7 +473,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     (block) => block.kind === "ask" && Boolean(block.actions?.length),
   );
   if (askBlock?.kind === "ask" && askBlock.actions?.length) {
-    const worded = wordAsk(askBlock);
+    const worded = wordAsk(askBlock, dateLocaleForUi());
     const question = isQuestionAskBlock(askBlock);
     const answered = askBlock.status === "answered";
     const answeredQuestion = question && answered;

@@ -1640,6 +1640,11 @@ msgstr "Tambah {name} lainnya"
 msgid "Add another account"
 msgstr "Tambah akun lain"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add calendar event “{0}”?"
+msgstr "Tambahkan acara kalender “{0}”?"
+
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add calendar event?"
 msgstr "Tambahkan acara kalender?"
@@ -1739,6 +1744,11 @@ msgstr "Tambah penyedia"
 #: apps/web/src/pages/space/Collections.tsx
 msgid "Add records to the \"{0}\" CRM list: "
 msgstr "Tambahkan rekaman ke daftar CRM \"{0}\": "
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Add reminder “{0}”?"
+msgstr "Tambahkan pengingat “{0}”?"
 
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Add reminder?"
@@ -10551,6 +10561,10 @@ msgstr "Akses komputer lokal memerlukan aplikasi desktop terbaru."
 #: apps/mobile/app/pair.tsx
 msgid "Local network (HTTP)"
 msgstr "Jaringan lokal (HTTP)"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Location"
+msgstr "Lokasi"
 
 #: apps/web/src/components/account/AccountMenu.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
