@@ -493,6 +493,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# Skill} other {# Skills}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, one {# Anfrage ablehnen?} other {# Anfragen ablehnen?}}"
 
@@ -1935,6 +1936,7 @@ msgstr "KI-Nutzung diesen Monat"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "Alle"
 
@@ -2498,6 +2500,7 @@ msgstr "Freigabeeinstellungen…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "Freigaben"
 
@@ -3406,7 +3409,7 @@ msgstr "Kamera"
 msgid "Can edit"
 msgstr "Kann bearbeiten"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "Kann nur einzeln erlaubt werden"
 
@@ -3714,7 +3717,7 @@ msgstr "Tarif ändern"
 msgid "Change server"
 msgstr "Server wechseln"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "Hat sich nach dem Auswählen geändert"
 
@@ -6582,6 +6585,7 @@ msgstr "Stoppen fehlgeschlagen"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "Antwort konnte nicht gesendet werden"
 
@@ -12286,6 +12290,7 @@ msgstr "Notizen (optional)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Hier wartet nichts auf dich."
 
@@ -15551,6 +15556,7 @@ msgstr "Sicherheitscode"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"

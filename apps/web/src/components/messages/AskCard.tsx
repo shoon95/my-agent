@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import { Trans, useLingui } from "@lingui/react/macro";
 import { majorityDirection } from "@rakazo/chat-ui/text-direction";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
@@ -88,7 +88,7 @@ function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
             // Page lines can repeat, so their place is their key.
             <ReceiptRow key={index} name={item.name} amount={item.amount} />
           ))}
-          {more ? <li className="text-muted-foreground">{t`${count} more`}</li> : null}
+          {more ? <li className="text-muted-foreground">{moreLabel(count)}</li> : null}
           {total ? <ReceiptRow name={t`Total`} amount={total} /> : null}
         </ul>
       ) : null}
@@ -110,7 +110,11 @@ function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
   );
 }
 
-function formatAnsweredState(
+export const moreLabel = (count: number | string) => t`${count} more`;
+
+export const expiredLabel = () => t`Expired`;
+
+export function formatAnsweredState(
   answer: string | undefined,
   approval: boolean,
   outcome?: "created" | "cancelled",
@@ -142,7 +146,7 @@ function allowsSpace(actions: AskBlock["actions"]): boolean {
   return actions?.some((action) => ALLOW_IN_SPACE.has(action.label)) ?? false;
 }
 
-function approvalActionLabel(
+export function approvalActionLabel(
   id: string,
   fallback: string,
   outcome?: "created" | "cancelled",
@@ -163,6 +167,8 @@ function approvalActionLabel(
 export type AskCardProps = {
   block: AskBlock;
   canAnswer: boolean;
+  /** The card waits but draws no buttons, while several are being answered together. */
+  answersHidden?: boolean;
   answerIsSeparate?: boolean;
   canDismiss: boolean;
   /** A login card answers with its fields and an empty `text`; `remember` false uses it once. */
@@ -194,6 +200,7 @@ function PromptAskCard({
   rpc = selectedSpaceRpc,
   onOpenAgentImport,
   onOpenApprovalSettings,
+  answersHidden,
 }: AskCardProps) {
   const { t } = useLingui();
   const [editing, setEditing] = useState(false);
@@ -270,6 +277,7 @@ function PromptAskCard({
   const inlineActions = displayActions?.filter((action) => !menuAnswers.includes(action.id));
   const showMenu =
     canAnswer &&
+    !answersHidden &&
     !answered &&
     Boolean(inlineActions?.length) &&
     (standing.length > 0 || Boolean(openApprovalSettings));
@@ -332,7 +340,7 @@ function PromptAskCard({
   if (isSettledApprovalBlock(block, answered)) {
     const accepted = isApprovalAccepted(block, displayedAnswer);
     const statusLabel = block.expired
-      ? t`Expired`
+      ? expiredLabel()
       : formatAnsweredState(
           displayedAnswer,
           true,
@@ -478,9 +486,7 @@ function PromptAskCard({
             </div>
           ))}
           {block.sensitiveMore ? (
-            <div className="text-muted-foreground">
-              {t`${ph({ count: block.sensitiveMore })} more`}
-            </div>
+            <div className="text-muted-foreground">{moreLabel(block.sensitiveMore)}</div>
           ) : null}
         </div>
       ) : null}
@@ -538,7 +544,7 @@ function PromptAskCard({
           </pre>
         )
       ) : null}
-      {block.instructionUpdate && editing && canAnswer && !answered ? (
+      {answersHidden ? null : block.instructionUpdate && editing && canAnswer && !answered ? (
         <form
           className="mt-3 space-y-2"
           onSubmit={(event) => {

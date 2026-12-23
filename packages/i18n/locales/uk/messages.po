@@ -488,6 +488,7 @@ msgid "{count, plural, one {# skill} other {# skills}}"
 msgstr "{count, plural, one {# навичка} few {# навички} many {# навичок} other {# навички}}"
 
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "{count, plural, one {Deny # request?} other {Deny # requests?}}"
 msgstr "{count, plural, one {Відхилити # запит?} few {Відхилити # запити?} many {Відхилити # запитів?} other {Відхилити # запиту?}}"
 
@@ -1930,6 +1931,7 @@ msgstr "Використання AI цього місяця"
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/components/vault/VaultSettings.tsx
 #: apps/web/src/pages/plugins/PluginsOverlay.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "All"
 msgstr "Усі"
 
@@ -2493,6 +2495,7 @@ msgstr "Налаштування схвалень…"
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
+#: apps/web/src/pages/shell/approvals/approval-target.ts
 msgid "Approvals"
 msgstr "Схвалення"
 
@@ -3401,7 +3404,7 @@ msgstr "Камера"
 msgid "Can edit"
 msgstr "Може редагувати"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Can only be allowed one at a time"
 msgstr "Дозволяти можна лише по одному"
 
@@ -3709,7 +3712,7 @@ msgstr "Змінити тариф"
 msgid "Change server"
 msgstr "Змінити сервер"
 
-#: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Changed after you selected it"
 msgstr "Змінено після вибору"
 
@@ -6577,6 +6580,7 @@ msgstr "Не вдалося зупинити"
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/mobile/components/cards/AskTitle.tsx
 #: apps/mobile/lib/inbox/approval-selection.ts
+#: packages/i18n/src/approval-action.ts
 msgid "Could not submit answer"
 msgstr "Не вдалося надіслати відповідь"
 
@@ -12281,6 +12285,7 @@ msgstr "Нотатки (необов'язково)"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/web/src/pages/ConversationAsksPage.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 msgid "Nothing is waiting on you here."
 msgstr "Тут на вас нічого не чекає."
 
@@ -15546,6 +15551,7 @@ msgstr "Код безпеки"
 
 #: apps/mobile/components/inbox/pending-approvals.tsx
 #: apps/mobile/lib/collections/crm-sheets.tsx
+#: apps/web/src/pages/shell/approvals/approvals-dialog.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Select"
