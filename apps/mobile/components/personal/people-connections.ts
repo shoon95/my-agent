@@ -19,7 +19,8 @@ type Ask = "invite" | "preview" | "accept" | "confirm" | "update" | "end" | "blo
 type Question = { title: string; body: string; action: string; destructive?: boolean };
 /** 기기의 알림 창, 확인 창, 공유 창. 화면이 넣어 준다. */
 export type PhoneDialogs = {
-  tell: (title: string, body: string) => void;
+  /** `then`은 "확인"을 누른 뒤에 한다. */
+  tell: (title: string, body: string, then?: () => void) => void;
   confirm: (question: Question & { onAction: () => void; onClose: () => void }) => void;
   share: (message: string) => Promise<unknown>;
 };
@@ -271,13 +272,12 @@ export function usePersonSheet({
           const { already } = await send("people/accept", { code: seen!.code, ...settings });
           if (!already)
             return () => onClose("초대를 받았어요. 상대가 확인했는지는 이 목록에서 볼 수 있어요.");
-          return () => {
-            onClose();
+          return () =>
             phone.tell(
               "이 초대는 받지 않았어요",
               `${ALREADY[already]} 방금 정한 이름과 시간은 저장하지 않았어요.`,
+              onClose,
             );
-          };
         }
         case "confirm":
           await send("people/confirm", { id, ...settings });
@@ -296,12 +296,13 @@ export function usePersonSheet({
     onSaved: (done) => done(),
     onFailed: (error, ask) => {
       reload();
-      phone.tell(...problem(error, ask, lost));
       if (isServerUnreachable(error)) setLost(lost || ask === "accept" || ask === "block");
-      if (errorCode(error) !== "NOT_FOUND") return;
-      // 끝난 연결은 창을 닫고, 못 쓰게 된 초대는 붙여 넣는 자리로 돌아가 다시 받게 한다.
-      if (person || lost) onClose();
-      else setSeen(null);
+      const gone = errorCode(error) === "NOT_FOUND";
+      // 끝난 연결은 창을 닫고, 못 쓰게 된 초대는 붙여 넣는 자리로 돌아가 다시 받게 한다. 창을 먼저
+      // 닫으면 아이폰에서 알림도 함께 사라질 수 있어, 알림을 읽은 뒤에 닫는다.
+      const closes = gone && (person !== null || lost);
+      if (gone && !closes) setSeen(null);
+      phone.tell(...problem(error, ask, lost), closes ? onClose : undefined);
     },
   });
   function share(message: string) {

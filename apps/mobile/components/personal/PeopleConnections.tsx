@@ -10,7 +10,8 @@ import type { PhoneDialogs } from "./people-connections";
 import { DAYS, usePeople, usePersonSheet } from "./people-connections";
 
 const phone: PhoneDialogs = {
-  tell: (title, body) => Alert.alert(title, body, [{ text: "확인" }]),
+  tell: (title, body, then) =>
+    Alert.alert(title, body, [{ text: "확인", onPress: () => then?.() }]),
   confirm: ({ title, body, action, destructive, onAction, onClose }) =>
     Alert.alert(
       title,

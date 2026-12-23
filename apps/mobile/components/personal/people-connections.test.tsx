@@ -70,7 +70,13 @@ function Screen() {
 const calls = (proc: string) =>
   api.rpc.mock.calls.filter(([name]) => name === proc).map(([, input]) => input);
 /** 마지막 알림 창의 제목과 글. */
-const told = () => tell.mock.lastCall!.join(" ");
+const told = () => tell.mock.lastCall!.slice(0, 2).join(" ");
+/** 알림의 "확인"을 누른다. 그 전에는 창이 열려 있어야 알림이 창과 함께 사라지지 않는다. */
+async function readAndClose() {
+  expect(sheet).not.toBeNull();
+  await press(tell.mock.lastCall![2]!);
+  expect(sheet).toBeNull();
+}
 const names = () => list.rows.map(({ title }) => title);
 /** 누른 뒤 답과 다시 읽기까지 기다린다. */
 async function press(...presses: (() => void)[]) {
@@ -239,7 +245,7 @@ it("받다가 답을 잃으면 목록을 보게 하고, 다시 눌러도 새 초
   await press(sheet!.submit);
   expect(told()).toContain("이미 받은 초대일 수 있어요");
   expect(told()).not.toContain("새 초대");
-  expect(sheet).toBeNull();
+  await readAndClose();
 });
 
 it.each([
@@ -255,7 +261,7 @@ it.each([
     expect(told()).toContain("이 초대는 받지 않았어요");
     expect(told()).toContain(words);
     expect(told()).toContain("이름과 시간은 저장하지 않았어요");
-    expect(sheet).toBeNull();
+    await readAndClose();
     expect(list.notice).toBe("");
   },
 );
@@ -302,6 +308,7 @@ it.each([
   expect(calls("people/list").length).toBeGreaterThan(reads);
   // 못 쓰는 초대는 붙여 넣는 자리로 돌아가고, 다시 해 볼 만하면 적은 것을 남긴다.
   expect(sheet).toMatchObject({ pasting: again, pasted: CODE, label: "앤" });
+  expect(tell.mock.lastCall![2]).toBeUndefined();
 });
 
 it("초대한 사람은 누가 받았는지 보고 확인해야 이어진다", async () => {
@@ -368,13 +375,13 @@ it("이미 끊긴 연결이면 창을 닫고 새 목록을 보여 주며, 차단
   await press(() => list.show(bea));
   await press(sheet!.submit);
   expect(told()).toContain("이미 끝난 연결이에요");
-  expect(sheet).toBeNull();
+  await readAndClose();
   await press(() => list.show(bea));
   await press(() => sheet!.end(true));
   people = [];
   await press(confirm.mock.lastCall![0].onAction);
   expect(told()).toContain("차단하지 못했어요 연결을 찾을 수 없어 차단되지 않았어요");
-  expect(sheet).toBeNull();
+  await readAndClose();
   expect(names()).toEqual([]);
 });
 
