@@ -43,10 +43,19 @@ test("a card counts the actions it does not show, in two lines above its answers
   await detail.evaluate((node) => node.style.setProperty("font-size", "20px"));
   await expect(all).not.toHaveText(before);
 
-  await all.click();
-  await expect(all).toHaveCount(0);
+  // A keyboard opens the rest where it was cut, and keeps its place.
+  await all.press("Enter");
+  const hide = page.getByRole("button", { name: "Hide", exact: true });
+  await expect(hide).toBeFocused();
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
   // Nothing can scroll to a line that the card still cuts.
   const last = detail.getByText("tools.mail.sendEmail", { exact: true });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
+
+  // Closing it from the end brings the card back, whatever a chat has below it.
+  await page.addStyleTag({ content: "body { padding-bottom: 3000px }" });
+  await hide.press("Enter");
+  await expect(all).toBeFocused();
+  await expect(all).toBeInViewport();
 });

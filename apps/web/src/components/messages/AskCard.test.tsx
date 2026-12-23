@@ -1475,8 +1475,21 @@ it("draws no value as a name, and names what it cuts right above the answers", a
   vi.stubGlobal("innerHeight", 200);
   await act(async () => window.dispatchEvent(new Event("resize")));
   expect(height()).toBe("80px");
-  await act(async () => (all() as HTMLElement).click());
-  expect([all(), height()]).toEqual([null, ""]);
+  // The button that opens the rest stays, so that a keyboard keeps its place and can close it.
+  const toggle = all() as HTMLElement;
+  const shown = () => [all() === toggle && toggle.textContent, toggle.ariaExpanded, height()];
+  const closed = [toggle.textContent, "false", "80px"];
+  const back = vi.fn();
+  toggle.scrollIntoView = back;
+  toggle.focus();
+  expect(shown()).toEqual(closed);
+  await act(async () => toggle.click());
+  expect(shown()).toEqual(["숨기기", "true", ""]);
+  expect(back).not.toHaveBeenCalled();
+  await act(async () => toggle.click());
+  expect(shown()).toEqual(closed);
+  expect(back).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(toggle);
 
   await render({ ...card, status: "answered", answer: "allow" });
   await act(async () => container.querySelector("button")!.click());

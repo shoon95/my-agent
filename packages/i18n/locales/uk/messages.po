@@ -9028,9 +9028,13 @@ msgstr "Друг, X, пошук…"
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "From"
 msgstr "Від"
+
+#: apps/web/src/pages/space/mail/MailViewers.tsx
+msgctxt "sender"
+msgid "From"
+msgstr "Від кого"
 
 #. placeholder {0}: day(filters.dateRange.from)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -9403,6 +9407,7 @@ msgstr "Приховано"
 msgid "Hidden from the bot"
 msgstr "Приховано від бота"
 
+#: apps/web/src/components/messages/AskDetail.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 msgid "Hide"
 msgstr "Сховати"
@@ -18049,12 +18054,12 @@ msgid "Title"
 msgstr "Заголовок"
 
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "Кому"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: apps/web/src/pages/space/mail/MailViewers.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgctxt "recipient"
 msgid "To"

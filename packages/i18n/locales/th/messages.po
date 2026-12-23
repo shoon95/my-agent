@@ -9027,9 +9027,13 @@ msgstr "เพื่อน, X, การค้นหา…"
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "From"
 msgstr "จาก"
+
+#: apps/web/src/pages/space/mail/MailViewers.tsx
+msgctxt "sender"
+msgid "From"
+msgstr "ผู้ส่ง"
 
 #. placeholder {0}: day(filters.dateRange.from)
 #: apps/web/src/pages/space/ActivityList.tsx
@@ -9402,6 +9406,7 @@ msgstr "ซ่อนอยู่"
 msgid "Hidden from the bot"
 msgstr "ซ่อนจากบอท"
 
+#: apps/web/src/components/messages/AskDetail.tsx
 #: apps/web/src/components/vault/VaultItemDetail.tsx
 msgid "Hide"
 msgstr "ซ่อน"
@@ -18048,12 +18053,12 @@ msgid "Title"
 msgstr "ชื่อเรื่อง"
 
 #: apps/web/src/pages/space/ActivityList.tsx
-#: apps/web/src/pages/space/mail/MailViewers.tsx
 msgid "To"
 msgstr "ถึง"
 
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
+#: apps/web/src/pages/space/mail/MailViewers.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgctxt "recipient"
 msgid "To"

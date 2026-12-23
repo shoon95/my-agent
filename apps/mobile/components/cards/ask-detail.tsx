@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { TextStyle, ViewProps } from "react-native";
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
+import { ReadingSheet } from "../messages/select-text-sheet";
 
 /** Names at the edge and values inside it, also where a line wraps, so none passes for the other. */
 export function AskRow({
@@ -38,14 +39,15 @@ export function AskRow({
 /**
  * A card's detail, cut where it would push the answers away. What it does not show to its end is
  * named or counted right above the answers, since any value may be who a call reaches. That line
- * is held to two lines, so that the rows above it stay on the screen with the answers.
+ * is held to two lines, so that the rows above it stay on the screen with the answers. The whole
+ * opens on a sheet: a chat grows upward, so a longer card would take its first rows off the screen.
  */
 export function AskDetail({ rows, style }: { rows: Row[]; style: TextStyle }) {
   const tokens = useMobileTokens();
   const maxHeight = useWindowDimensions().height * 0.3;
   const [open, setOpen] = useState(false);
   const [ends, setEnds] = useState<number[]>([]);
-  const from = open ? -1 : ends.findIndex((end) => end > maxHeight);
+  const from = ends.findIndex((end) => end > maxHeight);
   const hidden = from < 0 ? [] : rows.slice(from);
   return (
     <View style={styles.detail}>
@@ -74,6 +76,13 @@ export function AskDetail({ rows, style }: { rows: Row[]; style: TextStyle }) {
             {showAllLabel(hidden)}
           </Text>
         </Pressable>
+      ) : null}
+      {open ? (
+        <ReadingSheet visible onClose={() => setOpen(false)}>
+          {rows.map((row, index) => (
+            <AskRow key={index} row={row} style={style} />
+          ))}
+        </ReadingSheet>
       ) : null}
     </View>
   );

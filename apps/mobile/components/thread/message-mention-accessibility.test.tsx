@@ -80,6 +80,7 @@ vi.mock("../cards/ImportSetupCard", () => ({ ImportSetupCard: () => null }));
 vi.mock("../media/inline-image-attachment", () => ({ InlineImageAttachment: () => null }));
 vi.mock("../components/instruction-undo", () => ({ InstructionUndo: () => null }));
 vi.mock("../cards/McpApprovalCard", () => ({ McpApprovalCard: () => null }));
+vi.mock("../messages/select-text-sheet", () => ({ ReadingSheet: () => null }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../../lib/pages/page-card", () => ({ PageCard: () => null }));
 vi.mock("./mcp-app-card", () => ({ McpAppCard: () => null }));
