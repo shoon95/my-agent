@@ -17620,10 +17620,6 @@ msgstr "Cette action est irréversible."
 msgid "This cannot be undone."
 msgstr "Cette action est irréversible."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Cette discussion n’est pas ajoutée à la mémoire. Elle est supprimée 24 heures après son ouverture."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Cette discussion a été supprimée ou n’est plus disponible."

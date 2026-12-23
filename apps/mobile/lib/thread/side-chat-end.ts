@@ -37,17 +37,17 @@ export function useForgetSideChatEnd(id: string) {
   useEffect(() => forget, [id]);
 }
 
-/** 서버에 끝내 달라고 하고, 어떻게 끝났는지 돌려준다. 실패를 던져야 대화가 남은 채 끝난 것으로 보이지 않는다. */
+/** 서버에 끝내 달라고 하고 끝난 것을 적는다. 실패를 던져야 대화가 남은 채 끝난 것으로 보이지 않는다. */
 export async function closeSideChat(
   id: string,
   request: () => Promise<unknown>,
   failed: (error: unknown) => void,
-): Promise<SideChatEnd> {
+) {
   try {
     await request();
-    return "here";
+    endSideChat(id, "here");
   } catch (error) {
-    if (isMissingSideChat(id, error)) return "elsewhere";
+    if (isMissingSideChat(id, error)) return endSideChat(id);
     failed(error);
     throw error;
   }

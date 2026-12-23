@@ -17620,10 +17620,6 @@ msgstr "この操作は元に戻せません。"
 msgid "This cannot be undone."
 msgstr "この操作は元に戻せません。"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "このチャットはメモリに追加されません。開いてから24時間後に削除されます。"
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "このチャットは削除されたか、利用できなくなりました。"

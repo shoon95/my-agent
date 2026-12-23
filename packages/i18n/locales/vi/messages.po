@@ -17620,10 +17620,6 @@ msgstr "Không thể hoàn tác."
 msgid "This cannot be undone."
 msgstr "Không thể hoàn tác."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Hội thoại này không được thêm vào bộ nhớ. Hội thoại bị xoá sau 24 giờ kể từ khi mở."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Hội thoại này đã bị xoá hoặc không còn khả dụng."

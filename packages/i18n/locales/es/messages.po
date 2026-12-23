@@ -17620,10 +17620,6 @@ msgstr "Esta acción no se puede deshacer."
 msgid "This cannot be undone."
 msgstr "Esto no se puede deshacer."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Este chat no se añade a la memoria. Se elimina 24 horas después de abrirlo."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Este chat se eliminó o ya no está disponible."

@@ -17620,10 +17620,6 @@ msgstr "इसे पूर्ववत नहीं किया जा सक�
 msgid "This cannot be undone."
 msgstr "इसे पूर्ववत नहीं किया जा सकता।"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "यह चैट मेमोरी में नहीं जोड़ी जाती। खुलने के 24 घंटे बाद यह डिलीट हो जाती है।"
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "यह चैट डिलीट कर दी गई है या अब उपलब्ध नहीं है।"

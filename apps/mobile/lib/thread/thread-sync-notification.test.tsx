@@ -91,6 +91,7 @@ function mountSync(initialProps: {
     history: null as unknown as ThreadHistory,
     errors: [] as Array<string | null>,
     end: undefined as ReturnType<typeof useSideChatEnd>,
+    refresh: async (): Promise<unknown> => undefined,
     deliverLiveEvent: null as null | ((event: { type: string; seq: number }) => void),
   };
 
@@ -119,7 +120,7 @@ function mountSync(initialProps: {
     const readVisibleTarget = useRef<string | null>(null);
     const [, setExpandedPeerMarkers] = useState<ReadonlySet<string>>(() => new Set());
     const scroll = { behavior, setState: setScrollState } as unknown as ThreadListScroll;
-    useThreadSync({
+    probe.refresh = useThreadSync({
       history,
       scroll,
       botId,
@@ -138,7 +139,7 @@ function mountSync(initialProps: {
       onRefreshed: vi.fn(),
       refreshMentionBots: async () => undefined,
       markReadIfVisible: vi.fn(),
-    });
+    }).refresh;
     probe.history = history;
     probe.end = useSideChatEnd(sideThreadId);
     return null;
@@ -250,19 +251,20 @@ describe("notification message jump coordination", () => {
     ["종류를 모르는 대화를 메시지 알림으로 엶", undefined, "msg-1", "elsewhere"],
     ["보통 곁가지를 메시지 알림으로 엶", null, "msg-1", undefined],
     ["다른 공간을 고른 사이", "2026-12-24T00:00:00.000Z", undefined, undefined],
+    ["지난 메시지를 펼쳐 둔 사이", "2026-12-24T00:00:00.000Z", undefined, "elsewhere"],
   ])("없는 대화라는 답을 끝난 것으로 본다: %s", async (label, temporaryUntil, messageId, end) => {
     const sideThreadId = `side:${label}`;
     if (temporaryUntil !== undefined) noteSideChat({ id: sideThreadId, temporaryUntil });
     const { probe, render, unmount } = mountSync({ sideThreadId, messageId });
     const missing = Object.assign(new Error("gone"), { status: 404, code: "NOT_FOUND" });
     try {
-      if (label === "다른 공간을 고른 사이") {
+      if (label.endsWith("사이")) {
         vi.mocked(rpc).mockResolvedValue(snapshot(["msg-1"]) as never);
         await render();
-        space.current = false;
+        space.current = Boolean(end);
+        probe.history.expandedHistoryThread.current = end ? sideThreadId : null;
         vi.mocked(rpc).mockRejectedValue(missing);
-        const params = { botId: "bot-1", sideThreadId };
-        await act(async () => notifyNotificationThreadOpened({ pathname: "/thread", params }));
+        await act(() => probe.refresh().catch(() => undefined));
       }
       vi.mocked(rpc).mockRejectedValue(missing);
       await render();

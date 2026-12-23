@@ -16,10 +16,12 @@ export function useReturnedText(id: string, scope: ComposerDraftScope | undefine
   const sending = returned.length < undelivered.length;
   // 입력칸은 내려가면서 쓰던 글을 적는다. 그 뒤에 읽어야 하므로 그리는 중에 읽지 않는다.
   useEffect(() => {
+    // 보내는 중인 글이 있으면 보이기만 한다. 먼저 빼면 나중에 돌아온 글과 차례가 바뀐다.
     // 같은 대화를 연 화면이 둘이면 먼저 뺀 쪽만 적는다.
-    const unsent = returned.filter(discard).map((attempt) => attempt.payload.displayText);
+    const settled = sending ? returned : returned.filter(discard);
+    const unsent = settled.map((attempt) => attempt.payload.displayText);
     const joined = [...unsent, readComposerDraft(scope).text].filter(Boolean).join("\n\n");
-    if (scope && unsent.length) writeComposerDraft(scope, joined, []);
+    if (scope && unsent.length && !sending) writeComposerDraft(scope, joined, []);
     setText(sending && !joined ? undefined : joined);
   }, [returned.map((attempt) => attempt.clientNonce).join(), sending]);
   return text;

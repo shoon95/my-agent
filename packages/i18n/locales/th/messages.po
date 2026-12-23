@@ -17614,10 +17614,6 @@ msgstr "การดำเนินการนี้ย้อนกลับไ
 msgid "This cannot be undone."
 msgstr "การดำเนินการนี้ย้อนกลับไม่ได้"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "แชทนี้จะไม่ถูกเพิ่มลงในความจำ และจะถูกลบหลังเปิดไปแล้ว 24 ชั่วโมง"
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "แชทนี้ถูกลบแล้วหรือไม่พร้อมใช้งานอีกต่อไป"

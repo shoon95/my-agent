@@ -17620,10 +17620,6 @@ msgstr "لا يمكن التراجع عن هذا."
 msgid "This cannot be undone."
 msgstr "لا يمكن التراجع عن هذا."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "لا تُضاف هذه الدردشة إلى الذاكرة. تُحذف بعد 24 ساعة من فتحها."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "حُذفت هذه الدردشة أو لم تعد متاحة."

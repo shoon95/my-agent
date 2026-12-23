@@ -17614,10 +17614,6 @@ msgstr "Questa azione non può essere annullata."
 msgid "This cannot be undone."
 msgstr "Questa azione non può essere annullata."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Questa chat non viene aggiunta alla memoria. Viene eliminata 24 ore dopo l'apertura."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Questa chat è stata eliminata o non è più disponibile."

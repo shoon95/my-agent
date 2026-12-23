@@ -246,20 +246,34 @@ describe("보내는 글", () => {
     expect(end).toBeUndefined();
   });
 
-  it.each([
-    ["거절된 글은 보낸 차례대로, 쓰던 글과 함께 돌려준다", 404, "첫째\n\n둘째\n\n셋째\n\n쓰던 말"],
-    ["보내는 중인 글은 결과를 기다린다", undefined, undefined],
-  ])("끝난 대화의 %s", async (_label, status, expected) => {
+  it("끝난 대화의 거절된 글은 보낸 차례대로, 쓰던 글과 함께 돌려준다", async () => {
     noteSideChat({ id, temporaryUntil: UNTIL });
-    const send = setUp(status, "NOT_FOUND");
-    if (status) writeComposerDraft(scope(), "쓰던 말", []);
-    await send(false, status ? ["첫째", "둘째", "셋째"].map((text) => [id, text]) : undefined);
+    const send = setUp(404, "NOT_FOUND");
+    writeComposerDraft(scope(), "쓰던 말", []);
+    const texts = ["첫째", "둘째", "셋째"];
+    await send(
+      false,
+      texts.map((text) => [id, text]),
+    );
+    expect(returned).toBe("첫째\n\n둘째\n\n셋째\n\n쓰던 말");
+    expect(hasUnsentSends()).toBe(false);
+    expect(filesWith("째") + filesWith("쓰던 말")).toBe(0);
+  });
+
+  it("끝날 때 보내는 중이던 글은 결과를 기다렸다가, 먼저 거절된 글 뒤에 돌려준다", async () => {
+    noteSideChat({ id, temporaryUntil: UNTIL });
+    const send = setUp(undefined, "NOT_FOUND");
+    for (const text of ["첫째", "둘째"]) {
+      if (text === "둘째") await act(async () => answer.reject({ status: 409 }));
+      answer = deferred();
+      await send(false, [[id, text]]);
+    }
     act(() => endSideChat(id, "here"));
     act(() => endSideChat(id));
     expect(end).toBe("here");
-    expect(returned).toBe(expected);
-    expect(hasUnsentSends()).toBe(!status);
-    expect(filesWith("째") + filesWith("쓰던 말")).toBe(0);
+    expect([returned, hasUnsentSends()]).toEqual(["첫째", true]);
+    await act(async () => answer.reject({ status: 404, code: "NOT_FOUND" }));
+    expect([returned, hasUnsentSends()]).toEqual(["첫째\n\n둘째", false]);
   });
 });
 
@@ -267,14 +281,19 @@ describe("직접 끝내기", () => {
   it.each([
     ["받음", undefined, "here"],
     ["이미 없는 대화", "NOT_FOUND", "elsewhere"],
-    ["거절함", "INTERNAL_SERVER_ERROR", "아직 있음"],
+    ["거절함", "INTERNAL_SERVER_ERROR", undefined],
   ])("서버가 %s", async (_label, code, expected) => {
     const failed = vi.fn();
     const request = async () => {
       if (code) throw Object.assign(new Error(code), { code });
     };
-    expect(await closeSideChat(id, request, failed).catch(() => "아직 있음")).toBe(expected);
-    expect(failed).toHaveBeenCalledTimes(expected === "아직 있음" ? 1 : 0);
+    let end: ReturnType<typeof useSideChatEnd>;
+    const Probe = () => void (end = useSideChatEnd(id));
+    act(() => createRoot(document.createElement("div")).render(createElement(Probe)));
+    const closed = act(() => closeSideChat(id, request, failed));
+    await (expected ? closed : expect(closed).rejects.toThrow());
+    expect(end).toBe(expected);
+    expect(failed).toHaveBeenCalledTimes(expected ? 0 : 1);
   });
 
   it.each([

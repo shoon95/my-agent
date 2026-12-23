@@ -17620,10 +17620,6 @@ msgstr "Tej operacji nie można cofnąć."
 msgid "This cannot be undone."
 msgstr "Tej operacji nie można cofnąć."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Ten czat nie trafia do pamięci. Zostanie usunięty 24 godziny po otwarciu."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Ten czat został usunięty lub nie jest już dostępny."

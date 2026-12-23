@@ -17614,10 +17614,6 @@ msgstr "Tindakan ini tidak dapat dibatalkan."
 msgid "This cannot be undone."
 msgstr "Tindakan ini tidak dapat dibatalkan."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Obrolan ini tidak ditambahkan ke memori. Obrolan dihapus 24 jam setelah dibuka."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Obrolan ini sudah dihapus atau tidak tersedia lagi."

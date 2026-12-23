@@ -83,6 +83,7 @@ import { saveUnsentSends, useThreadFeedback } from "../../lib/thread/send/thread
 import { useThreadSend } from "../../lib/thread/send/thread-send";
 import { useSideChatEnd } from "../../lib/thread/side-chat-end";
 import { shownSideChatKind } from "../../lib/thread/side-chat-kind";
+import { useSideChatWatch } from "../../lib/thread/side-chat-watch";
 import { useThreadBots } from "../../lib/thread/thread-bots";
 import { useThreadFocus } from "../../lib/thread/thread-focus";
 import { useThreadSnapshot } from "../../lib/thread/thread-history";
@@ -485,7 +486,9 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
     markReadIfVisible,
   });
 
-  const temporaryChat = useTemporaryChat(temporary ? sideThreadId : undefined);
+  const temporaryId = temporary ? sideThreadId : undefined;
+  const temporaryChat = useTemporaryChat(temporaryId);
+  useSideChatWatch({ id: temporaryId, until: snap?.temporaryUntil, refresh });
 
   const paging = useThreadPaging({
     sideThreadId,
@@ -842,7 +845,6 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
             hidden={readOnly}
             keyboardProgress={keyboard.progress}
             columnPadding={columnPadding}
-            about={temporaryChat.about}
             notice={
               <ThreadFetchErrorNotice
                 error={error}

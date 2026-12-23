@@ -17620,10 +17620,6 @@ msgstr "Bu işlem geri alınamaz."
 msgid "This cannot be undone."
 msgstr "Bu işlem geri alınamaz."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Bu sohbet hafızaya eklenmez. Açıldıktan 24 saat sonra silinir."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Bu sohbet silindi veya artık kullanılamıyor."

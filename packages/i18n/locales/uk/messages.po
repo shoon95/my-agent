@@ -17615,10 +17615,6 @@ msgstr "Це неможливо скасувати."
 msgid "This cannot be undone."
 msgstr "Це неможливо скасувати."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
-msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
-msgstr "Цей чат не додається до пам'яті. Його буде видалено через 24 години після відкриття."
-
 #: apps/mobile/lib/thread/side-chat-end.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Цей чат видалено або він більше недоступний."
