@@ -17779,7 +17779,7 @@ msgstr "Phần chênh lệch chưa dùng được trừ vào hoá đơn kỳ t�
 
 #: apps/mobile/lib/routines/routine-suggestions.ts
 msgid "The week ahead"
-msgstr "Tuần sắp tới"
+msgstr "Lịch tuần này"
 
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Their own model is cleared. You can pick one again in each bot."
