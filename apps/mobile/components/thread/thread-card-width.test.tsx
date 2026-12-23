@@ -4,7 +4,7 @@ import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
 import { separateAskAnswers } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
+import { deferred, flush } from "@rakazo/core/test-async";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
@@ -203,16 +203,19 @@ vi.mock("../native/native-symbol", () => ({
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({
     label,
+    accessibilityLabel,
     onPress,
     disabled,
     selected,
   }: {
     label: string;
+    accessibilityLabel?: string;
     onPress?: () => void;
     disabled?: boolean;
     selected?: boolean;
   }) => (
     <button
+      aria-label={accessibilityLabel}
       type="button"
       onClick={onPress}
       disabled={disabled}
@@ -274,7 +277,7 @@ import { RemoteImagesContext } from "@rakazo/chat-ui/native";
 import { rpc } from "../../lib/api/api";
 import { subscribeComposerOffer } from "../../lib/composer/composer-offer";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
-import { queryClient, refreshRpcQueries } from "../../lib/query/query";
+import { queryClient, refreshRpcQueries, rpcQuery } from "../../lib/query/query";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
 import { PendingApprovalsScreen } from "../inbox/pending-approvals";
@@ -749,9 +752,9 @@ describe("thread cards", () => {
     );
     act(() => book!.click());
     stop();
-    expect(offered).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("May 12–15, two guests"),
-    );
+    expect(offered).toHaveBeenCalledExactlyOnceWith({
+      text: expect.stringContaining("May 12–15, two guests"),
+    });
     expect(linkConfirm).not.toHaveBeenCalled();
   });
 
@@ -783,9 +786,9 @@ describe("thread cards", () => {
     expect(watch?.closest('[role="link"]')).toBeNull();
     act(() => watch!.click());
     stop();
-    expect(offered).toHaveBeenCalledExactlyOnceWith(
-      'Notify me when "Kettle" (Matte black) is back in stock: https://shop.example.test/kettle',
-    );
+    expect(offered).toHaveBeenCalledExactlyOnceWith({
+      text: 'Notify me when "Kettle" (Matte black) is back in stock: https://shop.example.test/kettle',
+    });
     expect(linkConfirm).not.toHaveBeenCalled();
   });
 
@@ -799,6 +802,93 @@ describe("thread cards", () => {
     );
     expect(container.textContent).toContain("Out of stock");
     expect(container.textContent).not.toContain("Notify me");
+  });
+
+  describe("a price alert", () => {
+    const kettle = { title: "Kettle", href: "https://shop.example.test/kettle", images: [] };
+    const onSale: MessageBlock = { kind: "products", items: [kettle] };
+    const hotel: MessageBlock = { kind: "products", items: [{ ...kettle, isHotel: true }] };
+    const me = () => rpcQuery("me").queryKey;
+    const button = () =>
+      [...container.querySelectorAll("button")].find((each) => each.textContent === "Price alert");
+    const offered = vi.fn();
+    let stop: () => void;
+
+    beforeEach(() => {
+      i18n.load("en", {});
+      i18n.activate("en");
+      offered.mockReset();
+      vi.mocked(Alert.alert).mockReset();
+      vi.mocked(rpc).mockReset();
+      stop = subscribeComposerOffer("bot-1", offered);
+      queryClient.setQueryData(me(), { priceWatchEnabled: true } as never);
+    });
+    afterEach(() => {
+      stop();
+      queryClient.clear();
+      vi.mocked(rpc)
+        .mockReset()
+        .mockResolvedValue({ ok: true } as never);
+    });
+
+    it("leaves one request to finish in the composer for two taps", async () => {
+      vi.mocked(rpc).mockResolvedValue({ priceWatchEnabled: true } as never);
+      renderBlocks([onSale]);
+      expect(button()?.closest('[role="link"]')).toBeNull();
+      expect(button()?.getAttribute("aria-label")).toBe("Price alert for Kettle");
+      await act(async () => {
+        button()!.click();
+        button()!.click();
+      });
+      expect(offered).toHaveBeenCalledExactlyOnceWith({
+        text: expect.stringMatching(/shop\.example\.test\/kettle"[\s\S]*\nTarget price: $/),
+        unfinished: true,
+      });
+      expect(Alert.alert).not.toHaveBeenCalled();
+      expect(button()).toBeDefined();
+    });
+
+    it.each([
+      ["goes when the server was put back", async () => ({}), "can't watch prices yet", false],
+      ["stays when offline", () => Promise.reject(new Error("Offline")), "Offline", true],
+    ])("asks nothing of the bot, says why and %s", async (_, answer, why, stays) => {
+      vi.mocked(rpc).mockImplementation(answer as never);
+      renderBlocks([onSale]);
+      await act(async () => button()!.click());
+      expect(offered).not.toHaveBeenCalled();
+      expect(Alert.alert).toHaveBeenCalledExactlyOnceWith(
+        "Price alert",
+        expect.stringContaining(why),
+      );
+      expect(Boolean(button())).toBe(stays);
+    });
+
+    it("is there only while the server says it can, for an item on sale the reader can ask about", async () => {
+      queryClient.clear();
+      renderBlocks([onSale]);
+      expect(button()).toBeUndefined();
+      const answer = (value: object) =>
+        act(async () => {
+          queryClient.setQueryData(me(), value as never);
+          await flush();
+        });
+      await answer({ priceWatchEnabled: true });
+      expect(button()).toBeDefined();
+      renderBlocks([soldOut, hotel]);
+      expect(button()).toBeUndefined();
+      act(() =>
+        root.render(
+          <ThreadReadOnlyContext.Provider value={true}>
+            <Bubble message={{ id: "message-1", role: "bot", blocks: [onSale] }} />
+          </ThreadReadOnlyContext.Provider>,
+        ),
+      );
+      expect(button()).toBeUndefined();
+      renderBlocks([onSale]);
+      expect(button()).toBeDefined();
+      await answer({});
+      expect(button()).toBeUndefined();
+    });
   });
 
   it("tries the next photo when one fails, then the store's letter", () => {
