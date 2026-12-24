@@ -54,11 +54,9 @@ describe("Android call foreground service", () => {
       /getStringExtra\(EXTRA_TITLE\)\?\.takeIf\(String::isNotBlank\) \?: copyContext\.getString\(/,
     );
     expect(service).toContain("createChannel(copyContext)");
-    expect(service).toContain("startForegroundCompat(copyContext, title)");
+    expect(service).toContain("startForegroundCompat(copyContext)");
     expect(service).toContain("private fun createChannel(copyContext: Context)");
-    expect(service).toContain(
-      "private fun startForegroundCompat(copyContext: Context, title: String)",
-    );
+    expect(service).toContain("private fun startForegroundCompat(copyContext: Context)");
     for (const key of ["rakazo_call_title", "rakazo_call_text", "rakazo_call_channel"]) {
       expect(service).toMatch(new RegExp(`copyContext\\.getString\\(\\s*R\\.string\\.${key}`));
     }

@@ -694,6 +694,7 @@ describe("run computer provisioning", () => {
         expect(leaseWrites.invocationCallOrder[0]).toBeLessThan(cardOrder);
         expect(cardOrder).toBeLessThan(events.pauseRunForTakeover.mock.invocationCallOrder[0]!);
         expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "takeover", messageId: "card-1" });
+        expect(notify.mock.lastCall?.[2].title).toMatch(/ needs you on the screen$/);
 
         Object.assign(run, { status: "queued", checkpoint: "takeover" });
         // Reading the computer marks nothing changed, so only the takeover calls for a save.

@@ -122,6 +122,10 @@ class RakazoNotificationsModule : Module() {
       }
     }
 
+    Function("showsContent") { NotificationStorage(context()).showsContent }
+
+    AsyncFunction("setShowsContent") { shown: Boolean -> NotificationContent.setShown(context(), shown) }
+
     AsyncFunction("resume") { endpoint: String, token: String, spaceId: String, locale: String, headers: String ->
       resume(endpoint, token, spaceId, locale, headers)
     }

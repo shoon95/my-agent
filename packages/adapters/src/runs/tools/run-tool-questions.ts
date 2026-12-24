@@ -1,10 +1,11 @@
 import type { ToolAsk } from "@rakazo/adapter-kit";
 import type { ToolQuestion, ToolQuestionAnswer } from "@rakazo/contracts";
 import { checkToolQuestionValues } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, deadlineSignal, displayName, isAbortError } from "@rakazo/core";
+import { BACKGROUND_HELPER_TRIGGER, deadlineSignal, isAbortError } from "@rakazo/core";
 import { createSealedBoxKey } from "@rakazo/core/node/sealed-box";
 import { takeToolQuestionAnswer } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
+import { waitingAlert } from "../../approvals/approval-alert.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import { notifyRun } from "../lifecycle/run-notifications.js";
@@ -76,8 +77,7 @@ async function askInRun(
     "tool question notification",
     notifyRun(deps, run, {
       kind: "help",
-      title: `${displayName(ctx.bot.name, "Bot")} needs an answer`,
-      body: question.source,
+      ...(await waitingAlert(ctx, "answer", question.source)),
       botId: run.botId,
       threadId,
       messageId: message.id,

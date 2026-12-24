@@ -2126,9 +2126,18 @@ msgstr "Izinkan semua alat saat ini dan mendatang"
 msgid "Allow Archive bot ({0})?"
 msgstr "Arsipkan bot “{0}” tanpa menghapusnya?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "Buat alamat email untuk bot ini?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Izinkan klik dan pengetikan."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "Buat catatan “{0}”?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -2139,9 +2148,30 @@ msgstr "Izinkan komunikasi bot antar-ruang"
 msgid "Allow custom API connections"
 msgstr "Izinkan koneksi API kustom"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "Hapus email yang diterima bot?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "Buat draf untuk “{0}” di aplikasi Mail di Mac Anda?"
+
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "Izinkan semua situs"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "Hapus ini dari memori?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "Buat gambar?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "Buat video?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2216,6 +2246,10 @@ msgstr "Izinkan Rakazo menggunakan Pengenalan Suara dan mikrofon di Pengaturan S
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Kirim email ke “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Kirim ini atas nama Anda dari aplikasi Pesan di Mac Anda?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2819,6 +2853,7 @@ msgstr "Lampirkan file"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "Lampiran"
 
@@ -3385,6 +3420,7 @@ msgstr "Menjelajah melalui komputer yang dipasangkan"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "Bug"
 
@@ -4010,6 +4046,10 @@ msgstr "Periksa pembaruan"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "Lapor masuk."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Periksa progres video?"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7685,9 +7725,11 @@ msgstr "Hapus"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
 msgstr "Hapus \"{0}\"?"
 
@@ -7931,6 +7973,7 @@ msgstr "Tolak"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "Deskripsi"
 
@@ -8342,6 +8385,10 @@ msgstr "Gambar"
 #: packages/i18n/src/approval-action.ts
 msgid "Driver’s license number"
 msgstr "Nomor SIM"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Petunjuk arah dengan mobil"
 
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -9038,6 +9085,7 @@ msgstr "Gagal"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "Masukan"
 
@@ -9611,6 +9659,7 @@ msgstr "Nilai header"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "Header"
 
@@ -9901,6 +9950,7 @@ msgstr "Abaikan"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "Gambar"
 
@@ -10442,6 +10492,7 @@ msgid "Keys"
 msgstr "Kunci"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "Jenis"
 
@@ -11202,6 +11253,7 @@ msgstr "Klien OAuth MCP"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "Server MCP"
 
@@ -12120,6 +12172,7 @@ msgstr "Minggu depan"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "Tidak"
 
@@ -13137,8 +13190,8 @@ msgid "Opening recording…"
 msgstr "Membuka rekaman…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini. Notifikasi tetap menampilkan teks pesan."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14130,6 +14183,10 @@ msgstr "Direktori MCP publik"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Server publik memerlukan https://. HTTP hanya berfungsi di jaringan lokal Anda."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Petunjuk arah dengan angkutan umum"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -14297,6 +14354,7 @@ msgstr "Suara waktu nyata"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "Alasan"
 
@@ -14994,6 +15052,7 @@ msgstr "balasan"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "Balas"
 
@@ -15030,6 +15089,11 @@ msgstr "Laporkan pemeriksaan yang tidak berubah"
 #: packages/i18n/src/routine-event-messages.ts
 msgid "repository"
 msgstr "repositori"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "Kirim permintaan berbayar ke situs “{0}”?"
 
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
@@ -15993,6 +16057,7 @@ msgid "Searching…"
 msgstr "Mencari…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "Rahasia"
 
@@ -16159,6 +16224,7 @@ msgstr "Kirim kode penghapusan"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "Kirim masukan"
 
@@ -16566,6 +16632,7 @@ msgid "Shared logins"
 msgstr "Info masuk bersama"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "Memori bersama"
 
@@ -16651,6 +16718,10 @@ msgstr "Tampilkan bot"
 #: apps/mobile/components/thread/header/chat-route-header.tsx
 msgid "Show chats"
 msgstr "Tampilkan obrolan"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Tampilkan isi di notifikasi"
 
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
@@ -16980,6 +17051,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "Keahlian"
 
@@ -17078,6 +17150,10 @@ msgstr "Ditunda"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Beberapa info masuk mungkin sudah tersimpan. Mengimpor file lagi akan melewatinya."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Beberapa notifikasi, misalnya yang diatur oleh versi lama aplikasi ini, mungkin masih menampilkannya."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -17350,6 +17426,10 @@ msgstr "Mulai obrolan suara"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Mulai paket Anda sekarang?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Titik awal: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -18260,6 +18340,7 @@ msgstr "Panggilan ini tidak lagi berdering."
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "Tindakan ini tidak dapat dibatalkan."
 
@@ -18704,6 +18785,7 @@ msgstr "Waktu mungkin berbeda"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "Judul"
 
@@ -19888,6 +19970,10 @@ msgstr "Menunggu…"
 msgid "Wake"
 msgstr "Bangunkan"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Petunjuk arah berjalan kaki"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20066,6 +20152,10 @@ msgstr "Jika diaktifkan, audio tetap berada di Mac ini. Penyedia suara Anda mene
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Saat selesai atau memerlukan masukan"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Jika dimatikan, nama dan pesan disembunyikan. Panggilan masuk tetap menampilkan siapa yang menelepon."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
@@ -20258,6 +20348,7 @@ msgstr "Tahunan −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "Ya"
 

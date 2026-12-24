@@ -68,7 +68,9 @@ internal object SenderPush {
       PushDisposition.POST ->
         runCatching {
             if (data.optBoolean("afterQuietHours")) QuietNews(AndroidQuietPhone(context)).pushed()
-            post(context, data, data.optString("notificationTitle"), data.optString("botId"), data.optString("threadId"), foreground)
+            synchronized(sessionLock) {
+              post(context, data, data.optString("botId"), data.optString("threadId"), foreground)
+            }
           }
           .onFailure { Log.w("RakazoSenderPush", "Could not post push", it) }
           .isSuccess
@@ -81,25 +83,20 @@ internal object SenderPush {
   private fun post(
     context: Context,
     data: JSONObject,
-    title: String,
     botId: String,
     threadId: String,
     foreground: Boolean,
   ) {
-    val body = data.optString("notificationBody")
+    val shown = NotificationContent.allowed(context, copy(data))
     // Like the app's foreground handler, a push that arrives while the app is open stays quiet.
-    val channel = when {
-      foreground && Build.VERSION.SDK_INT < 31 -> Channels.LIVE
-      data.optString("kind") in setOf("help", "takeover", "failure") -> Channels.ATTENTION
-      else -> Channels.MESSAGES
-    }
+    val channel = if (foreground && Build.VERSION.SDK_INT < 31) Channels.LIVE else shown.channel
     createRakazoChannels(context)
     @Suppress("DEPRECATION")
     val builder = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context))
       .setSmallIcon(R.drawable.ic_rakazo_notification)
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(Notification.BigTextStyle().bigText(body))
+      .setContentTitle(shown.title)
+      .setContentText(shown.body)
+      .setStyle(Notification.BigTextStyle().bigText(shown.body))
       .setContentIntent(openThread(context, data, botId, threadId))
       .setAutoCancel(true)
       .setCategory(Notification.CATEGORY_MESSAGE)
@@ -114,26 +111,37 @@ internal object SenderPush {
         data.optString("runId").takeIf(String::isNotBlank)?.let { putString(RakazoNotificationService.EXTRA_RUN_ID, it) }
         data.optString("groupId").takeIf(String::isNotBlank)?.let { putString("rakazo.groupId", it) }
       })
-    runCatching { addSender(context, builder, data, title, body) }
+    runCatching { addSender(context, builder, shown) }
       .onFailure { Log.w("RakazoSenderPush", "Posting without the sender", it) }
     context.getSystemService(NotificationManager::class.java).notify(notificationId(threadId), builder.build())
   }
 
-  private fun addSender(context: Context, builder: Notification.Builder, data: JSONObject, title: String, body: String) {
-    val sender = data.optJSONObject("sender") ?: return
-    val name = sender.optString("name").takeIf(String::isNotBlank) ?: return
-    val portrait = portrait(sender.optString("avatar"))
+  internal fun copy(data: JSONObject): NotificationCopy {
+    val sender = data.optJSONObject("sender")
+    val name = sender?.optString("name").orEmpty()
+    return NotificationCopy(
+      title = data.optString("notificationTitle"),
+      body = data.optString("notificationBody"),
+      channel = if (data.optString("kind") in setOf("help", "takeover", "failure")) Channels.ATTENTION else Channels.MESSAGES,
+      sender = if (sender == null || name.isBlank()) null
+        else NotificationSender(sender.optString("botId").ifBlank { name }, name, sender.optString("avatar")),
+    )
+  }
+
+  private fun addSender(context: Context, builder: Notification.Builder, shown: NotificationCopy) {
+    val sender = shown.sender ?: return
+    val portrait = portrait(sender.avatar)
     portrait?.let(builder::setLargeIcon)
     if (Build.VERSION.SDK_INT < 28) return
     val person = Person.Builder()
-      .setName(name)
-      .setKey(sender.optString("botId").ifBlank { name })
+      .setName(sender.name)
+      .setKey(sender.id)
       .apply { portrait?.let { setIcon(Icon.createWithBitmap(it)) } }
       .build()
     val user = Person.Builder().setName(context.applicationInfo.loadLabel(context.packageManager)).build()
     // The title says why it alerted ("… failed"), so it stays as the heading above the sender.
-    val style = Notification.MessagingStyle(user).addMessage(body, System.currentTimeMillis(), person)
-      .setConversationTitle(title).setGroupConversation(true)
+    val style = Notification.MessagingStyle(user).addMessage(shown.body, System.currentTimeMillis(), person)
+      .setConversationTitle(shown.title).setGroupConversation(true)
     builder.setStyle(style)
   }
 

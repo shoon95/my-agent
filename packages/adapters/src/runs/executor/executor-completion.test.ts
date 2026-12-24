@@ -31,7 +31,7 @@ import {
   completionNotificationBody,
   completionNotificationPreview,
   runSendsFinishNotification,
-  secretAskNotification,
+  secretAskPreview,
   subagentMarksUnread,
 } from "../lifecycle/run-notifications.js";
 import { finalBlocksAfterMidTurnProgress } from "../lifecycle/user-progress.js";
@@ -140,36 +140,29 @@ describe("completionNotificationPreview", () => {
   });
 });
 
-describe("secretAskNotification", () => {
-  it("uses the generic answer title and a short, redacted label", () => {
-    const notification = secretAskNotification(
-      "Bot",
-      `Sign in for fake-token-123 ${"word ".repeat(100)}`,
-      ["fake-token-123"],
-    );
-    expect(notification.title).toBe("Bot needs an answer");
-    expect(notification.body).toHaveLength(180);
-    expect(notification.body.startsWith("Sign in for [redacted] word")).toBe(true);
+describe("secretAskPreview", () => {
+  it("is a short, redacted label", () => {
+    const body = secretAskPreview(`Sign in for fake-token-123 ${"word ".repeat(100)}`, [
+      "fake-token-123",
+    ]);
+    expect(body).toHaveLength(180);
+    expect(body.startsWith("Sign in for [redacted] word")).toBe(true);
   });
 
   it("redacts a Markdown-split protected value before the notification cut", () => {
-    const body = secretAskNotification("Bot", `${"x".repeat(167)} fake-**token**-123`, [
-      "fake-token-123",
-    ]).body;
+    const body = secretAskPreview(`${"x".repeat(167)} fake-**token**-123`, ["fake-token-123"]);
     expect(body).toBe(`${"x".repeat(167)} [redacted]`);
     expect(body).not.toContain("fake-");
   });
 
   it("keeps the body within 180 characters when redaction expands a value", () => {
-    const body = secretAskNotification("Bot", `${"x".repeat(170)} ab**c1**23`, ["abc123"]).body;
+    const body = secretAskPreview(`${"x".repeat(170)} ab**c1**23`, ["abc123"]);
     expect(body).toHaveLength(180);
     expect(body).not.toContain("abc");
   });
 
   it("does not let Markdown split a protected value past redaction", () => {
-    expect(secretAskNotification("Bot", "Code fake-**token**-123", ["fake-token-123"]).body).toBe(
-      "Code [redacted]",
-    );
+    expect(secretAskPreview("Code fake-**token**-123", ["fake-token-123"])).toBe("Code [redacted]");
   });
 });
 

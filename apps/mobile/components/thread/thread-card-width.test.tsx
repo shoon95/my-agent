@@ -4,7 +4,14 @@ import { i18n } from "@lingui/core";
 import type { MessageBlock } from "@rakazo/contracts";
 import { MAX_OPEN_TEMPORARY_CHATS, outgoingDraftAnswer } from "@rakazo/contracts";
 import type { CardPhrase } from "@rakazo/core";
-import { joinWords, localTimezone, row, say, separateAskAnswers } from "@rakazo/core";
+import {
+  joinWords,
+  localTimezone,
+  row,
+  say,
+  separateAskAnswers,
+  webDirectionsUrl,
+} from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { router, useIsFocused, usePreventRemove } from "expo-router";
@@ -225,6 +232,7 @@ vi.mock("@rakazo/chat-ui/native", () => ({
   markRemoteImageLoaded: (href: string) => loadedImages.add(href),
 }));
 
+vi.mock("expo-application", () => ({ applicationId: "app.example.test" }));
 vi.mock("expo-clipboard", () => ({}));
 vi.mock("../../lib/calls/call-session", () => ({
   callClock: { subscribe: () => () => {}, startedAt: () => null },
@@ -1606,6 +1614,21 @@ describe("thread cards", () => {
     expect(linkConfirm).toHaveBeenCalledWith("https://example.test/task");
     expect(Linking.openURL).not.toHaveBeenCalled();
     act(() => link!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
+    expect(onLongPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("길찾기 단추는 목적지와 방법을 보이고, 링크 글 대신 지도를 연다", async () => {
+    const directions = { destination: "강남역", from: "서울역", by: "transit" as const };
+    const onLongPress = vi.fn();
+    const link = "[강남역](https://old.example.test)";
+    renderBlocks([{ kind: "text", text: link, directions }], { actionProps: { onLongPress } });
+    const button = container.querySelector<HTMLElement>('[role="button"]')!;
+    expect(button.textContent).toBe("강남역Start: 서울역Public transit directions");
+    act(() => button.click());
+    await vi.waitFor(() =>
+      expect(Linking.openURL).toHaveBeenCalledExactlyOnceWith(webDirectionsUrl(directions)),
+    );
+    act(() => button.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
     expect(onLongPress).toHaveBeenCalledTimes(1);
   });
 

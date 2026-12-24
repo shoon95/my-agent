@@ -4,6 +4,7 @@ import { requireOptionalNativeModule } from "expo-modules-core";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { homeWidget } from "../native/home-widget";
+import { notificationContent } from "../native/notification-content";
 import { setAppLocked, subscribeAppState } from "../platform/app-foreground";
 import type { AppLock, AuthResult, LockChoice, LockEvent } from "./lock-state";
 import { isClosed, LOCK_DELAYS, nextLock } from "./lock-state";
@@ -80,6 +81,7 @@ export function loadAppLock(): Promise<void> {
       // 잠긴 채 로그아웃하면 같은 화면에서 앱만 다시 불러와, 켜 둔 가리기가 남아 있다.
       void cover?.setEnabled(false);
       show({ state: "off" });
+      void showNotificationContent();
     } else {
       show({ state: "locked", delay: choice });
       await cover?.cover();
@@ -149,6 +151,29 @@ export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
   }
   await cover?.setEnabled(choice !== "off");
   dispatch({ type: "set", choice });
+  if (choice === "off") await showNotificationContent();
+  return "ok";
+}
+
+/**
+ * 잠금이 꺼져 있으면 알림은 늘 내용을 보인다. 알림을 그리는 네이티브는 잠금을 모르고 보여도 되는지만
+ * 안다. 되돌리지 못하면 가린 채로 남고, 앱을 다시 켤 때 또 해 본다.
+ */
+const showNotificationContent = () =>
+  bestEffort("show notification content", notificationContent?.setShowsContent(true));
+
+/** 알림에 내용을 보이는지. 잠금이 꺼져 있거나 가릴 수 없는 앱이면 정할 것이 없어 null이다. */
+export const notificationContentShown = () =>
+  lock.state === "off" ? null : (notificationContent?.showsContent() ?? null);
+
+/** 가리는 것은 바로 하고, 다시 보이려면 인증한다. 열린 폰을 잠깐 든 사람이 보이게 하지 못한다. */
+export async function setNotificationContentShown(shown: boolean): Promise<AuthResult> {
+  if (isClosed(lock)) return "cancelled";
+  if (shown) {
+    const result = await authenticate();
+    if (result !== "ok") return result;
+  }
+  await notificationContent?.setShowsContent(shown);
   return "ok";
 }
 

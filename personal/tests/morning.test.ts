@@ -433,14 +433,16 @@ test("the time spent reading counts: what ended meanwhile is left out, and noon 
   ];
   const read = (time: string) => {
     t.mock.timers.setTime(korea(time));
-    // 메일을 읽는 데 2분, 달력을 읽는 데 1분이 걸린다.
+    const began = Date.now();
+    // 부르기 전에 본체를, 부른 뒤에 메일과 달력을 읽는 데 1분씩 걸린다.
     const wait = (minutes: number) =>
       t.mock.timers.setTime(Date.now() + minutes * minute);
     const mailbox = {
       status: () => ({ connected: true, busy: false }) as any,
-      check: async () => wait(2),
+      check: async () => wait(1),
     };
-    return reviewWithMail(state.db, mailbox, Date.now(), async () => {
+    wait(1);
+    return reviewWithMail(state.db, mailbox, began, async () => {
       wait(1);
       return entries;
     });

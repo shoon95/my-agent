@@ -191,7 +191,7 @@ internal class PersonalMail(private val context: Context) {
     return true
   }
   companion object {
-    private const val TAG="personal.mail"
+    internal const val TAG="personal.mail"
     private val lock=Any()
     private fun prefs(c:Context)=c.getSharedPreferences(TAG,Context.MODE_PRIVATE)
     /** 허용된 https 주소에 로그인한 계정. 아니면 빈 값이다. */
