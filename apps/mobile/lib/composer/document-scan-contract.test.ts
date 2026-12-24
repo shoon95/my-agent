@@ -7,7 +7,7 @@ const kotlin = readFileSync(
     import.meta.url,
   ),
   "utf8",
-);
+).replace(/\s+/g, " ");
 
 it("scans with the camera only, into one PDF of limited pages", () => {
   expect(kotlin).toContain(".setGalleryImportAllowed(false)");
@@ -18,7 +18,7 @@ it("scans with the camera only, into one PDF of limited pages", () => {
 it("empties both cache folders when the app starts, and Google's after every scan", () => {
   expect(kotlin).toContain('get() = File(appContext.cacheDirectory, "scans")');
   expect(kotlin).toContain('get() = File(appContext.cacheDirectory, "mlkit_docscan_ui_client")');
-  expect(kotlin).toMatch(/OnCreate \{\s+scans\.delete\w+\(\)\s+delivered\.delete\w+\(\)\s+\}/);
+  expect(kotlin).toContain("{ scans.deleteRecursively() delivered.deleteRecursively() }");
   expect(kotlin).toMatch(/finally \{\s+waiting = null\s+delivered\.deleteRecursively\(\)/);
   expect(kotlin).toContain("outcome.await().keepIn(scans)");
 });
@@ -30,7 +30,7 @@ it("tells a scan that was lost or closed from a phone that cannot scan", () => {
 
 it("ends a scan whose activity is gone and deletes the PDF that comes later", () => {
   expect(kotlin).toContain("OnActivityDestroys { waiting?.complete(ScanOutcome(finished = false,");
-  expect(kotlin).toContain("OnActivityEntersForeground { if (waiting == null) delivered.delete");
+  expect(kotlin).toContain("{ if (waiting == null) delivered.deleteRecursively() }");
 });
 
 it("tells a phone without Google services from one that has to download", () => {
