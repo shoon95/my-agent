@@ -1,16 +1,20 @@
 import { i18n } from "@lingui/core";
-import { plural, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import type { MessageBlock } from "@rakazo/contracts";
 import { ThinkingLevelSchema } from "@rakazo/contracts";
 import type { CardPhrase, CardRow } from "@rakazo/core";
 import {
   cardRows,
+  formatCron,
   localTimezone,
   plainCardTitle,
   sameTimeZone,
   settledApprovalTitle,
   wordCard,
 } from "@rakazo/core";
+import { cronLabels } from "../cron.js";
+import { routineMessageTriggerLabel } from "../routine-event.js";
+import { routineEventFieldMessage } from "../routine-event-messages.js";
 import { thinkingLevelLabel } from "../thinking-level.js";
 
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
@@ -101,6 +105,13 @@ function clock(dates: string, zone: string, ...times: string[]): string {
   };
   const here = localTimezone();
   return sameTimeZone(zone, here) ? inZone(here) : `${inZone(here)} (${zone}: ${inZone(zone)})`;
+}
+
+/** A schedule in the words of the routine list, on the clock of `zone`, which stands beside it. */
+function repeating(dates: string, cron: string, zone: string): string {
+  // Without a word for them, schedules that no words fit come back as given.
+  const words = formatCron(cron, { ...cronLabels(i18n.locale, dates), cron: "" });
+  return words === cron ? "" : `${words} (${zone})`;
 }
 
 /** `CARD_PHRASES` to the letter, for the catalogs. */
@@ -217,6 +228,26 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   group: () => t`Group`,
   addsBots: () => t`Add to group`,
   removesBots: () => t`Remove from group`,
+  scheduleFor: (v) => t`Schedule “${v[0]}” for ${v[1]}?`,
+  schedule: () => t`Schedule`,
+  oneTime: () => cronLabels(i18n.locale).oneTime,
+  cron: (v, dates) => repeating(dates, v[1], v[2]),
+  nextRun: () => t`Next run`,
+  ends: () => t`Ends`,
+  triggers: () => t`Triggers`,
+  webhook: () => t`Webhook`,
+  gitEvent: () => t`Git event`,
+  chatMessage: (v) => routineMessageTriggerLabel(v[0]),
+  emailTrigger: () => t({ message: "Email", context: "routine trigger" }),
+  whoStarts: () => t`Who can start it`,
+  onlyMe: () => t`Only me`,
+  anyoneAt: (v) => t`Anyone at @${ph({ domain: v[0] })}`,
+  onlyContains: () => t`Only when it contains`,
+  eventField: (v) => {
+    const message = routineEventFieldMessage(v[0]);
+    return message ? i18n._(message) : "";
+  },
+  instructions: () => t`Instructions`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

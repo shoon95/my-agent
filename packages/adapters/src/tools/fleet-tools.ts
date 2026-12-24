@@ -47,7 +47,6 @@ import {
   hasRoutineEvents,
   NO_ROUTINE_EVENTS,
   resolveRoutineEvents,
-  routineEventsInWords,
   routineEventsView,
   toolEventsFromArg,
 } from "../routines/routine-triggers.js";
@@ -66,6 +65,7 @@ import {
 } from "./fleet/fleet-fields.js";
 import { prepareCreateGroup, prepareUpdateGroup, repoRefusal } from "./fleet/fleet-groups.js";
 import { instructionsVersionOf, modelLabel } from "./fleet/fleet-list.js";
+import { routineCard } from "./fleet/fleet-routine-card.js";
 import type { ScheduleToolDeps } from "./schedule-tools.js";
 import {
   compactScheduleInput,
@@ -262,7 +262,7 @@ async function prepareChildModel(
       model: next.model,
       ...(thinkingLevel ? { thinkingLevel } : {}),
     },
-    ...fleetCard("changeModel", ["bot", child.name], rows, secrets),
+    ...fleetCard("changeModel", [["bot", child.name]], rows, secrets),
   };
 }
 
@@ -318,12 +318,12 @@ async function prepareChildRoutine(
       ? await resolveRoutineEvents(deps, child, run.userId, on.on)
       : { ok: true as const, events: NO_ROUTINE_EVENTS };
   if ("error" in checked) return refuse(checked.error);
-  const events = routineEventsView(checked.events);
-  const eventLine = hasRoutineEvents(checked.events)
-    ? [`Starts on ${routineEventsInWords(events)}`]
-    : [];
-
-  const when = resolved ? formatTime(resolved.nextRunAt, timezone) : "";
+  const { events } = checked;
+  const owner =
+    events.emailSenders === "domain"
+      ? await deps.prisma.user.findUnique({ where: { id: run.userId }, select: { email: true } })
+      : null;
+  const ownerDomain = owner?.email.split("@").at(-1)?.toLowerCase() ?? "";
   return {
     ok: true,
     canonical: {
@@ -350,23 +350,15 @@ async function prepareChildRoutine(
                 : {}),
             },
       ...(end.endsAt ? { endAt: end.endsAt.toISOString() } : {}),
-      ...(hasRoutineEvents(checked.events) ? { on: events } : {}),
+      ...(hasRoutineEvents(events) ? { on: routineEventsView(events) } : {}),
     },
-    summary: {
-      title: `Schedule “${cardName(name)}” for ${cardName(child.name)}?`,
-      lines: [
-        ...(!resolved
-          ? []
-          : [
-              resolved.oneShot
-                ? `Runs at ${when}`
-                : `Repeats ${singleLine(resolved.cron)}, next at ${when}`,
-            ]),
-        ...(end.endsAt ? [`Ends ${formatTime(end.endsAt, timezone)}`] : []),
-        ...eventLine,
-        `Prompt: ${prompt}`,
-      ],
-    },
+    ...routineCard(
+      {
+        ...{ name, botName: child.name, prompt, timezone, schedule: resolved },
+        ...{ endsAt: end.endsAt, events, ownerDomain },
+      },
+      secrets,
+    ),
   };
 }
 
@@ -667,15 +659,6 @@ export async function createChildRoutine(
     ...(endAt ? { endAt, endTimezone: timezone } : {}),
   });
   return "error" in created ? created : { ...created, ...target };
-}
-
-function formatTime(date: Date, timezone: string): string {
-  const local = new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-  return `${local} ${timezone}`;
 }
 
 /** update_bot on the calling bot's own profile. */

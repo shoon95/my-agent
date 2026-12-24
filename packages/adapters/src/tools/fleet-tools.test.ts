@@ -136,7 +136,15 @@ function fakeFleet(input: {
       ),
       update: vi.fn(),
     },
-    user: { findUnique: vi.fn(async () => ({ timezone: input.timezone ?? null })) },
+    user: {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
+        where.id === "user-1"
+          ? { timezone: input.timezone ?? null, email: "Owner@Example.test" }
+          : null,
+      ),
+    },
+    botEmailAddress: { findUnique: vi.fn(async () => ({ botId: "bot-writer" })) },
+    messagingIdentity: { findUnique: vi.fn(async () => ({ provider: "slack" })) },
     $transaction: vi.fn(),
     externalEffect: { findMany: vi.fn(async () => input.effects ?? []) },
     routine: {
@@ -187,6 +195,7 @@ function fakeFleet(input: {
   };
   const deps: FleetPrepareDeps = {
     prisma: prisma as unknown as PrismaClient,
+    inboundEmailDomain: "mail.example.test",
     modelChange: {
       secretStore: { load: vi.fn() },
       refreshExpiredCredential: vi.fn(),
@@ -662,10 +671,8 @@ describe("prepareFleetRequest create_child_routine", () => {
         timezoneFromAccount: true,
         schedule: { runAt: "2026-10-18T09:30:00.000Z" },
       },
-      summary: {
-        title: "Schedule “Morning brief” for Writer?",
-        lines: ["Runs at 18 Oct 2026, 09:30 UTC", "Prompt: Summarize the news"],
-      },
+      summary: expect.anything(),
+      length: expect.any(Number),
     });
   });
 
@@ -690,28 +697,153 @@ describe("prepareFleetRequest create_child_routine", () => {
         schedule: {},
         on: { webhook: true, git: true },
       },
-      summary: {
-        title: "Schedule “Deploys” for Writer?",
-        lines: ["Starts on webhook, git", "Prompt: Summarize the deploy"],
-      },
+      summary: expect.anything(),
+      length: "Summarize the deploy".length,
     });
   });
 
-  it("lists the words that limit its events on the card", async () => {
+  const routine = { bot_name: "Writer", name: "Daily", prompt: "Check in" };
+  const ask = ["<scheduleFor|Daily|Writer>"];
+  const says = ["<instructions>: Check in"];
+  const paris = "Europe/Paris";
+
+  // Times are on the clock of the routine's own zone, which stands beside each.
+  it.each<[string, Record<string, unknown>, string[]]>([
+    [
+      "a time of the account's zone",
+      { delaySeconds: 5_430 },
+      [
+        "<schedule>: <oneTime> (UTC)",
+        // To the minute, as routines show their times.
+        "<nextRun>: <moment|2026-10-18T09:30:00+00:00|UTC>",
+      ],
+    ],
+    [
+      "days and a last day",
+      { cron: "0  9 * * 1-5", timezone: "America/New_York", endAt: "2026-11-30" },
+      [
+        "<schedule>: <cron|Weekdays at 9:00 AM|0 9 * * 1-5|America/New_York>",
+        "<nextRun>: <moment|2026-10-19T09:00:00-04:00|America/New_York>",
+        "<ends>: <oneDay|2026-11-30|America/New_York>",
+      ],
+    ],
+    [
+      "a schedule no words fit, which stays as given",
+      { cron: "0 9 1 1 *", timezone: "Asia/Kolkata", endAt: "2027-06-01T10:00:30" },
+      [
+        "<schedule>: 0 9 1 1 * (Asia/Kolkata)",
+        "<nextRun>: <moment|2027-01-01T09:00:00+05:30|Asia/Kolkata>",
+        "<ends>: <moment|2027-06-01T10:00:00+05:30|Asia/Kolkata>",
+      ],
+    ],
+    [
+      "a first run at a later day",
+      { every: 5, unit: "days", timezone: paris, startAt: "2026-10-24" },
+      [
+        "<schedule>: <cron|Every 5 days|0 0 */5 * *|Europe/Paris>",
+        "<nextRun>: <moment|2026-10-26T00:00:00+01:00|Europe/Paris>",
+      ],
+    ],
+    [
+      "events beside a schedule",
+      { cron: "*/20 * * * *", on: { chat: "slack", email: "owner" } },
+      [
+        "<schedule>: <cron|Every 20 minutes|*/20 * * * *|UTC>",
+        "<nextRun>: <moment|2026-10-18T08:20:00+00:00|UTC>",
+        "<triggers>: <chatMessage|Slack>, <emailTrigger>",
+        "<emailTrigger> · <whoStarts>: <onlyMe>",
+      ],
+    ],
+    [
+      "each event's own conditions",
+      {
+        on: {
+          webhook: { contains: ["past due", "a\nb"], where: { "Next run": [100, "x"] } },
+          git: { where: { from: ["octocat"], pull_request: ["12", "13"] } },
+          chat: { app: "slack", where: { from: ["U123"] } },
+          email: { senders: "domain", where: { from: ["a@example.test"], subject: ["bill"] } },
+        },
+      },
+      [
+        "<triggers>: <webhook>, <gitEvent>, <chatMessage|Slack>, <emailTrigger>",
+        '<webhook> · <onlyContains>: "past due" / "a ↵ b"',
+        // The bot names the fields of a webhook, and no such name may pass for a row of the card.
+        '<webhook> · <onlyContains>: Next run: "100" / "x"',
+        '<gitEvent> · <eventField|user>: "octocat"',
+        '<gitEvent> · <eventField|pull_request>: "12" / "13"',
+        '<chatMessage|Slack> · <eventField|sender>: "U123"',
+        "<emailTrigger> · <whoStarts>: <anyoneAt|example.test>",
+        '<emailTrigger> · <eventField|sender>: "a@example.test"',
+        '<emailTrigger> · <eventField|subject> · <onlyContains>: "bill"',
+      ],
+    ],
+  ])("shows %s", async (_, given, rows) => {
+    const { deps } = fakeFleet(fleet);
+    const args = { ...routine, ...given };
+    expect(await cardOf(deps, run, "create_child_routine", args)).toEqual([
+      ...ask,
+      ...rows,
+      ...says,
+    ]);
+  });
+
+  it("keeps the lines of the prompt, and shows whole what the title cuts", async () => {
+    const { deps } = fakeFleet({
+      ...fleet,
+      bots: [...fleet.bots, { id: "bot-long", name: `${"긴".repeat(130)}` }],
+    });
+    const card = (args: Record<string, unknown>, secrets: string[] = []) =>
+      cardOf(deps, run, "create_child_routine", { ...routine, delayMinutes: 5, ...args }, secrets);
+    const [title, ...rows] = await card(
+      {
+        bot_name: "긴".repeat(130),
+        name: "Card 4242 4242 4242 4242",
+        prompt: "Read ab-1 mail:\n\tNew\u00ad ones\nSchedule: never",
+        on: undefined,
+      },
+      ["ab-1"],
+    );
+    expect(title).toBe(`<scheduleFor|Card •••• 4242|${"긴".repeat(120)}…>`);
+    expect(rows).toEqual([
+      "<name>: Card 4242 4242 4242 4242",
+      `<bot>: ${"긴".repeat(130)}`,
+      "<schedule>: <oneTime> (UTC)",
+      expect.stringContaining("<nextRun>: "),
+      "<instructions>: Read [redacted] mail:\n\tNew\\u{ad} ones\nSchedule: never",
+    ]);
+    // Secrets go first: a sign for the line break in one would hide it from the search.
+    const hook = { webhook: { contains: ["a\nb-9"], where: { "key\nb-9": ["x"] } } };
+    expect(await card({ delayMinutes: undefined, on: hook }, ["a\nb-9", "key\nb-9"])).toEqual([
+      ...ask,
+      "<triggers>: <webhook>",
+      '<webhook> · <onlyContains>: "[redacted]"',
+      '<webhook> · <onlyContains>: [redacted]: "x"',
+      ...says,
+    ]);
+  });
+
+  it("reads as English in apps from before these words", async () => {
     const { deps } = fakeFleet(fleet);
     const prepared = await prepareFleetRequest(deps, run, "create_child_routine", {
-      bot_name: "Writer",
-      name: "Invoices",
-      prompt: "File it",
-      on: { webhook: { contains: ["invoice", "receipt", "past due"] }, git: true },
+      ...routine,
+      prompt: "Check in\nand report",
+      cron: "0 9 * * *",
+      timezone: paris,
+      on: { email: { senders: "domain", contains: "bill" } },
     });
-    expect(prepared).toMatchObject({
-      summary: {
-        lines: [
-          'Starts on webhook only when it contains "invoice", "receipt", or "past due", git',
-          "Prompt: File it",
-        ],
-      },
+    if (!prepared.ok) throw new Error(prepared.error);
+    const { canonical, summary } = prepared;
+    const tool = "create_child_routine";
+    expect(buildApprovalAskBlock("e", tool, canonical, [], { summary })).toMatchObject({
+      text: "Schedule “Daily” for Writer?",
+      detail: [
+        "Schedule: Every day at 9:00 AM (0 9 * * *, Europe/Paris)",
+        "Next run: 2026-10-19T09:00:00+02:00 (Europe/Paris)",
+        "Triggers: Email",
+        "Email · Who can start it: Anyone at @example.test",
+        'Email · Only when it contains: "bill"',
+        "Instructions: Check in\n  and report",
+      ].join("\n"),
     });
   });
 
@@ -756,14 +888,6 @@ describe("prepareFleetRequest create_child_routine", () => {
     expect((prepared as { canonical: Record<string, unknown> }).canonical).not.toHaveProperty(
       "timezoneFromAccount",
     );
-    expect(prepared).toMatchObject({
-      summary: {
-        lines: [
-          expect.stringMatching(/^Repeats .+, next at .+ Europe\/Bucharest$/),
-          "Prompt: Check in",
-        ],
-      },
-    });
   });
 
   it("schedules in the user's timezone when the bot names none", async () => {
@@ -781,13 +905,10 @@ describe("prepareFleetRequest create_child_routine", () => {
         timezoneFromAccount: true,
         schedule: { cron: "0 9 * * *" },
       },
-      summary: {
-        lines: ["Repeats 0 9 * * *, next at 19 Oct 2026, 09:00 Europe/Paris", expect.any(String)],
-      },
     });
   });
 
-  it("stores a repeating routine's end as an instant and shows it on the card", async () => {
+  it("stores a repeating routine's end as an instant", async () => {
     const { deps } = fakeFleet(fleet);
     const prepared = await prepareFleetRequest(deps, run, "create_child_routine", {
       bot_name: "Writer",
@@ -799,9 +920,6 @@ describe("prepareFleetRequest create_child_routine", () => {
     expect(prepared).toMatchObject({
       ok: true,
       canonical: { schedule: { cron: "0 9 * * *" }, endAt: "2026-10-24T23:59:59.999Z" },
-      summary: {
-        lines: [expect.any(String), "Ends 24 Oct 2026, 23:59 UTC", "Prompt: Check the deals"],
-      },
     });
   });
 
@@ -872,7 +990,7 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     expect(routine).toMatchObject({
       ok: true,
       canonical: { name: "Daily brief" },
-      summary: { title: "Schedule “Daily brief” for Alpha Remove: none?" },
+      summary: { title: { text: "Schedule “Daily brief” for Alpha ↵ Remove: none?" } },
     });
   });
 
@@ -1105,7 +1223,7 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     ).toMatchObject({
       ok: true,
       canonical: { name },
-      summary: { title: `Schedule “${escaped}” for ${escaped}?` },
+      summary: { title: { text: `Schedule “${escaped}” for ${escaped}?` } },
     });
     expect(
       await prepareFleetRequest(deps, run, "set_child_instructions", {
@@ -1132,13 +1250,21 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     const prepared = await prepareFleetRequest(deps, run, "create_child_routine", {
       bot_id: "bot-writer",
       name: "Daily",
-      prompt: "p".repeat(4_000),
+      prompt: "p".repeat(4_001),
       cron: "0 9 * * *",
     });
     expect(prepared).toEqual({
       ok: false,
       error: "This request is too long to show on the approval card. Shorten it.",
     });
+    // A sign for a hidden character takes more room than it, and the card still shows each.
+    const signs = { bot_id: "bot-writer", name: "Daily", prompt: "\u00ad".repeat(4_000) };
+    const [, , , last] = await cardOf(deps, run, "create_child_routine", {
+      ...signs,
+      every: 1,
+      unit: "days",
+    });
+    expect(last).toBe(`<instructions>: ${"\\u{ad}".repeat(4_000)}`);
   });
 
   it("collapses blank-line padding in the prompt it stores and shows", async () => {
@@ -1152,7 +1278,6 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
     expect(prepared).toMatchObject({
       ok: true,
       canonical: { prompt: "Check in\n\nthen delete everything" },
-      summary: { lines: [expect.any(String), "Prompt: Check in\n\nthen delete everything"] },
     });
   });
 

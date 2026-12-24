@@ -36,37 +36,43 @@ export function cardName(value: string): string {
   return singleLine(value).replace(CARD_TITLE_ESCAPED, "\\$&");
 }
 
-/** Each value on a card after its name, in parts: text as given, or words of the card's own. */
-export type CardValues = [CardPhrase, ...(string | WordedText)[]][];
+/** Text as given, and words of the card's own. */
+type CardParts = (string | WordedText)[];
+/** Each value on a card after its name. */
+export type CardValues = [CardPhrase | CardParts, ...CardParts][];
 
 /**
- * A card that asks about the bot or group `name`, with a row for each thing that will run. Its
- * `length` counts the text as given: on the card a sign stands for each hidden character, and
- * takes more room than it.
+ * A card that asks about the `names` of bots, groups or routines, with a row for each thing that
+ * will run. Its `length` counts the text as given: on the card a sign stands for each hidden
+ * character, and takes more room than it.
  */
 export function fleetCard(
   question: CardPhrase,
-  [label, name]: [CardPhrase, string],
+  names: [CardPhrase, string][],
   rows: CardValues,
   secrets: readonly string[],
 ): { summary: FleetCardSummary; length: number } {
   let length = 0;
-  const inTitle = nameInTitle(name, [...secrets]);
+  const inTitle = names.map(([, name]) => nameInTitle(name, [...secrets]));
   // A row holds what the title cuts. A name to be given is shown as it will be, private or not.
-  const whole = label === "name" ? name : hidePrivate(name, [...secrets]);
-  const cut: CardValues =
-    inTitle === previewLine(redactSecrets(whole, secrets)) ? [] : [[label, whole]];
-  const lines = [...cut, ...rows].map(([label, ...parts]) => {
-    const shown = parts.map((part) => {
-      if (typeof part !== "string") return part;
-      // First, since a sign within a secret would hide it from the search.
-      const given = redactSecrets(part, secrets);
-      length += given.length;
-      return previewLine(given);
-    });
-    return row(say(label), joinWords(shown));
+  const cut = names.flatMap(([label, name], index): CardValues => {
+    const whole = label === "name" ? name : hidePrivate(name, [...secrets]);
+    return inTitle[index] === previewLine(redactSecrets(whole, secrets)) ? [] : [[label, whole]];
   });
-  return { summary: { title: say(question, cardName(inTitle)), lines }, length };
+  const shown = (parts: CardParts) =>
+    joinWords(
+      parts.map((part) => {
+        if (typeof part !== "string") return part;
+        // First, since a sign within a secret would hide it from the search.
+        const given = redactSecrets(part, secrets);
+        length += given.length;
+        return previewLine(given);
+      }),
+    );
+  const lines = [...cut, ...rows].map(([label, ...parts]) =>
+    row(typeof label === "string" ? say(label) : shown(label), shown(parts)),
+  );
+  return { summary: { title: say(question, ...inTitle.map(cardName)), lines }, length };
 }
 
 /** The first given text field a credential of this run would be redacted from, as a refusal. */

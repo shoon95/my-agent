@@ -2454,6 +2454,7 @@ msgid "Any model, with your own key"
 msgstr "Model apa saja, dengan kunci Anda sendiri"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "Siapa saja di @{domain}"
 
@@ -8454,6 +8455,7 @@ msgstr "Email"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "Email"
@@ -8573,6 +8575,7 @@ msgstr "ID pengguna akhir"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "Berakhir"
 
@@ -9373,6 +9376,7 @@ msgstr "Hadiah"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Event Git"
 
@@ -10080,6 +10084,7 @@ msgstr "Riwayat instruksi"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "Instruksi"
 
@@ -12052,6 +12057,7 @@ msgid "Next products"
 msgstr "Produk berikutnya"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "Eksekusi berikutnya"
@@ -12821,6 +12827,7 @@ msgstr "Hanya masukkan kode yang dikirimkan {host} kepada Anda."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "Hanya saya"
 
@@ -12860,6 +12867,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "Hanya teks dari balasan ini yang akan disalin. File dan pesan lainnya tetap berada di obrolan."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "Hanya jika berisi"
 
@@ -15759,9 +15767,16 @@ msgstr "Pindai dengan ponsel untuk terhubung melalui HTTPS. Kode ini hanya bisa 
 msgid "Scarf"
 msgstr "Syal"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "Jadwal"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "Jadwalkan rutinitas “{0}” untuk bot “{1}”?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18859,6 +18874,10 @@ msgstr "Uji coba berakhir {day}"
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "Uji coba mendapatkan lebih sedikit jam untuk mencegah penyalahgunaan."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "Pemicu"
+
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
 msgstr "Pemecahan masalah"
@@ -19836,6 +19855,7 @@ msgstr "Aplikasi web, desktop, dan seluler"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20043,6 +20063,7 @@ msgstr "Siapa yang dapat membuka halaman ini"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "Siapa yang dapat memulainya"
 

@@ -2460,6 +2460,7 @@ msgid "Any model, with your own key"
 msgstr "Bất kỳ mô hình nào, với khoá của riêng bạn"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "Bất kỳ ai tại @{domain}"
 
@@ -8460,6 +8461,7 @@ msgstr "Email"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "Email"
@@ -8579,6 +8581,7 @@ msgstr "ID người dùng cuối"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "Kết thúc"
 
@@ -9379,6 +9382,7 @@ msgstr "Quà tặng"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Sự kiện Git"
 
@@ -10086,6 +10090,7 @@ msgstr "Lịch sử chỉ dẫn"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "Chỉ dẫn"
 
@@ -12058,6 +12063,7 @@ msgid "Next products"
 msgstr "Sản phẩm tiếp theo"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "Lượt chạy kế tiếp"
@@ -12827,6 +12833,7 @@ msgstr "Chỉ nhập mã do {host} gửi cho bạn."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "Chỉ mình tôi"
 
@@ -12866,6 +12873,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "Chỉ văn bản của phản hồi này được sao chép. Tệp và các tin nhắn khác vẫn ở trong cuộc trò chuyện."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "Chỉ khi có chứa"
 
@@ -15765,9 +15773,16 @@ msgstr "Quét bằng điện thoại để kết nối qua HTTPS. Mã chỉ dùn
 msgid "Scarf"
 msgstr "Khăn quàng"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "Lịch"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "Lên lịch tác vụ định kỳ “{0}” cho trợ lý “{1}”?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18865,6 +18880,10 @@ msgstr "Bản dùng thử kết thúc vào {day}"
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "Bản dùng thử được ít giờ hơn để tránh lạm dụng."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "Điều kiện kích hoạt"
+
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
 msgstr "Khắc phục sự cố"
@@ -19842,6 +19861,7 @@ msgstr "Ứng dụng web, máy tính và di động"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20049,6 +20069,7 @@ msgstr "Ai được mở trang này"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "Ai được khởi chạy nó"
 

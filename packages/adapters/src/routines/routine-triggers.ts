@@ -26,12 +26,7 @@ import {
   routineWatchNarrowable,
 } from "@rakazo/contracts";
 import type { RoutineEvent } from "@rakazo/core";
-import {
-  messagingProviderName,
-  messagingProviderNamed,
-  quotedEventPhrases,
-  routinesStartedBy,
-} from "@rakazo/core";
+import { messagingProviderName, messagingProviderNamed, routinesStartedBy } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { JsonColumnMismatchError, readJsonColumn, reportJsonColumnOnce } from "@rakazo/db";
 import { persistPreparedSecret } from "../secrets/secret-persistence.js";
@@ -287,28 +282,6 @@ export function routineTriggerListView(row: StoredRoutineEvents & { watch: unkno
     reportJsonColumnOnce("A routine's event conditions cannot be read", error.row);
     return { ...watch, eventFilterError: "The routine's event conditions cannot be read." };
   }
-}
-
-/** A routine's events (`routineEventsView`) in words, for a card the owner approves. */
-export function routineEventsInWords(on: ReturnType<typeof routineEventsView>): string {
-  return Object.entries(on)
-    .map(([key, value]) => {
-      if (typeof value !== "object" || value === null) {
-        return value === true ? key : `${key} ${value}`;
-      }
-      const { contains, where, ...named } = value as RoutineEventFilter & Record<string, unknown>;
-      const source = Object.values(named).find((item) => typeof item === "string");
-      const conditions = [
-        ...(contains ? [`it contains ${quotedEventPhrases(contains, "en")}`] : []),
-        ...Object.entries(where ?? {}).map(
-          ([field, values]) => `${field} has ${quotedEventPhrases(values, "en")}`,
-        ),
-      ];
-      return `${key}${source ? ` ${source}` : ""}${
-        conditions.length ? ` only when ${conditions.join(" and ")}` : ""
-      }`;
-    })
-    .join(", ");
 }
 
 /** An email trigger needs a server that receives mail and a bot with an address. */
