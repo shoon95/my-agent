@@ -30,6 +30,9 @@ function calendar(t: TestContext) {
     db: open(),
     events: [] as Event[],
     quiet: null as { start: number; end: number } | null,
+    timezone: "Asia/Seoul",
+    /** 본체를 읽는 데 걸린 시간. */
+    took: 0,
     /** 마지막으로 읽었을 때 화면에 다시 읽으라고 알리는지. */
     changed: false,
   };
@@ -66,13 +69,18 @@ function calendar(t: TestContext) {
   const at = (time: string | number) => {
     t.mock.timers.setTime(typeof time === "string" ? korea(time) : time);
     const upcoming = state.events
-      .filter((e) => e.at > Date.now() && e.at <= Date.now() + week)
+      .filter((e) => {
+        const wait = e.at - Date.now() + state.took;
+        return wait > 0 && wait <= week;
+      })
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 60)
       .map(({ title, status = "planned", sealed, ...row }) => ({
         ...row,
         titleFields: ["title"],
         values: sealed ? null : JSON.stringify({ title, status }),
       }));
-    const timezone = "Asia/Seoul";
+    const { timezone } = state;
     const quiet = state.quiet && { ...state.quiet, timezone };
     state.changed = settleCore(state.db, { upcoming, quiet, timezone });
     return cards().length;
@@ -275,8 +283,53 @@ test("quiet hours and suggestions turned off hold it, and one that starts meanwh
   assert.equal(at("24T11:11"), 2);
 });
 
+test("a weekly overlap is the same one after the clocks change", (t) => {
+  const { state, at } = calendar(t);
+  state.timezone = "America/New_York";
+  for (const [day, zone] of [
+    ["08", "-05:00"],
+    ["15", "-04:00"],
+  ])
+    for (const title of ["치과", "알파 회의"]) {
+      const start = Date.parse(`2027-03-${day}T10:00${zone}`);
+      const row = { id: title + day, title, at: start, end: start + minute };
+      state.events.push(row);
+    }
+  assert.equal(at(Date.parse("2027-03-07T12:00-05:00")), 1);
+  assert.equal(at(Date.parse("2027-03-14T12:00-04:00")), 1);
+});
+
+test("one that started while the calendar was being read is dropped", (t) => {
+  const { state, pair, at } = calendar(t);
+  pair("24T10");
+  state.took = 2 * minute;
+  assert.equal(at("24T10:01"), 0);
+});
+
+test("a told pair cut off by the limit of one read is not told again", (t) => {
+  const { state, event, pair, move, at } = calendar(t);
+  planAction(state.db, { action: "frequency", value: "more" });
+  const [early] = pair("25T08");
+  for (let n = 0; n < 55; n++)
+    event(`25T${10 + Math.floor(n / 6)}:${n % 6}0`, "산책");
+  event("26T10:00-10:40", "면접");
+  event("26T10:20-10:30", "전화");
+  event("26T10:20-10:50", "알파 회의");
+  assert.equal(at("24T09:01"), 1);
+  // 하나가 앞에 끼어 있는 동안 마지막 일정이 밀려난다. 남은 것과 같은 때 시작하는 일정이다.
+  event("24T09:10", "산책");
+  assert.equal(at("24T09:02"), 1);
+  // 밀려나지 않은 쌍은 그대로 살핀다.
+  move(early, "25T09:00-09:10");
+  assert.equal(at("24T09:03"), 1);
+  move(early, "25T08:00-08:40");
+  assert.equal(at("24T09:04"), 2);
+  assert.equal(at("24T09:11"), 2);
+});
+
 test("a core that cannot be read or opened for a while does not bring a told pair back", (t) => {
-  const { state, pair, move, next } = calendar(t);
+  const { state, event, pair, move, next } = calendar(t);
+  planAction(state.db, { action: "frequency", value: "more" });
   const [dentist, meeting] = pair("26T10");
   assert.equal(next(), 1);
   for (const core of [null, { quiet: null, timezone: null }]) {
@@ -287,8 +340,17 @@ test("a core that cannot be read or opened for a while does not bring a told pai
   assert.equal(next(), 1);
   dentist.sealed = meeting.sealed = false;
   assert.equal(next(), 1);
+  // 다른 일정의 글을 풀지 못해도, 옮긴 쌍은 옮긴 것으로 본다.
+  event("27T10:00-11:00", "면접", { sealed: true });
   move(dentist, "26T14:00-14:40");
   next();
   move(dentist, "26T10:00-10:40");
   assert.equal(next(), 2);
+  // 같은 때 시작하고 끝나는 둘은 글을 풀지 못하면 똑같아 보인다.
+  move(dentist, "26T10:20-10:50");
+  assert.equal(next(), 3);
+  for (const sealed of [true, false]) {
+    dentist.sealed = meeting.sealed = sealed;
+    assert.equal(next(), 3);
+  }
 });

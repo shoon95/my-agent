@@ -79,9 +79,15 @@ export function relation(
   return Number(!label && all.length > 1 && all.join() === tokens(name).join());
 }
 
+/** 폰에 보내는 번호라 UUID 모양이다. 시각을 옮기면 새 번호가 되어 새 시각에 한 번 더 알린다. */
+export function eventId({ id, at }: Upcoming) {
+  const hash = createHash("sha256").update(`${id}/${at}`).digest("hex");
+  const parts = hash.match(/^(.{8})(.{4})(.{4})(.{4})(.{12})/)!.slice(1);
+  return parts.join("-");
+}
 /** 알릴 수 있는 일정으로 읽는다. 풀지 못했거나, 이름이 없거나, 취소했거나, 끝냈다고 적은 것은 뺀다. */
 export function readEvent(event: Upcoming): Event[] {
-  const { id, at, end, titleFields, values } = event;
+  const { at, end, titleFields, values } = event;
   const fields = JSON.parse(values ?? "{}");
   const title = titleFields
     .map((field) => fields[field])
@@ -89,10 +95,7 @@ export function readEvent(event: Upcoming): Event[] {
   if (!title) return [];
   if (["cancelled", "done"].includes(fields.status)) return [];
   const memo = typeof fields.notes === "string" ? fields.notes : "";
-  // 폰에 보내는 번호라 UUID 모양이다. 시각을 옮기면 새 번호가 되어 새 시각에 한 번 더 알린다.
-  const hash = createHash("sha256").update(`${id}/${at}`).digest("hex");
-  const parts = hash.match(/^(.{8})(.{4})(.{4})(.{4})(.{12})/)!.slice(1);
-  return [{ id: parts.join("-"), at, end, title, memo }];
+  return [{ id: eventId(event), at, end, title, memo }];
 }
 
 /** 지금 알려도 되는, 곧 시작하고 아직 알리지 않은 약속. */
