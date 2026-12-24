@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { TextLinks } from "@rakazo/chat-ui/native";
 import type { MessageDetail } from "@rakazo/core";
-import { findMessageDetails } from "@rakazo/core";
+import { findMessageDetails, webMapUrl } from "@rakazo/core";
 import { Alert } from "react-native";
 import { openDialer, openMapApp, openNewCalendarEvent } from "../platform/open-url";
 import { deviceTimeZone } from "../routines/routine";
@@ -22,10 +22,7 @@ export function messageTextLinks(text: string, sentAt: string, timeZone?: string
         return;
       }
       case "address":
-        if (!(await openMapApp(detail.text)))
-          openLink(
-            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(detail.text)}`,
-          );
+        if (!(await openMapApp(detail.text))) openLink(webMapUrl(detail.text));
         return;
       case "parcel":
         openLink(detail.url);

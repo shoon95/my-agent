@@ -52,6 +52,8 @@ export type Event = {
   end: number | null;
   title: string;
   memo: string;
+  /** 이동 시간을 볼 때만 있다. */
+  place?: string;
 };
 
 /**

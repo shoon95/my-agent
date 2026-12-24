@@ -68,6 +68,7 @@ import {
 } from "../lib/api/api";
 import { loadApiBase, subscribeConfirmedSpaceSwitch } from "../lib/api/api-server";
 import { installClientUpdates, watchForegroundUpdates } from "../lib/api/client-update";
+import { retryEndingPush } from "../lib/api/ending-push";
 import {
   currentReadySessionGeneration,
   currentSessionGeneration,
@@ -502,7 +503,9 @@ function LayoutContent() {
   useEffect(
     () =>
       subscribeAppState((state) => {
-        if (state === "active") void refreshDeviceDateFormat();
+        if (state !== "active") return;
+        void refreshDeviceDateFormat();
+        void retryEndingPush();
       }),
     [],
   );

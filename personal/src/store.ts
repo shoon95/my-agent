@@ -21,6 +21,7 @@ import { noticeSchema } from "./notices";
 import { promiseSchema, replyRequest, saveReply, withoutIds } from "./promises";
 import { morningJob, toldThisMorning } from "./morning";
 import { planSchema, saveBrief } from "./planner";
+import { countAsk, saveTimes, travelSchema } from "./travel";
 import { wake } from "./settings";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID as uuid } from "node:crypto";
@@ -66,6 +67,7 @@ export class Store {
         ...planSchema,
         ...noticeSchema,
         ...promiseSchema,
+        ...travelSchema,
         ...continuitySchema,
         "CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)",
       ].join(";") + ";",
@@ -441,7 +443,7 @@ export class Store {
       // 서버가 꺼져 있던 사이에 때가 지난 아침 브리핑은 넘기지 않는다.
       morningJob(this, now);
       const j = this.one(
-        `SELECT * FROM jobs WHERE lease IS NULL AND NOT ${tooLate} AND NOT EXISTS(SELECT 1 FROM job_attempts a WHERE a.job=jobs.id AND a.available>?) AND (?=0 OR kind!='media') AND (?=0 OR kind NOT IN ('brief','news','prepare')) AND (?='server' OR kind NOT IN ('listen','research','intent','brief','news','prepare','reply')) ORDER BY (kind IN ('news','brief','prepare')),(kind='media'),(kind='listen'),created LIMIT 1`,
+        `SELECT * FROM jobs WHERE lease IS NULL AND NOT ${tooLate} AND NOT EXISTS(SELECT 1 FROM job_attempts a WHERE a.job=jobs.id AND a.available>?) AND (?=0 OR kind!='media') AND (?=0 OR kind NOT IN ('brief','news','prepare','travel')) AND (?='server' OR kind NOT IN ('listen','research','intent','brief','news','prepare','reply','travel')) ORDER BY (kind IN ('news','brief','prepare','travel')),(kind='media'),(kind='listen'),created LIMIT 1`,
         ...lateAt(now),
         now,
         Number(interactiveOnly),
@@ -449,12 +451,14 @@ export class Store {
         worker,
       );
       if (!j) return null;
-      if (j.kind === "reply") {
-        j.request = replyRequest(this, j.id);
-        if (!j.request) {
-          this.write("DELETE FROM jobs WHERE id=?", j.id);
-          return null;
-        }
+      if (j.kind === "reply") j.request = replyRequest(this, j.id);
+      const wanted =
+        j.kind === "reply"
+          ? j.request
+          : j.kind !== "travel" || countAsk(this, now);
+      if (!wanted) {
+        this.write("DELETE FROM jobs WHERE id=?", j.id);
+        return null;
       }
       const lease = uuid();
       this.write(
@@ -536,8 +540,9 @@ export class Store {
         this.write("DELETE FROM jobs WHERE id=?", id);
         return null;
       }
-      if (j.kind === "reply") {
-        if (!failed) saveReply(this, id, text);
+      if (j.kind === "reply" || j.kind === "travel") {
+        if (!failed && j.kind === "reply") saveReply(this, id, text);
+        if (!failed && j.kind === "travel") saveTimes(this, j.request, text);
         this.write("DELETE FROM jobs WHERE id=?", id);
         return null;
       }

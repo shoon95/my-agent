@@ -227,7 +227,7 @@ it("답장 초안은 눌러야 쓰고, 고친 글을 메일 앱으로 가져간�
     // 옛 서버에는 답장 초안이 없다.
     await show();
     await press("하겠다고 한 일");
-    expect(host.textContent).not.toMatch(/답장 초안|AI 모델/);
+    expect(host.textContent).not.toMatch(/답장 초안|그 문장과 메일 제목/);
     await show("none");
     expect(host.textContent).toMatch(/그 문장과 메일 제목.*AI 모델 회사로 가요/);
     expect(find("회식 답장 초안")).toBeNull();

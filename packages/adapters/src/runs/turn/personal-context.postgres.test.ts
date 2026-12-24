@@ -33,14 +33,17 @@ type Core = {
   messages: { text: string }[];
   runs: { title: string | null }[];
   memory: { content: string }[];
-  upcoming: {
-    id: string;
-    at: number;
-    end: number | null;
-    titleFields: string[];
-    values: string | null;
-  }[];
+  upcoming: Upcoming[];
+  nearby: Upcoming[];
 } | null;
+type Upcoming = {
+  id: string;
+  at: number;
+  end: number | null;
+  titleFields: string[];
+  placeIsText: boolean;
+  values: string | null;
+};
 type Bot = "chief" | "helper" | "team";
 type Kind = "own" | "group" | "channel" | "routine" | "stranger";
 
@@ -609,16 +612,20 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     });
     // The name comes from the same fields, in the same order, as on the calendar screen.
     const times = [
-      { id: club.id, at: at(5).getTime(), end: null },
-      { id: dentist, at: at(29).getTime(), end: at(31).getTime() },
+      { id: club.id, at: at(5).getTime(), end: null, placeIsText: true },
+      { id: dentist, at: at(29).getTime(), end: at(31).getTime(), placeIsText: true },
     ] as const;
     const events = [
       { ...times[0], title: "독서 모임", names: "f1,title,name,memo,f1" },
-      { ...times[1], title: "치과", names: "title,title,name,title,notes" },
+      { ...times[1], title: "치과", names: "title,title,name,title,notes,location" },
     ];
     await expect(read()).resolves.toEqual(events);
     await system.$executeRaw`UPDATE collection_records SET "values" = '{"$sealed":"rkz1:gone:aaaa"}' WHERE id = ${club.id}`;
     await expect(read()).resolves.toEqual([{ ...events[0], title: null }, events[1]]);
+    // As on the calendar, a field of another kind that took the place's id holds no place.
+    const choice = [...fields, { id: "location", name: "분류", type: "select", options: [] }];
+    await system.collection.update({ where: { id: collectionId }, data: { fields: choice } });
+    await expect(read()).resolves.toMatchObject([{ placeIsText: false }, { placeIsText: true }]);
     await system.collection.update({ where: { id: collectionId }, data: { archivedAt: at(0) } });
     await expect(read()).resolves.toEqual([events[1]]);
     await join(own, other);
@@ -629,7 +636,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     }
   }, 30_000);
 
-  it("reads the events of the next seven days whose times overlap, and no others", async () => {
+  it("reads the events of the next seven days that overlap or are close, and no others", async () => {
     const now = Date.now();
     const at = (hours: number) => new Date(now + hours * 60 * 60_000);
     const table = async (spaceId: string, more = {}) => {
@@ -663,11 +670,28 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await add("남과 쓰는 공간", 72, 73, await table(shared));
     await add("7일 안", 167, 170);
     await add("7일 뒤", 169, 170);
-    const core = await readCore(path.join(dir, "personal"), personalFolder, me);
-    const titles = core?.upcoming.map(({ values }) => JSON.parse(values!).title);
+    // 세 시간까지는 가깝고, 그보다 멀면 읽지 않는다.
+    await add("세 시간 뒤", 77, 78);
+    await add("네 시간 뒤", 82, 83);
+    const read = async () => {
+      const core = await readCore(path.join(dir, "personal"), personalFolder, me);
+      return [core?.upcoming, core?.nearby].map((rows) =>
+        rows!.map(({ values }) => JSON.parse(values!).title),
+      );
+    };
+    const [titles, close] = await read();
     expect(titles?.slice(0, 3)).toEqual(["긴 일정", "안쪽", "뒤쪽"]);
     expect(titles?.slice(3, 5).sort()).toEqual(["같은 시작", "끝 없음"]);
     expect(titles?.slice(5)).toEqual(["6일 뒤 하나", "6일 뒤 둘"]);
+    expect(close?.filter((title) => !title.startsWith("끝 없는"))).toEqual(
+      ["맞닿음", "혼자", "이어서", "세 시간 뒤"], // 겹치지 않고 가깝기만 한 것은 따로 준다.
+    );
+    expect(close).toHaveLength(6);
+    // 가까운 일정이 많아도 더 뒤에 겹치는 일정을 밀어내지 않는다. 모두 합쳐 61개까지다.
+    for (let i = 0; i < 60; i++) await add("줄줄이", 90 + i, 90.5 + i);
+    const [still, many] = await read();
+    expect(still?.sort()).toEqual(titles?.sort());
+    expect(many).toHaveLength(61 - titles!.length);
   }, 30_000);
 
   it("falls back to Chief on a core whose database has no choice yet", async () => {

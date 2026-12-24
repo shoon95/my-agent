@@ -156,6 +156,8 @@ async function copyAccountIntoSpace(tx: CopyClient, scope: Scope, setting: Space
           effect: rule.effect,
           matchKind: rule.matchKind,
           matchValue: rule.matchValue,
+          // An allowance is for the connections of its time, so a copy must not renew it.
+          createdAt: rule.createdAt,
         })),
       });
     }

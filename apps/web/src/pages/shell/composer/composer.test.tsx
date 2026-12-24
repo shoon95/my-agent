@@ -18,10 +18,13 @@ vi.mock("../../../components/billing/SubscriptionGate", () => ({
 }));
 
 import { dictation } from "../../../lib/calls/dictation";
+import { publishSignedInUser } from "../../../lib/calls/signed-in-user";
 import {
+  clearComposerDrafts,
   composerHoldsUnsavedWork,
   forgetUnsavedDrafts,
   readComposerDraft,
+  readComposerDraftBindings,
   replaceComposerDraft,
 } from "../../../lib/composer/composer-draft";
 import { createPageSession, PagesProvider } from "../../../lib/pages/pages";
@@ -107,6 +110,17 @@ function renderComposer(
   const textarea = container.querySelector("textarea");
   if (!textarea) throw new Error("composer textarea not found");
   return textarea;
+}
+
+/** A composer whose sends stay on their way until they `fail`. */
+function renderHeld(overrides?: Parameters<typeof renderComposer>[1]) {
+  let sending: Deferred<boolean> | undefined;
+  const onSend = vi.fn<ComponentProps<typeof Composer>["onSend"]>(() => {
+    sending = deferred();
+    return sending.promise;
+  });
+  const fail = () => act(async () => sending?.resolve(false));
+  return { textarea: renderComposer(onSend, overrides), onSend, fail };
 }
 
 function rerenderComposer(overrides: Partial<ComponentProps<typeof Composer>>) {
@@ -914,7 +928,40 @@ describe("Composer", () => {
     expect(skillChip()).toBe("summarize");
   });
 
-  it("keeps a newer draft when an earlier send fails", async () => {
+  it.each([
+    ["before the chat is opened again", ""],
+    ["before the chat is opened again", "the notes"],
+    ["after it is", ""],
+    ["after it is", "the notes"],
+  ])("returns the skill of a left chat's send that failed %s (words: %j)", async (when, words) => {
+    const { textarea, onSend, fail } = renderHeld();
+    const skillChips = () =>
+      [...(container?.querySelectorAll("[data-testid='skill-chip']") ?? [])].map(
+        (chip) => chip.textContent,
+      );
+    type(textarea, "/sum");
+    act(() =>
+      container?.querySelector<HTMLButtonElement>("button[aria-label='Skill summarize']")?.click(),
+    );
+    if (words) type(textarea, words);
+    pressEnter(textarea);
+    expect(onSend).toHaveBeenCalledOnce();
+    act(() => root?.unmount());
+    container?.remove();
+    if (when === "after it is") {
+      renderComposer(onSend);
+      expect(skillChips()).toEqual([]);
+    }
+    await fail();
+    expect(composerHoldsUnsavedWork()).toBe(when !== "after it is");
+    const returned =
+      when === "after it is" ? container!.querySelector("textarea")! : renderComposer(onSend);
+    expect(returned.value).toBe(words);
+    expect(skillChips()).toEqual(["summarize"]);
+    expect(composerHoldsUnsavedWork()).toBe(false);
+  });
+
+  it("returns a failed send in front of a newer draft", async () => {
     let finishSend: Deferred<boolean> | undefined;
     const textarea = renderComposer(() => {
       finishSend = deferred();
@@ -923,11 +970,45 @@ describe("Composer", () => {
     type(textarea, "hello");
     pressEnter(textarea);
     type(textarea, "newer");
+    textarea.focus();
+    act(() => textarea.setSelectionRange(2, 4));
     await act(async () => finishSend?.resolve(false));
-    expect(textarea.value).toBe("newer");
+    expect(textarea.value).toBe("hello\n\nnewer");
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([9, 11]);
+    type(textarea, "hello\n\nnewer words");
+    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe("hello\n\nnewer words");
   });
 
-  it("does not restore after a newer draft was typed then cleared while sending", async () => {
+  it.each([
+    ["ends", false],
+    ["ends", true],
+    ["is left behind", false],
+  ])(
+    "returns a failed send only once the syllable being composed %s (chat opened again: %s)",
+    async (how, reopened) => {
+      const { textarea: sent, fail } = renderHeld();
+      type(sent, "hello");
+      pressEnter(sent);
+      if (reopened) act(() => root?.unmount());
+      const textarea = reopened ? renderComposer(vi.fn()) : sent;
+      type(textarea, "");
+      act(() =>
+        textarea.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })),
+      );
+      type(textarea, "자");
+      await fail();
+      type(textarea, "장");
+      expect(textarea.value).toBe("장");
+      await act(async () => {
+        if (how === "ends")
+          textarea.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+        else root?.unmount();
+      });
+      expect(readComposerDraft("bot:bot-1")).toBe("hello\n\n장");
+    },
+  );
+
+  it("restores after a newer draft was typed then cleared while sending", async () => {
     let finishSend: Deferred<boolean> | undefined;
     const textarea = renderComposer(() => {
       finishSend = deferred();
@@ -938,7 +1019,8 @@ describe("Composer", () => {
     type(textarea, "newer");
     type(textarea, "");
     await act(async () => finishSend?.resolve(false));
-    expect(textarea.value).toBe("");
+    expect(textarea.value).toBe("hello");
+    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe("hello");
   });
 
   it("reuses the nonce on an unchanged retry but renews it after an edit", async () => {
@@ -959,18 +1041,95 @@ describe("Composer", () => {
     expect(onSend.mock.calls[2]?.[2]).not.toBe(firstNonce);
   });
 
-  it("does not restore after an attachment was picked while sending", async () => {
-    let finishSend: Deferred<boolean> | undefined;
-    const textarea = renderComposer(() => {
-      finishSend = deferred();
-      return finishSend.promise;
-    });
+  it("restores with a new nonce after an attachment was picked while sending", async () => {
+    const { textarea, onSend, fail } = renderHeld();
     type(textarea, "hello");
     pressEnter(textarea);
     pickAttachment();
-    await act(async () => finishSend?.resolve(false));
-    expect(textarea.value).toBe("");
+    await fail();
+    expect(textarea.value).toBe("hello");
+    expect(localStorage.getItem("rakazo.composerNonce.bot:bot-1")).toBeNull();
+    pressEnter(textarea);
+    expect(onSend.mock.calls[1]?.[2]).not.toBe(onSend.mock.calls[0]?.[2]);
   });
+
+  it("returns a failed send's skills and mentions beside the newer ones", async () => {
+    const translate = { ...summarize, id: "skill-2", name: "translate" };
+    const agentSkills = [summarize, translate];
+    const { textarea, onSend, fail } = renderHeld({ agentSkills });
+    const chips = (kind: string) =>
+      [...(container?.querySelectorAll(`[data-testid='${kind}-chip']`) ?? [])].map(
+        (chip) => chip.textContent,
+      );
+    const compose = (skills: string[], words: string) => {
+      for (const skill of skills) {
+        type(textarea, `/${skill}`);
+        act(() =>
+          container?.querySelector<HTMLButtonElement>(`[aria-label='Skill ${skill}']`)?.click(),
+        );
+      }
+      type(textarea, "@Bo");
+      pressEnter(textarea);
+      type(textarea, `@Bob ${words}`);
+    };
+    compose(["summarize"], "first");
+    pressEnter(textarea);
+    compose(["summarize", "translate"], "second");
+    await fail();
+    expect(textarea.value).toBe("@Bob first\n\n@Bob second");
+    expect(chips("skill")).toEqual(["summarize", "translate"]);
+    expect(chips("mention")).toEqual(["@Bob", "@Bob"]);
+    act(() => root?.unmount());
+    container?.remove();
+    renderComposer(onSend);
+    expect(chips("mention")).toEqual(["@Bob", "@Bob"]);
+  });
+
+  it.each([
+    ["before leaving", "say hello again"],
+    ["after returning", "newer"],
+    ["after emptying the field", "hello again"],
+  ])("returns a left chat's failed send in front of a draft typed %s", async (typed, newer) => {
+    const { textarea: first, fail } = renderHeld();
+    type(first, "hello");
+    pressEnter(first);
+    if (typed === "before leaving") type(first, newer);
+    act(() => root?.unmount());
+    container?.remove();
+    const returned = renderComposer(vi.fn());
+    if (typed === "after emptying the field") type(returned, "");
+    if (typed !== "before leaving") type(returned, newer);
+    expect(returned.value).toBe(newer);
+    returned.focus();
+    act(() => returned.setSelectionRange(1, 1));
+    await fail();
+    expect(returned.value).toBe(`hello\n\n${newer}`);
+    expect(returned.selectionStart).toBe(8);
+    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe(`hello\n\n${newer}`);
+  });
+
+  it.each([
+    [false, "here", null],
+    [true, "here", null],
+    [true, "in another tab", null],
+    [true, "in another tab", "user-2"],
+  ])(
+    "does not save a failed send's words after signing out (left: %s, %s, now: %s)",
+    async (left, where, next) => {
+      publishSignedInUser("user-1");
+      const { textarea, fail } = renderHeld();
+      type(textarea, "hello");
+      pressEnter(textarea);
+      type(textarea, "newer");
+      if (left) act(() => root?.unmount());
+      if (where === "here") clearComposerDrafts();
+      else localStorage.clear();
+      // The next account can sign in before this tab reloads.
+      publishSignedInUser(next);
+      await fail();
+      expect(readComposerDraft("bot:bot-1")).toBe("");
+    },
+  );
 
   it("restores after a rejected attachment pick and preserves the nonce on rejected retry picks", async () => {
     let finishSend: Deferred<boolean> | undefined;
@@ -1033,7 +1192,7 @@ describe("Composer", () => {
     expect(onSend.mock.calls[1]?.[2]).not.toBe(onSend.mock.calls[0]?.[2]);
   });
 
-  it.each(replyChanges)("does not restore after a $name while sending", async ({ props }) => {
+  it.each(replyChanges)("restores after a $name while sending", async ({ props }) => {
     let finishSend: Deferred<boolean> | undefined;
     const textarea = renderComposer(() => {
       finishSend = deferred();
@@ -1043,7 +1202,7 @@ describe("Composer", () => {
     pressEnter(textarea);
     rerenderComposer(props);
     await act(async () => finishSend?.resolve(false));
-    expect(textarea.value).toBe("");
+    expect(textarea.value).toBe("hello");
   });
 
   it("preserves the retry nonce when the reply object refreshes without changing its ID or quote", async () => {
@@ -1475,8 +1634,9 @@ it.each([true, false])(
     pressEnter(textarea);
     type(textarea, "newer text");
     await act(async () => finishSend?.resolve(accepted));
-    expect(textarea.value).toBe("newer text");
-    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe("newer text");
+    const kept = accepted ? "newer text" : "submitted text\n\nnewer text";
+    expect(textarea.value).toBe(kept);
+    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe(kept);
   },
 );
 
@@ -1569,9 +1729,10 @@ it.each([false, true])(
         if (throws) sending.reject(new Error("offline"));
         else sending.resolve(false);
       });
-      // The draft the user typed while the send was in flight stays theirs alone.
-      expect(textarea.value).toBe("typed draft");
-      expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe("typed draft");
+      // Only a refused send returns its words; a rejected one may have been accepted.
+      const kept = throws ? "typed draft" : "dictated words\n\ntyped draft";
+      expect(textarea.value).toBe(kept);
+      expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe(kept);
     } finally {
       listen.mockRestore();
     }
@@ -1584,7 +1745,7 @@ it.each([
   [true, false],
   [true, true],
 ])(
-  "ignores a late dictation failure after remount (throws=%s, different chat=%s)",
+  "returns a late dictation failure to its own chat after remount (throws=%s, different chat=%s)",
   async (throws, differentChat) => {
     let sending!: Deferred<boolean>;
     const onSend = vi.fn(() => {
@@ -1608,21 +1769,21 @@ it.each([
       type(returned, "@Bo");
       pressEnter(returned);
       type(returned, "@Bob newer draft");
-      const saved = localStorage.getItem(`rakazo.composerDraft.${draftKey}`);
-      const bindings = localStorage.getItem(`rakazo.composerBindings.${draftKey}`);
       await act(async () => {
         if (throws) sending.reject(new Error("offline"));
         else sending.resolve(false);
       });
-      expect(returned.value).toBe("@Bob newer draft");
-      expect(localStorage.getItem(`rakazo.composerDraft.${draftKey}`)).toBe(saved);
-      expect(localStorage.getItem(`rakazo.composerBindings.${draftKey}`)).toBe(bindings);
+      const failed = throws ? "" : "late dictation\n\n";
+      const kept = `${differentChat ? "" : failed}@Bob newer draft`;
+      expect(returned.value).toBe(kept);
       if (differentChat)
-        expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe("original draft");
+        expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe(
+          `${failed}original draft`,
+        );
       act(() => root?.unmount());
       container?.remove();
       const reloaded = renderComposer(vi.fn(), { draftKey });
-      expect(reloaded.value).toBe("@Bob newer draft");
+      expect(reloaded.value).toBe(kept);
       expect(container?.querySelectorAll('[data-testid="mention-chip"]')).toHaveLength(1);
     } finally {
       listen.mockRestore();
@@ -2249,7 +2410,7 @@ it("does not restore queued speech when a deleted chat is still mounted", async 
   }
 });
 
-it("keeps a newer draft typed after returning to the chat when the queued send fails", async () => {
+it("returns the failed words in front of a draft typed after returning to the chat", async () => {
   let finish!: Deferred<boolean>;
   const onSend = vi.fn((_text: string) => {
     finish = deferred();
@@ -2277,8 +2438,9 @@ it("keeps a newer draft typed after returning to the chat when the queued send f
     await act(async () => finish.resolve(false));
 
     expect(onSend).toHaveBeenCalledTimes(1);
-    expect(returned.value).toBe("newer draft");
-    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe("newer draft");
+    const kept = "please book the flight\n\nnewer draft";
+    expect(returned.value).toBe(kept);
+    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe(kept);
   } finally {
     listen.mockRestore();
   }
@@ -2350,14 +2512,10 @@ it("keeps a mention bound after reopening the chat when the queued send fails", 
     pressEnter(returned);
     type(returned, "@Bob");
     expect(container?.querySelectorAll('[data-testid="mention-chip"]')).toHaveLength(1);
-    const saved = localStorage.getItem("rakazo.composerDraft.bot:bot-1");
-    const bindings = localStorage.getItem("rakazo.composerBindings.bot:bot-1");
-    expect(saved).toBe("@Bob");
-    expect(bindings).not.toBeNull();
 
     await act(async () => finish.resolve(false));
-    expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe(saved);
-    expect(localStorage.getItem("rakazo.composerBindings.bot:bot-1")).toBe(bindings);
+    expect(readComposerDraft("bot:bot-1")).toBe("please book the flight @Bob");
+    expect(readComposerDraftBindings("bot:bot-1")).toEqual([{ start: 23, end: 27, mention: bob }]);
     expect(container?.querySelectorAll('[data-testid="mention-chip"]')).toHaveLength(1);
   } finally {
     listen.mockRestore();
@@ -2611,10 +2769,11 @@ it.each([false, true])(
         if (throws) sending.reject(new Error("offline"));
         else sending.resolve(false);
       });
-      expect(textarea.value).toBe("@Bob");
-      const record = JSON.parse(localStorage.getItem("rakazo.composerBindings.bot:bot-1")!);
-      expect(record.bindings).toMatchObject([{ start: 0, end: 4, mention: bob }]);
-      type(textarea, "@Bob ");
+      const failed = throws ? "" : "@Bob\n\n";
+      expect(textarea.value).toBe(`${failed}@Bob`);
+      const [start, end] = [failed.length, failed.length + 4];
+      expect(readComposerDraftBindings("bot:bot-1")).toEqual([{ start, end, mention: bob }]);
+      type(textarea, `${failed}@Bob `);
       expect(container?.querySelectorAll('[data-testid="mention-chip"]')).toHaveLength(1);
     } finally {
       listen.mockRestore();

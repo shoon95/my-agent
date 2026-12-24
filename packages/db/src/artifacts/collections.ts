@@ -41,6 +41,12 @@ export interface CollectionActor {
 
 export { CALENDAR_COLLECTION_KIND };
 
+export const CALENDAR_LOCATION_FIELD: CollectionField = {
+  id: "location",
+  name: "Location",
+  type: "text",
+};
+
 export const DEFAULT_CALENDAR_FIELDS: CollectionField[] = [
   { id: "title", name: "Title", type: "text", primary: true, required: true },
   {
@@ -54,6 +60,7 @@ export const DEFAULT_CALENDAR_FIELDS: CollectionField[] = [
     ],
   },
   { id: "notes", name: "Notes", type: "text" },
+  CALENDAR_LOCATION_FIELD,
 ];
 
 export const DEFAULT_CALENDAR_VIEWS: CollectionView[] = [

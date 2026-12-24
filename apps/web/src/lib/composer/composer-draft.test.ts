@@ -1,5 +1,6 @@
 import { chatThreadKey, shownBotThreadId } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
+import { publishSignedInUser, readSignedInUser } from "../calls/signed-in-user.js";
 
 import {
   appendComposerDraftText,
@@ -124,6 +125,17 @@ describe("composer drafts", () => {
       expect(write).toHaveBeenCalled();
     } finally {
       clearComposerDrafts();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("tells other tabs that the user is leaving as it clears the drafts", () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    try {
+      publishSignedInUser("user-1");
+      clearComposerDrafts();
+      expect(readSignedInUser()).toBeNull();
+    } finally {
       vi.unstubAllGlobals();
     }
   });

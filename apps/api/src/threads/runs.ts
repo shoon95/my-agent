@@ -141,7 +141,7 @@ export async function listSpaceRuns(
           : {}),
     },
     include: {
-      bot: { select: { name: true, archivedAt: true, notifyOnFinish: true } },
+      bot: { select: { name: true, archivedAt: true, restoredAt: true, notifyOnFinish: true } },
       task: { select: { prompt: true } },
       sourceMessage: { select: { blocks: true } },
       thread: {
@@ -192,7 +192,10 @@ export async function listSpaceRuns(
       (row.browserEgressRoute === "desktop" || row.browserEgressRoute === "cloud")
         ? row.browserEgressRoute
         : undefined,
-    notificationsEnabled: activityNotificationsEnabled(row.thread.groupId, row.bot.notifyOnFinish),
+    // 보관한 동안 목록에서 빠져 폰이 잊은 답이다. 되살려 다시 나타나도 새 답으로 알리지 않는다.
+    notificationsEnabled:
+      !(row.completedAt && row.bot.restoredAt && row.completedAt <= row.bot.restoredAt) &&
+      activityNotificationsEnabled(row.thread.groupId, row.bot.notifyOnFinish),
     ...activityPreview({
       trigger: row.trigger,
       prompt: row.task.prompt,

@@ -310,13 +310,18 @@ def analyze(job, token, status):
                 job["instructions"] + " " + (job.get("recovery") or ""),
                 schema,
             )
-    if job["kind"] == "reply":
+    if job["kind"] in ("reply", "travel"):
         # 받은 글만 넘긴다. 참고 자료, 웹 찾기, 첨부 열기, 할 일 제안이 없는 길이다.
+        answer = (
+            {"reply": {"type": "string"}}
+            if job["kind"] == "reply"
+            else {"minutes": {"type": "array", "items": {"type": "integer"}}}
+        )
         schema = {
             "type": "object",
             "additionalProperties": False,
-            "properties": {"reply": {"type": "string"}},
-            "required": ["reply"],
+            "properties": answer,
+            "required": list(answer),
         }
         with (
             tempfile.TemporaryDirectory(prefix="agent-reply-") as d,
@@ -467,6 +472,8 @@ def run(job):
         status[0] = "다른 방법으로 확인 중" if job.get("attempt") else "자료 확인 중"
     if job["kind"] == "reply":
         status[0] = "답장 초안 작성 중"
+    if job["kind"] == "travel":
+        status[0] = "이동 시간 어림 중"
     if job["kind"] == "listen":
         status[0] = "자막 확인 중"
     if job["kind"] == "research":
@@ -551,7 +558,7 @@ if __name__ == "__main__":
             elif job["kind"] == "media" and not processing:
                 media_thread = threading.Thread(target=run, args=(job,))
                 media_thread.start()
-            elif job["kind"] in ("brief", "news", "prepare") and not busy:
+            elif job["kind"] in ("brief", "news", "prepare", "travel") and not busy:
                 background_thread = threading.Thread(target=run, args=(job,))
                 background_thread.start()
             else:

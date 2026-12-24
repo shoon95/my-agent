@@ -10971,6 +10971,8 @@ msgstr "การเข้าถึงคอมพิวเตอร์แบบ
 msgid "Local network (HTTP)"
 msgstr "เครือข่ายในเครื่อง (HTTP)"
 
+#: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: apps/web/src/pages/space/Calendar.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Location"
 msgstr "สถานที่"
@@ -11709,6 +11711,7 @@ msgstr "แผนรายเดือน"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/artifact.tsx
+#: apps/mobile/app/calendar/index.tsx
 #: apps/mobile/app/mail/index.tsx
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -13115,6 +13118,7 @@ msgstr "เปิดในหน้าต่างใหม่"
 msgid "Open in Rakazo"
 msgstr "เปิดใน Rakazo"
 
+#: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Open link"
 msgstr "เปิดลิงก์"
@@ -13123,6 +13127,10 @@ msgstr "เปิดลิงก์"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Open links without asking"
 msgstr "เปิดลิงก์โดยไม่ต้องถาม"
+
+#: apps/mobile/app/calendar/index.tsx
+msgid "Open map"
+msgstr "เปิดแผนที่"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"

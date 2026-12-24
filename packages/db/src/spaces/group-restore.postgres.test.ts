@@ -104,12 +104,16 @@ describePostgres("archived groups and their bots (PostgreSQL)", () => {
 
       await groups.archiveGroup(actor, crew.id);
       await archive([ada.id]);
+      const { bot: bots } = asSystem(prisma);
+      await bots.update({ where: { id: ada.id }, data: { computerId: null } });
       expect(
         (await groups.listGroups(actor, { archived: true })).map((group) => group.id),
       ).toContain(crew.id);
 
       await groups.restoreGroup(actor, crew.id);
       expect(await archivedAt([ada.id, ben.id])).toEqual([false, false]);
+      const restored = { id: { in: [ada.id, ben.id] }, restoredAt: { not: null } };
+      expect(await bots.count({ where: restored })).toBe(2);
       expect((await groups.listGroups(actor)).map((group) => group.id)).toContain(crew.id);
       expect(
         (await groups.listGroups(actor, { archived: true })).map((group) => group.id),
