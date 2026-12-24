@@ -13199,6 +13199,10 @@ msgstr "Đang mở bản ghi âm…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "Mở bằng vân tay, khuôn mặt hoặc khoá màn hình của bạn, đồng thời ẩn ứng dụng trong danh sách ứng dụng gần đây. Chỉ áp dụng cho điện thoại này."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Mở bằng vân tay, khuôn mặt hoặc khoá màn hình của bạn, đồng thời ẩn ứng dụng trong danh sách ứng dụng gần đây. Chỉ áp dụng cho điện thoại này. Thông báo vẫn hiển thị nội dung tin nhắn."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Mở hộp thoại in của trình duyệt. Chọn Lưu dạng PDF làm đích."
