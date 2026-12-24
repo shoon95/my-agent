@@ -33,9 +33,11 @@ export async function listedApprovalRules(
     .toSorted((a, b) => b.prefix.length - a.prefix.length);
   return rows.map((row) => {
     const { id, matchValue } = row;
-    const server = ofServer(row)
-      ? prefixes.find(({ prefix }) => matchValue.toLowerCase().startsWith(prefix))
-      : undefined;
+    const [longest, next] = ofServer(row)
+      ? prefixes.filter(({ prefix }) => matchValue.toLowerCase().startsWith(prefix))
+      : [];
+    // The member's own server and the organization's can share a slug, and the rule is for both.
+    const server = longest?.prefix === next?.prefix ? undefined : longest;
     return {
       id,
       effect: row.effect as ActionApprovalRule["effect"],

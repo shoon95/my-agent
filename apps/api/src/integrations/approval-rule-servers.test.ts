@@ -48,6 +48,16 @@ describe("listed approval rules", () => {
     ]);
   });
 
+  it("names no server when two have the slug, since the rule is for both", async () => {
+    const servers = [
+      { slug: "my__notes", name: "Company" },
+      { slug: "my", name: "Mine" },
+      { slug: "My__Notes", name: "Personal" },
+    ];
+    const { rules } = listed(servers, [rule("mcp__my__notes__read"), rule("mcp__my__read")]);
+    expect((await rules).map(({ server }) => server?.name)).toEqual([undefined, "Mine"]);
+  });
+
   it("reads no server when no rule is for one, and leaves the rule as it is", async () => {
     const { findMany, rules } = listed([], [rule("web_fetch")]);
     expect(await rules).toEqual([{ ...rule("web_fetch"), createdAt: "2026-12-24T01:00:00.000Z" }]);
