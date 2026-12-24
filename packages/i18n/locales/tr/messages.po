@@ -2128,6 +2128,10 @@ msgstr "Mevcut ve gelecekteki tüm araçlara izin ver"
 msgid "Allow Archive bot ({0})?"
 msgstr "Bot silinmeden arşivlensin mi: “{0}”?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "Bu bot için e-posta adresi oluşturulsun mu?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Tıklamalara ve yazmaya izin ver."
@@ -2145,6 +2149,15 @@ msgstr "Alanlar arası bot iletişimine izin ver"
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow custom API connections"
 msgstr "Özel API bağlantılarına izin ver"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "Botun aldığı e-postalar silinsin mi?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "Mac'indeki Mail uygulamasında “{0}” için taslak oluşturulsun mu?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
@@ -3409,6 +3422,7 @@ msgstr "Eşleştirilmiş bilgisayar üzerinden geziniyor"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "Hata"
 
@@ -7701,11 +7715,13 @@ msgstr "Sil"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
-msgstr "\"{0}\" silinsin mi?"
+msgstr "‎\"{0}\" silinsin mi?"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
@@ -9051,6 +9067,7 @@ msgstr "Başarısız"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "Geri bildirim"
 
@@ -9624,6 +9641,7 @@ msgstr "Üstbilgi değeri"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "Üstbilgiler"
 
@@ -10456,6 +10474,7 @@ msgid "Keys"
 msgstr "Anahtarlar"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "Tür"
 
@@ -11216,6 +11235,7 @@ msgstr "MCP OAuth istemcileri"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "MCP sunucusu"
 
@@ -15044,6 +15064,11 @@ msgstr "Değişiklik olmayan kontrolleri bildir"
 msgid "repository"
 msgstr "depo"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "“{0}” sitesine ücretli istek gönderilsin mi?"
+
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
 msgstr "Yeni bir kod isteyin"
@@ -16006,6 +16031,7 @@ msgid "Searching…"
 msgstr "Aranıyor…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "Sır"
 
@@ -16172,6 +16198,7 @@ msgstr "Silme kodu gönder"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "Geri bildirim gönder"
 
@@ -16579,6 +16606,7 @@ msgid "Shared logins"
 msgstr "Paylaşılan girişler"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "Ortak hafıza"
 
@@ -16993,6 +17021,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "Beceri"
 
@@ -18272,6 +18301,7 @@ msgstr "Bu arama artık çalmıyor."
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "Bu işlem geri alınamaz."
 

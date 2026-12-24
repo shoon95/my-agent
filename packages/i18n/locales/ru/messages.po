@@ -2128,6 +2128,10 @@ msgstr "Разрешить все текущие и будущие инстру�
 msgid "Allow Archive bot ({0})?"
 msgstr "Архивировать бота «{0}», не удаляя его?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "Создать адрес почты для этого бота?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Разрешить клики и ввод текста."
@@ -2145,6 +2149,15 @@ msgstr "Разрешить общение ботов из разных прос�
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow custom API connections"
 msgstr "Разрешить пользовательские API-подключения"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "Удалить письма, полученные ботом?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "Создать черновик письма на «{0}» в приложении «Почта» на вашем Mac?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
@@ -3409,6 +3422,7 @@ msgstr "Просмотр через привязанный компьютер"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "Ошибка"
 
@@ -7701,9 +7715,11 @@ msgstr "Удалить"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
 msgstr "Удалить «{0}»?"
 
@@ -9051,6 +9067,7 @@ msgstr "Сбой"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "Отзыв"
 
@@ -9624,6 +9641,7 @@ msgstr "Значение заголовка"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "Заголовки"
 
@@ -10456,6 +10474,7 @@ msgid "Keys"
 msgstr "Ключи"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "Тип"
 
@@ -11216,6 +11235,7 @@ msgstr "Клиенты OAuth для MCP"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "MCP-сервер"
 
@@ -15044,6 +15064,11 @@ msgstr "Сообщать о проверках без изменений"
 msgid "repository"
 msgstr "репозиторий"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "Отправить платный запрос на «{0}»?"
+
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
 msgstr "Запросите новый код"
@@ -16006,6 +16031,7 @@ msgid "Searching…"
 msgstr "Поиск…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "Секрет"
 
@@ -16172,6 +16198,7 @@ msgstr "Отправить код удаления"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "Отправить отзыв"
 
@@ -16579,6 +16606,7 @@ msgid "Shared logins"
 msgstr "Общие логины"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "Общая память"
 
@@ -16993,6 +17021,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "Навык"
 
@@ -18272,6 +18301,7 @@ msgstr "Этот звонок уже не активен."
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "Это действие нельзя отменить."
 

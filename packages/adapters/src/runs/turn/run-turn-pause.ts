@@ -1,6 +1,7 @@
 import { AGENT_IMPORT_ASK_ACTION_ID, FIRST_BOT_SPAWN_KEY } from "@rakazo/contracts";
-import { displayName, redactSecrets, TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
+import { redactSecrets, TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
 import { storedMessageBlocks } from "@rakazo/db";
+import { waitingAlert } from "../../approvals/approval-alert.js";
 import { MAX_APPROVAL_DETAIL_LENGTH, truncate } from "../../approvals/approval-ask.js";
 import { scheduleComputerSleep } from "../../computers/computer-idle.js";
 import { holdComputerExecutionLeaseForTakeover } from "../../computers/computer-lifecycle.js";
@@ -73,8 +74,7 @@ export async function pauseForAnswer(ctx: RunContext, event: RuntimeEvent<"ask">
   await reportBotMessageWait(deps, run, bot, safeText, ctx.attempt.id);
   await notifyRun(deps, run, {
     kind: "help",
-    title: `${displayName(bot.name, "Bot")} needs an answer`,
-    body: safeText,
+    ...(await waitingAlert(ctx, "answer", safeText)),
     botId: bot.id,
     threadId: thread.id,
     messageId: paused.messageId,
@@ -158,8 +158,7 @@ export async function pauseForTakeover(ctx: RunContext, event: RuntimeEvent<"tak
   ctx.state.lease.retainComputer = true;
   await notifyRun(deps, run, {
     kind: "takeover",
-    title: `${displayName(bot.name, "Bot")} needs you on the screen`,
-    body: safeReason,
+    ...(await waitingAlert(ctx, "screen", safeReason)),
     botId: bot.id,
     threadId: thread.id,
     messageId: card?.id,

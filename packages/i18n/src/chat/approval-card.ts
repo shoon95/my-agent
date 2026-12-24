@@ -263,6 +263,21 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   reply: () => t`Reply`,
   yes: () => t`Yes`,
   no: () => t`No`,
+  paidRequest: (v) => t`Request ${v[0]}?`,
+  headers: () => t`Headers`,
+  draftMail: (v) => t`Allow Draft mac mail → ${v[0]}?`,
+  claimEmail: () => t`Allow Claim email address?`,
+  sendFeedback: () => t`Send feedback`,
+  bug: () => t`Bug`,
+  feedback: () => t`Feedback`,
+  deleteEmail: () => t`Allow Delete email?`,
+  delete: (v) => t`Delete "${v[0]}"?`,
+  forGood: () => t`This can't be undone.`,
+  kind: () => t`Kind`,
+  memoryDocument: () => t`Shared memory`,
+  secret: () => t`Secret`,
+  skill: () => t`Skill`,
+  mcpServer: () => t`MCP server`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

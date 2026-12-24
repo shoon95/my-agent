@@ -1,5 +1,6 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName } from "@rakazo/contracts";
+import { displayName } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 
@@ -55,22 +56,37 @@ const KOREAN_NAMES: Partial<Record<BuiltinToolName, string>> = {
   web_fetch: "웹페이지 열기",
 };
 
+export const koreanToolName = (toolName: string) =>
+  isBuiltinToolName(toolName) ? KOREAN_NAMES[toolName] : undefined;
+
+/** What a run waits for, after the bot's name. */
+const TITLES = {
+  approval: { english: " needs approval", korean: " 승인 요청" },
+  answer: { english: " needs an answer", korean: ": 답변을 기다려요" },
+  screen: { english: " needs you on the screen", korean: ": 화면에서 해 주세요" },
+};
+
 /**
- * The alert for a card that waits. It holds only the `action`, with no verb: the card's title can
- * name a recipient or subject, and a call can decline rather than allow, so both stay on the card.
+ * The alert for a card that waits. `body` stands in every language, unless it has a `korean` one.
+ * For an approval it is only the action, with no verb: the card's title can name a recipient or
+ * subject, and a call can decline rather than allow, so both stay on the card.
  */
-export async function approvalAlert(
-  prisma: Pick<PrismaClient, "user">,
-  userId: string,
-  botName: string,
-  toolName: string,
-  action: string,
+export async function waitingAlert(
+  ctx: {
+    deps: { prisma: Pick<PrismaClient, "user"> };
+    run: { userId: string };
+    bot: { name: string };
+  },
+  waitsFor: keyof typeof TITLES,
+  body: string,
+  korean = body,
 ): Promise<{ title: string; body: string }> {
   const user = await bestEffort(
-    "read the language of an approval alert",
-    prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }),
+    "read the language of an alert",
+    ctx.deps.prisma.user.findUnique({ where: { id: ctx.run.userId }, select: { locale: true } }),
   );
-  if (!user?.locale?.startsWith("ko")) return { title: `${botName} needs approval`, body: action };
-  const name = isBuiltinToolName(toolName) ? KOREAN_NAMES[toolName] : undefined;
-  return { title: `${botName} 승인 요청`, body: name ?? action };
+  const name = displayName(ctx.bot.name, "Bot");
+  return user?.locale?.startsWith("ko")
+    ? { title: name + TITLES[waitsFor].korean, body: korean }
+    : { title: name + TITLES[waitsFor].english, body };
 }

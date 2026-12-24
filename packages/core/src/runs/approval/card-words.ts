@@ -152,6 +152,21 @@ export const CARD_PHRASES = {
   reply: "Reply",
   yes: "Yes",
   no: "No",
+  paidRequest: "Request {0}?",
+  headers: "Headers",
+  draftMail: "Allow Draft mac mail → {0}?",
+  claimEmail: "Allow Claim email address?",
+  sendFeedback: "Send feedback",
+  bug: "Bug",
+  feedback: "Feedback",
+  deleteEmail: "Allow Delete email?",
+  delete: 'Delete "{0}"?',
+  forGood: "This can't be undone.",
+  kind: "Kind",
+  memoryDocument: "Shared memory",
+  secret: "Secret",
+  skill: "Skill",
+  mcpServer: "MCP server",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
