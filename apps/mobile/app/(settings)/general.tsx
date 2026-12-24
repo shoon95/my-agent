@@ -15,6 +15,7 @@ import { Alert, AppState, Platform, Text, View } from "react-native";
 import { AvatarPackPicker } from "../../components/bots/avatar-pack-picker";
 import { supportsComposerHardwareEnter } from "../../components/composer/composer-keyboard";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
+import { MorningBriefing } from "../../components/personal/MorningBriefing";
 import { ProactiveFrequency } from "../../components/personal/ProactiveFrequency";
 import { AppLockSettings } from "../../components/settings/app-lock-settings";
 import { QuietHoursSettings } from "../../components/settings/quiet-hours-settings";
@@ -468,6 +469,7 @@ export default function General() {
         onChange={(quietHours) => chatSave.run({ quietHours })}
       />
       <ProactiveFrequency />
+      <MorningBriefing />
 
       {organizations &&
       organizations.length > 1 &&

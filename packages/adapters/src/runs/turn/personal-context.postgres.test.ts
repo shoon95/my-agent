@@ -5,8 +5,16 @@ import type { Server } from "node:http";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { PrismaClient } from "@rakazo/db";
-import { asSystem, bootstrapUserSpace, commitBotUpdate, createDb, runAsTenant } from "@rakazo/db";
+import {
+  asSystem,
+  bootstrapUserSpace,
+  commitBotUpdate,
+  createDb,
+  createWorkspaceCalendarEntry,
+  runAsTenant,
+} from "@rakazo/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { updateOwnBotFromTool } from "../../tools/fleet-tools.js";
 import { personalContext } from "./personal-context.js";
@@ -16,7 +24,10 @@ const describePostgres = process.env.VERIFY_DATABASE === "1" && url ? describe :
 /** The assistant reads the core's database as its owner, past row-level security. */
 const ownerUrl = process.env.DATABASE_MIGRATION_URL ?? url!;
 const assistant = new URL("../../../../../personal/src/activity.ts", import.meta.url).href;
+const personalFolder = fileURLToPath(new URL("../../../../../personal", import.meta.url));
+const apiFolder = fileURLToPath(new URL("../../../../../apps/api", import.meta.url));
 
+type Calendar = (from: number, to: number) => Promise<{ title: string; at: number }[]>;
 type Bot = "chief" | "helper" | "team";
 type Kind = "own" | "group" | "channel" | "routine" | "stranger";
 
@@ -33,6 +44,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   let server: Server;
   let asked: number;
   let readCore: (root: string, account: string, run?: string) => Promise<object | null>;
+  let readCalendar: (root: string, code: string, account: string) => Calendar;
   let me: string;
   let other: string;
   let own: string;
@@ -42,11 +54,13 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   beforeAll(async () => {
     db = createDb(url!);
     system = asSystem(db.prisma);
-    ({ readCore } = await import(assistant));
+    ({ readCore, readCalendar } = await import(assistant));
     dir = await mkdtemp(path.join(tmpdir(), "notes-"));
     await mkdir(path.join(dir, "rakazo-core"));
     await writeFile(path.join(dir, "rakazo-core/compose.yaml"), "");
-    const psql = `#!/bin/sh\nfor last; do :; done\nexec psql -XqAt -v ON_ERROR_STOP=1 "$NOTES_DATABASE_URL" -c "$last"\n`;
+    // The calendar comes from code run in the core's own API folder, the rest from psql.
+    const api = `if [ "$4" = api ]; then shift 4; cd "${apiFolder}" && exec "$@"; fi`;
+    const psql = `#!/bin/sh\n${api}\nfor last; do :; done\nexec psql -XqAt -v ON_ERROR_STOP=1 "$NOTES_DATABASE_URL" -c "$last"\n`;
     await writeFile(path.join(dir, "docker"), psql, { mode: 0o755 });
     process.env.PATH = `${dir}:${PATH}`;
     process.env.NOTES_DATABASE_URL = ownerUrl;
@@ -379,6 +393,58 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await system.user.update({ where: { id: me }, data: off });
     await expect(read()).resolves.toEqual({ quiet: null, timezone });
   });
+
+  it("reads the day the calendar screen shows, encrypted and without the bots' routines", async () => {
+    const [from, to] = [Date.parse("2026-12-23T15:00Z"), Date.parse("2026-12-24T15:00Z")];
+    const read = () => readCalendar(path.join(dir, "personal"), personalFolder, me)(from, to);
+    const sealed = createDb(url!, { encryptContent: true });
+    const add = (title: string, startsAt: string, more = {}, spaceId = own) =>
+      runAsTenant({ spaceId, userId: me }, () =>
+        createWorkspaceCalendarEntry(sealed.prisma, { spaceId, userId: me } as never, {
+          ...{ title, startsAt: new Date(startsAt).toISOString() },
+          ...{ allDay: false, status: "planned" },
+          ...more,
+        }),
+      );
+    await add("치과", "2026-12-24T14:59Z");
+    await add("휴가", "2026-12-23T15:00Z", { allDay: true, endsAt: "2026-12-24T15:00:00.000Z" });
+    await add("출장", "2026-12-22T01:00Z", { endsAt: "2026-12-23T16:00:00.000Z" });
+    await add("어제 끝난 일", "2026-12-23T10:00Z", { endsAt: "2026-12-23T15:00:00.000Z" });
+    await add("내일", "2026-12-24T15:00Z");
+    await add("취소", "2026-12-24T01:00Z", { status: "cancelled" });
+    await add("남과 쓰는 공간", "2026-12-24T01:00Z", {}, shared);
+    await sealed.prisma.$disconnect();
+    await sealed.pool.end();
+    const at = { spaceId: own, userId: me, botId: bots.chief };
+    const soon = new Date("2026-12-24T02:00Z");
+    await system.meetingSession.create({
+      data: {
+        ...at,
+        ...{ provider: "test", platform: "zoom", status: "scheduled" },
+        scheduledFor: soon,
+        expiresAt: soon,
+      },
+    });
+    const routine = { ...at, name: "뉴스", prompt: "뉴스", active: true, nextRunAt: soon };
+    for (const cron of ["0 9 * * *", "@once"])
+      await system.routine.create({ data: { ...routine, crons: [cron] } });
+    const stored = await system.$queryRaw`
+      select string_agg("values"::text, '') from collection_records where "spaceId" = ${own}`;
+    expect(JSON.stringify(stored)).toMatch(/^(?!.*치과).*sealed/);
+    await expect(read()).resolves.toEqual([
+      {
+        title: "출장",
+        at: Date.parse("2026-12-22T01:00Z"),
+        end: Date.parse("2026-12-23T16:00Z"),
+        allDay: false,
+      },
+      { title: "휴가", at: from, end: to, allDay: true },
+      { title: "회의", at: soon.getTime(), end: null, allDay: false },
+      { title: "치과", at: Date.parse("2026-12-24T14:59Z"), end: null, allDay: false },
+    ]);
+    await join(own, other);
+    await expect(read()).resolves.toEqual([]);
+  }, 30_000);
 
   it("falls back to Chief on a core whose database has no choice yet", async () => {
     await choose(bots.helper);
