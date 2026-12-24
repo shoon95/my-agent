@@ -738,7 +738,7 @@ export function locationSecrets(...values: string[]) {
  * such as a private key's body, since output that prints only some lines or joins them with
  * spaces (an unquoted `echo $KEY`) never contains the whole value.
  */
-function protectedValues(secrets: Iterable<string>): string[] {
+export function protectedValues(secrets: Iterable<string>): string[] {
   const values = new Set<string>();
   for (const secret of secrets) {
     if (!secret) continue;

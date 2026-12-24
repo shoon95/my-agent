@@ -4,6 +4,7 @@ import {
   containsSecret,
   createStreamingRedactor,
   isBackgroundRunTrigger,
+  protectedValues,
   redactSecrets,
   redactSecretsAfter,
 } from "@rakazo/core";
@@ -404,7 +405,7 @@ async function streamText(ctx: RunContext, event: RuntimeEvent<"text">, held: He
 function redactedStep({ kind, app, name }: ToolActivityStep, secrets: string[]): ToolActivityStep {
   // A tool's name was turned into words, so a value inside it lost its case and separators.
   const plain = (text: string) => text.toLowerCase().replaceAll(/[\s_]+/g, "");
-  const named = name && !containsSecret(plain(name), secrets.map(plain));
+  const named = name && !containsSecret(plain(name), protectedValues(secrets).map(plain));
   return {
     kind,
     ...(app ? { app: redactSecrets(app, secrets) } : {}),
