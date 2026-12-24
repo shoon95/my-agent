@@ -40,6 +40,7 @@ import {
 import { AccountDataSettings } from "../../components/settings/AccountDataSettings";
 import { ApiKeysSettings } from "../../components/settings/ApiKeysSettings";
 import { McpClientsSettings } from "../../components/settings/McpClientsSettings";
+import { QuietHoursSettings } from "../../components/settings/QuietHoursSettings";
 import {
   SettingsGroup,
   SettingsRow,
@@ -200,6 +201,16 @@ export function GeneralSettingsPanels({
     else deviceChatPreferences[key].set(value);
   }
 
+  const soundSwitch =
+    desktopBridge() && me?.chatPreferences?.notificationSounds !== undefined ? (
+      <SettingsSwitchRow
+        label={<Trans>Sound for alerts that need attention</Trans>}
+        checked={me.chatPreferences.notificationSounds}
+        disabled={chatSaveDisabled}
+        onCheckedChange={(notificationSounds) => chatSave.run({ notificationSounds })}
+      />
+    ) : null;
+
   const deviceTimezone = localTimezone();
   const botStyle = useSave({
     save: async (next: BotAvatarSet) => onBotAvatarSetChange?.(next),
@@ -214,8 +225,8 @@ export function GeneralSettingsPanels({
       if (queryUserId && !sameTimeZone(next, device))
         keepTimezone(queryUserId, { device, account: next });
     },
-    // Usage is grouped by day in the account's timezone.
-    stale: [queries.usage.breakdown.key()],
+    // Usage is grouped by day in the account's timezone, and quiet hours show it.
+    stale: [queries.usage.breakdown.key(), meRead.queryKey],
     failed: t`Couldn't update your timezone`,
   });
   const timezonePending = timezoneSave.pending;
@@ -466,13 +477,13 @@ export function GeneralSettingsPanels({
         ) : null}
       </SettingsGroup>
 
-      {desktopBridge() && me?.chatPreferences?.notificationSounds !== undefined ? (
+      {soundSwitch || me?.chatPreferences?.quietHours !== undefined ? (
         <SettingsGroup title={<Trans>Notifications</Trans>}>
-          <SettingsSwitchRow
-            label={<Trans>Sound for alerts that need attention</Trans>}
-            checked={me.chatPreferences.notificationSounds}
+          {soundSwitch}
+          <QuietHoursSettings
+            me={me}
             disabled={chatSaveDisabled}
-            onCheckedChange={(notificationSounds) => chatSave.run({ notificationSounds })}
+            onChange={(quietHours) => chatSave.run({ quietHours })}
           />
         </SettingsGroup>
       ) : null}

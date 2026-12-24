@@ -1100,6 +1100,10 @@ msgstr "{summary} 予備のモデルでもエラーが発生しました。"
 msgid "{text}; {part}"
 msgstr "{text}、{part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "翌日 {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title}（{variant}）"
@@ -3527,6 +3531,10 @@ msgstr "通話には文字起こしが必要です"
 msgid "Calls South Korea. International rates may apply."
 msgstr "韓国への電話です。国際通話料金がかかる場合があります。"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "通話の着信音は鳴ります。チャットの通知は保留され、おやすみ時間が終わるとまとめて1件届きます。"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "通話、音声入力、返信の読み上げ。"
@@ -4173,6 +4181,10 @@ msgstr "バックアップを選択"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "ボットのエクスポートを選択"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "開始と終了には別の時刻を選んでください。"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8607,6 +8619,10 @@ msgstr "{date}に終了"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "{day}に終了"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "終了"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14164,6 +14180,10 @@ msgstr "待機中"
 msgid "Queued"
 msgstr "送信待ち"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "おやすみ時間"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "終了してボットを停止"
@@ -17370,6 +17390,7 @@ msgid "Starting…"
 msgstr "開始中…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "開始"
 
@@ -18672,6 +18693,7 @@ msgstr "タイムゾーン"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "タイムゾーン"
 

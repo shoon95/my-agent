@@ -2,7 +2,7 @@
 
 import "../bots/avatar-animation.test-support";
 import "../composer/composer-disk.test-support";
-import type { AccountSecurity } from "@rakazo/contracts";
+import type { AccountSecurity, QuietHours } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { avatarSetRequest } from "@rakazo/i18n/avatar-set-request";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
@@ -639,6 +639,64 @@ it("reads and saves the account's model picker preference", async () => {
   );
   await act(flush);
   expect(toggle.getAttribute("aria-checked")).toBe("false");
+});
+
+it("turns quiet hours on at 11 PM to 7 AM, and refuses the same start and end", async () => {
+  const save = async (quietHours: QuietHours | null, press: () => Promise<void>) => {
+    vi.mocked(rpc).mockImplementationOnce(async () => {
+      account.me = { ...account.me, chatPreferences: { quietHours } };
+      return account.me as never;
+    });
+    await press();
+    await act(flush);
+    const update = { chatPreferences: { quietHours } };
+    expect(rpc).toHaveBeenCalledWith("preferences/update", update, expect.anything());
+  };
+  account.me = { ...account.me, timezone: "Asia/Seoul", chatPreferences: { quietHours: null } };
+  const { screen, button, press } = await renderAccount(General);
+  const row = (label: string) => screen.querySelector(`div[aria-label="${label}"]`)!;
+  const pick = (label: string, minute: number) =>
+    act(async () =>
+      row(label).querySelector<HTMLElement>(`[data-menu-action="choice:${minute}"]`)!.click(),
+    );
+  const chosen = (label: string) => row(label).querySelector('[data-state="on"]')?.textContent;
+  const toggle = button("Quiet hours")!;
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(row("Starts")).toBeNull();
+
+  await save({ start: 1380, end: 420 }, () => press("Quiet hours"));
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(chosen("Starts")).toMatch(/^11:00\sPM$/);
+  expect(chosen("Ends at")).toMatch(/^7:00\sAM the next day$/);
+  expect(button("Timezone")?.dataset.value).toBe("Asia/Seoul");
+
+  const calls = vi.mocked(rpc).mock.calls.length;
+  await pick("Ends at", 1380);
+  expect(rpc).toHaveBeenCalledTimes(calls);
+  expect(Alert.alert).toHaveBeenCalledWith("Quiet hours", expect.stringContaining("different"));
+  expect(chosen("Ends at")).toMatch(/^7:00/);
+
+  await save({ start: 1380, end: 1410 }, () => pick("Ends at", 1410));
+  expect(chosen("Ends at")).toMatch(/^11:30\sPM$/);
+
+  vi.mocked(rpc).mockRejectedValueOnce(new Error("offline"));
+  await press("Quiet hours");
+  await act(flush);
+  expect(Alert.alert).toHaveBeenLastCalledWith("Could not save");
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  await save(null, () => press("Quiet hours"));
+  expect(row("Starts")).toBeNull();
+});
+
+it("offers no quiet hours when the server has none or the account did not load", async () => {
+  account.me = { ...account.me, chatPreferences: { notificationSounds: true } };
+  const older = await renderAccount(General);
+  expect(older.button("Sound for alerts that need attention")).toBeDefined();
+  expect(older.button("Quiet hours")).toBeUndefined();
+  await act(async () => root?.unmount());
+  queryClient.clear();
+  vi.mocked(rpc).mockRejectedValueOnce(new Error("offline"));
+  expect((await renderAccount(General)).button("Quiet hours")).toBeUndefined();
 });
 
 it("uses the device preference when the account read fails", async () => {

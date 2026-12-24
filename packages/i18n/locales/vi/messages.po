@@ -1100,6 +1100,10 @@ msgstr "{summary} Các mô hình dự phòng của bạn cũng thất bại."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} hôm sau"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3527,6 +3531,10 @@ msgstr "Cuộc gọi cần phiên âm"
 msgid "Calls South Korea. International rates may apply."
 msgstr "Đây là cuộc gọi đến Hàn Quốc. Có thể áp dụng cước quốc tế."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "Cuộc gọi vẫn đổ chuông. Thông báo hội thoại được giữ lại và đến cùng một lúc khi giờ yên tĩnh kết thúc."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Cuộc gọi, đọc chính tả và đọc to câu trả lời."
@@ -4173,6 +4181,10 @@ msgstr "Chọn phương án dự phòng"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Chọn bản xuất trợ lý"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Chọn giờ bắt đầu và giờ kết thúc khác nhau."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8607,6 +8619,10 @@ msgstr "Kết thúc {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "Kết thúc {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Kết thúc"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14164,6 +14180,10 @@ msgstr "Đang xếp hàng"
 msgid "Queued"
 msgstr "Đang chờ gửi"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Giờ yên tĩnh"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Thoát và dừng trợ lý"
@@ -17370,6 +17390,7 @@ msgid "Starting…"
 msgstr "Đang khởi động…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Bắt đầu"
 
@@ -18672,6 +18693,7 @@ msgstr "Múi giờ"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Múi giờ"
 

@@ -1,8 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useListSearch } from "@rakazo/chat-ui/hooks";
 import type { LabFeature } from "@rakazo/contracts";
+import { quietHoursTitle } from "@rakazo/i18n/quiet-hours";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { desktopBridge } from "../../lib/platform/desktop";
+import { chatPreferencesQuery } from "../../lib/preferences/chat-preferences";
+import { useQueryUserId, useSpaceQueries } from "../../lib/query/query";
 import type { SettingsSection } from "../shell/shell-overlay-url";
 import { useLabCopy } from "./LabsSettingsPanel";
 import type { SettingsNavItem } from "./settings-nav";
@@ -19,6 +23,7 @@ export function useSettingsSearch(
   const { t } = useLingui();
   const desktop = desktopBridge();
   const copy = useLabCopy();
+  const { data: me } = useQuery(chatPreferencesQuery(useSpaceQueries(), useQueryUserId()));
   const sections: Result[] = items.map((item) => ({ item, keywords: item.keywords }));
   const results = sections.flatMap(({ item, keywords }) => {
     const rows: Result[] = [{ item, keywords }];
@@ -40,6 +45,8 @@ export function useSettingsSearch(
         add(t`Show tool activity and thinking`);
         add(t`Load web images automatically`);
         if (desktop) add(t`Notifications`, t`Sound for alerts that need attention`);
+        // As General shows it: a server from before quiet hours has nothing to set.
+        if (me?.chatPreferences?.quietHours !== undefined) add(quietHoursTitle());
         add(t`Security`, t`Password`, t`Passkeys`);
         add(t`Data`, t`Import`, t`Export`);
         break;

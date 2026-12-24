@@ -1100,6 +1100,10 @@ msgstr "{summary} आपके बैकअप मॉडल भी विफल 
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "अगले दिन {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3527,6 +3531,10 @@ msgstr "कॉल के लिए ट्रांसक्रिप्शन �
 msgid "Calls South Korea. International rates may apply."
 msgstr "यह कॉल दक्षिण कोरिया के लिए है। अंतरराष्ट्रीय कॉल दरें लागू हो सकती हैं।"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "कॉल पर घंटी बजती रहेगी। चैट की सूचनाएँ रुकी रहती हैं और शांत समय खत्म होने पर एक साथ आती हैं।"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "कॉल, डिक्टेशन और ज़ोर से पढ़े जाने वाले जवाब।"
@@ -4173,6 +4181,10 @@ msgstr "बैकअप चुनें"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "बॉट एक्सपोर्ट चुनें"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "शुरुआत और समाप्ति के लिए अलग-अलग समय चुनें।"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8607,6 +8619,10 @@ msgstr "{date} को समाप्त"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "{day} को समाप्त"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "समाप्ति"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14164,6 +14180,10 @@ msgstr "कतार में"
 msgid "Queued"
 msgstr "कतार में"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "शांत समय"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "बंद करें और बॉट्स रोकें"
@@ -17370,6 +17390,7 @@ msgid "Starting…"
 msgstr "शुरू हो रहा है…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "शुरुआत"
 
@@ -18672,6 +18693,7 @@ msgstr "टाइमज़ोन"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "टाइमज़ोन"
 
