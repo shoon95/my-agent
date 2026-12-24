@@ -1,5 +1,6 @@
 import type { Actor } from "@rakazo/contracts";
 import { MessageBlock } from "@rakazo/contracts";
+import { directionsBlock } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { createDb, createThreadMessage, runAsSystem, runAsTenant, searchTokens } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -44,12 +45,12 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
       .filter((hit) => hit.kind === "message")
       .map((hit) => hit.snippet)
       .sort();
-  const messageIds = (prisma: PrismaClient, query: string) =>
-    runAsTenant(actor, async () =>
-      (await querySpaceSearch(prisma, actor, query))
-        .filter((hit) => hit.kind === "message")
-        .map((hit) => hit.messageId),
-    );
+  const querySpace = (prisma: PrismaClient, query: string) =>
+    runAsTenant(actor, () => querySpaceSearch(prisma, actor, query));
+  const messageIds = async (prisma: PrismaClient, query: string) =>
+    (await querySpace(prisma, query))
+      .filter((hit) => hit.kind === "message")
+      .map((hit) => hit.messageId);
   const oldTokens = async (text: string) =>
     searchTokens(await on.contentKeys.current(spaceId), {
       words: text,
@@ -65,14 +66,20 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
     ]);
     return message;
   };
-  const addNewerMessages = (after: Date, firstSeq: number, text: string, db = on) =>
+  const addNewerMessages = (
+    after: Date,
+    firstSeq: number,
+    text: string,
+    db = on,
+    block: MessageBlock = { kind: "text", text },
+  ) =>
     db.prisma.message.createMany({
       data: Array.from({ length: 501 }, (_, index) => ({
         threadId,
         seq: firstSeq + index,
         role: "bot",
         botId,
-        blocks: [{ kind: "text", text }],
+        blocks: [block],
         createdAt: new Date(after.getTime() + index + 1),
       })),
     });
@@ -193,6 +200,36 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
         } as never);
         for (const word of ["parcel", "narwhal", "sms", "cancelled"])
           expect(await messageIds(db.prisma, word), word).toEqual([id]);
+        await db.prisma.message.deleteMany({ where: { threadId } });
+      }
+    }));
+
+  it("finds a directions button by its places, not by the map link made for it", () =>
+    system(async () => {
+      const button = directionsBlock({
+        destination: "Walrus Station",
+        from: "Narwhal Hall",
+        by: "transit",
+      });
+      for (const db of [off, on]) {
+        const { id } = await createThreadMessage(db.prisma, {
+          threadId,
+          role: "bot",
+          botId,
+          blocks: [button, { kind: "text", text: "wombat" }],
+        });
+        for (const word of ["transit", "travelmode", "https"])
+          expect(await querySpace(db.prisma, word), word).toEqual([]);
+        expect(await messageIds(db.prisma, "wombat")).toEqual([id]);
+        for (const word of ["walrus station", "narwhal"])
+          expect(await querySpace(db.prisma, word), word).toEqual([
+            expect.objectContaining({ messageId: id, snippet: "Narwhal Hall – Walrus Station" }),
+          ]);
+        const written = await say(db.prisma, "By transit, says google");
+        // More newer buttons than one search reads. Encrypted ones are all indexed under "transit".
+        if (db === off) await addNewerMessages(written.createdAt, written.seq + 1, "", off, button);
+        for (const word of ["transit", "google"])
+          expect(await messageIds(db.prisma, word), word).toEqual([written.id]);
         await db.prisma.message.deleteMany({ where: { threadId } });
       }
     }));
