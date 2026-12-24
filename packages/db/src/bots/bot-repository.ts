@@ -139,7 +139,7 @@ function mapBot(
     conversationMode?: string;
     access?: string;
   },
-  preview = "",
+  preview: Pick<ListedBot, "preview" | "previewCard"> = { preview: "" },
   status = "idle",
   runErrorId: string | null = null,
   updatedAt: Date = bot.updatedAt,
@@ -167,7 +167,7 @@ function mapBot(
     parentBotId: bot.parentBotId,
     memoryScope: bot.memoryScope as "isolated" | "shared" | null,
     threadId: bot.thread.id,
-    preview,
+    ...preview,
     status,
     runErrorId,
     computerMode: bot.computer ? parseComputerMode(bot.computer.scope) : "team",
@@ -350,7 +350,7 @@ export function createRepos(
         unread: unreadFor(bot.thread),
         snoozedUntil: snoozedUntilFor(bot.thread),
         parentBotId: bot.parentBotId,
-        preview: previewFromBlocks(bot.thread.messages[0]?.blocks),
+        ...previewFromBlocks(bot.thread.messages[0]?.blocks),
         status: activeRun?.status ?? "idle",
         threadId: bot.thread.id,
         threadStatus: threadRunStatus(bot.runs, bot.thread.id),
@@ -443,7 +443,7 @@ export function createRepos(
       const activeRun = primaryActiveRun(bot.runs);
       const mapped = mapBot(
         bot,
-        (threadId && previews.get(threadId)) || "",
+        (threadId && previews.get(threadId)) || undefined,
         activeRun?.status ?? "idle",
         rosterRunErrorId(bot.thread?.runs[0], activeRun),
         (threadId && newestAt.get(threadId)) || bot.updatedAt,

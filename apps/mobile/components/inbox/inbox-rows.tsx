@@ -19,7 +19,7 @@ import { androidRipple } from "../../lib/appearance/ripple";
 import { AvatarRow } from "../../lib/bots/avatar-life";
 import { mobileLogoAvatarActivity } from "../../lib/bots/logo-avatar-activity";
 import { useDateLocale } from "../../lib/i18n/i18n";
-import { formatSnoozeWake, formatThreadTime } from "../../lib/inbox/inbox";
+import { chatPreview, formatSnoozeWake, formatThreadTime } from "../../lib/inbox/inbox";
 import type { PinnedChat } from "../../lib/inbox/inbox-spaces";
 import { botNeedsAttention } from "../../lib/inbox/inbox-spaces";
 import type { InboxChatKind, InboxRowAction } from "../../lib/inbox/inbox-swipe";
@@ -290,7 +290,7 @@ export const PinnedTiles = memo(function PinnedTiles({
               sections={sections}
               preview={{
                 title: name,
-                message: target.chat.preview,
+                message: chatPreview(target.chat),
                 avatar:
                   chat.kind === "bot" ? (
                     <BotAvatar
@@ -446,7 +446,7 @@ export function ChatSwipe({
       sections={sections}
       preview={{
         title: chat.name,
-        message: chat.preview,
+        message: chatPreview(chat),
         avatar:
           target.kind === "bot" ? (
             <BotAvatar
@@ -495,7 +495,7 @@ export const BotRow = memo(function BotRow({
   onAction?: (action: InboxRowAction, bot: MobileBot | SpaceBot) => void;
 } & RowMenuProps) {
   const { t } = useLingui();
-  const preview = previewSnippet(bot.preview, 40) || t`No messages yet`;
+  const preview = previewSnippet(chatPreview(bot), 40) || t`No messages yet`;
   const time = useChatTime(bot, day, now, t`Woke`);
   const working = isRunWorking(bot.status);
   const waiting = useWaitingOnYou(bot);
@@ -586,7 +586,7 @@ export const GroupRow = memo(function GroupRow({
 } & RowMenuProps) {
   const { t } = useLingui();
   const preview =
-    previewSnippet(group.preview, 40) || group.members.map((member) => member.name).join(", ");
+    previewSnippet(chatPreview(group), 40) || group.members.map((member) => member.name).join(", ");
   const time = useChatTime(group, day, now, t`Woke`);
   const runAction = (action: InboxRowAction) => onAction?.(action, group);
   const row = (

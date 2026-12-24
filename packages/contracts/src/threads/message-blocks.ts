@@ -114,6 +114,8 @@ export const CardMark = z.object({
   values: z.array(TextSpan).optional(),
 });
 export type CardMark = z.infer<typeof CardMark>;
+/** The question of the card that a chat list previews, as stored, for apps to show in their own language. */
+export const PreviewCard = z.object({ text: z.string(), words: z.array(CardMark).min(1) });
 
 /** Something private a text holds, as an approval card names it: never the value itself. */
 export const SensitiveMention = z.object({

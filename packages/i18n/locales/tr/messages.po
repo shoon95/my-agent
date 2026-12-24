@@ -12129,6 +12129,7 @@ msgstr "Yeni bölüm"
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
 #: apps/web/src/pages/space/KnowledgeSection.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "New skill"
 msgstr "Yeni beceri"
 

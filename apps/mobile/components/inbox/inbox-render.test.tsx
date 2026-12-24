@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 
+import type { Messages } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { say } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { act, cloneElement, useEffect, useMemo, useState } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { MobileBot } from "../../lib/api/mobile-types";
+import type { MobileBot, MobileGroup } from "../../lib/api/mobile-types";
 import { resetI18nForTests, setDeviceDateFormatForTests } from "../../lib/i18n/i18n";
 import { askForModelBeforeFirstBot, createInboxBot } from "../../lib/inbox/create-inbox-bot";
 import { formatThreadTime } from "../../lib/inbox/inbox";
@@ -22,6 +26,7 @@ import { scheduleFocusPrompt } from "../../lib/notifications/focus-prompt";
 import type { SaveSend } from "../../lib/query/query";
 import { searchSheetRows } from "../../lib/search/search-sheet";
 import type { NativeRowMenu } from "../native/native-row";
+import type * as ChatTileMenus from "./chat-tile-menu";
 import { useInboxRenderItem } from "./inbox-render-item";
 import { BotRow } from "./inbox-rows";
 
@@ -30,6 +35,7 @@ type MenuProps = {
   onPressAction: (event: { nativeEvent: { event: string } }) => void;
   children?: ReactNode;
 };
+type MenuPreview = ChatTileMenus.ChatTileMenuProps["preview"];
 const ui = vi.hoisted(() => ({
   focused: true,
   appStateListener: undefined as ((state: string) => void) | undefined,
@@ -39,6 +45,7 @@ const ui = vi.hoisted(() => ({
   rowMenus: [] as NativeRowMenu[],
   a11yActions: new Map<string, (event: { nativeEvent: { actionName: string } }) => void>(),
   swipeRows: [] as string[],
+  held: [] as MenuPreview["message"][],
   avatars: [] as string[],
   chevronStarts: [] as number[],
   chevronTargets: [] as number[],
@@ -235,16 +242,28 @@ vi.mock("./inbox-swipe-row", () => ({
   InboxSwipeRow: ({
     rowKey,
     sections,
+    preview,
     children,
   }: {
     rowKey: string;
     sections: { id: string }[];
+    preview: MenuPreview;
     children: ReactElement;
   }) => {
+    ui.held.push(preview.message);
     ui.swipeRows.push([rowKey, ...sections.map((section) => section.id)].join(" "));
     return children;
   },
 }));
+// Holding a pinned tile shows its last message on iOS.
+vi.mock("./chat-tile-menu", async (importOriginal) => {
+  const original = await importOriginal<typeof ChatTileMenus>();
+  const ChatTileMenu = (props: ChatTileMenus.ChatTileMenuProps) => {
+    ui.held.push(props.preview.message);
+    return <original.ChatTileMenu {...props} />;
+  };
+  return { ...original, ChatTileMenu };
+});
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 
 const action = vi.fn();
@@ -545,6 +564,37 @@ it("says a ghost bot is waiting on you without marking a read chat unread", () =
     />,
   );
   expect(rowLabels()).toEqual(["Helper, Needs attention, Hi"]);
+});
+
+it("asks in the app's language on a row, when it is held and in search", () => {
+  const { text, marks } = say("allow", "Send email → Kim");
+  const words = "“Send email → Kim” 실행을 허용할까요?";
+  const chat = { spaceId: "space-1", preview: text, previewCard: { text, words: marks } };
+  const bot = { ...chat, id: "bot-a", name: "Worker" } as MobileBot;
+  const group = { ...chat, id: "group-a", name: "Team", members: [] } as unknown as MobileGroup;
+  const pinned: InboxItem = {
+    type: "pinned",
+    chats: [
+      { kind: "bot", bot },
+      { kind: "group", group },
+    ],
+  };
+  const spaces = [{ id: "space-1", bots: [bot], groups: [group] }] as unknown as InboxSpace[];
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  ui.held.length = 0;
+  try {
+    render(<List items={[pinned, { type: "bot", bot }, { type: "group", group }]} />);
+    expect(ui.held).toEqual([words, words, words, words]);
+    expect(rowLabels()).toEqual(["Worker", "Team", `Worker, ${words}`, `Team, ${words}`]);
+    expect(container.textContent).not.toContain("Allow");
+    expect(searchSheetRows(spaces, "허용할까요", []).map((row) => row.preview)).toEqual([
+      words,
+      words,
+    ]);
+  } finally {
+    i18n.activate("en");
+  }
 });
 
 it("ties the pinned tiles' avatars to the pinned row, so they freeze when it scrolls away", () => {

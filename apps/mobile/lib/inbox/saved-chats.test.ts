@@ -115,9 +115,12 @@ const me = {
   name: "Ada Example",
   email: "ada@example.test",
 } as MobileMe;
+// Kept, so an offline inbox still asks in the app's language.
+const previewCard = { text: "Allow Delete email?", words: [{ at: [0, 19], say: "deleteEmail" }] };
 const bot = {
   id: "bot-a",
   name: "Alpha",
+  previewCard,
   notifyOnFinish: true,
   threadId: "thread-bot-a",
   updatedAt: "2026-10-10T12:30:00.000Z",
@@ -131,6 +134,7 @@ const group = {
   name: "Team",
   members: [],
   preview: "",
+  previewCard,
   updatedAt: "2026-10-10T12:30:00.000Z",
   snoozedUntil: "2026-10-11T09:00:00.000Z",
 };

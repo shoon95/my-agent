@@ -6,7 +6,7 @@ import { ThinkingLevelSchema } from "@rakazo/contracts";
 import { actionName, CARD_PHRASES, joinWords, row, say } from "@rakazo/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages as ko } from "../../locales/ko/messages.po";
-import { askRows, settledAskTitle, showAllLabel, wordAsk } from "./approval-card.js";
+import { askRows, chatPreview, settledAskTitle, showAllLabel, wordAsk } from "./approval-card.js";
 
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, string][];
@@ -136,6 +136,25 @@ describe("approval card phrases", () => {
       if (named.includes(phrase)) expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
       if (phrase === "answerConnection") expect(translated).toMatch(/[\p{L}\u200e].*\{1\}/u);
     }
+  });
+
+  it("previews a card on one line in the app's language, and any other message as it is", () => {
+    korean();
+    const { text, marks } = say("allow", "Send email → weekly\\_report\n*2*");
+    const chat = { preview: "Allow Send email → weekly_report 2?" };
+    const card = { ...chat, previewCard: { text, words: marks } };
+    expect(chatPreview(card)).toBe("“Send email → weekly_report 2” 실행을 허용할까요?");
+    expect(chatPreview(chat)).toBe(chat.preview);
+    // Words that this app does not know, or that the text does not say.
+    for (const [from, name] of [
+      [0, "fromTheFuture"],
+      [1, "allow"],
+    ] as const) {
+      const words = [{ ...marks[0]!, say: name, at: [from, text.length] as [number, number] }];
+      expect(chatPreview({ ...chat, previewCard: { text, words } })).toBe(chat.preview);
+    }
+    i18n.activate("en");
+    expect(chatPreview(card)).toBe(chat.preview);
   });
 
   it("words a card in the app's language around the values as stored", () => {
@@ -501,11 +520,13 @@ describe("approval card phrases", () => {
     const names = [
       ...["Attach file", "Save memory", "Schedule create", "Message bot", "Ticket create → A → B"],
       ...["Cloud agent launch", "Cloud agent reply", "Cloud agent cancel"],
+      "Skill create",
     ];
     expect(names.map((name) => shown("allowOwn", [name]))).toEqual(
       [
         ...["파일 첨부", "기억: 저장", "자동 실행 만들기", "메시지", "새 작업: A → B"],
         ...["클라우드 에이전트: 시작", "클라우드 에이전트: 답장", "클라우드 에이전트: 중지"],
+        "새 스킬",
       ].map((name) => `“${name}” 실행을 허용할까요?`),
     );
     // An answered card says the same, and a name this app does not know stays as stored.

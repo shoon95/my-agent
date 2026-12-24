@@ -1,21 +1,49 @@
 import { Trans } from "@lingui/react/macro";
-import type { SearchHit } from "@rakazo/contracts";
-import { searchHitListKey, searchHitPreview } from "@rakazo/core";
+import type { Bot, Group, SearchHit } from "@rakazo/contracts";
+import { matchesSearchQuery, searchHitListKey, searchHitPreview } from "@rakazo/core";
+import { chatPreview } from "@rakazo/i18n/approval-card";
 import { searchKindLabel } from "@rakazo/i18n/search";
 import { Button, ContextMenuTrigger } from "@rakazo/ui-web";
 import { Fragment } from "react";
 import type { ChatMenuState, ChatMenuTarget } from "../shell/chat/chat-context-menu";
 import { ChatMenu } from "../shell/chat/chat-context-menu";
 
+/**
+ * Chats whose approval asks for what was typed, in the app's language. The server searches a card's
+ * stored English, so it misses the words the chat list shows.
+ */
+function cardHits(query: string, hits: SearchHit[], bots: Bot[], groups: Group[]): SearchHit[] {
+  const found = new Set(
+    hits.filter((hit) => hit.kind === "conversation").map((hit) => hit.groupId ?? hit.botId),
+  );
+  const missed = (chat: Bot | Group) =>
+    chat.previewCard && !found.has(chat.id) && matchesSearchQuery(query, chatPreview(chat));
+  const row = (chat: Bot | Group) => ({
+    kind: "conversation" as const,
+    title: chat.name,
+    snippet: chatPreview(chat),
+  });
+  return [
+    ...bots.filter(missed).map((bot) => ({ ...row(bot), botId: bot.id, botName: bot.name })),
+    ...groups.filter(missed).map((it) => ({ ...row(it), groupId: it.id, groupName: it.name })),
+  ];
+}
+
 export function SpaceSearchResults({
-  hits,
+  query,
+  hits: serverHits,
+  bots,
+  groups,
   loading,
   error,
   onRetry,
   onSelect,
   chatMenu,
 }: {
+  query: string;
   hits: SearchHit[];
+  bots: Bot[];
+  groups: Group[];
   loading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -43,6 +71,7 @@ export function SpaceSearchResults({
       </div>
     );
   }
+  const hits = [...cardHits(query, serverHits, bots, groups), ...serverHits];
   if (!hits.length) {
     return (
       <div role="status" className="px-3 py-4 text-body text-muted-foreground">

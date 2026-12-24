@@ -1,9 +1,14 @@
+import type { Messages } from "@lingui/core";
+import { i18n } from "@lingui/core";
+import { say } from "@rakazo/core";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 const presses = vi.hoisted(() => new Map<string, () => void>());
+const previews = vi.hoisted(() => new Map<string, string>());
 vi.mock("react-native", () => ({
   Pressable: ({
     children,
@@ -31,18 +36,21 @@ vi.mock("./inbox-rows", () => ({
   ),
   ConversationRow: ({
     title,
+    preview,
     unread,
     actions,
     accessibilityLabel,
     onPress,
   }: {
     title: string;
+    preview: string;
     unread: boolean;
     actions?: string[];
     accessibilityLabel: string;
     onPress: () => void;
   }) => {
     presses.set(title, onPress);
+    previews.set(title, preview);
     return (
       <button
         type="button"
@@ -132,6 +140,30 @@ it("tracks the chat’s unread state as a bot moves to Recent and a group keeps 
   expect(group).toContain('aria-label="Writer, Done"');
   expect(group).toContain('data-unread="true" aria-label="Writer, Team, unread,');
   expect(render(false, false)).not.toContain("unread");
+});
+
+it("asks in the app's language on an unread chat that ends in a card", () => {
+  const { text, marks } = say("allow", "Send email → Kim");
+  const chat = { unread: true, preview: text, previewCard: { text, words: marks } };
+  i18n.load("ko", korean as Messages);
+  i18n.activate("ko");
+  try {
+    renderToStaticMarkup(
+      <ActivitySection
+        activity={{ active: [], recent: [] }}
+        status="loaded"
+        bots={[{ ...chat, id: "writer", name: "Writer" }] as never}
+        groups={[{ ...chat, id: "team", name: "Team" }] as never}
+        toggledSections={new Set(["activity:unread"])}
+        onToggleSection={() => undefined}
+        openChat={() => undefined}
+      />,
+    );
+  } finally {
+    i18n.activate("en");
+  }
+  const words = "“Send email → Kim” 실행을 허용할까요?";
+  expect([previews.get("Writer"), previews.get("Team")]).toEqual([words, words]);
 });
 
 it("offers the inbox swipe actions on activity rows and leaves out archived chats", () => {
