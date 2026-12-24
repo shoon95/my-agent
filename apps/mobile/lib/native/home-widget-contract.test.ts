@@ -100,8 +100,11 @@ it("다른 앱이 위젯의 화면과 수신기를 부르지 못하고, 폰 잠�
   expect(read(`${main}/res/xml/home_widget.xml`)).toContain('"home_screen|not_keyguard"');
 });
 
-it("허락을 물을 때 전에 연 폰 설정이 도로 나오지 않게 비우고 연다", () => {
-  expect(kotlin("HomeWidgetView")).toMatch(
-    /CalendarAccessActivity::class\.java\)\s+\.addFlags\(Intent\.FLAG_ACTIVITY_CLEAR_TASK\)/,
+it("허락 창은 허락이 없을 때만, 전에 연 폰 설정이 도로 나오지 않게 비우고 연다", () => {
+  const view = kotlin("HomeWidgetView");
+  expect(view).toMatch(
+    /Schedule\.AskAccess -> Intent\(context, CalendarAccessActivity::class\.java\)\s+\.addFlags\(Intent\.FLAG_ACTIVITY_CLEAR_TASK\)/,
   );
+  expect(view.match(/CalendarAccessActivity/g)).toHaveLength(1);
+  expect(view).toMatch(/Schedule\.Unread -> .*home_widget_calendar_unread/);
 });

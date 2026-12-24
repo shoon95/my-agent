@@ -1601,6 +1601,10 @@ msgstr "टिप्पणी जोड़ें"
 msgid "Add a file or folder to watch"
 msgstr "निगरानी के लिए फ़ाइल या फ़ोल्डर जोड़ें"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "संदेश जोड़ें (वैकल्पिक)"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16165,6 +16169,10 @@ msgstr "जवाब भेजें"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "रीसेट लिंक भेजें"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "सीधे {name} को भेजें"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"

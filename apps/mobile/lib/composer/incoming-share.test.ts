@@ -85,8 +85,10 @@ const {
   cancelIncomingShare,
   hasIncomingShare,
   finishIncomingShare,
+  incomingShareReplaced,
   copyIncomingShareFile,
   releaseIncomingShareFiles,
+  renewIncomingShare,
   retryIncomingShare,
 } = await import("./incoming-share");
 
@@ -134,6 +136,24 @@ describe("incoming share", () => {
     receiveIncomingShare(true, false);
     expect(take()).toBeNull();
     expect(hasIncomingShare()).toBe(true);
+  });
+  it("tells that a newer share brought a file at the same address", () => {
+    const receiveFile = (value: string) => {
+      state.payloads = [{ value, shareType: "file" }];
+      receiveIncomingShare(true, false);
+      chooseIncomingShareThread("bot");
+    };
+    receiveFile("file:///group/report.pdf");
+    const share = take()!;
+    expect(incomingShareReplaced(share)).toBe(false);
+    receiveFile("file:///group/other.pdf");
+    expect(incomingShareReplaced(share)).toBe(false);
+    receiveFile("file:///group/report.pdf");
+    expect(incomingShareReplaced(share)).toBe(true);
+    // Still so once that one was taken, or a third brought something else.
+    const second = take()!;
+    receiveFile("file:///group/other.pdf");
+    expect([share, second].map(incomingShareReplaced)).toEqual([true, false]);
   });
   it("can undo a stalled choice and leave the share available to pick again", () => {
     state.payloads = [{ value: "https://example.com/a", shareType: "url" }];
@@ -208,6 +228,19 @@ describe("incoming share", () => {
     state.payloads = [{ value: "https://example.com/a", shareType: "url" }];
     receiveIncomingShare(true, initial);
     expect(hasIncomingShare()).toBe(true);
+  });
+  it("starts the five minutes again while the person writes", () => {
+    renewIncomingShare();
+    expect(hasIncomingShare()).toBe(false);
+    receive();
+    vi.advanceTimersByTime(4 * 60 * 1000);
+    renewIncomingShare();
+    vi.advanceTimersByTime(4 * 60 * 1000);
+    expect(isIncomingShareCurrent(take()!)).toBe(true);
+    receive();
+    renewIncomingShare();
+    vi.advanceTimersByTime(5 * 60 * 1000);
+    expect(hasIncomingShare()).toBe(false);
   });
   it("retries failures without replacing a newer share", () => {
     receive();
@@ -314,6 +347,16 @@ describe("incoming share on iOS", () => {
     expect(state.remove).not.toHaveBeenCalled();
     retryIncomingShare(share);
     expect(state.remove.mock.calls).toEqual([[`${GROUP}a.png`]]);
+  });
+  it("leaves a file to the newer share that brought it again, even once that is being read", () => {
+    receiveIos(["a.png", "b.png"]);
+    const closed = take()!;
+    receiveIos(["b.png"]);
+    const reading = take()!;
+    retryIncomingShare(closed);
+    expect(state.remove.mock.calls).toEqual([[`${GROUP}a.png`]]);
+    releaseIncomingShareFiles(reading.files);
+    expect(state.remove).toHaveBeenLastCalledWith(`${GROUP}b.png`);
   });
   it("never deletes outside the share container", () => {
     releaseIncomingShareFiles([{ uri: "file:///elsewhere/a.png", name: "a.png", mimeType: null }]);

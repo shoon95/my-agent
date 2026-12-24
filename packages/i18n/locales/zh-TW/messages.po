@@ -1602,6 +1602,10 @@ msgstr "新增留言"
 msgid "Add a file or folder to watch"
 msgstr "新增要監視的檔案或資料夾"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "新增留言（選填）"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16166,6 +16170,10 @@ msgstr "傳送回覆"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "傳送重設連結"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "直接傳送給 {name}"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"

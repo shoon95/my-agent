@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">กิจกรรมถัดไป สิ่งที่ต้องดำเนินการ และทางลัดไปแชท</string>
   <string name="home_widget_ask_calendar">อนุญาตให้เข้าถึงปฏิทินเพื่อดูกิจกรรม</string>
+  <string name="home_widget_calendar_unread">อ่านปฏิทินไม่ได้ในขณะนี้</string>
   <string name="home_widget_no_events">ไม่มีกำหนดการ</string>
   <string name="home_widget_all_day">ทั้งวัน</string>
   <string name="home_widget_left_today">กิจกรรมที่เหลือวันนี้</string>

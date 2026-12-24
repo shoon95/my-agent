@@ -17,9 +17,19 @@ private const val SHOWN =
 internal fun calendarAllowed(context: Context) =
   context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-/** 앞으로 이레의 일정. 달력을 허락하지 않았거나 읽지 못했으면 null이다. */
-internal fun readEvents(context: Context, titles: Boolean, now: Long, zone: TimeZone): List<Event>? {
-  if (!calendarAllowed(context)) return null
+/** 폰은 달력 저장소가 꺼져 있으면 null을 주고, 다른 까닭으로 읽지 못하면 예외를 던진다. */
+internal fun reading(allowed: Boolean, query: () -> List<Event>?): Reading {
+  if (!allowed) return Reading.NotAllowed
+  val events = try {
+    query()
+  } catch (_: RuntimeException) {
+    null
+  }
+  return events?.let(Reading::Events) ?: Reading.Failed
+}
+
+/** 앞으로 이레의 일정. */
+internal fun readCalendar(context: Context, titles: Boolean, now: Long, zone: TimeZone): Reading {
   // 종일 일정은 세계 표준시로 끝나, 시간대가 뒤인 곳에서는 오늘 것이 벌써 끝난 것으로 나온다.
   val range = Instances.CONTENT_URI.buildUpon()
     .appendPath("${now - DAY}")
@@ -31,12 +41,10 @@ internal fun readEvents(context: Context, titles: Boolean, now: Long, zone: Time
     Instances.ALL_DAY,
     Instances.TITLE.takeIf { titles },
   )
-  return try {
+  return reading(calendarAllowed(context)) {
     context.contentResolver.query(range, columns.toTypedArray(), SHOWN, null, null)?.use {
       buildList { while (it.moveToNext()) add(it.event(titles, zone)) }
     }
-  } catch (_: RuntimeException) {
-    null
   }
 }
 

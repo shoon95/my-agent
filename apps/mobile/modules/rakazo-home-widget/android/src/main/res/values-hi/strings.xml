@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">आपका अगला इवेंट, ध्यान देने वाली चीज़ें और चैट का तेज़ तरीका</string>
   <string name="home_widget_ask_calendar">अपने इवेंट देखने के लिए कैलेंडर एक्सेस की अनुमति दें</string>
+  <string name="home_widget_calendar_unread">अभी कैलेंडर नहीं पढ़ा जा सका</string>
   <string name="home_widget_no_events">कुछ भी शेड्यूल नहीं है</string>
   <string name="home_widget_all_day">पूरे दिन</string>
   <string name="home_widget_left_today">आज के बाकी इवेंट</string>

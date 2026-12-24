@@ -1601,6 +1601,10 @@ msgstr "Añadir un comentario"
 msgid "Add a file or folder to watch"
 msgstr "Añade un archivo o carpeta para observar"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "Añade un mensaje (opcional)"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16165,6 +16169,10 @@ msgstr "Enviar respuesta"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "Enviar enlace de restablecimiento"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "Enviar directamente a {name}"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"

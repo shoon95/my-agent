@@ -21,6 +21,11 @@ export const runsRpc = {
            * 한 줄이다. 옛 앱은 곁가지를 열 줄 모르고, 처음 보는 지난 답을 모두 새로 알린다.
            */
           sideChats: z.boolean().optional(),
+          /**
+           * 읽었지만 아직 답하지 않은 내 질문도 받는다. 없으면 읽지 않은 질문만 준다. 이것을 모르는 옛
+           * 서버도 읽지 않은 질문만 준다.
+           */
+          readQuestions: z.boolean().optional(),
         }),
       )
       .output(RunsListOutputSchema),
