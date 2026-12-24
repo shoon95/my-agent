@@ -70,14 +70,17 @@ function meetings(t: TestContext) {
     dashboard(state.db)
       .feed.filter((f) => f.kind === "meeting")
       .reverse();
-  /** 그 시각에 본체를 읽고, 지금까지 온 카드의 수를 준다. */
-  const at = async (time: string | number) => {
-    t.mock.timers.setTime(typeof time === "string" ? korea(time) : time);
+  const prepare = () => {
     const upcoming: Upcoming[] = state.events.map(({ at, values, ...row }) => ({
       ...{ at: korea(at), titleFields: ["title"], ...row },
       values: values && JSON.stringify(values),
     }));
-    prepareMeetings(state.db, state as any, upcoming);
+    return prepareMeetings(state.db, state as any, upcoming);
+  };
+  /** 그 시각에 본체를 읽고, 지금까지 온 카드의 수를 준다. */
+  const at = async (time: string | number) => {
+    t.mock.timers.setTime(typeof time === "string" ? korea(time) : time);
+    prepare();
     await reviewWithMail(state.db, mailbox);
     return cards().length;
   };
@@ -90,7 +93,7 @@ function meetings(t: TestContext) {
     state.db.db.close();
     state.db = open();
   };
-  return { state, mail, notes, event, cards, at, until, reopen };
+  return { state, mail, notes, event, cards, prepare, at, until, reopen };
 }
 const quietUntil = (end: number) => ({
   quiet: { start: 0, end: end * 60, timezone: "Asia/Seoul" },
@@ -271,6 +274,34 @@ test("a meeting cancelled while mail is read is not told", async (t) => {
   };
   assert.equal(await until("24T10:00"), 0);
   assert.equal(state.checks.length, 1);
+});
+
+test("nothing is told before the mail is read through, but one already looked at is", async (t) => {
+  const { state, mail, event, cards, prepare, at } = meetings(t);
+  mail("kim@example.com", "알파 견적서 확인", "본문");
+  event("24T10:00", "알파 견적 회의");
+  event("24T10:29", "알파 견적 정리");
+  state.last = korea("24T09:58");
+  state.whileReading = () => {
+    state.last = korea("24T09:58");
+    t.mock.timers.setTime(korea("24T10:01"));
+    prepare();
+  };
+  assert.equal(await at("24T09:59"), 1);
+  assert.match(cards()[0].text, /^오전 10:00/);
+  assert.equal(state.checks.length, 1);
+  assert.equal(await at("24T10:02"), 2);
+});
+
+test("mail wanted for a meeting is left alone once suggestions are off", async (t) => {
+  const { state, event, at } = meetings(t);
+  event("24T10:00", "알파 견적 회의");
+  Object.assign(state, { last: 0, busy: true });
+  await at("24T09:30");
+  planAction(state.db, { action: "preferences", enabled: false, text: "" });
+  state.busy = false;
+  await at("24T09:31");
+  assert.deepEqual(state.checks, []);
 });
 
 test("the morning briefing and a meeting that comes near share one look at the mail", async (t) => {

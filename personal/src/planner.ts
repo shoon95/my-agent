@@ -298,17 +298,17 @@ export async function reviewWithMail(
   const morning = calendar && morningDue(db, now);
   const { version } = mailbox;
   let waiting: Unanswered[] = [];
-  const meeting = meetingMail(db);
-  const routine = scheduled && setting(db, "proactive") !== "off";
-  if (morning || meeting || routine) {
+  const proactive = setting(db, "proactive") !== "off";
+  const meeting = proactive && meetingMail(db);
+  if (morning || meeting || (scheduled && proactive)) {
     const status = mailbox.status();
     if (status.busy) return recovering;
-    if (meeting) triedMeetingMail(db, now);
     if (status.connected) {
       // Mailbox records its own errors. A failed refresh must not block other reminders.
       const sent = morning ? sentAsk(db, now) : undefined;
       waiting = await mailbox.check({}, sent).catch(() => []);
     }
+    if (meeting) triedMeetingMail(db);
   }
   if (morning) {
     readingCalendar.add(db);

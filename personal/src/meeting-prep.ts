@@ -169,7 +169,7 @@ function tell(db: Store, event: Event, now: number) {
 
 /**
  * 곧 시작하는 약속마다 관련된 메일과 지난 회의록이 있으면 한 번 알린다. upcoming은 방금 본체에서 읽은 것이다.
- * 약속이 다가온 뒤 메일을 본 적이 없으면 이번에는 메일을 읽어 달라고 적어만 두고, 일정을 다시 읽은 다음에 알린다.
+ * 다가온 뒤 메일을 본 적이 없는 약속은 메일을 읽어 달라고 적어만 두고, 다 읽은 뒤 일정을 다시 읽었을 때 알린다.
  */
 export function prepareMeetings(
   db: Store,
@@ -178,23 +178,22 @@ export function prepareMeetings(
   now = Date.now(),
 ) {
   const waiting = due(db, upcoming.flatMap(read), now);
-  if (!waiting.length) return false;
-  const opened = Math.max(...waiting.map(({ at }) => at)) - prepLead;
-  if (connected && Math.max(last, Number(setting(db, "prepMail"))) < opened) {
-    storeSetting(db, "prepMail", wanted);
-    return false;
-  }
+  const checked = connected
+    ? Math.max(last, Number(setting(db, "prepMail")))
+    : now;
+  const ready = waiting.filter(({ at }) => checked >= at - prepLead);
+  if (ready.length < waiting.length) storeSetting(db, "prepMail", wanted);
   return db.atomic(
     () =>
-      waiting.filter(
+      ready.filter(
         (event) => due(db, [event], now).length && tell(db, event, now),
       ).length > 0,
   );
 }
-/** 준비물 때문에 메일을 읽어야 하는지. 읽지 못해도 가진 글로 알리므로, 한 번 읽으려 했으면 그때를 적는다. */
+/** 준비물 때문에 메일을 읽어야 하는지. 읽지 못해도 가진 글로 알리므로, 읽기가 끝나면 됐든 안 됐든 그때를 적는다. */
 export const meetingMail = (db: Store) => setting(db, "prepMail") === wanted;
-export const triedMeetingMail = (db: Store, now: number) =>
-  storeSetting(db, "prepMail", String(now));
+export const triedMeetingMail = (db: Store) =>
+  storeSetting(db, "prepMail", String(Date.now()));
 
 /** 폰에 알릴 준비물 카드의 번호. 약속이 시작했거나 카드를 숨겼으면 없다. */
 export function meetingNotice(db: Store, now: number): string | null {
