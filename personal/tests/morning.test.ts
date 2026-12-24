@@ -11,9 +11,15 @@ import { Store } from "../src/store";
 
 const minute = 60_000;
 const korea = (time: string) => Date.parse(`2026-12-${time}:00+09:00`);
-const event = (title: string, at: string, allDay = false): CalendarEntry => ({
+const event = (
+  title: string,
+  at: string,
+  allDay = false,
+  end?: string,
+): CalendarEntry => ({
   title,
   at: korea(at),
+  end: end ? korea(end) : null,
   allDay,
 });
 
@@ -30,6 +36,7 @@ function mornings(t: TestContext) {
     /** null이면 모델이 답하지 않는다. */
     answer: (() => ({})) as null | ((input: any) => object | string),
     reads: 0,
+    checks: 0,
   };
   t.after(() => {
     state.db.db.close();
@@ -38,6 +45,7 @@ function mornings(t: TestContext) {
   const mailbox = {
     status: () => ({ connected: true, busy: false }) as any,
     check: async () => {
+      state.checks++;
       for (const [sender, title] of state.mail)
         if (remember(state.db, title, "mail", sender, title + "\n본문"))
           wake(state.db);
@@ -97,8 +105,10 @@ test("one short card a day lists today's events, the mail to answer and what is 
   const { state, until, cards } = mornings(t);
   assert.equal(dashboard(state.db).morning, "8");
   state.entries = [
-    event("서버 이전", "22T22:00"),
-    event("휴가", "23T00:00", true),
+    event("새벽에 끝난 출장", "22T10:00", false, "23T01:00"),
+    event("지금 끝난 일", "23T07:00", false, "23T08:00"),
+    event("서버 이전", "22T22:00", false, "23T09:00"),
+    event("휴가", "23T00:00", true, "23T07:00"),
     event("팀\n회의", "23T10:00"),
     event("치과", "23T15:30"),
     event("저녁", "23T19:00"),
@@ -166,8 +176,10 @@ test("nothing to tell sends nothing and leaves the 9 o'clock check as it was", a
   await until("23T09:00");
   assert.deepEqual(cards(), []);
   assert.equal(talksLeft(state.db, Date.now()), 3);
-  assert.deepEqual(state.asked.slice(-2), [
+  assert.deepEqual(state.asked.slice(-3), [
     { at: korea("23T08:00"), reason: "morning" },
+    // 답할 메일만 골랐으므로 새 메일은 다음 확인이 살핀다.
+    { at: korea("23T08:15"), reason: "news" },
     { at: korea("23T09:00"), reason: "news" },
   ]);
 });
@@ -265,6 +277,9 @@ test("the hour can be moved or turned off, and follows the account's time zone",
 test("the checks right after it keep their distance and do not repeat the to-do list", async (t) => {
   const { state, until, cards } = mornings(t);
   state.db.saveTask("발표 자료", "2026-12-23");
+  // 오늘까지가 아닌 일은 카드에 다 들어가지 않아도 정기 확인이 말하지 않는다.
+  for (const due of ["2026-12-30", "2026-12-31", ""])
+    state.db.saveTask("나중 일 " + due, due);
   state.answer = () => ({ note: "제안 " + state.asked.length });
   const list = "SELECT 1 FROM messages WHERE text LIKE '오늘까지 확인할%'";
   const listed = () => state.db.all(list).length;
@@ -277,6 +292,42 @@ test("the checks right after it keep their distance and do not repeat the to-do 
   state.db.saveTask("새로 생긴 일", "2026-12-23");
   await until("23T13:00");
   assert.equal(listed(), 1);
+});
+
+test("the 9 o'clock check tells what the card had no room for", async (t) => {
+  const { state, until, cards } = mornings(t);
+  for (const n of [1, 2, 3, 4]) state.db.saveTask("일 " + n, "2026-12-23");
+  await until("23T08:55");
+  assert.match(cards()[0].text, /- 그 밖에 1개$/);
+  const said = () =>
+    state.db.all("SELECT text FROM messages WHERE room='home'").slice(1);
+  assert.deepEqual(said(), []);
+  await until("23T09:00");
+  assert.match(said()[0].text, /할 일이 4개 있어요[^]*- 일 4/);
+});
+
+test("a check due while the model picks mail waits, but a reminder does not", async (t) => {
+  const { state, at, cards } = mornings(t);
+  planAction(state.db, { action: "morning", value: "9" });
+  state.db.saveTask("발표 자료", "2026-12-23");
+  const reminder = { action: "later", text: "약", at: korea("23T09:01") };
+  planAction(state.db, reminder);
+  await at("23T08:55");
+  state.mail = [["kim@example.com", "견적서 확인"]];
+  state.answer = null;
+  const said = () =>
+    state.db.all("SELECT text FROM messages WHERE room='home'");
+  assert.equal(await at("23T09:00"), 0);
+  assert.equal(await at("23T09:01"), 0);
+  // 기다리는 동안 메일함을 거듭 열지 않는다.
+  assert.equal(state.checks, 1);
+  assert.deepEqual(
+    said().map((m) => m.text),
+    ["다시 확인할 시간이에요. 약"],
+  );
+  for (let m = 2; m <= 15; m++) await at(korea("23T09:00") + m * minute);
+  assert.match(cards()[0].text, /- 발표 자료/);
+  assert.equal(said().length, 2);
 });
 
 test("a check put off by quiet hours waits its gap after the briefing, but the user's own topic does not", async (t) => {
@@ -307,7 +358,7 @@ test("it is the day's only word at the lowest step, and comes even when that is 
   assert.deepEqual([cards().length, state.asked.length], [1, 0]);
 });
 
-test("mail the briefing could not look at is still checked, even at the lowest step", async (t) => {
+test("important mail is still checked after the briefing, even at the lowest step", async (t) => {
   for (const morning of ["looked", "failed", "silent", "full"]) {
     const { state, at, until, cards } = mornings(t);
     const looked = morning === "looked";
@@ -315,6 +366,7 @@ test("mail the briefing could not look at is still checked, even at the lowest s
     state.entries = [event("팀 회의", "23T10:00")];
     state.mail = [["bank@example.com", "카드 확인"]];
     const answer = ({ reason }: { reason: string }) => {
+      // 답할 메일이 아니라고 한 것이 중요하지 않다는 뜻은 아니다.
       if (reason === "morning") return looked ? {} : "오류";
       return { note: "카드사 메일을 확인해 주세요.", importantMail: 1 };
     };
@@ -328,10 +380,10 @@ test("mail the briefing could not look at is still checked, even at the lowest s
     assert.doesNotMatch(cards()[0].text, /답할 메일/);
     state.answer = answer;
     await until("23T21:30");
-    const again = looked ? [] : [{ at: korea("23T08:15"), reason: "mail" }];
+    const again = [{ at: korea("23T08:15"), reason: "mail" }];
     const asked = state.asked.filter(({ reason }) => reason !== "morning");
     assert.deepEqual(asked, again, morning);
-    assert.equal(!!phoneSignals(state.db, true)[0][1], !looked);
+    assert.ok(phoneSignals(state.db, true)[0][1]);
     t.mock.timers.reset();
   }
 });
@@ -354,6 +406,23 @@ test("a check that starts while the calendar is read waits for it", async (t) =>
   arrive([event("팀 회의", "23T10:00")]);
   await first;
   assert.equal(cards().length, 1);
+});
+
+test("turning suggestions off while the calendar is read stops the briefing", async (t) => {
+  const { state } = mornings(t);
+  t.mock.timers.setTime(korea("23T08:00"));
+  const mailbox = {
+    status: () => ({ connected: true, busy: false }) as any,
+    check: async () =>
+      void remember(state.db, "견적서", "mail", "k@e.com", "x"),
+  };
+  const off = { action: "preferences", enabled: false, text: "" };
+  await reviewWithMail(state.db, mailbox, Date.now(), async () => {
+    planAction(state.db, off);
+    return [event("팀 회의", "23T10:00")];
+  });
+  assert.deepEqual(state.db.all("SELECT * FROM jobs"), []);
+  assert.deepEqual(dashboard(state.db).feed, []);
 });
 
 test("the phone hears only an id, until the card is hidden or the day ends", async (t) => {
@@ -406,11 +475,12 @@ test("the core's calendar is asked with fixed code, an id and two times, and a f
   for (const [output, status] of [
     [JSON.stringify(entries), 1],
     ['[{"title":"팀 회의"}]', 0],
+    ['[{"title":"팀 회의","at":1,"allDay":false}]', 0],
     ["팀 회의", 0],
   ] as const) {
     reply(output, status);
     assert.deepEqual(await read(), []);
   }
   const logged = warned.mock.calls.flatMap((call) => call.arguments);
-  assert.deepEqual(logged, Array(3).fill("private calendar unavailable"));
+  assert.deepEqual(logged, Array(4).fill("private calendar unavailable"));
 });

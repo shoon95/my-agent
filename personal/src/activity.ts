@@ -168,12 +168,18 @@ export async function readCore(root: string, account: string, run?: string) {
   return JSON.parse(stdout.trim());
 }
 
-/** 본체 달력의 일정이나 회의. at은 시작한 때다. */
-export type CalendarEntry = { title: string; at: number; allDay: boolean };
+/** 본체 달력의 일정이나 회의. at은 시작한 때, end는 정해 뒀으면 끝나는 때다. */
+export type CalendarEntry = {
+  title: string;
+  at: number;
+  end: number | null;
+  allDay: boolean;
+};
 // 본체의 시험도 이 파일을 부른다. 거기에는 개인 비서의 패키지(zod)가 없다.
 const isEntry = (value: Partial<CalendarEntry> | null) =>
   typeof value?.title === "string" &&
   typeof value.at === "number" &&
+  (value.end === null || typeof value.end === "number") &&
   typeof value.allDay === "boolean";
 export type Calendar = (from: number, to: number) => Promise<CalendarEntry[]>;
 

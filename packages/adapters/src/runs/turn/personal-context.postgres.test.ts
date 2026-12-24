@@ -432,10 +432,15 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
       select string_agg("values"::text, '') from collection_records where "spaceId" = ${own}`;
     expect(JSON.stringify(stored)).toMatch(/^(?!.*치과).*sealed/);
     await expect(read()).resolves.toEqual([
-      { title: "출장", at: Date.parse("2026-12-22T01:00Z"), allDay: false },
-      { title: "휴가", at: from, allDay: true },
-      { title: "회의", at: soon.getTime(), allDay: false },
-      { title: "치과", at: Date.parse("2026-12-24T14:59Z"), allDay: false },
+      {
+        title: "출장",
+        at: Date.parse("2026-12-22T01:00Z"),
+        end: Date.parse("2026-12-23T16:00Z"),
+        allDay: false,
+      },
+      { title: "휴가", at: from, end: to, allDay: true },
+      { title: "회의", at: soon.getTime(), end: null, allDay: false },
+      { title: "치과", at: Date.parse("2026-12-24T14:59Z"), end: null, allDay: false },
     ]);
     await join(own, other);
     await expect(read()).resolves.toEqual([]);
