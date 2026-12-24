@@ -149,6 +149,28 @@ class QuietNewsTest {
   }
 
   @Test
+  fun `폰이 알리지 않는 종류의 일은 묶음에도 세지 않는다`() {
+    val phone = Phone(night)
+    phone.settings = NotificationSettings(scheduledTasks = false)
+    phone.poll("23T01:00", row("reply", "23T01:00"))
+    phone.server["routine"] = row("routine", "23T05:00", trigger = "routine")
+    phone.server["bots"] = row("bots", "23T05:00", trigger = "bot_message")
+    phone.server["stopped"] = row("stopped", "23T05:00", status = "cancelled")
+    phone.wakeUp("23T07:01")
+    assertEquals(listOf("묶음 1: reply"), phone.shown)
+  }
+
+  @Test
+  fun `묻는 사이 방해 금지가 다시 시작하면 다음에 알린다`() {
+    val phone = Phone(night)
+    phone.poll("23T01:00", row("reply", "23T01:00"))
+    phone.duringAsk = { phone.now = at("23T23:00") }
+    phone.wakeUp("23T22:59")
+    assertEquals(emptyList<String>(), phone.shown)
+    assertEquals(at("24T07:00"), phone.wakeAt)
+  }
+
+  @Test
   fun `방해 금지 시간을 바꾸면 알릴 때도 바뀐다`() {
     val phone = Phone(night)
     phone.poll("23T01:00", row("reply", "23T01:00"))
@@ -226,7 +248,8 @@ class QuietNewsTest {
     chat: String = id,
     unread: Boolean = true,
     notify: Boolean = true,
-  ) = row(id, at(at), status, chat, unread, notify)
+    trigger: String = "user",
+  ) = row(id, at(at), status, chat, unread, notify, trigger)
 
   private fun row(
     id: String,
@@ -235,13 +258,14 @@ class QuietNewsTest {
     chat: String = id,
     unread: Boolean = true,
     notify: Boolean = true,
+    trigger: String = "user",
   ): Map<String, Any> = mapOf(
     "runId" to id,
     "botId" to "bot",
     "botName" to "Bot",
     "threadId" to chat,
     "status" to status,
-    "trigger" to "user",
+    "trigger" to trigger,
     "notificationsEnabled" to notify,
     "unread" to unread,
     "updatedAt" to Instant.ofEpochMilli(at).toString().replace(Regex("(:\\d\\d)Z$"), "$1.000Z"),
@@ -255,6 +279,7 @@ class QuietNewsTest {
     var wakeAt: Long? = null
     var offline = false
     var duringAsk = {}
+    override var settings = NotificationSettings()
     private var saved: String? = null
     private val seen = mutableSetOf<String>()
     private var completions = PollCompletions(seen)
@@ -269,6 +294,7 @@ class QuietNewsTest {
     override fun wake(end: Long) { wakeAt = end }
     override fun showsPush(runId: String) = runId in pushes
     override fun showSummary(unread: List<RunRecord>) {
+      check(Thread.holdsLock(sessionLock)) { "로그아웃과 겹친다" }
       shown += "묶음 ${unread.size}: ${unread.first().threadId}"
     }
     override fun clearSummary() { shown.removeAll { it.startsWith("묶음") } }
@@ -295,7 +321,7 @@ class QuietNewsTest {
       rows.forEach { server[it["threadId"] as String] = it }
       val page = runs("space", "recent")
       val post = { run: RunRecord -> if (!news.hold(run, page.quietHours)) shown += run.runId }
-      val replies = completions.prepare(page.runs, true, NotificationSettings(), { false }, post)
+      val replies = completions.prepare(page.runs, true, settings, { false }, post)
       news.follow(page.quietHours)
       runs("space", "active").runs.filter { alerted.add(it.runId) }.forEach(post)
       replies.forEach { completions.complete(it, alreadyPosted = { false }) { post(it) } }

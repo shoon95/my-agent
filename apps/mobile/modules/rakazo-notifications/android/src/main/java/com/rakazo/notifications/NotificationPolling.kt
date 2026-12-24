@@ -148,16 +148,12 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
       candidates.values.forEach { run ->
         handleUnseenCompletion(run.runId, seen) {
           when {
-            !run.notificationsEnabled || isOpenThread(run) -> true
-            // Only the server knows which agent-to-agent replies the user reads; it pushes those.
-            run.trigger == "bot_message" && run.status == "completed" -> true
-            run.status == "failed" && settings.needsAttention -> {
+            !alerts(run, settings) || isOpenThread(run) -> true
+            run.status == "failed" -> {
               attention(run)
               true
             }
             run.status != "completed" -> true
-            run.trigger == "routine" && !settings.scheduledTasks -> true
-            run.trigger != "routine" && !settings.messages -> true
             else -> {
               pending[run.runId] = run
               false
@@ -185,6 +181,18 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
     pending.remove(run.runId)
   }
 }
+
+/** 이 폰의 알림 설정으로 알릴 작업인지. */
+internal fun alerts(run: RunRecord, settings: NotificationSettings): Boolean = run.notificationsEnabled && when {
+  needsUser(run) -> settings.needsAttention
+  // Only the server knows which agent-to-agent replies the user reads; it pushes those.
+  run.status != "completed" || run.trigger == "bot_message" -> false
+  run.trigger == "routine" -> settings.scheduledTasks
+  else -> settings.messages
+}
+
+internal fun needsUser(run: RunRecord): Boolean =
+  run.status == "failed" || run.status == "waiting_input" || run.status == "waiting_takeover"
 
 internal fun handleUnseenCompletion(
   runId: String,

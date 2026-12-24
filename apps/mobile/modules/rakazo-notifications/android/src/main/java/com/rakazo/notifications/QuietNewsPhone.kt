@@ -35,6 +35,8 @@ internal class AndroidQuietPhone(private val context: Context) : QuietPhone {
     get() = HeldNews.read(state.getString(HELD, null))
     set(value) = state.edit().putString(HELD, value.json()).apply()
 
+  override val settings get() = storage.settings
+
   override val pendingEnd get() = jobs.getPendingJob(JOB)?.extras?.getLong(END)
 
   override fun wake(end: Long) {

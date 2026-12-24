@@ -21,6 +21,7 @@ internal data class HeldNews(val chats: Map<String, String> = emptyMap(), val to
 internal interface QuietPhone {
   val now: Long
   var held: HeldNews
+  val settings: NotificationSettings
   /** 걸어 둔 [wake]의 시각. 도는 중인 것도 센다. */
   val pendingEnd: Long?
   /** [end]가 지나면 폰이 [QuietNews.tell]을 부르게 한다. */
@@ -38,7 +39,7 @@ internal class QuietNews(private val phone: QuietPhone) {
    * 띄우지 말아야 하면 true. 폰이 끊겼다가 끝난 뒤에야 본 밤의 일도 서버는 묶음에 넣었으므로, 지금뿐
    * 아니라 일이 생긴 때도 본다.
    */
-  fun hold(run: RunRecord, hours: QuietHours?): Boolean = synchronized(lock) {
+  fun hold(run: RunRecord, hours: QuietHours?): Boolean = synchronized(sessionLock) {
     val at = run.at ?: phone.now
     if (quietHoursEnd(hours, phone.now) == null && quietHoursEnd(hours, at) == null) return false
     val held = phone.held
@@ -60,7 +61,7 @@ internal class QuietNews(private val phone: QuietPhone) {
   }
 
   /** 서버가 묶음 푸시를 보냈다. 이 폰이 먼저 띄운 묶음은 거둔다. */
-  fun pushed() = synchronized(lock) {
+  fun pushed() = synchronized(sessionLock) {
     phone.held = HeldNews(toldUntil = phone.now)
     phone.clearSummary()
   }
@@ -70,9 +71,9 @@ internal class QuietNews(private val phone: QuietPhone) {
     val asked = phone.held.chats
     val askedAt = phone.now
     val pages = asked.values.distinct().flatMap { space -> listOf("active", "recent").map { page(space, it) } }
-    // 다른 기기에서 끝을 늦췄으면 그때 다시 온다.
-    pages.firstNotNullOfOrNull { quietHoursEnd(it.quietHours, askedAt) }?.let { return phone.wake(it) }
-    synchronized(lock) {
+    synchronized(sessionLock) {
+      // 다른 기기에서 끝을 늦췄거나 묻는 사이 다시 시작했으면 끝날 때 다시 온다.
+      pages.firstNotNullOfOrNull { quietHoursEnd(it.quietHours, phone.now) }?.let { return phone.wake(it) }
       val held = phone.held
       // 묻는 사이 푸시가 왔거나 로그아웃했다.
       if (asked.keys.none { it in held.chats }) return
@@ -83,7 +84,7 @@ internal class QuietNews(private val phone: QuietPhone) {
       phone.held = HeldNews(left, askedAt)
       // 묻는 사이에 새로 미룬 대화다.
       if (left.isNotEmpty()) phone.wake(askedAt)
-      val unread = news.filter { it.unread && it.notificationsEnabled }
+      val unread = news.filter { it.unread && alerts(it, phone.settings) }
         .sortedWith(compareByDescending(::needsUser).thenByDescending { it.at })
         .distinctBy { it.threadId }
       if (unread.isNotEmpty()) phone.showSummary(unread)
@@ -104,12 +105,4 @@ internal class QuietNews(private val phone: QuietPhone) {
     if (error.status !in setOf(401, 403, 404)) throw error
     RunPage(emptyList(), sideChats = false)
   }
-
-  private companion object {
-    /** 폴링, 푸시, 끝 알림이 저마다 다른 스레드에서 같은 상태를 바꾼다. */
-    val lock = Any()
-  }
 }
-
-internal fun needsUser(run: RunRecord): Boolean =
-  run.status == "failed" || run.status == "waiting_input" || run.status == "waiting_takeover"

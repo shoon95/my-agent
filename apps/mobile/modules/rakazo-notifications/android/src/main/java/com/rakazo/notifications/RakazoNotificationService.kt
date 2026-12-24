@@ -47,6 +47,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 internal class ApiException(val status: Int) : IOException()
+
+/** 로그아웃은 이 잠금 안에서 알림과 저장한 것을 지운다. 그 뒤에 앞 계정의 것을 다시 띄우지 않게 함께 쓴다. */
+internal val sessionLock = Any()
 private const val MAX_RPC_RESPONSE_BYTES = 16 * 1024 * 1024
 
 class RakazoNotificationService : Service() {
@@ -456,7 +459,6 @@ class RakazoNotificationService : Service() {
     private const val SEEN_RUNS_SPACE_ID = "seen_runs_space_id"
     internal const val EXTRA_RUN_ID = "rakazo.runId"
     private const val THREAD_NOTIFICATION_IDS = "thread_notification_ids"
-    private val sessionLock = Any()
     private val sessionGeneration = AtomicLong()
     private var sessionEpoch = 0L
     private var openBotId: String? = null
