@@ -57,6 +57,7 @@ vi.mock("expo-image-picker", () => ({
   launchCameraAsync: vi.fn(async () => ({ canceled: false, assets: [state.asset] })),
   requestCameraPermissionsAsync: vi.fn(async () => ({ granted: true })),
 }));
+vi.mock("./document-scan", () => ({ scanToPdf: vi.fn() }));
 vi.mock("./file-drop", () => ({ releaseDroppedFile: async () => {} }));
 vi.mock("expo-modules-core", () => ({
   requireOptionalNativeModule: state.optionalNativeModule,

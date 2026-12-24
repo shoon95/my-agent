@@ -8206,6 +8206,10 @@ msgstr "문서"
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "문서가 변경되었습니다. 최신 버전을 편집하려면 다시 여세요."
 
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "문서 스캔"
+
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
 msgstr "자료를 읽는 중"
@@ -15774,6 +15778,10 @@ msgstr "예 또는 아니요로 답하거나 문장으로 답해 주세요."
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "AI 비서가 대신 전화한다고 밝혀요. 통화 내용은 글로 남아요."
+
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "스캔 {when}"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."

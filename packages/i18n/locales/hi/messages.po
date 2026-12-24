@@ -8196,6 +8196,10 @@ msgstr "दस्तावेज़"
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "दस्तावेज़ बदल गया है। नवीनतम संस्करण संपादित करने के लिए फिर से खोलें।"
 
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "दस्तावेज़ स्कैनर"
+
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
 msgstr "पढ़ रहा है"
@@ -15755,6 +15759,10 @@ msgstr "हां या ना कहें, या एक वाक्य म�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "बॉट बताता है कि वह आपकी ओर से कॉल करने वाला AI असिस्टेंट है। कॉल का ट्रांसक्रिप्ट बनता है।"
+
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "स्कैन {when}"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."

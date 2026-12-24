@@ -20,6 +20,14 @@ const fileDrop = vi.hoisted(() => ({
     | undefined
     | ((drop: { files: unknown[]; skipped: Array<{ name: string; reason: string }> }) => void),
 }));
+const phone = vi.hoisted(() => ({ scanner: true }));
+vi.mock("../../composer/document-scan", () => ({
+  get documentScanSupported() {
+    return phone.scanner;
+  },
+  scannerName: () => "Document scanner",
+}));
+vi.mock("../../platform/app-foreground", () => ({ subscribeAppVisible: () => () => {} }));
 vi.mock("../../api/session", () => ({
   registerSessionDiskCache: (clear: () => void) => sessionCaches.push(clear),
 }));
@@ -74,7 +82,8 @@ function Probe({
   draftScope?: { apiBase: string; userId: string; threadKey: string };
   uploadConfig?: { maxUploadSizeBytes?: number; maxAttachmentsPerMessage?: number };
 }) {
-  attachments = useThreadAttachments({ botId, readOnly: false, uploadConfig, draftScope });
+  const chat = { botId, readOnly: false, focused: true };
+  attachments = useThreadAttachments({ ...chat, uploadConfig, draftScope });
   return null;
 }
 
@@ -95,6 +104,7 @@ function ImportProbe({
   attachments = useThreadAttachments({
     botId,
     readOnly: false,
+    focused,
     uploadConfig,
     draftScope: { apiBase: "https://example.test", userId: "user-1", threadKey: botId },
   });
@@ -118,6 +128,7 @@ function attachment(id: string, threadKey: string): PickedAttachment & { threadK
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  phone.scanner = true;
   root = createRoot(document.createElement("div"));
 });
 
@@ -160,6 +171,16 @@ it("counts a read that settles before the next render against the attachment lim
   ]);
   // Before the fix there was no notice at all.
   expect(attachments.attachmentNotice).toBe("Skipped d2.txt (max 4 attachments)");
+});
+
+it("offers the document scanner only on a phone that has it", () => {
+  const offered = () => attachments.attachActions.map((action) => action.id);
+  mount(<Probe botId="bot-a" />);
+  expect(offered()).toEqual(["library", "camera", "scan", "file"]);
+  unmount();
+  phone.scanner = false;
+  mount(<Probe botId="bot-a" />);
+  expect(offered()).toEqual(["library", "camera", "file"]);
 });
 
 it("never lands a file picked in a bot's shared chat in its private chat", async () => {

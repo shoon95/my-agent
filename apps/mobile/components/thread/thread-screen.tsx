@@ -319,6 +319,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
     botId,
     groupId,
     readOnly: readOnly || temporary,
+    focused,
     uploadConfig,
     draftScope,
   });
