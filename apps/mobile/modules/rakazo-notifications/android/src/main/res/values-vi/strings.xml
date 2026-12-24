@@ -16,4 +16,7 @@
   <string name="rakazo_attention_failed">%1$s gặp sự cố</string>
   <string name="rakazo_attention_takeover">%1$s cần bạn trên màn hình</string>
   <string name="rakazo_attention_input">%1$s cần bạn trả lời</string>
+
+  <string name="rakazo_quiet_over">Giờ yên tĩnh đã kết thúc</string>
+  <string name="rakazo_quiet_chats">Hội thoại có tin mới: %1$d</string>
 </resources>

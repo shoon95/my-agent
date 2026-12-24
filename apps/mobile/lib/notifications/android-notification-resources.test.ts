@@ -24,6 +24,8 @@ const keys = [
   "rakazo_attention_failed",
   "rakazo_attention_takeover",
   "rakazo_attention_input",
+  "rakazo_quiet_over",
+  "rakazo_quiet_chats",
 ];
 
 const resourceDirectories = {
@@ -59,6 +61,7 @@ describe("Android notification resources", () => {
     for (const locale of UI_LOCALES) {
       const xml = strings(locale);
       for (const key of keys) expect(xml).toContain(`name="${key}"`);
+      expect(xml, locale).toMatch(/"rakazo_quiet_chats">[^<]*%1\$d/);
     }
   });
 

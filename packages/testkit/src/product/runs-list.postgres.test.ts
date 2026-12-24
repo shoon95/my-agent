@@ -107,6 +107,22 @@ describeRunsList("runs.list activity tracker", () => {
     expect(await listed()).toBeNull();
   });
 
+  it("says which chats the caller has not read, for a phone that counts them", async () => {
+    const cookie = await signup(app, `runs-unread-${stamp}@rakazo.test`, "Unread");
+    const { id: botId } = await rpc<{ id: string }>(app, cookie, "bots/create", { name: "Bot" });
+    const { id: runId, threadId } = await seedRun(prisma, botId, "completed", "Done");
+    const unread = async () => {
+      const list = await rpc<RunsListOutput>(app, cookie, "runs/list", { filter: "recent" });
+      return list.runs.map((run) => run.unread);
+    };
+    expect(await unread()).toEqual([false]);
+    const blocks = [{ kind: "text" as const, text: "Done" }];
+    await createThreadMessage(prisma, { threadId, role: "bot", botId, runId, blocks });
+    expect(await unread()).toEqual([true]);
+    await rpc(app, cookie, "threads/markRead", { botId });
+    expect(await unread()).toEqual([false]);
+  });
+
   it("clears a waiting card once read and only resurfaces a new request", async () => {
     const cookie = await signup(app, `runs-read-${stamp}@rakazo.test`, "Reader");
     const { id: botId } = await rpc<{ id: string }>(app, cookie, "bots/create", {

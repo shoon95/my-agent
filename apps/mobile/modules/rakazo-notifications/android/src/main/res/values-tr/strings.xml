@@ -16,4 +16,7 @@
   <string name="rakazo_attention_failed">%1$s bir sorunla karşılaştı</string>
   <string name="rakazo_attention_takeover">%1$s ekranda sana ihtiyaç duyuyor</string>
   <string name="rakazo_attention_input">%1$s yanıtını bekliyor</string>
+
+  <string name="rakazo_quiet_over">Sessiz saatler bitti</string>
+  <string name="rakazo_quiet_chats">Yeni haber olan sohbetler: %1$d</string>
 </resources>

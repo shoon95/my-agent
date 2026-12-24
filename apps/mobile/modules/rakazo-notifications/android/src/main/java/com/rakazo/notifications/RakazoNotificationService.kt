@@ -46,7 +46,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-private class ApiException(val status: Int) : IOException()
+internal class ApiException(val status: Int) : IOException()
 private const val MAX_RPC_RESPONSE_BYTES = 16 * 1024 * 1024
 
 class RakazoNotificationService : Service() {
@@ -54,6 +54,7 @@ class RakazoNotificationService : Service() {
   private lateinit var manager: NotificationManager
   private var pollJob: Job? = null
   private val mail by lazy { PersonalMail(this) }
+  private val quietNews by lazy { QuietNews(AndroidQuietPhone(this)) }
   @Volatile private var showingMailStandby = false
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
@@ -169,7 +170,8 @@ class RakazoNotificationService : Service() {
               .filter { alertedAttention.add("${it.runId}:${it.status}") }
               .forEach { immediate += it to attentionCopy(copyContext, it) }
             alertedAttention.retainAll(active.map { "${it.runId}:${it.status}" }.toSet())
-            immediate.forEach { (run, copy) -> post(run, copy) }
+            quietNews.follow(page.quietHours)
+            immediate.forEach { (run, copy) -> post(run, copy, page.quietHours) }
           }
         ) {
           return
@@ -201,6 +203,7 @@ class RakazoNotificationService : Service() {
                         body = bodyText,
                         channel = if (run.trigger == "routine") Channels.SCHEDULED else Channels.MESSAGES,
                       ),
+                      page.quietHours,
                     )
                   }
                 }
@@ -279,8 +282,9 @@ class RakazoNotificationService : Service() {
       state.getBoolean(SEEN_RUNS_SEEDED, false)
     }
 
-  private fun post(run: RunRecord, copy: NotificationCopy) {
+  private fun post(run: RunRecord, copy: NotificationCopy, hours: QuietHours?) {
     if (!run.notificationsEnabled || isOpenThread(run)) return
+    if (quietNews.hold(run, hours)) return
     // A push can arrive alongside this status fallback. Only the server push can play sound.
     val notification = builder(copy.channel)
       .withoutSound()
@@ -445,7 +449,7 @@ class RakazoNotificationService : Service() {
     private const val RECENT_LIMIT = 20 // The API's page size (kept-in-step check).
     private const val EXTRA_RESET_TOKEN = "com.rakazo.notifications.RESET_TOKEN"
     private const val EXTRA_MUTED_BOT_ID = "com.rakazo.notifications.MUTED_BOT_ID"
-    private const val STATE_PREFERENCES = "com.rakazo.notification_state"
+    internal const val STATE_PREFERENCES = "com.rakazo.notification_state"
     private const val SEEN_RUNS = "seen_runs"
     private const val SEEN_RUNS_SEEDED = "seen_runs_seeded"
     private const val KNOWS_SIDE_CHATS = "knows_side_chats"
@@ -531,17 +535,6 @@ internal object Channels {
   const val MESSAGES = "rakazo_messages"
   const val SCHEDULED = "rakazo_scheduled"
   const val ATTENTION = "rakazo_attention"
-}
-
-private fun runs(
-  endpoint: String,
-  token: String,
-  spaceId: String,
-  headers: String,
-  filter: String,
-): RunPage {
-  val input = JSONObject().put("filter", filter).put("sideChats", true)
-  return runPage(rpc(endpoint, token, spaceId, headers, "runs/list", input), spaceId)
 }
 
 private fun isWorking(run: RunRecord): Boolean =

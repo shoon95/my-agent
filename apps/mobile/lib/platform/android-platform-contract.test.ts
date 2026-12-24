@@ -128,6 +128,26 @@ describe("Android mobile platform contract", () => {
     expect(push).toMatch(/&threadId=\$\{Uri\.encode\(threadId\)\}\$sideParam\$messageParam/);
   });
 
+  it("방해 금지 시간이면 띄우기 전에 미루고, 서버의 묶음 푸시를 서버가 붙인 이름으로 알아본다", () => {
+    const read = (path: string) =>
+      readFileSync(
+        resolve(mobileRoot, "modules/rakazo-notifications/android/src/main", path),
+        "utf8",
+      );
+    const native = "java/com/rakazo/notifications";
+    expect(read(`${native}/RakazoNotificationService.kt`)).toMatch(
+      /private fun post\([^{]*\{\s+if \(!run[^\n]*\n\s+if \(quietNews\.hold\(run, hours\)\) return\n/,
+    );
+    const marker = /data\.optBoolean\("(\w+)"\)\) QuietNews/.exec(
+      read(`${native}/SenderPush.kt`),
+    )?.[1];
+    const server = resolve(mobileRoot, "../../packages/adapters/src/notifications/expo-push.ts");
+    expect(readFileSync(server, "utf8")).toContain(`{ ${marker}: true }`);
+    expect(read("AndroidManifest.xml")).toMatch(
+      /"\.QuietHoursEndJob"\s+android:exported="false"\s+android:permission="android\.permission\.BIND_JOB_SERVICE"/,
+    );
+  });
+
   it("지금 로그인으로 보낼 비밀번호가 없는 폰은 그렇다고 알리고, 개인 비서는 같은 이름으로 읽는다", () => {
     const phone = readFileSync(
       resolve(
