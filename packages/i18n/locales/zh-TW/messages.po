@@ -135,8 +135,10 @@ msgstr "{0, plural, one {已獲得 # 個月免費} other {已獲得 # 個月免�
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, other {# 個月免費使用期}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, other {# 小時}}"
 
@@ -161,6 +163,11 @@ msgstr "{0, plural, other {# 分鐘}}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, other {另有 # 項}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, other {# 秒}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -6293,6 +6300,7 @@ msgstr "無法拒絕此機器人"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "無法移除"
@@ -7649,6 +7657,7 @@ msgstr "預設範圍"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7852,10 +7861,10 @@ msgid "deleted"
 msgstr "已刪除"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "已刪除"
 
@@ -7874,7 +7883,7 @@ msgstr "已刪除的機器人"
 msgid "Deleted routine \"{name}\""
 msgstr "已刪除例行任務「{name}」"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "刪除此聊天後無法復原。傳送給機器人所用模型和網路服務的內容，可能會依其自身規則繼續保留。伺服器備份會保留此聊天，直到該備份被刪除。用量和所用工具的名稱會保留，但不含聊天內容。"
 
@@ -9036,6 +9045,10 @@ msgstr "要比較的欄位（選填）"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "檔案"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "臨時聊天無法新增檔案。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -10413,6 +10426,7 @@ msgstr "類型"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "標籤"
 
@@ -13045,6 +13059,10 @@ msgstr "開啟系統設定"
 msgid "Open tasks"
 msgstr "未完成任務"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "要開啟你手機上的鬧鐘列表嗎？"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "結帳前，請先開啟聊天輸入框。"
@@ -13057,6 +13075,10 @@ msgstr "請開啟主聊天，再傳送到群組或執行例行任務。"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "請開啟伺服器提供的設定連結。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "要開啟你手機上的計時器列表嗎？"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14865,6 +14887,10 @@ msgstr "重新排序"
 msgid "Repeated in the file"
 msgstr "檔案中重複"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "重複"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -15210,6 +15236,7 @@ msgstr "在指定日期恢復"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "重試"
 
@@ -16250,6 +16277,11 @@ msgstr "工作階段已儲存"
 msgid "Set"
 msgstr "設定"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "要在你的手機上設定 {0} 的鬧鐘嗎？"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "由此空間設定"
@@ -17224,6 +17256,11 @@ msgstr "啟動"
 msgid "Start {trialDays}-day free trial"
 msgstr "開始 {trialDays} 天免費試用"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "要在你的手機上開始 {0} 的計時器嗎？"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "開始免費試用"
@@ -17716,8 +17753,8 @@ msgid "Template"
 msgstr "範本"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "臨時聊天"
 
@@ -17807,6 +17844,10 @@ msgstr "此伺服器不提供該語音，因此改用了 {served}。"
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "機器人可以使用這個檔案，但看不到圖片內容。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "機器人無法變更或刪除鬧鐘和計時器。你可以在時鐘 App 中操作。"
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."
@@ -18185,11 +18226,11 @@ msgstr "此操作無法復原。"
 msgid "This cannot be undone."
 msgstr "此操作無法復原。"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "此聊天不會加入記憶。開啟 24 小時後會被刪除。"
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "此聊天已刪除或無法再使用。"
 
@@ -19119,8 +19160,8 @@ msgid "Unsupported file type: {0}"
 msgstr "不支援的檔案類型：{0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "直到 {end}"
 

@@ -85,3 +85,51 @@ it("reads the side chats again when another device changes them, and when the ma
   expect(shown()).toBe(0);
   await act(async () => root.unmount());
 });
+
+it("임시 대화의 줄은 나눈 말 대신 언제까지인지 보이고, 누르면 임시 대화로 연다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  i18n.loadAndActivate({ locale: "en", messages: {} });
+  const list = vi.fn(async () => [
+    { id: "side-1", messageId: "reply-1", question: "Which hotel?" },
+    { id: "side-2", messageId: "reply-1", question: "", temporaryUntil: "2026-12-25T01:20:00Z" },
+    { id: "side-3", messageId: "reply-1", question: "", temporaryUntil: "2026-12-25T01:20:30Z" },
+    { id: "side-4", messageId: "reply-1", question: "", temporaryUntil: "2026-12-25T02:05:00Z" },
+  ]);
+  const setPanel = vi.fn();
+  let chats!: ReturnType<typeof useSideChats>;
+  function Chats(): ReactNode {
+    chats = useSideChats(
+      { threads: { sideChats: list } } as unknown as Args[0],
+      "user-1",
+      {
+        activeSnapshot: { botId: "bot-1", threadId: "main-1" },
+        transcript: { messages: [] },
+      } as unknown as Args[2],
+      { setPanel } as unknown as Args[3],
+      [],
+      "space-1",
+      vi.fn(),
+    );
+    return chats.receipts.get("reply-1");
+  }
+  const container = document.createElement("div");
+  const root = createQueryRoot(container);
+  await act(async () => root.render(<Chats />));
+  const rows = () => [...container.querySelectorAll("button")];
+  await vi.waitFor(() => expect(rows()).toHaveLength(4));
+  expect(list).toHaveBeenCalledWith({ botId: "bot-1", temporary: true });
+  expect(rows().map((row) => row.textContent)).toEqual([
+    "Side chatWhich hotel?›",
+    // 같은 분에 연 것끼리만 초로 가른다.
+    expect.stringMatching(/^Temporary chatuntil Dec 25, .*:20:00.*›$/),
+    expect.stringMatching(/^Temporary chatuntil Dec 25, .*:20:30.*›$/),
+    expect.stringMatching(/^Temporary chatuntil Dec 25, \d+:05\D*›$/),
+  ]);
+  await act(async () => rows()[3]!.click());
+  expect(setPanel).toHaveBeenCalledWith("side-chat");
+  expect(chats.panel({} as never)).toMatchObject({
+    sideThreadId: "side-4",
+    temporaryUntil: "2026-12-25T02:05:00Z",
+  });
+  await act(async () => root.unmount());
+});

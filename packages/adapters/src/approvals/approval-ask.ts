@@ -40,6 +40,7 @@ import type { CalendarNames } from "./calendar-card.js";
 import { calendarCard } from "./calendar-card.js";
 import type { CardGroup, ValueRow } from "./card-rows.js";
 import { byRank, cardText, cutText, fittingLines, valueRow } from "./card-rows.js";
+import { clockCard } from "./clock-card.js";
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
@@ -318,13 +319,14 @@ function approvalAskBlock(
   const safe = <T>(value: T) => redactLeaves(value, secrets) as T;
   const worded = batch
     ? undefined
-    : calendarCard(toolName, safe(args), safe(options?.calendarNames));
+    : (calendarCard(toolName, safe(args), safe(options?.calendarNames)) ??
+      clockCard(toolName, safe(args)));
   // A title the question would cut shows whole among the raw arguments.
-  const calendar =
+  const inWords =
     worded && worded.title.text.length <= MAX_APPROVAL_SUMMARY_LENGTH ? worded : undefined;
   const written = asWritten(secrets);
   const title = cardTitle(
-    calendar?.title ?? approvalQuestion(toolName, args, batch, written, options?.route),
+    inWords?.title ?? approvalQuestion(toolName, args, batch, written, options?.route),
     written,
   );
   const detail = approvalDetail(
@@ -334,7 +336,7 @@ function approvalAskBlock(
     batch,
     written,
     scopeLines,
-    calendar,
+    inWords,
   );
   const fullScopeShown = detail.text.startsWith(scopeLines.join("\n"));
   return {
@@ -475,7 +477,7 @@ function approvalDetail(
   batch: ToolBatch | undefined,
   secrets: string[],
   scopeLines: string[],
-  calendar?: ReturnType<typeof calendarCard>,
+  inWords?: ReturnType<typeof calendarCard>,
 ): WordedText {
   // The question can cut its actions short, so each is whole or counted here.
   const scope = fittingLines(scopeLines, MAX_APPROVAL_DETAIL_LENGTH);
@@ -596,8 +598,8 @@ function approvalDetail(
     );
     groups.push({ rows: byRank(rows) });
   } else {
-    top.push(...(calendar?.top ?? []));
-    groups.push({ rows: byRank([...(calendar?.rows ?? []), ...shown(calendar?.rest ?? args)]) });
+    top.push(...(inWords?.top ?? []));
+    groups.push({ rows: byRank([...(inWords?.rows ?? []), ...shown(inWords?.rest ?? args)]) });
   }
   const left = scopeLines.length - scope.length;
   return cleanWords(cardText(top, groups, MAX_APPROVAL_DETAIL_LENGTH, left), (text) =>

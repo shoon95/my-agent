@@ -7,10 +7,12 @@ import {
   reduceThreadSnapshot,
   runThreadSubscription,
 } from "@rakazo/core";
+import { temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import { Button, Spinner, toast } from "@rakazo/ui-web";
 import { X } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
+import { ErrorNotice } from "../../../components/ErrorNotice";
 import { prependThreadMessagePage } from "../../../lib/query/thread-events";
 import { errorText } from "../../../lib/query/user-error";
 import { Transcript } from "../chat/transcript";
@@ -19,11 +21,14 @@ import { useTranscriptView } from "../chat/use-transcript-view";
 import { ChatComposerArea } from "../composer/chat-composer-area";
 import { useComposerActions } from "../composer/use-composer-actions";
 import { PanelHeader } from "../panel-header";
-import { showTemporaryChat } from "./ended-temporary-chats";
+import { checkTemporaryChat } from "./ended-temporary-chats";
 import { SideChatPrivacy } from "./temporary-chat";
+import { useTemporaryChat } from "./use-temporary-chat";
 
 export type SideChatProps = {
   sideThreadId: string;
+  /** 본 대화의 줄로 연 임시 대화. 대화를 읽기 전에도, 이미 끝나 읽을 수 없어도 안다. */
+  temporaryUntil?: string;
   onSaved: () => void;
   composerOptions: Parameters<typeof useComposerActions>[0];
   composerProps: ComponentProps<typeof ChatComposerArea>;
@@ -33,6 +38,7 @@ export type SideChatProps = {
 export function SideChatPanel({
   bot,
   sideThreadId,
+  temporaryUntil,
   onSaved,
   composerOptions,
   composerProps,
@@ -45,6 +51,9 @@ export function SideChatPanel({
   const { snapshot, snapshotRef, commitSnapshot } = thread;
   const target = { botId: bot.id, sideThreadId };
   const [loadingOlder, setLoadingOlder] = useState(false);
+  /** 읽기를 몇 번째 시작했는지. 서버가 거절해 멈추면 `stopped`가 같은 수가 된다. */
+  const [attempt, setAttempt] = useState(1);
+  const [stopped, setStopped] = useState(0);
   const [jump, setJump] = useState<{ messageId: string; nonce: number } | null>(null);
   const refresh = async () => {
     const next = await rpc.threads.get(target);
@@ -75,16 +84,19 @@ export function SideChatPanel({
             toast.error(errorText(error, t`Couldn’t load the side chat.`)),
           );
       },
-    }).catch((error) => {
-      if (!abort.signal.aborted) toast.error(errorText(error, t`Couldn’t load the side chat.`));
-    });
+    })
+      .catch((error) => {
+        if (!abort.signal.aborted) toast.error(errorText(error, t`Couldn’t load the side chat.`));
+      })
+      // 서버가 이 대화를 더 주지 않는다. 끝난 임시 대화가 아니면 다시 읽을 수 있게 한다.
+      .then(async () => {
+        if (!abort.signal.aborted) await checkTemporaryChat(sideThreadId);
+        if (!abort.signal.aborted) setStopped(attempt);
+      });
     return () => abort.abort();
-  }, [sideThreadId, rpc]);
-  const temporary = Boolean(snapshot?.temporaryUntil);
-  useEffect(
-    () => (temporary ? showTemporaryChat({ rpc, target }) : undefined),
-    [temporary, sideThreadId, rpc],
-  );
+  }, [sideThreadId, rpc, attempt]);
+  const until = snapshot?.temporaryUntil ?? temporaryUntil;
+  const temporary = Boolean(until);
   const view = useTranscriptView({
     snapshot,
     inGroup: false,
@@ -103,6 +115,15 @@ export function SideChatPanel({
     refreshThreadRef,
     updateSnapshot: thread.updateSnapshot,
     clearReadBoundary: () => {},
+  });
+  const { ended, remove, notice } = useTemporaryChat({
+    rpc,
+    target,
+    temporary,
+    until,
+    quotes: composer.replyQuotes,
+    onClose,
+    onDeleted: onSaved,
   });
 
   async function older(until?: string) {
@@ -127,13 +148,22 @@ export function SideChatPanel({
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader>
         <span className="text-body text-muted-foreground">
-          <Trans>Side chat</Trans>
+          {temporary ? temporaryChatTitle() : <Trans>Side chat</Trans>}
         </span>
-        <Button variant="floating" size="icon-lg" aria-label={t`Close side chat`} onClick={onClose}>
-          <X className="size-4.5" />
-        </Button>
+        <div className="flex items-center gap-1">
+          {remove}
+          <Button
+            variant="floating"
+            size="icon-lg"
+            aria-label={t`Close side chat`}
+            onClick={onClose}
+          >
+            <X className="size-4.5" />
+          </Button>
+        </div>
       </PanelHeader>
-      {snapshot ? (
+      {ended}
+      {snapshot && !ended ? (
         <SideChatPrivacy temporary={temporary}>
           <Transcript
             {...transcriptProps}
@@ -166,11 +196,13 @@ export function SideChatPanel({
           <ChatComposerArea
             {...composerProps}
             startSideChat={undefined}
+            notice={notice}
             composer={{
               ...composer,
               sendMessage: async (...args) => {
                 const sent = await composer.sendMessage(...args);
                 if (sent && !snapshot.messages.length) onSaved();
+                if (!sent) void checkTemporaryChat(sideThreadId);
                 return sent;
               },
             }}
@@ -181,6 +213,12 @@ export function SideChatPanel({
             modelPicker={null}
           />
         </SideChatPrivacy>
+      ) : ended ? null : stopped === attempt ? (
+        <ErrorNotice error={{ message: t`Couldn’t load the side chat.`, helpUrl: undefined }}>
+          <Button variant="outline" size="sm" onClick={() => setAttempt(attempt + 1)}>
+            <Trans>Retry</Trans>
+          </Button>
+        </ErrorNotice>
       ) : (
         <Spinner />
       )}

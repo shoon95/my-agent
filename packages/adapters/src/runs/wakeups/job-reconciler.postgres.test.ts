@@ -1,9 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { BackgroundJob, JobPublisher } from "@rakazo/adapter-kit";
 import { routineWakeupJob } from "@rakazo/adapter-kit";
-import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
+import {
+  asSystem,
+  clearThread,
+  createDb,
+  provisionMessagingIdentity,
+  runAsSystem,
+} from "@rakazo/db";
 import { Pool } from "pg";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { cliSessionSweeper } from "../../cli-models/runtime.js";
+import { CLAUDE_CODE_PROVIDER_ID } from "../../providers/cli-model/claude-code/provider-id.js";
+import { saveSession, workingFolder } from "../../providers/cli-model/claude-code/sessions.js";
 import { createRunReconciler } from "../assembly/run-runtime.js";
 import { createJobReconciler, createPostgresReconciliationLeadership } from "./job-reconciler.js";
 import { GraphileJobPublisher } from "./wakeup.js";
@@ -141,6 +153,59 @@ describePostgres("temporary chats in the periodic pass (PostgreSQL contract)", (
       const left = await system.thread.findMany({ where: { id: { in: [expired.id, plain.id] } } });
       expect(left.map(({ id }) => id)).toEqual([plain.id]);
     } finally {
+      await jobs.close();
+      await db.prisma.$disconnect();
+      await db.pool.end();
+    }
+  });
+});
+
+describePostgres("a model CLI's saved sessions in the periodic pass (PostgreSQL contract)", () => {
+  it("removes a chat's session once the chat is cleared, and keeps another chat's", async () => {
+    const db = createDb(databaseUrl!);
+    const system = asSystem(db.prisma);
+    const jobs = new GraphileJobPublisher(db.pool);
+    const configDir = mkdtempSync(join(tmpdir(), "rakazo-cli-sessions-"));
+    vi.stubEnv("CLAUDE_CONFIG_DIR", configDir);
+    const folder = join(configDir, "projects", "rakazo");
+    mkdirSync(folder, { recursive: true });
+    const chatWithSession = async () => {
+      const chat = await provisionMessagingIdentity(system, {
+        provider: "test",
+        address: randomUUID(),
+      });
+      const { threadId } = chat;
+      const thread = await system.thread.findUniqueOrThrow({ where: { id: threadId } });
+      writeFileSync(join(folder, `${threadId}.jsonl`), "{}");
+      saveSession(threadId, {
+        id: threadId,
+        chat: { threadId, generation: thread.historyCompactionGeneration },
+        resumeAt: "entry",
+        configDir,
+        cwd: workingFolder(),
+        savedAt: Date.now(),
+      });
+      return chat;
+    };
+    try {
+      const [cleared, kept] = [await chatWithSession(), await chatWithSession()];
+      const env = { deploymentModelConfigured: true, defaultProvider: CLAUDE_CODE_PROVIDER_ID };
+      const deps = { prisma: db.prisma, jobs, cloudAgent: null, paymentWallet: null };
+      const reconciler = createRunReconciler(
+        { ...deps, events: { notify: async () => undefined } } as never,
+        { reconcileCliSessions: cliSessionSweeper(env, db.prisma) },
+      );
+      const pass = () => runAsSystem("reconcile jobs", () => reconciler.reconcileOnce());
+      await pass();
+      expect(readdirSync(folder)).toHaveLength(2);
+
+      await clearThread(system, cleared);
+      await pass();
+      await reconciler.stop();
+      await vi.waitFor(() => expect(readdirSync(folder)).toEqual([`${kept.threadId}.jsonl`]));
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(configDir, { recursive: true, force: true });
       await jobs.close();
       await db.prisma.$disconnect();
       await db.pool.end();

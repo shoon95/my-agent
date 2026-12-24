@@ -129,8 +129,10 @@ msgstr "{0, plural, one {# безплатний місяць отримано} f
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {# безплатний місяць} few {# безплатні місяці} many {# безплатних місяців} other {# безплатного місяця}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# година} few {# години} many {# годин} other {# години}}"
 
@@ -155,6 +157,11 @@ msgstr "{0, plural, one {# хвилина} few {# хвилини} many {# хви
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {ще #} few {ще #} many {ще #} other {ще #}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, one {# секунда} few {# секунди} many {# секунд} other {# секунди}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -6287,6 +6294,7 @@ msgstr "Не вдалося відхилити цього бота"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Не вдалося вилучити"
@@ -7643,6 +7651,7 @@ msgstr "Типовий обсяг"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7846,10 +7855,10 @@ msgid "deleted"
 msgstr "видалено"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "Видалено"
 
@@ -7868,7 +7877,7 @@ msgstr "Видалено бота"
 msgid "Deleted routine \"{name}\""
 msgstr "Видалено рутину «{name}»"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "Видалення цього чату неможливо скасувати. Те, що було надіслано моделі бота та вебсервісам, може залишитися там за їхніми власними правилами. Резервна копія сервера зберігає чат, доки цю копію не буде видалено. Дані про використання та назви використаних інструментів зберігаються без вмісту чату."
 
@@ -9030,6 +9039,10 @@ msgstr "Поля для порівняння (необов'язково)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "Файл"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "До тимчасового чату не можна додавати файли."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -10407,6 +10420,7 @@ msgstr "Тип"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "Мітка"
 
@@ -13039,6 +13053,10 @@ msgstr "Відкрити системні налаштування"
 msgid "Open tasks"
 msgstr "Відкриті завдання"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "Відкрити список будильників на вашому телефоні?"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "Відкрийте поле введення чату, перш ніж оформлювати замовлення."
@@ -13051,6 +13069,10 @@ msgstr "Відкрийте основний чат, щоб надіслати п
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "Відкрийте посилання для налаштування зі свого сервера."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "Відкрити список таймерів на вашому телефоні?"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14859,6 +14881,10 @@ msgstr "Змінити порядок"
 msgid "Repeated in the file"
 msgstr "Повторюється у файлі"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "Повторення"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -15204,6 +15230,7 @@ msgstr "Відновити у вибраний день"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "Повторити"
 
@@ -16244,6 +16271,11 @@ msgstr "Сеанс збережено"
 msgid "Set"
 msgstr "Задати"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "Поставити на вашому телефоні будильник на {0}?"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "Задано цим простором"
@@ -17218,6 +17250,11 @@ msgstr "Почати"
 msgid "Start {trialDays}-day free trial"
 msgstr "Почати {trialDays}-денний безплатний пробний період"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "Запустити на вашому телефоні таймер ({0})?"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "Почати безплатний пробний період"
@@ -17710,8 +17747,8 @@ msgid "Template"
 msgstr "Шаблон"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Тимчасовий чат"
 
@@ -17801,6 +17838,10 @@ msgstr "Цей сервер не пропонує такого голосу, т�
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "Бот може користуватися файлом, але не бачитиме зображення."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "Бот не може змінювати або видаляти будильники й таймери. Це можете зробити ви в застосунку годинника."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."
@@ -18179,11 +18220,11 @@ msgstr "Це неможливо скасувати."
 msgid "This cannot be undone."
 msgstr "Це неможливо скасувати."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "Цей чат не додається до пам'яті. Його буде видалено через 24 години після відкриття."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Цей чат видалено або він більше недоступний."
 
@@ -19113,8 +19154,8 @@ msgid "Unsupported file type: {0}"
 msgstr "Непідтримуваний тип файлу: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "до {end}"
 

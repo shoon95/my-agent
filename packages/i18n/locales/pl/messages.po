@@ -134,8 +134,10 @@ msgstr "{0, plural, one {Przyznano # bezpłatny miesiąc} few {Przyznano # bezp�
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {# bezpłatny miesiąc} few {# bezpłatne miesiące} many {# bezpłatnych miesięcy} other {# bezpłatnego miesiąca}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# godzinę} few {# godziny} many {# godzin} other {# godziny}}"
 
@@ -160,6 +162,11 @@ msgstr "{0, plural, one {# minutę} few {# minuty} many {# minut} other {# minut
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {Jeszcze #} few {Jeszcze #} many {Jeszcze #} other {Jeszcze #}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, one {# sekundę} few {# sekundy} many {# sekund} other {# sekundy}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -6292,6 +6299,7 @@ msgstr "Nie udało się odrzucić tego bota"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "Nie udało się usunąć"
@@ -7648,6 +7656,7 @@ msgstr "Domyślny zakres"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7851,10 +7860,10 @@ msgid "deleted"
 msgstr "usunięto"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "Usunięto"
 
@@ -7873,7 +7882,7 @@ msgstr "Usunięty bot"
 msgid "Deleted routine \"{name}\""
 msgstr "Usunięto rutynę \"{name}\""
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "Usunięcia tego czatu nie można cofnąć. To, co wysłano do modelu bota i do usług internetowych, może tam pozostać zgodnie z ich zasadami. Kopia zapasowa serwera zachowuje czat do czasu usunięcia tej kopii. Dane o użyciu i nazwy użytych narzędzi są zachowywane bez treści czatu."
 
@@ -9035,6 +9044,10 @@ msgstr "Pola do porównania (opcjonalnie)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "Plik"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "Do czatu tymczasowego nie można dodawać plików."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -10412,6 +10425,7 @@ msgstr "Rodzaj"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "Etykieta"
 
@@ -13044,6 +13058,10 @@ msgstr "Otwórz Ustawienia systemowe"
 msgid "Open tasks"
 msgstr "Otwarte zadania"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "Otworzyć listę alarmów na twoim telefonie?"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "Otwórz edytor czatu przed przejściem do kasy."
@@ -13056,6 +13074,10 @@ msgstr "Otwórz główny czat, aby wysłać do grupy lub uruchomić rutynę."
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "Otwórz link konfiguracyjny ze swojego serwera."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "Otworzyć listę minutników na twoim telefonie?"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14864,6 +14886,10 @@ msgstr "Zmień kolejność"
 msgid "Repeated in the file"
 msgstr "Powtórzone w pliku"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "Powtarzanie"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -15209,6 +15235,7 @@ msgstr "Wznów w wybranym dniu"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "Ponów"
 
@@ -16249,6 +16276,11 @@ msgstr "Sesja zapisana"
 msgid "Set"
 msgstr "Ustaw"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "Ustawić na twoim telefonie alarm na {0}?"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "Ustawione przez tę przestrzeń"
@@ -17223,6 +17255,11 @@ msgstr "Rozpocznij"
 msgid "Start {trialDays}-day free trial"
 msgstr "Rozpocznij bezpłatny okres próbny na {trialDays} dni"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "Uruchomić na twoim telefonie minutnik na {0}?"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "Rozpocznij bezpłatny okres próbny"
@@ -17715,8 +17752,8 @@ msgid "Template"
 msgstr "Szablon"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Czat tymczasowy"
 
@@ -17806,6 +17843,10 @@ msgstr "Ten głos nie jest dostępny na tym serwerze, więc zamiast niego użyto
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "Bot może użyć pliku, ale nie zobaczy obrazu."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "Bot nie może zmieniać ani usuwać alarmów i minutników. Możesz to zrobić w aplikacji zegara."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."
@@ -18184,11 +18225,11 @@ msgstr "Tej operacji nie można cofnąć."
 msgid "This cannot be undone."
 msgstr "Tej operacji nie można cofnąć."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "Ten czat nie trafia do pamięci. Zostanie usunięty 24 godziny po otwarciu."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "Ten czat został usunięty lub nie jest już dostępny."
 
@@ -19118,8 +19159,8 @@ msgid "Unsupported file type: {0}"
 msgstr "Nieobsługiwany typ pliku: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "do {end}"
 

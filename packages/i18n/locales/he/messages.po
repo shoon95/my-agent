@@ -134,8 +134,10 @@ msgstr "{0, plural, one {הרווחת חודש חינם אחד} other {הרוו�
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {חודש חינם אחד} two {# חודשים חינם} other {# חודשים חינם}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {שעה אחת} two {שעתיים} other {# שעות}}"
 
@@ -160,6 +162,11 @@ msgstr "{0, plural, one {דקה אחת} two {# דקות} other {# דקות}}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {עוד אחד} two {עוד #} other {עוד #}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, one {שנייה אחת} two {# שניות} other {# שניות}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -6292,6 +6299,7 @@ msgstr "לא ניתן לדחות את הבוט הזה"
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 #: apps/web/src/lib/auth/user-devices.ts
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/space/ScratchpadSection.tsx
 msgid "Could not remove"
 msgstr "לא ניתן להסיר"
@@ -7648,6 +7656,7 @@ msgstr "היקף ברירת מחדל"
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 #: apps/web/src/pages/shell/meetings/in-person-meeting.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat.tsx
 #: apps/web/src/pages/shell/sidebar/archived-chats.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -7851,10 +7860,10 @@ msgid "deleted"
 msgstr "נמחק"
 
 #: apps/mobile/lib/pages/page-card.tsx
-#: apps/mobile/lib/thread/side-chat-end.ts
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleted"
 msgstr "נמחק"
 
@@ -7873,7 +7882,7 @@ msgstr "בוט שנמחק"
 msgid "Deleted routine \"{name}\""
 msgstr "הרוטינה \"{name}\" נמחקה"
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said."
 msgstr "אי אפשר לבטל את מחיקת הצ׳אט הזה. מה שנשלח למודל של הבוט ולשירותי אינטרנט עשוי להישמר שם לפי הכללים שלהם. גיבוי של השרת שומר את הצ׳אט עד שהגיבוי נמחק. נתוני השימוש ושמות הכלים שהופעלו נשמרים בלי תוכן הצ׳אט."
 
@@ -9035,6 +9044,10 @@ msgstr "שדות להשוואה (אופציונלי)"
 #: packages/i18n/src/search.ts
 msgid "File"
 msgstr "קובץ"
+
+#: apps/web/src/pages/shell/composer/chat-composer-area.tsx
+msgid "Files can't be added to a temporary chat."
+msgstr "אי אפשר להוסיף קבצים לצ׳אט זמני."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 msgid "Files or folders on the computer"
@@ -10412,6 +10425,7 @@ msgstr "סוג"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "תווית"
 
@@ -13044,6 +13058,10 @@ msgstr "פתיחת הגדרות המערכת"
 msgid "Open tasks"
 msgstr "משימות פתוחות"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "לפתוח את רשימת השעונים המעוררים בטלפון שלך?"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "יש לפתוח את תיבת הכתיבה של הצ'אט לפני המעבר לתשלום."
@@ -13056,6 +13074,10 @@ msgstr "יש לפתוח את הצ׳אט הראשי כדי לשלוח לקבוצ�
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "יש לפתוח את קישור ההגדרה מהשרת שלך."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "לפתוח את רשימת הטיימרים בטלפון שלך?"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14864,6 +14886,10 @@ msgstr "שינוי סדר"
 msgid "Repeated in the file"
 msgstr "מופיע שוב בקובץ"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "חזרה"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -15209,6 +15235,7 @@ msgstr "חידוש בתאריך"
 #: apps/web/src/pages/settings/SpaceBrowserSetting.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: apps/web/src/pages/shell/side-chat/side-chat-panel.tsx
 msgid "Retry"
 msgstr "לנסות שוב"
 
@@ -16249,6 +16276,11 @@ msgstr "הסשן נשמר"
 msgid "Set"
 msgstr "הגדרה"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "להגדיר בטלפון שלך שעון מעורר לשעה {0}?"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "נקבע על ידי המרחב הזה"
@@ -17223,6 +17255,11 @@ msgstr "הפעלה"
 msgid "Start {trialDays}-day free trial"
 msgstr "התחלת תקופת ניסיון חינם של {trialDays} ימים"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "להפעיל בטלפון שלך טיימר של {0}?"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "התחלת תקופת ניסיון חינם"
@@ -17715,8 +17752,8 @@ msgid "Template"
 msgstr "תבנית"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/shell/composer/composer-mentions.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "צ׳אט זמני"
 
@@ -17806,6 +17843,10 @@ msgstr "השרת הזה לא מציע את הקול הזה, לכן נעשה שי
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "הבוט יוכל להשתמש בקובץ, אבל לא יראה את התמונה."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "הבוט לא יכול לשנות או למחוק שעונים מעוררים וטיימרים. אפשר לעשות זאת באפליקציית השעון."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."
@@ -18184,11 +18225,11 @@ msgstr "לא ניתן לבטל פעולה זו."
 msgid "This cannot be undone."
 msgstr "לא ניתן לבטל פעולה זו."
 
-#: apps/mobile/components/thread/temporary-chat.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat isn't added to memory. It is deleted 24 hours after it was opened."
 msgstr "הצ׳אט הזה לא נוסף לזיכרון. הוא נמחק 24 שעות אחרי שנפתח."
 
-#: apps/mobile/lib/thread/side-chat-end.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "This chat was deleted or is no longer available."
 msgstr "הצ׳אט הזה נמחק או כבר לא זמין."
 
@@ -19118,8 +19159,8 @@ msgid "Unsupported file type: {0}"
 msgstr "סוג קובץ לא נתמך: {0}"
 
 #: apps/mobile/lib/routines/routine.ts
-#: apps/mobile/lib/thread/temporary-chat-label.ts
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "until {end}"
 msgstr "עד {end}"
 

@@ -69,6 +69,17 @@ export const CARD_PHRASES = {
   meetingLength: "Meeting length",
   minutes: "{0} minutes",
   shownHours: "Days and hours you show them",
+  // The phone's own time, such as `07:00`, and the parts of a length, such as `1 hour 30 minutes`.
+  setAlarm: "Set an alarm for {0} on your phone?",
+  startTimer: "Start a timer for {0} on your phone?",
+  openAlarms: "Open the alarm list on your phone?",
+  openTimers: "Open the timer list on your phone?",
+  // A day as in `oneDay`, on the phone's own calendar, then days as in `weekHours`.
+  phoneDay: "{0}",
+  repeats: "Repeats",
+  weekdays: "{0}",
+  label: "Label",
+  clockApp: "The bot can't change or delete alarms and timers. You can do that in the clock app.",
   // The words of the bot settings screens, which show and undo the same changes.
   changeSettings: "Change {0}’s settings?",
   seenByBots: "How other bots see it",

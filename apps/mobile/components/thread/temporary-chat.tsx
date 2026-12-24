@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { temporaryChatDeletionNotice, temporaryChatNotice } from "@rakazo/i18n/temporary-chat";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
@@ -40,7 +41,7 @@ export function useDeleteTemporaryChat() {
   const ask = (title: string, id: string, deleted?: () => unknown) =>
     Alert.alert(
       title,
-      t`Deleting this chat can't be undone. What was sent to the bot's model and to web services may stay there under their own rules. A server backup keeps the chat until that backup is deleted. Usage and the names of the tools used are kept without what was said.`,
+      temporaryChatDeletionNotice(),
       cancelOr({
         text: t`Delete`,
         style: "destructive",
@@ -82,7 +83,7 @@ export function useTemporaryChat(id: string | undefined) {
         }}
       >
         <Text style={{ flexShrink: 1, color: tokens.mutedForeground, ...typeScale.footnote }}>
-          {t`This chat isn't added to memory. It is deleted 24 hours after it was opened.`}
+          {temporaryChatNotice()}
         </Text>
         <NativeSymbol
           ios="info.circle"
