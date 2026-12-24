@@ -8398,6 +8398,10 @@ msgstr "Dessiner"
 msgid "Driver’s license number"
 msgstr "Numéro de permis de conduire"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Itinéraire en voiture"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13199,8 +13203,8 @@ msgid "Opening recording…"
 msgstr "Ouverture de l’enregistrement…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "S'ouvre avec votre empreinte, votre visage ou le verrouillage de l'écran, et masque l'app dans les apps récentes. S'applique uniquement à ce téléphone. Les notifications affichent toujours le texte des messages."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "S'ouvre avec votre empreinte, votre visage ou le verrouillage de l'écran, et masque l'app dans les apps récentes. S'applique uniquement à ce téléphone."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14196,6 +14200,10 @@ msgstr "Annuaire MCP public"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Les serveurs publics nécessitent https://. HTTP ne fonctionne que sur votre réseau local."
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Itinéraire en transports en commun"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16733,6 +16741,10 @@ msgstr "Afficher les bots"
 msgid "Show chats"
 msgstr "Afficher les discussions"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Afficher le contenu dans les notifications"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Afficher dans la barre des menus"
@@ -17161,6 +17173,10 @@ msgstr "En attente"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Certains identifiants ont peut-être été enregistrés. Réimporter le fichier les ignore."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Certaines notifications, comme celles configurées par une ancienne version de cette app, peuvent encore les afficher."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17433,6 +17449,10 @@ msgstr "Démarrer une discussion vocale"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Démarrer votre abonnement maintenant ?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Départ : {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -19987,6 +20007,10 @@ msgstr "En attente…"
 msgid "Wake"
 msgstr "Réveiller"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Itinéraire à pied"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20165,6 +20189,10 @@ msgstr "Lorsque cette option est activée, l’audio reste sur ce Mac. Votre fou
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Quand le bot a terminé ou attend une réponse"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Si cette option est désactivée, les noms et les messages restent masqués. Les appels entrants indiquent toujours qui appelle."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

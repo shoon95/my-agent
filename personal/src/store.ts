@@ -16,6 +16,7 @@ import {
   validateBrief,
 } from "./continuity";
 import { noticeSchema } from "./notices";
+import { toldThisMorning } from "./morning";
 import { planSchema, saveBrief } from "./planner";
 import { wake } from "./settings";
 import { DatabaseSync } from "node:sqlite";
@@ -180,6 +181,7 @@ export class Store {
       );
       if (
         !summary ||
+        toldThisMorning(this, today + summary) ||
         this.one("SELECT 1 FROM messages WHERE source=?", today + summary)
       )
         return false;

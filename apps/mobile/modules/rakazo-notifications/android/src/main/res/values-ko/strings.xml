@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">방해 금지 시간이 끝났어요</string>
   <string name="rakazo_quiet_chats">그동안 새 소식이 온 대화가 %1$d개 있어요.</string>
+
+  <string name="rakazo_hidden_message">새 메시지</string>
+  <string name="rakazo_hidden_open">앱을 열어 확인하세요.</string>
 </resources>

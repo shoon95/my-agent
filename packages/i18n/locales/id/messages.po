@@ -8392,6 +8392,10 @@ msgstr "Gambar"
 msgid "Driver’s license number"
 msgstr "Nomor SIM"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Petunjuk arah dengan mobil"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13193,8 +13197,8 @@ msgid "Opening recording…"
 msgstr "Membuka rekaman…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini. Notifikasi tetap menampilkan teks pesan."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14190,6 +14194,10 @@ msgstr "Direktori MCP publik"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Server publik memerlukan https://. HTTP hanya berfungsi di jaringan lokal Anda."
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Petunjuk arah dengan angkutan umum"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16727,6 +16735,10 @@ msgstr "Tampilkan bot"
 msgid "Show chats"
 msgstr "Tampilkan obrolan"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Tampilkan isi di notifikasi"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Tampilkan di bilah menu"
@@ -17155,6 +17167,10 @@ msgstr "Ditunda"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Beberapa info masuk mungkin sudah tersimpan. Mengimpor file lagi akan melewatinya."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Beberapa notifikasi, misalnya yang diatur oleh versi lama aplikasi ini, mungkin masih menampilkannya."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17427,6 +17443,10 @@ msgstr "Mulai obrolan suara"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Mulai paket Anda sekarang?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Titik awal: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -19981,6 +20001,10 @@ msgstr "Menunggu…"
 msgid "Wake"
 msgstr "Bangunkan"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Petunjuk arah berjalan kaki"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20159,6 +20183,10 @@ msgstr "Jika diaktifkan, audio tetap berada di Mac ini. Penyedia suara Anda mene
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Saat selesai atau memerlukan masukan"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Jika dimatikan, nama dan pesan disembunyikan. Panggilan masuk tetap menampilkan siapa yang menelepon."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

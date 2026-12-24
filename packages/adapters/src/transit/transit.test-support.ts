@@ -84,6 +84,10 @@ export async function runTools(
     bot: { findUniqueOrThrow: async () => bot },
     thread: { findUniqueOrThrow: async () => thread },
     task: { findUniqueOrThrow: async () => ({ id: "task-1", prompt: "언제 와?" }) },
+    externalEffect: {
+      create: async ({ data }: { data: object }) => ({ id: "effect-1", ...data }),
+      updateMany: async () => ({ count: 1 }),
+    },
     space: { findUniqueOrThrow: async () => ({ organization: {} }) },
     spaceMember: { findUnique: async () => ({ id: "member-1" }) },
     deploymentSettings: {

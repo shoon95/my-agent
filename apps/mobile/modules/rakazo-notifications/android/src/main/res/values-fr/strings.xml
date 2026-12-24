@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">Les heures calmes sont terminées</string>
   <string name="rakazo_quiet_chats">Discussions avec du nouveau : %1$d</string>
+
+  <string name="rakazo_hidden_message">Nouveau message</string>
+  <string name="rakazo_hidden_open">Ouvrez l’app pour voir le contenu.</string>
 </resources>

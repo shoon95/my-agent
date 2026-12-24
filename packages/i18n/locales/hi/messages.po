@@ -8398,6 +8398,10 @@ msgstr "ड्रॉ करें"
 msgid "Driver’s license number"
 msgstr "ड्राइविंग लाइसेंस नंबर"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "कार से रास्ता"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13199,8 +13203,8 @@ msgid "Opening recording…"
 msgstr "रिकॉर्डिंग खुल रही है…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "आपके फ़िंगरप्रिंट, चेहरे या स्क्रीन लॉक से खुलता है और हाल के ऐप्स में ऐप को छिपाता है। सिर्फ़ इस फ़ोन पर लागू होता है। सूचनाओं में संदेश का टेक्स्ट फिर भी दिखता है।"
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "आपके फ़िंगरप्रिंट, चेहरे या स्क्रीन लॉक से खुलता है और हाल के ऐप्स में ऐप को छिपाता है। सिर्फ़ इस फ़ोन पर लागू होता है।"
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14196,6 +14200,10 @@ msgstr "सार्वजनिक MCP डायरेक्टरी"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "सार्वजनिक सर्वर के लिए https:// ज़रूरी है। HTTP केवल आपके स्थानीय नेटवर्क पर काम करता है।"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "सार्वजनिक परिवहन से रास्ता"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16733,6 +16741,10 @@ msgstr "बॉट दिखाएँ"
 msgid "Show chats"
 msgstr "चैट दिखाएँ"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "सूचनाओं में सामग्री दिखाएँ"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "मेन्यू बार में दिखाएँ"
@@ -17161,6 +17173,10 @@ msgstr "स्नूज़ किए गए"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "कुछ लॉगिन शायद सहेजे जा चुके हैं। फ़ाइल फिर से इम्पोर्ट करने पर वे छोड़ दिए जाते हैं।"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "कुछ सूचनाएँ, जैसे इस ऐप के पुराने संस्करण से सेट की गई, इन्हें अब भी दिखा सकती हैं।"
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17433,6 +17449,10 @@ msgstr "आवाज़ चैट शुरू करें"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "अपना प्लान अभी शुरू करें?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "शुरुआत: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -19987,6 +20007,10 @@ msgstr "प्रतीक्षा…"
 msgid "Wake"
 msgstr "जगाएँ"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "पैदल रास्ता"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20165,6 +20189,10 @@ msgstr "चालू होने पर ऑडियो इसी Mac पर �
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "जब काम पूरा हो या आपकी जानकारी चाहिए"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "बंद करने पर नाम और संदेश छिपे रहते हैं। इनकमिंग कॉल में फिर भी दिखता है कि कौन कॉल कर रहा है।"
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

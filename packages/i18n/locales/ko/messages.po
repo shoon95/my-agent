@@ -8408,6 +8408,10 @@ msgstr "그리기"
 msgid "Driver’s license number"
 msgstr "운전면허 번호"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "자동차 길찾기"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13216,8 +13220,8 @@ msgid "Opening recording…"
 msgstr "녹음 여는 중…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "지문, 얼굴이나 화면 잠금으로 열어요. 최근 앱 화면에서도 내용을 가려요. 이 폰에만 적용돼요. 알림에는 메시지 내용이 그대로 보여요."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "지문, 얼굴이나 화면 잠금으로 열어요. 최근 앱 화면에서도 내용을 가려요. 이 폰에만 적용돼요."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14214,6 +14218,10 @@ msgstr "공개 MCP 디렉터리"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "공개 서버에는 https://가 필요합니다. HTTP는 로컬 네트워크에서만 작동합니다."
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "대중교통 길찾기"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16752,6 +16760,10 @@ msgstr "봇 표시"
 msgid "Show chats"
 msgstr "채팅 보기"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "알림에 내용 보이기"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "메뉴 막대에 표시"
@@ -17182,6 +17194,10 @@ msgstr "스누즈됨"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "일부 로그인 정보가 저장되었을 수 있습니다. 파일을 다시 가져오면 해당 항목은 건너뜁니다."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "이전 버전 앱에서 설정된 알림처럼, 일부 알림에는 이름과 메시지가 계속 보일 수 있어요."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17454,6 +17470,10 @@ msgstr "음성 채팅 시작"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "지금 요금제를 시작할까요?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "출발: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -20010,6 +20030,10 @@ msgstr "기다리는 중…"
 msgid "Wake"
 msgstr "깨우기"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "걸어서 길찾기"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20188,6 +20212,10 @@ msgstr "사용하면 오디오는 이 Mac에만 남습니다. 음성 서비스�
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "작업을 완료하거나 입력이 필요할 때"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "끄면 이름과 메시지를 가려요. 걸려 온 전화에는 누구인지 그대로 보여요."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

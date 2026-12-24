@@ -8398,6 +8398,10 @@ msgstr "Tekenen"
 msgid "Driver’s license number"
 msgstr "Rijbewijsnummer"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Route met de auto"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13199,8 +13203,8 @@ msgid "Opening recording…"
 msgstr "Opname openen…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Opent met je vingerafdruk, gezicht of schermvergrendeling en verbergt de app bij recente apps. Geldt alleen voor deze telefoon. Meldingen tonen de berichttekst nog wel."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Opent met je vingerafdruk, gezicht of schermvergrendeling en verbergt de app bij recente apps. Geldt alleen voor deze telefoon."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14196,6 +14200,10 @@ msgstr "Openbare MCP-directory"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Openbare servers vereisen https://. HTTP werkt alleen op je lokale netwerk."
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Route met het openbaar vervoer"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16733,6 +16741,10 @@ msgstr "Bots tonen"
 msgid "Show chats"
 msgstr "Chats tonen"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Inhoud in meldingen tonen"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Tonen in de menubalk"
@@ -17161,6 +17173,10 @@ msgstr "Gesnoozed"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Sommige logins zijn mogelijk opgeslagen. Als je het bestand opnieuw importeert, worden ze overgeslagen."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Sommige meldingen, zoals die door een oudere versie van deze app zijn ingesteld, kunnen ze nog tonen."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17433,6 +17449,10 @@ msgstr "Stemchat starten"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Je abonnement nu starten?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Vertrekpunt: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -19987,6 +20007,10 @@ msgstr "Wachten…"
 msgid "Wake"
 msgstr "Wekken"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Looproute"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20165,6 +20189,10 @@ msgstr "Indien ingeschakeld blijft audio op deze Mac. Je stemprovider ontvangt t
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Wanneer de bot klaar is of invoer nodig heeft"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Als dit uit staat, blijven namen en berichten verborgen. Bij inkomende oproepen zie je nog wel wie er belt."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

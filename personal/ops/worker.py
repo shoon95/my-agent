@@ -280,6 +280,7 @@ def analyze(job, token, status):
         fields = {
             "note": {"type": "string"},
             "importantMail": {"type": "integer"},
+            "replyMails": {"type": "array", "items": {"type": "integer"}},
             "later": {"type": "string"},
             "minutes": {"type": "integer"},
             **{

@@ -8408,6 +8408,10 @@ msgstr "Draw"
 msgid "Driver’s license number"
 msgstr "Driver’s license number"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Driving directions"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13216,8 +13220,8 @@ msgid "Opening recording…"
 msgstr "Opening recording…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14214,6 +14218,10 @@ msgstr "Public MCP directory"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Public servers need https://. HTTP only works on your local network."
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Public transit directions"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16752,6 +16760,10 @@ msgstr "Show bots"
 msgid "Show chats"
 msgstr "Show chats"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Show content in notifications"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Show in the menu bar"
@@ -17182,6 +17194,10 @@ msgstr "Snoozed"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Some logins may have been saved. Importing the file again skips them."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Some notifications, such as ones set up by an older version of this app, can still show them."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17454,6 +17470,10 @@ msgstr "Start voice chat"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Start your plan now?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Start: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -20010,6 +20030,10 @@ msgstr "Waiting…"
 msgid "Wake"
 msgstr "Wake"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Walking directions"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20188,6 +20212,10 @@ msgstr "When enabled, audio stays on this Mac. Your voice provider receives text
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "When it finishes or needs input"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "When off, names and messages stay hidden. Incoming calls still show who is calling."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

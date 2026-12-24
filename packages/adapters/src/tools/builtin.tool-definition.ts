@@ -4,6 +4,7 @@ import { readUsageTool } from "../billing/read-usage.tool-definition.js";
 import { devSandboxToolDefinition } from "../computers/dev-sandboxes/dev-sandbox.tool-definition.js";
 import { connectCredentialProxyTool } from "../credential-proxy/credential-proxy.tool-definition.js";
 import { phoneAppUsageTool } from "../devices/tools/phone-app-usage.tool-definition.js";
+import { directionsTools } from "../directions/directions.tool-definition.js";
 import { macMessagesTools } from "../mac-messages/mac-messages.tool-definition.js";
 import { meetingTranscriptTool } from "../meetings/meeting-chat.tool-definition.js";
 import { teamChatTools } from "../messaging/team-chat/team-chat-tools.tool-definition.js";
@@ -66,6 +67,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   proactiveFrequencyTool,
   ...transitTools,
   ...weatherTools,
+  ...directionsTools,
   ...macAppTools,
   ...personalClockTools,
   ...fleetTools,

@@ -8398,6 +8398,10 @@ msgstr "Çiz"
 msgid "Driver’s license number"
 msgstr "Sürücü belgesi numarası"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Araba ile yol tarifi"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13199,8 +13203,8 @@ msgid "Opening recording…"
 msgstr "Kayıt açılıyor…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Parmak izin, yüzün veya ekran kilidinle açılır ve son uygulamalarda uygulamayı gizler. Yalnızca bu telefon için geçerlidir. Bildirimler mesaj metnini göstermeye devam eder."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Parmak izin, yüzün veya ekran kilidinle açılır ve son uygulamalarda uygulamayı gizler. Yalnızca bu telefon için geçerlidir."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14196,6 +14200,10 @@ msgstr "Herkese açık MCP dizini"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Herkese açık sunucular https:// gerektirir. HTTP yalnızca yerel ağında çalışır."
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Toplu taşıma ile yol tarifi"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16733,6 +16741,10 @@ msgstr "Botları göster"
 msgid "Show chats"
 msgstr "Sohbetleri göster"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Bildirimlerde içeriği göster"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Menü çubuğunda göster"
@@ -17161,6 +17173,10 @@ msgstr "Ertelenenler"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Bazı girişler kaydedilmiş olabilir. Dosyayı yeniden içe aktarırsan bunlar atlanır."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Bu uygulamanın eski bir sürümünün ayarladığı bildirimler gibi bazı bildirimler bunları göstermeye devam edebilir."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17433,6 +17449,10 @@ msgstr "Sesli sohbet başlat"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Planınız şimdi başlatılsın mı?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Başlangıç: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -19987,6 +20007,10 @@ msgstr "Bekleniyor…"
 msgid "Wake"
 msgstr "Uyandır"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Yürüyerek yol tarifi"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20165,6 +20189,10 @@ msgstr "Etkinleştirildiğinde ses bu Mac'te kalır. Ses sağlayıcın metni ve 
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Tamamladığında veya yanıt gerektiğinde"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Kapattığında adlar ve mesajlar gizli kalır. Gelen aramalarda kimin aradığı görünmeye devam eder."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

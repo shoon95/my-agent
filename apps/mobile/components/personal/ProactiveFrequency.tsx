@@ -8,7 +8,11 @@ import { personalServer } from "../../lib/settings/personal-server";
 import { SettingsGroup } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
 
-type Day = { enabled?: boolean; frequency?: { value: string; perDay: number } };
+type Day = {
+  enabled?: boolean;
+  frequency?: { value: string; perDay: number };
+  morning?: string;
+};
 const label = "먼저 말 걸기";
 const choices = [
   { key: "less", label: "적게" },
@@ -16,18 +20,23 @@ const choices = [
   { key: "more", label: "자주" },
 ];
 
-/** 비서가 먼저 말 거는 횟수. 개인 비서가 없거나 이 설정을 모르는 옛 서버면 보이지 않는다. */
-export function ProactiveFrequency() {
+/** 개인 비서의 오늘 자료와, 그 안의 설정 하나를 바꾸는 요청. 개인 비서가 없으면 묻지 않는다. */
+export function useDaySetting(label: string, action: string) {
   const generation = currentSessionGeneration();
   const read = accountQuery("personal-today", () => requestPersonal<Day>(generation, "today"));
   const { data } = useScreenQuery(read, { enabled: personalServer() });
   const save = useSave({
     target: ACCOUNT_SETTINGS,
-    save: (value: string) =>
-      requestPersonal<Day>(generation, "today", { action: "frequency", value }),
+    save: (value: string) => requestPersonal<Day>(generation, "today", { action, value }),
     onSaved: (day) => queryClient.setQueryData(read.queryKey, day),
     onFailed: () => Alert.alert(label, "바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요."),
   });
+  return { data, save };
+}
+
+/** 비서가 먼저 말 거는 횟수. 개인 비서가 없거나 이 설정을 모르는 옛 서버면 보이지 않는다. */
+export function ProactiveFrequency() {
+  const { data, save } = useDaySetting(label, "frequency");
   if (!data?.frequency) return null;
   const { value, perDay } = data.frequency;
   return (

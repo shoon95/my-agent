@@ -8398,6 +8398,10 @@ msgstr "رسم"
 msgid "Driver’s license number"
 msgstr "رقم رخصة القيادة"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "الاتجاهات بالسيارة"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -13199,8 +13203,8 @@ msgid "Opening recording…"
 msgstr "جارٍ فتح التسجيل…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "يُفتح التطبيق ببصمة إصبعك أو وجهك أو قفل الشاشة، ويُخفى محتواه في قائمة التطبيقات الأخيرة. ينطبق هذا على هذا الهاتف فقط. تظل الإشعارات تعرض نص الرسائل."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "يُفتح التطبيق ببصمة إصبعك أو وجهك أو قفل الشاشة، ويُخفى محتواه في قائمة التطبيقات الأخيرة. ينطبق هذا على هذا الهاتف فقط."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14196,6 +14200,10 @@ msgstr "دليل MCP العام"
 #: apps/mobile/lib/api/endpoint.ts
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "تحتاج الخوادم العامة إلى https://. لا يعمل HTTP إلا على شبكتك المحلية."
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "الاتجاهات بوسائل النقل العام"
 
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
@@ -16733,6 +16741,10 @@ msgstr "إظهار البوتات"
 msgid "Show chats"
 msgstr "إظهار المحادثات"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "إظهار المحتوى في الإشعارات"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "إظهار في شريط القوائم"
@@ -17161,6 +17173,10 @@ msgstr "مؤجل"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "ربما حُفظت بعض بيانات تسجيل الدخول. سيتخطاها استيراد الملف مرة أخرى."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "قد تستمر بعض الإشعارات في إظهارها، مثل تلك التي أعدّها إصدار أقدم من هذا التطبيق."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17433,6 +17449,10 @@ msgstr "بدء محادثة صوتية"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "بدء خطتك الآن؟"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "نقطة الانطلاق: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -19987,6 +20007,10 @@ msgstr "جارٍ الانتظار…"
 msgid "Wake"
 msgstr "إيقاظ"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "الاتجاهات سيرًا على الأقدام"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20165,6 +20189,10 @@ msgstr "عند التفعيل، يبقى الصوت على جهاز Mac هذا. 
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "عند الانتهاء أو الحاجة إلى إدخال"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "عند الإيقاف، تبقى الأسماء والرسائل مخفية. تظل المكالمات الواردة تُظهر هوية المتصل."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

@@ -592,6 +592,45 @@ it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 
   }
 });
 
+it("아침 브리핑은 오전 8시로 켜져 있고, 시각을 고르거나 끄면 바로 바꾼다", async () => {
+  let day: object = { enabled: true, morning: "8" };
+  personal.request.mockImplementation(async (_, __, action?: { value: string }) => {
+    if (action) day = { ...day, morning: action.value };
+    return day;
+  });
+  const show = async (next: object) => {
+    day = next;
+    act(() => root?.unmount());
+    queryClient.clear();
+    const shown = await renderAccount(General);
+    await act(flush);
+    return shown;
+  };
+  personal.server.mockReturnValue(true);
+  try {
+    const { screen, press } = await show(day);
+    const row = () => screen.querySelector('[aria-label="아침 브리핑"]')!;
+    const chosen = () => row().querySelector('[data-state="on"]')?.textContent;
+    expect(chosen()).toBe("오전 8시");
+    expect(row().parentElement!.parentElement!.textContent).toMatch(/구글 캘린더와 폰 달력/);
+    for (const choice of ["오전 11시", "끄기"]) {
+      await press(choice);
+      await act(flush);
+      expect(chosen()).toBe(choice);
+    }
+    expect(personal.request.mock.calls.flatMap(([, , action]) => action ?? [])).toEqual([
+      { action: "morning", value: "11" },
+      { action: "morning", value: "off" },
+    ]);
+    const paused = await show({ enabled: false, morning: "8" });
+    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*자동 제안/);
+    // 이 설정을 모르는 옛 서버에서는 보이지 않는다.
+    expect((await show({ enabled: true })).screen.textContent).not.toContain("아침 브리핑");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
 it("offers the choice of assistant only on a server that keeps one", async () => {
   const before = await renderAccount(General);
   expect(before.button("My assistant")).toBeUndefined();
