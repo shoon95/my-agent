@@ -23,8 +23,9 @@ export function webMapUrl(place: string): string {
  * 뒤에는 회의 암호를 적기도 해 어디에도 넘기지 않는다. 주소를 읽을 수 없으면 열 것이 없다.
  */
 export function placeTarget(place: string): { map: string } | { link: string } | null {
-  const [name = "", link = ""] = place.split(/(https?:\/\/\S*)/i);
+  const [name = "", link = ""] = place.split(/(https?:\S*)/i);
   if (name.trim()) return { map: name.trim() };
+  if (!/^https?:\/\//i.test(link)) return null;
   try {
     new URL(link);
     return { link };

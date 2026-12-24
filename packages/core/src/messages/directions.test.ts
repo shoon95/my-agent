@@ -69,6 +69,6 @@ it("장소는 웹 지도에서 이름만 찾고, 화상 회의 주소면 그 주
   expect(placeTarget("본관 3층 https://meet.example.test/a 암호 1234")).toEqual({
     map: "본관 3층",
   });
-  for (const place of ["https://meet.example.test:abc 암호 1234", "https:// 암호 1234"])
-    expect(placeTarget(place)).toBeNull();
+  for (const address of ["https://meet.example.test:abc", "https:/meet.example.test/a", "https:"])
+    expect(placeTarget(`${address} 암호 1234`)).toBeNull();
 });
