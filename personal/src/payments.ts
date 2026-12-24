@@ -1,3 +1,4 @@
+import { eraseFromCards, paymentTitle } from "./card-only";
 import { Problem } from "./domain";
 import { noticed, today } from "./frequency";
 import { setting, storeSetting } from "./settings";
@@ -46,7 +47,6 @@ const agents =
   /^(?:inicis|tosspayments|nicepay|kcp|danal|payco|kakaopay|paypal)\./;
 const notice =
   "내일부터 받은 메일에서 정기 결제를 찾아볼게요. 영수증 같은 결제 메일에서 보낸 곳, 금액, 날짜를 찾아 저장하고 오늘 화면에 모아 보여 드려요. 이 일에는 AI 모델을 쓰지 않고, 찾은 내용도 AI 모델 회사로 보내지 않아요. 원하지 않으면 메일 연결을 해제해 주세요.";
-export const paymentTitle = "정기 결제 (메일로 짐작한 날짜예요)";
 
 /** 오늘 아직 결제 메일을 읽지 않았으면 읽을 곳. 처음에는 카드로 알리고 다음 날부터 읽는다. */
 export function paidAsk(db: Store, now: number) {
@@ -100,20 +100,14 @@ function mark(
 export function forgetPayments(db: Store) {
   db.write("DELETE FROM payments");
   db.write("DELETE FROM settings WHERE k='paidRead'");
-  db.write(
-    "UPDATE briefings SET text=rtrim(substr(text,1,instr(text,?1)-1),char(10)) WHERE kind='morning' AND instr(text,?1)",
-    paymentTitle,
-  );
-  db.write(
-    "DELETE FROM briefings WHERE kind='morning' AND NOT instr(text,char(10))",
-  );
+  eraseFromCards(db, paymentTitle);
 }
 
-const days = (from: string, to: string) =>
+export const days = (from: string, to: string) =>
   (Date.parse(to) - Date.parse(from)) / dayMs;
 const month = (day: string) => day.slice(0, 7);
 /** 그달의 date일. 그달에 없으면 말일이다. month는 0부터 세고 11을 넘으면 다음 해다. */
-function dayOf(year: number, month: number, date: number) {
+export function dayOf(year: number, month: number, date: number) {
   const end = new Date(Date.UTC(year, month + 1, 0));
   if (date < end.getUTCDate()) end.setUTCDate(date);
   return end.toISOString().slice(0, 10);
@@ -257,7 +251,7 @@ const won = (amount: number, currency: string) =>
     : (amount / 100).toLocaleString("ko-KR", { style: "currency", currency });
 const cost = ({ amount, currency }: Row) => won(amount, currency);
 /** 반년 넘게 떨어진 날에는 해도 적는다. */
-function dated(day: string, date: string) {
+export function dated(day: string, date: string) {
   const [year, month, on] = day.split("-").map(Number);
   const far = Math.abs(days(day, date)) > 180 ? `${year}년 ` : "";
   return `${far}${month}월 ${on}일`;
@@ -342,8 +336,4 @@ export function duePayments(db: Store, now: number) {
 }
 export function settlePayments(db: Store, due: ReturnType<typeof duePayments>) {
   for (const { last, told } of due) mark(db, [last], "told", told);
-}
-/** 결제 항목을 뺀 브리핑. 모델이 읽는 곳에는 이것을 쓴다. */
-export function withoutPayments(text: string) {
-  return text.split("\n\n" + paymentTitle)[0];
 }

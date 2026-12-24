@@ -5,7 +5,7 @@ import {
 } from "../../packages/contracts/src/meetings/meetings";
 import { stripDirectionalControls } from "../../packages/core/src/messages/text-safety";
 import { nextCronDate } from "../../packages/core/src/routines/schedule";
-export { canLeaveMeeting };
+export { canLeaveMeeting, stripDirectionalControls };
 export class Problem extends Error {}
 /** 금융과 인증에 쓰는 말. 이런 글은 저장하지도 모델에 보내지도 않는다. */
 export const restricted =
