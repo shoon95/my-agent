@@ -80,12 +80,12 @@ internal fun findContacts(rows: List<ContactRow>, query: String, limit: Int): Li
 /** Part of an address, a number or some of its digits, or else words of a name. */
 private fun matcher(query: String): (Contact) -> Boolean {
   if ('@' in query) return { it.has(Kind.EMAIL) { email -> email.contains(query, ignoreCase = true) } }
-  val (number, extension) = parts(query)
+  val asked = Dialed(query)
   // Three digits like 010 start almost every number.
-  val enough = if (number.startsWith('0')) 4 else 3
+  val enough = if (asked.number.startsWith('0')) 4 else 3
   val word = query.filter { it.isLetter() }.lowercase()
-  if (number.length >= enough && (word.isEmpty() || extension.isNotEmpty() && word in EXTENSION_WORDS))
-    return { it.has(Kind.PHONE) { phone -> isNumber(phone, number, extension) } }
+  if (asked.number.length >= enough && (word.isEmpty() || asked.extension.isNotEmpty() && word in EXTENSION_WORDS))
+    return { it.has(Kind.PHONE) { phone -> Dialed(phone).answers(asked) } }
   val words = query.split(' ').filter { it.isNotEmpty() }
   return { contact ->
     val name = contact.name.filterNot { it.isWhitespace() }
@@ -93,30 +93,32 @@ private fun matcher(query: String): (Contact) -> Boolean {
   }
 }
 
-/** [askedExtension] is empty when the owner named none, and then any will do. */
-private fun isNumber(saved: String, asked: String, askedExtension: String): Boolean {
-  val (number, extension) = parts(saved)
-  if (askedExtension.isNotEmpty() && askedExtension != extension) return false
-  if (asked.length < WHOLE_NUMBER) return digits(saved).contains(asked)
-  return readings(number).any { (country, rest) ->
-    readings(asked).any { it.second == rest && (country == null || it.first == null || it.first == country) }
-  }
-}
-
-/** A number without the zero it is dialed with at home, taken whole and as one after its country code. */
-private fun readings(number: String): List<Pair<String?, String>> {
-  val dialed = number.removePrefix("00")
-  val abroad = WITH_COUNTRY.matchEntire(dialed)?.destructured?.let { (country, rest) -> country to rest }
-  return listOfNotNull(null to dialed.removePrefix("0"), abroad)
-}
-
 private fun Contact.has(kind: Kind, matches: (String) -> Boolean) = values.getValue(kind).any(matches)
 
 private fun digits(text: String) = text.filter { it.isDigit() }
 
-/** The digits of a number and of its extension: 12 in `02-000-1234,12` and `02-000-1234 ext. 12`. */
-private fun parts(text: String): Pair<String, String> {
-  val number = text.dropWhile { !it.isDigit() }
-  val main = number.takeWhile { it != ',' && it != ';' && !it.isLetter() }
-  return digits(main) to digits(number.drop(main.length))
+private class Dialed(text: String) {
+  private val all = digits(text)
+  private val main = text.dropWhile { !it.isDigit() }.takeWhile { it != ',' && it != ';' && !it.isLetter() }
+
+  /** The digits before the extension, and its own: 12 in `02-000-1234,12` and `02-000-1234 ext. 12`. */
+  val number = digits(main)
+  val extension = all.drop(number.length)
+
+  /** The country code, when a plus or 00 says there is one, and the number without its first zero. */
+  private val place: Pair<String?, String> = run {
+    val abroad = '+' in text.takeWhile { !it.isDigit() } || number.startsWith("00")
+    val (country, rest) = WITH_COUNTRY.matchEntire(number.removePrefix("00"))?.destructured
+      ?.takeIf { abroad } ?: return@run null to number.removePrefix("0")
+    country to rest
+  }
+
+  /** Whether this is the number asked for, or has its few digits. No extension asked for means any. */
+  fun answers(asked: Dialed): Boolean {
+    if (asked.extension.isNotEmpty() && asked.extension != extension) return false
+    if (asked.number.length < WHOLE_NUMBER) return asked.number in all
+    val (country, rest) = place
+    val (askedCountry, askedRest) = asked.place
+    return rest == askedRest && (country == null || askedCountry == null || country == askedCountry)
+  }
 }
