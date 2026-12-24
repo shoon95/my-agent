@@ -300,6 +300,27 @@ describe.skipIf(!enabled)("side questions (PostgreSQL)", () => {
     expect(await system.thread.count({ where: { spaceId } })).toBe(2);
   });
 
+  it("does not start while the bot's own chat is being cleared", async () => {
+    const { botId, threadId } = identity;
+    const data = { threadId, role: "bot", botId, seq: 0, blocks: [] };
+    const { id: messageId } = await system.message.create({ data });
+    const { threads } = signIn();
+    let starting: Promise<unknown> = Promise.resolve();
+    // As a clear does: the chat first, its messages at the end.
+    await system.$transaction(async (tx) => {
+      await tx.thread.update({ where: { id: threadId }, data: { nextMessageSeq: 0 } });
+      starting = threads.startSideChat({ botId, messageId }).catch((error: unknown) => error);
+      await vi.waitFor(async () => {
+        const waiting = await system.$queryRaw<unknown[]>`
+          SELECT 1 FROM pg_stat_activity
+          WHERE wait_event_type = 'Lock' AND query LIKE '%FROM threads%FOR SHARE%'`;
+        expect(waiting).toHaveLength(1);
+      });
+      await tx.message.delete({ where: { id: messageId } });
+    });
+    expect(await starting).toBeInstanceOf(IsolationError);
+  });
+
   it("lists only a member's own open temporary chats in this Space, without their words", async () => {
     const { spaceId, userId } = identity;
     const guest = await runAsSystem("test fixture", () =>

@@ -82,7 +82,7 @@ import {
   RunHistoryWriteError,
 } from "./messages.js";
 import { captureRunAnalytics } from "./run-analytics.js";
-import { lockTemporaryChatOwners } from "./temporary-chats.js";
+import { endingTemporaryChatOwners } from "./temporary-chats.js";
 import type { AnswerRunInput, PauseRunForInput, RunSecretWriter } from "./thread-ask.js";
 import { answerRunInput, pauseRunForInput } from "./thread-ask.js";
 import { clearThreadReads } from "./thread-reads.js";
@@ -392,7 +392,7 @@ export async function clearThread(
         await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
       // The anchor cascade deletes side threads and runs before their source messages.
       const ownThreadIds = [input.threadId, ...helperThreadIds];
-      const temporaryChatOwners = await lockTemporaryChatOwners(tx, input.threadId);
+      const temporaryChatOwners = await endingTemporaryChatOwners(tx, input.threadId);
       await tx.message.deleteMany({ where: { threadId: { in: ownThreadIds } } });
       await tx.event.deleteMany({ where: cleared });
       await clearRunContent(tx, ownThreadIds);

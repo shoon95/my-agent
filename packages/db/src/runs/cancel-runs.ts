@@ -62,17 +62,18 @@ export function conversationRunsWhere(threadId: string): Prisma.RunWhereInput {
 
 /**
  * Clearing messages also deletes the side chats anchored to them and cancels their helpers. The
- * caller holds the chat and runs this as the system: another member's are hidden from whoever
- * clears. Locks them in the order their writers do: a chat, its helpers' threads, then the runs.
+ * caller holds the chat, so no side chat opens meanwhile, and runs this as the system: another
+ * member's are hidden from whoever clears. Locks them in the order their writers do: a chat, its
+ * helpers' threads, then the runs. The messages come last: a second write to a side chat in one
+ * transaction has its foreign key lock the message it hangs on.
  */
 export async function runsForChatClear(
   tx: Prisma.TransactionClient,
   input: { threadId: string; spaceId: string },
 ) {
-  // One without runs has nothing to stop. Opening a temporary chat locks its message before such
-  // a chat, so taking it here, before the messages, would cross with that.
+  // One without runs too: its first may start while this waits for another.
   const sideChats = await tx.thread.findMany({
-    where: { sideChatOfMessage: { threadId: input.threadId }, runs: { some: {} } },
+    where: { sideChatOfMessage: { threadId: input.threadId } },
     select: { id: true },
   });
   await lockThreads(tx, sideChats);

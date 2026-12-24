@@ -5,12 +5,14 @@ import type { PrismaClient } from "@rakazo/db";
 import {
   canViewBotRecord,
   endedTemporaryChatWhere,
+  holdSideChatAnchor,
   IsolationError,
   isPrivateBot,
   openTemporaryChat,
   openTemporaryChatWhere,
   safeIsSpaceOwner,
   storedMessageBlocks,
+  THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import type { RouterDeps } from "../router.js";
 import { canReadThreadBlocks } from "./thread-message-pages.js";
@@ -79,17 +81,18 @@ export async function startSideChat(
     memberUserId: actor.userId,
     sideChatOfMessageId: messageId,
   };
-  if (!input.clientNonce) return prisma.thread.create({ data, select: { id: true } });
   // A retry must reach the same thread for the send receipt to deduplicate it.
-  const id = createHash("sha256")
-    .update(JSON.stringify([threadId, actor.userId, input.clientNonce]))
-    .digest("hex");
-  return prisma.thread.upsert({
-    where: { id },
-    create: { id, ...data },
-    update: {},
-    select: { id: true },
-  });
+  const id =
+    input.clientNonce &&
+    createHash("sha256")
+      .update(JSON.stringify([threadId, actor.userId, input.clientNonce]))
+      .digest("hex");
+  return prisma.$transaction(async (tx) => {
+    await holdSideChatAnchor(tx, messageId);
+    const select = { id: true };
+    if (!id) return tx.thread.create({ data, select });
+    return tx.thread.upsert({ where: { id }, create: { id, ...data }, update: {}, select });
+  }, THREAD_LOCK_TRANSACTION_OPTIONS);
 }
 
 /** 이 봇의 모델로 임시 대화를 열 수 없는 까닭. 앱은 코드를 자기 말로 보이고, 글은 옛 방식의 오류다. */

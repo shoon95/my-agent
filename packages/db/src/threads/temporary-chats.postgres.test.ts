@@ -15,6 +15,7 @@ import {
   closeTemporaryChat,
   deleteEndedTemporaryChat,
   deleteEndedTemporaryChats,
+  holdSideChatAnchor,
   openTemporaryChat,
 } from "./temporary-chats.js";
 
@@ -322,7 +323,7 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     let clearing: Promise<unknown> = Promise.resolve();
     // 임시 대화를 만들었지만 아직 저장되지 않았다. 비우기가 그것을 기다린다.
     await system.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM messages WHERE id = ${answerId} FOR KEY SHARE`;
+      await holdSideChatAnchor(tx, answerId);
       const opened = { spaceId: chat.spaceId, userId, memberUserId: userId };
       const temporaryUntil = new Date(Date.now() + 60_000);
       await tx.thread.create({
@@ -342,9 +343,9 @@ describePostgres("temporary chats (PostgreSQL)", () => {
     const transactions = vi.spyOn(prisma, "$transaction");
     onTestFinished(() => transactions.mockRestore());
     let clearing: Promise<unknown> = Promise.resolve();
-    // 다시 여는 중이다: 메시지를 붙잡았고, 비우기가 그것을 기다리는 동안 빈 대화를 잠근다.
+    // 다시 여는 중이다: 본 대화를 붙잡았고, 비우기가 그것을 기다리는 동안 빈 대화를 잠근다.
     await system.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM messages WHERE id = ${answerId} FOR KEY SHARE`;
+      await holdSideChatAnchor(tx, answerId);
       clearing = clear();
       await vi.waitFor(async () => expect(await waitingForLock()).toBe(1), { timeout: 4_000 });
       const temporaryUntil = new Date(Date.now() + 60_000);
