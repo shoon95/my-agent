@@ -265,8 +265,8 @@ describe.skipIf(!url)("phone clock", () => {
 
   it("asks only a phone whose app said it can answer for the clock", async () => {
     // Neither an app from a newer build nor one only a Mac has is taken from a phone's list.
-    const phone = await start(["clock", "notes", "from-a-newer-app"]);
-    expect(await phone.offered()).toEqual(["clock"]);
+    const phone = await start(["clock", "location", "contacts", "notes", "from-a-newer-app"]);
+    expect(await phone.offered()).toEqual(["clock", "location", "contacts"]);
     const digest = nativeCalendarDeviceDigest("mac-v1:test");
     for (const chat of [
       await start(),

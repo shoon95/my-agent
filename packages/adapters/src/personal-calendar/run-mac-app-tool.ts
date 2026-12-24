@@ -1,4 +1,4 @@
-import type { CalendarResponse } from "@rakazo/contracts";
+import type { CalendarResponse, LocationFix } from "@rakazo/contracts";
 import { isCalendarOperation, LocationResults, NativeDeviceOperation } from "@rakazo/contracts";
 import { locationSecrets } from "@rakazo/core";
 import { uncertainEffectResult } from "../approvals/approval-effect.js";
@@ -7,13 +7,13 @@ import type { RunContext } from "../runs/assembly/run-context.js";
 import { addRunSecrets } from "../runs/assembly/run-context.js";
 import { ownAnswer } from "../runs/tools/own-work-results.js";
 import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
-import { macAppFailure } from "./mac-app.prompt.js";
+import { LAST_KNOWN_LOCATION, macAppFailure } from "./mac-app.prompt.js";
 import { requestNativeCalendar } from "./native-calendar.js";
 
 export const macAppTool: ToolHandler = async (ctx, call) => {
   const parsed = NativeDeviceOperation.safeParse({ action: call.name, input: call.args });
   if (!parsed.success || isCalendarOperation(parsed.data))
-    return call.finish({ error: "Invalid Mac request." });
+    return call.finish({ error: "Invalid device request." });
   const operation = parsed.data;
   const result = (await ctx.trust.receivedOutsideMessage())
     ? { status: "unavailable" as const }
@@ -28,14 +28,10 @@ export const macAppTool: ToolHandler = async (ctx, call) => {
       );
   if (result.status !== "ok" || operation.action !== "get_current_location")
     return call.finish(macAppOutcome(ctx, operation, result));
-  const fix = LocationResults.get_current_location.parse(result.data);
-  const answer = {
-    status: "ok",
-    latitude: fix.latitude.toFixed(3),
-    longitude: fix.longitude.toFixed(3),
-    ...(fix.accuracyMeters === undefined ? {} : { accuracyMeters: Math.round(fix.accuracyMeters) }),
-    capturedAt: fix.capturedAt,
-  };
+  const answer = locationAnswer(
+    LocationResults.get_current_location.parse(result.data),
+    Date.now(),
+  );
   // The model sees the position for this run; what the run stores and shows has it redacted.
   const coordinates = locationSecrets(answer.latitude, answer.longitude);
   ctx.state.locationSecrets ??= [];
@@ -45,12 +41,28 @@ export const macAppTool: ToolHandler = async (ctx, call) => {
   return stored ? answer : uncertainEffectResult(call.name, call.args);
 };
 
+export function locationAnswer(fix: LocationFix, now: number) {
+  const minutesAgo = Math.floor((now - Date.parse(fix.capturedAt)) / 60_000);
+  return {
+    status: "ok",
+    latitude: fix.latitude.toFixed(3),
+    longitude: fix.longitude.toFixed(3),
+    ...(fix.accuracyMeters === undefined ? {} : { accuracyMeters: Math.round(fix.accuracyMeters) }),
+    capturedAt: fix.capturedAt,
+    // A device that finds itself answers in seconds.
+    ...(minutesAgo > 1 ? { minutesAgo, note: LAST_KNOWN_LOCATION } : {}),
+  };
+}
+
 export function macAppOutcome(
   ctx: RunContext,
   operation: NativeDeviceOperation,
   result: CalendarResponse,
 ) {
   if (result.status !== "ok")
-    return ownAnswer({ status: result.status, error: macAppFailure(operation, result.status) });
+    return ownAnswer({
+      status: result.status,
+      error: macAppFailure(operation, result.status, result.detail),
+    });
   return { untrusted: true, status: "ok", data: redactConnectorPayload(result.data, ctx.secrets) };
 }

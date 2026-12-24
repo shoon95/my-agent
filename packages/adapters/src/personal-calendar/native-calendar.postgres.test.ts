@@ -438,7 +438,7 @@ describe.skipIf(!url)("native device execution", () => {
     ["follow_up", "Mac", true],
   ])("lets a %s run from a %s ask for its calendar: %s", async (trigger, device, calendar) => {
     const digest = device === "Mac" ? macDigest : deviceDigest;
-    const record = await run(trigger, sessionId, digest, ["clock"]);
+    const record = await run(trigger, sessionId, digest, ["clock", "location", "contacts"]);
     const { userId, spaceId, botId, threadId } = identity;
     const origin = { userId, spaceId, sessionId, deviceDigest: digest };
     const deps = { prisma: db.prisma, events: { ...events, async *followSpaceChanges() {} } };
@@ -446,10 +446,13 @@ describe.skipIf(!url)("native device execution", () => {
     const denied = { status: "denied" } as const;
     const calendars = { action: "list_calendars", input: { source: "device" } } as const;
     const timer = { action: "start_phone_timer", input: { seconds: 60 } } as const;
+    const place = { action: "get_current_location", input: {} } as const;
+    const person = { action: "search_contacts", input: { query: "Jimin" } } as const;
     await runAsTenant(origin, async () => {
-      for (const asked of [calendars, operation, ...(device === "Mac" ? [] : [timer])]) {
+      const others = [place, person, ...(device === "Mac" ? [] : [timer])];
+      for (const asked of [calendars, operation, ...others]) {
         // What it may not ask for is not served either when it is there all the same.
-        const allowed = calendar || asked === timer;
+        const allowed = calendar || (asked !== calendars && asked !== operation);
         expect(await requestNativeCalendar(deps, record, lease, asked, signal)).toEqual({
           status: allowed ? "expired" : "unavailable",
         });
@@ -467,8 +470,10 @@ describe.skipIf(!url)("native device execution", () => {
           Boolean(claimed),
           Boolean(await claimNativeCalendar(db.prisma, origin, target)),
           await finishNativeCalendar(deps, origin, target, denied),
-          Boolean(await nativeWriteReceipt(deps, record, id, signal, asked === timer)),
         ];
+        // Only a write leaves a receipt to ask for again.
+        if (asked === operation || asked === timer)
+          steps.push(Boolean(await nativeWriteReceipt(deps, record, id, signal, asked === timer)));
         expect(steps).toEqual(steps.map(() => allowed));
         // Only a clock request that set nothing is made again.
         if (calendar && asked === operation)
@@ -625,19 +630,21 @@ describe.skipIf(!url)("native device execution", () => {
     }
   }, 20_000);
 
-  it("keeps no copy of a location once the run has it", async () => {
+  const keepsNoCopy = async (digest: string) => {
     const deps = { prisma: db.prisma, events };
     const location: LocationOperation = { action: "get_current_location", input: {} };
-    const mac = await run("user", sessionId, macDigest);
+    const record = await run("user", sessionId, digest, ["location"]);
     const origin = {
       userId: identity.userId,
       spaceId: identity.spaceId,
       sessionId,
-      deviceDigest: macDigest,
+      deviceDigest: digest,
     };
     const inTenant = <T>(work: () => Promise<T>) => runAsTenant(origin, work);
     const signal = new AbortController();
-    const result = inTenant(() => requestNativeCalendar(deps, mac, lease, location, signal.signal));
+    const result = inTenant(() =>
+      requestNativeCalendar(deps, record, lease, location, signal.signal),
+    );
     const settled = Promise.allSettled([result]);
     try {
       const pending = await vi.waitFor(
@@ -645,13 +652,13 @@ describe.skipIf(!url)("native device execution", () => {
           const rows = await inTenant(() =>
             pendingNativeCalendar(db.prisma, origin, identity.botId),
           );
-          const row = rows.find(({ runId }) => runId === mac.id);
+          const row = rows.find(({ runId }) => runId === record.id);
           expect(row).toBeDefined();
           return row!;
         },
         { timeout: 8_000 },
       );
-      const target = { id: pending.id, runId: mac.id, threadId: identity.threadId };
+      const target = { id: pending.id, runId: record.id, threadId: identity.threadId };
       await inTenant(() => claimNativeCalendar(db.prisma, origin, target));
       const fix = { latitude: 45.5017, longitude: -73.5673, accuracyMeters: 35 };
       const answer = {
@@ -683,7 +690,9 @@ describe.skipIf(!url)("native device execution", () => {
       signal.abort();
       await settled;
     }
-  }, 20_000);
+  };
+  it("keeps no copy of a Mac's location", () => keepsNoCopy(macDigest), 20_000);
+  it("keeps no copy of a phone's location", () => keepsNoCopy(deviceDigest), 20_000);
 
   it("deletes a removed account's request even when its run is retained", async () => {
     const record = await run();

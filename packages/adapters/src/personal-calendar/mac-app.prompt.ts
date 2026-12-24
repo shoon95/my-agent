@@ -1,5 +1,19 @@
 import type { CalendarResponse, NativeDeviceOperation } from "@rakazo/contracts";
-import { nativeDeviceApp } from "@rakazo/contracts";
+import { nativeDeviceApp, PhoneFailure } from "@rakazo/contracts";
+
+const phoneErrors: Record<PhoneFailure, string> = {
+  location_refused:
+    "The owner has not allowed this app to use the phone's location, and the app does not ask twice. Tell them once that they can turn it on in the phone's Settings, under Apps, this app, Permissions, Location. Do not try again unless they say they did; ask which area to use instead.",
+  contacts_refused:
+    "The owner has not allowed this app to read the phone's contacts, and the app does not ask twice. Tell them once that they can turn it on in the phone's Settings, under Apps, this app, Permissions, Contacts. Do not try again unless they say they did.",
+  location_off:
+    "Location is turned off for the whole phone. Ask the owner to turn it on in the phone's Settings, under Location, or ask which area to use.",
+  no_location:
+    "The phone could not find where it is and knows no earlier place. Ask the owner which area to use.",
+};
+
+const DEVICE_EXPIRED =
+  "The owner's phone or Mac did not respond before the request expired. Ask the owner to open this chat in the app they sent it from and send a new message to try again.";
 
 const errors = {
   location: {
@@ -7,9 +21,8 @@ const errors = {
     cancelled: "The owner chose not to share their location.",
     unavailable: "The location is unavailable in this run.",
     unsupported:
-      "The location is only available when the owner sends the message from the desktop app on a Mac.",
-    expired:
-      "The Mac did not respond before the request expired. Ask the owner to open this chat in the desktop app and send a new message to try again.",
+      "The location is only available when the owner sends the message from the app on an Android phone or on a Mac.",
+    expired: DEVICE_EXPIRED,
     uncertain: "The location is unavailable in this run.",
   },
   contacts: {
@@ -17,9 +30,8 @@ const errors = {
     cancelled: "The owner cancelled this contacts search.",
     unavailable: "Contacts are unavailable in this run.",
     unsupported:
-      "Contacts work only in a private chat sent from the desktop app on the owner's Mac.",
-    expired:
-      "The Mac did not respond before the contacts request expired. Ask the owner to open this chat in the desktop app and send a new message to try again.",
+      "Contacts work only in a private chat sent from the app on the owner's Android phone or Mac.",
+    expired: DEVICE_EXPIRED,
     uncertain: "The contacts search did not finish. Try again.",
   },
   mail: {
@@ -58,10 +70,16 @@ const errors = {
 export function macAppFailure(
   operation: NativeDeviceOperation,
   status: Exclude<CalendarResponse["status"], "ok">,
+  detail?: string,
 ) {
+  const phone = PhoneFailure.safeParse(detail);
+  if (phone.success) return phoneErrors[phone.data];
   const app = nativeDeviceApp(operation);
   return app && app !== "clock" ? errors[app][status] : "Unavailable";
 }
+
+export const LAST_KNOWN_LOCATION =
+  "The phone could not find where it is now. This is the last place it knew, minutesAgo minutes ago. Tell the owner that when you use it.";
 
 export const LOCATION_INPUT_UNAVAILABLE =
   "Do not send or save one-time location coordinates. Use a place name or ask the owner which area to use.";
