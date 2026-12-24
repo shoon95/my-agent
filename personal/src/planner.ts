@@ -34,6 +34,12 @@ import {
   setMorningHour,
   startMorning,
 } from "./morning";
+import {
+  hidePayment,
+  payments,
+  paymentSchema,
+  withoutPayments,
+} from "./payments";
 import { setting, storeSetting, wake } from "./settings";
 import { sentAsk, type Unanswered } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
@@ -51,6 +57,7 @@ export const planSchema = [
   "CREATE INDEX IF NOT EXISTS briefing_time ON briefings(at)",
   "CREATE TABLE IF NOT EXISTS mail_notices(source TEXT PRIMARY KEY, briefing TEXT NOT NULL UNIQUE REFERENCES briefings(id) ON DELETE CASCADE, created INTEGER NOT NULL)",
   ...frequencySchema,
+  ...paymentSchema,
 ];
 
 export function addNote(
@@ -89,6 +96,7 @@ export function dashboard(db: Store, now = Date.now()) {
     interests: setting(db, "interests"),
     frequency: frequency(db),
     morning: morningHour(db),
+    payments: payments(db, now),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
     holidays: holidaysAhead(today, 15),
     followups: pending(db),
@@ -248,6 +256,9 @@ export function planAction(
         break;
       case "hide":
         db.write("UPDATE briefings SET dismissed=1 WHERE id=?", clean(b.id));
+        break;
+      case "hidePayment":
+        hidePayment(db, b.id, b.hidden, now);
         break;
       case "frequency":
         setFrequency(db, b.value, now);
@@ -417,10 +428,12 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       Number(setting(db, "read")),
     );
     const combined = privateInput(db, unread ?? 0);
-    const previous = db.all(
-      "SELECT text,kind,dismissed FROM briefings WHERE at>=? ORDER BY at DESC LIMIT 12",
-      now - 30 * day,
-    );
+    const previous = db
+      .all(
+        "SELECT text,kind,dismissed FROM briefings WHERE at>=? ORDER BY at DESC LIMIT 12",
+        now - 30 * day,
+      )
+      .map((card) => ({ ...card, text: withoutPayments(card.text) }));
     db.write("DELETE FROM mail_notices WHERE created<?", now - 30 * day);
     db.write("DELETE FROM briefings WHERE at<?", now - 90 * day);
     if (

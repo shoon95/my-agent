@@ -6,6 +6,12 @@ import { countTalk, quietEnd, today } from "./frequency";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 import { settleSent, type Unanswered } from "./unanswered";
+import {
+  duePayments,
+  paymentTitle,
+  settlePayments,
+  withoutPayments,
+} from "./payments";
 
 const minute = 60_000,
   hour = 60 * minute;
@@ -172,6 +178,7 @@ function send(
     "SELECT title,at FROM followups WHERE at<? ORDER BY at",
     day.at(24),
   );
+  const payments = duePayments(db, now);
   // 기한 순서로 두고, 기한이 없는 일은 끝에 둔다.
   const todo = [
     ...tasks.map((t) => [t.due, short(t.title) + (t.due && " · " + t.due), t]),
@@ -203,6 +210,10 @@ function send(
       "할 일",
       todo.map(([, text]) => text),
     ),
+    ...section(
+      paymentTitle,
+      payments.map(({ line }) => line),
+    ),
   ];
   const id = sections.length ? randomUUID() : null;
   const korea = koreanDate.format(now);
@@ -225,7 +236,10 @@ function send(
     now,
   );
   countTalk(db, now);
-  db.add("home", "assistant", text, "morning/" + id);
+  settlePayments(db, payments.slice(0, shown));
+  // 대화는 모델이 읽는다. 정기 결제는 카드에만 적는다.
+  const chat = withoutPayments(text);
+  if (chat.includes("\n")) db.add("home", "assistant", chat, "morning/" + id);
   return true;
 }
 

@@ -22,11 +22,16 @@ def multipart(sub, *children):
 SENDER = b"From: sender@example.com\r\n"
 
 
-def message(subject, tree, date=b"22-Dec-2026 09:00:00 +0900", sender=SENDER):
+BODY = "확인 부탁드립니다."
+
+
+def message(
+    subject, tree, date=b"22-Dec-2026 09:00:00 +0900", sender=SENDER, body=BODY
+):
     """메일 하나. 미리보기에 쓰는 머리말과 본문, 구조, 번호마다의 글자를 함께 만든다."""
     head = sender + b"Subject: %s\r\n" % subject.encode()
     head += b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
-    head += "확인 부탁드립니다.".encode()
+    head += body.replace("\n", "\r\n").encode()
     parts, waiting = {b"": head}, [("", tree)]
     while waiting:
         at, (_, inside) = waiting.pop()
@@ -115,10 +120,11 @@ class Handler(socketserver.StreamRequestHandler):
                 self.send(b'* 2 FETCH (UID %d INTERNALDATE "%s"' % (uid, mail["date"]))
                 self.send(b" BODYSTRUCTURE ", mail["structure"], b")\r\n")
                 return mail.get("end", b"OK")
-            wanted = re.fullmatch(rb"BODY\.PEEK\[([\d.]*)\]<0\.(\d+)>", item)
+            dated = b'INTERNALDATE "%s" ' % mail["date"] if b"DATE" in item else b""
+            wanted = re.search(rb"BODY\.PEEK\[([\d.]*)\]<0\.(\d+)>$", item)
             if not (data := mail["parts"][wanted[1]][: int(wanted[2])]):
                 return b"OK"
-            self.send(b"* 2 FETCH (UID %d BODY[%s]<0> " % (uid, wanted[1]))
+            self.send(b"* 2 FETCH (UID %d %sBODY[%s]<0> " % (uid, dated, wanted[1]))
             if wanted[1] and server.cut:
                 self.send(b"{%d}\r\n" % len(data), data[: len(data) // 2])
                 return b""

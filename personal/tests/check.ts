@@ -4,6 +4,7 @@ import { signals } from "./morning.test";
 import "./mail-browser.test";
 import "./naver-connect.test";
 import "./signed-out.test";
+import "./payments.test";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -506,7 +507,7 @@ test("only live owner requests covered at receipt and completion can be posted o
 
 import { createServer, request } from "node:http";
 import { once } from "node:events";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, statSync } from "node:fs";
 import { bindRakazo, appHost } from "../src/rakazo";
 test("only verified accounts can open their own assistant, and only the owner manages login", async (t) => {
   const path = mkdtempSync("/tmp/core-test-");
@@ -1097,13 +1098,7 @@ test("no context stays silent and malformed model responses never become a displ
 });
 
 import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { LoginRefused, Mailbox, deviceInput } from "../src/sources";
 import {
   outageRule,
@@ -1479,7 +1474,8 @@ test("scheduled assessment includes fresh mail on the first pass even with an ov
       minutes: 0,
     }),
   );
-  assert.equal(dashboard(db).feed.length, 1);
+  const said = dashboard(db).feed.filter((card) => card.kind !== "notice");
+  assert.equal(said.length, 1);
   assert.match(
     db.one(
       "SELECT text FROM messages WHERE room='home' AND source=?",

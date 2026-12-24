@@ -223,6 +223,11 @@ export function Workspace({
                   앞부분을 봐요. 첨부파일은 이름과 크기만 저장하고, 내용은 물어보신
                   파일 하나만 그때 열어요.
                 </small>
+                <small>
+                  하루에 한 번은 결제 메일에서 보낸 곳, 금액, 날짜를 찾아
+                  저장하고 정기 결제를 알려 드려요. 이 일에는 AI 모델을 쓰지
+                  않고, 찾은 내용도 보내지 않아요.
+                </small>
                 <form
                   className="assistant-mail"
                   autoComplete="off"
