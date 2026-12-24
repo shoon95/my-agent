@@ -463,13 +463,12 @@ describe("approval card phrases", () => {
     ]);
     // A rule that this app does not know stays as stored.
     expect(set("Pause")).toBe("Set “Shell” to “Pause”?");
-    const now = [say("alwaysAllow"), say("alwaysAsk"), say("blocked")];
-    const mode = joinWords([say("default"), " (", say("approvalMode"), ")"]);
+    const now = [say("alwaysAllow"), say("alwaysAsk"), say("blocked"), say("none")];
     const bot = joinWords([say("reason"), " (", say("bot"), ")"]);
     const { text, marks } = joinWords(
       [
         ...[say("spaceRule"), say("siteAllowed")],
-        ...[...now, mode].map((rule) => row(say("current"), rule)),
+        ...now.map((rule) => row(say("current"), rule)),
         row(bot, "“Blocked”"),
       ],
       "\n",
@@ -477,7 +476,7 @@ describe("approval card phrases", () => {
     const rows = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
     expect(rows.map(({ name, text }) => (name ? `${name}: ${text}` : text))).toEqual([
       "이 스페이스에 있는 내 봇에 적용돼요. 설정 → 승인에서 바꿀 때까지 계속돼요.\n이 규칙은 사이트 접속, 유료 요청, 브라우저로 여는 페이지의 검토에 적용돼요. 이 사이트를 지켜보는 자동 실행은 계속 물어봐요.",
-      ...["현재: 항상 허용", "현재: 항상 묻기", "현재: 차단됨", "현재: 기본값 (승인 모드)"],
+      ...["현재: 항상 허용", "현재: 항상 묻기", "현재: 차단됨", "현재: 없음"],
       "사유 (봇): “Blocked”",
     ]);
     // How far a rule goes is what a card never folds away.

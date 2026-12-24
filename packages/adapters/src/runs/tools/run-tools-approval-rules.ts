@@ -29,6 +29,8 @@ import {
   lockAccountApprovals,
   lockApprovalRule,
   lockSpaceSettings,
+  mcpServerIn,
+  mcpServerSlugsInEverySpace,
   OrganizationApprovalError,
   organizationPolicyForSpace,
   readEffectiveApprovalRules,
@@ -39,6 +41,7 @@ import { z } from "zod";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { truncate } from "../../approvals/approval-ask.js";
 import { USER_COMPUTER_TOOLS } from "../../computers/host/user-computer-tools.js";
+import { mcpToolName } from "../../mcp/mcp-tool-permissions.js";
 import { cardName, singleLine } from "../../tools/fleet/fleet-fields.js";
 import { isLazyCatalogControlRoute } from "../../tools/lazy-tool-catalog.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -108,7 +111,7 @@ const CURRENT: Record<Effect | "default", WordedText> = {
   always_allow: say("alwaysAllow"),
   require_approval: say("alwaysAsk"),
   deny: say("blocked"),
-  default: joinWords([say("default"), " (", say("approvalMode"), ")"]),
+  default: say("none"),
 };
 
 function cardTitle(change: Change, name: string): WordedText {
@@ -269,6 +272,24 @@ export async function prepareApprovalRuleSuggestion(
       code: "approval_rule_shared_name",
       error: `The user's rule for ${label} also covers other apps' actions with that name. Tell them to change it in Settings → Approvals.`,
     };
+  // A rule holds a server's slug and not its id, so another server can fall under it.
+  if (server) {
+    // An account's rule holds in the member's other Spaces too.
+    const servers =
+      target.scope === "account"
+        ? await mcpServerSlugsInEverySpace(deps.prisma, run.userId)
+        : await deps.prisma.mcpServer.findMany({
+            where: mcpServerIn(scope),
+            select: { slug: true },
+          });
+    const covered = ({ slug }: { slug: string }) =>
+      matchValue.toLowerCase().startsWith(mcpToolName(slug, "").toLowerCase());
+    if (servers.filter(covered).length > 1)
+      return {
+        code: "approval_rule_shared_name",
+        error: `A rule for ${label} would also cover another server with the same id. Tell the user to change it in Settings → Approvals.`,
+      };
+  }
   const now = currentEffect(shown);
   const mode = preference ? approvalModeFromPreference(preference) : undefined;
   // Never ask honours only blocks, so any other rule, or removing one, would change nothing.
@@ -310,7 +331,6 @@ export async function prepareApprovalRuleSuggestion(
           : []),
         ...(name === whole ? [] : [row(say("name"), whole)]),
         row(say("current"), CURRENT[now]),
-        ...(effect ? [] : [row(say("change"), CURRENT.default)]),
         // The bot's own words, in quotes and under its name, apart from what the card knows.
         ...(why ? [row(joinWords([say("reason"), " (", say("bot"), ")"]), `“${why}”`)] : []),
       ],

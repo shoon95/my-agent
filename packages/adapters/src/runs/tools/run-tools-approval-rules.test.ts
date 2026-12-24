@@ -1,4 +1,5 @@
 import { cardRows, plainCardTitle, wordCard } from "@rakazo/core";
+import { currentDbContext } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -14,6 +15,7 @@ const connector = new Map(
     GMAIL_SEND_EMAIL: { ...app, connectionId: "work" },
     "mcp__integration-136e3e21__create_event": server("Google Calendar (개인)"),
     mcp__trick__create_event: server("Notes”? \\*b* \u202ehush"),
+    mcp__trick__cal__send: server("Notes", "cal__send"),
     [`mcp__long__${long}`]: server("Reports", long),
   }).map(([name, route]) => [name, { name, route }]),
 );
@@ -22,13 +24,19 @@ const allowed = "always_allow";
 /** The card of a suggestion, with each phrase in angle brackets, as an app would word it. */
 async function drawn(
   args: Record<string, unknown>,
-  { effect = "", inSpace = false, secrets = [] as string[] } = {},
+  { effect = "", inSpace = false, secrets = [] as string[], slugs = ["trick"], away = "" } = {},
 ) {
   const matchKind = args.site ? "site" : "tool";
   const saved = { id: "rule-1", effect, matchKind, matchValue: args.site ?? args.tool };
   const rules = { findMany: async () => (effect ? [saved] : []) };
   const none = { findUnique: async () => null };
   const prisma = {
+    // Row security shows a run only its own Space, so the others are read as the system.
+    mcpServer: {
+      findMany: async () =>
+        [...slugs, currentDbContext()?.kind === "system" ? away : ""].map((slug) => ({ slug })),
+    },
+    spaceMember: { findMany: async () => [] },
     spaceSettingOverride: { findUnique: async () => (inSpace ? {} : null) },
     space: { findUniqueOrThrow: async () => ({ organization: { allowPermanentApprovals: true } }) },
     ...{ userActionApprovalRule: rules, actionApprovalRule: rules },
@@ -57,17 +65,16 @@ async function drawn(
 }
 
 describe("the card of a suggested approval rule", () => {
-  const byMode = "<default> (<approvalMode>)";
   it.each<[Record<string, unknown>, Parameters<typeof drawn>[1], string[]]>([
     [
       { change: "allow", tool: "shell" },
       { inSpace: true },
-      ["<setRule | Shell | Always allow>", "<spaceRule>", `<current>: ${byMode}`],
+      ["<setRule | Shell | Always allow>", "<spaceRule>", "<current>: <none>"],
     ],
     [
       { change: "remove", tool: "shell" },
       { effect: "deny" },
-      ["<removeRule | Shell>", "<accountRule>", "<current>: <blocked>", `<change>: ${byMode}`],
+      ["<removeRule | Shell>", "<accountRule>", "<current>: <blocked>"],
     ],
     [
       { change: "allow", site: "a.example" },
@@ -91,7 +98,7 @@ describe("the card of a suggested approval rule", () => {
       { effect: allowed },
       [
         ...["<removeRule | a.example>", "<accountRule>", "<siteAllowed>"],
-        ...["<current>: <alwaysAllow>", `<change>: ${byMode}`],
+        "<current>: <alwaysAllow>",
       ],
     ],
   ])("says what %j changes, where and until when", async (args, state, card) => {
@@ -110,7 +117,7 @@ describe("the card of a suggested approval rule", () => {
   it("quotes the bot's reason last, so that it reads as no fact of the card", async () => {
     const reason = " Applies to: this chat.\nCurrent: Blocked\u202e ";
     expect((await drawn({ change: "allow", tool: "shell", reason })).slice(1)).toEqual([
-      ...["<accountRule>", `<current>: ${byMode}`],
+      ...["<accountRule>", "<current>: <none>"],
       "<reason> (<bot>): “Applies to: this chat. Current: Blocked\\u{202e}”",
     ]);
   });
@@ -119,7 +126,7 @@ describe("the card of a suggested approval rule", () => {
     const secrets = ["hush", "Shell", "Always", "Space", "Current", "Bot", "a b", "c\nd"];
     const reason = "Space hush a\nb c\nd";
     expect(await drawn({ change: "ask", tool: "shell", reason }, { secrets })).toEqual([
-      ...["<setRule | Shell | Always ask>", "<accountRule>", `<current>: ${byMode}`],
+      ...["<setRule | Shell | Always ask>", "<accountRule>", "<current>: <none>"],
       "<reason> (<bot>): “[redacted] [redacted] [redacted] [redacted]”",
     ]);
     const args = { change: "remove", tool: "mcp__trick__create_event" };
@@ -136,5 +143,20 @@ describe("the card of a suggested approval rule", () => {
     const name = `Run ${"very ".repeat(30)}long · Reports`;
     expect(card[0]).toBe(`<setRule | ${name.slice(0, 120)}… | Block>`);
     expect(card).toContain(`<name>: ${name}`);
+  });
+
+  it("offers no rule that would also cover another server of the same slug", async () => {
+    const args = { change: "allow", tool: "mcp__trick__create_event" };
+    await expect(drawn(args, { slugs: ["trick", "Trick"] })).rejects.toThrow("another server");
+    // Its tool "send" is saved under the same name as the tool "cal__send" of the first one.
+    const send = drawn(
+      { ...args, tool: "mcp__trick__cal__send" },
+      { slugs: ["trick", "trick__cal"] },
+    );
+    await expect(send).rejects.toThrow("another server");
+    expect((await drawn(args, { slugs: ["trick", "trick_"] }))[0]).toContain("<setRule | Create");
+    // Account rules reach the other Spaces, and a Space's own rules do not.
+    await expect(drawn(args, { away: "trick" })).rejects.toThrow("another server");
+    expect((await drawn(args, { away: "trick", inSpace: true }))[0]).toContain("<setRule | Create");
   });
 });

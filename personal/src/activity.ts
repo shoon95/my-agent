@@ -40,9 +40,29 @@ export type BrokenApp = { id: string; name: string; signedOut: boolean };
 /** 본체에서 정한 방해 금지 시간. 시각은 사용자의 시간대로 센다. */
 export type QuietSetting = QuietHours & { timezone: string | null };
 type Quiet = { quiet: QuietSetting | null; timezone: string | null };
-type Core = Activity & { broken: BrokenApp[] } & Quiet;
+type Core = Activity & {
+  broken: BrokenApp[];
+  upcoming?: Upcoming[];
+} & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
+/** 약속이 시작되기 이만큼 전부터 관련된 글을 알린다. */
+export const prepLead = 30 * 60_000;
+/** 이만큼 앞까지 시간이 겹치는 일정을 찾는다. */
+const overlapLead = 7 * 24 * 60 * 60_000;
+/** 한 번에 보는 일정의 수. 더 있는지 알려고 하나를 더 읽는다. */
+export const upcomingLimit = 60;
+/**
+ * 곧 시작하거나 다른 일정과 시간이 겹치는 본체 달력의 일정. values는 본체 기록의 JSON이고, 풀지 못했으면 null이다.
+ * titleFields는 이름을 찾을 칸이고, 본체 달력(recordDisplayTitle)과 차례가 같다.
+ */
+export type Upcoming = {
+  id: string;
+  at: number;
+  end: number | null;
+  titleFields: string[];
+  values: string | null;
+};
 const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
 const cache = new WeakMap<Store, { snapshot: Activity; at: number }>();
 export function activity(db: Store, now = Date.now()) {
@@ -118,6 +138,12 @@ export async function readCore(
   const quiet = `'quiet',(select row_to_json(quiet) from quiet),'timezone',(select to_jsonb(u)->>'timezone' from "user" u where u.id='${account}')`;
   const otherwise =
     run === undefined ? `json_build_object(${quiet})` : "'null'::json";
+  const now = Date.now();
+  const time = (ms: number) => `to_timestamp(${ms}/1000.0) at time zone 'UTC'`;
+  const soon =
+    run === undefined
+      ? "'upcoming',coalesce((select json_agg(upcoming) from upcoming),'[]'),"
+      : "";
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
  WITH private AS (
  select s.id, u.id uid from spaces s join "user" u on u.id=s."createdByUserId" where u.id='${account}' and u."deactivatedAt" is null
@@ -154,6 +180,21 @@ export async function readCore(
  ), memories as (
  select ${cell("memory_documents", "d", "userId", "d.content")} from memory_documents d join private p on p.id=d."spaceId"
  where d."userId"=p.uid and d.scope in ('user','bot') order by d."updatedAt" desc limit 6
+ ), upcoming as (
+ -- 시각은 암호화되지 않아, 곧 시작하거나 시간이 겹치는 일정의 글만 옮긴다. 시작한 차례로 한 번 훑어, 앞에서 가장
+ -- 늦게 끝나는 것이나 바로 다음 것과 겹치는지 본다.
+ select e.id,floor(extract(epoch from e."startsAt")*1000) as at,floor(extract(epoch from e."endsAt")*1000) as "end",
+ to_json(array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'primary'='true' limit 1) || array['title','name']
+ || array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'type'='text')) as "titleFields",
+ ${cell("collection_records", "e", "collectionId", `coalesce(e."values"->>'$sealed',e."values"::text)`)}
+ from (select e.*,c.fields,e."startsAt"<max(e."endsAt") over (w rows between unbounded preceding and 1 preceding)
+ or lead(e."startsAt") over w<e."endsAt" as overlaps
+ from collection_records e join private p on p.id=e."spaceId" join collections c on c.id=e."collectionId"
+ where e."startsAt">${time(now)} and e."startsAt"<=${time(now + overlapLead)} and not e."allDay"
+ and e."archivedAt" is null and c."archivedAt" is null and (c."memberUserId" is null or c."memberUserId"=p.uid)
+ window w as (order by e."startsAt",e."endsAt" desc nulls last)) e
+ where e.overlaps or e."startsAt"<=${time(now + prepLead)}
+ order by e."startsAt",e.id limit ${upcomingLimit + 1}
  ), broken as (
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
  from mcp_servers c join private p on p.id=c."spaceId"
@@ -164,7 +205,7 @@ export async function readCore(
  )
  select case when exists(select 1 from private) then json_build_object('messages',coalesce((select json_agg(recent) from recent),'[]'),
  'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]'),
- 'broken',coalesce((select json_agg(broken) from broken),'[]'),${quiet}) else ${otherwise} end;
+ 'broken',coalesce((select json_agg(broken) from broken),'[]'),${soon}${quiet}) else ${otherwise} end;
  ROLLBACK;`;
   const { stdout } = await execute(
     "docker",
@@ -189,8 +230,14 @@ export async function readCore(
   const core = JSON.parse(stdout.trim());
   if (!core) return null;
   type Row = { cell: Cell };
-  const { messages = [], runs = [], memory = [] }: Record<string, Row[]> = core;
-  const cells = [...messages, ...runs, ...memory].map((row) => row.cell);
+  const {
+    messages = [],
+    runs = [],
+    memory = [],
+    upcoming = [],
+  }: Record<string, Row[]> = core;
+  const rows = [...messages, ...runs, ...memory, ...upcoming];
+  const cells = rows.map((row) => row.cell);
   const text = await openCells(cwd, code, account, cells, timeout);
   if (!core.messages) return core;
   const show = (rows: Row[], field: string): Record<string, unknown>[] =>
@@ -200,6 +247,7 @@ export async function readCore(
     messages: show(messages, "text").filter((m) => m.text !== null),
     runs: show(runs, "title"),
     memory: show(memory, "content").filter((m) => m.content !== null),
+    upcoming: show(upcoming, "values"),
   };
 }
 

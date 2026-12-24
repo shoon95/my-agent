@@ -199,7 +199,7 @@ export const CARD_PHRASES = {
   alwaysAsk: "Always ask",
   block: "Block",
   blocked: "Blocked",
-  approvalMode: "Approval mode",
+  none: "None",
   // A built-in tool that apps know by its English name, with what it goes to after an arrow.
   allowOwn: "Allow {0}?",
   // `{0}` is `Approve` or `Decline`.

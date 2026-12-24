@@ -13,6 +13,7 @@ import {
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
 import { activity, type Calendar } from "./activity";
+import { meetingMail, triedMeetingMail } from "./meeting-prep";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
@@ -270,7 +271,7 @@ export function planAction(
             "SELECT id FROM jobs WHERE kind IN ('brief','news') OR (kind='prepare' AND json_extract(request,'$.recovery')=1)",
           ))
             cancelWork(db, j.id);
-          for (const key of ["wake", "scheduled", "due", "userDue"])
+          for (const key of ["wake", "scheduled", "due", "userDue", "prepMail"])
             storeSetting(db, key, "");
         } else wake(db, now);
         break;
@@ -298,7 +299,9 @@ export async function reviewWithMail(
   const morning = calendar && morningDue(db, now);
   const { version } = mailbox;
   let mails: SentRow[] = [];
-  if (morning || (scheduled && setting(db, "proactive") !== "off")) {
+  const meeting = meetingMail(db);
+  const routine = scheduled && setting(db, "proactive") !== "off";
+  if (morning || meeting || routine) {
     const status = mailbox.status();
     if (status.busy) return recovering;
     if (status.connected) {
@@ -306,6 +309,7 @@ export async function reviewWithMail(
       const sent = morning ? sentAsk(db, now) : undefined;
       mails = await mailbox.check({}, sent).catch(() => []);
     }
+    if (meeting) triedMeetingMail(db);
   }
   if (morning) {
     readingCalendar.add(db);
