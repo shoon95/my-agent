@@ -6,7 +6,6 @@ import {
   ThreadActivityPayloadSchema,
 } from "@rakazo/contracts";
 import {
-  BACKGROUND_HELPER_TRIGGER,
   callIdFromClientNonce,
   isConversationalRun,
   isRunTerminalEvent,
@@ -31,6 +30,7 @@ import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { isRecordNotFound } from "../database/prisma-errors.js";
 import { createRowId } from "../database/row-id.js";
+import { runAsSystemInTransaction } from "../database/row-security.js";
 import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
   withTransactionRetry,
@@ -82,7 +82,7 @@ import {
   RunHistoryWriteError,
 } from "./messages.js";
 import { captureRunAnalytics } from "./run-analytics.js";
-import { lockTemporaryChatOwners } from "./temporary-chats.js";
+import { endingTemporaryChatOwners } from "./temporary-chats.js";
 import type { AnswerRunInput, PauseRunForInput, RunSecretWriter } from "./thread-ask.js";
 import { answerRunInput, pauseRunForInput } from "./thread-ask.js";
 import { clearThreadReads } from "./thread-reads.js";
@@ -335,7 +335,7 @@ export async function clearThread(
   input: ClearThreadInput,
   realtime?: RealtimeFanout,
 ): Promise<ClearThreadResult> {
-  const committed = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+  const clear = async (tx: Prisma.TransactionClient) => {
     // Group before thread, the order every group writer uses (see lockSpaceGroup).
     if (input.groupId) {
       await tx.$queryRaw`
@@ -358,56 +358,49 @@ export async function clearThread(
       select: { nextMessageSeq: true, historyCompactionGeneration: true, userId: true },
     });
     await clearThreadReads(tx, input.threadId);
-    const { threadIds, activeRuns } = await runsForChatClear(tx, input);
+    // Without a run nothing tells which chat started a helper, so another member's stay theirs.
+    const unknownHelpers = input.groupId
+      ? []
+      : await tx.thread.findMany({
+          where: { spaceId: input.spaceId, helperBotId: input.botId, runs: { none: {} } },
+          select: { id: true },
+        });
     const now = new Date();
-    const runIds = (await cancelRunsInTransaction(tx, activeRuns, now)).map((run) => run.id);
-    // Expire as tombstones so a still-open provider screen claim cannot reset fencing to 1.
-    await expireComputerExecutionLeases(tx, { runId: { in: runIds } });
-    // Capture hidden histories before deleting their source cards; other chats keep theirs.
-    const helperThreads = await tx.thread.findMany({
-      where: {
-        spaceId: input.spaceId,
-        OR: [
-          {
-            runs: {
-              some: {
-                trigger: BACKGROUND_HELPER_TRIGGER,
-                sourceMessage: { threadId: { in: threadIds } },
-              },
-            },
-          },
-          ...(!input.groupId ? [{ helperBotId: input.botId, runs: { none: {} } }] : []),
-        ],
-      },
-      select: { id: true },
-    });
-    const helperThreadIds = helperThreads.map((thread) => thread.id);
-    const cleared = { threadId: { in: [...threadIds, ...helperThreadIds] } };
-    // A reply's kept screenshots belong to its messages, so they go with them.
-    const clearedRuns = await tx.message.findMany({
-      where: { ...cleared, runId: { not: null } },
-      select: { runId: true },
-      distinct: ["runId"],
-    });
-    const screenshots = await tx.artifact.findMany({
-      where: {
-        spaceId: input.spaceId,
-        mimeType: { in: STEP_SCREENSHOT_MIME_TYPES },
-        runId: { in: clearedRuns.flatMap((message) => (message.runId ? [message.runId] : [])) },
-      },
-      select: { id: true, storageKey: true },
-    });
-    if (screenshots.length > 0)
-      await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
-    // The anchor cascade deletes side threads and runs before their source messages.
-    const ownThreadIds = [input.threadId, ...helperThreadIds];
-    const temporaryChatOwners = await lockTemporaryChatOwners(tx, input.threadId);
-    await tx.message.deleteMany({ where: { threadId: { in: ownThreadIds } } });
-    await tx.event.deleteMany({ where: cleared });
-    await clearRunContent(tx, ownThreadIds);
-    await tx.thread.updateMany({
-      where: { id: { in: helperThreadIds } },
-      data: { historyCompactionSummary: null, historyCompactionGeneration: { increment: 1 } },
+    const reason = "empty every member's side chats and helpers of a cleared chat";
+    const emptied = await runAsSystemInTransaction(tx, reason, async () => {
+      const { threadIds, helperThreads, activeRuns } = await runsForChatClear(tx, input);
+      const helperThreadIds = [...helperThreads, ...unknownHelpers].map((thread) => thread.id);
+      const runIds = (await cancelRunsInTransaction(tx, activeRuns, now)).map((run) => run.id);
+      // Expire as tombstones so a still-open provider screen claim cannot reset fencing to 1.
+      await expireComputerExecutionLeases(tx, { runId: { in: runIds } });
+      const cleared = { threadId: { in: [...threadIds, ...helperThreadIds] } };
+      // A reply's kept screenshots belong to its messages, so they go with them.
+      const clearedRuns = await tx.message.findMany({
+        where: { ...cleared, runId: { not: null } },
+        select: { runId: true },
+        distinct: ["runId"],
+      });
+      const screenshots = await tx.artifact.findMany({
+        where: {
+          spaceId: input.spaceId,
+          mimeType: { in: STEP_SCREENSHOT_MIME_TYPES },
+          runId: { in: clearedRuns.flatMap((message) => (message.runId ? [message.runId] : [])) },
+        },
+        select: { id: true, storageKey: true },
+      });
+      if (screenshots.length > 0)
+        await tx.artifact.deleteMany({ where: { id: { in: screenshots.map((row) => row.id) } } });
+      // The anchor cascade deletes side threads and runs before their source messages.
+      const ownThreadIds = [input.threadId, ...helperThreadIds];
+      const temporaryChatOwners = await endingTemporaryChatOwners(tx, input.threadId);
+      await tx.message.deleteMany({ where: { threadId: { in: ownThreadIds } } });
+      await tx.event.deleteMany({ where: cleared });
+      await clearRunContent(tx, ownThreadIds);
+      await tx.thread.updateMany({
+        where: { id: { in: helperThreadIds } },
+        data: { historyCompactionSummary: null, historyCompactionGeneration: { increment: 1 } },
+      });
+      return { runIds, screenshots, temporaryChatOwners };
     });
     // nextMessageSeq is not reset, so mark every deleted message as already compacted.
     // Leaving the cursor behind would let compaction re-summarize deleted history (or, reset
@@ -437,12 +430,16 @@ export async function clearThread(
     return {
       event,
       userId: thread.userId,
-      temporaryChatOwners,
-      cancelledRunIds: runIds,
+      temporaryChatOwners: emptied.temporaryChatOwners,
+      cancelledRunIds: emptied.runIds,
       historyCompactionGeneration: thread.historyCompactionGeneration,
-      removedStorageKeys: screenshots.map((row) => row.storageKey),
+      removedStorageKeys: emptied.screenshots.map((row) => row.storageKey),
     };
-  }, THREAD_LOCK_TRANSACTION_OPTIONS);
+  };
+  // A member's account deletion takes their side chats and helpers in another order.
+  const committed = await withTransactionRetry(() =>
+    prisma.$transaction(clear, THREAD_LOCK_TRANSACTION_OPTIONS),
+  );
   await notifyRealtime(realtime, committed.event.threadId, committed.event.seq);
   if (committed.cancelledRunIds.length > 0)
     await publishSpaceChange(realtime, input.spaceId, "runs");

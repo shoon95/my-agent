@@ -215,7 +215,7 @@ export async function deleteAccountContent(
         ),
       ),
     );
-    await deps.prisma.$transaction(async (tx) => {
+    const deletePrivateRows = async (tx: Prisma.TransactionClient) => {
       await assertLeaseHeld(tx, lease);
       await tx.artifact.deleteMany({ where: privateRows });
       await tx.routine.deleteMany({ where: privateRows });
@@ -228,7 +228,9 @@ export async function deleteAccountContent(
       // Nothing cascades from the member, so their own collections and lessons go here too.
       await tx.collection.deleteMany({ where: privateRows });
       await tx.taughtSkill.deleteMany({ where: privateRows });
-    });
+    };
+    // Someone clearing a chat they share takes this person's side chats and helpers in another order.
+    await withTransactionRetry(() => deps.prisma.$transaction(deletePrivateRows));
 
     // Bot deletion cleans these best-effort; here a failure fails the account deletion, and the
     // retry finds the ids again in bot_deletions.

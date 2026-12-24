@@ -60,16 +60,33 @@ export function conversationRunsWhere(threadId: string): Prisma.RunWhereInput {
   };
 }
 
-/** Clearing messages also deletes the side chats anchored to them and cancels their helpers. */
+/**
+ * Clearing messages also deletes the side chats anchored to them and cancels their helpers. The
+ * caller holds the chat, so no side chat opens meanwhile, and runs this as the system: another
+ * member's are hidden from whoever clears. Locks them in the order their writers do: a chat, its
+ * helpers' threads, then the runs. The messages come last: a second write to a side chat in one
+ * transaction has its foreign key lock the message it hangs on.
+ */
 export async function runsForChatClear(
   tx: Prisma.TransactionClient,
   input: { threadId: string; spaceId: string },
 ) {
+  // One without runs too: its first may start while this waits for another.
   const sideChats = await tx.thread.findMany({
     where: { sideChatOfMessage: { threadId: input.threadId } },
     select: { id: true },
   });
+  await lockThreads(tx, sideChats);
   const threadIds = [input.threadId, ...sideChats.map(({ id }) => id)];
+  const helperRuns = {
+    trigger: BACKGROUND_HELPER_TRIGGER,
+    sourceMessage: { threadId: { in: threadIds } },
+  };
+  const helperThreads = await tx.thread.findMany({
+    where: { spaceId: input.spaceId, runs: { some: helperRuns } },
+    select: { id: true },
+  });
+  await lockThreads(tx, helperThreads);
   const activeRuns = await tx.run.findMany({
     where: {
       spaceId: input.spaceId,
@@ -78,7 +95,12 @@ export async function runsForChatClear(
     },
     select: { id: true, taskId: true, userId: true, spaceId: true },
   });
-  return { threadIds, activeRuns };
+  return { threadIds, helperThreads, activeRuns };
+}
+
+async function lockThreads(tx: Prisma.TransactionClient, threads: Array<{ id: string }>) {
+  const ids = threads.map(({ id }) => id);
+  await tx.$queryRaw`SELECT id FROM threads WHERE id = ANY(${ids}::text[]) ORDER BY id FOR UPDATE`;
 }
 
 /**

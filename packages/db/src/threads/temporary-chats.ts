@@ -2,7 +2,7 @@ import { MAX_OPEN_TEMPORARY_CHATS } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging";
 import type { Prisma, PrismaClient } from "../database/client.js";
-import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.js";
+import { runAsSystem } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import {
   THREAD_LOCK_TRANSACTION_OPTIONS,
@@ -58,6 +58,22 @@ export function openTemporaryChatWhere(actor: { spaceId: string; userId: string 
 }
 
 /**
+ * 곁가지를 열기 앞서 본 대화와 메시지를 붙잡는다. 비우기는 본 대화부터 잠그므로, 여는 중인 곁가지는
+ * 다 열릴 때까지 기다렸다가 함께 지우고 비우는 동안에는 새로 열리지 않는다.
+ */
+export async function holdSideChatAnchor(
+  tx: Prisma.TransactionClient,
+  messageId: string,
+): Promise<void> {
+  await tx.$queryRaw`
+    SELECT id FROM threads
+    WHERE id = (SELECT "threadId" FROM messages WHERE id = ${messageId}) FOR SHARE`;
+  const anchor = await tx.$queryRaw<unknown[]>`
+    SELECT id FROM messages WHERE id = ${messageId} FOR KEY SHARE`;
+  if (!anchor.length) throw new IsolationError();
+}
+
+/**
  * 임시 대화를 연다. 표시를 대화를 만드는 문장에서 적으므로 표시 없는 대화가 생기는 틈이 없다.
  * id는 늘 새로 짓는다: 앱이 보낸 번호로 지으면, 끝나서 지운 대화가 늦게 온 같은 요청에 되살아난다.
  * 답을 받지 못해 다시 온 요청에는 같은 자리에 열어 둔 빈 대화를 준다. 상한이 차면 가장 오래 비어
@@ -73,10 +89,7 @@ export async function openTemporaryChat(
     // 함께 온 요청이 같은 빈 대화를 보고, 상한을 넘지 않게 한다.
     await tx.$queryRaw`
       SELECT pg_advisory_xact_lock(hashtextextended(${`temporary-chats:${spaceId}:${userId}`}, 0))::text AS "lock"`;
-    // 여는 동안 본 대화를 비우지 못하게 메시지를 붙잡는다. 비우기도 메시지, 임시 대화 차례로 잠근다.
-    const anchor = await tx.$queryRaw<unknown[]>`
-      SELECT id FROM messages WHERE id = ${sideChatOfMessageId} FOR KEY SHARE`;
-    if (!anchor.length) throw new IsolationError();
+    await holdSideChatAnchor(tx, sideChatOfMessageId);
     const now = new Date();
     const temporaryUntil = new Date(now.getTime() + TEMPORARY_CHAT_LIFETIME_MS);
     const open = openTemporaryChatWhere(actor, now);
@@ -182,26 +195,19 @@ export async function closeTemporaryChat(
 }
 
 /**
- * 본 대화의 메시지를 모두 지우기 바로 앞에, 함께 지워질 임시 대화의 주인을 읽는다. 남이 연 것은
- * 비우는 사람에게 보이지 않아 시스템으로 읽는다. 메시지를 먼저 잠가, 지금 여는 중인 것은 다 열릴
- * 때까지 기다렸다가 함께 세고 그 뒤로는 열지 못하게 한다.
+ * 본 대화를 비우면 함께 지워질 임시 대화의 주인. 남이 연 것은 비우는 사람에게 보이지 않으므로
+ * 시스템으로 부른다. 부르는 쪽이 본 대화를 잠그고 있어 지울 때까지 늘지 않는다.
  */
-export async function lockTemporaryChatOwners(
+export async function endingTemporaryChatOwners(
   tx: Prisma.TransactionClient,
   threadId: string,
 ): Promise<string[]> {
-  return runAsSystemInTransaction(tx, "tell whose temporary chats end with a chat", async () => {
-    await tx.$queryRaw`
-      SELECT count(*)::int FROM (
-        SELECT 1 FROM messages WHERE "threadId" = ${threadId} FOR UPDATE
-      ) locked`;
-    const ending = await tx.thread.findMany({
-      where: { sideChatOfMessage: { threadId }, temporaryUntil: { not: null } },
-      select: { userId: true },
-      distinct: ["userId"],
-    });
-    return ending.map(({ userId }) => userId);
+  const ending = await tx.thread.findMany({
+    where: { sideChatOfMessage: { threadId }, temporaryUntil: { not: null } },
+    select: { userId: true },
+    distinct: ["userId"],
   });
+  return ending.map(({ userId }) => userId);
 }
 
 /**
