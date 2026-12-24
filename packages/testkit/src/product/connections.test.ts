@@ -819,10 +819,17 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     expect(other.connectionId).not.toBe(connectionId);
     fake.setStatus(cleanup.ref, "EXPIRED");
     await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
+    const allowedAt = new Date();
     await expect(linkGmail(cookie, "Gmail")).resolves.toMatchObject({ connectionId });
+    // This may be a further account of the app, so what was always allowed is asked about again.
+    await expect(
+      asSystem(handles.prisma).connection.count({
+        where: { id: connectionId, createdAt: { gte: allowedAt } },
+      }),
+    ).resolves.toBe(1);
     await expect(statuses([connectionId, other.connectionId])).resolves.toEqual([
-      { id: connectionId, status: "connected" },
       { id: other.connectionId, status: "connected" },
+      { id: connectionId, status: "connected" },
     ]);
   });
 

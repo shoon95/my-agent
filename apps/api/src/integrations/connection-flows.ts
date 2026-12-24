@@ -345,6 +345,9 @@ export async function beginConnection(
           }
         }
         if (reusable) {
+          const only = existing.every(
+            ({ id, status }) => id === reusable.id || status === "revoked",
+          );
           return tx.connection.update({
             where: { id: reusable.id },
             data: {
@@ -353,8 +356,9 @@ export async function beginConnection(
               providerRef: null,
               metadata: { attempt },
               // A disconnected row takes a new account, which what was always allowed on the last
-              // one must not reach. Signing in again after an error goes on with the same one.
-              ...(reusable.status === "revoked" ? { createdAt: new Date() } : {}),
+              // one must not reach. Signing in again after an error goes on with the same one,
+              // but beside another account of the app this may be a further one.
+              ...(reusable.status === "error" && only ? {} : { createdAt: new Date() }),
             },
           });
         }
