@@ -36,6 +36,7 @@ async function drawn(
       findMany: async () =>
         [...slugs, currentDbContext()?.kind === "system" ? away : ""].map((slug) => ({ slug })),
     },
+    spaceMember: { findMany: async () => [] },
     spaceSettingOverride: { findUnique: async () => (inSpace ? {} : null) },
     space: { findUniqueOrThrow: async () => ({ organization: { allowPermanentApprovals: true } }) },
     ...{ userActionApprovalRule: rules, actionApprovalRule: rules },

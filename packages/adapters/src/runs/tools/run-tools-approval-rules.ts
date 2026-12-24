@@ -30,11 +30,11 @@ import {
   lockApprovalRule,
   lockSpaceSettings,
   mcpServerIn,
+  mcpServerSlugsInEverySpace,
   OrganizationApprovalError,
   organizationPolicyForSpace,
   readEffectiveApprovalRules,
   removeApprovalRule,
-  runAsSystem,
   saveApprovalRule,
 } from "@rakazo/db";
 import { z } from "zod";
@@ -269,18 +269,14 @@ export async function prepareApprovalRuleSuggestion(
     };
   // A rule holds a server's slug and not its id, so another server can fall under it.
   if (server) {
-    const everywhere = target.scope === "account";
-    const { userId } = run;
-    const read = () =>
-      deps.prisma.mcpServer.findMany({
-        where: everywhere
-          ? { OR: [{ userId }, { organization: { members: { some: { userId } } } }] }
-          : mcpServerIn(scope),
-        select: { slug: true },
-      });
-    const servers = await (everywhere
-      ? runAsSystem("find the servers that an account's approval rule covers", read)
-      : read());
+    // An account's rule holds in the member's other Spaces too.
+    const servers =
+      target.scope === "account"
+        ? await mcpServerSlugsInEverySpace(deps.prisma, run.userId)
+        : await deps.prisma.mcpServer.findMany({
+            where: mcpServerIn(scope),
+            select: { slug: true },
+          });
     const covered = ({ slug }: { slug: string }) =>
       matchValue.toLowerCase().startsWith(mcpToolName(slug, "").toLowerCase());
     if (servers.filter(covered).length > 1)
