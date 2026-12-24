@@ -29,6 +29,7 @@ import {
   lockAccountApprovals,
   lockApprovalRule,
   lockSpaceSettings,
+  mcpServerIn,
   OrganizationApprovalError,
   organizationPolicyForSpace,
   readEffectiveApprovalRules,
@@ -38,6 +39,7 @@ import {
 import { z } from "zod";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { truncate } from "../../approvals/approval-ask.js";
+import { mcpToolName } from "../../mcp/mcp-tool-permissions.js";
 import { cardName, singleLine } from "../../tools/fleet/fleet-fields.js";
 import { isLazyCatalogControlRoute } from "../../tools/lazy-tool-catalog.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -107,7 +109,7 @@ const CURRENT: Record<Effect | "default", WordedText> = {
   always_allow: say("alwaysAllow"),
   require_approval: say("alwaysAsk"),
   deny: say("blocked"),
-  default: joinWords([say("default"), " (", say("approvalMode"), ")"]),
+  default: say("none"),
 };
 
 function cardTitle(change: Change, name: string): WordedText {
@@ -264,6 +266,20 @@ export async function prepareApprovalRuleSuggestion(
       code: "approval_rule_shared_name",
       error: `The user's rule for ${label} also covers other apps' actions with that name. Tell them to change it in Settings → Approvals.`,
     };
+  // The member's own server and the organization's can share a slug, and a rule is for both.
+  if (server) {
+    const servers = await deps.prisma.mcpServer.findMany({
+      where: mcpServerIn(scope),
+      select: { slug: true },
+    });
+    const covers = ({ slug }: { slug: string }) =>
+      mcpToolName(slug, server.tool).toLowerCase() === matchValue.toLowerCase();
+    if (servers.filter(covers).length > 1)
+      return {
+        code: "approval_rule_shared_name",
+        error: `A rule for ${label} would also cover another server with the same id. Tell the user to change it in Settings → Approvals.`,
+      };
+  }
   const now = currentEffect(shown);
   const mode = preference ? approvalModeFromPreference(preference) : undefined;
   // Never ask honours only blocks, so any other rule, or removing one, would change nothing.
@@ -305,7 +321,6 @@ export async function prepareApprovalRuleSuggestion(
           : []),
         ...(name === whole ? [] : [row(say("name"), whole)]),
         row(say("current"), CURRENT[now]),
-        ...(effect ? [] : [row(say("change"), CURRENT.default)]),
         // The bot's own words, in quotes and under its name, apart from what the card knows.
         ...(why ? [row(joinWords([say("reason"), " (", say("bot"), ")"]), `“${why}”`)] : []),
       ],

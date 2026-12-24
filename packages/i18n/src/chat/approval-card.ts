@@ -315,7 +315,7 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   alwaysAsk: () => t`Always ask`,
   block: () => t`Block`,
   blocked: () => t`Blocked`,
-  approvalMode: () => t`Approval mode`,
+  none: () => t`None`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

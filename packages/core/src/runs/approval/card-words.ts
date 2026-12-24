@@ -199,7 +199,7 @@ export const CARD_PHRASES = {
   alwaysAsk: "Always ask",
   block: "Block",
   blocked: "Blocked",
-  approvalMode: "Approval mode",
+  none: "None",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
