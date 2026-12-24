@@ -42,6 +42,7 @@ import {
 import { hidePayment, payments, paymentSchema } from "./payments";
 import { setting, storeSetting, wake } from "./settings";
 import { movePromise, promiseList, type SentRow } from "./promises";
+import { dropAsk } from "./travel";
 import { sentAsk } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
 
@@ -285,7 +286,7 @@ export function planAction(
         if (!b.enabled) {
           db.write("DELETE FROM followups WHERE automatic=1");
           db.write("DELETE FROM mail_notices");
-          db.write("DELETE FROM jobs WHERE kind='travel' AND lease IS NULL");
+          dropAsk(db);
           for (const j of db.all(
             "SELECT id FROM jobs WHERE kind IN ('brief','news') OR (kind='prepare' AND json_extract(request,'$.recovery')=1)",
           ))

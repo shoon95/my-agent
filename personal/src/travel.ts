@@ -73,7 +73,10 @@ export function tellTravel(
   core: { upcoming?: Upcoming[]; nearby?: Upcoming[] } | null,
   now = Date.now(),
 ) {
-  if (!core?.upcoming) return false;
+  if (!core) return false;
+  // 아직 가져가지 않은 것은 방금 읽은 달력으로 새로 맡긴다. 그사이 지우거나 고쳤거나 읽을 수 없게 된 장소는 보내지 않는다.
+  dropAsk(db);
+  if (!core.upcoming) return false;
   const { upcoming, nearby = [] } = core;
   const rows = [...upcoming, ...nearby]
     .filter(({ at }) => at > now)
@@ -138,10 +141,12 @@ function mayAsk(db: Store, now: number) {
   const { asked, answered } = asks(db, now);
   return mayTell(db, "travel", now) && asked < asksPerDay && asked === answered;
 }
+/** 맡겼지만 아직 가져가지 않은 것을 지운다. */
+export function dropAsk(db: Store) {
+  db.write("DELETE FROM jobs WHERE kind='travel' AND lease IS NULL");
+}
 /** 아직 모르는 길을 모아 한 번 맡긴다. 작업에는 장소 이름만 적고, 끝나면 작업과 함께 지운다. */
 function ask(db: Store, waiting: Pair[], now: number) {
-  // 아직 가져가지 않은 것은 방금 읽은 달력으로 새로 맡긴다. 그사이 지우거나 고친 장소는 보내지 않는다.
-  db.write("DELETE FROM jobs WHERE kind='travel' AND lease IS NULL");
   if (
     !waiting.length ||
     !mayAsk(db, now) ||

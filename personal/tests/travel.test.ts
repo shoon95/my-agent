@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { dropUnclaimed, pruneTransient } from "../src/continuity";
 import { talksLeft } from "../src/frequency";
+import { settleCore } from "../src/notices";
 import { planAction } from "../src/planner";
 import { korea } from "./morning.test";
 import { calendar } from "./overlaps.test";
@@ -255,6 +256,24 @@ test("a place changed before the ask is taken is asked as it is now", (t) => {
   assert.deepEqual(ask()?.pairs, [["강남역", "수원역"]]);
   next();
   assert.equal(state.db.all("SELECT 1 FROM jobs").length, 1);
+});
+
+test("an ask that waits is dropped once the private space cannot be read", (t) => {
+  const { state, tight, at, next, ask } = trips(t);
+  const jobs = () => state.db.all("SELECT 1 FROM jobs").length;
+  // 다른 사람이 들어온 공간은 읽지 않아, 본체가 설정만 준다.
+  const shared = { quiet: null, timezone: "Asia/Seoul" };
+  tight();
+  at("24T09:00");
+  // 본체가 답하지 않은 것은 달력이 바뀐 것이 아니다.
+  settleCore(state.db, null);
+  assert.equal(jobs(), 1);
+  settleCore(state.db, shared);
+  assert.equal(jobs(), 0);
+  next();
+  assert.ok(ask());
+  settleCore(state.db, shared);
+  assert.equal(jobs(), 1);
 });
 
 test("a trip across midnight shows the day of each event", (t) => {
