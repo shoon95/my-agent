@@ -75,9 +75,11 @@ describeRunsList("runs.list activity tracker", () => {
     expect(active.runs.find((run) => run.botName === "Beta")?.notificationsEnabled).toBe(false);
     expect(active.runs.some((run) => run.status === "completed")).toBe(false);
 
-    const recent = await rpc<{ runs: RunActivityRow[] }>(app, cookie, "runs/list", {
-      filter: "recent",
-    });
+    const recent = await rpc<RunsListOutput>(app, cookie, "runs/list", { filter: "recent" });
+    // 폰은 이 표시를 처음 받을 때 곁가지의 지난 답을 거른다.
+    expect(recent.sideChats).toBeUndefined();
+    const asked = { filter: "recent", sideChats: true };
+    expect(await rpc(app, cookie, "runs/list", asked)).toMatchObject({ sideChats: true });
     expect(recent.runs.some((run) => run.botName === "Alpha" && run.status === "completed")).toBe(
       true,
     );

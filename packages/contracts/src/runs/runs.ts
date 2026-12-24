@@ -176,6 +176,8 @@ export const RunsListOutputSchema = z.object({
   runs: z.array(RunActivityRowSchema),
   /** The caller's own, for a phone that notifies from this list. Older servers omit it. */
   quietHours: ZonedQuietHoursSchema.nullable().optional(),
+  /** 곁가지가 저마다 한 줄로 들어 있다. 폰은 처음 받은 곁가지의 지난 답을 알리지 않는다. 옛 서버는 보내지 않는다. */
+  sideChats: z.boolean().optional(),
 });
 export type RunsListOutput = z.infer<typeof RunsListOutputSchema>;
 
