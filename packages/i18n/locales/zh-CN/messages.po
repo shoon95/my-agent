@@ -6985,10 +6985,6 @@ msgstr "无法更改应用图标"
 msgid "Couldn’t confirm the routine started"
 msgstr "无法确认例行任务已开始"
 
-#: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
-msgstr "无法向服务器确认，通知可能仍会显示姓名和消息。联网后请重新打开应用。"
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "无法复制命令"
@@ -17072,6 +17068,10 @@ msgstr "已延后"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "部分登录信息可能已保存。再次导入该文件时会跳过它们。"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "部分通知（例如由旧版应用设置的通知）可能仍会显示这些内容。"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx

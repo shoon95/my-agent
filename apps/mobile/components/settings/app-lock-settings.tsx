@@ -7,10 +7,10 @@ import {
   setNotificationContentShown,
   useAppLock,
 } from "../../lib/lock/app-lock";
-import { hiddenContentMayShow } from "../../lib/lock/hidden-content";
 import type { AuthResult, LockChoice } from "../../lib/lock/lock-state";
 import { useSave } from "../../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { personalServer } from "../../lib/settings/personal-server";
 import { MenuPicker } from "../ui/menu-picker";
 import { SettingsGroup, SettingsSwitch } from "./settings-group";
 
@@ -29,19 +29,6 @@ export function AppLockSettings() {
     onFailed: () => Alert.alert(t`App lock`, t`Could not save`),
   });
   if (!appLockSupported) return null;
-
-  const changeContent = async (next: boolean) => {
-    const result = await setNotificationContentShown(next);
-    if (result === "ok" && !next)
-      void hiddenContentMayShow().then((mayShow) => {
-        if (mayShow)
-          Alert.alert(
-            t`Show content in notifications`,
-            t`Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online.`,
-          );
-      });
-    return result;
-  };
 
   const shown = notificationContentShown();
   const value: LockChoice = lock.state === "off" ? "off" : lock.delay;
@@ -66,10 +53,17 @@ export function AppLockSettings() {
       {shown === null ? null : (
         <SettingsSwitch
           label={t`Show content in notifications`}
-          detail={t`When off, names and messages stay hidden. Incoming calls still show who is calling.`}
+          detail={[
+            t`When off, names and messages stay hidden. Incoming calls still show who is calling.`,
+            // 이런 푸시는 시스템이 바로 그려 앱이 가리지 못한다. 개인용 앱에는 푸시가 오지 않는다.
+            !personalServer() &&
+              t`Some notifications, such as ones set up by an older version of this app, can still show them.`,
+          ]
+            .filter(Boolean)
+            .join("\n")}
           disabled={save.pending}
           value={shown}
-          onChange={(next) => save.run(() => changeContent(next))}
+          onChange={(next) => save.run(() => setNotificationContentShown(next))}
         />
       )}
     </SettingsGroup>

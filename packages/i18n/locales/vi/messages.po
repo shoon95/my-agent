@@ -6985,10 +6985,6 @@ msgstr "Không đổi được biểu tượng ứng dụng"
 msgid "Couldn’t confirm the routine started"
 msgstr "Không xác nhận được tác vụ định kỳ đã bắt đầu"
 
-#: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
-msgstr "Không thể kiểm tra với máy chủ nên thông báo có thể vẫn hiện tên và tin nhắn. Hãy mở lại ứng dụng khi bạn có mạng."
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Không sao chép được lệnh"
@@ -17072,6 +17068,10 @@ msgstr "Đã tạm hoãn"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Một số thông tin đăng nhập có thể đã được lưu. Nhập lại tệp sẽ bỏ qua chúng."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Một số thông báo, chẳng hạn thông báo do phiên bản cũ của ứng dụng này thiết lập, có thể vẫn hiện chúng."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx

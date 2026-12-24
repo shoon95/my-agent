@@ -6979,10 +6979,6 @@ msgstr "เปลี่ยนไอคอนแอปไม่สำเร็จ
 msgid "Couldn’t confirm the routine started"
 msgstr "ยืนยันไม่ได้ว่ารูทีนเริ่มทำงานแล้ว"
 
-#: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
-msgstr "ตรวจสอบกับเซิร์ฟเวอร์ไม่ได้ การแจ้งเตือนจึงอาจยังแสดงชื่อและข้อความอยู่ เปิดแอปอีกครั้งเมื่อออนไลน์"
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "คัดลอกคำสั่งไม่ได้"
@@ -17066,6 +17062,10 @@ msgstr "ปักเวลาแล้ว"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "ข้อมูลเข้าสู่ระบบบางส่วนอาจถูกบันทึกไว้แล้ว การนำเข้าไฟล์อีกครั้งจะข้ามรายการเหล่านั้น"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "การแจ้งเตือนบางรายการ เช่น ที่ตั้งค่าโดยแอปเวอร์ชันเก่า อาจยังแสดงข้อมูลเหล่านี้อยู่"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx

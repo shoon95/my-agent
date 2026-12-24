@@ -6985,10 +6985,6 @@ msgstr "לא ניתן היה לשנות את סמל האפליקציה"
 msgid "Couldn’t confirm the routine started"
 msgstr "לא ניתן לאשר שהרוטינה הופעלה"
 
-#: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
-msgstr "לא ניתן היה לבדוק מול השרת, ולכן ההתראות עדיין עשויות להציג שמות והודעות. יש לפתוח שוב את האפליקציה כשיש חיבור לאינטרנט."
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "לא ניתן להעתיק את הפקודה"
@@ -17072,6 +17068,10 @@ msgstr "בנודניק"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "ייתכן שחלק מפרטי ההתחברות נשמרו. ייבוא חוזר של הקובץ ידלג עליהם."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "חלק מההתראות, כמו כאלה שהוגדרו בגרסה ישנה יותר של האפליקציה, עדיין עשויות להציג אותם."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx

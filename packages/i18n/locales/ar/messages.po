@@ -6985,10 +6985,6 @@ msgstr "تعذّر تغيير أيقونة التطبيق"
 msgid "Couldn’t confirm the routine started"
 msgstr "تعذّر تأكيد بدء الروتين"
 
-#: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
-msgstr "تعذّر التحقق من الخادم، لذا قد تستمر الإشعارات في إظهار الأسماء والرسائل. افتح التطبيق مرة أخرى عندما تكون متصلاً بالإنترنت."
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "تعذّر نسخ الأمر"
@@ -17072,6 +17068,10 @@ msgstr "مؤجل"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "ربما حُفظت بعض بيانات تسجيل الدخول. سيتخطاها استيراد الملف مرة أخرى."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "قد تستمر بعض الإشعارات في إظهارها، مثل تلك التي أعدّها إصدار أقدم من هذا التطبيق."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx

@@ -6985,10 +6985,6 @@ msgstr "Não foi possível alterar o ícone do app"
 msgid "Couldn’t confirm the routine started"
 msgstr "Não foi possível confirmar que a rotina começou"
 
-#: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
-msgstr "Não foi possível verificar com o servidor, então as notificações ainda podem mostrar nomes e mensagens. Abra o app de novo quando estiver on-line."
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "Não foi possível copiar o comando"
@@ -17072,6 +17068,10 @@ msgstr "Adiado"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Alguns logins podem ter sido salvos. Importar o arquivo de novo os ignora."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Algumas notificações, como as configuradas por uma versão anterior deste app, ainda podem mostrá-los."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx

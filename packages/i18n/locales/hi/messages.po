@@ -6985,10 +6985,6 @@ msgstr "ऐप आइकन नहीं बदला जा सका"
 msgid "Couldn’t confirm the routine started"
 msgstr "रूटीन शुरू होने की पुष्टि नहीं हो सकी"
 
-#: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Couldn't check with the server, so notifications may still show names and messages. Open the app again when you're online."
-msgstr "सर्वर से जाँच नहीं हो सकी, इसलिए सूचनाओं में नाम और संदेश अब भी दिख सकते हैं। ऑनलाइन होने पर ऐप फिर से खोलें।"
-
 #: apps/mobile/app/(settings)/general.tsx
 msgid "Couldn't copy command"
 msgstr "कमांड कॉपी नहीं की जा सकी"
@@ -17072,6 +17068,10 @@ msgstr "स्नूज़ किए गए"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "कुछ लॉगिन शायद सहेजे जा चुके हैं। फ़ाइल फिर से इम्पोर्ट करने पर वे छोड़ दिए जाते हैं।"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "कुछ सूचनाएँ, जैसे इस ऐप के पुराने संस्करण से सेट की गई, इन्हें अब भी दिखा सकती हैं।"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx

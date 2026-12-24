@@ -59,8 +59,8 @@ class RakazoNotificationService : Service() {
   private val mail by lazy { PersonalMail(this) }
   private val quietNews by lazy { QuietNews(AndroidQuietPhone(this)) }
   @Volatile private var showingMailStandby = false
-  /** 떠 있는 작업 표시를 그대로 다시 그린다. */
-  private var redrawLive: (() -> Unit)? = null
+  /** 떠 있는 작업 표시를 그린 것. 표시가 없으면 null이다. */
+  private var drawLive: (() -> Unit)? = null
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
   private val alertedAttention = mutableSetOf<String>()
@@ -82,6 +82,7 @@ class RakazoNotificationService : Service() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     // Channel names follow the current locale; recreating an existing channel updates its copy.
     createRakazoChannels(this)
+    var redrawn = false
     val generation = synchronized(sessionLock) {
       if (intent?.getBooleanExtra(EXTRA_RESET_TOKEN, false) == true) tokenCache.reset()
       intent?.getStringExtra(EXTRA_MUTED_BOT_ID)?.let { botId ->
@@ -95,12 +96,11 @@ class RakazoNotificationService : Service() {
       sessionGeneration.incrementAndGet().also {
         val opened = intent?.action == ACTION_THREAD_CHANGED && (openBotId != null || openThreadId != null)
         if (opened) clearLive()
-        // 서버에 닿지 않아도 작업 표시를 잃지 않고 바로 가린다.
-        else if (intent?.action == ACTION_CONTENT_CHANGED) runCatching { redrawLive?.invoke() }.onFailure { clearLive() }
+        else if (intent?.action == ACTION_CONTENT_CHANGED) redrawn = redrawLive()
       }
     }
     mail.refresh(scope)
-    if (mail.activeStream() != null && !showMailStandby()) mail.stop()
+    if (!redrawn && mail.activeStream() != null && !showMailStandby()) mail.stop()
     // 연결이 끊겨 있어도 메일 표시만 바로 제거하고 봇의 작업 알림은 유지한다.
     if (showingMailStandby && mail.activeStream() == null) clearLive()
     pollJob?.cancel()
@@ -341,7 +341,13 @@ class RakazoNotificationService : Service() {
       liveBuilder.setShortCriticalText(context.getString(R.string.rakazo_live_working))
     }
     foreground(liveBuilder.build())
-    redrawLive = { showLive(active, avatarStyle, context) }
+    drawLive = { showLive(active, avatarStyle, context) }
+  }
+
+  /** 서버에 묻지 않고 작업 표시를 그 자리에서 다시 그린다. 그리지 못하면 내용이 남지 않게 없앤다. */
+  private fun redrawLive(): Boolean {
+    val draw = drawLive ?: return false
+    return runCatching(draw).onFailure { clearLive() }.isSuccess
   }
 
   private fun foreground(notification: Notification, standby: Boolean = false) {
@@ -355,7 +361,7 @@ class RakazoNotificationService : Service() {
       startForeground(LIVE_NOTIFICATION_ID, notification)
     }
     showingMailStandby = standby
-    redrawLive = null
+    drawLive = null
   }
 
   private fun liveStatusIcon(bot: NotificationSender?, avatarStyle: String): Icon {
@@ -418,7 +424,7 @@ class RakazoNotificationService : Service() {
     if (mail.activeStream() != null && showMailStandby()) return
     stopForeground(STOP_FOREGROUND_REMOVE)
     showingMailStandby = false
-    redrawLive = null
+    drawLive = null
     manager.cancel(LIVE_NOTIFICATION_ID)
   }
 
@@ -446,7 +452,7 @@ class RakazoNotificationService : Service() {
   }
 
   private fun stop() {
-    redrawLive = null
+    drawLive = null
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }

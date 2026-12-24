@@ -60,7 +60,7 @@ describe("알림에 내용 보이기", () => {
       /synchronized\(sessionLock\) \{[\s\S]*storage\.showsContent = shown\n\s+if \(!shown\) \{[\s\S]*manager\.cancel\(it\.tag, it\.id\)[\s\S]*ACTION_CONTENT_CHANGED\)\n\s+RakazoCallService\.redraw\(\)/,
     );
     expect(source("RakazoNotificationService.kt")).toContain(
-      "ACTION_CONTENT_CHANGED) runCatching { redrawLive?.invoke() }.onFailure { clearLive() }",
+      "intent?.action == ACTION_CONTENT_CHANGED) redrawn = redrawLive()",
     );
     expect(source("SenderPush.kt")).toMatch(/synchronized\(sessionLock\) \{\s+post\(/);
   });
