@@ -134,6 +134,14 @@ export function useComposerTriggers({
     if (removeSlashQuery()) onSlashAction?.(action);
   }
 
+  /** Puts a failed send's skills back in front of the ones picked since. */
+  function returnSkills(failed: AgentSkillCatalogEntry[]) {
+    setSelectedSkills((newer) => [
+      ...failed,
+      ...newer.filter(({ id }) => !failed.some((skill) => skill.id === id)),
+    ]);
+  }
+
   /** Removes one skill, or the last one picked when none is named. */
   function removeSkill(skill = selectedSkills.at(-1)) {
     markEdited();
@@ -215,6 +223,7 @@ export function useComposerTriggers({
     insertSkill,
     runSlashAction,
     removeSkill,
+    returnSkills,
     mentionListboxId,
     slashListboxId,
     mentionOptions,

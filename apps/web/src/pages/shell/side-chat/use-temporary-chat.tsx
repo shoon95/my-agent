@@ -16,6 +16,7 @@ import { CopyButton } from "../../../components/CopyButton";
 import {
   readComposerDraft,
   subscribeComposerDraftAccepted,
+  subscribeComposerDraftReplaced,
 } from "../../../lib/composer/composer-draft";
 import { useSave } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
@@ -91,11 +92,18 @@ export function useTemporaryChat({
     [...quotes.map(({ comment }) => comment), readComposerDraft(draftKey)]
       .filter(Boolean)
       .join("\n\n");
-  // 보내던 글을 서버가 받았다는 답은 끝난 뒤에도 온다. 그 글은 지워졌으니 다시 읽는다.
-  useEffect(
-    () => end && subscribeComposerDraftAccepted(draftKey, () => setEnd({ ...end })),
-    [end, draftKey],
-  );
+  // 보내던 글을 서버가 받았거나 받지 못했다는 답은 끝난 뒤에도 온다. 받은 글은 지워지고, 받지 못한
+  // 글은 쓰던 글 앞에 돌아왔으니 다시 읽는다.
+  useEffect(() => {
+    if (!end) return;
+    const reread = () => setEnd({ ...end });
+    const stopAccepted = subscribeComposerDraftAccepted(draftKey, reread);
+    const stopReplaced = subscribeComposerDraftReplaced(draftKey, reread);
+    return () => {
+      stopAccepted();
+      stopReplaced();
+    };
+  }, [end, draftKey]);
   useEffect(() => {
     if (!temporary) return;
     const onEnded = () => setEnd((end) => end ?? { here: false });

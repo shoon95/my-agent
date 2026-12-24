@@ -7,6 +7,7 @@ import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   assertCanChangeLockedBot,
   restoreBotUnderComputerQuota,
+  restoredBot,
   withTransactionRetry,
 } from "@rakazo/db";
 
@@ -31,7 +32,7 @@ export async function restoreBotAndRoutines(
             computerId: bot.computer.id,
           });
         } else {
-          await tx.bot.update({ where: { id: bot.id }, data: { archivedAt: null } });
+          await tx.bot.update({ where: { id: bot.id }, data: restoredBot() });
         }
         await assertCanChangeLockedBot(tx, actor, bot.id);
       }),

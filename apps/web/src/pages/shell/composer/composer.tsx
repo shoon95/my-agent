@@ -32,12 +32,13 @@ import { appendOfferText, useComposerOffers } from "../../../lib/composer/cart-c
 import {
   appendComposerDraftText,
   beginComposerDraftSubmission,
+  canReturnDraft,
   chatWasDeleted,
   keepComposerRetryNonce,
-  readComposerDraft,
-  readComposerDraftBindings,
   readComposerRetryNonce,
+  readComposition,
   replaceComposerDraft,
+  returnFailedWords,
   settleComposerDraftSubmission,
   subscribeComposerDraftAccepted,
   subscribeComposerDraftReplaced,
@@ -73,6 +74,7 @@ import type { ArmedQuote } from "./use-composer-actions";
 import { useComposerFileDrop } from "./use-composer-file-drop";
 import { useComposerLayout } from "./use-composer-layout";
 import { useComposerTriggers } from "./use-composer-triggers";
+import { useImeComposing } from "./use-ime-composing";
 import { usePageCitations } from "./use-page-citations";
 
 export const LARGE_PASTE_THRESHOLD = 4_000;
@@ -185,11 +187,8 @@ const ComposerBody = memo(function Composer({
   docked?: boolean;
 }) {
   const { t } = useLingui();
-  const [composition, setComposition] = useState(() => ({
-    text: readComposerDraft(draftKey),
-    bindings: readComposerDraftBindings(draftKey),
-  }));
-  const [imeComposing, setImeComposing] = useState(false);
+  const [composition, setComposition] = useState(() => readComposition(draftKey));
+  const { composing: imeComposing, composed, fieldEvents } = useImeComposing();
   const [largePaste, setLargePaste] = useState<{
     text: string;
     before: typeof composition;
@@ -246,6 +245,7 @@ const ComposerBody = memo(function Composer({
     insertSkill,
     runSlashAction,
     removeSkill,
+    returnSkills,
     mentionListboxId,
     slashListboxId,
     mentionOptions,
@@ -314,19 +314,24 @@ const ComposerBody = memo(function Composer({
   );
   // A draft rewritten from elsewhere (late dictation or a left chat's recovered send) shows
   // here, so the next edit keeps it.
-  useEffect(
-    () => subscribeComposerDraftReplaced(draftKey, (text) => showReplacedDraft.current(text)),
-    [draftKey],
-  );
+  useEffect(() => subscribeComposerDraftReplaced(draftKey, () => showDraft.current()), [draftKey]);
   // Read through a ref: the subscription outlives the render whose pickers state it would see.
-  const showReplacedDraft = useRef((_text: string) => {});
-  showReplacedDraft.current = (text) => {
+  const showDraft = useRef((_next?: typeof composition, _persist?: boolean) => {});
+  showDraft.current = (next = readComposition(draftKey), persist = false) => {
+    const typed = compositionRef.current.text;
+    const field = textareaRef.current;
+    const caret = { start: next.text.length, end: next.text.length };
+    // Words returned in front of the ones being typed leave the caret where it is among them.
+    if (field && typed && next.text.endsWith(typed)) {
+      caret.start += field.selectionStart - typed.length;
+      caret.end += field.selectionEnd - typed.length;
+      if (document.activeElement === field) pendingCaret.current = caret;
+    }
     // An edit like typing: a send still in flight must not restore its older text over it.
     markEdited();
-    const bindings = readComposerDraftBindings(draftKey);
-    commitComposition({ text, bindings }, false);
-    // The pickers follow the new text, as after an edit, with the caret at its end.
-    updatePickers(text, text.length, text.length, bindings);
+    commitComposition(next, persist);
+    // The pickers follow the new text, as after an edit.
+    updatePickers(next.text, caret.start, caret.end, next.bindings);
   };
   // An open page rewrites what this chat sends (pageReply), so it is part of the payload.
   const dock = pageSession?.dock ?? noDock;
@@ -520,7 +525,8 @@ const ComposerBody = memo(function Composer({
     );
     const mentions = composerMentionsForPrompt(submitted.text, selectedSkills, submitted.bindings);
     const submission = beginComposerDraftSubmission(draftKey, draft);
-    commitComposition({ text: "", bindings: [] }, false);
+    const cleared: typeof composition = { text: "", bindings: [] };
+    commitComposition(cleared, false);
     setMentionQuery(null);
     setMentionHighlightKey(null);
     setSlashQuery(null);
@@ -544,39 +550,34 @@ const ComposerBody = memo(function Composer({
       if (nonceRecoverable) keepComposerRetryNonce(draftKey, submission, clientNonce);
       return;
     }
-    if (chatWasDeleted(draftKey)) return;
-    // A dictation queued behind this send, and no other edit since, joins the failed
-    // words instead of going out alone; the send's error stays.
-    if (queuedDictation.current === revision + 1 && editRevision.current === revision + 1) {
-      queuedDictation.current = null;
-      setDictationSendDue(null);
-      retryNonce.current = null;
-      const queued = compositionRef.current;
-      const words = queued.text;
-      const restored = { text: `${submitted.text} ${words}`, bindings: submitted.bindings };
-      if (mountedRef.current && draftKeyRef.current === draftKey) {
-        commitComposition(restored);
-        setSelectedSkills(selectedSkills);
-        return;
-      }
-      // Once the chat was left, a composer reopened for it owns the saved draft; only a draft
-      // still holding just these words, mentions included, is this send's to restore, and the
-      // reopened field follows it. The same spelling bound to a mention there is a newer edit.
-      if (
-        readComposerDraft(draftKey) === words &&
-        JSON.stringify(readComposerDraftBindings(draftKey)) === JSON.stringify(queued.bindings)
-      )
-        replaceComposerDraft(draftKey, restored.text, restored.bindings);
+    const syllable = composed();
+    if (syllable) await syllable;
+    if (!canReturnDraft(draftKey, submission)) return;
+    const untouched = editRevision.current === revision;
+    // An untouched draft retains its nonce for an unchanged retry. This composer still carries the
+    // reply and attachments the send carried; the stored nonce is only for plain text.
+    if (untouched && nonceRecoverable) keepComposerRetryNonce(draftKey, submission, clientNonce);
+    const here = draftKeyRef.current === draftKey;
+    const shown = here && mountedRef.current;
+    const overwritten = here && compositionRef.current !== cleared;
+    // Once the chat was left, its saved draft is what a composer reopened for it shows.
+    const newer = shown ? compositionRef.current : readComposition(draftKey);
+    // A dictation queued behind this send, and no other edit since, continues the failed words
+    // instead of going out alone.
+    const continued =
+      queuedDictation.current === revision + 1 &&
+      editRevision.current === revision + 1 &&
+      newer.text === compositionRef.current.text;
+    const next = returnFailedWords(submission, submitted, newer, { overwritten, continued });
+    if (!shown) {
+      if (draftKey && next !== newer) replaceComposerDraft(draftKey, next.text, next.bindings);
       return;
     }
-    // Restore only an untouched draft, retaining its nonce for an unchanged retry.
-    // This composer still carries the reply and attachments the send carried, so
-    // the in-memory nonce is safe here; the stored one is only for plain text.
-    if (editRevision.current !== revision) return;
-    retryNonce.current = clientNonce;
-    if (nonceRecoverable) keepComposerRetryNonce(draftKey, submission, clientNonce);
-    commitComposition(submitted, false);
-    setSelectedSkills(selectedSkills);
+    if (untouched) {
+      retryNonce.current = clientNonce;
+      commitComposition(next, false);
+    } else showDraft.current(next, overwritten);
+    returnSkills(selectedSkills);
   }
 
   function handlePaste(event: ClipboardEvent<HTMLTextAreaElement>) {
@@ -834,9 +835,7 @@ const ComposerBody = memo(function Composer({
               ref={textareaRef}
               onScroll={onTextareaScroll}
               value={draft}
-              onCompositionStart={() => setImeComposing(true)}
-              onCompositionEnd={() => setImeComposing(false)}
-              onBlur={() => setImeComposing(false)}
+              {...fieldEvents}
               onChange={(event) => {
                 completedSelection.current = null;
                 updateDraft(

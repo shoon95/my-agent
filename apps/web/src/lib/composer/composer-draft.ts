@@ -18,17 +18,21 @@ removeStoredDrafts((_, prefix) => prefix === LEGACY_COMPOSER_SEND_STORAGE_PREFIX
 /** `appended`: words added from outside the composer while this send was in flight. */
 type ComposerDraftSubmission = {
   text: string;
+  signIn: number;
   bindingRecord: string | null;
   appended?: string;
   memory?: MemoryDraft;
 };
 type Draft = { text: string; bindings: readonly ComposerMentionBinding[] };
+type Composition = Draft & { bindings: ComposerMentionBinding[] };
 type MemoryDraft = Draft & {
   nonce?: string;
   superseded?: { text: string; bindingRecord: string | null };
 };
 const unsavedDrafts = new Map<string, MemoryDraft>();
 const pendingSubmissions = new Map<string, ComposerDraftSubmission>();
+/** Counts sign-outs, so a send that outlives one leaves its words to nobody. */
+let signIn = 0;
 const acceptedListeners = new Map<string, Set<(text: string) => void>>();
 // Keep quoted page content in this tab only, including while another chat is open.
 const citationDrafts = new Map<string, PageCitation[]>();
@@ -119,6 +123,30 @@ export function replaceComposerDraft(
   return persisted;
 }
 
+/**
+ * The draft after a failed send: its words in front of the newer ones, with the mentions of both.
+ * The newer ones follow as a paragraph of their own, unless they were spoken on from the failed
+ * ones (`continued`). A draft that started from the failed words, rather than being written over
+ * them (`overwritten`), gets them back only once they are gone from it.
+ */
+export function returnFailedWords(
+  submission: ComposerDraftSubmission,
+  failed: Composition,
+  newer: Composition,
+  { overwritten, continued }: { overwritten: boolean; continued: boolean },
+): Composition {
+  const started = !overwritten || submission.appended;
+  const held = !failed.text || (started && newer.text.includes(failed.text));
+  if (held) return newer;
+  const front = newer.text ? failed.text + (continued ? " " : "\n\n") : failed.text;
+  const moved = newer.bindings.map((binding) => ({
+    ...binding,
+    start: binding.start + front.length,
+    end: binding.end + front.length,
+  }));
+  return { text: front + newer.text, bindings: [...failed.bindings, ...moved] };
+}
+
 export function beginComposerDraftSubmission(
   threadKey: string,
   text: string,
@@ -128,6 +156,7 @@ export function beginComposerDraftSubmission(
   writeComposerRetryNonce(threadKey, null);
   const submission = {
     text,
+    signIn,
     bindingRecord: readBindingRecord(threadKey),
     memory: unsavedDrafts.get(threadKey),
   };
@@ -190,6 +219,13 @@ export function keepComposerRetryNonce(
     readBindingRecord(threadKey) === submission.bindingRecord
   )
     writeComposerRetryNonce(threadKey, nonce);
+}
+
+/** Whether a failed send may still return its words: not to a deleted chat, nor past a sign-out. */
+export function canReturnDraft(threadKey: string, submission: ComposerDraftSubmission): boolean {
+  // An ended temporary chat is forgotten by its own key rather than with its bot.
+  const deleted = chatWasDeleted(threadKey) || deletedChats.has(threadKey);
+  return !deleted && submission.signIn === signIn;
 }
 
 let sendingWork = false;
@@ -299,6 +335,7 @@ function forgetChat(chat: string) {
 
 /** Signing out leaves no saved draft, its mentions or its retry nonce for whoever uses this browser next. */
 export function clearComposerDrafts(): void {
+  signIn += 1;
   recording = undefined;
   deletedChats.clear();
   pendingSubmissions.clear();
@@ -470,6 +507,11 @@ export function readComposerDraftBindings(
     }
     return [];
   }
+}
+
+/** A chat's saved words with their mentions, as its composer shows them. */
+export function readComposition(threadKey: string): Composition {
+  return { text: readComposerDraft(threadKey), bindings: readComposerDraftBindings(threadKey) };
 }
 
 export function readComposerDraft(

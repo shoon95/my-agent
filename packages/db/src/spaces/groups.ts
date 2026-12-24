@@ -5,6 +5,7 @@ import { deletePageShareSecrets } from "../artifacts/page-shares.js";
 import {
   expireComputerExecutionLeases,
   restoreBotUnderComputerQuota,
+  restoredBot,
 } from "../computers/computers.js";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { IsolationError } from "../database/scope.js";
@@ -679,7 +680,7 @@ export function createGroupRepos(prisma: PrismaClient) {
                 computerId: bot.computer.id,
               });
             } else {
-              await tx.bot.update({ where: { id: bot.id }, data: { archivedAt: null } });
+              await tx.bot.update({ where: { id: bot.id }, data: restoredBot() });
             }
           }
           await tx.chatGroup.update({ where: { id: groupId }, data: { archivedAt: null } });

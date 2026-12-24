@@ -1210,7 +1210,7 @@ describe("bot restore computer quota", () => {
     expect(response.status).toBe(200);
     expect(prisma.bot.update).toHaveBeenCalledWith({
       where: { id: "bot-archived" },
-      data: { archivedAt: null },
+      data: { archivedAt: null, restoredAt: expect.any(Date) },
     });
   });
 

@@ -1,10 +1,11 @@
 vi.mock("../settings/ai-consent", () => ({ promptAiConsent: vi.fn() }));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
+import { deferred, flush } from "@rakazo/core/test-async";
 import * as SecureStore from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccount, signOut } from "../auth/api-auth.js";
-import { currentApiBase } from "./api.js";
+import { currentApiBase, noteServerReachable } from "./api.js";
 import {
   forgetSavedServer,
   loadApiBase,
@@ -56,6 +57,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -383,5 +385,128 @@ describe("signed-in accounts", () => {
           .sort(),
       ).toEqual(["Bearer c-token", "Bearer d-token"]),
     );
+  });
+});
+
+describe("ending push on the server switched away from", () => {
+  const PENDING_KEY = "rakazo.ending_push";
+  // Back twice in a row, as a flapping connection is.
+  const reconnect = async () => [false, true, false, true].forEach(noteServerReachable);
+  const later = (hours: number) => vi.setSystemTime(Date.now() + hours * 3_600_000);
+
+  /** Answers each end of push with the next status, then with 200. */
+  function endPushCalls(...answers: (number | Promise<number>)[]) {
+    const sent: { url: string; headers: Headers; saved?: string }[] = [];
+    const answer = async (url: string, init?: RequestInit) => {
+      if (!url.endsWith("/rpc/notifications/unregisterPush")) return new Response("{}");
+      sent.push({ url, headers: new Headers(init?.headers), saved: store.get(PENDING_KEY) });
+      return new Response("{}", { status: await (answers.shift() ?? 200) });
+    };
+    vi.stubGlobal("fetch", vi.fn(answer));
+    return sent;
+  }
+
+  async function leaveOne(...answers: (number | Promise<number>)[]) {
+    const sent = endPushCalls(...answers);
+    await saveApiBase(ONE, ACCESS);
+    await restoreSessionToken("one-token");
+    noteSessionAccount(currentSessionGeneration(), ONE, { userId: "c", email: "c@example.test" });
+    await saveApiBase(TWO, {});
+    await flush();
+    noteServerReachable(false);
+    await flush();
+    expect(sent).toHaveLength(1);
+    return sent;
+  }
+
+  it.each([
+    ["the connection returns", reconnect],
+    ["the app opens", loadApiBase],
+  ])("tries again when %s, less and less often", async (_when, open) => {
+    const sent = await leaveOne(503, 503, 503);
+    const tries: number[] = [];
+    for (const hours of [0, 0, 0.25, 0.5, 0.5, 100]) {
+      later(hours);
+      await open();
+      await flush();
+      tries.push(sent.length);
+    }
+    expect(tries).toEqual([2, 2, 3, 3, 4, 4]);
+    for (const { url, headers, saved } of sent) {
+      expect(url).toBe(`${ONE}/rpc/notifications/unregisterPush`);
+      expect(headers.get("authorization")).toBe("Bearer one-token");
+      expect(headers.get("cf-access-client-id")).toBe("id.access");
+      // Saved before the answer, so stopping the app does not lose it, and without the session.
+      expect(saved).toContain(ONE);
+      expect(saved).not.toMatch(/one-token|secret/);
+    }
+    expect(store.has(PENDING_KEY)).toBe(false);
+  });
+
+  it("gives up after twenty tries", async () => {
+    const sent = await leaveOne(...Array.from({ length: 40 }, () => 503));
+    for (let opened = 0; opened < 30; opened += 1) {
+      later(100);
+      await loadApiBase();
+      await flush();
+    }
+    expect(sent).toHaveLength(20);
+    expect(store.has(PENDING_KEY)).toBe(false);
+  });
+
+  it("does not end push for a session in use again or signed out", async () => {
+    for (const leave of [
+      () => saveApiBase(ONE, ACCESS),
+      () => forgetSavedServer(ONE),
+      async () => {
+        // The session comes back only in memory, so its kept copy stays.
+        vi.mocked(SecureStore.setItemAsync).mockImplementation(async (key, value) => {
+          if (key === "rakazo.session_token") throw new Error("device locked");
+          store.set(key, value);
+        });
+        await saveApiBase(ONE, ACCESS);
+        await expect(loadServerSession(ONE, "c")).resolves.toMatchObject({
+          value: { token: "one-token" },
+        });
+      },
+    ]) {
+      const sent = await leaveOne(503);
+      await leave();
+      await reconnect();
+      await flush();
+      expect(sent).toHaveLength(1);
+      expect(store.has(PENDING_KEY)).toBe(false);
+    }
+  });
+
+  it("switching back waits for a retry on its way, so it cannot undo the new registration", async () => {
+    const slow = deferred<number>();
+    const sent = await leaveOne(503, slow.promise);
+    await reconnect();
+    await flush();
+    expect(sent).toHaveLength(2);
+    const back = saveApiBase(ONE, ACCESS);
+    await flush();
+    expect(await loadSessionToken()).toBe("");
+    slow.resolve(200);
+    await back;
+    expect(await loadSessionToken()).toBe("one-token");
+  });
+
+  it("does not end push for a session that came back into use while a retry read it", async () => {
+    const sent = await leaveOne(503);
+    let kept = [...store.keys()].find((key) => key.startsWith("rakazo.server_session."));
+    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => {
+      const value = store.get(key) ?? null;
+      if (key === kept) {
+        kept = undefined;
+        await saveApiBase(ONE, ACCESS);
+      }
+      return value;
+    });
+    await reconnect();
+    await flush();
+    expect(await loadSessionToken()).toBe("one-token");
+    expect(sent).toHaveLength(1);
   });
 });

@@ -348,6 +348,9 @@ export async function assertComputerQuotaForRestore(
   if (inUse >= limit) throw new ComputerLimitError(limit);
 }
 
+/** What every un-archive writes to the bot. */
+export const restoredBot = () => ({ archivedAt: null, restoredAt: new Date() });
+
 /**
  * Unarchive a bot while holding the same per-user quota lock as create.
  *
@@ -366,14 +369,14 @@ export async function restoreBotUnderComputerQuota(
       await lockUserForComputerQuota(tx, input.userId);
       await assertComputerQuotaForRestore(tx, input);
     }
-    await tx.bot.update({ where: { id: input.botId }, data: { archivedAt: null } });
+    await tx.bot.update({ where: { id: input.botId }, data: restoredBot() });
   }
 
   if (isTransactionClient(prisma)) {
     return restore(prisma);
   }
   if (limit <= 0) {
-    await prisma.bot.update({ where: { id: input.botId }, data: { archivedAt: null } });
+    await prisma.bot.update({ where: { id: input.botId }, data: restoredBot() });
     return;
   }
   if (typeof prisma.$transaction === "function") {

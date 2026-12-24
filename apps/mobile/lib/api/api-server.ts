@@ -22,12 +22,12 @@ import {
   SPACE_ROLLBACK_KEY,
   savePendingSignOut,
   selectedSpaceId,
-  sendAsSession,
   setCachedApiBase,
   setSelectedSpace,
   spaceSelectionSeq,
   writeStoredValue,
 } from "./api";
+import { endingPush, endPush, retryEndingPush } from "./ending-push";
 import type { EndpointResult } from "./endpoint";
 import { defaultApiBase, normalizeApiBase } from "./endpoint";
 import {
@@ -128,6 +128,7 @@ export async function loadApiBase() {
   await adoptServerSession(apiBase, "");
   // A revocation left pending by an earlier sign-out or server switch retries on this launch.
   void flushPendingSignOut(true);
+  void retryEndingPush();
   return currentApiBase();
 }
 // A newer selection can finish persisting before an older write lands.
@@ -723,30 +724,14 @@ async function enterServer(
   if (cleared?.pendingSignOut) await promotePendingSignOut(cleared.pendingSignOut);
   if (!cleared) return;
   await clearStoredValue(ORGANIZATION_SPACES_KEY);
-  // That server stops notifying this device; switching back registers again. Not retried: an
-  // unreachable server keeps notifying until the next switch back and away.
+  // That server stops notifying this device; switching back registers again.
   if (cleared.parked) {
-    const ending = bestEffort(
-      "end push on the server switched away from",
-      sendAsSession(
-        { apiBase: previous, token: cleared.previousToken, headers: previousHeaders },
-        "/rpc/notifications/unregisterPush",
-      ).then((outcome) => {
-        if (outcome !== "delivered")
-          throw new Error("The server switched away from did not answer");
-      }),
-    );
-    endingPush.set(previous, ending);
-    void ending.finally(() => {
-      if (endingPush.get(previous) === ending) endingPush.delete(previous);
-    });
+    const session = { token: cleared.previousToken, headers: previousHeaders };
+    await endPush(previous, cleared.account?.userId ?? "", session);
   }
-  // A quick switch back waits for that, so it cannot undo the registration made on return.
   await endingPush.get(entered);
   await adoptServerSession(entered, account);
 }
-/** Push registrations still being ended, by server, from switches away. */
-const endingPush = new Map<string, Promise<unknown>>();
 /**
  * `account` is the parked account to sign back in to; see `adoptServerSession`. Given one, the
  * session in use is parked even when the server stays the same.
