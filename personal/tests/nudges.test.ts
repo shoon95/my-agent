@@ -222,11 +222,14 @@ test("one is taken off, put back with its draft, and gone two weeks after it was
 });
 
 test("an answer seen in the morning erases it, and so does disconnecting the mail", async (t) => {
-  const { db, list, count } = await told(
+  const { db, state, list, count } = await told(
     t,
     { ...letter("a", "견적 문의"), thread: "first" },
     letter("b", "일정 조율"),
   );
+  // 메일과 대화를 가리키는 값은 서버에만 있고 모델에는 가지 않는다.
+  const [shown] = state.input.waiting;
+  assert.deepEqual(Object.keys(shown).sort(), ["at", "excerpt", "title", "to"]);
   const dir = fs.mkdtempSync("/tmp/nudges-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   let answered = ["a", "다른 메일"];

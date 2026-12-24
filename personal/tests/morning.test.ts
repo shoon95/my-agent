@@ -478,8 +478,8 @@ test("a sent mail without an answer is named once, three weekdays later", async 
   assert.match(cards()[1].text, /- 제목 없음 · kim@example.com · 12월 21일/);
   // 답이 필요 없다고 고른 메일도 다시 묻지 않는다.
   assert.deepEqual(
-    state.input.waiting.map((mail: Unanswered) => mail.id),
-    ["d"],
+    state.input.waiting.map((mail: Unanswered) => mail.title),
+    [""],
   );
   // 다른 때의 확인은 보낸 편지함을 열지 않는다.
   const checks = state.asks.length;
@@ -512,7 +512,7 @@ test("the wait is counted in the account's weekdays and ends after ten days", (t
 test("only the mails named in the card are done, the rest come the next day", async (t) => {
   const { state, at, cards } = mornings(t);
   state.sent = ["a", "b", "c", "d"].map((id) => letter(id, "18T15:00"));
-  const asked = () => state.input.waiting.map((mail: Unanswered) => mail.id);
+  const asked = () => state.input.waiting.map((mail: Unanswered) => mail.title);
   // 모델이 실패하거나 옛 작업자가 고르지 않으면 알린 것으로 세지 않는다.
   state.entries = [event("팀 회의", "23T10:00")];
   state.answer = () => "모델 오류";

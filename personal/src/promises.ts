@@ -81,10 +81,13 @@ export function findPromises(db: Store, mails: Written[]): Said[] {
 
 /** 모델에 보낼 브리핑 요청. 메일을 가리키는 id와 어디까지 읽었는지는 서버에만 둔다. */
 export function withoutIds(request: string) {
-  const { said, read, ...rest } = JSON.parse(request);
+  const { said, read, waiting = [], ...rest } = JSON.parse(request);
   if (!said) return request;
-  const shown = (said as Said[]).map(({ mail, thread, ...row }) => row);
-  return JSON.stringify({ ...rest, said: shown });
+  return JSON.stringify({
+    ...rest,
+    waiting: (waiting as Unanswered[]).map(({ id, thread, ...row }) => row),
+    said: (said as Said[]).map(({ mail, thread, ...row }) => row),
+  });
 }
 
 function keep(db: Store, { room, mail, thread, ...row }: Kept) {
