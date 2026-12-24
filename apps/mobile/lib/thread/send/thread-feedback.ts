@@ -297,6 +297,13 @@ export function sendsPickedFile(id: string, uri: string) {
     payload.attachments.some((item) => item.id === id && (item.uri === uri || state === "pending")),
   );
 }
+/** Whether an unsent message with this attachment would be lost with the app. */
+export function sendsFromMemory(id: string) {
+  return waiting().some(
+    (attempt) =>
+      memoryOnly.has(attempt) && attempt.payload.attachments.some((item) => item.id === id),
+  );
+}
 /** A clear that failed: discarded messages may still be on disk, so nothing is saved next to them. */
 let clearPending = false;
 function tryDisk<T>(operation: () => T, fallback: T): T {

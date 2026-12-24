@@ -185,16 +185,15 @@ describe("incoming share", () => {
     expect(take()).toBeNull();
     expect(state.clear).not.toHaveBeenCalled();
   });
-  it("leaves Android a taken share until a message or draft holds all of it", () => {
+  it("leaves Android a taken share until it is done, and still retries what could not be read", () => {
     receive();
     const share = take()!;
-    retryIncomingShare(share);
-    finishIncomingShare(share);
     expect(state.payloads).toHaveLength(1);
-    take();
-    expect(state.payloads).toHaveLength(1);
+    const rest = { ...share, text: "" };
+    retryIncomingShare(rest);
     finishIncomingShare(share);
     expect(state.payloads).toEqual([]);
+    expect(take()).toBe(rest);
   });
   it("leaves Android a newer share when an older one is done", () => {
     receive();
