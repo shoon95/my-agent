@@ -2521,6 +2521,7 @@ msgstr "Iedereen die je beginscherm kan zien, kan deze waarden en toekomstige pa
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Iedereen met de link"
 
@@ -3875,6 +3876,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Wijzigen"
 
@@ -4377,6 +4379,10 @@ msgstr "Zoekopdracht wissen"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Bezig met wissen…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Klikken"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11419,6 +11425,7 @@ msgid "Mentions: {mentions}"
 msgstr "Noemt: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Menubalk"
 
@@ -13826,6 +13833,7 @@ msgstr "Bericht vastzetten"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Vastzetten in zijbalk"
 
@@ -13969,6 +13977,10 @@ msgstr "PR-reviewer"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Voorkeuren"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Toets indrukken"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15950,6 +15962,10 @@ msgstr "Scherm niet verbonden"
 msgid "Screen Recording"
 msgstr "Schermopname"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Scrollen"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17326,6 +17342,7 @@ msgstr "Manier van praten"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Specifieke personen"
@@ -19178,6 +19195,10 @@ msgstr "Typ {name} om te bevestigen"
 msgid "Type a request"
 msgstr "Typ een verzoek"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Tekst typen"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19269,6 +19290,7 @@ msgstr "Vastzetten opheffen"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Losmaken uit zijbalk"
 
@@ -19421,6 +19443,11 @@ msgstr "Update vereist"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Server bijwerken"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Gedeelde pagina “{0}” bijwerken?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19938,6 +19965,10 @@ msgstr "Er is een time-out opgetreden bij het spraakverzoek."
 msgid "Voice settings changed. Try again."
 msgstr "Steminstellingen zijn gewijzigd. Probeer het opnieuw."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Wachten"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20225,6 +20256,7 @@ msgid "Which LLMs your bots use."
 msgstr "Welke LLM's je bots gebruiken."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Wie deze pagina kan openen"
 

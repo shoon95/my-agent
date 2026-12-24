@@ -2521,6 +2521,7 @@ msgstr "Alle, die deinen Home-Bildschirm sehen können, sehen diese Werte und k�
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Alle mit dem Link"
 
@@ -3875,6 +3876,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Ändern"
 
@@ -4377,6 +4379,10 @@ msgstr "Suche leeren"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Wird geleert…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Klicken"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11419,6 +11425,7 @@ msgid "Mentions: {mentions}"
 msgstr "Erwähnt: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Menüleiste"
 
@@ -13826,6 +13833,7 @@ msgstr "Nachricht anheften"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "An Seitenleiste anheften"
 
@@ -13969,6 +13977,10 @@ msgstr "PR-Reviewer"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Präferenzen"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Taste drücken"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15950,6 +15962,10 @@ msgstr "Bildschirm nicht verbunden"
 msgid "Screen Recording"
 msgstr "Bildschirmaufnahme"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Scrollen"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17326,6 +17342,7 @@ msgstr "Sprechweise"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Bestimmte Personen"
@@ -19178,6 +19195,10 @@ msgstr "Zum Bestätigen {name} eingeben"
 msgid "Type a request"
 msgstr "Anfrage eingeben"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Text eingeben"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19269,6 +19290,7 @@ msgstr "Lösen"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Von Seitenleiste lösen"
 
@@ -19421,6 +19443,11 @@ msgstr "Update erforderlich"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Server aktualisieren"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Geteilte Seite „{0}“ aktualisieren?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19938,6 +19965,10 @@ msgstr "Zeitüberschreitung bei der Stimmanfrage."
 msgid "Voice settings changed. Try again."
 msgstr "Stimmeinstellungen wurden geändert. Versuche es erneut."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Warten"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20225,6 +20256,7 @@ msgid "Which LLMs your bots use."
 msgstr "Welche LLMs deine Bots verwenden."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Wer diese Seite öffnen kann"
 

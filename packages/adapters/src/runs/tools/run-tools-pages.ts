@@ -18,7 +18,10 @@ import {
   escapeSearchWildcards,
   findSensitiveArgs,
   hideSensitive,
+  joinWords,
+  previewLine,
   redactSecrets,
+  say,
   textEditsGiven,
   watchToolRefusal,
 } from "@rakazo/core";
@@ -56,7 +59,7 @@ import type { ToolRequest } from "./run-tool-request.js";
 import type { PageImageSources } from "./run-tools-page-images.js";
 import {
   keptPageImageNames,
-  pageImageSourceLabels,
+  pageImageFileNames,
   parsePageImageSources,
   preparePageImages,
   stagePageImages,
@@ -276,24 +279,33 @@ export async function holdSharedPageSave(
   const saved = findSensitiveArgs({ ...args, saved: proposed.source });
   const added = saved.filter((detail) => !known.has(sameDetail(detail)));
   if (never && !added.length) return undefined;
-  const images = Object.entries(
-    await pageImageSourceLabels(ctx, pageImagesNamedIn(sources, proposed.source)),
-  );
+  const shown = pageImagesNamedIn(sources, proposed.source);
+  const files = await pageImageFileNames(ctx, shown);
+  const images = Object.entries(shown).map(([name, source]) => ({
+    name,
+    from: (files.get(source) ?? source).replace(/[\p{Cc}\u2028\u2029]+/gu, " "),
+    isFile: files.has(source),
+  }));
   const details = [...had, ...saved, ...findSensitiveArgs(images)];
   const hide = (text: string) => hideSensitive(redactSecrets(text, ctx.secrets), details);
-  const lines = [
-    // The title as it would be stored.
-    ...(parsedTitle ? [`Title: ${hide(parsedTitle.data).slice(0, PAGE_TITLE_MAX_LENGTH)}`] : []),
-    ...(typeof args.pin === "boolean"
-      ? [args.pin ? "Sidebar: pin page" : "Sidebar: unpin page"]
-      : []),
+  const changes = [
+    // First, so that the web reads its code from left to right in every language.
     ...changedLines(current, proposed.source, details, hide),
-    ...images.map(([name, source]) =>
-      hide(`+ Image ${name}: ${source.replace(/[\p{Cc}\u2028\u2029]+/gu, " ")}`),
-    ),
+    // The title as it would be stored.
+    ...(parsedTitle
+      ? [joinWords([say("title"), `: ${hide(parsedTitle.data).slice(0, PAGE_TITLE_MAX_LENGTH)}`])]
+      : []),
+    ...(typeof args.pin === "boolean" ? [say(args.pin ? "pinPage" : "unpinPage")] : []),
   ];
-  // Measured as the card shows it, redacted, so nothing an approval covers is cut off.
-  if (lines.join("\n").length > MAX_APPROVAL_DETAIL_LENGTH)
+  const pictures = images.map(({ name, from, isFile }) =>
+    joinWords([
+      ...[say("image"), ` ${hide(name)}: `],
+      ...(isFile ? [say("attachment"), ` ${hide(from)}`] : [hide(from)]),
+    ]),
+  );
+  // Measured redacted, so nothing an approval covers is cut off. The card has room beside it for
+  // who can open the page.
+  if (joinWords([...changes, ...pictures], "\n").text.length > MAX_APPROVAL_DETAIL_LENGTH)
     return {
       error:
         "This page is shared, and this change is too long to show the user for approval. Save it as several smaller edits.",
@@ -307,8 +319,16 @@ export async function holdSharedPageSave(
   request.effectRequest = request.args;
   request.heldForApproval = true;
   request.fleetSummary = {
-    title: `Update shared page “${title}”?`,
-    lines,
+    title: say("updatePage", previewLine(title)),
+    // Without named rows, which a phone would fold: the whole change shows, as it always has.
+    lines: [
+      ...changes,
+      ...pictures.map((picture) => joinWords(["+ ", picture])),
+      joinWords([
+        ...[say("whoOpens"), ": "],
+        say(page.visibility === "link" ? "anyoneWithLink" : "somePeople"),
+      ]),
+    ],
     ...(details.length ? { pageDetails: { added, all: details } } : {}),
   };
   return undefined;
