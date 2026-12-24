@@ -192,6 +192,35 @@ describe("앱 잠금", () => {
     expect(app.store.setItemAsync).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["새로 켜는", undefined, "now", 0],
+    ["시간을 바꾸는", "15m", "1m", 60_000],
+  ] as const)("%s 사이에 앱을 떠났다 오면 잠근다", async (_, saved, choice, away) => {
+    for (const whileSaving of [true, false]) {
+      const app = await coldStart();
+      if (saved) await app.setAppLock(saved);
+      const back = () => {
+        phone.clock += 15 * 60_000;
+        phone.returned();
+      };
+      app.store.setItemAsync.mockImplementationOnce(async () => {
+        expect(phone.hidesRecents).toBe(true);
+        Object.assign(phone, { covered: true, leftAt: phone.clock });
+        if (whileSaving) back();
+      });
+      await expect(app.setAppLock(choice)).resolves.toBe("ok");
+      // 저장이 앱으로 돌아오는 도중에 끝나면, 돌아왔다는 것을 그 뒤에 안다.
+      expect(phone).toMatchObject({ covered: true, locked: whileSaving });
+      if (!whileSaving) back();
+      expect(app.getAppLock()).toEqual({ state: "locked", delay: choice });
+      expect(phone.covered).toBe(true);
+      await app.unlockApp();
+      leaveFor(away);
+      expect(app.getAppLock().state).toBe("locked");
+      await app.store.deleteItemAsync(KEY);
+    }
+  });
+
   it("화면 잠금이 없거나 저장하지 못하면 켜지지 않는다", async () => {
     const app = await coldStart();
     auth.authenticateAsync.mockResolvedValueOnce(fail("not_enrolled"));

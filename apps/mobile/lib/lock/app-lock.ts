@@ -36,12 +36,15 @@ let attempt = 0;
 const listeners = new Set<() => void>();
 
 function dispatch(event: LockEvent) {
-  show(nextLock(lock, event));
+  const next = nextLock(lock, event);
+  // 열린 채 시간만 바꿨으면 걷지 않는다. 걷으면 바꾸는 사이에 앱을 떠난 때가 지워진다.
+  const onlyDelay = event.type === "set" && lock.state === "open" && next.state === "open";
+  show(next, !isClosed(next) && !onlyDelay);
 }
 
-function show(next: AppLock) {
+function show(next: AppLock, uncover = !isClosed(next)) {
   lock = next;
-  if (!isClosed(next)) cover?.uncover();
+  if (uncover) cover?.uncover();
   setAppLocked(isClosed(next));
   for (const listener of listeners) listener();
 }
@@ -137,24 +140,33 @@ export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
     const result = await authenticate();
     if (result !== "ok" && !(result === "noScreenLock" && choice === "off")) return result;
   }
-  if (choice === "off") await SecureStore.deleteItemAsync(APP_LOCK_KEY);
-  else {
-    // 새로 켤 때는 잠금부터 켠 것으로 보고 홈 화면 위젯을 지운다. 저장하는 사이 앱을 나가도 위젯이
-    // 일정 제목을 다시 보이지 않는다. 이미 켜져 있으면 저장할 때까지 앞의 시간으로 잠근다.
-    const wasOff = lock.state === "off";
-    if (wasOff) dispatch({ type: "set", choice });
-    try {
-      if (wasOff) await homeWidget?.clear();
-      await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
-    } catch (error) {
-      if (wasOff) dispatch({ type: "set", choice: "off" });
-      throw error;
-    }
+  if (choice === "off") {
+    await SecureStore.deleteItemAsync(APP_LOCK_KEY);
+    await turnOff();
+    await showNotificationContent();
+    return "ok";
   }
-  await cover?.setEnabled(choice !== "off");
-  dispatch({ type: "set", choice });
-  if (choice === "off") await showNotificationContent();
+  // 새로 켤 때는 잠금부터 켜고 홈 화면 위젯을 지운다. 저장하는 사이 앱을 나가도 가려지고, 위젯이 일정
+  // 제목을 다시 보이지 않는다. 이미 켜져 있으면 저장할 때까지 앞의 시간으로 잠근다.
+  const wasOff = lock.state === "off";
+  if (wasOff) {
+    await cover?.setEnabled(true);
+    dispatch({ type: "set", choice });
+  }
+  try {
+    if (wasOff) await homeWidget?.clear();
+    await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
+  } catch (error) {
+    if (wasOff) await turnOff();
+    throw error;
+  }
+  if (!wasOff) dispatch({ type: "set", choice });
   return "ok";
+}
+
+async function turnOff() {
+  await cover?.setEnabled(false);
+  dispatch({ type: "set", choice: "off" });
 }
 
 /**
