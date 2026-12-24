@@ -57,6 +57,7 @@ type Day = WorkspaceData & {
   feed: { id: string; text: string; at: number; kind: string }[];
   /** 옛 서버에는 없다. */
   promises?: Promises;
+  nudges?: Promises;
   payments?: Payments;
   birthdays?: BirthdayDay["birthdays"];
 };
@@ -371,13 +372,18 @@ function Planner({ goals }: { goals: boolean }) {
             ))}
           </View>
           <TodayMatches phone={phone} />
-          {data.promises ? (
-            <PromiseList
-              promises={data.promises}
-              busy={busy}
-              save={(action) => void save(action)}
-            />
-          ) : null}
+          {(["promises", "nudges"] as const).map((kind) => {
+            const promises = data[kind];
+            return promises ? (
+              <PromiseList
+                key={kind}
+                kind={kind}
+                promises={promises}
+                busy={busy}
+                save={(action) => void save(action)}
+              />
+            ) : null;
+          })}
           {data.payments ? (
             <RecurringPayments
               payments={data.payments}

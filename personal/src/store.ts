@@ -18,7 +18,9 @@ import {
   validateBrief,
 } from "./continuity";
 import { noticeSchema } from "./notices";
-import { promiseSchema, replyRequest, saveReply, withoutIds } from "./promises";
+import { saveDraft } from "./drafts";
+import { nudgeRequest, nudgeSchema } from "./nudges";
+import { promiseSchema, replyRequest, withoutIds } from "./promises";
 import { morningJob, toldThisMorning } from "./morning";
 import { planSchema, saveBrief } from "./planner";
 import { countAsk, saveTimes, travelSchema } from "./travel";
@@ -67,6 +69,7 @@ export class Store {
         ...planSchema,
         ...noticeSchema,
         ...promiseSchema,
+        ...nudgeSchema,
         ...travelSchema,
         ...continuitySchema,
         "CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)",
@@ -451,7 +454,8 @@ export class Store {
         worker,
       );
       if (!j) return null;
-      if (j.kind === "reply") j.request = replyRequest(this, j.id);
+      if (j.kind === "reply")
+        j.request = replyRequest(this, j.id) ?? nudgeRequest(this, j.id);
       const wanted =
         j.kind === "reply"
           ? j.request
@@ -541,7 +545,7 @@ export class Store {
         return null;
       }
       if (j.kind === "reply" || j.kind === "travel") {
-        if (!failed && j.kind === "reply") saveReply(this, id, text);
+        if (!failed && j.kind === "reply") saveDraft(this, id, text);
         if (!failed && j.kind === "travel") saveTimes(this, j.request, text);
         this.write("DELETE FROM jobs WHERE id=?", id);
         return null;

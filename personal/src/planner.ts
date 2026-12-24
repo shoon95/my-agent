@@ -42,6 +42,7 @@ import {
 } from "./morning";
 import { hidePayment, payments, paymentSchema } from "./payments";
 import { setting, storeSetting, wake } from "./settings";
+import { moveNudge, nudgeList } from "./nudges";
 import { movePromise, promiseList, type SentRow } from "./promises";
 import { sentAsk } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
@@ -102,6 +103,7 @@ export function dashboard(db: Store, now = Date.now()) {
     payments: payments(db, now),
     birthdays: birthdays(db),
     promises: promiseList(db, now),
+    nudges: nudgeList(db, now),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
     holidays: holidaysAhead(date, 15),
     followups: pending(db),
@@ -270,6 +272,9 @@ export function planAction(
         break;
       case "promise":
         movePromise(db, b.id, b.to, now);
+        break;
+      case "nudge":
+        moveNudge(db, b.id, b.to, now);
         break;
       case "frequency":
         setFrequency(db, b.value, now);

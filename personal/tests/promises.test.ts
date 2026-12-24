@@ -14,6 +14,7 @@ import { setting, storeSetting, wake } from "../src/settings";
 import { sentRead } from "../src/unanswered";
 import { Mailbox } from "../src/sources";
 import { korea, mornings } from "./morning.test";
+import "./nudges.test";
 
 const heading = "메일과 회의에서 나온 일 (이미 하셨나요?)";
 /** 12월에 보낸 메일. 대화를 적지 않으면 새로 쓴 메일이다. */

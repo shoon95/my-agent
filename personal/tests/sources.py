@@ -485,6 +485,51 @@ class Unanswered(unittest.TestCase):
             )
             self.assertEqual(self.titles(late), ["다시 문의"] * (len(refs) < 2))
 
+    def test_mail_already_told_is_reported_once_it_is_answered(self):
+        kim = "kim@example.com"
+        sent = [
+            (15, "답이 옴", written(kim, "a")),
+            (15, "답이 없음", written(kim, "b")),
+            (15, "같은 대화에 답이 옴", written(kim, "c", "first")),
+            (15, "같은 대화에 다시 씀", written(kim, "d")),
+            (17, "다시 씀", written(kim, "e", "d")),
+            (15, "내가 답한 그 메일", written(kim, "f", "theirs")),
+            (15, "묻지 않은 메일에 답이 옴", written(kim, "g")),
+        ]
+        came = [
+            (16, "Re", answered("r1", "a")),
+            (16, "Re", answered("r2", "first")),
+            (14, "먼저 온 메일", answered("theirs")),
+            (16, "Re", answered("r3", "g")),
+            # 처음 보낸 메일은 살피는 날보다 오래됐어도, 답은 새로 온 것에서 보인다.
+            (16, "Re", answered("r4", "old")),
+            (16, "Re", answered("r5", "b", more="Auto-Submitted: auto-replied")),
+        ]
+        server = self.serve(sent, came)
+        done = [inbox.digest(f"<{n}@x>") for n in ("a", "b", "c", "d", "f", "old")]
+        seen = lambda **ask: [
+            row["answered"]
+            for row in Attachments.fetch(self, server, sent={**self.ASK, **ask})
+            if "answered" in row
+        ]
+        told = [inbox.digest(f"<{n}@x>") for n in ("a", "c", "d", "old")]
+        self.assertEqual(seen(done=done), [sorted(told)])
+        commands = server.commands[:]
+        server.commands.clear()
+        # 새로 살필 메일도, 알릴 답도 없으면 아무것도 주지 않는다. 답을 찾으려고 메일을 더 읽지도 않는다.
+        self.assertEqual(seen(done=[inbox.digest("<b@x>")]), [])
+        reads = lambda given: [c for c in given if b"SEARCH" in c or b"FIELDS" in c]
+        self.assertEqual(len(reads(commands)), len(reads(server.commands)))
+
+    def test_mail_to_two_people_says_so(self):
+        kim, copied = "kim@example.com", "Cc: lee@x.test, park@x.test"
+        rows = [
+            (15, "둘에게", written(f"{kim}, lee@x.test", "a")),
+            (15, "참조", written(kim, "b", more=copied)),
+        ]
+        found = self.fetch(self.serve(rows))[1]
+        self.assertEqual([row["to"] for row in found], [kim + " 외 1명", kim + " 외 2명"])
+
     def test_the_oldest_ten_come_first(self):
         kim = "kim@example.com"
         rows = [(20 - n // 3, f"{n}", written(kim, n)) for n in range(15)]

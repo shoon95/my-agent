@@ -339,10 +339,17 @@ def digest(number):
     return hashlib.sha256(number.encode()).hexdigest()
 
 
+def first(people):
+    """받는 사람 가운데 첫 사람. 여럿이면 몇 명 더 있는지 함께 적는다."""
+    rest = len(people) - 1
+    return people[0][:95] + (f" 외 {rest}명" if rest else "")
+
+
 def add_sent(box, mails, mine, since, until, done, after, read):
     """내가 보냈고 받은 편지함에서 답을 보지 못한 메일을 오래된 것부터 붙인다.
 
     같은 대화에 내가 다시 썼으면 나중 것만 본다. done은 다시 주지 않을 메일의 id다.
+    그 가운데 답이 왔거나 내가 다시 쓴 메일의 id는 answered로 준다.
     그 뒤에는 after부터 보낸 메일을, 답이 왔는지와 상관없이 내 글과 함께 붙인다.
     read는 after와 같은 때에 보낸 것 가운데 이미 준 메일이다.
     """
@@ -373,21 +380,25 @@ def add_sent(box, mails, mine, since, until, done, after, read):
         ):
             seen.add(mail["id"])
             once.append(mail)
+    moved = {digest(ref) for ref in latest}
+    for mail in once:
+        if any(latest[ref] > mail["at"] for ref in mail["refs"]):
+            moved.add(digest(mail["id"]))
+    if answered := sorted(moved.intersection(done)):
+        mails.append({"answered": answered})
     left = MAX_SENT
     for mail in once:
         key = digest(mail["id"])
         if (
             left
             and key not in done
+            and key not in moved
             and since <= mail["at"] < until
             and len(mail["all"]) <= PEOPLE
-            and mail["id"] not in latest
-            and all(latest[ref] <= mail["at"] for ref in mail["refs"])
             and (found := peek(box, mail["uid"], preview))
         ):
             text = {"title": found["title"], "excerpt": found["excerpt"]}
-            to = mail["to"][0][:95]
-            mails.append({"id": key, "to": to, "at": mail["at"], **text})
+            mails.append({"id": key, "to": first(mail["to"]), "at": mail["at"], **text})
             left -= 1
     fresh = [
         mail
@@ -396,10 +407,9 @@ def add_sent(box, mails, mine, since, until, done, after, read):
     ]
     for mail in fresh[:MAX_READ]:
         if found := peek(box, mail["uid"], written):
-            first, *others = mail["to"]
-            to = first[:95] + (f" 외 {len(others)}명" if others else "")
             thread = (mail["refs"] or [mail["id"]])[0]
             links = {"mail": digest(mail["id"]), "thread": digest(thread)}
+            to = first(mail["to"])
             mails.append({"to": to, "at": mail["at"], **links, **found})
 
 

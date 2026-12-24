@@ -555,7 +555,10 @@ test("reading sent mail is told on a card the day before it starts, once", async
   planAction(state.db, { action: "morning", value: "8" });
   const left = talksLeft(state.db, korea("23T08:00"));
   await at("23T08:00");
-  assert.match(told()[0].text, /보낸 메일도.*제목, 글 일부.*저장/);
+  assert.match(
+    told()[0].text,
+    /보낸 메일도.*제목, 글 일부.*저장.*2주 동안 저장/,
+  );
   assert.deepEqual([state.asks.at(-1), cards().length], [undefined, 0]);
   assert.equal(talksLeft(state.db, Date.now()), left);
   assert.equal(sentAsk(state.db, Date.now()), undefined);
