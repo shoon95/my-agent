@@ -24,7 +24,7 @@ import { PhoneDownload } from "./phone";
 import { bindRakazo } from "./rakazo";
 import { naverPages } from "./naver-page";
 import { dashboard, planAction, reviewWithMail, wake } from "./planner";
-import { phoneSignals, settleApps } from "./notices";
+import { phoneSignals, settleApps, settleQuiet } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { acceptActivity, readCore } from "./activity";
 import {
@@ -1009,6 +1009,7 @@ function workspace(data: string, account: string, primary: boolean) {
     refreshing = true;
     try {
       const core = await readCore(root, account);
+      settleQuiet(db, core);
       const settled = settleApps(db, core?.broken);
       if (
         acceptActivity(db, {
@@ -1038,6 +1039,8 @@ function workspace(data: string, account: string, primary: boolean) {
       lastPrune = now;
     }
     await syncCore(now);
+    // 방해 금지가 끝나면 미뤄 둔 알림을 보낸다.
+    for (const phone of mailListeners.keys()) signal(phone);
     const recovering = recoverFailed(db, now);
     if ((await reviewWithMail(db, mailbox, now)) || recovering) emit();
     for (const [k] of workers)

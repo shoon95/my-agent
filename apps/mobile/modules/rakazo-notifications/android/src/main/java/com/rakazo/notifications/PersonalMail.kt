@@ -32,6 +32,22 @@ internal object MailWire {
     JSONObject(mapOf("action" to "lendMail", "request" to request, "password" to password)).toString()
   /** 200은 전달됨, 400은 이미 끝난 요청이다. 그 밖에는 다시 연결해 같은 번호를 다시 받는다. */
   fun settled(status: Int) = status == 200 || status == 400
+  /** 로그아웃했거나 이 통로가 없는 서버다. 배터리를 쓰며 다시 잇지 않고, 앱을 다시 열 때 한 번 시도한다. */
+  fun refused(status: Int) = status == 401 || status == 403 || status == 404
+}
+/** 서버 신호를 듣는 까닭과 그동안 알림창에 남는 표시. 여럿이면 앞의 것으로 표시한다. */
+internal enum class ListenReason(val key: String, val standby: String) {
+  ALERTS("active", "중요 메일 알림 켜짐"),
+  /** 알림을 꺼도 비밀번호를 맡은 폰은 서버의 요청을 받아야 한다. */
+  KEEPER("keeper", "메일 확인 연결됨"),
+  /** 개인용 앱에 로그인했다. 연결 끊김은 따로 켜지 않아도 알린다. */
+  MEMBER("member", "비서와 연결됨");
+
+  companion object {
+    /** 까닭마다 저장한 계정이 지금 계정과 같아야 한다. 로그인만 한 폰은 알림을 띄울 수 없으면 듣지 않는다. */
+    fun of(account: String, notifies: Boolean, saved: (String) -> String?): ListenReason? =
+      entries.find { account.isNotBlank() && saved(it.key) == account && (it != MEMBER || notifies) }
+  }
 }
 // 작업 폴링이 멈춰도 사용자가 켜 둔 메일 수신이 끝날 때까지 서비스는 유지한다.
 // 대기하던 폴링을 취소해도 새 폴링과 공유하는 수신 작업은 취소하지 않는다.
@@ -43,8 +59,8 @@ internal class PersonalMail(private val context: Context) {
   private val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
   @Volatile private var job: Job? = null
   fun activeStream(): Job? = job?.takeIf { it.isActive }
-  /** 비밀번호만 맡고 알림은 끈 상태와 구별한다. */
-  fun alerting(): Boolean = owner?.let { prefs(context).getString(ALERTS, null) == it } == true
+  @Volatile private var opened = ListenReason.MEMBER
+  fun standbyTitle() = opened.standby
   @Volatile private var connection: HttpURLConnection? = null
   @Volatile private var owner: String? = null
 
@@ -61,11 +77,14 @@ internal class PersonalMail(private val context: Context) {
     val account = NotificationStorage(context)
     if (!account.settings.liveConnection) { stop(); return }
     val endpoint = account.endpoint.trimEnd('/')
-    val bound = listening(context,endpoint,account.token)
-    if (bound != null && bound == owner && job?.isActive == true) return
+    val bound = accountKey(endpoint,account.token)
+    val why = reason(context,endpoint,account.token)
+    // 까닭이 바뀌면 다시 이어 지금 있는 신호를 새로 받는다.
+    if (why != null && bound == owner && why == opened && job?.isActive == true) return
     stop()
-    if (bound == null) return
+    if (why == null) return
     owner = bound
+    opened = why
     val token = account.token
     if (listening(context,endpoint,token)!=bound) return
     job = scope.launch {
@@ -87,7 +106,7 @@ internal class PersonalMail(private val context: Context) {
           c.setRequestProperty("Accept-Encoding","identity")
           if(!isActive || owner!=bound)break
           val code=c.responseCode
-          if(code==401 || code==403 || code==404)break
+          if(MailWire.refused(code))break
           if(code!=200 || c.contentType?.substringBefore(';')!="text/event-stream")throw java.io.IOException()
           c.inputStream.bufferedReader().use { lines ->
             while(isActive && owner==bound) {
@@ -122,7 +141,7 @@ internal class PersonalMail(private val context: Context) {
   }
 
   private fun lend(endpoint:String,token:String,bound:String,password:String,request:String) {
-    if(prefs(context).getString(KEEPER,null)!=bound || password.isEmpty())return
+    if(prefs(context).getString(ListenReason.KEEPER.key,null)!=bound || password.isEmpty())return
     val c=URL(endpoint+"/ext/moa/today").openConnection() as HttpURLConnection
     try {
       c.requestMethod="POST"
@@ -139,7 +158,7 @@ internal class PersonalMail(private val context: Context) {
 
   private fun deliver(bound:String,id:String) {
     synchronized(lock) {
-      if(owner!=bound || prefs(context).getString(ALERTS,null)!=bound)return
+      if(owner!=bound || prefs(context).getString(ListenReason.ALERTS.key,null)!=bound)return
       if(id=="clear"){manager.cancel(TAG,1);return}
       if(prefs(context).getString("seen",null)==id||!manager.areNotificationsEnabled())return
       if(Build.VERSION.SDK_INT>=26) {
@@ -152,40 +171,46 @@ internal class PersonalMail(private val context: Context) {
       @Suppress("DEPRECATION")
       val n=if(Build.VERSION.SDK_INT>=26)Notification.Builder(context,TAG) else Notification.Builder(context)
       manager.notify(TAG,1,n.setSmallIcon(R.drawable.ic_rakazo_notification)
-        .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
+        .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setGroup(TAG)
         .setContentTitle("확인할 중요 메일이 있어요")
         .setContentText("오늘 화면에서 내용을 확인하세요.").setContentIntent(open).build())
       prefs(context).edit().putString("seen",id).commit()
     }
   }
 
-  /** 종류가 붙은 알림이면 true. 중요 메일과 같은 계정에서 켜 둔 동안만 띄운다. */
+  /** 종류가 붙은 알림이면 true. 중요 메일 알림을 켜지 않아도 듣는 동안 띄운다. */
   private fun deliverNotice(bound:String,line:String):Boolean {
     val signal=NoticeSignal.parse(line)?:return false
     synchronized(lock) {
       val live=NotificationStorage(context)
-      if(owner==bound && live.settings.liveConnection && allowed(context,live.endpoint.trimEnd('/'),live.token)==bound)
+      if(owner==bound && live.settings.liveConnection && listening(context,live.endpoint.trimEnd('/'),live.token)==bound)
         PersonalNotices.deliver(context,signal)
     }
     return true
   }
   companion object {
     private const val TAG="personal.mail"
-    private const val ALERTS="active"
-    private const val KEEPER="keeper"
     private val lock=Any()
     private fun prefs(c:Context)=c.getSharedPreferences(TAG,Context.MODE_PRIVATE)
-    private fun scoped(c:Context,url:String,token:String,name:String):String? {
-      if(!url.startsWith("https://") || !isAllowedNotificationEndpoint(url))return null
-      val key=AlertScope.scope(url,token)
-      return key.takeIf{it.isNotBlank() && prefs(c).getString(name,null)==it}
-    }
-    fun allowed(c:Context,url:String,token:String)=scoped(c,url,token,ALERTS)
+    /** 허용된 https 주소에 로그인한 계정. 아니면 빈 값이다. */
+    private fun accountKey(url:String,token:String)=
+      if(isAllowedNotificationEndpoint(url))AlertScope.scope(url,token) else ""
+    private fun saved(c:Context,url:String,token:String,why:ListenReason)=
+      accountKey(url,token).let{it.isNotBlank() && prefs(c).getString(why.key,null)==it}
+    fun alerts(c:Context,url:String,token:String)=saved(c,url,token,ListenReason.ALERTS)
     fun keeps(c:Context,url:String,token:String)=
-      scoped(c,url,token,KEEPER)!=null && NotificationStorage(c).mailPassword.isNotEmpty()
-    // 알림을 꺼도 비밀번호를 맡은 폰은 서버의 요청을 받아야 한다.
+      saved(c,url,token,ListenReason.KEEPER) && NotificationStorage(c).mailPassword.isNotEmpty()
+    private fun reason(c:Context,url:String,token:String):ListenReason? {
+      val notifies=c.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled()==true
+      return ListenReason.of(accountKey(url,token),notifies){prefs(c).getString(it,null)}
+    }
     private fun listening(c:Context,url:String,token:String)=
-      scoped(c,url,token,ALERTS)?:scoped(c,url,token,KEEPER)
+      reason(c,url,token)?.let{accountKey(url,token)}
+    /** 개인용 앱에 로그인한 계정을 기억한다. 로그아웃하면 clear가 지운다. */
+    fun join(c:Context,url:String,token:String) {
+      synchronized(lock) { prefs(c).edit().putString(ListenReason.MEMBER.key,accountKey(url,token)).commit() }
+    }
+    fun joined(c:Context)=!prefs(c).getString(ListenReason.MEMBER.key,null).isNullOrEmpty()
     private fun signedIn(c:Context,url:String,token:String):String {
       val store=NotificationStorage(c)
       require(url.trimEnd('/')==store.endpoint.trimEnd('/') && token.isNotBlank() && store.token==token)
@@ -196,11 +221,9 @@ internal class PersonalMail(private val context: Context) {
     fun bind(c:Context,url:String,token:String,enable:Boolean) {
       synchronized(lock) {
         val key=signedIn(c,url,token)
-        if(enable){prefs(c).edit().putString(ALERTS,key).commit();return}
-        prefs(c).edit().remove(ALERTS).remove("seen").commit()
+        if(enable){prefs(c).edit().putString(ListenReason.ALERTS.key,key).commit();return}
+        prefs(c).edit().remove(ListenReason.ALERTS.key).remove("seen").commit()
         c.getSystemService(NotificationManager::class.java)?.cancel(TAG,1)
-        // 끈 뒤에는 복구 신호도 오지 않는다.
-        PersonalNotices.clear(c)
       }
     }
     /** 앱 비밀번호를 이 폰에 둔다. 빈 값이면 지운다. */
@@ -209,11 +232,11 @@ internal class PersonalMail(private val context: Context) {
         if(password.isEmpty()){forget(c);return}
         val key=signedIn(c,url,token)
         NotificationStorage(c).mailPassword=password
-        prefs(c).edit().putString(KEEPER,key).commit()
+        prefs(c).edit().putString(ListenReason.KEEPER.key,key).commit()
       }
     }
     private fun forget(c:Context) {
-      prefs(c).edit().remove(KEEPER).commit()
+      prefs(c).edit().remove(ListenReason.KEEPER.key).commit()
       NotificationStorage(c).mailPassword=""
     }
     fun clear(c:Context){

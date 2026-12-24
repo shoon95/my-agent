@@ -6,6 +6,7 @@ import { openNaver, requestNaver } from "../../lib/meetings/naver";
 import { ActionError, mailTimeout, requestPersonal } from "../../lib/meetings/personal-api";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeActionButton as Button } from "../native/native-action-button";
+import { mailReading } from "./mail-reading";
 
 /** 앱 비밀번호를 맡는 이 폰. */
 export type MailKeeper = {
@@ -179,9 +180,10 @@ export function MailConnect<T>({
     <View style={s.box}>
       <Text style={muted}>
         {keeper
-          ? "네이버 로그인과 본인 확인만 해 주세요. 메일 접근 켜기와 앱 비밀번호 만들기는 비서가 대신해요. 비밀번호는 이 폰에만 암호화해 두고, 서버는 메일을 확인할 때만 잠깐 받아 써요."
-          : "IMAP 설정이 끝나면 네이버 보안설정 → 2단계 인증 → 관리에서 앱 비밀번호를 발급해 아래에 한 번만 입력하세요. 서버가 암호화해 저장하고 비서는 최근 메일 8건의 제목과 미리보기를 참고해요."}
+          ? "네이버 로그인과 본인 확인만 해 주세요. 메일 접근 켜기와 앱 비밀번호 만들기는 비서가 대신해요. 비밀번호는 이 폰에만 암호화해 두고, 서버는 메일을 확인하거나 첨부를 열 때만 잠깐 받아 써요."
+          : "IMAP 설정이 끝나면 네이버 보안설정 → 2단계 인증 → 관리에서 앱 비밀번호를 발급해 아래에 한 번만 입력하세요. 서버가 암호화해 저장해요."}
       </Text>
+      <Text style={muted}>{mailReading}</Text>
       <TextInput
         accessibilityLabel="네이버 메일 주소"
         autoCapitalize="none"

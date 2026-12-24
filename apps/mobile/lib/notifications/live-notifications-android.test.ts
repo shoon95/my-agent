@@ -1,9 +1,10 @@
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { native } = vi.hoisted(() => ({
   native: {
+    joinAssistant: vi.fn(async (): Promise<void> => undefined),
     setOpenThread: vi.fn(async (): Promise<void> => undefined),
     resume: vi.fn(async (): Promise<void> => undefined),
     resumeAfterMute: vi.fn(async (): Promise<void> => undefined),
@@ -31,6 +32,42 @@ describe("Android live notification resume", () => {
   beforeEach(() => {
     native.resume.mockReset();
     native.resumeAfterMute.mockClear();
+    native.joinAssistant.mockClear();
+    native.stop.mockClear();
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("marks a personal sign-in before the service starts, and no other server's", async () => {
+    vi.stubEnv("EXPO_PUBLIC_API_URL", "https://app.example.test/");
+    await resumeLiveNotifications("https://app.example.test", "token-1", "space-1");
+    vi.stubEnv("EXPO_PUBLIC_MOA", "1");
+    await resumeLiveNotifications("https://other.example.test", "token-1", "space-1");
+    expect(native.joinAssistant).not.toHaveBeenCalled();
+    native.resume.mockClear();
+    await resumeLiveNotifications(" app.example.test/api/ ", "token-1", "space-1");
+    expect(native.joinAssistant).toHaveBeenCalledExactlyOnceWith(
+      "https://app.example.test",
+      "token-1",
+    );
+    expect(native.joinAssistant).toHaveBeenCalledBefore(native.resume);
+  });
+
+  it("leaves a sign-out that follows at once the last word", async () => {
+    vi.stubEnv("EXPO_PUBLIC_API_URL", "https://app.example.test");
+    vi.stubEnv("EXPO_PUBLIC_MOA", "1");
+    const resumed = resumeLiveNotifications("https://app.example.test", "token-1", "space-1");
+    await Promise.all([resumed, stopLiveNotifications(true)]);
+    expect(native.resume).toHaveBeenCalledBefore(native.stop);
+  });
+
+  it("resumes even when the personal sign-in could not be marked", async () => {
+    vi.stubEnv("EXPO_PUBLIC_API_URL", "https://app.example.test");
+    vi.stubEnv("EXPO_PUBLIC_MOA", "1");
+    native.joinAssistant.mockRejectedValueOnce(new Error("no context"));
+    await expect(
+      resumeLiveNotifications("https://app.example.test", "token-1", "space-1"),
+    ).resolves.toBe(true);
+    expect(native.resume).toHaveBeenCalledOnce();
   });
 
   it("resumes the native poller with the normalized server and the active UI locale", async () => {

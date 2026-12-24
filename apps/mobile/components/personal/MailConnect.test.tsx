@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ActionError } from "../../lib/meetings/personal-api";
 import { MailConnect } from "./MailConnect";
+import { mailReading } from "./mail-reading";
 
 const secret = "KX82MQ4T9ZLB";
 const fake = vi.hoisted(() => ({
@@ -108,6 +109,13 @@ async function render(withKeeper = true) {
   );
   await type("네이버 메일 주소", "Moa@naver.com");
 }
+
+it("tells what is read before connecting, whoever keeps the password", async () => {
+  for (const withKeeper of [true, false]) {
+    await render(withKeeper);
+    expect(host.textContent).toContain(mailReading);
+  }
+});
 
 it("connects with one tap and keeps the password on the phone before the server checks it", async () => {
   answers(reply({ state: "done" }), reply({ state: "issued", password: secret }));

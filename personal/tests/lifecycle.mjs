@@ -706,9 +706,27 @@ try {
   const told = await outages({ ...quiet, broken: [app] });
   assert.equal(told.length, 1);
   assert.deepEqual(await outages(null), told);
+  // 방해 금지 시간에는 카드만 보인다. 끝나면 이어져 있던 폰이 다시 연결하지 않아도 받는다.
+  const minute = Math.floor(Date.now() / 60000);
+  const night = { start: (minute - 60) % 1440, end: (minute + 60) % 1440 };
+  const hours = { ...night, timezone: "UTC" };
+  assert.deepEqual(
+    await outages({ ...quiet, broken: [app], quiet: hours }),
+    told,
+  );
+  const resting = await mailEvents();
+  resting.events.on("data", (c) => (heard += c));
+  // 남아 있는 회의를 확인하면서 4초쯤에 한 번 깨운다. 그때도 보내지 않아야 하고, 끝낸 뒤에는 저절로 보내야 한다.
+  await sleep(6000);
+  await hears("clear");
+  const over = new DatabaseSync(room + "/data/personal.sqlite");
+  over.exec("UPDATE settings SET v='null' WHERE k='quietHours'");
+  over.close();
+  await hears("connection:" + told[0]);
+  resting.stream.destroy();
   assert.deepEqual(await outages(quiet), []);
   console.log(
-    "PASS signed-out app is told once, kept while the workspace gives no answer and cleared after sign-in",
+    "PASS signed-out app is told once, kept while the workspace gives no answer and cleared after sign-in, and quiet hours hold it back",
   );
 } finally {
   if (child) {
