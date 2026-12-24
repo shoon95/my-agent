@@ -46,11 +46,12 @@ UNPAID = words(
     r"(?:payment|charge|card) (?:has |was |is )?(?:failed|declined|unsuccessful)",
     r"(?:unable to|could ?n[o']t|could not) (?:process|charge|collect)",
     r"upcoming (?:payment|charge|invoice)|\bunpaid\b|\bnot (?:been |yet )*paid\b",
-    r"you paid[:\s]{0,2}(?:usd?)?\W?0(?:\.00)?(?![.,]?\d)|(?<![\d.,])0(?:\.00)? (?:was|has been) paid",
+    r"you paid:? ?\$0|\$0 (?:was|has been) paid",
 )
+# UNPAID와 DONE은 금액을 줄여 쓴 글에서 찾는다. 0이면 $0, 아니면 $1이다.
 DONE = words(
     r"(?:결제|승인|출금|납부)[가를이]? ?(?:완료(?![되하]지|하|를)|되었|됐)",
-    r"승인 ?번호\W{0,3}\d|\b(?:been|was|status:?) paid\b|you paid[:\s]{0,2}(?:usd?)?\W?\d",
+    r"승인 ?번호\W{0,3}\d|\b(?:been|was|status:?) paid\b|you paid:? ?\$1",
     r"thank you for your (?:payment|purchase)",
 )
 REGULAR = words(
@@ -172,7 +173,8 @@ def payment(raw, arrived):
             break
     whole = title + " " + text
     # "not paid"의 paid처럼 내지 않았다는 말에 든 낱말은 낸 근거가 아니다.
-    now = NEXT.sub("", whole)
+    short = lambda match: "$1" if re.search("[1-9]", match[0]) else "$0"
+    now = MONEY.sub(short, NEXT.sub("", whole))
     rest = UNPAID.sub(" ", now)
     sure = re.search("영수증|receipt", title, re.IGNORECASE) or DONE.search(rest)
     paid = PAID.search(whole) and (sure or rest == now)
