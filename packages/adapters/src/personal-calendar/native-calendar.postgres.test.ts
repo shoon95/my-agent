@@ -702,13 +702,15 @@ describe.skipIf(!url)("native device execution", () => {
   it("keeps no copy of a phone's health records", async () => {
     const days = [{ date: "2026-12-24", steps: 48271, sleepMinutes: null }];
     const persistEffectResult = vi.fn(async (_result: unknown) => true);
+    const state: { readHealth?: true } = {};
     await keepsNoCopy(deviceDigest, { days }, (record, signal) => {
       const trust = { receivedOutsideMessage: async () => false };
       const deps = { prisma: db.prisma, events };
       const ctx = { deps, run: record, workerId: lease.owner, fence: lease.fence, trust };
       const call = { name: "read_phone_health", args: { days: 1 }, persistEffectResult };
-      return macAppTool({ ...ctx, context: { signal } } as never, call as never);
+      return macAppTool({ ...ctx, state, context: { signal } } as never, call as never);
     });
+    expect(state.readHealth).toBe(true);
     expect(persistEffectResult).toHaveBeenCalledOnce();
     expect(JSON.stringify(persistEffectResult.mock.calls)).not.toContain("48271");
   }, 20_000);

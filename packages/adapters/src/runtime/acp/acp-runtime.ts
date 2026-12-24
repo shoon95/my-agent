@@ -25,6 +25,7 @@ import { cliEnv, privateFolder } from "../../cli-models/cli-process.js";
 import type { PersonalCliAccessCheck } from "../../cli-models/personal-access.js";
 import { deliverFinishedShells } from "../../computers/sandbox/shell-command-stream.js";
 import { agentCliModelSeesImages } from "../../models/model-vision.js";
+import { readHealthRecords } from "../../personal-health/health-results.js";
 import { sanitizeSensitiveText } from "../pi/pi-runtime-errors.js";
 import { modelStreamIdleTimeoutMs } from "../pi/pi-runtime-limits.js";
 import { createRuntimeModels } from "../pi/pi-runtime-models.js";
@@ -205,7 +206,7 @@ async function runAcpTurn(
   // A routine beside the chat reads only its recent messages, so it neither needs nor grows the
   // chat's session. It keeps one of its own for its run only while it waits for approval.
   const besideChat = request.recentRoutineHistory === true;
-  let routine: { session: AgentSession; host: ToolHost } | undefined;
+  let active: { session: AgentSession; host: ToolHost } | undefined;
   const key = besideChat
     ? sessionKey(descriptor.id, request.botId, `${request.threadId}:${request.runId}`)
     : chatKey;
@@ -299,6 +300,7 @@ async function runAcpTurn(
           arguments: prepared as never,
         });
         const result = await tool.execute(id, validated, signal);
+        if (active && readHealthRecords(name, result?.details)) active.session.readHealth = true;
         let finished: string | undefined;
         await deliverFinishedShells(
           (text) => {
@@ -574,8 +576,8 @@ async function runAcpTurn(
       });
     }
     current.usedAt = Date.now();
-    if (besideChat) routine = { session: current, host };
-    else if (owner === "chat") {
+    active = { session: current, host };
+    if (owner === "chat") {
       keepSession(key, current);
       retention = "cached";
     }
@@ -693,14 +695,13 @@ async function runAcpTurn(
     }
     throw error;
   } finally {
-    if (besideChat) {
-      if (routine?.host.pausePending) {
-        keepSession(key, routine.session);
-        if (claimed && retention !== "dropped") retention = "cached";
-      } else {
-        forgetSession(key);
-        retention = "dropped";
-      }
+    const paused = active?.host.pausePending;
+    if (besideChat && active && paused) {
+      keepSession(key, active.session);
+      if (claimed && retention !== "dropped") retention = "cached";
+    } else if (besideChat || (owner === "chat" && active?.session.readHealth && !paused)) {
+      forgetSession(key);
+      retention = "dropped";
     }
     releaseToolCallBudget(request.runId, false);
     // A turn that ended before sending its message leaves the note for the next one.

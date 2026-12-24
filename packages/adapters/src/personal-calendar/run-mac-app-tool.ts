@@ -36,8 +36,10 @@ export const macAppTool: ToolHandler = async (ctx, call) => {
         // Separately approved writes can have identical inputs.
         call.effectKey,
       );
-  if (result.status === "ok" && operation.action === "read_phone_health")
+  if (result.status === "ok" && operation.action === "read_phone_health") {
+    ctx.state.readHealth = true;
     return healthAnswer(call, HealthResults.read_phone_health.parse(result.data).days);
+  }
   if (result.status !== "ok" || operation.action !== "get_current_location")
     return call.finish(macAppOutcome(ctx, operation, result));
   const answer = shareLocation(ctx, LocationResults.get_current_location.parse(result.data));

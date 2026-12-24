@@ -5,14 +5,13 @@ import { containsSecret, redactSecrets } from "@rakazo/core";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import { TRANSCRIPT_RESULT_OMITTED } from "../../meetings/meeting-chat.prompt.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
-import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-definition.js";
+import { holdsHealthRecords } from "../../personal-health/health-results.js";
 import {
   expireToolResultNotice,
   TOOL_RESULT_UNAVAILABLE,
 } from "../../runtime/context/tool-result-recovery.prompt.js";
 import { READ_TOOL_RESULT } from "../../runtime/context/tool-result-recovery.tool-definition.js";
 import { withoutThinkingFrom } from "../../runtime/thinking-signatures.js";
-import { USE_TOOL } from "../../tools/bridge-tool-names.js";
 import { isAnsweredOnResumeCall } from "./answered-on-resume.js";
 
 export interface TurnModelSelection {
@@ -127,13 +126,6 @@ export function serializeTurnCheckpoint(
       return redactSecrets(value, coordinates);
     return value;
   });
-}
-
-/** A call made through use_tool names the tool it ran only in the details. */
-function holdsHealthRecords(message: AgentMessage): boolean {
-  if (message.role !== "toolResult") return false;
-  const viaUseTool = (message.details as { ranTool?: unknown } | undefined)?.ranTool;
-  return (message.toolName === USE_TOOL ? viaUseTool : message.toolName) === READ_PHONE_HEALTH;
 }
 
 /** Keep the wire result paired with its call without saving the evidence the tool read. */

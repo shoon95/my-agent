@@ -16,6 +16,7 @@ import {
   approvalPausedToolResult,
   internalAgentToolResult,
 } from "../../approvals/approval-effect.js";
+import { personalHealthTools } from "../../personal-health/personal-health.tool-definition.js";
 import { antigravityAgent } from "../../providers/agent-cli/antigravity/antigravity-agent.js";
 import { midTaskMessageFromPrompt } from "../../runs/assembly/run-replies.prompt.js";
 import { buildApprovalContinuation } from "../../runs/lifecycle/run-effects.js";
@@ -338,6 +339,26 @@ describe("acpAgentRuntime", () => {
     expect(requests("session/resume")).toHaveLength(1);
     expect(requests("session/new")).toHaveLength(2);
     expect(requests("session/delete")).toHaveLength(1);
+  });
+
+  it("ends a session that read health records once their turn is over, not while it waits", async () => {
+    const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+    const chat = {
+      threadId: `thread-${randomUUID()}`,
+      tools: [...TOOLS, ...personalHealthTools],
+    };
+    const deleted = () => requests("session/delete").length;
+    await collect(runtime, request({ ...chat, prompt: "hello" }));
+    await collect(runtime, request({ ...chat, prompt: "How far have I walked?" }));
+    expect(deleted()).toBe(1);
+
+    // The next turn starts from the chat history, which holds no records.
+    await collect(runtime, request({ ...chat, prompt: "walked, then send a note" }));
+    expect(requests("session/new")).toHaveLength(2);
+    expect(deleted()).toBe(1);
+    await collect(runtime, request({ ...chat, prompt: "Go on" }));
+    expect(requests("session/resume")).toHaveLength(2);
+    expect(deleted()).toBe(2);
   });
 
   it("deletes a cleared chat's session even when the next turn fails", async () => {
