@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -174,7 +174,7 @@ it("하겠다고 한 일은 남았을 때만 한 줄을 보이고, 마지막 것
   }
 });
 
-it("생일을 켜 두었으면 화면을 열 때 연락처를 다시 볼지 정한다", async () => {
+it("생일을 켜 두었으면 오늘 화면을 열 때만 연락처를 다시 볼지 정한다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(document.createElement("div"));
   try {
@@ -182,7 +182,15 @@ it("생일을 켜 두었으면 화면을 열 때 연락처를 다시 볼지 정�
       Object.assign(day, { birthdays });
       await act(async () => root.render(<TodayScreen />));
     }
-    expect(vi.mocked(refreshBirthdays).mock.calls).toEqual([[1, "a", day.today]]);
+    const ask = [1, "a", day.today];
+    expect(vi.mocked(refreshBirthdays).mock.calls).toEqual([ask]);
+    // 목표 탭도 같은 자료를 읽지만 연락처는 보지 않는다.
+    vi.mocked(useLocalSearchParams).mockReturnValue({ section: "goals" });
+    await act(async () => root.render(<TodayScreen key="goals" />));
+    expect(refreshBirthdays).toHaveBeenCalledTimes(1);
+    vi.mocked(useLocalSearchParams).mockReturnValue({});
+    await act(async () => root.render(<TodayScreen key="goals" />));
+    expect(vi.mocked(refreshBirthdays).mock.calls).toEqual([ask, ask]);
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

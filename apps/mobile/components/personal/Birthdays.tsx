@@ -18,6 +18,8 @@ export function Birthdays() {
     target: ACCOUNT_SETTINGS,
     save: (on: boolean) => switchBirthdays(generation, on),
     onSaved: (day) => queryClient.setQueryData(read.queryKey, day),
+    // 서버는 이미 바꿨을 수 있어 실제 상태를 다시 묻는다.
+    onFailed: () => queryClient.invalidateQueries({ queryKey: read.queryKey }),
   });
   if (!birthdayPhone() || data?.birthdays === undefined) return null;
   const { birthdays } = data;

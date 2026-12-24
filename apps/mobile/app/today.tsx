@@ -143,9 +143,9 @@ function Planner({ goals }: { goals: boolean }) {
   const birthdays = data?.birthdays?.id,
     today = data?.today;
   useEffect(() => {
-    if (focus && active && birthdays && today)
+    if (!goals && focus && active && birthdays && today)
       void bestEffort("refresh birthdays", refreshBirthdays(gen, birthdays, today));
-  }, [focus, active, gen, birthdays, today]);
+  }, [goals, focus, active, gen, birthdays, today]);
   async function save(action: object, done?: () => void) {
     if (locked.current || gen !== currentSessionGeneration()) return;
     locked.current = true;

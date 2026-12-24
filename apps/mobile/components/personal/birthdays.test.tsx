@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { flush } from "@rakazo/core/test-async";
+import * as SecureStore from "expo-secure-store";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -57,7 +58,21 @@ const settle = async (start: () => void) => {
 };
 const show = () => settle(() => root.render(createElement(Birthdays, { key: ++turns })));
 const press = () => settle(() => document.querySelector("button")?.click());
-const refresh = (today: string, id = server.birthdays!.id) => refreshBirthdays(1, id, today);
+const refresh = (today: string, id = server.birthdays!.id) => {
+  server.today = today;
+  return refreshBirthdays(1, id, today);
+};
+/** 서버가 저장한 뒤에 답을 잃고, 그다음 요청은 서버에 닿지 않는다. */
+const loseAnswer = () => {
+  const answer = vi.mocked(requestPersonal).getMockImplementation()!;
+  vi.mocked(requestPersonal).mockImplementation(async (...call) => {
+    await answer(...call);
+    if (call[2])
+      vi.mocked(requestPersonal).mockImplementation(answer).mockRejectedValueOnce(Error("offline"));
+    if (call[2]) throw Error("request");
+    return { ...server };
+  });
+};
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -123,12 +138,17 @@ it("오늘 화면을 열면 하루 한 번만 다시 보고, 달라졌을 때만
   read.mockResolvedValue(more);
   await refresh("2026-12-25");
   expect(sent).toHaveLength(1);
-  // 보내지 못했으면 다음 날 다시 보낸다.
-  vi.mocked(requestPersonal).mockRejectedValueOnce(Error("request"));
+  // 답을 받지 못했으면 서버에 무엇이 남았는지 모르니, 연락처가 처음으로 돌아갔어도 다음 날 보낸다.
+  loseAnswer();
   await expect(refresh("2026-12-26")).rejects.toThrow("request");
+  await expect(refresh("2026-12-27")).rejects.toThrow("offline");
+  read.mockResolvedValue(people);
   await refresh("2026-12-27");
   await refresh("2026-12-28");
-  expect(sent.slice(1)).toEqual([{ people: more, id }]);
+  expect(sent.slice(1)).toEqual([
+    { people: more, id },
+    { people, id },
+  ]);
   // 권한을 거두면 묻지도 읽지도 않는다.
   phone.allowed.mockReset().mockResolvedValue(false);
   read.mockClear();
@@ -137,8 +157,31 @@ it("오늘 화면을 열면 하루 한 번만 다시 보고, 달라졌을 때만
   // 다른 폰에서 켠 것이면 이 폰은 권한이 있어도 읽지 않는다.
   phone.allowed.mockClear().mockResolvedValue(true);
   await refresh("2026-12-30", "다른 폰");
+  // 화면에 남은 옛 답으로 불러도, 그사이 다른 폰에서 켰거나 껐으면 읽지 않는다.
+  for (const birthdays of [{ id: "다른 폰", count: 1 }, null]) {
+    server.birthdays = birthdays;
+    await refresh("2026-12-30", id);
+  }
   expect(phone.allowed).not.toHaveBeenCalled();
   expect(read).not.toHaveBeenCalled();
+  // 읽지 않은 날은 본 것으로 치지 않는다.
+  server.birthdays = { id, count: 1 };
+  await refresh("2026-12-30");
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+it("켜다 실패하면 서버에 남은 생일을 지우고, 지우지도 못하면 켜진 것으로 보인다", async () => {
+  await show();
+  const full = vi.spyOn(SecureStore, "setItem").mockImplementation(() => {
+    throw Error("full");
+  });
+  await press();
+  full.mockRestore();
+  expect(sent).toEqual([{ people }, { people: null }]);
+  expect(text()).toContain("끔 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+  loseAnswer();
+  await press();
+  expect(text()).toContain("켬 바꾸지 못했어요.");
 });
 
 it("생일을 읽지 못하는 앱이나 옛 서버에서는 줄을 보이지 않는다", async () => {
