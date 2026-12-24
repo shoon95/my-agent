@@ -3,7 +3,7 @@ import { useCardsMoved } from "@rakazo/chat-ui/hooks";
 import type { PendingApproval } from "@rakazo/contracts";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Pressable, SectionList, StyleSheet, Text, View } from "react-native";
@@ -26,6 +26,7 @@ import {
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
+import { useAllowedRunRequests } from "../../lib/personal-calendar/use-device-calendar";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { AnswersHiddenContext } from "../../lib/thread/thread-read-only";
 import { BotAvatar } from "../bots/bot-avatar";
@@ -90,6 +91,8 @@ export function PendingApprovalsScreen() {
   });
   // An answer given on another device takes its card off this list.
   useLiveStream(true);
+  // What is allowed here can need the phone itself, as an event in its calendar does.
+  useAllowedRunRequests(useIsFocused());
   const sections = [
     { title: "", data: waiting?.cards ?? [], more: waiting?.more },
     { title: t`Expired`, data: expired?.cards ?? [], more: expired?.more },

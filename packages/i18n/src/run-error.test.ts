@@ -93,3 +93,32 @@ it("keeps the English summary of an internal server error when nothing is transl
     "Something went wrong. Try again.",
   );
 });
+
+it("translates a summary the server already put into words", () => {
+  i18n.load("ko", {
+    "Your model provider": "모델 회사",
+    "Your OpenRouter": "OpenRouter",
+    "{provider} rejected the API key. Check your connection settings.":
+      "{provider}에서 API 키를 거절했어요.",
+    "{provider} key hit its daily limit.": "{provider} 키의 하루 한도를 다 썼어요.",
+    "{summary} Resets {date}.": "{summary} {date}에 다시 채워져요.",
+    "Connect a model in Settings before running bots.": "먼저 모델을 연결하세요.",
+  });
+  i18n.activate("ko");
+  const said = [
+    "Your model provider rejected the API key. Check your connection settings.",
+    "Your OpenRouter key hit its daily limit. Resets Dec 26.",
+    "Connect a model in Settings before running bots.",
+  ];
+  const translated = [
+    "모델 회사에서 API 키를 거절했어요.",
+    "OpenRouter 키의 하루 한도를 다 썼어요. 12월 26일에 다시 채워져요.",
+    "먼저 모델을 연결하세요.",
+  ];
+  expect(said.map((message) => errorText(new Error(message)))).toEqual(translated);
+  // The phone words an error when it arrives, and the screen that shows it does so again.
+  expect(translated.map((message) => errorText(message))).toEqual(translated);
+  // A sentence of someone else's stays whole, even when it opens or ends alike.
+  for (const message of ["Your model provider is closed.", "Quota used. Resets Dec 26."])
+    expect(errorText(message)).toBe(message);
+});

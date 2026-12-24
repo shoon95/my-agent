@@ -13,6 +13,7 @@ import { plainAskTitle } from "../cards/ask-title";
 import { dateLocaleForUi } from "../i18n/i18n";
 import { hapticSuccess } from "../native/haptics";
 import { useConfirmationGuard } from "../native/use-confirmation-guard";
+import { noteAllowedRuns } from "../personal-calendar/allowed-runs";
 import { refreshRpcQueries, useSave } from "../query/query";
 import { dropWaitingApprovals, pendingApprovalTarget } from "./pending-approvals";
 
@@ -67,6 +68,7 @@ export function useApprovalSelection(cards: WaitingApproval[]) {
         messageId: card.message.id,
         digest: card.digest,
       }));
+      noteAllowedRuns(input.answer, input.cards);
       try {
         const { results } = await send(
           "runs/answerApprovals",

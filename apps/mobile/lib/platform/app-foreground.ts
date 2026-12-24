@@ -24,7 +24,7 @@ export function useAppActive(): boolean {
   return useSyncExternalStore(subscribeAppState, currentActive, currentActive);
 }
 
-const currentActive = () => AppState.currentState === "active";
+export const currentActive = () => AppState.currentState === "active";
 
 /** How long to wait for the app to come back from a permission prompt. */
 const RETURN_FROM_PROMPT_MS = 1_000;

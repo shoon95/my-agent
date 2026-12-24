@@ -14,6 +14,7 @@ vi.mock("../native/haptics", () => ({ hapticSuccess: vi.fn() }));
 
 import { rpc } from "../api/api";
 import { answerApproval } from "../cards/answer-approval";
+import { allowedRunBots, forgetAllowedRuns } from "../personal-calendar/allowed-runs";
 import { queryClient, rpcQuery } from "../query/query";
 import {
   answerPendingApproval,
@@ -43,6 +44,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   queryClient.clear();
+  forgetAllowedRuns();
   vi.mocked(rpc).mockReset();
 });
 
@@ -83,6 +85,14 @@ it("reads the list again after a draft card sends its own answer, taken or refus
     expect(send).toHaveBeenCalledWith("threads/answer", { botId: "bot-1", ...input });
     await vi.waitFor(() => expect(queryClient.getQueryState(key())?.isInvalidated).toBe(true));
   }
+});
+
+it("remembers whose run was allowed, even when the reply is lost, and not one denied", async () => {
+  await answerPendingApproval(card("a"), "deny");
+  expect(allowedRunBots()).toEqual([]);
+  vi.mocked(rpc).mockRejectedValueOnce(new Error("offline"));
+  await answerPendingApproval(card("b"), "allow").catch(() => undefined);
+  expect(allowedRunBots()).toEqual(["bot-1"]);
 });
 
 it("keeps a refused card until the list is read again, and says the request is over", async () => {

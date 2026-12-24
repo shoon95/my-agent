@@ -4,6 +4,7 @@ import { rpc } from "../api/api";
 import type { ApprovalTarget } from "../cards/answer-approval";
 import { answerApproval } from "../cards/answer-approval";
 import { hapticSuccess } from "../native/haptics";
+import { noteAllowedRuns } from "../personal-calendar/allowed-runs";
 import { queryClient, rpcQuery } from "../query/query";
 import { useScreenQuery } from "../query/screen-query";
 
@@ -46,6 +47,7 @@ export async function answerPendingApproval(item: PendingApproval, answer: strin
   if (!runId || card?.kind !== "ask") return;
   const { approvalEffectId } = card;
   const input = { runId, messageId, approvalEffectId, answer };
+  noteAllowedRuns(answer, [item]);
   await answerApproval(rpc, pendingApprovalTarget(item), input);
   hapticSuccess();
   dropWaitingApprovals([messageId]);

@@ -9,14 +9,24 @@ export function SegmentedPills<T extends string>({
   onChange,
   options,
   disabled = false,
-}: NativeSegmentedControlProps<T>) {
+  wrap = false,
+}: NativeSegmentedControlProps<T> & {
+  /** Moves segments that don't fit to another line, where they would otherwise break mid-word. */
+  wrap?: boolean;
+}) {
   const tokens = useMobileTokens();
   // The selected segment sits lighter than the track in both palettes.
   const selectedFill = useResolvedAppearance() === "light" ? tokens.popover : tokens.chatUser;
   return (
     <View
       accessibilityLabel={accessibilityLabel}
-      style={{ flexDirection: "row", padding: 2, borderRadius: 10, backgroundColor: tokens.accent }}
+      style={{
+        flexDirection: "row",
+        flexWrap: wrap ? "wrap" : "nowrap",
+        padding: 2,
+        borderRadius: 10,
+        backgroundColor: tokens.accent,
+      }}
     >
       {options.map((option) => {
         const selected = value === option.value;
@@ -28,7 +38,7 @@ export function SegmentedPills<T extends string>({
             disabled={disabled}
             onPress={() => onChange(option.value)}
             style={{
-              flex: 1,
+              ...(wrap ? { flexGrow: 1, paddingHorizontal: 8 } : { flex: 1 }),
               alignItems: "center",
               backgroundColor: selected ? selectedFill : "transparent",
               borderRadius: 8,

@@ -90,8 +90,9 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const scroll = useRef<ScrollViewInstance>(null);
-  const { language, words, notice, reason, alert, settings, busy, since, disabled, keeping } =
-    halfOf(talk, side);
+  const half = halfOf(talk, side);
+  const { language, words, notice, barred, reason, alert, settings } = half;
+  const { busy, since, disabled, keeping } = half;
   const now = useNow(since === undefined ? null : 1000);
   // The clock is behind until its first tick.
   const left = since === undefined ? undefined : Math.min(TURN_MS, since + TURN_MS - now);
@@ -100,9 +101,19 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
     scroll.current?.scrollTo({ y, animated: false }),
   );
 
+  const connect = settings ? (
+    <NativeActionButton
+      prominence="secondary"
+      label={words.connect}
+      disabled={keeping}
+      onPress={() => router.push(settings)}
+    />
+  ) : null;
+
   return (
     <View style={[styles.half, side === "theirs" && styles.turned]}>
       <SegmentedPills
+        wrap
         accessibilityLabel={INTERPRETER_LANGUAGES[language]}
         value={language}
         onChange={(next) => talk.choose(side, next)}
@@ -161,22 +172,27 @@ function Half({ side, talk }: { side: Side; talk: Talk }) {
             onLayout={({ nativeEvent }) => placed("alert", nativeEvent.layout.y)}
             accessibilityRole="alert"
             accessibilityLanguage={language}
-            style={[styles.alert, (talk.expired || reason === "kept") && styles.quiet]}
+            style={[styles.alert, reason === "kept" && styles.quiet]}
           >
             {alert}
           </Text>
         ) : null}
-        {settings ? (
-          <NativeActionButton
-            prominence="secondary"
-            label={words.connect}
-            disabled={keeping}
-            onPress={() => router.push(settings)}
-          />
-        ) : null}
+        {barred ? null : connect}
       </ScrollView>
+      {barred ? (
+        <Text
+          accessibilityRole="alert"
+          accessibilityLanguage={language}
+          style={[styles.alert, talk.expired && styles.quiet]}
+        >
+          {barred}
+        </Text>
+      ) : null}
       {talk.expired ? (
         <NativeActionButton label={words.resume} onPress={talk.resume} />
+      ) : barred ? (
+        // A speak button that cannot be pressed would take the room of the reason why.
+        connect
       ) : left !== undefined ? (
         <NativeActionButton
           label={`${words.finish} ${transcriptTime(left)}`}
