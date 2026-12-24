@@ -35,21 +35,24 @@ const within = ({ regions, countryCode }: Place, region: string) =>
 /** 물은 곳 하나를 고르거나, 고를 수 없으면 되물을 후보를 준다. */
 function choosePlace(asked: string, found: Place[]) {
   const [name, ...regions] = asked.split(",").map(plain).filter(Boolean);
-  // 되물은 답은 후보의 줄 그대로 돌아온다.
-  const same = found.find((place) => plain(label(place)) === plain(asked));
-  if (same) return { place: same };
   const inRegion = found.filter((place) => regions.every((region) => within(place, region)));
+  const exact = inRegion.filter((place) => plain(place.name) === name);
+  const others = (chosen: Place) =>
+    labels(exact)
+      .filter((each) => each !== label(chosen))
+      .slice(0, MAX_PLACES);
+  // 되물은 답은 후보의 줄 그대로 돌아온다. 처음부터 그렇게 물었을 수도 있어 다른 곳의 이름을 붙인다.
+  const same = found.find((place) => plain(label(place)) === plain(asked));
+  if (same) return { place: same, others: others(same) };
   if (!inRegion.length) return { places: labels(found), note: PLACE_ELSEWHERE };
   const largest = Math.max(...inRegion.map(({ population }) => population));
   const major = inRegion.filter(({ population }) => population >= largest * MINOR_PLACE);
-  const exact = inRegion.filter((place) => plain(place.name) === name);
   const majorExact = major.filter((place) => exact.includes(place));
   // 이름이 똑같은 곳이 작은 마을뿐이면, 다른 이름으로 찾은 큰 도시를 말했을 수 있다.
   const choices = majorExact.length ? majorExact : [...major, ...exact];
-  const [chosen, ...rest] = labels(choices);
-  if (rest.length) return { places: labels(choices), note: CHOOSE_PLACE };
-  const others = labels(exact).filter((each) => each !== chosen);
-  return { place: choices[0], others: others.slice(0, MAX_PLACES) };
+  if (labels(choices).length > 1) return { places: labels(choices), note: CHOOSE_PLACE };
+  const chosen = choices[0]!;
+  return { place: chosen, others: others(chosen) };
 }
 
 function forecastAnswer(place: string, forecast: Forecast, wanted: number) {
@@ -83,6 +86,8 @@ export const weatherToolHandlers: ToolHandlers = {
     const { position } = ctx.state;
     try {
       if (asked !== undefined) {
+        // 위치를 읽은 실행에서는 좌표가 지명 칸으로도 나가지 않게, 숫자가 든 이름을 받지 않는다.
+        if (position && /\p{N}/u.test(asked)) return call.finish({ error: USE_HERE });
         const found = await weather.findPlaces(asked.split(",")[0]!.trim(), signal);
         if (!found.length) return call.finish({ note: NO_SUCH_PLACE });
         const { place, others, places = [], note } = choosePlace(asked, found);
@@ -101,9 +106,8 @@ export const weatherToolHandlers: ToolHandlers = {
         return call.finish(forecastAnswer(PASSED_POSITION, forecast, days));
       }
       if (!position) return call.finish({ error: NO_POSITION });
-      return call.finish(
-        forecastAnswer(OWNERS_POSITION, await weather.forecast(position, signal), days),
-      );
+      const forecast = await weather.forecast(position, signal, 0);
+      return call.finish(forecastAnswer(OWNERS_POSITION, forecast, days));
     } catch (error) {
       if (!(error instanceof LookupError)) throw error;
       return call.finish({ error: WEATHER_FAILURES[error.reason] });

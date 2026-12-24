@@ -10,7 +10,8 @@ export const WEATHER_ARGS_ERROR =
   "Pass exactly one of: place, in English letters, such as Gwangju, Gyeonggi-do; here as true; or latitude and longitude together. days is 1 to 13.";
 export const NO_POSITION =
   "This run has no position. Call get_current_location first, or ask which city to use and pass it as place.";
-export const USE_HERE = "Do not pass coordinates here. For where the owner is, pass here as true.";
+export const USE_HERE =
+  "Do not pass coordinates here, nor a place with numbers in it. For where the owner is, pass here as true.";
 
 const NO_ANSWER =
   "The weather service gave no usable answer. Say the forecast could not be read just now. Do not guess the weather.";

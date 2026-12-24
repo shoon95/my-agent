@@ -242,6 +242,10 @@ describe("장소 고르기", () => {
     expect(results.slice(1)).toMatchObject(
       [gwangju[0], gwangju[1], gwangju[1]].map((place) => ({ place })),
     );
+    // 처음부터 나라까지 적어 물었을 수 있어, 그 나라의 다른 광주도 이름을 알린다.
+    expect(results[1]).toMatchObject({
+      other_places: [gwangju[1], "Gwangju, Jeollabuk-do, South Korea"],
+    });
     expect(forecastsAsked().map(({ searchParams }) => searchParams.get("latitude"))).toEqual([
       "35.15",
       "37.41",
@@ -322,6 +326,13 @@ describe("지금 있는 곳", () => {
     expect(JSON.stringify(answer)).not.toMatch(/35\.12|129\.0/);
   });
 
+  it("그 위치의 예보는 담아 두지 않는다", async () => {
+    const { call } = located();
+    await call({ here: true });
+    await call({ here: true });
+    expect(forecastsAsked()).toHaveLength(2);
+  });
+
   it("모델이 옮겨 적은 좌표는 그대로든 반올림했든 보내지 않는다", async () => {
     const { ctx, answer, call } = located();
     const copied = { latitude: Number(answer.latitude), longitude: Number(answer.longitude) };
@@ -330,6 +341,7 @@ describe("지금 있는 곳", () => {
       error: expect.stringContaining("one-time location"),
     });
     expect(await call({ latitude: 35.12, longitude: 129.05 })).toEqual({ error: USE_HERE });
+    expect(await call({ place: "35.12N 129.05E" })).toEqual({ error: USE_HERE });
     expect(service.asked).toEqual([]);
   });
 
@@ -367,6 +379,7 @@ it.each([
   ["줄 수가 다름", json(forecast({ hourly: { snowfall: [0] } })), unread],
   ["숫자가 아닌 값", json(forecast({ hourly: { precipitation: times.map(String) } })), unread],
   ["다른 시각 모양", json(forecast({ daily: { time: days.map(() => "Dec 23") } })), unread],
+  ["없는 날짜", json(forecast({ daily: { time: days.map(() => "2026-13-01") } })), unread],
   ["빈 예보", json({ ...forecast(), daily: { time: [] } }), unread],
   ["지난 예보", json(forecast({ daily: { time: days.map(() => "2026-12-01") } })), unread],
 ] as typeof failures)("예보, %s: 까닭만 알리고 숫자를 주지 않는다", async (_, given, why) => {

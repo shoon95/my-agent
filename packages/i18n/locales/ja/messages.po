@@ -1601,6 +1601,10 @@ msgstr "コメントを追加"
 msgid "Add a file or folder to watch"
 msgstr "監視するファイルまたはフォルダーを追加"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "ひとこと添える（任意）"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16173,6 +16177,10 @@ msgstr "返信を送信"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "リセットリンクを送信"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "{name}に直接送信"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"
