@@ -39,6 +39,7 @@ vi.mock("expo-file-system", () => ({
 vi.mock("expo-document-picker", () => ({}));
 vi.mock("expo-image-picker", () => ({}));
 vi.mock("../../platform/app-foreground", () => ({
+  subscribeAppState: () => () => {},
   subscribeAppVisible: (toggleApp: () => void) => Object.assign(phone, { toggleApp }) && (() => {}),
 }));
 vi.mock("../../platform/monitoring", () => ({}));

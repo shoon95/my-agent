@@ -18610,6 +18610,10 @@ msgstr "이 스페이스는 자체 보관함을 사용하므로 이 스페이스
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "이 스페이스에는 별도의 보관함이 있습니다. 이 스페이스의 봇은 여기가 아닌 그곳에 항목을 저장하고 사용합니다. 스페이스 설정을 열고 보관함으로 이동하세요."
 
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "이 스페이스는 지금 멈춰 있어요."
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."

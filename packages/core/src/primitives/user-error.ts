@@ -125,11 +125,14 @@ export function isTechnicalErrorMessage(message: string): boolean {
  * through; transport failures and implementation detail become the caller's copy.
  */
 export function userErrorMessage(error: unknown, copy: UserErrorCopy): string {
-  if (isServerUnreachable(error)) return copy.offline;
   const message = (
     error instanceof Error ? error.message : typeof error === "string" ? error : ""
   ).trim();
-  return message && !isTechnicalErrorMessage(message) ? message : copy.fallback;
+  const readable = message && !isTechnicalErrorMessage(message);
+  // Only the server's own 503 has this code, so one that says why was reached; a proxy's has none.
+  const reason = readable && errorCode(error) === "SERVICE_UNAVAILABLE";
+  if (isServerUnreachable(error) && !reason) return copy.offline;
+  return readable ? message : copy.fallback;
 }
 
 export type CredentialField = "email" | "password";

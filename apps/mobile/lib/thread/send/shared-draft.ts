@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComposerDraftScope } from "../../composer/composer-draft";
 import { readComposerDraft, writeComposerDraft } from "../../composer/composer-draft";
+import { subscribeAppState } from "../../platform/app-foreground";
 
 /**
  * Text shared into a chat from another app and not sent yet, kept apart from what the person
@@ -15,10 +16,25 @@ export function useSharedDraft(chat: ComposerDraftScope | undefined) {
   // A warm link to another chat reuses the screen.
   if (draft.scope !== scope) setDraft({ scope, text: readComposerDraft(scope).text });
 
+  const pendingSave = useRef<(() => boolean) | null>(null);
+  function save(write: (() => boolean) | null) {
+    pendingSave.current = write?.() === false ? write : null;
+  }
   function setSharedText(text: string) {
-    if (scope) writeComposerDraft(scope, text, []);
+    save(scope ? () => writeComposerDraft(scope, text, []) : null);
     setDraft({ scope, text });
   }
+  // What could not be saved is tried again when the app or this chat is left.
+  useEffect(() => {
+    const retry = () => save(pendingSave.current);
+    const unsubscribe = subscribeAppState((state) => {
+      if (state !== "active") retry();
+    });
+    return () => {
+      unsubscribe();
+      retry();
+    };
+  }, [scope]);
   return {
     sharedText: draft.text,
     setSharedText,

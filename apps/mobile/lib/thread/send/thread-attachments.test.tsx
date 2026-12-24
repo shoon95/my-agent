@@ -45,9 +45,14 @@ vi.mock("../../composer/use-file-drop", () => ({
   },
 }));
 const drafts = vi.hoisted(() => new Map<string, string>());
+const disk = vi.hoisted(() => ({ full: false }));
 vi.mock("../../composer/composer-draft", () => ({
   readComposerDraft: (scope?: object) => ({ text: drafts.get(JSON.stringify(scope)) ?? "" }),
-  writeComposerDraft: (scope: object, text: string) => drafts.set(JSON.stringify(scope), text),
+  writeComposerDraft: (scope: object, text: string) => {
+    if (disk.full) return false;
+    drafts.set(JSON.stringify(scope), text);
+    return true;
+  },
 }));
 vi.mock("../../composer/incoming-share", () => ({
   isIncomingShareCurrent: vi.fn(() => true),
@@ -57,6 +62,15 @@ vi.mock("../../composer/incoming-share", () => ({
 }));
 vi.mock("../../api/user-error", () => ({ errorText: (_: unknown, fallback: string) => fallback }));
 vi.mock("../../platform/monitoring", () => ({ reportMobileError: vi.fn() }));
+const app = vi.hoisted(() => new Set<(state: string) => void>());
+vi.mock("../../platform/app-foreground", () => ({
+  isAppVisible: () => true,
+  subscribeAppVisible: () => () => undefined,
+  subscribeAppState: (listener: (state: string) => void) => {
+    app.add(listener);
+    return () => app.delete(listener);
+  },
+}));
 
 let root: Root;
 let attachments: ReturnType<typeof useThreadAttachments>;
@@ -415,6 +429,34 @@ it("keeps shared text apart from the typed draft, for its chat, until it is remo
   unmount();
   await act(async () => mount(<ImportProbe botId="bot-words" />));
   expect(attachments.sharedText).toBe("");
+});
+
+it("saves shared text that could not be saved when the app or the chat is left", async () => {
+  const saved = (botId: string) =>
+    drafts.get(
+      JSON.stringify({
+        apiBase: "https://example.test",
+        userId: "user-1:shared",
+        threadKey: botId,
+      }),
+    );
+  const share = async (text: string) => {
+    disk.full = true;
+    act(() => attachments.setSharedText(text));
+    disk.full = false;
+  };
+  await act(async () => mount(<ImportProbe botId="bot-full" />));
+  await share("One");
+  expect(saved("bot-full")).toBeUndefined();
+  for (const listener of app) listener("background");
+  expect(saved("bot-full")).toBe("One");
+
+  await share("Two");
+  await act(async () => root.render(<ImportProbe botId="bot-full-2" />));
+  expect(saved("bot-full")).toBe("Two");
+  await share("Three");
+  unmount();
+  expect(saved("bot-full-2")).toBe("Three");
 });
 
 it("holds a share import to the attachment limit when a picker opened before it settles first", async () => {
