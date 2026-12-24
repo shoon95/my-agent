@@ -9,6 +9,7 @@ import { Alert } from "react-native";
 import { expect, it, vi } from "vitest";
 import TodayScreen from "../../app/today";
 import { requestPersonal } from "../../lib/meetings/personal-api";
+import { refreshBirthdays } from "../../lib/phone-data/birthdays";
 import { openMailDraft } from "../../lib/platform/open-url";
 
 const { day } = vi.hoisted(() => ({
@@ -62,6 +63,7 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("./PersonalTabs", () => ({ PersonalTabs: () => null }));
 vi.mock("./MiniApps", () => ({ MiniApps: () => null }));
+vi.mock("./Birthdays", () => ({ Birthdays: () => null }));
 vi.mock("./DeviceSources", () => ({ DeviceSources: () => null }));
 vi.mock("./GoogleConnections", () => ({ GoogleConnections: () => null }));
 vi.mock("./ConnectionVault", () => ({ ConnectionVault: () => null }));
@@ -128,6 +130,7 @@ vi.mock("../../lib/query/query", () => ({
   queryClient: { cancelQueries: async () => {}, setQueryData: () => {} },
 }));
 vi.mock("../../lib/query/screen-query", () => ({ useScreenQuery: () => ({ data: day }) }));
+vi.mock("../../lib/phone-data/birthdays", () => ({ refreshBirthdays: vi.fn(async () => {}) }));
 vi.mock("../../lib/settings/personal-server", () => ({ personalServer: () => true }));
 vi.mock("../../lib/platform/app-foreground", () => ({ useAppForeground: () => true }));
 
@@ -266,6 +269,21 @@ it("답장 초안은 눌러야 쓰고, 고친 글을 메일 앱으로 가져간�
     expect(asked()).toEqual([ask, ask]);
     await show("ready", "새 글", 2);
     expect(written()).toBe("새 글");
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("생일을 켜 두었으면 화면을 열 때 연락처를 다시 볼지 정한다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  try {
+    for (const birthdays of [undefined, null, { id: "a", count: 1 }]) {
+      Object.assign(day, { birthdays });
+      await act(async () => root.render(<TodayScreen />));
+    }
+    expect(vi.mocked(refreshBirthdays).mock.calls).toEqual([[1, "a", day.today]]);
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

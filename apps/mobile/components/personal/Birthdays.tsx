@@ -1,0 +1,43 @@
+import { currentSessionGeneration } from "../../lib/api/session";
+import { ActionError, requestPersonal } from "../../lib/meetings/personal-api";
+import type { BirthdayDay } from "../../lib/phone-data/birthdays";
+import { birthdayPhone, switchBirthdays } from "../../lib/phone-data/birthdays";
+import { accountQuery, queryClient, useSave } from "../../lib/query/query";
+import { useScreenQuery } from "../../lib/query/screen-query";
+import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { SettingsGroup, SettingsSwitch } from "../settings/settings-group";
+
+/** 폰 연락처의 생일을 아침 브리핑에서 미리 알릴지. 읽을 수 없는 폰이나 옛 서버면 보이지 않는다. */
+export function Birthdays() {
+  const generation = currentSessionGeneration();
+  const read = accountQuery("personal-today", () =>
+    requestPersonal<BirthdayDay>(generation, "today"),
+  );
+  const { data } = useScreenQuery(read);
+  const save = useSave({
+    target: ACCOUNT_SETTINGS,
+    save: (on: boolean) => switchBirthdays(generation, on),
+    onSaved: (day) => queryClient.setQueryData(read.queryKey, day),
+  });
+  if (!birthdayPhone() || data?.birthdays === undefined) return null;
+  const { birthdays } = data;
+  let detail = "폰 연락처에 적힌 생일을 미리 알려 드려요.";
+  if (birthdays) detail = `${birthdays.count}명의 생일을 알고 있어요.`;
+  if (birthdays?.count === 0) detail = "연락처에 적힌 생일이 없어요.";
+  if (save.error)
+    detail =
+      save.error instanceof ActionError
+        ? save.error.message
+        : "바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+  return (
+    <SettingsGroup footer="생일 3일 전과 그날의 아침 브리핑에서 알려 드려요. 이름과 태어난 월일만 집 서버에 저장하고, AI 모델 회사로 보내지 않아요. 켜 두면 하루에 한 번 오늘 화면을 열 때 연락처를 다시 봐요. 마지막으로 켠 폰의 연락처만 써요. 끄면 저장한 생일을 바로 지워요. 음력 생일도 연락처에 적힌 날짜 그대로 알려 드려요. 연락처 권한을 허용하면 봇이 대화에서 연락처를 찾을 때도 폰이 다시 묻지 않아요.">
+      <SettingsSwitch
+        label="생일"
+        detail={detail}
+        value={!!birthdays}
+        disabled={save.pending}
+        onChange={save.run}
+      />
+    </SettingsGroup>
+  );
+}
