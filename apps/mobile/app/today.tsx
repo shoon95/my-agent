@@ -467,7 +467,8 @@ function Planner({ goals }: { goals: boolean }) {
             <Text style={dim}>
               {data.enabled ? "다음 확인 · " + when(data.nextCheck) + " (한국 시간)\n" : ""}매일 네
               번과 변경 시 관심사·목표·할 일·최근 회의록·개인 대화를 서버에서 Codex로 검토해요.
-              필요한 주제는 한 번 더 확인해요. 끄면 자동 예약도 취소돼요.
+              필요한 주제는 한 번 더 확인해요. 이동 시간을 어림하려고 이어진 두 일정의 장소 이름을 AI
+              모델 회사로 보내요. 끄면 자동 예약도 취소돼요.
             </Text>
             <TextInput
               style={field}

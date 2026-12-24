@@ -22,12 +22,12 @@ export const travelSchema = [
 const online =
   /https?:|www\.|화상|온라인|비대면|원격|전화|통화|줌|구글\s*미트|팀즈|\b(?:zoom|meet|teams|webex|skype|discord|online|virtual|remote|phone|call)\b/i;
 /** 메일 주소, 전화번호, 주민등록번호. 다른 비밀값은 findSensitiveText가 찾는다. 번지와 우편번호는 이보다 짧다. */
-const contact = /@|(?:\d[-. ()]*){9}/;
+const contact = /@|(?:\d[^\p{L}\p{N},]*){9}/u;
 
 /** 일정의 장소. 갈 곳이 아니거나 모델에 보내면 안 되는 글이면 빈 글이다. 장소 칸이 없는 옛 본체에서도 그렇다. */
-function readPlace(values: string | null) {
+function readPlace({ placeIsText, values }: Upcoming) {
   const { location } = JSON.parse(values ?? "{}");
-  if (typeof location !== "string") return "";
+  if (!placeIsText || typeof location !== "string") return "";
   const place = location.normalize("NFKC").replace(/\s+/g, " ").trim();
   const unfit = place.length > 300 || online.test(place) || contact.test(place);
   return unfit || findSensitiveText(place).length ? "" : place;
@@ -88,7 +88,7 @@ export function tellTravel(
       .flatMap((row) =>
         readEvent(row).map((event) => ({
           ...event,
-          place: readPlace(row.values),
+          place: readPlace(row),
         })),
       )
       .filter(({ place }) => bare(place)),
@@ -140,6 +140,8 @@ function mayAsk(db: Store, now: number) {
 }
 /** 아직 모르는 길을 모아 한 번 맡긴다. 작업에는 장소 이름만 적고, 끝나면 작업과 함께 지운다. */
 function ask(db: Store, waiting: Pair[], now: number) {
+  // 아직 가져가지 않은 것은 방금 읽은 달력으로 새로 맡긴다. 그사이 지우거나 고친 장소는 보내지 않는다.
+  db.write("DELETE FROM jobs WHERE kind='travel' AND lease IS NULL");
   if (
     !waiting.length ||
     !mayAsk(db, now) ||

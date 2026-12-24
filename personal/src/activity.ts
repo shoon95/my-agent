@@ -58,13 +58,15 @@ export const nearGap = 3 * 60 * 60_000;
 export const upcomingLimit = 60;
 /**
  * 곧 시작하거나 다른 일정과 시간이 겹치거나 가까운 본체 달력의 일정. values는 본체 기록의 JSON이고, 풀지 못했으면 null이다.
- * titleFields는 이름을 찾을 칸이고, 본체 달력(recordDisplayTitle)과 차례가 같다.
+ * titleFields는 이름을 찾을 칸이고, 본체 달력(recordDisplayTitle)과 차례가 같다. placeIsText가 false면 location 칸을
+ * 장소가 아닌 다른 것으로 쓰는 표다(본체의 locationIsPlace).
  */
 export type Upcoming = {
   id: string;
   at: number;
   end: number | null;
   titleFields: string[];
+  placeIsText: boolean;
   values: string | null;
 };
 const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
@@ -193,6 +195,7 @@ export async function readCore(
  select e.pressing,e.id,floor(extract(epoch from e."startsAt")*1000) as at,floor(extract(epoch from e."endsAt")*1000) as "end",
  to_json(array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'primary'='true' limit 1) || array['title','name']
  || array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'type'='text')) as "titleFields",
+ not exists(select 1 from jsonb_array_elements(e.fields) f where f->>'id'='location' and f->>'type'<>'text') as "placeIsText",
  ${cell("collection_records", "e", "collectionId", `coalesce(e."values"->>'$sealed',e."values"::text)`)}
  from (select e.*,(e."startsAt"<=${time(now + prepLead)} or e."startsAt"<e.before or e.after<e."endsAt") is true as pressing
  from (select e.*,c.fields,max(e."endsAt") over (w rows between unbounded preceding and 1 preceding) as before,

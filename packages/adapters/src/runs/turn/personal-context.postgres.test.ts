@@ -40,6 +40,7 @@ type Upcoming = {
   at: number;
   end: number | null;
   titleFields: string[];
+  placeIsText: boolean;
   values: string | null;
 };
 type Bot = "chief" | "helper" | "team";
@@ -587,8 +588,8 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     });
     // The name comes from the same fields, in the same order, as on the calendar screen.
     const times = [
-      { id: club.id, at: at(5).getTime(), end: null },
-      { id: dentist, at: at(29).getTime(), end: at(31).getTime() },
+      { id: club.id, at: at(5).getTime(), end: null, placeIsText: true },
+      { id: dentist, at: at(29).getTime(), end: at(31).getTime(), placeIsText: true },
     ] as const;
     const events = [
       { ...times[0], title: "독서 모임", names: "f1,title,name,memo,f1" },
@@ -597,6 +598,10 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await expect(read()).resolves.toEqual(events);
     await system.$executeRaw`UPDATE collection_records SET "values" = '{"$sealed":"rkz1:gone:aaaa"}' WHERE id = ${club.id}`;
     await expect(read()).resolves.toEqual([{ ...events[0], title: null }, events[1]]);
+    // As on the calendar, a field of another kind that took the place's id holds no place.
+    const choice = [...fields, { id: "location", name: "분류", type: "select", options: [] }];
+    await system.collection.update({ where: { id: collectionId }, data: { fields: choice } });
+    await expect(read()).resolves.toMatchObject([{ placeIsText: false }, { placeIsText: true }]);
     await system.collection.update({ where: { id: collectionId }, data: { archivedAt: at(0) } });
     await expect(read()).resolves.toEqual([events[1]]);
     await join(own, other);

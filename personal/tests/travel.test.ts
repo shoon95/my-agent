@@ -120,6 +120,8 @@ test("only neighbours the person has to travel between are asked about", (t) => 
       "전화",
       "meet.google.com/abc",
       "010-1234-5678",
+      "강남역 010–1234–5678",
+      "강남역 010 − 1234 • 5678",
       "０２) 123 4567",
       "홍길동 a@example.com",
       "현관 비밀번호: hunter2",
@@ -133,7 +135,12 @@ test("only neighbours the person has to travel between are asked about", (t) => 
     at("24T09:00");
     assert.equal(ask(), null, `${first} ${from} ${second} ${to}`);
   }
-  for (const more of [{ status: "cancelled" }, { sealed: true }]) {
+  // 장소 칸의 자리를 고르기 같은 다른 칸으로 쓰는 표의 값은 장소가 아니다.
+  for (const more of [
+    { status: "cancelled" },
+    { sealed: true },
+    { placeIsText: false },
+  ]) {
     state.events = [];
     Object.assign(tight()[0], more);
     at("24T09:00");
@@ -231,6 +238,36 @@ test("the model is asked five times a day at most, and not again on a day it fai
   assert.equal(settle("28T00:03", 60), 1);
 });
 
+test("a place changed before the ask is taken is asked as it is now", (t) => {
+  const { state, tight, at, next, ask } = trips(t);
+  const [first, second] = tight();
+  at("24T09:00");
+  second.place = "수원역";
+  next();
+  assert.equal(state.db.all("SELECT 1 FROM jobs").length, 1);
+  assert.doesNotMatch(state.db.one("SELECT request FROM jobs").request, /판교/);
+  first.place = "";
+  next();
+  assert.equal(ask(), null);
+  first.place = "강남역";
+  next();
+  // 가져간 뒤에는 지우지 않고 답을 기다린다.
+  assert.deepEqual(ask()?.pairs, [["강남역", "수원역"]]);
+  next();
+  assert.equal(state.db.all("SELECT 1 FROM jobs").length, 1);
+});
+
+test("a trip across midnight shows the day of each event", (t) => {
+  const { go, settle, cards } = trips(t);
+  go("26T22:00-23:50", "회식", "강남역");
+  go("27T00:10", "야간 진료", "판교역");
+  assert.equal(settle("24T09:00", 40), 1);
+  assert.match(
+    cards()[0].text,
+    /12월 26일 토요일\n- 오후 10:00~11:50 회식 · 강남역\n\n12월 27일 일요일\n- 오전 12:10 야간 진료 · 판교역\n- 사이 20분/,
+  );
+});
+
 test("a trip that was moved apart is forgotten, and a weekly one is told once", (t) => {
   const { state, tight, move, settle, at, next, answer, cards } = trips(t);
   const [, second] = tight();
@@ -270,10 +307,10 @@ test("quiet hours, the daily count and the switch hold for trips too", (t) => {
   at("24T09:00");
   assert.equal(state.db.all("SELECT 1 FROM jobs").length, 0);
   planAction(state.db, { action: "preferences", enabled: true, text: "" });
-  // 맡긴 사이에 끄면 묻지 않고 버린다.
+  // 맡긴 사이에 끄면 묻지 않고 바로 버린다.
   next();
   planAction(state.db, { action: "preferences", enabled: false, text: "" });
-  assert.equal(ask(), null);
+  assert.equal(state.db.all("SELECT 1 FROM jobs").length, 0);
   planAction(state.db, { action: "preferences", enabled: true, text: "" });
   // 5분 동안 아무도 가져가지 않으면 버리고 새로 맡긴다.
   next();

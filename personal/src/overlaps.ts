@@ -83,11 +83,15 @@ export function pairText(
   const left = pairs.length - shown;
   return [
     title,
-    ...pairs
-      .slice(0, shown)
-      .flatMap((pair) =>
-        section(day(pair[1].at), [...pair.map(line), ...more(pair)]),
-      ),
+    ...pairs.slice(0, shown).flatMap((pair) => {
+      const [a, b] = pair;
+      const last = [line(b), ...more(pair)];
+      const [before, date] = [day(a.at), day(b.at)];
+      // 앞 일정이 전날에 끝났으면 각각의 날짜 아래에 적는다. 자정을 넘기는 일정은 줄에 날짜가 있다.
+      return before !== date && before === day(a.end ?? a.at)
+        ? [...section(before, [line(a)]), ...section(date, last)]
+        : section(date, [line(a), ...last]);
+    }),
     ...(left > 0 ? [`그 밖에 ${left}쌍${rest}`] : []),
   ].join("\n\n");
 }

@@ -18,6 +18,7 @@ type Event = {
   end: number | null;
   status?: string;
   place?: string;
+  placeIsText?: boolean;
   /** 본체가 글을 풀지 못했다. */
   sealed?: boolean;
 };
@@ -83,8 +84,7 @@ export function calendar(t: TestContext) {
       read
         .filter((e) => near === (e.place !== undefined && !meets(e)))
         .map(({ title, status = "planned", sealed, place, ...row }) => ({
-          ...row,
-          titleFields: ["title"],
+          ...{ titleFields: ["title"], placeIsText: true, ...row },
           values: sealed
             ? null
             : JSON.stringify({ title, status, location: place }),
@@ -185,6 +185,8 @@ test("only two different events that are both on at one moment overlap", (t) => 
   assert.ok(tells(whole, "26T10:30-11:00", {}, "가"));
   const overnight = tells("27T23:00-28T02:00", "28T00:30-01:00");
   assert.match(overnight!, /12월 28일 월요일\n.* 가\n- 오전 12:30~1:00 나$/);
+  const evening = tells("27T22:00-28T02:00", "27T23:00-23:30");
+  assert.match(evening!, /12월 27일 일요일\n.* 가\n- 오후 11:00~11:30 나$/);
   for (const more of [
     { status: "cancelled" },
     { status: "done" },
