@@ -61,6 +61,7 @@ import {
 import { attachFileWithScreenshot } from "../../tools/builtin-computer.tool-definition.js";
 import { isFleetApprovalTool, prepareFleetRequest, resolveBot } from "../../tools/fleet-tools.js";
 import { assertConnectorToolArgs, CATALOG_EXECUTE } from "../../tools/lazy-tool-catalog.js";
+import { SET_PROACTIVE_FREQUENCY } from "../../tools/proactive-frequency.tool-definition.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
 import { listAgentSkillRecords, SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -634,7 +635,8 @@ export async function prepareToolRequest(
     if ("error" in prepared) return prepared;
     ({ args, summary: request.fleetSummary } = prepared);
   }
-  if (name === "update_preferences") request.settingsChange = true;
+  if (name === "update_preferences" || name === SET_PROACTIVE_FREQUENCY)
+    request.settingsChange = true;
   // The card shows the rule as it would be saved; an approved replay writes exactly that.
   if (name === SUGGEST_APPROVAL_RULE && nextApprovedTool !== name) {
     const prepared = await prepareApprovalRuleSuggestion(ctx, args);

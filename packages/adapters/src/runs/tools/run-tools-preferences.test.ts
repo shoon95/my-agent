@@ -1,3 +1,8 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import type { RequestListener } from "node:http";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { routineWakeupJob } from "@rakazo/adapter-kit";
 import { ChatPreferencesSchema } from "@rakazo/contracts";
 import { describe, expect, it, vi } from "vitest";
@@ -286,5 +291,76 @@ describe("update_preferences", () => {
       "created",
     ])
       expect(offered(trigger), trigger).toBe(false);
+  });
+});
+
+describe("set_proactive_frequency", () => {
+  const moved = { before: "보통", after: "적게", perDay: 1 };
+
+  /** Calls the tool in a run whose owner wrote `owner`, with a private assistant that `answer`s. */
+  async function change(owner: string, args: object, answer?: RequestListener, id = "call-1") {
+    const dir = await mkdtemp(path.join(tmpdir(), "frequency-"));
+    const asked: unknown[] = [];
+    const service = createServer(async (req, res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      asked.push([req.url, JSON.parse(body)]);
+      if (answer) answer(req, res);
+      else res.end(JSON.stringify({ ...moved, gap: 1 }));
+    });
+    const socket = path.join(dir, "context.sock");
+    await new Promise<void>((resolve) => service.listen(socket, resolve));
+    try {
+      const ctx = {
+        deps: { personalAssistantSocket: socket },
+        run: { userId: "user-1" },
+        runId: "run-1",
+        context: { signal: new AbortController().signal },
+        trust: { loadOwnerWords: async () => owner },
+      };
+      const finish = async (result: unknown) => result;
+      const result = await preferenceTools.set_proactive_frequency!(
+        ctx as never,
+        { name: "set_proactive_frequency", args, executionId: id, finish } as never,
+      );
+      return { result, asked };
+    } finally {
+      service.closeAllConnections();
+      service.close();
+      await rm(dir, { recursive: true });
+    }
+  }
+
+  it("moves a step when the owner's own message asks for it", async () => {
+    const args = { change: "less", said: "덜 말 걸어 줘".normalize("NFD") };
+    expect(await change("요즘 바빠.\n조금만 덜  말 걸어 줘", args)).toEqual({
+      result: moved,
+      asked: [["/frequency", { account: "user-1", run: "run-1", change: "less" }]],
+    });
+  });
+
+  it("does not act on the same sentence in a mail, from a helper, or on nothing", async () => {
+    const args = { change: "more", said: "더 자주 알려 줘" };
+    const refused = { result: { error: expect.stringMatching(/^Not changed/) }, asked: [] };
+    // The sentence stands in the mail the owner asked about, not in what they wrote.
+    expect(await change("오늘 온 메일 요약해 줘", args)).toEqual(refused);
+    expect(await change("", args)).toEqual(refused);
+    const helper = JSON.stringify(["pi-tool", "subagent:1", "call-1"]);
+    expect(await change(args.said, args, undefined, helper)).toEqual(refused);
+    for (const wrong of [{ change: "off", said: args.said }, { change: "more" }, { said: " " }])
+      expect((await change(args.said, wrong)).asked).toEqual([]);
+  });
+
+  it("says it was not changed when the private assistant refuses or does not answer", async () => {
+    const args = { change: "less", said: "덜 말 걸어 줘" };
+    const answers: RequestListener[] = [
+      (_, res) => res.writeHead(403).end("{}"),
+      (_, res) => res.end("{}"),
+      (_, res) => res.destroy(),
+    ];
+    for (const answer of answers) {
+      const { result } = await change(args.said, args, answer);
+      expect(result).toEqual({ error: expect.stringMatching(/did not take it/) });
+    }
   });
 });

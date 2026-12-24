@@ -23,9 +23,11 @@ import { loginSettings } from "./login-settings";
 import { PhoneDownload } from "./phone";
 import { bindRakazo } from "./rakazo";
 import { naverPages } from "./naver-page";
-import { dashboard, planAction, reviewWithMail, wake } from "./planner";
+import { dashboard, planAction, reviewWithMail } from "./planner";
+import { wake } from "./settings";
 import { phoneSignals, settleApps, settleQuiet } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
+import { moveFrequency } from "./frequency";
 import { acceptActivity, readCore } from "./activity";
 import {
   chiefContext,
@@ -1293,7 +1295,8 @@ if (accountId.test(owner)) {
   rmSync(socket, { force: true });
   createServer(async (req, res) => {
     try {
-      if (req.method !== "POST" || !["/turn", "/file"].includes(req.url!))
+      const paths = ["/turn", "/file", "/frequency"];
+      if (req.method !== "POST" || !paths.includes(req.url!))
         return respond(res, {}, 404);
       const request = await body(req);
       if (
@@ -1306,6 +1309,11 @@ if (accountId.test(owner)) {
       const allowed = await readCore(root, space.account, request.run);
       if (!allowed || !inbox(space.db).linkChief) return respond(res, {}, 403);
       if (req.url === "/file") return await handMailFile(res, space, request);
+      if (req.url === "/frequency") {
+        const moved = moveFrequency(space.db, request.change, request.run);
+        space.emit();
+        return respond(res, moved);
+      }
       const ctx = chiefContext(space.db);
       const combined = {
         ...ctx,

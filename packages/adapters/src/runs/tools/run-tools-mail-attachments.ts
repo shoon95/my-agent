@@ -144,6 +144,28 @@ async function remove(
   }
 }
 
+/** One request to the private assistant service on this host, with its whole answer. */
+export async function askPrivateAssistant(
+  socketPath: string,
+  path: string,
+  body: object,
+  signal: AbortSignal,
+) {
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    request({ socketPath, method: "POST", path, signal, agent: false }, resolve)
+      .on("error", reject)
+      .end(JSON.stringify(body));
+  });
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of response) {
+    size += chunk.length;
+    if (size > MAX_BYTES) throw new RangeError("Answer over the limit");
+    chunks.push(chunk);
+  }
+  return { status: response.statusCode, headers: response.headers, content: Buffer.concat(chunks) };
+}
+
 type MailAttachment = { name: string; receivedKST: string; content: Uint8Array };
 
 async function fetchMailAttachment(
@@ -153,29 +175,18 @@ async function fetchMailAttachment(
 ): Promise<MailAttachment | { error: string }> {
   try {
     const signal = deadlineSignal(OPEN_TIMEOUT_MS, runSignal);
-    const response = await new Promise<IncomingMessage>((resolve, reject) => {
-      request({ socketPath, method: "POST", path: "/file", signal, agent: false }, resolve)
-        .on("error", reject)
-        .end(JSON.stringify(body));
-    });
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of response) {
-      size += chunk.length;
-      if (size > MAX_BYTES) throw new RangeError("Attachment over the limit");
-      chunks.push(chunk);
-    }
-    const content = Buffer.concat(chunks);
+    const answer = await askPrivateAssistant(socketPath, "/file", body, signal);
+    const { status, headers, content } = answer;
     // The service's own words for the user, such as a phone that did not answer.
-    if (response.statusCode === 422)
+    if (status === 422)
       return {
         error: z.object({ problem: z.string() }).parse(JSON.parse(String(content))).problem,
       };
-    if (response.statusCode === 403) return { error: MAIL_ATTACHMENTS_REFUSED };
-    if (response.statusCode !== 200) return { error: MAIL_ATTACHMENTS_UNREACHABLE };
+    if (status === 403) return { error: MAIL_ATTACHMENTS_REFUSED };
+    if (status !== 200) return { error: MAIL_ATTACHMENTS_UNREACHABLE };
     return {
-      name: decodeURIComponent(String(response.headers["x-file-name"])),
-      receivedKST: String(response.headers["x-received-kst"]),
+      name: decodeURIComponent(String(headers["x-file-name"])),
+      receivedKST: String(headers["x-received-kst"]),
       content,
     };
   } catch (error) {

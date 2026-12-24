@@ -48,6 +48,7 @@ import {
 import { scheduleCreateWithTeammates } from "../../tools/builtin-work.tool-definition.js";
 import { uniquifyInstalledToolName } from "../../tools/lazy-tool-catalog.js";
 import { OPEN_MAIL_ATTACHMENT } from "../../tools/open-mail-attachment.tool-definition.js";
+import { SET_PROACTIVE_FREQUENCY } from "../../tools/proactive-frequency.tool-definition.js";
 import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
@@ -505,7 +506,7 @@ export function selectBuiltinToolsForRun(options: {
         !nativeDeviceApp({ action: tool.name })) &&
       ((options.sharedTime && ownWrittenTurn) || tool.name !== REQUEST_SHARED_TIME) &&
       (options.phoneAppUsage || tool.name !== PHONE_APP_USAGE_TOOL) &&
-      (options.mailAttachments || tool.name !== OPEN_MAIL_ATTACHMENT) &&
+      (options.mailAttachments || !PRIVATE_ASSISTANT_TOOLS.has(tool.name)) &&
       (options.routineItemsEnabled || tool.name !== ROUTINE_ITEMS_TOOL) &&
       ((options.phoneCallsEnabled && ownChatRun && !options.voiceCall) ||
         tool.name !== "call_user") &&
@@ -631,6 +632,12 @@ export const PAGE_BROWSER_TOOL_NAMES = new Set([
   "browser_navigate",
   "browser_snapshot",
   "browser_act",
+]);
+
+/** Tools the private assistant service answers, in the owner's own chat with their main bot. */
+export const PRIVATE_ASSISTANT_TOOLS: ReadonlySet<string> = new Set([
+  OPEN_MAIL_ATTACHMENT,
+  SET_PROACTIVE_FREQUENCY,
 ]);
 
 /** Built-in tools that run on, read from, or write to the bot's own computer. */

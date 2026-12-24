@@ -1,0 +1,86 @@
+import { quietHoursEnd } from "../../packages/core/src/primitives/quiet-hours";
+import { validTimezoneOrUtc } from "../../packages/core/src/primitives/time";
+import type { QuietSetting } from "./activity";
+import { Problem } from "./domain";
+import { setting, storeSetting, wake } from "./settings";
+import type { Store } from "./store";
+
+const minute = 60_000,
+  day = 1440 * minute;
+
+/**
+ * 단계마다 하루에 먼저 거는 말의 상한과, 새 소식을 다시 살펴보기까지의 간격.
+ * 간격은 말을 하루에 나누고, 할 말이 없던 날에도 모델 호출을 묶는다.
+ */
+const steps = [
+  { value: "less", label: "적게", perDay: 1, gap: 240 * minute },
+  { value: "normal", label: "보통", perDay: 3, gap: 120 * minute },
+  { value: "more", label: "자주", perDay: 6, gap: 30 * minute },
+];
+
+// 먼저 건 말의 시각만 둔다. briefings에서 세면 사용자가 정한 알림과 섞이고, 메일을 해제할 때 수가 바뀐다.
+export const frequencySchema = [
+  "CREATE TABLE IF NOT EXISTS talks(at INTEGER NOT NULL)",
+];
+
+function level(db: Store) {
+  const at = steps.findIndex((s) => s.value === setting(db, "frequency"));
+  return at < 0 ? 1 : at;
+}
+export function frequency(db: Store) {
+  return steps[level(db)];
+}
+
+/** 오늘 더 걸 수 있는 말. 하루는 사용자 시간대의 자정에 바뀐다. */
+export function talksLeft(db: Store, now: number) {
+  const date = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: validTimezoneOrUtc(setting(db, "timezone") || "Asia/Seoul"),
+  });
+  const today = db
+    .all("SELECT at FROM talks WHERE at>?", now - 2 * day)
+    .filter(({ at }) => date.format(at) === date.format(now));
+  return Math.max(0, frequency(db).perDay - today.length);
+}
+export function countTalk(db: Store, now: number) {
+  db.write("DELETE FROM talks WHERE at<?", now - 2 * day);
+  db.write("INSERT INTO talks VALUES(?)", now);
+}
+
+/** 지금이 방해 금지 시간이면 끝나는 때, 아니면 null. */
+export function quietEnd(db: Store, now: Date) {
+  const hours: QuietSetting | null = JSON.parse(
+    setting(db, "quietHours") || "null",
+  );
+  return quietHoursEnd(hours, hours?.timezone, now);
+}
+
+export function setFrequency(db: Store, value: unknown, now: number) {
+  const to = steps.findIndex((s) => s.value === value);
+  if (to < 0) throw new Problem("먼저 말 거는 횟수를 다시 선택해 주세요.");
+  const raised = to > level(db);
+  storeSetting(db, "frequency", steps[to].value);
+  if (!raised) return;
+  // 늘리면 미뤄 둔 소식을 새 간격으로 다시 본다.
+  storeSetting(db, "wake", "");
+  wake(db, now);
+}
+
+/** 대화에서 부탁한 변경. 한 단계만 움직이고, 같은 실행이 다시 부르면 처음 결과를 준다. */
+export function moveFrequency(db: Store, change: unknown, run: string) {
+  return db.atomic(() => {
+    const last = JSON.parse(setting(db, "frequencyMove") || "{}");
+    if (last.run === run) return last.result;
+    const before = frequency(db);
+    const move = change === "more" ? 1 : change === "less" ? -1 : 0;
+    const to = level(db) + move;
+    if (steps[to]) setFrequency(db, steps[to].value, Date.now());
+    const after = frequency(db);
+    const result = {
+      before: before.label,
+      after: after.label,
+      perDay: after.perDay,
+    };
+    storeSetting(db, "frequencyMove", JSON.stringify({ run, result }));
+    return result;
+  });
+}

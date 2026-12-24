@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { existsSync } from "node:fs";
 import type { QuietHours } from "@rakazo/contracts";
 import type { Store } from "./store";
-import { wake } from "./planner";
+import { wake } from "./settings";
 
 const execute = promisify(execFile);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -37,7 +37,7 @@ export type Activity = {
 export type BrokenApp = { id: string; name: string; signedOut: boolean };
 /** 본체에서 정한 방해 금지 시간. 시각은 사용자의 시간대로 센다. */
 export type QuietSetting = QuietHours & { timezone: string | null };
-type Quiet = { quiet: QuietSetting | null };
+type Quiet = { quiet: QuietSetting | null; timezone: string | null };
 type Core = Activity & { broken: BrokenApp[] } & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
@@ -59,7 +59,7 @@ export function acceptActivity(
   return changed;
 }
 /**
- * 혼자 쓰는 공간의 대화와 앱 상태를 읽는다. 그런 공간이 없으면 계정 설정인 방해 금지 시간만 준다.
+ * 혼자 쓰는 공간의 대화와 앱 상태를 읽는다. 그런 공간이 없으면 계정 설정인 방해 금지 시간과 시간대만 준다.
  * run을 주면 그 실행이 읽어도 되는지도 보고, 안 되면 null이다.
  */
 export async function readCore(
@@ -95,7 +95,7 @@ export async function readCore(root: string, account: string, run?: string) {
   // prompt holds it under the core's note (packages/contracts/src/threads/shared-text.prompt.ts).
   const own = `case when strpos(k.prompt,E'\\n<shared_text>\\n')>0 then split_part(k.prompt,'The user shared the text below from another app.',1) else k.prompt end`;
   const shared = `split_part(split_part(k.prompt,E'<shared_text>\\n',2),E'\\n</shared_text>',1)`;
-  const quiet = `'quiet',(select row_to_json(quiet) from quiet)`;
+  const quiet = `'quiet',(select row_to_json(quiet) from quiet),'timezone',(select to_jsonb(u)->>'timezone' from "user" u where u.id='${account}')`;
   const otherwise =
     run === undefined ? `json_build_object(${quiet})` : "'null'::json";
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';

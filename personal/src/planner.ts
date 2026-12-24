@@ -13,6 +13,15 @@ import type { Store } from "./store";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
+import {
+  countTalk,
+  frequency,
+  frequencySchema,
+  quietEnd,
+  setFrequency,
+  talksLeft,
+} from "./frequency";
+import { setting, storeSetting, wake } from "./settings";
 import { findSensitiveText } from "@rakazo/core";
 
 const NEVER_KEPT = new Set(["password", "api_key", "resident_number"]);
@@ -27,18 +36,9 @@ export const planSchema = [
   "CREATE TABLE IF NOT EXISTS briefings(id TEXT PRIMARY KEY, text TEXT NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, dismissed INTEGER NOT NULL DEFAULT 0)",
   "CREATE INDEX IF NOT EXISTS briefing_time ON briefings(at)",
   "CREATE TABLE IF NOT EXISTS mail_notices(source TEXT PRIMARY KEY, briefing TEXT NOT NULL UNIQUE REFERENCES briefings(id) ON DELETE CASCADE, created INTEGER NOT NULL)",
+  ...frequencySchema,
 ];
 
-function storeSetting(db: Store, key: string, value: string) {
-  db.write(
-    "INSERT INTO settings VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
-    key,
-    value,
-  );
-}
-export function setting(db: Store, key: string) {
-  return db.one("SELECT v FROM settings WHERE k=?", key)?.v ?? "";
-}
 export function addNote(
   db: Store,
   id: string,
@@ -65,6 +65,7 @@ export function dashboard(db: Store, now = Date.now()) {
     nextCheck: Number(setting(db, "review")),
     enabled: setting(db, "proactive") !== "off",
     interests: setting(db, "interests"),
+    frequency: frequency(db),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
     holidays: holidaysAhead(today, 15),
     followups: pending(db),
@@ -105,11 +106,6 @@ function schedule(
     at,
     Number(automatic),
   );
-}
-export function wake(db: Store, now = Date.now()) {
-  // As in the personal assistant's WakeQueue, count from the first event.
-  if (!setting(db, "wake") && setting(db, "proactive") !== "off")
-    storeSetting(db, "wake", String(now + 2000));
 }
 export function planAction(
   db: Store,
@@ -230,6 +226,9 @@ export function planAction(
       case "hide":
         db.write("UPDATE briefings SET dismissed=1 WHERE id=?", clean(b.id));
         break;
+      case "frequency":
+        setFrequency(db, b.value, now);
+        break;
       case "preferences": {
         if (typeof b.enabled !== "boolean" || typeof b.text !== "string")
           throw new Problem("확인 설정을 다시 선택해 주세요.");
@@ -243,7 +242,7 @@ export function planAction(
             "SELECT id FROM jobs WHERE kind IN ('brief','news') OR (kind='prepare' AND json_extract(request,'$.recovery')=1)",
           ))
             cancelWork(db, j.id);
-          for (const key of ["wake", "scheduled", "due"])
+          for (const key of ["wake", "scheduled", "due", "asked"])
             storeSetting(db, key, "");
         } else wake(db, now);
         break;
@@ -282,14 +281,19 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
   const awake = signal > 0 && signal <= now;
   if (!due.length && !awake && !periodic) return false;
   return db.atomic(() => {
+    const quiet = quietEnd(db, new Date(now));
     for (const row of due) {
-      addNote(db, row.id, row.title, now, "reminder");
-      db.add(
-        "home",
-        "assistant",
-        "다시 확인할 시간이에요. " + row.title,
-        "reminder/" + row.id,
-      );
+      // 비서가 정한 주제는 알림과 그 내용을 둘 다 말할 수 있을 때만 알림을 따로 보낸다.
+      if (!row.automatic || (!quiet && talksLeft(db, now) > 1)) {
+        addNote(db, row.id, row.title, now, "reminder");
+        db.add(
+          "home",
+          "assistant",
+          "다시 확인할 시간이에요. " + row.title,
+          "reminder/" + row.id,
+        );
+        if (row.automatic) countTalk(db, now);
+      }
       db.write("DELETE FROM followups WHERE id=?", row.id);
     }
     if (!enabled) return !!due.length;
@@ -314,23 +318,42 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
           ].slice(-10),
         ),
       );
+    if (due.some((r) => !r.automatic)) storeSetting(db, "asked", "1");
     const automatic = setting(db, "scheduled") === "1";
     const revisit = setting(db, "due");
     const last = Number(setting(db, "lastWake"));
+    const newMail = db.one(
+      "SELECT count(*) n FROM inputs WHERE kind='mail' AND at>?",
+      last,
+    ).n;
+    // 상한과 방해 금지는 모델을 부르기 전에 본다. 사용자가 정한 주제와 새 메일만 그래도 살핀다.
+    const reason =
+      setting(db, "asked") === "1"
+        ? "asked"
+        : !quiet && talksLeft(db, now)
+          ? "news"
+          : newMail
+            ? "mail"
+            : null;
+    const resume = quiet ? String(quiet.getTime()) : "";
+    if (!reason) {
+      // 그사이 온 소식은 inputs와 due에 남아 다음 날 첫 확인이나 방해 금지가 끝난 뒤에 읽는다.
+      storeSetting(db, "wake", resume);
+      if (!quiet) storeSetting(db, "scheduled", "");
+      return !!due.length;
+    }
+    const gap = newMail ? 15 * minute : frequency(db).gap;
     const busy =
       db.one("SELECT 1 FROM jobs WHERE kind='brief'") ||
       db.one("SELECT count(*) n FROM jobs").n >= 24;
-    if (busy || (!automatic && !revisit && last && last + 15 * minute > now)) {
-      storeSetting(
-        db,
-        "wake",
-        String(busy ? now + minute : last + 15 * minute),
-      );
+    if (busy || (!automatic && !revisit && last && last + gap > now)) {
+      storeSetting(db, "wake", String(busy ? now + minute : last + gap));
       return !!due.length;
     }
-    storeSetting(db, "wake", "");
+    storeSetting(db, "wake", resume);
     storeSetting(db, "scheduled", "");
-    storeSetting(db, "due", "");
+    if (reason !== "mail")
+      for (const key of ["due", "asked"]) storeSetting(db, key, "");
     const current = dashboard(db, now);
     const tasks = current.tasks.filter((t) => !t.done).slice(0, 15);
     const goals = current.goals.filter((g) => g.progress < 100).slice(0, 10);
@@ -344,7 +367,11 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
         now - 7 * day,
       )
       .reverse();
-    const combined = privateInput(db);
+    const { newest, unread } = db.one(
+      "SELECT max(at) newest, sum(at>?) unread FROM inputs WHERE kind!='memory'",
+      Number(setting(db, "read")) || last,
+    );
+    const combined = privateInput(db, unread ?? 0);
     const previous = db.all(
       "SELECT text,kind,dismissed FROM briefings WHERE at>=? ORDER BY at DESC LIMIT 12",
       now - 30 * day,
@@ -364,22 +391,36 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       !recent.some((x) => x.role === "user")
     )
       return !!due.length;
-    const input = {
+    const basis = {
+      reason,
       now: new Date(now).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
       today: current.today,
+      previous,
+    };
+    const mail = combined.updates.filter((u) => u.kind === "mail");
+    const input = {
+      ...basis,
       ...combined,
       goals,
       tasks,
       notes,
       recent,
-      previous,
       holidays: current.holidays,
       interests: current.interests,
       upcoming: current.followups,
       review: revisit ? JSON.parse(revisit) : [],
     };
-    storeSetting(db, "lastWake", String(now));
-    db.enqueue("home", "brief", JSON.stringify(input));
+    // 확인하는 동안 받은 메일은 now보다 늦게 적힌다. 이번에 읽은 것까지로 친다.
+    storeSetting(db, "lastWake", String(Math.max(now, newest)));
+    db.enqueue(
+      "home",
+      "brief",
+      JSON.stringify(
+        reason === "mail"
+          ? { ...basis, updates: mail.slice(0, newMail), review: [] }
+          : input,
+      ),
+    );
     return true;
   });
 }
@@ -395,20 +436,15 @@ export function mailNotice(db: Store, now = Date.now()): string | null {
   );
 }
 
-function recordMailNotice(
+/** 모델이 고른 중요 메일. 메일이 아니거나 이미 알린 것이면 없다. */
+function importantMail(
   db: Store,
-  job: { id: string; request: string },
+  updates: any[] | undefined,
   selection: unknown,
   now: number,
-) {
-  if (
-    typeof selection !== "number" ||
-    !Number.isSafeInteger(selection) ||
-    selection < 1 ||
-    selection > 18
-  )
-    return;
-  const input = JSON.parse(job.request).updates?.[selection - 1];
+): string | undefined {
+  if (typeof selection !== "number") return;
+  const input = updates?.[selection - 1];
   if (
     input?.kind !== "mail" ||
     typeof input.label !== "string" ||
@@ -421,13 +457,8 @@ function recordMailNotice(
     input.body,
     now - day,
   );
-  if (!row) return;
-  db.write(
-    "INSERT OR IGNORE INTO mail_notices VALUES (?,?,?)",
-    row.id,
-    job.id,
-    now,
-  );
+  if (row && !db.one("SELECT 1 FROM mail_notices WHERE source=?", row.id))
+    return row.id;
 }
 
 export function saveBrief(
@@ -452,6 +483,13 @@ export function saveBrief(
     );
     return;
   }
+  const { reason, updates, review } = JSON.parse(job.request);
+  const line = result.note.trim();
+  const mail = line && importantMail(db, updates, result.importantMail, now);
+  const free = mail || reason === "asked";
+  // 답을 기다리는 사이에 단계를 낮췄을 수 있어 다시 센다. 못 한 말의 소식은 읽지 않은 것으로 둔다.
+  if (!free && (reason === "mail" || !talksLeft(db, now))) return;
+  if (reason === "news") storeSetting(db, "read", setting(db, "lastWake"));
   for (const [kind, title, content] of [
     ["idea", result.ideaTitle, result.idea],
     ["draft", result.title, result.document],
@@ -469,7 +507,6 @@ export function saveBrief(
       }
     }
   }
-  const line = result.note.trim();
   if (
     line &&
     !db.one(
@@ -480,11 +517,13 @@ export function saveBrief(
   ) {
     const value = clean(line, 650);
     addNote(db, job.id, value, now, "suggestion");
-    recordMailNotice(db, job, result.importantMail, now);
+    if (mail)
+      db.write("INSERT INTO mail_notices VALUES (?,?,?)", mail, job.id, now);
+    if (!free) countTalk(db, now);
     db.add("home", "assistant", value, "brief/" + job.id);
   }
   if (
-    !JSON.parse(job.request).review.length &&
+    !review.length &&
     typeof result.later === "string" &&
     result.later.trim() &&
     Number.isInteger(result.minutes)

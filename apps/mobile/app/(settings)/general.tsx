@@ -15,6 +15,7 @@ import { Alert, AppState, Platform, Text, View } from "react-native";
 import { AvatarPackPicker } from "../../components/bots/avatar-pack-picker";
 import { supportsComposerHardwareEnter } from "../../components/composer/composer-keyboard";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
+import { ProactiveFrequency } from "../../components/personal/ProactiveFrequency";
 import { AppLockSettings } from "../../components/settings/app-lock-settings";
 import {
   SettingsGroup,
@@ -460,6 +461,7 @@ export default function General() {
           {soundSwitch}
         </SettingsGroup>
       ) : null}
+      <ProactiveFrequency />
 
       {organizations &&
       organizations.length > 1 &&

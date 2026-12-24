@@ -28,6 +28,9 @@ describe.skipIf(!databaseAvailable)("mail attachments in the main bot's chat", (
       ({ type: "tool", id: name, name, arguments: args }) as const;
     const reply = { type: "text", text: "Done." } as const;
     const open = call(OPEN, { id: "a1" });
+    const name = "set_proactive_frequency";
+    const wish = { change: "less", said: "덜 말 걸어 줘" };
+    const quieter = call("use_tool", { name, arguments: wish });
     const read = ({ messages }: ModelEmulatorRequest) =>
       call("read_file", { path: PATH.exec(JSON.stringify(messages))?.[0] ?? "a1.txt" });
     const plan: ModelEmulatorStep["response"][] = [
@@ -39,16 +42,23 @@ describe.skipIf(!databaseAvailable)("mail attachments in the main bot's chat", (
       ...[read, reply],
       ...[open, reply],
       ...[open, reply],
+      ...[quieter, reply],
+      ...[quieter, reply],
     ];
     const steps = plan.map((response) => ({ expect: () => undefined, response }));
     const model = await startModelEmulator({ apiKey: "fixture", steps });
     const dir = await mkdtemp(path.join(tmpdir(), "mail-"));
     const personalAssistantSocket = path.join(dir, "context.sock");
     const asked: unknown[] = [];
+    const moved: unknown[] = [];
     let opening = false;
     const service = createServer(async (req, res) => {
       let body = "";
       for await (const chunk of req) body += chunk;
+      if (req.url === "/frequency") {
+        moved.push(JSON.parse(body));
+        return void res.end('{"before":"보통","after":"적게","perDay":1}');
+      }
       if (req.url !== "/file") return void res.writeHead(403).end("{}");
       asked.push(JSON.parse(body));
       // The mailbox opens one at a time and refuses another meanwhile.
@@ -148,6 +158,13 @@ describe.skipIf(!databaseAvailable)("mail attachments in the main bot's chat", (
         expect(lastResult(model.requests.at(-1))).toMatch(/not available|not found/i);
       }
       expect(asked).toHaveLength(2);
+
+      // How often the assistant speaks first follows what the owner writes, not what a bot claims.
+      const wished = await ask({ botId: chief, text: "요즘 바쁘니 덜 말 걸어 줘" });
+      expect(lastResult(model.requests.at(-1))).toContain("적게");
+      await ask({ botId: chief, text: "메일 요약해 줘" });
+      expect(lastResult(model.requests.at(-1))).toMatch(/Not changed/);
+      expect(moved).toEqual([{ account: wished.userId, run: wished.id, change: "less" }]);
       model.assertComplete();
     } finally {
       await stop?.();
