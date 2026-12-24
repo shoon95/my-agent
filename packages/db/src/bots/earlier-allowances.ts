@@ -73,7 +73,8 @@ export async function withoutEarlierConnections<
       );
     const tool = matchValue.replace(ACCOUNT_HASH, "");
     // A plain name does not tell which connector runs it, so an account left on one cannot stand
-    // for a newer account of the same app on another. One that is signed out runs nothing.
+    // for a newer account of the same app on another. A login that has not finished counts once it
+    // began after the allowance: it may already run there, and finishing it does not renew its date.
     const reaches = connectors.map((connectorId) => {
       const own = accounts.filter((account) => account.connectorId === connectorId);
       // A member's only account of an app has the plain name, which starts with the app's. The
@@ -89,9 +90,13 @@ export async function withoutEarlierConnections<
             isAppToolRule(matchValue, connectorId, account.provider)
           : isAccountTool(name, tool, account.id),
       );
-      const running = reached.filter(({ status }) => status === "connected");
-      if (!running.length) return reached.length ? "signed out" : "none";
-      return running.some((account) => account.createdAt < createdAt) ? "given" : "newer";
+      const since = reached.filter((account) => account.createdAt >= createdAt);
+      const given = reached.some(
+        (account) => account.status === "connected" && !since.includes(account),
+      );
+      if (given) return "given";
+      if (since.length) return "newer";
+      return reached.length ? "signed out" : "none";
     });
     return (
       reaches.includes("newer") || (reaches.includes("signed out") && !reaches.includes("given"))

@@ -238,7 +238,9 @@ describe("approval rules", () => {
         ["composio", "GITHUB_MCP", 5] as const,
         // The same app twice, signed out on one connector.
         ["composio", "LINEAR", 0] as const,
-        ["pipedream", "LINEAR", 5, "error"] as const,
+        ["pipedream", "LINEAR", 3, "error"] as const,
+        ["pipedream", "TRELLO", 0] as const,
+        ["composio", "TRELLO", 5, "pending"] as const,
       ].map(([connectorId, provider, minute, status = "connected"]) => ({
         ...{ id: `${connectorId}-${provider}`, connectorId, provider },
         ...{ status, createdAt: at(minute) },
@@ -276,7 +278,8 @@ describe("approval rules", () => {
       batched("server", 1, "deny"),
       batched("gone", 1),
       named("GITHUB_LIST_REPOS", 1),
-      named("LINEAR_CREATE_ISSUE", 1),
+      named("LINEAR_CREATE_ISSUE", 4),
+      named("TRELLO_CREATE_CARD", 6),
       named(accountToolName("SLACK_SEND", "old").toLowerCase(), 1),
     ];
     const earlier = [
@@ -291,6 +294,8 @@ describe("approval rules", () => {
       // Nobody has signed in to it again yet, so it cannot stand for the account of the rule.
       named("NOTION_CREATE", 1),
       batched("server", 4),
+      // A new login began on one connector, though it has not finished.
+      named("TRELLO_CREATE_CARD", 4),
       // GITHUB, which was there before, does not own these.
       named("GITHUB_MCP_LIST_REPOS", 1),
       // The gate would match these to the action's own name whatever their case.
@@ -306,6 +311,7 @@ describe("approval rules", () => {
     } as never);
     await expect(answered(4, "GMAIL_SEND_EMAIL", "web_fetch")).resolves.toEqual(["web_fetch"]);
     await expect(answered(6, "GMAIL_SEND_EMAIL")).resolves.toEqual(["GMAIL_SEND_EMAIL"]);
+    await expect(answered(4, "TRELLO_CREATE_CARD")).resolves.toEqual([]);
     await expect(answered(4, action)).resolves.toEqual([]);
     await expect(answered(6, action)).resolves.toEqual([action]);
 
