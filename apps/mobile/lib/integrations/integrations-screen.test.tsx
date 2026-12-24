@@ -1616,10 +1616,11 @@ it("does not tell onboarding about an app once the screen is left", async () => 
 });
 
 it.each([
-  ["Uninstall", ["signed-out", "account-a"]],
-  ["Remove", ["account-a"]],
-])("%s disconnects %j when another account is signed out", async (action, disconnected) => {
-  cached([item], [account, { ...account, id: "signed-out", status: "error" }]);
+  ["Uninstall", [account], ["signed-out", "account-a"]],
+  ["Uninstall", [], ["signed-out"]],
+  ["Remove", [account], ["account-a"]],
+])("%s beside a signed-out account and %j disconnects %j", async (action, live, disconnected) => {
+  cached([item], [...live, { ...account, id: "signed-out", status: "error" }]);
   await render();
   await act(async () => appRow()?.click());
   await act(async () => button(action)?.click());

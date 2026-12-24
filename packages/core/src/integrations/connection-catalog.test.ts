@@ -56,6 +56,9 @@ describe("connection catalog", () => {
       "waiting",
       "managed",
     ]);
+    const signedOut = account("signed out", "error");
+    expect(catalogItemRemovals([signedOut], item)).toEqual([signedOut]);
+    expect(catalogItemRemovals([signedOut, shared("not managed", false)], item)).toEqual([]);
   });
 
   it("numbers additional accounts", () => {

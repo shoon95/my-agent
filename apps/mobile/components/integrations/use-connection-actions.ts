@@ -4,7 +4,6 @@ import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
 import type { CatalogConnectionTarget } from "@rakazo/core";
 import {
   catalogConnectionBegin,
-  catalogItemAccounts,
   catalogItemKey,
   catalogItemRemovals,
   connectCatalogItem,
@@ -280,7 +279,7 @@ export function useConnectionActions({
       rename.run({ row, displayName });
     },
     uninstall(item: ConnectionCatalogItem) {
-      if (catalogItemAccounts(connections, item).length === 0) return closeDetail(item);
+      if (catalogItemRemovals(connections, item).length === 0) return closeDetail(item);
       resetFailures();
       uninstall.run(item);
     },
