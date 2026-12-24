@@ -4,6 +4,7 @@ import { cancelWork } from "./continuity";
 import { Problem, review } from "./domain";
 import { countTalk, quietEnd, today } from "./frequency";
 import {
+  dated,
   duePromises,
   findPromises,
   keepMeetingTasks,
@@ -232,12 +233,6 @@ function send(
       `${short(t.title)} · ${clock(t.at)}에 다시 보기`,
     ]),
   ].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
-  const dated = (at: number, timeZone = day.zone) =>
-    new Date(at).toLocaleDateString("ko-KR", {
-      timeZone,
-      month: "long",
-      day: "numeric",
-    });
   const promises = duePromises(db, now);
   const sections = [
     ...section("오늘 일정", agenda),
@@ -249,13 +244,13 @@ function send(
     ),
     ...section(
       "메일과 회의에서 나온 일 (이미 하셨나요?)",
-      promises.map((promise) => promiseLine(promise, day.date, dated)),
+      promises.map((promise) => promiseLine(promise, day)),
     ),
     ...section(
       "답을 기다리는 메일 (받은 편지함에서 아직 답을 못 봤어요)",
       waiting.map(
         ({ title, to, at }) =>
-          `${short(title) || "제목 없음"} · ${to} · ${dated(at)}에 보냄`,
+          `${short(title) || "제목 없음"} · ${to} · ${dated(at, day.zone)}에 보냄`,
       ),
     ),
     ...section(

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { findSensitiveText } from "@rakazo/core";
-import { restricted } from "./domain";
+import { Problem, restricted } from "./domain";
 import { dueDate } from "./due-date";
 import { today } from "./frequency";
 import type { Store } from "./store";
@@ -23,6 +23,8 @@ export type Said = Written & { due: string };
 // 메일에서 온 것은 room이, 회의에서 온 것은 mail과 thread가 비어 있다. who는 받는 이나 회의록에 적힌 담당이다.
 export const promiseSchema = [
   "CREATE TABLE IF NOT EXISTS promises(id TEXT PRIMARY KEY,room TEXT REFERENCES rooms(id) ON DELETE CASCADE,mail TEXT,thread TEXT,text TEXT NOT NULL,who TEXT NOT NULL,title TEXT NOT NULL,at INTEGER NOT NULL,due TEXT NOT NULL,told INTEGER)",
+  // 사용자가 목록에서 뺀 때. 할 일로 옮겼으면 task가 그 할 일이다. 약속이 지워지면 함께 지워진다.
+  "CREATE TABLE IF NOT EXISTS promise_removed(promise TEXT PRIMARY KEY REFERENCES promises(id) ON DELETE CASCADE,at INTEGER NOT NULL,task TEXT)",
 ];
 type Kept = {
   room?: string;
@@ -34,7 +36,13 @@ type Kept = {
   at: number;
   due: string;
 };
-type Promised = Kept & { id: string; uploaded: number };
+type Promised = Kept & {
+  id: string;
+  uploaded: number;
+  told: number | null;
+  removed: number | null;
+};
+type Day = ReturnType<typeof today>;
 
 /** 하겠다는 말끝. 인사로 쓰는 "~겠습니다"는 뺀다. 약속인지는 모델이 고른다. */
 const willing =
@@ -117,40 +125,120 @@ const words = (title: string) =>
   (title.match(/[\p{L}\p{N}]{2,}/gu) ?? []).map((word) =>
     word.replace(/(?<=..)(?:하기|기|을|를)$/u, ""),
   );
-/** 오늘 물어볼 약속. 기한이 있으면 그날부터, 없으면 평일 며칠 뒤부터 지울 때까지다. 할 일에 있는 것은 뺀다. */
-export function duePromises(db: Store, now: number): Promised[] {
-  const tasks = db
-    .tasks()
-    .map((task) => ({ ...task, words: words(task.title) }));
-  return db
-    .all(
-      "SELECT p.*,r.kind='upload' uploaded FROM promises p LEFT JOIN rooms r ON r.id=p.room WHERE told IS NULL AND CASE due WHEN '' THEN at<? ELSE due<=? END ORDER BY due='',due,at",
-      ...[waited(db, now).until, today(db, now).date],
-    )
-    .filter(
-      ({ who, text, at }) =>
-        !tasks.some(
-          ({ words, done, created }) =>
-            words.length > 1 &&
-            words.every((word: string) => (who + text).includes(word)) &&
-            // 전에 끝낸 할 일은 이번 약속과 다른 일이다.
-            (!done || created > at),
-        ),
-    );
+/** 할 일로 옮길 때의 제목. 메일에서 온 것은 누구에게 한 말인지도 적는다. */
+function taskTitle({ room, text, who }: Promised) {
+  const title = room ? text : `${text} · ${who}`;
+  return title.length > 180 ? "…" + title.slice(-179) : title;
 }
-export function promiseLine(
+/** 할 일에 없는 약속. 기한이 이른 것부터고, 기한이 없는 것은 끝에 둔다. */
+function notInTasks(db: Store): Promised[] {
+  const tasks = db
+    .all(
+      "SELECT t.*,x.promise FROM tasks t LEFT JOIN promise_removed x ON x.task=t.id",
+    )
+    .map((task) => ({ ...task, words: words(task.title) }));
+  const rows: Promised[] = db.all(
+    "SELECT p.*,r.kind='upload' uploaded,x.at removed FROM promises p LEFT JOIN rooms r ON r.id=p.room LEFT JOIN promise_removed x ON x.promise=p.id ORDER BY due='',due,p.at",
+  );
+  return rows.filter((row) => {
+    const { text, who, at } = row;
+    return !tasks.some(({ promise, title, words, done, created }) => {
+      // 옮긴 할 일은 그 약속만 가린다. 글이 같아도 다른 사람이 맡았거나 기한이 다를 수 있다.
+      if (promise) return promise === row.id;
+      // 전에 끝낸 할 일은 이번 약속과 다른 일이다.
+      if (done && created <= at) return false;
+      // 약속을 옮긴 할 일은 "내일까지 보낼게요"처럼 흔한 말이라, 같은 사람에게 한 다른 약속과 낱말이 겹친다.
+      if (title.endsWith(" · " + who)) return false;
+      return (
+        words.length > 1 &&
+        words.every((word: string) => (who + text).includes(word))
+      );
+    });
+  });
+}
+/** 오늘 물어볼 약속. 기한이 있으면 그날부터, 없으면 평일 며칠 뒤부터 지울 때까지다. */
+export function duePromises(db: Store, now: number) {
+  const { date } = today(db, now);
+  const { until } = waited(db, now);
+  return notInTasks(db).filter(
+    ({ told, removed, due, at }) =>
+      !told && !removed && (due ? due <= date : at < until),
+  );
+}
+export const dated = (at: number, timeZone: string) =>
+  new Date(at).toLocaleDateString("ko-KR", {
+    timeZone,
+    month: "long",
+    day: "numeric",
+  });
+/** 약속 하나를 보이는 글. 기한이 없으면 limit는 빈 글이다. */
+function describe(
   { room, uploaded, text, who, title, at, due }: Promised,
-  date: string,
-  dated: (at: number, zone?: string) => string,
+  { date, zone }: Day,
 ) {
   // 우리말은 하겠다는 말이 끝에 있어 앞을 줄인다.
   const said = text.length > 80 ? "…" + text.slice(-79) : text;
   const source = room
-    ? `${dated(at)}${uploaded ? "에 올린" : ""} 회의에서 나온 할 일 · 담당 ${who || "미정"}`
-    : `${who} · ${dated(at)}에 보냄`;
+    ? `${dated(at, zone)}${uploaded ? "에 올린" : ""} 회의에서 나온 할 일 · 담당 ${who || "미정"}`
+    : `${who} · ${dated(at, zone)}에 보냄`;
   const limit = due === date ? "오늘" : due && dated(Date.parse(due), "UTC");
   const name = title.replace(/\s+/g, " ").trim().slice(0, 80) || "제목 없음";
-  return `“${said}” · ${name} · ${source}${limit && " · 기한 " + limit}`;
+  return {
+    text: `“${said}”`,
+    source: `${name} · ${source}`,
+    limit: limit && "기한 " + limit,
+  };
+}
+export function promiseLine(promise: Promised, day: Day) {
+  const { text, source, limit } = describe(promise, day);
+  return [text, source, limit].filter(Boolean).join(" · ");
+}
+/** 오늘 화면에 보일 목록. 글은 여기서 모두 만든다. 뺀 것은 실수로 눌렀을 때 되살리도록 마지막 다섯 개만 준다. */
+export function promiseList(db: Store, now: number) {
+  const day = today(db, now);
+  const { date } = day;
+  const item = (promise: Promised) => {
+    const { text, source, limit } = describe(promise, day);
+    const late = promise.due < date ? " (지났어요)" : "";
+    const detail = limit ? `${limit}${late}\n${source}` : source;
+    return { id: promise.id, text, detail };
+  };
+  const all = notInTasks(db);
+  const left = all.filter((promise) => !promise.removed);
+  const late = left.filter(({ due }) => due && due < date).length;
+  const dueToday = left.filter(({ due }) => due === date).length;
+  const counts = [
+    `${left.length}개`,
+    ...(late ? [`기한 지남 ${late}개`] : []),
+    ...(dueToday ? [`오늘까지 ${dueToday}개`] : []),
+  ];
+  return {
+    summary: left.length ? counts.join(", ") : "남은 일이 없어요",
+    left: left.map(item),
+    removed: all
+      .filter((promise) => promise.removed)
+      .sort((a, b) => b.removed! - a.removed!)
+      .slice(0, 5)
+      .map(item),
+  };
+}
+/** 목록에서 빼거나(remove), 할 일로 옮기거나(task), 뺀 것을 되살린다(restore). */
+export function movePromise(db: Store, id: unknown, to: unknown, now: number) {
+  const promise = notInTasks(db).find((row) => row.id === id);
+  if (!promise || !["remove", "task", "restore"].includes(to as string))
+    throw new Problem(
+      "하겠다고 한 일을 찾지 못했어요. 목록을 다시 열어 주세요.",
+    );
+  if (to === "restore") {
+    db.write("DELETE FROM promise_removed WHERE promise=?", promise.id);
+    return;
+  }
+  const task =
+    to === "task" ? db.addTask(taskTitle(promise), promise.due) : null;
+  db.write(
+    "INSERT OR REPLACE INTO promise_removed VALUES(?,?,?)",
+    ...[promise.id, now, task],
+  );
 }
 /** 한 약속은 한 번만 묻는다. */
 export function settlePromises(db: Store, rows: Promised[], now: number) {

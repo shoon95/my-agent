@@ -24,6 +24,7 @@ import {
   quietEnd,
   setFrequency,
   talksLeft,
+  today,
 } from "./frequency";
 import {
   briefedAt,
@@ -43,7 +44,7 @@ import {
   withoutPayments,
 } from "./payments";
 import { setting, storeSetting, wake } from "./settings";
-import type { SentRow } from "./promises";
+import { movePromise, promiseList, type SentRow } from "./promises";
 import { sentAsk } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
 
@@ -90,9 +91,9 @@ function pending(db: Store) {
   return db.all("SELECT * FROM followups ORDER BY at");
 }
 export function dashboard(db: Store, now = Date.now()) {
-  const today = dateInSeoul.format(now);
+  const { date } = today(db, now);
   return {
-    today,
+    today: date,
     ...inbox(db),
     nextCheck: Number(setting(db, "review")),
     enabled: setting(db, "proactive") !== "off",
@@ -100,8 +101,9 @@ export function dashboard(db: Store, now = Date.now()) {
     frequency: frequency(db),
     morning: morningHour(db),
     payments: payments(db, now),
+    promises: promiseList(db, now),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
-    holidays: holidaysAhead(today, 15),
+    holidays: holidaysAhead(date, 15),
     followups: pending(db),
     feed: db.all(
       "SELECT id,text,at,kind FROM briefings WHERE dismissed=0 ORDER BY at DESC LIMIT 24",
@@ -262,6 +264,9 @@ export function planAction(
         break;
       case "hidePayment":
         hidePayment(db, b.id, b.hidden, now);
+        break;
+      case "promise":
+        movePromise(db, b.id, b.to, now);
         break;
       case "frequency":
         setFrequency(db, b.value, now);
@@ -456,10 +461,11 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       !recent.some((x) => x.role === "user")
     )
       return !!due.length;
+    const seoul = dateInSeoul.format(now);
     const basis = {
       reason,
       now: new Date(now).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
-      today: current.today,
+      today: seoul,
       previous,
     };
     const mail = combined.updates.filter((u) => u.kind === "mail");
@@ -470,7 +476,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       tasks,
       notes,
       recent,
-      holidays: current.holidays,
+      holidays: holidaysAhead(seoul, 15),
       interests: current.interests,
       upcoming: current.followups,
       review,
