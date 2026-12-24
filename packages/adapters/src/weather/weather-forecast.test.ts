@@ -379,7 +379,8 @@ it.each([
   ["줄 수가 다름", json(forecast({ hourly: { snowfall: [0] } })), unread],
   ["숫자가 아닌 값", json(forecast({ hourly: { precipitation: times.map(String) } })), unread],
   ["다른 시각 모양", json(forecast({ daily: { time: days.map(() => "Dec 23") } })), unread],
-  ["없는 날짜", json(forecast({ daily: { time: days.map(() => "2026-13-01") } })), unread],
+  ["없는 달", json(forecast({ daily: { time: days.map(() => "2026-13-01") } })), unread],
+  ["없는 날짜", json(forecast({ daily: { time: days.map(() => "2027-02-30") } })), unread],
   ["빈 예보", json({ ...forecast(), daily: { time: [] } }), unread],
   ["지난 예보", json(forecast({ daily: { time: days.map(() => "2026-12-01") } })), unread],
 ] as typeof failures)("예보, %s: 까닭만 알리고 숫자를 주지 않는다", async (_, given, why) => {

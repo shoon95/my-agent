@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">Votre prochain événement, ce qui vous attend et un accès rapide à la discussion</string>
   <string name="home_widget_ask_calendar">Autorisez l’accès à l’agenda pour voir vos événements</string>
+  <string name="home_widget_calendar_unread">Impossible de lire l’agenda pour le moment</string>
   <string name="home_widget_no_events">Rien de prévu</string>
   <string name="home_widget_all_day">Toute la journée</string>
   <string name="home_widget_left_today">Événements restants aujourd’hui</string>

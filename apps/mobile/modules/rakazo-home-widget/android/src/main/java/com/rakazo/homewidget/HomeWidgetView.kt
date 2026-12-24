@@ -39,19 +39,19 @@ private fun draw(context: Context, calendarChanged: Boolean) = synchronized(draw
   val state = if (ids.isEmpty()) null else HomeWidget.state(context)
   val now = System.currentTimeMillis()
   val zone = TimeZone.getDefault()
-  val events = state?.let { readEvents(context, it.titles, now, zone) }
+  val calendar = state?.let { readCalendar(context, it.titles, now, zone) }
   val manager = AppWidgetManager.getInstance(context)
   for (id in ids) {
     // 폰을 세웠을 때의 크기다.
     val size = manager.getAppWidgetOptions(id)
     val wide = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= WIDE
     val height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-    val views = if (state == null) signedOut(context) else {
-      signedIn(context, state, schedule(state.titles, events, now, zone), wide, height, now)
+    val views = if (state == null || calendar == null) signedOut(context) else {
+      signedIn(context, state, schedule(state.titles, calendar, now, zone), wide, height, now)
     }
     manager.updateAppWidget(id, views)
   }
-  setAlarm(context, state?.let { nextChange(events, it.work?.at, now, zone) })
+  setAlarm(context, calendar?.let { nextChange(it, state.work?.at, now, zone) })
   // 읽지 못했어도 허락이 있으면 달력이 다시 바뀔 때 또 읽는다.
   watchCalendar(context, needed = state != null && calendarAllowed(context), calendarChanged)
 }
@@ -84,6 +84,7 @@ private fun signedIn(
 ) = RemoteViews(context.packageName, R.layout.home_widget).apply {
   val (time, title) = when (schedule) {
     Schedule.AskAccess -> null to context.getString(R.string.home_widget_ask_calendar)
+    Schedule.Unread -> null to context.getString(R.string.home_widget_calendar_unread)
     Schedule.Empty -> null to context.getString(R.string.home_widget_no_events)
     is Schedule.Remaining ->
       context.getString(R.string.home_widget_left_today) to "%d".format(schedule.count)

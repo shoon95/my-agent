@@ -1,4 +1,4 @@
-import { isRecord, sliceWellFormed } from "@rakazo/core";
+import { isRecord, localDayOfIso, sliceWellFormed } from "@rakazo/core";
 import { LookupError, LookupRequests } from "../../../transit/transit-requests.js";
 
 const PLACES_API = "https://geocoding-api.open-meteo.com/v1/search";
@@ -83,7 +83,7 @@ function readRows(table: unknown, fields: Record<string, string>, time: RegExp):
   const times: unknown[] = Array.isArray(columns.time) ? columns.time : [];
   const values = Object.entries(fields).map(([name, key]) => ({ name, column: columns[key] }));
   const rows = times.flatMap((at, index) => {
-    if (typeof at !== "string" || !time.test(at) || Number.isNaN(Date.parse(at))) return [];
+    if (typeof at !== "string" || !time.test(at) || !localDayOfIso(at)) return [];
     const row: Row = { at };
     for (const { name, column } of values) {
       const value: unknown = Array.isArray(column) ? column[index] : undefined;
