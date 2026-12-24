@@ -392,6 +392,36 @@ export class Store {
     }
     this.add(row.room, "user", "Meet · " + row.sender + "\n" + row.text);
   }
+  /** 대화 하나에 넘길 자료. */
+  chatContext(room: string) {
+    const context: any = {};
+    context.date = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Seoul",
+    }).format(new Date());
+    context.at = new Date().toLocaleString("ko-KR", {
+      timeZone: "Asia/Seoul",
+    });
+    context.recent = this.all(
+      "SELECT role,substr(text,1,5000) text FROM messages WHERE room=? ORDER BY id DESC LIMIT 13",
+      room,
+    )
+      .reverse()
+      .slice(0, -1);
+    if (room === "home") {
+      context.assistant = privateInput(this);
+      context.tasks = this.tasks()
+        .filter((t) => !t.done)
+        .slice(0, 30);
+      context.meetings = this.all(
+        "SELECT r.title,substr(m.text,1,3000) text FROM messages m JOIN rooms r ON r.id=m.room WHERE m.role='notes' AND r.kind!='sample' ORDER BY m.id DESC LIMIT 4",
+      );
+    } else
+      context.notes = this.one(
+        "SELECT text FROM messages WHERE room=? AND role='notes'",
+        room,
+      )?.text;
+    return context;
+  }
   claim(
     worker: string,
     now = Date.now(),
@@ -424,33 +454,7 @@ export class Store {
         )
       )
         context.sharedResearch = true;
-      if (j.kind === "chat") {
-        context.date = new Intl.DateTimeFormat("sv-SE", {
-          timeZone: "Asia/Seoul",
-        }).format(new Date());
-        context.at = new Date().toLocaleString("ko-KR", {
-          timeZone: "Asia/Seoul",
-        });
-        context.recent = this.all(
-          "SELECT role,substr(text,1,5000) text FROM messages WHERE room=? ORDER BY id DESC LIMIT 13",
-          j.room,
-        )
-          .reverse()
-          .slice(0, -1);
-        if (j.room === "home") {
-          context.assistant = privateInput(this);
-          context.tasks = this.tasks()
-            .filter((t) => !t.done)
-            .slice(0, 30);
-          context.meetings = this.all(
-            "SELECT r.title,substr(m.text,1,3000) text FROM messages m JOIN rooms r ON r.id=m.room WHERE m.role='notes' AND r.kind!='sample' ORDER BY m.id DESC LIMIT 4",
-          );
-        } else
-          context.notes = this.one(
-            "SELECT text FROM messages WHERE room=? AND role='notes'",
-            j.room,
-          )?.text;
-      }
+      if (j.kind === "chat") Object.assign(context, this.chatContext(j.room));
       return {
         id: j.id,
         room: j.room,

@@ -8,7 +8,7 @@ import {
   activity,
   readCore,
 } from "../src/activity";
-import { invalidateContext, withCore } from "../src/continuity";
+import { invalidateContext, remember, withCore } from "../src/continuity";
 import { planAction, runPlanner } from "../src/planner";
 import { Store } from "../src/store";
 
@@ -273,6 +273,19 @@ test("a job goes without the core's text when it cannot be read, and not at all 
   // 혼자 쓰는 공간이 없어지면 정기 읽기도 남은 글을 버린다.
   assert.equal(acceptActivity(db, null), true);
   assert.deepEqual(activity(db).memory, []);
+  // 개인 대화는 취소되지 않으므로, 읽는 사이에 지운 메일과 기억을 빼고 넘긴다.
+  db.write("DELETE FROM jobs");
+  remember(db, "m", "mail", "kim@example.com", "지울 메일");
+  db.chat("home", "메일 온 거 있어?");
+  const chat = await withCore(db, db.claim("server")!, async () => {
+    db.write("DELETE FROM inputs");
+    return { memory: [{ content: "남은 글" }] };
+  });
+  const given = chat!.context.assistant;
+  assert.deepEqual(
+    [given.updates, given.botMemory[0].content],
+    [[], "남은 글"],
+  );
   // 본체의 글을 쓰지 않는 작업은 본체를 읽지 않는다.
   db.write("DELETE FROM jobs");
   db.enqueue("home", "news", "야구");

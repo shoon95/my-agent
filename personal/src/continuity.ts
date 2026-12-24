@@ -99,26 +99,31 @@ export function coreInput(core: Partial<Activity> | null) {
 type Claimed = NonNullable<ReturnType<Store["claim"]>>;
 /**
  * 가져간 작업에 본체의 글을 넣는다. 본체에서 방금 지운 글을 넘기지 않게 그때 다시 읽고, 읽지 못하면 글 없이 넘긴다.
- * 읽는 사이에 취소됐으면 null이다.
+ * 읽는 사이에 취소됐으면 null이고, 읽는 사이에 지운 메일이나 기억도 넘기지 않는다.
  */
 export async function withCore(
   db: Store,
   job: Claimed,
   read: () => Promise<Partial<Activity> | null>,
 ): Promise<Claimed | null> {
-  const { kind, context } = job;
+  const { id, kind, lease, room } = job;
+  const chat = kind === "chat" && room === "home";
   const input =
     kind === "brief" || kind === "prepare" ? JSON.parse(job.request) : null;
   // 메일만 보는 확인과 아침 브리핑은 본체의 글을 쓰지 않는다.
-  const unused = !input || ["mail", "morning"].includes(input.reason);
-  const place =
-    context.assistant ??
-    (kind === "prepare" ? (input.context ??= {}) : unused ? null : input);
-  if (!place) return job;
-  Object.assign(place, coreInput(await read().catch(() => null)));
-  const held = "SELECT 1 FROM jobs WHERE id=? AND lease=?";
-  if (!db.one(held, job.id, job.lease)) return null;
-  return input ? { ...job, request: JSON.stringify(input) } : job;
+  if (!chat && (!input || ["mail", "morning"].includes(input.reason)))
+    return job;
+  const core = coreInput(await read().catch(() => null));
+  if (!db.one("SELECT 1 FROM jobs WHERE id=? AND lease=?", id, lease))
+    return null;
+  if (chat) {
+    const context = db.chatContext(room);
+    Object.assign(context.assistant, core);
+    return { ...job, context };
+  }
+  if (kind === "prepare") input.context = { ...input.context, ...core };
+  else Object.assign(input, core);
+  return { ...job, request: JSON.stringify(input) };
 }
 /** unread는 비서가 아직 읽지 않은 소식 수다. 그만큼은 빠뜨리지 않고 준다. */
 export function privateInput(db: Store, unread = 0) {
