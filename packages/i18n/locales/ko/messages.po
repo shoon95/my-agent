@@ -1099,6 +1099,10 @@ msgstr "{summary} 백업 모델도 실패했습니다."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "다음 날 {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3562,6 +3566,10 @@ msgstr "통화에는 텍스트 변환이 필요합니다"
 msgid "Calls South Korea. International rates may apply."
 msgstr "한국으로 거는 전화예요. 국제 전화 요금이 나올 수 있어요."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "통화는 그대로 울려요. 대화 알림은 모아 두었다가 방해 금지 시간이 끝나면 한 번에 알려요."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "통화, 받아쓰기, 답장 소리 내어 읽기."
@@ -4214,6 +4222,10 @@ msgstr "백업 선택"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "봇 내보내기 파일 선택"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "시작과 종료를 다른 시각으로 골라 주세요."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8660,6 +8672,10 @@ msgstr "{date}에 종료"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "{day}에 종료"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "종료"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14231,6 +14247,10 @@ msgstr "대기 중"
 msgid "Queued"
 msgstr "대기 중"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "방해 금지 시간"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "종료하고 봇 중지"
@@ -17451,6 +17471,7 @@ msgid "Starting…"
 msgstr "시작하는 중…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "시작"
 
@@ -18755,6 +18776,7 @@ msgstr "시간대"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "시간대"
 

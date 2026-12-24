@@ -1094,6 +1094,10 @@ msgstr "{summary} Anche i tuoi modelli di backup hanno fallito."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} del giorno dopo"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3557,6 +3561,10 @@ msgstr "Le chiamate richiedono la trascrizione"
 msgid "Calls South Korea. International rates may apply."
 msgstr "La chiamata è diretta in Corea del Sud. Potrebbero applicarsi tariffe internazionali."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "Le chiamate continuano a squillare. Gli avvisi delle chat restano in attesa e arrivano in uno solo alla fine delle ore di silenzio."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Chiamate, dettatura e risposte lette ad alta voce."
@@ -4207,6 +4215,10 @@ msgstr "Scegli backup"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Scegli esportazioni bot"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Scegli orari di inizio e fine diversi."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8644,6 +8656,10 @@ msgstr "Termina il {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "Termina {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Fine"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14207,6 +14223,10 @@ msgstr "In coda"
 msgid "Queued"
 msgstr "In coda"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Ore di silenzio"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Esci e ferma i bot"
@@ -17424,6 +17444,7 @@ msgid "Starting…"
 msgstr "Avvio in corso…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Inizio"
 
@@ -18727,6 +18748,7 @@ msgstr "Fuso orario"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Fuso orario"
 

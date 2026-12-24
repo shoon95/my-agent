@@ -26,6 +26,7 @@ import { memoryTools } from "./builtin-memory.tool-definition.js";
 import { serviceTools } from "./builtin-services.tool-definition.js";
 import { workTools } from "./builtin-work.tool-definition.js";
 import { openMailAttachmentTool } from "./open-mail-attachment.tool-definition.js";
+import { proactiveFrequencyTool } from "./proactive-frequency.tool-definition.js";
 
 export const DELEGATION_TOOL_NAMES = new Set<string>([
   "run_subagent",
@@ -62,6 +63,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   phoneAppUsageTool,
   readUsageTool,
   openMailAttachmentTool,
+  proactiveFrequencyTool,
   ...transitTools,
   ...weatherTools,
   ...macAppTools,

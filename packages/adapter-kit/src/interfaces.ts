@@ -699,7 +699,8 @@ export interface RealtimeFanout {
 
 export interface NotificationProvider {
   describe(): AdapterDescriptor<{ push: boolean; email: boolean }>;
-  send(message: NotificationMessage, context: AdapterContext): Promise<void>;
+  /** Resolves to "undeliverable" when it knows that no device took the notification. */
+  send(message: NotificationMessage, context: AdapterContext): Promise<unknown>;
   incomingCall?(userId: string, call: IncomingCallNotification): Promise<void>;
 }
 

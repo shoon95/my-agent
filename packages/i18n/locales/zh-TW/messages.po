@@ -1101,6 +1101,10 @@ msgstr "{summary} 備援模型也失敗。"
 msgid "{text}; {part}"
 msgstr "{text}；{part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "隔天 {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title}（{variant}）"
@@ -3564,6 +3568,10 @@ msgstr "通話需要語音轉文字"
 msgid "Calls South Korea. International rates may apply."
 msgstr "這是撥往韓國的電話，可能會產生國際通話費。"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "來電仍會響鈴。聊天提醒會先保留，勿擾時段結束後合併為一則通知。"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "通話、語音輸入和朗讀回覆。"
@@ -4214,6 +4222,10 @@ msgstr "選擇備份"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "選擇機器人匯出檔"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "請為開始和結束選擇不同的時間。"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8651,6 +8663,10 @@ msgstr "{date} 結束"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "於 {day} 結束"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "結束時間"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14214,6 +14230,10 @@ msgstr "排隊中"
 msgid "Queued"
 msgstr "已排入佇列"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "勿擾時段"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "結束並停止機器人"
@@ -17431,6 +17451,7 @@ msgid "Starting…"
 msgstr "正在開始…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "開始時間"
 
@@ -18734,6 +18755,7 @@ msgstr "時區"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "時區"
 

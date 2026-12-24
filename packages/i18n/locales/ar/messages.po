@@ -1100,6 +1100,10 @@ msgstr "{summary} فشلت نماذجك الاحتياطية أيضًا."
 msgid "{text}; {part}"
 msgstr "{text}؛ {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} في اليوم التالي"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3563,6 +3567,10 @@ msgstr "تحتاج المكالمات إلى تحويل الكلام إلى نص
 msgid "Calls South Korea. International rates may apply."
 msgstr "هذه مكالمة إلى كوريا الجنوبية. قد تُطبَّق رسوم المكالمات الدولية."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "يستمر رنين المكالمات. تنتظر تنبيهات المحادثات وتصل في تنبيه واحد عند انتهاء ساعات الهدوء."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "المكالمات والإملاء الصوتي وقراءة الردود بصوت عالٍ."
@@ -4213,6 +4221,10 @@ msgstr "اختيار نسخة احتياطية"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "اختيار ملفات تصدير البوتات"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "اختر وقتين مختلفين للبدء والانتهاء."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8650,6 +8662,10 @@ msgstr "ينتهي في {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "ينتهي في {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "الانتهاء"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14213,6 +14229,10 @@ msgstr "في قائمة الانتظار"
 msgid "Queued"
 msgstr "في قائمة الانتظار"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "ساعات الهدوء"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "الخروج وإيقاف البوتات"
@@ -17430,6 +17450,7 @@ msgid "Starting…"
 msgstr "جارٍ البدء…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "البدء"
 
@@ -18733,6 +18754,7 @@ msgstr "المنطقة الزمنية"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "المنطقة الزمنية"
 

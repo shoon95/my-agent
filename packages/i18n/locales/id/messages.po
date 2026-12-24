@@ -1094,6 +1094,10 @@ msgstr "{summary} Model cadangan Anda juga gagal."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} hari berikutnya"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3557,6 +3561,10 @@ msgstr "Panggilan memerlukan transkripsi"
 msgid "Calls South Korea. International rates may apply."
 msgstr "Panggilan ini ditujukan ke Korea Selatan. Tarif internasional mungkin berlaku."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "Panggilan tetap berdering. Peringatan obrolan ditahan dan datang sekaligus saat jam tenang berakhir."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Panggilan, dikte, dan balasan dibacakan dengan lantang."
@@ -4207,6 +4215,10 @@ msgstr "Pilih cadangan"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Pilih ekspor bot"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Pilih waktu mulai dan selesai yang berbeda."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8644,6 +8656,10 @@ msgstr "Berakhir {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "Berakhir {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Selesai"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14207,6 +14223,10 @@ msgstr "Dalam antrean"
 msgid "Queued"
 msgstr "Dalam antrean"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Jam tenang"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Keluar dan hentikan bot"
@@ -17424,6 +17444,7 @@ msgid "Starting…"
 msgstr "Memulai…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Mulai"
 
@@ -18727,6 +18748,7 @@ msgstr "Zona waktu"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Zona waktu"
 

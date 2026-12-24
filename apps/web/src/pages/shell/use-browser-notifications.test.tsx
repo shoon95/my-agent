@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { Bot, ChatAlert } from "@rakazo/contracts";
+import type { AccountChatPreferencesPatch, Bot, ChatAlert } from "@rakazo/contracts";
 import { TAKEOVER_COMPUTER_PENDING_STATE } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
@@ -96,9 +96,15 @@ const bots = [scout];
 const groups: Array<{ id: string; snoozedUntil?: string | null }> = [{ id: "group-g" }];
 const roster = { changed: vi.fn() };
 
-type HarnessProps = { botId?: string; groupId?: string; notificationSounds?: boolean };
+/** The account's preferences, unless it is still loading. */
+type HarnessProps = AccountChatPreferencesPatch & {
+  botId?: string;
+  groupId?: string;
+  loading?: true;
+};
 
-function Harness({ botId, groupId, notificationSounds }: HarnessProps) {
+function Harness({ botId, groupId, loading, ...preferences }: HarnessProps) {
+  const chatPreferences = { composerModelPicker: null, streamReplies: null, ...preferences };
   hook = useBrowserNotifications(
     noBots,
     { current: bots },
@@ -107,7 +113,7 @@ function Harness({ botId, groupId, notificationSounds }: HarnessProps) {
       activeBotId: { current: botId },
       activeGroupId: { current: groupId },
       openChat,
-      notificationSounds,
+      me: loading ? undefined : { timezone: "Asia/Seoul", chatPreferences },
       meId: "user-1",
       groupsRef: { current: groups },
       roster,
@@ -521,6 +527,61 @@ describe("useBrowserNotifications chat alerts", () => {
     FakeNotification.permission = "granted";
     act(() => hook.flushPendingBrowserNotifications());
     expect(shown()).toEqual([]);
+  });
+
+  describe("in quiet hours", () => {
+    const quietHours = { start: 23 * 60, end: 7 * 60 };
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T14:30:00Z") });
+      visible = false;
+    });
+
+    it.each([
+      ["nothing while they run", { quietHours }, "14:59", 0],
+      ["everything once they are over", { quietHours }, "22:00", 2],
+      ["everything when they are off", { quietHours: null }, "14:59", 2],
+      ["nothing before the account loads", { loading: true as const }, "14:59", 0],
+      ["everything with a server that has none", {}, "14:59", 2],
+    ])("shows %s", async (_what, props, clock, count) => {
+      await open({ groupId: "group-g", ...props });
+      vi.setSystemTime(new Date(`2026-12-22T${clock}:00Z`));
+      // A reply in the open chat, then a question in another one.
+      const event = reply("news", [{ kind: "text", text: "Done." }], "thread-g");
+      act(() => hook.notifyBrowserForEvent(event, "thread-g", 4, true, "Scout", true, "group-g"));
+      await send({ kind: "help" });
+      expect(shown()).toHaveLength(count);
+    });
+
+    it("shows what they held back as one notification across tabs, whichever chat is open", async () => {
+      const other = createRoot(document.createElement("div"));
+      await open({ botId: "bot-b", quietHours });
+      act(() => other.render(<Harness botId="bot-a" quietHours={quietHours} />));
+      await flush();
+      visible = true;
+      // The server's clock says they are over a moment before this one does.
+      vi.setSystemTime(new Date("2026-12-22T21:59:59Z"));
+      const summary = { title: "Quiet hours are over", afterQuietHours: true as const };
+      await send(summary);
+      streams = [streams[0]!];
+      await send({ ...summary, threadId: "thread-c", kind: "help" });
+      act(() => other.unmount());
+      expect(shown().map(([title]) => title)).toEqual([summary.title, summary.title]);
+      // The browser keeps one notification for each tag.
+      expect(new Set(shown().map(([, , tag]) => tag)).size).toBe(1);
+    });
+
+    it.each([
+      ["leaves that one to the push", 0, true, {}],
+      ["shows that one itself when the server cannot push", 1, false, {}],
+      ["shows that one itself when no device got the push", 1, true, { unpushed: true as const }],
+    ])("%s in a desktop app", async (_what, count, registers, sent) => {
+      const push = { takeOpened: async () => null, token: async () => "d".repeat(64) };
+      if (!registers) registerDesktopPush.mockRejectedValueOnce({ status: 404 });
+      vi.stubGlobal("rakazoDesktop", { push });
+      await open({ botId: "bot-a", quietHours });
+      await send({ afterQuietHours: true, ...sent });
+      expect(shown()).toHaveLength(count);
+    });
   });
 
   it("closes the stream when the shell unmounts", async () => {

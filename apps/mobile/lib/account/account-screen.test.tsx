@@ -2,7 +2,7 @@
 
 import "../bots/avatar-animation.test-support";
 import "../composer/composer-disk.test-support";
-import type { AccountSecurity } from "@rakazo/contracts";
+import type { AccountSecurity, QuietHours } from "@rakazo/contracts";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { avatarSetRequest } from "@rakazo/i18n/avatar-set-request";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
@@ -240,7 +240,8 @@ vi.mock("../../components/native/native-segmented-control", () => ({
     ),
 }));
 vi.mock("../../components/settings/settings-group", () => ({
-  SettingsGroup: element("div"),
+  SettingsGroup: ({ accessibilityLabel, children, footer }: Pressed & { footer?: string }) =>
+    createElement("div", { "aria-label": accessibilityLabel }, children, footer),
   SettingsLabel: element("span"),
   SettingsRow: ({
     title,
@@ -334,6 +335,9 @@ vi.mock("../api/api", async (importOriginal) => ({
   }),
 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
+const personal = vi.hoisted(() => ({ request: vi.fn(), server: vi.fn(() => false) }));
+vi.mock("../meetings/personal-api", () => ({ requestPersonal: personal.request }));
+vi.mock("../settings/personal-server", () => ({ personalServer: personal.server }));
 vi.mock("../auth/api-auth", () => ({
   deleteAccount: vi.fn(),
   fetchAccountSecurity: vi.fn(async () => ({ hasPassword: true })),
@@ -532,6 +536,62 @@ it("keeps bot style visible when the account has no saved style", async () => {
   expect(container.textContent).not.toContain("Organic");
 });
 
+it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 고르면 바로 바꾼다", async () => {
+  let frequency: object | undefined = { value: "normal", perDay: 3 };
+  let enabled = true;
+  personal.request.mockImplementation(async (_, __, action?: { value: string }) => {
+    if (action) frequency = { value: action.value, perDay: 1 };
+    return { enabled, frequency };
+  });
+  const asked = () => personal.request.mock.calls.map(([, path, action]) => [path, action]);
+  try {
+    // 개인 비서가 없는 앱은 묻지도 않는다.
+    expect((await renderAccount(General)).button("먼저 말 걸기")).toBeUndefined();
+    expect(asked()).toEqual([]);
+    personal.server.mockReturnValue(true);
+    act(() => root?.unmount());
+    const { screen, press } = await renderAccount(General);
+    await act(flush);
+    const row = () => screen.querySelector('[aria-label="먼저 말 걸기"]')!;
+    const chosen = () => row().querySelector('[data-state="on"]')?.textContent;
+    expect(row().parentElement!.parentElement!.textContent).toContain(
+      "하루에 3번까지 먼저 말해요. 직접",
+    );
+    expect(chosen()).toBe("보통");
+    await press("적게");
+    await act(flush);
+    expect(asked()).toEqual([
+      ["today", undefined],
+      ["today", { action: "frequency", value: "less" }],
+    ]);
+    expect(chosen()).toBe("적게");
+    // 이미 고른 것은 다시 보내지 않고, 바꾸지 못하면 그대로 두고 알린다.
+    await press("적게");
+    personal.request.mockRejectedValueOnce(new Error("request"));
+    await press("자주");
+    await act(flush);
+    expect(asked()).toHaveLength(3);
+    expect(Alert.alert).toHaveBeenLastCalledWith("먼저 말 걸기", expect.any(String));
+    expect(chosen()).toBe("적게");
+    // 자동 제안을 꺼 둔 계정에는 멈춰 있다는 것과 켜는 곳을 알린다.
+    act(() => root?.unmount());
+    queryClient.clear();
+    enabled = false;
+    const paused = await renderAccount(General);
+    await act(flush);
+    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*오늘.*자동 제안/);
+    // 이 설정을 모르는 옛 서버에서는 보이지 않는다.
+    act(() => root?.unmount());
+    queryClient.clear();
+    frequency = undefined;
+    const old = await renderAccount(General);
+    await act(flush);
+    expect(old.screen.textContent).not.toContain("하루에");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
+});
+
 it("offers the choice of assistant only on a server that keeps one", async () => {
   const before = await renderAccount(General);
   expect(before.button("My assistant")).toBeUndefined();
@@ -579,6 +639,64 @@ it("reads and saves the account's model picker preference", async () => {
   );
   await act(flush);
   expect(toggle.getAttribute("aria-checked")).toBe("false");
+});
+
+it("turns quiet hours on at 11 PM to 7 AM, and refuses the same start and end", async () => {
+  const save = async (quietHours: QuietHours | null, press: () => Promise<void>) => {
+    vi.mocked(rpc).mockImplementationOnce(async () => {
+      account.me = { ...account.me, chatPreferences: { quietHours } };
+      return account.me as never;
+    });
+    await press();
+    await act(flush);
+    const update = { chatPreferences: { quietHours } };
+    expect(rpc).toHaveBeenCalledWith("preferences/update", update, expect.anything());
+  };
+  account.me = { ...account.me, timezone: "Asia/Seoul", chatPreferences: { quietHours: null } };
+  const { screen, button, press } = await renderAccount(General);
+  const row = (label: string) => screen.querySelector(`div[aria-label="${label}"]`)!;
+  const pick = (label: string, minute: number) =>
+    act(async () =>
+      row(label).querySelector<HTMLElement>(`[data-menu-action="choice:${minute}"]`)!.click(),
+    );
+  const chosen = (label: string) => row(label).querySelector('[data-state="on"]')?.textContent;
+  const toggle = button("Quiet hours")!;
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(row("Starts")).toBeNull();
+
+  await save({ start: 1380, end: 420 }, () => press("Quiet hours"));
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  expect(chosen("Starts")).toMatch(/^11:00\sPM$/);
+  expect(chosen("Ends at")).toMatch(/^7:00\sAM the next day$/);
+  expect(button("Timezone")?.dataset.value).toBe("Asia/Seoul");
+
+  const calls = vi.mocked(rpc).mock.calls.length;
+  await pick("Ends at", 1380);
+  expect(rpc).toHaveBeenCalledTimes(calls);
+  expect(Alert.alert).toHaveBeenCalledWith("Quiet hours", expect.stringContaining("different"));
+  expect(chosen("Ends at")).toMatch(/^7:00/);
+
+  await save({ start: 1380, end: 1410 }, () => pick("Ends at", 1410));
+  expect(chosen("Ends at")).toMatch(/^11:30\sPM$/);
+
+  vi.mocked(rpc).mockRejectedValueOnce(new Error("offline"));
+  await press("Quiet hours");
+  await act(flush);
+  expect(Alert.alert).toHaveBeenLastCalledWith("Could not save");
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  await save(null, () => press("Quiet hours"));
+  expect(row("Starts")).toBeNull();
+});
+
+it("offers no quiet hours when the server has none or the account did not load", async () => {
+  account.me = { ...account.me, chatPreferences: { notificationSounds: true } };
+  const older = await renderAccount(General);
+  expect(older.button("Sound for alerts that need attention")).toBeDefined();
+  expect(older.button("Quiet hours")).toBeUndefined();
+  await act(async () => root?.unmount());
+  queryClient.clear();
+  vi.mocked(rpc).mockRejectedValueOnce(new Error("offline"));
+  expect((await renderAccount(General)).button("Quiet hours")).toBeUndefined();
 });
 
 it("uses the device preference when the account read fails", async () => {

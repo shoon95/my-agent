@@ -61,6 +61,19 @@ it("opens an approval's or a run's chat, with the side chat it is in beside it",
   expect(openPanelInChat).toHaveBeenLastCalledWith(key, "side-chat", expect.any(Function));
   expect(navigate).toHaveBeenLastCalledWith("/app/bot-1");
   expect(chats.panel({} as never)).toMatchObject({ sideThreadId: "side-2" });
+
+  const openSpaceChat = vi.fn();
+  const openAlert = (alert: Parameters<typeof chats.openAlert>[0]) =>
+    act(async () => chats.openAlert(alert, openSpaceChat));
+  await openAlert({ botId: "bot-1", sideThreadId: "side-3", spaceId: "space-1" });
+  expect(openPanelInChat).toHaveBeenLastCalledWith(key, "side-chat", expect.any(Function));
+  expect(chats.panel({} as never)).toMatchObject({ sideThreadId: "side-3" });
+  await openAlert({ botId: "bot-1", groupId: "group-1" });
+  expect(navigate).toHaveBeenLastCalledWith("/app/g/group-1");
+  expect(openSpaceChat).not.toHaveBeenCalled();
+  await openAlert({ botId: "bot-2", sideThreadId: "side-4", spaceId: "space-2" });
+  expect(openSpaceChat.mock.calls).toEqual([["space-2", "/app/bot-2"]]);
+  expect(openPanelInChat).toHaveBeenCalledTimes(3);
   await act(async () => root.unmount());
 });
 
