@@ -2522,6 +2522,7 @@ msgstr "任何能看到你主畫面的人，都能看到這些數值和日後的
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "任何擁有連結的人"
 
@@ -3872,6 +3873,7 @@ msgid "Cc:"
 msgstr "副本："
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "變更"
 
@@ -4374,6 +4376,10 @@ msgstr "清除搜尋"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "正在清空…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "點選"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11416,6 +11422,7 @@ msgid "Mentions: {mentions}"
 msgstr "提及：{mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "選單列"
 
@@ -13823,6 +13830,7 @@ msgstr "置頂訊息"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "固定到側邊欄"
 
@@ -13966,6 +13974,10 @@ msgstr "PR 審查員"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "偏好設定"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "按下按鍵"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15943,6 +15955,10 @@ msgstr "螢幕未連線"
 msgid "Screen Recording"
 msgstr "螢幕錄製"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "捲動"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17315,6 +17331,7 @@ msgstr "說話方式"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "特定人員"
@@ -19167,6 +19184,10 @@ msgstr "輸入 {name} 以確認"
 msgid "Type a request"
 msgstr "輸入要求"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "輸入文字"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19258,6 +19279,7 @@ msgstr "取消置頂"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "從側邊欄取消固定"
 
@@ -19410,6 +19432,11 @@ msgstr "需要更新"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "更新伺服器"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "要更新共用頁面「{0}」嗎？"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19927,6 +19954,10 @@ msgstr "語音請求逾時。"
 msgid "Voice settings changed. Try again."
 msgstr "語音設定已變更。請再試一次。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "等待"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20214,6 +20245,7 @@ msgid "Which LLMs your bots use."
 msgstr "你的機器人使用哪些 LLM。"
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "誰可以開啟此頁面"
 

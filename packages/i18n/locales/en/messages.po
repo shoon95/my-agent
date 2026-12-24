@@ -2520,6 +2520,7 @@ msgstr "Anyone who can see your Home Screen can see these values and future page
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Anyone with the link"
 
@@ -3872,6 +3873,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Change"
 
@@ -4374,6 +4376,10 @@ msgstr "Clear search"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Clearing…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Click"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11428,6 +11434,7 @@ msgid "Mentions: {mentions}"
 msgstr "Mentions: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Menu bar"
 
@@ -13839,6 +13846,7 @@ msgstr "Pin message"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Pin to sidebar"
 
@@ -13982,6 +13990,10 @@ msgstr "PR reviewer"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Preferences"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Press key"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15961,6 +15973,10 @@ msgstr "Screen not connected"
 msgid "Screen Recording"
 msgstr "Screen Recording"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Scroll"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17335,6 +17351,7 @@ msgstr "Speaking style"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Specific people"
@@ -19189,6 +19206,10 @@ msgstr "Type {name} to confirm"
 msgid "Type a request"
 msgstr "Type a request"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Type text"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19280,6 +19301,7 @@ msgstr "Unpin"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Unpin from sidebar"
 
@@ -19432,6 +19454,11 @@ msgstr "Update required"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Update server"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Update shared page “{0}”?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19949,6 +19976,10 @@ msgstr "Voice request timed out."
 msgid "Voice settings changed. Try again."
 msgstr "Voice settings changed. Try again."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Wait"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20236,6 +20267,7 @@ msgid "Which LLMs your bots use."
 msgstr "Which LLMs your bots use."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Who can open this page"
 

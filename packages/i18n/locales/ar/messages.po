@@ -2521,6 +2521,7 @@ msgstr "يمكن لأي شخص يرى شاشتك الرئيسية رؤية هذ�
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "أي شخص لديه الرابط"
 
@@ -3871,6 +3872,7 @@ msgid "Cc:"
 msgstr "نسخة:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "تغيير"
 
@@ -4373,6 +4375,10 @@ msgstr "مسح البحث"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "جارٍ المسح…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "نقر"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11415,6 +11421,7 @@ msgid "Mentions: {mentions}"
 msgstr "الإشارات: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "شريط القوائم"
 
@@ -13822,6 +13829,7 @@ msgstr "تثبيت الرسالة"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "تثبيت في الشريط الجانبي"
 
@@ -13965,6 +13973,10 @@ msgstr "مراجع طلبات السحب"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "التفضيلات"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "ضغط مفتاح"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15942,6 +15954,10 @@ msgstr "الشاشة غير متصلة"
 msgid "Screen Recording"
 msgstr "تسجيل الشاشة"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "تمرير"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17314,6 +17330,7 @@ msgstr "أسلوب الكلام"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "أشخاص محددون"
@@ -19166,6 +19183,10 @@ msgstr "اكتب {name} للتأكيد"
 msgid "Type a request"
 msgstr "اكتب طلبًا"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "كتابة نص"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19257,6 +19278,7 @@ msgstr "إلغاء التثبيت"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "إلغاء التثبيت في الشريط الجانبي"
 
@@ -19409,6 +19431,11 @@ msgstr "يلزم التحديث"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "تحديث الخادم"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "هل تريد تحديث الصفحة المشارَكة «{0}»؟"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19926,6 +19953,10 @@ msgstr "انتهت مهلة الطلب الصوتي."
 msgid "Voice settings changed. Try again."
 msgstr "تغيّرت إعدادات الصوت. حاول مرة أخرى."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "انتظار"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20213,6 +20244,7 @@ msgid "Which LLMs your bots use."
 msgstr "نماذج اللغة الكبيرة التي تستخدمها بوتاتك."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "من يمكنه فتح هذه الصفحة"
 

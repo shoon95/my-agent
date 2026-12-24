@@ -2521,6 +2521,7 @@ msgstr "Все, кто видит ваш экран «Домой», смогут
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Все, у кого есть ссылка"
 
@@ -3871,6 +3872,7 @@ msgid "Cc:"
 msgstr "Копия:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Изменить"
 
@@ -4373,6 +4375,10 @@ msgstr "Очистить поиск"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Очистка…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Нажать"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11415,6 +11421,7 @@ msgid "Mentions: {mentions}"
 msgstr "Упоминает: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Строка меню"
 
@@ -13822,6 +13829,7 @@ msgstr "Закрепить сообщение"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Закрепить на боковой панели"
 
@@ -13965,6 +13973,10 @@ msgstr "Ревьюер PR"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Предпочтения"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Нажать клавишу"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15942,6 +15954,10 @@ msgstr "Экран не подключён"
 msgid "Screen Recording"
 msgstr "Запись экрана"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Прокрутить"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17314,6 +17330,7 @@ msgstr "Манера общения"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Выбранные люди"
@@ -19166,6 +19183,10 @@ msgstr "Введите {name} для подтверждения"
 msgid "Type a request"
 msgstr "Введите запрос"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Ввести текст"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19257,6 +19278,7 @@ msgstr "Открепить"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Открепить от боковой панели"
 
@@ -19409,6 +19431,11 @@ msgstr "Требуется обновление"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Обновить сервер"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Обновить общую страницу «{0}»?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19926,6 +19953,10 @@ msgstr "Время ожидания голосового запроса исте
 msgid "Voice settings changed. Try again."
 msgstr "Настройки голоса изменились. Повторите попытку."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Подождать"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20213,6 +20244,7 @@ msgid "Which LLMs your bots use."
 msgstr "Какие LLM используют ваши боты."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Кто может открыть эту страницу"
 
