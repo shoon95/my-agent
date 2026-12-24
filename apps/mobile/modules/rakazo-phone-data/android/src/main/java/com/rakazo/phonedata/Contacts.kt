@@ -117,6 +117,8 @@ private class Dialed(text: String) {
   fun answers(asked: Dialed): Boolean {
     if (asked.extension.isNotEmpty() && asked.extension != extension) return false
     if (asked.number.length < WHOLE_NUMBER) return asked.number in all
+    // The plus may be left out.
+    if (asked.number == number) return true
     val (country, rest) = place
     val (askedCountry, askedRest) = asked.place
     return rest == askedRest && (country == null || askedCountry == null || country == askedCountry)
