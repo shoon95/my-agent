@@ -39,16 +39,17 @@ NEXT = words(r"다음 ?(?:정기|자동|구독)? ?(?:결제|청구|출금)(?: ?�
 # 내지 않았다는 말. 낸 메일에도 있는 "결제 실패 시"와 "환불되지 않아요"는 뺀다.
 UNPAID = words(
     r"(?:결제|승인|출금|이체|납부)[가이에를]? ?(?:실패|거절)(?! ?(?:시|하[면는]|할|될))",
-    r"(?:결제|출금|이체|납부)[가이]? ?(?:정상(?:적으로)? ?)?(?:완료|처리|승인)?되지 ?(?:않|못)[았했]",
+    r"(?:결제|승인|출금|이체|납부)[가이를을]? ?(?:정상(?:적으로)? ?)?"
+    r"(?:(?:완료|처리|승인)[가이를을]? ?)?[되하]지 ?(?:않|못)[았했]",
     r"미납 ?(?:되었|됐|입니다|이에요|상태)",
     r"(?:결제|청구|출금|납부)[될할가이]? ?예정",
     r"(?:payment|charge|card) (?:has |was |is )?(?:failed|declined|unsuccessful)",
     r"(?:unable to|could ?n[o']t|could not) (?:process|charge|collect)",
-    r"upcoming (?:payment|charge|invoice)",
+    r"upcoming (?:payment|charge|invoice)|\bunpaid\b|\bnot (?:been |yet )*paid\b",
 )
 DONE = words(
     r"(?:결제|승인|출금|납부)[가를이]? ?(?:완료(?![되하]지|하|를)|되었|됐)",
-    r"승인 ?번호\W{0,3}\d|(?<!not )\bpaid\b|thank you for your (?:payment|purchase)",
+    r"승인 ?번호\W{0,3}\d|\bpaid\b|thank you for your (?:payment|purchase)",
 )
 REGULAR = words(
     r"정기 ?(?:결제|구독|배송)|자동 ?(?:결제|갱신|이체)|월 ?(?:회비|구독|이용료)",
@@ -168,8 +169,11 @@ def payment(raw, arrived):
         if money := amount(text):
             break
     whole = title + " " + text
-    sure = re.search("영수증|receipt", title, re.IGNORECASE) or DONE.search(whole)
-    paid = PAID.search(whole) and (sure or not UNPAID.search(NEXT.sub("", whole)))
+    # "not paid"의 paid처럼 내지 않았다는 말에 든 낱말은 낸 근거가 아니다.
+    now = NEXT.sub("", whole)
+    rest = UNPAID.sub(" ", now)
+    sure = re.search("영수증|receipt", title, re.IGNORECASE) or DONE.search(rest)
+    paid = PAID.search(whole) and (sure or rest == now)
     if not money and not ended or not (ended or refund or paid):
         return None
     regular = REGULAR.search(whole) or REGULAR_TITLE.search(title)

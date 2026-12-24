@@ -30,7 +30,10 @@ export function pruneTransient(db: Store, now: number) {
     "DELETE FROM promises WHERE max(at,coalesce(told,0),coalesce(unixepoch(nullif(due,''))*1000,0))<?",
     now - 30 * day,
   );
-  db.write("DELETE FROM payments WHERE day<?", today(db, now - 800 * day).date);
+  db.write(
+    "DELETE FROM payments WHERE day<date(?,'-800 days')",
+    today(db, now).date,
+  );
   db.write(
     "DELETE FROM settings WHERE k LIKE 'recovered/%' AND CAST(v AS INTEGER)<?",
     now - 7 * day,

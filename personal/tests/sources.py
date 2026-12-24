@@ -719,6 +719,11 @@ class Payments(unittest.TestCase):
             ("결제 영수증", "지난 결제 실패. 결제 금액 9원", (900, "KRW", "paid")),
             ("결제 안내", "지난 결제 실패. 합계 9원 승인번호: 12", (900, "KRW", "paid")),
             ("Payment", "Payment failed, not paid. Total $9", None),
+            ("Your payment", "Not paid. Total $9", None),
+            ("Your payment", "This has not been paid yet. Total $9", None),
+            ("Your payment", "An unpaid invoice. Total $9", None),
+            ("구독 결제 안내", "결제 승인이 되지 않았습니다. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "결제 처리를 하지 못했어요. 결제 금액 9,900원", None),
             ("결제 안내", "결제 실패 뒤 결제 완료. 합계 9,900원", (990000, "KRW", "paid")),
         ):
             with self.subTest(subject + " " + body):
