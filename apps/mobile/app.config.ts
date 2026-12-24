@@ -141,7 +141,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...result,
       name: "모아",
       scheme: "shoonagent",
-      plugins: [...(result.plugins ?? []), "./plugins/with-personal-alerts"],
+      plugins: [
+        ...(result.plugins ?? []),
+        "./plugins/with-personal-alerts",
+        "./plugins/with-health-records",
+      ],
       android: {
         ...result.android,
         package: ownBundleId ?? "app.moa.personal",

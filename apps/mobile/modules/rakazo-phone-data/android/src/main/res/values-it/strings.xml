@@ -1,0 +1,3 @@
+<resources>
+  <string name="phone_data_health_use">Quando lo chiedi in una chat privata, il tuo bot legge quanti passi hai fatto e quanto hai dormito ogni giorno. I numeri vengono inviati al tuo server e al modello IA per risponderti. Nella chat resta solo ciò che dice la risposta.</string>
+</resources>

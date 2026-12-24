@@ -1,0 +1,3 @@
+<resources>
+  <string name="phone_data_health_use">非公開チャットで質問すると、ボットが日ごとの歩数と睡眠時間を読み取ります。数値は回答のためにあなたのサーバーとAIモデルに送られます。チャットに残るのは回答に書かれた内容だけです。</string>
+</resources>

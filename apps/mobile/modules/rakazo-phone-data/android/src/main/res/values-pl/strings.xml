@@ -1,0 +1,3 @@
+<resources>
+  <string name="phone_data_health_use">Gdy zapytasz w prywatnym czacie, bot odczytuje liczbę twoich kroków i czas snu z każdego dnia. Liczby trafiają na twój serwer i do modelu AI, aby ci odpowiedzieć. W czacie zostaje tylko to, co jest w odpowiedzi.</string>
+</resources>

@@ -6,16 +6,19 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { describeDevice } from "../personal-calendar/device-requests";
 
 const native = vi.hoisted(() => ({
-  phone: { allowed: vi.fn(), location: vi.fn(), contacts: vi.fn() } as Record<
-    "allowed" | "location" | "contacts",
-    ReturnType<typeof vi.fn>
-  > | null,
+  phone: {
+    allowed: vi.fn(),
+    location: vi.fn(),
+    contacts: vi.fn(),
+    healthDays: vi.fn(),
+  } as Record<"allowed" | "location" | "contacts" | "healthDays", ReturnType<typeof vi.fn>> | null,
 }));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => native.phone }));
 
 const phone = native.phone!;
 const here: NativeDeviceOperation = { action: "get_current_location", input: {} };
 const jimin: NativeDeviceOperation = { action: "search_contacts", input: { query: "Jimin" } };
+const twoDays: NativeDeviceOperation = { action: "read_phone_health", input: { days: 2 } };
 
 /** Starts the app, which remembers what it asked only while it runs. */
 async function startApp() {
@@ -140,6 +143,25 @@ it("sends at most 25 matches and says when there are more", async () => {
   expect(phone.contacts).toHaveBeenCalledWith("Jimin", 26);
 });
 
+it("reads the days it is asked for, and nothing once the owner refused", async () => {
+  const answer = await startApp();
+  const days = [
+    { date: "2026-12-23", steps: null, sleepMinutes: 432 },
+    { date: "2026-12-24", steps: 0, sleepMinutes: null },
+  ];
+  phone.healthDays.mockResolvedValue(days);
+  expect(await answer(twoDays)).toEqual({ status: "ok", data: { days } });
+  expect(NativeDeviceResults.read_phone_health.parse({ days })).toEqual({ days });
+  expect(phone.healthDays).toHaveBeenCalledExactlyOnceWith(2);
+  phone.allowed.mockResolvedValue(false);
+  expect(await answer(twoDays)).toEqual({ status: "denied", detail: "health_refused" });
+  expect(phone.healthDays).toHaveBeenCalledOnce();
+  expect(phone.allowed.mock.calls).toEqual([
+    ["health", true],
+    ["health", false],
+  ]);
+});
+
 it("offers both only from a build that has them, never from an iPhone", async () => {
   const named = (modules: object) => describeDevice("phone", "active", modules)?.nativeDeviceApps;
   expect(named({ RakazoClock: {}, RakazoPhoneData: {} })).toEqual([
@@ -148,6 +170,9 @@ it("offers both only from a build that has them, never from an iPhone", async ()
     "contacts",
   ]);
   expect(named({ RakazoClock: {} })).toEqual(["clock"]);
+  // Before Android 14 and in a build for the store the module says it reads none.
+  expect(named({ RakazoPhoneData: { readsHealth: false } })).toEqual(["location", "contacts"]);
+  expect(named({ RakazoPhoneData: { readsHealth: true } })).toContain("health");
   expect(named({ RakazoCalendar: {} })).toBeUndefined();
   native.phone = null;
   expect(await (await startApp())(here)).toEqual({ status: "unavailable" });
