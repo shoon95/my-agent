@@ -122,6 +122,40 @@ function ruleWord(rule: string): string {
   throw new RangeError(`Not a rule: ${rule}`);
 }
 
+/** An answer to a connection request, by its English. */
+function answerWord(answer: string): string {
+  if (answer === "Approve") return t`Approve`;
+  if (answer === "Decline") return t`Decline`;
+  throw new RangeError(`Not an answer: ${answer}`);
+}
+
+/** What a built-in tool does, by the name that its card has for it. */
+const OWN_ACTIONS = new Map<string, () => string>([
+  ["Attach file", () => t`Attach file`],
+  ["Save memory", () => `${t`Memory`}: ${t`Save`}`],
+  ["Schedule create", () => t`Create routine`],
+  ["Ticket create", () => t`New task`],
+  ["Message bot", () => t`Message`],
+  ["Cloud agent launch", () => `${t`Cloud agent`}: ${t`Start`}`],
+  ["Cloud agent reply", () => `${t`Cloud agent`}: ${t`Reply`}`],
+  ["Cloud agent cancel", () => `${t`Cloud agent`}: ${t`Stop`}`],
+]);
+
+/** The action, then what it goes to. An arrow would point back where text runs right to left. */
+function ownAction(asked: string): string {
+  const [name = "", ...target] = asked.split(" → ");
+  const action = OWN_ACTIONS.get(name);
+  if (!action) throw new RangeError(`Not a tool: ${name}`);
+  return target.length ? `${action()}: ${target.join(" → ")}` : action();
+}
+
+/** How often a routine runs, in the words of the routine list. */
+function interval(every: string, unit: string): string {
+  if (unit !== "minutes" && unit !== "hours" && unit !== "days") return "";
+  const { lead, detail } = cronLabels(i18n.locale).interval(Number(every), unit);
+  return [lead, detail].filter(Boolean).join(" ");
+}
+
 /** `CARD_PHRASES` to the letter, for the catalogs. */
 const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) => string> = {
   allow: (v) => t`Allow ${v[0]}?`,
@@ -316,6 +350,28 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   block: () => t`Block`,
   blocked: () => t`Blocked`,
   approvalMode: () => t`Approval mode`,
+  allowOwn: (v) => t`Allow ${ownAction(v[0])}?`,
+  answerConnection: (v) => t`${answerWord(v[0])} connection with “${v[1]}”?`,
+  childInstructions: (v) => t`Replace the instructions of ${v[0]}?`,
+  secretRequest: (v) => t`Send a request to ${v[0]} with your secret “${v[1]}”?`,
+  paidService: (v) => t`Use the paid service “${v[0]}” for up to ${v[1]}?`,
+  category: () => t`Category`,
+  file: () => t`File`,
+  input: () => t`Input`,
+  message: () => t`Message`,
+  pullRequest: () => t`Pull request`,
+  routine: () => t`Routine`,
+  timeZone: () => t`Time zone`,
+  runAt: () => t`Run at`,
+  interval: (v) => interval(v[0], v[1]),
+  inChat: () => t`In this chat`,
+  starts: () => t`Starts`,
+  owner: () => t`Owner`,
+  priority: () => t`Priority`,
+  low: () => t`Low`,
+  normal: () => t`Normal`,
+  high: () => t`High`,
+  urgent: () => t`Urgent`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

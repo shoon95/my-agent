@@ -1,0 +1,20 @@
+import type { WordedText } from "@rakazo/core";
+import { ENGLISH_CRON_LABELS, formatCron, say, wallClock } from "@rakazo/core";
+
+const pad = (part: number) => String(part).padStart(2, "0");
+
+/** An instant on the clock of `zone`, to the minute as routines show their times. */
+export function moment(at: Date, zone: string): WordedText {
+  const minute = Math.floor(at.getTime() / 60_000);
+  const clock = wallClock(new Date(minute * 60_000), zone);
+  const offset = Date.parse(`${clock}Z`) / 60_000 - minute;
+  const [hours, minutes] = [Math.floor(Math.abs(offset) / 60), Math.abs(offset) % 60].map(pad);
+  return say("moment", `${clock}${offset < 0 ? "-" : "+"}${hours}:${minutes}`, zone);
+}
+
+/** A schedule, always with its zone in the same row, or a phone could fold the zone alone. */
+export function cronWords(cron: string, zone: string): string | WordedText {
+  // Schedules that no words fit come back as given.
+  const words = formatCron(cron, { ...ENGLISH_CRON_LABELS, cron: "" });
+  return words === cron ? `${cron} (${zone})` : say("cron", words, cron, zone);
+}

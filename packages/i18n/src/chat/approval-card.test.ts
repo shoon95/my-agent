@@ -16,7 +16,7 @@ const dated = [
   ...["phoneDay", "weekdays"],
 ];
 /** Words of the routine screens, whose catalog names their values. */
-const routines = ["cron", "chatMessage", "anyoneAt", "eventField"];
+const routines = ["cron", "chatMessage", "anyoneAt", "eventField", "interval"];
 const unlisted = [...dated, ...routines, "thinkingLevel"];
 const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
 
@@ -51,7 +51,7 @@ const named = [
   "updatePage",
   "askForTime",
   "scheduleFor",
-  ...["setRule", "removeRule"],
+  ...["setRule", "removeRule", "childInstructions"],
 ];
 
 /** Where a phrase holds the address of a site or an email. */
@@ -63,7 +63,7 @@ const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   payWith: "{1}",
   signIn: "{0}",
   typeOn: "{0}",
-  ...{ setRule: "{0}", removeRule: "{0}" },
+  ...{ setRule: "{0}", removeRule: "{0}", secretRequest: "{0}", paidService: "{0}" },
 };
 
 const korean = () => {
@@ -134,6 +134,7 @@ describe("approval card phrases", () => {
         expect(translated).toContain(`\u2066${site}\u2069`);
       // Nor may such a name turn the question: a letter or a direction mark stands before it.
       if (named.includes(phrase)) expect(translated).toMatch(/[\p{L}\u200e].*\{0\}/u);
+      if (phrase === "answerConnection") expect(translated).toMatch(/[\p{L}\u200e].*\{1\}/u);
     }
   });
 
@@ -481,6 +482,48 @@ describe("approval card phrases", () => {
     ]);
     // How far a rule goes is what a card never folds away.
     expect(rows.map(({ notice }) => notice === true).indexOf(false)).toBe(1);
+  });
+
+  it("asks what the other built-in tools do, in the words of the screens they work on", () => {
+    korean();
+    expect([
+      shown("answerConnection", ["Approve", "Mina"]),
+      shown("answerConnection", ["Decline", "Mina"]),
+      shown("childInstructions", ["하루"]),
+      shown("secretRequest", ["example.test", "SHOP_KEY"]),
+      shown("paidService", ["flights", "$0.05"]),
+    ]).toEqual([
+      "\u200e“Mina”의 연결 요청에 “승인”이라고 답할까요?",
+      "\u200e“Mina”의 연결 요청에 “거절”이라고 답할까요?",
+      "\u200e“하루” 봇의 지침을 바꿀까요?",
+      "“example.test” 사이트에 시크릿 “SHOP_KEY”을(를) 써서 요청을 보낼까요?",
+      "유료 서비스 “flights”을(를) 최대 $0.05까지 쓸까요?",
+    ]);
+    const names = [
+      ...["Attach file", "Save memory", "Schedule create", "Message bot", "Ticket create → A → B"],
+      ...["Cloud agent launch", "Cloud agent reply", "Cloud agent cancel"],
+    ];
+    expect(names.map((name) => shown("allowOwn", [name]))).toEqual(
+      [
+        ...["파일 첨부", "기억: 저장", "자동 실행 만들기", "메시지", "새 작업: A → B"],
+        ...["클라우드 에이전트: 시작", "클라우드 에이전트: 답장", "클라우드 에이전트: 중지"],
+      ].map((name) => `“${name}” 실행을 허용할까요?`),
+    );
+    // An answered card says the same, and a name this app does not know stays as stored.
+    const { text, marks } = say("allowOwn", "Attach file");
+    const attached: Ask = { kind: "ask", text, words: { text: marks } };
+    expect(settledAskTitle(attached)).toBe("“파일 첨부” 실행을 허용할까요?");
+    expect(shown("allowOwn", ["Constructor"])).toBe("Allow Constructor?");
+    expect(shown("answerConnection", ["Block", "Mina"])).toBe("Block connection with “Mina”?");
+    expect(shown("interval", ["30", "minutes"])).toBe("매 30 분");
+    expect(shown("interval", ["2", "weeks"])).toBe("Every 2 weeks");
+    const labels = [
+      ...(["category", "file", "input", "message", "pullRequest", "routine", "timeZone"] as const),
+      ...(["runAt", "inChat", "starts", "owner", "low", "normal", "high", "urgent"] as const),
+    ];
+    expect(labels.map((label) => shown(label, [])).join()).toBe(
+      "카테고리,파일,입력,메시지,풀 리퀘스트,자동 실행,시간대,실행 시간,이 채팅에서,시작,소유자,낮음,보통,높음,긴급",
+    );
   });
 
   it("sets, starts and shows the alarms and timers of the phone", () => {

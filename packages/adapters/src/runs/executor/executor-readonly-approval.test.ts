@@ -441,7 +441,7 @@ function fixture({
     spaceMember: { findUnique: vi.fn(async () => ({ id: "member-1" })) },
     spendingLimit: spending.client.spendingLimit,
     payment: spending.client.payment,
-    user: { findUnique: vi.fn(async () => null), count: vi.fn(async () => 0) },
+    user: { findUnique: vi.fn(async () => ({ timezone: "Asia/Seoul" })), count: async () => 0 },
     run: {
       findFirst: vi.fn(
         async (_query?: {
@@ -4804,7 +4804,7 @@ describe("Auto Review of new sites", () => {
   describe("routines written after outside content", () => {
     const schedule = (prompt: string) => ({
       name: "schedule_create",
-      args: { name: "Daily", prompt, every: 1, unit: "days" },
+      args: { name: "Daily", prompt, cron: "0 9 * * *" },
       executionId: "call-2",
     });
     const search = { name: "web_search", args: { query: "news" }, executionId: "call-1" };
@@ -4956,6 +4956,8 @@ describe("Auto Review of new sites", () => {
       f.setCalls([search, schedule("Every day summarize the news")]);
       await f.run();
       expect(isApprovalPausedResult(f.results[1])).toBe(true);
+      // The card goes by the account's clock.
+      expect(JSON.stringify(f.pauseRunForInput.mock.calls)).toContain("(0 9 * * *, Asia/Seoul)");
     });
 
     it("asks before writing a routine on the first call of an MCP event run", async () => {

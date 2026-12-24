@@ -43,13 +43,17 @@ import type { CardGroup, ValueRow } from "./card-rows.js";
 import { byRank, cardText, cutText, fittingLines, valueRow } from "./card-rows.js";
 import { clockCard } from "./clock-card.js";
 import {
-  argumentPhrase,
+  argumentName,
   CHECK_VIDEO,
   checksVideo,
   deletion,
+  drawnArgs,
   hiddenArgs,
+  joinedArgs,
   ownQuestion,
   screenStep,
+  toolFrame,
+  usingQuestion,
   valuePhrase,
 } from "./own-tool-words.js";
 
@@ -121,6 +125,8 @@ export type ApprovalCardOptions = {
   sensitive?: SensitiveFinding[];
   /** 연결한 서버의 도구면 제목이 어느 계정에서 하는 일인지 알린다. */
   route?: ConnectorTool["route"];
+  /** The zone of the person's account, whose clock a new routine goes by if it names none. */
+  timeZone?: string;
 };
 
 /** A card names this many private details, then says how many more there are. */
@@ -243,13 +249,13 @@ function approvalAskBlock(
   }
   if (toolName === "respond_agent_connection") {
     const name = escapeCardTitle(sanitizeMessagingLabel(String(args.requester_name ?? "agent")));
+    const answer = args.accept === true ? "Approve" : "Decline";
+    const title = cardTitle(say("answerConnection", answer, redactSecrets(name, secrets)), secrets);
     return {
       kind: "ask",
       approvalEffectId: effectId,
-      text: redactSecrets(
-        `${args.accept === true ? "Approve" : "Decline"} connection with “${name}”?`,
-        secrets,
-      ),
+      text: title.text,
+      words: { text: title.marks },
       detail: redactSecrets(
         `${messagingProviderName(String(args.requester_provider ?? ""))}: ${String(args.requester_address ?? "").replace(/[\r\n]/g, " ")}`,
         secrets,
@@ -352,6 +358,7 @@ function approvalAskBlock(
     written,
     scopeLines,
     inWords,
+    options?.timeZone,
   );
   const fullScopeShown = detail.text.startsWith(scopeLines.join("\n"));
   return {
@@ -481,8 +488,11 @@ function approvalQuestion(
   if (fetchSite) {
     return ask(toolName === "web_fetch" ? "fetch" : "paidRequest", fetchSite);
   }
+  const named = (name: string) => cardTitleText(nameInTitle(name, secrets));
   const deleted = deletion(toolName, args)?.name;
-  if (deleted) return say("delete", cardTitleText(nameInTitle(deleted, secrets)));
+  if (deleted) return say("delete", named(deleted));
+  const using = usingQuestion(toolName, args, named);
+  if (using) return using;
   const target = questionTarget(args, secrets);
   // Without a recipient, the target is something else, such as the title.
   if (args.to && target) {
@@ -497,7 +507,8 @@ function approvalQuestion(
   const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
   const action = account ? accountToolName(account, tool) : tool;
   const asked = cardTitleText(clean(target ? `${action} → ${target}` : action));
-  return say("allow", account ? `${escapeCardTitle(clean(account))} ${asked}` : asked);
+  if (!account) return say(toolFrame(toolName), asked);
+  return say("allow", `${escapeCardTitle(clean(account))} ${asked}`);
 }
 
 /** The tool after its account, without the app that both name: `Slack` and `Slack send message`. */
@@ -522,6 +533,7 @@ function approvalDetail(
   secrets: string[],
   scopeLines: string[],
   inWords?: ReturnType<typeof calendarCard>,
+  timeZone?: string,
 ): WordedText {
   // The question can cut its actions short, so each is whole or counted here.
   const scope = fittingLines(scopeLines, MAX_APPROVAL_DETAIL_LENGTH);
@@ -643,7 +655,8 @@ function approvalDetail(
     groups.push({ rows: byRank(rows) });
   } else {
     top.push(...(inWords?.top ?? []));
-    const rest = { ...(inWords?.rest ?? args) };
+    const joined = joinedArgs(toolName, inWords?.rest ?? args, timeZone);
+    const rest = { ...joined.rest };
     if (toolName === "generate_video" && typeof rest.durationSeconds === "number") {
       top.push(say("seconds", String(rest.durationSeconds)));
       delete rest.durationSeconds;
@@ -654,8 +667,9 @@ function approvalDetail(
     }
     const deletes = deletion(toolName, args);
     if (deletes) top.unshift(deletes.warning);
-    const first = deletes ? [deletes.row] : (inWords?.rows ?? []);
-    groups.push({ rows: byRank([...first, ...shown(rest)]) });
+    const first = deletes ? [deletes.row] : (inWords?.rows ?? joined.rows);
+    const drawn = (above: boolean) => shown(drawnArgs(toolName, rest, above));
+    groups.push({ rows: byRank([...drawn(true), ...first, ...drawn(false)]) });
   }
   const left = scopeLines.length - scope.length;
   return cleanWords(cardText(top, groups, MAX_APPROVAL_DETAIL_LENGTH, left), (text) =>
@@ -678,8 +692,7 @@ function argumentRows(
       if (!text) return [];
       // A key is redacted only as shown, so values are still read by their real keys.
       const name = previewLine(readableArgumentName(redactSecrets(key, secrets)));
-      const phrase = argumentPhrase(toolName, key, name);
-      const row = valueRow(phrase ? say(phrase) : name, text, typeof value !== "string");
+      const row = valueRow(argumentName(toolName, key, name), text, typeof value !== "string");
       const word = valuePhrase(toolName, key, value);
       return [word ? { ...row, phrase: say(word) } : row];
     }),

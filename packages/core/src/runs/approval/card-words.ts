@@ -200,6 +200,31 @@ export const CARD_PHRASES = {
   block: "Block",
   blocked: "Blocked",
   approvalMode: "Approval mode",
+  // A built-in tool that apps know by its English name, with what it goes to after an arrow.
+  allowOwn: "Allow {0}?",
+  // `{0}` is `Approve` or `Decline`.
+  answerConnection: "{0} connection with “{1}”?",
+  childInstructions: "Replace the instructions of {0}?",
+  secretRequest: "Send a request to {0} with your secret “{1}”?",
+  paidService: "Use the paid service “{0}” for up to {1}?",
+  category: "Category",
+  file: "File",
+  input: "Input",
+  message: "Message",
+  pullRequest: "Pull request",
+  routine: "Routine",
+  timeZone: "Time zone",
+  runAt: "Run at",
+  // `{1}` is `minutes`, `hours` or `days`.
+  interval: "Every {0} {1}",
+  inChat: "In this chat",
+  starts: "Starts",
+  owner: "Owner",
+  priority: "Priority",
+  low: "Low",
+  normal: "Normal",
+  high: "High",
+  urgent: "Urgent",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

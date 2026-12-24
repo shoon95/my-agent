@@ -6,7 +6,7 @@ import { buildApprovalAskBlock } from "./approval-ask.js";
 function drawn(tool: string, args: Record<string, unknown>, secrets: string[] = [], why = "") {
   const sensitive = findSensitiveArgs(args);
   const block = buildApprovalAskBlock("effect", tool, args, secrets, {
-    ...{ reviewReason: why, sensitive },
+    ...{ reviewReason: why, sensitive, timeZone: "Asia/Seoul" },
   });
   if (block.kind !== "ask") throw new Error("expected a card");
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join(" ")}>`;
@@ -35,7 +35,7 @@ describe("the card of a built-in tool", () => {
       { prompt: "Waves", durationSeconds: 6 },
       ["<generateVideo>", "<seconds 6>", "<description>: Waves"],
     ],
-    ["generate_video", { jobId: "job-1" }, ["<checkVideo>", "Job ID: job-1"]],
+    ["generate_video", { jobId: "job-1" }, ["<checkVideo>", "ID: job-1"]],
     ["generate_video", { durationSeconds: 6 }, ["<generateVideo>", "<seconds 6>"]],
     [
       "create_note",
@@ -49,8 +49,8 @@ describe("the card of a built-in tool", () => {
     ],
     [
       "forget_memory",
-      { id: "memory-1", reason: "An old address" },
-      ["<forgetMemory>", "ID: memory-1", "<reason>: An old address"],
+      { id: "memory-1", entity: "Home", reason: "An old address" },
+      ["<forgetMemory>", "ID: memory-1", "<category>: Home", "<reason>: An old address"],
     ],
     [
       "send_email",
@@ -87,7 +87,7 @@ describe("the card of a built-in tool", () => {
     [
       "delete_email",
       { ids: ["mail-1", "mail-2"] },
-      ["<deleteEmail>", "<forGood>", "<kind>: <emailTrigger>", "IDS: mail-1, mail-2"],
+      ["<deleteEmail>", "<forGood>", "<kind>: <emailTrigger>", "ID: mail-1, mail-2"],
     ],
     [
       "delete_shared_memory",
@@ -108,11 +108,85 @@ describe("the card of a built-in tool", () => {
     [
       "skill_delete",
       { name: "Plan", skillId: "skill-1" },
-      ["<delete skill-1>", "<forGood>", "<kind>: <skill>", "<name>: Plan", "Skill ID: skill-1"],
+      ["<delete skill-1>", "<forGood>", "<kind>: <skill>", "<name>: Plan", "<skill> ID: skill-1"],
     ],
     ["skill_delete", {}, ["<allow Skill delete>", "<forGood>", "<kind>: <skill>"]],
+    [
+      "schedule_cancel",
+      { name: "News", bot_name: "Haru" },
+      ["<delete News>", "<forGood>", "<bot>: Haru", "<kind>: <routine>", "<name>: News"],
+    ],
+    [
+      "secret_request",
+      { name: "SHOP_KEY", url: "https://example.test/a?b=1", method: "POST", body: "{}" },
+      [
+        "<secretRequest example.test SHOP_KEY>",
+        ...["<name>: SHOP_KEY", "URL: POST https://example.test/a?b=1", "<body>: {}"],
+      ],
+    ],
+    // Without its name or the site, the question would not say what goes where.
+    ["secret_request", { url: "http://a.test" }, ["<allow Secret request>", "URL: http://a.test"]],
+    ["secret_request", { name: "K", url: "a" }, ["<allow Secret request>", "<name>: K", "URL: a"]],
+    [
+      "service_call",
+      { service: "flights", query: { a: 1 }, max_cost_usd: 0.05 },
+      ["<paidService flights $0.05>", "<name>: flights", '<input>: {"a":1}'],
+    ],
+    // What it may cost stays on the card where the question does not say it.
+    ["service_call", { service: "", max_cost_usd: 2 }, ["<allow Service call>", "Max cost usd: 2"]],
+    [
+      "cloud_agent_launch",
+      { prompt: "Fix it", repository: "https://example.test/a", openPr: true },
+      [
+        ...["<allowOwn Cloud agent launch>", "<instructions>: Fix it"],
+        ...["<eventField repository>: https://example.test/a", "<pullRequest>: <yes>"],
+      ],
+    ],
+    [
+      "cloud_agent_reply",
+      { id: "agent-1", prompt: "Run it" },
+      ["<allowOwn Cloud agent reply>", "ID: agent-1", "<message>: Run it"],
+    ],
+    ["cloud_agent_cancel", { id: "agent-1" }, ["<allowOwn Cloud agent cancel>", "ID: agent-1"]],
+    ["save_memory", { content: "Tea" }, ["<allowOwn Save memory>", "<text>: Tea"]],
+    [
+      "message_bot",
+      { bot_id: "bot-2", confirm_name: "Ha", message: "Hi", files: ["a"] },
+      ["<allowOwn Message bot>", "<bot> ID: bot-2", "<name>: Ha", "<message>: Hi", "<file>: a"],
+    ],
+    [
+      "ticket_create",
+      { title: "A", priority: "high", ownerBotId: "bot-2" },
+      ["<allowOwn Ticket create → A>", "<title>: A", "<priority>: <high>", "<owner>: bot-2"],
+    ],
+    // Only a value that the tool knows is a word of the card.
+    [
+      "ticket_create",
+      { title: "a@example.test", priority: "constructor" },
+      ["<allowOwn Ticket create>", "<title>: a@example.test", "<priority>: constructor"],
+    ],
+    ["attach_file", { path: "out/a.pdf" }, ["<allowOwn Attach file>", "<file>: out/a.pdf"]],
+    ["schedule_create", { name: "News" }, ["<allowOwn Schedule create>", "<name>: News"]],
   ])("words what %s asks and names its values", (tool, args, card) => {
     expect(drawn(tool, args)).toEqual(card);
+  });
+
+  it.each<[Record<string, unknown>, string]>([
+    [{ cron: "0 9 * * *" }, "<schedule>: <cron Every day at 9:00 AM 0 9 * * * Asia/Seoul>"],
+    [
+      { cron: "0 9 * * 1", timezone: "Europe/Paris" },
+      "<schedule>: <cron Every Monday at 9:00 AM 0 9 * * 1 Europe/Paris>",
+    ],
+    // No words fit it, so the card shows it as it is, with what hides in it.
+    [{ cron: "7 3-5/2 1 * 2\u202e" }, "<schedule>: 7 3-5/2 1 * 2\\u{202e} (Asia/Seoul)"],
+    [{ cron: "", every: 30, unit: "minutes" }, "<schedule>: <interval 30 minutes>"],
+    [{ runAt: "2026-12-25T09:30" }, "<runAt>: <moment 2026-12-25T09:30:00+09:00 Asia/Seoul>"],
+    [{ delayMinutes: 10 }, "<runAt>: +<minutes 10>"],
+    [{ delaySeconds: 30 }, "<runAt>: +<seconds 30>"],
+  ])("says when a new routine runs, given %j", (when, time) => {
+    const args = { inChat: false, prompt: "Go", ...when, name: "News" };
+    const [, ...rows] = drawn("schedule_create", args);
+    expect(rows).toEqual(["<instructions>: Go", "<name>: News", time, "<inChat>: <no>"]);
   });
 
   it("names each step on the person's screen in order, with what it does and where", () => {
@@ -196,6 +270,10 @@ describe("the card of a built-in tool", () => {
     expect(drawn("forget_memory", { constructor: "x", to: "Home" })).toEqual([
       ...["<allow Forget memory → Home>", "Constructor: x", "To: Home"],
     ]);
+    // Nor does a tool of an app that has the name of a built-in one speak for it.
+    expect(drawn("mcp__board__ticket_create", { priority: "high", subject_id: "1" })).toEqual([
+      ...["<allow Board ticket create>", "Priority: high", "Subject ID: 1"],
+    ]);
   });
 
   it("hides a secret in a name, what turns the question around, and an address", () => {
@@ -206,6 +284,8 @@ describe("the card of a built-in tool", () => {
     expect(drawn("skill_delete", { name: args.title }, ["hush-1"])[0]).toBe(
       "<delete Key [redacted] \\u{202e}abc>",
     );
+    const request = { name: "KEY hush-1", url: "https://example.test/hush-1" };
+    expect(drawn("secret_request", request, ["hush-1"]).join()).not.toContain("hush");
     // An address in a question would read as the recipient.
     expect(drawn("create_note", { title: "To a@example.test" })[0]).toBe("<allow Create note>");
   });

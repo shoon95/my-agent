@@ -38,6 +38,7 @@ import {
 import { z } from "zod";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { truncate } from "../../approvals/approval-ask.js";
+import { USER_COMPUTER_TOOLS } from "../../computers/host/user-computer-tools.js";
 import { cardName, singleLine } from "../../tools/fleet/fleet-fields.js";
 import { isLazyCatalogControlRoute } from "../../tools/lazy-tool-catalog.js";
 import type { RunContext } from "../assembly/run-context.js";
@@ -133,7 +134,11 @@ function toolNames(ctx: RunContext, tool: string): RuleMatch | undefined {
   const builtin = BUILTIN_TOOL_NAMES.find(
     (name) => name === tool.toLowerCase() && !RUNTIME_TOOLS.has(name),
   );
-  if (builtin) return { value: builtin, names: [builtin], builtin: true };
+  if (builtin) {
+    // The user's own computer goes by the answers on its cards, whatever a rule allows.
+    const asksEveryTime = USER_COMPUTER_TOOLS.has(builtin);
+    return { value: builtin, names: [builtin], builtin: true, asksEveryTime };
+  }
   let connector = ctx.tools.connector.get(tool);
   // A connected action may be listed with an account suffix. Its plain action name is
   // sufficient only when it identifies one offered action with an app-scoped rule.
@@ -240,7 +245,7 @@ export async function prepareApprovalRuleSuggestion(
   )
     return {
       code: "approval_rule_always_ask",
-      error: `${tool} asks every time, so a rule cannot allow it. Leave it as it is.`,
+      error: `${tool} asks ${USER_COMPUTER_TOOLS.has(matchValue) ? "until its own card allows it" : "every time"}, so a rule cannot allow it. Leave it as it is.`,
     };
   const scope = { userId: run.userId, spaceId: run.spaceId };
   if (

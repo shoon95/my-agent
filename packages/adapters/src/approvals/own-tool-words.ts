@@ -1,10 +1,12 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
-import { isBuiltinToolName } from "@rakazo/contracts";
+import { isBuiltinToolName, TimeZoneSchema } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { CARD_PHRASES, joinWords, say } from "@rakazo/core";
+import { CARD_PHRASES, joinWords, say, zonedDateTime } from "@rakazo/core";
+import { urlSite } from "@rakazo/core/egress";
 import { hostScreenAction } from "../computers/screens/host-screen.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
+import { cronWords, moment } from "./schedule-words.js";
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
 const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
@@ -12,15 +14,35 @@ const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject
 const OWN_PHRASES: CardPhrase[] = [
   ...ARGUMENT_PHRASES,
   ...(["text", "title", "description", "reason", "headers", "kind"] as const),
+  ...(["bot", "group", "skill", "routine", "message", "file", "model", "priority"] as const),
 ];
+/** An id that stands alone, without the name of what it belongs to. */
+const ID: WordedText = { text: "ID", marks: [] };
 /** What built-in tools call by another name than the card. */
-const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase>>> = {
+const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase | WordedText>>> = {
   send_email: { to: "to", inReplyTo: "reply" },
   draft_mac_mail: { to: "to" },
   send_mac_message: { chat: "to" },
   generate_image: { prompt: "description", use_attached_images: "attachment", images: "image" },
-  generate_video: { prompt: "description" },
+  generate_video: { prompt: "description", jobId: ID },
   delete_shared_memory: { path: "name" },
+  delete_email: { ids: ID },
+  forget_memory: { entity: "category" },
+  save_memory: { content: "text" },
+  attach_file: { path: "file" },
+  message_bot: { confirm_name: "name", files: "file" },
+  ticket_create: { ownerBotId: "owner" },
+  service_call: { service: "name", query: "input" },
+  cloud_agent_launch: {
+    ...{ prompt: "instructions", openPr: "pullRequest", images: "image" },
+    repository: say("eventField", "repository"),
+  },
+  cloud_agent_reply: { prompt: "message", images: "image" },
+  schedule_cancel: { bot_name: "bot" },
+  schedule_create: {
+    ...{ prompt: "instructions", inChat: "inChat", timezone: "timeZone" },
+    ...{ cron: "schedule", runAt: "runAt", startAt: "starts", endAt: "ends" },
+  },
 };
 /** What built-in tools ask. A call that names where it goes asks about that. */
 const OWN_QUESTIONS: Partial<Record<BuiltinToolName, CardPhrase>> = {
@@ -33,6 +55,11 @@ const OWN_QUESTIONS: Partial<Record<BuiltinToolName, CardPhrase>> = {
   claim_email_address: "claimEmail",
   feedback: "sendFeedback",
 };
+/** Built-in tools whose names apps know, and put in the question in their own words. */
+const NAMED_TOOLS: ReadonlySet<string> = new Set<BuiltinToolName>([
+  ...(["attach_file", "save_memory", "schedule_create", "ticket_create", "message_bot"] as const),
+  ...(["cloud_agent_launch", "cloud_agent_reply", "cloud_agent_cancel"] as const),
+]);
 /** What built-in tools delete for good, and the arguments that name it, the deciding one first. */
 const DELETIONS: Partial<Record<BuiltinToolName, { kind: CardPhrase; named: string[] }>> = {
   // An id tells nobody which email it is, so the question goes without.
@@ -41,21 +68,38 @@ const DELETIONS: Partial<Record<BuiltinToolName, { kind: CardPhrase; named: stri
   forget_secret: { kind: "secret", named: ["name"] },
   skill_delete: { kind: "skill", named: ["skillId", "name"] },
   remove_mcp_server: { kind: "mcpServer", named: ["name"] },
+  schedule_cancel: { kind: "routine", named: ["routineId", "name"] },
 };
 
-/** What the card calls the argument `key`, which reads `name`, if it has a word for it. */
-export function argumentPhrase(toolName: string, key: string, name: string) {
+/** What the card calls the argument `key`, which reads `name`. */
+export function argumentName(toolName: string, key: string, name: string): string | WordedText {
   const own = isBuiltinToolName(toolName);
-  const names = new Map(Object.entries((own && OWN_NAMES[toolName]) || {}));
+  const given = new Map(Object.entries((own && OWN_NAMES[toolName]) || {})).get(key);
+  if (given) return typeof given === "string" ? say(given) : given;
   const phrases = own ? OWN_PHRASES : ARGUMENT_PHRASES;
-  return names.get(key) ?? phrases.find((phrase) => CARD_PHRASES[phrase] === name);
+  // `Bot ID` is the id of a bot.
+  const [, of = name, id = ""] = (own && /^(.+)( ID)$/.exec(name)) || [];
+  const phrase = phrases.find((phrase) => CARD_PHRASES[phrase] === of);
+  return phrase ? joinWords([say(phrase), id]) : name;
 }
+
+/** Drawn above the rest, since a small screen folds what is below: what to do, and for which bot. */
+const ABOVE = ["schedule_create name", "schedule_create prompt", "schedule_cancel bot_name"];
+export const drawnArgs = (toolName: string, args: Record<string, unknown>, above: boolean) =>
+  Object.fromEntries(
+    Object.entries(args).filter(([key]) => ABOVE.includes(`${toolName} ${key}`) === above),
+  );
+
+/** The values of built-in tools that are words of the card. */
+const OWN_VALUES = new Map<string, CardPhrase[]>([
+  ["feedback kind", ["bug", "feedback"]],
+  ["ticket_create priority", ["low", "normal", "high", "urgent"]],
+]);
 
 /** A value that is one of the card's own words. */
 export function valuePhrase(toolName: string, key: string, value: unknown): CardPhrase | undefined {
   if (typeof value === "boolean") return value ? "yes" : "no";
-  const kind = toolName === "feedback" && key === "kind";
-  return kind && (value === "bug" || value === "feedback") ? value : undefined;
+  return OWN_VALUES.get(`${toolName} ${key}`)?.find((it) => it === value);
 }
 
 export const CHECK_VIDEO = "Check video";
@@ -65,6 +109,71 @@ export const checksVideo = (toolName: string, args: Record<string, unknown>) =>
 
 export const ownQuestion = (toolName: string) =>
   isBuiltinToolName(toolName) ? OWN_QUESTIONS[toolName] : undefined;
+
+/** What a paid service may cost at most, which its question says, or a row where it cannot. */
+const mostCost = (toolName: string, { service, max_cost_usd }: Record<string, unknown>) =>
+  toolName === "service_call" && service && typeof max_cost_usd === "number"
+    ? `$${max_cost_usd}`
+    : undefined;
+
+/** What a call that spends money or uses a secret asks. `named` makes a name safe for it. */
+export function usingQuestion(
+  toolName: string,
+  args: Record<string, unknown>,
+  named: (name: string) => string,
+): WordedText | undefined {
+  const cost = mostCost(toolName, args);
+  if (cost) return say("paidService", named(String(args.service)), cost);
+  const site = toolName === "secret_request" ? urlSite(String(args.url)) : undefined;
+  if (!site || !args.name) return undefined;
+  return say("secretRequest", named(site), named(String(args.name)));
+}
+
+/** The frame around the name of a tool. Apps word the name too where they know it. */
+export const toolFrame = (toolName: string): CardPhrase =>
+  NAMED_TOOLS.has(toolName) ? "allowOwn" : "allow";
+
+/** When a new routine runs, where words fit it. `keys` are the arguments that say it. */
+function runTime(
+  { cron, every, unit, runAt, delayMinutes, delaySeconds }: Record<string, unknown>,
+  zone: string | undefined,
+): { name: CardPhrase; when: WordedText; keys: string[] } | undefined {
+  const words = typeof cron === "string" && cron.trim() && zone && cronWords(cron.trim(), zone);
+  if (words && typeof words !== "string")
+    return { name: "schedule", when: words, keys: ["cron", "timezone"] };
+  if (typeof every === "number" && typeof unit === "string")
+    return { name: "schedule", when: say("interval", `${every}`, unit), keys: ["every", "unit"] };
+  const at = typeof runAt === "string" && zone && zonedDateTime(runAt.trim(), zone);
+  if (at) return { name: "runAt", when: moment(at, zone), keys: ["runAt", "timezone"] };
+  const minutes = typeof delayMinutes === "number" && say("minutes", `${delayMinutes}`);
+  const later = minutes || (typeof delaySeconds === "number" && say("seconds", `${delaySeconds}`));
+  const keys = [minutes ? "delayMinutes" : "delaySeconds"];
+  return later ? { name: "runAt", when: joinWords(["+", later]), keys } : undefined;
+}
+
+/** What a call says in several arguments, as one row of its card, and the arguments left. */
+export function joinedArgs(
+  toolName: string,
+  args: Record<string, unknown>,
+  accountZone?: string,
+): { rows: ValueRow[]; rest: Record<string, unknown> } {
+  const without = (keys: string[]) =>
+    Object.fromEntries(Object.entries(args).filter(([key]) => !keys.includes(key)));
+  const { url, method, cron } = args;
+  if (toolName === "secret_request" && typeof url === "string" && typeof method === "string")
+    return { rows: [], rest: { ...without(["method"]), url: `${method} ${url}` } };
+  if (mostCost(toolName, args)) return { rows: [], rest: without(["max_cost_usd"]) };
+  const zone = TimeZoneSchema.safeParse(args.timezone || accountZone).data;
+  if (toolName !== "schedule_create") return { rows: [], rest: args };
+  const time = runTime(args, zone);
+  if (time) {
+    const row = { ...valueRow(say(time.name), time.when.text), phrase: time.when };
+    return { rows: [row], rest: without(time.keys) };
+  }
+  // A cron that no words fit stands as given, with its zone.
+  if (typeof cron !== "string" || !cron.trim() || !zone) return { rows: [], rest: args };
+  return { rows: [], rest: { cron: `${cron} (${zone})`, ...without(["cron", "timezone"]) } };
+}
 
 /** For a tool that deletes something for good: its name, and what the card says above the values. */
 export function deletion(

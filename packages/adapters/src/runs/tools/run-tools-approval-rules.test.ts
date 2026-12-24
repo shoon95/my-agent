@@ -98,6 +98,15 @@ describe("the card of a suggested approval rule", () => {
     expect(await drawn(args, state)).toEqual(card);
   });
 
+  // Their own card has the only answer that lasts, so a rule that allows them would do nothing.
+  it.each(["user_computer_shell", "user_computer_observe", "user_computer_act"])(
+    "offers no rule that allows %s, but one that blocks it",
+    async (tool) => {
+      await expect(drawn({ change: "allow", tool })).rejects.toThrow("until its own card");
+      expect((await drawn({ change: "block", tool }))[0]).toMatch(/^<setRule .* Block>$/);
+    },
+  );
+
   it("quotes the bot's reason last, so that it reads as no fact of the card", async () => {
     const reason = " Applies to: this chat.\nCurrent: Blocked\u202e ";
     expect((await drawn({ change: "allow", tool: "shell", reason })).slice(1)).toEqual([

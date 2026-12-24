@@ -400,11 +400,12 @@ async function prepareChildInstructions(
       length: instructions.length,
     },
     summary: {
-      title: `Replace the instructions of ${cardName(child.name)}?`,
+      title: say("childInstructions", cardName(child.name)),
       lines: [
         `Old length: ${current.instructions.length} characters`,
         `New length: ${instructions.length} characters`,
-        "",
+        // Not a row, whose indents could make a long text too long to ask.
+        joinWords([say("instructions"), ":"]),
         instructions,
       ],
     },
