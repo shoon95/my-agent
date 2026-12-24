@@ -22,6 +22,7 @@ import {
   joinWords,
   messagingProviderName,
   previewLine,
+  protectedValues,
   redactSecrets,
   SITE_SENDING_TOOLS,
   sanitizeMessagingLabel,
@@ -331,7 +332,11 @@ function approvalAskBlock(
       ],
     };
   }
-  const fetchSite = webFetchSite(toolName, args);
+  const site = siteOnCard(toolName, args, secrets);
+  // A rule for a site the card cannot name would be one nobody can check, and it would keep the
+  // secret in the settings.
+  const fetchSite = site?.whole ? site.name : undefined;
+  const offersOnce = onceOnly || site?.whole === false;
   const batch = options?.batch;
   const scope = batch?.approvalScope;
   const scopedActions = batch && scope ? batchActions(batch, args).actions : [];
@@ -345,7 +350,7 @@ function approvalAskBlock(
   // A title the question would cut shows whole among the raw arguments.
   const inWords =
     worded && worded.title.text.length <= MAX_APPROVAL_SUMMARY_LENGTH ? worded : undefined;
-  const written = asWritten(secrets);
+  const written = [...asWritten(secrets), ...(site?.hidden ?? [])];
   const title = cardTitle(
     inWords?.title ?? approvalQuestion(toolName, args, batch, written, options?.route),
     written,
@@ -370,7 +375,7 @@ function approvalAskBlock(
     ...(fetchSite ? { site: fetchSite } : {}),
     // Fetches can ask about many sites, so the owner can stop being asked about any of them. A
     // flag rather than an action, so apps that predate it keep showing the usual card.
-    ...(toolName === "web_fetch" && fetchSite && !onceOnly && fullScopeShown
+    ...(toolName === "web_fetch" && fetchSite && !offersOnce && fullScopeShown
       ? { anySite: true as const }
       : {}),
     status: "pending",
@@ -380,7 +385,7 @@ function approvalAskBlock(
             { id: "allow", label: "Create space", outcome: "created" },
             { id: "deny", label: "Cancel", outcome: "cancelled" },
           ]
-        : onceOnly || !fullScopeShown
+        : offersOnce || !fullScopeShown
           ? [
               { id: "allow", label: "Allow once" },
               { id: "deny", label: "Deny" },
@@ -411,10 +416,22 @@ function escapeCardTitle(name: string): string {
   return name.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
 }
 
-function webFetchSite(toolName: string, args: Record<string, unknown>): string | undefined {
-  return SITE_SENDING_TOOLS.has(toolName) && typeof args.url === "string"
-    ? urlSite(args.url)
-    : undefined;
+/**
+ * The site a request goes to, as its card names it. A host is in small letters, where a search
+ * for a secret as written would miss it, so `hidden` holds the secrets in it that way. When one
+ * is part of the site, the site is not `whole` and the name is the host without the secret.
+ */
+function siteOnCard(toolName: string, args: Record<string, unknown>, secrets: string[]) {
+  if (!SITE_SENDING_TOOLS.has(toolName) || typeof args.url !== "string") return undefined;
+  const site = urlSite(args.url);
+  if (!site) return undefined;
+  const { hostname } = new URL(args.url);
+  const hidden = protectedValues(secrets)
+    .map((secret) => secret.toLowerCase())
+    .filter((secret) => hostname.includes(secret));
+  const host = redactSecrets(hostname, hidden);
+  const whole = !hidden.length || host.endsWith(`.${site}`);
+  return { name: whole ? site : host, whole, hidden };
 }
 
 /** A batch is named by the actions it runs; "…" stands for an entry that names none. */
@@ -484,10 +501,8 @@ function approvalQuestion(
     return say("shareScreen");
   }
   if (toolName === CONNECT_CREDENTIAL_PROXY) return say("connectKeys");
-  const fetchSite = webFetchSite(toolName, args);
-  if (fetchSite) {
-    return ask(toolName === "web_fetch" ? "fetch" : "paidRequest", fetchSite);
-  }
+  const site = siteOnCard(toolName, args, secrets);
+  if (site) return ask(toolName === "web_fetch" ? "fetch" : "paidRequest", site.name);
   const named = (name: string) => cardTitleText(nameInTitle(name, secrets));
   const deleted = deletion(toolName, args)?.name;
   if (deleted) return say("delete", named(deleted));

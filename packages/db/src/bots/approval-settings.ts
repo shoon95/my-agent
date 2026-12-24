@@ -8,6 +8,7 @@ import { readJsonColumn } from "../database/json-column.js";
 import { storedText } from "../database/text-sanitization.js";
 import { organizationPolicyForSpace } from "../spaces/organization-policy.js";
 import { lockSpaceSettings, settingsTarget } from "../spaces/space-settings.js";
+import { withoutEarlierConnections } from "./earlier-allowances.js";
 
 type Scope = { userId: string; spaceId: string };
 /** A write runs in a transaction: it locks the member's settings before picking a copy. */
@@ -20,6 +21,8 @@ type ConfirmationsClient = Pick<
   | "userActionApprovalRule"
   | "actionAutoReviewPreference"
   | "userActionAutoReviewPreference"
+  | "mcpServer"
+  | "connection"
 >;
 
 const BatchActions = z.array(z.union([z.string(), ScopedBatchAction]));
@@ -138,7 +141,7 @@ export async function listApprovalRules(
   // Account rules can also apply outside this organization. Keep the stored copy intact.
   if (!rows.some((rule) => rule.effect === "always_allow")) return rows;
   return (await organizationPolicyForSpace(prisma, scope.spaceId)).allowPermanentApprovals
-    ? rows
+    ? withoutEarlierConnections<(typeof rows)[number]>(prisma, scope, rows)
     : rows.filter((rule) => rule.effect !== "always_allow");
 }
 
@@ -210,7 +213,7 @@ export async function saveApprovalRule(
   await lockApprovalRule(tx, scope, target, rule);
   // One rule per match, whatever its effect or spelling. Compared here, not with Prisma's
   // insensitive mode: that is ILIKE, where "_" is a wildcard.
-  const replaced = (rows: Array<{ id: string; effect: string; matchValue: string }>) => {
+  const replaced = async (rows: Array<ApprovalRuleInput & { id: string; createdAt: Date }>) => {
     const matching = rows.filter(
       (row) => approvalRuleTargetKey(rule.matchKind, row.matchValue) === value,
     );
@@ -219,14 +222,27 @@ export async function saveApprovalRule(
         "CONFLICT",
         "Your approval settings ask about every site. Change that rule in settings to allow every site.",
       );
+    // An earlier connection's allowance is saved anew, so that it is for the one there now.
+    const current = await withoutEarlierConnections(tx, scope, matching);
     return matching
-      .filter((row) => row.effect !== rule.effect || row.matchValue !== rule.matchValue)
+      .filter(
+        (row) =>
+          row.effect !== rule.effect ||
+          row.matchValue !== rule.matchValue ||
+          !current.includes(row),
+      )
       .map((row) => row.id);
   };
-  const select = { id: true, effect: true, matchValue: true } as const;
+  const select = {
+    id: true,
+    effect: true,
+    matchKind: true,
+    matchValue: true,
+    createdAt: true,
+  } as const;
   if (account) {
     const where = { userId: scope.userId, matchKind: rule.matchKind };
-    const ids = replaced(await tx.userActionApprovalRule.findMany({ where, select }));
+    const ids = await replaced(await tx.userActionApprovalRule.findMany({ where, select }));
     await tx.userActionApprovalRule.deleteMany({ where: { id: { in: ids } } });
     const row = { userId: scope.userId, ...rule };
     return tx.userActionApprovalRule.upsert({
@@ -240,7 +256,7 @@ export async function saveApprovalRule(
     createdByUserId: scope.userId,
     matchKind: rule.matchKind,
   };
-  const ids = replaced(await tx.actionApprovalRule.findMany({ where, select }));
+  const ids = await replaced(await tx.actionApprovalRule.findMany({ where, select }));
   await tx.actionApprovalRule.deleteMany({ where: { id: { in: ids } } });
   const row = { spaceId: scope.spaceId, createdByUserId: scope.userId, ...rule };
   return tx.actionApprovalRule.upsert({

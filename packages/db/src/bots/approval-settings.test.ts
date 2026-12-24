@@ -1,6 +1,8 @@
 import { APPROVAL_RULES_CHANGED } from "@rakazo/contracts";
+import { appToolApprovalKey } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
+import { connectionIn, mcpServerIn } from "../spaces/organization-items.js";
 import {
   findAutoReviewPreference,
   listApprovalRules,
@@ -9,6 +11,7 @@ import {
   saveAutoReviewPreference,
   saveStandingApproval,
 } from "./approval-settings.js";
+import { accountToolName } from "./earlier-allowances.js";
 
 const scope = { userId: "user", spaceId: "space" };
 const rule = { effect: "always_allow", matchKind: "tool", matchValue: "send" };
@@ -37,6 +40,8 @@ function confirmationsClient({ overridden = false, restricted = false } = {}) {
       }),
     },
     spaceSettingOverride,
+    mcpServer: table(),
+    connection: table(),
     $queryRaw: vi.fn().mockResolvedValue([{ locked: 1 }]),
   } as unknown as PrismaClient;
   return { prisma, ...tables, spaceSettingOverride };
@@ -165,6 +170,113 @@ describe("approval rules", () => {
       where: { id: "rule-1", ...owner },
     });
     expect(client.userActionApprovalRule.findMany).not.toHaveBeenCalled();
+  });
+
+  it("leave out only an allowance older than the connection it would reach", async () => {
+    // Saved rules hold these names, so another way to make them would lose every one.
+    expect(accountToolName("GMAIL_SEND_EMAIL", "account-1")).toBe(
+      "GMAIL_SEND_EMAIL__c13462c0cbca92b4",
+    );
+    const client = confirmationsClient();
+    const at = (minute: number) => new Date(Date.UTC(2027, 0, 1, 0, minute));
+    const named = (matchValue: string, minute: number, effect = "always_allow") => ({
+      ...{ effect, matchKind: "tool", matchValue, createdAt: at(minute) },
+    });
+    vi.mocked(client.prisma.mcpServer.findMany).mockResolvedValue([
+      { slug: "calendar", createdAt: at(5) },
+      { slug: "Mail", createdAt: at(5) },
+    ] as never);
+    vi.mocked(client.prisma.connection.findMany).mockResolvedValue([
+      {
+        id: "new",
+        connectorId: "composio",
+        provider: "GMAIL",
+        status: "connected",
+        createdAt: at(5),
+      },
+      {
+        id: "old",
+        connectorId: "composio",
+        provider: "SLACK",
+        status: "connected",
+        createdAt: at(0),
+      },
+      {
+        id: "second",
+        connectorId: "composio",
+        provider: "SLACK",
+        status: "connected",
+        createdAt: at(5),
+      },
+      {
+        id: "expired",
+        connectorId: "composio",
+        provider: "NOTION",
+        status: "error",
+        createdAt: at(0),
+      },
+      {
+        id: "ours",
+        organizationId: "org",
+        connectorId: "composio",
+        provider: "GMAIL",
+        status: "connected",
+        createdAt: at(0),
+      },
+      {
+        id: "drive",
+        connectorId: "pipedream",
+        provider: "DRIVE",
+        status: "connected",
+        createdAt: at(5),
+      },
+    ] as never);
+    const long = `GMAIL_${"X".repeat(50)}`;
+    const ofApp = (connectorId: string, resourceId: string) =>
+      appToolApprovalKey({ connectionId: "any", connectorId, resourceId, toolName: "send" })!;
+    const kept = [
+      named("mcp__calendar__create", 6),
+      named("GMAIL_SEND_EMAIL", 6),
+      named(accountToolName("GMAIL_SEND_EMAIL", "new"), 6),
+      named("GMAIL_DELETE_EMAIL", 1, "require_approval"),
+      // Another account's own name, and an app's name while the account it was given to is there.
+      named(accountToolName("GMAIL_SEND_EMAIL", "gone"), 1),
+      named(accountToolName("SLACK_SEND", "old"), 1),
+      named(accountToolName("GMAIL_SEND_EMAIL", "ours"), 1),
+      named("SLACK_SEND", 1),
+      named(ofApp("composio", "SLACK"), 1),
+      named(ofApp("pipedream", "DRIVE"), 6),
+      named(ofApp("composio", "DRIVE"), 1),
+      named(ofApp("pipedream", "DRIVE"), 1, "deny"),
+      named("GMAILER_SEND", 1),
+      named("mcp__calendar__delete", 1, "require_approval"),
+      named("mcp__calendar__share", 1, "deny"),
+      // Another server's slug, one no server has now, and a tool that is no server's.
+      named("mcp__calendar-2__create", 1),
+      named("mcp__gone__create", 1),
+      named("web_fetch", 1),
+    ];
+    const earlier = [
+      named("mcp__calendar__create_event", 4),
+      named("mcp__calendar__update", 5),
+      named("MCP__mail__send", 4),
+      named("GMAIL_SEND_EMAIL", 4),
+      named(accountToolName("GMAIL_SEND_EMAIL", "new"), 5),
+      named(accountToolName(long, "new"), 4),
+      named(accountToolName("SLACK_SEND", "second"), 4),
+      named(ofApp("pipedream", "DRIVE"), 4),
+      // Nobody has signed in to it again yet, so it cannot stand for the account of the rule.
+      named("NOTION_CREATE", 1),
+    ];
+    client.userActionApprovalRule.findMany.mockResolvedValue([...earlier, ...kept]);
+    await expect(listApprovalRules(client.prisma, scope)).resolves.toEqual(kept);
+    // Another member's connection must not stand for one of theirs, even in a read as the system.
+    expect(client.prisma.mcpServer.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: mcpServerIn(scope) }),
+    );
+    expect(client.prisma.connection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ...connectionIn(scope), status: { not: "revoked" } } }),
+    );
   });
 
   it("act on the named copy whatever applies in the Space", async () => {

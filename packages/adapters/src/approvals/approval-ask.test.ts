@@ -976,6 +976,35 @@ describe("approval card arguments", () => {
     });
   });
 
+  // A URL's host is in small letters, whatever the secret in it looks like.
+  it.each([
+    ["web_fetch", "Fetch [redacted].github.io?"],
+    ["paid_request", "Request [redacted].github.io?"],
+  ])("hides a secret in the site of %s and offers no rule for that site", (tool, text) => {
+    const card = (url: string) => buildApprovalAskBlock("effect-1", tool, { url }, ["TeamKey42"]);
+    for (const url of ["https://teamkey42.github.io/a", "https://TeamKey42.github.io/a"]) {
+      const block = card(url);
+      expect(block).toMatchObject({ text, detail: "https://[redacted].github.io/a" });
+      expect(block).not.toHaveProperty("site");
+      expect(block).not.toHaveProperty("anySite");
+      expect(block).toMatchObject({ actions: [{ id: "allow" }, { id: "deny" }] });
+      expect(JSON.stringify(block).toLowerCase()).not.toContain("teamkey42");
+    }
+    // Only a part of this secret is in the site.
+    const url = "https://team.key42.github.io/a";
+    expect(buildApprovalAskBlock("effect-1", tool, { url }, ["Team.Key42"])).toMatchObject({
+      text,
+    });
+    // The site itself holds no secret here, so its name and the rule for it stay.
+    const block = card("https://teamkey42.example.test/a");
+    expect(block).toMatchObject({
+      detail: "https://[redacted].example.test/a",
+      site: "example.test",
+      actions: [{ id: "allow" }, { id: "always", label: "Always allow example.test" }, {}],
+    });
+    expect(JSON.stringify(block).toLowerCase()).not.toContain("teamkey42");
+  });
+
   it("redacts a secret in a tool name or argument key before rewording it", () => {
     const secret = "SECRET_TOKEN";
     const block = buildApprovalAskBlock("effect-1", `mcp__x__${secret}`, { [secret]: "value" }, [

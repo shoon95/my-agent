@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type {
   AdapterContext,
   ConnectedConnector,
@@ -6,6 +6,7 @@ import type {
   ConnectorRoute,
   ConnectorTool,
 } from "@rakazo/adapter-kit";
+import { accountToolName } from "@rakazo/db";
 
 /** Older saved watches can use an action name only when it identifies one account. */
 export function resolveAccountToolCall(call: ConnectorCall, tools: ConnectorTool[]) {
@@ -41,20 +42,12 @@ export function scopeConnectorTools(
   tools: ConnectorTool[],
   connection: ConnectedConnector,
 ): ConnectorTool[] {
-  return tools.map((tool) => {
-    const suffix = createHash("sha256")
-      .update(JSON.stringify([connection.id, tool.name]))
-      .digest("hex")
-      .slice(0, 16);
-    return {
-      ...tool,
-      // Keep the full action name for approval classification. Long names put the
-      // account hash first so runtime name truncation cannot erase the account.
-      name: tool.name.length <= 46 ? `${tool.name}__${suffix}` : `account_${suffix}__${tool.name}`,
-      description: `${tool.description}\nConnected account: ${JSON.stringify(connection.displayName)} (${connection.id})`,
-      route: connectorAccountRoute(tool, connection),
-    };
-  });
+  return tools.map((tool) => ({
+    ...tool,
+    name: accountToolName(tool.name, connection.id),
+    description: `${tool.description}\nConnected account: ${JSON.stringify(connection.displayName)} (${connection.id})`,
+    route: connectorAccountRoute(tool, connection),
+  }));
 }
 
 /**

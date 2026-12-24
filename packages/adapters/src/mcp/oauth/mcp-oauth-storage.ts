@@ -40,7 +40,11 @@ export async function snapshotMaterial(
   return { server, secret };
 }
 
-/** Swap in `stored` if the snapshot is still current. The caller holds the credential lock. */
+/**
+ * Swap in `stored` if the snapshot is still current. The caller holds the credential lock.
+ * `incrementRevision` is a disconnect. The next sign-in can be another account, so the server
+ * counts as made anew: what was always allowed on the last account must not reach that one.
+ */
 export async function commitMaterial(
   tx: Prisma.TransactionClient,
   serverId: string,
@@ -83,7 +87,7 @@ export async function commitMaterial(
     where: { id: serverId },
     data: {
       secretId: stored?.id ?? null,
-      ...(incrementRevision ? { revision: { increment: 1 } } : {}),
+      ...(incrementRevision ? { revision: { increment: 1 }, createdAt: new Date() } : {}),
     },
   });
   if (server.secretId && server.secretId !== stored?.id)

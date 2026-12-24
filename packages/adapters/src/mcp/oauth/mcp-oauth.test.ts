@@ -4424,7 +4424,7 @@ describe("MCP OAuth", () => {
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
     expect(tx.mcpServer.update).toHaveBeenCalledWith({
       where: { id: "server-1" },
-      data: { secretId: "secret-next", revision: { increment: 1 } },
+      data: { secretId: "secret-next", revision: { increment: 1 }, createdAt: expect.any(Date) },
     });
     expect(tx.secret.deleteMany).toHaveBeenCalledWith({ where: { id: "secret-current" } });
   });

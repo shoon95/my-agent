@@ -100,6 +100,12 @@ export function appToolApprovalKey(route?: {
   );
 }
 
+/** Whether a saved rule is for a tool of this app, whichever of its accounts runs it. */
+export function isAppToolRule(matchValue: string, connectorId: string, app: string): boolean {
+  const tools = `${APP_TOOL_RULE_PREFIX}${JSON.stringify([connectorId, app]).slice(0, -1)},`;
+  return matchValue.toLowerCase().startsWith(tools.toLowerCase());
+}
+
 export function connectorToolApprovalIdentity(
   name: string,
   route?: Parameters<typeof appToolApprovalKey>[0],
