@@ -630,14 +630,17 @@ describe.skipIf(!enabled)("organization app connections (PostgreSQL)", () => {
       });
 
     const removed = await signedOut("Left signed out");
-    const notSetUp = client("owner", main, undefined, new ConnectorRegistry([]));
-    await expect(notSetUp.revoke(removed)).rejects.toThrow("not configured");
-    expect(await status(removed)).toBe("connected");
     await owner.revoke(removed);
     expect(await status(removed)).toBe("revoked");
     expect(connector.revoke).toHaveBeenCalledWith("old-account", expect.anything());
 
     const kept = await signedOut("Signed in again");
+    // Two rows of one account, which a removal would otherwise finish without its provider.
+    const twin = await signedOut("Same account");
+    const notSetUp = client("owner", main, undefined, new ConnectorRegistry([]));
+    await expect(notSetUp.revoke(twin)).rejects.toThrow("not configured");
+    expect(await status(twin)).toBe("connected");
+    await owner.revoke(twin);
     vi.mocked(connector.begin).mockResolvedValueOnce({
       authorizationUrl: null,
       state: "new-account",

@@ -602,15 +602,16 @@ export async function revokeConnection(
       if (organizationId && input.ifSignedOut && row.status !== "error") {
         // Someone is signing in to it.
         if (row.status !== "connected") return {};
-        // With no provider set up to ask, the removal goes on and fails below, saying so.
-        if (prepared?.provider) {
-          const signal = AbortSignal.timeout(MIN_REVOKE_CALL_MS);
-          const isSignedOut = await loadOrganizationReconnectCheck(
-            prepared.provider,
-            connectionContext(owner, "connections.revoke", signal),
-          );
-          if (!isSignedOut(row)) return {};
+        const provider = prepared?.provider;
+        if (!provider) {
+          throw new ClientError("BAD_REQUEST", `Connector ${row.connectorId} is not configured`);
         }
+        const signal = AbortSignal.timeout(MIN_REVOKE_CALL_MS);
+        const isSignedOut = await loadOrganizationReconnectCheck(
+          provider,
+          connectionContext(owner, "connections.revoke", signal),
+        );
+        if (!isSignedOut(row)) return {};
       }
 
       // Advisory lock covers inserts as well as existing rows. SELECT FOR UPDATE
