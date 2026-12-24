@@ -351,6 +351,12 @@ it("keeps device tools out of other chats and defers their schemas", () => {
     "start_phone_timer",
     "open_phone_clock",
   ]);
+  const place = ["location", "contacts"];
+  const phoneData = selectBuiltinToolsForRun({ ...options, deviceApps: place });
+  const offered = phoneData.filter((t) => names.includes(t.name));
+  expect(offered.map((t) => t.name).sort()).toEqual(["get_current_location", "search_contacts"]);
+  // The same tools answer from either device.
+  for (const { description } of offered) expect(description).toMatch(/phone or Mac/);
 });
 
 it("lets a bot ask for a shared time only in a chat turn its owner wrote", () => {

@@ -110,7 +110,7 @@ function open(sideThreadId: string, temporaryUntil: string | null, text = "Hello
 }
 
 /** 판을 연다. `temporaryUntil`은 본 대화의 줄이 알려 준 것이다. */
-function show(sideThreadId: string, temporaryUntil?: string, at = home) {
+function show(sideThreadId: string, temporaryUntil?: string, at = home, more?: object) {
   const { rpc } = at;
   const none = () => {};
   const props = {
@@ -146,6 +146,7 @@ function show(sideThreadId: string, temporaryUntil?: string, at = home) {
       memberName: none,
     },
     transcriptProps: { rpc, voiceReady: true, onSpeak: none, peerBot: () => undefined },
+    ...more,
   } as unknown as ComponentProps<typeof SideChatPanel>;
   return act(async () => {
     root.render(
@@ -472,6 +473,25 @@ describe("끝난 임시 대화에 쓰다 만 글", () => {
 });
 
 const NO_FILES = "Files can't be added to a temporary chat.";
+
+it("방금 연 대화는 입력칸에서 시작하고, 그 뒤로는 초점을 옮기지 않는다", async () => {
+  const focusInput = { current: { id: "side-39" } };
+  await temporary("side-40");
+  await show("side-40", undefined, home, { focusInput });
+  expect(document.activeElement).toBe(document.body);
+  // 아직 빈 대화를 다시 열면 서버가 같은 것을 주므로, 판이 이미 보고 있을 수도 있다.
+  focusInput.current = { id: "side-40" };
+  await show("side-40", undefined, home, { focusInput });
+  expect(document.activeElement).toBe(field());
+  expect(focusInput.current).toBeNull();
+  // 끝난 대화였으면 그 글에서 시작한다.
+  const elsewhere = document.body.appendChild(document.createElement("button"));
+  elsewhere.focus();
+  focusInput.current = { id: "side-41" };
+  await show("side-41", UNTIL, home, { focusInput });
+  expect(document.activeElement!.textContent).toBe(GONE);
+  elsewhere.remove();
+});
 
 describe("말이 다른 곳으로 나가는 단추", () => {
   const menu = async () => {

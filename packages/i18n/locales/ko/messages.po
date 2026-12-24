@@ -1107,8 +1107,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1311,7 +1311,7 @@ msgstr "이것저것 모두"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "문자를 주고받듯 짧은 메시지 몇 개로 답장하고, 작업 과정은 채팅에 표시하지 않는 봇 설정"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "지금은 볼 수 없는 봇"
 
@@ -12933,6 +12933,7 @@ msgstr "나만"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "열기"
@@ -13250,8 +13251,8 @@ msgid "Original"
 msgstr "오리지널"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "원본 메시지를 사용할 수 없습니다"
 
@@ -17801,7 +17802,6 @@ msgid "Template"
 msgstr "템플릿"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "임시 대화"
@@ -20307,7 +20307,7 @@ msgstr "최대 {MAX_SIGNED_IN_ACCOUNTS}개 계정에 로그인된 상태를 유�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "보유한 크레딧으로 Rakazo를 체험할 수 있습니다. 크레딧을 모두 사용하면 자체 AI를 연결하거나 크레딧을 추가로 구매하세요."
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "임시 대화를 더 열 수 없어요. 열어 둔 것을 지운 뒤 다시 열어 주세요."
 

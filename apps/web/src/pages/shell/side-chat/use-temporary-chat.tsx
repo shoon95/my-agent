@@ -20,6 +20,7 @@ import {
 import { useSave } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
 import type { ArmedQuote } from "../composer/use-composer-actions";
+import type { Deletion } from "./ended-temporary-chats";
 import {
   checkTemporaryChat,
   deleteTemporaryChat,
@@ -28,6 +29,41 @@ import {
 
 /** `here`: 이 판에서 지웠다. */
 type TemporaryChatEnd = { here: boolean };
+
+/**
+ * 웹에서 임시 대화를 지우는 하나뿐인 길. 늘 무엇이 남는지 먼저 알리고, "삭제"를 눌러야 지운다.
+ * `onDeleted`는 다른 곳에서 먼저 지운 대화였으면 거짓을 받는다.
+ */
+export function useDeleteTemporaryChat(rpc: Deletion["rpc"], onDeleted: (here: boolean) => void) {
+  const { t } = useLingui();
+  const [asked, setAsked] = useState<{ title: string; target: Deletion["target"] }>();
+  const { run, pending } = useSave({
+    save: (target: Deletion["target"]) =>
+      deleteTemporaryChat({ rpc, target }).catch((error) => {
+        // 판을 떠난 뒤에도 알린다. 모르면 지워진 줄 안다.
+        toast.error(t`Could not remove`, { description: errorText(error) });
+        throw error;
+      }),
+    onSaved: (here) => {
+      setAsked(undefined);
+      onDeleted(here);
+    },
+  });
+  return {
+    ask: (title: string, target: Deletion["target"]) => setAsked({ title, target }),
+    pending,
+    dialog: asked ? (
+      <ConfirmDialog
+        title={asked.title}
+        description={temporaryChatDeletionNotice()}
+        confirmLabel={t`Delete`}
+        busy={pending}
+        onCancel={() => setAsked(undefined)}
+        onConfirm={() => run(asked.target)}
+      />
+    ) : null,
+  };
+}
 
 /** 곁가지 판이 임시 대화일 때 보이는 것. 보통 곁가지에는 아무것도 주지 않는다. */
 export function useTemporaryChat({
@@ -47,9 +83,7 @@ export function useTemporaryChat({
   onClose: () => void;
   onDeleted: () => void;
 }) {
-  const { t } = useLingui();
   const { botId, sideThreadId } = target;
-  const [asking, setAsking] = useState(false);
   const [end, setEnd] = useState<TemporaryChatEnd>();
   const draftKey = chatThreadKey(`bot:${botId}`, sideThreadId);
   /** 보내지 못하고 남아 돌려주는 글. 인용한 봇의 말은 사람이 쓴 글이 아니라 뺀다. */
@@ -70,25 +104,17 @@ export function useTemporaryChat({
   // 시계가 빨라 아직 끝나지 않았으면, 서버가 지울 때 소식이 온다.
   const left = useMemo(() => (until ? Math.max(0, Date.parse(until) - Date.now()) : null), [until]);
   useTimeout(() => void checkTemporaryChat(sideThreadId), left);
-  const deletion = useSave({
-    save: () =>
-      deleteTemporaryChat({ rpc, target }).catch((error) => {
-        // 판을 떠난 뒤에도 알린다. 모르면 지워진 줄 안다.
-        toast.error(t`Could not remove`, { description: errorText(error) });
-        throw error;
-      }),
-    onSaved: (here) => {
-      if (!here) return;
-      onDeleted();
-      if (unsent()) return setEnd({ here });
-      toast.success(endedChatText(here));
-      onClose();
-    },
+  const deletion = useDeleteTemporaryChat(rpc, (here) => {
+    if (!here) return;
+    onDeleted();
+    if (unsent()) return setEnd({ here });
+    toast.success(endedChatText(here));
+    onClose();
   });
   // 지우는 동안 온 소식으로 "더는 볼 수 없다"고 했다가 "지웠다"로 바꾸지 않는다.
   const ended = deletion.pending ? undefined : end;
   if (!temporary) return {};
-  const ask = () => setAsking(true);
+  const ask = () => deletion.ask(temporaryChatTitle(), target);
   return {
     ended: ended && <EndedTemporaryChat {...ended} text={unsent()} />,
     remove: !ended && (
@@ -96,16 +122,7 @@ export function useTemporaryChat({
         <Button variant="destructive-ghost" size="sm" onClick={ask}>
           <Trans>Delete</Trans>
         </Button>
-        {asking ? (
-          <ConfirmDialog
-            title={temporaryChatTitle()}
-            description={temporaryChatDeletionNotice()}
-            confirmLabel={t`Delete`}
-            busy={deletion.pending}
-            onCancel={() => setAsking(false)}
-            onConfirm={() => deletion.run()}
-          />
-        ) : null}
+        {deletion.dialog}
       </>
     ),
     notice: <TemporaryChatNotice onClick={ask} />,

@@ -13,6 +13,7 @@ import { approvalPath } from "../approvals/approval-target";
 import type { useTranscriptView } from "../chat/use-transcript-view";
 import { rightPanelStorageKey } from "../right-panel-state";
 import type { RightPanel } from "../use-right-panel";
+import { useTemporaryChatStart } from "./use-temporary-chat-start";
 
 type SideChatSelection = {
   threadId: string;
@@ -30,13 +31,16 @@ export function useSideChats(
   navigate: NavigateFunction,
 ) {
   const { t, i18n } = useLingui();
-  const { botId, threadId } = view.activeSnapshot?.groupId ? {} : (view.activeSnapshot ?? {});
+  // 그룹에는 봇이 없고, 아직 읽지 못한 대화에는 둘 다 없다.
+  const threadId = view.activeSnapshot?.threadId;
+  const botId = (!view.activeSnapshot?.groupId && view.activeSnapshot?.botId) || undefined;
   const messageId = view.transcript.messages.findLast(isDurableMessage)?.id;
   const [selection, select] = useState<SideChatSelection>();
+  const queries = spaceQueries(userId ?? null, spaceId);
   const { data: receipts, refetch } = useQuery({
     // `sideChats` 소식이 갱신하는 이름. 같은 봇이라도 본 대화가 바뀌면 다른 목록이다.
     queryKey: [
-      ...spaceQueries(userId ?? null, spaceId).threads.sideChats.queryKey({
+      ...queries.threads.sideChats.queryKey({
         input: { botId: botId!, temporary: true },
       }),
       threadId,
@@ -79,14 +83,26 @@ export function useSideChats(
     return links;
   }, [threadId, botId, receipts, show, i18n.locale]);
   /** 대화를 열고, 곁가지에서 온 것이면 그 옆에 곁가지도 연다. */
-  const openBeside = (path: string, botId: string, sideThreadId: string | undefined) => {
+  const openBeside = (path: string, botId: string, sideThreadId?: string, until?: string) => {
     const open = () => navigate(path);
     const mainThreadId = bots.find(({ id }) => id === botId)?.threadId;
     if (!userId || !spaceId || !sideThreadId || !mainThreadId) return open();
-    select({ threadId: mainThreadId, sideThreadId });
+    select({ threadId: mainThreadId, sideThreadId, temporaryUntil: until });
     openPanelInChat(rightPanelStorageKey(userId, spaceId, "bot", botId), "side-chat", open);
   };
+  const temporaryChat = useTemporaryChatStart({
+    rpc,
+    queries,
+    spaceId,
+    main: { botId, threadId, messageId },
+    botName: (bot) => bots.find(({ id }) => id === bot)?.name,
+    show: ({ id: sideThreadId, botId: bot, temporaryUntil }) => {
+      if (threadId && bot === botId) return show({ threadId, sideThreadId, temporaryUntil });
+      openBeside(`/app/${bot}`, bot, sideThreadId, temporaryUntil);
+    },
+  });
   return {
+    temporaryChat,
     /** Opens the chat an approval waits in, with its side chat beside it. */
     openApproval(item: PendingApproval) {
       if (!userId || !spaceId) return;
@@ -114,6 +130,7 @@ export function useSideChats(
             ...options,
             sideThreadId: selection.sideThreadId,
             temporaryUntil: selection.temporaryUntil,
+            focusInput: temporaryChat.focusInput,
             onSaved: refetch,
           }
         : undefined,

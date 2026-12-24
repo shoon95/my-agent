@@ -9,7 +9,6 @@ import type {
 import {
   CalendarResponse,
   CalendarResults,
-  ClockOperation,
   calendarOperationSource,
   isCalendarOperation,
   MAC_DEVICE_PREFIX,
@@ -44,7 +43,7 @@ type Device = Session & { deviceDigest: string };
 type Sender = { nativeCalendarDeviceDigest: string | null; nativeDeviceApps: string[] };
 
 const MAC_APPS: NativeDeviceApp[] = ["notes", "messages", "contacts", "mail", "location"];
-const PHONE_APPS = ["clock"];
+const PHONE_APPS = ["clock", "location", "contacts"];
 
 /** The apps beyond the calendar that the device a message came from can answer for. */
 const senderApps = ({ nativeCalendarDeviceDigest, nativeDeviceApps }: Sender): string[] =>
@@ -83,9 +82,9 @@ export function nativeCalendarScope({ spaceId, userId, sessionId }: Session) {
 
 /**
  * One-to-one chats in a shared Space are readable by other members. From a follow-up or a member's
- * chat, a Mac may be asked for anything, and a phone only for its clock.
+ * chat, a Mac may be asked for anything, and a phone only for one of `apps` that its message named.
  */
-function privateDeviceRun(userId: string, clock: boolean): Prisma.RunWhereInput {
+function privateDeviceRun(userId: string, apps: string[]): Prisma.RunWhereInput {
   return {
     ...ownPrivateRun(userId),
     OR: [
@@ -97,7 +96,7 @@ function privateDeviceRun(userId: string, clock: boolean): Prisma.RunWhereInput 
           authorUserId: userId,
           OR: [
             { nativeCalendarDeviceDigest: { startsWith: MAC_DEVICE_PREFIX } },
-            ...(clock ? [{ nativeDeviceApps: { has: "clock" } }] : []),
+            { nativeDeviceApps: { hasSome: apps } },
           ],
         },
       },
@@ -141,20 +140,27 @@ export async function deviceAppsAvailable(
   const apps = sender ? senderApps(sender) : [];
   if (!apps.length) return [];
   const own = await store.run.findFirst({
-    where: { id: run.id, ...privateDeviceRun(run.userId, apps.includes("clock")) },
+    where: { id: run.id, ...privateDeviceRun(run.userId, apps) },
     select: { id: true },
   });
   return own ? apps : [];
 }
 
 /** Read from the row, since the operation is encrypted where a query would look. */
-const asksClock = ({ operation }: NativeCalendarRequest) =>
-  ClockOperation.safeParse(operation).success;
+function askedApps({ operation }: NativeCalendarRequest): string[] {
+  const parsed = NativeDeviceOperation.safeParse(operation);
+  return parsed.success ? beyondCalendar(parsed.data) : [];
+}
 
-function originatingRun(session: Device, clock: boolean, threadId?: string): Prisma.RunWhereInput {
+function beyondCalendar(operation: Operation): string[] {
+  const app = nativeDeviceApp(operation);
+  return app ? [app] : [];
+}
+
+function originatingRun(session: Device, apps: string[], threadId?: string): Prisma.RunWhereInput {
   const { sessionId, userId, deviceDigest } = session;
   return {
-    ...privateDeviceRun(userId, clock),
+    ...privateDeviceRun(userId, apps),
     sourceMessage: {
       threadId,
       role: "user",
@@ -166,10 +172,10 @@ function originatingRun(session: Device, clock: boolean, threadId?: string): Pri
 }
 
 // A follow-up from another device blocks new actions and reads, but cannot undo a claimed write.
-function ownSource(session: Device, clock: boolean, threadId?: string): Prisma.RunWhereInput {
+function ownSource(session: Device, apps: string[], threadId?: string): Prisma.RunWhereInput {
   const { sessionId, deviceDigest } = session;
   return {
-    ...originatingRun(session, clock, threadId),
+    ...originatingRun(session, apps, threadId),
     steeringMessages: {
       none: {
         message: {
@@ -188,7 +194,7 @@ function ownSource(session: Device, clock: boolean, threadId?: string): Prisma.R
 function requestWhere(
   session: Device,
   request: RequestId,
-  clock: boolean,
+  apps: string[],
   source = ownSource,
 ): Prisma.NativeCalendarRequestWhereInput {
   return {
@@ -196,7 +202,7 @@ function requestWhere(
     id: request.id,
     runId: request.runId,
     expiresAt: { gt: new Date() },
-    run: { ...source(session, clock, request.threadId), threadId: request.threadId },
+    run: { ...source(session, apps, request.threadId), threadId: request.threadId },
   };
 }
 
@@ -228,19 +234,19 @@ export async function pendingNativeCalendar(store: Store, session: Device, botId
       ...session,
       status: "pending",
       expiresAt: { gt: new Date() },
-      run: { ...ownSource(session, true), botId },
+      run: { ...ownSource(session, PHONE_APPS), botId },
     },
     include: { run: { select: { threadId: true } } },
     orderBy: { expiresAt: "asc" },
     take: 8,
   });
   if (!rows.length) return [];
-  const beyondClock = await store.run.findMany({
-    where: { id: { in: rows.map(({ runId }) => runId) }, ...ownSource(session, false) },
+  const mayAskCalendar = await store.run.findMany({
+    where: { id: { in: rows.map(({ runId }) => runId) }, ...ownSource(session, []) },
     select: { id: true },
   });
   return rows.flatMap((row) => {
-    if (!asksClock(row) && !beyondClock.some(({ id }) => id === row.runId)) return [];
+    if (!askedApps(row).length && !mayAskCalendar.some(({ id }) => id === row.runId)) return [];
     try {
       return [requestDto(row, row.run.threadId)];
     } catch (error) {
@@ -255,12 +261,12 @@ export async function claimNativeCalendar(store: Store, session: Device, request
   const { id, attemptId } = request;
   const row = await store.nativeCalendarRequest.findFirst({ where: { ...session, id } });
   if (!row) return null;
-  const clock = asksClock(row);
+  const apps = askedApps(row);
   if (row.status === "pending") {
     const payload = requestDto(row, request.threadId);
     const expiresAt = new Date(Date.now() + NATIVE_DEVICE_START_WINDOW_MS + COMPLETION_MS);
     const claimed = await store.nativeCalendarRequest.updateMany({
-      where: { ...requestWhere(session, request, clock), status: "pending" },
+      where: { ...requestWhere(session, request, apps), status: "pending" },
       // The encrypted result slot holds the attempt until its terminal receipt replaces it.
       data: { status: "claimed", ...(attemptId && { result: { attemptId }, expiresAt }) },
     });
@@ -272,7 +278,7 @@ export async function claimNativeCalendar(store: Store, session: Device, request
   }
   if (!attemptId) return null;
   const existing = await store.nativeCalendarRequest.findFirst({
-    where: { ...requestWhere(session, request, clock), status: "claimed" },
+    where: { ...requestWhere(session, request, apps), status: "claimed" },
   });
   if (!existing || !sameAttempt(existing, attemptId)) return null;
   const remainingMs = existing.expiresAt.getTime() - Date.now() - COMPLETION_MS;
@@ -301,8 +307,8 @@ export async function finishNativeCalendar(
     where: { ...session, id, status: "claimed" },
   });
   if (!row || !sameAttempt(row, attemptId)) return false;
-  const clock = asksClock(row);
-  const where = { ...requestWhere(session, request, clock, originatingRun), status: "claimed" };
+  const apps = askedApps(row);
+  const where = { ...requestWhere(session, request, apps, originatingRun), status: "claimed" };
   const operation = requestDto(row, request.threadId).operation;
   const write = NATIVE_DEVICE_WRITES.has(operation.action);
   let accepted = true;
@@ -322,7 +328,7 @@ export async function finishNativeCalendar(
         sealed = sealTo(row.id, JSON.stringify(response));
     }
   }
-  const claimed = write ? where : { ...requestWhere(session, request, clock), status: "claimed" };
+  const claimed = write ? where : { ...requestWhere(session, request, apps), status: "claimed" };
   const updated = await deps.prisma.nativeCalendarRequest.updateMany({
     // Each claim sets its own deadline, so a late answer never settles a newer attempt.
     where: { ...claimed, expiresAt: { gt: new Date(), equals: row.expiresAt } },
@@ -431,11 +437,11 @@ export async function requestNativeCalendar(
   if (isCalendarOperation(operation) && calendarOperationSource(operation) !== "device")
     return { status: "unavailable" };
   const { id: runId, userId, spaceId, threadId } = run;
-  const app = nativeDeviceApp(operation);
-  const clock = app === "clock";
+  const apps = beyondCalendar(operation);
+  const clock = apps.includes("clock");
   const owner = await prisma.run.findFirst({
     where: {
-      ...privateDeviceRun(userId, clock),
+      ...privateDeviceRun(userId, apps),
       id: runId,
       spaceId,
       threadId,
@@ -459,7 +465,7 @@ export async function requestNativeCalendar(
   const sender = owner?.sourceMessage;
   const sessionId = sender?.nativeCalendarSessionId;
   const deviceDigest = sender?.nativeCalendarDeviceDigest;
-  if (app && !(sender && senderApps(sender).includes(app)))
+  if (!apps.every((app) => sender && senderApps(sender).includes(app)))
     return { status: clock ? "unavailable" : "unsupported" };
   if (!sessionId || !deviceDigest || !events.publishSpaceChange || !events.followSpaceChanges)
     return { status: "unavailable" };
@@ -482,7 +488,7 @@ export async function requestNativeCalendar(
     await assertRunCanWriteHistory(tx, runId, { lease });
     if (
       !(await tx.run.findFirst({
-        where: { ...ownSource(session, clock, threadId), id: runId },
+        where: { ...ownSource(session, apps, threadId), id: runId },
         select: { id: true },
       }))
     )
@@ -624,7 +630,7 @@ export async function nativeWriteReceipt(
       id: run.id,
       spaceId: run.spaceId,
       threadId: run.threadId,
-      ...originatingRun(row, clock, run.threadId),
+      ...originatingRun(row, clock ? ["clock"] : [], run.threadId),
     },
     select: { id: true },
   });

@@ -9,11 +9,14 @@ type TemporaryChat = {
   rpc: Pick<RpcClient, "threads">;
   target: { botId: string; sideThreadId: string };
 };
-type OpenedChat = TemporaryChat & {
+type OpenedChat = Pick<TemporaryChat, "rpc"> & {
+  /** 이제 볼 수 없는 봇의 대화면 `botId`가 없다. */
+  target: { botId: string | null; sideThreadId: string };
   /** 보고 있는 판에 끝났다고 알린다. 판을 닫으면 없다. */
   onEnded?: () => void;
   ended?: boolean;
 };
+export type Deletion = Pick<OpenedChat, "rpc" | "target">;
 
 /** 이 탭에서 연 임시 대화. 판을 닫아도 쓰다 만 글은 탭에 남으므로, 끝났는지는 판 밖에서 본다. */
 const opened = new Map<string, OpenedChat>();
@@ -23,7 +26,7 @@ const opened = new Map<string, OpenedChat>();
  * 오지 않으면 닫을 수 없는 확인 창에 갇힌다.
  */
 const ANSWER_MS = 10_000;
-const answerTime = () => ({ signal: AbortSignal.timeout(ANSWER_MS) });
+export const answerTime = () => ({ signal: AbortSignal.timeout(ANSWER_MS) });
 
 const check = createRefreshCoalescer(() => {
   const spaces = new Set([...opened.values()].map(({ rpc }) => rpc));
@@ -53,9 +56,10 @@ export async function checkTemporaryChat(sideThreadId: string): Promise<void> {
  * 임시 대화를 지운다. 여기서 지웠으면 참, 이미 끝난 대화였으면 거짓이다. 그 밖에는 던진다. 대화가
  * 남았는데 지워진 것으로 보이면 안 된다.
  */
-export async function deleteTemporaryChat({ rpc, target }: TemporaryChat): Promise<boolean> {
+export async function deleteTemporaryChat({ rpc, target }: Deletion): Promise<boolean> {
   const { sideThreadId } = target;
-  const chat = opened.get(sideThreadId);
+  // 상한일 때의 목록에서 고른 대화는 이 탭에서 연 적이 없을 수 있다.
+  const chat: OpenedChat = opened.get(sideThreadId) ?? { rpc, target };
   try {
     const answer = await rpc.threads.closeTemporaryChat({ sideThreadId }, answerTime());
     // 프록시의 로그인 화면은 200으로 와서 실패로 보이지 않지만 지운 것도 아니다.
@@ -63,9 +67,11 @@ export async function deleteTemporaryChat({ rpc, target }: TemporaryChat): Promi
     return true;
   } catch (error) {
     // 확인은 여러 번 물어 오래 걸릴 수 있다. 늦게 끝난 것을 알면 판에 알린다.
-    if (errorCode(error) === "NOT_FOUND")
+    if (errorCode(error) === "NOT_FOUND") {
+      if (!opened.has(sideThreadId)) opened.set(sideThreadId, chat);
       await settleWithTimeout(checkTemporaryChat(sideThreadId), ANSWER_MS);
-    if (chat?.ended) return false;
+    }
+    if (chat.ended) return false;
     throw error;
   }
 }
@@ -98,8 +104,8 @@ async function findEnded(rpc: TemporaryChat["rpc"]) {
 }
 
 function forget(chat: OpenedChat) {
-  const { sideThreadId } = chat.target;
+  const { botId, sideThreadId } = chat.target;
   if (opened.get(sideThreadId) !== chat) return;
   opened.delete(sideThreadId);
-  forgetUnsavedDrafts(chat.target);
+  if (botId) forgetUnsavedDrafts({ botId, sideThreadId });
 }

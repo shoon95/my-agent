@@ -10,20 +10,18 @@ import type { SlashActionId } from "@rakazo/core";
 import { chatThreadKey, messageAuthorName, shownBotThreadId, sideChatQuestion } from "@rakazo/core";
 import { toast } from "@rakazo/ui-web";
 import type { ComponentProps, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { forwardComposerOffers, keepDraftInTab } from "../../../lib/composer/composer-draft";
 import { isFilePaste } from "../../../lib/composer/pending-attachments";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
+import { TemporaryChatStartContext } from "../side-chat/use-temporary-chat-start";
 import { Composer } from "./composer";
 import { ComposerModelPicker } from "./composer-model-picker";
 import type { useComposerActions } from "./use-composer-actions";
 
 type ComposerProps = ComponentProps<typeof Composer>;
-
-/** The side chat reads one bot's chat; a group has no single bot to ask yet. */
-const GROUP_HIDDEN_SLASH_ACTIONS: readonly SlashActionId[] = ["side-chat"];
 
 /** The open chat's composer, under the transcript, with the teaching notice above it. */
 export function ChatComposerArea({
@@ -103,6 +101,11 @@ export function ChatComposerArea({
   const temporary = Boolean(activeSnapshot?.temporaryUntil);
   if (temporary) keepDraftInTab(draftKey);
   const [refusedFile, setRefusedFile] = useState(false);
+  const temporaryChat = useContext(TemporaryChatStartContext)?.offer;
+  // The side chat reads one bot's chat; a group has no single bot to ask yet.
+  const hiddenSlashActions: SlashActionId[] = [];
+  if (!startSideChat) hiddenSlashActions.push("side-chat");
+  if (!temporaryChat) hiddenSlashActions.push("temporary-chat");
   const acceptsOffers = !point && !composer.sideThreadId;
   useEffect(
     () => (acceptsOffers ? forwardComposerOffers(chatKey, draftKey) : undefined),
@@ -216,10 +219,14 @@ export function ChatComposerArea({
         mentionTargets={mentionTargets}
         agentSkills={agentSkills}
         onSlashOpen={onSlashOpen}
-        hiddenSlashActions={!startSideChat ? GROUP_HIDDEN_SLASH_ACTIONS : undefined}
+        hiddenSlashActions={hiddenSlashActions}
         onSlashAction={(action) => {
           if (action === "side-chat") {
             void startSideChat?.("");
+            return;
+          }
+          if (action === "temporary-chat") {
+            temporaryChat?.start();
             return;
           }
           if (action === "chat-settings") {
