@@ -7,13 +7,13 @@ import type { CardPhrase } from "@rakazo/core";
 import { joinWords, localTimezone, row, say, separateAskAnswers } from "@rakazo/core";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
-import { router, useIsFocused } from "expo-router";
+import { router, useIsFocused, usePreventRemove } from "expo-router";
 import type { ComponentProps, FormEvent, ReactNode, Ref } from "react";
 import { act, createContext } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { AlertButton, Modal, SectionListProps } from "react-native";
-import { Alert, BackHandler, Linking, Platform } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type * as Api from "../../lib/api/api";
 import type { MobileMessage } from "../../lib/api/mobile-types";
@@ -106,7 +106,6 @@ vi.mock("react-native", async () => {
   return {
     ActivityIndicator: () => createElement("span", { role: "progressbar" }),
     Alert: { alert: vi.fn() },
-    BackHandler: { addEventListener: vi.fn(() => ({ remove() {} })) },
     Modal: ({ children, visible, onRequestClose }: ComponentProps<typeof Modal>) =>
       visible ? createElement("dialog", { onCancel: onRequestClose }, children) : null,
     Keyboard: { dismiss() {} },
@@ -2496,12 +2495,24 @@ describe("answering approvals together", () => {
     expect([words(), held()]).toEqual([usual, true]);
     await wait(900);
     expect(held()).toBe(false);
+  });
 
+  it("ends the picking on the way back, and lets anything else leave the screen", () => {
+    const repeat = vi.fn();
+    const leave = (type: string) => {
+      const [held, onLeave] = vi.mocked(usePreventRemove).mock.lastCall!;
+      if (held) act(() => onLeave?.({ data: { action: { type } }, repeat } as never));
+      return held;
+    };
+    expect(leave("GO_BACK")).toBe(false);
+    for (const back of ["GO_BACK", "POP"]) {
+      pressHeader();
+      expect([leave(back), boxes().length]).toEqual([true, 0]);
+    }
+    expect(repeat).not.toHaveBeenCalled();
     pressHeader();
-    act(() =>
-      expect(vi.mocked(BackHandler.addEventListener).mock.lastCall![1]({} as never)).toBe(true),
-    );
-    expect(boxes()).toHaveLength(0);
+    leave("RESET");
+    expect(repeat).toHaveBeenCalledOnce();
   });
 
   it("offers picking for two or more cards, from a server that takes several answers", async () => {

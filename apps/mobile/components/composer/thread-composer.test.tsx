@@ -33,6 +33,7 @@ vi.mock("../../lib/api/api", () => ({
 }));
 const files = vi.hoisted(() => new Map<string, string>());
 const disk = vi.hoisted(() => ({ writes: 0, full: false, moveFails: false }));
+const keyboard = vi.hoisted(() => ({ visible: false }));
 const appState = vi.hoisted(() => ({ listeners: new Set<(state: string) => void>() }));
 vi.mock("expo-file-system", () => {
   const path = (parts: unknown[]) => parts.map(String).join("/");
@@ -120,6 +121,7 @@ vi.mock("react-native", () => {
         return { remove: () => appState.listeners.delete(listener) };
       },
     },
+    Keyboard: { isVisible: () => keyboard.visible },
     useWindowDimensions: () => dimensions,
     View: Surface,
     ActivityIndicator: () => null,
@@ -185,7 +187,10 @@ vi.mock("react-native", () => {
       return createElement("input", {
         // The native input's own clear(), which empties the field it shows.
         ref: (element: HTMLInputElement | null) => {
-          if (element) Object.assign(element, { clear: input.clear });
+          if (element) {
+            const isFocused = () => document.activeElement === element;
+            Object.assign(element, { clear: input.clear, isFocused });
+          }
           if (typeof ref === "function") ref(element);
           else if (ref) ref.current = element;
         },
@@ -1615,6 +1620,21 @@ describe("thread composer isolation", () => {
     expect(wrapper.dataset.accessible).toBe("false");
     expect(document.activeElement).not.toBe(field);
     act(() => wrapper.click());
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("brings the keyboard back after the back key hid it and left the input focused", () => {
+    const field = container.querySelector("input")!;
+    const focused = vi.fn();
+    field.addEventListener("focus", focused);
+    act(() => composer.current!.focus());
+    keyboard.visible = true;
+    act(() => composer.current!.focus());
+    expect(focused).toHaveBeenCalledTimes(1);
+
+    keyboard.visible = false;
+    act(() => composer.current!.focus());
+    expect(focused).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(field);
   });
 

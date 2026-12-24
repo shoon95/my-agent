@@ -9,6 +9,14 @@ export {
   voiceAccountErrorText,
 } from "@rakazo/i18n/user-error";
 
+/** What a failed answer says: the server's own words, or that only a gateway answered. */
+export function answerErrorText(status: number, message: unknown): string {
+  return errorText(
+    typeof message === "string" ? message : "",
+    isUnreachableStatus(status) ? t`Could not reach the server` : undefined,
+  );
+}
+
 /** Status copy is a fallback: keep human server messages and known auth codes. */
 export function authResponseErrorText(
   status: number,
