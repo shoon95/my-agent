@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
 import type { Routine } from "@rakazo/contracts";
+import { toast } from "@rakazo/ui-web";
+import { QueryClient } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { act } from "react";
-import type { Root } from "react-dom/client";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createQueryRoot } from "../../lib/query/query-root.test-support";
+import { spaceChanged } from "../../lib/query/space-changes";
 import { RoutineList, routineTriggerSummary } from "./RoutineList";
+
+const routines = vi.hoisted(() => ({ getPause: vi.fn(), setPause: vi.fn() }));
+vi.mock("../../lib/query/rpc", () => ({
+  rpc: { routines },
+  rpcForSpace: () => ({ routines }),
+  createSpaceRpc: () => ({ routines }),
+  selectedSpaceId: () => null,
+}));
 
 function routine(index: number): Routine {
   return {
@@ -37,20 +47,25 @@ function routine(index: number): Routine {
 }
 
 let container: HTMLDivElement;
-let root: Root;
+let root: ReturnType<typeof createQueryRoot>;
 
 beforeEach(() => {
+  routines.getPause.mockReset().mockResolvedValue({ paused: false, until: null });
+  routines.setPause.mockReset().mockResolvedValue({ paused: false, until: null });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   i18n.load("en", {});
   i18n.activate("en");
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  root = createQueryRoot(container, client);
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -193,4 +208,82 @@ it("says what each event trigger waits for", () => {
       eventFilters: { git: { contains: ["invoice", "past due"], where: { branch: ["main"] } } },
     }),
   ).toBe('When a webhook fires, Git event with "invoice" or "past due"; branch is "main"');
+});
+
+const mine = { ...routine(1), runsAs: { name: "Riley", isViewer: true } };
+const theirs = { ...routine(2), runsAs: { name: "Dana", isViewer: false } };
+const paused = "All your routines are paused";
+const settled = (check: () => void) => act(async () => vi.waitFor(check));
+const resume = () =>
+  [...container.querySelectorAll("button")].find((button) => button.textContent === "Resume");
+
+it.each([false, true])(
+  "says that the person's routines are paused and resumes them (preview: %s)",
+  async (preview) => {
+    routines.getPause.mockResolvedValueOnce({ paused: true, until: null });
+    await render({ routines: [theirs, mine], preview });
+    await settled(() => expect(container.textContent).toContain(paused));
+    expect(container.textContent).not.toContain("Until");
+
+    await act(async () => resume()?.click());
+    expect(routines.setPause.mock.calls[0]?.[0]).toEqual({ paused: false });
+    await settled(() => expect(container.textContent).not.toContain(paused));
+    expect(resume()).toBeUndefined();
+  },
+);
+
+it("never says that routines of others or of someone who left are paused", async () => {
+  await render({ routines: [theirs, { ...routine(3), runsAs: null }] });
+  // Nothing here for it to stop, so it is not even asked for.
+  expect(routines.getPause).not.toHaveBeenCalled();
+});
+
+it("shows only the list on a server without the pause", async () => {
+  routines.getPause.mockRejectedValue(new Error("Not Found"));
+  await render({ routines: [mine] });
+  await settled(() => expect(root.queryClient.isFetching()).toBe(0));
+  expect(container.textContent).toBe("Routine 1Every day at 9:00 AMCreate routine");
+});
+
+it("says until when, and no longer once that time has passed", async () => {
+  vi.useFakeTimers();
+  const until = "2031-01-03T15:00:00.000Z";
+  routines.getPause.mockResolvedValueOnce({ paused: true, until });
+  await render({ routines: [mine] });
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  const time = new Date(until).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" });
+  expect(container.textContent).toContain(`${paused}Until ${time}`);
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(container.textContent).not.toContain(paused);
+});
+
+it("follows a pause set on another device", async () => {
+  await render({ routines: [mine] });
+  await settled(() => expect(root.queryClient.isFetching()).toBe(0));
+  expect(container.textContent).not.toContain(paused);
+  routines.getPause.mockResolvedValue({ paused: true, until: null });
+  await act(async () => spaceChanged("routines", root.queryClient));
+  await settled(() => expect(container.textContent).toContain(paused));
+});
+
+it("takes the notice away once resumed, even when the read after it fails", async () => {
+  routines.getPause
+    .mockResolvedValueOnce({ paused: true, until: null })
+    .mockRejectedValue(new Error("offline"));
+  await render({ routines: [mine] });
+  await settled(() => expect(resume()).toBeDefined());
+  await act(async () => resume()?.click());
+  await settled(() => expect(routines.getPause).toHaveBeenCalledTimes(2));
+  await settled(() => expect(container.textContent).not.toContain(paused));
+});
+
+it("still offers to resume after resuming failed", async () => {
+  const failed = vi.spyOn(toast, "error").mockReturnValue("");
+  routines.getPause.mockResolvedValue({ paused: true, until: null });
+  routines.setPause.mockRejectedValue(new Error("offline"));
+  await render({ routines: [mine] });
+  await settled(() => expect(resume()).toBeDefined());
+  await act(async () => resume()?.click());
+  await settled(() => expect(failed).toHaveBeenCalledOnce());
+  expect(resume()?.disabled).toBe(false);
 });

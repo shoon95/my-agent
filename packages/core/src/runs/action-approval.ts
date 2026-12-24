@@ -336,13 +336,13 @@ export function approvalCardExpires(trigger: string): boolean {
 const OWN_STATE_RESULT_TOOLS = new Set([
   "ask_user",
   "get_current_location",
-  // Only confirms what the bot itself sent.
+  "read_phone_health",
+  // Only confirm what the bot itself sent, and its own address.
   "send_email",
+  "claim_email_address",
   // Only the step the user chose before and after.
   "set_proactive_frequency",
   "connect_app",
-  // Only confirms the bot's own address.
-  "claim_email_address",
   "delete_email",
   "end_call",
   "feedback",

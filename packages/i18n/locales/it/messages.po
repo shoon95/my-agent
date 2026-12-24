@@ -2088,6 +2088,10 @@ msgstr "Tutte le attività"
 msgid "All time"
 msgstr "Tutto il periodo"
 
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "All your routines are paused"
+msgstr "Tutte le tue routine sono in pausa"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "Allow"
@@ -15337,6 +15341,10 @@ msgstr "Ripristino dell'area di lavoro in corso"
 #: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 msgid "Restoring…"
 msgstr "Ripristino…"
+
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "Resume"
+msgstr "Riprendi"
 
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx

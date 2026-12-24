@@ -10,7 +10,12 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { AssistantMessage, Context, MutableModels } from "@earendil-works/pi-ai";
+import type {
+  AssistantMessage,
+  Context,
+  MutableModels,
+  ToolResultMessage,
+} from "@earendil-works/pi-ai";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
 import {
@@ -187,6 +192,24 @@ it("setup token이 없는 서버에서는 대화를 보내지 않는다", async 
   const { errorMessage } = await ask(provider(false), question);
   expect(errorMessage).toBe(TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR);
   expect(cli.asked()).toBe(false);
+});
+
+it("건강 기록을 읽은 뒤의 단계는 보통 대화여도 이어 쓸 파일을 남기지 않는다", async () => {
+  const models = provider();
+  const askInChat = (context: Context) => inChatTurn(models, () => ask(models, context));
+  fakeClaude("tool");
+  const next = afterTool(question, await askInChat(question));
+  // 요청 폴더를 치우고 나면 이어 쓸 세션 파일 하나만 남는다.
+  await vi.waitFor(() => expect(filesLeft()).toHaveLength(1));
+  const before = filesLeft();
+  const result = next.messages.at(-1) as ToolResultMessage;
+  Object.assign(result, { toolName: "use_tool", details: { ranTool: "read_phone_health" } });
+  result.content = [{ type: "text", text: "48271걸음" }];
+  const cli = fakeClaude("reply");
+  await askInChat(next);
+  expect(JSON.stringify(cli.read().frames)).toContain("48271걸음");
+  await vi.waitFor(() => expect(filesLeft()).toEqual(before));
+  expect(before.map((file) => readFileSync(file, "utf8")).join("")).not.toContain("48271걸음");
 });
 
 it("보통 대화의 세션을 가져가지 않고, 보통 대화는 전처럼 이어 쓴다", async () => {

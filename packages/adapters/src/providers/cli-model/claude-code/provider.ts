@@ -9,6 +9,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { createProvider, lazyStream } from "@earendil-works/pi-ai";
 import type { PersonalCliAccessCheck } from "../../../cli-models/personal-access.js";
+import { holdsHealthRecords } from "../../../personal-health/health-results.js";
 import { scopedTurnChat } from "../../../runtime/pi/pi-runtime-scope.js";
 import { CLAUDE_CODE_PROVIDER_ID } from "./provider-id.js";
 
@@ -57,7 +58,8 @@ export function claudeCodeProvider(models: Models, options: ClaudeCodeProviderOp
     context: TranscriptContext,
     streamOptions?: SimpleStreamOptions,
   ) => {
-    const chat = scopedTurnChat();
+    // The CLI saves a session it can continue as a file, and health records are left in none.
+    const chat = context.messages.some(holdsHealthRecords) ? undefined : scopedTurnChat();
     return lazyStream(model, async () => {
       const { streamClaudeCode } = await import("./stream.js");
       return streamClaudeCode(model, context, {

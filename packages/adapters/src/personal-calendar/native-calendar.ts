@@ -10,6 +10,7 @@ import {
   CalendarResponse,
   CalendarResults,
   calendarOperationSource,
+  HealthResults,
   isCalendarOperation,
   MAC_DEVICE_PREFIX,
   MacMessagesResults,
@@ -43,7 +44,9 @@ type Device = Session & { deviceDigest: string };
 type Sender = { nativeCalendarDeviceDigest: string | null; nativeDeviceApps: string[] };
 
 const MAC_APPS: NativeDeviceApp[] = ["notes", "messages", "contacts", "mail", "location"];
-const PHONE_APPS = ["clock", "location", "contacts"];
+const PHONE_APPS = ["clock", "location", "contacts", "health"];
+/** Reads whose answer is sealed, so that the database never holds it in the clear. */
+const SEALED_READS = new Set<string>(["get_current_location", "read_phone_health"]);
 
 /** The apps beyond the calendar that the device a message came from can answer for. */
 const senderApps = ({ nativeCalendarDeviceDigest, nativeDeviceApps }: Sender): string[] =>
@@ -324,8 +327,7 @@ export async function finishNativeCalendar(
       response = { status: write ? "uncertain" : "unavailable" };
     } else {
       response = { status: "ok", data: parsed.data };
-      if (operation.action === "get_current_location")
-        sealed = sealTo(row.id, JSON.stringify(response));
+      if (SEALED_READS.has(operation.action)) sealed = sealTo(row.id, JSON.stringify(response));
     }
   }
   const claimed = write ? where : { ...requestWhere(session, request, apps), status: "claimed" };
@@ -404,6 +406,8 @@ function matchesNativeTarget(operation: Operation, data: unknown) {
     case "start_phone_timer":
     case "open_phone_clock":
       return true;
+    case "read_phone_health":
+      return HealthResults.read_phone_health.parse(data).days.length === operation.input.days;
     case "read_mac_messages": {
       const { chat } = operation.input;
       const { messages } = MacMessagesResults.read_mac_messages.parse(data);
@@ -478,12 +482,11 @@ export async function requestNativeCalendar(
   if (!live) return { status: "unavailable" };
   const session = { spaceId, userId, sessionId, deviceDigest };
   const write = NATIVE_DEVICE_WRITES.has(operation.action);
-  // Only this waiting turn can open the fix, even if it dies before deleting the row.
-  const locationKey =
-    operation.action === "get_current_location" ? createSealedBoxKey() : undefined;
+  // Only this waiting turn can open the answer, even if it dies before deleting the row.
+  const answerKey = SEALED_READS.has(operation.action) ? createSealedBoxKey() : undefined;
   const id = write
     ? (writeKey ?? calendarWriteKey(runId, operation))
-    : (locationKey?.publicKey ?? randomUUID());
+    : (answerKey?.publicKey ?? randomUUID());
   const row = await prisma.$transaction(async (tx) => {
     await assertRunCanWriteHistory(tx, runId, { lease });
     if (
@@ -521,12 +524,12 @@ export async function requestNativeCalendar(
   });
   if (!row) return { status: "unavailable" };
   try {
-    const terminal = readResult(row, locationKey);
+    const terminal = readResult(row, answerKey);
     if (terminal) return terminal;
     const scope = nativeCalendarScope(session);
     if (row.status === "pending" && row.expiresAt.getTime() > Date.now())
       await events.publishSpaceChange(scope, "nativeCalendar");
-    return await waitForDevice(prisma, events, row, parent, write, locationKey);
+    return await waitForDevice(prisma, events, row, parent, write, answerKey);
   } finally {
     // A read's answer, such as the device's location, is for the run that asked and no later one.
     if (!write)
@@ -550,7 +553,7 @@ async function waitForDevice(
   row: NativeCalendarRequest,
   parent: AbortSignal,
   write: boolean,
-  locationKey?: SealedBoxKey,
+  answerKey?: SealedBoxKey,
 ): Promise<Response> {
   if (!events.followSpaceChanges)
     return { status: write && row.status === "claimed" ? "uncertain" : "unavailable" };
@@ -566,7 +569,7 @@ async function waitForDevice(
           if (change !== "nativeCalendar") continue;
           const current = await prisma.nativeCalendarRequest.findUnique({ where: { id } });
           if (!current) return { status: "unavailable" };
-          const result = readResult(current, locationKey);
+          const result = readResult(current, answerKey);
           if (result) return result;
         }
       } catch (error) {
@@ -584,7 +587,7 @@ async function waitForDevice(
     if (!final) return { status: "unavailable" };
     if (final.status !== "claimed" || final.expiresAt.getTime() <= until)
       return (
-        readResult(final, locationKey) ?? {
+        readResult(final, answerKey) ?? {
           status: write && final.status === "claimed" ? "uncertain" : "expired",
         }
       );

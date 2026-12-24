@@ -17,6 +17,11 @@ import {
   ContactsResults,
 } from "../personal-contacts/personal-contacts.js";
 import {
+  HealthActions,
+  HealthOperation,
+  HealthResults,
+} from "../personal-health/personal-health.js";
+import {
   LocationActions,
   LocationOperation,
   LocationResults,
@@ -28,12 +33,20 @@ import { NotesActions, NotesOperation, NotesResults } from "../personal-notes/pe
 export const PhoneFailure = z.enum([
   "location_refused",
   "contacts_refused",
+  "health_refused",
   "location_off",
   "no_location",
 ]);
 export type PhoneFailure = z.infer<typeof PhoneFailure>;
 
-export type NativeDeviceApp = "notes" | "messages" | "contacts" | "mail" | "location" | "clock";
+export type NativeDeviceApp =
+  | "notes"
+  | "messages"
+  | "contacts"
+  | "mail"
+  | "location"
+  | "clock"
+  | "health";
 
 /** One request a bot sends to the owner's own device, whichever app answers it. */
 export const NativeDeviceOperation = z.discriminatedUnion("action", [
@@ -44,6 +57,7 @@ export const NativeDeviceOperation = z.discriminatedUnion("action", [
   ...MailOperation.options,
   ...LocationOperation.options,
   ...ClockOperation.options,
+  ...HealthOperation.options,
 ]);
 export type NativeDeviceOperation = z.infer<typeof NativeDeviceOperation>;
 
@@ -55,6 +69,7 @@ export const NativeDeviceResults = {
   ...MailResults,
   ...LocationResults,
   ...ClockResults,
+  ...HealthResults,
 };
 
 export function isCalendarOperation(
@@ -75,6 +90,7 @@ export function nativeDeviceApp(operation: { action: string }): NativeDeviceApp 
   if (Object.hasOwn(MailActions, operation.action)) return "mail";
   if (Object.hasOwn(LocationActions, operation.action)) return "location";
   if (Object.hasOwn(ClockActions, operation.action)) return "clock";
+  if (Object.hasOwn(HealthActions, operation.action)) return "health";
   return undefined;
 }
 

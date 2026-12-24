@@ -208,6 +208,10 @@ async function prompt(params) {
     await cancelled;
     return { stopReason: "cancelled" };
   }
+  if (text.includes("walked")) {
+    const args = { name: "read_phone_health", arguments: { days: 1 } };
+    record({ type: "tool_result", result: await callTool(sessionId, "use_tool", args) });
+  }
   if (text.includes("note")) {
     const result = await callTool(sessionId, "send_note", { text: "hi" });
     record({ type: "tool_result", result });

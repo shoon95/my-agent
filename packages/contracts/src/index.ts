@@ -105,6 +105,7 @@ export * from "./people/people-rpc.js";
 export * from "./personal-calendar/personal-calendar.js";
 export * from "./personal-clock/personal-clock.js";
 export * from "./personal-contacts/personal-contacts.js";
+export * from "./personal-health/personal-health.js";
 export * from "./personal-location/personal-location.js";
 export * from "./personal-mail/personal-mail.js";
 export * from "./personal-notes/personal-notes.js";

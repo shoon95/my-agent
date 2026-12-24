@@ -219,6 +219,21 @@ it("keeps a run time edited while saving a one-time routine as unsaved", async (
   expect(onClose).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["a new routine", null, true],
+  ["the person's own", { ...routine, runsAs: { name: "Riley", isViewer: true } }, true],
+  ["another member's", { ...routine, runsAs: { name: "Dana", isViewer: false } }, false],
+])("says that the person's routines are paused on their own only: %s", async (_, editing, says) => {
+  root.queryClient.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } });
+  root.queryClient.setQueryData(spaceQueries(null, null).routines.getPause.queryKey(), {
+    paused: true,
+    until: null,
+  });
+  await render(editing);
+  expect(host.textContent!.includes("All your routines are paused")).toBe(says);
+  expect(Boolean(button("Resume"))).toBe(says);
+});
+
 it("offers an end date only on a repeating routine and removes it with its button", async () => {
   await render({ ...routine, endsAt: "2031-11-30T23:59:59.999Z" } as Routine);
   const input = host.querySelector("input[type=date]") as HTMLInputElement;

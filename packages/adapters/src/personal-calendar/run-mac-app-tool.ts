@@ -1,13 +1,23 @@
-import type { CalendarResponse, LocationFix } from "@rakazo/contracts";
-import { isCalendarOperation, LocationResults, NativeDeviceOperation } from "@rakazo/contracts";
+import type { CalendarResponse, HealthDay, LocationFix } from "@rakazo/contracts";
+import {
+  HealthResults,
+  isCalendarOperation,
+  LocationResults,
+  NativeDeviceOperation,
+} from "@rakazo/contracts";
 import { locationSecrets } from "@rakazo/core";
 import { uncertainEffectResult } from "../approvals/approval-effect.js";
 import { redactConnectorPayload } from "../integrations/connector-safety.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { addRunSecrets } from "../runs/assembly/run-context.js";
 import { ownAnswer } from "../runs/tools/own-work-results.js";
-import type { ToolHandler } from "../runs/tools/run-tool-gate.js";
-import { EARLIER_LOCATION, macAppFailure } from "./mac-app.prompt.js";
+import type { ToolCall, ToolHandler } from "../runs/tools/run-tool-gate.js";
+import {
+  EARLIER_LOCATION,
+  HEALTH_NOT_KEPT,
+  HEALTH_PART_REFUSED,
+  macAppFailure,
+} from "./mac-app.prompt.js";
 import { requestNativeCalendar } from "./native-calendar.js";
 
 export const macAppTool: ToolHandler = async (ctx, call) => {
@@ -26,6 +36,10 @@ export const macAppTool: ToolHandler = async (ctx, call) => {
         // Separately approved writes can have identical inputs.
         call.effectKey,
       );
+  if (result.status === "ok" && operation.action === "read_phone_health") {
+    ctx.state.readHealth = true;
+    return healthAnswer(call, HealthResults.read_phone_health.parse(result.data).days);
+  }
   if (result.status !== "ok" || operation.action !== "get_current_location")
     return call.finish(macAppOutcome(ctx, operation, result));
   const answer = shareLocation(ctx, LocationResults.get_current_location.parse(result.data));
@@ -53,6 +67,18 @@ export function locationAnswer({ ageSeconds, ...fix }: LocationFix) {
     ...(fix.accuracyMeters === undefined ? {} : { accuracyMeters: Math.round(fix.accuracyMeters) }),
     ...(ageSeconds === undefined ? { capturedAt: fix.capturedAt } : {}),
     ...(minutesAgo > 1 ? { minutesAgo, note: EARLIER_LOCATION } : {}),
+  };
+}
+
+/** Only the model gets the days, with what the owner did not allow; the run stores none of them. */
+export async function healthAnswer(call: ToolCall, days: HealthDay[]) {
+  if (!(await call.persistEffectResult({ status: "ok", note: HEALTH_NOT_KEPT })))
+    return uncertainEffectResult(call.name, call.args);
+  const notAllowed = (["steps", "sleepMinutes"] as const).filter((part) => !(part in days[0]!));
+  return {
+    status: "ok",
+    days,
+    ...(notAllowed.length ? { notAllowed, note: HEALTH_PART_REFUSED } : {}),
   };
 }
 

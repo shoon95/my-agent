@@ -93,6 +93,7 @@ export const BUILTIN_TOOL_NAMES = [
   "read_mac_mail",
   "draft_mac_mail",
   "get_current_location",
+  "read_phone_health",
   "open_mail_attachment",
   "set_proactive_frequency",
   "set_phone_alarm",

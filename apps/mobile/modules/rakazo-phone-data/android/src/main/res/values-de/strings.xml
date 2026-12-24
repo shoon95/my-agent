@@ -1,0 +1,3 @@
+<resources>
+  <string name="phone_data_health_use">Wenn du in einem privaten Chat fragst, liest dein Bot, wie viele Schritte du pro Tag gegangen bist und wie lange du geschlafen hast. Die Zahlen gehen an deinen Server und das KI-Modell, um dir zu antworten. Nur was in der Antwort steht, bleibt im Chat.</string>
+</resources>
