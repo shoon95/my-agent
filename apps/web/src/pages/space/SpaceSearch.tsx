@@ -13,7 +13,9 @@ import { ChatMenu } from "../shell/chat/chat-context-menu";
  * stored English, so it misses the words the chat list shows.
  */
 function cardHits(query: string, hits: SearchHit[], bots: Bot[], groups: Group[]): SearchHit[] {
-  const found = new Set(hits.map((hit) => hit.groupId ?? hit.botId));
+  const found = new Set(
+    hits.filter((hit) => hit.kind === "conversation").map((hit) => hit.groupId ?? hit.botId),
+  );
   const missed = (chat: Bot | Group) =>
     chat.previewCard && !found.has(chat.id) && matchesSearchQuery(query, chatPreview(chat));
   const row = (chat: Bot | Group) => ({

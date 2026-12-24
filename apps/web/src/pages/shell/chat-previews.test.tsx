@@ -143,10 +143,19 @@ it("adds the chats whose card says what was typed to the sidebar's search result
   expect([times(words), times("Worker"), times("Team")]).toEqual([2, 2, 2]);
   await show(results("다른 말"));
   expect(times(words)).toBe(0);
-  // A chat the server found is listed once, and one that ends in anything else is left to it.
-  const hit: SearchHit = { kind: "message", botId: "bot-1", title: "Worker", snippet: english };
-  await show(results("weekly_report", [hit]));
-  expect([times(words), times(english)]).toEqual([1, 1]);
+  // A chat the server found is listed once. What it found in that chat opens something else.
+  const hit = { botId: "bot-1", title: "Worker", snippet: english };
+  for (const [kind, rows] of [
+    ["conversation", 1],
+    ["message", 2],
+    ["file", 2],
+    ["link", 2],
+    ["routine", 2],
+  ] as const) {
+    await show(results("weekly_report", [{ ...hit, kind }]));
+    expect([kind, times(words), times(english)]).toEqual([kind, rows, 1]);
+  }
+  // One that ends in anything else is left to the server.
   await show(results("weekly_report", [], chats({})));
   expect(times(english)).toBe(0);
 });
