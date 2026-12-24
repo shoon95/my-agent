@@ -16,4 +16,7 @@
   <string name="rakazo_attention_failed">%1$s 遇到问题</string>
   <string name="rakazo_attention_takeover">%1$s 需要你查看屏幕</string>
   <string name="rakazo_attention_input">%1$s 需要你的输入</string>
+
+  <string name="rakazo_quiet_over">免打扰时段已结束</string>
+  <string name="rakazo_quiet_chats">有新消息的聊天：%1$d</string>
 </resources>

@@ -169,6 +169,8 @@ const RunActivityRowSchema = z.object({
     ])
     .nullable(),
   updatedAt: z.string(),
+  /** The caller has something unread in this chat. Older servers omit it. */
+  unread: z.boolean().optional(),
 });
 export type RunActivityRow = z.infer<typeof RunActivityRowSchema>;
 

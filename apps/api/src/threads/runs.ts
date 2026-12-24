@@ -17,6 +17,7 @@ import {
   memberVisibleWhere,
   Prisma,
   safeIsSpaceOwner,
+  unreadFor,
   visibleBotSql,
   visibleBotWhere,
   waitingCardMessages,
@@ -196,6 +197,7 @@ export async function listSpaceRuns(
       ? row.completedAt
       : row.updatedAt
     ).toISOString(),
+    unread: unreadFor(row.thread),
   }));
 }
 
