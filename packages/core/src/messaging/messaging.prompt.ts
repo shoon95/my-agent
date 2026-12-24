@@ -84,12 +84,13 @@ export function teamChatResponseText(
   const sections: string[] = [];
   let reply = "";
   for (const block of blocks) {
-    if (block.kind === "text") reply += block.text;
-    if (block.kind === "products") {
-      const products = productTextLines(block);
-      if (!products.length) continue;
+    const directions = block.kind === "text" && block.directions;
+    if (block.kind === "text" && !directions) reply += block.text;
+    if (block.kind === "products" || directions) {
+      const lines = block.kind === "text" ? [block.text] : productTextLines(block);
+      if (!lines.length) continue;
       if (reply.trim()) sections.push(reply.trim());
-      sections.push(products.join("\n"));
+      sections.push(lines.join("\n"));
       reply = "";
     }
   }

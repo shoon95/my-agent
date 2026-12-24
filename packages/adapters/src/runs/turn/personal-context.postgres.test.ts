@@ -474,6 +474,12 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await system.$executeRaw`UPDATE memory_documents SET content = 'rkz1:gone:aaaa' WHERE id = ${keyless.id}`;
     const opened = new Set(["새 기억", "옛 기억", long.slice(0, 900)]);
     await expect(read()).resolves.toMatchObject({ memory: opened });
+    // Nor does a key that the configured master keys no longer unlock.
+    await system.$executeRaw`INSERT INTO space_keys (id, "spaceId", version, "masterKeyId", "wrappedKey") SELECT 'locked', "spaceId", 0, 'gone', "wrappedKey" FROM space_keys WHERE "spaceId" = ${own}`;
+    await system.$executeRaw`UPDATE memory_documents SET content = 'rkz1:locked:aaaa' WHERE id = ${keyless.id}`;
+    const written = { where: { id: copied.id }, data: { content: "다시 쓴 기억" } };
+    await asSystem(sealed!.prisma).memoryDocument.update(written);
+    await expect(read()).resolves.toMatchObject({ memory: opened.add("다시 쓴 기억") });
     for (const core of [plain!, sealed!]) {
       await core.prisma.$disconnect();
       await core.pool.end();

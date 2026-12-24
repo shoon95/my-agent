@@ -85,12 +85,16 @@ export async function readCore(
   root: string,
   code: string,
   account: string,
+  run?: undefined,
+  timeout?: number,
 ): Promise<(Partial<Core> & Quiet) | null>;
 export async function readCore(
   root: string,
   code: string,
   account: string,
   run?: string,
+  // 본체는 실행의 자료를 4.5초까지 기다린다(personal-context.ts). 늦으면 새 글만 빼고 답한다.
+  timeout = run === undefined ? 20000 : 2500,
 ) {
   if (!uuid.test(account) || (run !== undefined && !runId.test(run)))
     return null;
@@ -217,8 +221,6 @@ export async function readCore(
   }: Record<string, Row[]> = core;
   const rows = [...messages, ...runs, ...memory, ...upcoming];
   const cells = rows.map((row) => row.cell);
-  // 본체는 실행의 자료를 4.5초까지 기다린다(personal-context.ts). 늦으면 새 글만 빼고 답한다.
-  const timeout = run === undefined ? 20000 : 2500;
   const text = await openCells(cwd, code, account, cells, timeout);
   if (!core.messages) return core;
   const show = (rows: Row[], field: string): Record<string, unknown>[] =>

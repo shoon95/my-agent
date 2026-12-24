@@ -32,6 +32,7 @@ import { prepareMeetings } from "./meeting-prep";
 import { acceptActivity, readCalendar, readCore } from "./activity";
 import {
   chiefContext,
+  withCore,
   deferWork,
   closeWork,
   inbox,
@@ -1227,7 +1228,10 @@ async function dispatch(req: IncomingMessage, res: ServerResponse) {
       );
       if (claimed) {
         cursor = (cursor + i + 1) % spaces.length;
-        return space.internal(req, res, b, claimed);
+        const { db, account } = space;
+        const read = () => readCore(root, code, account, undefined, 2500);
+        const job = await withCore(db, claimed, read);
+        return job ? space.internal(req, res, b, job) : respond(res, {});
       }
     }
     return respond(res, {});

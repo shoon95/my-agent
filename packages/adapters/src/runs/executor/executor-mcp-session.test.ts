@@ -5,6 +5,7 @@ import { appendEventInTransaction } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RemoteConnectorDependencies } from "../../integrations/installed-connectors.js";
 import { InstalledConnectorProvider } from "../../integrations/installed-connectors.js";
+import * as runNotifications from "../lifecycle/run-notifications.js";
 import { createRunExecutor } from "./executor.js";
 import { executorDeps, fakeRuntime } from "./executor.test-support.js";
 
@@ -330,6 +331,7 @@ async function executorHarness(server: ReturnType<typeof statefulMcpServer>) {
 describe("run-scoped MCP sessions across attempts", () => {
   it("keeps the session when the attempt ends on an ask, so the resumed attempt resumes the paused execution", async () => {
     const server = statefulMcpServer();
+    const notify = vi.spyOn(runNotifications, "notifyRun");
     const { executor, run, attempts, toolResults, pauseRunForInput } =
       await executorHarness(server);
 
@@ -344,6 +346,10 @@ describe("run-scoped MCP sessions across attempts", () => {
     await executor.continueRun(run.id, "worker-1");
 
     expect(pauseRunForInput).toHaveBeenCalledTimes(1);
+    expect(notify.mock.lastCall?.[2]).toMatchObject({
+      title: expect.stringMatching(/ needs an answer$/),
+      body: "Continue with the recorded change?",
+    });
     expect(toolResults[0]).toMatchObject({
       structuredContent: { status: "waiting_for_interaction" },
     });

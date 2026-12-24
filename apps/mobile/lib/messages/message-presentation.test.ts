@@ -211,6 +211,8 @@ describe("mobile message presentation", () => {
       { kind: "content", blocks: [{ kind: "text", text: "Imported." }] },
     ]);
     expect(messageHasInlineControls([checklist])).toBe(true);
+    const directions = { destination: "강남역", by: "transit" as const };
+    expect(messageHasInlineControls([{ kind: "text", text: "Hi", directions }])).toBe(true);
     expect(hasVisibleMessagePresentation([{ ...checklist, undone: true }])).toBe(false);
     expect(hasVisibleMessagePresentation([{ kind: "import_setup", items: [] }])).toBe(false);
   });

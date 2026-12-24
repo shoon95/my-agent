@@ -93,7 +93,7 @@ async function open(cwd: string, code: string, cells: Cell[], timeout: number) {
   // 명령이 다 받기 전에 끝나면 여기에도 오류가 온다. 실패는 아래 결과로 안다.
   running.child.stdin!.on("error", () => {}).end(JSON.stringify(request));
   const { stdout } = await running;
-  return JSON.parse(stdout) as (string | null)[];
+  return JSON.parse(stdout) as (string | null | false)[];
 }
 
 // 계정마다 지난번에 읽은 암호문의 글. 열쇠는 암호문과 그 자리의 해시라서 고친 글은 새로 연다.
@@ -122,9 +122,13 @@ export async function openCells(
   if (fresh.size)
     try {
       const values = await open(cwd, code, [...fresh.values()], timeout);
-      [...fresh].forEach(([key, cell], i) =>
-        now.set(key, show(cell, values[i])),
-      );
+      [...fresh].forEach(([key, cell], i) => {
+        const value = values[i];
+        // 열쇠가 풀리지 않은 글이다. 설정을 고치면 읽을 수 있게 다음에 또 묻는다.
+        if (value !== false) now.set(key, show(cell, value));
+      });
+      if (values.includes(false))
+        console.warn("private core text key unavailable");
     } catch {
       // 오류에 글이 섞일 수 있어 내용은 남기지 않는다. 다음 읽기에서 다시 연다.
       console.warn("private core text unavailable");

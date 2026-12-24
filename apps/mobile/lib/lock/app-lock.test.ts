@@ -14,6 +14,10 @@ const phone = vi.hoisted(() => ({
   clock: 0,
   returned: () => {},
   widgetShown: false,
+  /** 알림에 내용을 보이는지. 앱을 새로 켜도 남는다. */
+  showsContent: true,
+  /** 예전 설치 파일에는 없다. */
+  hidesContent: true,
 }));
 const auth = vi.hoisted(() => ({ authenticateAsync: vi.fn(), cancelAuthenticate: vi.fn() }));
 vi.mock("expo-local-authentication", () => auth);
@@ -34,6 +38,13 @@ vi.mock("expo-modules-core", () => ({
     clear: async () => {
       phone.widgetShown = false;
     },
+    // 알림.
+    ...(phone.hidesContent && {
+      showsContent: () => phone.showsContent,
+      setShowsContent: async (shown: boolean) => {
+        phone.showsContent = shown;
+      },
+    }),
   }),
 }));
 vi.mock("../platform/app-foreground", () => ({
@@ -74,7 +85,7 @@ function leaveFor(ms: number) {
 }
 
 beforeEach(() => {
-  phone.supported = true;
+  Object.assign(phone, { supported: true, showsContent: true, hidesContent: true });
   auth.authenticateAsync.mockReset().mockResolvedValue({ success: true });
 });
 
@@ -272,5 +283,75 @@ describe("앱 잠금", () => {
     expect(router.push).toHaveBeenCalledOnce();
     expect(app.getAppLock().state).toBe("locked");
     expect(phone.covered).toBe(true);
+  });
+});
+
+describe("알림에 내용 보이기", () => {
+  it("잠금이 켜져 있을 때만 정할 수 있고, 처음에는 보인다", async () => {
+    const app = await coldStart();
+    expect(app.notificationContentShown()).toBeNull();
+    await app.setAppLock("now");
+    expect(app.notificationContentShown()).toBe(true);
+    phone.hidesContent = false;
+    expect((await coldStart("now")).notificationContentShown()).toBeNull();
+  });
+
+  it("가리는 것은 바로 되고, 다시 보이려면 인증해야 한다", async () => {
+    const app = await coldStart("now");
+    await app.unlockApp();
+    auth.authenticateAsync.mockClear();
+    await expect(app.setNotificationContentShown(false)).resolves.toBe("ok");
+    expect(auth.authenticateAsync).not.toHaveBeenCalled();
+    expect(app.notificationContentShown()).toBe(false);
+
+    for (const [error, result] of [
+      ["user_cancel", "cancelled"],
+      ["not_enrolled", "noScreenLock"],
+    ] as const) {
+      auth.authenticateAsync.mockResolvedValueOnce(fail(error));
+      await expect(app.setNotificationContentShown(true)).resolves.toBe(result);
+      expect(phone.showsContent).toBe(false);
+    }
+    await expect(app.setNotificationContentShown(true)).resolves.toBe("ok");
+    expect(phone.showsContent).toBe(true);
+  });
+
+  it("잠긴 채로는 묻지도 바꾸지도 않는다", async () => {
+    const app = await coldStart("now");
+    await expect(app.setNotificationContentShown(false)).resolves.toBe("cancelled");
+    phone.showsContent = false;
+    await expect(app.setNotificationContentShown(true)).resolves.toBe("cancelled");
+    expect(phone.showsContent).toBe(false);
+    expect(auth.authenticateAsync).not.toHaveBeenCalled();
+  });
+
+  it("앱을 새로 켜거나 잠금 시간을 바꿔도 가린 채이고, 잠금을 끄면 다시 보인다", async () => {
+    phone.showsContent = false;
+    const app = await coldStart("now");
+    await app.unlockApp();
+    await app.setAppLock("15m");
+    expect(phone.showsContent).toBe(false);
+    auth.authenticateAsync.mockResolvedValueOnce(fail("user_cancel"));
+    await app.setAppLock("off");
+    expect(phone.showsContent).toBe(false);
+    await app.setAppLock("off");
+    expect(phone.showsContent).toBe(true);
+  });
+
+  it("잠긴 화면에서 로그아웃해 잠금이 지워지면 다시 불러올 때 보인다", async () => {
+    phone.showsContent = false;
+    const app = await coldStart("now");
+    await app.forgetAppLock();
+    await coldStart();
+    expect(phone.showsContent).toBe(true);
+  });
+
+  it("잠금이 켜졌는지 읽지 못하면 가린 채로 둔다", async () => {
+    phone.showsContent = false;
+    vi.resetModules();
+    const store = vi.mocked(await import("expo-secure-store"));
+    store.getItemAsync.mockRejectedValueOnce(new Error("keystore"));
+    await (await import("./app-lock")).loadAppLock();
+    expect(phone.showsContent).toBe(false);
   });
 });

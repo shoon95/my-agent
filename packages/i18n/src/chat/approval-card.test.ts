@@ -23,6 +23,7 @@ const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
 /** How the catalogs name a phrase that counts. */
 const counted: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   minutes: "{0, plural, one {# minute} other {# minutes}}",
+  seconds: "{0, plural, one {# second} other {# seconds}}",
 };
 /** What the length of a timer takes besides minutes. */
 const units = [
@@ -38,9 +39,11 @@ const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   emailTrigger: "routine trigger",
 };
 
-/** Questions that name a bot or a group. */
+/** Questions that name a bot, a group, a note or what they delete. */
 const named = [
   "archiveBot",
+  "createNote",
+  "delete",
   "changeSettings",
   "changeModel",
   "createGroup",
@@ -49,9 +52,11 @@ const named = [
   "scheduleFor",
 ];
 
-/** Where a phrase holds the address of a site. */
+/** Where a phrase holds the address of a site or an email. */
 const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   fetch: "{0}",
+  paidRequest: "{0}",
+  draftMail: "{0}",
   payOn: "{0}",
   payWith: "{1}",
   signIn: "{0}",
@@ -227,6 +232,60 @@ describe("approval card phrases", () => {
       "내 컴퓨터에서 명령을 실행할까요?",
       "내 컴퓨터에서 “메모” 앱을 사용할까요?",
       "셸 명령을 실행할까요?",
+    ]);
+  });
+
+  it("asks what a built-in tool makes, sends or forgets, and says yes or no", () => {
+    korean();
+    expect([
+      shown("generateImage", []),
+      shown("generateVideo", []),
+      shown("checkVideo", []),
+      shown("createNote", ["장보기"]),
+      shown("sendMacMessage", []),
+      shown("forgetMemory", []),
+      shown("paidRequest", ["example.test"]),
+      shown("draftMail", ["a@example.test"]),
+      shown("claimEmail", []),
+      shown("sendFeedback", []),
+      shown("deleteEmail", []),
+      shown("forGood", []),
+    ]).toEqual([
+      "이미지를 만들까요?",
+      "동영상을 만들까요?",
+      "동영상이 얼마나 됐는지 확인할까요?",
+      "\u200e“장보기” 메모를 만들까요?",
+      "Mac의 메시지 앱에서 내 이름으로 보낼까요?",
+      "이 기억을 지울까요?",
+      "“example.test” 사이트에 유료 요청을 보낼까요?",
+      "Mac의 메일 앱에 “a@example.test”에게 보낼 초안을 만들까요?",
+      "이 봇의 메일 주소를 만들까요?",
+      "피드백 보내기",
+      "봇이 받은 메일을 지울까요?",
+      "되돌릴 수 없습니다.",
+    ]);
+    const kinds = ["emailTrigger", "memoryDocument", "secret", "skill", "mcpServer"] as const;
+    expect([...kinds, "bug", "feedback"].map((kind) => shown(kind as never, []))).toEqual([
+      ...["이메일", "공유 기억", "시크릿", "스킬", "MCP 서버", "버그", "피드백"],
+    ]);
+    const { text, marks } = joinWords(
+      [
+        say("seconds", "1"),
+        row(say("description"), "바다"),
+        row(say("attachment"), say("yes")),
+        row(say("image"), "a.png"),
+        row(say("title"), say("no")),
+        row(say("reply"), "mail-1"),
+        row(say("reason"), "옛 주소"),
+        row(say("kind"), say("skill")),
+      ],
+      "\n",
+    );
+    const card: Ask = { kind: "ask", text: "", detail: text, words: { detail: marks } };
+    expect(askRows(card).map(({ name = "", text }) => `${name}: ${text}`)).toEqual([
+      // The macro's stand-in in tests counts in English alone.
+      ...[": 1 second", "설명: 바다", "첨부 파일: 예", "이미지: a.png"],
+      ...["제목: 아니요", "답장: mail-1", "사유: 옛 주소", "종류: 스킬"],
     ]);
   });
 

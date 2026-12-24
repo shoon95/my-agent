@@ -505,6 +505,11 @@ describe("thread event reduction", () => {
       kind: "products",
       items: [{ title: "Kettle", images: ["https://images.example.test/photo.png"] }],
     } as const,
+    {
+      kind: "text",
+      text: "Pier 39",
+      directions: { destination: "Pier 39", by: "walking" },
+    } as const,
   ])("keeps streamed text when $kind arrives mid-reply", (receipt) => {
     const before = event({
       type: "thread.progress",

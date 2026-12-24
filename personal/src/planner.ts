@@ -1,4 +1,5 @@
 import {
+  coreInput,
   privateInput,
   chiefContext,
   inbox,
@@ -11,7 +12,7 @@ import {
 } from "./continuity";
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
-import type { Calendar } from "./activity";
+import { activity, type Calendar } from "./activity";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
@@ -289,7 +290,6 @@ export async function reviewWithMail(
   calendar?: Calendar,
 ) {
   if (readingCalendar.has(db)) return false;
-  const began = Date.now();
   const recovering = recoverFailed(db, now);
   const scheduled =
     Number(setting(db, "review")) <= now && !morningWaits(db, now);
@@ -307,8 +307,8 @@ export async function reviewWithMail(
     const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
       readingCalendar.delete(db),
     );
-    // 읽는 데 걸린 시간을 더한다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑을 껐을 수 있다.
-    now += Date.now() - began;
+    // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑을 껐을 수 있다.
+    now = Date.now();
     if (morningDue(db, now)) startMorning(db, morning.date, entries, now);
   }
   const briefed = !!morning || finishMorning(db, now);
@@ -411,6 +411,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       "SELECT max(at) newest, sum(at>?) unread FROM inputs WHERE kind!='memory'",
       Number(setting(db, "read")),
     );
+    const core = coreInput(activity(db));
     const combined = privateInput(db, unread ?? 0);
     const previous = db.all(
       "SELECT text,kind,dismissed FROM briefings WHERE at>=? ORDER BY at DESC LIMIT 12",
@@ -420,8 +421,8 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
     db.write("DELETE FROM briefings WHERE at<?", now - 90 * day);
     if (
       !review.length &&
-      !combined.work.length &&
-      !combined.conversations.length &&
+      !core.work.length &&
+      !core.conversations.length &&
       !combined.updates.length &&
       !combined.saved.length &&
       !tasks.length &&

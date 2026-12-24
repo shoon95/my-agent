@@ -46,7 +46,7 @@ describe("Android mobile platform contract", () => {
     const module = readFileSync(resolve(nativeRoot, "RakazoNotificationsModule.kt"), "utf8");
     const allowlist = readFileSync(resolve(nativeRoot, "EndpointAllowlist.kt"), "utf8");
     expect(service).toContain("android.requestPromotedOngoing");
-    expect(service).toContain("liveStatusIcon(primary, avatarStyle)");
+    expect(service).toContain("liveStatusIcon(shown.sender, avatarStyle)");
     expect(service).toContain('rpc(endpoint, token, spaceId, headers, "me"');
     expect(service).not.toContain("showStarting");
     expect(service).not.toContain("catch (_: IOException) {\n        stop()");

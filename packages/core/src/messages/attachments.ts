@@ -272,6 +272,9 @@ export function blocksToAgentHistorySegments(blocks: MessageBlock[]): AgentHisto
 }
 
 function blockHistoryText(block: MessageBlock): string {
+  // 봇이 지난 링크를 보고 지도 주소를 직접 쓰지 않게, 주소는 뺀다.
+  if (block.kind === "text" && block.directions)
+    return `[directions button: ${JSON.stringify(block.directions)}]`;
   if (block.kind === "text") return block.shared ? sharedTextNote(block.text) : block.text;
   if (block.kind === "feedback_receipt") return JSON.stringify({ ...block, status: "submitted" });
   // The tools a reply used, and what the bot wrote before each, are kept out of its text;

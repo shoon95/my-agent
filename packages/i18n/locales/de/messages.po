@@ -2132,9 +2132,18 @@ msgstr "Alle aktuellen und künftigen Tools erlauben"
 msgid "Allow Archive bot ({0})?"
 msgstr "Bot „{0}“ archivieren, ohne ihn zu löschen?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "E-Mail-Adresse für diesen Bot erstellen?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Klicks und Eingaben erlauben."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "Notiz „{0}“ erstellen?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -2145,9 +2154,30 @@ msgstr "Kommunikation zwischen Bots in verschiedenen Spaces erlauben"
 msgid "Allow custom API connections"
 msgstr "Eigene API-Verbindungen erlauben"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "E-Mails löschen, die der Bot erhalten hat?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "Entwurf an „{0}“ in der Mail-App auf deinem Mac erstellen?"
+
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "Jede Website erlauben"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "Dies aus den Erinnerungen löschen?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "Bild erstellen?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "Video erstellen?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2222,6 +2252,10 @@ msgstr "Erlaube Rakazo in den Systemeinstellungen, die Spracherkennung und das M
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "E-Mail an „{0}“ senden?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Dies in deinem Namen über die Nachrichten-App auf deinem Mac senden?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2825,6 +2859,7 @@ msgstr "Datei anhängen"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "Anhang"
 
@@ -3391,6 +3426,7 @@ msgstr "Surft über gekoppelten Computer"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "Fehler"
 
@@ -4016,6 +4052,10 @@ msgstr "Nach Updates suchen"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "Melde dich."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Fortschritt des Videos prüfen?"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7691,11 +7731,13 @@ msgstr "Löschen"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
-msgstr "„{0}“ löschen?"
+msgstr "‎„{0}“ löschen?"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
@@ -7937,6 +7979,7 @@ msgstr "Ablehnen"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "Beschreibung"
 
@@ -8348,6 +8391,10 @@ msgstr "Zeichnen"
 #: packages/i18n/src/approval-action.ts
 msgid "Driver’s license number"
 msgstr "Führerscheinnummer"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Route mit dem Auto"
 
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -9044,6 +9091,7 @@ msgstr "Fehlgeschlagen"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "Feedback"
 
@@ -9617,6 +9665,7 @@ msgstr "Header-Wert"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "Header"
 
@@ -9907,6 +9956,7 @@ msgstr "Ignorieren"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "Bild"
 
@@ -10448,6 +10498,7 @@ msgid "Keys"
 msgstr "Schlüssel"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "Art"
 
@@ -11208,6 +11259,7 @@ msgstr "MCP-OAuth-Clients"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "MCP-Server"
 
@@ -12126,6 +12178,7 @@ msgstr "Nächste Woche"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "Nein"
 
@@ -13143,8 +13196,8 @@ msgid "Opening recording…"
 msgstr "Aufnahme wird geöffnet…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Die App öffnet sich mit Fingerabdruck, Gesicht oder Bildschirmsperre und wird in den zuletzt verwendeten Apps verdeckt. Gilt nur für dieses Telefon. Benachrichtigungen zeigen weiterhin den Nachrichtentext."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Die App öffnet sich mit Fingerabdruck, Gesicht oder Bildschirmsperre und wird in den zuletzt verwendeten Apps verdeckt. Gilt nur für dieses Telefon."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14136,6 +14189,10 @@ msgstr "Öffentliches MCP-Verzeichnis"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Öffentliche Server brauchen https://. HTTP funktioniert nur im lokalen Netzwerk."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Route mit öffentlichen Verkehrsmitteln"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -14303,6 +14360,7 @@ msgstr "Echtzeit-Stimme"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "Grund"
 
@@ -15000,6 +15058,7 @@ msgstr "Antwort"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "Antworten"
 
@@ -15036,6 +15095,11 @@ msgstr "Unveränderte Prüfungen melden"
 #: packages/i18n/src/routine-event-messages.ts
 msgid "repository"
 msgstr "Repository"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "Kostenpflichtige Anfrage an „{0}“ senden?"
 
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
@@ -15999,6 +16063,7 @@ msgid "Searching…"
 msgstr "Suche…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "Secret"
 
@@ -16165,6 +16230,7 @@ msgstr "Löschcode senden"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "Feedback senden"
 
@@ -16572,6 +16638,7 @@ msgid "Shared logins"
 msgstr "Geteilte Logins"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "Geteilte Erinnerungen"
 
@@ -16657,6 +16724,10 @@ msgstr "Bots anzeigen"
 #: apps/mobile/components/thread/header/chat-route-header.tsx
 msgid "Show chats"
 msgstr "Chats einblenden"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Inhalt in Benachrichtigungen zeigen"
 
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
@@ -16986,6 +17057,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "Skill"
 
@@ -17084,6 +17156,10 @@ msgstr "Zurückgestellt"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Einige Logins wurden möglicherweise gespeichert. Ein erneuter Import der Datei überspringt sie."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Manche Mitteilungen, etwa von einer älteren Version dieser App eingerichtete, können sie weiterhin zeigen."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -17356,6 +17432,10 @@ msgstr "Sprachchat starten"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Plan jetzt starten?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Start: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -18266,6 +18346,7 @@ msgstr "Dieser Anruf klingelt nicht mehr."
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "Das kann nicht rückgängig gemacht werden."
 
@@ -18710,6 +18791,7 @@ msgstr "Der Zeitplan kann abweichen"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "Titel"
 
@@ -19894,6 +19976,10 @@ msgstr "Warten…"
 msgid "Wake"
 msgstr "Aufwecken"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Route zu Fuß"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20072,6 +20158,10 @@ msgstr "Wenn aktiviert, bleibt das Audio auf diesem Mac. Dein Sprachanbieter erh
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Wenn der Bot fertig ist oder eine Eingabe benötigt"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Wenn dies aus ist, bleiben Namen und Nachrichten verborgen. Bei eingehenden Anrufen siehst du weiterhin, wer anruft."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
@@ -20264,6 +20354,7 @@ msgstr "Jährlich −{percent} %"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "Ja"
 
