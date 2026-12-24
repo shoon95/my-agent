@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, PendingApproval, RunActivityRow } from "@rakazo/contracts";
+import type { Bot, ChatAlert, PendingApproval, RunActivityRow } from "@rakazo/contracts";
 import { isDurableMessage } from "@rakazo/core";
 import { temporaryChatEnds, temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import { Button, toast } from "@rakazo/ui-web";
@@ -13,6 +13,7 @@ import { approvalPath } from "../approvals/approval-target";
 import type { useTranscriptView } from "../chat/use-transcript-view";
 import { rightPanelStorageKey } from "../right-panel-state";
 import type { RightPanel } from "../use-right-panel";
+import { chatAlertRoute } from "../use-shell-navigation";
 import { useTemporaryChatStart } from "./use-temporary-chat-start";
 
 type SideChatSelection = {
@@ -109,6 +110,10 @@ export function useSideChats(
       const { bot, chat } = item;
       const sideThreadId = chat.kind === "bot" ? chat.sideThreadId : undefined;
       openBeside(approvalPath(item, spaceId), bot.id, sideThreadId);
+    },
+    /** 누른 알림이 온 대화를 연다. */
+    openAlert(alert: Parameters<typeof chatAlertRoute>[0] & Pick<ChatAlert, "sideThreadId">) {
+      openBeside(chatAlertRoute(alert), alert.botId, alert.sideThreadId);
     },
     /** 작업이 돈 대화를 연다. */
     openRun({ botId, groupId, sideThreadId, waitingMessageId }: RunActivityRow) {

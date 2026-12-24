@@ -65,7 +65,7 @@ type ChatAlertOptions = {
   /** A desktop notification's chat can belong to another Space than the shell's. */
   openChat: (
     chat: Pick<ChatAlert, "botId" | "groupId"> &
-      Partial<Pick<ChatAlert, "spaceId" | "externalConversationId">>,
+      Partial<Pick<ChatAlert, "spaceId" | "externalConversationId" | "sideThreadId">>,
   ) => void;
   /** The signed-in person, whose own messages never notify them. */
   meId: string | undefined;

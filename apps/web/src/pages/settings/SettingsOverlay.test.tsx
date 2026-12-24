@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { flush } from "@rakazo/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -41,6 +42,7 @@ const { providerConfig, updaterStatus } = vi.hoisted(() => ({
 vi.mock("../../lib/query/rpc", () => ({
   rpc: { updater: { status: updaterStatus } },
   createSpaceRpc: (spaceId: string | null) => ({
+    me: async () => ({}),
     memory: { providerConfig: () => providerConfig(spaceId) },
   }),
   selectedSpaceId: () => null,
@@ -139,6 +141,7 @@ vi.mock("../../components/computers/ComputersUnavailableHint", () => ({
   computersAreUnavailable: () => false,
 }));
 
+import { spaceQueries } from "../../lib/query/query";
 import { SettingsOverlay } from "./SettingsOverlay";
 
 const acme = { id: "space-a", name: "Acme" };
@@ -174,6 +177,7 @@ async function render(props: Partial<React.ComponentProps<typeof SettingsOverlay
   await rerender(props);
   return {
     container,
+    queryClient,
     rerender,
     cleanup: async () => {
       await act(async () => root.unmount());
@@ -474,6 +478,32 @@ it("finds a desktop shortcut from a different section and clears search on selec
     expect(onSectionChange).toHaveBeenCalledWith("live");
     expect(input.value).toBe("");
     expect(nav.querySelectorAll("button").length).toBeGreaterThan(1);
+  } finally {
+    await cleanup();
+  }
+});
+
+it("finds quiet hours only where the server has them", async () => {
+  const { container, queryClient, cleanup } = await render({});
+  try {
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const know = (chatPreferences: object) =>
+      act(async () => {
+        queryClient.setQueryData([...spaceQueries(null, null).me.queryKey()], { chatPreferences });
+        await flush();
+      });
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+        input,
+        "quiet hours",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const found = () => container.querySelectorAll("nav button").length;
+    await know({ streamReplies: true });
+    expect(found()).toBe(0);
+    await know({ quietHours: null });
+    expect(found()).toBe(1);
   } finally {
     await cleanup();
   }

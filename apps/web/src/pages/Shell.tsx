@@ -245,7 +245,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
         setMobileSidebarOpen(false);
         if (chat.spaceId && chat.spaceId !== shellSpaceId)
           openSpaceChatRef.current(chat.spaceId, chatAlertRoute(chat));
-        else navigate(chatAlertRoute(chat));
+        else sideChats.openAlert(chat);
       },
       meId: userId,
       groupsRef,

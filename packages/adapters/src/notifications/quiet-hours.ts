@@ -120,8 +120,9 @@ export async function sendHeldPushes(
     );
     // Only now, so a push that is tried again tells the tabs once. A tab follows one Space.
     const tabs = held.filter((chat, i) => held.findIndex((c) => c.spaceId === chat.spaceId) === i);
-    for (const { spaceId, groupId, externalConversationId: team, ...chat } of tabs) {
-      const message = { ...chat, ...summary };
+    for (const { spaceId, groupId, externalConversationId: team, sideChat, ...chat } of tabs) {
+      const beside = sideChat ? { sideThreadId: chat.threadId } : {};
+      const message = { ...chat, ...summary, ...beside };
       await publishChatAlert(deps.events, { spaceId, userId }, message, groupId, team);
     }
   } catch (error) {
