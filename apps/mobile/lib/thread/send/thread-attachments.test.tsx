@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
-import { deferred } from "@rakazo/core/test-async";
+import { resolveComposerSendPlan } from "@rakazo/core";
+import { deferred, flush } from "@rakazo/core/test-async";
 import { act, Suspense, startTransition, use, useLayoutEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  finishIncomingShare,
   releaseIncomingShareFiles,
   retryIncomingShare,
   takeIncomingShare,
@@ -13,6 +15,13 @@ import {
 import type { PickedAttachment } from "../../composer/pick-attachments";
 import { pickDocuments, readDroppedFiles, readSharedFiles } from "../../composer/pick-attachments";
 import { useIncomingShareImport, useThreadAttachments } from "./thread-attachments";
+import {
+  clearUnsentSends,
+  configureUnsentSends,
+  restoreUnsentSends,
+  sendWaitingMessages,
+  useThreadFeedback,
+} from "./thread-feedback";
 
 const sessionCaches = vi.hoisted(() => [] as Array<() => void>);
 const fileDrop = vi.hoisted(() => ({
@@ -63,6 +72,7 @@ vi.mock("../../composer/composer-draft", () => ({
   },
 }));
 vi.mock("../../composer/incoming-share", () => ({
+  finishIncomingShare: vi.fn(),
   isIncomingShareCurrent: vi.fn(() => true),
   releaseIncomingShareFiles: vi.fn(),
   retryIncomingShare: vi.fn(),
@@ -109,6 +119,12 @@ function Probe({
   return null;
 }
 
+const account = {
+  apiBase: "https://example.test",
+  userId: "user-1",
+  spaceId: null,
+  cacheSession: "session",
+};
 const defaultUploadConfig = {};
 const twoAttachments = { maxAttachmentsPerMessage: 2 };
 
@@ -299,6 +315,153 @@ it("keeps the iOS share copy until its attachment is sent or removed", async () 
   expect(releaseIncomingShareFiles).toHaveBeenCalledWith([
     { uri: "file:///group/a1.txt", name: "", mimeType: null },
   ]);
+});
+
+describe("a share that Android gives again until it is done", () => {
+  let feedback: ReturnType<typeof useThreadFeedback>;
+  let nonce = 0;
+  /** What the queue does with a message: whether it can be saved and whether it goes out. */
+  const queue = { full: false, online: false, upload: deferred<{ id: string }>() };
+
+  function Chat({ botId }: { botId: string }) {
+    feedback = useThreadFeedback(botId, () => `nonce-${++nonce}`);
+    return <ImportProbe botId={botId} />;
+  }
+  async function open(botId: string) {
+    mount(<Chat botId={botId} />);
+    await act(async () => {});
+  }
+  function share(generation: number, text: string, names: string[], unread: string[] = []) {
+    const file = (name: string) => ({ uri: `content://${name}`, name, mimeType: null });
+    const files = [...names, ...unread].map(file);
+    const taken = { text, files, arrivedAt: Date.now(), generation };
+    vi.mocked(takeIncomingShare).mockReturnValueOnce(taken);
+    vi.mocked(readSharedFiles).mockResolvedValueOnce({
+      attachments: names.map(picked),
+      skipped: unread.map((name) => ({ name, reason: "could not read" })),
+      failedFiles: unread.map(file),
+      sources: names.map((name) => file(name).uri),
+    });
+    return taken;
+  }
+  const drop = (id: string) =>
+    act(() => attachments.setPendingAttachments((all) => all.filter((item) => item.id !== id)));
+  /** Queues every attachment and empties the composer, as sending a message does. */
+  const send = () =>
+    act(async () => {
+      const attempt = feedback.sendAttempt({
+        originThreadKey: "chat",
+        displayText: "",
+        replyPreview: null,
+        botTarget: "chat",
+        reroutedToGroup: false,
+        plan: resolveComposerSendPlan({ text: "", mentions: [], hasAttachments: true }),
+        attachments: attachments.activePendingAttachments,
+      });
+      attachments.setPendingAttachments([]);
+      void feedback.send(attempt);
+      await flush();
+    });
+
+  beforeEach(() => {
+    vi.mocked(finishIncomingShare).mockClear();
+    Object.assign(queue, { full: false, online: false, upload: deferred<{ id: string }>() });
+    configureUnsentSends({
+      request: async () => ({ seq: 1 }),
+      upload: () => queue.upload.promise,
+      scope: () => account,
+      serverReachable: () => queue.online,
+      passwordChanging: () => false,
+      errorText: String,
+      notDelivered: () => {},
+      disk: {
+        admit({ payload }) {
+          if (queue.full) throw new Error("No space left on device");
+          payload.attachments = payload.attachments.map((item) => ({ ...item, uri: "outbox/0" }));
+          return true;
+        },
+        save: () => {},
+        forget: () => {},
+        load: () => [],
+        clear: () => {},
+      },
+    });
+    restoreUnsentSends();
+  });
+  afterEach(async () => {
+    disk.full = false;
+    // The queue sends one message at a time, so an upload left open would hold up the next test's.
+    queue.upload.resolve({ id: "artifact" });
+    await act(flush);
+    act(() => clearUnsentSends());
+  });
+
+  it("is done when its text is saved, and kept while the phone cannot save it", async () => {
+    const text = share(11, "An article.", []);
+    await open("bot-text");
+    expect(finishIncomingShare).toHaveBeenCalledExactlyOnceWith(text);
+    unmount();
+
+    disk.full = true;
+    share(12, "Another.", ["f1"]);
+    await open("bot-text");
+    expect(attachments.sharedText).toBe("An article.\n\nAnother.");
+    drop("f1");
+    expect(finishIncomingShare).toHaveBeenCalledOnce();
+  });
+
+  it("is done when its last file is removed, whichever read brought it", async () => {
+    share(13, "", ["g1", "g2"], ["g3"]);
+    await open("bot-g");
+    drop("g1");
+    unmount();
+    const rest = share(13, "", ["g3"]);
+    await open("bot-g");
+    drop("g3");
+    expect(finishIncomingShare).not.toHaveBeenCalled();
+    drop("g2");
+    expect(finishIncomingShare).toHaveBeenCalledOnce();
+    expect(vi.mocked(finishIncomingShare).mock.lastCall?.[0].generation).toBe(rest.generation);
+  });
+
+  it("is done when all that could be read is sent, but not when nothing could be", async () => {
+    share(14, "", [], ["h1", "h2"]);
+    await open("bot-h");
+    expect(finishIncomingShare).not.toHaveBeenCalled();
+    unmount();
+    share(14, "", ["h1"], ["h2"]);
+    await open("bot-h");
+    expect(finishIncomingShare).not.toHaveBeenCalled();
+    await send();
+    expect(finishIncomingShare).toHaveBeenCalledOnce();
+  });
+
+  it("is done once the queue has saved its message, however long the upload takes", async () => {
+    queue.online = true;
+    share(15, "", ["i1"]);
+    await open("bot-i");
+    await send();
+    expect(finishIncomingShare).toHaveBeenCalledOnce();
+  });
+
+  it("is kept until a message the queue could not save has been delivered", async () => {
+    queue.full = true;
+    share(16, "", ["j1"]);
+    await open("bot-j");
+    await send();
+    expect(finishIncomingShare).not.toHaveBeenCalled();
+    queue.online = true;
+    await act(async () => {
+      void sendWaitingMessages();
+      await flush();
+    });
+    expect(finishIncomingShare).not.toHaveBeenCalled();
+    await act(async () => {
+      queue.upload.resolve({ id: "artifact" });
+      await flush();
+    });
+    expect(finishIncomingShare).toHaveBeenCalledOnce();
+  });
 });
 
 it("restores the destination chat's draft on a warm link to another chat", () => {
