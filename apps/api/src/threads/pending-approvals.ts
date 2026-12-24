@@ -118,13 +118,13 @@ export async function listPendingApprovals(
       select: { id: true, run: { select: runSelect } },
     }),
   ]);
+  const listed = waiting.slice(0, PENDING_APPROVALS_MAX);
+  // Not a skip: a wait answered since the first read would move another one past it.
   const further =
     waiting.length < take
       ? []
       : await prisma.run.findMany({
-          where: waits,
-          orderBy: longestWait,
-          skip: PENDING_APPROVALS_MAX,
+          where: { ...waits, id: { notIn: listed.map((run) => run.id) } },
           select: { id: true },
         });
   return {
@@ -133,7 +133,7 @@ export async function listPendingApprovals(
         deps,
         await loadCards(
           prisma,
-          waiting.slice(0, PENDING_APPROVALS_MAX).map((run) => ({ run })),
+          listed.map((run) => ({ run })),
         ),
       ),
       more: further.length,

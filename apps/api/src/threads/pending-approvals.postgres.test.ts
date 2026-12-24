@@ -25,6 +25,7 @@ import {
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
+import { listPendingApprovals } from "./pending-approvals.js";
 
 const enabled = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATABASE_URL);
 const DAY = 24 * 60 * 60 * 1000;
@@ -460,6 +461,32 @@ describe.skipIf(!enabled)("runs.approvals (PostgreSQL)", () => {
     expect([titles(expired), expired.more]).toEqual([["kept"], 0]);
     await as(me).threads.redoApproval({ botId: elsewhere.botId, messageId, text: "Do it again" });
     expect((await as(me).runs.approvals()).expired.cards).toEqual([]);
+  });
+
+  it("counts every wait left out when one is answered between the two reads", async () => {
+    for (let index = 0; index < 52; index += 1) await ask(`card ${index}`);
+    const all = await system.run.findMany({
+      where: { userId: me.userId, status: "waiting_input" },
+      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+    });
+    const beyond = all.slice(50).map(({ id }) => id);
+    const answering = prisma.$extends({
+      query: {
+        run: {
+          async findMany({ args, query }) {
+            const found = await query(args);
+            // The read of the cards, which looks one past what it lists.
+            if (args.take === 51)
+              await system.run.update({ where: { id: all[0]!.id }, data: { status: "running" } });
+            return found;
+          },
+        },
+      },
+    });
+    const env = { approvalCardKey: "key" };
+    const deps = { prisma: answering as unknown as typeof prisma, env };
+    const { waiting } = await runAsTenant(me, () => listPendingApprovals(deps, me));
+    expect([...waiting.moreRunIds!].sort()).toEqual(beyond.sort());
   });
 
   it("shows the longest waits first and counts the ones it leaves out", async () => {
