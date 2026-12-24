@@ -4862,6 +4862,10 @@ msgstr "חיבור משלי"
 msgid "Connect OAuth"
 msgstr "חיבור OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "לחבר את הבוט הזה לשירות ששומר את מפתחות ה-API שלך?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18516,6 +18520,7 @@ msgid "This reset link is invalid or expired"
 msgstr "קישור האיפוס אינו תקין או שפג תוקפו"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "הרוטינה הזו השתנתה. יש לסגור את החלון ולבדוק אותה."
 

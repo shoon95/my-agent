@@ -47,6 +47,7 @@ export const CARD_PHRASES = {
   runOnComputer: "Run on your computer?",
   useApp: "Use {0} on your computer?",
   runShell: "Allow Shell?",
+  connectKeys: "Connect this bot to the service that keeps your API keys?",
   call: "Call {0} at {1}?",
   goal: "Goal",
   language: "Language",

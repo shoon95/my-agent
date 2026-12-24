@@ -124,7 +124,7 @@ function MailReview({
       ) : null}
       {conflict ? (
         <Text style={{ color: c.mutedForeground }}>
-          같은 이름의 작업이 있어요. 봇의 루틴에서 확인해 주세요.
+          같은 이름의 작업이 있어요. 봇의 자동 실행에서 확인해 주세요.
         </Text>
       ) : (
         <NativeActionButton
@@ -151,7 +151,7 @@ function MailReview({
       )}
       {toggle.error || routines.isError || reviews.failed ? (
         <Text style={{ color: c.destructive }}>
-          루틴 상태를 확인할 수 없어요. 다시 열어 주세요.
+          자동 실행 상태를 확인할 수 없어요. 다시 열어 주세요.
         </Text>
       ) : null}
     </View>

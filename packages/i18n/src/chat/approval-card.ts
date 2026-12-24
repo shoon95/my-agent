@@ -157,6 +157,7 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   runOnComputer: () => t`Run on your computer?`,
   useApp: (v) => t`Use ${v[0]} on your computer?`,
   runShell: () => t`Allow Shell?`,
+  connectKeys: () => t`Connect this bot to the service that keeps your API keys?`,
   call: (v) => t`Call ${v[0]} at ${v[1]}?`,
   goal: () => t`Goal`,
   language: () => t`Language`,
