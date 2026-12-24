@@ -44,7 +44,7 @@ import {
   prepareInstruction,
   newsInstruction,
   recoveryInstruction,
-  requestInstructions,
+  requestInstruction,
   persistenceInstruction,
 } from "./brief.prompt";
 import { Store } from "./store";
@@ -822,7 +822,7 @@ function workspace(data: string, account: string, primary: boolean) {
                       ? j.context.sharedResearch
                         ? researchInMeet
                         : researchPublicTopic
-                      : requestInstructions[j.kind],
+                      : requestInstruction(j),
         parts: j.kind === "media" ? manifest(j.room) : undefined,
       });
     }

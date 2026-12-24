@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { findSensitiveText } from "@rakazo/core";
 import { Problem, restricted } from "./domain";
+import { askDraft, draft, type Drafted, oneLine } from "./drafts";
 import { dueDate } from "./due-date";
 import { today } from "./frequency";
-import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 import { type Unanswered, waited } from "./unanswered";
 
@@ -39,15 +39,13 @@ type Kept = {
   at: number;
   due: string;
 };
-type Promised = Kept & {
-  id: string;
-  uploaded: number;
-  told: number | null;
-  removed: number | null;
-  job: string | null;
-  reply: string | null;
-  drafted: number | null;
-};
+type Promised = Kept &
+  Drafted & {
+    id: string;
+    uploaded: number;
+    told: number | null;
+    removed: number | null;
+  };
 type Day = ReturnType<typeof today>;
 
 /** 하겠다는 말끝. 인사로 쓰는 "~겠습니다"는 뺀다. 약속인지는 모델이 고른다. */
@@ -83,10 +81,13 @@ export function findPromises(db: Store, mails: Written[]): Said[] {
 
 /** 모델에 보낼 브리핑 요청. 메일을 가리키는 id와 어디까지 읽었는지는 서버에만 둔다. */
 export function withoutIds(request: string) {
-  const { said, read, ...rest } = JSON.parse(request);
+  const { said, read, waiting = [], ...rest } = JSON.parse(request);
   if (!said) return request;
-  const shown = (said as Said[]).map(({ mail, thread, ...row }) => row);
-  return JSON.stringify({ ...rest, said: shown });
+  return JSON.stringify({
+    ...rest,
+    waiting: (waiting as Unanswered[]).map(({ id, thread, ...row }) => row),
+    said: (said as Said[]).map(({ mail, thread, ...row }) => row),
+  });
 }
 
 function keep(db: Store, { room, mail, thread, ...row }: Kept) {
@@ -177,7 +178,6 @@ export const dated = (at: number, timeZone: string) =>
     month: "long",
     day: "numeric",
   });
-const oneLine = (title: string) => title.replace(/\s+/g, " ").trim();
 /** 약속 하나를 보이는 글. 기한이 없으면 limit는 빈 글이다. */
 function describe(
   { room, uploaded, text, who, title, at, due }: Promised,
@@ -199,17 +199,6 @@ function describe(
 export function promiseLine(promise: Promised, day: Day) {
   const { text, source, limit } = describe(promise, day);
   return [text, source, limit].filter(Boolean).join(" · ");
-}
-/** 메일로 한 약속의 답장 초안. 받는 이가 여럿이거나 주소가 잘려 저장됐으면 to는 빈 글이다. */
-function draft({ who, title, job, reply, drafted }: Promised) {
-  const subject = oneLine(title);
-  return {
-    state: job ? "writing" : reply ? "ready" : drafted ? "failed" : "none",
-    to: who.includes(" ") || who.length >= 95 ? "" : who,
-    subject: !subject || /^re:/i.test(subject) ? subject : "Re: " + subject,
-    text: reply ?? "",
-    at: drafted ?? 0,
-  };
 }
 /** 오늘 화면에 보일 목록. 글은 여기서 모두 만든다. 뺀 것은 실수로 눌렀을 때 되살리도록 마지막 다섯 개만 준다. */
 export function promiseList(db: Store, now: number) {
@@ -241,23 +230,12 @@ export function promiseList(db: Store, now: number) {
       .map(item),
   };
 }
-/** 답장 초안의 상한. 하루에 맡기는 횟수와, 받아들이는 글의 길이다. */
-const repliesPerDay = 20;
-const longestReply = 1200;
 /** 답장 초안을 맡긴다. 이미 쓰는 중이면 그대로 둔다. */
 function askReply(db: Store, { id, job }: Promised, now: number) {
   if (job) return;
-  const { date } = today(db, now);
-  const [day, count] = setting(db, "repliesAsked").split(" ");
-  const asked = day === date ? Number(count) : 0;
-  if (asked >= repliesPerDay)
-    throw new Problem(
-      `답장 초안은 하루에 ${repliesPerDay}번까지 쓸 수 있어요. 내일 다시 눌러 주세요.`,
-    );
-  storeSetting(db, "repliesAsked", `${date} ${asked + 1}`);
   db.write(
     "INSERT OR REPLACE INTO promise_replies VALUES(?,?,NULL,?)",
-    ...[id, db.enqueue("home", "reply"), now],
+    ...[id, askDraft(db, now), now],
   );
 }
 /** 답장 초안을 쓸 모델에 보낼 글. 여기 있는 넷만 간다. 그사이 약속이 지워졌으면 없다. */
@@ -270,15 +248,6 @@ export function replyRequest(db: Store, job: string) {
   const { text, title, at, due } = promise;
   const sent = today(db, at).date;
   return JSON.stringify({ promise: text, subject: title, sent, due });
-}
-/** 모델이 쓴 초안을 적는다. 비었거나 너무 길면 적지 않아, 쓰지 못한 것이 된다. */
-export function saveReply(db: Store, job: string, answer: string) {
-  let reply;
-  try {
-    reply = JSON.parse(answer).reply.trim();
-  } catch {}
-  if (!reply || reply.length > longestReply) return;
-  db.write("UPDATE promise_replies SET text=? WHERE job=?", reply, job);
 }
 /** 목록에서 빼거나(remove), 할 일로 옮기거나(task), 뺀 것을 되살리거나(restore), 답장 초안을 맡긴다(reply). */
 export function movePromise(db: Store, id: unknown, to: unknown, now: number) {

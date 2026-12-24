@@ -471,7 +471,7 @@ def run(job):
     if job["kind"] in ("prepare", "brief", "news"):
         status[0] = "다른 방법으로 확인 중" if job.get("attempt") else "자료 확인 중"
     if job["kind"] == "reply":
-        status[0] = "답장 초안 작성 중"
+        status[0] = "메일 초안 작성 중"
     if job["kind"] == "travel":
         status[0] = "이동 시간 어림 중"
     if job["kind"] == "listen":

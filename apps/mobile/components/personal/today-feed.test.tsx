@@ -246,7 +246,7 @@ it("답장 초안은 눌러야 쓰고, 고친 글을 메일 앱으로 가져간�
     await press("견적서 복사");
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith("처음 글");
     expect(find("견적서 복사했어요")).not.toBeNull();
-    await press("견적서 답장 글");
+    await press("견적서 답장 초안 고치기");
     expect(find("견적서 복사했어요")).toBeNull();
     // 창을 닫았다 열어도 고친 글은 남는다.
     await press("닫기");
@@ -271,6 +271,68 @@ it("답장 초안은 눌러야 쓰고, 고친 글을 메일 앱으로 가져간�
     expect(asked()).toEqual([ask, ask]);
     await show("ready", "새 글", 2);
     expect(written()).toBe("새 글");
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("답을 기다리는 메일도 같은 목록에서 다시 묻는 글을 쓰고, 할 일로는 옮기지 않는다", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.mocked(requestPersonal).mockClear();
+  vi.mocked(openMailDraft).mockClear();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const row = (id: string, text: string, state = "none") => {
+    const reply = { state, to: "kim@example.com", subject: "Re: 견적", text: "처음 글", at: 1 };
+    return { id, text, detail: "12월 18일에 보냄", reply };
+  };
+  const show = async (nudges?: object) => {
+    const left = [row("p", "견적서 보낼게요")];
+    Object.assign(day, { promises: { summary: "1개", left, removed: [] }, nudges });
+    await act(async () => root.render(<TodayScreen />));
+  };
+  const find = (name: string) => host.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`);
+  const press = (name: string) => act(async () => find(name)!.click());
+  const sheet = () => host.querySelector("dialog")!.textContent;
+  const removed = [row("c", "일정 조율")];
+  try {
+    // 옛 서버는 nudges를 주지 않는다.
+    for (const nudges of [undefined, { summary: "없음", left: [], removed }]) {
+      await show(nudges);
+      expect(host.textContent).not.toContain("답을 기다리는 메일");
+      expect(host.textContent).toContain("하겠다고 한 일");
+    }
+    const failed = row("b", "시안 문의", "failed");
+    await show({ summary: "2개", left: [row("a", "견적 문의"), failed], removed });
+    await press("답을 기다리는 메일");
+    expect(host.querySelectorAll("dialog")).toHaveLength(1);
+    expect(sheet()).not.toMatch(/할 일에 넣기|답장 초안|회의록|견적서/);
+    expect(sheet()).toContain("다시 묻는 글을 쓰지 못했어요");
+    expect(sheet()).toMatch(/알린 지 14일.*메일 제목과 보낸 날이 AI 모델 회사로 가요/);
+    expect(sheet()).toContain("목록에서 뺀 메일일정 조율");
+    await press("견적 문의 다시 묻는 글");
+    await press("시안 문의 끝냈어요");
+    await press("일정 조율 되살리기");
+
+    await show({ summary: "1개", left: [row("a", "견적 문의", "ready")], removed });
+    await press("견적 문의 다시 묻는 글 고치기");
+    await press("견적 문의 메일 앱에서 열기");
+    expect(openMailDraft).toHaveBeenCalledWith({
+      to: "kim@example.com",
+      subject: "Re: 견적",
+      body: "고친 글",
+    });
+    await press("견적 문의 다시 쓰기");
+    const [title, , choices] = vi.mocked(Alert.alert).mock.lastCall!;
+    expect(title).toContain("다시 묻는 글을 다시 쓸까요?");
+    await act(async () => choices!.find(({ style }) => style !== "cancel")!.onPress!());
+    expect(vi.mocked(requestPersonal).mock.calls.map(([, , action]) => action)).toEqual([
+      { action: "nudge", id: "a", to: "reply" },
+      { action: "nudge", id: "b", to: "remove" },
+      { action: "nudge", id: "c", to: "restore" },
+      { action: "nudge", id: "a", to: "reply" },
+    ]);
   } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();

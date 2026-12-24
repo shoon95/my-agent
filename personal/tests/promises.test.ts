@@ -14,6 +14,7 @@ import { setting, storeSetting, wake } from "../src/settings";
 import { sentRead } from "../src/unanswered";
 import { Mailbox } from "../src/sources";
 import { korea, mornings } from "./morning.test";
+import "./nudges.test";
 
 const heading = "메일과 회의에서 나온 일 (이미 하셨나요?)";
 /** 12월에 보낸 메일. 대화를 적지 않으면 새로 쓴 메일이다. */
@@ -722,7 +723,7 @@ test("disconnecting mail erases its promises, and time erases the rest", async (
     password: "notARealSecret",
   });
   t.mock.timers.setTime(korea("23T08:01"));
-  const ask = { since: 0, until: 0, done: [], after: 0, read: [] };
+  const ask = { since: 0, until: 0, done: [], after: 0, read: [], told: [] };
   assert.deepEqual(await mailbox.check({}, ask), [row]);
   mailbox.disconnect();
   assert.deepEqual([count(), removed()], [1, 1]);

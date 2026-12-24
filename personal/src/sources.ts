@@ -13,6 +13,7 @@ import type { Store } from "./store";
 import { clean, Problem, restricted } from "./domain";
 import { remember, invalidateContext } from "./continuity";
 import { forgetPayments, paidAsk, takePaid } from "./payments";
+import { takeAnswered } from "./nudges";
 import { endOutage, outageRule, outageTold, reportOutage } from "./notices";
 import { setting, wake } from "./settings";
 import type { SentRow } from "./promises";
@@ -322,6 +323,7 @@ export class Mailbox {
     this.db.write("delete from mail_notices");
     this.db.write("delete from inputs where kind='mail'");
     this.db.write("delete from promises where room is null");
+    this.db.write("delete from nudges");
     this.db.write(
       "delete from settings where k in ('mailChecked','mailError','mailPhone','mailMissed') or k like 'mailOmit/%'",
     );
@@ -385,6 +387,7 @@ export class Mailbox {
       const found = await this.fetch({ ...c, ...paid }, search, tries, sent);
       if (version !== this.version) return [];
       takePaid(this.db, found, Date.now());
+      takeAnswered(this.db, found);
       const isReceived = (row: Row): row is Received => !isSent(row);
       const rows = found.filter(isReceived).slice(0, 8);
       const mine = found.filter(isSent);

@@ -17,6 +17,7 @@ import {
   settlePromises,
   type Written,
 } from "./promises";
+import { keepNudges } from "./nudges";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 import {
@@ -161,6 +162,7 @@ export function saveMorning(
   const unnamed = waiting.slice(shown);
   const settled = asked.filter((mail) => !unnamed.includes(mail));
   settleSent(db, settled, now);
+  keepNudges(db, waiting.slice(0, shown), now);
 }
 /** 시작한 브리핑이 답할 메일을 모델이 고르기를 기다리고 있는지. */
 export function morningWaits(db: Store, now: number) {
