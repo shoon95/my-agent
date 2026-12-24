@@ -60,8 +60,12 @@ function releaseShareCopy(uri: string) {
   releaseIncomingShareFiles([{ uri, name: "", mimeType: null }]);
 }
 
+/** The share whose text could not be saved, so only Android still has it if the app ends. */
+let unsavedShare: number | undefined;
+
 /** Lets Android forget a share once none of its files, read together or later, can be lost. */
 function finishShare(share: IncomingShare) {
+  if (share.generation === unsavedShare) return;
   for (const copy of retainedCopies.values())
     if (copy.share?.generation === share.generation) return;
   finishIncomingShare(share);
@@ -415,7 +419,7 @@ export function useIncomingShareImport({
             ? t`Skipped ${ph({ items: skipped.map((item) => formatAttachmentSkip(item)).join(", ") })}`
             : null,
         );
-        const saved = !share.text || addSharedText(share.text);
+        if (share.text && !addSharedText(share.text)) unsavedShare = share.generation;
         // A file that became an attachment keeps its share copy until that attachment is sent
         // or removed; the rest are done (a retried one stays with its share).
         const sources = result.sources.slice(0, accepted.length);
@@ -425,7 +429,7 @@ export function useIncomingShareImport({
         });
         // Text is saved with the draft, but unsent files are gone with the app. When nothing of it
         // could be read, Android keeps it all.
-        if (saved && (share.text || !result.failedFiles.length)) finishShare(share);
+        if (share.text || !result.failedFiles.length) finishShare(share);
         // A copy an unsent attachment still owns stays, even when this share left its file out:
         // the share extension reuses a file's name for its copy.
         const owned = new Set([...retainedCopies.values()].map(({ uri }) => uri));
