@@ -72,7 +72,7 @@ function meetings(t: TestContext) {
       .reverse();
   const prepare = () => {
     const upcoming: Upcoming[] = state.events.map(({ at, values, ...row }) => ({
-      ...{ at: korea(at), titleFields: ["title"], ...row },
+      ...{ at: korea(at), end: null, titleFields: ["title"], ...row },
       values: values && JSON.stringify(values),
     }));
     return prepareMeetings(state.db, state as any, upcoming);
@@ -330,7 +330,8 @@ test("mail wanted for a meeting is left alone once suggestions are off", async (
 test("the morning briefing and a meeting that comes near share one look at the mail", async (t) => {
   const { state, at, cards } = mornings(t);
   const mail = { connected: true, busy: false, last: 0 } as any;
-  const event = { id: "a", at: korea("23T08:30"), titleFields: ["title"] };
+  const at0830 = { id: "a", at: korea("23T08:30"), end: null };
+  const event = { ...at0830, titleFields: ["title"] };
   const values = JSON.stringify({ title: "알파 견적" });
   const prepare = () =>
     prepareMeetings(state.db, mail, [{ ...event, values }], Date.now());
