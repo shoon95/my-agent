@@ -20,7 +20,7 @@ import {
   TEMPORARY_CHAT_CLI_MODEL_ERROR,
   userErrorMessage,
 } from "@rakazo/core";
-import { translateRunError } from "./run-error.js";
+import { translateRunError, translateRunSummary } from "./run-error.js";
 
 /** Text for a failure: human messages pass through; network and implementation detail become copy. */
 export function errorText(error: unknown, fallback = t`Something went wrong. Try again.`): string {
@@ -51,7 +51,9 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
     return translateRunError(TEMPORARY_CHAT_CLAUDE_CODE_SIGN_IN_ERROR);
   return (
     voiceAccountErrorText(error) ??
-    userErrorMessage(error, { fallback, offline: t`Could not reach the server` })
+    translateRunSummary(
+      userErrorMessage(error, { fallback, offline: t`Could not reach the server` }),
+    )
   );
 }
 

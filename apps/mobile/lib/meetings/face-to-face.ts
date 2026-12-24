@@ -211,17 +211,21 @@ export function halfOf(talk: Talk, side: Side) {
   // Only the speaker is asked to say it again; the phone's owner hears about everything else.
   const told = problem?.side === side || (owner && problem?.kind !== "unheard");
   const keeping = blocked === "keeping";
+  // Why nobody can speak. It stands where the speak button does, not among the turns, which can
+  // scroll it out of sight.
   const stopped = expired ? "expired" : blocked === "away" || keeping ? undefined : blocked;
-  const reason = stopped ?? (told ? problem?.kind : undefined);
-  const detail = owner && !stopped && problem?.detail;
+  const reason = told ? problem?.kind : undefined;
+  const detail = owner && problem?.detail;
   // Until the chat is known, nothing is promised about keeping.
   const mode = bot?.conversationMode;
   const keeps = mode ? words[mode] : owner && words.past;
-  const settings = reason === "voice" ? "/voice" : reason === "model" ? "/models" : undefined;
+  const missing = stopped ?? reason;
+  const settings = missing === "voice" ? "/voice" : missing === "model" ? "/models" : undefined;
   return {
     language,
     words,
     notice: [words.notice, ...(bot ? [words.clears, keeps] : [])].filter(Boolean).join("\n"),
+    barred: stopped && words[stopped],
     reason,
     alert: reason && (detail ? `${words[reason]}\n${detail}` : words[reason]),
     // What is missing is connected in the phone's settings, so only its owner is sent there.

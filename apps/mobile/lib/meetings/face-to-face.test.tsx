@@ -156,9 +156,9 @@ it("moves a half only to what is new to its reader", async () => {
   rpc.mockReturnValueOnce(again.promise);
   expect(await news(() => talk.retry(talk.turns[0]!))).toEqual([undefined, undefined]);
   expect(await news(() => again.resolve({ translation: "はい" }))).toEqual([0, 0]);
+  // Why nobody can speak is shown apart from the turns, so it moves no reader away from one.
   blocked = "call";
-  expect(await news(() => root.render(<Harness />))).toEqual(["alert", "alert"]);
-  // The same alert in another language is not new.
+  expect(await news(() => root.render(<Harness />))).toEqual([undefined, undefined]);
   expect(await news(() => talk.choose("mine", "ja"))).toEqual([undefined, undefined]);
   expect(talk.languages).toEqual({ mine: "ja", theirs: "ko" });
 });
@@ -252,10 +252,30 @@ it.each([
 it("shows each half in its reader's language, and only the owner where to connect", async () => {
   blocked = "voice";
   await draw();
-  expect(halfOf(talk, "theirs").alert).toBe("声を文字にする音声サービスを接続してください。");
-  expect(halfOf(talk, "mine").alert).toBe("말소리를 글로 바꿔 주는 음성 서비스를 연결해야 해요.");
+  expect(halfOf(talk, "theirs").barred).toBe("声を文字にする音声サービスを接続してください。");
+  expect(halfOf(talk, "mine").barred).toBe("말소리를 글로 바꿔 주는 음성 서비스를 연결해야 해요.");
   expect(halfOf(talk, "theirs").settings).toBeUndefined();
   expect(halfOf(talk, "mine").settings).toBe("/voice");
+});
+
+it("says why nobody can speak without taking away what became of the last turn", async () => {
+  rpc.mockRejectedValueOnce(failure("English", "BAD_REQUEST", 400));
+  await say("mine");
+  const model = "번역해 줄 AI 모델을 연결해야 해요.";
+  expect(halfOf(talk, "mine")).toMatchObject({ alert: model, settings: "/models" });
+  expect(halfOf(talk, "mine").barred).toBeUndefined();
+  blocked = "call";
+  await draw();
+  // A button under the reason for the call would seem to end it.
+  expect(halfOf(talk, "mine")).toMatchObject({ alert: model, settings: undefined });
+  expect(halfOf(talk, "mine").barred).toBe("통화 중이에요. 통화를 끝내면 말할 수 있어요.");
+  expect(halfOf(talk, "theirs").barred).toBe("通話中です。通話が終わると話せます。");
+  blocked = undefined;
+  await act(async () => vi.advanceTimersByTimeAsync(SITTING_MS));
+  expect(halfOf(talk, "mine")).toMatchObject({
+    alert: model,
+    barred: "30분이 지나 잠시 멈췄어요.",
+  });
 });
 
 it("lets one person speak at a time, for a minute, while turns are translated", async () => {
@@ -300,7 +320,7 @@ it("drops the recording when a call starts or the app is left, and everything on
   blocked = "call";
   await draw();
   await act(async () => recording.reject(new Error("stopped")));
-  expect(halfOf(talk, "mine").alert).toContain("통화 중이에요.");
+  expect(halfOf(talk, "mine").barred).toContain("통화 중이에요.");
   expect(talk).toMatchObject({ speaking: undefined, turns: [], problem: undefined });
   await act(async () => void talk.speak("mine"));
   expect(voice.recordClip).toHaveBeenCalledTimes(1);

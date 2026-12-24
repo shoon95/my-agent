@@ -302,3 +302,25 @@ export const translateRunError: RunErrorTranslator = (message, values) => {
       return message;
   }
 };
+
+const MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
+
+/** A run error the server already put into words, in the app's language. Other text stays as is. */
+export function translateRunSummary(summary: string): string {
+  if (!i18n.locale) return summary;
+  const [, limit, month, day] = /^(.+) Resets ([A-Z][a-z]{2}) (\d+)\.$/.exec(summary) ?? [];
+  if (limit) {
+    const said = translateRunSummary(limit);
+    if (said === limit) return summary;
+    const reset = Date.UTC(2000, MONTHS.indexOf(month!) / 3, Number(day));
+    const format = { month: "short", day: "numeric", timeZone: "UTC" } as const;
+    const date = new Intl.DateTimeFormat(i18n.locale, format).format(reset);
+    return translateRunError("{summary} Resets {date}.", { summary: said, date });
+  }
+  const [, provider, rest] =
+    /^(Your (?:OpenRouter|OpenAI|Anthropic|model provider)) (.+)$/.exec(summary) ?? [];
+  if (!provider) return translateRunError(summary);
+  const template = `{provider} ${rest}`;
+  const said = translateRunError(template, { provider: translateRunError(provider) });
+  return said === template ? summary : said;
+}

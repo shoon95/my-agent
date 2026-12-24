@@ -192,7 +192,10 @@ vi.mock("../../lib/layout/side-insets", () => ({
 vi.mock("../../lib/native/haptics", () => ({ hapticSuccess: () => undefined }));
 vi.mock("../../lib/navigation/screen-header", () => ({ useScreenHeader: vi.fn() }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
-vi.mock("../../lib/platform/app-foreground", () => ({ useAppForeground: () => true }));
+vi.mock("../../lib/platform/app-foreground", () => ({
+  useAppActive: () => true,
+  useAppForeground: () => true,
+}));
 vi.mock("../../lib/api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
 vi.mock("../../lib/artifacts/artifact-open", () => ({
   openMobileArtifact: vi.fn(),
@@ -333,6 +336,7 @@ import { setDeviceDateFormatForTests } from "../../lib/i18n/i18n";
 import { approvalText } from "../../lib/inbox/approval-selection";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
+import { answersForAllowedRun } from "../../lib/personal-calendar/allowed-runs";
 import { queryClient, refreshRpcQueries, rpcQuery } from "../../lib/query/query";
 import { sideChatKind } from "../../lib/thread/side-chat-kind";
 import { temporaryChatEnds } from "../../lib/thread/temporary-chat-label";
@@ -2376,8 +2380,43 @@ describe("answering approvals together", () => {
     expect(sent).toEqual([]);
     // What was confirmed goes out, not what the card has come to say since.
     await change({ ...waiting, b: "b2" });
+    const operation = { action: "create_calendar_event" };
+    const served = () =>
+      ["a", "b", "c"].filter((id) =>
+        answersForAllowedRun({ runId: `run-${id}`, operation } as never),
+      );
+    expect(served()).toEqual([]);
     await confirm("Allow once");
     expect(sent[0]!.cards.map(({ digest }) => digest)).toEqual(["a1", "b1"]);
+    // This screen then answers what those two ask of the phone.
+    expect(served()).toEqual(["a", "b"]);
+  });
+
+  it("answers the phone only for the cards the server took", async () => {
+    const operation = { action: "create_calendar_event" };
+    const served = () =>
+      Object.keys(outcomes).filter((id) =>
+        answersForAllowedRun({ runId: `run-${id}`, operation } as never),
+      );
+    outcomes = { a: "done", b: "changed", d: "settled" };
+    pressHeader();
+    pick("a", "b", "d");
+    press("Allow once");
+    await confirm("Allow once");
+    expect(sent).toHaveLength(1);
+    expect(served()).toEqual(["a"]);
+    // An allowance that may have been taken goes with a denial that was.
+    outcomes = { b: "failed", d: "failed" };
+    await change({ b: "b2", d: "d2" });
+    await wait(900);
+    pick("b", "d");
+    press("Allow once");
+    await confirm("Allow once");
+    expect(served()).toEqual(["b", "d"]);
+    outcomes = { b: "done", d: "failed" };
+    press("Deny");
+    await confirm("Deny");
+    expect(served()).toEqual(["d"]);
   });
 
   it("tells alike cards apart, and marks every line but the first, which no text in it can add", async () => {
