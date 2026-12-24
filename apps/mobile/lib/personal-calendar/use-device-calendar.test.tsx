@@ -73,6 +73,7 @@ beforeEach(() => {
       request("run-a", "set_phone_alarm"),
       request("run-a", "get_current_location"),
       request("run-a", "search_contacts"),
+      request("run-a", "list_calendars"),
     ],
     "bot-2": [request("run-b", "create_reminder")],
   };
@@ -107,13 +108,14 @@ it("answers for the runs allowed on the approvals screen, and for no other", asy
   ]);
   noteAllowedRuns("deny", [card("run-d", "bot-3")]);
   await signal();
-  // Location and contacts are read without asking, so they wait for the chat itself.
+  // What is read may be given without asking, so it waits for the chat itself.
   expect(asked).toEqual(["create_calendar_event", "set_phone_alarm", "create_reminder"]);
   expect(readBots()).toEqual(["bot-1", "bot-2"]);
   expect(waiting["bot-1"]!.map(({ id }) => id)).toEqual([
     "run-other create_calendar_event",
     "run-a get_current_location",
     "run-a search_contacts",
+    "run-a list_calendars",
   ]);
 });
 
@@ -160,5 +162,5 @@ it("leaves the requests alone while the app is left or another screen is in fron
 it("answers everything its own bot asks for in an open chat", async () => {
   await draw(<Chat />);
   expect(readBots()).toEqual(["bot-1"]);
-  expect(asked).toHaveLength(5);
+  expect(asked).toHaveLength(6);
 });

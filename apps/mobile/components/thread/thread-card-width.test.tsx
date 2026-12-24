@@ -2392,6 +2392,21 @@ describe("answering approvals together", () => {
     expect(served()).toEqual(["a", "b"]);
   });
 
+  it("answers the phone only for the cards the server took", async () => {
+    const operation = { action: "create_calendar_event" };
+    const served = () =>
+      Object.keys(outcomes).filter((id) =>
+        answersForAllowedRun({ runId: `run-${id}`, operation } as never),
+      );
+    outcomes = { a: "done", b: "changed", d: "settled" };
+    pressHeader();
+    pick("a", "b", "d");
+    press("Allow once");
+    await confirm("Allow once");
+    expect(sent).toHaveLength(1);
+    expect(served()).toEqual(["a"]);
+  });
+
   it("tells alike cards apart, and marks every line but the first, which no text in it can add", async () => {
     const body = "Hello ".repeat(99).trim();
     const values = { kind: "email", to: "a@example.test", subject: "Hi", body };

@@ -95,6 +95,18 @@ it("remembers whose run was allowed, even when the reply is lost, and not one de
   expect(allowedRunBots()).toEqual(["bot-1"]);
 });
 
+it("forgets a run whose card the server refused, unless an earlier press may have been taken", async () => {
+  const refused = Object.assign(new Error(CARD_NOT_WAITING_ERROR), { status: 409 });
+  const press = () => answerPendingApproval(card("a"), "allow").catch(() => undefined);
+  vi.mocked(rpc).mockRejectedValueOnce(refused);
+  await press();
+  expect(allowedRunBots()).toEqual([]);
+  vi.mocked(rpc).mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(refused);
+  await press();
+  await press();
+  expect(allowedRunBots()).toEqual(["bot-1"]);
+});
+
 it("keeps a refused card until the list is read again, and says the request is over", async () => {
   vi.mocked(rpc).mockRejectedValueOnce(new Error(CARD_NOT_WAITING_ERROR));
   const error = await answerPendingApproval(card("a"), "allow").catch((cause) => cause);
