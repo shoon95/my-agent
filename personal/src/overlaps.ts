@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { wallTime } from "../../packages/core/src/primitives/time";
 import { type Upcoming, upcomingLimit } from "./activity";
-import { countTalk, mayTell, today } from "./frequency";
+import { countTalk, mayTell, timeOfWeek, today } from "./frequency";
 import { type Event, eventId, readEvent } from "./meeting-prep";
 import { section, short } from "./morning";
 import { addNote } from "./planner";
@@ -52,7 +51,7 @@ function note(pair: Pair, zone: string) {
   const weekly = hash(
     pair.map(({ title, at, end }) => [
       title,
-      wallTime(at, zone) % week,
+      timeOfWeek(at, zone),
       end && end - at,
     ]),
   );
