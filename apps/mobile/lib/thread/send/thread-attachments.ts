@@ -122,7 +122,9 @@ export function useThreadAttachments({
     };
   }, [attachmentKey]);
   // One stay in front on one chat. Leaving the chat or the app ends it, coming back starts another.
-  const stay = useRef<{ scanning?: boolean } | null>(null);
+  const stay = useRef<object | null>(null);
+  /** The stay in which the scanner was last asked for. */
+  const lastScan = useRef<object | null>(null);
   useLayoutEffect(() => {
     if (!focused) return;
     stay.current = {};
@@ -195,12 +197,12 @@ export function useThreadAttachments({
 
   async function scanPaper() {
     const asked = stay.current;
-    if (!asked || asked.scanning) return;
-    asked.scanning = true;
+    if (!asked || lastScan.current === asked) return;
+    lastScan.current = asked;
     const first = { onDownload: setAttachmentNotice, stillWanted: () => stay.current === asked };
-    const askedAgain = () => stay.current !== asked && stay.current?.scanning === true;
+    const askedAgain = () => lastScan.current !== asked;
     await addAttachments((...limits) => scanDocument(...limits, first), deleteScan, askedAgain);
-    asked.scanning = false;
+    if (stay.current === asked) stay.current = {};
   }
 
   async function addAttachments(

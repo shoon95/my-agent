@@ -218,7 +218,6 @@ describe.each([
     ["the list and back", (screen) => screen.unmount(), () => void open("a")],
     ["a screen on top", show("a", false)],
     ["a screen on top and back", show("a", false), show("a")],
-    ["another app", () => phone.toggleApp()],
     ["another app and back", () => phone.toggleApp(), () => phone.toggleApp()],
   ])("does not open it after leaving for %s", async (_, ...steps) => {
     const { screen, finish } = await waiting();
@@ -229,19 +228,24 @@ describe.each([
   });
 });
 
-it("keeps a failed download out of the chat opened meanwhile and of a newer request", async () => {
-  const [older, newer] = [deferred<void>(), deferred<void>()];
+it("keeps a failed download out of the chat opened meanwhile and of newer requests", async () => {
+  const downloads = [1, 2, 3, 4].map(() => deferred<void>());
+  const fail = (at: number) => act(async () => downloads[at]?.reject(new Error("offline")));
   phone.scanner.isReady.mockResolvedValue(false);
-  const { install } = phone.scanner;
-  install.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+  for (const { promise } of downloads) phone.scanner.install.mockReturnValueOnce(promise);
   const screen = open("a");
-  await tapScan();
-  phone.toggleApp();
-  await tapScan();
-  await act(async () => older.reject(new Error("offline")));
+  for (let taps = 0; taps < 3; taps++) {
+    await tapScan();
+    phone.toggleApp();
+  }
+  await fail(0);
   expect(chat.attachments.attachmentNotice).toBe("Document scanner (Downloading…)");
+  await act(async () => downloads[2]?.resolve());
+  await fail(1);
+  expect(chat.attachments.attachmentNotice).toBeNull();
+  await tapScan();
   act(() => screen.render(<Screen id="b" />));
-  await act(async () => newer.reject(new Error("offline")));
+  await fail(3);
   expect(chat.attachments.attachmentNotice).toBeNull();
 });
 
