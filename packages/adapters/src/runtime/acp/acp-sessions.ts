@@ -19,8 +19,6 @@ export interface AgentSession {
   /** Hashes of the replies this session wrote, told apart from replies written elsewhere. */
   replies: Set<string>;
   usedAt: number;
-  /** Health records reached it, so it ends with the turn that read them. */
-  readHealth?: boolean;
 }
 
 const SESSION_IDLE_MS = 7 * 24 * 60 * 60_000;

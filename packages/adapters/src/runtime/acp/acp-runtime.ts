@@ -206,7 +206,8 @@ async function runAcpTurn(
   // A routine beside the chat reads only its recent messages, so it neither needs nor grows the
   // chat's session. It keeps one of its own for its run only while it waits for approval.
   const besideChat = request.recentRoutineHistory === true;
-  let active: { session: AgentSession; host: ToolHost } | undefined;
+  let routine: { session: AgentSession; host: ToolHost } | undefined;
+  let readHealth = false;
   const key = besideChat
     ? sessionKey(descriptor.id, request.botId, `${request.threadId}:${request.runId}`)
     : chatKey;
@@ -300,7 +301,7 @@ async function runAcpTurn(
           arguments: prepared as never,
         });
         const result = await tool.execute(id, validated, signal);
-        if (active && readHealthRecords(name, result?.details)) active.session.readHealth = true;
+        readHealth ||= readHealthRecords(name, result?.details);
         let finished: string | undefined;
         await deliverFinishedShells(
           (text) => {
@@ -576,8 +577,8 @@ async function runAcpTurn(
       });
     }
     current.usedAt = Date.now();
-    active = { session: current, host };
-    if (owner === "chat") {
+    if (besideChat) routine = { session: current, host };
+    else if (owner === "chat") {
       keepSession(key, current);
       retention = "cached";
     }
@@ -695,11 +696,11 @@ async function runAcpTurn(
     }
     throw error;
   } finally {
-    const paused = active?.host.pausePending;
-    if (besideChat && active && paused) {
-      keepSession(key, active.session);
+    if (besideChat && routine?.host.pausePending) {
+      keepSession(key, routine.session);
       if (claimed && retention !== "dropped") retention = "cached";
-    } else if (besideChat || (owner === "chat" && active?.session.readHealth && !paused)) {
+    } else if (besideChat || (owner === "chat" && readHealth)) {
+      // The CLI saves the health records it read, so the next turn starts from the stored chat.
       forgetSession(key);
       retention = "dropped";
     }

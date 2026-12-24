@@ -341,24 +341,34 @@ describe("acpAgentRuntime", () => {
     expect(requests("session/delete")).toHaveLength(1);
   });
 
-  it("ends a session that read health records once their turn is over, not while it waits", async () => {
+  it("ends a session that read health records with the turn, also when it waits for approval", async () => {
     const runtime = acpAgentRuntime(fallback, descriptor(), { accessCheck: allowed });
+    const executeTool = vi.fn(async (name: string) =>
+      name === "read_phone_health" ? { days: "48271 steps" } : approvalPausedToolResult(),
+    );
     const chat = {
       threadId: `thread-${randomUUID()}`,
       tools: [...TOOLS, ...personalHealthTools],
+      executeTool,
     };
     const deleted = () => requests("session/delete").length;
     await collect(runtime, request({ ...chat, prompt: "hello" }));
     await collect(runtime, request({ ...chat, prompt: "How far have I walked?" }));
+    expect(requests("session/resume")).toHaveLength(1);
     expect(deleted()).toBe(1);
 
-    // The next turn starts from the chat history, which holds no records.
     await collect(runtime, request({ ...chat, prompt: "walked, then send a note" }));
     expect(requests("session/new")).toHaveLength(2);
-    expect(deleted()).toBe(1);
-    await collect(runtime, request({ ...chat, prompt: "Go on" }));
-    expect(requests("session/resume")).toHaveLength(2);
     expect(deleted()).toBe(2);
+
+    // The approved call still runs, from the stored chat instead of what the CLI had saved.
+    executeTool.mockResolvedValueOnce({ sent: true } as never);
+    const note = [{ kind: "send_note", request: executeTool.mock.lastCall?.at(1) }];
+    const prompt = buildApprovalContinuation(note, (args) => JSON.stringify(args))!;
+    const resumed = await collect(runtime, request({ ...chat, prompt }));
+    expect(resumed.text).toBe('Done: {"sent":true}');
+    expect(requests("session/new")).toHaveLength(3);
+    expect(promptText()).not.toContain("48271");
   });
 
   it("deletes a cleared chat's session even when the next turn fails", async () => {
