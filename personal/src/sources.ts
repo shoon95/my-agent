@@ -14,6 +14,7 @@ import { clean, Problem } from "./domain";
 import { remember, invalidateContext } from "./continuity";
 import { endOutage, outageRule, outageTold, reportOutage } from "./notices";
 import { setting, wake } from "./settings";
+import { settleSent, type SentAsk, type Unanswered } from "./unanswered";
 
 type Credentials = { mail: string; password: string };
 // 앱 비밀번호를 누가 갖고 있는지. 폰 보관이면 서버에는 주소만 있다.
@@ -31,6 +32,10 @@ type MailFile = { part: string; name: string; size: number; kind: string };
 // 첨부가 있는 메일에만 있다. 메일함의 validity와 uid가 함께 메일 하나를 가리킨다.
 type Listed = { uid: string; validity: string; at: number; files: MailFile[] };
 type Preview = { sender: string; title: string; excerpt: string };
+// 받은 메일 뒤에, 물었을 때만 보낸 메일이 붙는다.
+type Received = Preview & Partial<Listed>;
+type Row = Received | Unanswered;
+const isSent = (row: Row): row is Unanswered => "to" in row;
 type Opened =
   | { problem: string }
   | { text: string; cut: boolean }
@@ -93,10 +98,15 @@ function runInbox(file: string, request: object, maxBuffer: number) {
     process.stdin?.on("error", () => {}).end(JSON.stringify(request));
   });
 }
-async function queryMailbox(file: string, c: Credentials, query: string) {
-  const rows = await runInbox(file, { ...c, query }, 150000);
+async function queryMailbox(
+  file: string,
+  c: Credentials,
+  query: string,
+  sent?: SentAsk,
+): Promise<Row[]> {
+  const rows = await runInbox(file, { ...c, query, sent }, 150000);
   if (!Array.isArray(rows)) throw new Problem("메일 목록을 읽지 못했어요.");
-  return rows.slice(0, 8) as (Preview & Partial<Listed>)[];
+  return rows;
 }
 // 열 수 없는 까닭. 글과 사진의 상한은 ops/inbox.py의 LIMITS와 같다.
 const fileProblems: Record<string, string> = {
@@ -132,7 +142,8 @@ function appPassword(value: unknown) {
   return password;
 }
 export class Mailbox {
-  private version = 0;
+  /** 연결을 해제할 때마다 바뀐다. 그 전에 읽은 메일은 쓰지 않는다. */
+  version = 0;
   private busy = false;
   private loan: Loan | null = null;
   private lastTry = 0;
@@ -316,11 +327,16 @@ export class Mailbox {
     endOutage(this.db, "mail");
     invalidateContext(this.db);
   }
-  private async fetch(c: Credentials, search: string, tries: number) {
+  private async fetch(
+    c: Credentials,
+    search: string,
+    tries: number,
+    sent?: SentAsk,
+  ) {
     const version = this.version;
     for (let left = tries; ;) {
       try {
-        return await this.query(this.script, c, search);
+        return await this.query(this.script, c, search, sent);
       } catch (e) {
         if (!(e instanceof LoginRefused) || --left < 1) throw e;
         await pause(this.refusalPause);
@@ -329,7 +345,11 @@ export class Mailbox {
       }
     }
   }
-  async check(b: Record<string, unknown> = {}) {
+  // sent를 주면 같은 연결에서 보낸 편지함도 살펴, 답을 보지 못한 메일을 돌려준다.
+  async check(
+    b: Record<string, unknown> = {},
+    sent?: SentAsk,
+  ): Promise<Unanswered[]> {
     if (!this.account.trim())
       throw new Problem("소유자 연결이 끝난 뒤 메일을 연결해 주세요.");
     if (this.busy) throw new Problem("메일을 확인 중이에요.");
@@ -357,13 +377,17 @@ export class Mailbox {
         throw new Problem(badCredentials);
       // 이미 알린 끊김이면 다시 확인할 것이 없다. 틀린 비밀번호를 덜 보낸다.
       const once = attach || outageTold(this.db, "mail");
-      const rows = await this.fetch(c, search, once ? 1 : outageRule.refusals);
-      if (version !== this.version) return;
+      const tries = once ? 1 : outageRule.refusals;
+      const found = await this.fetch(c, search, tries, sent);
+      if (version !== this.version) return [];
+      const isReceived = (row: Row): row is Received => !isSent(row);
+      const rows = found.filter(isReceived).slice(0, 8);
+      const unanswered = found.filter(isSent);
       if (attach && b.keep === "phone")
         this.db.write("insert into settings values('mailPhone',?)", c.mail);
       else if (attach) this.save(c);
       const now = Date.now();
-      this.db.atomic(() => {
+      return this.db.atomic(() => {
         let change = false;
         for (const r of rows.reverse()) {
           const text = (r.title + "\n" + r.excerpt).trim();
@@ -403,6 +427,11 @@ export class Mailbox {
         );
         endOutage(this.db, "mail");
         if (change) wake(this.db);
+        const hidden = unanswered.filter((mail) =>
+          restricted.test([mail.to, mail.title, mail.excerpt].join(" ")),
+        );
+        settleSent(this.db, hidden, now);
+        return unanswered.filter((mail) => !hidden.includes(mail));
       });
     } catch (e) {
       const error =

@@ -16,7 +16,7 @@ import {
   validateBrief,
 } from "./continuity";
 import { noticeSchema } from "./notices";
-import { toldThisMorning } from "./morning";
+import { morningJob, toldThisMorning } from "./morning";
 import { planSchema, saveBrief } from "./planner";
 import { wake } from "./settings";
 import { DatabaseSync } from "node:sqlite";
@@ -399,6 +399,8 @@ export class Store {
     backgroundBusy = false,
   ) {
     return this.atomic(() => {
+      // 서버가 꺼져 있던 사이에 때가 지난 아침 브리핑은 넘기지 않는다.
+      morningJob(this, now);
       const j = this.one(
         "SELECT * FROM jobs WHERE lease IS NULL AND NOT EXISTS(SELECT 1 FROM job_attempts a WHERE a.job=jobs.id AND a.available>?) AND (?=0 OR kind!='media') AND (?=0 OR kind NOT IN ('brief','news','prepare')) AND (?='server' OR kind NOT IN ('listen','research','intent','brief','news','prepare')) ORDER BY (kind IN ('news','brief','prepare')),(kind='media'),(kind='listen'),created LIMIT 1",
         now,

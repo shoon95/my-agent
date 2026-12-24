@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import test, { type TestContext } from "node:test";
 import { type CalendarEntry, readCalendar } from "../src/activity";
-import { invalidateContext, remember } from "../src/continuity";
+import { invalidateContext, pruneTransient, remember } from "../src/continuity";
 import { countTalk, talksLeft } from "../src/frequency";
 import { phoneSignals, settleQuiet } from "../src/notices";
 import { dashboard, planAction, reviewWithMail } from "../src/planner";
-import { storeSetting, wake } from "../src/settings";
+import { setting, storeSetting, wake } from "../src/settings";
+import { Mailbox } from "../src/sources";
 import { Store } from "../src/store";
+import { type SentAsk, sentAsk, type Unanswered } from "../src/unanswered";
 
 const minute = 60_000;
 const korea = (time: string) => Date.parse(`2026-12-${time}:00+09:00`);
@@ -31,24 +33,36 @@ function mornings(t: TestContext) {
   const state = {
     db: open(),
     mail: [] as [sender: string, title: string][],
+    /** 답이 없는 보낸 메일. */
+    sent: [] as Unanswered[],
+    asks: [] as (SentAsk | undefined)[],
     entries: [] as CalendarEntry[],
     asked: [] as { at: number; reason: string }[],
+    input: {} as any,
     /** null이면 모델이 답하지 않는다. */
     answer: (() => ({})) as null | ((input: any) => object | string),
     reads: 0,
     checks: 0,
   };
+  // 보낸 메일도 읽는다는 안내는 이미 받았다.
+  storeSetting(state.db, "sentNotice", "2026-12-01");
   t.after(() => {
     state.db.db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const mailbox = {
+    version: 0,
     status: () => ({ connected: true, busy: false }) as any,
-    check: async () => {
+    check: async (_?: object, ask?: SentAsk) => {
       state.checks++;
+      state.asks.push(ask);
       for (const [sender, title] of state.mail)
         if (remember(state.db, title, "mail", sender, title + "\n본문"))
           wake(state.db);
+      return state.sent.filter(
+        ({ id, at }) =>
+          ask && ask.since <= at && at < ask.until && !ask.done.includes(id),
+      );
     },
   };
   const calendar = async () => {
@@ -61,6 +75,7 @@ function mornings(t: TestContext) {
     if (!job) return;
     const input = JSON.parse(job.request);
     state.asked.push({ at: Date.now(), reason: input.reason });
+    state.input = input;
     const answer = state.answer!(input);
     const result = { note: "", later: "", minutes: 0, replyMails: [] };
     const failed = typeof answer === "string";
@@ -395,8 +410,9 @@ test("a check that starts while the calendar is read waits for it", async (t) =>
   const slow = new Promise<CalendarEntry[]>((resolve) => (arrive = resolve));
   t.mock.timers.setTime(korea("23T08:00"));
   const mailbox = {
+    version: 0,
     status: () => ({ connected: false }) as any,
-    check: async () => {},
+    check: async () => [],
   };
   const first = reviewWithMail(state.db, mailbox, Date.now(), () => slow);
   wake(state.db, korea("23T07:00"));
@@ -408,13 +424,205 @@ test("a check that starts while the calendar is read waits for it", async (t) =>
   assert.equal(cards().length, 1);
 });
 
+const letter = (id: string, at: string, title = id): Unanswered => ({
+  id,
+  to: "kim@example.com",
+  title,
+  excerpt: "확인 부탁드립니다.",
+  at: korea(at),
+});
+const heading = "답을 기다리는 메일 (받은 편지함에서 아직 답을 못 봤어요)";
+
+test("a sent mail without an answer is named once, three weekdays later", async (t) => {
+  const { state, at, cards, reopen } = mornings(t);
+  state.sent = [
+    letter("a", "18T15:00", "견적서\n문의"),
+    letter("b", "18T16:00", "감사합니다"),
+    letter("c", "11T23:00", "오래된 문의"),
+    letter("d", "21T10:00", ""),
+  ];
+  state.answer = ({ waiting }) => ({
+    waitingMails: waiting.flatMap((mail: Unanswered, n: number) =>
+      mail.title === "감사합니다" ? [] : [n + 1, 9],
+    ),
+  });
+  assert.equal(await at("22T08:00"), 0);
+  assert.equal(state.asked.length, 0);
+  assert.equal(await at("23T08:00"), 1);
+  const line = "- 견적서 문의 · kim@example.com · 12월 18일에 보냄";
+  assert.equal(
+    cards()[0].text,
+    `12월 23일 수요일 아침 브리핑\n\n${heading}\n${line}`,
+  );
+  // 새 메일이 없어도 아침의 한 번으로 묻고, 다른 확인은 부르지 않는다.
+  assert.deepEqual(state.asked, [{ at: korea("23T08:00"), reason: "morning" }]);
+  reopen();
+  assert.equal(await at("24T08:00"), 2);
+  assert.doesNotMatch(cards()[1].text, /견적서/);
+  assert.match(cards()[1].text, /- 제목 없음 · kim@example.com · 12월 21일/);
+  // 답이 필요 없다고 고른 메일도 다시 묻지 않는다.
+  assert.deepEqual(
+    state.input.waiting.map((mail: Unanswered) => mail.id),
+    ["d"],
+  );
+  // 다른 때의 확인은 보낸 편지함을 열지 않는다.
+  const checks = state.asks.length;
+  await at("24T13:00");
+  assert.deepEqual(state.asks.slice(checks), [undefined]);
+  assert.equal(await at("25T08:00"), 2);
+  assert.equal(state.asked.length, 2);
+});
+
+test("the wait is counted in the account's weekdays and ends after ten days", (t) => {
+  const { state } = mornings(t);
+  for (const [now, until] of [
+    ["24", "22"], // 목요일에는 월요일에 보낸 것까지
+    ["25", "23"],
+    ["26", "23"], // 토요일과 일요일은 세지 않는다.
+    ["27", "23"],
+    ["28", "24"],
+    ["29", "25"],
+    ["30", "28"],
+  ]) {
+    const ask = sentAsk(state.db, korea(now + "T08:00"))!;
+    assert.equal(ask.until, korea(until + "T00:00"), now);
+    assert.equal(ask.since, korea(Number(now) - 10 + "T00:00"));
+  }
+  storeSetting(state.db, "timezone", "America/New_York");
+  const ask = sentAsk(state.db, korea("25T08:00"))!;
+  assert.equal(ask.until, korea("22T14:00"));
+});
+
+test("only the mails named in the card are done, the rest come the next day", async (t) => {
+  const { state, at, cards } = mornings(t);
+  state.sent = ["a", "b", "c", "d"].map((id) => letter(id, "18T15:00"));
+  const asked = () => state.input.waiting.map((mail: Unanswered) => mail.id);
+  // 모델이 실패하거나 옛 작업자가 고르지 않으면 알린 것으로 세지 않는다.
+  state.entries = [event("팀 회의", "23T10:00")];
+  state.answer = () => "모델 오류";
+  await at("23T08:00");
+  state.answer = () => ({ replyMails: [] });
+  await at("24T08:00");
+  assert.equal(cards().length, 2);
+  for (const { text } of cards()) assert.doesNotMatch(text, /기다리는/);
+  state.answer = () => ({ waitingMails: [4, 3, 2, 1] });
+  await at("25T08:00");
+  assert.deepEqual(asked(), ["a", "b", "c", "d"]);
+  assert.match(cards()[2].text, /- d · .*\n- c · .*\n- b · .*\n- 그 밖에 1개$/);
+  state.answer = () => ({ waitingMails: [1] });
+  await at("26T08:00");
+  assert.deepEqual(asked(), ["a"]);
+  assert.match(cards()[3].text, /- a · /);
+  // 모델이 고르기 전에 브리핑을 끄면 넘기지 않고, 알리지 못했으므로 다음에 다시 묻는다.
+  state.sent = [letter("e", "22T15:00")];
+  state.answer = null;
+  await at("27T08:00");
+  planAction(state.db, { action: "morning", value: "off" });
+  state.answer = () => ({ waitingMails: [1] });
+  await at("27T08:05");
+  assert.deepEqual([asked(), cards().length], [["a"], 4]);
+  planAction(state.db, { action: "morning", value: "8" });
+  assert.equal(await at("28T08:00"), 5);
+  assert.match(cards()[4].text, /- e · /);
+});
+
+test("reading sent mail is told on a card the day before it starts, once", async (t) => {
+  const { state, at, cards } = mornings(t);
+  const told = () =>
+    dashboard(state.db).feed.filter((f) => f.kind === "notice");
+  storeSetting(state.db, "sentNotice", "");
+  state.sent = [letter("a", "18T15:00")];
+  state.answer = () => ({ waitingMails: [1] });
+  planAction(state.db, { action: "morning", value: "off" });
+  await at("22T09:00");
+  assert.deepEqual(told(), []);
+  planAction(state.db, { action: "morning", value: "8" });
+  const left = talksLeft(state.db, korea("23T08:00"));
+  await at("23T08:00");
+  assert.match(told()[0].text, /보낸 메일도.*제목, 앞부분/);
+  assert.deepEqual([state.asks.at(-1), cards().length], [undefined, 0]);
+  assert.equal(talksLeft(state.db, Date.now()), left);
+  planAction(state.db, { action: "hide", id: told()[0].id });
+  await at("24T08:00");
+  assert.deepEqual([told().length, cards().length], [0, 1]);
+});
+
+test("sent mail is read in the same borrowed connection and leaves only its number", async (t) => {
+  const { state } = mornings(t);
+  const dir = fs.mkdtempSync("/tmp/sent-mail-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const password = "notARealSecret";
+  const asks: (SentAsk | undefined)[] = [];
+  const connect = async (keep?: string) => {
+    const lent: string[] = [];
+    const mailbox: Mailbox = new Mailbox(
+      state.db,
+      dir,
+      "member",
+      "fake",
+      async (_, _c, _q, ask) => {
+        asks.push(ask);
+        const received = { sender: "lee@example.com", title: "소식" };
+        const mails = [
+          letter("a", "18T15:00", "견적 문의"),
+          letter("b", "18T15:00", "계좌 이체 확인"),
+        ].filter(({ id }) => ask && !ask.done.includes(id));
+        return [{ ...received, excerpt: "" }, ...mails];
+      },
+      (request) => {
+        lent.push(request);
+        mailbox.lend({ request, password });
+      },
+    );
+    const mail = "example@naver.com";
+    await mailbox.check({ action: "attachMail", mail, password, keep });
+    t.mock.timers.setTime(Date.now() + 5000);
+    return { mailbox, lent };
+  };
+  t.mock.timers.setTime(korea("23T08:00"));
+  for (const keep of ["phone", undefined]) {
+    const { mailbox, lent } = await connect(keep);
+    await reviewWithMail(state.db, mailbox, Date.now(), async () => []);
+    // 다시 연결해도 이미 알린 메일과 거른 메일은 다시 묻지 않는다.
+    assert.deepEqual(asks.at(-1)!.done.sort(), keep ? [] : ["a", "b"]);
+    assert.equal(lent.length, keep ? 1 : 0);
+    assert.equal(asks.length, keep ? 2 : 4);
+    // 보낸 메일은 새 소식이 아니다.
+    const inputs = state.db.all("SELECT label FROM inputs");
+    assert.equal(inputs.map((row) => row.label).join(), "lee@example.com");
+    const job = state.db.claim("server")!;
+    const { waiting } = JSON.parse(job.request);
+    assert.equal(waiting.length, keep ? 1 : 0);
+    assert.doesNotMatch(job.request, /이체/);
+    const answer = { note: "", later: "", minutes: 0, waitingMails: [1] };
+    state.db.finish(job.id, job.lease, JSON.stringify(answer));
+    mailbox.disconnect();
+    t.mock.timers.setTime(korea("24T08:00"));
+  }
+  state.db.write("DELETE FROM briefings");
+  state.db.write("DELETE FROM messages");
+  const { tables } = state.db.one(
+    "SELECT json_group_array(name) tables FROM sqlite_master WHERE type='table'",
+  );
+  const kept = JSON.parse(tables).map((x: string) =>
+    state.db.all(`SELECT * FROM "${x}"`),
+  );
+  assert.doesNotMatch(JSON.stringify(kept), /견적|이체|kim@example/);
+  assert.ok(setting(state.db, "sentDone/a"));
+  pruneTransient(state.db, korea("23T08:00") + 31 * 1440 * minute);
+  assert.equal(setting(state.db, "sentDone/a"), "");
+});
+
 test("turning suggestions off while the calendar is read stops the briefing", async (t) => {
   const { state } = mornings(t);
   t.mock.timers.setTime(korea("23T08:00"));
   const mailbox = {
+    version: 0,
     status: () => ({ connected: true, busy: false }) as any,
-    check: async () =>
-      void remember(state.db, "견적서", "mail", "k@e.com", "x"),
+    check: async () => {
+      remember(state.db, "견적서", "mail", "k@e.com", "x");
+      return [];
+    },
   };
   const off = { action: "preferences", enabled: false, text: "" };
   await reviewWithMail(state.db, mailbox, Date.now(), async () => {
@@ -423,6 +631,65 @@ test("turning suggestions off while the calendar is read stops the briefing", as
   });
   assert.deepEqual(state.db.all("SELECT * FROM jobs"), []);
   assert.deepEqual(dashboard(state.db).feed, []);
+});
+
+test("disconnecting the mail while the calendar is read drops the sent mail just read", async (t) => {
+  const { state, cards } = mornings(t);
+  t.mock.timers.setTime(korea("23T08:00"));
+  const dir = fs.mkdtempSync("/tmp/sent-mail-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const mailbox = new Mailbox(
+    ...([state.db, dir, "member", "fake"] as const),
+    async (_, _c, _q, ask) =>
+      ask ? [letter("a", "18T15:00", "견적 문의")] : [],
+  );
+  const mail = "example@naver.com";
+  const attach = () =>
+    mailbox.check({ action: "attachMail", mail, password: "notARealSecret" });
+  await attach();
+  t.mock.timers.setTime(korea("23T08:01"));
+  await reviewWithMail(state.db, mailbox, Date.now(), async () => {
+    mailbox.disconnect();
+    // 그사이 다시 연결해도 앞서 읽은 것은 쓰지 않는다.
+    t.mock.timers.setTime(korea("23T08:02"));
+    await attach();
+    return [event("팀 회의", "23T10:00")];
+  });
+  assert.deepEqual(state.db.all("SELECT * FROM jobs"), []);
+  assert.match(cards()[0].text, /브리핑\n\n오늘 일정\n- 오전 10:00 팀 회의$/);
+});
+
+test("a request no worker takes is gone once it cannot be sent, and is never handed over", async (t) => {
+  const { state, at, reopen, review } = mornings(t);
+  const jobs = () => state.db.all("SELECT request FROM jobs");
+  const choose = (value: string) =>
+    planAction(state.db, { action: "morning", value });
+  state.sent = [letter("a", "17T15:00", "견적 문의")];
+  state.answer = null;
+  for (const [day, stop] of [
+    // 브리핑을 끄면 바로 지운다. 아직 보낼 수 있는 시각으로 옮기면 그대로 둔다.
+    ["22", () => (choose("7"), assert.equal(jobs().length, 1), choose("off"))],
+    // 서버가 꺼져 있던 사이에 때가 지났으면, 다시 켠 뒤 먼저 온 작업자에게도 주지 않는다.
+    ["23", () => (reopen(), t.mock.timers.setTime(korea("23T13:00")))],
+    ["24", () => t.mock.timers.setTime(korea("24T08:10"))],
+  ] as const) {
+    choose("8");
+    await at(`${day}T08:00`);
+    assert.match(JSON.stringify(jobs()), /견적 문의/);
+    stop();
+    if (day !== "22") assert.equal(state.db.claim("server"), null);
+    assert.deepEqual(jobs(), []);
+  }
+  // 다음 날 브리핑이 시작돼도 전날 작업은 되살아나지 않는다.
+  await at("25T08:00");
+  reopen();
+  state.entries = [event("팀 회의", "28T10:00")];
+  state.sent = [letter("b", "23T15:00", "새 문의")];
+  t.mock.timers.setTime(korea("28T08:00"));
+  await review();
+  assert.equal(jobs().length, 2);
+  assert.match(state.db.claim("server")!.request, /새 문의/);
+  assert.equal(jobs().length, 1);
 });
 
 test("the time spent reading counts: what ended meanwhile is left out, and noon stops it", async (t) => {
@@ -438,8 +705,9 @@ test("the time spent reading counts: what ended meanwhile is left out, and noon 
     const wait = (minutes: number) =>
       t.mock.timers.setTime(Date.now() + minutes * minute);
     const mailbox = {
+      version: 0,
       status: () => ({ connected: true, busy: false }) as any,
-      check: async () => wait(1),
+      check: async () => (wait(1), []),
     };
     wait(1);
     return reviewWithMail(state.db, mailbox, began, async () => {
