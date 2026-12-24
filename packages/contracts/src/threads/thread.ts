@@ -20,6 +20,8 @@ export const ChatAlertSchema = z.object({
   sideThreadId: Id.optional(),
   /** The one that ends quiet hours, for every chat held back since; its chat is one of them. */
   afterQuietHours: z.literal(true).optional(),
+  /** Set on that one when no device got its push, so an open desktop app shows it itself. */
+  unpushed: z.literal(true).optional(),
 });
 export type ChatAlert = z.infer<typeof ChatAlertSchema>;
 

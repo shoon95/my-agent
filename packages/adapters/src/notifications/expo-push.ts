@@ -257,8 +257,8 @@ export class ExpoPushProvider implements NotificationProvider {
     return (await this.deliverableTokens(userId)).length > 0;
   }
 
-  async send(message: NotificationMessage, context: AdapterContext): Promise<void> {
-    await this.deliver(message, context);
+  send(message: NotificationMessage, context: AdapterContext): Promise<ExpoPushDelivery> {
+    return this.deliver(message, context);
   }
 
   async incomingCall(userId: string, call: IncomingCallPush): Promise<void> {

@@ -94,7 +94,7 @@ export async function sendHeldPushes(
     const text = quietHoursSummary(held.length, user?.locale);
     const summary = { afterQuietHours: true as const, ...text };
     const { spaceId, botId, threadId, groupId, externalConversationId, sideChat, kind } = first;
-    await notifications.send(
+    const delivery = await notifications.send(
       {
         kind,
         ...summary,
@@ -119,10 +119,11 @@ export async function sendHeldPushes(
       },
     );
     // Only now, so a push that is tried again tells the tabs once. A tab follows one Space.
+    const unpushed = delivery === "undeliverable" ? { unpushed: true as const } : {};
     const tabs = held.filter((chat, i) => held.findIndex((c) => c.spaceId === chat.spaceId) === i);
     for (const { spaceId, groupId, externalConversationId: team, sideChat, ...chat } of tabs) {
       const beside = sideChat ? { sideThreadId: chat.threadId } : {};
-      const message = { ...chat, ...summary, ...beside };
+      const message = { ...chat, ...summary, ...unpushed, ...beside };
       await publishChatAlert(deps.events, { spaceId, userId }, message, groupId, team);
     }
   } catch (error) {

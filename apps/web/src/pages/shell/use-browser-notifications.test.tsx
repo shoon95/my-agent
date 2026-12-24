@@ -571,14 +571,15 @@ describe("useBrowserNotifications chat alerts", () => {
     });
 
     it.each([
-      ["leaves that one to the push", 0],
-      ["shows that one itself when the server cannot push", 1],
-    ])("%s in a desktop app", async (_what, count) => {
+      ["leaves that one to the push", 0, true, {}],
+      ["shows that one itself when the server cannot push", 1, false, {}],
+      ["shows that one itself when no device got the push", 1, true, { unpushed: true as const }],
+    ])("%s in a desktop app", async (_what, count, registers, sent) => {
       const push = { takeOpened: async () => null, token: async () => "d".repeat(64) };
-      if (count) registerDesktopPush.mockRejectedValueOnce({ status: 404 });
+      if (!registers) registerDesktopPush.mockRejectedValueOnce({ status: 404 });
       vi.stubGlobal("rakazoDesktop", { push });
       await open({ botId: "bot-a", quietHours });
-      await send({ afterQuietHours: true });
+      await send({ afterQuietHours: true, ...sent });
       expect(shown()).toHaveLength(count);
     });
   });

@@ -528,5 +528,7 @@ describePostgres("quiet hours (PostgreSQL)", () => {
     await read(scout);
     await toldBy();
     expect(told()).toHaveLength(3);
+    // An open desktop app leaves it to the push, unless no device got one.
+    expect(told().map(([, alert]) => alert.unpushed)).toEqual([undefined, undefined, true]);
   });
 });

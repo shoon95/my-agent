@@ -556,6 +556,7 @@ export async function publishChatAlert(
       ...notificationChat(message.kind, groupId, externalConversationId),
       ...(message.sideThreadId ? { sideThreadId: message.sideThreadId } : {}),
       ...(message.afterQuietHours ? { afterQuietHours: true as const } : {}),
+      ...(message.unpushed ? { unpushed: true as const } : {}),
     });
     return startedAt;
   } catch (error) {

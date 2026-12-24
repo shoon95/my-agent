@@ -164,7 +164,7 @@ export function useBrowserNotifications(
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       if (desktopBridge()?.pointAsk) return;
       const summary = alert.afterQuietHours;
-      if (summary ? getsPushes.current : isQuiet()) return;
+      if (summary ? getsPushes.current && !alert.unpushed : isQuiet()) return;
       // A team-chat conversation's thread is never the chat on screen.
       const isOpen =
         !summary &&
