@@ -126,11 +126,14 @@ describe("userErrorMessage", () => {
     const refused = (message: string, code?: string) =>
       Object.assign(new Error(message), { status: 503, code });
     const reason = "The bot couldn’t answer this question. Try again.";
-    expect(userErrorMessage(refused(reason, "SERVICE_UNAVAILABLE"), copy)).toBe(reason);
+    for (const code of ["SERVICE_UNAVAILABLE", "PROVIDER_UNREACHABLE"])
+      expect(userErrorMessage(refused(reason, code), copy)).toBe(reason);
     expect(userErrorMessage(refused("Service Unavailable", "SERVICE_UNAVAILABLE"), copy)).toBe(
       copy.offline,
     );
     expect(userErrorMessage(refused("Upstream is down"), copy)).toBe(copy.offline);
+    const timedOut = Object.assign(refused("Upstream is slow", "GATEWAY_TIMEOUT"), { status: 504 });
+    expect(userErrorMessage(timedOut, copy)).toBe(copy.offline);
   });
 
   it("passes human messages through and replaces technical ones", () => {

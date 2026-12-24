@@ -27,7 +27,6 @@ vi.mock("../../composer/document-scan", () => ({
   },
   scannerName: () => "Document scanner",
 }));
-vi.mock("../../platform/app-foreground", () => ({ subscribeAppVisible: () => () => {} }));
 vi.mock("../../api/session", () => ({
   registerSessionDiskCache: (clear: () => void) => sessionCaches.push(clear),
 }));
@@ -45,13 +44,22 @@ vi.mock("../../composer/use-file-drop", () => ({
   },
 }));
 const drafts = vi.hoisted(() => new Map<string, string>());
-const disk = vi.hoisted(() => ({ full: false }));
+const disk = vi.hoisted(() => ({ full: false, unsaved: new Map<string, string>() }));
 vi.mock("../../composer/composer-draft", () => ({
-  readComposerDraft: (scope?: object) => ({ text: drafts.get(JSON.stringify(scope)) ?? "" }),
+  readComposerDraft: (scope?: object) => {
+    const chat = JSON.stringify(scope);
+    return { text: disk.unsaved.get(chat) ?? drafts.get(chat) ?? "" };
+  },
   writeComposerDraft: (scope: object, text: string) => {
-    if (disk.full) return false;
-    drafts.set(JSON.stringify(scope), text);
-    return true;
+    const chat = JSON.stringify(scope);
+    disk.unsaved.delete(chat);
+    (disk.full ? disk.unsaved : drafts).set(chat, text);
+    return !disk.full;
+  },
+  saveUnsavedDraft: (scope: object) => {
+    const chat = JSON.stringify(scope);
+    drafts.set(chat, disk.unsaved.get(chat) ?? drafts.get(chat) ?? "");
+    disk.unsaved.delete(chat);
   },
 }));
 vi.mock("../../composer/incoming-share", () => ({
@@ -457,6 +465,29 @@ it("saves shared text that could not be saved when the app or the chat is left",
   await share("Three");
   unmount();
   expect(saved("bot-full-2")).toBe("Three");
+});
+
+it("does not bring back shared text another screen of the chat sent or changed", async () => {
+  const saved = JSON.stringify({
+    apiBase: "https://example.test",
+    userId: "user-1:shared",
+    threadKey: "bot-twice",
+  });
+  for (const later of ["", "Newer"]) {
+    await act(async () => mount(<ImportProbe botId="bot-twice" />));
+    const first = root;
+    disk.full = true;
+    act(() => attachments.setSharedText("Older"));
+    disk.full = false;
+    await act(async () => mount(<ImportProbe botId="bot-twice" />));
+    expect(attachments.sharedText).toBe("Older");
+    act(() => attachments.setSharedText(later));
+    for (const listener of app) listener("background");
+    expect(drafts.get(saved)).toBe(later);
+    unmount();
+    act(() => first.unmount());
+    expect(drafts.get(saved)).toBe(later);
+  }
 });
 
 it("holds a share import to the attachment limit when a picker opened before it settles first", async () => {

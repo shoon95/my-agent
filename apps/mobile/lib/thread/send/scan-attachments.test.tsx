@@ -47,7 +47,10 @@ vi.mock("../../api/session", () => ({
   registerSessionDiskCache: (clear: () => void) => Object.assign(phone, { signOut: clear }),
 }));
 vi.mock("../../composer/use-file-drop", () => ({ useFileDrop: () => {} }));
-vi.mock("../../composer/composer-draft", () => ({ readComposerDraft: () => ({ text: "" }) }));
+vi.mock("../../composer/composer-draft", () => ({
+  readComposerDraft: () => ({ text: "" }),
+  saveUnsavedDraft: () => undefined,
+}));
 vi.mock("../../composer/incoming-share", () => ({}));
 
 const account = { apiBase: "https://example.test", userId: "user-1" };

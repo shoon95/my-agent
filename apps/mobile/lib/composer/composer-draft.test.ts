@@ -1,7 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { failing, files } from "./composer-disk.test-support";
 import type { ComposerDraftScope } from "./composer-draft";
-import { composerDraftScope, readComposerDraft, writeComposerDraft } from "./composer-draft";
+import {
+  composerDraftScope,
+  readComposerDraft,
+  saveUnsavedDraft,
+  writeComposerDraft,
+} from "./composer-draft";
 
 vi.mock("../api/api", () => ({ currentApiBase: () => "https://api.example.test" }));
 
@@ -41,6 +46,23 @@ it("does not restore a sent draft after a failed move to a thread", () => {
   expect(readComposerDraft(thread).text).toBe("Send once");
   expect(writeComposerDraft(thread, "", [])).toBe(true);
   expect(readComposerDraft(thread).text).toBe("");
+});
+
+it("saves again only the last draft of a chat that could not be saved", () => {
+  failing.create = true;
+  expect(writeComposerDraft(scope, "First", [])).toBe(false);
+  expect(writeComposerDraft(scope, "Second", [])).toBe(false);
+  failing.create = false;
+  saveUnsavedDraft(scope);
+  expect(files.get(draftPath("document"))).toContain("Second");
+
+  // Another screen of the chat sent it, so there is nothing left to save.
+  failing.create = true;
+  writeComposerDraft(scope, "Third", []);
+  failing.create = false;
+  writeComposerDraft(scope, "", []);
+  saveUnsavedDraft(scope);
+  expect(files.has(draftPath("document"))).toBe(false);
 });
 
 it("keeps drafts in documents, not the cache", () => {
