@@ -1,6 +1,6 @@
 import type { CalendarOperation } from "@rakazo/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { prepareDeviceCalendar } from "./device-calendar";
+import { prepareDeviceCalendar, validateDeviceCalendarResult } from "./device-calendar";
 
 const native = vi.hoisted(() => ({
   platform: { OS: "android" },
@@ -148,6 +148,52 @@ describe("device calendar confirmation previews", () => {
     expect(native.alert.mock.calls[0]?.[1].split("\n")).toContain(due.timeZone);
     expect(native.alert.mock.calls[0]?.[1]).toContain("Selected list");
     expect(native.apple.createReminder).not.toHaveBeenCalled();
+  });
+});
+
+describe("Android calendars with columns left empty", () => {
+  const list: CalendarOperation = { action: "list_calendars", input: { source: "device" } };
+  const complete = { ...destination(), timeZone: "Asia/Seoul" };
+
+  async function read(...calendars: object[]) {
+    native.getCalendarPermissions.mockResolvedValue({ granted: true });
+    native.getCalendars.mockResolvedValue(calendars);
+    const prepared = await prepareDeviceCalendar(list, () => true);
+    if (!("perform" in prepared)) throw new Error(prepared.status);
+    // The app checks every answer this way before it leaves the phone.
+    return validateDeviceCalendarResult(list, await prepared.perform());
+  }
+
+  it.each([
+    ["time zone", { timeZone: null }],
+    ["name", { title: null }],
+    ["account", { source: { type: null, name: null } }],
+  ])("lists the others beside one without a %s", async (_column, empty) => {
+    const response = await read({ ...destination(), id: "13", ...empty }, complete);
+    expect(response).toMatchObject({
+      status: "ok",
+      data: { calendars: [{ calendarId: "13" }, { calendarId: "12", timeZone: "Asia/Seoul" }] },
+    });
+  });
+
+  it("adds an event to a calendar without a name, account or time zone", async () => {
+    const empty = { title: null, timeZone: null, source: { type: null, name: null } };
+    const target = { ...destination(), ...empty };
+    const listed = await read(target);
+    const [info] = (listed as { data: { calendars: (typeof calendar)[] } }).data.calendars;
+    if (!info) throw new Error("not listed");
+    const { source, accountId, calendarId } = info;
+    native.alert.mockImplementation((_title, _message, actions) => actions[1].onPress());
+    const prepared = await prepareDeviceCalendar(
+      {
+        ...event,
+        input: { ...event.input, calendar: { source, accountId, calendarId } },
+      },
+      () => true,
+    );
+    if (!("perform" in prepared)) throw new Error(prepared.status);
+    expect(await prepared.perform()).toMatchObject({ status: "ok", data: { id: "saved" } });
+    expect(native.alert.mock.calls[0]?.[1]).not.toContain("null");
   });
 });
 
