@@ -251,6 +251,7 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   instructions: () => t`Instructions`,
   generateImage: () => t`Allow Generate image?`,
   generateVideo: () => t`Allow Generate video?`,
+  checkVideo: () => t`Check on the video?`,
   seconds: (v) => (Number(v[0]) ? COUNTED.second!(v) : ""),
   createNote: (v) => t`Allow Create note → ${v[0]}?`,
   sendMacMessage: () => t`Allow Send mac message?`,

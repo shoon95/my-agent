@@ -4032,6 +4032,10 @@ msgstr "업데이트 확인"
 msgid "Check in."
 msgstr "확인해 주세요."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "동영상이 얼마나 됐는지 확인할까요?"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "음성 설정에서 실시간 통화가 준비되었는지 확인하세요."

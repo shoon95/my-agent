@@ -4031,6 +4031,10 @@ msgstr "检查更新"
 msgid "Check in."
 msgstr "汇报近况。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "要查看视频的进度吗？"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "请在语音设置中检查实时通话是否已就绪。"

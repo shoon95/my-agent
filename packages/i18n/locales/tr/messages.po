@@ -4031,6 +4031,10 @@ msgstr "Güncellemeleri kontrol et"
 msgid "Check in."
 msgstr "Durum bildir."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Videonun ilerlemesi kontrol edilsin mi?"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "Ses ayarlarında canlı aramaların hazır olduğunu kontrol et."

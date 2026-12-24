@@ -2,6 +2,7 @@ import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { CHECK_VIDEO } from "./approval-ask.js";
 
 /** The built-in tools that ask, in Korean. One that is not here keeps the name its card had. */
 const KOREAN_NAMES: Partial<Record<BuiltinToolName, string>> = {
@@ -71,6 +72,7 @@ export async function approvalAlert(
     prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }),
   );
   if (!user?.locale?.startsWith("ko")) return { title: `${botName} needs approval`, body: action };
-  const name = isBuiltinToolName(toolName) ? KOREAN_NAMES[toolName] : undefined;
+  const known = isBuiltinToolName(toolName) ? KOREAN_NAMES[toolName] : undefined;
+  const name = action === CHECK_VIDEO ? "동영상 진행 확인" : known;
   return { title: `${botName} 승인 요청`, body: name ?? action };
 }

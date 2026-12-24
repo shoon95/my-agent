@@ -4031,6 +4031,10 @@ msgstr "アップデートを確認"
 msgid "Check in."
 msgstr "状況を確認してください。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "動画の進み具合を確認しますか？"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "音声設定でライブ通話の準備ができているか確認してください。"

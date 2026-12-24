@@ -13,6 +13,10 @@ describe("approvalAlert", () => {
       title,
       body: "메시지 보내기",
     });
+    expect(await alert("ko", "generate_video", "Check video")).toEqual({
+      title,
+      body: "동영상 진행 확인",
+    });
     expect(await alert("ko", "MULTI_EXECUTE", "Gmail send email")).toEqual({
       title,
       body: "Gmail send email",

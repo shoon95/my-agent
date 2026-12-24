@@ -4032,6 +4032,10 @@ msgstr "Check for updates"
 msgid "Check in."
 msgstr "Check in."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Check on the video?"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "Check that live calls are ready in Voice settings."

@@ -32,7 +32,12 @@ describe("the card of a built-in tool", () => {
       { prompt: "Waves", durationSeconds: 6 },
       ["<generateVideo>", "<seconds 6>", "<description>: Waves"],
     ],
-    ["generate_video", { jobId: "job-1" }, ["<generateVideo>", "Job ID: job-1"]],
+    ["generate_video", { jobId: "job-1" }, ["<checkVideo>", "Job ID: job-1"]],
+    [
+      "generate_video",
+      { jobId: "job-1", prompt: "Waves" },
+      ["<generateVideo>", "Job ID: job-1", "<description>: Waves"],
+    ],
     [
       "create_note",
       { title: "Shopping", text: "Milk\nEggs" },
@@ -61,10 +66,13 @@ describe("the card of a built-in tool", () => {
     // The folder stands before the command, as on the card of the person's own computer.
     [
       "shell",
-      { command: "npm test", cwd: " /home/bot/site " },
+      { command: "npm test", cwd: "/home/bot/site" },
       ["<runShell>", "<command>: cd /home/bot/site\nnpm test"],
     ],
-    ["shell", { command: "npm test", cwd: " " }, ["<runShell>", "<command>: npm test"]],
+    // This computer keeps the spaces, so `site ` is another folder than `site`.
+    ["shell", { command: "ls", cwd: "site " }, ["<runShell>", '<command>: cd "site "\nls']],
+    ["shell", { command: "ls", cwd: " " }, ["<runShell>", '<command>: cd " "\nls']],
+    ["shell", { command: "ls", cwd: "" }, ["<runShell>", "<command>: ls"]],
   ])("words what %s asks and names its values", (tool, args, card) => {
     expect(drawn(tool, args)).toEqual(card);
   });

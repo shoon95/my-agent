@@ -237,12 +237,14 @@ describe("approval card phrases", () => {
     expect([
       shown("generateImage", []),
       shown("generateVideo", []),
+      shown("checkVideo", []),
       shown("createNote", ["장보기"]),
       shown("sendMacMessage", []),
       shown("forgetMemory", []),
     ]).toEqual([
       "이미지를 만들까요?",
       "동영상을 만들까요?",
+      "동영상이 얼마나 됐는지 확인할까요?",
       "\u200e“장보기” 메모를 만들까요?",
       "Mac의 메시지 앱에서 내 이름으로 보낼까요?",
       "이 기억을 지울까요?",

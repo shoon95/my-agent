@@ -4025,6 +4025,10 @@ msgstr "ตรวจสอบการอัปเดต"
 msgid "Check in."
 msgstr "ตรวจสอบสถานการณ์"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "ตรวจสอบความคืบหน้าของวิดีโอไหม"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "ตรวจสอบว่าการโทรสดพร้อมใช้งานในการตั้งค่าเสียง"

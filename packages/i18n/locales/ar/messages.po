@@ -4031,6 +4031,10 @@ msgstr "التحقق من وجود تحديثات"
 msgid "Check in."
 msgstr "تابِع المستجدات."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "هل تريد التحقق من تقدّم الفيديو؟"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "تحقق من جاهزية المكالمات المباشرة في إعدادات الصوت."
