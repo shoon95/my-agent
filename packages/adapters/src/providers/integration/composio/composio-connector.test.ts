@@ -27,6 +27,7 @@ import {
   isNoManagedAuthError,
   mergeConnectedPlugins,
   needsLivePluginSync,
+  personalComposioConnections,
   pickReusableConnection,
   planLiveConnectionSync,
   sanitizeIntegrationError,
@@ -2353,6 +2354,19 @@ describe("composio tool mapping", () => {
       connectIds: [],
       revokeIds: ["row-fail", "row-err"],
     });
+  });
+
+  it("leaves a signed-out account for the person to connect again on its own row", () => {
+    const row = { connectorId: "composio", provider: "gmail" };
+    const signedOut = { ...row, id: "out", status: "error", providerRef: "ca_dead" };
+    const rows = ["connected", "pending", "revoked"].map((status) => {
+      return { ...signedOut, id: status, status };
+    });
+    const failed = { ...signedOut, id: "failed", providerRef: null };
+    // A run matches the others to live accounts, and clears those without one.
+    expect(personalComposioConnections([signedOut, ...rows, failed])).toEqual([...rows, failed]);
+    for (const other of [...rows, failed])
+      expect(pickReusableConnection([other, signedOut])).toBe(signedOut);
   });
 
   it("keeps an in-flight additional account when the provider is already connected", () => {

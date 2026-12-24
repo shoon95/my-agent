@@ -8,6 +8,7 @@ import {
   EncryptedSecretStore,
   FakeComposioClient,
   InstalledConnectorProvider,
+  IntegrationProviderSettings,
   lockProviderConnectionScope,
   PipedreamConnector,
   ThirdPartyConnectorEmulator,
@@ -766,6 +767,62 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     await expect(statuses([work.connectionId, personal.connectionId])).resolves.toEqual([
       { id: work.connectionId, status: "error" },
       { id: personal.connectionId, status: "connected" },
+    ]);
+  });
+
+  it.each(["looks for its tools", "makes a call that fails"])(
+    "marks an account signed out once a bot %s, and connects the same row again",
+    async (use) => {
+      const { cookie, actor, connectionId, cleanup, status } = await connectedGmail(
+        use.slice(0, 5),
+      );
+      const rows = () =>
+        asSystem(handles.prisma).connection.findMany({
+          where: { spaceId: actor.spaceId, userId: actor.userId },
+          select: { id: true, status: true, createdAt: true },
+        });
+      const connected = await rows();
+      const secrets = new EncryptedSecretStore(TEST_ENCRYPTION_KEY);
+      const provider = new IntegrationProviderSettings(
+        handles.prisma,
+        secrets,
+        TEST_ENCRYPTION_KEY,
+        { composio },
+      )
+        .providers()
+        .find((entry) => entry.describe().id === "composio")!;
+      const account = { id: connectionId, connectorId: "composio", externalId: "GMAIL" };
+      const context = {
+        ...actor,
+        operationId: "run",
+        traceId: "run",
+        signal: new AbortController().signal,
+        connectedConnections: [{ ...account, displayName: "Gmail", providerRef: cleanup.ref }],
+      };
+      fake.setStatus(cleanup.ref, "EXPIRED");
+      await runAsTenant(actor, async () => {
+        if (use.startsWith("looks")) return provider.discoverTools(context);
+        const call = { tool: "GMAIL_FETCH_EMAILS", args: {}, executionId: "call" };
+        for await (const event of provider.execute(call, context)) expect(event.type).toBe("error");
+      });
+      await vi.waitFor(async () => expect(await status()).toBe("error"));
+
+      // The same row, so the approvals given to this account count again.
+      await expect(linkGmail(cookie, "Gmail")).resolves.toMatchObject({ connectionId });
+      expect(await rows()).toEqual(connected);
+    },
+  );
+
+  it("connects a signed-out account's own row again beside another account of the app", async () => {
+    const { cookie, connectionId, cleanup } = await connectedGmail("signed-out-sibling");
+    const other = await linkGmail(cookie, "Other");
+    expect(other.connectionId).not.toBe(connectionId);
+    fake.setStatus(cleanup.ref, "EXPIRED");
+    await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
+    await expect(linkGmail(cookie, "Gmail")).resolves.toMatchObject({ connectionId });
+    await expect(statuses([connectionId, other.connectionId])).resolves.toEqual([
+      { id: connectionId, status: "connected" },
+      { id: other.connectionId, status: "connected" },
     ]);
   });
 

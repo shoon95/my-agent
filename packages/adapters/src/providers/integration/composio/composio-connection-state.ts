@@ -31,10 +31,26 @@ export function needsLivePluginSync(rows: { status: string }[]): boolean {
   return rows.some((row) => row.status === "pending" || row.status === "error");
 }
 
+/** An account the provider reported signed out. A sign-in that failed to begin has no account. */
+function isSignedOut(row: { status: string; providerRef?: string | null }): boolean {
+  return row.status === "error" && Boolean(row.providerRef);
+}
+
+/**
+ * The person's own rows a run matches to live accounts, clearing abandoned ones. A signed-out
+ * account is left to them: its row holds the approvals it was given and the notice about it.
+ */
 export function personalComposioConnections<
-  T extends { connectorId: string; organizationId?: string | null },
+  T extends {
+    connectorId: string;
+    status: string;
+    organizationId?: string | null;
+    providerRef?: string | null;
+  },
 >(connections: readonly T[]): T[] {
-  return connections.filter((row) => row.connectorId === "composio" && !row.organizationId);
+  return connections.filter(
+    (row) => row.connectorId === "composio" && !row.organizationId && !isSignedOut(row),
+  );
 }
 
 export function mergeConnectedPlugins(
@@ -62,10 +78,15 @@ export function mergeConnectedPlugins(
   return [...byProvider.values()];
 }
 
-/** Reuse a revoked/error row only when this provider has no live sibling. */
-export function pickReusableConnection<T extends { id: string; status: string }>(
-  rows: T[],
-): T | undefined {
+/**
+ * A signed-out account's row goes first, so the account comes back with its approvals. Otherwise
+ * reuse a revoked/error row only when this provider has no live sibling.
+ */
+export function pickReusableConnection<
+  T extends { id: string; status: string; providerRef?: string | null },
+>(rows: T[]): T | undefined {
+  const signedOut = rows.find(isSignedOut);
+  if (signedOut) return signedOut;
   if (rows.some((row) => row.status === "connected" || row.status === "pending")) {
     return undefined;
   }

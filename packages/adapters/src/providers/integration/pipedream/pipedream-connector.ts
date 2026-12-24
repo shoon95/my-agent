@@ -184,6 +184,11 @@ export class PipedreamConnector implements ManagedConnectorProvider {
       .map((account) => account.id);
   }
 
+  /** An unhealthy account may recover by itself; a dead one needs a new sign-in. */
+  async listReconnectRefs(context: AdapterContext): Promise<string[]> {
+    return (await this.accounts(context)).filter(({ dead }) => dead === true).map(({ id }) => id);
+  }
+
   async listConnectedExternalIds(context: AdapterContext): Promise<string[]> {
     const accounts = await this.accounts(context);
     return [

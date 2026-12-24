@@ -165,6 +165,22 @@ describe("PipedreamConnector", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it("asks for a new sign-in only for a dead account, not one that may recover", async () => {
+    const data = [
+      { id: "working", healthy: true, dead: false },
+      { id: "unhealthy", healthy: false, dead: false },
+      { id: "dead", healthy: false, dead: true },
+    ];
+    const fetch = async (input: string | URL | Request) =>
+      Response.json(
+        String(input).includes("/accounts?")
+          ? { data }
+          : { access_token: "fake-access-token", expires_in: 3_600 },
+      );
+    const connector = new PipedreamConnector(FAKE_CONFIG, { ...TEST_NETWORK, fetch });
+    await expect(connector.listReconnectRefs(context)).resolves.toEqual(["dead"]);
+  });
+
   it.each([
     "javascript:alert(document.domain)",
     "http://pipedream.example.test/connect",

@@ -199,6 +199,9 @@ export async function readCore(
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
  from mcp_servers c join private p on p.id=c."spaceId"
  where c."userId"=p.uid and c.enabled and c."healthStatus"='error'
+ -- 기본 제공 앱은 본체가 로그인이 끝난 것만 이렇게 적는다. 계정 번호가 없는 것은 연결을 시작하다 실패한 것이다.
+ union all select c.id,left(c."displayName",60),true from connections c join private p on p.id=c."spaceId"
+ where c."userId"=p.uid and c.status='error' and c."providerRef" is not null
  ), quiet as (
  select (v->>'quietHoursStart')::int as start,(v->>'quietHoursEnd')::int as "end",v->>'timezone' as timezone
  from (select to_jsonb(u) v from "user" u where u.id='${account}') u where v->>'quietHoursStart' is not null and v->>'quietHoursEnd' is not null

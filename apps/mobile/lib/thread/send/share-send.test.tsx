@@ -211,22 +211,42 @@ it("leaves the share with Android until a message the disk refused is delivered"
   await press();
   await act(flush);
   expect(request).toHaveBeenCalledOnce();
+  request.mockRejectedValue(new TypeError("Network request failed"));
+  inbox.pending = share("Another");
+  read([]);
+  await press();
+  await act(flush);
   expect(finishIncomingShare).not.toHaveBeenCalled();
   answer.resolve({ seq: 1, runId: "run", taskId: "task" });
   await act(flush);
+  // Only the delivered one: the other failed offline, and goes out by itself later.
   expect(finishIncomingShare).toHaveBeenCalledExactlyOnceWith(shared);
+  request.mockResolvedValue({ seq: 2, runId: "run", taskId: "task" });
+  await act(() => sends.sendWaitingMessages(true));
+  expect(finishIncomingShare).toHaveBeenCalledTimes(2);
+});
 
-  inbox.pending = share("Another");
+it("lets Android forget the share once the disk takes the message after all, still unsent", async () => {
+  const shared = share(link);
+  inbox.pending = shared;
   read([]);
-  request.mockRejectedValueOnce(new TypeError("Network request failed"));
+  request.mockRejectedValue(new TypeError("Network request failed"));
+  save = () => {
+    throw new Error("No space left");
+  };
   await press();
   await act(flush);
-  expect(request).toHaveBeenCalledTimes(2);
-  expect(finishIncomingShare).toHaveBeenCalledOnce();
-  // Offline, it goes out by itself later.
   await act(() => sends.sendWaitingMessages(true));
-  expect(request).toHaveBeenCalledTimes(3);
-  expect(finishIncomingShare).toHaveBeenCalledTimes(2);
+  expect(finishIncomingShare).not.toHaveBeenCalled();
+  save = undefined;
+  await act(() => sends.sendWaitingMessages(true));
+  expect(finishIncomingShare).toHaveBeenCalledExactlyOnceWith(shared);
+  // The next start sends the saved message, and only that one.
+  const next = await launch();
+  request.mockReset().mockResolvedValue({ seq: 1, runId: "run", taskId: "task" });
+  await next.sendWaitingMessages();
+  expect(request).toHaveBeenCalledOnce();
+  expect(finishIncomingShare).toHaveBeenCalledOnce();
 });
 
 it("says why when the outbox is not ready", async () => {
