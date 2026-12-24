@@ -425,6 +425,33 @@ test("turning suggestions off while the calendar is read stops the briefing", as
   assert.deepEqual(dashboard(state.db).feed, []);
 });
 
+test("the time spent reading counts: what ended meanwhile is left out, and noon stops it", async (t) => {
+  const { state, cards } = mornings(t);
+  const entries = [
+    event("방금 끝난 일", "23T09:00", false, "23T10:02"),
+    event("팀 회의", "23T11:00"),
+  ];
+  const read = (time: string) => {
+    t.mock.timers.setTime(korea(time));
+    // 메일을 읽는 데 2분, 달력을 읽는 데 1분이 걸린다.
+    const wait = (minutes: number) =>
+      t.mock.timers.setTime(Date.now() + minutes * minute);
+    const mailbox = {
+      status: () => ({ connected: true, busy: false }) as any,
+      check: async () => wait(2),
+    };
+    return reviewWithMail(state.db, mailbox, Date.now(), async () => {
+      wait(1);
+      return entries;
+    });
+  };
+  await read("23T11:58");
+  assert.deepEqual(cards(), []);
+  await read("23T10:00");
+  assert.equal(cards()[0].at, korea("23T10:03"));
+  assert.match(cards()[0].text, /오늘 일정\n- 오전 11:00 팀 회의$/);
+});
+
 test("the phone hears only an id, until the card is hidden or the day ends", async (t) => {
   const { state, at, cards } = mornings(t);
   state.entries = [event("팀 회의", "23T10:00")];

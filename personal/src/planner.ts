@@ -289,6 +289,7 @@ export async function reviewWithMail(
   calendar?: Calendar,
 ) {
   if (readingCalendar.has(db)) return false;
+  const began = Date.now();
   const recovering = recoverFailed(db, now);
   const scheduled =
     Number(setting(db, "review")) <= now && !morningWaits(db, now);
@@ -306,7 +307,8 @@ export async function reviewWithMail(
     const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
       readingCalendar.delete(db),
     );
-    // 읽는 사이에 자동 제안이나 브리핑을 껐을 수 있다.
+    // 읽는 데 걸린 시간을 더한다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑을 껐을 수 있다.
+    now += Date.now() - began;
     if (morningDue(db, now)) startMorning(db, morning.date, entries, now);
   }
   const briefed = !!morning || finishMorning(db, now);
