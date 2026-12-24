@@ -51,6 +51,11 @@ internal class NotificationStorage(private val context: Context) {
       putBoolean(ATTENTION, value.needsAttention)
     }
 
+  /** 알림에 이름과 메시지를 보여도 되는지. 계정이 아니라 이 폰의 값이라 로그아웃해도 남는다. 읽지 못하면 가린다. */
+  var showsContent: Boolean
+    get() = runCatching { preferences.getBoolean(SHOWS_CONTENT, true) }.getOrDefault(false)
+    set(value) = commit { putBoolean(SHOWS_CONTENT, value) }
+
   var endpoint: String
     get() = preferences.getString(ENDPOINT, "").orEmpty()
     set(value) = commit { putString(ENDPOINT, value) }
@@ -128,6 +133,7 @@ internal class NotificationStorage(private val context: Context) {
     const val MESSAGES = "messages"
     const val SCHEDULED = "scheduled_tasks"
     const val ATTENTION = "needs_attention"
+    const val SHOWS_CONTENT = "shows_content"
     const val ENDPOINT = "endpoint"
     const val SPACE_ID = "space_id"
     const val LOCALE = "locale"

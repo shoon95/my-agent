@@ -49,8 +49,10 @@ LIST_UNTIL = 20
 LISTED = "(INTERNALDATE BODYSTRUCTURE)"
 # 보낸 메일은 이때까지만 살핀다. 답이 왔는지 끝까지 보지 못했으면 아무것도 주지 않는다.
 SENT_UNTIL = 30
+# 끝인사의 답은 이만큼만 기다린다.
+GOODBYE = 3
 LINKS = "(INTERNALDATE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES"
-LINKS += " FROM TO CC AUTO-SUBMITTED)])"
+LINKS += " FROM TO CC BCC AUTO-SUBMITTED)])"
 # 받는 사람이 이보다 많은 메일은 답을 기다리는 것으로 보지 않는다. 한 번에 주는 메일은 열 통이다.
 PEOPLE, MAX_SENT = 3, 10
 # 약속을 찾으려고 하루에 새로 읽는 보낸 메일과, 메일 하나에서 읽는 글자.
@@ -306,6 +308,7 @@ def letter(found):
         "refs": number.findall(values("References", "In-Reply-To")),
         "by": people("From"),
         "to": people("To", "Cc"),
+        "bcc": people("Bcc"),
         "auto": values("Auto-Submitted").strip().lower() not in ("", "no"),
     }
 
@@ -341,24 +344,28 @@ def add_sent(box, mails, mine, since, until, done, after):
     for mail in sent + others:
         for ref in mail["refs"]:
             latest[ref] = max(latest.get(ref, 0), mail["at"])
+    seen, once = set(), []
     for mail in sent:
         mail["to"] = [address for address in mail["to"] if address not in me]
-    sent = [
-        mail
-        for mail in sent
-        if mail["id"]
-        and mail["to"]
-        and not mail["auto"]
-        and not any(NO_REPLY.search(address) for address in mail["to"])
-    ]
+        mail["all"] = {*mail["to"], *mail["bcc"]} - me
+        if (
+            mail["id"]
+            # 같은 메일이 보낸 편지함에 두 번 들어 있을 수 있다.
+            and mail["id"] not in seen
+            and mail["to"]
+            and not mail["auto"]
+            and not any(NO_REPLY.search(address) for address in mail["all"])
+        ):
+            seen.add(mail["id"])
+            once.append(mail)
     left = MAX_SENT
-    for mail in sent:
+    for mail in once:
         key = hashlib.sha256(mail["id"].encode()).hexdigest()
         if (
             left
             and key not in done
             and since <= mail["at"] < until
-            and len(mail["to"]) <= PEOPLE
+            and len(mail["all"]) <= PEOPLE
             and mail["id"] not in latest
             and all(latest[ref] <= mail["at"] for ref in mail["refs"])
             and (found := peek(box, mail["uid"], preview))
@@ -367,7 +374,7 @@ def add_sent(box, mails, mine, since, until, done, after):
             to = mail["to"][0][:95]
             mails.append({"id": key, "to": to, "at": mail["at"], **text})
             left -= 1
-    for mail in [mail for mail in sent if mail["at"] > after][:MAX_READ]:
+    for mail in [mail for mail in once if mail["at"] > after][:MAX_READ]:
         if found := peek(box, mail["uid"], written):
             first, *others = mail["to"]
             to = first[:95] + (f" 외 {len(others)}명" if others else "")
@@ -449,9 +456,8 @@ def fetch(config, client=imaplib.IMAP4_SSL):
     try:
         return read(box, config, started)
     finally:
-        # 거절하거나 답을 준 뒤 먼저 끊는 서버도 있다. 끝인사가 실패해도 결과는 그대로다.
-        with contextlib.suppress(imaplib.IMAP4.error, OSError):
-            box.logout()
+        # 답을 준 뒤 먼저 끊거나 끝인사에 답하지 않는 서버도 있다. 그래도 결과는 그대로다.
+        within(box, GOODBYE, box.logout)
 
 
 def peek(box, uid, read):

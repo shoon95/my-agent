@@ -31,6 +31,7 @@ import { ApprovalRedo } from "../../../components/messages/ApprovalRedo";
 import { ArtifactFileCard } from "../../../components/messages/ArtifactFileCard";
 import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
+import { DirectionsCard } from "../../../components/messages/DirectionsCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
@@ -197,7 +198,7 @@ export const MessageView = memo(function MessageView({
     message.blocks.length > 0 &&
     message.blocks.every(
       (block) =>
-        block.kind === "text" ||
+        (block.kind === "text" && !block.directions) ||
         block.kind === "progress" ||
         block.kind === "steps" ||
         block.kind === "thinking",
@@ -786,6 +787,14 @@ export const MessageView = memo(function MessageView({
                   ) : null}
                   <LinkifiedText onOpenPage={openPage}>{block.text}</LinkifiedText>
                 </div>
+                {i === hoverAnchorIndex ? hoverActions : null}
+              </div>
+            );
+          }
+          if (block.kind === "text" && block.directions) {
+            return (
+              <div key={i} className="relative w-fit max-w-full">
+                <DirectionsCard directions={block.directions} />
                 {i === hoverAnchorIndex ? hoverActions : null}
               </div>
             );

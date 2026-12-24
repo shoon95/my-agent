@@ -1,5 +1,6 @@
 import type { MessageBlock } from "@rakazo/contracts";
 import { messagingProviderLabel } from "../messaging/messaging-providers.js";
+import { webDirectionsUrl } from "./directions.js";
 import { productTextLines } from "./product-text.js";
 
 /** A relayed chat-app message with who sent it and over what. */
@@ -19,7 +20,12 @@ export function feedbackReceiptText(
 export function isMidTurnCardMessage(blocks: readonly MessageBlock[]): boolean {
   return (
     blocks.length > 0 &&
-    blocks.every((block) => block.kind === "feedback_receipt" || block.kind === "products")
+    blocks.every(
+      (block) =>
+        block.kind === "feedback_receipt" ||
+        block.kind === "products" ||
+        (block.kind === "text" && Boolean(block.directions)),
+    )
   );
 }
 
@@ -31,6 +37,8 @@ export function selectableMessageText(message: { blocks: readonly MessageBlock[]
       if (block.kind === "feedback_receipt") return feedbackReceiptText(block);
       if (block.kind === "products") return productTextLines(block).join("\n");
       if (block.kind === "point_source") return `${block.app}: ${block.text ?? block.label}`;
+      if (block.kind === "text" && block.directions)
+        return `${block.directions.destination} ${webDirectionsUrl(block.directions)}`;
       if (block.kind === "text" || block.kind === "progress" || block.kind === "ask")
         return block.text;
       return "";

@@ -6,6 +6,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
 import { DEV_SANDBOX_TOOL } from "../computers/dev-sandboxes/dev-sandbox.tool-definition.js";
+import { SHOW_DIRECTIONS } from "../directions/directions.tool-definition.js";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
 import { WEATHER_FORECAST } from "../weather/weather.tool-definition.js";
@@ -101,7 +102,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["sandboxes", (name) => name === DEV_SANDBOX_TOOL],
   ["purchases", (name) => name.includes("purchase") || name === "paid_request"],
   ["email", (name) => name.includes("email")],
-  ["transit", (name) => name.endsWith("_arrivals")],
+  ["transit", (name) => name.endsWith("_arrivals") || name === SHOW_DIRECTIONS],
   ["weather", (name) => name === WEATHER_FORECAST],
   ["phone calls", (name) => name === "place_call" || name === "read_phone_call"],
 ];

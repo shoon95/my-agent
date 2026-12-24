@@ -144,7 +144,8 @@ postgres("a tool's question in a running run (PostgreSQL)", () => {
     );
     await otherInstance.notify(committed!.threadId, committed!.seq);
     expect(await answer).toEqual({ action: "accept", values: { approve: true } });
-    expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "help", messageId: posted.id });
+    const alert = { title: "Asker needs an answer", messageId: posted.id };
+    expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "help", ...alert });
     expect(await card(posted.id)).toMatchObject({ status: "accepted" });
     expect(await card(posted.id)).not.toHaveProperty("sealedValues");
   });

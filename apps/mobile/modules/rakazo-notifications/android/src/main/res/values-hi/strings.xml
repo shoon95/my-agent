@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">शांत समय खत्म हो गया</string>
   <string name="rakazo_quiet_chats">नई जानकारी वाली चैट: %1$d</string>
+
+  <string name="rakazo_hidden_message">नया संदेश</string>
+  <string name="rakazo_hidden_open">देखने के लिए ऐप खोलें।</string>
 </resources>

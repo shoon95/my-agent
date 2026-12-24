@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">Sessiz saatler bitti</string>
   <string name="rakazo_quiet_chats">Yeni haber olan sohbetler: %1$d</string>
+
+  <string name="rakazo_hidden_message">Yeni mesaj</string>
+  <string name="rakazo_hidden_open">Görmek için uygulamayı aç.</string>
 </resources>

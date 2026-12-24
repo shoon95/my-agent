@@ -286,7 +286,7 @@ export function planAction(
 const readingCalendar = new WeakSet<Store>();
 export async function reviewWithMail(
   db: Store,
-  mailbox: Pick<Mailbox, "status" | "check">,
+  mailbox: Pick<Mailbox, "status" | "check" | "version">,
   now = Date.now(),
   calendar?: Calendar,
 ) {
@@ -295,6 +295,7 @@ export async function reviewWithMail(
   const scheduled =
     Number(setting(db, "review")) <= now && !morningWaits(db, now);
   const morning = calendar && morningDue(db, now);
+  const { version } = mailbox;
   let mails: SentRow[] = [];
   if (morning || (scheduled && setting(db, "proactive") !== "off")) {
     const status = mailbox.status();
@@ -310,8 +311,9 @@ export async function reviewWithMail(
     const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
       readingCalendar.delete(db),
     );
-    // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑을 껐을 수 있다.
+    // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑이나 메일 연결을 껐을 수 있다.
     now = Date.now();
+    if (version !== mailbox.version) mails = [];
     if (morningDue(db, now))
       startMorning(db, morning.date, entries, now, mails);
   }

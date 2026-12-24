@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">免打扰时段已结束</string>
   <string name="rakazo_quiet_chats">有新消息的聊天：%1$d</string>
+
+  <string name="rakazo_hidden_message">新消息</string>
+  <string name="rakazo_hidden_open">打开应用查看。</string>
 </resources>

@@ -59,6 +59,8 @@ class RakazoNotificationService : Service() {
   private val mail by lazy { PersonalMail(this) }
   private val quietNews by lazy { QuietNews(AndroidQuietPhone(this)) }
   @Volatile private var showingMailStandby = false
+  /** 떠 있는 작업 표시를 그린 것. 표시가 없으면 null이다. */
+  private var drawLive: (() -> Unit)? = null
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
   private val alertedAttention = mutableSetOf<String>()
@@ -80,6 +82,7 @@ class RakazoNotificationService : Service() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     // Channel names follow the current locale; recreating an existing channel updates its copy.
     createRakazoChannels(this)
+    var redrawn = false
     val generation = synchronized(sessionLock) {
       if (intent?.getBooleanExtra(EXTRA_RESET_TOKEN, false) == true) tokenCache.reset()
       intent?.getStringExtra(EXTRA_MUTED_BOT_ID)?.let { botId ->
@@ -91,13 +94,13 @@ class RakazoNotificationService : Service() {
         }
       }
       sessionGeneration.incrementAndGet().also {
-        if (intent?.action == ACTION_THREAD_CHANGED && (openBotId != null || openThreadId != null)) {
-          clearLive()
-        }
+        val opened = intent?.action == ACTION_THREAD_CHANGED && (openBotId != null || openThreadId != null)
+        if (opened) clearLive()
+        else if (intent?.action == ACTION_CONTENT_CHANGED) redrawn = redrawLive()
       }
     }
     mail.refresh(scope)
-    if (mail.activeStream() != null && !showMailStandby()) mail.stop()
+    if (!redrawn && mail.activeStream() != null && !showMailStandby()) mail.stop()
     // 연결이 끊겨 있어도 메일 표시만 바로 제거하고 봇의 작업 알림은 유지한다.
     if (showingMailStandby && mail.activeStream() == null) clearLive()
     pollJob?.cancel()
@@ -288,13 +291,14 @@ class RakazoNotificationService : Service() {
   private fun post(run: RunRecord, copy: NotificationCopy, hours: QuietHours?) {
     if (!run.notificationsEnabled || isOpenThread(run)) return
     if (quietNews.hold(run, hours)) return
+    val shown = NotificationContent.allowed(this, copy)
     // A push can arrive alongside this status fallback. Only the server push can play sound.
-    val notification = builder(copy.channel)
+    val notification = builder(shown.channel)
       .withoutSound()
       .setSmallIcon(R.drawable.ic_rakazo_notification)
-      .setContentTitle(copy.title)
-      .setContentText(copy.body)
-      .setStyle(Notification.BigTextStyle().bigText(copy.body))
+      .setContentTitle(shown.title)
+      .setContentText(shown.body)
+      .setStyle(Notification.BigTextStyle().bigText(shown.body))
       .setContentIntent(openApp(run))
       .addExtras(Bundle().apply {
         if (run.status == "completed") putString(EXTRA_RUN_ID, run.runId)
@@ -319,13 +323,15 @@ class RakazoNotificationService : Service() {
       active.size == 1 -> primary.prompt
       else -> active.take(3).joinToString(" · ") { it.botName }
     }
-    val liveBuilder = builder(Channels.LIVE)
+    val sender = NotificationSender(primary.botId, primary.botName)
+    val shown = NotificationContent.allowed(this, NotificationCopy(title, body, Channels.LIVE, sender))
+    val liveBuilder = builder(shown.channel)
       .setSmallIcon(
-        liveStatusIcon(primary, avatarStyle),
+        liveStatusIcon(shown.sender, avatarStyle),
       )
-      .setContentTitle(title)
-      .setContentText(body)
-      .setStyle(Notification.BigTextStyle().bigText(body))
+      .setContentTitle(shown.title)
+      .setContentText(shown.body)
+      .setStyle(Notification.BigTextStyle().bigText(shown.body))
       .setContentIntent(openApp(primary))
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -335,6 +341,13 @@ class RakazoNotificationService : Service() {
       liveBuilder.setShortCriticalText(context.getString(R.string.rakazo_live_working))
     }
     foreground(liveBuilder.build())
+    drawLive = { showLive(active, avatarStyle, context) }
+  }
+
+  /** 서버에 묻지 않고 작업 표시를 그 자리에서 다시 그린다. 그리지 못하면 내용이 남지 않게 없앤다. */
+  private fun redrawLive(): Boolean {
+    val draw = drawLive ?: return false
+    return runCatching(draw).onFailure { clearLive() }.isSuccess
   }
 
   private fun foreground(notification: Notification, standby: Boolean = false) {
@@ -348,15 +361,16 @@ class RakazoNotificationService : Service() {
       startForeground(LIVE_NOTIFICATION_ID, notification)
     }
     showingMailStandby = standby
+    drawLive = null
   }
 
-  private fun liveStatusIcon(run: RunRecord, avatarStyle: String): Icon {
-    if (avatarStyle != "organic") {
+  private fun liveStatusIcon(bot: NotificationSender?, avatarStyle: String): Icon {
+    if (bot == null || avatarStyle != "organic") {
       return Icon.createWithResource(this, R.drawable.ic_rakazo_notification)
     }
     val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val seed = run.botId.fold(0) { hash, character -> hash * 31 + character.code }
+    val seed = bot.id.fold(0) { hash, character -> hash * 31 + character.code }
     val phase = (seed and 0xff) / 255.0 * PI * 2
     val lobes = 5 + (seed and 3)
     val path = Path()
@@ -410,6 +424,7 @@ class RakazoNotificationService : Service() {
     if (mail.activeStream() != null && showMailStandby()) return
     stopForeground(STOP_FOREGROUND_REMOVE)
     showingMailStandby = false
+    drawLive = null
     manager.cancel(LIVE_NOTIFICATION_ID)
   }
 
@@ -437,6 +452,7 @@ class RakazoNotificationService : Service() {
   }
 
   private fun stop() {
+    drawLive = null
     stopForeground(STOP_FOREGROUND_REMOVE)
     stopSelf()
   }
@@ -449,6 +465,7 @@ class RakazoNotificationService : Service() {
     private const val TAG = "RakazoNotifications"
     private const val LIVE_NOTIFICATION_ID = 1101
     private const val ACTION_THREAD_CHANGED = "com.rakazo.notifications.THREAD_CHANGED"
+    internal const val ACTION_CONTENT_CHANGED = "com.rakazo.notifications.CONTENT_CHANGED"
     private const val PROMOTED_ONGOING_EXTRA = "android.requestPromotedOngoing"
     private const val RECENT_LIMIT = 20 // The API's page size (kept-in-step check).
     private const val EXTRA_RESET_TOKEN = "com.rakazo.notifications.RESET_TOKEN"
@@ -509,26 +526,6 @@ class RakazoNotificationService : Service() {
       }
     }
   }
-}
-
-private data class NotificationCopy(val title: String, val body: String, val channel: String)
-
-private fun attentionCopy(context: Context, run: RunRecord): NotificationCopy = when (run.status) {
-  "failed" -> NotificationCopy(
-    context.getString(R.string.rakazo_attention_failed, run.botName),
-    run.prompt,
-    Channels.ATTENTION,
-  )
-  "waiting_takeover" -> NotificationCopy(
-    context.getString(R.string.rakazo_attention_takeover, run.botName),
-    run.prompt,
-    Channels.ATTENTION,
-  )
-  else -> NotificationCopy(
-    context.getString(R.string.rakazo_attention_input, run.botName),
-    run.prompt,
-    Channels.ATTENTION,
-  )
 }
 
 /** A child in a summary-only group stays silent even on a channel that allows sound. */

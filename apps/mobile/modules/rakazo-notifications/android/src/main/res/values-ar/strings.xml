@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">انتهت ساعات الهدوء</string>
   <string name="rakazo_quiet_chats">محادثات فيها جديد: %1$d</string>
+
+  <string name="rakazo_hidden_message">رسالة جديدة</string>
+  <string name="rakazo_hidden_open">افتح التطبيق للاطلاع عليها.</string>
 </resources>

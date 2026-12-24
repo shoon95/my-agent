@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">Тихие часы закончились</string>
   <string name="rakazo_quiet_chats">Чаты с новостями: %1$d</string>
+
+  <string name="rakazo_hidden_message">Новое сообщение</string>
+  <string name="rakazo_hidden_open">Откройте приложение, чтобы посмотреть.</string>
 </resources>
