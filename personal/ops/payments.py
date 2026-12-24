@@ -49,7 +49,7 @@ UNPAID = words(
 )
 DONE = words(
     r"(?:결제|승인|출금|납부)[가를이]? ?(?:완료(?![되하]지|하|를)|되었|됐)",
-    r"승인 ?번호\W{0,3}\d|\b(?:been|status:?) paid\b|thank you for your (?:payment|purchase)",
+    r"승인 ?번호\W{0,3}\d|\b(?:been|was|you|status:?) paid\b|thank you for your (?:payment|purchase)",
 )
 REGULAR = words(
     r"정기 ?(?:결제|구독|배송)|자동 ?(?:결제|갱신|이체)|월 ?(?:회비|구독|이용료)",

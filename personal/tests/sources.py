@@ -728,6 +728,8 @@ class Payments(unittest.TestCase):
             ("Invoice", "Status: Unpaid. Total $9.00. Total paid: $0.00", None),
             ("Invoice", "It has been paid. Total $9. Upcoming invoice: May", (900, "USD", "paid")),
             ("Invoice", "Status: Paid. Total $9. Upcoming invoice: May", (900, "USD", "paid")),
+            ("Invoice", "You paid $9. Upcoming invoice: May", (900, "USD", "paid")),
+            ("Invoice", "$9 was paid. Upcoming invoice: May", (900, "USD", "paid")),
             ("구독 결제 안내", "결제 승인이 되지 않았습니다. 결제 금액 9,900원", None),
             ("구독 결제 안내", "결제 처리를 하지 못했어요. 결제 금액 9,900원", None),
             ("결제 안내", "결제 실패 뒤 결제 완료. 합계 9,900원", (990000, "KRW", "paid")),
