@@ -37,13 +37,10 @@ it("앱 전환 화면이 뜨는 순간 가리되, 화면에서 사라졌을 때�
   expect(swift).toMatch(
     /willResignActiveNotification, object: nil, queue: nil\s+\) \{ \[weak self\] _ in\s+if self\?\.enabled == true \{ Cover\.show\(\) \}\s+\}/,
   );
-  expect(swift).toMatch(
-    /OnAppEntersBackground \{[^}]+\{ return \}\s+self\.leftAt\.withLock \{ \$0 = \$0 \?\? \.now \}\s+self\.held = true\s+Cover\.show\(\)/,
-  );
+  expect(swift).toMatch(/OnAppEntersBackground \{[^}]+\{ return \}\s+self\.leave\(\)\s+\}/);
 });
 
 it("앱이 답하기 전에는 돌아와도 걷지 않는다", () => {
-  expect(swift).toContain("{ (enabled: Bool) in self.enabled = enabled }.runOnQueue(.main)");
   expect(swift).toContain("OnAppEntersForeground { if self.held { Cover.show() } }");
   expect(swift).toContain(
     "OnAppBecomesActive { if self.held { Cover.show() } else { Cover.hide() } }",
@@ -58,6 +55,24 @@ it("여는 사이에 앱을 다시 떠났으면 걷지 않고, 그때 떠난 것
   expect(swift).toContain("if !self.enabled || state == .active { Cover.hide() }");
 });
 
+it("잠금을 켜는 사이에 앱을 떠났으면 그때라도 가리고, 떠난 것으로 센다", () => {
+  expect(swift).toMatch(
+    /"setEnabled"\) \{ \(enabled: Bool\) in\s+self\.enabled = enabled[\s\S]+?if enabled && state != \.active \{ Cover\.show\(\) \}\s+if enabled && state == \.background \{ self\.leave\(\) \}\s+\}\.runOnQueue\(\.main\)/,
+  );
+  expect(swift).toMatch(
+    /func leave\(\) \{\s+leftAt\.withLock \{ \$0 = \$0 \?\? \.now \}\s+held = true\s+Cover\.show\(\)\s+\}/,
+  );
+});
+
+it("걸려 온 통화도 잠금 화면과 같은 창 안에서 그 위에 그린다", () => {
+  const ios = read("components/lock/above-lock.ios.tsx");
+  expect(ios).toMatch(/<ScreenCover[^>]+>\s+\{children\}\s+\{calls\}\s+<\/ScreenCover>/);
+  expect(ios).toMatch(
+    /if \(isClosed\(useAppLock\(\)\)\) return <View style=\{StyleSheet\.absoluteFill\}>/,
+  );
+  expect(read("components/calls/IncomingCall.tsx")).toContain("<CallWindow>");
+});
+
 it("모든 창과 키보드보다 위에 뜨고, 앱이 창을 띄우는 자리는 빼앗지 않는다", () => {
   expect(swift).toContain("windowLevel = UIWindow.Level(.greatestFiniteMagnitude)");
   expect(swift).toContain("isHidden = false");
@@ -65,7 +80,7 @@ it("모든 창과 키보드보다 위에 뜨고, 앱이 창을 띄우는 자리�
 });
 
 it("잠금 화면은 가림막 창 안에 그린다", () => {
-  expect(read("components/lock/lock-window.tsx")).toContain("<AboveLock>");
+  expect(read("components/lock/lock-window.tsx")).toContain("<AboveLock calls={children}>");
   expect(swift).toContain(
     "if superview == nil { Cover.remove(screen) } else { Cover.put(screen) }",
   );

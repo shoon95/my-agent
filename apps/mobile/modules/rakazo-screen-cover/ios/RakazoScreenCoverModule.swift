@@ -35,15 +35,19 @@ public class RakazoScreenCoverModule: Module {
     // 권한 창이나 Face ID 창이 위에 떠도 활성은 풀린다. 화면에서 사라졌을 때만 떠난 것으로 본다.
     OnAppEntersBackground {
       guard self.enabled else { return }
-      self.leftAt.withLock { $0 = $0 ?? .now }
-      self.held = true
-      Cover.show()
+      self.leave()
     }
     // 가릴 때 창이 없었거나 떠난 사이 새로 생겼을 수 있어 다시 덮는다.
     OnAppEntersForeground { if self.held { Cover.show() } }
     OnAppBecomesActive { if self.held { Cover.show() } else { Cover.hide() } }
 
-    AsyncFunction("setEnabled") { (enabled: Bool) in self.enabled = enabled }.runOnQueue(.main)
+    AsyncFunction("setEnabled") { (enabled: Bool) in
+      self.enabled = enabled
+      // 켜는 사이에 앱을 떠났으면 위의 알림은 이미 지나갔다.
+      let state = UIApplication.shared.applicationState
+      if enabled && state != .active { Cover.show() }
+      if enabled && state == .background { self.leave() }
+    }.runOnQueue(.main)
 
     AsyncFunction("cover") {
       self.held = true
@@ -68,6 +72,12 @@ public class RakazoScreenCoverModule: Module {
     Function("awayMs") { () -> Double? in
       self.leftAt.withLock { $0 }.map { $0.duration(to: .now) / .milliseconds(1) }
     }
+  }
+
+  private func leave() {
+    leftAt.withLock { $0 = $0 ?? .now }
+    held = true
+    Cover.show()
   }
 }
 

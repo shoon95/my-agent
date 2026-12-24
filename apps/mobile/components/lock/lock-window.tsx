@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { hangUp, useCallSession } from "../../lib/calls/call-session";
@@ -12,9 +13,10 @@ import { NativeActionButton } from "../native/native-action-button";
 import { AppMark } from "../ui/app-mark";
 import { AboveLock } from "./above-lock";
 
-export function LockWindow({ lock }: { lock: AppLock }) {
+/** `children`은 잠금 화면 위에 뜨는 걸려 온 통화다. */
+export function LockWindow({ lock, children }: { lock: AppLock; children: ReactNode }) {
   return (
-    <AboveLock>
+    <AboveLock calls={children}>
       <LockScreen lock={lock} />
     </AboveLock>
   );
