@@ -2094,6 +2094,10 @@ msgstr "כל המשימות"
 msgid "All time"
 msgstr "כל הזמנים"
 
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "All your routines are paused"
+msgstr "כל הרוטינות שלך מושהות"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "Allow"
@@ -15343,6 +15347,10 @@ msgstr "משחזר את סביבת העבודה"
 #: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 msgid "Restoring…"
 msgstr "משחזר…"
+
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "Resume"
+msgstr "חידוש"
 
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx

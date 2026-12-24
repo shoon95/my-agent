@@ -5,6 +5,7 @@ import { containsSecret, redactSecrets } from "@rakazo/core";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import { TRANSCRIPT_RESULT_OMITTED } from "../../meetings/meeting-chat.prompt.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
+import { holdsHealthRecords } from "../../personal-health/health-results.js";
 import {
   expireToolResultNotice,
   TOOL_RESULT_UNAVAILABLE,
@@ -81,7 +82,13 @@ export function serializeTurnCheckpoint(
   checkpoint: TurnCheckpoint,
   coordinates?: string[],
 ): string {
-  const sanitized = checkpoint.messages.map(withoutSavedToolEvidence);
+  const readHealth = checkpoint.messages.some(holdsHealthRecords);
+  const sanitized = checkpoint.messages.map((message) => {
+    const kept = withoutSavedToolEvidence(message);
+    if (!readHealth || kept.role !== "assistant") return kept;
+    // Thinking can repeat what the records said.
+    return { ...kept, content: kept.content.filter((part) => part.type !== "thinking") };
+  });
   if (!coordinates?.length) return JSON.stringify({ ...checkpoint, messages: sanitized });
 
   // Redaction can change both a signed block and the conversation prefix it authenticates.
@@ -127,7 +134,9 @@ export function withoutSavedToolEvidence<T extends AgentMessage>(message: T): T 
   const note =
     message.toolName === READ_MEETING_TRANSCRIPT
       ? TRANSCRIPT_RESULT_OMITTED
-      : message.toolName === READ_TOOL_RESULT || message.toolName === "get_current_location"
+      : message.toolName === READ_TOOL_RESULT ||
+          message.toolName === "get_current_location" ||
+          holdsHealthRecords(message)
         ? TOOL_RESULT_UNAVAILABLE
         : undefined;
   if (!note) {

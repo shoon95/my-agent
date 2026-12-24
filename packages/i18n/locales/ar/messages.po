@@ -2094,6 +2094,10 @@ msgstr "كل المهام"
 msgid "All time"
 msgstr "كل الأوقات"
 
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "All your routines are paused"
+msgstr "كل روتيناتك متوقفة مؤقتًا"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "Allow"
@@ -15343,6 +15347,10 @@ msgstr "جارٍ استعادة مساحة العمل"
 #: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 msgid "Restoring…"
 msgstr "جارٍ الاستعادة…"
+
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "Resume"
+msgstr "استئناف"
 
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx

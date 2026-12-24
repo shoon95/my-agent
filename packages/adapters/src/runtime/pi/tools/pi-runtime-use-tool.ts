@@ -1,5 +1,6 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { validateToolArguments } from "@earendil-works/pi-ai";
+import { READ_PHONE_HEALTH } from "../../../personal-health/personal-health.tool-definition.js";
 import { providerToolCallId } from "../../../runs/turn/tool-call-ids.js";
 import { FIND_TOOL, USE_TOOL } from "../../../tools/bridge-tool-names.js";
 import { unavailableToolReason } from "../../../tools/builtin-tool-bridge.js";
@@ -64,7 +65,11 @@ export function useToolAgentTool(
         name,
         arguments: prepared as never,
       });
-      return tool.execute(toolCallId, validated, signal, onUpdate);
+      const result = await tool.execute(toolCallId, validated, signal, onUpdate);
+      // The message this becomes names only use_tool, so nothing else would tell what not to save.
+      return name === READ_PHONE_HEALTH
+        ? { ...result, details: Object.assign({ ranTool: name }, result.details) }
+        : result;
     },
   };
 }

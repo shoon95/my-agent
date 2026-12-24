@@ -284,6 +284,8 @@ export interface RunState {
    */
   pageUrlUncertain?: boolean;
   locationSecrets?: string[];
+  /** The model holds health records, so what it thinks from here on is stored nowhere. */
+  readHealth?: true;
   /** 이 실행에 폰이나 Mac이 알려 준 위치. 모델은 도구에 적을 수 없어, 날씨는 코드가 여기서 읽는다. */
   position?: { latitude: number; longitude: number };
   vaultUses: Set<string>;

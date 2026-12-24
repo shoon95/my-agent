@@ -1,0 +1,3 @@
+<resources>
+  <string name="phone_data_health_use">当你在私有聊天中询问时，你的 Bot 会读取你每天的步数和睡眠时长。这些数字会发送到你的服务器和 AI 模型，用来回答你。聊天中只保留回答里写到的内容。</string>
+</resources>

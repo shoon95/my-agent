@@ -44,6 +44,7 @@ import {
   MessageTriggerCard,
   WatchTriggerCard,
 } from "./routine-editor/trigger-cards";
+import { pauseStops, RoutinePauseNotice } from "./routine-pause";
 
 export function RoutineEditor({
   bot,
@@ -216,6 +217,7 @@ export function RoutineEditor({
       </PanelHeader>
 
       <RoutineOwnerNote routine={editing} />
+      {!editing || pauseStops(editing) ? <RoutinePauseNotice className="mb-5" /> : null}
 
       <div className="mb-5 flex items-center justify-between gap-3">
         <Field orientation="horizontal" className="w-fit">

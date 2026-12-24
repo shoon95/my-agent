@@ -1,0 +1,3 @@
+<resources>
+  <string name="phone_data_health_use">Quand vous posez la question dans une discussion privée, votre bot lit votre nombre de pas et votre durée de sommeil de chaque jour. Ces chiffres sont envoyés à votre serveur et au modèle d’IA pour vous répondre. Seul le contenu de la réponse reste dans la discussion.</string>
+</resources>

@@ -1,0 +1,3 @@
+<resources>
+  <string name="phone_data_health_use">當你在私人聊天中詢問時，你的機器人會讀取你每天的步數和睡眠時間。這些數字會傳送到你的伺服器和 AI 模型，用來回答你。聊天中只保留回答裡寫到的內容。</string>
+</resources>

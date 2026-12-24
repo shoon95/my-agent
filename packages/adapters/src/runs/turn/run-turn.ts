@@ -80,6 +80,7 @@ export async function consumeRunEvents(
     lastThinkingAt = Date.now();
     if (
       ctx.scripted ||
+      ctx.state.readHealth ||
       holdsTransientProgress(ctx) ||
       ctx.groupReplyOptional ||
       ctx.allowSilentEmptyRun
