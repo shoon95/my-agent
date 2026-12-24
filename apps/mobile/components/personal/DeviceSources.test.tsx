@@ -152,7 +152,7 @@ it("자동 제안을 끈 사람에게는 알림을 켜지 않고 켜는 방법�
   await open({ connected: false, keeper: null }, "자동 확인 연결");
   const { onConnected } = phone.connect.mock.lastCall![0];
   await act(async () => onConnected({ enabled: false, mailbox: { connected: true } }));
-  expect(phone.enableMailAlerts).not.toHaveBeenCalled();
+  expect(phone.enableMailAlerts).not.toHaveBeenCalledWith(base, "fixture", true);
   expect(host.textContent).toContain("자동 제안을 켜면");
 });
 
@@ -198,9 +198,13 @@ it("연결을 해제하면 이 폰의 비밀번호를 지우고 중요 메일 �
   expect(phone.enableMailAlerts).toHaveBeenCalledExactlyOnceWith(base, "fixture", false);
 });
 
-it("다른 곳에서 연결을 해제했으면 돌아왔을 때 이 폰의 알림도 끈다", async () => {
+it.each([
+  ["켜 둔", true],
+  // 실시간 연결을 끄면 저장된 알림이 있어도 꺼짐으로 읽힌다. 남겨 두면 다시 켤 때 되살아난다.
+  ["실시간 연결을 꺼서 꺼진 것으로 읽히는", false],
+])("다른 곳에서 연결을 해제했으면 돌아왔을 때 이 폰의 %s 알림도 끈다", async (_, enabled) => {
   phone.mailPasswordKept.mockResolvedValue(false);
-  phone.mailAlertsEnabled.mockResolvedValue(true);
+  phone.mailAlertsEnabled.mockResolvedValue(enabled);
   await open({ connected: true, keeper: "phone" }, "관리");
   const back = (mailbox: object) => {
     phone.today.mockResolvedValueOnce({ mailbox });
@@ -210,9 +214,6 @@ it("다른 곳에서 연결을 해제했으면 돌아왔을 때 이 폰의 알�
   expect(phone.enableMailAlerts).not.toHaveBeenCalled();
   await back({ connected: false, busy: false });
   expect(phone.enableMailAlerts).toHaveBeenCalledExactlyOnceWith(base, "fixture", false);
-  phone.mailAlertsEnabled.mockResolvedValue(false);
-  await back({ connected: false, busy: false });
-  expect(phone.enableMailAlerts).toHaveBeenCalledOnce();
 });
 
 it("비밀번호가 다른 폰에 있으면 이 폰에서는 확인할 수 없다고 알린다", async () => {

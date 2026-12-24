@@ -67,11 +67,10 @@ export function DeviceSources() {
     const read = async () => {
       const at = linking.current;
       let here = false;
-      let alerting = false;
       // 오프라인에서도 알림을 끌 수 있도록 이 기기의 상태를 먼저 읽는다.
       try {
         if (device?.mailAlertsEnabled) {
-          alerting = await device.mailAlertsEnabled(...(await access()));
+          const alerting = await device.mailAlertsEnabled(...(await access()));
           if (mounted && current()) setPush(alerting);
         }
         if (device?.mailPasswordKept) {
@@ -94,7 +93,8 @@ export function DeviceSources() {
         // 연결에 실패했거나 다른 곳에서 해제했다. 끌 버튼이 없으니 남은 비밀번호를 지우고 알림을 끈다.
         if (day.mailbox.connected || day.mailbox.busy) return;
         if (here) await keeper?.keep("");
-        if (alerting) await setAlerts(false);
+        // 실시간 연결을 꺼 둔 폰은 켜 둔 알림도 꺼짐으로 읽히므로, 읽은 값과 상관없이 끈다.
+        await setAlerts(false);
       } catch {
         if (mounted && current()) show("계정 연결을 다시 확인해 주세요.");
       }
