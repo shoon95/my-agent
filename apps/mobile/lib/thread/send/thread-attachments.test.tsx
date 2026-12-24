@@ -403,9 +403,10 @@ describe("a share that Android gives again until it is done", () => {
     unmount();
 
     disk.full = true;
-    share(12, "Another.", []);
+    share(12, "Another.", ["f1"]);
     await open("bot-text");
     expect(attachments.sharedText).toBe("An article.\n\nAnother.");
+    drop("f1");
     expect(finishIncomingShare).toHaveBeenCalledOnce();
   });
 
