@@ -24,6 +24,12 @@ it("권한 창이 떠 있을 때가 아니라 화면에서 사라졌을 때 떠�
   expect(kotlin).toContain("onActivityPaused(paused: Activity) = Unit");
 });
 
+it("켜는 사이에 앱을 떠났으면 그때라도 가리고, 떠난 것으로 센다", () => {
+  expect(kotlin).toMatch(
+    /"setEnabled"\)[\s\S]+?leftAt = null[\s\S]+?if \(next && !onScreen\(\)\) \{\s+leftAt = now\(\)\s+cover\(\)\s+\}\s+\}\.runOnQueue/,
+  );
+});
+
 it("떠날 때 미리 숨겨, 돌아오는 첫 순간에 열려 있던 창이 그려지지 않는다", () => {
   expect(kotlin).toMatch(/onActivityStopped[^}]+cover\(\)[^}]+hideWindows\(\)/);
 });

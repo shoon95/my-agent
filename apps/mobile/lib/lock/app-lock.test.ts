@@ -12,6 +12,8 @@ const phone = vi.hoisted(() => ({
   locked: false,
   hidesRecents: false,
   leftAt: null as number | null,
+  /** 가리기를 켜라는 말이 폰에 닿기 전에 앱을 떠났는지. */
+  left: false,
   clock: 0,
   returned: () => {},
   widgetShown: false,
@@ -32,6 +34,7 @@ vi.mock("expo-modules-core", () => ({
     supported: phone.supported,
     setEnabled: async (enabled: boolean) => {
       Object.assign(phone, { hidesRecents: enabled, leftAt: null });
+      if (enabled && phone.left) Object.assign(phone, { covered: true, leftAt: phone.clock });
     },
     cover: async () => {
       phone.covered = true;
@@ -219,6 +222,16 @@ describe("앱 잠금", () => {
       expect(app.getAppLock().state).toBe("locked");
       await app.store.deleteItemAsync(KEY);
     }
+  });
+
+  it("가리기를 켜기도 전에 앱을 떠났다 와도 잠근다", async () => {
+    const app = await coldStart();
+    phone.left = true;
+    await expect(app.setAppLock("now")).resolves.toBe("ok");
+    phone.left = false;
+    expect(phone.covered).toBe(true);
+    phone.returned();
+    expect(app.getAppLock()).toEqual({ state: "locked", delay: "now" });
   });
 
   it("화면 잠금이 없거나 저장하지 못하면 켜지지 않는다", async () => {

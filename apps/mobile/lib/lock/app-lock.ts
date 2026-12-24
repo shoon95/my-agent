@@ -11,7 +11,10 @@ import { isClosed, LOCK_DELAYS, nextLock } from "./lock-state";
 
 type ScreenCover = {
   supported: boolean;
-  /** 켜면 최근 앱 화면에서 내용을 가리고, 앱을 떠날 때마다 스스로 `cover`한다. */
+  /**
+   * 켜면 최근 앱 화면에서 내용을 가리고, 앱을 떠날 때마다 스스로 `cover`한다. 켤 때 이미 앱을 떠나
+   * 있으면 그때 떠난 것으로 센다.
+   */
   setEnabled(enabled: boolean): Promise<void>;
   /** `uncover`할 때까지 `ABOVE_LOCK` 표시가 없는 화면과 창을 모두 숨긴다. */
   cover(): Promise<void>;
@@ -150,8 +153,9 @@ export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
   // 제목을 다시 보이지 않는다. 이미 켜져 있으면 저장할 때까지 앞의 시간으로 잠근다.
   const wasOff = lock.state === "off";
   if (wasOff) {
-    await cover?.setEnabled(true);
+    // `uncover`를 먼저 부른다. 거꾸로면 가리기를 켜는 사이에 앱을 떠난 때가 지워진다.
     dispatch({ type: "set", choice });
+    await cover?.setEnabled(true);
   }
   try {
     if (wasOff) await homeWidget?.clear();

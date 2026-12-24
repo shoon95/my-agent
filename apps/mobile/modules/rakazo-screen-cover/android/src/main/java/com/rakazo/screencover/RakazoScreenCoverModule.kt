@@ -67,6 +67,11 @@ class RakazoScreenCoverModule : Module() {
       enabled = next
       leftAt = null
       current()?.let(::hideFromRecents)
+      // 켜는 사이에 앱을 떠났으면 `onActivityStopped`는 이미 지나갔다.
+      if (next && !onScreen()) {
+        leftAt = now()
+        cover()
+      }
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("cover") { cover() }.runOnQueue(Queues.MAIN)
