@@ -59,6 +59,20 @@ export function talksLeft(db: Store, now: number) {
   );
   return Math.max(0, frequency(db).perDay - n);
 }
+/** 그 시간대의 요일과 시각. 주가 달라도 같은 요일 같은 때면 같은 수다. */
+export const timeOfWeek = (at: number, zone: string) =>
+  wallTime(at, zone) % (7 * day);
+/** 이 종류의 카드를 지금 보내도 되는지. 하루에 고른 "먼저 말 걸기" 횟수까지고, 다른 말로 몫을 다 썼어도 된다. */
+export function mayTell(db: Store, kind: string, now: number) {
+  if (setting(db, "proactive") === "off" || quietEnd(db, new Date(now)))
+    return false;
+  const { n } = db.one(
+    "SELECT count(*) n FROM briefings WHERE kind=? AND at>=?",
+    kind,
+    today(db, now).at(0),
+  );
+  return n < frequency(db).perDay;
+}
 export function countTalk(db: Store, now: number) {
   db.write("DELETE FROM talks WHERE at<?", now - 2 * day);
   db.write("INSERT INTO talks VALUES(?)", now);

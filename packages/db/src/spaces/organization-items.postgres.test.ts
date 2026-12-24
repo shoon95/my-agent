@@ -10,6 +10,7 @@ import {
   connectionListIn,
   managedOrganizationId,
   mcpServerIn,
+  mcpServerSlugsInEverySpace,
   organizationModelConnectionIn,
   organizationServerAt,
   personalOrOrganizationItemIn,
@@ -51,6 +52,14 @@ describe.skipIf(!enabled)("an organization's MCP servers (PostgreSQL)", () => {
         })
       ).length,
     }));
+
+  /** Asked from a Space of the other organization, where the server is out of reach. */
+  const everywhere = async (userId: string) => {
+    const found = await runAsTenant({ spaceId: outsiderSpace, userId }, () =>
+      mcpServerSlugsInEverySpace(prisma, userId),
+    );
+    return found.map(({ slug }) => slug);
+  };
 
   beforeAll(async () => {
     db = createDb(process.env.DATABASE_URL!);
@@ -141,12 +150,15 @@ describe.skipIf(!enabled)("an organization's MCP servers (PostgreSQL)", () => {
     const everything = { rows: 1, secrets: 1, servers: 1, serverSecrets: 1 };
     expect(await reachable(team, admin)).toEqual(everything);
     expect(await reachable(memberOwn, member)).toEqual(everything);
+    expect(await everywhere(member)).toEqual(["tracker"]);
   });
 
   it("never reaches a guest or another organization", async () => {
     const nothing = { rows: 0, secrets: 0, servers: 0, serverSecrets: 0 };
     expect(await reachable(team, guest)).toEqual(nothing);
     expect(await reachable(outsiderSpace, outsider)).toEqual(nothing);
+    expect(await everywhere(guest)).toEqual([]);
+    expect(await everywhere(outsider)).toEqual([]);
   });
 
   it("authorizes an organization model only for the selecting Space member", async () => {
@@ -339,6 +351,8 @@ describe.skipIf(!enabled)("an organization's MCP servers (PostgreSQL)", () => {
       await limit([memberOwn]);
       expect(await servers(memberOwn, member)).toEqual({ rows: 1, servers: 1 });
       expect(await servers(team, admin)).toEqual({ rows: 0, servers: 0 });
+      expect(await everywhere(member)).toEqual(["tracker"]);
+      expect(await everywhere(admin)).toEqual([]);
       // Deleting the last chosen Space removes its row; the server stays limited, so in none.
       await limit([]);
       expect(await servers(memberOwn, member)).toEqual({ rows: 0, servers: 0 });

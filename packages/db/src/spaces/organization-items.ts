@@ -1,6 +1,7 @@
 import { ClientError } from "@rakazo/core";
 import { GUEST_ROLE, LIVE_ORGANIZATION } from "../billing/billing.js";
 import type { PrismaClient } from "../database/client.js";
+import { runAsSystem } from "../database/row-security.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { availableInSpace, itemSecretIn } from "./availability.js";
 import { lockOrganizationMembers, organizationRole } from "./organization-members.js";
@@ -121,6 +122,20 @@ export function mcpServerIn(scope: Scope) {
   return {
     OR: [availableInSpace(scope), organizationServerIn(scope)],
   } satisfies Prisma.McpServerWhereInput;
+}
+
+/** The same servers in every Space of this member, which row security shows one at a time. */
+export function mcpServerSlugsInEverySpace(
+  db: Pick<PrismaClient, "mcpServer" | "spaceMember">,
+  userId: string,
+) {
+  return runAsSystem("a member's MCP servers across their Spaces", async () => {
+    const spaces = await db.spaceMember.findMany({ where: { userId }, select: { spaceId: true } });
+    return db.mcpServer.findMany({
+      where: { OR: spaces.map(({ spaceId }) => mcpServerIn({ spaceId, userId })) },
+      select: { slug: true },
+    });
+  });
 }
 
 /** A server's secret, which is the member's own or, for an organization's server, the organization's. */

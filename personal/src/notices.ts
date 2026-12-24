@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { quietEnd } from "./frequency";
 import { meetingNotice } from "./meeting-prep";
 import { morningNotice } from "./morning";
+import { tellOverlaps } from "./overlaps";
 import { addNote, mailNotice } from "./planner";
 import { setting, storeSetting } from "./settings";
 import {
@@ -117,7 +118,8 @@ export function settleCore(
 ) {
   settleQuiet(db, core);
   const settled = settleApps(db, core?.broken);
-  return acceptActivity(db, core) || settled;
+  const told = tellOverlaps(db, core?.upcoming);
+  return acceptActivity(db, core) || settled || told;
 }
 
 /**

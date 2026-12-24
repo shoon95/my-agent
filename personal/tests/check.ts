@@ -5,6 +5,7 @@ import { signals } from "./morning.test";
 import "./mail-browser.test";
 import "./meeting-prep.test";
 import "./naver-connect.test";
+import "./overlaps.test";
 import "./promises.test";
 import "./signed-out.test";
 import "./payments.test";
@@ -17,7 +18,7 @@ import {
 } from "../src/meeting-offers";
 import { Store } from "../src/store";
 import { checkCaptions, captionWindow } from "../src/live-meeting";
-import { Attendee, requestInChat } from "../src/attendee";
+import { Attendee, requestInChat, uniqueHost } from "../src/attendee";
 test("only fresh captions, private suggestion, one approval, no public route", async () => {
   const now = Date.now(),
     db = new Store(":memory:");
@@ -384,7 +385,6 @@ test("proposed work is explicit, editable, scoped and saved once", () => {
   assert.throws(() => s.saveTask("우산 확인", "", proposal.id, "home"));
   assert.equal(s.tasks().length, 1);
 });
-import { uniqueHost } from "../src/attendee";
 test("host preapproval requires one unambiguous, unchanged host and is scoped to this admission", () => {
   const host = { is_host: true, uuid: "a" };
   assert.equal(uniqueHost({ results: [host] }), "a");

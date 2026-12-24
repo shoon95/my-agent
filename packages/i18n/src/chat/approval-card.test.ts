@@ -51,6 +51,7 @@ const named = [
   "updatePage",
   "askForTime",
   "scheduleFor",
+  ...["setRule", "removeRule"],
 ];
 
 /** Where a phrase holds the address of a site or an email. */
@@ -62,6 +63,7 @@ const sites: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   payWith: "{1}",
   signIn: "{0}",
   typeOn: "{0}",
+  ...{ setRule: "{0}", removeRule: "{0}" },
 };
 
 const korean = () => {
@@ -444,6 +446,40 @@ describe("approval card phrases", () => {
     expect(rows.map(({ notice }) => notice)).toEqual([true, undefined, undefined, undefined]);
     const [calendar] = askRows({ ...space, detail: `${detail.text}\nMore` });
     expect(calendar).toEqual({ text: expect.any(String), sentence: true, label: "" });
+  });
+
+  it("says what a saved rule does, where and until when, and what the bot says about it", () => {
+    korean();
+    const set = (rule: string) => shown("setRule", ["Shell", rule]);
+    expect([
+      ...["Always allow", "Always ask", "Block"].map(set),
+      shown("removeRule", ["Shell"]),
+    ]).toEqual([
+      "\u200e“Shell”에 “항상 허용” 규칙을 적용할까요?",
+      "\u200e“Shell”에 “항상 묻기” 규칙을 적용할까요?",
+      "\u200e“Shell”에 “차단” 규칙을 적용할까요?",
+      "\u200e“Shell” 규칙을 지울까요?",
+    ]);
+    // A rule that this app does not know stays as stored.
+    expect(set("Pause")).toBe("Set “Shell” to “Pause”?");
+    const now = [say("alwaysAllow"), say("alwaysAsk"), say("blocked"), say("none")];
+    const bot = joinWords([say("reason"), " (", say("bot"), ")"]);
+    const { text, marks } = joinWords(
+      [
+        ...[say("spaceRule"), say("siteAllowed")],
+        ...now.map((rule) => row(say("current"), rule)),
+        row(bot, "“Blocked”"),
+      ],
+      "\n",
+    );
+    const rows = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
+    expect(rows.map(({ name, text }) => (name ? `${name}: ${text}` : text))).toEqual([
+      "이 스페이스에 있는 내 봇에 적용돼요. 설정 → 승인에서 바꿀 때까지 계속돼요.\n이 규칙은 사이트 접속, 유료 요청, 브라우저로 여는 페이지의 검토에 적용돼요. 이 사이트를 지켜보는 자동 실행은 계속 물어봐요.",
+      ...["현재: 항상 허용", "현재: 항상 묻기", "현재: 차단됨", "현재: 없음"],
+      "사유 (봇): “Blocked”",
+    ]);
+    // How far a rule goes is what a card never folds away.
+    expect(rows.map(({ notice }) => notice === true).indexOf(false)).toBe(1);
   });
 
   it("sets, starts and shows the alarms and timers of the phone", () => {
