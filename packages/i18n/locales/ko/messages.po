@@ -237,6 +237,12 @@ msgstr "{0} ({1} 초과)"
 msgid "{0} / {1} claimed"
 msgstr "{0} / {1}개 사용됨"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "‎“{1}”의 연결 요청에 “{0}”이라고 답할까요?"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15082,6 +15088,11 @@ msgstr "{0}의 내용을 “{1}”(으)로 바꿀까요?"
 msgid "Replace the default model?"
 msgstr "기본 모델을 교체하시겠습니까?"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "‎“{0}” 봇의 지침을 바꿀까요?"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16271,6 +16282,12 @@ msgstr "사이드 채팅을 시작하기 전에 메시지를 먼저 보내세요
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "새 코드 보내기"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "“{0}” 사이트에 시크릿 “{1}”을(를) 써서 요청을 보낼까요?"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19723,6 +19740,12 @@ msgstr "Rakazo 크레딧 사용"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "스페이스 기본값 사용"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "유료 서비스 “{0}”을(를) 최대 {1}까지 쓸까요?"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."

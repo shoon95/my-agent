@@ -237,6 +237,12 @@ msgstr "{0}（{1}を超えています）"
 msgid "{0} / {1} claimed"
 msgstr "{0} / {1} 件受け取り済み"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "‎「{1}」からの接続リクエストに「{0}」と回答しますか？"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15064,6 +15070,11 @@ msgstr "{0}の内容を「{1}」に置き換えますか？"
 msgid "Replace the default model?"
 msgstr "デフォルトのモデルを置き換えますか?"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "ボット「{0}」の指示を下の文に置き換えますか？"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16252,6 +16263,12 @@ msgstr "サイドチャットを開始する前に、メッセージを送信し
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "新しいコードを送信"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "サイト「{0}」にシークレット「{1}」を使ってリクエストを送信しますか？"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19700,6 +19717,12 @@ msgstr "Rakazoクレジットを使用"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "スペースのデフォルトを使用"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "有料サービス「{0}」を最大 {1} で利用しますか？"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."
