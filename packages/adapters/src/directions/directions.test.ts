@@ -43,7 +43,10 @@ it("모든 서버에서 보이고, 대중교통 묶음에서 찾는다", async (
 
 it("목적지와 가는 방법을 단추로 올린다", async () => {
   expect(await show({ destination: "강남역", by: "transit" })).toEqual({ shown: true });
-  expect(shown).toEqual([
+  // 번지와 우편번호, 전화번호는 카드 번호가 아니다.
+  for (const destination of ["테헤란로 152, 06236", "약국 02-1234-5678"])
+    expect(await show({ destination, by: "transit" })).toEqual({ shown: true });
+  expect(shown.slice(0, 1)).toEqual([
     {
       kind: "text",
       text: expect.stringMatching(/^\[강남역\]\(https:\/\/www\.google\.com\/maps\/dir\/\?/),
@@ -83,6 +86,8 @@ it("이름이 아닌 값, 봇이 쓴 주소, 비밀값은 단추로 만들지 �
     { destination: "A\u200b4111 1111 1111 1111", by: "transit" },
     { destination: "4111 1111 1111 1111\u200b5678", by: "transit" },
     { destination: "2026\u200b4111 1111 1111 1111", by: "transit" },
+    { destination: "4111 1111\u200b1111 1111", by: "transit" },
+    { destination: "역 4 1 1 1-1111\u2060 11111111 5", by: "transit" },
     { destination: "비밀번호: hunter2!x", by: "transit" },
     { destination: "강남역 api_key: abcd1234efgh5678ijkl", by: "transit" },
   ];
