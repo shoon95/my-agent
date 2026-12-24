@@ -36,6 +36,7 @@ describe("listed approval rules", () => {
       rule("MCP__integration-136e3e21__send_message"),
       rule("mcp__gone__send_message"),
       rule("web_fetch"),
+      rule('app-tool/["composio","gmail","GMAIL_SEND_EMAIL"]'),
       rule("mcp__team__add.example", "site"),
     ]);
     expect((await rules).map(approvalRuleLabel)).toEqual([
@@ -44,6 +45,7 @@ describe("listed approval rules", () => {
       "Send message · Slack (integration-136e3e21)",
       "Mcp  gone  send message",
       "Web fetch",
+      "Gmail · Send email",
       "mcp__team__add.example",
     ]);
   });

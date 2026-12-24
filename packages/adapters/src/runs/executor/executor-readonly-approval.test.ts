@@ -7552,8 +7552,8 @@ describe("suggest_approval_rule", () => {
     f.setCalls([{ args: block, executionId: "call-1" }]);
     await f.run();
     expect(f.pauseRunForInput).toHaveBeenCalledOnce();
-    expect(pausedCard(f)).toMatchObject({ text: "Block “Shell”?" });
-    expect(String(pausedCard(f)?.detail)).toContain("Why: You asked me to stop using it");
+    expect(pausedCard(f)).toMatchObject({ text: "Set “Shell” to “Block”?" });
+    expect(String(pausedCard(f)?.detail)).toContain("(Bot): “You asked me to stop using it”");
     expect(pausedCard(f)?.detailFormat).toBe("text");
     expect(pausedCard(f)?.actions).toEqual([
       { id: "allow", label: "Apply now" },
@@ -7592,7 +7592,7 @@ describe("suggest_approval_rule", () => {
     f.setCalls([{ args: { change: "remove", tool: "shell" }, executionId: "call-1" }]);
     await f.run();
     expect(pausedCard(f)).toMatchObject({ text: "Remove your rule for “Shell”?" });
-    expect(String(pausedCard(f)?.detail)).toContain("Now: your rule allows it without asking");
+    expect(String(pausedCard(f)?.detail)).toContain("Current: Always allow");
     await apply(f);
     expect(rules).toEqual([]);
     expect(f.results.at(-1)).toEqual({ saved: true, change: "remove" });
@@ -7629,15 +7629,15 @@ describe("suggest_approval_rule", () => {
 
   it.each([
     [{ change: "block" }, "new routines that watch this site. Browser pages are not affected"],
-    [{ change: "allow" }, "the review of browser pages on it. Routines that watch it still ask"],
+    [{ change: "allow" }, "the review of browser pages. Routines that watch this site still ask"],
     [{ change: "ask" }, "Browser pages are not affected"],
   ])("says what a %j site rule does at the gate", async (args, tail) => {
     const f = fixture({ name: "suggest_approval_rule", builtin: true });
     f.setCalls([{ args: { ...args, site: "example.com" }, executionId: "call-1" }]);
     await f.run();
     const lines = String(pausedCard(f)?.detail).split("\n");
-    expect(lines.filter((line) => line.startsWith("Covers:"))).toHaveLength(1);
-    expect(lines.find((line) => line.startsWith("Covers:"))).toContain(tail);
+    expect(lines.filter((line) => line.startsWith("The rule covers"))).toHaveLength(1);
+    expect(lines.find((line) => line.startsWith("The rule covers"))).toContain(tail);
   });
 
   it("says what removing a site rule undoes", async () => {
@@ -7648,7 +7648,7 @@ describe("suggest_approval_rule", () => {
     f.setCalls([{ args: { change: "remove", site: "example.com" }, executionId: "call-1" }]);
     await f.run();
     expect(String(pausedCard(f)?.detail)).toContain(
-      "Covers: fetching, paid requests, routines that watch this site and browser page review.",
+      "The rule covers fetching, paid requests and the review of browser pages.",
     );
   });
 

@@ -9,12 +9,11 @@ import "../../src/styles.css";
 const pending: Extract<MessageBlock, { kind: "ask" }> = {
   kind: "ask",
   approvalEffectId: "fixture-effect",
-  text: "Always allow “Shell”?",
+  text: "Set “Shell” to “Always allow”?",
   detail: [
-    "Now: no rule; the approval mode decides",
-    "Applies to: your bots in every Space that follows your account approvals",
-    "Why: You asked me to stop asking before each command.",
-    "You can change it later in Settings → Approvals.",
+    "Applies to your bots in this Space, until you change it in Settings → Approvals.",
+    "Current: Default (Approval mode)",
+    "Reason (Bot): “You asked me to stop asking before each command.”",
   ].join("\n"),
   detailFormat: "text",
   status: "pending",

@@ -5,8 +5,8 @@ test("a suggested approval rule shows the rule, applies only on a tap and reads 
   page,
 }, testInfo) => {
   await page.goto("/e2e/fixtures/approval-rule-suggestion.html");
-  await expect(page.getByText("Always allow “Shell”?", { exact: true })).toBeVisible();
-  await expect(page.getByText("Now: no rule; the approval mode decides")).toBeVisible();
+  await expect(page.getByText("Set “Shell” to “Always allow”?", { exact: true })).toBeVisible();
+  await expect(page.getByText("Current: Default (Approval mode)")).toBeVisible();
   await expect(page.getByRole("button", { name: "Apply now", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Deny", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "More approval options" })).toHaveCount(0);
