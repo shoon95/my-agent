@@ -43,6 +43,7 @@
     "./run-error": "./src/run-error.ts",
     "./temporary-chat": "./src/chat/temporary-chat.ts",
     "./working-label": "./src/chat/working-label.ts",
+    "./directions": "./src/chat/directions.ts",
     "./run-status": "./src/run-status.ts",
     "./restock-notify": "./src/restock-notify.ts",
     "./server-admin": "./src/account/server-admin.ts",

@@ -8333,6 +8333,10 @@ msgstr "رسم"
 msgid "Driver’s license number"
 msgstr "رقم رخصة القيادة"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "الاتجاهات بالسيارة"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14116,6 +14120,10 @@ msgstr "دليل MCP العام"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "تحتاج الخوادم العامة إلى https://. لا يعمل HTTP إلا على شبكتك المحلية."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "الاتجاهات بوسائل النقل العام"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17329,6 +17337,10 @@ msgstr "بدء محادثة صوتية"
 msgid "Start your plan now?"
 msgstr "بدء خطتك الآن؟"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "نقطة الانطلاق: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "بدأ متأخرًا {count} ي"
@@ -19863,6 +19875,10 @@ msgstr "جارٍ الانتظار…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "إيقاظ"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "الاتجاهات سيرًا على الأقدام"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

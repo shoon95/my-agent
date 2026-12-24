@@ -8327,6 +8327,10 @@ msgstr "วาด"
 msgid "Driver’s license number"
 msgstr "หมายเลขใบขับขี่"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "เส้นทางโดยรถยนต์"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14110,6 +14114,10 @@ msgstr "ไดเรกทอรี MCP สาธารณะ"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "เซิร์ฟเวอร์สาธารณะต้องใช้ https:// ส่วน HTTP ใช้ได้เฉพาะในเครือข่ายภายใน"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "เส้นทางโดยขนส่งสาธารณะ"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17323,6 +17331,10 @@ msgstr "เริ่มแชทด้วยเสียง"
 msgid "Start your plan now?"
 msgstr "เริ่มใช้แผนตอนนี้ไหม?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "ต้นทาง: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "เริ่มล่าช้า {count} วัน"
@@ -19857,6 +19869,10 @@ msgstr "กำลังรอ…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "ปลุก"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "เส้นทางเดินเท้า"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

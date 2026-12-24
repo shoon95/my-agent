@@ -8333,6 +8333,10 @@ msgstr "Tekenen"
 msgid "Driver’s license number"
 msgstr "Rijbewijsnummer"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Route met de auto"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14116,6 +14120,10 @@ msgstr "Openbare MCP-directory"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Openbare servers vereisen https://. HTTP werkt alleen op je lokale netwerk."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Route met het openbaar vervoer"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17329,6 +17337,10 @@ msgstr "Stemchat starten"
 msgid "Start your plan now?"
 msgstr "Je abonnement nu starten?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Vertrekpunt: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "{count}d te laat gestart"
@@ -19863,6 +19875,10 @@ msgstr "Wachten…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "Wekken"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Looproute"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

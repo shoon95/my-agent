@@ -72,6 +72,7 @@ describe("describeToolActivity", () => {
     expect(describeToolActivity("list_fleet", {})).toBe("Checking your bots");
     expect(describeToolActivity("render_plot", { spec: {} })).toBe("Rendering a chart");
     expect(describeToolActivity("show_products", { items: [] })).toBe("Showing products");
+    expect(describeToolActivity("show_directions", {})).toBe("Showing directions");
     expect(describeToolActivity("save_page", { help: true })).toBe(
       "Reading the page kit reference",
     );

@@ -8333,6 +8333,10 @@ msgstr "Çiz"
 msgid "Driver’s license number"
 msgstr "Sürücü belgesi numarası"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Araba ile yol tarifi"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14116,6 +14120,10 @@ msgstr "Herkese açık MCP dizini"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Herkese açık sunucular https:// gerektirir. HTTP yalnızca yerel ağında çalışır."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Toplu taşıma ile yol tarifi"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17329,6 +17337,10 @@ msgstr "Sesli sohbet başlat"
 msgid "Start your plan now?"
 msgstr "Planınız şimdi başlatılsın mı?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Başlangıç: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "{count} gün gecikmeyle başladı"
@@ -19863,6 +19875,10 @@ msgstr "Bekleniyor…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "Uyandır"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Yürüyerek yol tarifi"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

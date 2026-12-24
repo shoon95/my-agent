@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { i18n } from "@lingui/core";
 import type { ThreadMessage } from "@rakazo/contracts";
+import { webDirectionsUrl } from "@rakazo/core";
 import { toast } from "@rakazo/ui-web";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
@@ -533,6 +534,18 @@ const expiredCard: ThreadMessage["blocks"][number] = {
 };
 const redoButton = () =>
   [...container.querySelectorAll("button")].find((item) => item.textContent === "Do it again");
+
+it("길찾기 단추는 목적지와 방법을 보이고, 웹 지도를 새 창으로 연다", () => {
+  const directions = { destination: "강남역", from: "서울역", by: "driving" as const };
+  renderView("bot", [{ kind: "text", text: "[강남역](https://old.example.test)", directions }]);
+  const [link, ...others] = container.querySelectorAll("a");
+  expect(others).toEqual([]);
+  expect(link!.textContent).toBe("강남역Start: 서울역Driving directions");
+  expect(link!.getAttribute("href")).toBe(webDirectionsUrl(directions));
+  expect(link!.target).toBe("_blank");
+  expect(link!.rel).toBe("noopener noreferrer");
+  expect(container.querySelector('[data-testid="message-hover-actions"]')).not.toBeNull();
+});
 
 it("asks for an approval nobody answered in time to be done again", async () => {
   renderView("bot", [expiredCard], { meId: "me" });

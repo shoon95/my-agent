@@ -49,6 +49,7 @@ import { AskSensitive } from "../cards/ask-sensitive";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
+import { DirectionsCard } from "../cards/directions-card";
 import { FeedbackReceiptCard } from "../cards/feedback-receipt-card";
 import { ImportSetupCard } from "../cards/ImportSetupCard";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
@@ -145,7 +146,8 @@ function isOwnCardBlock(block: MessageBlock): boolean {
     block.kind === "products" ||
     block.kind === "app" ||
     block.kind === "feedback_receipt" ||
-    block.kind === "tool_question"
+    block.kind === "tool_question" ||
+    (block.kind === "text" && Boolean(block.directions))
   );
 }
 
@@ -171,6 +173,14 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
     if (first.kind === "feedback_receipt")
       return (
         <FeedbackReceiptCard key={first.reportId} block={first} actionProps={props.actionProps} />
+      );
+    if (first.kind === "text" && first.directions)
+      return (
+        <DirectionsCard
+          key={`directions-${index}`}
+          directions={first.directions}
+          actionProps={props.actionProps}
+        />
       );
     if (first.kind === "tool_question")
       return (

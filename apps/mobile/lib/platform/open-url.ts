@@ -1,3 +1,5 @@
+import type { Directions } from "@rakazo/contracts";
+import { mapAppUrls, webDirectionsUrl } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { Linking, Platform } from "react-native";
 
@@ -80,6 +82,16 @@ export async function openDialer(number: string): Promise<boolean> {
  */
 export async function openMapApp(address: string): Promise<boolean> {
   return Platform.OS === "android" && openInApp(`geo:0,0?q=${encodeURIComponent(address)}`);
+}
+
+/**
+ * 길찾기 단추가 부른다. 이 폰에 있는 지도 앱으로, 없으면 웹 지도로 연다. 앱이 있는지는 열어 보아야
+ * 안다. `openMapApp`과 같은 까닭이다.
+ */
+export async function openDirections(directions: Directions): Promise<void> {
+  const { applicationId } = await import("expo-application");
+  for (const url of mapAppUrls(directions, applicationId ?? "")) if (await openInApp(url)) return;
+  await openExternalUrl(webDirectionsUrl(directions));
 }
 
 /**
