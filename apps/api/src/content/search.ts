@@ -5,6 +5,7 @@ import {
   escapeJsonSearchWildcards,
   escapeSearchWildcards,
   extractLinksFromText,
+  isRecord,
   matchesSearchQuery,
   snippetAroundMatch,
 } from "@rakazo/core";
@@ -35,6 +36,46 @@ const UNINDEXED_SCAN_LIMIT = 200;
  */
 const NOT_DELIVERY = Prisma.sql`NOT (m.blocks @> ${JSON.stringify([{ kind: "delivery" }])}::jsonb)`;
 
+/** Fields of a stored message that hold no words. */
+const CODE_FIELD = "^(id|.+Id|mimeType)$";
+const codeField = new RegExp(CODE_FIELD);
+/**
+ * Fields with a few set values, such as `detailFormat: "text"`: what a part is or how it stands.
+ * Only such a value is left out, as another part or a tool's argument has words in such a field.
+ */
+const CHOICES = [
+  [
+    "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|purpose|reportKind|role|status|thinkingLevel|type)$",
+    "^[A-Za-z_-]+$",
+  ],
+  ["^outcome$", "^(created|cancelled)$"],
+  ["^transport$", "^(streamable_http|sse|stdio)$"],
+] as const;
+const choices = CHOICES.map(([field, value]) => [new RegExp(field), new RegExp(value)] as const);
+/** The same rule for Postgres. */
+const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "${CODE_FIELD}")${CHOICES.map(
+  ([field, value]) =>
+    ` && !(@.key like_regex "${field}" && @.value.type() == "string" && @.value like_regex "${value}")`,
+).join("")}).value[*] ? (@.type() == "string")`;
+/** A call's outcome is in words, even one that an approval's action is set to. */
+const CALL_OUTCOME = '$[*] ? (@.kind == "phone_call").outcome';
+
+function messageWords(blocks: MessageBlock[]): string[] {
+  return storedWords([blocks, blocks.map((block) => block.kind === "phone_call" && block.outcome)]);
+}
+
+function storedWords(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(storedWords);
+  if (!isRecord(value)) return [];
+  return Object.entries(value).flatMap(([field, item]) => {
+    const chosen =
+      typeof item === "string" &&
+      choices.some(([name, choice]) => name.test(field) && choice.test(item));
+    return chosen || codeField.test(field) ? [] : storedWords(item);
+  });
+}
+
 interface MessageMatch {
   sql: Prisma.Sql;
   pairs?: Prisma.Sql;
@@ -47,7 +88,11 @@ async function messageMatch(
   spaceId: string,
   query: string,
 ): Promise<MessageMatch> {
-  const plaintext = Prisma.sql`m.blocks::text ILIKE ${`%${escapeJsonSearchWildcards(query)}%`}`;
+  // The whole text is quick to rule out; only what is left is looked through field by field.
+  const plaintext = Prisma.sql`(m.blocks::text ILIKE ${`%${escapeJsonSearchWildcards(query)}%`} AND EXISTS (
+    SELECT 1 FROM (SELECT jsonb_path_query(m.blocks, ${STORED_WORDS}::jsonpath)
+      UNION ALL SELECT jsonb_path_query(m.blocks, ${CALL_OUTCOME}::jsonpath)) AS words(word)
+    WHERE word #>> '{}' ILIKE ${`%${escapeSearchWildcards(query)}%`}))`;
   const encryption = contentEncryptionOf(prisma);
   if (!encryption) return { sql: plaintext, limit: SEARCH_LIMIT, pages: 1 };
   const [prefixTokens, pairTokens] = await Promise.all([
@@ -495,7 +540,7 @@ function pushMessageHits(
       }
     }
   }
-  if (!messageHit && matchesSearchQuery(ctx.query, JSON.stringify(blocks))) {
+  if (!messageHit && matchesSearchQuery(ctx.query, ...messageWords(blocks))) {
     ctx.push({
       kind: "message",
       ...destination,

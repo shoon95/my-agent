@@ -1,4 +1,5 @@
 import { newClientId } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import Constants from "expo-constants";
 import { requireOptionalNativeModule } from "expo-modules-core";
 import * as Notifications from "expo-notifications";
@@ -6,6 +7,7 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { currentApiBase, rpc, selectedSpaceId } from "../api/api";
 import { currentSessionGeneration, loadSessionToken } from "../api/session";
+import { personalServer } from "../settings/personal-server";
 import { resumeLiveNotifications } from "./live-notifications";
 
 async function notificationsAllowed() {
@@ -17,8 +19,23 @@ async function notificationsAllowed() {
   return existing.granted || (await Notifications.requestPermissionsAsync()).granted;
 }
 
+/**
+ * The personal app's service listens only while notifications are allowed, which may have happened
+ * just now. That build has no push address, so registration ends before it resumes the service.
+ */
+async function resumePersonalSession() {
+  const generation = currentSessionGeneration();
+  const token = await loadSessionToken();
+  if (!token || generation !== currentSessionGeneration()) return;
+  await bestEffort(
+    "resume the personal notification service",
+    resumeLiveNotifications(currentApiBase(), token, selectedSpaceId() ?? ""),
+  );
+}
+
 export async function registerPushToken() {
   if (!(await notificationsAllowed())) return;
+  if (personalServer()) await resumePersonalSession();
   try {
     const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
     if (!projectId) return;

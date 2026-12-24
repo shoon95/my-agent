@@ -34,6 +34,7 @@ import {
   USER_COMPUTER_SCREEN_TOOLS,
   userComputerAppName,
 } from "../computers/host/user-computer-tools.js";
+import { CONNECT_CREDENTIAL_PROXY } from "../credential-proxy/credential-proxy.tool-definition.js";
 import { unscopedConnectorToolName } from "../integrations/connector-tool-name.js";
 import { EMAIL_TO_KEYS } from "../integrations/mcp-outgoing-draft.js";
 import type { CalendarNames } from "./calendar-card.js";
@@ -67,13 +68,14 @@ export type FleetCardSummary = {
  * The child instruction card shows the whole new text, so its detail holds the longest
  * instructions plus the two length lines above them. A child settings card has room beside the
  * request for the settings' names, and for eight characters that stand for a hidden one, as do
- * those of a bot's model and of groups. A phone call's holds how the call goes under its values.
+ * those of a bot's model or routine and of groups. A phone call's holds how the call goes under its values.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
     return BOT_INSTRUCTIONS_MAX_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "update_bot") return 8 * MAX_CHILD_SETTINGS_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
-  if (["set_child_bot_model", "create_group", "update_group"].includes(toolName))
+  const signed = ["set_child_bot_model", "create_child_routine", "create_group", "update_group"];
+  if (signed.includes(toolName))
     return 8 * MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "place_call")
     return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
@@ -454,6 +456,7 @@ function approvalQuestion(
   if (toolName === "attach_file" && args.screenshot === true) {
     return say("shareScreen");
   }
+  if (toolName === CONNECT_CREDENTIAL_PROXY) return say("connectKeys");
   const fetchSite = webFetchSite(toolName, args);
   if (fetchSite) {
     return toolName === "web_fetch"

@@ -1,0 +1,11 @@
+<resources>
+  <string name="home_widget_description">Najbliższe wydarzenie, sprawy wymagające uwagi i szybki dostęp do czatu</string>
+  <string name="home_widget_ask_calendar">Zezwól na dostęp do kalendarza, aby zobaczyć wydarzenia</string>
+  <string name="home_widget_no_events">Nic nie zaplanowano</string>
+  <string name="home_widget_all_day">Cały dzień</string>
+  <string name="home_widget_left_today">Pozostałe wydarzenia dzisiaj</string>
+  <string name="home_widget_waiting">Wymaga uwagi</string>
+  <string name="home_widget_as_of">stan na %1$s</string>
+  <string name="home_widget_open_app">Otwórz aplikację, aby to zobaczyć</string>
+  <string name="home_widget_chat">Czat</string>
+</resources>

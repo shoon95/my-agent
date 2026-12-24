@@ -6,6 +6,8 @@ vi.mock("./live-notifications.js", () => ({
   resumeLiveNotifications: vi.fn(async () => true),
   stopLiveNotifications: vi.fn(async () => undefined),
 }));
+const personal = vi.hoisted(() => ({ server: false }));
+vi.mock("../settings/personal-server.js", () => ({ personalServer: () => personal.server }));
 vi.mock("../api/network-cache.js", () => ({ clearNetworkCache: vi.fn() }));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("expo-constants", () => ({ default: { easConfig: { projectId: "fake-project" } } }));
@@ -89,6 +91,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   Platform.OS = "ios";
+  personal.server = false;
   vi.unstubAllGlobals();
 });
 
@@ -140,6 +143,26 @@ describe("push registration on Android", () => {
       expect.anything(),
     );
   });
+});
+
+it("starts the personal app's service once notifications are allowed, without a push address", async () => {
+  Platform.OS = "android";
+  personal.server = true;
+  vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: false } as never);
+  vi.mocked(Notifications.requestPermissionsAsync).mockReturnValue(permission.promise as never);
+  vi.mocked(Notifications.getExpoPushTokenAsync).mockRejectedValueOnce(new Error("no address"));
+
+  const registration = registerPushToken();
+  await flush();
+  expect(resumeLiveNotifications).not.toHaveBeenCalled();
+  permission.resolve({ granted: true });
+  await registration;
+
+  expect(resumeLiveNotifications).toHaveBeenCalledExactlyOnceWith(
+    "http://127.0.0.1:3100",
+    "fake-session",
+    expect.any(String),
+  );
 });
 
 it("syncs the native session before the server can push", async () => {

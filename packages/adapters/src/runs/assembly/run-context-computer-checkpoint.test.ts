@@ -125,10 +125,10 @@ it.each(["enter_computer_mode", "leave_computer_mode", "leave.computer.mode"])(
   },
 );
 it("still knows which targets only the private notes in the saved prompt named", () => {
-  const data = { mail: ["Hi\nsam@mail.example, or C:\\ned@mail.example"] };
+  const data = { mail: ["Hi\nsam@mail.example, or C:\\ned@mail.example, ＼rob@mail.example"] };
   const prompt = `Ask ann@mail.example\n\n${currentTurnDataPrompt(JSON.stringify(data))}`;
   const targets = (outsideText: string) => {
-    const to = ["sam", "ned", "ann", "lee"].map((name) => `${name}@mail.example`);
+    const to = ["sam", "ned", "rob", "ann", "lee"].map((name) => `${name}@mail.example`);
     return outsideOnlyTargets({ to }, { ownerWords: ["Ask ann@mail.example"], outsideText });
   };
   const read = (notesInPrompt?: true) => {
@@ -141,7 +141,7 @@ it("still knows which targets only the private notes in the saved prompt named",
     restoreTurnCheckpointEffects(ctx, turn, model);
     return targets(ctx.state.outsideText);
   };
-  expect(read(true)).toEqual(["sam@mail.example", "ned@mail.example"]);
+  expect(read(true)).toEqual(["sam@mail.example", "ned@mail.example", "rob@mail.example"]);
   expect(read(true)).toEqual(targets(appendOutsideText("", data)));
   // A turn that only read a page carried its own memory there.
   expect(read()).toEqual([]);

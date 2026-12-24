@@ -146,7 +146,7 @@ function sharedTimeCard(
     // 어느 시간대인지 모르면 시각을 잘못 읽으므로 한 줄에 둔다.
     ["shownHours", hours, ` (${timeZone})`],
   ];
-  const { title, lines } = fleetCard("askForTime", ["to", person], rows, secrets).summary;
+  const { title, lines } = fleetCard("askForTime", [["to", person]], rows, secrets).summary;
   const warnings = [say("seesFreeTimes"), say("tellsDecline")];
   return { title, lines: [...(telling ? [say("tellsSchedule")] : []), ...warnings, ...lines] };
 }

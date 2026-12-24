@@ -2460,6 +2460,7 @@ msgid "Any model, with your own key"
 msgstr "कोई भी मॉडल, अपनी कुंजी के साथ"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "@{domain} पर कोई भी"
 
@@ -4860,6 +4861,10 @@ msgstr "अपना कनेक्ट करें"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "OAuth कनेक्ट करें"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "इस बॉट को उस सेवा से कनेक्ट करें जो आपकी API कुंजियाँ रखती है?"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -8196,6 +8201,10 @@ msgstr "दस्तावेज़"
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "दस्तावेज़ बदल गया है। नवीनतम संस्करण संपादित करने के लिए फिर से खोलें।"
 
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "दस्तावेज़ स्कैनर"
+
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
 msgstr "पढ़ रहा है"
@@ -8462,6 +8471,7 @@ msgstr "ईमेल"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "ईमेल"
@@ -8581,6 +8591,7 @@ msgstr "एंड यूज़र ID"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "समाप्त"
 
@@ -9385,6 +9396,7 @@ msgstr "उपहार"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Git इवेंट"
 
@@ -10092,6 +10104,7 @@ msgstr "निर्देशों का इतिहास"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "निर्देश"
 
@@ -12064,6 +12077,7 @@ msgid "Next products"
 msgstr "अगले उत्पाद"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "अगला रन"
@@ -12833,6 +12847,7 @@ msgstr "केवल वही कोड दर्ज करें जो {host}
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "सिर्फ़ मैं"
 
@@ -12872,6 +12887,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "केवल इस जवाब का टेक्स्ट कॉपी किया जाएगा। फ़ाइलें और अन्य संदेश चैट में ही रहेंगे।"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "केवल तब जब इसमें हो"
 
@@ -15756,6 +15772,10 @@ msgstr "हां या ना कहें, या एक वाक्य म�
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "बॉट बताता है कि वह आपकी ओर से कॉल करने वाला AI असिस्टेंट है। कॉल का ट्रांसक्रिप्ट बनता है।"
 
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "स्कैन {when}"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "10 मिनट के अंदर <0>{code}</0> को <1>{address}</1> पर भेजने के लिए QR कोड स्कैन करें या {app} खोलें।"
@@ -15772,9 +15792,16 @@ msgstr "HTTPS से कनेक्ट करने के लिए फ़ो�
 msgid "Scarf"
 msgstr "स्कार्फ़"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "शेड्यूल"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "बॉट “{1}” के लिए रूटीन “{0}” शेड्यूल करें?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18493,6 +18520,7 @@ msgid "This reset link is invalid or expired"
 msgstr "यह रीसेट लिंक अमान्य है या इसकी समय-सीमा समाप्त हो गई है"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "यह रूटीन बदल गया है। इसे बंद करके रूटीन देखें।"
 
@@ -18871,6 +18899,10 @@ msgstr "ट्रायल {day} को समाप्त"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "दुरुपयोग रोकने के लिए ट्रायल में कम घंटे मिलते हैं।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "ट्रिगर"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19849,6 +19881,7 @@ msgstr "वेब, डेस्कटॉप और मोबाइल ऐप्�
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "वेबहुक"
 
@@ -20056,6 +20089,7 @@ msgstr "यह पेज कौन खोल सकता है"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "कौन शुरू कर सकता है"
 

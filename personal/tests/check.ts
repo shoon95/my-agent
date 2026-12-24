@@ -510,6 +510,8 @@ test("only verified accounts can open their own assistant, and only the owner ma
   const path = mkdtempSync("/tmp/core-test-");
   const server = createServer((req, res) => {
     if (req.url === "/api/auth/get-session?disableRefresh=true") {
+      const answer = /^login=(\d+)$/.exec(req.headers.cookie ?? "");
+      if (answer) return void res.writeHead(Number(answer[1])).end();
       const id =
         req.headers.cookie === "login=test"
           ? "owner"
@@ -589,6 +591,18 @@ test("only verified accounts can open their own assistant, and only the owner ma
   assert.equal(await visit("/ext/moa/installer", "login=second"), 403);
   assert.equal(await visit(page, "login=test", "https://wrong.example"), 403);
   assert.equal(await visit(page, "login=test"), "/state?room=example");
+  // 본체가 거절하면 거절하고, 답하지 못하면 거절하지 않는다. 폰은 403을 받으면 알림 연결을 그만둔다.
+  for (const [answer, passed] of [
+    [401, 403],
+    [403, 403],
+    [429, 503],
+    [500, 503],
+  ])
+    assert.equal(await visit(page, "login=" + answer), passed);
+  server.closeAllConnections();
+  await new Promise((closed) => server.close(closed));
+  assert.equal(await visit(page, "login=test"), 503);
+  assert.equal(await visit(page), 403);
 });
 test("HTTPS entry isolates phone bearer credentials from web cookies and other sites", async (t) => {
   const dir = mkdtempSync("/tmp/moa-public-");
@@ -1089,7 +1103,12 @@ import {
   statSync,
 } from "node:fs";
 import { LoginRefused, Mailbox, deviceInput } from "../src/sources";
-import { outageRule, phoneSignals, settleApps } from "../src/notices";
+import {
+  outageRule,
+  phoneSignals,
+  settleApps,
+  settleQuiet,
+} from "../src/notices";
 import {
   acceptActivity,
   activity,
@@ -1673,6 +1692,9 @@ test("an absent phone only delays the review and gets one catch-up per missed ch
     /끝난 요청/,
   );
   rest();
+  // 비밀번호가 없는 폰이 먼저 연결돼도, 맡은 폰이 돌아왔을 때 다시 확인한다.
+  assert.equal(await mailbox.phoneConnected(() => {}, false), false);
+  assert.equal(asked.length, 1);
   const again = reconnect();
   assert.equal(asked.length, 2);
   mailbox.lend({ request: asked[1], password: phonePassword });
@@ -1829,6 +1851,30 @@ test("an absent phone is announced only after a day and clears when it returns",
   mailbox.lend({ request: asked.at(-1), password: phonePassword });
   await back;
   assert.deepEqual(outageCards(db), []);
+});
+
+test("nothing new reaches the phone in quiet hours, and it all arrives when they end", (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  settleApps(db, [{ id: "a", name: "앱 a", signedOut: true }]);
+  const id = outageSignal(db);
+  const at = (time: string) => phoneSignals(db, true, new Date(time));
+  const night = "2026-12-22T17:00:00Z",
+    morning = "2026-12-22T22:00:00Z";
+  const quiet = { start: 23 * 60, end: 7 * 60, timezone: "Asia/Seoul" };
+  const held = [["", null]],
+    sent = [...held, ["connection:", id]];
+  settleQuiet(db, { quiet: null });
+  assert.deepEqual(at(night), sent);
+  settleQuiet(db, { quiet });
+  assert.deepEqual(at(night), held);
+  assert.deepEqual(at(morning), sent);
+  // 본체가 답하지 않아도 정해 둔 시간을 지킨다.
+  settleQuiet(db, null);
+  assert.deepEqual(at(night), held);
+  // 다시 연결했다는 신호는 조용한 시간에도 보내 알림을 거둔다.
+  settleApps(db, []);
+  assert.deepEqual(at(night), [...held, ["connection:", null]]);
 });
 
 test("signed-out apps are announced once each and the phone hears only an id", (t) => {

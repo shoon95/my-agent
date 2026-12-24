@@ -389,7 +389,7 @@ describe.skipIf(!hasDb)("connecting a bot to a credential proxy", () => {
           where: { runId: run.id, role: "bot" },
           orderBy: { seq: "desc" },
         });
-        const asks = JSON.stringify(card?.blocks ?? "").includes("Allow Connect credential proxy?");
+        const asks = JSON.stringify(card?.blocks ?? "").includes("Connect this bot to the service");
         if (card && asks && !approved.has(run.id)) {
           approved.add(run.id);
           await rpc(cookies.get(me.userId)!, "threads/answer", {

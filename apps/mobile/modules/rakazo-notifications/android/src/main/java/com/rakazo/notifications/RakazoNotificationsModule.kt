@@ -83,13 +83,14 @@ class RakazoNotificationsModule : Module() {
 
     AsyncFunction("mailAlertsEnabled") { endpoint:String,token:String ->
       val c=context()
-      PersonalMail.allowed(c,endpoint,token)!=null && NotificationStorage(c).settings.liveConnection
+      PersonalMail.alerts(c,endpoint,token) && NotificationStorage(c).settings.liveConnection
     }
     AsyncFunction("enableMailAlerts") { endpoint:String,token:String,enable:Boolean ->
       val c=context()
       PersonalMail.bind(c,endpoint,token,enable)
       if(NotificationStorage(c).settings.liveConnection) RakazoNotificationService.start(c)
     }
+    AsyncFunction("joinAssistant") { endpoint:String,token:String -> PersonalMail.join(context(),endpoint,token) }
     AsyncFunction("mailPasswordKept") { endpoint:String,token:String -> PersonalMail.keeps(context(),endpoint,token) }
     AsyncFunction("keepMailPassword") { endpoint:String,token:String,password:String ->
       val c=context()
@@ -116,6 +117,8 @@ class RakazoNotificationsModule : Module() {
         RakazoNotificationService.start(context)
       } else {
         RakazoNotificationService.stop(context)
+        // 끈 뒤에는 복구 신호도 오지 않는다.
+        PersonalNotices.clear(context)
       }
     }
 

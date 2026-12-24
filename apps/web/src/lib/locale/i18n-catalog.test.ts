@@ -56,6 +56,12 @@ describe("lingui catalogs", () => {
     expect(i18n._(label)).toBe("Clé API pour Acme");
   });
 
+  it("calls routines by one name in Korean", () => {
+    const file = new URL("../../../../../packages/i18n/locales/ko/messages.po", import.meta.url);
+    const lines = readFileSync(fileURLToPath(file), "utf8").split("\n");
+    expect(lines.filter((line) => line.includes("루틴"))).toEqual([]);
+  });
+
   it("translates dictation and voice errors into Spanish", () => {
     const catalog = readFileSync(
       fileURLToPath(
