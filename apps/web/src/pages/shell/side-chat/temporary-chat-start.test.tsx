@@ -346,11 +346,13 @@ it("여는 사이 다른 봇으로 갔으면 화면을 바꾸지 않고 알리�
 });
 
 it.each([
-  ["열었거나", (answer: Late) => answer.resolve({ id: "late", temporaryUntil: UNTIL })],
-  ["못 열었어도", (answer: Late) => answer.reject(new TypeError("Failed to fetch"))],
-])("다른 봇의 답이 와서 그것을 %s, 열러 간 대화에서는 계속 기다린다", async (_name, end) => {
+  ["bot-2", "열었거나", (answer: Late) => answer.resolve({ id: "late", temporaryUntil: UNTIL })],
+  ["bot-2", "못 열었어도", (answer: Late) => answer.reject(new TypeError("Failed to fetch"))],
+  ["bot-1", "못 열었어도", (answer: Late) => answer.reject(new TypeError("Failed to fetch"))],
+])("%s의 다른 요청이 %s, 알림에서 열러 간 대화는 계속 기다린다", async (bot, _name, end) => {
   const first = await leave();
   await settle(() => first.resolve({ id: "first", temporaryUntil: UNTIL }));
+  await settle(() => go(`/app/${bot}`));
   const answer: Late = deferred();
   server.threads.openTemporaryChat.mockReturnValueOnce(answer.promise);
   await open();

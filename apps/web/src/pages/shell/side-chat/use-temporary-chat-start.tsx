@@ -78,9 +78,9 @@ export function useTemporaryChatStart({ rpc, queries, spaceId, main, botName, sh
     queryFn: () => rpc.threads.temporaryChatSupport({ botId: botId! }),
   });
   const [refused, setRefused] = useState<{ anchor: Anchor; text: string; open: OpenChats }>();
-  /** 이 요청은 끝났다. 그새 다른 대화를 열고 있으면 그 입력칸은 계속 기다린다. */
+  /** 이 요청은 끝났다. 그새 다른 대화를 열고 있으면 그 입력칸은 계속 기다린다. 이미 연 대화에는 id가 있다. */
   const release = ({ botId }: Anchor) => {
-    if (target.current?.botId === botId) target.current = null;
+    if (target.current?.botId === botId && !target.current.id) target.current = null;
   };
   const refuse = (anchor: Anchor, text: string, open: OpenChats = []) => {
     release(anchor);
