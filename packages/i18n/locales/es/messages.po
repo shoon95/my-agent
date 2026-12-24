@@ -13172,8 +13172,8 @@ msgid "Opening recording…"
 msgstr "Abriendo grabación…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Se abre con tu huella, tu rostro o el bloqueo de pantalla, y oculta la app en las apps recientes. Solo se aplica a este teléfono. Las notificaciones siguen mostrando el texto de los mensajes."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Se abre con tu huella, tu rostro o el bloqueo de pantalla, y oculta la app en las apps recientes. Solo se aplica a este teléfono."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16689,6 +16689,10 @@ msgstr "Mostrar bots"
 msgid "Show chats"
 msgstr "Mostrar chats"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Mostrar el contenido en las notificaciones"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Mostrar en la barra de menús"
@@ -17115,6 +17119,10 @@ msgstr "Pospuesto"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Es posible que se hayan guardado algunos inicios de sesión. Si vuelves a importar el archivo, se omitirán."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Algunas notificaciones, como las configuradas por una versión anterior de esta app, aún pueden mostrarlos."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -20104,6 +20112,10 @@ msgstr "Si se activa, el audio se queda en este Mac. Tu proveedor de voz recibe 
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Cuando termine o necesite una respuesta"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Si lo desactivas, los nombres y los mensajes quedan ocultos. Las llamadas entrantes siguen mostrando quién llama."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

@@ -44,7 +44,7 @@ internal data class NoticeSignal(val kind: NoticeKind, val id: String?) {
 }
 
 internal object PersonalNotices {
-  private const val TAG = "personal.notice"
+  internal const val TAG = "personal.notice"
 
   private fun prefs(context: Context) = context.getSharedPreferences(TAG, Context.MODE_PRIVATE)
 

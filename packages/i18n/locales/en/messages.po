@@ -13189,8 +13189,8 @@ msgid "Opening recording…"
 msgstr "Opening recording…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16708,6 +16708,10 @@ msgstr "Show bots"
 msgid "Show chats"
 msgstr "Show chats"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Show content in notifications"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Show in the menu bar"
@@ -17136,6 +17140,10 @@ msgstr "Snoozed"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Some logins may have been saved. Importing the file again skips them."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Some notifications, such as ones set up by an older version of this app, can still show them."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -20127,6 +20135,10 @@ msgstr "When enabled, audio stays on this Mac. Your voice provider receives text
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "When it finishes or needs input"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "When off, names and messages stay hidden. Incoming calls still show who is calling."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

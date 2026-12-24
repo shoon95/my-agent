@@ -13172,8 +13172,8 @@ msgid "Opening recording…"
 msgstr "正在打开录音…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "使用指纹、面容或屏幕锁打开应用，并在最近使用的应用中隐藏内容。仅适用于此手机。通知仍会显示消息内容。"
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "使用指纹、面容或屏幕锁打开应用，并在最近使用的应用中隐藏内容。仅适用于此手机。"
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16689,6 +16689,10 @@ msgstr "显示 Bot"
 msgid "Show chats"
 msgstr "显示聊天"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "在通知中显示内容"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "在菜单栏中显示"
@@ -17115,6 +17119,10 @@ msgstr "已延后"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "部分登录信息可能已保存。再次导入该文件时会跳过它们。"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "部分通知（例如由旧版应用设置的通知）可能仍会显示这些内容。"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -20104,6 +20112,10 @@ msgstr "启用后,音频将保留在这台 Mac 上。你的语音提供商只会
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "完成任务或需要输入时"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "关闭后会隐藏名称和消息。来电仍会显示是谁打来的。"
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

@@ -13167,8 +13167,8 @@ msgid "Opening recording…"
 msgstr "Відкриваємо запис…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Застосунок відкривається за відбитком пальця, обличчям або блокуванням екрана, а його вміст приховано в нещодавніх застосунках. Діє лише на цьому телефоні. У сповіщеннях і далі видно текст повідомлень."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Застосунок відкривається за відбитком пальця, обличчям або блокуванням екрана, а його вміст приховано в нещодавніх застосунках. Діє лише на цьому телефоні."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16684,6 +16684,10 @@ msgstr "Показати ботів"
 msgid "Show chats"
 msgstr "Показати чати"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Показувати вміст у сповіщеннях"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Показувати в рядку меню"
@@ -17110,6 +17114,10 @@ msgstr "Відкладено"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Частину логінів могло бути збережено. Повторний імпорт файлу їх пропустить."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Деякі сповіщення, наприклад налаштовані старішою версією застосунку, й далі можуть їх показувати."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -20099,6 +20107,10 @@ msgstr "Якщо ввімкнено, аудіо залишається на ць
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Коли завершує або потребує даних"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Якщо вимкнути, імена й повідомлення буде приховано. Під час вхідного дзвінка й далі видно, хто телефонує."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

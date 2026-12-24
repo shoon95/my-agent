@@ -1,18 +1,26 @@
 import { useLingui } from "@lingui/react/macro";
 import { Alert } from "react-native";
-import { appLockSupported, setAppLock, useAppLock } from "../../lib/lock/app-lock";
-import type { LockChoice } from "../../lib/lock/lock-state";
+import {
+  appLockSupported,
+  notificationContentShown,
+  setAppLock,
+  setNotificationContentShown,
+  useAppLock,
+} from "../../lib/lock/app-lock";
+import type { AuthResult, LockChoice } from "../../lib/lock/lock-state";
 import { useSave } from "../../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { personalServer } from "../../lib/settings/personal-server";
 import { MenuPicker } from "../ui/menu-picker";
-import { SettingsGroup } from "./settings-group";
+import { SettingsGroup, SettingsSwitch } from "./settings-group";
 
 export function AppLockSettings() {
   const { t } = useLingui();
   const lock = useAppLock();
   const save = useSave({
     target: ACCOUNT_SETTINGS,
-    save: setAppLock,
+    // 둘 다 인증을 물을 수 있어 한 번에 하나만 바꾼다.
+    save: (change: () => Promise<AuthResult>) => change(),
     onSaved: (result) => {
       if (result === "noScreenLock")
         Alert.alert(t`App lock`, t`Turn on a screen lock in this phone's settings first.`);
@@ -22,6 +30,7 @@ export function AppLockSettings() {
   });
   if (!appLockSupported) return null;
 
+  const shown = notificationContentShown();
   const value: LockChoice = lock.state === "off" ? "off" : lock.delay;
   const choices: { key: LockChoice; label: string }[] = [
     { key: "off", label: t`Off` },
@@ -32,15 +41,31 @@ export function AppLockSettings() {
 
   return (
     <SettingsGroup
-      footer={t`Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text.`}
+      footer={t`Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only.`}
     >
       <MenuPicker
         label={t`App lock`}
         disabled={save.pending}
         choices={choices}
         value={value}
-        onChange={(key) => save.run(key as LockChoice)}
+        onChange={(key) => save.run(() => setAppLock(key as LockChoice))}
       />
+      {shown === null ? null : (
+        <SettingsSwitch
+          label={t`Show content in notifications`}
+          detail={[
+            t`When off, names and messages stay hidden. Incoming calls still show who is calling.`,
+            // 이런 푸시는 시스템이 바로 그려 앱이 가리지 못한다. 개인용 앱에는 푸시가 오지 않는다.
+            !personalServer() &&
+              t`Some notifications, such as ones set up by an older version of this app, can still show them.`,
+          ]
+            .filter(Boolean)
+            .join("\n")}
+          disabled={save.pending}
+          value={shown}
+          onChange={(next) => save.run(() => setNotificationContentShown(next))}
+        />
+      )}
     </SettingsGroup>
   );
 }

@@ -13166,8 +13166,8 @@ msgid "Opening recording…"
 msgstr "Membuka rekaman…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini. Notifikasi tetap menampilkan teks pesan."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16683,6 +16683,10 @@ msgstr "Tampilkan bot"
 msgid "Show chats"
 msgstr "Tampilkan obrolan"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Tampilkan isi di notifikasi"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Tampilkan di bilah menu"
@@ -17109,6 +17113,10 @@ msgstr "Ditunda"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Beberapa info masuk mungkin sudah tersimpan. Mengimpor file lagi akan melewatinya."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Beberapa notifikasi, misalnya yang diatur oleh versi lama aplikasi ini, mungkin masih menampilkannya."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -20098,6 +20106,10 @@ msgstr "Jika diaktifkan, audio tetap berada di Mac ini. Penyedia suara Anda mene
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Saat selesai atau memerlukan masukan"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Jika dimatikan, nama dan pesan disembunyikan. Panggilan masuk tetap menampilkan siapa yang menelepon."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
