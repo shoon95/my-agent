@@ -297,6 +297,20 @@ for (const held of [[], ["발표 자료"]])
     assert.equal(day.said().length, 4);
   });
 
+test("a late answer does not put off a topic the user set meanwhile", (t) => {
+  const day = days(t);
+  settleQuiet(day.state.db, quietFrom(540, 600));
+  day.news("처음 소식");
+  day.remind("운동", "22T09:00");
+  t.mock.timers.setTime(korea("22T08:59"));
+  const finish = day.claim()!;
+  t.mock.timers.setTime(korea("22T09:00"));
+  assert.equal(day.claim(), null);
+  finish();
+  day.until("22T09:05");
+  assert.deepEqual(day.asked[1]?.review, ["운동"]);
+});
+
 test("a check of mail alone does not make other news read", (t) => {
   const { state, news, answer, until, asked, said } = days(t);
   settleQuiet(state.db, quietFrom(480, 600));

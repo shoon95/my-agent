@@ -490,7 +490,9 @@ export function saveBrief(
     // 못 한 말의 소식은 읽지 않은 것으로, 주제는 다시 볼 것으로 두고, 방해 금지가 끝나면 바로 다시 본다.
     addTopics(db, "due", review);
     if (quiet && reason !== "mail") {
-      storeSetting(db, "wake", String(quiet.getTime()));
+      // 답을 기다리는 사이 온, 사용자가 정한 주제의 확인은 미루지 않는다.
+      const wake = Number(setting(db, "wake")) || Infinity;
+      storeSetting(db, "wake", String(Math.min(wake, quiet.getTime())));
       storeSetting(db, "scheduled", "1");
     }
     return;
