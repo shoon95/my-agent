@@ -1113,8 +1113,8 @@ msgstr "{title}（{variant}）"
 msgid "{title}, {label}"
 msgstr "{title}，{label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}，{status}"
 
@@ -1317,7 +1317,7 @@ msgstr "什麼都做一點"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "機器人設定：像傳簡訊一樣用幾則簡短訊息回覆，處理過程不顯示在聊天中"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "你無法存取的機器人"
 
@@ -7966,6 +7966,7 @@ msgstr "桌面版更新"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "詳細資訊"
 
@@ -12928,6 +12929,7 @@ msgstr "僅限自己"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "開啟"
@@ -13245,8 +13247,8 @@ msgid "Original"
 msgstr "原版"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "原訊息不可用"
 
@@ -17793,7 +17795,6 @@ msgid "Template"
 msgstr "範本"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "臨時聊天"
@@ -18610,6 +18611,10 @@ msgstr "此空間使用自己的保管庫，因此其機器人無法使用帳號
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "此空間有自己的保管庫。其中的機器人會在那裡儲存和使用項目，而不是這裡：請開啟該空間的設定，然後進入保管庫。"
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "此空間已暫停。"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -20294,7 +20299,7 @@ msgstr "你最多可同時登入 {MAX_SIGNED_IN_ACCOUNTS} 個帳號。新增其�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "你可以使用額度試用 Rakazo。額度用完後，請連接你自己的 AI 或購買更多額度。"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "無法再開啟更多臨時聊天。請刪除一個已開啟的臨時聊天，然後再試一次。"
 

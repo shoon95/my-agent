@@ -16,6 +16,8 @@ export const LocationFix = z.object({
   longitude: z.number().min(-180).max(180),
   accuracyMeters: z.number().positive().optional(),
   capturedAt: z.iso.datetime({ offset: true }),
+  /** How long ago that was, as a phone measured it: its clock may be wrong. A Mac leaves it out. */
+  ageSeconds: z.number().min(0).optional(),
 });
 export type LocationFix = z.infer<typeof LocationFix>;
 

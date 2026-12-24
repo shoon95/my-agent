@@ -4,7 +4,7 @@ import * as z from "zod";
 
 const descriptions: Record<keyof typeof ContactsActions, string> = {
   search_contacts:
-    "Search the owner's contacts on their Mac by name, email address or phone number. Returns each match's name, organization, email addresses and phone numbers.",
+    "Search the owner's contacts on the phone or Mac they are chatting from by name, email address or phone number. Search with the shortest part of the name, such as the given name alone, without a title or word ending. If nobody matches, try the full name once. Returns each match's name, organization, email addresses and phone numbers. When more than one person fits, ask the owner which one they mean.",
 };
 
 export const personalContactsTools: ConnectorTool[] = Object.entries(ContactsActions).map(

@@ -25,6 +25,8 @@ export type ApprovalEffectStatus =
 const approvalTransitions: Record<ApprovalEffectStatus, readonly ApprovalEffectStatus[]> = {
   // completed: a tool that needs no approval, or a secret request the user dismissed.
   intended: ["approved", "denied", "executing", "completed"],
+  // Also denied, when a saved rule blocks the call after all. Not listed, since an answer or a
+  // cancelled run, which take their sources from here, must leave an approval standing.
   approved: ["executing"],
   // intended: a secret card hands its claim back so the answer can approve the saved value.
   executing: ["completed", "uncertain", "intended"],

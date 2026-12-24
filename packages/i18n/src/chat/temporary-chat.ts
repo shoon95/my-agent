@@ -1,6 +1,24 @@
 import { t } from "@lingui/core/macro";
+import type { TemporaryChatRefusal } from "@rakazo/contracts";
+import { errorCode } from "@rakazo/core";
+import { errorText } from "../user-error.js";
 
 export const temporaryChatTitle = () => t`Temporary chat`;
+
+/** 화면 읽기가 여는 단추에서 읽는 글. 지금 열 수 없으면 까닭까지 읽는다. */
+export const temporaryChatLabel = (refusal: TemporaryChatRefusal | null) =>
+  refusal ? `${temporaryChatTitle()}. ${errorText({ code: refusal })}` : temporaryChatTitle();
+
+/**
+ * 열지 못한 까닭. 단추를 보인 서버는 이 요청을 안다. "없음"은 여는 사이 그 답이나 봇을 더는 볼 수
+ * 없게 된 것이다.
+ */
+export const temporaryChatOpenError = (error: unknown) =>
+  errorCode(error) === "NOT_FOUND" ? t`Original message unavailable` : errorText(error);
+
+/** 상한이 찼을 때 보인다. */
+export const temporaryChatLimitNotice = () =>
+  t`You can't open more temporary chats. Delete one that's open, then try again.`;
 
 /** 임시 대화의 입력칸 위 한 줄. */
 export const temporaryChatNotice = () =>
@@ -40,4 +58,16 @@ export function temporaryChatEnds(
       return [chat.id, same.length > 1 ? until(chat, "2-digit") : text];
     }),
   );
+}
+
+/** 열어 둔 임시 대화를 고르는 줄. 나눈 말은 보이지 않고 봇 이름과 언제까지인지로 가른다. */
+export function temporaryChatChoices<
+  Chat extends { id: string; botName: string; temporaryUntil: string },
+>(chats: readonly Chat[], locale: string) {
+  const ends = temporaryChatEnds(chats, locale);
+  return chats.map((chat) => {
+    const title = chat.botName || t`A bot you can't access`;
+    const status = ends.get(chat.id)!;
+    return { chat, title, status, text: t`${title}, ${status}` };
+  });
 }

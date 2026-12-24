@@ -24,6 +24,15 @@ import {
 import { MailActions, MailOperation, MailResults } from "../personal-mail/personal-mail.js";
 import { NotesActions, NotesOperation, NotesResults } from "../personal-notes/personal-notes.js";
 
+/** Why an owner's phone gave nothing, sent as the `detail` of its answer. */
+export const PhoneFailure = z.enum([
+  "location_refused",
+  "contacts_refused",
+  "location_off",
+  "no_location",
+]);
+export type PhoneFailure = z.infer<typeof PhoneFailure>;
+
 export type NativeDeviceApp = "notes" | "messages" | "contacts" | "mail" | "location" | "clock";
 
 /** One request a bot sends to the owner's own device, whichever app answers it. */

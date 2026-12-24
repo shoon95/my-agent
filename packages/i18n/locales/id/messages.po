@@ -1106,8 +1106,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1310,7 +1310,7 @@ msgstr "Sedikit dari semuanya"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "Pengaturan bot untuk membalas dalam beberapa pesan singkat, seperti berkirim SMS, tanpa menampilkan proses kerjanya di obrolan"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "Bot yang tidak dapat Anda akses"
 
@@ -7959,6 +7959,7 @@ msgstr "Pembaruan desktop"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "Detail"
 
@@ -12921,6 +12922,7 @@ msgstr "Hanya Anda"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "Buka"
@@ -13238,8 +13240,8 @@ msgid "Original"
 msgstr "Asli"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "Pesan asli tidak tersedia"
 
@@ -17786,7 +17788,6 @@ msgid "Template"
 msgstr "Templat"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Obrolan sementara"
@@ -18603,6 +18604,10 @@ msgstr "Ruang ini menyimpan brankasnya sendiri, jadi botnya tidak dapat mengguna
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Ruang ini menyimpan brankasnya sendiri. Botnya menyimpan dan menggunakan item di sana, bukan di sini: buka pengaturan Ruang, lalu Brankas."
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Ruang ini sedang dijeda."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -20287,7 +20292,7 @@ msgstr "Anda dapat tetap masuk ke hingga {MAX_SIGNED_IN_ACCOUNTS} akun. Menambah
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Anda bisa mencoba Rakazo dengan kredit Anda. Setelah habis, hubungkan AI Anda sendiri atau beli kredit tambahan."
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "Anda tidak dapat membuka obrolan sementara lagi. Hapus salah satu yang terbuka, lalu coba lagi."
 

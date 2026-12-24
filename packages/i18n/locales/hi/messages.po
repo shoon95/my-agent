@@ -1112,8 +1112,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1316,7 +1316,7 @@ msgstr "थोड़ा-थोड़ा सब कुछ"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "बॉट सेटिंग जो टेक्स्ट मैसेज की तरह कुछ छोटे संदेशों में जवाब देती है, और उसका काम चैट से बाहर रखती है"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "ऐसा बॉट जिस तक आपकी पहुँच नहीं है"
 
@@ -7965,6 +7965,7 @@ msgstr "डेस्कटॉप अपडेट"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "विवरण"
 
@@ -12927,6 +12928,7 @@ msgstr "सिर्फ़ आप"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "खोलें"
@@ -13244,8 +13246,8 @@ msgid "Original"
 msgstr "मूल"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "मूल संदेश उपलब्ध नहीं है"
 
@@ -17792,7 +17794,6 @@ msgid "Template"
 msgstr "टेम्पलेट"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "अस्थायी चैट"
@@ -18609,6 +18610,10 @@ msgstr "इस कार्यस्थान का अपना वॉल्�
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "इस कार्यस्थान का अपना वॉल्ट है। इसके बॉट आइटम वहीं सहेजते और इस्तेमाल करते हैं, यहाँ नहीं: कार्यस्थान की सेटिंग्स खोलें, फिर वॉल्ट।"
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "यह स्पेस रोका गया है।"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -20293,7 +20298,7 @@ msgstr "आप अधिकतम {MAX_SIGNED_IN_ACCOUNTS} खातों म�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "आप अपने क्रेडिट के साथ Rakazo को आज़मा सकते हैं। क्रेडिट खत्म होने पर अपना AI कनेक्ट करें या और क्रेडिट खरीदें।"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "आप और अस्थायी चैट नहीं खोल सकते। खुली हुई किसी एक चैट को डिलीट करें, फिर दोबारा कोशिश करें।"
 

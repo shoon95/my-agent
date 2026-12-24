@@ -1107,8 +1107,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1311,7 +1311,7 @@ msgstr "Потроху всього"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "Налаштування бота, щоб він відповідав кількома короткими повідомленнями, як у листуванні, а хід роботи не показував у чаті"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "Бот, до якого у вас немає доступу"
 
@@ -7960,6 +7960,7 @@ msgstr "Оновлення застосунку"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "Подробиці"
 
@@ -12922,6 +12923,7 @@ msgstr "Лише ви"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "Відкрити"
@@ -13239,8 +13241,8 @@ msgid "Original"
 msgstr "Оригінальний"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "Оригінальне повідомлення недоступне"
 
@@ -17787,7 +17789,6 @@ msgid "Template"
 msgstr "Шаблон"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Тимчасовий чат"
@@ -18604,6 +18605,10 @@ msgstr "Цей простір має власне сховище, тому йо�
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Цей простір має власне сховище. Його боти зберігають і використовують елементи там, а не тут: відкрийте налаштування простору, потім «Сховище»."
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Цей простір призупинено."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -20288,7 +20293,7 @@ msgstr "Ви можете залишатися в системі щонайбі�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Ви можете спробувати Rakazo за свої кредити. Коли вони закінчаться, під'єднайте власний AI або придбайте більше кредитів."
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "Не можна відкрити більше тимчасових чатів. Видаліть один із відкритих і спробуйте ще раз."
 

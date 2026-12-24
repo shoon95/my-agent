@@ -1112,8 +1112,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1316,7 +1316,7 @@ msgstr "Một chút mọi thứ"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "Thiết lập trợ lý trả lời bằng vài tin nhắn ngắn như nhắn tin, không hiện quá trình làm việc trong hội thoại"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "Trợ lý bạn không có quyền truy cập"
 
@@ -7965,6 +7965,7 @@ msgstr "Bản cập nhật ứng dụng máy tính"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "Chi tiết"
 
@@ -12927,6 +12928,7 @@ msgstr "Chỉ bạn"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "Mở"
@@ -13244,8 +13246,8 @@ msgid "Original"
 msgstr "Nguyên bản"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "Không có tin nhắn gốc"
 
@@ -17792,7 +17794,6 @@ msgid "Template"
 msgstr "Mẫu"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Hội thoại tạm thời"
@@ -18609,6 +18610,10 @@ msgstr "Không gian này có Quản lý khoá riêng, nên trợ lý của nó k
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Không gian này có Quản lý khoá riêng. Trợ lý của nó lưu và dùng mục ở đó, không phải ở đây: mở cài đặt của không gian, rồi chọn Quản lý khoá."
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Không gian này đang tạm dừng."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -20293,7 +20298,7 @@ msgstr "Bạn có thể đăng nhập cùng lúc tối đa {MAX_SIGNED_IN_ACCOUN
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Bạn có thể dùng thử Rakazo với số tín dụng của mình. Khi hết, hãy kết nối AI của riêng bạn hoặc mua thêm tín dụng."
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "Bạn không thể mở thêm hội thoại tạm thời. Hãy xoá một hội thoại đang mở rồi thử lại."
 

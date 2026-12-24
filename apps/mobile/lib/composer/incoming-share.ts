@@ -183,11 +183,21 @@ export function takeIncomingShare(threadKey: string): IncomingShare | null {
   const share = pending;
   if (!share || chosen?.generation !== share.generation || chosen.threadKey !== threadKey)
     return null;
-  clearSharedPayloads();
+  const fresh = Date.now() - share.arrivedAt < MAX_AGE_MS;
+  // If Android ends the app, it opens it again with the share still there (with-android-restart-intent).
+  if (!fresh || Platform.OS !== "android") clearSharedPayloads();
   publish(null);
-  if (Date.now() - share.arrivedAt < MAX_AGE_MS) return share;
+  if (fresh) return share;
   releaseIncomingShareFiles(share.files);
   return null;
+}
+
+/**
+ * Call when a saved message or draft holds the share, so Android never opens with it again. Files
+ * that could not be read are still retried here until then.
+ */
+export function finishIncomingShare(share: IncomingShare) {
+  if (Platform.OS === "android" && share.generation === generation) clearSharedPayloads();
 }
 
 export function isIncomingShareCurrent(share: IncomingShare) {

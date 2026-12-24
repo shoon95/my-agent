@@ -8,7 +8,9 @@ import { registerSessionDiskCache } from "../../api/session";
 import { errorText } from "../../api/user-error";
 import type { ComposerDraftScope } from "../../composer/composer-draft";
 import { documentScanSupported, scannerName } from "../../composer/document-scan";
+import type { IncomingShare } from "../../composer/incoming-share";
 import {
+  finishIncomingShare,
   isIncomingShareCurrent,
   releaseIncomingShareFiles,
   retryIncomingShare,
@@ -29,7 +31,7 @@ import { useFileDrop } from "../../composer/use-file-drop";
 import { subscribeAppVisible } from "../../platform/app-foreground";
 import { reportMobileError } from "../../platform/monitoring";
 import { useSharedDraft } from "./shared-draft";
-import { sendsPickedFile, subscribeUnsentSends } from "./thread-feedback";
+import { sendsFromMemory, sendsPickedFile, subscribeUnsentSends } from "./thread-feedback";
 
 export type PendingAttachment = PickedAttachment & { threadKey: string };
 
@@ -46,6 +48,8 @@ type RetainedCopy = {
   release: (uri: string) => void;
   /** Unset until the first render with the attachment has reached a draft. */
   drafted?: boolean;
+  /** The share it came from, until the app would no longer lose the attachment if it ended. */
+  share?: IncomingShare;
 };
 
 /** The iOS share copy an imported attachment came from, or the file of a scan, released only when
@@ -56,10 +60,29 @@ function releaseShareCopy(uri: string) {
   releaseIncomingShareFiles([{ uri, name: "", mimeType: null }]);
 }
 
+/** The share whose text could not be saved, so only Android still has it if the app ends. */
+let unsavedShare: number | undefined;
+
+/** Lets Android forget a share once none of its files, read together or later, can be lost. */
+function finishShare(share: IncomingShare) {
+  if (share.generation === unsavedShare) return;
+  for (const copy of retainedCopies.values())
+    if (copy.share?.generation === share.generation) return;
+  finishIncomingShare(share);
+}
+
 /** Releases the copies that no draft holds and no waiting message reads. */
 function releaseUnusedCopies() {
-  for (const [id, { uri, release, drafted }] of retainedCopies) {
-    if (drafted !== false || sendsPickedFile(id, uri)) continue;
+  for (const [id, copy] of retainedCopies) {
+    if (copy.drafted !== false) continue;
+    // Still uploading is fine: a restart sends the saved message again.
+    const done = sendsFromMemory(id) ? undefined : copy.share;
+    if (done) {
+      copy.share = undefined;
+      finishShare(done);
+    }
+    const { uri, release, share } = copy;
+    if (share || sendsPickedFile(id, uri)) continue;
     retainedCopies.delete(id);
     release(uri);
   }
@@ -396,14 +419,17 @@ export function useIncomingShareImport({
             ? t`Skipped ${ph({ items: skipped.map((item) => formatAttachmentSkip(item)).join(", ") })}`
             : null,
         );
-        if (share.text) addSharedText(share.text);
+        if (share.text && !addSharedText(share.text)) unsavedShare = share.generation;
         // A file that became an attachment keeps its share copy until that attachment is sent
         // or removed; the rest are done (a retried one stays with its share).
         const sources = result.sources.slice(0, accepted.length);
         sources.forEach((uri, index) => {
           const id = accepted[index]?.id;
-          if (id) retainedCopies.set(id, { uri, release: releaseShareCopy });
+          if (id) retainedCopies.set(id, { uri, release: releaseShareCopy, share });
         });
+        // Text is saved with the draft, but unsent files are gone with the app. When nothing of it
+        // could be read, Android keeps it all.
+        if (share.text || !result.failedFiles.length) finishShare(share);
         // A copy an unsent attachment still owns stays, even when this share left its file out:
         // the share extension reuses a file's name for its copy.
         const owned = new Set([...retainedCopies.values()].map(({ uri }) => uri));

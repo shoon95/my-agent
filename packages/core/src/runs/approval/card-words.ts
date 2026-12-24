@@ -243,8 +243,11 @@ export function wordCard(
   return shown + text.slice(from);
 }
 
-/** One name with its value, or text that stands alone, such as the name of an action. */
-export type CardRow = { name?: string; text: string; action?: true };
+/**
+ * One name with its value, or text that stands alone, such as the name of an action or a
+ * `sentence` of the card's own.
+ */
+export type CardRow = { name?: string; text: string; action?: true; sentence?: true };
 
 /** The card's text in the rows its marks name, each as `wordCard` shows it. */
 export function cardRows(
@@ -262,7 +265,8 @@ export function cardRows(
   const alone = (end: number) => {
     // Without the line breaks that part it from the rows around it.
     const between = part([from, end]).replace(/^\n|\n$/g, "");
-    if (between) rows.push({ text: between });
+    const worded = marks.some(({ at, say }) => at[0] >= from && at[1] <= end && say !== ROW);
+    if (between) rows.push({ text: between, ...(worded ? { sentence: true } : {}) });
   };
   for (const { at, say, values: [name, value] = [] } of marks) {
     if (at[0] < from) continue;

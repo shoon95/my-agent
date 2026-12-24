@@ -264,3 +264,9 @@ export function writeComposerDraft(
     return false;
   }
 }
+
+/** Tries again to save what a chat's last write could not, whichever screen of the chat wrote it. */
+export function saveUnsavedDraft(scope: ComposerDraftScope) {
+  const unsaved = unsavedDrafts.get(draftKey(scope));
+  if (unsaved) writeComposerDraft(scope, unsaved.draft.text, unsaved.draft.bindings);
+}

@@ -39,7 +39,7 @@ import {
   sessionSaveInProgress,
   snapshotSessionToken,
 } from "./session";
-import { errorText } from "./user-error";
+import { answerErrorText, errorText } from "./user-error";
 
 export const SPACE_KEY = "rakazo.space_id";
 export const SPACE_ROLLBACK_KEY = "rakazo.space_rollback";
@@ -812,7 +812,7 @@ async function request(
       const error = parsed.json as
         | { message?: unknown; code?: unknown; data?: unknown }
         | undefined;
-      const message = errorText(typeof error?.message === "string" ? error.message : "");
+      const message = answerErrorText(res.status, error?.message);
       const unauthorized = res.status === 401;
       // A pinned chat can recover the current selection, never a later one or another Space.
       const canRecover =

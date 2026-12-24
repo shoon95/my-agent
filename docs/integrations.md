@@ -34,6 +34,20 @@ If your phone asks for Calendar or Reminders access, allow it only if you want t
 Review any approval request in chat, and check the calendar or reminder list shown on your phone
 before confirming the request there.
 
+## Use your phone's location and contacts
+
+In the Android app, open a private text chat with a bot and ask what's nearby or for someone's
+number. The bot can ask only the phone you wrote from, and only while that chat is open.
+
+The first time, Android asks whether to allow each one. An approximate location is enough. If you
+declined, the app doesn't ask again: allow Rakazo in the phone's Settings → Apps → Rakazo →
+Permissions.
+
+The bot gets your location to about 100 metres, or the last place the phone knew and how long ago
+that was. Locations aren't saved. From your contacts it gets only those that match what it looked
+for, 25 at most, and they stay in that chat's history. It doesn't search the contacts of an Android
+work profile. This isn't available on iPhone.
+
 ## Use your Mac's calendar
 
 In the desktop app on a Mac, open a private text chat with a bot and ask what's on your calendar or

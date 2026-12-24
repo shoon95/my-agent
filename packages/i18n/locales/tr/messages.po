@@ -1112,8 +1112,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1316,7 +1316,7 @@ msgstr "Hepsi biraz"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "Botun, mesajlaşır gibi birkaç kısa mesajla yanıt vermesini ve çalışma adımlarını sohbetin dışında tutmasını sağlayan bir bot ayarı"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "Erişiminiz olmayan bot"
 
@@ -7965,6 +7965,7 @@ msgstr "Masaüstü güncellemesi"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/routines/RoutineRunHistory.tsx
 #: apps/web/src/pages/shell/composer/composer-error.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Details"
 msgstr "Ayrıntılar"
 
@@ -12927,6 +12928,7 @@ msgstr "Yalnızca siz"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "Aç"
@@ -13244,8 +13246,8 @@ msgid "Original"
 msgstr "Orijinal"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "Orijinal mesaj kullanılamıyor"
 
@@ -17792,7 +17794,6 @@ msgid "Template"
 msgstr "Şablon"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Geçici sohbet"
@@ -18609,6 +18610,10 @@ msgstr "Bu alanın kendi kasası var, bu yüzden botları hesap öğelerini kull
 #: packages/i18n/src/vault.ts
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Bu alanın kendi kasası var. Botları öğeleri burada değil, orada kaydedip kullanır: alanın ayarlarını aç, ardından Kasa'ya git."
+
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Bu alan duraklatıldı."
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
@@ -20293,7 +20298,7 @@ msgstr "En fazla {MAX_SIGNED_IN_ACCOUNTS} hesapta oturum açık kalabilir. Başk
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Rakazo'yu kredilerinizle deneyebilirsiniz. Krediler bittiğinde kendi yapay zekânızı bağlayın veya daha fazla kredi satın alın."
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "Daha fazla geçici sohbet açamazsınız. Açık olanlardan birini silip tekrar deneyin."
 

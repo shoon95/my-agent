@@ -177,6 +177,10 @@ describe("approval card phrases", () => {
       expect(all(["Outside content.", top, to])).toBe("모두 보기 (2): 시간, 받는 사람");
     const before = joinWords(["Outside content.", at, "Calendar: Home"], "\n");
     expect(all([before])).toBe("모두 보기");
+    // Sentences under the values are one more, and an action named again is not.
+    const warnings = [say("saysAi"), say("hangsUp", "10")];
+    expect(all([to, ...warnings])).toBe("모두 보기 (2): 받는 사람, 세부 정보");
+    expect(all([actionName("Send"), to, "Send", cc])).toBe("모두 보기 (3): 도구, 받는 사람, 참조");
     // Only the card's own last line counts what it leaves out.
     expect(all([to, actionName("+99 …")])).toBe("모두 보기 (2): 받는 사람, 도구");
     expect(all(["x\n+500 …\ny"], { detailFormat: "code" })).toBe("모두 보기: 실행 명령");
@@ -364,7 +368,7 @@ describe("approval card phrases", () => {
     // What the other person gets to know is what a card never folds away.
     expect(rows.map(({ notice }) => notice)).toEqual([true, undefined, undefined, undefined]);
     const [calendar] = askRows({ ...space, detail: `${detail.text}\nMore` });
-    expect(calendar).toEqual({ text: expect.any(String), label: "" });
+    expect(calendar).toEqual({ text: expect.any(String), sentence: true, label: "" });
   });
 
   it("sets, starts and shows the alarms and timers of the phone", () => {

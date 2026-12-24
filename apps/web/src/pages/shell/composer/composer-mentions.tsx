@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { ComposerMention, ComposerMentionBinding, SlashActionId } from "@rakazo/core";
 import { composerMentionSegments, mentionChipKey } from "@rakazo/core";
+import { temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import { BotAvatar, resolvePersonaColorDef } from "@rakazo/ui-web";
 import { Clock, Puzzle, X } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
@@ -18,7 +19,7 @@ export function slashActionLabel(id: SlashActionId) {
     case "side-chat":
       return t`Side chat`;
     case "temporary-chat":
-      return t`Temporary chat`;
+      return temporaryChatTitle();
   }
 }
 

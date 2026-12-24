@@ -46,6 +46,7 @@ import type { ComposerDraftScope } from "../../lib/composer/composer-draft";
 import { readComposerDraft, writeComposerDraft } from "../../lib/composer/composer-draft";
 import { useComposerHardwareEnterPreference } from "../../lib/composer/composer-enter-to-send-preference";
 import type { ComposerModel } from "../../lib/composer/composer-model";
+import { focusInput } from "../../lib/composer/focus-input";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { ComposerSnapshot, ReplyQuoteInput } from "../../lib/thread/send/thread-feedback";
 import { temporaryChatTitle } from "../../lib/thread/temporary-chat-label";
@@ -264,7 +265,7 @@ export function ThreadComposer({
   }
   useImperativeHandle(ref, () => ({
     dictationPending: recording || sendAfterDictation,
-    focus: () => inputRef.current?.focus(),
+    focus: () => focusInput(inputRef.current),
     snapshot: (appendReply) => {
       const text = appendReply === undefined ? draftRef.current : withReply(appendReply);
       return {
@@ -773,7 +774,7 @@ export function ThreadComposer({
                   setEmptyRow({ scale: textScale, height: measured });
                 }
               }}
-              onPress={() => inputRef.current?.focus()}
+              onPress={() => focusInput(inputRef.current)}
               style={{
                 flexGrow: 1,
                 flexShrink: 1,
