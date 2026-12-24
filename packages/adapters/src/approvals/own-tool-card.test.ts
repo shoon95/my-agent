@@ -1,10 +1,13 @@
-import { cardRows, wordCard } from "@rakazo/core";
+import { cardRows, findSensitiveArgs, wordCard } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { buildApprovalAskBlock } from "./approval-ask.js";
 
 /** The card with each phrase in angle brackets, as an app would word it. */
 function drawn(tool: string, args: Record<string, unknown>, secrets: string[] = [], why = "") {
-  const block = buildApprovalAskBlock("effect", tool, args, secrets, { reviewReason: why });
+  const sensitive = findSensitiveArgs(args);
+  const block = buildApprovalAskBlock("effect", tool, args, secrets, {
+    ...{ reviewReason: why, sensitive },
+  });
   if (block.kind !== "ask") throw new Error("expected a card");
   const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join(" ")}>`;
   return [
@@ -129,11 +132,6 @@ describe("the card of a built-in tool", () => {
       { kind: "menu", path: ["File", "New Tab"] },
       { kind: "wait", ms: 500 },
     ];
-    // A value that is hidden, here a modifier, makes a step no less what it is.
-    const hidden = [{ kind: "key", key: "tab", modifiers: ["shift"], x: 1, y: 2 }];
-    expect(drawn("user_computer_act", { app: "Safari", actions: hidden }, ["shift"])).toEqual([
-      ...["<useApp Safari>", "<pressKey>: [redacted]+tab"],
-    ]);
     expect(drawn("user_computer_act", { app: "Safari", actions }, ["hush-1"])).toEqual([
       ...["<useApp Safari>", "<click>: [0]", "<click>: 120,0"],
       // Quoted, since a line break at the end can send what is typed.
@@ -143,6 +141,18 @@ describe("the card of a built-in tool", () => {
       ...["<scroll> [2]: ↓", "<scroll> 3,4: ←", "<menuBar>: File > New Tab"],
       "<wait>: <seconds 0.5>",
     ]);
+  });
+
+  it("drops what a step does not take even where a hidden value names what it does", () => {
+    const actions = [
+      { kind: "type", text: "비밀번호: shift" },
+      { kind: "type", text: "비밀번호: menu" },
+      { kind: "key", key: "tab", modifiers: ["shift"], x: 1, y: 2 },
+      { kind: "menu", path: ["Edit"], element: 9 },
+    ];
+    const [, , , key, menu] = drawn("user_computer_act", { app: "Safari", actions });
+    expect(key).toMatch(/^<pressKey>: (?!shift).+\+tab$/);
+    expect(menu).toBe("<menuBar>: Edit");
   });
 
   it("still shows the end of steps that filled a card before they had names", () => {

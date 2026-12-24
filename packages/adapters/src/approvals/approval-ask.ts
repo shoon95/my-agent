@@ -47,6 +47,7 @@ import {
   CHECK_VIDEO,
   checksVideo,
   deletion,
+  hiddenArgs,
   ownQuestion,
   screenStep,
   valuePhrase,
@@ -134,7 +135,7 @@ export function buildApprovalAskBlock(
   if (!found.length) return approvalAskBlock(effectId, toolName, args, secrets, options);
   // The bot's own secrets go first, since one can hold such a number within it.
   const hide = <T>(node: T) => hideSensitive(redactLeaves(node, secrets) as T, found);
-  const block = approvalAskBlock(effectId, toolName, hide(args), secrets, {
+  const block = approvalAskBlock(effectId, toolName, hiddenArgs(toolName, args, hide), secrets, {
     ...options,
     reviewReason: hide(options?.reviewReason),
     summary: hide(options?.summary),
