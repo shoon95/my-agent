@@ -2,6 +2,7 @@ import type {
   CacheCapabilities as ConnectionCacheCapabilities,
   HistoryToolStep,
   ModelApiProtocol,
+  ToolActivityStep,
 } from "@rakazo/contracts";
 import type { ConnectorRoute, ConnectorTool } from "./connectors.js";
 
@@ -437,6 +438,8 @@ export type AgentRuntimeEvent =
       text: string;
       /** Provider-generated tool status rather than assistant-authored narration. */
       activity?: true;
+      /** What a tool's status stands for, so an app can say it in its own language. */
+      step?: ToolActivityStep;
       modelRetry?: true;
     }
   | {

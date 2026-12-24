@@ -3423,6 +3423,10 @@ msgstr "이 컴퓨터를 통해 탐색"
 msgid "Browser routing"
 msgstr "브라우저 경로"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "웹 페이지 보는 중"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "클라우드를 통해 탐색 중"
@@ -15615,6 +15619,10 @@ msgstr "실행 중"
 msgid "Running {routine}…"
 msgstr "{routine} 실행 중…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "명령 실행 중"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "실행 중…"
@@ -16104,6 +16112,10 @@ msgstr "보관함 검색"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "검색: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "웹 검색 중"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

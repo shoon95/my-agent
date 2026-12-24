@@ -3424,6 +3424,10 @@ msgstr "इस कंप्यूटर से ब्राउज़ करे�
 msgid "Browser routing"
 msgstr "ब्राउज़र रूटिंग"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "वेब ब्राउज़ कर रहा है"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "क्लाउड से ब्राउज़ कर रहा है"
@@ -15596,6 +15600,10 @@ msgstr "चल रहा है"
 msgid "Running {routine}…"
 msgstr "{routine} चल रहा है…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "कमांड चला रहा है"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "चल रहा है…"
@@ -16085,6 +16093,10 @@ msgstr "वॉल्ट खोजें"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "खोज: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "वेब पर खोज रहा है"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

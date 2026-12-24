@@ -17,7 +17,7 @@ import {
   parseModelFallbackFailure,
   providerRejection,
 } from "../runs/run-error.js";
-import { clearQuotaWaitActivity } from "./live-activity.js";
+import { activityBlock, clearQuotaWaitActivity } from "./live-activity.js";
 import { payloadAuthor } from "./message-replies.js";
 import { isMidTurnCardMessage } from "./message-text.js";
 import type { SecretMatcher } from "./secret-matcher.js";
@@ -420,19 +420,7 @@ function applyLiveUpdate(
       if (tail?.pendingToolNames?.length) pushTools(blocks, tail.pendingToolNames, ownsSteps);
     }
     const text = progressMessageText(update.payload);
-    if (text)
-      blocks.push({
-        kind: "progress",
-        text,
-        activity: true,
-        ...(update.payload.modelRetry === true ? { modelRetry: true as const } : {}),
-        ...(typeof update.payload.quotaRetryAt === "number" &&
-        Number.isSafeInteger(update.payload.quotaRetryAt) &&
-        update.payload.quotaRetryAt > 0 &&
-        update.payload.quotaRetryAt <= 8_640_000_000_000_000
-          ? { quotaRetryAt: update.payload.quotaRetryAt }
-          : {}),
-      });
+    if (text) blocks.push(activityBlock(text, update.payload));
     return blocks;
   }
   const previous = reset ? undefined : tail;
@@ -750,7 +738,7 @@ export function locationSecrets(...values: string[]) {
  * such as a private key's body, since output that prints only some lines or joins them with
  * spaces (an unquoted `echo $KEY`) never contains the whole value.
  */
-function protectedValues(secrets: Iterable<string>): string[] {
+export function protectedValues(secrets: Iterable<string>): string[] {
   const values = new Set<string>();
   for (const secret of secrets) {
     if (!secret) continue;

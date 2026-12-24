@@ -369,15 +369,17 @@ class Unanswered(unittest.TestCase):
     """12월 22일 0시 전에 보낸 것 가운데 답을 보지 못한 메일을 찾는다."""
 
     ASK = {"since": 1_797_001_200_000, "until": 1_797_865_200_000, "done": []}
+    # 약속을 찾을 메일은 묻지 않는다.
+    ASK |= {"after": 9e15, "read": []}
     SENT = b'(\\HasNoChildren \\Sent) "/" "&vPSwuNO4ycDVaA-"'
 
     def serve(self, sent, inbox=()):
-        """sent와 inbox는 (날, 제목, 머리말)이고, 번호는 1부터다."""
+        """sent와 inbox는 (날, 제목, 머리말, 본문)이고, 본문은 없어도 된다. 번호는 1부터다."""
         plain = part(b"text/plain", b"8bit", b"hi")
 
         def folder(rows):
             dates = [b"%02d-Dec-2026 10:00:00 +0900" % at for at, *_ in rows]
-            mails = [message(x[1], plain, d, x[2]) for x, d in zip(rows, dates)]
+            mails = [message(x[1], plain, d, *x[2:]) for x, d in zip(rows, dates)]
             return dict(enumerate(mails, 1))
 
         server = Server(folder(inbox))
@@ -504,6 +506,74 @@ class Unanswered(unittest.TestCase):
         server.commands.clear()
         self.assertEqual(self.titles(server), [])
         self.assertNotRegex(b"\n".join(server.commands), rb'EXAMINE "|SINCE')
+
+    def mine(self, server, **more):
+        """약속을 찾을 메일. 답을 기다리는 메일은 모두 이미 살폈다."""
+        ask = {**self.ASK, "until": 0, "after": 1_797_210_000_001, **more}
+        return self.fetch(server, sent=ask)[1]
+
+    def test_new_mail_of_mine_comes_with_what_i_wrote_answered_or_not(self):
+        kim, many = "kim@example.com", ", ".join(f"p{n}@x.test" for n in range(5))
+        rows = [
+            (14, "이미 읽음", written(kim, "old")),
+            (15, "견적", written(kim, "a", "first", "q"), "내일까지\n보낼게요."),
+            (16, "여럿에게", written(many, "b", more="Bcc: hidden@x.test")),
+            (17, "보낸 편지함에 두 번", written(many, "b")),
+            (17, "나에게", written("example@naver.com", "c")),
+            (17, "자동 발송", written(kim, "d", more="Auto-Submitted: auto-replied")),
+            (17, "답을 받지 않는 곳", written("no-reply@x.test", "e")),
+            (17, "번호가 없음", b"To: kim@example.com\r\n"),
+        ]
+        server = self.serve(rows, [(16, "Re: 견적", answered("r", "a"))])
+        found = self.mine(server)
+        self.assertEqual([row["title"] for row in found], ["견적", "여럿에게"])
+        self.assertEqual(
+            found[0],
+            {
+                "mail": inbox.digest("<a@x>"),
+                "thread": inbox.digest("<first@x>"),
+                "to": kim,
+                "title": "견적",
+                "text": "내일까지\n보낼게요.",
+                "at": 1_797_296_400_000,
+            },
+        )
+        # 숨은참조로 받는 사람은 세지도 적지도 않는다.
+        self.assertEqual(found[1]["to"], "p0@x.test 외 4명")
+        self.assertEqual(found[1]["thread"], inbox.digest("<b@x>"))
+        # 하루에 스무 통까지, 오래된 것부터 읽는다. 이미 읽은 것만 빼므로 같은 때에 보낸 것이 남지 않는다.
+        rows = [(15 + n // 11, f"{n}", written(kim, n)) for n in range(23)]
+        found = self.mine(self.serve(rows))
+        self.assertEqual([row["title"] for row in found], [f"{n}" for n in range(20)])
+        last = {"after": found[-1]["at"], "read": [row["mail"] for row in found[-9:]]}
+        left = self.mine(self.serve(rows), **last)
+        self.assertEqual([row["title"] for row in left], ["20", "21", "22"])
+
+    def test_what_others_wrote_is_cut_from_my_mail(self):
+        theirs = "내일까지 계약서 보내 드릴게요."
+        quoted = f"> {theirs}\n>> {theirs}"
+        for line in (
+            "-----Original Message-----",
+            "---------- Forwarded message ---------",
+            "----- 원본 메일 -----",
+            "----- 전달된 메일 -----",
+            "보낸 사람: 김 <kim@example.com>",
+            "보낸사람 : 김",
+            "From: Kim <kim@example.com>",
+            "2026년 12월 14일 (월) 오전 9:00, 김 <kim@example.com>님이 작성:",
+            "On Mon, Dec 14, 2026 at 9:00 AM Kim <kim@example.com> wrote:",
+            "2026-12-14 09:00, 김 쓴 글:",
+            "-- ",
+        ):
+            with self.subTest(line):
+                body = f"확인할게요.\n\n{line}\n{theirs}"
+                head = written("kim@example.com", "a")
+                [row] = self.mine(self.serve([(15, "Re", head, body)]))
+                self.assertEqual(row["text"], "확인할게요.")
+        body = f"네.\n{quoted}\n  > {theirs}\n아래에 쓸게요.\n" + "가" * 2000
+        [row] = self.mine(self.serve([(15, "Re", head, body)]))
+        self.assertTrue(row["text"].startswith("네.\n아래에 쓸게요.\n가"))
+        self.assertEqual(len(row["text"]), 1500)
 
     def test_trouble_here_never_costs_the_received_mail(self):
         rows = [(15, "하나", written("kim@example.com", "s"))]

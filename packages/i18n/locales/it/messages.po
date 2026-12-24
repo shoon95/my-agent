@@ -3418,6 +3418,10 @@ msgstr "Naviga tramite questo computer"
 msgid "Browser routing"
 msgstr "Instradamento del browser"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "Sta navigando sul web"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "Navigazione tramite cloud"
@@ -15590,6 +15594,10 @@ msgstr "In esecuzione"
 msgid "Running {routine}…"
 msgstr "Esecuzione di {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "Sta eseguendo un comando"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "In esecuzione…"
@@ -16079,6 +16087,10 @@ msgstr "Cerca nella Cassaforte"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "Cerca: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "Sta cercando sul web"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

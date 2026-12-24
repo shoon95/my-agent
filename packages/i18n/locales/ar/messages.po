@@ -3424,6 +3424,10 @@ msgstr "التصفح عبر هذا الحاسوب"
 msgid "Browser routing"
 msgstr "توجيه المتصفح"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "يتصفح الويب"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "التصفح عبر السحابة"
@@ -15596,6 +15600,10 @@ msgstr "قيد التشغيل"
 msgid "Running {routine}…"
 msgstr "جارٍ تشغيل {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "ينفّذ أمرًا"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "جارٍ التشغيل…"
@@ -16085,6 +16093,10 @@ msgstr "البحث في الخزنة"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "بحث: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "يبحث في الويب"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

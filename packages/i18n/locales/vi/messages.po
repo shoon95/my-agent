@@ -3424,6 +3424,10 @@ msgstr "Duyệt web qua máy tính này"
 msgid "Browser routing"
 msgstr "Định tuyến trình duyệt"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "Đang duyệt web"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "Đang duyệt web qua đám mây"
@@ -15596,6 +15600,10 @@ msgstr "Đang chạy"
 msgid "Running {routine}…"
 msgstr "Đang chạy {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "Đang chạy lệnh"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "Đang chạy…"
@@ -16085,6 +16093,10 @@ msgstr "Tìm trong Quản lý khoá"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "Tìm: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "Đang tìm kiếm trên web"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

@@ -3425,6 +3425,10 @@ msgstr "透過這台電腦瀏覽"
 msgid "Browser routing"
 msgstr "瀏覽器路由"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "正在瀏覽網頁"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "正在透過雲端瀏覽"
@@ -15597,6 +15601,10 @@ msgstr "執行中"
 msgid "Running {routine}…"
 msgstr "正在執行 {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "正在執行命令"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "正在執行…"
@@ -16086,6 +16094,10 @@ msgstr "搜尋保管庫"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "搜尋：{0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "正在搜尋網頁"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx
