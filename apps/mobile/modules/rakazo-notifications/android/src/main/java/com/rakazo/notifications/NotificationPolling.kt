@@ -191,6 +191,9 @@ internal fun alerts(run: RunRecord, settings: NotificationSettings): Boolean = r
   else -> settings.messages
 }
 
+/** 알림 하나가 알리는 일. 같은 작업도 묻고 나서 끝나면 다른 일이다. */
+internal val RunRecord.notice get() = "$runId:$status"
+
 internal fun needsUser(run: RunRecord): Boolean =
   run.status == "failed" || run.status == "waiting_input" || run.status == "waiting_takeover"
 

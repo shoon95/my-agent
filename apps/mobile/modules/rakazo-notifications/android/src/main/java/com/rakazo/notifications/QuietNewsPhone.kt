@@ -57,8 +57,10 @@ internal class AndroidQuietPhone(private val context: Context) : QuietPhone {
     return runs(storage.endpoint, storage.token, spaceId, storage.headers, filter)
   }
 
-  override fun shows(runId: String) =
-    shown { it.getString(RakazoNotificationService.EXTRA_RUN_ID) == runId }.isNotEmpty()
+  override fun shows(run: RunRecord) = shown {
+    it.getString(RakazoNotificationService.EXTRA_RUN_ID) == run.runId ||
+      it.getString(RakazoNotificationService.EXTRA_NOTICE) == run.notice
+  }.isNotEmpty()
 
   override fun clearSummary() = shown { it.getBoolean(SUMMARY) }.forEach { manager.cancel(it.id) }
 

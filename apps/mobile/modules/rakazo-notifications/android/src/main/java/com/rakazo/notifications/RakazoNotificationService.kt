@@ -170,9 +170,9 @@ class RakazoNotificationService : Service() {
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
             HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
             if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
-              .filter { alertedAttention.add("${it.runId}:${it.status}") }
+              .filter { alertedAttention.add(it.notice) }
               .forEach { immediate += it to attentionCopy(copyContext, it) }
-            alertedAttention.retainAll(active.map { "${it.runId}:${it.status}" }.toSet())
+            alertedAttention.retainAll(active.map { it.notice }.toSet())
             quietNews.follow(page.quietHours)
             immediate.forEach { (run, copy) -> post(run, copy, page.quietHours) }
           }
@@ -298,6 +298,7 @@ class RakazoNotificationService : Service() {
       .setContentIntent(openApp(run))
       .addExtras(Bundle().apply {
         if (run.status == "completed") putString(EXTRA_RUN_ID, run.runId)
+        putString(EXTRA_NOTICE, run.notice)
         putString("rakazo.spaceId", run.spaceId)
         putString("rakazo.botId", run.botId)
         putString("rakazo.threadId", run.threadId)
@@ -458,6 +459,7 @@ class RakazoNotificationService : Service() {
     private const val KNOWS_SIDE_CHATS = "knows_side_chats"
     private const val SEEN_RUNS_SPACE_ID = "seen_runs_space_id"
     internal const val EXTRA_RUN_ID = "rakazo.runId"
+    internal const val EXTRA_NOTICE = "rakazo.notice"
     private const val THREAD_NOTIFICATION_IDS = "thread_notification_ids"
     private val sessionGeneration = AtomicLong()
     @Volatile internal var sessionEpoch = 0L

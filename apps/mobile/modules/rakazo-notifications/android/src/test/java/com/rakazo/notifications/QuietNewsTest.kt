@@ -99,6 +99,13 @@ class QuietNewsTest {
     phone.duringAsk = { phone.news.pushed() }
     phone.wakeUp("25T07:01")
     assertEquals(listOf("day"), phone.shown)
+    phone.duringAsk = {}
+
+    // 아침의 푸시가 늦어 다음 밤에 왔다.
+    phone.poll("26T01:00", row("tonight", "26T01:00"))
+    phone.news.pushed()
+    phone.wakeUp("26T07:01")
+    assertEquals(listOf("day", "묶음 1: tonight"), phone.shown)
   }
 
   @Test
@@ -113,6 +120,11 @@ class QuietNewsTest {
     phone.duringAsk = { phone.session++ }
     phone.wakeUp("24T07:01")
     assertEquals(emptyList<String>(), phone.shown)
+    // 앞 계정의 바뀐 방해 금지로 새 계정의 알릴 때를 옮기지도 않는다.
+    phone.poll("25T01:00", row("group", "25T01:00"))
+    phone.hours = QuietHours(23 * 60, 9 * 60, "Asia/Seoul")
+    phone.wakeUp("25T07:01")
+    assertEquals(null, phone.wakeAt)
   }
 
   @Test
@@ -156,10 +168,14 @@ class QuietNewsTest {
   @Test
   fun `밤의 답을 다른 기기에서 읽은 대화에 새 답이 와서 떴으면 또 알리지 않는다`() {
     val phone = Phone(night)
-    phone.poll("23T01:00", row("night", "23T01:00", chat = "one"), row("left", "23T01:00"))
+    phone.poll("22T22:50", row("left", "22T22:50", status = "waiting_input"))
+    phone.poll("23T01:00", *listOf("one", "two").map { row("night-$it", "23T01:00", chat = it) }.toTypedArray())
+    // 초저녁의 질문은 떠 있지만, 그 작업이 밤에 끝난 것은 아직 알리지 않았다.
+    phone.poll("23T01:10", row("left", "23T01:10"))
     phone.poll("23T07:00", row("morning", "23T07:00", chat = "one"))
+    phone.poll("23T07:00", row("question", "23T07:00", status = "waiting_input", chat = "two"))
     phone.wakeUp("23T07:01")
-    assertEquals(listOf("morning", "묶음 1: left"), phone.shown)
+    assertEquals(listOf("left", "morning", "question", "묶음 1: left"), phone.shown)
   }
 
   @Test
@@ -291,6 +307,7 @@ class QuietNewsTest {
     val server = mutableMapOf<String, Map<String, Any>>()
     val shown = mutableListOf<String>()
     val pushes = mutableSetOf<String>()
+    private val notices = mutableSetOf<String>()
     var wakeAt: Long? = null
     var offline = false
     var duringAsk = {}
@@ -308,7 +325,7 @@ class QuietNewsTest {
       set(value) { saved = value.json() }
     override val pendingEnd get() = wakeAt
     override fun wake(end: Long) { wakeAt = end }
-    override fun shows(runId: String) = runId in pushes || runId in shown
+    override fun shows(run: RunRecord) = run.runId in pushes || run.notice in notices
     override fun showSummary(unread: List<RunRecord>) {
       check(Thread.holdsLock(sessionLock)) { "로그아웃과 겹친다" }
       shown += "묶음 ${unread.size}: ${unread.first().threadId}"
@@ -336,7 +353,12 @@ class QuietNewsTest {
       now = time
       rows.forEach { server[it["threadId"] as String] = it }
       val page = runs("space", "recent")
-      val post = { run: RunRecord -> if (!news.hold(run, page.quietHours)) shown += run.runId }
+      val post = { run: RunRecord ->
+        if (!news.hold(run, page.quietHours)) {
+          shown += run.runId
+          notices += run.notice
+        }
+      }
       val replies = completions.prepare(page.runs, true, settings, { false }, post)
       news.follow(page.quietHours)
       runs("space", "active").runs.filter { alerted.add(it.runId) }.forEach(post)
