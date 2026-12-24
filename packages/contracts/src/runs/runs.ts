@@ -171,6 +171,8 @@ const RunActivityRowSchema = z.object({
   updatedAt: z.string(),
   /** The caller has something unread in this chat. Older servers omit it. */
   unread: z.boolean().optional(),
+  /** 이 작업의 마지막 답이나 질문까지 읽었는지. 그런 글이 없거나 옛 서버면 보내지 않는다. */
+  read: z.boolean().optional(),
 });
 export type RunActivityRow = z.infer<typeof RunActivityRowSchema>;
 

@@ -217,14 +217,31 @@ class NotificationPollingTest {
     val reply = run("reply")
     assertEquals(listOf(reply), completions.page(listOf(reply)))
     // 답을 읽어 오기 전에 웹에서 읽었다.
-    val read = listed("runId" to "reply", "unread" to false)
+    val read = listed("runId" to "reply", "unread" to true, "read" to true)
     assertTrue(completions.page(listOf(read)).isEmpty())
     assertTrue("reply" in seen)
     assertEquals(1, completions.page(listOf(listed("runId" to "old"))).size)
-    // 봇이 묻거나 실패한 것은 대화를 읽었어도 알린다.
-    for (status in listOf("failed", "waiting_input", "waiting_takeover")) {
-      assertTrue(alerts(read.copy(status = status), NotificationSettings()))
-    }
+    assertTrue(alerts(read.copy(status = "failed"), NotificationSettings()))
+  }
+
+  @Test
+  fun `질문은 하나씩 한 번 알리고, 같은 작업이 또 물으면 다시 알린다`() {
+    val questions = PollQuestions()
+    val settings = NotificationSettings()
+    fun ask(message: String, vararg fields: Pair<String, Any?>) =
+      listed("status" to "waiting_input", "waitingMessageId" to message, *fields)
+    // 앱을 켰을 때 이미 읽고 미뤄 둔 질문은 조용하다. 그 뒤 웹 화면이 읽은 새 질문은 알린다.
+    val left = ask("left", "runId" to "other", "read" to true)
+    assertEquals(listOf(ask("first")), questions.fresh(listOf(left, ask("first")), settings))
+    assertTrue(questions.fresh(listOf(left, ask("first")), settings).isEmpty())
+    val second = ask("second", "read" to true)
+    assertEquals(listOf(second), questions.fresh(listOf(left, second), settings))
+    assertTrue(questions.fresh(listOf(left, second), settings).isEmpty())
+    val off = NotificationSettings(needsAttention = false)
+    assertTrue(questions.fresh(listOf(ask("third")), off).isEmpty())
+    assertTrue(questions.fresh(listOf(ask("third", "notificationsEnabled" to false)), settings).isEmpty())
+    questions.reset()
+    assertEquals(listOf(ask("first")), questions.fresh(listOf(ask("first")), settings))
   }
 
   @Test

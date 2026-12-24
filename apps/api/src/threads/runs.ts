@@ -147,7 +147,10 @@ export async function listSpaceRuns(
       thread: {
         select: {
           externalConversationId: true,
-          reads: { where: { userId: actor.userId }, select: { lastReadSeq: true, unread: true } },
+          reads: {
+            where: { userId: actor.userId },
+            select: { lastReadSeq: true, unread: true, snoozedUntil: true },
+          },
           groupId: true,
           group: { select: { name: true } },
           sideChatOfMessageId: true,
@@ -176,6 +179,20 @@ export async function listSpaceRuns(
     const read = row.thread.reads[0];
     return card && (evenIfRead(row) || (read && card.seq > read.lastReadSeq));
   });
+  const replies = await prisma.message.groupBy({
+    by: ["runId"],
+    where: { runId: { in: filter === "recent" ? rows.map((row) => row.id) : [] }, role: "bot" },
+    _max: { seq: true },
+  });
+  const lastSeq = new Map(replies.map((reply) => [reply.runId, reply._max.seq]));
+  const now = new Date();
+  const isRead = (row: (typeof rows)[number]) => {
+    const seq = cards.get(row.id)?.seq ?? lastSeq.get(row.id);
+    return seq == null ? undefined : (row.thread.reads[0]?.lastReadSeq ?? -1) >= seq;
+  };
+  // 미룬 대화의 새 답은 서버 푸시처럼 알리지 않는다. 묻거나 실패한 것은 알린다.
+  const isSnoozed = (row: (typeof rows)[number]) =>
+    row.status === "completed" && (row.thread.reads[0]?.snoozedUntil ?? now) > now;
   return actionable.map((row) => ({
     waitingMessageId: cards.get(row.id)?.id,
     runId: row.id,
@@ -195,6 +212,7 @@ export async function listSpaceRuns(
     // 보관한 동안 목록에서 빠져 폰이 잊은 답이다. 되살려 다시 나타나도 새 답으로 알리지 않는다.
     notificationsEnabled:
       !(row.completedAt && row.bot.restoredAt && row.completedAt <= row.bot.restoredAt) &&
+      !isSnoozed(row) &&
       activityNotificationsEnabled(row.thread.groupId, row.bot.notifyOnFinish),
     ...activityPreview({
       trigger: row.trigger,
@@ -206,6 +224,7 @@ export async function listSpaceRuns(
       : row.updatedAt
     ).toISOString(),
     unread: unreadFor(row.thread),
+    read: isRead(row),
   }));
 }
 

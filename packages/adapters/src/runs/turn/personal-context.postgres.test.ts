@@ -12,6 +12,7 @@ import {
   bootstrapUserSpace,
   commitBotUpdate,
   createDb,
+  createThreadMessage,
   createWorkspaceCalendarEntry,
   runAsTenant,
 } from "@rakazo/db";
@@ -709,6 +710,11 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     // A lease renewed while it works, as every few seconds.
     await same("works", () => set(first, "running"));
     await changes("waits for an answer", () => set(first, "waiting_input"));
+    await changes("is answered and asks again between two looks", async () => {
+      const { threadId, botId } = await system.run.findUniqueOrThrow({ where: { id: first } });
+      const blocks = [{ kind: "ask" as const, text: "And this?", status: "pending" as const }];
+      await createThreadMessage(system, { threadId, role: "bot", botId, runId: first, blocks });
+    });
     await changes("the other one ends", () => set(second, "failed"));
     await changes("asks for the computer", () => set(first, "waiting_takeover"));
     await changes("ends", () => set(first, "completed"));

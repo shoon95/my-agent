@@ -150,9 +150,12 @@ export async function readCore(
   const time = (ms: number) => `to_timestamp(${ms}/1000.0) at time zone 'UTC'`;
   const events = (which: string) =>
     `coalesce((select json_agg(to_jsonb(e)-'pressing' order by e.at,e.id) from events e where ${which}),'[]')`;
-  // 도는 일들과 마지막에 끝난 일로 만든다. 임대를 늘리는 것처럼 상태가 그대로인 변화에는 같다. 폰의 목록이 빼는
-  // 일(도우미, 임시 대화)도 넣는다. 폰은 한 번 더 확인할 뿐이지만, 빠뜨리면 알리지 못한다.
-  const mark = `(select md5(string_agg(r.id||case when r.status in ('queued','leased','running') then '' else r.status end,',' order by r.id))::uuid
+  // 도는 일들과 마지막에 끝난 일로 만든다. 임대를 늘리는 것처럼 상태가 그대로인 변화에는 같다. 기다리는 일은 답을
+  // 받고 또 물을 수 있어 마지막 글의 차례도 넣는다. 폰의 목록이 빼는 일(도우미, 임시 대화)도 넣는다. 폰은 한 번 더
+  // 확인할 뿐이지만, 빠뜨리면 알리지 못한다.
+  const mark = `(select md5(string_agg(r.id||case when r.status in ('queued','leased','running') then ''
+ when r.status in ('completed','failed') then r.status
+ else concat(r.status,(select max(m.seq) from messages m where m."runId"=r.id)) end,',' order by r.id))::uuid
  from runs r join private p on p.id=r."spaceId" where r.status in ('queued','leased','running','waiting_input','waiting_takeover')
  or r.id=(select f.id from runs f join private p on p.id=f."spaceId" where f.status in ('completed','failed')
  order by f."completedAt" desc nulls last,f.id limit 1))`;

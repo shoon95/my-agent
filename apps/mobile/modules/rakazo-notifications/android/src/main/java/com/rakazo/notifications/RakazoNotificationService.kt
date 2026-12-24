@@ -63,7 +63,7 @@ class RakazoNotificationService : Service() {
   private var drawLive: (() -> Unit)? = null
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
-  private val alertedAttention = mutableSetOf<String>()
+  private val questions = PollQuestions()
   private var historySpaceId: String? = null
   private val tokenCache = PollTokenCache()
   private val historyWrites = PollHistoryWrites()
@@ -170,10 +170,7 @@ class RakazoNotificationService : Service() {
             persistCompleted(seeded && !metSideChats)
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
             HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
-            if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
-              .filter { alertedAttention.add(it.notice) }
-              .forEach { immediate += it to attentionCopy(copyContext, it) }
-            alertedAttention.retainAll(active.map { it.notice }.toSet())
+            questions.fresh(waiting, settings).forEach { immediate += it to attentionCopy(copyContext, it) }
             quietNews.follow(page.quietHours)
             immediate.forEach { (run, copy) -> post(run, copy, page.quietHours) }
           }
@@ -268,7 +265,7 @@ class RakazoNotificationService : Service() {
       val state = getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE)
       if (historySpaceId != spaceId) {
         knownCompleted.clear()
-        alertedAttention.clear()
+        questions.reset()
         historyWrites.reset()
         if (state.getString(SEEN_RUNS_SPACE_ID, null) == spaceId) {
           knownCompleted += state.getStringSet(SEEN_RUNS, emptySet()).orEmpty()
