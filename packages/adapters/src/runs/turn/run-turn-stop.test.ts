@@ -85,6 +85,24 @@ async function context(row: { status: string }, signalled = true) {
   return { ctx, findUnique, signal };
 }
 
+it("stores no thinking once the model holds health records", async () => {
+  const { ctx } = await context({ status: "running" });
+  ctx.scripted = false;
+  async function* runtime(): AsyncIterable<AgentRuntimeEvent> {
+    yield { type: "thinking_delta", text: "Let me look." };
+    yield { type: "thinking", active: false };
+    ctx.state.readHealth = true;
+    yield { type: "thinking", active: true };
+    yield { type: "thinking_delta", text: "They walked 48271 steps." };
+    yield { type: "thinking", active: false };
+    yield { type: "done" };
+  }
+  await consumeRunEvents(ctx, runtime());
+  const stored = JSON.stringify(vi.mocked(ctx.deps.events.append).mock.calls);
+  expect(stored).toContain("Let me look.");
+  expect(stored).not.toContain("48271");
+});
+
 /** A call that streams nothing until it finishes, or until the run's signal aborts it. */
 function quietCall(ctx: RunContext, ms: number) {
   return new Promise<"finished" | "aborted">((resolve) => {

@@ -1,15 +1,19 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { SpanAttributes, TelemetryContext, TelemetrySpan } from "@earendil-works/pi-telemetry";
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
+import { READ_PHONE_HEALTH } from "../../../personal-health/personal-health.tool-definition.js";
 
 const current = new AsyncLocalStorage<{ span: TelemetryContext; omitContent: boolean }>();
-// A one-time position can recur in later model prompts, answers and tool arguments.
+// A one-time position or health record can recur in later model prompts, answers and tool arguments.
 export function omitRunContent(request: {
   omitContent?: boolean;
   tools?: readonly { name: string }[];
 }) {
   return Boolean(
-    request.omitContent || request.tools?.some((tool) => tool.name === "get_current_location"),
+    request.omitContent ||
+      request.tools?.some(
+        ({ name }) => name === "get_current_location" || name === READ_PHONE_HEALTH,
+      ),
   );
 }
 

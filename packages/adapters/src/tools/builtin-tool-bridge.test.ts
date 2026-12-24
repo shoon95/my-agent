@@ -317,7 +317,7 @@ it("keeps device tools out of other chats and defers their schemas", () => {
     semanticMemoryEnabled: false,
     messagingChannelRun: false,
   };
-  const deviceApps = ["notes", "messages", "contacts", "mail", "location", "clock"];
+  const deviceApps = ["notes", "messages", "contacts", "mail", "location", "clock", "health"];
   const eligible = partitionTools(selectBuiltinToolsForRun({ ...options, deviceApps }));
   for (const followUpFromUser of [true, false]) {
     const queued = selectBuiltinToolsForRun({
@@ -338,6 +338,7 @@ it("keeps device tools out of other chats and defers their schemas", () => {
       "search_contacts",
       "draft_mac_mail",
       "get_current_location",
+      "read_phone_health",
       "set_phone_alarm",
     ]),
   );
@@ -346,7 +347,7 @@ it("keeps device tools out of other chats and defers their schemas", () => {
     const tools = selectBuiltinToolsForRun({ ...options, groupId, deviceApps: apps });
     expect(tools.some((t) => names.includes(t.name))).toBe(false);
   }
-  const phone = selectBuiltinToolsForRun({ ...options, deviceApps: ["clock", "health"] });
+  const phone = selectBuiltinToolsForRun({ ...options, deviceApps: ["clock", "unknown"] });
   expect(phone.map((t) => t.name).filter((name) => names.includes(name))).toEqual([
     "set_phone_alarm",
     "start_phone_timer",
@@ -356,6 +357,10 @@ it("keeps device tools out of other chats and defers their schemas", () => {
   const phoneData = selectBuiltinToolsForRun({ ...options, deviceApps: place });
   const offered = phoneData.filter((t) => names.includes(t.name));
   expect(offered.map((t) => t.name).sort()).toEqual(["get_current_location", "search_contacts"]);
+  const health = selectBuiltinToolsForRun({ ...options, deviceApps: ["health"] });
+  expect(health.map((t) => t.name).filter((name) => names.includes(name))).toEqual([
+    "read_phone_health",
+  ]);
   // The same tools answer from either device.
   for (const { description } of offered) expect(description).toMatch(/phone or Mac/);
 });
