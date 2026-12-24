@@ -77,6 +77,8 @@ import {
   latestArrivalMessage,
   latestThreadRowKey,
 } from "../../lib/thread/scroll/thread-scroll";
+import type { KeptComments } from "../../lib/thread/send/returned-text";
+import { useKeptComments } from "../../lib/thread/send/returned-text";
 import {
   useIncomingShareImport,
   useThreadAttachments,
@@ -132,20 +134,27 @@ function isActiveStatus(status: string | undefined): boolean {
 
 const noAgentSkills: AgentSkillCatalogEntry[] = [];
 
-/** 끝난 임시 대화는 대화 화면을 통째로 내린다. 나눈 말과 그 말을 든 상태가 함께 사라진다. */
-export function Thread(props: { sessionEpoch: number; userId: string }) {
+type ThreadProps = { sessionEpoch: number; userId: string };
+
+/**
+ * 끝난 임시 대화는 대화 화면을 통째로 내린다. 나눈 말과 그 말을 든 상태가 함께 사라지고, 사람이 쓴
+ * 댓글만 여기 남아 끝난 화면이 돌려준다.
+ */
+export function Thread(props: ThreadProps) {
   const { t } = useLingui();
   const { sideThreadId } = useLocalSearchParams<{ sideThreadId?: string }>();
   const end = useSideChatEnd(sideThreadId);
-  if (!sideThreadId || !end) return <OpenThread {...props} />;
-  return <EndedSideChat id={sideThreadId} userId={props.userId} unknownTitle={t`Side chat`} />;
+  const comments = useRef<readonly string[]>([]);
+  if (!sideThreadId || !end) return <OpenThread {...props} comments={comments} />;
+  const shown = { id: sideThreadId, userId: props.userId, comments };
+  return <EndedSideChat {...shown} unknownTitle={t`Side chat`} />;
 }
 
 /**
  * The chat screen. Hook order is effect order: the snapshot, scroll, sync and send hooks run their
  * effects at the positions the screen ran them before they were split out.
  */
-function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: string }) {
+function OpenThread({ sessionEpoch, userId, comments }: ThreadProps & { comments: KeptComments }) {
   useChatOnScreen();
   const tokens = mobileTokens();
   const styles = useThemedStyles(createThreadHeaderStyles);
@@ -535,6 +544,7 @@ function OpenThread({ sessionEpoch, userId }: { sessionEpoch: number; userId: st
     shownThreadIdRef,
   });
   const { replyTarget, replyToMessage, replyQuotes, quoteTarget, setQuoteTarget } = composer;
+  useKeptComments(comments, replyQuotes);
   // A reply tapped on one of this chat's pages, full screen, lands in the composer unsent.
   useFocusEffect(composer.receivePageReply);
   useIncomingShareImport({

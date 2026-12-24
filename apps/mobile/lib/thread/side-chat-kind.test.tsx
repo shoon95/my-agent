@@ -14,7 +14,7 @@ import {
 } from "../composer/composer-draft";
 import { dismissThreadNotifications } from "../notifications/live-notifications";
 import { outboxDisk } from "./send/outbox-disk";
-import { useReturnedText } from "./send/returned-text";
+import { useKeptComments, useReturnedText } from "./send/returned-text";
 import {
   clearUnsentSends,
   configureUnsentSends,
@@ -120,15 +120,16 @@ describe("보내는 글", () => {
   let answer = deferred<unknown>();
   let returned: string | undefined;
   let session = SESSION;
+  const kept = { current: [] as readonly string[] };
   const asked: string[] = [];
   /** 끝난 화면. 돌려받은 글만 본다. */
   function Ended() {
-    returned = useReturnedText(id, scope());
+    returned = useReturnedText(id, scope(), kept);
     useForgetSideChatEnd(id);
     return null;
   }
   /** `head`: 대화가 있는지 물었을 때의 오류. 404로 거절된 글은 다른 까닭일 수도 있다. */
-  function setUp(status?: number, head?: string) {
+  function setUp(status?: number, head?: string, quotes: { comment?: string }[] = []) {
     notDelivered.mockClear();
     answer.resolve({ seq: 1 });
     answer = deferred();
@@ -155,11 +156,15 @@ describe("보내는 글", () => {
     restoreUnsentSends();
     let feedback!: ReturnType<typeof useThreadFeedback>;
     let nonce = 0;
+    function Open() {
+      useKeptComments(kept, quotes);
+      return null;
+    }
     // 같은 대화를 연 화면이 둘일 수 있다.
     function Probe() {
       feedback = useThreadFeedback(id, () => `nonce-${id}-${++nonce}`);
       end = useSideChatEnd(id);
-      return end ? [1, 2].map((key) => createElement(Ended, { key })) : null;
+      return end ? [1, 2].map((key) => createElement(Ended, { key })) : createElement(Open);
     }
     act(() => root?.unmount());
     root = createRoot(document.createElement("div"));
@@ -282,6 +287,19 @@ describe("보내는 글", () => {
     expect([returned, hasUnsentSends()]).toEqual(["첫째", true]);
     await act(async () => answer.reject({ status: 404, code: "NOT_FOUND" }));
     expect([returned, hasUnsentSends()]).toEqual(["첫째\n\n둘째", false]);
+  });
+
+  it("보낼 준비만 한 인용의 댓글은 보낸 글 뒤, 쓰던 글 앞에 한 번만 돌려준다", async () => {
+    noteSideChat({ id, temporaryUntil: UNTIL });
+    const quotes = [{ comment: " 댓글 " }, {}, { comment: "다른 댓글" }];
+    const send = setUp(undefined, "NOT_FOUND", quotes);
+    writeComposerDraft(scope(), "쓰던 말", []);
+    await send();
+    act(() => endSideChat(id));
+    expect(returned).toBe("댓글\n\n다른 댓글\n\n쓰던 말");
+    await act(async () => answer.reject({ status: 404, code: "NOT_FOUND" }));
+    expect(returned).toBe("보낸 말\n\n댓글\n\n다른 댓글\n\n쓰던 말");
+    expect(filesWith("댓글")).toBe(0);
   });
 });
 
