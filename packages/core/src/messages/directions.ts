@@ -1,5 +1,4 @@
 import type { Directions, MessageBlock } from "@rakazo/contracts";
-import { normalizedHttpUrl } from "../primitives/egress.js";
 
 /** 괄호와 따옴표까지 바꾼다. 그냥 두면 마크다운 링크가 주소 가운데서 끊긴다. */
 const encoded = (value: string) =>
@@ -22,7 +21,13 @@ export function webMapUrl(place: string): string {
 /** 장소에 화상 회의 주소를 적었으면 뒤에 붙은 말을 뺀 그 주소. 주소로 읽을 수 없으면 null이다. */
 export function placeWebLink(place: string): string | null {
   const link = /^https?:\/\/\S+/i.exec(place)?.[0];
-  return link && normalizedHttpUrl(link) ? link : null;
+  if (!link) return null;
+  try {
+    new URL(link);
+    return link;
+  } catch {
+    return null;
+  }
 }
 
 /**
