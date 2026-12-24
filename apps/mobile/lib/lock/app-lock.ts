@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { bestEffort } from "@rakazo/logging/best-effort";
-import { requireOptionalNativeModule } from "expo-modules-core";
+import { Platform, requireOptionalNativeModule } from "expo-modules-core";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { homeWidget } from "../native/home-widget";
@@ -11,7 +11,10 @@ import { isClosed, LOCK_DELAYS, nextLock } from "./lock-state";
 
 type ScreenCover = {
   supported: boolean;
-  /** 켜면 최근 앱 화면에서 내용을 가리고, 앱을 떠날 때마다 스스로 `cover`한다. */
+  /**
+   * 켜면 최근 앱 화면에서 내용을 가리고, 앱을 떠날 때마다 스스로 `cover`한다. 켤 때 이미 앱을 떠나
+   * 있으면 그때 떠난 것으로 센다.
+   */
   setEnabled(enabled: boolean): Promise<void>;
   /** `uncover`할 때까지 `ABOVE_LOCK` 표시가 없는 화면과 창을 모두 숨긴다. */
   cover(): Promise<void>;
@@ -36,12 +39,15 @@ let attempt = 0;
 const listeners = new Set<() => void>();
 
 function dispatch(event: LockEvent) {
-  show(nextLock(lock, event));
+  const next = nextLock(lock, event);
+  // 열린 채 시간만 바꿨으면 걷지 않는다. 걷으면 바꾸는 사이에 앱을 떠난 때가 지워진다.
+  const onlyDelay = event.type === "set" && lock.state === "open" && next.state === "open";
+  show(next, !isClosed(next) && !onlyDelay);
 }
 
-function show(next: AppLock) {
+function show(next: AppLock, uncover = !isClosed(next)) {
   lock = next;
-  if (!isClosed(next)) cover?.uncover();
+  if (uncover) cover?.uncover();
   setAppLocked(isClosed(next));
   for (const listener of listeners) listener();
 }
@@ -95,15 +101,17 @@ export function loadAppLock(): Promise<void> {
 async function authenticate(): Promise<AuthResult> {
   try {
     const { authenticateAsync, cancelAuthenticate } = await import("expo-local-authentication");
-    // 앱을 떠나 답을 받지 못한 인증이 남아 있으면 새 인증이 거절된다.
-    await cancelAuthenticate();
+    // 앱을 떠나 답을 받지 못한 인증이 남아 있으면 새 인증이 거절된다. 아이폰은 스스로 거둔다.
+    if (Platform.OS === "android") await cancelAuthenticate();
     const result = await authenticateAsync({
       promptMessage: t`Confirm it's you`,
+      cancelLabel: t`Cancel`,
       requireConfirmation: false,
     });
     if (result.success) return "ok";
     switch (result.error) {
       case "not_enrolled":
+      case "passcode_not_set":
         return "noScreenLock";
       case "user_cancel":
       case "system_cancel":
@@ -135,24 +143,34 @@ export async function setAppLock(choice: LockChoice): Promise<AuthResult> {
     const result = await authenticate();
     if (result !== "ok" && !(result === "noScreenLock" && choice === "off")) return result;
   }
-  if (choice === "off") await SecureStore.deleteItemAsync(APP_LOCK_KEY);
-  else {
-    // 새로 켤 때는 잠금부터 켠 것으로 보고 홈 화면 위젯을 지운다. 저장하는 사이 앱을 나가도 위젯이
-    // 일정 제목을 다시 보이지 않는다. 이미 켜져 있으면 저장할 때까지 앞의 시간으로 잠근다.
-    const wasOff = lock.state === "off";
-    if (wasOff) dispatch({ type: "set", choice });
-    try {
-      if (wasOff) await homeWidget?.clear();
-      await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
-    } catch (error) {
-      if (wasOff) dispatch({ type: "set", choice: "off" });
-      throw error;
-    }
+  if (choice === "off") {
+    await SecureStore.deleteItemAsync(APP_LOCK_KEY);
+    await turnOff();
+    await showNotificationContent();
+    return "ok";
   }
-  await cover?.setEnabled(choice !== "off");
-  dispatch({ type: "set", choice });
-  if (choice === "off") await showNotificationContent();
+  // 새로 켤 때는 잠금부터 켜고 홈 화면 위젯을 지운다. 저장하는 사이 앱을 나가도 가려지고, 위젯이 일정
+  // 제목을 다시 보이지 않는다. 이미 켜져 있으면 저장할 때까지 앞의 시간으로 잠근다.
+  const wasOff = lock.state === "off";
+  if (wasOff) {
+    // `uncover`를 먼저 부른다. 거꾸로면 가리기를 켜는 사이에 앱을 떠난 때가 지워진다.
+    dispatch({ type: "set", choice });
+    await cover?.setEnabled(true);
+  }
+  try {
+    if (wasOff) await homeWidget?.clear();
+    await SecureStore.setItemAsync(APP_LOCK_KEY, choice);
+  } catch (error) {
+    if (wasOff) await turnOff();
+    throw error;
+  }
+  if (!wasOff) dispatch({ type: "set", choice });
   return "ok";
+}
+
+async function turnOff() {
+  await cover?.setEnabled(false);
+  dispatch({ type: "set", choice: "off" });
 }
 
 /**

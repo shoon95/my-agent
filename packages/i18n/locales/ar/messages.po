@@ -13199,6 +13199,10 @@ msgstr "جارٍ فتح التسجيل…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "يُفتح التطبيق ببصمة إصبعك أو وجهك أو قفل الشاشة، ويُخفى محتواه في قائمة التطبيقات الأخيرة. ينطبق هذا على هذا الهاتف فقط."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "يُفتح التطبيق ببصمة إصبعك أو وجهك أو قفل الشاشة، ويُخفى محتواه في قائمة التطبيقات الأخيرة. ينطبق هذا على هذا الهاتف فقط. تظل الإشعارات تعرض نص الرسائل."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "يفتح مربع حوار الطباعة في متصفحك. اختر «حفظ بتنسيق PDF» وجهةً للطباعة."

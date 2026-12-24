@@ -281,6 +281,7 @@ def analyze(job, token, status):
             "note": {"type": "string"},
             "importantMail": {"type": "integer"},
             "replyMails": {"type": "array", "items": {"type": "integer"}},
+            "waitingMails": {"type": "array", "items": {"type": "integer"}},
             "later": {"type": "string"},
             "minutes": {"type": "integer"},
             **{

@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { createAudioPlayer } from "expo-audio";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppState, Modal, StyleSheet, Text, Vibration, View } from "react-native";
+import { AppState, StyleSheet, Text, Vibration, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { useCallSession } from "../../lib/calls/call-session";
 import {
@@ -14,6 +14,7 @@ import { ABOVE_LOCK } from "../../lib/lock/lock-state";
 import { useMobileTokens } from "../../lib/native/native";
 import { activateVoiceAudio } from "../../lib/voice/voice";
 import { BotAvatar } from "../bots/bot-avatar";
+import { CallWindow } from "../lock/above-lock";
 import { NativeActionButton } from "../native/native-action-button";
 
 export function IncomingCall() {
@@ -68,12 +69,7 @@ export function IncomingCall() {
     }
   };
   return (
-    <Modal
-      visible
-      presentationStyle="fullScreen"
-      // Back must not reject the call; only Decline does.
-      onRequestClose={() => {}}
-    >
+    <CallWindow>
       <View
         nativeID={ABOVE_LOCK}
         style={[styles.screen, { backgroundColor: tokens.background }]}
@@ -107,7 +103,7 @@ export function IncomingCall() {
           />
         </View>
       </View>
-    </Modal>
+    </CallWindow>
   );
 }
 const styles = StyleSheet.create({

@@ -224,7 +224,7 @@ test("a job keeps none of the core's text, and is handed over with what is there
   planAction(db, { action: "prepare", text: "여행 준비" });
   db.write("INSERT INTO followups VALUES('f','확인할 일',1,0)");
   assert.equal(runPlanner(db, false), true);
-  db.enqueue("home", "brief", JSON.stringify({ reason: "morning" }));
+  db.enqueue("home", "brief", JSON.stringify({ reason: "mail" }));
   db.chat("home", "오늘 뭐 했지?");
   const stored = JSON.stringify(db.all("SELECT * FROM jobs"));
   assert.match(stored, /여행 준비.*확인할 일/);
@@ -293,6 +293,22 @@ test("a job goes without the core's text when it cannot be read, and not at all 
   db.enqueue("home", "news", "야구");
   const news = db.claim("server")!;
   assert.equal(await withCore(db, news, () => assert.fail()), news);
+  for (const reason of ["mail", "morning"]) {
+    const brief = {
+      ...news,
+      kind: "brief",
+      request: JSON.stringify({ reason }),
+    };
+    assert.equal(await withCore(db, brief, () => assert.fail()), brief);
+  }
+  // 초안의 자료에서는 본체의 글만 바꾸고 나머지는 그대로 둔다.
+  const request = JSON.stringify({
+    topic: "여행",
+    context: { updates: ["항공권"] },
+  });
+  const draft = { ...news, kind: "prepare", request };
+  const written = await withCore(db, draft, async () => null);
+  assert.deepEqual(JSON.parse(written!.request).context.updates, ["항공권"]);
 });
 
 test("sealed or not, text is named and cut the same way", async (t) => {

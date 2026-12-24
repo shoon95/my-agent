@@ -13199,6 +13199,10 @@ msgstr "Otwieranie nagrania…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "Otwiera się za pomocą odcisku palca, twarzy lub blokady ekranu i ukrywa aplikację na liście ostatnich aplikacji. Dotyczy tylko tego telefonu."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Otwiera się za pomocą odcisku palca, twarzy lub blokady ekranu i ukrywa aplikację na liście ostatnich aplikacji. Dotyczy tylko tego telefonu. Powiadomienia nadal pokazują treść wiadomości."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Otwiera okno drukowania przeglądarki. Jako drukarkę wybierz Zapisz jako PDF."
