@@ -121,13 +121,16 @@ class HealthDaysTest {
   }
 
   @Test
-  fun `looks for the first night from the day before, but never more than 30 days back`() {
+  fun `looks for the first night from the day before, however many days it reads`() {
     val firstNightFrom = { count: Int ->
       val store = Phone(stepsAllowed = false)
       readDays(count, at("2026-12-24T06:00:00Z"), seoul, store)
       store.asked.single().start
     }
     assertEquals(at("2026-12-22T15:00:00Z"), firstNightFrom(1))
-    assertEquals(at("2026-11-24T06:00:00Z"), firstNightFrom(30))
+    assertEquals(at("2026-11-23T15:00:00Z"), firstNightFrom(30))
+    // Asked late in the evening, the first day still has its night.
+    val night = sleep("2026-11-24T14:00:00Z", "2026-11-24T22:00:00Z")
+    assertEquals(480L, Phone(listOf(night)).sleepMinutes(30, "2026-12-24T14:45:00Z")["2026-11-25"])
   }
 }

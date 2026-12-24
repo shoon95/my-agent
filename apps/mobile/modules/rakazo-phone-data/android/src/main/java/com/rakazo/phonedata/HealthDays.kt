@@ -25,8 +25,9 @@ internal interface HealthStore {
 internal fun readDays(count: Int, now: Instant, zone: ZoneId, store: HealthStore): List<Map<String, Any?>> {
   val today = now.atZone(zone).toLocalDate()
   val days = List(count) { today.minusDays(count - 1L - it) }
-  // The first night began the day before. Android refuses to go back more than 30 days.
-  val firstNight = maxOf(days.first().minusDays(1).startIn(zone), now.minus(Duration.ofDays(30)))
+  // The first night began the day before. Android itself leaves out what is older than 30 days
+  // before the owner first allowed it.
+  val firstNight = days.first().minusDays(1).startIn(zone)
   val sleeps = if (store.sleepAllowed) joinOverlaps(store.sleeps(Span(firstNight, now))) else emptyList()
   val byWakeDay = sleeps.groupBy { it.end.atZone(zone).toLocalDate() }
   return days.map { day ->
