@@ -153,6 +153,8 @@ it("하겠다고 한 일은 남았을 때만 한 줄을 보이고, 마지막 것
     expect(host.textContent).toContain("하겠다고 한 일2개, 오늘까지 2개");
     expect(host.textContent).not.toContain("견적서");
     await press("하겠다고 한 일");
+    await show({ summary: "2개, 오늘까지 2개", left, removed: [] });
+    expect(host.textContent).not.toContain("목록에서 뺀 일");
     await press("견적서 보낼게요 끝냈어요");
     await press("시안 보낼게요 할 일에 넣기");
     await show(none);

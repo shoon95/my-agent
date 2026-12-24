@@ -343,6 +343,12 @@ test("today lists what is left, late ones first, and what was taken off is not t
   reopen();
   planAction(state.db, { action: "morning", value: "off" });
   assert.equal(list().summary, "4개, 기한 지남 1개, 오늘까지 1개");
+  // 화면 위의 날짜와 기한은 같은 시간대의 오늘로 본다.
+  storeSetting(state.db, "timezone", "America/New_York");
+  assert.equal(dashboard(state.db).today, "2026-12-23");
+  assert.equal(list().summary, "4개, 기한 지남 1개");
+  storeSetting(state.db, "timezone", "Asia/Seoul");
+  assert.equal(dashboard(state.db).today, "2026-12-24");
   assert.deepEqual(
     list().left.map(({ text, detail }) => [text, detail]),
     [
@@ -379,6 +385,7 @@ test("today lists what is left, late ones first, and what was taken off is not t
   for (const wrong of [
     { id: "x", to: "remove" },
     { id: list().left[0].id, to: "x" },
+    { id: list().left[0].id, to: ["remove"] },
   ])
     assert.throws(
       () => planAction(state.db, { action: "promise", ...wrong }),
@@ -410,6 +417,7 @@ test("one moved to the to-do list leaves today's list and comes back only by han
   const notes = [
     "- 김하나 · 회식 · 기한 미정 〔1〕",
     "- 담당 미정 · 회의 장소 잡기 · 기한 미정 〔2〕",
+    "- 박두리 · 회식 · 기한 미정 〔3〕",
   ];
   db.add("m", "notes", ["## 할 일", ...notes].join("\n"), "notes/m");
   db.saveTask("장소 잡기", "");
@@ -420,10 +428,12 @@ test("one moved to the to-do list leaves today's list and comes back only by han
   ];
   await at("23T08:00");
   storeSetting(db, "wake", "");
-  assert.equal(list().left.length, 4);
-  for (const { id } of list().left) {
+  assert.equal(list().left.length, 5);
+  for (const [n, { id }] of list().left.entries()) {
     const action = { action: "promise", id, to: "task" };
     planAction(db, action);
+    // 글이 같아도 다른 사람이 맡은 일은 남는다.
+    assert.equal(list().left.length, 4 - n);
     // 답을 못 받아 다시 눌러도 할 일은 하나다.
     assert.throws(() => planAction(db, action), /찾지 못했어요/);
   }
@@ -442,6 +452,7 @@ test("one moved to the to-do list leaves today's list and comes back only by han
       ["…" + `${long} · kim@example.com`.slice(-179), ""],
       ["장소 잡기", ""],
       ["회식", ""],
+      ["회식", ""],
     ],
   );
   // 할 일에 넣었다고 모델을 부르지 않는다.
@@ -452,7 +463,7 @@ test("one moved to the to-do list leaves today's list and comes back only by han
     list().left.map(({ text }) => text),
     ["“회의 장소 잡기”"],
   );
-  const meal = list().removed.find(({ text }) => text === "“회식”")!;
+  const meal = list().removed.find(({ detail }) => /김하나/.test(detail))!;
   assert.match(meal.detail, /^회의 · .*회의에서 나온 할 일 · 담당 김하나$/);
   planAction(db, { action: "promise", id: meal.id, to: "restore" });
   assert.deepEqual(

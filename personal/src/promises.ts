@@ -23,8 +23,8 @@ export type Said = Written & { due: string };
 // 메일에서 온 것은 room이, 회의에서 온 것은 mail과 thread가 비어 있다. who는 받는 이나 회의록에 적힌 담당이다.
 export const promiseSchema = [
   "CREATE TABLE IF NOT EXISTS promises(id TEXT PRIMARY KEY,room TEXT REFERENCES rooms(id) ON DELETE CASCADE,mail TEXT,thread TEXT,text TEXT NOT NULL,who TEXT NOT NULL,title TEXT NOT NULL,at INTEGER NOT NULL,due TEXT NOT NULL,told INTEGER)",
-  // 사용자가 목록에서 뺀 때. 약속이 지워지면 함께 지워진다.
-  "CREATE TABLE IF NOT EXISTS promise_removed(promise TEXT PRIMARY KEY REFERENCES promises(id) ON DELETE CASCADE,at INTEGER NOT NULL)",
+  // 사용자가 목록에서 뺀 때. 할 일로 옮겼으면 task가 그 할 일이다. 약속이 지워지면 함께 지워진다.
+  "CREATE TABLE IF NOT EXISTS promise_removed(promise TEXT PRIMARY KEY REFERENCES promises(id) ON DELETE CASCADE,at INTEGER NOT NULL,task TEXT)",
 ];
 type Kept = {
   room?: string;
@@ -133,14 +133,18 @@ function taskTitle({ room, text, who }: Promised) {
 /** 할 일에 없는 약속. 기한이 이른 것부터고, 기한이 없는 것은 끝에 둔다. */
 function notInTasks(db: Store): Promised[] {
   const tasks = db
-    .tasks()
+    .all(
+      "SELECT t.*,x.promise FROM tasks t LEFT JOIN promise_removed x ON x.task=t.id",
+    )
     .map((task) => ({ ...task, words: words(task.title) }));
   const rows: Promised[] = db.all(
     "SELECT p.*,r.kind='upload' uploaded,x.at removed FROM promises p LEFT JOIN rooms r ON r.id=p.room LEFT JOIN promise_removed x ON x.promise=p.id ORDER BY due='',due,p.at",
   );
   return rows.filter((row) => {
     const { text, who, at } = row;
-    return !tasks.some(({ title, words, done, created }) => {
+    return !tasks.some(({ promise, title, words, done, created }) => {
+      // 옮긴 할 일은 그 약속만 가린다. 글이 같아도 다른 사람이 맡았거나 기한이 다를 수 있다.
+      if (promise) return promise === row.id;
       // 전에 끝낸 할 일은 이번 약속과 다른 일이다.
       if (done && created <= at) return false;
       if (title === taskTitle(row)) return true;
@@ -222,7 +226,7 @@ export function promiseList(db: Store, now: number) {
 /** 목록에서 빼거나(remove), 할 일로 옮기거나(task), 뺀 것을 되살린다(restore). */
 export function movePromise(db: Store, id: unknown, to: unknown, now: number) {
   const promise = notInTasks(db).find((row) => row.id === id);
-  if (!promise || !["remove", "task", "restore"].includes(String(to)))
+  if (!promise || !["remove", "task", "restore"].includes(to as string))
     throw new Problem(
       "하겠다고 한 일을 찾지 못했어요. 목록을 다시 열어 주세요.",
     );
@@ -230,10 +234,11 @@ export function movePromise(db: Store, id: unknown, to: unknown, now: number) {
     db.write("DELETE FROM promise_removed WHERE promise=?", promise.id);
     return;
   }
-  if (to === "task") db.addTask(taskTitle(promise), promise.due);
+  const task =
+    to === "task" ? db.addTask(taskTitle(promise), promise.due) : null;
   db.write(
-    "INSERT OR IGNORE INTO promise_removed VALUES(?,?)",
-    ...[promise.id, now],
+    "INSERT OR REPLACE INTO promise_removed VALUES(?,?,?)",
+    ...[promise.id, now, task],
   );
 }
 /** 한 약속은 한 번만 묻는다. */
