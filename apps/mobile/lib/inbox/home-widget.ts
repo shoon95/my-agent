@@ -14,7 +14,10 @@ import { subscribeAppState } from "../platform/app-foreground";
 import { queryClient, rpcQuery } from "../query/query";
 
 type Waiting = RpcOutput<"runs/approvals">["waiting"];
-type Run = Pick<RpcOutput<"runs/list">["runs"][number], "runId" | "botId" | "groupId" | "status">;
+type Run = Pick<
+  RpcOutput<"runs/list">["runs"][number],
+  "runId" | "botId" | "groupId" | "sideThreadId" | "status"
+>;
 type Bot = Pick<
   RpcOutput<"bots/list">[number],
   "id" | "spaceId" | "pinned" | "status" | "threadStatus" | "updatedAt"
@@ -41,7 +44,7 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
     ...cards.flatMap(({ bot, chat }) =>
       chat.kind === "bot" && !chat.sideThreadId ? [bot.id] : [],
     ),
-    ...asked.flatMap((run) => (run.groupId ? [] : [run.botId])),
+    ...asked.flatMap((run) => (run.groupId || run.sideThreadId ? [] : [run.botId])),
   ]);
   const [favorite] = [...bots].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt),
@@ -83,7 +86,12 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
   // 답을 기다리는 동안 로그인이나 공간이 바뀌면 읽기가 스스로 실패해, 늦은 답이 남지 않는다.
   const [approvals, active, bots] = await Promise.all([
     read(queryClient.fetchQuery({ ...rpcQuery("runs/approvals"), staleTime: 0 })),
-    read(queryClient.fetchQuery({ ...rpcQuery("runs/list", { filter: "active" }), staleTime: 0 })),
+    read(
+      queryClient.fetchQuery({
+        ...rpcQuery("runs/list", { filter: "active", sideChats: true }),
+        staleTime: 0,
+      }),
+    ),
     read(queryClient.fetchQuery({ ...rpcQuery("bots/list"), staleTime: 0 })),
   ]);
   // 그사이 앱을 다시 오갔으면 그때의 것이 맞다. 늦게 쓰면 알림 통로가 더한 작업을 지운다.

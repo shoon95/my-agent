@@ -1,10 +1,4 @@
-import type {
-  Actor,
-  RunActivityChatFilter,
-  RunActivityRow,
-  RunStatus,
-  RunTrigger,
-} from "@rakazo/contracts";
+import type { Actor, RpcInput, RunActivityRow, RunStatus, RunTrigger } from "@rakazo/contracts";
 import { MessageBlock } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
@@ -90,13 +84,23 @@ export function activityNotificationsEnabled(
   return groupId !== null || notifyOnFinish;
 }
 
+/** 이 본 대화이거나, 거기서 연 곁가지. 곁가지에는 본 대화를 함께 써도 늘 주인이 있다. */
+const inMainChatOf = (memberUserId: string | null, sideChats = false): Prisma.ThreadWhereInput =>
+  sideChats
+    ? {
+        OR: [
+          { memberUserId, sideChatOfMessageId: null },
+          { sideChatOfMessage: { thread: { memberUserId } } },
+        ],
+      }
+    : { memberUserId };
+
 export async function listSpaceRuns(
   prisma: PrismaClient,
   actor: Actor,
-  filter: "active" | "recent",
-  status?: RunStatus,
-  chats?: RunActivityChatFilter,
+  query: RpcInput<"runs/list">,
 ): Promise<RunActivityRow[]> {
+  const { filter, status, chats, sideChats } = query;
   const sectionStatuses: readonly RunStatus[] =
     filter === "active" ? ACTIVE_RUN_STATUSES : TERMINAL_STATUSES;
   if (status && !sectionStatuses.includes(status)) return [];
@@ -114,15 +118,18 @@ export async function listSpaceRuns(
         {
           OR: [
             { thread: { groupId: { not: null } } },
-            { thread: { memberUserId: null }, bot: { conversationMode: { not: "private" } } },
-            { thread: { memberUserId: actor.userId }, bot: { conversationMode: "private" } },
+            {
+              thread: inMainChatOf(null, sideChats),
+              bot: { conversationMode: { not: "private" } },
+            },
+            { thread: inMainChatOf(actor.userId, sideChats), bot: { conversationMode: "private" } },
           ],
         },
       ],
       trigger: { notIn: [...ACTIVITY_HIDDEN_TRIGGERS] },
       status: { in: statuses },
       ...(filter === "recent"
-        ? { id: { in: await latestFinishedRunPerChat(prisma, actor, statuses, spaceOwner, chats) } }
+        ? { id: { in: await latestFinishedRunPerChat(prisma, actor, statuses, spaceOwner, query) } }
         : chats
           ? {
               OR: [
@@ -142,6 +149,7 @@ export async function listSpaceRuns(
           reads: { where: { userId: actor.userId }, select: { lastReadSeq: true, unread: true } },
           groupId: true,
           group: { select: { name: true } },
+          sideChatOfMessageId: true,
         },
       },
     },
@@ -170,6 +178,7 @@ export async function listSpaceRuns(
     groupId: row.thread.groupId,
     groupName: row.thread.group ? row.thread.group.name : null,
     threadId: row.threadId,
+    sideThreadId: row.thread.sideChatOfMessageId ? row.threadId : undefined,
     status: row.status as RunActivityRow["status"],
     trigger: row.trigger as RunActivityRow["trigger"],
     browserEgressRoute:
@@ -190,35 +199,49 @@ export async function listSpaceRuns(
   }));
 }
 
-/** Recent lists chats keyed like `activitySections`, so one busy chat must not push the others out of the limit. */
+/**
+ * Recent lists chats keyed like `activitySections`, so one busy chat must not push the others out of
+ * the limit. 곁가지는 저마다 한 줄이고 따로 센다. 본 대화와 거의 함께 끝나도 폰이 둘 다 알리고, 곁가지가
+ * 많아도 다른 대화를 밀어내지 않는다.
+ */
 async function latestFinishedRunPerChat(
   prisma: PrismaClient,
   actor: Actor,
   statuses: RunStatus[],
   spaceOwner: boolean,
-  chats?: RunActivityChatFilter,
+  { chats, sideChats }: RpcInput<"runs/list">,
 ): Promise<string[]> {
+  // 앱이 곁가지를 모르면 늘 거짓이라, 곁가지도 본 대화처럼 묶는다.
+  const isSide = sideChats
+    ? Prisma.sql`t."sideChatOfMessageId" IS NOT NULL`
+    : Prisma.sql`t.id IS NULL`;
+  const chat = Prisma.sql`${isSide}, COALESCE(t."groupId", CASE WHEN ${isSide} THEN t.id ELSE r."botId" END)`;
+  const newest = Prisma.sql`"completedAt" DESC, "updatedAt" DESC, id DESC`;
   const rows = await prisma.$queryRaw<Array<{ id: string }>>`
     SELECT id FROM (
-      SELECT DISTINCT ON (COALESCE('group:' || t."groupId", 'bot:' || r."botId")) r.id, r."completedAt", r."updatedAt"
-      FROM runs r
-      JOIN threads t ON t.id = r."threadId"
-      JOIN bots b ON b.id = r."botId"
-      WHERE r."spaceId" = ${actor.spaceId}
-        AND b."archivedAt" IS NULL
-        AND ${visibleBotSql(actor.userId, spaceOwner, "b")}
-        AND (
-          t."groupId" IS NOT NULL
-          OR (t."memberUserId" IS NULL AND b."conversationMode" <> 'private')
-          OR (t."memberUserId" = ${actor.userId} AND b."conversationMode" = 'private')
-        )
-        AND t."temporaryUntil" IS NULL
-        AND r.trigger NOT IN (${Prisma.join([...ACTIVITY_HIDDEN_TRIGGERS])})
-        AND r.status IN (${Prisma.join(statuses)})
-        ${chats ? Prisma.sql`AND ((t."groupId" IS NULL AND r."botId" = ANY(${chats.bots}::text[])) OR t."groupId" = ANY(${chats.groups}::text[]))` : Prisma.empty}
-      ORDER BY COALESCE('group:' || t."groupId", 'bot:' || r."botId"), r."completedAt" DESC, r."updatedAt" DESC, r.id DESC
-    ) latest
-    ORDER BY "completedAt" DESC, "updatedAt" DESC, id DESC
-    LIMIT ${RECENT_LIMIT}`;
+      SELECT id, ROW_NUMBER() OVER (PARTITION BY side ORDER BY ${newest}) AS place FROM (
+        SELECT DISTINCT ON (${chat}) r.id, r."completedAt", r."updatedAt", ${isSide} AS side
+        FROM runs r
+        JOIN threads t ON t.id = r."threadId"
+        LEFT JOIN messages anchor ON ${isSide} AND anchor.id = t."sideChatOfMessageId"
+        JOIN threads main ON main.id = COALESCE(anchor."threadId", t.id)
+        JOIN bots b ON b.id = r."botId"
+        WHERE r."spaceId" = ${actor.spaceId}
+          AND b."archivedAt" IS NULL
+          AND ${visibleBotSql(actor.userId, spaceOwner, "b")}
+          AND (
+            t."groupId" IS NOT NULL
+            OR (main."memberUserId" IS NULL AND b."conversationMode" <> 'private')
+            OR (main."memberUserId" = ${actor.userId} AND b."conversationMode" = 'private')
+          )
+          AND (t."memberUserId" IS NULL OR t."memberUserId" = ${actor.userId})
+          AND t."temporaryUntil" IS NULL
+          AND r.trigger NOT IN (${Prisma.join([...ACTIVITY_HIDDEN_TRIGGERS])})
+          AND r.status IN (${Prisma.join(statuses)})
+          ${chats ? Prisma.sql`AND ((t."groupId" IS NULL AND r."botId" = ANY(${chats.bots}::text[])) OR t."groupId" = ANY(${chats.groups}::text[]))` : Prisma.empty}
+        ORDER BY ${chat}, r."completedAt" DESC, r."updatedAt" DESC, r.id DESC
+      ) latest
+    ) ranked
+    WHERE place <= ${RECENT_LIMIT}`;
   return rows.map((row) => row.id);
 }

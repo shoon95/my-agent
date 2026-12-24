@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { Bot, PendingApproval } from "@rakazo/contracts";
+import type { Bot, PendingApproval, RunActivityRow } from "@rakazo/contracts";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ import { useSideChats } from "./use-side-chats";
 
 type Args = Parameters<typeof useSideChats>;
 
-it("opens an approval's chat, with the side chat it waits in beside it", async () => {
+it("opens an approval's or a run's chat, with the side chat it is in beside it", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   i18n.loadAndActivate({ locale: "en", messages: {} });
   const navigate = vi.fn();
@@ -45,6 +45,22 @@ it("opens an approval's chat, with the side chat it waits in beside it", async (
   expect(openPanelInChat).toHaveBeenCalledWith(key, "side-chat", expect.any(Function));
   expect(navigate).toHaveBeenLastCalledWith("/app/bot-1");
   expect(chats.panel({} as never)).toMatchObject({ sideThreadId: "side-1" });
+
+  const openRun = (run: object) => act(async () => chats.openRun(run as RunActivityRow));
+  await openRun({ botId: "bot-1", groupId: "group-1", waitingMessageId: "card-1" });
+  expect(navigate).toHaveBeenLastCalledWith("/app/g/group-1?m=card-1");
+  await openRun({ botId: "bot-1", groupId: null, waitingMessageId: "card-1" });
+  expect(navigate).toHaveBeenLastCalledWith("/app/bot-1?m=card-1");
+  await openRun({ botId: "bot-1", groupId: null });
+  expect(navigate).toHaveBeenLastCalledWith("/app/bot-1");
+  expect(openPanelInChat).toHaveBeenCalledTimes(1);
+
+  // 카드는 본 대화에 없어서, 본 대화에서 그 메시지로 가려고 하지 않는다.
+  const beside = { botId: "bot-1", groupId: null, sideThreadId: "side-2" };
+  await openRun({ ...beside, waitingMessageId: "card-2" });
+  expect(openPanelInChat).toHaveBeenLastCalledWith(key, "side-chat", expect.any(Function));
+  expect(navigate).toHaveBeenLastCalledWith("/app/bot-1");
+  expect(chats.panel({} as never)).toMatchObject({ sideThreadId: "side-2" });
   await act(async () => root.unmount());
 });
 

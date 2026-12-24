@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { RpcInput } from "@rakazo/contracts";
 import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
@@ -70,8 +71,9 @@ afterAll(() => {
 });
 
 it("reopens with cached runs and refreshes them in the background", async () => {
-  runs.list.mockImplementation(async ({ filter }: { filter: string }) => ({
-    runs: filter === "recent" ? [run] : [],
+  // 서버는 곁가지를 달라고 한 앱에만 준다.
+  runs.list.mockImplementation(async ({ filter, sideChats }: RpcInput<"runs/list">) => ({
+    runs: filter === "recent" && sideChats ? [run] : [],
   }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const container = document.createElement("div");

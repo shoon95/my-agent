@@ -2,6 +2,7 @@ import type { Actor } from "@rakazo/contracts";
 import {
   createDb,
   createRepos,
+  ensureMemberThread,
   provisionMessagingIdentity,
   runAsSystem,
   runAsTenant,
@@ -17,12 +18,14 @@ const enabled = process.env.VERIFY_DATABASE === "1" && Boolean(process.env.DATAB
 describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
   it("applies the chat filter before the recent limit", async () => {
     const { prisma, pool } = createDb(process.env.DATABASE_URL!);
-    const identity = await runAsSystem("test fixture", () =>
-      provisionMessagingIdentity(prisma, {
-        provider: "fixture",
-        address: `run-activity-${crypto.randomUUID()}`,
-      }),
-    );
+    const person = () =>
+      runAsSystem("test fixture", () =>
+        provisionMessagingIdentity(prisma, {
+          provider: "fixture",
+          address: `run-activity-${crypto.randomUUID()}`,
+        }),
+      );
+    const [identity, other] = [await person(), await person()];
     const actor: Actor = { ...identity, email: "fixture@example.test", isDeploymentOwner: false };
     try {
       await runAsTenant(actor, async () => {
@@ -60,11 +63,11 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
         };
         const eligible = await saveRun(0);
         for (let sequence = 1; sequence <= 20; sequence += 1) await saveRun(sequence);
-        const recent = await listSpaceRuns(prisma, actor, "recent", undefined, {
-          bots: [eligible.botId],
-          groups: [],
-        });
-        expect(recent.map((run) => run.runId)).toEqual([eligible.runId]);
+        const chats = { bots: [eligible.botId], groups: [] };
+        const recent = await listSpaceRuns(prisma, actor, { filter: "recent", chats });
+        expect(recent.map((run) => [run.runId, run.sideThreadId])).toEqual([
+          [eligible.runId, undefined],
+        ]);
 
         const message = await prisma.message.create({
           data: { threadId: eligible.threadId, seq: 0, role: "user", blocks: [] },
@@ -75,37 +78,75 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
           where: { id: eligible.botId },
           data: { conversationMode: "private" },
         });
-        const afterSwitch = await listSpaceRuns(prisma, actor, "recent", undefined, {
-          bots: [eligible.botId],
-          groups: [],
-        });
+        const afterSwitch = await listSpaceRuns(prisma, actor, { filter: "recent", chats });
         expect(afterSwitch).toEqual([]);
 
-        // 곁가지 대화의 실행은 보이지만, 임시 대화의 실행은 물어본 말과 함께 숨긴다.
         const { spaceId, userId } = actor;
-        const side = { spaceId, userId, memberUserId: userId, sideChatOfMessageId: message.id };
-        const answerBeside = async (temporaryUntil: Date | null, sequence: number) => {
-          const thread = await prisma.thread.create({ data: { ...side, temporaryUntil } });
-          const scope = { spaceId, userId, botId: eligible.botId, threadId: thread.id };
-          return {
-            recent: (await saveIn(scope, sequence)).id,
-            active: (await saveIn(scope, sequence, "queued")).id,
-          };
+        const answerBeside = async (
+          { memberUserId = userId, temporaryUntil = null as Date | null, anchor = message.id },
+          sequence: number,
+        ) => {
+          const side = { spaceId, userId: memberUserId, memberUserId, sideChatOfMessageId: anchor };
+          // 남의 곁가지는 이 사람의 권한으로 만들 수 없다.
+          const thread = await runAsSystem("someone's side chat", () =>
+            prisma.thread.create({ data: { ...side, temporaryUntil } }),
+          );
+          const scope = { spaceId, userId: memberUserId, botId: eligible.botId };
+          return runAsSystem("someone's side chat", async () => ({
+            sideThreadId: thread.id,
+            recent: (await saveIn({ ...scope, threadId: thread.id }, sequence)).id,
+            active: (await saveIn({ ...scope, threadId: thread.id }, sequence, "queued")).id,
+          }));
         };
-        const beside = await answerBeside(null, 1);
-        await answerBeside(new Date(), 2);
-        for (const filter of ["recent", "active"] as const) {
-          const shown = await listSpaceRuns(prisma, actor, filter, undefined, {
-            bots: [eligible.botId],
-            groups: [],
-          });
-          expect(shown.map((run) => run.runId)).toEqual([beside[filter]]);
-        }
+        const shown = async (filter: "recent" | "active", sideChats = true) =>
+          (await listSpaceRuns(prisma, actor, { filter, chats, sideChats })).map((run) => [
+            run.runId,
+            run.sideThreadId,
+          ]);
+        const beside = await answerBeside({}, 1);
+        await answerBeside({ temporaryUntil: new Date() }, 2);
+        await answerBeside({ memberUserId: other.userId }, 3);
+        const mine = await ensureMemberThread(prisma, { spaceId, userId, botId: eligible.botId });
+        const { id: myMessage } = await prisma.message.create({
+          data: { threadId: mine, seq: 0, role: "user", blocks: [] },
+        });
+        const older = await answerBeside({ anchor: myMessage }, 3);
+        const besideMine = await answerBeside({ anchor: myMessage }, 4);
+
+        // 곁가지의 실행은 그 본 대화가 보일 때만, 어느 곁가지인지와 함께 보인다. 임시 대화와 남의 것은 뺀다.
+        for (const filter of ["recent", "active"] as const)
+          expect(await shown(filter)).toEqual([
+            [besideMine[filter], besideMine.sideThreadId],
+            [older[filter], older.sideThreadId],
+          ]);
+        // 곁가지를 모르는 옛 앱에는 전처럼 봇마다 마지막 하나만 준다.
+        expect(await shown("recent", false)).toEqual([
+          [besideMine.recent, besideMine.sideThreadId],
+        ]);
+        await prisma.bot.update({
+          where: { id: eligible.botId },
+          data: { conversationMode: "shared" },
+        });
+        // 본 대화의 마지막 실행과 곁가지의 마지막 실행이 따로 나온다.
+        expect(await shown("recent")).toEqual([
+          [beside.recent, beside.sideThreadId],
+          [eligible.runId, undefined],
+        ]);
+        expect(await shown("active")).toEqual([[beside.active, beside.sideThreadId]]);
+        // 옛 앱은 이 곁가지를 열 줄 모르고, 지난 답까지 새 답으로 알린다.
+        expect(await shown("recent", false)).toEqual([[eligible.runId, undefined]]);
+        expect(await shown("active", false)).toEqual([]);
+
+        // 곁가지가 많아도 다른 봇의 대화를 최근 목록에서 밀어내지 않는다.
+        for (let sequence = 40; sequence < 61; sequence += 1) await answerBeside({}, sequence);
+        const everyChat = await listSpaceRuns(prisma, actor, { filter: "recent", sideChats: true });
+        expect(everyChat.filter((run) => run.sideThreadId)).toHaveLength(20);
+        expect(everyChat.filter((run) => !run.sideThreadId)).toHaveLength(20);
       });
     } finally {
       await runAsSystem("clean test fixture", async () => {
-        await prisma.space.delete({ where: { id: actor.spaceId } });
-        await prisma.user.delete({ where: { id: actor.userId } });
+        await prisma.space.deleteMany({ where: { id: { in: [actor.spaceId, other.spaceId] } } });
+        await prisma.user.deleteMany({ where: { id: { in: [actor.userId, other.userId] } } });
       });
       await pool.end();
     }
