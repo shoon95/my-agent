@@ -57,14 +57,17 @@ class ContactsTest {
       "02-000-1234" to "+82 2-000-1234",
       "(202) 555-0100" to "+1 202-555-0100",
       "050-000-1234" to "+971 50-000-1234",
+      "+82 (0)10-0000-1234" to "+82 10-0000-1234",
     )
     for ((a, b) in same) assertTrue("$a $b", found(a, b) && found(b, a))
     for (saved in listOf("02-000-1234,12", "02-000-1234;12", "02-000-1234 ext. 12", "+82 2-000-1234 (내선 12)")) {
       assertTrue(saved, found(saved, "02-000-1234"))
       assertFalse(saved, found(saved, "02-000-1235"))
     }
-    assertTrue(found("+82 2-000-1234 ext. 12", "02-000-1234,12"))
-    assertFalse(found("02-000-1234,34", "02-000-1234,12"))
+    for (query in listOf("02-000-1234,12", "02-000-1234 ext. 12", "02-000-1234 내선 12")) {
+      assertTrue(query, found("+82 2-000-1234 ext. 12", query))
+      assertFalse(query, found("02-000-1234,34", query))
+    }
     // The last digits are the same, but not the number.
     val others = listOf(
       "010-2000-1234" to "02-000-1234",
@@ -75,6 +78,7 @@ class ContactsTest {
       "+82 32-000-1234" to "02-000-1234",
       "1500-1234" to "+82 31-500-1234",
       "+1 202-000-1234" to "02-000-1234",
+      "+82 10-0000-1234" to "+81 10-0000-1234",
     )
     for ((a, b) in others) assertFalse("$a $b", found(a, b))
   }

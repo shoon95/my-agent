@@ -10,7 +10,7 @@ import android.provider.ContactsContract.Data
 private const val MAX_TEXT = 512
 private const val MAX_VALUES = 20
 
-/** Digits in the shortest whole number, zero and area code included. Fewer may be the end of another. */
+/** Digits in the shortest whole number, zero and area code included. Fewer are part of one. */
 private const val WHOLE_NUMBER = 9
 
 /** Every country code. None is the start of another, so the digits after one belong to the number. */
@@ -18,8 +18,10 @@ private const val COUNTRY =
   "[17]|2[07]|3[0-469]|4[013-9]|5[1-8]|6[0-6]|8[1246]|9[0-58]|" +
     "2[1-689][0-9]|3[578][0-9]|42[0-9]|5[09][0-9]|6[7-9][0-9]|8[035789][0-9]|9[679][0-9]"
 
-/** What two spellings of a number may differ by at the start: its zero, a country code or both. */
-private val PREFIX = Regex("($COUNTRY)?0?")
+private val WITH_COUNTRY = Regex("($COUNTRY)0?(.*)")
+
+/** What may stand between a number and its extension. */
+private val EXTENSION_WORDS = setOf("ext", "x", "내선")
 
 /** One line of a contact: a phone number, an email address, an organization or its name again. */
 internal data class ContactRow(val contact: Long, val name: String, val kind: Kind, val value: String)
@@ -81,7 +83,8 @@ private fun matcher(query: String): (Contact) -> Boolean {
   val (number, extension) = parts(query)
   // Three digits like 010 start almost every number.
   val enough = if (number.startsWith('0')) 4 else 3
-  if (number.length >= enough && query.none { it.isLetter() })
+  val word = query.filter { it.isLetter() }.lowercase()
+  if (number.length >= enough && (word.isEmpty() || extension.isNotEmpty() && word in EXTENSION_WORDS))
     return { it.has(Kind.PHONE) { phone -> isNumber(phone, number, extension) } }
   val words = query.split(' ').filter { it.isNotEmpty() }
   return { contact ->
@@ -95,9 +98,16 @@ private fun isNumber(saved: String, asked: String, askedExtension: String): Bool
   val (number, extension) = parts(saved)
   if (askedExtension.isNotEmpty() && askedExtension != extension) return false
   if (asked.length < WHOLE_NUMBER) return digits(saved).contains(asked)
-  val (short, long) = listOf(number, asked).sortedBy { it.trimStart('0').length }
-  val prefix = long.removePrefix("00").removeSuffix(short.trimStart('0'))
-  return short.length >= WHOLE_NUMBER && PREFIX.matches(prefix)
+  return readings(number).any { (country, rest) ->
+    readings(asked).any { it.second == rest && (country == null || it.first == null || it.first == country) }
+  }
+}
+
+/** A number without the zero it is dialed with at home, taken whole and as one after its country code. */
+private fun readings(number: String): List<Pair<String?, String>> {
+  val dialed = number.removePrefix("00")
+  val abroad = WITH_COUNTRY.matchEntire(dialed)?.destructured?.let { (country, rest) -> country to rest }
+  return listOfNotNull(null to dialed.removePrefix("0"), abroad)
 }
 
 private fun Contact.has(kind: Kind, matches: (String) -> Boolean) = values.getValue(kind).any(matches)
