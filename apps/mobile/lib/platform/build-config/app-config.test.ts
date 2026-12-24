@@ -48,6 +48,13 @@ describe("mobile app config", () => {
     expect(config.android).not.toHaveProperty("intentFilters");
   });
 
+  it("건강 기록은 개인용 앱에서만 읽겠다고 적는다", () => {
+    const plugin = "./plugins/with-health-records";
+    expect(appConfig(context(config)).plugins ?? []).not.toContain(plugin);
+    vi.stubEnv("MOA_PERSONAL", "1");
+    expect(appConfig(context(config)).plugins).toContain(plugin);
+  });
+
   it("loads the Firebase file path while preserving the existing config", () => {
     vi.stubEnv("GOOGLE_SERVICES_JSON", "/build/google-services.json");
 

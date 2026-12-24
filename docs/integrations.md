@@ -56,6 +56,21 @@ From your contacts it gets only those that match what it looked for, 25 at most,
 that chat's history. It doesn't search the contacts of an Android work profile. This isn't available
 on iPhone.
 
+## Use your phone's step and sleep records
+
+On a phone with Android 14 or later, ask a bot in a private text chat how much you walked or slept.
+It reads the records other apps keep in Android's Health Connect, up to the last 30 days: one step
+count and one sleep time per day, never the times or the apps they came from.
+
+The first time, Android asks whether to allow steps and sleep. You can allow only one. The answer
+holds for the app, whichever server it is signed in to. If you declined, the app doesn't ask again:
+search for Health Connect in the phone's Settings, then choose App permissions and this app.
+
+Your server sends the numbers to the AI model for that answer and doesn't save them. What the bot
+writes in the chat or passes to another tool stays there.
+
+App stores review apps that read health records, so only a personal build (`MOA_PERSONAL=1`) can.
+
 ## Use your Mac's calendar
 
 In the desktop app on a Mac, open a private text chat with a bot and ask what's on your calendar or
