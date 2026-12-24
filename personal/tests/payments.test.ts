@@ -104,11 +104,12 @@ test("the two cards about reading mail never come on the same day", async (t) =>
 test("payments older than 800 days go away even when no mail is read", () => {
   const db = new Store(":memory:");
   takePaid(db, [batch("9900 12-05")], korea("12-19"));
-  const left = (days: number) => {
-    pruneTransient(db, korea("12-05") + days * 86_400_000);
+  const left = (day: string, time: string) => {
+    pruneTransient(db, korea(day, time));
     return db.all("SELECT * FROM payments").length;
   };
-  assert.deepEqual([left(800), left(802)], [1, 0]);
+  assert.equal(left("2029-02-12", "23:59"), 1);
+  assert.equal(left("2029-02-13", "00:01"), 0);
   db.db.close();
 });
 
