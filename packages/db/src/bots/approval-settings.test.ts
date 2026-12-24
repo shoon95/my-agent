@@ -1,9 +1,10 @@
-import { APPROVAL_RULES_CHANGED } from "@rakazo/contracts";
+import { APPROVAL_RULES_CHANGED, connectionToolRuleValue } from "@rakazo/contracts";
 import { appToolApprovalKey } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { connectionIn, mcpServerIn } from "../spaces/organization-items.js";
 import {
+  currentStandingApproval,
   findAutoReviewPreference,
   listApprovalRules,
   removeApprovalRule,
@@ -178,13 +179,14 @@ describe("approval rules", () => {
       "GMAIL_SEND_EMAIL__c13462c0cbca92b4",
     );
     const client = confirmationsClient();
+    const action = { connectionId: "server", path: "tools.notes.rename", connectionName: "Notes" };
     const at = (minute: number) => new Date(Date.UTC(2027, 0, 1, 0, minute));
     const named = (matchValue: string, minute: number, effect = "always_allow") => ({
       ...{ effect, matchKind: "tool", matchValue, createdAt: at(minute) },
     });
     vi.mocked(client.prisma.mcpServer.findMany).mockResolvedValue([
-      { slug: "calendar", createdAt: at(5) },
-      { slug: "Mail", createdAt: at(5) },
+      { id: "server", slug: "calendar", createdAt: at(5) },
+      { id: "mail", slug: "Mail", createdAt: at(5) },
     ] as never);
     vi.mocked(client.prisma.connection.findMany).mockResolvedValue([
       {
@@ -230,8 +232,20 @@ describe("approval rules", () => {
         status: "connected",
         createdAt: at(5),
       },
+      ...[
+        ["pipedream", "GMAIL", 0] as const,
+        ["composio", "GITHUB", 0] as const,
+        ["composio", "GITHUB_MCP", 5] as const,
+      ].map(([connectorId, provider, minute]) => ({
+        ...{ id: `${connectorId}-${provider}`, connectorId, provider },
+        ...{ status: "connected", createdAt: at(minute) },
+      })),
     ] as never);
     const long = `GMAIL_${"X".repeat(50)}`;
+    const batched = (connectionId: string, minute: number, effect?: string) => ({
+      ...named(connectionToolRuleValue({ ...action, connectionId }), minute, effect),
+      matchKind: "connection_tool",
+    });
     const ofApp = (connectorId: string, resourceId: string) =>
       appToolApprovalKey({ connectionId: "any", connectorId, resourceId, toolName: "send" })!;
     const kept = [
@@ -255,6 +269,11 @@ describe("approval rules", () => {
       named("mcp__calendar-2__create", 1),
       named("mcp__gone__create", 1),
       named("web_fetch", 1),
+      batched("server", 6),
+      batched("server", 1, "deny"),
+      batched("gone", 1),
+      named("GITHUB_LIST_REPOS", 1),
+      named(accountToolName("SLACK_SEND", "old").toLowerCase(), 1),
     ];
     const earlier = [
       named("mcp__calendar__create_event", 4),
@@ -267,7 +286,25 @@ describe("approval rules", () => {
       named(ofApp("pipedream", "DRIVE"), 4),
       // Nobody has signed in to it again yet, so it cannot stand for the account of the rule.
       named("NOTION_CREATE", 1),
+      batched("server", 4),
+      // GITHUB, which was there before, does not own these.
+      named("GITHUB_MCP_LIST_REPOS", 1),
+      // The gate would match these to the action's own name whatever their case.
+      named(accountToolName("GMAIL_SEND_EMAIL", "new").toLowerCase(), 4),
+      named(accountToolName(long, "new").toLowerCase(), 4),
+      named(accountToolName("drive-upload", "drive").toUpperCase(), 4),
     ];
+    // An answer to a card counts from when the card was made, not from when it was given.
+    const answered = (minute: number, ...tools: Array<string | typeof action>) =>
+      currentStandingApproval(client.prisma, scope, at(minute), tools);
+    vi.mocked(client.prisma.mcpServer.findUnique).mockResolvedValue({
+      organizationId: null,
+    } as never);
+    await expect(answered(4, "GMAIL_SEND_EMAIL", "web_fetch")).resolves.toEqual(["web_fetch"]);
+    await expect(answered(6, "GMAIL_SEND_EMAIL")).resolves.toEqual(["GMAIL_SEND_EMAIL"]);
+    await expect(answered(4, action)).resolves.toEqual([]);
+    await expect(answered(6, action)).resolves.toEqual([action]);
+
     client.userActionApprovalRule.findMany.mockResolvedValue([...earlier, ...kept]);
     await expect(listApprovalRules(client.prisma, scope)).resolves.toEqual(kept);
     // Another member's connection must not stand for one of theirs, even in a read as the system.

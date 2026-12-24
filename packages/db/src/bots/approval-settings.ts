@@ -1,5 +1,10 @@
 import type { EffectiveApprovalTarget, SettingsScope } from "@rakazo/contracts";
-import { ANY_SITE_RULE_VALUE, APPROVAL_RULES_CHANGED, ScopedBatchAction } from "@rakazo/contracts";
+import {
+  ANY_SITE_RULE_VALUE,
+  APPROVAL_RULES_CHANGED,
+  connectionToolRuleValue,
+  ScopedBatchAction,
+} from "@rakazo/contracts";
 import { approvalRuleTargetKey, ClientError, toolAllowsStandingApproval } from "@rakazo/core";
 import * as z from "zod";
 import type { PrismaClient } from "../database/client.js";
@@ -41,7 +46,28 @@ export function storedBatchActions(
   );
 }
 
-export async function currentBatchStandingApproval(
+/** What the rule for one always allowed action matches. */
+export function standingApprovalTarget(tool: z.infer<typeof BatchActions>[number]) {
+  return typeof tool === "string"
+    ? { matchKind: "tool", matchValue: tool }
+    : { matchKind: "connection_tool", matchValue: connectionToolRuleValue(tool) };
+}
+
+/** The actions of a card that its answer may always allow: those still on the card's connection. */
+export async function currentStandingApproval(
+  tx: Pick<Prisma.TransactionClient, "$queryRaw" | "mcpServer" | "connection">,
+  scope: Scope,
+  askedAt: Date,
+  tools: z.infer<typeof BatchActions>,
+): Promise<z.infer<typeof BatchActions>> {
+  const asked = (await currentBatchStandingApproval(tx, tools)).map((tool) => ({
+    ...{ tool, effect: "always_allow", createdAt: askedAt },
+    ...standingApprovalTarget(tool),
+  }));
+  return (await withoutEarlierConnections(tx, scope, asked)).map(({ tool }) => tool);
+}
+
+async function currentBatchStandingApproval(
   tx: Pick<Prisma.TransactionClient, "$queryRaw" | "mcpServer">,
   tools: z.infer<typeof BatchActions>,
 ): Promise<z.infer<typeof BatchActions>> {

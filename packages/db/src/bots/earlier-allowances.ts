@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { parseConnectionToolRuleValue } from "@rakazo/contracts";
 import { isAppToolRule } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
 import { connectionIn, mcpServerIn } from "../spaces/organization-items.js";
@@ -14,7 +15,14 @@ export function accountToolName(tool: string, connectionId: string): string {
   return tool.length <= 46 ? `${tool}__${suffix}` : `account_${suffix}__${tool}`;
 }
 
-const ACCOUNT_HASH = /^account_[0-9a-f]{16}__|__[0-9a-f]{16}$/;
+const ACCOUNT_HASH = /^account_[0-9a-f]{16}__|__[0-9a-f]{16}$/i;
+
+/** The gate ignores a rule's case, but the hash was made from the action's own. */
+function isAccountTool(name: string, tool: string, connectionId: string): boolean {
+  return [tool, tool.toUpperCase(), tool.toLowerCase()].some(
+    (spelling) => accountToolName(spelling, connectionId).toLowerCase() === name,
+  );
+}
 
 /**
  * Leaves out what was always allowed on a connection that is gone. A rule holds a tool's name,
@@ -29,13 +37,14 @@ export async function withoutEarlierConnections<
   rules: Rule[],
 ): Promise<Rule[]> {
   const allowances = rules.filter(
-    (rule) => rule.effect === "always_allow" && rule.matchKind === "tool",
+    ({ effect, matchKind }) =>
+      effect === "always_allow" && (matchKind === "tool" || matchKind === "connection_tool"),
   );
   if (!allowances.length) return rules;
   const [servers, accounts] = await Promise.all([
     prisma.mcpServer.findMany({
       where: mcpServerIn(scope),
-      select: { slug: true, createdAt: true },
+      select: { id: true, slug: true, createdAt: true },
     }),
     prisma.connection.findMany({
       where: { ...connectionIn(scope), status: { not: "revoked" } },
@@ -49,7 +58,12 @@ export async function withoutEarlierConnections<
       },
     }),
   ]);
-  const earlier = ({ matchValue, createdAt }: Rule) => {
+  const earlier = ({ matchKind, matchValue, createdAt }: Rule) => {
+    // One action of a server that runs many names the server itself.
+    if (matchKind === "connection_tool") {
+      const id = parseConnectionToolRuleValue(matchValue)?.connectionId;
+      return servers.some((server) => server.id === id && server.createdAt >= createdAt);
+    }
     const name = matchValue.toLowerCase();
     if (name.startsWith("mcp__"))
       return servers.some(
@@ -57,12 +71,18 @@ export async function withoutEarlierConnections<
           name.startsWith(`mcp__${server.slug.toLowerCase()}__`) && server.createdAt >= createdAt,
       );
     const tool = matchValue.replace(ACCOUNT_HASH, "");
-    // A member's only account of an app has the plain name. An organization's never does.
-    const reached = accounts.filter(({ id, organizationId, connectorId, provider }) =>
+    // A member's only account of an app has the plain name, which starts with the app's. The longest
+    // such app owns it (GITHUB_MCP, not GITHUB). An organization's account never has that name.
+    const owned = ({ organizationId, connectorId, provider }: (typeof accounts)[number]) =>
+      !organizationId &&
+      connectorId === "composio" &&
+      name.startsWith(`${provider.toLowerCase()}_`);
+    const longest = Math.max(...accounts.filter(owned).map(({ provider }) => provider.length));
+    const reached = accounts.filter((account) =>
       tool === matchValue
-        ? (!organizationId && name.startsWith(`${provider.toLowerCase()}_`)) ||
-          isAppToolRule(matchValue, connectorId, provider)
-        : accountToolName(tool, id) === matchValue,
+        ? (owned(account) && account.provider.length === longest) ||
+          isAppToolRule(matchValue, account.connectorId, account.provider)
+        : isAccountTool(name, tool, account.id),
     );
     const given = reached.some(
       (account) => account.status === "connected" && account.createdAt < createdAt,

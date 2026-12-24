@@ -9,7 +9,6 @@ import {
   ALLOW_ANY_SITE_ANSWER,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   BOT_SECRET_VALUE_MAX_LENGTH,
-  connectionToolRuleValue,
   encodeLoginSecret,
   loginAnswerValue,
   normalizeOneTimeCode,
@@ -32,8 +31,9 @@ import {
 import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
 import { recordSecurityEvent } from "../account/security-events.js";
 import {
-  currentBatchStandingApproval,
+  currentStandingApproval,
   saveStandingApproval,
+  standingApprovalTarget,
   storedBatchActions,
 } from "../bots/approval-settings.js";
 import { expireComputerExecutionLeases } from "../computers/computers.js";
@@ -328,7 +328,7 @@ async function commitAnswerRunInput(
   if (input.remember !== undefined && !loginAsk) return null;
   if (secretAsk && input.answer.length > BOT_SECRET_VALUE_MAX_LENGTH)
     throw new AnswerTooLongError();
-  let approvalEffect: ApprovalCall | null = null;
+  let approvalEffect: (ApprovalCall & { createdAt: Date }) | null = null;
   let editedInstructions: string | undefined;
   let editedDraft: ReturnType<typeof editOutgoingDraft>;
   let approvalAnswer = input.answer;
@@ -389,8 +389,10 @@ async function commitAnswerRunInput(
           const actions = storedBatchActions(approvalEffect.batchActions, approvalEffect.id) ?? [
             approvalEffect.kind,
           ];
-          tools = await currentBatchStandingApproval(
+          tools = await currentStandingApproval(
             tx,
+            { userId: input.answeredByUserId, spaceId: input.spaceId },
+            approvalEffect.createdAt,
             actions.filter((tool) => typeof tool !== "string" || toolAllowsStandingApproval(tool)),
           );
         } catch (error) {
@@ -511,14 +513,10 @@ async function commitAnswerRunInput(
     if (standingApproval) {
       const { site, tools } = standingApproval;
       // Saved where the member's confirmations apply in this Space: the account or its override.
-      for (const tool of site ? [site] : tools) {
-        const target =
-          typeof tool === "string"
-            ? { matchKind: site ? "site" : "tool", matchValue: tool }
-            : {
-                matchKind: "connection_tool",
-                matchValue: connectionToolRuleValue(tool),
-              };
+      const targets = site
+        ? [{ matchKind: "site", matchValue: site }]
+        : tools.map(standingApprovalTarget);
+      for (const target of targets) {
         await saveStandingApproval(
           tx,
           { userId: input.answeredByUserId, spaceId: input.spaceId },

@@ -197,7 +197,11 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
   }
 
   /** 봇에게 말하고, 승인 카드가 뜰 때마다 제목을 적고 허용한다. */
-  async function ask(prompt: string, allow: "allow" | "always" = "allow") {
+  async function ask(
+    prompt: string,
+    allow: "allow" | "always" = "allow",
+    switchAccount?: () => Promise<void>,
+  ) {
     google.calls.length = 0;
     const cards: string[] = [];
     const { runId } = await rpc<{ runId: string }>("threads/send", { botId, text: prompt });
@@ -210,10 +214,12 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
               const draft = block.outgoingDraft;
               cards.push(draft ? `${draft.source} draft` : block.text);
               const answer = draft ? outgoingDraftAnswer(draft.values) : allow;
+              await switchAccount?.();
               await rpc("threads/answer", { botId, runId, messageId: message.id, answer });
             }
         const run = await asSystem(handles.prisma).run.findUniqueOrThrow({ where: { id: runId } });
-        expect(run.status, run.error ?? "").toBe("completed");
+        // 카드가 보여 준 계정이 아니면 허용한 일을 실행하지 않는다.
+        expect(run.status, run.error ?? "").toBe(switchAccount ? "failed" : "completed");
       },
       { timeout: 20_000, interval: 50 },
     );
@@ -409,11 +415,20 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     expect(await ask("call create_event")).toEqual(allowed);
 
     // 웹의 "연결 해제"는 서버를 남기고 로그인만 끊는다. 다음 로그인은 다른 계정일 수 있다.
-    await rpc("mcp/oauth/disconnect", { serverId: id });
-    await signInAgain(id, "club-calendar");
+    const switchTo = async (account: string) => {
+      await rpc("mcp/oauth/disconnect", { serverId: id });
+      await signInAgain(id, account);
+    };
+    await switchTo("club-calendar");
     const club = { cards: [card], calls: ["club-calendar:create_event"] };
     expect(await ask("call create_event", "always")).toEqual(club);
     expect(await ask("call create_event")).toEqual({ ...club, cards: [] });
+
+    // 카드를 열어 둔 사이에 계정이 바뀌면, 그 카드의 "항상 허용"은 새 계정에 이어지지 않는다.
+    await switchTo("home-calendar");
+    const late = await ask("call create_event", "always", () => switchTo("club-calendar"));
+    expect(late).toEqual({ ...club, calls: [] });
+    expect(await ask("call create_event")).toEqual(club);
 
     await rpc("mcp/servers/remove", { id });
     await add("work-calendar");
