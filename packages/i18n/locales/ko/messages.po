@@ -2131,6 +2131,10 @@ msgstr "현재 및 향후 모든 도구 허용"
 msgid "Allow Archive bot ({0})?"
 msgstr "‎“{0}” 봇을 지우지 않고 보관할까요?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "이 봇의 메일 주소를 만들까요?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "클릭과 입력을 허용합니다."
@@ -2148,6 +2152,15 @@ msgstr "스페이스 간 봇 통신 허용"
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow custom API connections"
 msgstr "사용자 지정 API 연결 허용"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "봇이 받은 메일을 지울까요?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "Mac의 메일 앱에 “{0}”에게 보낼 초안을 만들까요?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
@@ -3412,6 +3425,7 @@ msgstr "페어링된 컴퓨터를 통해 탐색 중"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "버그"
 
@@ -7726,11 +7740,13 @@ msgstr "삭제"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
-msgstr "\"{0}\"을(를) 삭제할까요?"
+msgstr "‎\"{0}\"을(를) 삭제할까요?"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
@@ -9081,6 +9097,7 @@ msgstr "실패"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "피드백"
 
@@ -9657,6 +9674,7 @@ msgstr "헤더 값"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "헤더"
 
@@ -10489,6 +10507,7 @@ msgid "Keys"
 msgstr "키"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "종류"
 
@@ -11249,6 +11268,7 @@ msgstr "MCP OAuth 클라이언트"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "MCP 서버"
 
@@ -15086,6 +15106,11 @@ msgstr "변경 없는 확인 결과 알리기"
 msgid "repository"
 msgstr "저장소"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "“{0}” 사이트에 유료 요청을 보낼까요?"
+
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
 msgstr "새 코드를 요청하세요"
@@ -16049,6 +16074,7 @@ msgid "Searching…"
 msgstr "검색 중…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "시크릿"
 
@@ -16215,6 +16241,7 @@ msgstr "삭제 코드 보내기"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "피드백 보내기"
 
@@ -16622,6 +16649,7 @@ msgid "Shared logins"
 msgstr "공유 로그인"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "공유 기억"
 
@@ -17042,6 +17070,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "스킬"
 
@@ -18326,6 +18355,7 @@ msgstr "이 전화는 더 이상 울리지 않습니다."
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "되돌릴 수 없습니다."
 

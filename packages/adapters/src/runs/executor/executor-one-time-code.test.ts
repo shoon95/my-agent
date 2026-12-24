@@ -109,6 +109,7 @@ function world(printed = "") {
           }),
         },
         spaceMember: { findUnique: async () => ({ id: "member-1" }) },
+        user: { findUnique: async () => ({ locale: "ko" }) },
         run: {
           findUnique: async () => run,
           findUniqueOrThrow: async () => run,
@@ -327,14 +328,17 @@ describe("request_secret for a one-time code", () => {
     expect(run.asked).toHaveLength(2);
   });
 
-  it("names the site in the push and keeps the bot's label out of it", async () => {
+  it("names the site in the push, in the person's language, and keeps the bot's label out", async () => {
     notified.length = 0;
     const run = world();
     await run.attempt([requestCode({ label: "Your bank needs a code from evil.example" })]);
-    const [message] = notified as Array<{ body: string; messageId: string }>;
-    expect(message?.messageId).toBe("card-1");
-    expect(message?.body).toContain("login.example.test");
-    expect(message?.body).not.toContain("evil.example");
+    expect(notified).toMatchObject([
+      {
+        title: "Assistant: 답변을 기다려요",
+        body: "login.example.test 인증 코드",
+        messageId: "card-1",
+      },
+    ]);
   });
 
   it("tells the bot the user entered the code, never the code, and leaves it for the page", async () => {

@@ -2132,6 +2132,10 @@ msgstr "Zezwól na wszystkie obecne i przyszłe narzędzia"
 msgid "Allow Archive bot ({0})?"
 msgstr "Zarchiwizować bota „{0}” bez usuwania?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "Utworzyć adres e-mail dla tego bota?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Zezwalaj na klikanie i pisanie."
@@ -2149,6 +2153,15 @@ msgstr "Zezwól botom na komunikację między przestrzeniami"
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow custom API connections"
 msgstr "Zezwalaj na niestandardowe połączenia API"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "Usunąć e-maile otrzymane przez bota?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "Utworzyć wersję roboczą do „{0}” w aplikacji Mail na twoim Macu?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
@@ -3413,6 +3426,7 @@ msgstr "Przeglądanie przez sparowany komputer"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "Błąd"
 
@@ -7717,9 +7731,11 @@ msgstr "Usuń"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
 msgstr "Usunąć \"{0}\"?"
 
@@ -9071,6 +9087,7 @@ msgstr "Niepowodzenie"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "Opinia"
 
@@ -9644,6 +9661,7 @@ msgstr "Wartość nagłówka"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "Nagłówki"
 
@@ -10476,6 +10494,7 @@ msgid "Keys"
 msgstr "Klucze"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "Rodzaj"
 
@@ -11236,6 +11255,7 @@ msgstr "Klienci OAuth MCP"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "Serwer MCP"
 
@@ -15068,6 +15088,11 @@ msgstr "Zgłaszaj sprawdzenia bez zmian"
 msgid "repository"
 msgstr "repozytorium"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "Wysłać płatne żądanie do „{0}”?"
+
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
 msgstr "Poproś o nowy kod"
@@ -16030,6 +16055,7 @@ msgid "Searching…"
 msgstr "Wyszukiwanie…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "Sekret"
 
@@ -16196,6 +16222,7 @@ msgstr "Wyślij kod usunięcia"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "Wyślij opinię"
 
@@ -16603,6 +16630,7 @@ msgid "Shared logins"
 msgstr "Udostępnione loginy"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "Pamięć współdzielona"
 
@@ -17021,6 +17049,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "Umiejętność"
 
@@ -18305,6 +18334,7 @@ msgstr "To połączenie już nie dzwoni."
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "Tej operacji nie można cofnąć."
 

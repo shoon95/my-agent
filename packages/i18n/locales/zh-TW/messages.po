@@ -2133,6 +2133,10 @@ msgstr "允許目前及日後新增的所有工具"
 msgid "Allow Archive bot ({0})?"
 msgstr "要封存機器人「{0}」而不刪除嗎？"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "要為這個機器人建立電子郵件地址嗎？"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "允許點擊和輸入。"
@@ -2150,6 +2154,15 @@ msgstr "允許跨空間機器人通訊"
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow custom API connections"
 msgstr "允許自訂 API 連線"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "要刪除機器人收到的郵件嗎？"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "要在你 Mac 上的「郵件」App 中建立寄給「{0}」的草稿嗎？"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
@@ -3414,6 +3427,7 @@ msgstr "正在透過已配對的電腦瀏覽"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "錯誤"
 
@@ -7718,9 +7732,11 @@ msgstr "刪除"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
 msgstr "刪除「{0}」？"
 
@@ -9072,6 +9088,7 @@ msgstr "失敗"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "意見回饋"
 
@@ -9645,6 +9662,7 @@ msgstr "標頭值"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "標頭"
 
@@ -10477,6 +10495,7 @@ msgid "Keys"
 msgstr "金鑰"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "類型"
 
@@ -11237,6 +11256,7 @@ msgstr "MCP OAuth 用戶端"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "MCP 伺服器"
 
@@ -15069,6 +15089,11 @@ msgstr "回報無變化的檢查"
 msgid "repository"
 msgstr "儲存庫"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "要向網站「{0}」傳送付費請求嗎？"
+
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
 msgstr "請重新獲取驗證碼"
@@ -16031,6 +16056,7 @@ msgid "Searching…"
 msgstr "正在搜尋…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "密鑰"
 
@@ -16197,6 +16223,7 @@ msgstr "傳送刪除驗證碼"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "送出意見回饋"
 
@@ -16604,6 +16631,7 @@ msgid "Shared logins"
 msgstr "共用登入資訊"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "共用記憶"
 
@@ -17022,6 +17050,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "技能"
 
@@ -18306,6 +18335,7 @@ msgstr "此通話已不在響鈴中。"
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "此操作無法復原。"
 

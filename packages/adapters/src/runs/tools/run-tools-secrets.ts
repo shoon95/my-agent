@@ -1,7 +1,8 @@
 import { BotSecretName, botSecretSubmissionSchema } from "@rakazo/contracts";
-import { createStreamingRedactor, displayName, redactSecrets } from "@rakazo/core";
+import { createStreamingRedactor, redactSecrets } from "@rakazo/core";
 import { runCodeKind, runLoginKind, runSecretKind, spaceIsShared } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { waitingAlert } from "../../approvals/approval-alert.js";
 import {
   completeExternalEffect,
   replaceCompletedExternalEffectResult,
@@ -49,7 +50,7 @@ import {
 } from "../assembly/run-context.js";
 import { isSubagentToolExecution, recordEffect } from "../lifecycle/run-effects.js";
 import { enqueueSteeringContinuation, renewRunLease } from "../lifecycle/run-lifecycle.js";
-import { notifyRun, secretAskNotification } from "../lifecycle/run-notifications.js";
+import { notifyRun, secretAskPreview } from "../lifecycle/run-notifications.js";
 import type { ToolHandlers } from "./run-tool-gate.js";
 import { writeRunFile } from "./run-tools-files.js";
 
@@ -404,9 +405,8 @@ export const secretTools: ToolHandlers = {
       return settleUncertainEffect(deps.prisma, recordedForAsk.effect.id, "request_secret");
     }
     // A code card names the site itself, so a label cannot pose as another one.
-    const askText = codeOrigin
-      ? `Code for ${new URL(codeOrigin).host}`
-      : String(args.label ?? "Code");
+    const codeSite = codeOrigin && new URL(codeOrigin).host;
+    const askText = codeSite ? `Code for ${codeSite}` : String(args.label ?? "Code");
     if (!(await renewRunLease(deps, runId, ctx.workerId, ctx.fence))) {
       return pauseForSecret(ctx);
     }
@@ -450,7 +450,12 @@ export const secretTools: ToolHandlers = {
     await reportBotMessageWait(deps, run, bot, redactSecrets(askText, ctx.secrets), ctx.attempt.id);
     await notifyRun(deps, run, {
       kind: "help",
-      ...secretAskNotification(displayName(bot.name, "Bot"), askText, ctx.secrets),
+      ...(await waitingAlert(
+        ctx,
+        "answer",
+        secretAskPreview(askText, ctx.secrets),
+        codeSite && secretAskPreview(`${codeSite} 인증 코드`, ctx.secrets),
+      )),
       botId: bot.id,
       threadId: thread.id,
       messageId: paused.messageId,

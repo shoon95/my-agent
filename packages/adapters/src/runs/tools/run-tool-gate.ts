@@ -8,7 +8,6 @@ import {
   connectorReadRequiresApproval,
   connectorToolApprovalIdentity,
   connectorToolRequiresApproval,
-  displayName,
   outboundSiteGate,
   outsideRunToolRequiresApproval,
   ownComputerActionNeedsReview,
@@ -33,7 +32,7 @@ import {
   runSecretKind,
 } from "@rakazo/db";
 import { z } from "zod";
-import { approvalAlert } from "../../approvals/approval-alert.js";
+import { koreanToolName, waitingAlert } from "../../approvals/approval-alert.js";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
 import {
   approvalActionName,
@@ -966,7 +965,7 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
   const action = approvalActionName(name, args, card.batch, ctx.secrets);
   await notifyRun(deps, run, {
     kind: "help",
-    ...(await approvalAlert(deps.prisma, run.userId, displayName(bot.name, "Bot"), name, action)),
+    ...(await waitingAlert(ctx, "approval", action, koreanToolName(name, action))),
     botId: bot.id,
     threadId: thread.id,
     messageId: paused.messageId,

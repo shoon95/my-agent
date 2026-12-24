@@ -2126,6 +2126,10 @@ msgstr "อนุญาตเครื่องมือทั้งหมดท
 msgid "Allow Archive bot ({0})?"
 msgstr "เก็บถาวรบอท “{0}” โดยไม่ลบไหม?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "สร้างที่อยู่อีเมลให้บอทนี้ไหม?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "อนุญาตการคลิกและการพิมพ์"
@@ -2143,6 +2147,15 @@ msgstr "อนุญาตให้บอทสื่อสารข้ามส
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow custom API connections"
 msgstr "อนุญาตการเชื่อมต่อ API แบบกำหนดเอง"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "ลบอีเมลที่บอทได้รับไหม?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "สร้างฉบับร่างถึง “{0}” ในแอปเมลบน Mac ของคุณไหม?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
@@ -3407,6 +3420,7 @@ msgstr "กำลังท่องเว็บผ่านคอมพิวเ
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "บั๊ก"
 
@@ -7711,9 +7725,11 @@ msgstr "ลบ"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
 msgstr "ลบ \"{0}\" ไหม?"
 
@@ -9065,6 +9081,7 @@ msgstr "ล้มเหลว"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "ข้อเสนอแนะ"
 
@@ -9638,6 +9655,7 @@ msgstr "ค่าเฮดเดอร์"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "เฮดเดอร์"
 
@@ -10470,6 +10488,7 @@ msgid "Keys"
 msgstr "API key"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "ประเภท"
 
@@ -11230,6 +11249,7 @@ msgstr "ไคลเอนต์ OAuth ของ MCP"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "เซิร์ฟเวอร์ MCP"
 
@@ -15062,6 +15082,11 @@ msgstr "รายงานการตรวจสอบที่ไม่มี
 msgid "repository"
 msgstr "repository"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "ส่งคำขอแบบเสียค่าใช้จ่ายไปที่ “{0}” ไหม?"
+
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
 msgstr "ขอรหัสใหม่"
@@ -16024,6 +16049,7 @@ msgid "Searching…"
 msgstr "กำลังค้นหา…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "ข้อมูลลับ"
 
@@ -16190,6 +16216,7 @@ msgstr "ส่งรหัสลบบัญชี"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "ส่งข้อเสนอแนะ"
 
@@ -16597,6 +16624,7 @@ msgid "Shared logins"
 msgstr "ล็อกอินที่แชร์"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "ความจำที่แชร์"
 
@@ -17015,6 +17043,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "สกิล"
 
@@ -18299,6 +18328,7 @@ msgstr "การเรียกสายนี้สิ้นสุดไปแ
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "การดำเนินการนี้ย้อนกลับไม่ได้"
 

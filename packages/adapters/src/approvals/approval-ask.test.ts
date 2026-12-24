@@ -1130,7 +1130,7 @@ describe("approval card words", () => {
       tool: "paid_request",
       args: { url: "https://example.test/pay" },
       english: ["Request example.test?", "https://example.test/pay"],
-      worded: ["Request example.test?", "https://example.test/pay"],
+      worded: ["<paidRequest|example.test>", "https://example.test/pay"],
     },
     {
       tool: "send_email",

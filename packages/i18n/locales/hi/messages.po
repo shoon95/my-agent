@@ -2132,6 +2132,10 @@ msgstr "सभी मौजूदा और भविष्य के टूल 
 msgid "Allow Archive bot ({0})?"
 msgstr "बॉट “{0}” को डिलीट किए बिना आर्काइव करें?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "इस बॉट के लिए ईमेल पता बनाएं?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "क्लिक और टाइपिंग की अनुमति दें।"
@@ -2149,6 +2153,15 @@ msgstr "अलग-अलग स्पेस के बॉट्स के बी
 #: packages/i18n/src/organization-policy.ts
 msgid "Allow custom API connections"
 msgstr "कस्टम API कनेक्शन की अनुमति दें"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "बॉट को मिले ईमेल हटाएं?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "आपके Mac के मेल ऐप में “{0}” के लिए ड्राफ़्ट बनाएं?"
 
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
@@ -3413,6 +3426,7 @@ msgstr "पेयर किए गए कंप्यूटर से ब्र�
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "बग"
 
@@ -7717,11 +7731,13 @@ msgstr "डिलीट करें"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
-msgstr "\"{0}\" हटाएं?"
+msgstr "‎\"{0}\" हटाएं?"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
@@ -9071,6 +9087,7 @@ msgstr "विफल"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "फ़ीडबैक"
 
@@ -9644,6 +9661,7 @@ msgstr "हेडर मान"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "हेडर"
 
@@ -10476,6 +10494,7 @@ msgid "Keys"
 msgstr "कुंजियाँ"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "प्रकार"
 
@@ -11236,6 +11255,7 @@ msgstr "MCP OAuth क्लाइंट"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "MCP सर्वर"
 
@@ -15068,6 +15088,11 @@ msgstr "बिना बदलाव वाली जाँचों की र�
 msgid "repository"
 msgstr "रिपॉज़िटरी"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "“{0}” साइट को सशुल्क अनुरोध भेजें?"
+
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
 msgstr "नया कोड मँगाएँ"
@@ -16030,6 +16055,7 @@ msgid "Searching…"
 msgstr "खोजा जा रहा है…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "सीक्रेट"
 
@@ -16196,6 +16222,7 @@ msgstr "हटाने का कोड भेजें"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "फ़ीडबैक भेजें"
 
@@ -16603,6 +16630,7 @@ msgid "Shared logins"
 msgstr "साझा लॉगिन"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "साझा मेमोरी"
 
@@ -17021,6 +17049,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "स्किल"
 
@@ -18305,6 +18334,7 @@ msgstr "यह कॉल अब नहीं बज रही है।"
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "इसे पूर्ववत नहीं किया जा सकता।"
 
