@@ -1,6 +1,7 @@
 import type { RpcOutput } from "@rakazo/contracts";
 import { isRunWaitingOnUser, isUnauthorizedError } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
+import type { QueryFunction, QueryKey } from "@tanstack/react-query";
 import { selectedSpaceId, subscribeSpaceSelection } from "../api/api";
 import {
   currentSessionGeneration,
@@ -14,10 +15,9 @@ import { subscribeAppState } from "../platform/app-foreground";
 import { queryClient, rpcQuery } from "../query/query";
 
 type Waiting = RpcOutput<"runs/approvals">["waiting"];
-type Run = Pick<
-  RpcOutput<"runs/list">["runs"][number],
-  "runId" | "botId" | "groupId" | "sideThreadId" | "status"
->;
+type RunRow = RpcOutput<"runs/list">["runs"][number];
+type Chat = Pick<RunRow, "botId" | "groupId" | "sideThreadId">;
+type Run = Chat & Pick<RunRow, "runId" | "status">;
 type Bot = Pick<
   RpcOutput<"bots/list">[number],
   "id" | "spaceId" | "pinned" | "status" | "threadStatus" | "updatedAt"
@@ -26,10 +26,11 @@ type Bot = Pick<
 // 로그아웃, 계정 전환, 서버 변경, 서버가 로그인을 거절한 때가 모두 여기를 지난다.
 registerSessionDiskCache(() => homeWidget?.clear());
 
-const chatLink = (bot: Bot | undefined) =>
-  bot
-    ? `thread?${new URLSearchParams({ spaceId: bot.spaceId, botId: bot.id, widget: "1" })}`
-    : null;
+/** 알림 통로도 같은 주소를 만든다(WidgetState.kt). */
+const chatLink = (spaceId: string, { botId, groupId, sideThreadId }: Chat) =>
+  groupId
+    ? `group-thread?${new URLSearchParams({ spaceId, groupId })}`
+    : `thread?${new URLSearchParams({ spaceId, botId, widget: "1", ...(sideThreadId && { sideThreadId }) })}`;
 
 const isAsking = (bot: Bot) => isRunWaitingOnUser(bot.threadStatus ?? bot.status);
 
@@ -49,8 +50,12 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
   const [favorite] = [...bots].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt),
   );
+  const spaceId = bots[0]?.spaceId ?? "";
+  const asking = bots.find(isAsking);
+  // 그룹이나 곁가지에서만 물었으면 기다리는 봇이 없다.
+  const chat = asking ? { botId: asking.id, groupId: null } : asked[0];
   return {
-    spaceId: bots[0]?.spaceId ?? "",
+    spaceId,
     waiting: [
       ...new Set([
         ...cards.map(({ message }) => message.runId ?? message.id),
@@ -60,8 +65,8 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
     ],
     more,
     at,
-    open: cards.length + more ? "pending-approvals" : chatLink(bots.find(isAsking)),
-    talk: chatLink(favorite),
+    open: cards.length + more ? "pending-approvals" : chat ? chatLink(spaceId, chat) : null,
+    talk: favorite ? chatLink(spaceId, { botId: favorite.id, groupId: null }) : null,
   };
 }
 
@@ -77,24 +82,24 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
   if (!(await widget.placed())) return;
   const at = Date.now();
   const spaceId = selectedSpaceId();
-  // 이 읽기는 거절당해도 로그아웃시키지 않는다. 로그인이나 공간을 잃은 위젯은 여기서 지운다.
-  const read = <T>(query: Promise<T>) =>
-    query.catch(async (error) => {
-      if (isUnauthorizedError(error) && spaceId === selectedSpaceId()) await widget.clear();
-      throw error;
-    });
+  // 번번이 따로 묻는다. 화면과 나눠 쓰면 화면이 다시 읽으려고 끊을 때 답을 잃고, 앞서 물은 것과
+  // 나눠 쓰면 옛 답을 지금 것으로 적는다.
+  const read = <T>({ queryKey, queryFn }: { queryKey: QueryKey; queryFn: QueryFunction<T> }) =>
+    queryClient
+      .fetchQuery({ queryKey: [...queryKey, "widget", turn], queryFn, gcTime: 0 })
+      .catch(async (error) => {
+        // 이 읽기는 거절당해도 로그아웃시키지 않는다. 로그인이나 공간을 잃은 위젯은 여기서 지운다.
+        if (isUnauthorizedError(error) && spaceId === selectedSpaceId()) await widget.clear();
+        throw error;
+      });
   // 답을 기다리는 동안 로그인이나 공간이 바뀌면 읽기가 스스로 실패해, 늦은 답이 남지 않는다.
   const [approvals, active, bots] = await Promise.all([
-    read(queryClient.fetchQuery({ ...rpcQuery("runs/approvals"), staleTime: 0 })),
-    read(
-      queryClient.fetchQuery({
-        ...rpcQuery("runs/list", { filter: "active", sideChats: true }),
-        staleTime: 0,
-      }),
-    ),
-    read(queryClient.fetchQuery({ ...rpcQuery("bots/list"), staleTime: 0 })),
+    read(rpcQuery("runs/approvals")),
+    read(rpcQuery("runs/list", { filter: "active", sideChats: true })),
+    read(rpcQuery("bots/list")),
   ]);
-  // 그사이 앱을 다시 오갔으면 그때의 것이 맞다. 늦게 쓰면 알림 통로가 더한 작업을 지운다.
+  // 그사이 앱을 다시 오가거나 공간을 바꿨으면 그때의 것이 맞다. 늦게 쓰면 알림 통로가 더한 작업을
+  // 지운다. 기다리는 일이 더 끼지 않게 쓰기 바로 앞에서 본다.
   if (turn !== latest) return;
   await widget.setWork(JSON.stringify(widgetWork(approvals.waiting, active.runs, bots, at)));
 }

@@ -42,7 +42,7 @@ class AgendaTest {
   }
 
   @Test
-  fun `달력을 허락하지 않았으면 일정이 없다고 하지 않고 허락을 청한다`() {
+  fun `달력을 허락하지 않았거나 읽지 못했으면 일정이 없다고 하지 않고 허락을 청한다`() {
     assertEquals(Schedule.AskAccess, schedule(true, null, time(24, 9), seoul))
     assertEquals(Schedule.AskAccess, schedule(false, null, time(24, 9), seoul))
   }

@@ -1,0 +1,7 @@
+<resources>
+  <color name="home_widget_surface">#FF202020</color>
+  <color name="home_widget_text">#FFFFFFFF</color>
+  <color name="home_widget_text_muted">#99EBEBF5</color>
+  <color name="home_widget_action">#FFFFFFFF</color>
+  <color name="home_widget_action_text">#FF000000</color>
+</resources>
