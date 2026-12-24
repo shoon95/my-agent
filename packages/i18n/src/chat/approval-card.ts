@@ -297,7 +297,9 @@ export function askRows(ask: Ask, dates = i18n.locale): AskRow[] {
     ask.detailFormat === "code" ? PHRASES.command(["", "", ""], dates) : (address ?? when ?? "");
   const tells = ask.words?.detail?.some(({ say }) => NOTICES.has(say));
   return rows.map((row, index) => {
-    const alone = row.action ? t`Tools` : index ? undefined : first;
+    // A warning under the values, which would fold away with nothing to say so.
+    const below = row.sentence ? t`Details` : undefined;
+    const alone = row.action ? t`Tools` : index ? below : first;
     const notice = tells && row.name === undefined && !row.action;
     return { ...row, label: row.name ?? alone, ...(notice ? { notice } : {}) };
   });
