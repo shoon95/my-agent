@@ -21,6 +21,7 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops"))
 import inbox
+import payments
 import worker
 from imap_server import Server, message, multipart, part
 
@@ -666,6 +667,148 @@ class ChatWithFile(unittest.TestCase):
         self.assertNotIn("file", self.answer("f1", {}, ())[1][0][1])
         reply, turns, _ = self.answer("f1", {"error": "읽지 못하는 형식이에요."})
         self.assertEqual((reply["answer"], len(turns)), ("읽지 못하는 형식이에요.", 1))
+
+
+class Payments(unittest.TestCase):
+    """결제 메일에서 보낸 곳, 금액, 날짜만 읽는다."""
+
+    ASK = {"since": 1_790_000_000_000, "read": {}}
+    PAID = "주문번호 20261203-77881\n신한카드 1234-56**-****-9876\n승인번호 30012345\n"
+    PAID += "합계 9,000원\n부가세 900원\n총 결제금액 9,900원"
+
+    def read(self, subject, body, sender="A <a@a.com>", kind="plain"):
+        mail = EmailMessage()
+        mail["From"], mail["Subject"] = sender, subject
+        mail["Date"] = "Thu, 03 Dec 2026 09:00:00 +0900"
+        mail.set_content(body, subtype=kind)
+        raw = mail.as_bytes()
+        return payments.wanted(raw) and payments.payment(raw, 1_797_000_000_000)
+
+    def test_the_amount_paid_is_picked_and_other_mail_is_left_out(self):
+        for subject, body, want in (
+            ("결제 영수증", self.PAID, (990000, "KRW", "paid")),
+            ("결제 안내", "정가 13,900원\n할인 3,900원\n결제금액 1만원", None),
+            ("결제 영수증", "합계 ￦4,900\n요금 ￦5,900", (490000, "KRW", "paid")),
+            ("구독 영수증", "합계 ￦49\n다음 정기 결제 금액 ￦9", (4900, "KRW", "regular")),
+            ("결제 완료", "결제금액(VAT 포함) 24,200원", (2420000, "KRW", "paid")),
+            ("결제 완료", "5,000원 6,000원", None),
+            ("Receipt", "Subtotal $9.08\nTax $0.91\nTotal $9.99", (999, "USD", "paid")),
+            ("Receipt", "Discount $1, USD 5, renews on Jan 3", (500, "USD", "regular")),
+            ("환불 완료", "환불금액 9,900원", (990000, "KRW", "ended")),
+            ("구독이 해지되었어요", "안녕히 가세요", (0, "", "ended")),
+            ("(광고) 구독 할인", "결제금액 100원", None),
+            ("결제에 실패했어요", "결제금액 9,900원", None),
+            ("결제 예정 안내", "결제금액 9,900원", None),
+            ("결제하신 상품 배송", "결제금액 9,900원", None),
+            ("구독을 시작해 보세요", "월 9,900원", None),
+            ("회의 자료", "결제금액 9,900원", None),
+            # 내지 않은 것이 본문에만 적혀 있다.
+            ("구독 결제 안내", "결제 실패. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "결제가 정상 처리되지 않았어요. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "미납 상태예요. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "결제될 예정이에요. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "다음 결제 금액 9,900원", None),
+            ("Your payment", "We could not process your card. Total $9", None),
+            ("Your payment", "Payment declined. Total $9", None),
+            ("구독 결제", "결제 금액 9,900원. 결제 실패 시 멈춰요", (990000, "KRW", "regular")),
+            ("구독 결제", "결제 금액 1,000원. 다음결제 예정일 5일", (100000, "KRW", "regular")),
+            ("구독 결제", "결제 금액 9원. 다음 자동 결제 예정", (900, "KRW", "regular")),
+            ("구독 결제", "결제 금액 9원. 결제 후 환불되지 않았어요", (900, "KRW", "regular")),
+            ("구독 결제", "결제 금액 9원. 결제하지 않았다면 알려 주세요", (900, "KRW", "regular")),
+            ("구독 결제", "결제 금액 9원. 결제하지 않았으면 문의", (900, "KRW", "regular")),
+            ("구독 결제", "결제 금액 9원. 승인하지 않았을 경우", (900, "KRW", "regular")),
+            ("결제 안내", "결제 실패. 결제 금액 9,900원. 승인번호 없음", None),
+            ("결제 안내", "결제 실패. 영수증 없음. 결제 금액 9,900원", None),
+            ("결제 영수증", "지난 결제 실패. 결제 금액 9원", (900, "KRW", "paid")),
+            ("결제 안내", "지난 결제 실패. 합계 9원 승인번호: 12", (900, "KRW", "paid")),
+            ("Payment", "Payment failed, not paid. Total $9", None),
+            ("Your payment", "Not paid. Total $9", None),
+            ("Your payment", "This has not been paid yet. Total $9", None),
+            ("Invoice", "Status: Unpaid. Total $9.00. Amount paid: $0.00", None),
+            ("Invoice", "Status: Unpaid. Total $9.00. Total paid: $0.00", None),
+            ("Invoice", "It has been paid. Total $9. Upcoming invoice: May", (900, "USD", "paid")),
+            ("Invoice", "Status: Paid. Total $9. Upcoming invoice: May", (900, "USD", "paid")),
+            ("Invoice", "You paid US$0.50. Upcoming invoice: May", (50, "USD", "paid")),
+            ("Invoice", "You paid EUR 9.00. Upcoming invoice: May", (900, "EUR", "paid")),
+            ("Invoice", "$10.00 was paid. Upcoming invoice: May", (1000, "USD", "paid")),
+            ("Invoice", "Status: Unpaid. Total $9.00. You paid $0.00", None),
+            ("Invoice", "Status: Unpaid. Total $9.00. $0.00 was paid", None),
+            ("Invoice", "Status: Unpaid. Total $9.00. 0.00 USD has been paid", None),
+            ("Invoice", "Status: Unpaid. Total $9.00. You paid GBP 0.00", None),
+            ("Invoice", "Total $9.00. You paid: 0.00", None),
+            ("Invoice", "Total $9.00. 0.00 was paid", None),
+            ("Invoice", "Total $9.00. You paid 0.50", (900, "USD", "paid")),
+            ("Invoice", "Total $9.00. 10.00 was paid", (900, "USD", "paid")),
+            ("Invoice", "Total $9.00. You paid: US$0.00", None),
+            ("Your payment", "We couldn't charge $9.99. If you paid already, relax", None),
+            ("구독 결제 안내", "결제 승인이 되지 않았습니다. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "결제 처리를 하지 못했어요. 결제 금액 9,900원", None),
+            ("결제 안내", "결제 실패 뒤 결제 완료. 합계 9,900원", (990000, "KRW", "paid")),
+        ):
+            with self.subTest(subject + " " + body):
+                row = self.read(subject, body)
+                got = row and (row["amount"], row["currency"], row["kind"])
+                self.assertEqual(got or None, want)
+
+    def test_only_a_short_name_a_domain_and_the_day_come_out(self):
+        page = "<style>결제금액 9,900원</style><p>합계</p><b>4,900</b>원<!-- 1,000원 -->"
+        name = "\u202e넷플릭 <b>\t[링크](http://x.test) " + "가 " * 30
+        row = self.read("결제 영수증", page, f'"{name}" <a@mail.shop.co.kr>', "html")
+        self.assertEqual((row["amount"], row["domain"]), (490000, "shop.co.kr"))
+        self.assertRegex(row["name"], r"^넷플릭 b 링크 \(http x.test\)( 가)+$")
+        self.assertEqual((len(row["name"]), row["at"]), (30, 1_796_256_000_000))
+        self.assertIsNone(self.read("결제 영수증", self.PAID, "x"))
+        started = time.monotonic()
+        for body in ("₩" + "1" * 60_000, "₩1" + ",111" * 15_000, "할인" * 30_000):
+            self.read("결제 영수증", body + "9,900원")
+        self.assertLess(time.monotonic() - started, 2)
+
+    def serve(self, *subjects):
+        plain = part(b"text/plain", b"8bit", b"hi")
+        shop = b"From: Shop <a@shop.com>\r\n"
+        mails = [message(x, plain, sender=shop, body=self.PAID) for x in subjects]
+        server = Server(dict(enumerate(mails, 1)))
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def paid(self, server, **read):
+        rows = Attachments.fetch(self, server, paid={**self.ASK, "read": read})
+        # 받은 메일은 언제나 모두 온다.
+        self.assertEqual(sum("title" in row for row in rows), len(server.mails))
+        return next((row for row in rows if "paid" in row), None)
+
+    def test_new_mail_is_read_first_then_older_mail_a_little_each_day(self):
+        server = self.serve("결제 1", "소식", "결제 2", "결제 3", "결제 4")
+        with patch.object(inbox, "MAX_PAID", 2):
+            first = self.paid(server)
+            paid = first.pop("paid")
+            self.assertEqual(first, {"validity": "77", "low": 4, "high": 5})
+            self.assertEqual({row["amount"] for row in paid}, {990000})
+            self.assertNotRegex(json.dumps(paid), "9876|30012345|77881|\\\\u")
+            server.mails[6] = server.mails[5]
+            second = self.paid(server, **first)
+            self.assertEqual((second["low"], second["high"]), (2, 6))
+        third = self.paid(server, validity="77", low=2, high=6)
+        self.assertEqual((len(third["paid"]), third["low"]), (1, 1))
+        # 메일함의 번호가 바뀌었으면 처음부터 다시 읽는다.
+        self.assertEqual(len(self.paid(server, validity="1", low=1, high=9)["paid"]), 5)
+
+    def test_trouble_costs_only_what_was_not_read_yet(self):
+        server = self.serve("결제 1", "결제 2", "결제 3")
+        server.mails[2]["parts"][b""] = b"Date: x\r\n" + server.mails[2]["parts"][b""]
+        self.assertEqual(len(self.paid(server)["paid"]), 2)
+        with patch.dict(self.ASK, since=1_797_900_000_000):
+            self.assertEqual(self.paid(server)["paid"], [])
+        started = time.monotonic()
+        for status in (b"NO", b"", b"STALL"):
+            with self.subTest(status), patch.object(inbox, "PAID_UNTIL", 1):
+                server.broken = {b"UID FETCH 1 (INTERNALDATE BODY.": status}
+                found = self.paid(server)
+                self.assertEqual((len(found["paid"]), found["low"]), (1, 2))
+        self.assertLess(time.monotonic() - started, 5)
+        server.broken = {b"UID SEARCH SINCE": b"NO"}
+        self.assertIsNone(self.paid(server))
 
 
 if __name__ == "__main__":

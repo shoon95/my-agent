@@ -25,6 +25,8 @@ from email.utils import (
 )
 from itertools import takewhile
 
+from payments import payment, wanted
+
 # 이름의 끝으로 여는 방법을 정한다. 여기에 없는 형식은 받지 않는다.
 KINDS = {
     **dict.fromkeys((".txt", ".csv", ".tsv", ".md", ".log", ".json", ".ics"), "text"),
@@ -49,6 +51,10 @@ LIST_UNTIL = 20
 LISTED = "(INTERNALDATE BODYSTRUCTURE)"
 # 보낸 메일은 이때까지만 살핀다. 답이 왔는지 끝까지 보지 못했으면 아무것도 주지 않는다.
 SENT_UNTIL = 30
+# 결제 메일은 남은 때에 읽는다. 다 못 읽으면 이어서 읽게 어디까지 읽었는지 준다.
+PAID_UNTIL, MAX_PAID = 33, 200
+SUBJECT = "(BODY.PEEK[HEADER.FIELDS (SUBJECT)])"
+WHOLE_MAIL = "(INTERNALDATE BODY.PEEK[]<0.131072>)"
 # 끝인사의 답은 이만큼만 기다린다.
 GOODBYE = 3
 LINKS = "(INTERNALDATE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES"
@@ -313,12 +319,16 @@ def letter(found):
     }
 
 
-def letters(box, since):
-    """연 폴더에 since 뒤로 들어온 메일을 모두 준다."""
+def numbers(box, since):
+    """연 폴더에 since 뒤로 들어온 메일의 번호."""
     # 서버는 자기 시간대의 날짜로 찾으므로 하루 넉넉하게 묻는다.
     day = time.strftime("%d-%b-%Y", time.gmtime(since / 1000 - 86_400))
-    uids = (checked(box.uid("SEARCH", None, "SINCE", day))[0] or b"").split()
-    found = []
+    return (checked(box.uid("SEARCH", None, "SINCE", day))[0] or b"").split()
+
+
+def letters(box, since):
+    """연 폴더에 since 뒤로 들어온 메일을 모두 준다."""
+    uids, found = numbers(box, since), []
     for n in range(0, len(uids), 200):
         rows = checked(box.uid("FETCH", b",".join(uids[n : n + 200]), LINKS))
         found += [letter(row) for row in answers(rows) if b"]" in row]
@@ -391,6 +401,48 @@ def add_sent(box, mails, mine, since, until, done, after, read):
             thread = (mail["refs"] or [mail["id"]])[0]
             links = {"mail": digest(mail["id"]), "thread": digest(thread)}
             mails.append({"to": to, "at": mail["at"], **links, **found})
+
+
+def unbroken(work, *given):
+    """깨진 메일 하나가 날마다 나머지를 막지 않게, 읽지 못하는 메일은 없는 것으로 본다."""
+    try:
+        return work(*given)
+    except TimeoutError:
+        raise
+    except Exception:
+        return None
+
+
+def add_payments(box, mails, validity, since, read):
+    """받은 편지함의 결제 메일에서 읽은 것을 붙인다.
+
+    전에 읽은 뒤로 온 메일을 먼저 읽고, 남은 때에 그 앞의 메일을 새것부터 거슬러 읽는다.
+    """
+    checked(box.select("INBOX", readonly=True))
+    uids = sorted(map(int, numbers(box, since)))
+    if read.get("validity") != validity:
+        last = max(uids, default=0)
+        read = {"validity": validity, "low": last + 1, "high": last}
+    found = {"paid": [], **read}
+    mails.append(found)
+    later = [uid for uid in uids if uid > read["high"]]
+    before = [uid for uid in reversed(uids) if uid < read["low"]]
+    left = MAX_PAID
+    for side, rest in (("high", later), ("low", before)):
+        for n in range(0, len(rest), 200):
+            part = rest[n : n + 200]
+            rows = checked(box.uid("FETCH", ",".join(map(str, part)), SUBJECT))
+            heads = {int(x[b"UID"]): x[b"]"] for x in answers(rows) if b"]" in x}
+            for uid in part:
+                if unbroken(wanted, heads.get(uid, b"")):
+                    if not left:
+                        return
+                    left -= 1
+                    mail = items(checked(box.uid("FETCH", str(uid), WHOLE_MAIL)))
+                    bill = lambda: payment(mail[b"BODY[]<0>"], arrived(mail))
+                    if (row := unbroken(bill)) and row["at"] >= since:
+                        found["paid"].append(row)
+                found[side] = uid
 
 
 def dimensions(data):
@@ -509,6 +561,8 @@ def read(box, config, started):
     if ask := config.get("sent"):
         mine = config["mail"]
         within(box, left(SENT_UNTIL), lambda: add_sent(box, mails, mine, **ask))
+    if ask := config.get("paid"):
+        within(box, left(PAID_UNTIL), lambda: add_payments(box, mails, validity, **ask))
     return mails
 
 

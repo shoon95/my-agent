@@ -120,10 +120,11 @@ class Handler(socketserver.StreamRequestHandler):
                 self.send(b'* 2 FETCH (UID %d INTERNALDATE "%s"' % (uid, mail["date"]))
                 self.send(b" BODYSTRUCTURE ", mail["structure"], b")\r\n")
                 return mail.get("end", b"OK")
-            wanted = re.fullmatch(rb"BODY\.PEEK\[([\d.]*)\]<0\.(\d+)>", item)
+            dated = b'INTERNALDATE "%s" ' % mail["date"] if b"DATE" in item else b""
+            wanted = re.search(rb"BODY\.PEEK\[([\d.]*)\]<0\.(\d+)>$", item)
             if not (data := mail["parts"][wanted[1]][: int(wanted[2])]):
                 return b"OK"
-            self.send(b"* 2 FETCH (UID %d BODY[%s]<0> " % (uid, wanted[1]))
+            self.send(b"* 2 FETCH (UID %d %sBODY[%s]<0> " % (uid, dated, wanted[1]))
             if wanted[1] and server.cut:
                 self.send(b"{%d}\r\n" % len(data), data[: len(data) // 2])
                 return b""
