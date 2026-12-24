@@ -46,10 +46,12 @@ UNPAID = words(
     r"(?:payment|charge|card) (?:has |was |is )?(?:failed|declined|unsuccessful)",
     r"(?:unable to|could ?n[o']t|could not) (?:process|charge|collect)",
     r"upcoming (?:payment|charge|invoice)|\bunpaid\b|\bnot (?:been |yet )*paid\b",
+    r"you paid[:\s]{0,2}(?:usd?)?\W?0(?:\.00)?(?![.,]?\d)|(?<![\d.,])0(?:\.00)? (?:was|has been) paid",
 )
 DONE = words(
     r"(?:결제|승인|출금|납부)[가를이]? ?(?:완료(?![되하]지|하|를)|되었|됐)",
-    r"승인 ?번호\W{0,3}\d|\b(?:been|was|you|status:?) paid\b|thank you for your (?:payment|purchase)",
+    r"승인 ?번호\W{0,3}\d|\b(?:been|was|status:?) paid\b|you paid[:\s]{0,2}(?:usd?)?\W?\d",
+    r"thank you for your (?:payment|purchase)",
 )
 REGULAR = words(
     r"정기 ?(?:결제|구독|배송)|자동 ?(?:결제|갱신|이체)|월 ?(?:회비|구독|이용료)",
