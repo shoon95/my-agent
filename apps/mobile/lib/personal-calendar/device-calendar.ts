@@ -57,8 +57,10 @@ function matches({ accountId, calendarId }: Target, target: Target) {
   return accountId === target.accountId && calendarId === target.calendarId;
 }
 
+/** Names the calendar a confirmation is about. One without a name shows its id, to tell it apart. */
 function label(info: CalendarInfo) {
-  return info.accountName ? `${info.name}\n${info.accountName}` : info.name;
+  const name = info.name.trim() ? info.name : `${t`Untitled`} (${info.calendarId})`;
+  return info.accountName ? `${name}\n${info.accountName}` : name;
 }
 
 function confirm(title: string, message: string, action: string): Promise<boolean> {

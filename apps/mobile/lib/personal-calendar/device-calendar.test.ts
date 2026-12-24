@@ -176,24 +176,29 @@ describe("Android calendars with columns left empty", () => {
     });
   });
 
-  it("adds an event to a calendar without a name, account or time zone", async () => {
+  it("tells apart two calendars without a name or account before it reads or adds", async () => {
     const empty = { title: null, timeZone: null, source: { type: null, name: null } };
-    const target = { ...destination(), ...empty };
-    const listed = await read(target);
-    const [info] = (listed as { data: { calendars: (typeof calendar)[] } }).data.calendars;
-    if (!info) throw new Error("not listed");
-    const { source, accountId, calendarId } = info;
+    const listEvents = vi.fn(async () => []);
+    const target = { ...destination(), ...empty, listEvents };
+    const listed = await read({ ...target, id: "13" }, target);
+    const { calendars } = (listed as { data: { calendars: (typeof calendar)[] } }).data;
+    const { source, accountId, calendarId } = calendars[1]!;
+    const chosen = { source, accountId, calendarId };
+    const window = { from: "2026-11-10T00:00:00Z", to: "2026-11-11T00:00:00Z" };
     native.alert.mockImplementation((_title, _message, actions) => actions[1].onPress());
-    const prepared = await prepareDeviceCalendar(
-      {
-        ...event,
-        input: { ...event.input, calendar: { source, accountId, calendarId } },
-      },
-      () => true,
-    );
-    if (!("perform" in prepared)) throw new Error(prepared.status);
-    expect(await prepared.perform()).toMatchObject({ status: "ok", data: { id: "saved" } });
-    expect(native.alert.mock.calls[0]?.[1]).not.toContain("null");
+    const operations: CalendarOperation[] = [
+      { action: "list_calendar_events", input: { calendar: chosen, window } },
+      { ...event, input: { ...event.input, calendar: chosen } },
+    ];
+    for (const operation of operations) {
+      const prepared = await prepareDeviceCalendar(operation, () => true);
+      if (!("perform" in prepared)) throw new Error(prepared.status);
+      expect(await prepared.perform()).toMatchObject({ status: "ok" });
+    }
+    expect(listEvents).toHaveBeenCalledOnce();
+    expect(target.createEvent).toHaveBeenCalledOnce();
+    const asked = native.alert.mock.calls.map(([, message]) => message.split("\n"));
+    expect(asked).toEqual([["Untitled (12)"], expect.arrayContaining(["Untitled (12)"])]);
   });
 });
 
