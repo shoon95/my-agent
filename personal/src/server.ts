@@ -44,7 +44,7 @@ import {
   prepareInstruction,
   newsInstruction,
   recoveryInstruction,
-  replyInstruction,
+  requestInstructions,
   persistenceInstruction,
 } from "./brief.prompt";
 import { Store } from "./store";
@@ -822,9 +822,7 @@ function workspace(data: string, account: string, primary: boolean) {
                       ? j.context.sharedResearch
                         ? researchInMeet
                         : researchPublicTopic
-                      : j.kind === "reply"
-                        ? replyInstruction
-                        : undefined,
+                      : requestInstructions[j.kind],
         parts: j.kind === "media" ? manifest(j.room) : undefined,
       });
     }
@@ -1061,7 +1059,7 @@ function workspace(data: string, account: string, primary: boolean) {
             "failed",
             "분석 연결이 끊어졌어요. 다시 시도해 주세요.",
           );
-        else if (!["listen", "brief", "reply"].includes(j.kind))
+        else if (!["listen", "brief", "reply", "travel"].includes(j.kind))
           db.add(
             j.room,
             "error",

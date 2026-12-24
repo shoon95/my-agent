@@ -5,6 +5,7 @@ import { morningNotice } from "./morning";
 import { tellOverlaps } from "./overlaps";
 import { addNote, mailNotice } from "./planner";
 import { setting, storeSetting } from "./settings";
+import { tellTravel } from "./travel";
 import {
   acceptActivity,
   type BrokenApp,
@@ -119,7 +120,8 @@ export function settleCore(
   settleQuiet(db, core);
   const settled = settleApps(db, core?.broken);
   const told = tellOverlaps(db, core?.upcoming);
-  return acceptActivity(db, core) || settled || told;
+  const late = tellTravel(db, core);
+  return acceptActivity(db, core) || settled || told || late;
 }
 
 /**

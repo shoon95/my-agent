@@ -17,12 +17,13 @@ type Event = {
   at: number;
   end: number | null;
   status?: string;
+  place?: string;
   /** 본체가 글을 풀지 못했다. */
   sealed?: boolean;
 };
 
 /** 가상 시계로 도는 하루. 본체 달력 자리에는 정해 둔 일정이 있다. */
-function calendar(t: TestContext) {
+export function calendar(t: TestContext) {
   t.mock.timers.enable({ apis: ["Date"], now: korea("24T09:00") });
   const dir = fs.mkdtempSync("/tmp/overlaps-");
   const open = () => new Store(dir + "/personal.sqlite");
@@ -68,21 +69,35 @@ function calendar(t: TestContext) {
   /** 그 시각에 본체를 읽고, 지금까지 온 카드의 수를 준다. */
   const at = (time: string | number) => {
     t.mock.timers.setTime(typeof time === "string" ? korea(time) : time);
-    const upcoming = state.events
+    const read = state.events
       .filter((e) => {
         const wait = e.at - Date.now() + state.took;
         return wait > 0 && wait <= week;
       })
       .sort((a, b) => a.at - b.at)
-      .slice(0, 61)
-      .map(({ title, status = "planned", sealed, ...row }) => ({
-        ...row,
-        titleFields: ["title"],
-        values: sealed ? null : JSON.stringify({ title, status }),
-      }));
+      .slice(0, 61);
+    // 본체는 겹치지 않고 가까이 있기만 한 일정을 따로 준다. 시험에서는 장소를 적은 것이 그렇다.
+    const meets = (a: Event) =>
+      read.some((b) => b !== a && a.at < (b.end ?? 0) && b.at < (a.end ?? 0));
+    const [nearby, upcoming] = [true, false].map((near) =>
+      read
+        .filter((e) => near === (e.place !== undefined && !meets(e)))
+        .map(({ title, status = "planned", sealed, place, ...row }) => ({
+          ...row,
+          titleFields: ["title"],
+          values: sealed
+            ? null
+            : JSON.stringify({ title, status, location: place }),
+        })),
+    );
     const { timezone } = state;
     const quiet = state.quiet && { ...state.quiet, timezone };
-    state.changed = settleCore(state.db, { upcoming, quiet, timezone });
+    state.changed = settleCore(state.db, {
+      upcoming,
+      nearby,
+      quiet,
+      timezone,
+    });
     return cards().length;
   };
   const next = () => at(Date.now() + minute);

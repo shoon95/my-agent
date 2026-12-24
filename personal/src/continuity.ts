@@ -30,6 +30,7 @@ export function pruneTransient(db: Store, now: number) {
     "DELETE FROM promises WHERE max(at,coalesce(told,0),coalesce(unixepoch(nullif(due,''))*1000,0))<?",
     now - 30 * day,
   );
+  db.write("DELETE FROM travel_times WHERE at<=?", now - 30 * day);
   db.write(
     "DELETE FROM payments WHERE day<date(?,'-800 days')",
     today(db, now).date,
@@ -51,9 +52,9 @@ export function pruneTransient(db: Store, now: number) {
     now - 30 * day,
   );
 }
-/** 이제 시작하기에는 늦은 작업. 답장 초안은 앞선 대화를 기다릴 수 있어 자막 확인보다 오래 둔다. */
+/** 이제 시작하기에는 늦은 작업. 답장 초안과 이동 시간은 앞선 일을 기다릴 수 있어 자막 확인보다 오래 둔다. */
 export const tooLate =
-  "(kind='listen' AND created<? OR kind='reply' AND created<?)";
+  "(kind='listen' AND created<? OR kind IN ('reply','travel') AND created<?)";
 export const lateAt = (now: number) => [now - 90_000, now - 5 * 60_000];
 /** 아무도 가져가지 않은 채 늦어진 작업을 버린다. */
 export function dropUnclaimed(db: Store, now: number) {
