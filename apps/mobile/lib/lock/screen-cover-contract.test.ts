@@ -20,12 +20,21 @@ it("안드로이드 13부터는 최근 앱 화면만 가려 사용자의 화면 
 });
 
 it("권한 창이 떠 있을 때가 아니라 화면에서 사라졌을 때 떠난 것으로 본다", () => {
-  expect(kotlin).toMatch(/onActivityStopped[^}]+leftAt = leftAt \?: now\(\)\s+cover\(\)/);
+  expect(kotlin).toMatch(
+    /onActivityStopped\([^}]+if \(left === current\(\) && enabled\) leave\(\)/,
+  );
+  expect(kotlin).toMatch(/fun leave\(\) \{\s+leftAt = leftAt \?: now\(\)\s+cover\(\)/);
   expect(kotlin).toContain("onActivityPaused(paused: Activity) = Unit");
 });
 
+it("켜는 사이에 앱을 떠났으면 그때라도 가리고, 떠난 것으로 센다", () => {
+  expect(kotlin).toMatch(
+    /"setEnabled"\)[^}]+leftAt = null[^}]+if \(next && !onScreen\(\)\) leave\(\)\s+\}\.runOnQueue/,
+  );
+});
+
 it("떠날 때 미리 숨겨, 돌아오는 첫 순간에 열려 있던 창이 그려지지 않는다", () => {
-  expect(kotlin).toMatch(/onActivityStopped[^}]+cover\(\)[^}]+hideWindows\(\)/);
+  expect(kotlin).toMatch(/fun leave\(\)[^}]+cover\(\)[^}]+hideWindows\(\)/);
 });
 
 it("잠금 위에 뜰 창의 표시 이름이 앱과 폰에서 같다", () => {

@@ -36,6 +36,7 @@ import {
   startMorning,
 } from "./morning";
 import { setting, storeSetting, wake } from "./settings";
+import { sentAsk, type Unanswered } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
 
 const NEVER_KEPT = new Set(["password", "api_key", "resident_number"]);
@@ -285,7 +286,7 @@ export function planAction(
 const readingCalendar = new WeakSet<Store>();
 export async function reviewWithMail(
   db: Store,
-  mailbox: Pick<Mailbox, "status" | "check">,
+  mailbox: Pick<Mailbox, "status" | "check" | "version">,
   now = Date.now(),
   calendar?: Calendar,
 ) {
@@ -294,12 +295,15 @@ export async function reviewWithMail(
   const scheduled =
     Number(setting(db, "review")) <= now && !morningWaits(db, now);
   const morning = calendar && morningDue(db, now);
+  const { version } = mailbox;
+  let waiting: Unanswered[] = [];
   if (morning || (scheduled && setting(db, "proactive") !== "off")) {
     const status = mailbox.status();
     if (status.busy) return recovering;
     if (status.connected) {
       // Mailbox records its own errors. A failed refresh must not block other reminders.
-      await mailbox.check().catch(() => {});
+      const sent = morning ? sentAsk(db, now) : undefined;
+      waiting = await mailbox.check({}, sent).catch(() => []);
     }
   }
   if (morning) {
@@ -307,9 +311,11 @@ export async function reviewWithMail(
     const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
       readingCalendar.delete(db),
     );
-    // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑을 껐을 수 있다.
+    // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑이나 메일 연결을 껐을 수 있다.
     now = Date.now();
-    if (morningDue(db, now)) startMorning(db, morning.date, entries, now);
+    if (version !== mailbox.version) waiting = [];
+    if (morningDue(db, now))
+      startMorning(db, morning.date, entries, now, waiting);
   }
   const briefed = !!morning || finishMorning(db, now);
   // 브리핑에 실을 할 일을 먼저 말하지 않도록 정기 확인은 브리핑이 나간 뒤에 한다. 정해 둔 알림은 제때 보낸다.
@@ -516,7 +522,7 @@ export function saveBrief(
   } catch {}
   const request = JSON.parse(job.request);
   if (request.reason === "morning")
-    return saveMorning(db, request, result?.replyMails, now);
+    return saveMorning(db, request, result, now);
   if (!result || typeof result.note !== "string" || result.note.length > 650) {
     addNote(
       db,

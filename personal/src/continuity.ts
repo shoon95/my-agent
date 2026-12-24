@@ -18,7 +18,7 @@ const internal = ["brief", "chat", "media", "prepare", "news"];
 export function pruneTransient(db: Store, now: number) {
   db.write("DELETE FROM inputs WHERE kind!='memory' AND at<=?", now - 3 * day);
   db.write(
-    "DELETE FROM settings WHERE k LIKE 'mailOmit/%' AND CAST(v AS INTEGER)<?",
+    "DELETE FROM settings WHERE (k LIKE 'mailOmit/%' OR k LIKE 'sentDone/%') AND CAST(v AS INTEGER)<?",
     now - 30 * day,
   );
   db.write(

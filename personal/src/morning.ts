@@ -5,6 +5,7 @@ import { Problem, review } from "./domain";
 import { countTalk, quietEnd, today } from "./frequency";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
+import { settleSent, type Unanswered } from "./unanswered";
 
 const minute = 60_000,
   hour = 60 * minute;
@@ -40,6 +41,7 @@ export function setMorningHour(db: Store, value: unknown) {
   if (typeof value !== "string" || !hours.includes(value))
     throw new Problem("아침 브리핑 시각을 다시 선택해 주세요.");
   storeSetting(db, "morningHour", value);
+  morningJob(db, Date.now());
 }
 
 /**
@@ -63,12 +65,13 @@ export function morningDue(db: Store, now: number) {
   return day?.date === latest(db).date ? null : day;
 }
 
-/** 새 메일이 있으면 답할 메일을 모델에 묻고, 없으면 바로 보낸다. */
+/** 새 메일이나 답을 보지 못한 메일이 있으면 무엇을 넣을지 모델에 묻고, 없으면 바로 보낸다. */
 export function startMorning(
   db: Store,
   date: string,
   entries: CalendarEntry[],
   now: number,
+  waiting: Unanswered[] = [],
 ) {
   db.atomic(() => {
     const updates = db.all(
@@ -79,44 +82,61 @@ export function startMorning(
     const before = Number(setting(db, "lastWake"));
     storeSetting(db, "morning", JSON.stringify({ date, at, entries, before }));
     storeSetting(db, "lastWake", String(at));
-    if (!updates.length) return send(db, [], now);
+    if (!updates.length && !waiting.length) return send(db, [], now);
     if (db.one("SELECT count(*) n FROM jobs").n >= 24)
       return send(db, null, now);
-    const request = { reason: "morning", today: date, updates, review: [] };
-    db.enqueue("home", "brief", JSON.stringify(request));
+    const request = { reason: "morning", today: date, updates, waiting };
+    db.enqueue("home", "brief", JSON.stringify({ ...request, review: [] }));
   });
 }
-/** 모델이 고른 메일을 넣어 보낸다. 실패했으면 picks가 없어 메일 줄이 빠진다. */
+function pick<T>(from: T[], numbers: unknown) {
+  if (!Array.isArray(numbers)) return null;
+  return [...new Set(numbers)].flatMap((n) => from[n - 1] ?? []);
+}
+/** 모델이 고른 메일을 넣어 보낸다. 실패했으면 result가 없어 메일 줄이 빠진다. */
 export function saveMorning(
   db: Store,
-  request: { today: string; updates: { label: string; body: string }[] },
-  picks: unknown,
+  request: {
+    today: string;
+    updates: { label: string; body: string }[];
+    waiting?: Unanswered[];
+  },
+  result: { replyMails?: unknown; waitingMails?: unknown } | undefined,
   now: number,
 ) {
-  if (request.today !== latest(db).date) return;
-  const mails =
-    Array.isArray(picks) &&
-    [...new Set(picks)].flatMap((n) => request.updates[n - 1] ?? []);
-  send(db, mails || null, now);
+  if (request.today !== latest(db).date || !open(db, now)) return;
+  const asked = request.waiting ?? [];
+  const waiting = pick(asked, result?.waitingMails);
+  send(db, pick(request.updates, result?.replyMails), now, waiting ?? []);
+  if (!waiting) return;
+  // 개수로만 알린 메일은 다음 날 다시 묻는다.
+  const unnamed = waiting.slice(shown);
+  const settled = asked.filter((mail) => !unnamed.includes(mail));
+  settleSent(db, settled, now);
 }
 /** 시작한 브리핑이 답할 메일을 모델이 고르기를 기다리고 있는지. */
 export function morningWaits(db: Store, now: number) {
   const { date, id } = latest(db);
   return !!date && id === undefined && open(db, now)?.date === date;
 }
+/**
+ * 답을 기다리는 작업. 만든 지 오래됐거나 브리핑을 껐으면, 메일 앞부분이 든 요청을 남기지 않고 지운다.
+ * 서버가 꺼져 있었으면 전날 것이 오늘 것과 함께 남아 있을 수 있어, 저마다 만든 때로 본다.
+ */
+export function morningJob(db: Store, now: number) {
+  const waits = morningWaits(db, now);
+  const jobs = db.all(
+    "SELECT id,created FROM jobs WHERE kind='brief' AND json_extract(request,'$.reason')='morning'",
+  );
+  const live = jobs.filter((j) => waits && now < j.created + patience);
+  for (const job of jobs) if (!live.includes(job)) cancelWork(db, job.id);
+  return live[0];
+}
 /** 답이 늦거나 메일 연결을 해제해 작업이 사라졌으면 메일 없이 보낸다. */
 export function finishMorning(db: Store, now: number) {
-  const { date, at } = latest(db);
-  if (!morningWaits(db, now)) return false;
-  const job = db.one(
-    "SELECT id FROM jobs WHERE kind='brief' AND json_extract(request,'$.today')=? AND json_extract(request,'$.reason')='morning'",
-    date,
+  return db.atomic(
+    () => !morningJob(db, now) && morningWaits(db, now) && send(db, null, now),
   );
-  if (job && now < at! + patience) return false;
-  return db.atomic(() => {
-    if (job) cancelWork(db, job.id);
-    return send(db, null, now);
-  });
 }
 
 const short = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 80);
@@ -132,6 +152,7 @@ function send(
   db: Store,
   mails: { label: string; body: string }[] | null,
   now: number,
+  waiting: Unanswered[] = [],
 ) {
   const day = open(db, now);
   if (!day) return false;
@@ -166,6 +187,17 @@ function send(
       (mails ?? []).map(
         ({ label, body }) => short(body.split("\n")[0]) + " · " + label,
       ),
+    ),
+    ...section(
+      "답을 기다리는 메일 (받은 편지함에서 아직 답을 못 봤어요)",
+      waiting.map(({ title, to, at }) => {
+        const sent = new Date(at).toLocaleDateString("ko-KR", {
+          timeZone: day.zone,
+          month: "long",
+          day: "numeric",
+        });
+        return `${short(title) || "제목 없음"} · ${to} · ${sent}에 보냄`;
+      }),
     ),
     ...section(
       "할 일",

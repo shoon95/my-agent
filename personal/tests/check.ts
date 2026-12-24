@@ -1523,14 +1523,10 @@ test("disabled reviews never touch mail, and a mail outage cannot suppress a due
   const db = new Store(":memory:");
   t.after(() => db.db.close());
   let checks = 0;
+  const status = { busy: false, connected: true, last: 0, error: "" };
   const mailbox = {
-    status: () => ({
-      busy: false,
-      connected: true,
-      keeper: "server" as const,
-      last: 0,
-      error: "",
-    }),
+    version: 0,
+    status: () => ({ ...status, keeper: "server" as const }),
     check: async () => {
       checks++;
       throw Error("unavailable");
