@@ -4046,6 +4046,10 @@ msgstr "檢查更新"
 msgid "Check in."
 msgstr "匯報近況。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "要查看影片的進度嗎？"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "請在語音設定中確認即時通話已準備就緒。"

@@ -3,6 +3,7 @@ import { isBuiltinToolName } from "@rakazo/contracts";
 import { displayName } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { CHECK_VIDEO } from "./own-tool-words.js";
 
 /** The built-in tools that ask, in Korean. One that is not here keeps the name its card had. */
 const KOREAN_NAMES: Partial<Record<BuiltinToolName, string>> = {
@@ -56,8 +57,10 @@ const KOREAN_NAMES: Partial<Record<BuiltinToolName, string>> = {
   web_fetch: "웹페이지 열기",
 };
 
-export const koreanToolName = (toolName: string) =>
-  isBuiltinToolName(toolName) ? KOREAN_NAMES[toolName] : undefined;
+export function koreanToolName(toolName: string, action: string): string | undefined {
+  if (toolName === "generate_video" && action === CHECK_VIDEO) return "동영상 진행 확인";
+  return isBuiltinToolName(toolName) ? KOREAN_NAMES[toolName] : undefined;
+}
 
 /** What a run waits for, after the bot's name. */
 const TITLES = {

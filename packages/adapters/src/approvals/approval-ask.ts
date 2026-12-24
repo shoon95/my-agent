@@ -42,7 +42,14 @@ import { calendarCard } from "./calendar-card.js";
 import type { CardGroup, ValueRow } from "./card-rows.js";
 import { byRank, cardText, cutText, fittingLines, valueRow } from "./card-rows.js";
 import { clockCard } from "./clock-card.js";
-import { argumentPhrase, deletion, ownQuestion, valuePhrase } from "./own-tool-words.js";
+import {
+  argumentPhrase,
+  CHECK_VIDEO,
+  checksVideo,
+  deletion,
+  ownQuestion,
+  valuePhrase,
+} from "./own-tool-words.js";
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
@@ -300,7 +307,10 @@ function approvalAskBlock(
       approvalEffectId: effectId,
       text: title.text,
       words: { text: title.marks },
-      detail: truncate(redactSecrets(commandInFolder(args), secrets), MAX_APPROVAL_DETAIL_LENGTH),
+      detail: truncate(
+        redactSecrets(commandInFolder(args.command, String(args.cwd ?? "").trim()), secrets),
+        MAX_APPROVAL_DETAIL_LENGTH,
+      ),
       detailFormat: "code",
       status: "pending",
       actions: [
@@ -377,9 +387,10 @@ function approvalAskBlock(
   };
 }
 
-function commandInFolder({ cwd, command }: Record<string, unknown>): string {
-  const folder = typeof cwd === "string" ? cwd.trim() : "";
-  return `${folder ? `cd ${folder}\n` : ""}${String(command ?? "")}`;
+/** A folder with a space at either end is quoted, or it reads as another folder. */
+function commandInFolder(command: unknown, folder: string): string {
+  const shown = folder === folder.trim() ? folder : JSON.stringify(folder);
+  return `${shown ? `cd ${shown}\n` : ""}${String(command ?? "")}`;
 }
 
 /** 제목은 마크다운으로 그려지므로 사람이 지은 이름이 서식으로 바뀌지 않게 한다. */
@@ -421,6 +432,7 @@ export function approvalActionName(
   batch: ToolBatch | undefined,
   secrets: string[],
 ): string {
+  if (checksVideo(toolName, args)) return CHECK_VIDEO;
   return (
     batchActionNames(args, batch, secrets) ?? readableToolName(redactSecrets(toolName, secrets))
   );
@@ -472,6 +484,7 @@ function approvalQuestion(
     if (toolName === "draft_mac_mail") return ask("draftMail", target);
   }
   if (toolName === "create_note" && !args.to && target) return ask("createNote", target);
+  if (checksVideo(toolName, args)) return say("checkVideo");
   const own = target ? undefined : ownQuestion(toolName);
   if (own) return say(own);
   const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
@@ -630,7 +643,7 @@ function approvalDetail(
       delete rest.durationSeconds;
     }
     if (toolName === "shell" && typeof rest.cwd === "string" && typeof rest.command === "string") {
-      rest.command = commandInFolder(rest);
+      rest.command = commandInFolder(rest.command, rest.cwd);
       delete rest.cwd;
     }
     const deletes = deletion(toolName, args);

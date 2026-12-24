@@ -4040,6 +4040,10 @@ msgstr "Перевірити оновлення"
 msgid "Check in."
 msgstr "Заходьте."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Перевірити перебіг створення відео?"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "Перевірте в налаштуваннях голосу, чи готові живі виклики."

@@ -57,6 +57,11 @@ export function valuePhrase(toolName: string, key: string, value: unknown): Card
   return kind && (value === "bug" || value === "feedback") ? value : undefined;
 }
 
+export const CHECK_VIDEO = "Check video";
+/** With only a job, the tool makes nothing: it looks up a video already asked for. */
+export const checksVideo = (toolName: string, args: Record<string, unknown>) =>
+  toolName === "generate_video" && args.prompt === undefined && args.jobId !== undefined;
+
 export const ownQuestion = (toolName: string) =>
   isBuiltinToolName(toolName) ? OWN_QUESTIONS[toolName] : undefined;
 

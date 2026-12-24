@@ -965,7 +965,7 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
   const action = approvalActionName(name, args, card.batch, ctx.secrets);
   await notifyRun(deps, run, {
     kind: "help",
-    ...(await waitingAlert(ctx, "approval", action, koreanToolName(name))),
+    ...(await waitingAlert(ctx, "approval", action, koreanToolName(name, action))),
     botId: bot.id,
     threadId: thread.id,
     messageId: paused.messageId,

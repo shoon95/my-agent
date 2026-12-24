@@ -1002,6 +1002,12 @@ describe("approval card arguments", () => {
       tools: [{ tool_slug: "GMAIL_SEND_EMAIL", arguments: { to: "a@example.test" } }],
     };
     expect(approvalActionName("MULTI_EXECUTE", args, batch, [])).toBe("Gmail send email");
+    expect(approvalActionName("generate_video", { jobId: "job-1" }, undefined, [])).toBe(
+      "Check video",
+    );
+    expect(approvalActionName("generate_video", { prompt: "Waves" }, undefined, [])).toBe(
+      "Generate video",
+    );
     expect(approvalActionName("web_fetch", { url: "https://a.test" }, undefined, [])).toBe(
       "Web fetch",
     );
@@ -1071,7 +1077,7 @@ describe("approval card words", () => {
     },
     {
       tool: "user_computer_shell",
-      args: { command: "ls k3y-secret", cwd: "~/trip" },
+      args: { command: "ls k3y-secret", cwd: " ~/trip " },
       english: ["Run on your computer?", "cd ~/trip\nls [redacted]"],
       worded: ["<runOnComputer>", "cd ~/trip\nls [redacted]"],
     },

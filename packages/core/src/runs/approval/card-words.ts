@@ -140,6 +140,7 @@ export const CARD_PHRASES = {
   // What the built-in tools make, send or forget, and what they call their values.
   generateImage: "Allow Generate image?",
   generateVideo: "Allow Generate video?",
+  checkVideo: "Check on the video?",
   seconds: "{0} seconds",
   createNote: "Allow Create note → {0}?",
   sendMacMessage: "Allow Send mac message?",

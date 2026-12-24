@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { koreanToolName, waitingAlert } from "./approval-alert.js";
+import { CHECK_VIDEO } from "./own-tool-words.js";
 
 type Said = Parameters<typeof waitingAlert> extends [unknown, ...infer Rest] ? Rest : never;
 
@@ -16,10 +17,16 @@ describe("waitingAlert", () => {
     const korean = speaks("ko-KR");
     expect(await alert(korean, "answer", "Which?")).toBe("Haru: 답변을 기다려요 / Which?");
     expect(await alert(korean, "screen", "Sign in")).toBe("Haru: 화면에서 해 주세요 / Sign in");
-    const approval = (tool: string) =>
-      alert(speaks("ko"), "approval", "Gmail send email", koreanToolName(tool));
+    const approval = (tool: string, action = "Gmail send email") =>
+      alert(speaks("ko"), "approval", action, koreanToolName(tool, action));
     expect(await approval("send_mac_message")).toBe("Haru 승인 요청 / 메시지 보내기");
     expect(await approval("MULTI_EXECUTE")).toBe("Haru 승인 요청 / Gmail send email");
+    // A connected app can have a tool that reads the same.
+    for (const [tool, name] of [
+      ["generate_video", "동영상 진행 확인"],
+      ["installed__demo__check_video", CHECK_VIDEO],
+    ] as const)
+      expect(await approval(tool, CHECK_VIDEO)).toBe(`Haru 승인 요청 / ${name}`);
   });
 
   it("speaks English to everyone else, and when the language cannot be read", async () => {
