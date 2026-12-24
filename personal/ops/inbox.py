@@ -374,7 +374,10 @@ def add_sent(box, mails, mine, since, until, done, after):
             to = mail["to"][0][:95]
             mails.append({"id": key, "to": to, "at": mail["at"], **text})
             left -= 1
-    for mail in [mail for mail in once if mail["at"] > after][:MAX_READ]:
+    fresh = [mail for mail in once if mail["at"] > after]
+    # 다음에는 마지막 때 뒤부터 읽으므로, 같은 때에 보낸 것은 함께 읽는다.
+    last = fresh[:MAX_READ][-1]["at"] if fresh else 0
+    for mail in [mail for mail in fresh if mail["at"] <= last]:
         if found := peek(box, mail["uid"], written):
             first, *others = mail["to"]
             to = first[:95] + (f" 외 {len(others)}명" if others else "")

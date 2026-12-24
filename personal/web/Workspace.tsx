@@ -196,7 +196,7 @@ export function Workspace({
                   onClick={() => {
                     if (
                       confirm(
-                        "비밀번호와 저장한 미리보기, 하겠다고 하신 문장을 지울까요? 기존 대화와 초안은 유지돼요.",
+                        "비밀번호와 저장한 미리보기, 하겠다고 하신 문장을 지울까요? 기존 대화와 아침 브리핑, 초안은 유지돼요.",
                       )
                     )
                       void save({ action: "disconnectMail" });

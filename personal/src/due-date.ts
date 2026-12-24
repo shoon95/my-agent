@@ -17,39 +17,48 @@ const dates = new RegExp(
     [
       `(?<near>${Object.keys(near).join("|")})`,
       String.raw`(?:(?<week>이번\s*주|금주|다음\s*주|차주)\s*)?(?<name>[${names}])요일`,
-      String.raw`(?<month>\d{1,2})월\s*(?<date>\d{1,2})일${weekday}`,
+      String.raw`(?:(?<year>\d{4}년|\d\d년|내년|작년)\s*)?(?<month>\d{1,2})월\s*(?<date>\d{1,2})일${weekday}`,
       // "3일 정도"나 "1/2"와 헷갈리지 않게 뒤에 오는 말을 본다.
-      String.raw`(?:(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일)(?=\s*(?:에|\(|오전|오후|전?\s?까지))${weekday}`,
+      String.raw`(?:(?:(?<year>\d{4})\/)?(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일)(?=\s*(?:에|\(|오전|오후|전?\s?까지))${weekday}`,
     ].join("|") +
     `)(?<limit>${limit})?`,
   "g",
 );
+/** 글에 적힌 해. 적지 않았으면 없다. */
+const named = (year: string | undefined, now: number) =>
+  year &&
+  ({ 내년: now + 1, 작년: now - 1 }[year] ?? (parseInt(year) % 2000) + 2000);
 
 /**
  * 글에 적힌 기한. 글을 쓴 날(from)에서 센다. 하루로 정할 수 없으면 빈 글이다.
- * relative가 false이면 쓴 날을 몰라도 되는 "12월 18일"만 읽는다.
+ * relative가 false이면 쓴 날을 몰라도 되는 "12월 18일"만 읽는다. field는 기한만 적는 칸이다.
  */
-export function dueDate(text: string, from: string, relative = true) {
+export function dueDate(
+  text: string,
+  from: string,
+  { relative = true, field = false } = {},
+) {
   const start = Date.parse(from);
   const now = new Date(start);
   const found = [...text.matchAll(dates)].flatMap(({ groups = {} }) => {
     if (!relative && !groups.month) return [];
-    // "오늘 말씀하신 자료"처럼 지난 일을 말할 때가 많다.
-    if (near[groups.near] === 0 && !groups.limit) return [];
+    // 문장에서는 "오늘 말씀하신 자료"처럼 지난 일을 말할 때가 많다.
+    if (near[groups.near] === 0 && !groups.limit && !field) return [];
     let at: number;
     if (groups.date) {
       const wanted = Number(groups.date);
       const index = groups.month ? Number(groups.month) - 1 : now.getUTCMonth();
+      const year = named(groups.year, now.getUTCFullYear());
       const pick = (months: number) => {
         const day = new Date(
-          Date.UTC(now.getUTCFullYear(), index + months, wanted),
+          Date.UTC(year || now.getUTCFullYear(), index + months, wanted),
         );
         return day.getUTCDate() === wanted ? day.getTime() : NaN;
       };
       at = pick(0);
       if (!groups.month && at < start) at = pick(1);
       // 1월을 말하는 12월이면 내년이다. 얼마 지나지 않은 날은 지난 일을 말한 것이다.
-      if (at < start - 180 * day) at = pick(12);
+      if (!year && at < start - 180 * day) at = pick(12);
     } else if (groups.name) {
       // 월요일이 0이다.
       const ahead = names.indexOf(groups.name) - ((now.getUTCDay() + 6) % 7);

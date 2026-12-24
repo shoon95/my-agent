@@ -55,6 +55,11 @@ test("a date is read only when the sentence names one day", () => {
     ["지난 금요일 자료 내일 보낼게요", "12-18"],
     ["1월 5일까지", "2027-01-05", "2027-01-05"],
     ["3일까지 드릴게요", "2027-01-03"],
+    // 해를 적었으면 그 해다.
+    ["2027년 12월 24일까지", "2027-12-24", "2027-12-24"],
+    ["27년 12월 24일까지", "2027-12-24", "2027-12-24"],
+    ["내년 12월 24일까지", "2027-12-24", "2027-12-24"],
+    ["2027/12/24까지", "2027-12-24", "2027-12-24"],
   ];
   for (const none of [
     "미정",
@@ -65,6 +70,8 @@ test("a date is read only when the sentence names one day", () => {
     "월요일 회의와 수요일 회의 자료를 보내 드릴게요",
     "오늘 말씀하신 자료 보내 드릴게요",
     "12월 3일 회의 자료 보낼게요",
+    "2025년 12월 24일 자료 보낼게요",
+    "작년 12월 24일 자료 보낼게요",
     "12월 40일까지",
     "3일 정도 걸릴 것 같아요",
     "3일 안에 보낼게요",
@@ -74,8 +81,14 @@ test("a date is read only when the sentence names one day", () => {
   const full = (due = "") => (due.length === 5 ? "2026-" + due : due);
   for (const [text, due, alone] of cases) {
     assert.equal(dueDate(text, "2026-12-17"), full(due), text);
-    assert.equal(dueDate(text, "2026-12-17", false), full(alone), text);
+    assert.equal(
+      dueDate(text, "2026-12-17", { relative: false }),
+      full(alone),
+      text,
+    );
   }
+  // 기한만 적는 칸에서는 "오늘"이 기한이다.
+  assert.equal(dueDate("오늘", "2026-12-17", { field: true }), "2026-12-17");
 });
 
 test("what I said I would do comes up once, on its day or three weekdays later", async (t) => {
@@ -98,7 +111,8 @@ test("what I said I would do comes up once, on its day or three weekdays later",
     promises: [...picks(input).promises, 9, "x"],
   });
   assert.equal(await at("23T08:00"), 0);
-  // 약속일 수 있는 문장만 넘긴다. 인사와 메일 전체는 넘기지 않는다.
+  // 약속일 수 있는 문장만 넘긴다. 인사와 메일 전체, 메일의 번호는 넘기지 않는다.
+  assert.doesNotMatch(JSON.stringify(state.input), /@x>|"read"/);
   assert.deepEqual(
     state.input.said.map(({ text, due }: Said) => [text, due]),
     [
@@ -205,6 +219,8 @@ test("tasks written in a meeting's notes come up with who is named there", async
     "- 담당 미정 · 발표 · 자료 보내기 · 기한 내일 〔1, 2〕",
     "- 김하나 · 장소 잡기 · 기한 미정 〔3〕",
     "- 김하나 · 장소 잡기 · 기한 미정 〔5〕",
+    "- 박두리 · 장소 잡기 · 기한 미정 〔6〕",
+    "- 박두리 · 장소 잡기 · 기한 30일까지 〔7〕",
     "- 담당 미정 · 비밀번호: abcd1234! 바꾸기 · 기한 내일 〔4〕",
   ]);
   meet("file", "23T11:00", "upload", [
@@ -231,7 +247,18 @@ test("tasks written in a meeting's notes come up with who is named there", async
   await at("28T08:00");
   assert.deepEqual(lines(cards()[1].text), [
     "- “장소 잡기” · 주간 회의 · 12월 23일 회의에서 나온 할 일 · 담당 김하나",
+    "- “장소 잡기” · 주간 회의 · 12월 23일 회의에서 나온 할 일 · 담당 박두리",
   ]);
+  await at("30T08:00");
+  assert.deepEqual(lines(cards()[2].text), [
+    "- “장소 잡기” · 주간 회의 · 12월 23일 회의에서 나온 할 일 · 담당 박두리 · 기한 오늘",
+  ]);
+  // 저녁 회의에서 "오늘"까지라고 한 일은 다음 날 아침에 묻는다.
+  meet("late", "30T18:00", "meet", [
+    "- 김하나 · 자료 보내기 · 기한 오늘 〔1〕",
+  ]);
+  await at("31T08:00");
+  assert.match(lines(cards()[3].text).join(), /자료 보내기.*기한 12월 30일$/);
   assert.ok(state.asked.every(({ reason }) => reason !== "morning"));
 });
 
@@ -262,6 +289,18 @@ test("what is already on the to-do list is not told twice, and three are named a
   assert.deepEqual(names(-1), ["일정"]);
   // 할 일을 스스로 만들지 않는다.
   assert.equal(db.tasks().length, 4);
+});
+
+test("one that was only counted still comes up after the server was off for long", async (t) => {
+  const { state, at, cards } = mornings(t);
+  state.answer = picks;
+  state.written = ["견적서", "시안", "도면", "모형"].map((name, n) =>
+    wrote(name, `14T1${n}:00`, `15일까지 ${name} 보내 드릴게요.`),
+  );
+  await at("25T08:00");
+  assert.match(cards()[0].text, /그 밖에 1개/);
+  await at("26T08:00");
+  assert.match(lines(cards()[1].text).join(), /모형.*기한 12월 15일/);
 });
 
 test("disconnecting mail erases its promises, and time erases the rest", async (t) => {

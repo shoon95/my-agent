@@ -541,10 +541,11 @@ class Unanswered(unittest.TestCase):
         # 숨은참조로 받는 사람은 세지도 적지도 않는다.
         self.assertEqual(found[1]["to"], "p0@x.test 외 4명")
         self.assertEqual(found[1]["thread"], "<b@x>")
-        # 하루에 스무 통까지, 오래된 것부터 읽는다.
-        rows = [(15 + n // 5, f"{n}", written(kim, n)) for n in range(23)]
-        titles = [row["title"] for row in self.mine(self.serve(rows))]
-        self.assertEqual(titles, [f"{n}" for n in range(20)])
+        # 하루에 스무 통까지, 오래된 것부터 읽는다. 마지막 것과 같은 때에 보낸 것은 함께 읽는다.
+        for last, days in ((20, 5), (24, 6)):
+            rows = [(15 + n // days, f"{n}", written(kim, n)) for n in range(26)]
+            titles = [row["title"] for row in self.mine(self.serve(rows))]
+            self.assertEqual(titles, [f"{n}" for n in range(last)])
 
     def test_what_others_wrote_is_cut_from_my_mail(self):
         theirs = "내일까지 계약서 보내 드릴게요."

@@ -67,8 +67,19 @@ export function findPromises(db: Store, mails: Written[]): Said[] {
     });
 }
 
+/** 모델에 보낼 브리핑 요청. 메일을 가리키는 번호와 읽은 때는 서버에만 둔다. */
+export function withoutIds(request: string) {
+  const { said, read, ...rest } = JSON.parse(request);
+  if (!said) return request;
+  const shown = (said as Said[]).map(({ mail, thread, ...row }) => row);
+  return JSON.stringify({ ...rest, said: shown });
+}
+
 function keep(db: Store, { room, mail, thread, ...row }: Kept) {
-  const id = [room ?? mail, row.text].join("\n");
+  // 회의에서는 여럿이 같은 일을 맡거나, 한 사람이 두 번에 나눠 맡기도 한다.
+  const id = [...(room ? [room, row.who, row.due] : [mail]), row.text].join(
+    "\n",
+  );
   db.write(
     "INSERT OR IGNORE INTO promises(id,room,mail,thread,text,who,title,at,due) VALUES(?,?,?,?,?,?,?,?,?)",
     createHash("sha256").update(id).digest("hex"),
@@ -93,7 +104,8 @@ export function keepMeetingTasks(db: Store, since: number) {
         /^- (.+?) · (.+) · 기한 (.+) 〔[\d, ]+〕$/.exec(line) ?? [];
       if (!text || secret(title, line)) continue;
       // 올린 녹화는 언제 한 회의인지 몰라 "내일"이 며칠인지 알 수 없다.
-      const due = dueDate(limit, today(db, at).date, kind === "meet");
+      const relative = kind === "meet";
+      const due = dueDate(limit, today(db, at).date, { relative, field: true });
       const who = owner === "담당 미정" ? "" : owner;
       keep(db, { room, text, who, title, at, due });
     }
@@ -105,17 +117,15 @@ const words = (title: string) =>
   (title.match(/[\p{L}\p{N}]{2,}/gu) ?? []).map((word) =>
     word.replace(/(?<=..)(?:하기|기|을|를)$/u, ""),
   );
-/** 오늘 물어볼 약속. 기한이 있으면 그날부터, 없으면 평일 며칠 뒤부터다. 할 일에 있는 것은 뺀다. */
+/** 오늘 물어볼 약속. 기한이 있으면 그날부터, 없으면 평일 며칠 뒤부터 지울 때까지다. 할 일에 있는 것은 뺀다. */
 export function duePromises(db: Store, now: number): Promised[] {
-  const { since, until } = waited(db, now);
   const tasks = db
     .tasks()
     .map((task) => ({ ...task, words: words(task.title) }));
   return db
     .all(
-      "SELECT p.*,r.kind='upload' uploaded FROM promises p LEFT JOIN rooms r ON r.id=p.room WHERE told IS NULL AND CASE due WHEN '' THEN at>=? AND at<? ELSE due>=? AND due<=? END ORDER BY due='',due,at",
-      ...[since, until],
-      ...[today(db, since).date, today(db, now).date],
+      "SELECT p.*,r.kind='upload' uploaded FROM promises p LEFT JOIN rooms r ON r.id=p.room WHERE told IS NULL AND CASE due WHEN '' THEN at<? ELSE due<=? END ORDER BY due='',due,at",
+      ...[waited(db, now).until, today(db, now).date],
     )
     .filter(
       ({ who, text, at }) =>

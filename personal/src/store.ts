@@ -16,7 +16,7 @@ import {
   validateBrief,
 } from "./continuity";
 import { noticeSchema } from "./notices";
-import { promiseSchema } from "./promises";
+import { promiseSchema, withoutIds } from "./promises";
 import { morningJob, toldThisMorning } from "./morning";
 import { planSchema, saveBrief } from "./planner";
 import { wake } from "./settings";
@@ -459,7 +459,7 @@ export class Store {
         id: j.id,
         room: j.room,
         kind: j.kind,
-        request: j.request,
+        request: j.kind === "brief" ? withoutIds(j.request) : j.request,
         attempt: claimWork(this, j.id, now),
         lease,
         context,
