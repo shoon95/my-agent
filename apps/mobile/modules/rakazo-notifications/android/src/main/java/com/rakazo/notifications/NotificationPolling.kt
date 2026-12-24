@@ -73,7 +73,13 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
    */
   fun meetSideChats(recent: RunPage): Boolean {
     if (knowsSideChats || !recent.sideChats) return false
-    seen += recent.runs.filter { it.sideThreadId != null }.map { it.runId }
+    // 비공개 봇은 전에 곁가지가 본 대화를 가려, 이미 본 곁가지 답보다 먼저 끝난 답이 이제야 나온다.
+    // 목록은 새것부터다.
+    val hiding = mutableSetOf<String>()
+    seen += recent.runs.filter { run ->
+      if (run.sideThreadId != null && run.runId in seen) hiding += run.botId
+      run.sideThreadId != null || (run.groupId == null && run.botId in hiding)
+    }.map { it.runId }
     knowsSideChats = true
     return true
   }

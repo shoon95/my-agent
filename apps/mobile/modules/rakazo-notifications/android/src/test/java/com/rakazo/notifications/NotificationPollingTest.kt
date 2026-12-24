@@ -355,6 +355,23 @@ class NotificationPollingTest {
   }
 
   @Test
+  fun `곁가지가 가리던 본 대화의 지난 답은 알리지 않고, 그 뒤에 온 답과 다른 대화의 답은 알린다`() {
+    // 옛 목록은 비공개 봇의 곁가지를 본 대화와 한 줄로 묶었다.
+    val side = run("last-week").copy(sideThreadId = "side")
+    val hidden = run("last-month")
+    val group = run("group").copy(groupId = "group")
+    val otherBot = run("other").copy(botId = "other")
+    fun heard(vararg runs: RunRecord): List<RunRecord> {
+      val completions = PollCompletions(mutableSetOf(side.runId))
+      completions.meetSideChats(RunPage(runs.toList(), sideChats = true))
+      return completions.page(runs.toList())
+    }
+    assertEquals(listOf(group, otherBot), heard(side, otherBot, group, hidden))
+    // 처음 보는 곁가지는 본 대화를 가린 적이 없다.
+    assertEquals(listOf(hidden), heard(side.copy(runId = "unseen"), hidden, side))
+  }
+
+  @Test
   fun `앱을 먼저 바꾸면, 곁가지를 아는 서버가 처음 답할 때까지 기다렸다가 지난 답을 거른다`() {
     val completions = PollCompletions(mutableSetOf("main"))
     val main = listOf(run("main"))
