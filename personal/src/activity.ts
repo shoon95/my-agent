@@ -50,7 +50,7 @@ export const signedOutMessage = "MCP authorization expired.";
 export const prepLead = 30 * 60_000;
 /** 이만큼 앞까지 시간이 겹치는 일정을 찾는다. */
 const overlapLead = 7 * 24 * 60 * 60_000;
-/** 한 번에 읽는 일정의 수. */
+/** 한 번에 보는 일정의 수. 더 있는지 알려고 하나를 더 읽는다. */
 export const upcomingLimit = 60;
 /**
  * 곧 시작하거나 다른 일정과 시간이 겹치는 본체 달력의 일정. values는 본체 기록의 JSON이고, 풀지 못했으면 null이다.
@@ -194,7 +194,7 @@ export async function readCore(
  and e."archivedAt" is null and c."archivedAt" is null and (c."memberUserId" is null or c."memberUserId"=p.uid)
  window w as (order by e."startsAt",e."endsAt" desc nulls last)) e
  where e.overlaps or e."startsAt"<=${time(now + prepLead)}
- order by e."startsAt",e.id limit ${upcomingLimit}
+ order by e."startsAt",e.id limit ${upcomingLimit + 1}
  ), broken as (
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
  from mcp_servers c join private p on p.id=c."spaceId"

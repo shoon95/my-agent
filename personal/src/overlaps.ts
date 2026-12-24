@@ -96,6 +96,7 @@ export function tellOverlaps(
   const { zone } = today(db, now);
   // 시각은 암호화되지 않아, 글을 풀지 못한 일정도 아직 겹치는지는 안다. 읽는 동안 시작한 것은 뺀다.
   const events = upcoming
+    .slice(0, upcomingLimit)
     .filter(({ at }) => at > now)
     .flatMap((event) =>
       event.values === null
@@ -106,8 +107,8 @@ export function tellOverlaps(
   const told: Record<string, Told> = JSON.parse(
     setting(db, "overlaps") || "{}",
   );
-  // 옮겨서 겹치지 않게 된 쌍은 잊어, 다시 겹치면 또 알린다. 한 번에 읽는 수를 채웠으면 마지막 일정부터는 빠졌을 수 있다.
-  const seen = upcoming[upcomingLimit - 1]?.at ?? Infinity;
+  // 옮겨서 겹치지 않게 된 쌍은 잊어, 다시 겹치면 또 알린다. 다 보지 못했으면, 보지 못한 첫 일정부터는 알 수 없다.
+  const seen = upcoming[upcomingLimit]?.at ?? Infinity;
   const current = new Set(pairs.map(({ mark }) => mark));
   for (const [mark, { at, last }] of Object.entries(told))
     if (at <= now ? at <= now - 2 * week : last < seen && !current.has(mark))

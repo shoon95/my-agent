@@ -74,7 +74,7 @@ function calendar(t: TestContext) {
         return wait > 0 && wait <= week;
       })
       .sort((a, b) => a.at - b.at)
-      .slice(0, 60)
+      .slice(0, 61)
       .map(({ title, status = "planned", sealed, ...row }) => ({
         ...row,
         titleFields: ["title"],
@@ -314,17 +314,26 @@ test("a told pair cut off by the limit of one read is not told again", (t) => {
     event(`25T${10 + Math.floor(n / 6)}:${n % 6}0`, "산책");
   event("26T10:00-10:40", "면접");
   event("26T10:20-10:30", "전화");
-  event("26T10:20-10:50", "알파 회의");
+  const last = event("26T10:20-10:50", "알파 회의");
+  assert.equal(at("24T09:00"), 1);
+  // 꼭 60개면 모두 읽은 것이라, 마지막 일정을 옮긴 것도 안다.
+  move(last, "26T09:45-09:55");
   assert.equal(at("24T09:01"), 1);
+  move(last, "26T10:20-10:50");
+  assert.equal(at("24T09:01"), 2);
   // 하나가 앞에 끼어 있는 동안 마지막 일정이 밀려난다. 남은 것과 같은 때 시작하는 일정이다.
   event("24T09:10", "산책");
-  assert.equal(at("24T09:02"), 1);
+  assert.equal(at("24T09:02"), 2);
   // 밀려나지 않은 쌍은 그대로 살핀다.
   move(early, "25T09:00-09:10");
-  assert.equal(at("24T09:03"), 1);
+  assert.equal(at("24T09:03"), 2);
   move(early, "25T08:00-08:40");
-  assert.equal(at("24T09:04"), 2);
-  assert.equal(at("24T09:11"), 2);
+  assert.equal(at("24T09:04"), 3);
+  assert.equal(at("24T09:11"), 3);
+  // 61번째 일정은 앞의 하나가 시작해 60개 안에 들어오면 본다.
+  event("26T10:30-11:00", "회식");
+  assert.equal(at("24T09:12"), 3);
+  assert.equal(at("25T08:01"), 4);
 });
 
 test("a core that cannot be read or opened for a while does not bring a told pair back", (t) => {
