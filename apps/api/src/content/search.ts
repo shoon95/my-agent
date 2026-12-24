@@ -50,6 +50,7 @@ const CHOICES = [
   ],
   ["^outcome$", "^(created|cancelled)$"],
   ["^transport$", "^(streamable_http|sse|stdio)$"],
+  ["^by$", "^(transit|driving|walking)$"],
 ] as const;
 const choices = CHOICES.map(([field, value]) => [new RegExp(field), new RegExp(value)] as const);
 /** The same rule for Postgres. */
