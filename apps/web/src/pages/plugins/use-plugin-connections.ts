@@ -8,11 +8,12 @@ import type {
 import type { CatalogConnectionTarget } from "@rakazo/core";
 import {
   catalogConnectionBegin,
-  catalogItemAccounts,
   catalogItemKey,
+  catalogItemRemovals,
   catalogWithOrganizationConnections,
   connectCatalogItem,
   connectedAppMarks,
+  connectionRemoval,
   isCatalogItemConnected,
 } from "@rakazo/core";
 import { fetchFresh, writeSaved } from "@rakazo/core/query";
@@ -227,10 +228,8 @@ export function usePluginConnections({
   });
   const uninstallSave = useSave({
     save: async (item: ConnectionCatalogItem, client) => {
-      const matches = catalogItemAccounts(connections, item).filter(
-        (row) => row.manageable !== false,
-      );
-      for (const row of matches) await client.connections.revoke({ connectionId: row.id });
+      const matches = catalogItemRemovals(connections, item);
+      for (const row of matches) await client.connections.revoke(connectionRemoval(row));
       if (!matches.length) {
         await updateIntegrations((current) => ({
           ...current,

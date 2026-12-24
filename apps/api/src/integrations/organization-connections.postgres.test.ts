@@ -3,7 +3,7 @@ import { createRouterClient } from "@orpc/server";
 import type { ManagedConnectorProvider } from "@rakazo/adapter-kit";
 import { ConnectorRegistry, retryConnectionCleanup } from "@rakazo/adapters";
 import { ORGANIZATION_CONNECTION_NAME_TAKEN } from "@rakazo/contracts";
-import { catalogWithOrganizationConnections } from "@rakazo/core/app-catalog";
+import { catalogWithOrganizationConnections, connectionRemoval } from "@rakazo/core/app-catalog";
 import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { createDb, releaseOrganizationDeletionClaim, runAsSystem, runAsTenant } from "@rakazo/db";
@@ -67,11 +67,12 @@ describe.skipIf(!enabled)("organization app connections (PostgreSQL)", () => {
     role: (typeof people)[number],
     spaceId = main,
     messaging?: RouterDeps["messaging"],
+    connectors = new ConnectorRegistry([connector]),
   ) =>
     createRouterClient(
       createRouter({
         prisma,
-        connectors: new ConnectorRegistry([connector]),
+        connectors,
         jobs: { enqueueIn, cancelIn: vi.fn() },
         events: { publishSpaceChange },
         messaging,
@@ -606,6 +607,50 @@ describe.skipIf(!enabled)("organization app connections (PostgreSQL)", () => {
     expect(
       (await client("member", second).list()).filter((row) => row.status !== "revoked"),
     ).toHaveLength(4);
+  });
+
+  it("removes a signed-out shared account unless an admin has signed in to it again", async () => {
+    const [admin, owner] = [client("admin", second), client("owner")];
+    const signedOut = async (displayName: string) => {
+      const { connectionId } = await admin.beginForOrganization({ ...request, displayName });
+      await runAsSystem("signed-out organization connection fixture", () =>
+        prisma.connection.update({
+          where: { id: connectionId },
+          data: { status: "connected", providerRef: "old-account" },
+        }),
+      );
+      const row = (await owner.list()).find(({ id }) => id === connectionId)!;
+      expect(row.status).toBe("error");
+      return connectionRemoval(row);
+    };
+    const status = async ({ connectionId: id }: { connectionId: string }) =>
+      runAsSystem("read the shared connection", async () => {
+        const row = await prisma.connection.findUniqueOrThrow({ where: { id } });
+        return row.status;
+      });
+
+    const removed = await signedOut("Left signed out");
+    await owner.revoke(removed);
+    expect(await status(removed)).toBe("revoked");
+    expect(connector.revoke).toHaveBeenCalledWith("old-account", expect.anything());
+
+    const kept = await signedOut("Signed in again");
+    // Two rows of one account, which a removal would otherwise finish without its provider.
+    const twin = await signedOut("Same account");
+    const notSetUp = client("owner", main, undefined, new ConnectorRegistry([]));
+    await expect(notSetUp.revoke(twin)).rejects.toThrow("not configured");
+    expect(await status(twin)).toBe("connected");
+    await owner.revoke(twin);
+    vi.mocked(connector.begin).mockResolvedValueOnce({
+      authorizationUrl: null,
+      state: "new-account",
+    });
+    await admin.reconnectOrganization(kept);
+    vi.mocked(connector.listConnectedRefs!).mockResolvedValueOnce(["new-account"]);
+    await owner.revoke(kept);
+    expect(await status(kept)).toBe("connected");
+    expect(connector.revoke).not.toHaveBeenCalledWith("new-account", expect.anything());
+    await owner.revoke({ connectionId: kept.connectionId });
   });
 
   it("finishes an existing sign-in when an admin reconnects a pending account", async () => {

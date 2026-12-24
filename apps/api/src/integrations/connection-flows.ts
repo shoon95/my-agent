@@ -16,6 +16,7 @@ import {
   dropLeftoverAuthorization,
   hostedSignInCleanupJob,
   leftoverAuthorization,
+  loadOrganizationReconnectCheck,
   lockProviderConnectionScope,
   PROVIDER_LOCK_TRANSACTION_MS,
   pickReusableConnection,
@@ -352,9 +353,9 @@ export async function beginConnection(
               status: "pending",
               providerRef: null,
               metadata: { attempt },
-              // A disconnected row takes a new account, which what was always allowed on the last
-              // one must not reach. Signing in again after an error goes on with the same one.
-              ...(reusable.status === "revoked" ? { createdAt: new Date() } : {}),
+              // Nothing says whose account signs in now, and what was always allowed on the last
+              // one must not reach another.
+              createdAt: new Date(),
             },
           });
         }
@@ -564,7 +565,7 @@ const MIN_REVOKE_CALL_MS = 10_000;
 export async function revokeConnection(
   deps: RouterDeps,
   context: { actor: Actor; signal?: AbortSignal },
-  input: { connectionId: string },
+  input: { connectionId: string; ifSignedOut?: boolean },
 ) {
   const snapshot = await findManagedConnection(deps.prisma, context.actor, input.connectionId);
   const organizationId = snapshot?.organizationId ?? undefined;
@@ -597,6 +598,21 @@ export async function revokeConnection(
       if (!row) return {};
       const disconnectedProvider = row.status === "connected" ? row.provider : undefined;
       if (organizationId) await requireConnectionOrganization(tx, context.actor, organizationId);
+      // Only its provider knows a shared account is signed out: the row still says connected.
+      if (organizationId && input.ifSignedOut && row.status !== "error") {
+        // Someone is signing in to it.
+        if (row.status !== "connected") return {};
+        const provider = prepared?.provider;
+        if (!provider) {
+          throw new ClientError("BAD_REQUEST", `Connector ${row.connectorId} is not configured`);
+        }
+        const signal = AbortSignal.timeout(MIN_REVOKE_CALL_MS);
+        const isSignedOut = await loadOrganizationReconnectCheck(
+          provider,
+          connectionContext(owner, "connections.revoke", signal),
+        );
+        if (!isSignedOut(row)) return {};
+      }
 
       // Advisory lock covers inserts as well as existing rows. SELECT FOR UPDATE
       // alone misses a concurrent begin that inserts after the lock query.
@@ -621,7 +637,11 @@ export async function revokeConnection(
         where: {
           id: row.id,
           ...owned,
-          status: { in: ["connected", "pending", "error"] },
+          // Compared under the lock: a sign-in saved while this waited is a live account again.
+          status: {
+            in:
+              input.ifSignedOut && !organizationId ? ["error"] : ["connected", "pending", "error"],
+          },
         },
         data: { status: "revoked" },
       });

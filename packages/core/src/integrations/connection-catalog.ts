@@ -35,16 +35,47 @@ export function catalogItemKey(item: CatalogRef) {
   return `${item.connectorId}:${item.slug}`;
 }
 
+function isOfCatalogItem(row: Connection, item: CatalogRef) {
+  return (
+    row.connectorId === item.connectorId && row.provider.toLowerCase() === item.slug.toLowerCase()
+  );
+}
+
 /** Connected or still-authorizing accounts for one catalog app. */
 export function catalogItemAccounts(connections: readonly Connection[], item: CatalogRef) {
   return connections.filter(
     (row) =>
-      row.connectorId === item.connectorId &&
-      row.provider.toLowerCase() === item.slug.toLowerCase() &&
+      isOfCatalogItem(row, item) &&
       (row.status === "connected" ||
         row.status === "pending" ||
         (row.organization && row.status === "error")),
   );
+}
+
+/**
+ * The accounts to disconnect to remove a whole app: the ones listed for it that this person may
+ * manage, and their own signed-out ones. Those are not listed, and one that worked again would
+ * bring the app back. They go first, so a refusal leaves an account listed to try again with.
+ * Nothing goes when all that is listed is someone else's to manage, as the app would stay.
+ */
+export function catalogItemRemovals(connections: readonly Connection[], item: CatalogRef) {
+  const listed = catalogItemAccounts(connections, item);
+  const managed = listed.filter((row) => row.manageable !== false);
+  if (listed.length > 0 && managed.length === 0) return [];
+  return [
+    ...connections.filter(
+      (row) => isOfCatalogItem(row, item) && !row.organization && row.status === "error",
+    ),
+    ...managed,
+  ];
+}
+
+/** Disconnects `row`. A signed-out one goes only if nobody has signed in to it again since. */
+export function connectionRemoval(row: Connection) {
+  return {
+    connectionId: row.id,
+    ...(row.status === "error" && { ifSignedOut: true }),
+  };
 }
 
 /** A saved shared account still needs management when its provider's catalog is unavailable. */

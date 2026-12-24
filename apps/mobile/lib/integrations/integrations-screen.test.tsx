@@ -1615,6 +1615,24 @@ it("does not tell onboarding about an app once the screen is left", async () => 
   expect(state.rpc).not.toHaveBeenCalledWith("onboarding/appConnected", expect.anything());
 });
 
+const signedOut = { connectionId: "signed-out", ifSignedOut: true };
+it.each([
+  ["Uninstall", [account], [signedOut, { connectionId: "account-a" }]],
+  ["Uninstall", [], [signedOut]],
+  ["Remove", [account], [{ connectionId: "account-a" }]],
+])("%s beside a signed-out account and %j disconnects %j", async (action, live, disconnected) => {
+  cached([item], [...live, { ...account, id: "signed-out", status: "error" }]);
+  await render();
+  await act(async () => appRow()?.click());
+  await act(async () => button(action)?.click());
+  await settle();
+  expect(
+    state.rpc.mock.calls
+      .filter(([proc]) => proc === "connections/revoke")
+      .map(([, input]) => input),
+  ).toEqual(disconnected);
+});
+
 it("shows what a partial uninstall revoked without reading the lists again", async () => {
   const second = { ...account, id: "account-b", displayName: "Second" };
   cached([item], [account, second]);

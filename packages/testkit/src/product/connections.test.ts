@@ -8,6 +8,7 @@ import {
   EncryptedSecretStore,
   FakeComposioClient,
   InstalledConnectorProvider,
+  IntegrationProviderSettings,
   lockProviderConnectionScope,
   PipedreamConnector,
   ThirdPartyConnectorEmulator,
@@ -767,6 +768,106 @@ describeWithDatabase("Composio catalog reconciliation", () => {
       { id: work.connectionId, status: "error" },
       { id: personal.connectionId, status: "connected" },
     ]);
+  });
+
+  it.each(["looks for its tools", "makes a call that fails"])(
+    "marks an account signed out once a bot %s, and connects the same row again",
+    async (use) => {
+      const { cookie, actor, connectionId, cleanup, status } = await connectedGmail(
+        use.slice(0, 5),
+      );
+      const rows = () =>
+        asSystem(handles.prisma).connection.findMany({
+          where: { spaceId: actor.spaceId, userId: actor.userId },
+          select: { id: true, status: true, createdAt: true },
+        });
+      const secrets = new EncryptedSecretStore(TEST_ENCRYPTION_KEY);
+      const provider = new IntegrationProviderSettings(
+        handles.prisma,
+        secrets,
+        TEST_ENCRYPTION_KEY,
+        { composio },
+      )
+        .providers()
+        .find((entry) => entry.describe().id === "composio")!;
+      const account = { id: connectionId, connectorId: "composio", externalId: "GMAIL" };
+      const context = {
+        ...actor,
+        operationId: "run",
+        traceId: "run",
+        signal: new AbortController().signal,
+        connectedConnections: [{ ...account, displayName: "Gmail", providerRef: cleanup.ref }],
+      };
+      fake.setStatus(cleanup.ref, "EXPIRED");
+      await runAsTenant(actor, async () => {
+        if (use.startsWith("looks")) return provider.discoverTools(context);
+        const call = { tool: "GMAIL_FETCH_EMAILS", args: {}, executionId: "call" };
+        for await (const event of provider.execute(call, context)) expect(event.type).toBe("error");
+      });
+      await vi.waitFor(async () => expect(await status()).toBe("error"));
+
+      // Nothing says whose account signs in now, so what the last one was always allowed is
+      // asked about again: only a connection older than an allowance keeps it.
+      const allowedAt = new Date();
+      await expect(linkGmail(cookie, "Gmail")).resolves.toMatchObject({ connectionId });
+      const [row, ...others] = await rows();
+      expect(others).toEqual([]);
+      expect(row).toMatchObject({ id: connectionId, status: "connected" });
+      expect(row!.createdAt.getTime()).toBeGreaterThanOrEqual(allowedAt.getTime());
+    },
+  );
+
+  it("connects a signed-out account's own row again beside another account of the app", async () => {
+    const { cookie, connectionId, cleanup } = await connectedGmail("signed-out-sibling");
+    const other = await linkGmail(cookie, "Other");
+    expect(other.connectionId).not.toBe(connectionId);
+    fake.setStatus(cleanup.ref, "EXPIRED");
+    await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
+    await expect(linkGmail(cookie, "Gmail")).resolves.toMatchObject({ connectionId });
+    await expect(statuses([connectionId, other.connectionId])).resolves.toEqual([
+      { id: other.connectionId, status: "connected" },
+      { id: connectionId, status: "connected" },
+    ]);
+  });
+
+  it("disconnects the account it is asked to and leaves a signed-out one beside it", async () => {
+    const { cookie, actor, connectionId, cleanup, status } =
+      await connectedGmail("signed-out-beside");
+    const other = await linkGmail(cookie, "Other");
+    fake.setStatus(cleanup.ref, "EXPIRED");
+    await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
+    const removed = vi.spyOn(composio, "revoke");
+
+    await rpc(app, cookie, "connections/revoke", { connectionId: other.connectionId });
+    expect(removed.mock.calls.map(([ref]) => ref)).not.toContain(cleanup.ref);
+    expect(await status()).toBe("error");
+    // A page that listed the signed-out account does not disconnect a sign-in made since.
+    const fromThatPage = { connectionId, ifSignedOut: true };
+    await linkGmail(cookie, "Gmail");
+    await rpc(app, cookie, "connections/revoke", fromThatPage);
+    expect(await status()).toBe("connected");
+
+    // Nor one another server is still saving when the removal arrives.
+    const become = (db: Pick<typeof handles.prisma, "connection">, next: string) =>
+      db.connection.update({ where: { id: connectionId }, data: { status: next } });
+    await become(asSystem(handles.prisma), "error");
+    let removal: Promise<unknown> | undefined;
+    await runAsSystem("save a sign-in on another server", () =>
+      handles.prisma.$transaction(async (tx) => {
+        await lockProviderConnectionScope(tx, actor, "composio", "GMAIL");
+        removal = rpc(app, cookie, "connections/revoke", fromThatPage);
+        await vi.waitFor(async () =>
+          expect(await tx.$queryRaw`SELECT 1 FROM pg_locks WHERE NOT granted`).toHaveLength(1),
+        );
+        await become(tx, "connected");
+      }),
+    );
+    await removal;
+    expect(await status()).toBe("connected");
+
+    await become(asSystem(handles.prisma), "error");
+    await rpc(app, cookie, "connections/revoke", fromThatPage);
+    expect(await status()).toBe("revoked");
   });
 
   it("returns the remote catalog when local reconciliation fails", async () => {

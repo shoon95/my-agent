@@ -4,9 +4,10 @@ import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
 import type { CatalogConnectionTarget } from "@rakazo/core";
 import {
   catalogConnectionBegin,
-  catalogItemAccounts,
   catalogItemKey,
+  catalogItemRemovals,
   connectCatalogItem,
+  connectionRemoval,
   errorCode,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
@@ -190,10 +191,8 @@ export function useConnectionActions({
     // showing what the server holds without reading the lists again.
     save: async (item: ConnectionCatalogItem, send) => {
       const focused = captureFocus();
-      for (const row of catalogItemAccounts(connections, item).filter(
-        (row) => row.manageable !== false,
-      )) {
-        await send("connections/revoke", { connectionId: row.id });
+      for (const row of catalogItemRemovals(connections, item)) {
+        await send("connections/revoke", connectionRemoval(row));
         await updateAccount({ ...row, status: "revoked" });
       }
       return focused;
@@ -281,7 +280,7 @@ export function useConnectionActions({
       rename.run({ row, displayName });
     },
     uninstall(item: ConnectionCatalogItem) {
-      if (catalogItemAccounts(connections, item).length === 0) return closeDetail(item);
+      if (catalogItemRemovals(connections, item).length === 0) return closeDetail(item);
       resetFailures();
       uninstall.run(item);
     },

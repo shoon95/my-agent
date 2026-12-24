@@ -5,8 +5,10 @@ import {
   catalogConnectionBegin,
   catalogItemAccounts,
   catalogItemKey,
+  catalogItemRemovals,
   catalogWithOrganizationConnections,
   connectedAppMarks,
+  connectionRemoval,
   isCatalogItemConnected,
   matchFeaturedConnectorId,
   nextCatalogAccountLabel,
@@ -23,9 +25,13 @@ type Apps = Result<"apps">;
 
 export type Catalog = { catalog: ConnectionCatalogItem[]; connections: Connection[] };
 
-/** The accounts of an app this person may disconnect: their own, or shared ones they manage. */
-function removable(connections: Connection[], item: ConnectionCatalogItem): Connection[] {
-  return catalogItemAccounts(connections, item).filter((row) => row.manageable !== false);
+/** What `disconnectApp` takes to remove a whole app: ids, marked when only a signed-out one goes. */
+export function removals(connections: Connection[], item: ConnectionCatalogItem): string[] {
+  return catalogItemRemovals(connections, item)
+    .map(connectionRemoval)
+    .map(({ connectionId, ifSignedOut }) =>
+      ifSignedOut ? `${connectionId} signed-out` : connectionId,
+    );
 }
 
 export async function readCatalog(store: Store, spaceId: string): Promise<Catalog> {
@@ -56,7 +62,7 @@ function shown(spaceId: string, { catalog, connections }: Catalog, organization:
     connected: isCatalogItemConnected(connections, item),
     chatApp: item.chatApp === true,
     shared: catalogItemAccounts(connections, item).some((row) => row.organization),
-    connectionIds: removable(connections, item).map(({ id }) => id),
+    connectionIds: removals(connections, item),
   }));
   const byKey = new Map(rows.map((row) => [row.key, row]));
   const featured = tiles.flatMap(({ id, item, label }) => {
@@ -170,8 +176,11 @@ export const appsSources: Pick<
 
   disconnectApp: ([spaceId, connectionIds], store) =>
     reply(async () => {
-      for (const connectionId of connectionIds)
-        await rpc(store, "connections/revoke", { connectionId }, { space: spaceId });
+      for (const removal of connectionIds) {
+        const [connectionId = "", mark] = removal.split(" ");
+        const input = { connectionId, ifSignedOut: mark === "signed-out" };
+        await rpc(store, "connections/revoke", input, { space: spaceId });
+      }
     }),
 
   renameConnection: ([spaceId, connectionId, label], store) =>

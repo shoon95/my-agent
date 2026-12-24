@@ -178,10 +178,18 @@ export class PipedreamConnector implements ManagedConnectorProvider {
   }
 
   async listConnectedRefs(context: AdapterContext): Promise<string[] | undefined> {
-    if (!context.organizationId) return undefined;
+    return context.organizationId ? this.listWorkingRefs(context) : undefined;
+  }
+
+  async listWorkingRefs(context: AdapterContext): Promise<string[]> {
     return (await this.accounts(context))
       .filter((account) => account.healthy !== false && account.dead !== true)
       .map((account) => account.id);
+  }
+
+  /** An unhealthy account may recover by itself; a dead one needs a new sign-in. */
+  async listReconnectRefs(context: AdapterContext): Promise<string[]> {
+    return (await this.accounts(context)).filter(({ dead }) => dead === true).map(({ id }) => id);
   }
 
   async listConnectedExternalIds(context: AdapterContext): Promise<string[]> {

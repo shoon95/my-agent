@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
     catalog: vi.fn(),
     list: vi.fn(),
     tools: vi.fn(),
+    revoke: vi.fn(),
   },
   capabilities: { list: vi.fn(), catalogSearch: vi.fn(), sourcePresets: vi.fn() },
   mcp: { servers: { list: vi.fn() }, assignments: { list: vi.fn() } },
@@ -130,6 +131,7 @@ beforeEach(() => {
   api.connections.catalog.mockReset().mockResolvedValue([]);
   api.connections.list.mockReset().mockResolvedValue([]);
   api.connections.tools.mockReset().mockResolvedValue([]);
+  api.connections.revoke.mockReset().mockResolvedValue({ ok: true });
   api.capabilities.list.mockReset().mockResolvedValue([]);
   api.capabilities.sourcePresets.mockReset().mockResolvedValue([]);
   api.capabilities.catalogSearch
@@ -311,6 +313,36 @@ it("keeps complete Unicode initials in the connected-app marks", async () => {
     (mark) => mark.textContent,
   );
   expect(marks).toEqual(["🦞", "𠮷", "N"]);
+});
+
+it.each([
+  ["Uninstall", [{ connectionId: "signed-out", ifSignedOut: true }, { connectionId: "live" }]],
+  ["Remove", [{ connectionId: "live" }]],
+])("%s disconnects %j when another account is signed out", async (action, disconnected) => {
+  const app = { connectorId: "fixture", slug: "mail", name: "Mail", logo: null, noAuth: false };
+  const account = { connectorId: "fixture", provider: "mail", capabilities: [] };
+  api.connections.catalog.mockResolvedValue([{ ...app, connected: true }]);
+  api.connections.list.mockResolvedValue([
+    { ...account, id: "live", displayName: "Mail", status: "connected" },
+    { ...account, id: "signed-out", displayName: "Old mail", status: "error" },
+  ]);
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <PluginsOverlay onClose={() => {}} />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() => expect(searchBox().disabled).toBe(false));
+  const press = async (scope: string, label: string) => {
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>(`${scope} button`)];
+    await act(async () => buttons.find((button) => button.textContent?.includes(label))!.click());
+  };
+  await act(async () => host.querySelector("span[aria-hidden]")!.closest("button")!.click());
+  await press('[data-testid="connected-apps"]', "Mail");
+  await press('[data-testid="connection-detail"]', action);
+  await act(flush);
+  expect(api.connections.revoke.mock.calls.map(([input]) => input)).toEqual(disconnected);
 });
 
 it("opens both Unicode fallback screenshot targets through browse and manage", async () => {

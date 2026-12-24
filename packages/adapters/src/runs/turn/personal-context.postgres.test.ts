@@ -29,6 +29,7 @@ const apiFolder = fileURLToPath(new URL("../../../../../apps/api", import.meta.u
 
 type Calendar = (from: number, to: number) => Promise<{ title: string; at: number }[]>;
 type Core = {
+  broken: { id: string; name: string; signedOut: boolean }[];
   messages: { text: string }[];
   runs: { title: string | null }[];
   memory: { content: string }[];
@@ -407,6 +408,29 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     const off = { quietHoursStart: null, quietHoursEnd: null };
     await system.user.update({ where: { id: me }, data: off });
     await expect(read()).resolves.toEqual({ quiet: null, timezone });
+  });
+
+  it("reads the person's own signed-out app accounts, and no other connection, as signed out", async () => {
+    const add = async (displayName: string, more = {}) => {
+      const row = { connectorId: "test", provider: "gmail", providerRef: "account" };
+      const at = { spaceId: own, userId: me, status: "error" };
+      const data = { ...at, ...row, displayName, ...more };
+      return (await system.connection.create({ data })).id;
+    };
+    const id = await add("Gmail");
+    const { organizationId } = await system.space.findUniqueOrThrow({ where: { id: own } });
+    await add("Working", { status: "connected" });
+    await add("Reconnecting", { status: "pending" });
+    await add("Removed", { status: "revoked" });
+    await add("Never signed in", { providerRef: null });
+    await add("Other Space", { spaceId: shared });
+    await add("Other person", { userId: other });
+    await add("Organization", { spaceId: null, userId: null, organizationId });
+    const read = () => readCore(path.join(dir, "personal"), personalFolder, me);
+    const broken = [{ id, name: "Gmail", signedOut: true }];
+    await expect(read()).resolves.toMatchObject({ broken });
+    await system.connection.update({ where: { id }, data: { status: "connected" } });
+    await expect(read()).resolves.toMatchObject({ broken: [] });
   });
 
   it("reads what the core stored encrypted, beside older plain text, and no more than that", async () => {

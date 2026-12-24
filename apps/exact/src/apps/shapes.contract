@@ -7,7 +7,7 @@ shape AppMark
   logo: string
   initial: string
 
-// `connectionIds` names accounts the person may disconnect. `shared` says an organization's
+// `connectionIds` is what removing the whole app disconnects. `shared` says an organization's
 // account is among them.
 shape AppRow
   key: string
@@ -96,6 +96,8 @@ shape AppDetail
   chatApp: bool
   shared: bool
   accounts: AppAccount[]
+  // What removing the whole app disconnects: signed-out accounts too, which `accounts` leaves out.
+  removals: string[]
 
 // A saved MCP server, a tool source or an installed plugin, in the catalog's list of what the
 // person has. `kind` is "server", "source" or "plugin"; `detail` is its quiet second line and

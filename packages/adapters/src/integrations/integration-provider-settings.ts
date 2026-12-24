@@ -8,7 +8,7 @@ import type {
 import type { IntegrationProviderConfig as SubmittedConfig } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import { bestEffort, getLogger } from "@rakazo/logging";
 import * as z from "zod";
 import {
   ComposioConnector,
@@ -28,6 +28,7 @@ import {
   recordSecretCleanup,
   savedSecretIn,
 } from "../secrets/secret-cleanup.js";
+import { settleAppSignIns } from "./app-sign-ins.js";
 
 /** Each provider this build has, with the credentials it takes. */
 const IntegrationProviderConfigSchema = z.discriminatedUnion("provider", [
@@ -251,6 +252,11 @@ export class IntegrationProviderSettings {
     return { slugs, refs, refsFailed };
   }
 
+  /** Asks the provider which accounts are signed out, without holding up the bot using them. */
+  checkSignIns(provider: ManagedConnectorProvider, context: AdapterContext): void {
+    void bestEffort("check app sign-ins", settleAppSignIns(this.prisma, provider, context));
+  }
+
   providers(): ManagedConnectorProvider[] {
     return INTEGRATION_PROVIDER_IDS.map((id) => new ConfiguredIntegrationProvider(id, this));
   }
@@ -334,7 +340,10 @@ class ConfiguredIntegrationProvider implements ManagedConnectorProvider {
       : provider.discoverTools(context);
   }
   async discoverTools(context: AdapterContext) {
-    return (await this.resolve())?.discoverTools(context) ?? [];
+    const provider = await this.resolve();
+    if (!provider) return [];
+    this.settings.checkSignIns(provider, context);
+    return provider.discoverTools(context);
   }
   async listConnectedExternalIds(context: AdapterContext) {
     return (await this.resolve())?.listConnectedExternalIds(context) ?? [];
@@ -368,7 +377,12 @@ class ConfiguredIntegrationProvider implements ManagedConnectorProvider {
     return provider?.resolveCall?.(call, context);
   }
   async *execute(call: ConnectorCall, context: AdapterContext) {
-    yield* (await this.required()).execute(call, context);
+    const provider = await this.required();
+    for await (const event of provider.execute(call, context)) {
+      // The account may have been signed out since the tools were listed.
+      if (event.type === "error") this.settings.checkSignIns(provider, context);
+      yield event;
+    }
   }
   async declaredReads(call: ConnectorCall, actions: readonly string[], context: AdapterContext) {
     return (await (await this.resolve())?.declaredReads?.(call, actions, context)) ?? new Set();

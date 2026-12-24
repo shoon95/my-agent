@@ -46,7 +46,7 @@ component AppDetailView
     confirming = ""
     showModal("remove-account")
   action remove
-    send removed = disconnectApp(spaceId, confirming == "" ? manageable.map(a => a.id) : [confirming])
+    send removed = disconnectApp(spaceId, confirming == "" ? detail.removals : [confirming])
   action afterRemove
     if removeError == "" and confirming == ""
       back()
