@@ -32,7 +32,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   let dir: string;
   let server: Server;
   let asked: number;
-  let readCore: (root: string, account: string, run: string) => Promise<object | null>;
+  let readCore: (root: string, account: string, run?: string) => Promise<object | null>;
   let me: string;
   let other: string;
   let own: string;
@@ -364,6 +364,19 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     await choose(bots.helper);
     for (const kind of ["group", "channel", "routine", "stranger"] as const)
       await expect(reads("helper", kind), kind).resolves.toBe(neither);
+  });
+
+  it("reads the person's quiet hours, also once others are in their Space", async () => {
+    const read = () => readCore(path.join(dir, "personal"), me);
+    const hours = { quietHoursStart: 1380, quietHoursEnd: 420, timezone: "Asia/Seoul" };
+    await system.user.update({ where: { id: me }, data: hours });
+    const quiet = { start: 1380, end: 420, timezone: "Asia/Seoul" };
+    await expect(read()).resolves.toMatchObject({ quiet, messages: [] });
+    await join(own, other);
+    await expect(read()).resolves.toEqual({ quiet });
+    const off = { quietHoursStart: null, quietHoursEnd: null };
+    await system.user.update({ where: { id: me }, data: off });
+    await expect(read()).resolves.toEqual({ quiet: null });
   });
 
   it("falls back to Chief on a core whose database has no choice yet", async () => {

@@ -72,4 +72,26 @@ class PersonalMailTest {
     assertTrue(MailWire.settled(400))
     for (status in listOf(302, 401, 403, 500, 502)) assertFalse(MailWire.settled(status))
   }
+
+  @Test fun aSignedInPhoneListensWithoutMailAlerts() {
+    fun listens(vararg saved: Pair<String, String>, notifies: Boolean = true) =
+      ListenReason.of("this account", notifies) { mapOf(*saved)[it] }
+    val member = "member" to "this account"
+    val keeper = "keeper" to "this account"
+    assertEquals(ListenReason.MEMBER, listens(member))
+    assertEquals(ListenReason.KEEPER, listens(member, keeper))
+    assertEquals(ListenReason.ALERTS, listens(member, keeper, "active" to "this account"))
+    // 로그아웃하면 저장한 것이 모두 지워진다. 다른 계정이나 서버에서 저장한 것은 쓰지 않는다.
+    assertNull(listens())
+    assertNull(listens("member" to "other account", "active" to "other account"))
+    assertNull(ListenReason.of("", true) { "" })
+    // 알림이 막힌 폰은 비밀번호를 맡았을 때만 듣는다.
+    assertNull(listens(member, notifies = false))
+    assertEquals(ListenReason.KEEPER, listens(member, keeper, notifies = false))
+  }
+
+  @Test fun onlyARefusalStopsReconnecting() {
+    for (status in listOf(401, 403, 404)) assertTrue(MailWire.refused(status))
+    for (status in listOf(200, 302, 429, 500, 502, 503)) assertFalse(MailWire.refused(status))
+  }
 }

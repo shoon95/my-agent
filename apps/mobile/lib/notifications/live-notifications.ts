@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { requireNativeModule } from "expo-modules-core";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
@@ -6,6 +7,7 @@ import { apiBaseWarning, normalizeApiBase } from "../api/endpoint";
 import { serverHeaders } from "../api/server-headers";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { isAppLocked } from "../platform/app-foreground";
+import { personalEndpoint } from "../settings/personal-endpoint";
 
 export interface LiveNotificationSettings {
   liveConnection: boolean;
@@ -47,6 +49,11 @@ type NativeNotifications = {
     headers: string,
     botId: string,
   ): Promise<void>;
+  /**
+   * Remembers this sign-in as the personal app's own, so the phone hears about broken connections.
+   * Missing on native builds that predate it.
+   */
+  joinAssistant?(endpoint: string, token: string): Promise<void>;
   stop(clearSession: boolean): Promise<void>;
   setOpenThread(botId: string | null, threadId: string | null): Promise<void>;
   openSettings(): Promise<void>;
@@ -147,6 +154,14 @@ export async function resumeLiveNotifications(
   const parsed = normalizeApiBase(endpoint);
   if (!parsed.ok || apiBaseWarning(parsed.url)) return false;
   const headers = nativeServerHeaders(parsed.url);
+  // Native calls run in the order they are made, so the service that resume starts already knows
+  // to listen. Not awaited: resume would then undo a sign-out that came in between.
+  if (personalEndpoint(parsed.url)) {
+    void bestEffort(
+      "marking the personal sign-in",
+      nativeNotifications.joinAssistant?.(parsed.url, token),
+    );
+  }
   if (mutedBotId && nativeNotifications.resumeAfterMute) {
     await nativeNotifications.resumeAfterMute(
       parsed.url,

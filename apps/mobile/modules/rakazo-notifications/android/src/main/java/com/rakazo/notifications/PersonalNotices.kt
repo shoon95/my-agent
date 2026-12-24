@@ -82,6 +82,8 @@ internal object PersonalNotices {
       builder.setSmallIcon(R.drawable.ic_rakazo_notification)
         .setVisibility(Notification.VISIBILITY_PRIVATE)
         .setAutoCancel(true)
+        // 묶음 이름이 없으면 Android가 "비서와 연결됨"과 한 묶음으로 접고, 누르면 이 화면 대신 앱만 연다.
+        .setGroup(channel)
         .setContentTitle(kind.title)
         .setContentText(kind.text)
         .setContentIntent(open)

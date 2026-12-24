@@ -33,12 +33,13 @@ internal data class NotificationSettings(
   }
 }
 
-internal class NotificationStorage(context: Context) {
+internal class NotificationStorage(private val context: Context) {
   private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
   var settings: NotificationSettings
     get() = NotificationSettings(
-      liveConnection = preferences.getBoolean(LIVE, false),
+      // 고른 적이 없으면 개인용 앱에서는 켜져 있다. 비서가 먼저 알려 주는 것이 기본이다.
+      liveConnection = preferences.getBoolean(LIVE, PersonalMail.joined(context)),
       messages = preferences.getBoolean(MESSAGES, true),
       scheduledTasks = preferences.getBoolean(SCHEDULED, true),
       needsAttention = preferences.getBoolean(ATTENTION, true),

@@ -187,11 +187,16 @@ try {
     "INSERT INTO briefings VALUES (?, 'private app name', ?, 'connection', 0)",
   ).run(outageId, Date.now());
   const mobile = { "X-Moa-Mobile": "1" };
-  async function mailEvents() {
+  async function mailEvents(headers = {}) {
     const stream = request({
       socketPath: room + "/sockets/web.sock",
       path: "/mail-events",
-      headers: { Host: "127.0.0.1:18491", Origin: origin, ...mobile },
+      headers: {
+        Host: "127.0.0.1:18491",
+        Origin: origin,
+        ...mobile,
+        ...headers,
+      },
     });
     const connected = once(stream, "response");
     stream.end();
@@ -254,6 +259,10 @@ try {
     ["mailMissed", "1"],
   ])
     db.prepare("INSERT INTO settings VALUES (?,?)").run(key, value);
+  // 비밀번호가 없는 폰이 먼저 연결돼도 놓친 확인은 남는다.
+  const bare = await mailEvents({ "X-Moa-Mail-Key": "0" });
+  bare.stream.destroy();
+  assert.equal((await mailbox()).busy, false);
   // 놓친 확인이 있는 채로 폰이 연결되면 번호를 받고, 다시 연결해도 같은 번호를 받는다.
   const signals = [];
   for (let i = 0; i < 2; i++) {
@@ -706,9 +715,27 @@ try {
   const told = await outages({ ...quiet, broken: [app] });
   assert.equal(told.length, 1);
   assert.deepEqual(await outages(null), told);
+  // 방해 금지 시간에는 카드만 보인다. 끝나면 이어져 있던 폰이 다시 연결하지 않아도 받는다.
+  const minute = Math.floor(Date.now() / 60000);
+  const night = { start: (minute - 60) % 1440, end: (minute + 60) % 1440 };
+  const hours = { ...night, timezone: "UTC" };
+  assert.deepEqual(
+    await outages({ ...quiet, broken: [app], quiet: hours }),
+    told,
+  );
+  const resting = await mailEvents();
+  resting.events.on("data", (c) => (heard += c));
+  // 남아 있는 회의를 확인하면서 4초쯤에 한 번 깨운다. 그때도 보내지 않아야 하고, 끝낸 뒤에는 저절로 보내야 한다.
+  await sleep(6000);
+  await hears("clear");
+  const over = new DatabaseSync(room + "/data/personal.sqlite");
+  over.exec("UPDATE settings SET v='null' WHERE k='quietHours'");
+  over.close();
+  await hears("connection:" + told[0]);
+  resting.stream.destroy();
   assert.deepEqual(await outages(quiet), []);
   console.log(
-    "PASS signed-out app is told once, kept while the workspace gives no answer and cleared after sign-in",
+    "PASS signed-out app is told once, kept while the workspace gives no answer and cleared after sign-in, and quiet hours hold it back",
   );
 } finally {
   if (child) {

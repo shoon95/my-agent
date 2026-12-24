@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
+import type { QuietHours } from "@rakazo/contracts";
 import type { Store } from "./store";
 import { wake } from "./planner";
 
@@ -34,6 +35,10 @@ export type Activity = {
 };
 // 본체가 마지막으로 썼을 때 실패한 앱. signedOut은 다시 로그인해야만 풀리는 상태다.
 export type BrokenApp = { id: string; name: string; signedOut: boolean };
+/** 본체에서 정한 방해 금지 시간. 시각은 사용자의 시간대로 센다. */
+export type QuietSetting = QuietHours & { timezone: string | null };
+type Quiet = { quiet: QuietSetting | null };
+type Core = Activity & { broken: BrokenApp[] } & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
 const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
@@ -53,18 +58,27 @@ export function acceptActivity(
   if (changed && before) wake(db, now);
   return changed;
 }
+/**
+ * 혼자 쓰는 공간의 대화와 앱 상태를 읽는다. 그런 공간이 없으면 계정 설정인 방해 금지 시간만 준다.
+ * run을 주면 그 실행이 읽어도 되는지도 보고, 안 되면 null이다.
+ */
 export async function readCore(
   root: string,
   account: string,
-  run?: string,
-): Promise<(Activity & { broken: BrokenApp[] }) | null> {
+  run: string,
+): Promise<Core | null>;
+export async function readCore(
+  root: string,
+  account: string,
+): Promise<(Partial<Core> & Quiet) | null>;
+export async function readCore(root: string, account: string, run?: string) {
   if (!uuid.test(account) || (run !== undefined && !runId.test(run)))
     return null;
   const cwd = join(root, "..", "rakazo-core");
   if (!existsSync(join(cwd, "compose.yaml"))) return null;
   // The shell is never involved. Only checked ids are substituted into this fixed read.
   // The run's bot is the one the person chose, or else Chief, as the core's chosenMainBotId decides.
-  // to_jsonb reads an older core, whose user table has no mainBotId, as nothing chosen.
+  // to_jsonb reads an older core, whose user table has no mainBotId or quiet hours, as nothing chosen.
   const guard =
     run === undefined
       ? "TRUE"
@@ -81,6 +95,9 @@ export async function readCore(
   // prompt holds it under the core's note (packages/contracts/src/threads/shared-text.prompt.ts).
   const own = `case when strpos(k.prompt,E'\\n<shared_text>\\n')>0 then split_part(k.prompt,'The user shared the text below from another app.',1) else k.prompt end`;
   const shared = `split_part(split_part(k.prompt,E'<shared_text>\\n',2),E'\\n</shared_text>',1)`;
+  const quiet = `'quiet',(select row_to_json(quiet) from quiet)`;
+  const otherwise =
+    run === undefined ? `json_build_object(${quiet})` : "'null'::json";
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
  WITH private AS (
  select s.id, u.id uid from spaces s join "user" u on u.id=s."createdByUserId" where u.id='${account}' and u."deactivatedAt" is null
@@ -120,10 +137,13 @@ export async function readCore(
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
  from mcp_servers c join private p on p.id=c."spaceId"
  where c."userId"=p.uid and c.enabled and c."healthStatus"='error'
+ ), quiet as (
+ select (v->>'quietHoursStart')::int as start,(v->>'quietHoursEnd')::int as "end",v->>'timezone' as timezone
+ from (select to_jsonb(u) v from "user" u where u.id='${account}') u where v->>'quietHoursStart' is not null and v->>'quietHoursEnd' is not null
  )
  select case when exists(select 1 from private) then json_build_object('messages',coalesce((select json_agg(recent) from recent),'[]'),
  'runs',coalesce((select json_agg(work) from work),'[]'),'memory',coalesce((select json_agg(memories) from memories),'[]'),
- 'broken',coalesce((select json_agg(broken) from broken),'[]')) else 'null'::json end;
+ 'broken',coalesce((select json_agg(broken) from broken),'[]'),${quiet}) else ${otherwise} end;
  ROLLBACK;`;
   const { stdout } = await execute(
     "docker",
