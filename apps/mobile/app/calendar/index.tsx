@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import type { CalendarEntry } from "@rakazo/contracts";
 import { hasLab } from "@rakazo/contracts";
 import {
@@ -6,13 +7,16 @@ import {
   entryDayKeys,
   localDateKey,
   localDateOfDay,
+  placeWebLink,
   startOfDayLocal,
 } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
+import type { AlertButton } from "react-native";
 import {
   Alert,
+  Platform,
   Pressable,
   RefreshControl,
   SectionList,
@@ -27,10 +31,12 @@ import { LoadFailure } from "../../components/ui/load-failure";
 import { LoadingIndicator } from "../../components/ui/loading-indicator";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
+import { entryAlertButtons } from "../../lib/calendar/entry-alert";
 import { NewCalendarEventSheet } from "../../lib/calendar/new-event-sheet";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
+import { openPlace } from "../../lib/platform/open-url";
 import { queryClient, refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { useBackToSettings } from "../../lib/settings/back-to-settings";
@@ -138,14 +144,20 @@ export default function CalendarScreen() {
   }, [query.data, range.toDate, windowStart]);
 
   const allDayLabel = t`All day`;
+  const openLink = useNativeLinkConfirm();
 
   function openEntry(entry: CalendarEntry) {
-    const detail = [formatEntryTime(entry, allDayLabel), entry.notes].filter(Boolean).join("\n\n");
-    const buttons: Array<{
-      text: string;
-      style?: "default" | "cancel" | "destructive";
-      onPress?: () => void;
-    }> = [];
+    const detail = [formatEntryTime(entry, allDayLabel), entry.location, entry.notes]
+      .filter(Boolean)
+      .join("\n\n");
+    const buttons: AlertButton[] = [];
+    if (entry.location) {
+      const place = entry.location;
+      buttons.push({
+        text: placeWebLink(place) ? t`Open link` : t`Open map`,
+        onPress: () => void openPlace(place, openLink),
+      });
+    }
     if (entry.editable && entry.recordId) {
       const recordId = entry.recordId;
       if (entry.status !== "done") {
@@ -167,8 +179,11 @@ export default function CalendarScreen() {
         onPress: () => router.push({ pathname: "/collections", params: { collectionId } }),
       });
     }
-    buttons.push({ text: t`Close`, style: "cancel" });
-    Alert.alert(entry.title, detail || undefined, buttons);
+    const words = { more: t`More`, close: t`Close` };
+    const room = Platform.OS === "android" ? 3 : Number.POSITIVE_INFINITY;
+    const show = (shown: AlertButton[]) =>
+      Alert.alert(entry.title, detail, entryAlertButtons(shown, words, show, room));
+    show(buttons);
   }
 
   if (query.isPending && !query.data) {

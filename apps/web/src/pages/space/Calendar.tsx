@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { useLinkPrompt } from "@rakazo/chat-ui/web";
 import type { CalendarEntry, CalendarEntryStatus } from "@rakazo/contracts";
 import {
   addDaysLocal,
@@ -8,7 +9,9 @@ import {
   followStream,
   localDateKey,
   monthGridDays,
+  placeWebLink,
   startOfDayLocal,
+  webMapUrl,
 } from "@rakazo/core";
 import {
   Badge,
@@ -43,11 +46,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  MapPin,
   Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { IconTooltip } from "../../components/IconTooltip";
@@ -459,6 +463,10 @@ export function CalendarPage() {
   );
 }
 
+/** 칸이 창보다 길면 대화상자 안에서 굴린다. 낮은 창에서도 저장 단추에 닿는다. */
+const DIALOG_HEIGHT =
+  "max-h-[calc(100dvh-2rem)] overflow-y-auto pointer-fine:max-h-[calc(100%-5rem)]";
+
 function CreateCalendarEntryDialog({
   open,
   onOpenChange,
@@ -473,6 +481,7 @@ function CreateCalendarEntryDialog({
   const [allDay, setAllDay] = useState(false);
   const [startsAt, setStartsAt] = useState(() => toLocalDateTimeInput(new Date().toISOString()));
   const [endsAt, setEndsAt] = useState("");
+  const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
 
   useEffect(() => {
@@ -481,6 +490,7 @@ function CreateCalendarEntryDialog({
     setAllDay(false);
     setStartsAt(toLocalDateTimeInput(new Date().toISOString()));
     setEndsAt("");
+    setLocation("");
     setNotes("");
   }, [open]);
 
@@ -495,6 +505,7 @@ function CreateCalendarEntryDialog({
         startsAt: startIso,
         endsAt: endIso,
         allDay,
+        location: location.trim() || null,
         notes: notes.trim() || null,
         status: "planned",
       });
@@ -509,7 +520,7 @@ function CreateCalendarEntryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={DIALOG_HEIGHT}>
         <DialogHeader>
           <DialogTitle>
             <Trans>New calendar entry</Trans>
@@ -579,6 +590,17 @@ function CreateCalendarEntryDialog({
                 />
               </Field>
               <Field>
+                <FieldLabel htmlFor="cal-new-location">
+                  <Trans>Location</Trans>
+                </FieldLabel>
+                <Input
+                  id="cal-new-location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  maxLength={300}
+                />
+              </Field>
+              <Field>
                 <FieldLabel htmlFor="cal-new-notes">
                   <Trans>Notes</Trans>
                 </FieldLabel>
@@ -602,6 +624,31 @@ function CreateCalendarEntryDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** 지도 주소는 앱이 만들어 바로 연다. 장소에 적힌 주소는 대화의 링크처럼 열기 전에 묻는다. */
+function EntryLocation({ location }: { location: string }) {
+  const link = placeWebLink(location);
+  const container = useRef<HTMLParagraphElement>(null);
+  const dialog = useLinkPrompt(container);
+  const Icon = link ? ExternalLink : MapPin;
+  return (
+    <>
+      <p ref={link ? container : undefined} className="flex items-start gap-2 text-body">
+        <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <a
+          href={link ?? webMapUrl(location)}
+          target="_blank"
+          rel="noopener noreferrer"
+          dir="auto"
+          className="min-w-0 wrap-anywhere text-foreground underline underline-offset-4"
+        >
+          {location}
+        </a>
+      </p>
+      {dialog}
+    </>
   );
 }
 
@@ -637,6 +684,7 @@ function CalendarEntryDetailDialog({
       : "",
   );
   const [status, setStatus] = useState<CalendarEntryStatus>(entry.status ?? "planned");
+  const [location, setLocation] = useState(entry.location ?? "");
   const [notes, setNotes] = useState(entry.notes ?? "");
 
   const update = useSave({
@@ -653,6 +701,8 @@ function CalendarEntryDetailDialog({
         endsAt: endIso,
         allDay,
         status,
+        // 고치지 않았으면 보내지 않는다. 글이 아닌 값이 든 같은 이름의 칸을 지우지 않는다.
+        ...(location === (entry.location ?? "") ? {} : { location: location.trim() || null }),
         notes: notes.trim() || null,
       });
     },
@@ -678,7 +728,7 @@ function CalendarEntryDetailDialog({
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()}>
-        <DialogContent>
+        <DialogContent className={DIALOG_HEIGHT}>
           <DialogHeader>
             <DialogTitle>{editing ? t`Edit entry` : entry.title}</DialogTitle>
           </DialogHeader>
@@ -700,6 +750,7 @@ function CalendarEntryDetailDialog({
                 ) : null}
               </div>
 
+              {entry.location ? <EntryLocation location={entry.location} /> : null}
               {entry.notes ? (
                 <p className="whitespace-pre-wrap text-body text-foreground">{entry.notes}</p>
               ) : null}
@@ -810,6 +861,17 @@ function CalendarEntryDetailDialog({
                       min={startsAt}
                       value={endsAt}
                       onChange={(e) => setEndsAt(e.target.value)}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="cal-edit-location">
+                      <Trans>Location</Trans>
+                    </FieldLabel>
+                    <Input
+                      id="cal-edit-location"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      maxLength={300}
                     />
                   </Field>
                   <Field>

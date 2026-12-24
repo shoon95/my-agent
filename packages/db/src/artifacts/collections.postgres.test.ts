@@ -7,6 +7,7 @@ import { asSystem, runAsSystem, runAsTenant } from "../database/row-security.js"
 import {
   createWorkspaceCalendarEntry,
   listWorkspaceCalendarRange,
+  updateWorkspaceCalendarEntry,
 } from "./calendar.js";
 import {
   archiveCollectionRecord,
@@ -15,6 +16,7 @@ import {
   listCollectionRecords,
   listCollections,
   saveCollectionRecord,
+  updateCollection,
 } from "./collections.js";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -266,6 +268,68 @@ describe.skipIf(!enabled)("collections & calendar (PostgreSQL)", () => {
       }),
     );
     expect(range.some((entry) => entry.recordId === created.recordId)).toBe(true);
+  });
+
+  it("adds the place field to a calendar made before places, once and only when one is saved", async () => {
+    const actor = { spaceId: owner.spaceId, userId: owner.userId };
+    const as = <T>(fn: () => Promise<T>) => runAsTenant(actor, fn);
+    const collection = async (kind: string | null) =>
+      (await as(() => listCollections(prisma, actor))).find((found) => found.kind === kind)!;
+    const calendar = () => collection("calendar");
+    const add = (location?: string) =>
+      as(() =>
+        createWorkspaceCalendarEntry(prisma, actor, {
+          ...{ title: "Dentist", startsAt: "2026-07-10T14:00:00.000Z" },
+          ...{ allDay: false, status: "planned", location },
+        }),
+      );
+    const change = (recordId: string, more: object) =>
+      as(() => updateWorkspaceCalendarEntry(prisma, actor, { recordId, ...more }));
+    const places = async () => {
+      const [from, to] = [new Date("2026-07-01T00:00:00Z"), new Date("2026-07-31T00:00:00Z")];
+      const entries = await as(() => listWorkspaceCalendarRange(prisma, actor, { from, to }));
+      return entries.map((entry) => entry.location).sort();
+    };
+
+    const contacts = { name: "Contacts", fields: [{ id: "title", name: "Name", type: "text" }] };
+    await as(() => createCollection(prisma, actor, contacts as never));
+    const first = (await add()).recordId!;
+    const { id: collectionId, fields } = await calendar();
+    const place = { id: "location", name: "Location", type: "text" };
+    expect(fields.at(-1)).toEqual(place);
+    const people = { id: "people", name: "People", type: "number" as const };
+    const old = [...fields.filter((field) => field.id !== "location"), people];
+    const setFields = (now: typeof fields) =>
+      as(() => updateCollection(prisma, actor, { collectionId, fields: now }));
+    await setFields(old);
+    await add();
+    await change(first, { notes: "Bring card" });
+    expect(await places()).toEqual([null, null]);
+    expect((await calendar()).fields).toEqual(old);
+
+    const one = () => add("Pier 39");
+    const other = () => change(first, { location: "Coit Tower" });
+    for (const saves of [[one], [other], [one, other, one, one]]) {
+      await setFields(old);
+      await Promise.all(saves.map((save) => save()));
+      expect((await calendar()).fields).toEqual([...old, place]);
+    }
+    expect(await places()).toEqual(["Coit Tower", ...Array(4).fill("Pier 39"), null]);
+    expect((await collection(null)).fields).toEqual([expect.objectContaining({ id: "title" })]);
+
+    expect(await change(first, { title: "Checkup" })).toMatchObject({
+      ...{ title: "Checkup", notes: "Bring card", location: "Coit Tower" },
+    });
+    expect((await change(first, { location: null })).location).toBeNull();
+
+    // A field someone made with the same id stays theirs.
+    const own = { id: "location", name: "Office", type: "multi_select" as const };
+    await setFields([...old, own]);
+    expect((await add("Pier 39")).location).toBe("Pier 39");
+    expect((await calendar()).fields).toEqual([...old, own]);
+    const values = { location: ["hq"] };
+    await as(() => saveCollectionRecord(prisma, actor, { collectionId, recordId: first, values }));
+    expect((await change(first, { title: "Dentist" })).location).toBeNull();
   });
 
   it("leaves routines out of the days their owner paused them all", async () => {

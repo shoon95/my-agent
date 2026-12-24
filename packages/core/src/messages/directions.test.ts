@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 import { blocksToAgentHistoryText } from "./attachments.js";
-import { directionsBlock, mapAppUrls, webDirectionsUrl } from "./directions.js";
+import {
+  directionsBlock,
+  mapAppUrls,
+  placeWebLink,
+  webDirectionsUrl,
+  webMapUrl,
+} from "./directions.js";
 import { visibleTextFromMarkdown } from "./message-quote.js";
 import { copyableMessageText } from "./message-text.js";
 
@@ -48,4 +54,16 @@ it("복사하면 이름과 주소가 나오고, 봇의 다음 차례에는 주�
   expect(history).toBe(
     '[directions button: {"destination":"강남역","by":"transit","from":"서울역"}]',
   );
+});
+
+it("장소는 웹 지도에서 찾고, 화상 회의 주소면 그 주소를 뒤에 붙은 말 없이 연다", () => {
+  const href = webMapUrl(TRICKY);
+  expect(href.split("?")[0]).toBe("https://www.google.com/maps/search/");
+  expect(href).not.toMatch(/[()'"<>\s]/);
+  expect(Object.fromEntries(new URL(href).searchParams)).toEqual({ api: "1", query: TRICKY });
+  expect(placeWebLink("HTTPS://meet.example.test/a-b (암호 1234)")).toBe(
+    "HTTPS://meet.example.test/a-b",
+  );
+  for (const place of ["강남역 https://example.test", "httpstown", "javascript:alert(1)"])
+    expect(placeWebLink(place)).toBeNull();
 });

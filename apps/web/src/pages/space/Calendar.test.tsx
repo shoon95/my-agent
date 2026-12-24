@@ -89,6 +89,7 @@ it("keeps the last day of an all-day entry, on the calendar and when editing it"
       allDay: created.allDay,
       status: "planned",
       notes: null,
+      location: null,
       editable: true,
       collectionId: null,
       recordId: "1",
@@ -166,6 +167,7 @@ it("names weekdays in the app's language and statuses by their label", async () 
       allDay: true,
       status: "planned",
       notes: null,
+      location: null,
       editable: false,
       collectionId: null,
       recordId: "1",
@@ -185,5 +187,91 @@ it("names weekdays in the app's language and statuses by their label", async () 
   } finally {
     unmount();
     i18n.loadAndActivate({ locale: "en", messages: {} });
+  }
+});
+
+it("saves an event's place, links it to a map, and asks before opening a meeting link", async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 10, 9) });
+  const entries = ["Pier 39 & Embarcadero", "https://meet.example.test/a (passcode 1)", null].map(
+    (location, index): CalendarEntry => ({
+      id: `rec:${index}`,
+      source: "collection",
+      title: `Event ${index}`,
+      startsAt: new Date(2026, 5, 10, 9 + index).toISOString(),
+      endsAt: null,
+      allDay: false,
+      status: "planned",
+      notes: null,
+      location,
+      editable: true,
+      collectionId: null,
+      recordId: `${index}`,
+      routineId: null,
+      botId: null,
+      meetingSessionId: null,
+    }),
+  );
+  // A server from before places sends none.
+  delete (entries[2] as Partial<CalendarEntry>).location;
+  api.calendar.range.mockResolvedValue(entries);
+  api.calendar.createEntry.mockReset().mockResolvedValue({});
+  api.calendar.updateEntry.mockReset().mockResolvedValue({});
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  const links = () => [...document.querySelectorAll<HTMLAnchorElement>('[role="dialog"] a')];
+  const press = async (link: HTMLAnchorElement) => {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    await act(async () => link.dispatchEvent(event));
+    return event.defaultPrevented;
+  };
+  const save = async (id: string) => {
+    await act(async () => input(id).form!.requestSubmit());
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  };
+  const unmount = await mount();
+  try {
+    await click("New");
+    await fill("cal-new-title", "Dentist");
+    await fill("cal-new-location", " Pier 39 ");
+    await save("cal-new-title");
+    expect(api.calendar.createEntry.mock.lastCall![0]).toMatchObject({ location: "Pier 39" });
+
+    await click("Event 0");
+    expect(links().map((link) => [link.textContent, link.href])).toEqual([
+      [
+        "Pier 39 & Embarcadero",
+        "https://www.google.com/maps/search/?api=1&query=Pier%2039%20%26%20Embarcadero",
+      ],
+    ]);
+    expect(await press(links()[0]!)).toBe(false);
+    await click("Edit");
+    await fill("cal-edit-title", "Walk");
+    await save("cal-edit-title");
+    expect(api.calendar.updateEntry.mock.lastCall![0]).not.toHaveProperty("location");
+    await click("Event 0");
+    await click("Edit");
+    expect(input("cal-edit-location").value).toBe("Pier 39 & Embarcadero");
+    await fill("cal-edit-location", " ");
+    await save("cal-edit-title");
+    expect(api.calendar.updateEntry.mock.lastCall![0]).toMatchObject({ location: null });
+
+    await click("Event 2");
+    expect(links()).toEqual([]);
+    await click("Edit");
+    await fill("cal-edit-location", "Coit Tower");
+    await save("cal-edit-title");
+    expect(api.calendar.updateEntry.mock.lastCall![0]).toMatchObject({ location: "Coit Tower" });
+
+    await click("Event 1");
+    expect(links()[0]!.textContent).toBe("https://meet.example.test/a (passcode 1)");
+    expect(await press(links()[0]!)).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alertdialog"]')!.textContent).toContain(
+      "https://meet.example.test/a",
+    );
+    await click("New");
+    expect(input("cal-new-location").value).toBe("");
+  } finally {
+    unmount();
+    open.mockRestore();
   }
 });

@@ -13,6 +13,16 @@ export function webDirectionsUrl({ destination, from, by }: Directions): string 
   return `https://www.google.com/maps/dir/?api=1${origin}&destination=${encoded(destination)}&travelmode=${by}`;
 }
 
+/** 웹 지도에서 이름이나 주소를 찾는다. */
+export function webMapUrl(place: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encoded(place)}`;
+}
+
+/** 장소에 화상 회의 주소를 적었으면 뒤에 붙은 말을 뺀 그 주소. */
+export function placeWebLink(place: string): string | null {
+  return /^https?:\/\/\S+/i.exec(place)?.[0] ?? null;
+}
+
 /**
  * 폰의 지도 앱에서 목적지를 찾는 주소. 앞에서부터 열어 본다. 두 앱의 길찾기 주소는 좌표를 요구해
  * 이름만 받는 검색 주소를 쓴다. 검색은 출발지를 받지 못하므로, 출발지가 있으면 웹 지도로 간다.

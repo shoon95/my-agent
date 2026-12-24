@@ -15,6 +15,7 @@ import type { ThreadEvents } from "../threads/events.js";
 import type { CollectionActor } from "./collections.js";
 import {
   CALENDAR_COLLECTION_KIND,
+  CALENDAR_LOCATION_FIELD,
   DEFAULT_CALENDAR_FIELDS,
   DEFAULT_CALENDAR_VIEWS,
   ensureSystemCollection,
@@ -80,6 +81,7 @@ function recordToCalendarEntry(
   const values = readRecordValues(record.id, record.values);
   const status = parseEntryStatus(values.status);
   const notes = typeof values.notes === "string" && values.notes.trim() ? values.notes : null;
+  const location = typeof values.location === "string" ? values.location.trim() || null : null;
   return {
     id: `rec:${record.id}`,
     source: "collection",
@@ -89,6 +91,7 @@ function recordToCalendarEntry(
     allDay: record.allDay,
     status,
     notes,
+    location,
     editable: collectionKind === CALENDAR_COLLECTION_KIND,
     collectionId: record.collectionId,
     recordId: record.id,
@@ -214,6 +217,7 @@ function createRoutinesCalendarSource(prisma: PrismaClient): CalendarSource {
             allDay: false,
             status: null,
             notes: null,
+            location: null,
             editable: false,
             collectionId: null,
             recordId: null,
@@ -289,6 +293,7 @@ function createMeetingsCalendarSource(prisma: PrismaClient): CalendarSource {
           allDay: false,
           status,
           notes: null,
+          location: null,
           editable: false,
           collectionId: null,
           recordId: null,
@@ -309,6 +314,7 @@ function createMeetingsCalendarSource(prisma: PrismaClient): CalendarSource {
           allDay: false,
           status: "planned",
           notes: null,
+          location: null,
           editable: false,
           collectionId: null,
           recordId: null,
@@ -382,6 +388,18 @@ export const ensureCalendarCollection = (
     views: DEFAULT_CALENDAR_VIEWS,
   });
 
+/**
+ * 장소 칸이 없던 달력은 장소를 처음 적을 때 칸을 더한다. 한 문장으로 지금의 칸 뒤에 붙이므로 여럿이 함께
+ * 적어도 칸은 하나이고, 그사이 바뀐 다른 칸도 남는다. 같은 id의 칸이 있으면 종류가 달라도 그대로 둔다.
+ */
+async function ensureLocationField(prisma: PrismaClient, calendarId: string): Promise<void> {
+  const field = JSON.stringify([CALENDAR_LOCATION_FIELD]);
+  const same = JSON.stringify([{ id: CALENDAR_LOCATION_FIELD.id }]);
+  await prisma.$executeRaw`
+    UPDATE collections SET fields = fields || ${field}::jsonb, "updatedAt" = now()
+    WHERE id = ${calendarId} AND NOT fields @> ${same}::jsonb`;
+}
+
 export async function createWorkspaceCalendarEntry(
   prisma: PrismaClient,
   actor: CollectionActor,
@@ -396,11 +414,13 @@ export async function createWorkspaceCalendarEntry(
 
   const memberUserId = options?.memberUserId ?? (actor.privateWritesOnly ? actor.userId : null);
   const calendarCollection = await ensureCalendarCollection(prisma, actor, memberUserId);
+  if (input.location) await ensureLocationField(prisma, calendarCollection.id);
 
   const values: Record<string, unknown> = {
     title: input.title,
     status: input.status ?? "planned",
     ...(input.notes ? { notes: input.notes } : {}),
+    ...(input.location ? { location: input.location } : {}),
   };
 
   const row = await prisma.collectionRecord.create({
@@ -468,7 +488,9 @@ export async function updateWorkspaceCalendarEntry(
     ...(input.title !== undefined ? { title: input.title } : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
     ...(input.notes !== undefined ? { notes: input.notes } : {}),
+    ...(input.location !== undefined ? { location: input.location } : {}),
   };
+  if (input.location) await ensureLocationField(prisma, existing.collection.id);
 
   const updated = await prisma.collectionRecord.update({
     where: { id: existing.id },

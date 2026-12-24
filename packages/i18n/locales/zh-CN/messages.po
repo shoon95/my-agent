@@ -10977,6 +10977,8 @@ msgstr "访问本机电脑需要最新版桌面应用。"
 msgid "Local network (HTTP)"
 msgstr "本地网络 (HTTP)"
 
+#: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: apps/web/src/pages/space/Calendar.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Location"
 msgstr "地点"
@@ -11715,6 +11717,7 @@ msgstr "月度方案"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/artifact.tsx
+#: apps/mobile/app/calendar/index.tsx
 #: apps/mobile/app/mail/index.tsx
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -13121,6 +13124,7 @@ msgstr "在新窗口中打开"
 msgid "Open in Rakazo"
 msgstr "在 Rakazo 中打开"
 
+#: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Open link"
 msgstr "打开链接"
@@ -13129,6 +13133,10 @@ msgstr "打开链接"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Open links without asking"
 msgstr "无需询问直接打开链接"
+
+#: apps/mobile/app/calendar/index.tsx
+msgid "Open map"
+msgstr "打开地图"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"

@@ -10977,6 +10977,8 @@ msgstr "स्थानीय कंप्यूटर पहुँच के �
 msgid "Local network (HTTP)"
 msgstr "स्थानीय नेटवर्क (HTTP)"
 
+#: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: apps/web/src/pages/space/Calendar.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Location"
 msgstr "स्थान"
@@ -11715,6 +11717,7 @@ msgstr "मासिक प्लान"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/artifact.tsx
+#: apps/mobile/app/calendar/index.tsx
 #: apps/mobile/app/mail/index.tsx
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -13121,6 +13124,7 @@ msgstr "नई विंडो में खोलें"
 msgid "Open in Rakazo"
 msgstr "Rakazo में खोलें"
 
+#: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Open link"
 msgstr "लिंक खोलें"
@@ -13129,6 +13133,10 @@ msgstr "लिंक खोलें"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Open links without asking"
 msgstr "बिना पूछे लिंक खोलें"
+
+#: apps/mobile/app/calendar/index.tsx
+msgid "Open map"
+msgstr "मानचित्र खोलें"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"
