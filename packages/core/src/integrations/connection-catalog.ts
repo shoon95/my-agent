@@ -74,7 +74,7 @@ export function catalogItemRemovals(connections: readonly Connection[], item: Ca
 export function connectionRemoval(row: Connection) {
   return {
     connectionId: row.id,
-    ...(row.status === "error" && { createdAt: row.createdAt }),
+    ...(row.status === "error" && { ifSignedOut: true }),
   };
 }
 

@@ -25,12 +25,12 @@ type Apps = Result<"apps">;
 
 export type Catalog = { catalog: ConnectionCatalogItem[]; connections: Connection[] };
 
-/** What `disconnectApp` takes to remove a whole app: an id, and when a signed-out one signed in. */
+/** What `disconnectApp` takes to remove a whole app: ids, marked when only a signed-out one goes. */
 export function removals(connections: Connection[], item: ConnectionCatalogItem): string[] {
   return catalogItemRemovals(connections, item)
     .map(connectionRemoval)
-    .map(({ connectionId, createdAt }) =>
-      createdAt ? `${connectionId} ${createdAt}` : connectionId,
+    .map(({ connectionId, ifSignedOut }) =>
+      ifSignedOut ? `${connectionId} signed-out` : connectionId,
     );
 }
 
@@ -177,8 +177,9 @@ export const appsSources: Pick<
   disconnectApp: ([spaceId, connectionIds], store) =>
     reply(async () => {
       for (const removal of connectionIds) {
-        const [connectionId = "", createdAt] = removal.split(" ");
-        await rpc(store, "connections/revoke", { connectionId, createdAt }, { space: spaceId });
+        const [connectionId = "", mark] = removal.split(" ");
+        const input = { connectionId, ifSignedOut: mark === "signed-out" };
+        await rpc(store, "connections/revoke", input, { space: spaceId });
       }
     }),
 

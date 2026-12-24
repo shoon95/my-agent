@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
-import { hasNoNulByte, Id, IsoDate, NO_NUL_MESSAGE } from "../ids.js";
+import { hasNoNulByte, Id, NO_NUL_MESSAGE } from "../ids.js";
 import { botId } from "../rpc/inputs.js";
 import { settingsScopeInput } from "../settings-scope.js";
 import {
@@ -367,9 +367,9 @@ export const integrationsRpc = {
         }),
       )
       .output(ConnectionSchema),
-    /** With `createdAt`, only the sign-in listed with it goes: one made on the same row since stays. */
+    /** With `ifSignedOut`, an account someone has signed in to again since it was listed stays. */
     revoke: oc
-      .input(z.object({ connectionId: Id, createdAt: IsoDate.optional() }))
+      .input(z.object({ connectionId: Id, ifSignedOut: z.boolean().optional() }))
       .output(z.object({ ok: z.literal(true) })),
     /** Tools the connected provider exposes. Read-only; no per-tool allowlist yet. */
     tools: oc

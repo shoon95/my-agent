@@ -1615,7 +1615,7 @@ it("does not tell onboarding about an app once the screen is left", async () => 
   expect(state.rpc).not.toHaveBeenCalledWith("onboarding/appConnected", expect.anything());
 });
 
-const signedOut = { connectionId: "signed-out", createdAt: account.createdAt };
+const signedOut = { connectionId: "signed-out", ifSignedOut: true };
 it.each([
   ["Uninstall", [account], [signedOut, { connectionId: "account-a" }]],
   ["Uninstall", [], [signedOut]],

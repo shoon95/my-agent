@@ -564,7 +564,7 @@ const MIN_REVOKE_CALL_MS = 10_000;
 export async function revokeConnection(
   deps: RouterDeps,
   context: { actor: Actor; signal?: AbortSignal },
-  input: { connectionId: string; createdAt?: string },
+  input: { connectionId: string; ifSignedOut?: boolean },
 ) {
   const snapshot = await findManagedConnection(deps.prisma, context.actor, input.connectionId);
   const organizationId = snapshot?.organizationId ?? undefined;
@@ -595,7 +595,6 @@ export async function revokeConnection(
         },
       });
       if (!row) return {};
-      if (input.createdAt && row.createdAt.getTime() !== Date.parse(input.createdAt)) return {};
       const disconnectedProvider = row.status === "connected" ? row.provider : undefined;
       if (organizationId) await requireConnectionOrganization(tx, context.actor, organizationId);
 
@@ -622,7 +621,8 @@ export async function revokeConnection(
         where: {
           id: row.id,
           ...owned,
-          status: { in: ["connected", "pending", "error"] },
+          // Compared under the lock: a sign-in saved while this waited is a live account again.
+          status: { in: input.ifSignedOut ? ["error"] : ["connected", "pending", "error"] },
         },
         data: { status: "revoked" },
       });

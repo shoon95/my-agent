@@ -316,15 +316,11 @@ it("keeps complete Unicode initials in the connected-app marks", async () => {
 });
 
 it.each([
-  [
-    "Uninstall",
-    [{ connectionId: "signed-out", createdAt: "2026-12-24" }, { connectionId: "live" }],
-  ],
+  ["Uninstall", [{ connectionId: "signed-out", ifSignedOut: true }, { connectionId: "live" }]],
   ["Remove", [{ connectionId: "live" }]],
 ])("%s disconnects %j when another account is signed out", async (action, disconnected) => {
   const app = { connectorId: "fixture", slug: "mail", name: "Mail", logo: null, noAuth: false };
-  const createdAt = "2026-12-24";
-  const account = { connectorId: "fixture", provider: "mail", capabilities: [], createdAt };
+  const account = { connectorId: "fixture", provider: "mail", capabilities: [] };
   api.connections.catalog.mockResolvedValue([{ ...app, connected: true }]);
   api.connections.list.mockResolvedValue([
     { ...account, id: "live", displayName: "Mail", status: "connected" },

@@ -608,6 +608,30 @@ describe.skipIf(!enabled)("organization app connections (PostgreSQL)", () => {
     ).toHaveLength(4);
   });
 
+  it("keeps a shared account an admin signed in to again while another was removing the app", async () => {
+    const [admin, owner] = [client("admin", second), client("owner")];
+    const { connectionId } = await admin.beginForOrganization({ ...request, displayName: "Old" });
+    await runAsSystem("signed-out organization connection fixture", () =>
+      prisma.connection.update({
+        where: { id: connectionId },
+        data: { status: "error", providerRef: "old-account" },
+      }),
+    );
+    vi.mocked(connector.begin).mockResolvedValueOnce({
+      authorizationUrl: null,
+      state: "new-account",
+    });
+    await admin.reconnectOrganization({ connectionId });
+    await owner.revoke({ connectionId, ifSignedOut: true });
+    expect(connector.revoke).not.toHaveBeenCalledWith("new-account", expect.anything());
+    await expect(
+      runAsSystem("read the shared connection", () =>
+        prisma.connection.findUnique({ where: { id: connectionId }, select: { status: true } }),
+      ),
+    ).resolves.toEqual({ status: "connected" });
+    await owner.revoke({ connectionId });
+  });
+
   it("finishes an existing sign-in when an admin reconnects a pending account", async () => {
     const admin = client("admin", second);
     const { connectionId } = await admin.beginForOrganization({

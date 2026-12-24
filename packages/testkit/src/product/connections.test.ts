@@ -831,7 +831,8 @@ describeWithDatabase("Composio catalog reconciliation", () => {
   });
 
   it("disconnects the account it is asked to and leaves a signed-out one beside it", async () => {
-    const { cookie, connectionId, cleanup, status } = await connectedGmail("signed-out-beside");
+    const { cookie, actor, connectionId, cleanup, status } =
+      await connectedGmail("signed-out-beside");
     const other = await linkGmail(cookie, "Other");
     fake.setStatus(cleanup.ref, "EXPIRED");
     await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
@@ -840,17 +841,32 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     await rpc(app, cookie, "connections/revoke", { connectionId: other.connectionId });
     expect(removed.mock.calls.map(([ref]) => ref)).not.toContain(cleanup.ref);
     expect(await status()).toBe("error");
-    const listed = async () => {
-      const rows = await rpc<{ id: string; createdAt: string }[]>(app, cookie, "connections/list");
-      return rows.find(({ id }) => id === connectionId)!;
-    };
     // A page that listed the signed-out account does not disconnect a sign-in made since.
-    const { createdAt } = await listed();
+    const fromThatPage = { connectionId, ifSignedOut: true };
     await linkGmail(cookie, "Gmail");
-    await rpc(app, cookie, "connections/revoke", { connectionId, createdAt });
+    await rpc(app, cookie, "connections/revoke", fromThatPage);
     expect(await status()).toBe("connected");
-    const again = { connectionId, createdAt: (await listed()).createdAt };
-    await rpc(app, cookie, "connections/revoke", again);
+
+    // Nor one another server is still saving when the removal arrives.
+    const become = (db: Pick<typeof handles.prisma, "connection">, next: string) =>
+      db.connection.update({ where: { id: connectionId }, data: { status: next } });
+    await become(asSystem(handles.prisma), "error");
+    let removal: Promise<unknown> | undefined;
+    await runAsSystem("save a sign-in on another server", () =>
+      handles.prisma.$transaction(async (tx) => {
+        await lockProviderConnectionScope(tx, actor, "composio", "GMAIL");
+        removal = rpc(app, cookie, "connections/revoke", fromThatPage);
+        await vi.waitFor(async () =>
+          expect(await tx.$queryRaw`SELECT 1 FROM pg_locks WHERE NOT granted`).toHaveLength(1),
+        );
+        await become(tx, "connected");
+      }),
+    );
+    await removal;
+    expect(await status()).toBe("connected");
+
+    await become(asSystem(handles.prisma), "error");
+    await rpc(app, cookie, "connections/revoke", fromThatPage);
     expect(await status()).toBe("revoked");
   });
 
