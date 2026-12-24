@@ -19403,6 +19403,7 @@ msgid "Until {time}"
 msgstr "Hingga {time}"
 
 #: apps/mobile/app/collections/index.tsx
+#: apps/mobile/lib/personal-calendar/device-calendar.ts
 #: apps/web/src/components/views/board-view.tsx
 #: apps/web/src/components/views/calendar-view.tsx
 #: apps/web/src/components/views/list-view.tsx

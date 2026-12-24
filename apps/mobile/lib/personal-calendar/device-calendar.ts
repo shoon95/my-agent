@@ -40,14 +40,15 @@ type Prepared = { perform: () => Promise<CalendarResponse> } | CalendarResponse;
 const ok = (data: unknown): CalendarResponse => ({ status: "ok", data });
 const unavailable: CalendarResponse = { status: "unavailable" };
 
+/** Android leaves out what the app that made the calendar did not fill in. */
 function androidInfo(calendar: AndroidCalendar): CalendarInfo {
   return {
     source: "device",
     accountId: JSON.stringify([calendar.source.type, calendar.source.name]),
     calendarId: calendar.id,
-    name: calendar.title,
-    accountName: calendar.source.name,
-    timeZone: calendar.timeZone,
+    name: calendar.title ?? "",
+    accountName: calendar.source.name ?? "",
+    timeZone: calendar.timeZone ?? undefined,
     writable: calendar.allowsModifications,
   };
 }
@@ -56,8 +57,10 @@ function matches({ accountId, calendarId }: Target, target: Target) {
   return accountId === target.accountId && calendarId === target.calendarId;
 }
 
+/** Names the calendar a confirmation is about. One without a name shows its id, to tell it apart. */
 function label(info: CalendarInfo) {
-  return info.accountName ? `${info.name}\n${info.accountName}` : info.name;
+  const name = info.name.trim() ? info.name : `${t`Untitled`} (${info.calendarId})`;
+  return info.accountName ? `${name}\n${info.accountName}` : name;
 }
 
 function confirm(title: string, message: string, action: string): Promise<boolean> {
