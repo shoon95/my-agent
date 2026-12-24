@@ -6,6 +6,14 @@ const CalendarEntrySourceSchema = z.enum(["collection", "routine", "meeting", "m
 export const CalendarEntryStatusSchema = z.enum(["planned", "done", "cancelled"]);
 export type CalendarEntryStatus = z.infer<typeof CalendarEntryStatusSchema>;
 
+/** 장소 한 줄. 빈 글은 없음(null)으로 본다. */
+export const CalendarLocationInput = z
+  .string()
+  .transform((text) => text.replace(/[\p{Cc}\u2028\u2029\s]+/gu, " ").trim())
+  .pipe(z.string().max(300))
+  .nullable()
+  .transform((text) => text || null);
+
 export const CalendarEntrySchema = z.object({
   id: z.string(),
   source: CalendarEntrySourceSchema,
@@ -15,6 +23,8 @@ export const CalendarEntrySchema = z.object({
   allDay: z.boolean(),
   status: CalendarEntryStatusSchema.nullable(),
   notes: z.string().nullable(),
+  /** 옛 서버는 보내지 않는다. */
+  location: z.string().nullable().default(null),
   editable: z.boolean(),
   collectionId: Id.nullable(),
   recordId: Id.nullable(),
@@ -46,6 +56,7 @@ export const CreateCalendarEntryInput = z.object({
   startsAt: IsoDate,
   endsAt: IsoDate.nullable().optional(),
   allDay: z.boolean().default(false),
+  location: CalendarLocationInput.optional(),
   notes: z.string().max(4000).nullable().optional(),
   status: CalendarEntryStatusSchema.default("planned"),
 });
@@ -57,6 +68,7 @@ export const UpdateCalendarEntryInput = z.object({
   startsAt: IsoDate.optional(),
   endsAt: IsoDate.nullable().optional(),
   allDay: z.boolean().optional(),
+  location: CalendarLocationInput.optional(),
   notes: z.string().max(4000).nullable().optional(),
   status: CalendarEntryStatusSchema.optional(),
 });

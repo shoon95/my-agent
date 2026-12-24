@@ -27,6 +27,7 @@ export function NewCalendarEventSheet({
 }) {
   const { t } = useLingui();
   const [title, setTitle] = useState("");
+  const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
   const [day, setDay] = useState(() => defaultEventSlot().day);
   const [time, setTime] = useState(() => defaultEventSlot().time);
@@ -36,6 +37,7 @@ export function NewCalendarEventSheet({
     if (visible) {
       const slot = defaultEventSlot();
       setTitle("");
+      setLocation("");
       setNotes("");
       setDay(slot.day);
       setTime(slot.time);
@@ -60,7 +62,13 @@ export function NewCalendarEventSheet({
 
   const create = useSave({
     save: async (
-      input: { title: string; startsAt: string; allDay: boolean; notes?: string },
+      input: {
+        title: string;
+        startsAt: string;
+        allDay: boolean;
+        location?: string;
+        notes?: string;
+      },
       send,
     ) => {
       await send("calendar/createEntry", input);
@@ -84,6 +92,7 @@ export function NewCalendarEventSheet({
       title: trimmed,
       startsAt,
       allDay,
+      ...(location.trim() ? { location: location.trim() } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     });
   }
@@ -99,6 +108,7 @@ export function NewCalendarEventSheet({
       busy={create.pending}
       onClose={onClose}
       onConfirm={submit}
+      automaticallyAdjustKeyboardInsets
     >
       <SettingsGroup>
         <SettingsInputRow
@@ -110,15 +120,6 @@ export function NewCalendarEventSheet({
           placeholder={t`Title`}
           returnKeyType="next"
           value={title}
-        />
-        <SettingsInputRow
-          accessibilityLabel={t`Notes`}
-          editable={!create.pending}
-          maxLength={4000}
-          multiline
-          onChangeText={setNotes}
-          placeholder={t`Notes (optional)`}
-          value={notes}
         />
       </SettingsGroup>
       <SettingsGroup>
@@ -148,6 +149,25 @@ export function NewCalendarEventSheet({
             onChange={setTime}
           />
         ) : null}
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsInputRow
+          accessibilityLabel={t`Location`}
+          editable={!create.pending}
+          maxLength={300}
+          onChangeText={setLocation}
+          placeholder={t`Location`}
+          value={location}
+        />
+        <SettingsInputRow
+          accessibilityLabel={t`Notes`}
+          editable={!create.pending}
+          maxLength={4000}
+          multiline
+          onChangeText={setNotes}
+          placeholder={t`Notes (optional)`}
+          value={notes}
+        />
       </SettingsGroup>
     </FormModalSheet>
   );

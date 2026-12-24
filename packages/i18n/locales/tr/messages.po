@@ -10977,6 +10977,8 @@ msgstr "Yerel bilgisayar erişimi için en son masaüstü uygulaması gerekir."
 msgid "Local network (HTTP)"
 msgstr "Yerel ağ (HTTP)"
 
+#: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: apps/web/src/pages/space/Calendar.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Location"
 msgstr "Konum"
@@ -11715,6 +11717,7 @@ msgstr "Aylık plan"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/artifact.tsx
+#: apps/mobile/app/calendar/index.tsx
 #: apps/mobile/app/mail/index.tsx
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -13121,6 +13124,7 @@ msgstr "Yeni pencerede aç"
 msgid "Open in Rakazo"
 msgstr "Rakazo'da aç"
 
+#: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Open link"
 msgstr "Bağlantıyı aç"
@@ -13129,6 +13133,10 @@ msgstr "Bağlantıyı aç"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Open links without asking"
 msgstr "Bağlantıları sormadan aç"
+
+#: apps/mobile/app/calendar/index.tsx
+msgid "Open map"
+msgstr "Haritayı aç"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"

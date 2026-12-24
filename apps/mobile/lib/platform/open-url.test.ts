@@ -6,6 +6,7 @@ import {
   openMailDraft,
   openMapApp,
   openNewCalendarEvent,
+  openPlace,
   openProviderPage,
 } from "./open-url";
 
@@ -125,6 +126,22 @@ it("shows an address in Android's map app, and says when there is none, as on iP
   await expect(openMapApp("서울 중구 세종대로 110")).resolves.toBe(false);
   mocks.platform.OS = "ios";
   await expect(openMapApp("서울 중구 세종대로 110")).resolves.toBe(false);
+  expect(mocks.openURL).toHaveBeenCalledTimes(2);
+});
+
+it("opens an event's place in the map app or a web map, and a meeting link through the prompt", async () => {
+  const confirm = vi.fn();
+  mocks.platform.OS = "android";
+  await openPlace({ map: "Pier 39" }, confirm);
+  mocks.platform.OS = "ios";
+  await openPlace({ map: "Pier 39" }, confirm);
+  expect(mocks.openURL.mock.calls.map(([url]) => url)).toEqual([
+    "geo:0,0?q=Pier%2039",
+    "https://www.google.com/maps/search/?api=1&query=Pier%2039",
+  ]);
+  expect(confirm).not.toHaveBeenCalled();
+  await openPlace({ link: "https://meet.example.test/a" }, confirm);
+  expect(confirm).toHaveBeenCalledExactlyOnceWith("https://meet.example.test/a");
   expect(mocks.openURL).toHaveBeenCalledTimes(2);
 });
 

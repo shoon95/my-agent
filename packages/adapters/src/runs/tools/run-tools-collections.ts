@@ -1,5 +1,7 @@
 import {
   CalendarEntryStatusSchema,
+  CalendarLocationInput,
+  COLLECTION_MAX_FIELDS,
   CollectionFieldSchema,
   CollectionRecordKeyInputSchema,
   CollectionRecordValuesSchema,
@@ -58,7 +60,7 @@ const SaveCollectionArgs = z.object({
   collection_id: Id.optional(),
   name: z.string().trim().min(1).max(120).optional(),
   icon: z.string().trim().max(40).nullable().optional(),
-  fields: z.array(CollectionFieldSchema).min(1).max(60).optional(),
+  fields: z.array(CollectionFieldSchema).min(1).max(COLLECTION_MAX_FIELDS).optional(),
   views: z.array(CollectionViewSchema).max(20).optional(),
   records: z.array(CollectionRecordWriteItem).min(1).max(50).optional(),
 });
@@ -74,6 +76,7 @@ const WorkspaceCalendarArgs = z.object({
   ends_at: IsoDate.nullable().optional(),
   all_day: z.boolean().optional(),
   notes: z.string().max(4000).nullable().optional(),
+  location: CalendarLocationInput.optional(),
   status: CalendarEntryStatusSchema.optional(),
 });
 
@@ -231,6 +234,7 @@ export const collectionTools: ToolHandlers = {
           endsAt: data.ends_at ?? null,
           allDay: data.all_day ?? false,
           notes: data.notes ?? null,
+          location: data.location,
           status: data.status ?? "planned",
         },
         { memberUserId: ctx.privateMemberUserId ?? null, events: ctx.deps.events },
@@ -251,6 +255,7 @@ export const collectionTools: ToolHandlers = {
           endsAt: data.ends_at,
           allDay: data.all_day,
           notes: data.notes,
+          location: data.location,
           status: data.status,
         },
         ctx.deps.events,

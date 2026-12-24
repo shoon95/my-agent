@@ -10977,6 +10977,8 @@ msgstr "Для доступа к локальному компьютеру ну�
 msgid "Local network (HTTP)"
 msgstr "Локальная сеть (HTTP)"
 
+#: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: apps/web/src/pages/space/Calendar.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Location"
 msgstr "Место"
@@ -11715,6 +11717,7 @@ msgstr "Месячный тариф"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/artifact.tsx
+#: apps/mobile/app/calendar/index.tsx
 #: apps/mobile/app/mail/index.tsx
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -13121,6 +13124,7 @@ msgstr "Открыть в новом окне"
 msgid "Open in Rakazo"
 msgstr "Открыть в Rakazo"
 
+#: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Open link"
 msgstr "Открыть ссылку"
@@ -13129,6 +13133,10 @@ msgstr "Открыть ссылку"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Open links without asking"
 msgstr "Открывать ссылки без подтверждения"
+
+#: apps/mobile/app/calendar/index.tsx
+msgid "Open map"
+msgstr "Открыть карту"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"

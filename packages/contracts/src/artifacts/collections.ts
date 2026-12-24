@@ -4,6 +4,7 @@ import { PageIconColorSchema } from "./pages.js";
 import { COLLECTION_NAME_MAX_LENGTH } from "./sidebar-pins.js";
 
 export const CALENDAR_COLLECTION_KIND = "calendar";
+export const COLLECTION_MAX_FIELDS = 60;
 
 const CollectionFieldTypeSchema = z.enum([
   "text",
@@ -130,7 +131,7 @@ export const CreateCollectionInput = z.object({
   iconColor: PageIconColorSchema.nullable().optional(),
   kind: z.string().trim().min(1).max(60).nullable().optional(),
   memberOnly: z.boolean().optional(),
-  fields: z.array(CollectionFieldSchema).min(1).max(60),
+  fields: z.array(CollectionFieldSchema).min(1).max(COLLECTION_MAX_FIELDS),
   views: z.array(CollectionViewSchema).max(20).optional(),
 });
 export type CreateCollectionInput = z.infer<typeof CreateCollectionInput>;
@@ -140,7 +141,7 @@ export const UpdateCollectionInput = z.object({
   name: z.string().trim().min(1).max(COLLECTION_NAME_MAX_LENGTH).optional(),
   icon: z.string().trim().max(40).nullable().optional(),
   iconColor: PageIconColorSchema.nullable().optional(),
-  fields: z.array(CollectionFieldSchema).min(1).max(60).optional(),
+  fields: z.array(CollectionFieldSchema).min(1).max(COLLECTION_MAX_FIELDS).optional(),
   views: z.array(CollectionViewSchema).max(20).optional(),
 });
 export type UpdateCollectionInput = z.infer<typeof UpdateCollectionInput>;

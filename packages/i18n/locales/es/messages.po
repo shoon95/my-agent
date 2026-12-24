@@ -10977,6 +10977,8 @@ msgstr "El acceso a la computadora local requiere la versión más reciente de l
 msgid "Local network (HTTP)"
 msgstr "Red local (HTTP)"
 
+#: apps/mobile/lib/calendar/new-event-sheet.tsx
+#: apps/web/src/pages/space/Calendar.tsx
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Location"
 msgstr "Ubicación"
@@ -11715,6 +11717,7 @@ msgstr "Plan mensual"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/app/artifact.tsx
+#: apps/mobile/app/calendar/index.tsx
 #: apps/mobile/app/mail/index.tsx
 #: apps/mobile/components/bots/ask-bot-button.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -13121,6 +13124,7 @@ msgstr "Abrir en una ventana nueva"
 msgid "Open in Rakazo"
 msgstr "Abrir en Rakazo"
 
+#: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
 msgid "Open link"
 msgstr "Abrir enlace"
@@ -13129,6 +13133,10 @@ msgstr "Abrir enlace"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Open links without asking"
 msgstr "Abrir enlaces sin preguntar"
+
+#: apps/mobile/app/calendar/index.tsx
+msgid "Open map"
+msgstr "Abrir mapa"
 
 #: apps/web/src/pages/shell/chat/chat-header.tsx
 msgid "Open navigation"
