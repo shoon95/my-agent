@@ -150,7 +150,8 @@ describe("the card of a built-in tool", () => {
       { kind: "key", key: "tab", modifiers: ["shift"], x: 1, y: 2 },
       { kind: "menu", path: ["Edit"], element: 9 },
     ];
-    const [, , , key, menu] = drawn("user_computer_act", { app: "Safari", actions });
+    const [title, , , key, menu] = drawn("user_computer_act", { app: "menu", actions });
+    expect(title).toMatch(/^<useApp (?!menu)/);
     expect(key).toMatch(/^<pressKey>: (?!shift).+\+tab$/);
     expect(menu).toBe("<menuBar>: Edit");
   });
