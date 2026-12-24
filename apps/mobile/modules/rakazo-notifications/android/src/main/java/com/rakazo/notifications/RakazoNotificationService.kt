@@ -63,7 +63,7 @@ class RakazoNotificationService : Service() {
   private var drawLive: (() -> Unit)? = null
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
-  private val alertedAttention = mutableSetOf<String>()
+  private val questions = PollQuestions()
   private var historySpaceId: String? = null
   private val tokenCache = PollTokenCache()
   private val historyWrites = PollHistoryWrites()
@@ -139,10 +139,7 @@ class RakazoNotificationService : Service() {
         stopIfCurrent(generation)
         return
       }
-      if (storage.spaceId.isBlank()) {
-        waitForIdleMail(generation)
-        return
-      }
+      if (storage.spaceId.isBlank()) return waitForIdleMail(generation)
       val seeded = prepareHistorySpace(generation, storage.endpoint, storage.spaceId, token) ?: return
       val copyContext = localizedContext(this, storage.locale)
       var recentPageBusy = true
@@ -152,6 +149,7 @@ class RakazoNotificationService : Service() {
           ?: avatarStyle(storage.endpoint, token, storage.spaceId, storage.headers)
             .also { selectedAvatarStyle = it }
         if (generation != sessionGeneration.get()) return
+        mail.runNews.checking()
         val active = runs(storage.endpoint, token, storage.spaceId, storage.headers, "active").runs
         val working = active.filter(::isWorking).filter { it.notificationsEnabled }
         if (generation != sessionGeneration.get()) return
@@ -172,10 +170,7 @@ class RakazoNotificationService : Service() {
             persistCompleted(seeded && !metSideChats)
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
             HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
-            if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
-              .filter { alertedAttention.add(it.notice) }
-              .forEach { immediate += it to attentionCopy(copyContext, it) }
-            alertedAttention.retainAll(active.map { it.notice }.toSet())
+            questions.fresh(waiting, settings).forEach { immediate += it to attentionCopy(copyContext, it) }
             quietNews.follow(page.quietHours)
             immediate.forEach { (run, copy) -> post(run, copy, page.quietHours) }
           }
@@ -270,7 +265,7 @@ class RakazoNotificationService : Service() {
       val state = getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE)
       if (historySpaceId != spaceId) {
         knownCompleted.clear()
-        alertedAttention.clear()
+        questions.reset()
         historyWrites.reset()
         if (state.getString(SEEN_RUNS_SPACE_ID, null) == spaceId) {
           knownCompleted += state.getStringSet(SEEN_RUNS, emptySet()).orEmpty()
@@ -411,13 +406,12 @@ class RakazoNotificationService : Service() {
     false
   }
 
+  /** 폴링이 멈춰도 비서의 신호를 듣는 동안 서비스는 남고, 봇의 일이 바뀌면 폴링을 다시 시작한다. */
   private suspend fun waitForIdleMail(generation: Long) {
-    waitForMailWhenIdle(mail.activeStream()) {
-      synchronized(sessionLock) {
-        generation == sessionGeneration.get() && showMailStandby()
-      }
+    val changed = mail.runNews.await(mail.activeStream()) {
+      synchronized(sessionLock) { generation == sessionGeneration.get() && showMailStandby() }
     }
-    stopIfCurrent(generation)
+    runIfCurrent(generation) { if (changed) pollJob = scope.launch { poll(generation) } else stop() }
   }
 
   private fun clearLive() {

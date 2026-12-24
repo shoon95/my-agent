@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { readCore } from "../src/activity";
+import { phoneSignals, settleCore } from "../src/notices";
+import { Store } from "../src/store";
 
 test("a helper started in a side chat, a messenger chat or an unknown chat is never read", async (t) => {
   const dir = mkdtempSync("/tmp/assistant-helpers-");
@@ -85,4 +87,28 @@ test("a helper started in a side chat, a messenger chat or an unknown chat is ne
       .map((row) => row.id),
     ["from-main", "main"],
   );
+});
+
+test("the phone hears a number when a bot's work changes, also at night and after a restart", (t) => {
+  const dir = mkdtempSync("/tmp/assistant-runs-");
+  const open = () => new Store(dir + "/personal.sqlite");
+  let db = open();
+  t.after(() => {
+    db.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const night = new Date("2026-12-22T17:00:00Z");
+  const heard = () =>
+    phoneSignals(db, false, night).filter(([kind]) => kind === "runs:");
+  const quiet = { start: 23 * 60, end: 7 * 60, timezone: "Asia/Seoul" };
+  const mark = "0d1c1f0e-2b7a-4c55-9d43-6a1f0c9b7e21";
+  settleCore(db, { quiet, timezone: null, runsMark: null });
+  assert.deepEqual(heard(), []);
+  settleCore(db, { quiet, timezone: null, runsMark: mark });
+  assert.deepEqual(heard(), [["runs:", mark]]);
+  // 본체가 답하지 않거나 껐다 켜도 같은 번호라, 폰이 다시 확인하지 않는다.
+  settleCore(db, null);
+  db.db.close();
+  db = open();
+  assert.deepEqual(heard(), [["runs:", mark]]);
 });

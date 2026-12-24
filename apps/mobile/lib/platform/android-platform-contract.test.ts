@@ -65,7 +65,7 @@ describe("Android mobile platform contract", () => {
     expect(service).toContain("storage.spaceId.isBlank()");
     expect(service).toContain("private fun prepareHistorySpace(");
     expect(service).toContain("knownCompleted.clear()");
-    expect(service).toContain("alertedAttention.clear()");
+    expect(service).toContain("questions.reset()");
     expect(service).toContain("SEEN_RUNS_SPACE_ID");
     expect(service).toContain(
       "getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE).edit().clear()",
@@ -80,9 +80,7 @@ describe("Android mobile platform contract", () => {
     expect(service).toContain("working.filterNot(::isOpenThread)");
     expect(service).toContain("createConfigurationContext");
     expect(service).toContain("!run.notificationsEnabled || isOpenThread(run)");
-    expect(service).toMatch(
-      /waiting_input[\s\S]*filter \{ it\.notificationsEnabled \}[\s\S]*alertedAttention\.add/,
-    );
+    expect(service).toMatch(/waiting_input[\s\S]*questions\.fresh\(waiting, settings\)/);
     expect(service).toContain(
       "if (openThreadId != null) openThreadId == threadId else openBotId == botId",
     );
@@ -185,6 +183,29 @@ describe("Android mobile platform contract", () => {
     }
     // 표시에도 이름이 없으면 묶음 이름이 없는 다른 알림과 접힌다.
     expect(read("RakazoNotificationService.kt")).toMatch(/\.setGroup\("rakazo\.standby"\)/);
+  });
+
+  it("봇의 일이 바뀌었다는 신호는 이름이 서버와 같고, 쉬는 확인을 한 번 다시 시작한다", () => {
+    const read = (name: string) =>
+      readFileSync(
+        resolve(
+          mobileRoot,
+          "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications",
+          name,
+        ),
+        "utf8",
+      );
+    const notices = readFileSync(resolve(mobileRoot, "../../personal/src/notices.ts"), "utf8");
+    const [, kind] = /Regex\("data: (\w+:)\(/.exec(read("RunNews.kt")) ?? [];
+    expect(notices).toContain(`signals.push(["${kind}", mark])`);
+    const service = read("RakazoNotificationService.kt");
+    // 웹에 열려 있던 화면이 읽은 것으로 만든 질문도 받아야 알린다.
+    expect(read("NotificationPolling.kt")).toContain('.put("readQuestions", true)');
+    // 목록을 읽은 뒤에 부르면 읽는 사이에 온 신호를 잃는다.
+    expect(service).toMatch(/mail\.runNews\.checking\(\)\n\s+val active = runs\(/);
+    expect(service).toMatch(
+      /runIfCurrent\(generation\) \{ if \(changed\) pollJob = scope\.launch \{ poll\(generation\) \} else stop\(\) \}/,
+    );
   });
 
   it("shows live updates only for working runs and ties the pill to a real bot", () => {

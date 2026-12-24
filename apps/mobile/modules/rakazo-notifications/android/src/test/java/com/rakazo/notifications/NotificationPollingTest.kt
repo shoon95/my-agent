@@ -211,6 +211,40 @@ class NotificationPollingTest {
   }
 
   @Test
+  fun `다른 기기에서 읽은 답은 알리지 않고, 읽음을 모르는 옛 서버의 답은 알린다`() {
+    val seen = mutableSetOf<String>()
+    val completions = PollCompletions(seen)
+    val reply = run("reply")
+    assertEquals(listOf(reply), completions.page(listOf(reply)))
+    // 답을 읽어 오기 전에 웹에서 읽었다.
+    val read = listed("runId" to "reply", "unread" to true, "read" to true)
+    assertTrue(completions.page(listOf(read)).isEmpty())
+    assertTrue("reply" in seen)
+    assertEquals(1, completions.page(listOf(listed("runId" to "old"))).size)
+    assertTrue(alerts(read.copy(status = "failed"), NotificationSettings()))
+  }
+
+  @Test
+  fun `질문은 하나씩 한 번 알리고, 같은 작업이 또 물으면 다시 알린다`() {
+    val questions = PollQuestions()
+    val settings = NotificationSettings()
+    fun ask(message: String, vararg fields: Pair<String, Any?>) =
+      listed("status" to "waiting_input", "waitingMessageId" to message, *fields)
+    // 앱을 켰을 때 이미 읽고 미뤄 둔 질문은 조용하다. 그 뒤 웹 화면이 읽은 새 질문은 알린다.
+    val left = ask("left", "runId" to "other", "read" to true)
+    assertEquals(listOf(ask("first")), questions.fresh(listOf(left, ask("first")), settings))
+    assertTrue(questions.fresh(listOf(left, ask("first")), settings).isEmpty())
+    val second = ask("second", "read" to true)
+    assertEquals(listOf(second), questions.fresh(listOf(left, second), settings))
+    assertTrue(questions.fresh(listOf(left, second), settings).isEmpty())
+    val off = NotificationSettings(needsAttention = false)
+    assertTrue(questions.fresh(listOf(ask("third")), off).isEmpty())
+    assertTrue(questions.fresh(listOf(ask("third", "notificationsEnabled" to false)), settings).isEmpty())
+    questions.reset()
+    assertEquals(listOf(ask("first")), questions.fresh(listOf(ask("first")), settings))
+  }
+
+  @Test
   fun `an agent-to-agent turn is left to the server push and never posted`() {
     val seen = mutableSetOf<String>()
     val completions = PollCompletions(seen)
@@ -414,7 +448,7 @@ class NotificationPollingTest {
   private fun link(run: RunRecord) = chatLink(run) { URLEncoder.encode(it, "UTF-8") }
 
   /** 서버의 작업 목록 한 줄을 읽은 것. */
-  private fun listed(vararg fields: Pair<String, String?>): RunRecord {
+  private fun listed(vararg fields: Pair<String, Any?>): RunRecord {
     val row = mapOf(
       "runId" to "run",
       "botId" to "bot",

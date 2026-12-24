@@ -12,6 +12,7 @@ import {
   bootstrapUserSpace,
   commitBotUpdate,
   createDb,
+  createThreadMessage,
   createWorkspaceCalendarEntry,
   runAsTenant,
 } from "@rakazo/db";
@@ -35,6 +36,7 @@ type Core = {
   memory: { content: string }[];
   upcoming: Upcoming[];
   nearby: Upcoming[];
+  runsMark?: string | null;
 } | null;
 type Upcoming = {
   id: string;
@@ -693,6 +695,72 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     expect(still?.sort()).toEqual(titles?.sort());
     expect(many).toHaveLength(61 - titles!.length);
   }, 30_000);
+
+  it("marks when a run in the person's own Space starts, waits or ends, and nothing else", async () => {
+    const mark = async () =>
+      (await readCore(path.join(dir, "personal"), personalFolder, me))!.runsMark;
+    const add = async (name: Bot, trigger = "user") => {
+      const botId = bots[name];
+      const { spaceId, ...main } = await system.thread.findUniqueOrThrow({ where: { botId } });
+      const at = { spaceId, userId: me };
+      const chat = { ...at, helperBotId: botId };
+      const { id } = trigger === "helper" ? await system.thread.create({ data: chat }) : main;
+      const link = { ...at, botId, threadId: id };
+      const task = await system.task.create({ data: { ...link, prompt: "Hi", status: "queued" } });
+      return system.run.create({ data: { ...link, taskId: task.id, status: "queued", trigger } });
+    };
+    const set = (id: string, status: string) => {
+      const completedAt = ["completed", "failed"].includes(status) ? new Date() : null;
+      return system.run.update({ where: { id }, data: { status, completedAt } });
+    };
+    const seen = [await mark()];
+    expect(seen).toEqual([null]);
+    const changes = async (what: string, change: () => Promise<unknown>) => {
+      await change();
+      const next = await mark();
+      expect(next, what).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+      expect(seen, what).not.toContain(next);
+      seen.push(next);
+    };
+    const same = async (what: string, change: () => Promise<unknown>) => {
+      await change();
+      expect(await mark(), what).toBe(seen.at(-1));
+    };
+
+    let first = "";
+    let second = "";
+    await changes("starts", async () => (first = (await add("chief", "routine")).id));
+    await changes("another starts", async () => (second = (await add("helper")).id));
+    // A lease renewed while it works, as every few seconds.
+    await same("works", () => set(first, "running"));
+    await changes("waits for an answer", () => set(first, "waiting_input"));
+    await changes("is answered and asks again between two looks", async () => {
+      const { threadId, botId } = await system.run.findUniqueOrThrow({ where: { id: first } });
+      const blocks = [{ kind: "ask" as const, text: "And this?", status: "pending" as const }];
+      await createThreadMessage(system, { threadId, role: "bot", botId, runId: first, blocks });
+    });
+    await changes("the other one ends", () => set(second, "failed"));
+    await changes("asks for the computer", () => set(first, "waiting_takeover"));
+    await changes("ends", () => set(first, "completed"));
+    for (const status of ["completed", "failed", "waiting_input", "waiting_takeover"]) {
+      await changes(`starts and is ${status} between two looks`, async () => {
+        await set((await add("helper")).id, status);
+      });
+    }
+    // One that ended without a time must not stand for the last one from then on.
+    const timeless = (await add("helper")).id;
+    await system.run.update({ where: { id: timeless }, data: { status: "failed" } });
+    seen.push(await mark());
+    await changes("ends after one without a time", async () => {
+      await set((await add("chief", "routine")).id, "completed");
+    });
+    // What the phone's list may leave out still counts: a needless look is cheap, a missed one is not.
+    await changes("works in a helper's chat", () => add("chief", "helper"));
+    // Others are in that Space, so the assistant reads nothing there.
+    await same("ends in a shared Space", async () => {
+      await set((await add("team")).id, "completed");
+    });
+  });
 
   it("falls back to Chief on a core whose database has no choice yet", async () => {
     await choose(bots.helper);

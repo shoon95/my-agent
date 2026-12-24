@@ -31,6 +31,10 @@ internal data class RunRecord(
   val at: Long? = null,
   /** 그 대화에 읽지 않은 것이 있는지. 모르는 옛 서버의 것은 읽지 않은 것으로 본다. */
   val unread: Boolean = true,
+  /** 이 작업의 답이나 질문까지 읽었는지. 그 뒤에 온 다른 글은 읽지 않았을 수 있다. */
+  val read: Boolean = false,
+  /** 답을 기다리는 질문. 한 작업이 답을 받고 또 물으면 달라진다. */
+  val waitingMessageId: String? = null,
 )
 
 internal fun runs(
@@ -40,7 +44,8 @@ internal fun runs(
   headers: String,
   filter: String,
 ): RunPage {
-  val input = JSONObject().put("filter", filter).put("sideChats", true)
+  // 웹에 열려 있던 화면이 읽은 것으로 만든 질문도 받는다.
+  val input = JSONObject().put("filter", filter).put("sideChats", true).put("readQuestions", true)
   return runPage(rpc(endpoint, token, spaceId, headers, "runs/list", input), spaceId)
 }
 
@@ -67,6 +72,8 @@ private fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
   notificationsEnabled = row.optBoolean("notificationsEnabled", true),
   at = instant(row.optString("updatedAt")),
   unread = row.optBoolean("unread", true),
+  read = row.optBoolean("read"),
+  waitingMessageId = row.optionalString("waitingMessageId"),
 )
 
 private fun instant(iso: String): Long? = runCatching {
@@ -187,12 +194,33 @@ internal fun alerts(run: RunRecord, settings: NotificationSettings): Boolean = r
   needsUser(run) -> settings.needsAttention
   // Only the server knows which agent-to-agent replies the user reads; it pushes those.
   run.status != "completed" || run.trigger == "bot_message" -> false
+  // 다른 기기에서 이미 읽은 답이다. 서버 푸시도 읽은 답은 폰에 보내지 않는다.
+  run.read -> false
   run.trigger == "routine" -> settings.scheduledTasks
   else -> settings.messages
 }
 
-/** 알림 하나가 알리는 일. 같은 작업도 묻고 나서 끝나면 다른 일이다. */
-internal val RunRecord.notice get() = "$runId:$status"
+/** 알림 하나가 알리는 일. 같은 작업도 다시 묻거나 묻고 나서 끝나면 다른 일이다. */
+internal val RunRecord.notice get() = listOfNotNull(runId, status, waitingMessageId).joinToString(":")
+
+/** 답을 기다리는 질문 가운데 이 폰이 이미 알린 것. */
+internal class PollQuestions {
+  private val told = mutableSetOf<String>()
+  private var looked = false
+
+  fun reset() {
+    told.clear()
+    looked = false
+  }
+
+  /** 새로 알릴 질문. 처음 볼 때 이미 읽은 것은 답을 미뤄 둔 것이라, 앱을 켤 때마다 또 알리지 않는다. */
+  fun fresh(waiting: List<RunRecord>, settings: NotificationSettings): List<RunRecord> {
+    val news = waiting.filter { alerts(it, settings) && told.add(it.notice) && (looked || !it.read) }
+    looked = true
+    told.retainAll(waiting.map { it.notice }.toSet())
+    return news
+  }
+}
 
 internal fun needsUser(run: RunRecord): Boolean =
   run.status == "failed" || run.status == "waiting_input" || run.status == "waiting_takeover"

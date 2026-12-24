@@ -123,6 +123,59 @@ describeRunsList("runs.list activity tracker", () => {
     expect(await unread()).toEqual([false]);
   });
 
+  it("says whether a run's own answer or question was read, whatever came after it", async () => {
+    const cookie = await signup(app, `runs-answer-${stamp}@rakazo.test`, "Answers");
+    const { id: botId } = await rpc<{ id: string }>(app, cookie, "bots/create", { name: "Bot" });
+    const run = await seedRun(prisma, botId, "completed", "First");
+    const say = (runId: string, block: object) =>
+      createThreadMessage(prisma, {
+        threadId: run.threadId,
+        role: "bot",
+        botId,
+        runId,
+        blocks: [block as { kind: "text"; text: string }],
+      });
+    const listed = async (filter: string) => {
+      const query = { filter, readQuestions: true };
+      const { runs } = await rpc<RunsListOutput>(app, cookie, "runs/list", query);
+      return runs.map(({ unread, read }) => ({ unread, read }));
+    };
+    expect(await listed("recent")).toEqual([{ unread: false, read: undefined }]);
+    await say(run.id, { kind: "text", text: "Done" });
+    expect(await listed("recent")).toEqual([{ unread: true, read: false }]);
+    await rpc(app, cookie, "threads/markRead", { botId });
+    const next = await seedRun(prisma, botId, "waiting_input", "Second");
+    const { seq } = await say(next.id, { kind: "ask", text: "Continue?", status: "pending" });
+    expect(await listed("recent")).toEqual([{ unread: true, read: true }]);
+    expect(await listed("active")).toEqual([{ unread: true, read: false }]);
+    await rpc(app, cookie, "threads/markRead", { botId, displayedSeq: seq });
+    expect(await listed("active")).toEqual([{ unread: false, read: true }]);
+  });
+
+  it("keeps a snoozed chat's answers quiet on a phone, not its failures", async () => {
+    const cookie = await signup(app, `runs-snoozed-${stamp}@rakazo.test`, "Snoozer");
+    const { id: botId } = await rpc<{ id: string }>(app, cookie, "bots/create", { name: "Bot" });
+    const { id, threadId } = await seedRun(prisma, botId, "completed", "Done");
+    await createThreadMessage(prisma, { threadId, role: "bot", botId, runId: id, blocks: [] });
+    const alerts = async () => {
+      const { runs } = await rpc<RunsListOutput>(app, cookie, "runs/list", { filter: "recent" });
+      return runs.map((row) => row.notificationsEnabled);
+    };
+    const snooze = (ms: number) =>
+      prisma.threadRead.updateMany({
+        where: { threadId },
+        data: { snoozedUntil: new Date(Date.now() + ms) },
+      });
+    expect(await alerts()).toEqual([true]);
+    await snooze(3_600_000);
+    expect(await alerts()).toEqual([false]);
+    await prisma.run.update({ where: { id }, data: { status: "failed" } });
+    expect(await alerts()).toEqual([true]);
+    await prisma.run.update({ where: { id }, data: { status: "completed" } });
+    await snooze(-1_000);
+    expect(await alerts()).toEqual([true]);
+  });
+
   it("clears a waiting card once read and only resurfaces a new request", async () => {
     const cookie = await signup(app, `runs-read-${stamp}@rakazo.test`, "Reader");
     const { id: botId } = await rpc<{ id: string }>(app, cookie, "bots/create", {

@@ -118,6 +118,7 @@ export function settleCore(
   core: Awaited<ReturnType<typeof readCore>>,
 ) {
   settleQuiet(db, core);
+  if (core?.runsMark) storeSetting(db, "runsMark", core.runsMark);
   const settled = settleApps(db, core?.broken);
   const told = tellOverlaps(db, core?.upcoming);
   const late = tellTravel(db, core);
@@ -129,12 +130,17 @@ export function settleCore(
  * 중요 메일은 옛 앱도 읽도록 종류를 붙이지 않는다. 새 종류는 앱의 NoticeKind에도 넣는다.
  * 메일을 확인하는 동안(settled=false)에는 곧 바뀔 연결 상태를 보내지 않는다. 오래 꺼졌던 폰이
  * 돌아오면 바로 다시 확인하므로, 지난 끊김으로 울렸다가 사라지는 일을 막는다.
- * 방해 금지 시간에는 거두는 신호만 보내고, 새 알림은 끝난 뒤에 보낸다.
+ * 방해 금지 시간에는 거두는 신호만 보내고, 새 알림은 끝난 뒤에 보낸다. 봇의 일이 바뀌었다는 번호(runs)는 알림이
+ * 아니라 확인하라는 말이라 밤에도 보낸다. 폰이 그때그때 확인해 미뤄 두고, 끝나면 하나로 묶어 알린다.
  */
 export function phoneSignals(db: Store, settled: boolean, now = new Date()) {
   const signals: [prefix: string, id: string | null][] = [["", mailNotice(db)]];
   if (settled) signals.push(["connection:", connectionNotice(db)]);
   signals.push(["meeting:", meetingNotice(db, now.getTime())]);
   signals.push(["morning:", morningNotice(db, now.getTime())]);
-  return quietEnd(db, now) ? signals.filter(([, id]) => !id) : signals;
+  const mark = setting(db, "runsMark");
+  if (mark) signals.push(["runs:", mark]);
+  return quietEnd(db, now)
+    ? signals.filter(([kind, id]) => !id || kind === "runs:")
+    : signals;
 }
