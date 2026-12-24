@@ -538,20 +538,24 @@ describe("ending push on the server switched away from", () => {
     expect(await loadSessionToken()).toBe("one-token");
   });
 
-  it("does not end push for a session that came back into use while a retry read it", async () => {
-    const sent = await leaveOne(503);
-    let kept = [...store.keys()].find((key) => key.startsWith("rakazo.server_session."));
-    vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => {
-      const value = store.get(key) ?? null;
-      if (key === kept) {
-        kept = undefined;
-        await saveApiBase(ONE, ACCESS);
-      }
-      return value;
-    });
-    await reconnect();
-    await flush();
-    expect(await loadSessionToken()).toBe("one-token");
-    expect(sent).toHaveLength(1);
-  });
+  it.each(["the session kept for it", "what is left to end"])(
+    "does not end push for a session that came back into use while a retry read %s",
+    async (reading) => {
+      const sent = await leaveOne(503);
+      const session = [...store.keys()].find((key) => key.startsWith("rakazo.server_session."));
+      // The retry reads what is left twice: to begin, and again right before it sends.
+      const [slow, nth] = reading === "what is left to end" ? [PENDING_KEY, 2] : [session, 1];
+      let reads = 0;
+      vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key) => {
+        const value = store.get(key) ?? null;
+        if (key === slow && ++reads === nth) await saveApiBase(ONE, ACCESS);
+        return value;
+      });
+      await reconnect();
+      await flush();
+      expect(reads).toBeGreaterThanOrEqual(nth);
+      expect(await loadSessionToken()).toBe("one-token");
+      expect(sent).toHaveLength(1);
+    },
+  );
 });

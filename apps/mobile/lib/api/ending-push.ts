@@ -86,18 +86,19 @@ async function retry(entry: EndingPush): Promise<void> {
   const generation = currentSessionGeneration();
   const inUse = await settledSessionSnapshot();
   const parked = await loadServerSession(apiBase, userId);
-  // A switch or sign-in under way decides whose session this is; the next turn tries again.
-  if (!inUse.ok || !parked.ok || generation !== currentSessionGeneration()) return;
   // A try under way may still change this entry, and one that ended since has changed it.
   if (endingPush.has(apiBase)) return;
-  const saved = (await readEndingPush()).some(
+  const unchanged = (await readEndingPush()).some(
     (now) =>
       now.apiBase === apiBase &&
       now.userId === userId &&
       now.tries === entry.tries &&
       now.triedAt === entry.triedAt,
   );
-  if (!saved || endingPush.has(apiBase)) return;
+  if (!unchanged) return;
+  // Checked last, with nothing awaited before the request is on its way: a switch or sign-in under
+  // way decides whose session this is, and the next turn tries again.
+  if (!inUse.ok || !parked.ok || generation !== currentSessionGeneration()) return;
   if (!parked.value || parked.value.token === inUse.value) {
     await record(entry, false);
     return;
