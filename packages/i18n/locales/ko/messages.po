@@ -2459,6 +2459,7 @@ msgid "Any model, with your own key"
 msgstr "내 키로 모든 모델 사용"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "@{domain}의 모든 사용자"
 
@@ -8476,6 +8477,7 @@ msgstr "이메일"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "이메일"
@@ -8595,6 +8597,7 @@ msgstr "최종 사용자 ID"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "종료일"
 
@@ -9401,6 +9404,7 @@ msgstr "선물"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Git 이벤트"
 
@@ -10109,6 +10113,7 @@ msgstr "지침 기록"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "지침"
 
@@ -12082,6 +12087,7 @@ msgid "Next products"
 msgstr "다음 상품"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "다음 실행"
@@ -12854,6 +12860,7 @@ msgstr "{host}에서 보낸 코드만 입력하세요."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "나만"
 
@@ -12893,6 +12900,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "이 답변의 텍스트만 복사됩니다. 파일과 다른 메시지는 채팅에 그대로 남습니다."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "다음을 포함할 때만"
 
@@ -15799,9 +15807,16 @@ msgstr "휴대전화로 스캔해 HTTPS로 연결하세요. 이 코드는 한 �
 msgid "Scarf"
 msgstr "목도리"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "일정"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "‎“{0}” 자동 실행을 “{1}” 봇에게 맡길까요?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18902,6 +18917,10 @@ msgstr "{day}에 체험 종료"
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "악용을 막기 위해 체험 기간에는 시간이 더 적게 제공됩니다."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "트리거"
+
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
 msgstr "문제 해결"
@@ -19880,6 +19899,7 @@ msgstr "웹, 데스크톱, 모바일 앱"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "웹훅"
 
@@ -20087,6 +20107,7 @@ msgstr "이 페이지를 열 수 있는 사람"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "시작할 수 있는 사람"
 

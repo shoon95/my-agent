@@ -28,6 +28,12 @@ const fields: Record<string, RoutineEventMessage> = {
   result: /* i18n */ { id: "ORYfvg", message: "CI result" },
 };
 
+/** A field's name by its stored one, or by `user` or `sender` for who an event is from. */
+export function routineEventFieldMessage(name: string): RoutineEventMessage | undefined {
+  const named: Record<string, RoutineEventMessage | undefined> = { ...fields, sender, user };
+  return named[name];
+}
+
 export function englishRoutineEventMessage({ message, values }: RoutineEventMessage): string {
   return message.replace(/\{(\w+)\}/g, (match, key: string) => values?.[key] ?? match);
 }

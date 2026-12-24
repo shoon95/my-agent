@@ -117,6 +117,25 @@ export const CARD_PHRASES = {
   group: "Group",
   addsBots: "Add to group",
   removesBots: "Remove from group",
+  scheduleFor: "Schedule “{0}” for {1}?",
+  schedule: "Schedule",
+  oneTime: "One-time",
+  // The schedule in words, its cron and its zone. Apps word the cron themselves.
+  cron: "{0} ({1}, {2})",
+  nextRun: "Next run",
+  ends: "Ends",
+  triggers: "Triggers",
+  webhook: "Webhook",
+  gitEvent: "Git event",
+  chatMessage: "{0} message",
+  emailTrigger: "Email",
+  whoStarts: "Who can start it",
+  onlyMe: "Only me",
+  anyoneAt: "Anyone at @{0}",
+  onlyContains: "Only when it contains",
+  // The stored name of a field of an event, or `user` or `sender` for who it is from.
+  eventField: "{0}",
+  instructions: "Instructions",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

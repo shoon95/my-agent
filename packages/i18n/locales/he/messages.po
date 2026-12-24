@@ -2460,6 +2460,7 @@ msgid "Any model, with your own key"
 msgstr "כל מודל, עם מפתח משלך"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "כל מי שב-@{domain}"
 
@@ -8466,6 +8467,7 @@ msgstr "אימייל"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "אימייל"
@@ -8585,6 +8587,7 @@ msgstr "מזהה משתמש קצה"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "מסתיים"
 
@@ -9389,6 +9392,7 @@ msgstr "מתנה"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "אירוע Git"
 
@@ -10096,6 +10100,7 @@ msgstr "היסטוריית הנחיות"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "הנחיות"
 
@@ -12068,6 +12073,7 @@ msgid "Next products"
 msgstr "המוצרים הבאים"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "ההרצה הבאה"
@@ -12837,6 +12843,7 @@ msgstr "יש להזין רק קוד ש-{host} שלח לך."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "רק אני"
 
@@ -12876,6 +12883,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "רק הטקסט של התשובה הזו יועתק. קבצים והודעות אחרות יישארו בצ׳אט."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "רק כשמופיע בו"
 
@@ -15780,9 +15788,16 @@ msgstr "יש לסרוק עם הטלפון כדי להתחבר דרך HTTPS. הק
 msgid "Scarf"
 msgstr "צעיף"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "תזמון"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "לתזמן את הרוטינה ”{0}“ עבור הבוט ”{1}“?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18880,6 +18895,10 @@ msgstr "תקופת הניסיון מסתיימת ב-{day}"
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "בתקופת ניסיון יש פחות שעות כדי למנוע ניצול לרעה."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "טריגרים"
+
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
 msgstr "פתרון בעיות"
@@ -19857,6 +19876,7 @@ msgstr "אפליקציות ווב, דסקטופ ומובייל"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20064,6 +20084,7 @@ msgstr "מי יכול לפתוח את הדף הזה"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "מי יכול להפעיל"
 

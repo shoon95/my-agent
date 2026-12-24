@@ -5099,7 +5099,7 @@ describeJourneys("required product journeys", () => {
       const pending = await sendForApproval(cookie, chief.id, prompt);
       const card = JSON.stringify(pending.waiting.messages);
       expect(card).toContain("Schedule “Brief” for Scout?");
-      expect(card).toContain("Prompt: Summarize the news");
+      expect(card).toContain("Instructions: Summarize the news");
       expect(await prisma.routine.count({ where: { botId: scout.id } })).toBe(0);
       await answerAndSettle(cookie, chief.id, pending, "allow");
 
