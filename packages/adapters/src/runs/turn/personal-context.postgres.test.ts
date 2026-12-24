@@ -371,12 +371,13 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     const hours = { quietHoursStart: 1380, quietHoursEnd: 420, timezone: "Asia/Seoul" };
     await system.user.update({ where: { id: me }, data: hours });
     const quiet = { start: 1380, end: 420, timezone: "Asia/Seoul" };
-    await expect(read()).resolves.toMatchObject({ quiet, messages: [] });
+    const { timezone } = quiet;
+    await expect(read()).resolves.toMatchObject({ quiet, timezone, messages: [] });
     await join(own, other);
-    await expect(read()).resolves.toEqual({ quiet });
+    await expect(read()).resolves.toEqual({ quiet, timezone });
     const off = { quietHoursStart: null, quietHoursEnd: null };
     await system.user.update({ where: { id: me }, data: off });
-    await expect(read()).resolves.toEqual({ quiet: null });
+    await expect(read()).resolves.toEqual({ quiet: null, timezone });
   });
 
   it("falls back to Chief on a core whose database has no choice yet", async () => {

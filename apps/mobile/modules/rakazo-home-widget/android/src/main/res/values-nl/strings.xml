@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">Je volgende afspraak, wat aandacht nodig heeft en snel chatten</string>
   <string name="home_widget_ask_calendar">Geef toegang tot je agenda om je afspraken te zien</string>
+  <string name="home_widget_calendar_unread">Je agenda kan nu niet worden gelezen</string>
   <string name="home_widget_no_events">Niets gepland</string>
   <string name="home_widget_all_day">Hele dag</string>
   <string name="home_widget_left_today">Resterende afspraken vandaag</string>

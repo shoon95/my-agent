@@ -7,18 +7,31 @@ import java.util.TimeZone
 /** 폰 달력의 일정. 그릴 때마다 읽고 저장하지 않는다. 가릴 때는 제목이 null이다. */
 internal data class Event(val title: String?, val begin: Long, val end: Long, val allDay: Boolean)
 
+/** 폰 달력을 읽은 결과. */
+internal sealed interface Reading {
+  data object NotAllowed : Reading
+  /** 허락은 있는데 폰이 일정을 주지 않았다. */
+  data object Failed : Reading
+  data class Events(val list: List<Event>) : Reading
+}
+
 /** 일정 자리에 보일 것. */
 internal sealed interface Schedule {
   data object AskAccess : Schedule
+  data object Unread : Schedule
   /** 가릴 때는 오늘 남은 일정의 수만 보인다. */
   data class Remaining(val count: Int) : Schedule
   data class Next(val event: Event) : Schedule
   data object Empty : Schedule
 }
 
-/** `events`는 달력을 허락하지 않았거나 읽지 못했으면 null이다. */
-internal fun schedule(titles: Boolean, events: List<Event>?, now: Long, zone: TimeZone): Schedule {
-  val left = events?.filter { it.end > now } ?: return Schedule.AskAccess
+internal fun schedule(titles: Boolean, calendar: Reading, now: Long, zone: TimeZone): Schedule {
+  val events = when (calendar) {
+    Reading.NotAllowed -> return Schedule.AskAccess
+    Reading.Failed -> return Schedule.Unread
+    is Reading.Events -> calendar.list
+  }
+  val left = events.filter { it.end > now }
   if (!titles) return Schedule.Remaining(left.count { it.begin < midnight(now, zone, days = 1) })
   // 가장 가까운 날에서 시작할 것, 하고 있는 것, 종일 일정 순서로 고른다.
   val next = left.minWithOrNull(
@@ -33,8 +46,8 @@ internal fun schedule(titles: Boolean, events: List<Event>?, now: Long, zone: Ti
 }
 
 /** 앱이나 달력이 바뀌지 않아도 위젯에 보이는 것이 달라지는 가장 가까운 때. */
-internal fun nextChange(events: List<Event>?, workAt: Long?, now: Long, zone: TimeZone): Long =
-  (events.orEmpty().flatMap { listOf(it.begin, it.end) } +
+internal fun nextChange(calendar: Reading, workAt: Long?, now: Long, zone: TimeZone): Long =
+  ((calendar as? Reading.Events)?.list.orEmpty().flatMap { listOf(it.begin, it.end) } +
     listOfNotNull(workAt?.plus(DAY)) +
     midnight(now, zone, days = 1)).filter { it > now }.min()
 

@@ -70,6 +70,18 @@ try {
   assert.match(guidance, /open_mail_attachment/);
   const file = data.updates[0].files[0].id;
 
+  // 대화에서 부탁한 만큼만 한 단계 움직이고, 화면도 같은 값을 본다.
+  const move = (change, who) => link("/frequency", { change, ...who });
+  for (const body of [await move("less"), await move("less")])
+    assert.deepEqual(JSON.parse(body.data), {
+      before: "보통",
+      after: "적게",
+      perDay: 1,
+    });
+  assert.equal((await move("more", { run: "x".repeat(25) })).status, 403);
+  const chosen = JSON.parse((await today({ action: "hide", id: "-" })).data);
+  assert.equal(chosen.frequency.value, "less");
+
   let card;
   for (let i = 0; !card; i++) {
     assert.ok(i < 50, log);
@@ -122,6 +134,7 @@ try {
   assert.ok(heard.includes("connection:clear"), heard);
   await today({ action: "linkChief", enabled: false });
   assert.equal((await link("/file", { file, run: nextRun })).status, 403);
+  assert.equal((await move("more", { run: nextRun })).status, 403);
   phone.destroy();
 
   assert.ok(!log.includes(password), "비밀번호가 로그에 남음");

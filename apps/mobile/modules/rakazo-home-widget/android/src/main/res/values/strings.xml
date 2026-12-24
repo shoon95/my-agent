@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">Your next event, what needs you, and a quick way to chat</string>
   <string name="home_widget_ask_calendar">Allow calendar access to see your events</string>
+  <string name="home_widget_calendar_unread">Can’t read your calendar right now</string>
   <string name="home_widget_no_events">Nothing scheduled</string>
   <string name="home_widget_all_day">All day</string>
   <string name="home_widget_left_today">Events left today</string>

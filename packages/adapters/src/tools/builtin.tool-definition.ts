@@ -16,6 +16,7 @@ import { personalMailTools } from "../personal-mail/personal-mail.tool-definitio
 import { personalNotesTools } from "../personal-notes/personal-notes.tool-definition.js";
 import { routineItemsTool } from "../routines/items/routine-items.tool-definition.js";
 import { transitTools } from "../transit/transit.tool-definition.js";
+import { weatherTools } from "../weather/weather.tool-definition.js";
 import { FIND_TOOL, USE_TOOL } from "./bridge-tool-names.js";
 import { collectionToolDefinitions } from "./builtin-collections.tool-definition.js";
 import { computerTools } from "./builtin-computer.tool-definition.js";
@@ -25,6 +26,7 @@ import { memoryTools } from "./builtin-memory.tool-definition.js";
 import { serviceTools } from "./builtin-services.tool-definition.js";
 import { workTools } from "./builtin-work.tool-definition.js";
 import { openMailAttachmentTool } from "./open-mail-attachment.tool-definition.js";
+import { proactiveFrequencyTool } from "./proactive-frequency.tool-definition.js";
 
 export const DELEGATION_TOOL_NAMES = new Set<string>([
   "run_subagent",
@@ -61,7 +63,9 @@ export const builtinAgentTools: ConnectorTool[] = [
   phoneAppUsageTool,
   readUsageTool,
   openMailAttachmentTool,
+  proactiveFrequencyTool,
   ...transitTools,
+  ...weatherTools,
   ...macAppTools,
   ...personalClockTools,
   ...fleetTools,

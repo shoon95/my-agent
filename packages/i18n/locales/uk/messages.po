@@ -1600,6 +1600,10 @@ msgstr "Додати коментар"
 msgid "Add a file or folder to watch"
 msgstr "Додати файл або теку для відстеження"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "Додайте повідомлення (необов'язково)"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16180,6 +16184,10 @@ msgstr "Надіслати відповідь"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "Надіслати посилання для скидання"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "Надіслати одразу: {name}"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"

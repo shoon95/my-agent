@@ -13,7 +13,7 @@ import type { Store } from "./store";
 import { clean, Problem } from "./domain";
 import { remember, invalidateContext } from "./continuity";
 import { endOutage, outageRule, outageTold, reportOutage } from "./notices";
-import { setting, wake } from "./planner";
+import { setting, wake } from "./settings";
 
 type Credentials = { mail: string; password: string };
 // 앱 비밀번호를 누가 갖고 있는지. 폰 보관이면 서버에는 주소만 있다.

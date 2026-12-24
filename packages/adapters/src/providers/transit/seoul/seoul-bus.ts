@@ -1,7 +1,7 @@
 import { isRecord } from "@rakazo/core";
 import { XMLParser } from "fast-xml-parser";
 import { fieldText, seoulTime } from "../../../transit/seoul-fields.js";
-import { TransitLookupError, TransitRequests } from "../../../transit/transit-requests.js";
+import { LookupError, LookupRequests } from "../../../transit/transit-requests.js";
 
 // https로는 열리지 않는다(2026-12-23 확인).
 const BUS_API = "http://ws.bus.go.kr/api/rest/stationinfo/";
@@ -50,16 +50,16 @@ function readRows<T>(body: string, read: (row: Row) => T | undefined): T[] {
   const code = withKey(parsed, "headerCd")[0]?.headerCd;
   if (typeof code !== "string") {
     // 공공데이터포털이 서비스에 닿기 전에 막은 것이다.
-    if (/LIMITED_NUMBER_OF_SERVICE_REQUESTS/.test(body)) throw new TransitLookupError("limit");
+    if (/LIMITED_NUMBER_OF_SERVICE_REQUESTS/.test(body)) throw new LookupError("limit");
     if (/SERVICE_KEY|ACCESS_DENIED|PERMISSION_DENIED|DEADLINE_HAS_EXPIRED/.test(body))
-      throw new TransitLookupError("key");
-    throw new TransitLookupError("unavailable");
+      throw new LookupError("key");
+    throw new LookupError("unavailable");
   }
   if (NOTHING_FOUND.has(code)) return [];
   if (code !== "0")
-    throw new TransitLookupError(FAILURES[code] ?? "unavailable", `headerCd ${Number(code)}`);
+    throw new LookupError(FAILURES[code] ?? "unavailable", `headerCd ${Number(code)}`);
   const rows = withKey(parsed, "arsId").flatMap((row) => read(row) ?? []);
-  if (!rows.length) throw new TransitLookupError("unavailable", "no_rows");
+  if (!rows.length) throw new LookupError("unavailable", "no_rows");
   return rows as T[];
 }
 
@@ -87,7 +87,7 @@ function readRoute(row: Row): BusRoute | undefined {
 }
 
 export class SeoulBus {
-  private readonly requests = new TransitRequests("bus");
+  private readonly requests = new LookupRequests("bus");
 
   constructor(private readonly apiKey: string) {}
 

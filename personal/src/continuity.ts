@@ -85,7 +85,8 @@ export function recoverFailed(db: Store, now: number) {
   }
   return false;
 }
-export function privateInput(db: Store) {
+/** unread는 비서가 아직 읽지 않은 소식 수다. 그만큼은 빠뜨리지 않고 준다. */
+export function privateInput(db: Store, unread = 0) {
   const core = activity(db);
   return {
     conversations: core.messages,
@@ -98,8 +99,9 @@ export function privateInput(db: Store) {
     ),
     updates: db
       .all(
-        "SELECT id,kind,label,datetime(at/1000,'unixepoch','+9 hours') receivedKST,substr(body,1,700) body FROM inputs WHERE kind!='memory' AND at>? ORDER BY at DESC LIMIT 18",
+        "SELECT id,kind,label,datetime(at/1000,'unixepoch','+9 hours') receivedKST,substr(body,1,700) body FROM inputs WHERE kind!='memory' AND at>? ORDER BY at DESC LIMIT ?",
         Date.now() - day * 3,
+        Math.max(18, unread),
       )
       .map(({ id, ...row }) => {
         const files = db.all(

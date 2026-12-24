@@ -24,6 +24,7 @@ describeFast("pnpm test emulator pin", () => {
     expect(process.env.PAID_SERVICES_API_KEY).toBeUndefined();
     expect(process.env.SEOUL_BUS_API_KEY).toBeUndefined();
     expect(process.env.SEOUL_SUBWAY_API_KEY).toBeUndefined();
+    expect(process.env.WEATHER_PROVIDER).toBe("disabled");
   });
 
   it("does not keep a live Composio key in the test process", () => {

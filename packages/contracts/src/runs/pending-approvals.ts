@@ -37,7 +37,12 @@ export type WaitingApproval = z.infer<typeof WaitingApprovalSchema>;
 const more = z.number().int().nonnegative();
 export const PendingApprovalsSchema = z.object({
   /** Runs paused on the caller, longest wait first. */
-  waiting: z.object({ cards: z.array(WaitingApprovalSchema), more }),
+  waiting: z.object({
+    cards: z.array(WaitingApprovalSchema),
+    more,
+    /** The runs of those further cards, for a count that also has other lists. */
+    moreRunIds: z.array(Id).optional(),
+  }),
   /** Nobody answered in time and the caller can still ask for the action again, newest first. */
   expired: z.object({ cards: z.array(PendingApprovalSchema), more }),
 });

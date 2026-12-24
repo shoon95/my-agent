@@ -1376,6 +1376,7 @@ describe("toolResultTaintsRun", () => {
       "write_file",
       "show_products",
       "request_shared_time",
+      "set_proactive_frequency",
     ]) {
       expect(toolResultTaintsRun(tool)).toBe(false);
     }

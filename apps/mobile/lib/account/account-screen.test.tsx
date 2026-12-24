@@ -240,7 +240,8 @@ vi.mock("../../components/native/native-segmented-control", () => ({
     ),
 }));
 vi.mock("../../components/settings/settings-group", () => ({
-  SettingsGroup: element("div"),
+  SettingsGroup: ({ accessibilityLabel, children, footer }: Pressed & { footer?: string }) =>
+    createElement("div", { "aria-label": accessibilityLabel }, children, footer),
   SettingsLabel: element("span"),
   SettingsRow: ({
     title,
@@ -334,6 +335,9 @@ vi.mock("../api/api", async (importOriginal) => ({
   }),
 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
+const personal = vi.hoisted(() => ({ request: vi.fn(), server: vi.fn(() => false) }));
+vi.mock("../meetings/personal-api", () => ({ requestPersonal: personal.request }));
+vi.mock("../settings/personal-server", () => ({ personalServer: personal.server }));
 vi.mock("../auth/api-auth", () => ({
   deleteAccount: vi.fn(),
   fetchAccountSecurity: vi.fn(async () => ({ hasPassword: true })),
@@ -530,6 +534,62 @@ it("keeps bot style visible when the account has no saved style", async () => {
   expect(container.textContent).not.toContain("Avatars");
   expect(container.textContent).not.toContain("Robot");
   expect(container.textContent).not.toContain("Organic");
+});
+
+it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 고르면 바로 바꾼다", async () => {
+  let frequency: object | undefined = { value: "normal", perDay: 3 };
+  let enabled = true;
+  personal.request.mockImplementation(async (_, __, action?: { value: string }) => {
+    if (action) frequency = { value: action.value, perDay: 1 };
+    return { enabled, frequency };
+  });
+  const asked = () => personal.request.mock.calls.map(([, path, action]) => [path, action]);
+  try {
+    // 개인 비서가 없는 앱은 묻지도 않는다.
+    expect((await renderAccount(General)).button("먼저 말 걸기")).toBeUndefined();
+    expect(asked()).toEqual([]);
+    personal.server.mockReturnValue(true);
+    act(() => root?.unmount());
+    const { screen, press } = await renderAccount(General);
+    await act(flush);
+    const row = () => screen.querySelector('[aria-label="먼저 말 걸기"]')!;
+    const chosen = () => row().querySelector('[data-state="on"]')?.textContent;
+    expect(row().parentElement!.parentElement!.textContent).toContain(
+      "하루에 3번까지 먼저 말해요. 직접",
+    );
+    expect(chosen()).toBe("보통");
+    await press("적게");
+    await act(flush);
+    expect(asked()).toEqual([
+      ["today", undefined],
+      ["today", { action: "frequency", value: "less" }],
+    ]);
+    expect(chosen()).toBe("적게");
+    // 이미 고른 것은 다시 보내지 않고, 바꾸지 못하면 그대로 두고 알린다.
+    await press("적게");
+    personal.request.mockRejectedValueOnce(new Error("request"));
+    await press("자주");
+    await act(flush);
+    expect(asked()).toHaveLength(3);
+    expect(Alert.alert).toHaveBeenLastCalledWith("먼저 말 걸기", expect.any(String));
+    expect(chosen()).toBe("적게");
+    // 자동 제안을 꺼 둔 계정에는 멈춰 있다는 것과 켜는 곳을 알린다.
+    act(() => root?.unmount());
+    queryClient.clear();
+    enabled = false;
+    const paused = await renderAccount(General);
+    await act(flush);
+    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*오늘.*자동 제안/);
+    // 이 설정을 모르는 옛 서버에서는 보이지 않는다.
+    act(() => root?.unmount());
+    queryClient.clear();
+    frequency = undefined;
+    const old = await renderAccount(General);
+    await act(flush);
+    expect(old.screen.textContent).not.toContain("하루에");
+  } finally {
+    personal.server.mockReturnValue(false);
+  }
 });
 
 it("offers the choice of assistant only on a server that keeps one", async () => {

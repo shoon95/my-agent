@@ -204,7 +204,7 @@ it.each<[string, Answer, keyof typeof TRANSIT_FAILURES]>([
   const error = TRANSIT_FAILURES[why];
   expect(results).toEqual([{ error }, { error }]);
   expect(service.asked).toHaveLength(2);
-  expect(logs).toContain("transit.lookup_failed");
+  expect(logs).toContain("lookup.failed");
   expect(logs).not.toContain("보랏빛고래");
   expect(logs).not.toContain(encodeURIComponent("보랏빛고래"));
 });

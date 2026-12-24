@@ -45,6 +45,7 @@ import { macAppTools } from "../../tools/builtin.tool-definition.js";
 import { EMAIL_ADDRESS_SETUP } from "../../tools/builtin-memory.tool-definition.js";
 import { OPEN_MAIL_ATTACHMENT } from "../../tools/open-mail-attachment.tool-definition.js";
 import { transitToolHandlers } from "../../transit/transit-tools.js";
+import { weatherToolHandlers } from "../../weather/weather-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
 import { noteComputerTaskStep } from "../lifecycle/run-progress.js";
@@ -59,6 +60,7 @@ import {
   BUILTIN_AGENT_TOOL_NAMES,
   COMPUTER_TOOL_NAMES,
   PAGE_BROWSER_TOOL_NAMES,
+  PRIVATE_ASSISTANT_TOOLS,
   PRIVATE_CHAT_HIDDEN_TOOLS,
   SUBAGENT_HIDDEN_TOOLS,
   TEMPORARY_CHAT_TOOLS,
@@ -130,6 +132,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(secretTools),
   ...Object.entries(credentialProxyTools),
   ...Object.entries(transitToolHandlers),
+  ...Object.entries(weatherToolHandlers),
   ...Object.entries(fleetTools),
   ["user_computer_list", userComputerList],
   [USER_COMPUTER_SHELL_TOOL, userComputerShell],
@@ -395,12 +398,11 @@ async function dispatchTool(
   ) {
     return refuse(refusal("phone_calls_unavailable", `${name} is not available in this run.`));
   }
-  // The private assistant's mail belongs to the owner's own chat with their main bot.
-  if (
-    name === OPEN_MAIL_ATTACHMENT &&
-    !ctx.tools.offered.some((tool) => tool.name === OPEN_MAIL_ATTACHMENT)
-  ) {
-    return refuse(refusal("mail_attachments_unavailable", `${name} is not available in this run.`));
+  // The private assistant belongs to the owner's own chat with their main bot.
+  if (PRIVATE_ASSISTANT_TOOLS.has(name) && !ctx.tools.offered.some((tool) => tool.name === name)) {
+    return refuse(
+      refusal("private_assistant_unavailable", `${name} is not available in this run.`),
+    );
   }
   // The same for asking a person: an approved request stops too once others can read the chat.
   if (name === REQUEST_SHARED_TIME && !ctx.tools.offered.some((tool) => tool.name === name)) {

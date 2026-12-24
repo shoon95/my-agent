@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">Nächster Termin, was dich braucht, und ein schneller Weg zum Chat</string>
   <string name="home_widget_ask_calendar">Kalenderzugriff erlauben, um Termine zu sehen</string>
+  <string name="home_widget_calendar_unread">Kalender kann gerade nicht gelesen werden</string>
   <string name="home_widget_no_events">Nichts geplant</string>
   <string name="home_widget_all_day">Ganztägig</string>
   <string name="home_widget_left_today">Heute noch anstehende Termine</string>
