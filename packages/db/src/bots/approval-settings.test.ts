@@ -236,9 +236,12 @@ describe("approval rules", () => {
         ["pipedream", "GMAIL", 0] as const,
         ["composio", "GITHUB", 0] as const,
         ["composio", "GITHUB_MCP", 5] as const,
-      ].map(([connectorId, provider, minute]) => ({
+        // The same app twice, signed out on one connector.
+        ["composio", "LINEAR", 0] as const,
+        ["pipedream", "LINEAR", 5, "error"] as const,
+      ].map(([connectorId, provider, minute, status = "connected"]) => ({
         ...{ id: `${connectorId}-${provider}`, connectorId, provider },
-        ...{ status: "connected", createdAt: at(minute) },
+        ...{ status, createdAt: at(minute) },
       })),
     ] as never);
     const long = `GMAIL_${"X".repeat(50)}`;
@@ -273,6 +276,7 @@ describe("approval rules", () => {
       batched("server", 1, "deny"),
       batched("gone", 1),
       named("GITHUB_LIST_REPOS", 1),
+      named("LINEAR_CREATE_ISSUE", 1),
       named(accountToolName("SLACK_SEND", "old").toLowerCase(), 1),
     ];
     const earlier = [
