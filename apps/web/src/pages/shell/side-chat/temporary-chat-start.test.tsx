@@ -78,6 +78,8 @@ let root: ReturnType<typeof createQueryRoot>;
 let container: HTMLDivElement;
 let path: string;
 let go: (path: string) => void;
+/** 옮겨 간 본 대화를 아직 읽지 못했다. */
+let loading: boolean;
 /** 옆 판이 보이는 곁가지. */
 let beside: ReturnType<ReturnType<typeof useSideChats>["panel"]>;
 
@@ -86,7 +88,8 @@ function Chat() {
   const id = path.split("/").at(-1)!;
   const active = bots.find((bot) => bot.id === id);
   const panel = useRightPanel({ searchParams: new URLSearchParams(), setSearchParams: vi.fn() });
-  const activeSnapshot = active ? { botId: id, threadId: active.threadId } : { groupId: id };
+  const shown = active ? { botId: id, threadId: active.threadId } : { groupId: id, threadId: id };
+  const activeSnapshot = loading ? null : shown;
   const view = { activeSnapshot, transcript: { messages } };
   const args = [server, "user-1", view, panel, bots, "space-1", go];
   const chats = useSideChats(...(args as unknown as Parameters<typeof useSideChats>));
@@ -188,6 +191,7 @@ beforeEach(() => {
   container = document.body.appendChild(document.createElement("div"));
   root = createQueryRoot(container);
   server = createServer();
+  loading = false;
 });
 afterEach(() => {
   act(() => {
@@ -301,9 +305,10 @@ it.each([
   expect(dialog()).toBeNull();
 });
 
+type Late = ReturnType<typeof deferred<{ id: string; temporaryUntil: string }>>;
 /** 여는 사이 다른 봇으로 간다. 새 브라우저는 이때 처음으로 공간을 고른다. */
 const leave = async () => {
-  const answer = deferred<{ id: string; temporaryUntil: string }>();
+  const answer: Late = deferred();
   server.threads.openTemporaryChat.mockReturnValueOnce(answer.promise);
   await start();
   await open();
@@ -316,6 +321,11 @@ const leave = async () => {
 
 it("여는 사이 다른 봇으로 갔으면 화면을 바꾸지 않고 알리며, 누르면 그 대화로 간다", async () => {
   const answer = await leave();
+  // 떠나온 대화에서 여는 중이어도, 간 곳에서 친 글자는 그 입력칸으로 간다.
+  for (const id of ["g/group-1", "bot-2"]) {
+    await settle(() => go(`/app/${id}`));
+    expect(leaks()).toBe(true);
+  }
   await settle(() => answer.resolve({ id: "late", temporaryUntil: UNTIL }));
   expect([path, beside]).toEqual(["/app/bot-2", undefined]);
   await vi.waitFor(() => expect(toasts()).toMatch(/^Temporary chatAda, until Dec 25, .*Open$/));
@@ -333,6 +343,25 @@ it("여는 사이 다른 봇으로 갔으면 화면을 바꾸지 않고 알리�
   await vi.waitFor(() => expect(toasts()).toBe(""));
   expect([document.activeElement, leaks()]).toEqual([waiting(), false]);
   expect([path, beside?.sideThreadId]).toEqual(["/app/bot-1", "late"]);
+});
+
+it.each([
+  ["열었거나", (answer: Late) => answer.resolve({ id: "late", temporaryUntil: UNTIL })],
+  ["못 열었어도", (answer: Late) => answer.reject(new TypeError("Failed to fetch"))],
+])("다른 봇의 답이 와서 그것을 %s, 열러 간 대화에서는 계속 기다린다", async (_name, end) => {
+  const first = await leave();
+  await settle(() => first.resolve({ id: "first", temporaryUntil: UNTIL }));
+  const answer: Late = deferred();
+  server.threads.openTemporaryChat.mockReturnValueOnce(answer.promise);
+  await open();
+  loading = true;
+  await settle(() => document.querySelector<HTMLElement>("[data-sonner-toast] button")!.click());
+  expect([path, document.activeElement, leaks()]).toEqual(["/app/bot-1", waiting(), false]);
+  await settle(() => end(answer));
+  expect(leaks()).toBe(false);
+  loading = false;
+  await start();
+  expect(beside!.focusInput!.current).toMatchObject({ id: "first" });
 });
 
 it("여는 사이 다른 봇으로 갔는데 못 열었으면 알림으로 알리고, 거기서 누른 것을 연다", async () => {

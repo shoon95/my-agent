@@ -31,7 +31,9 @@ export function useSideChats(
   navigate: NavigateFunction,
 ) {
   const { t, i18n } = useLingui();
-  const { botId, threadId } = view.activeSnapshot?.groupId ? {} : (view.activeSnapshot ?? {});
+  // 그룹에는 봇이 없고, 아직 읽지 못한 대화에는 둘 다 없다.
+  const threadId = view.activeSnapshot?.threadId;
+  const botId = (!view.activeSnapshot?.groupId && view.activeSnapshot?.botId) || undefined;
   const messageId = view.transcript.messages.findLast(isDurableMessage)?.id;
   const [selection, select] = useState<SideChatSelection>();
   const queries = spaceQueries(userId ?? null, spaceId);

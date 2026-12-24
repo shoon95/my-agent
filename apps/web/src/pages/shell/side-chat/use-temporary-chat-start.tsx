@@ -37,7 +37,7 @@ type Options = {
   rpc: Pick<RpcClient, "threads">;
   queries: SpaceQueries;
   spaceId: string | null;
-  /** 보고 있는 본 대화와 마지막 메시지. 그룹에는 봇이 없다. */
+  /** 보고 있는 본 대화와 마지막 메시지. 그룹에는 봇이 없고, 읽는 중이면 비어 있다. */
   main: Partial<Anchor>;
   /** 웹에서 본 대화를 열 수 있는 봇의 이름. 보관한 봇이면 없다. */
   botName: (botId: string | null) => string | undefined;
@@ -78,8 +78,12 @@ export function useTemporaryChatStart({ rpc, queries, spaceId, main, botName, sh
     queryFn: () => rpc.threads.temporaryChatSupport({ botId: botId! }),
   });
   const [refused, setRefused] = useState<{ anchor: Anchor; text: string; open: OpenChats }>();
+  /** 이 요청은 끝났다. 그새 다른 대화를 열고 있으면 그 입력칸은 계속 기다린다. */
+  const release = ({ botId }: Anchor) => {
+    if (target.current?.botId === botId) target.current = null;
+  };
   const refuse = (anchor: Anchor, text: string, open: OpenChats = []) => {
-    target.current = null;
+    release(anchor);
     if (now.current.threadId === anchor.threadId) return setRefused({ anchor, text, open });
     toast.error(temporaryChatTitle(), { description: text });
   };
@@ -101,10 +105,10 @@ export function useTemporaryChatStart({ rpc, queries, spaceId, main, botName, sh
         },
       ),
     onSaved: ({ chat, full }, anchor) => {
-      target.current = null;
       if (!chat) return refuse(anchor, temporaryChatLimitNotice(), full);
       if (now.current.threadId === anchor.threadId) return open(chat);
       // 그새 다른 대화로 갔으면 화면을 바꾸지 않고, 연 것만 알린다.
+      release(anchor);
       const name = now.current.botName(chat.botId) ?? "";
       const [opened] = temporaryChatChoices([{ ...chat, botName: name }], i18n.locale);
       toast(temporaryChatTitle(), {
@@ -145,9 +149,9 @@ export function useTemporaryChatStart({ rpc, queries, spaceId, main, botName, sh
           if (!target.current) from.current?.focus();
         }}
         onKeyDown={(event) => {
-          // 셸은 입력칸 밖에서 친 글자를 본 대화의 입력칸으로 보낸다.
-          if (target.current?.botId === botId && startsTyping(event.nativeEvent))
-            event.preventDefault();
+          // 셸은 입력칸 밖에서 친 글자를 본 대화의 입력칸으로 보낸다. 열러 간 본 대화는 아직 읽는 중일 수 있다.
+          const here = !threadId || target.current?.botId === botId;
+          if (target.current && here && startsTyping(event.nativeEvent)) event.preventDefault();
         }}
       >
         {opening.pending ? temporaryChatTitle() : null}
