@@ -211,6 +211,23 @@ class NotificationPollingTest {
   }
 
   @Test
+  fun `다른 기기에서 읽은 답은 알리지 않고, 읽음을 모르는 옛 서버의 답은 알린다`() {
+    val seen = mutableSetOf<String>()
+    val completions = PollCompletions(seen)
+    val reply = run("reply")
+    assertEquals(listOf(reply), completions.page(listOf(reply)))
+    // 답을 읽어 오기 전에 웹에서 읽었다.
+    val read = listed("runId" to "reply", "unread" to false)
+    assertTrue(completions.page(listOf(read)).isEmpty())
+    assertTrue("reply" in seen)
+    assertEquals(1, completions.page(listOf(listed("runId" to "old"))).size)
+    // 봇이 묻거나 실패한 것은 대화를 읽었어도 알린다.
+    for (status in listOf("failed", "waiting_input", "waiting_takeover")) {
+      assertTrue(alerts(read.copy(status = status), NotificationSettings()))
+    }
+  }
+
+  @Test
   fun `an agent-to-agent turn is left to the server push and never posted`() {
     val seen = mutableSetOf<String>()
     val completions = PollCompletions(seen)
@@ -414,7 +431,7 @@ class NotificationPollingTest {
   private fun link(run: RunRecord) = chatLink(run) { URLEncoder.encode(it, "UTF-8") }
 
   /** 서버의 작업 목록 한 줄을 읽은 것. */
-  private fun listed(vararg fields: Pair<String, String?>): RunRecord {
+  private fun listed(vararg fields: Pair<String, Any?>): RunRecord {
     val row = mapOf(
       "runId" to "run",
       "botId" to "bot",

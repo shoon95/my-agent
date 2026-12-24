@@ -187,6 +187,27 @@ describe("Android mobile platform contract", () => {
     expect(read("RakazoNotificationService.kt")).toMatch(/\.setGroup\("rakazo\.standby"\)/);
   });
 
+  it("봇의 일이 바뀌었다는 신호는 이름이 서버와 같고, 쉬는 확인을 한 번 다시 시작한다", () => {
+    const read = (name: string) =>
+      readFileSync(
+        resolve(
+          mobileRoot,
+          "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications",
+          name,
+        ),
+        "utf8",
+      );
+    const notices = readFileSync(resolve(mobileRoot, "../../personal/src/notices.ts"), "utf8");
+    const [, kind] = /Regex\("data: (\w+:)\(/.exec(read("RunNews.kt")) ?? [];
+    expect(notices).toContain(`signals.push(["${kind}", mark])`);
+    const service = read("RakazoNotificationService.kt");
+    // 목록을 읽은 뒤에 부르면 읽는 사이에 온 신호를 잃는다.
+    expect(service).toMatch(/mail\.runNews\.checking\(\)\n\s+val active = runs\(/);
+    expect(service).toMatch(
+      /runIfCurrent\(generation\) \{ if \(changed\) pollJob = scope\.launch \{ poll\(generation\) \} else stop\(\) \}/,
+    );
+  });
+
   it("shows live updates only for working runs and ties the pill to a real bot", () => {
     const service = readFileSync(
       resolve(

@@ -187,6 +187,8 @@ internal fun alerts(run: RunRecord, settings: NotificationSettings): Boolean = r
   needsUser(run) -> settings.needsAttention
   // Only the server knows which agent-to-agent replies the user reads; it pushes those.
   run.status != "completed" || run.trigger == "bot_message" -> false
+  // 다른 기기에서 이미 읽은 답이다. 서버 푸시도 읽은 답은 폰에 보내지 않는다.
+  !run.unread -> false
   run.trigger == "routine" -> settings.scheduledTasks
   else -> settings.messages
 }

@@ -139,10 +139,7 @@ class RakazoNotificationService : Service() {
         stopIfCurrent(generation)
         return
       }
-      if (storage.spaceId.isBlank()) {
-        waitForIdleMail(generation)
-        return
-      }
+      if (storage.spaceId.isBlank()) return waitForIdleMail(generation)
       val seeded = prepareHistorySpace(generation, storage.endpoint, storage.spaceId, token) ?: return
       val copyContext = localizedContext(this, storage.locale)
       var recentPageBusy = true
@@ -152,6 +149,7 @@ class RakazoNotificationService : Service() {
           ?: avatarStyle(storage.endpoint, token, storage.spaceId, storage.headers)
             .also { selectedAvatarStyle = it }
         if (generation != sessionGeneration.get()) return
+        mail.runNews.checking()
         val active = runs(storage.endpoint, token, storage.spaceId, storage.headers, "active").runs
         val working = active.filter(::isWorking).filter { it.notificationsEnabled }
         if (generation != sessionGeneration.get()) return
@@ -411,13 +409,12 @@ class RakazoNotificationService : Service() {
     false
   }
 
+  /** 폴링이 멈춰도 비서의 신호를 듣는 동안 서비스는 남고, 봇의 일이 바뀌면 폴링을 다시 시작한다. */
   private suspend fun waitForIdleMail(generation: Long) {
-    waitForMailWhenIdle(mail.activeStream()) {
-      synchronized(sessionLock) {
-        generation == sessionGeneration.get() && showMailStandby()
-      }
+    val changed = mail.runNews.await(mail.activeStream()) {
+      synchronized(sessionLock) { generation == sessionGeneration.get() && showMailStandby() }
     }
-    stopIfCurrent(generation)
+    runIfCurrent(generation) { if (changed) pollJob = scope.launch { poll(generation) } else stop() }
   }
 
   private fun clearLive() {

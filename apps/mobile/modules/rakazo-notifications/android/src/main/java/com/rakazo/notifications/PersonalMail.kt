@@ -49,16 +49,12 @@ internal enum class ListenReason(val key: String, val standby: String) {
       entries.find { account.isNotBlank() && saved(it.key) == account && (it != MEMBER || notifies) }
   }
 }
-// 작업 폴링이 멈춰도 사용자가 켜 둔 메일 수신이 끝날 때까지 서비스는 유지한다.
-// 대기하던 폴링을 취소해도 새 폴링과 공유하는 수신 작업은 취소하지 않는다.
-internal suspend fun waitForMailWhenIdle(stream: Job?, standby: () -> Boolean) {
-  if (stream?.isActive == true && standby()) stream.join()
-}
 
 internal class PersonalMail(private val context: Context) {
   private val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
   @Volatile private var job: Job? = null
   fun activeStream(): Job? = job?.takeIf { it.isActive }
+  val runNews = RunNews()
   @Volatile private var opened = ListenReason.MEMBER
   fun standbyTitle() = opened.standby
   @Volatile private var connection: HttpURLConnection? = null
@@ -180,13 +176,18 @@ internal class PersonalMail(private val context: Context) {
     }
   }
 
-  /** 종류가 붙은 알림이면 true. 중요 메일 알림을 켜지 않아도 듣는 동안 띄운다. */
+  /** 종류가 붙은 신호면 true. 중요 메일 알림을 켜지 않아도 듣는 동안 띄우거나, 봇의 일을 확인하게 한다. */
   private fun deliverNotice(bound:String,line:String):Boolean {
-    val signal=NoticeSignal.parse(line)?:return false
+    val runs=RunNews.id(line)
+    val signal=NoticeSignal.parse(line)
+    if(runs==null && signal==null)return false
     synchronized(lock) {
       val live=NotificationStorage(context)
-      if(owner==bound && live.settings.liveConnection && listening(context,live.endpoint.trimEnd('/'),live.token)==bound)
-        PersonalNotices.deliver(context,signal)
+      if(owner==bound && live.settings.liveConnection && listening(context,live.endpoint.trimEnd('/'),live.token)==bound) {
+        if(signal!=null)PersonalNotices.deliver(context,signal)
+        // 비밀번호를 맡은 폰은 알림이 막혀도 듣는다. 띄울 수 없으면 확인하지 않는다.
+        if(runs!=null && manager.areNotificationsEnabled())runNews.hear(runs)
+      }
     }
     return true
   }
