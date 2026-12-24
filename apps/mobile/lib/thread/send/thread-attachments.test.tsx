@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  finishIncomingShare,
   releaseIncomingShareFiles,
   retryIncomingShare,
   takeIncomingShare,
@@ -50,6 +51,7 @@ vi.mock("../../composer/composer-draft", () => ({
   writeComposerDraft: (scope: object, text: string) => drafts.set(JSON.stringify(scope), text),
 }));
 vi.mock("../../composer/incoming-share", () => ({
+  finishIncomingShare: vi.fn(),
   isIncomingShareCurrent: vi.fn(() => true),
   releaseIncomingShareFiles: vi.fn(),
   retryIncomingShare: vi.fn(),
@@ -277,6 +279,40 @@ it("keeps the iOS share copy until its attachment is sent or removed", async () 
   expect(releaseIncomingShareFiles).toHaveBeenCalledWith([
     { uri: "file:///group/a1.txt", name: "", mimeType: null },
   ]);
+});
+
+it("leaves Android a share until its text is saved and its last file is sent or removed", async () => {
+  const share = (text: string, names: string[]) => {
+    const files = names.map((name) => ({ uri: `content://${name}`, name, mimeType: null }));
+    const taken = { text, files, arrivedAt: Date.now(), generation: 1 };
+    vi.mocked(takeIncomingShare).mockReturnValueOnce(taken);
+    vi.mocked(readSharedFiles).mockResolvedValueOnce({
+      attachments: names.map((name) => attachment(name, "bot-e")),
+      skipped: [],
+      failedFiles: [],
+      sources: files.map(({ uri }) => uri),
+    });
+    return taken;
+  };
+  vi.mocked(finishIncomingShare).mockClear();
+  const text = share("An article.", []);
+  mount(<ImportProbe botId="bot-e" />);
+  expect(finishIncomingShare).not.toHaveBeenCalled();
+  await act(async () => {});
+  expect(finishIncomingShare).toHaveBeenCalledExactlyOnceWith(text);
+  unmount();
+
+  const photos = share("", ["e1", "e2"]);
+  mount(<ImportProbe botId="bot-e" />);
+  await act(async () => {});
+  const remove = (id: string) =>
+    act(() =>
+      attachments.setPendingAttachments((current) => current.filter((item) => item.id !== id)),
+    );
+  remove("e1");
+  expect(finishIncomingShare).toHaveBeenCalledOnce();
+  remove("e2");
+  expect(finishIncomingShare).toHaveBeenLastCalledWith(photos);
 });
 
 it("restores the destination chat's draft on a warm link to another chat", () => {

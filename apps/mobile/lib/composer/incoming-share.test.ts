@@ -1,4 +1,3 @@
-import { getItem, setItem } from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -85,9 +84,10 @@ const {
   takeIncomingShare,
   cancelIncomingShare,
   hasIncomingShare,
-  noteShareSent,
+  finishIncomingShare,
   copyIncomingShareFile,
   releaseIncomingShareFiles,
+  renewIncomingShare,
   retryIncomingShare,
 } = await import("./incoming-share");
 
@@ -166,6 +166,7 @@ describe("incoming share", () => {
     receive();
     vi.setSystemTime(Date.now() + 5 * 60 * 1000);
     expect(take()).toBeNull();
+    expect(state.payloads).toEqual([]);
   });
   it("cold starting without a share clears old native state", () => {
     receive();
@@ -184,37 +185,44 @@ describe("incoming share", () => {
     expect(take()).toBeNull();
     expect(state.clear).not.toHaveBeenCalled();
   });
-  it("opens the chat a share was sent to when a restart repeats that share", () => {
-    const photo = { value: "content://media/1.png", shareType: "image" };
-    const restart = (...payloads: typeof state.payloads) => {
-      state.payloads = payloads;
-      return receiveIncomingShare(true, true);
-    };
-    expect(restart(photo)).toBeUndefined();
-    chooseIncomingShareThread("bot");
-    noteShareSent(take()!, { id: "bot", spaceId: "space" });
-    expect(restart(photo)).toBe("/thread?botId=bot&spaceId=space");
-    expect(hasIncomingShare()).toBe(false);
+  it("leaves Android a taken share until a message or draft holds all of it", () => {
+    receive();
+    const share = take()!;
+    retryIncomingShare(share);
+    finishIncomingShare(share);
+    expect(state.payloads).toHaveLength(1);
+    take();
+    expect(state.payloads).toHaveLength(1);
+    finishIncomingShare(share);
     expect(state.payloads).toEqual([]);
-    // Anything else, and the same file shared while the app runs, is a new share.
-    expect(restart(photo, { value: "Look", shareType: "text" })).toBeUndefined();
-    expect(hasIncomingShare()).toBe(true);
-    state.payloads = [photo];
-    expect(receiveIncomingShare(true, false)).toBeUndefined();
+  });
+  it("leaves Android a newer share when an older one is done", () => {
+    receive();
+    const share = take()!;
+    receive();
+    take();
+    finishIncomingShare(share);
+    expect(state.payloads).toHaveLength(1);
+  });
+  it.each([true, false])("takes the same thing shared again as a new share (%s)", (initial) => {
+    receive();
+    finishIncomingShare(take()!);
+    state.payloads = [{ value: "https://example.com/a", shareType: "url" }];
+    receiveIncomingShare(true, initial);
     expect(hasIncomingShare()).toBe(true);
   });
-  it("takes a share as new when the sent one cannot be read or saved", () => {
+  it("starts the five minutes again while the person writes", () => {
+    renewIncomingShare();
+    expect(hasIncomingShare()).toBe(false);
     receive();
-    vi.mocked(setItem).mockImplementationOnce(() => {
-      throw new Error("Keystore unavailable");
-    });
-    noteShareSent(take()!, { id: "bot", spaceId: "space" });
-    vi.mocked(getItem).mockImplementationOnce(() => {
-      throw new Error("Keystore unavailable");
-    });
-    state.payloads = [{ value: "https://example.com/a", shareType: "url" }];
-    expect(receiveIncomingShare(true, true)).toBeUndefined();
-    expect(hasIncomingShare()).toBe(true);
+    vi.advanceTimersByTime(4 * 60 * 1000);
+    renewIncomingShare();
+    vi.advanceTimersByTime(4 * 60 * 1000);
+    expect(isIncomingShareCurrent(take()!)).toBe(true);
+    receive();
+    renewIncomingShare();
+    vi.advanceTimersByTime(5 * 60 * 1000);
+    expect(hasIncomingShare()).toBe(false);
   });
   it("retries failures without replacing a newer share", () => {
     receive();
@@ -286,9 +294,13 @@ describe("incoming share on iOS", () => {
   });
   it("receives files the extension copied and hands them off once", () => {
     receiveIos(["a.png", "b.pdf"]);
-    expect(take()?.files.map((file) => file.name)).toEqual(["a.png", "b.pdf"]);
+    const share = take()!;
+    expect(share.files.map((file) => file.name)).toEqual(["a.png", "b.pdf"]);
     expect(take()).toBeNull();
-    expect(state.clear).toHaveBeenCalled();
+    expect(state.clear).toHaveBeenCalledOnce();
+    // The extension may already have written the next share, which the app has not read yet.
+    finishIncomingShare(share);
+    expect(state.clear).toHaveBeenCalledOnce();
   });
   it("deletes the extension's copies when the share is cancelled or expires", () => {
     receiveIos(["a.png"]);

@@ -68,12 +68,6 @@ describe("settings links", () => {
   it.each([true, false])("opens the share target for cold/warm arrivals (%s)", (initial) => {
     expect(redirectSystemPath({ path: "rakazo://expo-sharing", initial })).toBe("/share");
   });
-  it("opens the chat instead when the share was already sent there", () => {
-    vi.mocked(receiveIncomingShare).mockReturnValueOnce("/thread?botId=bot&spaceId=space");
-    expect(redirectSystemPath({ path: "rakazo://expo-sharing", initial: true })).toBe(
-      "/thread?botId=bot&spaceId=space",
-    );
-  });
   it.each([MOBILE_MCP_OAUTH_CALLBACK_URL, MOBILE_MEETING_CALENDAR_CALLBACK_URL])(
     "keeps the current screen when a browser sign-in returns to %s",
     (callback) => {

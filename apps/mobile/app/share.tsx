@@ -16,6 +16,7 @@ import {
   cancelIncomingShare,
   chooseIncomingShareThread,
   getIncomingShare,
+  renewIncomingShare,
   subscribeIncomingShare,
 } from "../lib/composer/incoming-share";
 import { sharePreview } from "../lib/composer/share-preview";
@@ -239,6 +240,7 @@ export default function ShareRoute() {
           >
             {main ? (
               <ShareSendPanel
+                key={shown?.generation}
                 bot={main}
                 spaceName={
                   bySpace && bySpace.length > 1
@@ -246,6 +248,7 @@ export default function ShareRoute() {
                     : undefined
                 }
                 sending={direct.sending !== null}
+                onWrite={renewIncomingShare}
                 onSend={(note) => {
                   if (!leaving.current) void direct.send(main, note);
                 }}

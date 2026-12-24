@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { files } from "../../composer/composer-disk.test-support";
 import type { IncomingShare } from "../../composer/incoming-share";
-import { releaseIncomingShareFiles } from "../../composer/incoming-share";
+import { finishIncomingShare, releaseIncomingShareFiles } from "../../composer/incoming-share";
 import { readSharedFiles } from "../../composer/pick-attachments";
 import type { useShareSend } from "./share-send";
 import { prepareUnsentSends } from "./unsent-sends";
@@ -28,7 +28,7 @@ vi.mock("../../composer/incoming-share", () => ({
     inbox.pending ??= share;
   },
   releaseIncomingShareFiles: vi.fn(),
-  noteShareSent: vi.fn(),
+  finishIncomingShare: vi.fn(),
 }));
 vi.mock("../../composer/pick-attachments", () => ({ readSharedFiles: vi.fn() }));
 vi.mock("../../i18n/i18n", () => ({ dateLocaleForUi: () => "en" }));
@@ -52,6 +52,8 @@ const onFailed = vi.fn();
 const read = (attachments: object[], skipped: object[] = []) =>
   vi.mocked(readSharedFiles).mockResolvedValueOnce({ attachments, skipped } as never);
 
+/** Set to make the disk refuse the queue. */
+let save: undefined | (() => void);
 /** The app from its start: the saved queue is all that an earlier run leaves. */
 async function launch() {
   vi.resetModules();
@@ -65,7 +67,7 @@ async function launch() {
     passwordChanging: () => false,
     errorText: String,
     notDelivered: vi.fn(),
-    disk: outboxDisk,
+    disk: { ...outboxDisk, save: (attempts) => (save ?? outboxDisk.save)(attempts) },
   });
   sends.restoreUnsentSends();
   return sends;
@@ -84,6 +86,7 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.resetAllMocks();
   files.clear();
+  save = undefined;
   request.mockResolvedValue({ seq: 1, runId: "run", taskId: "task" });
   upload.mockResolvedValue({ id: "artifact" });
   sends = await launch();
@@ -140,11 +143,14 @@ it("sends files without a note, in one message", async () => {
 });
 
 it("sends the same message again when the app ended before the server answered", async () => {
-  inbox.pending = share(link);
+  const shared = share(link);
+  inbox.pending = shared;
   read([]);
   request.mockReturnValueOnce(new Promise(() => {}));
   await press("Read");
   expect(onSent).toHaveBeenCalledOnce();
+  // The saved message holds it now, so Android no longer needs to open with it.
+  expect(finishIncomingShare).toHaveBeenCalledExactlyOnceWith(shared);
   const first = request.mock.calls[0]!;
 
   const next = await launch();
@@ -182,6 +188,33 @@ it.each([
   expect(inbox.pending).toBe(shared);
   expect(screen.sending).toBeNull();
   expect(releaseIncomingShareFiles).not.toHaveBeenCalled();
+  expect(finishIncomingShare).not.toHaveBeenCalled();
+});
+
+it("leaves the share with Android until a message the disk refused is delivered", async () => {
+  const shared = share(link);
+  inbox.pending = shared;
+  read([]);
+  const answer = deferred<object>();
+  request.mockReturnValueOnce(answer.promise);
+  save = () => {
+    throw new Error("No space left");
+  };
+  await press();
+  await act(flush);
+  expect(request).toHaveBeenCalledOnce();
+  expect(finishIncomingShare).not.toHaveBeenCalled();
+  answer.resolve({ seq: 1, runId: "run", taskId: "task" });
+  await act(flush);
+  expect(finishIncomingShare).toHaveBeenCalledExactlyOnceWith(shared);
+
+  inbox.pending = share("Another");
+  read([]);
+  request.mockRejectedValueOnce(new Error("No answer"));
+  await press();
+  await act(flush);
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(finishIncomingShare).toHaveBeenCalledOnce();
 });
 
 it("says why when the outbox is not ready", async () => {

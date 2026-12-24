@@ -15,11 +15,11 @@ const browserCallbacks = new Set(
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
   const screen = linkScreen(path);
   const isShare = screen === "expo-sharing";
-  const sentTo = receiveIncomingShare(isShare, initial);
+  receiveIncomingShare(isShare, initial);
   // The in-app browser already handed this to the sign-in that opened it; stay put.
   if (browserCallbacks.has(screen)) return "";
   if (!isSettingsLink(path)) closeSettingsSheet();
-  return isShare ? (sentTo ?? "/share") : systemLink(path, screen);
+  return isShare ? "/share" : systemLink(path, screen);
 }
 
 let widgetOpen = 0;

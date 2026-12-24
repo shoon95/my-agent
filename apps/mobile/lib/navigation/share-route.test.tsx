@@ -11,7 +11,7 @@ import type {
   NavigationAction,
   ParamListBase,
 } from "expo-router/build/react-navigation/routers/types";
-import type { ComponentProps, ReactNode } from "react";
+import type { ChangeEvent, ComponentProps, ReactNode } from "react";
 import { act, createElement, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,6 +35,8 @@ const state = vi.hoisted(() => {
     sending: null as unknown,
     send: vi.fn(),
     stop: vi.fn(),
+    renew: vi.fn(),
+    changed: () => {},
     direct: {} as Parameters<typeof useShareSend>[0],
   };
 });
@@ -123,9 +125,13 @@ function NavigationHarness() {
 }
 vi.mock("../composer/incoming-share", () => ({
   getIncomingShare: () => state.pending,
-  subscribeIncomingShare: () => () => {},
+  subscribeIncomingShare: (changed: () => void) => {
+    state.changed = changed;
+    return () => {};
+  },
   cancelIncomingShare: state.cancel,
   chooseIncomingShareThread: state.choose,
+  renewIncomingShare: state.renew,
 }));
 vi.mock("../bots/main-bot", () => ({ useMainBot: () => ({ main: state.main, spaces: {} }) }));
 vi.mock("../thread/send/share-send", () => ({
@@ -134,14 +140,10 @@ vi.mock("../thread/send/share-send", () => ({
     return { sending: state.sending, send: state.send, stop: state.stop };
   },
 }));
-vi.mock("../../components/composer/share-send-panel", () => ({
-  ShareSendPanel: (panel: { onSend: (note: string) => void; children: ReactNode }) =>
-    createElement(
-      "section",
-      null,
-      panel.children,
-      createElement("button", { type: "button", onClick: () => panel.onSend("Read this") }, "Send"),
-    ),
+vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/native/native-action-button", () => ({
+  NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement("button", { type: "button", id: "send", onClick: onPress }, label),
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardAvoidingView: ({ children }: { children: ReactNode }) =>
@@ -160,6 +162,12 @@ vi.mock("react-native", () => ({
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Text: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) =>
     createElement("span", { "data-lines": numberOfLines }, children),
+  ScrollView: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+  TextInput: ({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) =>
+    createElement("input", {
+      value,
+      onChange: (event: ChangeEvent<HTMLInputElement>) => onChangeText(event.target.value),
+    }),
   Image: () => null,
 }));
 vi.mock("../../components/native/glass-icon-button", () => ({
@@ -370,20 +378,43 @@ describe("share route", () => {
 
 describe("sending straight to the main bot", () => {
   const main = { id: "chief", name: "Chief", spaceId: "space-b" };
-  const lines = () => container.querySelector("[data-lines]")?.getAttribute("data-lines");
-  const panel = () => container.querySelector("section");
+  const link = () =>
+    [...container.querySelectorAll("span")].find((text) => text.textContent?.startsWith("https"));
+  const note = () => container.querySelector("input");
+  const write = (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(note(), text);
+      note()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const send = () => container.querySelector<HTMLButtonElement>("#send")?.click();
   it("offers it only with a main bot, and then shows the whole text", async () => {
     await render();
-    expect(panel()).toBeNull();
-    expect(lines()).toBe("2");
+    expect(note()).toBeNull();
+    expect(link()?.dataset.lines).toBe("2");
     await act(async () => root.unmount());
     state.main = main;
     await render();
-    expect(panel()?.textContent).toContain("https://example.com");
-    expect(lines()).toBeUndefined();
-    await act(async () => panel()?.querySelector("button")?.click());
+    expect(link()?.textContent).toBe("https://example.com");
+    expect(link()?.dataset.lines).toBeUndefined();
+    await write("Read this");
+    await act(async () => send());
     expect(state.send).toHaveBeenCalledExactlyOnceWith(main, "Read this");
     expect(routeNames()).toEqual(["index", "share"]);
+  });
+  it("keeps a note with its share, and keeps the share while the note is written", async () => {
+    state.main = main;
+    await render();
+    await write("Read this");
+    expect(state.renew).toHaveBeenCalledOnce();
+    // Being sent, and back after a failure, it is still the same share.
+    state.sending = state.pending;
+    await act(async () => state.changed());
+    expect(note()?.value).toBe("Read this");
+    state.sending = null;
+    state.pending = { text: "https://example.com/2", files: [], arrivedAt: 0, generation: 2 };
+    await act(async () => state.changed());
+    expect(link()?.textContent).toBe("https://example.com/2");
+    expect(note()?.value).toBe("");
   });
   it("stays open while the taken share is sent, then opens the chat in the bot's Space", async () => {
     state.main = main;
@@ -391,7 +422,7 @@ describe("sending straight to the main bot", () => {
     state.pending = null;
     await render();
     expect(routeNames()).toEqual(["index", "share"]);
-    expect(panel()?.textContent).toContain("https://example.com");
+    expect(link()).toBeDefined();
     await act(async () => state.direct.onSent(main));
     expect(routeNames()).toEqual(["index", "thread"]);
     expect(stack.routes[1]?.params).toEqual({ botId: "chief", name: "Chief", spaceId: "space-b" });
@@ -423,7 +454,7 @@ describe("sending straight to the main bot", () => {
     await render();
     await act(async () => {
       click(0);
-      panel()?.querySelector("button")?.click();
+      send();
     });
     expect(state.stop).toHaveBeenCalledOnce();
     expect(state.send).not.toHaveBeenCalled();

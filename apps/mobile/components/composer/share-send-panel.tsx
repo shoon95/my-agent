@@ -14,28 +14,34 @@ export function ShareSendPanel({
   bot,
   spaceName,
   sending,
+  onWrite,
   onSend,
   children,
 }: {
   bot: SpaceBot;
   spaceName?: string;
   sending: boolean;
+  /** Called on every change of the note. */
+  onWrite: () => void;
   onSend: (note: string) => void;
   /** What will be sent, whole; it scrolls inside the panel. */
   children: ReactNode;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const [note, setNote] = useState("");
   return (
-    <View
-      style={{
-        flexShrink: 1,
+    // What is shared gives way first; when a keyboard leaves even less room, the whole panel scrolls.
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      style={{ flexGrow: 0, borderRadius: mobileRadius.group, backgroundColor: tokens.card }}
+      contentContainerStyle={{
+        minHeight: 180 + 50 * fontScale,
+        maxHeight: "100%",
+        justifyContent: "space-between",
         gap: 12,
         padding: 14,
-        borderRadius: mobileRadius.group,
-        backgroundColor: tokens.card,
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -62,6 +68,7 @@ export function ShareSendPanel({
         </View>
       </View>
       <ScrollView
+        nestedScrollEnabled
         persistentScrollbar
         style={{ flexGrow: 0, flexShrink: 1, maxHeight: height * 0.3 }}
       >
@@ -74,7 +81,10 @@ export function ShareSendPanel({
         multiline
         editable={!sending}
         value={note}
-        onChangeText={setNote}
+        onChangeText={(text) => {
+          setNote(text);
+          onWrite();
+        }}
         style={{
           fontSize: typeScale.body.fontSize,
           maxHeight: height * 0.15,
@@ -86,6 +96,6 @@ export function ShareSendPanel({
         }}
       />
       <NativeActionButton label={t`Send`} busy={sending} onPress={() => onSend(note)} />
-    </View>
+    </ScrollView>
   );
 }

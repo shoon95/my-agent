@@ -9,6 +9,7 @@ import { errorText } from "../../api/user-error";
 import type { ComposerDraftScope } from "../../composer/composer-draft";
 import { documentScanSupported, scannerName } from "../../composer/document-scan";
 import {
+  finishIncomingShare,
   isIncomingShareCurrent,
   releaseIncomingShareFiles,
   retryIncomingShare,
@@ -400,10 +401,18 @@ export function useIncomingShareImport({
         // A file that became an attachment keeps its share copy until that attachment is sent
         // or removed; the rest are done (a retried one stays with its share).
         const sources = result.sources.slice(0, accepted.length);
+        let unsent = sources.length;
+        const release = (uri: string) => {
+          releaseShareCopy(uri);
+          unsent -= 1;
+          if (unsent === 0) finishIncomingShare(share);
+        };
         sources.forEach((uri, index) => {
           const id = accepted[index]?.id;
-          if (id) retainedCopies.set(id, { uri, release: releaseShareCopy });
+          if (id) retainedCopies.set(id, { uri, release });
         });
+        // Text is saved with the draft, but unsent files are gone with the app.
+        if (!unsent) finishIncomingShare(share);
         // A copy an unsent attachment still owns stays, even when this share left its file out:
         // the share extension reuses a file's name for its copy.
         const owned = new Set([...retainedCopies.values()].map(({ uri }) => uri));
