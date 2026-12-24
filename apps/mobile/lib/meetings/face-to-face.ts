@@ -54,9 +54,7 @@ function whyOf(error: unknown, kind: Why["kind"]): Why {
   if (code === "TOO_MANY_REQUESTS") return { kind: "limit" };
   if (code === "BAD_REQUEST") return { kind: "model" };
   if (errorStatus(error) === 404) return { kind: "outdated" };
-  // The server answered and says what the model's provider refused; its 503 alone would read as
-  // a server out of reach.
-  const detail = errorText(code === "SERVICE_UNAVAILABLE" ? message : error, "");
+  const detail = errorText(error, "");
   return { kind, detail: NO_REASON.includes(detail) ? "" : detail };
 }
 

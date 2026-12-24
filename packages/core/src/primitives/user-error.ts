@@ -1,5 +1,6 @@
 import { MCP_OAUTH_REDIRECT_MISMATCH } from "@rakazo/contracts";
 import { isAbortError, isTimeoutError } from "./async.js";
+import { errorStatus } from "./retry-policy.js";
 
 /** Only reviewed, public documentation links belong here; never use URLs from an error body. */
 const ERROR_GUIDES: Readonly<Record<string, string>> = {
@@ -125,11 +126,14 @@ export function isTechnicalErrorMessage(message: string): boolean {
  * through; transport failures and implementation detail become the caller's copy.
  */
 export function userErrorMessage(error: unknown, copy: UserErrorCopy): string {
-  if (isServerUnreachable(error)) return copy.offline;
   const message = (
     error instanceof Error ? error.message : typeof error === "string" ? error : ""
   ).trim();
-  return message && !isTechnicalErrorMessage(message) ? message : copy.fallback;
+  const readable = message && !isTechnicalErrorMessage(message);
+  // Only the server's own 503 has a code, so one that says why was reached; a proxy's has none.
+  const answered = errorStatus(error) === 503 && typeof errorCode(error) === "string";
+  if (isServerUnreachable(error) && !(answered && readable)) return copy.offline;
+  return readable ? message : copy.fallback;
 }
 
 export type CredentialField = "email" | "password";

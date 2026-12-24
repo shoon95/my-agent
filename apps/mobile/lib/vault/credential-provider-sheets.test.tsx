@@ -350,6 +350,7 @@ describe("ConnectionSheet", () => {
     const failure = (code: string) =>
       Object.assign(new Error("The provider didn't answer. Check that it is running and paired."), {
         code,
+        status: 503,
       });
     state.rpc.mockRejectedValueOnce(failure("PROVIDER_UNREACHABLE"));
     await render(sheet().node);
