@@ -134,8 +134,10 @@ msgstr "{0, plural, one {무료 #개월 획득} other {무료 #개월 획득}}"
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, other {#개월 무료}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, other {#시간}}"
 
@@ -160,6 +162,11 @@ msgstr "{0, plural, other {#분}}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, other {#개 더}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, other {#초}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -10427,6 +10434,7 @@ msgstr "종류"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "레이블"
 
@@ -13063,6 +13071,10 @@ msgstr "시스템 설정 열기"
 msgid "Open tasks"
 msgstr "진행 중인 작업"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "휴대전화의 알람 목록을 열까요?"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "결제하기 전에 채팅 입력창을 여세요."
@@ -13075,6 +13087,10 @@ msgstr "그룹에 보내거나 자동 실행을 하려면 메인 채팅을 여�
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "서버의 설정 링크를 여세요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "휴대전화의 타이머 목록을 열까요?"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14884,6 +14900,10 @@ msgstr "순서 변경"
 msgid "Repeated in the file"
 msgstr "파일 내 중복"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "반복"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -16267,6 +16287,11 @@ msgstr "세션 저장됨"
 msgid "Set"
 msgstr "설정"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "휴대전화에 {0} 알람을 맞출까요?"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "이 스페이스에서 설정함"
@@ -17243,6 +17268,11 @@ msgstr "시작"
 msgid "Start {trialDays}-day free trial"
 msgstr "{trialDays}일 무료 체험 시작"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "휴대전화에서 {0} 타이머를 시작할까요?"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "무료 체험 시작"
@@ -17826,6 +17856,10 @@ msgstr "이 서버에서 제공하지 않는 음성이어서 대신 {served}을(
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "Bot은 파일을 사용할 수 있지만 이미지는 볼 수 없습니다."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "봇은 알람과 타이머를 바꾸거나 지울 수 없어요. 시계 앱에서 직접 할 수 있어요."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."

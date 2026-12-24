@@ -49,7 +49,7 @@ export function SettledApprovalRow({
   actionProps: MessageActionProps;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const title = settledAskTitle(askBlock);
+  const title = settledAskTitle(askBlock, dateLocaleForUi());
   const label = askBlock.expired ? t`Expired` : statusLabel;
   const accepted = isApprovalAccepted(askBlock, askBlock.answer);
   const row = (

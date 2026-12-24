@@ -11,7 +11,10 @@ import { askRows, settledAskTitle, showAllLabel, wordAsk } from "./approval-card
 type Ask = Extract<MessageBlock, { kind: "ask" }>;
 const phrases = Object.entries(CARD_PHRASES) as [keyof typeof CARD_PHRASES, string][];
 /** The engine writes dates and times, and a level has the words of its menu. */
-const dated = ["day", "days", "moment", "span", "oneDay", "someDays", "weekHours"];
+const dated = [
+  ...["day", "days", "moment", "span", "oneDay", "someDays", "weekHours"],
+  ...["phoneDay", "weekdays"],
+];
 const unlisted = [...dated, "thinkingLevel"];
 const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
 
@@ -19,6 +22,11 @@ const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
 const counted: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   minutes: "{0, plural, one {# minute} other {# minutes}}",
 };
+/** What the length of a timer takes besides minutes. */
+const units = [
+  "{0, plural, one {# hour} other {# hours}}",
+  "{0, plural, one {# second} other {# seconds}}",
+];
 const localesDir = fileURLToPath(new URL("../../locales/", import.meta.url));
 
 /** The meaning asked for of a word that has several, such as `To`. */
@@ -80,6 +88,10 @@ describe("approval card phrases", () => {
 
   it.each(readdirSync(localesDir))("has every phrase with its values in %s", (locale) => {
     const entries = readFileSync(`${localesDir}${locale}/messages.po`, "utf8").split("\n\n");
+    for (const unit of units)
+      expect(entries.find((text) => text.includes(`\nmsgid "${unit}"\n`))).toMatch(
+        /\nmsgstr "\{0, plural, .*#/,
+      );
     for (const [phrase, english] of worded) {
       const meaning = meanings[phrase];
       const id = `msgid ${JSON.stringify(counted[phrase] ?? english)}\n`;
@@ -126,7 +138,7 @@ describe("approval card phrases", () => {
   });
 
   it("names an answered card's action, or repeats what a sentence of its own asked", () => {
-    const titles = () => [space, app].map(settledAskTitle);
+    const titles = () => [space, app].map((ask) => settledAskTitle(ask));
     expect(titles()).toEqual(["Create space “가족 여행”", "Send email → Kim"]);
     korean();
     expect(titles()).toEqual(["“가족 여행” 스페이스를 만들까요?", "Send email → Kim"]);
@@ -351,6 +363,34 @@ describe("approval card phrases", () => {
     expect(calendar).toEqual({ text: expect.any(String), label: "" });
   });
 
+  it("sets, starts and shows the alarms and timers of the phone", () => {
+    korean();
+    expect([shown("openAlarms", []), shown("openTimers", []), shown("clockApp", [])]).toEqual([
+      "휴대전화의 알람 목록을 열까요?",
+      "휴대전화의 타이머 목록을 열까요?",
+      "봇은 알람과 타이머를 바꾸거나 지울 수 없어요. 시계 앱에서 직접 할 수 있어요.",
+    ]);
+    const { text, marks } = joinWords(
+      [
+        row(say("date"), say("phoneDay", "Fri 2026-12-25")),
+        row(say("repeats"), say("weekdays", "Mon, Wed")),
+        row(say("label"), "Mon, Wed"),
+      ],
+      "\n",
+    );
+    const rows = askRows({ kind: "ask", text: "", detail: text, words: { detail: marks } });
+    expect(rows.map(({ name, text }) => `${name}: ${text}`)).toEqual([
+      "날짜: 2026년 12월 25일 금요일",
+      "반복: 월, 수",
+      "레이블: Mon, Wed",
+    ]);
+    // An answered card names the time on the same clock as the card that asked.
+    const { text: asked, marks: words } = say("setAlarm", "19:30");
+    const alarm: Ask = { kind: "ask", text: asked, words: { text: words } };
+    expect(settledAskTitle(alarm)).toBe("휴대전화에 오후 7:30 알람을 맞출까요?");
+    expect(settledAskTitle(alarm, "ko-KR-u-hc-h23")).toBe("휴대전화에 19:30 알람을 맞출까요?");
+  });
+
   it.each<[Parameters<typeof shown>[0], string[], string, string?]>([
     ["oneDay", ["Mon 2026-12-28", seoul], "2026년 12월 28일 월요일 (Asia/Seoul)"],
     // Another name of the device's own zone.
@@ -378,6 +418,14 @@ describe("approval card phrases", () => {
     // The macro's stand-in in tests counts in English alone.
     ["minutes", ["1"], "1 minute"],
     ["minutes", ["many"], "many minutes"],
+    ["startTimer", ["1 hour 30 minutes"], "휴대전화에서 1 hour 30 minutes 타이머를 시작할까요?"],
+    ["startTimer", ["1 hours 2 second"], "휴대전화에서 1 hour 2 seconds 타이머를 시작할까요?"],
+    ["phoneDay", ["Fri 2026-13-40"], "Fri 2026-13-40"],
+    ["weekdays", ["Every day"], "매일"],
+    ["weekdays", ["Tue, Thu"], "Tue, Thu", "en-GB"],
+    ["weekdays", ["Mon, Noday"], "Mon, Noday"],
+    ["setAlarm", ["00:05"], "휴대전화에 오전 12:05 알람을 맞출까요?"],
+    ["setAlarm", ["7am"], "Set an alarm for 7am on your phone?"],
   ])("writes %s %j wherever the device is", (phrase, values, text, dates) => {
     vi.stubEnv("TZ", "Pacific/Honolulu");
     korean();
