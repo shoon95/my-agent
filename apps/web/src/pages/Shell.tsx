@@ -82,7 +82,7 @@ import { useReportedUiLocale } from "./shell/use-reported-ui-locale";
 import { useRightPanel, useRightPanelRestore } from "./shell/use-right-panel";
 import { useRoutineEditor } from "./shell/use-routine-editor";
 import { useRoutineList } from "./shell/use-routine-list";
-import { chatAlertRoute, useShellNavigation } from "./shell/use-shell-navigation";
+import { useShellNavigation } from "./shell/use-shell-navigation";
 import { useShellReadyMarks } from "./shell/use-shell-ready-marks";
 import { useShellSettings } from "./shell/use-shell-settings";
 import { useShellShortcutActions } from "./shell/use-shell-shortcut-actions";
@@ -243,9 +243,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
       me,
       openChat: (chat) => {
         setMobileSidebarOpen(false);
-        if (chat.spaceId && chat.spaceId !== shellSpaceId)
-          openSpaceChatRef.current(chat.spaceId, chatAlertRoute(chat));
-        else sideChats.openAlert(chat);
+        sideChats.openAlert(chat, openSpaceChatRef.current);
       },
       meId: userId,
       groupsRef,

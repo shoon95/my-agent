@@ -111,9 +111,15 @@ export function useSideChats(
       const sideThreadId = chat.kind === "bot" ? chat.sideThreadId : undefined;
       openBeside(approvalPath(item, spaceId), bot.id, sideThreadId);
     },
-    /** 누른 알림이 온 대화를 연다. */
-    openAlert(alert: Parameters<typeof chatAlertRoute>[0] & Pick<ChatAlert, "sideThreadId">) {
-      openBeside(chatAlertRoute(alert), alert.botId, alert.sideThreadId);
+    /** 누른 알림이 온 대화를 연다. 다른 공간의 대화면 그 공간으로 옮긴다. */
+    openAlert(
+      alert: Parameters<typeof chatAlertRoute>[0] &
+        Partial<Pick<ChatAlert, "sideThreadId" | "spaceId">>,
+      openSpaceChat: (spaceId: string, path: string) => void,
+    ) {
+      const path = chatAlertRoute(alert);
+      if (alert.spaceId && alert.spaceId !== spaceId) openSpaceChat(alert.spaceId, path);
+      else openBeside(path, alert.botId, alert.sideThreadId);
     },
     /** 작업이 돈 대화를 연다. */
     openRun({ botId, groupId, sideThreadId, waitingMessageId }: RunActivityRow) {
