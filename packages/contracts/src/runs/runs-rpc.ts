@@ -16,6 +16,11 @@ export const runsRpc = {
           filter: z.enum(["active", "recent"]),
           status: RunStatus.optional(),
           chats: RunActivityChatFilterSchema.optional(),
+          /**
+           * 곁가지를 저마다 한 줄로 받는다. 없으면 본 대화를 함께 쓰는 봇의 곁가지는 빼고, 나머지는 봇마다
+           * 한 줄이다. 옛 앱은 곁가지를 열 줄 모르고, 처음 보는 지난 답을 모두 새로 알린다.
+           */
+          sideChats: z.boolean().optional(),
         }),
       )
       .output(RunsListOutputSchema),

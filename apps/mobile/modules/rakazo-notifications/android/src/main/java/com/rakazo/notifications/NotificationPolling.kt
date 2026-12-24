@@ -1,5 +1,11 @@
 package com.rakazo.notifications
 
+import org.json.JSONObject
+import java.io.IOException
+
+/** 작업 목록. `sideChats`는 서버가 곁가지를 아는지다. 옛 서버는 곁가지를 빼거나 본 대화처럼 준다. */
+internal data class RunPage(val runs: List<RunRecord>, val sideChats: Boolean)
+
 internal data class RunRecord(
   val runId: String,
   val spaceId: String,
@@ -8,16 +14,75 @@ internal data class RunRecord(
   val groupId: String?,
   val groupName: String?,
   val threadId: String,
+  /** 봇의 본 대화가 아니라 곁가지에서 돈 작업이면 그 곁가지. */
+  val sideThreadId: String?,
   val status: String,
   val prompt: String,
   val trigger: String,
   val notificationsEnabled: Boolean,
 )
 
+internal fun runPage(root: JSONObject, spaceId: String): RunPage {
+  val rows = root.optJSONArray("runs") ?: throw IOException("Invalid activity response")
+  val runs = List(rows.length()) { index ->
+    runRecord(rows.optJSONObject(index) ?: throw IOException("Invalid activity response"), spaceId)
+  }
+  return RunPage(runs, root.optBoolean("sideChats"))
+}
+
+private fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
+  runId = row.requiredString("runId"),
+  spaceId = spaceId,
+  botId = row.requiredString("botId"),
+  botName = row.requiredString("botName"),
+  groupId = row.optionalString("groupId"),
+  groupName = row.optionalString("groupName"),
+  threadId = row.requiredString("threadId"),
+  sideThreadId = row.optionalString("sideThreadId"),
+  status = row.requiredString("status"),
+  prompt = row.optString("promptSnippet"),
+  trigger = row.requiredString("trigger"),
+  notificationsEnabled = row.optBoolean("notificationsEnabled", true),
+)
+
+/** 작업이 돈 대화. 답을 읽을 때와 알림을 눌러 열 때 같은 곳을 가리킨다. */
+internal fun chatTarget(run: RunRecord): Map<String, String> = when {
+  run.groupId != null -> mapOf("groupId" to run.groupId)
+  run.sideThreadId != null -> mapOf("botId" to run.botId, "sideThreadId" to run.sideThreadId)
+  else -> mapOf("botId" to run.botId)
+}
+
+internal fun chatLink(run: RunRecord, encode: (String) -> String): String {
+  val screen = if (run.groupId != null) "group-thread" else "thread"
+  val name = if (run.groupId != null) run.groupName.orEmpty() else run.botName
+  val query = chatTarget(run) + mapOf("name" to name, "spaceId" to run.spaceId, "threadId" to run.threadId)
+  return "rakazo://$screen?" + query.entries.joinToString("&") { "${it.key}=${encode(it.value)}" }
+}
+
 internal class PollCompletions(private val seen: MutableSet<String>) {
   private data class Session(val endpoint: String, val spaceId: String, val token: String, val epoch: Long)
   private var session: Session? = null
   private val pending = linkedMapOf<String, RunRecord>()
+
+  /** 이 폰이 곁가지가 든 목록을 받은 적이 있는지. */
+  var knowsSideChats = false
+
+  /**
+   * 앱이나 서버가 새로 바뀌어 곁가지가 처음 나타나면, 그때 있는 것은 지난 답이라 본 것으로 친다. 처음이면
+   * true이고 저장해야 한다.
+   */
+  fun meetSideChats(recent: RunPage): Boolean {
+    if (knowsSideChats || !recent.sideChats) return false
+    // 비공개 봇은 전에 곁가지가 본 대화를 가려, 이미 본 곁가지 답보다 먼저 끝난 답이 이제야 나온다.
+    // 목록은 새것부터다.
+    val hiding = mutableSetOf<String>()
+    seen += recent.runs.filter { run ->
+      if (run.sideThreadId != null && run.runId in seen) hiding += run.botId
+      run.sideThreadId != null || (run.groupId == null && run.botId in hiding)
+    }.map { it.runId }
+    knowsSideChats = true
+    return true
+  }
 
   // The discard must reach storage before the poller can stop: a restart reloads
   // only what persisted, and would repost the muted reply once the bot is unmuted.

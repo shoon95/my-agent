@@ -52,7 +52,7 @@ internal class Edits {
   }
 }
 
-/** `bot:<봇>`은 둘만의 대화에서 물은 것이라 그룹의 작업과 따로 센다. 앱이 센 적 없는 공간의 것은 더하지 않는다. */
+/** `bot:<봇>`은 봇의 본 대화에서 물은 것이라 그룹이나 곁가지의 작업과 따로 센다. 앱이 센 적 없는 공간의 것은 더하지 않는다. */
 private fun WidgetState.withWaiting(spaceId: String, runs: Map<String, String?>): WidgetState {
   val work = work?.takeIf { it.spaceId == spaceId } ?: return this
   val added = runs.filterValues { it == null || "bot:$it" !in work.waiting }.keys

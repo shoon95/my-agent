@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, PendingApproval } from "@rakazo/contracts";
+import type { Bot, PendingApproval, RunActivityRow } from "@rakazo/contracts";
 import { isDurableMessage } from "@rakazo/core";
 import { temporaryChatEnds, temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import { Button, toast } from "@rakazo/ui-web";
@@ -78,17 +78,29 @@ export function useSideChats(
     }
     return links;
   }, [threadId, botId, receipts, show, i18n.locale]);
+  /** 대화를 열고, 곁가지에서 온 것이면 그 옆에 곁가지도 연다. */
+  const openBeside = (path: string, botId: string, sideThreadId: string | undefined) => {
+    const open = () => navigate(path);
+    const mainThreadId = bots.find(({ id }) => id === botId)?.threadId;
+    if (!userId || !spaceId || !sideThreadId || !mainThreadId) return open();
+    select({ threadId: mainThreadId, sideThreadId });
+    openPanelInChat(rightPanelStorageKey(userId, spaceId, "bot", botId), "side-chat", open);
+  };
   return {
     /** Opens the chat an approval waits in, with its side chat beside it. */
     openApproval(item: PendingApproval) {
       if (!userId || !spaceId) return;
       const { bot, chat } = item;
-      const open = () => navigate(approvalPath(item, spaceId));
       const sideThreadId = chat.kind === "bot" ? chat.sideThreadId : undefined;
-      const mainThreadId = bots.find(({ id }) => id === bot.id)?.threadId;
-      if (!sideThreadId || !mainThreadId) return open();
-      select({ threadId: mainThreadId, sideThreadId });
-      openPanelInChat(rightPanelStorageKey(userId, spaceId, "bot", bot.id), "side-chat", open);
+      openBeside(approvalPath(item, spaceId), bot.id, sideThreadId);
+    },
+    /** 작업이 돈 대화를 연다. */
+    openRun({ botId, groupId, sideThreadId, waitingMessageId }: RunActivityRow) {
+      const path = groupId ? `/app/g/${groupId}` : `/app/${botId}`;
+      // 곁가지의 질문은 본 대화에 없다.
+      const messageId = sideThreadId ? undefined : waitingMessageId;
+      const at = messageId ? `?m=${encodeURIComponent(messageId)}` : "";
+      openBeside(`${path}${at}`, botId, sideThreadId);
     },
     receipts: receiptsByMessage,
     panel: (

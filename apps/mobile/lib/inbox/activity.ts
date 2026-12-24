@@ -8,8 +8,8 @@ export async function fetchSpaceActivity(): Promise<{
   recent: RunActivityRow[];
 }> {
   const [active, recent] = await Promise.all([
-    rpc("runs/list", { filter: "active" }),
-    rpc("runs/list", { filter: "recent" }),
+    rpc("runs/list", { filter: "active", sideChats: true }),
+    rpc("runs/list", { filter: "recent", sideChats: true }),
   ]);
   return { active: active.runs, recent: recent.runs };
 }

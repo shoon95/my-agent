@@ -142,7 +142,6 @@ export const RunActivityChatFilterSchema = z.object({
   bots: z.array(Id),
   groups: z.array(Id),
 });
-export type RunActivityChatFilter = z.infer<typeof RunActivityChatFilterSchema>;
 
 const RunActivityRowSchema = z.object({
   waitingMessageId: Id.optional(),
@@ -152,6 +151,8 @@ const RunActivityRowSchema = z.object({
   groupId: Id.nullable(),
   groupName: z.string().nullable(),
   threadId: Id,
+  /** 봇의 본 대화가 아니라 곁가지에서 돈 작업이면 그 곁가지. 옛 서버는 보내지 않는다. */
+  sideThreadId: Id.optional(),
   status: RunStatus,
   trigger: RunTriggerSchema,
   browserEgressRoute: z.enum(["desktop", "cloud"]).optional(),
@@ -175,6 +176,8 @@ export const RunsListOutputSchema = z.object({
   runs: z.array(RunActivityRowSchema),
   /** The caller's own, for a phone that notifies from this list. Older servers omit it. */
   quietHours: ZonedQuietHoursSchema.nullable().optional(),
+  /** 곁가지가 저마다 한 줄로 들어 있다. 폰은 처음 받은 곁가지의 지난 답을 알리지 않는다. 옛 서버는 보내지 않는다. */
+  sideChats: z.boolean().optional(),
 });
 export type RunsListOutput = z.infer<typeof RunsListOutputSchema>;
 
