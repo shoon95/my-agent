@@ -128,7 +128,7 @@ describe("Android mobile platform contract", () => {
     expect(push).toMatch(/&threadId=\$\{Uri\.encode\(threadId\)\}\$sideParam\$messageParam/);
   });
 
-  it("비밀번호가 없는 폰은 그렇다고 알리고, 개인 비서는 같은 이름으로 읽는다", () => {
+  it("지금 로그인으로 보낼 비밀번호가 없는 폰은 그렇다고 알리고, 개인 비서는 같은 이름으로 읽는다", () => {
     const phone = readFileSync(
       resolve(
         mobileRoot,
@@ -138,7 +138,8 @@ describe("Android mobile platform contract", () => {
     );
     const server = readFileSync(resolve(mobileRoot, "../../personal/src/server.ts"), "utf8");
     const [, header, value] =
-      /mailPassword\.isBlank\(\)\)c\.setRequestProperty\("([\w-]+)","(\w+)"\)/.exec(phone) ?? [];
+      /!keeps\(context,endpoint,token\)\)c\.setRequestProperty\("([\w-]+)","(\w+)"\)/.exec(phone) ??
+      [];
     expect(server).toContain(`req.headers["${header?.toLowerCase()}"] !== "${value}"`);
   });
 
