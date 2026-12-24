@@ -1100,6 +1100,10 @@ msgstr "{summary} Seus modelos de backup também falharam."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} do dia seguinte"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -2132,6 +2136,11 @@ msgstr "Arquivar o bot “{0}” sem excluí-lo?"
 msgid "Allow clicks and typing."
 msgstr "Permitir cliques e digitação."
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "Criar a nota “{0}”?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2144,6 +2153,18 @@ msgstr "Permitir conexões de API personalizadas"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "Permitir todos os sites"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "Excluir isto da memória?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "Criar uma imagem?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "Criar um vídeo?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2218,6 +2239,10 @@ msgstr "Permita que o Rakazo use o Reconhecimento de Fala e o microfone nos Ajus
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Enviar um e-mail para “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Enviar isto em seu nome pelo app Mensagens do seu Mac?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2821,6 +2846,7 @@ msgstr "Escolher arquivo"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "Anexo"
 
@@ -3527,6 +3553,10 @@ msgstr "Chamadas precisam de transcrição"
 msgid "Calls South Korea. International rates may apply."
 msgstr "A ligação é para a Coreia do Sul. Podem ser cobradas tarifas internacionais."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "As chamadas continuam tocando. Os alertas das conversas esperam e chegam em um só quando o horário de silêncio termina."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Ligações, ditado e respostas lidas em voz alta."
@@ -4009,6 +4039,10 @@ msgstr "Verificar atualizações"
 msgid "Check in."
 msgstr "Acompanhamento"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Verificar o progresso do vídeo?"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "Verifique se as chamadas ao vivo estão prontas nas configurações de Voz."
@@ -4173,6 +4207,10 @@ msgstr "Escolher backup"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Escolha exportações de bots"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Escolha horários de início e fim diferentes."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -7925,6 +7963,7 @@ msgstr "Negar"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "Descrição"
 
@@ -8607,6 +8646,10 @@ msgstr "Termina em {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "Termina em {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Fim"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -9891,6 +9934,7 @@ msgstr "Ignorar"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "Imagem"
 
@@ -12110,6 +12154,7 @@ msgstr "Próxima semana"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "Não"
 
@@ -14168,6 +14213,10 @@ msgstr "Na fila"
 msgid "Queued"
 msgstr "Na fila"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Horário de silêncio"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Sair e parar os bots"
@@ -14287,6 +14336,7 @@ msgstr "Voz em tempo real"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "Motivo"
 
@@ -14984,6 +15034,7 @@ msgstr "resposta"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "Responder"
 
@@ -17073,6 +17124,10 @@ msgstr "Adiado"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Alguns logins podem ter sido salvos. Importar o arquivo de novo os ignora."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Algumas notificações, como as configuradas por uma versão anterior deste app, ainda podem mostrá-los."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17378,6 +17433,7 @@ msgid "Starting…"
 msgstr "Iniciando…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Início"
 
@@ -18680,6 +18736,7 @@ msgstr "Fuso horário"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Fuso horário"
 
@@ -18696,6 +18753,7 @@ msgstr "O horário pode variar"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "Título"
 
@@ -20254,6 +20312,7 @@ msgstr "Anual −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "Sim"
 

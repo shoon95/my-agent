@@ -20,6 +20,8 @@ export interface NotificationMessage {
   messageId?: string;
   /** What quiet hours held back, now that they are over: never held again. */
   afterQuietHours?: true;
+  /** No device got the push of this one, so an open desktop app shows it itself. */
+  unpushed?: true;
   /** The finished run, so a device that also polls for finished work does not alert twice. */
   runId?: string;
   /** Group chat that owns threadId, so a tap does not open the bot's direct thread. */

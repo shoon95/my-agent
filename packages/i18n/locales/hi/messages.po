@@ -1100,6 +1100,10 @@ msgstr "{summary} आपके बैकअप मॉडल भी विफल 
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "अगले दिन {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -2132,6 +2136,11 @@ msgstr "बॉट “{0}” को डिलीट किए बिना आर
 msgid "Allow clicks and typing."
 msgstr "क्लिक और टाइपिंग की अनुमति दें।"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "नोट “{0}” बनाएं?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2144,6 +2153,18 @@ msgstr "कस्टम API कनेक्शन की अनुमति द�
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "हर साइट की अनुमति दें"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "इसे मेमोरी से हटाएं?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "इमेज बनाएं?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "वीडियो बनाएं?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2218,6 +2239,10 @@ msgstr "सिस्टम सेटिंग्स में Rakazo को स�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "“{0}” को ईमेल भेजें?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "आपके Mac के मैसेज ऐप से आपके नाम से यह भेजें?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2821,6 +2846,7 @@ msgstr "फ़ाइल संलग्न करें"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "अटैचमेंट"
 
@@ -3527,6 +3553,10 @@ msgstr "कॉल के लिए ट्रांसक्रिप्शन �
 msgid "Calls South Korea. International rates may apply."
 msgstr "यह कॉल दक्षिण कोरिया के लिए है। अंतरराष्ट्रीय कॉल दरें लागू हो सकती हैं।"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "कॉल पर घंटी बजती रहेगी। चैट की सूचनाएँ रुकी रहती हैं और शांत समय खत्म होने पर एक साथ आती हैं।"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "कॉल, डिक्टेशन और ज़ोर से पढ़े जाने वाले जवाब।"
@@ -4009,6 +4039,10 @@ msgstr "अपडेट की जाँच करें"
 msgid "Check in."
 msgstr "जांच करें।"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "वीडियो की प्रगति देखें?"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "आवाज़ सेटिंग्स में जाँचें कि लाइव कॉल तैयार हैं।"
@@ -4173,6 +4207,10 @@ msgstr "बैकअप चुनें"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "बॉट एक्सपोर्ट चुनें"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "शुरुआत और समाप्ति के लिए अलग-अलग समय चुनें।"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -7925,6 +7963,7 @@ msgstr "अस्वीकार करें"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "विवरण"
 
@@ -8607,6 +8646,10 @@ msgstr "{date} को समाप्त"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "{day} को समाप्त"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "समाप्ति"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -9891,6 +9934,7 @@ msgstr "अनदेखा करें"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "इमेज"
 
@@ -12110,6 +12154,7 @@ msgstr "अगले हफ़्ते"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "नहीं"
 
@@ -14168,6 +14213,10 @@ msgstr "कतार में"
 msgid "Queued"
 msgstr "कतार में"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "शांत समय"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "बंद करें और बॉट्स रोकें"
@@ -14287,6 +14336,7 @@ msgstr "रियलटाइम आवाज़"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "कारण"
 
@@ -14984,6 +15034,7 @@ msgstr "उत्तर"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "उत्तर दें"
 
@@ -17073,6 +17124,10 @@ msgstr "स्नूज़ किए गए"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "कुछ लॉगिन शायद सहेजे जा चुके हैं। फ़ाइल फिर से इम्पोर्ट करने पर वे छोड़ दिए जाते हैं।"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "कुछ सूचनाएँ, जैसे इस ऐप के पुराने संस्करण से सेट की गई, इन्हें अब भी दिखा सकती हैं।"
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17378,6 +17433,7 @@ msgid "Starting…"
 msgstr "शुरू हो रहा है…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "शुरुआत"
 
@@ -18680,6 +18736,7 @@ msgstr "टाइमज़ोन"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "टाइमज़ोन"
 
@@ -18696,6 +18753,7 @@ msgstr "समय अलग हो सकता है"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "शीर्षक"
 
@@ -20254,6 +20312,7 @@ msgstr "वार्षिक −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "हाँ"
 

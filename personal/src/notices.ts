@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { quietHoursEnd } from "../../packages/core/src/primitives/quiet-hours";
-import { addNote, mailNotice, setting } from "./planner";
+import { quietEnd } from "./frequency";
+import { addNote, mailNotice } from "./planner";
+import { setting, storeSetting } from "./settings";
 import type { BrokenApp, QuietSetting } from "./activity";
 import type { Store } from "./store";
 
@@ -93,16 +94,14 @@ function connectionNotice(db: Store): string | null {
   );
 }
 
-/** 본체에서 읽은 방해 금지 시간을 적어 둔다. 본체가 답하지 않는 동안에는 마지막 값을 쓴다. */
+/** 본체에서 읽은 방해 금지 시간과 시간대를 적어 둔다. 본체가 답하지 않는 동안에는 마지막 값을 쓴다. */
 export function settleQuiet(
   db: Store,
-  core: { quiet: QuietSetting | null } | null,
+  core: { quiet: QuietSetting | null; timezone?: string | null } | null,
 ) {
-  if (core)
-    db.write(
-      "INSERT OR REPLACE INTO settings VALUES('quietHours',?)",
-      JSON.stringify(core.quiet ?? null),
-    );
+  if (!core) return;
+  storeSetting(db, "quietHours", JSON.stringify(core.quiet ?? null));
+  storeSetting(db, "timezone", core.timezone ?? "");
 }
 
 /**
@@ -115,10 +114,5 @@ export function settleQuiet(
 export function phoneSignals(db: Store, settled: boolean, now = new Date()) {
   const signals: [prefix: string, id: string | null][] = [["", mailNotice(db)]];
   if (settled) signals.push(["connection:", connectionNotice(db)]);
-  const hours: QuietSetting | null = JSON.parse(
-    setting(db, "quietHours") || "null",
-  );
-  return quietHoursEnd(hours, hours?.timezone, now)
-    ? signals.filter(([, id]) => !id)
-    : signals;
+  return quietEnd(db, now) ? signals.filter(([, id]) => !id) : signals;
 }

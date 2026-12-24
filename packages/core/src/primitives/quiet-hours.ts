@@ -3,6 +3,9 @@ import { DAY_MS, instantOfWallTime, validTimezoneOrUtc, wallTime } from "./time.
 
 const MINUTE_MS = 60_000;
 
+/** What turning quiet hours on starts with: 11 PM to 7 AM. */
+export const DEFAULT_QUIET_HOURS: QuietHours = { start: 23 * 60, end: 7 * 60 };
+
 /**
  * When the quiet hours running at `now` end, or null outside them. The start counts as quiet and
  * the end does not. Every client agrees through quiet-hours.cases.json.

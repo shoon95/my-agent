@@ -60,6 +60,7 @@ import {
   BUILTIN_AGENT_TOOL_NAMES,
   COMPUTER_TOOL_NAMES,
   PAGE_BROWSER_TOOL_NAMES,
+  PRIVATE_ASSISTANT_TOOLS,
   PRIVATE_CHAT_HIDDEN_TOOLS,
   SUBAGENT_HIDDEN_TOOLS,
   TEMPORARY_CHAT_TOOLS,
@@ -397,12 +398,11 @@ async function dispatchTool(
   ) {
     return refuse(refusal("phone_calls_unavailable", `${name} is not available in this run.`));
   }
-  // The private assistant's mail belongs to the owner's own chat with their main bot.
-  if (
-    name === OPEN_MAIL_ATTACHMENT &&
-    !ctx.tools.offered.some((tool) => tool.name === OPEN_MAIL_ATTACHMENT)
-  ) {
-    return refuse(refusal("mail_attachments_unavailable", `${name} is not available in this run.`));
+  // The private assistant belongs to the owner's own chat with their main bot.
+  if (PRIVATE_ASSISTANT_TOOLS.has(name) && !ctx.tools.offered.some((tool) => tool.name === name)) {
+    return refuse(
+      refusal("private_assistant_unavailable", `${name} is not available in this run.`),
+    );
   }
   // The same for asking a person: an approved request stops too once others can read the chat.
   if (name === REQUEST_SHARED_TIME && !ctx.tools.offered.some((tool) => tool.name === name)) {

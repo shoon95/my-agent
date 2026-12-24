@@ -11,6 +11,7 @@ import type { AuthResult, LockChoice } from "../../lib/lock/lock-state";
 import { notificationContent } from "../../lib/native/notification-content";
 import { useSave } from "../../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { personalServer } from "../../lib/settings/personal-server";
 import { MenuPicker } from "../ui/menu-picker";
 import { SettingsGroup, SettingsSwitch } from "./settings-group";
 
@@ -57,7 +58,14 @@ export function AppLockSettings() {
       {shown === null ? null : (
         <SettingsSwitch
           label={t`Show content in notifications`}
-          detail={t`When off, names and messages stay hidden. Incoming calls still show who is calling.`}
+          detail={[
+            t`When off, names and messages stay hidden. Incoming calls still show who is calling.`,
+            // 이런 푸시는 시스템이 바로 그려 앱이 가리지 못한다. 개인용 앱에는 푸시가 오지 않는다.
+            !personalServer() &&
+              t`Some notifications, such as ones set up by an older version of this app, can still show them.`,
+          ]
+            .filter(Boolean)
+            .join("\n")}
           disabled={save.pending}
           value={shown}
           onChange={(next) => save.run(() => setNotificationContentShown(next))}

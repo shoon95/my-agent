@@ -16,7 +16,8 @@ import {
   validateBrief,
 } from "./continuity";
 import { noticeSchema } from "./notices";
-import { planSchema, saveBrief, wake } from "./planner";
+import { planSchema, saveBrief } from "./planner";
+import { wake } from "./settings";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID as uuid } from "node:crypto";
 import {

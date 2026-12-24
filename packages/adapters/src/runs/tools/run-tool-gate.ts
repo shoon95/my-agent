@@ -33,6 +33,7 @@ import {
   runSecretKind,
 } from "@rakazo/db";
 import { z } from "zod";
+import { approvalAlert } from "../../approvals/approval-alert.js";
 import type { ApprovalCardOptions } from "../../approvals/approval-ask.js";
 import {
   approvalActionName,
@@ -962,12 +963,10 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
   }
   await enqueueSteeringContinuation(deps, paused.continuationRunId);
   await reportBotMessageWait(deps, run, bot, `approve ${name}`, ctx.attempt.id);
+  const action = approvalActionName(name, args, card.batch, ctx.secrets);
   await notifyRun(deps, run, {
     kind: "help",
-    title: `${displayName(bot.name, "Bot")} needs approval`,
-    // Only the action, with no verb: the card's title can name a recipient or subject, and a call
-    // can decline rather than allow, so both stay on the card.
-    body: approvalActionName(name, args, card.batch, ctx.secrets),
+    ...(await approvalAlert(deps.prisma, run.userId, displayName(bot.name, "Bot"), name, action)),
     botId: bot.id,
     threadId: thread.id,
     messageId: paused.messageId,

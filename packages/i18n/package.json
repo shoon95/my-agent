@@ -44,6 +44,7 @@
     "./temporary-chat": "./src/chat/temporary-chat.ts",
     "./working-label": "./src/chat/working-label.ts",
     "./run-status": "./src/run-status.ts",
+    "./quiet-hours": "./src/account/quiet-hours.ts",
     "./restock-notify": "./src/restock-notify.ts",
     "./server-admin": "./src/account/server-admin.ts",
     "./search": "./src/search.ts",

@@ -1100,6 +1100,10 @@ msgstr "{summary} 予備のモデルでもエラーが発生しました。"
 msgid "{text}; {part}"
 msgstr "{text}、{part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "翌日 {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title}（{variant}）"
@@ -2132,6 +2136,11 @@ msgstr "ボット「{0}」を削除せずにアーカイブしますか？"
 msgid "Allow clicks and typing."
 msgstr "クリックと入力を許可します。"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "メモ「{0}」を作成しますか？"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2144,6 +2153,18 @@ msgstr "カスタムAPI接続を許可"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "すべてのサイトを許可"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "これをメモリから削除しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "画像を作成しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "動画を作成しますか？"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2218,6 +2239,10 @@ msgstr "システム設定で、Rakazoに音声認識とマイクの使用を許
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "「{0}」にメールを送信しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Macのメッセージアプリから、あなたの名前でこれを送信しますか？"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2821,6 +2846,7 @@ msgstr "ファイルを添付"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "添付ファイル"
 
@@ -3527,6 +3553,10 @@ msgstr "通話には文字起こしが必要です"
 msgid "Calls South Korea. International rates may apply."
 msgstr "韓国への電話です。国際通話料金がかかる場合があります。"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "通話の着信音は鳴ります。チャットの通知は保留され、おやすみ時間が終わるとまとめて1件届きます。"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "通話、音声入力、返信の読み上げ。"
@@ -4009,6 +4039,10 @@ msgstr "アップデートを確認"
 msgid "Check in."
 msgstr "状況を確認してください。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "動画の進み具合を確認しますか？"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "音声設定でライブ通話の準備ができているか確認してください。"
@@ -4173,6 +4207,10 @@ msgstr "バックアップを選択"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "ボットのエクスポートを選択"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "開始と終了には別の時刻を選んでください。"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -7925,6 +7963,7 @@ msgstr "拒否"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "説明"
 
@@ -8607,6 +8646,10 @@ msgstr "{date}に終了"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "{day}に終了"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "終了"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -9891,6 +9934,7 @@ msgstr "無視"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "画像"
 
@@ -12110,6 +12154,7 @@ msgstr "来週"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "いいえ"
 
@@ -14168,6 +14213,10 @@ msgstr "待機中"
 msgid "Queued"
 msgstr "送信待ち"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "おやすみ時間"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "終了してボットを停止"
@@ -14287,6 +14336,7 @@ msgstr "リアルタイム音声"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "理由"
 
@@ -14984,6 +15034,7 @@ msgstr "返信"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "返信"
 
@@ -17073,6 +17124,10 @@ msgstr "スヌーズ中"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "一部のログインは保存された可能性があります。ファイルを再度インポートすると、それらはスキップされます。"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "以前のバージョンのアプリで設定された通知など、一部の通知には引き続き表示されることがあります。"
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17378,6 +17433,7 @@ msgid "Starting…"
 msgstr "開始中…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "開始"
 
@@ -18680,6 +18736,7 @@ msgstr "タイムゾーン"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "タイムゾーン"
 
@@ -18696,6 +18753,7 @@ msgstr "実行タイミングが異なる場合があります"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "タイトル"
 
@@ -20254,6 +20312,7 @@ msgstr "年払い −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "はい"
 

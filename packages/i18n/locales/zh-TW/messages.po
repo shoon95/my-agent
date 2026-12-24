@@ -1101,6 +1101,10 @@ msgstr "{summary} 備援模型也失敗。"
 msgid "{text}; {part}"
 msgstr "{text}；{part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "隔天 {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title}（{variant}）"
@@ -2133,6 +2137,11 @@ msgstr "要封存機器人「{0}」而不刪除嗎？"
 msgid "Allow clicks and typing."
 msgstr "允許點擊和輸入。"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "要建立備忘錄「{0}」嗎？"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2145,6 +2154,18 @@ msgstr "允許自訂 API 連線"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "允許所有網站"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "要從記憶中刪除這一項嗎？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "要產生圖片嗎？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "要產生影片嗎？"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2219,6 +2240,10 @@ msgstr "請在系統設定中允許 Rakazo 使用語音辨識和麥克風。"
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "要傳送郵件給「{0}」嗎？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "要用你 Mac 上的「訊息」App 以你的名義傳送嗎？"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2822,6 +2847,7 @@ msgstr "附加檔案"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "附件"
 
@@ -3528,6 +3554,10 @@ msgstr "通話需要語音轉文字"
 msgid "Calls South Korea. International rates may apply."
 msgstr "這是撥往韓國的電話，可能會產生國際通話費。"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "來電仍會響鈴。聊天提醒會先保留，勿擾時段結束後合併為一則通知。"
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "通話、語音輸入和朗讀回覆。"
@@ -4010,6 +4040,10 @@ msgstr "檢查更新"
 msgid "Check in."
 msgstr "匯報近況。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "要查看影片的進度嗎？"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "請在語音設定中確認即時通話已準備就緒。"
@@ -4174,6 +4208,10 @@ msgstr "選擇備份"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "選擇機器人匯出檔"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "請為開始和結束選擇不同的時間。"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -7926,6 +7964,7 @@ msgstr "拒絕"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "描述"
 
@@ -8608,6 +8647,10 @@ msgstr "{date} 結束"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "於 {day} 結束"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "結束時間"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -9892,6 +9935,7 @@ msgstr "忽略"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "圖片"
 
@@ -12111,6 +12155,7 @@ msgstr "下週"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "否"
 
@@ -14169,6 +14214,10 @@ msgstr "排隊中"
 msgid "Queued"
 msgstr "已排入佇列"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "勿擾時段"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "結束並停止機器人"
@@ -14288,6 +14337,7 @@ msgstr "即時語音"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "原因"
 
@@ -14985,6 +15035,7 @@ msgstr "回覆"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "回覆"
 
@@ -17074,6 +17125,10 @@ msgstr "已延後"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "部分登入資訊可能已儲存。再次匯入該檔案時會略過它們。"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "部分通知（例如由舊版應用程式設定的通知）可能仍會顯示這些內容。"
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17379,6 +17434,7 @@ msgid "Starting…"
 msgstr "正在開始…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "開始時間"
 
@@ -18681,6 +18737,7 @@ msgstr "時區"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "時區"
 
@@ -18697,6 +18754,7 @@ msgstr "執行時間可能不同"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "標題"
 
@@ -20255,6 +20313,7 @@ msgstr "按年 −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "是"
 

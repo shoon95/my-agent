@@ -247,6 +247,12 @@ describe("open_mail_attachment", () => {
     // A temporary chat keeps nothing, and an expired request asked again may be anyone's words.
     expect(names({ mailAttachments: true, temporaryChat: true })).not.toContain(tool);
     expect(names({ mailAttachments: true, redoneAction: "shell" })).not.toContain(tool);
+    // The same chat changes how often the assistant speaks first, and needs no computer for it.
+    const frequency = "set_proactive_frequency";
+    expect(names({ mailAttachments: true, computerAvailable: false })).toContain(frequency);
+    expect(names({})).not.toContain(frequency);
+    expect(names({ mailAttachments: true, redoneAction: "shell" })).not.toContain(frequency);
+    expect(toolRequiresApproval(frequency, false)).toBe(false);
     // It asks for no approval itself, and what it brings in is another person's words.
     expect(toolRequiresApproval(tool, false)).toBe(false);
     expect(toolResultTaintsRun(tool)).toBe(true);

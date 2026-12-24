@@ -66,7 +66,7 @@ internal object NotificationContent {
           .forEach { manager.cancel(it.tag, it.id) }
       }
     }
-    RakazoCallService.redraw()
     RakazoNotificationService.start(context, resetToken = false, action = RakazoNotificationService.ACTION_CONTENT_CHANGED)
+    RakazoCallService.redraw() // 이름을 빼지 못하면 설정 화면이 안다.
   }
 }

@@ -73,6 +73,13 @@ describe("prepareToolRequest: update_bot owner settings after outside content", 
     expect(prepared.settingsChange).toBe(true);
   });
 
+  it("marks a change to how often the assistant speaks first the same way", async () => {
+    const { ctx, request } = ownBotUpdateCall();
+    const prepared = { ...request(), name: "set_proactive_frequency" };
+    await expect(prepareToolRequest(ctx as never, prepared)).resolves.toBeUndefined();
+    expect(prepared.settingsChange).toBe(true);
+  });
+
   it("keeps preparing the change while the run is untainted", async () => {
     const { ctx, request } = ownBotUpdateCall();
     ctx.state.tainted = false;

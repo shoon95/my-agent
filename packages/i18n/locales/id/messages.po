@@ -1094,6 +1094,10 @@ msgstr "{summary} Model cadangan Anda juga gagal."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "{time} hari berikutnya"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -2126,6 +2130,11 @@ msgstr "Arsipkan bot “{0}” tanpa menghapusnya?"
 msgid "Allow clicks and typing."
 msgstr "Izinkan klik dan pengetikan."
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "Buat catatan “{0}”?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2138,6 +2147,18 @@ msgstr "Izinkan koneksi API kustom"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "Izinkan semua situs"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "Hapus ini dari memori?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "Buat gambar?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "Buat video?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2212,6 +2233,10 @@ msgstr "Izinkan Rakazo menggunakan Pengenalan Suara dan mikrofon di Pengaturan S
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Kirim email ke “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Kirim ini atas nama Anda dari aplikasi Pesan di Mac Anda?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2815,6 +2840,7 @@ msgstr "Lampirkan file"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "Lampiran"
 
@@ -3521,6 +3547,10 @@ msgstr "Panggilan memerlukan transkripsi"
 msgid "Calls South Korea. International rates may apply."
 msgstr "Panggilan ini ditujukan ke Korea Selatan. Tarif internasional mungkin berlaku."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "Panggilan tetap berdering. Peringatan obrolan ditahan dan datang sekaligus saat jam tenang berakhir."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Panggilan, dikte, dan balasan dibacakan dengan lantang."
@@ -4003,6 +4033,10 @@ msgstr "Periksa pembaruan"
 msgid "Check in."
 msgstr "Lapor masuk."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Periksa progres video?"
+
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
 msgstr "Pastikan panggilan langsung sudah siap di pengaturan Suara."
@@ -4167,6 +4201,10 @@ msgstr "Pilih cadangan"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Pilih ekspor bot"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Pilih waktu mulai dan selesai yang berbeda."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -7919,6 +7957,7 @@ msgstr "Tolak"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "Deskripsi"
 
@@ -8601,6 +8640,10 @@ msgstr "Berakhir {date}"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "Berakhir {day}"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Selesai"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -9885,6 +9928,7 @@ msgstr "Abaikan"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "Gambar"
 
@@ -12104,6 +12148,7 @@ msgstr "Minggu depan"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "Tidak"
 
@@ -14162,6 +14207,10 @@ msgstr "Dalam antrean"
 msgid "Queued"
 msgstr "Dalam antrean"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Jam tenang"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Keluar dan hentikan bot"
@@ -14281,6 +14330,7 @@ msgstr "Suara waktu nyata"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "Alasan"
 
@@ -14978,6 +15028,7 @@ msgstr "balasan"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "Balas"
 
@@ -17067,6 +17118,10 @@ msgstr "Ditunda"
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Beberapa info masuk mungkin sudah tersimpan. Mengimpor file lagi akan melewatinya."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Beberapa notifikasi, misalnya yang diatur oleh versi lama aplikasi ini, mungkin masih menampilkannya."
+
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
 #: apps/web/src/components/integrations/skills-dialog.tsx
@@ -17372,6 +17427,7 @@ msgid "Starting…"
 msgstr "Memulai…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Mulai"
 
@@ -18674,6 +18730,7 @@ msgstr "Zona waktu"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Zona waktu"
 
@@ -18690,6 +18747,7 @@ msgstr "Waktu mungkin berbeda"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "Judul"
 
@@ -20248,6 +20306,7 @@ msgstr "Tahunan −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "Ya"
 
