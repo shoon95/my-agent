@@ -189,8 +189,9 @@ export function finishMorning(db: Store, now: number) {
   );
 }
 
-const short = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 80);
-function section(title: string, lines: string[]) {
+export const short = (text: string) =>
+  text.replace(/\s+/g, " ").trim().slice(0, 80);
+export function section(title: string, lines: string[]) {
   if (!lines.length) return [];
   const rest = lines.length - shown;
   const list = lines.slice(0, shown).map((line) => "- " + line);

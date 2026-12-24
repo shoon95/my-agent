@@ -11,6 +11,7 @@ class PersonalNoticesTest {
     assertEquals(NoticeSignal(NoticeKind.CONNECTION, id), NoticeSignal.parse("data: connection:$id"))
     assertEquals(NoticeSignal(NoticeKind.CONNECTION, null), NoticeSignal.parse("data: connection:clear"))
     assertEquals(NoticeSignal(NoticeKind.MORNING, id), NoticeSignal.parse("data: morning:$id"))
+    assertEquals(NoticeSignal(NoticeKind.MEETING, id), NoticeSignal.parse("data: meeting:$id"))
   }
 
   @Test fun ignoresMailUnknownKindsAndContent() {

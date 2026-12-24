@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { quietEnd } from "./frequency";
+import { meetingNotice } from "./meeting-prep";
 import { morningNotice } from "./morning";
 import { addNote, mailNotice } from "./planner";
 import { setting, storeSetting } from "./settings";
-import type { BrokenApp, QuietSetting } from "./activity";
+import {
+  acceptActivity,
+  type BrokenApp,
+  type readCore,
+  type QuietSetting,
+} from "./activity";
 import type { Store } from "./store";
 
 // 연결이 끊겼다고 보는 기준은 모두 여기서 정한다.
@@ -104,6 +110,15 @@ export function settleQuiet(
   storeSetting(db, "quietHours", JSON.stringify(core.quiet ?? null));
   storeSetting(db, "timezone", core.timezone ?? "");
 }
+/** 본체에서 읽은 것을 받아들인다. 화면에 보이는 것이 달라졌으면 true다. */
+export function settleCore(
+  db: Store,
+  core: Awaited<ReturnType<typeof readCore>>,
+) {
+  settleQuiet(db, core);
+  const settled = settleApps(db, core?.broken);
+  return acceptActivity(db, core) || settled;
+}
 
 /**
  * 폰에 보낼 신호. 종류와 번호만 있고 이름, 주소, 내용은 없다. 문구와 여는 화면은 앱이 정한다.
@@ -115,6 +130,7 @@ export function settleQuiet(
 export function phoneSignals(db: Store, settled: boolean, now = new Date()) {
   const signals: [prefix: string, id: string | null][] = [["", mailNotice(db)]];
   if (settled) signals.push(["connection:", connectionNotice(db)]);
+  signals.push(["meeting:", meetingNotice(db, now.getTime())]);
   signals.push(["morning:", morningNotice(db, now.getTime())]);
   return quietEnd(db, now) ? signals.filter(([, id]) => !id) : signals;
 }
