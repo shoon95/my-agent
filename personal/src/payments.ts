@@ -1,5 +1,5 @@
 import { Problem } from "./domain";
-import { today } from "./frequency";
+import { noticed, today } from "./frequency";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 
@@ -27,9 +27,8 @@ export const paymentSchema = [
 ];
 
 const dayMs = 86_400_000;
-/** 매년 내는 것이 두 번 보이도록 13개월 전 메일까지 찾고, 찾은 것은 그 두 배를 둔다. */
-const lookback = 400,
-  kept = 800;
+/** 매년 내는 것이 두 번 보이도록 13개월 전 메일까지 찾는다. 찾은 것은 pruneTransient가 800일 뒤에 지운다. */
+const lookback = 400;
 /** 예상일이 이만큼 지나도 결제 메일이 없으면 끝난 것으로 본다. */
 const late = 7;
 const oneYear = 372;
@@ -51,12 +50,10 @@ export const paymentTitle = "정기 결제 (메일로 짐작한 날짜예요)";
 
 /** 오늘 아직 결제 메일을 읽지 않았으면 읽을 곳. 처음에는 카드로 알리고 다음 날부터 읽는다. */
 export function paidAsk(db: Store, now: number) {
-  const { date, at } = today(db, now);
+  const { date } = today(db, now);
   const told = setting(db, "paidNotice");
   if (!told) {
-    // 메일을 어떻게 읽는지 알리는 카드가 같은 날 둘이 되지 않게 한다.
-    if (db.one("SELECT 1 FROM briefings WHERE kind='notice' AND at>=?", at(0)))
-      return;
+    if (noticed(db, now)) return;
     db.atomic(() => {
       storeSetting(db, "paidNotice", date);
       db.write(
@@ -84,10 +81,6 @@ export function takePaid(db: Store, mails: object[], now: number) {
         "INSERT OR IGNORE INTO payments(name,domain,amount,currency,day,kind) VALUES(?,?,?,?,?,?)",
         ...[name, domain, amount, currency, today(db, at).date, kind],
       );
-    db.write(
-      "DELETE FROM payments WHERE day<?",
-      today(db, now - kept * dayMs).date,
-    );
     storeSetting(db, "paidRead", JSON.stringify({ day: date, ...read }));
     // 숨긴 것에 이어진 새 결제도 숨긴다. 숨길 때 있던 결제는 언젠가 지워진다.
     for (const { rows } of chains(db, date))

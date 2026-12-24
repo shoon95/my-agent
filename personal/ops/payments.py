@@ -34,6 +34,20 @@ PAID = words(
     r"결제[가를이]? ?(?:완료|되었|됐|하셨|일|수단|금액|내역)|영수증|승인|청구서",
     r"(?:청구|납부|출금) ?(?:되|완료|금액|내역)|receipt|\bpaid\b|charged|invoice|\btotal\b",
 )
+# 내지 않았다는 말. 낸 메일에도 있는 "결제 실패 시"와 "다음 결제 예정일"은 뺀다.
+UNPAID = words(
+    r"(?:결제|승인|출금|이체|납부)(?:가|이|에|를)? ?(?:실패|거절)(?! ?(?:시|하[면는]|할|될))",
+    r"(?:결제|승인|출금|이체|납부).{0,12}되지 ?(?:않|못)",
+    r"미납 ?(?:되었|됐|입니다|이에요|상태)",
+    r"(?<!다음 )(?:결제|청구|출금|납부)(?:될|할|가|이)? ?예정",
+    r"(?:payment|charge|card) (?:has |was |is )?(?:failed|declined|unsuccessful)",
+    r"(?:unable to|could ?n[o']t|could not) (?:process|charge|collect)",
+    r"upcoming (?:payment|charge|invoice)",
+)
+DONE = words(
+    r"(?:결제|승인|출금|납부)[가를이]? ?(?:완료(?![되하]지|하|를)|되었|됐)|영수증",
+    r"승인 ?번호|receipt|\bpaid\b|thank you for your (?:payment|purchase|order)",
+)
 REGULAR = words(
     r"정기 ?(?:결제|구독|배송)|자동 ?(?:결제|갱신|이체)|월 ?(?:회비|구독|이용료)",
     r"구독 ?(?:료|기간|상품|요금|갱신|결제)|다음 ?(?:결제|청구|갱신)|매[월달년]",
@@ -53,7 +67,8 @@ CURRENCY = {"₩": "KRW", "원": "KRW", "US$": "USD", "$": "USD", "달러": "USD
 CURRENCY |= {"€": "EUR", "유로": "EUR", "£": "GBP", "¥": "JPY", "엔": "JPY"}
 # 금액 바로 앞의 말. 뒤에 있는 묶음일수록 낸 돈에 가깝고, 첫 묶음은 낸 돈이 아니다.
 LABEL = words(
-    r"(할인|쿠폰|공급가|소계|포인트|적립|잔액|한도|정가|배송비|다음 결제"
+    r"(할인|쿠폰|공급가|소계|포인트|적립|잔액|한도|정가|배송비"
+    r"|다음 결제(?: ?예정)?(?: ?금액)?"
     r"|sub-?total|discount|saving|credit|balance"
     r"|(?<!incl\. )(?<!cluding )(?:부가세|부가가치세|세금|세액|vat|tax)"
     r"(?! ?(?:포함|incl)))",
@@ -151,7 +166,8 @@ def payment(raw, arrived):
         if money := amount(text):
             break
     whole = title + " " + text
-    if not money and not ended or not (ended or refund or PAID.search(whole)):
+    paid = PAID.search(whole) and (DONE.search(whole) or not UNPAID.search(whole))
+    if not money and not ended or not (ended or refund or paid):
         return None
     regular = REGULAR.search(whole) or REGULAR_TITLE.search(title)
     kind = "ended" if ended or refund else "regular" if regular else "paid"

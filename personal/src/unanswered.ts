@@ -1,4 +1,4 @@
-import { today } from "./frequency";
+import { noticed, today } from "./frequency";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 
@@ -50,7 +50,7 @@ export function waited(db: Store, now: number) {
 export function sentAsk(db: Store, now: number): SentAsk | undefined {
   const start = today(db, now).at(0);
   const { at: after, ids: read } = sentRead(db);
-  if (!after)
+  if (!after && !noticed(db, now))
     db.atomic(() => {
       saveSentRead(db, { at: start, ids: [] });
       db.write(

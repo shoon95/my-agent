@@ -44,6 +44,13 @@ export function today(db: Store, now: number) {
     instantOfWallTime(start + hour * 60 * minute, zone);
   return { zone, date: new Date(start).toISOString().slice(0, 10), at };
 }
+/** 메일을 어떻게 읽는지 알리는 카드가 오늘 이미 왔는지. 하루에 하나만 보낸다. */
+export function noticed(db: Store, now: number) {
+  return !!db.one(
+    "SELECT 1 FROM briefings WHERE kind='notice' AND at>=?",
+    today(db, now).at(0),
+  );
+}
 /** 오늘 더 걸 수 있는 말. */
 export function talksLeft(db: Store, now: number) {
   const { n } = db.one(
