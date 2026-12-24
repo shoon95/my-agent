@@ -62,6 +62,8 @@ export function expoPushData(
     // question has to follow what the run does next.
     ...(message.messageId && message.kind === "completion" ? { messageId: message.messageId } : {}),
     ...(message.runId ? { runId: message.runId } : {}),
+    // An Android phone that polls for finished work holds its own alerts too, and drops them here.
+    ...(message.afterQuietHours ? { afterQuietHours: true } : {}),
     deliveryId,
     ...(spaceId ? { spaceId } : {}),
     ...(message.groupId ? { groupId: message.groupId } : {}),

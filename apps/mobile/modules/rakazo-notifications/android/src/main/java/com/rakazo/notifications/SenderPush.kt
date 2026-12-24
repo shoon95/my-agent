@@ -67,6 +67,7 @@ internal object SenderPush {
       PushDisposition.DROP -> true
       PushDisposition.POST ->
         runCatching {
+            if (data.optBoolean("afterQuietHours")) QuietNews(AndroidQuietPhone(context)).pushed()
             post(context, data, data.optString("notificationTitle"), data.optString("botId"), data.optString("threadId"), foreground)
           }
           .onFailure { Log.w("RakazoSenderPush", "Could not post push", it) }

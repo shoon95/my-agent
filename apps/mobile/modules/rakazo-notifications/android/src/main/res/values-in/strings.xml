@@ -16,4 +16,7 @@
   <string name="rakazo_attention_failed">%1$s mengalami masalah</string>
   <string name="rakazo_attention_takeover">%1$s membutuhkan Anda di layar</string>
   <string name="rakazo_attention_input">%1$s membutuhkan balasan Anda</string>
+
+  <string name="rakazo_quiet_over">Jam tenang sudah berakhir</string>
+  <string name="rakazo_quiet_chats">Obrolan dengan kabar baru: %1$d</string>
 </resources>

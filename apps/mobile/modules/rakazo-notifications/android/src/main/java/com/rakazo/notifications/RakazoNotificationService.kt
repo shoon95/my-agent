@@ -46,7 +46,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-private class ApiException(val status: Int) : IOException()
+internal class ApiException(val status: Int) : IOException()
+
+/** 로그아웃은 이 잠금 안에서 알림과 저장한 것을 지운다. 그 뒤에 앞 계정의 것을 다시 띄우지 않게 함께 쓴다. */
+internal val sessionLock = Any()
 private const val MAX_RPC_RESPONSE_BYTES = 16 * 1024 * 1024
 
 class RakazoNotificationService : Service() {
@@ -54,6 +57,7 @@ class RakazoNotificationService : Service() {
   private lateinit var manager: NotificationManager
   private var pollJob: Job? = null
   private val mail by lazy { PersonalMail(this) }
+  private val quietNews by lazy { QuietNews(AndroidQuietPhone(this)) }
   @Volatile private var showingMailStandby = false
   private val knownCompleted = mutableSetOf<String>()
   private val completions = PollCompletions(knownCompleted)
@@ -166,10 +170,11 @@ class RakazoNotificationService : Service() {
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
             HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
             if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
-              .filter { alertedAttention.add("${it.runId}:${it.status}") }
+              .filter { alertedAttention.add(it.notice) }
               .forEach { immediate += it to attentionCopy(copyContext, it) }
-            alertedAttention.retainAll(active.map { "${it.runId}:${it.status}" }.toSet())
-            immediate.forEach { (run, copy) -> post(run, copy) }
+            alertedAttention.retainAll(active.map { it.notice }.toSet())
+            quietNews.follow(page.quietHours)
+            immediate.forEach { (run, copy) -> post(run, copy, page.quietHours) }
           }
         ) {
           return
@@ -201,6 +206,7 @@ class RakazoNotificationService : Service() {
                         body = bodyText,
                         channel = if (run.trigger == "routine") Channels.SCHEDULED else Channels.MESSAGES,
                       ),
+                      page.quietHours,
                     )
                   }
                 }
@@ -279,8 +285,9 @@ class RakazoNotificationService : Service() {
       state.getBoolean(SEEN_RUNS_SEEDED, false)
     }
 
-  private fun post(run: RunRecord, copy: NotificationCopy) {
+  private fun post(run: RunRecord, copy: NotificationCopy, hours: QuietHours?) {
     if (!run.notificationsEnabled || isOpenThread(run)) return
+    if (quietNews.hold(run, hours)) return
     // A push can arrive alongside this status fallback. Only the server push can play sound.
     val notification = builder(copy.channel)
       .withoutSound()
@@ -291,6 +298,7 @@ class RakazoNotificationService : Service() {
       .setContentIntent(openApp(run))
       .addExtras(Bundle().apply {
         if (run.status == "completed") putString(EXTRA_RUN_ID, run.runId)
+        putString(EXTRA_NOTICE, run.notice)
         putString("rakazo.spaceId", run.spaceId)
         putString("rakazo.botId", run.botId)
         putString("rakazo.threadId", run.threadId)
@@ -445,16 +453,17 @@ class RakazoNotificationService : Service() {
     private const val RECENT_LIMIT = 20 // The API's page size (kept-in-step check).
     private const val EXTRA_RESET_TOKEN = "com.rakazo.notifications.RESET_TOKEN"
     private const val EXTRA_MUTED_BOT_ID = "com.rakazo.notifications.MUTED_BOT_ID"
-    private const val STATE_PREFERENCES = "com.rakazo.notification_state"
+    internal const val STATE_PREFERENCES = "com.rakazo.notification_state"
     private const val SEEN_RUNS = "seen_runs"
     private const val SEEN_RUNS_SEEDED = "seen_runs_seeded"
     private const val KNOWS_SIDE_CHATS = "knows_side_chats"
     private const val SEEN_RUNS_SPACE_ID = "seen_runs_space_id"
     internal const val EXTRA_RUN_ID = "rakazo.runId"
+    internal const val EXTRA_NOTICE = "rakazo.notice"
     private const val THREAD_NOTIFICATION_IDS = "thread_notification_ids"
-    private val sessionLock = Any()
     private val sessionGeneration = AtomicLong()
-    private var sessionEpoch = 0L
+    @Volatile internal var sessionEpoch = 0L
+      private set
     private var openBotId: String? = null
     private var openThreadId: String? = null
 
@@ -531,17 +540,6 @@ internal object Channels {
   const val MESSAGES = "rakazo_messages"
   const val SCHEDULED = "rakazo_scheduled"
   const val ATTENTION = "rakazo_attention"
-}
-
-private fun runs(
-  endpoint: String,
-  token: String,
-  spaceId: String,
-  headers: String,
-  filter: String,
-): RunPage {
-  val input = JSONObject().put("filter", filter).put("sideChats", true)
-  return runPage(rpc(endpoint, token, spaceId, headers, "runs/list", input), spaceId)
 }
 
 private fun isWorking(run: RunRecord): Boolean =

@@ -16,4 +16,7 @@
   <string name="rakazo_attention_failed">%1$s에 문제가 생겼어요</string>
   <string name="rakazo_attention_takeover">%1$s이(가) 화면에서 도움이 필요해요</string>
   <string name="rakazo_attention_input">%1$s이(가) 입력을 기다려요</string>
+
+  <string name="rakazo_quiet_over">방해 금지 시간이 끝났어요</string>
+  <string name="rakazo_quiet_chats">그동안 새 소식이 온 대화가 %1$d개 있어요.</string>
 </resources>
