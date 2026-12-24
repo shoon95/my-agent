@@ -1,6 +1,8 @@
+import { textHash } from "@rakazo/core";
 import Constants from "expo-constants";
 import type { Directory } from "expo-file-system";
 import { File, Paths } from "expo-file-system";
+import * as SecureStore from "expo-secure-store";
 import type { SharePayload } from "expo-sharing";
 import { clearSharedPayloads, getSharedPayloads } from "expo-sharing";
 import { Platform } from "react-native";
@@ -128,8 +130,40 @@ export function cancelIncomingShare() {
   if (dropped) releaseIncomingShareFiles(dropped.files);
 }
 
-/** Called only by native-intent, so reopening without a share cannot revive old native data. */
-export function receiveIncomingShare(isShare: boolean, initial: boolean) {
+const SENT_SHARE_KEY = "rakazo.sent_share";
+
+function shareHash(share: IncomingShare) {
+  return textHash(JSON.stringify([share.text, share.files.map((file) => file.uri)]));
+}
+
+/**
+ * Remembers the chat a share went straight to. Android starts an app it had ended with the share
+ * that first opened it, and sending that again would be a second message.
+ */
+export function noteShareSent(share: IncomingShare, bot: { id: string; spaceId: string }) {
+  if (Platform.OS !== "android") return;
+  try {
+    const chat = `/thread?botId=${bot.id}&spaceId=${bot.spaceId}`;
+    SecureStore.setItem(SENT_SHARE_KEY, JSON.stringify({ hash: shareHash(share), chat }));
+  } catch {
+    // The message is already queued; the share screen can only appear once more.
+  }
+}
+
+function sentShareChat(share: IncomingShare): string | undefined {
+  try {
+    const sent = JSON.parse(SecureStore.getItem(SENT_SHARE_KEY) ?? "null");
+    return sent?.hash === shareHash(share) ? sent.chat : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Called only by native-intent, so reopening without a share cannot revive old native data.
+ * Returns the chat to open instead when this launch only repeats a share already sent there.
+ */
+export function receiveIncomingShare(isShare: boolean, initial: boolean): string | undefined {
   if (!supported()) return;
   if (initial) sweepShareCopies();
   if (!isShare) {
@@ -161,6 +195,11 @@ export function receiveIncomingShare(isShare: boolean, initial: boolean) {
     arrivedAt: Date.now(),
     generation: ++generation,
   };
+  const sentTo = initial ? sentShareChat(share) : undefined;
+  if (sentTo) {
+    cancelIncomingShare();
+    return sentTo;
+  }
   const replaced = pending;
   publish(share.text || share.files.length ? share : null);
   if (replaced) releaseIncomingShareFiles(replaced.files);

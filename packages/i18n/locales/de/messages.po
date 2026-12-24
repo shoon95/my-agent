@@ -1601,6 +1601,10 @@ msgstr "Kommentar hinzufügen"
 msgid "Add a file or folder to watch"
 msgstr "Füge eine zu überwachende Datei oder einen Ordner hinzu"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "Nachricht hinzufügen (optional)"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16144,6 +16148,10 @@ msgstr "Antwort senden"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "Link zum Zurücksetzen senden"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "Direkt an {name} senden"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"

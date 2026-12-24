@@ -4,11 +4,14 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { useIsFocused, useNavigation, usePreventRemove } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { Image, Text, View } from "react-native";
+import { Alert, Image, Text, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ShareSendPanel } from "../components/composer/share-send-panel";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeSymbol } from "../components/native/native-symbol";
 import type { MobileBot } from "../lib/api/mobile-types";
+import { useMainBot } from "../lib/bots/main-bot";
 import {
   cancelIncomingShare,
   chooseIncomingShareThread,
@@ -19,6 +22,7 @@ import { sharePreview } from "../lib/composer/share-preview";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { recordMobileShareAction, reportMobileError } from "../lib/platform/monitoring";
+import { useShareSend } from "../lib/thread/send/share-send";
 import { sideChatKind } from "../lib/thread/side-chat-kind";
 import { HomeSession } from "./index";
 
@@ -39,6 +43,7 @@ export default function ShareRoute() {
   const [attempt, setAttempt] = useState<LeaveAttempt | null>(null);
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const { t } = useLingui();
   const allowRemoval = usePreventRemove(!attempt, ({ data, repeat }) => {
     const payload = data.action.payload;
@@ -78,6 +83,7 @@ export default function ShareRoute() {
   );
   const close = () => {
     if (leaving.current) return;
+    direct.stop();
     cancelIncomingShare();
     leave({
       action: "close",
@@ -92,9 +98,41 @@ export default function ShareRoute() {
   };
   const closeOnce = useEffectEvent(close);
 
+  /** Goes back to the bot's chat right underneath, or opens it in the picker's place. */
+  const showChat = (params: { botId: string; name: string; spaceId?: string }, sent: boolean) => {
+    const stack = navigation.getState();
+    if (!stack) return;
+    const previous = stack.routes[stack.index - 1];
+    const under = previous?.params;
+    // 임시 대화는 공유를 받지 않는다. 거기로 돌아가면 고른 것이 말없이 사라진다.
+    // 바로 보낸 글은 본 대화에 있어 어느 곁가지에서도 보이지 않는다.
+    const side = under && "sideThreadId" in under ? String(under.sideThreadId) : undefined;
+    const showsShare = !side || (!sent && sideChatKind(side) === "ordinary");
+    const sameBot = under && "botId" in under && under.botId === params.botId;
+    const action =
+      previous?.name === "thread" && sameBot && showsShare
+        ? StackActions.pop()
+        : StackActions.replace("thread", params);
+    navigation.dispatch({ ...action, target: stack.key });
+  };
+  const { me, spaces, main } = useMainBot();
+  const bySpace = spaces.data?.spaces;
+  const beside = Boolean(main) && width > height;
+  const direct = useShareSend({
+    limits: me,
+    onSent: ({ id, name, spaceId }) =>
+      leave({
+        action: "select",
+        navigate: () => showChat({ botId: id, name, spaceId }, true),
+      }),
+    onFailed: (reason) => Alert.alert(t`Failed to send message`, reason),
+  });
+  // A share being sent is already taken, but stays on screen until its chat opens.
+  const shown = direct.sending ?? share;
+
   useEffect(() => {
-    if (!share && focused) closeOnce();
-  }, [share, focused]);
+    if (!shown && focused) closeOnce();
+  }, [shown, focused]);
 
   const open = (bot: Pick<MobileBot, "id" | "name">) => {
     if (leaving.current) return;
@@ -103,27 +141,53 @@ export default function ShareRoute() {
     leave({
       action: "select",
       releaseChoice,
-      navigate: () => {
-        const stack = navigation.getState();
-        if (!stack) return;
-        const previous = stack.routes[stack.index - 1];
-        const params = previous?.params;
-        // 임시 대화는 공유를 받지 않는다. 거기로 돌아가면 고른 것이 말없이 사라진다.
-        const side = params && "sideThreadId" in params ? String(params.sideThreadId) : undefined;
-        const takesShare = !side || sideChatKind(side) === "ordinary";
-        const sameBot = params && "botId" in params && params.botId === bot.id;
-        const action =
-          previous?.name === "thread" && sameBot && takesShare
-            ? StackActions.pop()
-            : StackActions.replace("thread", { botId: bot.id, name: bot.name });
-        navigation.dispatch({ ...action, target: stack.key });
-      },
+      navigate: () => showChat({ botId: bot.id, name: bot.name }, false),
     });
   };
-  const preview = share ? sharePreview(share) : null;
+  const preview = shown ? sharePreview(shown, Boolean(main)) : null;
+  const ink = main ? tokens.foreground : tokens.mutedForeground;
+  const content = preview ? (
+    <View style={{ gap: 8 }}>
+      {preview.text ? (
+        <Text numberOfLines={main ? undefined : 2} style={{ fontSize: 15, color: ink }}>
+          {preview.text}
+        </Text>
+      ) : null}
+      {preview.images.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {preview.images.map((file, index) => (
+            <Image
+              key={`${file.uri}:${index}`}
+              source={{ uri: file.uri }}
+              style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: tokens.muted }}
+            />
+          ))}
+          {preview.extraImages ? (
+            <Text style={{ alignSelf: "center", color: tokens.mutedForeground }}>
+              +{preview.extraImages}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+      {preview.fileCount ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <NativeSymbol
+            ios="doc"
+            android="document-outline"
+            size={20}
+            color={tokens.mutedForeground}
+          />
+          <Text numberOfLines={main ? undefined : 1} style={{ flex: 1, fontSize: 15, color: ink }}>
+            {preview.fileName ?? t`${ph({ count: preview.fileCount })} files`}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  ) : null;
 
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior="padding"
       style={{
         flex: 1,
         backgroundColor: tokens.background,
@@ -159,48 +223,42 @@ export default function ShareRoute() {
           {t`Share to`}
         </Text>
       </View>
-      {preview ? (
-        <View style={[{ marginHorizontal: 20, paddingBottom: 12, gap: 8 }, sideInsets]}>
-          {preview.text ? (
-            <Text numberOfLines={2} style={{ fontSize: 15, color: tokens.mutedForeground }}>
-              {preview.text}
-            </Text>
-          ) : null}
-          {preview.images.length ? (
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {preview.images.map((file, index) => (
-                <Image
-                  key={`${file.uri}:${index}`}
-                  source={{ uri: file.uri }}
-                  style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: tokens.muted }}
-                />
-              ))}
-              {preview.extraImages ? (
-                <Text style={{ alignSelf: "center", color: tokens.mutedForeground }}>
-                  +{preview.extraImages}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          {preview.fileCount ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <NativeSymbol
-                ios="doc"
-                android="document-outline"
-                size={20}
-                color={tokens.mutedForeground}
-              />
-              <Text
-                numberOfLines={1}
-                style={{ flex: 1, fontSize: 15, color: tokens.mutedForeground }}
+      {/* The chat list keeps its room: below the panel, or beside it on a wide window. */}
+      <View style={{ flex: 1, flexDirection: beside ? "row" : "column" }}>
+        {preview ? (
+          <View
+            style={[
+              main
+                ? beside
+                  ? { flex: 1, marginHorizontal: 16 }
+                  : { flexShrink: 1, maxHeight: height * 0.7, marginHorizontal: 16 }
+                : { marginHorizontal: 20 },
+              { paddingBottom: 12 },
+              sideInsets,
+            ]}
+          >
+            {main ? (
+              <ShareSendPanel
+                bot={main}
+                spaceName={
+                  bySpace && bySpace.length > 1
+                    ? bySpace.find((space) => space.id === main.spaceId)?.name
+                    : undefined
+                }
+                sending={direct.sending !== null}
+                onSend={(note) => {
+                  if (!leaving.current) void direct.send(main, note);
+                }}
               >
-                {preview.fileName ?? t`${ph({ count: preview.fileCount })} files`}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      <HomeSession onShareSelect={open} />
-    </View>
+                {content}
+              </ShareSendPanel>
+            ) : (
+              content
+            )}
+          </View>
+        ) : null}
+        <HomeSession onShareSelect={open} />
+      </View>
+    </KeyboardAvoidingView>
   );
 }

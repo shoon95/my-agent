@@ -30,6 +30,12 @@ const state = vi.hoisted(() => {
     prevented: new Set<string>() as ReadonlySet<string>,
     listener: undefined as undefined | ((event: { data: { action: NavigationAction } }) => void),
     reportBlocked: undefined as undefined | ((action: NavigationAction) => void),
+    main: undefined as undefined | { id: string; name: string; spaceId: string },
+    alert: vi.fn(),
+    sending: null as unknown,
+    send: vi.fn(),
+    stop: vi.fn(),
+    direct: {} as Parameters<typeof useShareSend>[0],
   };
 });
 const stackRouter = StackRouter({ initialRouteName: "index" });
@@ -121,6 +127,26 @@ vi.mock("../composer/incoming-share", () => ({
   cancelIncomingShare: state.cancel,
   chooseIncomingShareThread: state.choose,
 }));
+vi.mock("../bots/main-bot", () => ({ useMainBot: () => ({ main: state.main, spaces: {} }) }));
+vi.mock("../thread/send/share-send", () => ({
+  useShareSend: (direct: typeof state.direct) => {
+    state.direct = direct;
+    return { sending: state.sending, send: state.send, stop: state.stop };
+  },
+}));
+vi.mock("../../components/composer/share-send-panel", () => ({
+  ShareSendPanel: (panel: { onSend: (note: string) => void; children: ReactNode }) =>
+    createElement(
+      "section",
+      null,
+      panel.children,
+      createElement("button", { type: "button", onClick: () => panel.onSend("Read this") }, "Send"),
+    ),
+}));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardAvoidingView: ({ children }: { children: ReactNode }) =>
+    createElement("div", null, children),
+}));
 vi.mock("../native/native", () => ({ useMobileTokens: () => ({}) }));
 vi.mock("../platform/monitoring", () => ({
   recordMobileShareAction: state.breadcrumb,
@@ -128,9 +154,12 @@ vi.mock("../platform/monitoring", () => ({
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 vi.mock("react-native", () => ({
+  Alert: { alert: state.alert },
   Platform: { OS: "ios" },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
-  Text: ({ children }: { children: ReactNode }) => createElement("span", null, children),
+  Text: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) =>
+    createElement("span", { "data-lines": numberOfLines }, children),
   Image: () => null,
 }));
 vi.mock("../../components/native/glass-icon-button", () => ({
@@ -153,6 +182,7 @@ vi.mock("../../app/index", () => ({
 
 import ShareRoute from "../../app/share";
 import { pairedSessionStack, pairingBlockedByEditor } from "../auth/auth-routing";
+import type { useShareSend } from "../thread/send/share-send";
 import { noteSideChat } from "../thread/side-chat-kind";
 
 const container = document.createElement("div");
@@ -175,6 +205,8 @@ afterEach(async () => {
   state.pending = { text: "https://example.com", files: [], arrivedAt: 0, generation: 1 };
   state.protect.clear();
   state.dropNextAction = false;
+  state.main = undefined;
+  state.sending = null;
   vi.useRealTimers();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -333,5 +365,67 @@ describe("share route", () => {
     });
     expect(state.choose).toHaveBeenCalledOnce();
     expect(state.cancel).not.toHaveBeenCalled();
+  });
+});
+
+describe("sending straight to the main bot", () => {
+  const main = { id: "chief", name: "Chief", spaceId: "space-b" };
+  const lines = () => container.querySelector("[data-lines]")?.getAttribute("data-lines");
+  const panel = () => container.querySelector("section");
+  it("offers it only with a main bot, and then shows the whole text", async () => {
+    await render();
+    expect(panel()).toBeNull();
+    expect(lines()).toBe("2");
+    await act(async () => root.unmount());
+    state.main = main;
+    await render();
+    expect(panel()?.textContent).toContain("https://example.com");
+    expect(lines()).toBeUndefined();
+    await act(async () => panel()?.querySelector("button")?.click());
+    expect(state.send).toHaveBeenCalledExactlyOnceWith(main, "Read this");
+    expect(routeNames()).toEqual(["index", "share"]);
+  });
+  it("stays open while the taken share is sent, then opens the chat in the bot's Space", async () => {
+    state.main = main;
+    state.sending = state.pending;
+    state.pending = null;
+    await render();
+    expect(routeNames()).toEqual(["index", "share"]);
+    expect(panel()?.textContent).toContain("https://example.com");
+    await act(async () => state.direct.onSent(main));
+    expect(routeNames()).toEqual(["index", "thread"]);
+    expect(stack.routes[1]?.params).toEqual({ botId: "chief", name: "Chief", spaceId: "space-b" });
+  });
+  it.each([
+    ["goes back to the bot's chat", {}, ["index", "thread"]],
+    [
+      "opens the main chat over a side chat",
+      { sideThreadId: "side-1" },
+      ["index", "thread", "thread"],
+    ],
+    ["opens the chat over another bot's", { botId: "other" }, ["index", "thread", "thread"]],
+  ])("%s right underneath", async (_, params, names) => {
+    noteSideChat({ id: "side-1", temporaryUntil: null });
+    shareOnStack("index", "thread");
+    stack.routes[1] = { name: "thread", key: "thread", params: { botId: "chief", ...params } };
+    await render();
+    await act(async () => state.direct.onSent(main));
+    expect(routeNames()).toEqual(names);
+  });
+  it("says why a share did not go and keeps the picker open", async () => {
+    await render();
+    await act(async () => state.direct.onFailed("a.png (could not read)"));
+    expect(state.alert).toHaveBeenCalledWith("Failed to send message", "a.png (could not read)");
+    expect(routeNames()).toEqual(["index", "share"]);
+  });
+  it("stops the send when the picker closes, and starts none while it leaves", async () => {
+    state.main = main;
+    await render();
+    await act(async () => {
+      click(0);
+      panel()?.querySelector("button")?.click();
+    });
+    expect(state.stop).toHaveBeenCalledOnce();
+    expect(state.send).not.toHaveBeenCalled();
   });
 });

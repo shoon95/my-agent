@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+
+import { THREAD_MESSAGE_TEXT_MAX_LENGTH } from "@rakazo/contracts";
+import { deferred, flush } from "@rakazo/core/test-async";
+import { act } from "react";
+import type { Root } from "react-dom/client";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { files } from "../../composer/composer-disk.test-support";
+import type { IncomingShare } from "../../composer/incoming-share";
+import { releaseIncomingShareFiles } from "../../composer/incoming-share";
+import { readSharedFiles } from "../../composer/pick-attachments";
+import type { useShareSend } from "./share-send";
+import { prepareUnsentSends } from "./unsent-sends";
+
+const inbox = vi.hoisted(() => ({ pending: null as object | null, chosen: "" }));
+vi.mock("../../composer/incoming-share", () => ({
+  chooseIncomingShareThread: (threadKey: string) => {
+    inbox.chosen = threadKey;
+  },
+  takeIncomingShare: (threadKey: string) => {
+    const share = inbox.chosen === threadKey ? inbox.pending : null;
+    inbox.pending = null;
+    return share;
+  },
+  hasIncomingShare: () => inbox.pending !== null,
+  retryIncomingShare: (share: object) => {
+    inbox.pending ??= share;
+  },
+  releaseIncomingShareFiles: vi.fn(),
+  noteShareSent: vi.fn(),
+}));
+vi.mock("../../composer/pick-attachments", () => ({ readSharedFiles: vi.fn() }));
+vi.mock("../../i18n/i18n", () => ({ dateLocaleForUi: () => "en" }));
+vi.mock("./thread-attachments", () => ({
+  formatAttachmentSkip: (file: { name: string; reason: string }) => `${file.name} (${file.reason})`,
+}));
+vi.mock("./unsent-sends", () => ({ prepareUnsentSends: vi.fn() }));
+
+const bot = { id: "bot-b", name: "Chief", spaceId: "space-b" };
+const link = "https://example.com/article";
+const share = (text: string, names: string[] = []): IncomingShare => ({
+  text,
+  files: names.map((name) => ({ uri: `content://media/${name}`, name, mimeType: null })),
+  arrivedAt: 0,
+  generation: 1,
+});
+const request = vi.fn();
+const upload = vi.fn();
+const onSent = vi.fn();
+const onFailed = vi.fn();
+const read = (attachments: object[], skipped: object[] = []) =>
+  vi.mocked(readSharedFiles).mockResolvedValueOnce({ attachments, skipped } as never);
+
+/** The app from its start: the saved queue is all that an earlier run leaves. */
+async function launch() {
+  vi.resetModules();
+  const sends = await import("./thread-feedback");
+  const { outboxDisk } = await import("./outbox-disk");
+  sends.configureUnsentSends({
+    request,
+    upload,
+    scope: () => scope,
+    serverReachable: () => true,
+    passwordChanging: () => false,
+    errorText: String,
+    notDelivered: vi.fn(),
+    disk: outboxDisk,
+  });
+  sends.restoreUnsentSends();
+  return sends;
+}
+const scope = {
+  apiBase: "https://api.example.test",
+  userId: "user-a",
+  cacheSession: "session-a",
+  spaceId: "space-a",
+};
+let root: Root;
+let screen: ReturnType<typeof useShareSend>;
+let sends: Awaited<ReturnType<typeof launch>>;
+
+beforeEach(async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.resetAllMocks();
+  files.clear();
+  request.mockResolvedValue({ seq: 1, runId: "run", taskId: "task" });
+  upload.mockResolvedValue({ id: "artifact" });
+  sends = await launch();
+  const { useShareSend: useSend } = await import("./share-send");
+  function Screen() {
+    screen = useSend({ limits: { maxAttachmentsPerMessage: 2 }, onSent, onFailed });
+    return null;
+  }
+  root = createRoot(document.createElement("div"));
+  act(() => root.render(<Screen />));
+});
+afterEach(() => {
+  act(() => root.unmount());
+  sends.clearUnsentSends();
+});
+
+const press = (note = "") => act(() => screen.send(bot, note));
+
+it("sends a double press once, to the bot's own Space, with the shared words marked", async () => {
+  inbox.pending = share(link);
+  read([]);
+  await act(() => Promise.all([screen.send(bot, " Read "), screen.send(bot, "")]));
+  await act(flush);
+  expect(request.mock.calls).toEqual([
+    [
+      "threads/send",
+      expect.objectContaining({ botId: "bot-b", text: `Read\n\n${link}`, sharedFrom: 6 }),
+      undefined,
+      "space-b",
+    ],
+  ]);
+  expect(onSent).toHaveBeenCalledExactlyOnceWith(bot);
+  expect(onFailed).not.toHaveBeenCalled();
+  // The share stays on screen, busy, until the chat replaces it.
+  expect(screen.sending?.text).toBe(link);
+});
+
+it("sends files without a note, in one message", async () => {
+  const shared = share("", ["a.png", "b.pdf"]);
+  inbox.pending = shared;
+  const picked = shared.files.map(({ name }) => ({ id: name, name, uri: `cache/${name}` }));
+  read(picked);
+  await press();
+  await act(flush);
+  expect(readSharedFiles).toHaveBeenCalledWith(shared.files, 0, expect.any(Number), 2);
+  expect(upload.mock.calls.map(([, file, , space]) => [file.name, space])).toEqual([
+    ["a.png", "space-b"],
+    ["b.pdf", "space-b"],
+  ]);
+  expect(request).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0]![1]).toMatchObject({ artifactIds: ["artifact", "artifact"] });
+  expect(request.mock.calls[0]![1].text).toBeUndefined();
+  expect(releaseIncomingShareFiles).toHaveBeenCalledWith(shared.files);
+});
+
+it("sends the same message again when the app ended before the server answered", async () => {
+  inbox.pending = share(link);
+  read([]);
+  request.mockReturnValueOnce(new Promise(() => {}));
+  await press("Read");
+  expect(onSent).toHaveBeenCalledOnce();
+  const first = request.mock.calls[0]!;
+
+  const next = await launch();
+  await next.sendWaitingMessages();
+  expect(request.mock.calls).toEqual([first, first]);
+  expect(first[1].clientNonce).toMatch(/\S/);
+  // Accepted now, so a third start has nothing to send.
+  await (await launch()).sendWaitingMessages();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  [
+    "a file cannot be read",
+    "",
+    [{ name: "b.png", reason: "could not read" }],
+    "b.png (could not read)",
+  ],
+  [
+    "the text is too long",
+    "x".repeat(THREAD_MESSAGE_TEXT_MAX_LENGTH + 1),
+    [],
+    "Messages can be up to 100,000 characters.",
+  ],
+])("sends nothing and says why when %s", async (_, text, skipped, reason) => {
+  const shared = share(text, ["a.png", "b.png"]);
+  inbox.pending = shared;
+  read([{ id: "a", name: "a.png", uri: "cache/a.png" }], skipped);
+  await press("Read");
+  expect(onFailed).toHaveBeenCalledExactlyOnceWith(reason);
+  expect(request).not.toHaveBeenCalled();
+  expect(sends.hasUnsentSends()).toBe(false);
+  expect(onSent).not.toHaveBeenCalled();
+  // Back on the screen with its files, for another try or another bot.
+  expect(inbox.pending).toBe(shared);
+  expect(screen.sending).toBeNull();
+  expect(releaseIncomingShareFiles).not.toHaveBeenCalled();
+});
+
+it("says why when the outbox is not ready", async () => {
+  inbox.pending = share(link);
+  vi.mocked(prepareUnsentSends).mockRejectedValueOnce(new Error("Sign in again"));
+  await press();
+  expect(onFailed).toHaveBeenCalledExactlyOnceWith("Sign in again");
+  expect(inbox.pending).not.toBeNull();
+});
+
+it("drops a share that was closed while its files were read", async () => {
+  inbox.pending = share("", ["a.png"]);
+  const files = deferred<never>();
+  vi.mocked(readSharedFiles).mockReturnValueOnce(files.promise);
+  let sending: Promise<void>;
+  act(() => {
+    sending = screen.send(bot, "");
+  });
+  expect(screen.sending).not.toBeNull();
+  screen.stop();
+  files.resolve({ attachments: [], skipped: [] } as never);
+  await act(() => sending);
+  expect(request).not.toHaveBeenCalled();
+  expect(onSent).not.toHaveBeenCalled();
+  expect(onFailed).not.toHaveBeenCalled();
+});
+
+it("stays for a newer share that arrived while this one was sent", async () => {
+  inbox.pending = share(link);
+  vi.mocked(readSharedFiles).mockImplementationOnce(async () => {
+    inbox.pending = share("newer");
+    return { attachments: [], skipped: [], failedFiles: [], sources: [] };
+  });
+  await press();
+  expect(request).toHaveBeenCalledOnce();
+  expect(onSent).not.toHaveBeenCalled();
+  expect(screen.sending).toBeNull();
+  expect(inbox.pending).toMatchObject({ text: "newer" });
+});

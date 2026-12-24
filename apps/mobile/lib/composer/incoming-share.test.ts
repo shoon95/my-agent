@@ -1,3 +1,4 @@
+import { getItem, setItem } from "expo-secure-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -84,6 +85,7 @@ const {
   takeIncomingShare,
   cancelIncomingShare,
   hasIncomingShare,
+  noteShareSent,
   copyIncomingShareFile,
   releaseIncomingShareFiles,
   retryIncomingShare,
@@ -181,6 +183,38 @@ describe("incoming share", () => {
     receive();
     expect(take()).toBeNull();
     expect(state.clear).not.toHaveBeenCalled();
+  });
+  it("opens the chat a share was sent to when a restart repeats that share", () => {
+    const photo = { value: "content://media/1.png", shareType: "image" };
+    const restart = (...payloads: typeof state.payloads) => {
+      state.payloads = payloads;
+      return receiveIncomingShare(true, true);
+    };
+    expect(restart(photo)).toBeUndefined();
+    chooseIncomingShareThread("bot");
+    noteShareSent(take()!, { id: "bot", spaceId: "space" });
+    expect(restart(photo)).toBe("/thread?botId=bot&spaceId=space");
+    expect(hasIncomingShare()).toBe(false);
+    expect(state.payloads).toEqual([]);
+    // Anything else, and the same file shared while the app runs, is a new share.
+    expect(restart(photo, { value: "Look", shareType: "text" })).toBeUndefined();
+    expect(hasIncomingShare()).toBe(true);
+    state.payloads = [photo];
+    expect(receiveIncomingShare(true, false)).toBeUndefined();
+    expect(hasIncomingShare()).toBe(true);
+  });
+  it("takes a share as new when the sent one cannot be read or saved", () => {
+    receive();
+    vi.mocked(setItem).mockImplementationOnce(() => {
+      throw new Error("Keystore unavailable");
+    });
+    noteShareSent(take()!, { id: "bot", spaceId: "space" });
+    vi.mocked(getItem).mockImplementationOnce(() => {
+      throw new Error("Keystore unavailable");
+    });
+    state.payloads = [{ value: "https://example.com/a", shareType: "url" }];
+    expect(receiveIncomingShare(true, true)).toBeUndefined();
+    expect(hasIncomingShare()).toBe(true);
   });
   it("retries failures without replacing a newer share", () => {
     receive();
