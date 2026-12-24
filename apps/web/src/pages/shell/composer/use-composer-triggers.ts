@@ -18,6 +18,7 @@ import {
 } from "@rakazo/core";
 import type { RefObject } from "react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { subscribeReturnedSkills, takeReturnedSkills } from "../../../lib/composer/composer-draft";
 import { slashActionLabel } from "./composer-mentions";
 
 type Composition = { text: string; bindings: ComposerMentionBinding[] };
@@ -27,6 +28,7 @@ type Composition = { text: string; bindings: ComposerMentionBinding[] };
  * actions, and the skills slash picks attach to the message.
  */
 export function useComposerTriggers({
+  draftKey,
   draft,
   mentionBindings,
   selectedMentions,
@@ -40,6 +42,7 @@ export function useComposerTriggers({
   onSlashAction,
   hiddenSlashActions,
 }: {
+  draftKey: string;
   draft: string;
   mentionBindings: ComposerMentionBinding[];
   selectedMentions: ComposerMention[];
@@ -134,6 +137,21 @@ export function useComposerTriggers({
     if (removeSlashQuery()) onSlashAction?.(action);
   }
 
+  /** Puts a failed send's skills back in front of the ones picked since. */
+  function returnSkills(failed: AgentSkillCatalogEntry[]) {
+    setSelectedSkills((newer) => [
+      ...failed,
+      ...newer.filter(({ id }) => !failed.some((skill) => skill.id === id)),
+    ]);
+  }
+
+  // Those of a send that failed after its chat was left wait for the chat to be shown again.
+  useEffect(() => {
+    const take = () => returnSkills(takeReturnedSkills(draftKey));
+    take();
+    return subscribeReturnedSkills(draftKey, take);
+  }, [draftKey]);
+
   /** Removes one skill, or the last one picked when none is named. */
   function removeSkill(skill = selectedSkills.at(-1)) {
     markEdited();
@@ -215,6 +233,7 @@ export function useComposerTriggers({
     insertSkill,
     runSlashAction,
     removeSkill,
+    returnSkills,
     mentionListboxId,
     slashListboxId,
     mentionOptions,

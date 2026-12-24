@@ -278,8 +278,8 @@ describe("group restore with archived bots", () => {
       }),
     );
     expect(tx.bot.update.mock.calls).toEqual([
-      [{ where: { id: "bot-a" }, data: { archivedAt: null } }],
-      [{ where: { id: "bot-b" }, data: { archivedAt: null } }],
+      [{ where: { id: "bot-a" }, data: { archivedAt: null, restoredAt: expect.any(Date) } }],
+      [{ where: { id: "bot-b" }, data: { archivedAt: null, restoredAt: expect.any(Date) } }],
     ]);
     expect(tx.chatGroup.update).toHaveBeenCalledWith({
       where: { id: "group-1" },

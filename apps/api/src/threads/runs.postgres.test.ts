@@ -1,3 +1,4 @@
+import type { JobPublisher } from "@rakazo/adapter-kit";
 import type { Actor } from "@rakazo/contracts";
 import {
   createDb,
@@ -8,6 +9,7 @@ import {
   runAsTenant,
 } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
+import { restoreBotAndRoutines } from "../routines/routine-resume.js";
 import { listSpaceRuns } from "./runs.js";
 import { resolveThreadTarget } from "./thread-target.js";
 
@@ -142,6 +144,24 @@ describe.skipIf(!enabled)("run activity (PostgreSQL)", () => {
         const everyChat = await listSpaceRuns(prisma, actor, { filter: "recent", sideChats: true });
         expect(everyChat.filter((run) => run.sideThreadId)).toHaveLength(20);
         expect(everyChat.filter((run) => !run.sideThreadId)).toHaveLength(20);
+
+        // 보관하면 목록에서 빠져 폰이 지난 답을 잊는다. 되살린 뒤에는 새로 끝난 답만 알린다.
+        const { runId, ...chat } = await saveRun(70);
+        const bot = { where: { id: chat.botId } };
+        const only = { filter: "recent" as const, chats: { bots: [chat.botId], groups: [] } };
+        const alerts = async () =>
+          (await listSpaceRuns(prisma, actor, only)).map((r) => [r.runId, r.notificationsEnabled]);
+        expect(await alerts()).toEqual([[runId, false]]);
+        await prisma.bot.update({ ...bot, data: { notifyOnFinish: true } });
+        expect(await alerts()).toEqual([[runId, true]]);
+        const archived = await prisma.bot.update({ ...bot, data: { archivedAt: new Date() } });
+        expect(await alerts()).toEqual([]);
+        const jobs = { enqueueIn: async () => {} } as unknown as JobPublisher;
+        await restoreBotAndRoutines({ prisma, jobs }, actor, { ...archived, computer: null });
+        expect(await alerts()).toEqual([[runId, false]]);
+        const fresh = await saveIn({ spaceId, userId, ...chat }, 71);
+        await prisma.run.update({ where: { id: fresh.id }, data: { completedAt: new Date() } });
+        expect(await alerts()).toEqual([[fresh.id, true]]);
       });
     } finally {
       await runAsSystem("clean test fixture", async () => {

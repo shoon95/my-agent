@@ -804,6 +804,25 @@ describe("열어 둔 임시 대화가 끝나면", () => {
     expect(container.textContent).toContain("Which doctor?");
   });
 
+  it("보내는 중에 다음 글을 쓰다 끝나면, 그사이 판을 다시 열었어도 늦게 돌아온 앞 글까지 돌려준다", async () => {
+    const sent = deferred<object>();
+    send.mockReturnValueOnce(sent.promise);
+    await temporary("side-40");
+    type("Which doctor?");
+    await enter();
+    type("Or nurse?");
+    close();
+    await temporary("side-40");
+    home.alive.delete("side-40");
+    await changed();
+    expect(container.textContent).not.toContain("Which doctor?");
+    await act(async () => {
+      sent.reject(gone);
+      await flush();
+    });
+    expect(container.textContent).toContain("Which doctor?\n\nOr nurse?");
+  });
+
   it.each([
     ["받았다고 답하면 그 글을 내린다", true, false],
     ["받았다고 답하면, 그사이 판을 다시 열었어도 그 글을 내린다", true, true],

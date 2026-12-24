@@ -1534,6 +1534,8 @@ model Bot {
   sectionId         String?
   section           BotSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   archivedAt        DateTime?
+  /// When it last left the archive. Phones are not alerted again about replies older than this.
+  restoredAt        DateTime?
   parentBotId       String?
   spawnKey          String?
   memoryScope       String?
