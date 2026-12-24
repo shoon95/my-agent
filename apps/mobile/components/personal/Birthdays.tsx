@@ -13,7 +13,7 @@ export function Birthdays() {
   const read = accountQuery("personal-today", () =>
     requestPersonal<BirthdayDay>(generation, "today"),
   );
-  const { data } = useScreenQuery(read);
+  const { data, isError } = useScreenQuery(read);
   const save = useSave({
     target: ACCOUNT_SETTINGS,
     save: (on: boolean) => switchBirthdays(generation, on),
@@ -26,6 +26,7 @@ export function Birthdays() {
   let detail = "폰 연락처에 적힌 생일을 미리 알려 드려요.";
   if (birthdays) detail = `${birthdays.count}명의 생일을 알고 있어요.`;
   if (birthdays?.count === 0) detail = "연락처에 적힌 생일이 없어요.";
+  if (isError) detail = "지금 상태를 확인하지 못했어요. 이 화면을 다시 열어 주세요.";
   if (save.error)
     detail =
       save.error instanceof ActionError

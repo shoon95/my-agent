@@ -189,6 +189,10 @@ it("켜다 답을 잃어도 다른 폰의 생일을 지우지 않고, 다시 열
   expect(text()).toContain(
     "끔 바뀌었는지 확인하지 못했어요. 이 화면을 다시 열면 지금 상태가 보여요.",
   );
+  // 아직 서버에 닿지 않으면 전에 본 상태를 지금 상태처럼 보이지 않는다.
+  vi.mocked(requestPersonal).mockRejectedValueOnce(Error("offline"));
+  await show();
+  expect(text()).toContain("끔 지금 상태를 확인하지 못했어요. 이 화면을 다시 열어 주세요.");
   await show();
   expect(text()).toContain("켬 1명의 생일을 알고 있어요.");
   const { id } = server.birthdays!;
