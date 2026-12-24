@@ -7,7 +7,7 @@ import {
   TransientModelError,
 } from "@rakazo/adapter-kit";
 import { MODEL_REQUIRED_CONTEXT_ERROR, modelFallbackFailure } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
+import { deferred, flush } from "@rakazo/core/test-async";
 import type * as DbModule from "@rakazo/db";
 import { countUnreadInboxChats } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
@@ -846,11 +846,21 @@ describe("running a routine retry", () => {
 
   it("pushes to the phone while the alert to open apps hangs", async () => {
     const { executor, send, publishChatAlert } = retryHarness({ active: false });
-    publishChatAlert.mockReturnValueOnce(deferred<undefined>().promise);
+    const alert = deferred<undefined>();
+    publishChatAlert.mockReturnValueOnce(alert.promise);
+    send.mockRejectedValueOnce(new Error("temporarily unavailable"));
 
+    await expect(executor.retryRoutineRun("run-1")).rejects.toThrow();
     await executor.retryRoutineRun("run-1");
+    expect(send).toHaveBeenCalledTimes(2);
+    // The push tried again leaves the apps to the alert under way.
+    expect(publishChatAlert).toHaveBeenCalledOnce();
 
-    expect(send).toHaveBeenCalledOnce();
+    // Its late end leaves nothing behind that would keep the apps from hearing of the run again.
+    alert.resolve(undefined);
+    await flush();
+    await executor.retryRoutineRun("run-1");
+    expect(publishChatAlert).toHaveBeenCalledTimes(2);
   });
 
   it("tells open apps again when neither they nor the phone could be told", async () => {

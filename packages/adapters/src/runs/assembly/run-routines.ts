@@ -118,7 +118,7 @@ export async function scheduleRoutineRetry(
   }
 }
 
-/** Failed runs that open apps heard of while the push still fails and is tried again. */
+/** Failed runs that open apps heard of, or are hearing of, while their push is tried again. */
 const toldApps = new Set<string>();
 
 async function notifyFailedRoutineRun(
@@ -142,7 +142,10 @@ async function notifyFailedRoutineRun(
     {
       retryOnFailure: true,
       pushOnly: toldApps.has(failed.id),
-      appsTold: () => toldApps.add(failed.id),
+      tellingApps: (told) => {
+        toldApps.add(failed.id);
+        void told.then((heard) => heard || toldApps.delete(failed.id));
+      },
     },
   );
   toldApps.delete(failed.id);

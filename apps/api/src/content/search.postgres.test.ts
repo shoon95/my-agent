@@ -7,13 +7,11 @@ import * as z from "zod";
 import { querySpaceSearch } from "./search.js";
 
 const databaseUrl = process.env.DATABASE_URL;
-const ANY_TEXT = "any text";
-/** The set values of each field of a JSON schema, with `ANY_TEXT` for one that takes others too. */
+/** Each field of a JSON schema that has set values, with them. */
 function setValues(node: unknown, field = "", found: Record<string, Set<string>> = {}) {
   if (typeof node !== "object" || node === null) return found;
   const { const: one, enum: many, properties, ...rest } = node as Record<string, unknown>;
-  const values = many ?? (one === undefined ? rest.type === "string" && ANY_TEXT : one);
-  for (const value of [values].flat())
+  for (const value of [one, many].flat())
     if (typeof value === "string") found[field] = (found[field] ?? new Set()).add(value);
   for (const [name, item] of Object.entries(properties ?? {})) setValues(item, name, found);
   for (const item of Object.values(rest)) setValues(item, field, found);
@@ -164,10 +162,8 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
 
   it("does not find a message by any value that its format sets", () =>
     system(async () => {
-      // Every value of every field that has only set ones, but the words are only "walrus".
-      const parts = Object.entries(setValues(z.toJSONSchema(MessageBlock, { io: "input" }))).filter(
-        ([, values]) => !values.has(ANY_TEXT),
-      );
+      // Every set value of every field a message can have, but its words are only "walrus".
+      const parts = Object.entries(setValues(z.toJSONSchema(MessageBlock, { io: "input" })));
       const blocks = parts.flatMap(([field, values]) =>
         [...values].map((value) => ({ kind: "text", text: "walrus", part: { [field]: value } })),
       );

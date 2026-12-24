@@ -38,26 +38,33 @@ const NOT_DELIVERY = Prisma.sql`NOT (m.blocks @> ${JSON.stringify([{ kind: "deli
 
 /** Fields of a stored message that hold no words. */
 const CODE_FIELD = "^(id|.+Id|mimeType)$";
+const codeField = new RegExp(CODE_FIELD);
 /**
- * Fields with only a few set values, such as `detailFormat: "text"`: what a part is or how it
- * stands. `outcome` is not one, as the outcome of a call is in words.
+ * Fields with a few set values, such as `detailFormat: "text"`: what a part is or how it stands.
+ * Only such a value is left out, as a tool's argument of that name or a call's outcome has words.
  */
-const CHOICE_FIELD =
-  "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|purpose|reportKind|role|status|thinkingLevel|type)$";
-/** The arguments of a tool can have a field of that name too, with words in it. */
-const CHOICE = "^[A-Za-z_-]+$";
-const [codeField, choiceField, choice] = [CODE_FIELD, CHOICE_FIELD, CHOICE].map(
-  (pattern) => new RegExp(pattern),
-) as [RegExp, RegExp, RegExp];
+const CHOICES = [
+  [
+    "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|purpose|reportKind|role|status|thinkingLevel|transport|type)$",
+    "^[A-Za-z_-]+$",
+  ],
+  ["^outcome$", "^(created|cancelled)$"],
+] as const;
+const choices = CHOICES.map(([field, value]) => [new RegExp(field), new RegExp(value)] as const);
 /** The same rule for Postgres. */
-const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "${CODE_FIELD}") && !(@.key like_regex "${CHOICE_FIELD}" && @.value.type() == "string" && @.value like_regex "${CHOICE}")).value[*] ? (@.type() == "string")`;
+const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "${CODE_FIELD}")${CHOICES.map(
+  ([field, value]) =>
+    ` && !(@.key like_regex "${field}" && @.value.type() == "string" && @.value like_regex "${value}")`,
+).join("")}).value[*] ? (@.type() == "string")`;
 
 function storedWords(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) return value.flatMap(storedWords);
   if (!isRecord(value)) return [];
   return Object.entries(value).flatMap(([field, item]) => {
-    const chosen = choiceField.test(field) && typeof item === "string" && choice.test(item);
+    const chosen =
+      typeof item === "string" &&
+      choices.some(([name, choice]) => name.test(field) && choice.test(item));
     return chosen || codeField.test(field) ? [] : storedWords(item);
   });
 }
