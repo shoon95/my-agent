@@ -50,6 +50,7 @@ vi.mock("./GoogleConnections", () => ({ GoogleConnections: () => null }));
 vi.mock("./ConnectionVault", () => ({ ConnectionVault: () => null }));
 vi.mock("./PeopleConnections", () => ({ PeopleConnections: () => null, phone: () => null }));
 vi.mock("./PersonMatches", () => ({ TodayMatches: () => null }));
+vi.mock("./RecurringPayments", () => ({ RecurringPayments: () => null }));
 vi.mock("./Workspace", () => ({ Workspace: box("section") }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../native/native-action-button", () => ({
