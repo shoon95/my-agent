@@ -65,7 +65,7 @@ import { asksRoutineEvents } from "../../routines/routine-triggers.js";
 import { resolveCompletedSecretLeftover } from "../../secrets/run-secret.js";
 import { scheduleRunSecretsExpiry } from "../../secrets/run-secrets-expiry.js";
 import { RAKAZO_DOCS_URLS } from "../../tools/builtin-skills.prompt.js";
-import { watchFromTool } from "../../tools/schedule-tools.js";
+import { userTimeZone, watchFromTool } from "../../tools/schedule-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
   isRunTainted,
@@ -945,6 +945,8 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
         ctx.secrets,
         {
           ...card,
+          timeZone:
+            name === "schedule_create" ? await userTimeZone(deps.prisma, run.userId) : undefined,
           // 임시 대화의 "항상 허용"은 사이트 이름을 규칙으로 대화보다 오래 남긴다.
           onceOnly:
             card.onceOnly ||

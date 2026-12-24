@@ -232,6 +232,12 @@ msgstr "{0} (понад {1})"
 msgid "{0} / {1} claimed"
 msgstr "Використано: {0} / {1}"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "Відповісти «{0}» на запит на з'єднання від «{1}»?"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15059,6 +15065,11 @@ msgstr "Замінити вміст {0} на «{1}»?"
 msgid "Replace the default model?"
 msgstr "Замінити модель за замовчуванням?"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "Замінити інструкції бота «{0}» текстом нижче?"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16247,6 +16258,12 @@ msgstr "Надішліть повідомлення, перш ніж почат�
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "Надіслати новий код"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "Надіслати запит на «{0}» із секретом «{1}»?"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19695,6 +19712,12 @@ msgstr "Використати кредити Rakazo"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "Використати типове для простору"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "Скористатися платним сервісом «{0}» не дорожче ніж за {1}?"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."

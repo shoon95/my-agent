@@ -231,6 +231,12 @@ msgstr "{0} (เกิน {1})"
 msgid "{0} / {1} claimed"
 msgstr "รับแล้ว {0} / {1}"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "ตอบ “{0}” ต่อคำขอเชื่อมต่อจาก “{1}” ไหม?"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15058,6 +15064,11 @@ msgstr "แทนที่เนื้อหาของ {0} ด้วย “{1}
 msgid "Replace the default model?"
 msgstr "แทนที่โมเดลเริ่มต้นไหม?"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "แทนที่คำสั่งของบอท “{0}” ด้วยข้อความด้านล่างไหม?"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16246,6 +16257,12 @@ msgstr "ส่งข้อความก่อนจึงจะเริ่ม
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "ส่งรหัสใหม่"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "ส่งคำขอไปที่ “{0}” โดยใช้ข้อมูลลับ “{1}” ไหม?"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19694,6 +19711,12 @@ msgstr "ใช้เครดิต Rakazo"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "ใช้ค่าเริ่มต้นของสเปซ"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "ใช้บริการแบบเสียค่าใช้จ่าย “{0}” ไม่เกิน {1} ไหม?"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."

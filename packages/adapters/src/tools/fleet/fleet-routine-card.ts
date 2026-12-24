@@ -1,8 +1,6 @@
 import type { RoutineEventTrigger } from "@rakazo/contracts";
 import type { WordedText } from "@rakazo/core";
 import {
-  ENGLISH_CRON_LABELS,
-  formatCron,
   isEndOfZonedDay,
   joinWords,
   messagingProviderName,
@@ -13,6 +11,7 @@ import {
 } from "@rakazo/core";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { valueRow } from "../../approvals/card-rows.js";
+import { cronWords, moment } from "../../approvals/schedule-words.js";
 import type { RoutineEvents } from "../../routines/routine-triggers.js";
 import type { CardValues } from "./fleet-fields.js";
 import { fleetCard, singleLine } from "./fleet-fields.js";
@@ -30,25 +29,10 @@ type RoutineAsked = {
   ownerDomain: string;
 };
 
-const pad = (part: number) => String(part).padStart(2, "0");
-
-/** An instant on the clock of `zone`, to the minute as routines show their times. */
-function moment(at: Date, zone: string): WordedText {
-  const minute = Math.floor(at.getTime() / 60_000);
-  const clock = wallClock(new Date(minute * 60_000), zone);
-  const offset = Date.parse(`${clock}Z`) / 60_000 - minute;
-  const [hours, minutes] = [Math.floor(Math.abs(offset) / 60), Math.abs(offset) % 60].map(pad);
-  return say("moment", `${clock}${offset < 0 ? "-" : "+"}${hours}:${minutes}`, zone);
-}
-
 /** When it runs, always with its zone in the same row, or a phone could fold the zone alone. */
 function scheduleRow(cron: string, oneShot: boolean, zone: string): CardValues[number] {
   if (oneShot) return ["schedule", say("oneTime"), ` (${zone})`];
-  const given = singleLine(cron);
-  // Schedules that no words fit come back as given.
-  const words = formatCron(given, { ...ENGLISH_CRON_LABELS, cron: "" });
-  if (words === given) return ["schedule", `${given} (${zone})`];
-  return ["schedule", say("cron", words, given, zone)];
+  return ["schedule", cronWords(singleLine(cron), zone)];
 }
 
 /** The secrets go before the quotes, which would hide one that has a quote in it. */

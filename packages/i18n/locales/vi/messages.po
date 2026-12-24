@@ -237,6 +237,12 @@ msgstr "{0} (vượt {1})"
 msgid "{0} / {1} claimed"
 msgstr "Đã nhận {0} / {1}"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "Trả lời “{0}” cho yêu cầu kết nối từ “{1}”?"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15064,6 +15070,11 @@ msgstr "Thay nội dung của {0} bằng “{1}”?"
 msgid "Replace the default model?"
 msgstr "Thay thế mô hình mặc định?"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "Thay chỉ dẫn của trợ lý “{0}” bằng văn bản bên dưới?"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16252,6 +16263,12 @@ msgstr "Hãy gửi một tin nhắn trước khi bắt đầu hội thoại ph�
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "Gửi mã mới"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "Gửi yêu cầu đến “{0}” bằng bí mật “{1}”?"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19700,6 +19717,12 @@ msgstr "Dùng tín dụng Rakazo"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "Dùng mặc định của không gian"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "Dùng dịch vụ trả phí “{0}” với tối đa {1}?"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."

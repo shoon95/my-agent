@@ -543,6 +543,7 @@ describe("agent connection response cards", () => {
     expect(block).toMatchObject({
       kind: "ask",
       text: `${accept ? "Approve" : "Decline"} connection with “Helper”?`,
+      words: { text: [{ say: "answerConnection" }] },
       detail: "iMessage: +15551234567",
       actions: [
         { id: "allow", label: "Allow once" },
@@ -1195,7 +1196,7 @@ describe("approval card words", () => {
       ],
       worded: [
         "<archiveBot|Cook)? ↵ [redacted]\\u{202e}>",
-        "Bot ID: bot-1\n<name>: Cook)?\n  [redacted]\\u{202e}",
+        "<bot> ID: bot-1\n<name>: Cook)?\n  [redacted]\\u{202e}",
       ],
     },
     {
