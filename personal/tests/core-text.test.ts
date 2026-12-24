@@ -2,7 +2,9 @@ import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { randomUUID } from "node:crypto";
-import { readCore } from "../src/activity";
+import { type Activity, acceptActivity, readCore } from "../src/activity";
+import { planAction, runPlanner } from "../src/planner";
+import { Store } from "../src/store";
 
 const label = "공유한 글: ";
 const note = (text: string) =>
@@ -11,7 +13,7 @@ const seal = (text: string) => `rkz1:key:${Buffer.from(text).toString("hex")}`;
 const block = (text: string, more = {}) =>
   JSON.stringify({ kind: "text", text, ...more });
 
-/** docker 자리에서 답하는 본체. psql은 rows를, api는 표준 입력으로 받은 암호문을 푼 글을 준다. */
+/** docker 자리에서 답하는 본체. psql은 rows를, api는 표준 입력으로 받은 암호문을 푼 글을 준다. locked의 열쇠는 풀리지 않는다. */
 function fakeCore(t: TestContext) {
   const dir = fs.mkdtempSync("/tmp/core-text-");
   const { PATH } = process.env;
@@ -33,7 +35,7 @@ function fakeCore(t: TestContext) {
     const cells = readFileSync(0, "utf8");
     appendFileSync("${dir}/sent", cells + "\\n");
     console.log(JSON.stringify(JSON.parse(cells).map(({ value }) =>
-      value.startsWith("rkz1:key:") ? Buffer.from(value.slice(9), "hex").toString() : null)));`,
+      value.startsWith("rkz1:key:") ? Buffer.from(value.slice(9), "hex").toString() : value.startsWith("rkz1:locked:") ? false : null)));`,
   );
   process.env.PATH = dir + ":" + PATH;
   const account = randomUUID();
@@ -178,6 +180,67 @@ test("text the core cannot open is left out, and the rest is still read", async 
   assert.deepEqual((await home.read()).texts, ["다음 글"]);
   assert.deepEqual((await home.read()).texts, ["다음 글"]);
   assert.equal(home.sent().length, 1);
+});
+
+test("text behind a key that does not open is asked for until it does", async (t) => {
+  const { core, message, read, sent, warned } = fakeCore(t);
+  const text = seal(block("옛 글"));
+  const old = message(text.replace(":key:", ":locked:"));
+  core.messages = [message(seal(block("새 글"))), old];
+  for (const asked of [2, 1]) {
+    assert.deepEqual((await read()).texts, ["새 글"]);
+    assert.deepEqual(
+      sent().map((cells) => cells.length),
+      [asked],
+    );
+  }
+  const logged = warned.mock.calls.flatMap((call) => call.arguments);
+  assert.deepEqual(logged, Array(2).fill("private core text key unavailable"));
+});
+
+test("a job keeps none of the core's text, and starts with what is there by then", (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  const holds = (text: string): Activity => ({
+    messages: [
+      { bot: "Chief", room: "", role: "user", text, at: 1, routine: false },
+    ],
+    runs: [
+      {
+        ...{ id: "r", bot: "Chief", botId: "b", status: "failed", at: 1 },
+        ...{ title: text, thread: "t", groupId: null, spaceId: "s" },
+        kind: "user",
+      },
+    ],
+    memory: [{ content: text }],
+  });
+  acceptActivity(db, holds("지울 글"));
+  planAction(db, { action: "prepare", text: "여행 준비" });
+  db.write("INSERT INTO followups VALUES('f','확인할 일',1,0)");
+  assert.equal(runPlanner(db, false), true);
+  db.enqueue("home", "brief", JSON.stringify({ reason: "morning" }));
+  db.chat("home", "오늘 뭐 했지?");
+  const stored = JSON.stringify(db.all("SELECT * FROM jobs"));
+  assert.match(stored, /여행 준비.*확인할 일/);
+  assert.doesNotMatch(stored, /지울 글/);
+  acceptActivity(db, holds("남은 글"));
+  const given = [1, 2, 3, 4].map(() => {
+    const job = db.claim("server")!;
+    const request = job.context.assistant ?? JSON.parse(job.request);
+    const { conversations, botMemory, work } = request.context ?? request;
+    return [
+      ...[job.kind, conversations?.[0].text],
+      ...[botMemory?.[0].content, work?.[0].title],
+    ];
+  });
+  const now = Array(3).fill("남은 글");
+  assert.deepEqual(given, [
+    ["chat", ...now],
+    ["prepare", ...now],
+    ["brief", ...now],
+    ["brief", ...Array(3).fill(undefined)],
+  ]);
+  assert.doesNotMatch(JSON.stringify(db.all("SELECT * FROM jobs")), /남은 글/);
 });
 
 test("sealed or not, text is named and cut the same way", async (t) => {

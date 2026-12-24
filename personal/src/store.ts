@@ -10,7 +10,9 @@ import {
   claimWork,
   closeWork,
   deferWork,
+  coreInput,
   privateInput,
+  requestWithCore,
   library,
   validateMaterial,
   validateBrief,
@@ -438,7 +440,7 @@ export class Store {
           .reverse()
           .slice(0, -1);
         if (j.room === "home") {
-          context.assistant = privateInput(this);
+          context.assistant = { ...coreInput(this), ...privateInput(this) };
           context.tasks = this.tasks()
             .filter((t) => !t.done)
             .slice(0, 30);
@@ -455,7 +457,7 @@ export class Store {
         id: j.id,
         room: j.room,
         kind: j.kind,
-        request: j.request,
+        request: requestWithCore(this, j.kind, j.request),
         attempt: claimWork(this, j.id, now),
         lease,
         context,

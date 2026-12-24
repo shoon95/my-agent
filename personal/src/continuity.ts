@@ -85,8 +85,8 @@ export function recoverFailed(db: Store, now: number) {
   }
   return false;
 }
-/** unread는 비서가 아직 읽지 않은 소식 수다. 그만큼은 빠뜨리지 않고 준다. */
-export function privateInput(db: Store, unread = 0) {
+/** 본체의 글. 본체가 암호화해 둔 것일 수 있어 작업에 저장하지 않고, 쓸 때마다 넣는다. */
+export function coreInput(db: Store) {
   const core = activity(db);
   return {
     conversations: core.messages,
@@ -94,6 +94,22 @@ export function privateInput(db: Store, unread = 0) {
     work: core.runs
       .filter((r) => r.status !== "completed" || r.kind !== "user")
       .slice(0, 12),
+  };
+}
+/** 작업을 가져갈 때 본체의 글을 넣은 요청. 그사이 본체에서 지운 글은 들어가지 않는다. */
+export function requestWithCore(db: Store, kind: string, request: string) {
+  if (kind !== "brief" && kind !== "prepare") return request;
+  const input = JSON.parse(request);
+  if (kind === "prepare")
+    input.context = { ...input.context, ...coreInput(db) };
+  // 메일만 보는 확인과 아침 브리핑은 본체의 글을 쓰지 않는다.
+  else if (!["mail", "morning"].includes(input.reason))
+    Object.assign(input, coreInput(db));
+  return JSON.stringify(input);
+}
+/** unread는 비서가 아직 읽지 않은 소식 수다. 그만큼은 빠뜨리지 않고 준다. */
+export function privateInput(db: Store, unread = 0) {
+  return {
     saved: db.all(
       "SELECT kind,label,body FROM inputs WHERE kind='memory' ORDER BY at DESC LIMIT 16",
     ),
@@ -117,6 +133,7 @@ export function privateInput(db: Store, unread = 0) {
     ),
   };
 }
+/** 본체의 글을 뺀 자료. 본체의 글은 쓰는 쪽이 `coreInput`이나 방금 읽은 것으로 넣는다. */
 export function chiefContext(db: Store) {
   const open = db.all(
     "SELECT title,progress FROM plans WHERE progress<100 ORDER BY created DESC LIMIT 10",
