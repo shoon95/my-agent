@@ -781,7 +781,6 @@ describeWithDatabase("Composio catalog reconciliation", () => {
           where: { spaceId: actor.spaceId, userId: actor.userId },
           select: { id: true, status: true, createdAt: true },
         });
-      const connected = await rows();
       const secrets = new EncryptedSecretStore(TEST_ENCRYPTION_KEY);
       const provider = new IntegrationProviderSettings(
         handles.prisma,
@@ -807,9 +806,14 @@ describeWithDatabase("Composio catalog reconciliation", () => {
       });
       await vi.waitFor(async () => expect(await status()).toBe("error"));
 
-      // The same row, so the approvals given to this account count again.
+      // Nothing says whose account signs in now, so what the last one was always allowed is
+      // asked about again: only a connection older than an allowance keeps it.
+      const allowedAt = new Date();
       await expect(linkGmail(cookie, "Gmail")).resolves.toMatchObject({ connectionId });
-      expect(await rows()).toEqual(connected);
+      const [row, ...others] = await rows();
+      expect(others).toEqual([]);
+      expect(row).toMatchObject({ id: connectionId, status: "connected" });
+      expect(row!.createdAt.getTime()).toBeGreaterThanOrEqual(allowedAt.getTime());
     },
   );
 
@@ -819,18 +823,41 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     expect(other.connectionId).not.toBe(connectionId);
     fake.setStatus(cleanup.ref, "EXPIRED");
     await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
-    const allowedAt = new Date();
     await expect(linkGmail(cookie, "Gmail")).resolves.toMatchObject({ connectionId });
-    // This may be a further account of the app, so what was always allowed is asked about again.
-    await expect(
-      asSystem(handles.prisma).connection.count({
-        where: { id: connectionId, createdAt: { gte: allowedAt } },
-      }),
-    ).resolves.toBe(1);
     await expect(statuses([connectionId, other.connectionId])).resolves.toEqual([
       { id: other.connectionId, status: "connected" },
       { id: connectionId, status: "connected" },
     ]);
+  });
+
+  it("disconnects a signed-out account with the last account that the app still shows", async () => {
+    const { cookie, connectionId, cleanup, status } = await connectedGmail("signed-out-removed");
+    const [second, third] = [await linkGmail(cookie, "Two"), await linkGmail(cookie, "Three")];
+    fake.setStatus(cleanup.ref, "EXPIRED");
+    await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
+    expect(await status()).toBe("error");
+
+    await rpc(app, cookie, "connections/revoke", { connectionId: second.connectionId });
+    expect(await status()).toBe("error");
+    const revoke = composio.revoke.bind(composio);
+    const removed = vi
+      .spyOn(composio, "revoke")
+      .mockImplementation(revoke)
+      .mockRejectedValueOnce(new Error("403 forbidden"));
+    const removeLast = () =>
+      rpc(app, cookie, "connections/revoke", { connectionId: third.connectionId });
+    // The signed-out one goes first, so a refusal leaves an account on screen to try again with.
+    await expect(removeLast()).rejects.toThrow();
+    await expect(statuses([connectionId, third.connectionId])).resolves.toEqual([
+      { id: connectionId, status: "error" },
+      { id: third.connectionId, status: "connected" },
+    ]);
+    await removeLast();
+    await expect(statuses([connectionId, third.connectionId])).resolves.toEqual([
+      { id: connectionId, status: "revoked" },
+      { id: third.connectionId, status: "revoked" },
+    ]);
+    expect(removed.mock.calls.map(([ref]) => ref)).toContain(cleanup.ref);
   });
 
   it("returns the remote catalog when local reconciliation fails", async () => {

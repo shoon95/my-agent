@@ -43,7 +43,7 @@ describePostgres("app accounts the provider says are signed out (PostgreSQL)", (
         signal.throwIfAborted();
         return ["dead"];
       }),
-      listConnectedRefs: vi.fn(async () => ["live"]),
+      listConnectedRefs: vi.fn(async (): Promise<string[] | undefined> => ["live"]),
     };
     const settle = () =>
       runAsTenant(actor, () => {
@@ -86,6 +86,47 @@ describePostgres("app accounts the provider says are signed out (PostgreSQL)", (
       "other person": "connected",
       "other Space": "connected",
       organization: "connected",
+    });
+  });
+
+  it("asks for the working accounts of a provider whose signed-in ones it cannot tell", async () => {
+    const { add, statuses, provider, settle } = await setup();
+    await add("works again", "error", "live");
+    provider.listConnectedRefs.mockResolvedValue(undefined);
+    await settle();
+    expect((await statuses())["works again"]).toBe("error");
+    Object.assign(provider, { listWorkingRefs: async () => ["live"] });
+    await settle();
+    expect((await statuses())["works again"]).toBe("connected");
+  });
+
+  it("leaves an account alone that changed while the provider was asked", async () => {
+    const { add, statuses, provider, settle } = await setup();
+    await add("signed out meanwhile", "connected", "live");
+    await add("signed in meanwhile", "connected", "dead");
+    await add("still signed out", "error", "other");
+    const save = (providerRef: string, status: string) =>
+      asSystem(db.prisma).connection.updateMany({
+        where: { providerRef },
+        data: { status, updatedAt: new Date(Date.now() + 1_000) },
+      });
+    // Another bot's later answer is saved first, and the person signs in again.
+    provider.listReconnectRefs.mockImplementationOnce(async () => {
+      await save("live", "error");
+      await save("dead", "connected");
+      return ["dead", "other"];
+    });
+    await settle();
+    await expect(statuses()).resolves.toEqual({
+      "signed out meanwhile": "error",
+      "signed in meanwhile": "connected",
+      "still signed out": "error",
+    });
+    await settle();
+    await expect(statuses()).resolves.toEqual({
+      "signed out meanwhile": "connected",
+      "signed in meanwhile": "error",
+      "still signed out": "error",
     });
   });
 

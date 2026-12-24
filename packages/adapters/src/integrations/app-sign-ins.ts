@@ -17,20 +17,24 @@ export async function settleAppSignIns(
   const own = { spaceId, userId, connectorId: provider.describe().id };
   const rows = await prisma.connection.findMany({
     where: { ...own, status: { in: ["connected", "error"] }, providerRef: { not: null } },
-    select: { status: true },
+    select: { id: true, status: true, updatedAt: true },
   });
   if (rows.length === 0) return;
+  // One that changed while the provider was asked, by a later answer or a new sign-in, stays.
+  const unchanged = { OR: rows.map(({ id, updatedAt }) => ({ id, updatedAt })) };
   // The run that asked may end before the answer.
   const asked = { ...context, signal: deadlineSignal(15_000) };
   const signedOut = await provider.listReconnectRefs(asked);
   await prisma.connection.updateMany({
-    where: { ...own, status: "connected", providerRef: { in: signedOut } },
+    where: { ...own, ...unchanged, status: "connected", providerRef: { in: signedOut } },
     data: { status: "error" },
   });
   if (!rows.some((row) => row.status === "error")) return;
-  const working = await provider.listConnectedRefs?.(asked);
+  const working = provider.listWorkingRefs
+    ? await provider.listWorkingRefs(asked)
+    : await provider.listConnectedRefs?.(asked);
   await prisma.connection.updateMany({
-    where: { ...own, status: "error", providerRef: { in: working ?? [] } },
+    where: { ...own, ...unchanged, status: "error", providerRef: { in: working ?? [] } },
     data: { status: "connected" },
   });
 }

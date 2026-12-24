@@ -38,7 +38,7 @@ function isSignedOut(row: { status: string; providerRef?: string | null }): bool
 
 /**
  * The person's own rows a run matches to live accounts, clearing abandoned ones. A signed-out
- * account is left to them: its row holds the approvals it was given and the notice about it.
+ * account is left to them: its row holds the notice about it until they sign in again.
  */
 export function personalComposioConnections<
   T extends {
@@ -79,7 +79,7 @@ export function mergeConnectedPlugins(
 }
 
 /**
- * A signed-out account's row goes first, so the account comes back with its approvals. Otherwise
+ * A signed-out account's row goes first, so signing in again ends the notice about it. Otherwise
  * reuse a revoked/error row only when this provider has no live sibling.
  */
 export function pickReusableConnection<

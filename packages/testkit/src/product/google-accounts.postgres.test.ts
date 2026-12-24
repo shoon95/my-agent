@@ -439,7 +439,7 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     expect(await ask("call create_event")).toEqual({ ...work, cards: [] });
   }, 90_000);
 
-  it("asks again for another account of an app that was disconnected", async () => {
+  it("asks again once an app is signed in to again, as it may be another account", async () => {
     const app = { connectorId: "composio", provider: "GOOGLECALENDAR", displayName: "캘린더" };
     const connectApp = async () => {
       const begun = await rpc<{ connectionId: string }>("connections/begin", app);
@@ -452,10 +452,11 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     expect((await ask(action)).cards).toEqual([]);
     await rpc("connections/rename", { ...connection, displayName: "내 캘린더" });
     expect((await ask(action)).cards).toEqual([]);
-    // 로그인이 만료된 연결에 다시 로그인해도 같은 연결이다.
+    // 로그인이 만료된 연결에 다시 로그인하면 같은 줄이지만, 누구의 계정인지 알 수 없어 다시 묻는다.
     const { connectionId: id } = connection;
     await asSystem(handles.prisma).connection.update({ where: { id }, data: { status: "error" } });
     expect((await connectApp()).connectionId).toBe(id);
+    expect((await ask(action, "always")).cards).toHaveLength(1);
     expect((await ask(action)).cards).toEqual([]);
 
     // 해제하면 새 계정이 같은 줄과 도구 이름을 물려받지만, 허용은 물려받지 않는다.
@@ -463,6 +464,6 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     expect((await connectApp()).connectionId).toBe(id);
     expect((await ask(action, "always")).cards).toHaveLength(1);
     expect((await ask(action)).cards).toEqual([]);
-    expect(apps.executions).toHaveLength(6);
+    expect(apps.executions).toHaveLength(7);
   }, 90_000);
 });

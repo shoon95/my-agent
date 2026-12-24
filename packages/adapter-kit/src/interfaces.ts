@@ -354,6 +354,8 @@ export interface ManagedConnectorProvider
    * abandoned one. Undefined when the provider cannot say.
    */
   listConnectedRefs?(context: AdapterContext): Promise<string[] | undefined>;
+  /** The accounts that work now, from a provider whose `listConnectedRefs` cannot say. */
+  listWorkingRefs?(context: AdapterContext): Promise<string[]>;
   /** Connection refs the provider reports as dead until the user reconnects them. */
   listReconnectRefs?(context: AdapterContext): Promise<string[]>;
   connectionReady(context: AdapterContext, externalId: string): Promise<boolean>;

@@ -179,6 +179,9 @@ describe("PipedreamConnector", () => {
       );
     const connector = new PipedreamConnector(FAKE_CONFIG, { ...TEST_NETWORK, fetch });
     await expect(connector.listReconnectRefs(context)).resolves.toEqual(["dead"]);
+    // A person's own account that works again is told too, though not whose sign-in finished.
+    await expect(connector.listWorkingRefs(context)).resolves.toEqual(["working"]);
+    await expect(connector.listConnectedRefs(context)).resolves.toBeUndefined();
   });
 
   it.each([
