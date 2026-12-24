@@ -1837,6 +1837,17 @@ describe("thread cards", () => {
     );
   });
 
+  it("keeps the alarm's time on the phone's own clock once its card is answered", () => {
+    const title = say("setAlarm", "19:30");
+    const card = { ...approval, text: title.text, words: { text: title.marks } };
+    i18n.load("ko", korean);
+    i18n.activate("ko");
+    for (const answered of [{}, { status: "answered" as const, answer: "allow" }]) {
+      renderBlocks([{ ...card, ...answered }]);
+      expect(container.textContent).toContain("휴대전화에 19:30 알람을 맞출까요?");
+    }
+  });
+
   it("draws no value as a name, and names what a card cuts right above its answers", () => {
     const values: [CardPhrase, string, string][] = [
       ["to", "받는 사람", "a@example.test"],

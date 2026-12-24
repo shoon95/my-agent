@@ -134,8 +134,10 @@ msgstr "{0, plural, one {הרווחת חודש חינם אחד} other {הרוו�
 msgid "{0, plural, one {# free month} other {# free months}}"
 msgstr "{0, plural, one {חודש חינם אחד} two {# חודשים חינם} other {# חודשים חינם}}"
 
+#. placeholder {0}: Number(v[0])
 #. placeholder {0}: wait.value
 #: packages/i18n/src/billing.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {שעה אחת} two {שעתיים} other {# שעות}}"
 
@@ -160,6 +162,11 @@ msgstr "{0, plural, one {דקה אחת} two {# דקות} other {# דקות}}"
 #: apps/web/src/components/integrations/plugin-marketplace.tsx
 msgid "{0, plural, one {# more} other {# more}}"
 msgstr "{0, plural, one {עוד אחד} two {עוד #} other {עוד #}}"
+
+#. placeholder {0}: Number(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0, plural, one {# second} other {# seconds}}"
+msgstr "{0, plural, one {שנייה אחת} two {# שניות} other {# שניות}}"
 
 #. placeholder {0}: count ?? 0
 #: apps/mobile/app/(settings)/skills.tsx
@@ -10414,6 +10421,7 @@ msgstr "סוג"
 #: apps/mobile/components/vault/vault-item-editor.tsx
 #: apps/web/src/components/vault/LoginFieldsInput.tsx
 #: apps/web/src/components/vault/VaultItemEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Label"
 msgstr "תווית"
 
@@ -13046,6 +13054,10 @@ msgstr "פתיחת הגדרות המערכת"
 msgid "Open tasks"
 msgstr "משימות פתוחות"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the alarm list on your phone?"
+msgstr "לפתוח את רשימת השעונים המעוררים בטלפון שלך?"
+
 #: packages/i18n/src/products/cart-checkout.ts
 msgid "Open the chat composer before checking out."
 msgstr "יש לפתוח את תיבת הכתיבה של הצ'אט לפני המעבר לתשלום."
@@ -13058,6 +13070,10 @@ msgstr "יש לפתוח את הצ׳אט הראשי כדי לשלוח לקבוצ�
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Open the setup link from your server."
 msgstr "יש לפתוח את קישור ההגדרה מהשרת שלך."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Open the timer list on your phone?"
+msgstr "לפתוח את רשימת הטיימרים בטלפון שלך?"
 
 #: apps/mobile/lib/composer/composer-dictation.ts
 #: apps/mobile/lib/thread/thread-voice.ts
@@ -14866,6 +14882,10 @@ msgstr "שינוי סדר"
 msgid "Repeated in the file"
 msgstr "מופיע שוב בקובץ"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Repeats"
+msgstr "חזרה"
+
 #. placeholder {0}: recurrence.interval
 #: apps/mobile/lib/personal-calendar/device-calendar.ts
 msgid "Repeats every {0} day(s)"
@@ -16248,6 +16268,11 @@ msgstr "הסשן נשמר"
 msgid "Set"
 msgstr "הגדרה"
 
+#. placeholder {0}: wallTime(dates, v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set an alarm for {0} on your phone?"
+msgstr "להגדיר בטלפון שלך שעון מעורר לשעה {0}?"
+
 #: apps/web/src/pages/model-settings/models-in-use.tsx
 msgid "Set by this Space"
 msgstr "נקבע על ידי המרחב הזה"
@@ -17222,6 +17247,11 @@ msgstr "הפעלה"
 msgid "Start {trialDays}-day free trial"
 msgstr "התחלת תקופת ניסיון חינם של {trialDays} ימים"
 
+#. placeholder {0}: lengthOf(v[0])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Start a timer for {0} on your phone?"
+msgstr "להפעיל בטלפון שלך טיימר של {0}?"
+
 #: apps/mobile/app/paywall.tsx
 msgid "Start free trial"
 msgstr "התחלת תקופת ניסיון חינם"
@@ -17805,6 +17835,10 @@ msgstr "השרת הזה לא מציע את הקול הזה, לכן נעשה שי
 #: apps/web/src/pages/shell/composer/composer-error.tsx
 msgid "The bot can use the file but won't see the picture."
 msgstr "הבוט יוכל להשתמש בקובץ, אבל לא יראה את התמונה."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The bot can't change or delete alarms and timers. You can do that in the clock app."
+msgstr "הבוט לא יכול לשנות או למחוק שעונים מעוררים וטיימרים. אפשר לעשות זאת באפליקציית השעון."
 
 #: apps/mobile/lib/cards/run-error-presentation.ts
 msgid "The bot couldn't finish its reply. Technical details includes the reported error."
