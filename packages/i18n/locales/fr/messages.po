@@ -13199,6 +13199,10 @@ msgstr "Ouverture de l’enregistrement…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "S'ouvre avec votre empreinte, votre visage ou le verrouillage de l'écran, et masque l'app dans les apps récentes. S'applique uniquement à ce téléphone."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "S'ouvre avec votre empreinte, votre visage ou le verrouillage de l'écran, et masque l'app dans les apps récentes. S'applique uniquement à ce téléphone. Les notifications affichent toujours le texte des messages."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Ouvre la boîte de dialogue d'impression du navigateur. Choisissez Enregistrer au format PDF comme destination."

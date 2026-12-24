@@ -5,12 +5,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** 네이티브 가림막과 폰의 시계. `clock`은 사용자가 바꿀 수 없는 시각이다. */
 const phone = vi.hoisted(() => ({
+  os: "android",
   supported: true,
   covered: false,
   /** 읽음 처리와 알림이 보는 값. */
   locked: false,
   hidesRecents: false,
   leftAt: null as number | null,
+  /** 가리기를 켜라는 말이 폰에 닿기 전에 앱을 떠났는지. */
+  left: false,
   clock: 0,
   returned: () => {},
   widgetShown: false,
@@ -22,10 +25,16 @@ const phone = vi.hoisted(() => ({
 const auth = vi.hoisted(() => ({ authenticateAsync: vi.fn(), cancelAuthenticate: vi.fn() }));
 vi.mock("expo-local-authentication", () => auth);
 vi.mock("expo-modules-core", () => ({
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+  },
   requireOptionalNativeModule: () => ({
     supported: phone.supported,
     setEnabled: async (enabled: boolean) => {
       Object.assign(phone, { hidesRecents: enabled, leftAt: null });
+      if (enabled && phone.left) Object.assign(phone, { covered: true, leftAt: phone.clock });
     },
     cover: async () => {
       phone.covered = true;
@@ -85,8 +94,9 @@ function leaveFor(ms: number) {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { supported: true, showsContent: true, hidesContent: true });
+  Object.assign(phone, { os: "android", supported: true, showsContent: true, hidesContent: true });
   auth.authenticateAsync.mockReset().mockResolvedValue({ success: true });
+  auth.cancelAuthenticate.mockReset();
 });
 
 describe("앱 잠금", () => {
@@ -185,6 +195,45 @@ describe("앱 잠금", () => {
     expect(app.store.setItemAsync).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["새로 켜는", undefined, "now", 0],
+    ["시간을 바꾸는", "15m", "1m", 60_000],
+  ] as const)("%s 사이에 앱을 떠났다 오면 잠근다", async (_, saved, choice, away) => {
+    for (const whileSaving of [true, false]) {
+      const app = await coldStart();
+      if (saved) await app.setAppLock(saved);
+      const back = () => {
+        phone.clock += 15 * 60_000;
+        phone.returned();
+      };
+      app.store.setItemAsync.mockImplementationOnce(async () => {
+        expect(phone.hidesRecents).toBe(true);
+        Object.assign(phone, { covered: true, leftAt: phone.clock });
+        if (whileSaving) back();
+      });
+      await expect(app.setAppLock(choice)).resolves.toBe("ok");
+      // 저장이 앱으로 돌아오는 도중에 끝나면, 돌아왔다는 것을 그 뒤에 안다.
+      expect(phone).toMatchObject({ covered: true, locked: whileSaving });
+      if (!whileSaving) back();
+      expect(app.getAppLock()).toEqual({ state: "locked", delay: choice });
+      expect(phone.covered).toBe(true);
+      await app.unlockApp();
+      leaveFor(away);
+      expect(app.getAppLock().state).toBe("locked");
+      await app.store.deleteItemAsync(KEY);
+    }
+  });
+
+  it("가리기를 켜기도 전에 앱을 떠났다 와도 잠근다", async () => {
+    const app = await coldStart();
+    phone.left = true;
+    await expect(app.setAppLock("now")).resolves.toBe("ok");
+    phone.left = false;
+    expect(phone.covered).toBe(true);
+    phone.returned();
+    expect(app.getAppLock()).toEqual({ state: "locked", delay: "now" });
+  });
+
   it("화면 잠금이 없거나 저장하지 못하면 켜지지 않는다", async () => {
     const app = await coldStart();
     auth.authenticateAsync.mockResolvedValueOnce(fail("not_enrolled"));
@@ -245,6 +294,21 @@ describe("앱 잠금", () => {
     auth.cancelAuthenticate.mockImplementationOnce(() => unanswered.resolve(fail("user_cancel")));
     await Promise.all([first, app.unlockApp()]);
     expect(app.getAppLock().state).toBe("open");
+  });
+
+  it("아이폰에는 남은 인증을 거두는 기능이 없어도 열리고, 비밀번호가 없으면 그렇게 알린다", async () => {
+    phone.os = "ios";
+    auth.cancelAuthenticate.mockRejectedValue(new Error("not available on ios"));
+    const app = await coldStart("now");
+    auth.authenticateAsync.mockResolvedValueOnce(fail("passcode_not_set"));
+    await app.unlockApp();
+    expect(app.getAppLock()).toEqual({ state: "locked", delay: "now", problem: "noScreenLock" });
+    await app.unlockApp();
+    expect(app.getAppLock().state).toBe("open");
+    // 주지 않으면 폰의 말과 상관없이 영어로 뜬다.
+    expect(auth.authenticateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cancelLabel: "Cancel" }),
+    );
   });
 
   it("비밀번호 화면으로 나갔다 오는 데 오래 걸려도 맞게 넣으면 열린다", async () => {

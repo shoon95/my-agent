@@ -13199,6 +13199,10 @@ msgstr "रिकॉर्डिंग खुल रही है…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "आपके फ़िंगरप्रिंट, चेहरे या स्क्रीन लॉक से खुलता है और हाल के ऐप्स में ऐप को छिपाता है। सिर्फ़ इस फ़ोन पर लागू होता है।"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "आपके फ़िंगरप्रिंट, चेहरे या स्क्रीन लॉक से खुलता है और हाल के ऐप्स में ऐप को छिपाता है। सिर्फ़ इस फ़ोन पर लागू होता है। सूचनाओं में संदेश का टेक्स्ट फिर भी दिखता है।"
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "आपके ब्राउज़र का प्रिंट डायलॉग खोलता है। गंतव्य के रूप में Save as PDF चुनें।"

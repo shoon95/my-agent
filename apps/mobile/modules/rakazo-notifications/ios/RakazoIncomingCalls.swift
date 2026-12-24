@@ -4,6 +4,7 @@ import PushKit
 import AVFAudio
 import Security
 import WidgetKit
+import os
 
 /// Created at application launch, before the JavaScript bridge exists.
 public class RakazoCallsSubscriber: ExpoAppDelegateSubscriber {
@@ -25,7 +26,14 @@ final class IncomingCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate,
   private var declined: [UUID: Date] = [:]
   /** Calls the app has joined; an earlier end only backs out of the join. */
   private var joined: Set<UUID> = []
-  private var pending: [[String: String]] = []
+  private var pending: [[String: String]] = [] {
+    didSet {
+      let answered = pending.contains { $0["action"] == "answer" }
+      pendingAnswer.withLock { $0 = answered }
+    }
+  }
+  /** Read from the JavaScript thread; everything else here belongs to the main one. */
+  private let pendingAnswer = OSAllocatedUnfairLock(initialState: false)
   private var token: String?
   private var active: UUID?
   private var accepted: Set<UUID> = []
@@ -228,6 +236,8 @@ final class IncomingCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate,
     for id in Array(calls.keys) { end(id, reason: .remoteEnded) }
     pending.removeAll()
   }
+  /// The app was opened by answering a call it has not taken yet.
+  func hasPendingAnswer() -> Bool { pendingAnswer.withLock { $0 } }
   func state() -> [String: Any] {
     let actions = pending
     pending = []
@@ -349,6 +359,7 @@ public class RakazoNotificationsModule: Module {
     }
     AsyncFunction("configureIncomingSession") { (base: String, headers: [String: String]) in IncomingCalls.shared.configure(base, headers: headers) }.runOnQueue(.main)
     AsyncFunction("incomingState") { () -> [String: Any] in IncomingCalls.shared.state() }.runOnQueue(.main)
+    Function("hasPendingAnswer") { () -> Bool in IncomingCalls.shared.hasPendingAnswer() }
     AsyncFunction("reportIncomingCall") { (call: [String: String]) in IncomingCalls.shared.report(call) }.runOnQueue(.main)
     AsyncFunction("finishAnswer") { (id: String, success: Bool) in IncomingCalls.shared.finishAnswer(id, success: success) }.runOnQueue(.main)
     AsyncFunction("callAudioReady") { (id: String, promise: Promise) in

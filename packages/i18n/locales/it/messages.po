@@ -13193,6 +13193,10 @@ msgstr "Apertura registrazione…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "Si apre con l'impronta, il volto o il blocco schermo e nasconde l'app tra le app recenti. Vale solo per questo telefono."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Si apre con l'impronta, il volto o il blocco schermo e nasconde l'app tra le app recenti. Vale solo per questo telefono. Le notifiche mostrano comunque il testo dei messaggi."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Apre la finestra di stampa del browser. Scegli Salva come PDF come destinazione."

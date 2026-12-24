@@ -13199,6 +13199,10 @@ msgstr "פותח את ההקלטה…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "האפליקציה נפתחת עם טביעת אצבע, זיהוי פנים או נעילת המסך, ותוכנה מוסתר ברשימת האפליקציות האחרונות. חל רק על הטלפון הזה."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "האפליקציה נפתחת עם טביעת אצבע, זיהוי פנים או נעילת המסך, ותוכנה מוסתר ברשימת האפליקציות האחרונות. חל רק על הטלפון הזה. ההתראות עדיין מציגות את תוכן ההודעות."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "פותח את חלון ההדפסה של הדפדפן. בחר/י „שמירה כ-PDF” כיעד."

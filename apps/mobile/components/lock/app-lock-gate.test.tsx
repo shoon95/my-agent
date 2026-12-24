@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ReactNode } from "react";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -18,12 +19,20 @@ function useWindow(name: string) {
 }
 
 vi.mock("../../lib/lock/app-lock", () => ({ useAppLock: () => phone.lock }));
-vi.mock("./lock-window", () => ({
-  LockWindow: () => {
+vi.mock("./lock-window", () => {
+  function LockScreen() {
     useWindow("잠금 화면");
     return null;
-  },
-}));
+  }
+  return {
+    LockWindow: ({ children }: { children: ReactNode }) => (
+      <>
+        <LockScreen />
+        {children}
+      </>
+    ),
+  };
+});
 
 it("통화가 울리는 중에 잠겨도 통화 창이 잠금 화면 위에 있다", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

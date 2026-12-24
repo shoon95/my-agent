@@ -13199,6 +13199,10 @@ msgstr "Aufnahme wird geöffnet…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "Die App öffnet sich mit Fingerabdruck, Gesicht oder Bildschirmsperre und wird in den zuletzt verwendeten Apps verdeckt. Gilt nur für dieses Telefon."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Die App öffnet sich mit Fingerabdruck, Gesicht oder Bildschirmsperre und wird in den zuletzt verwendeten Apps verdeckt. Gilt nur für dieses Telefon. Benachrichtigungen zeigen weiterhin den Nachrichtentext."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Öffnet den Druckdialog deines Browsers. Wähle „Als PDF speichern“ als Ziel."

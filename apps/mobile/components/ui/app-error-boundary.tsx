@@ -2,15 +2,7 @@ import { t } from "@lingui/core/macro";
 import * as SplashScreen from "expo-splash-screen";
 import type { ReactNode } from "react";
 import { Component, useSyncExternalStore } from "react";
-import {
-  ActivityIndicator,
-  BackHandler,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   applyAvailableUpdate,
   canReloadForRecovery,
@@ -21,6 +13,7 @@ import { ABOVE_LOCK } from "../../lib/lock/lock-state";
 import { isAppLocked, subscribeAppVisible } from "../../lib/platform/app-foreground";
 import { reportMobileError } from "../../lib/platform/monitoring";
 import { completeMobileStartup } from "../../lib/platform/startup";
+import { AboveLock } from "../lock/above-lock";
 
 type Props = { children: ReactNode };
 type State = { failed: boolean; retrying: boolean };
@@ -106,11 +99,7 @@ export class AppErrorBoundary extends Component<Props, State> {
 function ErrorWindow({ children }: { children: ReactNode }) {
   const locked = useSyncExternalStore(subscribeAppVisible, isAppLocked, isAppLocked);
   if (!locked) return children;
-  return (
-    <Modal visible presentationStyle="fullScreen" onRequestClose={() => BackHandler.exitApp()}>
-      {children}
-    </Modal>
-  );
+  return <AboveLock>{children}</AboveLock>;
 }
 
 const styles = StyleSheet.create({
