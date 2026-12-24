@@ -2611,6 +2611,14 @@ msgstr "Görünüm: {label}"
 msgid "Applies on next start."
 msgstr "Bir sonraki başlatmada uygulanır."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "Hesap onaylarını kullanan her Alandaki botların için, Ayarlar → Onaylar bölümünde değiştirene kadar geçerlidir."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "Bu Alandaki botların için, Ayarlar → Onaylar bölümünde değiştirene kadar geçerlidir."
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14921,6 +14929,11 @@ msgstr "Bu kayıtlı oturum kaldırılsın mı?"
 msgid "Remove webhook"
 msgstr "Webhook'u kaldır"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "Kuralın kaldırılsın mı: “{0}”?"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "Kaldırıldı"
@@ -16410,6 +16423,12 @@ msgstr "Oturum kaydedildi"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "Ayarla"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "Kural “{1}” olarak ayarlansın mı: “{0}”?"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18120,6 +18139,14 @@ msgstr "Sağlayıcı bu botun yanıtı için kullandığı anahtarı reddetti."
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "Yanıt yarıda kesilmiş görünüyor. Kalanını Bot'tan iste, sonra ikisini birden yapıştır."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "Kural; siteye erişimi, ücretli istekleri ve bu siteyi izleyen yeni rutinleri kapsar. Tarayıcı sayfaları etkilenmez."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "Kural; siteye erişimi, ücretli istekleri ve tarayıcı sayfalarının incelenmesini kapsar. Bu siteyi izleyen rutinler yine de sorar."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"

@@ -2610,6 +2610,14 @@ msgstr "모양: {label}"
 msgid "Applies on next start."
 msgstr "다음 시작 시 적용됩니다."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "계정 승인 설정을 따르는 모든 스페이스의 내 봇에 적용돼요. 설정 → 승인에서 바꿀 때까지 계속돼요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "이 스페이스에 있는 내 봇에 적용돼요. 설정 → 승인에서 바꿀 때까지 계속돼요."
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14939,6 +14947,11 @@ msgstr "저장된 이 세션을 삭제할까요?"
 msgid "Remove webhook"
 msgstr "웹훅 제거"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "‎“{0}” 규칙을 지울까요?"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "삭제됨"
@@ -16429,6 +16442,12 @@ msgstr "세션 저장됨"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "설정"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "‎“{0}”에 “{1}” 규칙을 적용할까요?"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18141,6 +18160,14 @@ msgstr "제공업체가 이 봇이 답변에 사용한 키를 거부했습니다
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "답변이 잘린 것 같습니다. 봇에게 나머지를 요청한 다음 둘 다 붙여넣으세요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "이 규칙은 사이트 접속, 유료 요청, 이 사이트를 지켜보는 새 자동 실행에 적용돼요. 브라우저로 여는 페이지에는 적용되지 않아요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "이 규칙은 사이트 접속, 유료 요청, 브라우저로 여는 페이지의 검토에 적용돼요. 이 사이트를 지켜보는 자동 실행은 계속 물어봐요."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"

@@ -2611,6 +2611,14 @@ msgstr "外観: {label}"
 msgid "Applies on next start."
 msgstr "次回の起動時に適用されます。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "アカウントの承認設定に従うすべてのスペースにいるあなたのボットに適用され、「設定 → 承認」で変更するまで続きます。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "このスペースにいるあなたのボットに適用され、「設定 → 承認」で変更するまで続きます。"
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14921,6 +14929,11 @@ msgstr "この保存済みセッションを削除しますか？"
 msgid "Remove webhook"
 msgstr "Webhookを削除"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "‎「{0}」のルールを削除しますか？"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "削除済み"
@@ -16410,6 +16423,12 @@ msgstr "セッション保存済み"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "設定"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "ルール「{1}」を「{0}」に適用しますか？"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18120,6 +18139,14 @@ msgstr "このボットが返信に使用したキーはプロバイダーに拒
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "返信が途中で切れているようです。ボットに続きを頼んでから、両方を貼り付けてください。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "このルールは、サイトへのアクセス、有料のリクエスト、このサイトを見張る新しいルーティンに適用されます。ブラウザで開くページには影響しません。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "このルールは、サイトへのアクセス、有料のリクエスト、ブラウザで開くページの審査に適用されます。このサイトを見張るルーティンは引き続き確認します。"
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"

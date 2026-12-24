@@ -2605,6 +2605,14 @@ msgstr "รูปลักษณ์: {label}"
 msgid "Applies on next start."
 msgstr "มีผลเมื่อเริ่มครั้งถัดไป"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "มีผลกับบอทของคุณในทุกสเปซที่ใช้การอนุมัติของบัญชี จนกว่าคุณจะเปลี่ยนใน การตั้งค่า → การอนุมัติ"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "มีผลกับบอทของคุณในสเปซนี้ จนกว่าคุณจะเปลี่ยนใน การตั้งค่า → การอนุมัติ"
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14915,6 +14923,11 @@ msgstr "นำเซสชันที่บันทึกไว้นี้อ
 msgid "Remove webhook"
 msgstr "นำ webhook ออก"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "นำกฎของคุณสำหรับ “{0}” ออกไหม?"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "นำออกแล้ว"
@@ -16404,6 +16417,12 @@ msgstr "บันทึกเซสชันแล้ว"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "ตั้งค่า"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "ใช้กฎ “{1}” กับ “{0}” ไหม?"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18114,6 +18133,14 @@ msgstr "ผู้ให้บริการปฏิเสธ key ที่บ�
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "ดูเหมือนคำตอบจะถูกตัดกลางคัน ให้ขอส่วนที่เหลือจากบอทแล้ววางทั้งสองส่วนรวมกัน"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "กฎนี้ครอบคลุมการเปิดเว็บไซต์ คำขอแบบเสียค่าใช้จ่าย และรูทีนใหม่ที่เฝ้าดูเว็บไซต์นี้ ไม่มีผลกับหน้าเว็บในเบราว์เซอร์"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "กฎนี้ครอบคลุมการเปิดเว็บไซต์ คำขอแบบเสียค่าใช้จ่าย และการตรวจสอบหน้าเว็บในเบราว์เซอร์ รูทีนที่เฝ้าดูเว็บไซต์นี้จะยังคงถาม"
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"

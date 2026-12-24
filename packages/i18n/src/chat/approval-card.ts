@@ -114,6 +114,14 @@ function repeating(dates: string, cron: string, zone: string): string {
   return words === cron ? "" : `${words} (${zone})`;
 }
 
+/** A rule that a card would save, by its English. Another one stays as the server wrote it. */
+function ruleWord(rule: string): string {
+  if (rule === "Always allow") return t`Always allow`;
+  if (rule === "Always ask") return t`Always ask`;
+  if (rule === "Block") return t`Block`;
+  throw new RangeError(`Not a rule: ${rule}`);
+}
+
 /** `CARD_PHRASES` to the letter, for the catalogs. */
 const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) => string> = {
   allow: (v) => t`Allow ${v[0]}?`,
@@ -292,6 +300,22 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   scroll: () => t`Scroll`,
   menuBar: () => t`Menu bar`,
   wait: () => t`Wait`,
+  setRule: (v) => t`Set “${v[0]}” to “${ruleWord(v[1])}”?`,
+  removeRule: (v) => t`Remove your rule for “${v[0]}”?`,
+  accountRule: () =>
+    t`Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals.`,
+  spaceRule: () =>
+    t`Applies to your bots in this Space, until you change it in Settings → Approvals.`,
+  siteRule: () =>
+    t`The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected.`,
+  siteAllowed: () =>
+    t`The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask.`,
+  current: () => t`Current`,
+  alwaysAllow: () => t`Always allow`,
+  alwaysAsk: () => t`Always ask`,
+  block: () => t`Block`,
+  blocked: () => t`Blocked`,
+  approvalMode: () => t`Approval mode`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */
@@ -323,8 +347,11 @@ export type AskRow = CardRow & { label?: string; notice?: true };
 /** Sentences that say when something happens, which stand above the named values. */
 const TIMES = new Set(["moment", "day", "days", "span", "everyDays", "everyWeeks"]);
 
-/** What someone else gets to know, which nobody can take back. */
-const NOTICES = new Set(["tellsSchedule", "seesFreeTimes", "tellsDecline"]);
+/** What someone else gets to know, which nobody can take back, and how far a saved rule goes. */
+const NOTICES = new Set([
+  ...["tellsSchedule", "seesFreeTimes", "tellsDecline"],
+  ...["accountRule", "spaceRule", "siteRule", "siteAllowed"],
+]);
 
 /** The card's detail, worded, in rows that keep a value from passing for a name. */
 export function askRows(ask: Ask, dates = i18n.locale): AskRow[] {

@@ -183,6 +183,23 @@ export const CARD_PHRASES = {
   scroll: "Scroll",
   menuBar: "Menu bar",
   wait: "Wait",
+  // A saved approval rule, in the words of the approval settings: what it does, where and until
+  // when. `{1}` is `alwaysAllow`, `alwaysAsk` or `block`.
+  setRule: "Set “{0}” to “{1}”?",
+  removeRule: "Remove your rule for “{0}”?",
+  accountRule:
+    "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals.",
+  spaceRule: "Applies to your bots in this Space, until you change it in Settings → Approvals.",
+  siteRule:
+    "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected.",
+  siteAllowed:
+    "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask.",
+  current: "Current",
+  alwaysAllow: "Always allow",
+  alwaysAsk: "Always ask",
+  block: "Block",
+  blocked: "Blocked",
+  approvalMode: "Approval mode",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

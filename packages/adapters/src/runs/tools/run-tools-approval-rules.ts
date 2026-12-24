@@ -4,16 +4,21 @@ import {
   BUILTIN_TOOL_NAMES,
   EffectiveApprovalTargetSchema,
 } from "@rakazo/contracts";
+import type { WordedText } from "@rakazo/core";
 import {
   approvalModeFromPreference,
   approvalRuleApplies,
   approvalRuleEffectChoices,
   approvalRuleLabel,
   appToolApprovalKey,
-  CARD_TITLE_ESCAPED_CHARACTERS,
+  CARD_PHRASES,
   ClientError,
   connectorToolApprovalIdentity,
+  joinWords,
+  previewLine,
   redactSecrets,
+  row,
+  say,
 } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
 import {
@@ -32,6 +37,8 @@ import {
 } from "@rakazo/db";
 import { z } from "zod";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
+import { truncate } from "../../approvals/approval-ask.js";
+import { cardName, singleLine } from "../../tools/fleet/fleet-fields.js";
 import { isLazyCatalogControlRoute } from "../../tools/lazy-tool-catalog.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { isRunTainted } from "../assembly/run-context.js";
@@ -40,6 +47,8 @@ import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 
 export const SUGGEST_APPROVAL_RULE = "suggest_approval_rule";
 const APPROVAL_RULE_REASON_MAX_LENGTH = 200;
+/** A longer name is cut in the question and stands whole below it. */
+const MAX_NAME_LENGTH = 120;
 
 const CHANGES = {
   allow: "always_allow",
@@ -93,36 +102,38 @@ const NOW: Record<Effect | "default", string> = {
   default: "no rule; the approval mode decides",
 };
 
-/** What a saved site rule does at the gate: fetches and paid requests, routines, browser review. */
-const SITE_COVERS: Record<Change, string> = {
-  block:
-    "Covers: fetching, paid requests and new routines that watch this site. Browser pages are not affected.",
-  allow:
-    "Covers: fetching and paid requests to this site, and the review of browser pages on it. Routines that watch it still ask.",
-  ask: "Covers: fetching, paid requests and new routines that watch this site. Browser pages are not affected.",
-  remove: "Covers: fetching, paid requests, routines that watch this site and browser page review.",
+/** The same on the card, in the words of the approval settings. */
+const CURRENT: Record<Effect | "default", WordedText> = {
+  always_allow: say("alwaysAllow"),
+  require_approval: say("alwaysAsk"),
+  deny: say("blocked"),
+  default: joinWords([say("default"), " (", say("approvalMode"), ")"]),
 };
 
-function cardTitle(change: Change, label: string): string {
-  const name = `“${label.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&")}”`;
-  if (change === "allow") return `Always allow ${name}?`;
-  if (change === "ask") return `Always ask before ${name}?`;
-  if (change === "block") return `Block ${name}?`;
-  return `Remove your rule for ${name}?`;
+function cardTitle(change: Change, name: string): WordedText {
+  if (change === "remove") return say("removeRule", name);
+  const rule = { allow: "alwaysAllow", ask: "alwaysAsk", block: "block" } as const;
+  return say("setRule", name, CARD_PHRASES[rule[change]]);
 }
+
+type RuleMatch = {
+  value: string;
+  names: string[];
+  asksEveryTime?: boolean;
+  /** The connected server's name, which the saved rules show for it, since its slug can be an id. */
+  server?: { name: string; tool: string };
+  builtin?: true;
+};
 
 /**
  * The rule value a tool name is saved as, and every name the gate matches it by: a built-in by its
  * name, an app action by the key its permissions in Settings use plus the names a card saves.
  */
-function toolNames(
-  ctx: RunContext,
-  tool: string,
-): { value: string; names: string[]; asksEveryTime?: boolean } | undefined {
+function toolNames(ctx: RunContext, tool: string): RuleMatch | undefined {
   const builtin = BUILTIN_TOOL_NAMES.find(
     (name) => name === tool.toLowerCase() && !RUNTIME_TOOLS.has(name),
   );
-  if (builtin) return { value: builtin, names: [builtin] };
+  if (builtin) return { value: builtin, names: [builtin], builtin: true };
   let connector = ctx.tools.connector.get(tool);
   // A connected action may be listed with an account suffix. Its plain action name is
   // sufficient only when it identifies one offered action with an app-scoped rule.
@@ -136,10 +147,14 @@ function toolNames(
   if (!connector || connector.batch || isLazyCatalogControlRoute(connector.route)) return undefined;
   const identity = connectorToolApprovalIdentity(connector.name, connector.route);
   const names = [identity.name, ...identity.aliases];
+  const { route } = connector;
   return {
-    value: appToolApprovalKey(connector.route) ?? identity.name,
+    value: appToolApprovalKey(route) ?? identity.name,
     names,
     asksEveryTime: connector.explicitApproval === true,
+    ...(route?.connectorId === "mcp" && route.catalogGroup
+      ? { server: { name: route.catalogGroup, tool: route.toolName } }
+      : {}),
   };
 }
 
@@ -193,7 +208,7 @@ export async function prepareApprovalRuleSuggestion(
     };
   const { change, tool, site, reason } = parsed.data;
   const matchKind = tool !== undefined ? "tool" : "site";
-  const resolved =
+  const resolved: RuleMatch | undefined =
     tool !== undefined
       ? toolNames(ctx, tool)
       : ((value) => (value ? { value, names: [value] } : undefined))(siteValue(site!));
@@ -207,11 +222,11 @@ export async function prepareApprovalRuleSuggestion(
             ? `${tool} is not a tool this bot has. Use the exact listed name from find_tool. For catalog actions, direct the user to the app's permissions in Settings.`
             : `${site} is not a web address.`,
     };
-  const { value: matchValue, names } = resolved;
+  const { value: matchValue, names, server, builtin } = resolved;
   const effect = CHANGES[change];
   // The gate asks for these every time, whatever a rule says (see toolAllowsStandingApproval).
   const asksEveryTime =
-    ("asksEveryTime" in resolved && resolved.asksEveryTime) ||
+    resolved.asksEveryTime ||
     names.some(
       (name) =>
         !approvalRuleEffectChoices({ effect: "deny", matchKind, matchValue: name }).includes(
@@ -238,7 +253,10 @@ export async function prepareApprovalRuleSuggestion(
     };
   const { target, rules, preference } = await readEffectiveApprovalRules(deps.prisma, scope);
   const shown = rulesFor(rules, matchKind, names);
-  const label = approvalRuleLabel({ effect: effect ?? "deny", matchKind, matchValue });
+  const label = approvalRuleLabel({
+    ...{ effect: effect ?? "deny", matchKind, matchValue },
+    ...(server ? { server } : {}),
+  });
   // A rule under the action's plain name also covers any other app's action of that name, so
   // changing it here would change more than the card shows.
   if (shown.some((rule) => rule.matchValue.toLowerCase() !== matchValue.toLowerCase()))
@@ -267,19 +285,29 @@ export async function prepareApprovalRuleSuggestion(
       error:
         "This conversation already holds tool results or outside content, so it cannot suggest loosening a rule. Tell the user they can change it in Settings → Approvals.",
     };
-  const why = reason ? redactSecrets(reason, ctx.secrets).replace(/\s+/g, " ").trim() : "";
+  const hide = (text: string) => redactSecrets(text, ctx.secrets);
+  // Everyone knows the name of a built-in tool, so no secret is hidden from it.
+  const whole = builtin ? label : previewLine(hide(label));
+  const name = truncate(whole, MAX_NAME_LENGTH);
+  // Again on one line, on which a secret can read as it does elsewhere.
+  const why = previewLine(hide(singleLine(hide(reason ?? ""))));
   return {
     args: { change, matchKind, matchValue, names, shown: stateOf(shown), target },
     summary: {
-      title: cardTitle(change, label),
+      redacted: true,
+      title: cardTitle(change, cardName(name)),
+      // How far the rule goes comes first, since a card folds from its end.
       lines: [
-        `Now: ${NOW[now]}`,
-        target.scope === "account"
-          ? "Applies to: your bots in every Space that follows your account approvals"
-          : "Applies to: your bots in this Space",
-        ...(matchKind === "site" ? [SITE_COVERS[change]] : []),
-        ...(why ? [`Why: ${why}`] : []),
-        "You can change it later in Settings → Approvals.",
+        say(target.scope === "account" ? "accountRule" : "spaceRule"),
+        // What a site rule does at the gate. One to remove did it until now.
+        ...(matchKind === "site"
+          ? [say((effect ?? now) === "always_allow" ? "siteAllowed" : "siteRule")]
+          : []),
+        ...(name === whole ? [] : [row(say("name"), whole)]),
+        row(say("current"), CURRENT[now]),
+        ...(effect ? [] : [row(say("change"), CURRENT.default)]),
+        // The bot's own words, in quotes and under its name, apart from what the card knows.
+        ...(why ? [row(joinWords([say("reason"), " (", say("bot"), ")"]), `“${why}”`)] : []),
       ],
     },
   };

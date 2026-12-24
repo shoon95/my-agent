@@ -2611,6 +2611,14 @@ msgstr "Aparência: {label}"
 msgid "Applies on next start."
 msgstr "Aplica-se na próxima inicialização."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "Vale para seus bots em todos os Espaços que seguem as aprovações da sua conta, até você mudar isso em Configurações → Aprovações."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "Vale para seus bots neste Espaço, até você mudar isso em Configurações → Aprovações."
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14921,6 +14929,11 @@ msgstr "Remover esta sessão salva?"
 msgid "Remove webhook"
 msgstr "Remover webhook"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "Remover sua regra para “{0}”?"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "Removido"
@@ -16410,6 +16423,12 @@ msgstr "Sessão salva"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "Definir"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "Aplicar a “{0}” a regra “{1}”?"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18120,6 +18139,14 @@ msgstr "O provedor recusou a chave que este bot usou para responder."
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "A resposta parece cortada. Peça o resto ao Bot e cole as duas partes."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "A regra abrange acessos, solicitações pagas e novas rotinas que acompanham este site. As páginas do navegador não são afetadas."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "A regra abrange acessos, solicitações pagas e a análise de páginas do navegador. As rotinas que acompanham este site continuam perguntando."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"

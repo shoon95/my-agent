@@ -2611,6 +2611,14 @@ msgstr "Giao diện: {label}"
 msgid "Applies on next start."
 msgstr "Áp dụng ở lần khởi động tới."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "Áp dụng cho trợ lý của bạn trong mọi không gian dùng phê duyệt của tài khoản, cho đến khi bạn thay đổi trong Cài đặt → Phê duyệt."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "Áp dụng cho trợ lý của bạn trong không gian này, cho đến khi bạn thay đổi trong Cài đặt → Phê duyệt."
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14921,6 +14929,11 @@ msgstr "Gỡ phiên đã lưu này?"
 msgid "Remove webhook"
 msgstr "Gỡ webhook"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "Gỡ quy tắc của bạn cho “{0}”?"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "Đã gỡ"
@@ -16410,6 +16423,12 @@ msgstr "Đã lưu phiên"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "Đặt"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "Áp dụng quy tắc “{1}” cho “{0}”?"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18120,6 +18139,14 @@ msgstr "Nhà cung cấp từ chối key mà trợ lý này dùng để trả l�
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "Câu trả lời có vẻ bị cắt. Hãy nhờ Trợ lý gửi phần còn lại, rồi dán cả hai."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "Quy tắc bao gồm truy cập trang, yêu cầu trả phí và tác vụ định kỳ mới theo dõi trang này. Không ảnh hưởng đến trang mở trong trình duyệt."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "Quy tắc bao gồm truy cập trang, yêu cầu trả phí và việc xem xét trang mở trong trình duyệt. Tác vụ định kỳ theo dõi trang này vẫn hỏi."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"

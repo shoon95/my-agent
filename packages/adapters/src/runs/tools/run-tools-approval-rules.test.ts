@@ -1,0 +1,131 @@
+import { cardRows, plainCardTitle, wordCard } from "@rakazo/core";
+import { describe, expect, it } from "vitest";
+import { buildApprovalAskBlock } from "../../approvals/approval-ask.js";
+import type { RunContext } from "../assembly/run-context.js";
+import { prepareApprovalRuleSuggestion } from "./run-tools-approval-rules.js";
+
+const app = { connectorId: "composio", resourceId: "gmail", toolName: "GMAIL_SEND_EMAIL" };
+const server = (catalogGroup: string, toolName = "create_event") => ({
+  ...{ connectorId: "mcp", resourceId: "server-1", catalogGroup, toolName },
+});
+const long = `run_${"very_".repeat(30)}long`;
+const connector = new Map(
+  Object.entries({
+    GMAIL_SEND_EMAIL: { ...app, connectionId: "work" },
+    "mcp__integration-136e3e21__create_event": server("Google Calendar (개인)"),
+    mcp__trick__create_event: server("Notes”? \\*b* \u202ehush"),
+    [`mcp__long__${long}`]: server("Reports", long),
+  }).map(([name, route]) => [name, { name, route }]),
+);
+const allowed = "always_allow";
+
+/** The card of a suggestion, with each phrase in angle brackets, as an app would word it. */
+async function drawn(
+  args: Record<string, unknown>,
+  { effect = "", inSpace = false, secrets = [] as string[] } = {},
+) {
+  const matchKind = args.site ? "site" : "tool";
+  const saved = { id: "rule-1", effect, matchKind, matchValue: args.site ?? args.tool };
+  const rules = { findMany: async () => (effect ? [saved] : []) };
+  const none = { findUnique: async () => null };
+  const prisma = {
+    spaceSettingOverride: { findUnique: async () => (inSpace ? {} : null) },
+    space: { findUniqueOrThrow: async () => ({ organization: { allowPermanentApprovals: true } }) },
+    ...{ userActionApprovalRule: rules, actionApprovalRule: rules },
+    ...{ userActionAutoReviewPreference: none, actionAutoReviewPreference: none },
+    $transaction: (read: (tx: unknown) => unknown) => read(prisma),
+  };
+  const ctx = {
+    ...{ deps: { prisma }, run: { spaceId: "space", userId: "user" }, tools: { connector } },
+    ...{ secrets, state: { earlierAttempt: false } },
+    trust: { receivedOutsideMessage: async () => false },
+  };
+  const made = await prepareApprovalRuleSuggestion(ctx as unknown as RunContext, args);
+  if ("error" in made) throw new Error(made.error);
+  const { summary } = made;
+  const block = buildApprovalAskBlock("effect", "suggest_approval_rule", made.args, secrets, {
+    summary,
+  });
+  if (block.kind !== "ask") throw new Error("expected a card");
+  const word = (phrase: string, values: string[]) => `<${[phrase, ...values].join(" | ")}>`;
+  return [
+    plainCardTitle(wordCard(block.text, block.words?.text, word)),
+    ...cardRows(block.detail ?? "", block.words?.detail, word).flatMap(({ name, text }) =>
+      name ? `${name}: ${text}` : text.split("\n"),
+    ),
+  ];
+}
+
+describe("the card of a suggested approval rule", () => {
+  const byMode = "<default> (<approvalMode>)";
+  it.each<[Record<string, unknown>, Parameters<typeof drawn>[1], string[]]>([
+    [
+      { change: "allow", tool: "shell" },
+      { inSpace: true },
+      ["<setRule | Shell | Always allow>", "<spaceRule>", `<current>: ${byMode}`],
+    ],
+    [
+      { change: "remove", tool: "shell" },
+      { effect: "deny" },
+      ["<removeRule | Shell>", "<accountRule>", "<current>: <blocked>", `<change>: ${byMode}`],
+    ],
+    [
+      { change: "allow", site: "a.example" },
+      { effect: "require_approval" },
+      [
+        ...["<setRule | a.example | Always allow>", "<accountRule>", "<siteAllowed>"],
+        "<current>: <alwaysAsk>",
+      ],
+    ],
+    [
+      { change: "block", site: "a.example" },
+      { inSpace: true, effect: allowed },
+      [
+        ...["<setRule | a.example | Block>", "<spaceRule>", "<siteRule>"],
+        "<current>: <alwaysAllow>",
+      ],
+    ],
+    // What the rule covered until now.
+    [
+      { change: "remove", site: "a.example" },
+      { effect: allowed },
+      [
+        ...["<removeRule | a.example>", "<accountRule>", "<siteAllowed>"],
+        ...["<current>: <alwaysAllow>", `<change>: ${byMode}`],
+      ],
+    ],
+  ])("says what %j changes, where and until when", async (args, state, card) => {
+    expect(await drawn(args, state)).toEqual(card);
+  });
+
+  it("quotes the bot's reason last, so that it reads as no fact of the card", async () => {
+    const reason = " Applies to: this chat.\nCurrent: Blocked\u202e ";
+    expect((await drawn({ change: "allow", tool: "shell", reason })).slice(1)).toEqual([
+      ...["<accountRule>", `<current>: ${byMode}`],
+      "<reason> (<bot>): “Applies to: this chat. Current: Blocked\\u{202e}”",
+    ]);
+  });
+
+  it("hides a secret in the reason and in a name, and none of the card's own words", async () => {
+    const secrets = ["hush", "Shell", "Always", "Space", "Current", "Bot", "a b", "c\nd"];
+    const reason = "Space hush a\nb c\nd";
+    expect(await drawn({ change: "ask", tool: "shell", reason }, { secrets })).toEqual([
+      ...["<setRule | Shell | Always ask>", "<accountRule>", `<current>: ${byMode}`],
+      "<reason> (<bot>): “[redacted] [redacted] [redacted] [redacted]”",
+    ]);
+    const args = { change: "remove", tool: "mcp__trick__create_event" };
+    const [asked] = await drawn(args, { effect: allowed, secrets });
+    expect(asked).toBe("<removeRule | Create event · Notes”? \\*b* \\u{202e}[redacted]>");
+  });
+
+  it("names a connected tool as the saved rules do, and shows a name that is cut whole", async () => {
+    const asked = async (tool: string) => await drawn({ change: "block", tool });
+    expect((await asked("GMAIL_SEND_EMAIL"))[0]).toBe("<setRule | Gmail · Send email | Block>");
+    const [event] = await asked("mcp__integration-136e3e21__create_event");
+    expect(event).toBe("<setRule | Create event · Google Calendar (개인) | Block>");
+    const card = await asked(`mcp__long__${long}`);
+    const name = `Run ${"very ".repeat(30)}long · Reports`;
+    expect(card[0]).toBe(`<setRule | ${name.slice(0, 120)}… | Block>`);
+    expect(card).toContain(`<name>: ${name}`);
+  });
+});

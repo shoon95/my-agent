@@ -2611,6 +2611,14 @@ msgstr "रूप-रंग: {label}"
 msgid "Applies on next start."
 msgstr "अगली बार शुरू होने पर लागू होगा।"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "यह आपके खाते की स्वीकृतियाँ मानने वाले हर कार्यस्थान के आपके बॉट पर लागू होता है, जब तक आप इसे सेटिंग्स → स्वीकृतियाँ में न बदलें।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "यह इस कार्यस्थान के आपके बॉट पर लागू होता है, जब तक आप इसे सेटिंग्स → स्वीकृतियाँ में न बदलें।"
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14921,6 +14929,11 @@ msgstr "यह सहेजा गया सत्र हटाएं?"
 msgid "Remove webhook"
 msgstr "वेबहुक हटाएँ"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "‎“{0}” के लिए अपना नियम हटाएँ?"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "हटाया गया"
@@ -16410,6 +16423,12 @@ msgstr "सत्र सहेजा गया"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "सेट करें"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "‎“{0}” पर “{1}” नियम लागू करें?"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18120,6 +18139,14 @@ msgstr "प्रोवाइडर ने वह कुंजी अस्व�
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "जवाब अधूरा लगता है। बॉट से बाकी हिस्सा माँगें, फिर दोनों पेस्ट करें।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "इस नियम में साइट खोलना, सशुल्क अनुरोध और इस साइट पर नज़र रखने वाले नए रूटीन शामिल हैं। ब्राउज़र पेज पर असर नहीं पड़ता।"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "इस नियम में साइट खोलना, सशुल्क अनुरोध और ब्राउज़र पेज की जाँच शामिल हैं। इस साइट पर नज़र रखने वाले रूटीन फिर भी पूछते हैं।"
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"
