@@ -58,6 +58,7 @@ export async function withoutEarlierConnections<
       },
     }),
   ]);
+  const connectors = [...new Set(accounts.map(({ connectorId }) => connectorId))];
   const earlier = ({ matchKind, matchValue, createdAt }: Rule) => {
     // One action of a server that runs many names the server itself.
     if (matchKind === "connection_tool") {
@@ -71,23 +72,28 @@ export async function withoutEarlierConnections<
           name.startsWith(`mcp__${server.slug.toLowerCase()}__`) && server.createdAt >= createdAt,
       );
     const tool = matchValue.replace(ACCOUNT_HASH, "");
-    // A member's only account of an app has the plain name, which starts with the app's. The longest
-    // such app owns it (GITHUB_MCP, not GITHUB). An organization's account never has that name.
-    const owned = ({ organizationId, connectorId, provider }: (typeof accounts)[number]) =>
-      !organizationId &&
-      connectorId === "composio" &&
-      name.startsWith(`${provider.toLowerCase()}_`);
-    const longest = Math.max(...accounts.filter(owned).map(({ provider }) => provider.length));
-    const reached = accounts.filter((account) =>
-      tool === matchValue
-        ? (owned(account) && account.provider.length === longest) ||
-          isAppToolRule(matchValue, account.connectorId, account.provider)
-        : isAccountTool(name, tool, account.id),
-    );
-    const given = reached.some(
-      (account) => account.status === "connected" && account.createdAt < createdAt,
-    );
-    return reached.length > 0 && !given;
+    // A plain name does not tell which connector runs it, so an account left on one cannot stand
+    // for a newer account of the same app on another.
+    return connectors.some((connectorId) => {
+      const own = accounts.filter((account) => account.connectorId === connectorId);
+      // A member's only account of an app has the plain name, which starts with the app's. The
+      // longest such app owns it (GITHUB_MCP, not GITHUB). An organization's account never has it.
+      const named = own.filter(
+        ({ organizationId, provider }) =>
+          !organizationId && name.startsWith(`${provider.toLowerCase()}_`),
+      );
+      const longest = Math.max(...named.map(({ provider }) => provider.length));
+      const reached = own.filter((account) =>
+        tool === matchValue
+          ? (named.includes(account) && account.provider.length === longest) ||
+            isAppToolRule(matchValue, connectorId, account.provider)
+          : isAccountTool(name, tool, account.id),
+      );
+      const given = reached.some(
+        (account) => account.status === "connected" && account.createdAt < createdAt,
+      );
+      return reached.length > 0 && !given;
+    });
   };
   return rules.filter((rule) => !(allowances.includes(rule) && earlier(rule)));
 }
