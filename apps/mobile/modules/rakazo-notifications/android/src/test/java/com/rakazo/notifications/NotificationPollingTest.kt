@@ -7,7 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.IOException
 import java.net.URLEncoder
 
 class NotificationPollingTest {
@@ -337,27 +336,39 @@ class NotificationPollingTest {
   }
 
   @Test
-  fun `지난 작업이 뒤늦게 목록에 나타나면 알리지 않고, 그 뒤에 끝난 것과 기다리던 답은 알린다`() {
-    val seen = mutableSetOf<String>()
-    val minute = 60_000L
-    val main = run("main").copy(updatedAt = 100 * minute)
-    val before = PollCompletions(seen)
-    before.page(listOf(main), seeded = false)
-    assertEquals(100 * minute, before.seenUntil)
+  fun `곁가지가 처음 나타나면 지난 답은 알리지 않고, 본 대화의 새 답과 그 뒤 곁가지의 답은 알린다`() {
+    // 곁가지를 모르던 앱이 남긴 기록.
+    val seen = mutableSetOf("main")
+    val completions = PollCompletions(seen)
+    val old = run("last-week").copy(sideThreadId = "side")
+    val whileUpdating = run("while-updating")
+    val first = RunPage(listOf(whileUpdating, run("main"), old), sideChats = true)
+    assertTrue(completions.meetSideChats(first))
+    assertEquals(listOf(whileUpdating), completions.page(first.runs))
 
-    // 앱을 다시 켜면 저장한 것만 남는다.
-    val completions = PollCompletions(seen).apply { seenUntil = before.seenUntil }
-    val old = run("last-week").copy(updatedAt = minute, sideThreadId = "side")
-    val late = run("late").copy(updatedAt = 99 * minute)
-    val new = run("new").copy(updatedAt = 120 * minute, sideThreadId = "other")
-    assertEquals(listOf(late, new), completions.page(listOf(new, main, late, old)))
-    assertEquals(listOf(late, new), completions.page(listOf(new, main, late, old)))
+    // 앱을 다시 켜면 저장한 것만 남는다. 아직 알리지 못한 답을 잃지 않는다.
+    val restarted = PollCompletions(seen).apply { knowsSideChats = completions.knowsSideChats }
+    val new = run("new").copy(sideThreadId = "other")
+    val next = RunPage(listOf(new) + first.runs, sideChats = true)
+    assertFalse(restarted.meetSideChats(next))
+    assertEquals(listOf(whileUpdating, new), restarted.page(next.runs))
   }
 
   @Test
-  fun `서버가 보낸 시각을 읽고, 읽을 수 없으면 받지 않는다`() {
-    assertEquals(1_798_074_123_004, listed().updatedAt)
-    assertThrows(IOException::class.java) { listed("updatedAt" to "어제") }
+  fun `앱을 먼저 바꾸면, 곁가지를 아는 서버가 처음 답할 때까지 기다렸다가 지난 답을 거른다`() {
+    val completions = PollCompletions(mutableSetOf("main"))
+    val main = listOf(run("main"))
+    assertFalse(completions.meetSideChats(RunPage(main, sideChats = false)))
+    assertEquals(emptyList<RunRecord>(), completions.page(main))
+    val newer = RunPage(listOf(run("last-week").copy(sideThreadId = "side")) + main, sideChats = true)
+    assertTrue(completions.meetSideChats(newer))
+    assertEquals(emptyList<RunRecord>(), completions.page(newer.runs))
+  }
+
+  @Test
+  fun `옛 서버의 목록은 곁가지를 모르는 것으로 읽는다`() {
+    assertFalse(runPage(JSONObject("""{"runs":[]}"""), "space").sideChats)
+    assertTrue(runPage(JSONObject("""{"runs":[],"sideChats":true}"""), "space").sideChats)
   }
 
   @Test
@@ -394,9 +405,9 @@ class NotificationPollingTest {
       "threadId" to "thread",
       "status" to "completed",
       "trigger" to "user",
-      "updatedAt" to "2026-12-24T01:02:03.004Z",
     )
-    return runRecord(JSONObject(row + fields), "space")
+    val root = JSONObject(mapOf("runs" to listOf(row + fields)))
+    return runPage(root, "space").runs.single()
   }
 
   private fun run(id: String) = RunRecord(
@@ -409,7 +420,6 @@ class NotificationPollingTest {
     threadId = "thread-$id",
     sideThreadId = null,
     status = "completed",
-    updatedAt = 0,
     prompt = "Prompt",
     trigger = "message",
     notificationsEnabled = true,

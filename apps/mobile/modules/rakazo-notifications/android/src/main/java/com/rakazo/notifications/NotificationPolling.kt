@@ -2,12 +2,9 @@ package com.rakazo.notifications
 
 import org.json.JSONObject
 import java.io.IOException
-import java.text.ParsePosition
-import java.text.SimpleDateFormat
-import java.util.Locale
 
-/** 작업은 끝난 시각을 적고 조금 뒤에 목록에 나온다. 이보다 먼저 끝난 것만 지난 작업으로 본다. */
-private const val LISTED_LATE_MS = 5 * 60_000L
+/** 작업 목록. `sideChats`는 서버가 곁가지를 아는지다. 옛 서버는 곁가지를 빼거나 본 대화처럼 준다. */
+internal data class RunPage(val runs: List<RunRecord>, val sideChats: Boolean)
 
 internal data class RunRecord(
   val runId: String,
@@ -20,14 +17,20 @@ internal data class RunRecord(
   /** 봇의 본 대화가 아니라 곁가지에서 돈 작업이면 그 곁가지. */
   val sideThreadId: String?,
   val status: String,
-  /** 서버 시각(ms). 끝난 작업은 끝난 때다. */
-  val updatedAt: Long,
   val prompt: String,
   val trigger: String,
   val notificationsEnabled: Boolean,
 )
 
-internal fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
+internal fun runPage(root: JSONObject, spaceId: String): RunPage {
+  val rows = root.optJSONArray("runs") ?: throw IOException("Invalid activity response")
+  val runs = List(rows.length()) { index ->
+    runRecord(rows.optJSONObject(index) ?: throw IOException("Invalid activity response"), spaceId)
+  }
+  return RunPage(runs, root.optBoolean("sideChats"))
+}
+
+private fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
   runId = row.requiredString("runId"),
   spaceId = spaceId,
   botId = row.requiredString("botId"),
@@ -37,16 +40,10 @@ internal fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
   threadId = row.requiredString("threadId"),
   sideThreadId = row.optionalString("sideThreadId"),
   status = row.requiredString("status"),
-  updatedAt = serverTime(row.requiredString("updatedAt")),
   prompt = row.optString("promptSnippet"),
   trigger = row.requiredString("trigger"),
   notificationsEnabled = row.optBoolean("notificationsEnabled", true),
 )
-
-/** 안드로이드 7에는 java.time이 없다. */
-private fun serverTime(text: String): Long =
-  SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US).parse(text, ParsePosition(0))?.time
-    ?: throw IOException("Invalid activity response")
 
 /** 작업이 돈 대화. 답을 읽을 때와 알림을 눌러 열 때 같은 곳을 가리킨다. */
 internal fun chatTarget(run: RunRecord): Map<String, String> = when {
@@ -67,8 +64,19 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
   private var session: Session? = null
   private val pending = linkedMapOf<String, RunRecord>()
 
-  /** 본 작업 가운데 가장 늦게 끝난 때. */
-  var seenUntil = 0L
+  /** 이 폰이 곁가지가 든 목록을 받은 적이 있는지. */
+  var knowsSideChats = false
+
+  /**
+   * 앱이나 서버가 새로 바뀌어 곁가지가 처음 나타나면, 그때 있는 것은 지난 답이라 본 것으로 친다. 처음이면
+   * true이고 저장해야 한다.
+   */
+  fun meetSideChats(recent: RunPage): Boolean {
+    if (knowsSideChats || !recent.sideChats) return false
+    seen += recent.runs.filter { it.sideThreadId != null }.map { it.runId }
+    knowsSideChats = true
+    return true
+  }
 
   // The discard must reach storage before the poller can stop: a restart reloads
   // only what persisted, and would repost the muted reply once the bot is unmuted.
@@ -96,10 +104,6 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
     isOpenThread: (RunRecord) -> Boolean,
     attention: (RunRecord) -> Unit,
   ): List<RunRecord> {
-    // 목록은 대화마다 마지막 작업 하나다. 서버가 곁가지를 새로 주거나 다른 대화를 지우면 예전에 끝난
-    // 작업이 처음 나타난다. 새 답이 아니다.
-    seen += recent.filter { it.runId !in pending && it.updatedAt < seenUntil - LISTED_LATE_MS }.map { it.runId }
-    seenUntil = maxOf(seenUntil, recent.maxOfOrNull { it.updatedAt } ?: 0L)
     val candidates = LinkedHashMap(pending)
     recent.asReversed().forEach { candidates[it.runId] = it }
     pending.clear()

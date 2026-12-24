@@ -145,10 +145,11 @@ class RakazoNotificationService : Service() {
           ?: avatarStyle(storage.endpoint, token, storage.spaceId, storage.headers)
             .also { selectedAvatarStyle = it }
         if (generation != sessionGeneration.get()) return
-        val active = runs(storage.endpoint, token, storage.spaceId, storage.headers, "active")
+        val active = runs(storage.endpoint, token, storage.spaceId, storage.headers, "active").runs
         val working = active.filter(::isWorking).filter { it.notificationsEnabled }
         if (generation != sessionGeneration.get()) return
-        val recent = runs(storage.endpoint, token, storage.spaceId, storage.headers, "recent")
+        val page = runs(storage.endpoint, token, storage.spaceId, storage.headers, "recent")
+        val recent = page.runs
         var replyLookups = emptyList<RunRecord>()
         val immediate = mutableListOf<Pair<RunRecord, NotificationCopy>>()
         if (!runIfCurrent(generation) {
@@ -157,10 +158,11 @@ class RakazoNotificationService : Service() {
             if (visibleWorking.isEmpty()) clearLive() else {
               showLive(visibleWorking, avatarStyle, copyContext)
             }
+            val metSideChats = completions.meetSideChats(page)
             replyLookups = completions.prepare(recent, seeded, settings, ::isOpenThread) { run ->
               immediate += run to attentionCopy(copyContext, run)
             }
-            persistCompleted(seeded)
+            persistCompleted(seeded && !metSideChats)
             val waiting = active.filter { it.status == "waiting_input" || it.status == "waiting_takeover" }
             HomeWidget.addWaiting(this, storage.spaceId, waiting.associate { it.runId to if (it.groupId == null) listOfNotNull("bot", it.botId, it.sideThreadId).joinToString(":") else "group:${it.groupId}" })
             if (settings.needsAttention) waiting.filter { it.notificationsEnabled }
@@ -246,7 +248,8 @@ class RakazoNotificationService : Service() {
     historyWrites.persistIfChanged(seeded, knownCompleted) { seen ->
       getSharedPreferences(STATE_PREFERENCES, MODE_PRIVATE).edit()
         .putStringSet(SEEN_RUNS, seen)
-        .putLong(SEEN_RUNS_UNTIL, completions.seenUntil)
+        .putBoolean(SEEN_RUNS_SEEDED, true)
+        .putBoolean(KNOWS_SIDE_CHATS, completions.knowsSideChats)
         .apply()
     }
   }
@@ -266,13 +269,14 @@ class RakazoNotificationService : Service() {
           state.edit()
             .putString(SEEN_RUNS_SPACE_ID, spaceId)
             .remove(SEEN_RUNS)
-            .remove(SEEN_RUNS_UNTIL)
+            .putBoolean(SEEN_RUNS_SEEDED, false)
+            .remove(KNOWS_SIDE_CHATS)
             .apply()
         }
-        completions.seenUntil = state.getLong(SEEN_RUNS_UNTIL, 0L)
+        completions.knowsSideChats = state.getBoolean(KNOWS_SIDE_CHATS, false)
         historySpaceId = spaceId
       }
-      state.contains(SEEN_RUNS_UNTIL)
+      state.getBoolean(SEEN_RUNS_SEEDED, false)
     }
 
   private fun post(run: RunRecord, copy: NotificationCopy) {
@@ -441,7 +445,8 @@ class RakazoNotificationService : Service() {
     private const val EXTRA_MUTED_BOT_ID = "com.rakazo.notifications.MUTED_BOT_ID"
     private const val STATE_PREFERENCES = "com.rakazo.notification_state"
     private const val SEEN_RUNS = "seen_runs"
-    private const val SEEN_RUNS_UNTIL = "seen_runs_until"
+    private const val SEEN_RUNS_SEEDED = "seen_runs_seeded"
+    private const val KNOWS_SIDE_CHATS = "knows_side_chats"
     private const val SEEN_RUNS_SPACE_ID = "seen_runs_space_id"
     internal const val EXTRA_RUN_ID = "rakazo.runId"
     private const val THREAD_NOTIFICATION_IDS = "thread_notification_ids"
@@ -532,12 +537,9 @@ private fun runs(
   spaceId: String,
   headers: String,
   filter: String,
-): List<RunRecord> {
-  val root = rpc(endpoint, token, spaceId, headers, "runs/list", JSONObject().put("filter", filter).put("sideChats", true))
-  val rows = root.optJSONArray("runs") ?: throw IOException("Invalid activity response")
-  return List(rows.length()) { index ->
-    runRecord(rows.optJSONObject(index) ?: throw IOException("Invalid activity response"), spaceId)
-  }
+): RunPage {
+  val input = JSONObject().put("filter", filter).put("sideChats", true)
+  return runPage(rpc(endpoint, token, spaceId, headers, "runs/list", input), spaceId)
 }
 
 private fun isWorking(run: RunRecord): Boolean =
