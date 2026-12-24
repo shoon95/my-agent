@@ -183,6 +183,8 @@ export function prepareMeetings(
     : now;
   const ready = waiting.filter(({ at }) => checked >= at - prepLead);
   if (ready.length < waiting.length) storeSetting(db, "prepMail", wanted);
+  // 기다리던 약속이 시작했거나 자동 제안을 껐으면 메일을 읽을 까닭도 없다.
+  else if (meetingMail(db)) storeSetting(db, "prepMail", "");
   return db.atomic(
     () =>
       ready.filter(

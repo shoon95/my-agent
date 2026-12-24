@@ -301,6 +301,9 @@ test("mail wanted for a meeting is left alone once suggestions are off", async (
   planAction(state.db, { action: "preferences", enabled: false, text: "" });
   state.busy = false;
   await at("24T09:31");
+  // 약속이 시작한 뒤에 다시 켜도 남은 요청이 없다.
+  planAction(state.db, { action: "preferences", enabled: true, text: "" });
+  await at("24T10:05");
   assert.deepEqual(state.checks, []);
 });
 
