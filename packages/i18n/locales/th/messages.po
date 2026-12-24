@@ -2130,6 +2130,11 @@ msgstr "เก็บถาวรบอท “{0}” โดยไม่ลบไ�
 msgid "Allow clicks and typing."
 msgstr "อนุญาตการคลิกและการพิมพ์"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "สร้างโน้ต “{0}” ไหม?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2142,6 +2147,18 @@ msgstr "อนุญาตการเชื่อมต่อ API แบบก�
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "อนุญาตทุกไซต์"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "ลบสิ่งนี้ออกจากความจำไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "สร้างรูปภาพไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "สร้างวิดีโอไหม?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2216,6 +2233,10 @@ msgstr "อนุญาตให้ Rakazo ใช้การจดจำเส�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "ส่งอีเมลถึง “{0}” ไหม?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "ส่งข้อความนี้ในนามของคุณจากแอปข้อความบน Mac ของคุณไหม?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2819,6 +2840,7 @@ msgstr "แนบไฟล์"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "ไฟล์แนบ"
 
@@ -4010,6 +4032,10 @@ msgstr "ตรวจสอบการอัปเดต"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "ตรวจสอบสถานการณ์"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "ตรวจสอบความคืบหน้าของวิดีโอไหม"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7931,6 +7957,7 @@ msgstr "ปฏิเสธ"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "คำอธิบาย"
 
@@ -9901,6 +9928,7 @@ msgstr "ไม่สนใจ"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "รูปภาพ"
 
@@ -12120,6 +12148,7 @@ msgstr "สัปดาห์หน้า"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "ไม่ใช่"
 
@@ -14297,6 +14326,7 @@ msgstr "เสียงแบบเรียลไทม์"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "เหตุผล"
 
@@ -14994,6 +15024,7 @@ msgstr "การตอบกลับ"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "ตอบกลับ"
 
@@ -18704,6 +18735,7 @@ msgstr "เวลาที่รันอาจแตกต่างกัน"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "ชื่อเรื่อง"
 
@@ -20258,6 +20290,7 @@ msgstr "รายปี −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "ใช่"
 

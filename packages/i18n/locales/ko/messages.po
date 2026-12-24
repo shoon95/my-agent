@@ -2135,6 +2135,11 @@ msgstr "‎“{0}” 봇을 지우지 않고 보관할까요?"
 msgid "Allow clicks and typing."
 msgstr "클릭과 입력을 허용합니다."
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "‎“{0}” 메모를 만들까요?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2147,6 +2152,18 @@ msgstr "사용자 지정 API 연결 허용"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "모든 사이트 허용"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "이 기억을 지울까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "이미지를 만들까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "동영상을 만들까요?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2221,6 +2238,10 @@ msgstr "시스템 설정에서 Rakazo가 음성 인식과 마이크를 사용하
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "“{0}”에게 메일을 보낼까요?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Mac의 메시지 앱에서 내 이름으로 보낼까요?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2824,6 +2845,7 @@ msgstr "파일 첨부"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "첨부 파일"
 
@@ -4017,6 +4039,10 @@ msgstr "업데이트 확인"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "확인해 주세요."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "동영상이 얼마나 됐는지 확인할까요?"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7946,6 +7972,7 @@ msgstr "거부"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "설명"
 
@@ -9920,6 +9947,7 @@ msgstr "무시"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "이미지"
 
@@ -12140,6 +12168,7 @@ msgstr "다음 주"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "아니요"
 
@@ -14321,6 +14350,7 @@ msgstr "실시간 음성"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "사유"
 
@@ -15018,6 +15048,7 @@ msgstr "답장"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "답장"
 
@@ -18732,6 +18763,7 @@ msgstr "실행 시간이 달라질 수 있습니다"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "제목"
 
@@ -20287,6 +20319,7 @@ msgstr "연간 −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "예"
 

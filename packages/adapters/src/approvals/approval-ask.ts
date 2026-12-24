@@ -1,9 +1,15 @@
 import type { ConnectorTool, ToolBatch } from "@rakazo/adapter-kit";
-import type { AskReceipt, MessageBlock, RoutineUpdateApproval } from "@rakazo/contracts";
+import type {
+  AskReceipt,
+  BuiltinToolName,
+  MessageBlock,
+  RoutineUpdateApproval,
+} from "@rakazo/contracts";
 import {
   ALWAYS_ALLOW_BATCH_LABEL,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   draftBatchEntry,
+  isBuiltinToolName,
   OutgoingDraft,
   TEAM_CHAT_RULES_MAX_LENGTH,
 } from "@rakazo/contracts";
@@ -294,7 +300,6 @@ function approvalAskBlock(
     };
   }
   if (toolName === "user_computer_shell") {
-    const cwd = typeof args.cwd === "string" && args.cwd.trim() ? `cd ${args.cwd.trim()}\n` : "";
     const title = say("runOnComputer");
     return {
       kind: "ask",
@@ -302,7 +307,7 @@ function approvalAskBlock(
       text: title.text,
       words: { text: title.marks },
       detail: truncate(
-        redactSecrets(`${cwd}${String(args.command ?? "")}`, secrets),
+        redactSecrets(commandInFolder(args.command, String(args.cwd ?? "").trim()), secrets),
         MAX_APPROVAL_DETAIL_LENGTH,
       ),
       detailFormat: "code",
@@ -381,6 +386,12 @@ function approvalAskBlock(
   };
 }
 
+/** A folder with a space at either end is quoted, or it reads as another folder. */
+function commandInFolder(command: unknown, folder: string): string {
+  const shown = folder === folder.trim() ? folder : JSON.stringify(folder);
+  return `${shown ? `cd ${shown}\n` : ""}${String(command ?? "")}`;
+}
+
 /** 제목은 마크다운으로 그려지므로 사람이 지은 이름이 서식으로 바뀌지 않게 한다. */
 function escapeCardTitle(name: string): string {
   return name.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
@@ -420,10 +431,16 @@ export function approvalActionName(
   batch: ToolBatch | undefined,
   secrets: string[],
 ): string {
+  if (checksVideo(toolName, args)) return CHECK_VIDEO;
   return (
     batchActionNames(args, batch, secrets) ?? readableToolName(redactSecrets(toolName, secrets))
   );
 }
+
+export const CHECK_VIDEO = "Check video";
+/** With only a job, the tool makes nothing: it looks up a video already asked for. */
+const checksVideo = (toolName: string, args: Record<string, unknown>) =>
+  toolName === "generate_video" && args.prompt === undefined && args.jobId !== undefined;
 
 function cardTitle(title: string | WordedText, secrets: string[]): WordedText {
   return cleanWords(joinWords([title]), (text) =>
@@ -467,7 +484,10 @@ function approvalQuestion(
   const target = questionTarget(args, secrets);
   // Without a recipient, the target is something else, such as the title.
   if (toolName === "send_email" && args.to && target) return ask("sendEmail", target);
-  if (toolName === "shell" && !target) return say("runShell");
+  if (toolName === "create_note" && !args.to && target) return ask("createNote", target);
+  if (checksVideo(toolName, args)) return say("checkVideo");
+  const own = isBuiltinToolName(toolName) && !target ? OWN_QUESTIONS[toolName] : undefined;
+  if (own) return say(own);
   const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
   const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
   const action = account ? accountToolName(account, tool) : tool;
@@ -520,7 +540,7 @@ function approvalDetail(
         : SITE_SENDING_TOOLS.has(toolName)
           ? ["url", "method", "headers", "body"]
           : undefined,
-      toolName === "send_email" ? EMAIL_PHRASES : undefined,
+      toolName,
     );
   const value = batch ? args[batch.items] : undefined;
   const items = Array.isArray(value) ? value : batch?.acceptsSingle ? [value] : undefined;
@@ -618,7 +638,16 @@ function approvalDetail(
     groups.push({ rows: byRank(rows) });
   } else {
     top.push(...(inWords?.top ?? []));
-    groups.push({ rows: byRank([...(inWords?.rows ?? []), ...shown(inWords?.rest ?? args)]) });
+    const rest = { ...(inWords?.rest ?? args) };
+    if (toolName === "generate_video" && typeof rest.durationSeconds === "number") {
+      top.push(say("seconds", String(rest.durationSeconds)));
+      delete rest.durationSeconds;
+    }
+    if (toolName === "shell" && typeof rest.cwd === "string" && typeof rest.command === "string") {
+      rest.command = commandInFolder(rest.command, rest.cwd);
+      delete rest.cwd;
+    }
+    groups.push({ rows: byRank([...(inWords?.rows ?? []), ...shown(rest)]) });
   }
   const left = scopeLines.length - scope.length;
   return cleanWords(cardText(top, groups, MAX_APPROVAL_DETAIL_LENGTH, left), (text) =>
@@ -628,15 +657,35 @@ function approvalDetail(
 
 /** Argument names that mean the same in every tool. A `To` can be a person or a date. */
 const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
-const EMAIL_PHRASES: CardPhrase[] = [...ARGUMENT_PHRASES, "to", "text"];
+/** And in every built-in tool. A connected app names its own arguments. */
+const OWN_PHRASES: CardPhrase[] = [...ARGUMENT_PHRASES, "text", "title", "description", "reason"];
+/** What built-in tools call by another name than the card. */
+const OWN_NAMES: Partial<Record<BuiltinToolName, Record<string, CardPhrase>>> = {
+  send_email: { to: "to", inReplyTo: "reply" },
+  draft_mac_mail: { to: "to" },
+  send_mac_message: { chat: "to" },
+  generate_image: { prompt: "description", use_attached_images: "attachment", images: "image" },
+  generate_video: { prompt: "description" },
+};
+/** What built-in tools ask. A call that names where it goes asks about that. */
+const OWN_QUESTIONS: Partial<Record<BuiltinToolName, CardPhrase>> = {
+  shell: "runShell",
+  generate_image: "generateImage",
+  generate_video: "generateVideo",
+  send_mac_message: "sendMacMessage",
+  forget_memory: "forgetMemory",
+};
 
 /** Every argument under its name, since any one may name who or where a call reaches. */
 function argumentRows(
   values: Record<string, unknown>,
   secrets: string[],
   keys = Object.keys(values),
-  phrases = ARGUMENT_PHRASES,
+  toolName = "",
 ): ValueRow[] {
+  const own = isBuiltinToolName(toolName);
+  const names = new Map(Object.entries((own && OWN_NAMES[toolName]) || {}));
+  const phrases = own ? OWN_PHRASES : ARGUMENT_PHRASES;
   return byRank(
     keys.flatMap((key) => {
       const value = values[key];
@@ -645,8 +694,9 @@ function argumentRows(
       if (!text) return [];
       // A key is redacted only as shown, so values are still read by their real keys.
       const name = previewLine(readableArgumentName(redactSecrets(key, secrets)));
-      const phrase = phrases.find((phrase) => CARD_PHRASES[phrase] === name);
-      return [valueRow(phrase ? say(phrase) : name, text, typeof value !== "string")];
+      const phrase = names.get(key) ?? phrases.find((phrase) => CARD_PHRASES[phrase] === name);
+      const row = valueRow(phrase ? say(phrase) : name, text, typeof value !== "string");
+      return [typeof value === "boolean" ? { ...row, phrase: say(value ? "yes" : "no") } : row];
     }),
   );
 }

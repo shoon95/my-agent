@@ -2131,6 +2131,11 @@ msgstr "Архівувати бота «{0}», не видаляючи його?
 msgid "Allow clicks and typing."
 msgstr "Дозволити кліки та введення тексту."
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "Створити нотатку «{0}»?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2143,6 +2148,18 @@ msgstr "Дозволити власні з'єднання API"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "Дозволити всі сайти"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "Видалити це з пам'яті?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "Створити зображення?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "Створити відео?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2217,6 +2234,10 @@ msgstr "Дозвольте Rakazo використовувати розпізн�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Надіслати лист на «{0}»?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Надіслати це від вашого імені з програми «Повідомлення» на вашому Mac?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2820,6 +2841,7 @@ msgstr "Прикріпити файл"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "Вкладення"
 
@@ -4011,6 +4033,10 @@ msgstr "Перевірити оновлення"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "Заходьте."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Перевірити перебіг створення відео?"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7932,6 +7958,7 @@ msgstr "Відхилити"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "Опис"
 
@@ -9902,6 +9929,7 @@ msgstr "Ігнорувати"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "Зображення"
 
@@ -12121,6 +12149,7 @@ msgstr "Наступного тижня"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "Ні"
 
@@ -14298,6 +14327,7 @@ msgstr "Голос у реальному часі"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "Причина"
 
@@ -14995,6 +15025,7 @@ msgstr "відповідь"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "Відповісти"
 
@@ -18705,6 +18736,7 @@ msgstr "Час може відрізнятися"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "Заголовок"
 
@@ -20259,6 +20291,7 @@ msgstr "Щорічно −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "Так"
 

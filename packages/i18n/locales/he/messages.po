@@ -2136,6 +2136,11 @@ msgstr "להעביר את הבוט ”{0}“ לארכיון בלי למחוק א
 msgid "Allow clicks and typing."
 msgstr "יש לאפשר לחיצות והקלדה."
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "ליצור את הפתק ”{0}“?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2148,6 +2153,18 @@ msgstr "לאפשר חיבורי API מותאמים אישית"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "לאפשר בכל האתרים"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "למחוק את זה מהזיכרון?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "ליצור תמונה?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "ליצור סרטון?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2222,6 +2239,10 @@ msgstr "יש לאפשר ל-Rakazo להשתמש בזיהוי דיבור ובמי�
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "לשלוח אימייל אל ”{0}“?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "לשלוח את זה בשמך מאפליקציית ההודעות ב-Mac שלך?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2825,6 +2846,7 @@ msgstr "צירוף קובץ"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "קובץ מצורף"
 
@@ -4016,6 +4038,10 @@ msgstr "בדיקת עדכונים"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "לבדוק מה המצב."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "לבדוק את התקדמות הסרטון?"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7937,6 +7963,7 @@ msgstr "דחייה"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "תיאור"
 
@@ -9907,6 +9934,7 @@ msgstr "התעלמות"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "תמונה"
 
@@ -12126,6 +12154,7 @@ msgstr "בשבוע הבא"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "לא"
 
@@ -14303,6 +14332,7 @@ msgstr "קול בזמן אמת"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "סיבה"
 
@@ -15000,6 +15030,7 @@ msgstr "תשובה"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "תשובה"
 
@@ -18710,6 +18741,7 @@ msgstr "התזמון עשוי להשתנות"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "כותרת"
 
@@ -20264,6 +20296,7 @@ msgstr "שנתי −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "כן"
 

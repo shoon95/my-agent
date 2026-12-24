@@ -2136,6 +2136,11 @@ msgstr "ボット「{0}」を削除せずにアーカイブしますか？"
 msgid "Allow clicks and typing."
 msgstr "クリックと入力を許可します。"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "メモ「{0}」を作成しますか？"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2148,6 +2153,18 @@ msgstr "カスタムAPI接続を許可"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "すべてのサイトを許可"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "これをメモリから削除しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "画像を作成しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "動画を作成しますか？"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2222,6 +2239,10 @@ msgstr "システム設定で、Rakazoに音声認識とマイクの使用を許
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "「{0}」にメールを送信しますか？"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Macのメッセージアプリから、あなたの名前でこれを送信しますか？"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2825,6 +2846,7 @@ msgstr "ファイルを添付"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "添付ファイル"
 
@@ -4016,6 +4038,10 @@ msgstr "アップデートを確認"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "状況を確認してください。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "動画の進み具合を確認しますか？"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7937,6 +7963,7 @@ msgstr "拒否"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "説明"
 
@@ -9907,6 +9934,7 @@ msgstr "無視"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "画像"
 
@@ -12126,6 +12154,7 @@ msgstr "来週"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "いいえ"
 
@@ -14303,6 +14332,7 @@ msgstr "リアルタイム音声"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "理由"
 
@@ -15000,6 +15030,7 @@ msgstr "返信"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "返信"
 
@@ -18710,6 +18741,7 @@ msgstr "実行タイミングが異なる場合があります"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "タイトル"
 
@@ -20264,6 +20296,7 @@ msgstr "年払い −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "はい"
 

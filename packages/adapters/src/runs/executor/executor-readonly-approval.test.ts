@@ -1074,8 +1074,10 @@ it("enqueues pending work and names the card when an approval pauses its current
   const f = fixture({ name: "shell", trigger: "webhook" });
   const paused = { continuationRunId: "pending-run", messageId: "card-1" };
   f.pauseRunForInput.mockResolvedValueOnce(paused);
+  f.prisma.user.findUnique.mockResolvedValue({ locale: "ko" } as never);
   await f.run();
-  expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "help", messageId: "card-1" });
+  const alert = { title: "Assistant 승인 요청", body: "명령 실행" };
+  expect(notify.mock.lastCall?.[2]).toMatchObject({ kind: "help", messageId: "card-1", ...alert });
   expect(f.enqueue).toHaveBeenCalledWith(
     expect.objectContaining({ payload: { runId: "pending-run" } }),
   );
