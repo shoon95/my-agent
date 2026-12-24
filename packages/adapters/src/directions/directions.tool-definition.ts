@@ -8,7 +8,7 @@ export const SHOW_DIRECTIONS = "show_directions";
 /**
  * 단추에 보이는 이름이 곧 지도에 넘기는 이름이다. 주소처럼 생긴 값은 받지 않는다. 카드 번호나 비밀번호는
  * 장소일 수 없어 묻지 않고 거절한다. 안 보이는 글자는 숫자 사이에도, 앞뒤 말과의 사이에도 올 수 있어
- * 뺀 것과 띄운 것을 모두 본다.
+ * 뺀 것과 나눈 것을 모두 본다.
  */
 const place = z
   .string()
@@ -16,7 +16,9 @@ const place = z
   .transform((value) => flatProductText(value) ?? "")
   .refine((name) => /[\p{L}\p{N}]/u.test(name) && !/:\/\/|^www\./i.test(name))
   .refine((name) =>
-    ["", " "].every((gap) => !findSensitiveText(name.replace(/\p{Cf}/gu, gap)).length),
+    [name.replace(/\p{Cf}/gu, ""), ...name.split(/\p{Cf}/u)].every(
+      (part) => !findSensitiveText(part).length,
+    ),
   );
 
 export const directionsArgs = Directions.extend({
