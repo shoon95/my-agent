@@ -2,6 +2,7 @@ import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
 import { CARD_PHRASES, joinWords, say } from "@rakazo/core";
+import { hostScreenAction } from "../computers/screens/host-screen.js";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
 
@@ -100,7 +101,9 @@ const SCREEN_STEPS = new Map<unknown, (step: Step) => [CardPhrase, (string | Wor
 
 /** A step under the name of what it does and where: `Type text [5]`. A click has only a place. */
 export function screenStep(value: unknown, redact: (text: string) => string): ValueRow {
-  const step = (value && typeof value === "object" ? value : {}) as Step;
+  // What runs drops values its kind does not take, so the card leaves them out too.
+  const { data = value } = hostScreenAction.safeParse(value);
+  const step = (data && typeof data === "object" ? data : {}) as Step;
   const { kind, element, x, y } = step;
   const at = element !== undefined ? `[${element}]` : x !== undefined ? `${x},${y}` : "";
   const [phrase, does] = SCREEN_STEPS.get(kind)?.(step) ?? [];

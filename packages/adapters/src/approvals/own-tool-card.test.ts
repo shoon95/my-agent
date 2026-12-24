@@ -121,6 +121,9 @@ describe("the card of a built-in tool", () => {
       { kind: "set", element: 7, value: "" },
       { kind: "key", key: "l", modifiers: ["cmd", "shift"] },
       { kind: "key", key: "return", element: 5 },
+      // Only a click or a scroll goes to a point, and a menu or a wait goes nowhere.
+      { kind: "key", key: "tab", x: 120, y: 50 },
+      { kind: "menu", path: ["Edit"], element: 9 },
       { kind: "scroll", direction: "down", element: 2 },
       { kind: "scroll", direction: "left", x: 3, y: 4 },
       { kind: "menu", path: ["File", "New Tab"] },
@@ -131,9 +134,20 @@ describe("the card of a built-in tool", () => {
       // Quoted, since a line break at the end can send what is typed.
       ...['<typeText> [5]: "Say \\"late\\" [3]\\n"', '<typeText>: "key [redacted] \\u{202e}abc"'],
       ...['<change> [7]: ""', "<pressKey>: cmd+shift+l", "<pressKey> [5]: return"],
+      ...["<pressKey>: tab", "<menuBar>: Edit"],
       ...["<scroll> [2]: ↓", "<scroll> 3,4: ←", "<menuBar>: File > New Tab"],
       "<wait>: <seconds 0.5>",
     ]);
+  });
+
+  it("still shows the end of steps that filled a card before they had names", () => {
+    const wait = { kind: "wait", ms: 5 };
+    // A wait took 9 characters with its line break: 23 of them leave this much of 4,000.
+    const text = `${"x".repeat(4_000 - 23 * 9 - "type ''n".length - 1)}\n`;
+    const actions = [...Array(23).fill(wait), { kind: "type", text }];
+    expect(drawn("user_computer_act", { app: "Notes", actions }).at(-1)).toBe(
+      `<typeText>: ${JSON.stringify(text)}`,
+    );
   });
 
   it("still shows the step after a text too long for the card", () => {

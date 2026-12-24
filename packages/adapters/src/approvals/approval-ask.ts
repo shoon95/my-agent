@@ -78,7 +78,7 @@ export type FleetCardSummary = {
  * instructions plus the two length lines above them. A child settings card has room beside the
  * request for the settings' names, and for eight characters that stand for a hidden one, as do
  * those of a bot's model or routine and of groups. A phone call's holds how the call goes under
- * its values, and a shared page's who can open it.
+ * its values, a shared page's who can open it, and a screen's the names of its steps.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
@@ -89,7 +89,8 @@ export function approvalDetailLength(toolName: string): number {
     return 8 * MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "place_call")
     return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
-  if (toolName === "save_page") return MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
+  if (toolName === "save_page" || USER_COMPUTER_SCREEN_TOOLS.has(toolName))
+    return MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   return MAX_APPROVAL_DETAIL_LENGTH;
 }
 
@@ -287,7 +288,7 @@ function approvalAskBlock(
     const redact = (text: string) => redactSecrets(text, asWritten(secrets));
     const actions = Array.isArray(args.actions) ? args.actions : [];
     const rows = actions.map((action) => screenStep(action, redact));
-    const steps = cleanWords(cardText([], [{ rows }], MAX_APPROVAL_DETAIL_LENGTH), redact);
+    const steps = cleanWords(cardText([], [{ rows }], approvalDetailLength(toolName)), redact);
     return {
       kind: "ask",
       approvalEffectId: effectId,

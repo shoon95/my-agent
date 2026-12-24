@@ -298,6 +298,8 @@ describe("approval card phrases", () => {
     expect(steps.map((step) => shown(step, [])).join(", ")).toBe(
       "누르기, 글 입력, 변경, 키 누르기, 넘기기, 메뉴 막대, 기다리기",
     );
+    // The macro's stand-in counts in English, so a spare zero tells its words from the stored text.
+    expect(shown("seconds", ["00"])).toBe("0 seconds");
     const { text, marks } = row(joinWords([say("typeText"), " [5]"]), '"Click: [3]"');
     const card: Ask = { kind: "ask", text: "", detail: text, words: { detail: marks } };
     expect(askRows(card)).toMatchObject([{ name: "글 입력 [5]", text: '"Click: [3]"' }]);
