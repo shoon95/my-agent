@@ -41,14 +41,15 @@ const CODE_FIELD = "^(id|.+Id|mimeType)$";
 const codeField = new RegExp(CODE_FIELD);
 /**
  * Fields with a few set values, such as `detailFormat: "text"`: what a part is or how it stands.
- * Only such a value is left out, as a tool's argument of that name or a call's outcome has words.
+ * Only such a value is left out, as another part or a tool's argument has words in such a field.
  */
 const CHOICES = [
   [
-    "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|purpose|reportKind|role|status|thinkingLevel|transport|type)$",
+    "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|purpose|reportKind|role|status|thinkingLevel|type)$",
     "^[A-Za-z_-]+$",
   ],
   ["^outcome$", "^(created|cancelled)$"],
+  ["^transport$", "^(streamable_http|sse|stdio)$"],
 ] as const;
 const choices = CHOICES.map(([field, value]) => [new RegExp(field), new RegExp(value)] as const);
 /** The same rule for Postgres. */
@@ -56,6 +57,12 @@ const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_r
   ([field, value]) =>
     ` && !(@.key like_regex "${field}" && @.value.type() == "string" && @.value like_regex "${value}")`,
 ).join("")}).value[*] ? (@.type() == "string")`;
+/** A call's outcome is in words, even one that an approval's action is set to. */
+const CALL_OUTCOME = '$[*] ? (@.kind == "phone_call").outcome';
+
+function messageWords(blocks: MessageBlock[]): string[] {
+  return storedWords([blocks, blocks.map((block) => block.kind === "phone_call" && block.outcome)]);
+}
 
 function storedWords(value: unknown): string[] {
   if (typeof value === "string") return [value];
@@ -83,7 +90,8 @@ async function messageMatch(
 ): Promise<MessageMatch> {
   // The whole text is quick to rule out; only what is left is looked through field by field.
   const plaintext = Prisma.sql`(m.blocks::text ILIKE ${`%${escapeJsonSearchWildcards(query)}%`} AND EXISTS (
-    SELECT 1 FROM jsonb_path_query(m.blocks, ${STORED_WORDS}::jsonpath) AS words(word)
+    SELECT 1 FROM (SELECT jsonb_path_query(m.blocks, ${STORED_WORDS}::jsonpath)
+      UNION ALL SELECT jsonb_path_query(m.blocks, ${CALL_OUTCOME}::jsonpath)) AS words(word)
     WHERE word #>> '{}' ILIKE ${`%${escapeSearchWildcards(query)}%`}))`;
   const encryption = contentEncryptionOf(prisma);
   if (!encryption) return { sql: plaintext, limit: SEARCH_LIMIT, pages: 1 };
@@ -532,7 +540,7 @@ function pushMessageHits(
       }
     }
   }
-  if (!messageHit && matchesSearchQuery(ctx.query, ...storedWords(blocks))) {
+  if (!messageHit && matchesSearchQuery(ctx.query, ...messageWords(blocks))) {
     ctx.push({
       kind: "message",
       ...destination,

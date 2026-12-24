@@ -187,10 +187,11 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
           botId,
           blocks: [
             { kind: "text", text: "-", status: "walrus parcel", type: ["narwhal"] },
-            { kind: "text", text: "-", outcome: "Rebooked" },
+            { kind: "channel_message", text: "-", transport: "SMS" },
+            { kind: "phone_call", goal: "-", outcome: "cancelled" },
           ],
         } as never);
-        for (const word of ["parcel", "narwhal", "rebooked"])
+        for (const word of ["parcel", "narwhal", "sms", "cancelled"])
           expect(await messageIds(db.prisma, word), word).toEqual([id]);
         await db.prisma.message.deleteMany({ where: { threadId } });
       }
