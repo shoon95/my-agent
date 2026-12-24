@@ -338,6 +338,8 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "get_current_location",
   // Only confirms what the bot itself sent.
   "send_email",
+  // Only the step the user chose before and after.
+  "set_proactive_frequency",
   "connect_app",
   // Only confirms the bot's own address.
   "claim_email_address",

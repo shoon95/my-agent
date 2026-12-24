@@ -1,4 +1,5 @@
 import "./core-helpers.test";
+import "./frequency.test";
 import "./mail-browser.test";
 import "./naver-connect.test";
 import "./signed-out.test";
@@ -983,8 +984,8 @@ import {
   mailNotice,
   reviewWithMail,
   runPlanner,
-  wake,
 } from "../src/planner";
+import { wake } from "../src/settings";
 test("Seoul planner coalesces changes, respects worker scope, remembers a suggestion and limits follow-up depth", () => {
   const db = new Store(":memory:"),
     now = Date.now();

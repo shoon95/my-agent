@@ -1,0 +1,50 @@
+import { Alert } from "react-native";
+import { currentSessionGeneration } from "../../lib/api/session";
+import { requestPersonal } from "../../lib/meetings/personal-api";
+import { accountQuery, queryClient, useSave } from "../../lib/query/query";
+import { useScreenQuery } from "../../lib/query/screen-query";
+import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { personalServer } from "../../lib/settings/personal-server";
+import { SettingsGroup } from "../settings/settings-group";
+import { MenuPicker } from "../ui/menu-picker";
+
+type Day = { enabled?: boolean; frequency?: { value: string; perDay: number } };
+const label = "먼저 말 걸기";
+const choices = [
+  { key: "less", label: "적게" },
+  { key: "normal", label: "보통" },
+  { key: "more", label: "자주" },
+];
+
+/** 비서가 먼저 말 거는 횟수. 개인 비서가 없거나 이 설정을 모르는 옛 서버면 보이지 않는다. */
+export function ProactiveFrequency() {
+  const generation = currentSessionGeneration();
+  const read = accountQuery("personal-today", () => requestPersonal<Day>(generation, "today"));
+  const { data } = useScreenQuery(read, { enabled: personalServer() });
+  const save = useSave({
+    target: ACCOUNT_SETTINGS,
+    save: (value: string) =>
+      requestPersonal<Day>(generation, "today", { action: "frequency", value }),
+    onSaved: (day) => queryClient.setQueryData(read.queryKey, day),
+    onFailed: () => Alert.alert(label, "바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요."),
+  });
+  if (!data?.frequency) return null;
+  const { value, perDay } = data.frequency;
+  return (
+    <SettingsGroup
+      footer={
+        data.enabled === false
+          ? `지금은 멈춰 있어요. 오늘 화면에서 자동 제안을 켜면 하루에 ${perDay}번까지 먼저 말해요.`
+          : `하루에 ${perDay}번까지 먼저 말해요. 직접 정한 알림과 중요한 메일은 따로 알려 드려요.`
+      }
+    >
+      <MenuPicker
+        label={label}
+        choices={choices}
+        value={value}
+        disabled={save.pending}
+        onChange={(next) => next !== value && save.run(next)}
+      />
+    </SettingsGroup>
+  );
+}
