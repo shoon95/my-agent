@@ -77,11 +77,12 @@ function meetings(t: TestContext) {
     }));
     return prepareMeetings(state.db, state as any, upcoming);
   };
+  const review = () => reviewWithMail(state.db, mailbox);
   /** 그 시각에 본체를 읽고, 지금까지 온 카드의 수를 준다. */
   const at = async (time: string | number) => {
     t.mock.timers.setTime(typeof time === "string" ? korea(time) : time);
     prepare();
-    await reviewWithMail(state.db, mailbox);
+    await review();
     return cards().length;
   };
   /** 그때까지 1분마다 읽는다. */
@@ -93,7 +94,18 @@ function meetings(t: TestContext) {
     state.db.db.close();
     state.db = open();
   };
-  return { state, mail, notes, event, cards, prepare, at, until, reopen };
+  return {
+    state,
+    mail,
+    notes,
+    event,
+    cards,
+    prepare,
+    review,
+    at,
+    until,
+    reopen,
+  };
 }
 const quietUntil = (end: number) => ({
   quiet: { start: 0, end: end * 60, timezone: "Asia/Seoul" },
@@ -294,16 +306,24 @@ test("nothing is told before the mail is read through, but one already looked at
 });
 
 test("mail wanted for a meeting is left alone once suggestions are off", async (t) => {
-  const { state, event, at } = meetings(t);
+  const { state, event, review, at } = meetings(t);
   event("24T10:00", "알파 견적 회의");
   Object.assign(state, { last: 0, busy: true });
   await at("24T09:30");
   planAction(state.db, { action: "preferences", enabled: false, text: "" });
   state.busy = false;
+  await review();
   await at("24T09:31");
   // 약속이 시작한 뒤에 다시 켜도 남은 요청이 없다.
   planAction(state.db, { action: "preferences", enabled: true, text: "" });
   await at("24T10:05");
+  // 기다리던 약속을 취소해도 그렇다.
+  const { values } = event("24T11:00", "베타 견적 회의");
+  state.busy = true;
+  await at("24T10:30");
+  values.status = "cancelled";
+  state.busy = false;
+  await at("24T10:31");
   assert.deepEqual(state.checks, []);
 });
 

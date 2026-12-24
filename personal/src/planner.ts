@@ -270,7 +270,7 @@ export function planAction(
             "SELECT id FROM jobs WHERE kind IN ('brief','news') OR (kind='prepare' AND json_extract(request,'$.recovery')=1)",
           ))
             cancelWork(db, j.id);
-          for (const key of ["wake", "scheduled", "due", "userDue"])
+          for (const key of ["wake", "scheduled", "due", "userDue", "prepMail"])
             storeSetting(db, key, "");
         } else wake(db, now);
         break;
@@ -298,9 +298,9 @@ export async function reviewWithMail(
   const morning = calendar && morningDue(db, now);
   const { version } = mailbox;
   let waiting: Unanswered[] = [];
-  const proactive = setting(db, "proactive") !== "off";
-  const meeting = proactive && meetingMail(db);
-  if (morning || meeting || (scheduled && proactive)) {
+  const meeting = meetingMail(db);
+  const routine = scheduled && setting(db, "proactive") !== "off";
+  if (morning || meeting || routine) {
     const status = mailbox.status();
     if (status.busy) return recovering;
     if (status.connected) {
