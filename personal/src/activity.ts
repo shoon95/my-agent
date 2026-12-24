@@ -51,9 +51,11 @@ export function activity(db: Store, now = Date.now()) {
 }
 export function acceptActivity(
   db: Store,
-  snapshot: Activity,
+  core: Partial<Activity> | null,
   now = Date.now(),
 ) {
+  const { messages = [], runs = [], memory = [] } = core ?? {};
+  const snapshot = { messages, runs, memory };
   const before = cache.get(db)?.snapshot;
   cache.set(db, { snapshot, at: now });
   const changed = JSON.stringify(before) !== JSON.stringify(snapshot);
@@ -74,12 +76,16 @@ export async function readCore(
   root: string,
   code: string,
   account: string,
+  run?: undefined,
+  timeout?: number,
 ): Promise<(Partial<Core> & Quiet) | null>;
 export async function readCore(
   root: string,
   code: string,
   account: string,
   run?: string,
+  // 본체는 실행의 자료를 4.5초까지 기다린다(personal-context.ts). 늦으면 새 글만 빼고 답한다.
+  timeout = run === undefined ? 20000 : 2500,
 ) {
   if (!uuid.test(account) || (run !== undefined && !runId.test(run)))
     return null;
@@ -185,8 +191,6 @@ export async function readCore(
   type Row = { cell: Cell };
   const { messages = [], runs = [], memory = [] }: Record<string, Row[]> = core;
   const cells = [...messages, ...runs, ...memory].map((row) => row.cell);
-  // 본체는 실행의 자료를 4.5초까지 기다린다(personal-context.ts). 늦으면 새 글만 빼고 답한다.
-  const timeout = run === undefined ? 20000 : 2500;
   const text = await openCells(cwd, code, account, cells, timeout);
   if (!core.messages) return core;
   const show = (rows: Row[], field: string): Record<string, unknown>[] =>

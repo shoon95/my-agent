@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
 import { clean, Problem } from "./domain";
-import { activity } from "./activity";
+import { type Activity, activity } from "./activity";
 
 export const continuitySchema = [
   "CREATE TABLE IF NOT EXISTS media_notes(job TEXT REFERENCES jobs(id) ON DELETE CASCADE, part INTEGER, note TEXT NOT NULL, PRIMARY KEY(job, part))",
@@ -85,27 +85,40 @@ export function recoverFailed(db: Store, now: number) {
   }
   return false;
 }
-/** 본체의 글. 본체가 암호화해 둔 것일 수 있어 작업에 저장하지 않고, 쓸 때마다 넣는다. */
-export function coreInput(db: Store) {
-  const core = activity(db);
+/** 본체의 글. 본체가 암호화해 둔 것일 수 있어 작업에 저장하지 않고, 넘길 때 넣는다. */
+export function coreInput(core: Partial<Activity> | null) {
+  const { messages = [], runs = [], memory = [] } = core ?? {};
   return {
-    conversations: core.messages,
-    botMemory: core.memory,
-    work: core.runs
+    conversations: messages,
+    botMemory: memory,
+    work: runs
       .filter((r) => r.status !== "completed" || r.kind !== "user")
       .slice(0, 12),
   };
 }
-/** 작업을 가져갈 때 본체의 글을 넣은 요청. 그사이 본체에서 지운 글은 들어가지 않는다. */
-export function requestWithCore(db: Store, kind: string, request: string) {
-  if (kind !== "brief" && kind !== "prepare") return request;
-  const input = JSON.parse(request);
-  if (kind === "prepare")
-    input.context = { ...input.context, ...coreInput(db) };
+type Claimed = NonNullable<ReturnType<Store["claim"]>>;
+/**
+ * 가져간 작업에 본체의 글을 넣는다. 본체에서 방금 지운 글을 넘기지 않게 그때 다시 읽고, 읽지 못하면 글 없이 넘긴다.
+ * 읽는 사이에 취소됐으면 null이다.
+ */
+export async function withCore(
+  db: Store,
+  job: Claimed,
+  read: () => Promise<Partial<Activity> | null>,
+): Promise<Claimed | null> {
+  const { kind, context } = job;
+  const input =
+    kind === "brief" || kind === "prepare" ? JSON.parse(job.request) : null;
   // 메일만 보는 확인과 아침 브리핑은 본체의 글을 쓰지 않는다.
-  else if (!["mail", "morning"].includes(input.reason))
-    Object.assign(input, coreInput(db));
-  return JSON.stringify(input);
+  const unused = !input || ["mail", "morning"].includes(input.reason);
+  const place =
+    context.assistant ??
+    (kind === "prepare" ? (input.context ??= {}) : unused ? null : input);
+  if (!place) return job;
+  Object.assign(place, coreInput(await read().catch(() => null)));
+  const held = "SELECT 1 FROM jobs WHERE id=? AND lease=?";
+  if (!db.one(held, job.id, job.lease)) return null;
+  return input ? { ...job, request: JSON.stringify(input) } : job;
 }
 /** unread는 비서가 아직 읽지 않은 소식 수다. 그만큼은 빠뜨리지 않고 준다. */
 export function privateInput(db: Store, unread = 0) {
@@ -133,7 +146,7 @@ export function privateInput(db: Store, unread = 0) {
     ),
   };
 }
-/** 본체의 글을 뺀 자료. 본체의 글은 쓰는 쪽이 `coreInput`이나 방금 읽은 것으로 넣는다. */
+/** 본체의 글을 뺀 자료. 본체의 글은 쓰는 쪽이 방금 읽은 것으로 넣는다. */
 export function chiefContext(db: Store) {
   const open = db.all(
     "SELECT title,progress FROM plans WHERE progress<100 ORDER BY created DESC LIMIT 10",

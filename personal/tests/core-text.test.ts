@@ -2,7 +2,13 @@ import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { randomUUID } from "node:crypto";
-import { type Activity, acceptActivity, readCore } from "../src/activity";
+import {
+  type Activity,
+  acceptActivity,
+  activity,
+  readCore,
+} from "../src/activity";
+import { invalidateContext, withCore } from "../src/continuity";
 import { planAction, runPlanner } from "../src/planner";
 import { Store } from "../src/store";
 
@@ -198,7 +204,7 @@ test("text behind a key that does not open is asked for until it does", async (t
   assert.deepEqual(logged, Array(2).fill("private core text key unavailable"));
 });
 
-test("a job keeps none of the core's text, and starts with what is there by then", (t) => {
+test("a job keeps none of the core's text, and is handed over with what is there right then", async (t) => {
   const db = new Store(":memory:");
   t.after(() => db.db.close());
   const holds = (text: string): Activity => ({
@@ -223,16 +229,19 @@ test("a job keeps none of the core's text, and starts with what is there by then
   const stored = JSON.stringify(db.all("SELECT * FROM jobs"));
   assert.match(stored, /여행 준비.*확인할 일/);
   assert.doesNotMatch(stored, /지울 글/);
-  acceptActivity(db, holds("남은 글"));
-  const given = [1, 2, 3, 4].map(() => {
-    const job = db.claim("server")!;
-    const request = job.context.assistant ?? JSON.parse(job.request);
+  // 정기 읽기는 지운 글을 아직 들고 있어도, 넘기기 바로 전에 다시 읽은 것만 넣는다.
+  const given = [];
+  for (let n = 0; n < 4; n++) {
+    const claimed = db.claim("server")!;
+    const job = await withCore(db, claimed, async () => holds("남은 글"));
+    const request = job!.context.assistant ?? JSON.parse(job!.request);
     const { conversations, botMemory, work } = request.context ?? request;
-    return [
-      ...[job.kind, conversations?.[0].text],
+    given.push([
+      ...[job!.kind, conversations?.[0].text],
       ...[botMemory?.[0].content, work?.[0].title],
-    ];
-  });
+    ]);
+    assert.doesNotMatch(JSON.stringify([job, claimed]), /지울 글/);
+  }
   const now = Array(3).fill("남은 글");
   assert.deepEqual(given, [
     ["chat", ...now],
@@ -241,6 +250,34 @@ test("a job keeps none of the core's text, and starts with what is there by then
     ["brief", ...Array(3).fill(undefined)],
   ]);
   assert.doesNotMatch(JSON.stringify(db.all("SELECT * FROM jobs")), /남은 글/);
+});
+
+test("a job goes without the core's text when it cannot be read, and not at all once cancelled", async (t) => {
+  const db = new Store(":memory:");
+  t.after(() => db.db.close());
+  const old = { messages: [], runs: [], memory: [{ content: "지울 글" }] };
+  acceptActivity(db, old);
+  planAction(db, { action: "prepare", text: "여행 준비" });
+  const claimed = db.claim("server")!;
+  const failed = await withCore(db, claimed, () => Promise.reject(Error("x")));
+  const { topic, context } = JSON.parse(failed!.request);
+  assert.equal(topic, "여행 준비");
+  assert.deepEqual([context.conversations, context.botMemory], [[], []]);
+  // 읽는 사이에 메일 연결을 해제하면, 해제하기 전의 자료를 넘기지 않는다.
+  const revoked = withCore(db, claimed, async () => {
+    invalidateContext(db);
+    return old;
+  });
+  assert.equal(await revoked, null);
+  assert.equal(db.claim("server")?.id, claimed.id);
+  // 혼자 쓰는 공간이 없어지면 정기 읽기도 남은 글을 버린다.
+  assert.equal(acceptActivity(db, null), true);
+  assert.deepEqual(activity(db).memory, []);
+  // 본체의 글을 쓰지 않는 작업은 본체를 읽지 않는다.
+  db.write("DELETE FROM jobs");
+  db.enqueue("home", "news", "야구");
+  const news = db.claim("server")!;
+  assert.equal(await withCore(db, news, () => assert.fail()), news);
 });
 
 test("sealed or not, text is named and cut the same way", async (t) => {
