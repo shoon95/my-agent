@@ -38,9 +38,12 @@ const NOT_DELIVERY = Prisma.sql`NOT (m.blocks @> ${JSON.stringify([{ kind: "deli
 
 /** Fields of a stored message that hold no words. */
 const CODE_FIELD = "^(id|.+Id|mimeType)$";
-/** Fields with a few set values, such as `detailFormat: "text"`: what a part is or how it stands. */
+/**
+ * Fields with only a few set values, such as `detailFormat: "text"`: what a part is or how it
+ * stands. `outcome` is not one, as the outcome of a call is in words.
+ */
 const CHOICE_FIELD =
-  "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|outcome|purpose|reportKind|role|status|thinkingLevel|transport|type)$";
+  "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|purpose|reportKind|role|status|thinkingLevel|type)$";
 /** The arguments of a tool can have a field of that name too, with words in it. */
 const CHOICE = "^[A-Za-z_-]+$";
 const [codeField, choiceField, choice] = [CODE_FIELD, CHOICE_FIELD, CHOICE].map(

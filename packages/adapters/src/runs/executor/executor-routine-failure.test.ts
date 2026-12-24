@@ -7,6 +7,7 @@ import {
   TransientModelError,
 } from "@rakazo/adapter-kit";
 import { MODEL_REQUIRED_CONTEXT_ERROR, modelFallbackFailure } from "@rakazo/core";
+import { deferred } from "@rakazo/core/test-async";
 import type * as DbModule from "@rakazo/db";
 import { countUnreadInboxChats } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
@@ -842,6 +843,15 @@ describe("running a routine retry", () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     },
   );
+
+  it("pushes to the phone while the alert to open apps hangs", async () => {
+    const { executor, send, publishChatAlert } = retryHarness({ active: false });
+    publishChatAlert.mockReturnValueOnce(deferred<undefined>().promise);
+
+    await executor.retryRoutineRun("run-1");
+
+    expect(send).toHaveBeenCalledOnce();
+  });
 
   it("tells open apps again when neither they nor the phone could be told", async () => {
     const { executor, send, publishChatAlert } = retryHarness({ active: false });

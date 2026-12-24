@@ -7,11 +7,13 @@ import * as z from "zod";
 import { querySpaceSearch } from "./search.js";
 
 const databaseUrl = process.env.DATABASE_URL;
-/** Each field of a JSON schema that has set values, with them. */
+const ANY_TEXT = "any text";
+/** The set values of each field of a JSON schema, with `ANY_TEXT` for one that takes others too. */
 function setValues(node: unknown, field = "", found: Record<string, Set<string>> = {}) {
   if (typeof node !== "object" || node === null) return found;
   const { const: one, enum: many, properties, ...rest } = node as Record<string, unknown>;
-  for (const value of [one, ...(Array.isArray(many) ? many : [])])
+  const values = many ?? (one === undefined ? rest.type === "string" && ANY_TEXT : one);
+  for (const value of [values].flat())
     if (typeof value === "string") found[field] = (found[field] ?? new Set()).add(value);
   for (const [name, item] of Object.entries(properties ?? {})) setValues(item, name, found);
   for (const item of Object.values(rest)) setValues(item, field, found);
@@ -162,8 +164,10 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
 
   it("does not find a message by any value that its format sets", () =>
     system(async () => {
-      // Every set value of every field a message can have, but its words are only "walrus".
-      const parts = Object.entries(setValues(z.toJSONSchema(MessageBlock, { io: "input" })));
+      // Every value of every field that has only set ones, but the words are only "walrus".
+      const parts = Object.entries(setValues(z.toJSONSchema(MessageBlock, { io: "input" }))).filter(
+        ([, values]) => !values.has(ANY_TEXT),
+      );
       const blocks = parts.flatMap(([field, values]) =>
         [...values].map((value) => ({ kind: "text", text: "walrus", part: { [field]: value } })),
       );
@@ -178,16 +182,19 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
       }
     }));
 
-  it("finds the words of a tool's argument that is called like a field of the format", () =>
+  it("finds words in a field that only sometimes holds a set value", () =>
     system(async () => {
       for (const db of [off, on]) {
         const { id } = await createThreadMessage(db.prisma, {
           threadId,
           role: "bot",
           botId,
-          blocks: [{ kind: "text", text: "-", status: "walrus parcel", type: ["narwhal"] }],
+          blocks: [
+            { kind: "text", text: "-", status: "walrus parcel", type: ["narwhal"] },
+            { kind: "text", text: "-", outcome: "Rebooked" },
+          ],
         } as never);
-        for (const word of ["parcel", "narwhal"])
+        for (const word of ["parcel", "narwhal", "rebooked"])
           expect(await messageIds(db.prisma, word), word).toEqual([id]);
         await db.prisma.message.deleteMany({ where: { threadId } });
       }

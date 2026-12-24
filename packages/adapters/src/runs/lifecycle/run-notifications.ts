@@ -443,10 +443,10 @@ async function deliverChatNotice(
             input.externalConversationId,
           ),
     }));
-  if (input.appsTold) {
-    const published = await Promise.all(recipients.map((recipient) => recipient.alertPublishedAt));
-    if (published.every(Boolean)) input.appsTold();
-  }
+  // Not waited for: a phone hears even while the alert to open apps hangs.
+  void Promise.all(recipients.map((recipient) => recipient.alertPublishedAt)).then(
+    (published) => published.every(Boolean) && input.appsTold?.(),
+  );
   const notifications = deps.notifications;
   if (!notifications || !recipients.length) return recipients.map(({ userId }) => userId);
   // One deadline across recipient batches. A later reply cannot postpone this one.
