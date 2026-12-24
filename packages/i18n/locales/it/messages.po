@@ -2122,6 +2122,11 @@ msgstr "Archiviare il bot “{0}” senza eliminarlo?"
 msgid "Allow clicks and typing."
 msgstr "Consenti clic e digitazione."
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "Creare la nota “{0}”?"
+
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
 msgid "Allow cross-space bot communication"
@@ -2134,6 +2139,18 @@ msgstr "Consenti connessioni API personalizzate"
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "Consenti ogni sito"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "Eliminare questo dalla memoria?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "Creare un'immagine?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "Creare un video?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2208,6 +2225,10 @@ msgstr "Consenti a Rakazo di utilizzare il riconoscimento vocale e il microfono 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "Inviare un'email a “{0}”?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Inviare questo a tuo nome dall'app Messaggi del tuo Mac?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2811,6 +2832,7 @@ msgstr "Allega file"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "Allegato"
 
@@ -7915,6 +7937,7 @@ msgstr "Nega"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "Descrizione"
 
@@ -9881,6 +9904,7 @@ msgstr "Ignora"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "Immagine"
 
@@ -12100,6 +12124,7 @@ msgstr "Settimana prossima"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "No"
 
@@ -14273,6 +14298,7 @@ msgstr "Voce in tempo reale"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "Motivo"
 
@@ -14970,6 +14996,7 @@ msgstr "risposta"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "Rispondi"
 
@@ -18674,6 +18701,7 @@ msgstr "I tempi possono variare"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "Titolo"
 
@@ -20228,6 +20256,7 @@ msgstr "Annuale −{percent}%"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "Sì"
 

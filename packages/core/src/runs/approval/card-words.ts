@@ -137,6 +137,21 @@ export const CARD_PHRASES = {
   // The stored name of a field of an event, or `user` or `sender` for who it is from.
   eventField: "{0}",
   instructions: "Instructions",
+  // What the built-in tools make, send or forget, and what they call their values.
+  generateImage: "Allow Generate image?",
+  generateVideo: "Allow Generate video?",
+  seconds: "{0} seconds",
+  createNote: "Allow Create note → {0}?",
+  sendMacMessage: "Allow Send mac message?",
+  forgetMemory: "Allow Forget memory?",
+  title: "Title",
+  description: "Description",
+  reason: "Reason",
+  image: "Image",
+  attachment: "Attachment",
+  reply: "Reply",
+  yes: "Yes",
+  no: "No",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 

@@ -1054,8 +1054,8 @@ describe("approval card words", () => {
     {
       tool: "shell",
       args: { command: "rm -rf build", cwd: "/home/bot" },
-      english: ["Allow Shell?", "Command: rm -rf build\nCwd: /home/bot"],
-      worded: ["<runShell>", "<command>: rm -rf build\nCwd: /home/bot"],
+      english: ["Allow Shell?", "Command: cd /home/bot\n  rm -rf build"],
+      worded: ["<runShell>", "<command>: cd /home/bot\n  rm -rf build"],
     },
     {
       tool: "connect_credential_proxy",
@@ -1067,7 +1067,7 @@ describe("approval card words", () => {
       tool: "shell",
       args: { command: "ls", title: "Trip" },
       english: ["Allow Shell → Trip?", "Command: ls\nTitle: Trip"],
-      worded: ["<allow|Shell → Trip>", "<command>: ls\nTitle: Trip"],
+      worded: ["<allow|Shell → Trip>", "<command>: ls\n<title>: Trip"],
     },
     {
       tool: "user_computer_shell",
@@ -1143,7 +1143,7 @@ describe("approval card words", () => {
       worded: [
         "<sendEmail|a@example.test,Kim <b@example.test>>",
         "<to>: a@example.test, Kim <b@example.test>\n<cc>: [redacted]@example.test\n" +
-          "<subject>: To: c@example.test\n<text>: Hi\nMarkdown: Yes",
+          "<subject>: To: c@example.test\n<text>: Hi\nMarkdown: <yes>",
       ],
     },
     {

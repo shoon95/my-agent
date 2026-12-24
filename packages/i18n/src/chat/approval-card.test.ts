@@ -23,6 +23,7 @@ const worded = phrases.filter(([phrase]) => !unlisted.includes(phrase));
 /** How the catalogs name a phrase that counts. */
 const counted: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   minutes: "{0, plural, one {# minute} other {# minutes}}",
+  seconds: "{0, plural, one {# second} other {# seconds}}",
 };
 /** What the length of a timer takes besides minutes. */
 const units = [
@@ -38,9 +39,10 @@ const meanings: Partial<Record<keyof typeof CARD_PHRASES, string>> = {
   emailTrigger: "routine trigger",
 };
 
-/** Questions that name a bot or a group. */
+/** Questions that name a bot, a group or a note. */
 const named = [
   "archiveBot",
+  "createNote",
   "changeSettings",
   "changeModel",
   "createGroup",
@@ -227,6 +229,41 @@ describe("approval card phrases", () => {
       "내 컴퓨터에서 명령을 실행할까요?",
       "내 컴퓨터에서 “메모” 앱을 사용할까요?",
       "셸 명령을 실행할까요?",
+    ]);
+  });
+
+  it("asks what a built-in tool makes, sends or forgets, and says yes or no", () => {
+    korean();
+    expect([
+      shown("generateImage", []),
+      shown("generateVideo", []),
+      shown("createNote", ["장보기"]),
+      shown("sendMacMessage", []),
+      shown("forgetMemory", []),
+    ]).toEqual([
+      "이미지를 만들까요?",
+      "동영상을 만들까요?",
+      "\u200e“장보기” 메모를 만들까요?",
+      "Mac의 메시지 앱에서 내 이름으로 보낼까요?",
+      "이 기억을 지울까요?",
+    ]);
+    const { text, marks } = joinWords(
+      [
+        say("seconds", "1"),
+        row(say("description"), "바다"),
+        row(say("attachment"), say("yes")),
+        row(say("image"), "a.png"),
+        row(say("title"), say("no")),
+        row(say("reply"), "mail-1"),
+        row(say("reason"), "옛 주소"),
+      ],
+      "\n",
+    );
+    const card: Ask = { kind: "ask", text: "", detail: text, words: { detail: marks } };
+    expect(askRows(card).map(({ name = "", text }) => `${name}: ${text}`)).toEqual([
+      // The macro's stand-in in tests counts in English alone.
+      ...[": 1 second", "설명: 바다", "첨부 파일: 예", "이미지: a.png"],
+      ...["제목: 아니요", "답장: mail-1", "사유: 옛 주소"],
     ]);
   });
 
