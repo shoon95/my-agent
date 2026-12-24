@@ -13,6 +13,7 @@ import {
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
 import { activity, type Calendar } from "./activity";
+import { meetingMail, triedMeetingMail } from "./meeting-prep";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
@@ -297,9 +298,12 @@ export async function reviewWithMail(
   const morning = calendar && morningDue(db, now);
   const { version } = mailbox;
   let waiting: Unanswered[] = [];
-  if (morning || (scheduled && setting(db, "proactive") !== "off")) {
+  const meeting = meetingMail(db);
+  const routine = scheduled && setting(db, "proactive") !== "off";
+  if (morning || meeting || routine) {
     const status = mailbox.status();
     if (status.busy) return recovering;
+    if (meeting) triedMeetingMail(db, now);
     if (status.connected) {
       // Mailbox records its own errors. A failed refresh must not block other reminders.
       const sent = morning ? sentAsk(db, now) : undefined;

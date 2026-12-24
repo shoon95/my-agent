@@ -6,11 +6,13 @@ import { remember } from "../src/continuity";
 import { countTalk, talksLeft } from "../src/frequency";
 import { prepareMeetings, relation } from "../src/meeting-prep";
 import { phoneSignals, settleQuiet } from "../src/notices";
-import { dashboard, planAction } from "../src/planner";
+import { dashboard, planAction, reviewWithMail } from "../src/planner";
+import { storeSetting } from "../src/settings";
+import { Mailbox } from "../src/sources";
 import { Store } from "../src/store";
+import { korea, mornings } from "./morning.test";
 
 const minute = 60_000;
-const korea = (time: string) => Date.parse(`2026-12-${time}:00+09:00`);
 
 /** 가상 시계로 도는 하루. 본체 달력과 메일함 자리에는 정해 둔 것이 있다. */
 function meetings(t: TestContext) {
@@ -23,21 +25,25 @@ function meetings(t: TestContext) {
       id: string;
       at: string;
       values: object | null;
-      titleField?: string;
+      titleFields?: string[];
     }[],
     /** 메일 서버에 있는, 아직 읽지 않은 메일. */
     arrived: [] as [sender: string, title: string, text: string][],
     connected: true,
     busy: false,
-    last: 0,
+    /** 메일을 마지막으로 본 때. 정하지 않으면 늘 방금 본 메일함이다. */
+    last: Infinity,
     checks: [] as number[],
     whileReading: () => {},
   };
+  // 하루 네 번의 정기 확인은 여기서 보지 않는다.
+  storeSetting(state.db, "review", "Infinity");
   t.after(() => {
     state.db.db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });
   const mailbox = {
+    version: 0,
     status: () => state as any,
     check: async () => {
       state.checks.push(Date.now());
@@ -68,10 +74,11 @@ function meetings(t: TestContext) {
   const at = async (time: string | number) => {
     t.mock.timers.setTime(typeof time === "string" ? korea(time) : time);
     const upcoming: Upcoming[] = state.events.map(({ at, values, ...row }) => ({
-      ...{ at: korea(at), titleField: "title", ...row },
+      ...{ at: korea(at), titleFields: ["title"], ...row },
       values: values && JSON.stringify(values),
     }));
-    await prepareMeetings(state.db, mailbox, upcoming);
+    prepareMeetings(state.db, state as any, upcoming);
+    await reviewWithMail(state.db, mailbox);
     return cards().length;
   };
   /** 그때까지 1분마다 읽는다. */
@@ -162,8 +169,9 @@ test("a moved meeting is told at its new time, and a cancelled or finished one n
   assert.equal(await at("24T10:05"), 2);
 });
 
-test("a meeting learnt of late is told until it starts", async (t) => {
-  const { mail, event, at } = meetings(t);
+test("a meeting learnt of late is told until it starts, also without mail connected", async (t) => {
+  const { state, mail, event, at } = meetings(t);
+  Object.assign(state, { connected: false, last: 0 });
   mail("kim@example.com", "알파 견적서 확인", "본문");
   event("24T10:00", "알파 견적 회의");
   assert.equal(await at("24T10:00"), 0);
@@ -191,6 +199,7 @@ test("suggestions turned off, also while mail is read, tell nothing", async (t) 
   event("24T10:00", "알파 견적 회의");
   const enabled = (enabled: boolean) =>
     planAction(state.db, { action: "preferences", enabled, text: "" });
+  state.last = 0;
   state.whileReading = () => enabled(false);
   assert.equal(await at("24T09:30"), 0);
   assert.equal(state.checks.length, 1);
@@ -215,7 +224,7 @@ test("the day's cards stop at the chosen number, yet come after other talk used 
   assert.match(cards()[2].text, /^오전 10:05/);
   planAction(state.db, { action: "frequency", value: "less" });
   event("25T10:00", "알파 견적", {}, "a");
-  event("25T10:10", "알파 견적", {}, "b");
+  event("25T10:00", "알파 견적", {}, "b");
   assert.equal(await until("25T10:10"), 4);
 });
 
@@ -250,6 +259,61 @@ test("mail is read once as a meeting comes near, and what arrives later still co
   event("24T12:00", "델타");
   await at("24T11:40");
   assert.equal(state.checks.length, 3);
+});
+
+test("a meeting cancelled while mail is read is not told", async (t) => {
+  const { state, mail, event, until } = meetings(t);
+  mail("kim@example.com", "알파 견적서 확인", "본문");
+  const { values } = event("24T10:00", "알파 견적 회의");
+  state.last = 0;
+  state.whileReading = () => {
+    values.status = "cancelled";
+  };
+  assert.equal(await until("24T10:00"), 0);
+  assert.equal(state.checks.length, 1);
+});
+
+test("the morning briefing and a meeting that comes near share one look at the mail", async (t) => {
+  const { state, at, cards } = mornings(t);
+  const mail = { connected: true, busy: false, last: 0 } as any;
+  const event = { id: "a", at: korea("23T08:30"), titleFields: ["title"] };
+  const values = JSON.stringify({ title: "알파 견적" });
+  const prepare = () =>
+    prepareMeetings(state.db, mail, [{ ...event, values }], Date.now());
+  const sent = { id: "a", to: "lee@example.com", title: "계약서", excerpt: "" };
+  state.sent = [{ ...sent, at: korea("16T10:00") }];
+  state.mail = [["kim@example.com", "알파 견적서"]];
+  state.answer = () => ({ waitingMails: [1] });
+  await at("23T07:59");
+  const { checks } = state;
+  t.mock.timers.setTime(korea("23T08:00"));
+  assert.equal(prepare(), false);
+  await at("23T08:00");
+  assert.equal(state.checks, checks + 1);
+  assert.match(cards()[0].text, /계약서/);
+  assert.equal(prepare(), true);
+  await at("23T08:01");
+  assert.equal(state.checks, checks + 1);
+});
+
+test("mail without a title is not taken for one named after its text", async (t) => {
+  const { state, event, cards, at } = meetings(t);
+  const dir = fs.mkdtempSync("/tmp/meetings-mail-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const letter = { sender: "a@example.com", title: "", excerpt: "치과 알파" };
+  const inbox = async () => [letter, { ...letter, excerpt: "" }];
+  const mailbox = new Mailbox(state.db, dir, "member", "fake", inbox);
+  await mailbox.check({
+    action: "attachMail",
+    mail: "example@naver.com",
+    password: "notARealSecret",
+  });
+  assert.equal(dashboard(state.db).inputs.length, 1);
+  event("24T10:00", "치과");
+  assert.equal(await at("24T09:30"), 0);
+  event("24T10:00", "치과 알파");
+  assert.equal(await at("24T09:31"), 1);
+  assert.match(cards()[0].text, /- \(제목 없음\) · a@example\.com/);
 });
 
 test("rare words, an address or the same name relate; common words do not", () => {
@@ -292,8 +356,10 @@ test("the title comes from the field the calendar shows, and the closest three a
   const { state, mail, cards, at } = meetings(t);
   for (const n of [1, 2, 3, 4]) mail("a@example.com", "알파 견적 " + n, "본문");
   mail("a@example.com", "알파 견적 납품", "본문");
-  const values = { title: "베타", f1: "알파 견적 납품" };
-  state.events.push({ id: "x", at: "24T10:00", values, titleField: "f1" });
+  // 빈 칸은 건너뛰고 다음 칸을 본다.
+  const values = { f1: " ", name: "알파 견적 납품", title: "베타" };
+  const titleFields = ["f1", "name", "title"];
+  state.events.push({ id: "x", at: "24T10:00", values, titleFields });
   await at("24T09:40");
   const [head, listed] = cards()[0].text.split("\n\n");
   assert.equal(head, "오전 10:00 알파 견적 납품 준비물");

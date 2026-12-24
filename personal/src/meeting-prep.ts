@@ -21,6 +21,9 @@ const tools = /^(?:google|meet|zoom|teams)$/;
 const particle =
   /(?:(?:님|씨)?(?:께서|에게|한테|에서|으로|이랑|하고|까지|부터|와|과|랑|의|에|을|를|은|는|이|가|도|로)|님|씨)$/;
 
+// "prepMail" 설정의 값. 읽고 나면 읽은 때로 바뀐다.
+const wanted = "0";
+
 const plain = (text: string) => text.normalize("NFC").toLowerCase();
 /** 글에 나온 차례대로의 낱말. 한 글자와 숫자로 시작하는 말(24일, 3층)은 뺀다. */
 function tokens(text: string) {
@@ -71,10 +74,12 @@ export function relation(
 }
 
 /** 알릴 수 있는 일정으로 읽는다. 풀지 못했거나, 이름이 없거나, 취소했거나, 끝냈다고 적은 것은 뺀다. */
-function read({ id, at, titleField, values }: Upcoming): Event[] {
+function read({ id, at, titleFields, values }: Upcoming): Event[] {
   const fields = JSON.parse(values ?? "{}");
-  const title = fields[titleField ?? "title"];
-  if (typeof title !== "string" || !title.trim()) return [];
+  const title = titleFields
+    .map((field) => fields[field])
+    .find((value) => typeof value === "string" && value.trim());
+  if (!title) return [];
   if (["cancelled", "done"].includes(fields.status)) return [];
   const memo = typeof fields.notes === "string" ? fields.notes : "";
   // 폰에 보내는 번호라 UUID 모양이다. 시각을 옮기면 새 번호가 되어 새 시각에 한 번 더 알린다.
@@ -163,33 +168,33 @@ function tell(db: Store, event: Event, now: number) {
 }
 
 /**
- * 곧 시작하는 약속마다 관련된 메일과 지난 회의록이 있으면 한 번 알린다. 약속이 다가온 뒤 메일을 본 적이
- * 없으면 먼저 한 번 새로 읽는다.
+ * 곧 시작하는 약속마다 관련된 메일과 지난 회의록이 있으면 한 번 알린다. upcoming은 방금 본체에서 읽은 것이다.
+ * 약속이 다가온 뒤 메일을 본 적이 없으면 이번에는 메일을 읽어 달라고 적어만 두고, 일정을 다시 읽은 다음에 알린다.
  */
-export async function prepareMeetings(
+export function prepareMeetings(
   db: Store,
-  mailbox: Pick<Mailbox, "status" | "check">,
+  { connected, last }: ReturnType<Mailbox["status"]>,
   upcoming: Upcoming[] = [],
+  now = Date.now(),
 ) {
-  const events = upcoming.flatMap(read);
-  const waiting = due(db, events, Date.now());
+  const waiting = due(db, upcoming.flatMap(read), now);
   if (!waiting.length) return false;
-  const { connected, busy, last } = mailbox.status();
-  if (busy) return false;
   const opened = Math.max(...waiting.map(({ at }) => at)) - prepLead;
   if (connected && Math.max(last, Number(setting(db, "prepMail"))) < opened) {
-    storeSetting(db, "prepMail", String(Date.now()));
-    // 메일을 읽지 못해도 가진 글로 알린다. 오류는 메일함이 적는다.
-    await mailbox.check().catch(() => {});
+    storeSetting(db, "prepMail", wanted);
+    return false;
   }
   return db.atomic(
     () =>
       waiting.filter(
-        (event) =>
-          due(db, [event], Date.now()).length && tell(db, event, Date.now()),
+        (event) => due(db, [event], now).length && tell(db, event, now),
       ).length > 0,
   );
 }
+/** 준비물 때문에 메일을 읽어야 하는지. 읽지 못해도 가진 글로 알리므로, 한 번 읽으려 했으면 그때를 적는다. */
+export const meetingMail = (db: Store) => setting(db, "prepMail") === wanted;
+export const triedMeetingMail = (db: Store, now: number) =>
+  storeSetting(db, "prepMail", String(now));
 
 /** 폰에 알릴 준비물 카드의 번호. 약속이 시작했거나 카드를 숨겼으면 없다. */
 export function meetingNotice(db: Store, now: number): string | null {

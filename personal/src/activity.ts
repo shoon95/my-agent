@@ -48,11 +48,14 @@ type Core = Activity & {
 export const signedOutMessage = "MCP authorization expired.";
 /** 약속이 시작되기 이만큼 전부터 관련된 글을 알린다. */
 export const prepLead = 30 * 60_000;
-/** 곧 시작하는 본체 달력의 일정. values는 본체 기록의 JSON이고, 풀지 못했으면 null이다. */
+/**
+ * 곧 시작하는 본체 달력의 일정. values는 본체 기록의 JSON이고, 풀지 못했으면 null이다.
+ * titleFields는 이름을 찾을 칸이고, 본체 달력(recordDisplayTitle)과 차례가 같다.
+ */
 export type Upcoming = {
   id: string;
   at: number;
-  titleField: string | null;
+  titleFields: string[];
   values: string | null;
 };
 const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
@@ -175,7 +178,8 @@ export async function readCore(
  ), upcoming as (
  -- 시각은 암호화되지 않아, 곧 시작하는 일정의 글만 옮긴다.
  select e.id,floor(extract(epoch from e."startsAt")*1000) as at,
- (select f->>'id' from jsonb_array_elements(c.fields) f where f->>'primary'='true' limit 1) as "titleField",
+ to_json(array(select f->>'id' from jsonb_array_elements(c.fields) f where f->>'primary'='true' limit 1) || array['title','name']
+ || array(select f->>'id' from jsonb_array_elements(c.fields) f where f->>'type'='text')) as "titleFields",
  ${cell("collection_records", "e", "collectionId", `coalesce(e."values"->>'$sealed',e."values"::text)`)}
  from collection_records e join private p on p.id=e."spaceId" join collections c on c.id=e."collectionId"
  where e."startsAt">${time(now)} and e."startsAt"<=${time(now + prepLead)} and not e."allDay"

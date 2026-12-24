@@ -12,7 +12,7 @@ import { Store } from "../src/store";
 import { type SentAsk, sentAsk, type Unanswered } from "../src/unanswered";
 
 const minute = 60_000;
-const korea = (time: string) => Date.parse(`2026-12-${time}:00+09:00`);
+export const korea = (time: string) => Date.parse(`2026-12-${time}:00+09:00`);
 const event = (
   title: string,
   at: string,
@@ -26,7 +26,7 @@ const event = (
 });
 
 /** 가상 시계로 도는 아침. 메일함, 달력, 모델 자리에는 정해 둔 것이 있다. */
-function mornings(t: TestContext) {
+export function mornings(t: TestContext) {
   t.mock.timers.enable({ apis: ["Date"], now: korea("23T07:00") });
   const dir = fs.mkdtempSync("/tmp/morning-");
   const open = () => new Store(dir + "/personal.sqlite");

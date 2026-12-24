@@ -390,8 +390,9 @@ export class Mailbox {
       return this.db.atomic(() => {
         let change = false;
         for (const r of rows.reverse()) {
-          const text = (r.title + "\n" + r.excerpt).trim();
-          if (!text || restricted.test(r.sender + " " + text)) continue;
+          if (!(r.title + r.excerpt).trim()) continue;
+          const text = (r.title || "(제목 없음)") + "\n" + r.excerpt;
+          if (restricted.test(r.sender + " " + text)) continue;
           // 첨부 정보는 빼고 계산해야 전에 저장하거나 지운 메일과 같은 번호가 나온다.
           const { sender, title, excerpt } = r;
           const id = hash(JSON.stringify({ sender, title, excerpt }));

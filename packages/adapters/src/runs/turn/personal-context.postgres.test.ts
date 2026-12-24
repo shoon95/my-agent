@@ -32,7 +32,7 @@ type Core = {
   messages: { text: string }[];
   runs: { title: string | null }[];
   memory: { content: string }[];
-  upcoming: { id: string; at: number; titleField: string | null; values: string | null }[];
+  upcoming: { id: string; at: number; titleFields: string[]; values: string | null }[];
 } | null;
 type Bot = "chief" | "helper" | "team";
 type Kind = "own" | "group" | "channel" | "routine" | "stranger";
@@ -541,9 +541,10 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   it("reads only the person's own events that start within half an hour, sealed or plain", async () => {
     const read = async () => {
       const core = await readCore(path.join(dir, "personal"), personalFolder, me);
-      return core?.upcoming?.map(({ titleField, values, ...event }) => ({
+      return core?.upcoming?.map(({ titleFields, values, ...event }) => ({
         ...event,
-        title: values && JSON.parse(values)[titleField!],
+        title: values && JSON.parse(values)[titleFields[0]!],
+        names: titleFields.join(),
       }));
     };
     const now = Date.now();
@@ -576,9 +577,10 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     const club = await plain!.collectionRecord.create({
       data: { spaceId: own, collectionId, values, startsAt: at(5) },
     });
+    // The name comes from the same fields, in the same order, as on the calendar screen.
     const events = [
-      { id: club.id, at: at(5).getTime(), title: "독서 모임" },
-      { id: dentist, at: at(29).getTime(), title: "치과" },
+      { id: club.id, at: at(5).getTime(), title: "독서 모임", names: "f1,title,name,memo,f1" },
+      { id: dentist, at: at(29).getTime(), title: "치과", names: "title,title,name,title,notes" },
     ];
     await expect(read()).resolves.toEqual(events);
     await system.$executeRaw`UPDATE collection_records SET "values" = '{"$sealed":"rkz1:gone:aaaa"}' WHERE id = ${club.id}`;
