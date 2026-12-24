@@ -67,11 +67,12 @@ export function DeviceSources() {
     const read = async () => {
       const at = linking.current;
       let here = false;
+      let alerting = false;
       // 오프라인에서도 알림을 끌 수 있도록 이 기기의 상태를 먼저 읽는다.
       try {
         if (device?.mailAlertsEnabled) {
-          const enabled = await device.mailAlertsEnabled(...(await access()));
-          if (mounted && current()) setPush(enabled);
+          alerting = await device.mailAlertsEnabled(...(await access()));
+          if (mounted && current()) setPush(alerting);
         }
         if (device?.mailPasswordKept) {
           here = await device.mailPasswordKept(...(await access()));
@@ -90,8 +91,10 @@ export function DeviceSources() {
         if (!mounted || !current() || at % 2 || at !== linking.current) return;
         status(day.mailbox);
         setAutomatic(!!day.enabled);
-        // 연결에 실패했거나 다른 곳에서 해제했다. 지울 버튼이 없으니 남은 비밀번호를 지운다.
-        if (here && !day.mailbox.connected && !day.mailbox.busy) await keeper?.keep("");
+        // 연결에 실패했거나 다른 곳에서 해제했다. 끌 버튼이 없으니 남은 비밀번호를 지우고 알림을 끈다.
+        if (day.mailbox.connected || day.mailbox.busy) return;
+        if (here) await keeper?.keep("");
+        if (alerting) await setAlerts(false);
       } catch {
         if (mounted && current()) show("계정 연결을 다시 확인해 주세요.");
       }
@@ -177,7 +180,11 @@ export function DeviceSources() {
         data,
         action === "checkMail" ? mailTimeout : undefined,
       );
-      if (action === "disconnectMail") await keeper?.keep("");
+      if (action === "disconnectMail") {
+        await keeper?.keep("");
+        // 켜진 채로 두면 상단 표시가 "중요 메일 알림 켜짐"으로 남는다.
+        await setAlerts(false);
+      }
       if (!current()) return;
       if (result.mailbox) status(result.mailbox);
       write("");

@@ -230,6 +230,24 @@ describe("위젯 고치기", () => {
     stop();
   });
 
+  it("읽기만 하고 답하지 않은 곁가지와 그룹의 질문도 센다", async () => {
+    const read = [
+      { ...run("side-run", "coder"), sideThreadId: "side" },
+      run("group-run", "coder", "team"),
+    ];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const procedure = String(url).split("/rpc/")[1]!;
+      // 서버는 달라고 해야 읽은 질문을 준다(runs-list.postgres.test.ts).
+      const runs = JSON.parse(String(init.body)).json?.readQuestions ? read : [];
+      return jsonResponse({ json: procedure === "runs/list" ? { runs } : answers[procedure] });
+    });
+    const stop = startHomeWidget();
+    await vi.waitFor(() =>
+      expect(phone.file?.work?.waiting).toEqual(["side-run", "group-run", "bot:coder"]),
+    );
+    stop();
+  });
+
   it("앱을 나갈 때 그사이 끝난 일을 뺀다", async () => {
     const stop = await start();
     server.mockImplementation(async (procedure) =>

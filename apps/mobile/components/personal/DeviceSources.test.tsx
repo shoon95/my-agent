@@ -189,12 +189,30 @@ it("폰에 둔 비밀번호로 확인할 때는 실시간 연결을 먼저 켜�
   );
 });
 
-it("연결을 해제하면 이 폰의 비밀번호도 지운다", async () => {
+it("연결을 해제하면 이 폰의 비밀번호를 지우고 중요 메일 알림도 끈다", async () => {
   await open({ connected: true, keeper: "phone" }, "관리");
   await click("연결 해제");
   expect(phone.keepMailPassword).not.toHaveBeenCalled();
   await act(async () => phone.alert.mock.calls[0]![2][1].onPress());
   expect(phone.keepMailPassword).toHaveBeenCalledWith(base, "fixture", "");
+  expect(phone.enableMailAlerts).toHaveBeenCalledExactlyOnceWith(base, "fixture", false);
+});
+
+it("다른 곳에서 연결을 해제했으면 돌아왔을 때 이 폰의 알림도 끈다", async () => {
+  phone.mailPasswordKept.mockResolvedValue(false);
+  phone.mailAlertsEnabled.mockResolvedValue(true);
+  await open({ connected: true, keeper: "phone" }, "관리");
+  const back = (mailbox: object) => {
+    phone.today.mockResolvedValueOnce({ mailbox });
+    return act(async () => phone.back("active"));
+  };
+  await back({ connected: false, busy: true });
+  expect(phone.enableMailAlerts).not.toHaveBeenCalled();
+  await back({ connected: false, busy: false });
+  expect(phone.enableMailAlerts).toHaveBeenCalledExactlyOnceWith(base, "fixture", false);
+  phone.mailAlertsEnabled.mockResolvedValue(false);
+  await back({ connected: false, busy: false });
+  expect(phone.enableMailAlerts).toHaveBeenCalledOnce();
 });
 
 it("비밀번호가 다른 폰에 있으면 이 폰에서는 확인할 수 없다고 알린다", async () => {

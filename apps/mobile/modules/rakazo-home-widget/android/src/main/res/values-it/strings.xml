@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">Il prossimo evento, ciò che richiede attenzione e un accesso rapido alla chat</string>
   <string name="home_widget_ask_calendar">Consenti l’accesso al calendario per vedere gli eventi</string>
+  <string name="home_widget_calendar_unread">Impossibile leggere il calendario in questo momento</string>
   <string name="home_widget_no_events">Nessuna attività pianificata</string>
   <string name="home_widget_all_day">Tutto il giorno</string>
   <string name="home_widget_left_today">Eventi rimasti oggi</string>

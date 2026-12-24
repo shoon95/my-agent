@@ -100,7 +100,7 @@ export async function listSpaceRuns(
   actor: Actor,
   query: RpcInput<"runs/list">,
 ): Promise<RunActivityRow[]> {
-  const { filter, status, chats, sideChats } = query;
+  const { filter, status, chats, sideChats, readQuestions } = query;
   const sectionStatuses: readonly RunStatus[] =
     filter === "active" ? ACTIVE_RUN_STATUSES : TERMINAL_STATUSES;
   if (status && !sectionStatuses.includes(status)) return [];
@@ -159,16 +159,21 @@ export async function listSpaceRuns(
         : [{ completedAt: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
   });
 
+  // 질문에는 그 작업의 주인만 답할 수 있어, 남의 질문은 읽으면 끝난 것이다.
+  const evenIfRead = (row: { userId: string }) => readQuestions && row.userId === actor.userId;
   const cards = await waitingCardMessages(
     prisma,
-    rows.filter((row) => !row.thread.externalConversationId && row.thread.reads[0]?.unread),
+    rows.filter(
+      (row) =>
+        !row.thread.externalConversationId && (row.thread.reads[0]?.unread || evenIfRead(row)),
+    ),
   );
   // Later unread replies must not bring a question the member already read back to the top.
   const actionable = rows.filter((row) => {
     if (!isRunWaitingOnUser(row.status)) return true;
     const card = cards.get(row.id);
     const read = row.thread.reads[0];
-    return card && read && card.seq > read.lastReadSeq;
+    return card && (evenIfRead(row) || (read && card.seq > read.lastReadSeq));
   });
   return actionable.map((row) => ({
     waitingMessageId: cards.get(row.id)?.id,
