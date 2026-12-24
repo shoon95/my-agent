@@ -37,6 +37,8 @@ internal class AndroidQuietPhone(private val context: Context) : QuietPhone {
 
   override val settings get() = storage.settings
 
+  override val session get() = RakazoNotificationService.sessionEpoch
+
   override val pendingEnd get() = jobs.getPendingJob(JOB)?.extras?.getLong(END)
 
   override fun wake(end: Long) {
@@ -55,7 +57,7 @@ internal class AndroidQuietPhone(private val context: Context) : QuietPhone {
     return runs(storage.endpoint, storage.token, spaceId, storage.headers, filter)
   }
 
-  override fun showsPush(runId: String) =
+  override fun shows(runId: String) =
     shown { it.getString(RakazoNotificationService.EXTRA_RUN_ID) == runId }.isNotEmpty()
 
   override fun clearSummary() = shown { it.getBoolean(SUMMARY) }.forEach { manager.cancel(it.id) }

@@ -22,13 +22,15 @@ internal interface QuietPhone {
   val now: Long
   var held: HeldNews
   val settings: NotificationSettings
+  /** 로그아웃할 때마다 바뀐다. */
+  val session: Long
   /** 걸어 둔 [wake]의 시각. 도는 중인 것도 센다. */
   val pendingEnd: Long?
   /** [end]가 지나면 폰이 [QuietNews.tell]을 부르게 한다. */
   fun wake(end: Long)
   fun runs(spaceId: String, filter: String): RunPage
-  /** 서버 푸시가 이 작업을 이미 띄워 두었는지. */
-  fun showsPush(runId: String): Boolean
+  /** 이 작업의 알림이 이미 떠 있는지. */
+  fun shows(runId: String): Boolean
   fun showSummary(unread: List<RunRecord>)
   fun clearSummary()
 }
@@ -44,7 +46,7 @@ internal class QuietNews(private val phone: QuietPhone) {
     if (quietHoursEnd(hours, phone.now) == null && quietHoursEnd(hours, at) == null) return false
     val held = phone.held
     // 답을 기다리는 작업은 앱을 켤 때마다 새로 나온 것처럼 오고, 시작 직전의 일은 푸시로 떠 있을 수 있다.
-    if (at <= held.toldUntil || phone.showsPush(run.runId)) return true
+    if (at <= held.toldUntil || phone.shows(run.runId)) return true
     phone.held = held.copy(chats = held.chats + (run.threadId to run.spaceId))
     follow(hours)
     true
@@ -68,6 +70,7 @@ internal class QuietNews(private val phone: QuietPhone) {
 
   /** 아직 읽지 않은 것을 한 번 묶어 알린다. 서버에 묻지 못하면 IOException을 던진다. */
   fun tell() {
+    val session = phone.session
     val asked = phone.held.chats
     val askedAt = phone.now
     val pages = asked.values.distinct().flatMap { space -> listOf("active", "recent").map { page(space, it) } }
@@ -76,15 +79,20 @@ internal class QuietNews(private val phone: QuietPhone) {
       pages.firstNotNullOfOrNull { quietHoursEnd(it.quietHours, phone.now) }?.let { return phone.wake(it) }
       val held = phone.held
       // 묻는 사이 푸시가 왔거나 로그아웃했다.
-      if (asked.keys.none { it in held.chats }) return
+      if (session != phone.session || asked.keys.none { it in held.chats }) return
+      // 미룬 대화의 마지막 일은 이 폰이 알리지 않는 종류일 수 있다. 미룰 때 이미 가렸다.
       val news = pages.flatMap { page ->
-        page.runs.filter { it.threadId in held.chats || missed(it, page.quietHours, held.toldUntil, askedAt) }
+        page.runs.filter {
+          it.threadId in held.chats ||
+            missed(it, page.quietHours, held.toldUntil, askedAt) && alerts(it, phone.settings)
+        }
       }
       val left = held.chats - asked.keys - news.map { it.threadId }.toSet()
       phone.held = HeldNews(left, askedAt)
       // 묻는 사이에 새로 미룬 대화다.
       if (left.isNotEmpty()) phone.wake(askedAt)
-      val unread = news.filter { it.unread && alerts(it, phone.settings) }
+      // 끝난 뒤에 온 답이 벌써 떠 있는 대화는 또 알리지 않는다.
+      val unread = news.filter { it.unread && it.notificationsEnabled && !phone.shows(it.runId) }
         .sortedWith(compareByDescending(::needsUser).thenByDescending { it.at })
         .distinctBy { it.threadId }
       if (unread.isNotEmpty()) phone.showSummary(unread)

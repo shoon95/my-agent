@@ -460,7 +460,8 @@ class RakazoNotificationService : Service() {
     internal const val EXTRA_RUN_ID = "rakazo.runId"
     private const val THREAD_NOTIFICATION_IDS = "thread_notification_ids"
     private val sessionGeneration = AtomicLong()
-    private var sessionEpoch = 0L
+    @Volatile internal var sessionEpoch = 0L
+      private set
     private var openBotId: String? = null
     private var openThreadId: String? = null
 

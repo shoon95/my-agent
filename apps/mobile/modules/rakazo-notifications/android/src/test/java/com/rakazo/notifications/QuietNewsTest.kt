@@ -108,6 +108,11 @@ class QuietNewsTest {
     phone.duringAsk = { phone.held = HeldNews() }
     phone.wakeUp("23T07:01")
     assertEquals(emptyList<String>(), phone.shown)
+    // 그새 들어온 다른 계정도 같은 그룹의 답을 미뤘다.
+    phone.poll("24T01:00", row("group", "24T01:00"))
+    phone.duringAsk = { phone.session++ }
+    phone.wakeUp("24T07:01")
+    assertEquals(emptyList<String>(), phone.shown)
   }
 
   @Test
@@ -149,10 +154,20 @@ class QuietNewsTest {
   }
 
   @Test
+  fun `밤의 답을 다른 기기에서 읽은 대화에 새 답이 와서 떴으면 또 알리지 않는다`() {
+    val phone = Phone(night)
+    phone.poll("23T01:00", row("night", "23T01:00", chat = "one"), row("left", "23T01:00"))
+    phone.poll("23T07:00", row("morning", "23T07:00", chat = "one"))
+    phone.wakeUp("23T07:01")
+    assertEquals(listOf("morning", "묶음 1: left"), phone.shown)
+  }
+
+  @Test
   fun `폰이 알리지 않는 종류의 일은 묶음에도 세지 않는다`() {
     val phone = Phone(night)
     phone.settings = NotificationSettings(scheduledTasks = false)
     phone.poll("23T01:00", row("reply", "23T01:00"))
+    phone.server["reply"] = row("later", "23T05:00", chat = "reply", trigger = "routine")
     phone.server["routine"] = row("routine", "23T05:00", trigger = "routine")
     phone.server["bots"] = row("bots", "23T05:00", trigger = "bot_message")
     phone.server["stopped"] = row("stopped", "23T05:00", status = "cancelled")
@@ -280,6 +295,7 @@ class QuietNewsTest {
     var offline = false
     var duringAsk = {}
     override var settings = NotificationSettings()
+    override var session = 0L
     private var saved: String? = null
     private val seen = mutableSetOf<String>()
     private var completions = PollCompletions(seen)
@@ -292,7 +308,7 @@ class QuietNewsTest {
       set(value) { saved = value.json() }
     override val pendingEnd get() = wakeAt
     override fun wake(end: Long) { wakeAt = end }
-    override fun showsPush(runId: String) = runId in pushes
+    override fun shows(runId: String) = runId in pushes || runId in shown
     override fun showSummary(unread: List<RunRecord>) {
       check(Thread.holdsLock(sessionLock)) { "로그아웃과 겹친다" }
       shown += "묶음 ${unread.size}: ${unread.first().threadId}"
