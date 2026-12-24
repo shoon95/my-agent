@@ -179,6 +179,24 @@ class QuietNewsTest {
   }
 
   @Test
+  fun `밤에 읽고 답하지 않은 질문은 그 대화에 새 답이 와도 묶음에 다시 세지 않는다`() {
+    val phone = Phone(night)
+    fun ask(time: String, read: Boolean = false) =
+      row("ask", time, status = "waiting_input", chat = "group") + mapOf("waitingMessageId" to time, "read" to read)
+    phone.poll("23T01:00", ask("23T01:00"))
+    phone.poll("23T07:00", row("morning", "23T07:00", chat = "group"))
+    phone.server["확인"] = ask("23T01:00", read = true)
+    phone.wakeUp("23T07:01")
+    assertEquals(listOf("morning"), phone.shown)
+
+    // 읽지 않은 질문은 센다.
+    phone.poll("24T01:00", ask("24T01:00"))
+    phone.server.remove("확인")
+    phone.wakeUp("24T07:01")
+    assertEquals(listOf("morning", "묶음 1: group"), phone.shown)
+  }
+
+  @Test
   fun `폰이 알리지 않는 종류의 일은 묶음에도 세지 않는다`() {
     val phone = Phone(night)
     phone.settings = NotificationSettings(scheduledTasks = false)
@@ -316,7 +334,7 @@ class QuietNewsTest {
     private var saved: String? = null
     private val seen = mutableSetOf<String>()
     private var completions = PollCompletions(seen)
-    private val alerted = mutableSetOf<String>()
+    private val questions = PollQuestions()
     val news = QuietNews(this)
 
     override var now = 0L
@@ -343,7 +361,7 @@ class QuietNewsTest {
 
     fun restart() {
       completions = PollCompletions(seen)
-      alerted.clear()
+      questions.reset()
     }
 
     fun poll(time: String, vararg rows: Map<String, Any>) = poll(at(time), *rows)
@@ -361,7 +379,7 @@ class QuietNewsTest {
       }
       val replies = completions.prepare(page.runs, true, settings, { false }, post)
       news.follow(page.quietHours)
-      runs("space", "active").runs.filter { alerted.add(it.runId) }.forEach(post)
+      questions.fresh(runs("space", "active").runs, settings).forEach(post)
       replies.forEach { completions.complete(it, alreadyPosted = { false }) { post(it) } }
     }
 

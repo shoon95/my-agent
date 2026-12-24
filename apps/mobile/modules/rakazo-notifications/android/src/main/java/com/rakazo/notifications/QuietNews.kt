@@ -96,8 +96,9 @@ internal class QuietNews(private val phone: QuietPhone) {
       phone.held = HeldNews(left, askedAt)
       // 묻는 사이에 새로 미룬 대화다.
       if (left.isNotEmpty()) phone.wake(askedAt)
-      // 끝난 뒤에 온 답이 벌써 떠 있는 대화는 또 알리지 않는다.
-      val unread = news.filter { it.unread && it.notificationsEnabled && !phone.shows(it) }
+      // 끝난 뒤에 온 답이 벌써 떠 있는 대화는 또 알리지 않는다. 읽고 미뤄 둔 질문은 그 대화에 새 글이 와도 세지 않는다.
+      val unread = news.filter { it.unread && !(it.read && it.waitingMessageId != null) }
+        .filter { it.notificationsEnabled && !phone.shows(it) }
         .sortedWith(compareByDescending(::needsUser).thenByDescending { it.at })
         .distinctBy { it.threadId }
       if (unread.isNotEmpty()) phone.showSummary(unread)
