@@ -17,6 +17,8 @@ let generation = 0;
 const COPY_PREFIX = "incoming-share-";
 let copyId = 0;
 let pending: IncomingShare | null = null;
+/** The last share that brought a file at each address. */
+const broughtBy = new Map<string, number>();
 // The chat the picker opened for a share. A newer share or a cancel changes the generation.
 let chosen: { generation: number; threadKey: string } | null = null;
 let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -161,6 +163,7 @@ export function receiveIncomingShare(isShare: boolean, initial: boolean) {
     arrivedAt: Date.now(),
     generation: ++generation,
   };
+  for (const { uri } of share.files) broughtBy.set(uri, share.generation);
   const replaced = pending;
   publish(share.text || share.files.length ? share : null);
   if (replaced) releaseIncomingShareFiles(replaced.files);
@@ -200,13 +203,30 @@ export function finishIncomingShare(share: IncomingShare) {
   if (Platform.OS === "android" && share.generation === generation) clearSharedPayloads();
 }
 
+/** Starts the five minutes again, while the person still writes about the share. */
+export function renewIncomingShare() {
+  if (!pending) return;
+  pending.arrivedAt = Date.now();
+  publish(pending);
+}
+
 export function isIncomingShareCurrent(share: IncomingShare) {
   return share.generation === generation && Date.now() - share.arrivedAt < MAX_AGE_MS;
 }
 
+/** Whether a newer share brought this file's address again, so the file may hold its content. */
+const replacedSince = ({ generation }: IncomingShare, { uri }: { uri: string }) =>
+  (broughtBy.get(uri) ?? 0) > generation;
+
+export function incomingShareReplaced(share: IncomingShare) {
+  return share.files.some((file) => replacedSince(share, file));
+}
+
 /** Keep unreadable files available for another attempt, without replacing a newer share. */
 export function retryIncomingShare(share: IncomingShare) {
-  if (!isIncomingShareCurrent(share)) releaseIncomingShareFiles(share.files);
+  // A newer share may still be reading the files it replaced, and deletes them itself.
+  if (!isIncomingShareCurrent(share))
+    releaseIncomingShareFiles(share.files.filter((file) => !replacedSince(share, file)));
   else if (!pending) publish(share);
 }
 

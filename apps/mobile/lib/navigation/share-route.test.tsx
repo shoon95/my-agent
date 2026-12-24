@@ -11,7 +11,7 @@ import type {
   NavigationAction,
   ParamListBase,
 } from "expo-router/build/react-navigation/routers/types";
-import type { ComponentProps, ReactNode } from "react";
+import type { ChangeEvent, ComponentProps, ReactNode } from "react";
 import { act, createElement, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +30,14 @@ const state = vi.hoisted(() => {
     prevented: new Set<string>() as ReadonlySet<string>,
     listener: undefined as undefined | ((event: { data: { action: NavigationAction } }) => void),
     reportBlocked: undefined as undefined | ((action: NavigationAction) => void),
+    main: undefined as undefined | { id: string; name: string; spaceId: string },
+    alert: vi.fn(),
+    sending: null as unknown,
+    send: vi.fn(),
+    stop: vi.fn(),
+    renew: vi.fn(),
+    changed: () => {},
+    direct: {} as Parameters<typeof useShareSend>[0],
   };
 });
 const stackRouter = StackRouter({ initialRouteName: "index" });
@@ -117,9 +125,29 @@ function NavigationHarness() {
 }
 vi.mock("../composer/incoming-share", () => ({
   getIncomingShare: () => state.pending,
-  subscribeIncomingShare: () => () => {},
+  subscribeIncomingShare: (changed: () => void) => {
+    state.changed = changed;
+    return () => {};
+  },
   cancelIncomingShare: state.cancel,
   chooseIncomingShareThread: state.choose,
+  renewIncomingShare: state.renew,
+}));
+vi.mock("../bots/main-bot", () => ({ useMainBot: () => ({ main: state.main, spaces: {} }) }));
+vi.mock("../thread/send/share-send", () => ({
+  useShareSend: (direct: typeof state.direct) => {
+    state.direct = direct;
+    return { sending: state.sending, send: state.send, stop: state.stop };
+  },
+}));
+vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/native/native-action-button", () => ({
+  NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement("button", { type: "button", id: "send", onClick: onPress }, label),
+}));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardAvoidingView: ({ children }: { children: ReactNode }) =>
+    createElement("div", null, children),
 }));
 vi.mock("../native/native", () => ({ useMobileTokens: () => ({}) }));
 vi.mock("../platform/monitoring", () => ({
@@ -128,9 +156,18 @@ vi.mock("../platform/monitoring", () => ({
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 vi.mock("react-native", () => ({
+  Alert: { alert: state.alert },
   Platform: { OS: "ios" },
+  useWindowDimensions: () => ({ width: 390, height: 844 }),
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
-  Text: ({ children }: { children: ReactNode }) => createElement("span", null, children),
+  Text: ({ children, numberOfLines }: { children: ReactNode; numberOfLines?: number }) =>
+    createElement("span", { "data-lines": numberOfLines }, children),
+  ScrollView: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+  TextInput: ({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) =>
+    createElement("input", {
+      value,
+      onChange: (event: ChangeEvent<HTMLInputElement>) => onChangeText(event.target.value),
+    }),
   Image: () => null,
 }));
 vi.mock("../../components/native/glass-icon-button", () => ({
@@ -153,6 +190,7 @@ vi.mock("../../app/index", () => ({
 
 import ShareRoute from "../../app/share";
 import { pairedSessionStack, pairingBlockedByEditor } from "../auth/auth-routing";
+import type { useShareSend } from "../thread/send/share-send";
 import { noteSideChat } from "../thread/side-chat-kind";
 
 const container = document.createElement("div");
@@ -175,6 +213,8 @@ afterEach(async () => {
   state.pending = { text: "https://example.com", files: [], arrivedAt: 0, generation: 1 };
   state.protect.clear();
   state.dropNextAction = false;
+  state.main = undefined;
+  state.sending = null;
   vi.useRealTimers();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -333,5 +373,113 @@ describe("share route", () => {
     });
     expect(state.choose).toHaveBeenCalledOnce();
     expect(state.cancel).not.toHaveBeenCalled();
+  });
+});
+
+describe("sending straight to the main bot", () => {
+  const main = { id: "chief", name: "Chief", spaceId: "space-b", threadId: "thread-b" };
+  const link = () =>
+    [...container.querySelectorAll("span")].find((text) => text.textContent?.startsWith("https"));
+  const note = () => container.querySelector("input");
+  const write = (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(note(), text);
+      note()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const send = () => container.querySelector<HTMLButtonElement>("#send")?.click();
+  it("offers it only with a main bot, and then shows the whole text", async () => {
+    await render();
+    expect(note()).toBeNull();
+    expect(link()?.dataset.lines).toBe("2");
+    // An older server does not say which chat it goes to, so its chat opens instead.
+    for (const known of [{ ...main, threadId: undefined }, main]) {
+      expect(note()).toBeNull();
+      await act(async () => root.unmount());
+      state.main = known;
+      await render();
+    }
+    expect(link()?.textContent).toBe("https://example.com");
+    expect(link()?.dataset.lines).toBeUndefined();
+    await write("Read this");
+    await act(async () => send());
+    expect(state.send).toHaveBeenCalledExactlyOnceWith(main, "Read this");
+    expect(routeNames()).toEqual(["index", "share"]);
+  });
+  it("keeps a note with its share, and keeps the share while the note is written", async () => {
+    state.main = main;
+    await render();
+    await write("Read this");
+    expect(state.renew).toHaveBeenCalledOnce();
+    // Being sent, and back after a failure, it is still the same share.
+    state.sending = state.pending;
+    await act(async () => state.changed());
+    expect(note()?.value).toBe("Read this");
+    state.sending = null;
+    state.pending = { text: "https://example.com/2", files: [], arrivedAt: 0, generation: 2 };
+    await act(async () => state.changed());
+    expect(link()?.textContent).toBe("https://example.com/2");
+    expect(note()?.value).toBe("");
+  });
+  it("stays open while the taken share is sent, then opens the chat in the bot's Space", async () => {
+    state.main = main;
+    state.sending = state.pending;
+    state.pending = null;
+    await render();
+    expect(routeNames()).toEqual(["index", "share"]);
+    expect(link()).toBeDefined();
+    await act(async () => state.direct.onSent(main));
+    expect(routeNames()).toEqual(["index", "thread"]);
+    expect(stack.routes[1]?.params).toEqual({ botId: "chief", name: "Chief", spaceId: "space-b" });
+  });
+  it.each([
+    ["goes back to the bot's chat", {}, ["index", "thread"]],
+    [
+      "opens the main chat over a side chat",
+      { sideThreadId: "side-1" },
+      ["index", "thread", "thread"],
+    ],
+    ["opens the chat over another bot's", { botId: "other" }, ["index", "thread", "thread"]],
+  ])("%s right underneath", async (_, params, names) => {
+    noteSideChat({ id: "side-1", temporaryUntil: null });
+    shareOnStack("index", "thread");
+    stack.routes[1] = { name: "thread", key: "thread", params: { botId: "chief", ...params } };
+    await render();
+    await act(async () => state.direct.onSent(main));
+    expect(routeNames()).toEqual(names);
+  });
+  it("says why a share did not go and keeps the picker open", async () => {
+    await render();
+    await act(async () => state.direct.onFailed("a.png (could not read)"));
+    expect(state.alert).toHaveBeenCalledWith("Failed to send message", "a.png (could not read)");
+    expect(routeNames()).toEqual(["index", "share"]);
+  });
+  it("applies closing and choosing only to the share on screen", async () => {
+    state.main = main;
+    state.sending = { text: "https://example.com/first", files: [], arrivedAt: 0, generation: 0 };
+    await render();
+    expect(link()?.textContent).toBe("https://example.com/first");
+    await act(async () => click(container.querySelectorAll("button").length - 1));
+    expect(state.choose).not.toHaveBeenCalled();
+    await act(async () => click(0));
+    expect(state.stop).toHaveBeenCalledOnce();
+    expect(state.cancel).not.toHaveBeenCalled();
+    // The newer one is next, and closes for good.
+    state.sending = null;
+    state.pending = { ...(state.pending as object) };
+    await act(async () => state.changed());
+    expect(link()?.textContent).toBe("https://example.com");
+    await act(async () => click(0));
+    expect(state.cancel).toHaveBeenCalledOnce();
+    expect(routeNames()).toEqual(["index"]);
+  });
+  it("stops the send when the picker closes, and starts none while it leaves", async () => {
+    state.main = main;
+    await render();
+    await act(async () => {
+      click(0);
+      send();
+    });
+    expect(state.stop).toHaveBeenCalledOnce();
+    expect(state.send).not.toHaveBeenCalled();
   });
 });

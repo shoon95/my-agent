@@ -31,6 +31,17 @@ describe("share preview", () => {
     expect(preview.fileName).toBe("notes.pdf");
     expect(preview.fileCount).toBe(1);
   });
+  it("shows every image and names every file of a share that goes out from here", () => {
+    const files = ["1.png", "2.png", "3.png", "4.png", "5.png", "a.pdf", "b.pdf"].map((name) => ({
+      uri: `content://${name}`,
+      name,
+      mimeType: null,
+    }));
+    const preview = sharePreview({ ...base, files }, true);
+    expect(preview.images).toHaveLength(5);
+    expect(preview.extraImages).toBe(0);
+    expect(preview.fileName).toBe("a.pdf\nb.pdf");
+  });
   it("uses a count for multiple other files", () => {
     const preview = sharePreview({
       ...base,

@@ -652,7 +652,8 @@ export function useThreadFeedback(
         inScope(a) &&
         !(a.acceptedSeq !== undefined && echoed?.has(a.acceptedSeq)),
     ),
-    sendAttempt(payload: SendPayload): SendAttempt {
+    /** `spaceId` is the chat's own Space when it may not be the open one. */
+    sendAttempt(payload: SendPayload, spaceId?: string): SendAttempt {
       const scope = config?.scope();
       // Saving before the restore would replace the queue still on disk.
       if (!scope || !restored) throw new Error("SESSION_CHANGED");
@@ -666,6 +667,7 @@ export function useThreadFeedback(
         state: "queued",
         session: sessionCount,
         ...scope,
+        ...(spaceId && { spaceId }),
       };
       const canPersist = !staysInMemory(payload) && finishPendingClear() && diskReadable;
       const admitted = canPersist
