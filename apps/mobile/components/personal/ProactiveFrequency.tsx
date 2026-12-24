@@ -44,7 +44,7 @@ export function ProactiveFrequency() {
       footer={
         data.enabled === false
           ? `지금은 멈춰 있어요. 오늘 화면에서 자동 제안을 켜면 하루에 ${perDay}번까지 먼저 말해요.`
-          : `하루에 ${perDay}번까지 먼저 말해요. 직접 정한 알림과 중요한 메일은 따로 알려 드려요.`
+          : `하루에 ${perDay}번까지 먼저 말해요. 아침 브리핑, 직접 정한 알림, 중요한 메일은 횟수를 다 써도 와요. 회의 준비물, 겹치는 일정, 이동 시간은 종류마다 하루 ${perDay}번까지 따로 알려 드려요.`
       }
     >
       <MenuPicker

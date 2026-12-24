@@ -554,8 +554,9 @@ it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 
     await act(flush);
     const row = () => screen.querySelector('[aria-label="먼저 말 걸기"]')!;
     const chosen = () => row().querySelector('[data-state="on"]')?.textContent;
-    expect(row().parentElement!.parentElement!.textContent).toContain(
-      "하루에 3번까지 먼저 말해요. 직접",
+    // 횟수를 다 써도 오는 것과 따로 세는 것도 그 자리에서 알린다.
+    expect(row().parentElement!.parentElement!.textContent).toMatch(
+      /하루에 3번까지 먼저 말해요\..*횟수를 다 써도.*종류마다 하루 3번까지/,
     );
     expect(chosen()).toBe("보통");
     await press("적게");
