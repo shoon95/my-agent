@@ -1152,7 +1152,7 @@ describe("notes that can't be posted as messages", () => {
   it.each([
     ["hunter-abcxyz", "Find hunter-abcxyz", undefined],
     ["Demo_ABC_123456", "Lookup demo abc 123456", undefined],
-    ["Demo_ABC_123456", "Demo abc 123456", undefined],
+    ["_Demo__ABC_123456_", "Demo abc 123456", undefined],
     ["Demo_ABC_123456", "Lookup demo", "Lookup demo"],
   ])("sends a status line's step with the run's secrets hidden: %s", async (secret, name, left) => {
     const step = { kind: "app", app: `Mail of ${secret}`, name };
