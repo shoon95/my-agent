@@ -8402,6 +8402,10 @@ msgstr "그리기"
 msgid "Driver’s license number"
 msgstr "운전면허 번호"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "자동차 길찾기"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14203,6 +14207,10 @@ msgstr "공개 MCP 디렉터리"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "공개 서버에는 https://가 필요합니다. HTTP는 로컬 네트워크에서만 작동합니다."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "대중교통 길찾기"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17446,6 +17454,10 @@ msgstr "음성 채팅 시작"
 msgid "Start your plan now?"
 msgstr "지금 요금제를 시작할까요?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "출발: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "{count}일 늦게 시작됨"
@@ -19986,6 +19998,10 @@ msgstr "기다리는 중…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "깨우기"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "걸어서 길찾기"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

@@ -8393,6 +8393,10 @@ msgstr "畫筆"
 msgid "Driver’s license number"
 msgstr "駕照號碼"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "開車路線"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14186,6 +14190,10 @@ msgstr "公開 MCP 目錄"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "公開伺服器需要使用 https://。HTTP 僅適用於區域網路。"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "大眾運輸路線"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17426,6 +17434,10 @@ msgstr "開始語音通話"
 msgid "Start your plan now?"
 msgstr "立即開始你的方案？"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "起點：{from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "延遲 {count} 天開始"
@@ -19964,6 +19976,10 @@ msgstr "等待中…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "喚醒"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "步行路線"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

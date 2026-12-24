@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   openDialer,
+  openDirections,
   openExternalUrl,
   openMapApp,
   openNewCalendarEvent,
@@ -22,6 +23,7 @@ vi.mock("expo-web-browser", () => ({ openBrowserAsync: mocks.openBrowserAsync })
 vi.mock("expo-calendar/legacy", () => ({
   createEventInCalendarAsync: mocks.createEventInCalendarAsync,
 }));
+vi.mock("expo-application", () => ({ applicationId: "app.example.test" }));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => mocks.sheet }));
 
 beforeEach(() => {
@@ -123,6 +125,27 @@ it("shows an address in Android's map app, and says when there is none, as on iP
   mocks.platform.OS = "ios";
   await expect(openMapApp("서울 중구 세종대로 110")).resolves.toBe(false);
   expect(mocks.openURL).toHaveBeenCalledTimes(2);
+});
+
+const NAVER = "nmap://search?query=Pier%2039&appname=app.example.test";
+const KAKAO = "kakaomap://search?q=Pier%2039";
+const WEB = "https://www.google.com/maps/dir/?api=1&destination=Pier%2039&travelmode=walking";
+it.each([
+  ["네이버 지도가 있으면 그 앱만 연다", ["nmap", "kakaomap", "https"], [NAVER]],
+  ["카카오맵만 있으면 카카오맵을 연다", ["kakaomap", "https"], [NAVER, KAKAO]],
+  ["지도 앱이 없으면 웹 지도를 연다", ["https"], [NAVER, KAKAO, WEB]],
+])("길찾기: %s", async (_, installed, tried) => {
+  mocks.openURL.mockImplementation(async (url: string) => {
+    if (!installed.includes(url.split(":")[0]!)) throw new Error("No Activity found");
+  });
+  await openDirections({ destination: "Pier 39", by: "walking" });
+  expect(mocks.openURL.mock.calls.map(([url]) => url)).toEqual(tried);
+});
+
+it("길찾기: 출발지를 정했으면 두 곳을 함께 받는 웹 지도를 바로 연다", async () => {
+  await openDirections({ destination: "Pier 39", from: "Coit Tower", by: "walking" });
+  const web = WEB.replace("&dest", "&origin=Coit%20Tower&dest");
+  expect(mocks.openURL).toHaveBeenCalledExactlyOnceWith(web);
 });
 
 it("reports whether the phone's new-event form opened", async () => {

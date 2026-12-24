@@ -8392,6 +8392,10 @@ msgstr "Vẽ"
 msgid "Driver’s license number"
 msgstr "Số giấy phép lái xe"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Chỉ đường bằng ô tô"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14185,6 +14189,10 @@ msgstr "Danh bạ MCP công khai"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Máy chủ công khai cần https://. HTTP chỉ dùng được trong mạng nội bộ."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Chỉ đường bằng phương tiện công cộng"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17425,6 +17433,10 @@ msgstr "Bắt đầu trò chuyện bằng giọng nói"
 msgid "Start your plan now?"
 msgstr "Bắt đầu gói ngay bây giờ?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Điểm đi: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "Bắt đầu trễ {count} ngày"
@@ -19963,6 +19975,10 @@ msgstr "Đang chờ…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "Đánh thức"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Chỉ đường đi bộ"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

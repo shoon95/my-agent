@@ -8387,6 +8387,10 @@ msgstr "Малювати"
 msgid "Driver’s license number"
 msgstr "Номер водійського посвідчення"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Маршрут автомобілем"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14180,6 +14184,10 @@ msgstr "Публічний каталог MCP"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Публічні сервери потребують https://. HTTP працює лише у вашій локальній мережі."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Маршрут громадським транспортом"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17420,6 +17428,10 @@ msgstr "Почати голосовий чат"
 msgid "Start your plan now?"
 msgstr "Почати ваш тариф зараз?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Звідки: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "Запущено із запізненням на {count} дн."
@@ -19958,6 +19970,10 @@ msgstr "Очікуємо…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "Розбудити"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Піший маршрут"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

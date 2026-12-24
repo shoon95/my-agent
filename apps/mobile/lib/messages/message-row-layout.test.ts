@@ -16,5 +16,7 @@ describe("messageRowLayout", () => {
 
   it("keeps an ordinary text bubble to its content", () => {
     expect(layout([{ kind: "text", text: "Hi" }]).menuFullWidth).toBe(false);
+    const directions = { destination: "강남역", by: "transit" as const };
+    expect(layout([{ kind: "text", text: "Hi", directions }]).menuFullWidth).toBe(true);
   });
 });

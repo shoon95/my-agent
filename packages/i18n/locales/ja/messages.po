@@ -8392,6 +8392,10 @@ msgstr "描画"
 msgid "Driver’s license number"
 msgstr "運転免許証番号"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "車での経路"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14185,6 +14189,10 @@ msgstr "公開MCPディレクトリ"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "公開サーバーには https:// が必要です。HTTPはローカルネットワークでのみ使用できます。"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "公共交通機関での経路"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17425,6 +17433,10 @@ msgstr "音声チャットを開始"
 msgid "Start your plan now?"
 msgstr "今すぐプランを開始しますか？"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "出発地: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "{count}日遅れて開始"
@@ -19963,6 +19975,10 @@ msgstr "待機中…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "起動"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "徒歩での経路"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

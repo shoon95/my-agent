@@ -8386,6 +8386,10 @@ msgstr "Gambar"
 msgid "Driver’s license number"
 msgstr "Nomor SIM"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Petunjuk arah dengan mobil"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14179,6 +14183,10 @@ msgstr "Direktori MCP publik"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Server publik memerlukan https://. HTTP hanya berfungsi di jaringan lokal Anda."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Petunjuk arah dengan angkutan umum"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17419,6 +17427,10 @@ msgstr "Mulai obrolan suara"
 msgid "Start your plan now?"
 msgstr "Mulai paket Anda sekarang?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Titik awal: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "Dimulai terlambat {count} hr"
@@ -19957,6 +19969,10 @@ msgstr "Menunggu…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "Bangunkan"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Petunjuk arah berjalan kaki"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

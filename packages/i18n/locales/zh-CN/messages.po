@@ -8392,6 +8392,10 @@ msgstr "画笔"
 msgid "Driver’s license number"
 msgstr "驾驶证号码"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "驾车路线"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14185,6 +14189,10 @@ msgstr "公开 MCP 目录"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "公共服务器需要 https://。HTTP 仅适用于本地网络。"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "公共交通路线"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17425,6 +17433,10 @@ msgstr "开始语音通话"
 msgid "Start your plan now?"
 msgstr "立即开始你的方案？"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "起点：{from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "延迟 {count} 天开始"
@@ -19963,6 +19975,10 @@ msgstr "等待中…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "唤醒"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "步行路线"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

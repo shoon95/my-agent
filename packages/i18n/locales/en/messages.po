@@ -8402,6 +8402,10 @@ msgstr "Draw"
 msgid "Driver’s license number"
 msgstr "Driver’s license number"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Driving directions"
+
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
 msgid "Duplicate"
@@ -14203,6 +14207,10 @@ msgstr "Public MCP directory"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Public servers need https://. HTTP only works on your local network."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Public transit directions"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -17446,6 +17454,10 @@ msgstr "Start voice chat"
 msgid "Start your plan now?"
 msgstr "Start your plan now?"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Start: {from}"
+
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
 msgstr "Started {count}d late"
@@ -19986,6 +19998,10 @@ msgstr "Waiting…"
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
 msgid "Wake"
 msgstr "Wake"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Walking directions"
 
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx

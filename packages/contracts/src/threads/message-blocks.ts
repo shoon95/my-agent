@@ -171,6 +171,14 @@ const RoutineUpdateApproval = z.object({
 });
 export type RoutineUpdateApproval = z.infer<typeof RoutineUpdateApproval>;
 
+/** 길찾기 단추가 여는 곳. 앱은 이 값만으로 지도 주소를 만든다. `from`이 없으면 지금 있는 곳이다. */
+export const Directions = z.object({
+  destination: z.string(),
+  by: z.enum(["transit", "driving", "walking"]),
+  from: z.string().optional(),
+});
+export type Directions = z.infer<typeof Directions>;
+
 export const MessageBlock = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("text"),
@@ -179,6 +187,8 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     peerInline: z.literal(true).optional(),
     /** Text the person shared from another app: they sent it, but did not write it. */
     shared: z.literal(true).optional(),
+    /** 글 대신 길찾기 단추로 그린다. `text`는 같은 곳을 여는 링크다. */
+    directions: Directions.optional(),
   }),
   z.object({
     kind: z.literal("card"),
