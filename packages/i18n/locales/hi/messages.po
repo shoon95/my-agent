@@ -2521,6 +2521,7 @@ msgstr "जो भी आपकी होम स्क्रीन देख स
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "लिंक वाला कोई भी"
 
@@ -3415,6 +3416,10 @@ msgstr "इस कंप्यूटर से ब्राउज़ करे�
 msgid "Browser routing"
 msgstr "ब्राउज़र रूटिंग"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "वेब ब्राउज़ कर रहा है"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "क्लाउड से ब्राउज़ कर रहा है"
@@ -3871,6 +3876,7 @@ msgid "Cc:"
 msgstr "प्रतिलिपि:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "बदलें"
 
@@ -4373,6 +4379,10 @@ msgstr "खोज साफ़ करें"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "साफ़ किया जा रहा है…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "क्लिक करें"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11415,6 +11425,7 @@ msgid "Mentions: {mentions}"
 msgstr "ज़िक्र: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "मेन्यू बार"
 
@@ -13822,6 +13833,7 @@ msgstr "संदेश पिन करें"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "साइडबार में पिन करें"
 
@@ -13965,6 +13977,10 @@ msgstr "PR रिव्यूअर"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "प्राथमिकताएँ"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "कुंजी दबाएँ"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15571,6 +15587,10 @@ msgstr "चल रहा है"
 msgid "Running {routine}…"
 msgstr "{routine} चल रहा है…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "कमांड चला रहा है"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "चल रहा है…"
@@ -15942,6 +15962,10 @@ msgstr "स्क्रीन कनेक्ट नहीं है"
 msgid "Screen Recording"
 msgstr "स्क्रीन रिकॉर्डिंग"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "स्क्रोल करें"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -16056,6 +16080,10 @@ msgstr "वॉल्ट खोजें"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "खोज: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "वेब पर खोज रहा है"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx
@@ -17314,6 +17342,7 @@ msgstr "बोलने का अंदाज़"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "चुनिंदा लोग"
@@ -19166,6 +19195,10 @@ msgstr "पुष्टि के लिए {name} लिखें"
 msgid "Type a request"
 msgstr "अनुरोध लिखें"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "टेक्स्ट टाइप करें"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19257,6 +19290,7 @@ msgstr "पिन हटाएं"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "साइडबार से अनपिन करें"
 
@@ -19409,6 +19443,11 @@ msgstr "अपडेट आवश्यक है"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "सर्वर अपडेट करें"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "शेयर किया गया पेज “{0}” अपडेट करें?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19926,6 +19965,10 @@ msgstr "आवाज़ अनुरोध का समय समाप्त �
 msgid "Voice settings changed. Try again."
 msgstr "आवाज़ सेटिंग्स बदल गईं। फिर कोशिश करें।"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "प्रतीक्षा करें"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20213,6 +20256,7 @@ msgid "Which LLMs your bots use."
 msgstr "आपके बॉट कौन से LLM उपयोग करते हैं।"
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "यह पेज कौन खोल सकता है"
 

@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import type { Messages } from "@lingui/core";
+import { i18n } from "@lingui/core";
 import type { Bot, MessageBlock, ThreadMessage } from "@rakazo/contracts";
 import { MODEL_RETRY_ACTIVITY, reduceLiveMessageBlocks } from "@rakazo/core";
+import { messages as korean } from "@rakazo/i18n/locales/ko/messages.po";
 import { act, useCallback, useMemo, useRef } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -55,6 +58,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  i18n.loadAndActivate({ locale: "en", messages: {} });
 });
 
 function message(id: string, text: string): ThreadMessage {
@@ -152,6 +156,25 @@ it("keeps search context between calls until the next activity or reply", () => 
   update({ type: "progress", payload: { delta: "Here are the results." } });
   expect(container.textContent).not.toContain("Reading example.org");
   expect(container.textContent).not.toContain("Web searches");
+});
+
+it("says what a bot is doing in the app's language, in the chat and the point panel", () => {
+  i18n.loadAndActivate({ locale: "ko", messages: korean as Messages });
+  const line = { kind: "progress", activity: true } as const;
+  const show = (block: MessageBlock, point = false) => {
+    const chat = <Host running messages={[{ ...message("progress:run", ""), blocks: [block] }]} />;
+    const panel = { icons: new Map(), since: 0, ...pointPanelParts };
+    act(() =>
+      root.render(point ? <PointPanelContext value={panel}>{chat}</PointPanelContext> : chat),
+    );
+    return container.textContent;
+  };
+  const search: MessageBlock = { ...line, text: "Searching the web", step: { kind: "search" } };
+  expect(show(search)).toContain("웹 검색 중");
+  expect(show(search)).not.toContain("Searching");
+  expect(show({ ...line, text: "I will add up the totals." })).toContain("add up the totals.");
+  // The panel tells its own phrase from the server's line.
+  expect(show(search, true)).toContain("자료를 읽는 중");
 });
 
 it("keeps an active retry visible while another bot writes and hides it once cleared", () => {

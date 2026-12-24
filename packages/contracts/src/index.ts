@@ -145,3 +145,4 @@ export {
   threadSendInput,
 } from "./threads/thread-send.js";
 export type { CardAnswer, TemporaryChatRefusal } from "./threads/threads-rpc.js";
+export * from "./threads/tool-activity-step.js";

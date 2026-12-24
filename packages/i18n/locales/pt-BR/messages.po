@@ -2521,6 +2521,7 @@ msgstr "Qualquer pessoa que veja sua Tela de Início poderá ver esses valores e
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Qualquer pessoa com o link"
 
@@ -3415,6 +3416,10 @@ msgstr "Navegar por este computador"
 msgid "Browser routing"
 msgstr "Roteamento do navegador"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "Navegando na web"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "Navegando pela nuvem"
@@ -3871,6 +3876,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Alterar"
 
@@ -4373,6 +4379,10 @@ msgstr "Limpar pesquisa"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Limpeza"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Clicar"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11415,6 +11425,7 @@ msgid "Mentions: {mentions}"
 msgstr "Menciona: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Barra de menus"
 
@@ -13822,6 +13833,7 @@ msgstr "Fixar mensagem"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Fixar na barra lateral"
 
@@ -13965,6 +13977,10 @@ msgstr "Revisor de PRs"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Preferências"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Pressionar tecla"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15571,6 +15587,10 @@ msgstr "Em execução"
 msgid "Running {routine}…"
 msgstr "Executando {routine}..."
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "Executando um comando"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "Executando..."
@@ -15942,6 +15962,10 @@ msgstr "Tela não conectada"
 msgid "Screen Recording"
 msgstr "Gravação de Tela"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Rolar"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -16056,6 +16080,10 @@ msgstr "Pesquisar no cofre"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "Pesquisa: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "Pesquisando na web"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx
@@ -17314,6 +17342,7 @@ msgstr "Jeito de falar"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Pessoas específicas"
@@ -19166,6 +19195,10 @@ msgstr "Digite {name} para confirmar"
 msgid "Type a request"
 msgstr "Digite um pedido"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Digitar texto"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19257,6 +19290,7 @@ msgstr "Desafixar"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Desafixar da barra lateral"
 
@@ -19409,6 +19443,11 @@ msgstr "Atualização necessária"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Atualizar servidor"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Atualizar a página compartilhada “{0}”?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19926,6 +19965,10 @@ msgstr "A solicitação de voz expirou."
 msgid "Voice settings changed. Try again."
 msgstr "As configurações de voz mudaram. Tente novamente."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Aguardar"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20213,6 +20256,7 @@ msgid "Which LLMs your bots use."
 msgstr "Quais LLMs seus bots usam."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Quem pode abrir esta página"
 

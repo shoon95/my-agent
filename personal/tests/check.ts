@@ -5,6 +5,7 @@ import { signals } from "./morning.test";
 import "./mail-browser.test";
 import "./meeting-prep.test";
 import "./naver-connect.test";
+import "./promises.test";
 import "./signed-out.test";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
@@ -15,7 +16,7 @@ import {
 } from "../src/meeting-offers";
 import { Store } from "../src/store";
 import { checkCaptions, captionWindow } from "../src/live-meeting";
-import { Attendee } from "../src/attendee";
+import { Attendee, requestInChat } from "../src/attendee";
 test("only fresh captions, private suggestion, one approval, no public route", async () => {
   const now = Date.now(),
     db = new Store(":memory:");
@@ -67,7 +68,6 @@ import {
   review,
   nextReview,
 } from "../src/domain";
-import { requestInChat } from "../src/attendee";
 const link = "https://meet.google.com/abc-defg-hij";
 test("a recording in progress still allows chat drafts, without claiming another recording", () => {
   const db = new Store(":memory:");

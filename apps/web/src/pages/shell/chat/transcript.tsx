@@ -25,7 +25,7 @@ import {
   voiceChatHoldsMessage,
 } from "@rakazo/core";
 import { modelRetryLabel } from "@rakazo/i18n/run-error";
-import { workingFallback } from "@rakazo/i18n/working-label";
+import { workingLabel } from "@rakazo/i18n/working-label";
 import type { GroupAvatarMember } from "@rakazo/ui-web";
 import { Button, Spinner } from "@rakazo/ui-web";
 import { ArrowDown, Reply } from "lucide-react";
@@ -364,7 +364,7 @@ export const Transcript = memo(function Transcript({
   const activity = liveActivityLine(messages);
   const retrying = activity?.modelRetry;
   const activityLine = modelRetryLabel(activity) ?? (activity?.text.trim() || undefined);
-  const workingLabel = activityLine ?? workingFallback(messages, workingRoutine);
+  const workingLine = workingLabel(activity, messages, workingRoutine);
   const [quoteDraft, setQuoteDraft] = useState<{
     message: ThreadMessage;
     text: string;
@@ -958,7 +958,7 @@ export const Transcript = memo(function Transcript({
                 messages={messages}
               />
             ) : (
-              <ActiveBotGlyph bots={workingBots} label={workingLabel} />
+              <ActiveBotGlyph bots={workingBots} label={workingLine} />
             )
           ) : null}
         </div>

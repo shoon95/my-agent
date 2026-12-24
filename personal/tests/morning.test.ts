@@ -6,10 +6,16 @@ import { invalidateContext, pruneTransient, remember } from "../src/continuity";
 import { countTalk, talksLeft } from "../src/frequency";
 import { phoneSignals, settleQuiet } from "../src/notices";
 import { dashboard, planAction, reviewWithMail } from "../src/planner";
+import type { Written } from "../src/promises";
 import { setting, storeSetting, wake } from "../src/settings";
 import { Mailbox } from "../src/sources";
 import { Store } from "../src/store";
-import { type SentAsk, sentAsk, type Unanswered } from "../src/unanswered";
+import {
+  type SentAsk,
+  saveSentRead,
+  sentAsk,
+  type Unanswered,
+} from "../src/unanswered";
 
 const minute = 60_000;
 export const korea = (time: string) => Date.parse(`2026-12-${time}:00+09:00`);
@@ -35,6 +41,8 @@ export function mornings(t: TestContext) {
     mail: [] as [sender: string, title: string][],
     /** 답이 없는 보낸 메일. */
     sent: [] as Unanswered[],
+    /** 약속을 찾을 보낸 메일. */
+    written: [] as Written[],
     asks: [] as (SentAsk | undefined)[],
     entries: [] as CalendarEntry[],
     asked: [] as { at: number; reason: string }[],
@@ -45,7 +53,7 @@ export function mornings(t: TestContext) {
     checks: 0,
   };
   // 보낸 메일도 읽는다는 안내는 이미 받았다.
-  storeSetting(state.db, "sentNotice", "2026-12-01");
+  saveSentRead(state.db, { at: korea("01T00:00"), ids: [] });
   t.after(() => {
     state.db.db.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -59,10 +67,17 @@ export function mornings(t: TestContext) {
       for (const [sender, title] of state.mail)
         if (remember(state.db, title, "mail", sender, title + "\n본문"))
           wake(state.db);
-      return state.sent.filter(
+      if (!ask) return [];
+      const waiting = state.sent.filter(
         ({ id, at }) =>
-          ask && ask.since <= at && at < ask.until && !ask.done.includes(id),
+          ask.since <= at && at < ask.until && !ask.done.includes(id),
       );
+      return [
+        ...waiting,
+        ...state.written.filter(
+          (x) => x.at >= ask.after && !ask.read.includes(x.mail),
+        ),
+      ];
     },
   };
   const calendar = async () => {
@@ -531,7 +546,7 @@ test("reading sent mail is told on a card the day before it starts, once", async
   const { state, at, cards } = mornings(t);
   const told = () =>
     dashboard(state.db).feed.filter((f) => f.kind === "notice");
-  storeSetting(state.db, "sentNotice", "");
+  storeSetting(state.db, "sentRead", "");
   state.sent = [letter("a", "18T15:00")];
   state.answer = () => ({ waitingMails: [1] });
   planAction(state.db, { action: "morning", value: "off" });
@@ -540,11 +555,13 @@ test("reading sent mail is told on a card the day before it starts, once", async
   planAction(state.db, { action: "morning", value: "8" });
   const left = talksLeft(state.db, korea("23T08:00"));
   await at("23T08:00");
-  assert.match(told()[0].text, /보낸 메일도.*제목, 앞부분/);
+  assert.match(told()[0].text, /보낸 메일도.*제목, 글 일부.*저장/);
   assert.deepEqual([state.asks.at(-1), cards().length], [undefined, 0]);
   assert.equal(talksLeft(state.db, Date.now()), left);
+  assert.equal(sentAsk(state.db, Date.now()), undefined);
   planAction(state.db, { action: "hide", id: told()[0].id });
   await at("24T08:00");
+  assert.equal(state.asks.at(-1)?.after, korea("23T00:00"));
   assert.deepEqual([told().length, cards().length], [0, 1]);
 });
 

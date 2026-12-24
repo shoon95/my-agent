@@ -7,6 +7,9 @@ import { stripDirectionalControls } from "../../packages/core/src/messages/text-
 import { nextCronDate } from "../../packages/core/src/routines/schedule";
 export { canLeaveMeeting };
 export class Problem extends Error {}
+/** 금융과 인증에 쓰는 말. 이런 글은 저장하지도 모델에 보내지도 않는다. */
+export const restricted =
+  /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
 export function clean(value: unknown, max = 500) {
   if (typeof value !== "string")
     throw new Problem("입력 내용을 확인해 주세요.");

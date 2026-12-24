@@ -1084,8 +1084,8 @@ describe("approval card words", () => {
     {
       tool: "user_computer_act",
       args: { app: "No\u202ete*s", actions: [{ kind: "scroll" }] },
-      english: ["Use Notes on your computer?", "scroll "],
-      worded: ["<useApp|Notes>", "scroll "],
+      english: ["Use Notes on your computer?", "Scroll: "],
+      worded: ["<useApp|Notes>", "<scroll>: "],
     },
     {
       tool: "mcp__notes__share_page",
