@@ -461,10 +461,11 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       !recent.some((x) => x.role === "user")
     )
       return !!due.length;
+    const seoul = dateInSeoul.format(now);
     const basis = {
       reason,
       now: new Date(now).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
-      today: dateInSeoul.format(now),
+      today: seoul,
       previous,
     };
     const mail = combined.updates.filter((u) => u.kind === "mail");
@@ -475,7 +476,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       tasks,
       notes,
       recent,
-      holidays: current.holidays,
+      holidays: holidaysAhead(seoul, 15),
       interests: current.interests,
       upcoming: current.followups,
       review,

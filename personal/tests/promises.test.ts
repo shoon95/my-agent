@@ -573,3 +573,14 @@ test("mail sent at the same moment as the last one read is still read the next d
   await at("26T08:00");
   assert.deepEqual(sentRead(state.db).ids, ["<다섯@x>"]);
 });
+
+test("the assistant's own check reads holidays from the day it is told", async (t) => {
+  const { state, at } = mornings(t);
+  storeSetting(state.db, "timezone", "America/New_York");
+  // 서울은 18일 아침이고 뉴욕은 아직 17일이다.
+  t.mock.timers.setTime(korea("18T08:50"));
+  state.db.saveTask("자료 정리", "");
+  await at("18T09:00");
+  assert.equal(state.input.today, "2026-12-18");
+  assert.equal(state.input.holidays.at(-1).date, "2027-01-01");
+});
