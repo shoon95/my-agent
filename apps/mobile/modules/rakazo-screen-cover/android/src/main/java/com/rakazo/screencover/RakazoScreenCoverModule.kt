@@ -68,10 +68,7 @@ class RakazoScreenCoverModule : Module() {
       leftAt = null
       current()?.let(::hideFromRecents)
       // 켜는 사이에 앱을 떠났으면 `onActivityStopped`는 이미 지나갔다.
-      if (next && !onScreen()) {
-        leftAt = now()
-        cover()
-      }
+      if (next && !onScreen()) leave()
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("cover") { cover() }.runOnQueue(Queues.MAIN)
@@ -107,11 +104,7 @@ class RakazoScreenCoverModule : Module() {
 
     // 권한 창이나 지문 창이 위에 떠도 onPause는 온다. 화면에서 사라졌을 때만 떠난 것으로 본다.
     override fun onActivityStopped(left: Activity) {
-      if (left !== current() || !enabled) return
-      leftAt = leftAt ?: now()
-      cover()
-      // 돌아올 때 시스템이 `onActivityStarted`보다 먼저 창을 그리게 할 수 있다.
-      hideWindows()
+      if (left === current() && enabled) leave()
     }
 
     override fun onActivityDestroyed(destroyed: Activity) {
@@ -133,6 +126,13 @@ class RakazoScreenCoverModule : Module() {
     } else {
       activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
+  }
+
+  private fun leave() {
+    leftAt = leftAt ?: now()
+    cover()
+    // 돌아올 때 시스템이 `onActivityStarted`보다 먼저 창을 그리게 할 수 있다.
+    hideWindows()
   }
 
   private fun cover() {
