@@ -1,0 +1,155 @@
+// @vitest-environment jsdom
+import { flush } from "@rakazo/core/test-async";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { requestPersonal } from "../../lib/meetings/personal-api";
+import { refreshBirthdays } from "../../lib/phone-data/birthdays";
+import { queryClient } from "../../lib/query/query";
+import { Birthdays } from "./Birthdays";
+
+type Person = { name: string; day: string };
+const { phone } = vi.hoisted(() => ({
+  phone: { allowed: vi.fn(), birthdays: vi.fn() } as {
+    allowed: ReturnType<typeof vi.fn>;
+    birthdays?: ReturnType<typeof vi.fn>;
+  },
+}));
+vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => phone }));
+vi.mock("../../lib/api/session", () => ({ currentSessionGeneration: () => 1 }));
+vi.mock("../../lib/settings/personal-server", () => ({ personalServer: () => true }));
+vi.mock("../../lib/platform/app-foreground", () => ({ useAppForeground: () => true }));
+vi.mock("../../lib/api/api", () => ({
+  currentApiBase: () => "https://app.example.test",
+  selectedSpaceId: () => "space-1",
+  captureApiRequestContext: async () => ({}),
+}));
+vi.mock("../../lib/meetings/personal-api", () => ({
+  ActionError: class extends Error {},
+  requestPersonal: vi.fn(),
+}));
+type Switch = { label: string; detail: string; value: boolean; onChange: (on: boolean) => void };
+vi.mock("../settings/settings-group", () => ({
+  SettingsGroup: ({ footer, children }: { footer: string; children: React.ReactNode }) =>
+    createElement("section", {}, children, footer),
+  SettingsSwitch: ({ label, detail, value, onChange }: Switch) =>
+    createElement(
+      "div",
+      {},
+      createElement("button", { type: "button", onClick: () => onChange(!value) }, label),
+      `${value ? "켬" : "끔"} ${detail}`,
+    ),
+}));
+
+const people = [{ name: "가나", day: "05-03" }];
+const more = [...people, { name: "다라", day: "12-31" }];
+/** 개인 비서 서버. 켤 때마다 번호가 하나씩 는다. birthdays가 없으면 옛 서버다. */
+let server: { today: string; birthdays?: { id: string; count: number } | null };
+let sent: { people: Person[] | null; id?: string }[];
+let turns = 0;
+const read = phone.birthdays!;
+const root = createRoot(document.body.appendChild(document.createElement("div")));
+const text = () => document.body.textContent;
+const settle = async (start: () => void) => {
+  await act(async () => start());
+  await act(flush);
+  await act(flush);
+};
+const show = () => settle(() => root.render(createElement(Birthdays, { key: ++turns })));
+const press = () => settle(() => document.querySelector("button")?.click());
+const refresh = (today: string, id = server.birthdays!.id) => refreshBirthdays(1, id, today);
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  queryClient.clear();
+  server = { today: "2026-12-24", birthdays: null };
+  sent = [];
+  phone.birthdays = read;
+  phone.allowed.mockReset().mockResolvedValue(true);
+  read.mockReset().mockResolvedValue(people);
+  vi.mocked(requestPersonal).mockImplementation(async (_generation, _path, action) => {
+    if (action) {
+      const { people, id } = action as (typeof sent)[number];
+      sent.push(id ? { people, id } : { people });
+      if (!id) server.birthdays = people && { id: `켬${++turns}`, count: people.length };
+    }
+    return { ...server };
+  });
+});
+afterEach(() => act(async () => root.render(null)));
+
+it("켤 때만 권한을 묻고, 이름과 월·일을 한 번 보낸다. 끄면 서버에서 지운다", async () => {
+  await show();
+  expect(text()).toContain("끔 폰 연락처에 적힌 생일을 미리 알려 드려요.");
+  expect(text()).toContain(
+    "이름과 태어난 월일만 집 서버에 저장하고, AI 모델 회사로 보내지 않아요.",
+  );
+  expect(phone.allowed).not.toHaveBeenCalled();
+  await press();
+  expect(phone.allowed.mock.calls).toEqual([["contacts", true]]);
+  expect(sent).toEqual([{ people }]);
+  expect(text()).toContain("켬 1명의 생일을 알고 있어요.");
+  await refresh("2026-12-24");
+  expect(read).toHaveBeenCalledTimes(1);
+  await press();
+  expect(sent).toEqual([{ people }, { people: null }]);
+  expect(text()).toContain("끔 ");
+});
+
+it("권한을 거절하면 읽지 않고, 폰 설정에서 켜는 길을 알려 준다", async () => {
+  phone.allowed.mockResolvedValue(false);
+  await show();
+  await press();
+  expect(text()).toContain("끔 연락처 권한이 꺼져 있어요. 폰의 설정 → 앱 → 이 앱 → 권한 → 연락처");
+  expect(read).not.toHaveBeenCalled();
+  expect(sent).toEqual([]);
+  phone.allowed.mockResolvedValue(true);
+  vi.mocked(requestPersonal).mockRejectedValueOnce(Error("request"));
+  await press();
+  expect(text()).toContain("끔 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+  read.mockResolvedValue([]);
+  await press();
+  expect(text()).toContain("켬 연락처에 적힌 생일이 없어요.");
+});
+
+it("오늘 화면을 열면 하루 한 번만 다시 보고, 달라졌을 때만 보낸다", async () => {
+  await show();
+  await press();
+  const { id } = server.birthdays!;
+  await refresh("2026-12-25");
+  await refresh("2026-12-25");
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(sent).toHaveLength(1);
+  read.mockResolvedValue(more);
+  await refresh("2026-12-25");
+  expect(sent).toHaveLength(1);
+  // 보내지 못했으면 다음 날 다시 보낸다.
+  vi.mocked(requestPersonal).mockRejectedValueOnce(Error("request"));
+  await expect(refresh("2026-12-26")).rejects.toThrow("request");
+  await refresh("2026-12-27");
+  await refresh("2026-12-28");
+  expect(sent.slice(1)).toEqual([{ people: more, id }]);
+  // 권한을 거두면 묻지도 읽지도 않는다.
+  phone.allowed.mockReset().mockResolvedValue(false);
+  read.mockClear();
+  await refresh("2026-12-29");
+  expect(phone.allowed.mock.calls).toEqual([["contacts", false]]);
+  // 다른 폰에서 켠 것이면 이 폰은 권한이 있어도 읽지 않는다.
+  phone.allowed.mockClear().mockResolvedValue(true);
+  await refresh("2026-12-30", "다른 폰");
+  expect(phone.allowed).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("생일을 읽지 못하는 앱이나 옛 서버에서는 줄을 보이지 않는다", async () => {
+  delete server.birthdays;
+  await show();
+  expect(text()).toBe("");
+  queryClient.clear();
+  server.birthdays = null;
+  delete phone.birthdays;
+  await show();
+  expect(text()).toBe("");
+  await refresh("2026-12-25", "켬");
+  expect(phone.allowed).not.toHaveBeenCalled();
+});

@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { PersonalTabs } from "../components/personal/PersonalTabs";
 import { MiniApps } from "../components/personal/MiniApps";
+import { Birthdays } from "../components/personal/Birthdays";
 import { DeviceSources } from "../components/personal/DeviceSources";
 import { Workspace, type WorkspaceData } from "../components/personal/Workspace";
 import { GoogleConnections } from "../components/personal/GoogleConnections";
@@ -37,6 +38,9 @@ import { RecurringPayments } from "../components/personal/RecurringPayments";
 import { refreshPeople } from "../components/personal/people-connections";
 import { personalServer } from "../lib/settings/personal-server";
 import { useAppForeground } from "../lib/platform/app-foreground";
+import type { BirthdayDay } from "../lib/phone-data/birthdays";
+import { refreshBirthdays } from "../lib/phone-data/birthdays";
+import { bestEffort } from "@rakazo/logging/best-effort";
 
 type Row = { id: string; title: string };
 type Day = WorkspaceData & {
@@ -54,6 +58,7 @@ type Day = WorkspaceData & {
   /** 옛 서버에는 없다. */
   promises?: Promises;
   payments?: Payments;
+  birthdays?: BirthdayDay["birthdays"];
 };
 const noteLabels: Record<string, string> = {
   reminder: "다시 확인",
@@ -103,6 +108,7 @@ export default function TodayScreen() {
             <PeopleConnections />
             <ConnectionVault />
             <DeviceSources />
+            <Birthdays />
           </ScrollView>
         ) : (
           <Planner goals={tab === "goals"} />
@@ -134,6 +140,12 @@ function Planner({ goals }: { goals: boolean }) {
     if (!focus || !active || busy) return;
     return onPersonalChange(gen, () => void refetch());
   }, [focus, active, busy, gen, refetch]);
+  const birthdays = data?.birthdays?.id,
+    today = data?.today;
+  useEffect(() => {
+    if (focus && active && birthdays && today)
+      void bestEffort("refresh birthdays", refreshBirthdays(gen, birthdays, today));
+  }, [focus, active, gen, birthdays, today]);
   async function save(action: object, done?: () => void) {
     if (locked.current || gen !== currentSessionGeneration()) return;
     locked.current = true;

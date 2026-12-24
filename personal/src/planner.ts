@@ -13,6 +13,8 @@ import {
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
 import { activity, type Calendar } from "./activity";
+import { birthdays, birthdaySchema, saveBirthdays } from "./birthdays";
+import { without } from "./card-only";
 import { meetingMail, triedMeetingMail } from "./meeting-prep";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
@@ -36,12 +38,7 @@ import {
   setMorningHour,
   startMorning,
 } from "./morning";
-import {
-  hidePayment,
-  payments,
-  paymentSchema,
-  withoutPayments,
-} from "./payments";
+import { hidePayment, payments, paymentSchema } from "./payments";
 import { setting, storeSetting, wake } from "./settings";
 import { movePromise, promiseList, type SentRow } from "./promises";
 import { sentAsk } from "./unanswered";
@@ -61,6 +58,7 @@ export const planSchema = [
   "CREATE TABLE IF NOT EXISTS mail_notices(source TEXT PRIMARY KEY, briefing TEXT NOT NULL UNIQUE REFERENCES briefings(id) ON DELETE CASCADE, created INTEGER NOT NULL)",
   ...frequencySchema,
   ...paymentSchema,
+  ...birthdaySchema,
 ];
 
 export function addNote(
@@ -100,6 +98,7 @@ export function dashboard(db: Store, now = Date.now()) {
     frequency: frequency(db),
     morning: morningHour(db),
     payments: payments(db, now),
+    birthdays: birthdays(db),
     promises: promiseList(db, now),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
     holidays: holidaysAhead(today, 15),
@@ -263,6 +262,9 @@ export function planAction(
         break;
       case "hidePayment":
         hidePayment(db, b.id, b.hidden, now);
+        break;
+      case "birthdays":
+        saveBirthdays(db, b, now);
         break;
       case "promise":
         movePromise(db, b.id, b.to, now);
@@ -444,7 +446,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
         "SELECT text,kind,dismissed FROM briefings WHERE at>=? ORDER BY at DESC LIMIT 12",
         now - 30 * day,
       )
-      .map((card) => ({ ...card, text: withoutPayments(card.text) }));
+      .map((card) => ({ ...card, text: without(card.text) }));
     db.write("DELETE FROM mail_notices WHERE created<?", now - 30 * day);
     db.write("DELETE FROM briefings WHERE at<?", now - 90 * day);
     if (

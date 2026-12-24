@@ -47,6 +47,10 @@ class RakazoPhoneDataModule : Module() {
     AsyncFunction("contacts") { query: String, limit: Int ->
       findContacts(readContacts(context.contentResolver), query, limit).map { it.toMap() }
     }
+
+    AsyncFunction("birthdays") {
+      findBirthdays(readBirthdays(context.contentResolver)).map { mapOf("name" to it.name, "day" to it.day) }
+    }
   }
 
   private fun granted(permission: String) =

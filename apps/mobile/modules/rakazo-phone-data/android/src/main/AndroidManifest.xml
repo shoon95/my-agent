@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- Asked for the first time a bot needs them. Read only while the chat is open, so none for the background. -->
+  <!-- Asked for the first time a bot needs them, or when the owner turns on birthdays. Read only while the app is open, so none for the background. -->
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   <uses-permission android:name="android.permission.READ_CONTACTS" />
