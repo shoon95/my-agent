@@ -221,7 +221,7 @@ for (const [what, value, quiet, next] of [
     assert.equal(day.asked[2].at, korea(next));
   });
 
-test("topics of both kinds go together while talk is left, and the answer is not counted", (t) => {
+test("topics of both kinds go one after the other, and only the assistant's is counted", (t) => {
   const day = days(t);
   day.state.answer = () => (day.asked.length === 1 ? later : {});
   day.news("처음 소식");
@@ -230,10 +230,11 @@ test("topics of both kinds go together while talk is left, and the answer is not
   storeSetting(day.state.db, "due", JSON.stringify(["옛 주제"]));
   day.remind("운동", "22T09:05");
   day.until("22T09:05");
-  const together = ["발표 자료", "옛 주제", "운동"];
-  assert.deepEqual(day.asked[1].review.toSorted(), together);
+  assert.deepEqual(day.asked[1].review, ["운동"]);
   assert.equal(day.said().length, 4);
-  // 센 것은 첫 말과 비서가 정한 알림뿐이라 한 번 남는다.
+  // 센 것은 첫 말과 비서가 정한 알림뿐이라 한 번 남고, 그 한 번은 비서의 주제에 쓴다.
+  day.until("22T09:10");
+  assert.deepEqual(day.asked[2].review.toSorted(), ["발표 자료", "옛 주제"]);
   day.until("22T22:00", 20);
   assert.equal(day.said().length, 5);
 });
@@ -309,6 +310,11 @@ test("a late answer does not put off a topic the user set meanwhile", (t) => {
   finish();
   day.until("22T09:05");
   assert.deepEqual(day.asked[1]?.review, ["운동"]);
+
+  // 미뤄 둔 소식은 그 뒤 간격을 채우지 않고 방해 금지가 끝나는 때 본다.
+  day.until("22T10:00");
+  assert.equal(day.asked[2]?.at, korea("22T10:00"));
+  assert.ok(day.asked[2].updates.includes("처음 소식"));
 });
 
 test("a check of mail alone does not make other news read", (t) => {

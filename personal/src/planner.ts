@@ -328,8 +328,9 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
     const mine = topics(db, "userDue");
     const held = newMail ? "mail" : null;
     const reason = mine.length ? "asked" : open ? "news" : held;
-    // 사용자가 정한 주제가 든 답은 세지 않으므로, 비서가 정한 주제는 말할 수 있을 때만 함께 넘긴다.
-    const review = [...mine, ...(open ? topics(db, "due") : [])];
+    // 사용자가 정한 주제의 답은 세지 않고 방해 금지에도 보이므로, 비서가 정한 주제는 섞지 않고 이어서 본다.
+    const own = open ? topics(db, "due") : [];
+    const review = mine.length ? mine : own;
     const resume = quiet ? String(quiet.getTime()) : "";
     if (!reason) {
       // 그사이 온 소식은 inputs와 due에 남아 다음 날 첫 확인이나 방해 금지가 끝난 뒤에 읽는다.
@@ -345,10 +346,12 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       storeSetting(db, "wake", String(busy ? now + minute : last + gap));
       return !!due.length;
     }
-    storeSetting(db, "wake", resume);
-    storeSetting(db, "scheduled", "");
+    const next = own.length && review !== own ? String(now + minute) : "";
+    storeSetting(db, "wake", resume || next);
+    // 방해 금지에 사용자의 주제나 메일을 살펴도, 끝난 뒤의 확인은 그대로 남긴다.
+    if (!quiet) storeSetting(db, "scheduled", "");
     storeSetting(db, "userDue", "");
-    if (open) storeSetting(db, "due", "");
+    if (own.length && review === own) storeSetting(db, "due", "");
     const current = dashboard(db, now);
     const tasks = current.tasks.filter((t) => !t.done).slice(0, 15);
     const goals = current.goals.filter((g) => g.progress < 100).slice(0, 10);
