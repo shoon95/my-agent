@@ -20,6 +20,7 @@ import {
   Repeat,
 } from "lucide-react";
 import { OwnerLabel } from "./routine-editor/access-note";
+import { pauseStops, RoutinePauseNotice } from "./routine-pause";
 
 export function routineTriggerSummary(
   routine: Routine,
@@ -91,6 +92,7 @@ export function RoutineList({
   /** Turns a routine on or off from its row. */
   onToggle: (routine: Routine, active: boolean) => void;
 }) {
+  const pauseNotice = routines.some(pauseStops) ? <RoutinePauseNotice className="mb-2" /> : null;
   // An empty list is only "no routines" once the bot's routines have loaded. Until then, or
   // when that read fails, the plain list still offers Create routine.
   if (preview) {
@@ -110,6 +112,7 @@ export function RoutineList({
     }
     return (
       <div>
+        {pauseNotice}
         {upcomingRoutines(routines)
           .slice(0, ROUTINE_PREVIEW_COUNT)
           .map((routine) => (
@@ -146,6 +149,7 @@ export function RoutineList({
   }
   return (
     <div>
+      {pauseNotice}
       {routines.map((routine) => (
         <RoutineListRow
           key={routine.id}

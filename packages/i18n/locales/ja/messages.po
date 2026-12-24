@@ -2094,6 +2094,10 @@ msgstr "すべてのタスク"
 msgid "All time"
 msgstr "全期間"
 
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "All your routines are paused"
+msgstr "自分のルーティンはすべて一時停止中です"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "Allow"
@@ -15343,6 +15347,10 @@ msgstr "ワークスペースを復元中"
 #: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 msgid "Restoring…"
 msgstr "復元中…"
+
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "Resume"
+msgstr "再開"
 
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx

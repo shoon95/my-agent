@@ -171,6 +171,7 @@ describe("Pi OpenTelemetry", () => {
 
   it.each([
     ["location-capable runs", { tools: [{ name: "get_current_location" }] }],
+    ["health-capable runs", { tools: [{ name: "read_phone_health" }] }],
     ["runs that ask for it, like a temporary chat", { omitContent: true, tools: [] }],
   ])("keeps %s out of content capture without losing spans", async (_case, request) => {
     const { output, provider } = setup(true);
