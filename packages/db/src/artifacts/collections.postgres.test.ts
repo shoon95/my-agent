@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { COLLECTION_MAX_FIELDS } from "@rakazo/contracts";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
 import type { PrismaClient } from "../database/client.js";
@@ -322,14 +323,30 @@ describe.skipIf(!enabled)("collections & calendar (PostgreSQL)", () => {
     });
     expect((await change(first, { location: null })).location).toBeNull();
 
-    // A field someone made with the same id stays theirs.
+    // A field someone made with the same id stays theirs, and so do its values.
     const own = { id: "location", name: "Office", type: "multi_select" as const };
     await setFields([...old, own]);
-    expect((await add("Pier 39")).location).toBe("Pier 39");
-    expect((await calendar()).fields).toEqual([...old, own]);
     const values = { location: ["hq"] };
     await as(() => saveCollectionRecord(prisma, actor, { collectionId, recordId: first, values }));
-    expect((await change(first, { title: "Dentist" })).location).toBeNull();
+    const taken = { code: "CONFLICT", message: expect.stringContaining("not text") };
+    await expect(add("Pier 39")).rejects.toMatchObject(taken);
+    await expect(change(first, { location: "Pier 39" })).rejects.toMatchObject(taken);
+    expect((await change(first, { title: "Dentist", location: null })).location).toBeNull();
+    expect((await calendar()).fields).toEqual([...old, own]);
+    const kept = await as(() =>
+      prisma.collectionRecord.findUniqueOrThrow({ where: { id: first } }),
+    );
+    expect(kept.values).toMatchObject({ title: "Dentist", ...values });
+
+    // A calendar with every field it may have keeps the place, and its fields can still be changed.
+    const more = Array.from({ length: COLLECTION_MAX_FIELDS - old.length }, (_, i) => `f${i}`);
+    const full = [...old, ...more.map((id) => ({ id, name: id, type: "text" as const }))];
+    await setFields(full);
+    expect((await add("Pier 39")).location).toBe("Pier 39");
+    expect((await calendar()).fields).toEqual(full);
+    await setFields(full.slice(1));
+    await add("Pier 39");
+    expect((await calendar()).fields).toEqual([...full.slice(1), place]);
   });
 
   it("leaves routines out of the days their owner paused them all", async () => {

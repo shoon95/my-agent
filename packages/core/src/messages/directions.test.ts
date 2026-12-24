@@ -64,6 +64,11 @@ it("장소는 웹 지도에서 찾고, 화상 회의 주소면 그 주소를 뒤
   expect(placeWebLink("HTTPS://meet.example.test/a-b (암호 1234)")).toBe(
     "HTTPS://meet.example.test/a-b",
   );
-  for (const place of ["강남역 https://example.test", "httpstown", "javascript:alert(1)"])
+  for (const place of [
+    "강남역 https://example.test",
+    "httpstown",
+    "javascript:alert(1)",
+    "https://meet.example.test:abc",
+  ])
     expect(placeWebLink(place)).toBeNull();
 });
