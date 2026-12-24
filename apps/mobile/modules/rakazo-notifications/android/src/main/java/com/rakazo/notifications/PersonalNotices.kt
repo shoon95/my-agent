@@ -27,6 +27,14 @@ internal enum class NoticeKind(
     action = "다시 연결",
     link = "shoonagent://today?section=connections",
   ),
+  MORNING(
+    wire = "morning",
+    channel = "아침 브리핑",
+    title = "아침 브리핑이 왔어요",
+    text = "오늘 챙길 것을 모아 두었어요.",
+    action = "오늘 보기",
+    link = "shoonagent://today",
+  ),
 }
 
 /** id가 없으면 그 종류의 알림을 거둔다. */

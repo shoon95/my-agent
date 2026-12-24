@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { z } from "zod";
 import type { QuietHours } from "@rakazo/contracts";
 import type { Store } from "./store";
 import { wake } from "./settings";
@@ -166,4 +167,46 @@ export async function readCore(root: string, account: string, run?: string) {
     { cwd, timeout: 6000, maxBuffer: 600000 },
   );
   return JSON.parse(stdout.trim());
+}
+
+const calendarEntry = z.object({
+  title: z.string(),
+  at: z.number(),
+  allDay: z.boolean(),
+});
+/** 본체 달력의 일정이나 회의. at은 시작한 때다. */
+export type CalendarEntry = z.infer<typeof calendarEntry>;
+export type Calendar = (from: number, to: number) => Promise<CalendarEntry[]>;
+
+/**
+ * 혼자 쓰는 공간의 달력. 제목이 암호화돼 있어 SQL이 아니라 본체 api 컨테이너의 고정 코드로 읽는다.
+ * 읽지 못했거나 그 코드가 부르는 함수가 없는 옛 본체면 빈 목록이다.
+ */
+export function readCalendar(
+  root: string,
+  code: string,
+  account: string,
+): Calendar {
+  return async (from, to) => {
+    const cwd = join(root, "..", "rakazo-core");
+    if (!uuid.test(account) || !existsSync(join(cwd, "compose.yaml")))
+      return [];
+    try {
+      const { stdout } = await execute(
+        "docker",
+        [
+          ...["compose", "exec", "-T", "api", "node", "--no-warnings"],
+          ...["--experimental-transform-types", "--input-type=module", "-e"],
+          readFileSync(join(code, "ops/today-calendar.mjs"), "utf8"),
+          ...[account, String(from), String(to)],
+        ],
+        { cwd, timeout: 30000, maxBuffer: 200000 },
+      );
+      return calendarEntry.array().parse(JSON.parse(stdout));
+    } catch {
+      // 오류에 일정 제목이 섞일 수 있어 내용은 남기지 않는다.
+      console.warn("private calendar unavailable");
+      return [];
+    }
+  };
 }

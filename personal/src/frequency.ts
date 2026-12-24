@@ -1,5 +1,10 @@
 import { quietHoursEnd } from "../../packages/core/src/primitives/quiet-hours";
-import { validTimezoneOrUtc } from "../../packages/core/src/primitives/time";
+import {
+  DAY_MS,
+  instantOfWallTime,
+  validTimezoneOrUtc,
+  wallTime,
+} from "../../packages/core/src/primitives/time";
 import type { QuietSetting } from "./activity";
 import { Problem } from "./domain";
 import { setting, storeSetting, wake } from "./settings";
@@ -31,15 +36,21 @@ export function frequency(db: Store) {
   return steps[level(db)];
 }
 
-/** 오늘 더 걸 수 있는 말. 하루는 사용자 시간대의 자정에 바뀐다. */
+/** 사용자 시간대의 오늘. at(시)는 오늘 그 시각이고, at(24)는 내일 0시다. */
+export function today(db: Store, now: number) {
+  const zone = validTimezoneOrUtc(setting(db, "timezone") || "Asia/Seoul");
+  const start = Math.floor(wallTime(now, zone) / DAY_MS) * DAY_MS;
+  const at = (hour: number) =>
+    instantOfWallTime(start + hour * 60 * minute, zone);
+  return { zone, date: new Date(start).toISOString().slice(0, 10), at };
+}
+/** 오늘 더 걸 수 있는 말. */
 export function talksLeft(db: Store, now: number) {
-  const date = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: validTimezoneOrUtc(setting(db, "timezone") || "Asia/Seoul"),
-  });
-  const today = db
-    .all("SELECT at FROM talks WHERE at>?", now - 2 * day)
-    .filter(({ at }) => date.format(at) === date.format(now));
-  return Math.max(0, frequency(db).perDay - today.length);
+  const { n } = db.one(
+    "SELECT count(*) n FROM talks WHERE at>=?",
+    today(db, now).at(0),
+  );
+  return Math.max(0, frequency(db).perDay - n);
 }
 export function countTalk(db: Store, now: number) {
   db.write("DELETE FROM talks WHERE at<?", now - 2 * day);

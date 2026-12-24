@@ -28,14 +28,13 @@ import { wake } from "./settings";
 import { phoneSignals, settleApps, settleQuiet } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { moveFrequency } from "./frequency";
-import { acceptActivity, readCore } from "./activity";
+import { acceptActivity, readCalendar, readCore } from "./activity";
 import {
   chiefContext,
   deferWork,
   closeWork,
   inbox,
   pruneTransient,
-  recoverFailed,
 } from "./continuity";
 import {
   briefInstruction,
@@ -1046,8 +1045,8 @@ function workspace(data: string, account: string, primary: boolean) {
     await syncCore(now);
     // 방해 금지가 끝나면 미뤄 둔 알림을 보낸다.
     for (const phone of mailListeners.keys()) signal(phone);
-    const recovering = recoverFailed(db, now);
-    if ((await reviewWithMail(db, mailbox, now)) || recovering) emit();
+    const calendar = readCalendar(root, code, account);
+    if (await reviewWithMail(db, mailbox, now, calendar)) emit();
     for (const [k] of workers)
       if (!live(k)) {
         workers.delete(k);

@@ -7,9 +7,11 @@ import {
   cancelWork,
   resumeWork,
   invalidateContext,
+  recoverFailed,
 } from "./continuity";
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
+import type { Calendar } from "./activity";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
@@ -21,6 +23,16 @@ import {
   setFrequency,
   talksLeft,
 } from "./frequency";
+import {
+  briefedAt,
+  finishMorning,
+  mailRead,
+  morningDue,
+  morningHour,
+  saveMorning,
+  setMorningHour,
+  startMorning,
+} from "./morning";
 import { setting, storeSetting, wake } from "./settings";
 import { findSensitiveText } from "@rakazo/core";
 
@@ -74,6 +86,7 @@ export function dashboard(db: Store, now = Date.now()) {
     enabled: setting(db, "proactive") !== "off",
     interests: setting(db, "interests"),
     frequency: frequency(db),
+    morning: morningHour(db),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
     holidays: holidaysAhead(today, 15),
     followups: pending(db),
@@ -237,6 +250,9 @@ export function planAction(
       case "frequency":
         setFrequency(db, b.value, now);
         break;
+      case "morning":
+        setMorningHour(db, b.value);
+        break;
       case "preferences": {
         if (typeof b.enabled !== "boolean" || typeof b.text !== "string")
           throw new Problem("확인 설정을 다시 선택해 주세요.");
@@ -263,22 +279,37 @@ export function planAction(
 
 // A scheduled briefing must see this round's inbox snapshot. While the bounded
 // read is in flight the review stays due, so overlapping ticks cannot race it.
+// 아침 브리핑도 새 메일을 읽고 시작하고, 달력을 읽는 동안에는 다른 확인을 멈춘다.
+const readingCalendar = new WeakSet<Store>();
 export async function reviewWithMail(
   db: Store,
   mailbox: Pick<Mailbox, "status" | "check">,
   now = Date.now(),
+  calendar?: Calendar,
 ) {
+  if (readingCalendar.has(db)) return false;
+  const recovering = recoverFailed(db, now);
   const scheduled = Number(setting(db, "review")) <= now;
-  if (scheduled && setting(db, "proactive") !== "off") {
+  const morning = calendar && morningDue(db, now);
+  if (morning || (scheduled && setting(db, "proactive") !== "off")) {
     const status = mailbox.status();
-    if (status.busy) return false;
+    if (status.busy) return recovering;
     if (status.connected) {
       // Mailbox records its own errors. A failed refresh must not block other reminders.
       await mailbox.check().catch(() => {});
     }
   }
+  if (morning) {
+    readingCalendar.add(db);
+    const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
+      readingCalendar.delete(db),
+    );
+    startMorning(db, morning.date, entries, now);
+  }
+  const briefed = !!morning || finishMorning(db, now);
   const reviewed = db.review(new Date(now));
-  return runPlanner(db, scheduled, now) || reviewed || scheduled;
+  const planned = runPlanner(db, scheduled, now);
+  return planned || reviewed || scheduled || briefed || recovering;
 }
 
 // This runs only in the owner's private store. It has no messaging or external action tools.
@@ -317,11 +348,13 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
     }
     for (const row of due)
       addTopics(db, row.automatic ? "due" : "userDue", [row.title]);
-    const automatic = setting(db, "scheduled") === "1";
     const last = Number(setting(db, "lastWake"));
+    // 아침 브리핑 바로 뒤의 정기 확인은 같은 말을 하기 쉬워 다른 확인처럼 간격을 지킨다.
+    const automatic =
+      setting(db, "scheduled") === "1" && last !== briefedAt(db);
     const newMail = db.one(
       "SELECT count(*) n FROM inputs WHERE kind='mail' AND at>?",
-      last,
+      mailRead(db, last),
     ).n;
     // 상한과 방해 금지는 모델을 부르기 전에 본다. 사용자가 정한 주제와 새 메일만 그래도 살핀다.
     const open = !quiet && talksLeft(db, now) > 0;
@@ -473,6 +506,9 @@ export function saveBrief(
   try {
     if (!failed) result = JSON.parse(text);
   } catch {}
+  const request = JSON.parse(job.request);
+  if (request.reason === "morning")
+    return saveMorning(db, request, result?.replyMails, now);
   if (!result || typeof result.note !== "string" || result.note.length > 650) {
     addNote(
       db,
@@ -483,7 +519,7 @@ export function saveBrief(
     );
     return;
   }
-  const { reason, updates, review } = JSON.parse(job.request);
+  const { reason, updates, review } = request;
   const line = result.note.trim();
   const mail = line && importantMail(db, updates, result.importantMail, now);
   const free = mail || reason === "asked";

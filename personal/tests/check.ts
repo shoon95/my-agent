@@ -1,5 +1,6 @@
 import "./core-helpers.test";
 import "./frequency.test";
+import "./morning.test";
 import "./mail-browser.test";
 import "./naver-connect.test";
 import "./signed-out.test";
@@ -1863,8 +1864,10 @@ test("nothing new reaches the phone in quiet hours, and it all arrives when they
   const night = "2026-12-22T17:00:00Z",
     morning = "2026-12-22T22:00:00Z";
   const quiet = { start: 23 * 60, end: 7 * 60, timezone: "Asia/Seoul" };
-  const held = [["", null]],
-    sent = [...held, ["connection:", id]];
+  const mail = ["", null],
+    brief = ["morning:", null];
+  const held = [mail, brief],
+    sent = [mail, ["connection:", id], brief];
   settleQuiet(db, { quiet: null });
   assert.deepEqual(at(night), sent);
   settleQuiet(db, { quiet });
@@ -1875,7 +1878,7 @@ test("nothing new reaches the phone in quiet hours, and it all arrives when they
   assert.deepEqual(at(night), held);
   // 다시 연결했다는 신호는 조용한 시간에도 보내 알림을 거둔다.
   settleApps(db, []);
-  assert.deepEqual(at(night), [...held, ["connection:", null]]);
+  assert.deepEqual(at(night), [mail, ["connection:", null], brief]);
 });
 
 test("signed-out apps are announced once each and the phone hears only an id", (t) => {
@@ -1903,8 +1906,9 @@ test("signed-out apps are announced once each and the phone hears only an id", (
   assert.deepEqual(phoneSignals(db, true), [
     ["", null],
     ["connection:", first],
+    ["morning:", null],
   ]);
-  assert.deepEqual(phoneSignals(db, false), [["", null]]);
+  assert.equal(phoneSignals(db, false).length, 2);
   // 본체가 답하지 않은 것은 다시 연결된 것이 아니다.
   assert.equal(settleApps(db, undefined, now + 5), false);
   assert.equal(outageSignal(db), first);

@@ -1,0 +1,216 @@
+import { randomUUID } from "node:crypto";
+import type { CalendarEntry } from "./activity";
+import { cancelWork } from "./continuity";
+import { Problem, review } from "./domain";
+import { countTalk, quietEnd, today } from "./frequency";
+import { setting, storeSetting } from "./settings";
+import type { Store } from "./store";
+
+const minute = 60_000,
+  hour = 60 * minute;
+const hours = ["off", "5", "6", "7", "8", "9", "10", "11"];
+/** 답할 메일을 모델이 고르기를 기다리는 시간. 넘으면 메일 없이 보낸다. */
+const patience = 10 * minute;
+/** 정기 확인은 한국 시간으로 날을 센다. */
+const koreanDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+/** 항목마다 보이는 줄. 나머지는 개수로 쓴다. */
+const shown = 3;
+
+/**
+ * 가장 최근에 시작한 브리핑. at은 그때까지의 메일을 읽었다는 뜻이다. id는 보낸 카드의 번호이고, 보낼 것이
+ * 없던 날은 null, 아직 보내지 않았으면 없다. told는 함께 알린 할 일을 정기 확인의 표시로 적은 것이다.
+ * before는 그 앞의 확인이 메일을 읽은 때로, 모델이 이번 메일을 살피고 나면 지운다.
+ */
+type Morning = {
+  date: string;
+  at: number;
+  entries: CalendarEntry[];
+  before?: number;
+  id?: string | null;
+  told?: string;
+};
+function latest(db: Store): Partial<Morning> {
+  return JSON.parse(setting(db, "morning") || "{}");
+}
+
+export function morningHour(db: Store) {
+  return setting(db, "morningHour") || "8";
+}
+export function setMorningHour(db: Store, value: unknown) {
+  if (typeof value !== "string" || !hours.includes(value))
+    throw new Problem("아침 브리핑 시각을 다시 선택해 주세요.");
+  storeSetting(db, "morningHour", value);
+}
+
+/**
+ * 지금 보내도 되면 오늘. 고른 시각부터 정오 전까지고, 방해 금지가 늦게 끝나면 끝난 뒤 한 시간까지다.
+ * 그 안에 시작했으면 모델의 답을 기다리느라 조금 늦어도 보낸다.
+ */
+function open(db: Store, now: number) {
+  const at = morningHour(db);
+  if (at === "off" || setting(db, "proactive") === "off") return null;
+  const day = today(db, now);
+  const start = new Date(day.at(Number(at)));
+  const from = (quietEnd(db, start) ?? start).getTime();
+  const late = latest(db).date === day.date ? 2 * patience : 0;
+  const until = Math.max(day.at(12), from + hour) + late;
+  if (now < from || now >= until || quietEnd(db, new Date(now))) return null;
+  return day;
+}
+/** 오늘 브리핑을 시작할 때가 됐으면 오늘. */
+export function morningDue(db: Store, now: number) {
+  const day = open(db, now);
+  return day?.date === latest(db).date ? null : day;
+}
+
+/** 새 메일이 있으면 답할 메일을 모델에 묻고, 없으면 바로 보낸다. */
+export function startMorning(
+  db: Store,
+  date: string,
+  entries: CalendarEntry[],
+  now: number,
+) {
+  db.atomic(() => {
+    const updates = db.all(
+      "SELECT kind,label,substr(body,1,700) body,at FROM inputs WHERE kind='mail' AND at>? ORDER BY at DESC LIMIT 18",
+      Math.max(latest(db).at ?? 0, now - 24 * hour),
+    );
+    const at = Math.max(now, ...updates.map((mail) => mail.at));
+    const before = Number(setting(db, "lastWake"));
+    storeSetting(db, "morning", JSON.stringify({ date, at, entries, before }));
+    storeSetting(db, "lastWake", String(at));
+    if (!updates.length) return send(db, [], now);
+    if (db.one("SELECT count(*) n FROM jobs").n >= 24)
+      return send(db, null, now);
+    const request = { reason: "morning", today: date, updates, review: [] };
+    db.enqueue("home", "brief", JSON.stringify(request));
+  });
+}
+/** 모델이 고른 메일을 넣어 보낸다. 실패했으면 picks가 없어 메일 줄이 빠진다. */
+export function saveMorning(
+  db: Store,
+  request: { today: string; updates: { label: string; body: string }[] },
+  picks: unknown,
+  now: number,
+) {
+  if (request.today !== latest(db).date) return;
+  const mails =
+    Array.isArray(picks) &&
+    [...new Set(picks)].flatMap((n) => request.updates[n - 1] ?? []);
+  send(db, mails || null, now);
+}
+/** 답이 늦거나 메일 연결을 해제해 작업이 사라졌으면 메일 없이 보낸다. */
+export function finishMorning(db: Store, now: number) {
+  const { date, at, id } = latest(db);
+  if (!date || id !== undefined || open(db, now)?.date !== date) return false;
+  const job = db.one(
+    "SELECT id FROM jobs WHERE kind='brief' AND json_extract(request,'$.today')=? AND json_extract(request,'$.reason')='morning'",
+    date,
+  );
+  if (job && now < at! + patience) return false;
+  return db.atomic(() => {
+    if (job) cancelWork(db, job.id);
+    return send(db, null, now);
+  });
+}
+
+const short = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 80);
+function section(title: string, lines: string[]) {
+  if (!lines.length) return [];
+  const rest = lines.length - shown;
+  const list = lines.slice(0, shown).map((line) => "- " + line);
+  if (rest > 0) list.push(`- 그 밖에 ${rest}개`);
+  return [[title, ...list].join("\n")];
+}
+/** mails가 null이면 모델이 메일을 살피지 못한 것이다. */
+function send(
+  db: Store,
+  mails: { label: string; body: string }[] | null,
+  now: number,
+) {
+  const day = open(db, now);
+  if (!day) return false;
+  const { date, at, entries = [], ...rest } = latest(db);
+  const before = mails ? undefined : rest.before;
+  const midnight = day.at(0);
+  const { format: clock } = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: day.zone,
+    timeStyle: "short",
+  });
+  const agenda = entries.map((entry) => {
+    const time = entry.at < midnight ? "진행 중" : clock(entry.at);
+    return `${entry.allDay ? "종일" : time} ${short(entry.title)}`;
+  });
+  const tasks = db.tasks().filter((task) => !task.done);
+  const again = db.all(
+    "SELECT title,at FROM followups WHERE at<? ORDER BY at",
+    day.at(24),
+  );
+  // 기한 순서로 두고, 기한이 없는 일은 끝에 둔다.
+  const todo = [
+    ...tasks.map((t) => [t.due, short(t.title) + (t.due && " · " + t.due)]),
+    ...again.map((t) => [
+      day.date,
+      `${short(t.title)} · ${clock(t.at)}에 다시 보기`,
+    ]),
+  ].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+  const sections = [
+    ...section("오늘 일정", agenda),
+    ...section(
+      "답할 메일",
+      (mails ?? []).map(
+        ({ label, body }) => short(body.split("\n")[0]) + " · " + label,
+      ),
+    ),
+    ...section(
+      "할 일",
+      todo.map(([, text]) => text),
+    ),
+  ];
+  const id = sections.length ? randomUUID() : null;
+  const korea = koreanDate.format(now);
+  const told = korea + review(tasks, korea);
+  storeSetting(db, "morning", JSON.stringify({ date, at, before, id, told }));
+  if (!id) return false;
+  const title = new Date(now).toLocaleDateString("ko-KR", {
+    timeZone: day.zone,
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  });
+  const text = [title + " 아침 브리핑", ...sections].join("\n\n");
+  db.write(
+    "INSERT INTO briefings(id,text,at,kind) VALUES(?,?,?,'morning')",
+    id,
+    text,
+    now,
+  );
+  countTalk(db, now);
+  db.add("home", "assistant", text, "morning/" + id);
+  return true;
+}
+
+/** 마지막 브리핑이 읽은 때. 보낼 것이 없던 날은 말하지 않았으므로 없다. */
+export function briefedAt(db: Store) {
+  const { id, at } = latest(db);
+  return id ? at : undefined;
+}
+/** 확인이 메일을 읽은 때. 아침 브리핑이 살피지 못한 메일은 아직 읽지 않은 것이다. */
+export function mailRead(db: Store, last: number) {
+  const { at, before } = latest(db);
+  return at === last ? (before ?? last) : last;
+}
+/** 정기 확인이 남기려는 할 일 목록을 오늘 브리핑에서 이미 알렸는지. */
+export function toldThisMorning(db: Store, tasks: string) {
+  const { id, told } = latest(db);
+  return !!id && told === tasks;
+}
+/** 폰에 알릴 오늘 브리핑의 번호. 숨겼거나 날이 바뀌면 없다. */
+export function morningNotice(db: Store, now: number): string | null {
+  const { date, id } = latest(db);
+  if (!id || date !== today(db, now).date) return null;
+  return (
+    db.one("SELECT id FROM briefings WHERE id=? AND dismissed=0", id)?.id ??
+    null
+  );
+}
