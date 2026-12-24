@@ -51,7 +51,7 @@ let root: ReturnType<typeof createQueryRoot>;
 
 beforeEach(() => {
   routines.getPause.mockReset().mockResolvedValue({ paused: false, until: null });
-  routines.setPause.mockReset();
+  routines.setPause.mockReset().mockResolvedValue({ paused: false, until: null });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   i18n.load("en", {});
   i18n.activate("en");
@@ -264,6 +264,17 @@ it("follows a pause set on another device", async () => {
   routines.getPause.mockResolvedValue({ paused: true, until: null });
   await act(async () => spaceChanged("routines", root.queryClient));
   await settled(() => expect(container.textContent).toContain(paused));
+});
+
+it("takes the notice away once resumed, even when the read after it fails", async () => {
+  routines.getPause
+    .mockResolvedValueOnce({ paused: true, until: null })
+    .mockRejectedValue(new Error("offline"));
+  await render({ routines: [mine] });
+  await settled(() => expect(resume()).toBeDefined());
+  await act(async () => resume()?.click());
+  await settled(() => expect(routines.getPause).toHaveBeenCalledTimes(2));
+  await settled(() => expect(container.textContent).not.toContain(paused));
 });
 
 it("still offers to resume after resuming failed", async () => {

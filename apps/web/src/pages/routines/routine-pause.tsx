@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
 import { Button } from "@rakazo/ui-web";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Notice } from "../../components/Notice";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 
@@ -11,6 +11,7 @@ export const pauseStops = (routine: Routine) => Boolean(routine.runsAs?.isViewer
 /** While the person's pause of all their routines lasts: until when, and a way to end it. */
 export function RoutinePauseNotice({ className }: { className?: string }) {
   const { t, i18n } = useLingui();
+  const queryClient = useQueryClient();
   const { getPause } = useSpaceQueries().routines;
   const { data: pause } = useQuery({
     ...getPause.queryOptions(),
@@ -18,7 +19,11 @@ export function RoutinePauseNotice({ className }: { className?: string }) {
     refetchInterval: ({ state }) => (state.data?.until ? 60_000 : false),
   });
   const resume = useSave({
-    save: (_input, rpc) => rpc.routines.setPause({ paused: false }),
+    save: async (_input, rpc) => {
+      const saved = await rpc.routines.setPause({ paused: false });
+      // The read that follows can fail, and an ended pause must not stay on the page.
+      queryClient.setQueryData(getPause.queryKey(), saved);
+    },
     stale: [getPause.queryKey()],
     failed: t`Could not update routine`,
   });
