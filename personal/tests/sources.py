@@ -517,7 +517,8 @@ class Unanswered(unittest.TestCase):
         rows = [
             (14, "이미 읽음", written(kim, "old")),
             (15, "견적", written(kim, "a", "first", "q"), "내일까지\n보낼게요."),
-            (16, "여럿에게", written(many, "b")),
+            (16, "여럿에게", written(many, "b", more="Bcc: hidden@x.test")),
+            (17, "보낸 편지함에 두 번", written(many, "b")),
             (17, "나에게", written("example@naver.com", "c")),
             (17, "자동 발송", written(kim, "d", more="Auto-Submitted: auto-replied")),
             (17, "답을 받지 않는 곳", written("no-reply@x.test", "e")),
@@ -537,6 +538,7 @@ class Unanswered(unittest.TestCase):
                 "at": 1_797_296_400_000,
             },
         )
+        # 숨은참조로 받는 사람은 세지도 적지도 않는다.
         self.assertEqual(found[1]["to"], "p0@x.test 외 4명")
         self.assertEqual(found[1]["thread"], "<b@x>")
         # 하루에 스무 통까지, 오래된 것부터 읽는다.
