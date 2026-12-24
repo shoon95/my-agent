@@ -12,7 +12,7 @@ import {
   TRANSIT_SOURCE,
 } from "./transit.prompt.js";
 import { busArrivalsArgs, subwayArrivalsArgs } from "./transit.tool-definition.js";
-import { TransitLookupError } from "./transit-requests.js";
+import { LookupError } from "./transit-requests.js";
 
 /** 서비스 문서의 보정 예시: 자료가 2분 늦으면 열차는 한 역을 더 갔다. */
 const SECONDS_PER_STATION = 120;
@@ -41,7 +41,7 @@ async function subwayArrivals(subway: SeoulSubway, station: string, signal: Abor
 /** 받지 못한 까닭을 봇이 옮길 말로 바꾼다. 서비스가 준 오류 글은 싣지 않는다. */
 const orFailure = <T>(answer: Promise<T>) =>
   answer.catch((error: unknown) => {
-    if (!(error instanceof TransitLookupError)) throw error;
+    if (!(error instanceof LookupError)) throw error;
     return { error: TRANSIT_FAILURES[error.reason] };
   });
 

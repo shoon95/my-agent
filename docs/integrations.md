@@ -44,9 +44,12 @@ declined, the app doesn't ask again: allow Rakazo in the phone's Settings → Ap
 Permissions.
 
 The bot gets your location to about 100 metres, or the last place the phone knew and how long ago
-that was. Locations aren't saved. From your contacts it gets only those that match what it looked
-for, 25 at most, and they stay in that chat's history. It doesn't search the contacts of an Android
-work profile. This isn't available on iPhone.
+that was. Locations aren't saved. If you ask about the weather where you are, your server sends the
+location, rounded to about 1 km, to [the forecast service](self-host-models.md#weather-forecasts).
+
+From your contacts it gets only those that match what it looked for, 25 at most, and they stay in
+that chat's history. It doesn't search the contacts of an Android work profile. This isn't available
+on iPhone.
 
 ## Use your Mac's calendar
 
