@@ -19,16 +19,14 @@ const dates = (after: string) =>
         `(?<near>${Object.keys(near).join("|")})`,
         String.raw`(?:(?<week>이번\s*주|금주|다음\s*주|차주)\s*)?(?<name>[${names}])요일`,
         String.raw`(?:(?<year>\d{4}년|\d\d년|내년|작년)\s*)?(?<month>\d{1,2})월\s*(?<date>\d{1,2})일${weekday}`,
-        String.raw`(?:(?:(?<year>내년|작년)\s*|(?<year>\d{4})\/)?(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일)${after}${weekday}`,
+        String.raw`(?:(?:(?<year>내년|작년)\s*|(?<year>\d{4})\/)?(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일(?!\s*(?:간|동안|이내|안|내|만|후|뒤|차)))${after}${weekday}`,
       ].join("|") +
       `)(?<limit>${limit})?`,
     "g",
   );
 // "3일 정도"나 "1/2"와 헷갈리지 않게 뒤에 오는 말을 본다. 기한만 적는 칸에서는 날짜만 적기도 한다.
 const spoken = dates(String.raw`(?=\s*(?:에|\(|오전|오후|전?\s?까지))`);
-const listed = dates(
-  String.raw`(?!\d|\s*(?:정도|쯤|간|동안|이내|안|내|만|후|뒤|차))`,
-);
+const listed = dates(String.raw`(?!\d|\s*(?:정도|쯤))`);
 /** 글에 적힌 해. 적지 않았으면 없다. */
 const named = (year: string | undefined, now: number) =>
   year &&
@@ -50,7 +48,8 @@ export function dueDate(
   if (!relative && /[내작]년|올해/.test(text)) return "";
   const written = text.matchAll(field ? listed : spoken);
   const found = [...written].flatMap(({ groups = {} }) => {
-    if (!relative && !groups.month) return [];
+    // 어느 날인지 모르는 날도 날이다. "12/24 또는 25일"을 24일로 읽지 않는다.
+    if (!relative && !groups.month) return [{ at: NaN, firm: !!groups.limit }];
     // 문장에서는 "오늘 말씀하신 자료"처럼 지난 일을 말할 때가 많다.
     if (near[groups.near] === 0 && !groups.limit && !field) return [];
     let at: number;
@@ -80,7 +79,7 @@ export function dueDate(
   });
   const firm = found.filter((x) => x.firm);
   const days = new Set((firm.length ? firm : found).map((x) => x.at));
-  return days.size === 1
-    ? new Date([...days][0]).toISOString().slice(0, 10)
-    : "";
+  const [only] = days;
+  if (days.size > 1 || !only) return "";
+  return new Date(only).toISOString().slice(0, 10);
 }
