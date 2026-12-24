@@ -99,12 +99,18 @@ const SCREEN_STEPS = new Map<unknown, (step: Step) => [CardPhrase, (string | Wor
   ["wait", ({ ms }) => ["wait", say("seconds", String(Number(ms ?? 0) / 1_000))]],
 ]);
 
+/** The values each kind of step takes. What runs drops the others, so the card leaves them out. */
+const STEP_VALUES = new Map<unknown, Record<string, unknown>>(
+  hostScreenAction.options.map(({ shape }) => [shape.kind.value, shape]),
+);
+
 /** A step under the name of what it does and where: `Type text [5]`. A click has only a place. */
 export function screenStep(value: unknown, redact: (text: string) => string): ValueRow {
-  // What runs drops values its kind does not take, so the card leaves them out too.
-  const { data = value } = hostScreenAction.safeParse(value);
-  const step = (data && typeof data === "object" ? data : {}) as Step;
-  const { kind, element, x, y } = step;
+  const given = (value && typeof value === "object" ? value : {}) as Step;
+  const { kind } = given;
+  const takes = STEP_VALUES.get(kind) ?? given;
+  const step: Step = Object.fromEntries(Object.entries(given).filter(([name]) => name in takes));
+  const { element, x, y } = step;
   const at = element !== undefined ? `[${element}]` : x !== undefined ? `${x},${y}` : "";
   const [phrase, does] = SCREEN_STEPS.get(kind)?.(step) ?? [];
   const name = phrase ? say(phrase) : String(kind);

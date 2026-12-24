@@ -129,6 +129,11 @@ describe("the card of a built-in tool", () => {
       { kind: "menu", path: ["File", "New Tab"] },
       { kind: "wait", ms: 500 },
     ];
+    // A value that is hidden, here a modifier, makes a step no less what it is.
+    const hidden = [{ kind: "key", key: "tab", modifiers: ["shift"], x: 1, y: 2 }];
+    expect(drawn("user_computer_act", { app: "Safari", actions: hidden }, ["shift"])).toEqual([
+      ...["<useApp Safari>", "<pressKey>: [redacted]+tab"],
+    ]);
     expect(drawn("user_computer_act", { app: "Safari", actions }, ["hush-1"])).toEqual([
       ...["<useApp Safari>", "<click>: [0]", "<click>: 120,0"],
       // Quoted, since a line break at the end can send what is typed.
