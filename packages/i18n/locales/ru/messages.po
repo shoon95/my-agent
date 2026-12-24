@@ -3416,6 +3416,10 @@ msgstr "Открывать сайты через этот компьютер"
 msgid "Browser routing"
 msgstr "Маршрутизация браузера"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Browsing the web"
+msgstr "Просматриваю веб-страницы"
+
 #: packages/i18n/src/activity-preview.ts
 msgid "Browsing through cloud"
 msgstr "Просмотр через облако"
@@ -15583,6 +15587,10 @@ msgstr "Выполняется"
 msgid "Running {routine}…"
 msgstr "Выполняется {routine}…"
 
+#: packages/i18n/src/chat/working-label.ts
+msgid "Running a command"
+msgstr "Выполняю команду"
+
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 msgid "Running…"
 msgstr "Выполняется…"
@@ -16072,6 +16080,10 @@ msgstr "Поиск в хранилище"
 #: apps/web/src/pages/space/ActivityList.tsx
 msgid "Search: {0}"
 msgstr "Поиск: {0}"
+
+#: packages/i18n/src/chat/working-label.ts
+msgid "Searching the web"
+msgstr "Ищу в интернете"
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/app/search.tsx

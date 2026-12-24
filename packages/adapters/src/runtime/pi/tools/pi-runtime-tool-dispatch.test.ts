@@ -1627,6 +1627,7 @@ describe("Pi connector tool dispatch", () => {
       type: "progress",
       text: "Using destination_write",
       activity: true,
+      step: { kind: "app", name: "Destination write" },
     });
     expect(events).not.toContainEqual({
       type: "text",
@@ -2471,6 +2472,7 @@ describe("Pi connector tool dispatch", () => {
     fakeAgentState.mode = "parallel-steps";
     const runtime = new PiAgentRuntime();
     const steps: string[] = [];
+    const kinds: (string | undefined)[] = [];
 
     for await (const event of runtime.run(
       {
@@ -2491,10 +2493,13 @@ describe("Pi connector tool dispatch", () => {
         signal: new AbortController().signal,
       },
     )) {
-      if (event.type === "progress" && event.activity) steps.push(event.text);
+      if (event.type !== "progress" || !event.activity) continue;
+      steps.push(event.text);
+      kinds.push(event.step?.kind);
     }
 
     expect(steps).toEqual(["Running a command", "Searching the web", "Running a command", ""]);
+    expect(kinds).toEqual(["command", "search", "command", undefined]);
   });
 
   it("ends the run with the reply a terminating tool result carries", async () => {

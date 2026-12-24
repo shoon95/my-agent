@@ -186,6 +186,20 @@ describe("reduceLiveMessageBlocks", () => {
     ).toEqual([{ kind: "progress", text: "Using browser", activity: true }]);
   });
 
+  it("keeps the step a tool's status line stands for, but not on the bot's own note", () => {
+    const live = (payload: Record<string, unknown>) =>
+      reduceLiveMessageBlocks([], {
+        type: "progress",
+        payload: { text: "Reading example.com", activity: true, ...payload },
+      });
+    const line = { kind: "progress", text: "Reading example.com", activity: true };
+    const step = { kind: "web", name: "example.com" };
+    expect(live({ step })).toEqual([{ ...line, step }]);
+    expect(live({ step, reset: true })).toEqual([line]);
+    for (const broken of ["web", null, {}, { kind: 1 }, { kind: "web", name: {} }])
+      expect(live({ step: broken })).toEqual([line]);
+  });
+
   it("shows a retry after prior narration and clears it without changing the reply", () => {
     const prior: MessageBlock[] = [
       { kind: "progress", text: "The first part is ready.", pendingToolNames: ["shell"] },
