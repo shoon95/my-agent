@@ -52,6 +52,7 @@ export async function answerPendingApproval(item: PendingApproval, answer: strin
     settle(messageId, refusalOutcome(error));
     throw error;
   });
+  settle(messageId, "done");
   hapticSuccess();
   dropWaitingApprovals([messageId]);
 }

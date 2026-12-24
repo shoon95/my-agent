@@ -11,19 +11,20 @@ const allowed = new Map<string, { runId: string; botId: string }>();
 
 /**
  * Called before the answer is sent, as one whose reply is lost may still have been taken. What it
- * returns takes a card back once the server says it was not allowed from here. One that is
- * settled may have been, by an earlier press that got no reply.
+ * returns takes a card back once the server says it was denied or not allowed from here. One that
+ * is settled may have been allowed, by an earlier press that got no reply.
  */
 export function noteAllowedRuns(answer: string, cards: PendingApproval[]) {
   const added = new Set<string>();
-  if (answer !== "deny")
+  const allow = answer !== "deny";
+  if (allow)
     for (const { bot, message } of cards) {
       if (!message.runId) continue;
       if (!allowed.has(message.id)) added.add(message.id);
       allowed.set(message.id, { runId: message.runId, botId: bot.id });
     }
   return (messageId: string, outcome: ApprovalAnswerOutcome) => {
-    if (outcome === "done" || outcome === "failed") return;
+    if (outcome === "failed" || (outcome === "done" && allow)) return;
     if (outcome !== "settled" || added.has(messageId)) allowed.delete(messageId);
   };
 }

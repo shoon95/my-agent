@@ -105,6 +105,8 @@ it("forgets a run whose card the server refused, unless an earlier press may hav
   await press();
   await press();
   expect(allowedRunBots()).toEqual(["bot-1"]);
+  await answerPendingApproval(card("a"), "deny");
+  expect(allowedRunBots()).toEqual([]);
 });
 
 it("keeps a refused card until the list is read again, and says the request is over", async () => {

@@ -2405,6 +2405,18 @@ describe("answering approvals together", () => {
     await confirm("Allow once");
     expect(sent).toHaveLength(1);
     expect(served()).toEqual(["a"]);
+    // An allowance that may have been taken goes with a denial that was.
+    outcomes = { b: "failed", d: "failed" };
+    await change({ b: "b2", d: "d2" });
+    await wait(900);
+    pick("b", "d");
+    press("Allow once");
+    await confirm("Allow once");
+    expect(served()).toEqual(["b", "d"]);
+    outcomes = { b: "done", d: "failed" };
+    press("Deny");
+    await confirm("Deny");
+    expect(served()).toEqual(["d"]);
   });
 
   it("tells alike cards apart, and marks every line but the first, which no text in it can add", async () => {
