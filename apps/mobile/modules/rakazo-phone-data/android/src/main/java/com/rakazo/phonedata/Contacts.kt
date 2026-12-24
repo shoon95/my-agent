@@ -25,7 +25,7 @@ internal class Contact(val name: String) {
 
   /** Cut to what the server accepts, so that one long field does not lose the whole answer. */
   fun toMap(): Map<String, Any> = buildMap {
-    fun texts(kind: Kind) = values.getValue(kind).take(MAX_VALUES).map { it.take(MAX_TEXT) }
+    fun texts(kind: Kind) = this@Contact.values.getValue(kind).take(MAX_VALUES).map { it.take(MAX_TEXT) }
     put("name", name.take(MAX_TEXT))
     texts(Kind.ORGANIZATION).firstOrNull()?.let { put("organization", it) }
     put("emails", texts(Kind.EMAIL))
