@@ -1,5 +1,4 @@
 import type { RoutineEventTrigger } from "@rakazo/contracts";
-import { ROUTINE_EVENT_WHOLE_FIELDS } from "@rakazo/contracts";
 import type { WordedText } from "@rakazo/core";
 import {
   ENGLISH_CRON_LABELS,
@@ -52,8 +51,16 @@ function scheduleRow(cron: string, oneShot: boolean, zone: string): CardValues[n
   return ["schedule", say("cron", words, given, zone)];
 }
 
+/** The secrets go before the quotes, which would hide one that has a quote in it. */
+const quotable = (text: string, secrets: readonly string[]) =>
+  redactSecrets(text, secrets).replace(/[\\"]/g, "\\$&");
+
 /** What else starts it, with who and what each trigger takes. Any one of a row's values will do. */
-function eventRows(events: RoutineEvents, ownerDomain: string): CardValues {
+function eventRows(
+  events: RoutineEvents,
+  ownerDomain: string,
+  secrets: readonly string[],
+): CardValues {
   const { messageProvider: app, emailSenders, eventFilters } = events;
   const triggers: [RoutineEventTrigger, WordedText][] = [];
   if (events.webhookEnabled) triggers.push(["webhook", say("webhook")]);
@@ -62,7 +69,8 @@ function eventRows(events: RoutineEvents, ownerDomain: string): CardValues {
   if (emailSenders) triggers.push(["email", say("emailTrigger")]);
   if (!triggers.length) return [];
 
-  const anyOf = (values: string[]) => values.map((value) => `"${value}"`).join(" / ");
+  const anyOf = (values: string[]) =>
+    values.map((value) => `"${quotable(value, secrets)}"`).join(" / ");
   const names = triggers.map(([, name]) => name);
   const rows: CardValues = [["triggers", joinWords(names, ", ")]];
   for (const [trigger, name] of triggers) {
@@ -77,14 +85,15 @@ function eventRows(events: RoutineEvents, ownerDomain: string): CardValues {
     if (filter?.contains) rows.push([[...of, contains], anyOf(filter.contains)]);
     for (const [field, values] of Object.entries(filter?.where ?? {})) {
       if (trigger === "webhook") {
-        // Its fields have names the asking bot wrote, so they stand with the values.
-        rows.push([[...of, contains], `${field}: ${anyOf(values)}`]);
+        // Its fields have names the asking bot wrote, so they stand with the values. No word on how
+        // they compare: a text has to contain one, but a number or yes/no has to equal one.
+        rows.push([[name], `${quotable(field, secrets)}: ${anyOf(values)}`]);
         continue;
       }
       const from = trigger === "git" ? "user" : "sender";
       const label = say("eventField", field === "from" ? from : field);
-      const whole = ROUTINE_EVENT_WHOLE_FIELDS[trigger]?.includes(field);
-      rows.push([[...of, label, ...(whole ? [] : [" · ", contains])], anyOf(values)]);
+      const isText = trigger === "email" && field === "subject";
+      rows.push([[...of, label, ...(isText ? [" · ", contains] : [])], anyOf(values)]);
     }
   }
   return rows;
@@ -105,7 +114,7 @@ export function routineCard(
     const day = isEndOfZonedDay(endsAt, timezone) && say("oneDay", lastDay, timezone);
     rows.push(["ends", day || moment(endsAt, timezone)]);
   }
-  rows.push(...eventRows(events, ownerDomain));
+  rows.push(...eventRows(events, ownerDomain, secrets));
   const names: Parameters<typeof fleetCard>[1] = [
     ["name", name],
     ["bot", botName],

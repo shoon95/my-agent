@@ -414,7 +414,7 @@ describe("approval card phrases", () => {
         row(from(mail, say("whoStarts")), say("anyoneAt", "example.test")),
         row(from(git, say("eventField", "user")), '"octocat"'),
         // What the bot wrote stays, even where it reads like a phrase.
-        row(from(say("webhook"), say("onlyContains")), 'Webhook: "Only me"'),
+        row(say("webhook"), 'Webhook: "Only me"'),
         row(say("instructions"), "One-time\nWebhook"),
       ],
       "\n",
@@ -429,7 +429,7 @@ describe("approval card phrases", () => {
       "이메일 · 시작할 수 있는 사람: 나만",
       "이메일 · 시작할 수 있는 사람: @example.test의 모든 사용자",
       'Git 이벤트 · 사용자: "octocat"',
-      '웹훅 · 다음을 포함할 때만: Webhook: "Only me"',
+      '웹훅: Webhook: "Only me"',
       "지침: One-time\nWebhook",
     ]);
   });

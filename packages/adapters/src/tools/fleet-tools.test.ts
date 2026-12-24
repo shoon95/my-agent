@@ -758,23 +758,27 @@ describe("prepareFleetRequest create_child_routine", () => {
       "each event's own conditions",
       {
         on: {
-          webhook: { contains: ["past due", "a\nb"], where: { "Next run": [100, "x"] } },
+          webhook: { contains: ["past due", 'a\nb" / "c'], where: { "Next run": [100, "x"] } },
           git: { where: { from: ["octocat"], pull_request: ["12", "13"] } },
           chat: { app: "slack", where: { from: ["U123"] } },
-          email: { senders: "domain", where: { from: ["a@example.test"], subject: ["bill"] } },
+          email: {
+            senders: "domain",
+            where: { from: ["a@example.test"], subject: ["bill"], attachments: ["yes"] },
+          },
         },
       },
       [
         "<triggers>: <webhook>, <gitEvent>, <chatMessage|Slack>, <emailTrigger>",
-        '<webhook> · <onlyContains>: "past due" / "a ↵ b"',
+        String.raw`<webhook> · <onlyContains>: "past due" / "a ↵ b\" / \"c"`,
         // The bot names the fields of a webhook, and no such name may pass for a row of the card.
-        '<webhook> · <onlyContains>: Next run: "100" / "x"',
+        '<webhook>: Next run: "100" / "x"',
         '<gitEvent> · <eventField|user>: "octocat"',
         '<gitEvent> · <eventField|pull_request>: "12" / "13"',
         '<chatMessage|Slack> · <eventField|sender>: "U123"',
         "<emailTrigger> · <whoStarts>: <anyoneAt|example.test>",
         '<emailTrigger> · <eventField|sender>: "a@example.test"',
         '<emailTrigger> · <eventField|subject> · <onlyContains>: "bill"',
+        '<emailTrigger> · <eventField|attachments>: "yes"',
       ],
     ],
   ])("shows %s", async (_, given, rows) => {
@@ -811,13 +815,13 @@ describe("prepareFleetRequest create_child_routine", () => {
       expect.stringContaining("<nextRun>: "),
       "<instructions>: Read [redacted] mail:\n\tNew\\u{ad} ones\nSchedule: never",
     ]);
-    // Secrets go first: a sign for the line break in one would hide it from the search.
-    const hook = { webhook: { contains: ["a\nb-9"], where: { "key\nb-9": ["x"] } } };
-    expect(await card({ delayMinutes: undefined, on: hook }, ["a\nb-9", "key\nb-9"])).toEqual([
+    // Secrets go first: a sign for the line break or quote in one would hide it from the search.
+    const hook = { webhook: { contains: ['a\n"b-9'], where: { "key\nb-9": ["x"] } } };
+    expect(await card({ delayMinutes: undefined, on: hook }, ['a\n"b-9', "key\nb-9"])).toEqual([
       ...ask,
       "<triggers>: <webhook>",
       '<webhook> · <onlyContains>: "[redacted]"',
-      '<webhook> · <onlyContains>: [redacted]: "x"',
+      '<webhook>: [redacted]: "x"',
       ...says,
     ]);
   });
