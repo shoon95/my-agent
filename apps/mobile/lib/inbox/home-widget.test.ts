@@ -113,6 +113,22 @@ describe("위젯에 보낼 것", () => {
     expect(waitingOf([card("helper", "coder")], [asked])).toEqual(["helper", "run-1"]);
   });
 
+  it("카드로 오지 않은 승인이 질문 목록에도 있으면 한 번만 센다", () => {
+    const chat = { kind: "bot", sideThreadId: "side" } as const;
+    const side = (runId: string) => ({ ...run(runId, "coder"), sideThreadId: "side" });
+    const count = (over: Partial<Waiting>, ...runs: ReturnType<typeof side>[]) => {
+      const waiting = { cards: [card("run-1", "coder", chat)], more: 1, ...over };
+      const work = widgetWork(waiting, runs, [bot("coder")], 0);
+      return work.waiting.length + work.more;
+    };
+    const further = { moreRunIds: ["run-2"] };
+    expect(count(further, side("run-1"), side("run-2"))).toBe(2);
+    // 외부 대화의 승인은 질문 목록에 없다. 다른 질문이 그 자리를 채우지 않는다.
+    expect(count(further, side("run-1"), side("question"))).toBe(3);
+    // 옛 서버는 수만 준다.
+    expect(count({})).toBe(2);
+  });
+
   it("승인이 없으면 기다리는 봇을, 그룹이나 곁가지에서만 물었으면 그곳을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
     const none = { cards: [], more: 0 };
     const idle = bot("idle");
@@ -227,6 +243,24 @@ describe("위젯 고치기", () => {
     late.resolve();
     await flush();
     expect(phone.file?.work?.waiting).toEqual(["bot:coder"]);
+    stop();
+  });
+
+  it("읽기만 하고 답하지 않은 곁가지와 그룹의 질문도 센다", async () => {
+    const read = [
+      { ...run("side-run", "coder"), sideThreadId: "side" },
+      run("group-run", "coder", "team"),
+    ];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const procedure = String(url).split("/rpc/")[1]!;
+      // 서버는 달라고 해야 읽은 질문을 준다(runs-list.postgres.test.ts).
+      const runs = JSON.parse(String(init.body)).json?.readQuestions ? read : [];
+      return jsonResponse({ json: procedure === "runs/list" ? { runs } : answers[procedure] });
+    });
+    const stop = startHomeWidget();
+    await vi.waitFor(() =>
+      expect(phone.file?.work?.waiting).toEqual(["side-run", "group-run", "bot:coder"]),
+    );
     stop();
   });
 

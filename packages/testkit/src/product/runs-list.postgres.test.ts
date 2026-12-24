@@ -174,6 +174,55 @@ describeRunsList("runs.list activity tracker", () => {
     expect(await active()).toEqual([]);
   });
 
+  it("gives an app that asks the member's read but unanswered questions, side chats' too", async () => {
+    const cookie = await signup(app, `runs-asked-${stamp}@rakazo.test`, "Asked");
+    const { id: botId } = await rpc<{ id: string }>(app, cookie, "bots/create", { name: "Asker" });
+    const main = await prisma.thread.findUniqueOrThrow({ where: { botId } });
+    const anchor = await createThreadMessage(prisma, {
+      threadId: main.id,
+      role: "user",
+      blocks: [{ kind: "text", text: "Compare them" }],
+    });
+    const { id: sideThreadId } = await rpc<{ id: string }>(app, cookie, "threads/startSideChat", {
+      botId,
+      messageId: anchor.id,
+    });
+    const run = await seedRun(prisma, botId, "waiting_input", "Pick one", null, sideThreadId);
+    await createThreadMessage(prisma, {
+      threadId: sideThreadId,
+      role: "bot",
+      botId,
+      runId: run.id,
+      blocks: [{ kind: "ask", text: "Which one?", status: "pending" }],
+    });
+    const listed = async (input: object = {}) => {
+      const query = { filter: "active", sideChats: true, ...input };
+      const { runs } = await rpc<RunsListOutput>(app, cookie, "runs/list", query);
+      return runs.map((row) => [row.runId, row.sideThreadId]);
+    };
+    const asked = { readQuestions: true };
+    expect(await listed()).toEqual([[run.id, sideThreadId]]);
+    expect(await listed(asked)).toEqual([[run.id, sideThreadId]]);
+    await rpc(app, cookie, "threads/markRead", { botId, sideThreadId });
+    expect(await listed()).toEqual([]);
+    expect(await listed(asked)).toEqual([[run.id, sideThreadId]]);
+
+    // Only the member a run works for can answer it, so having read someone else's settles it.
+    await signup(app, `runs-asked-other-${stamp}@rakazo.test`, "Other");
+    const other = await prisma.user.findFirstOrThrow({
+      where: { email: `runs-asked-other-${stamp}@rakazo.test` },
+    });
+    await prisma.run.update({ where: { id: run.id }, data: { userId: other.id } });
+    expect(await listed(asked)).toEqual([]);
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { userId: run.userId, status: "running" },
+    });
+    expect(await listed(asked)).toEqual([[run.id, sideThreadId]]);
+    await prisma.run.update({ where: { id: run.id }, data: { status: "completed" } });
+    expect(await listed(asked)).toEqual([]);
+  });
+
   it("never returns runs from another workspace", async () => {
     const ownerCookie = await signup(app, `runs-owner-${stamp}@rakazo.test`, "Owner");
     const ownerBot = await rpc<{ id: string }>(app, ownerCookie, "bots/create", {
