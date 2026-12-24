@@ -36,11 +36,17 @@ const isAsking = (bot: Bot) => isRunWaitingOnUser(bot.threadStatus ?? bot.status
 
 /**
  * 위젯의 "확인할 일"과 "말 걸기". `at`은 서버에 물은 시각이다. `runs`는 앱을 닫은 동안 알림 통로가
- * 보는 목록과 같다. 함께 세지 않으면 그룹의 질문이 앱을 열 때 빠지고 닫으면 다시 나온다.
+ * 보는 목록에 읽고 답하지 않은 질문을 더한 것이다. 둘 다 작업 번호로 세어, 앱이 센 것을 알림 통로가 또
+ * 더하지 않는다.
  */
-export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], at: number) {
+export function widgetWork(
+  { cards, more, moreRunIds }: Waiting,
+  runs: Run[],
+  bots: Bot[],
+  at: number,
+) {
   const asked = runs.filter((run) => isRunWaitingOnUser(run.status));
-  // 목록에는 읽지 않은 질문만 있다. 읽고 답하지 않은 것은 봇의 상태로 세고, 이미 센 봇은 뺀다.
+  // 옛 서버는 읽지 않은 질문만 준다. 목록에 없는 것은 봇의 상태로 세고, 이미 센 봇은 뺀다.
   const counted = new Set([
     ...cards.flatMap(({ bot, chat }) =>
       chat.kind === "bot" && !chat.sideThreadId ? [bot.id] : [],
@@ -60,10 +66,12 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
       ...new Set([
         ...cards.map(({ message }) => message.runId ?? message.id),
         ...asked.map((run) => run.runId),
+        ...(moreRunIds ?? []),
       ]),
       ...bots.filter((bot) => isAsking(bot) && !counted.has(bot.id)).map((bot) => `bot:${bot.id}`),
     ],
-    more,
+    // 옛 서버는 카드로 오지 않은 승인을 수로만 준다.
+    more: moreRunIds ? 0 : more,
     at,
     open: cards.length + more ? "pending-approvals" : chat ? chatLink(spaceId, chat) : null,
     talk: favorite ? chatLink(spaceId, { botId: favorite.id, groupId: null }) : null,
@@ -95,7 +103,7 @@ async function refresh(widget: NonNullable<typeof homeWidget>) {
   // 답을 기다리는 동안 로그인이나 공간이 바뀌면 읽기가 스스로 실패해, 늦은 답이 남지 않는다.
   const [approvals, active, bots] = await Promise.all([
     read(rpcQuery("runs/approvals")),
-    read(rpcQuery("runs/list", { filter: "active", sideChats: true })),
+    read(rpcQuery("runs/list", { filter: "active", sideChats: true, readQuestions: true })),
     read(rpcQuery("bots/list")),
   ]);
   // 그사이 앱을 다시 오가거나 공간을 바꿨으면 그때의 것이 맞다. 늦게 쓰면 알림 통로가 더한 작업을

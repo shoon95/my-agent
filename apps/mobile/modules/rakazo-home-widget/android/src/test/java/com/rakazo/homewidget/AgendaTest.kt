@@ -20,8 +20,10 @@ class AgendaTest {
 
   private fun allDay(title: String, day: Int) = Event(title, time(day, 0), time(day + 1, 0), allDay = true)
 
+  private fun events(vararg events: Event) = Reading.Events(events.toList())
+
   private fun next(now: Long, vararg events: Event): String? =
-    (schedule(true, events.toList(), now, seoul) as? Schedule.Next)?.event?.title
+    (schedule(true, events(*events), now, seoul) as? Schedule.Next)?.event?.title
 
   @Test
   fun `그날의 시작할 일정, 하고 있는 일정, 종일 일정 순서로 고르고 끝난 것은 뺀다`() {
@@ -38,25 +40,29 @@ class AgendaTest {
     assertEquals("연휴", next(time(24, 16), *events))
     assertEquals("저녁", next(time(25, 0), *events))
     assertEquals("성탄절", next(time(25, 19), *events))
-    assertEquals(Schedule.Empty, schedule(true, events.toList(), time(26, 0), seoul))
+    assertEquals(Schedule.Empty, schedule(true, events(*events), time(26, 0), seoul))
   }
 
   @Test
-  fun `달력을 허락하지 않았거나 읽지 못했으면 일정이 없다고 하지 않고 허락을 청한다`() {
-    assertEquals(Schedule.AskAccess, schedule(true, null, time(24, 9), seoul))
-    assertEquals(Schedule.AskAccess, schedule(false, null, time(24, 9), seoul))
+  fun `허락이 없으면 묻지 않고 허락을 청하고, 허락했는데 읽지 못하면 읽지 못했다고 한다`() {
+    fun shown(allowed: Boolean, query: () -> List<Event>?) =
+      listOf(true, false).map { schedule(it, reading(allowed, query), time(24, 9), seoul) }.distinct()
+    assertEquals(listOf(Schedule.AskAccess), shown(false) { error("허락 없이 물었다") })
+    assertEquals(listOf(Schedule.Unread), shown(true) { null })
+    assertEquals(listOf(Schedule.Unread), shown(true) { throw SecurityException() })
+    assertEquals(listOf(Schedule.Empty, Schedule.Remaining(0)), shown(true) { emptyList() })
   }
 
   @Test
   fun `가릴 때는 오늘 남은 일정의 수만 보인다`() {
-    val events = listOf(
+    val events = events(
       timed("끝남", time(24, 8)),
       timed("회의", time(24, 14)),
       allDay("연휴", 24),
       timed("내일", time(25, 9)),
     )
     assertEquals(Schedule.Remaining(2), schedule(false, events, time(24, 12), seoul))
-    assertEquals(Schedule.Remaining(0), schedule(false, emptyList(), time(24, 12), seoul))
+    assertEquals(Schedule.Remaining(0), schedule(false, events(), time(24, 12), seoul))
   }
 
   @Test
@@ -67,13 +73,13 @@ class AgendaTest {
 
   @Test
   fun `다음에 바뀌는 때는 시작, 끝, 자정, 확인할 일이 하루 지나는 때 가운데 가장 가깝다`() {
-    val meeting = listOf(timed("회의", time(24, 14)))
+    val meeting = events(timed("회의", time(24, 14)))
     val stale = time(24, 14, 30)
     assertEquals(time(24, 14), nextChange(meeting, stale - DAY, time(24, 9), seoul))
     assertEquals(stale, nextChange(meeting, stale - DAY, time(24, 14), seoul))
     assertEquals(time(24, 15), nextChange(meeting, stale - DAY, stale, seoul))
     assertEquals(time(25, 0), nextChange(meeting, stale - DAY, time(24, 15), seoul))
-    assertEquals(time(25, 0), nextChange(null, null, time(24, 15), seoul))
+    assertEquals(time(25, 0), nextChange(Reading.Failed, null, time(24, 15), seoul))
   }
 
   @Test

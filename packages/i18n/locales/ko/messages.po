@@ -1600,6 +1600,10 @@ msgstr "댓글 추가"
 msgid "Add a file or folder to watch"
 msgstr "감시할 파일 또는 폴더 추가"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "한마디 덧붙이기(선택)"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16211,6 +16215,10 @@ msgstr "답장 보내기"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "재설정 링크 보내기"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "{name}에게 바로 보내기"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"

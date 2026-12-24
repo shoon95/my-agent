@@ -33,6 +33,9 @@ const SpaceBotSchema = ListedBotSchema.pick({
   access: true,
   canEdit: true,
   canManageAccess: true,
+}).extend({
+  /** The viewer's own chat with the bot. Absent from an older server. */
+  threadId: ListedBotSchema.shape.threadId.optional(),
 });
 export type SpaceBot = z.infer<typeof SpaceBotSchema>;
 

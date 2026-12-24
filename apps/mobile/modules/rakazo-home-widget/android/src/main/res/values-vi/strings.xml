@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">Sự kiện tiếp theo, việc cần chú ý và lối tắt để trò chuyện</string>
   <string name="home_widget_ask_calendar">Cho phép truy cập lịch để xem sự kiện</string>
+  <string name="home_widget_calendar_unread">Hiện không đọc được lịch</string>
   <string name="home_widget_no_events">Chưa có lịch</string>
   <string name="home_widget_all_day">Cả ngày</string>
   <string name="home_widget_left_today">Sự kiện còn lại hôm nay</string>

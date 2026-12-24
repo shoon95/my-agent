@@ -1595,6 +1595,10 @@ msgstr "Tambahkan komentar"
 msgid "Add a file or folder to watch"
 msgstr "Tambahkan file atau folder untuk dipantau"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "Tambahkan pesan (opsional)"
+
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
 msgid "Add a model in Settings to use this."
@@ -16186,6 +16190,10 @@ msgstr "Kirim balasan"
 #: apps/web/src/pages/auth/Auth.tsx
 msgid "Send reset link"
 msgstr "Kirim tautan reset"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "Kirim langsung ke {name}"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"
