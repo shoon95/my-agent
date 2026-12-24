@@ -584,3 +584,29 @@ test("the assistant's own check reads holidays from the day it is told", async (
   assert.equal(state.input.today, "2026-12-18");
   assert.equal(state.input.holidays.at(-1).date, "2027-01-01");
 });
+
+test("a task left over from a deleted meeting does not hide what someone else took on", async (t) => {
+  const { state, at } = mornings(t);
+  const { db } = state;
+  const left = () => dashboard(db).promises.left;
+  await at("22T08:00");
+  for (const [id, who] of [
+    ["m", "김하나"],
+    ["n", "박두리"],
+  ]) {
+    db.write(
+      "INSERT INTO rooms(id,title,kind,created,status) VALUES(?,'회의','meet',?,'ready')",
+      ...[id, Date.now()],
+    );
+    const line = `- ${who} · 회식 · 기한 미정 〔1〕`;
+    db.add(id, "notes", "## 할 일\n" + line, "notes/" + id);
+  }
+  await at("23T08:00");
+  const { id } = left().find(({ detail }) => /김하나/.test(detail))!;
+  planAction(db, { action: "promise", id, to: "task" });
+  db.write("DELETE FROM rooms WHERE id='m'");
+  assert.equal(left().length, 1);
+  assert.match(left()[0].detail, /박두리/);
+  db.write("UPDATE tasks SET done=1");
+  assert.equal(left().length, 1);
+});

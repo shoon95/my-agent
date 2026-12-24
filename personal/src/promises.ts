@@ -147,7 +147,6 @@ function notInTasks(db: Store): Promised[] {
       if (promise) return promise === row.id;
       // 전에 끝낸 할 일은 이번 약속과 다른 일이다.
       if (done && created <= at) return false;
-      if (title === taskTitle(row)) return true;
       // 약속을 옮긴 할 일은 "내일까지 보낼게요"처럼 흔한 말이라, 같은 사람에게 한 다른 약속과 낱말이 겹친다.
       if (title.endsWith(" · " + who)) return false;
       return (
