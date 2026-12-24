@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PrismaClient } from "../database/client.js";
 import { createDb, Prisma } from "../database/client.js";
 import { asSystem, runAsSystem, runAsTenant } from "../database/row-security.js";
+import { IsolationError } from "../database/scope.js";
 import { provisionMessagingIdentity } from "../messaging/messaging.js";
 import { clearThread } from "./events.js";
 import { createThreadMessage } from "./messages.js";
@@ -360,13 +361,13 @@ describePostgres("thread row before run rows for clear and control release (Post
           const helper = await system.thread.create({ data: { ...theirs, helperBotId: botId } });
           await startRun(helper.id, { trigger: BACKGROUND_HELPER_TRIGGER, sourceMessageId });
         };
-        // Either it starts now, or it waits for the clear and finds its chat gone.
-        const started = start().catch(() => undefined);
+        // In the empty one it starts now; a new one waits for the clear and finds its message gone.
+        const started = start().catch((error: unknown) => error);
         await Promise.race([started, sleep(500)]);
         holder.open();
         await holder.done;
         await work;
-        await started;
+        expect(await started).toEqual(empty ? undefined : expect.any(IsolationError));
         expect(
           await system.run.count({ where: { userId: theirs.userId, status: "running" } }),
         ).toBe(0);
