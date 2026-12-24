@@ -34,6 +34,7 @@ import {
 } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
 import { REQUEST_SHARED_TIME } from "../../people/shared-time.tool-definition.js";
+import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-definition.js";
 import { placeCallTool } from "../../phone-calls/place-call.tool-definition.js";
 import { ROUTINE_ITEMS_TOOL } from "../../routines/items/routine-items.tool-definition.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
@@ -101,6 +102,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "search_mac_mail",
   "read_mac_mail",
   "get_current_location",
+  READ_PHONE_HEALTH,
   "search_history",
   "request_takeover",
   "run_subagent",

@@ -8,6 +8,7 @@ import { redactToolArgsForReview } from "../../approvals/auto-review.js";
 import { redactKeptToolText, sanitizeConnectorError } from "../../integrations/connector-safety.js";
 import { PICTURE_READING_TOOLS } from "../../media/tool-result-image.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
+import { READ_PHONE_HEALTH } from "../../personal-health/personal-health.tool-definition.js";
 import { expireToolResultNotice } from "../../runtime/context/tool-result-recovery.prompt.js";
 import { READ_TOOL_RESULT } from "../../runtime/context/tool-result-recovery.tool-definition.js";
 import {
@@ -84,11 +85,13 @@ export function keptToolArguments(args: unknown, secrets: string[]): ToolStepCal
   );
 }
 
-// Re-read meeting transcripts through their access policy, including after deletion.
+// Re-read meeting transcripts through their access policy, including after deletion. Health records
+// stay on the owner's phone.
 const resultNeverKept = (completion: AgentToolCompletion) =>
   Boolean(completion.paused) ||
   SECRET_TOOL.test(completion.name) ||
   completion.name === READ_MEETING_TRANSCRIPT ||
+  completion.name === READ_PHONE_HEALTH ||
   completion.name === READ_TOOL_RESULT;
 
 /** What the model read back from a call (or its error), redacted and bounded to `max`. */
@@ -165,7 +168,8 @@ export function keptTurnTranscript(transcript: string, secrets: string[]): strin
       kind === "arguments" || kind === "result"
         ? redactKeptToolText(text, secrets)
         : redactSecrets(text, secrets),
-    (name) => !SECRET_TOOL.test(name),
+    // The model's thinking can repeat health records, so such a turn replays from its reply.
+    (name) => !SECRET_TOOL.test(name) && name !== READ_PHONE_HEALTH,
     (args) => redactToolArgsForReview(args, secrets),
   );
 }

@@ -12,6 +12,7 @@ import { requestSharedTimeTool } from "../people/shared-time.tool-definition.js"
 import { personalCalendarTools } from "../personal-calendar/personal-calendar.tool-definition.js";
 import { personalClockTools } from "../personal-clock/personal-clock.tool-definition.js";
 import { personalContactsTools } from "../personal-contacts/personal-contacts.tool-definition.js";
+import { personalHealthTools } from "../personal-health/personal-health.tool-definition.js";
 import { personalLocationTools } from "../personal-location/personal-location.tool-definition.js";
 import { personalMailTools } from "../personal-mail/personal-mail.tool-definition.js";
 import { personalNotesTools } from "../personal-notes/personal-notes.tool-definition.js";
@@ -45,6 +46,7 @@ export const macAppTools = [
   ...personalContactsTools,
   ...personalMailTools,
   ...personalLocationTools,
+  ...personalHealthTools,
 ];
 
 export const builtinAgentTools: ConnectorTool[] = [

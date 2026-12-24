@@ -5,6 +5,7 @@ import {
   approvalPausedToolResult,
   internalAgentToolResult,
 } from "../../../../approvals/approval-effect.js";
+import { personalHealthTools } from "../../../../personal-health/personal-health.tool-definition.js";
 import { routineTimerNonce } from "../../../../routines/routine-coalescing.js";
 import { prepareRoutineScript } from "../../../../routines/routine-script.js";
 import type { RunContext } from "../../../../runs/assembly/run-context.js";
@@ -244,6 +245,17 @@ describe.runIf(Boolean(codeModeRuntime("bot")))("isolated code mode", () => {
       await expect(
         tool.execute("test", { code: `return await tools.call(${JSON.stringify(call)})` }),
       ).rejects.toThrow();
+    expect(execute).not.toHaveBeenCalled();
+  });
+  it("leaves health records to a direct call, because a script's output is saved", async () => {
+    const execute = vi.fn(async () => ({}));
+    const host = hostFor(execute);
+    host.request.tools = personalHealthTools;
+    const tool = toAgentTools(personalHealthTools, host).find(({ name }) => name === "code_mode")!;
+    const call = { name: "read_phone_health", arguments: { days: 1 } };
+    await expect(
+      tool.execute("test", { code: `return await tools.call(${JSON.stringify(call)})` }),
+    ).rejects.toThrow("Call interactive tools directly");
     expect(execute).not.toHaveBeenCalled();
   });
   it("cancels a write before dispatch and clears the script before another approval", async () => {

@@ -31,6 +31,7 @@ import {
 } from "./native-calendar.js";
 import { recoverNativeWrite } from "./recover-native-write.js";
 import { calendarTool } from "./run-calendar-tool.js";
+import { macAppTool } from "./run-mac-app-tool.js";
 
 const url = process.env.VERIFY_DATABASE === "1" && process.env.DATABASE_URL;
 
@@ -197,17 +198,19 @@ describe.skipIf(!url)("native device execution", () => {
     }
   }, 20_000);
 
-  it.each(["read", "write"])(
+  it.each(["read", "write", "health"])(
     "settles a rejected %s result from the claimed attempt",
     async (kind) => {
-      const record = await run("user", sessionId, macDigest);
+      const digest = kind === "health" ? deviceDigest : macDigest;
+      const record = await run("user", sessionId, digest, ["health"]);
       const { userId, spaceId, threadId } = identity;
-      const origin = { userId, spaceId, sessionId, deviceDigest: macDigest };
+      const origin = { userId, spaceId, sessionId, deviceDigest: digest };
       const deps = { prisma: db.prisma, events };
-      const op =
-        kind === "write"
-          ? operation
-          : ({ action: "search_notes", input: { query: "test" } } as const);
+      const op = {
+        read: { action: "search_notes", input: { query: "test" } },
+        write: operation,
+        health: { action: "read_phone_health", input: { days: 2 } },
+      }[kind]!;
       const target = { id: randomUUID(), runId: record.id, threadId, attemptId: randomUUID() };
       await system.nativeCalendarRequest.create({
         data: {
@@ -221,10 +224,9 @@ describe.skipIf(!url)("native device execution", () => {
       });
       await runAsTenant(origin, async () => {
         expect(await claimNativeCalendar(db.prisma, origin, target)).toBeTruthy();
-        const bad = {
-          status: "ok",
-          data: { id: "native-event", calendar: { ...calendar, calendarId: "other" } },
-        } as const;
+        const event = { id: "native-event", calendar: { ...calendar, calendarId: "other" } };
+        const oneDay = { days: [{ date: "2026-12-24", steps: 48271 }] };
+        const bad = { status: "ok", data: kind === "health" ? oneDay : event } as const;
         expect(
           await finishNativeCalendar(deps, origin, { ...target, attemptId: randomUUID() }, bad),
         ).toBe(false);
@@ -438,7 +440,8 @@ describe.skipIf(!url)("native device execution", () => {
     ["follow_up", "Mac", true],
   ])("lets a %s run from a %s ask for its calendar: %s", async (trigger, device, calendar) => {
     const digest = device === "Mac" ? macDigest : deviceDigest;
-    const record = await run(trigger, sessionId, digest, ["clock", "location", "contacts"]);
+    const apps = ["clock", "location", "contacts", "health"];
+    const record = await run(trigger, sessionId, digest, apps);
     const { userId, spaceId, botId, threadId } = identity;
     const origin = { userId, spaceId, sessionId, deviceDigest: digest };
     const deps = { prisma: db.prisma, events: { ...events, async *followSpaceChanges() {} } };
@@ -448,8 +451,9 @@ describe.skipIf(!url)("native device execution", () => {
     const timer = { action: "start_phone_timer", input: { seconds: 60 } } as const;
     const place = { action: "get_current_location", input: {} } as const;
     const person = { action: "search_contacts", input: { query: "Jimin" } } as const;
+    const health = { action: "read_phone_health", input: { days: 7 } } as const;
     await runAsTenant(origin, async () => {
-      const others = [place, person, ...(device === "Mac" ? [] : [timer])];
+      const others = [place, person, ...(device === "Mac" ? [] : [timer, health])];
       for (const asked of [calendars, operation, ...others]) {
         // What it may not ask for is not served either when it is there all the same.
         const allowed = calendar || (asked !== calendars && asked !== operation);
@@ -630,10 +634,16 @@ describe.skipIf(!url)("native device execution", () => {
     }
   }, 20_000);
 
-  const keepsNoCopy = async (digest: string) => {
-    const deps = { prisma: db.prisma, events };
+  const fix = { latitude: 45.5017, longitude: -73.5673, accuracyMeters: 35 };
+  const place = { ...fix, capturedAt: "2026-12-24T03:00:00.000Z" };
+  type Ask = (record: Awaited<ReturnType<typeof run>>, signal: AbortSignal) => Promise<unknown>;
+  const askLocation: Ask = (record, signal) => {
     const location: LocationOperation = { action: "get_current_location", input: {} };
-    const record = await run("user", sessionId, digest, ["location"]);
+    return requestNativeCalendar({ prisma: db.prisma, events }, record, lease, location, signal);
+  };
+  const keepsNoCopy = async (digest: string, data: object = place, ask = askLocation) => {
+    const deps = { prisma: db.prisma, events };
+    const record = await run("user", sessionId, digest, ["location", "health"]);
     const origin = {
       userId: identity.userId,
       spaceId: identity.spaceId,
@@ -642,9 +652,7 @@ describe.skipIf(!url)("native device execution", () => {
     };
     const inTenant = <T>(work: () => Promise<T>) => runAsTenant(origin, work);
     const signal = new AbortController();
-    const result = inTenant(() =>
-      requestNativeCalendar(deps, record, lease, location, signal.signal),
-    );
+    const result = inTenant(() => ask(record, signal.signal));
     const settled = Promise.allSettled([result]);
     try {
       const pending = await vi.waitFor(
@@ -660,11 +668,7 @@ describe.skipIf(!url)("native device execution", () => {
       );
       const target = { id: pending.id, runId: record.id, threadId: identity.threadId };
       await inTenant(() => claimNativeCalendar(db.prisma, origin, target));
-      const fix = { latitude: 45.5017, longitude: -73.5673, accuracyMeters: 35 };
-      const answer = {
-        status: "ok",
-        data: { ...fix, capturedAt: new Date().toISOString() },
-      } as const;
+      const answer = { status: "ok", data } as const;
       const handoff = {
         ...deps,
         events: {
@@ -674,7 +678,7 @@ describe.skipIf(!url)("native device execution", () => {
               where: { id: target.id },
             });
             expect(typeof row.result).toBe("string");
-            expect(JSON.stringify(row.result)).not.toContain(String(fix.latitude));
+            expect(JSON.stringify(row.result)).not.toMatch(/45\.5017|48271/);
             await events.publishSpaceChange!(nativeCalendarScope(origin), "nativeCalendar");
           },
         },
@@ -682,7 +686,9 @@ describe.skipIf(!url)("native device execution", () => {
       expect(await inTenant(() => finishNativeCalendar(handoff, origin, target, answer))).toBe(
         true,
       );
-      await expect(result).resolves.toEqual(answer);
+      await expect(result).resolves.toEqual(
+        ask === askLocation ? answer : { status: "ok", ...data },
+      );
       expect(
         await system.nativeCalendarRequest.findUnique({ where: { id: target.id } }),
       ).toBeNull();
@@ -693,6 +699,19 @@ describe.skipIf(!url)("native device execution", () => {
   };
   it("keeps no copy of a Mac's location", () => keepsNoCopy(macDigest), 20_000);
   it("keeps no copy of a phone's location", () => keepsNoCopy(deviceDigest), 20_000);
+  it("keeps no copy of a phone's health records", async () => {
+    const days = [{ date: "2026-12-24", steps: 48271, sleepMinutes: null }];
+    const persistEffectResult = vi.fn(async (_result: unknown) => true);
+    await keepsNoCopy(deviceDigest, { days }, (record, signal) => {
+      const trust = { receivedOutsideMessage: async () => false };
+      const deps = { prisma: db.prisma, events };
+      const ctx = { deps, run: record, workerId: lease.owner, fence: lease.fence, trust };
+      const call = { name: "read_phone_health", args: { days: 1 }, persistEffectResult };
+      return macAppTool({ ...ctx, context: { signal } } as never, call as never);
+    });
+    expect(persistEffectResult).toHaveBeenCalledOnce();
+    expect(JSON.stringify(persistEffectResult.mock.calls)).not.toContain("48271");
+  }, 20_000);
 
   it("deletes a removed account's request even when its run is retained", async () => {
     const record = await run();

@@ -7,6 +7,7 @@ import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { JsonValue } from "@earendil-works/pi-ai";
 import { anySignal, deadlineSignal, isRecord, redactSecrets } from "@rakazo/core";
 import { z } from "zod";
+import { READ_PHONE_HEALTH } from "../../../../personal-health/personal-health.tool-definition.js";
 import { toolResultError } from "../../../../runs/turn/tool-result-error.js";
 import { clipToolResultText } from "../../pi-runtime-limits.js";
 import type { ToolHost } from "../pi-runtime-tools.js";
@@ -135,7 +136,12 @@ export function codeModeAgentTool(
             return result(text);
           }
           if (++count > 32) throw new Error(codeModeErrors.toolLimit);
-          if (["ask_user", "request_takeover", "request_secret"].includes(data.call.name))
+          // A script's output is saved, and health records are not.
+          if (
+            ["ask_user", "request_takeover", "request_secret", READ_PHONE_HEALTH].includes(
+              data.call.name,
+            )
+          )
             throw new Error(codeModeErrors.interactiveTool);
           const id = script.start
             ? `${parentId}_${count}`
