@@ -6,9 +6,10 @@ type Words = string | WordedText;
 /**
  * A value on a card under its name. `rank` is its place by shape alone, since any value may name
  * who or where a call reaches: short lines first, then long lists, long lines, and last what has
- * line breaks, which an address seldom has and a message often does.
+ * line breaks, which an address seldom has and a message often does. `phrase` is the text as one
+ * of the card's own words.
  */
-export type ValueRow = { name: Words; text: string; rank: 0 | 1 | 2 | 3 };
+export type ValueRow = { name: Words; text: string; phrase?: WordedText; rank: 0 | 1 | 2 | 3 };
 /**
  * The rows of one action. A batch names the action above them, and how often it runs. `again`
  * says that the card has named it before, so that apps count each action once.
@@ -81,7 +82,7 @@ function fittingLength(text: string, room: number): number {
 function drawGroups(lead: WordedText, groups: CardGroup[], end: string[] = []): WordedText {
   const drawn = groups.map(({ heading, again, rows }) => {
     const above = heading ? [again ? heading : actionName(heading)] : [];
-    return joinWords([...above, ...rows.map((it) => row(it.name, it.text))], "\n");
+    return joinWords([...above, ...rows.map((it) => row(it.name, it.phrase ?? it.text))], "\n");
   });
   const parts = [lead, joinWords(drawn, "\n\n")].filter(({ text }) => text);
   return joinWords([...parts, ...end], "\n");

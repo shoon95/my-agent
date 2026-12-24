@@ -47,6 +47,11 @@ The bot gets your location to about 100 metres, or the last place the phone knew
 that was. Locations aren't saved. If you ask about the weather where you are, your server sends the
 location, rounded to about 1 km, to [the forecast service](self-host-models.md#weather-forecasts).
 
+If you ask how to get somewhere, the bot adds a button with that place's name and how you want to
+travel. In the mobile app it searches for the place in Naver Map, or KakaoMap if you don't have that.
+With neither, on other devices, or when you named a starting point, it opens directions in Google
+Maps. The map finds where you are by itself, so the bot doesn't ask for your location.
+
 From your contacts it gets only those that match what it looked for, 25 at most, and they stay in
 that chat's history. It doesn't search the contacts of an Android work profile. This isn't available
 on iPhone.

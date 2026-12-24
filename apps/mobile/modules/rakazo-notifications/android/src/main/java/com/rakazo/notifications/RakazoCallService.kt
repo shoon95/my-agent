@@ -21,6 +21,7 @@ import android.os.PowerManager
  */
 class RakazoCallService : Service() {
   private var wakeLock: PowerManager.WakeLock? = null
+  private var title = ""
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -29,12 +30,13 @@ class RakazoCallService : Service() {
       return START_NOT_STICKY
     }
     val copyContext = localizedContext(this, NotificationStorage(this).locale)
-    val title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: copyContext.getString(
+    title = intent?.getStringExtra(EXTRA_TITLE)?.takeIf(String::isNotBlank) ?: copyContext.getString(
       R.string.rakazo_call_title,
     )
     createChannel(copyContext)
+    running = this
     try {
-      startForegroundCompat(copyContext, title)
+      startForegroundCompat(copyContext)
     } catch (_: Exception) {
       report(started = false)
       stopSelf()
@@ -52,20 +54,31 @@ class RakazoCallService : Service() {
   override fun onDestroy() {
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
-    stopForeground(STOP_FOREGROUND_REMOVE)
+    synchronized(sessionLock) {
+      running = null
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      // 끝나는 사이에 다시 그린 알림은 서비스와 함께 사라지지 않는다.
+      getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+    }
     super.onDestroy()
   }
 
-  private fun startForegroundCompat(copyContext: Context, title: String) {
-    val notification = builder()
+  private fun notification(copyContext: Context): Notification {
+    val shows = NotificationStorage(this).showsContent
+    val microphone = copyContext.getString(R.string.rakazo_call_text)
+    return builder()
       .setSmallIcon(R.drawable.ic_rakazo_notification)
-      .setContentTitle(title)
-      .setContentText(copyContext.getString(R.string.rakazo_call_text))
+      .setContentTitle(if (shows) title else microphone)
+      .setContentText(if (shows) microphone else null)
       .setContentIntent(openApp())
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setCategory(Notification.CATEGORY_CALL)
       .build()
+  }
+
+  private fun startForegroundCompat(copyContext: Context) = synchronized(sessionLock) {
+    val notification = notification(copyContext)
     if (Build.VERSION.SDK_INT >= 29) {
       startForeground(
         NOTIFICATION_ID,
@@ -124,6 +137,15 @@ class RakazoCallService : Service() {
     private const val NOTIFICATION_ID = 1102
     private const val EXTRA_TITLE = "com.rakazo.notifications.CALL_TITLE"
     private const val WAKE_LOCK_TAG = "rakazo:call"
+
+    @Volatile private var running: RakazoCallService? = null
+
+    /** 통화 중에 내용을 가리면 떠 있는 알림에서도 바로 이름을 뺀다. */
+    fun redraw() = synchronized(sessionLock) {
+      val service = running ?: return
+      service.getSystemService(NotificationManager::class.java)
+        .notify(NOTIFICATION_ID, service.notification(localizedContext(service, NotificationStorage(service).locale)))
+    }
 
     /** Answers the start request that is still waiting for [onStartCommand]. */
     private var pendingStart: ((Boolean) -> Unit)? = null

@@ -2333,6 +2333,20 @@ describe("deliverRun for team chat", () => {
     },
   );
 
+  it("팀 대화에는 길찾기 단추가 링크로 가고, 뒤따르는 답과 붙지 않는다", async () => {
+    const t = setup();
+    const link = "[강남역](https://maps.example.test/dir)";
+    const directions = { destination: "강남역", by: "transit" as const };
+    teamChatRun(t.world, {
+      replies: [
+        { id: "m-1", blocks: [{ kind: "text", text: link, directions }] },
+        text("m-2", "지하철이 편해요."),
+      ],
+    });
+    await t.delivery.deliverRun("run-1");
+    expect(bodies(t)).toEqual([`${link}\n\n지하철이 편해요.`]);
+  });
+
   it("splits a long reply into platform-sized parts, sent once in order", async () => {
     const t = setup();
     const paragraphs = ["a".repeat(8_000), "b".repeat(8_000)];

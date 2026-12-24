@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">おやすみ時間が終わりました</string>
   <string name="rakazo_quiet_chats">新着のあるチャット: %1$d件</string>
+
+  <string name="rakazo_hidden_message">新着メッセージ</string>
+  <string name="rakazo_hidden_open">アプリを開いて確認してください。</string>
 </resources>

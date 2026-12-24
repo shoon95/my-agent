@@ -2132,9 +2132,18 @@ msgstr "Mevcut ve gelecekteki tüm araçlara izin ver"
 msgid "Allow Archive bot ({0})?"
 msgstr "Bot silinmeden arşivlensin mi: “{0}”?"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Claim email address?"
+msgstr "Bu bot için e-posta adresi oluşturulsun mu?"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Allow clicks and typing."
 msgstr "Tıklamalara ve yazmaya izin ver."
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Create note → {0}?"
+msgstr "Not oluşturulsun mu: “{0}”?"
 
 #: apps/mobile/app/bot-settings.tsx
 #: apps/web/src/pages/shell/bots/bot-panel.tsx
@@ -2145,9 +2154,30 @@ msgstr "Alanlar arası bot iletişimine izin ver"
 msgid "Allow custom API connections"
 msgstr "Özel API bağlantılarına izin ver"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Delete email?"
+msgstr "Botun aldığı e-postalar silinsin mi?"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Draft mac mail → {0}?"
+msgstr "Mac'indeki Mail uygulamasında “{0}” için taslak oluşturulsun mu?"
+
 #: packages/i18n/src/approval-action.ts
 msgid "Allow every site"
 msgstr "Tüm sitelere izin ver"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Forget memory?"
+msgstr "Bu, hafızadan silinsin mi?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate image?"
+msgstr "Görsel oluşturulsun mu?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Generate video?"
+msgstr "Video oluşturulsun mu?"
 
 #: apps/mobile/lib/cards/ask-action-label.ts
 #: apps/web/src/components/messages/AskCard.tsx
@@ -2222,6 +2252,10 @@ msgstr "Rakazo'nun Konuşma Tanıma ve mikrofonu kullanmasına Sistem Ayarları'
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow Send email → {0}?"
 msgstr "“{0}” adresine e-posta gönderilsin mi?"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Allow Send mac message?"
+msgstr "Bu, Mac'indeki Mesajlar uygulamasından senin adına gönderilsin mi?"
 
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Allow sharing a screenshot of the bot's full display in this chat?"
@@ -2825,6 +2859,7 @@ msgstr "Dosya ekle"
 #: apps/mobile/lib/thread/thread-message-text.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
 #: apps/web/src/pages/shell/chat/chat-shared.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Attachment"
 msgstr "Ek"
 
@@ -3391,6 +3426,7 @@ msgstr "Eşleştirilmiş bilgisayar üzerinden geziniyor"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Bug"
 msgstr "Hata"
 
@@ -4016,6 +4052,10 @@ msgstr "Güncellemeleri kontrol et"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Check in."
 msgstr "Durum bildir."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Check on the video?"
+msgstr "Videonun ilerlemesi kontrol edilsin mi?"
 
 #: apps/web/src/pages/shell/point-ask/point-ask-layout.tsx
 msgid "Check that live calls are ready in Voice settings."
@@ -7691,11 +7731,13 @@ msgstr "Sil"
 #. placeholder {0}: deleting.name
 #. placeholder {0}: passkeyLabel(deleting, t`Passkey`)
 #. placeholder {0}: pendingDelete.name
+#. placeholder {0}: v[0]
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/components/settings/ApiKeysSettings.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Delete \"{0}\"?"
-msgstr "\"{0}\" silinsin mi?"
+msgstr "‎\"{0}\" silinsin mi?"
 
 #: apps/mobile/app/artifact.tsx
 #: apps/mobile/app/artifacts.tsx
@@ -7937,6 +7979,7 @@ msgstr "Reddet"
 
 #: apps/mobile/lib/board/new-ticket-sheet.tsx
 #: apps/web/src/pages/space/Board.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Description"
 msgstr "Açıklama"
 
@@ -8348,6 +8391,10 @@ msgstr "Çiz"
 #: packages/i18n/src/approval-action.ts
 msgid "Driver’s license number"
 msgstr "Sürücü belgesi numarası"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Driving directions"
+msgstr "Araba ile yol tarifi"
 
 #: apps/mobile/components/bots/bot-profile-menu.tsx
 #: apps/web/src/pages/shell/chat/bot-context-menu.tsx
@@ -9044,6 +9091,7 @@ msgstr "Başarısız"
 
 #: apps/mobile/app/(settings)/feedback/index.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Feedback"
 msgstr "Geri bildirim"
 
@@ -9617,6 +9665,7 @@ msgstr "Üstbilgi değeri"
 
 #: apps/mobile/components/integrations/header-rows-editor.tsx
 #: apps/web/src/components/models/ModelHeadersEditor.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Headers"
 msgstr "Üstbilgiler"
 
@@ -9907,6 +9956,7 @@ msgstr "Yoksay"
 #: apps/mobile/components/thread/thread-pins.ts
 #: apps/web/src/pages/model-settings/ModelSettingsOverlay.tsx
 #: apps/web/src/pages/shell/chat/message-pins.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Image"
 msgstr "Görsel"
 
@@ -10448,6 +10498,7 @@ msgid "Keys"
 msgstr "Anahtarlar"
 
 #: apps/mobile/app/(settings)/vault.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Kind"
 msgstr "Tür"
 
@@ -11208,6 +11259,7 @@ msgstr "MCP OAuth istemcileri"
 
 #: apps/mobile/components/integrations/use-custom-source-form.ts
 #: apps/web/src/pages/plugins/add-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "MCP server"
 msgstr "MCP sunucusu"
 
@@ -12126,6 +12178,7 @@ msgstr "Gelecek hafta"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "No"
 msgstr "Hayır"
 
@@ -13143,8 +13196,8 @@ msgid "Opening recording…"
 msgstr "Kayıt açılıyor…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Parmak izin, yüzün veya ekran kilidinle açılır ve son uygulamalarda uygulamayı gizler. Yalnızca bu telefon için geçerlidir. Bildirimler mesaj metnini göstermeye devam eder."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Parmak izin, yüzün veya ekran kilidinle açılır ve son uygulamalarda uygulamayı gizler. Yalnızca bu telefon için geçerlidir."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -14136,6 +14189,10 @@ msgstr "Herkese açık MCP dizini"
 msgid "Public servers need https://. HTTP only works on your local network."
 msgstr "Herkese açık sunucular https:// gerektirir. HTTP yalnızca yerel ağında çalışır."
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Public transit directions"
+msgstr "Toplu taşıma ile yol tarifi"
+
 #: apps/mobile/app/page-review.tsx
 #: apps/web/src/components/pages/PageReviewHost.tsx
 msgid "Publish revision"
@@ -14303,6 +14360,7 @@ msgstr "Gerçek zamanlı ses"
 
 #: apps/web/src/pages/bot-templates/SharedBotsPanel.tsx
 #: apps/web/src/pages/plugins/PluginSubmissionsPanel.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reason"
 msgstr "Neden"
 
@@ -15000,6 +15058,7 @@ msgstr "yanıt"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Reply"
 msgstr "Yanıtla"
 
@@ -15036,6 +15095,11 @@ msgstr "Değişiklik olmayan kontrolleri bildir"
 #: packages/i18n/src/routine-event-messages.ts
 msgid "repository"
 msgstr "depo"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Request {0}?"
+msgstr "“{0}” sitesine ücretli istek gönderilsin mi?"
 
 #: packages/i18n/src/user-error.ts
 msgid "Request a new code"
@@ -15999,6 +16063,7 @@ msgid "Searching…"
 msgstr "Aranıyor…"
 
 #: apps/web/src/pages/routines/routine-editor/inbound-key-rows.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Secret"
 msgstr "Sır"
 
@@ -16165,6 +16230,7 @@ msgstr "Silme kodu gönder"
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/account/FeedbackDialog.tsx
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Send feedback"
 msgstr "Geri bildirim gönder"
 
@@ -16572,6 +16638,7 @@ msgid "Shared logins"
 msgstr "Paylaşılan girişler"
 
 #: apps/web/src/pages/settings/SharedNotesSettings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Shared memory"
 msgstr "Ortak hafıza"
 
@@ -16657,6 +16724,10 @@ msgstr "Botları göster"
 #: apps/mobile/components/thread/header/chat-route-header.tsx
 msgid "Show chats"
 msgstr "Sohbetleri göster"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Bildirimlerde içeriği göster"
 
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
@@ -16986,6 +17057,7 @@ msgstr "sk-…"
 
 #: apps/mobile/components/bots/bot-template-adds.tsx
 #: apps/web/src/components/bot-templates/bot-templates-dialog.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Skill"
 msgstr "Beceri"
 
@@ -17084,6 +17156,10 @@ msgstr "Ertelenenler"
 #: apps/web/src/components/vault/VaultSettings.tsx
 msgid "Some logins may have been saved. Importing the file again skips them."
 msgstr "Bazı girişler kaydedilmiş olabilir. Dosyayı yeniden içe aktarırsan bunlar atlanır."
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Some notifications, such as ones set up by an older version of this app, can still show them."
+msgstr "Bu uygulamanın eski bir sürümünün ayarladığı bildirimler gibi bazı bildirimler bunları göstermeye devam edebilir."
 
 #: apps/mobile/app/(settings)/skills.tsx
 #: apps/mobile/components/integrations/integration-plugins.tsx
@@ -17356,6 +17432,10 @@ msgstr "Sesli sohbet başlat"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Start your plan now?"
 msgstr "Planınız şimdi başlatılsın mı?"
+
+#: packages/i18n/src/chat/directions.ts
+msgid "Start: {from}"
+msgstr "Başlangıç: {from}"
 
 #: packages/i18n/src/activity.ts
 msgid "Started {count}d late"
@@ -18266,6 +18346,7 @@ msgstr "Bu arama artık çalmıyor."
 #: apps/web/src/components/account/PasskeySettings.tsx
 #: apps/web/src/pages/settings/SpaceSettingOverrides.tsx
 #: apps/web/src/pages/space/Artifacts.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "This can't be undone."
 msgstr "Bu işlem geri alınamaz."
 
@@ -18710,6 +18791,7 @@ msgstr "Zamanlama farklı olabilir"
 #: apps/web/src/pages/space/Board.tsx
 #: apps/web/src/pages/space/Calendar.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Title"
 msgstr "Başlık"
 
@@ -19894,6 +19976,10 @@ msgstr "Bekleniyor…"
 msgid "Wake"
 msgstr "Uyandır"
 
+#: packages/i18n/src/chat/directions.ts
+msgid "Walking directions"
+msgstr "Yürüyerek yol tarifi"
+
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/pages/settings/settings-nav.ts
@@ -20072,6 +20158,10 @@ msgstr "Etkinleştirildiğinde ses bu Mac'te kalır. Ses sağlayıcın metni ve 
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Tamamladığında veya yanıt gerektiğinde"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Kapattığında adlar ve mesajlar gizli kalır. Gelen aramalarda kimin aradığı görünmeye devam eder."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
@@ -20264,6 +20354,7 @@ msgstr "Yıllık −%{percent}"
 #: apps/web/src/components/views/table-view.tsx
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Yes"
 msgstr "Evet"
 

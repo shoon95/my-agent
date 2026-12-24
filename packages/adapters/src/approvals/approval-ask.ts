@@ -11,7 +11,6 @@ import type { CardPhrase, SensitiveFinding, WordedText } from "@rakazo/core";
 import {
   actionName,
   batchActions,
-  CARD_PHRASES,
   CARD_TITLE_ESCAPED_CHARACTERS,
   cardTitleText,
   cleanWords,
@@ -43,6 +42,14 @@ import { calendarCard } from "./calendar-card.js";
 import type { CardGroup, ValueRow } from "./card-rows.js";
 import { byRank, cardText, cutText, fittingLines, valueRow } from "./card-rows.js";
 import { clockCard } from "./clock-card.js";
+import {
+  argumentPhrase,
+  CHECK_VIDEO,
+  checksVideo,
+  deletion,
+  ownQuestion,
+  valuePhrase,
+} from "./own-tool-words.js";
 
 export const MAX_APPROVAL_SUMMARY_LENGTH = 500;
 export const MAX_APPROVAL_DETAIL_LENGTH = 4_000;
@@ -294,7 +301,6 @@ function approvalAskBlock(
     };
   }
   if (toolName === "user_computer_shell") {
-    const cwd = typeof args.cwd === "string" && args.cwd.trim() ? `cd ${args.cwd.trim()}\n` : "";
     const title = say("runOnComputer");
     return {
       kind: "ask",
@@ -302,7 +308,7 @@ function approvalAskBlock(
       text: title.text,
       words: { text: title.marks },
       detail: truncate(
-        redactSecrets(`${cwd}${String(args.command ?? "")}`, secrets),
+        redactSecrets(commandInFolder(args.command, String(args.cwd ?? "").trim()), secrets),
         MAX_APPROVAL_DETAIL_LENGTH,
       ),
       detailFormat: "code",
@@ -381,6 +387,12 @@ function approvalAskBlock(
   };
 }
 
+/** A folder with a space at either end is quoted, or it reads as another folder. */
+function commandInFolder(command: unknown, folder: string): string {
+  const shown = folder === folder.trim() ? folder : JSON.stringify(folder);
+  return `${shown ? `cd ${shown}\n` : ""}${String(command ?? "")}`;
+}
+
 /** 제목은 마크다운으로 그려지므로 사람이 지은 이름이 서식으로 바뀌지 않게 한다. */
 function escapeCardTitle(name: string): string {
   return name.replace(new RegExp(CARD_TITLE_ESCAPED_CHARACTERS, "g"), "\\$&");
@@ -420,6 +432,7 @@ export function approvalActionName(
   batch: ToolBatch | undefined,
   secrets: string[],
 ): string {
+  if (checksVideo(toolName, args)) return CHECK_VIDEO;
   return (
     batchActionNames(args, batch, secrets) ?? readableToolName(redactSecrets(toolName, secrets))
   );
@@ -460,14 +473,20 @@ function approvalQuestion(
   if (toolName === CONNECT_CREDENTIAL_PROXY) return say("connectKeys");
   const fetchSite = webFetchSite(toolName, args);
   if (fetchSite) {
-    return toolName === "web_fetch"
-      ? ask("fetch", fetchSite)
-      : joinWords([`Request ${fetchSite}?`]);
+    return ask(toolName === "web_fetch" ? "fetch" : "paidRequest", fetchSite);
   }
+  const deleted = deletion(toolName, args)?.name;
+  if (deleted) return say("delete", cardTitleText(nameInTitle(deleted, secrets)));
   const target = questionTarget(args, secrets);
   // Without a recipient, the target is something else, such as the title.
-  if (toolName === "send_email" && args.to && target) return ask("sendEmail", target);
-  if (toolName === "shell" && !target) return say("runShell");
+  if (args.to && target) {
+    if (toolName === "send_email") return ask("sendEmail", target);
+    if (toolName === "draft_mac_mail") return ask("draftMail", target);
+  }
+  if (toolName === "create_note" && !args.to && target) return ask("createNote", target);
+  if (checksVideo(toolName, args)) return say("checkVideo");
+  const own = target ? undefined : ownQuestion(toolName);
+  if (own) return say(own);
   const account = route?.connectorId === "mcp" && route.toolName ? route.catalogGroup : undefined;
   const tool = readableToolName(redactSecrets((account && route?.toolName) || toolName, secrets));
   const action = account ? accountToolName(account, tool) : tool;
@@ -520,7 +539,7 @@ function approvalDetail(
         : SITE_SENDING_TOOLS.has(toolName)
           ? ["url", "method", "headers", "body"]
           : undefined,
-      toolName === "send_email" ? EMAIL_PHRASES : undefined,
+      toolName,
     );
   const value = batch ? args[batch.items] : undefined;
   const items = Array.isArray(value) ? value : batch?.acceptsSingle ? [value] : undefined;
@@ -605,7 +624,7 @@ function approvalDetail(
         ? previewLine(redactSecrets(args.method.trim().toUpperCase(), secrets))
         : undefined;
     top.push(method ? `${method} ${redactedUrl}` : redactedUrl);
-    groups.push({ rows: argumentRows(args, secrets, ["headers", "body"]) });
+    groups.push({ rows: argumentRows(args, secrets, ["headers", "body"], toolName) });
   } else if (toolName === "archive_bot") {
     // The tool takes the bot's name to be sure of the bot. Hidden here as in the question.
     const given = Object.entries(args).map(([key, value]) => [
@@ -618,7 +637,19 @@ function approvalDetail(
     groups.push({ rows: byRank(rows) });
   } else {
     top.push(...(inWords?.top ?? []));
-    groups.push({ rows: byRank([...(inWords?.rows ?? []), ...shown(inWords?.rest ?? args)]) });
+    const rest = { ...(inWords?.rest ?? args) };
+    if (toolName === "generate_video" && typeof rest.durationSeconds === "number") {
+      top.push(say("seconds", String(rest.durationSeconds)));
+      delete rest.durationSeconds;
+    }
+    if (toolName === "shell" && typeof rest.cwd === "string" && typeof rest.command === "string") {
+      rest.command = commandInFolder(rest.command, rest.cwd);
+      delete rest.cwd;
+    }
+    const deletes = deletion(toolName, args);
+    if (deletes) top.unshift(deletes.warning);
+    const first = deletes ? [deletes.row] : (inWords?.rows ?? []);
+    groups.push({ rows: byRank([...first, ...shown(rest)]) });
   }
   const left = scopeLines.length - scope.length;
   return cleanWords(cardText(top, groups, MAX_APPROVAL_DETAIL_LENGTH, left), (text) =>
@@ -626,16 +657,12 @@ function approvalDetail(
   );
 }
 
-/** Argument names that mean the same in every tool. A `To` can be a person or a date. */
-const ARGUMENT_PHRASES: CardPhrase[] = ["command", "name", "cc", "bcc", "subject", "body"];
-const EMAIL_PHRASES: CardPhrase[] = [...ARGUMENT_PHRASES, "to", "text"];
-
 /** Every argument under its name, since any one may name who or where a call reaches. */
 function argumentRows(
   values: Record<string, unknown>,
   secrets: string[],
   keys = Object.keys(values),
-  phrases = ARGUMENT_PHRASES,
+  toolName = "",
 ): ValueRow[] {
   return byRank(
     keys.flatMap((key) => {
@@ -645,8 +672,10 @@ function argumentRows(
       if (!text) return [];
       // A key is redacted only as shown, so values are still read by their real keys.
       const name = previewLine(readableArgumentName(redactSecrets(key, secrets)));
-      const phrase = phrases.find((phrase) => CARD_PHRASES[phrase] === name);
-      return [valueRow(phrase ? say(phrase) : name, text, typeof value !== "string")];
+      const phrase = argumentPhrase(toolName, key, name);
+      const row = valueRow(phrase ? say(phrase) : name, text, typeof value !== "string");
+      const word = valuePhrase(toolName, key, value);
+      return [word ? { ...row, phrase: say(word) } : row];
     }),
   );
 }
