@@ -35,6 +35,7 @@ import {
   withCore,
   deferWork,
   closeWork,
+  dropUnclaimed,
   inbox,
   pruneTransient,
 } from "./continuity";
@@ -43,6 +44,7 @@ import {
   prepareInstruction,
   newsInstruction,
   recoveryInstruction,
+  replyInstruction,
   persistenceInstruction,
 } from "./brief.prompt";
 import { Store } from "./store";
@@ -820,7 +822,9 @@ function workspace(data: string, account: string, primary: boolean) {
                       ? j.context.sharedResearch
                         ? researchInMeet
                         : researchPublicTopic
-                      : undefined,
+                      : j.kind === "reply"
+                        ? replyInstruction
+                        : undefined,
         parts: j.kind === "media" ? manifest(j.room) : undefined,
       });
     }
@@ -1046,13 +1050,7 @@ function workspace(data: string, account: string, primary: boolean) {
         emit();
       }
     // A stale caption check should never delay live requests after reconnect.
-    if (
-      db.write(
-        "DELETE FROM jobs WHERE kind='listen' AND lease IS NULL AND created<?",
-        Date.now() - 90000,
-      ).changes
-    )
-      emit();
+    if (dropUnclaimed(db, Date.now())) emit();
     for (const j of db.all("SELECT * FROM jobs WHERE expires<?", Date.now())) {
       db.atomic(() => {
         if (deferWork(db, j, now)) return;
@@ -1063,7 +1061,7 @@ function workspace(data: string, account: string, primary: boolean) {
             "failed",
             "분석 연결이 끊어졌어요. 다시 시도해 주세요.",
           );
-        else if (j.kind !== "listen" && j.kind !== "brief")
+        else if (!["listen", "brief", "reply"].includes(j.kind))
           db.add(
             j.room,
             "error",

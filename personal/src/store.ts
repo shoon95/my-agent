@@ -11,12 +11,14 @@ import {
   closeWork,
   deferWork,
   privateInput,
+  lateAt,
   library,
+  tooLate,
   validateMaterial,
   validateBrief,
 } from "./continuity";
 import { noticeSchema } from "./notices";
-import { promiseSchema, withoutIds } from "./promises";
+import { promiseSchema, replyRequest, saveReply, withoutIds } from "./promises";
 import { morningJob, toldThisMorning } from "./morning";
 import { planSchema, saveBrief } from "./planner";
 import { wake } from "./settings";
@@ -439,13 +441,21 @@ export class Store {
       // 서버가 꺼져 있던 사이에 때가 지난 아침 브리핑은 넘기지 않는다.
       morningJob(this, now);
       const j = this.one(
-        "SELECT * FROM jobs WHERE lease IS NULL AND NOT EXISTS(SELECT 1 FROM job_attempts a WHERE a.job=jobs.id AND a.available>?) AND (?=0 OR kind!='media') AND (?=0 OR kind NOT IN ('brief','news','prepare')) AND (?='server' OR kind NOT IN ('listen','research','intent','brief','news','prepare')) ORDER BY (kind IN ('news','brief','prepare')),(kind='media'),(kind='listen'),created LIMIT 1",
+        `SELECT * FROM jobs WHERE lease IS NULL AND NOT ${tooLate} AND NOT EXISTS(SELECT 1 FROM job_attempts a WHERE a.job=jobs.id AND a.available>?) AND (?=0 OR kind!='media') AND (?=0 OR kind NOT IN ('brief','news','prepare')) AND (?='server' OR kind NOT IN ('listen','research','intent','brief','news','prepare','reply')) ORDER BY (kind IN ('news','brief','prepare')),(kind='media'),(kind='listen'),created LIMIT 1`,
+        ...lateAt(now),
         now,
         Number(interactiveOnly),
         Number(backgroundBusy),
         worker,
       );
       if (!j) return null;
+      if (j.kind === "reply") {
+        j.request = replyRequest(this, j.id);
+        if (!j.request) {
+          this.write("DELETE FROM jobs WHERE id=?", j.id);
+          return null;
+        }
+      }
       const lease = uuid();
       this.write(
         "UPDATE jobs SET lease=?,expires=?,worker=? WHERE id=?",
@@ -523,6 +533,11 @@ export class Store {
       }
       if (j.kind === "brief") {
         saveBrief(this, j, text, failed);
+        this.write("DELETE FROM jobs WHERE id=?", id);
+        return null;
+      }
+      if (j.kind === "reply") {
+        if (!failed) saveReply(this, id, text);
         this.write("DELETE FROM jobs WHERE id=?", id);
         return null;
       }
