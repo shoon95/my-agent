@@ -58,6 +58,10 @@ const tables = {
     column: "content",
     show: (value: string) => cut(value, 900),
   },
+  collection_records: {
+    column: "values",
+    show: (value: string) => JSON.stringify(JSON.parse(value)),
+  },
 };
 /** 저장된 글과 그 자리. 본체의 암호문은 이 자리에서만 풀린다. */
 export type Cell = {

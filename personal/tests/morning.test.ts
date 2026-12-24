@@ -94,10 +94,11 @@ function mornings(t: TestContext) {
   return { state, review, at, until, cards, reopen, quiet };
 }
 
-/** 폰이 받는 신호. 중요 메일과 아침 브리핑 자리는 비어 있어도 늘 있다. */
+/** 폰이 받는 신호. 중요 메일, 회의 전 준비물, 아침 브리핑 자리는 비어 있어도 늘 있다. */
 export const signals = (...between: unknown[]) => [
   ["", null],
   ...between,
+  ["meeting:", null],
   ["morning:", null],
 ];
 

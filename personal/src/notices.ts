@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { quietEnd } from "./frequency";
+import { meetingNotice } from "./meeting-prep";
 import { morningNotice } from "./morning";
 import { addNote, mailNotice } from "./planner";
 import { setting, storeSetting } from "./settings";
@@ -115,6 +116,7 @@ export function settleQuiet(
 export function phoneSignals(db: Store, settled: boolean, now = new Date()) {
   const signals: [prefix: string, id: string | null][] = [["", mailNotice(db)]];
   if (settled) signals.push(["connection:", connectionNotice(db)]);
+  signals.push(["meeting:", meetingNotice(db, now.getTime())]);
   signals.push(["morning:", morningNotice(db, now.getTime())]);
   return quietEnd(db, now) ? signals.filter(([, id]) => !id) : signals;
 }

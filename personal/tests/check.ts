@@ -3,6 +3,7 @@ import "./core-text.test";
 import "./frequency.test";
 import { signals } from "./morning.test";
 import "./mail-browser.test";
+import "./meeting-prep.test";
 import "./naver-connect.test";
 import "./signed-out.test";
 import test, { type TestContext } from "node:test";
@@ -1294,8 +1295,7 @@ test("only recent unsuperseded user failures trigger a single private recovery",
     spaceId: "s",
     groupId: null,
   };
-  const snapshot = { messages: [], memory: [], runs: [failure] };
-  acceptActivity(db, snapshot, now);
+  acceptActivity(db, { runs: [failure] }, now);
   assert.equal(recoverFailed(db, now + 300), false);
   assert.equal(recoverFailed(db, now + 65000), true);
   const job = db.claim("server")!;
@@ -1306,7 +1306,6 @@ test("only recent unsuperseded user failures trigger a single private recovery",
   acceptActivity(
     db,
     {
-      ...snapshot,
       runs: [
         { ...failure, id: "other" },
         { ...failure, status: "completed", at: now + 80000 },
@@ -1317,6 +1316,7 @@ test("only recent unsuperseded user failures trigger a single private recovery",
   assert.equal(recoverFailed(db, now + 85000), false);
   assert.equal(dashboard(db).attention.length, 0);
   assert.equal(activity(db, now + 250000).runs.length, 0);
+  assert.equal(acceptActivity(db, null, now + 250000), true);
 });
 
 test("mail preview has no password in SQLite and disconnect fences in-flight imports", async (t) => {
