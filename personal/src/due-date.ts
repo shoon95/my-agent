@@ -11,14 +11,14 @@ const near: Record<string, number> = {
 };
 /** 그날이 기한임을 뜻하는 말. 사이에 시각이 있어도 된다. */
 const limit = String.raw`(?:\s*(?:오전|오후|저녁|밤|\d{1,2}시(?:\s*(?:반|\d{1,2}분))?))*\s*(?:전\s?)?(?:까지|중으로|중에|안으로|안에|내로)`;
-const weekday = String.raw`(?:\s*\(?[${names}](?:요일|\)))?`;
+const weekday = String.raw`(?:\s*\(?[${names}](?:요일\)?|\)))?`;
 /** 그날부터 하는 일이라 기한이 아니다. */
-const since = String.raw`(?!${weekday}\s*(?:이후|부터|(?:후|뒤)(?:에|(?![가-힣]))))`;
+const since = String.raw`(?!${weekday}[\s)]*(?:이후|부터|(?:후|뒤)(?:에|(?![가-힣]))))`;
 const dates = (after: string) =>
   new RegExp(
     String.raw`(?<!(?:지난|저번|매)\s*주?\s*|\d)(?:` +
       [
-        `(?<near>${Object.keys(near).join("|")})`,
+        `(?<near>${Object.keys(near).join("|")})(?!모레)`,
         String.raw`(?:(?<week>이번\s*주|금주|다음\s*주|차주)\s*)?(?<name>[${names}])요일`,
         String.raw`(?:(?<year>\d{4}년|\d\d년|내년|작년)\s*)?(?<month>\d{1,2})월\s*(?<date>\d{1,2})일${weekday}`,
         String.raw`(?:(?:(?<year>내년|작년)\s*|(?<year>\d{4})\/)?(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일(?!\s*(?:간|동안|이내|안|내|만|후|뒤|차)))${after}${weekday}`,
