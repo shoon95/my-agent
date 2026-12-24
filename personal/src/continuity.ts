@@ -63,6 +63,10 @@ export function dropUnclaimed(db: Store, now: number) {
     ...lateAt(now),
   ).changes;
 }
+/** 맡겼지만 아직 가져가지 않은 이동 시간 작업을 지운다. */
+export function dropTrips(db: Store) {
+  db.write("DELETE FROM jobs WHERE kind='travel' AND lease IS NULL");
+}
 export function recoverFailed(db: Store, now: number) {
   if (
     db.one("SELECT v FROM settings WHERE k='proactive'")?.v === "off" ||
