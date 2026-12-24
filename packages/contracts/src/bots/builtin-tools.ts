@@ -130,6 +130,7 @@ export const BUILTIN_TOOL_NAMES = [
   "read_phone_call",
   "bus_arrivals",
   "subway_arrivals",
+  "weather_forecast",
   "skill_read",
   "skill_create",
   "skill_update",

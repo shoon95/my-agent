@@ -79,6 +79,7 @@ it.each<[string, boolean, string, Record<string, unknown>, Options?]>([
   ["a request's own API key", false, "shell", { command: `curl -H "api_key: ${KEY}" x.test` }],
   ["a bus stop name with a card number", true, "bus_arrivals", { stop: CARD }],
   ["a station name with a card number", true, "subway_arrivals", { station: CARD }],
+  ["a city name with a card number", true, "weather_forecast", { place: CARD }],
   ["a note for later", false, "scratchpad_add", { text: RESIDENT }],
 ])("%s: asks %s", async (_, asks, name, args, options) => {
   expect((await check(name, args, options)).asks).toBe(asks);

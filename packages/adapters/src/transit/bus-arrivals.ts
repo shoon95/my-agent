@@ -9,7 +9,7 @@ import {
   TOO_MANY_STOPS,
   TRANSIT_SOURCE,
 } from "./transit.prompt.js";
-import { TransitLookupError } from "./transit-requests.js";
+import { LookupError } from "./transit-requests.js";
 
 /** 이름이 같은 정류장이 이보다 많으면 하나씩 물어보지 않고 이름을 더 좁혀 달라고 한다. */
 const MAX_STOPS_ASKED = 8;
@@ -68,7 +68,7 @@ export async function busArrivals(
   const asked = [];
   // 서비스에 초당 상한이 있어 한꺼번에 묻지 않는다.
   for (const each of stops) {
-    if (Date.now() - started > QUESTION_MS) throw new TransitLookupError("unavailable");
+    if (Date.now() - started > QUESTION_MS) throw new LookupError("unavailable");
     const routes = await bus.arrivals(each.number, signal);
     asked.push({ ...each, routes, serving: routes.filter(serves) });
   }
