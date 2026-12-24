@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
 import { clean, Problem } from "./domain";
 import { type Activity, activity } from "./activity";
+import { today } from "./frequency";
 
 export const continuitySchema = [
   "CREATE TABLE IF NOT EXISTS media_notes(job TEXT REFERENCES jobs(id) ON DELETE CASCADE, part INTEGER, note TEXT NOT NULL, PRIMARY KEY(job, part))",
@@ -29,7 +30,10 @@ export function pruneTransient(db: Store, now: number) {
     "DELETE FROM promises WHERE max(at,coalesce(told,0),coalesce(unixepoch(nullif(due,''))*1000,0))<?",
     now - 30 * day,
   );
-  db.write("DELETE FROM payments WHERE unixepoch(day)*1000<?", now - 801 * day);
+  db.write(
+    "DELETE FROM payments WHERE day<date(?,'-800 days')",
+    today(db, now).date,
+  );
   db.write(
     "DELETE FROM settings WHERE k LIKE 'recovered/%' AND CAST(v AS INTEGER)<?",
     now - 7 * day,

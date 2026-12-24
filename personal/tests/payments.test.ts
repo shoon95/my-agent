@@ -104,11 +104,18 @@ test("the two cards about reading mail never come on the same day", async (t) =>
 test("payments older than 800 days go away even when no mail is read", () => {
   const db = new Store(":memory:");
   takePaid(db, [batch("9900 12-05")], korea("12-19"));
-  const left = (days: number) => {
-    pruneTransient(db, korea("12-05") + days * 86_400_000);
+  const left = (now: number) => {
+    pruneTransient(db, now);
     return db.all("SELECT * FROM payments").length;
   };
-  assert.deepEqual([left(800), left(802)], [1, 0]);
+  assert.equal(left(korea("2029-02-12", "23:59")), 1);
+  assert.equal(left(korea("2029-02-13", "00:01")), 0);
+  // 800일 사이에 서머타임이 끝나면 하루가 24시간보다 길다.
+  storeSetting(db, "timezone", "America/New_York");
+  takePaid(db, [batch("9900 10-25")], korea("12-19"));
+  assert.equal(db.one("SELECT day FROM payments").day, "2026-10-24");
+  assert.equal(left(Date.parse("2029-01-01T23:30:00-05:00")), 1);
+  assert.equal(left(Date.parse("2029-01-02T00:01:00-05:00")), 0);
   db.db.close();
 });
 
