@@ -701,6 +701,17 @@ class Payments(unittest.TestCase):
             ("결제하신 상품 배송", "결제금액 9,900원", None),
             ("구독을 시작해 보세요", "월 9,900원", None),
             ("회의 자료", "결제금액 9,900원", None),
+            # 내지 않은 것이 본문에만 적혀 있다.
+            ("구독 결제 안내", "결제 실패. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "결제가 처리되지 않았어요. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "미납 상태예요. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "결제될 예정이에요. 결제 금액 9,900원", None),
+            ("구독 결제 안내", "다음 결제 금액 9,900원", None),
+            ("Your payment", "We could not process your card. Total $9", None),
+            ("Your payment", "Payment declined. Total $9", None),
+            ("구독 결제", "결제 금액 9,900원. 결제 실패 시 멈춰요", (990000, "KRW", "regular")),
+            ("구독 결제", "결제 금액 1,000원. 다음 결제 예정일 5일", (100000, "KRW", "regular")),
+            ("결제 안내", "결제 실패 뒤 결제 완료. 합계 9,900원", (990000, "KRW", "paid")),
         ):
             with self.subTest(subject + " " + body):
                 row = self.read(subject, body)
@@ -709,10 +720,10 @@ class Payments(unittest.TestCase):
 
     def test_only_a_short_name_a_domain_and_the_day_come_out(self):
         page = "<style>결제금액 9,900원</style><p>합계</p><b>4,900</b>원<!-- 1,000원 -->"
-        name = "\u202e넷플 <b>\t[링크](http://x.test) " + "가" * 60
+        name = "\u202e넷플릭 <b>\t[링크](http://x.test) " + "가 " * 30
         row = self.read("결제 영수증", page, f'"{name}" <a@mail.shop.co.kr>', "html")
         self.assertEqual((row["amount"], row["domain"]), (490000, "shop.co.kr"))
-        self.assertRegex(row["name"], r"^넷플 b 링크 \(http x.test\) 가+$")
+        self.assertRegex(row["name"], r"^넷플릭 b 링크 \(http x.test\)( 가)+$")
         self.assertEqual((len(row["name"]), row["at"]), (30, 1_796_256_000_000))
         self.assertIsNone(self.read("결제 영수증", self.PAID, "x"))
         started = time.monotonic()

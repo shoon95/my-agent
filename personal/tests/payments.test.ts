@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import test, { type TestContext } from "node:test";
+import { pruneTransient } from "../src/continuity";
 import { takePaid } from "../src/payments";
 import { dashboard, planAction, reviewWithMail } from "../src/planner";
 import { setting, storeSetting } from "../src/settings";
@@ -87,6 +88,28 @@ test("payment mail is read once a day, only after a card says so on a day of its
   t.mock.timers.setTime(korea("12-24", "10:00"));
   await attach();
   assert.deepEqual((await at("12-25"))?.read, {});
+});
+
+test("the two cards about reading mail never come on the same day", async (t) => {
+  const { db, at, cards } = await home(t);
+  storeSetting(db, "morningHour", "10");
+  await at("12-20", "09:00");
+  assert.match(cards("notice")[0].text, /정기 결제/);
+  await at("12-20", "10:00");
+  assert.equal(cards("notice").length, 1);
+  await at("12-21", "10:00");
+  assert.equal(cards("notice").length, 2);
+});
+
+test("payments older than 800 days go away even when no mail is read", () => {
+  const db = new Store(":memory:");
+  takePaid(db, [batch("9900 12-05")], korea("12-19"));
+  const left = (days: number) => {
+    pruneTransient(db, korea("12-05") + days * 86_400_000);
+    return db.all("SELECT * FROM payments").length;
+  };
+  assert.deepEqual([left(800), left(802)], [1, 0]);
+  db.db.close();
 });
 
 test("payments that keep a rhythm and an amount are regular, and the next day is guessed", () => {

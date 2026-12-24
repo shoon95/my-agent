@@ -32,6 +32,7 @@ type Core = {
   messages: { text: string }[];
   runs: { title: string | null }[];
   memory: { content: string }[];
+  upcoming: { id: string; at: number; titleFields: string[]; values: string | null }[];
 } | null;
 type Bot = "chief" | "helper" | "team";
 type Kind = "own" | "group" | "channel" | "routine" | "stranger";
@@ -535,6 +536,63 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     ]);
     await join(own, other);
     await expect(read()).resolves.toEqual([]);
+  }, 30_000);
+
+  it("reads only the person's own events that start within half an hour, sealed or plain", async () => {
+    const read = async () => {
+      const core = await readCore(path.join(dir, "personal"), personalFolder, me);
+      return core?.upcoming?.map(({ titleFields, values, ...event }) => ({
+        ...event,
+        title: values && JSON.parse(values)[titleFields[0]!],
+        names: titleFields.join(),
+      }));
+    };
+    const now = Date.now();
+    const at = (minutes: number) => new Date(now + minutes * 60_000);
+    const cores = [false, true].map((encryptContent) => createDb(url!, { encryptContent }));
+    const [plain, sealed] = cores.map((core) => asSystem(core.prisma));
+    const add = async (title: string, minutes: number, more = {}, options = {}, spaceId = own) => {
+      const actor = { spaceId, userId: me } as never;
+      const event = { title, startsAt: at(minutes).toISOString(), allDay: false, ...more };
+      const status = "planned";
+      const input = { ...event, status } as never;
+      return (await createWorkspaceCalendarEntry(sealed!, actor, input, options)).recordId!;
+    };
+    const dentist = await add("치과", 29);
+    await add("시작한 회의", -1);
+    await add("나중 회의", 32);
+    await add("휴가", 10, { allDay: true });
+    await add("남과 쓰는 공간", 10, {}, {}, shared);
+    await add("남의 달력", 10, {}, { memberUserId: other });
+    const removed = await add("지운 일정", 10);
+    await system.collectionRecord.update({ where: { id: removed }, data: { archivedAt: at(0) } });
+    // 이름 칸을 따로 정한 표에 암호화하지 않고 넣은 옛 일정.
+    const fields = [
+      { id: "memo", name: "메모", type: "text" },
+      { id: "f1", name: "이름", type: "text", primary: true },
+    ];
+    const table = { spaceId: own, name: "모임", fields, views: [] };
+    const { id: collectionId } = await system.collection.create({ data: table });
+    const values = { memo: "회비", f1: "독서 모임" };
+    const club = await plain!.collectionRecord.create({
+      data: { spaceId: own, collectionId, values, startsAt: at(5) },
+    });
+    // The name comes from the same fields, in the same order, as on the calendar screen.
+    const events = [
+      { id: club.id, at: at(5).getTime(), title: "독서 모임", names: "f1,title,name,memo,f1" },
+      { id: dentist, at: at(29).getTime(), title: "치과", names: "title,title,name,title,notes" },
+    ];
+    await expect(read()).resolves.toEqual(events);
+    await system.$executeRaw`UPDATE collection_records SET "values" = '{"$sealed":"rkz1:gone:aaaa"}' WHERE id = ${club.id}`;
+    await expect(read()).resolves.toEqual([{ ...events[0], title: null }, events[1]]);
+    await system.collection.update({ where: { id: collectionId }, data: { archivedAt: at(0) } });
+    await expect(read()).resolves.toEqual([events[1]]);
+    await join(own, other);
+    await expect(read()).resolves.toBeUndefined();
+    for (const core of cores) {
+      await core.prisma.$disconnect();
+      await core.pool.end();
+    }
   }, 30_000);
 
   it("falls back to Chief on a core whose database has no choice yet", async () => {

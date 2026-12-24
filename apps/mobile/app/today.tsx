@@ -57,6 +57,7 @@ const noteLabels: Record<string, string> = {
   error: "확인 필요",
   connection: "연결 끊김",
   morning: "아침 브리핑",
+  meeting: "회의 전 준비물",
 };
 const when = (ms: number) =>
   new Date(ms).toLocaleString("ko-KR", {
