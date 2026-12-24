@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
-import test from "node:test";
-import { pruneTransient } from "../src/continuity";
+import test, { type TestContext } from "node:test";
+import {
+  chiefContext,
+  dropUnclaimed,
+  pruneTransient,
+  withCore,
+} from "../src/continuity";
 import { dueDate } from "../src/due-date";
 import { dashboard, planAction } from "../src/planner";
 import type { Said, Written } from "../src/promises";
-import { setting, storeSetting } from "../src/settings";
+import { setting, storeSetting, wake } from "../src/settings";
 import { sentRead } from "../src/unanswered";
 import { Mailbox } from "../src/sources";
 import { korea, mornings } from "./morning.test";
@@ -385,6 +390,7 @@ test("today lists what is left, late ones first, and what was taken off is not t
   for (const wrong of [
     { id: "x", to: "remove" },
     { id: list().left[0].id, to: "x" },
+    { id: list().left[0].id, to: ["reply"] },
     { id: list().left[0].id, to: ["remove"] },
   ])
     assert.throws(
@@ -470,6 +476,204 @@ test("one moved to the to-do list leaves today's list and comes back only by han
     list().left.find(({ id }) => id === meal.id),
     meal,
   );
+});
+
+/** 약속을 하나씩 찾아 둔 아침. 답장 초안은 모델 자리에서 job을 받아 직접 답한다. */
+async function promised(t: TestContext, ...mails: Written[]) {
+  const morning = mornings(t);
+  const { state, at } = morning;
+  const { db } = state;
+  state.answer = picks;
+  state.written = mails;
+  await at("23T08:00");
+  storeSetting(db, "wake", "");
+  const left = (n = 0) => dashboard(db).promises.left[n];
+  const press = (id = left().id) =>
+    planAction(db, { action: "promise", id, to: "reply" });
+  const answer = (reply: unknown) => {
+    const job = db.claim("server")!;
+    const text = typeof reply === "string" ? reply : JSON.stringify(reply);
+    db.finish(job.id, job.lease, text, false, [{ title: "할 일", due: "" }]);
+  };
+  const count = (table: string) => db.one(`SELECT count(*) n FROM ${table}`).n;
+  return { ...morning, db, left, press, answer, count };
+}
+const quote = "24일까지 견적서 보내 드릴게요.";
+
+test("a reply is drafted when asked, from four things only", async (t) => {
+  const { db, state, at, left, press, answer, count } = await promised(
+    t,
+    wrote("a", "22T10:00", quote),
+    wrote("b", "22T11:00", "25일까지 일정표 보내 드릴게요.", {
+      to: "lee@example.com 외 2명",
+      title: "RE: 일정\n 조율",
+    }),
+    wrote("c", "22T12:00", "다시 연락드리겠습니다.", {
+      to: "x".repeat(83) + "@example.com",
+      title: "",
+    }),
+  );
+  planAction(db, { action: "memory", text: "내가 남긴 기억" });
+  db.saveTask("다른 할 일", "");
+  db.add("home", "user", "개인 대화에서 한 말");
+  const none = { state: "none", text: "", at: 0 };
+  assert.deepEqual(
+    [0, 1, 2].map((n) => left(n).reply),
+    [
+      { ...none, to: "kim@example.com", subject: "Re: 견적 문의" },
+      { ...none, to: "", subject: "RE: 일정 조율" },
+      { ...none, to: "", subject: "" },
+    ],
+  );
+  const tables = ["messages", "suggestions", "library", "work_log", "tasks"];
+  const before = tables.map(count);
+  press();
+  press();
+  assert.equal(left().reply?.state, "writing");
+  assert.deepEqual([count("jobs"), db.claim("mac")], [1, null]);
+  const job = db.claim("server")!;
+  const { id, lease, ...rest } = job;
+  assert.deepEqual(rest, {
+    room: "home",
+    kind: "reply",
+    request: JSON.stringify({
+      promise: quote,
+      subject: "견적 문의",
+      sent: "2026-12-22",
+      due: "2026-12-24",
+    }),
+    attempt: 0,
+    context: {},
+  });
+  const read = () => assert.fail("본체의 글을 읽지 않는다");
+  assert.equal(await withCore(db, job, read), job);
+  const text = "안녕하세요.\n[견적서 파일]을 보내 드립니다.";
+  db.finish(id, lease, JSON.stringify({ reply: `${text}\n` }), false, [
+    { title: "모델이 만든 할 일", due: "" },
+  ]);
+  assert.deepEqual(left().reply, {
+    state: "ready",
+    to: "kim@example.com",
+    subject: "Re: 견적 문의",
+    text,
+    at: Date.now(),
+  });
+  // 초안은 약속에만 붙는다. 다른 곳에 남거나 비서의 다른 자료로 가지 않는다.
+  assert.deepEqual([tables.map(count), count("jobs")], [before, 0]);
+  wake(db);
+  await at("23T13:00");
+  assert.equal(state.input.reason, "news");
+  for (const other of [state.input, chiefContext(db), db.chatContext("home")])
+    assert.doesNotMatch(JSON.stringify(other), /견적서 파일/);
+  // 다시 쓰면 앞의 글은 사라진다.
+  press();
+  assert.deepEqual([left().reply?.state, left().reply?.text], ["writing", ""]);
+  answer({ reply: "새 글" });
+  assert.equal(left().reply?.text, "새 글");
+});
+
+test("a draft that fails is not tried again until asked, at most twenty a day", async (t) => {
+  const { db, left, press, answer, count } = await promised(
+    t,
+    wrote("a", "22T10:00", quote),
+  );
+  const messages = count("messages");
+  const failed = () => {
+    assert.deepEqual([left().reply?.state, left().reply?.text], ["failed", ""]);
+    assert.deepEqual([count("jobs"), count("messages")], [0, messages]);
+  };
+  const wrong = [
+    ...[
+      "글만 준 답",
+      "null",
+      {},
+      { reply: "" },
+      { reply: " \n" },
+      { reply: 1 },
+    ],
+    { reply: "길".repeat(1201) },
+  ];
+  for (const reply of wrong) {
+    press();
+    answer(reply);
+    failed();
+  }
+  press();
+  const job = db.claim("server")!;
+  const late = JSON.stringify({ reply: "실패한 답에 든 글" });
+  db.finish(job.id, job.lease, late, true, [], undefined, true);
+  failed();
+  // 아무도 가져가지 않으면 5분 뒤에 그만둔다. 가져간 것은 건드리지 않는다.
+  press();
+  const later = (minutes: number) => Date.now() + minutes * 60_000;
+  assert.equal(dropUnclaimed(db, later(5)), false);
+  assert.equal(dropUnclaimed(db, later(5) + 1), true);
+  failed();
+  // 정리하기 전에 가져가려 해도 늦은 것은 넘기지 않는다.
+  press();
+  assert.equal(db.claim("server", later(5) + 1), null);
+  assert.equal(dropUnclaimed(db, later(5) + 1), true);
+  failed();
+  press();
+  db.claim("server");
+  assert.equal(dropUnclaimed(db, later(60)), false);
+  db.enqueue("home", "listen");
+  assert.equal(dropUnclaimed(db, later(1.5)), false);
+  assert.equal(dropUnclaimed(db, later(1.5) + 1), true);
+  db.write("DELETE FROM jobs");
+  for (let n = 11; n < 20; n++) {
+    press();
+    answer({ reply: "길".repeat(1200) });
+  }
+  assert.throws(() => press(), /하루에 20번까지/);
+  assert.deepEqual([left().reply?.state, count("jobs")], ["ready", 0]);
+  t.mock.timers.setTime(korea("23T23:59"));
+  assert.throws(() => press(), /하루에 20번까지/);
+  t.mock.timers.setTime(korea("24T00:00"));
+  press();
+  assert.equal(left().reply?.state, "writing");
+});
+
+test("a draft goes away with its promise and comes back with it", async (t) => {
+  const { db, left, press, answer, count } = await promised(
+    t,
+    wrote("a", "22T10:00", quote),
+    wrote("b", "22T11:00", "25일까지 일정표 보내 드릴게요."),
+  );
+  const move = (id: string, to: string) =>
+    planAction(db, { action: "promise", id, to });
+  const { id } = left();
+  press();
+  answer({ reply: "보내 드립니다." });
+  // 끝냈거나 할 일로 옮긴 것에는 쓰지 않고, 되살리면 쓴 글이 그대로 있다.
+  for (const to of ["remove", "task"]) {
+    move(id, to);
+    db.write("DELETE FROM tasks");
+    assert.throws(() => press(id), /찾지 못했어요/);
+    move(id, "restore");
+    assert.equal(left().reply?.text, "보내 드립니다.");
+  }
+  // 넘기기 전에 약속이 지워지면 모델에 보내지 않고, 쓰는 사이에 지워지면 받은 글을 버린다.
+  const second = left(1).id;
+  press(second);
+  db.write("DELETE FROM promises WHERE id=?", second);
+  assert.equal(db.claim("server"), null);
+  assert.equal(count("jobs"), 0);
+  press();
+  const job = db.claim("server")!;
+  db.write("DELETE FROM promises");
+  db.finish(job.id, job.lease, JSON.stringify({ reply: "늦은 글" }));
+  assert.deepEqual([count("promise_replies"), count("jobs")], [0, 0]);
+  // 회의에서 나온 일에는 답장할 메일이 없다.
+  db.write(
+    "INSERT INTO rooms(id,title,kind,created,status) VALUES('m','회의','meet',0,'ready')",
+  );
+  db.write(
+    "INSERT INTO promises(id,room,text,who,title,at,due) VALUES('p','m','자료 보내기','','회의',?,'')",
+    Date.now(),
+  );
+  assert.deepEqual([left().id, left().reply], ["p", undefined]);
+  assert.throws(() => press(), /찾지 못했어요/);
 });
 
 test("one that was only counted still comes up after the server was off for long", async (t) => {

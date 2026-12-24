@@ -3,6 +3,7 @@ import { findSensitiveText } from "@rakazo/core";
 import { Problem, restricted } from "./domain";
 import { dueDate } from "./due-date";
 import { today } from "./frequency";
+import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 import { type Unanswered, waited } from "./unanswered";
 
@@ -25,6 +26,8 @@ export const promiseSchema = [
   "CREATE TABLE IF NOT EXISTS promises(id TEXT PRIMARY KEY,room TEXT REFERENCES rooms(id) ON DELETE CASCADE,mail TEXT,thread TEXT,text TEXT NOT NULL,who TEXT NOT NULL,title TEXT NOT NULL,at INTEGER NOT NULL,due TEXT NOT NULL,told INTEGER)",
   // 사용자가 목록에서 뺀 때. 할 일로 옮겼으면 task가 그 할 일이다. 약속이 지워지면 함께 지워진다.
   "CREATE TABLE IF NOT EXISTS promise_removed(promise TEXT PRIMARY KEY REFERENCES promises(id) ON DELETE CASCADE,at INTEGER NOT NULL,task TEXT)",
+  // 답장 초안. job이 있으면 쓰는 중이고, job도 text도 없으면 쓰지 못한 것이다. at은 부탁한 때다. 약속이 지워지면 함께 지워진다.
+  "CREATE TABLE IF NOT EXISTS promise_replies(promise TEXT PRIMARY KEY REFERENCES promises(id) ON DELETE CASCADE,job TEXT REFERENCES jobs(id) ON DELETE SET NULL,text TEXT,at INTEGER NOT NULL)",
 ];
 type Kept = {
   room?: string;
@@ -41,6 +44,9 @@ type Promised = Kept & {
   uploaded: number;
   told: number | null;
   removed: number | null;
+  job: string | null;
+  reply: string | null;
+  drafted: number | null;
 };
 type Day = ReturnType<typeof today>;
 
@@ -138,7 +144,7 @@ function notInTasks(db: Store): Promised[] {
     )
     .map((task) => ({ ...task, words: words(task.title) }));
   const rows: Promised[] = db.all(
-    "SELECT p.*,r.kind='upload' uploaded,x.at removed FROM promises p LEFT JOIN rooms r ON r.id=p.room LEFT JOIN promise_removed x ON x.promise=p.id ORDER BY due='',due,p.at",
+    "SELECT p.*,r.kind='upload' uploaded,x.at removed,d.job,d.text reply,d.at drafted FROM promises p LEFT JOIN rooms r ON r.id=p.room LEFT JOIN promise_removed x ON x.promise=p.id LEFT JOIN promise_replies d ON d.promise=p.id ORDER BY due='',due,p.at",
   );
   return rows.filter((row) => {
     const { text, who, at } = row;
@@ -171,6 +177,7 @@ export const dated = (at: number, timeZone: string) =>
     month: "long",
     day: "numeric",
   });
+const oneLine = (title: string) => title.replace(/\s+/g, " ").trim();
 /** 약속 하나를 보이는 글. 기한이 없으면 limit는 빈 글이다. */
 function describe(
   { room, uploaded, text, who, title, at, due }: Promised,
@@ -182,7 +189,7 @@ function describe(
     ? `${dated(at, zone)}${uploaded ? "에 올린" : ""} 회의에서 나온 할 일 · 담당 ${who || "미정"}`
     : `${who} · ${dated(at, zone)}에 보냄`;
   const limit = due === date ? "오늘" : due && dated(Date.parse(due), "UTC");
-  const name = title.replace(/\s+/g, " ").trim().slice(0, 80) || "제목 없음";
+  const name = oneLine(title).slice(0, 80) || "제목 없음";
   return {
     text: `“${said}”`,
     source: `${name} · ${source}`,
@@ -193,6 +200,17 @@ export function promiseLine(promise: Promised, day: Day) {
   const { text, source, limit } = describe(promise, day);
   return [text, source, limit].filter(Boolean).join(" · ");
 }
+/** 메일로 한 약속의 답장 초안. 받는 이가 여럿이거나 주소가 잘려 저장됐으면 to는 빈 글이다. */
+function draft({ who, title, job, reply, drafted }: Promised) {
+  const subject = oneLine(title);
+  return {
+    state: job ? "writing" : reply ? "ready" : drafted ? "failed" : "none",
+    to: who.includes(" ") || who.length >= 95 ? "" : who,
+    subject: !subject || /^re:/i.test(subject) ? subject : "Re: " + subject,
+    text: reply ?? "",
+    at: drafted ?? 0,
+  };
+}
 /** 오늘 화면에 보일 목록. 글은 여기서 모두 만든다. 뺀 것은 실수로 눌렀을 때 되살리도록 마지막 다섯 개만 준다. */
 export function promiseList(db: Store, now: number) {
   const day = today(db, now);
@@ -201,7 +219,8 @@ export function promiseList(db: Store, now: number) {
     const { text, source, limit } = describe(promise, day);
     const late = promise.due < date ? " (지났어요)" : "";
     const detail = limit ? `${limit}${late}\n${source}` : source;
-    return { id: promise.id, text, detail };
+    const reply = promise.room ? undefined : draft(promise);
+    return { id: promise.id, text, detail, reply };
   };
   const all = notInTasks(db);
   const left = all.filter((promise) => !promise.removed);
@@ -222,10 +241,51 @@ export function promiseList(db: Store, now: number) {
       .map(item),
   };
 }
-/** 목록에서 빼거나(remove), 할 일로 옮기거나(task), 뺀 것을 되살린다(restore). */
+/** 답장 초안의 상한. 하루에 맡기는 횟수와, 받아들이는 글의 길이다. */
+const repliesPerDay = 20;
+const longestReply = 1200;
+/** 답장 초안을 맡긴다. 이미 쓰는 중이면 그대로 둔다. */
+function askReply(db: Store, { id, job }: Promised, now: number) {
+  if (job) return;
+  const { date } = today(db, now);
+  const [day, count] = setting(db, "repliesAsked").split(" ");
+  const asked = day === date ? Number(count) : 0;
+  if (asked >= repliesPerDay)
+    throw new Problem(
+      `답장 초안은 하루에 ${repliesPerDay}번까지 쓸 수 있어요. 내일 다시 눌러 주세요.`,
+    );
+  storeSetting(db, "repliesAsked", `${date} ${asked + 1}`);
+  db.write(
+    "INSERT OR REPLACE INTO promise_replies VALUES(?,?,NULL,?)",
+    ...[id, db.enqueue("home", "reply"), now],
+  );
+}
+/** 답장 초안을 쓸 모델에 보낼 글. 여기 있는 넷만 간다. 그사이 약속이 지워졌으면 없다. */
+export function replyRequest(db: Store, job: string) {
+  const promise = db.one(
+    "SELECT p.* FROM promise_replies d JOIN promises p ON p.id=d.promise WHERE d.job=?",
+    job,
+  );
+  if (!promise) return;
+  const { text, title, at, due } = promise;
+  const sent = today(db, at).date;
+  return JSON.stringify({ promise: text, subject: title, sent, due });
+}
+/** 모델이 쓴 초안을 적는다. 비었거나 너무 길면 적지 않아, 쓰지 못한 것이 된다. */
+export function saveReply(db: Store, job: string, answer: string) {
+  let reply;
+  try {
+    reply = JSON.parse(answer).reply.trim();
+  } catch {}
+  if (!reply || reply.length > longestReply) return;
+  db.write("UPDATE promise_replies SET text=? WHERE job=?", reply, job);
+}
+/** 목록에서 빼거나(remove), 할 일로 옮기거나(task), 뺀 것을 되살리거나(restore), 답장 초안을 맡긴다(reply). */
 export function movePromise(db: Store, id: unknown, to: unknown, now: number) {
   const promise = notInTasks(db).find((row) => row.id === id);
-  if (!promise || !["remove", "task", "restore"].includes(to as string))
+  const moves = ["remove", "task", "restore"];
+  if (promise && !promise.room && !promise.removed) moves.push("reply");
+  if (!promise || !moves.includes(to as string))
     throw new Problem(
       "하겠다고 한 일을 찾지 못했어요. 목록을 다시 열어 주세요.",
     );
@@ -233,6 +293,7 @@ export function movePromise(db: Store, id: unknown, to: unknown, now: number) {
     db.write("DELETE FROM promise_removed WHERE promise=?", promise.id);
     return;
   }
+  if (to === "reply") return askReply(db, promise, now);
   const task =
     to === "task" ? db.addTask(taskTitle(promise), promise.due) : null;
   db.write(
