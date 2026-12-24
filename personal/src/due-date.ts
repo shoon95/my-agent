@@ -12,17 +12,22 @@ const near: Record<string, number> = {
 /** 그날이 기한임을 뜻하는 말. 사이에 시각이 있어도 된다. */
 const limit = String.raw`(?:\s*(?:오전|오후|저녁|밤|\d{1,2}시(?:\s*(?:반|\d{1,2}분))?))*\s*(?:전\s?)?(?:까지|중으로|중에|안으로|안에|내로)`;
 const weekday = String.raw`(?:\s*\(?[${names}](?:요일|\)))?`;
-const dates = new RegExp(
-  String.raw`(?<!(?:지난|저번|매)\s*주?\s*|\d)(?:` +
-    [
-      `(?<near>${Object.keys(near).join("|")})`,
-      String.raw`(?:(?<week>이번\s*주|금주|다음\s*주|차주)\s*)?(?<name>[${names}])요일`,
-      String.raw`(?:(?<year>\d{4}년|\d\d년|내년|작년)\s*)?(?<month>\d{1,2})월\s*(?<date>\d{1,2})일${weekday}`,
-      // "3일 정도"나 "1/2"와 헷갈리지 않게 뒤에 오는 말을 본다.
-      String.raw`(?:(?:(?<year>\d{4})\/)?(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일)(?=\s*(?:에|\(|오전|오후|전?\s?까지))${weekday}`,
-    ].join("|") +
-    `)(?<limit>${limit})?`,
-  "g",
+const dates = (after: string) =>
+  new RegExp(
+    String.raw`(?<!(?:지난|저번|매)\s*주?\s*|\d)(?:` +
+      [
+        `(?<near>${Object.keys(near).join("|")})`,
+        String.raw`(?:(?<week>이번\s*주|금주|다음\s*주|차주)\s*)?(?<name>[${names}])요일`,
+        String.raw`(?:(?<year>\d{4}년|\d\d년|내년|작년)\s*)?(?<month>\d{1,2})월\s*(?<date>\d{1,2})일${weekday}`,
+        String.raw`(?:(?:(?<year>내년|작년)\s*|(?<year>\d{4})\/)?(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일)${after}${weekday}`,
+      ].join("|") +
+      `)(?<limit>${limit})?`,
+    "g",
+  );
+// "3일 정도"나 "1/2"와 헷갈리지 않게 뒤에 오는 말을 본다. 기한만 적는 칸에서는 날짜만 적기도 한다.
+const spoken = dates(String.raw`(?=\s*(?:에|\(|오전|오후|전?\s?까지))`);
+const listed = dates(
+  String.raw`(?!\d|\s*(?:정도|쯤|간|동안|이내|안|내|만|후|뒤|차))`,
 );
 /** 글에 적힌 해. 적지 않았으면 없다. */
 const named = (year: string | undefined, now: number) =>
@@ -33,6 +38,7 @@ const named = (year: string | undefined, now: number) =>
 /**
  * 글에 적힌 기한. 글을 쓴 날(from)에서 센다. 하루로 정할 수 없으면 빈 글이다.
  * relative가 false이면 쓴 날을 몰라도 되는 "12월 18일"만 읽는다. field는 기한만 적는 칸이다.
+ * 몇 년인지 모르는 "내년"이 있어도 읽지 않는다.
  */
 export function dueDate(
   text: string,
@@ -41,11 +47,10 @@ export function dueDate(
 ) {
   const start = Date.parse(from);
   const now = new Date(start);
-  // 칸에는 "12/24"처럼 날짜만 적기도 한다.
-  const source = field ? text + "까지" : text;
-  const found = [...source.matchAll(dates)].flatMap(({ groups = {} }) => {
-    if (!relative && (!groups.month || /^[내작]년/.test(groups.year ?? "")))
-      return [];
+  if (!relative && /[내작]년|올해/.test(text)) return "";
+  const written = text.matchAll(field ? listed : spoken);
+  const found = [...written].flatMap(({ groups = {} }) => {
+    if (!relative && !groups.month) return [];
     // 문장에서는 "오늘 말씀하신 자료"처럼 지난 일을 말할 때가 많다.
     if (near[groups.near] === 0 && !groups.limit && !field) return [];
     let at: number;

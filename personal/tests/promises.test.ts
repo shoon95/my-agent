@@ -60,6 +60,8 @@ test("a date is read only when the sentence names one day", () => {
     ["2027년 12월 24일까지", "2027-12-24", "2027-12-24"],
     ["27년 12월 24일까지", "2027-12-24", "2027-12-24"],
     ["내년 12월 24일까지", "2027-12-24"],
+    ["내년 12/24까지", "2027-12-24"],
+    ["내년 사업 계획은 12월 24일까지", "12-24"],
     ["2027/12/24까지", "2027-12-24", "2027-12-24"],
   ];
   for (const none of [
@@ -77,7 +79,7 @@ test("a date is read only when the sentence names one day", () => {
     "12월 40일까지",
     "3일 정도 걸릴 것 같아요",
     "3일 안에 보낼게요",
-    "1/2 정도 끝냈어요",
+    "1/3은 끝냈어요",
   ])
     cases.push([none, ""]);
   const full = (due = "") => (due.length === 5 ? "2026-" + due : due);
@@ -99,6 +101,12 @@ test("a date is read only when the sentence names one day", () => {
     ["12월 24일까지", "2026-12-24", "2026-12-24"],
     // 올린 녹화는 언제 한 회의인지 몰라 "내년"이 몇 년인지도 모른다.
     ["내년 1월 5일", "2027-01-05", ""],
+    // 하루로 정하지 않은 칸이다. "까지"가 붙은 날이 있으면 그날이다.
+    ["12월 24일 또는 12월 25일", "", ""],
+    ["24일이나 25일", "", ""],
+    ["12/24 또는 12/25까지", "2026-12-25", "2026-12-25"],
+    ["3일 이내", "", ""],
+    ["1/23 정도", "", ""],
     ["미정", "", ""],
   ]) {
     assert.equal(dueDate(limit, "2026-12-17", { field: true }), due, limit);
@@ -358,6 +366,12 @@ test("disconnecting mail erases its promises, and time erases the rest", async (
   assert.deepEqual([cards().length, count()], [0, 1]);
   assert.equal(state.asks.at(-1)?.after, korea("22T10:00"));
   const [day, due] = [86_400_000, Date.parse("2027-02-01")];
+  // 읽은 메일의 번호도 30일이 지나면 지운다. 어디까지 읽었는지는 남긴다.
+  const last = korea("22T10:00");
+  pruneTransient(db, last + 30 * day);
+  assert.deepEqual(sentRead(db), { at: last, ids: ["<a@x>"] });
+  pruneTransient(db, last + 30 * day + 1);
+  assert.deepEqual(sentRead(db), { at: last, ids: [] });
   pruneTransient(db, due + 30 * day);
   assert.equal(count(), 1);
   pruneTransient(db, due + 31 * day);

@@ -22,6 +22,10 @@ export function pruneTransient(db: Store, now: number) {
     now - 30 * day,
   );
   db.write(
+    "UPDATE settings SET v=json_set(v,'$.ids',json('[]')) WHERE k='sentRead' AND json_extract(v,'$.at')<?",
+    now - 30 * day,
+  );
+  db.write(
     "DELETE FROM promises WHERE max(at,coalesce(told,0),coalesce(unixepoch(nullif(due,''))*1000,0))<?",
     now - 30 * day,
   );
