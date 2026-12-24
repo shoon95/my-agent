@@ -12,6 +12,7 @@ export {
   catalogItemKey,
   catalogItemRemovals,
   catalogWithOrganizationConnections,
+  connectionRemoval,
   isCatalogItemConnected,
   nextCatalogAccountLabel,
 } from "./connection-catalog.js";

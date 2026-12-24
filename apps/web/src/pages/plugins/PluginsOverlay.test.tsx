@@ -316,11 +316,15 @@ it("keeps complete Unicode initials in the connected-app marks", async () => {
 });
 
 it.each([
-  ["Uninstall", ["signed-out", "live"]],
-  ["Remove", ["live"]],
+  [
+    "Uninstall",
+    [{ connectionId: "signed-out", createdAt: "2026-12-24" }, { connectionId: "live" }],
+  ],
+  ["Remove", [{ connectionId: "live" }]],
 ])("%s disconnects %j when another account is signed out", async (action, disconnected) => {
   const app = { connectorId: "fixture", slug: "mail", name: "Mail", logo: null, noAuth: false };
-  const account = { connectorId: "fixture", provider: "mail", capabilities: [] };
+  const createdAt = "2026-12-24";
+  const account = { connectorId: "fixture", provider: "mail", capabilities: [], createdAt };
   api.connections.catalog.mockResolvedValue([{ ...app, connected: true }]);
   api.connections.list.mockResolvedValue([
     { ...account, id: "live", displayName: "Mail", status: "connected" },
@@ -342,9 +346,7 @@ it.each([
   await press('[data-testid="connected-apps"]', "Mail");
   await press('[data-testid="connection-detail"]', action);
   await act(flush);
-  expect(api.connections.revoke.mock.calls.map(([input]) => input.connectionId)).toEqual(
-    disconnected,
-  );
+  expect(api.connections.revoke.mock.calls.map(([input]) => input)).toEqual(disconnected);
 });
 
 it("opens both Unicode fallback screenshot targets through browse and manage", async () => {

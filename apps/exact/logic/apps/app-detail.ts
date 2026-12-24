@@ -1,6 +1,6 @@
-import { catalogItemAccounts, catalogItemKey, catalogItemRemovals } from "@rakazo/core/app-catalog";
+import { catalogItemAccounts, catalogItemKey } from "@rakazo/core/app-catalog";
 import type { Result, Sources } from "../../app.contract.d.ts";
-import { readCatalog } from "./apps.ts";
+import { readCatalog, removals } from "./apps.ts";
 
 const NO_DETAIL: Result<"appDetail"> = {
   loaded: false,
@@ -36,7 +36,7 @@ export const appDetailSources: Pick<Sources, "appDetail"> = {
         manageable: row.manageable !== false,
         reconnect: Boolean(row.organization) && row.status !== "connected",
       })),
-      removals: catalogItemRemovals(connections, item).map(({ id }) => id),
+      removals: removals(connections, item),
     };
   },
 };

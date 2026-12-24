@@ -70,6 +70,14 @@ export function catalogItemRemovals(connections: readonly Connection[], item: Ca
   ];
 }
 
+/** Disconnects `row`. A signed-out one goes only if nobody has signed in to it again since. */
+export function connectionRemoval(row: Connection) {
+  return {
+    connectionId: row.id,
+    ...(row.status === "error" && { createdAt: row.createdAt }),
+  };
+}
+
 /** A saved shared account still needs management when its provider's catalog is unavailable. */
 export function catalogWithOrganizationConnections(
   catalog: ConnectionCatalogItem[],

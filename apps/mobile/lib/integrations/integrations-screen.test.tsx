@@ -1615,10 +1615,11 @@ it("does not tell onboarding about an app once the screen is left", async () => 
   expect(state.rpc).not.toHaveBeenCalledWith("onboarding/appConnected", expect.anything());
 });
 
+const signedOut = { connectionId: "signed-out", createdAt: account.createdAt };
 it.each([
-  ["Uninstall", [account], ["signed-out", "account-a"]],
-  ["Uninstall", [], ["signed-out"]],
-  ["Remove", [account], ["account-a"]],
+  ["Uninstall", [account], [signedOut, { connectionId: "account-a" }]],
+  ["Uninstall", [], [signedOut]],
+  ["Remove", [account], [{ connectionId: "account-a" }]],
 ])("%s beside a signed-out account and %j disconnects %j", async (action, live, disconnected) => {
   cached([item], [...live, { ...account, id: "signed-out", status: "error" }]);
   await render();
@@ -1628,7 +1629,7 @@ it.each([
   expect(
     state.rpc.mock.calls
       .filter(([proc]) => proc === "connections/revoke")
-      .map(([, input]) => input.connectionId),
+      .map(([, input]) => input),
   ).toEqual(disconnected);
 });
 

@@ -7,6 +7,7 @@ import {
   catalogItemKey,
   catalogItemRemovals,
   connectCatalogItem,
+  connectionRemoval,
   errorCode,
 } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
@@ -191,7 +192,7 @@ export function useConnectionActions({
     save: async (item: ConnectionCatalogItem, send) => {
       const focused = captureFocus();
       for (const row of catalogItemRemovals(connections, item)) {
-        await send("connections/revoke", { connectionId: row.id });
+        await send("connections/revoke", connectionRemoval(row));
         await updateAccount({ ...row, status: "revoked" });
       }
       return focused;

@@ -840,8 +840,17 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     await rpc(app, cookie, "connections/revoke", { connectionId: other.connectionId });
     expect(removed.mock.calls.map(([ref]) => ref)).not.toContain(cleanup.ref);
     expect(await status()).toBe("error");
-    await rpc(app, cookie, "connections/revoke", { connectionId });
-    expect(removed.mock.calls.map(([ref]) => ref)).toContain(cleanup.ref);
+    const listed = async () => {
+      const rows = await rpc<{ id: string; createdAt: string }[]>(app, cookie, "connections/list");
+      return rows.find(({ id }) => id === connectionId)!;
+    };
+    // A page that listed the signed-out account does not disconnect a sign-in made since.
+    const { createdAt } = await listed();
+    await linkGmail(cookie, "Gmail");
+    await rpc(app, cookie, "connections/revoke", { connectionId, createdAt });
+    expect(await status()).toBe("connected");
+    const again = { connectionId, createdAt: (await listed()).createdAt };
+    await rpc(app, cookie, "connections/revoke", again);
     expect(await status()).toBe("revoked");
   });
 

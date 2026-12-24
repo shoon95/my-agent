@@ -8,6 +8,7 @@ import {
   catalogItemRemovals,
   catalogWithOrganizationConnections,
   connectedAppMarks,
+  connectionRemoval,
   isCatalogItemConnected,
   matchFeaturedConnectorId,
   nextCatalogAccountLabel,
@@ -23,6 +24,15 @@ import { initial } from "../common/initial.ts";
 type Apps = Result<"apps">;
 
 export type Catalog = { catalog: ConnectionCatalogItem[]; connections: Connection[] };
+
+/** What `disconnectApp` takes to remove a whole app: an id, and when a signed-out one signed in. */
+export function removals(connections: Connection[], item: ConnectionCatalogItem): string[] {
+  return catalogItemRemovals(connections, item)
+    .map(connectionRemoval)
+    .map(({ connectionId, createdAt }) =>
+      createdAt ? `${connectionId} ${createdAt}` : connectionId,
+    );
+}
 
 export async function readCatalog(store: Store, spaceId: string): Promise<Catalog> {
   const scope = { space: spaceId };
@@ -52,7 +62,7 @@ function shown(spaceId: string, { catalog, connections }: Catalog, organization:
     connected: isCatalogItemConnected(connections, item),
     chatApp: item.chatApp === true,
     shared: catalogItemAccounts(connections, item).some((row) => row.organization),
-    connectionIds: catalogItemRemovals(connections, item).map(({ id }) => id),
+    connectionIds: removals(connections, item),
   }));
   const byKey = new Map(rows.map((row) => [row.key, row]));
   const featured = tiles.flatMap(({ id, item, label }) => {
@@ -166,8 +176,10 @@ export const appsSources: Pick<
 
   disconnectApp: ([spaceId, connectionIds], store) =>
     reply(async () => {
-      for (const connectionId of connectionIds)
-        await rpc(store, "connections/revoke", { connectionId }, { space: spaceId });
+      for (const removal of connectionIds) {
+        const [connectionId = "", createdAt] = removal.split(" ");
+        await rpc(store, "connections/revoke", { connectionId, createdAt }, { space: spaceId });
+      }
     }),
 
   renameConnection: ([spaceId, connectionId, label], store) =>
