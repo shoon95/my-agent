@@ -2,6 +2,7 @@
 
 import base64
 import contextlib
+import hashlib
 import imaplib
 import io
 import json
@@ -345,6 +346,177 @@ class Attachments(unittest.TestCase):
         server.login, server.mails[900]["structure"] = b"OK", b"BAD"
         with self.assertRaises(error):
             self.open(server, row)
+
+
+def written(to, number, *refs, more="", me="Example@naver.com"):
+    """내가 보낸 메일의 머리말. number와 refs는 메일의 고유 번호다."""
+    lines = [f"From: 나 <{me}>", f"To: {to}", f"Message-ID: <{number}@x>", more]
+    if refs:
+        # 긴 목록은 줄을 접어 보낸다.
+        folded = "\r\n ".join(f"<{ref}@x>" for ref in refs)
+        lines += [f"In-Reply-To: <{refs[-1]}@x>", f"References: {folded}"]
+    return "".join(line + "\r\n" for line in lines if line).encode()
+
+
+def answered(number, *refs, by="kim@example.com", more=""):
+    return written("example@naver.com", number, *refs, me=by, more=more)
+
+
+class Unanswered(unittest.TestCase):
+    """12월 22일 0시 전에 보낸 것 가운데 답을 보지 못한 메일을 찾는다."""
+
+    ASK = {"since": 1_797_001_200_000, "until": 1_797_865_200_000, "done": []}
+    SENT = b'(\\HasNoChildren \\Sent) "/" "&vPSwuNO4ycDVaA-"'
+
+    def serve(self, sent, inbox=()):
+        """sent와 inbox는 (날, 제목, 머리말)이고, 번호는 1부터다."""
+        plain = part(b"text/plain", b"8bit", b"hi")
+
+        def folder(rows):
+            dates = [b"%02d-Dec-2026 10:00:00 +0900" % at for at, *_ in rows]
+            mails = [message(x[1], plain, d, x[2]) for x, d in zip(rows, dates)]
+            return dict(enumerate(mails, 1))
+
+        server = Server(folder(inbox))
+        server.sent = folder(sent)
+        server.folders.append(self.SENT)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def fetch(self, server, **more):
+        """(받은 메일의 제목, 보낸 메일)"""
+        rows = Attachments.fetch(self, server, **{"sent": self.ASK, **more})
+        sent = [row for row in rows if "to" in row]
+        return [row["title"] for row in rows if "to" not in row], sent
+
+    def titles(self, server, **more):
+        return [row["title"] for row in self.fetch(server, **more)[1]]
+
+    def test_only_mail_to_a_few_people_within_the_days_is_listed(self):
+        kim, many = "김 <Kim@example.com>", ", ".join(f"p{n}@x.test" for n in range(4))
+        rows = [
+            (10, "너무 오래됨", written(kim, "old")),
+            (15, "견적 문의", written(kim, "a")),
+            (16, "셋에게", written(f"{kim}, lee@x.test", "b", more="Cc: park@x.test")),
+            (17, "나에게", written("example@naver.com", "c")),
+            (17, "다른 주소의 나에게", written("Me@x.test", "d", me="me@x.test")),
+            (17, "넷에게", written(many, "e")),
+            (17, "넷에게 참조", written(kim, "f", more="Cc: " + many[:-12])),
+            (17, "자동 발송", written(kim, "g", more="Auto-Submitted: auto-replied")),
+            (17, "사람이 보냄", written(kim, "h", more="Auto-Submitted: no")),
+            (17, "답을 받지 않는 곳", written("Do-Not-Reply@x.test", "i")),
+            (17, "답을 받지 않는 곳", written("shop.noreply@x.test", "j")),
+            (17, "번호가 없음", b"To: kim@example.com\r\n"),
+            (17, "이미 살핌", written(kim, "k")),
+            (22, "아직 이름", written(kim, "l")),
+        ]
+        server = self.serve(rows)
+        done = [hashlib.sha256(b"<k@x>").hexdigest()]
+        inbox_titles, sent = self.fetch(server, sent={**self.ASK, "done": done})
+        self.assertEqual(inbox_titles, [])
+        self.assertEqual(
+            [row["title"] for row in sent], ["견적 문의", "셋에게", "사람이 보냄"]
+        )
+        self.assertEqual(
+            sent[0],
+            {
+                "id": hashlib.sha256(b"<a@x>").hexdigest(),
+                "to": "kim@example.com",
+                "title": "견적 문의",
+                "excerpt": "확인 부탁드립니다.",
+                "at": 1_797_296_400_000,
+            },
+        )
+        # 읽음 표시를 바꾸는 명령은 쓰지 않고, 고른 메일의 본문만 받는다.
+        commands = b"\n".join(server.commands)
+        self.assertNotRegex(commands, rb"BODY\[|SELECT|STORE")
+        self.assertEqual(re.findall(rb"FETCH (\S+) \(BODY", commands)[-1:], [b"9"])
+        self.assertEqual(commands.count(b"<0.16384>"), 3)
+        # 묻지 않은 확인은 보낸 편지함을 열지 않는다.
+        server.commands.clear()
+        self.assertEqual(self.titles(server, sent=None), [])
+        self.assertNotIn(b"LIST", b"\n".join(server.commands))
+
+    def test_an_answer_is_found_by_its_links_and_my_own_mail_is_not_one(self):
+        kim = "kim@example.com"
+        away = "Auto-Submitted: auto-replied"
+        sent = [(15, "문의", written(kim, "s", "first"))]
+        cases = {
+            "답장": (16, answered("r", "s")),
+            "사이에 낀 메일에 단 답": (16, answered("r", "s", "between")),
+            "같은 대화에 나중에 온 메일": (16, answered("r", "first")),
+            "내가 답한 그 메일": (14, answered("first")),
+            "내 메일보다 먼저 온 메일": (14, answered("r", "first")),
+            "제목만 같은 메일": (16, answered("r", "other")),
+            "부재중 자동 답장": (16, answered("r", "s", more=away)),
+            "내가 나에게도 보낸 것": (16, answered("r", "s", by="example@naver.com")),
+        }
+        for n, (label, (at, head)) in enumerate(cases.items()):
+            with self.subTest(label):
+                server = self.serve(sent, [(at, "Re: 문의", head)])
+                self.assertEqual(self.titles(server), ["문의"] * (n > 2))
+
+    def test_writing_again_starts_the_count_over(self):
+        kim = "kim@example.com"
+        first = (15, "문의", written(kim, "s", "first"))
+        for refs in (("first", "s"), ("first",)):
+            again = written(kim, "t", *refs)
+            recent = self.serve([first, (22, "다시 문의", again)])
+            self.assertEqual(self.titles(recent), [])
+            server = self.serve([first, (17, "다시 문의", again)])
+            self.assertEqual(self.titles(server), ["다시 문의"])
+            # 앞서 보낸 메일에 단 답도, 다시 쓴 뒤에 왔으면 답이다.
+            late = self.serve(
+                [first, (17, "다시 문의", again)], [(18, "Re", answered("r", "s"))]
+            )
+            self.assertEqual(self.titles(late), ["다시 문의"] * (len(refs) < 2))
+
+    def test_the_oldest_ten_come_first(self):
+        kim = "kim@example.com"
+        rows = [(20 - n // 3, f"{n}", written(kim, n)) for n in range(15)]
+        oldest = "12 13 14 9 10 11 6 7 8 3".split()
+        self.assertEqual(self.titles(self.serve(rows)), oldest)
+
+    def test_the_folder_is_found_by_its_mark_and_opened_by_its_own_name(self):
+        rows = [(15, "문의", written("kim@example.com", "s"))]
+        server = self.serve(rows)
+        for folder in (
+            rb'(\sent) NIL Sent',
+            rb'(\HasChildren \Sent) "/" "\"a\" \\ b"',
+            b'(\\Sent) "/" {4}\r\nSent',
+        ):
+            server.folders[1:] = [b'(\\Drafts) "/" "Sent Messages"', folder]
+            with self.subTest(folder):
+                self.assertEqual(self.titles(server), ["문의"])
+        # 이름이 그럴듯해도 표시가 없으면 열지 않는다.
+        server.folders[1:] = [b'(\\HasNoChildren) "/" "Sent"']
+        server.commands.clear()
+        self.assertEqual(self.titles(server), [])
+        self.assertNotRegex(b"\n".join(server.commands), rb'EXAMINE "|SINCE')
+
+    def test_trouble_here_never_costs_the_received_mail(self):
+        rows = [(15, "하나", written("kim@example.com", "s"))]
+        rows += [(16, "둘", written("kim@example.com", "t"))]
+        server = self.serve(rows, [(16, "받은 메일", answered("r", "x"))])
+        self.assertEqual(self.fetch(server)[0], ["받은 메일"])
+        with patch.object(inbox, "SENT_UNTIL", 0):
+            self.assertEqual(self.fetch(server), (["받은 메일"], []))
+        fetch = b"UID FETCH %s (INTERNALDATE BODY."
+        wire = [b"LIST", b"UID SEARCH SINCE", fetch % b"1", b'EXAMINE "', fetch % b"1,2"]
+        for start in [*wire, b"UID FETCH 2 (BODY"]:
+            for status in (b"NO", b"BAD", b"", b"STALL"):
+                with self.subTest(start + b" " + status):
+                    server.broken = {start: status}
+                    started = time.monotonic()
+                    with patch.object(inbox, "SENT_UNTIL", 1):
+                        received, sent = self.fetch(server)
+                    self.assertLess(time.monotonic() - started, 3)
+                    self.assertEqual(signal.getitimer(signal.ITIMER_REAL)[0], 0)
+                    self.assertEqual(received, ["받은 메일"])
+                    # 답이 왔는지 끝까지 본 뒤에 끊기면 그때까지 읽은 것은 남는다.
+                    found = ["하나"] if start.startswith(b"UID FETCH 2") else []
+                    self.assertEqual([row["title"] for row in sent], found)
 
 
 class ChatWithFile(unittest.TestCase):

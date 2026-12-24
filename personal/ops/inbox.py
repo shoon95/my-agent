@@ -2,7 +2,9 @@
 
 import base64
 import contextlib
+import email
 import email.policy
+import hashlib
 import imaplib
 import json
 import quopri
@@ -14,7 +16,13 @@ import time
 import unicodedata
 from email.header import decode_header
 from email.parser import BytesParser
-from email.utils import decode_params, parseaddr, parsedate_to_datetime, unquote
+from email.utils import (
+    decode_params,
+    getaddresses,
+    parseaddr,
+    parsedate_to_datetime,
+    unquote,
+)
 from itertools import takewhile
 
 # 이름의 끝으로 여는 방법을 정한다. 여기에 없는 형식은 받지 않는다.
@@ -39,6 +47,13 @@ STRUCTURE, NAME, DEPTH = 200_000, 2_000, 40
 # 켜고 이만큼 지나면 첨부 목록을 그만 받는다. 앱은 38초에 이 프로그램을 끝낸다.
 LIST_UNTIL = 20
 LISTED = "(INTERNALDATE BODYSTRUCTURE)"
+# 보낸 메일은 이때까지만 살핀다. 답이 왔는지 끝까지 보지 못했으면 아무것도 주지 않는다.
+SENT_UNTIL = 30
+LINKS = "(INTERNALDATE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID IN-REPLY-TO REFERENCES"
+LINKS += " FROM TO CC AUTO-SUBMITTED)])"
+# 받는 사람이 이보다 많은 메일은 답을 기다리는 것으로 보지 않는다. 한 번에 주는 메일은 열 통이다.
+PEOPLE, MAX_SENT = 3, 10
+NO_REPLY = re.compile(r"(?:^|[-_.+])(?:no|do[-_.]?not)[-_.]?reply")
 TOKEN = re.compile(
     rb'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|\{(\d+)\}\r\n|([^\s()"{}]+))', re.DOTALL
 )
@@ -110,9 +125,9 @@ def parse(data):
             stack[-1].append(None if atom.upper() == b"NIL" else atom)
 
 
-def items(rows, limit=STRUCTURE):
-    """FETCH 답을 {이름: 값}으로 바꾼다. 지워진 메일이면 비어 있다."""
-    found, data = {}, b""
+def answers(rows, limit=STRUCTURE):
+    """FETCH 답을 하나씩 {이름: 값}으로 바꾼다. 묻지 않은 답도 섞여 있다."""
+    data = b""
     for row in rows:
         ended = not isinstance(row, tuple)
         data += (row or b"") if ended else b"\r\n".join(row)
@@ -120,9 +135,18 @@ def items(rows, limit=STRUCTURE):
             raise ValueError("mail structure")
         if ended and data:
             values = parse(data.partition(b" ")[2])
-            found.update(zip(values[::2], values[1::2]))
+            yield dict(zip(values[::2], values[1::2]))
             data = b""
-    return found
+
+
+def items(rows, limit=STRUCTURE):
+    """메일 하나에 대한 답을 모은다. 지워진 메일이면 비어 있다."""
+    return {name: value for x in answers(rows, limit) for name, value in x.items()}
+
+
+def arrived(found):
+    at = parsedate_to_datetime(found[b"INTERNALDATE"].decode())
+    return int(at.timestamp() * 1000)
 
 
 def decoded(data, charset=None):
@@ -194,36 +218,125 @@ def attachments(structure):
     return found
 
 
-def add_files(box, mails, validity, seconds):
-    """미리보기에 첨부 목록을 붙인다. 여기서 난 오류로는 목록만 잃는다."""
+def within(box, seconds, work):
+    """seconds 안에 work를 돌린다. 여기서 난 오류로는 work가 하던 일만 잃는다."""
 
     def stop(*_):
         raise TimeoutError
 
     signal.signal(signal.SIGALRM, stop)
-    with contextlib.suppress(OSError):
+    with contextlib.suppress(Exception):
         try:
+            # 이미 지났으면 여기서 오류가 난다.
             signal.setitimer(signal.ITIMER_REAL, seconds)
-            for uid, mail in mails:
-                try:
-                    found = items(checked(box.uid("FETCH", uid, LISTED)))
-                    files = [f for f, *_ in attachments(found[b"BODYSTRUCTURE"])]
-                    at = parsedate_to_datetime(found[b"INTERNALDATE"].decode())
-                    # 거절된 답은 남아 있다가 다음 답에 섞인다.
-                    if files and found.get(b"UID") == uid:
-                        when = {"validity": validity, "at": int(at.timestamp() * 1000)}
-                        mail.update(uid=uid.decode(), files=files, **when)
-                except Exception as error:
-                    # 시간이 다 됐거나 답이 끝나지 않은 연결이다.
-                    if box.tagged_commands or isinstance(error, (OSError, box.abort)):
-                        break
-            else:
-                return
+            return work()
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
     # 더 쓸 수 없는 연결이라 닫는다. 끝인사는 답을 기다리지 않고 바로 실패한다.
     with contextlib.suppress(OSError):
         box.shutdown()
+
+
+def add_files(box, mails, validity):
+    """미리보기에 첨부 목록을 붙인다."""
+    for uid, mail in mails:
+        try:
+            found = items(checked(box.uid("FETCH", uid, LISTED)))
+            files = [f for f, *_ in attachments(found[b"BODYSTRUCTURE"])]
+            when = {"validity": validity, "at": arrived(found)}
+            # 거절된 답은 남아 있다가 다음 답에 섞인다.
+            if files and found.get(b"UID") == uid:
+                mail.update(uid=uid.decode(), files=files, **when)
+        except Exception as error:
+            # 시간이 다 됐거나 답이 끝나지 않은 연결이다.
+            if box.tagged_commands or isinstance(error, (OSError, box.abort)):
+                raise
+
+
+def sent_folder(box):
+    """보낸 편지함의 이름을 서버가 쓰는 글자 그대로 준다. 이름으로 짐작하지 않는다."""
+    for row in checked(box.list()):
+        line = b"\r\n".join(row) if isinstance(row, tuple) else row
+        if not line:
+            continue
+        marks, _, name = parse(b"(" + line + b")")
+        if b"\\sent" in (mark.lower() for mark in marks):
+            return b'"' + re.sub(rb'(["\\])', rb"\\\1", name) + b'"'
+
+
+def letter(found):
+    """머리말에서 메일의 번호, 이어진 메일의 번호, 주고받은 사람만 꺼낸다."""
+    # 고른 머리말은 이름이 괄호에서 나뉘어 값이 "]" 뒤에 온다.
+    head = email.message_from_bytes(found[b"]"])
+
+    def values(*names):
+        return ", ".join(str(x) for name in names for x in head.get_all(name, []))
+
+    def people(*names):
+        pairs = getaddresses([values(*names)])
+        return [address.lower() for _, address in pairs if "@" in address]
+
+    number = re.compile(r"<[^<>\s]+>")
+    return {
+        "uid": found[b"UID"],
+        "at": arrived(found),
+        "id": "".join(number.findall(values("Message-ID"))[:1]),
+        "refs": number.findall(values("References", "In-Reply-To")),
+        "by": people("From"),
+        "to": people("To", "Cc"),
+        "auto": values("Auto-Submitted").strip().lower() not in ("", "no"),
+    }
+
+
+def letters(box, since):
+    """연 폴더에 since 뒤로 들어온 메일을 모두 준다."""
+    # 서버는 자기 시간대의 날짜로 찾으므로 하루 넉넉하게 묻는다.
+    day = time.strftime("%d-%b-%Y", time.gmtime(since / 1000 - 86_400))
+    uids = (checked(box.uid("SEARCH", None, "SINCE", day))[0] or b"").split()
+    found = []
+    for n in range(0, len(uids), 200):
+        rows = checked(box.uid("FETCH", b",".join(uids[n : n + 200]), LINKS))
+        found += [letter(row) for row in answers(rows) if b"]" in row]
+    return found
+
+
+def add_sent(box, mails, mine, since, until, done):
+    """내가 보냈고 받은 편지함에서 답을 보지 못한 메일을 오래된 것부터 붙인다.
+
+    같은 대화에 내가 다시 썼으면 나중 것만 본다. done은 다시 주지 않을 메일의 id다.
+    """
+    folder = sent_folder(box)
+    if folder is None:
+        return
+    received = letters(box, since)
+    checked(box.select(folder, readonly=True))
+    sent = sorted(letters(box, since), key=lambda mail: mail["at"])
+    me = {mine.lower(), *(address for mail in sent for address in mail["by"])}
+    others = [x for x in received if not x["auto"] and not me.intersection(x["by"])]
+    # 메일마다, 그 메일에 이어 쓴 것 가운데 가장 늦은 때.
+    latest = {}
+    for mail in sent + others:
+        for ref in mail["refs"]:
+            latest[ref] = max(latest.get(ref, 0), mail["at"])
+    left = MAX_SENT
+    for mail in sent:
+        to = [address for address in mail["to"] if address not in me]
+        key = hashlib.sha256(mail["id"].encode()).hexdigest()
+        if (
+            left
+            and mail["id"]
+            and key not in done
+            and since <= mail["at"] < until
+            and 0 < len(to) <= PEOPLE
+            and not mail["auto"]
+            and not any(NO_REPLY.search(address) for address in to)
+            and mail["id"] not in latest
+            and all(latest[ref] <= mail["at"] for ref in mail["refs"])
+            and (found := peek(box, mail["uid"]))
+        ):
+            text = {"title": found["title"], "excerpt": found["excerpt"]}
+            mails.append({"id": key, "to": to[0][:95], "at": mail["at"], **text})
+            left -= 1
 
 
 def dimensions(data):
@@ -304,6 +417,13 @@ def fetch(config, client=imaplib.IMAP4_SSL):
             box.logout()
 
 
+def peek(box, uid):
+    """메일 앞부분의 미리보기. 그사이 지워졌으면 없다."""
+    for row in checked(box.uid("FETCH", uid, "(BODY.PEEK[]<0.16384>)")):
+        if isinstance(row, tuple) and isinstance(row[1], bytes):
+            return preview(row[1][:16384])
+
+
 def read(box, config, started):
     sign_in(box, config["mail"].split("@")[0], config["password"])
     checked(box.select("INBOX", readonly=True))
@@ -325,14 +445,18 @@ def read(box, config, started):
     for uid in reversed(matches[0].split()[-8:]):
         if not uid.isdigit():
             continue
-        rows = checked(box.uid("FETCH", uid, "(BODY.PEEK[]<0.16384>)"))
-        for row in rows:
-            if isinstance(row, tuple) and isinstance(row[1], bytes):
-                results.append((uid, preview(row[1][:16384])))
-                break
-    left = LIST_UNTIL - (time.monotonic() - started)
-    add_files(box, results, validity, max(left, 0.1))
-    return [mail for _, mail in results]
+        if mail := peek(box, uid):
+            results.append((uid, mail))
+
+    def left(until):
+        return until - (time.monotonic() - started)
+
+    within(box, left(LIST_UNTIL), lambda: add_files(box, results, validity))
+    mails = [mail for _, mail in results]
+    if ask := config.get("sent"):
+        mine = config["mail"]
+        within(box, left(SENT_UNTIL), lambda: add_sent(box, mails, mine, **ask))
+    return mails
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ import {
   startMorning,
 } from "./morning";
 import { setting, storeSetting, wake } from "./settings";
+import { sentAsk, type Unanswered } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
 
 const NEVER_KEPT = new Set(["password", "api_key", "resident_number"]);
@@ -291,12 +292,14 @@ export async function reviewWithMail(
   const recovering = recoverFailed(db, now);
   const scheduled = Number(setting(db, "review")) <= now;
   const morning = calendar && morningDue(db, now);
+  let waiting: Unanswered[] = [];
   if (morning || (scheduled && setting(db, "proactive") !== "off")) {
     const status = mailbox.status();
     if (status.busy) return recovering;
     if (status.connected) {
       // Mailbox records its own errors. A failed refresh must not block other reminders.
-      await mailbox.check().catch(() => {});
+      const sent = morning ? sentAsk(db, now) : undefined;
+      waiting = await mailbox.check({}, sent).catch(() => []);
     }
   }
   if (morning) {
@@ -304,7 +307,7 @@ export async function reviewWithMail(
     const entries = await calendar(morning.at(0), morning.at(24)).finally(() =>
       readingCalendar.delete(db),
     );
-    startMorning(db, morning.date, entries, now);
+    startMorning(db, morning.date, entries, now, waiting);
   }
   const briefed = !!morning || finishMorning(db, now);
   const reviewed = db.review(new Date(now));
@@ -508,7 +511,7 @@ export function saveBrief(
   } catch {}
   const request = JSON.parse(job.request);
   if (request.reason === "morning")
-    return saveMorning(db, request, result?.replyMails, now);
+    return saveMorning(db, request, result, now);
   if (!result || typeof result.note !== "string" || result.note.length > 650) {
     addNote(
       db,
