@@ -510,6 +510,8 @@ test("only verified accounts can open their own assistant, and only the owner ma
   const path = mkdtempSync("/tmp/core-test-");
   const server = createServer((req, res) => {
     if (req.url === "/api/auth/get-session?disableRefresh=true") {
+      const answer = /^login=(\d+)$/.exec(req.headers.cookie ?? "");
+      if (answer) return void res.writeHead(Number(answer[1])).end();
       const id =
         req.headers.cookie === "login=test"
           ? "owner"
@@ -589,7 +591,14 @@ test("only verified accounts can open their own assistant, and only the owner ma
   assert.equal(await visit("/ext/moa/installer", "login=second"), 403);
   assert.equal(await visit(page, "login=test", "https://wrong.example"), 403);
   assert.equal(await visit(page, "login=test"), "/state?room=example");
-  // 본체가 꺼져 있으면 거절하지 않는다. 폰은 403을 받으면 알림 연결을 그만둔다.
+  // 본체가 거절하면 거절하고, 답하지 못하면 거절하지 않는다. 폰은 403을 받으면 알림 연결을 그만둔다.
+  for (const [answer, passed] of [
+    [401, 403],
+    [403, 403],
+    [429, 503],
+    [500, 503],
+  ])
+    assert.equal(await visit(page, "login=" + answer), passed);
   server.closeAllConnections();
   await new Promise((closed) => server.close(closed));
   assert.equal(await visit(page, "login=test"), 503);
@@ -1683,6 +1692,9 @@ test("an absent phone only delays the review and gets one catch-up per missed ch
     /끝난 요청/,
   );
   rest();
+  // 비밀번호가 없는 폰이 먼저 연결돼도, 맡은 폰이 돌아왔을 때 다시 확인한다.
+  assert.equal(await mailbox.phoneConnected(() => {}, false), false);
+  assert.equal(asked.length, 1);
   const again = reconnect();
   assert.equal(asked.length, 2);
   mailbox.lend({ request: asked[1], password: phonePassword });

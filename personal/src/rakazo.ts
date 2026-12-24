@@ -29,6 +29,7 @@ async function coreAccount(headers: Record<string, string>, port: number) {
       signal: AbortSignal.timeout(5000),
     },
   );
+  if (r.status === 401 || r.status === 403) return null;
   if (!r.ok) throw Error("Account check failed");
   return (await r.json()) as {
     user?: { id?: string; email?: string };

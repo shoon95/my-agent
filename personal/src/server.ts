@@ -631,7 +631,10 @@ function workspace(data: string, account: string, primary: boolean) {
           mailListeners.delete(res);
         });
         void mailbox
-          .phoneConnected((request) => res.write(mailKeyLine(request)))
+          .phoneConnected(
+            (request) => res.write(mailKeyLine(request)),
+            req.headers["x-moa-mail-key"] !== "0",
+          )
           .then((checked) => {
             if (checked) emit();
           })

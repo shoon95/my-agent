@@ -128,6 +128,20 @@ describe("Android mobile platform contract", () => {
     expect(push).toMatch(/&threadId=\$\{Uri\.encode\(threadId\)\}\$sideParam\$messageParam/);
   });
 
+  it("비밀번호가 없는 폰은 그렇다고 알리고, 개인 비서는 같은 이름으로 읽는다", () => {
+    const phone = readFileSync(
+      resolve(
+        mobileRoot,
+        "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications/PersonalMail.kt",
+      ),
+      "utf8",
+    );
+    const server = readFileSync(resolve(mobileRoot, "../../personal/src/server.ts"), "utf8");
+    const [, header, value] =
+      /mailPassword\.isBlank\(\)\)c\.setRequestProperty\("([\w-]+)","(\w+)"\)/.exec(phone) ?? [];
+    expect(server).toContain(`req.headers["${header?.toLowerCase()}"] !== "${value}"`);
+  });
+
   it("비서의 알림은 늘 떠 있는 연결 표시와 묶이지 않게 제 묶음 이름을 쓰고, 소리는 그대로 둔다", () => {
     const read = (name: string) =>
       readFileSync(

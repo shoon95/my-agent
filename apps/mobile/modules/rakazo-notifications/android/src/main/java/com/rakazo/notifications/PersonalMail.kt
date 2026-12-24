@@ -103,6 +103,8 @@ internal class PersonalMail(private val context: Context) {
           c.readTimeout=55000
           identify(c,token)
           c.setRequestProperty("Accept","text/event-stream")
+          // 맡은 비밀번호가 없으면 서버가 놓친 메일 확인을 이 폰에 맡기지 않는다.
+          if(liveAccount.mailPassword.isBlank())c.setRequestProperty("X-Moa-Mail-Key","0")
           c.setRequestProperty("Accept-Encoding","identity")
           if(!isActive || owner!=bound)break
           val code=c.responseCode

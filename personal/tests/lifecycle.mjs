@@ -187,11 +187,16 @@ try {
     "INSERT INTO briefings VALUES (?, 'private app name', ?, 'connection', 0)",
   ).run(outageId, Date.now());
   const mobile = { "X-Moa-Mobile": "1" };
-  async function mailEvents() {
+  async function mailEvents(headers = {}) {
     const stream = request({
       socketPath: room + "/sockets/web.sock",
       path: "/mail-events",
-      headers: { Host: "127.0.0.1:18491", Origin: origin, ...mobile },
+      headers: {
+        Host: "127.0.0.1:18491",
+        Origin: origin,
+        ...mobile,
+        ...headers,
+      },
     });
     const connected = once(stream, "response");
     stream.end();
@@ -254,6 +259,10 @@ try {
     ["mailMissed", "1"],
   ])
     db.prepare("INSERT INTO settings VALUES (?,?)").run(key, value);
+  // 비밀번호가 없는 폰이 먼저 연결돼도 놓친 확인은 남는다.
+  const bare = await mailEvents({ "X-Moa-Mail-Key": "0" });
+  bare.stream.destroy();
+  assert.equal((await mailbox()).busy, false);
   // 놓친 확인이 있는 채로 폰이 연결되면 번호를 받고, 다시 연결해도 같은 번호를 받는다.
   const signals = [];
   for (let i = 0; i < 2; i++) {

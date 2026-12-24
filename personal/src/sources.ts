@@ -240,10 +240,11 @@ export class Mailbox {
   }
   // 폰이 신호 통로에 연결될 때마다 부른다. 진행 중인 요청은 그 폰에 다시 알린다.
   // 놓친 정기 확인은 표시를 먼저 지워 한 번만 다시 하고, 다시 했으면 true를 준다.
-  async phoneConnected(tell: (request: string) => void) {
+  // 비밀번호가 없다고 알린 폰(keeps=false)은 도울 수 없어 그 한 번을 쓰지 않는다.
+  async phoneConnected(tell: (request: string) => void, keeps = true) {
     if (this.loan) tell(this.loan.id);
-    if (this.busy || this.resting() || !setting(this.db, "mailMissed"))
-      return false;
+    if (!keeps || this.busy || this.resting()) return false;
+    if (!setting(this.db, "mailMissed")) return false;
     this.db.write("delete from settings where k='mailMissed'");
     if (setting(this.db, "proactive") === "off") return false;
     await this.check({ action: "checkMail" }).catch(() => {});
