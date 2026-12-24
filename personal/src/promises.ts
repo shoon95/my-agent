@@ -282,7 +282,7 @@ export function movePromise(db: Store, id: unknown, to: unknown, now: number) {
   const promise = notInTasks(db).find((row) => row.id === id);
   const moves = ["remove", "task", "restore"];
   if (promise && !promise.room && !promise.removed) moves.push("reply");
-  if (!promise || !moves.includes(String(to)))
+  if (!promise || !moves.includes(to as string))
     throw new Problem(
       "하겠다고 한 일을 찾지 못했어요. 목록을 다시 열어 주세요.",
     );

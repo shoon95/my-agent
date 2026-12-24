@@ -384,6 +384,7 @@ test("today lists what is left, late ones first, and what was taken off is not t
   for (const wrong of [
     { id: "x", to: "remove" },
     { id: list().left[0].id, to: "x" },
+    { id: list().left[0].id, to: ["reply"] },
   ])
     assert.throws(
       () => planAction(state.db, { action: "promise", ...wrong }),
@@ -597,6 +598,11 @@ test("a draft that fails is not tried again until asked, at most twenty a day", 
   assert.equal(dropUnclaimed(db, later(5)), false);
   assert.equal(dropUnclaimed(db, later(5) + 1), true);
   failed();
+  // 정리하기 전에 가져가려 해도 늦은 것은 넘기지 않는다.
+  press();
+  assert.equal(db.claim("server", later(5) + 1), null);
+  assert.equal(dropUnclaimed(db, later(5) + 1), true);
+  failed();
   press();
   db.claim("server");
   assert.equal(dropUnclaimed(db, later(60)), false);
@@ -604,7 +610,7 @@ test("a draft that fails is not tried again until asked, at most twenty a day", 
   assert.equal(dropUnclaimed(db, later(1.5)), false);
   assert.equal(dropUnclaimed(db, later(1.5) + 1), true);
   db.write("DELETE FROM jobs");
-  for (let n = 10; n < 20; n++) {
+  for (let n = 11; n < 20; n++) {
     press();
     answer({ reply: "길".repeat(1200) });
   }
