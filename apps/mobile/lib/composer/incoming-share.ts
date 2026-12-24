@@ -211,6 +211,12 @@ export function isIncomingShareCurrent(share: IncomingShare) {
   return share.generation === generation && Date.now() - share.arrivedAt < MAX_AGE_MS;
 }
 
+/** Whether a newer share brought a file at the same address, so this one's may hold its content. */
+export function incomingShareReplaced(share: IncomingShare) {
+  const newer = new Set(pending !== share ? pending?.files.map((file) => file.uri) : []);
+  return share.files.some((file) => newer.has(file.uri));
+}
+
 /** Keep unreadable files available for another attempt, without replacing a newer share. */
 export function retryIncomingShare(share: IncomingShare) {
   if (!isIncomingShareCurrent(share)) releaseIncomingShareFiles(share.files);

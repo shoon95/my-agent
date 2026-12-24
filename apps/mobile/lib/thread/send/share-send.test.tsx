@@ -13,7 +13,7 @@ import { readSharedFiles } from "../../composer/pick-attachments";
 import type { useShareSend } from "./share-send";
 import { prepareUnsentSends } from "./unsent-sends";
 
-const inbox = vi.hoisted(() => ({ pending: null as object | null, chosen: "" }));
+const inbox = vi.hoisted(() => ({ pending: null as object | null, chosen: "", replaced: false }));
 vi.mock("../../composer/incoming-share", () => ({
   chooseIncomingShareThread: (threadKey: string) => {
     inbox.chosen = threadKey;
@@ -24,6 +24,7 @@ vi.mock("../../composer/incoming-share", () => ({
     return share;
   },
   hasIncomingShare: () => inbox.pending !== null,
+  incomingShareReplaced: () => inbox.replaced,
   retryIncomingShare: (share: object) => {
     inbox.pending ??= share;
   },
@@ -37,7 +38,7 @@ vi.mock("./thread-attachments", () => ({
 }));
 vi.mock("./unsent-sends", () => ({ prepareUnsentSends: vi.fn() }));
 
-const bot = { id: "bot-b", name: "Chief", spaceId: "space-b" };
+const bot = { id: "bot-b", name: "Chief", spaceId: "space-b", threadId: "thread-b" };
 const link = "https://example.com/article";
 const share = (text: string, names: string[] = []): IncomingShare => ({
   text,
@@ -87,6 +88,7 @@ beforeEach(async () => {
   vi.resetAllMocks();
   files.clear();
   save = undefined;
+  inbox.replaced = false;
   request.mockResolvedValue({ seq: 1, runId: "run", taskId: "task" });
   upload.mockResolvedValue({ id: "artifact" });
   sends = await launch();
@@ -113,7 +115,13 @@ it("sends a double press once, to the bot's own Space, with the shared words mar
   expect(request.mock.calls).toEqual([
     [
       "threads/send",
-      expect.objectContaining({ botId: "bot-b", text: `Read\n\n${link}`, sharedFrom: 6 }),
+      // A bot whose chat became shared meanwhile refuses it.
+      expect.objectContaining({
+        botId: "bot-b",
+        expectedThreadId: "thread-b",
+        text: `Read\n\n${link}`,
+        sharedFrom: 6,
+      }),
       undefined,
       "space-b",
     ],
@@ -240,6 +248,38 @@ it("drops a share that was closed while its files were read", async () => {
   expect(request).not.toHaveBeenCalled();
   expect(onSent).not.toHaveBeenCalled();
   expect(onFailed).not.toHaveBeenCalled();
+});
+
+it("shows a newer share once the one being read is closed, and lets it be sent", async () => {
+  inbox.pending = share("", ["a.png"]);
+  const reads = [deferred<never>(), deferred<never>()];
+  for (const { promise } of reads) vi.mocked(readSharedFiles).mockReturnValueOnce(promise);
+  const sending: Promise<void>[] = [];
+  const start = () => act(() => void sending.push(screen.send(bot, "")));
+  start();
+  inbox.pending = share("newer");
+  act(() => screen.stop());
+  expect(screen.sending).toBeNull();
+  start();
+  // The closed one ends, even with an error, without touching the newer one.
+  reads[0]!.reject(new Error("Gone"));
+  await act(() => sending[0]);
+  expect(screen.sending).toMatchObject({ text: "newer" });
+  expect(onFailed).not.toHaveBeenCalled();
+  reads[1]!.resolve({ attachments: [], skipped: [] } as never);
+  await act(() => sending[1]);
+  await act(flush);
+  expect(request.mock.calls.map(([, input]) => input.text)).toEqual(["newer"]);
+});
+
+it("does not send files that a newer share may have replaced", async () => {
+  inbox.pending = share("", ["report.pdf"]);
+  inbox.replaced = true;
+  read([{ id: "a", name: "report.pdf", uri: "cache/a" }]);
+  await press("Mine");
+  expect(onFailed).toHaveBeenCalledExactlyOnceWith("report.pdf (could not read)");
+  expect(request).not.toHaveBeenCalled();
+  expect(sends.hasUnsentSends()).toBe(false);
 });
 
 it("stays for a newer share that arrived while this one was sent", async () => {

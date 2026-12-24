@@ -85,6 +85,7 @@ const {
   cancelIncomingShare,
   hasIncomingShare,
   finishIncomingShare,
+  incomingShareReplaced,
   copyIncomingShareFile,
   releaseIncomingShareFiles,
   renewIncomingShare,
@@ -135,6 +136,20 @@ describe("incoming share", () => {
     receiveIncomingShare(true, false);
     expect(take()).toBeNull();
     expect(hasIncomingShare()).toBe(true);
+  });
+  it("tells that a newer share brought a file at the same address", () => {
+    const receiveFile = (value: string) => {
+      state.payloads = [{ value, shareType: "file" }];
+      receiveIncomingShare(true, false);
+      chooseIncomingShareThread("bot");
+    };
+    receiveFile("file:///group/report.pdf");
+    const share = take()!;
+    expect(incomingShareReplaced(share)).toBe(false);
+    receiveFile("file:///group/other.pdf");
+    expect(incomingShareReplaced(share)).toBe(false);
+    receiveFile("file:///group/report.pdf");
+    expect(incomingShareReplaced(share)).toBe(true);
   });
   it("can undo a stalled choice and leave the share available to pick again", () => {
     state.payloads = [{ value: "https://example.com/a", shareType: "url" }];

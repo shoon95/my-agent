@@ -14,6 +14,7 @@ import {
   chooseIncomingShareThread,
   finishIncomingShare,
   hasIncomingShare,
+  incomingShareReplaced,
   releaseIncomingShareFiles,
   retryIncomingShare,
   takeIncomingShare,
@@ -24,7 +25,7 @@ import { formatAttachmentSkip } from "./thread-attachments";
 import { isMemoryOnlySend, useThreadFeedback } from "./thread-feedback";
 import { prepareUnsentSends } from "./unsent-sends";
 
-type ShareTarget = { id: string; name: string; spaceId: string };
+type ShareTarget = { id: string; name: string; spaceId: string; threadId?: string };
 
 /**
  * Sends what another app shared straight to a bot, without its chat's composer. The share is taken
@@ -45,7 +46,7 @@ export function useShareSend({
   const [sending, setSending] = useState<IncomingShare | null>(null);
   const wanted = useRef<IncomingShare | null>(null);
 
-  /** Puts the share in the outbox, or says why it cannot go; an empty reason when it was closed. */
+  /** Puts the share in the outbox, or says why it cannot go. */
   async function queue(share: IncomingShare, bot: ShareTarget, note: string) {
     await prepareUnsentSends();
     const { attachments, skipped } = await readSharedFiles(
@@ -55,6 +56,8 @@ export function useShareSend({
       attachmentMaxCount(limits),
     );
     if (wanted.current !== share) return "";
+    if (incomingShareReplaced(share))
+      for (const { name } of share.files) skipped.push({ name, reason: "could not read" });
     if (skipped.length) return skipped.map(formatAttachmentSkip).join("\n");
     const plan = resolveComposerSendPlan({ text: note, mentions: [], hasAttachments: true });
     if (!messageTextFits(withSharedText(plan.trimmed, share.text).text)) {
@@ -72,6 +75,8 @@ export function useShareSend({
         reroutedToGroup: false,
         plan,
         attachments,
+        // The chat shown here: one made shared before this goes out must not take it.
+        expectedThreadId: bot.threadId,
       },
       bot.spaceId,
     );
@@ -94,8 +99,10 @@ export function useShareSend({
       const failure = await queue(share, bot, note).catch((error) => errorText(error));
       if (failure !== undefined) {
         retryIncomingShare(share);
+        // Closed meanwhile: a newer share may be on screen, or on its way.
+        if (wanted.current !== share) return;
         setSending(null);
-        if (failure) onFailed(failure);
+        onFailed(failure);
         // A share that arrived meanwhile still waits here for its own choice.
       } else if (hasIncomingShare()) setSending(null);
       else onSent(bot);
@@ -103,6 +110,7 @@ export function useShareSend({
     /** Closing the screen drops a share whose files are still being read. */
     stop() {
       wanted.current = null;
+      setSending(null);
     },
   };
 }

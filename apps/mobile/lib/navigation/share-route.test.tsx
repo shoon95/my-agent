@@ -449,6 +449,25 @@ describe("sending straight to the main bot", () => {
     expect(state.alert).toHaveBeenCalledWith("Failed to send message", "a.png (could not read)");
     expect(routeNames()).toEqual(["index", "share"]);
   });
+  it("applies closing and choosing only to the share on screen", async () => {
+    state.main = main;
+    state.sending = { text: "https://example.com/first", files: [], arrivedAt: 0, generation: 0 };
+    await render();
+    expect(link()?.textContent).toBe("https://example.com/first");
+    await act(async () => click(container.querySelectorAll("button").length - 1));
+    expect(state.choose).not.toHaveBeenCalled();
+    await act(async () => click(0));
+    expect(state.stop).toHaveBeenCalledOnce();
+    expect(state.cancel).not.toHaveBeenCalled();
+    // The newer one is next, and closes for good.
+    state.sending = null;
+    state.pending = { ...(state.pending as object) };
+    await act(async () => state.changed());
+    expect(link()?.textContent).toBe("https://example.com");
+    await act(async () => click(0));
+    expect(state.cancel).toHaveBeenCalledOnce();
+    expect(routeNames()).toEqual(["index"]);
+  });
   it("stops the send when the picker closes, and starts none while it leaves", async () => {
     state.main = main;
     await render();

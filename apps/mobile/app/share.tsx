@@ -85,6 +85,8 @@ export default function ShareRoute() {
   const close = () => {
     if (leaving.current) return;
     direct.stop();
+    // Only what is on screen closes: a share that arrived while it was sent shows next.
+    if (direct.sending && share) return;
     cancelIncomingShare();
     leave({
       action: "close",
@@ -136,7 +138,8 @@ export default function ShareRoute() {
   }, [shown, focused]);
 
   const open = (bot: Pick<MobileBot, "id" | "name">) => {
-    if (leaving.current) return;
+    // The choice would go to a share that is not on screen yet.
+    if (leaving.current || direct.sending) return;
     const releaseChoice = chooseIncomingShareThread(bot.id);
     if (!releaseChoice) return;
     leave({
