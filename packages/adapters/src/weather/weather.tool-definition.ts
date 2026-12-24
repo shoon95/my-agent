@@ -17,7 +17,7 @@ export const weatherForecastArgs = z
       .refine(isLatin)
       .optional()
       .describe(
-        "City or district by its usual English name, with its region or country after a comma when known, such as Seoul, or Gwangju, Gyeonggi-do",
+        "City or district by its usual English name, with its region or country after a comma when known, spelled out rather than abbreviated, such as Seoul, or Gwangju, Gyeonggi-do",
       ),
     here: z
       .boolean()

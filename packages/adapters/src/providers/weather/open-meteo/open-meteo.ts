@@ -83,7 +83,7 @@ function readRows(table: unknown, fields: Record<string, string>, time: RegExp):
   const times: unknown[] = Array.isArray(columns.time) ? columns.time : [];
   const values = Object.entries(fields).map(([name, key]) => ({ name, column: columns[key] }));
   const rows = times.flatMap((at, index) => {
-    if (typeof at !== "string" || !time.test(at)) return [];
+    if (typeof at !== "string" || !time.test(at) || Number.isNaN(Date.parse(at))) return [];
     const row: Row = { at };
     for (const { name, column } of values) {
       const value: unknown = Array.isArray(column) ? column[index] : undefined;
@@ -118,10 +118,11 @@ export class OpenMeteo {
     return this.get(PLACES_API, { name, count: "100" }, PLACES_KEPT_MS, readPlaces, signal);
   }
 
-  /** 좌표는 약 1km 단위로 줄여 보낸다. */
+  /** 좌표는 약 1km 단위로 줄여 보낸다. 사람이 있는 곳이면 `keepMs`를 0으로 해 메모리에도 남기지 않는다. */
   forecast(
     { latitude, longitude }: { latitude: number; longitude: number },
     signal: AbortSignal,
+    keepMs = FORECAST_KEPT_MS,
   ): Promise<Forecast> {
     const query = {
       latitude: latitude.toFixed(2),
@@ -132,7 +133,7 @@ export class OpenMeteo {
       timezone: "auto",
       wind_speed_unit: "ms",
     };
-    return this.get(FORECAST_API, query, FORECAST_KEPT_MS, readForecast, signal);
+    return this.get(FORECAST_API, query, keepMs, readForecast, signal);
   }
 
   private get<T>(

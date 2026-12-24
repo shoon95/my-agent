@@ -38,7 +38,7 @@ export class LookupRequests {
 
   constructor(private readonly service: string) {}
 
-  /** 받은 답을 `read`로 읽는다. `read`가 읽지 못해 던진 답은 담아 두지 않는다. */
+  /** 받은 답을 `read`로 읽는다. `read`가 읽지 못해 던진 답과 `keepMs`가 0인 답은 담아 두지 않는다. */
   async get<T>(
     url: URL,
     keepMs: number,
@@ -51,7 +51,7 @@ export class LookupRequests {
     try {
       this.spend(Date.now());
       const value = read(await this.load(url, signal));
-      this.kept.set(url.href, { value, until: Date.now() + keepMs });
+      if (keepMs) this.kept.set(url.href, { value, until: Date.now() + keepMs });
       return value;
     } catch (error) {
       signal.throwIfAborted();
