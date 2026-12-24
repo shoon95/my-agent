@@ -4862,6 +4862,10 @@ msgstr "Подключить своё"
 msgid "Connect OAuth"
 msgstr "Подключить OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Подключить этого бота к сервису, который хранит ваши ключи API?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18516,6 +18520,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Эта ссылка для сброса недействительна или срок ее действия истек."
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Эта задача изменилась. Закройте окно и проверьте её."
 

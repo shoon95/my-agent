@@ -1008,6 +1008,12 @@ describe("approval card words", () => {
       worded: ["<runShell>", "<command>: rm -rf build\nCwd: /home/bot"],
     },
     {
+      tool: "connect_credential_proxy",
+      args: {},
+      english: ["Connect this bot to the service that keeps your API keys?", undefined],
+      worded: ["<connectKeys>", undefined],
+    },
+    {
       tool: "shell",
       args: { command: "ls", title: "Trip" },
       english: ["Allow Shell → Trip?", "Command: ls\nTitle: Trip"],

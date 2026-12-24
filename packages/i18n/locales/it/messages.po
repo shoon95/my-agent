@@ -4856,6 +4856,10 @@ msgstr "Connetti il mio"
 msgid "Connect OAuth"
 msgstr "Connetti OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Connettere questo bot al servizio che conserva le tue chiavi API?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18510,6 +18514,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Questo link di reimpostazione non è valido o è scaduto"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Questa routine è cambiata. Chiudi e controllala."
 

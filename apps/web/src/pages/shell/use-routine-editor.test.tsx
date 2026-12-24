@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import type { Bot, Routine } from "@rakazo/contracts";
+import { ROUTINE_TRIGGER_REQUIRED } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
 import { toast } from "@rakazo/ui-web";
@@ -469,6 +470,16 @@ it.each([
   await savePrice(edit, saved, now);
   expect(update.mock.calls[0]![0].watch).toEqual({ ...now.watch, maxPrice });
   expect(editor.editorProps!.error).toBeNull();
+});
+
+it("says so when a renamed routine lost its watch elsewhere", async () => {
+  update.mockRejectedValue(new Error(ROUTINE_TRIGGER_REQUIRED));
+  act(() => editor.editRoutine(watched));
+  const { draft, onChange } = editor.editorProps!;
+  act(() => onChange({ ...draft, name: "Cups" }));
+  await act(async () => void (await editor.editorProps!.onSave()));
+  expect(update.mock.calls[0]![0]).not.toHaveProperty("watch");
+  expect(editor.editorProps!.error).toBe(CHANGED);
 });
 
 it.each([

@@ -4862,6 +4862,10 @@ msgstr "ربط حسابي الخاص"
 msgid "Connect OAuth"
 msgstr "ربط OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "هل تريد ربط هذا البوت بالخدمة التي تحفظ مفاتيح API الخاصة بك؟"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18516,6 +18520,7 @@ msgid "This reset link is invalid or expired"
 msgstr "رابط إعادة التعيين هذا غير صالح أو منتهي الصلاحية"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "تغيّر هذا الروتين. أغلق هذه النافذة وتحقّق منه."
 

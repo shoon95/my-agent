@@ -313,7 +313,7 @@ it("does not start a check while another Space's cannot be read", async () => {
   failing("routines/listForMentions");
   await open(GoogleConnections);
   expect(button("하루 네 번 확인하기")?.disabled).toBe(true);
-  expect(host.textContent).toContain("루틴 상태를 확인할 수 없어요");
+  expect(host.textContent).toContain("자동 실행 상태를 확인할 수 없어요");
 });
 
 it("turns off a running check while another Space's cannot be read", async () => {
