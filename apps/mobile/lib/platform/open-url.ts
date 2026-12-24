@@ -59,6 +59,28 @@ export async function openMailto(address: string): Promise<boolean> {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) && openInApp(`mailto:${address}`);
 }
 
+/**
+ * Opens the mail app on a new message the user can change before sending it. An address that is not
+ * exactly one plain address leaves the recipient empty. Returns false if unavailable. Unlike
+ * `openInApp` it logs nothing: the system's error repeats the whole URL, which holds the message.
+ */
+export async function openMailDraft(mail: {
+  to: string;
+  subject: string;
+  body: string;
+}): Promise<boolean> {
+  const one = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(mail.to);
+  const to = one ? mail.to.replaceAll("+", "%2B") : "";
+  try {
+    const subject = encodeURIComponent(mail.subject);
+    const body = encodeURIComponent(mail.body.replace(/\r?\n/g, "\r\n"));
+    await Linking.openURL(`mailto:${to}?subject=${subject}&body=${body}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Hands an address to the app that opens it. Returns false when none does. */
 async function openInApp(url: string): Promise<boolean> {
   const open = new Promise((resolve) => resolve(Linking.openURL(url)));

@@ -310,6 +310,24 @@ def analyze(job, token, status):
                 job["instructions"] + " " + (job.get("recovery") or ""),
                 schema,
             )
+    if job["kind"] == "reply":
+        # 받은 글만 넘긴다. 참고 자료, 웹 찾기, 첨부 열기, 할 일 제안이 없는 길이다.
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {"reply": {"type": "string"}},
+            "required": ["reply"],
+        }
+        with (
+            tempfile.TemporaryDirectory(prefix="agent-reply-") as d,
+            meeting.Session(d) as s,
+        ):
+            return s.summarize(
+                [{"type": "text", "text": job["request"]}],
+                meeting.MODEL,
+                job["instructions"],
+                schema,
+            )
     if job["kind"] == "intent":
         schema = {
             "type": "object",
@@ -447,6 +465,8 @@ def run(job):
     status = ["초안 작성 중" if job["kind"] == "draft" else "답변 작성 중"]
     if job["kind"] in ("prepare", "brief", "news"):
         status[0] = "다른 방법으로 확인 중" if job.get("attempt") else "자료 확인 중"
+    if job["kind"] == "reply":
+        status[0] = "답장 초안 작성 중"
     if job["kind"] == "listen":
         status[0] = "자막 확인 중"
     if job["kind"] == "research":

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CalendarEntry } from "./activity";
+import { dueBirthdays, settleBirthdays } from "./birthdays";
+import { birthdayTitle, paymentTitle, without } from "./card-only";
 import { cancelWork } from "./continuity";
 import { Problem, review } from "./domain";
 import { countTalk, quietEnd, today } from "./frequency";
@@ -24,12 +26,7 @@ import {
   settleSent,
   type Unanswered,
 } from "./unanswered";
-import {
-  duePayments,
-  paymentTitle,
-  settlePayments,
-  withoutPayments,
-} from "./payments";
+import { duePayments, settlePayments } from "./payments";
 
 const minute = 60_000,
   hour = 60 * minute;
@@ -225,6 +222,7 @@ function send(
     day.at(24),
   );
   const payments = duePayments(db, now);
+  const birthdays = dueBirthdays(db, now);
   // 기한 순서로 두고, 기한이 없는 일은 끝에 둔다.
   const todo = [
     ...tasks.map((t) => [t.due, short(t.title) + (t.due && " · " + t.due), t]),
@@ -236,6 +234,7 @@ function send(
   const promises = duePromises(db, now);
   const sections = [
     ...section("오늘 일정", agenda),
+    ...section(birthdayTitle, birthdays.lines),
     ...section(
       "답할 메일",
       (mails ?? []).map(
@@ -286,8 +285,9 @@ function send(
   );
   countTalk(db, now);
   settlePayments(db, payments.slice(0, shown));
-  // 대화는 모델이 읽는다. 정기 결제는 카드에만 적는다.
-  const chat = withoutPayments(text);
+  settleBirthdays(db, birthdays);
+  // 대화는 모델이 읽는다. 생일과 정기 결제는 카드에만 적는다.
+  const chat = without(text);
   if (chat.includes("\n")) db.add("home", "assistant", chat, "morning/" + id);
   return true;
 }
