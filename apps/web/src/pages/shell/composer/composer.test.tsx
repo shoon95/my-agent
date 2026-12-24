@@ -1109,12 +1109,13 @@ describe("Composer", () => {
   });
 
   it.each([
-    [false, "here"],
-    [true, "here"],
-    [true, "in another tab"],
+    [false, "here", null],
+    [true, "here", null],
+    [true, "in another tab", null],
+    [true, "in another tab", "user-2"],
   ])(
-    "does not save a failed send's words after signing out (left: %s, %s)",
-    async (left, where) => {
+    "does not save a failed send's words after signing out (left: %s, %s, now: %s)",
+    async (left, where, next) => {
       publishSignedInUser("user-1");
       const { textarea, fail } = renderHeld();
       type(textarea, "hello");
@@ -1124,7 +1125,7 @@ describe("Composer", () => {
       if (where === "here") clearComposerDrafts();
       else localStorage.clear();
       // The next account can sign in before this tab reloads.
-      publishSignedInUser(where === "here" ? null : "user-2");
+      publishSignedInUser(next);
       await fail();
       expect(readComposerDraft("bot:bot-1")).toBe("");
     },

@@ -457,6 +457,37 @@ describe("ending push on the server switched away from", () => {
     expect(sent).toHaveLength(2);
   });
 
+  it.each([200, 503])(
+    "does not try again from what it read before the first try ended (%s)",
+    async (status) => {
+      const first = deferred<number>();
+      const sent = await leaveOne(first.promise, 503);
+      // The retry has read the entry and waits for the session kept for it.
+      const session = deferred<void>();
+      const read = vi.mocked(SecureStore.getItemAsync).getMockImplementation()!;
+      let waits = 0;
+      vi.mocked(SecureStore.getItemAsync).mockImplementation(async (key, options) => {
+        const value = await read(key, options);
+        if (value?.includes("one-token")) {
+          waits += 1;
+          await session.promise;
+        }
+        return value;
+      });
+      await reconnect();
+      await flush();
+      expect(waits).toBeGreaterThan(0);
+      first.resolve(status);
+      await flush();
+      const saved = store.get(PENDING_KEY);
+      session.resolve();
+      await flush();
+      expect(sent).toHaveLength(1);
+      expect(store.get(PENDING_KEY)).toBe(saved);
+      expect(store.has(PENDING_KEY)).toBe(status !== 200);
+    },
+  );
+
   it("gives up after twenty tries", async () => {
     const sent = await leaveOne(...Array.from({ length: 40 }, () => 503));
     for (let opened = 0; opened < 30; opened += 1) {

@@ -6,7 +6,7 @@ import {
   legacyBotDraftKey,
   validateComposerMentionBindings,
 } from "@rakazo/core";
-import { readSignedInUser } from "../calls/signed-in-user";
+import { publishSignedInUser, readSignedInUser } from "../calls/signed-in-user";
 
 export const COMPOSER_DRAFT_STORAGE_PREFIX = "rakazo.composerDraft.";
 const COMPOSER_BINDINGS_STORAGE_PREFIX = "rakazo.composerBindings.";
@@ -369,6 +369,8 @@ function forgetChat(chat: string) {
 /** Signing out leaves no saved draft, its mentions or its retry nonce for whoever uses this browser next. */
 export function clearComposerDrafts(): void {
   signIn += 1;
+  // Told to other tabs before the next user is known, so none of their failed sends returns words.
+  publishSignedInUser(null);
   recording = undefined;
   deletedChats.clear();
   pendingSubmissions.clear();
