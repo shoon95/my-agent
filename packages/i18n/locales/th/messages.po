@@ -13124,6 +13124,10 @@ msgstr "กำลังเปิดการบันทึก…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "เปิดด้วยลายนิ้วมือ ใบหน้า หรือการล็อกหน้าจอของคุณ และซ่อนแอปในรายการแอปล่าสุด มีผลเฉพาะกับโทรศัพท์เครื่องนี้"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "เปิดด้วยลายนิ้วมือ ใบหน้า หรือการล็อกหน้าจอของคุณ และซ่อนแอปในรายการแอปล่าสุด มีผลเฉพาะกับโทรศัพท์เครื่องนี้ การแจ้งเตือนยังคงแสดงเนื้อหาข้อความ"
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "เปิดกล่องโต้ตอบการพิมพ์ของเบราว์เซอร์ ที่ปลายทาง ให้เลือกบันทึกเป็น PDF"

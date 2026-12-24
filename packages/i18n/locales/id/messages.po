@@ -13124,6 +13124,10 @@ msgstr "Membuka rekaman…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Dibuka dengan sidik jari, wajah, atau kunci layar Anda, dan menyembunyikan aplikasi di daftar aplikasi terbaru. Hanya berlaku untuk ponsel ini. Notifikasi tetap menampilkan teks pesan."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Membuka dialog cetak browser Anda. Pilih Simpan sebagai PDF sebagai tujuan."

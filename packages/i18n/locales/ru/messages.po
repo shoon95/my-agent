@@ -13130,6 +13130,10 @@ msgstr "Открытие записи…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "Приложение открывается по отпечатку пальца, лицу или блокировке экрана, а его содержимое скрыто в списке недавних приложений. Действует только на этом телефоне."
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "Приложение открывается по отпечатку пальца, лицу или блокировке экрана, а его содержимое скрыто в списке недавних приложений. Действует только на этом телефоне. В уведомлениях по-прежнему виден текст сообщений."
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "Открывает окно печати браузера. Выберите «Сохранить как PDF»."

@@ -58,7 +58,7 @@ type NativeCalls = {
     actions: NativeAction[];
     ringing?: Array<Omit<NativeAction, "action">>;
   }>;
-  /** 안드로이드: 알림의 "받기"로 앱을 열었고 그 통화를 아직 가져가지 않았다. 예전 설치 파일에는 없다. */
+  /** 알림이나 전화 화면에서 받아 앱을 열었고 그 통화를 아직 가져가지 않았다. 예전 설치 파일에는 없다. */
   hasPendingAnswer?(): boolean;
   finishAnswer(id: string, success: boolean): Promise<void>;
   endIncomingCall(id: string): Promise<void>;

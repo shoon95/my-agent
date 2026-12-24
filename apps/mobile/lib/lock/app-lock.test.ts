@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** 네이티브 가림막과 폰의 시계. `clock`은 사용자가 바꿀 수 없는 시각이다. */
 const phone = vi.hoisted(() => ({
+  os: "android",
   supported: true,
   covered: false,
   /** 읽음 처리와 알림이 보는 값. */
@@ -22,6 +23,11 @@ const phone = vi.hoisted(() => ({
 const auth = vi.hoisted(() => ({ authenticateAsync: vi.fn(), cancelAuthenticate: vi.fn() }));
 vi.mock("expo-local-authentication", () => auth);
 vi.mock("expo-modules-core", () => ({
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+  },
   requireOptionalNativeModule: () => ({
     supported: phone.supported,
     setEnabled: async (enabled: boolean) => {
@@ -85,8 +91,9 @@ function leaveFor(ms: number) {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { supported: true, showsContent: true, hidesContent: true });
+  Object.assign(phone, { os: "android", supported: true, showsContent: true, hidesContent: true });
   auth.authenticateAsync.mockReset().mockResolvedValue({ success: true });
+  auth.cancelAuthenticate.mockReset();
 });
 
 describe("앱 잠금", () => {
@@ -245,6 +252,21 @@ describe("앱 잠금", () => {
     auth.cancelAuthenticate.mockImplementationOnce(() => unanswered.resolve(fail("user_cancel")));
     await Promise.all([first, app.unlockApp()]);
     expect(app.getAppLock().state).toBe("open");
+  });
+
+  it("아이폰에는 남은 인증을 거두는 기능이 없어도 열리고, 비밀번호가 없으면 그렇게 알린다", async () => {
+    phone.os = "ios";
+    auth.cancelAuthenticate.mockRejectedValue(new Error("not available on ios"));
+    const app = await coldStart("now");
+    auth.authenticateAsync.mockResolvedValueOnce(fail("passcode_not_set"));
+    await app.unlockApp();
+    expect(app.getAppLock()).toEqual({ state: "locked", delay: "now", problem: "noScreenLock" });
+    await app.unlockApp();
+    expect(app.getAppLock().state).toBe("open");
+    // 주지 않으면 폰의 말과 상관없이 영어로 뜬다.
+    expect(auth.authenticateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cancelLabel: "Cancel" }),
+    );
   });
 
   it("비밀번호 화면으로 나갔다 오는 데 오래 걸려도 맞게 넣으면 열린다", async () => {

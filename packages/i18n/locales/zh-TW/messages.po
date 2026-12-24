@@ -13131,6 +13131,10 @@ msgstr "正在開啟錄音…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "使用指紋、臉部或螢幕鎖定開啟應用程式，並在最近使用的應用程式中隱藏內容。僅適用於此手機。"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "使用指紋、臉部或螢幕鎖定開啟應用程式，並在最近使用的應用程式中隱藏內容。僅適用於此手機。通知仍會顯示訊息內容。"
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "開啟瀏覽器的列印對話框。目的地請選擇「另存為 PDF」。"

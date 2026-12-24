@@ -8,6 +8,7 @@ import {
   useAppLock,
 } from "../../lib/lock/app-lock";
 import type { AuthResult, LockChoice } from "../../lib/lock/lock-state";
+import { notificationContent } from "../../lib/native/notification-content";
 import { useSave } from "../../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
 import { MenuPicker } from "../ui/menu-picker";
@@ -40,7 +41,11 @@ export function AppLockSettings() {
 
   return (
     <SettingsGroup
-      footer={t`Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only.`}
+      footer={
+        notificationContent
+          ? t`Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only.`
+          : t`Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text.`
+      }
     >
       <MenuPicker
         label={t`App lock`}

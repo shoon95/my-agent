@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { bestEffort } from "@rakazo/logging/best-effort";
-import { requireOptionalNativeModule } from "expo-modules-core";
+import { Platform, requireOptionalNativeModule } from "expo-modules-core";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { homeWidget } from "../native/home-widget";
@@ -95,15 +95,17 @@ export function loadAppLock(): Promise<void> {
 async function authenticate(): Promise<AuthResult> {
   try {
     const { authenticateAsync, cancelAuthenticate } = await import("expo-local-authentication");
-    // 앱을 떠나 답을 받지 못한 인증이 남아 있으면 새 인증이 거절된다.
-    await cancelAuthenticate();
+    // 앱을 떠나 답을 받지 못한 인증이 남아 있으면 새 인증이 거절된다. 아이폰은 스스로 거둔다.
+    if (Platform.OS === "android") await cancelAuthenticate();
     const result = await authenticateAsync({
       promptMessage: t`Confirm it's you`,
+      cancelLabel: t`Cancel`,
       requireConfirmation: false,
     });
     if (result.success) return "ok";
     switch (result.error) {
       case "not_enrolled":
+      case "passcode_not_set":
         return "noScreenLock";
       case "user_cancel":
       case "system_cancel":

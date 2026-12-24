@@ -13130,6 +13130,10 @@ msgstr "録音を開いています…"
 msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
 msgstr "指紋、顔、または画面ロックで開きます。最近使ったアプリの画面でも内容を隠します。このスマートフォンにのみ適用されます。"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
+msgstr "指紋、顔、または画面ロックで開きます。最近使ったアプリの画面でも内容を隠します。このスマートフォンにのみ適用されます。通知にはメッセージの内容がそのまま表示されます。"
+
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
 msgstr "ブラウザの印刷ダイアログを開きます。送信先に「PDF に保存」を選んでください。"

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
-import { BackHandler, Modal, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { hangUp, useCallSession } from "../../lib/calls/call-session";
 import { unlockApp } from "../../lib/lock/app-lock";
@@ -10,13 +10,13 @@ import { ABOVE_LOCK } from "../../lib/lock/lock-state";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { AppMark } from "../ui/app-mark";
+import { AboveLock } from "./above-lock";
 
-/** 앱 화면과 따로 뜨는 창이고 `ABOVE_LOCK` 표시가 있어, 앱을 가려도 보인다. */
 export function LockWindow({ lock }: { lock: AppLock }) {
   return (
-    <Modal visible presentationStyle="fullScreen" onRequestClose={() => BackHandler.exitApp()}>
+    <AboveLock>
       <LockScreen lock={lock} />
-    </Modal>
+    </AboveLock>
   );
 }
 

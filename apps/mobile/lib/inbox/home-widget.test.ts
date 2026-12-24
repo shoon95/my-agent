@@ -26,6 +26,7 @@ vi.mock("expo-local-authentication", () => ({
   authenticateAsync: async () => ({ success: true }),
 }));
 vi.mock("expo-modules-core", () => ({
+  Platform: { OS: "android" },
   requireOptionalNativeModule: (name: string) =>
     name === "RakazoHomeWidget"
       ? {
