@@ -6,7 +6,7 @@ import { moveFrequency } from "../src/frequency";
 import { settleQuiet } from "../src/notices";
 import { dashboard, mailNotice, planAction } from "../src/planner";
 import { runPlanner } from "../src/planner";
-import { wake } from "../src/settings";
+import { storeSetting, wake } from "../src/settings";
 import { Store } from "../src/store";
 
 const minute = 60_000;
@@ -56,7 +56,17 @@ function days(t: TestContext) {
   };
   const choose = (value: string) =>
     planAction(state.db, { action: "frequency", value });
-  return { state, asked, news, claim, until, said, reopen, choose };
+  const remind = (text: string, at: string) =>
+    planAction(state.db, { action: "later", text, at: korea(at) });
+  /** from에 시작한 확인의 답이 to에 온다. */
+  const answer = (from: string, to: string) => {
+    t.mock.timers.setTime(korea(from));
+    const finish = claim()!;
+    t.mock.timers.setTime(korea(to));
+    finish();
+  };
+  const talk = { news, claim, until, said, answer };
+  return { state, asked, reopen, choose, remind, ...talk };
 }
 
 for (const [value, most] of [
@@ -128,13 +138,11 @@ test("the day's count survives a restart, a lower step and an answer that comes 
 test("what the user scheduled and important mail are told past the cap, and other mail is not", (t) => {
   const day = days(t);
   day.choose("less");
-  const later = (text: string, at: string) =>
-    planAction(day.state.db, { action: "later", text, at: korea(at) });
   // 정한 때의 알림과 그 내용은 그날 먼저 걸 말을 줄이지 않는다.
-  later("책 읽기", "22T08:15");
+  day.remind("책 읽기", "22T08:15");
   day.until("22T13:00", 20);
   assert.equal(day.said().length, 3);
-  later("발표 연습", "22T14:00");
+  day.remind("발표 연습", "22T14:00");
   day.until("22T14:00");
   assert.deepEqual(day.asked.at(-1)!.review, ["발표 연습"]);
   assert.equal(day.said().length, 5);
@@ -189,6 +197,47 @@ test("a topic the assistant set counts too, and waits for the next day past the 
   assert.match(day.said()[6], /^제안/);
 });
 
+const later = { later: "발표 자료", minutes: 60 };
+const quietFrom = (start: number, end: number) => ({
+  quiet: { start, end, timezone: "Asia/Seoul" },
+});
+
+for (const [what, value, quiet, next] of [
+  ["past the cap", "less", { quiet: null }, "23T00:00"],
+  ["in quiet hours", "more", quietFrom(540, 1320), "22T22:00"],
+] as const)
+  test(`${what}, a topic the user set is told alone and the assistant's waits`, (t) => {
+    const day = days(t);
+    settleQuiet(day.state.db, quiet);
+    day.choose(value);
+    day.state.answer = () => (day.asked.length === 1 ? later : {});
+    day.remind("운동", "22T10:00");
+    day.news("처음 소식");
+    day.until("22T10:00");
+    assert.deepEqual(day.asked[1].review, ["운동"]);
+    assert.equal(day.said().length, 3);
+    day.until("23T00:05", 5);
+    assert.deepEqual(day.asked[2].review, ["발표 자료"]);
+    assert.equal(day.asked[2].at, korea(next));
+  });
+
+test("topics of both kinds go together while talk is left, and the answer is not counted", (t) => {
+  const day = days(t);
+  day.state.answer = () => (day.asked.length === 1 ? later : {});
+  day.news("처음 소식");
+  day.until("22T08:05");
+  // 제목만 적어 두던 모양의 주제도 읽는다.
+  storeSetting(day.state.db, "due", JSON.stringify(["옛 주제"]));
+  day.remind("운동", "22T09:05");
+  day.until("22T09:05");
+  const together = ["발표 자료", "옛 주제", "운동"];
+  assert.deepEqual(day.asked[1].review.toSorted(), together);
+  assert.equal(day.said().length, 4);
+  // 센 것은 첫 말과 비서가 정한 알림뿐이라 한 번 남는다.
+  day.until("22T22:00", 20);
+  assert.equal(day.said().length, 5);
+});
+
 test("a day turns at midnight where the user is, and quiet hours hold talk until they end", (t) => {
   const day = days(t);
   const place = (timezone: string, quiet: object | null = null) =>
@@ -222,6 +271,56 @@ test("a day turns at midnight where the user is, and quiet hours hold talk until
   assert.ok(day.asked[3].updates.length > 18);
 });
 
+for (const held of [[], ["발표 자료"]])
+  test(`quiet hours that start before the answer hold it, its news and its ${held.length} topics until they end`, (t) => {
+    const day = days(t);
+    settleQuiet(day.state.db, quietFrom(540, 600));
+    day.choose("less");
+    storeSetting(day.state.db, "due", JSON.stringify(held));
+    for (let i = 0; i < 20; i++) day.news("소식 " + i);
+    day.answer("22T08:59", "22T09:01");
+    assert.deepEqual(day.said(), []);
+    day.until("22T10:10");
+    assert.equal(day.asked[1].at, korea("22T10:01"));
+    assert.ok(day.asked[1].updates.includes("소식 0"));
+    assert.deepEqual(day.asked[1].review, held);
+    assert.equal(day.said().length, 1);
+
+    // 직접 정한 것과 중요한 메일은 그래도 말한다.
+    day.remind("운동", "23T08:59");
+    day.answer("23T08:59", "23T09:01");
+    assert.equal(day.said().length, 3);
+    day.state.answer = () => ({ importantMail: 1 });
+    t.mock.timers.setTime(korea("24T08:58"));
+    day.news("회신", "mail");
+    day.answer("24T08:59", "24T09:01");
+    assert.equal(day.said().length, 4);
+  });
+
+test("a check of mail alone does not make other news read", (t) => {
+  const { state, news, answer, until, asked, said } = days(t);
+  settleQuiet(state.db, quietFrom(480, 600));
+  for (let i = 0; i < 19; i++) news("소식 " + i);
+  news("광고", "mail");
+  runPlanner(state.db, true);
+  // 답이 방해 금지가 끝난 뒤에 와도 중요하지 않은 메일은 말하지 않는다.
+  answer("22T09:59", "22T10:00");
+  assert.deepEqual(asked[0].updates, ["광고"]);
+  assert.deepEqual(said(), []);
+  until("22T10:30");
+  assert.equal(asked[1].updates.length, 20);
+});
+
+test("news seen before the read point was kept is not given again", (t) => {
+  const day = days(t);
+  for (let i = 0; i < 30; i++) day.news("본 소식 " + i);
+  storeSetting(day.state.db, "lastWake", String(Date.now()));
+  t.mock.timers.setTime(korea("22T12:00"));
+  day.news("광고", "mail");
+  day.until("22T12:05");
+  assert.equal(day.asked[0].updates.length, 18);
+});
+
 test("one request in chat moves one step, once per run, and stops at either end", (t) => {
   const { db } = days(t).state;
   const move = (change: string, run: string) => {
@@ -230,7 +329,15 @@ test("one request in chat moves one step, once per run, and stops at either end"
   };
   assert.equal(move("less", "a"), "보통 적게 1");
   assert.equal(move("less", "a"), "보통 적게 1");
-  assert.equal(move("less", "b"), "적게 적게 1");
+  // 다른 실행이 끼어도 다시 부른 실행은 처음 결과만 받는다.
+  assert.equal(move("more", "between"), "적게 보통 3");
+  assert.equal(move("less", "a"), "보통 적게 1");
+  // 마지막 하나만 두던 모양의 값도 읽는다.
+  const old = { before: "자주", after: "보통", perDay: 3 };
+  const kept = { run: "old", result: old };
+  storeSetting(db, "frequencyMove", JSON.stringify(kept));
+  assert.equal(move("less", "old"), "자주 보통 3");
+  assert.equal(move("less", "b"), "보통 적게 1");
   assert.equal(move("more", "c"), "적게 보통 3");
   assert.equal(move("more", "d"), "보통 자주 6");
   assert.equal(move("more", "e"), "자주 자주 6");

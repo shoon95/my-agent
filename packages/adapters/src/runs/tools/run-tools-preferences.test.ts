@@ -351,6 +351,16 @@ describe("set_proactive_frequency", () => {
       expect((await change(args.said, wrong)).asked).toEqual([]);
   });
 
+  it("needs more of the owner's words than a fragment any message holds", async () => {
+    // Three letters, whether a space or separate jamo make it look longer.
+    const said = "약해 줘".normalize("NFD");
+    const short = await change("메일 요약해 줘", { change: "more", said });
+    expect(short.asked).toEqual([]);
+    expect(short.result).toEqual({ error: expect.stringMatching(/at least 4 letters/) });
+    const brief = { change: "less", said: "덜 말해줘".normalize("NFD") };
+    expect((await change("덜 말해줘", brief)).result).toEqual(moved);
+  });
+
   it("says it was not changed when the private assistant refuses or does not answer", async () => {
     const args = { change: "less", said: "덜 말 걸어 줘" };
     const answers: RequestListener[] = [

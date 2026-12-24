@@ -538,9 +538,10 @@ it("keeps bot style visible when the account has no saved style", async () => {
 
 it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 고르면 바로 바꾼다", async () => {
   let frequency: object | undefined = { value: "normal", perDay: 3 };
+  let enabled = true;
   personal.request.mockImplementation(async (_, __, action?: { value: string }) => {
     if (action) frequency = { value: action.value, perDay: 1 };
-    return { frequency };
+    return { enabled, frequency };
   });
   const asked = () => personal.request.mock.calls.map(([, path, action]) => [path, action]);
   try {
@@ -553,7 +554,9 @@ it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 
     await act(flush);
     const row = () => screen.querySelector('[aria-label="먼저 말 걸기"]')!;
     const chosen = () => row().querySelector('[data-state="on"]')?.textContent;
-    expect(row().parentElement!.parentElement!.textContent).toContain("하루에 3번까지");
+    expect(row().parentElement!.parentElement!.textContent).toContain(
+      "하루에 3번까지 먼저 말해요. 직접",
+    );
     expect(chosen()).toBe("보통");
     await press("적게");
     await act(flush);
@@ -570,6 +573,13 @@ it("먼저 말 걸기는 서버가 아는 단계와 하루 횟수를 보이고, 
     expect(asked()).toHaveLength(3);
     expect(Alert.alert).toHaveBeenLastCalledWith("먼저 말 걸기", expect.any(String));
     expect(chosen()).toBe("적게");
+    // 자동 제안을 꺼 둔 계정에는 멈춰 있다는 것과 켜는 곳을 알린다.
+    act(() => root?.unmount());
+    queryClient.clear();
+    enabled = false;
+    const paused = await renderAccount(General);
+    await act(flush);
+    expect(paused.screen.textContent).toMatch(/멈춰 있어요.*오늘.*자동 제안/);
     // 이 설정을 모르는 옛 서버에서는 보이지 않는다.
     act(() => root?.unmount());
     queryClient.clear();

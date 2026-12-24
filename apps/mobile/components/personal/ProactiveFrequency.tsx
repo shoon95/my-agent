@@ -8,7 +8,7 @@ import { personalServer } from "../../lib/settings/personal-server";
 import { SettingsGroup } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
 
-type Day = { frequency?: { value: string; perDay: number } };
+type Day = { enabled?: boolean; frequency?: { value: string; perDay: number } };
 const label = "먼저 말 걸기";
 const choices = [
   { key: "less", label: "적게" },
@@ -32,7 +32,11 @@ export function ProactiveFrequency() {
   const { value, perDay } = data.frequency;
   return (
     <SettingsGroup
-      footer={`하루에 ${perDay}번까지 먼저 말해요. 직접 정한 알림과 중요한 메일은 따로 알려 드려요.`}
+      footer={
+        data.enabled === false
+          ? `지금은 멈춰 있어요. 오늘 화면에서 자동 제안을 켜면 하루에 ${perDay}번까지 먼저 말해요.`
+          : `하루에 ${perDay}번까지 먼저 말해요. 직접 정한 알림과 중요한 메일은 따로 알려 드려요.`
+      }
     >
       <MenuPicker
         label={label}

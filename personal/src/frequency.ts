@@ -68,8 +68,10 @@ export function setFrequency(db: Store, value: unknown, now: number) {
 /** 대화에서 부탁한 변경. 한 단계만 움직이고, 같은 실행이 다시 부르면 처음 결과를 준다. */
 export function moveFrequency(db: Store, change: unknown, run: string) {
   return db.atomic(() => {
-    const last = JSON.parse(setting(db, "frequencyMove") || "{}");
-    if (last.run === run) return last.result;
+    // 다른 실행이 끼어들 수 있어 최근 것 몇 개를 둔다. 하나만 두던 때의 값은 배열이 아니다.
+    const moves = [JSON.parse(setting(db, "frequencyMove") || "[]")].flat();
+    const done = moves.find((m) => m.run === run);
+    if (done) return done.result;
     const before = frequency(db);
     const move = change === "more" ? 1 : change === "less" ? -1 : 0;
     const to = level(db) + move;
@@ -80,7 +82,8 @@ export function moveFrequency(db: Store, change: unknown, run: string) {
       after: after.label,
       perDay: after.perDay,
     };
-    storeSetting(db, "frequencyMove", JSON.stringify({ run, result }));
+    const kept = [...moves, { run, result }].slice(-20);
+    storeSetting(db, "frequencyMove", JSON.stringify(kept));
     return result;
   });
 }

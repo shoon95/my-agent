@@ -54,6 +54,14 @@ export function addNote(
     kind,
   );
 }
+/** 다시 볼 주제의 제목. due는 비서가 정한 것, userDue는 사용자가 정한 것이다. */
+function topics(db: Store, key: "due" | "userDue"): string[] {
+  return JSON.parse(setting(db, key) || "[]");
+}
+function addTopics(db: Store, key: "due" | "userDue", titles: string[]) {
+  const all = [...topics(db, key), ...titles].slice(-10);
+  if (titles.length) storeSetting(db, key, JSON.stringify(all));
+}
 function pending(db: Store) {
   return db.all("SELECT * FROM followups ORDER BY at");
 }
@@ -242,7 +250,7 @@ export function planAction(
             "SELECT id FROM jobs WHERE kind IN ('brief','news') OR (kind='prepare' AND json_extract(request,'$.recovery')=1)",
           ))
             cancelWork(db, j.id);
-          for (const key of ["wake", "scheduled", "due", "asked"])
+          for (const key of ["wake", "scheduled", "due", "userDue"])
             storeSetting(db, key, "");
         } else wake(db, now);
         break;
@@ -307,34 +315,21 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       )
         db.enqueue("home", "news", topic);
     }
-    if (due.length)
-      storeSetting(
-        db,
-        "due",
-        JSON.stringify(
-          [
-            ...JSON.parse(setting(db, "due") || "[]"),
-            ...due.map((r) => r.title),
-          ].slice(-10),
-        ),
-      );
-    if (due.some((r) => !r.automatic)) storeSetting(db, "asked", "1");
+    for (const row of due)
+      addTopics(db, row.automatic ? "due" : "userDue", [row.title]);
     const automatic = setting(db, "scheduled") === "1";
-    const revisit = setting(db, "due");
     const last = Number(setting(db, "lastWake"));
     const newMail = db.one(
       "SELECT count(*) n FROM inputs WHERE kind='mail' AND at>?",
       last,
     ).n;
     // 상한과 방해 금지는 모델을 부르기 전에 본다. 사용자가 정한 주제와 새 메일만 그래도 살핀다.
-    const reason =
-      setting(db, "asked") === "1"
-        ? "asked"
-        : !quiet && talksLeft(db, now)
-          ? "news"
-          : newMail
-            ? "mail"
-            : null;
+    const open = !quiet && talksLeft(db, now) > 0;
+    const mine = topics(db, "userDue");
+    const held = newMail ? "mail" : null;
+    const reason = mine.length ? "asked" : open ? "news" : held;
+    // 사용자가 정한 주제가 든 답은 세지 않으므로, 비서가 정한 주제는 말할 수 있을 때만 함께 넘긴다.
+    const review = [...mine, ...(open ? topics(db, "due") : [])];
     const resume = quiet ? String(quiet.getTime()) : "";
     if (!reason) {
       // 그사이 온 소식은 inputs와 due에 남아 다음 날 첫 확인이나 방해 금지가 끝난 뒤에 읽는다.
@@ -346,14 +341,14 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
     const busy =
       db.one("SELECT 1 FROM jobs WHERE kind='brief'") ||
       db.one("SELECT count(*) n FROM jobs").n >= 24;
-    if (busy || (!automatic && !revisit && last && last + gap > now)) {
+    if (busy || (!automatic && !review.length && last && last + gap > now)) {
       storeSetting(db, "wake", String(busy ? now + minute : last + gap));
       return !!due.length;
     }
     storeSetting(db, "wake", resume);
     storeSetting(db, "scheduled", "");
-    if (reason !== "mail")
-      for (const key of ["due", "asked"]) storeSetting(db, key, "");
+    storeSetting(db, "userDue", "");
+    if (open) storeSetting(db, "due", "");
     const current = dashboard(db, now);
     const tasks = current.tasks.filter((t) => !t.done).slice(0, 15);
     const goals = current.goals.filter((g) => g.progress < 100).slice(0, 10);
@@ -367,9 +362,11 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
         now - 7 * day,
       )
       .reverse();
+    // 메일만 보는 확인도 lastWake를 앞당기므로 그 전에 적는다. 옛 자료는 마지막 확인까지 읽은 것으로 친다.
+    if (!setting(db, "read")) storeSetting(db, "read", String(last));
     const { newest, unread } = db.one(
       "SELECT max(at) newest, sum(at>?) unread FROM inputs WHERE kind!='memory'",
-      Number(setting(db, "read")) || last,
+      Number(setting(db, "read")),
     );
     const combined = privateInput(db, unread ?? 0);
     const previous = db.all(
@@ -379,7 +376,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
     db.write("DELETE FROM mail_notices WHERE created<?", now - 30 * day);
     db.write("DELETE FROM briefings WHERE at<?", now - 90 * day);
     if (
-      !revisit &&
+      !review.length &&
       !combined.work.length &&
       !combined.conversations.length &&
       !combined.updates.length &&
@@ -408,7 +405,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       holidays: current.holidays,
       interests: current.interests,
       upcoming: current.followups,
-      review: revisit ? JSON.parse(revisit) : [],
+      review,
     };
     // 확인하는 동안 받은 메일은 now보다 늦게 적힌다. 이번에 읽은 것까지로 친다.
     storeSetting(db, "lastWake", String(Math.max(now, newest)));
@@ -417,7 +414,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       "brief",
       JSON.stringify(
         reason === "mail"
-          ? { ...basis, updates: mail.slice(0, newMail), review: [] }
+          ? { ...basis, updates: mail.slice(0, newMail), review }
           : input,
       ),
     );
@@ -487,8 +484,17 @@ export function saveBrief(
   const line = result.note.trim();
   const mail = line && importantMail(db, updates, result.importantMail, now);
   const free = mail || reason === "asked";
-  // 답을 기다리는 사이에 단계를 낮췄을 수 있어 다시 센다. 못 한 말의 소식은 읽지 않은 것으로 둔다.
-  if (!free && (reason === "mail" || !talksLeft(db, now))) return;
+  // 답을 기다리는 사이에 단계를 낮췄거나 방해 금지가 시작됐을 수 있어 다시 본다.
+  const quiet = quietEnd(db, new Date(now));
+  if (!free && (quiet || reason === "mail" || !talksLeft(db, now))) {
+    // 못 한 말의 소식은 읽지 않은 것으로, 주제는 다시 볼 것으로 두고, 방해 금지가 끝나면 바로 다시 본다.
+    addTopics(db, "due", review);
+    if (quiet && reason !== "mail") {
+      storeSetting(db, "wake", String(quiet.getTime()));
+      storeSetting(db, "scheduled", "1");
+    }
+    return;
+  }
   if (reason === "news") storeSetting(db, "read", setting(db, "lastWake"));
   for (const [kind, title, content] of [
     ["idea", result.ideaTitle, result.idea],
