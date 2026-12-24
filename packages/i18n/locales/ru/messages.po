@@ -2094,6 +2094,10 @@ msgstr "Все задания"
 msgid "All time"
 msgstr "За всё время"
 
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "All your routines are paused"
+msgstr "Все ваши задачи приостановлены"
+
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
 msgid "Allow"
@@ -15343,6 +15347,10 @@ msgstr "Восстановление вашего рабочего простр�
 #: apps/web/src/components/computers/ComputerMaintenanceActions.tsx
 msgid "Restoring…"
 msgstr "Восстановление…"
+
+#: apps/web/src/pages/routines/routine-pause.tsx
+msgid "Resume"
+msgstr "Возобновить"
 
 #: apps/mobile/components/inbox/bot-organize-modal.tsx
 #: apps/mobile/components/inbox/chat-menu-items.ios.tsx
