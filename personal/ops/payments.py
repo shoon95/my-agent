@@ -46,7 +46,7 @@ UNPAID = words(
     r"(?:payment|charge|card) (?:has |was |is )?(?:failed|declined|unsuccessful)",
     r"(?:unable to|could ?n[o']t|could not) (?:process|charge|collect)",
     r"upcoming (?:payment|charge|invoice)|\bunpaid\b|\bnot (?:been |yet )*paid\b",
-    r"you paid:? ?\$?0(?:\.00)?(?![.,]?\d)|(?<![\d.,])0(?:\.00)? (?:was|has been) paid",
+    r"you paid:? ?\$?0(?:\.00)?(?![.,]?\d)|(?<![\w.,])0(?:\.00)? (?:was|has been) paid",
 )
 # UNPAID와 DONE은 금액을 줄여 쓴 글에서 찾는다. 0이면 $0, 아니면 $1이다.
 DONE = words(
