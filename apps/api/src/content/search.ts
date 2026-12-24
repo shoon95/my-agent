@@ -36,19 +36,27 @@ const UNINDEXED_SCAN_LIMIT = 200;
  */
 const NOT_DELIVERY = Prisma.sql`NOT (m.blocks @> ${JSON.stringify([{ kind: "delivery" }])}::jsonb)`;
 
-/** Fields of a stored message that hold no words: what a part is, how it stands, and ids. */
-const WORDLESS_FIELD = "^(kind|status|id|.+Id)$";
-const wordless = new RegExp(WORDLESS_FIELD);
+/** Fields of a stored message that hold no words. */
+const CODE_FIELD = "^(id|.+Id|mimeType)$";
+/** Fields with a few set values, such as `detailFormat: "text"`: what a part is or how it stands. */
+const CHOICE_FIELD =
+  "^(amountSource|change|detailFormat|endReason|field|format|imageHandling|input|intent|kind|outcome|purpose|reportKind|role|status|thinkingLevel|transport|type)$";
+/** The arguments of a tool can have a field of that name too, with words in it. */
+const CHOICE = "^[A-Za-z_-]+$";
+const [codeField, choiceField, choice] = [CODE_FIELD, CHOICE_FIELD, CHOICE].map(
+  (pattern) => new RegExp(pattern),
+) as [RegExp, RegExp, RegExp];
 /** The same rule for Postgres. */
-const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "${WORDLESS_FIELD}")).value[*] ? (@.type() == "string")`;
+const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "${CODE_FIELD}") && !(@.key like_regex "${CHOICE_FIELD}" && @.value.type() == "string" && @.value like_regex "${CHOICE}")).value[*] ? (@.type() == "string")`;
 
 function storedWords(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) return value.flatMap(storedWords);
   if (!isRecord(value)) return [];
-  return Object.entries(value).flatMap(([field, item]) =>
-    wordless.test(field) ? [] : storedWords(item),
-  );
+  return Object.entries(value).flatMap(([field, item]) => {
+    const chosen = choiceField.test(field) && typeof item === "string" && choice.test(item);
+    return chosen || codeField.test(field) ? [] : storedWords(item);
+  });
 }
 
 interface MessageMatch {

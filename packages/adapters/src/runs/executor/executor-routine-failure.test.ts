@@ -843,6 +843,20 @@ describe("running a routine retry", () => {
     },
   );
 
+  it("tells open apps again when neither they nor the phone could be told", async () => {
+    const { executor, send, publishChatAlert } = retryHarness({ active: false });
+    const error = new Error("temporarily unavailable");
+    publishChatAlert.mockRejectedValueOnce(error);
+    send.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+
+    await expect(executor.retryRoutineRun("run-1")).rejects.toThrow(error);
+    await expect(executor.retryRoutineRun("run-1")).rejects.toThrow(error);
+    await executor.retryRoutineRun("run-1");
+
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(publishChatAlert).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     ["paused", { active: false }],
     ["archived", { archived: true }],
