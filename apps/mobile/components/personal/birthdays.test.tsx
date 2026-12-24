@@ -44,9 +44,10 @@ vi.mock("../settings/settings-group", () => ({
 
 const people = [{ name: "가나", day: "05-03" }];
 const more = [...people, { name: "다라", day: "12-31" }];
-/** 개인 비서 서버. 켤 때마다 번호가 하나씩 는다. birthdays가 없으면 옛 서버다. */
+/** 개인 비서 서버. birthdays가 없으면 옛 서버다. */
 let server: { today: string; birthdays?: { id: string; count: number } | null };
-let sent: { people: Person[] | null; id?: string }[];
+/** 켤 때의 번호는 폰이 새로 지으므로 적지 않는다. */
+let sent: { people: Person[] | null; id?: string; on?: boolean }[];
 let turns = 0;
 const read = phone.birthdays!;
 const root = createRoot(document.body.appendChild(document.createElement("div")));
@@ -84,9 +85,10 @@ beforeEach(() => {
   read.mockReset().mockResolvedValue(people);
   vi.mocked(requestPersonal).mockImplementation(async (_generation, _path, action) => {
     if (action) {
-      const { people, id } = action as (typeof sent)[number];
-      sent.push(id ? { people, id } : { people });
-      if (!id) server.birthdays = people && { id: `켬${++turns}`, count: people.length };
+      const { people, id = "", on } = action as (typeof sent)[number];
+      const known = id ? { people, id } : { people };
+      sent.push(on ? { people, on } : known);
+      if (on || !people) server.birthdays = people && { id, count: people.length };
     }
     return { ...server };
   });
@@ -102,12 +104,12 @@ it("켤 때만 권한을 묻고, 이름과 월·일을 한 번 보낸다. 끄면
   expect(phone.allowed).not.toHaveBeenCalled();
   await press();
   expect(phone.allowed.mock.calls).toEqual([["contacts", true]]);
-  expect(sent).toEqual([{ people }]);
+  expect(sent).toEqual([{ people, on: true }]);
   expect(text()).toContain("켬 1명의 생일을 알고 있어요.");
   await refresh("2026-12-24");
   expect(read).toHaveBeenCalledTimes(1);
   await press();
-  expect(sent).toEqual([{ people }, { people: null }]);
+  expect(sent).toEqual([{ people, on: true }, { people: null }]);
   expect(text()).toContain("끔 ");
 });
 
@@ -121,7 +123,9 @@ it("권한을 거절하면 읽지 않고, 폰 설정에서 켜는 길을 알려 
   phone.allowed.mockResolvedValue(true);
   vi.mocked(requestPersonal).mockRejectedValueOnce(Error("request"));
   await press();
-  expect(text()).toContain("끔 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+  expect(text()).toContain(
+    "끔 바뀌었는지 확인하지 못했어요. 이 화면을 다시 열면 지금 상태가 보여요.",
+  );
   read.mockResolvedValue([]);
   await press();
   expect(text()).toContain("켬 연락처에 적힌 생일이 없어요.");
@@ -131,7 +135,8 @@ it("오늘 화면을 열면 하루 한 번만 다시 보고, 달라졌을 때만
   await show();
   await press();
   const { id } = server.birthdays!;
-  await refresh("2026-12-25");
+  // 서버의 답을 기다리는 사이 다시 열어도 한 번만 본다.
+  await Promise.all([refresh("2026-12-25"), refresh("2026-12-25")]);
   await refresh("2026-12-25");
   expect(read).toHaveBeenCalledTimes(2);
   expect(sent).toHaveLength(1);
@@ -170,18 +175,29 @@ it("오늘 화면을 열면 하루 한 번만 다시 보고, 달라졌을 때만
   expect(read).toHaveBeenCalledTimes(1);
 });
 
-it("켜다 실패하면 서버에 남은 생일을 지우고, 지우지도 못하면 켜진 것으로 보인다", async () => {
+it("켜다 답을 잃어도 다른 폰의 생일을 지우지 않고, 다시 열면 실제 상태를 보이며 이어서 보낸다", async () => {
   await show();
+  // 번호를 적지 못하면 보내지도 않는다.
   const full = vi.spyOn(SecureStore, "setItem").mockImplementation(() => {
     throw Error("full");
   });
   await press();
   full.mockRestore();
-  expect(sent).toEqual([{ people }, { people: null }]);
-  expect(text()).toContain("끔 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+  expect(sent).toEqual([]);
   loseAnswer();
   await press();
-  expect(text()).toContain("켬 바꾸지 못했어요.");
+  expect(text()).toContain(
+    "끔 바뀌었는지 확인하지 못했어요. 이 화면을 다시 열면 지금 상태가 보여요.",
+  );
+  await show();
+  expect(text()).toContain("켬 1명의 생일을 알고 있어요.");
+  const { id } = server.birthdays!;
+  await refresh("2026-12-24");
+  await refresh("2026-12-24");
+  expect(sent).toEqual([
+    { people, on: true },
+    { people, id },
+  ]);
 });
 
 it("생일을 읽지 못하는 앱이나 옛 서버에서는 줄을 보이지 않는다", async () => {
