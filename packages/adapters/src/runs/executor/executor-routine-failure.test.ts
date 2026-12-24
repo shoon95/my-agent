@@ -7,6 +7,7 @@ import {
   TransientModelError,
 } from "@rakazo/adapter-kit";
 import { MODEL_REQUIRED_CONTEXT_ERROR, modelFallbackFailure } from "@rakazo/core";
+import { deferred, flush } from "@rakazo/core/test-async";
 import type * as DbModule from "@rakazo/db";
 import { countUnreadInboxChats } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
@@ -804,19 +805,21 @@ function retryHarness(scenario: RetryScenario = {}) {
     if (scenario.enqueueFails) throw new Error("queue down");
   });
   const send = vi.fn(async (_message: NotificationMessage, _context: unknown) => undefined);
+  const publishChatAlert = vi.fn(async () => undefined);
   const executor = createRunExecutor({
     prisma,
     jobs: { enqueue, cancel: async () => undefined },
+    events: { publishChatAlert },
     notifications: { send },
   } as unknown as Parameters<typeof createRunExecutor>[0]);
-  return { executor, prisma, tx, enqueue, send };
+  return { executor, prisma, tx, enqueue, send, publishChatAlert };
 }
 
 describe("running a routine retry", () => {
   it.each(["preference lookup", "delivery"])(
     "propagates abandoned retry %s failures so the job can retry the notice",
     async (failure) => {
-      const { executor, prisma, send, enqueue } = retryHarness({ active: false });
+      const { executor, prisma, send, enqueue, publishChatAlert } = retryHarness({ active: false });
       const error = new Error("temporarily unavailable");
       if (failure === "preference lookup") {
         prisma.routine.findUnique.mockResolvedValueOnce({
@@ -835,10 +838,44 @@ describe("running a routine retry", () => {
       await executor.retryRoutineRun("run-1");
 
       expect(send).toHaveBeenCalledTimes(failure === "delivery" ? 2 : 1);
+      expect(publishChatAlert).toHaveBeenCalledOnce();
       expect(enqueue).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     },
   );
+
+  it("pushes to the phone while the alert to open apps hangs", async () => {
+    const { executor, send, publishChatAlert } = retryHarness({ active: false });
+    const alert = deferred<undefined>();
+    publishChatAlert.mockReturnValueOnce(alert.promise);
+    send.mockRejectedValueOnce(new Error("temporarily unavailable"));
+
+    await expect(executor.retryRoutineRun("run-1")).rejects.toThrow();
+    await executor.retryRoutineRun("run-1");
+    expect(send).toHaveBeenCalledTimes(2);
+    // The push tried again leaves the apps to the alert under way.
+    expect(publishChatAlert).toHaveBeenCalledOnce();
+
+    // Its late end leaves nothing behind that would keep the apps from hearing of the run again.
+    alert.resolve(undefined);
+    await flush();
+    await executor.retryRoutineRun("run-1");
+    expect(publishChatAlert).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells open apps again when neither they nor the phone could be told", async () => {
+    const { executor, send, publishChatAlert } = retryHarness({ active: false });
+    const error = new Error("temporarily unavailable");
+    publishChatAlert.mockRejectedValueOnce(error);
+    send.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+
+    await expect(executor.retryRoutineRun("run-1")).rejects.toThrow(error);
+    await expect(executor.retryRoutineRun("run-1")).rejects.toThrow(error);
+    await executor.retryRoutineRun("run-1");
+
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(publishChatAlert).toHaveBeenCalledTimes(2);
+  });
 
   it.each([
     ["paused", { active: false }],
@@ -1101,7 +1138,7 @@ describe("exhausted routine retry notification", () => {
   it.each(["run lookup", "preference lookup", "delivery"])(
     "propagates %s failures so reconciliation retains the notice",
     async (failure) => {
-      const { executor, prisma, send } = retryHarness();
+      const { executor, prisma, send, publishChatAlert } = retryHarness();
       const error = new Error("temporarily unavailable");
       if (failure === "run lookup") prisma.run.findUnique.mockRejectedValueOnce(error);
       if (failure === "preference lookup") prisma.routine.findUnique.mockRejectedValueOnce(error);
@@ -1110,6 +1147,7 @@ describe("exhausted routine retry notification", () => {
       await expect(executor.notifyRoutineRetryAttemptsExhausted("run-1")).rejects.toThrow(error);
       await executor.notifyRoutineRetryAttemptsExhausted("run-1");
       expect(send).toHaveBeenCalledTimes(failure === "delivery" ? 2 : 1);
+      expect(publishChatAlert).toHaveBeenCalledOnce();
     },
   );
 

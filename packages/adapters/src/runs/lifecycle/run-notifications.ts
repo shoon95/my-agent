@@ -151,8 +151,15 @@ export async function notifyRun(
     sourceMessageId?: string | null;
   },
   message: NotificationMessage,
-  /** `pushOnly` is for a push tried again: open apps heard of it the first time. */
-  options: { retryOnFailure?: boolean; pushOnly?: boolean } = {},
+  /**
+   * `pushOnly` is for a push tried again: open apps heard of it the first time. `tellingApps` gets
+   * whether they did, as soon as the alert is on its way.
+   */
+  options: {
+    retryOnFailure?: boolean;
+    pushOnly?: boolean;
+    tellingApps?: (told: Promise<boolean>) => void;
+  } = {},
 ) {
   if (
     (!deps.notifications && !deps.events.publishChatAlert) ||
@@ -405,6 +412,7 @@ async function deliverChatNotice(
     bot?: { id: string; name: string; color: string; avatarSet: string };
     retryOnFailure?: boolean;
     pushOnly?: boolean;
+    tellingApps?: (told: Promise<boolean>) => void;
   },
 ): Promise<string[]> {
   const { spaceId, groupId, bot } = input;
@@ -439,6 +447,13 @@ async function deliverChatNotice(
             input.externalConversationId,
           ),
     }));
+  // Handed on rather than waited for: a phone hears even while the alert to open apps hangs.
+  if (!input.pushOnly)
+    input.tellingApps?.(
+      Promise.all(recipients.map((recipient) => recipient.alertPublishedAt)).then((published) =>
+        published.every(Boolean),
+      ),
+    );
   const notifications = deps.notifications;
   if (!notifications || !recipients.length) return recipients.map(({ userId }) => userId);
   // One deadline across recipient batches. A later reply cannot postpone this one.
