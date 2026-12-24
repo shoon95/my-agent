@@ -192,7 +192,9 @@ it("names weekdays in the app's language and statuses by their label", async () 
 
 it("saves an event's place, links it to a map, and asks before opening a meeting link", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 10, 9) });
-  const entries = ["Pier 39 & Embarcadero", "https://meet.example.test/a (passcode 1)", null].map(
+  const unreadable = "https://meet.example.test:abc (passcode 1)";
+  const meeting = "https://meet.example.test/a (passcode 1)";
+  const entries = ["Pier 39 & Embarcadero", meeting, null, unreadable].map(
     (location, index): CalendarEntry => ({
       id: `rec:${index}`,
       source: "collection",
@@ -260,6 +262,14 @@ it("saves an event's place, links it to a map, and asks before opening a meeting
     await fill("cal-edit-location", "Coit Tower");
     await save("cal-edit-title");
     expect(api.calendar.updateEntry.mock.lastCall![0]).toMatchObject({ location: "Coit Tower" });
+
+    // Nothing opens for an address that cannot be read: a map would be sent the passcode.
+    await click("Event 3");
+    expect(links().map((link) => [link.textContent, link.hasAttribute("href")])).toEqual([
+      [unreadable, false],
+    ]);
+    await click("Edit");
+    await save("cal-edit-title");
 
     await click("Event 1");
     expect(links()[0]!.textContent).toBe("https://meet.example.test/a (passcode 1)");

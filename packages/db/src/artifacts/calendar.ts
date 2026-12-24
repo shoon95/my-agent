@@ -397,23 +397,25 @@ export const ensureCalendarCollection = (
 /**
  * 장소 칸이 없던 달력은 장소를 처음 적을 때 칸을 더한다. 한 문장으로 지금의 칸 뒤에 붙이므로 여럿이 함께
  * 적어도 칸은 하나이고, 그사이 바뀐 다른 칸도 남는다. 칸이 이미 상한이면 더하지 않는다. 장소는 저장되고 일정에
- * 보이며, 표에만 칸이 없다. 같은 id를 다른 종류로 쓰는 칸이 있으면 그 값을 덮지 않게 거절한다.
+ * 보이며, 표에만 칸이 없다. 같은 id를 다른 종류로 쓰는 칸이 있으면 그 값을 덮지 않게 거절한다. 그사이 생긴 칸도
+ * 보도록 더한 뒤에 다시 읽어 확인한다.
  */
-async function ensureLocationField(
-  prisma: PrismaClient,
-  calendar: { id: string; fields: unknown },
-): Promise<void> {
-  if (!locationIsPlace(readCollectionFields(calendar.id, calendar.fields)))
-    throw new ClientError(
-      "CONFLICT",
-      "This calendar already has a location field that is not text. Make it a text field to save a place.",
-    );
+async function ensureLocationField(prisma: PrismaClient, calendarId: string): Promise<void> {
   const field = JSON.stringify([CALENDAR_LOCATION_FIELD]);
   const same = JSON.stringify([{ id: CALENDAR_LOCATION_FIELD.id }]);
   await prisma.$executeRaw`
     UPDATE collections SET fields = fields || ${field}::jsonb, "updatedAt" = now()
-    WHERE id = ${calendar.id} AND NOT fields @> ${same}::jsonb
+    WHERE id = ${calendarId} AND NOT fields @> ${same}::jsonb
       AND jsonb_array_length(fields) < ${COLLECTION_MAX_FIELDS}`;
+  const { fields } = await prisma.collection.findUniqueOrThrow({
+    where: { id: calendarId },
+    select: { fields: true },
+  });
+  if (!locationIsPlace(readCollectionFields(calendarId, fields)))
+    throw new ClientError(
+      "CONFLICT",
+      "This calendar already has a location field that is not text. Make it a text field to save a place.",
+    );
 }
 
 export async function createWorkspaceCalendarEntry(
@@ -430,7 +432,7 @@ export async function createWorkspaceCalendarEntry(
 
   const memberUserId = options?.memberUserId ?? (actor.privateWritesOnly ? actor.userId : null);
   const calendarCollection = await ensureCalendarCollection(prisma, actor, memberUserId);
-  if (input.location) await ensureLocationField(prisma, calendarCollection);
+  if (input.location) await ensureLocationField(prisma, calendarCollection.id);
 
   const values: Record<string, unknown> = {
     title: input.title,
@@ -498,9 +500,9 @@ export async function updateWorkspaceCalendarEntry(
     throw new ClientError("BAD_REQUEST", "End time must be after start time");
   }
 
-  if (input.location) await ensureLocationField(prisma, existing.collection);
+  if (input.location) await ensureLocationField(prisma, existing.collection.id);
   const fields = readCollectionFields(existing.collection.id, existing.collection.fields);
-  const setsPlace = input.location !== undefined && locationIsPlace(fields);
+  const setsPlace = input.location || (input.location === null && locationIsPlace(fields));
   const currentValues = readRecordValues(existing.id, existing.values);
   const nextValues: Record<string, unknown> = {
     ...currentValues,

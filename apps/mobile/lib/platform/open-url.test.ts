@@ -132,15 +132,15 @@ it("shows an address in Android's map app, and says when there is none, as on iP
 it("opens an event's place in the map app or a web map, and a meeting link through the prompt", async () => {
   const confirm = vi.fn();
   mocks.platform.OS = "android";
-  await openPlace("Pier 39", confirm);
+  await openPlace({ map: "Pier 39" }, confirm);
   mocks.platform.OS = "ios";
-  await openPlace("Pier 39", confirm);
+  await openPlace({ map: "Pier 39" }, confirm);
   expect(mocks.openURL.mock.calls.map(([url]) => url)).toEqual([
     "geo:0,0?q=Pier%2039",
     "https://www.google.com/maps/search/?api=1&query=Pier%2039",
   ]);
   expect(confirm).not.toHaveBeenCalled();
-  await openPlace("https://meet.example.test/a (passcode 1)", confirm);
+  await openPlace({ link: "https://meet.example.test/a" }, confirm);
   expect(confirm).toHaveBeenCalledExactlyOnceWith("https://meet.example.test/a");
   expect(mocks.openURL).toHaveBeenCalledTimes(2);
 });

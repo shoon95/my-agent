@@ -338,6 +338,19 @@ describe.skipIf(!enabled)("collections & calendar (PostgreSQL)", () => {
     );
     expect(kept.values).toMatchObject({ title: "Dentist", ...values });
 
+    // The same when that field appears while a place is being saved.
+    await setFields(old);
+    const findFirst = async ({ args, query }: { args: object; query: (a: object) => unknown }) => {
+      const found = await query(args);
+      await setFields([...old, own]);
+      return found;
+    };
+    const racing = prisma.$extends({ query: { collectionRecord: { findFirst } } });
+    const late = { recordId: first, location: "Pier 39" };
+    await expect(
+      as(() => updateWorkspaceCalendarEntry(racing as never, actor, late)),
+    ).rejects.toMatchObject(taken);
+
     // A calendar with every field it may have keeps the place, and its fields can still be changed.
     const more = Array.from({ length: COLLECTION_MAX_FIELDS - old.length }, (_, i) => `f${i}`);
     const full = [...old, ...more.map((id) => ({ id, name: id, type: "text" as const }))];

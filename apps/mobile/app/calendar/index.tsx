@@ -7,7 +7,7 @@ import {
   entryDayKeys,
   localDateKey,
   localDateOfDay,
-  placeWebLink,
+  placeTarget,
   startOfDayLocal,
 } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
@@ -151,13 +151,12 @@ export default function CalendarScreen() {
       .filter(Boolean)
       .join("\n\n");
     const buttons: AlertButton[] = [];
-    if (entry.location) {
-      const place = entry.location;
+    const place = entry.location ? placeTarget(entry.location) : null;
+    if (place)
       buttons.push({
-        text: placeWebLink(place) ? t`Open link` : t`Open map`,
+        text: "link" in place ? t`Open link` : t`Open map`,
         onPress: () => void openPlace(place, openLink),
       });
-    }
     if (entry.editable && entry.recordId) {
       const recordId = entry.recordId;
       if (entry.status !== "done") {

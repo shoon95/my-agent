@@ -18,13 +18,16 @@ export function webMapUrl(place: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encoded(place)}`;
 }
 
-/** 장소에 화상 회의 주소를 적었으면 뒤에 붙은 말을 뺀 그 주소. 주소로 읽을 수 없으면 null이다. */
-export function placeWebLink(place: string): string | null {
-  const link = /^https?:\/\/\S+/i.exec(place)?.[0];
-  if (!link) return null;
+/**
+ * 일정의 장소를 누르면 열 것. 앞에 이름이 있으면 지도에서 그 이름을 찾고, 주소로 시작하면 그 주소를 연다. 주소
+ * 뒤에는 회의 암호를 적기도 해 어디에도 넘기지 않는다. 주소를 읽을 수 없으면 열 것이 없다.
+ */
+export function placeTarget(place: string): { map: string } | { link: string } | null {
+  const [name = "", link = ""] = place.split(/(https?:\/\/\S*)/i);
+  if (name.trim()) return { map: name.trim() };
   try {
     new URL(link);
-    return link;
+    return { link };
   } catch {
     return null;
   }

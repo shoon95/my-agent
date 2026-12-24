@@ -3,7 +3,7 @@ import { blocksToAgentHistoryText } from "./attachments.js";
 import {
   directionsBlock,
   mapAppUrls,
-  placeWebLink,
+  placeTarget,
   webDirectionsUrl,
   webMapUrl,
 } from "./directions.js";
@@ -56,19 +56,19 @@ it("복사하면 이름과 주소가 나오고, 봇의 다음 차례에는 주�
   );
 });
 
-it("장소는 웹 지도에서 찾고, 화상 회의 주소면 그 주소를 뒤에 붙은 말 없이 연다", () => {
+it("장소는 웹 지도에서 이름만 찾고, 화상 회의 주소면 그 주소를 연다. 뒤에 붙은 말은 넘기지 않는다", () => {
   const href = webMapUrl(TRICKY);
   expect(href.split("?")[0]).toBe("https://www.google.com/maps/search/");
   expect(href).not.toMatch(/[()'"<>\s]/);
   expect(Object.fromEntries(new URL(href).searchParams)).toEqual({ api: "1", query: TRICKY });
-  expect(placeWebLink("HTTPS://meet.example.test/a-b (암호 1234)")).toBe(
-    "HTTPS://meet.example.test/a-b",
-  );
-  for (const place of [
-    "강남역 https://example.test",
-    "httpstown",
-    "javascript:alert(1)",
-    "https://meet.example.test:abc",
-  ])
-    expect(placeWebLink(place)).toBeNull();
+  expect(placeTarget("HTTPS://meet.example.test/a-b (암호 1234)")).toEqual({
+    link: "HTTPS://meet.example.test/a-b",
+  });
+  for (const place of ["강남역 2번 출구", "httpstown", "javascript:alert(1)"])
+    expect(placeTarget(place)).toEqual({ map: place });
+  expect(placeTarget("본관 3층 https://meet.example.test/a 암호 1234")).toEqual({
+    map: "본관 3층",
+  });
+  for (const place of ["https://meet.example.test:abc 암호 1234", "https:// 암호 1234"])
+    expect(placeTarget(place)).toBeNull();
 });

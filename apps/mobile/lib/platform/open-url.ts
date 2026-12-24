@@ -1,5 +1,6 @@
 import type { Directions } from "@rakazo/contracts";
-import { mapAppUrls, placeWebLink, webDirectionsUrl, webMapUrl } from "@rakazo/core";
+import type { placeTarget } from "@rakazo/core";
+import { mapAppUrls, webDirectionsUrl, webMapUrl } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { Linking, Platform } from "react-native";
 
@@ -107,10 +108,12 @@ export async function openMapApp(address: string): Promise<boolean> {
 }
 
 /** 일정의 장소를 지도에서 연다. 화상 회의 주소는 지도 대신 `openLink`(열기 전에 묻는 링크)로 연다. */
-export async function openPlace(place: string, openLink: (url: string) => void): Promise<void> {
-  const link = placeWebLink(place);
-  if (link) openLink(link);
-  else if (!(await openMapApp(place))) await openExternalUrl(webMapUrl(place));
+export async function openPlace(
+  target: NonNullable<ReturnType<typeof placeTarget>>,
+  openLink: (url: string) => void,
+): Promise<void> {
+  if ("link" in target) openLink(target.link);
+  else if (!(await openMapApp(target.map))) await openExternalUrl(webMapUrl(target.map));
 }
 
 /**

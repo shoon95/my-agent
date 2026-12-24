@@ -9,7 +9,7 @@ import {
   followStream,
   localDateKey,
   monthGridDays,
-  placeWebLink,
+  placeTarget,
   startOfDayLocal,
   webMapUrl,
 } from "@rakazo/core";
@@ -17,6 +17,7 @@ import {
   Badge,
   Button,
   buttonVariants,
+  cn,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -629,7 +630,9 @@ function CreateCalendarEntryDialog({
 
 /** 지도 주소는 앱이 만들어 바로 연다. 장소에 적힌 주소는 대화의 링크처럼 열기 전에 묻는다. */
 function EntryLocation({ location }: { location: string }) {
-  const link = placeWebLink(location);
+  const target = placeTarget(location);
+  const link = target && "link" in target ? target.link : undefined;
+  const map = target && "map" in target ? webMapUrl(target.map) : undefined;
   const container = useRef<HTMLParagraphElement>(null);
   const dialog = useLinkPrompt(container);
   const Icon = link ? ExternalLink : MapPin;
@@ -638,11 +641,14 @@ function EntryLocation({ location }: { location: string }) {
       <p ref={link ? container : undefined} className="flex items-start gap-2 text-body">
         <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <a
-          href={link ?? webMapUrl(location)}
+          href={link ?? map}
           target="_blank"
           rel="noopener noreferrer"
           dir="auto"
-          className="min-w-0 wrap-anywhere text-foreground underline underline-offset-4"
+          className={cn(
+            "min-w-0 wrap-anywhere text-foreground",
+            target && "underline underline-offset-4",
+          )}
         >
           {location}
         </a>
