@@ -16,6 +16,7 @@ import {
   validateBrief,
 } from "./continuity";
 import { noticeSchema } from "./notices";
+import { promiseSchema } from "./promises";
 import { toldThisMorning } from "./morning";
 import { planSchema, saveBrief } from "./planner";
 import { wake } from "./settings";
@@ -62,6 +63,7 @@ export class Store {
         "CREATE TABLE IF NOT EXISTS reply_jobs(job TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, room TEXT REFERENCES reply_sessions(room) ON DELETE CASCADE, sender TEXT NOT NULL, at INTEGER NOT NULL)",
         ...planSchema,
         ...noticeSchema,
+        ...promiseSchema,
         ...continuitySchema,
         "CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)",
       ].join(";") + ";",

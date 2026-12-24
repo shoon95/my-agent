@@ -1,0 +1,68 @@
+const day = 86_400_000;
+const names = "월화수목금토일";
+const near: Record<string, number> = {
+  오늘: 0,
+  금일: 0,
+  내일모레: 2,
+  모레: 2,
+  내일: 1,
+  명일: 1,
+  익일: 1,
+};
+/** 그날이 기한임을 뜻하는 말. 사이에 시각이 있어도 된다. */
+const limit = String.raw`(?:\s*(?:오전|오후|저녁|밤|\d{1,2}시(?:\s*(?:반|\d{1,2}분))?))*\s*(?:전\s?)?(?:까지|중으로|중에|안으로|안에|내로)`;
+const weekday = String.raw`(?:\s*\(?[${names}](?:요일|\)))?`;
+const dates = new RegExp(
+  String.raw`(?<!(?:지난|저번|매)\s*주?\s*|\d)(?:` +
+    [
+      `(?<near>${Object.keys(near).join("|")})`,
+      String.raw`(?:(?<week>이번\s*주|금주|다음\s*주|차주)\s*)?(?<name>[${names}])요일`,
+      String.raw`(?<month>\d{1,2})월\s*(?<date>\d{1,2})일${weekday}`,
+      // "3일 정도"나 "1/2"와 헷갈리지 않게 뒤에 오는 말을 본다.
+      String.raw`(?:(?<month>\d{1,2})\/(?<date>\d{1,2})|(?<date>\d{1,2})일)(?=\s*(?:에|\(|오전|오후|전?\s?까지))${weekday}`,
+    ].join("|") +
+    `)(?<limit>${limit})?`,
+  "g",
+);
+
+/**
+ * 글에 적힌 기한. 글을 쓴 날(from)에서 센다. 하루로 정할 수 없으면 빈 글이다.
+ * relative가 false이면 쓴 날을 몰라도 되는 "12월 18일"만 읽는다.
+ */
+export function dueDate(text: string, from: string, relative = true) {
+  const start = Date.parse(from);
+  const now = new Date(start);
+  const found = [...text.matchAll(dates)].flatMap(({ groups = {} }) => {
+    if (!relative && !groups.month) return [];
+    // "오늘 말씀하신 자료"처럼 지난 일을 말할 때가 많다.
+    if (near[groups.near] === 0 && !groups.limit) return [];
+    let at: number;
+    if (groups.date) {
+      const wanted = Number(groups.date);
+      const index = groups.month ? Number(groups.month) - 1 : now.getUTCMonth();
+      const pick = (months: number) => {
+        const day = new Date(
+          Date.UTC(now.getUTCFullYear(), index + months, wanted),
+        );
+        return day.getUTCDate() === wanted ? day.getTime() : NaN;
+      };
+      at = pick(0);
+      if (!groups.month && at < start) at = pick(1);
+      // 1월을 말하는 12월이면 내년이다. 얼마 지나지 않은 날은 지난 일을 말한 것이다.
+      if (at < start - 180 * day) at = pick(12);
+    } else if (groups.name) {
+      // 월요일이 0이다.
+      const ahead = names.indexOf(groups.name) - ((now.getUTCDay() + 6) % 7);
+      const next = /다음|차주/.test(groups.week ?? "") ? 7 : 0;
+      at = start + (groups.week ? ahead + next : (ahead + 7) % 7 || 7) * day;
+    } else at = start + near[groups.near] * day;
+    // "금요일 전까지"는 그 전날까지고, "금요일 3시 전까지"는 그날까지다.
+    if (/^\s*전/.test(groups.limit ?? "")) at -= day;
+    return at >= start ? [{ at, firm: !!groups.limit }] : [];
+  });
+  const firm = found.filter((x) => x.firm);
+  const days = new Set((firm.length ? firm : found).map((x) => x.at));
+  return days.size === 1
+    ? new Date([...days][0]).toISOString().slice(0, 10)
+    : "";
+}

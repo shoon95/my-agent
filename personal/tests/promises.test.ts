@@ -1,0 +1,323 @@
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import test from "node:test";
+import { pruneTransient } from "../src/continuity";
+import { dueDate } from "../src/due-date";
+import { dashboard, planAction } from "../src/planner";
+import type { Said, Written } from "../src/promises";
+import { setting } from "../src/settings";
+import { Mailbox } from "../src/sources";
+import { korea, mornings } from "./morning.test";
+
+const heading = "메일과 회의에서 나온 일 (이미 하셨나요?)";
+/** 12월에 보낸 메일. 대화를 적지 않으면 새로 쓴 메일이다. */
+const wrote = (
+  id: string,
+  at: string,
+  text: string,
+  more: Partial<Written> = {},
+): Written => ({
+  mail: `<${id}@x>`,
+  thread: `<${id}@x>`,
+  to: "kim@example.com",
+  title: "견적 문의",
+  text,
+  at: korea(at),
+  ...more,
+});
+/** 약속이라고 고르는 모델. */
+const picks = ({ said = [] }: { said?: Said[] }) => ({
+  promises: said.flatMap(({ text }, n) => (/부탁/.test(text) ? [] : [n + 1])),
+});
+const lines = (text = "") =>
+  text.split("\n").filter((line) => /^- (?:“|그 밖에)/.test(line));
+
+test("a date is read only when the sentence names one day", () => {
+  // 12월 17일은 목요일이다.
+  const cases: [text: string, due: string, alone?: string][] = [
+    ["오늘 중으로 보낼게요", "12-17"],
+    ["내일까지 견적서 보내 드릴게요", "12-18"],
+    ["내일 오후 3시까지 보내 드리겠습니다", "12-18"],
+    ["내일모레 드릴게요", "12-19"],
+    ["금요일까지", "12-18"],
+    ["목요일까지 드릴게요", "12-24"],
+    ["이번 주 토요일까지", "12-19"],
+    ["다음 주 수요일 오전까지", "12-23"],
+    ["12월 18일(금)까지", "12-18", "12-18"],
+    ["12월 21일 월요일에 보내 드릴게요", "12-21", "12-21"],
+    ["12/18(금) 오전까지", "12-18", "12-18"],
+    ["18일(금)까지 드릴게요", "12-18"],
+    // 전날까지다. 시각이 있으면 그날이다.
+    ["금요일 전까지 드릴게요", "12-17"],
+    ["금요일 3시 전까지 드릴게요", "12-18"],
+    // "까지"가 붙은 날이 기한이다.
+    ["월요일 회의 자료 내일까지 보낼게요", "12-18"],
+    ["지난 금요일 자료 내일 보낼게요", "12-18"],
+    ["1월 5일까지", "2027-01-05", "2027-01-05"],
+    ["3일까지 드릴게요", "2027-01-03"],
+  ];
+  for (const none of [
+    "미정",
+    "이번 주 화요일",
+    "이번 주 안에 드릴게요",
+    "지난주 금요일 회의 자료 보내 드릴게요",
+    "매주 월요일에 보내 드릴게요",
+    "월요일 회의와 수요일 회의 자료를 보내 드릴게요",
+    "오늘 말씀하신 자료 보내 드릴게요",
+    "12월 3일 회의 자료 보낼게요",
+    "12월 40일까지",
+    "3일 정도 걸릴 것 같아요",
+    "3일 안에 보낼게요",
+    "1/2 정도 끝냈어요",
+  ])
+    cases.push([none, ""]);
+  const full = (due = "") => (due.length === 5 ? "2026-" + due : due);
+  for (const [text, due, alone] of cases) {
+    assert.equal(dueDate(text, "2026-12-17"), full(due), text);
+    assert.equal(dueDate(text, "2026-12-17", false), full(alone), text);
+  }
+});
+
+test("what I said I would do comes up once, on its day or three weekdays later", async (t) => {
+  const { state, at, cards, reopen } = mornings(t);
+  const long = "길".repeat(80) + " 다시 연락드리겠습니다.";
+  state.written = [
+    wrote(
+      "a",
+      "22T10:00",
+      "안녕하세요.\n목요일까지 견적서 보내 드릴게요. 회신 부탁드려요!",
+    ),
+    wrote("b", "22T11:00", long + "\n담당자와 이야기해 보고", {
+      to: "lee@example.com 외 2명",
+      title: "",
+    }),
+    wrote("c", "22T12:00", "목요일까지 검토 부탁드립니다."),
+  ];
+  state.answer = (input) => ({
+    ...picks(input),
+    promises: [...picks(input).promises, 9, "x"],
+  });
+  assert.equal(await at("23T08:00"), 0);
+  // 약속일 수 있는 문장만 넘긴다. 인사와 메일 전체는 넘기지 않는다.
+  assert.deepEqual(
+    state.input.said.map(({ text, due }: Said) => [text, due]),
+    [
+      ["목요일까지 견적서 보내 드릴게요.", "2026-12-24"],
+      [long, ""],
+      ["목요일까지 검토 부탁드립니다.", "2026-12-24"],
+    ],
+  );
+  assert.equal(state.asked.length, 1);
+  assert.equal(await at("24T08:00"), 1);
+  assert.equal(
+    cards()[0].text,
+    `12월 24일 목요일 아침 브리핑\n\n${heading}\n- “목요일까지 견적서 보내 드릴게요.” · 견적 문의 · kim@example.com · 12월 22일에 보냄 · 기한 오늘`,
+  );
+  reopen();
+  // 12월 22일에서 평일 사흘 뒤다. 모델은 다시 부르지 않는다.
+  assert.equal(await at("25T08:00"), 2);
+  assert.deepEqual(lines(cards()[1].text), [
+    `- “…${"길".repeat(66)} 다시 연락드리겠습니다.” · 제목 없음 · lee@example.com 외 2명 · 12월 22일에 보냄`,
+  ]);
+  for (const day of [26, 27, 28, 29, 30]) await at(day + "T08:00");
+  assert.deepEqual([cards().length, state.asked.length], [2, 1]);
+});
+
+test("a day the model fails is looked at again, and a quiet day does not call it", async (t) => {
+  const { state, at, cards } = mornings(t);
+  const start = setting(state.db, "sentRead");
+  state.written = [wrote("a", "22T10:00", "오늘까지 보내 드릴게요.")];
+  state.answer = () => "실패";
+  await at("23T08:00");
+  assert.equal(setting(state.db, "sentRead"), start);
+  state.answer = picks;
+  // 기한이 지난 뒤에 찾았어도 다음 아침에 알린다.
+  await at("24T08:00");
+  assert.match(cards()[0].text, /기한 12월 22일/);
+  assert.equal(setting(state.db, "sentRead"), String(korea("22T10:00")));
+  state.written.push(
+    wrote("b", "24T10:00", "네, 감사하겠습니다. 잘 알겠습니다."),
+  );
+  await at("25T08:00");
+  assert.deepEqual([state.asked.length, cards().length], [2, 1]);
+  assert.equal(setting(state.db, "sentRead"), String(korea("24T10:00")));
+});
+
+test("writing again in the same thread drops the earlier promise", async (t) => {
+  const { state, at, cards } = mornings(t);
+  state.answer = picks;
+  const thread = "<first@x>";
+  state.written = [
+    wrote("a", "21T10:00", "24일까지 보내 드릴게요.", { thread }),
+    wrote("b", "22T10:00", "24일까지 시안을 드릴게요."),
+    wrote("c", "22T11:00", "24일까지 도면을 드릴게요.", {
+      thread: "<second@x>",
+    }),
+    wrote("d", "22T12:00", "도면 보냈어요. 24일까지 모형도 드릴게요.", {
+      thread: "<second@x>",
+    }),
+  ];
+  await at("23T08:00");
+  state.written.push(wrote("e", "23T10:00", "자료 보냅니다.", { thread }));
+  await at("24T08:00");
+  assert.deepEqual(
+    lines(cards()[0].text).map((line) => line.split("”")[0]),
+    ["- “24일까지 시안을 드릴게요.", "- “24일까지 모형도 드릴게요."],
+  );
+});
+
+test("money, sign-in and card numbers are neither sent to the model nor kept", async (t) => {
+  const { state, at } = mornings(t);
+  state.answer = picks;
+  state.written = [
+    wrote("a", "22T10:00", "내일까지 계좌로 이체해 드릴게요."),
+    wrote("b", "22T10:01", "내일 드릴게요. 비밀번호: abcd1234!"),
+    wrote("c", "22T10:02", "내일까지 드릴게요.", { title: "인증번호 안내" }),
+    wrote("d", "22T10:03", "내일까지 시안 드릴게요.\n010-1234-5678"),
+    wrote("e", "22T10:04", "암호: abcd1234!로 이렇게 해 둘게요."),
+  ];
+  await at("23T08:00");
+  assert.deepEqual(
+    state.input.said.map((x: Said) => x.text),
+    ["내일 드릴게요.", "내일까지 시안 드릴게요."],
+  );
+});
+
+test("tasks written in a meeting's notes come up with who is named there", async (t) => {
+  const { state, at, cards } = mornings(t);
+  const { db } = state;
+  const meet = (id: string, time: string, kind: string, tasks: string[]) => {
+    db.write(
+      "INSERT INTO rooms(id,title,kind,created,status) VALUES(?,?,?,?,'ready')",
+      ...[id, "주간 회의", kind, korea(time)],
+    );
+    t.mock.timers.setTime(korea(time));
+    const notes = [
+      "# 회의록",
+      "## 할 일\n" + tasks.join("\n"),
+      "## 다음\n- 없음",
+    ];
+    db.add(id, "notes", notes.join("\n\n"), "notes/" + id);
+  };
+  meet("old", "22T09:00", "meet", ["- 담당 미정 · 옛일 · 기한 24일까지 〔1〕"]);
+  await at("23T08:00");
+  meet("weekly", "23T10:00", "meet", [
+    "- 담당 미정 · 발표 · 자료 보내기 · 기한 내일 〔1, 2〕",
+    "- 김하나 · 장소 잡기 · 기한 미정 〔3〕",
+    "- 김하나 · 장소 잡기 · 기한 미정 〔5〕",
+    "- 담당 미정 · 비밀번호: abcd1234! 바꾸기 · 기한 내일 〔4〕",
+  ]);
+  meet("file", "23T11:00", "upload", [
+    "- 담당 미정 · 시안 고치기 · 기한 12월 24일 〔1〕",
+    "- 담당 미정 · 언제인지 모름 · 기한 내일 〔2〕",
+  ]);
+  meet("empty", "23T12:00", "meet", ["- 확인된 할 일 없음"]);
+  meet("same", "23T12:30", "meet", [
+    "- 박두리 · 장소 잡기 · 기한 24일까지 〔1〕",
+  ]);
+  meet("gone", "23T13:00", "meet", [
+    "- 담당 미정 · 지운 회의의 일 · 기한 내일 〔1〕",
+  ]);
+  await at("24T07:55");
+  db.write("DELETE FROM rooms WHERE id='gone'");
+  await at("24T08:00");
+  assert.deepEqual(lines(cards()[0].text), [
+    "- “발표 · 자료 보내기” · 주간 회의 · 12월 23일 회의에서 나온 할 일 · 담당 미정 · 기한 오늘",
+    "- “시안 고치기” · 주간 회의 · 12월 23일에 올린 회의에서 나온 할 일 · 담당 미정 · 기한 오늘",
+    "- “장소 잡기” · 주간 회의 · 12월 23일 회의에서 나온 할 일 · 담당 박두리 · 기한 오늘",
+  ]);
+  db.write("DELETE FROM rooms WHERE id='file'");
+  // 기한이 없거나 알 수 없으면 평일 사흘 뒤다. 회의를 지우면 함께 지워진다.
+  await at("28T08:00");
+  assert.deepEqual(lines(cards()[1].text), [
+    "- “장소 잡기” · 주간 회의 · 12월 23일 회의에서 나온 할 일 · 담당 김하나",
+  ]);
+  assert.ok(state.asked.every(({ reason }) => reason !== "morning"));
+});
+
+test("what is already on the to-do list is not told twice, and three are named a day", async (t) => {
+  const { state, at, cards } = mornings(t);
+  const { db } = state;
+  state.answer = picks;
+  t.mock.timers.setTime(korea("21T09:00"));
+  db.saveTask("견적서 보내기", "");
+  db.saveTask("시안 보내기", "");
+  db.saveTask("보고", "");
+  db.write("UPDATE tasks SET done=1 WHERE title='시안 보내기'");
+  state.written = ["견적서", "시안", "도면", "모형", "보고서"].map((name, n) =>
+    wrote(name, `22T1${n}:00`, `24일까지 ${name} 보내 드릴게요.`),
+  );
+  await at("23T08:00");
+  db.saveTask("도면 보내기", "");
+  db.write("UPDATE tasks SET done=1 WHERE title='도면 보내기'");
+  state.written.push(wrote("일정", "23T10:00", "24일까지 일정 보내 드릴게요."));
+  const names = (n: number) =>
+    lines(cards().at(n)?.text).map(
+      (line) => /까지 (\S+)|그 밖에.*/.exec(line)![1] ?? line,
+    );
+  await at("24T08:00");
+  // 끝낸 할 일은 약속보다 먼저 만든 것이면 다른 일이다.
+  assert.deepEqual(names(-1), ["시안", "모형", "보고서", "- 그 밖에 1개"]);
+  await at("25T08:00");
+  assert.deepEqual(names(-1), ["일정"]);
+  // 할 일을 스스로 만들지 않는다.
+  assert.equal(db.tasks().length, 4);
+});
+
+test("disconnecting mail erases its promises, and time erases the rest", async (t) => {
+  const { state, at, cards } = mornings(t);
+  const { db } = state;
+  state.answer = picks;
+  const count = () => db.one("SELECT count(*) n FROM promises").n;
+  await at("22T08:00");
+  const note = "- 담당 미정 · 정리하기 · 기한 2027년 2월 1일 〔1〕";
+  db.write(
+    "INSERT INTO rooms(id,title,kind,created,status) VALUES('m','회의','meet',?,'ready')",
+    Date.now(),
+  );
+  db.add("m", "notes", "## 할 일\n" + note, "notes/m");
+  state.written = [wrote("a", "22T10:00", "24일까지 보내 드릴게요.")];
+  await at("23T08:00");
+  assert.equal(count(), 2);
+  const dir = fs.mkdtempSync("/tmp/promises-");
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  // 문장마다 거르므로, 제목이나 다른 문장이 걸려도 메일은 돌려준다.
+  const row = wrote("b", "23T07:00", "결제 뒤에 연락드릴게요.", {
+    title: "입금",
+  });
+  const query = async () => [row];
+  const mailbox = new Mailbox(db, dir, "member", "fake", query);
+  const mail = "example@naver.com";
+  await mailbox.check({
+    action: "attachMail",
+    mail,
+    password: "notARealSecret",
+  });
+  t.mock.timers.setTime(korea("23T08:01"));
+  const ask = { since: 0, until: 0, done: [], after: 0 };
+  assert.deepEqual(await mailbox.check({}, ask), [row]);
+  mailbox.disconnect();
+  assert.equal(count(), 1);
+  // 다시 연결해도 이미 읽은 메일은 다시 읽지 않는다.
+  await at("24T08:00");
+  assert.deepEqual([cards().length, count()], [0, 1]);
+  assert.equal(state.asks.at(-1)?.after, korea("22T10:00"));
+  const [day, due] = [86_400_000, Date.parse("2027-02-01")];
+  pruneTransient(db, due + 30 * day);
+  assert.equal(count(), 1);
+  pruneTransient(db, due + 31 * day);
+  assert.equal(count(), 0);
+});
+
+test("nothing is read or told while the briefing is off", async (t) => {
+  const { state, at } = mornings(t);
+  state.written = [wrote("a", "22T10:00", "오늘까지 보내 드릴게요.")];
+  planAction(state.db, { action: "morning", value: "off" });
+  await at("23T08:00");
+  assert.ok(state.asks.every((ask) => !ask));
+  assert.deepEqual(
+    state.asked.map((x) => x.reason).filter((x) => x === "morning"),
+    [],
+  );
+  assert.doesNotMatch(JSON.stringify(dashboard(state.db)), /이미 하셨나요/);
+});

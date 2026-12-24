@@ -35,7 +35,8 @@ import {
   startMorning,
 } from "./morning";
 import { setting, storeSetting, wake } from "./settings";
-import { sentAsk, type Unanswered } from "./unanswered";
+import type { SentRow } from "./promises";
+import { sentAsk } from "./unanswered";
 import { findSensitiveText } from "@rakazo/core";
 
 const NEVER_KEPT = new Set(["password", "api_key", "resident_number"]);
@@ -294,14 +295,14 @@ export async function reviewWithMail(
   const scheduled =
     Number(setting(db, "review")) <= now && !morningWaits(db, now);
   const morning = calendar && morningDue(db, now);
-  let waiting: Unanswered[] = [];
+  let mails: SentRow[] = [];
   if (morning || (scheduled && setting(db, "proactive") !== "off")) {
     const status = mailbox.status();
     if (status.busy) return recovering;
     if (status.connected) {
       // Mailbox records its own errors. A failed refresh must not block other reminders.
       const sent = morning ? sentAsk(db, now) : undefined;
-      waiting = await mailbox.check({}, sent).catch(() => []);
+      mails = await mailbox.check({}, sent).catch(() => []);
     }
   }
   if (morning) {
@@ -312,7 +313,7 @@ export async function reviewWithMail(
     // 부른 쪽도 본체를 읽고 왔다. 그사이 일정이 끝났거나, 정오가 지났거나, 브리핑을 껐을 수 있다.
     now = Date.now();
     if (morningDue(db, now))
-      startMorning(db, morning.date, entries, now, waiting);
+      startMorning(db, morning.date, entries, now, mails);
   }
   const briefed = !!morning || finishMorning(db, now);
   // 브리핑에 실을 할 일을 먼저 말하지 않도록 정기 확인은 브리핑이 나간 뒤에 한다. 정해 둔 알림은 제때 보낸다.

@@ -3,6 +3,16 @@ import type { CalendarEntry } from "./activity";
 import { cancelWork } from "./continuity";
 import { Problem, review } from "./domain";
 import { countTalk, quietEnd, today } from "./frequency";
+import {
+  duePromises,
+  findPromises,
+  keepMeetingTasks,
+  keepPromises,
+  promiseLine,
+  type Said,
+  type SentRow,
+  settlePromises,
+} from "./promises";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
 import { settleSent, type Unanswered } from "./unanswered";
@@ -64,15 +74,16 @@ export function morningDue(db: Store, now: number) {
   return day?.date === latest(db).date ? null : day;
 }
 
-/** 새 메일이나 답을 보지 못한 메일이 있으면 무엇을 넣을지 모델에 묻고, 없으면 바로 보낸다. */
+/** 새 메일이나 살펴볼 보낸 메일이 있으면 무엇을 넣을지 모델에 묻고, 없으면 바로 보낸다. */
 export function startMorning(
   db: Store,
   date: string,
   entries: CalendarEntry[],
   now: number,
-  waiting: Unanswered[] = [],
+  mails: SentRow[] = [],
 ) {
   db.atomic(() => {
+    keepMeetingTasks(db, latest(db).at ?? now);
     const updates = db.all(
       "SELECT kind,label,substr(body,1,700) body,at FROM inputs WHERE kind='mail' AND at>? ORDER BY at DESC LIMIT 18",
       Math.max(latest(db).at ?? 0, now - 24 * hour),
@@ -81,11 +92,20 @@ export function startMorning(
     const before = Number(setting(db, "lastWake"));
     storeSetting(db, "morning", JSON.stringify({ date, at, entries, before }));
     storeSetting(db, "lastWake", String(at));
-    if (!updates.length && !waiting.length) return send(db, [], now);
+    const waiting = mails.filter((mail) => "excerpt" in mail);
+    const written = mails.filter((mail) => "text" in mail);
+    const said = findPromises(db, written);
+    const read = written.at(-1)?.at;
+    const request = { today: date, updates, waiting, said, read };
+    if (!updates.length && !waiting.length && !said.length)
+      return saveMorning(db, request, { replyMails: [], promises: [] }, now);
     if (db.one("SELECT count(*) n FROM jobs").n >= 24)
       return send(db, null, now);
-    const request = { reason: "morning", today: date, updates, waiting };
-    db.enqueue("home", "brief", JSON.stringify({ ...request, review: [] }));
+    db.enqueue(
+      "home",
+      "brief",
+      JSON.stringify({ reason: "morning", ...request, review: [] }),
+    );
   });
 }
 function pick<T>(from: T[], numbers: unknown) {
@@ -99,13 +119,23 @@ export function saveMorning(
     today: string;
     updates: { label: string; body: string }[];
     waiting?: Unanswered[];
+    said?: Said[];
+    /** 여기까지 보낸 메일에서 약속을 찾았다. */
+    read?: number;
   },
-  result: { replyMails?: unknown; waitingMails?: unknown } | undefined,
+  result:
+    | { replyMails?: unknown; waitingMails?: unknown; promises?: unknown }
+    | undefined,
   now: number,
 ) {
   if (request.today !== latest(db).date || !open(db, now)) return;
   const asked = request.waiting ?? [];
   const waiting = pick(asked, result?.waitingMails);
+  const promises = pick(request.said ?? [], result?.promises);
+  if (promises) {
+    keepPromises(db, promises);
+    if (request.read) storeSetting(db, "sentRead", String(request.read));
+  }
   send(db, pick(request.updates, result?.replyMails), now, waiting ?? []);
   if (!waiting) return;
   // 개수로만 알린 메일은 다음 날 다시 묻는다.
@@ -174,6 +204,13 @@ function send(
       `${short(t.title)} · ${clock(t.at)}에 다시 보기`,
     ]),
   ].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+  const dated = (at: number, timeZone = day.zone) =>
+    new Date(at).toLocaleDateString("ko-KR", {
+      timeZone,
+      month: "long",
+      day: "numeric",
+    });
+  const promises = duePromises(db, now);
   const sections = [
     ...section("오늘 일정", agenda),
     ...section(
@@ -183,15 +220,15 @@ function send(
       ),
     ),
     ...section(
+      "메일과 회의에서 나온 일 (이미 하셨나요?)",
+      promises.map((promise) => promiseLine(promise, day.date, dated)),
+    ),
+    ...section(
       "답을 기다리는 메일 (받은 편지함에서 아직 답을 못 봤어요)",
-      waiting.map(({ title, to, at }) => {
-        const sent = new Date(at).toLocaleDateString("ko-KR", {
-          timeZone: day.zone,
-          month: "long",
-          day: "numeric",
-        });
-        return `${short(title) || "제목 없음"} · ${to} · ${sent}에 보냄`;
-      }),
+      waiting.map(
+        ({ title, to, at }) =>
+          `${short(title) || "제목 없음"} · ${to} · ${dated(at)}에 보냄`,
+      ),
     ),
     ...section(
       "할 일",
@@ -205,6 +242,8 @@ function send(
   const told = all ? korea + review(tasks, korea) : undefined;
   storeSetting(db, "morning", JSON.stringify({ date, at, before, id, told }));
   if (!id) return false;
+  // 개수로만 알린 약속은 다음 날 다시 적는다.
+  settlePromises(db, promises.slice(0, shown), now);
   const title = new Date(now).toLocaleDateString("ko-KR", {
     timeZone: day.zone,
     month: "long",

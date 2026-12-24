@@ -22,11 +22,16 @@ def multipart(sub, *children):
 SENDER = b"From: sender@example.com\r\n"
 
 
-def message(subject, tree, date=b"22-Dec-2026 09:00:00 +0900", sender=SENDER):
+BODY = "확인 부탁드립니다."
+
+
+def message(
+    subject, tree, date=b"22-Dec-2026 09:00:00 +0900", sender=SENDER, body=BODY
+):
     """메일 하나. 미리보기에 쓰는 머리말과 본문, 구조, 번호마다의 글자를 함께 만든다."""
     head = sender + b"Subject: %s\r\n" % subject.encode()
     head += b"Content-Type: text/plain; charset=utf-8\r\n\r\n"
-    head += "확인 부탁드립니다.".encode()
+    head += body.replace("\n", "\r\n").encode()
     parts, waiting = {b"": head}, [("", tree)]
     while waiting:
         at, (_, inside) = waiting.pop()

@@ -280,7 +280,7 @@ export function DeviceSources() {
               onPress={() =>
                 Alert.alert(
                   "메일 연결을 해제할까요?",
-                  "저장한 앱 비밀번호와 메일 미리보기가 지워져요. 기존 대화와 작성한 초안은 남아요.",
+                  "저장한 앱 비밀번호와 메일 미리보기, 하겠다고 하신 문장이 지워져요. 기존 대화와 작성한 초안은 남아요.",
                   [
                     { text: "취소", style: "cancel" },
                     { text: "해제", onPress: () => send({ action: "disconnectMail" }) },
