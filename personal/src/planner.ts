@@ -26,6 +26,7 @@ import {
   quietEnd,
   setFrequency,
   talksLeft,
+  today,
 } from "./frequency";
 import {
   briefedAt,
@@ -88,9 +89,9 @@ function pending(db: Store) {
   return db.all("SELECT * FROM followups ORDER BY at");
 }
 export function dashboard(db: Store, now = Date.now()) {
-  const today = dateInSeoul.format(now);
+  const { date } = today(db, now);
   return {
-    today,
+    today: date,
     ...inbox(db),
     nextCheck: Number(setting(db, "review")),
     enabled: setting(db, "proactive") !== "off",
@@ -101,7 +102,7 @@ export function dashboard(db: Store, now = Date.now()) {
     birthdays: birthdays(db),
     promises: promiseList(db, now),
     goals: db.all("SELECT * FROM plans ORDER BY progress=100, created DESC"),
-    holidays: holidaysAhead(today, 15),
+    holidays: holidaysAhead(date, 15),
     followups: pending(db),
     feed: db.all(
       "SELECT id,text,at,kind FROM briefings WHERE dismissed=0 ORDER BY at DESC LIMIT 24",
@@ -462,10 +463,11 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       !recent.some((x) => x.role === "user")
     )
       return !!due.length;
+    const seoul = dateInSeoul.format(now);
     const basis = {
       reason,
       now: new Date(now).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" }),
-      today: current.today,
+      today: seoul,
       previous,
     };
     const mail = combined.updates.filter((u) => u.kind === "mail");
@@ -476,7 +478,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       tasks,
       notes,
       recent,
-      holidays: current.holidays,
+      holidays: holidaysAhead(seoul, 15),
       interests: current.interests,
       upcoming: current.followups,
       review,
