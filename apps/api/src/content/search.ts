@@ -53,8 +53,11 @@ const CHOICES = [
   ["^by$", "^(transit|driving|walking)$"],
 ] as const;
 const choices = CHOICES.map(([field, value]) => [new RegExp(field), new RegExp(value)] as const);
-/** The same rule for Postgres. */
-const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "${CODE_FIELD}")${CHOICES.map(
+/**
+ * The same rule for Postgres. A directions button's own fields are left out as well: the words of
+ * its text are in its places, beside a map link (`withPlaces`).
+ */
+const STORED_WORDS = `$.** ? (@.type() == "object" && !(@.kind == "text" && exists(@.directions))).keyvalue() ? (!(@.key like_regex "${CODE_FIELD}")${CHOICES.map(
   ([field, value]) =>
     ` && !(@.key like_regex "${field}" && @.value.type() == "string" && @.value like_regex "${value}")`,
 ).join("")}).value[*] ? (@.type() == "string")`;
@@ -63,6 +66,13 @@ const CALL_OUTCOME = '$[*] ? (@.kind == "phone_call").outcome';
 
 function messageWords(blocks: MessageBlock[]): string[] {
   return storedWords([blocks, blocks.map((block) => block.kind === "phone_call" && block.outcome)]);
+}
+
+/** A directions button is found by its places, not by the map link that its text has for older apps. */
+function withPlaces(block: MessageBlock): MessageBlock {
+  if (block.kind !== "text" || !block.directions) return block;
+  const { from, destination } = block.directions;
+  return { ...block, text: from ? `${from} – ${destination}` : destination };
 }
 
 function storedWords(value: unknown): string[] {
@@ -476,7 +486,7 @@ export async function querySpaceSearch(
   for (const scope of scopes) {
     for await (const rows of messagePages(prisma, match, scope, signal)) {
       for (const row of rows) {
-        pushMessageHits(storedMessageBlocks(row), {
+        pushMessageHits(storedMessageBlocks(row).map(withPlaces), {
           botId: row.botId,
           botName: row.botName,
           groupId: row.groupId,
