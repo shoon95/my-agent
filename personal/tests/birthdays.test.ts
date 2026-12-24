@@ -15,8 +15,12 @@ const people = (text: string) =>
 function birthdays(t: TestContext) {
   const home = mornings(t);
   const { state, at, cards } = home;
-  const send = (people: unknown, id?: string) =>
-    planAction(state.db, { action: "birthdays", people, id });
+  let turns = 0;
+  /** id가 없으면 새 번호로 켠다. */
+  const send = (people: unknown, id?: unknown) => {
+    const how = id === undefined ? { id: `on-${++turns}`, on: true } : { id };
+    planAction(state.db, { action: "birthdays", people, ...how });
+  };
   const known = () => dashboard(state.db).birthdays;
   const names = () =>
     state.db.all("SELECT name FROM birthdays ORDER BY name").map((x) => x.name);
@@ -121,6 +125,8 @@ test("what a phone sends replaces the list, with only short names and real days 
   send(people("가 05-03"), first);
   assert.deepEqual(names(), ["다"]);
   assert.throws(() => send("가"), /저장하지 못했어요/);
+  for (const id of ["", "가", {}, "a".repeat(65)])
+    assert.throws(() => send([], id), /저장하지 못했어요/);
   assert.deepEqual(names(), ["다"]);
   send(
     Array.from({ length: 1001 }, (_, i) => ({ name: `${i}`, day: "05-03" })),
@@ -145,8 +151,6 @@ test("turning it off deletes the birthdays, also from past cards, and nothing br
   assert.doesNotMatch(texts().join(), /결제/);
   send(null);
   assert.equal(known(), null);
-  assert.deepEqual(names(), []);
-  send(people("가나 12-28"), "");
   assert.deepEqual(names(), []);
   assert.deepEqual(texts(), [
     "12월 28일 월요일 아침 브리핑\n\n할 일\n- 발표 자료",

@@ -237,6 +237,12 @@ msgstr "{0} (über {1})"
 msgid "{0} / {1} claimed"
 msgstr "{0} / {1} eingelöst"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "Verbindungsanfrage von „{1}“ mit „{0}“ beantworten?"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15064,6 +15070,11 @@ msgstr "Inhalt von {0} durch „{1}“ ersetzen?"
 msgid "Replace the default model?"
 msgstr "Standardmodell ersetzen?"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "Anweisungen des Bots „{0}“ durch den Text unten ersetzen?"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16252,6 +16263,12 @@ msgstr "Sende eine Nachricht, bevor du einen Nebenchat startest."
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "Neuen Code senden"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "Anfrage mit dem Secret „{1}“ an „{0}“ senden?"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19700,6 +19717,12 @@ msgstr "Rakazo-Guthaben verwenden"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "Space-Standard verwenden"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "Kostenpflichtigen Dienst „{0}“ für höchstens {1} nutzen?"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."

@@ -238,6 +238,12 @@ msgstr "{0}（超過 {1}）"
 msgid "{0} / {1} claimed"
 msgstr "已領取 {0} / {1}"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "要以「{0}」回覆來自「{1}」的連線請求嗎？"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15065,6 +15071,11 @@ msgstr "要將 {0} 的內容取代為「{1}」嗎？"
 msgid "Replace the default model?"
 msgstr "要取代預設模型嗎？"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "要將機器人「{0}」的指令換成下面的文字嗎？"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16253,6 +16264,12 @@ msgstr "請先傳送一則訊息，再開始側邊聊天。"
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "傳送新驗證碼"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "要使用密鑰「{1}」向網站「{0}」傳送請求嗎？"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19701,6 +19718,12 @@ msgstr "使用 Rakazo 額度"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "使用空間預設模型"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "要以不超過 {1} 的費用使用付費服務「{0}」嗎？"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."

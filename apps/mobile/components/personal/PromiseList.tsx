@@ -164,19 +164,23 @@ export function PromiseList({ promises, busy, save }: Props) {
           automaticallyAdjustKeyboardInsets
           onClose={() => setOpen(false)}
         >
-          <SettingsGroup footer={left.some(({ reply }) => reply) ? footer + replyFooter : footer}>
-            {left.map(row)}
-          </SettingsGroup>
-          <SettingsGroup label="목록에서 뺀 일">
-            {removed.map((item) => (
-              <SettingsRow
-                key={item.id}
-                title={item.text}
-                detail={item.detail}
-                trailing={button(item, "되살리기", "restore")}
-              />
-            ))}
-          </SettingsGroup>
+          {left.length ? (
+            <SettingsGroup footer={left.some(({ reply }) => reply) ? footer + replyFooter : footer}>
+              {left.map(row)}
+            </SettingsGroup>
+          ) : null}
+          {removed.length ? (
+            <SettingsGroup label="목록에서 뺀 일">
+              {removed.map((item) => (
+                <SettingsRow
+                  key={item.id}
+                  title={item.text}
+                  detail={item.detail}
+                  trailing={button(item, "되살리기", "restore")}
+                />
+              ))}
+            </SettingsGroup>
+          ) : null}
         </FormModalSheet>
       ) : null}
     </>

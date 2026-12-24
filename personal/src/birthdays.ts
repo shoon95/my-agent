@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { birthdayTitle, eraseFromCards } from "./card-only";
 import { Problem, stripDirectionalControls } from "./domain";
 import { today } from "./frequency";
@@ -19,7 +18,7 @@ const most = 1000,
 const ahead = 3,
   shown = 3;
 
-/** 켜져 있으면 사람 수와, 켤 때마다 새로 정하는 번호. 폰은 자기가 켠 번호일 때만 연락처를 다시 본다. */
+/** 켜져 있으면 사람 수와, 폰이 켤 때마다 새로 정한 번호. 폰은 자기가 켠 번호일 때만 연락처를 다시 본다. */
 export function birthdays(db: Store) {
   const id = setting(db, "birthdays");
   if (!id) return null;
@@ -32,26 +31,26 @@ const isDay = (day: unknown) => {
   return dayOf(2000, month - 1, date) === "2000-" + day;
 };
 /**
- * 폰이 보낸 목록으로 통째로 바꾼다. id가 없으면 켜는 것이고, 목록이 null이면 끄고 지우는 것이다.
- * 그사이 끄거나 다른 폰에서 켰으면 번호가 달라 받지 않는다.
+ * 폰이 보낸 목록으로 통째로 바꾼다. on이면 그 번호로 켜는 것이고, 목록이 null이면 끄고 지우는 것이다.
+ * 켜는 것이 아닌데 그사이 끄거나 다른 폰에서 켰으면 번호가 달라 받지 않는다.
  */
 export function saveBirthdays(
   db: Store,
   b: Record<string, unknown>,
   now: number,
 ) {
-  const { people, id } = b;
-  if (id === "" || (id !== undefined && id !== setting(db, "birthdays")))
-    return;
-  if (people !== null && !Array.isArray(people))
+  const { people, id, on } = b;
+  const named = typeof id === "string" && /^[\w-]{1,64}$/.test(id);
+  if (people !== null && !(named && Array.isArray(people)))
     throw new Problem("생일을 저장하지 못했어요. 다시 시도해 주세요.");
+  if (people && on !== true && id !== setting(db, "birthdays")) return;
   const before: Row[] = db.all("SELECT * FROM birthdays");
   db.write("DELETE FROM birthdays");
   if (!people) {
     storeSetting(db, "birthdays", "");
     return eraseFromCards(db, birthdayTitle);
   }
-  if (id === undefined) storeSetting(db, "birthdays", randomUUID());
+  storeSetting(db, "birthdays", String(id));
   const { date } = today(db, now);
   // 끌 때 사람마다 알린 해도 지웠으니, 마지막으로 앞두고 알린 날에 이미 가까웠던 생일은 알린 것으로 본다.
   const last = before.length ? "" : setting(db, "birthdaysTold");

@@ -153,13 +153,15 @@ export class Store {
     });
   }
   addTask(text: string, date: string) {
+    const id = uuid();
     this.write(
       "INSERT INTO tasks VALUES (?,?,?,0,?)",
-      uuid(),
+      id,
       clean(text, 180),
       date,
       Date.now(),
     );
+    return id;
   }
   tasks() {
     return this.all(

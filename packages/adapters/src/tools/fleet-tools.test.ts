@@ -4,7 +4,7 @@ import type {
   JobPublisher,
   SandboxProvider,
 } from "@rakazo/adapter-kit";
-import { cardRows, wordCard } from "@rakazo/core";
+import { cardRows, joinWords, say, wordCard } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { ModelLockedError } from "@rakazo/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1235,7 +1235,7 @@ describe("prepareFleetRequest keeps the card whole and honest", () => {
         instructions: "Plan.",
         expected_version: "initial",
       }),
-    ).toMatchObject({ ok: true, summary: { title: `Replace the instructions of ${escaped}?` } });
+    ).toMatchObject({ ok: true, summary: { title: say("childInstructions", escaped) } });
   });
 
   it("refuses a routine name over 80 characters", async () => {
@@ -1798,8 +1798,11 @@ describe("prepareFleetRequest set_child_instructions", () => {
         length: 17,
       },
       summary: {
-        title: "Replace the instructions of Child?",
-        lines: ["Old length: 16 characters", "New length: 17 characters", "", "Plan the offsite."],
+        title: say("childInstructions", "Child"),
+        lines: [
+          ...["Old length: 16 characters", "New length: 17 characters"],
+          ...[joinWords([say("instructions"), ":"]), "Plan the offsite."],
+        ],
       },
     });
   });

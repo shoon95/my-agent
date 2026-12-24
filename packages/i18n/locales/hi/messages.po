@@ -237,6 +237,12 @@ msgstr "{0} ({1} से अधिक)"
 msgid "{0} / {1} claimed"
 msgstr "{0} / {1} क्लेम किए गए"
 
+#. placeholder {0}: answerWord(v[0])
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "{0} connection with “{1}”?"
+msgstr "‎“{1}” के कनेक्शन अनुरोध का जवाब “{0}” दें?"
+
 #. placeholder {0}: draft.source
 #: apps/mobile/components/cards/OutgoingDraftCard.tsx
 #: apps/web/src/components/messages/OutgoingDraftCard.tsx
@@ -15064,6 +15070,11 @@ msgstr "{0} की सामग्री को “{1}” से बदलें
 msgid "Replace the default model?"
 msgstr "डिफ़ॉल्ट मॉडल बदलें?"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Replace the instructions of {0}?"
+msgstr "बॉट “{0}” के निर्देशों को नीचे के टेक्स्ट से बदलें?"
+
 #. placeholder {0}: block.replaces.origin
 #. placeholder {0}: initial.replacedSite
 #: apps/web/src/components/messages/SecretAskCard.tsx
@@ -16252,6 +16263,12 @@ msgstr "साइड चैट शुरू करने से पहले ए
 #: apps/web/src/pages/auth/Redeem.tsx
 msgid "Send a new code"
 msgstr "नया कोड भेजें"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Send a request to {0} with your secret “{1}”?"
+msgstr "साइट “{0}” को सीक्रेट “{1}” के साथ अनुरोध भेजें?"
 
 #: apps/mobile/components/thread/ask-block.tsx
 msgid "Send answer"
@@ -19700,6 +19717,12 @@ msgstr "Rakazo क्रेडिट उपयोग करें"
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
 msgstr "स्पेस डिफ़ॉल्ट उपयोग करें"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Use the paid service “{0}” for up to {1}?"
+msgstr "सशुल्क सेवा “{0}” का उपयोग अधिकतम {1} में करें?"
 
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Use up to {ROUTINE_EVENT_CONTAINS_MAX} words or phrases of at most {ROUTINE_EVENT_PHRASE_MAX_LENGTH} characters each."
