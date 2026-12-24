@@ -1149,9 +1149,13 @@ describe("notes that can't be posted as messages", () => {
     expect(lines).toContainEqual({ text: "Reading march.csv", activity: true });
   });
 
-  it("sends a status line's step with the run's secrets hidden", async () => {
-    const step = { kind: "app", app: "Mail of hunter-abcxyz", name: "Find hunter-abcxyz" };
-    const { append } = await runTurn("Done.", false, undefined, ["hunter-abcxyz"], "fyi", {
+  it.each([
+    ["hunter-abcxyz", "Find hunter-abcxyz", undefined],
+    ["Demo_ABC_123456", "Lookup demo abc 123456", undefined],
+    ["Demo_ABC_123456", "Lookup demo", "Lookup demo"],
+  ])("sends a status line's step with the run's secrets hidden: %s", async (secret, name, left) => {
+    const step = { kind: "app", app: `Mail of ${secret}`, name };
+    const { append } = await runTurn("Done.", false, undefined, [secret], "fyi", {
       runtimeEvents: [
         { type: "progress", text: "Using mail", activity: true, step },
         { type: "done", text: "Done." },
@@ -1160,7 +1164,7 @@ describe("notes that can't be posted as messages", () => {
     expect(progress(append).map((event) => event.payload)).toContainEqual({
       text: "Using mail",
       activity: true,
-      step: { kind: "app", app: "Mail of [redacted]", name: "Find [redacted]" },
+      step: { kind: "app", app: "Mail of [redacted]", ...(left ? { name: left } : {}) },
     });
   });
 

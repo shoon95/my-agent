@@ -1,7 +1,9 @@
 import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
 import type { ToolActivityStep } from "@rakazo/contracts";
 import {
+  containsSecret,
   createStreamingRedactor,
+  humanizeToolName,
   isBackgroundRunTrigger,
   redactSecrets,
   redactSecretsAfter,
@@ -401,10 +403,13 @@ async function streamText(ctx: RunContext, event: RuntimeEvent<"text">, held: He
 }
 
 function redactedStep({ kind, app, name }: ToolActivityStep, secrets: string[]): ToolActivityStep {
+  // A tool's name was turned into words, and a value inside it no longer matches as written.
+  const reworded = secrets.map((secret) => humanizeToolName(secret).toLowerCase());
+  const named = name && !containsSecret(name.toLowerCase(), reworded);
   return {
     kind,
     ...(app ? { app: redactSecrets(app, secrets) } : {}),
-    ...(name ? { name: redactSecrets(name, secrets) } : {}),
+    ...(named ? { name: redactSecrets(name, secrets) } : {}),
   };
 }
 
