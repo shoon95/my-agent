@@ -52,8 +52,8 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
     ]);
     return message;
   };
-  const addNewerMessages = (after: Date, firstSeq: number, text: string) =>
-    on.prisma.message.createMany({
+  const addNewerMessages = (after: Date, firstSeq: number, text: string, db = on) =>
+    db.prisma.message.createMany({
       data: Array.from({ length: 501 }, (_, index) => ({
         threadId,
         seq: firstSeq + index,
@@ -123,6 +123,27 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
           "the capybara roadmap",
         ]);
         expect(await snippets(db.prisma, "plan")).toEqual([]);
+      }
+    }));
+
+  it("does not take the parts of a stored message for its words", () =>
+    system(async () => {
+      for (const db of [off, on]) {
+        const { id, seq, createdAt } = await createThreadMessage(db.prisma, {
+          threadId,
+          role: "bot",
+          botId,
+          blocks: [
+            { kind: "ask", askId: "status-1", status: "answered", text: "Send the walrus text?" },
+          ],
+        } as never);
+        // More newer messages than one search reads. Encrypted ones are all indexed under "text".
+        if (db === off) await addNewerMessages(createdAt, seq + 1, "narwhal", off);
+        else await say(db.prisma, "narwhal");
+        expect(await messageIds(db.prisma, "text")).toEqual([id]);
+        for (const part of ["kind", "ask", "answered", "status"])
+          expect(await messageIds(db.prisma, part)).toEqual([]);
+        await db.prisma.message.deleteMany({ where: { threadId } });
       }
     }));
 

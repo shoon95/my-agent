@@ -151,8 +151,11 @@ export async function notifyRun(
     sourceMessageId?: string | null;
   },
   message: NotificationMessage,
-  /** `pushOnly` is for a push tried again: open apps heard of it the first time. */
-  options: { retryOnFailure?: boolean; pushOnly?: boolean } = {},
+  /**
+   * `pushOnly` is for a push tried again: open apps heard of it the first time. `appsTold` says
+   * when they did.
+   */
+  options: { retryOnFailure?: boolean; pushOnly?: boolean; appsTold?: () => void } = {},
 ) {
   if (
     (!deps.notifications && !deps.events.publishChatAlert) ||
@@ -405,6 +408,7 @@ async function deliverChatNotice(
     bot?: { id: string; name: string; color: string; avatarSet: string };
     retryOnFailure?: boolean;
     pushOnly?: boolean;
+    appsTold?: () => void;
   },
 ): Promise<string[]> {
   const { spaceId, groupId, bot } = input;
@@ -439,6 +443,7 @@ async function deliverChatNotice(
             input.externalConversationId,
           ),
     }));
+  input.appsTold?.();
   const notifications = deps.notifications;
   if (!notifications || !recipients.length) return recipients.map(({ userId }) => userId);
   // One deadline across recipient batches. A later reply cannot postpone this one.

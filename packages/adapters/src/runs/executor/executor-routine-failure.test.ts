@@ -804,19 +804,21 @@ function retryHarness(scenario: RetryScenario = {}) {
     if (scenario.enqueueFails) throw new Error("queue down");
   });
   const send = vi.fn(async (_message: NotificationMessage, _context: unknown) => undefined);
+  const publishChatAlert = vi.fn(async () => undefined);
   const executor = createRunExecutor({
     prisma,
     jobs: { enqueue, cancel: async () => undefined },
+    events: { publishChatAlert },
     notifications: { send },
   } as unknown as Parameters<typeof createRunExecutor>[0]);
-  return { executor, prisma, tx, enqueue, send };
+  return { executor, prisma, tx, enqueue, send, publishChatAlert };
 }
 
 describe("running a routine retry", () => {
   it.each(["preference lookup", "delivery"])(
     "propagates abandoned retry %s failures so the job can retry the notice",
     async (failure) => {
-      const { executor, prisma, send, enqueue } = retryHarness({ active: false });
+      const { executor, prisma, send, enqueue, publishChatAlert } = retryHarness({ active: false });
       const error = new Error("temporarily unavailable");
       if (failure === "preference lookup") {
         prisma.routine.findUnique.mockResolvedValueOnce({
@@ -835,6 +837,7 @@ describe("running a routine retry", () => {
       await executor.retryRoutineRun("run-1");
 
       expect(send).toHaveBeenCalledTimes(failure === "delivery" ? 2 : 1);
+      expect(publishChatAlert).toHaveBeenCalledOnce();
       expect(enqueue).not.toHaveBeenCalled();
       expect(prisma.$transaction).not.toHaveBeenCalled();
     },
@@ -1101,7 +1104,7 @@ describe("exhausted routine retry notification", () => {
   it.each(["run lookup", "preference lookup", "delivery"])(
     "propagates %s failures so reconciliation retains the notice",
     async (failure) => {
-      const { executor, prisma, send } = retryHarness();
+      const { executor, prisma, send, publishChatAlert } = retryHarness();
       const error = new Error("temporarily unavailable");
       if (failure === "run lookup") prisma.run.findUnique.mockRejectedValueOnce(error);
       if (failure === "preference lookup") prisma.routine.findUnique.mockRejectedValueOnce(error);
@@ -1110,6 +1113,7 @@ describe("exhausted routine retry notification", () => {
       await expect(executor.notifyRoutineRetryAttemptsExhausted("run-1")).rejects.toThrow(error);
       await executor.notifyRoutineRetryAttemptsExhausted("run-1");
       expect(send).toHaveBeenCalledTimes(failure === "delivery" ? 2 : 1);
+      expect(publishChatAlert).toHaveBeenCalledOnce();
     },
   );
 

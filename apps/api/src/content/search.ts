@@ -5,6 +5,7 @@ import {
   escapeJsonSearchWildcards,
   escapeSearchWildcards,
   extractLinksFromText,
+  isRecord,
   matchesSearchQuery,
   snippetAroundMatch,
 } from "@rakazo/core";
@@ -35,6 +36,21 @@ const UNINDEXED_SCAN_LIMIT = 200;
  */
 const NOT_DELIVERY = Prisma.sql`NOT (m.blocks @> ${JSON.stringify([{ kind: "delivery" }])}::jsonb)`;
 
+/** Fields of a stored message that hold no words: what a part is, how it stands, and ids. */
+const WORDLESS_FIELD = "^(kind|status|id|.+Id)$";
+const wordless = new RegExp(WORDLESS_FIELD);
+/** The same rule for Postgres. */
+const STORED_WORDS = `$.** ? (@.type() == "object").keyvalue() ? (!(@.key like_regex "${WORDLESS_FIELD}")).value[*] ? (@.type() == "string")`;
+
+function storedWords(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(storedWords);
+  if (!isRecord(value)) return [];
+  return Object.entries(value).flatMap(([field, item]) =>
+    wordless.test(field) ? [] : storedWords(item),
+  );
+}
+
 interface MessageMatch {
   sql: Prisma.Sql;
   pairs?: Prisma.Sql;
@@ -47,7 +63,10 @@ async function messageMatch(
   spaceId: string,
   query: string,
 ): Promise<MessageMatch> {
-  const plaintext = Prisma.sql`m.blocks::text ILIKE ${`%${escapeJsonSearchWildcards(query)}%`}`;
+  // The whole text is quick to rule out; only what is left is looked through field by field.
+  const plaintext = Prisma.sql`(m.blocks::text ILIKE ${`%${escapeJsonSearchWildcards(query)}%`} AND EXISTS (
+    SELECT 1 FROM jsonb_path_query(m.blocks, ${STORED_WORDS}::jsonpath) AS words(word)
+    WHERE word #>> '{}' ILIKE ${`%${escapeSearchWildcards(query)}%`}))`;
   const encryption = contentEncryptionOf(prisma);
   if (!encryption) return { sql: plaintext, limit: SEARCH_LIMIT, pages: 1 };
   const [prefixTokens, pairTokens] = await Promise.all([
@@ -495,7 +514,7 @@ function pushMessageHits(
       }
     }
   }
-  if (!messageHit && matchesSearchQuery(ctx.query, JSON.stringify(blocks))) {
+  if (!messageHit && matchesSearchQuery(ctx.query, ...storedWords(blocks))) {
     ctx.push({
       kind: "message",
       ...destination,

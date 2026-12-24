@@ -140,13 +140,16 @@ function containsWhole(text: string, value: string): boolean {
   return false;
 }
 
-/** The text in outside content (a tool result, a message), normalized for `outsideOnlyTargets`. */
-export function outsideTextOf(content: unknown): string {
+/**
+ * The text in outside content (a tool result, a message), normalized for `outsideOnlyTargets`.
+ * `read` undoes the quoting of each text before that, while a wide `＼` is not yet a backslash.
+ */
+export function outsideTextOf(content: unknown, read = (text: string) => text): string {
   const parts: string[] = [];
   // The whole result is read: padding before a recipient must not push it out of reach.
   const walk = (node: unknown, depth: number) => {
     if (depth > MAX_ARG_DEPTH * 2) return;
-    if (typeof node === "string") parts.push(node);
+    if (typeof node === "string") parts.push(read(node));
     // An account number in a structured result can be a call's target too.
     else if (typeof node === "number") parts.push(String(node));
     else if (Array.isArray(node)) for (const item of node) walk(item, depth + 1);
@@ -184,7 +187,8 @@ const unquoted = (text: string) =>
   text.replace(/\\(?:u[0-9a-f]{4}|(.))/g, (_, char = "n") => ("bfnrt".includes(char) ? " " : char));
 
 /** The text of a prompt whose notes are JSON quoted in JSON: `\\n` must not put an n before a name. */
-export const promptNotesText = (content: unknown) => unquoted(unquoted(outsideTextOf(content)));
+export const promptNotesText = (content: unknown) =>
+  outsideTextOf(content, (text) => unquoted(unquoted(text)));
 
 /** Adds newly read outside text to what a run keeps, dropping the oldest past the cap. */
 export function appendOutsideText(kept: string, content: unknown): string {
