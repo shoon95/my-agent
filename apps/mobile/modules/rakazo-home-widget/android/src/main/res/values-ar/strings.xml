@@ -1,0 +1,11 @@
+<resources>
+  <string name="home_widget_description">حدثك التالي وما يحتاج إلى انتباهك وطريقة سريعة للمحادثة</string>
+  <string name="home_widget_ask_calendar">اسمح بالوصول إلى التقويم لعرض أحداثك</string>
+  <string name="home_widget_no_events">لا شيء مجدول</string>
+  <string name="home_widget_all_day">طوال اليوم</string>
+  <string name="home_widget_left_today">الأحداث المتبقية اليوم</string>
+  <string name="home_widget_waiting">بحاجة إلى انتباه</string>
+  <string name="home_widget_as_of">حتى %1$s</string>
+  <string name="home_widget_open_app">افتح التطبيق للعرض</string>
+  <string name="home_widget_chat">المحادثة</string>
+</resources>

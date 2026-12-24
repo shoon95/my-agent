@@ -2459,6 +2459,7 @@ msgid "Any model, with your own key"
 msgstr "Any model, with your own key"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "Anyone at @{domain}"
 
@@ -8206,6 +8207,10 @@ msgstr "Docs"
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "Document changed. Reopen to edit the latest version."
 
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "Document scanner"
+
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
 msgstr "Doing some reading"
@@ -8472,6 +8477,7 @@ msgstr "Email"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "Email"
@@ -8591,6 +8597,7 @@ msgstr "End user ID"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "Ends"
 
@@ -9397,6 +9404,7 @@ msgstr "Gift"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Git event"
 
@@ -10105,6 +10113,7 @@ msgstr "Instruction history"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "Instructions"
 
@@ -12078,6 +12087,7 @@ msgid "Next products"
 msgstr "Next products"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "Next run"
@@ -12850,6 +12860,7 @@ msgstr "Only enter a code {host} sent you."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "Only me"
 
@@ -12889,6 +12900,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "Only this reply’s text will be copied. Files and other messages stay in the chat."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "Only when it contains"
 
@@ -15775,6 +15787,10 @@ msgstr "Say yes or no, or answer in a sentence."
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Says it is an AI assistant calling for you. The call is transcribed."
 
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "Scan {when}"
+
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
 msgstr "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
@@ -15791,9 +15807,16 @@ msgstr "Scan with your phone to connect over HTTPS. This code works once and exp
 msgid "Scarf"
 msgstr "Scarf"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "Schedule"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "Schedule “{0}” for {1}?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18894,6 +18917,10 @@ msgstr "Trial ends {day}"
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "Trials get fewer hours to prevent abuse."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "Triggers"
+
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
 msgstr "Troubleshoot"
@@ -19872,6 +19899,7 @@ msgstr "Web, desktop and mobile apps"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20079,6 +20107,7 @@ msgstr "Who can open this page"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "Who can start it"
 

@@ -14,8 +14,13 @@ class WidgetStateTest {
   private val file by lazy { folder.root.resolve("home-widget.json") }
 
   /** 앱이 보내는 모양. 앱 시험(home-widget.test.ts)이 같은 파일을 쓴다. */
-  private val work = parseWork(javaClass.getResource("/work.json")!!.readText())
+  private val work = sent("work")
+
+  /** 그룹에서만 물은 때 앱이 보내는 것. */
+  private val group = sent("group")
   private val at = work.at
+
+  private fun sent(name: String) = parseWork(javaClass.getResource("/$name.json")!!.readText())
 
   @Test
   fun `앱이 보낸 확인할 일을 읽고, 저장했다 읽어도 같다`() {
@@ -61,21 +66,37 @@ class WidgetStateTest {
   fun `알림 통로가 본 작업은 한 번만 세고, 이미 센 봇과 다른 공간의 것은 더하지 않는다`() {
     val state = WidgetState(true, work)
     val edits = Edits()
-    val runs = mapOf("run-1" to "coder", "run-2" to "coder", "run-3" to "planner", "group-run" to null)
+    val runs = mapOf("run-1" to "bot:coder", "run-2" to "bot:coder", "run-3" to "bot:planner", "group-run" to "group:team", "side-run" to "bot:planner:side")
     val seen = edits.addWaiting(state, "space-1", runs)
-    assertEquals(setOf("run-1", "bot:planner", "run-2", "group-run"), seen?.work?.waiting)
-    assertEquals(seen, edits.addWaiting(seen, "space-1", mapOf("run-2" to "coder")))
-    assertEquals(state, edits.addWaiting(state, "space-2", mapOf("run-4" to "coder")))
-    assertEquals(WidgetState(true), edits.addWaiting(WidgetState(true), "space-1", mapOf("run-4" to "coder")))
+    assertEquals(setOf("run-1", "bot:planner", "run-2", "group-run", "side-run"), seen?.work?.waiting)
+    assertEquals(seen, edits.addWaiting(seen, "space-1", mapOf("run-2" to "bot:coder")))
+    assertEquals(state, edits.addWaiting(state, "space-2", mapOf("run-4" to "bot:coder")))
+    assertEquals(WidgetState(true), edits.addWaiting(WidgetState(true), "space-1", mapOf("run-4" to "bot:coder")))
+  }
+
+  @Test
+  fun `앱을 나간 뒤 처음 물은 대화를 누를 때 열고, 이미 정한 곳은 바꾸지 않는다`() {
+    val quiet = group.copy(waiting = emptySet(), open = null)
+    fun asked(work: Work, chat: String) =
+      Edits().addWaiting(WidgetState(true, work), "space-1", mapOf("group-run" to chat))?.work
+    assertEquals(group, asked(quiet, "group:team"))
+    assertEquals(group.talk, asked(quiet, "bot:planner")?.open)
+    assertEquals("${group.talk}&sideThreadId=side", asked(quiet, "bot:planner:side")?.open)
+    assertEquals("pending-approvals", asked(work, "group:team")?.open)
   }
 
   @Test
   fun `앱이 서버에 묻는 사이 알림 통로가 본 작업을 앱의 늦은 목록이 지우지 않는다`() {
     val edits = Edits()
     val asking = edits.show(null, true)
-    edits.addWaiting(asking, "space-1", mapOf("run-2" to "coder", "run-3" to "planner"))
-    assertEquals(setOf("run-1", "bot:planner", "run-2"), edits.setWork(asking, work)?.work?.waiting)
-    assertEquals(work, edits.setWork(edits.show(asking, true), work)?.work)
-    assertNull(edits.setWork(null, work))
+    edits.addWaiting(asking, "space-1", mapOf("run-2" to "bot:coder", "run-3" to "bot:planner"))
+    assertEquals(setOf("run-1", "bot:planner", "run-2"), edits.setWork(asking, work, placed = true)?.work?.waiting)
+    assertEquals(work, edits.setWork(edits.show(asking, true), work, placed = true)?.work)
+    assertNull(edits.setWork(null, work, placed = true))
+  }
+
+  @Test
+  fun `앱이 서버에 묻는 사이 위젯을 떼면 지운 확인할 일을 다시 적지 않는다`() {
+    assertNull(Edits().setWork(WidgetState(true), work, placed = false))
   }
 }

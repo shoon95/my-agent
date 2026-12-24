@@ -67,7 +67,7 @@ export async function prepareCreateGroup(
   return {
     ok: true,
     canonical: { name, botIds, members },
-    ...fleetCard("createGroup", ["name", name], rows, secrets),
+    ...fleetCard("createGroup", [["name", name]], rows, secrets),
   };
 }
 
@@ -135,7 +135,7 @@ export async function prepareUpdateGroup(
       added,
       removed,
     },
-    ...fleetCard("updateGroup", ["group", group.name], rows, secrets),
+    ...fleetCard("updateGroup", [["group", group.name]], rows, secrets),
   };
 }
 

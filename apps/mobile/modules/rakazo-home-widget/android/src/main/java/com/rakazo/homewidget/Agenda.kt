@@ -16,7 +16,7 @@ internal sealed interface Schedule {
   data object Empty : Schedule
 }
 
-/** `events`는 달력을 허락하지 않았으면 null이다. */
+/** `events`는 달력을 허락하지 않았거나 읽지 못했으면 null이다. */
 internal fun schedule(titles: Boolean, events: List<Event>?, now: Long, zone: TimeZone): Schedule {
   val left = events?.filter { it.end > now } ?: return Schedule.AskAccess
   if (!titles) return Schedule.Remaining(left.count { it.begin < midnight(now, zone, days = 1) })

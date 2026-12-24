@@ -1,0 +1,8 @@
+{
+  "spaceId": "space-1",
+  "waiting": ["group-run"],
+  "more": 0,
+  "at": 1766534400000,
+  "open": "group-thread?spaceId=space-1&groupId=team",
+  "talk": "thread?spaceId=space-1&botId=planner&widget=1"
+}
