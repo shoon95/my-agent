@@ -123,9 +123,12 @@ it("폰 보관을 모르는 이전 서버와 https가 아닌 서버에는 기존
   expect(phone.connect.mock.lastCall![0].keeper).toBeUndefined();
   await click("접기");
   phone.base = "http://192.168.0.2";
+  // 폰은 https가 아닌 주소의 알림 설정을 거절한다.
+  phone.enableMailAlerts.mockRejectedValue(new Error());
   await open({ connected: false, keeper: null }, "자동 확인 연결");
   phone.base = base;
   expect(phone.connect.mock.lastCall![0].keeper).toBeUndefined();
+  expect(host.textContent).not.toContain("다시 확인해 주세요");
 });
 
 it("연결되지 않은 채 남은 비밀번호는 지우고, 연결하는 중에는 건드리지 않는다", async () => {

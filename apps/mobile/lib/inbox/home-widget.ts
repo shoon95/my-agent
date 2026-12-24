@@ -48,6 +48,9 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
     ),
     ...asked.flatMap((run) => (run.groupId || run.sideThreadId ? [] : [run.botId])),
   ]);
+  // 카드로 오지 않은 승인은 수만 오는데, 그 작업이 `asked`에도 있다. 거기서 센 만큼 덜 더한다.
+  const carded = new Set(cards.map(({ message }) => message.runId));
+  const beyond = asked.filter((run) => !carded.has(run.runId)).length;
   const [favorite] = [...bots].sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt),
   );
@@ -64,7 +67,7 @@ export function widgetWork({ cards, more }: Waiting, runs: Run[], bots: Bot[], a
       ]),
       ...bots.filter((bot) => isAsking(bot) && !counted.has(bot.id)).map((bot) => `bot:${bot.id}`),
     ],
-    more,
+    more: Math.max(0, more - beyond),
     at,
     open: cards.length + more ? "pending-approvals" : chat ? chatLink(spaceId, chat) : null,
     talk: favorite ? chatLink(spaceId, { botId: favorite.id, groupId: null }) : null,

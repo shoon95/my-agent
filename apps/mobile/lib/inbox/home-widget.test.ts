@@ -113,6 +113,22 @@ describe("위젯에 보낼 것", () => {
     expect(waitingOf([card("helper", "coder")], [asked])).toEqual(["helper", "run-1"]);
   });
 
+  it("카드로 오지 않은 승인이 질문 목록에도 있으면 한 번만 센다", () => {
+    const side = (id: number) => ({ ...run(`run-${id}`, "coder"), sideThreadId: "side" });
+    const all = Array.from({ length: 51 }, (_, id) => side(id));
+    const cards = all
+      .slice(0, 50)
+      .map(({ runId }) => card(runId, "coder", { kind: "bot", sideThreadId: "side" }));
+    const count = (runs: typeof all) => {
+      const { waiting, more } = widgetWork({ cards, more: 1 }, runs, [bot("coder")], 0);
+      return waiting.length + more;
+    };
+    expect(count(all)).toBe(51);
+    expect(count([])).toBe(51);
+    // 승인이 아닌 질문은 그만큼 더 센다.
+    expect(count([...all, side(51)])).toBe(52);
+  });
+
   it("승인이 없으면 기다리는 봇을, 그룹이나 곁가지에서만 물었으면 그곳을, 기다리는 것이 없으면 말 걸 봇만 연다", () => {
     const none = { cards: [], more: 0 };
     const idle = bot("idle");

@@ -94,7 +94,7 @@ export function DeviceSources() {
         if (day.mailbox.connected || day.mailbox.busy) return;
         if (here) await keeper?.keep("");
         // 실시간 연결을 꺼 둔 폰은 켜 둔 알림도 꺼짐으로 읽히므로, 읽은 값과 상관없이 끈다.
-        await setAlerts(false);
+        if (keeper) await setAlerts(false);
       } catch {
         if (mounted && current()) show("계정 연결을 다시 확인해 주세요.");
       }
