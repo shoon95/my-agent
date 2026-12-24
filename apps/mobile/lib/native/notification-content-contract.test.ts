@@ -59,8 +59,9 @@ describe("알림에 내용 보이기", () => {
     expect(content).toMatch(
       /synchronized\(sessionLock\) \{[\s\S]*storage\.showsContent = shown\n\s+if \(!shown\) \{[\s\S]*manager\.cancel\(it\.tag, it\.id\)[\s\S]*ACTION_CONTENT_CHANGED\)\n\s+RakazoCallService\.redraw\(\)/,
     );
-    expect(source("RakazoNotificationService.kt")).toContain(
-      "intent?.action == ACTION_CONTENT_CHANGED) redrawn = redrawLive()",
+    // 다시 그린 작업 표시를 메일 대기 표시로 덮지 않는다.
+    expect(source("RakazoNotificationService.kt")).toMatch(
+      /ACTION_CONTENT_CHANGED\) redrawn = redrawLive\(\)[\s\S]*if \(!redrawn && mail\.activeStream\(\) != null && !showMailStandby\(\)\)/,
     );
     expect(source("SenderPush.kt")).toMatch(/synchronized\(sessionLock\) \{\s+post\(/);
   });
