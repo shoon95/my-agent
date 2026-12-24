@@ -2515,6 +2515,7 @@ msgstr "Siapa pun yang dapat melihat Layar Utama Anda dapat melihat nilai-nilai 
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Siapa saja yang memiliki tautan"
 
@@ -3865,6 +3866,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Ubah"
 
@@ -4367,6 +4369,10 @@ msgstr "Hapus pencarian"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Membersihkan…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Klik"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11405,6 +11411,7 @@ msgid "Mentions: {mentions}"
 msgstr "Sebutan: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Bilah menu"
 
@@ -13808,6 +13815,7 @@ msgstr "Sematkan pesan"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Sematkan ke bilah samping"
 
@@ -13951,6 +13959,10 @@ msgstr "Peninjau PR"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Preferensi"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Tekan tombol"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15924,6 +15936,10 @@ msgstr "Layar tidak terhubung"
 msgid "Screen Recording"
 msgstr "Perekaman Layar"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Gulir"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17288,6 +17304,7 @@ msgstr "Gaya bicara"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Orang tertentu"
@@ -19136,6 +19153,10 @@ msgstr "Ketik {name} untuk mengonfirmasi"
 msgid "Type a request"
 msgstr "Ketik permintaan"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Ketik teks"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19227,6 +19248,7 @@ msgstr "Lepas sematan"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Lepas sematan dari bilah samping"
 
@@ -19379,6 +19401,11 @@ msgstr "Pembaruan diperlukan"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Perbarui server"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Perbarui halaman yang dibagikan “{0}”?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19896,6 +19923,10 @@ msgstr "Permintaan suara habis waktu."
 msgid "Voice settings changed. Try again."
 msgstr "Pengaturan suara berubah. Coba lagi."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Tunggu"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20175,6 +20206,7 @@ msgid "Which LLMs your bots use."
 msgstr "LLM mana yang digunakan bot Anda."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Siapa yang dapat membuka halaman ini"
 

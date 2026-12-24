@@ -2521,6 +2521,7 @@ msgstr "ホーム画面を見られる人は、これらの値と今後のペー
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "リンクを知っている全員"
 
@@ -3871,6 +3872,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "変更"
 
@@ -4373,6 +4375,10 @@ msgstr "検索をクリア"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "クリア中…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "クリック"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11411,6 +11417,7 @@ msgid "Mentions: {mentions}"
 msgstr "言及: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "メニューバー"
 
@@ -13814,6 +13821,7 @@ msgstr "メッセージをピン留め"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "サイドバーにピン留め"
 
@@ -13957,6 +13965,10 @@ msgstr "PRレビュアー"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "環境設定"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "キーを押す"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15930,6 +15942,10 @@ msgstr "画面が接続されていません"
 msgid "Screen Recording"
 msgstr "画面収録"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "スクロール"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17294,6 +17310,7 @@ msgstr "話し方"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "特定のユーザー"
@@ -19142,6 +19159,10 @@ msgstr "確認のため{name}と入力してください"
 msgid "Type a request"
 msgstr "リクエストを入力"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "テキスト入力"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19233,6 +19254,7 @@ msgstr "ピン留めを解除"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "サイドバーのピン留めを解除"
 
@@ -19385,6 +19407,11 @@ msgstr "アップデートが必要です"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "サーバーをアップデート"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "共有ページ「{0}」を更新しますか？"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19902,6 +19929,10 @@ msgstr "音声リクエストがタイムアウトしました。"
 msgid "Voice settings changed. Try again."
 msgstr "音声設定が変更されました。もう一度お試しください。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "待機"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20181,6 +20212,7 @@ msgid "Which LLMs your bots use."
 msgstr "ボットが使用するLLM。"
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "このページを開けるユーザー"
 

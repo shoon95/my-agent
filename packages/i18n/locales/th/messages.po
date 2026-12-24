@@ -2515,6 +2515,7 @@ msgstr "ทุกคนที่มองเห็นหน้าจอโฮม
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "ทุกคนที่มีลิงก์"
 
@@ -3865,6 +3866,7 @@ msgid "Cc:"
 msgstr "สำเนา:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "เปลี่ยน"
 
@@ -4367,6 +4369,10 @@ msgstr "ล้างการค้นหา"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "กำลังล้าง…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "คลิก"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11405,6 +11411,7 @@ msgid "Mentions: {mentions}"
 msgstr "เมนชัน: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "แถบเมนู"
 
@@ -13808,6 +13815,7 @@ msgstr "ปักหมุดข้อความ"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "ปักหมุดในแถบด้านข้าง"
 
@@ -13951,6 +13959,10 @@ msgstr "ผู้รีวิว PR"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "การตั้งค่า"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "กดแป้นพิมพ์"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15924,6 +15936,10 @@ msgstr "ยังไม่ได้เชื่อมต่อหน้าจอ
 msgid "Screen Recording"
 msgstr "การบันทึกหน้าจอ"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "เลื่อน"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17288,6 +17304,7 @@ msgstr "สไตล์การพูด"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "บุคคลที่ระบุ"
@@ -19136,6 +19153,10 @@ msgstr "พิมพ์ {name} เพื่อยืนยัน"
 msgid "Type a request"
 msgstr "พิมพ์คำขอ"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "พิมพ์ข้อความ"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19227,6 +19248,7 @@ msgstr "ยกเลิกการปักหมุด"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "เลิกปักหมุดจากแถบด้านข้าง"
 
@@ -19379,6 +19401,11 @@ msgstr "ต้องอัปเดต"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "อัปเดตเซิร์ฟเวอร์"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "อัปเดตเพจที่แชร์ “{0}” ไหม?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19896,6 +19923,10 @@ msgstr "คำขอเสียงหมดเวลา"
 msgid "Voice settings changed. Try again."
 msgstr "การตั้งค่าเสียงมีการเปลี่ยนแปลง ลองอีกครั้ง"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "รอ"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20175,6 +20206,7 @@ msgid "Which LLMs your bots use."
 msgstr "LLM ที่บอทใช้"
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "ใครเปิดหน้านี้ได้บ้าง"
 

@@ -1,7 +1,7 @@
 import type { BuiltinToolName } from "@rakazo/contracts";
 import { isBuiltinToolName } from "@rakazo/contracts";
 import type { CardPhrase, WordedText } from "@rakazo/core";
-import { CARD_PHRASES, say } from "@rakazo/core";
+import { CARD_PHRASES, joinWords, say } from "@rakazo/core";
 import type { ValueRow } from "./card-rows.js";
 import { valueRow } from "./card-rows.js";
 
@@ -79,4 +79,35 @@ export function deletion(
     warning: say("forGood"),
     row: { ...valueRow(say("kind"), CARD_PHRASES[kind]), phrase: say(kind) },
   };
+}
+
+type Step = Record<string, unknown>;
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+/** Spaces and line breaks at the ends of what is typed show only in quotes. */
+const quoted = (text: unknown) => JSON.stringify(String(text ?? ""));
+const ARROWS: Record<string, string> = { up: "↑", down: "↓", left: "←", right: "→" };
+
+/** What each kind of step on the person's screen does, and what it types, presses or picks. */
+const SCREEN_STEPS = new Map<unknown, (step: Step) => [CardPhrase, (string | WordedText)?]>([
+  ["click", () => ["click"]],
+  ["type", ({ text }) => ["typeText", quoted(text)]],
+  ["set", ({ value }) => ["change", quoted(value)]],
+  ["key", ({ modifiers, key }) => ["pressKey", [...list(modifiers), key].join("+")]],
+  ["scroll", ({ direction }) => ["scroll", ARROWS[String(direction)] ?? ""]],
+  ["menu", ({ path }) => ["menuBar", list(path).join(" > ")]],
+  ["wait", ({ ms }) => ["wait", say("seconds", String(Number(ms ?? 0) / 1_000))]],
+]);
+
+/** A step under the name of what it does and where: `Type text [5]`. A click has only a place. */
+export function screenStep(value: unknown, redact: (text: string) => string): ValueRow {
+  const step = (value && typeof value === "object" ? value : {}) as Step;
+  const { kind, element, x, y } = step;
+  const at = element !== undefined ? `[${element}]` : x !== undefined ? `${x},${y}` : "";
+  const [phrase, does] = SCREEN_STEPS.get(kind)?.(step) ?? [];
+  const name = phrase ? say(phrase) : String(kind);
+  if (does === undefined) return valueRow(name, redact(at));
+  const named = at ? joinWords([name, ` ${redact(at)}`]) : name;
+  return typeof does === "string"
+    ? valueRow(named, redact(does))
+    : { ...valueRow(named, does.text), phrase: does };
 }

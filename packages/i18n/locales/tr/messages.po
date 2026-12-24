@@ -2521,6 +2521,7 @@ msgstr "Ana Ekranını görebilen herkes bu değerleri ve sayfanın sonraki gün
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Bağlantıya sahip herkes"
 
@@ -3871,6 +3872,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Değiştir"
 
@@ -4373,6 +4375,10 @@ msgstr "Aramayı temizle"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Temizleniyor…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Tıkla"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11411,6 +11417,7 @@ msgid "Mentions: {mentions}"
 msgstr "Bahsedilenler: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Menü çubuğu"
 
@@ -13814,6 +13821,7 @@ msgstr "Mesajı sabitle"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Kenar çubuğuna sabitle"
 
@@ -13957,6 +13965,10 @@ msgstr "PR inceleyici"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Tercihler"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Tuşa bas"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15930,6 +15942,10 @@ msgstr "Ekran bağlı değil"
 msgid "Screen Recording"
 msgstr "Ekran Kaydı"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Kaydır"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17294,6 +17310,7 @@ msgstr "Konuşma tarzı"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Belirli kişiler"
@@ -19142,6 +19159,10 @@ msgstr "Onaylamak için {name} yazın"
 msgid "Type a request"
 msgstr "Bir istek yaz"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Metin yaz"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19233,6 +19254,7 @@ msgstr "Sabitlemeyi kaldır"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Kenar çubuğundan kaldır"
 
@@ -19385,6 +19407,11 @@ msgstr "Güncelleme gerekli"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Sunucuyu güncelle"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Paylaşılan sayfa güncellensin mi: “{0}”?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19902,6 +19929,10 @@ msgstr "Ses isteği zaman aşımına uğradı."
 msgid "Voice settings changed. Try again."
 msgstr "Ses ayarları değişti. Tekrar dene."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Bekle"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20181,6 +20212,7 @@ msgid "Which LLMs your bots use."
 msgstr "Botlarının hangi LLM'leri kullandığı."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Bu sayfayı kimler açabilir"
 

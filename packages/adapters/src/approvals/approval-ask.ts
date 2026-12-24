@@ -48,6 +48,7 @@ import {
   checksVideo,
   deletion,
   ownQuestion,
+  screenStep,
   valuePhrase,
 } from "./own-tool-words.js";
 
@@ -76,7 +77,8 @@ export type FleetCardSummary = {
  * The child instruction card shows the whole new text, so its detail holds the longest
  * instructions plus the two length lines above them. A child settings card has room beside the
  * request for the settings' names, and for eight characters that stand for a hidden one, as do
- * those of a bot's model or routine and of groups. A phone call's holds how the call goes under its values.
+ * those of a bot's model or routine and of groups. A phone call's holds how the call goes under
+ * its values, and a shared page's who can open it.
  */
 export function approvalDetailLength(toolName: string): number {
   if (toolName === "set_child_instructions")
@@ -87,6 +89,7 @@ export function approvalDetailLength(toolName: string): number {
     return 8 * MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   if (toolName === "place_call")
     return MAX_APPROVAL_DETAIL_LENGTH + 2 * MAX_APPROVAL_SUMMARY_LENGTH;
+  if (toolName === "save_page") return MAX_APPROVAL_DETAIL_LENGTH + MAX_APPROVAL_SUMMARY_LENGTH;
   return MAX_APPROVAL_DETAIL_LENGTH;
 }
 
@@ -281,18 +284,16 @@ function approvalAskBlock(
   if (USER_COMPUTER_SCREEN_TOOLS.has(toolName)) {
     const app = escapeCardTitle(userComputerAppName(args.app));
     const title = say("useApp", app || "an app");
-    const steps = Array.isArray(args.actions) ? args.actions.map(screenActionLine) : [];
+    const redact = (text: string) => redactSecrets(text, asWritten(secrets));
+    const actions = Array.isArray(args.actions) ? args.actions : [];
+    const rows = actions.map((action) => screenStep(action, redact));
+    const steps = cleanWords(cardText([], [{ rows }], MAX_APPROVAL_DETAIL_LENGTH), redact);
     return {
       kind: "ask",
       approvalEffectId: effectId,
       text: title.text,
-      words: { text: title.marks },
-      ...(steps.length
-        ? {
-            detail: truncate(redactSecrets(steps.join("\n"), secrets), MAX_APPROVAL_DETAIL_LENGTH),
-            detailFormat: "code" as const,
-          }
-        : {}),
+      words: { text: title.marks, ...(rows.length ? { detail: steps.marks } : {}) },
+      ...(rows.length ? { detail: steps.text, detailFormat: "code" as const } : {}),
       status: "pending",
       actions: [
         { id: "allow", label: "Allow in this space" },
@@ -841,32 +842,6 @@ export function hidePrivate(
  */
 export const nameInTitle = (name: string, secrets: string[]) =>
   truncate(previewLine(hidePrivate(name, secrets)), 120);
-
-function screenActionLine(value: unknown): string {
-  const action = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
-  const at =
-    action.element !== undefined
-      ? ` [${String(action.element)}]`
-      : action.x !== undefined
-        ? ` ${String(action.x)},${String(action.y)}`
-        : "";
-  switch (action.kind) {
-    case "type":
-      return `type ${JSON.stringify(String(action.text ?? ""))}${at}`;
-    case "set":
-      return `set${at} to ${JSON.stringify(String(action.value ?? ""))}`;
-    case "key":
-      return `key ${[...(Array.isArray(action.modifiers) ? action.modifiers : []), action.key].join("+")}`;
-    case "scroll":
-      return `scroll ${String(action.direction ?? "")}${at}`;
-    case "menu":
-      return `menu ${(Array.isArray(action.path) ? action.path : []).join(" > ")}`;
-    case "wait":
-      return `wait ${String(action.ms ?? 0)}ms`;
-    default:
-      return `${String(action.kind ?? "action")}${at}`;
-  }
-}
 
 function outgoingDraftForApproval(
   options: { outgoingDraft?: ConnectorTool["outgoingDraft"]; batch?: ToolBatch },

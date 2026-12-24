@@ -279,6 +279,19 @@ const PHRASES: Record<CardPhrase, (v: [string, string, string], dates: string) =
   secret: () => t`Secret`,
   skill: () => t`Skill`,
   mcpServer: () => t`MCP server`,
+  updatePage: (v) => t`Update shared page “${v[0]}”?`,
+  whoOpens: () => t`Who can open this page`,
+  anyoneWithLink: () => t`Anyone with the link`,
+  somePeople: () => t`Specific people`,
+  pinPage: () => t`Pin to sidebar`,
+  unpinPage: () => t`Unpin from sidebar`,
+  click: () => t`Click`,
+  typeText: () => t`Type text`,
+  change: () => t`Change`,
+  pressKey: () => t`Press key`,
+  scroll: () => t`Scroll`,
+  menuBar: () => t`Menu bar`,
+  wait: () => t`Wait`,
 };
 
 /** The phrases with dates as the device writes them. The card holds every value a phrase takes. */

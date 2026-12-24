@@ -48,6 +48,7 @@ const named = [
   "changeModel",
   "createGroup",
   "updateGroup",
+  "updatePage",
   "askForTime",
   "scheduleFor",
 ];
@@ -287,6 +288,19 @@ describe("approval card phrases", () => {
       ...[": 1 second", "설명: 바다", "첨부 파일: 예", "이미지: a.png"],
       ...["제목: 아니요", "답장: mail-1", "사유: 옛 주소", "종류: 스킬"],
     ]);
+  });
+
+  it("says who sees a shared page and what changes, and each step on the person's screen", () => {
+    korean();
+    expect(shown("updatePage", ["여행"])).toBe("\u200e“여행” 공유 페이지를 바꿀까요?");
+    expect(shown("whoOpens", [])).toBe("이 페이지를 열 수 있는 사람");
+    const steps = ["click", "typeText", "change", "pressKey", "scroll", "menuBar", "wait"] as const;
+    expect(steps.map((step) => shown(step, [])).join(", ")).toBe(
+      "누르기, 글 입력, 변경, 키 누르기, 넘기기, 메뉴 막대, 기다리기",
+    );
+    const { text, marks } = row(joinWords([say("typeText"), " [5]"]), '"Click: [3]"');
+    const card: Ask = { kind: "ask", text: "", detail: text, words: { detail: marks } };
+    expect(askRows(card)).toMatchObject([{ name: "글 입력 [5]", text: '"Click: [3]"' }]);
   });
 
   it("says what a screenshot shows, that a bot is kept, and where details go", () => {

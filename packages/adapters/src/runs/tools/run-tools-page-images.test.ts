@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { pageImageSourceLabels } from "./run-tools-page-images.js";
+import { pageImageFileNames } from "./run-tools-page-images.js";
 
 describe("chat files a page picture can use", () => {
   const labels = async (privateMemberUserId: string | null) => {
@@ -11,7 +11,7 @@ describe("chat files a page picture can use", () => {
       privateMemberUserId,
       deps: { prisma: { artifact: { findMany } } },
     };
-    await pageImageSourceLabels(ctx as never, { plan: "file-1" });
+    await pageImageFileNames(ctx as never, { plan: "file-1" });
     return (findMany.mock.calls[0] as unknown as [{ where: { AND: unknown } }])[0].where.AND;
   };
 

@@ -2516,6 +2516,7 @@ msgstr "Кожен, хто бачить ваш головний екран, ба
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Будь-хто з посиланням"
 
@@ -3866,6 +3867,7 @@ msgid "Cc:"
 msgstr "Копія:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Змінити"
 
@@ -4368,6 +4370,10 @@ msgstr "Очистити пошук"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Очищаємо…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Натиснути"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11406,6 +11412,7 @@ msgid "Mentions: {mentions}"
 msgstr "Згадки: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Рядок меню"
 
@@ -13809,6 +13816,7 @@ msgstr "Закріпити повідомлення"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Закріпити на бічній панелі"
 
@@ -13952,6 +13960,10 @@ msgstr "Рев’юер PR"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Налаштування"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Натиснути клавішу"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15925,6 +15937,10 @@ msgstr "Екран не під'єднано"
 msgid "Screen Recording"
 msgstr "Запис екрана"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Прокрутити"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17289,6 +17305,7 @@ msgstr "Манера спілкування"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Конкретні люди"
@@ -19137,6 +19154,10 @@ msgstr "Введіть {name} для підтвердження"
 msgid "Type a request"
 msgstr "Введіть запит"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Ввести текст"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19228,6 +19249,7 @@ msgstr "Відкріпити"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Відкріпити від бічної панелі"
 
@@ -19380,6 +19402,11 @@ msgstr "Потрібне оновлення"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Оновити сервер"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Оновити спільну сторінку «{0}»?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19897,6 +19924,10 @@ msgstr "Час очікування голосового запиту вичер
 msgid "Voice settings changed. Try again."
 msgstr "Налаштування голосу змінилися. Спробуйте ще раз."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Зачекати"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20176,6 +20207,7 @@ msgid "Which LLMs your bots use."
 msgstr "Які LLM використовують ваші боти."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Хто може відкрити цю сторінку"
 

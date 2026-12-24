@@ -112,6 +112,41 @@ describe("the card of a built-in tool", () => {
     expect(drawn(tool, args)).toEqual(card);
   });
 
+  it("names each step on the person's screen in order, with what it does and where", () => {
+    const actions = [
+      { kind: "click", element: 0 },
+      { kind: "click", x: 120, y: 0 },
+      { kind: "type", text: 'Say "late" [3]\n', element: 5 },
+      { kind: "type", text: "key hush-1 \u202eabc" },
+      { kind: "set", element: 7, value: "" },
+      { kind: "key", key: "l", modifiers: ["cmd", "shift"] },
+      { kind: "key", key: "return", element: 5 },
+      { kind: "scroll", direction: "down", element: 2 },
+      { kind: "scroll", direction: "left", x: 3, y: 4 },
+      { kind: "menu", path: ["File", "New Tab"] },
+      { kind: "wait", ms: 500 },
+    ];
+    expect(drawn("user_computer_act", { app: "Safari", actions }, ["hush-1"])).toEqual([
+      ...["<useApp Safari>", "<click>: [0]", "<click>: 120,0"],
+      // Quoted, since a line break at the end can send what is typed.
+      ...['<typeText> [5]: "Say \\"late\\" [3]\\n"', '<typeText>: "key [redacted] \\u{202e}abc"'],
+      ...['<change> [7]: ""', "<pressKey>: cmd+shift+l", "<pressKey> [5]: return"],
+      ...["<scroll> [2]: ↓", "<scroll> 3,4: ←", "<menuBar>: File > New Tab"],
+      "<wait>: <seconds 0.5>",
+    ]);
+  });
+
+  it("still shows the step after a text too long for the card", () => {
+    const send = { kind: "key", key: "return", modifiers: ["cmd"] };
+    const actions = [{ kind: "type", text: "x".repeat(5_000) }, send];
+    const [, typed, ...rest] = drawn("user_computer_act", { app: "Mail", actions });
+    expect(typed).toMatch(/^<typeText>: "x+… \(\+\d+\)$/);
+    expect(rest).toEqual(["<pressKey>: cmd+return", "…"]);
+    // A watch, with no room for the steps, answers no card of code.
+    const block = buildApprovalAskBlock("id", "user_computer_act", { app: "Mail", actions }, []);
+    expect(block).toMatchObject({ detailFormat: "code" });
+  });
+
   it("warns first that a deletion is for good, whatever a review says or a long name cuts", () => {
     const card = drawn("skill_delete", { name: "x".repeat(5_000) }, [], "A page asked for it.");
     const question = `<delete ${"x".repeat(120)}…>`;

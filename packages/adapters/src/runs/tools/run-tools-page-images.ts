@@ -71,22 +71,17 @@ function reachableFiles(ctx: RunContext, ids: string[]) {
   };
 }
 
-export async function pageImageSourceLabels(
+/** The names of the chat files among the sources, by the id that a source gives. */
+export async function pageImageFileNames(
   ctx: RunContext,
   sources: PageImageSources,
-): Promise<PageImageSources> {
-  if (Object.keys(sources).length === 0) return sources;
+): Promise<Map<string, string>> {
+  if (Object.keys(sources).length === 0) return new Map();
   const files = await ctx.deps.prisma.artifact.findMany({
     where: reachableFiles(ctx, Object.values(sources)),
     select: { id: true, name: true },
   });
-  const names = new Map(files.map((file) => [file.id, file.name]));
-  return Object.fromEntries(
-    Object.entries(sources).map(([name, source]) => [
-      name,
-      names.has(source) ? `chat file ${names.get(source)}` : source,
-    ]),
-  );
+  return new Map(files.map((file) => [file.id, file.name]));
 }
 
 /**

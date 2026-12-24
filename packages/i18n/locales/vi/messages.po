@@ -2521,6 +2521,7 @@ msgstr "Bất kỳ ai nhìn thấy Màn hình chính của bạn đều có th�
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "Bất kỳ ai có liên kết"
 
@@ -3871,6 +3872,7 @@ msgid "Cc:"
 msgstr "Cc:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "Đổi"
 
@@ -4373,6 +4375,10 @@ msgstr "Xoá tìm kiếm"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "Đang xoá…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "Nhấp"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11411,6 +11417,7 @@ msgid "Mentions: {mentions}"
 msgstr "Lượt nhắc: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "Thanh menu"
 
@@ -13814,6 +13821,7 @@ msgstr "Ghim tin nhắn"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "Ghim vào thanh bên"
 
@@ -13957,6 +13965,10 @@ msgstr "Người duyệt PR"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "Tuỳ chỉnh"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "Nhấn phím"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15930,6 +15942,10 @@ msgstr "Chưa kết nối màn hình"
 msgid "Screen Recording"
 msgstr "Ghi màn hình"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "Cuộn"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17294,6 +17310,7 @@ msgstr "Cách nói chuyện"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "Người cụ thể"
@@ -19142,6 +19159,10 @@ msgstr "Gõ {name} để xác nhận"
 msgid "Type a request"
 msgstr "Nhập yêu cầu"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "Nhập văn bản"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19233,6 +19254,7 @@ msgstr "Bỏ ghim"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "Bỏ ghim khỏi thanh bên"
 
@@ -19385,6 +19407,11 @@ msgstr "Cần cập nhật"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "Cập nhật máy chủ"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "Cập nhật trang được chia sẻ “{0}”?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19902,6 +19929,10 @@ msgstr "Yêu cầu giọng nói quá thời gian."
 msgid "Voice settings changed. Try again."
 msgstr "Cài đặt giọng nói đã thay đổi. Hãy thử lại."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "Chờ"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20181,6 +20212,7 @@ msgid "Which LLMs your bots use."
 msgstr "Các LLM mà trợ lý của bạn dùng."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "Ai được mở trang này"
 

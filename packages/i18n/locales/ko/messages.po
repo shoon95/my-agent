@@ -2520,6 +2520,7 @@ msgstr "홈 화면을 볼 수 있는 사람은 누구나 이 값과 이후의 �
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone with the link"
 msgstr "링크가 있는 모든 사용자"
 
@@ -3872,6 +3873,7 @@ msgid "Cc:"
 msgstr "참조:"
 
 #: apps/web/src/pages/settings/PointShortcut.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Change"
 msgstr "변경"
 
@@ -4374,6 +4376,10 @@ msgstr "검색 지우기"
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "Clearing…"
 msgstr "비우는 중…"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Click"
+msgstr "누르기"
 
 #. placeholder {0}: approvalText(approval.control)
 #: apps/web/src/pages/shell/point-ask/point-live.tsx
@@ -11424,6 +11430,7 @@ msgid "Mentions: {mentions}"
 msgstr "언급: {mentions}"
 
 #: apps/web/src/pages/settings/settings-nav.ts
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Menu bar"
 msgstr "메뉴 막대"
 
@@ -13831,6 +13838,7 @@ msgstr "메시지 고정"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Pin to sidebar"
 msgstr "사이드바에 고정"
 
@@ -13974,6 +13982,10 @@ msgstr "PR 리뷰어"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 msgid "Preferences"
 msgstr "환경설정"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Press key"
+msgstr "키 누르기"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/meeting-status.ts
@@ -15949,6 +15961,10 @@ msgstr "화면이 연결되지 않음"
 msgid "Screen Recording"
 msgstr "화면 기록"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Scroll"
+msgstr "넘기기"
+
 #: apps/mobile/app/search.tsx
 #: apps/mobile/components/inbox/inbox-header.tsx
 #: apps/mobile/components/models/model-picker-list.tsx
@@ -17315,6 +17331,7 @@ msgstr "말투"
 
 #: apps/mobile/app/page-share.tsx
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/page-review.ts
 msgid "Specific people"
 msgstr "특정 사용자"
@@ -19165,6 +19182,10 @@ msgstr "확인하려면 {name}을(를) 입력하세요"
 msgid "Type a request"
 msgstr "요청 입력"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Type text"
+msgstr "글 입력"
+
 #. placeholder {0}: v[0]
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Type this on {0}?"
@@ -19256,6 +19277,7 @@ msgstr "고정 해제"
 #: apps/mobile/app/collections/index.tsx
 #: apps/web/src/components/pages/OpenPage.tsx
 #: apps/web/src/pages/space/Collections.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Unpin from sidebar"
 msgstr "사이드바 고정 해제"
 
@@ -19408,6 +19430,11 @@ msgstr "업데이트가 필요합니다"
 #: apps/web/src/pages/auth/ServerUpdateSection.tsx
 msgid "Update server"
 msgstr "서버 업데이트"
+
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Update shared page “{0}”?"
+msgstr "‎“{0}” 공유 페이지를 바꿀까요?"
 
 #: apps/mobile/app/(settings)/vault.tsx
 #: apps/mobile/lib/api/api.ts
@@ -19925,6 +19952,10 @@ msgstr "음성 요청 시간이 초과되었습니다."
 msgid "Voice settings changed. Try again."
 msgstr "음성 설정이 변경되었습니다. 다시 시도하세요."
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Wait"
+msgstr "기다리기"
+
 #: apps/mobile/components/cards/ComputerCard.tsx
 #: apps/web/src/components/computers/ComputerCard.tsx
 msgid "Waiting"
@@ -20204,6 +20235,7 @@ msgid "Which LLMs your bots use."
 msgstr "봇이 사용하는 LLM."
 
 #: apps/web/src/components/pages/SharePopover.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can open this page"
 msgstr "이 페이지를 열 수 있는 사람"
 

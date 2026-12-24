@@ -168,6 +168,21 @@ export const CARD_PHRASES = {
   secret: "Secret",
   skill: "Skill",
   mcpServer: "MCP server",
+  // A shared page: what a save changes, and who sees it at once.
+  updatePage: "Update shared page “{0}”?",
+  whoOpens: "Who can open this page",
+  anyoneWithLink: "Anyone with the link",
+  somePeople: "Specific people",
+  pinPage: "Pin to sidebar",
+  unpinPage: "Unpin from sidebar",
+  // Steps on the screen of the person's own computer.
+  click: "Click",
+  typeText: "Type text",
+  change: "Change",
+  pressKey: "Press key",
+  scroll: "Scroll",
+  menuBar: "Menu bar",
+  wait: "Wait",
 } as const;
 export type CardPhrase = keyof typeof CARD_PHRASES;
 
