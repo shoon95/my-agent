@@ -84,6 +84,7 @@ const {
   takeIncomingShare,
   cancelIncomingShare,
   hasIncomingShare,
+  finishIncomingShare,
   copyIncomingShareFile,
   releaseIncomingShareFiles,
   retryIncomingShare,
@@ -164,6 +165,7 @@ describe("incoming share", () => {
     receive();
     vi.setSystemTime(Date.now() + 5 * 60 * 1000);
     expect(take()).toBeNull();
+    expect(state.payloads).toEqual([]);
   });
   it("cold starting without a share clears old native state", () => {
     receive();
@@ -181,6 +183,32 @@ describe("incoming share", () => {
     receive();
     expect(take()).toBeNull();
     expect(state.clear).not.toHaveBeenCalled();
+  });
+  it("leaves Android a taken share until a message or draft holds all of it", () => {
+    receive();
+    const share = take()!;
+    retryIncomingShare(share);
+    finishIncomingShare(share);
+    expect(state.payloads).toHaveLength(1);
+    take();
+    expect(state.payloads).toHaveLength(1);
+    finishIncomingShare(share);
+    expect(state.payloads).toEqual([]);
+  });
+  it("leaves Android a newer share when an older one is done", () => {
+    receive();
+    const share = take()!;
+    receive();
+    take();
+    finishIncomingShare(share);
+    expect(state.payloads).toHaveLength(1);
+  });
+  it.each([true, false])("takes the same thing shared again as a new share (%s)", (initial) => {
+    receive();
+    finishIncomingShare(take()!);
+    state.payloads = [{ value: "https://example.com/a", shareType: "url" }];
+    receiveIncomingShare(true, initial);
+    expect(hasIncomingShare()).toBe(true);
   });
   it("retries failures without replacing a newer share", () => {
     receive();
@@ -252,9 +280,13 @@ describe("incoming share on iOS", () => {
   });
   it("receives files the extension copied and hands them off once", () => {
     receiveIos(["a.png", "b.pdf"]);
-    expect(take()?.files.map((file) => file.name)).toEqual(["a.png", "b.pdf"]);
+    const share = take()!;
+    expect(share.files.map((file) => file.name)).toEqual(["a.png", "b.pdf"]);
     expect(take()).toBeNull();
-    expect(state.clear).toHaveBeenCalled();
+    expect(state.clear).toHaveBeenCalledOnce();
+    // The extension may already have written the next share, which the app has not read yet.
+    finishIncomingShare(share);
+    expect(state.clear).toHaveBeenCalledOnce();
   });
   it("deletes the extension's copies when the share is cancelled or expires", () => {
     receiveIos(["a.png"]);
