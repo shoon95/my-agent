@@ -18,6 +18,7 @@ vi.mock("../../../components/billing/SubscriptionGate", () => ({
 }));
 
 import { dictation } from "../../../lib/calls/dictation";
+import { publishSignedInUser } from "../../../lib/calls/signed-in-user";
 import {
   clearComposerDrafts,
   composerHoldsUnsavedWork,
@@ -927,6 +928,39 @@ describe("Composer", () => {
     expect(skillChip()).toBe("summarize");
   });
 
+  it.each([
+    ["before the chat is opened again", ""],
+    ["before the chat is opened again", "the notes"],
+    ["after it is", ""],
+    ["after it is", "the notes"],
+  ])("returns the skill of a left chat's send that failed %s (words: %j)", async (when, words) => {
+    const { textarea, onSend, fail } = renderHeld();
+    const skillChips = () =>
+      [...(container?.querySelectorAll("[data-testid='skill-chip']") ?? [])].map(
+        (chip) => chip.textContent,
+      );
+    type(textarea, "/sum");
+    act(() =>
+      container?.querySelector<HTMLButtonElement>("button[aria-label='Skill summarize']")?.click(),
+    );
+    if (words) type(textarea, words);
+    pressEnter(textarea);
+    expect(onSend).toHaveBeenCalledOnce();
+    act(() => root?.unmount());
+    container?.remove();
+    if (when === "after it is") {
+      renderComposer(onSend);
+      expect(skillChips()).toEqual([]);
+    }
+    await fail();
+    expect(composerHoldsUnsavedWork()).toBe(when !== "after it is");
+    const returned =
+      when === "after it is" ? container!.querySelector("textarea")! : renderComposer(onSend);
+    expect(returned.value).toBe(words);
+    expect(skillChips()).toEqual(["summarize"]);
+    expect(composerHoldsUnsavedWork()).toBe(false);
+  });
+
   it("returns a failed send in front of a newer draft", async () => {
     let finishSend: Deferred<boolean> | undefined;
     const textarea = renderComposer(() => {
@@ -945,12 +979,19 @@ describe("Composer", () => {
     expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe("hello\n\nnewer words");
   });
 
-  it.each(["ends", "is left behind"])(
-    "returns a failed send only once the syllable being composed %s",
-    async (how) => {
-      const { textarea, fail } = renderHeld();
-      type(textarea, "hello");
-      pressEnter(textarea);
+  it.each([
+    ["ends", false],
+    ["ends", true],
+    ["is left behind", false],
+  ])(
+    "returns a failed send only once the syllable being composed %s (chat opened again: %s)",
+    async (how, reopened) => {
+      const { textarea: sent, fail } = renderHeld();
+      type(sent, "hello");
+      pressEnter(sent);
+      if (reopened) act(() => root?.unmount());
+      const textarea = reopened ? renderComposer(vi.fn()) : sent;
+      type(textarea, "");
       act(() =>
         textarea.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })),
       );
@@ -1047,6 +1088,7 @@ describe("Composer", () => {
   it.each([
     ["before leaving", "say hello again"],
     ["after returning", "newer"],
+    ["after emptying the field", "hello again"],
   ])("returns a left chat's failed send in front of a draft typed %s", async (typed, newer) => {
     const { textarea: first, fail } = renderHeld();
     type(first, "hello");
@@ -1055,7 +1097,8 @@ describe("Composer", () => {
     act(() => root?.unmount());
     container?.remove();
     const returned = renderComposer(vi.fn());
-    if (typed === "after returning") type(returned, newer);
+    if (typed === "after emptying the field") type(returned, "");
+    if (typed !== "before leaving") type(returned, newer);
     expect(returned.value).toBe(newer);
     returned.focus();
     act(() => returned.setSelectionRange(1, 1));
@@ -1065,17 +1108,24 @@ describe("Composer", () => {
     expect(localStorage.getItem("rakazo.composerDraft.bot:bot-1")).toBe(`hello\n\n${newer}`);
   });
 
-  it.each([false, true])(
-    "does not save a failed send's words after signing out (left: %s)",
-    async (left) => {
+  it.each([
+    [false, "here"],
+    [true, "here"],
+    [true, "in another tab"],
+  ])(
+    "does not save a failed send's words after signing out (left: %s, %s)",
+    async (left, where) => {
+      publishSignedInUser("user-1");
       const { textarea, fail } = renderHeld();
       type(textarea, "hello");
       pressEnter(textarea);
       type(textarea, "newer");
       if (left) act(() => root?.unmount());
-      clearComposerDrafts();
+      if (where === "here") clearComposerDrafts();
+      else localStorage.clear();
+      // The next account can sign in before this tab reloads.
+      publishSignedInUser(where === "here" ? null : "user-2");
       await fail();
-      expect(localStorage.length).toBe(0);
       expect(readComposerDraft("bot:bot-1")).toBe("");
     },
   );

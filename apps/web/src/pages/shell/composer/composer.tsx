@@ -35,6 +35,7 @@ import {
   canReturnDraft,
   chatWasDeleted,
   keepComposerRetryNonce,
+  leaveReturnedSkills,
   readComposerRetryNonce,
   readComposition,
   replaceComposerDraft,
@@ -74,7 +75,7 @@ import type { ArmedQuote } from "./use-composer-actions";
 import { useComposerFileDrop } from "./use-composer-file-drop";
 import { useComposerLayout } from "./use-composer-layout";
 import { useComposerTriggers } from "./use-composer-triggers";
-import { useImeComposing } from "./use-ime-composing";
+import { composed, useImeComposing } from "./use-ime-composing";
 import { usePageCitations } from "./use-page-citations";
 
 export const LARGE_PASTE_THRESHOLD = 4_000;
@@ -188,7 +189,7 @@ const ComposerBody = memo(function Composer({
 }) {
   const { t } = useLingui();
   const [composition, setComposition] = useState(() => readComposition(draftKey));
-  const { composing: imeComposing, composed, fieldEvents } = useImeComposing();
+  const { composing: imeComposing, fieldEvents } = useImeComposing(draftKey);
   const [largePaste, setLargePaste] = useState<{
     text: string;
     before: typeof composition;
@@ -260,6 +261,7 @@ const ComposerBody = memo(function Composer({
     activeOptionId,
     pickSlashOption,
   } = useComposerTriggers({
+    draftKey,
     draft,
     mentionBindings,
     selectedMentions,
@@ -550,8 +552,7 @@ const ComposerBody = memo(function Composer({
       if (nonceRecoverable) keepComposerRetryNonce(draftKey, submission, clientNonce);
       return;
     }
-    const syllable = composed();
-    if (syllable) await syllable;
+    await composed(draftKey);
     if (!canReturnDraft(draftKey, submission)) return;
     const untouched = editRevision.current === revision;
     // An untouched draft retains its nonce for an unchanged retry. This composer still carries the
@@ -571,6 +572,7 @@ const ComposerBody = memo(function Composer({
     const next = returnFailedWords(submission, submitted, newer, { overwritten, continued });
     if (!shown) {
       if (draftKey && next !== newer) replaceComposerDraft(draftKey, next.text, next.bindings);
+      leaveReturnedSkills(draftKey, selectedSkills);
       return;
     }
     if (untouched) {

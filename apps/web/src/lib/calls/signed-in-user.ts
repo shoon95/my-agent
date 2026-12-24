@@ -16,6 +16,15 @@ export function publishSignedInUser(userId: string | null): void {
   }
 }
 
+/** The user every tab goes by now, before this one has heard of a change made in another. */
+export function readSignedInUser(): string | null {
+  try {
+    return localStorage.getItem(SIGNED_IN_USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Another tab signed out or confirmed another user: this tab's session lookup may stall or
  * still report the old user, so reload before anything runs with the other session's cookie.

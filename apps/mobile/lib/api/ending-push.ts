@@ -52,20 +52,26 @@ function record(entry: EndingPush, keep: boolean): Promise<unknown> {
   return writes;
 }
 
-/** Requests on their way, by server. A switch back waits, so they cannot undo what it registers. */
+/**
+ * Requests on their way, by server, until their outcome is saved. A switch back waits, so they
+ * cannot undo what it registers, and so does a retry, so one try is not sent or counted twice.
+ */
 export const endingPush = new Map<string, Promise<unknown>>();
 
-async function send(entry: EndingPush, { token, headers }: Session): Promise<void> {
+function send(entry: EndingPush, { token, headers }: Session): Promise<unknown> {
   const { apiBase } = entry;
-  const request = sendAsSession({ apiBase, token, headers }, "/rpc/notifications/unregisterPush");
-  const all = Promise.all([endingPush.get(apiBase), request]);
-  endingPush.set(apiBase, all);
-  void all.then(() => {
+  const attempt = async () => {
+    const session = { apiBase, token, headers };
+    const delivered =
+      (await sendAsSession(session, "/rpc/notifications/unregisterPush")) === "delivered";
+    const tries = entry.tries + 1;
+    await record({ ...entry, tries, triedAt: Date.now() }, !delivered && tries < MAX_TRIES);
+  };
+  const all = Promise.all([endingPush.get(apiBase), attempt()]).then(() => {
     if (endingPush.get(apiBase) === all) endingPush.delete(apiBase);
   });
-  const delivered = (await request) === "delivered";
-  const tries = entry.tries + 1;
-  await record({ ...entry, tries, triedAt: Date.now() }, !delivered && tries < MAX_TRIES);
+  endingPush.set(apiBase, all);
+  return all;
 }
 
 /** Ends push for a session a switch just parked. Saved first, so stopping the app cannot lose it. */
@@ -82,6 +88,7 @@ async function retry(entry: EndingPush): Promise<void> {
   const parked = await loadServerSession(apiBase, userId);
   // A switch or sign-in under way decides whose session this is; the next turn tries again.
   if (!inUse.ok || !parked.ok || generation !== currentSessionGeneration()) return;
+  if (endingPush.has(apiBase)) return;
   if (!parked.value || parked.value.token === inUse.value) {
     await record(entry, false);
     return;

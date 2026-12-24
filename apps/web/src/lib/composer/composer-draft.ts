@@ -1,3 +1,4 @@
+import type { AgentSkillCatalogEntry } from "@rakazo/contracts";
 import type { ComposerMentionBinding, PageCitation } from "@rakazo/core";
 import {
   composerDraftKey,
@@ -5,6 +6,7 @@ import {
   legacyBotDraftKey,
   validateComposerMentionBindings,
 } from "@rakazo/core";
+import { readSignedInUser } from "../calls/signed-in-user";
 
 export const COMPOSER_DRAFT_STORAGE_PREFIX = "rakazo.composerDraft.";
 const COMPOSER_BINDINGS_STORAGE_PREFIX = "rakazo.composerBindings.";
@@ -15,12 +17,17 @@ const LEGACY_COMPOSER_SEND_STORAGE_PREFIX = "rakazo.composerSend.";
 // that are never opened again; only retry nonces are stored by this release.
 removeStoredDrafts((_, prefix) => prefix === LEGACY_COMPOSER_SEND_STORAGE_PREFIX);
 
-/** `appended`: words added from outside the composer while this send was in flight. */
+/**
+ * `appended`: words added from outside the composer while this send was in flight. `emptied`: the
+ * chat's saved draft was cleared since, so what it holds now was not written on from this send.
+ */
 type ComposerDraftSubmission = {
   text: string;
   signIn: number;
+  user: string | null;
   bindingRecord: string | null;
   appended?: string;
+  emptied?: boolean;
   memory?: MemoryDraft;
 };
 type Draft = { text: string; bindings: readonly ComposerMentionBinding[] };
@@ -31,6 +38,8 @@ type MemoryDraft = Draft & {
 };
 const unsavedDrafts = new Map<string, MemoryDraft>();
 const pendingSubmissions = new Map<string, ComposerDraftSubmission>();
+/** Sends without an answer yet. Unlike the pending ones, they stay here through later edits. */
+const openSends = new Map<string, ComposerDraftSubmission>();
 /** Counts sign-outs, so a send that outlives one leaves its words to nobody. */
 let signIn = 0;
 const acceptedListeners = new Map<string, Set<(text: string) => void>>();
@@ -51,6 +60,23 @@ export function writeDraftCitations(key: string, quotes: PageCitation[]) {
     citationDrafts.delete(key);
   }
   citationChanges.emit(key);
+}
+
+/** Skills of a failed send whose chat was left, until a composer shows that chat. In this tab only. */
+const returnedSkills = new Map<string, AgentSkillCatalogEntry[]>();
+const skillReturns = createKeyedListeners<void>();
+export const subscribeReturnedSkills = skillReturns.subscribe;
+
+export function leaveReturnedSkills(key: string, skills: AgentSkillCatalogEntry[]): void {
+  if (!skills.length) return;
+  returnedSkills.set(key, [...skills, ...(returnedSkills.get(key) ?? [])]);
+  skillReturns.emit(key);
+}
+
+export function takeReturnedSkills(key: string): AgentSkillCatalogEntry[] {
+  const skills = returnedSkills.get(key) ?? [];
+  returnedSkills.delete(key);
+  return skills;
 }
 
 /** 임시 대화처럼 브라우저에 글을 남기지 않는 대화. 이 탭의 메모리에만 둔다. */
@@ -135,7 +161,7 @@ export function returnFailedWords(
   newer: Composition,
   { overwritten, continued }: { overwritten: boolean; continued: boolean },
 ): Composition {
-  const started = !overwritten || submission.appended;
+  const started = !submission.emptied && (!overwritten || submission.appended);
   const held = !failed.text || (started && newer.text.includes(failed.text));
   if (held) return newer;
   const front = newer.text ? failed.text + (continued ? " " : "\n\n") : failed.text;
@@ -157,10 +183,12 @@ export function beginComposerDraftSubmission(
   const submission = {
     text,
     signIn,
+    user: readSignedInUser(),
     bindingRecord: readBindingRecord(threadKey),
     memory: unsavedDrafts.get(threadKey),
   };
   pendingSubmissions.set(threadKey, submission);
+  openSends.set(threadKey, submission);
   return submission;
 }
 
@@ -169,6 +197,7 @@ export function settleComposerDraftSubmission(
   submission: ComposerDraftSubmission,
   accepted: boolean,
 ): void {
+  if (openSends.get(threadKey) === submission) openSends.delete(threadKey);
   if (pendingSubmissions.get(threadKey) !== submission) return;
   pendingSubmissions.delete(threadKey);
   if (!accepted) return;
@@ -225,7 +254,7 @@ export function keepComposerRetryNonce(
 export function canReturnDraft(threadKey: string, submission: ComposerDraftSubmission): boolean {
   // An ended temporary chat is forgotten by its own key rather than with its bot.
   const deleted = chatWasDeleted(threadKey) || deletedChats.has(threadKey);
-  return !deleted && submission.signIn === signIn;
+  return !deleted && submission.signIn === signIn && submission.user === readSignedInUser();
 }
 
 let sendingWork = false;
@@ -248,7 +277,11 @@ export function composerHoldsUnsavedWork(): boolean {
 /** Even a required update must wait for pending sends and drafts held only in memory. */
 export function composerBlocksRequiredReload(): boolean {
   return (
-    pendingSubmissions.size > 0 || sendingWork || unsavedDrafts.size > 0 || citationDrafts.size > 0
+    pendingSubmissions.size > 0 ||
+    sendingWork ||
+    unsavedDrafts.size > 0 ||
+    citationDrafts.size > 0 ||
+    returnedSkills.size > 0
   );
 }
 
@@ -328,8 +361,8 @@ function forgetChat(chat: string) {
   for (const key of citationDrafts.keys()) {
     if (belongs(key)) writeDraftCitations(key, []);
   }
-  for (const key of unsavedDrafts.keys()) {
-    if (belongs(key)) unsavedDrafts.delete(key);
+  for (const drafts of [unsavedDrafts, returnedSkills]) {
+    for (const key of drafts.keys()) if (belongs(key)) drafts.delete(key);
   }
 }
 
@@ -339,6 +372,8 @@ export function clearComposerDrafts(): void {
   recording = undefined;
   deletedChats.clear();
   pendingSubmissions.clear();
+  openSends.clear();
+  returnedSkills.clear();
   unsavedDrafts.clear();
   for (const key of citationDrafts.keys()) writeDraftCitations(key, []);
   removeStoredDrafts(() => true);
@@ -545,6 +580,8 @@ export function writeComposerDraft(
   if (!threadKey || chatWasDeleted(threadKey)) return;
   const pending = pendingSubmissions.get(threadKey);
   pendingSubmissions.delete(threadKey);
+  const open = openSends.get(threadKey);
+  if (open && !draft) open.emptied = true;
   if (!storage && !draft) {
     unsavedDrafts.delete(threadKey);
     return;

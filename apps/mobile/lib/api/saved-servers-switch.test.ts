@@ -443,6 +443,20 @@ describe("ending push on the server switched away from", () => {
     expect(store.has(PENDING_KEY)).toBe(false);
   });
 
+  it("sends and counts a slow first try once, however often the connection returns", async () => {
+    const slow = deferred<number>();
+    const sent = await leaveOne(slow.promise, 503);
+    await reconnect();
+    await flush();
+    expect(sent).toHaveLength(1);
+    slow.resolve(503);
+    await flush();
+    expect(JSON.parse(store.get(PENDING_KEY)!)).toMatchObject([{ apiBase: ONE, tries: 1 }]);
+    await reconnect();
+    await flush();
+    expect(sent).toHaveLength(2);
+  });
+
   it("gives up after twenty tries", async () => {
     const sent = await leaveOne(...Array.from({ length: 40 }, () => 503));
     for (let opened = 0; opened < 30; opened += 1) {
