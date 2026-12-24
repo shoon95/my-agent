@@ -5,7 +5,7 @@ import type {
   ActionApprovalRule as StoredActionApprovalRule,
 } from "@rakazo/contracts";
 import { BUILTIN_TOOL_NAMES, parseConnectionToolRuleValue } from "@rakazo/contracts";
-import { humanizeToolName } from "../../messages/events.js";
+import { appToolLabel, humanizeToolName } from "../../messages/events.js";
 import type { ActionApprovalRule, ApprovalMode } from "../action-approval.js";
 import { connectorToolRequiresApproval, toolAllowsStandingApproval } from "../action-approval.js";
 
@@ -127,7 +127,7 @@ export function approvalRuleLabel(
     try {
       const parts: unknown = JSON.parse(rule.matchValue.slice(APP_TOOL_RULE_PREFIX.length));
       if (Array.isArray(parts) && typeof parts[1] === "string" && typeof parts[2] === "string") {
-        return `${humanizeToolName(parts[1])} · ${humanizeToolName(parts[2])}`;
+        return `${humanizeToolName(parts[1])} · ${appToolLabel(parts[2], parts[1])}`;
       }
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;

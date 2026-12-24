@@ -2612,6 +2612,14 @@ msgstr "外觀：{label}"
 msgid "Applies on next start."
 msgstr "下次啟動時生效。"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in every Space that follows your account approvals, until you change it in Settings → Approvals."
+msgstr "適用於你在所有遵循帳號核准設定的空間中的機器人，直到你在「設定 → 核准」中變更。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Applies to your bots in this Space, until you change it in Settings → Approvals."
+msgstr "適用於你在此空間中的機器人，直到你在「設定 → 核准」中變更。"
+
 #: apps/mobile/app/(settings)/organization/activity.tsx
 #: apps/mobile/components/cards/AskActions.tsx
 #: apps/web/src/components/audit/AuditFilters.tsx
@@ -14926,6 +14934,11 @@ msgstr "要移除此已儲存的工作階段嗎？"
 msgid "Remove webhook"
 msgstr "移除 Webhook"
 
+#. placeholder {0}: v[0]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Remove your rule for “{0}”?"
+msgstr "要移除你為「{0}」設定的規則嗎？"
+
 #: apps/web/src/pages/settings/messaging/DeploymentMessagingSection.tsx
 msgid "Removed"
 msgstr "已移除"
@@ -16423,6 +16436,12 @@ msgstr "工作階段已儲存"
 #: apps/web/src/components/billing/SpendingLimitSettings.tsx
 msgid "Set"
 msgstr "設定"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: ruleWord(v[1])
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Set “{0}” to “{1}”?"
+msgstr "要將規則「{1}」套用到「{0}」嗎？"
 
 #. placeholder {0}: wallTime(dates, v[0])
 #: packages/i18n/src/chat/approval-card.ts
@@ -18133,6 +18152,14 @@ msgstr "供應商拒絕了此機器人用於回覆的金鑰。"
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "The reply looks cut off. Ask the Bot for the rest, then paste both."
 msgstr "回覆似乎被截斷了。請讓該 Bot 傳送其餘部分，然後把兩段都貼上。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and new routines that watch this site. Browser pages are not affected."
+msgstr "規則涵蓋存取網站、付費請求，以及監看此網站的新例行任務。不影響在瀏覽器中開啟的頁面。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "The rule covers fetching, paid requests and the review of browser pages. Routines that watch this site still ask."
+msgstr "規則涵蓋存取網站、付費請求，以及對瀏覽器頁面的審查。監看此網站的例行任務仍會詢問。"
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
 msgid "The saved MCP event is unavailable"

@@ -32,7 +32,13 @@ type Core = {
   messages: { text: string }[];
   runs: { title: string | null }[];
   memory: { content: string }[];
-  upcoming: { id: string; at: number; titleFields: string[]; values: string | null }[];
+  upcoming: {
+    id: string;
+    at: number;
+    end: number | null;
+    titleFields: string[];
+    values: string | null;
+  }[];
 } | null;
 type Bot = "chief" | "helper" | "team";
 type Kind = "own" | "group" | "channel" | "routine" | "stranger";
@@ -558,7 +564,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
       const input = { ...event, status } as never;
       return (await createWorkspaceCalendarEntry(sealed!, actor, input, options)).recordId!;
     };
-    const dentist = await add("치과", 29);
+    const dentist = await add("치과", 29, { endsAt: at(31).toISOString() });
     await add("시작한 회의", -1);
     await add("나중 회의", 32);
     await add("휴가", 10, { allDay: true });
@@ -578,9 +584,13 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
       data: { spaceId: own, collectionId, values, startsAt: at(5) },
     });
     // The name comes from the same fields, in the same order, as on the calendar screen.
+    const times = [
+      { id: club.id, at: at(5).getTime(), end: null },
+      { id: dentist, at: at(29).getTime(), end: at(31).getTime() },
+    ] as const;
     const events = [
-      { id: club.id, at: at(5).getTime(), title: "독서 모임", names: "f1,title,name,memo,f1" },
-      { id: dentist, at: at(29).getTime(), title: "치과", names: "title,title,name,title,notes" },
+      { ...times[0], title: "독서 모임", names: "f1,title,name,memo,f1" },
+      { ...times[1], title: "치과", names: "title,title,name,title,notes" },
     ];
     await expect(read()).resolves.toEqual(events);
     await system.$executeRaw`UPDATE collection_records SET "values" = '{"$sealed":"rkz1:gone:aaaa"}' WHERE id = ${club.id}`;
@@ -593,6 +603,47 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
       await core.prisma.$disconnect();
       await core.pool.end();
     }
+  }, 30_000);
+
+  it("reads the events of the next seven days whose times overlap, and no others", async () => {
+    const now = Date.now();
+    const at = (hours: number) => new Date(now + hours * 60 * 60_000);
+    const table = async (spaceId: string, more = {}) => {
+      const data = { spaceId, name: "일정", fields: [], views: [], ...more };
+      return { spaceId, collectionId: (await system.collection.create({ data })).id };
+    };
+    const mine = await table(own);
+    const add = (title: string, from: number, to: number | null, more = {}) => {
+      const times = { startsAt: at(from), endsAt: to === null ? null : at(to) };
+      const data = { ...mine, values: { title }, ...times, ...more };
+      return system.collectionRecord.create({ data });
+    };
+    // 바로 앞이 아니라 그 앞의 긴 일정과 겹치는 것도 읽는다.
+    await add("긴 일정", 24, 30);
+    await add("안쪽", 25, 26);
+    await add("뒤쪽", 28, 29);
+    await add("맞닿음", 30, 31);
+    await add("끝 없음", 48, null);
+    await add("같은 시작", 48, 49);
+    await add("끝 없는 하나", 52, null);
+    await add("끝 없는 둘", 52, null);
+    await add("혼자", 72, 73);
+    await add("이어서", 73, 74);
+    await add("6일 뒤 하나", 150, 152);
+    await add("6일 뒤 둘", 151, 152);
+    await add("시작한 일정", -1, 100);
+    await add("종일", 24, 100, { allDay: true });
+    await add("지움", 72, 73, { archivedAt: at(0) });
+    await add("치운 표", 72, 73, await table(own, { archivedAt: at(0) }));
+    await add("남의 표", 72, 73, await table(own, { memberUserId: other }));
+    await add("남과 쓰는 공간", 72, 73, await table(shared));
+    await add("7일 안", 167, 170);
+    await add("7일 뒤", 169, 170);
+    const core = await readCore(path.join(dir, "personal"), personalFolder, me);
+    const titles = core?.upcoming.map(({ values }) => JSON.parse(values!).title);
+    expect(titles?.slice(0, 3)).toEqual(["긴 일정", "안쪽", "뒤쪽"]);
+    expect(titles?.slice(3, 5).sort()).toEqual(["같은 시작", "끝 없음"]);
+    expect(titles?.slice(5)).toEqual(["6일 뒤 하나", "6일 뒤 둘"]);
   }, 30_000);
 
   it("falls back to Chief on a core whose database has no choice yet", async () => {

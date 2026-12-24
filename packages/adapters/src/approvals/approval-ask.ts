@@ -66,6 +66,8 @@ export const MAX_FETCH_URL_LENGTH = 2_048;
 export type FleetCardSummary = {
   title: string | WordedText;
   lines: (string | WordedText)[];
+  /** The values are redacted already, so a secret such as `on` leaves the card's own words alone. */
+  redacted?: true;
   onceOnly?: boolean;
   receipt?: AskReceipt;
   /** The routine preview's values, with secrets already redacted. */
@@ -187,19 +189,20 @@ function approvalAskBlock(
     // as the lines: a reason on top of a near-limit summary cuts the lines' tail only as far as
     // the reason is long, never more, and no reason can push the detail past the limit.
     const { routineUpdate } = options.summary;
+    const toHide = options.summary.redacted ? [] : secrets;
     const reason =
       routineUpdate && options.reviewReason?.trim()
         ? truncate(redactSecrets(options.reviewReason.trim(), secrets), MAX_APPROVAL_SUMMARY_LENGTH)
         : undefined;
     const lines = cleanWords(joinWords(options.summary.lines, "\n"), (text) =>
       truncate(
-        redactSecrets(text, secrets),
+        redactSecrets(text, toHide),
         reason
           ? Math.max(0, approvalDetailLength(toolName) - reason.length - 2)
           : approvalDetailLength(toolName),
       ),
     );
-    const title = cardTitle(options.summary.title, secrets);
+    const title = cardTitle(options.summary.title, toHide);
     const detail = reason ? joinWords([reason, lines], "\n") : lines;
     return {
       kind: "ask",
