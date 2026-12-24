@@ -58,6 +58,7 @@ import {
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
 import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
 import type { Transit } from "../../transit/transit-factory.js";
+import { WEATHER_FORECAST } from "../../weather/weather.tool-definition.js";
 import type { RunProviders } from "../assembly/run-context.js";
 import {
   backgroundRunToolUnavailableReason,
@@ -122,6 +123,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "purchase_status",
   BUS_ARRIVALS,
   SUBWAY_ARRIVALS,
+  WEATHER_FORECAST,
 ]);
 
 /**
@@ -267,13 +269,14 @@ export const PRIVATE_CHAT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
 
 /** 이 서버에 설정해 둔 바깥 서비스에 달린 선택지. */
 export async function deploymentToolOptions(
-  services: Pick<RunProviders, "paidServices" | "credentialProxy" | "transit">,
+  services: Pick<RunProviders, "paidServices" | "credentialProxy" | "transit" | "weather">,
   ...mail: Parameters<typeof mailAttachmentsOffered>
 ) {
   return {
     paidServicesEnabled: Boolean(services.paidServices),
     credentialProxy: services.credentialProxy?.displayName,
     transit: services.transit,
+    weatherEnabled: Boolean(services.weather),
     mailAttachments: await mailAttachmentsOffered(...mail),
   };
 }
@@ -332,6 +335,8 @@ export function selectBuiltinToolsForRun(options: {
   credentialProxy?: string;
   /** 이 서버가 볼 수 있는 대중교통 도착 정보. */
   transit?: Transit;
+  /** 이 서버가 날씨 예보를 끄지 않았다. */
+  weatherEnabled?: boolean;
   messagingChannelRun: boolean;
   /** Hanging up is only offered to a turn the caller spoke on a live call. */
   voiceCall?: boolean;
@@ -473,6 +478,7 @@ export function selectBuiltinToolsForRun(options: {
       (options.paidServicesEnabled || tool.name !== "service_call") &&
       (options.transit?.bus || tool.name !== BUS_ARRIVALS) &&
       (options.transit?.subway || tool.name !== SUBWAY_ARRIVALS) &&
+      (options.weatherEnabled || tool.name !== WEATHER_FORECAST) &&
       // Whoever approves the sign-up picks where this bot's calls go, so only the owner sees its
       // code, in a chat they are in: a routine's narration is not shown while it waits.
       ((Boolean(options.credentialProxy) && ownChatRun && options.trigger !== "routine") ||

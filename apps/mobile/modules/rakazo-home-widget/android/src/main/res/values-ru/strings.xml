@@ -1,6 +1,7 @@
 <resources>
   <string name="home_widget_description">Ближайшее событие, задачи, требующие внимания, и быстрый переход в чат</string>
   <string name="home_widget_ask_calendar">Разрешите доступ к календарю, чтобы видеть события</string>
+  <string name="home_widget_calendar_unread">Сейчас не удаётся прочитать календарь</string>
   <string name="home_widget_no_events">Ничего не запланировано</string>
   <string name="home_widget_all_day">Весь день</string>
   <string name="home_widget_left_today">Осталось событий сегодня</string>

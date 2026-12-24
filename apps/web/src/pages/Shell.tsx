@@ -821,6 +821,7 @@ function SpaceShell({ inbox }: { inbox: ReturnType<typeof useInboxNavigation> })
         pinTarget={groupId ? { groupId } : active ? { botId: active.id } : undefined}
         cartThreadId={view.shownThreadId}
         onJumpToMessage={jumpToReplyMessage}
+        temporaryChat={sideChats.temporaryChat}
         drawerOpen={mobileSidebarOpen}
         covered={panelCoversChat}
         findOpen={findOpen}

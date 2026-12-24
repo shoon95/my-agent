@@ -2,9 +2,16 @@ package com.rakazo.notifications
 
 import org.json.JSONObject
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 /** 작업 목록. `sideChats`는 서버가 곁가지를 아는지다. 옛 서버는 곁가지를 빼거나 본 대화처럼 준다. */
-internal data class RunPage(val runs: List<RunRecord>, val sideChats: Boolean)
+internal data class RunPage(
+  val runs: List<RunRecord>,
+  val sideChats: Boolean,
+  val quietHours: QuietHours? = null,
+)
 
 internal data class RunRecord(
   val runId: String,
@@ -20,14 +27,29 @@ internal data class RunRecord(
   val prompt: String,
   val trigger: String,
   val notificationsEnabled: Boolean,
+  /** 끝났거나 답을 기다리기 시작한 때. */
+  val at: Long? = null,
+  /** 그 대화에 읽지 않은 것이 있는지. 모르는 옛 서버의 것은 읽지 않은 것으로 본다. */
+  val unread: Boolean = true,
 )
+
+internal fun runs(
+  endpoint: String,
+  token: String,
+  spaceId: String,
+  headers: String,
+  filter: String,
+): RunPage {
+  val input = JSONObject().put("filter", filter).put("sideChats", true)
+  return runPage(rpc(endpoint, token, spaceId, headers, "runs/list", input), spaceId)
+}
 
 internal fun runPage(root: JSONObject, spaceId: String): RunPage {
   val rows = root.optJSONArray("runs") ?: throw IOException("Invalid activity response")
   val runs = List(rows.length()) { index ->
     runRecord(rows.optJSONObject(index) ?: throw IOException("Invalid activity response"), spaceId)
   }
-  return RunPage(runs, root.optBoolean("sideChats"))
+  return RunPage(runs, root.optBoolean("sideChats"), quietHours(root))
 }
 
 private fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
@@ -43,7 +65,14 @@ private fun runRecord(row: JSONObject, spaceId: String) = RunRecord(
   prompt = row.optString("promptSnippet"),
   trigger = row.requiredString("trigger"),
   notificationsEnabled = row.optBoolean("notificationsEnabled", true),
+  at = instant(row.optString("updatedAt")),
+  unread = row.optBoolean("unread", true),
 )
+
+private fun instant(iso: String): Long? = runCatching {
+  SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+    .apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(iso)?.time
+}.getOrNull()
 
 /** 작업이 돈 대화. 답을 읽을 때와 알림을 눌러 열 때 같은 곳을 가리킨다. */
 internal fun chatTarget(run: RunRecord): Map<String, String> = when {
@@ -119,16 +148,12 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
       candidates.values.forEach { run ->
         handleUnseenCompletion(run.runId, seen) {
           when {
-            !run.notificationsEnabled || isOpenThread(run) -> true
-            // Only the server knows which agent-to-agent replies the user reads; it pushes those.
-            run.trigger == "bot_message" && run.status == "completed" -> true
-            run.status == "failed" && settings.needsAttention -> {
+            !alerts(run, settings) || isOpenThread(run) -> true
+            run.status == "failed" -> {
               attention(run)
               true
             }
             run.status != "completed" -> true
-            run.trigger == "routine" && !settings.scheduledTasks -> true
-            run.trigger != "routine" && !settings.messages -> true
             else -> {
               pending[run.runId] = run
               false
@@ -156,6 +181,21 @@ internal class PollCompletions(private val seen: MutableSet<String>) {
     pending.remove(run.runId)
   }
 }
+
+/** 이 폰의 알림 설정으로 알릴 작업인지. */
+internal fun alerts(run: RunRecord, settings: NotificationSettings): Boolean = run.notificationsEnabled && when {
+  needsUser(run) -> settings.needsAttention
+  // Only the server knows which agent-to-agent replies the user reads; it pushes those.
+  run.status != "completed" || run.trigger == "bot_message" -> false
+  run.trigger == "routine" -> settings.scheduledTasks
+  else -> settings.messages
+}
+
+/** 알림 하나가 알리는 일. 같은 작업도 묻고 나서 끝나면 다른 일이다. */
+internal val RunRecord.notice get() = "$runId:$status"
+
+internal fun needsUser(run: RunRecord): Boolean =
+  run.status == "failed" || run.status == "waiting_input" || run.status == "waiting_takeover"
 
 internal fun handleUnseenCompletion(
   runId: String,

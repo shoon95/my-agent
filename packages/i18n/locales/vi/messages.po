@@ -1108,8 +1108,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1312,7 +1312,7 @@ msgstr "Một chút mọi thứ"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "Thiết lập trợ lý trả lời bằng vài tin nhắn ngắn như nhắn tin, không hiện quá trình làm việc trong hội thoại"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "Trợ lý bạn không có quyền truy cập"
 
@@ -1600,6 +1600,10 @@ msgstr "Thêm bình luận"
 #: apps/web/src/lib/routines/routine-draft.ts
 msgid "Add a file or folder to watch"
 msgstr "Thêm tệp hoặc thư mục để theo dõi"
+
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Add a message (optional)"
+msgstr "Thêm tin nhắn (không bắt buộc)"
 
 #: apps/mobile/components/settings/approval-settings-rows.tsx
 #: apps/web/src/components/settings/ApprovalRulesSettings.tsx
@@ -12912,6 +12916,7 @@ msgstr "Chỉ bạn"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "Mở"
@@ -13229,8 +13234,8 @@ msgid "Original"
 msgstr "Nguyên bản"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "Không có tin nhắn gốc"
 
@@ -16165,6 +16170,10 @@ msgstr "Gửi thư trả lời"
 msgid "Send reset link"
 msgstr "Gửi link đặt lại"
 
+#: apps/mobile/components/composer/share-send-panel.tsx
+msgid "Send straight to {name}"
+msgstr "Gửi thẳng cho {name}"
+
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Send this prompt to {assistantName}"
 msgstr "Gửi prompt này tới {assistantName}"
@@ -17772,7 +17781,6 @@ msgid "Template"
 msgstr "Mẫu"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "Hội thoại tạm thời"
@@ -20276,7 +20284,7 @@ msgstr "Bạn có thể đăng nhập cùng lúc tối đa {MAX_SIGNED_IN_ACCOUN
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "Bạn có thể dùng thử Rakazo với số tín dụng của mình. Khi hết, hãy kết nối AI của riêng bạn hoặc mua thêm tín dụng."
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "Bạn không thể mở thêm hội thoại tạm thời. Hãy xoá một hội thoại đang mở rồi thử lại."
 

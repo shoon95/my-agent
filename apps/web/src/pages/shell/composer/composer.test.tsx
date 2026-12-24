@@ -1143,15 +1143,6 @@ describe("Composer", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("웹의 “/” 메뉴에는 아직 임시 대화가 없다", () => {
-    const textarea = renderComposer(vi.fn(), { onSlashAction: vi.fn() });
-    type(textarea, "/chat");
-    const options = container!.querySelectorAll('[data-testid="slash-picker"] [role="option"]');
-    const names = [...options].map((option) => option.getAttribute("aria-label"));
-    expect(names).toContain("Side chat");
-    expect(names).not.toContain("Temporary chat");
-  });
-
   it("keeps the highlighted slash row when skills refresh and on Ctrl/Cmd+Enter", () => {
     const onSend = vi.fn().mockResolvedValue(true);
     const onSlashAction = vi.fn();

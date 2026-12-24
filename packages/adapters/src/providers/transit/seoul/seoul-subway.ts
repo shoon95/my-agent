@@ -1,6 +1,6 @@
 import { isRecord } from "@rakazo/core";
 import { fieldText, seoulTime } from "../../../transit/seoul-fields.js";
-import { TransitLookupError, TransitRequests } from "../../../transit/transit-requests.js";
+import { LookupError, LookupRequests } from "../../../transit/transit-requests.js";
 
 // https로는 열리지 않는다(2026-12-23 확인).
 const SUBWAY_API = "http://swopenapi.seoul.go.kr/api/subway/";
@@ -54,14 +54,14 @@ function readTrains(body: string): Train[] {
   const code = isRecord(answer.errorMessage) ? answer.errorMessage.code : answer.code;
   if (code === "INFO-200") return [];
   if (code !== "INFO-000")
-    throw new TransitLookupError(
+    throw new LookupError(
       code === "INFO-100" ? "key" : "unavailable",
       typeof code === "string" ? code.match(/^[A-Z]+-\d+$/)?.[0] : undefined,
     );
   const list = answer.realtimeArrivalList;
   const rows = Array.isArray(list) ? list.filter(isRecord) : [];
   // 열차가 없다는 답은 INFO-200이 따로 있다. 정상이라면서 비었으면 응답 모양이 달라진 것이다.
-  if (!rows.length) throw new TransitLookupError("unavailable", "no_rows");
+  if (!rows.length) throw new LookupError("unavailable", "no_rows");
   // 순번(ordkey 앞 5자리)은 상하행, 몇 번째 열차, 남은 정류장 수를 차례로 이어 붙인 것이다.
   const order = (row: Record<string, unknown>) => `${row.subwayId}${fieldText(row, "ordkey")}`;
   return rows
@@ -85,7 +85,7 @@ function readTrains(body: string): Train[] {
 }
 
 export class SeoulSubway {
-  private readonly requests = new TransitRequests("subway");
+  private readonly requests = new LookupRequests("subway");
 
   constructor(private readonly apiKey: string) {}
 

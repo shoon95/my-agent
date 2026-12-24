@@ -16,4 +16,7 @@
   <string name="rakazo_attention_failed">У %1$s возникла проблема</string>
   <string name="rakazo_attention_takeover">%1$s требует вашего присутствия</string>
   <string name="rakazo_attention_input">%1$s ждёт вашего ответа</string>
+
+  <string name="rakazo_quiet_over">Тихие часы закончились</string>
+  <string name="rakazo_quiet_chats">Чаты с новостями: %1$d</string>
 </resources>

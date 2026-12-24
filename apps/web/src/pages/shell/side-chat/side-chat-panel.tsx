@@ -10,7 +10,7 @@ import {
 import { temporaryChatTitle } from "@rakazo/i18n/temporary-chat";
 import { Button, Spinner, toast } from "@rakazo/ui-web";
 import { X } from "lucide-react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "../../../components/ErrorNotice";
 import { prependThreadMessagePage } from "../../../lib/query/thread-events";
@@ -29,6 +29,8 @@ export type SideChatProps = {
   sideThreadId: string;
   /** 본 대화의 줄로 연 임시 대화. 대화를 읽기 전에도, 이미 끝나 읽을 수 없어도 안다. */
   temporaryUntil?: string;
+  /** 방금 열어 곧바로 쓸 대화. 입력칸으로 초점을 옮기고 나면 비운다. */
+  focusInput?: RefObject<{ id?: string } | null>;
   onSaved: () => void;
   composerOptions: Parameters<typeof useComposerActions>[0];
   composerProps: ComponentProps<typeof ChatComposerArea>;
@@ -39,6 +41,7 @@ export function SideChatPanel({
   bot,
   sideThreadId,
   temporaryUntil,
+  focusInput,
   onSaved,
   composerOptions,
   composerProps,
@@ -97,6 +100,14 @@ export function SideChatPanel({
   }, [sideThreadId, rpc, attempt]);
   const until = snapshot?.temporaryUntil ?? temporaryUntil;
   const temporary = Boolean(until);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // 이미 끝난 대화를 골랐으면 입력칸 대신 끝났다는 글로 간다.
+    const start = root.current?.querySelector<HTMLElement>("textarea, p[tabindex]");
+    if (!start || focusInput?.current?.id !== sideThreadId) return;
+    focusInput.current = null;
+    start.focus();
+  });
   const view = useTranscriptView({
     snapshot,
     inGroup: false,
@@ -145,7 +156,7 @@ export function SideChatPanel({
     }
   }
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={root} className="flex h-full min-h-0 flex-col">
       <PanelHeader>
         <span className="text-body text-muted-foreground">
           {temporary ? temporaryChatTitle() : <Trans>Side chat</Trans>}

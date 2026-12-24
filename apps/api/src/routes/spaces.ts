@@ -726,6 +726,7 @@ async function memberSpaceNavigation(
           snoozedUntil: bot.snoozedUntil,
           preview: bot.preview,
           status: bot.status,
+          threadId: bot.threadId,
           threadStatus: bot.threadStatus,
           runErrorId: bot.runErrorId,
           updatedAt: bot.updatedAt,

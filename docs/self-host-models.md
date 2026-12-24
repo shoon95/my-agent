@@ -556,6 +556,22 @@ unencrypted. data.go.kr gives an account
 bus key can use every data.go.kr API you applied for. If that happens, reissue the key there. The old
 one stops working everywhere, so update your other uses too.
 
+## Weather forecasts
+
+Bots answer questions such as "Will I need an umbrella tomorrow?" with the `weather_forecast` tool. It
+reads [Open-Meteo](https://open-meteo.com/), needs no key, and is on by default. Set
+`WEATHER_PROVIDER=disabled` on the worker (and API for inline execution) to turn it off.
+
+- The free service is for [non-commercial use](https://open-meteo.com/en/terms), up to 10,000 requests a
+  day. Turn it off on a commercial server. A process stops at 900 requests a day and 30 a minute, and
+  asks again about the same place only after 15 minutes.
+- The data is under [CC BY 4.0](https://open-meteo.com/en/licence), which requires a link to Open-Meteo
+  beside it, so bots end their answer with one. Place names come from
+  [GeoNames](https://www.geonames.org/).
+- Open-Meteo receives the place's name, or a position rounded to two decimals (about 1 km). When
+  someone asks about where they are, the server passes on the position their phone or Mac shared for that
+  answer. Its terms say its server logs can hold coordinates and are deleted after 90 days.
+
 ## Image and video generation
 
 Bot media tools are disabled by default. Configure the worker (and API for inline

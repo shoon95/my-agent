@@ -13,6 +13,7 @@ import { hidePrivate } from "../../approvals/approval-ask.js";
 import { BROADCAST_TEAM_CHAT_REPLY } from "../../messaging/team-chat/team-chat-tools.tool-definition.js";
 import { cardName } from "../../tools/fleet/fleet-fields.js";
 import { BUS_ARRIVALS, SUBWAY_ARRIVALS } from "../../transit/transit.tool-definition.js";
+import { WEATHER_FORECAST } from "../../weather/weather.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { isRunTainted } from "../assembly/run-context.js";
 import { PASSED_EFFECT_STATUSES } from "../lifecycle/run-effects.js";
@@ -42,6 +43,7 @@ const REQUESTS = new Set([
   "user_computer_shell",
   BUS_ARRIVALS,
   SUBWAY_ARRIVALS,
+  WEATHER_FORECAST,
 ]);
 const CREDENTIALS = new Set<SensitiveKind>(["password", "api_key"]);
 const COMMANDS = new Set(["shell", "sandbox", "user_computer_shell"]);

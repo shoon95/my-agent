@@ -1,17 +1,22 @@
 import { useLingui } from "@lingui/react/macro";
-import { MAX_OPEN_TEMPORARY_CHATS } from "@rakazo/contracts";
-import { errorCode } from "@rakazo/core";
+import { openTemporaryChatOrList } from "@rakazo/core";
+import {
+  temporaryChatChoices,
+  temporaryChatLabel,
+  temporaryChatLimitNotice,
+  temporaryChatOpenError,
+  temporaryChatTitle,
+} from "@rakazo/i18n/temporary-chat";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useIsFocused, useRouter } from "expo-router";
 import { useRef } from "react";
 import { Alert } from "react-native";
-import { errorText } from "../../lib/api/user-error";
+import { dateLocaleForUi } from "../../lib/i18n/i18n";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
 import { useResolvedAppearance } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { noteSideChat } from "../../lib/thread/side-chat-kind";
-import { temporaryChatEnds, temporaryChatTitle } from "../../lib/thread/temporary-chat-label";
 import { useDeleteTemporaryChat } from "./temporary-chat";
 
 /**
@@ -42,55 +47,38 @@ export function useTemporaryChatStart(botId: string | undefined, messageId: stri
     router.push({ pathname: "/thread", params });
   };
   const open = useSave({
-    save: async (anchor: { botId: string; messageId: string }, send) => {
-      for (let again = false; ; again = true) {
-        try {
-          return { chat: await send("threads/openTemporaryChat", anchor) };
-        } catch (error) {
-          if (errorCode(error) !== "TEMPORARY_CHAT_LIMIT") throw error;
-        }
-        const list = send("threads/temporaryChats", undefined);
-        const full = await bestEffort("read open temporary chats", list);
-        // 그새 자리가 났으면 한 번만 더 연다.
-        if (again || !full || full.length >= MAX_OPEN_TEMPORARY_CHATS) return { full: full ?? [] };
-      }
-    },
+    save: (anchor: { botId: string; messageId: string }, send) =>
+      openTemporaryChatOrList(
+        () => send("threads/openTemporaryChat", anchor),
+        () => bestEffort("read open temporary chats", send("threads/temporaryChats", undefined)),
+      ),
     onSaved: ({ chat, full }, anchor) => {
       if (shown.current !== anchor.botId) return;
       if (chat) return show({ ...chat, botId: anchor.botId });
-      const none = t`You can't open more temporary chats. Delete one that's open, then try again.`;
-      if (!full.length) return Alert.alert(temporaryChatTitle(), none);
-      const ends = temporaryChatEnds(full);
+      if (!full.length) return Alert.alert(temporaryChatTitle(), temporaryChatLimitNotice());
       const again = () => shown.current === anchor.botId && open.run(anchor);
       presentMessageActionSheet({
-        title: none,
-        actions: full.map(({ id, botId, botName, ...chat }) => {
-          const title = botName || t`A bot you can't access`;
-          const status = ends.get(id);
-          const text = t`${title}, ${status}`;
-          return {
+        title: temporaryChatLimitNotice(),
+        actions: temporaryChatChoices(full, dateLocaleForUi()).map(
+          ({ chat: { botId, ...chat }, text }) => ({
             text,
-            onPress: () => (botId ? show({ ...chat, id, botId }) : deletion.ask(text, id, again)),
-          };
-        }),
+            onPress: () => (botId ? show({ ...chat, botId }) : deletion.ask(text, chat.id, again)),
+          }),
+        ),
         cancel: t`Cancel`,
         more: t`More`,
         colorScheme,
       });
     },
     onFailed: (error, anchor) => {
-      if (shown.current !== anchor.botId) return;
-      // 단추를 보인 서버는 이 요청을 안다. "없음"은 여는 사이 그 답이나 봇을 더는 볼 수 없게 된 것이다.
-      const gone = errorCode(error) === "NOT_FOUND";
-      Alert.alert(temporaryChatTitle(), gone ? t`Original message unavailable` : errorText(error));
+      if (shown.current === anchor.botId)
+        Alert.alert(temporaryChatTitle(), temporaryChatOpenError(error));
     },
   });
   // 옛 서버(404)이거나 아직 답을 모르면 단추를 보이지 않는다.
   if (!botId || !messageId || !support) return undefined;
-  const refusal = support.refusal && errorText({ code: support.refusal });
   return {
-    /** 화면 읽기가 단추에서 읽는 글. 지금 열 수 없으면 까닭까지 읽는다. */
-    label: refusal ? `${temporaryChatTitle()}. ${refusal}` : temporaryChatTitle(),
+    label: temporaryChatLabel(support.refusal),
     /** 까닭이 있어도 서버에 새로 묻는다. 방금 모델을 바꿨을 수 있다. */
     start: (id = messageId) => {
       if (!deletion.pending) open.run({ botId, messageId: id });

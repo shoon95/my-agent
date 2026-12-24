@@ -98,7 +98,7 @@ function clearRetainedAttachments() {
 }
 registerSessionDiskCache(clearRetainedAttachments);
 
-function formatAttachmentSkip(item: { name: string; reason: string }): string {
+export function formatAttachmentSkip(item: { name: string; reason: string }): string {
   const name = item.name === "camera" ? t`Camera` : item.name;
   if (item.reason === "permission denied") return t`${name} (permission denied)`;
   if (item.reason.startsWith("over "))

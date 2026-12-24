@@ -12,12 +12,14 @@ import {
   Plus,
   Settings,
   Square,
+  Timer,
   X,
 } from "lucide-react";
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import type { PendingAttachment } from "../chat/chat-shared";
+import { useTemporaryChatMenu } from "../side-chat/use-temporary-chat-start";
 import { MentionOptionIcon, slashActionLabel } from "./composer-mentions";
 import type { useHoldToTalk } from "./hold-to-talk";
 import { HoldToTalkControls } from "./hold-to-talk";
@@ -266,6 +268,7 @@ export function SlashPicker({
   onAction: (action: SlashActionId) => void;
 }) {
   const { t } = useLingui();
+  const temporaryChat = useTemporaryChatMenu();
   return (
     <div
       id={listboxId}
@@ -303,6 +306,8 @@ export function SlashPicker({
       {actions.map((action, actionIndex) => {
         const label = slashActionLabel(action.id);
         const index = skills.length + actionIndex;
+        const ChatIcon = action.id === "temporary-chat" ? Timer : MessagesSquare;
+        const Icon = action.id === "chat-settings" ? Settings : ChatIcon;
         return (
           <button
             id={`${listboxId}-option-${index}`}
@@ -310,7 +315,7 @@ export function SlashPicker({
             type="button"
             role="option"
             aria-selected={index === activeIndex}
-            aria-label={label}
+            aria-label={(action.id === "temporary-chat" && temporaryChat?.label) || label}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onAction(action.id)}
             onMouseMove={() => onHighlight(`action:${action.id}`)}
@@ -318,15 +323,7 @@ export function SlashPicker({
               index === activeIndex ? "bg-accent" : ""
             }`}
           >
-            {action.id === "side-chat" ? (
-              <MessagesSquare
-                size={16}
-                strokeWidth={1.7}
-                className="shrink-0 text-muted-foreground"
-              />
-            ) : (
-              <Settings size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />
-            )}
+            <Icon size={16} strokeWidth={1.7} className="shrink-0 text-muted-foreground" />
             <span className="text-body text-foreground">{label}</span>
           </button>
         );

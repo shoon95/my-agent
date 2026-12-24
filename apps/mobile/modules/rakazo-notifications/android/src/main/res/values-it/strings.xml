@@ -16,4 +16,7 @@
   <string name="rakazo_attention_failed">%1$s ha riscontrato un problema</string>
   <string name="rakazo_attention_takeover">%1$s ha bisogno di te sullo schermo</string>
   <string name="rakazo_attention_input">%1$s ha bisogno della tua risposta</string>
+
+  <string name="rakazo_quiet_over">Le ore di silenzio sono finite</string>
+  <string name="rakazo_quiet_chats">Chat con novità: %1$d</string>
 </resources>
