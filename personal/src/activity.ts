@@ -43,24 +43,30 @@ type Quiet = { quiet: QuietSetting | null; timezone: string | null };
 type Core = Activity & {
   broken: BrokenApp[];
   upcoming?: Upcoming[];
+  /** 겹치지는 않지만 앞이나 뒤의 일정과 가까운 일정. upcoming에 있는 것은 빠지고, 둘을 합쳐 upcomingLimit까지 본다. */
+  nearby?: Upcoming[];
 } & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
 /** 약속이 시작되기 이만큼 전부터 관련된 글을 알린다. */
 export const prepLead = 30 * 60_000;
-/** 이만큼 앞까지 시간이 겹치는 일정을 찾는다. */
+/** 이만큼 앞까지 시간이 겹치거나 가까운 일정을 찾는다. */
 const overlapLead = 7 * 24 * 60 * 60_000;
+/** 두 일정의 사이가 이보다 길면 옮겨 갈 시간이 넉넉하다고 본다. */
+export const nearGap = 3 * 60 * 60_000;
 /** 한 번에 보는 일정의 수. 더 있는지 알려고 하나를 더 읽는다. */
 export const upcomingLimit = 60;
 /**
- * 곧 시작하거나 다른 일정과 시간이 겹치는 본체 달력의 일정. values는 본체 기록의 JSON이고, 풀지 못했으면 null이다.
- * titleFields는 이름을 찾을 칸이고, 본체 달력(recordDisplayTitle)과 차례가 같다.
+ * 곧 시작하거나 다른 일정과 시간이 겹치거나 가까운 본체 달력의 일정. values는 본체 기록의 JSON이고, 풀지 못했으면 null이다.
+ * titleFields는 이름을 찾을 칸이고, 본체 달력(recordDisplayTitle)과 차례가 같다. placeIsText가 false면 location 칸을
+ * 장소가 아닌 다른 것으로 쓰는 표다(본체의 locationIsPlace).
  */
 export type Upcoming = {
   id: string;
   at: number;
   end: number | null;
   titleFields: string[];
+  placeIsText: boolean;
   values: string | null;
 };
 const blank = (): Activity => ({ messages: [], runs: [], memory: [] });
@@ -140,10 +146,13 @@ export async function readCore(
     run === undefined ? `json_build_object(${quiet})` : "'null'::json";
   const now = Date.now();
   const time = (ms: number) => `to_timestamp(${ms}/1000.0) at time zone 'UTC'`;
+  const events = (which: string) =>
+    `coalesce((select json_agg(to_jsonb(e)-'pressing' order by e.at,e.id) from events e where ${which}),'[]')`;
   const soon =
     run === undefined
-      ? "'upcoming',coalesce((select json_agg(upcoming) from upcoming),'[]'),"
+      ? `'upcoming',${events("e.pressing")},'nearby',${events("not e.pressing")},`
       : "";
+  const gap = `interval '${nearGap / 60_000} minutes'`;
   const sql = `BEGIN READ ONLY; SET LOCAL statement_timeout = '2500ms';
  WITH private AS (
  select s.id, u.id uid from spaces s join "user" u on u.id=s."createdByUserId" where u.id='${account}' and u."deactivatedAt" is null
@@ -180,21 +189,23 @@ export async function readCore(
  ), memories as (
  select ${cell("memory_documents", "d", "userId", "d.content")} from memory_documents d join private p on p.id=d."spaceId"
  where d."userId"=p.uid and d.scope in ('user','bot') order by d."updatedAt" desc limit 6
- ), upcoming as (
- -- 시각은 암호화되지 않아, 곧 시작하거나 시간이 겹치는 일정의 글만 옮긴다. 시작한 차례로 한 번 훑어, 앞에서 가장
- -- 늦게 끝나는 것이나 바로 다음 것과 겹치는지 본다.
- select e.id,floor(extract(epoch from e."startsAt")*1000) as at,floor(extract(epoch from e."endsAt")*1000) as "end",
+ ), events as (
+ -- 시각은 암호화되지 않아, 곧 시작하거나 다른 일정과 겹치거나 가까운 일정의 글만 옮긴다. 시작한 차례로 한 번 훑어, 앞에서
+ -- 가장 늦게 끝나는 것이나 바로 다음 것과 견준다. 가까운 것은 곧 시작하거나 겹치는 것(pressing)을 담고 남은 자리에만 담는다.
+ select e.pressing,e.id,floor(extract(epoch from e."startsAt")*1000) as at,floor(extract(epoch from e."endsAt")*1000) as "end",
  to_json(array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'primary'='true' limit 1) || array['title','name']
  || array(select f->>'id' from jsonb_array_elements(e.fields) f where f->>'type'='text')) as "titleFields",
+ not exists(select 1 from jsonb_array_elements(e.fields) f where f->>'id'='location' and f->>'type'<>'text') as "placeIsText",
  ${cell("collection_records", "e", "collectionId", `coalesce(e."values"->>'$sealed',e."values"::text)`)}
- from (select e.*,c.fields,e."startsAt"<max(e."endsAt") over (w rows between unbounded preceding and 1 preceding)
- or lead(e."startsAt") over w<e."endsAt" as overlaps
+ from (select e.*,(e."startsAt"<=${time(now + prepLead)} or e."startsAt"<e.before or e.after<e."endsAt") is true as pressing
+ from (select e.*,c.fields,max(e."endsAt") over (w rows between unbounded preceding and 1 preceding) as before,
+ lead(e."startsAt") over w as after
  from collection_records e join private p on p.id=e."spaceId" join collections c on c.id=e."collectionId"
  where e."startsAt">${time(now)} and e."startsAt"<=${time(now + overlapLead)} and not e."allDay"
  and e."archivedAt" is null and c."archivedAt" is null and (c."memberUserId" is null or c."memberUserId"=p.uid)
  window w as (order by e."startsAt",e."endsAt" desc nulls last)) e
- where e.overlaps or e."startsAt"<=${time(now + prepLead)}
- order by e."startsAt",e.id limit ${upcomingLimit + 1}
+ where e."startsAt"<=${time(now + prepLead)} or e."startsAt"<=e.before+${gap} or e.after<=e."endsAt"+${gap}
+ order by pressing desc,e."startsAt",e.id limit ${upcomingLimit + 1}) e
  ), broken as (
  select c.id,left(c.name,60) as name,coalesce(c."healthMessage" like '${signedOutMessage}%',false) as "signedOut"
  from mcp_servers c join private p on p.id=c."spaceId"
@@ -235,8 +246,9 @@ export async function readCore(
     runs = [],
     memory = [],
     upcoming = [],
+    nearby = [],
   }: Record<string, Row[]> = core;
-  const rows = [...messages, ...runs, ...memory, ...upcoming];
+  const rows = [...messages, ...runs, ...memory, ...upcoming, ...nearby];
   const cells = rows.map((row) => row.cell);
   const text = await openCells(cwd, code, account, cells, timeout);
   if (!core.messages) return core;
@@ -248,6 +260,7 @@ export async function readCore(
     runs: show(runs, "title"),
     memory: show(memory, "content").filter((m) => m.content !== null),
     upcoming: show(upcoming, "values"),
+    nearby: show(nearby, "values"),
   };
 }
 

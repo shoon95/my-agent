@@ -8,6 +8,7 @@ import { setting, storeSetting } from "../src/settings";
 import { Mailbox } from "../src/sources";
 import { Store } from "../src/store";
 import "./birthdays.test";
+import "./travel.test";
 
 const korea = (day: string, time = "08:00") =>
   Date.parse(`${day.length > 5 ? day : "2026-" + day}T${time}:00+09:00`);

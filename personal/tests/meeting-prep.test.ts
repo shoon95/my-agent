@@ -73,6 +73,7 @@ function meetings(t: TestContext) {
   const prepare = () => {
     const upcoming: Upcoming[] = state.events.map(({ at, values, ...row }) => ({
       ...{ at: korea(at), end: null, titleFields: ["title"], ...row },
+      placeIsText: true,
       values: values && JSON.stringify(values),
     }));
     return prepareMeetings(state.db, state as any, upcoming);
@@ -331,7 +332,7 @@ test("the morning briefing and a meeting that comes near share one look at the m
   const { state, at, cards } = mornings(t);
   const mail = { connected: true, busy: false, last: 0 } as any;
   const at0830 = { id: "a", at: korea("23T08:30"), end: null };
-  const event = { ...at0830, titleFields: ["title"] };
+  const event = { ...at0830, titleFields: ["title"], placeIsText: true };
   const values = JSON.stringify({ title: "알파 견적" });
   const prepare = () =>
     prepareMeetings(state.db, mail, [{ ...event, values }], Date.now());

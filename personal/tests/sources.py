@@ -669,8 +669,14 @@ class ChatWithFile(unittest.TestCase):
         self.assertEqual((reply["answer"], len(turns)), ("읽지 못하는 형식이에요.", 1))
 
 
-class ReplyDraft(unittest.TestCase):
+class RequestOnly(unittest.TestCase):
+    """답장 초안과 이동 시간 어림에는 맡긴 글만 넘긴다."""
+
     def test_only_the_request_reaches_a_model_without_tools(self):
+        self.check("reply", "reply")
+        self.check("travel", "minutes")
+
+    def check(self, kind, field):
         turns = []
 
         class Session(contextlib.nullcontext):
@@ -683,7 +689,7 @@ class ReplyDraft(unittest.TestCase):
                 return '{"reply": "보내 드립니다."}'
 
         updates = [{"kind": "mail", "files": [{"id": "f1", "name": "a.txt"}]}]
-        job = {"kind": "reply", "request": "네 가지 자료", "instructions": "지시문"}
+        job = {"kind": kind, "request": "네 가지 자료", "instructions": "지시문"}
         job["context"] = {"assistant": {"updates": updates}}
         with (
             patch.object(worker.meeting, "Session", Session),
@@ -694,7 +700,7 @@ class ReplyDraft(unittest.TestCase):
         [(items, model, instructions, schema)] = turns
         self.assertEqual(items, [{"type": "text", "text": "네 가지 자료"}])
         self.assertEqual((model, instructions), (worker.meeting.MODEL, "지시문"))
-        self.assertEqual(list(schema["properties"]), ["reply"])
+        self.assertEqual(list(schema["properties"]), [field])
 
 
 class Payments(unittest.TestCase):
