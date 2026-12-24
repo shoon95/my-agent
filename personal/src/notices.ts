@@ -4,7 +4,12 @@ import { meetingNotice } from "./meeting-prep";
 import { morningNotice } from "./morning";
 import { addNote, mailNotice } from "./planner";
 import { setting, storeSetting } from "./settings";
-import type { BrokenApp, QuietSetting } from "./activity";
+import {
+  acceptActivity,
+  type BrokenApp,
+  type readCore,
+  type QuietSetting,
+} from "./activity";
 import type { Store } from "./store";
 
 // 연결이 끊겼다고 보는 기준은 모두 여기서 정한다.
@@ -104,6 +109,15 @@ export function settleQuiet(
   if (!core) return;
   storeSetting(db, "quietHours", JSON.stringify(core.quiet ?? null));
   storeSetting(db, "timezone", core.timezone ?? "");
+}
+/** 본체에서 읽은 것을 받아들인다. 화면에 보이는 것이 달라졌으면 true다. */
+export function settleCore(
+  db: Store,
+  core: Awaited<ReturnType<typeof readCore>>,
+) {
+  settleQuiet(db, core);
+  const settled = settleApps(db, core?.broken);
+  return acceptActivity(db, core) || settled;
 }
 
 /**

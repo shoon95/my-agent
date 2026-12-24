@@ -25,11 +25,11 @@ import { bindRakazo } from "./rakazo";
 import { naverPages } from "./naver-page";
 import { dashboard, planAction, reviewWithMail } from "./planner";
 import { wake } from "./settings";
-import { phoneSignals, settleApps, settleQuiet } from "./notices";
+import { phoneSignals, settleCore } from "./notices";
 import { Mailbox, deviceInput } from "./sources";
 import { moveFrequency } from "./frequency";
 import { prepareMeetings } from "./meeting-prep";
-import { acceptActivity, readCalendar, readCore } from "./activity";
+import { readCalendar, readCore } from "./activity";
 import {
   chiefContext,
   withCore,
@@ -1015,9 +1015,7 @@ function workspace(data: string, account: string, primary: boolean) {
     refreshing = true;
     try {
       const core = await readCore(root, code, account);
-      settleQuiet(db, core);
-      const settled = settleApps(db, core?.broken);
-      if (acceptActivity(db, core) || settled) emit();
+      if (settleCore(db, core)) emit();
       if (await prepareMeetings(db, mailbox, core?.upcoming)) emit();
     } catch {
       console.warn("private activity sync unavailable");

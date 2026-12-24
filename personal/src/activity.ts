@@ -40,7 +40,10 @@ export type BrokenApp = { id: string; name: string; signedOut: boolean };
 /** 본체에서 정한 방해 금지 시간. 시각은 사용자의 시간대로 센다. */
 export type QuietSetting = QuietHours & { timezone: string | null };
 type Quiet = { quiet: QuietSetting | null; timezone: string | null };
-type Core = Activity & { broken: BrokenApp[]; upcoming?: Upcoming[] } & Quiet;
+type Core = Activity & {
+  broken: BrokenApp[];
+  upcoming?: Upcoming[];
+} & Quiet;
 // 본체는 이유를 문장으로만 남긴다.
 export const signedOutMessage = "MCP authorization expired.";
 /** 약속이 시작되기 이만큼 전부터 관련된 글을 알린다. */
