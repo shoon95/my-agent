@@ -2464,6 +2464,7 @@ msgid "Any model, with your own key"
 msgstr "Herhangi bir model, kendi anahtarınla"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "@{domain} adresindeki herkes"
 
@@ -4864,6 +4865,10 @@ msgstr "Kendiminkini bağla"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "OAuth ile bağlan"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Bu bot, API anahtarlarını saklayan hizmete bağlansın mı?"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -8470,6 +8475,7 @@ msgstr "E-posta"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "E-posta"
@@ -8589,6 +8595,7 @@ msgstr "Son kullanıcı kimliği"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "Bitiş"
 
@@ -9393,6 +9400,7 @@ msgstr "Hediye"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Git olayı"
 
@@ -10100,6 +10108,7 @@ msgstr "Talimat geçmişi"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "Talimatlar"
 
@@ -12072,6 +12081,7 @@ msgid "Next products"
 msgstr "Sonraki ürünler"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "Sonraki çalıştırma"
@@ -12841,6 +12851,7 @@ msgstr "Yalnızca {host} tarafından gönderilen bir kodu gir."
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "Yalnızca ben"
 
@@ -12880,6 +12891,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "Yalnızca bu yanıtın metni kopyalanacak. Dosyalar ve diğer mesajlar sohbette kalır."
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "Yalnızca şunu içerdiğinde"
 
@@ -15784,9 +15796,16 @@ msgstr "HTTPS üzerinden bağlanmak için telefonunuzla tarayın. Bu kod tek kul
 msgid "Scarf"
 msgstr "Atkı"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "Zamanlama"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "Bot “{1}” için şu rutin planlansın mı: “{0}”?"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18509,6 +18528,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Bu sıfırlama bağlantısı geçersiz veya süresi dolmuş"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Bu rutin değişti. Bunu kapatıp rutini kontrol et."
 
@@ -18887,6 +18907,10 @@ msgstr "Deneme {day} tarihinde sona eriyor"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "Kötüye kullanımı önlemek için denemelerde daha az saat verilir."
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "Tetikleyiciler"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19865,6 +19889,7 @@ msgstr "Web, masaüstü ve mobil uygulamalar"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20072,6 +20097,7 @@ msgstr "Bu sayfayı kimler açabilir"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "Kimler başlatabilir"
 

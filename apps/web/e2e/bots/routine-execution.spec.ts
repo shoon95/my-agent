@@ -27,9 +27,9 @@ test(
 
     await openBotPanel(page);
     await page.getByTestId("routine-create-button").click();
-    await page.getByPlaceholder("이 루틴의 이름을 정하세요").fill("한국어 웹훅 확인");
+    await page.getByPlaceholder("이 자동 실행의 이름을 정하세요").fill("한국어 웹훅 확인");
     await page
-      .getByPlaceholder("이 루틴이 실행될 때마다 무엇을 해야 하나요?")
+      .getByPlaceholder("자동 실행할 때마다 무엇을 해야 하나요?")
       .fill("웹훅을 확인합니다.");
     await page.getByRole("button", { name: "트리거 추가" }).click();
     await page.getByRole("menuitem", { name: "웹훅", exact: true }).click();

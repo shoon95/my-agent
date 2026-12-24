@@ -2464,6 +2464,7 @@ msgid "Any model, with your own key"
 msgstr "自分のキーで、あらゆるモデルを"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Anyone at @{domain}"
 msgstr "@{domain} の全員"
 
@@ -4864,6 +4865,10 @@ msgstr "自分のキーを接続"
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "Connect OAuth"
 msgstr "OAuthを接続"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "このボットを、あなたのAPIキーを保管するサービスに接続しますか？"
 
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
@@ -8470,6 +8475,7 @@ msgstr "メールアドレス"
 #: apps/mobile/app/routine.tsx
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgctxt "routine trigger"
 msgid "Email"
 msgstr "メール"
@@ -8589,6 +8595,7 @@ msgstr "エンドユーザーID"
 #: apps/mobile/components/routines/routine-end-date.tsx
 #: apps/web/src/pages/routines/RoutineEditor.tsx
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Ends"
 msgstr "終了日"
 
@@ -9393,6 +9400,7 @@ msgstr "プレゼント"
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
 #: apps/web/src/pages/routines/RoutineList.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Git event"
 msgstr "Gitイベント"
 
@@ -10100,6 +10108,7 @@ msgstr "指示の履歴"
 #: apps/web/src/components/messages/AskCard.tsx
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/instruction-settings.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Instructions"
 msgstr "指示"
 
@@ -12072,6 +12081,7 @@ msgid "Next products"
 msgstr "次の商品"
 
 #: apps/mobile/app/routine.tsx
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Next run"
 msgstr "次回の実行"
@@ -12841,6 +12851,7 @@ msgstr "{host} から送られたコードだけを入力してください。"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only me"
 msgstr "自分のみ"
 
@@ -12880,6 +12891,7 @@ msgid "Only this reply’s text will be copied. Files and other messages stay in
 msgstr "この返信のテキストのみがコピーされます。ファイルやその他のメッセージはチャットに残ります。"
 
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Only when it contains"
 msgstr "次を含む場合のみ"
 
@@ -15784,9 +15796,16 @@ msgstr "スマートフォンで読み取って HTTPS で接続してくださ�
 msgid "Scarf"
 msgstr "マフラー"
 
+#: packages/i18n/src/chat/approval-card.ts
 #: packages/i18n/src/routine-approval.ts
 msgid "Schedule"
 msgstr "スケジュール"
+
+#. placeholder {0}: v[0]
+#. placeholder {1}: v[1]
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Schedule “{0}” for {1}?"
+msgstr "ルーティン「{0}」をボット「{1}」に任せますか？"
 
 #: apps/mobile/app/calendar/index.tsx
 #: apps/web/src/pages/space/Calendar.tsx
@@ -18509,6 +18528,7 @@ msgid "This reset link is invalid or expired"
 msgstr "このリセットリンクは無効か期限切れです"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "このルーティンは変更されました。閉じて確認してください。"
 
@@ -18887,6 +18907,10 @@ msgstr "{day}に試用期間終了"
 #: apps/web/src/components/billing/ModelCredits.tsx
 msgid "Trials get fewer hours to prevent abuse."
 msgstr "不正利用を防ぐため、トライアルでは時間が少なくなっています。"
+
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Triggers"
+msgstr "トリガー"
 
 #: apps/web/src/components/ErrorNotice.tsx
 msgid "Troubleshoot"
@@ -19865,6 +19889,7 @@ msgstr "Web、デスクトップ、モバイルアプリ"
 #: apps/mobile/app/routine.tsx
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Webhook"
 msgstr "Webhook"
 
@@ -20072,6 +20097,7 @@ msgstr "このページを開けるユーザー"
 
 #: apps/mobile/components/routines/routine-email-trigger.tsx
 #: apps/web/src/pages/routines/routine-editor/trigger-cards.tsx
+#: packages/i18n/src/chat/approval-card.ts
 msgid "Who can start it"
 msgstr "開始できる人"
 

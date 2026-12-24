@@ -34,6 +34,7 @@ import {
 import type { Actor, PageRoutineAction, RoutineWatch } from "@rakazo/contracts";
 import {
   canonicalPiProviderId,
+  ROUTINE_CHANGED_ERROR,
   ROUTINE_TRIGGER_REQUIRED,
   RoutineEventFiltersSchema,
   routineEventFiltersIssue,
@@ -758,7 +759,7 @@ export function routinesRoutes(ctx: RouterContext) {
                 select: { id: true },
               })
             ) {
-              throw new ClientError("CONFLICT", "Routine changed; retry.");
+              throw new ClientError("CONFLICT", ROUTINE_CHANGED_ERROR);
             }
             throw new ClientError("NOT_FOUND", "Not Found");
           }
