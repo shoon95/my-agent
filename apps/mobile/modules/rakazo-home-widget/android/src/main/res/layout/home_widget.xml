@@ -1,0 +1,114 @@
+<!-- 여기 적힌 글은 위젯 고르는 화면의 미리 보기다. 놓은 뒤에는 그릴 때마다 바꾼다. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/home_widget_background"
+  android:orientation="vertical"
+  android:padding="12dp">
+
+  <LinearLayout
+    android:id="@+id/schedule"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:background="?android:attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/time"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textAlignment="viewStart"
+      android:textColor="@color/home_widget_text_muted"
+      android:textSize="12sp"
+      android:visibility="gone" />
+
+    <TextView
+      android:id="@+id/title"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:fontFamily="sans-serif-medium"
+      android:maxLines="2"
+      android:text="@string/home_widget_no_events"
+      android:textAlignment="viewStart"
+      android:textColor="@color/home_widget_text"
+      android:textSize="16sp" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <LinearLayout
+      android:id="@+id/work"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginEnd="8dp"
+      android:layout_weight="1"
+      android:background="?android:attr/selectableItemBackground"
+      android:gravity="center_vertical"
+      android:minHeight="48dp"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/count"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:text="0"
+        android:textAlignment="viewStart"
+        android:textColor="@color/home_widget_text"
+        android:textSize="18sp" />
+
+      <TextView
+        android:id="@+id/work_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:text="@string/home_widget_waiting"
+        android:textAlignment="viewStart"
+        android:textColor="@color/home_widget_text_muted"
+        android:textSize="12sp" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/chat"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/home_widget_chat_background"
+      android:contentDescription="@string/home_widget_chat"
+      android:gravity="center"
+      android:minHeight="48dp"
+      android:minWidth="48dp"
+      android:orientation="horizontal"
+      android:paddingStart="14dp"
+      android:paddingEnd="14dp">
+
+      <ImageView
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/home_widget_chat" />
+
+      <TextView
+        android:id="@+id/chat_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:text="@string/home_widget_chat"
+        android:textColor="@color/home_widget_action_text"
+        android:textSize="14sp" />
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

@@ -35,6 +35,7 @@ import {
   USER_COMPUTER_SCREEN_TOOLS,
   userComputerAppName,
 } from "../computers/host/user-computer-tools.js";
+import { CONNECT_CREDENTIAL_PROXY } from "../credential-proxy/credential-proxy.tool-definition.js";
 import { unscopedConnectorToolName } from "../integrations/connector-tool-name.js";
 import { EMAIL_TO_KEYS } from "../integrations/mcp-outgoing-draft.js";
 import type { CalendarNames } from "./calendar-card.js";
@@ -456,6 +457,7 @@ function approvalQuestion(
   if (toolName === "attach_file" && args.screenshot === true) {
     return say("shareScreen");
   }
+  if (toolName === CONNECT_CREDENTIAL_PROXY) return say("connectKeys");
   const fetchSite = webFetchSite(toolName, args);
   if (fetchSite) {
     return toolName === "web_fetch"

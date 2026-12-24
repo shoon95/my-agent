@@ -4,6 +4,8 @@ import {
   CONNECTOR_AUTH_UNAVAILABLE,
   isVoiceAccountErrorCode,
   MCP_OAUTH_CLIENT_REQUIRED,
+  ROUTINE_CHANGED_ERROR,
+  ROUTINE_TRIGGER_REQUIRED,
 } from "@rakazo/contracts";
 import type { CredentialField } from "@rakazo/core";
 import {
@@ -36,6 +38,8 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
     return t`This call is no longer ringing.`;
   if (typeof message === "string" && message.trim() === CARD_NOT_WAITING_ERROR)
     return t`No longer active`;
+  if (message === ROUTINE_CHANGED_ERROR || message === ROUTINE_TRIGGER_REQUIRED)
+    return t`This routine changed. Close this and check it.`;
   if (errorCode(error) === CONNECTOR_AUTH_UNAVAILABLE)
     return t`This app needs its own sign-in setup to connect.`;
   if (errorCode(error) === MCP_OAUTH_CLIENT_REQUIRED) return t`Needs an OAuth client ID`;

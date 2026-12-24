@@ -4857,6 +4857,10 @@ msgstr "Під'єднати власний"
 msgid "Connect OAuth"
 msgstr "Під'єднати OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Під'єднати цього бота до сервісу, який зберігає ваші ключі API?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18512,6 +18516,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Це посилання для скидання неправильне або прострочене"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Ця рутина змінилася. Закрийте вікно й перевірте її."
 

@@ -118,10 +118,12 @@ export async function scheduleRoutineRetry(
   }
 }
 
+/** Failed runs that open apps heard of, or are hearing of, while their push is tried again. */
+const toldApps = new Set<string>();
+
 async function notifyFailedRoutineRun(
   deps: ExecutorDeps,
   failed: Parameters<typeof notifyRun>[1] & { error: string | null },
-  options: { retryOnFailure?: boolean } = {},
 ) {
   const bot = await deps.prisma.bot.findUniqueOrThrow({
     where: { id: failed.botId },
@@ -137,8 +139,16 @@ async function notifyFailedRoutineRun(
       botId: failed.botId,
       threadId: failed.threadId,
     },
-    options,
+    {
+      retryOnFailure: true,
+      pushOnly: toldApps.has(failed.id),
+      tellingApps: (told) => {
+        toldApps.add(failed.id);
+        void told.then((heard) => heard || toldApps.delete(failed.id));
+      },
+    },
   );
+  toldApps.delete(failed.id);
 }
 
 /** The occurrence after `scheduledAt` for a timed routine; null once a one-time one has fired. */
@@ -470,7 +480,7 @@ export async function notifyRoutineRetryAttemptsExhausted(deps: ExecutorDeps, ru
     select: { id: true },
   });
   if (supersedingRun) return;
-  await notifyFailedRoutineRun(deps, failed, { retryOnFailure: true });
+  await notifyFailedRoutineRun(deps, failed);
   await deleteEndedRoutine(deps, failed);
 }
 
@@ -503,7 +513,7 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
   });
   if (laterRun) return;
   const notifyAbandonedRetry = async () => {
-    await notifyFailedRoutineRun(deps, failed, { retryOnFailure: true });
+    await notifyFailedRoutineRun(deps, failed);
     await deleteEndedRoutine(deps, failed);
   };
   if (routine && routineNextRunIsNear(routine.nextRunAt, Date.now())) {

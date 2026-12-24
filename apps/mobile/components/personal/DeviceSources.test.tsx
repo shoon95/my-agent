@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DeviceSources } from "./DeviceSources";
 import type { MailKeeper } from "./MailConnect";
+import { mailReading } from "./mail-reading";
 
 const phone = vi.hoisted(() => ({
   base: "https://example.test",
@@ -177,6 +178,7 @@ it("연결하면 이 폰에 저장하고 중요 메일 알림을 기본으로 �
 
 it("폰에 둔 비밀번호로 확인할 때는 실시간 연결을 먼저 켜고 오래 기다린다", async () => {
   await open({ connected: true, keeper: "phone" }, "관리");
+  expect(host.textContent).toContain(mailReading);
   await click("메일 확인");
   expect(phone.live).toHaveBeenCalledOnce();
   expect(phone.today).toHaveBeenLastCalledWith(

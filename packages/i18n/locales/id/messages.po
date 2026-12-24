@@ -4856,6 +4856,10 @@ msgstr "Hubungkan milik saya"
 msgid "Connect OAuth"
 msgstr "Hubungkan OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Hubungkan bot ini ke layanan yang menyimpan kunci API Anda?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18511,6 +18515,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Tautan pengaturan ulang ini tidak valid atau sudah kedaluwarsa"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Rutinitas ini berubah. Tutup ini dan periksa."
 

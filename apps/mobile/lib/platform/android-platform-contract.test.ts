@@ -128,6 +128,45 @@ describe("Android mobile platform contract", () => {
     expect(push).toMatch(/&threadId=\$\{Uri\.encode\(threadId\)\}\$sideParam\$messageParam/);
   });
 
+  it("지금 로그인으로 보낼 비밀번호가 없는 폰은 그렇다고 알리고, 개인 비서는 같은 이름으로 읽는다", () => {
+    const phone = readFileSync(
+      resolve(
+        mobileRoot,
+        "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications/PersonalMail.kt",
+      ),
+      "utf8",
+    );
+    const server = readFileSync(resolve(mobileRoot, "../../personal/src/server.ts"), "utf8");
+    const [, header, value] =
+      /!keeps\(context,endpoint,token\)\)c\.setRequestProperty\("([\w-]+)","(\w+)"\)/.exec(phone) ??
+      [];
+    expect(server).toContain(`req.headers["${header?.toLowerCase()}"] !== "${value}"`);
+  });
+
+  it("비서의 알림은 늘 떠 있는 연결 표시와 묶이지 않게 제 묶음 이름을 쓰고, 소리는 그대로 둔다", () => {
+    const read = (name: string) =>
+      readFileSync(
+        resolve(
+          mobileRoot,
+          "modules/rakazo-notifications/android/src/main/java/com/rakazo/notifications",
+          name,
+        ),
+        "utf8",
+      );
+    for (const [file, group] of [
+      ["PersonalNotices.kt", "channel"],
+      ["PersonalMail.kt", "TAG"],
+    ] as const) {
+      const posted = read(file).split("manager.notify(").slice(1);
+      expect(posted, file).toHaveLength(1);
+      const notice = posted[0]?.split(".build()")[0];
+      expect(notice, file).toContain(`.setGroup(${group})`);
+      expect(notice, file).not.toMatch(/withoutSound|setGroupAlertBehavior/);
+    }
+    // 표시에도 이름이 없으면 묶음 이름이 없는 다른 알림과 접힌다.
+    expect(read("RakazoNotificationService.kt")).toMatch(/\.setGroup\("rakazo\.standby"\)/);
+  });
+
   it("shows live updates only for working runs and ties the pill to a real bot", () => {
     const service = readFileSync(
       resolve(

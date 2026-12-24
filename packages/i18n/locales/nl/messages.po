@@ -4862,6 +4862,10 @@ msgstr "Mijn eigen koppelen"
 msgid "Connect OAuth"
 msgstr "OAuth koppelen"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Deze bot verbinden met de dienst die je API-sleutels bewaart?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18517,6 +18521,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Deze herstellingslink is ongeldig of verlopen"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Deze routine is gewijzigd. Sluit dit en bekijk de routine."
 

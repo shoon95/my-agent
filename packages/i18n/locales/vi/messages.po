@@ -4862,6 +4862,10 @@ msgstr "Kết nối của riêng tôi"
 msgid "Connect OAuth"
 msgstr "Kết nối OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Kết nối trợ lý này với dịch vụ giữ khoá API của bạn?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18517,6 +18521,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Link đặt lại này không hợp lệ hoặc đã hết hạn"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Tác vụ định kỳ này đã thay đổi. Hãy đóng lại và kiểm tra."
 

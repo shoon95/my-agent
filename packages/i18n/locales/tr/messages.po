@@ -4862,6 +4862,10 @@ msgstr "Kendiminkini bağla"
 msgid "Connect OAuth"
 msgstr "OAuth ile bağlan"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "Bu bot, API anahtarlarını saklayan hizmete bağlansın mı?"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18517,6 +18521,7 @@ msgid "This reset link is invalid or expired"
 msgstr "Bu sıfırlama bağlantısı geçersiz veya süresi dolmuş"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "Bu rutin değişti. Bunu kapatıp rutini kontrol et."
 

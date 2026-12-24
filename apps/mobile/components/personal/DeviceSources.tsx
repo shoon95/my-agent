@@ -13,6 +13,7 @@ import { NativeActionButton as Button } from "../native/native-action-button";
 import { MailBrowser } from "./MailBrowser";
 import type { MailKeeper } from "./MailConnect";
 import { MailConnect } from "./MailConnect";
+import { mailReading } from "./mail-reading";
 
 type Source = { granted: boolean; selected: string[]; apps: { id: string; label: string }[] };
 type Native = {
@@ -236,7 +237,7 @@ export function DeviceSources() {
                 ? "메일 연결이 끊겨 알림이 멈췄어요."
                 : !automatic
                   ? "오늘에서 자동 제안을 켜 주세요."
-                  : "하루 네 번 확인한 메일 중 회신이나 마감이 중요할 때 알려드려요. 제목과 발신자는 알림에 표시하지 않아요. 켜면 알림창에 수신 상태가 계속 표시돼요."}
+                  : "하루 네 번 확인한 메일 중 회신이나 마감이 중요할 때 알려드려요. 제목과 발신자는 알림에 표시하지 않아요."}
           </Text>
         </View>
       ) : null}
@@ -251,6 +252,7 @@ export function DeviceSources() {
                   ? "최근 확인 · " + new Date(mailbox.last).toLocaleString("ko-KR")
                   : "연결됨")}
             </Text>
+            <Text style={muted}>{mailReading}</Text>
             <TextInput
               style={field}
               value={body}

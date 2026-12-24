@@ -4863,6 +4863,10 @@ msgstr "連接自己的服務"
 msgid "Connect OAuth"
 msgstr "連線 OAuth"
 
+#: packages/i18n/src/chat/approval-card.ts
+msgid "Connect this bot to the service that keeps your API keys?"
+msgstr "要將此機器人連結到保管你的 API 金鑰的服務嗎？"
+
 #: apps/mobile/lib/bots/grok-bot-import.ts
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "Connect this model's provider first."
@@ -18518,6 +18522,7 @@ msgid "This reset link is invalid or expired"
 msgstr "此重設連結無效或已過期"
 
 #: apps/mobile/lib/routines/watch-price.ts
+#: packages/i18n/src/user-error.ts
 msgid "This routine changed. Close this and check it."
 msgstr "此例行任務已變更。請關閉後查看。"
 
