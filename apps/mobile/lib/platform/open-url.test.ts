@@ -3,6 +3,7 @@ import {
   openDialer,
   openDirections,
   openExternalUrl,
+  openMailDraft,
   openMapApp,
   openNewCalendarEvent,
   openProviderPage,
@@ -155,4 +156,46 @@ it("reports whether the phone's new-event form opened", async () => {
   expect(mocks.createEventInCalendarAsync).toHaveBeenCalledWith(event);
   mocks.createEventInCalendarAsync.mockRejectedValue(new Error("No Activity found"));
   await expect(openNewCalendarEvent(event)).resolves.toBe(false);
+});
+
+it("메일 초안은 글자 그대로 넘기고, 주소 하나가 아니면 받는 칸을 비운다", async () => {
+  const subject = "Re: 견적 50% & 일정?";
+  const body = "안녕하세요.\n[파일 이름]을 보내요. a=1&b=2#3 + 😀";
+  const open = async (to: string) => {
+    mocks.openURL.mockClear();
+    expect(await openMailDraft({ to, subject, body })).toBe(true);
+    return mocks.openURL.mock.calls[0]![0] as string;
+  };
+  const url = await open("kim.a+b@mail.example.com");
+  expect(url).toMatch(/^mailto:kim\.a%2Bb@mail\.example\.com\?subject=[^&?#+\s]+&body=[^&?#+\s]+$/);
+  const read = new URL(url).searchParams;
+  expect([...read.keys()]).toEqual(["subject", "body"]);
+  expect(read.get("subject")).toBe(subject);
+  expect(read.get("body")).toBe(body.replace("\n", "\r\n"));
+  for (const wrong of [
+    "",
+    "lee@example.com 외 2명",
+    "a@example.com,b@example.com",
+    "a?bcc=b@example.com",
+    "a%2Cb@example.com",
+    "kim@example",
+    "김@example.com",
+  ])
+    expect(await open(wrong)).toMatch(/^mailto:\?subject=/);
+});
+
+it("메일 앱이 없으면 못 열었다고 하고, 받는 이와 글이 든 오류를 기록하지 않는다", async () => {
+  const written = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const draft = { to: "kim@example.com", subject: "문의", body: "본문" };
+  for (const fail of [
+    () => Promise.reject(new Error("Could not open URL")),
+    () => {
+      throw new Error("Invalid URL");
+    },
+  ]) {
+    mocks.openURL.mockImplementation(fail);
+    expect(await openMailDraft(draft)).toBe(false);
+  }
+  expect(written).not.toHaveBeenCalled();
+  written.mockRestore();
 });

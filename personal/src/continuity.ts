@@ -51,6 +51,14 @@ export function pruneTransient(db: Store, now: number) {
     now - 30 * day,
   );
 }
+/** 아무도 가져가지 않은 채 늦어진 작업을 버린다. 답장 초안은 앞선 대화를 기다릴 수 있어 자막 확인보다 오래 둔다. */
+export function dropUnclaimed(db: Store, now: number) {
+  return !!db.write(
+    "DELETE FROM jobs WHERE lease IS NULL AND (kind='listen' AND created<? OR kind='reply' AND created<?)",
+    now - 90_000,
+    now - 5 * 60_000,
+  ).changes;
+}
 export function recoverFailed(db: Store, now: number) {
   if (
     db.one("SELECT v FROM settings WHERE k='proactive'")?.v === "off" ||

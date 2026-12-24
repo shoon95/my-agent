@@ -669,6 +669,34 @@ class ChatWithFile(unittest.TestCase):
         self.assertEqual((reply["answer"], len(turns)), ("읽지 못하는 형식이에요.", 1))
 
 
+class ReplyDraft(unittest.TestCase):
+    def test_only_the_request_reaches_a_model_without_tools(self):
+        turns = []
+
+        class Session(contextlib.nullcontext):
+            # 웹 찾기를 켜는 research를 받지 않는다.
+            def __init__(self, folder):
+                super().__init__(self)
+
+            def summarize(self, *given):
+                turns.append(given)
+                return '{"reply": "보내 드립니다."}'
+
+        updates = [{"kind": "mail", "files": [{"id": "f1", "name": "a.txt"}]}]
+        job = {"kind": "reply", "request": "네 가지 자료", "instructions": "지시문"}
+        job["context"] = {"assistant": {"updates": updates}}
+        with (
+            patch.object(worker.meeting, "Session", Session),
+            patch.object(worker, "post", MagicMock(side_effect=AssertionError)),
+        ):
+            answer = worker.analyze(job, {"id": "j", "lease": "l"}, [""])
+        self.assertEqual(answer, '{"reply": "보내 드립니다."}')
+        [(items, model, instructions, schema)] = turns
+        self.assertEqual(items, [{"type": "text", "text": "네 가지 자료"}])
+        self.assertEqual((model, instructions), (worker.meeting.MODEL, "지시문"))
+        self.assertEqual(list(schema["properties"]), ["reply"])
+
+
 class Payments(unittest.TestCase):
     """결제 메일에서 보낸 곳, 금액, 날짜만 읽는다."""
 
