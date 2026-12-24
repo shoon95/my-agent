@@ -3,8 +3,8 @@ import { matchFeaturedConnectorId } from "@rakazo/core";
 
 /**
  * Reports a connection turning connected. Keyed to the row and its creation, so a poll that
- * reports it again, or a reconnect that reuses the row, counts once. Only an app from the fixed
- * catalog is named.
+ * reports it again, or a sign-in again after an error, counts once. A disconnected row that
+ * takes a new account counts anew. Only an app from the fixed catalog is named.
  */
 export function recordToolConnectStarted(
   analytics: ProductAnalytics | undefined,

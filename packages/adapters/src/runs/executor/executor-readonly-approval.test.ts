@@ -618,6 +618,7 @@ function fixture({
       ),
     },
     actionApprovalRule: { findMany: vi.fn(async () => (confirmationsOverride ? rules : [])) },
+    mcpServer: { findMany: vi.fn(async () => []) },
     userActionApprovalRule: {
       findMany: vi.fn(async () => (confirmationsOverride ? [] : [...rules])),
       // Writes land in `rules`, so later reads in the run see them.
@@ -4226,6 +4227,17 @@ describe("outbound destinations", () => {
         { id: "deny", label: "Deny" },
       ],
     });
+  });
+
+  it("shows no secret in the host of a new site, nor offers to save it as a rule", async () => {
+    const f = fixture({ builtin: true, secrets: ["TeamKey42"] });
+    const url = "https://TeamKey42.github.io/a";
+    f.setCalls([{ name: "web_fetch", args: { url }, executionId: "call-1" }]);
+    await f.run();
+    expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    expect(pausedCard(f)).toMatchObject({ detail: "https://[redacted].github.io/a" });
+    expect(JSON.stringify(pausedCard(f)).toLowerCase()).not.toContain("teamkey42");
+    expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
   });
 
   it.each(["ada.li@example.org", "ada.li+tag@example.org", "ada.li@例子.测试"])(

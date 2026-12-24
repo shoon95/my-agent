@@ -3166,6 +3166,8 @@ describe("answerRunInput approvals", () => {
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           update: vi.fn().mockResolvedValue({ id: "effect-1" }),
         },
+        mcpServer: { findMany: async () => [] },
+        connection: { findMany: async () => [] },
         space: {
           findUniqueOrThrow: async () => ({ organization: { allowPermanentApprovals: true } }),
         },
@@ -3298,7 +3300,8 @@ describe("answerRunInput approvals", () => {
             : [{ id: "thread-1" }],
         ),
       ),
-      mcpServer: { findUnique: vi.fn().mockResolvedValue({ organizationId }) },
+      mcpServer: { findUnique: async () => ({ organizationId }), findMany: async () => [] },
+      connection: { findMany: async () => [] },
       message: {
         findFirst: vi.fn().mockResolvedValue({
           id: "message-1",

@@ -352,6 +352,9 @@ export async function beginConnection(
               status: "pending",
               providerRef: null,
               metadata: { attempt },
+              // A disconnected row takes a new account, which what was always allowed on the last
+              // one must not reach. Signing in again after an error goes on with the same one.
+              ...(reusable.status === "revoked" ? { createdAt: new Date() } : {}),
             },
           });
         }

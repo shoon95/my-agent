@@ -5,10 +5,16 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AgentRunRequest, AgentRuntime, ConnectorTool } from "@rakazo/adapter-kit";
+import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
 import type { createApp } from "@rakazo/api/app";
 import type { ActionApprovalRule, McpServer, RpcOutput, ThreadSnapshot } from "@rakazo/contracts";
 import { outgoingDraftAnswer } from "@rakazo/contracts";
-import { approvalRuleLabel, remoteMcpServerEdit, remoteMcpServerUpdate } from "@rakazo/core";
+import {
+  approvalRuleLabel,
+  deriveMcpSlug,
+  remoteMcpServerEdit,
+  remoteMcpServerUpdate,
+} from "@rakazo/core";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
 import { sessionCookieHeader } from "../index.js";
@@ -138,6 +144,7 @@ const runtime: AgentRuntime = {
 
 describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval card", () => {
   const google = fakeGoogle();
+  const apps = new FakeComposioClient();
   let dataDir: string;
   let handles: Awaited<ReturnType<typeof createApp>>;
   let cookie: string;
@@ -190,7 +197,11 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
   }
 
   /** 봇에게 말하고, 승인 카드가 뜰 때마다 제목을 적고 허용한다. */
-  async function ask(prompt: string, allow: "allow" | "always" = "allow") {
+  async function ask(
+    prompt: string,
+    allow: "allow" | "always" = "allow",
+    switchAccount?: () => Promise<void>,
+  ) {
     google.calls.length = 0;
     const cards: string[] = [];
     const { runId } = await rpc<{ runId: string }>("threads/send", { botId, text: prompt });
@@ -203,10 +214,12 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
               const draft = block.outgoingDraft;
               cards.push(draft ? `${draft.source} draft` : block.text);
               const answer = draft ? outgoingDraftAnswer(draft.values) : allow;
+              await switchAccount?.();
               await rpc("threads/answer", { botId, runId, messageId: message.id, answer });
             }
         const run = await asSystem(handles.prisma).run.findUniqueOrThrow({ where: { id: runId } });
-        expect(run.status, run.error ?? "").toBe("completed");
+        // 카드가 보여 준 계정이 아니면 허용한 일을 실행하지 않는다.
+        expect(run.status, run.error ?? "").toBe(switchAccount ? "failed" : "completed");
       },
       { timeout: 20_000, interval: 50 },
     );
@@ -225,6 +238,8 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
       agentRuntime: "scripted",
       signupsEnabled: "true",
       runtime,
+      composio: new ComposioConnector({ client: apps }),
+      encryptionKey: "offline-google-accounts-encryption-key",
       mcpOAuthDefaultClients: {
         [`${ISSUER}/`]: {
           client_id: "fixture",
@@ -365,5 +380,89 @@ describe.skipIf(!databaseUrl)("two Google accounts, from sign-in to the approval
     expect((await ask("call create_event")).cards).toEqual([
       "Allow Google Calendar create event → 점심?",
     ]);
+  }, 90_000);
+
+  it("asks again for another account behind the same tool names, but not for a connection that goes on", async () => {
+    for (const server of await servers()) await rpc("mcp/servers/remove", { id: server.id });
+    // 웹의 "서버 직접 추가"와 봇의 서버 추가는 이름으로 slug를 만들어, 다시 더해도 도구 이름이 같다.
+    const add = async (account: string) => {
+      const name = "Google Calendar";
+      const config = { slug: deriveMcpSlug(name), name, transport: "streamable_http", headers: {} };
+      const server = await rpc<McpServer>("mcp/servers/create", { ...config, endpoint: CALENDAR });
+      await signInAgain(server.id, account);
+      return server;
+    };
+    const card = "Allow Google Calendar create event → 점심?";
+    const { id } = await add("home-calendar");
+    const allowed = { cards: [], calls: ["home-calendar:create_event"] };
+    expect((await ask("call create_event", "always")).cards).toEqual([card]);
+    expect(await ask("call create_event")).toEqual(allowed);
+
+    // 같은 연결을 이어 쓰면 규칙도 이어진다.
+    const change = async (edit: object, enabled = true) => {
+      const server = (await servers()).find((row) => row.id === id)!;
+      const config = remoteMcpServerUpdate(server, { ...remoteMcpServerEdit(server), ...edit });
+      await rpc("mcp/servers/update", { id, config: { ...config, enabled } });
+    };
+    await change({}, false);
+    expect((await ask("call create_event")).calls).toEqual([]);
+    await change({});
+    expect(await ask("call create_event")).toEqual(allowed);
+    await change({ name: "내 캘린더" });
+    expect(await ask("call create_event")).toEqual(allowed);
+    await change({ name: "Google Calendar", endpoint: `${CALENDAR}/me` });
+    await signInAgain(id, "home-calendar");
+    expect(await ask("call create_event")).toEqual(allowed);
+
+    // 웹의 "연결 해제"는 서버를 남기고 로그인만 끊는다. 다음 로그인은 다른 계정일 수 있다.
+    const switchTo = async (account: string) => {
+      await rpc("mcp/oauth/disconnect", { serverId: id });
+      await signInAgain(id, account);
+    };
+    await switchTo("club-calendar");
+    const club = { cards: [card], calls: ["club-calendar:create_event"] };
+    expect(await ask("call create_event", "always")).toEqual(club);
+    expect(await ask("call create_event")).toEqual({ ...club, cards: [] });
+
+    // 카드를 열어 둔 사이에 계정이 바뀌면, 그 카드의 "항상 허용"은 새 계정에 이어지지 않는다.
+    await switchTo("home-calendar");
+    const late = await ask("call create_event", "always", () => switchTo("club-calendar"));
+    expect(late).toEqual({ ...club, calls: [] });
+    expect(await ask("call create_event")).toEqual(club);
+
+    await rpc("mcp/servers/remove", { id });
+    await add("work-calendar");
+    const work = { cards: [card], calls: ["work-calendar:create_event"] };
+    expect(await ask("call create_event")).toEqual(work);
+    // 새 계정에도 "항상 허용"을 누르면 그때부터 묻지 않는다.
+    expect(await ask("call create_event", "always")).toEqual(work);
+    expect(await ask("call create_event")).toEqual({ ...work, cards: [] });
+  }, 90_000);
+
+  it("asks again for another account of an app that was disconnected", async () => {
+    const app = { connectorId: "composio", provider: "GOOGLECALENDAR", displayName: "캘린더" };
+    const connectApp = async () => {
+      const begun = await rpc<{ connectionId: string }>("connections/begin", app);
+      await rpc("connections/complete", begun);
+      return begun;
+    };
+    const action = "call GOOGLECALENDAR_EMULATED_ACTION";
+    const connection = await connectApp();
+    expect((await ask(action, "always")).cards).toHaveLength(1);
+    expect((await ask(action)).cards).toEqual([]);
+    await rpc("connections/rename", { ...connection, displayName: "내 캘린더" });
+    expect((await ask(action)).cards).toEqual([]);
+    // 로그인이 만료된 연결에 다시 로그인해도 같은 연결이다.
+    const { connectionId: id } = connection;
+    await asSystem(handles.prisma).connection.update({ where: { id }, data: { status: "error" } });
+    expect((await connectApp()).connectionId).toBe(id);
+    expect((await ask(action)).cards).toEqual([]);
+
+    // 해제하면 새 계정이 같은 줄과 도구 이름을 물려받지만, 허용은 물려받지 않는다.
+    await rpc("connections/revoke", connection);
+    expect((await connectApp()).connectionId).toBe(id);
+    expect((await ask(action, "always")).cards).toHaveLength(1);
+    expect((await ask(action)).cards).toEqual([]);
+    expect(apps.executions).toHaveLength(6);
   }, 90_000);
 });

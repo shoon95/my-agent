@@ -98,7 +98,7 @@ describe("connections.begin", () => {
       { timeout: 60_000 },
       { timeout: 60_000 },
     ]);
-    // Keyed to the reused row's creation, so a reconnect repeats the earlier event and is deduped.
+    // Keyed to the row's creation, so an event that repeats is deduped.
     expect(analytics.capture.mock.calls).toEqual([
       ["user-1", { name: "tool_connect_started", app: "gmail", reconnect: false }],
       [
@@ -115,6 +115,8 @@ describe("connections.begin", () => {
         status: "pending",
         providerRef: null,
         metadata: { attempt: expect.any(String) },
+        // The next account is not the one that rules were saved for.
+        createdAt: expect.any(Date),
       },
     });
     // The result is saved, and a failure recorded, only while the row is still this attempt's
