@@ -751,7 +751,7 @@ describe("expo push delivery outcomes", () => {
     fakeExpo([{ status: "error", message: "gone", details: { error: "DeviceNotRegistered" } }]);
     const push = new ExpoPushProvider(tokens);
 
-    await expect(push.send(pushMessage, notifyContext)).resolves.toBeUndefined();
+    await expect(push.send(pushMessage, notifyContext)).resolves.toBe("undeliverable");
     await expect(push.hasPushRecipient("user-1")).resolves.toBe(false);
   });
 

@@ -1,6 +1,12 @@
-import type { Bot, ChatAlert, ProductEvent } from "@rakazo/contracts";
+import type { Bot, ChatAlert, Me, ProductEvent } from "@rakazo/contracts";
 import { botAvatarPhoto, chatAlertNeedsAttention } from "@rakazo/contracts";
-import { chatSnoozed, followStream, retry, signalSpaceAvailabilityChange } from "@rakazo/core";
+import {
+  chatSnoozed,
+  followStream,
+  quietHoursEnd,
+  retry,
+  signalSpaceAvailabilityChange,
+} from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef } from "react";
@@ -59,11 +65,12 @@ type ChatAlertOptions = {
   /** A desktop notification's chat can belong to another Space than the shell's. */
   openChat: (
     chat: Pick<ChatAlert, "botId" | "groupId"> &
-      Partial<Pick<ChatAlert, "spaceId" | "externalConversationId">>,
+      Partial<Pick<ChatAlert, "spaceId" | "externalConversationId" | "sideThreadId">>,
   ) => void;
   /** The signed-in person, whose own messages never notify them. */
   meId: string | undefined;
-  notificationSounds?: boolean;
+  /** Undefined until the account loads. */
+  me: Pick<Me, "chatPreferences" | "timezone"> | undefined;
   /** Current groups, so a snooze that lands after a reply was queued is still honored. */
   groupsRef?: RefObject<readonly SnoozableChat[]>;
   /** The server's roster signals: one when the stream opens, then one per change. */
@@ -118,21 +125,19 @@ function openChatOnClick(
 export function useBrowserNotifications(
   bots: Bot[],
   botsRef: RefObject<Bot[]>,
-  {
-    rpc,
-    activeBotId,
-    activeGroupId,
-    openChat,
-    meId,
-    groupsRef,
-    roster,
-    notificationSounds,
-  }: ChatAlertOptions,
+  { rpc, activeBotId, activeGroupId, openChat, meId, groupsRef, roster, me }: ChatAlertOptions,
 ) {
   const meIdRef = useRef(meId);
   meIdRef.current = meId;
-  const soundEnabled = useRef(false);
-  soundEnabled.current = notificationSounds === true;
+  const meRef = useRef(me);
+  meRef.current = me;
+  // Before the account loads nobody can say, and a sound at night is the worse mistake.
+  const isQuiet = () => {
+    const now = meRef.current;
+    return !now || !!quietHoursEnd(now.chatPreferences?.quietHours, now.timezone, new Date());
+  };
+  /** The server pushes to this desktop app, including when quiet hours are over. */
+  const getsPushes = useRef(false);
   const icons = useRef<NotificationIcons | undefined>(undefined);
   useEffect(() => {
     if (icons.current) return icons.current.prepareNotificationIcons(bots);
@@ -158,14 +163,18 @@ export function useBrowserNotifications(
     const show = (alert: ChatAlert) => {
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
       if (desktopBridge()?.pointAsk) return;
+      const summary = alert.afterQuietHours;
+      if (summary ? getsPushes.current && !alert.unpushed : isQuiet()) return;
       // A team-chat conversation's thread is never the chat on screen.
       const isOpen =
+        !summary &&
         !alert.externalConversationId &&
         (alert.groupId
           ? alert.groupId === activeGroupId.current
           : !activeGroupId.current && alert.botId === activeBotId.current);
       const desktop = Boolean(desktopBridge());
-      const playSound = desktop && soundEnabled.current && chatAlertNeedsAttention(alert.kind);
+      const sounds = meRef.current?.chatPreferences?.notificationSounds === true;
+      const playSound = desktop && sounds && chatAlertNeedsAttention(alert.kind);
       // Leave the open chat to its thread stream, except for takeovers and opted-in sounds
       // while the window is in the background. Only the server alert can request a sound.
       if (
@@ -174,9 +183,11 @@ export function useBrowserNotifications(
           (document.visibilityState === "visible" && document.hasFocus()))
       )
         return;
-      // Reuse the thread stream's tag where both paths show this alert.
-      const tag =
-        isOpen && playSound && alert.kind === "failure"
+      // Reuse the thread stream's tag where both paths show this alert. Tabs on other Spaces get
+      // the summary for another chat, so it has a tag of its own.
+      const tag = summary
+        ? "quiet-hours"
+        : isOpen && playSound && alert.kind === "failure"
           ? alert.threadId
           : `${alert.threadId}:${isOpen && playSound && alert.kind === "help" ? "ask" : alert.kind}`;
       try {
@@ -247,13 +258,14 @@ export function useBrowserNotifications(
     void (async () => {
       const token = await bestEffort("read the desktop push token", push.token());
       if (!token || stopped.signal.aborted) return;
-      await bestEffort(
+      const registered = await bestEffort(
         "register desktop push",
         retry(() => rpc.notifications.registerDesktopPush({ token }, { signal: stopped.signal }), {
           attempts: 5,
           signal: stopped.signal,
         }),
       );
+      getsPushes.current = registered !== undefined;
     })();
     return () => {
       stopped.abort();
@@ -278,6 +290,8 @@ export function useBrowserNotifications(
     const currentBot = botsRef.current.find((bot) => bot.id === pending.botId);
     if (!currentBot || typeof Notification === "undefined" || desktopBridge()?.pointAsk)
       return true;
+    // The server tells of it when the quiet hours are over.
+    if (isQuiet()) return true;
     // A reply queued while permission was pending can be snoozed before it is shown.
     if (snoozedOrdinaryReply(pending.event, chatFor(pending))) return true;
     const result = deliverNativeBrowserNotification(

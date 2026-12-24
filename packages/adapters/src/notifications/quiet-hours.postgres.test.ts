@@ -68,8 +68,8 @@ describePostgres("quiet hours (PostgreSQL)", () => {
   }
 
   const owned = { spaceId, userId: ada };
-  async function startRun(botId: string, threadId: string, status = "running") {
-    const ids = { ...owned, botId, threadId };
+  async function startRun(botId: string, threadId: string, status = "running", owner = owned) {
+    const ids = { ...owner, botId, threadId };
     const task = await prisma.task.create({ data: { ...ids, prompt: "work", status } });
     const attempts = { create: { fence: 1, status } };
     const lease = { leaseOwner: "worker", leaseFence: 1, attempts };
@@ -423,12 +423,15 @@ describePostgres("quiet hours (PostgreSQL)", () => {
     await notify(await startRun(botId, side.id), "completion");
     // 모아 보낸 알림도 봇의 본 대화가 아니라 곁가지를 연다.
     const sideOnly = vi.fn(async (_notice: object) => undefined);
+    const events = { publishChatAlert: vi.fn(async () => undefined) };
     at(morning);
     await sendHeldPushes(
-      { prisma, jobs: publisher, notifications: { send: sideOnly } } as never,
+      { prisma, jobs: publisher, events, notifications: { send: sideOnly } } as never,
       ada,
     );
-    expect(sideOnly.mock.calls[0]?.[0]).toMatchObject({ threadId: side.id, sideThreadId: side.id });
+    const beside = { threadId: side.id, sideThreadId: side.id };
+    expect(sideOnly.mock.calls[0]?.[0]).toMatchObject(beside);
+    expect(events.publishChatAlert.mock.calls).toMatchObject([[ada, beside]]);
     at(night);
     await notify(await startRun(botId, side.id), "completion");
     await notify(await startRun(botId, team.thread!.id), "help");
@@ -486,5 +489,46 @@ describePostgres("quiet hours (PostgreSQL)", () => {
     expect(pushesTo(ada)).toMatchObject([{ title: "Bot", body: "News" }]);
     expect(await jobTimes()).toEqual([]);
     expect(await prisma.threadRead.count({ where: { heldPush: { not: null } } })).toBe(0);
+  });
+
+  it("tells an open web tab in each Space once, when the push got through", async () => {
+    const id = `quiet-other-${suffix}`;
+    const elsewhere = { spaceId: id, userId: ada };
+    await prisma.space.create({ data: { id, organizationId: spaceId, name: "Elsewhere" } });
+    const membership = { ...elsewhere, organizationId: spaceId, role: "member" };
+    await prisma.spaceMember.create({ data: { ...membership, id, createdAt: new Date() } });
+    const thread = { create: elsewhere };
+    const helper = { ...elsewhere, name: "Helper", color: "blue", thread };
+    const bot = await prisma.bot.create({ data: helper, include: { thread: true } });
+    const published = vi.spyOn(deps.events, "publishChatAlert").mockResolvedValue();
+    const told = () => published.mock.calls.filter(([, alert]) => alert.afterQuietHours);
+    await reply(await startRun(bot.id, bot.thread!.id, "completed", elsewhere));
+    await reply(planner);
+    at("2026-12-20T14:40:00Z");
+    await reply(scout);
+    expoStatus = 400;
+    await expect(toldBy()).rejects.toThrow();
+    expect(told()).toEqual([]);
+    expoStatus = 200;
+    await toldBy();
+    const summary = { title: "방해 금지 시간이 끝났어요", body: news(3) };
+    expect(told()).toMatchObject([
+      [ada, { ...summary, spaceId, threadId: scout.threadId }],
+      [ada, { ...summary, spaceId: id, threadId: bot.thread!.id }],
+    ]);
+
+    // Also with no phone, and not for a chat they have read.
+    await prisma.pushRegistration.deleteMany({ where: { userId: ada } });
+    at(night);
+    await reply(scout);
+    await toldBy();
+    expect(told()).toHaveLength(3);
+    at(night);
+    await reply(scout);
+    await read(scout);
+    await toldBy();
+    expect(told()).toHaveLength(3);
+    // An open desktop app leaves it to the push, unless no device got one.
+    expect(told().map(([, alert]) => alert.unpushed)).toEqual([undefined, undefined, true]);
   });
 });

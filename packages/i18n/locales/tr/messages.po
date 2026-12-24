@@ -1100,6 +1100,10 @@ msgstr "{summary} Yedek modelleriniz de başarısız oldu."
 msgid "{text}; {part}"
 msgstr "{text}; {part}"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "{time} the next day"
+msgstr "ertesi gün {time}"
+
 #: apps/mobile/components/thread/thread-cart.ts
 msgid "{title} ({variant})"
 msgstr "{title} ({variant})"
@@ -3527,6 +3531,10 @@ msgstr "Aramalar yazıya dökme gerektirir"
 msgid "Calls South Korea. International rates may apply."
 msgstr "Bu arama Güney Kore'ye yapılır. Uluslararası arama ücretleri uygulanabilir."
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Calls still ring. Chat alerts wait and arrive as one when quiet hours end."
+msgstr "Aramalar çalmaya devam eder. Sohbet uyarıları bekler ve sessiz saatler bitince tek bir uyarı olarak gelir."
+
 #: apps/web/src/pages/settings/settings-nav.ts
 msgid "Calls, dictation, and replies read aloud."
 msgstr "Aramalar, dikte ve sesli okunan yanıtlar."
@@ -4173,6 +4181,10 @@ msgstr "Yedek seç"
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose bot exports"
 msgstr "Bot dışa aktarımlarını seç"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Choose different start and end times."
+msgstr "Başlangıç ve bitiş için farklı saatler seç."
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
@@ -8607,6 +8619,10 @@ msgstr "{date} tarihinde sona erer"
 #: packages/i18n/src/billing.ts
 msgid "Ends {day}"
 msgstr "{day} tarihinde sona eriyor"
+
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Ends at"
+msgstr "Bitiş"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/web/src/components/billing/PlanUsage.tsx
@@ -14164,6 +14180,10 @@ msgstr "Sırada"
 msgid "Queued"
 msgstr "Sıraya alındı"
 
+#: packages/i18n/src/account/quiet-hours.ts
+msgid "Quiet hours"
+msgstr "Sessiz saatler"
+
 #: apps/web/src/pages/shell/sidebar/sidebar-footer.tsx
 msgid "Quit and stop bots"
 msgstr "Çık ve botları durdur"
@@ -17370,6 +17390,7 @@ msgid "Starting…"
 msgstr "Başlatılıyor…"
 
 #: apps/web/src/pages/space/Calendar.tsx
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Starts"
 msgstr "Başlangıç"
 
@@ -18672,6 +18693,7 @@ msgstr "Saat dilimi"
 
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/settings/settings-search.ts
+#: packages/i18n/src/account/quiet-hours.ts
 msgid "Timezone"
 msgstr "Saat dilimi"
 

@@ -46,12 +46,13 @@ async function read() {
     const entries = await runAsTenant(actor, () =>
       listWorkspaceCalendarRange(prisma, actor, { from, to }),
     );
-    for (const { source, title, startsAt, allDay } of entries)
+    for (const { source, title, startsAt, endsAt, allDay } of entries)
       if (source !== "routine")
         found.push({
           // 본체는 회의 이름을 저장하지 않는다.
           title: source === "collection" ? title.slice(0, 100) : "회의",
           at: Date.parse(startsAt),
+          end: endsAt && Date.parse(endsAt),
           allDay,
         });
   }

@@ -18,6 +18,7 @@ import { NativeSegmentedControl } from "../../components/native/native-segmented
 import { MorningBriefing } from "../../components/personal/MorningBriefing";
 import { ProactiveFrequency } from "../../components/personal/ProactiveFrequency";
 import { AppLockSettings } from "../../components/settings/app-lock-settings";
+import { QuietHoursSettings } from "../../components/settings/quiet-hours-settings";
 import {
   SettingsGroup,
   SettingsLabel,
@@ -462,6 +463,11 @@ export default function General() {
           {soundSwitch}
         </SettingsGroup>
       ) : null}
+      <QuietHoursSettings
+        me={me}
+        disabled={chatSaveDisabled}
+        onChange={(quietHours) => chatSave.run({ quietHours })}
+      />
       <ProactiveFrequency />
       <MorningBriefing />
 
