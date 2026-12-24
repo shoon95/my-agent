@@ -22,7 +22,7 @@ import {
 import { readSharedFiles } from "../../composer/pick-attachments";
 import { dateLocaleForUi } from "../../i18n/i18n";
 import { formatAttachmentSkip } from "./thread-attachments";
-import { isMemoryOnlySend, useThreadFeedback } from "./thread-feedback";
+import { isMemoryOnlySend, subscribeDelivered, useThreadFeedback } from "./thread-feedback";
 import { prepareUnsentSends } from "./unsent-sends";
 
 type ShareTarget = { id: string; name: string; spaceId: string; threadId?: string };
@@ -80,10 +80,15 @@ export function useShareSend({
       },
       bot.spaceId,
     );
-    const delivery = feedback.send(attempt);
+    void feedback.send(attempt);
     // A message the disk refused is lost with the app, so until then Android keeps the share.
-    if (isMemoryOnlySend(attempt)) void delivery.then((sent) => sent && finishIncomingShare(share));
-    else finishIncomingShare(share);
+    if (isMemoryOnlySend(attempt)) {
+      const stop = subscribeDelivered((delivered) => {
+        if (delivered !== attempt) return;
+        stop();
+        finishIncomingShare(share);
+      });
+    } else finishIncomingShare(share);
     releaseIncomingShareFiles(share.files);
     return undefined;
   }

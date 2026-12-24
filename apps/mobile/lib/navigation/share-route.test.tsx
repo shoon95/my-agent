@@ -377,7 +377,7 @@ describe("share route", () => {
 });
 
 describe("sending straight to the main bot", () => {
-  const main = { id: "chief", name: "Chief", spaceId: "space-b" };
+  const main = { id: "chief", name: "Chief", spaceId: "space-b", threadId: "thread-b" };
   const link = () =>
     [...container.querySelectorAll("span")].find((text) => text.textContent?.startsWith("https"));
   const note = () => container.querySelector("input");
@@ -391,9 +391,13 @@ describe("sending straight to the main bot", () => {
     await render();
     expect(note()).toBeNull();
     expect(link()?.dataset.lines).toBe("2");
-    await act(async () => root.unmount());
-    state.main = main;
-    await render();
+    // An older server does not say which chat it goes to, so its chat opens instead.
+    for (const known of [{ ...main, threadId: undefined }, main]) {
+      expect(note()).toBeNull();
+      await act(async () => root.unmount());
+      state.main = known;
+      await render();
+    }
     expect(link()?.textContent).toBe("https://example.com");
     expect(link()?.dataset.lines).toBeUndefined();
     await write("Read this");

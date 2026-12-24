@@ -218,11 +218,15 @@ it("leaves the share with Android until a message the disk refused is delivered"
 
   inbox.pending = share("Another");
   read([]);
-  request.mockRejectedValueOnce(new Error("No answer"));
+  request.mockRejectedValueOnce(new TypeError("Network request failed"));
   await press();
   await act(flush);
   expect(request).toHaveBeenCalledTimes(2);
   expect(finishIncomingShare).toHaveBeenCalledOnce();
+  // Offline, it goes out by itself later.
+  await act(() => sends.sendWaitingMessages(true));
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(finishIncomingShare).toHaveBeenCalledTimes(2);
 });
 
 it("says why when the outbox is not ready", async () => {

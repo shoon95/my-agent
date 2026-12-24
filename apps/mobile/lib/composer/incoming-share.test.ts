@@ -150,6 +150,10 @@ describe("incoming share", () => {
     expect(incomingShareReplaced(share)).toBe(false);
     receiveFile("file:///group/report.pdf");
     expect(incomingShareReplaced(share)).toBe(true);
+    // Still so once that one was taken, or a third brought something else.
+    const second = take()!;
+    receiveFile("file:///group/other.pdf");
+    expect([share, second].map(incomingShareReplaced)).toEqual([true, false]);
   });
   it("can undo a stalled choice and leave the share available to pick again", () => {
     state.payloads = [{ value: "https://example.com/a", shareType: "url" }];
@@ -343,6 +347,16 @@ describe("incoming share on iOS", () => {
     expect(state.remove).not.toHaveBeenCalled();
     retryIncomingShare(share);
     expect(state.remove.mock.calls).toEqual([[`${GROUP}a.png`]]);
+  });
+  it("leaves a file to the newer share that brought it again, even once that is being read", () => {
+    receiveIos(["a.png", "b.png"]);
+    const closed = take()!;
+    receiveIos(["b.png"]);
+    const reading = take()!;
+    retryIncomingShare(closed);
+    expect(state.remove.mock.calls).toEqual([[`${GROUP}a.png`]]);
+    releaseIncomingShareFiles(reading.files);
+    expect(state.remove).toHaveBeenLastCalledWith(`${GROUP}b.png`);
   });
   it("never deletes outside the share container", () => {
     releaseIncomingShareFiles([{ uri: "file:///elsewhere/a.png", name: "a.png", mimeType: null }]);

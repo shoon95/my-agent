@@ -118,7 +118,9 @@ export default function ShareRoute() {
         : StackActions.replace("thread", params);
     navigation.dispatch({ ...action, target: stack.key });
   };
-  const { me, spaces, main } = useMainBot();
+  const { me, spaces, main: chief } = useMainBot();
+  // An older server does not say which chat this is, so it could not refuse one made shared since.
+  const main = chief?.threadId ? chief : undefined;
   const bySpace = spaces.data?.spaces;
   const beside = Boolean(main) && width > height;
   const direct = useShareSend({
