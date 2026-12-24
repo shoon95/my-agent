@@ -6,6 +6,7 @@ import {
   catalogConnectionBegin,
   catalogItemAccounts,
   catalogItemKey,
+  catalogItemRemovals,
   connectCatalogItem,
   errorCode,
 } from "@rakazo/core";
@@ -190,9 +191,7 @@ export function useConnectionActions({
     // showing what the server holds without reading the lists again.
     save: async (item: ConnectionCatalogItem, send) => {
       const focused = captureFocus();
-      for (const row of catalogItemAccounts(connections, item).filter(
-        (row) => row.manageable !== false,
-      )) {
+      for (const row of catalogItemRemovals(connections, item)) {
         await send("connections/revoke", { connectionId: row.id });
         await updateAccount({ ...row, status: "revoked" });
       }

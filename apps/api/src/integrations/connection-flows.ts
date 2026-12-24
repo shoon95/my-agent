@@ -561,41 +561,12 @@ const REVOKE_CALL_ENDS_BY_MS = PROVIDER_LOCK_TRANSACTION_MS - 15_000;
 /** Less than this left and the provider call would likely be cut off part-way. */
 const MIN_REVOKE_CALL_MS = 10_000;
 
-/**
- * The person's signed-out accounts of the app that go with `row`, the last one its page shows: the
- * page leaves them out, and one that worked again would bring back an app the person removed.
- */
-async function signedOutBeside(
-  prisma: RouterDeps["prisma"],
-  row: Awaited<ReturnType<typeof findManagedConnection>>,
-) {
-  if (!row || row.organizationId || !["connected", "pending"].includes(row.status)) return [];
-  const { spaceId, userId, connectorId, provider } = row;
-  const others = await prisma.connection.findMany({
-    where: {
-      spaceId,
-      userId,
-      connectorId,
-      provider,
-      id: { not: row.id },
-      OR: [
-        { status: { in: ["connected", "pending"] } },
-        { status: "error", providerRef: { not: null } },
-      ],
-    },
-    select: { id: true, status: true },
-  });
-  return others.every(({ status }) => status === "error") ? others : [];
-}
-
 export async function revokeConnection(
   deps: RouterDeps,
   context: { actor: Actor; signal?: AbortSignal },
   input: { connectionId: string },
 ) {
   const snapshot = await findManagedConnection(deps.prisma, context.actor, input.connectionId);
-  for (const { id } of await signedOutBeside(deps.prisma, snapshot))
-    await revokeConnection(deps, context, { connectionId: id });
   const organizationId = snapshot?.organizationId ?? undefined;
   const owner = connectionFlowOwner(context.actor, organizationId);
   const owned = connectionOwnerWhere(owner);

@@ -10,6 +10,7 @@ export {
   catalogConnectionBegin,
   catalogItemAccounts,
   catalogItemKey,
+  catalogItemRemovals,
   catalogWithOrganizationConnections,
   isCatalogItemConnected,
   nextCatalogAccountLabel,

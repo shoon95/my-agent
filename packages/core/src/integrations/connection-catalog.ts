@@ -35,16 +35,35 @@ export function catalogItemKey(item: CatalogRef) {
   return `${item.connectorId}:${item.slug}`;
 }
 
+function isOfCatalogItem(row: Connection, item: CatalogRef) {
+  return (
+    row.connectorId === item.connectorId && row.provider.toLowerCase() === item.slug.toLowerCase()
+  );
+}
+
 /** Connected or still-authorizing accounts for one catalog app. */
 export function catalogItemAccounts(connections: readonly Connection[], item: CatalogRef) {
   return connections.filter(
     (row) =>
-      row.connectorId === item.connectorId &&
-      row.provider.toLowerCase() === item.slug.toLowerCase() &&
+      isOfCatalogItem(row, item) &&
       (row.status === "connected" ||
         row.status === "pending" ||
         (row.organization && row.status === "error")),
   );
+}
+
+/**
+ * The accounts to disconnect to remove a whole app: the ones listed for it that this person may
+ * manage, and their own signed-out ones. Those are not listed, and one that worked again would
+ * bring the app back. They go first, so a refusal leaves an account listed to try again with.
+ */
+export function catalogItemRemovals(connections: readonly Connection[], item: CatalogRef) {
+  return [
+    ...connections.filter(
+      (row) => isOfCatalogItem(row, item) && !row.organization && row.status === "error",
+    ),
+    ...catalogItemAccounts(connections, item).filter((row) => row.manageable !== false),
+  ];
 }
 
 /** A saved shared account still needs management when its provider's catalog is unavailable. */

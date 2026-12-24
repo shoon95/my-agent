@@ -5,6 +5,7 @@ import {
   catalogConnectionBegin,
   catalogItemAccounts,
   catalogItemKey,
+  catalogItemRemovals,
   catalogWithOrganizationConnections,
   connectedAppMarks,
   isCatalogItemConnected,
@@ -22,11 +23,6 @@ import { initial } from "../common/initial.ts";
 type Apps = Result<"apps">;
 
 export type Catalog = { catalog: ConnectionCatalogItem[]; connections: Connection[] };
-
-/** The accounts of an app this person may disconnect: their own, or shared ones they manage. */
-function removable(connections: Connection[], item: ConnectionCatalogItem): Connection[] {
-  return catalogItemAccounts(connections, item).filter((row) => row.manageable !== false);
-}
 
 export async function readCatalog(store: Store, spaceId: string): Promise<Catalog> {
   const scope = { space: spaceId };
@@ -56,7 +52,7 @@ function shown(spaceId: string, { catalog, connections }: Catalog, organization:
     connected: isCatalogItemConnected(connections, item),
     chatApp: item.chatApp === true,
     shared: catalogItemAccounts(connections, item).some((row) => row.organization),
-    connectionIds: removable(connections, item).map(({ id }) => id),
+    connectionIds: catalogItemRemovals(connections, item).map(({ id }) => id),
   }));
   const byKey = new Map(rows.map((row) => [row.key, row]));
   const featured = tiles.flatMap(({ id, item, label }) => {

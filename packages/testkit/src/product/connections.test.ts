@@ -830,34 +830,19 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     ]);
   });
 
-  it("disconnects a signed-out account with the last account that the app still shows", async () => {
-    const { cookie, connectionId, cleanup, status } = await connectedGmail("signed-out-removed");
-    const [second, third] = [await linkGmail(cookie, "Two"), await linkGmail(cookie, "Three")];
+  it("disconnects the account it is asked to and leaves a signed-out one beside it", async () => {
+    const { cookie, connectionId, cleanup, status } = await connectedGmail("signed-out-beside");
+    const other = await linkGmail(cookie, "Other");
     fake.setStatus(cleanup.ref, "EXPIRED");
     await rpc(app, cookie, "connections/catalog", { connectorId: "composio" });
-    expect(await status()).toBe("error");
+    const removed = vi.spyOn(composio, "revoke");
 
-    await rpc(app, cookie, "connections/revoke", { connectionId: second.connectionId });
+    await rpc(app, cookie, "connections/revoke", { connectionId: other.connectionId });
+    expect(removed.mock.calls.map(([ref]) => ref)).not.toContain(cleanup.ref);
     expect(await status()).toBe("error");
-    const revoke = composio.revoke.bind(composio);
-    const removed = vi
-      .spyOn(composio, "revoke")
-      .mockImplementation(revoke)
-      .mockRejectedValueOnce(new Error("403 forbidden"));
-    const removeLast = () =>
-      rpc(app, cookie, "connections/revoke", { connectionId: third.connectionId });
-    // The signed-out one goes first, so a refusal leaves an account on screen to try again with.
-    await expect(removeLast()).rejects.toThrow();
-    await expect(statuses([connectionId, third.connectionId])).resolves.toEqual([
-      { id: connectionId, status: "error" },
-      { id: third.connectionId, status: "connected" },
-    ]);
-    await removeLast();
-    await expect(statuses([connectionId, third.connectionId])).resolves.toEqual([
-      { id: connectionId, status: "revoked" },
-      { id: third.connectionId, status: "revoked" },
-    ]);
+    await rpc(app, cookie, "connections/revoke", { connectionId });
     expect(removed.mock.calls.map(([ref]) => ref)).toContain(cleanup.ref);
+    expect(await status()).toBe("revoked");
   });
 
   it("returns the remote catalog when local reconciliation fails", async () => {

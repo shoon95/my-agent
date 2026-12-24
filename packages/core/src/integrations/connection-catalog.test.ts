@@ -3,6 +3,7 @@ import { CONNECTION_LABEL_MAX_LENGTH, ConnectionLabelSchema } from "@rakazo/cont
 import { describe, expect, it, vi } from "vitest";
 import {
   catalogItemAccounts,
+  catalogItemRemovals,
   connectCatalogItem,
   connectionLabelFrom,
   isCatalogItemConnected,
@@ -35,6 +36,26 @@ describe("connection catalog", () => {
     expect(catalogItemAccounts(rows, item).map((row) => row.id)).toEqual(["a", "b"]);
     expect(isCatalogItemConnected(rows, item)).toBe(true);
     expect(isCatalogItemConnected([account("b", "pending")], item)).toBe(false);
+  });
+
+  it("removes an app with its signed-out accounts first, leaving what is not this person's", () => {
+    const shared = (id: string, manageable: boolean) =>
+      ({ ...account(id, "error"), organization: true, manageable }) as Connection;
+    const rows = [
+      account("live", "connected"),
+      account("waiting", "pending"),
+      account("gone", "revoked"),
+      account("other app", "error", "slack"),
+      shared("managed", true),
+      shared("not managed", false),
+      account("signed out", "error"),
+    ];
+    expect(catalogItemRemovals(rows, item).map((row) => row.id)).toEqual([
+      "signed out",
+      "live",
+      "waiting",
+      "managed",
+    ]);
   });
 
   it("numbers additional accounts", () => {
