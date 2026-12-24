@@ -325,11 +325,16 @@ def letters(box, since):
     return found
 
 
-def add_sent(box, mails, mine, since, until, done, after):
+def digest(number):
+    return hashlib.sha256(number.encode()).hexdigest()
+
+
+def add_sent(box, mails, mine, since, until, done, after, read):
     """내가 보냈고 받은 편지함에서 답을 보지 못한 메일을 오래된 것부터 붙인다.
 
     같은 대화에 내가 다시 썼으면 나중 것만 본다. done은 다시 주지 않을 메일의 id다.
-    그 뒤에는 after보다 늦게 보낸 메일을, 답이 왔는지와 상관없이 내 글과 함께 붙인다.
+    그 뒤에는 after부터 보낸 메일을, 답이 왔는지와 상관없이 내 글과 함께 붙인다.
+    read는 after와 같은 때에 보낸 것 가운데 이미 준 메일이다.
     """
     folder = sent_folder(box)
     if folder is None:
@@ -360,7 +365,7 @@ def add_sent(box, mails, mine, since, until, done, after):
             once.append(mail)
     left = MAX_SENT
     for mail in once:
-        key = hashlib.sha256(mail["id"].encode()).hexdigest()
+        key = digest(mail["id"])
         if (
             left
             and key not in done
@@ -374,16 +379,18 @@ def add_sent(box, mails, mine, since, until, done, after):
             to = mail["to"][0][:95]
             mails.append({"id": key, "to": to, "at": mail["at"], **text})
             left -= 1
-    fresh = [mail for mail in once if mail["at"] > after]
-    # 다음에는 마지막 때 뒤부터 읽으므로, 같은 때에 보낸 것은 함께 읽는다.
-    last = fresh[:MAX_READ][-1]["at"] if fresh else 0
-    for mail in [mail for mail in fresh if mail["at"] <= last]:
+    fresh = [
+        mail
+        for mail in once
+        if mail["at"] >= after and digest(mail["id"]) not in read
+    ]
+    for mail in fresh[:MAX_READ]:
         if found := peek(box, mail["uid"], written):
             first, *others = mail["to"]
             to = first[:95] + (f" 외 {len(others)}명" if others else "")
             thread = (mail["refs"] or [mail["id"]])[0]
-            links = {"mail": mail["id"], "thread": thread, "at": mail["at"]}
-            mails.append({"to": to, **links, **found})
+            links = {"mail": digest(mail["id"]), "thread": digest(thread)}
+            mails.append({"to": to, "at": mail["at"], **links, **found})
 
 
 def dimensions(data):

@@ -10,7 +10,12 @@ import type { Written } from "../src/promises";
 import { setting, storeSetting, wake } from "../src/settings";
 import { Mailbox } from "../src/sources";
 import { Store } from "../src/store";
-import { type SentAsk, sentAsk, type Unanswered } from "../src/unanswered";
+import {
+  type SentAsk,
+  saveSentRead,
+  sentAsk,
+  type Unanswered,
+} from "../src/unanswered";
 
 const minute = 60_000;
 export const korea = (time: string) => Date.parse(`2026-12-${time}:00+09:00`);
@@ -48,7 +53,7 @@ export function mornings(t: TestContext) {
     checks: 0,
   };
   // 보낸 메일도 읽는다는 안내는 이미 받았다.
-  storeSetting(state.db, "sentRead", String(korea("01T00:00")));
+  saveSentRead(state.db, { at: korea("01T00:00"), ids: [] });
   t.after(() => {
     state.db.db.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -67,7 +72,12 @@ export function mornings(t: TestContext) {
         ({ id, at }) =>
           ask.since <= at && at < ask.until && !ask.done.includes(id),
       );
-      return [...waiting, ...state.written.filter((x) => x.at > ask.after)];
+      return [
+        ...waiting,
+        ...state.written.filter(
+          (x) => x.at >= ask.after && !ask.read.includes(x.mail),
+        ),
+      ];
     },
   };
   const calendar = async () => {

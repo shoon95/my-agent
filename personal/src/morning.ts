@@ -12,10 +12,17 @@ import {
   type Said,
   type SentRow,
   settlePromises,
+  type Written,
 } from "./promises";
 import { setting, storeSetting } from "./settings";
 import type { Store } from "./store";
-import { settleSent, type Unanswered } from "./unanswered";
+import {
+  saveSentRead,
+  type SentRead,
+  sentRead,
+  settleSent,
+  type Unanswered,
+} from "./unanswered";
 
 const minute = 60_000,
   hour = 60 * minute;
@@ -96,7 +103,7 @@ export function startMorning(
     const waiting = mails.filter((mail) => "excerpt" in mail);
     const written = mails.filter((mail) => "text" in mail);
     const said = findPromises(db, written);
-    const read = written.at(-1)?.at;
+    const read = readUntil(db, written);
     const request = { today: date, updates, waiting, said, read };
     if (!updates.length && !waiting.length && !said.length)
       return saveMorning(db, request, { replyMails: [], promises: [] }, now);
@@ -108,6 +115,14 @@ export function startMorning(
       JSON.stringify({ reason: "morning", ...request, review: [] }),
     );
   });
+}
+/** 이번에 받은 메일까지 읽었을 때 적어 둘 것. */
+function readUntil(db: Store, mails: Written[]): SentRead | undefined {
+  const at = mails.at(-1)?.at;
+  if (!at) return;
+  const before = sentRead(db);
+  const ids = mails.filter((mail) => mail.at === at).map((mail) => mail.mail);
+  return { at, ids: before.at === at ? [...before.ids, ...ids] : ids };
 }
 function pick<T>(from: T[], numbers: unknown) {
   if (!Array.isArray(numbers)) return null;
@@ -121,8 +136,7 @@ export function saveMorning(
     updates: { label: string; body: string }[];
     waiting?: Unanswered[];
     said?: Said[];
-    /** 여기까지 보낸 메일에서 약속을 찾았다. */
-    read?: number;
+    read?: SentRead;
   },
   result:
     | { replyMails?: unknown; waitingMails?: unknown; promises?: unknown }
@@ -135,7 +149,7 @@ export function saveMorning(
   const promises = pick(request.said ?? [], result?.promises);
   if (promises) {
     keepPromises(db, promises);
-    if (request.read) storeSetting(db, "sentRead", String(request.read));
+    if (request.read) saveSentRead(db, request.read);
   }
   send(db, pick(request.updates, result?.replyMails), now, waiting ?? []);
   if (!waiting) return;

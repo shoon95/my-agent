@@ -27,7 +27,8 @@ const dates = new RegExp(
 /** 글에 적힌 해. 적지 않았으면 없다. */
 const named = (year: string | undefined, now: number) =>
   year &&
-  ({ 내년: now + 1, 작년: now - 1 }[year] ?? (parseInt(year) % 2000) + 2000);
+  ({ 내년: now + 1, 작년: now - 1 }[year] ??
+    parseInt(year) + (parseInt(year) < 100 ? 2000 : 0));
 
 /**
  * 글에 적힌 기한. 글을 쓴 날(from)에서 센다. 하루로 정할 수 없으면 빈 글이다.
@@ -40,8 +41,11 @@ export function dueDate(
 ) {
   const start = Date.parse(from);
   const now = new Date(start);
-  const found = [...text.matchAll(dates)].flatMap(({ groups = {} }) => {
-    if (!relative && !groups.month) return [];
+  // 칸에는 "12/24"처럼 날짜만 적기도 한다.
+  const source = field ? text + "까지" : text;
+  const found = [...source.matchAll(dates)].flatMap(({ groups = {} }) => {
+    if (!relative && (!groups.month || /^[내작]년/.test(groups.year ?? "")))
+      return [];
     // 문장에서는 "오늘 말씀하신 자료"처럼 지난 일을 말할 때가 많다.
     if (near[groups.near] === 0 && !groups.limit && !field) return [];
     let at: number;

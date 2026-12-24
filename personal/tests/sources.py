@@ -370,7 +370,7 @@ class Unanswered(unittest.TestCase):
 
     ASK = {"since": 1_797_001_200_000, "until": 1_797_865_200_000, "done": []}
     # 약속을 찾을 메일은 묻지 않는다.
-    ASK["after"] = 9e15
+    ASK |= {"after": 9e15, "read": []}
     SENT = b'(\\HasNoChildren \\Sent) "/" "&vPSwuNO4ycDVaA-"'
 
     def serve(self, sent, inbox=()):
@@ -509,7 +509,7 @@ class Unanswered(unittest.TestCase):
 
     def mine(self, server, **more):
         """약속을 찾을 메일. 답을 기다리는 메일은 모두 이미 살폈다."""
-        ask = {**self.ASK, "until": 0, "after": 1_797_210_000_000, **more}
+        ask = {**self.ASK, "until": 0, "after": 1_797_210_000_001, **more}
         return self.fetch(server, sent=ask)[1]
 
     def test_new_mail_of_mine_comes_with_what_i_wrote_answered_or_not(self):
@@ -530,8 +530,8 @@ class Unanswered(unittest.TestCase):
         self.assertEqual(
             found[0],
             {
-                "mail": "<a@x>",
-                "thread": "<first@x>",
+                "mail": inbox.digest("<a@x>"),
+                "thread": inbox.digest("<first@x>"),
                 "to": kim,
                 "title": "견적",
                 "text": "내일까지\n보낼게요.",
@@ -540,12 +540,14 @@ class Unanswered(unittest.TestCase):
         )
         # 숨은참조로 받는 사람은 세지도 적지도 않는다.
         self.assertEqual(found[1]["to"], "p0@x.test 외 4명")
-        self.assertEqual(found[1]["thread"], "<b@x>")
-        # 하루에 스무 통까지, 오래된 것부터 읽는다. 마지막 것과 같은 때에 보낸 것은 함께 읽는다.
-        for last, days in ((20, 5), (24, 6)):
-            rows = [(15 + n // days, f"{n}", written(kim, n)) for n in range(26)]
-            titles = [row["title"] for row in self.mine(self.serve(rows))]
-            self.assertEqual(titles, [f"{n}" for n in range(last)])
+        self.assertEqual(found[1]["thread"], inbox.digest("<b@x>"))
+        # 하루에 스무 통까지, 오래된 것부터 읽는다. 이미 읽은 것만 빼므로 같은 때에 보낸 것이 남지 않는다.
+        rows = [(15 + n // 11, f"{n}", written(kim, n)) for n in range(23)]
+        found = self.mine(self.serve(rows))
+        self.assertEqual([row["title"] for row in found], [f"{n}" for n in range(20)])
+        last = {"after": found[-1]["at"], "read": [row["mail"] for row in found[-9:]]}
+        left = self.mine(self.serve(rows), **last)
+        self.assertEqual([row["title"] for row in left], ["20", "21", "22"])
 
     def test_what_others_wrote_is_cut_from_my_mail(self):
         theirs = "내일까지 계약서 보내 드릴게요."

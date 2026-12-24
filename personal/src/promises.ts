@@ -6,7 +6,7 @@ import { today } from "./frequency";
 import type { Store } from "./store";
 import { type Unanswered, waited } from "./unanswered";
 
-/** 내가 보낸 메일. text는 딸려 온 상대의 글을 뺀 내 글이고, thread는 그 대화의 첫 메일 번호다. */
+/** 내가 보낸 메일. text는 딸려 온 상대의 글을 뺀 내 글이고, mail과 thread는 그 메일과 대화 첫 메일의 번호로 만든 id다. */
 export type Written = {
   mail: string;
   thread: string;
@@ -67,7 +67,7 @@ export function findPromises(db: Store, mails: Written[]): Said[] {
     });
 }
 
-/** 모델에 보낼 브리핑 요청. 메일을 가리키는 번호와 읽은 때는 서버에만 둔다. */
+/** 모델에 보낼 브리핑 요청. 메일을 가리키는 id와 어디까지 읽었는지는 서버에만 둔다. */
 export function withoutIds(request: string) {
   const { said, read, ...rest } = JSON.parse(request);
   if (!said) return request;

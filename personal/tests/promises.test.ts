@@ -6,6 +6,7 @@ import { dueDate } from "../src/due-date";
 import { dashboard, planAction } from "../src/planner";
 import type { Said, Written } from "../src/promises";
 import { setting } from "../src/settings";
+import { sentRead } from "../src/unanswered";
 import { Mailbox } from "../src/sources";
 import { korea, mornings } from "./morning.test";
 
@@ -58,7 +59,7 @@ test("a date is read only when the sentence names one day", () => {
     // 해를 적었으면 그 해다.
     ["2027년 12월 24일까지", "2027-12-24", "2027-12-24"],
     ["27년 12월 24일까지", "2027-12-24", "2027-12-24"],
-    ["내년 12월 24일까지", "2027-12-24", "2027-12-24"],
+    ["내년 12월 24일까지", "2027-12-24"],
     ["2027/12/24까지", "2027-12-24", "2027-12-24"],
   ];
   for (const none of [
@@ -72,6 +73,7 @@ test("a date is read only when the sentence names one day", () => {
     "12월 3일 회의 자료 보낼게요",
     "2025년 12월 24일 자료 보낼게요",
     "작년 12월 24일 자료 보낼게요",
+    "1999년 12월 31일 자료 보낼게요",
     "12월 40일까지",
     "3일 정도 걸릴 것 같아요",
     "3일 안에 보낼게요",
@@ -88,7 +90,21 @@ test("a date is read only when the sentence names one day", () => {
     );
   }
   // 기한만 적는 칸에서는 "오늘"이 기한이다.
-  assert.equal(dueDate("오늘", "2026-12-17", { field: true }), "2026-12-17");
+  for (const [limit, due, alone] of [
+    ["오늘", "2026-12-17", ""],
+    ["오늘 중", "2026-12-17", ""],
+    ["12/24", "2026-12-24", "2026-12-24"],
+    ["2027/12/24", "2027-12-24", "2027-12-24"],
+    ["24일", "2026-12-24", ""],
+    ["12월 24일까지", "2026-12-24", "2026-12-24"],
+    // 올린 녹화는 언제 한 회의인지 몰라 "내년"이 몇 년인지도 모른다.
+    ["내년 1월 5일", "2027-01-05", ""],
+    ["미정", "", ""],
+  ]) {
+    assert.equal(dueDate(limit, "2026-12-17", { field: true }), due, limit);
+    const undated = { relative: false, field: true };
+    assert.equal(dueDate(limit, "2026-12-17", undated), alone, limit);
+  }
 });
 
 test("what I said I would do comes up once, on its day or three weekdays later", async (t) => {
@@ -148,13 +164,13 @@ test("a day the model fails is looked at again, and a quiet day does not call it
   // 기한이 지난 뒤에 찾았어도 다음 아침에 알린다.
   await at("24T08:00");
   assert.match(cards()[0].text, /기한 12월 22일/);
-  assert.equal(setting(state.db, "sentRead"), String(korea("22T10:00")));
+  assert.equal(sentRead(state.db).at, korea("22T10:00"));
   state.written.push(
     wrote("b", "24T10:00", "네, 감사하겠습니다. 잘 알겠습니다."),
   );
   await at("25T08:00");
   assert.deepEqual([state.asked.length, cards().length], [2, 1]);
-  assert.equal(setting(state.db, "sentRead"), String(korea("24T10:00")));
+  assert.equal(sentRead(state.db).at, korea("24T10:00"));
 });
 
 test("writing again in the same thread drops the earlier promise", async (t) => {
@@ -333,7 +349,7 @@ test("disconnecting mail erases its promises, and time erases the rest", async (
     password: "notARealSecret",
   });
   t.mock.timers.setTime(korea("23T08:01"));
-  const ask = { since: 0, until: 0, done: [], after: 0 };
+  const ask = { since: 0, until: 0, done: [], after: 0, read: [] };
   assert.deepEqual(await mailbox.check({}, ask), [row]);
   mailbox.disconnect();
   assert.equal(count(), 1);
@@ -359,4 +375,26 @@ test("nothing is read or told while the briefing is off", async (t) => {
     [],
   );
   assert.doesNotMatch(JSON.stringify(dashboard(state.db)), /이미 하셨나요/);
+});
+
+test("mail sent at the same moment as the last one read is still read the next day", async (t) => {
+  const { state, at } = mornings(t);
+  state.answer = picks;
+  const send = (name: string, sent = "22T10:00") =>
+    state.written.push(wrote(name, sent, `28일까지 ${name} 보낼게요.`));
+  const said = () => state.input.said.map(({ text }: Said) => text.slice(6, 8));
+  send("하나");
+  await at("23T08:00");
+  send("둘째");
+  await at("24T08:00");
+  assert.deepEqual(said(), ["둘째"]);
+  send("셋째");
+  await at("25T08:00");
+  assert.deepEqual(said(), ["셋째"]);
+  assert.deepEqual(state.asks.at(-1)?.read, ["<하나@x>", "<둘째@x>"]);
+  // 적어 두는 것은 마지막 때에 보낸 메일뿐이라 쌓이지 않는다.
+  send("넷째", "25T09:00");
+  send("다섯", "25T10:00");
+  await at("26T08:00");
+  assert.deepEqual(sentRead(state.db).ids, ["<다섯@x>"]);
 });

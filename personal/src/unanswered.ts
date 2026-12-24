@@ -11,15 +11,22 @@ export type Unanswered = {
   at: number;
 };
 /**
- * since부터 until 전까지 보낸 메일 가운데 답을 보지 못한 것과, after 뒤에 보낸 모든 메일을 묻는다.
- * done은 답이 없어도 다시 묻지 않을 메일의 id다.
+ * since부터 until 전까지 보낸 메일 가운데 답을 보지 못한 것과, after부터 보낸 모든 메일을 묻는다.
+ * done은 답이 없어도 다시 묻지 않을 메일의 id고, read는 after와 같은 때에 보낸 것 가운데 이미 읽은 메일의 id다.
  */
 export type SentAsk = {
   since: number;
   until: number;
   done: string[];
   after: number;
+  read: string[];
 };
+/** 약속을 찾으려고 여기까지 읽었다. ids는 마지막 때에 보낸 메일이다. 같은 때에 보낸 나머지는 다음에 읽는다. */
+export type SentRead = { at: number; ids: string[] };
+export const sentRead = (db: Store): SentRead =>
+  JSON.parse(setting(db, "sentRead") || '{"at":0,"ids":[]}');
+export const saveSentRead = (db: Store, read: SentRead) =>
+  storeSetting(db, "sentRead", JSON.stringify(read));
 
 /** 보낸 날 뒤로 평일이 이만큼 지난 아침부터 묻는다. */
 const weekdays = 3;
@@ -38,14 +45,14 @@ export function waited(db: Store, now: number) {
 }
 /**
  * 오늘 아침에 살필 보낸 메일. 보낸 메일을 읽어 무엇을 하는지 카드로 한 번 알리고 다음 날부터 읽는다.
- * sentRead는 여기까지 보낸 메일에서 약속을 찾았다는 때다. 알린 날에는 그날 0시라, 그 전의 메일에서는 찾지 않는다.
+ * 알린 날에는 그날 0시까지 읽은 것으로 적어, 그 전의 메일에서는 약속을 찾지 않는다.
  */
 export function sentAsk(db: Store, now: number): SentAsk | undefined {
   const start = today(db, now).at(0);
-  const after = Number(setting(db, "sentRead"));
+  const { at: after, ids: read } = sentRead(db);
   if (!after)
     db.atomic(() => {
-      storeSetting(db, "sentRead", String(start));
+      saveSentRead(db, { at: start, ids: [] });
       db.write(
         "INSERT INTO briefings(id,text,at,kind) VALUES('sent-promises',?,?,'notice')",
         notice,
@@ -56,6 +63,7 @@ export function sentAsk(db: Store, now: number): SentAsk | undefined {
   return {
     ...waited(db, now),
     after,
+    read,
     done: db
       .all("SELECT substr(k,10) id FROM settings WHERE k LIKE 'sentDone/%'")
       .map((row) => row.id),
