@@ -22,6 +22,7 @@ const { day } = vi.hoisted(() => ({
       { id: "1", text: "메일을 확인하지 못해요.", at: 0, kind: "connection" },
       { id: "2", text: "발표를 연습해요.", at: 0, kind: "suggestion" },
       { id: "3", text: "오늘 일정\n- 종일 휴가", at: 0, kind: "morning" },
+      { id: "4", text: "오전 10:00 치과 준비물", at: 0, kind: "meeting" },
     ],
   },
 }));
@@ -76,6 +77,7 @@ it("끊긴 연결 카드에서만 연결 화면을 열 수 있다", async () => 
     expect(host.textContent).toContain("연결 끊김 ·");
     expect(host.textContent).toContain("비서의 제안 ·");
     expect(host.textContent).toMatch(/아침 브리핑 · .*오늘 일정\n- 종일 휴가/);
+    expect(host.textContent).toMatch(/회의 전 준비물 · .*오전 10:00 치과 준비물/);
     const reconnect = [...host.querySelectorAll("button")].filter(
       (button) => button.textContent === "다시 연결",
     );
