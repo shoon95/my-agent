@@ -373,7 +373,9 @@ class RakazoNotificationService : Service() {
     foreground(
       builder(Channels.LIVE)
         .setSmallIcon(R.drawable.ic_rakazo_notification)
-        .setContentTitle(if (mail.alerting()) "중요 메일 알림 켜짐" else "메일 확인 연결됨")
+        // 묶음 이름이 없으면 Android가 비서의 다른 알림을 이 표시와 한 묶음으로 접는다.
+        .setGroup("rakazo.standby")
+        .setContentTitle(mail.standbyTitle())
         .setContentIntent(openApp())
         .setOnlyAlertOnce(true)
         .setOngoing(true)

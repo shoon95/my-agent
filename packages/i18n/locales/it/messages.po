@@ -18591,6 +18591,10 @@ msgstr "Questo Spazio ha una propria cassaforte, quindi i suoi bot non possono u
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Questo Spazio ha una propria cassaforte. I suoi bot salvano e usano gli elementi lì, non qui: apri le impostazioni dello Spazio, poi Cassaforte."
 
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Questo spazio è in pausa."
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."

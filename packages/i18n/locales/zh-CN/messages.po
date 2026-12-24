@@ -18597,6 +18597,10 @@ msgstr "此空间使用自己的保管库，因此其 Bot 无法使用账户项�
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "此空间使用独立的保管库。其中的 Bot 会在该保管库中保存和使用条目，而非此处：请打开该空间的设置，然后进入“保管库”。"
 
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "此空间已暂停。"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."

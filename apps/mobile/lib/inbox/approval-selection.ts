@@ -4,9 +4,8 @@ import type { PendingApproval, WaitingApproval } from "@rakazo/contracts";
 import { previewLine, truncatePlainText } from "@rakazo/core";
 import { leftOutReason, leftOutReasons } from "@rakazo/i18n/approval-action";
 import { wordAsk } from "@rakazo/i18n/approval-card";
-import { useFocusEffect } from "expo-router";
-import { useCallback } from "react";
-import { Alert, BackHandler, Keyboard } from "react-native";
+import { usePreventRemove } from "expo-router";
+import { Alert, Keyboard } from "react-native";
 import { formatApprovalAnswer } from "../../components/cards/SettledApprovalRow";
 import { errorText } from "../api/user-error";
 import { askActionLabel } from "../cards/ask-action-label";
@@ -94,16 +93,11 @@ export function useApprovalSelection(cards: WaitingApproval[]) {
     onFailed: (error) => Alert.alert(t`Could not submit answer`, errorText(error)),
   });
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!picking || pending) return;
-      const back = BackHandler.addEventListener("hardwareBackPress", () => {
-        cancel();
-        return true;
-      });
-      return () => back.remove();
-    }, [picking, pending]),
-  );
+  // The back key, a swipe and the header's arrow end the picking; the next one leaves the screen.
+  usePreventRemove(picking && !pending, ({ data, repeat }) => {
+    cancel();
+    if (!["GO_BACK", "POP"].includes(data.action.type)) repeat();
+  });
 
   function answer(answer: Answer) {
     const alone = answer === "allow" ? chosen.filter(({ together }) => !together) : [];

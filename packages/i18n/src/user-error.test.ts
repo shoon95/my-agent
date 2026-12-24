@@ -54,6 +54,14 @@ it("recognizes image compatibility errors from old clients and new servers", () 
   expect(errorText(`  ${MODEL_IMAGE_INPUT_ERROR}  `)).toBe(MODEL_IMAGE_INPUT_ERROR);
 });
 
+it("says that a paused space is paused", () => {
+  const error = Object.assign(new Error("rpc threads/subscribe failed (403)"), {
+    status: 403,
+    code: "SPACE_PAUSED",
+  });
+  expect(errorText(error, "Could not send")).toBe("This space is paused.");
+});
+
 it.each([ROUTINE_CHANGED_ERROR, ROUTINE_TRIGGER_REQUIRED])(
   "says that a routine changed when the server answers %j",
   (message) => {

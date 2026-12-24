@@ -18597,6 +18597,10 @@ msgstr "Ta przestrzeń ma własny sejf, więc jej boty nie mogą używać elemen
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "Ta przestrzeń ma własny sejf. Jej boty zapisują i używają elementów tam, a nie tutaj: otwórz ustawienia przestrzeni, a następnie Sejf."
 
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "Ta przestrzeń jest wstrzymana."
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."

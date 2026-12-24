@@ -1,10 +1,23 @@
 import type { Actor } from "@rakazo/contracts";
+import { MessageBlock } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { createDb, createThreadMessage, runAsSystem, runAsTenant, searchTokens } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as z from "zod";
 import { querySpaceSearch } from "./search.js";
 
 const databaseUrl = process.env.DATABASE_URL;
+/** Each field of a JSON schema that has set values, with them. */
+function setValues(node: unknown, field = "", found: Record<string, Set<string>> = {}) {
+  if (typeof node !== "object" || node === null) return found;
+  const { const: one, enum: many, properties, ...rest } = node as Record<string, unknown>;
+  for (const value of [one, many].flat())
+    if (typeof value === "string") found[field] = (found[field] ?? new Set()).add(value);
+  for (const [name, item] of Object.entries(properties ?? {})) setValues(item, name, found);
+  for (const item of Object.values(rest)) setValues(item, field, found);
+  return found;
+}
+
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
 
 describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)", () => {
@@ -52,8 +65,8 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
     ]);
     return message;
   };
-  const addNewerMessages = (after: Date, firstSeq: number, text: string) =>
-    on.prisma.message.createMany({
+  const addNewerMessages = (after: Date, firstSeq: number, text: string, db = on) =>
+    db.prisma.message.createMany({
       data: Array.from({ length: 501 }, (_, index) => ({
         threadId,
         seq: firstSeq + index,
@@ -123,6 +136,64 @@ describePostgres("space search with CONTENT_ENCRYPTION on and off (PostgreSQL)",
           "the capybara roadmap",
         ]);
         expect(await snippets(db.prisma, "plan")).toEqual([]);
+      }
+    }));
+
+  it("does not take the parts of a stored message for its words", () =>
+    system(async () => {
+      for (const db of [off, on]) {
+        const { id, seq, createdAt } = await createThreadMessage(db.prisma, {
+          threadId,
+          role: "bot",
+          botId,
+          blocks: [
+            { kind: "ask", askId: "status-1", status: "answered", text: "Send the walrus text?" },
+          ],
+        } as never);
+        // More newer messages than one search reads. Encrypted ones are all indexed under "text".
+        if (db === off) await addNewerMessages(createdAt, seq + 1, "narwhal", off);
+        else await say(db.prisma, "narwhal");
+        expect(await messageIds(db.prisma, "text")).toEqual([id]);
+        for (const part of ["kind", "ask", "answered", "status"])
+          expect(await messageIds(db.prisma, part)).toEqual([]);
+        await db.prisma.message.deleteMany({ where: { threadId } });
+      }
+    }));
+
+  it("does not find a message by any value that its format sets", () =>
+    system(async () => {
+      // Every set value of every field a message can have, but its words are only "walrus".
+      const parts = Object.entries(setValues(z.toJSONSchema(MessageBlock, { io: "input" })));
+      const blocks = parts.flatMap(([field, values]) =>
+        [...values].map((value) => ({ kind: "text", text: "walrus", part: { [field]: value } })),
+      );
+      expect(blocks.length).toBeGreaterThan(60);
+      for (const db of [off, on]) {
+        const message = { threadId, role: "bot", botId, blocks };
+        const { id } = await createThreadMessage(db.prisma, message as never);
+        for (const value of new Set(parts.flatMap(([, values]) => [...values])))
+          expect(await messageIds(db.prisma, value), value).toEqual([]);
+        expect(await messageIds(db.prisma, "walrus")).toEqual([id]);
+        await db.prisma.message.deleteMany({ where: { threadId } });
+      }
+    }));
+
+  it("finds words in a field that only sometimes holds a set value", () =>
+    system(async () => {
+      for (const db of [off, on]) {
+        const { id } = await createThreadMessage(db.prisma, {
+          threadId,
+          role: "bot",
+          botId,
+          blocks: [
+            { kind: "text", text: "-", status: "walrus parcel", type: ["narwhal"] },
+            { kind: "channel_message", text: "-", transport: "SMS" },
+            { kind: "phone_call", goal: "-", outcome: "cancelled" },
+          ],
+        } as never);
+        for (const word of ["parcel", "narwhal", "sms", "cancelled"])
+          expect(await messageIds(db.prisma, word), word).toEqual([id]);
+        await db.prisma.message.deleteMany({ where: { threadId } });
       }
     }));
 

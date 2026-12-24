@@ -18597,6 +18597,10 @@ msgstr "למרחב הזה יש כספת משלו, ולכן הבוטים שלו �
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "למרחב הזה יש כספת משלו. הבוטים שלו שומרים ומשתמשים בפריטים שם, לא כאן: יש לפתוח את הגדרות המרחב ואז את כספת."
 
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "המרחב הזה מושהה."
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."

@@ -18598,6 +18598,10 @@ msgstr "此空間使用自己的保管庫，因此其機器人無法使用帳號
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "此空間有自己的保管庫。其中的機器人會在那裡儲存和使用項目，而不是這裡：請開啟該空間的設定，然後進入保管庫。"
 
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "此空間已暫停。"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."

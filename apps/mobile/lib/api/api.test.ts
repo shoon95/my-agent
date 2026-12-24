@@ -38,6 +38,7 @@ import { loadApiBase, selectSpace } from "./api-server.js";
 import type { MobileModelCredential } from "./mobile-types.js";
 import { saveServerHeaders } from "./server-headers";
 import { restoreSessionToken, saveSessionToken } from "./session.js";
+import { errorText } from "./user-error";
 
 vi.mock("../notifications/live-notifications.js", () => ({
   resumeLiveNotifications: vi.fn(async () => undefined),
@@ -437,23 +438,22 @@ describe("mobile API requests", () => {
   });
 
   it.each([
-    ["an empty", new Response(null, { status: 404 })],
+    ["an empty", "Something went wrong. Try again.", new Response(null, { status: 404 })],
     [
       "an HTML",
+      "Could not reach the server",
       new Response("<html>Bad Gateway</html>", {
         status: 502,
         headers: { "content-type": "text/html" },
       }),
     ],
-  ])("reports a failure with %s body without a parser error", async (_body, response) => {
+  ])("reports a failure with %s body without a parser error", async (_body, shown, response) => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => response),
     );
 
-    await expect(rpc("bots/create", { name: "Ada" })).rejects.toThrow(
-      new Error("Something went wrong. Try again."),
-    );
+    await expect(rpc("bots/create", { name: "Ada" })).rejects.toThrow(new Error(shown));
   });
 
   it("sends model headers unchanged and reads names-only credential DTOs", async () => {
@@ -1146,6 +1146,20 @@ describe("mobile API requests", () => {
       expect(store.get("rakazo.session_token")).toBe("session-token");
     } finally {
       unsubscribe();
+    }
+  });
+
+  it("tells a 503 with a reason from one without", async () => {
+    mockSecureStore(new Map([["rakazo.session_token", "session-token"]]));
+    await loadApiBase();
+    const reason = "The bot couldn’t answer this question. Try again.";
+    for (const [message, shown] of [
+      [reason, reason],
+      ["Service Unavailable", "Could not reach the server"],
+    ] as const) {
+      const respond = async () => rpcErrorResponse(503, "SERVICE_UNAVAILABLE", message);
+      vi.stubGlobal("fetch", vi.fn(respond));
+      expect(errorText(await rpc("bots/list").catch((error: unknown) => error))).toBe(shown);
     }
   });
 

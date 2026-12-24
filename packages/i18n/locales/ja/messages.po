@@ -18597,6 +18597,10 @@ msgstr "このスペースには独自の保管庫があるため、そのボッ
 msgid "This Space keeps its own vault. Its bots save and use items there, not here: open the Space's settings, then Vault."
 msgstr "このスペースには専用の保管庫があります。ボットはここではなくそちらに項目を保存・使用します。スペースの設定を開き、「保管庫」を選んでください。"
 
+#: packages/i18n/src/user-error.ts
+msgid "This space is paused."
+msgstr "このスペースは一時停止中です。"
+
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
 msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."

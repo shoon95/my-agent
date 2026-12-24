@@ -29,6 +29,7 @@ async function coreAccount(headers: Record<string, string>, port: number) {
       signal: AbortSignal.timeout(5000),
     },
   );
+  if (r.status === 401 || r.status === 403) return null;
   if (!r.ok) throw Error("Account check failed");
   return (await r.json()) as {
     user?: { id?: string; email?: string };
@@ -36,6 +37,7 @@ async function coreAccount(headers: Record<string, string>, port: number) {
   } | null;
 }
 
+/** The account allowed here, false when there is none, or null when core cannot say. */
 async function verifiedAccount(
   headers: Record<string, string>,
   ownerPath: string,
@@ -43,21 +45,24 @@ async function verifiedAccount(
   port: number,
 ) {
   if (!headers.cookie && !headers.authorization) return false;
+  let owner: string;
   try {
-    const owner = readFileSync(ownerPath, "utf8").trim();
-    if (!owner || owner !== workspaceOwner) return false;
-    const data = await coreAccount(headers, port);
-    return (
-      data?.user?.id &&
-      data.session?.userId === data.user.id && {
-        primary: data.user.id === owner,
-        owner: data.user.id,
-        session: data.session.id ?? "",
-        before: data.user.email ?? "",
-      }
-    );
+    owner = readFileSync(ownerPath, "utf8").trim();
   } catch {
     return false;
+  }
+  if (!owner || owner !== workspaceOwner) return false;
+  try {
+    const data = await coreAccount(headers, port);
+    if (!data?.user?.id || data.session?.userId !== data.user.id) return false;
+    return {
+      primary: data.user.id === owner,
+      owner: data.user.id,
+      session: data.session.id ?? "",
+      before: data.user.email ?? "",
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -174,6 +179,13 @@ export function bindRakazo(
           return;
         }
         return settings(req, res, actor, "mac-launch");
+      }
+      // 본체가 잠시 답하지 않는 것은 거절이 아니다. 403이면 폰이 알림 연결을 그만둔다.
+      if (actor === null) {
+        res
+          .writeHead(503, { "Content-Type": "text/plain;charset=utf-8" })
+          .end("본체가 답하지 않아요. 잠시 뒤 다시 시도해 주세요.");
+        return;
       }
       if (
         (req.headers.origin && req.headers.origin !== origin) ||
