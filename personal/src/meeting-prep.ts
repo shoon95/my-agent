@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { prepLead, type Upcoming } from "./activity";
-import { countTalk, frequency, quietEnd, today } from "./frequency";
+import { countTalk, mayTell, today } from "./frequency";
 import { section, short } from "./morning";
 import { setting, storeSetting } from "./settings";
 import type { Mailbox } from "./sources";
@@ -46,7 +46,13 @@ const has = (text: string, word: string) =>
 
 /** label은 메일이면 보낸 주소, 회의록이면 없다. */
 type Source = { name: string; text: string; at: number; label?: string };
-type Event = { id: string; at: number; title: string; memo: string };
+export type Event = {
+  id: string;
+  at: number;
+  end: number | null;
+  title: string;
+  memo: string;
+};
 
 /**
  * 약속과 글이 겹치는 정도. 0이면 관련이 없다. 흔하지 않은 낱말이 둘 이상 같아야 하고, 그런 낱말이 하나뿐인
@@ -73,8 +79,15 @@ export function relation(
   return Number(!label && all.length > 1 && all.join() === tokens(name).join());
 }
 
+/** 폰에 보내는 번호라 UUID 모양이다. 시각을 옮기면 새 번호가 되어 새 시각에 한 번 더 알린다. */
+export function eventId({ id, at }: Upcoming) {
+  const hash = createHash("sha256").update(`${id}/${at}`).digest("hex");
+  const parts = hash.match(/^(.{8})(.{4})(.{4})(.{4})(.{12})/)!.slice(1);
+  return parts.join("-");
+}
 /** 알릴 수 있는 일정으로 읽는다. 풀지 못했거나, 이름이 없거나, 취소했거나, 끝냈다고 적은 것은 뺀다. */
-function read({ id, at, titleFields, values }: Upcoming): Event[] {
+export function readEvent(event: Upcoming): Event[] {
+  const { at, end, titleFields, values } = event;
   const fields = JSON.parse(values ?? "{}");
   const title = titleFields
     .map((field) => fields[field])
@@ -82,21 +95,12 @@ function read({ id, at, titleFields, values }: Upcoming): Event[] {
   if (!title) return [];
   if (["cancelled", "done"].includes(fields.status)) return [];
   const memo = typeof fields.notes === "string" ? fields.notes : "";
-  // 폰에 보내는 번호라 UUID 모양이다. 시각을 옮기면 새 번호가 되어 새 시각에 한 번 더 알린다.
-  const hash = createHash("sha256").update(`${id}/${at}`).digest("hex");
-  const parts = hash.match(/^(.{8})(.{4})(.{4})(.{4})(.{12})/)!.slice(1);
-  return [{ id: parts.join("-"), at, title, memo }];
+  return [{ id: eventId(event), at, end, title, memo }];
 }
 
-/** 지금 알려도 되는, 곧 시작하고 아직 알리지 않은 약속. 하루에 고른 "먼저 말 걸기" 횟수까지다. */
+/** 지금 알려도 되는, 곧 시작하고 아직 알리지 않은 약속. */
 function due(db: Store, events: Event[], now: number) {
-  if (setting(db, "proactive") === "off" || quietEnd(db, new Date(now)))
-    return [];
-  const { n } = db.one(
-    "SELECT count(*) n FROM briefings WHERE kind='meeting' AND at>=?",
-    today(db, now).at(0),
-  );
-  if (n >= frequency(db).perDay) return [];
+  if (!mayTell(db, "meeting", now)) return [];
   return events.filter(
     ({ id, at }) =>
       at > now &&
@@ -177,7 +181,7 @@ export function prepareMeetings(
   upcoming: Upcoming[] = [],
   now = Date.now(),
 ) {
-  const waiting = due(db, upcoming.flatMap(read), now);
+  const waiting = due(db, upcoming.flatMap(readEvent), now);
   const checked = connected
     ? Math.max(last, Number(setting(db, "prepMail")))
     : now;
