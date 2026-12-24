@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { registerSessionDiskCache } from "../../api/session";
 import { errorText } from "../../api/user-error";
 import type { ComposerDraftScope } from "../../composer/composer-draft";
+import { documentScanSupported, scannerName } from "../../composer/document-scan";
 import {
   isIncomingShareCurrent,
   releaseIncomingShareFiles,
@@ -15,16 +16,20 @@ import {
 } from "../../composer/incoming-share";
 import type { PickedAttachment } from "../../composer/pick-attachments";
 import {
+  deleteScan,
   pickDocuments,
   pickFromLibrary,
   readDroppedFiles,
   readSharedFiles,
+  scanDocument,
   takePhoto,
 } from "../../composer/pick-attachments";
 import { attachmentCountSkipReason } from "../../composer/pick-attachments-filter";
 import { useFileDrop } from "../../composer/use-file-drop";
+import { isAppVisible } from "../../platform/app-foreground";
 import { reportMobileError } from "../../platform/monitoring";
 import { useSharedDraft } from "./shared-draft";
+import { sendsPickedFile, subscribeUnsentSends } from "./thread-feedback";
 
 export type PendingAttachment = PickedAttachment & { threadKey: string };
 
@@ -36,22 +41,37 @@ function retainedScopeKey(scope: ComposerDraftScope): string {
  * not lose them. The files are the app's own copies, so only their paths are held here. */
 const retainedDraftAttachments = new Map<string, PendingAttachment[]>();
 
-/** The iOS share copy an imported attachment came from, released only when that attachment is
- * sent or removed. Until then an unsent share is never without its file. */
-const retainedShareCopies = new Map<string, string>();
+type RetainedCopy = {
+  uri: string;
+  release: (uri: string) => void;
+  /** Unset until the first render with the attachment has reached a draft. */
+  drafted?: boolean;
+};
+
+/** The iOS share copy an imported attachment came from, or the file of a scan, released only when
+ * that attachment is sent or removed. Until then an unsent one is never without its file. */
+const retainedCopies = new Map<string, RetainedCopy>();
 
 function releaseShareCopy(uri: string) {
   releaseIncomingShareFiles([{ uri, name: "", mimeType: null }]);
 }
 
+/** Releases the copies that no draft holds and no waiting message reads. */
+function releaseUnusedCopies() {
+  for (const [id, { uri, release, drafted }] of retainedCopies) {
+    if (drafted !== false || sendsPickedFile(id, uri)) continue;
+    retainedCopies.delete(id);
+    release(uri);
+  }
+}
+subscribeUnsentSends(releaseUnusedCopies);
+
 /** Every session change (sign-in, sign-out, server switch) deletes retained drafts and their
- * share copies, so another account inherits none of them. */
+ * copies, so another account inherits none of them. */
 function clearRetainedAttachments() {
   retainedDraftAttachments.clear();
-  for (const [id, uri] of retainedShareCopies) {
-    retainedShareCopies.delete(id);
-    releaseShareCopy(uri);
-  }
+  for (const copy of retainedCopies.values()) copy.drafted = false;
+  releaseUnusedCopies();
 }
 registerSessionDiskCache(clearRetainedAttachments);
 
@@ -74,12 +94,15 @@ export function useThreadAttachments({
   botId,
   groupId,
   readOnly,
+  focused,
   uploadConfig,
   draftScope,
 }: {
   botId?: string;
   groupId?: string;
   readOnly: boolean;
+  /** Whether the chat is the screen in front. */
+  focused: boolean;
   uploadConfig?: { maxUploadSizeBytes?: number; maxAttachmentsPerMessage?: number };
   /** The chat's draft key; unsent attachments stay under it between visits to the chat. */
   draftScope?: ComposerDraftScope;
@@ -94,7 +117,18 @@ export function useThreadAttachments({
   const attachmentKeyRef = useRef(attachmentKey);
   useLayoutEffect(() => {
     attachmentKeyRef.current = attachmentKey;
+    return () => {
+      attachmentKeyRef.current = undefined;
+    };
   }, [attachmentKey]);
+  // One stay in front on one chat. Leaving ends it, and coming back starts another.
+  const stay = useRef<{ scanning: boolean } | null>(null);
+  useLayoutEffect(() => {
+    stay.current = focused ? { scanning: false } : null;
+    return () => {
+      stay.current = null;
+    };
+  }, [attachmentKey, focused]);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>(() =>
     draftScope ? (retainedDraftAttachments.get(retainedScopeKey(draftScope)) ?? []) : [],
   );
@@ -126,20 +160,23 @@ export function useThreadAttachments({
       if (pendingAttachments.length) retainedDraftAttachments.set(key, pendingAttachments);
       else retainedDraftAttachments.delete(key);
     }
-    // A share copy goes only once its attachment does: sent, removed, or dropped for another chat.
+    // A copy goes only once its attachment does: sent, removed, or dropped for another chat.
     const unsent = new Set(pendingAttachments.map((item) => item.id));
     for (const list of retainedDraftAttachments.values())
       for (const item of list) unsent.add(item.id);
-    for (const [id, uri] of retainedShareCopies) {
-      if (unsent.has(id)) continue;
-      retainedShareCopies.delete(id);
-      releaseShareCopy(uri);
+    for (const [id, copy] of retainedCopies) {
+      if (unsent.has(id)) copy.drafted = true;
+      else if (copy.drafted) copy.drafted = false;
     }
+    releaseUnusedCopies();
   }, [pendingAttachments, draftScope]);
 
   const attachActions: MenuAction[] = [
     { id: "library", title: t`Photo library`, image: "photo.on.rectangle" },
     { id: "camera", title: t`Camera`, image: "camera" },
+    ...(documentScanSupported
+      ? [{ id: "scan", title: scannerName(), image: "doc.viewfinder" as const }]
+      : []),
     { id: "file", title: t`File`, image: "doc" },
   ];
 
@@ -147,7 +184,20 @@ export function useThreadAttachments({
     if (importingShare.current) return;
     if (source === "library") void addAttachments(pickFromLibrary);
     else if (source === "camera") void addAttachments(takePhoto);
+    else if (source === "scan") void scanPaper();
     else if (source === "file") void addAttachments(pickDocuments);
+  }
+
+  async function scanPaper() {
+    const asked = stay.current;
+    if (!asked || asked.scanning) return;
+    asked.scanning = true;
+    const first = {
+      onDownload: setAttachmentNotice,
+      stillWanted: () => stay.current === asked && isAppVisible(),
+    };
+    await addAttachments((...limits) => scanDocument(...limits, first), deleteScan);
+    asked.scanning = false;
   }
 
   async function addAttachments(
@@ -159,6 +209,8 @@ export function useThreadAttachments({
       attachments: PickedAttachment[];
       skipped: Array<{ name: string; reason: string }>;
     }>,
+    /** Deletes a picked file that is ours, once its attachment is gone. */
+    release?: (uri: string) => void,
   ) {
     const targetKey = attachmentKey;
     if (!targetKey) return;
@@ -171,10 +223,14 @@ export function useThreadAttachments({
       );
     } catch (error) {
       // A picker that fails to open reports it instead of rejecting unhandled.
+      if (attachmentKeyRef.current !== targetKey) return;
       setAttachmentNotice(errorText(error, t`Could not attach files`));
       return;
     }
-    if (attachmentKeyRef.current !== targetKey) return;
+    if (attachmentKeyRef.current !== targetKey) {
+      if (release) for (const { uri } of result.attachments) release(uri);
+      return;
+    }
     // Two drops can overlap, so the room left is settled against the draft as it
     // is now, not as it was when this read began.
     const room = Math.max(
@@ -190,6 +246,10 @@ export function useThreadAttachments({
       // before that render sees the room this one has already taken.
       pendingAttachmentsRef.current = [...pendingAttachmentsRef.current, ...accepted];
       setPendingAttachments((current) => [...current, ...accepted]);
+    }
+    if (release) {
+      for (const { id, uri } of accepted) retainedCopies.set(id, { uri, release });
+      for (const { uri } of result.attachments.slice(room)) release(uri);
     }
     const skipped = [
       ...result.skipped,
@@ -334,11 +394,11 @@ export function useIncomingShareImport({
         const sources = result.sources.slice(0, accepted.length);
         sources.forEach((uri, index) => {
           const id = accepted[index]?.id;
-          if (id) retainedShareCopies.set(id, uri);
+          if (id) retainedCopies.set(id, { uri, release: releaseShareCopy });
         });
         // A copy an unsent attachment still owns stays, even when this share left its file out:
         // the share extension reuses a file's name for its copy.
-        const owned = new Set(retainedShareCopies.values());
+        const owned = new Set([...retainedCopies.values()].map(({ uri }) => uri));
         releaseIncomingShareFiles(share.files.filter((file) => !owned.has(file.uri)));
       } finally {
         importingShare.current = false;

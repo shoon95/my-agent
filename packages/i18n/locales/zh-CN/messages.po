@@ -8187,6 +8187,10 @@ msgstr "文档"
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "文档已更改。请重新打开以编辑最新版本。"
 
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "文档扫描"
+
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
 msgstr "正在查阅资料"
@@ -15728,6 +15732,10 @@ msgstr "回答是或否，或一句话说明。"
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Bot 会说明自己是代你致电的 AI 助手。通话会转写为文字。"
+
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "扫描件 {when}"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."

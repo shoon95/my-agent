@@ -276,7 +276,7 @@ const screens = new Map<string, number>();
 const removed = new Set<SendAttempt>();
 export const OUTBOX_MAX_ENTRIES = 20;
 
-function subscribe(watcher: () => void) {
+export function subscribeUnsentSends(watcher: () => void) {
   watchers.add(watcher);
   return () => {
     watchers.delete(watcher);
@@ -287,6 +287,15 @@ function getUnsentSends() {
 }
 function waiting() {
   return unsentSends.filter((a) => a.acceptedSeq === undefined);
+}
+/**
+ * Whether an unsent message may still read an attachment's picked file: until the queue's own copy
+ * replaces it, and until a delivery that began before that ends.
+ */
+export function sendsPickedFile(id: string, uri: string) {
+  return waiting().some(({ state, payload }) =>
+    payload.attachments.some((item) => item.id === id && (item.uri === uri || state === "pending")),
+  );
 }
 /** A clear that failed: discarded messages may still be on disk, so nothing is saved next to them. */
 let clearPending = false;
@@ -595,7 +604,7 @@ export function useThreadFeedback(
   echoed?: ReadonlySet<number>,
 ) {
   const [errorState, setErrorState] = useState<{ text: string; fetch: boolean } | null>(null);
-  const allSends = useSyncExternalStore(subscribe, getUnsentSends, getUnsentSends);
+  const allSends = useSyncExternalStore(subscribeUnsentSends, getUnsentSends, getUnsentSends);
   const activeThread = useRef(threadKey);
   activeThread.current = threadKey;
   useEffect(() => setErrorState(null), [threadKey]);

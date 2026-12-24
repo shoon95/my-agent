@@ -8187,6 +8187,10 @@ msgstr "Dokumentacja"
 msgid "Document changed. Reopen to edit the latest version."
 msgstr "Dokument się zmienił. Otwórz go ponownie, aby edytować najnowszą wersję."
 
+#: apps/mobile/lib/composer/document-scan.ts
+msgid "Document scanner"
+msgstr "Skaner dokumentów"
+
 #: apps/web/src/pages/shell/point-ask/point-working.tsx
 msgid "Doing some reading"
 msgstr "Czyta"
@@ -15728,6 +15732,10 @@ msgstr "Powiedz tak lub nie albo odpowiedz zdaniem."
 #: packages/i18n/src/chat/approval-card.ts
 msgid "Says it is an AI assistant calling for you. The call is transcribed."
 msgstr "Bot mówi, że jest asystentem AI dzwoniącym w twoim imieniu. Rozmowa jest transkrybowana."
+
+#: apps/mobile/lib/composer/pick-attachments.ts
+msgid "Scan {when}"
+msgstr "Skan {when}"
 
 #: apps/web/src/pages/settings/MessagingSettingsPanel.tsx
 msgid "Scan or open {app} to send <0>{code}</0> to <1>{address}</1> within 10 minutes."
