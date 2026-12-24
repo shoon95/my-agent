@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { setTimeout as pause } from "node:timers/promises";
 import type { Store } from "./store";
-import { clean, Problem } from "./domain";
+import { clean, Problem, restricted } from "./domain";
 import { remember, invalidateContext } from "./continuity";
 import { endOutage, outageRule, outageTold, reportOutage } from "./notices";
 import { setting, wake } from "./settings";
@@ -42,8 +42,6 @@ type Opened =
   | { text: string; cut: boolean }
   | { image: string }
   | { data: string };
-export const restricted =
-  /(?:인증|일회용|비밀.?번호|결제|승인번호|송금|은행|이체|잔액|출금|입금|체크카드|신용|카드사|금융|증권|대출|보험|비밀번호|보안.?코드|otp|passcode|password|verif(?:y|ication)|one.time|security code|bank|payment|credit card|debit card|transaction|\d{4,8}\s*(?:입니다|번\b)|(?:\d[- ]?){8,})/i;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export function deviceInput(db: Store, b: Record<string, unknown>) {
   if (!["notification", "contact", "calendar", "sms"].includes(String(b.kind)))

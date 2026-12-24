@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { findSensitiveText } from "@rakazo/core";
+import { restricted } from "./domain";
 import { dueDate } from "./due-date";
 import { today } from "./frequency";
-import { restricted } from "./sources";
 import type { Store } from "./store";
 import { type Unanswered, waited } from "./unanswered";
 
