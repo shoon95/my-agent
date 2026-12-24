@@ -7,16 +7,17 @@ export const SHOW_DIRECTIONS = "show_directions";
 
 /**
  * 단추에 보이는 이름이 곧 지도에 넘기는 이름이다. 주소처럼 생긴 값은 받지 않는다. 카드 번호나 비밀번호는
- * 장소일 수 없어 묻지 않고 거절한다. 카드 번호는 띄어쓰기와 안 보이는 글자로 어떻게 나눠도 숫자가 13개
- * 넘게 이어지므로 그런 이름은 모두 받지 않는다.
+ * 장소일 수 없어 묻지 않고 거절한다. 안 보이는 글자가 이름 가운데 있으면 그 검사를 피할 수 있어 받지
+ * 않는다. 앞뒤에 붙은 것과 그림 글자의 모양 표시는 뜻이 없어 뺀다.
  */
 const place = z
   .string()
   .max(100)
-  .transform((value) => flatProductText(value) ?? "")
+  .transform((value) => value.replace(/^[\s\p{Cf}]+|[\s\p{Cf}]+$|[\uFE0E\uFE0F]/gu, ""))
+  .refine((name) => !/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(name))
+  .transform((name) => flatProductText(name) ?? "")
   .refine((name) => /[\p{L}\p{N}]/u.test(name) && !/:\/\/|^www\./i.test(name))
-  .refine((name) => !/(?:\d[\s\p{Cf}-]*){13}/u.test(name))
-  .refine((name) => !findSensitiveText(name.replace(/\p{Cf}/gu, "")).length);
+  .refine((name) => !/(?:\d[\s-]*){13}/.test(name) && !findSensitiveText(name).length);
 
 export const directionsArgs = Directions.extend({
   destination: place.describe(
@@ -29,7 +30,7 @@ export const directionsArgs = Directions.extend({
 });
 
 export const DIRECTIONS_ARGS_ERROR =
-  "Pass destination, and from if the user named one, as a place name or street address of at most 100 characters, never a web address or a secret, and by as transit, driving or walking.";
+  "Pass destination, and from if the user named one, as a place name or street address of at most 100 characters, never a web address, a secret or invisible characters, and by as transit, driving or walking.";
 
 export const directionsTools: ConnectorTool[] = [
   {

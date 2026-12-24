@@ -55,13 +55,13 @@ it("목적지와 가는 방법을 단추로 올린다", async () => {
   ]);
 });
 
-it("이름의 줄바꿈과 방향 글자를 빼고, 단추에 보이는 이름을 그대로 지도에 넘긴다", async () => {
+it("이름의 줄바꿈과 앞뒤의 방향 글자를 빼고, 단추에 보이는 이름을 그대로 지도에 넘긴다", async () => {
   await show({
-    destination: " 강남역\n\u202E2번\t출구 ",
+    destination: " \u200b강남역\n2번\t출구☕\uFE0F ",
     by: "walking",
     from: "\u2067서울역\u2069",
   });
-  const directions = { destination: "강남역 2번 출구", by: "walking", from: "서울역" };
+  const directions = { destination: "강남역 2번 출구☕", by: "walking", from: "서울역" };
   expect(shown).toMatchObject([{ directions }]);
   const { text } = shown[0] as { text: string };
   expect(text).toContain(`destination=${encodeURIComponent(directions.destination)}&`);
@@ -87,6 +87,11 @@ it("이름이 아닌 값, 봇이 쓴 주소, 비밀값은 단추로 만들지 �
     { destination: "4111 1111 1111 1111\u200b5678", by: "transit" },
     { destination: "2026\u200b4111 1111 1111 1111", by: "transit" },
     { destination: "4111 1111\u200b1111 1111", by: "transit" },
+    { destination: "Station\u200bpw: abc123!", by: "transit" },
+    { destination: "Office\u202ePass\u200dword: hunter2!x", by: "transit" },
+    { destination: "Pass\u034fword: hunter2!x", by: "transit" },
+    { destination: "Pass\uFE0Fword: hunter2!x", by: "transit" },
+    { destination: "A\u206011-22-123456-22", by: "transit" },
     { destination: "역 4 1 1 1-1111\u2060 11111111 5", by: "transit" },
     { destination: "비밀번호: hunter2!x", by: "transit" },
     { destination: "강남역 api_key: abcd1234efgh5678ijkl", by: "transit" },
