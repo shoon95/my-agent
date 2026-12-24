@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">De stille uren zijn voorbij</string>
   <string name="rakazo_quiet_chats">Chats met nieuws: %1$d</string>
+
+  <string name="rakazo_hidden_message">Nieuw bericht</string>
+  <string name="rakazo_hidden_open">Open de app om het te bekijken.</string>
 </resources>

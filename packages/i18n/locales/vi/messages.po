@@ -13123,8 +13123,8 @@ msgid "Opening recording…"
 msgstr "Đang mở bản ghi âm…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Mở bằng vân tay, khuôn mặt hoặc khoá màn hình của bạn, đồng thời ẩn ứng dụng trong danh sách ứng dụng gần đây. Chỉ áp dụng cho điện thoại này. Thông báo vẫn hiển thị nội dung tin nhắn."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Mở bằng vân tay, khuôn mặt hoặc khoá màn hình của bạn, đồng thời ẩn ứng dụng trong danh sách ứng dụng gần đây. Chỉ áp dụng cho điện thoại này."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16630,6 +16630,10 @@ msgstr "Hiện trợ lý"
 msgid "Show chats"
 msgstr "Hiện hội thoại"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Hiện nội dung trong thông báo"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Hiện trên thanh menu"
@@ -20042,6 +20046,10 @@ msgstr "Khi bật, âm thanh sẽ ở lại trên máy Mac này. Nhà cung cấp
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Khi nó xong việc hoặc cần bạn nhập thêm"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Khi tắt, tên và tin nhắn sẽ được ẩn. Cuộc gọi đến vẫn hiện người đang gọi."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

@@ -13123,8 +13123,8 @@ msgid "Opening recording…"
 msgstr "Kayıt açılıyor…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Parmak izin, yüzün veya ekran kilidinle açılır ve son uygulamalarda uygulamayı gizler. Yalnızca bu telefon için geçerlidir. Bildirimler mesaj metnini göstermeye devam eder."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Parmak izin, yüzün veya ekran kilidinle açılır ve son uygulamalarda uygulamayı gizler. Yalnızca bu telefon için geçerlidir."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16630,6 +16630,10 @@ msgstr "Botları göster"
 msgid "Show chats"
 msgstr "Sohbetleri göster"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Bildirimlerde içeriği göster"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Menü çubuğunda göster"
@@ -20042,6 +20046,10 @@ msgstr "Etkinleştirildiğinde ses bu Mac'te kalır. Ses sağlayıcın metni ve 
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Tamamladığında veya yanıt gerektiğinde"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Kapattığında adlar ve mesajlar gizli kalır. Gelen aramalarda kimin aradığı görünmeye devam eder."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

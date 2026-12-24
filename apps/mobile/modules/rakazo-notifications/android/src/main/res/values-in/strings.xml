@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">Jam tenang sudah berakhir</string>
   <string name="rakazo_quiet_chats">Obrolan dengan kabar baru: %1$d</string>
+
+  <string name="rakazo_hidden_message">Pesan baru</string>
+  <string name="rakazo_hidden_open">Buka aplikasi untuk melihatnya.</string>
 </resources>

@@ -13123,8 +13123,8 @@ msgid "Opening recording…"
 msgstr "Otwieranie nagrania…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "Otwiera się za pomocą odcisku palca, twarzy lub blokady ekranu i ukrywa aplikację na liście ostatnich aplikacji. Dotyczy tylko tego telefonu. Powiadomienia nadal pokazują treść wiadomości."
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "Otwiera się za pomocą odcisku palca, twarzy lub blokady ekranu i ukrywa aplikację na liście ostatnich aplikacji. Dotyczy tylko tego telefonu."
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16630,6 +16630,10 @@ msgstr "Pokaż boty"
 msgid "Show chats"
 msgstr "Pokaż czaty"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "Pokazuj treść w powiadomieniach"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "Pokaż na pasku menu"
@@ -20042,6 +20046,10 @@ msgstr "Gdy ta opcja jest włączona, dźwięk pozostaje na tym komputerze Mac. 
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "Gdy skończy lub potrzebuje danych"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "Po wyłączeniu nazwy i wiadomości są ukryte. Połączenia przychodzące nadal pokazują, kto dzwoni."
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

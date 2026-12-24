@@ -13117,8 +13117,8 @@ msgid "Opening recording…"
 msgstr "กำลังเปิดการบันทึก…"
 
 #: apps/mobile/components/settings/app-lock-settings.tsx
-msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only. Notifications still show message text."
-msgstr "เปิดด้วยลายนิ้วมือ ใบหน้า หรือการล็อกหน้าจอของคุณ และซ่อนแอปในรายการแอปล่าสุด มีผลเฉพาะกับโทรศัพท์เครื่องนี้ การแจ้งเตือนยังคงแสดงเนื้อหาข้อความ"
+msgid "Opens with your fingerprint, face or screen lock, and hides the app in recent apps. Applies to this phone only."
+msgstr "เปิดด้วยลายนิ้วมือ ใบหน้า หรือการล็อกหน้าจอของคุณ และซ่อนแอปในรายการแอปล่าสุด มีผลเฉพาะกับโทรศัพท์เครื่องนี้"
 
 #: apps/web/src/components/pages/DownloadPdfButton.tsx
 msgid "Opens your browser's print dialog. Choose Save as PDF as the destination."
@@ -16624,6 +16624,10 @@ msgstr "แสดงบอท"
 msgid "Show chats"
 msgstr "แสดงแชท"
 
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "Show content in notifications"
+msgstr "แสดงเนื้อหาในการแจ้งเตือน"
+
 #: apps/web/src/pages/settings/PointAskSettings.tsx
 msgid "Show in the menu bar"
 msgstr "แสดงในแถบเมนู"
@@ -20036,6 +20040,10 @@ msgstr "เมื่อเปิดใช้ เสียงจะอยู่�
 #: apps/mobile/app/bot-settings.tsx
 msgid "When it finishes or needs input"
 msgstr "เมื่อทำเสร็จหรือต้องการข้อมูลเพิ่มเติม"
+
+#: apps/mobile/components/settings/app-lock-settings.tsx
+msgid "When off, names and messages stay hidden. Incoming calls still show who is calling."
+msgstr "เมื่อปิด ชื่อและข้อความจะถูกซ่อน สายเรียกเข้ายังคงแสดงว่าใครโทรมา"
 
 #: apps/mobile/lib/routines/routine.ts
 #: apps/web/src/pages/routines/routine-editor/add-trigger-menu.tsx

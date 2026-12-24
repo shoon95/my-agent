@@ -26,6 +26,8 @@ const keys = [
   "rakazo_attention_input",
   "rakazo_quiet_over",
   "rakazo_quiet_chats",
+  "rakazo_hidden_message",
+  "rakazo_hidden_open",
 ];
 
 const resourceDirectories = {

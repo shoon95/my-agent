@@ -19,4 +19,7 @@
 
   <string name="rakazo_quiet_over">השעות השקטות הסתיימו</string>
   <string name="rakazo_quiet_chats">צ׳אטים עם חדשות: %1$d</string>
+
+  <string name="rakazo_hidden_message">הודעה חדשה</string>
+  <string name="rakazo_hidden_open">יש לפתוח את האפליקציה כדי לראות.</string>
 </resources>
