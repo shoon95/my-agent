@@ -28,6 +28,11 @@ const personalFolder = fileURLToPath(new URL("../../../../../personal", import.m
 const apiFolder = fileURLToPath(new URL("../../../../../apps/api", import.meta.url));
 
 type Calendar = (from: number, to: number) => Promise<{ title: string; at: number }[]>;
+type Core = {
+  messages: { text: string }[];
+  runs: { title: string | null }[];
+  memory: { content: string }[];
+} | null;
 type Bot = "chief" | "helper" | "team";
 type Kind = "own" | "group" | "channel" | "routine" | "stranger";
 
@@ -43,7 +48,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   let dir: string;
   let server: Server;
   let asked: number;
-  let readCore: (root: string, account: string, run?: string) => Promise<object | null>;
+  let readCore: (root: string, code: string, account: string, run?: string) => Promise<Core>;
   let readCalendar: (root: string, code: string, account: string) => Calendar;
   let me: string;
   let other: string;
@@ -189,7 +194,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
       ctx: { state: {} },
     };
     await personalContext({ deps, run, runId: run.id, secrets: [] } as never, turn as never);
-    const answer = await readCore(path.join(dir, "personal"), me, run.id);
+    const answer = await readCore(path.join(dir, "personal"), personalFolder, me, run.id);
     return `${asked ? "asks" : "-"} ${answer ? "answers" : "-"}`;
   }
 
@@ -381,7 +386,7 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
   });
 
   it("reads the person's quiet hours, also once others are in their Space", async () => {
-    const read = () => readCore(path.join(dir, "personal"), me);
+    const read = () => readCore(path.join(dir, "personal"), personalFolder, me);
     const hours = { quietHoursStart: 1380, quietHoursEnd: 420, timezone: "Asia/Seoul" };
     await system.user.update({ where: { id: me }, data: hours });
     const quiet = { start: 1380, end: 420, timezone: "Asia/Seoul" };
@@ -392,6 +397,92 @@ describePostgres("whose turn reads the private notes (PostgreSQL)", () => {
     const off = { quietHoursStart: null, quietHoursEnd: null };
     await system.user.update({ where: { id: me }, data: off });
     await expect(read()).resolves.toEqual({ quiet: null, timezone });
+  });
+
+  it("reads what the core stored encrypted, beside older plain text, and no more than that", async () => {
+    const read = async () => {
+      const core = await readCore(path.join(dir, "personal"), personalFolder, me);
+      return {
+        texts: new Set(core!.messages.map(({ text }) => text)),
+        titles: new Set(core!.runs.map(({ title }) => title)),
+        memory: new Set(core!.memory.map(({ content }) => content)),
+      };
+    };
+    const [plain, sealed] = [false, true].map((encryptContent) =>
+      createDb(url!, { encryptContent }),
+    );
+    const at = { spaceId: own, userId: me };
+    const chief = { ...at, botId: bots.chief };
+    const chat = await system.thread.findUniqueOrThrow({ where: { botId: bots.chief } });
+    await system.memoryDocument.deleteMany({ where: { userId: me } });
+    let seq = 0;
+    const store = async (core: typeof db, text: string, author = me, threadId = chat.id) => {
+      const client = asSystem(core.prisma);
+      const blocks = [
+        { kind: "text", text },
+        { kind: "text", text, shared: true },
+      ];
+      const from = { threadId, seq: ++seq, role: "user", authorUserId: author };
+      const message = await client.message.create({ data: { ...from, blocks } });
+      const link = { ...chief, threadId, status: "failed" };
+      const task = await client.task.create({ data: { ...link, prompt: `${text} 일` } });
+      await client.run.create({ data: { ...link, taskId: task.id, trigger: "user" } });
+      return message.id;
+    };
+    const remember = (core: typeof db, content: string, userId = me, place = {}) =>
+      asSystem(core.prisma).memoryDocument.create({
+        data: { ...chief, userId, scope: "user", path: randomUUID(), content, ...place },
+      });
+    await store(plain!, "옛 글");
+    await remember(plain!, "옛 기억");
+    const id = await store(sealed!, "새 글");
+    const first = await remember(sealed!, "새 기억");
+    const stored = await system.$queryRaw`SELECT prompt FROM tasks WHERE "threadId" = ${chat.id}`;
+    expect(stored).toContainEqual({ prompt: expect.stringMatching(/^rkz1:/) });
+    const all = {
+      texts: new Set(["새 글", "공유한 글: 새 글", "옛 글", "공유한 글: 옛 글"]),
+      titles: new Set(["새 글 일", "옛 글 일"]),
+      memory: new Set(["새 기억", "옛 기억"]),
+    };
+    await expect(read()).resolves.toEqual(all);
+    // What the person may not have read for them stays out, sealed or not.
+    const side = { ...at, memberUserId: me, sideChatOfMessageId: id };
+    const { id: sideChat } = await system.thread.create({ data: side });
+    for (const core of [plain!, sealed!]) {
+      await store(core, "남의 글", other);
+      await store(core, "곁가지", me, sideChat);
+      await remember(core, "남의 기억", other);
+    }
+    const { texts, memory } = await read();
+    expect({ texts, memory }).toEqual({ texts: all.texts, memory: all.memory });
+    // An edited message replaces what was read before, and a deleted one is gone.
+    const data = { blocks: [{ kind: "text", text: "고친 글" }] };
+    await asSystem(sealed!.prisma).message.update({ where: { id }, data });
+    const old = ["옛 글", "공유한 글: 옛 글"];
+    await expect(read()).resolves.toMatchObject({ texts: new Set(["고친 글", ...old]) });
+    await system.message.delete({ where: { id } });
+    await expect(read()).resolves.toMatchObject({ texts: new Set(old) });
+    // Text opens only in its own row and Space, and one that does not open keeps no other out.
+    const copied = await remember(sealed!, "옮겨 적은 기억");
+    const moved = await remember(sealed!, "다른 공간의 기억", me, { spaceId: shared, botId: null });
+    const keyless = await remember(sealed!, "열쇠 없는 기억");
+    const long = "긴 기억 ".repeat(1000);
+    await remember(sealed!, long);
+    await system.$executeRaw`UPDATE memory_documents SET content = (SELECT content FROM memory_documents WHERE id = ${first.id}) WHERE id = ${copied.id}`;
+    await system.$executeRaw`UPDATE memory_documents SET "spaceId" = ${own} WHERE id = ${moved.id}`;
+    await system.$executeRaw`UPDATE memory_documents SET content = 'rkz1:gone:aaaa' WHERE id = ${keyless.id}`;
+    const opened = new Set(["새 기억", "옛 기억", long.slice(0, 900)]);
+    await expect(read()).resolves.toMatchObject({ memory: opened });
+    // Nor does a key that the configured master keys no longer unlock.
+    await system.$executeRaw`INSERT INTO space_keys (id, "spaceId", version, "masterKeyId", "wrappedKey") SELECT 'locked', "spaceId", 0, 'gone', "wrappedKey" FROM space_keys WHERE "spaceId" = ${own}`;
+    await system.$executeRaw`UPDATE memory_documents SET content = 'rkz1:locked:aaaa' WHERE id = ${keyless.id}`;
+    const written = { where: { id: copied.id }, data: { content: "다시 쓴 기억" } };
+    await asSystem(sealed!.prisma).memoryDocument.update(written);
+    await expect(read()).resolves.toMatchObject({ memory: opened.add("다시 쓴 기억") });
+    for (const core of [plain!, sealed!]) {
+      await core.prisma.$disconnect();
+      await core.pool.end();
+    }
   });
 
   it("reads the day the calendar screen shows, encrypted and without the bots' routines", async () => {

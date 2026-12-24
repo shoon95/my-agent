@@ -1,4 +1,5 @@
 import "./core-helpers.test";
+import "./core-text.test";
 import "./frequency.test";
 import { signals } from "./morning.test";
 import "./mail-browser.test";
@@ -1173,7 +1174,7 @@ test("private signals are bounded, deduplicated and distinct from permanent pref
   );
   planAction(a, { action: "forget", id: dashboard(a).inputs[0].id });
   assert.deepEqual(chiefContext(a).saved, []);
-  assert.equal(await readCore(".", "invalid"), null);
+  assert.equal(await readCore(".", ".", "invalid"), null);
 });
 
 test("a core run is looked up by its cuid, and nothing else reaches the query", async (t) => {
@@ -1192,16 +1193,11 @@ test("a core run is looked up by its cuid, and nothing else reaches the query", 
   );
   process.env.PATH = dir + ":" + PATH;
   const account = "00000000-0000-4000-8000-000000000001";
-  const read = (run: string) => readCore(dir + "/personal", account, run);
+  const read = (run: string) => readCore(dir + "/personal", ".", account, run);
   assert.ok(await read("cmxygldzk000f58amda8vconr"));
   assert.match(
     readFileSync(dir + "/query", "utf8"),
     /r\.id='cmxygldzk000f58amda8vconr'/,
-  );
-  // Both a message and a run's title say when text was shared from another app.
-  assert.equal(
-    readFileSync(dir + "/query", "utf8").split("'공유한 글: '").length,
-    3,
   );
   for (const run of ["", "short", "cmxygldzk000f58amda8v' or '1'='1"])
     assert.equal(await read(run), null);

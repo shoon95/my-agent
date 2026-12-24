@@ -1,4 +1,5 @@
 import {
+  coreInput,
   privateInput,
   chiefContext,
   inbox,
@@ -11,7 +12,7 @@ import {
 } from "./continuity";
 import { randomUUID } from "node:crypto";
 import type { Store } from "./store";
-import type { Calendar } from "./activity";
+import { activity, type Calendar } from "./activity";
 import type { Mailbox } from "./sources";
 import { clean, Problem } from "./domain";
 import { holidaysAhead } from "./holidays";
@@ -416,6 +417,7 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
       "SELECT max(at) newest, sum(at>?) unread FROM inputs WHERE kind!='memory'",
       Number(setting(db, "read")),
     );
+    const core = coreInput(activity(db));
     const combined = privateInput(db, unread ?? 0);
     const previous = db.all(
       "SELECT text,kind,dismissed FROM briefings WHERE at>=? ORDER BY at DESC LIMIT 12",
@@ -425,8 +427,8 @@ export function runPlanner(db: Store, periodic: boolean, now = Date.now()) {
     db.write("DELETE FROM briefings WHERE at<?", now - 90 * day);
     if (
       !review.length &&
-      !combined.work.length &&
-      !combined.conversations.length &&
+      !core.work.length &&
+      !core.conversations.length &&
       !combined.updates.length &&
       !combined.saved.length &&
       !tasks.length &&

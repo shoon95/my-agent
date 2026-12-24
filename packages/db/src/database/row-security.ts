@@ -1,45 +1,13 @@
-import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 import { getLogger } from "@rakazo/logging";
 import type { Pool, PoolClient } from "pg";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import { Prisma } from "../generated/prisma/client.js";
+import type { DbContext } from "./db-context.js";
+import { currentDbContext, runAsSystem } from "./db-context.js";
 import { withTransactionRetry } from "./transaction-retry.js";
 
-/**
- * Who a database operation runs for. Row-level security policies read the
- * matching `app.*` settings on the connection that runs the statement.
- *
- * - `tenant`: rows are limited to one Space (and, for user-owned rows, one user).
- * - `system`: an explicit, named bypass for work that legitimately spans
- *   tenants (job dispatch, reconcilers, webhooks before they resolve a tenant).
- *
- * Without a context, protected tables return no rows and reject writes.
- */
-export type DbContext =
-  | { kind: "tenant"; spaceId: string; userId: string }
-  | { kind: "system"; reason: string };
-
-const storage = new AsyncLocalStorage<DbContext>();
-
-export function currentDbContext(): DbContext | undefined {
-  return storage.getStore();
-}
-
-export function runAsTenant<T>(
-  tenant: { spaceId: string; userId: string },
-  fn: () => T | PromiseLike<T>,
-): Promise<T> {
-  return within({ kind: "tenant", spaceId: tenant.spaceId, userId: tenant.userId }, fn);
-}
-
-/**
- * Run `fn` across tenants. Each call is an audited bypass of row-level
- * security, so name why: `grep -rn "runAsSystem("` lists every one.
- */
-export function runAsSystem<T>(reason: string, fn: () => T | PromiseLike<T>): Promise<T> {
-  return within({ kind: "system", reason }, fn);
-}
+export * from "./db-context.js";
 
 /**
  * The same client with every call run as an explicit system context, for test
@@ -78,7 +46,7 @@ export async function runAsSystemInTransaction<T>(
   fn: () => Promise<T>,
 ): Promise<T> {
   if (activeSystemTransactions.has(tx)) {
-    return within({ kind: "system", reason }, fn);
+    return runAsSystem(reason, fn);
   }
   const [previous] = await tx.$queryRaw<
     Array<{ bypass: string | null; key: string | null; login: string }>
@@ -92,7 +60,7 @@ export async function runAsSystemInTransaction<T>(
   activeSystemTransactions.add(tx);
   let result: T;
   try {
-    result = await within({ kind: "system", reason }, fn);
+    result = await runAsSystem(reason, fn);
   } catch (error) {
     activeSystemTransactions.delete(tx);
     // A failed statement aborts the transaction, which drops the local setting anyway.
@@ -102,12 +70,6 @@ export async function runAsSystemInTransaction<T>(
   activeSystemTransactions.delete(tx);
   await restore();
   return result;
-}
-
-// Prisma operations are lazy and start when awaited. Await inside the scope so
-// an operation returned from `fn` still runs with this context.
-function within<T>(context: DbContext, fn: () => T | PromiseLike<T>): Promise<T> {
-  return storage.run(context, async () => await fn());
 }
 
 export const ROW_SECURITY_MODELS: ReadonlySet<string> = new Set([
@@ -319,7 +281,7 @@ export function installDbContext(
   function connect(): Promise<PoolClient>;
   function connect(callback: ConnectCallback): void;
   function connect(callback?: ConnectCallback): Promise<PoolClient> | undefined {
-    const settings = settingsFor(storage.getStore(), bypassKey);
+    const settings = settingsFor(currentDbContext(), bypassKey);
     const startedAt = onCheckout ? performance.now() : 0;
     const applyContext = (client: PoolClient) => {
       if (!onCheckout) return applySettings(client, settings);
@@ -462,7 +424,7 @@ export function withRowLevelSecurity(prisma: PrismaClient, bypassKey = ""): Pris
         // A lone statement that lost a deadlock changed nothing, so it can run again; a
         // transaction's statements are retried by whoever opened the transaction.
         const run = () => (transaction ? query(args) : withTransactionRetry(() => query(args)));
-        const context = storage.getStore();
+        const context = currentDbContext();
         if (!context) {
           if (model && ROW_SECURITY_MODELS.has(model)) missingContext(model, operation);
           return run();

@@ -2,8 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import type { KeyProvider, KeyWrapContext, WrappedDataKey } from "@rakazo/adapter-kit";
 import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
+import { runAsSystem } from "../database/db-context.js";
 import { createRowId } from "../database/row-id.js";
-import { runAsSystem } from "../database/row-security.js";
 import type { DataKey } from "./content-crypto.js";
 
 export interface MasterKey {
