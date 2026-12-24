@@ -1108,8 +1108,8 @@ msgstr "{title} ({variant})"
 msgid "{title}, {label}"
 msgstr "{title}, {label}"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/meetings/meeting-calendar.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "{title}, {status}"
 msgstr "{title}, {status}"
 
@@ -1312,7 +1312,7 @@ msgstr "थोड़ा-थोड़ा सब कुछ"
 msgid "A bot setting to reply in a few short messages, like texting, with its working kept out of the chat"
 msgstr "बॉट सेटिंग जो टेक्स्ट मैसेज की तरह कुछ छोटे संदेशों में जवाब देती है, और उसका काम चैट से बाहर रखती है"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "A bot you can't access"
 msgstr "ऐसा बॉट जिस तक आपकी पहुँच नहीं है"
 
@@ -12895,6 +12895,7 @@ msgstr "सिर्फ़ आप"
 #: apps/web/src/pages/shell/bots/import-setup-card.tsx
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 #: apps/web/src/pages/shell/computers/computer-panel.tsx
+#: apps/web/src/pages/shell/side-chat/use-temporary-chat-start.tsx
 #: apps/web/src/pages/space/collection-dialogs.tsx
 msgid "Open"
 msgstr "खोलें"
@@ -13212,8 +13213,8 @@ msgid "Original"
 msgstr "मूल"
 
 #: apps/mobile/components/thread/reply-line.tsx
-#: apps/mobile/components/thread/temporary-chat-start.ts
 #: apps/web/src/pages/shell/chat/chat-context.tsx
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "Original message unavailable"
 msgstr "मूल संदेश उपलब्ध नहीं है"
 
@@ -17744,7 +17745,6 @@ msgid "Template"
 msgstr "टेम्पलेट"
 
 #: apps/mobile/components/thread/temporary-chat.tsx
-#: apps/web/src/pages/shell/composer/composer-mentions.tsx
 #: packages/i18n/src/chat/temporary-chat.ts
 msgid "Temporary chat"
 msgstr "अस्थायी चैट"
@@ -20237,7 +20237,7 @@ msgstr "आप अधिकतम {MAX_SIGNED_IN_ACCOUNTS} खातों म�
 msgid "You can try Rakazo with your credits. When they run out, connect your own AI or buy more credits."
 msgstr "आप अपने क्रेडिट के साथ Rakazo को आज़मा सकते हैं। क्रेडिट खत्म होने पर अपना AI कनेक्ट करें या और क्रेडिट खरीदें।"
 
-#: apps/mobile/components/thread/temporary-chat-start.ts
+#: packages/i18n/src/chat/temporary-chat.ts
 msgid "You can't open more temporary chats. Delete one that's open, then try again."
 msgstr "आप और अस्थायी चैट नहीं खोल सकते। खुली हुई किसी एक चैट को डिलीट करें, फिर दोबारा कोशिश करें।"
 

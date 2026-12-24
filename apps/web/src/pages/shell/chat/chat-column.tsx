@@ -7,6 +7,8 @@ import { AttachmentPlaybackPausedContext } from "../../../lib/pages/attachment-p
 import type { ChatTarget } from "../../../lib/query/query";
 import { FileDropZoneContext } from "../composer/use-composer-file-drop";
 import type { PointAsk } from "../point-ask/use-point-ask";
+import type { TemporaryChatStart } from "../side-chat/use-temporary-chat-start";
+import { TemporaryChatStartContext } from "../side-chat/use-temporary-chat-start";
 import { ChatCartProvider } from "./chat-cart";
 import { ChatFindBar } from "./chat-find-bar";
 import { MessagePinsProvider } from "./message-pins";
@@ -22,6 +24,7 @@ export function ChatColumn({
   pinTarget,
   cartThreadId,
   onJumpToMessage,
+  temporaryChat,
   children,
   composer,
   pointAsk,
@@ -37,6 +40,7 @@ export function ChatColumn({
   pinTarget?: ChatTarget;
   cartThreadId?: string;
   onJumpToMessage?: (messageId: string) => void;
+  temporaryChat: TemporaryChatStart;
   children: ReactNode;
   composer: ReactNode;
   pointAsk?: PointAsk | null;
@@ -101,14 +105,19 @@ export function ChatColumn({
           >
             {header}
             <AttachmentPlaybackPausedContext value={drawerOpen || covered}>
-              {children}
+              <TemporaryChatStartContext value={temporaryChat}>
+                {children}
+              </TemporaryChatStartContext>
             </AttachmentPlaybackPausedContext>
           </ChatCartProvider>
         </MessagePinsProvider>
       </div>
       <CartComposerContext value={cartComposer}>
-        <FileDropZoneContext value={dropZone}>{composer}</FileDropZoneContext>
+        <FileDropZoneContext value={dropZone}>
+          <TemporaryChatStartContext value={temporaryChat}>{composer}</TemporaryChatStartContext>
+        </FileDropZoneContext>
       </CartComposerContext>
+      {temporaryChat.view}
     </main>
   );
 }
