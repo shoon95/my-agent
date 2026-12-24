@@ -13,7 +13,9 @@ export const SHOW_DIRECTIONS = "show_directions";
 const place = z
   .string()
   .max(100)
-  .transform((value) => value.replace(/^[\s\p{Cf}]+|[\s\p{Cf}]+$|[\uFE0E\uFE0F]/gu, ""))
+  .transform((value) =>
+    value.replace(/^[\s\p{Cf}]+|[\s\p{Cf}]+$|(?<=\p{ExtPict})[\uFE0E\uFE0F]/gu, ""),
+  )
   .refine((name) => !/[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(name))
   .transform((name) => flatProductText(name) ?? "")
   .refine((name) => /[\p{L}\p{N}]/u.test(name) && !/:\/\/|^www\./i.test(name))
